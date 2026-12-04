@@ -1,0 +1,406 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace ModularSandbox.Game;
+
+// CONTRACT. Owner: game-core agent. Signatures are fixed; members may be added.
+// Pure C#. Persistence uses System.IO + System.IO.Compression + System.Text.Json.
+// ItemPile and PileStore live in ItemPiles.cs.
+
+public enum NodeStatus : byte
+{
+    Active = 0,
+    /// <summary>Used up for good (K17). Trees never come back (K18).</summary>
+    Depleted = 1,
+}
+
+/// <summary>Immutable state of a touched node. Units is fractional so regeneration can accumulate.</summary>
+public sealed record ResourceState(double Units, int MaxUnits, NodeStatus Status, double LastTime);
+
+/// <summary>
+/// Sparse player changes to natural resources (concept 4.3): only touched nodes are stored,
+/// grouped by 512 m region, saved as chunks/r_{rx}_{rz}.json.gz (gzip JSON, versioned).
+/// Readable from worker threads (tile builder); changed only on the main thread.
+/// Regeneration is evaluated lazily with the formula of concept 6.8 against <see cref="Now"/>.
+/// </summary>
+/// <remarks>
+/// Threading: every read (TryGet, IsDepleted, UnitsLeft, InArea, Count) and every write takes one
+/// internal lock, so worker threads always see a consistent state. Harvest, Load and Save belong to
+/// the main thread; <see cref="Changed"/> is raised outside the lock on the calling (main) thread.
+/// </remarks>
+public sealed class WorldChanges
+{
+    public const int FileVersion = 1;
+    /// <summary>Tolerance for floating-point regeneration sums (2.9999999999 counts as 3).</summary>
+    const double Epsilon = 1e-9;
+    const string StatusActive = "active", StatusDepleted = "depleted";
+
+    static readonly Regex RegionFileName = new(@"^r_(-?\d+)_(-?\d+)\.json\.gz$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+    readonly int _seed;
+    readonly object _lock = new();
+    Dictionary<(long X, long Z), Dictionary<ResourceId, ResourceState>> _regions = new();
+    readonly HashSet<(long X, long Z)> _dirty = new();
+    /// <summary>Regions whose file could not be read at load; kept as *.unreadable before being overwritten.</summary>
+    HashSet<(long X, long Z)> _unreadable = new();
+    int _count;
+
+    public WorldChanges(int seed) => _seed = seed;
+
+    public int Seed => _seed;
+    /// <summary>World clock in seconds (play time of the save), set by the game every frame.</summary>
+    public double Now { get; set; }
+    /// <summary>
+    /// World regeneration multiplier (Balancing.RegenMultiplier × world settings). Not applied inside
+    /// UnitsLeft/Harvest, which take the final rate as argument; use <see cref="RegenPerHour"/> to get it.
+    /// </summary>
+    public float RegenMultiplier { get; set; } = 1f;
+    /// <summary>Resource mode "unlimited": units never drop below 1 and nodes never deplete.</summary>
+    public bool Unlimited { get; set; }
+    /// <summary>Raised on the main thread after a node changed.</summary>
+    public event Action<ResourceId> Changed;
+
+    /// <summary>Number of touched nodes.</summary>
+    public int Count
+    {
+        get { lock (_lock) return _count; }
+    }
+
+    /// <summary>True when regions changed since the last Load/Save.</summary>
+    public bool HasUnsavedChanges
+    {
+        get { lock (_lock) return _dirty.Count > 0; }
+    }
+
+    /// <summary>Regeneration rate of a node in this world: <see cref="ResourceRules.RegenPerHour"/> with <see cref="Seed"/> and <see cref="RegenMultiplier"/>.</summary>
+    public float RegenPerHour(ResourceId id, ResourceDef def) => ResourceRules.RegenPerHour(_seed, id, def, RegenMultiplier);
+
+    /// <summary>Stored state of a touched node (as last written, without regeneration since then).</summary>
+    public bool TryGet(ResourceId id, out ResourceState state)
+    {
+        lock (_lock) return TryFind(id, out state);
+    }
+
+    public bool IsDepleted(ResourceId id)
+    {
+        lock (_lock) return TryFind(id, out var s) && s.Status == NodeStatus.Depleted;
+    }
+
+    /// <summary>Units left now (with regeneration since LastTime); maxUnits if the node was never touched; 0 if depleted.</summary>
+    public double UnitsLeft(ResourceId id, int maxUnits, float regenPerHour)
+    {
+        lock (_lock)
+        {
+            if (!TryFind(id, out var s)) return maxUnits;
+            return Current(s, maxUnits, regenPerHour);
+        }
+    }
+
+    /// <summary>
+    /// Takes up to 'units' whole units (fewer if less is left). When less than one whole unit remains
+    /// the node becomes Depleted (permanent, K17). Returns the units taken and raises Changed if anything changed.
+    /// Unlimited mode: never depletes, at least 1 unit stays. Main thread only.
+    /// </summary>
+    public int Harvest(ResourceId id, int maxUnits, float regenPerHour, int units = 1)
+    {
+        if (units <= 0) return 0;
+        int taken;
+        lock (_lock)
+        {
+            bool known = TryFind(id, out var s);
+            if (known && s.Status == NodeStatus.Depleted) return 0;
+            int max = Math.Max(1, maxUnits > 0 ? maxUnits : known ? s.MaxUnits : 1);
+            double current = known ? Current(s, max, regenPerHour) : max;
+            taken = (int)Math.Min(units, Math.Floor(current + Epsilon));
+            if (taken <= 0) return 0;
+
+            double remaining = current - taken;
+            var status = NodeStatus.Active;
+            if (Unlimited)
+            {
+                remaining = Math.Max(1.0, remaining);
+            }
+            else if (remaining < 1.0 - Epsilon)
+            {
+                remaining = 0;
+                status = NodeStatus.Depleted; // cannot yield another whole unit: gone for good (K17)
+            }
+            Store(id, new ResourceState(Math.Max(0, remaining), max, status, Now));
+        }
+        RaiseChanged(id);
+        return taken;
+    }
+
+    /// <summary>Thread-safe snapshot of touched nodes whose grid cell lies in the world rectangle [minX, maxX) × [minZ, maxZ).</summary>
+    /// <remarks>A node's position here is its grid cell origin (GX × Grid, GZ × Grid).</remarks>
+    public List<KeyValuePair<ResourceId, ResourceState>> InArea(double minX, double minZ, double maxX, double maxZ)
+    {
+        var list = new List<KeyValuePair<ResourceId, ResourceState>>();
+        lock (_lock)
+        {
+            foreach (var (key, nodes) in _regions)
+            {
+                double rx0 = (double)key.X * ResourceId.RegionSize, rz0 = (double)key.Z * ResourceId.RegionSize;
+                if (rx0 >= maxX || rx0 + ResourceId.RegionSize <= minX || rz0 >= maxZ || rz0 + ResourceId.RegionSize <= minZ) continue;
+                foreach (var kv in nodes)
+                {
+                    double x = kv.Key.CellX, z = kv.Key.CellZ;
+                    if (x >= minX && x < maxX && z >= minZ && z < maxZ) list.Add(kv);
+                }
+            }
+        }
+        return list;
+    }
+
+    /// <summary>
+    /// Loads all region files from a save's chunks/ folder (missing folder = no changes; unreadable file = warning text in LastError, file skipped).
+    /// Replaces the current content and raises no events. A file of a newer version or a corrupt file is
+    /// skipped as a whole; it is copied to "*.unreadable" before a later Save overwrites it.
+    /// </summary>
+    public void Load(string chunksFolder)
+    {
+        var errors = new List<string>();
+        var regions = new Dictionary<(long X, long Z), Dictionary<ResourceId, ResourceState>>();
+        var unreadable = new HashSet<(long X, long Z)>();
+        int count = 0;
+
+        if (!string.IsNullOrEmpty(chunksFolder) && Directory.Exists(chunksFolder))
+        {
+            IEnumerable<string> files;
+            try
+            {
+                files = Directory.EnumerateFiles(chunksFolder).OrderBy(p => p, StringComparer.Ordinal).ToList();
+            }
+            catch (Exception e) when (IsIoProblem(e))
+            {
+                files = Array.Empty<string>();
+                errors.Add($"{chunksFolder}: {e.Message}");
+            }
+
+            foreach (var path in files)
+            {
+                string name = Path.GetFileName(path);
+                var m = RegionFileName.Match(name);
+                if (!m.Success) continue;
+                if (!long.TryParse(m.Groups[1].Value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long fx) ||
+                    !long.TryParse(m.Groups[2].Value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long fz))
+                    continue;
+                var fileKey = (fx, fz);
+                try
+                {
+                    var file = ReadRegionFile(path);
+                    if (file.Version > FileVersion)
+                    {
+                        errors.Add($"{name}: version {file.Version} is newer than {FileVersion}, skipped");
+                        unreadable.Add(fileKey);
+                        continue;
+                    }
+                    if (file.Version < 1) throw new InvalidDataException($"invalid version {file.Version}");
+
+                    var nodes = new List<(ResourceId Id, ResourceState State)>();
+                    foreach (var n in file.Nodes ?? new List<NodeDto>())
+                    {
+                        if (TryConvert(n, out var id, out var state, out string problem)) nodes.Add((id, state));
+                        else errors.Add($"{name}: node skipped ({problem})");
+                    }
+                    foreach (var (id, state) in nodes)
+                    {
+                        var key = (id.RegionX, id.RegionZ);
+                        if (!regions.TryGetValue(key, out var dict)) regions[key] = dict = new Dictionary<ResourceId, ResourceState>();
+                        if (!dict.ContainsKey(id)) count++;
+                        dict[id] = state;
+                    }
+                }
+                catch (Exception e) when (IsIoProblem(e) || e is InvalidDataException or JsonException)
+                {
+                    errors.Add($"{name}: unreadable, skipped ({e.Message})");
+                    unreadable.Add(fileKey);
+                }
+            }
+        }
+
+        lock (_lock)
+        {
+            _regions = regions;
+            _count = count;
+            _dirty.Clear();
+            _unreadable = unreadable;
+        }
+        LastError = errors.Count > 0 ? string.Join("\n", errors) : null;
+    }
+
+    /// <summary>
+    /// Writes regions changed since the last Load/Save atomically (temp file → validate → replace).
+    /// Problems are reported in <see cref="LastError"/> (no exception); a region that failed stays
+    /// marked and is written again by the next Save. Main thread only.
+    /// </summary>
+    public void Save(string chunksFolder)
+    {
+        var errors = new List<string>();
+        List<((long X, long Z) Key, RegionFileDto File)> work;
+        lock (_lock)
+        {
+            work = _dirty
+                .Select(key => (key, ToDto(key, _regions.TryGetValue(key, out var d) ? d : null)))
+                .ToList();
+        }
+
+        if (work.Count > 0)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(chunksFolder)) throw new ArgumentException("no chunks folder given");
+                Directory.CreateDirectory(chunksFolder);
+                foreach (var (key, file) in work)
+                {
+                    string path = Path.Combine(chunksFolder, RegionFile(key.X, key.Z));
+                    try
+                    {
+                        if (_unreadable.Contains(key) && File.Exists(path)) File.Copy(path, path + ".unreadable", overwrite: true);
+                        GameJson.WriteAtomic(path, Encode(file), tmp => Validate(tmp, file));
+                        lock (_lock)
+                        {
+                            _dirty.Remove(key);
+                            _unreadable.Remove(key);
+                        }
+                    }
+                    catch (Exception e) when (IsIoProblem(e) || e is InvalidDataException or JsonException)
+                    {
+                        errors.Add($"{RegionFile(key.X, key.Z)}: not saved ({e.Message})");
+                    }
+                }
+            }
+            catch (Exception e) when (IsIoProblem(e) || e is ArgumentException)
+            {
+                errors.Add($"{chunksFolder}: {e.Message}");
+            }
+        }
+        LastError = errors.Count > 0 ? string.Join("\n", errors) : null;
+    }
+
+    /// <summary>Last load/save problem, or null.</summary>
+    public string LastError { get; private set; }
+
+    /// <summary>File name of a region: "r_{rx}_{rz}.json.gz".</summary>
+    public static string RegionFile(long rx, long rz) =>
+        string.Create(CultureInfo.InvariantCulture, $"r_{rx}_{rz}.json.gz");
+
+    void RaiseChanged(ResourceId id) => Changed?.Invoke(id);
+
+    // ---- internals (call with _lock held) -------------------------------------------------
+
+    bool TryFind(ResourceId id, out ResourceState state)
+    {
+        state = null;
+        return _regions.TryGetValue((id.RegionX, id.RegionZ), out var nodes) && nodes.TryGetValue(id, out state);
+    }
+
+    /// <summary>Lazy regeneration (concept 6.8): min(max, units + rate × elapsed hours); depleted stays 0.</summary>
+    double Current(ResourceState s, int maxUnits, float regenPerHour)
+    {
+        if (s.Status == NodeStatus.Depleted) return 0;
+        int max = maxUnits > 0 ? maxUnits : s.MaxUnits;
+        double rate = regenPerHour > 0f && float.IsFinite(regenPerHour) ? regenPerHour : 0.0;
+        double dt = Math.Max(0.0, Now - s.LastTime);
+        double units = Math.Min(max, s.Units + rate * dt / 3600.0);
+        if (Unlimited) units = Math.Max(1.0, units);
+        return Math.Max(0.0, units);
+    }
+
+    void Store(ResourceId id, ResourceState state)
+    {
+        var key = (id.RegionX, id.RegionZ);
+        if (!_regions.TryGetValue(key, out var nodes)) _regions[key] = nodes = new Dictionary<ResourceId, ResourceState>();
+        if (!nodes.ContainsKey(id)) _count++;
+        nodes[id] = state;
+        _dirty.Add(key);
+    }
+
+    // ---- file format ----------------------------------------------------------------------
+
+    /// <summary>{"version":1,"region":[rx,rz],"nodes":[...]}</summary>
+    sealed class RegionFileDto
+    {
+        public int Version { get; set; }
+        public long[] Region { get; set; }
+        public List<NodeDto> Nodes { get; set; }
+    }
+
+    /// <summary>{"id":"T:12,-7","units":3.4,"max":6,"status":"active","t":1234.5}</summary>
+    sealed class NodeDto
+    {
+        public string Id { get; set; }
+        public double Units { get; set; }
+        public int Max { get; set; }
+        public string Status { get; set; }
+        public double T { get; set; }
+    }
+
+    static RegionFileDto ToDto((long X, long Z) key, Dictionary<ResourceId, ResourceState> nodes)
+    {
+        var list = new List<NodeDto>();
+        if (nodes != null)
+        {
+            foreach (var (id, s) in nodes.OrderBy(kv => kv.Key.Kind).ThenBy(kv => kv.Key.GZ).ThenBy(kv => kv.Key.GX))
+            {
+                list.Add(new NodeDto
+                {
+                    Id = id.ToString(),
+                    Units = s.Units,
+                    Max = s.MaxUnits,
+                    Status = s.Status == NodeStatus.Depleted ? StatusDepleted : StatusActive,
+                    T = s.LastTime,
+                });
+            }
+        }
+        return new RegionFileDto { Version = FileVersion, Region = new[] { key.X, key.Z }, Nodes = list };
+    }
+
+    static bool TryConvert(NodeDto n, out ResourceId id, out ResourceState state, out string problem)
+    {
+        id = default;
+        state = null;
+        problem = null;
+        if (n == null) { problem = "null entry"; return false; }
+        if (!ResourceId.TryParse(n.Id, out id)) { problem = $"bad id \"{n.Id}\""; return false; }
+        NodeStatus status;
+        if (string.Equals(n.Status, StatusActive, StringComparison.OrdinalIgnoreCase)) status = NodeStatus.Active;
+        else if (string.Equals(n.Status, StatusDepleted, StringComparison.OrdinalIgnoreCase)) status = NodeStatus.Depleted;
+        else { problem = $"{n.Id}: bad status \"{n.Status}\""; return false; }
+        if (!double.IsFinite(n.Units) || !double.IsFinite(n.T)) { problem = $"{n.Id}: bad numbers"; return false; }
+        double units = status == NodeStatus.Depleted ? 0 : Math.Max(0, n.Units);
+        state = new ResourceState(units, Math.Max(1, n.Max), status, n.T);
+        return true;
+    }
+
+    static byte[] Encode(RegionFileDto file)
+    {
+        byte[] json = JsonSerializer.SerializeToUtf8Bytes(file, GameJson.Write);
+        using var ms = new MemoryStream();
+        using (var gz = new GZipStream(ms, CompressionLevel.Optimal, leaveOpen: true)) gz.Write(json, 0, json.Length);
+        return ms.ToArray();
+    }
+
+    static RegionFileDto ReadRegionFile(string path)
+    {
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var gz = new GZipStream(fs, CompressionMode.Decompress);
+        return JsonSerializer.Deserialize<RegionFileDto>(gz, GameJson.Read) ?? throw new InvalidDataException("empty document");
+    }
+
+    /// <summary>Reads the temp file back (decompress + parse) and compares it with what was meant to be written.</summary>
+    static void Validate(string tmpPath, RegionFileDto expected)
+    {
+        var back = ReadRegionFile(tmpPath);
+        if (back.Version != expected.Version || (back.Nodes?.Count ?? 0) != expected.Nodes.Count)
+            throw new InvalidDataException("validation of the written region file failed");
+    }
+
+    static bool IsIoProblem(Exception e) => e is IOException or UnauthorizedAccessException or NotSupportedException;
+}

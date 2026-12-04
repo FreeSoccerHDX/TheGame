@@ -1,0 +1,139 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using ModularSandbox.Game;
+
+// Usage (from the project root): dotnet run --project tools/CoreTests [path/to/data]
+// Without an argument the data folder is found by walking up from the binary (../../data).
+
+namespace ModularSandbox.CoreTests;
+
+/// <summary>Minimal test runner: prints PASS/FAIL per test and a summary; exit code 1 on any failure.</summary>
+public static class Program
+{
+    static readonly List<(string Name, Action Body)> Tests = new();
+
+    public static string DataFolder { get; private set; }
+    public static string TempRoot { get; private set; }
+
+    public static int Main(string[] args)
+    {
+        Console.OutputEncoding = System.Text.Encoding.UTF8;
+        DataFolder = args.Length > 0 ? Path.GetFullPath(args[0]) : FindDataFolder();
+        if (DataFolder == null)
+        {
+            Console.WriteLine("FAIL setup: data/items.json not found (pass the data folder as first argument)");
+            return 2;
+        }
+        TempRoot = Path.Combine(Path.GetTempPath(), "ms_coretests_" + Guid.NewGuid().ToString("N").Substring(0, 8));
+        Directory.CreateDirectory(TempRoot);
+        Console.WriteLine($"data: {DataFolder}");
+
+        DataTests.Register(Add);
+        InventoryTests.Register(Add);
+        ResourceTests.Register(Add);
+        WorldChangesTests.Register(Add);
+        PileTests.Register(Add);
+
+        int passed = 0, failed = 0;
+        foreach (var (name, body) in Tests)
+        {
+            try
+            {
+                LoadRealData();
+                body();
+                passed++;
+                Console.WriteLine($"PASS {name}");
+            }
+            catch (Exception e)
+            {
+                failed++;
+                string msg = e is AssertException ? e.Message : e.ToString();
+                Console.WriteLine($"FAIL {name}: {msg}");
+            }
+        }
+
+        try { Directory.Delete(TempRoot, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        Console.WriteLine();
+        Console.WriteLine($"{passed + failed} tests: {passed} passed, {failed} failed");
+        return failed == 0 ? 0 : 1;
+    }
+
+    static void Add(string name, Action body) => Tests.Add((name, body));
+
+    /// <summary>Loads the real data files into the static databases (every test starts from them).</summary>
+    public static void LoadRealData()
+    {
+        ItemDatabase.LoadFromJson(File.ReadAllText(Path.Combine(DataFolder, "items.json")));
+        ResourceDatabase.LoadFromJson(File.ReadAllText(Path.Combine(DataFolder, "resources.json")));
+        Balancing.Current = Balancing.FromJson(File.ReadAllText(Path.Combine(DataFolder, "balancing.json")));
+    }
+
+    /// <summary>A fresh empty folder below the temp root.</summary>
+    public static string NewTempFolder(string name)
+    {
+        string path = Path.Combine(TempRoot, name + "_" + Guid.NewGuid().ToString("N").Substring(0, 6));
+        Directory.CreateDirectory(path);
+        return path;
+    }
+
+    /// <summary>../../data relative to this project, found by walking up from the binary and the working directory.</summary>
+    static string FindDataFolder()
+    {
+        foreach (var start in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() })
+        {
+            var dir = new DirectoryInfo(start);
+            while (dir != null)
+            {
+                string candidate = Path.Combine(dir.FullName, "data");
+                if (File.Exists(Path.Combine(candidate, "items.json"))) return candidate;
+                dir = dir.Parent;
+            }
+        }
+        return null;
+    }
+}
+
+public sealed class AssertException : Exception
+{
+    public AssertException(string message) : base(message) { }
+}
+
+public static class Assert
+{
+    public static void True(bool condition, string message)
+    {
+        if (!condition) throw new AssertException(message);
+    }
+
+    public static void False(bool condition, string message) => True(!condition, message);
+
+    public static void Equal<T>(T expected, T actual, string message)
+    {
+        if (!EqualityComparer<T>.Default.Equals(expected, actual))
+            throw new AssertException($"{message}: expected <{expected}>, got <{actual}>");
+    }
+
+    public static void Near(double expected, double actual, double tolerance, string message)
+    {
+        if (!(Math.Abs(expected - actual) <= tolerance))
+            throw new AssertException($"{message}: expected {expected} ± {tolerance}, got {actual}");
+    }
+
+    public static void Throws<TException>(Action action, string message) where TException : Exception
+    {
+        try
+        {
+            action();
+        }
+        catch (TException)
+        {
+            return;
+        }
+        catch (Exception e)
+        {
+            throw new AssertException($"{message}: expected {typeof(TException).Name}, got {e.GetType().Name}");
+        }
+        throw new AssertException($"{message}: expected {typeof(TException).Name}, nothing thrown");
+    }
+}

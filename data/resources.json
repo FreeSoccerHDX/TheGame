@@ -1,0 +1,75 @@
+// Harvestable natural resources (concept 6.8; K17: an exhausted node is gone for good;
+// K18: wild trees never regrow, new trees only by planting).
+// Format: an object {"resources": [...]} (a bare array is accepted as well). JSON with comments.
+// Fields per resource:
+//   id              fixed ids used by the decoration rules (resource.tree.broadleaf/conifer, resource.rock)
+//   name, verb      German UI texts ("Laubbaum fällen")
+//   toolClass       tool class required ("axe", "pickaxe")
+//   secondsPerUnit  work time per harvested unit with a tool of toolPower 1
+//   unitsBase, unitsPerScale
+//                   units of a node = max(1, round(unitsBase + unitsPerScale * decoration scale))
+//   perUnit         drops rolled for every harvested unit
+//   onDepleted      drops rolled once when the node is used up (tree falls, rock crumbles)
+//                   drop: {"item", "min", "max", "chance" (0..1, default 1)}
+//   regenPerHourMin, regenPerHourMax
+//                   regeneration in units per game hour; every node gets a fixed value in this
+//                   range from the world seed (times the regen multiplier). Trees: 0 (K18).
+{
+  "resources": [
+    {
+      "id": "resource.tree.broadleaf",
+      "name": "Laubbaum",
+      "verb": "fällen",
+      "toolClass": "axe",
+      "secondsPerUnit": 0.9,
+      "unitsBase": 1,
+      "unitsPerScale": 4,
+      "perUnit": [
+        { "item": "item.wood", "min": 1, "max": 2 },
+      ],
+      "onDepleted": [
+        { "item": "item.sticks", "min": 2, "max": 4 },
+        { "item": "item.sapling_broadleaf", "min": 1, "max": 1, "chance": 0.35 },
+      ],
+      "regenPerHourMin": 0,
+      "regenPerHourMax": 0,
+    },
+    {
+      "id": "resource.tree.conifer",
+      "name": "Nadelbaum",
+      "verb": "fällen",
+      "toolClass": "axe",
+      "secondsPerUnit": 0.9,
+      "unitsBase": 1,
+      "unitsPerScale": 4,
+      "perUnit": [
+        { "item": "item.wood", "min": 1, "max": 2 },
+      ],
+      "onDepleted": [
+        { "item": "item.sticks", "min": 1, "max": 3 },
+        { "item": "item.resin", "min": 1, "max": 2, "chance": 0.5 },
+        { "item": "item.sapling_conifer", "min": 1, "max": 1, "chance": 0.35 },
+      ],
+      "regenPerHourMin": 0,
+      "regenPerHourMax": 0,
+    },
+    {
+      "id": "resource.rock",
+      "name": "Felsen",
+      "verb": "abbauen",
+      "toolClass": "pickaxe",
+      "secondsPerUnit": 1.0,
+      "unitsBase": 1,
+      "unitsPerScale": 6,
+      "perUnit": [
+        { "item": "item.stone", "min": 1, "max": 2 },
+        { "item": "item.flint", "min": 1, "max": 1, "chance": 0.12 },
+      ],
+      "onDepleted": [
+        { "item": "item.stone", "min": 1, "max": 2 },
+      ],
+      "regenPerHourMin": 0.5,
+      "regenPerHourMax": 2.0,
+    },
+  ],
+}

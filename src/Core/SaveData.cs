@@ -1,0 +1,86 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json.Serialization;
+
+namespace ModularSandbox.Core;
+
+/// <summary>metadata.json – identity and versions of a save (concept chapter 17).</summary>
+public sealed class WorldMetadata
+{
+    public string Name { get; set; } = "";
+    public DateTime CreatedUtc { get; set; }
+    public DateTime LastPlayedUtc { get; set; }
+    public double PlayTimeSeconds { get; set; }
+    public int SchemaVersion { get; set; } = SaveSystem.SchemaVersion;
+    public string GameVersion { get; set; } = "0.4.0";
+    public int GeneratorVersion { get; set; } = World.WorldGenerator.Version;
+    public int ModifierContractVersion { get; set; } = 1;
+}
+
+/// <summary>world_config.json – settings chosen when the world was created (group "Welt").</summary>
+public sealed class WorldConfig
+{
+    public int Seed { get; set; }
+    public string SeedText { get; set; } = "";
+    /// <summary>World width (X) in cells; 1 cell = 1 m.</summary>
+    public int Width { get; set; } = 25000;
+    /// <summary>World depth (Z) in cells. Separate from width (K36).</summary>
+    public int Height { get; set; } = 25000;
+    public int ChunkSize { get; set; } = 32;
+    public bool WrapAround { get; set; }
+    /// <summary>The world edge is ocean (K48).</summary>
+    public string EdgeRule { get; set; } = "ocean";
+    public float BiomeScale { get; set; } = 1f;
+    public float WaterLevel { get; set; } = 0f;
+}
+
+/// <summary>mod_manifest.json – active mods (empty in the prototype).</summary>
+public sealed class ModManifest
+{
+    public List<string> Mods { get; set; } = new();
+    public bool NativePluginsAllowed { get; set; }
+}
+
+/// <summary>players/local.json – character and camera state of the local player.</summary>
+public sealed class PlayerState
+{
+    /// <summary>Camera focus (world coordinates). Saves from 0.1 only have this.</summary>
+    public double FocusX { get; set; }
+    public double FocusZ { get; set; }
+    public float Yaw { get; set; } = 0.6f;
+    public float Pitch { get; set; } = 55f;
+    public float Distance { get; set; } = 85f;
+
+    /// <summary>Character position (world coordinates); null in saves from 0.1.</summary>
+    public double? PlayerX { get; set; }
+    public double? PlayerZ { get; set; }
+    /// <summary>Character rotation around the vertical axis in radians (0 = north).</summary>
+    public float Facing { get; set; }
+    /// <summary>Steering mode (K22): "Direct" or "ClickToMove".</summary>
+    public string ControlMode { get; set; } = "Direct";
+
+    /// <summary>Inventory slots (concept 6.7); null in saves before 0.3, which then get the start kit.</summary>
+    public List<Game.SlotData> Inventory { get; set; }
+
+    /// <summary>Start of a new world: character at (x, z), camera close behind it.</summary>
+    public static PlayerState At(double x, double z) => new()
+    {
+        FocusX = x,
+        FocusZ = z,
+        PlayerX = x,
+        PlayerZ = z,
+        Pitch = 52f,
+        Distance = 24f,
+        Facing = 0.6f + MathF.PI,
+    };
+}
+
+/// <summary>A save as found on disk.</summary>
+public sealed class SaveInfo
+{
+    [JsonIgnore] public string FolderPath { get; init; } = "";
+    public string FolderName => System.IO.Path.GetFileName(FolderPath);
+    public WorldMetadata Meta { get; init; } = new();
+    public WorldConfig Config { get; init; } = new();
+    public bool Recovered { get; init; }
+}

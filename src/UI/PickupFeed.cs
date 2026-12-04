@@ -1,0 +1,195 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using ModularSandbox.Game;
+
+namespace ModularSandbox.UI;
+
+/// <summary>Bottom-right list of recent pickups ("+3 Holz" with icon) and short warnings ("Inventar voll").</summary>
+/// <remarks>
+/// The control itself is a zero-size anchor point (the Hud places it); rows stack upwards from
+/// its position, newest at the bottom, right-aligned. Ignores the mouse entirely.
+/// </remarks>
+public partial class PickupFeed : Control
+{
+    const int MaxRows = 6;
+    const double MergeWindow = 1.5;
+    const double Lifetime = 3.0;
+    const double FadeOut = 0.6;
+    const double FadeIn = 0.15;
+    const double FlashTime = 0.25;
+
+    static readonly StyleBoxFlat RowStyle = UiTheme.Box(UiTheme.Overlay, 6, new Color(1, 1, 1, 0.06f), 1, 10, 4);
+    static readonly StyleBoxFlat WarningStyle = MakeWarningStyle();
+
+    sealed class Row
+    {
+        public PanelContainer Panel;
+        public Label Amount;
+        public string Item;
+        public int Count;
+        public double Born;
+        public double Last;
+    }
+
+    readonly VBoxContainer _list;
+    readonly List<Row> _rows = new();
+    double _now;
+
+    public PickupFeed()
+    {
+        MouseFilter = MouseFilterEnum.Ignore;
+        _list = UiTheme.VBox(6);
+        _list.MouseFilter = MouseFilterEnum.Ignore;
+        _list.Alignment = BoxContainer.AlignmentMode.End;
+        _list.SetAnchorsPreset(LayoutPreset.BottomRight);
+        _list.GrowHorizontal = GrowDirection.Begin;
+        _list.GrowVertical = GrowDirection.Begin;
+        AddChild(_list);
+    }
+
+    /// <summary>Number of live rows (including rows hidden by MaxHeight).</summary>
+    public int RowCount => _rows.Count;
+
+    /// <summary>
+    /// Height available above the anchor point. Older rows that do not fit are hidden (they keep
+    /// ageing and reappear if space returns), e.g. while the inventory window sits above the feed.
+    /// </summary>
+    public float MaxHeight { get; set; } = float.PositiveInfinity;
+
+    /// <summary>Number of rows currently drawn.</summary>
+    public int VisibleRowCount { get; private set; }
+
+    public void Add(string itemId, int count)
+    {
+        if (string.IsNullOrEmpty(itemId) || count == 0) return;
+
+        // The same item within MergeWindow adds up in its existing row.
+        for (int i = _rows.Count - 1; i >= 0; i--)
+        {
+            var r = _rows[i];
+            if (r.Item != itemId || _now - r.Last > MergeWindow || Math.Sign(r.Count) != Math.Sign(count)) continue;
+            r.Count += count;
+            r.Last = _now;
+            r.Amount.Text = AmountText(r.Count);
+            return;
+        }
+
+        var row = new Row { Item = itemId, Count = count, Born = _now, Last = _now };
+        row.Panel = NewPanel(RowStyle);
+        var h = UiTheme.HBox(8);
+        h.MouseFilter = MouseFilterEnum.Ignore;
+        row.Panel.AddChild(h);
+
+        var icon = new TextureRect
+        {
+            Texture = GameData.Icon(itemId),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            CustomMinimumSize = new Vector2(30, 30),
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        h.AddChild(icon);
+        row.Amount = UiTheme.Label(AmountText(count), 17, count > 0 ? UiTheme.Positive : UiTheme.Warning, bold: true);
+        row.Amount.VerticalAlignment = VerticalAlignment.Center;
+        row.Amount.MouseFilter = MouseFilterEnum.Ignore;
+        h.AddChild(row.Amount);
+        var name = UiTheme.Label(ItemDatabase.NameOf(itemId), 17, UiTheme.Text);
+        name.VerticalAlignment = VerticalAlignment.Center;
+        name.MouseFilter = MouseFilterEnum.Ignore;
+        h.AddChild(name);
+        Append(row);
+    }
+
+    /// <summary>Adds a text row without icon; warnings ("Inventar voll") are amber.</summary>
+    public void Message(string text, bool warning = false)
+    {
+        if (string.IsNullOrEmpty(text)) return;
+        var row = new Row { Born = _now, Last = _now };
+        row.Panel = NewPanel(warning ? WarningStyle : RowStyle);
+        var label = UiTheme.Label(text, 16, warning ? UiTheme.Warning : UiTheme.Text, bold: warning);
+        label.MouseFilter = MouseFilterEnum.Ignore;
+        label.CustomMinimumSize = new Vector2(0, 30);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        row.Panel.AddChild(label);
+        row.Amount = label;
+        Append(row);
+    }
+
+    /// <summary>Removes all rows at once (e.g. when leaving the world).</summary>
+    public void Clear()
+    {
+        foreach (var r in _rows) Remove(r);
+        _rows.Clear();
+    }
+
+    public override void _Process(double delta)
+    {
+        _now += delta;
+        for (int i = _rows.Count - 1; i >= 0; i--)
+        {
+            var r = _rows[i];
+            double age = _now - r.Last;
+            float alpha = (float)Math.Min(1.0, (_now - r.Born) / FadeIn);
+            if (age > Lifetime) alpha = (float)Math.Min(alpha, 1.0 - (age - Lifetime) / FadeOut);
+            if (alpha <= 0f)
+            {
+                Remove(r);
+                _rows.RemoveAt(i);
+                continue;
+            }
+            // Short brightening when a row was topped up.
+            float flash = r.Last > r.Born && age < FlashTime ? (float)(1.0 - age / FlashTime) * 0.35f : 0f;
+            r.Panel.Modulate = new Color(1 + flash, 1 + flash, 1 + flash, alpha);
+        }
+
+        // Newest rows first until the available height is used up.
+        float used = 0f, gap = _list.GetThemeConstant("separation");
+        int shown = 0;
+        bool full = false;
+        for (int i = _rows.Count - 1; i >= 0; i--)
+        {
+            float h = _rows[i].Panel.GetCombinedMinimumSize().Y + (shown > 0 ? gap : 0f);
+            full |= used + h > MaxHeight;
+            _rows[i].Panel.Visible = !full;
+            if (full) continue;
+            used += h;
+            shown++;
+        }
+        VisibleRowCount = shown;
+    }
+
+    void Append(Row row)
+    {
+        row.Panel.Modulate = new Color(1, 1, 1, 0);
+        _list.AddChild(row.Panel);
+        _rows.Add(row);
+        while (_rows.Count > MaxRows)
+        {
+            Remove(_rows[0]);
+            _rows.RemoveAt(0);
+        }
+    }
+
+    void Remove(Row row)
+    {
+        if (row.Panel.GetParent() == _list) _list.RemoveChild(row.Panel);
+        row.Panel.QueueFree();
+    }
+
+    static PanelContainer NewPanel(StyleBox style)
+    {
+        var p = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ShrinkEnd };
+        p.AddThemeStyleboxOverride("panel", style);
+        return p;
+    }
+
+    static string AmountText(int count) => count > 0 ? $"+{count}" : $"-{-count}";
+
+    static StyleBoxFlat MakeWarningStyle()
+    {
+        var sb = UiTheme.Box(new Color(0.12f, 0.085f, 0.03f, 0.88f), 6, UiTheme.Warning with { A = 0.55f }, 1, 12, 4);
+        sb.BorderWidthLeft = 3;
+        return sb;
+    }
+}

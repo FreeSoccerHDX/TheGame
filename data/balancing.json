@@ -1,0 +1,20 @@
+// Global balancing numbers (K50): start values, tuned by playtesting, not in code.
+// World settings will act as multipliers on these values later; mods may override them.
+// JSON with comments; property names in camelCase.
+{
+  // Slots of the character inventory (concept 6.7).
+  "inventorySlots": 24,
+  // Extra reach in metres beyond the figure radius plus the resource node radius.
+  "gatherReach": 0.7,
+  // Item piles within this distance (metres) are picked up automatically.
+  "pickupRadius": 1.3,
+  // Multiplier on the per-node regeneration rates of resources.json.
+  "regenMultiplier": 1.0,
+  // "exhaustible": nodes can be used up for good (K17); "unlimited": nodes never deplete (concept 6.8).
+  "resourceMode": "exhaustible",
+  // Items a new character starts with (slot = inventory slot index).
+  "startKit": [
+    { "slot": 0, "item": "item.stone_axe", "count": 1 },
+    { "slot": 1, "item": "item.stone_pickaxe", "count": 1 },
+  ],
+}

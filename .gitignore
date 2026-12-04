@@ -1,0 +1,8 @@
+.godot/
+bin/
+obj/
+*.user
+/screenshots/
+__pycache__/
+*.pyc
+*.tmp

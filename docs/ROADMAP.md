@@ -1,0 +1,134 @@
+# Roadmap – 50 Stufen
+
+Feinplanung der Entwicklungs-Roadmap aus dem technischen Spielkonzept (Kapitel 18, Phasen 0–10,
+siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzept_v2.0.md)).
+Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
+aktualisiert.
+
+**Stand: 10 / 50 Stufen erledigt** (Version 0.4.0) · als Nächstes: **Multiplayer (Stufen 12–16, Version 0.5)**
+
+Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
+
+## Phase 0 – Architektur-Prototyp
+
+| # | Stufe | Status | Version |
+|---|---|---|---|
+| 1 | Projektgerüst Godot 4 / .NET, Start- und Editor-Skripte | ✅ | 0.1 |
+| 2 | Daten-IDs und JSON-Daten (Gegenstände, Ressourcen, Balancing) | ✅ | 0.3 |
+| 3 | Deterministische Seed-Generierung | ✅ | 0.1 |
+| 4 | Spielstände: Welt anlegen, laden, speichern, Backups | ✅ | 0.1 |
+| 5 | Eventbus, Test-Entity, Daten-Mods aus einem Mod-Ordner laden | ⬜ | |
+
+## Phase 1 – Weltkern
+
+| # | Stufe | Status | Version |
+|---|---|---|---|
+| 6 | Endliche Welt: Höhen, Biome, Wasser, Weltgrenzen | ✅ | 0.1 |
+| 7 | Gelände-Streaming mit Detailstufen und Floating Origin | ✅ | 0.1 |
+| 8 | Kamera: Zoom, Drehen, Neigen, Folgen | ✅ | 0.1 |
+| 9 | Spielfigur: Laufen, Rennen, Hänge, Schwimmen, Kollision, Röntgen-Umriss | ✅ | 0.2 |
+| 10 | Menüs, Optionen, Tastenbelegung, Musik und Sounds, Update-Knopf, ferne Bäume | ✅ | 0.4 |
+| 11 | Ebenen −1 / 0 / +1 und Ebenen-Ausblendung der Kamera | ⬜ | |
+
+## Phase 2 – Netzwerk-Spike (Multiplayer-Grundlage)
+
+| # | Stufe | Status | Version |
+|---|---|---|---|
+| 12 | Netzwerkschicht: Listen-Server (Host spielt mit), Beitreten per Adresse | ⬜ | |
+| 13 | Dedicated Server headless (Windows und Ubuntu) | ⬜ | |
+| 14 | Zwei Spieler sehen sich: Beitreten/Verlassen, autoritative Bewegung, Glättung | ⬜ | |
+| 15 | Weltzustand über das Netz: Abbau, Inventar, Item-Haufen | ⬜ | |
+| 16 | Verbindungsabbruch und Wiederbeitritt, Spielstand pro Spieler | ⬜ | |
+
+## Phase 3 – Ressourcen & Bauen
+
+| # | Stufe | Status | Version |
+|---|---|---|---|
+| 17 | Abbau, Slot-Inventar, Item-Haufen, Regeneration | ⏭ | 0.3 |
+| 18 | Handcrafting (Rezepte ohne Werkbank) | ⬜ | |
+| 19 | Hunger und Durst, Essen und Trinken | ⬜ | |
+| 20 | Gebäude-Grundriss, Platzierungsprüfung, Bauvorschau | ⬜ | |
+| 21 | Erste Gebäude: Kiste, Werkbank, Lagerfeuer | ⬜ | |
+| 22 | Lager-Oberfläche, Verschieben zwischen Inventaren | ⬜ | |
+
+## Phase 4 – Produktion
+
+| # | Stufe | Status | Version |
+|---|---|---|---|
+| 23 | Rezepte und erste Maschinen (Ofen, Säge) | ⬜ | |
+| 24 | Energie: Erzeuger, Leitungen, Verbraucher | ⬜ | |
+| 25 | Förderbänder, Greifer, Mischbänder mit Sortierern | ⬜ | |
+| 26 | Rohre, Pumpen, Tanks | ⬜ | |
+| 27 | Gemeinsame Netzwerkgrundlage, Netze über Chunk-Grenzen | ⬜ | |
+| 28 | Simulationsstufen S1/S2: Hintergrundsimulation und Rekonstruktion | ⬜ | |
+
+## Phase 5 – Agenten & Kampf
+
+| # | Stufe | Status | Version |
+|---|---|---|---|
+| 29 | Tag-Nacht-Zyklus, Wetter Stufe 1 (optisch) | ⬜ | |
+| 30 | Navigation und Pfadfindung | ⬜ | |
+| 31 | Arbeiter, Auftragsbörse, Intelligenzstufen 0–2 | ⬜ | |
+| 32 | Landwirtschaft, Tierhaltung, Forst | ⬜ | |
+| 33 | Gegner und Kampf (beide Steuerungen) | ⬜ | |
+| 34 | Verteidigung: Mauern, Türme | ⬜ | |
+
+## Phase 6 – Modifier & Runen
+
+| # | Stufe | Status | Version |
+|---|---|---|---|
+| 35 | Attributschema und Modifier-Pipeline (Regelvertrag 2.0) | ⬜ | |
+| 36 | Runen, Stapelung, Erklärung in der Oberfläche, Prüfung auf dem Server | ⬜ | |
+
+## Phase 7 – Forschung & RPG
+
+| # | Stufe | Status | Version |
+|---|---|---|---|
+| 37 | Technologiegraph, sechs Forschungsbereiche, Meilensteine | ⬜ | |
+| 38 | Charakterprogression und Skillbäume | ⬜ | |
+| 39 | Ausrüstung, Fähigkeiten, Intelligenzstufen 3–4 | ⬜ | |
+
+## Phase 8 – Dungeons & lebende Welt
+
+| # | Stufe | Status | Version |
+|---|---|---|---|
+| 40 | Höhleninstanzen und Raumgenerator | ⬜ | |
+| 41 | Bosse, Beute, Runenbelohnungen, dauerhafte Orte | ⬜ | |
+| 42 | NPC-Fraktionen und Siedlungen (S3) | ⬜ | |
+| 43 | Ereignissystem und Ereignisketten | ⬜ | |
+
+## Phase 9 – Modding
+
+| # | Stufe | Status | Version |
+|---|---|---|---|
+| 44 | Mod-Manager, Abhängigkeiten, Prüfung | ⬜ | |
+| 45 | Asset-Pakete und Versionierung | ⬜ | |
+| 46 | Sichere Skript-API mit Hooks | ⬜ | |
+
+## Phase 10 – Skalierung & Release
+
+| # | Stufe | Status | Version |
+|---|---|---|---|
+| 47 | Lasttests, Profiling, Welt 100 000 × 100 000 | ⬜ | |
+| 48 | Admin-Werkzeuge, Backups, Plattformtests | ⬜ | |
+| 49 | Fraktionen und Diplomatie im Multiplayer, Audio-Ausbau | ⬜ | |
+| 50 | Wetter Stufe 2, Jahreszeiten, Stabilisierung, Release | ⬜ | |
+
+## Reihenfolge der nächsten Schritte
+
+1. **0.4 abschließen** (Stufe 10): Optionen, Sounds, Hervorhebung, Kronen ausblenden, ferne Bäume, Updater.
+2. **Als Nächstes: Multiplayer** (Stufen 12–16, Version 0.5) – beschlossen. Das Netzwerk kommt jetzt,
+   damit jede weitere Mechanik von Anfang an im Multiplayer mitgetestet wird. Abbau, Inventar und
+   Item-Haufen werden dabei auf den autoritativen Server umgestellt.
+3. **Stufe 5 und 11** (Eventbus/Daten-Mods, Ebenen) – klein, nach dem Netzwerk.
+4. **Bauen und Überleben** (Stufen 18–22), ab hier jede Stufe mit Multiplayer-Test.
+5. Danach Produktion (Phase 4).
+
+## Versionen
+
+| Version | Inhalt | Stufen |
+|---|---|---|
+| 0.1 | Welt, Gelände-Streaming, Kamera, Spielstände | 1, 3, 4, 6, 7, 8 |
+| 0.2 | Spielfigur | 9 |
+| 0.3 | Abbauen und Inventar | 2, 17 |
+| 0.4 | Optionen, Sounds, Hervorhebung, ferne Bäume, Updater, neue Maussteuerung | 10 |

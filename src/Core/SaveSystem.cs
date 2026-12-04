@@ -1,0 +1,232 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using Godot;
+
+namespace ModularSandbox.Core;
+
+/// <summary>
+/// Saves live in user://Saves/World_###/ with the folder layout of concept chapter 17.
+/// Every file is written atomically: temp file, validate, replace. Before each save the
+/// previous files are copied into backups/ (rotation, newest three kept).
+/// </summary>
+public static class SaveSystem
+{
+    public const int SchemaVersion = 1;
+    const int BackupsKept = 3;
+
+    static readonly string[] SubFolders =
+    {
+        "players", "chunks", "entities", "dungeon_instances", "networks",
+        "factions", "world_state", "server_state", "backups",
+    };
+
+    static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
+
+    public static string Root { get; private set; } = "";
+
+    public static void Init(string overrideRoot = null)
+    {
+        Root = string.IsNullOrWhiteSpace(overrideRoot)
+            ? ProjectSettings.GlobalizePath("user://Saves")
+            : Path.GetFullPath(overrideRoot);
+        Directory.CreateDirectory(Root);
+        GD.Print($"[save] root: {Root}");
+    }
+
+    public static List<SaveInfo> ListWorlds()
+    {
+        var list = new List<SaveInfo>();
+        if (!Directory.Exists(Root)) return list;
+        foreach (var dir in Directory.GetDirectories(Root))
+        {
+            CleanTempFiles(dir);
+            var info = TryRead(dir);
+            if (info != null) list.Add(info);
+            else GD.PushWarning($"[save] skipped unreadable save: {dir}");
+        }
+        return list.OrderByDescending(s => s.Meta.LastPlayedUtc).ToList();
+    }
+
+    public static SaveInfo CreateWorld(string name, WorldConfig config)
+    {
+        Directory.CreateDirectory(Root);
+        int next = 1;
+        foreach (var dir in Directory.GetDirectories(Root, "World_*"))
+        {
+            if (int.TryParse(Path.GetFileName(dir).AsSpan(6), out int n)) next = Math.Max(next, n + 1);
+        }
+        string folder = Path.Combine(Root, $"World_{next:000}");
+        Directory.CreateDirectory(folder);
+        foreach (var sub in SubFolders) Directory.CreateDirectory(Path.Combine(folder, sub));
+
+        var now = DateTime.UtcNow;
+        var meta = new WorldMetadata
+        {
+            Name = name,
+            CreatedUtc = now,
+            LastPlayedUtc = now,
+            GameVersion = GameVersion(),
+        };
+        WriteJsonAtomic(Path.Combine(folder, "metadata.json"), meta);
+        WriteJsonAtomic(Path.Combine(folder, "world_config.json"), config);
+        WriteJsonAtomic(Path.Combine(folder, "mod_manifest.json"), new ModManifest());
+        GD.Print($"[save] created {folder} ({name}, seed {config.Seed}, {config.Width}x{config.Height})");
+        return new SaveInfo { FolderPath = folder, Meta = meta, Config = config };
+    }
+
+    public static PlayerState LoadPlayer(SaveInfo save)
+    {
+        string path = PlayerPath(save);
+        try
+        {
+            if (File.Exists(path)) return JsonSerializer.Deserialize<PlayerState>(File.ReadAllText(path), Json);
+        }
+        catch (Exception e)
+        {
+            GD.PushWarning($"[save] player file unreadable, using spawn: {e.Message}");
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Writes the world state (resource changes per region, item piles), then player state and
+    /// updated metadata. <paramref name="addPlaySeconds"/> is added to the play time.
+    /// </summary>
+    public static void Save(SaveInfo save, PlayerState player, double addPlaySeconds, World.WorldSession session = null)
+    {
+        RotateBackup(save.FolderPath);
+        if (session != null)
+        {
+            session.Changes.Save(ChunksFolder(save));
+            if (session.Changes.LastError != null) GD.PushWarning($"[save] chunks: {session.Changes.LastError}");
+            session.Piles.Save(EntitiesFolder(save));
+        }
+        save.Meta.LastPlayedUtc = DateTime.UtcNow;
+        save.Meta.PlayTimeSeconds += addPlaySeconds;
+        save.Meta.GameVersion = GameVersion();
+        Directory.CreateDirectory(Path.GetDirectoryName(PlayerPath(save))!);
+        WriteJsonAtomic(PlayerPath(save), player);
+        WriteJsonAtomic(Path.Combine(save.FolderPath, "metadata.json"), save.Meta);
+    }
+
+    /// <summary>Loads resource changes and item piles of a save (missing files = untouched world).</summary>
+    public static void LoadWorldState(SaveInfo save, Game.WorldChanges changes, Game.PileStore piles)
+    {
+        changes.Load(ChunksFolder(save));
+        if (changes.LastError != null) GD.PushWarning($"[save] chunks: {changes.LastError}");
+        try
+        {
+            piles.Load(EntitiesFolder(save));
+        }
+        catch (Exception e)
+        {
+            GD.PushWarning($"[save] item piles unreadable, starting without: {e.Message}");
+        }
+        GD.Print($"[save] world state: {changes.Count} changed resource nodes, {piles.All.Count} item piles");
+    }
+
+    public static string ChunksFolder(SaveInfo save) => Path.Combine(save.FolderPath, "chunks");
+    public static string EntitiesFolder(SaveInfo save) => Path.Combine(save.FolderPath, "entities");
+
+    public static void DeleteWorld(SaveInfo save)
+    {
+        if (!save.FolderPath.StartsWith(Root, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Refusing to delete a folder outside the save root.");
+        Directory.Delete(save.FolderPath, recursive: true);
+        GD.Print($"[save] deleted {save.FolderPath}");
+    }
+
+    static string PlayerPath(SaveInfo save) => Path.Combine(save.FolderPath, "players", "local.json");
+
+    static SaveInfo TryRead(string dir)
+    {
+        var meta = TryJson<WorldMetadata>(Path.Combine(dir, "metadata.json"));
+        var config = TryJson<WorldConfig>(Path.Combine(dir, "world_config.json"));
+        if (meta != null && config != null) return new SaveInfo { FolderPath = dir, Meta = meta, Config = config };
+
+        // Recovery: newest backup that holds a readable copy.
+        string backups = Path.Combine(dir, "backups");
+        if (Directory.Exists(backups))
+        {
+            foreach (var b in Directory.GetDirectories(backups).OrderByDescending(d => d))
+            {
+                meta ??= TryJson<WorldMetadata>(Path.Combine(b, "metadata.json"));
+                config ??= TryJson<WorldConfig>(Path.Combine(b, "world_config.json"));
+                if (meta != null && config != null)
+                    return new SaveInfo { FolderPath = dir, Meta = meta, Config = config, Recovered = true };
+            }
+        }
+        return null;
+    }
+
+    static T TryJson<T>(string path) where T : class
+    {
+        try
+        {
+            return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllText(path), Json) : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    static void WriteJsonAtomic<T>(string path, T value)
+    {
+        string json = JsonSerializer.Serialize(value, Json);
+        string tmp = path + ".tmp";
+        File.WriteAllText(tmp, json, new UTF8Encoding(false));
+        using (JsonDocument.Parse(File.ReadAllText(tmp))) { } // validate before replacing
+        File.Move(tmp, path, overwrite: true);
+    }
+
+    static void RotateBackup(string folder)
+    {
+        string backups = Path.Combine(folder, "backups");
+        Directory.CreateDirectory(backups);
+        string target = Path.Combine(backups, DateTime.UtcNow.ToString("yyyyMMdd-HHmmss"));
+        if (Directory.Exists(target)) return;
+        Directory.CreateDirectory(target);
+        foreach (var file in new[] { "metadata.json", "world_config.json", Path.Combine("players", "local.json"), Path.Combine("entities", "item_piles.json") })
+        {
+            string src = Path.Combine(folder, file);
+            if (File.Exists(src)) File.Copy(src, Path.Combine(target, Path.GetFileName(file)), overwrite: true);
+        }
+        foreach (var old in Directory.GetDirectories(backups).OrderByDescending(d => d).Skip(BackupsKept))
+        {
+            try { Directory.Delete(old, true); } catch (IOException) { }
+        }
+    }
+
+    static void CleanTempFiles(string dir)
+    {
+        foreach (var tmp in Directory.EnumerateFiles(dir, "*.tmp", SearchOption.AllDirectories))
+        {
+            try { File.Delete(tmp); } catch (IOException) { }
+        }
+    }
+
+    static string GameVersion() => (string)ProjectSettings.GetSetting("application/config/version", "0.1.0");
+
+    /// <summary>Stable 32-bit seed from user text: numbers are taken as-is, other text is hashed (FNV-1a).</summary>
+    public static int SeedFromText(string text)
+    {
+        text = (text ?? "").Trim();
+        if (int.TryParse(text, out int n)) return n;
+        uint h = 2166136261;
+        foreach (byte b in Encoding.UTF8.GetBytes(text))
+        {
+            h ^= b;
+            h *= 16777619;
+        }
+        return unchecked((int)h);
+    }
+}

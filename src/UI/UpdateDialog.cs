@@ -1,0 +1,504 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using Godot;
+using ModularSandbox.Core;
+
+namespace ModularSandbox.UI;
+
+/// <summary>
+/// Main menu → "Nach Updates suchen": shows the installed version, checks the latest release
+/// of the game's GitHub repository, and on request downloads it, installs it over this copy
+/// and restarts the game. The work itself is done by <see cref="Updater"/> off the main thread.
+/// Test hooks (after "--"): --update-test-zip=PATH, --update-dry-run, --update-no-restart,
+/// --update-dir=DIR, --update-no-gh.
+/// </summary>
+public partial class UpdateDialog : Control
+{
+    internal enum Phase { Idle, Checking, UpToDate, NoReleases, Available, Downloading, Installing, Restarting, Error }
+
+    public bool IsOpen => Visible;
+    public event Action Closed;
+
+    const int MaxNotesChars = 6000;
+
+    readonly Label _installed;
+    readonly Label _state;
+    readonly Label _detail;
+    readonly Label _warning;
+    readonly ProgressBar _bar;
+    readonly Label _notesTitle;
+    readonly RichTextLabel _notes;
+    readonly Button _recheck;
+    readonly Button _abort;
+    readonly Button _close;
+    readonly Button _install;
+
+    Updater _updater;
+    Phase _phase = Phase.Idle;
+    ReleaseInfo _release;           // latest known release, null if none
+    string _message;                // replaces the default text of the state line
+    string _info;                   // text below the state line
+    string _blocker;                // why this copy cannot install (null = it can)
+    CancellationTokenSource _cts;
+    int _generation;                // bumped whenever a running operation becomes obsolete
+    double _time;
+    (long Done, long Total, string Step)? _previewProgress;
+
+    public UpdateDialog()
+    {
+        SetAnchorsPreset(LayoutPreset.FullRect);
+        var box = UiTheme.CenteredPanel(this, 780, 12);
+        box.AddChild(UiTheme.Label("Nach Updates suchen", 30, UiTheme.Text, bold: true));
+        _installed = UiTheme.Label("", 15, UiTheme.TextDim);
+        box.AddChild(_installed);
+        box.AddChild(UiTheme.Spacer(6));
+
+        _state = Wrapped(UiTheme.Label("", 22, UiTheme.Text, bold: true));
+        box.AddChild(_state);
+        _detail = Wrapped(UiTheme.Label("", 15, UiTheme.TextDim));
+        box.AddChild(_detail);
+        _warning = Wrapped(UiTheme.Label("", 15, UiTheme.Warning));
+        box.AddChild(_warning);
+        _bar = new ProgressBar { MinValue = 0, MaxValue = 1, Step = 0.001, ShowPercentage = false, CustomMinimumSize = new Vector2(0, 16) };
+        box.AddChild(_bar);
+
+        _notesTitle = UiTheme.Label("Versionshinweise", 15, UiTheme.TextDim, bold: true);
+        box.AddChild(_notesTitle);
+        _notes = new RichTextLabel
+        {
+            BbcodeEnabled = true,
+            ScrollActive = true,
+            SelectionEnabled = true,
+            CustomMinimumSize = new Vector2(0, 250),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        _notes.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.9f), 6, new Color(1, 1, 1, 0.07f), 1, 16, 12));
+        _notes.AddThemeFontSizeOverride("normal_font_size", 16);
+        _notes.AddThemeFontSizeOverride("bold_font_size", 16);
+        _notes.AddThemeFontOverride("bold_font", UiTheme.Bold);
+        _notes.AddThemeColorOverride("default_color", new Color(0.85f, 0.9f, 0.93f));
+        box.AddChild(_notes);
+
+        box.AddChild(UiTheme.Spacer(4));
+        var row = UiTheme.HBox(12);
+        _recheck = UiTheme.Button("Erneut prüfen", 180);
+        _recheck.Pressed += StartCheck;
+        row.AddChild(_recheck);
+        _abort = UiTheme.Button("Download abbrechen", 230);
+        _abort.Pressed += AbortDownload;
+        row.AddChild(_abort);
+        row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        _close = UiTheme.Button("Schließen", 150);
+        _close.Pressed += () => HandleCancel();
+        row.AddChild(_close);
+        _install = UiTheme.Button("Jetzt aktualisieren", 240);
+        _install.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.Accent.Darkened(0.2f), 6, UiTheme.AccentHover, 1));
+        _install.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Accent, 6, UiTheme.AccentHover, 1));
+        _install.Pressed += StartInstall;
+        row.AddChild(_install);
+        box.AddChild(row);
+
+        Render();
+    }
+
+    static Label Wrapped(Label label)
+    {
+        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        return label;
+    }
+
+    /// <summary>Opens the dialog and starts the check right away.</summary>
+    public void Open()
+    {
+        Visible = true;
+        StartCheck();
+        _close.GrabFocus();
+    }
+
+    /// <summary>Esc: closes the dialog unless an installation is running. True if Esc was used.</summary>
+    public bool HandleCancel()
+    {
+        if (!Visible) return false;
+        if (IsBusy) return true; // download/installation running: Esc is swallowed ("Download abbrechen" stops a download)
+        CancelRunning();
+        _phase = Phase.Idle;
+        _previewProgress = null;
+        Visible = false;
+        Closed?.Invoke();
+        return true;
+    }
+
+    bool IsBusy => _phase is Phase.Downloading or Phase.Installing or Phase.Restarting;
+
+    public override void _ExitTree() => CancelRunning();
+
+    public override void _Process(double delta)
+    {
+        if (!Visible) return;
+        _time += delta;
+        if (_phase == Phase.Checking) _state.Text = CheckingText();
+        else if (_phase is Phase.Downloading or Phase.Installing) ShowProgress();
+    }
+
+    // ---------------------------------------------------------------- flow
+
+    Updater EnsureUpdater()
+    {
+        if (_updater != null) return _updater;
+        _updater = Updater.FromEngine(new CmdArgs(OS.GetCmdlineUserArgs()));
+        _updater.LogSink = m => GD.Print("[update] " + m);
+        return _updater;
+    }
+
+    (int Generation, CancellationToken Token) BeginOperation()
+    {
+        CancelRunning();
+        _cts = new CancellationTokenSource();
+        return (_generation, _cts.Token);
+    }
+
+    void CancelRunning()
+    {
+        _generation++;
+        _cts?.Cancel();
+        _cts = null;
+    }
+
+    bool IsCurrent(int generation) => IsInstanceValid(this) && generation == _generation;
+
+    async void StartCheck()
+    {
+        if (IsBusy) return;
+        var updater = EnsureUpdater();
+        var (generation, token) = BeginOperation();
+        _release = null;
+        _blocker = null;
+        _message = null;
+        _info = null;
+        _previewProgress = null;
+        _time = 0;
+        SetPhase(Phase.Checking);
+        try
+        {
+            var result = await updater.CheckAsync(token);
+            if (IsCurrent(generation)) ApplyCheck(result);
+        }
+        catch (OperationCanceledException)
+        {
+            // Dialog closed or check restarted.
+        }
+        catch (Exception e)
+        {
+            if (IsCurrent(generation)) Fail(e);
+        }
+    }
+
+    void ApplyCheck(CheckResult result)
+    {
+        _release = result.Release;
+        _message = result.Message;
+        _info = result.Detail;
+        switch (result.Status)
+        {
+            case CheckStatus.UpToDate:
+                SetPhase(Phase.UpToDate);
+                break;
+            case CheckStatus.NoReleases:
+                SetPhase(Phase.NoReleases);
+                break;
+            case CheckStatus.UpdateAvailable:
+                _blocker = result.Release.AssetName == null ? result.Detail : _updater.InstallBlocker();
+                _info = null;
+                SetPhase(Phase.Available);
+                if (_install.Visible && !_install.Disabled) _install.GrabFocus();
+                break;
+            default:
+                SetPhase(Phase.Error);
+                break;
+        }
+    }
+
+    /// <summary>"Jetzt aktualisieren": download, prepare, start the helper, quit.</summary>
+    internal async void StartInstall()
+    {
+        if (IsBusy || _release == null) return;
+        var updater = EnsureUpdater();
+        _blocker = _release.AssetName == null ? _blocker : updater.InstallBlocker();
+        if (_blocker != null || _release.AssetName == null)
+        {
+            Render();
+            return;
+        }
+        var release = _release;
+        var (generation, token) = BeginOperation();
+        _message = null;
+        _info = null;
+        _previewProgress = null;
+        SetPhase(Phase.Downloading);
+        try
+        {
+            string zip = await updater.DownloadAsync(release, token);
+            if (!IsCurrent(generation)) return;
+            SetPhase(Phase.Installing);
+            var prepared = await updater.PrepareAsync(release, zip, token);
+            if (!IsCurrent(generation)) return;
+            updater.LaunchHelper(prepared);
+            SetPhase(Phase.Restarting);
+            await ToSignal(GetTree().CreateTimer(1.5), SceneTreeTimer.SignalName.Timeout);
+            if (!IsInstanceValid(this)) return;
+            updater.Log("Spiel wird für das Update beendet.");
+            GetTree().Quit();
+        }
+        catch (OperationCanceledException)
+        {
+            if (!IsCurrent(generation)) return;
+            _info = "Download abgebrochen.";
+            SetPhase(Phase.Available);
+        }
+        catch (Exception e)
+        {
+            if (IsCurrent(generation)) Fail(e);
+        }
+    }
+
+    void AbortDownload()
+    {
+        if (_phase == Phase.Downloading) _cts?.Cancel();
+    }
+
+    void Fail(Exception e)
+    {
+        bool expected = e is UpdaterException;
+        _updater?.Log("Fehler: " + (expected ? e.Message : e.ToString()));
+        if (!expected) GD.PushError($"[update] {e}");
+        _message = expected ? e.Message : $"{e.GetType().Name}: {e.Message}";
+        _info = _updater != null ? $"Details im Protokoll:\n{_updater.LogPath}" : null;
+        SetPhase(Phase.Error);
+    }
+
+    void SetPhase(Phase phase)
+    {
+        _phase = phase;
+        Render();
+    }
+
+    // ---------------------------------------------------------------- view
+
+    void Render()
+    {
+        string installed = _updater?.InstalledVersion ?? ProjectSettings.GetSetting("application/config/version", "0.0.0").AsString();
+        _installed.Text = $"Installierte Version: {installed}   ·   Releases: github.com/{Updater.Repo}";
+        bool newer = _release != null && Updater.CompareVersions(_release.Version, installed) > 0;
+
+        Color color = UiTheme.Text;
+        string state, detail = _info, warning = null;
+        switch (_phase)
+        {
+            case Phase.Checking:
+                state = CheckingText();
+                detail ??= "Frage das neueste Release auf GitHub ab.";
+                break;
+            case Phase.UpToDate:
+                state = _message ?? "Aktuell – das ist die neueste Version";
+                detail ??= $"Du spielst die neueste veröffentlichte Version ({installed}).";
+                color = UiTheme.Positive;
+                break;
+            case Phase.NoReleases:
+                state = _message ?? "Noch keine Version veröffentlicht";
+                detail ??= $"Im Repository {Updater.Repo} gibt es noch kein veröffentlichtes Release.";
+                break;
+            case Phase.Available:
+                state = $"Neue Version {_release?.Version} verfügbar";
+                detail = _release == null ? detail : ReleaseLine(_release) + (string.IsNullOrEmpty(_info) ? "" : "\n" + _info);
+                warning = _blocker;
+                color = UiTheme.AccentHover;
+                break;
+            case Phase.Downloading:
+                state = "Lade herunter …";
+                break;
+            case Phase.Installing:
+                state = "Installiere …";
+                break;
+            case Phase.Restarting:
+                state = "Update wird installiert – das Spiel startet neu";
+                detail = _updater is { DryRun: true }
+                    ? "Probelauf: Das Spiel wird beendet, der Update-Helfer schreibt nur ins Protokoll, was er tun würde."
+                    : "Das Spiel wird gleich beendet. Ein Konsolenfenster kopiert die neue Version in den Spielordner " +
+                      "(die alte ist gesichert), importiert die Assets neu und startet das Spiel wieder.";
+                color = UiTheme.Positive;
+                break;
+            case Phase.Error:
+                // Short messages fit the state line; long ones go below a short headline.
+                string message = _message ?? "Unbekannter Fehler";
+                if (message.Length <= 60) state = "Fehler: " + message;
+                else
+                {
+                    state = "Fehler: Das Update ist fehlgeschlagen.";
+                    detail = message + (string.IsNullOrEmpty(detail) ? "" : "\n" + detail);
+                }
+                color = UiTheme.Danger.Lightened(0.3f);
+                if (newer) warning = _blocker;
+                break;
+            default:
+                state = "";
+                break;
+        }
+        _state.Text = state;
+        _state.AddThemeColorOverride("font_color", color);
+        _detail.Text = detail ?? "";
+        _detail.Visible = !string.IsNullOrEmpty(detail) || _phase is Phase.Downloading or Phase.Installing;
+        _warning.Text = warning ?? "";
+        _warning.Visible = !string.IsNullOrEmpty(warning);
+        _bar.Visible = _phase is Phase.Downloading or Phase.Installing;
+        if (_bar.Visible) ShowProgress();
+
+        bool notes = _release != null && !string.IsNullOrWhiteSpace(_release.Notes) && _phase is not (Phase.Checking or Phase.NoReleases or Phase.Error);
+        _notesTitle.Visible = notes;
+        _notes.Visible = notes;
+        if (notes)
+        {
+            _notesTitle.Text = $"Versionshinweise – {(string.IsNullOrWhiteSpace(_release.Title) ? _release.Tag : _release.Title)}";
+            string bbcode = NotesToBbcode(_release.Notes);
+            if (_notes.Text != bbcode)
+            {
+                _notes.Text = bbcode;
+                _notes.ScrollToLine(0);
+            }
+        }
+
+        bool busy = IsBusy;
+        _recheck.Visible = !busy;
+        _recheck.Disabled = _phase == Phase.Checking;
+        _abort.Visible = _phase == Phase.Downloading;
+        _close.Disabled = busy;
+        _install.Visible = newer && _phase is Phase.Available or Phase.Error;
+        _install.Disabled = _blocker != null || _release?.AssetName == null;
+    }
+
+    void ShowProgress()
+    {
+        var (done, total, step) = _previewProgress ?? (_updater?.ProgressDone ?? 0, _updater?.ProgressTotal ?? 0, _updater?.ProgressStep ?? "");
+        double fraction = total > 0 ? Math.Clamp((double)done / total, 0, 1) : 0;
+        _bar.Value = fraction;
+        if (_phase == Phase.Downloading)
+        {
+            _state.Text = total > 0 ? $"Lade herunter … {fraction * 100:0} %" : "Lade herunter …";
+            string size = total > 0 ? $"{Updater.UiSize(done)} von {Updater.UiSize(total)}" : Updater.UiSize(done);
+            _detail.Text = $"{size} · {_release?.AssetName}";
+        }
+        else if (_phase == Phase.Installing)
+        {
+            _state.Text = $"Installiere Version {_release?.Version} …";
+            _detail.Text = string.IsNullOrEmpty(step) ? "Bitte warten." : total > 0 ? $"{step} ({done} von {total})" : step;
+        }
+    }
+
+    string CheckingText() => "Suche nach Updates" + new string('.', 1 + (int)(_time * 2.5) % 3);
+
+    static string ReleaseLine(ReleaseInfo r)
+    {
+        var parts = new List<string>();
+        if (r.PublishedAt is { } date) parts.Add($"Veröffentlicht am {date.ToLocalTime():dd.MM.yyyy}");
+        if (r.AssetName != null) parts.Add(r.AssetSize > 0 ? $"Paket {r.AssetName} ({Updater.UiSize(r.AssetSize)})" : $"Paket {r.AssetName}");
+        parts.Add(r.Source switch
+        {
+            ReleaseSource.LocalZip => "lokales Testpaket",
+            ReleaseSource.GitHubCli => "über die GitHub CLI",
+            _ => "über github.com",
+        });
+        return string.Join(" · ", parts);
+    }
+
+    // ---------------------------------------------------------------- release notes (Markdown → BBCode)
+
+    static readonly Regex MdLink = new(@"\[([^\]]+)\]\(([^)\s]+)\)", RegexOptions.Compiled);
+    static readonly Regex MdBold = new(@"(\*\*|__)(.+?)\1", RegexOptions.Compiled);
+    static readonly Regex MdHeading = new(@"^(#{1,6})\s+(.*?)\s*#*$", RegexOptions.Compiled);
+    static readonly Regex MdBullet = new(@"^(\s*)[-*+]\s+(.*)$", RegexOptions.Compiled);
+
+    /// <summary>Small Markdown subset for release notes: headings, bullets, bold, links (as text).</summary>
+    internal static string NotesToBbcode(string markdown)
+    {
+        if (string.IsNullOrWhiteSpace(markdown)) return "";
+        string text = markdown.Replace("\r\n", "\n").Replace('\r', '\n').Trim();
+        if (text.Length > MaxNotesChars) text = text.Substring(0, MaxNotesChars).TrimEnd() + " …";
+        // Consecutive bullets form one [ul] block (wrapped lines stay indented); deeper bullets open
+        // nested [ul] blocks inside it, which is how RichTextLabel draws sub-items with their own bullet.
+        var sb = new StringBuilder();
+        int open = 0;
+        bool blank = false;
+        foreach (var raw in text.Split('\n'))
+        {
+            string line = raw.TrimEnd();
+            if (line.Trim().Length == 0)
+            {
+                blank = sb.Length > 0;
+                continue;
+            }
+            var bullet = MdBullet.Match(line);
+            if (bullet.Success)
+            {
+                int level = 1 + Math.Min(3, bullet.Groups[1].Value.Replace("\t", "  ").Length / 2);
+                if (open > 0 && !blank)
+                {
+                    for (; open > level; open--) sb.Append("[/ul]");
+                    sb.Append('\n');
+                }
+                else
+                {
+                    for (; open > 0; open--) sb.Append("[/ul]");
+                    if (sb.Length > 0) sb.Append(blank ? "\n\n" : "\n");
+                }
+                for (; open < level; open++) sb.Append("[ul]");
+                sb.Append(Inline(bullet.Groups[2].Value));
+                blank = false;
+                continue;
+            }
+            for (; open > 0; open--) sb.Append("[/ul]");
+            if (sb.Length > 0) sb.Append(blank ? "\n\n" : "\n");
+            blank = false;
+            var heading = MdHeading.Match(line.Trim());
+            if (heading.Success)
+            {
+                int size = heading.Groups[1].Length <= 2 ? 19 : 17;
+                sb.Append($"[font_size={size}][b]").Append(Inline(heading.Groups[2].Value)).Append("[/b][/font_size]");
+            }
+            else sb.Append(Inline(line.Trim()));
+        }
+        for (; open > 0; open--) sb.Append("[/ul]");
+        return sb.ToString();
+    }
+
+    static string Inline(string s)
+    {
+        s = MdLink.Replace(s, "$1");
+        s = s.Replace("[", "\u0001").Replace("]", "\u0002").Replace("\u0001", "[lb]").Replace("\u0002", "[rb]");
+        s = MdBold.Replace(s, "[b]$2[/b]");
+        return s.Replace("`", "");
+    }
+
+    // ---------------------------------------------------------------- test harness hooks
+
+    internal Phase CurrentPhase => _phase;
+
+    internal Updater Backend => EnsureUpdater();
+
+    /// <summary>Shows a state without running anything (screenshot harness).</summary>
+    internal void Preview(Phase phase, ReleaseInfo release = null, string message = null, string info = null, string blocker = null,
+                          (long Done, long Total, string Step)? progress = null)
+    {
+        EnsureUpdater();
+        CancelRunning();
+        Visible = true;
+        _phase = phase;
+        _release = release;
+        _message = message;
+        _info = info;
+        _blocker = blocker;
+        _previewProgress = progress;
+        Render();
+    }
+}

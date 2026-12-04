@@ -1,0 +1,92 @@
+// Item definitions (concept 6.2/6.7: items are data, K50: numbers live in data files).
+// Format: an object {"items": [...]} (a bare array of items is accepted as well).
+// JSON with comments and trailing commas; property names in camelCase.
+// Fields per item:
+//   id          stable id, never rename (saves refer to it)
+//   name        German display name
+//   description German one-sentence description (tooltip)
+//   category    "tool", "resource" or "seed" (inventory sort order: tools, resources, seeds)
+//   stackSize   items per inventory slot
+//   icon        PNG file name inside res://assets/icons/ (128x128); missing -> placeholder.png
+//   toolClass   tools only: "axe" or "pickaxe" (which resources the tool can gather)
+//   toolPower   tools only: work speed multiplier (stone tools = 1)
+{
+  "items": [
+    {
+      "id": "item.stone_axe",
+      "name": "Steinaxt",
+      "description": "Eine einfache Axt aus Stein und Holz, mit der sich Bäume fällen lassen.",
+      "category": "tool",
+      "stackSize": 1,
+      "icon": "stone_axe.png",
+      "toolClass": "axe",
+      "toolPower": 1
+    },
+    {
+      "id": "item.stone_pickaxe",
+      "name": "Steinspitzhacke",
+      "description": "Eine einfache Spitzhacke aus Stein und Holz, mit der sich Felsen abbauen lassen.",
+      "category": "tool",
+      "stackSize": 1,
+      "icon": "stone_pickaxe.png",
+      "toolClass": "pickaxe",
+      "toolPower": 1
+    },
+    {
+      "id": "item.wood",
+      "name": "Holz",
+      "description": "Gefälltes Holz, das später für Gebäude und Werkzeuge gebraucht wird.",
+      "category": "resource",
+      "stackSize": 50,
+      "icon": "wood.png"
+    },
+    {
+      "id": "item.sticks",
+      "name": "Äste",
+      "description": "Dünne Äste aus der Baumkrone, später nützlich für Werkzeugstiele und einfache Bauten.",
+      "category": "resource",
+      "stackSize": 50,
+      "icon": "sticks.png"
+    },
+    {
+      "id": "item.resin",
+      "name": "Harz",
+      "description": "Klebriges Baumharz von Nadelbäumen, später ein Bindemittel für bessere Werkzeuge.",
+      "category": "resource",
+      "stackSize": 30,
+      "icon": "resin.png"
+    },
+    {
+      "id": "item.stone",
+      "name": "Stein",
+      "description": "Abgebauter Stein, der später als Baumaterial für Fundamente und Mauern dient.",
+      "category": "resource",
+      "stackSize": 50,
+      "icon": "stone.png"
+    },
+    {
+      "id": "item.flint",
+      "name": "Feuerstein",
+      "description": "Harter, scharfkantiger Stein, aus dem sich später Klingen und Werkzeuge fertigen lassen.",
+      "category": "resource",
+      "stackSize": 30,
+      "icon": "flint.png"
+    },
+    {
+      "id": "item.sapling_broadleaf",
+      "name": "Laubbaum-Setzling",
+      "description": "Ein junger Laubbaum zum Anpflanzen, denn gefällte Bäume wachsen nicht von selbst nach.",
+      "category": "seed",
+      "stackSize": 20,
+      "icon": "sapling_broadleaf.png"
+    },
+    {
+      "id": "item.sapling_conifer",
+      "name": "Nadelbaum-Setzling",
+      "description": "Ein junger Nadelbaum zum Anpflanzen, denn gefällte Bäume wachsen nicht von selbst nach.",
+      "category": "seed",
+      "stackSize": 20,
+      "icon": "sapling_conifer.png"
+    },
+  ],
+}

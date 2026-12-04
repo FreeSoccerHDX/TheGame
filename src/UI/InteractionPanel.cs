@@ -1,0 +1,125 @@
+using Godot;
+
+namespace ModularSandbox.UI;
+
+/// <summary>
+/// Hover tooltip next to the mouse cursor (what is under it and what a click does) and a work
+/// progress bar above the hint bar while gathering.
+/// </summary>
+/// <remarks>Full-screen overlay that ignores the mouse everywhere.</remarks>
+public partial class InteractionPanel : Control
+{
+    const float CursorOffset = 18;
+    const float EdgeMargin = 8;
+    /// <summary>Distance of the work bar's bottom edge from the screen bottom (clears the hint bar).</summary>
+    const float WorkBarBottom = 64;
+
+    readonly PanelContainer _hover;
+    readonly Label _title;
+    readonly Label _detail;
+    readonly PanelContainer _work;
+    readonly Label _workLabel;
+    readonly ProgressBar _workBar;
+    bool _hoverWanted;
+
+    /// <summary>Hides the hover tooltip while true (the Hud sets it while the pointer is over the inventory).</summary>
+    public bool HoverSuppressed { get; set; }
+
+    /// <summary>Test hook: position used instead of the mouse cursor.</summary>
+    internal Vector2? PointerOverride { get; set; }
+
+    public bool HoverVisible => _hover.Visible;
+    public bool WorkVisible => _work.Visible;
+
+    public InteractionPanel()
+    {
+        SetAnchorsPreset(LayoutPreset.FullRect);
+        MouseFilter = MouseFilterEnum.Ignore;
+
+        // Work bar: centred above the bottom hint bar.
+        _work = new PanelContainer { Name = "Work", MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        _work.AddThemeStyleboxOverride("panel", UiTheme.Box(UiTheme.Overlay, 8, new Color(1, 1, 1, 0.07f), 1, 16, 9));
+        _work.SetAnchorsPreset(LayoutPreset.CenterBottom);
+        _work.GrowHorizontal = GrowDirection.Both;
+        _work.GrowVertical = GrowDirection.Begin;
+        _work.OffsetTop = _work.OffsetBottom = -WorkBarBottom;
+        AddChild(_work);
+        var wv = UiTheme.VBox(7);
+        wv.MouseFilter = MouseFilterEnum.Ignore;
+        _work.AddChild(wv);
+        _workLabel = UiTheme.Label("", 16, UiTheme.Text, bold: true);
+        _workLabel.HorizontalAlignment = HorizontalAlignment.Center;
+        _workLabel.MouseFilter = MouseFilterEnum.Ignore;
+        wv.AddChild(_workLabel);
+        _workBar = UiTheme.WorkBar(300, 10);
+        wv.AddChild(_workBar);
+
+        // Hover tooltip: follows the cursor.
+        _hover = new PanelContainer { Name = "Hover", MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        _hover.AddThemeStyleboxOverride("panel",
+            UiTheme.Shadowed(UiTheme.Box(UiTheme.Overlay with { A = 0.9f }, 7, new Color(1, 1, 1, 0.09f), 1, 12, 7), 8, 0.3f));
+        AddChild(_hover);
+        var hv = UiTheme.VBox(1);
+        hv.MouseFilter = MouseFilterEnum.Ignore;
+        _hover.AddChild(hv);
+        _title = UiTheme.Label("", 16, UiTheme.Text, bold: true);
+        _title.MouseFilter = MouseFilterEnum.Ignore;
+        hv.AddChild(_title);
+        _detail = UiTheme.Label("", 14, UiTheme.TextDim);
+        _detail.MouseFilter = MouseFilterEnum.Ignore;
+        hv.AddChild(_detail);
+    }
+
+    /// <param name="blocked">true shows the detail in a warning colour (e.g. "Benötigt eine Axt").</param>
+    public void ShowHover(string title, string detail, bool blocked)
+    {
+        _title.Text = title ?? "";
+        _title.Visible = _title.Text != "";
+        _detail.Text = detail ?? "";
+        _detail.Visible = _detail.Text != "";
+        _detail.AddThemeColorOverride("font_color", blocked ? UiTheme.Warning : UiTheme.TextDim);
+        _hoverWanted = _title.Visible || _detail.Visible;
+        _hover.ResetSize();
+        UpdateHover();
+    }
+
+    public void HideHover()
+    {
+        _hoverWanted = false;
+        _hover.Visible = false;
+    }
+
+    public void ShowWork(string label, float progress)
+    {
+        _workLabel.Text = label ?? "";
+        _workLabel.Visible = _workLabel.Text != "";
+        _workBar.Value = Mathf.Clamp(progress, 0f, 1f);
+        // Size follows the minimum size (zero-size offsets + grow both), so it stays centred.
+        _work.Visible = true;
+    }
+
+    public void HideWork() => _work.Visible = false;
+
+    public override void _Process(double delta)
+    {
+        if (_hoverWanted || _hover.Visible) UpdateHover();
+    }
+
+    void UpdateHover()
+    {
+        bool show = _hoverWanted && !HoverSuppressed;
+        _hover.Visible = show;
+        if (!show) return;
+
+        var mouse = PointerOverride ?? GetGlobalMousePosition();
+        var screen = GetViewportRect().Size;
+        var size = _hover.Size;
+        var pos = mouse + new Vector2(CursorOffset, CursorOffset);
+        // Flip to the other side of the cursor near the right/bottom edge, then clamp.
+        if (pos.X + size.X > screen.X - EdgeMargin) pos.X = mouse.X - CursorOffset - size.X;
+        if (pos.Y + size.Y > screen.Y - EdgeMargin) pos.Y = mouse.Y - CursorOffset - size.Y;
+        pos.X = Mathf.Clamp(pos.X, EdgeMargin, Mathf.Max(EdgeMargin, screen.X - size.X - EdgeMargin));
+        pos.Y = Mathf.Clamp(pos.Y, EdgeMargin, Mathf.Max(EdgeMargin, screen.Y - size.Y - EdgeMargin));
+        _hover.GlobalPosition = pos.Round();
+    }
+}

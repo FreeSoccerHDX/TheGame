@@ -1,0 +1,171 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using Godot;
+
+namespace ModularSandbox.Game;
+
+// CONTRACT. Owner: game-core agent. Godot-dependent loader for the data files and icons.
+
+/// <summary>
+/// Loads res://data/items.json, resources.json and balancing.json (read with FileAccess, no
+/// import needed) and item icons from res://assets/icons/ (Image.LoadFromFile on the
+/// globalized path, so new PNGs work without a Godot import step). Main thread only.
+/// </summary>
+public static class GameData
+{
+    public const string DataFolder = "res://data/";
+    public const string IconFolder = "res://assets/icons/";
+    const string PlaceholderIcon = "placeholder.png";
+    const int GeneratedIconSize = 64;
+
+    static readonly Dictionary<string, Texture2D> IconCache = new(StringComparer.Ordinal);
+    static Texture2D _placeholder;
+
+    public static bool Loaded { get; private set; }
+
+    /// <summary>Loads all data files once; logs and keeps defaults when a file is missing or broken.</summary>
+    public static void LoadAll()
+    {
+        if (Loaded) return;
+        Loaded = true;
+
+        LoadFile("items.json", json =>
+        {
+            ItemDatabase.LoadFromJson(json);
+            ReportWarnings("items.json", ItemDatabase.Warnings);
+        });
+        LoadFile("resources.json", json =>
+        {
+            ResourceDatabase.LoadFromJson(json);
+            ReportWarnings("resources.json", ResourceDatabase.Warnings);
+        });
+        LoadFile("balancing.json", json => Balancing.Current = Balancing.FromJson(json));
+
+        CheckReferences();
+        GD.Print($"[data] {ItemDatabase.All.Count} items, {ResourceDatabase.All.Count} resources, " +
+                 $"{Balancing.Current.InventorySlots} slots, mode {Balancing.Current.ResourceMode}");
+    }
+
+    /// <summary>Icon of an item (cached). Unknown item or missing file: a generated placeholder texture.</summary>
+    public static Texture2D Icon(string itemId)
+    {
+        string key = itemId ?? "";
+        if (IconCache.TryGetValue(key, out var cached) && IsAlive(cached)) return cached;
+
+        var def = ItemDatabase.Get(itemId);
+        var texture = (def != null && !string.IsNullOrWhiteSpace(def.Icon) ? LoadIcon(def.Icon) : null) ?? Placeholder();
+        IconCache[key] = texture;
+        return texture;
+    }
+
+    /// <summary>Forgets cached icons (e.g. after new PNGs were generated while the game runs).</summary>
+    public static void ClearIconCache()
+    {
+        IconCache.Clear();
+        _placeholder = null;
+    }
+
+    static void LoadFile(string name, Action<string> apply)
+    {
+        string path = DataFolder + name;
+        try
+        {
+            if (!FileAccess.FileExists(path))
+            {
+                GD.PushError($"[data] {path} is missing, using defaults");
+                return;
+            }
+            string json = FileAccess.GetFileAsString(path);
+            if (string.IsNullOrEmpty(json))
+            {
+                var err = FileAccess.GetOpenError();
+                GD.PushError($"[data] {path} could not be read ({err}), using defaults");
+                return;
+            }
+            apply(json);
+        }
+        catch (JsonException e)
+        {
+            GD.PushError($"[data] {path} is not valid JSON, using defaults: {e.Message}");
+        }
+        catch (Exception e) when (e is InvalidOperationException or NotSupportedException or ArgumentException)
+        {
+            GD.PushError($"[data] {path} could not be loaded, using defaults: {e.Message}");
+        }
+    }
+
+    static void ReportWarnings(string file, IReadOnlyList<string> warnings)
+    {
+        foreach (var w in warnings) GD.PushError($"[data] {file}: {w}");
+    }
+
+    /// <summary>Drops and the start kit must name known items; problems are logged, the game keeps going.</summary>
+    static void CheckReferences()
+    {
+        foreach (var r in ResourceDatabase.All)
+        {
+            foreach (var d in r.PerUnit) CheckItem($"resources.json {r.Id}.perUnit", d.Item);
+            foreach (var d in r.OnDepleted) CheckItem($"resources.json {r.Id}.onDepleted", d.Item);
+        }
+        foreach (var s in Balancing.Current.StartKit) CheckItem("balancing.json startKit", s.Item);
+    }
+
+    static void CheckItem(string where, string itemId)
+    {
+        if (ItemDatabase.Get(itemId) == null) GD.PushError($"[data] {where}: unknown item \"{itemId}\"");
+    }
+
+    /// <summary>
+    /// Raw PNG via the globalized path first (works without a Godot import step); otherwise the
+    /// imported texture through ResourceLoader (exported builds contain only imported textures).
+    /// </summary>
+    static Texture2D LoadIcon(string fileName)
+    {
+        string path = IconFolder + fileName;
+        try
+        {
+            string global = ProjectSettings.GlobalizePath(path);
+            if (System.IO.File.Exists(global))
+            {
+                var image = Image.LoadFromFile(global);
+                if (image != null && !image.IsEmpty()) return ImageTexture.CreateFromImage(image);
+            }
+            return ResourceLoader.Exists(path) ? ResourceLoader.Load<Texture2D>(path) : null;
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            GD.PushWarning($"[data] icon {fileName} could not be loaded: {e.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>placeholder.png from the icon folder, else a generated two-tone texture.</summary>
+    static Texture2D Placeholder()
+    {
+        if (IsAlive(_placeholder)) return _placeholder;
+        _placeholder = LoadIcon(PlaceholderIcon) ?? GeneratePlaceholder();
+        return _placeholder;
+    }
+
+    /// <summary>Two-tone square: dark frame, lighter diagonal half (works without any file).</summary>
+    static Texture2D GeneratePlaceholder()
+    {
+        const int n = GeneratedIconSize;
+        var image = Image.CreateEmpty(n, n, false, Image.Format.Rgba8);
+        var dark = new Color(0.22f, 0.20f, 0.18f, 1f);
+        var light = new Color(0.62f, 0.56f, 0.46f, 1f);
+        image.Fill(dark);
+        const int border = 6;
+        for (int y = border; y < n - border; y++)
+        {
+            for (int x = border; x < n - border; x++)
+            {
+                image.SetPixel(x, y, x + y < n ? light : light.Darkened(0.25f));
+            }
+        }
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    static bool IsAlive(GodotObject o) => o != null && GodotObject.IsInstanceValid(o);
+}

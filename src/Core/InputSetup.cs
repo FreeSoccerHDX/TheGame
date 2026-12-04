@@ -1,0 +1,254 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+
+namespace ModularSandbox.Core;
+
+/// <summary>One rebindable input action: name, German label, menu group and default bindings.</summary>
+public sealed record InputActionInfo(string Name, string Label, string Group, string[] Defaults);
+
+/// <summary>
+/// Registers the input actions in code. Physical keys, so WASD works on QWERTZ and AZERTY alike.
+/// Bindings are stored as short codes: "key:W" (physical keycode, Godot key name) or
+/// "mouse:1" (mouse button index: 1 left, 2 right, 3 middle, 8/9 side buttons). Player changes
+/// live in <see cref="GameSettings.KeyBindings"/>; <see cref="ApplyBindings"/> rebuilds each
+/// action from its defaults plus those overrides. Esc (ui_cancel) is fixed and not listed here.
+/// </summary>
+public static class InputSetup
+{
+    public const string GroupMove = "Bewegung", GroupActions = "Aktionen", GroupCamera = "Kamera";
+
+    /// <summary>All rebindable actions in menu order.</summary>
+    public static readonly IReadOnlyList<InputActionInfo> Actions = new InputActionInfo[]
+    {
+        new("move_forward", "Vorwärts", GroupMove, new[] { "key:W", "key:Up" }),
+        new("move_back", "Rückwärts", GroupMove, new[] { "key:S", "key:Down" }),
+        new("move_left", "Links", GroupMove, new[] { "key:A", "key:Left" }),
+        new("move_right", "Rechts", GroupMove, new[] { "key:D", "key:Right" }),
+        new("move_sprint", "Rennen", GroupMove, new[] { "key:Shift" }),
+        // Mouse: left = interact (go to a tree/rock/pile and gather or pick up), right = walk there (hold = follow).
+        new("interact", "Abbauen / aufheben", GroupActions, new[] { "mouse:1" }),
+        new("move_to", "Hierhin laufen", GroupActions, new[] { "mouse:2" }),
+        new("toggle_inventory", "Inventar", GroupActions, new[] { "key:I" }),
+        new("toggle_control_mode", "Steuerungsmodus wechseln", GroupActions, new[] { "key:V" }),
+        new("cam_rot_left", "Kamera links drehen", GroupCamera, new[] { "key:Q" }),
+        new("cam_rot_right", "Kamera rechts drehen", GroupCamera, new[] { "key:E" }),
+        new("cam_tilt_up", "Kamera steiler", GroupCamera, new[] { "key:R" }),
+        new("cam_tilt_down", "Kamera flacher", GroupCamera, new[] { "key:F" }),
+    };
+
+    /// <summary>Bindings per action shown in the options (primary and one alternative).</summary>
+    public const int SlotsPerAction = 2;
+
+    static readonly Dictionary<string, InputActionInfo> ByName = Actions.ToDictionary(a => a.Name);
+
+    /// <summary>Creates all actions with their default bindings (safe to call again: resets them).</summary>
+    public static void Register()
+    {
+        foreach (var a in Actions) SetEvents(a.Name, a.Defaults);
+    }
+
+    public static InputActionInfo Find(string action) => action != null && ByName.TryGetValue(action, out var a) ? a : null;
+
+    public static bool IsRebindable(string action) => Find(action) != null;
+
+    /// <summary>German label of an action ("Vorwärts"), or the action name if unknown.</summary>
+    public static string LabelOf(string action) => Find(action)?.Label ?? action;
+
+    public static IReadOnlyList<string> DefaultBindings(string action) => Find(action)?.Defaults ?? Array.Empty<string>();
+
+    /// <summary>
+    /// Rebuilds every action: the override list if present (an empty list = unbound), else the
+    /// defaults. Actions whose bindings did not change are left alone; changed ones are also
+    /// released, so a key held during the change cannot get stuck.
+    /// </summary>
+    public static void ApplyBindings(IReadOnlyDictionary<string, List<string>> overrides)
+    {
+        foreach (var a in Actions)
+        {
+            IEnumerable<string> codes = overrides != null && overrides.TryGetValue(a.Name, out var list) && list != null ? list : a.Defaults;
+            var wanted = codes.Where(IsValidCode).Distinct().Take(SlotsPerAction).ToList();
+            if (InputMap.HasAction(a.Name) && CurrentBindings(a.Name).SequenceEqual(wanted)
+                && InputMap.ActionGetEvents(a.Name).All(e => e.Device == AllDevices)) continue;
+            SetEvents(a.Name, wanted);
+            if (Input.IsActionPressed(a.Name)) Input.ActionRelease(a.Name);
+        }
+    }
+
+    static void SetEvents(string action, IEnumerable<string> codes)
+    {
+        if (!InputMap.HasAction(action)) InputMap.AddAction(action);
+        else InputMap.ActionEraseEvents(action);
+        foreach (var code in codes)
+        {
+            var e = EventFromCode(code);
+            if (e != null) InputMap.ActionAddEvent(action, e);
+        }
+    }
+
+    /// <summary>Binding codes currently in the InputMap for an action (empty if unknown).</summary>
+    public static List<string> CurrentBindings(string action)
+    {
+        var list = new List<string>();
+        if (!InputMap.HasAction(action)) return list;
+        foreach (var e in InputMap.ActionGetEvents(action))
+        {
+            string code = CodeOf(e);
+            if (code != null && !list.Contains(code)) list.Add(code);
+        }
+        return list;
+    }
+
+    // ---------------------------------------------------------------- binding codes
+
+    /// <summary>
+    /// Code of a key or mouse button event: "key:W" (physical key; falls back to the logical
+    /// key if the event has none) or "mouse:2". Null for anything else (motion, wheel, joypad).
+    /// </summary>
+    public static string CodeOf(InputEvent e)
+    {
+        switch (e)
+        {
+            case InputEventKey k:
+            {
+                Key key = k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode;
+                if (key == Key.None || key == Key.Unknown) return null;
+                string name = OS.GetKeycodeString(key);
+                return string.IsNullOrEmpty(name) ? null : "key:" + name;
+            }
+            case InputEventMouseButton mb when !IsWheel(mb.ButtonIndex) && mb.ButtonIndex != MouseButton.None:
+                return "mouse:" + (int)mb.ButtonIndex;
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>InputMap device id that matches events from every device.</summary>
+    public const int AllDevices = -1;
+
+    /// <summary>
+    /// Event for a binding code (physical key or mouse button), or null if the code is invalid.
+    /// Device = -1 (all devices), so the action matches events from any keyboard or mouse.
+    /// </summary>
+    public static InputEvent EventFromCode(string code)
+    {
+        if (TryParseKey(code, out var key)) return new InputEventKey { PhysicalKeycode = key, Device = AllDevices };
+        if (TryParseMouse(code, out var button)) return new InputEventMouseButton { ButtonIndex = button, Device = AllDevices };
+        return null;
+    }
+
+    public static bool IsValidCode(string code) => TryParseKey(code, out _) || TryParseMouse(code, out _);
+
+    static bool TryParseKey(string code, out Key key)
+    {
+        key = Key.None;
+        if (code == null || !code.StartsWith("key:", StringComparison.Ordinal) || code.Length <= 4) return false;
+        string name = code[4..];
+        key = OS.FindKeycodeFromString(name);
+        if (key == Key.None && !Enum.TryParse(name, true, out key)) key = Key.None;
+        // Esc stays reserved for menus and cancelling.
+        return key != Key.None && key != Key.Unknown && key != Key.Escape;
+    }
+
+    static bool TryParseMouse(string code, out MouseButton button)
+    {
+        button = MouseButton.None;
+        if (code == null || !code.StartsWith("mouse:", StringComparison.Ordinal)) return false;
+        if (!int.TryParse(code.AsSpan(6), out int index) || index < 1 || index > 9) return false;
+        button = (MouseButton)index;
+        return !IsWheel(button);
+    }
+
+    static bool IsWheel(MouseButton b) => b is MouseButton.WheelUp or MouseButton.WheelDown or MouseButton.WheelLeft or MouseButton.WheelRight;
+
+    // ---------------------------------------------------------------- display names
+
+    /// <summary>
+    /// German display name of a binding code: the key label of the current keyboard layout
+    /// ("W", "Shift", "Leertaste", "Pfeil hoch") or the mouse button ("Linke Maustaste"; short
+    /// form "Linksklick" for the hint bar). Empty for null or invalid codes.
+    /// </summary>
+    public static string Describe(string code, bool shortForm = false)
+    {
+        if (TryParseMouse(code, out var button))
+        {
+            return button switch
+            {
+                MouseButton.Left => shortForm ? "Linksklick" : "Linke Maustaste",
+                MouseButton.Right => shortForm ? "Rechtsklick" : "Rechte Maustaste",
+                MouseButton.Middle => shortForm ? "Mittelklick" : "Mittlere Maustaste",
+                MouseButton.Xbutton1 => "Maustaste 4",
+                MouseButton.Xbutton2 => "Maustaste 5",
+                _ => $"Maustaste {(int)button}",
+            };
+        }
+        if (!TryParseKey(code, out var key)) return "";
+        if (KeyNames.TryGetValue(key, out var german)) return german;
+        // Letters, digits and punctuation: show the label of the player's keyboard layout.
+        Key label = key;
+        try
+        {
+            Key l = DisplayServer.KeyboardGetLabelFromPhysical(key);
+            if (l != Key.None && l != Key.Unknown) label = l;
+        }
+        catch (Exception)
+        {
+            // Headless or a display server without layout support: keep the physical name.
+        }
+        string text = OS.GetKeycodeString(label);
+        if (string.IsNullOrEmpty(text)) text = OS.GetKeycodeString(key);
+        return text.Length == 1 ? text.ToUpperInvariant() : text;
+    }
+
+    /// <summary>Display name of an action's binding in a slot (0 = primary), or "" if unbound.</summary>
+    public static string DescribeAction(string action, int slot = 0, bool shortForm = false)
+    {
+        var codes = CurrentBindings(action);
+        return slot < codes.Count ? Describe(codes[slot], shortForm) : "";
+    }
+
+    static readonly Dictionary<Key, string> KeyNames = new()
+    {
+        [Key.Shift] = "Shift",
+        [Key.Ctrl] = "Strg",
+        [Key.Alt] = "Alt",
+        [Key.Meta] = "Win",
+        [Key.Space] = "Leertaste",
+        [Key.Enter] = "Eingabe",
+        [Key.KpEnter] = "Num Eingabe",
+        [Key.Tab] = "Tab",
+        [Key.Backspace] = "Rücktaste",
+        [Key.Delete] = "Entf",
+        [Key.Insert] = "Einfg",
+        [Key.Home] = "Pos1",
+        [Key.End] = "Ende",
+        [Key.Pageup] = "Bild auf",
+        [Key.Pagedown] = "Bild ab",
+        [Key.Up] = "Pfeil hoch",
+        [Key.Down] = "Pfeil runter",
+        [Key.Left] = "Pfeil links",
+        [Key.Right] = "Pfeil rechts",
+        [Key.Capslock] = "Feststelltaste",
+        [Key.Numlock] = "Num",
+        [Key.Scrolllock] = "Rollen",
+        [Key.Print] = "Druck",
+        [Key.Pause] = "Pause",
+        [Key.Menu] = "Menü",
+        [Key.Kp0] = "Num 0",
+        [Key.Kp1] = "Num 1",
+        [Key.Kp2] = "Num 2",
+        [Key.Kp3] = "Num 3",
+        [Key.Kp4] = "Num 4",
+        [Key.Kp5] = "Num 5",
+        [Key.Kp6] = "Num 6",
+        [Key.Kp7] = "Num 7",
+        [Key.Kp8] = "Num 8",
+        [Key.Kp9] = "Num 9",
+        [Key.KpAdd] = "Num +",
+        [Key.KpSubtract] = "Num -",
+        [Key.KpMultiply] = "Num *",
+        [Key.KpDivide] = "Num /",
+        [Key.KpPeriod] = "Num ,",
+    };
+}

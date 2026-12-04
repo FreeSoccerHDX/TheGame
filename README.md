@@ -1,0 +1,124 @@
+# Modulare Sandbox – Prototyp 0.4
+
+Spielbarer Ausschnitt zu **Konzeptstand 2.0**: eine prozedural erzeugte Welt mit Top-Down-Kamera, durch die
+eine Spielfigur läuft, rennt und schwimmt, Bäume fällt, Felsen abbaut und die Beute in einem Slot-Inventar
+sammelt. Godot 4.7 mit C# (K41).
+
+## Kurzabriss
+
+**Stand: 10 / 50 Stufen** · Version 0.4.0 · ausführlich in [docs/ROADMAP.md](docs/ROADMAP.md), Konzept in
+[docs/konzept/](docs/konzept/Technisches_Spielkonzept_v2.0.md)
+
+| | |
+|---|---|
+| **Fertig** | Welt, Gelände-Streaming, Kamera, Spielstände (0.1) · Spielfigur (0.2) · Abbauen und Inventar (0.3) · Optionen, Tastenbelegung, Musik und Sounds, Hervorhebung, Kronen ausblenden, ferne Bäume, Update-Knopf (0.4) |
+| **Als Nächstes** | **Multiplayer (0.5, Stufen 12–16):** Host spielt mit, Dedicated Server, zwei Spieler sehen sich, Abbau/Inventar übers Netz, Wiederbeitritt. Ab dann wird jede neue Mechanik im Multiplayer mitgetestet. |
+| **Danach** | Eventbus und Daten-Mods, Ebenen −1/0/+1 (Stufen 5, 11) → Handcrafting, Hunger/Durst, Bauen, Kisten (18–22) → Produktion mit Maschinen, Energie, Förderbändern (23–28) |
+| **Später** | Agenten und Kampf · Runen · Forschung und RPG · Dungeons · Modding · Skalierung und Release |
+
+Bilder: `docs/spielfigur.png` (Figur und Welt), `docs/abbauen.png` (Abbauen und Inventar), `docs/icons_preview.png` (Icons).
+
+## Was schon geht
+
+| Bereich | Stand |
+|---|---|
+| Hauptmenü | Läuft über einer Demo-Welt mit kreisender Kamera. „Weiterspielen“ lädt die zuletzt gespielte Welt. „Optionen“ und „Nach Updates suchen“ (unten links neben der Version). |
+| Neue Welt | Name, Seed (Zahl oder Text, leer = zufällig), Größe Klein/Mittel/Groß/Riesig (10.000² bis 100.000² Zellen) oder Breite und Höhe getrennt (K36). |
+| Welt laden | Liste aller Spielstände mit Seed, Größe, zuletzt gespielt und Spielzeit; Löschen mit Bestätigung. |
+| Welt | Kontinente, Ozean am Weltrand (K48), Seen, Hügel, Gebirge, Klima (Norden kälter) und 8 Bodenarten. Bäume (Nadel/Laub) und Felsen; in der Ferne als vereinfachte Modelle, Sichtweite einstellbar. |
+| Technik | Chunks 32×32, Quadtree-LOD (1–16 m Raster, Skirts gegen Risse), Hintergrund-Threads, Floating Origin in 256-m-Schritten, Wasser mit Tiefenfarbe und Uferschaum. |
+| Spielfigur | Low-Poly-Figur mit prozeduraler Animation. Gehen 4,2 m/s, Rennen 7,6 m/s, Hänge über ca. 48° sperren, Baumstämme und Felsen sind Hindernisse, ab 1,35 m Wassertiefe wird geschwommen. Unter Baumkronen werden die Kronen um die Figur herum ausgeblendet (nah gezoomt), hinter Hügeln bleibt sie als Silhouette sichtbar. |
+| Steuerung (K22) | **Rechtsklick** läuft dorthin (halten = folgen), **Linksklick** auf Baum/Fels läuft hin und baut ab, bis er leer ist, Linksklick auf einen Beutel hebt ihn auf. WASD läuft und bricht ab. Zwei Modi mit V: **Direkt** (die Figur blickt zur Maus) und **Zielklick** (die Figur blickt in Laufrichtung). |
+| Hervorhebung | Was unter der Maus liegt, bekommt einen hellen Umriss (rötlich, wenn das Werkzeug fehlt) und eine Info mit Vorrat. Das Ziel nach dem Klick leuchtet türkis mit Ring am Boden und kurzem Puls als Bestätigung. |
+| Abbauen (6.8) | Jeder Baum und Fels ist ein Rohstoff-Knoten mit fester ID. Bäume brauchen eine Axt, Felsen eine Spitzhacke. Ein Schlag = eine Einheit. Gefällte Bäume kippen um, lassen einen Stumpf und wachsen nie nach (K18). Felsen schrumpfen, regenerieren langsam und verschwinden endgültig, wenn sie leer sind (K17). |
+| Inventar (6.7, E20) | 24 Slots, Fenster mit **I**: Ziehen verschiebt/vereint/tauscht, Rechtsklick teilt, „Sortieren“, Tooltip. Aus dem Fenster ziehen legt den Stapel vor die Figur. Was nicht mehr passt, landet in einem Beutel am Boden. Beutel in 1,3 m Nähe werden automatisch aufgesammelt, weiter weg per Linksklick. |
+| Optionen | Audio (Gesamt, Musik, Effekte) · Grafik & Leistung (Vollbild, VSync Aus/An/Adaptiv/Mailbox, Bildrate frei begrenzbar 5–1000 FPS, Schatten, Sichtweite Bäume & Felsen Niedrig ≈430 m bis Sehr hoch ≈2,4 km, Kronen ausblenden, FPS-Anzeige) · Spiel (Autosave aus/2/5/10/15 min) · Tastenbelegung (jede Aktion mit zwei Belegungen, Tasten oder Maustasten, Konflikte werden umgehängt, Zurücksetzen). Gespeichert in `%APPDATA%\ModularSandbox\settings.json`. |
+| Musik und Sounds | Selbst erzeugt (`tools/generate_audio.py`): ruhige Musikschleife, Naturkulisse, Axt- und Spitzhackenschläge, Baumfall, Felsbröckeln, Aufheben, Ablegen, Klicks. Geräusche in der Welt sind räumlich. |
+| Updates | „Nach Updates suchen“ prüft die Releases dieses Repos, lädt die neue Version, sichert die alte als Zip und installiert über die Kopie. Solange das Repo privat ist, nur mit angemeldeter GitHub CLI (`gh auth login`). |
+| Daten (K50) | Gegenstände, Rohstoffe und Balancing in `data/*.json`, Icons in `assets/icons/` (selbst erzeugt). |
+| Spielstände | `Saves/World_###/` mit Ordnerstruktur aus Kapitel 17, atomares Schreiben, Rotations-Backups (3), Autosave. Abgebaute Knoten als Deltas je 512-m-Region in `chunks/r_X_Z.json.gz`, Beutel in `entities/item_piles.json`. Spielstände aus 0.1–0.3 laden weiter. |
+
+## Steuerung
+
+Standardbelegung, änderbar unter Optionen → Tastenbelegung.
+
+| Taste | Aktion |
+|---|---|
+| Rechte Maustaste | Dorthin laufen; gedrückt halten, um dem Zeiger zu folgen |
+| Linke Maustaste | Auf Baum/Fels: hinlaufen und abbauen, bis er leer ist · auf Beutel: hinlaufen und aufheben |
+| W A S D / Pfeiltasten | Laufen (bricht Abbauen ab) |
+| Shift | Rennen (im Wasser: schneller schwimmen) |
+| I | Inventar öffnen/schließen |
+| V | Steuerungsmodus wechseln (Direkt ↔ Zielklick) |
+| Q / E | Kamera drehen |
+| R / F | Kamera neigen (35°–80°) |
+| Mausrad | Zoomen (8–250 m) |
+| Mittlere Maustaste ziehen | Kamera drehen und neigen |
+| Esc | Pausemenü (Speichern, Optionen, Hauptmenü, Beenden) |
+
+## Bauen und starten
+
+Voraussetzungen: Godot 4.7.2 .NET (mono) unter `%LOCALAPPDATA%\Programs\Godot\Godot_v4.7.2-stable_mono_win64\`
+und .NET SDK 10. Die C#-Pakete von Godot kommen offline aus dem Godot-Ordner (`nuget.config`).
+
+- **Spiel starten.cmd** – importiert beim ersten Mal die Assets, baut den C#-Code und startet das Spiel.
+  Für eine Desktop-Verknüpfung diese Datei als Ziel nehmen, Fenster „Minimiert“, Symbol `assets\icon.ico`.
+- **Im Editor öffnen.cmd** – öffnet das Projekt im Godot-Editor.
+
+Von Hand:
+
+```powershell
+$godot = "$env:LOCALAPPDATA\Programs\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe"
+& $godot --headless --path . --import   # einmalig: Assets importieren
+dotnet build                            # C# bauen
+& $godot --path .                       # starten
+```
+
+Hinweis: Den Projektordner nicht zu tief verschachteln. Ohne aktivierte lange Pfade in Windows scheitert der
+Build, wenn Pfade in `.godot\mono\temp\obj\…` länger als 260 Zeichen werden.
+
+Optionen nach `--`:
+
+- `--saves=<Ordner>` – anderer Spielstand-Ordner
+- `--settings=<Datei>` – andere Einstellungsdatei
+- `--shots=<Ordner>` – automatische Testrunde mit Screenshots: Menü → neue Welt → Figur → Gehen/Rennen →
+  Rechtsklick-Laufen → Weitsicht → Floating Origin → Küste → Gebirge → Steilhang → Baumstamm und Kronen →
+  Schwimmen → Baum per Klick fällen (Hover, Ziel) → Fels per Klick abbauen, mit WASD abbrechen, fertig abbauen →
+  Inventar → volles Inventar (Beutel) → Beutel anklicken und aufheben → Stapel ablegen und wieder aufheben →
+  Pause und Optionen → Updates → Speichern → Laden mit Vergleich. Messwerte im Log (Zeilen mit `[auto]`).
+- Updater-Tests: `--update-test-zip=<zip>`, `--update-dry-run`, `--update-no-restart`, `--update-dir=<Ordner>`, `--update-no-gh`
+
+Spielstände liegen standardmäßig unter `%APPDATA%\ModularSandbox\Saves`.
+
+Release bauen: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\make_release.ps1` erzeugt
+`ModularSandbox-<version>.zip` (Version aus `project.godot`); hochladen als Release `v<version>`.
+
+## Projektaufbau
+
+```text
+src/Main.cs                  Ablauf Menü → Laden → Spiel, Umgebung, Testrunde
+src/Core/                    Spielstände, Einstellungen, Eingabe und Tastenbelegung, Audio, Updater, Kommandozeile
+src/World/WorldGenerator.cs  Deterministischer Generator (reines C#, ohne Engine-Typen)
+src/World/TileBuilder.cs     Kachel-Meshes, Skirts, Platzierungsregeln für Bäume/Felsen (Worker-Threads)
+src/World/TerrainStreamer.cs Quadtree-LOD, Job-Verteilung, lückenloser Kachelwechsel, Sichtweite der Deko
+src/World/FarDecor.cs        Ferne Bäume/Felsen: vereinfachte Modelle auf groben Kacheln, Ausblenden ohne Ploppen
+src/World/WorldView.cs       Welt-Knoten mit Floating Origin, Wasser, Kamera, Figur, Mausstrahl auf Gelände
+src/World/PlayerCharacter.cs Spielfigur: Steuerung, Bewegung, Hang, Wasser, Zielmarker
+src/World/PlayerGathering.cs Abbauen und Aufheben (Zielen, Hinlaufen, Schläge, Beute)
+src/World/CharacterModel.cs  Figur aus Grundkörpern, prozedurale Animation
+src/World/ResourceField.cs   Bäume/Felsen als Rohstoff-Knoten, Mausstrahl-Treffer
+src/World/SelectionHighlight.cs Umriss und Bodenring für Hover und Ziel
+src/World/CanopyFade.cs      Kronen um die Figur ausblenden
+src/World/HarvestEffects.cs  Wackeln, Späne, fallender Baum, zerbröselnder Fels, schwebende Texte
+src/Game/                    Reines C#: Gegenstände, Inventar, Rohstoffe, Weltänderungen, Beutel (mit Tests)
+src/UI/                      Menüs, Optionen, Update-Dialog, Ladebildschirm, HUD, Inventar (im Code gebaut)
+data/                        items.json, resources.json, balancing.json (K50)
+shaders/                     Gelände, Wasser, Silhouette, Kronen, Hervorhebung
+assets/                      Prozedural erzeugte Texturen, Icons, Musik und Sounds
+tools/                       Generatoren (Texturen, Icons, Audio), make_release.ps1, CoreTests, MapPreview
+docs/                        Roadmap, Konzept, Bilder
+```
+
+Neu erzeugen: `python tools/generate_textures.py`, `python tools/generate_icons.py`, `python tools/generate_audio.py`.
+Tests der Spiellogik: `dotnet run --project tools/CoreTests`.
+Karte einer Welt ansehen: `dotnet run --project tools/MapPreview -- <Ausgabeordner> <Seed> <Breite> <Höhe>`.

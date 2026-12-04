@@ -1,0 +1,455 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using ModularSandbox.Game;
+
+namespace ModularSandbox.UI;
+
+/// <summary>
+/// Inventory window (key I): slot grid with item icons and counts, tooltips, drag and drop
+/// (move/merge/swap via Inventory.MoveOrMerge), right click splits a stack, "Sortieren"
+/// button. Dragging a slot outside the window raises DropRequested. Blocks mouse input to
+/// the world only where it is drawn.
+/// </summary>
+/// <remarks>
+/// Layout: a full-screen, input-transparent root holds the panel (right side, vertically
+/// centred), the item tooltip and a full-screen drop zone that is only visible while a slot
+/// of this window is being dragged.
+/// </remarks>
+public partial class InventoryWindow : Control
+{
+    public bool IsOpen => Visible;
+    /// <summary>The player dragged this slot out of the window: put it on the ground.</summary>
+    public event Action<int> DropRequested;
+    /// <summary>Raised after the window was closed (Close(), the × button or Toggle).</summary>
+    public event Action Closed;
+
+    public const int Columns = 6;
+    public const float SlotSize = 72;
+    const int SlotGap = 6;
+    const float ScreenMargin = 24;
+
+    const string DragSlotKey = "inventory_slot";
+    const string DragOwnerKey = "inventory_window";
+
+    readonly PanelContainer _panel;
+    readonly GridContainer _grid;
+    readonly Label _usage;
+    readonly Button _sort;
+    readonly ItemTooltip _tooltip;
+    readonly InventoryDropZone _dropZone;
+    readonly List<InventorySlot> _slots = new();
+
+    Inventory _inventory;
+    bool _subscribed;
+    bool _dirty = true;
+    int _hovered = -1;
+    int _dragFrom = -1;
+    int _dropTarget = -1;
+    Control _dragPreview;
+    Control _dragDropHint;
+    /// <summary>Last mouse position from input events (viewport coordinates).</summary>
+    Vector2 _pointer = new(-1, -1);
+
+    public InventoryWindow()
+    {
+        SetAnchorsPreset(LayoutPreset.FullRect);
+        MouseFilter = MouseFilterEnum.Ignore;
+
+        // Behind the panel: catches drops outside the window, only while dragging.
+        _dropZone = new InventoryDropZone { Name = "DropZone", Visible = false };
+        _dropZone.Init(this);
+        AddChild(_dropZone);
+
+        // Stops clicks and also the mouse wheel (no camera zoom while scrolling over the window).
+        _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop, MouseForcePassScrollEvents = false };
+        _panel.AddThemeStyleboxOverride("panel",
+            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+        _panel.SetAnchorsPreset(LayoutPreset.CenterRight);
+        _panel.GrowHorizontal = GrowDirection.Begin;
+        _panel.GrowVertical = GrowDirection.Both;
+        _panel.OffsetLeft = _panel.OffsetRight = -ScreenMargin;
+        AddChild(_panel);
+
+        var margin = UiTheme.Margin(20, 14, 16, 16);
+        margin.MouseFilter = MouseFilterEnum.Ignore;
+        _panel.AddChild(margin);
+        var col = UiTheme.VBox(12);
+        col.MouseFilter = MouseFilterEnum.Ignore;
+        margin.AddChild(col);
+
+        // Header: title, slot usage, sort and close buttons.
+        var header = UiTheme.HBox(10);
+        header.MouseFilter = MouseFilterEnum.Ignore;
+        col.AddChild(header);
+        var title = UiTheme.Label("Inventar", 24, UiTheme.Text, bold: true);
+        title.VerticalAlignment = VerticalAlignment.Center;
+        header.AddChild(title);
+        _usage = UiTheme.Label("", 14, UiTheme.TextDim);
+        _usage.VerticalAlignment = VerticalAlignment.Center;
+        _usage.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        header.AddChild(_usage);
+        header.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+
+        _sort = UiTheme.Button("Sortieren", 0, 34, 15);
+        _sort.FocusMode = FocusModeEnum.None;
+        _sort.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _sort.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.12f, 0.21f, 0.27f), 6, new Color(1, 1, 1, 0.06f), 1, 14, 4));
+        _sort.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(0.17f, 0.32f, 0.41f), 6, UiTheme.AccentHover, 1, 14, 4));
+        _sort.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent.Darkened(0.15f), 6, UiTheme.AccentHover, 1, 14, 4));
+        _sort.Pressed += () => _inventory?.Sort();
+        header.AddChild(_sort);
+
+        var close = UiTheme.Button("×", 34, 34, 22);
+        close.FocusMode = FocusModeEnum.None;
+        close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("pressed", UiTheme.Box(new Color(1, 1, 1, 0.14f), 6, null, 0, 0, 0));
+        close.AddThemeColorOverride("font_color", UiTheme.TextDim);
+        close.Pressed += Close;
+        header.AddChild(close);
+
+        _grid = new GridContainer { Columns = Columns, MouseFilter = MouseFilterEnum.Ignore };
+        _grid.AddThemeConstantOverride("h_separation", SlotGap);
+        _grid.AddThemeConstantOverride("v_separation", SlotGap);
+        col.AddChild(_grid);
+
+        var hint = UiTheme.Label("Ziehen: verschieben · Rechtsklick: teilen\nAus dem Fenster ziehen: ablegen · I schließen", 13, UiTheme.TextDim);
+        hint.MouseFilter = MouseFilterEnum.Ignore;
+        col.AddChild(hint);
+
+        _tooltip = new ItemTooltip { Name = "Tooltip" };
+        AddChild(_tooltip);
+
+        EnsureSlots(24);
+    }
+
+    // ---------------------------------------------------------------- public API
+
+    public void Open(Inventory inventory)
+    {
+        if (inventory != null) Bind(inventory);
+        if (_pointer.X < 0 && IsInsideTree()) _pointer = GetGlobalMousePosition();
+        Visible = true;
+        Refresh();
+    }
+
+    public void Close()
+    {
+        bool wasOpen = Visible;
+        Visible = false;
+        HideTooltip();
+        _hovered = -1;
+        foreach (var s in _slots) s.ClearHover();
+        _dropZone.Visible = false;
+        if (wasOpen) Closed?.Invoke();
+    }
+
+    public void Toggle(Inventory inventory)
+    {
+        if (IsOpen) Close();
+        else Open(inventory);
+    }
+
+    /// <summary>
+    /// Shows this inventory (the window may stay closed). Unsubscribes from the previous one;
+    /// null unbinds. Changed is unsubscribed automatically when the window leaves the tree.
+    /// </summary>
+    public void Bind(Inventory inventory)
+    {
+        if (ReferenceEquals(inventory, _inventory)) return;
+        Unsubscribe();
+        _inventory = inventory;
+        Subscribe();
+        _hovered = -1;
+        HideTooltip();
+        if (inventory != null) EnsureSlots(inventory.SlotCount);
+        _dirty = true;
+    }
+
+    public Inventory Bound => _inventory;
+
+    /// <summary>True while a slot of this window is being dragged.</summary>
+    public bool IsDragging => _dragFrom >= 0;
+
+    /// <summary>
+    /// True while the mouse is over the open panel or a slot is being dragged: the world should
+    /// ignore the pointer then (no hover tooltip, no gathering).
+    /// </summary>
+    public bool IsPointerOver => IsOpen && (IsDragging || _panel.GetGlobalRect().HasPoint(_pointer));
+
+    /// <summary>Screen rectangle of the panel (empty while closed); lets other HUD parts avoid it.</summary>
+    public Rect2 PanelRect => IsOpen ? _panel.GetGlobalRect() : new Rect2();
+
+    // ---------------------------------------------------------------- lifecycle
+
+    public override void _EnterTree()
+    {
+        Subscribe();
+        _dirty = true;
+    }
+
+    public override void _ExitTree() => Unsubscribe();
+
+    public override void _Input(InputEvent e)
+    {
+        // Track the pointer from events (also covers drags, where hover notifications are unreliable).
+        if (e is InputEventMouse m) _pointer = m.Position;
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationDragEnd) EndDrag();
+        else if (what == NotificationVisibilityChanged && !IsVisibleInTree()) HideTooltip();
+    }
+
+    public override void _Process(double delta)
+    {
+        // Safety net in case the drag-end notification was missed (e.g. window hidden mid-drag).
+        if (_dragFrom >= 0 && !GetViewport().GuiIsDragging()) EndDrag();
+        if (!Visible) return;
+        if (_dirty) Refresh();
+        if (_dragFrom >= 0) UpdateDragFeedback();
+        else if (_tooltip.Visible) PlaceTooltip();
+    }
+
+    void Subscribe()
+    {
+        if (_subscribed || _inventory == null || !IsInsideTree()) return;
+        _inventory.Changed += OnInventoryChanged;
+        _subscribed = true;
+    }
+
+    void Unsubscribe()
+    {
+        if (!_subscribed) return;
+        _inventory.Changed -= OnInventoryChanged;
+        _subscribed = false;
+    }
+
+    void OnInventoryChanged() => _dirty = true;
+
+    // ---------------------------------------------------------------- slots
+
+    void EnsureSlots(int count)
+    {
+        count = Math.Max(0, count);
+        while (_slots.Count > count)
+        {
+            var last = _slots[^1];
+            _slots.RemoveAt(_slots.Count - 1);
+            _grid.RemoveChild(last);
+            last.QueueFree();
+        }
+        while (_slots.Count < count)
+        {
+            var slot = new InventorySlot { Name = $"Slot{_slots.Count}" };
+            slot.Init(this, _slots.Count);
+            _slots.Add(slot);
+            _grid.AddChild(slot);
+        }
+    }
+
+    void Refresh()
+    {
+        _dirty = false;
+        if (_inventory == null)
+        {
+            foreach (var s in _slots) s.SetStack(ItemStack.Empty, null);
+            _usage.Text = "";
+            HideTooltip();
+            return;
+        }
+        if (_slots.Count != _inventory.SlotCount) EnsureSlots(_inventory.SlotCount);
+
+        int used = 0;
+        for (int i = 0; i < _slots.Count; i++)
+        {
+            var stack = _inventory[i];
+            if (!stack.IsEmpty) used++;
+            _slots[i].SetStack(stack, stack.IsEmpty ? null : GameData.Icon(stack.Item));
+            _slots[i].SetDragState(i == _dragFrom, i == _dropTarget);
+        }
+        _usage.Text = $"{used} / {_slots.Count} Plätze";
+        _sort.Disabled = used == 0;
+        if (_hovered >= 0 && _dragFrom < 0) UpdateTooltip();
+    }
+
+    internal void OnSlotHover(int index, bool entered)
+    {
+        if (entered) _hovered = index;
+        else if (_hovered == index) _hovered = -1;
+        if (_dragFrom < 0) UpdateTooltip();
+    }
+
+    internal void SplitSlot(int index)
+    {
+        if (_inventory == null || index < 0 || index >= _inventory.SlotCount) return;
+        _inventory.Split(index);
+    }
+
+    int SlotAt(Vector2 globalPos)
+    {
+        for (int i = 0; i < _slots.Count; i++)
+            if (_slots[i].GetGlobalRect().HasPoint(globalPos)) return i;
+        return -1;
+    }
+
+    // ---------------------------------------------------------------- tooltip
+
+    void UpdateTooltip()
+    {
+        if (!Visible || _inventory == null || _hovered < 0 || _hovered >= _inventory.SlotCount || _inventory[_hovered].IsEmpty)
+        {
+            HideTooltip();
+            return;
+        }
+        _tooltip.SetItem(_inventory[_hovered]);
+        _tooltip.Visible = true;
+        PlaceTooltip();
+    }
+
+    void HideTooltip() => _tooltip.Visible = false;
+
+    /// <summary>
+    /// Next to the hovered slot, top aligned: left of it unless that would reach into the screen
+    /// centre (where the player stands), otherwise right of it; clamped to the screen.
+    /// </summary>
+    void PlaceTooltip()
+    {
+        if (_hovered < 0 || _hovered >= _slots.Count) return;
+        _tooltip.ResetSize();
+        var size = _tooltip.Size;
+        var screen = GetViewportRect().Size;
+        var slot = _slots[_hovered].GetGlobalRect();
+        const float gap = 8, edge = 8;
+        float keepClear = screen.X * 0.5f + 60;
+        float x = slot.Position.X - gap - size.X;
+        if (x < keepClear && slot.End.X + gap + size.X <= screen.X - edge) x = slot.End.X + gap;
+        x = Mathf.Clamp(x, edge, Mathf.Max(edge, screen.X - size.X - edge));
+        float y = Mathf.Clamp(slot.Position.Y, edge, Mathf.Max(edge, screen.Y - size.Y - edge));
+        _tooltip.GlobalPosition = new Vector2(x, y).Round();
+    }
+
+    // ---------------------------------------------------------------- drag and drop
+
+    /// <summary>Called from the slot's _GetDragData. Returns the drag data or nil (no drag).</summary>
+    internal Variant BeginDrag(InventorySlot slot)
+    {
+        if (!Visible || _inventory == null || slot.Index >= _inventory.SlotCount) return default;
+        var stack = _inventory[slot.Index];
+        if (stack.IsEmpty) return default;
+
+        _dragFrom = slot.Index;
+        _dropTarget = -1;
+        _dropZone.Visible = true;
+        HideTooltip();
+        _dragPreview = MakeDragPreview(stack, out _dragDropHint);
+        slot.SetDragPreview(_dragPreview);
+        _slots[slot.Index].SetDragState(true, false);
+        return new Godot.Collections.Dictionary { [DragSlotKey] = slot.Index, [DragOwnerKey] = this };
+    }
+
+    /// <summary>True if the data comes from a drag that started in this window.</summary>
+    internal bool IsOwnDrag(Variant data, out int from)
+    {
+        from = -1;
+        if (data.VariantType != Variant.Type.Dictionary) return false;
+        var d = data.AsGodotDictionary();
+        if (!d.ContainsKey(DragOwnerKey) || !d.ContainsKey(DragSlotKey)) return false;
+        if (d[DragOwnerKey].AsGodotObject() != this) return false;
+        from = d[DragSlotKey].AsInt32();
+        return _inventory != null && from >= 0 && from < _inventory.SlotCount;
+    }
+
+    /// <summary>Drop on a slot: move, merge or swap.</summary>
+    internal void DropOnSlot(int from, int to)
+    {
+        if (_inventory == null || from == to) return;
+        if (from < 0 || to < 0 || from >= _inventory.SlotCount || to >= _inventory.SlotCount) return;
+        if (_inventory[from].IsEmpty) return; // emptied meanwhile (e.g. by a script)
+        _inventory.MoveOrMerge(from, to);
+    }
+
+    /// <summary>Drop outside the panel: ask the game to put the stack on the ground.</summary>
+    internal void DropOutside(int from)
+    {
+        if (_inventory == null || from < 0 || from >= _inventory.SlotCount || _inventory[from].IsEmpty) return;
+        RaiseDrop(from);
+    }
+
+    void EndDrag()
+    {
+        if (_dragFrom < 0 && !_dropZone.Visible) return;
+        _dragFrom = -1;
+        _dropTarget = -1;
+        _dropZone.Visible = false;
+        _dragPreview = null;
+        _dragDropHint = null;
+        _hovered = Visible ? SlotAt(_pointer) : -1;
+        _dirty = true;
+    }
+
+    void UpdateDragFeedback()
+    {
+        var mouse = _pointer;
+        int target = SlotAt(mouse);
+        if (target == _dragFrom) target = -1;
+        if (target != _dropTarget)
+        {
+            if (_dropTarget >= 0 && _dropTarget < _slots.Count) _slots[_dropTarget].SetDragState(false, false);
+            _dropTarget = target;
+            if (target >= 0) _slots[target].SetDragState(false, true);
+        }
+        if (_dragDropHint != null && IsInstanceValid(_dragDropHint))
+            _dragDropHint.Visible = !_panel.GetGlobalRect().HasPoint(mouse);
+    }
+
+    static Control MakeDragPreview(ItemStack stack, out Control dropHint)
+    {
+        var root = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        var back = new Panel { MouseFilter = MouseFilterEnum.Ignore, Position = new Vector2(-34, -34), Size = new Vector2(68, 68) };
+        back.AddThemeStyleboxOverride("panel", InventorySlot.PreviewStyle);
+        root.AddChild(back);
+        var icon = new TextureRect
+        {
+            Texture = GameData.Icon(stack.Item),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            Position = new Vector2(-27, -27),
+            Size = new Vector2(54, 54),
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        root.AddChild(icon);
+        if (stack.Count > 1)
+        {
+            var count = InventorySlot.MakeCountLabel();
+            count.Text = stack.Count.ToString();
+            count.Position = new Vector2(-34, -34);
+            count.Size = new Vector2(62, 66);
+            root.AddChild(count);
+        }
+
+        // "Ablegen" pill under the icon, visible while the pointer is outside the panel.
+        var pill = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false, Position = new Vector2(-34, 40) };
+        pill.AddThemeStyleboxOverride("panel", UiTheme.Box(UiTheme.Overlay, 5, UiTheme.Warning with { A = 0.6f }, 1, 8, 2));
+        var pillText = UiTheme.Label("Ablegen", 13, UiTheme.Warning, bold: true);
+        pillText.MouseFilter = MouseFilterEnum.Ignore;
+        pill.AddChild(pillText);
+        root.AddChild(pill);
+        dropHint = pill;
+        return root;
+    }
+
+    void RaiseDrop(int slot) => DropRequested?.Invoke(slot);
+
+    // ---------------------------------------------------------------- test hooks
+
+    internal InventorySlot SlotControl(int index) => index >= 0 && index < _slots.Count ? _slots[index] : null;
+    internal Button SortButton => _sort;
+    internal Control PanelControl => _panel;
+    internal ItemTooltip TooltipControl => _tooltip;
+    /// <summary>Shows the tooltip as if the mouse hovered this slot.</summary>
+    internal void ShowTooltipFor(int index) => OnSlotHover(index, true);
+}

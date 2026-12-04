@@ -1,0 +1,147 @@
+using Godot;
+using ModularSandbox.Game;
+
+namespace ModularSandbox.UI;
+
+/// <summary>
+/// One slot of the inventory grid: icon, count (bottom right, hidden for 1), hover highlight.
+/// Drag and drop and right click are forwarded to the owning InventoryWindow.
+/// </summary>
+public partial class InventorySlot : Control
+{
+    static readonly StyleBoxFlat EmptyStyle = UiTheme.Box(new Color(0.055f, 0.10f, 0.135f, 0.95f), 6, new Color(1, 1, 1, 0.045f), 1, 0, 0);
+    static readonly StyleBoxFlat FilledStyle = UiTheme.Box(new Color(0.10f, 0.175f, 0.225f), 6, new Color(1, 1, 1, 0.08f), 1, 0, 0);
+    static readonly StyleBoxFlat HoverStyle = UiTheme.Box(new Color(0.15f, 0.28f, 0.36f), 6, UiTheme.AccentHover, 1, 0, 0);
+    static readonly StyleBoxFlat SourceStyle = UiTheme.Box(new Color(0.045f, 0.085f, 0.11f), 6, UiTheme.AccentHover with { A = 0.45f }, 1, 0, 0);
+    static readonly StyleBoxFlat TargetStyle = UiTheme.Box(UiTheme.Accent.Darkened(0.35f), 6, UiTheme.AccentHover, 2, 0, 0);
+    internal static readonly StyleBoxFlat PreviewStyle = UiTheme.Shadowed(UiTheme.Box(new Color(0.15f, 0.28f, 0.36f, 0.9f), 8, UiTheme.AccentHover, 1, 0, 0), 10, 0.45f);
+
+    InventoryWindow _window;
+    readonly TextureRect _icon;
+    readonly Label _count;
+    bool _empty = true;
+    bool _hover;
+    bool _source;
+    bool _target;
+
+    public int Index { get; private set; }
+    public ItemStack Stack { get; private set; } = ItemStack.Empty;
+    /// <summary>The count as displayed ("" when hidden).</summary>
+    public string CountText => _count.Visible ? _count.Text : "";
+
+    public InventorySlot()
+    {
+        CustomMinimumSize = new Vector2(InventoryWindow.SlotSize, InventoryWindow.SlotSize);
+        MouseFilter = MouseFilterEnum.Stop;
+
+        _icon = new TextureRect
+        {
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        _icon.SetAnchorsPreset(LayoutPreset.FullRect);
+        _icon.OffsetLeft = _icon.OffsetTop = 8;
+        _icon.OffsetRight = _icon.OffsetBottom = -8;
+        AddChild(_icon);
+
+        _count = MakeCountLabel();
+        _count.SetAnchorsPreset(LayoutPreset.FullRect);
+        _count.OffsetRight = -6;
+        _count.OffsetBottom = -1;
+        AddChild(_count);
+
+        MouseEntered += () => SetHover(true);
+        MouseExited += () => SetHover(false);
+    }
+
+    public void Init(InventoryWindow window, int index)
+    {
+        _window = window;
+        Index = index;
+    }
+
+    /// <summary>Bold count label with outline, aligned bottom right.</summary>
+    internal static Label MakeCountLabel()
+    {
+        var l = UiTheme.Outlined(UiTheme.Label("", 17, UiTheme.Text, bold: true), 6);
+        l.HorizontalAlignment = HorizontalAlignment.Right;
+        l.VerticalAlignment = VerticalAlignment.Bottom;
+        l.MouseFilter = MouseFilterEnum.Ignore;
+        return l;
+    }
+
+    public void SetStack(ItemStack stack, Texture2D icon)
+    {
+        Stack = stack;
+        bool empty = stack.IsEmpty;
+        _icon.Texture = empty ? null : icon;
+        _count.Text = !empty && stack.Count > 1 ? stack.Count.ToString() : "";
+        _count.Visible = _count.Text != "";
+        if (empty != _empty)
+        {
+            _empty = empty;
+            QueueRedraw();
+        }
+        UpdateModulate();
+    }
+
+    public void SetDragState(bool source, bool target)
+    {
+        if (source == _source && target == _target) return;
+        _source = source;
+        _target = target;
+        UpdateModulate();
+        QueueRedraw();
+    }
+
+    /// <summary>Forgets the hover state (the window was closed under the mouse).</summary>
+    public void ClearHover()
+    {
+        if (!_hover) return;
+        _hover = false;
+        QueueRedraw();
+    }
+
+    void SetHover(bool hover)
+    {
+        _hover = hover;
+        QueueRedraw();
+        _window?.OnSlotHover(Index, hover);
+    }
+
+    void UpdateModulate()
+    {
+        // The dragged stack stays visible as a ghost in its slot.
+        _icon.Modulate = new Color(1, 1, 1, _source ? 0.3f : 1f);
+        _count.Modulate = new Color(1, 1, 1, _source ? 0.3f : 1f);
+    }
+
+    public override void _Draw()
+    {
+        StyleBox box = _target ? TargetStyle
+            : _source ? SourceStyle
+            : _hover && !_empty && !(_window?.IsDragging ?? false) ? HoverStyle
+            : _hover && !(_window?.IsDragging ?? false) ? FilledStyle
+            : _empty ? EmptyStyle : FilledStyle;
+        DrawStyleBox(box, new Rect2(Vector2.Zero, Size));
+    }
+
+    public override Variant _GetDragData(Vector2 atPosition) => _window?.BeginDrag(this) ?? default;
+
+    public override bool _CanDropData(Vector2 atPosition, Variant data) => _window != null && _window.IsOwnDrag(data, out _);
+
+    public override void _DropData(Vector2 atPosition, Variant data)
+    {
+        if (_window != null && _window.IsOwnDrag(data, out int from)) _window.DropOnSlot(from, Index);
+    }
+
+    public override void _GuiInput(InputEvent e)
+    {
+        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right })
+        {
+            _window?.SplitSlot(Index);
+            AcceptEvent();
+        }
+    }
+}
