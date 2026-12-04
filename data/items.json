@@ -165,5 +165,21 @@
       "icon": "roasted_pine_nuts.png",
       "food": 20
     },
+      {
+      "id": "item.charcoal",
+      "name": "Holzkohle",
+      "description": "Im Ofen verkohltes Holz. Brennt lange und heiß, ein guter Brennstoff für Öfen.",
+      "category": "resource",
+      "stackSize": 50,
+      "icon": "charcoal.png"
+    },
+    {
+      "id": "item.stone_brick",
+      "name": "Steinziegel",
+      "description": "Im Ofen gebrannter Ziegel aus Stein, ein festes Baumaterial für Mauern.",
+      "category": "resource",
+      "stackSize": 50,
+      "icon": "stone_brick.png"
+    },
   ],
 }

@@ -591,6 +591,7 @@ public partial class Main : Node
             if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
             _hud.Storage.Open(building.Id);
         }
+        else if (MachineRules.IsMachine(def)) OpenMachine(building.Id);
         else if (!string.IsNullOrEmpty(def.Station) && !_hud.Crafting.IsOpen)
         {
             _hud.Crafting.Open();
@@ -1196,6 +1197,9 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame) await MpBuilding();
                 if ((role is "a" or "walk") && InGame) await MpStations();
                 if ((role is "a" or "walk") && InGame) await MpLevels();
+                if ((role is "a" or "walk") && InGame) await MpMachines();
+                if ((role is "a" or "walk") && InGame) await MpPower(); // stage 24
+                if (role == "a" && InGame) await MpConveyors();
             }
             while (InGame && Left() > 1.5) await Wait(0.25);
             if (InGame) FinalReport(dir);
@@ -1230,6 +1234,7 @@ public partial class Main : Node
                 GD.Print(Inv($"[mp] seen-level t={t} id={r.Info.NetId} level={r.State.Level} y={r.State.Elevation:0.00} figure-y={_world.Remotes?.Get(r.Info.NetId)?.Elevation ?? float.NaN:0.00} name={r.Info.Name}"));
             foreach (var f in Figures(dir))
                 GD.Print(Inv($"[mp] figure t={t} id={f.Info.NetId} x={f.X:0.00} z={f.Z:0.00} visible={f.Visible} name={f.Info.Name}"));
+            LogSeenLamps(); // stage 24
             await Wait(0.25);
         }
     }
@@ -1496,6 +1501,10 @@ public partial class Main : Node
             await TourMods(dir);
             await TourDayNight(dir);
             await TourLevels(dir);
+            await TourCellar(dir);
+            await TourMachines(dir);
+            await TourConveyors(dir);
+            await TourPower(dir); // stage 24
 
             Pause();
             await Wait(0.3);

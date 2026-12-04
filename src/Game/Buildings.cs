@@ -41,12 +41,28 @@ public sealed class BuildingDef
     public int StorageSlots { get; set; }
     /// <summary>Light radius in metres (campfire), 0 = none.</summary>
     public float LightRadius { get; set; }
+    /// <summary>Power drawn while working, in kW (stage 24); 0 = needs no power.</summary>
+    public float PowerUse { get; set; }
+    /// <summary>Power produced, in kW (generators, stage 24); 0 = none.</summary>
+    public float PowerOutput { get; set; }
+    /// <summary>Power pole reach in metres (stage 24): connects to poles, generators and consumers this close; 0 = no pole.</summary>
+    public float PowerRange { get; set; }
     /// <summary>Level role (stage 11): "platform" (walkable floor on level ≥ 1), "connector" (stairs between levels) or null.</summary>
     public string Role { get; set; }
     /// <summary>Levels this type may be placed on (null = every level of LevelRules.Min..Max).</summary>
     public List<int> Levels { get; set; }
     /// <summary>Connector only: the level the stairs lead to from their own level.</summary>
     public int? ConnectsTo { get; set; }
+    /// <summary>Machine kind (stage 23, "furnace", "saw"): runs the recipes with this station automatically; null = no machine.</summary>
+    public string Machine { get; set; }
+    /// <summary>Machine slot counts (stage 23).</summary>
+    public int MachineInputSlots { get; set; } = 2;
+    public int MachineFuelSlots { get; set; } = 1;
+    public int MachineOutputSlots { get; set; } = 2;
+    /// <summary>Machine work speed: a unit takes recipe Duration / MachineSpeed seconds (stage 23).</summary>
+    public float MachineSpeed { get; set; } = 1f;
+    /// <summary>Fuel the machine burns (stage 23); empty = needs no fuel.</summary>
+    public List<FuelValue> Fuel { get; set; }
 }
 
 /// <summary>All building types (loaded by GameData from data/buildings.json).</summary>
@@ -168,6 +184,14 @@ public sealed class Building
     public List<SlotData> Storage { get; set; }
     /// <summary>Level (stage 11): 0 = ground, 1 = on platforms, -1 = cellar. Old saves without it = 0.</summary>
     public int Level { get; set; }
+    /// <summary>Machine state (stage 23), null for other buildings (created on first use).</summary>
+    public MachineState Machine { get; set; }
+    /// <summary>Conveyor belt (stage 25): items on the belt cell, null otherwise. Inserter: the item it moved last.</summary>
+    public List<BeltItem> Belt { get; set; }
+    /// <summary>Inserter filter item id (stage 25), null = any item.</summary>
+    public string Filter { get; set; }
+    /// <summary>Power satisfaction 0..1 of a consumer or generator (stage 24, set by the authority; 1 = fully powered/working, 0 until computed).</summary>
+    public float Power { get; set; }
 
     /// <summary>Footprint of this building (needs its definition; unknown definition = 1×1).</summary>
     public Footprint GetFootprint(BuildingDef def = null)
@@ -185,7 +209,11 @@ public sealed class Building
         Rotation = Rotation,
         Owner = Owner,
         Level = Level,
+        Power = Power,
         Storage = Storage?.Select(s => new SlotData { Slot = s.Slot, Item = s.Item, Count = s.Count }).ToList(),
+        Machine = Machine?.Clone(),
+        Belt = Belt?.Select(i => i.Clone()).ToList(),
+        Filter = Filter,
     };
 }
 

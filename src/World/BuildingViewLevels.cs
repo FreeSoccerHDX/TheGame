@@ -72,6 +72,8 @@ public partial class BuildingView
         scaleY = 1f;
         var f = b.GetFootprint(def);
         if (LevelRules.IsPlatform(def)) return LevelRules.FloorOf(b, def, Ground);
+        if (CellarRules.IsCellar(def)) return LevelRules.StairEnds(_store, b, def, Ground).Bottom; // model reaches down itself
+        if (b.Level < 0) return CellarFloorUnder(f) ?? GroundOf(f) + b.Level * LevelRules.Height;
         if (LevelRules.IsConnector(def))
         {
             var (bottom, top) = LevelRules.StairEnds(_store, b, def, Ground);
@@ -120,13 +122,15 @@ public partial class BuildingView
                 }
             }
         }
+        bool inCellar = p != null && IsInstanceValid(p) && p.Level < 0;
+        UpdateCellarCut(p, inCellar);
         int? limit = FilterLimit;
         foreach (var (b, node) in _nodes.Values)
         {
             var def = BuildingDatabase.Get(b.Def);
             int top = LevelRules.TopLevel(b, def);
             int state = limit is { } l && top > l ? 2
-                : below && top >= 1 && b.GetFootprint(def).DistanceTo(px, pz) < FadeRadius ? 1 : 0;
+                : ((below && top >= 1) || (inCellar && top >= 0 && !CellarRules.IsCellar(def))) && b.GetFootprint(def).DistanceTo(px, pz) < FadeRadius ? 1 : 0;
             int old = _levelState.TryGetValue(b.Id, out int o) ? o : 0;
             if (state == old) continue;
             _levelState[b.Id] = state;

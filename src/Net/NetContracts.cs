@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 4;
+    public const int ProtocolVersion = 5;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -89,6 +89,9 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(PlaceBuildingCommand), "build")]
 [JsonDerivedType(typeof(RemoveBuildingCommand), "unbuild")]
 [JsonDerivedType(typeof(StorageTransferCommand), "store")]
+[JsonDerivedType(typeof(MachineTransferCommand), "machine")]
+[JsonDerivedType(typeof(MachineRecipeCommand), "machine-recipe")]
+[JsonDerivedType(typeof(ConveyorFilterCommand), "cfilter")]
 public abstract record GameCommand;
 
 /// <summary>One tool swing hit the node (sent at the strike moment of the animation).</summary>
@@ -128,6 +131,16 @@ public sealed record RemoveBuildingCommand(long Id) : GameCommand;
 /// slot FromSlot to inventory slot ToSlot (-1 = anywhere). Count 0 = the whole stack.
 /// </summary>
 public sealed record StorageTransferCommand(long BuildingId, bool IntoStorage, int FromSlot, int ToSlot, int Count) : GameCommand;
+/// <summary>
+/// Move items between the own inventory and a machine in reach (stage 23). Group: MachineSlots
+/// (0 input, 1 fuel, 2 output). IntoMachine: inventory slot FromSlot to group slot ToSlot (-1 = anywhere;
+/// never into Output); otherwise group slot FromSlot to inventory slot ToSlot. Count 0 = the whole stack.
+/// </summary>
+public sealed record MachineTransferCommand(long BuildingId, int Group, bool IntoMachine, int FromSlot, int ToSlot, int Count) : GameCommand;
+/// <summary>Choose the recipe of a machine in reach (null/empty = automatic).</summary>
+public sealed record MachineRecipeCommand(long BuildingId, string RecipeId) : GameCommand;
+/// <summary>Sets an inserter's filter item (stage 25); null or "" = any item. GameAuthority.Conveyors.cs.</summary>
+public sealed record ConveyorFilterCommand(long BuildingId, string Item) : GameCommand;
 
 // ---------------------------------------------------------------- events (authority to clients)
 

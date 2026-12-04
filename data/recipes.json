@@ -152,5 +152,40 @@
       "duration": 3.0,
       "station": "campfire",
     },
+      // Machines (stage 23): "station" = BuildingDef.machine; these run automatically in the machine.
+    {
+      "id": "recipe.charcoal",
+      "inputs": [
+        { "item": "item.wood", "count": 1 },
+      ],
+      "outputs": [
+        { "item": "item.charcoal", "count": 1 },
+      ],
+      "duration": 4.0,
+      "station": "furnace",
+    },
+    {
+      "id": "recipe.stone_brick",
+      "inputs": [
+        { "item": "item.stone", "count": 2 },
+      ],
+      "outputs": [
+        { "item": "item.stone_brick", "count": 1 },
+      ],
+      "duration": 4.0,
+      "station": "furnace",
+    },
+    {
+      "id": "recipe.saw_planks",
+      "name": "Bretter sägen",
+      "inputs": [
+        { "item": "item.wood", "count": 1 },
+      ],
+      "outputs": [
+        { "item": "item.planks", "count": 6 },
+      ],
+      "duration": 1.0,
+      "station": "saw",
+    },
   ],
 }

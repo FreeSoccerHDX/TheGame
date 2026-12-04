@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 23 / 50 Stufen erledigt** (Version 0.8.0) · als Nächstes: **Produktion: erste Maschinen, Energie, Förderbänder (Stufen 23–25, Version 0.9)**
+**Stand: 26 / 50 Stufen erledigt** (Version 0.9.0) · als Nächstes: **Rohre, Pumpen, Tanks; Netze über Chunk-Grenzen; Hintergrundsimulation (Stufen 26–28)**
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 
@@ -55,9 +55,9 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 
 | # | Stufe | Status | Version |
 |---|---|---|---|
-| 23 | Rezepte und erste Maschinen (Ofen, Säge) | ⬜ | |
-| 24 | Energie: Erzeuger, Leitungen, Verbraucher | ⬜ | |
-| 25 | Förderbänder, Greifer, Mischbänder mit Sortierern | ⬜ | |
+| 23 | Rezepte und erste Maschinen (Ofen, Säge) | ✅ | 0.9 |
+| 24 | Energie: Erzeuger, Leitungen, Verbraucher | ✅ | 0.9 |
+| 25 | Förderbänder, Greifer, Mischbänder mit Sortierern | ✅ | 0.9 |
 | 26 | Rohre, Pumpen, Tanks | ⬜ | |
 | 27 | Gemeinsame Netzwerkgrundlage, Netze über Chunk-Grenzen | ⬜ | |
 | 28 | Simulationsstufen S1/S2: Hintergrundsimulation und Rekonstruktion | ⬜ | |
@@ -122,7 +122,8 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 3. **Handcrafting, Hunger/Durst und Leben** (Stufen 18–19, Version 0.6) – erledigt.
 4. **Bauen** (Stufen 20–22, Version 0.7) – erledigt.
 5. **Eventbus/Daten-Mods, Ebenen, Tag und Nacht mit Wetter** (Stufen 5, 11, 29, Version 0.8) – erledigt.
-6. **Als Nächstes:** Produktion (Phase 4), beginnend mit Maschinen, Energie und Förderbändern (23–25).
+6. **Keller, Maschinen, Energie, Förderbänder** (Stufen 23–25 und Keller zu Stufe 11, Version 0.9) – erledigt.
+7. **Als Nächstes:** Rohre, Pumpen, Tanks, Netze über Chunk-Grenzen, Hintergrundsimulation (26–28).
 
 ## Versionen
 
@@ -135,6 +136,7 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 | 0.4.1 | Leisere Startlautstärke, eigener Regler für Umgebungsgeräusche | – |
 | 0.4.2 | Update-Dialog: Anmeldung bei GitHub per Knopf (privates Repository) | – |
 | 0.4.3 | Suche in der Tastenbelegung (Taste oder Aktion), Inventar auf E, Kamera drehen ohne Standardtaste, Steuerungsmodus V entfällt (Figur blickt in Laufrichtung), Startlautstärken 60/10/60/30 %, Hover zeigt Schläge und Ertrag | – |
+| 0.9.0 | Kellerzugang mit Kellerraum auf Ebene −1, Ofen und Säge als Maschinen, Strom mit Wasserrad, Holzgenerator, Strommasten und Lampe, Förderbänder, Greifer und Sortierer | 23, 24, 25 |
 | 0.8.0 | Eventbus mit Weltstatistik, Wegweiser als erstes Objekt, Daten-Mods aus `mods/` (Beispiel-Mod, Prüfung im Mehrspieler), Ebenen −1/0/+1 mit Holzplattform und Holztreppe und Ausblenden oberer Ebenen, Tag-Nacht-Zyklus mit Uhr, Wetter (Klar, Bewölkt, Nebel, Regen, Gewitter) | 5, 11, 29 |
 | 0.7.0 | Bauen (Taste B) mit Vorschau, Drehen und Abreißen, Kiste mit Lager-Oberfläche, Werkbank und Lagerfeuer als Stationen mit eigenen Rezepten, Bratapfel und geröstete Kiefernsamen, Lagerfeuer-Licht | 20, 21, 22 |
 | 0.6.0 | Herstellen von Hand (Taste C, Warteschlange, Stein- und Feuersteinwerkzeuge, Bretter), Hunger, Durst und Leben mit Anzeige, Essen (Rechtsklick) und Trinken (Linksklick auf Wasser), Nahrung von Bäumen, Debug-Fenster (F2), Neigen ohne Standardtaste | 18, 19 |

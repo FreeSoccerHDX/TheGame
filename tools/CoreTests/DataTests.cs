@@ -20,7 +20,7 @@ public static class DataTests
 
     static void ItemsFile()
     {
-        Assert.Equal(17, ItemDatabase.All.Count, "item count");
+        Assert.True(ItemDatabase.All.Count >= 17, "item count (stage 23+ adds items)");
         Assert.Equal(0, ItemDatabase.Warnings.Count, "item warnings: " + string.Join("; ", ItemDatabase.Warnings));
 
         Expect("item.wood", "Holz", "resource", 50, "wood.png");

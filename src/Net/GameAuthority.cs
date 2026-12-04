@@ -156,7 +156,8 @@ public sealed partial class GameAuthority
                 break;
             default:
                 if (!HandleCrafting(netId, p, command) && !HandleVitals(netId, p, command) && !HandleBuilding(netId, p, command))
-                    HandleStations(netId, p, command);
+                    if (!HandleStations(netId, p, command) && !HandleMachines(netId, p, command) && !HandlePower(netId, p, command))
+                        HandleConveyors(netId, p, command);
                 break;
         }
     }
@@ -173,6 +174,10 @@ public sealed partial class GameAuthority
         TickVitals(dt);
         TickStations(dt);
         TickClock(dt);
+        TickPower(dt);
+        TickMachines(dt);
+        TickConveyors(dt);
+        FlushDirtyBuildings(dt);
     }
 
     /// <summary>Everything a joining client needs to mirror the shared world state (copies, safe to serialise later).</summary>

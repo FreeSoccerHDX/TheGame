@@ -14,8 +14,8 @@ namespace ModularSandbox.Game;
 // stands on its own level and rises along its front direction (rotation 0: towards −Z) to the
 // floor of the platform right beyond its front edge on level ConnectsTo.
 //
-// Level −1: the range, the view filter ("bis Ebene −1") and the placement rules know it, but no
-// building creates cellar space yet, so placing on −1 is refused (TextNoCellar).
+// Level −1: buildings there need a cellar room (building.cellar, see Cellars.cs); elsewhere placing
+// on −1 is refused (TextNoCellar).
 
 /// <summary>Level range and height (data: buildings.json, root object "levels").</summary>
 public static class LevelRules
@@ -176,7 +176,7 @@ public static class LevelRules
             // Platforms carry themselves on posts from the ground: only levels above 0 make sense.
             return level >= 1 ? null : TextWrongLevel;
         }
-        if (level < 0) return TextNoCellar;
+        if (level < 0 && !CellarRules.Covers(buildings, f)) return TextNoCellar;
         if (level >= 1)
         {
             foreach (var (cx, cz) in f.Cells())
@@ -184,7 +184,7 @@ public static class LevelRules
         }
         if (IsConnector(def) && def.ConnectsTo is { } to)
         {
-            if (to < 0) return TextNoCellar;
+            if (to < 0) return CellarRules.Problem(def, x, z, rotation, buildings); // cellar entrance (Cellars.cs)
             foreach (var (cx, cz) in CellsBeyondFront(f, rotation))
                 if (PlatformAt(buildings, to, cx, cz) == null) return TextNoLanding;
         }
@@ -228,7 +228,7 @@ public static class LevelRules
         var (fx, fz) = Front(stairs.Rotation);
         double bx = f.CenterX - fx * f.W * 0.5, bz = f.CenterZ - fz * f.D * 0.5;
         float bottom = Math.Max(groundAt(bx, bz), 0f) + stairs.Level * Height;
-        float top = bottom + Height;
+        float top = bottom + (def?.ConnectsTo < stairs.Level ? -Height : Height); // cellar stairs go down
         int to = def?.ConnectsTo ?? stairs.Level + 1;
         foreach (var (cx, cz) in CellsBeyondFront(f, stairs.Rotation))
         {
@@ -297,6 +297,7 @@ public static class LevelRules
                 }
             }
         }
+        CellarRules.AddFloors(store, groundAt, x, z, candidates);
         if (!inStairs) candidates.Add(new Surface(0, groundAt(x, z), false));
         Surface? best = null;
         float bestD = LevelRules.MaxStep;

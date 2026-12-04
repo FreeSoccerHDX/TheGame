@@ -13,6 +13,9 @@ uniform float macro_strength = 0.24;
 uniform float blend_sharpness = 2.0;
 uniform float second_scale_mix = 0.42; // second sample at 4x period breaks up visible tiling
 uniform float saturation = 0.86;
+// Cellar cut-away (CellarView): fragments inside this rect (view-local x0, z0, x1, z1) are dropped.
+uniform vec4 cut_rect = vec4(0.0);
+uniform float cut_on = 0.0;
 
 // Per-layer colour correction (rock slightly warmer so sky light does not turn it blue).
 const vec3 LAYER_TINT[8] = vec3[8](
@@ -30,6 +33,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (cut_on > 0.5 && v_world.x > cut_rect.x && v_world.x < cut_rect.z && v_world.z > cut_rect.y && v_world.z < cut_rect.w) discard;
 	float w[8] = float[8](v_w0.r, v_w0.g, v_w0.b, v_w0.a, v_w1.x, v_w1.y, v_w1.z, v_w1.w);
 	vec2 uv = v_world.xz / tex_period;
 	vec2 uv_large = v_world.xz / (tex_period * 4.0) + vec2(0.31, 0.67);

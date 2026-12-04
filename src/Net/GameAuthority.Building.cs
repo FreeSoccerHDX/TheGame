@@ -57,8 +57,10 @@ public sealed partial class GameAuthority
         {
             foreach (var (cx, cz) in f.Cells())
             {
-                if (!(groundAt(cx + 0.5, cz + 0.5) > WaterLevel + BuildRules.LandMargin)) return BuildRules.TextWater;
+                if (!(groundAt(cx + 0.5, cz + 0.5) > WaterLevel + BuildRules.LandMargin) && !PowerRules.NeedsWater(def)) return BuildRules.TextWater;
             }
+            string waterProblem = PowerRules.WaterProblem(def, f, groundAt); // water wheel (stage 24)
+            if (waterProblem != null) return waterProblem;
             float lo = float.MaxValue, hi = float.MinValue;
             for (int gz = f.Z0; gz <= f.Z1; gz++)
             for (int gx = f.X0; gx <= f.X1; gx++)
@@ -68,7 +70,7 @@ public sealed partial class GameAuthority
                 lo = Math.Min(lo, h);
                 hi = Math.Max(hi, h);
             }
-            if (hi - lo > BuildRules.MaxSlope) return BuildRules.TextTooSteep;
+            if (hi - lo > BuildRules.MaxSlope && !PowerRules.NeedsWater(def)) return BuildRules.TextTooSteep;
         }
 
         if (buildings != null)
@@ -165,6 +167,11 @@ public sealed partial class GameAuthority
             BuildRejected(netId, BuildRules.TextTooFar);
             return;
         }
+        if (CellarRules.RemoveProblem(Buildings, building) is { } cellarProblem)
+        {
+            BuildRejected(netId, cellarProblem);
+            return;
+        }
 
         Buildings.Remove(id);
         Sink?.Broadcast(new BuildingRemovedEvent(id, netId));
@@ -187,6 +194,8 @@ public sealed partial class GameAuthority
         {
             if (s != null && !string.IsNullOrEmpty(s.Item) && s.Count > 0) rest.Add(new ItemStack(s.Item, s.Count));
         }
+        if (ConveyorRules.IsBelt(building)) // items on a belt (stage 25)
+            foreach (var bi in building.Belt ?? new List<BeltItem>()) rest.Add(new ItemStack(bi.Item, 1));
         if (gained.Count > 0)
         {
             SyncInventory(netId, p);

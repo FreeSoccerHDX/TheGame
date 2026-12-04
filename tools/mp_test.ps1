@@ -268,7 +268,7 @@ $ready = Wait-Line 'server' '^\[server\] ready' 60
 Add-Result $G 'dedicated server starts on 127.0.0.1' ([bool]$ready -and [bool](Get-Line 'server' "listening on 127\.0\.0\.1:$port")) "$ready"
 
 if ($ready) {
-    Start-Game 'anna' @("--join=$join", '--name=Anna', '--mp-test=a', '--mp-time=300', "--saves=$RunDir\anna_saves", "--settings=$setA") | Out-Null
+    Start-Game 'anna' @("--join=$join", '--name=Anna', '--mp-test=a', '--mp-time=420', "--saves=$RunDir\anna_saves", "--settings=$setA") | Out-Null
     $aJoined = Wait-Line 'anna' '^\[mp\] joined as' 120
     Start-Game 'ben' @("--join=$join", '--name=Ben', '--mp-test=b', '--mp-time=70', "--saves=$RunDir\ben_saves", "--settings=$setB") | Out-Null
     $bJoined = Wait-Line 'ben' '^\[mp\] joined as' 120
@@ -317,7 +317,7 @@ if ($ready) {
         $againJoined = Get-Line 'ben_again' '^\[mp\] joined as'
         Add-Result $G 'rejoin after a crash replaces the stale connection' ([bool]$crashJoined -and [bool]$replaced -and [bool]$againJoined) "$replaced | $againJoined"
     }
-    if ($aJoined) { Wait-Exit 'anna' 460 | Out-Null }
+    if ($aJoined) { Wait-Exit 'anna' 600 | Out-Null }
     # Carl joins after Anna left: her chest and its content must come with the snapshot.
     if ($aJoined) {
         $setK = Write-Settings 'carl' 'Carl' 'c0000000000000000000000000000006'
@@ -391,13 +391,18 @@ if ($ready) {
     # Levels (stage 11, Main.MpLevels)
     $lvlA = Get-Line 'anna' '^\[mp\] level:'
     Add-Result 'levels' 'Anna walks up stairs onto a platform (level +1)' ([bool]("$lvlA" -match 'up=True')) "$lvlA"
+    $machA = Get-Line 'anna' '^\[mp\] machine:'
+    Add-Result 'machines' 'Anna places a saw, puts wood in and takes planks out' ([bool]("$machA" -match 'ok=True')) "$machA"
+    # Conveyors (stage 25, Main.MpConveyors)
+    $convA = Get-Line 'anna' '^\[mp\] conveyor:'
+    Add-Result 'conveyors' 'Anna: chest -> inserter -> belts -> chest moves items' ([bool]("$convA" -match 'ok=True')) "$convA"
     $bfile = if ($world) { Join-Path $world.FullName 'entities/buildings.json' } else { '' }
     $bjson = if ($bfile -and (Test-Path $bfile)) { Get-Content $bfile -Raw } else { '' }
     Add-Result 'building' 'server saves the buildings (entities/buildings.json)' ([bool]($bjson -match '"building\.')) "$bfile"
 
     # ---- needs rules (GameAuthority)
     $R = 'needs rules'
-    $target = Get-Line 'anna' '^\[mp\] gather target (\S+)'
+    $target = Get-FirstLine 'anna' '^\[mp\] gather target (\S+)'
     if ($target -match 'gather target (\S+)') {
         $id = [regex]::Escape($Matches[1])
         $aDep = Get-Line 'anna' "^\[mp\] node $id depleted=True"
@@ -423,17 +428,17 @@ if (-not $SkipHost) {
     $setH = Write-Settings 'hanna' 'Hanna' $idH
     $setD = Write-Settings 'dora' 'Dora' $idD
     $hostSaves = Join-Path $RunDir 'host_saves'
-    Start-Game 'hanna' @("--host=$port2", '--bind=127.0.0.1', '--world=HostTest', '--seed=777', '--mp-test=host', '--mp-time=290',
+    Start-Game 'hanna' @("--host=$port2", '--bind=127.0.0.1', '--world=HostTest', '--seed=777', '--mp-test=host', '--mp-time=390',
         "--saves=$hostSaves", "--settings=$setH") | Out-Null
     $open = Wait-Line 'hanna' '^\[mp\] host open' 120
     Add-Result $H 'host opens its world on 127.0.0.1' ($open -match ': True') "$open"
     if ($open -match ': True') {
-        Start-Game 'dora' @("--join=127.0.0.1:$port2", '--name=Dora', '--mp-test=walk', '--mp-time=240', "--saves=$RunDir\dora_saves", "--settings=$setD") | Out-Null
+        Start-Game 'dora' @("--join=127.0.0.1:$port2", '--name=Dora', '--mp-test=walk', '--mp-time=330', "--saves=$RunDir\dora_saves", "--settings=$setD") | Out-Null
         $dJoined = Wait-Line 'dora' '^\[mp\] joined as' 120
         Add-Result $H 'Dora joins the host' ([bool]$dJoined) "$dJoined"
-        Wait-Exit 'dora' 370 | Out-Null
+        Wait-Exit 'dora' 480 | Out-Null
     }
-    Wait-Exit 'hanna' 430 | Out-Null
+    Wait-Exit 'hanna' 540 | Out-Null
     if ($open -match ': True') {
         $welcome = Get-Line 'dora' '^\[net\] welcome'
         Add-Result $H 'host keeps colour 0, guest gets another' ($welcome -match 'colour [1-7] ' -and (Get-Line 'dora' '^\[mp\] players') -match 'Hanna#1/c0') "$welcome"
@@ -451,8 +456,15 @@ if (-not $SkipHost) {
         # Levels (stage 11): Dora walks up onto a platform, the host sees her figure on +1.
         $lvlD = Get-Line 'dora' '^\[mp\] level:'
         Add-Result 'levels' 'Dora walks up stairs onto a platform (level +1)' ([bool]("$lvlD" -match 'up=True')) "$lvlD"
+        $machD = Get-Line 'dora' '^\[mp\] machine:'
+        Add-Result 'machines' 'Dora places a saw, puts wood in and takes planks out' ([bool]("$machD" -match 'ok=True')) "$machD"
         $seenUp = Get-Line 'hanna' '^\[mp\] seen-level .* level=1 .*name=Dora$'
         Add-Result 'levels' 'Hanna (host) sees Dora on level +1' ([bool]$seenUp) "$seenUp"
+        # Energy (stage 24): Dora powers a lamp with a burner generator, the host sees it powered.
+        $powD = Get-Line 'dora' '^\[mp\] power:'
+        Add-Result 'power' 'Dora powers a lamp (generator + pole + lamp)' ([bool]("$powD" -match 'lamp=1\.00 ok=True')) "$powD"
+        $seenLamp = Get-Line 'hanna' '^\[mp\] seen-lamp .* power=1\.00'
+        Add-Result 'power' "Hanna (host) sees Dora's lamp powered" ([bool]$seenLamp) "$seenLamp"
     }
 }
 

@@ -318,6 +318,8 @@ public partial class PlayerCharacter
         HoverTitle = $"{name} – {verb}";
         HoverBlocked = Swimming;
         HoverDetail = Swimming ? GameAuthority.TextInWater : $"{BindingLabel("interact")} zum {Capitalize(VerbNoun(verb))}";
+        string power = PowerInfo.Text(b, PowerView.Store?.All); // stage 24
+        if (power.Length > 0) HoverDetail += " · " + power;
     }
 
     static string VerbNoun(string verb) => verb switch

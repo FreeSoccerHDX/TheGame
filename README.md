@@ -1,4 +1,4 @@
-# Modulare Sandbox – Prototyp 0.8
+# Modulare Sandbox – Prototyp 0.9
 
 Spielbarer Ausschnitt zu **Konzeptstand 2.0**: eine prozedural erzeugte Welt mit Top-Down-Kamera, durch die
 eine Spielfigur läuft, rennt und schwimmt, Bäume fällt, Felsen abbaut und die Beute in einem Slot-Inventar
@@ -6,14 +6,14 @@ sammelt, daraus Werkzeuge herstellt, isst und trinkt, Kisten, Werkbank und Lager
 
 ## Kurzabriss
 
-**Stand: 23 / 50 Stufen** · Version 0.8.0 · ausführlich in [docs/ROADMAP.md](docs/ROADMAP.md), Konzept in
+**Stand: 26 / 50 Stufen** · Version 0.9.0 · ausführlich in [docs/ROADMAP.md](docs/ROADMAP.md), Konzept in
 [docs/konzept/](docs/konzept/Technisches_Spielkonzept_v2.0.md)
 
 | | |
 |---|---|
-| **Fertig** | Welt, Gelände-Streaming, Kamera, Spielstände (0.1) · Spielfigur (0.2) · Abbauen und Inventar (0.3) · Optionen, Tastenbelegung, Musik und Sounds, Hervorhebung, Kronen ausblenden, ferne Bäume, Update-Knopf (0.4) · Mehrspieler: Host, Dedicated Server, Serverliste, Wiederbeitritt (0.5) · Herstellen von Hand, Hunger, Durst und Leben, Debug-Fenster (0.6) · Bauen mit Vorschau, Kiste mit Lager, Werkbank, Lagerfeuer (0.7) · Eventbus und Daten-Mods, Ebenen mit Plattform und Treppe, Tag und Nacht, Wetter (0.8) |
-| **Als Nächstes** | **Produktion: erste Maschinen (Ofen, Säge), Energie, Förderbänder (Stufen 23–25)**, jeweils von Anfang an im Mehrspieler getestet (`tools/mp_test.ps1`). |
-| **Danach** | Rohre, Netze über Chunks, Hintergrundsimulation (26–28) → Navigation, Arbeiter, Landwirtschaft, Kampf (30–34) |
+| **Fertig** | Welt, Gelände-Streaming, Kamera, Spielstände (0.1) · Spielfigur (0.2) · Abbauen und Inventar (0.3) · Optionen, Tastenbelegung, Musik und Sounds, Hervorhebung, Kronen ausblenden, ferne Bäume, Update-Knopf (0.4) · Mehrspieler: Host, Dedicated Server, Serverliste, Wiederbeitritt (0.5) · Herstellen von Hand, Hunger, Durst und Leben, Debug-Fenster (0.6) · Bauen mit Vorschau, Kiste mit Lager, Werkbank, Lagerfeuer (0.7) · Eventbus und Daten-Mods, Ebenen mit Plattform und Treppe, Tag und Nacht, Wetter (0.8) · Keller, Ofen und Säge, Strom, Förderbänder und Greifer (0.9) |
+| **Als Nächstes** | **Rohre, Pumpen, Tanks; Netze über Chunk-Grenzen; Hintergrundsimulation (Stufen 26–28)**, jeweils von Anfang an im Mehrspieler getestet (`tools/mp_test.ps1`). |
+| **Danach** | Navigation, Arbeiter, Landwirtschaft, Kampf, Verteidigung (30–34) |
 | **Später** | Agenten und Kampf · Runen · Forschung und RPG · Dungeons · Modding · Skalierung und Release |
 
 Bilder: `docs/spielfigur.png` (Figur und Welt), `docs/abbauen.png` (Abbauen und Inventar), `docs/icons_preview.png` (Icons).
@@ -36,7 +36,10 @@ Bilder: `docs/spielfigur.png` (Figur und Welt), `docs/abbauen.png` (Abbauen und 
 | Herstellen (6.2, K34) | Fenster mit **C**: Rezepte für Bretter, Äste, Steinaxt, Steinspitzhacke, Feuersteinaxt und -spitzhacke (1,5-mal so schnell). Menge wählen, Warteschlange mit bis zu 8 Aufträgen, Fortschritt und Abbrechen. Von Hand dauert es doppelt so lange wie später an Maschinen. Zutaten werden erst genommen, wenn ein Stück fertig ist. Rezepte als Daten in `data/recipes.json`. |
 | Hunger, Durst, Leben (7.3) | Anzeige unten links. Sättigung ist in 75 min leer, Wasser in 45 min. Unter 25 kein Rennen, bei 0 langsamer. Leben sinkt, wenn Essen oder Wasser leer sind, und erholt sich, wenn beides über 50 ist; noch kein Tod (Leben bleibt bei 1, „geschwächt“). **Essen** per Rechts- oder Doppelklick im Inventar (Äpfel von Laubbäumen, Kiefernsamen von Nadelbäumen, Trockenfleisch im Startgepäck), **Trinken** per Linksklick auf Wasser (+25). |
 | Bauen (20–22) | **B** öffnet das Baumenü: Kiste (6 Bretter), Werkbank (8 Bretter, 4 Äste, 2 Stein), Lagerfeuer (6 Stein, 4 Äste, 2 Holz). Vorschau im 1-m-Raster, grün = frei, rot = blockiert (zu weit, Wasser, zu steil, belegt); **R** dreht, Linksklick baut, Rechtsklick beendet. „Abreißen“ gibt alle Materialien zurück, der Kisteninhalt fällt als Beutel heraus. Gebäude sind Hindernisse. Linksklick auf ein Gebäude läuft hin und öffnet es: **Kiste** mit 12 Plätzen neben dem Inventar (Klick nimmt, Rechtsklick die Hälfte, Ziehen, Shift+Klick im Inventar legt hinein), **Werkbank** und **Lagerfeuer** schalten Rezepte im Herstellen-Fenster frei (Bretter und Steinwerkzeuge doppelt so schnell, Bratapfel, geröstete Kiefernsamen). Das Lagerfeuer leuchtet nachts. |
-| Ebenen (11) | Ebenen −1, 0 und +1. **Holzplattform** (2×2, 4 Bretter, 1 Holz) steht auf Ebene +1 (2,6 m), die **Holztreppe** (2 Bretter, 1 Holz) führt hinauf; auf Plattformen lassen sich weitere Gebäude bauen. Im Baumodus wählen Bild↑/Bild↓ die Ebene. Wer unter einer Plattform steht, sieht sie durchscheinend; Bild↑/Bild↓ schaltet sonst die Ansicht „Alle Ebenen / bis Ebene 0 / bis Ebene −1“. Ebene −1 gibt es bisher nur als Regel (noch kein Keller). |
+| Ebenen (11) | Ebenen −1, 0 und +1. **Holzplattform** (2×2, 4 Bretter, 1 Holz) steht auf Ebene +1 (2,6 m), die **Holztreppe** (2 Bretter, 1 Holz) führt hinauf; auf Plattformen lassen sich weitere Gebäude bauen. Im Baumodus wählen Bild↑/Bild↓ die Ebene. Wer unter einer Plattform steht, sieht sie durchscheinend; Bild↑/Bild↓ schaltet sonst die Ansicht „Alle Ebenen / bis Ebene 0 / bis Ebene −1“. Der **Kellerzugang** (2×3, 6 Stein, 4 Bretter) gräbt auf Ebene −1 einen Kellerraum (4×7 Felder) mit Treppe hinunter; nur dort lassen sich Gebäude auf Ebene −1 bauen. Im Keller wird das Gelände über dem Raum ausgeschnitten und Ebene 0 in der Nähe durchscheinend. |
+| Maschinen (23) | **Ofen** (20 Stein) brennt mit Holz, Ästen, Brettern oder Holzkohle Holzkohle und Steinziegel; **Säge** (6 Bretter, 2 Äste) schneidet 1 Holz in 6 Bretter. Maschinen arbeiten selbst weiter, auch wenn niemand daneben steht. Fenster mit Eingabe, Brennstoff, Ausgabe, Fortschritt und Rezeptwahl; Shift+Klick im Inventar legt hinein. |
+| Strom (24) | **Wasserrad** (20 kW, muss ins Wasser ragen), **Holzgenerator** (30 kW, verbrennt Holz/Bretter/Äste), **Strommast** (verbindet alles im Umkreis von 8 m, Kabel sichtbar) und **Elektrische Lampe** (2 kW). Reicht der Strom nicht, bekommen alle Verbraucher anteilig weniger; der Hover zeigt „Netz: 30/2 kW (100 %)“. |
+| Förderbänder (25) | **Förderband** (1 Brett) trägt 2 Gegenstände pro Sekunde in Pfeilrichtung zum nächsten Band oder in Kiste/Maschine davor; **Greifer** nimmt aus Kiste, Maschine oder Band hinter sich und legt vorne ab; **Sortierer** lenkt eine Sorte nach links. Im Mehrspieler sehen alle die Gegenstände fahren. |
 | Tag und Nacht, Wetter (29) | Ein Tag dauert 24 Minuten (Start 8:00), Uhr und Wetter neben dem Kompass. Nachts dunkelblau mit Mondlicht, Lagerfeuer leuchten. Wetter nur optisch: Klar, Bewölkt, Nebel (morgens), Regen, Gewitter, mit weichen Übergängen; im Mehrspieler bei allen gleich. „Wettereffekte“ unter Optionen → Grafik abschaltbar. |
 | Debug-Fenster | **F2**: Position, Biom, Seed, Spielzeit, FPS, Draw Calls, Speicher, Netz (Ping), Leben/Sättigung/Wasser. |
 | Eventbus, Objekte, Mods (5) | Die Regeln melden Ereignisse (Baum gefällt, Gegenstand hergestellt, Gebäude gebaut …) über einen Eventbus; daraus entsteht die **Weltstatistik** (F2, gespeichert in `world_state/stats.json`). Am Startpunkt jeder neuen Welt steht ein **Wegweiser** (erstes Objekt aus `data/entities.json`, gespeichert in `entities/entities.json`, für alle Mitspieler sichtbar). **Daten-Mods** aus einem Mod-Ordner, siehe [Mods](#mods). |

@@ -71,6 +71,8 @@ public partial class WorldView : Node3D
             Buildings = new BuildingView { Name = "Buildings" };
             Buildings.Init(this, Session.Buildings);
             AddChild(Buildings);
+            AddChild(ConveyorView.For(this, Session.Buildings)); // stage 25: items on belts, inserter arms
+            AddChild(PowerView.For(this, Session.Buildings)); // stage 24: wires, lamps, water wheels
             AddChild(EntityView.For(this, Session.Entities)); // stage 5: test entity (signpost)
             Highlight = new SelectionHighlight { Name = "Highlight" };
             Highlight.Init(this);

@@ -27,6 +27,7 @@ public static class LevelModels
     {
         "building.platform" or "platform" => Platform(def.SizeX, def.SizeZ),
         "building.stairs" or "stairs" => Stairs(def.SizeX, def.SizeZ),
+        "building.cellar" or "cellar" => CellarModel.Create(def),
         _ => null,
     };
 

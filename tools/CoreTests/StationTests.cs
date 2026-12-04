@@ -113,7 +113,7 @@ public static class StationTests
         {
             Assert.False(r.Handcraft, $"{r.Id}: not by hand");
             Assert.Near(r.Duration * RecipeDatabase.StationMultiplier, r.CraftSeconds, 1e-6, $"{r.Id}: station speed 1");
-            Assert.True(BuildingDatabase.All.Any(b => b.Station == r.Station), $"{r.Id}: a building provides {r.Station}");
+            Assert.True(BuildingDatabase.All.Any(b => b.Station == r.Station || b.Machine == r.Station), $"{r.Id}: a building provides {r.Station}");
             Assert.True(r.DisplayName.Length > 1 && !r.DisplayName.StartsWith("item."), $"{r.Id}: German name");
         }
         foreach (var r in RecipeDatabase.All.Where(r => !r.NeedsStation))

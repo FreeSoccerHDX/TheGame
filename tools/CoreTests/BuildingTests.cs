@@ -103,7 +103,7 @@ public static class BuildingTests
     {
         LoadBuildings();
         Assert.Equal(0, BuildingDatabase.Warnings.Count, "warnings: " + string.Join("; ", BuildingDatabase.Warnings));
-        Assert.Equal(5, BuildingDatabase.All.Count, "count (with platform and stairs of stage 11)");
+        Assert.True(BuildingDatabase.All.Count >= 5, "count (with platform and stairs of stage 11; later stages add more)");
         var chest = BuildingDatabase.Get(Chest);
         Assert.Equal("Kiste", chest.Name, "chest name");
         Assert.Equal(12, chest.StorageSlots, "chest slots");

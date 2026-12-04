@@ -34,7 +34,7 @@ public partial class BuildMenu : Control
     ResourceField _lookupField;
 
     readonly PanelContainer _panel;
-    readonly HBoxContainer _cards;
+    readonly GridContainer _cards;
     readonly Button _removeButton;
     readonly Label _status;
     readonly List<BuildCard> _cardList = new();
@@ -98,9 +98,9 @@ public partial class BuildMenu : Control
         _panel.OffsetTop = _panel.OffsetBottom = -BottomOffset;
         AddChild(_panel);
 
-        var margin = CraftingStyle.Quiet(UiTheme.Margin(16, 10, 12, 12));
+        var margin = CraftingStyle.Quiet(UiTheme.Margin(12, 8, 10, 10));
         _panel.AddChild(margin);
-        var col = CraftingStyle.Quiet(UiTheme.VBox(8));
+        var col = CraftingStyle.Quiet(UiTheme.VBox(6));
         margin.AddChild(col);
 
         var header = CraftingStyle.Quiet(UiTheme.HBox(10));
@@ -120,16 +120,17 @@ public partial class BuildMenu : Control
         close.AddThemeStyleboxOverride("pressed", UiTheme.Box(new Color(1, 1, 1, 0.14f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
-        header.AddChild(close);
-
-        var row = CraftingStyle.Quiet(UiTheme.HBox(8));
-        col.AddChild(row);
-        _cards = CraftingStyle.Quiet(UiTheme.HBox(8));
-        row.AddChild(_cards);
-        row.AddChild(CraftingStyle.Quiet(new VSeparator()));
         _removeButton = BuildCard.Toggle("Abreißen", "Gebäude zurückbauen,\nMaterial zurück");
         _removeButton.Pressed += () => SetMode(Current == Mode.Remove ? Mode.None : Mode.Remove);
-        row.AddChild(_removeButton);
+        _removeButton.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        header.AddChild(_removeButton);
+        header.AddChild(close);
+
+        // Compact cards in 8 columns: two rows for up to 16 buildings, so the menu leaves the middle of the screen free.
+        _cards = CraftingStyle.Quiet(new GridContainer { Columns = 8 });
+        _cards.AddThemeConstantOverride("h_separation", 6);
+        _cards.AddThemeConstantOverride("v_separation", 6);
+        col.AddChild(_cards);
         UpdateStatus();
     }
 
@@ -157,6 +158,8 @@ public partial class BuildMenu : Control
         if (_session == null) return;
         if (_cardList.Count != BuildingDatabase.All.Count) BuildCards();
         Visible = true;
+        // The build level follows the figure again (e.g. back up from the cellar).
+        if (_selected != null) _level = LevelRules.DefaultLevel(_selected, PlayerLevel);
         RefreshCosts();
         AudioManager.Play(Sfx.InventoryOpen);
     }

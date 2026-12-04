@@ -45,6 +45,10 @@ public static class Program
         ModTests.Register(Add);
         WorldTimeTests.Register(Add);
         LevelTests.Register(Add);
+        CellarTests.Register(Add);
+        MachineTests.Register(Add);
+        ConveyorTests.Register(Add);
+        PowerTests.Register(Add);
 
         int passed = 0, failed = 0;
         foreach (var (name, body) in Tests)

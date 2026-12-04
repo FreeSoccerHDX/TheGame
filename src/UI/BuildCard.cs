@@ -6,7 +6,7 @@ namespace ModularSandbox.UI;
 /// <summary>One building of the build menu: icon, name and cost (missing items in red); a click chooses it.</summary>
 public partial class BuildCard : Button
 {
-    const float Width = 176, Height = 88, IconSize = 52;
+    const float Width = 148, Height = 68, IconSize = 40;
 
     readonly VBoxContainer _cost;
     bool _active;
@@ -22,10 +22,10 @@ public partial class BuildCard : Button
         TooltipText = string.IsNullOrEmpty(def.Description) ? def.Name : $"{def.Name}\n{def.Description}";
         ApplyStyle(this, false);
 
-        var margin = CraftingStyle.Quiet(UiTheme.Margin(8, 7, 8, 7));
+        var margin = CraftingStyle.Quiet(UiTheme.Margin(6, 5, 6, 5));
         margin.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(margin);
-        var row = CraftingStyle.Quiet(UiTheme.HBox(8));
+        var row = CraftingStyle.Quiet(UiTheme.HBox(6));
         margin.AddChild(row);
 
         var back = new Panel { CustomMinimumSize = new Vector2(IconSize, IconSize), MouseFilter = MouseFilterEnum.Ignore };
@@ -39,15 +39,18 @@ public partial class BuildCard : Button
             MouseFilter = MouseFilterEnum.Ignore,
         };
         icon.SetAnchorsPreset(LayoutPreset.FullRect);
-        icon.OffsetLeft = icon.OffsetTop = 5;
-        icon.OffsetRight = icon.OffsetBottom = -5;
+        icon.OffsetLeft = icon.OffsetTop = 4;
+        icon.OffsetRight = icon.OffsetBottom = -4;
         back.AddChild(icon);
         row.AddChild(back);
 
         var col = CraftingStyle.Quiet(UiTheme.VBox(1));
         col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         row.AddChild(col);
-        col.AddChild(CraftingStyle.Text(def.Name, 16, UiTheme.Text, bold: true));
+        var name = CraftingStyle.Text(def.Name, 13, UiTheme.Text, bold: true);
+        name.ClipText = true;
+        name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        col.AddChild(name);
         _cost = CraftingStyle.Quiet(UiTheme.VBox(0));
         col.AddChild(_cost);
         Refresh(null);
@@ -63,7 +66,7 @@ public partial class BuildCard : Button
             int have = inv?.Count(cost.Item) ?? 0;
             bool ok = have >= cost.Amount;
             all &= ok;
-            var l = CraftingStyle.Text($"{cost.Amount} {ItemDatabase.NameOf(cost.Item)}" + (ok || inv == null ? "" : $" ({have})"), 13,
+            var l = CraftingStyle.Text($"{cost.Amount} {ItemDatabase.NameOf(cost.Item)}" + (ok || inv == null ? "" : $" ({have})"), 11,
                 ok ? UiTheme.TextDim : CraftingStyle.Missing);
             _cost.AddChild(l);
         }

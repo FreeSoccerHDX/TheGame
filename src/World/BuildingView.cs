@@ -183,11 +183,13 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         GhostOkShown = ok;
         PlaceBuilding(_ghost, new Building { Def = def.Id, X = x, Z = z, Rotation = rotation, Level = level });
         _ghost.Visible = true;
+        PowerView.Ghost = new Building { Def = def.Id, X = x, Z = z, Rotation = rotation, Level = level }; // stage 24: wire preview
     }
 
     public void HideGhost()
     {
         if (_ghost != null) _ghost.Visible = false;
+        PowerView.Ghost = null;
     }
 
     void ApplyGhostMaterial(Node node)

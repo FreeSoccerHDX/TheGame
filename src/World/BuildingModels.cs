@@ -26,8 +26,9 @@ public static class BuildingModels
             "building.chest" or "chest" => Chest(),
             "building.workbench" or "workbench" => Workbench(),
             "building.campfire" or "campfire" => Campfire(def.LightRadius > 0 ? def.LightRadius : 6f),
-            _ => LevelModels.Create(id, def), // platform and stairs (stage 11)
+            _ => MachineModels.Create(id, def) ?? PowerModels.Create(id, def) ?? LevelModels.Create(id, def), // machines (23), energy (24), platform and stairs (11)
         };
+        model ??= ConveyorModels.Create(id); // belt and inserter (stage 25)
         if (model != null) model.Name = "Model";
         return model;
     }
