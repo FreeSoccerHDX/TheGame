@@ -11,6 +11,9 @@
 //   perUnit         drops rolled for every harvested unit
 //   onDepleted      drops rolled once when the node is used up (tree falls, rock crumbles)
 //                   drop: {"item", "min", "max", "chance" (0..1, default 1)}
+//                   Food (stage 19): apples from broadleaf trees, pine seeds from conifers, both
+//                   only when the tree falls and with modest chances (always appended last, so the
+//                   rolls of the older drops stay the same).
 //   regenPerHourMin, regenPerHourMax
 //                   regeneration in units per game hour; every node gets a fixed value in this
 //                   range from the world seed (times the regen multiplier). Trees: 0 (K18).
@@ -30,6 +33,7 @@
       "onDepleted": [
         { "item": "item.sticks", "min": 2, "max": 4 },
         { "item": "item.sapling_broadleaf", "min": 1, "max": 1, "chance": 0.35 },
+        { "item": "item.apple", "min": 1, "max": 3, "chance": 0.4 },
       ],
       "regenPerHourMin": 0,
       "regenPerHourMax": 0,
@@ -49,6 +53,7 @@
         { "item": "item.sticks", "min": 1, "max": 3 },
         { "item": "item.resin", "min": 1, "max": 2, "chance": 0.5 },
         { "item": "item.sapling_conifer", "min": 1, "max": 1, "chance": 0.35 },
+        { "item": "item.pine_nuts", "min": 2, "max": 4, "chance": 0.3 },
       ],
       "regenPerHourMin": 0,
       "regenPerHourMax": 0,

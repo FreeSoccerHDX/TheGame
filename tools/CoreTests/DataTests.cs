@@ -20,7 +20,7 @@ public static class DataTests
 
     static void ItemsFile()
     {
-        Assert.Equal(9, ItemDatabase.All.Count, "item count");
+        Assert.Equal(15, ItemDatabase.All.Count, "item count");
         Assert.Equal(0, ItemDatabase.Warnings.Count, "item warnings: " + string.Join("; ", ItemDatabase.Warnings));
 
         Expect("item.wood", "Holz", "resource", 50, "wood.png");
@@ -71,7 +71,7 @@ public static class DataTests
         Assert.Equal(1f, bl.UnitsBase, "broadleaf units base");
         Assert.Equal(4f, bl.UnitsPerScale, "broadleaf units per scale");
         Drop(bl.PerUnit, 0, "item.wood", 1, 2, 1f);
-        Assert.Equal(2, bl.OnDepleted.Count, "broadleaf onDepleted count");
+        Assert.Equal(3, bl.OnDepleted.Count, "broadleaf onDepleted count");
         Drop(bl.OnDepleted, 0, "item.sticks", 2, 4, 1f);
         Drop(bl.OnDepleted, 1, "item.sapling_broadleaf", 1, 1, 0.35f);
         Assert.Equal(0f, bl.RegenPerHourMax, "broadleaf never regrows (K18)");
@@ -82,7 +82,7 @@ public static class DataTests
         Assert.Equal(0.9f, co.SecondsPerUnit, "conifer seconds");
         Assert.Equal(4f, co.UnitsPerScale, "conifer units per scale");
         Drop(co.PerUnit, 0, "item.wood", 1, 2, 1f);
-        Assert.Equal(3, co.OnDepleted.Count, "conifer onDepleted count");
+        Assert.Equal(4, co.OnDepleted.Count, "conifer onDepleted count");
         Drop(co.OnDepleted, 0, "item.sticks", 1, 3, 1f);
         Drop(co.OnDepleted, 1, "item.resin", 1, 2, 0.5f);
         Drop(co.OnDepleted, 2, "item.sapling_conifer", 1, 1, 0.35f);
@@ -121,7 +121,7 @@ public static class DataTests
         Assert.Equal(1f, b.RegenMultiplier, "regen multiplier");
         Assert.Equal("exhaustible", b.ResourceMode, "resource mode");
         Assert.False(b.UnlimitedResources, "not unlimited");
-        Assert.Equal(2, b.StartKit.Count, "start kit entries");
+        Assert.Equal(3, b.StartKit.Count, "start kit entries");
         Assert.Equal("item.stone_axe", b.StartKit[0].Item, "start kit axe");
         Assert.Equal(1, b.StartKit[0].Count, "start kit axe count");
         Assert.Equal("item.stone_pickaxe", b.StartKit[1].Item, "start kit pickaxe");

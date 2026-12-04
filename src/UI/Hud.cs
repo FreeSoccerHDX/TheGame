@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -7,14 +8,11 @@ using ModularSandbox.World;
 
 namespace ModularSandbox.UI;
 
-/// <summary>In-game overlay: world info, compass, control hints and short notifications.</summary>
+/// <summary>In-game overlay: debug window (F2), compass, control hints and short notifications.</summary>
 public partial class Hud : Control
 {
-    readonly Label _name;
-    readonly Label _coords;
-    readonly Label _biome;
-    readonly Label _perf;
     readonly Compass _compass;
+    readonly Label _fps;
     readonly Label _toast;
     readonly RichTextLabel _hint;
 
@@ -24,6 +22,19 @@ public partial class Hud : Control
     public InteractionPanel Interaction { get; } = new() { Name = "Interaction" };
     /// <summary>Player list in multiplayer: shown while "show_players" (Tab) is held and a directory is bound.</summary>
     public PlayerList Players { get; } = new() { Name = "Players", Visible = false };
+    /// <summary>Debug window in the top left corner ("toggle_debug", F2). Others may add lines with <see cref="DebugPanel.AddLine"/>.</summary>
+    public DebugPanel Debug { get; } = new() { Name = "Debug" };
+    /// <summary>Handcrafting window ("toggle_crafting", C; roadmap stage 18). Places and styles itself.</summary>
+    public CraftingWindow Crafting { get; } = new() { Name = "Crafting", Visible = false };
+    /// <summary>Food and water display (roadmap stage 19). Places and styles itself.</summary>
+    public VitalsDisplay Vitals { get; } = new() { Name = "Vitals" };
+
+    /// <summary>Network line of the debug window ("Einzelspieler", "Host · …", "Client · …"); set by Main.</summary>
+    public Func<string> NetInfo { get; set; }
+
+    WorldView _world;
+    string _worldName = "";
+    int _seed;
     double _refresh;
     Tween _toastTween;
 
@@ -36,20 +47,9 @@ public partial class Hud : Control
         SetAnchorsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
 
-        var info = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-        info.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.78f), 8, new Color(1, 1, 1, 0.06f), 1, 16, 12));
-        info.Position = new Vector2(18, 18);
-        AddChild(info);
-        var v = UiTheme.VBox(2);
-        info.AddChild(v);
-        _name = UiTheme.Label("", 21, UiTheme.Text, bold: true);
-        _coords = UiTheme.Label("", 16, UiTheme.Text);
-        _biome = UiTheme.Label("", 16, UiTheme.Text);
-        _perf = UiTheme.Label("", 13, UiTheme.TextDim);
-        v.AddChild(_name);
-        v.AddChild(_coords);
-        v.AddChild(_biome);
-        v.AddChild(_perf);
+        Debug.Position = new Vector2(18, 18);
+        AddChild(Debug);
+        AddDebugLines();
 
         _compass = new Compass { CustomMinimumSize = new Vector2(84, 84), MouseFilter = MouseFilterEnum.Ignore };
         _compass.SetAnchorsPreset(LayoutPreset.TopRight);
@@ -58,6 +58,17 @@ public partial class Hud : Control
         _compass.OffsetRight = -20;
         _compass.OffsetBottom = 102;
         AddChild(_compass);
+
+        // Optional small frame rate counter below the compass ("FPS anzeigen"; hidden while the debug window is open).
+        _fps = UiTheme.Label("", 13, UiTheme.TextDim);
+        _fps.SetAnchorsPreset(LayoutPreset.TopRight);
+        _fps.OffsetLeft = -124;
+        _fps.OffsetRight = -20;
+        _fps.OffsetTop = 106;
+        _fps.HorizontalAlignment = HorizontalAlignment.Right;
+        _fps.MouseFilter = MouseFilterEnum.Ignore;
+        _fps.Visible = false;
+        AddChild(_fps);
 
         var hint = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
         hint.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.7f), 8, null, 0, 14, 7));
@@ -93,29 +104,95 @@ public partial class Hud : Control
         AddChild(Players);
         Players.BoundChanged += ShowControlHint;
 
-        // Gathering and inventory overlays. Order = draw order: work bar and feed below the
-        // inventory window, the cursor tooltip on top.
+        // Gathering, inventory and crafting overlays. Order = draw order: vitals, work bar and feed
+        // below the windows, the cursor tooltip on top.
+        AddChild(Vitals);
         Feed.SetAnchorsPreset(LayoutPreset.BottomRight);
         Feed.OffsetLeft = Feed.OffsetRight = -FeedRight;
         Feed.OffsetTop = Feed.OffsetBottom = -FeedBottom;
         AddChild(Feed);
         AddChild(Inventory);
+        AddChild(Crafting);
         AddChild(Interaction);
+    }
+
+    /// <summary>The standard lines of the debug window (what the info box showed up to 0.5, and more).</summary>
+    void AddDebugLines()
+    {
+        const string world = "Welt", game = "Spiel", perf = "Leistung", net = "Netz";
+        Debug.AddLine(world, "pos", () =>
+        {
+            if (_world == null) return null;
+            var (x, z) = Position2D();
+            return $"X {UiTheme.Number(x)} · Z {UiTheme.Number(z)} · Höhe {_world.Generator.Height(x, z):0.0} m";
+        });
+        Debug.AddLine(world, "biome", () =>
+        {
+            if (_world == null) return null;
+            var (x, z) = Position2D();
+            var p = _world.Player;
+            string state = p == null ? "" : p.Swimming ? " · schwimmt" : p.GroundSpeed > 5.2f ? " · rennt" : p.GroundSpeed > 0.5f ? " · läuft" : "";
+            return $"Biom: {_world.Generator.BiomeName(x, z)}{state}";
+        });
+        Debug.AddLine(world, "seed", () => _world == null ? null
+            : $"Seed {_seed} · {UiTheme.Number(_world.Generator.Width)} × {UiTheme.Number(_world.Generator.Depth)} m");
+        Debug.AddLine(game, "time", () =>
+        {
+            var s = _world?.Session;
+            if (s == null) return null;
+            var t = TimeSpan.FromSeconds(Math.Max(0, s.Changes.Now));
+            return $"Spielzeit {(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}";
+        });
+        Debug.AddLine(game, "state", () =>
+        {
+            var s = _world?.Session;
+            return s == null ? null : $"Veränderte Rohstoffe {UiTheme.Number(s.Changes.Count)} · Beutel {UiTheme.Number(s.Piles.All.Count)}";
+        });
+        Debug.AddLine(perf, "fps", () =>
+        {
+            double ms = Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000.0;
+            return $"{Engine.GetFramesPerSecond():0} FPS · Logik {ms:0.0} ms/Bild";
+        });
+        Debug.AddLine(perf, "draw", () =>
+        {
+            int calls = (int)Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame);
+            int objects = (int)Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame);
+            return $"Draw Calls {UiTheme.Number(calls)} · Objekte {UiTheme.Number(objects)}";
+        });
+        Debug.AddLine(perf, "tiles", () =>
+        {
+            if (_world == null) return null;
+            var t = _world.Terrain;
+            return $"Kacheln {t.ReadyCount}/{t.DesiredCount} · Zoom {_world.Rig.Distance:0} m";
+        });
+        Debug.AddLine(perf, "memory", () =>
+        {
+            double mb = OS.GetStaticMemoryUsage() / (1024.0 * 1024.0);
+            double gc = GC.GetTotalMemory(false) / (1024.0 * 1024.0);
+            return $"Speicher {mb:0} MB · .NET {gc:0} MB · Nodes {UiTheme.Number((int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount))}";
+        });
+        Debug.AddLine(net, "net", () => NetInfo?.Invoke());
+    }
+
+    (double X, double Z) Position2D()
+    {
+        var p = _world.Player;
+        return (p?.WorldX ?? _world.FocusWorldX, p?.WorldZ ?? _world.FocusWorldZ);
     }
 
     public override void _Process(double delta)
     {
-        // While the inventory is open the feed only uses the space below its panel; the world
-        // hover tooltip is hidden while the pointer is over the panel or dragging a slot.
-        float maxFeed = float.PositiveInfinity;
-        if (Inventory.IsOpen)
-        {
-            var panel = Inventory.PanelRect;
-            if (panel.Size.Y > 0) maxFeed = Mathf.Max(0, Size.Y - FeedBottom - panel.End.Y - 10);
-        }
-        Feed.MaxHeight = maxFeed;
-        Interaction.HoverSuppressed = Inventory.IsPointerOver;
+        // While a window is open the feed only uses the space below it; the world hover tooltip
+        // is hidden while the pointer is over a window or dragging a slot.
+        float lowest = 0;
+        if (Inventory.IsOpen) lowest = Mathf.Max(lowest, Inventory.PanelRect.End.Y);
+        if (Crafting.IsOpen) lowest = Mathf.Max(lowest, Crafting.PanelRect.End.Y);
+        Feed.MaxHeight = lowest > 0 ? Mathf.Max(0, Size.Y - FeedBottom - lowest - 10) : float.PositiveInfinity;
+        Interaction.HoverSuppressed = Inventory.IsPointerOver || Crafting.IsPointerOver;
         Players.Visible = WantPlayerList();
+        // The crafting window sits on the left: the debug window moves beside it while both are open.
+        float debugX = Crafting.IsOpen && Crafting.PanelRect.Size.X > 0 ? Crafting.PanelRect.End.X + 12 : 18;
+        if (Debug.Position.X != debugX) Debug.Position = new Vector2(debugX, 18);
     }
 
     /// <summary>Held "show_players" with a bound directory, but not while typing in a text field.</summary>
@@ -127,22 +204,27 @@ public partial class Hud : Control
 
     public void UpdateFrom(WorldView world, string worldName, int seed, double delta)
     {
+        _world = world;
+        _worldName = worldName ?? "";
+        _seed = seed;
         _compass.SetYaw(world.Rig.Yaw);
-        var player = world.Player;
 
         _refresh -= delta;
         if (_refresh > 0) return;
         _refresh = 0.15;
 
-        double x = player?.WorldX ?? world.FocusWorldX, z = player?.WorldZ ?? world.FocusWorldZ;
-        float h = world.Generator.Height(x, z);
-        _name.Text = worldName;
-        _coords.Text = $"X {UiTheme.Number(x)} · Z {UiTheme.Number(z)} · Höhe {h:0} m";
-        string state = player == null ? "" : player.Swimming ? " · schwimmt" : player.GroundSpeed > 5.2f ? " · rennt" : player.GroundSpeed > 0.5f ? " · läuft" : "";
-        _biome.Text = $"Biom: {world.Generator.BiomeName(x, z)}{state}";
-        var t = world.Terrain;
-        string fps = GameSettings.Current.ShowFps ? $"{Engine.GetFramesPerSecond():0} FPS · " : "";
-        _perf.Text = $"{fps}{t.ReadyCount}/{t.DesiredCount} Kacheln · Seed {seed} · Zoom {world.Rig.Distance:0} m";
+        Debug.Title = _worldName;
+        if (Debug.IsOpen) Debug.Refresh();
+        _fps.Visible = GameSettings.Current.ShowFps && !Debug.IsOpen;
+        if (_fps.Visible) _fps.Text = $"{Engine.GetFramesPerSecond():0} FPS";
+    }
+
+    /// <summary>F2: opens or closes the debug window.</summary>
+    public void ToggleDebug()
+    {
+        Debug.Title = _worldName;
+        Debug.Toggle();
+        _fps.Visible = GameSettings.Current.ShowFps && !Debug.IsOpen;
     }
 
     /// <summary>New world: rebuilds the control hint from the current bindings and hides the player list.</summary>
@@ -156,7 +238,7 @@ public partial class Hud : Control
 
     public override void _ExitTree() => GameSettings.Changed -= OnSettingsChanged;
 
-    /// <summary>Key bindings or "FPS anzeigen" changed: rebuild the hint and the info box at once.</summary>
+    /// <summary>Key bindings or "FPS anzeigen" changed: rebuild the hint and refresh the counters at once.</summary>
     void OnSettingsChanged()
     {
         ShowControlHint();
@@ -192,8 +274,9 @@ public partial class Hud : Control
         Add(walk, "laufen");
         Add(Bind("move_sprint"), "rennen");
         Add(Bind("move_to"), "laufen (halten folgt)");
-        Add(Bind("interact"), "abbauen/aufheben");
+        Add(Bind("interact"), "abbauen/aufheben/trinken");
         Add(Bind("toggle_inventory"), "Inventar");
+        Add(Bind("toggle_crafting"), "Herstellen");
         Add(Pair("cam_rot_left", "cam_rot_right"), "drehen");
         Add(Pair("cam_tilt_up", "cam_tilt_down"), "neigen");
         Add("Mausrad", "zoomen");

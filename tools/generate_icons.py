@@ -54,6 +54,8 @@ STEM = [(86, 78, 40), (120, 110, 58)]
 NEEDLE = [(24, 64, 48), (36, 90, 60), (54, 118, 74), (80, 146, 88)]
 SLATE = [(52, 62, 74), (70, 84, 98), (92, 108, 124), (116, 134, 150)]
 GLYPH = [(168, 156, 132), (236, 228, 208)]
+PLANK = [(134, 92, 52), (176, 128, 76), (212, 166, 108), (234, 198, 142)]
+PLANK_GRAIN = (160, 112, 64)
 
 
 # ---------------------------------------------------------------- small math helpers
@@ -597,6 +599,11 @@ def icon_sapling_conifer(ic, rng):
 
 
 def icon_stone_axe(ic, rng):
+    axe(ic, rng, STONE, STONE_EDGE)
+
+
+def axe(ic, rng, tones, edge, flint=False):
+    """Axe with a lashed head; flint=True: slimmer knapped blade with resin at the joint."""
     butt, top = v2((112, 436)), v2((368, 156))
     u = unit(top - butt)
     p = v2((u[1], -u[0]))
@@ -613,6 +620,16 @@ def icon_stone_axe(ic, rng):
         "r0": f(-40, 0, 48), "r1": f(52, 2, 52), "r2": f(144, 4, 44),
         "bu": f(174, 98, 22), "bm": f(188, 6, 26), "bl": f(170, -86, 22),
     }
+    if flint:
+        # longer, narrower blade with notched (knapped) sides and a wide, sharp edge
+        pts.update({
+            "bt": f(-46, 30, 10), "bb": f(-46, -30, 10),
+            "u1": f(16, 36), "u2": f(86, 50), "u3": f(158, 98), "hu": f(222, 150),
+            "e1": f(238, 80), "e2": f(242, 6), "e3": f(236, -70), "hl": f(214, -140),
+            "l3": f(150, -84), "l2": f(80, -42), "l1": f(16, -34),
+            "r0": f(-34, 0, 40), "r1": f(56, 2, 44), "r2": f(156, 4, 38),
+            "bu": f(196, 106, 20), "bm": f(208, 6, 22), "bl": f(192, -96, 20),
+        })
     tl = [("bk", "bt", "r0"), ("bt", "u1", "r0"), ("u1", "r1", "r0"), ("u1", "u2", "r1"),
           ("u2", "r2", "r1"), ("u2", "u3", "r2"), ("u3", "bu", "r2"), ("u3", "hu", "bu"),
           ("hu", "e1", "bu"), ("e1", "bm", "bu"), ("bu", "bm", "r2"),
@@ -620,12 +637,21 @@ def icon_stone_axe(ic, rng):
           ("l2", "r1", "r2"), ("l2", "r2", "l3"), ("l3", "r2", "bl"), ("l3", "bl", "hl"),
           ("hl", "bl", "e3"), ("e3", "bl", "bm"), ("bl", "r2", "bm"), ("e1", "e2", "bm"), ("e2", "e3", "bm")]
     with ic.piece() as L:
-        L.tris([tuple(pts[k] for k in t) for t in tl], STONE)
-        L.line([pts["hu"][:2], pts["e1"][:2], pts["e2"][:2], pts["e3"][:2], pts["hl"][:2]], STONE_EDGE, 5)
+        L.tris([tuple(pts[k] for k in t) for t in tl], tones)
+        L.line([pts["hu"][:2], pts["e1"][:2], pts["e2"][:2], pts["e3"][:2], pts["hl"][:2]], edge, 5)
+        if flint:
+            L.line([pts["r0"][:2], pts["r1"][:2], pts["r2"][:2]], edge, 4)
     lash(ic, f)
+    if flint:
+        resin_dabs(ic, f)
 
 
 def icon_stone_pickaxe(ic, rng):
+    pickaxe(ic, rng, STONE, STONE_EDGE)
+
+
+def pickaxe(ic, rng, tones, edge, flint=False):
+    """Pickaxe with a curved, lashed head; flint=True: longer, thinner, sharper picks with resin."""
     butt, top = v2((128, 438)), v2((346, 124))
     u = unit(top - butt)
     p = v2((u[1], -u[0]))
@@ -634,22 +660,81 @@ def icon_stone_pickaxe(ic, rng):
     H = top - u * 46
     handle(ic, tuple(butt), tuple(top))
     f = frame(H, u, p)
-    span = 196
-    N = 7
+    span = 222 if flint else 196
+    N = 9 if flint else 7
     up, mid, lo = [], [], []
     for k in range(N):
         a = -span + 2 * span * k / (N - 1)
         t = abs(a) / span
         bend = -58 * t ** 1.8
-        thick = (1 - t ** 1.5) ** 0.7
+        if flint:
+            thick = (1 - t ** 1.25) ** 0.9 * (0.86 if k % 2 else 1.0)  # knapped, slightly notched
+        else:
+            thick = (1 - t ** 1.5) ** 0.7
         up.append(f(a, bend + 46 * thick, 0) + (a,))
         lo.append(f(a, bend - 38 * thick, 0) + (a,))
         mid.append(f(a, bend + 6 * thick, 46 * thick) + (a,))
     tris = zip_strip(up, mid) + zip_strip(mid, lo)
     with ic.piece() as L:
-        L.tris(tris, STONE)
-        L.line([q[:2] for q in up[1:-1]], STONE_EDGE, 4)
+        L.tris(tris, tones)
+        L.line([q[:2] for q in up[1:-1]], edge, 4)
+        if flint:
+            L.line([q[:2] for q in mid[2:-2]], edge, 3)
     lash(ic, f)
+    if flint:
+        resin_dabs(ic, f)
+
+
+def resin_dabs(ic, f):
+    """Amber resin glue over the lashing (flint tools are glued and bound)."""
+    with ic.piece() as L:
+        for a, b, r in ((-30, -2, 15), (28, 10, 12), (0, -88, 11)):
+            c = f(a, b)[:2]
+            L.circle(c, r, AMBER[1], n=14)
+            L.circle((c[0] - r * 0.3, c[1] - r * 0.3), r * 0.55, AMBER[3], n=12)
+            L.circle((c[0] - r * 0.4, c[1] - r * 0.45), r * 0.2, AMBER_HL, n=8)
+
+
+def icon_flint_axe(ic, rng):
+    axe(ic, rng, FLINT, FLINT_HL, flint=True)
+
+
+def icon_flint_pickaxe(ic, rng):
+    pickaxe(ic, rng, FLINT, FLINT_HL, flint=True)
+
+
+def icon_planks(ic, rng):
+    """Three rough boards stacked crosswise-free: top face light, left end shows the grain."""
+    L_ = 300
+    a = v2((math.cos(math.radians(28)), -math.sin(math.radians(28)))) * L_   # along the board (right-up)
+    b = v2((-math.cos(math.radians(32)), -math.sin(math.radians(32)))) * 84  # depth (left-up)
+    th = v2((0, -30))                                                         # thickness (up)
+    base = v2((178, 404))
+    for k in range(3):
+        o = base + th * 1.08 * k + a * (0.05 * (k % 2) - 0.03 * k) + b * (0.08 * k)
+        jit = [v2((rng.uniform(-4, 4), rng.uniform(-3, 3))) for _ in range(2)]
+        top = [o + th, o + th + a + jit[0], o + th + a + b + jit[0], o + th + b]
+        side = [o, o + a + jit[0], o + a + th + jit[0], o + th]                  # long side towards the viewer
+        end = [o, o + th, o + th + b, o + b]                                      # left end (end grain)
+        with ic.piece() as L:
+            L.poly([tuple(q) for q in side], PLANK[1])
+            L.poly([tuple(q) for q in end], END_GRAIN)
+            L.poly([tuple(o + th * 0.5), tuple(o + th), tuple(o + th + b), tuple(o + th * 0.5 + b)], END_GRAIN_SHADE)
+            L.poly([tuple(q) for q in top], PLANK[3])
+            # wood grain along the top, a darker strip at the lower edge of the side
+            for f in (0.25, 0.5, 0.78):
+                s0, s1 = rng.uniform(0.04, 0.2), rng.uniform(0.75, 0.96)
+                p0 = o + th + b * f + a * s0
+                p1 = o + th + b * (f + rng.uniform(-0.06, 0.06)) + a * s1
+                L.line([tuple(p0), tuple(p1)], PLANK[2], 4)
+            L.poly([tuple(o), tuple(o + a + jit[0]), tuple(o + a + jit[0] + th * 0.28), tuple(o + th * 0.28)], PLANK[0])
+            for f in (0.35, 0.7):
+                L.line([tuple(o + th * 0.5 + b * f * 0.6), tuple(o + th * 0.5 + b * (f * 0.6 + 0.2))], RING, 3)
+            # a nail head near each end of the top board face
+            if k == 2:
+                for t in (0.12, 0.88):
+                    L.circle(tuple(o + th + a * t + b * 0.5), 6, (88, 84, 82), n=10)
+                    L.circle(tuple(o + th + a * t + b * 0.5 + v2((-1.5, -1.5))), 3, (170, 166, 160), n=8)
 
 
 def icon_placeholder(ic, rng):
@@ -677,6 +762,10 @@ ICONS = [
     ("stone_axe", icon_stone_axe),
     ("stone_pickaxe", icon_stone_pickaxe),
     ("placeholder", icon_placeholder),
+    # roadmap stage 18 (handcrafting): appended so the seeds of the icons above stay the same
+    ("flint_axe", icon_flint_axe),
+    ("flint_pickaxe", icon_flint_pickaxe),
+    ("planks", icon_planks),
 ]
 
 

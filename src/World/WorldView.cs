@@ -129,7 +129,11 @@ public partial class WorldView : Node3D
             state.PlayerZ = Math.Round(Player.WorldZ, 3);
             state.Facing = Player.Facing;
         }
-        if (Session != null) state.Inventory = Session.Inventory.ToData();
+        if (Session != null)
+        {
+            state.Inventory = Session.Inventory.ToData();
+            state.Vitals = Session.Vitals?.Clone();
+        }
         return state;
     }
 

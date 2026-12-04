@@ -5,7 +5,8 @@ namespace ModularSandbox.UI;
 
 /// <summary>
 /// One slot of the inventory grid: icon, count (bottom right, hidden for 1), hover highlight.
-/// Drag and drop and right click are forwarded to the owning InventoryWindow.
+/// Drag and drop, right click (eat food, otherwise split; Shift always splits) and double click
+/// (eat) are forwarded to the owning InventoryWindow.
 /// </summary>
 public partial class InventorySlot : Control
 {
@@ -138,10 +139,14 @@ public partial class InventorySlot : Control
 
     public override void _GuiInput(InputEvent e)
     {
-        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right })
+        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right } right)
         {
-            _window?.SplitSlot(Index);
+            if (right.ShiftPressed || !(_window?.ConsumeSlot(Index) ?? false)) _window?.SplitSlot(Index);
             AcceptEvent();
+        }
+        else if (e is InputEventMouseButton { Pressed: true, DoubleClick: true, ButtonIndex: MouseButton.Left })
+        {
+            if (_window?.ConsumeSlot(Index) ?? false) AcceptEvent();
         }
     }
 }

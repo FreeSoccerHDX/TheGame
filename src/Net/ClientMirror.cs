@@ -18,6 +18,10 @@ public sealed class ClientMirror : IGameActions
     public WorldChanges Changes { get; }
     public PileStore Piles { get; }
     public Inventory Inventory { get; }
+    /// <summary>Food and water of the local player as the server reports them (VitalsEvent).</summary>
+    public PlayerVitals Vitals { get; init; } = new();
+    /// <summary>Crafting queue of the local player as the server reports it (CraftQueueEvent).</summary>
+    public CraftQueue Crafting { get; init; } = new();
 
     public ClientMirror(WorldChanges changes, PileStore piles, Inventory inventory, int localNetId, Action<GameCommand> send)
     {
@@ -71,6 +75,12 @@ public sealed class ClientMirror : IGameActions
                 break;
             case InventorySyncEvent s:
                 Inventory?.LoadData(s.Slots ?? new List<SlotData>());
+                break;
+            case VitalsEvent v:
+                Vitals?.Set(v.Food, v.Water, v.Health);
+                break;
+            case CraftQueueEvent q:
+                Crafting?.Replace(q.Jobs ?? new List<CraftJob>());
                 break;
         }
         EventReceived?.Invoke(e);

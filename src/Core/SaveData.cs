@@ -12,7 +12,7 @@ public sealed class WorldMetadata
     public DateTime LastPlayedUtc { get; set; }
     public double PlayTimeSeconds { get; set; }
     public int SchemaVersion { get; set; } = SaveSystem.SchemaVersion;
-    public string GameVersion { get; set; } = "0.5.0";
+    public string GameVersion { get; set; } = "0.6.0";
     public int GeneratorVersion { get; set; } = World.WorldGenerator.Version;
     public int ModifierContractVersion { get; set; } = 1;
 }
@@ -62,6 +62,9 @@ public sealed class PlayerState
 
     /// <summary>Inventory slots (concept 6.7); null in saves before 0.3, which then get the start kit.</summary>
     public List<Game.SlotData> Inventory { get; set; }
+
+    /// <summary>Food and water (stage 19); null in saves before 0.6 = full.</summary>
+    public Game.PlayerVitals Vitals { get; set; }
 
     /// <summary>Start of a new world: character at (x, z), camera close behind it.</summary>
     public static PlayerState At(double x, double z) => new()

@@ -84,6 +84,7 @@ public partial class PlayerCharacter : Node3D
     {
         StopGathering();
         StopPickup();
+        StopDrinking();
         (x, z) = ClampWorld(x, z);
         (x, z) = _obstacles.Resolve(x, z, Radius);
         WorldX = x;
@@ -198,7 +199,10 @@ public partial class PlayerCharacter : Node3D
 
         float ground = GroundAt(WorldX, WorldZ);
         float depth = WaterLevel - ground;
+        // Hunger and thirst (stage 19): no sprinting when low, slower at 0 (from the local or mirrored values).
+        if (sprint && !CanSprint) sprint = false;
         float max = Swimming ? (sprint ? SwimFastSpeed : SwimSpeed) : (sprint ? RunSpeed : WalkSpeed);
+        max *= VitalsSpeedFactor;
         if (!Swimming && depth > 0f) max *= Mathf.Lerp(1f, 0.5f, Mathf.Clamp(depth / SwimEnterDepth, 0f, 1f));
         var desired = wish * max;
         _velocity = _velocity.Lerp(desired, 1f - Mathf.Exp(-dt * (desired == Vector2.Zero ? 14f : 9f)));
@@ -366,6 +370,7 @@ public partial class PlayerCharacter : Node3D
             // Walk there (holding keeps following the cursor); cancels gathering and pickup.
             StopGathering();
             StopPickup();
+            StopDrinking();
             PickTarget(ScreenOf(e));
             _clickHeld = true;
             _repick = 0.15;
@@ -373,7 +378,7 @@ public partial class PlayerCharacter : Node3D
         }
         else if (e.IsActionPressed("interact"))
         {
-            // Item pile: go there and pick it up; tree or rock: go there and gather it.
+            // Item pile: go there and pick it up; tree or rock: go there and gather it; water: go there and drink.
             _hoverTimer = 0;
             Interact(ScreenOf(e));
             GetViewport().SetInputAsHandled();

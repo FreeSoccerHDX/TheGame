@@ -7,7 +7,8 @@ namespace ModularSandbox.UI;
 
 /// <summary>
 /// Inventory window (key I): slot grid with item icons and counts, tooltips, drag and drop
-/// (move/merge/swap via Inventory.MoveOrMerge), right click splits a stack, "Sortieren"
+/// (move/merge/swap via Inventory.MoveOrMerge), right click eats food (ConsumeSlotCommand) and
+/// splits other stacks (Shift + right click always splits), double click eats, "Sortieren"
 /// button. Dragging a slot outside the window raises DropRequested. Blocks mouse input to
 /// the world only where it is drawn. With <see cref="Actions"/> set, changes go to the
 /// authority as commands and the window follows the inventory's Changed event (after the
@@ -119,7 +120,7 @@ public partial class InventoryWindow : Control
         _grid.AddThemeConstantOverride("v_separation", SlotGap);
         col.AddChild(_grid);
 
-        var hint = UiTheme.Label("Ziehen: verschieben · Rechtsklick: teilen\nAus dem Fenster ziehen: ablegen · I schließen", 13, UiTheme.TextDim);
+        var hint = UiTheme.Label("Ziehen: verschieben · Rechtsklick: essen bzw. teilen\nShift+Rechtsklick: teilen · Aus dem Fenster ziehen: ablegen", 13, UiTheme.TextDim);
         hint.MouseFilter = MouseFilterEnum.Ignore;
         col.AddChild(hint);
 
@@ -292,6 +293,19 @@ public partial class InventoryWindow : Control
         if (_inventory == null || index < 0 || index >= _inventory.SlotCount) return;
         if (Actions != null) Actions.Send(new Net.SplitSlotCommand(index));
         else _inventory.Split(index);
+    }
+
+    /// <summary>
+    /// Eats (or drinks) one item of the slot through the authority (ConsumeSlotCommand). False if the
+    /// slot holds nothing edible or there are no actions; the authority refuses when already full.
+    /// </summary>
+    internal bool ConsumeSlot(int index)
+    {
+        if (_inventory == null || Actions == null || index < 0 || index >= _inventory.SlotCount) return false;
+        var stack = _inventory[index];
+        if (stack.IsEmpty || ItemDatabase.Get(stack.Item)?.IsConsumable != true) return false;
+        Actions.Send(new Net.ConsumeSlotCommand(index));
+        return true;
     }
 
     void SortPressed()

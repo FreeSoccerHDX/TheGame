@@ -40,8 +40,8 @@ public abstract record NetMessage;
 public sealed record WorldInfo(string Name, int Seed, string SeedText, int Width, int Height, int GeneratorVersion,
     float RegenMultiplier = 1f, bool Unlimited = false);
 
-/// <summary>Stored state of one player as the server sends it on join (position, facing, inventory).</summary>
-public sealed record NetPlayerState(double X, double Z, float Facing, List<SlotData> Inventory);
+/// <summary>Stored state of one player as the server sends it on join (position, facing, inventory, food and water).</summary>
+public sealed record NetPlayerState(double X, double Z, float Facing, List<SlotData> Inventory, PlayerVitals Vitals = null);
 
 /// <summary>Client → server, first message after connecting.</summary>
 public sealed record HelloMsg(int ProtocolVersion, string GameVersion, string PlayerId, string Name) : NetMessage;

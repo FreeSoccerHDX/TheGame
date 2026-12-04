@@ -6,7 +6,7 @@ namespace ModularSandbox.UI;
 
 /// <summary>
 /// Custom item tooltip of the inventory window (not Godot's built-in tooltip): name, category,
-/// description, stack size and tool details.
+/// description, stack size, tool details and for food the food/water values with a hint how to eat.
 /// </summary>
 public partial class ItemTooltip : PanelContainer
 {
@@ -18,6 +18,8 @@ public partial class ItemTooltip : PanelContainer
     readonly ColorRect _rule;
     readonly Label _stack;
     readonly Label _tool;
+    readonly Label _food;
+    readonly Label _eatHint;
 
     public ItemTooltip()
     {
@@ -38,6 +40,8 @@ public partial class ItemTooltip : PanelContainer
         _rule = new ColorRect { Color = new Color(1, 1, 1, 0.09f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore };
         _stack = UiTheme.Label("", 13, UiTheme.TextDim);
         _tool = UiTheme.Label("", 13, UiTheme.Text);
+        _food = UiTheme.Label("", 13, UiTheme.Text);
+        _eatHint = UiTheme.Label("", 13, UiTheme.AccentHover);
 
         foreach (var c in new Control[] { _name, _category, _description })
         {
@@ -47,7 +51,7 @@ public partial class ItemTooltip : PanelContainer
         v.AddChild(UiTheme.Spacer(3));
         v.AddChild(_rule);
         v.AddChild(UiTheme.Spacer(2));
-        foreach (var c in new Control[] { _stack, _tool })
+        foreach (var c in new Control[] { _stack, _tool, _food, _eatHint })
         {
             c.MouseFilter = MouseFilterEnum.Ignore;
             v.AddChild(c);
@@ -72,6 +76,14 @@ public partial class ItemTooltip : PanelContainer
         bool tool = def != null && !string.IsNullOrEmpty(def.ToolClass);
         _tool.Visible = tool;
         if (tool) _tool.Text = $"Werkzeug: {ItemText.ToolClass(def.ToolClass)} · Tempo ×{ItemText.Decimal(def.ToolPower)}";
+
+        bool food = def != null && def.IsConsumable;
+        _food.Visible = _eatHint.Visible = food;
+        if (food)
+        {
+            _food.Text = ItemText.Nutrition(def.Food, def.Water);
+            _eatHint.Text = def.Food > 0f ? "Rechtsklick: essen" : "Rechtsklick: trinken";
+        }
         ResetSize();
     }
 }
@@ -86,6 +98,7 @@ public static class ItemText
         "tool" => "Werkzeug",
         "resource" => "Rohstoff",
         "seed" => "Setzling",
+        "food" => "Nahrung",
         null or "" => "",
         _ => category,
     };
@@ -94,6 +107,7 @@ public static class ItemText
     {
         "tool" => UiTheme.AccentHover,
         "seed" => UiTheme.Positive,
+        "food" => new Color(0.96f, 0.62f, 0.38f),
         _ => new Color(0.86f, 0.74f, 0.55f),
     };
 
@@ -107,6 +121,17 @@ public static class ItemText
         null or "" => "",
         _ => char.ToUpperInvariant(toolClass[0]) + toolClass[1..],
     };
+
+    /// <summary>"Sättigung +12 · Durst −4" (parts with value 0 are left out).</summary>
+    public static string Nutrition(float food, float water)
+    {
+        string f = food > 0f ? $"Sättigung +{Whole(food)}" : "";
+        string w = water > 0f ? $"Durst −{Whole(water)}" : "";
+        return f.Length > 0 && w.Length > 0 ? $"{f} · {w}" : f + w;
+    }
+
+    /// <summary>Whole number, or one decimal if needed: 12 → "12", 2.5 → "2,5".</summary>
+    public static string Whole(float value) => value.ToString("0.#", German);
 
     /// <summary>One decimal with German comma: 1 → "1,0".</summary>
     public static string Decimal(float value) => value.ToString("0.0", German);

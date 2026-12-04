@@ -5,7 +5,8 @@ using ModularSandbox.Game;
 
 namespace ModularSandbox.Net;
 
-// Shared contract of the multiplayer layer (roadmap stages 12–16, see docs/MULTIPLAYER.md).
+// Shared contract of the multiplayer layer (roadmap stages 12–16, see docs/MULTIPLAYER.md);
+// handcrafting (stage 18) and hunger/thirst (stage 19) added in protocol version 2.
 // Everything in src/Net/*.cs (not in subfolders) must stay free of Godot types: these files
 // are also compiled into tools/CoreTests. Godot-dependent network code lives in src/Net/Transport/.
 //
@@ -18,7 +19,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 1;
+    public const int ProtocolVersion = 2;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -79,6 +80,10 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(MoveSlotCommand), "move")]
 [JsonDerivedType(typeof(SplitSlotCommand), "split")]
 [JsonDerivedType(typeof(SortInventoryCommand), "sort")]
+[JsonDerivedType(typeof(CraftCommand), "craft")]
+[JsonDerivedType(typeof(CancelCraftCommand), "craft-")]
+[JsonDerivedType(typeof(ConsumeSlotCommand), "eat")]
+[JsonDerivedType(typeof(DrinkCommand), "drink")]
 public abstract record GameCommand;
 
 /// <summary>One tool swing hit the node (sent at the strike moment of the animation).</summary>
@@ -93,6 +98,17 @@ public sealed record MoveSlotCommand(int From, int To) : GameCommand;
 public sealed record SplitSlotCommand(int Slot) : GameCommand;
 /// <summary>Sort the inventory (Inventory.Sort).</summary>
 public sealed record SortInventoryCommand() : GameCommand;
+/// <summary>
+/// Queue <paramref name="Count"/> units of a recipe (stage 18). The authority checks the recipe and
+/// the queue limits; the ingredients are taken from the inventory when each unit is finished.
+/// </summary>
+public sealed record CraftCommand(string RecipeId, int Count) : GameCommand;
+/// <summary>Cancel job <paramref name="Index"/> of the own crafting queue (0 = the running one); -1 = all.</summary>
+public sealed record CancelCraftCommand(int Index) : GameCommand;
+/// <summary>Eat or drink one item of an inventory slot (an item with a food or water value; stage 19).</summary>
+public sealed record ConsumeSlotCommand(int Slot) : GameCommand;
+/// <summary>Drink from the water at (X, Z): must be water and within reach of the player (stage 19).</summary>
+public sealed record DrinkCommand(double X, double Z) : GameCommand;
 
 // ---------------------------------------------------------------- events (authority to clients)
 
@@ -117,6 +133,8 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(ItemsGainedEvent), "gain")]
 [JsonDerivedType(typeof(NoticeEvent), "notice")]
 [JsonDerivedType(typeof(WorkStoppedEvent), "stop")]
+[JsonDerivedType(typeof(CraftQueueEvent), "craftq")]
+[JsonDerivedType(typeof(VitalsEvent), "vitals")]
 public abstract record GameEvent;
 
 /// <summary>
@@ -137,6 +155,10 @@ public sealed record ItemsGainedEvent(string Item, int Count, ResourceId? From) 
 public sealed record NoticeEvent(string Text, bool Warning) : GameEvent;
 /// <summary>To the owner: the authority refused or ended work on a node (out of reach, no tool, gone); the client stops gathering it.</summary>
 public sealed record WorkStoppedEvent(ResourceId Node, string Reason) : GameEvent;
+/// <summary>To the owner: the complete crafting queue after a change (queued, unit finished, cancelled).</summary>
+public sealed record CraftQueueEvent(List<CraftJob> Jobs) : GameEvent;
+/// <summary>To the owner: food, water and health (0..PlayerVitals.Max), sent throttled and right after eating or drinking.</summary>
+public sealed record VitalsEvent(float Food, float Water, float Health) : GameEvent;
 
 /// <summary>Stored state of one node, for snapshots.</summary>
 public sealed record NodeStateEntry(ResourceId Node, ResourceState State);

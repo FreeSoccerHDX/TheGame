@@ -13,6 +13,10 @@ public sealed class WorldSession
     public WorldChanges Changes { get; }
     public PileStore Piles { get; }
     public Inventory Inventory { get; }
+    /// <summary>Food and water of the local player (the authority's object on a host, the mirror's on a client).</summary>
+    public PlayerVitals Vitals { get; set; } = new();
+    /// <summary>Crafting queue of the local player (the authority's object on a host, the mirror's on a client).</summary>
+    public CraftQueue Crafting { get; set; } = new();
     /// <summary>How the local player changes shared state (LocalActions or ClientMirror); set by Main.</summary>
     public IGameActions Actions { get; set; }
 

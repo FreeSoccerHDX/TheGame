@@ -1,0 +1,93 @@
+// Crafting recipes (concept 6.2 / K34: recipes are data, not code; roadmap stage 18: handcrafting).
+// Format: an object {"handcraftMultiplier": n, "recipes": [...]} (a bare array of recipes is
+// accepted as well and keeps the default multiplier). JSON with comments and trailing commas;
+// property names in camelCase.
+// Top level:
+//   handcraftMultiplier  handcrafting (without a machine, key C) takes duration × this factor;
+//                        later workbenches and machines will use their own speed instead
+//                        (default 2, so a workbench at speed 1 will be twice as fast)
+// Fields per recipe:
+//   id          stable id "recipe.…", never rename (crafting queues refer to it)
+//   name        German display name (optional; default = name of the first output item)
+//   inputs      ingredients [{"item", "count"}]; they are taken when a unit is finished
+//   outputs     results [{"item", "count"}] of one unit
+//   duration    seconds per unit at a machine of speed 1 (handcrafted: × handcraftMultiplier)
+//   handcraft   true = can be made by hand without a machine (default true)
+{
+  "handcraftMultiplier": 2.0,
+  "recipes": [
+    {
+      "id": "recipe.planks",
+      "inputs": [
+        { "item": "item.wood", "count": 1 },
+      ],
+      "outputs": [
+        { "item": "item.planks", "count": 2 },
+      ],
+      "duration": 1.5,
+      "handcraft": true,
+    },
+    {
+      "id": "recipe.sticks",
+      "name": "Äste schnitzen",
+      "inputs": [
+        { "item": "item.wood", "count": 1 },
+      ],
+      "outputs": [
+        { "item": "item.sticks", "count": 2 },
+      ],
+      "duration": 1.0,
+      "handcraft": true,
+    },
+    {
+      "id": "recipe.stone_axe",
+      "inputs": [
+        { "item": "item.sticks", "count": 2 },
+        { "item": "item.stone", "count": 3 },
+      ],
+      "outputs": [
+        { "item": "item.stone_axe", "count": 1 },
+      ],
+      "duration": 2.5,
+      "handcraft": true,
+    },
+    {
+      "id": "recipe.stone_pickaxe",
+      "inputs": [
+        { "item": "item.sticks", "count": 2 },
+        { "item": "item.stone", "count": 3 },
+      ],
+      "outputs": [
+        { "item": "item.stone_pickaxe", "count": 1 },
+      ],
+      "duration": 2.5,
+      "handcraft": true,
+    },
+    {
+      "id": "recipe.flint_axe",
+      "inputs": [
+        { "item": "item.wood", "count": 1 },
+        { "item": "item.flint", "count": 3 },
+        { "item": "item.resin", "count": 1 },
+      ],
+      "outputs": [
+        { "item": "item.flint_axe", "count": 1 },
+      ],
+      "duration": 3.5,
+      "handcraft": true,
+    },
+    {
+      "id": "recipe.flint_pickaxe",
+      "inputs": [
+        { "item": "item.wood", "count": 1 },
+        { "item": "item.flint", "count": 4 },
+        { "item": "item.resin", "count": 1 },
+      ],
+      "outputs": [
+        { "item": "item.flint_pickaxe", "count": 1 },
+      ],
+      "duration": 4.0,
+      "handcraft": true,
+    },
+  ],
+}

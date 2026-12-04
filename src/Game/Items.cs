@@ -16,11 +16,13 @@ public sealed class ItemDef
     public const string CategoryTool = "tool";
     public const string CategoryResource = "resource";
     public const string CategorySeed = "seed";
+    /// <summary>Something to eat or drink (has a <see cref="Food"/> or <see cref="Water"/> value).</summary>
+    public const string CategoryFood = "food";
 
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
     public string Description { get; set; } = "";
-    /// <summary>"resource", "tool" or "seed".</summary>
+    /// <summary>"tool", "food", "resource" or "seed".</summary>
     public string Category { get; set; } = "resource";
     public int StackSize { get; set; } = 50;
     /// <summary>File name inside res://assets/icons/ (PNG, 128×128).</summary>
@@ -29,8 +31,14 @@ public sealed class ItemDef
     public string ToolClass { get; set; }
     /// <summary>Work speed multiplier of a tool (stone tools = 1).</summary>
     public float ToolPower { get; set; } = 1f;
+    /// <summary>Food points one item restores when eaten (0..PlayerVitals.Max; 0 = not food).</summary>
+    public float Food { get; set; }
+    /// <summary>Water points one item restores when eaten or drunk (0..PlayerVitals.Max).</summary>
+    public float Water { get; set; }
 
     [JsonIgnore] public bool IsTool => !string.IsNullOrEmpty(ToolClass);
+    /// <summary>True if the item can be eaten or drunk (ConsumeSlotCommand).</summary>
+    [JsonIgnore] public bool IsConsumable => Food > 0f || Water > 0f;
 }
 
 /// <summary>
@@ -97,7 +105,7 @@ public static class ItemDatabase
         def.Description ??= "";
         def.Icon ??= "";
         def.Category = string.IsNullOrWhiteSpace(def.Category) ? ItemDef.CategoryResource : def.Category.Trim().ToLowerInvariant();
-        if (def.Category is not (ItemDef.CategoryTool or ItemDef.CategoryResource or ItemDef.CategorySeed))
+        if (def.Category is not (ItemDef.CategoryTool or ItemDef.CategoryResource or ItemDef.CategorySeed or ItemDef.CategoryFood))
             warnings.Add($"{def.Id}: unknown category \"{def.Category}\" (sorted last)");
         if (def.StackSize < 1)
         {
@@ -111,6 +119,24 @@ public static class ItemDatabase
             warnings.Add($"{def.Id}: toolPower {def.ToolPower} invalid, using 1");
             def.ToolPower = 1f;
         }
+        def.Food = NutritionValue(def, "food", def.Food, warnings);
+        def.Water = NutritionValue(def, "water", def.Water, warnings);
+    }
+
+    /// <summary>Food or water value clamped to 0..PlayerVitals.Max (invalid numbers become 0).</summary>
+    static float NutritionValue(ItemDef def, string field, float value, List<string> warnings)
+    {
+        if (!float.IsFinite(value) || value < 0f)
+        {
+            warnings.Add($"{def.Id}: {field} {value} invalid, using 0");
+            return 0f;
+        }
+        if (value > PlayerVitals.Max)
+        {
+            warnings.Add($"{def.Id}: {field} {value} above {PlayerVitals.Max}, using {PlayerVitals.Max}");
+            return PlayerVitals.Max;
+        }
+        return value;
     }
 }
 
@@ -274,6 +300,17 @@ public sealed class Inventory
         return true;
     }
 
+    /// <summary>Removes one item from exactly this slot (eating). False if the slot is empty or out of range.</summary>
+    public bool TakeOne(int slot)
+    {
+        if (!InRange(slot)) return false;
+        var s = _slots[slot];
+        if (s.IsEmpty) return false;
+        _slots[slot] = s.Count > 1 ? new ItemStack(s.Item, s.Count - 1) : ItemStack.Empty;
+        RaiseChanged();
+        return true;
+    }
+
     /// <summary>Empties a slot and returns what was in it.</summary>
     public ItemStack TakeSlot(int slot)
     {
@@ -286,7 +323,7 @@ public sealed class Inventory
     }
 
     /// <summary>
-    /// Merges partial stacks and orders slots: tools, then resources, then seeds, unknown items last;
+    /// Merges partial stacks and orders slots: tools, then food, then resources, then seeds, unknown items last;
     /// by name inside a group (ordinal, ignoring case), then by id. Full stacks come before the rest.
     /// Never needs more slots than before (oversized stacks from older data are kept together).
     /// </summary>
@@ -393,9 +430,10 @@ public sealed class Inventory
     static int SortGroup(string item) => ItemDatabase.Get(item)?.Category switch
     {
         ItemDef.CategoryTool => 0,
-        ItemDef.CategoryResource => 1,
-        ItemDef.CategorySeed => 2,
-        _ => 3,
+        ItemDef.CategoryFood => 1,
+        ItemDef.CategoryResource => 2,
+        ItemDef.CategorySeed => 3,
+        _ => 4,
     };
 
     void RaiseChanged() => Changed?.Invoke();
@@ -417,6 +455,39 @@ public sealed class Balancing
     public string ResourceMode { get; set; } = "exhaustible";
     /// <summary>Items a new character starts with.</summary>
     public List<SlotData> StartKit { get; set; } = new();
+
+    // Hunger and thirst (roadmap stage 19).
+    /// <summary>Minutes of play in which food falls from full to 0 (0 = no hunger).</summary>
+    public float FoodEmptyMinutes { get; set; } = 75f;
+    /// <summary>Minutes of play in which water falls from full to 0 (0 = no thirst).</summary>
+    public float WaterEmptyMinutes { get; set; } = 45f;
+    /// <summary>Below this value (food or water) the player cannot sprint and gets a warning.</summary>
+    public float VitalsLowThreshold { get; set; } = 25f;
+    /// <summary>Walking speed multiplier while food or water is at 0.</summary>
+    public float StarvingSpeedFactor { get; set; } = 0.7f;
+    /// <summary>Water points of one sip from a lake, river or the sea.</summary>
+    public float DrinkAmount { get; set; } = 25f;
+    /// <summary>Drinking reach in metres from the player's centre to the clicked water point.</summary>
+    public float DrinkReach { get; set; } = 2.5f;
+
+    /// <summary>Minutes in which health falls from full to 0 while food and water are both 0 (half as fast with one; 0 = no loss).</summary>
+    public float HealthEmptyMinutes { get; set; } = 10f;
+    /// <summary>Health points regained per minute while food and water are both above <see cref="HealthRegenAbove"/>.</summary>
+    public float HealthRegenPerMinute { get; set; } = 6f;
+    /// <summary>Food and water must both be above this value for health to regenerate.</summary>
+    public float HealthRegenAbove { get; set; } = 50f;
+    /// <summary>Health never falls below this value from hunger or thirst (no death yet).</summary>
+    public float HealthMinimum { get; set; } = 1f;
+
+    /// <summary>Health lost per second while food and water are both 0.</summary>
+    [JsonIgnore] public float HealthLossPerSecond => HealthEmptyMinutes > 0f ? PlayerVitals.Max / (HealthEmptyMinutes * 60f) : 0f;
+    /// <summary>Health regained per second while well fed.</summary>
+    [JsonIgnore] public float HealthRegenPerSecond => HealthRegenPerMinute / 60f;
+
+    /// <summary>Food lost per second of play (0 when hunger is off).</summary>
+    [JsonIgnore] public float FoodPerSecond => FoodEmptyMinutes > 0f ? PlayerVitals.Max / (FoodEmptyMinutes * 60f) : 0f;
+    /// <summary>Water lost per second of play (0 when thirst is off).</summary>
+    [JsonIgnore] public float WaterPerSecond => WaterEmptyMinutes > 0f ? PlayerVitals.Max / (WaterEmptyMinutes * 60f) : 0f;
 
     /// <summary>True for resource mode "unlimited" (also accepts the German "unbegrenzt").</summary>
     [JsonIgnore]
@@ -446,6 +517,16 @@ public sealed class Balancing
         if (!(GatherReach >= 0f) || float.IsInfinity(GatherReach)) GatherReach = d.GatherReach;
         if (!(PickupRadius >= 0f) || float.IsInfinity(PickupRadius)) PickupRadius = d.PickupRadius;
         if (!(RegenMultiplier >= 0f) || float.IsInfinity(RegenMultiplier)) RegenMultiplier = d.RegenMultiplier;
+        if (!(FoodEmptyMinutes >= 0f) || float.IsInfinity(FoodEmptyMinutes)) FoodEmptyMinutes = d.FoodEmptyMinutes;
+        if (!(WaterEmptyMinutes >= 0f) || float.IsInfinity(WaterEmptyMinutes)) WaterEmptyMinutes = d.WaterEmptyMinutes;
+        if (!(VitalsLowThreshold >= 0f) || VitalsLowThreshold > PlayerVitals.Max) VitalsLowThreshold = d.VitalsLowThreshold;
+        if (!(StarvingSpeedFactor > 0f) || StarvingSpeedFactor > 1f) StarvingSpeedFactor = d.StarvingSpeedFactor;
+        if (!(DrinkAmount > 0f) || DrinkAmount > PlayerVitals.Max) DrinkAmount = d.DrinkAmount;
+        if (!(DrinkReach > 0f) || DrinkReach > 50f) DrinkReach = d.DrinkReach;
+        if (!(HealthEmptyMinutes >= 0f) || float.IsInfinity(HealthEmptyMinutes)) HealthEmptyMinutes = d.HealthEmptyMinutes;
+        if (!(HealthRegenPerMinute >= 0f) || HealthRegenPerMinute > 6000f) HealthRegenPerMinute = d.HealthRegenPerMinute;
+        if (!(HealthRegenAbove >= 0f) || HealthRegenAbove > PlayerVitals.Max) HealthRegenAbove = d.HealthRegenAbove;
+        if (!(HealthMinimum >= 0f) || HealthMinimum > PlayerVitals.Max) HealthMinimum = d.HealthMinimum;
         ResourceMode = string.IsNullOrWhiteSpace(ResourceMode) ? ModeExhaustible : ResourceMode.Trim().ToLowerInvariant();
         StartKit = (StartKit ?? new List<SlotData>())
             .Where(s => s != null && !string.IsNullOrEmpty(s.Item) && s.Count > 0)

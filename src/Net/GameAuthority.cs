@@ -11,8 +11,9 @@ namespace ModularSandbox.Net;
 /// Runs in the process that owns the world: single player, host, dedicated server. Godot-free.
 /// Single player and the host's own player use exactly the same path as remote players
 /// (LocalActions → Handle → sink → LocalActions.Deliver, all synchronous).
+/// Handcrafting lives in GameAuthority.Crafting.cs, hunger and thirst in GameAuthority.Vitals.cs.
 /// </summary>
-public sealed class GameAuthority
+public sealed partial class GameAuthority
 {
     /// <summary>Radius of the player figure (PlayerCharacter.Radius) in the reach test.</summary>
     public const double PlayerRadius = 0.3;
@@ -33,10 +34,14 @@ public sealed class GameAuthority
     public const string TextInventoryFull = "Inventar voll";
     public const string TextTooFar = "Zu weit entfernt";
     public const string TextInWater = "Im Wasser nicht möglich";
+    /// <summary>Water surface height; ground below it is water (same as PlayerCharacter).</summary>
+    public const float WaterLevel = 0f;
 
     sealed class Player
     {
         public Inventory Inventory;
+        public PlayerVitals Vitals;
+        public CraftQueue Crafting;
         public double X, Z;
         public bool Swimming;
         public double LastStrike = double.NegativeInfinity;
@@ -49,6 +54,8 @@ public sealed class GameAuthority
     public INodeLookup Nodes { get; }
     /// <summary>Where events go (LocalSink in single player, the network server when open).</summary>
     public IEventSink Sink { get; set; }
+    /// <summary>Terrain height at a world position (water below <see cref="WaterLevel"/>); set by the owner of the world. Null = unknown.</summary>
+    public Func<double, double, float> GroundAt { get; set; }
 
     public GameAuthority(WorldChanges changes, PileStore piles, INodeLookup nodes)
     {
@@ -60,23 +67,42 @@ public sealed class GameAuthority
     // ---------------------------------------------------------------- players
 
     /// <summary>
-    /// A player enters the world with this inventory (the object is used, not copied; null = an
-    /// empty one with Balancing.InventorySlots) at (x, z). Replaces an entry with the same id.
+    /// A player enters the world with this inventory, food/water and crafting queue (the objects
+    /// are used, not copied; null = an empty inventory with Balancing.InventorySlots, full vitals,
+    /// an empty queue) at (x, z). Replaces an entry with the same id.
     /// </summary>
-    public void AddPlayer(int netId, Inventory inventory, double x, double z)
+    public void AddPlayer(int netId, Inventory inventory, double x, double z, PlayerVitals vitals = null, CraftQueue crafting = null)
     {
-        _players[netId] = new Player
+        if (_players.ContainsKey(netId)) RemovePlayer(netId);
+        var p = new Player
         {
             Inventory = inventory ?? new Inventory(Balancing.Current.InventorySlots),
+            Vitals = vitals ?? new PlayerVitals(),
+            Crafting = crafting ?? new CraftQueue(),
             X = x,
             Z = z,
         };
+        _players[netId] = p;
+        PlayerAddedCrafting(netId, p);
+        PlayerAddedVitals(netId, p);
     }
 
-    public void RemovePlayer(int netId) => _players.Remove(netId);
+    public void RemovePlayer(int netId)
+    {
+        if (!_players.TryGetValue(netId, out var p)) return;
+        PlayerRemovedCrafting(netId, p);
+        PlayerRemovedVitals(netId, p);
+        _players.Remove(netId);
+    }
 
     /// <summary>The player's inventory as the authority keeps it, or null.</summary>
     public Inventory InventoryOf(int netId) => _players.TryGetValue(netId, out var p) ? p.Inventory : null;
+
+    /// <summary>The player's food and water as the authority keeps them, or null.</summary>
+    public PlayerVitals VitalsOf(int netId) => _players.TryGetValue(netId, out var p) ? p.Vitals : null;
+
+    /// <summary>The player's crafting queue as the authority keeps it, or null.</summary>
+    public CraftQueue CraftingOf(int netId) => _players.TryGetValue(netId, out var p) ? p.Crafting : null;
 
     /// <summary>Latest accepted position of a player; false for unknown players.</summary>
     public bool TryGetPosition(int netId, out double x, out double z)
@@ -125,7 +151,22 @@ public sealed class GameAuthority
                 p.Inventory.Sort();
                 SyncInventory(netId, p);
                 break;
+            default:
+                if (!HandleCrafting(netId, p, command)) HandleVitals(netId, p, command);
+                break;
         }
+    }
+
+    /// <summary>
+    /// Advances the time-driven rules (crafting progress, hunger and thirst) by <paramref name="dt"/>
+    /// seconds. Called every frame by the owner of the world while the game runs (not while a
+    /// single-player game is paused).
+    /// </summary>
+    public void Tick(double dt)
+    {
+        if (!(dt > 0) || !double.IsFinite(dt)) return;
+        TickCrafting(dt);
+        TickVitals(dt);
     }
 
     /// <summary>Everything a joining client needs to mirror the shared world state (copies, safe to serialise later).</summary>

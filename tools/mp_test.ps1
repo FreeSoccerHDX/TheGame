@@ -164,6 +164,21 @@ function Test-Seen([string]$group, [string]$viewer, [string]$mover, [string]$mov
 function Get-Line([string]$name, [string]$pattern) { return (Read-Log $name | Where-Object { $_ -match $pattern } | Select-Object -Last 1) }
 function Get-FirstLine([string]$name, [string]$pattern) { return (Read-Log $name | Where-Object { $_ -match $pattern } | Select-Object -First 1) }
 
+# Crafting, eating and drinking of one client (log lines of Main.MpCrafting / Main.MpVitals). Returns its drink line.
+function Test-CraftVitals([string]$group, [string]$name, [string]$label) {
+    $craft = Get-Line $name '^\[mp\] craft done:'
+    Add-Result $group "$label crafts an item through the server's rules" ([bool]("$craft" -match 'ok=True')) "$craft"
+    $decay = Get-Line $name '^\[mp\] vitals decay:'
+    $decayOk = $false
+    if ($decay -match 'food (\S+) -> (\S+), water (\S+) -> (\S+)') {
+        $decayOk = ([double]::Parse($Matches[2], $Inv) -lt [double]::Parse($Matches[1], $Inv)) -and ([double]::Parse($Matches[4], $Inv) -lt [double]::Parse($Matches[3], $Inv))
+    }
+    Add-Result $group "$label sees food and water fall (server values)" $decayOk "$decay"
+    $eat = Get-Line $name '^\[mp\] eat:'
+    Add-Result $group "$label eats and food rises" ([bool]("$eat" -match 'ok=True')) "$eat"
+    return (Get-Line $name '^\[mp\] drink:')
+}
+
 function Test-Errors([string]$group, [string[]]$names) {
     $bad = @()
     foreach ($n in $names) {
@@ -182,6 +197,7 @@ function Test-Errors([string]$group, [string[]]$names) {
 
 # ---------------------------------------------------------------- scenario 1: dedicated server
 
+$drinkA = $null; $drinkD = $null
 $port = Get-FreeUdpPort
 $idA = 'a0000000000000000000000000000001'
 $idB = 'b0000000000000000000000000000002'
@@ -201,7 +217,7 @@ $ready = Wait-Line 'server' '^\[server\] ready' 60
 Add-Result $G 'dedicated server starts on 127.0.0.1' ([bool]$ready -and [bool](Get-Line 'server' "listening on 127\.0\.0\.1:$port")) "$ready"
 
 if ($ready) {
-    Start-Game 'anna' @("--join=$join", '--name=Anna', '--mp-test=a', '--mp-time=120', "--saves=$RunDir\anna_saves", "--settings=$setA") | Out-Null
+    Start-Game 'anna' @("--join=$join", '--name=Anna', '--mp-test=a', '--mp-time=170', "--saves=$RunDir\anna_saves", "--settings=$setA") | Out-Null
     $aJoined = Wait-Line 'anna' '^\[mp\] joined as' 120
     Start-Game 'ben' @("--join=$join", '--name=Ben', '--mp-test=b', '--mp-time=70', "--saves=$RunDir\ben_saves", "--settings=$setB") | Out-Null
     $bJoined = Wait-Line 'ben' '^\[mp\] joined as' 120
@@ -231,7 +247,7 @@ if ($ready) {
         $againJoined = Get-Line 'ben_again' '^\[mp\] joined as'
         Add-Result $G 'rejoin after a crash replaces the stale connection' ([bool]$crashJoined -and [bool]$replaced -and [bool]$againJoined) "$replaced | $againJoined"
     }
-    if ($aJoined) { Wait-Exit 'anna' 240 | Out-Null }
+    if ($aJoined) { Wait-Exit 'anna' 320 | Out-Null }
 }
 [IO.File]::WriteAllText($stopFile, 'stop')
 Wait-Exit 'server' 60 | Out-Null
@@ -272,6 +288,18 @@ if ($ready) {
     $fromFile = Read-Log 'server' | Where-Object { $_ -match "^\[server\] 'Ben' .* from player file" }
     Add-Result $G 'rejoin restores position and inventory' ($rejoinOk -and [bool]$fromFile) $detail
 
+    $fv = Get-Line 'ben' '^\[mp\] final vitals'
+    $jv = Get-Line 'ben_rejoin' '^\[mp\] vitals at join'
+    $vitalsOk = $false
+    if ($fv -match 'food=(\S+) water=(\S+)') {
+        $ff = [double]::Parse($Matches[1], $Inv); $fw = [double]::Parse($Matches[2], $Inv)
+        if ($jv -match 'food=(\S+) water=(\S+)') {
+            $jf = [double]::Parse($Matches[1], $Inv); $jw = [double]::Parse($Matches[2], $Inv)
+            $vitalsOk = ([Math]::Abs($jf - $ff) -lt 1.5) -and ([Math]::Abs($jw - $fw) -lt 1.5) -and ($jf -lt 100 -or $jw -lt 100)
+        }
+    }
+    Add-Result 'crafting+vitals' 'rejoin keeps food and water (not reset to full)' $vitalsOk "left: $fv | rejoined: $jv"
+
     $world = Get-ChildItem $serverSaves -Directory -Filter 'World_*' | Select-Object -First 1
     $filesOk = $false
     if ($world) { $filesOk = (Test-Path (Join-Path $world.FullName "players\$idA.json")) -and (Test-Path (Join-Path $world.FullName "players\$idB.json")) }
@@ -280,6 +308,7 @@ if ($ready) {
     $stopped = Get-Line 'server' '^\[server\] saved world .*\(shutdown\)'
     Add-Result $G 'server stops cleanly on the stop file and saves' ([bool]$stopped -and $script:Procs['server'].ExitCode -eq 0) "$stopped"
     Test-Errors $G @('server', 'anna', 'ben', 'anna2', 'ben_rejoin', 'ben_again')
+    $drinkA = Test-CraftVitals 'crafting+vitals' 'anna' 'Anna (client of the server)'
 
     # ---- needs rules (GameAuthority)
     $R = 'needs rules'
@@ -309,17 +338,17 @@ if (-not $SkipHost) {
     $setH = Write-Settings 'hanna' 'Hanna' $idH
     $setD = Write-Settings 'dora' 'Dora' $idD
     $hostSaves = Join-Path $RunDir 'host_saves'
-    Start-Game 'hanna' @("--host=$port2", '--bind=127.0.0.1', '--world=HostTest', '--seed=777', '--mp-test=host', '--mp-time=50',
+    Start-Game 'hanna' @("--host=$port2", '--bind=127.0.0.1', '--world=HostTest', '--seed=777', '--mp-test=host', '--mp-time=150',
         "--saves=$hostSaves", "--settings=$setH") | Out-Null
     $open = Wait-Line 'hanna' '^\[mp\] host open' 120
     Add-Result $H 'host opens its world on 127.0.0.1' ($open -match ': True') "$open"
     if ($open -match ': True') {
-        Start-Game 'dora' @("--join=127.0.0.1:$port2", '--name=Dora', '--mp-test=walk', '--mp-time=32', "--saves=$RunDir\dora_saves", "--settings=$setD") | Out-Null
+        Start-Game 'dora' @("--join=127.0.0.1:$port2", '--name=Dora', '--mp-test=walk', '--mp-time=110', "--saves=$RunDir\dora_saves", "--settings=$setD") | Out-Null
         $dJoined = Wait-Line 'dora' '^\[mp\] joined as' 120
         Add-Result $H 'Dora joins the host' ([bool]$dJoined) "$dJoined"
-        Wait-Exit 'dora' 150 | Out-Null
+        Wait-Exit 'dora' 240 | Out-Null
     }
-    Wait-Exit 'hanna' 180 | Out-Null
+    Wait-Exit 'hanna' 280 | Out-Null
     if ($open -match ': True') {
         $welcome = Get-Line 'dora' '^\[net\] welcome'
         Add-Result $H 'host keeps colour 0, guest gets another' ($welcome -match 'colour [1-7] ' -and (Get-Line 'dora' '^\[mp\] players') -match 'Hanna#1/c0') "$welcome"
@@ -331,7 +360,12 @@ if (-not $SkipHost) {
         $ok = $w -and (Test-Path (Join-Path $w.FullName "players\$idD.json")) -and (Test-Path (Join-Path $w.FullName 'players\local.json'))
         Add-Result $H "host saves the guest's file next to its own" ([bool]$ok) "$($w.FullName)\players"
         Test-Errors $H @('hanna', 'dora')
+        $drinkD = Test-CraftVitals 'crafting+vitals' 'dora' 'Dora (client of the host)'
     }
+}
+
+if ($ready -or -not $SkipHost) {
+    Add-Result 'crafting+vitals' 'a client drinks from water through the rules' (([bool]("$drinkA" -match 'ok=True')) -or ([bool]("$drinkD" -match 'ok=True'))) "Anna: $drinkA | Dora: $drinkD"
 }
 
 # ---------------------------------------------------------------- report

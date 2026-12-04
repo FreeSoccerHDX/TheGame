@@ -279,7 +279,7 @@ public partial class OptionsMenu : Control
                 Commit();
             });
         AddToggle(box, "canopy", "Baumkronen um die Figur ausblenden", "Kronen über der Spielfigur werden durchsichtig, wenn die Kamera nah ist.", (s, on) => s.CanopyFade = on);
-        AddToggle(box, "fps", "FPS anzeigen", "Bildrate in der Infobox oben links.", (s, on) => s.ShowFps = on);
+        AddToggle(box, "fps", "FPS anzeigen", "Kleine Bildraten-Anzeige oben rechts. Alle Werte zeigt das Debug-Fenster (F2).", (s, on) => s.ShowFps = on);
         return page;
     }
 

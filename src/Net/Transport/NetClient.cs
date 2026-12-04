@@ -392,14 +392,21 @@ public partial class NetClient : Node, IPlayerDirectory
         var piles = new PileStore();
         var inventory = new Inventory(balancing.InventorySlots);
         if (w.Player.Inventory != null) inventory.LoadData(w.Player.Inventory);
-        var session = new WorldSession(changes, piles, inventory);
-        var mirror = new ClientMirror(changes, piles, inventory, w.NetId, cmd => SendReliable(new CommandMsg(cmd)));
+        var vitals = w.Player.Vitals?.Clone() ?? new PlayerVitals();
+        var crafting = new CraftQueue();
+        var session = new WorldSession(changes, piles, inventory) { Vitals = vitals, Crafting = crafting };
+        var mirror = new ClientMirror(changes, piles, inventory, w.NetId, cmd => SendReliable(new CommandMsg(cmd)))
+        {
+            Vitals = vitals,
+            Crafting = crafting,
+        };
         if (w.Snapshot != null) mirror.ApplySnapshot(w.Snapshot);
         session.Actions = mirror;
 
         var start = PlayerState.At(w.Player.X, w.Player.Z);
         start.Facing = w.Player.Facing;
         start.Inventory = w.Player.Inventory;
+        start.Vitals = vitals.Clone();
 
         _players = w.Players?.ToList() ?? new List<PlayerInfo>();
         _self = _players.FirstOrDefault(p => p.NetId == w.NetId) ?? new PlayerInfo(w.NetId, _playerId, _name, 1);

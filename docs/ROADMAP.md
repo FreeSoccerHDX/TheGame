@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 15 / 50 Stufen erledigt** (Version 0.5.0) · als Nächstes: **Handcrafting und Hunger/Durst (Stufen 18–19, Version 0.6)**
+**Stand: 17 / 50 Stufen erledigt** (Version 0.6.0) · als Nächstes: **Bauen: Grundriss, Bauvorschau und erste Gebäude (Stufen 20–21, Version 0.7)**
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 
@@ -45,8 +45,8 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 | # | Stufe | Status | Version |
 |---|---|---|---|
 | 17 | Abbau, Slot-Inventar, Item-Haufen, Regeneration | ⏭ | 0.3 |
-| 18 | Handcrafting (Rezepte ohne Werkbank) | ⬜ | |
-| 19 | Hunger und Durst, Essen und Trinken | ⬜ | |
+| 18 | Handcrafting (Rezepte ohne Werkbank) | ✅ | 0.6 |
+| 19 | Hunger und Durst, Essen und Trinken (dazu Leben) | ✅ | 0.6 |
 | 20 | Gebäude-Grundriss, Platzierungsprüfung, Bauvorschau | ⬜ | |
 | 21 | Erste Gebäude: Kiste, Werkbank, Lagerfeuer | ⬜ | |
 | 22 | Lager-Oberfläche, Verschieben zwischen Inventaren | ⬜ | |
@@ -117,11 +117,11 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 ## Reihenfolge der nächsten Schritte
 
 1. **0.4 abschließen** (Stufe 10): Optionen, Sounds, Hervorhebung, Kronen ausblenden, ferne Bäume, Updater.
-2. **Als Nächstes: Multiplayer** (Stufen 12–16, Version 0.5) – beschlossen. Das Netzwerk kommt jetzt,
-   damit jede weitere Mechanik von Anfang an im Multiplayer mitgetestet wird. Abbau, Inventar und
-   Item-Haufen werden dabei auf den autoritativen Server umgestellt.
-3. **Stufe 5 und 11** (Eventbus/Daten-Mods, Ebenen) – klein, nach dem Netzwerk.
-4. **Bauen und Überleben** (Stufen 18–22), ab hier jede Stufe mit Multiplayer-Test.
+2. **Multiplayer** (Stufen 12–16, Version 0.5) – erledigt. Jede weitere Mechanik wird von Anfang an im
+   Multiplayer mitgetestet (`tools/mp_test.ps1`).
+3. **Handcrafting, Hunger/Durst und Leben** (Stufen 18–19, Version 0.6) – erledigt.
+4. **Als Nächstes: Bauen** (Stufen 20–22): Grundriss und Bauvorschau, Kiste, Werkbank, Lagerfeuer, Lager-Oberfläche.
+   Stufe 5 und 11 (Eventbus/Daten-Mods, Ebenen) folgen dazwischen.
 5. Danach Produktion (Phase 4).
 
 ## Versionen
@@ -135,4 +135,5 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 | 0.4.1 | Leisere Startlautstärke, eigener Regler für Umgebungsgeräusche | – |
 | 0.4.2 | Update-Dialog: Anmeldung bei GitHub per Knopf (privates Repository) | – |
 | 0.4.3 | Suche in der Tastenbelegung (Taste oder Aktion), Inventar auf E, Kamera drehen ohne Standardtaste, Steuerungsmodus V entfällt (Figur blickt in Laufrichtung), Startlautstärken 60/10/60/30 %, Hover zeigt Schläge und Ertrag | – |
+| 0.6.0 | Herstellen von Hand (Taste C, Warteschlange, Stein- und Feuersteinwerkzeuge, Bretter), Hunger, Durst und Leben mit Anzeige, Essen (Rechtsklick) und Trinken (Linksklick auf Wasser), Nahrung von Bäumen, Debug-Fenster (F2), Neigen ohne Standardtaste | 18, 19 |
 | 0.5.0 | Mehrspieler: Hauptmenü Einzel-/Mehrspieler, Serverliste, „Für Mitspieler öffnen“, Dedicated Server, Regeln beim Host/Server (Abbau, Beutel, Inventar), andere Spieler mit Farbe, Namen und Glättung, Spielerliste (Tab), Spielstand pro Mitspieler, automatischer Mehrspieler-Test | 12–16 |

@@ -21,10 +21,17 @@ public static class Sfx
     public const string UiClick = "ui_click";
     public const string InventoryOpen = "inventory_open";
     public const string InventoryClose = "inventory_close";
+    /// <summary>A crafted item is finished (tools/generate_audio_crafting.py).</summary>
+    public const string CraftDone = "craft_done";
+    /// <summary>Eating (tools/generate_audio_vitals.py).</summary>
+    public const string Eat = "eat";
+    /// <summary>Drinking from water (tools/generate_audio_vitals.py).</summary>
+    public const string Drink = "drink";
 
     internal static readonly string[] All =
     {
         ChopWood, MineRock, TreeFall, RockCrumble, Pickup, Drop, Denied, UiClick, InventoryOpen, InventoryClose,
+        CraftDone, Eat, Drink,
     };
 }
 

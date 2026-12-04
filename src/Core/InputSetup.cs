@@ -17,7 +17,8 @@ public sealed record InputActionInfo(string Name, string Label, string Group, st
 /// </summary>
 public static class InputSetup
 {
-    public const string GroupMove = "Bewegung", GroupActions = "Aktionen", GroupCamera = "Kamera", GroupMultiplayer = "Mehrspieler";
+    public const string GroupMove = "Bewegung", GroupActions = "Aktionen", GroupCamera = "Kamera", GroupMultiplayer = "Mehrspieler",
+        GroupInterface = "Oberfläche";
 
     /// <summary>All rebindable actions in menu order.</summary>
     public static readonly IReadOnlyList<InputActionInfo> Actions = new InputActionInfo[]
@@ -31,13 +32,16 @@ public static class InputSetup
         new("interact", "Abbauen / aufheben", GroupActions, new[] { "mouse:1" }),
         new("move_to", "Hierhin laufen", GroupActions, new[] { "mouse:2" }),
         new("toggle_inventory", "Inventar", GroupActions, new[] { "key:E" }),
-        // Turning the camera is unbound by default (Q/E stay free); it can be bound in the options.
+        new("toggle_crafting", "Herstellen", GroupActions, new[] { "key:C" }),
+        // Turning and tilting the camera are unbound by default (Q/E and R/F stay free); they can be bound in the options.
         new("cam_rot_left", "Kamera links drehen", GroupCamera, Array.Empty<string>()),
         new("cam_rot_right", "Kamera rechts drehen", GroupCamera, Array.Empty<string>()),
-        new("cam_tilt_up", "Kamera steiler", GroupCamera, new[] { "key:R" }),
-        new("cam_tilt_down", "Kamera flacher", GroupCamera, new[] { "key:F" }),
+        new("cam_tilt_up", "Kamera steiler", GroupCamera, Array.Empty<string>()),
+        new("cam_tilt_down", "Kamera flacher", GroupCamera, Array.Empty<string>()),
         // Held: the player list with pings (only in multiplayer, see Hud).
         new("show_players", "Spielerliste (halten)", GroupMultiplayer, new[] { "key:Tab" }),
+        // Debug window with world, performance and network values (Hud.Debug).
+        new("toggle_debug", "Debug-Fenster", GroupInterface, new[] { "key:F2" }),
     };
 
     /// <summary>Bindings per action shown in the options (primary and one alternative).</summary>

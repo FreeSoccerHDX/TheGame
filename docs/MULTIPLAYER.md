@@ -1,4 +1,4 @@
-# Multiplayer – Design (Version 0.5, Roadmap-Stufen 12–16)
+# Multiplayer – Design (Version 0.6, Roadmap-Stufen 12–16, 18–19)
 
 Ziel: Ab jetzt wird jede Funktion von Anfang an im Mehrspieler mitgetestet. Einzelspieler ist
 technisch dasselbe wie ein Host ohne Mitspieler.
@@ -34,11 +34,17 @@ technisch dasselbe wie ein Host ohne Mitspieler.
   `src/Net/*.cs` ist frei von Godot-Typen und wird in `tools/CoreTests` mitkompiliert.
   Godot-abhängiger Netzcode liegt in `src/Net/Transport/`.
 * **Befehle** (`GameCommand`): Schlag auf Knoten, Beutel nehmen, Slot ablegen, Inventar
-  verschieben/teilen/sortieren. Die Authority prüft jeden Befehl (Reichweite zur zuletzt
-  bekannten Position, Werkzeug im Inventar, Schlagrate, Platz).
+  verschieben/teilen/sortieren; ab 0.6 (Protokoll 2) Herstellen und Abbrechen, Essen eines Slots,
+  Trinken an einem Wasserpunkt. Die Authority prüft jeden Befehl (Reichweite zur zuletzt
+  bekannten Position, Werkzeug im Inventar, Schlagrate, Platz, Rezept und Zutaten, Wasser).
 * **Ereignisse** (`GameEvent`): Knoten geändert (an alle, mit Effekt Schlag/Fällen/Zerbröseln),
-  Beutel neu/geändert/weg (an alle), Inventar, Gewinn, Hinweis, Arbeit beendet (nur an den
-  betroffenen Spieler).
+  Beutel neu/geändert/weg (an alle), Inventar, Gewinn, Hinweis, Arbeit beendet, Herstell-Warteschlange,
+  Sättigung/Wasser/Leben (nur an den betroffenen Spieler).
+* **Zeitabhängige Regeln:** `GameAuthority.Tick` läuft beim Besitzer der Welt jedes Bild
+  (Einzelspieler nicht während der Pause): Herstellen (`GameAuthority.Crafting.cs`) und Hunger,
+  Durst, Leben (`GameAuthority.Vitals.cs`). Werte gehen gedrosselt an den Spieler (höchstens
+  einmal pro Sekunde, sofort nach Essen/Trinken) und werden in `players/<Id>.json` gespeichert;
+  die Warteschlange wird nicht gespeichert (Zutaten werden erst beim Fertigstellen genommen).
 * **Bewegung:** Jeder Client bewegt seine Figur selbst (sofort, ohne Verzögerung) und schickt
   `MoveState` 20-mal pro Sekunde. Der Server prüft Plausibilität (Geschwindigkeit, Weltgrenze)
   und schickt sonst eine Korrektur. Andere Figuren werden mit ca. 100 ms Puffer interpoliert.
@@ -94,8 +100,8 @@ Kanal 0 zuverlässig geordnet (Handshake, Befehle, Ereignisse), Kanal 1 unzuverl
   dedizierten Server (nur `127.0.0.1`, freie UDP-Ports, keine Firewall-Abfrage) und Clients ohne
   Fenster mit Testablauf; prüft Beitreten, abgelehnten doppelten Namen, Bewegung und Figuren in
   beide Richtungen, Korrektur eines unerlaubten Sprungs, Baum fällt bei beiden, Beutel erscheint und
-  verschwindet bei beiden, Wiederbeitritt mit gleicher Position und gleichem Inventar, sauberes
-  Beenden; danach dasselbe mit einem Host (`--host`) und einem Gast. Exit-Code 0 = alles bestanden.
+  verschwindet bei beiden, Wiederbeitritt mit gleicher Position, gleichem Inventar und gleichen
+  Werten, Herstellen, Essen und Trinken als Client, sauberes Beenden; danach dasselbe mit einem Host (`--host`) und einem Gast. Exit-Code 0 = alles bestanden.
 
 ## Aufteilung der Arbeit (0.5.0)
 

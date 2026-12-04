@@ -1,0 +1,282 @@
+using System.Globalization;
+using Godot;
+using ModularSandbox.Game;
+using ModularSandbox.World;
+
+namespace ModularSandbox.UI;
+
+/// <summary>
+/// Health, food and water display (roadmap stage 19): three slim bars with an icon, a label and the value in the
+/// bottom left corner, above the height of the hint bar. The bars turn orange below
+/// Balancing.VitalsLowThreshold and red at 0 (the value then pulses); a short brightening shows
+/// eating or drinking. Reads <c>session.Vitals</c> every frame (the authority's object on a host,
+/// the client mirror's on a client). Also adds the "Spieler" lines of the debug window.
+/// </summary>
+public partial class VitalsDisplay : Control
+{
+    const float Left = 20;
+    const float Bottom = 64;
+    const float BarWidth = 132;
+
+    static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
+    static readonly Color FoodColor = new(0.80f, 0.50f, 0.30f);
+    static readonly Color WaterColor = new(0.36f, 0.68f, 0.94f);
+    static readonly Color HealthColor = new(0.84f, 0.27f, 0.30f);
+
+    /// <summary>One line: icon, bar, number.</summary>
+    sealed class Row
+    {
+        public VitalsIcon Icon;
+        public ProgressBar Bar;
+        public StyleBoxFlat Fill;
+        public Label Value;
+        public Color Base;
+        public float Shown = -1f;
+        public float Flash;
+        public VitalsLevel Level;
+    }
+
+    WorldSession _session;
+    readonly PanelContainer _panel;
+    readonly Row _food;
+    readonly Row _water;
+    readonly Row _health;
+    double _time;
+    bool _debugAdded;
+
+    /// <summary>The panel (for tests and screenshots).</summary>
+    internal Control Panel => _panel;
+
+    public VitalsDisplay()
+    {
+        SetAnchorsPreset(LayoutPreset.FullRect);
+        MouseFilter = MouseFilterEnum.Ignore;
+        Visible = false;
+
+        _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Ignore };
+        _panel.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.7f), 8, new Color(1, 1, 1, 0.06f), 1, 12, 8));
+        _panel.SetAnchorsPreset(LayoutPreset.BottomLeft);
+        _panel.GrowHorizontal = GrowDirection.End;
+        _panel.GrowVertical = GrowDirection.Begin;
+        _panel.OffsetLeft = _panel.OffsetRight = Left;
+        _panel.OffsetTop = _panel.OffsetBottom = -Bottom;
+        AddChild(_panel);
+
+        var col = UiTheme.VBox(6);
+        col.MouseFilter = MouseFilterEnum.Ignore;
+        _panel.AddChild(col);
+        _health = AddRow(col, VitalsIcon.Kind.Health, HealthColor, "Leben");
+        _food = AddRow(col, VitalsIcon.Kind.Food, FoodColor, "Sättigung");
+        _water = AddRow(col, VitalsIcon.Kind.Water, WaterColor, "Wasser");
+    }
+
+    /// <summary>A game started: shows session.Vitals (same object the authority or the client mirror changes).</summary>
+    public void Bind(WorldSession session)
+    {
+        _session = session;
+        _food.Shown = _water.Shown = _health.Shown = -1f;
+        _food.Flash = _water.Flash = _health.Flash = 0f;
+        Visible = session != null;
+        AddDebugLines();
+        if (session != null) Refresh(0);
+    }
+
+    /// <summary>Text of the display for logs and tests, e.g. "Leben 100 · Sättigung 87 · Wasser 62".</summary>
+    public string Describe() => _session == null ? "" :
+        $"Leben {_health.Value.Text} · Sättigung {_food.Value.Text} · Wasser {_water.Value.Text}";
+
+    public override void _Process(double delta)
+    {
+        if (_session == null) return;
+        _time += delta;
+        Refresh((float)delta);
+    }
+
+    Row AddRow(VBoxContainer col, VitalsIcon.Kind kind, Color color, string name)
+    {
+        var row = new Row { Base = color };
+        var h = UiTheme.HBox(8);
+        // No mouse input (and no tooltip): the corner must not block clicks into the world.
+        h.MouseFilter = MouseFilterEnum.Ignore;
+        col.AddChild(h);
+
+        row.Icon = new VitalsIcon { IconKind = kind, Tint = color, CustomMinimumSize = new Vector2(18, 18), MouseFilter = MouseFilterEnum.Ignore };
+        row.Icon.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        h.AddChild(row.Icon);
+
+        var label = UiTheme.Label(name, 13, UiTheme.TextDim);
+        label.CustomMinimumSize = new Vector2(66, 0);
+        label.MouseFilter = MouseFilterEnum.Ignore;
+        h.AddChild(label);
+
+        row.Bar = new ProgressBar
+        {
+            Name = name,
+            MinValue = 0, MaxValue = PlayerVitals.Max, Step = 0.01, ShowPercentage = false,
+            CustomMinimumSize = new Vector2(BarWidth, 8),
+            MouseFilter = MouseFilterEnum.Ignore,
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+        };
+        row.Bar.AddThemeStyleboxOverride("background", UiTheme.Box(new Color(0.02f, 0.05f, 0.07f, 0.9f), 4, new Color(1, 1, 1, 0.10f), 1, 0, 0));
+        row.Fill = UiTheme.Box(color, 4, null, 0, 0, 0);
+        row.Bar.AddThemeStyleboxOverride("fill", row.Fill);
+        h.AddChild(row.Bar);
+
+        row.Value = UiTheme.Label("", 14, UiTheme.Text, bold: true);
+        row.Value.CustomMinimumSize = new Vector2(30, 0);
+        row.Value.HorizontalAlignment = HorizontalAlignment.Right;
+        row.Value.MouseFilter = MouseFilterEnum.Ignore;
+        h.AddChild(row.Value);
+        return row;
+    }
+
+    void Refresh(float delta)
+    {
+        var v = _session.Vitals;
+        var b = Balancing.Current;
+        Update(_food, v.Food, b, delta);
+        Update(_water, v.Water, b, delta);
+        // Health: no flash for the slow regeneration (only for jumps of more than a point).
+        Update(_health, v.Health, b, delta);
+    }
+
+    void Update(Row row, float value, Balancing b, float delta)
+    {
+        // An increase of more than a point is eating or drinking: brighten briefly.
+        if (row.Shown >= 0f && value > row.Shown + 1f) row.Flash = 1f;
+        row.Flash = Mathf.Max(0f, row.Flash - delta * 1.6f);
+        if (row.Shown < 0f || Mathf.Abs(value - row.Shown) > 0.004f)
+        {
+            row.Shown = value;
+            row.Bar.Value = value;
+            row.Value.Text = (value > 0f && value < 1f ? 1 : Mathf.RoundToInt(value)).ToString(German); // never "0" while something is left
+        }
+
+        var level = row == _health && VitalsRules.IsWeakened(_session.Vitals, b) ? VitalsLevel.Empty : VitalsRules.Level(value, b);
+        row.Level = level;
+        Color color = level switch
+        {
+            VitalsLevel.Empty => UiTheme.Danger,
+            VitalsLevel.Low => UiTheme.Warning,
+            _ => row.Base,
+        };
+        row.Fill.BgColor = color.Lerp(Colors.White, row.Flash * 0.55f);
+        row.Icon.Tint = level == VitalsLevel.Ok ? row.Base : row.Base.Lerp(color, 0.5f);
+        row.Icon.QueueRedraw();
+
+        // Low: the number in the warning colour; at 0 it pulses.
+        Color text = level == VitalsLevel.Ok ? UiTheme.Text : color.Lightened(0.15f);
+        float alpha = level == VitalsLevel.Empty ? 0.55f + 0.45f * Mathf.Abs(Mathf.Sin((float)_time * 3.2f)) : 1f;
+        row.Value.AddThemeColorOverride("font_color", text with { A = alpha });
+    }
+
+    /// <summary>"Spieler" section of the debug window (idempotent by key).</summary>
+    void AddDebugLines()
+    {
+        if (_debugAdded || GetParent() is not Hud hud) return;
+        _debugAdded = true;
+        const string section = "Spieler";
+        hud.Debug.AddLine(section, "vitals", () =>
+        {
+            if (_session == null) return null;
+            var v = _session.Vitals;
+            return string.Format(German, "Leben {0:0.0} · Sättigung {1:0.0} · Wasser {2:0.0}", v.Health, v.Food, v.Water);
+        });
+        hud.Debug.AddLine(section, "vitals-rate", () =>
+        {
+            if (_session == null) return null;
+            var b = Balancing.Current;
+            var v = _session.Vitals;
+            float health = v.Food <= 0f || v.Water <= 0f
+                ? -b.HealthLossPerSecond * 0.5f * ((v.Food <= 0f ? 1 : 0) + (v.Water <= 0f ? 1 : 0))
+                : v.Food > b.HealthRegenAbove && v.Water > b.HealthRegenAbove ? b.HealthRegenPerSecond : 0f;
+            return string.Format(German, "pro Minute: Sättigung −{0:0.00} · Wasser −{1:0.00} · Leben {2:+0.00;−0.00;0}",
+                b.FoodPerSecond * 60f, b.WaterPerSecond * 60f, health * 60f);
+        });
+        hud.Debug.AddLine(section, "vitals-effects", () =>
+        {
+            if (_session == null) return null;
+            var b = Balancing.Current;
+            var v = _session.Vitals;
+            bool sprint = VitalsRules.CanSprint(v, b);
+            float speed = VitalsRules.SpeedFactor(v, b);
+            return string.Format(German, "Rennen {0} · Tempo ×{1:0.0}", sprint ? "möglich" : "gesperrt", speed);
+        });
+    }
+
+    public override void _Ready() => AddDebugLines();
+}
+
+/// <summary>Small icon of the vitals display drawn in code: a heart (health), an apple (food) or a drop (water).</summary>
+public partial class VitalsIcon : Control
+{
+    public enum Kind
+    {
+        Food,
+        Water,
+        Health,
+    }
+
+    public Kind IconKind { get; set; }
+    public Color Tint { get; set; } = Colors.White;
+
+    public override void _Draw()
+    {
+        var s = Size;
+        float r = Mathf.Min(s.X, s.Y) * 0.5f;
+        var c = s * 0.5f;
+        var outline = new Color(0.06f, 0.05f, 0.04f, 0.9f);
+        if (IconKind == Kind.Health)
+        {
+            // Heart: two lobes and a point (parametric heart curve).
+            var heart = new Vector2[32];
+            for (int i = 0; i < heart.Length; i++)
+            {
+                float t = i / (float)heart.Length * Mathf.Tau;
+                float x = 16f * Mathf.Pow(Mathf.Sin(t), 3);
+                float y = 13f * Mathf.Cos(t) - 5f * Mathf.Cos(2 * t) - 2f * Mathf.Cos(3 * t) - Mathf.Cos(4 * t);
+                heart[i] = c + new Vector2(x, -y - 2f) * (r / 17f);
+            }
+            DrawColoredPolygon(heart, Tint);
+            DrawPolyline(Close(heart), outline, 1.2f, true);
+            DrawCircle(c + new Vector2(-r * 0.4f, -r * 0.3f), r * 0.14f, new Color(1, 1, 1, 0.5f));
+            return;
+        }
+        if (IconKind == Kind.Water)
+        {
+            // Drop: a circle at the bottom and a point at the top.
+            var pts = new Vector2[24];
+            for (int i = 0; i < pts.Length; i++)
+            {
+                float t = i / (float)pts.Length * Mathf.Tau;
+                float x = Mathf.Sin(t), y = -Mathf.Cos(t);
+                float k = y < 0 ? Mathf.Pow(Mathf.Abs(Mathf.Sin(t)), 1.6f) : 1f; // narrow towards the tip
+                pts[i] = c + new Vector2(x * r * 0.72f * k, y * r * (y < 0 ? 0.98f : 0.66f) + r * 0.22f);
+            }
+            DrawColoredPolygon(pts, Tint);
+            DrawPolyline(Close(pts), outline, 1.2f, true);
+            DrawCircle(c + new Vector2(-r * 0.24f, r * 0.24f), r * 0.14f, new Color(1, 1, 1, 0.55f));
+            return;
+        }
+        // Apple: round body, a stalk and a leaf.
+        var body = c + new Vector2(0, r * 0.12f);
+        DrawCircle(body, r * 0.74f, outline);
+        DrawCircle(body, r * 0.66f, Tint);
+        DrawCircle(body + new Vector2(-r * 0.26f, -r * 0.22f), r * 0.16f, new Color(1, 1, 1, 0.45f));
+        DrawLine(c + new Vector2(0, -r * 0.5f), c + new Vector2(r * 0.12f, -r * 0.95f), outline, 2f, true);
+        var leaf = new[]
+        {
+            c + new Vector2(r * 0.1f, -r * 0.75f), c + new Vector2(r * 0.5f, -r * 1.0f),
+            c + new Vector2(r * 0.8f, -r * 0.82f), c + new Vector2(r * 0.42f, -r * 0.62f),
+        };
+        DrawColoredPolygon(leaf, new Color(0.45f, 0.72f, 0.36f));
+    }
+
+    static Vector2[] Close(Vector2[] pts)
+    {
+        var closed = new Vector2[pts.Length + 1];
+        pts.CopyTo(closed, 0);
+        closed[^1] = pts[0];
+        return closed;
+    }
+}

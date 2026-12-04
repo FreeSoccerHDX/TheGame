@@ -1,10 +1,13 @@
 using Godot;
+using ModularSandbox.World;
 
 namespace ModularSandbox.UI;
 
 /// <summary>
 /// Hover tooltip next to the mouse cursor (what is under it and what a click does) and a work
-/// progress bar above the hint bar while gathering.
+/// progress bar above the hint bar while gathering. Water under the cursor („Wasser – Linksklick
+/// zum Trinken“) is shown whenever nothing else is: the game hides the tooltip when there is no
+/// tree, rock or pile, and <see cref="HideHover"/> then asks the local player character.
 /// </summary>
 /// <remarks>Full-screen overlay that ignores the mouse everywhere.</remarks>
 public partial class InteractionPanel : Control
@@ -85,8 +88,19 @@ public partial class InteractionPanel : Control
 
     public void HideHover()
     {
+        if (ShowWaterHover()) return;
         _hoverWanted = false;
         _hover.Visible = false;
+    }
+
+    /// <summary>Shows the water hover of the local player character if it points at water (stage 19).</summary>
+    bool ShowWaterHover()
+    {
+        if (!IsInsideTree()) return false;
+        if (GetTree().GetFirstNodeInGroup(PlayerCharacter.LocalGroup) is not PlayerCharacter p) return false;
+        if (!p.IsInsideTree() || p.IsQueuedForDeletion() || !p.InputEnabled || !p.HoverWater || p.IsDrinking) return false;
+        ShowHover(p.HoverTitle, p.HoverDetail, p.HoverBlocked);
+        return true;
     }
 
     public void ShowWork(string label, float progress)

@@ -34,6 +34,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         public ulong RejectedMsec;
         public long JoinOrder;
         public Inventory Inventory;
+        public PlayerVitals Vitals;
         public double GoodX, GoodZ;
         public float Facing;
         public ulong GoodAtMsec;
@@ -425,24 +426,26 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         }
         if (stored?.Inventory != null) inventory.LoadData(stored.Inventory);
         else foreach (var item in Balancing.Current.StartKit) inventory.Add(item.Item, item.Count);
+        var vitals = stored?.Vitals?.Clone() ?? new PlayerVitals();
 
         int color = NetRules.FreeColor(_players.Select(p => p.ColorIndex));
         ulong now = Time.GetTicksMsec();
         g.Info = new PlayerInfo(g.NetId, hello.PlayerId, name, color);
         g.Inventory = inventory;
+        g.Vitals = vitals;
         g.GoodX = x;
         g.GoodZ = z;
         g.Facing = facing;
         g.GoodAtMsec = now;
         g.JoinOrder = ++_joinCounter;
-        _authority.AddPlayer(g.NetId, inventory, x, z);
+        _authority.AddPlayer(g.NetId, inventory, x, z, vitals);
         RebuildPlayers();
 
         var changes = _authority.Changes;
         var world = new WorldInfo(_save.Meta.Name, _save.Config.Seed, _save.Config.SeedText, _save.Config.Width, _save.Config.Height,
             WorldGenerator.Version, changes.RegenMultiplier, changes.Unlimited);
         var welcome = new WelcomeMsg(g.NetId, SaveSystem.GameVersion(), world, _authority.Snapshot(),
-            new NetPlayerState(x, z, facing, inventory.ToData()), _players.ToList(), _authority.Changes.Now);
+            new NetPlayerState(x, z, facing, inventory.ToData(), vitals.Clone()), _players.ToList(), _authority.Changes.Now);
         SendTo(g.NetId, welcome);
         foreach (var other in Active)
         {
@@ -495,6 +498,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         var state = PlayerState.At(Math.Round(g.GoodX, 3), Math.Round(g.GoodZ, 3));
         state.Facing = g.Facing;
         state.Inventory = inventory?.ToData();
+        state.Vitals = (_authority.VitalsOf(g.NetId) ?? g.Vitals)?.Clone();
         try
         {
             SaveSystem.SavePlayer(_save, g.Info.PlayerId, state);

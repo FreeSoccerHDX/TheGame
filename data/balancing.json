@@ -12,9 +12,32 @@
   "regenMultiplier": 1.0,
   // "exhaustible": nodes can be used up for good (K17); "unlimited": nodes never deplete (concept 6.8).
   "resourceMode": "exhaustible",
+  // Hunger and thirst (roadmap stage 19; concept 7.3). Values run from 100 (full) to 0.
+  // Minutes of play in which food / water fall from full to 0 (decay is linear; 0 = off).
+  // 75 min food = 1.33 points per minute, 45 min water = 2.22 points per minute.
+  "foodEmptyMinutes": 75,
+  "waterEmptyMinutes": 45,
+  // Below this value (food or water) the player cannot sprint and gets a warning ("Du hast Hunger").
+  "vitalsLowThreshold": 25,
+  // Walking and swimming speed multiplier while food or water is at 0 (no damage yet: health comes later).
+  "starvingSpeedFactor": 0.7,
+  // Water points of one sip from a lake, river or the sea.
+  "drinkAmount": 25,
+  // Drinking reach in metres from the player to the clicked water point (the server allows 1 m more).
+  "drinkReach": 2.5,
+  // Health ("Leben", 100 = full): falls while food or water is 0 – from full to 0 in this many
+  // minutes when both are 0, half as fast when only one is (0 = no loss).
+  "healthEmptyMinutes": 10,
+  // Health regained per minute while food and water are both above healthRegenAbove (6 = +1 per 10 s).
+  "healthRegenPerMinute": 6,
+  "healthRegenAbove": 50,
+  // No death yet: hunger and thirst never take health below this value ("Du bist geschwächt").
+  // Below vitalsLowThreshold health blocks sprinting like low food or water.
+  "healthMinimum": 1,
   // Items a new character starts with (slot = inventory slot index).
   "startKit": [
     { "slot": 0, "item": "item.stone_axe", "count": 1 },
     { "slot": 1, "item": "item.stone_pickaxe", "count": 1 },
+    { "slot": 2, "item": "item.dried_meat", "count": 2 },
   ],
 }

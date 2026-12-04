@@ -8,7 +8,7 @@ namespace ModularSandbox.Game;
 // CONTRACT. Owner: game-core agent. Godot-dependent loader for the data files and icons.
 
 /// <summary>
-/// Loads res://data/items.json, resources.json and balancing.json (read with FileAccess, no
+/// Loads res://data/items.json, resources.json, balancing.json and recipes.json (read with FileAccess, no
 /// import needed) and item icons from res://assets/icons/ (Image.LoadFromFile on the
 /// globalized path, so new PNGs work without a Godot import step). Main thread only.
 /// </summary>
@@ -41,10 +41,15 @@ public static class GameData
             ReportWarnings("resources.json", ResourceDatabase.Warnings);
         });
         LoadFile("balancing.json", json => Balancing.Current = Balancing.FromJson(json));
+        LoadFile("recipes.json", json =>
+        {
+            RecipeDatabase.LoadFromJson(json);
+            ReportWarnings("recipes.json", RecipeDatabase.Warnings);
+        });
 
         CheckReferences();
         GD.Print($"[data] {ItemDatabase.All.Count} items, {ResourceDatabase.All.Count} resources, " +
-                 $"{Balancing.Current.InventorySlots} slots, mode {Balancing.Current.ResourceMode}");
+                 $"{RecipeDatabase.All.Count} recipes, {Balancing.Current.InventorySlots} slots, mode {Balancing.Current.ResourceMode}");
     }
 
     /// <summary>Icon of an item (cached). Unknown item or missing file: a generated placeholder texture.</summary>
@@ -100,7 +105,7 @@ public static class GameData
         foreach (var w in warnings) GD.PushError($"[data] {file}: {w}");
     }
 
-    /// <summary>Drops and the start kit must name known items; problems are logged, the game keeps going.</summary>
+    /// <summary>Drops, the start kit and recipes must name known items; problems are logged, the game keeps going.</summary>
     static void CheckReferences()
     {
         foreach (var r in ResourceDatabase.All)
@@ -109,6 +114,7 @@ public static class GameData
             foreach (var d in r.OnDepleted) CheckItem($"resources.json {r.Id}.onDepleted", d.Item);
         }
         foreach (var s in Balancing.Current.StartKit) CheckItem("balancing.json startKit", s.Item);
+        foreach (var problem in RecipeDatabase.CheckReferences()) GD.PushError($"[data] recipes.json {problem}");
     }
 
     static void CheckItem(string where, string itemId)

@@ -14,7 +14,9 @@ namespace ModularSandbox.World;
 /// is used up; on an item pile it walks there and picks it up. WASD or "move_to" (right mouse)
 /// cancels. Every swing yields one unit at the strike of the animation; drops go into the
 /// inventory, what does not fit lands in an item pile. Piles within the pickup radius are also
-/// collected automatically, except one the player has just dropped.
+/// collected automatically, except one the player has just dropped. "interact" on water walks
+/// to the shore (or swims) until the point is within drinking reach and takes a sip
+/// (roadmap stage 19).
 /// </summary>
 /// <remarks>
 /// Multiplayer: nothing here changes shared state. The strike of a swing sends a
@@ -46,6 +48,12 @@ public partial class PlayerCharacter
     float _shownProgress;
     double _pickupTimer;
     double _warnTimer;
+    // Drinking: the clicked water point, walking attempts; last food/water seen in a VitalsEvent
+    // (an increase means we ate or drank: sound and floating text).
+    bool _drinking;
+    double _drinkX, _drinkZ;
+    int _drinkTries;
+    float _lastFood = float.NaN, _lastWater = float.NaN;
     /// <summary>Piles (ids) the player dropped and has not stepped away from yet: no auto pickup.</summary>
     readonly HashSet<long> _disarmed = new();
 
@@ -94,6 +102,21 @@ public partial class PlayerCharacter
     public float WorkProgress => _shownProgress;
     /// <summary>Number of tool hits so far (for tests).</summary>
     public int StrikeCount { get; private set; }
+    /// <summary>Water under the mouse cursor (no tree, rock or pile there); HoverTitle/HoverDetail describe it.</summary>
+    public bool HoverWater { get; private set; }
+    /// <summary>World position of the hovered water point (valid while <see cref="HoverWater"/>).</summary>
+    public (double X, double Z) HoverWaterPoint { get; private set; }
+    /// <summary>Walking to water to drink.</summary>
+    public bool IsDrinking => _drinking;
+    /// <summary>Number of sips sent to the authority so far (for tests).</summary>
+    public int DrinkCount { get; private set; }
+    /// <summary>Food and water allow sprinting (stage 19; from the local or mirrored values).</summary>
+    public bool CanSprint => VitalsRules.CanSprint(_session?.Vitals, Balancing.Current);
+    /// <summary>Speed multiplier from food and water (1, or Balancing.StarvingSpeedFactor at 0).</summary>
+    public float VitalsSpeedFactor => VitalsRules.SpeedFactor(_session?.Vitals, Balancing.Current);
+
+    /// <summary>Group of the local player character (the HUD finds it for the water hover text).</summary>
+    public const string LocalGroup = "local_player";
 
     /// <summary>Items that went into the inventory (gathering or pickup).</summary>
     public event Action<string, int> ItemsGained;
@@ -105,6 +128,12 @@ public partial class PlayerCharacter
         _session = view.Session;
         _field = view.Resources;
         _fx = view.Effects;
+        if (_session?.Vitals != null)
+        {
+            _lastFood = _session.Vitals.Food;
+            _lastWater = _session.Vitals.Water;
+        }
+        AddToGroup(LocalGroup);
         HookActions();
         if (!_exitHooked)
         {
@@ -131,15 +160,55 @@ public partial class PlayerCharacter
 
     // ---------------------------------------------------------------- public control
 
-    /// <summary>"interact" at a screen position: an item pile is picked up, a tree or rock gathered.</summary>
+    /// <summary>"interact" at a screen position: an item pile is picked up, a tree or rock gathered, water drunk.</summary>
     public bool Interact(Vector2 screen)
     {
         if (_session == null) return false;
         var pile = PickPile(screen);
         if (pile != null) return StartPickup(pile);
         var node = PickNode(screen);
-        return node != null && StartGathering(node);
+        if (node != null) return StartGathering(node);
+        return PickWater(screen, out double wx, out double wz) && StartDrinking(wx, wz);
     }
+
+    /// <summary>
+    /// Walks (or swims) towards the water point until it is within drinking reach, then sends a
+    /// <see cref="DrinkCommand"/> (one sip). False if the point is no water or the player is not thirsty.
+    /// </summary>
+    public bool StartDrinking(double x, double z)
+    {
+        if (_session == null || !IsWater(x, z)) return false;
+        if (!VitalsRules.HasRoom(_session.Vitals.Water))
+        {
+            Warn(VitalsRules.TextNotThirsty);
+            AudioManager.Play(Sfx.Denied);
+            return false;
+        }
+        StopGathering();
+        StopPickup();
+        StopDrinking();
+        _drinking = true;
+        _drinkX = x;
+        _drinkZ = z;
+        _drinkTries = 0;
+        return true;
+    }
+
+    /// <summary>Stops walking to the water (no sip).</summary>
+    public void StopDrinking()
+    {
+        if (!_drinking) return;
+        _drinking = false;
+        if (HasTarget) ClearTarget();
+    }
+
+    /// <summary>True if the point is water to drink from (same test as the authority).</summary>
+    public bool IsWater(double x, double z) =>
+        _gen != null && _gen.InBounds(x, z) && _gen.Height(x, z) < WaterLevel - GameAuthority.DrinkMinDepth;
+
+    /// <summary>Water surface point under a screen position.</summary>
+    public bool PickWater(Vector2 screen, out double x, out double z) =>
+        _view.PickGround(screen, out x, out z) && IsWater(x, z);
 
     /// <summary>Walks to the node (if needed) and works on it until it is used up.</summary>
     public bool StartGathering(ResourceNode node)
@@ -153,6 +222,7 @@ public partial class PlayerCharacter
             return false;
         }
         StopPickup();
+        StopDrinking();
         if (_job != null && _job.Id == node.Id) return true;
         StopGathering();
         _job = node;
@@ -183,6 +253,7 @@ public partial class PlayerCharacter
             return false;
         }
         StopGathering();
+        StopDrinking();
         _pileJob = pile;
         _pileTries = 0;
         _disarmed.Remove(pile.Id);
@@ -214,6 +285,7 @@ public partial class PlayerCharacter
         UpdatePickup(delta);
         _warnTimer -= delta;
         UpdatePileJob(moveInput);
+        UpdateDrinking(moveInput);
         bool working = UpdateJob(dt, moveInput);
         SyncHighlight();
         return working;
@@ -327,7 +399,67 @@ public partial class PlayerCharacter
             case PileRemovedEvent r:
                 _takeSent.Remove(r.PileId);
                 break;
+            case VitalsEvent v:
+                OnVitals(v);
+                break;
         }
+    }
+
+    // ---------------------------------------------------------------- drinking and eating
+
+    void UpdateDrinking(bool moveInput)
+    {
+        if (!_drinking) return;
+        if (!InputEnabled || moveInput)
+        {
+            StopDrinking();
+            return;
+        }
+        double reach = Radius + Balancing.Current.DrinkReach - 0.2;
+        if (Distance(_drinkX, _drinkZ) <= reach)
+        {
+            double x = _drinkX, z = _drinkZ;
+            StopDrinking();
+            double dx = x - WorldX, dz = z - WorldZ;
+            if (dx * dx + dz * dz > 1e-4) Facing = Mathf.Atan2((float)-dx, (float)-dz);
+            if (!VitalsRules.HasRoom(_session.Vitals.Water))
+            {
+                Warn(VitalsRules.TextNotThirsty);
+                AudioManager.Play(Sfx.Denied);
+                return;
+            }
+            DrinkCount++;
+            _session.Actions?.Send(new DrinkCommand(x, z));
+            return;
+        }
+        if (!HasTarget)
+        {
+            if (++_drinkTries > 3)
+            {
+                Warn("Kein Weg dorthin");
+                StopDrinking();
+                return;
+            }
+            SetMoveTarget(_drinkX, _drinkZ);
+        }
+    }
+
+    /// <summary>Food or water rose since the last report: we ate or drank (sound and floating text).</summary>
+    void OnVitals(VitalsEvent v)
+    {
+        bool known = float.IsFinite(_lastFood) && float.IsFinite(_lastWater);
+        float food = v.Food - _lastFood, water = v.Water - _lastWater;
+        _lastFood = v.Food;
+        _lastWater = v.Water;
+        if (!known || (food <= 0.5f && water <= 0.5f)) return;
+        AudioManager.Play(food > 0.5f ? Sfx.Eat : Sfx.Drink);
+        float y = Elevation + 2.1f;
+        if (food > 0.5f)
+        {
+            _fx?.FloatingText(WorldX, WorldZ, y, $"+{Mathf.RoundToInt(food)} Sättigung", new Color(1f, 0.82f, 0.55f));
+            y += 0.3f;
+        }
+        if (water > 0.5f) _fx?.FloatingText(WorldX, WorldZ, y, $"+{Mathf.RoundToInt(water)} Wasser", new Color(0.6f, 0.85f, 1f));
     }
 
     /// <summary>A node changed by any player: hit, fall and crumble effects with sounds; ends our job when it is used up.</summary>
@@ -414,6 +546,7 @@ public partial class PlayerCharacter
         {
             _hover = null;
             _hoverPile = null;
+            HoverWater = false;
             return;
         }
         if ((_hoverTimer -= delta) > 0) return;
@@ -425,13 +558,18 @@ public partial class PlayerCharacter
         bool valid = !overUi && vp.GetVisibleRect().HasPoint(screen);
         _hoverPile = valid ? PickPile(screen) : null;
         _hover = valid && _hoverPile == null ? PickNode(screen) : null;
+        HoverWater = false;
 
         if (_hoverPile != null)
         {
             DescribePile(_hoverPile);
             return;
         }
-        if (_hover == null) return;
+        if (_hover == null)
+        {
+            if (valid && PickWater(screen, out double wx, out double wz)) DescribeWater(wx, wz);
+            return;
+        }
 
         var node = _hover;
         string noun = Capitalize(node.Def.Verb);
@@ -466,6 +604,18 @@ public partial class PlayerCharacter
         foreach (var d in def.OnDepleted) Add(d, 1);
         return string.Join(", ", sums.Take(2).Select(s =>
             (s.Min == s.Max ? $"{s.Min}" : $"{s.Min}–{s.Max}") + " " + ItemDatabase.NameOf(s.Item)));
+    }
+
+    void DescribeWater(double x, double z)
+    {
+        HoverWater = true;
+        HoverWaterPoint = (x, z);
+        HoverTitle = "Wasser";
+        bool thirsty = VitalsRules.HasRoom(_session.Vitals.Water);
+        HoverBlocked = !thirsty;
+        HoverDetail = thirsty
+            ? $"{BindingLabel("interact")} zum Trinken · +{Mathf.RoundToInt(Balancing.Current.DrinkAmount)} Wasser"
+            : VitalsRules.TextNotThirsty;
     }
 
     void DescribePile(ItemPile pile)

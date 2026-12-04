@@ -401,6 +401,7 @@ public partial class Main : Node
         view.Player.ItemsGained += (item, count) => _hud.Feed.Add(item, count);
         view.Player.Notice += (text, warning) => _hud.Feed.Message(text, warning);
         _hud.Inventory.Close();
+        BindGameWindows();
         _hud.Reset();
         _hud.Players.Unbind();
         _pause.SetMode(PauseMode.Single);
@@ -428,7 +429,7 @@ public partial class Main : Node
             foreach (var item in Balancing.Current.StartKit) inventory.Add(item.Item, item.Count);
             GD.Print($"[game] new character: start kit with {Balancing.Current.StartKit.Count} items");
         }
-        return new WorldSession(changes, piles, inventory);
+        return new WorldSession(changes, piles, inventory) { Vitals = player?.Vitals?.Clone() ?? new PlayerVitals() };
     }
 
     /// <summary>Resource changes (world clock = play time of the save) and item piles of a save.</summary>
@@ -455,7 +456,9 @@ public partial class Main : Node
         var authority = new GameAuthority(session.Changes, session.Piles, new ResourceFieldLookup(new ResourceField(gen, session.Changes)));
         var local = new LocalActions(authority, NetConst.HostNetId);
         authority.Sink = new LocalSink(local);
-        authority.AddPlayer(NetConst.HostNetId, session.Inventory, player.PlayerX ?? player.FocusX, player.PlayerZ ?? player.FocusZ);
+        authority.GroundAt = (x, z) => gen.Height(x, z);
+        authority.AddPlayer(NetConst.HostNetId, session.Inventory, player.PlayerX ?? player.FocusX, player.PlayerZ ?? player.FocusZ,
+            session.Vitals, session.Crafting);
         session.Actions = local;
         return authority;
     }
@@ -548,12 +551,37 @@ public partial class Main : Node
         view.Player.Notice += (text, warning) => _hud.Feed.Message(text, warning);
         _client.Attach(view);
         _hud.Inventory.Close();
+        BindGameWindows();
         _hud.Reset();
         _hud.Players.Bind(_client);
         _pause.SetMode(PauseMode.Client, ClientInfo());
     }
 
     string ClientInfo() => _client == null ? "" : $"Verbunden mit {_client.Address} · {_client.Players.Count} Spieler";
+
+    /// <summary>Crafting window and food/water display show the new session; the crafting window starts closed.</summary>
+    void BindGameWindows()
+    {
+        _hud.Crafting.Close();
+        _hud.Crafting.Bind(_session);
+        _hud.Vitals.Bind(_session);
+        _hud.NetInfo = NetInfoText;
+    }
+
+    /// <summary>Network line of the debug window.</summary>
+    string NetInfoText()
+    {
+        switch (_net)
+        {
+            case NetMode.Host when _server != null:
+                return $"Host · Port {_server.Port} · {_server.Players.Count} Spieler";
+            case NetMode.Client when _client != null:
+                int ping = _client.PingMs(_client.LocalNetId);
+                return $"Client · {_client.Address} · Ping {(ping < 0 ? "–" : ping + " ms")} · {_client.Players.Count} Spieler";
+            default:
+                return "Einzelspieler";
+        }
+    }
 
     void OnPlayerJoined(PlayerInfo info)
     {
@@ -702,7 +730,10 @@ public partial class Main : Node
             var gen = new WorldGenerator(save.Config.Seed, save.Config.Width, save.Config.Height);
             var (changes, piles) = LoadSharedState(save);
             _session = new WorldSession(changes, piles, new Inventory(Balancing.Current.InventorySlots));
-            _authority = new GameAuthority(changes, piles, new ResourceFieldLookup(new ResourceField(gen, changes)));
+            _authority = new GameAuthority(changes, piles, new ResourceFieldLookup(new ResourceField(gen, changes)))
+            {
+                GroundAt = (x, z) => gen.Height(x, z),
+            };
             _save = save;
             _worldName = save.Meta.Name;
             _worldSeed = save.Config.Seed;
@@ -750,6 +781,7 @@ public partial class Main : Node
     {
         _unsavedPlay += delta;
         _serverTime += delta;
+        _authority?.Tick(delta);
         _session.Changes.Now = _save.Meta.PlayTimeSeconds + _unsavedPlay;
         _autosave -= delta;
         if (_autosave <= 0) SaveServer("autosave");
@@ -903,6 +935,7 @@ public partial class Main : Node
                 }
                 var me = _world.Player;
                 if (_authority != null && me != null) _authority.UpdatePosition(NetConst.HostNetId, me.WorldX, me.WorldZ, me.Swimming);
+                if (_authority != null && (_state == State.Playing || _net == NetMode.Host)) _authority.Tick(delta);
                 if (_overlay.IsOpen && _state == State.Playing) _world.InputEnabled = false;
                 _hud.UpdateFrom(_world, _worldName, _worldSeed, delta);
                 UpdateInteraction();
@@ -933,6 +966,19 @@ public partial class Main : Node
     public override void _UnhandledInput(InputEvent e)
     {
         if (_state == State.Server) return;
+        if ((_state is State.Playing or State.Paused) && e.IsActionPressed("toggle_debug") && _world != null)
+        {
+            _hud.ToggleDebug();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (_state == State.Playing && e.IsActionPressed("toggle_crafting") && _session != null && !_overlay.IsOpen)
+        {
+            _hud.Crafting.Toggle();
+            AudioManager.Play(_hud.Crafting.IsOpen ? Sfx.InventoryOpen : Sfx.InventoryClose);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (_state == State.Playing && e.IsActionPressed("toggle_inventory") && _session != null && !_overlay.IsOpen)
         {
             _hud.Inventory.Toggle(_session.Inventory);
@@ -949,7 +995,8 @@ public partial class Main : Node
         switch (_state)
         {
             case State.Playing:
-                if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
+                if (_hud.Crafting.IsOpen) _hud.Crafting.Close();
+                else if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
                 else Pause();
                 break;
             case State.Paused:
@@ -1064,6 +1111,7 @@ public partial class Main : Node
             var p = _world.Player;
             var self = dir.Players.FirstOrDefault(pl => pl.NetId == dir.LocalNetId);
             GD.Print(Inv($"[mp] joined as #{dir.LocalNetId} colour {self?.ColorIndex} at x={p.WorldX:0.00} z={p.WorldZ:0.00} name={self?.Name} inv={InventoryText(_session.Inventory.ToData())}"));
+            GD.Print(Inv($"[mp] vitals at join food={_session.Vitals.Food:0.00} water={_session.Vitals.Water:0.00} health={_session.Vitals.Health:0.00}"));
             _session.Changes.Changed += id =>
             {
                 _session.Changes.TryGet(id, out var st);
@@ -1091,6 +1139,8 @@ public partial class Main : Node
                     await MpDrop();
                 }
                 if (role == "b" && InGame) await MpPickup(Left() - 8);
+                if ((role is "a" or "walk") && InGame) await MpCrafting();
+                if ((role is "a" or "walk") && InGame) await MpVitals();
             }
             while (InGame && Left() > 1.5) await Wait(0.25);
             if (InGame) FinalReport(dir);
@@ -1157,6 +1207,7 @@ public partial class Main : Node
     {
         var p = _world.Player;
         GD.Print(Inv($"[mp] final self x={p.WorldX:0.00} z={p.WorldZ:0.00} inv={InventoryText(_session.Inventory.ToData())}"));
+        GD.Print(Inv($"[mp] final vitals food={_session.Vitals.Food:0.00} water={_session.Vitals.Water:0.00} health={_session.Vitals.Health:0.00}"));
         foreach (var r in SeenRemotes(dir))
             GD.Print(Inv($"[mp] final seen id={r.Info.NetId} x={r.State.X:0.00} z={r.State.Z:0.00} n={r.Updates} moved={r.Moved:0.0} name={r.Info.Name}"));
         foreach (var f in Figures(dir))
@@ -1379,6 +1430,9 @@ public partial class Main : Node
             await ForestTest(dir);
             await SwimTest(dir);
             var gathered = await GatherTest(dir);
+            await DebugWindowTest(dir);
+            await TourCrafting(dir);
+            await TourVitals(dir);
 
             Pause();
             await Wait(0.3);

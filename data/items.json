@@ -5,11 +5,13 @@
 //   id          stable id, never rename (saves refer to it)
 //   name        German display name
 //   description German one-sentence description (tooltip)
-//   category    "tool", "resource" or "seed" (inventory sort order: tools, resources, seeds)
+//   category    "tool", "food", "resource" or "seed" (inventory sort order: tools, food, resources, seeds)
 //   stackSize   items per inventory slot
 //   icon        PNG file name inside res://assets/icons/ (128x128); missing -> placeholder.png
 //   toolClass   tools only: "axe" or "pickaxe" (which resources the tool can gather)
 //   toolPower   tools only: work speed multiplier (stone tools = 1)
+//   food        food only: food points one item restores when eaten (0..100; 100 = full)
+//   water       food only: water points one item restores when eaten (0..100)
 {
   "items": [
     {
@@ -87,6 +89,62 @@
       "category": "seed",
       "stackSize": 20,
       "icon": "sapling_conifer.png"
+    },
+    {
+      "id": "item.apple",
+      "name": "Apfel",
+      "description": "Ein saftiger Wildapfel von einem Laubbaum, der ein wenig satt macht und den Durst lindert.",
+      "category": "food",
+      "stackSize": 20,
+      "icon": "apple.png",
+      "food": 12,
+      "water": 4
+    },
+    {
+      "id": "item.pine_nuts",
+      "name": "Kiefernsamen",
+      "description": "Nahrhafte kleine Samen aus den Zapfen eines Nadelbaums, die man roh essen kann.",
+      "category": "food",
+      "stackSize": 30,
+      "icon": "pine_nuts.png",
+      "food": 8
+    },
+    {
+      "id": "item.dried_meat",
+      "name": "Trockenfleisch",
+      "description": "Haltbarer Reiseproviant aus getrocknetem Fleisch, der lange satt macht.",
+      "category": "food",
+      "stackSize": 10,
+      "icon": "dried_meat.png",
+      "food": 30
+    },
+    {
+      "id": "item.flint_axe",
+      "name": "Feuersteinaxt",
+      "description": "Eine Axt mit scharfer Feuersteinklinge, die Bäume deutlich schneller fällt als eine Steinaxt.",
+      "category": "tool",
+      "stackSize": 1,
+      "icon": "flint_axe.png",
+      "toolClass": "axe",
+      "toolPower": 1.5
+    },
+    {
+      "id": "item.flint_pickaxe",
+      "name": "Feuersteinspitzhacke",
+      "description": "Eine Spitzhacke mit harter Feuersteinspitze, die Felsen deutlich schneller abbaut als eine aus Stein.",
+      "category": "tool",
+      "stackSize": 1,
+      "icon": "flint_pickaxe.png",
+      "toolClass": "pickaxe",
+      "toolPower": 1.5
+    },
+    {
+      "id": "item.planks",
+      "name": "Bretter",
+      "description": "Grob zugehauene Bretter aus Holz, die später zum Bauen gebraucht werden.",
+      "category": "resource",
+      "stackSize": 50,
+      "icon": "planks.png"
     },
   ],
 }
