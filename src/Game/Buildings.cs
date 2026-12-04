@@ -30,6 +30,11 @@ public sealed class BuildingDef
     public int SizeZ { get; set; } = 1;
     /// <summary>Height in metres (selection, simple collision).</summary>
     public float Height { get; set; } = 1f;
+    /// <summary>
+    /// Walk-over height in metres (0.10): above 0 the figure steps onto this low building and walks
+    /// across it (belts, inserters, sorters) instead of being blocked; 0 = it blocks like its Height.
+    /// </summary>
+    public float StepHeight { get; set; }
     public List<BuildCost> Cost { get; set; } = new();
     /// <summary>Icon file in res://assets/icons/ (build menu).</summary>
     public string Icon { get; set; }
@@ -128,6 +133,11 @@ public static class BuildingDatabase
             warnings.Add($"{def.Id}: height {def.Height} invalid, using 1");
             def.Height = 1f;
         }
+        if (!(def.StepHeight >= 0f) || def.StepHeight > WalkRules.StepUp)
+        {
+            warnings.Add($"{def.Id}: stepHeight {def.StepHeight} out of 0..{WalkRules.StepUp}, clamped");
+            def.StepHeight = float.IsFinite(def.StepHeight) ? Math.Clamp(def.StepHeight, 0f, WalkRules.StepUp) : 0f;
+        }
         if (def.StorageSlots < 0 || def.StorageSlots > 64)
         {
             warnings.Add($"{def.Id}: storageSlots {def.StorageSlots} out of 0..64, clamped");
@@ -182,7 +192,7 @@ public sealed class Building
     public string Owner { get; set; }
     /// <summary>Content of a storage building (StorageSlots entries), null otherwise.</summary>
     public List<SlotData> Storage { get; set; }
-    /// <summary>Level (stage 11): 0 = ground, 1 = on platforms, -1 = cellar. Old saves without it = 0.</summary>
+    /// <summary>Level (stage 11): 0 = ground, 1 = on platforms. Old saves without it = 0 (and the removed cellar level −1 loads as 0).</summary>
     public int Level { get; set; }
     /// <summary>Machine state (stage 23), null for other buildings (created on first use).</summary>
     public MachineState Machine { get; set; }
@@ -192,6 +202,8 @@ public sealed class Building
     public string Filter { get; set; }
     /// <summary>Power satisfaction 0..1 of a consumer or generator (stage 24, set by the authority; 1 = fully powered/working, 0 until computed).</summary>
     public float Power { get; set; }
+    /// <summary>Order queue and output of a crafting station (workbench, campfire; 0.10), null for other buildings (created on first use).</summary>
+    public StationState Crafting { get; set; }
 
     /// <summary>Footprint of this building (needs its definition; unknown definition = 1×1).</summary>
     public Footprint GetFootprint(BuildingDef def = null)
@@ -214,6 +226,7 @@ public sealed class Building
         Machine = Machine?.Clone(),
         Belt = Belt?.Select(i => i.Clone()).ToList(),
         Filter = Filter,
+        Crafting = Crafting?.Clone(),
     };
 }
 
@@ -224,6 +237,8 @@ public sealed class Building
 public sealed class BuildingStore
 {
     public const string FileName = "buildings.json";
+    /// <summary>Building types removed from the game (0.10: the cellar entrance); old saves drop them on load.</summary>
+    public static readonly IReadOnlySet<string> RemovedDefs = new HashSet<string>(StringComparer.Ordinal) { "building.cellar" };
 
     readonly Dictionary<long, Building> _byId = new();
     long _nextId = 1;
@@ -313,7 +328,8 @@ public sealed class BuildingStore
             var needId = new List<Building>();
             foreach (var b in file.Buildings ?? new List<Building>())
             {
-                if (b == null || string.IsNullOrEmpty(b.Def)) continue;
+                if (b == null || string.IsNullOrEmpty(b.Def) || RemovedDefs.Contains(b.Def)) continue;
+                if (b.Level < 0) b.Level = 0; // cellars (level −1) were removed in 0.10: their contents come up to the ground
                 b.Rotation = ((b.Rotation % 4) + 4) % 4;
                 b.Storage = b.Storage?.Where(e => e != null).ToList();
                 if (b.Id <= 0 || _byId.ContainsKey(b.Id)) needId.Add(b);

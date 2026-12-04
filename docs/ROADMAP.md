@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 26 / 50 Stufen erledigt** (Version 0.9.0) · als Nächstes: **Rohre, Pumpen, Tanks; Netze über Chunk-Grenzen; Hintergrundsimulation (Stufen 26–28)**
+**Stand: 26 / 50 Stufen erledigt** (Version 0.10.0) · als Nächstes: **Dorfzentrum, Arbeiter mit Befehlen, gemeinsames Dorflager (Stufen 30–31, Version 0.11)**
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 
@@ -28,7 +28,7 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 | 8 | Kamera: Zoom, Drehen, Neigen, Folgen | ✅ | 0.1 |
 | 9 | Spielfigur: Laufen, Rennen, Hänge, Schwimmen, Kollision, Röntgen-Umriss | ✅ | 0.2 |
 | 10 | Menüs, Optionen, Tastenbelegung, Musik und Sounds, Update-Knopf, ferne Bäume | ✅ | 0.4 |
-| 11 | Ebenen −1 / 0 / +1 und Ebenen-Ausblendung der Kamera (Plattform, Treppe; −1 nur als Regel, noch ohne Keller) | ✅ | 0.8 |
+| 11 | Ebenen 0 / +1 und Ausblendung oberer Ebenen (Plattform, Treppe; Keller auf −1 kam mit 0.9 und wurde in 0.10 wieder entfernt, ebenso die Ebenen-Ansicht mit Bild↑/Bild↓) | ✅ | 0.8 |
 
 ## Phase 2 – Netzwerk-Spike (Multiplayer-Grundlage)
 
@@ -123,7 +123,21 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 4. **Bauen** (Stufen 20–22, Version 0.7) – erledigt.
 5. **Eventbus/Daten-Mods, Ebenen, Tag und Nacht mit Wetter** (Stufen 5, 11, 29, Version 0.8) – erledigt.
 6. **Keller, Maschinen, Energie, Förderbänder** (Stufen 23–25 und Keller zu Stufe 11, Version 0.9) – erledigt.
-7. **Als Nächstes:** Rohre, Pumpen, Tanks, Netze über Chunk-Grenzen, Hintergrundsimulation (26–28).
+   Der Keller wurde in 0.10 wieder entfernt (zu viele Probleme auf schrägem Gelände); alte Spielstände
+   laden weiter (der Kellerzugang entfällt, Gebäude von Ebene −1 stehen danach auf Ebene 0).
+7. **Überarbeitung nach Spieltest** (Version 0.10) – erledigt: Stationsfenster, Baumenü mit Reitern, Fundamente, Springen, UI-Skalierung.
+8. **Neuausrichtung (Dezember 2026):** Das Spiel soll sich wie Age of Empires (plus Factorio) mit eigener
+   Heldenfigur anfühlen, nicht wie ein Survival-Spiel mit viel Handarbeit. Deshalb vorgezogen:
+   - **0.11 – Dorf und Arbeiter** (Stufen 30–31): Wegfindung, Dorfzentrum bildet Arbeiter aus, Auswahl per
+     Rahmen und Befehle per Rechtsklick (fällen, abbauen, bauen, ernten), Arbeiter liefern an Dorfzentrum
+     oder Lager, gemeinsames Dorflager mit Rohstoffleiste, Gebäude werden aus dem Dorflager bezahlt.
+     Die Figur wird zum Helden, der mithelfen kann, aber für die Wirtschaft nicht nötig ist. Hunger und
+     Durst werden eine Einstellung pro Spielstand.
+   - **0.12 – Forschung und Zeitalter** (Stufe 37, vorgezogen): Technologiebaum, Zeitalter schalten Gebäude
+     und Einheiten frei, Forschung läuft in Gebäuden.
+   - **Danach:** Landwirtschaft, Tierhaltung, Forst (32), Gegner und Kampf (33), Verteidigung (34),
+     Höhlen/Dungeons mit Bossen und Runen (40–41, 35–36).
+   - **Später:** Rohre, Pumpen, Tanks, Netze über Chunk-Grenzen, Hintergrundsimulation (26–28).
 
 ## Versionen
 
@@ -137,6 +151,7 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 | 0.4.2 | Update-Dialog: Anmeldung bei GitHub per Knopf (privates Repository) | – |
 | 0.4.3 | Suche in der Tastenbelegung (Taste oder Aktion), Inventar auf E, Kamera drehen ohne Standardtaste, Steuerungsmodus V entfällt (Figur blickt in Laufrichtung), Startlautstärken 60/10/60/30 %, Hover zeigt Schläge und Ertrag | – |
 | 0.9.0 | Kellerzugang mit Kellerraum auf Ebene −1, Ofen und Säge als Maschinen, Strom mit Wasserrad, Holzgenerator, Strommasten und Lampe, Förderbänder, Greifer und Sortierer | 23, 24, 25 |
+| 0.10.0 | Überarbeitung nach Spieltest: Werkbank und Lagerfeuer mit eigenem Fertigungsfenster (Zutaten und Ergebnisse liegen in der Station), Mengenwahl ±1/5/10, ½, Max, Baumenü mit Reitern, Fundamente unter Gebäuden am Hang, Springen und Überlaufen niedriger Gebäude, UI-Skalierung mit der Fenstergröße; Keller und Bild↑/↓-Ebenenansicht entfernt | – |
 | 0.8.0 | Eventbus mit Weltstatistik, Wegweiser als erstes Objekt, Daten-Mods aus `mods/` (Beispiel-Mod, Prüfung im Mehrspieler), Ebenen −1/0/+1 mit Holzplattform und Holztreppe und Ausblenden oberer Ebenen, Tag-Nacht-Zyklus mit Uhr, Wetter (Klar, Bewölkt, Nebel, Regen, Gewitter) | 5, 11, 29 |
 | 0.7.0 | Bauen (Taste B) mit Vorschau, Drehen und Abreißen, Kiste mit Lager-Oberfläche, Werkbank und Lagerfeuer als Stationen mit eigenen Rezepten, Bratapfel und geröstete Kiefernsamen, Lagerfeuer-Licht | 20, 21, 22 |
 | 0.6.0 | Herstellen von Hand (Taste C, Warteschlange, Stein- und Feuersteinwerkzeuge, Bretter), Hunger, Durst und Leben mit Anzeige, Essen (Rechtsklick) und Trinken (Linksklick auf Wasser), Nahrung von Bäumen, Debug-Fenster (F2), Neigen ohne Standardtaste | 18, 19 |

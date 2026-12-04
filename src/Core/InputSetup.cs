@@ -28,6 +28,7 @@ public static class InputSetup
         new("move_left", "Links", GroupMove, new[] { "key:A", "key:Left" }),
         new("move_right", "Rechts", GroupMove, new[] { "key:D", "key:Right" }),
         new("move_sprint", "Rennen", GroupMove, new[] { "key:Shift" }),
+        new("jump", "Springen", GroupMove, new[] { "key:Space" }),
         // Mouse: left = interact (go to a tree/rock/pile and gather or pick up), right = walk there (hold = follow).
         new("interact", "Abbauen / aufheben", GroupActions, new[] { "mouse:1" }),
         new("move_to", "Hierhin laufen", GroupActions, new[] { "mouse:2" }),
@@ -35,9 +36,6 @@ public static class InputSetup
         new("toggle_crafting", "Herstellen", GroupActions, new[] { "key:C" }),
         new("toggle_build", "Bauen", GroupActions, new[] { "key:B" }),
         new("build_rotate", "Gebäude drehen", GroupActions, new[] { "key:R" }),
-        // Levels (stage 11): build level in build mode, otherwise the view filter (BuildingView).
-        new("level_up", "Ebene hoch", GroupActions, new[] { "key:PageUp" }),
-        new("level_down", "Ebene runter", GroupActions, new[] { "key:PageDown" }),
         // Turning and tilting the camera are unbound by default (Q/E and R/F stay free); they can be bound in the options.
         new("cam_rot_left", "Kamera links drehen", GroupCamera, Array.Empty<string>()),
         new("cam_rot_right", "Kamera rechts drehen", GroupCamera, Array.Empty<string>()),

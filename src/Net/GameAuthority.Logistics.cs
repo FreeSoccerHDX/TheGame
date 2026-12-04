@@ -57,6 +57,12 @@ public sealed partial class GameAuthority
             if (machine.Count > 0) MarkBuildingDirty(b);
             return machine.Count > 0 ? machine : (null, 0);
         }
+        var station = StationExtract(b, accept, max); // crafting station output (0.10)
+        if (station.Count >= 0)
+        {
+            if (station.Count > 0) MarkBuildingDirty(b);
+            return station.Count > 0 ? station : (null, 0);
+        }
         var def = BuildingDatabase.Get(b.Def);
         if (def == null || def.StorageSlots <= 0) return (null, 0);
         var slots = ToSlots(b.Storage, def.StorageSlots);

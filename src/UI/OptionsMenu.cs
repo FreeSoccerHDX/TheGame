@@ -64,6 +64,7 @@ public partial class OptionsMenu : Control
     readonly Dictionary<string, CheckButton> _toggles = new();
     readonly List<PanelContainer> _hoverRows = new();
     Button[] _detail;
+    Button[] _uiScale;
     Button[] _vsync;
     CheckButton _fpsLimitCheck;
     SpinBox _fpsLimitValue;
@@ -205,6 +206,7 @@ public partial class OptionsMenu : Control
     internal HSlider VolumeSlider(int index) => _volume[index];
     internal CheckButton Toggle(string key) => _toggles[key];
     internal Button DetailButton(int level) => _detail[level];
+    internal Button UiScaleButton(int choice) => _uiScale[choice];
     internal Button AutosaveButton(int minutes) => _autosave[Array.IndexOf(GameSettings.AutosaveChoices, minutes)];
     internal LineEdit PlayerNameField => _playerName;
     internal SpinBox HostPortField => _hostPort;
@@ -271,6 +273,12 @@ public partial class OptionsMenu : Control
                 Commit();
             });
         AddFpsLimit(box);
+        _uiScale = AddChoice(box, "UI-Größe", "Größe von Menüs, Fenstern und Anzeigen. Auto passt sie an die Fenstergröße an; in kleinen Fenstern wird immer verkleinert.",
+            UiScale.ChoiceNames, choice =>
+            {
+                GameSettings.Current.UiScale = choice;
+                Commit();
+            });
         AddToggle(box, "shadows", "Schatten", "Schattenwurf der Sonne. Aus spart Leistung.", (s, on) => s.Shadows = on);
         _detail = AddChoice(box, "Sichtweite Bäume & Felsen", "Höher = mehr Bäume in der Ferne, kostet Leistung.",
             TerrainStreamer.DetailRangeNames, level =>
@@ -681,6 +689,7 @@ public partial class OptionsMenu : Control
         _toggles["fps"].SetPressedNoSignal(s.ShowFps);
         _toggles["weather"].SetPressedNoSignal(s.WeatherEffects);
         Select(_detail, s.DetailRange);
+        Select(_uiScale, s.UiScale);
         Select(_autosave, Array.IndexOf(GameSettings.AutosaveChoices, s.AutosaveMinutes));
         _playerName.Text = s.PlayerName;
         _hostPort.SetValueNoSignal(s.HostPort);

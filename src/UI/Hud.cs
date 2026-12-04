@@ -107,7 +107,6 @@ public partial class Hud : Control
         _toast.HorizontalAlignment = HorizontalAlignment.Center;
         _toast.Modulate = new Color(1, 1, 1, 0);
         AddChild(_toast);
-        AddChild(new LevelViewLabel()); // level view filter (stage 11)
 
         // Top centre, just below the toast line; bound by Main in multiplayer only.
         AddChild(Players);
@@ -200,7 +199,10 @@ public partial class Hud : Control
         if (Crafting.IsOpen) lowest = Mathf.Max(lowest, Crafting.PanelRect.End.Y);
         if (Storage.IsOpen) lowest = Mathf.Max(lowest, Storage.PanelRect.End.Y);
         Feed.MaxHeight = lowest > 0 ? Mathf.Max(0, Size.Y - FeedBottom - lowest - 10) : float.PositiveInfinity;
-        Interaction.HoverSuppressed = Inventory.IsPointerOver || Crafting.IsPointerOver || Storage.IsPointerOver || Build.IsPointerOver;
+        var mouse = GetViewport().GetMousePosition();
+        bool overMachine = GetNodeOrNull<MachineWindow>("Machine") is { IsOpen: true } mw && mw.PanelRect.HasPoint(mouse);
+        bool overStation = GetNodeOrNull<StationWindow>("Station") is { IsOpen: true } sw && sw.PanelRect.HasPoint(mouse);
+        Interaction.HoverSuppressed = Inventory.IsPointerOver || Crafting.IsPointerOver || Storage.IsPointerOver || Build.IsPointerOver || overMachine || overStation;
         Players.Visible = WantPlayerList();
         // The crafting window sits on the left: the debug window moves beside it while both are open.
         float debugX = Crafting.IsOpen && Crafting.PanelRect.Size.X > 0 ? Crafting.PanelRect.End.X + 12 : 18;
@@ -286,6 +288,7 @@ public partial class Hud : Control
 
         Add(walk, "laufen");
         Add(Bind("move_sprint"), "rennen");
+        Add(Bind("jump"), "springen");
         Add(Bind("move_to"), "laufen (halten folgt)");
         Add(Bind("interact"), "abbauen/aufheben/trinken");
         Add(Bind("toggle_inventory"), "Inventar");

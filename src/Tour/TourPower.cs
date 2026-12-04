@@ -106,8 +106,8 @@ public partial class Main
             var inv = _session.Inventory;
             var defs = new[] { PowerRules.BurnerGenerator, PowerRules.Pole, PowerRules.Lamp }.Select(BuildingDatabase.Get).ToList();
             int Need(string item) => defs.SelectMany(d => d.Cost).Where(c => c.Item == item).Sum(c => c.Amount);
-            // craft planks and sticks in rounds (a round can fall short when wood runs out)
-            for (int round = 0; round < 3 && InGame && !defs.All(d => BuildRules.CanAfford(d, inv)); round++)
+            // craft planks and sticks for ALL three buildings together in rounds (a round can fall short when wood runs out)
+            for (int round = 0; round < 3 && InGame && (inv.Count("item.planks") < Need("item.planks") || inv.Count("item.sticks") < Need("item.sticks")); round++)
             {
                 int planks = Math.Max(0, (Need("item.planks") - inv.Count("item.planks") + 1) / 2);
                 int sticks = Math.Max(0, (Need("item.sticks") - inv.Count("item.sticks") + 1) / 2);

@@ -334,7 +334,7 @@ public static class NetRules
             || Math.Abs(a.Facing - b.Facing) > 0.005f
             || Math.Abs(a.Speed - b.Speed) > 0.05f
             || Math.Abs(a.WorkPhase - b.WorkPhase) > 0.001f
-            || a.Swimming != b.Swimming
+            || a.Swimming != b.Swimming || a.Airborne != b.Airborne
             || !string.Equals(a.Tool, b.Tool, StringComparison.Ordinal);
     }
 

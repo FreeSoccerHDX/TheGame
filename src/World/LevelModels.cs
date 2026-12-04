@@ -27,18 +27,24 @@ public static class LevelModels
     {
         "building.platform" or "platform" => Platform(def.SizeX, def.SizeZ),
         "building.stairs" or "stairs" => Stairs(def.SizeX, def.SizeZ),
-        "building.cellar" or "cellar" => CellarModel.Create(def),
         _ => null,
     };
 
-    static void Box(Node3D parent, Vector3 size, Material mat, Vector3 pos, float rotXDeg = 0f) =>
-        parent.AddChild(new MeshInstance3D
+    /// <summary>Metadata flag of the vertical support posts (BuildingView stretches them down to the ground).</summary>
+    public const string PostMeta = "support_post";
+
+    static MeshInstance3D Box(Node3D parent, Vector3 size, Material mat, Vector3 pos, float rotXDeg = 0f)
+    {
+        var mi = new MeshInstance3D
         {
             Mesh = new BoxMesh { Size = size },
             MaterialOverride = mat,
             Position = pos,
             RotationDegrees = new Vector3(rotXDeg, 0f, 0f),
-        });
+        };
+        parent.AddChild(mi);
+        return mi;
+    }
 
     static Node3D Platform(int w, int d)
     {
@@ -56,7 +62,7 @@ public static class LevelModels
         float postLen = LevelRules.Height + 1.4f;
         foreach (float x in new[] { -w / 2f + 0.12f, w / 2f - 0.12f })
             foreach (float z in new[] { -d / 2f + 0.12f, d / 2f - 0.12f })
-                Box(root, new Vector3(0.16f, postLen, 0.16f), Post, new Vector3(x, -0.06f - postLen / 2f, z));
+                Box(root, new Vector3(0.16f, postLen, 0.16f), Post, new Vector3(x, -0.06f - postLen / 2f, z)).SetMeta(PostMeta, true);
         // Low edge boards (visual only) along the long sides.
         foreach (float z in new[] { -d / 2f + 0.03f, d / 2f - 0.03f })
             Box(root, new Vector3(w, 0.1f, 0.05f), Beam, new Vector3(0, 0.05f, z));
@@ -73,7 +79,7 @@ public static class LevelModels
         {
             // Stringers rising towards −Z, posts under the upper end.
             Box(root, new Vector3(0.08f, 0.22f, len), Beam, new Vector3(x, h / 2f - 0.08f, 0), angle);
-            Box(root, new Vector3(0.12f, h, 0.12f), Post, new Vector3(x, h / 2f - 0.1f, -d / 2f + 0.1f));
+            Box(root, new Vector3(0.12f, h, 0.12f), Post, new Vector3(x, h / 2f - 0.1f, -d / 2f + 0.1f)).SetMeta(PostMeta, true);
         }
         int steps = Math.Max(3, (int)Math.Round(h / 0.22f));
         float run = d / (float)steps;

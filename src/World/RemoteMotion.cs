@@ -56,6 +56,8 @@ public sealed class RemoteMotion
         public double X, Z;
         public float Elevation, Facing, Speed;
         public bool Swimming;
+        /// <summary>Jumping or falling (0.10, jump pose).</summary>
+        public bool Airborne;
         public string Tool;
         /// <summary>0..1 swing phase, -1 = not working.</summary>
         public float WorkPhase;
@@ -200,6 +202,7 @@ public sealed class RemoteMotion
                         vz *= MaxSpeed / v;
                     }
                     vy = Math.Clamp((float)((s.Elevation - q.Elevation) / dt), -MaxClimb, MaxClimb);
+                    if (q.Airborne && !s.Airborne) vy = 0f; // landed: the fall does not go on into the ground
                 }
             }
             p.X = s.X + vx * ex;
@@ -208,6 +211,7 @@ public sealed class RemoteMotion
             p.Facing = s.Facing;
             p.Speed = s.Speed;
             p.Swimming = s.Swimming;
+            p.Airborne = s.Airborne && !(rt - tLast > MaxExtrapolation);
             p.Stale = rt - tLast > MaxExtrapolation;
             if (p.Stale) p.Speed = 0f;
         }
@@ -225,6 +229,7 @@ public sealed class RemoteMotion
             p.Facing = WrapAngle(a.Facing + WrapAngle(b.Facing - a.Facing) * u);
             p.Speed = a.Speed + (b.Speed - a.Speed) * u;
             p.Swimming = u < 0.5f ? a.Swimming : b.Swimming;
+            p.Airborne = u < 0.5f ? a.Airborne : b.Airborne;
         }
 
         // ---- work swing and tool: at the arrival time itself (see remarks)

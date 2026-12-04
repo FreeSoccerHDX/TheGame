@@ -16,8 +16,9 @@ public static class StationTests
     public static void Register(Action<string, Action> add)
     {
         add("station: recipes.json station recipes load (station set, not by hand, speed 1), roasted food items exist", StationRecipesFile);
-        add("station: craft refused without station / too far, accepted near station, takes Duration × 1", CraftAtStation);
-        add("station: a due unit pauses while the player is away from the station, finishes when back", PausedAwayFromStation);
+        add("station: orders at the station: ingredients move in, work goes on while away, output taken", CraftAtStation);
+        add("station: cancel returns held ingredients, orders merge and are limited, full output waits", StationCancelFullAndOrders);
+        add("station: station state in snapshot, net round trip, save file, inserter output, tear-down pile", StationStateTravels);
         add("station: storage transfer into the chest (stacking, ToSlot, Count) and back", StorageBothWays);
         add("station: storage partial fit, full chest, full inventory", StoragePartial);
         add("station: storage refused out of range, not a storage building, unknown building, empty slot", StorageRefusals);
@@ -139,77 +140,188 @@ public static class StationTests
         var w = Setup();
         w.Inv.Add(Wood, 3);
         w.Inv.Add(Apple, 2);
+        var recipe = RecipeDatabase.Get("recipe.planks_workbench");
 
-        // No station at all.
-        w.Authority.Handle(Me, new CraftCommand("recipe.planks_workbench", 1));
-        Assert.Equal(0, w.Queue.Count, "refused without a workbench");
-        Assert.True(w.Sink.Of<NoticeEvent>(Me).Any(n => n.Text == StationRules.NeedText("workbench") && n.Text.Contains("Werkbank")), "workbench notice");
+        // The hand queue refuses station recipes with a hint to use the station.
+        w.Authority.Handle(Me, new CraftCommand(recipe.Id, 1));
+        Assert.Equal(0, w.Queue.Count, "hand queue refuses a workbench recipe");
+        Assert.True(w.Sink.Of<NoticeEvent>(Me).Any(n => n.Text == GameAuthority.UseStationText(recipe) && n.Text.Contains("Werkbank")), "use the workbench notice");
         w.Authority.Handle(Me, new CraftCommand("recipe.roasted_apple", 1));
-        Assert.True(w.Sink.Of<NoticeEvent>(Me).Any(n => n.Text == "Dafür brauchst du ein Lagerfeuer in der Nähe"), "campfire notice");
+        Assert.True(w.Sink.Of<NoticeEvent>(Me).Any(n => n.Text.Contains("am Lagerfeuer")), "campfire notice");
 
-        // A campfire does not help with workbench recipes; a workbench far away neither.
-        Place(w, "building.campfire", 30, 20);
+        // Far away, not a station, wrong station.
         var far = Place(w, "building.workbench", 10 + 8, 20);
+        var chest = Place(w, "building.chest", 9, 21);
+        var fire = Place(w, "building.campfire", 9, 19);
         w.Sink.Clear();
-        w.Authority.Handle(Me, new CraftCommand("recipe.planks_workbench", 1));
-        Assert.Equal(0, w.Queue.Count, "refused: workbench 8 m away");
+        w.Authority.Handle(Me, new StationCraftCommand(far.Id, recipe.Id, 1));
+        Assert.True(w.Sink.Of<NoticeEvent>(Me).Any(n => n.Text == GameAuthority.TextTooFar), "too far");
+        w.Authority.Handle(Me, new StationCraftCommand(chest.Id, recipe.Id, 1));
+        Assert.True(w.Sink.Of<NoticeEvent>(Me).Any(n => n.Text == GameAuthority.TextNotStation), "a chest is no station");
+        w.Authority.Handle(Me, new StationCraftCommand(fire.Id, recipe.Id, 1));
+        Assert.Equal(3, w.Inv.Count(Wood), "nothing taken for refused orders");
+        Assert.True(fire.Crafting == null || fire.Crafting.Orders.Count == 0, "campfire does not take workbench recipes");
         w.Authority.Buildings.Remove(far.Id);
 
-        // A workbench 4 m away (footprint centre (14, 20.5) for origin (13, 20), 2×1): accepted.
+        // A workbench 4 m away (footprint centre (14, 20.5)): the order takes the ingredients at once.
         var bench = Place(w, "building.workbench", 13, 20);
         Assert.True(StationRules.Distance(bench, 10, 20) < GameAuthority.StationRange, "bench in range");
         w.Sink.Clear();
-        w.Authority.Handle(Me, new CraftCommand("recipe.planks_workbench", 2));
-        Assert.Equal(1, w.Queue.Count, "queued near the workbench");
-        var job = w.Queue.Current;
-        Assert.Near(RecipeDatabase.Get("recipe.planks_workbench").Duration, job.Duration, 1e-6, "speed 1 at the workbench");
-        Run(w, job.Duration * 2 + 0.3);
-        Assert.Equal(0, w.Queue.Count, "done");
-        Assert.Equal(8, w.Inv.Count(Planks), "2 × 4 planks");
-        Assert.Equal(1, w.Inv.Count(Wood), "2 wood used");
+        w.Authority.Handle(Me, new StationCraftCommand(bench.Id, recipe.Id, 2));
+        Assert.Equal(1, w.Inv.Count(Wood), "2 wood moved into the workbench");
+        Assert.True(bench.Crafting?.Orders.Count == 1 && bench.Crafting.Orders[0].Count == 2, "one order of 2");
+        Assert.Equal(2, StationCraftRules.HeldIngredients(bench.Crafting).GetValueOrDefault(Wood), "the bench holds 2 wood");
+        Assert.True(w.Sink.Broadcasts<BuildingUpsertEvent>().Any(e => e.Building.Id == bench.Id && e.Building.Crafting?.Orders.Count == 1), "order broadcast");
+        Assert.Equal(1, w.Sink.Of<InventorySyncEvent>(Me).Count, "inventory synced");
+        Assert.Equal(0, w.Queue.Count, "the hand queue stays empty");
 
-        // Rotated workbench: footprint 1×2, centre (X + 0.5, Z + 1).
-        var rotated = new Building { Def = "building.workbench", X = 0, Z = 0, Rotation = 1 };
-        var c = StationRules.Center(rotated, BuildingDatabase.Get("building.workbench"));
-        Assert.True(Math.Abs(c.X - 0.5) < 1e-9 && Math.Abs(c.Z - 1) < 1e-9, $"rotated centre ({c.X}, {c.Z})");
+        // The bench works on while the player is away; speed 1 (Duration × 1).
+        w.Authority.UpdatePosition(Me, 40, 20, false);
+        Run(w, recipe.Duration * 0.5);
+        Assert.Equal(0, StationCraftRules.OutputCount(bench.Crafting, Planks), "half way: nothing yet");
+        Assert.True(bench.Crafting.Working && bench.Crafting.Progress > 0, "working");
+        Run(w, recipe.Duration * 1.5 + 0.3);
+        Assert.Equal(8, StationCraftRules.OutputCount(bench.Crafting, Planks), "2 × 4 planks in the output");
+        Assert.Equal(0, bench.Crafting.Orders.Count, "orders done");
+        Assert.Equal(2, bench.Crafting.Produced, "2 units");
+        Assert.Equal(StationCraftRules.StatusIdle, bench.Crafting.Status, "idle again");
+        Assert.Equal(0, w.Inv.Count(Planks), "nothing in the inventory yet");
+        Assert.True(w.Sink.Broadcasts<BuildingUpsertEvent>().Any(e => e.Building.Id == bench.Id && StationCraftRules.OutputCount(e.Building.Crafting, Planks) == 8), "output broadcast");
 
-        // Moving away: the next station craft is refused (StationRange from the footprint centre).
-        w.Authority.UpdatePosition(Me, 14 + GameAuthority.StationRange + 0.5, 20.5, false);
+        // Taking needs reach; part of the stack, then the rest.
+        int slot = bench.Crafting.Output.First(d => d.Item == Planks).Slot;
         w.Sink.Clear();
-        w.Authority.Handle(Me, new CraftCommand("recipe.planks_workbench", 1));
-        Assert.Equal(0, w.Queue.Count, "refused when walked away");
-        Assert.True(w.Sink.Of<NoticeEvent>(Me).Any(n => n.Warning && n.Text.Contains("Werkbank")), "notice when too far");
+        w.Authority.Handle(Me, new StationTakeCommand(bench.Id, slot, -1, 3));
+        Assert.Equal(0, w.Inv.Count(Planks), "too far to take");
+        w.Authority.UpdatePosition(Me, 10, 20, false);
+        w.Authority.Handle(Me, new StationTakeCommand(bench.Id, slot, -1, 3));
+        Assert.Equal(3, w.Inv.Count(Planks), "took 3");
+        w.Authority.Handle(Me, new StationTakeCommand(bench.Id, slot, -1, 0));
+        Assert.Equal(8, w.Inv.Count(Planks), "took the rest");
+        Assert.Equal(0, StationCraftRules.OutputCount(bench.Crafting, Planks), "output empty");
+        w.Sink.Clear();
+        w.Authority.Handle(Me, new StationTakeCommand(bench.Id, slot, -1, 0));
+        Assert.True(w.Sink.Of<NoticeEvent>(Me).Any(n => n.Text == GameAuthority.TextStationOutputEmpty), "empty slot notice");
+
+        // More units than the inventory holds: clamped; none at all: refused with the missing items.
+        w.Authority.Handle(Me, new StationCraftCommand(bench.Id, recipe.Id, 5));
+        Assert.True(bench.Crafting.Orders.Count == 1 && bench.Crafting.Orders[0].Count == 1 && w.Inv.Count(Wood) == 0, "clamped to 1");
+        w.Sink.Clear();
+        w.Authority.Handle(Me, new StationCraftCommand(bench.Id, recipe.Id, 1));
+        Assert.True(w.Sink.Of<NoticeEvent>(Me).Any(n => n.Text.StartsWith(GameAuthority.TextCraftMissing) && n.Text.Contains("Holz")), "missing notice");
+        Assert.Equal(1, bench.Crafting.Orders[0].Count, "nothing added");
 
         // Hand recipes still work anywhere.
+        w.Inv.Add(Wood, 1);
         w.Authority.Handle(Me, new CraftCommand("recipe.planks", 1));
         Assert.Equal(1, w.Queue.Count, "hand recipe anywhere");
         Assert.True(StationRules.Available(RecipeDatabase.Get("recipe.planks"), null, 0, 0), "hand recipe always available");
     }
 
-    static void PausedAwayFromStation()
+    static void StationCancelFullAndOrders()
     {
         var w = Setup();
         w.Inv.Add(Apple, 3);
-        Place(w, "building.campfire", 11, 20);
-        w.Authority.Handle(Me, new CraftCommand("recipe.roasted_apple", 2));
-        Assert.Equal(1, w.Queue.Count, "queued at the campfire");
-        double d = w.Queue.Current.Duration;
-        w.Authority.UpdatePosition(Me, 40, 20, false); // walked away
-        w.Sink.Clear();
-        Run(w, d * 3);
-        Assert.Equal(0, w.Inv.Count("item.roasted_apple"), "nothing roasted while away");
-        Assert.Equal(3, w.Inv.Count(Apple), "nothing taken while away");
-        Assert.Equal(2, w.Queue.Current.Count, "job still there");
-        Assert.Equal(1, w.Sink.Of<NoticeEvent>(Me).Count(n => n.Text.Contains("pausiert")), "one pause notice");
-        Assert.True(w.Sink.Of<NoticeEvent>(Me).Any(n => n.Text.Contains("kein Lagerfeuer")), "pause text names the campfire");
+        w.Inv.Add("item.pine_nuts", 8);
+        var fire = Place(w, "building.campfire", 11, 20);
+        var roast = RecipeDatabase.Get("recipe.roasted_apple");
+        w.Authority.Handle(Me, new StationCraftCommand(fire.Id, roast.Id, 3));
+        Assert.Equal(0, w.Inv.Count(Apple), "3 apples at the fire");
+        Run(w, roast.CraftSeconds * 1.5);
+        Assert.Equal(1, StationCraftRules.OutputCount(fire.Crafting, "item.roasted_apple"), "one roasted");
+        // Cancel the running order: the 2 held apples come back, the roasted one stays in the output.
+        w.Authority.Handle(Me, new StationCancelCommand(fire.Id, 0));
+        Assert.Equal(2, w.Inv.Count(Apple), "2 apples back");
+        Assert.True(fire.Crafting.Orders.Count == 0 && fire.Crafting.Progress == 0 && !fire.Crafting.Working, "nothing left to do");
+        Run(w, roast.CraftSeconds + 0.5);
+        Assert.Equal(1, StationCraftRules.OutputCount(fire.Crafting, "item.roasted_apple"), "nothing more roasted");
 
-        w.Authority.UpdatePosition(Me, 10, 20, false); // back
-        Run(w, 0.2);
-        Assert.Equal(1, w.Inv.Count("item.roasted_apple"), "the due unit finishes at once when back");
-        Run(w, d + 0.3);
-        Assert.Equal(2, w.Inv.Count("item.roasted_apple"), "second unit after its full time");
-        Assert.Equal(1, w.Inv.Count(Apple), "two apples used");
-        Assert.Equal(0, w.Queue.Count, "queue empty");
+        // Same recipe merges; different recipes queue up to MaxOrders; cancel all returns everything.
+        w.Authority.Handle(Me, new StationCraftCommand(fire.Id, roast.Id, 1));
+        w.Authority.Handle(Me, new StationCraftCommand(fire.Id, roast.Id, 1));
+        Assert.True(fire.Crafting.Orders.Count == 1 && fire.Crafting.Orders[0].Count == 2, "merged into one order of 2");
+        for (int i = 0; i < 4; i++) w.Authority.Handle(Me, new StationCraftCommand(fire.Id, "recipe.roasted_pine_nuts", 1));
+        Assert.Equal(2, fire.Crafting.Orders.Count, "pine nuts merged into one order");
+        Assert.Equal(0, w.Inv.Count("item.pine_nuts"), "8 pine nuts at the fire");
+        w.Authority.Handle(Me, new StationCancelCommand(fire.Id, 1));
+        Assert.Equal(8, w.Inv.Count("item.pine_nuts"), "pine nuts back (second order)");
+        w.Authority.Handle(Me, new StationCancelCommand(fire.Id, -1));
+        Assert.True(w.Inv.Count(Apple) == 2 && fire.Crafting.Orders.Count == 0, "cancel all returns the apples");
+        var ups = 0;
+        for (int i = 0; i < StationCraftRules.MaxOrders + 1; i++)
+        {
+            string id = i % 2 == 0 ? roast.Id : "recipe.roasted_pine_nuts";
+            w.Inv.Add(Apple, 1);
+            w.Inv.Add("item.pine_nuts", 2);
+            w.Sink.Clear();
+            w.Authority.Handle(Me, new StationCraftCommand(fire.Id, id, 1));
+            ups += w.Sink.Broadcasts<BuildingUpsertEvent>().Count;
+        }
+        Assert.Equal(StationCraftRules.MaxOrders, fire.Crafting.Orders.Count, "at most MaxOrders orders");
+        Assert.Equal(StationCraftRules.MaxOrders, ups, "the last order refused");
+        Assert.True(w.Sink.Of<NoticeEvent>(Me).Any(n => n.Text.StartsWith(GameAuthority.TextStationOrdersFull)), "orders full notice");
+        w.Authority.Handle(Me, new StationCancelCommand(fire.Id, -1));
+
+        // Output full: the station waits, taking frees it.
+        var full = Enumerable.Range(0, StationCraftRules.OutputSlots).Select(i => new SlotData { Slot = i, Item = Stone, Count = ItemDatabase.StackSizeOf(Stone) }).ToList();
+        fire.Crafting.Output = full;
+        w.Authority.Handle(Me, new StationCraftCommand(fire.Id, roast.Id, 1));
+        Run(w, roast.CraftSeconds + 1);
+        Assert.Equal(StationCraftRules.StatusOutputFull, fire.Crafting.Status, "output full status");
+        Assert.True(!fire.Crafting.Working && fire.Crafting.Orders.Count == 1, "waits with the order");
+        w.Authority.Handle(Me, new StationTakeCommand(fire.Id, 2, -1, 0));
+        Run(w, roast.CraftSeconds + 0.3);
+        Assert.True(fire.Crafting.Orders.Count == 0 && StationCraftRules.OutputCount(fire.Crafting, "item.roasted_apple") >= 1, "goes on after taking");
+    }
+
+    static void StationStateTravels()
+    {
+        var w = Setup();
+        w.Inv.Add(Wood, 3);
+        var bench = Place(w, "building.workbench", 13, 20);
+        var recipe = RecipeDatabase.Get("recipe.planks_workbench");
+        w.Authority.Handle(Me, new StationCraftCommand(bench.Id, recipe.Id, 3));
+        Run(w, recipe.CraftSeconds + 0.3);
+        Assert.True(bench.Crafting.Orders[0].Count == 2 && StationCraftRules.OutputCount(bench.Crafting, Planks) == 4, "1 done, 2 open");
+
+        // Snapshot, clone, net round trip, mirror.
+        var snap = w.Authority.Snapshot();
+        var sb = snap.Buildings.Single(b => b.Id == bench.Id);
+        Assert.True(sb.Crafting != null && !ReferenceEquals(sb.Crafting, bench.Crafting) && sb.Crafting.Orders[0].Count == 2, "snapshot copy");
+        var cmd = NetRoundTrip(new CommandMsg(new StationCraftCommand(bench.Id, recipe.Id, 7))).Command as StationCraftCommand;
+        Assert.True(cmd != null && cmd.BuildingId == bench.Id && cmd.RecipeId == recipe.Id && cmd.Count == 7, "craft command round trip");
+        Assert.True(NetRoundTrip(new CommandMsg(new StationCancelCommand(bench.Id, -1))).Command is StationCancelCommand { Index: -1 }, "cancel round trip");
+        Assert.True(NetRoundTrip(new CommandMsg(new StationTakeCommand(bench.Id, 2, 5, 3))).Command is StationTakeCommand { FromSlot: 2, ToSlot: 5, Count: 3 }, "take round trip");
+        var ev = NetRoundTrip(new EventMsg(new BuildingUpsertEvent(bench.Clone(), Me))).Event as BuildingUpsertEvent;
+        Assert.True(ev?.Building?.Crafting?.Orders[0].Count == 2 && StationCraftRules.OutputCount(ev.Building.Crafting, Planks) == 4, "event round trip keeps the station");
+        var mirror = new ClientMirror(new WorldChanges(4242), new PileStore(), new Inventory(24), Other, _ => { });
+        mirror.ApplySnapshot(snap);
+        Assert.Equal(4, StationCraftRules.OutputCount(mirror.Buildings.Get(bench.Id)?.Crafting, Planks), "mirror sees the output");
+
+        // Saved and loaded with the buildings.
+        string folder = Path.Combine(Path.GetTempPath(), "ms_station_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            w.Authority.Buildings.Save(folder);
+            var store = new BuildingStore();
+            store.Load(folder);
+            var lb = store.Get(bench.Id);
+            Assert.True(store.LastError == null && lb?.Crafting?.Orders[0].Count == 2 && StationCraftRules.OutputCount(lb.Crafting, Planks) == 4, "saved and loaded");
+        }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        }
+
+        // Inserters take from the output.
+        var taken = w.Authority.ExtractFrom(bench, null, 3);
+        Assert.True(taken.Item == Planks && taken.Count == 3 && StationCraftRules.OutputCount(bench.Crafting, Planks) == 1, "ExtractFrom the output");
+
+        // Tearing down drops the held ingredients and the output as a pile.
+        w.Authority.Handle(Me, new RemoveBuildingCommand(bench.Id));
+        Assert.True(w.Authority.Buildings.Get(bench.Id) == null, "bench gone");
+        int PileCount(string item) => w.Authority.Piles.All.SelectMany(pl => pl.Items).Where(i => i.Item == item).Sum(i => i.Count);
+        Assert.True(PileCount(Wood) == 2 && PileCount(Planks) >= 1, $"pile with 2 wood and the plank (wood {PileCount(Wood)}, planks {PileCount(Planks)})");
     }
 
     // ---------------------------------------------------------------- storage

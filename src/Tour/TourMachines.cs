@@ -18,6 +18,7 @@ public partial class Main
     {
         if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
         _hud.Storage.Close();
+        StationWindow.Find(_hud)?.Close();
         MachineWindow.OpenFor(_hud, _session, buildingId);
     }
 

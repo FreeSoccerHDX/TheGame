@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace ModularSandbox.Game;
 
-// Levels −1 / 0 / +1 (roadmap stage 11, concept 3.3). Godot-free: shared by the authority's
+// Levels 0 / +1 (roadmap stage 11, concept 3.3). Godot-free: shared by the authority's
 // placement check, the client's build preview, the player's walking and the view.
 //
 // Height rule: the floor of a platform on level L lies L × LevelRules.Height metres above the
@@ -14,8 +14,8 @@ namespace ModularSandbox.Game;
 // stands on its own level and rises along its front direction (rotation 0: towards −Z) to the
 // floor of the platform right beyond its front edge on level ConnectsTo.
 //
-// Level −1: buildings there need a cellar room (building.cellar, see Cellars.cs); elsewhere placing
-// on −1 is refused (TextNoCellar).
+// The build level is not chosen by hand: the build menu uses the figure's level (on a platform +1,
+// else 0) within the levels a building allows. Cellars (level −1) were removed again in 0.10.
 
 /// <summary>Level range and height (data: buildings.json, root object "levels").</summary>
 public static class LevelRules
@@ -23,8 +23,8 @@ public static class LevelRules
     public const string RolePlatform = "platform";
     public const string RoleConnector = "connector";
 
-    /// <summary>Lowest and highest level a building may use (default −1..+1; special areas may widen it later).</summary>
-    public static int Min { get; set; } = -1;
+    /// <summary>Lowest and highest level a building may use (default 0..+1; special areas may widen it later).</summary>
+    public static int Min { get; set; } = 0;
     public static int Max { get; set; } = 1;
     /// <summary>Height of one level step in metres.</summary>
     public static float Height { get; set; } = 2.6f;
@@ -35,11 +35,10 @@ public static class LevelRules
     public const string TextWrongLevel = "Nicht auf dieser Ebene";
     public const string TextNoSupport = "Braucht eine Plattform darunter";
     public const string TextNoLanding = "Treppe braucht oben eine Plattform";
-    public const string TextNoCellar = "Hier gibt es keinen Keller";
 
     public static void Reset()
     {
-        Min = -1;
+        Min = 0;
         Max = 1;
         Height = 2.6f;
     }
@@ -176,7 +175,6 @@ public static class LevelRules
             // Platforms carry themselves on posts from the ground: only levels above 0 make sense.
             return level >= 1 ? null : TextWrongLevel;
         }
-        if (level < 0 && !CellarRules.Covers(buildings, f)) return TextNoCellar;
         if (level >= 1)
         {
             foreach (var (cx, cz) in f.Cells())
@@ -184,7 +182,6 @@ public static class LevelRules
         }
         if (IsConnector(def) && def.ConnectsTo is { } to)
         {
-            if (to < 0) return CellarRules.Problem(def, x, z, rotation, buildings); // cellar entrance (Cellars.cs)
             foreach (var (cx, cz) in CellsBeyondFront(f, rotation))
                 if (PlatformAt(buildings, to, cx, cz) == null) return TextNoLanding;
         }
@@ -228,7 +225,7 @@ public static class LevelRules
         var (fx, fz) = Front(stairs.Rotation);
         double bx = f.CenterX - fx * f.W * 0.5, bz = f.CenterZ - fz * f.D * 0.5;
         float bottom = Math.Max(groundAt(bx, bz), 0f) + stairs.Level * Height;
-        float top = bottom + (def?.ConnectsTo < stairs.Level ? -Height : Height); // cellar stairs go down
+        float top = bottom + Height;
         int to = def?.ConnectsTo ?? stairs.Level + 1;
         foreach (var (cx, cz) in CellsBeyondFront(f, stairs.Rotation))
         {
@@ -297,7 +294,6 @@ public static class LevelRules
                 }
             }
         }
-        CellarRules.AddFloors(store, groundAt, x, z, candidates);
         if (!inStairs) candidates.Add(new Surface(0, groundAt(x, z), false));
         Surface? best = null;
         float bestD = LevelRules.MaxStep;

@@ -9,8 +9,8 @@ using ModularSandbox.World;
 namespace ModularSandbox.UI;
 
 /// <summary>
-/// Window of a machine (furnace, saw; roadmap stage 23), shown left of the inventory window like the
-/// chest window. Shows Input, Fuel and Output slots, a progress bar, a fuel bar, the status and the
+/// Window of a machine (furnace, saw; roadmap stage 23), opened centred on the screen (0.10; moved
+/// left only as far as needed not to cover the inventory window, see WindowPlacement). Shows Input, Fuel and Output slots, a progress bar, a fuel bar, the status and the
 /// machine's recipes (click = choose, again = automatic). Click a machine slot = take the stack into
 /// the inventory; Shift+click an inventory slot = put it into the machine (fuel or input).
 /// Sends MachineTransferCommand / MachineRecipeCommand through session.Actions. Created lazily by
@@ -18,7 +18,6 @@ namespace ModularSandbox.UI;
 /// </summary>
 public partial class MachineWindow : Control
 {
-    const float Gap = 12;
     const float SlotSize = 64;
 
     readonly PanelContainer _panel;
@@ -59,6 +58,8 @@ public partial class MachineWindow : Control
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop };
         _panel.AddThemeStyleboxOverride("panel",
             UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+        _panel.AnchorLeft = _panel.AnchorRight = _panel.AnchorTop = _panel.AnchorBottom = 0.5f;
+        _panel.GrowHorizontal = _panel.GrowVertical = GrowDirection.Both;
         AddChild(_panel);
         var margin = CraftingStyle.Quiet(UiTheme.Margin(18, 14, 16, 16));
         _panel.AddChild(margin);
@@ -285,15 +286,8 @@ public partial class MachineWindow : Control
 
     void Place()
     {
-        var screen = GetViewportRect().Size;
-        var inv = _inventoryWindow?.PanelRect ?? new Rect2();
-        _panel.ResetSize();
-        var size = _panel.GetCombinedMinimumSize();
-        float right = inv.Size.X > 0 ? inv.Position.X - Gap : screen.X - 24 - 520 - Gap;
-        float top = inv.Size.X > 0 ? inv.Position.Y : (screen.Y - size.Y) / 2;
-        top = Mathf.Clamp(top, 8, Mathf.Max(8, screen.Y - size.Y - 8));
-        _panel.Position = new Vector2(Mathf.Round(Mathf.Max(8, right - size.X)), Mathf.Round(top));
-        _panel.Size = size;
+        var inv = _inventoryWindow != null && _inventoryWindow.IsOpen ? _inventoryWindow.PanelRect : new Rect2();
+        WindowPlacement.CenterAvoiding(_panel, GetViewportRect().Size, inv);
     }
 
     // ---------------------------------------------------------------- test hooks (tour)

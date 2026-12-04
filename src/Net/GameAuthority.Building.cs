@@ -167,12 +167,6 @@ public sealed partial class GameAuthority
             BuildRejected(netId, BuildRules.TextTooFar);
             return;
         }
-        if (CellarRules.RemoveProblem(Buildings, building) is { } cellarProblem)
-        {
-            BuildRejected(netId, cellarProblem);
-            return;
-        }
-
         Buildings.Remove(id);
         Sink?.Broadcast(new BuildingRemovedEvent(id, netId));
         Events?.Publish(new BuildingRemoved(netId, id, building.Def));
@@ -194,6 +188,7 @@ public sealed partial class GameAuthority
         {
             if (s != null && !string.IsNullOrEmpty(s.Item) && s.Count > 0) rest.Add(new ItemStack(s.Item, s.Count));
         }
+        rest.AddRange(StationContents(building)); // crafting station: held ingredients and output (0.10)
         if (ConveyorRules.IsBelt(building)) // items on a belt (stage 25)
             foreach (var bi in building.Belt ?? new List<BeltItem>()) rest.Add(new ItemStack(bi.Item, 1));
         if (gained.Count > 0)

@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 5;
+    public const int ProtocolVersion = 6;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -68,9 +68,10 @@ public sealed record PlayerInfo(int NetId, string PlayerId, string Name, int Col
 /// <param name="WorkPhase">0..1 swing phase while working, -1 when not working.</param>
 /// <param name="Seq">Increasing sequence number of the sender (older updates are dropped).</param>
 /// <param name="Level">Level the figure stands on (stage 11; Elevation carries the height).</param>
+/// <param name="Airborne">Jumping or falling (0.10; drives the jump pose, Elevation carries the height).</param>
 public readonly record struct MoveState(
     double X, double Z, float Elevation, float Facing, float Speed,
-    bool Swimming, string Tool, float WorkPhase, uint Seq, int Level = 0);
+    bool Swimming, string Tool, float WorkPhase, uint Seq, int Level = 0, bool Airborne = false);
 
 // ---------------------------------------------------------------- commands (client to authority)
 
@@ -92,6 +93,9 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(MachineTransferCommand), "machine")]
 [JsonDerivedType(typeof(MachineRecipeCommand), "machine-recipe")]
 [JsonDerivedType(typeof(ConveyorFilterCommand), "cfilter")]
+[JsonDerivedType(typeof(StationCraftCommand), "st-craft")]
+[JsonDerivedType(typeof(StationCancelCommand), "st-cancel")]
+[JsonDerivedType(typeof(StationTakeCommand), "st-take")]
 public abstract record GameCommand;
 
 /// <summary>One tool swing hit the node (sent at the strike moment of the animation).</summary>
@@ -141,6 +145,16 @@ public sealed record MachineTransferCommand(long BuildingId, int Group, bool Int
 public sealed record MachineRecipeCommand(long BuildingId, string RecipeId) : GameCommand;
 /// <summary>Sets an inserter's filter item (stage 25); null or "" = any item. GameAuthority.Conveyors.cs.</summary>
 public sealed record ConveyorFilterCommand(long BuildingId, string Item) : GameCommand;
+/// <summary>
+/// Order <paramref name="Count"/> units of a recipe at a crafting station in reach (workbench, campfire;
+/// GameAuthority.StationCrafting.cs). The ingredients of all units move from the inventory into the
+/// station at once (fewer units if the inventory holds less); the station works by itself.
+/// </summary>
+public sealed record StationCraftCommand(long BuildingId, string RecipeId, int Count) : GameCommand;
+/// <summary>Cancel order <paramref name="Index"/> of a station in reach (0 = the running one), -1 = all; the held ingredients go to the canceller.</summary>
+public sealed record StationCancelCommand(long BuildingId, int Index) : GameCommand;
+/// <summary>Take from output slot FromSlot of a station in reach into inventory slot ToSlot (-1 = anywhere); Count 0 = the whole stack.</summary>
+public sealed record StationTakeCommand(long BuildingId, int FromSlot, int ToSlot, int Count) : GameCommand;
 
 // ---------------------------------------------------------------- events (authority to clients)
 

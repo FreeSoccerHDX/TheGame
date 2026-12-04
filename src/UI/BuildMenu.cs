@@ -11,7 +11,8 @@ namespace ModularSandbox.UI;
 
 /// <summary>
 /// Build menu and build mode (roadmap stage 20, key B). A compact panel at the bottom centre lists
-/// the buildings (icon, name, cost – missing items in red) and a tear-down toggle („Abreißen“).
+/// the buildings (icon, name, cost – missing items in red) under category tabs (BuildingDef.Category,
+/// „Sonstiges“ without one; the last tab is remembered) and a tear-down toggle („Abreißen“).
 /// Choosing a building enters build mode: a preview follows the mouse on the 1 m grid (green =
 /// allowed, red = blocked, checked locally with the same rules as the authority), R turns it,
 /// a left click sends a <see cref="PlaceBuildingCommand"/> through the session's actions (single
@@ -35,6 +36,10 @@ public partial class BuildMenu : Control
 
     readonly PanelContainer _panel;
     readonly GridContainer _cards;
+    readonly HBoxContainer _tabs;
+    readonly List<(string Category, Button Button)> _tabList = new();
+    /// <summary>The chosen category tab (kept across games and menu openings).</summary>
+    static string _category;
     readonly Button _removeButton;
     readonly Label _status;
     readonly List<BuildCard> _cardList = new();
@@ -55,23 +60,14 @@ public partial class BuildMenu : Control
     public BuildingDef Selected => Current == Mode.Place ? _selected : null;
     public int BuildRotation => _rotation;
     int _level;
-    /// <summary>Level the chosen building goes on (stage 11; PageUp/PageDown in build mode).</summary>
+    /// <summary>
+    /// Level the chosen building goes on (stage 11): always automatic – the figure's level (on a
+    /// platform +1, else 0) within the levels the building allows (platforms +1, stairs 0).
+    /// </summary>
     public int BuildLevel => _level;
     int PlayerLevel => _world?.Player is { } pl && IsInstanceValid(pl) ? pl.Level : 0;
-
-    /// <summary>Steps the build level up or down among the levels the chosen building allows (false = no other level).</summary>
-    public bool StepLevel(bool up)
-    {
-        if (_selected == null) return false;
-        var allowed = LevelRules.AllowedLevels(_selected);
-        int i = allowed.IndexOf(_level) + (up ? 1 : -1);
-        if (i < 0 || i >= allowed.Count) return false;
-        _level = allowed[i];
-        _hasCell = false;
-        UpdatePreview();
-        UpdateStatus();
-        return true;
-    }
+    /// <summary>The chosen category tab.</summary>
+    public string Category => _category;
     /// <summary>Origin cell under the cursor (valid while a building is chosen and the cursor is on the ground).</summary>
     public (int X, int Z)? Cell => _hasCell ? (_cellX, _cellZ) : null;
     /// <summary>Why the preview spot is blocked (null = allowed).</summary>
@@ -126,7 +122,9 @@ public partial class BuildMenu : Control
         header.AddChild(_removeButton);
         header.AddChild(close);
 
-        // Compact cards in 8 columns: two rows for up to 16 buildings, so the menu leaves the middle of the screen free.
+        // Category tabs, then the compact cards of the chosen tab (one row; up to 8 per row).
+        _tabs = CraftingStyle.Quiet(UiTheme.HBox(4));
+        col.AddChild(_tabs);
         _cards = CraftingStyle.Quiet(new GridContainer { Columns = 8 });
         _cards.AddThemeConstantOverride("h_separation", 6);
         _cards.AddThemeConstantOverride("v_separation", 6);
@@ -158,7 +156,6 @@ public partial class BuildMenu : Control
         if (_session == null) return;
         if (_cardList.Count != BuildingDatabase.All.Count) BuildCards();
         Visible = true;
-        // The build level follows the figure again (e.g. back up from the cellar).
         if (_selected != null) _level = LevelRules.DefaultLevel(_selected, PlayerLevel);
         RefreshCosts();
         AudioManager.Play(Sfx.InventoryOpen);
@@ -172,12 +169,27 @@ public partial class BuildMenu : Control
         AudioManager.Play(Sfx.InventoryClose);
     }
 
-    /// <summary>Screen rectangle of a building's card (empty if unknown or closed; for tests).</summary>
+    /// <summary>Screen rectangle of a building's card (switches to its tab; empty if unknown or closed; for tests).</summary>
     public Rect2 CardRect(string defId)
     {
         var card = _cardList.FirstOrDefault(c => c.Def.Id == defId);
-        return IsOpen && card != null ? card.GetGlobalRect() : new Rect2();
+        if (!IsOpen || card == null) return new Rect2();
+        ShowCategory(CategoryOf(card.Def));
+        return card.GetGlobalRect();
     }
+
+    /// <summary>Screen rectangle of a category tab (empty if unknown or closed; for tests).</summary>
+    public Rect2 TabRect(string category)
+    {
+        var tab = _tabList.FirstOrDefault(t => t.Category == category).Button;
+        return IsOpen && tab != null ? tab.GetGlobalRect() : new Rect2();
+    }
+
+    /// <summary>The categories of the tabs in menu order.</summary>
+    public IReadOnlyList<string> Categories => _tabList.Select(t => t.Category).ToList();
+
+    /// <summary>The building types whose cards the chosen tab shows.</summary>
+    public IEnumerable<string> VisibleCards => _cardList.Where(c => c.Visible).Select(c => c.Def.Id);
 
     /// <summary>Screen rectangle of the „Abreißen“ toggle (for tests).</summary>
     public Rect2 RemoveToggleRect => IsOpen ? _removeButton.GetGlobalRect() : new Rect2();
@@ -193,6 +205,7 @@ public partial class BuildMenu : Control
         }
         _selected = def;
         _level = LevelRules.DefaultLevel(def, PlayerLevel);
+        if (_cardList.Any(c => c.Def == def)) ShowCategory(CategoryOf(def));
         SetMode(Mode.Place);
     }
 
@@ -318,6 +331,12 @@ public partial class BuildMenu : Control
         var view = _world?.Buildings;
         if (Current != Mode.Place || _selected == null || view == null) return;
         Vector2 screen = PointerOverride ?? GetViewport().GetMousePosition();
+        int level = LevelRules.DefaultLevel(_selected, PlayerLevel); // follows the figure (up or down the stairs)
+        if (level != _level)
+        {
+            _level = level;
+            _hasCell = false;
+        }
         if (IsPointerOver || !_world.PickGround(screen, out double wx, out double wz))
         {
             view.HideGhost();
@@ -345,11 +364,6 @@ public partial class BuildMenu : Control
         if (e.IsActionPressed("move_to"))
         {
             SetMode(Mode.None);
-            return true;
-        }
-        if (Current == Mode.Place && InputMap.HasAction("level_up") && (e.IsActionPressed("level_up") || e.IsActionPressed("level_down")))
-        {
-            if (!StepLevel(e.IsActionPressed("level_up"))) AudioManager.Play(Sfx.Denied);
             return true;
         }
         if (!e.IsActionPressed("interact")) return false;
@@ -412,6 +426,48 @@ public partial class BuildMenu : Control
 
     // ---------------------------------------------------------------- content
 
+    /// <summary>Preferred order of the known tabs; other categories follow in data order, „Sonstiges“ last.</summary>
+    static readonly string[] CategoryOrder = { "Lager", "Handwerk", "Produktion", "Logistik", "Energie", "Ebenen" };
+    public const string OtherCategory = "Sonstiges";
+
+    /// <summary>The tab of a building type: its category, or „Sonstiges“ without one.</summary>
+    public static string CategoryOf(BuildingDef def) =>
+        string.IsNullOrWhiteSpace(def?.Category) ? OtherCategory : def.Category.Trim();
+
+    void BuildTabs()
+    {
+        foreach (var (_, b) in _tabList) b.QueueFree();
+        _tabList.Clear();
+        var found = BuildingDatabase.All.Select(CategoryOf).Distinct().ToList();
+        var ordered = CategoryOrder.Where(found.Contains)
+            .Concat(found.Where(c => !CategoryOrder.Contains(c) && c != OtherCategory))
+            .Concat(found.Contains(OtherCategory) ? new[] { OtherCategory } : Array.Empty<string>());
+        foreach (var category in ordered)
+        {
+            var tab = BuildCard.Tab(category);
+            string c = category;
+            tab.Pressed += () => ShowCategory(c);
+            _tabs.AddChild(tab);
+            _tabList.Add((category, tab));
+        }
+        // Same width for every tab (the widest one, up to 8 cards), so switching does not move the panel.
+        int widest = Math.Clamp(BuildingDatabase.All.GroupBy(CategoryOf).Select(g => g.Count()).DefaultIfEmpty(1).Max(), 1, _cards.Columns);
+        _cards.CustomMinimumSize = new Vector2(widest * BuildCard.CardWidth + (widest - 1) * 6, 0);
+        if (_category == null || !_tabList.Any(t => t.Category == _category)) _category = _tabList.Count > 0 ? _tabList[0].Category : null;
+        ShowCategory(_category);
+    }
+
+    /// <summary>Shows the cards of one category tab (the choice is remembered).</summary>
+    public void ShowCategory(string category)
+    {
+        if (category == null || !_tabList.Any(t => t.Category == category)) return;
+        _category = category;
+        foreach (var (c, b) in _tabList) BuildCard.SetTabActive(b, c == category);
+        foreach (var card in _cardList) card.Visible = CategoryOf(card.Def) == category;
+        // Lay the cards out right away (tests read card rectangles in the same frame).
+        _cards.Notification((int)Container.NotificationSortChildren);
+    }
+
     void BuildCards()
     {
         foreach (var c in _cardList) c.QueueFree();
@@ -427,6 +483,7 @@ public partial class BuildMenu : Control
             _cards.AddChild(card);
             _cardList.Add(card);
         }
+        BuildTabs();
         RefreshCosts();
     }
 
@@ -453,7 +510,7 @@ public partial class BuildMenu : Control
                     text = $"{_selected?.Name}: {_problem}";
                     warn = true;
                 }
-                else text = $"{_selected?.Name} · {LevelText(_level)} · Linksklick: bauen · {KeyLabel("build_rotate")}: drehen · Rechtsklick: fertig";
+                else text = $"{_selected?.Name}{(_level != 0 ? " · " + LevelText(_level) : "")} · Linksklick: bauen · {KeyLabel("build_rotate")}: drehen · Rechtsklick: fertig";
                 break;
             case Mode.Remove:
                 text = "Abreißen · Linksklick auf ein Gebäude · Rechtsklick: fertig";

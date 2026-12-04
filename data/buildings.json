@@ -4,7 +4,8 @@
 //   id            stable id "building.…", never rename (saves refer to it)
 //   name          German display name
 //   description   German text for the build menu
-//   category      menu group ("Lager", "Produktion", …)
+//   category      build menu tab ("Lager", "Handwerk", "Produktion", "Logistik", "Energie", "Ebenen";
+//                 missing = "Sonstiges")
 //   sizeX, sizeZ  footprint in 1 m cells at rotation 0 (sizeX along east, sizeZ along south)
 //   height        height in metres (selection, simple collision)
 //   cost          [{"item", "amount"}] taken from the inventory when placed, refunded when torn down
@@ -40,7 +41,7 @@
       "id": "building.workbench",
       "name": "Werkbank",
       "description": "Ein stabiler Arbeitstisch. Hier stellst du Werkzeuge und Bauteile her, die von Hand nicht gehen.",
-      "category": "Produktion",
+      "category": "Handwerk",
       "sizeX": 2,
       "sizeZ": 1,
       "height": 1.0,
@@ -56,7 +57,7 @@
       "id": "building.campfire",
       "name": "Lagerfeuer",
       "description": "Ein Steinkreis mit Feuer. Spendet Licht und Wärme, hier kochst und brätst du Essen.",
-      "category": "Produktion",
+      "category": "Handwerk",
       "sizeX": 1,
       "sizeZ": 1,
       "height": 0.5,
@@ -101,23 +102,6 @@
       "role": "connector",
       "levels": [0],
       "connectsTo": 1,
-    },
-    {
-      "id": "building.cellar",
-      "name": "Kellerzugang",
-      "description": "Gräbt einen kleinen Kellerraum (4 × 7 Felder) eine Ebene unter den Boden, mit einer Treppe hinunter. Im Keller kannst du Kisten und Werkbänke aufstellen.",
-      "category": "Ebenen",
-      "sizeX": 2,
-      "sizeZ": 3,
-      "height": 1.0,
-      "cost": [
-        { "item": "item.stone", "amount": 6 },
-        { "item": "item.planks", "amount": 4 },
-      ],
-      "icon": "planks.png",
-      "role": "connector",
-      "levels": [0],
-      "connectsTo": -1,
     },
     {
       "id": "building.furnace",
@@ -168,6 +152,7 @@
       "sizeX": 1,
       "sizeZ": 1,
       "height": 0.25,
+      "stepHeight": 0.2,
       "cost": [
         { "item": "item.planks", "amount": 1 },
       ],
@@ -181,6 +166,7 @@
       "sizeX": 1,
       "sizeZ": 1,
       "height": 0.7,
+      "stepHeight": 0.15,
       "cost": [
         { "item": "item.planks", "amount": 2 },
         { "item": "item.sticks", "amount": 1 },
@@ -195,6 +181,7 @@
       "sizeX": 1,
       "sizeZ": 1,
       "height": 0.7,
+      "stepHeight": 0.2,
       "cost": [
         { "item": "item.planks", "amount": 2 },
         { "item": "item.sticks", "amount": 2 },
@@ -262,5 +249,5 @@
       "powerUse": 2,
     },
   ],
-  "levels": { "min": -1, "max": 1, "height": 2.6 },
+  "levels": { "min": 0, "max": 1, "height": 2.6 },
 }

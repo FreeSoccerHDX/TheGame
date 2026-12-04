@@ -94,6 +94,7 @@ public partial class PlayerCharacter : Node3D
         StopPickup();
         StopDrinking();
         StopUsing();
+        ResetAir();
         (x, z) = ClampWorld(x, z);
         (x, z) = _obstacles.Resolve(x, z, Radius);
         WorldX = x;
@@ -141,7 +142,7 @@ public partial class PlayerCharacter : Node3D
     /// </summary>
     public Net.MoveState CaptureMoveState(uint seq) =>
         new(WorldX, WorldZ, Elevation, Mathf.Wrap(Facing, -Mathf.Pi, Mathf.Pi), GroundSpeed, Swimming,
-            _toolShown, _working ? Mathf.Clamp(_phase, 0f, 1f) : -1f, seq, Level);
+            _toolShown, _working ? Mathf.Clamp(_phase, 0f, 1f) : -1f, seq, Level, Airborne);
 
     /// <summary>
     /// The server rejected our position: move to (x, z). Closer than <see cref="CorrectionSnapDistance"/>
@@ -153,6 +154,7 @@ public partial class PlayerCharacter : Node3D
     {
         if (_gen == null) return;
         var (cx, cz) = ClampWorld(x, z);
+        ResetAir();
         (cx, cz) = _obstacles.Resolve(cx, cz, Radius);
         double shownX = WorldX + _corr.X, shownZ = WorldZ + _corr.Y;
         double dx = shownX - cx, dz = shownZ - cz;
@@ -219,6 +221,7 @@ public partial class PlayerCharacter : Node3D
         _velocity = _velocity.Lerp(desired, 1f - Mathf.Exp(-dt * (desired == Vector2.Zero ? 14f : 9f)));
 
         double ox = WorldX, oz = WorldZ;
+        UpdateFeetAbove();
         Move(_velocity * dt, ground);
         float moved = (float)Math.Sqrt((WorldX - ox) * (WorldX - ox) + (WorldZ - oz) * (WorldZ - oz));
         GroundSpeed = Mathf.Lerp(GroundSpeed, dt > 0f ? moved / dt : 0f, 1f - Mathf.Exp(-dt * 12f));
@@ -237,7 +240,7 @@ public partial class PlayerCharacter : Node3D
 
         var forward = new Vector2(-Mathf.Sin(Facing), -Mathf.Cos(Facing));
         bool backward = _velocity.Dot(forward) < -0.3f * _velocity.Length();
-        _model.Animate(dt, GroundSpeed, Swimming, backward, _working ? _phase : -1f);
+        _model.Animate(dt, GroundSpeed, Swimming, backward, _working ? _phase : -1f, Airborne);
         UpdateMarker();
     }
 
@@ -334,11 +337,12 @@ public partial class PlayerCharacter : Node3D
     {
         if (UpdateLevelElevation(dt)) return;
         float ground = GroundAt(WorldX, WorldZ);
+        if (UpdateAirOnGround(ground, dt)) return; // jumps, falls and building tops (PlayerJump.cs)
         float depth = WaterLevel - ground;
         bool was = Swimming;
         if (!Swimming && depth > SwimEnterDepth) Swimming = true;
         else if (Swimming && depth < SwimLeaveDepth) Swimming = false;
-        float target = TargetElevation(ground);
+        float target = TargetElevation(ground) + (Swimming ? 0f : _top);
         if (Swimming != was) _yOffset = Elevation - target;
         _yOffset *= Mathf.Exp(-dt * 6f);
         Elevation = target + _yOffset;
@@ -393,6 +397,11 @@ public partial class PlayerCharacter : Node3D
             PickTarget(ScreenOf(e));
             _clickHeld = true;
             _repick = 0.15;
+            GetViewport().SetInputAsHandled();
+        }
+        else if (e.IsActionPressed("jump"))
+        {
+            Jump();
             GetViewport().SetInputAsHandled();
         }
         else if (e.IsActionPressed("interact"))

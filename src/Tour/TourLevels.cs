@@ -15,10 +15,10 @@ public partial class Main
     /// <summary>
     /// Single-player tour step (--shots), runs after TourStations: places a platform and stairs through
     /// the build menu's code path (materials given through the authority), walks the figure up the
-    /// stairs with real movement, places a chest on +1 and one below it on level 0 (build level changed
-    /// with a pushed PageDown key), walks down and under the platform (+1 fades and is not clickable),
-    /// cycles the view filter with PageDown/PageUp. Screenshots "levels_up", "levels_below_hidden",
-    /// "levels_view_filter". Prints "[auto] levels: … ok=…" lines.
+    /// stairs with real movement, places a chest on +1 (the build level follows the figure), walks
+    /// down, places a chest below it on level 0 and walks under the platform (+1 fades and is not
+    /// clickable), then away again (clear). Screenshots "levels_up", "levels_below_hidden".
+    /// Prints "[auto] levels: … ok=…" lines.
     /// </summary>
     async Task TourLevels(string dir)
     {
@@ -109,30 +109,33 @@ public partial class Main
             GD.Print(Inv($"[auto] levels: platform edge holds: x {p.WorldX - cx:0.00} (edge 4), level {p.Level} ok={edge}"));
             await LevelWalk(cx + 3.3, cz - 1.6, 3);
 
-            // 4) Chest on +1 (the menu takes the player's level), chest on 0 below it (PageDown in build mode).
+            // 4) Chest on +1: the build level follows the figure standing on the platform.
             menu.Open();
             menu.Select(chestDef.Id);
             int upLevel = menu.BuildLevel;
             string c1Problem = menu.PlaceAt(cx + 2, cz - 3);
             await WaitFor(() => store.All.Any(b => b.Def == chestDef.Id && b.X == cx + 2 && b.Z == cz - 3 && b.Level == 1), 3);
             var chestUp = store.All.FirstOrDefault(b => b.Def == chestDef.Id && b.X == cx + 2 && b.Z == cz - 3 && b.Level == 1);
-            PressKey(Key.Pagedown);
-            await Frames(2);
+            menu.SetMode(BuildMenu.Mode.None);
+            menu.Close();
+
+            // 5) Down the stairs and around them; from the ground a chest goes on level 0 under the
+            //    platform (automatic build level), then under the platform: +1 fades and is not clickable.
+            await LevelWalk(cx + 2.5, cz - 1.2, 3);
+            await LevelWalk(cx + 2.5, cz + 3.8, 7);
+            bool down = p.Level == 0 && !p.OnStructure && Mathf.Abs(p.Elevation - p.GroundAt(p.WorldX, p.WorldZ)) < 0.15f;
+            await LevelWalk(cx + 1.2, cz + 3.8, 4);
+            await LevelWalk(cx + 1.2, cz - 1.6, 6);
+            menu.Open();
+            menu.Select(chestDef.Id);
+            await Frames(1);
             int downLevel = menu.BuildLevel;
             string c0Problem = menu.PlaceAt(cx + 2, cz - 3);
             await WaitFor(() => store.All.Any(b => b.Def == chestDef.Id && b.X == cx + 2 && b.Z == cz - 3 && b.Level == 0), 3);
             var chestDown = store.All.FirstOrDefault(b => b.Def == chestDef.Id && b.X == cx + 2 && b.Z == cz - 3 && b.Level == 0);
             menu.SetMode(BuildMenu.Mode.None);
             menu.Close();
-            await Wait(0.3);
-            GD.Print(Inv($"[auto] levels: chest on +1 #{chestUp?.Id} (menu level {upLevel}, '{c1Problem}'), chest on 0 below #{chestDown?.Id} (after PageDown level {downLevel}, '{c0Problem}') ok={chestUp != null && chestDown != null && upLevel == 1 && downLevel == 0}"));
-
-            // 5) Down the stairs and around them under the platform: +1 fades and is not clickable.
-            await LevelWalk(cx + 2.5, cz - 1.2, 3);
-            await LevelWalk(cx + 2.5, cz + 3.8, 7);
-            bool down = p.Level == 0 && !p.OnStructure && Mathf.Abs(p.Elevation - p.GroundAt(p.WorldX, p.WorldZ)) < 0.15f;
-            await LevelWalk(cx + 1.2, cz + 3.8, 4);
-            await LevelWalk(cx + 1.2, cz - 1.6, 6);
+            GD.Print(Inv($"[auto] levels: chest on +1 #{chestUp?.Id} (menu level {upLevel}, '{c1Problem}'), chest on 0 below #{chestDown?.Id} (from the ground level {downLevel}, '{c0Problem}') ok={chestUp != null && chestDown != null && upLevel == 1 && downLevel == 0}"));
             await LevelWalk(cx + 2.6, cz - 1.6, 4);
             await Frames(3);
             bool under = p.Level == 0 && !p.OnStructure && platform != null && platform.GetFootprint(platformDef).Contains(p.WorldX, p.WorldZ);
@@ -146,27 +149,11 @@ public partial class Main
             await Shot(dir, "levels_below_hidden");
             GD.Print(Inv($"[auto] levels: walked down (level {p.Level}, on ground {down}), under the platform {under}: +1 faded {faded}, click on the deck hits #{picked?.Id ?? 0} (not +1: {notClickable}) ok={down && under && faded && notClickable}"));
 
-            // 6) Manual view filter with real keys (outside build mode): bis Ebene 0, bis Ebene −1, back.
+            // 6) Away from the platform everything is clear again.
             await LevelWalk(cx - 1.0, cz - 1.6, 4);
             await Frames(3);
-            bool clearAgain = platform != null && !view.IsFaded(platform.Id) && !view.IsHidden(platform.Id);
-            PressKey(Key.Pagedown);
-            await Frames(3);
-            var label = _hud.GetNodeOrNull<LevelViewLabel>("LevelView");
-            bool filter0 = BuildingView.Filter == BuildingView.LevelFilter.UpToGround && platform != null && chestUp != null && chestDown != null
-                && view.IsHidden(platform.Id) && view.IsHidden(chestUp.Id) && !view.IsHidden(chestDown.Id) && !view.IsHidden(stairs?.Id ?? 0)
-                && label != null && label.Visible && label.Text == "Ansicht: bis Ebene 0";
-            var hiddenPick = view.Pick(deck);
-            await Wait(0.2);
-            await Shot(dir, "levels_view_filter");
-            PressKey(Key.Pagedown);
-            await Frames(3);
-            bool filterM1 = BuildingView.Filter == BuildingView.LevelFilter.UpToCellar && chestDown != null && view.IsHidden(chestDown.Id) && label?.Text == "Ansicht: bis Ebene −1";
-            PressKey(Key.Pageup);
-            PressKey(Key.Pageup);
-            await Frames(3);
-            bool back = BuildingView.Filter == BuildingView.LevelFilter.All && platform != null && !view.IsHidden(platform.Id) && chestDown != null && !view.IsHidden(chestDown.Id);
-            GD.Print(Inv($"[auto] levels: view filter: away from the platform clear {clearAgain}, PageDown '{label?.Text}' hides +1 {filter0} (pick on hidden deck #{hiddenPick?.Id ?? 0}), PageDown again '−1' {filterM1}, PageUp ×2 all {back} ok={clearAgain && filter0 && (hiddenPick == null || hiddenPick.Id == chestDown?.Id) && filterM1 && back}"));
+            bool clearAgain = platform != null && chestUp != null && !view.IsFaded(platform.Id) && !view.IsFaded(chestUp.Id);
+            GD.Print(Inv($"[auto] levels: away from the platform +1 is clear again {clearAgain} ok={clearAgain}"));
         }
         catch (Exception e)
         {
@@ -175,7 +162,6 @@ public partial class Main
         }
         finally
         {
-            BuildingView.ResetFilter();
             if (menu.IsOpen) menu.Close();
         }
     }

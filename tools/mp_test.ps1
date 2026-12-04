@@ -190,7 +190,12 @@ function Test-BuildStations([string]$group, [string]$name, [string]$label, [stri
     $removed = Get-Line $name '^\[mp\] build removed:'
     Add-Result $group "$label tears a building down (refund)" ([bool]("$removed" -match 'ok=True')) "$removed"
     $station = Get-Line $name '^\[mp\] station craft:'
-    Add-Result $group "$label crafts at a station (only near it)" ([bool]("$station" -match 'ok=True')) "$station"
+    Add-Result $group "$label orders at a workbench (window), takes part of the output" ([bool]("$station" -match 'ok=True')) "$station"
+    if ($observer -and "$station" -match 'station #(\d+) ') {
+        $sid = $Matches[1]
+        $sseen = Get-Line $observer "^\[mp\] station[~=] #$sid .*output=.*planks"
+        Add-Result $group "$observerLabel sees the planks in the output of ${label}'s workbench" ([bool]$sseen) "$sseen"
+    } elseif ($observer) { Add-Result $group "$observerLabel sees the planks in the output of ${label}'s workbench" $false "no station line: $station" }
     $storage = Get-Line $name '^\[mp\] storage:'
     Add-Result $group "$label puts items into a chest and takes some back" ([bool]("$storage" -match 'ok=True')) "$storage"
     if ($observer -and "$placed" -match 'placed: #(\d+)') {
@@ -396,6 +401,13 @@ if ($ready) {
     # Conveyors (stage 25, Main.MpConveyors)
     $convA = Get-Line 'anna' '^\[mp\] conveyor:'
     Add-Result 'conveyors' 'Anna: chest -> inserter -> belts -> chest moves items' ([bool]("$convA" -match 'ok=True')) "$convA"
+    # Jumping (0.10, Main.MpJump / Main.WatchRemoteJumps): Ben jumps, Anna sees his figure go up and come down.
+    $jumpB = Get-Line 'ben' '^\[mp\] jump:'
+    Add-Result 'jump' 'Ben jumps and lands' ([bool]("$jumpB" -match 'ok=True')) "$jumpB"
+    $seenJump = Get-Line 'anna' '^\[mp\] seen-jump .*name=Ben$'
+    $seenOk = $false
+    if ($seenJump -match 'peak=(\S+) landed=True') { $seenOk = [double]::Parse($Matches[1], $Inv) -ge 0.6 }
+    Add-Result 'jump' "Anna sees Ben's figure jump up and come down" $seenOk "$seenJump"
     $bfile = if ($world) { Join-Path $world.FullName 'entities/buildings.json' } else { '' }
     $bjson = if ($bfile -and (Test-Path $bfile)) { Get-Content $bfile -Raw } else { '' }
     Add-Result 'building' 'server saves the buildings (entities/buildings.json)' ([bool]($bjson -match '"building\.')) "$bfile"

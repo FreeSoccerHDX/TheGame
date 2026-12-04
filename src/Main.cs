@@ -97,6 +97,7 @@ public partial class Main : Node
         BuildEnvironment();
         BuildUi();
         GameSettings.Changed += ApplySettings;
+        if (DisplayServer.GetName() != "headless") UiScale.Attach(GetWindow()); // 0.10: UI follows the window size
         GameSettings.Current.Apply();
         AudioManager.Instance?.StartMusic();
         EnterMenu();
@@ -581,7 +582,7 @@ public partial class Main : Node
         if (_world?.Player != null) _world.Player.BuildingUsed += OnBuildingUsed;
     }
 
-    /// <summary>The player reached a clicked building: open its storage or the crafting window of its station.</summary>
+    /// <summary>The player reached a clicked building: open its storage, its machine window or its own station window (centred, with the inventory).</summary>
     void OnBuildingUsed(Building building)
     {
         var def = BuildingDatabase.Get(building?.Def);
@@ -589,14 +590,11 @@ public partial class Main : Node
         if (def.StorageSlots > 0)
         {
             if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+            StationWindow.Find(_hud)?.Close();
             _hud.Storage.Open(building.Id);
         }
         else if (MachineRules.IsMachine(def)) OpenMachine(building.Id);
-        else if (!string.IsNullOrEmpty(def.Station) && !_hud.Crafting.IsOpen)
-        {
-            _hud.Crafting.Open();
-            AudioManager.Play(Sfx.InventoryOpen);
-        }
+        else if (StationCraftRules.IsCraftStation(def)) OpenStation(building.Id);
     }
 
     /// <summary>Network line of the debug window.</summary>
@@ -1020,6 +1018,7 @@ public partial class Main : Node
         if (_state == State.Playing && e.IsActionPressed("toggle_crafting") && _session != null && !_overlay.IsOpen)
         {
             _hud.Crafting.Toggle();
+            if (_hud.Crafting.IsOpen) StationWindow.Find(_hud)?.Close(); // both would share the screen centre-left
             AudioManager.Play(_hud.Crafting.IsOpen ? Sfx.InventoryOpen : Sfx.InventoryClose);
             GetViewport().SetInputAsHandled();
             return;
@@ -1172,9 +1171,11 @@ public partial class Main : Node
             _session.Buildings.Added += b => GD.Print($"[mp] building+ #{b.Id} {b.Def} at ({b.X}, {b.Z}) r{b.Rotation}");
             _session.Buildings.Removed += b => GD.Print($"[mp] building- #{b.Id}");
             _session.Buildings.Changed += b => GD.Print($"[mp] building~ #{b.Id} storage={InventoryText(b.Storage ?? new List<SlotData>())}");
+            MpWatchStations(); // crafting station orders and output (TourStations.cs)
             ulong joined = Time.GetTicksMsec();
             double Left() => limit - (Time.GetTicksMsec() - joined) / 1000.0;
             _ = SampleLoop(dir);
+            if (role == "a") _ = WatchRemoteJumps(dir); // 0.10 (TourJump.cs)
 
             if (role is "a" or "b" or "host" or "walk")
             {
@@ -1186,6 +1187,7 @@ public partial class Main : Node
                 await WalkBy(-3 * sign, -9 * sign, 7);
                 if (InGame) GD.Print(Inv($"[mp] walked to x={p.WorldX:0.00} z={p.WorldZ:0.00}"));
                 if (role == "b" && InGame) await TeleportTest();
+                if (role == "b" && InGame) await MpJump(); // 0.10 (TourJump.cs)
                 if (role == "a" && InGame)
                 {
                     await MpGather();
@@ -1501,10 +1503,12 @@ public partial class Main : Node
             await TourMods(dir);
             await TourDayNight(dir);
             await TourLevels(dir);
-            await TourCellar(dir);
             await TourMachines(dir);
             await TourConveyors(dir);
             await TourPower(dir); // stage 24
+            await TourFoundation(dir); // 0.10: foundations on slopes
+            await TourJump(dir); // 0.10
+            await TourUiScale(dir); // 0.10
 
             Pause();
             await Wait(0.3);
@@ -1933,6 +1937,7 @@ public partial class Main : Node
     void Click(Vector2 position, MouseButton button = MouseButton.Left)
     {
         var vp = GetViewport();
+        position = UiScale.ToWindow(position); // pushed input is in window pixels; callers use UI units (0.10)
         vp.PushInput(new InputEventMouseButton { ButtonIndex = button, Pressed = true, Position = position, GlobalPosition = position });
         vp.PushInput(new InputEventMouseButton { ButtonIndex = button, Pressed = false, Position = position, GlobalPosition = position });
     }

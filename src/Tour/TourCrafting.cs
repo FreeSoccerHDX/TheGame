@@ -95,7 +95,7 @@ public partial class Main
             else GD.Print("[auto] craft cancel: skipped, nothing craftable left");
 
             // 3) Missing ingredients: the window refuses, and a command sent anyway is refused by the rules.
-            var missing = RecipeDatabase.All.FirstOrDefault(r => RecipeRules.MaxUnits(r, inv) == 0);
+            var missing = RecipeDatabase.All.FirstOrDefault(r => r.Handcraft && !r.NeedsStation && RecipeRules.MaxUnits(r, inv) == 0);
             if (missing != null)
             {
                 win.SelectRecipe(missing.Id);

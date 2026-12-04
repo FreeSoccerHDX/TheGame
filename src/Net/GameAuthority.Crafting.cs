@@ -1,26 +1,18 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ModularSandbox.Game;
 
 namespace ModularSandbox.Net;
 
 // Rules of handcrafting (roadmap stage 18): recipes from data/recipes.json, one queue per player.
-// Station recipes (stage 21): a recipe with a Station is queued only while a building with that
-// station (workbench, campfire) is within StationRange of the player. Its units take Duration × 1.
-// When a unit of a station job is due but the player walked away from every such station, the job
-// pauses: the unit stays due (progress 100 %), nothing is taken or given and the queue behind it
-// waits, until the player is near a station again (one notice when the pause starts).
+// Station recipes are not made in this queue any more (0.10): a recipe with a Station is ordered at
+// the station building itself (StationCraftCommand, GameAuthority.StationCrafting.cs); a
+// CraftCommand for one is refused with a hint to use the station.
 public sealed partial class GameAuthority
 {
     /// <summary>Distance (metres, player to footprint centre) within which a station or storage can be used: StationRules.Range + ReachSlack.</summary>
     public const double StationRange = StationRules.Range + ReachSlack;
-
-    /// <summary>Players whose running station job is paused (so the notice is sent only once).</summary>
-    readonly HashSet<int> _stationPaused = new();
-
-    /// <summary>"„Bratapfel“ pausiert – kein Lagerfeuer in der Nähe".</summary>
-    public static string CraftPausedText(RecipeDef recipe) =>
-        $"„{recipe?.DisplayName}“ pausiert – {(recipe?.Station == "campfire" ? "kein" : "keine")} {StationRules.Name(recipe?.Station)} in der Nähe";
 
     public const string TextCraftQueueFull = "Warteschlange voll";
     public const string TextCraftMissing = "Zutaten fehlen";
@@ -41,7 +33,6 @@ public sealed partial class GameAuthority
     void PlayerRemovedCrafting(int netId, Player p)
     {
         p.Crafting.Clear();
-        _stationPaused.Remove(netId);
     }
 
     /// <summary>CraftCommand / CancelCraftCommand; true if the command was one of them.</summary>
@@ -76,13 +67,11 @@ public sealed partial class GameAuthority
         if (recipe == null || c.Count <= 0) return;
         if (recipe.NeedsStation)
         {
-            if (StationRules.Nearest(Buildings, recipe.Station, p.X, p.Z, ReachSlack) == null)
-            {
-                Sink?.Send(netId, new NoticeEvent(StationRules.NeedText(recipe.Station), true));
-                return;
-            }
+            bool craftStation = BuildingDatabase.All.Any(d => d.Station == recipe.Station && StationCraftRules.IsCraftStation(d));
+            Sink?.Send(netId, new NoticeEvent(craftStation ? UseStationText(recipe) : StationRules.NeedText(recipe.Station), true));
+            return;
         }
-        else if (!recipe.Handcraft) return;
+        if (!recipe.Handcraft) return;
         int count = Math.Min(c.Count, RecipeRules.MaxUnitsPerJob);
         var queue = p.Crafting;
 
@@ -120,16 +109,11 @@ public sealed partial class GameAuthority
         {
             if (queue.Count == 0) return;
             queue.Clear();
-            _stationPaused.Remove(netId);
         }
         else
         {
             if (!queue.RemoveAt(index)) return;
-            if (index == 0)
-            {
-                StartFirst(p);
-                _stationPaused.Remove(netId);
-            }
+            if (index == 0) StartFirst(p);
         }
         SendQueue(netId, p);
     }
@@ -158,14 +142,6 @@ public sealed partial class GameAuthority
             return;
         }
         if (now - job.StartedAt < job.Duration) return;
-
-        if (recipe.NeedsStation && StationRules.Nearest(Buildings, recipe.Station, p.X, p.Z, ReachSlack) == null)
-        {
-            // Paused: the unit stays due until the player is back at a station.
-            if (_stationPaused.Add(netId)) Sink?.Send(netId, new NoticeEvent(CraftPausedText(recipe), true));
-            return;
-        }
-        _stationPaused.Remove(netId);
 
         if (!RecipeRules.TakeIngredients(recipe, p.Inventory))
         {

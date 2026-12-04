@@ -1,0 +1,87 @@
+run folder: C:\Users\timau\AppData\Local\Temp\claude\s\402007871263\scratchpad\mp10\B\mprun
+22:54:20 started server (pid 37704)
+22:54:21 started anna (pid 43364)
+22:54:25 started ben (pid 41480)
+22:54:28 started anna2 (pid 8120)
+22:54:30 anna2 finished (exit 0)
+22:54:30 started mona (pid 30676)
+22:54:32 mona finished (exit 0)
+22:55:37 ben finished (exit 0)
+22:55:37 started ben_rejoin (pid 11640)
+22:55:48 ben_rejoin finished (exit 0)
+22:55:48 started ben_crash (pid 10252)
+22:55:53 started ben_again (pid 42764)
+22:56:03 ben_again finished (exit 0)
+23:01:24 anna finished (exit 0)
+23:01:24 started carl (pid 28500)
+23:01:33 carl finished (exit 0)
+23:01:33 server finished (exit 0)
+23:01:34 started hanna (pid 25008)
+23:01:37 started dora (pid 12628)
+23:07:10 dora finished (exit 0)
+23:08:06 hanna finished (exit 0)
+
+PASS [server] dedicated server starts on 127.0.0.1: [server] ready: world 'MpTest', seed 1, 10000 x 10000, port 52809, autosave every 5 min; stop with Ctrl+C or by creating C:\Users\timau\AppData\Local\Temp\claude\s\402007871263\scratchpad\mp10\B\mprun\stop.txt
+PASS [server] Anna connects: [mp] joined as #543187670 colour 1 at x=50.50 z=0.00 name=Anna inv=0:stone_axež1 1:stone_pickaxež1 2:dried_meatž2
+PASS [server] Ben connects: [mp] joined as #1808247776 colour 2 at x=48.67 z=2.41 name=Ben inv=0:stone_axež1 1:stone_pickaxež1 2:dried_meatž2
+PASS [server] second "Anna" is rejected (name taken): [mp] join failed: Der Name "Anna" ist bereits vergeben.
+PASS [mods] client and server report the same mods: server: example 1.0 [f48df0d7fc7f] | Anna: example 1.0 [f48df0d7fc7f]
+PASS [mods] the spawn signpost comes with the snapshot: [mp] mods: example 1.0 [f48df0d7fc7f] | entities: #1 entity.signpost
+PASS [mods] a client with an extra mod is refused: [mp] join failed: Mods passen nicht zum Server: der Server hat "Extra-Mod 0.1" nicht.
+PASS [server] rejoin after a crash replaces the stale connection: [server] 'Ben' #1539920275 is replaced by a new connection of the same player (#549815368) | [mp] joined as #549815368 colour 2 at x=55.74 z=-3.18 name=Ben inv=0:stone_axež1 1:stone_pickaxež1 2:dried_meatž2 3:sapling_coniferž1
+PASS [server] names and colours are unique: [mp] players (ok): Anna#543187670/c1, Ben#1808247776/c2
+PASS [server] anna receives where Ben moves: 258 samples, 100 % within 2.5 m of the real position (worst 120,0 m), moved 18,5 m
+PASS [server] ben receives where Anna moves: 258 samples, 100 % within 2.5 m of the real position (worst 0,6 m), moved 31,3 m
+PASS [server] anna shows the figure of Ben where it is: 258 samples, 100 % within 2.5 m of the real position (worst 120,0 m), moved 18,5 m
+PASS [server] ben shows the figure of Anna where it is: 258 samples, 100 % within 2.5 m of the real position (worst 1,1 m), moved 31,3 m
+PASS [server] implausible jump is corrected by the server: [mp] teleport test: corrected=True, back 0.06 m from the start
+PASS [server] Anna (client of the server): world time and weather match the authority: 0,0 game min apart, weather Klar/Klar | client: [mp] time: day=1 15:02 weather=Klar h=15.0415 now=422.49 rate=0.016667 slot=5 | authority: [mp] time: day=1 15:00 weather=Klar h=15.0055 now=420.31 rate=0.016667 slot=5
+PASS [server] Ben (client of the server): world time and weather match the authority: 0,0 game min apart, weather Bew”lkt/Bew”lkt | client: [mp] time: day=1 09:16 weather=Bew”lkt h=9.2702 now=76.19 rate=0.016667 slot=3 | authority: [mp] time: day=1 09:20 weather=Bew”lkt h=9.3343 now=80.04 rate=0.016667 slot=3
+PASS [server] leaving is announced to the others (quit): [net] 'Ben' #1808247776 left (quit)
+PASS [server] rejoin restores position and inventory: 0,00 m from where Ben left; inventory before '0:stone_axež1 1:stone_pickaxež1 2:dried_meatž2 3:sapling_coniferž1' after '0:stone_axež1 1:stone_pickaxež1 2:dried_meatž2 3:sapling_coniferž1'
+PASS [crafting+vitals] rejoin keeps food and water (not reset to full): left: [mp] final vitals food=98.47 water=97.47 health=100.00 | rejoined: [mp] vitals at join food=98.43 water=97.40 health=100.00
+PASS [server] guest player files players/<PlayerId>.json written: C:\Users\timau\AppData\Local\Temp\claude\s\402007871263\scratchpad\mp10\B\mprun\server_saves\World_001\players
+PASS [server] server stops cleanly on the stop file and saves: [server] saved world 'MpTest' (shutdown): 5 changed nodes, 0 piles, play time 432 s
+PASS [server] no errors in the logs: none
+PASS [crafting+vitals] Anna (client of the server) crafts an item through the server's rules: [mp] craft done: recipe=recipe.planks ok=True took=3.1 inv=0:stone_axež1 1:stone_pickaxež1 2:dried_meatž2 3:woodž8 4:sticksž1 5:resinž2 6:planksž2
+PASS [crafting+vitals] Anna (client of the server) sees food and water fall (server values): [mp] vitals decay: food 99.64 -> 99.55, water 99.41 -> 99.26 in 1.3 s
+PASS [crafting+vitals] Anna (client of the server) eats and food rises: [mp] eat: item=item.dried_meat food 99.46 -> 100.00 ok=True
+PASS [building] Anna places a building through the server's rules (cost taken): [mp] build placed: #2 building.chest ok=True
+PASS [building] Anna cannot build on an invalid spot: [mp] build blocked: Hier ist kein Platz ok=True
+PASS [building] Anna tears a building down (refund): [mp] build removed: #1 building.chest ok=True
+PASS [building] Anna crafts at a station (only near it): [mp] station craft: recipe.planks_workbench ok=True (station #3 building.workbench, window enabled True, gained -1 Holz, +4 Bretter)
+PASS [building] Anna puts items into a chest and takes some back: [mp] storage: put 4 item.planks take 2 ok=True (chest #2, stored 0->2, inventory 4->2)
+PASS [building] Carl (joining later) sees Anna's building and chest content: [mp] building= #2 building.chest at (59, -6) r0 storage=0:planksž2 | [mp] building= #2 building.chest at (59, -6) r0 storage=0:planksž2
+PASS [levels] Anna walks up stairs onto a platform (level +1): [mp] level: up=True platform #4 stairs #5 r0, level 1, feet 34.08 floor 34.08 in 20.7 s ok=True
+PASS [machines] Anna places a saw, puts wood in and takes planks out: [mp] machine: building.saw produced 6 item.planks ok=True (#6, taken 6, status Arbeitet)
+PASS [conveyors] Anna: chest -> inserter -> belts -> chest moves items: [mp] conveyor: moved 3 ok=True (3 item.wood into chest #10, 3 arrived in #14)
+PASS [building] server saves the buildings (entities/buildings.json): C:\Users\timau\AppData\Local\Temp\claude\s\402007871263\scratchpad\mp10\B\mprun\server_saves\World_001\entities\buildings.json
+PASS [needs rules] tree felled by Anna is gone for Anna and Ben: [mp] gather target T:14,-2 at (56.5, -4.1), 1.3 m away | Anna: [mp] node T:14,-2 depleted=True units=0.0 | Ben: [mp] node T:14,-2 depleted=True units=0.0
+PASS [needs rules] pile dropped by Anna appears and disappears for both: pile #1; [mp] pickup done: started=True gone=True inv=0:stone_axež1 1:stone_pickaxež1 2:dried_meatž2 3:sapling_coniferž1
+PASS [host] host opens its world on 127.0.0.1: [mp] host open on port 62553: True
+PASS [host] Dora joins the host: [mp] joined as #1047462099 colour 1 at x=-270.50 z=769.00 name=Dora inv=0:stone_axež1 1:stone_pickaxež1 2:dried_meatž2
+PASS [host] host keeps colour 0, guest gets another: [net] welcome: #1047462099 'Dora' colour 1 in 'HostTest' (seed 777, 10000x10000, server 0.9.0) at (-270.5, 769.0)
+PASS [host] hanna receives where Dora moves: 1234 samples, 100 % within 2.5 m of the real position (worst 0,4 m), moved 66,2 m
+PASS [host] dora receives where Hanna moves: 1234 samples, 100 % within 2.5 m of the real position (worst 0,4 m), moved 9,1 m
+PASS [host] hanna shows the figure of Dora where it is: 1234 samples, 100 % within 2.5 m of the real position (worst 1,0 m), moved 66,1 m
+PASS [host] dora shows the figure of Hanna where it is: 1234 samples, 100 % within 2.5 m of the real position (worst 0,7 m), moved 9,5 m
+PASS [host] host saves the guest's file next to its own: C:\Users\timau\AppData\Local\Temp\claude\s\402007871263\scratchpad\mp10\B\mprun\host_saves\World_001\players
+PASS [host] no errors in the logs: none
+PASS [crafting+vitals] Dora (client of the host) crafts an item through the server's rules: [mp] craft done: recipe=recipe.planks ok=True took=3.1 inv=0:stone_axež1 1:stone_pickaxež1 2:dried_meatž2 3:woodž7 4:sticksž4 5:planksž2
+PASS [crafting+vitals] Dora (client of the host) sees food and water fall (server values): [mp] vitals decay: food 99.64 -> 99.55, water 99.40 -> 99.25 in 2.8 s
+PASS [crafting+vitals] Dora (client of the host) eats and food rises: [mp] eat: item=item.dried_meat food 99.46 -> 100.00 ok=True
+PASS [building] Dora places a building through the server's rules (cost taken): [mp] build placed: #2 building.chest ok=True
+PASS [building] Dora cannot build on an invalid spot: [mp] build blocked: Hier ist kein Platz ok=True
+PASS [building] Dora tears a building down (refund): [mp] build removed: #1 building.chest ok=True
+PASS [building] Dora crafts at a station (only near it): [mp] station craft: recipe.planks_workbench ok=True (station #3 building.workbench, window enabled True, gained -1 Holz, +4 Bretter)
+PASS [building] Dora puts items into a chest and takes some back: [mp] storage: put 4 item.planks take 2 ok=True (chest #2, stored 0->2, inventory 4->2)
+PASS [building] Hanna (host) sees Dora's building and chest content: [mp] building+ #2 building.chest at (-221, 722) r0 | [mp] building~ #2 storage=0:planksž2
+PASS [host] Dora (client of the host): world time and weather match the authority: 0,0 game min apart, weather Bew”lkt/Bew”lkt | client: [mp] time: day=1 13:32 weather=Bew”lkt h=13.5390 now=332.32 rate=0.016667 slot=4 | authority: [mp] time: day=1 13:30 weather=Bew”lkt h=13.5151 now=330.91 rate=0.016667 slot=4
+PASS [levels] Dora walks up stairs onto a platform (level +1): [mp] level: up=True platform #4 stairs #5 r0, level 1, feet 4.59 floor 4.59 in 27.3 s ok=True
+PASS [machines] Dora places a saw, puts wood in and takes planks out: [mp] machine: building.saw produced 6 item.planks ok=True (#6, taken 6, status Arbeitet)
+PASS [levels] Hanna (host) sees Dora on level +1: [mp] seen-level t=1796421821098 id=1047462099 level=1 y=3.89 figure-y=4.15 name=Dora
+PASS [power] Dora powers a lamp (generator + pole + lamp): [mp] power: lamp=1.00 ok=True
+PASS [power] Hanna (host) sees Dora's lamp powered: [mp] seen-lamp id=9 power=1.00 owner=d0000000000000000000000000000004
+PASS [crafting+vitals] a client drinks from water through the rules: Anna: [mp] drink: skipped (no water within 150 m) | Dora: [mp] drink: water 99.25 -> 100.00 ok=True (2.3 m from the point, sips 1)
+
+62 checks, 0 failed; needs-rules checks failed: 0. Logs: C:\Users\timau\AppData\Local\Temp\claude\s\402007871263\scratchpad\mp10\B\mprun

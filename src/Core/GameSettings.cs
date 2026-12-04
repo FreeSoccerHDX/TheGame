@@ -21,7 +21,7 @@ namespace ModularSandbox.Core;
 /// { "version": 4, "masterVolume": 0.6, "musicVolume": 0.1, "ambienceVolume": 0.6, "sfxVolume": 0.3,
 ///   "fullscreen": false, "vSyncMode": 1, "limitFps": false, "fpsLimit": 60,
 ///   "shadows": true, "canopyFade": true, "showFps": true,
-///   "detailRange": 2, "autosaveMinutes": 5, "keyBindings": { "move_forward": ["key:Z", "key:Up"] },
+///   "detailRange": 2, "uiScale": 0, "autosaveMinutes": 5, "keyBindings": { "move_forward": ["key:Z", "key:Up"] },
 ///   "playerName": "Spieler", "playerId": "3f2b9c0e5d7a4e1b8c6d2a9f0e1b2c3d",
 ///   "servers": [ { "name": "Tims PC", "address": "192.168.0.12" }, { "name": "Keller", "address": "192.168.0.20:7778" } ],
 ///   "lastServer": 0, "lastJoinAddress": "192.168.0.12:7777", "hostPort": 7777 }
@@ -37,8 +37,9 @@ public sealed class GameSettings
     /// 2 (0.4.0): music default 0.5 -> 0.3. 3 (0.4.1): master default 0.8 -> 0.6, own ambience volume (0.8).
     /// 4 (0.4.3): music 0.3 -> 0.1, ambience 0.8 -> 0.6, effects 0.8 -> 0.3.
     /// Older files still at an old default move to the new one (see ReadFile).
+    /// 7 (0.10): UI scale (uiScale, 0 = Auto).
     /// </summary>
-    public const int FormatVersion = 6;
+    public const int FormatVersion = 7;
     public const float DefaultMasterVolume = 0.6f, DefaultMusicVolume = 0.1f, DefaultAmbienceVolume = 0.6f, DefaultSfxVolume = 0.3f;
     public const string DefaultPath = "user://settings.json";
     /// <summary>Choices of the autosave option in minutes (0 = off).</summary>
@@ -82,6 +83,8 @@ public sealed class GameSettings
     public bool ShowFps { get; set; }
     /// <summary>Weather effects (stage 29): clouds, fog, rain particles and sound; off = always clear sky.</summary>
     public bool WeatherEffects { get; set; } = true;
+    /// <summary>UI size: 0 = Auto, 1 = 75 %, 2 = 100 %, 3 = 125 % (see UI.UiScale.ChoiceNames).</summary>
+    public int UiScale { get; set; }
     /// <summary>How far trees and rocks are shown: 0..3 = TerrainStreamer.DetailRangeNames ("Niedrig" … "Sehr hoch").</summary>
     public int DetailRange { get; set; } = 2;
 
@@ -215,6 +218,7 @@ public sealed class GameSettings
             // Up to 0.5 the frame rate was part of the info box, on by default; that box is now the F2 debug window.
             if (s.Version < 5) s.ShowFps = false;
             if (s.Version < 6) s.WeatherEffects = true; // new in 0.8
+            if (s.Version < 7) s.UiScale = 0; // new in 0.10: Auto
             s.Sanitize();
             return s;
         }
@@ -332,6 +336,7 @@ public sealed class GameSettings
         SfxVolume = Volume(SfxVolume, DefaultSfxVolume);
         DetailRange = Math.Clamp(DetailRange, 0, TerrainStreamer.DetailRangeNames.Length - 1);
         VSyncMode = Math.Clamp(VSyncMode, 0, VSyncNames.Length - 1);
+        UiScale = Math.Clamp(UiScale, 0, UI.UiScale.ChoiceNames.Length - 1);
         FpsLimit = Math.Clamp(FpsLimit, MinFpsLimit, MaxFpsLimit);
         // Snap to the nearest menu choice (0 = off stays off).
         AutosaveMinutes = AutosaveMinutes <= 0 ? 0 : AutosaveChoices.Where(c => c > 0).OrderBy(c => Math.Abs(c - AutosaveMinutes)).First();

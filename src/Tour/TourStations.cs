@@ -15,11 +15,23 @@ namespace ModularSandbox;
 // single-player tour step and multiplayer test step.
 public partial class Main
 {
+    /// <summary>Opens a crafting station's own window (centred) with the inventory; the C window and other building windows close.</summary>
+    void OpenStation(long buildingId)
+    {
+        if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+        _hud.Storage.Close();
+        _hud.Crafting.Close();
+        _hud.GetNodeOrNull<MachineWindow>("Machine")?.Close();
+        StationWindow.OpenFor(_hud, _session, buildingId);
+    }
+
     /// <summary>
     /// Single-player tour step (--shots), runs after TourBuilding: places a workbench, a campfire and
-    /// a chest next to the player through the authority's store, crafts a workbench and a campfire
-    /// recipe through the crafting window, checks the refusal far away from the stations, opens the
-    /// chest like a click on it does (PlayerCharacter.RaiseBuildingUsed → Main.OnBuildingUsed),
+    /// a chest next to the player through the authority's store, opens the workbench and the campfire
+    /// like a click on them does (PlayerCharacter.RaiseBuildingUsed → Main.OnBuildingUsed → centred
+    /// StationWindow), orders through the amount selector, lets the bench work while the player is
+    /// away, takes the output with real clicks, checks that the C window lists hand recipes only and
+    /// the station window at 1280×720, opens the chest like a click on it does,
     /// moves items both ways with real (pushed) mouse clicks and takes the screenshots "stations",
     /// "storage" and "campfire_night". Prints "[auto] stations: …" lines.
     /// </summary>
@@ -69,51 +81,128 @@ public partial class Main
             bool models = placed.All(b => BuildingModels.Create(BuildingDatabase.Get(b.Def)) is { } m && FreeAndTrue(m));
             GD.Print($"[auto] stations: setup ok={defs && models} defs {defs}, models {models}, bench #{bench.Id} fire #{fire.Id} chest #{chest.Id}, player ({fx:0.0}, {fz:0.0}), preview fallback {preview != null}");
 
-            // ---- workbench recipe through the window
-            _hud.Inventory.Open(inv);
+            // ---- workbench: its own window opens centred with the inventory (like a click on it); the C window stays closed
+            var benchRecipe = RecipeDatabase.Get("recipe.planks_workbench");
+            p.RaiseBuildingUsed(bench);
+            await Frames(3);
+            var st = StationWindow.Find(_hud);
+            var screen0 = GetViewport().GetVisibleRect().Size;
+            var sr0 = st?.PanelRect ?? new Rect2();
+            bool centred = st != null && Math.Abs(sr0.GetCenter().Y - screen0.Y / 2) <= 2
+                && (Math.Abs(sr0.GetCenter().X - screen0.X / 2) <= 2 || sr0.End.X <= _hud.Inventory.PanelRect.Position.X);
+            bool stOpen = st != null && st.IsOpen && st.BuildingId == bench.Id && _hud.Inventory.IsOpen && !craft.IsOpen
+                && !sr0.Intersects(_hud.Inventory.PanelRect);
+            GD.Print($"[auto] stations: workbench window ok={stOpen && centred} (open {st?.IsOpen}, inventory {_hud.Inventory.IsOpen}, crafting window {craft.IsOpen}, centred {centred}: panel {sr0.Position.X:0},{sr0.Position.Y:0} {sr0.Size.X:0}×{sr0.Size.Y:0} on {screen0.X:0}×{screen0.Y:0})");
+
+            // Amount selector: Max, −1, ½, +10 (clamped), −5, +1.
+            st.SelectRecipe(benchRecipe.Id);
+            var steps = new List<string>();
+            foreach (var label in new[] { "Max", "−1", "½", "+10", "−5", "+1" })
+            {
+                st.PressAmount(label);
+                steps.Add($"{label}→{st.Amount}");
+            }
+            int max = st.MaxUnits;
+            int e1 = Math.Max(1, max - 1), e2 = StationCraftRules.Half(max), e3 = Math.Min(max, e2 + 10), e4 = Math.Max(1, e3 - 5), e5 = Math.Min(max, e4 + 1);
+            string expected = $"Max→{max} −1→{e1} ½→{e2} +10→{e3} −5→{e4} +1→{e5}";
+            bool amountOk = max >= 4 && string.Join(" ", steps) == expected;
+            GD.Print($"[auto] stations: amount selector ok={amountOk} (max {max}: {string.Join(" ", steps)}, expected {expected})");
+            for (int i = 0; i < 12 && st.Amount > 1; i++) st.PressAmount("−10");
+            st.PressAmount("+1"); // 2 units
+
+            var before = ItemCounts(inv);
+            bool enabled = st.CraftEnabled;
+            st.PressCraft();
+            await Frames(3);
+            var benchState = store.Get(bench.Id)?.Crafting;
+            bool moved = inv.Count("item.wood") == before.GetValueOrDefault("item.wood") - 2 && benchState?.Orders.Count == 1 && benchState.Orders[0].Count == 2;
+            GD.Print($"[auto] stations: workbench order ok={enabled && moved} (enabled {enabled}, wood {before.GetValueOrDefault("item.wood")} -> {inv.Count("item.wood")}, orders {benchState?.Orders.Count}, rows {st.OrderRowCount}, hand queue {_session.Crafting.Count})");
+
+            // Walk away: the window closes, the bench works on.
+            _world.TeleportPlayer(fx + 20, fz + 2);
+            await Wait(0.5);
+            bool closedAway = !st.IsOpen;
+            await WaitUntil(() => store.Get(bench.Id)?.Crafting?.Orders.Count == 0, benchRecipe.CraftSeconds * 2 + 5);
+            int benchOut = StationCraftRules.OutputCount(store.Get(bench.Id)?.Crafting, "item.planks");
+            _world.TeleportPlayer(fx, fz);
+            await Frames(3);
+            p.RaiseBuildingUsed(bench);
+            await Frames(3);
+            int planks0 = inv.Count("item.planks");
+            int outSlot = st.OutputSlotOf("item.planks");
+            if (outSlot >= 0) Click(st.OutputSlot(outSlot).GetGlobalRect().GetCenter());
+            await Frames(3);
+            bool benchOk = closedAway && benchOut == 8 && inv.Count("item.planks") == planks0 + 8 && st.OutputCount("item.planks") == 0;
+            GD.Print($"[auto] stations: workbench output ok={benchOk} (window closed away {closedAway}, made while away {benchOut} planks, click on output slot {outSlot}: inventory {planks0} -> {inv.Count("item.planks")}, left {st.OutputCount("item.planks")})");
+
+            // ---- campfire through its window, screenshot while it roasts
+            var fireRecipe = RecipeDatabase.Get("recipe.roasted_apple");
+            p.RaiseBuildingUsed(fire);
+            await Frames(3);
+            bool fireWindow = st.IsOpen && st.BuildingId == fire.Id;
+            st.SelectRecipe(fireRecipe.Id);
+            st.PressAmount("−10");
+            before = ItemCounts(inv);
+            enabled = st.CraftEnabled;
+            st.PressCraft();
+            await Wait(fireRecipe.CraftSeconds * 0.5);
+            double fireProgress = st.RunningProgress;
+            await Shot(dir, "stations");
+            await WaitUntil(() => st.OutputCount("item.roasted_apple") >= 1, fireRecipe.CraftSeconds + 5);
+            await Frames(2);
+            Click(st.OutputSlot(Math.Max(0, st.OutputSlotOf("item.roasted_apple"))).GetGlobalRect().GetCenter());
+            await Frames(3);
+            var after = ItemCounts(inv);
+            bool fireOk = fireWindow && enabled && Produced(fireRecipe, before, after) && after.GetValueOrDefault("item.apple") == before.GetValueOrDefault("item.apple") - 1;
+            GD.Print($"[auto] stations: campfire craft {fireRecipe.Id} ok={fireOk} (window {fireWindow}, enabled {enabled}, progress at half {fireProgress:0.00}, gained {Gained(before, after)})");
+
+            // Cancel gives the held ingredients back.
+            before = ItemCounts(inv);
+            st.PressAmount("Max");
+            int pick = st.Amount;
+            st.PressCraft();
+            await Frames(3);
+            bool held = inv.Count("item.apple") == before.GetValueOrDefault("item.apple") - pick;
+            st.PressCancel(-1);
+            await Frames(3);
+            bool back = inv.Count("item.apple") == before.GetValueOrDefault("item.apple") && (store.Get(fire.Id)?.Crafting?.Orders.Count ?? 0) == 0;
+            GD.Print($"[auto] stations: campfire cancel ok={held && back} ({pick} apples into the fire {held}, back after cancel {back})");
+
+            // ---- the C window only lists hand recipes; the rules refuse a station recipe there
+            st.Close();
             craft.Open();
             await Frames(2);
-            var benchRecipe = RecipeDatabase.Get("recipe.planks_workbench");
-            craft.SelectRecipe(benchRecipe.Id);
-            bool enabled = craft.CraftEnabled;
-            var before = ItemCounts(inv);
-            craft.SetAmount(1);
-            craft.PressCraft();
-            await Frames(2);
-            bool queued = _session.Crafting.Count == 1 && Math.Abs(_session.Crafting.Current.Duration - benchRecipe.CraftSeconds) < 1e-6;
-            await WaitUntil(() => _session.Crafting.Count == 0, benchRecipe.CraftSeconds + 5);
-            var after = ItemCounts(inv);
-            bool benchOk = enabled && queued && Produced(benchRecipe, before, after);
-            GD.Print($"[auto] stations: workbench craft {benchRecipe.Id} ok={benchOk} (enabled {enabled}, queued {queued}, {benchRecipe.CraftSeconds:0.0} s vs {RecipeDatabase.Get("recipe.planks")?.HandcraftSeconds:0.0} s by hand, gained {Gained(before, after)})");
-
-            // ---- campfire recipe, screenshot while it roasts
-            var fireRecipe = RecipeDatabase.Get("recipe.roasted_apple");
-            craft.SelectRecipe(fireRecipe.Id);
-            enabled = craft.CraftEnabled;
-            before = ItemCounts(inv);
-            craft.SetAmount(1);
-            craft.PressCraft();
-            await Wait(fireRecipe.CraftSeconds * 0.5);
-            await Shot(dir, "stations");
-            await WaitUntil(() => _session.Crafting.Count == 0, fireRecipe.CraftSeconds + 5);
-            after = ItemCounts(inv);
-            bool fireOk = enabled && Produced(fireRecipe, before, after) && after.GetValueOrDefault("item.apple") == before.GetValueOrDefault("item.apple") - 1;
-            GD.Print($"[auto] stations: campfire craft {fireRecipe.Id} ok={fireOk} (enabled {enabled}, gained {Gained(before, after)})");
-
-            // ---- far away: the window greys the recipe, the rules refuse a command sent anyway
-            _world.TeleportPlayer(fx + 20, fz + 2);
-            await Frames(3);
-            await Wait(0.35); // the window re-checks the stations every 0.25 s
-            craft.SelectRecipe(fireRecipe.Id);
-            bool greyed = !craft.CraftEnabled && craft.ReasonText.Contains("Lagerfeuer");
+            bool handOnly = !craft.HasRecipe(benchRecipe.Id) && !craft.HasRecipe(fireRecipe.Id) && craft.HasRecipe("recipe.planks");
             notices.Clear();
             _session.Actions.Send(new CraftCommand(fireRecipe.Id, 1));
             await Frames(2);
-            bool refused = _session.Crafting.Count == 0 && notices.Contains(StationRules.NeedText("campfire"));
-            GD.Print($"[auto] stations: far refused ok={greyed && refused} (window greyed {greyed} '{craft.ReasonText}', rules refused {refused}, notice '{notices.FirstOrDefault()}')");
-            _world.TeleportPlayer(fx, fz);
-            await Frames(3);
+            bool refused = _session.Crafting.Count == 0 && notices.Contains(GameAuthority.UseStationText(fireRecipe));
+            craft.SelectRecipe("recipe.planks");
+            bool handMax = craft.PressAmount("Max");
+            int handAmount = craft.Amount;
+            craft.PressAmount("½");
+            bool handOk = handMax && handAmount == craft.MaxFree && craft.Amount == StationCraftRules.Half(craft.MaxFree);
+            GD.Print($"[auto] stations: hand window ok={handOnly && refused && handOk} (hand recipes only {handOnly}, rules refused {refused} '{notices.FirstOrDefault()}', amount Max {handAmount}/{craft.MaxFree} then ½ {craft.Amount})");
             craft.Close();
+
+            // ---- station window and inventory at 1280×720
+            {
+                var win720 = GetWindow();
+                var size0 = win720.Size;
+                p.RaiseBuildingUsed(bench);
+                win720.Size = new Vector2I(1280, 720);
+                await Wait(0.45);
+                var screen = GetViewport().GetVisibleRect().Size;
+                var sr = st.PanelRect;
+                var ir = _hud.Inventory.PanelRect;
+                bool fits = st.IsOpen && sr.Position.X >= 0 && sr.Position.Y >= 0 && sr.End.Y <= screen.Y && sr.End.X <= screen.X && !sr.Intersects(ir);
+                await Shot(dir, "station_720p");
+                GD.Print($"[auto] stations: station window 720p ok={fits} (screen {screen.X:0}×{screen.Y:0}, station {sr.Position.X:0},{sr.Position.Y:0} {sr.Size.X:0}×{sr.Size.Y:0}, inventory from x {ir.Position.X:0})");
+                win720.Size = size0;
+                await Wait(0.3);
+                st.Close();
+                _hud.Inventory.Close();
+            }
 
             // ---- chest: opened like a click on it, real clicks both ways
             p.RaiseBuildingUsed(chest);
@@ -213,6 +302,7 @@ public partial class Main
             _session.Actions.EventReceived -= OnEvent;
             _hud.Storage.Close();
             _hud.Crafting.Close();
+            StationWindow.Find(_hud)?.Close();
             _hud.Inventory.Close();
             preview?.QueueFree();
             _world.Rig.ZoomTo(16f, 50f);
@@ -267,8 +357,8 @@ public partial class Main
 
     /// <summary>
     /// Multiplayer test step (tools/mp_test.ps1) of a client (roles "a" and "walk"), right after
-    /// MpBuilding: crafts one station recipe (uses a station nearby or places a campfire / workbench
-    /// first) and moves a stack into the player's own chest and part of it back, leaving the rest in
+    /// MpBuilding: orders planks at a workbench through its station window (uses a bench nearby or places
+    /// one first), waits for them in the bench's output and takes half of them (the rest stays for others) and moves a stack into the player's own chest and part of it back, leaving the rest in
     /// the chest for a later joiner. Prints "[mp] station craft: …" and "[mp] storage: …".
     /// </summary>
     async Task MpStations()
@@ -323,30 +413,80 @@ public partial class Main
                 }
                 GD.Print($"[mp] station placed: #{near.Id} {near.Def} at ({near.X}, {near.Z})");
             }
-            // Same recipe may be unaffordable after placing (the cost used the ingredients).
-            if (RecipeRules.MaxUnits(recipe, inv) < 1)
+            // Order at the bench through its own window: the wood moves into the bench, the planks
+            // appear in the bench's output (for everybody), then half of them are taken (right click).
+            int units = Math.Min(2, RecipeRules.MaxUnits(recipe, inv));
+            if (units < 1)
             {
                 GD.Print($"[mp] station craft: {recipe.Id} ok=False (ingredients used up by the placement, inv={InventoryText(inv.ToData())})");
                 return;
             }
-            var before = ItemCounts(inv);
-            _hud.Crafting.Open();
-            await Wait(0.3); // the window checks the stations every 0.25 s
-            _hud.Crafting.SelectRecipe(recipe.Id);
-            bool enabled = _hud.Crafting.CraftEnabled;
-            _hud.Crafting.SetAmount(1);
-            _hud.Crafting.PressCraft();
-            if (!enabled) _session.Actions.Send(new CraftCommand(recipe.Id, 1)); // window disagreed: let the rules decide
-            bool done = await WaitFor(() => !InGame || Produced(recipe, before, ItemCounts(inv)), recipe.CraftSeconds + 8);
-            _hud.Crafting.Close();
+            long benchId = near.Id;
+            var bc = StationRules.Center(near, benchDef);
+            if (StationRules.Distance(near, p.WorldX, p.WorldZ) > StationRules.Range - 1)
+            {
+                p.SetMoveTarget(bc.X, bc.Z + 1.8);
+                await WaitFor(() => !InGame || StationRules.Distance(_session.Buildings.Get(benchId) ?? near, p.WorldX, p.WorldZ) < 2.8, 10);
+                p.ClearTarget();
+                await Wait(0.3);
+            }
+            StationState State() => _session.Buildings.Get(benchId)?.Crafting;
+            int out0 = StationCraftRules.OutputCount(State(), "item.planks");
+            int wood0 = inv.Count("item.wood"), planks0 = inv.Count("item.planks");
+            OpenStation(benchId);
+            await Frames(3);
+            var st = StationWindow.Find(_hud);
+            bool windowOk = st != null && st.IsOpen && st.BuildingId == benchId;
+            st?.SelectRecipe(recipe.Id);
+            for (int i = 0; i < 12 && st != null && st.Amount > 1; i++) st.PressAmount("−10");
+            if (units == 2) st?.PressAmount("+1");
+            bool enabled = st != null && st.CraftEnabled && st.Amount == units;
+            if (enabled) st.PressCraft();
+            else _session.Actions.Send(new StationCraftCommand(benchId, recipe.Id, units)); // window disagreed: let the rules decide
+            bool moved = await WaitFor(() => !InGame || inv.Count("item.wood") <= wood0 - units, 5);
+            int made = recipe.Outputs[0].Count * units;
+            bool output = await WaitFor(() => !InGame || StationCraftRules.OutputCount(State(), "item.planks") >= out0 + made, recipe.CraftSeconds * units + 8);
             if (!InGame) return;
-            bool ok = done && Produced(recipe, before, ItemCounts(inv));
-            GD.Print(Inv($"[mp] station craft: {recipe.Id} ok={ok} (station #{near.Id} {near.Def}, window enabled {enabled}, gained {Gained(before, ItemCounts(inv))}{(notices.Count > 0 ? ", notices " + string.Join(" | ", notices) : "")})"));
+            int outNow = StationCraftRules.OutputCount(State(), "item.planks");
+            GD.Print($"[mp] station output: #{benchId} planks={outNow} (ordered {units}, wood {wood0} -> {inv.Count("item.wood")})");
+            int slot = State()?.Output?.Find(d => d.Item == "item.planks" && d.Count > 0)?.Slot ?? 0;
+            int expectTake = Math.Max(1, (State()?.Output?.Find(d => d.Slot == slot)?.Count ?? outNow) / 2);
+            if (st != null && st.IsOpen) st.TakeHalf(slot); // right click on the output slot
+            else _session.Actions.Send(new StationTakeCommand(benchId, slot, -1, expectTake));
+            bool took = await WaitFor(() => !InGame || inv.Count("item.planks") >= planks0 + expectTake, 5);
+            st?.Close();
+            _hud.Inventory.Close();
+            if (!InGame) return;
+            int left = StationCraftRules.OutputCount(State(), "item.planks");
+            bool ok = windowOk && moved && output && took && inv.Count("item.planks") == planks0 + expectTake && left == outNow - expectTake && left > 0;
+            GD.Print(Inv($"[mp] station craft: {recipe.Id} ok={ok} (station #{benchId} {near.Def}, window {windowOk} enabled {enabled}, {units} ordered, wood moved {moved}, output {out0} -> {outNow}, took {inv.Count("item.planks") - planks0}/{expectTake}, left in output {left}{(notices.Count > 0 ? ", notices " + string.Join(" | ", notices) : "")})"));
         }
         finally
         {
             _session.Actions.EventReceived -= OnEvent;
         }
+    }
+
+    readonly Dictionary<long, string> _mpStationSeen = new();
+
+    /// <summary>
+    /// Multiplayer test: logs the orders and output of every crafting station this game sees, from the
+    /// snapshot ("[mp] station= …") and live ("[mp] station~ …"), once per change of orders or output.
+    /// </summary>
+    void MpWatchStations()
+    {
+        void Log(Building b, string tag)
+        {
+            var s = b?.Crafting;
+            if (s == null || !StationCraftRules.IsCraftStation(BuildingDatabase.Get(b.Def))) return;
+            string text = $"orders={StationCraftRules.UnitsOrdered(s)} output={InventoryText(s.Output ?? new List<SlotData>())}";
+            if (_mpStationSeen.TryGetValue(b.Id, out var last) && last == text) return;
+            _mpStationSeen[b.Id] = text;
+            GD.Print($"[mp] station{tag} #{b.Id} {b.Def} {text}");
+        }
+        foreach (var b in _session.Buildings.All.OrderBy(b => b.Id)) Log(b, "=");
+        _session.Buildings.Changed += b => Log(b, "~");
+        _session.Buildings.Added += b => Log(b, "~");
     }
 
     /// <summary>
@@ -359,9 +499,9 @@ public partial class Main
         var inv = _session.Inventory;
         int Need(string item) => bench.Cost.Where(c => c.Item == item).Sum(c => c.Amount);
         int stoneNeed = Need("item.stone");
-        // Wood: sticks and planks by hand (2 per wood), one for the workbench recipe, a few for the chest test.
+        // Wood: sticks and planks by hand (2 per wood), two for the workbench order, a few for the chest test.
         int woodNeed = (Math.Max(0, Need("item.sticks") - inv.Count("item.sticks")) + 1) / 2
-            + (Math.Max(0, Need("item.planks") - inv.Count("item.planks")) + 1) / 2 + 1 + 3;
+            + (Math.Max(0, Need("item.planks") - inv.Count("item.planks")) + 1) / 2 + 2 + 3;
         if (inv.Count("item.wood") < woodNeed)
         {
             var tree = FindNode(p.WorldX, p.WorldZ, n => n.IsTree && !_session.Changes.IsDepleted(n.Id), 80);

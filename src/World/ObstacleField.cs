@@ -23,7 +23,7 @@ public sealed class ObstacleField
     readonly Dictionary<ResourceId, Circle?> _cache = new();
     readonly float[] _weights = new float[WorldGenerator.MaterialCount];
     readonly BuildingStore _buildings;
-    readonly List<Footprint> _boxes = new();
+    readonly List<(Footprint F, float Top)> _boxes = new();
     bool _boxesDirty = true;
 
     public ObstacleField(WorldGenerator gen, WorldChanges changes = null, BuildingStore buildings = null)
@@ -68,7 +68,25 @@ public sealed class ObstacleField
         }
     }
 
-    List<Footprint> Boxes()
+    /// <summary>
+    /// Height (m) of the figure's feet above the base of the buildings of its level (0.10): buildings
+    /// whose top is within <see cref="WalkRules.StepUp"/> of the feet do not block (walked over, jumped onto).
+    /// </summary>
+    public float FeetAbove { get; set; }
+
+    /// <summary>
+    /// Top (m above its base) of the highest building of this level under (x, z) that the feet pass
+    /// (see <see cref="FeetAbove"/>); 0 = none, the figure stands on the ground.
+    /// </summary>
+    public float TopAt(double x, double z)
+    {
+        float best = 0f;
+        foreach (var (f, top) in Boxes())
+            if (top > best && WalkRules.Passes(top, FeetAbove) && f.Contains(x, z)) best = top;
+        return best;
+    }
+
+    List<(Footprint F, float Top)> Boxes()
     {
         if (!_boxesDirty) return _boxes;
         _boxesDirty = false;
@@ -78,7 +96,7 @@ public sealed class ObstacleField
             {
                 var def = BuildingDatabase.Get(b.Def);
                 if (LevelRules.IsWalkable(def) || !LevelRules.SharesLevel((_level, _level), LevelRules.Occupied(def, b.Level))) continue;
-                _boxes.Add(b.GetFootprint(def));
+                _boxes.Add((b.GetFootprint(def), WalkRules.TopOf(def)));
             }
         return _boxes;
     }
@@ -87,8 +105,9 @@ public sealed class ObstacleField
     bool PushOutOfBuildings(ref double x, ref double z, float radius)
     {
         bool moved = false;
-        foreach (var f in Boxes())
+        foreach (var (f, top) in Boxes())
         {
+            if (WalkRules.Passes(top, FeetAbove)) continue;
             double d = f.DistanceTo(x, z);
             if (d >= radius) continue;
             if (d > 1e-6)
@@ -131,7 +150,8 @@ public sealed class ObstacleField
     public double Clearance(double x, double z)
     {
         double best = double.MaxValue;
-        foreach (var f in Boxes()) best = Math.Min(best, f.DistanceTo(x, z));
+        foreach (var (f, top) in Boxes())
+            if (!WalkRules.Passes(top, FeetAbove)) best = Math.Min(best, f.DistanceTo(x, z));
         foreach (var kind in new[] { ResourceKind.Tree, ResourceKind.Rock })
         {
             int grid = kind == ResourceKind.Tree ? DecorRules.TreeGrid : DecorRules.RockGrid;

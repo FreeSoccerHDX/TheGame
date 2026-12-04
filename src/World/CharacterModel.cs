@@ -43,7 +43,7 @@ public partial class CharacterModel : Node3D
     readonly Node3D[] _leg = new Node3D[2], _knee = new Node3D[2], _arm = new Node3D[2], _elbow = new Node3D[2];
     readonly Dictionary<Color, StandardMaterial3D> _materials = new();
     ShaderMaterial _xray;
-    float _phase, _time, _move, _run, _swim;
+    float _phase, _time, _move, _run, _swim, _air;
 
     // Player colour (Net.PlayerPalette): the tunic and its darker hem are tinted, the rest stays.
     int _colorIndex;
@@ -350,10 +350,13 @@ public partial class CharacterModel : Node3D
     /// <paramref name="workPhase"/>: -1 = not working, otherwise the phase 0..1 of a tool swing
     /// (the hit lands at <see cref="StrikePhase"/>).
     /// </summary>
-    public void Animate(float dt, float speed, bool swimming, bool backward, float workPhase = -1f)
+    public void Animate(float dt, float speed, bool swimming, bool backward, float workPhase = -1f, bool airborne = false)
     {
         if (_body == null) return;
         _time += dt;
+        // Jump pose weight (0.10): knees tucked, arms up; fades in fast and out a little slower.
+        _air = Mathf.Lerp(_air, airborne && !swimming ? 1f : 0f, 1f - Mathf.Exp(-dt * (airborne ? 14f : 10f)));
+        if (!airborne && _air < 0.002f) _air = 0f;
         float k = 1f - Mathf.Exp(-dt * 8f);
         _move = Mathf.Lerp(_move, Mathf.Clamp(speed / 1.2f, 0f, 1f), k);
         _run = Mathf.Lerp(_run, Mathf.Clamp((speed - 4.6f) / 2.4f, 0f, 1f), k);
@@ -419,6 +422,20 @@ public partial class CharacterModel : Node3D
                 knee = knee.Lerp(workKnee, w);
                 arm = arm.Lerp(workArm, w);
                 elbow = elbow.Lerp(workElbow, w);
+            }
+
+            if (_air > 0f)
+            {
+                // In the air: one knee up in front, the other leg trailing, arms raised to the sides.
+                var airLeg = new Vector3(i == 0 ? 0.55f : -0.15f, 0f, side * 0.06f);
+                var airKnee = new Vector3(i == 0 ? -1.0f : -0.55f, 0f, 0f);
+                var airArm = new Vector3(i == 0 ? 0.5f : -0.2f, 0f, side * 0.55f);
+                var airElbow = new Vector3(0.5f, 0f, 0f);
+                float a = _air * (1f - w);
+                leg = leg.Lerp(airLeg, a);
+                knee = knee.Lerp(airKnee, a);
+                arm = arm.Lerp(airArm, a);
+                elbow = elbow.Lerp(airElbow, a);
             }
 
             _leg[i].Rotation = leg;

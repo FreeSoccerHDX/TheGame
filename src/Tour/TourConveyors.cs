@@ -22,7 +22,7 @@ public partial class Main
         var p = _world.Player;
         var menu = _hud.Build;
         int px = (int)Math.Floor(p.WorldX), pz = (int)Math.Floor(p.WorldZ);
-        // Fresh selection: the menu may still hold a level from an earlier step (cellar chest on −1).
+        // Fresh selection (the menu may still hold an earlier building).
         menu.Open();
         menu.Select(defs[0].Id);
         (int X, int Z)? start = null;

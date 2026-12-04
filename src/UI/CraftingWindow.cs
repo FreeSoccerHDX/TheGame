@@ -9,11 +9,9 @@ using ModularSandbox.World;
 namespace ModularSandbox.UI;
 
 /// <summary>
-/// Crafting window (roadmap stages 18 and 21), toggled with "toggle_crafting" (C) or opened by using a
-/// station: recipe list on top (recipes by hand first, then one group per station – "Werkbank",
-/// "Lagerfeuer" – greyed with a hint while no such station is within StationRules.Range of the
-/// local player, checked against session.Buildings),
-/// details of the selected recipe (ingredients with free/needed counts, duration, amount,
+/// Hand crafting window (roadmap stage 18), toggled with "toggle_crafting" (C): recipe list on top
+/// (recipes made by hand only; station recipes are ordered in the station's own window, StationWindow),
+/// details of the selected recipe (ingredients with free/needed counts, duration, amount selector,
 /// "Herstellen") and the crafting queue with the progress of the running unit and cancel
 /// buttons. Sends CraftCommand / CancelCraftCommand through session.Actions; shows
 /// session.Crafting (the authority's queue on a host, the mirror's on a client) and refreshes
@@ -43,8 +41,8 @@ public partial class CraftingWindow : Control
     readonly Label _detailName;
     readonly Label _detailInfo;
     readonly VBoxContainer _ingredients;
-    readonly Button _minus, _plus, _one, _five, _max;
-    readonly Label _countLabel;
+    readonly AmountSelector _amount;
+    readonly Label _total;
     readonly Button _craft;
     readonly Label _reason;
     readonly HBoxContainer _detailHead;
@@ -60,13 +58,6 @@ public partial class CraftingWindow : Control
 
     readonly List<CraftingRecipeRow> _rows = new();
     readonly List<CraftingQueueRow> _queueRows = new();
-    /// <summary>Group headers of the station recipes: station → status label.</summary>
-    readonly Dictionary<string, Label> _stationHeaders = new();
-    readonly List<Control> _headerControls = new();
-    /// <summary>Stations near the local player at the last check (station ids).</summary>
-    readonly HashSet<string> _nearStations = new();
-    double _stationCheck;
-    BuildingStore _buildings;
 
     WorldSession _session;
     Inventory _inventory;
@@ -109,7 +100,7 @@ public partial class CraftingWindow : Control
         var header = CraftingStyle.Quiet(UiTheme.HBox(10));
         col.AddChild(header);
         header.AddChild(CraftingStyle.Text("Herstellen", 24, UiTheme.Text, bold: true));
-        _subtitle = CraftingStyle.Text("von Hand · ohne Werkbank", 14, UiTheme.TextDim);
+        _subtitle = CraftingStyle.Text("von Hand", 14, UiTheme.TextDim);
         _subtitle.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         _subtitle.ClipText = true; // station names must not widen the panel
         _subtitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -171,29 +162,14 @@ public partial class CraftingWindow : Control
         _ingredients = CraftingStyle.Quiet(UiTheme.VBox(4));
         dcol.AddChild(_ingredients);
 
-        // Amount and "Herstellen".
+        // Amount selector, then "Herstellen".
+        _amount = new AmountSelector { Name = "Amount" };
+        _amount.Changed += SetCount;
+        dcol.AddChild(_amount);
         var amount = CraftingStyle.Quiet(UiTheme.HBox(6));
         dcol.AddChild(amount);
-        amount.AddChild(CraftingStyle.Text("Menge", 14, UiTheme.TextDim));
-        _minus = CraftingStyle.SmallButton("−", 30);
-        _minus.Pressed += () => SetCount(_count - 1);
-        amount.AddChild(_minus);
-        _countLabel = CraftingStyle.Text("1", 17, UiTheme.Text, bold: true);
-        _countLabel.CustomMinimumSize = new Vector2(32, 0);
-        _countLabel.HorizontalAlignment = HorizontalAlignment.Center;
-        amount.AddChild(_countLabel);
-        _plus = CraftingStyle.SmallButton("+", 30);
-        _plus.Pressed += () => SetCount(_count + 1);
-        amount.AddChild(_plus);
-        _one = CraftingStyle.SmallButton("1", 34);
-        _one.Pressed += () => SetCount(1);
-        amount.AddChild(_one);
-        _five = CraftingStyle.SmallButton("5", 34);
-        _five.Pressed += () => SetCount(5);
-        amount.AddChild(_five);
-        _max = CraftingStyle.SmallButton("Max", 48);
-        _max.Pressed += () => SetCount(Math.Max(1, _maxFree));
-        amount.AddChild(_max);
+        _total = CraftingStyle.Text("", 14, UiTheme.TextDim);
+        amount.AddChild(_total);
         amount.AddChild(CraftingStyle.Quiet(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill }));
 
         _craft = UiTheme.Button("Herstellen", 128, 36, 17);
@@ -255,7 +231,6 @@ public partial class CraftingWindow : Control
         _inventory = session?.Inventory;
         _queue = session?.Crafting;
         _actions = session?.Actions;
-        _buildings = session?.Buildings;
         _lastJobs = _queue?.ToList() ?? new List<CraftJob>();
         _gainFrame = ulong.MaxValue;
         Subscribe();
@@ -269,9 +244,8 @@ public partial class CraftingWindow : Control
         Visible = true;
         // Session parts may have been replaced after Bind (e.g. the client's mirror objects).
         if (_session != null && (!ReferenceEquals(_session.Crafting, _queue) || !ReferenceEquals(_session.Actions, _actions)
-            || !ReferenceEquals(_session.Inventory, _inventory) || !ReferenceEquals(_session.Buildings, _buildings))) Bind(_session);
-        if (_rows.Count != RecipeDatabase.All.Count) BuildRecipeRows();
-        UpdateNearStations();
+            || !ReferenceEquals(_session.Inventory, _inventory))) Bind(_session);
+        if (_rows.Count != HandRecipes().Count) BuildRecipeRows();
         string key = InputSetup.DescribeAction("toggle_crafting", 0, shortForm: true);
         _keyHint.Text = string.IsNullOrEmpty(key) ? "Esc schließen" : $"{key} oder Esc schließen";
         _dirty = _queueDirty = _layoutDirty = true;
@@ -323,12 +297,6 @@ public partial class CraftingWindow : Control
             _layoutDirty = true;
             ScrollToSelected();
         }
-        _stationCheck -= delta;
-        if (_stationCheck <= 0)
-        {
-            _stationCheck = 0.25;
-            if (UpdateNearStations()) _dirty = true;
-        }
         if (_dirty || _queueDirty) Refresh();
         else if (_layoutDirty) FitLayout();
         if (_scrollPending > 0 && --_scrollPending == 0) ApplyScrollToSelected();
@@ -343,11 +311,6 @@ public partial class CraftingWindow : Control
         if (_inventory != null) _inventory.Changed += OnInventoryChanged;
         if (_queue != null) _queue.Changed += OnQueueChanged;
         if (_actions != null) _actions.EventReceived += OnEvent;
-        if (_buildings != null)
-        {
-            _buildings.Added += OnBuildingsChanged;
-            _buildings.Removed += OnBuildingsChanged;
-        }
         _subscribed = true;
     }
 
@@ -357,37 +320,10 @@ public partial class CraftingWindow : Control
         if (_inventory != null) _inventory.Changed -= OnInventoryChanged;
         if (_queue != null) _queue.Changed -= OnQueueChanged;
         if (_actions != null) _actions.EventReceived -= OnEvent;
-        if (_buildings != null)
-        {
-            _buildings.Added -= OnBuildingsChanged;
-            _buildings.Removed -= OnBuildingsChanged;
-        }
         _subscribed = false;
     }
 
     void OnInventoryChanged() => _dirty = true;
-
-    void OnBuildingsChanged(Building b) => _stationCheck = 0;
-
-    /// <summary>Recomputes which stations are near the local player; true if that changed.</summary>
-    bool UpdateNearStations()
-    {
-        var near = new HashSet<string>();
-        if (_buildings != null && IsInsideTree() && GetTree().GetFirstNodeInGroup(PlayerCharacter.LocalGroup) is PlayerCharacter p)
-        {
-            foreach (var b in _buildings.All)
-            {
-                var def = BuildingDatabase.Get(b.Def);
-                if (!string.IsNullOrEmpty(def?.Station) && StationRules.Distance(b, p.WorldX, p.WorldZ) <= StationRules.Range) near.Add(def.Station);
-            }
-        }
-        if (near.SetEquals(_nearStations)) return false;
-        _nearStations.Clear();
-        _nearStations.UnionWith(near);
-        return true;
-    }
-
-    bool StationNear(RecipeDef recipe) => recipe == null || !recipe.NeedsStation || _nearStations.Contains(recipe.Station);
 
     void OnQueueChanged()
     {
@@ -459,8 +395,7 @@ public partial class CraftingWindow : Control
         float view = _listScroll.Size.Y;
         if (index < 0 || view <= 0) return;
         float top = _rows[index].Position.Y;
-        // Keep the group header above the first row of a group visible as well.
-        if (index == 0 || _rows[index - 1].Recipe.Station != _rows[index].Recipe.Station) top = Mathf.Max(0, top - 30);
+        if (index == 0) top = 0;
         float bottom = _rows[index].Position.Y + CraftingRecipeRow.Height;
         int scroll = _listScroll.ScrollVertical;
         if (top < scroll) _listScroll.ScrollVertical = (int)top;
@@ -469,7 +404,7 @@ public partial class CraftingWindow : Control
 
     void SetCount(int count)
     {
-        int max = _maxFree >= 1 ? _maxFree : RecipeRules.MaxUnitsPerJob;
+        int max = _maxFree >= 1 ? _maxFree : 1;
         _count = Math.Clamp(count, 1, Math.Max(1, max));
         _dirty = true;
         Refresh();
@@ -502,31 +437,8 @@ public partial class CraftingWindow : Control
             row.QueueFree();
         }
         _rows.Clear();
-        foreach (var header in _headerControls)
+        foreach (var recipe in HandRecipes())
         {
-            _list.RemoveChild(header);
-            header.QueueFree();
-        }
-        _headerControls.Clear();
-        _stationHeaders.Clear();
-        // Recipes by hand first (file order), then one group per station (in order of first appearance).
-        var ordered = new List<RecipeDef>();
-        foreach (var recipe in RecipeDatabase.All)
-            if (!recipe.NeedsStation && recipe.Handcraft) ordered.Add(recipe);
-        var stations = new List<string>();
-        foreach (var recipe in RecipeDatabase.All)
-            if (recipe.NeedsStation && !stations.Contains(recipe.Station)) stations.Add(recipe.Station);
-        foreach (var station in stations)
-            foreach (var recipe in RecipeDatabase.All)
-                if (recipe.Station == station) ordered.Add(recipe);
-        string group = null;
-        foreach (var recipe in ordered)
-        {
-            if (recipe.NeedsStation && recipe.Station != group)
-            {
-                group = recipe.Station;
-                AddStationHeader(group);
-            }
             var row = new CraftingRecipeRow(recipe) { Name = recipe.Id };
             var r = recipe;
             row.Pressed += () =>
@@ -539,23 +451,17 @@ public partial class CraftingWindow : Control
             _rows.Add(row);
             _list.AddChild(row);
         }
-        if (SelectedRecipe == null && _rows.Count > 0) _selected = _rows[0].Recipe.Id;
+        if ((SelectedRecipe == null || !_rows.Exists(r => r.Recipe.Id == _selected)) && _rows.Count > 0) _selected = _rows[0].Recipe.Id;
         _layoutDirty = true;
     }
 
-    void AddStationHeader(string station)
+    /// <summary>Recipes made by hand (file order); station recipes belong to the station windows.</summary>
+    static List<RecipeDef> HandRecipes()
     {
-        var h = CraftingStyle.Quiet(UiTheme.HBox(8));
-        h.CustomMinimumSize = new Vector2(0, 26);
-        var title = CraftingStyle.Text(StationRules.Name(station), 15, UiTheme.AccentHover, bold: true);
-        h.AddChild(title);
-        var status = CraftingStyle.Text("", 13, UiTheme.TextDim);
-        status.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        status.HorizontalAlignment = HorizontalAlignment.Right;
-        h.AddChild(status);
-        _stationHeaders[station] = status;
-        _headerControls.Add(h);
-        _list.AddChild(h);
+        var list = new List<RecipeDef>();
+        foreach (var recipe in RecipeDatabase.All)
+            if (!recipe.NeedsStation && recipe.Handcraft) list.Add(recipe);
+        return list;
     }
 
     void Refresh()
@@ -563,7 +469,7 @@ public partial class CraftingWindow : Control
         bool queueChanged = _queueDirty;
         _dirty = false;
         _queueDirty = false;
-        if (_rows.Count == 0 && RecipeDatabase.All.Count > 0) BuildRecipeRows();
+        if (_rows.Count == 0 && HandRecipes().Count > 0) BuildRecipeRows();
         var jobs = _queue?.Jobs ?? (IReadOnlyList<CraftJob>)Array.Empty<CraftJob>();
         var free = RecipeRules.FreeAfterQueue(_inventory, jobs);
         var have = RecipeRules.Counts(_inventory);
@@ -573,19 +479,9 @@ public partial class CraftingWindow : Control
         _listScroll.Visible = _rows.Count > 0;
         foreach (var row in _rows)
         {
-            row.SetAvailable(RecipeRules.MaxUnits(row.Recipe, free), StationNear(row.Recipe));
+            row.SetAvailable(RecipeRules.MaxUnits(row.Recipe, free));
             row.Selected = row.Recipe.Id == _selected;
         }
-        foreach (var (station, status) in _stationHeaders)
-        {
-            bool near = _nearStations.Contains(station);
-            status.Text = near ? "in der Nähe" : $"{(station == "campfire" ? "kein" : "keine")} {StationRules.Name(station)} in der Nähe";
-            status.AddThemeColorOverride("font_color", near ? UiTheme.Positive : UiTheme.TextDim);
-        }
-        var nearNames = new List<string>();
-        foreach (var station in _stationHeaders.Keys)
-            if (_nearStations.Contains(station)) nearNames.Add(StationRules.Name(station));
-        _subtitle.Text = nearNames.Count > 0 ? (nearNames.Count == 1 ? $"von Hand · {nearNames[0]}" : "von Hand · an Stationen") : "von Hand · ohne Werkbank";
 
         RefreshDetail(free, have, jobs);
         if (queueChanged) RebuildQueue(jobs);
@@ -612,12 +508,14 @@ public partial class CraftingWindow : Control
         var outputs = new List<string>();
         foreach (var o in recipe.Outputs) outputs.Add($"{o.Count} {ItemDatabase.NameOf(o.Item)}");
         _detailName.Text = recipe.DisplayName;
-        string where = recipe.NeedsStation ? $" · {StationRules.Name(recipe.Station)}" : "";
-        _detailInfo.Text = $"Ergibt {string.Join(", ", outputs)} · {CraftingStyle.Seconds(recipe.CraftSeconds)} je Stück{where}";
+        _detailInfo.Text = $"Ergibt {string.Join(", ", outputs)} · {CraftingStyle.Seconds(recipe.CraftSeconds)} je Stück";
 
         _maxFree = RecipeRules.MaxUnits(recipe, free);
         if (_maxFree >= 1) _count = Math.Clamp(_count, 1, _maxFree);
-        _countLabel.Text = _count.ToString();
+        _amount.SetEnabled(true);
+        _amount.SetMax(_maxFree);
+        _amount.SetValue(_count);
+        _total.Text = $"{_count} Stück · {CraftingStyle.Seconds(_count * recipe.CraftSeconds)}";
 
         foreach (var input in recipe.Inputs)
         {
@@ -643,7 +541,7 @@ public partial class CraftingWindow : Control
 
         bool merges = jobs.Count > 0 && jobs[^1].RecipeId == recipe.Id && jobs[^1].Count < RecipeRules.MaxUnitsPerJob;
         if (_actions == null) SetCraftState(false, "");
-        else if (!StationNear(recipe)) SetCraftState(false, $"{StationRules.NeedText(recipe.Station)}.");
+        else if (recipe.NeedsStation || !recipe.Handcraft) SetCraftState(false, recipe.NeedsStation ? $"{GameAuthority.UseStationText(recipe)}." : "Nicht von Hand herstellbar.");
         else if (_maxFree < 1)
         {
             bool reserved = RecipeRules.MaxUnits(recipe, have) >= 1;
@@ -654,13 +552,6 @@ public partial class CraftingWindow : Control
         else if (jobs.Count >= RecipeRules.MaxJobs && !merges)
             SetCraftState(false, $"Warteschlange voll (höchstens {RecipeRules.MaxJobs} Aufträge).");
         else SetCraftState(true, "");
-
-        _minus.Disabled = _count <= 1;
-        _plus.Disabled = _maxFree < 1 || _count >= _maxFree;
-        _one.Disabled = _maxFree < 1;
-        _five.Disabled = _maxFree < 5;
-        _max.Disabled = _maxFree < 1;
-        _max.Text = _maxFree > 1 ? $"Max {_maxFree}" : "Max";
     }
 
     void SetCraftState(bool enabled, string reason)
@@ -668,7 +559,7 @@ public partial class CraftingWindow : Control
         _craft.Disabled = !enabled;
         _reason.Text = reason ?? "";
         _reason.Visible = _reason.Text != "";
-        if (!enabled) _minus.Disabled = _plus.Disabled = _one.Disabled = _five.Disabled = _max.Disabled = true;
+        if (!enabled) _amount.SetEnabled(false);
     }
 
     void RebuildQueue(IReadOnlyList<CraftJob> jobs)
@@ -775,6 +666,18 @@ public partial class CraftingWindow : Control
 
     /// <summary>Sets the amount as the count buttons do.</summary>
     internal void SetAmount(int count) => SetCount(count);
+
+    /// <summary>Presses a button of the amount selector ("−10", "+5", "½", "Max", …); false if disabled.</summary>
+    internal bool PressAmount(string label)
+    {
+        Refresh();
+        return _amount.Press(label);
+    }
+
+    internal int Amount => _count;
+
+    /// <summary>True if the list shows a row for the recipe.</summary>
+    internal bool HasRecipe(string recipeId) => _rows.Exists(r => r.Recipe.Id == recipeId);
 
     /// <summary>Presses "Herstellen" (does nothing while it is disabled).</summary>
     internal void PressCraft()

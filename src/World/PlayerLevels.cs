@@ -84,6 +84,11 @@ public partial class PlayerCharacter
         }
         _surface = s.Height;
         Swimming = false;
+        if (Airborne)
+        {
+            Elevation = AirStep(_surface, dt); // a jump on a platform or stairs (PlayerJump.cs)
+            return true;
+        }
         _yOffset *= Mathf.Exp(-dt * 6f);
         Elevation = _surface + _yOffset;
         return true;

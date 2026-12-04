@@ -6,7 +6,9 @@ namespace ModularSandbox.UI;
 /// <summary>One building of the build menu: icon, name and cost (missing items in red); a click chooses it.</summary>
 public partial class BuildCard : Button
 {
-    const float Width = 148, Height = 68, IconSize = 40;
+    const float Width = 148, Height = 80, IconSize = 40;
+    /// <summary>Width of a card (the menu sizes the card row with it).</summary>
+    public const float CardWidth = Width;
 
     readonly VBoxContainer _cost;
     bool _active;
@@ -88,6 +90,23 @@ public partial class BuildCard : Button
         b.AddThemeColorOverride("font_color", UiTheme.Text);
         ApplyStyle(b, false);
         return b;
+    }
+
+    /// <summary>A category tab of the menu (same look as a card, smaller).</summary>
+    public static Button Tab(string title)
+    {
+        var b = new Button { Text = title, Name = "Tab_" + title, FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(84, 28) };
+        b.AddThemeFontSizeOverride("font_size", 14);
+        b.AddThemeColorOverride("font_color", UiTheme.TextDim);
+        b.AddThemeColorOverride("font_hover_color", UiTheme.Text);
+        ApplyStyle(b, false);
+        return b;
+    }
+
+    public static void SetTabActive(Button b, bool active)
+    {
+        ApplyStyle(b, active);
+        b.AddThemeColorOverride("font_color", active ? UiTheme.Text : UiTheme.TextDim);
     }
 
     public static void SetToggleActive(Button b, bool active)

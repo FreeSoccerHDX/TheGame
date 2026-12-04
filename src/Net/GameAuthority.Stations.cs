@@ -20,15 +20,13 @@ public sealed partial class GameAuthority
     /// <summary>StorageTransferCommand; false = not handled.</summary>
     bool HandleStations(int netId, Player p, GameCommand command)
     {
-        if (command is not StorageTransferCommand c) return false;
+        if (command is not StorageTransferCommand c) return HandleStationCrafting(netId, p, command);
         TransferStorage(netId, p, c);
         return true;
     }
 
-    /// <summary>Per-frame station state: nothing yet (the campfire burns without fuel).</summary>
-    void TickStations(double dt)
-    {
-    }
+    /// <summary>Per-frame station state: the order queues of the crafting stations (GameAuthority.StationCrafting.cs).</summary>
+    void TickStations(double dt) => TickStationCrafting(dt);
 
     void TransferStorage(int netId, Player p, StorageTransferCommand c)
     {

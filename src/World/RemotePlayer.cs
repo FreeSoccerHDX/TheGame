@@ -183,7 +183,7 @@ public partial class RemotePlayer : Node3D
             _tool = _pose.Tool;
             _model.SetTool(_tool);
         }
-        _model.Animate(dt, _pose.Speed, _pose.Swimming, backward, _pose.WorkPhase);
+        _model.Animate(dt, _pose.Speed, _pose.Swimming, backward, _pose.WorkPhase, _pose.Airborne);
         UpdateTag();
     }
 

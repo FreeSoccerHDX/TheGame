@@ -7,7 +7,7 @@ using ModularSandbox.Net;
 
 namespace ModularSandbox.CoreTests;
 
-/// <summary>Levels −1 / 0 / +1 (stage 11): data, placement per level, stairs, walking surfaces, save and sync.</summary>
+/// <summary>Levels 0 / +1 (stage 11): data, placement per level, stairs, walking surfaces, save and sync.</summary>
 public static class LevelTests
 {
     const int Me = NetConst.HostNetId;
@@ -20,6 +20,8 @@ public static class LevelTests
         add("levels: overlap counts per level (chest above chest)", OverlapPerLevel);
         add("levels: stairs need a landing; walking up the stairs reaches the platform, edges block", StairsConnectivity);
         add("levels: save/load keeps Level, old files without it load as 0, net messages carry it", SaveAndSync);
+        add("levels: old saves with a cellar load (entrance dropped, level −1 comes up to 0)", OldCellarSave);
+        add("build menu: every building has a category tab", Categories);
     }
 
     static float Ground(double x, double z) => x >= 100 ? -2f : 2f;
@@ -67,9 +69,10 @@ public static class LevelTests
         Assert.Equal(LevelRules.RoleConnector, stairs.Role, "stairs role");
         Assert.Equal(1, stairs.ConnectsTo, "stairs lead to +1");
         Assert.True(BuildingDatabase.Get(Chest).Levels == null, "chest on every level");
-        Assert.Equal((-1, 1), (LevelRules.Min, LevelRules.Max), "range from data");
+        Assert.Equal((0, 1), (LevelRules.Min, LevelRules.Max), "range from data (no cellar level)");
+        Assert.True(BuildingDatabase.Get("building.cellar") == null, "cellar removed");
         Assert.Near(2.6, LevelRules.Height, 1e-6, "level height from data");
-        Assert.True(LevelRules.AllowedLevels(BuildingDatabase.Get(Chest)).SequenceEqual(new[] { -1, 0, 1 }), "chest levels");
+        Assert.True(LevelRules.AllowedLevels(BuildingDatabase.Get(Chest)).SequenceEqual(new[] { 0, 1 }), "chest levels");
         Assert.Equal(1, LevelRules.DefaultLevel(platform, 0), "platform default level");
         Assert.Equal(1, LevelRules.DefaultLevel(BuildingDatabase.Get(Chest), 1), "chest follows the player's level");
         try
@@ -79,7 +82,7 @@ public static class LevelTests
             Assert.Near(3, LevelRules.Height, 1e-6, "custom height");
             Assert.True(BuildingDatabase.Get("building.x").Role == null && BuildingDatabase.Warnings.Any(w => w.Contains("tower")), "unknown role warned and dropped");
             BuildingDatabase.LoadFromJson("""{"buildings": []}""");
-            Assert.Equal((-1, 1), (LevelRules.Min, LevelRules.Max), "defaults without levels");
+            Assert.Equal((0, 1), (LevelRules.Min, LevelRules.Max), "defaults without levels");
         }
         finally
         {
@@ -101,7 +104,7 @@ public static class LevelTests
         Assert.True(Place(a, "building.workbench", 13, 10, 1, 1) == null && notices.Last() == BuildRules.TextNoRoom, "bench overlapping the chest refused");
         Assert.True(Place(a, "building.workbench", 13, 10, 1) == null && notices.Last() == LevelRules.TextNoSupport, "bench half off the platform refused");
         Assert.True(Place(a, Chest, 12, 10, 2) == null && notices.Last() == LevelRules.TextNoLevel, "level +2 outside the range");
-        Assert.True(Place(a, Chest, 12, 10, -1) == null && notices.Last() == LevelRules.TextNoCellar, "no cellar yet on −1");
+        Assert.True(Place(a, Chest, 12, 10, -1) == null && notices.Last() == LevelRules.TextNoLevel, "level −1 does not exist");
         // Over water: a chest on a platform needs no ground check, but the platform itself does.
         Assert.Equal(BuildRules.TextWater, GameAuthority.PlacementProblem(BuildingDatabase.Get(Platform), 110, 10, 0, Ground, null, null, a.Buildings, null, 1), "platform over water");
     }
@@ -200,5 +203,33 @@ public static class LevelTests
         var ev = new BuildingUpsertEvent(back.Get(2).Clone(), 1);
         string json = System.Text.Json.JsonSerializer.Serialize<GameEvent>(ev, GameJson.Read);
         Assert.True(json.Contains("\"level\":1", StringComparison.OrdinalIgnoreCase), "upsert event carries the level: " + json);
+    }
+
+    static void OldCellarSave()
+    {
+        BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));
+        string folder = Program.NewTempFolder("levels_cellar");
+        File.WriteAllText(Path.Combine(folder, BuildingStore.FileName), """
+            {"version": 1, "nextId": 4, "buildings": [
+              {"id": 1, "def": "building.cellar", "x": 12, "z": 10, "rotation": 0, "level": 0},
+              {"id": 2, "def": "building.chest", "x": 11, "z": 8, "rotation": 0, "level": -1, "storage": [{"slot": 0, "item": "item.stone", "count": 5}]},
+              {"id": 3, "def": "building.workbench", "x": 20, "z": 20, "rotation": 0, "level": 0}]}
+            """);
+        var store = new BuildingStore();
+        store.Load(folder);
+        Assert.True(store.LastError == null, "loads: " + store.LastError);
+        Assert.True(store.Get(1) == null, "cellar entrance dropped");
+        var chest = store.Get(2);
+        Assert.True(chest != null && chest.Level == 0 && chest.Storage?.Sum(s => s.Count) == 5, "cellar chest on level 0 with its contents");
+        Assert.True(store.Get(3) is { Level: 0 }, "other buildings unchanged");
+    }
+
+    static void Categories()
+    {
+        BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));
+        var missing = BuildingDatabase.All.Where(d => string.IsNullOrWhiteSpace(d.Category)).Select(d => d.Id).ToList();
+        Assert.True(missing.Count == 0, "buildings without category: " + string.Join(", ", missing));
+        var tabs = BuildingDatabase.All.GroupBy(d => d.Category).ToDictionary(g => g.Key, g => g.Count());
+        Assert.True(tabs.Count >= 5 && tabs.Values.All(n => n <= 8), "5+ tabs with at most 8 cards each (one row): " + string.Join(", ", tabs.Select(t => $"{t.Key} {t.Value}")));
     }
 }
