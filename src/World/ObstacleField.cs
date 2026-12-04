@@ -8,7 +8,9 @@ namespace ModularSandbox.World;
 /// Round obstacles (tree trunks, larger rocks) around a position, evaluated from the same
 /// deterministic rules that place the decoration. Results are cached per grid cell.
 /// With world changes attached, mined rocks shrink and used-up rocks no longer block; a
-/// felled tree keeps blocking with its stump. Main thread only.
+/// felled tree keeps blocking with its stump. With a building store attached, every placed
+/// building blocks with its footprint rectangle (kept up to date through the store's events).
+/// Main thread only.
 /// </summary>
 public sealed class ObstacleField
 {
@@ -20,12 +22,73 @@ public sealed class ObstacleField
     readonly WorldChanges _changes;
     readonly Dictionary<ResourceId, Circle?> _cache = new();
     readonly float[] _weights = new float[WorldGenerator.MaterialCount];
+    readonly BuildingStore _buildings;
+    readonly List<Footprint> _boxes = new();
+    bool _boxesDirty = true;
 
-    public ObstacleField(WorldGenerator gen, WorldChanges changes = null)
+    public ObstacleField(WorldGenerator gen, WorldChanges changes = null, BuildingStore buildings = null)
     {
         _gen = gen;
         _changes = changes;
         if (_changes != null) _changes.Changed += id => _cache.Remove(id);
+        _buildings = buildings;
+        if (_buildings != null)
+        {
+            _buildings.Added += MarkBoxes;
+            _buildings.Removed += MarkBoxes;
+            _buildings.Changed += MarkBoxes;
+        }
+    }
+
+    /// <summary>Stops following the building store (the field is no longer used).</summary>
+    public void Detach()
+    {
+        if (_buildings == null) return;
+        _buildings.Added -= MarkBoxes;
+        _buildings.Removed -= MarkBoxes;
+        _buildings.Changed -= MarkBoxes;
+    }
+
+    void MarkBoxes(Building _) => _boxesDirty = true;
+
+    List<Footprint> Boxes()
+    {
+        if (!_boxesDirty) return _boxes;
+        _boxesDirty = false;
+        _boxes.Clear();
+        if (_buildings != null)
+            foreach (var b in _buildings.All) _boxes.Add(b.GetFootprint());
+        return _boxes;
+    }
+
+    /// <summary>Pushes the circle out of building rectangles it overlaps.</summary>
+    bool PushOutOfBuildings(ref double x, ref double z, float radius)
+    {
+        bool moved = false;
+        foreach (var f in Boxes())
+        {
+            double d = f.DistanceTo(x, z);
+            if (d >= radius) continue;
+            if (d > 1e-6)
+            {
+                // Outside the rectangle but closer than the radius: push away from the closest point.
+                double cx = Math.Clamp(x, f.X0, f.X1), cz = Math.Clamp(z, f.Z0, f.Z1);
+                x = cx + (x - cx) / d * radius;
+                z = cz + (z - cz) / d * radius;
+            }
+            else
+            {
+                // Inside: leave through the nearest edge.
+                double l = x - f.X0, r = f.X1 - x, t = z - f.Z0, b = f.Z1 - z;
+                double m = Math.Min(Math.Min(l, r), Math.Min(t, b));
+                if (m == l) x = f.X0 - radius;
+                else if (m == r) x = f.X1 + radius;
+                else if (m == t) z = f.Z0 - radius;
+                else z = f.Z1 + radius;
+            }
+            moved = true;
+        }
+        return moved;
     }
 
     /// <summary>Pushes a circle of <paramref name="radius"/> at (x, z) out of all nearby obstacles.</summary>
@@ -36,6 +99,7 @@ public sealed class ObstacleField
             bool moved = false;
             moved |= PushOut(ref x, ref z, radius, ResourceKind.Tree);
             moved |= PushOut(ref x, ref z, radius, ResourceKind.Rock);
+            moved |= PushOutOfBuildings(ref x, ref z, radius);
             if (!moved) break;
         }
         return (x, z);
@@ -45,6 +109,7 @@ public sealed class ObstacleField
     public double Clearance(double x, double z)
     {
         double best = double.MaxValue;
+        foreach (var f in Boxes()) best = Math.Min(best, f.DistanceTo(x, z));
         foreach (var kind in new[] { ResourceKind.Tree, ResourceKind.Rock })
         {
             int grid = kind == ResourceKind.Tree ? DecorRules.TreeGrid : DecorRules.RockGrid;

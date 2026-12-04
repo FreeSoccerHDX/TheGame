@@ -1,0 +1,455 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using ModularSandbox.Core;
+using ModularSandbox.Game;
+using ModularSandbox.Net;
+using ModularSandbox.World;
+
+namespace ModularSandbox.UI;
+
+/// <summary>
+/// Storage window of a chest (roadmap stage 22), shown left of the inventory window (Main opens
+/// both when the player uses a chest). Shows the building's Storage from session.Buildings and
+/// refreshes on its Changed event; closes when the building is removed, when the player walks
+/// farther than GameAuthority.StationRange + 1 m away or when the inventory window closes.
+/// Moving items sends StorageTransferCommand through session.Actions:
+/// click a chest slot = take the stack, right click = take half, drag onto an inventory slot = take
+/// it there; Shift+click on an inventory slot = put it into the chest, drag an inventory slot onto
+/// a chest slot = put it there. Plays chest_open / chest_close.
+/// </summary>
+/// <remarks>
+/// Layout: like the other windows a full-screen, input-transparent root holds the panel and the
+/// tooltip. The panel sits left of the inventory panel (12 px gap), top aligned with it, with three
+/// slot columns; when the crafting window is open as well and three columns do not fit between it
+/// and the inventory (1280×720), it switches to two.
+/// </remarks>
+public partial class StorageWindow : Control
+{
+    public const int Columns = 3;
+    const int SlotGap = 6;
+    const float Gap = 12;
+    const float ScreenMargin = 24;
+    const string DragSlotKey = "storage_slot";
+    const string DragOwnerKey = "storage_window";
+
+    readonly PanelContainer _panel;
+    readonly Label _title;
+    readonly Label _usage;
+    readonly GridContainer _grid;
+    readonly ItemTooltip _tooltip;
+    readonly List<StorageSlot> _slots = new();
+
+    WorldSession _session;
+    BuildingStore _store;
+    InventoryWindow _inventoryWindow;
+    bool _dirty = true;
+    int _hovered = -1;
+    int _dragFrom = -1;
+    double _rangeCheck;
+    Vector2 _pointer = new(-1, -1);
+
+    public StorageWindow()
+    {
+        SetAnchorsPreset(LayoutPreset.FullRect);
+        MouseFilter = MouseFilterEnum.Ignore;
+
+        _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop, MouseForcePassScrollEvents = false };
+        _panel.AddThemeStyleboxOverride("panel",
+            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+        AddChild(_panel);
+
+        var margin = CraftingStyle.Quiet(UiTheme.Margin(18, 14, 16, 16));
+        _panel.AddChild(margin);
+        var col = CraftingStyle.Quiet(UiTheme.VBox(10));
+        margin.AddChild(col);
+
+        var header = CraftingStyle.Quiet(UiTheme.HBox(8));
+        col.AddChild(header);
+        _title = CraftingStyle.Text("Kiste", 24, UiTheme.Text, bold: true);
+        header.AddChild(_title);
+        _usage = CraftingStyle.Text("", 14, UiTheme.TextDim);
+        _usage.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        header.AddChild(_usage);
+        header.AddChild(CraftingStyle.Quiet(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill }));
+        var close = UiTheme.Button("×", 34, 34, 22);
+        close.FocusMode = FocusModeEnum.None;
+        close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("pressed", UiTheme.Box(new Color(1, 1, 1, 0.14f), 6, null, 0, 0, 0));
+        close.AddThemeColorOverride("font_color", UiTheme.TextDim);
+        close.Pressed += Close;
+        header.AddChild(close);
+
+        _grid = new GridContainer { Columns = Columns, MouseFilter = MouseFilterEnum.Ignore };
+        _grid.AddThemeConstantOverride("h_separation", SlotGap);
+        _grid.AddThemeConstantOverride("v_separation", SlotGap);
+        col.AddChild(_grid);
+
+        var hint = CraftingStyle.Text("Klick: nehmen\nRechtsklick: Hälfte\nShift+Klick im\nInventar: hineinlegen", 13, UiTheme.TextDim);
+        col.AddChild(hint);
+
+        _tooltip = new ItemTooltip { Name = "Tooltip", Visible = false };
+        AddChild(_tooltip);
+        EnsureSlots(12);
+    }
+
+    // ---------------------------------------------------------------- public API
+
+    public bool IsOpen => Visible;
+    /// <summary>True while the pointer is over the open panel or a chest slot is dragged.</summary>
+    public bool IsPointerOver => IsOpen && (_dragFrom >= 0 || _panel.GetGlobalRect().HasPoint(_pointer));
+    /// <summary>Screen rectangle of the panel while open, otherwise empty.</summary>
+    public Rect2 PanelRect => IsOpen ? _panel.GetGlobalRect() : new Rect2();
+    /// <summary>Id of the shown building, 0 = none.</summary>
+    public long BuildingId { get; private set; }
+
+    /// <summary>A game started: the chest content comes from session.Buildings, commands go through session.Actions.</summary>
+    public void Bind(WorldSession session)
+    {
+        Close();
+        Unsubscribe();
+        _session = session;
+        Subscribe();
+    }
+
+    /// <summary>Shows the storage of a building (must be a storage building in session.Buildings).</summary>
+    public void Open(long buildingId)
+    {
+        if (_session != null && !ReferenceEquals(_session.Buildings, _store))
+        {
+            Unsubscribe();
+            Subscribe();
+        }
+        var b = _store?.Get(buildingId);
+        var def = BuildingDatabase.Get(b?.Def);
+        if (def == null || def.StorageSlots <= 0) return;
+        bool wasOpen = Visible && BuildingId == buildingId;
+        BuildingId = buildingId;
+        _title.Text = string.IsNullOrWhiteSpace(def.Name) ? "Kiste" : def.Name;
+        EnsureSlots(def.StorageSlots);
+        HookInventoryWindow();
+        if (_pointer.X < 0 && IsInsideTree()) _pointer = GetGlobalMousePosition();
+        Visible = true;
+        _rangeCheck = 0.25;
+        _dirty = true;
+        Refresh();
+        if (!wasOpen) AudioManager.Play(Sfx.ChestOpen);
+    }
+
+    public void Close()
+    {
+        bool wasOpen = Visible;
+        Visible = false;
+        BuildingId = 0;
+        _tooltip.Visible = false;
+        _hovered = -1;
+        _dragFrom = -1;
+        foreach (var s in _slots) s.ClearHover();
+        UnhookInventoryWindow();
+        if (wasOpen) AudioManager.Play(Sfx.ChestClose);
+    }
+
+    // ---------------------------------------------------------------- lifecycle
+
+    public override void _EnterTree() => Subscribe();
+
+    public override void _ExitTree()
+    {
+        Unsubscribe();
+        UnhookInventoryWindow();
+    }
+
+    public override void _Input(InputEvent e)
+    {
+        if (e is InputEventMouse m) _pointer = m.Position;
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationDragEnd) _dragFrom = -1;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_dragFrom >= 0 && !GetViewport().GuiIsDragging()) _dragFrom = -1;
+        if (!Visible) return;
+        _rangeCheck -= delta;
+        if (_rangeCheck <= 0)
+        {
+            _rangeCheck = 0.25;
+            if (!StillUsable())
+            {
+                Close();
+                return;
+            }
+        }
+        if (_dirty) Refresh();
+        Place();
+        if (_tooltip.Visible) PlaceTooltip();
+    }
+
+    void Subscribe()
+    {
+        if (_store != null || _session?.Buildings == null || !IsInsideTree()) return;
+        _store = _session.Buildings;
+        _store.Changed += OnBuildingChanged;
+        _store.Added += OnBuildingChanged;
+        _store.Removed += OnBuildingRemoved;
+    }
+
+    void Unsubscribe()
+    {
+        if (_store == null) return;
+        _store.Changed -= OnBuildingChanged;
+        _store.Added -= OnBuildingChanged;
+        _store.Removed -= OnBuildingRemoved;
+        _store = null;
+    }
+
+    void OnBuildingChanged(Building b)
+    {
+        if (b != null && b.Id == BuildingId) _dirty = true;
+    }
+
+    void OnBuildingRemoved(Building b)
+    {
+        if (b != null && b.Id == BuildingId && Visible) Close();
+    }
+
+    /// <summary>The building still exists and the local player is within StationRange + 1 m of it.</summary>
+    bool StillUsable()
+    {
+        var b = _store?.Get(BuildingId);
+        if (b == null) return false;
+        if (GetTree().GetFirstNodeInGroup(PlayerCharacter.LocalGroup) is not PlayerCharacter p) return true;
+        return StationRules.Distance(b, p.WorldX, p.WorldZ) <= GameAuthority.StationRange + 1.0;
+    }
+
+    // ---------------------------------------------------------------- inventory window coupling
+
+    InventoryWindow FindInventoryWindow() => GetParent()?.GetNodeOrNull<InventoryWindow>("Inventory");
+
+    void HookInventoryWindow()
+    {
+        var inv = FindInventoryWindow();
+        if (inv == _inventoryWindow && inv?.QuickMove != null) return;
+        UnhookInventoryWindow();
+        _inventoryWindow = inv;
+        if (inv == null) return;
+        inv.QuickMove = PutFromInventory;
+        inv.ForeignCanDrop = IsOwnDrag;
+        inv.ForeignDrop = DropOnInventory;
+        inv.Closed += OnInventoryClosed;
+    }
+
+    void UnhookInventoryWindow()
+    {
+        if (_inventoryWindow == null) return;
+        if (_inventoryWindow.QuickMove == PutFromInventory) _inventoryWindow.QuickMove = null;
+        _inventoryWindow.ForeignCanDrop = null;
+        _inventoryWindow.ForeignDrop = null;
+        _inventoryWindow.Closed -= OnInventoryClosed;
+        _inventoryWindow = null;
+    }
+
+    void OnInventoryClosed()
+    {
+        if (Visible) Close();
+    }
+
+    // ---------------------------------------------------------------- slots and commands
+
+    void EnsureSlots(int count)
+    {
+        while (_slots.Count > count)
+        {
+            var last = _slots[^1];
+            _slots.RemoveAt(_slots.Count - 1);
+            _grid.RemoveChild(last);
+            last.QueueFree();
+        }
+        while (_slots.Count < count)
+        {
+            var slot = new StorageSlot { Name = $"Slot{_slots.Count}" };
+            slot.Init(this, _slots.Count);
+            _slots.Add(slot);
+            _grid.AddChild(slot);
+        }
+    }
+
+    ItemStack[] Content()
+    {
+        var b = _store?.Get(BuildingId);
+        var stacks = new ItemStack[_slots.Count];
+        Array.Fill(stacks, ItemStack.Empty);
+        if (b?.Storage == null) return stacks;
+        foreach (var s in b.Storage)
+        {
+            if (s != null && s.Slot >= 0 && s.Slot < stacks.Length && s.Count > 0 && !string.IsNullOrEmpty(s.Item))
+                stacks[s.Slot] = new ItemStack(s.Item, s.Count);
+        }
+        return stacks;
+    }
+
+    void Refresh()
+    {
+        _dirty = false;
+        var content = Content();
+        int used = 0;
+        for (int i = 0; i < _slots.Count; i++)
+        {
+            _slots[i].SetStack(content[i]);
+            if (!content[i].IsEmpty) used++;
+        }
+        _usage.Text = $"{used} / {_slots.Count}";
+        if (_hovered >= 0) UpdateTooltip();
+    }
+
+    void Send(StorageTransferCommand command)
+    {
+        if (_session?.Actions == null || BuildingId == 0) return;
+        _session.Actions.Send(command);
+        AudioManager.Play(Sfx.UiClick);
+    }
+
+    /// <summary>Chest slot → inventory (count 0 = the whole stack, toSlot -1 = anywhere).</summary>
+    internal void TakeSlot(int slot, int count, int toSlot = -1)
+    {
+        if (slot < 0 || slot >= _slots.Count || _slots[slot].Stack.IsEmpty) return;
+        Send(new StorageTransferCommand(BuildingId, false, slot, toSlot, count));
+    }
+
+    /// <summary>Inventory slot → chest (Shift+click in the inventory window). False if there is nothing to move.</summary>
+    internal bool PutFromInventory(int inventorySlot)
+    {
+        if (!Visible || _session?.Inventory == null || _session.Inventory[inventorySlot].IsEmpty) return false;
+        Send(new StorageTransferCommand(BuildingId, true, inventorySlot, -1, 0));
+        return true;
+    }
+
+    internal bool CanAcceptInventoryDrop(Variant data) => Visible && _inventoryWindow != null && _inventoryWindow.IsOwnDrag(data, out _);
+
+    internal void DropFromInventory(Variant data, int toSlot)
+    {
+        if (_inventoryWindow != null && _inventoryWindow.IsOwnDrag(data, out int from))
+            Send(new StorageTransferCommand(BuildingId, true, from, toSlot, 0));
+    }
+
+    // ---------------------------------------------------------------- drag from the chest
+
+    internal Variant BeginDrag(StorageSlot slot)
+    {
+        if (!Visible || slot.Stack.IsEmpty) return default;
+        _dragFrom = slot.Index;
+        _tooltip.Visible = false;
+        var root = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        var back = new Panel { MouseFilter = MouseFilterEnum.Ignore, Position = new Vector2(-32, -32), Size = new Vector2(64, 64) };
+        back.AddThemeStyleboxOverride("panel", InventorySlot.PreviewStyle);
+        root.AddChild(back);
+        root.AddChild(new TextureRect
+        {
+            Texture = GameData.Icon(slot.Stack.Item),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            Position = new Vector2(-25, -25),
+            Size = new Vector2(50, 50),
+            MouseFilter = MouseFilterEnum.Ignore,
+        });
+        slot.SetDragPreview(root);
+        return new Godot.Collections.Dictionary { [DragSlotKey] = slot.Index, [DragOwnerKey] = this };
+    }
+
+    bool IsOwnDrag(Variant data) => TryOwnDrag(data, out _);
+
+    bool TryOwnDrag(Variant data, out int from)
+    {
+        from = -1;
+        if (!Visible || data.VariantType != Variant.Type.Dictionary) return false;
+        var d = data.AsGodotDictionary();
+        if (!d.ContainsKey(DragOwnerKey) || !d.ContainsKey(DragSlotKey) || d[DragOwnerKey].AsGodotObject() != this) return false;
+        from = d[DragSlotKey].AsInt32();
+        return from >= 0 && from < _slots.Count;
+    }
+
+    /// <summary>A chest slot was dropped on inventory slot <paramref name="inventorySlot"/>.</summary>
+    void DropOnInventory(Variant data, int inventorySlot)
+    {
+        if (TryOwnDrag(data, out int from)) TakeSlot(from, 0, inventorySlot);
+    }
+
+    // ---------------------------------------------------------------- layout and tooltip
+
+    /// <summary>Left of the inventory panel (top aligned); without an open inventory at the same place it would have.</summary>
+    void Place()
+    {
+        var screen = GetViewportRect().Size;
+        var inv = _inventoryWindow?.PanelRect ?? new Rect2();
+        float right = inv.Size.X > 0 ? inv.Position.X - Gap : screen.X - ScreenMargin - 520 - Gap;
+        // Two columns when three do not fit between an open crafting window and the inventory (1280×720).
+        var crafting = GetParent()?.GetNodeOrNull<CraftingWindow>("Crafting");
+        float left = crafting != null && crafting.IsOpen ? crafting.PanelRect.End.X + Gap : 8;
+        _grid.Columns = Columns;
+        _panel.ResetSize();
+        if (right - left < _panel.GetCombinedMinimumSize().X)
+        {
+            _grid.Columns = Columns - 1;
+            _panel.ResetSize();
+        }
+        var size = _panel.GetCombinedMinimumSize();
+        float top = inv.Size.X > 0 ? inv.Position.Y : (screen.Y - size.Y) / 2;
+        top = Mathf.Clamp(top, 8, Mathf.Max(8, screen.Y - size.Y - 8));
+        _panel.Position = new Vector2(Mathf.Round(Mathf.Max(8, right - size.X)), Mathf.Round(top));
+        _panel.Size = size;
+    }
+
+    internal void OnSlotHover(int index, bool entered)
+    {
+        if (entered) _hovered = index;
+        else if (_hovered == index) _hovered = -1;
+        UpdateTooltip();
+    }
+
+    void UpdateTooltip()
+    {
+        if (!Visible || _dragFrom >= 0 || _hovered < 0 || _hovered >= _slots.Count || _slots[_hovered].Stack.IsEmpty)
+        {
+            _tooltip.Visible = false;
+            return;
+        }
+        _tooltip.SetItem(_slots[_hovered].Stack);
+        _tooltip.Visible = true;
+        PlaceTooltip();
+    }
+
+    /// <summary>Left of the panel, top aligned with the hovered slot, clamped to the screen.</summary>
+    void PlaceTooltip()
+    {
+        if (_hovered < 0 || _hovered >= _slots.Count) return;
+        _tooltip.ResetSize();
+        var size = _tooltip.Size;
+        var screen = GetViewportRect().Size;
+        var panel = _panel.GetGlobalRect();
+        var slot = _slots[_hovered].GetGlobalRect();
+        const float gap = 8, edge = 8;
+        float x = panel.Position.X - gap - size.X;
+        if (x < edge) x = panel.End.X + gap;
+        x = Mathf.Clamp(x, edge, Mathf.Max(edge, screen.X - size.X - edge));
+        float y = Mathf.Clamp(slot.Position.Y, edge, Mathf.Max(edge, screen.Y - size.Y - edge));
+        _tooltip.GlobalPosition = new Vector2(x, y).Round();
+    }
+
+    // ---------------------------------------------------------------- test hooks (tour)
+
+    internal StorageSlot SlotControl(int index) => index >= 0 && index < _slots.Count ? _slots[index] : null;
+    internal int SlotCount => _slots.Count;
+    /// <summary>Items in the shown chest (from the store, as displayed after the next refresh).</summary>
+    internal int ItemCount(string item)
+    {
+        int n = 0;
+        foreach (var s in Content())
+            if (!s.IsEmpty && s.Item == item) n += s.Count;
+        return n;
+    }
+}

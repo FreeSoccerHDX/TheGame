@@ -439,6 +439,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         g.GoodAtMsec = now;
         g.JoinOrder = ++_joinCounter;
         _authority.AddPlayer(g.NetId, inventory, x, z, vitals);
+        _authority.SetPlayerId(g.NetId, hello.PlayerId);
         RebuildPlayers();
 
         var changes = _authority.Changes;

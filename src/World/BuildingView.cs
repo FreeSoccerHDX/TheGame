@@ -1,0 +1,283 @@
+using System.Collections.Generic;
+using Godot;
+using ModularSandbox.Game;
+
+namespace ModularSandbox.World;
+
+/// <summary>
+/// Shows the placed buildings of a world (roadmap stage 20): the model of
+/// <see cref="BuildingModels.Create"/> (owner: stations agent) or a plain box of the footprint,
+/// turned by the building's rotation and set onto the ground at the footprint centre. Also draws
+/// the build preview ("ghost", green = allowed, red = blocked), a highlight box around a hovered
+/// building and answers hit tests (screen position → building). Follows floating-origin shifts by
+/// itself. Child of the <see cref="WorldView"/>.
+/// </summary>
+public partial class BuildingView : Node3D
+{
+    static readonly Color GhostOk = new(0.35f, 0.95f, 0.45f, 0.42f);
+    static readonly Color GhostBlocked = new(1f, 0.3f, 0.25f, 0.42f);
+    static readonly Color HighlightUse = new(1f, 0.95f, 0.75f, 0.16f);
+    static readonly Color HighlightRemove = new(1f, 0.25f, 0.2f, 0.38f);
+
+    WorldView _view;
+    BuildingStore _store;
+    readonly Dictionary<long, (Building Building, Node3D Node)> _nodes = new();
+    long _originX = long.MinValue, _originZ = long.MinValue;
+
+    Node3D _ghost;
+    string _ghostDef;
+    StandardMaterial3D _ghostMaterial;
+    MeshInstance3D _highlight;
+    StandardMaterial3D _highlightMaterial;
+    Building _highlighted;
+    bool _highlightRemove;
+
+    /// <summary>Number of buildings shown (for tests).</summary>
+    public int Count => _nodes.Count;
+    /// <summary>The preview is visible.</summary>
+    public bool GhostVisible => _ghost != null && _ghost.Visible;
+    /// <summary>Colour state of the preview: true = green (allowed).</summary>
+    public bool GhostOkShown { get; private set; }
+
+    public void Init(WorldView view, BuildingStore store)
+    {
+        _view = view;
+        _store = store;
+    }
+
+    public override void _Ready()
+    {
+        if (_store == null) return;
+        _store.Added += Add;
+        _store.Removed += Remove;
+        _store.Changed += Refresh;
+        foreach (var b in _store.All) Add(b);
+    }
+
+    public override void _ExitTree()
+    {
+        if (_store == null) return;
+        _store.Added -= Add;
+        _store.Removed -= Remove;
+        _store.Changed -= Refresh;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_view == null || (_view.OriginX == _originX && _view.OriginZ == _originZ)) return;
+        _originX = _view.OriginX;
+        _originZ = _view.OriginZ;
+        foreach (var (b, node) in _nodes.Values) Place(node, b.GetFootprint(), b.Rotation);
+        if (_highlighted != null) SetHighlight(_highlighted, _highlightRemove);
+    }
+
+    // ---------------------------------------------------------------- placed buildings
+
+    void Add(Building b)
+    {
+        if (_nodes.ContainsKey(b.Id))
+        {
+            Refresh(b);
+            return;
+        }
+        var def = BuildingDatabase.Get(b.Def);
+        var node = new Node3D { Name = $"Building{b.Id}" };
+        node.AddChild(CreateModel(def));
+        AddChild(node);
+        _nodes[b.Id] = (b, node);
+        Place(node, b.GetFootprint(def), b.Rotation);
+    }
+
+    void Remove(Building b)
+    {
+        if (!_nodes.Remove(b.Id, out var entry)) return;
+        entry.Node.QueueFree();
+        if (_highlighted != null && _highlighted.Id == b.Id) SetHighlight(null, false);
+    }
+
+    void Refresh(Building b)
+    {
+        if (!_nodes.TryGetValue(b.Id, out var entry))
+        {
+            Add(b);
+            return;
+        }
+        _nodes[b.Id] = (b, entry.Node); // the mirror replaces the object on every upsert
+        Place(entry.Node, b.GetFootprint(), b.Rotation);
+    }
+
+    /// <summary>The model of a building type, or a plain box of its footprint and height.</summary>
+    static Node3D CreateModel(BuildingDef def)
+    {
+        var model = def != null ? BuildingModels.Create(def) : null;
+        if (model != null) return model;
+        float w = def?.SizeX ?? 1, d = def?.SizeZ ?? 1, h = def?.Height ?? 1f;
+        var color = def?.StorageSlots > 0 ? new Color(0.55f, 0.38f, 0.22f)
+            : def?.Station == "campfire" ? new Color(0.45f, 0.42f, 0.4f)
+            : new Color(0.62f, 0.47f, 0.3f);
+        var root = new Node3D { Name = "Fallback" };
+        root.AddChild(new MeshInstance3D
+        {
+            Name = "Box",
+            Mesh = new BoxMesh { Size = new Vector3(w * 0.92f, h, d * 0.92f) },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = color, Roughness = 0.9f },
+            Position = new Vector3(0f, h * 0.5f, 0f),
+        });
+        return root;
+    }
+
+    /// <summary>Ground height under a footprint: the centre, but never below the water surface.</summary>
+    float GroundOf(Footprint f) => Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, f.CenterX, f.CenterZ), 0f);
+
+    void Place(Node3D node, Footprint f, int rotation)
+    {
+        node.Position = new Vector3((float)(f.CenterX - _view.OriginX), GroundOf(f), (float)(f.CenterZ - _view.OriginZ));
+        // Quarter turns clockwise seen from above = negative yaw.
+        node.Rotation = new Vector3(0f, -rotation * Mathf.Pi * 0.5f, 0f);
+    }
+
+    // ---------------------------------------------------------------- ghost
+
+    /// <summary>Shows the build preview of <paramref name="def"/> at origin cell (x, z) with the rotation; green when <paramref name="ok"/>.</summary>
+    public void ShowGhost(BuildingDef def, int x, int z, int rotation, bool ok)
+    {
+        if (def == null)
+        {
+            HideGhost();
+            return;
+        }
+        _ghostMaterial ??= new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            CullMode = BaseMaterial3D.CullModeEnum.Back,
+        };
+        if (_ghost == null || _ghostDef != def.Id)
+        {
+            _ghost?.QueueFree();
+            _ghost = new Node3D { Name = "Ghost" };
+            var model = CreateModel(def);
+            ApplyGhostMaterial(model);
+            _ghost.AddChild(model);
+            // Footprint plate: one flat tile per cell, so the grid snapping is visible.
+            for (int cz = 0; cz < def.SizeZ; cz++)
+            for (int cx = 0; cx < def.SizeX; cx++)
+            {
+                _ghost.AddChild(new MeshInstance3D
+                {
+                    Mesh = new BoxMesh { Size = new Vector3(0.94f, 0.04f, 0.94f) },
+                    MaterialOverride = _ghostMaterial,
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                    Position = new Vector3(cx - def.SizeX * 0.5f + 0.5f, 0.03f, cz - def.SizeZ * 0.5f + 0.5f),
+                });
+            }
+            AddChild(_ghost);
+            _ghostDef = def.Id;
+        }
+        _ghostMaterial.AlbedoColor = ok ? GhostOk : GhostBlocked;
+        GhostOkShown = ok;
+        Place(_ghost, Footprint.Of(def, x, z, rotation), rotation);
+        _ghost.Visible = true;
+    }
+
+    public void HideGhost()
+    {
+        if (_ghost != null) _ghost.Visible = false;
+    }
+
+    void ApplyGhostMaterial(Node node)
+    {
+        if (node is GeometryInstance3D g)
+        {
+            g.MaterialOverride = _ghostMaterial;
+            g.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        }
+        if (node is Light3D light) light.Visible = false;
+        if (node is GpuParticles3D or CpuParticles3D) ((Node3D)node).Visible = false;
+        foreach (var child in node.GetChildren()) ApplyGhostMaterial(child);
+    }
+
+    // ---------------------------------------------------------------- highlight and picking
+
+    /// <summary>Outlines a building (hover or the use target); <paramref name="remove"/> = red (tear-down mode). Null hides it.</summary>
+    public void SetHighlight(Building building, bool remove)
+    {
+        _highlighted = building;
+        _highlightRemove = remove;
+        if (building == null)
+        {
+            if (_highlight != null) _highlight.Visible = false;
+            return;
+        }
+        if (_highlight == null)
+        {
+            _highlightMaterial = new StandardMaterial3D
+            {
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            };
+            _highlight = new MeshInstance3D
+            {
+                Name = "Highlight",
+                Mesh = new BoxMesh { Size = Vector3.One },
+                MaterialOverride = _highlightMaterial,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            };
+            AddChild(_highlight);
+        }
+        var def = BuildingDatabase.Get(building.Def);
+        var f = building.GetFootprint(def);
+        float h = (def?.Height ?? 1f) + 0.15f;
+        _highlightMaterial.AlbedoColor = remove ? HighlightRemove : HighlightUse;
+        _highlight.Scale = new Vector3(f.W + 0.12f, h, f.D + 0.12f);
+        _highlight.Position = new Vector3((float)(f.CenterX - _view.OriginX), GroundOf(f) + h * 0.5f - 0.05f, (float)(f.CenterZ - _view.OriginZ));
+        _highlight.Visible = true;
+    }
+
+    /// <summary>Building under a screen position: the camera ray against the footprint boxes (nearest hit), or null.</summary>
+    public Building Pick(Vector2 screen)
+    {
+        if (_view?.Rig?.Camera == null || _nodes.Count == 0) return null;
+        var cam = _view.Rig.Camera;
+        Vector3 o = cam.ProjectRayOrigin(screen), d = cam.ProjectRayNormal(screen);
+        Building best = null;
+        float bestT = float.MaxValue;
+        foreach (var (b, _) in _nodes.Values)
+        {
+            var def = BuildingDatabase.Get(b.Def);
+            var f = b.GetFootprint(def);
+            float ground = GroundOf(f);
+            var min = new Vector3((float)(f.X0 - _view.OriginX), ground - 0.2f, (float)(f.Z0 - _view.OriginZ));
+            var max = new Vector3((float)(f.X1 - _view.OriginX), ground + (def?.Height ?? 1f) + 0.15f, (float)(f.Z1 - _view.OriginZ));
+            if (RayBox(o, d, min, max, out float t) && t < bestT)
+            {
+                bestT = t;
+                best = b;
+            }
+        }
+        return best;
+    }
+
+    static bool RayBox(Vector3 o, Vector3 d, Vector3 min, Vector3 max, out float t)
+    {
+        float t0 = 0f, t1 = float.MaxValue;
+        t = 0f;
+        for (int i = 0; i < 3; i++)
+        {
+            float oi = o[i], di = d[i];
+            if (Mathf.Abs(di) < 1e-8f)
+            {
+                if (oi < min[i] || oi > max[i]) return false;
+                continue;
+            }
+            float a = (min[i] - oi) / di, b = (max[i] - oi) / di;
+            if (a > b) (a, b) = (b, a);
+            t0 = Mathf.Max(t0, a);
+            t1 = Mathf.Min(t1, b);
+            if (t0 > t1) return false;
+        }
+        t = t0;
+        return true;
+    }
+}

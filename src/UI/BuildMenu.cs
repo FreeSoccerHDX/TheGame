@@ -1,0 +1,451 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using ModularSandbox.Core;
+using ModularSandbox.Game;
+using ModularSandbox.Net;
+using ModularSandbox.World;
+
+namespace ModularSandbox.UI;
+
+/// <summary>
+/// Build menu and build mode (roadmap stage 20, key B). A compact panel at the bottom centre lists
+/// the buildings (icon, name, cost – missing items in red) and a tear-down toggle („Abreißen“).
+/// Choosing a building enters build mode: a preview follows the mouse on the 1 m grid (green =
+/// allowed, red = blocked, checked locally with the same rules as the authority), R turns it,
+/// a left click sends a <see cref="PlaceBuildingCommand"/> through the session's actions (single
+/// player, host and client alike), a right click leaves build mode. In tear-down mode the
+/// building under the mouse is outlined red and a left click sends a <see cref="RemoveBuildingCommand"/>.
+/// While a mode is active the player character hands its world clicks to this menu
+/// (<see cref="PlayerCharacter.BuildInput"/>), so gathering clicks do not fire.
+/// </summary>
+public partial class BuildMenu : Control
+{
+    public enum Mode { None, Place, Remove }
+
+    const float BottomOffset = 66;
+
+    WorldSession _session;
+    WorldView _world;
+    IGameActions _actions;
+    Inventory _inventory;
+    ResourceFieldLookup _lookup;
+    ResourceField _lookupField;
+
+    readonly PanelContainer _panel;
+    readonly HBoxContainer _cards;
+    readonly Button _removeButton;
+    readonly Label _status;
+    readonly List<BuildCard> _cardList = new();
+    Vector2 _pointer;
+
+    BuildingDef _selected;
+    int _rotation;
+    bool _hasCell;
+    int _cellX, _cellZ;
+    string _problem;
+
+    /// <summary>Current mode (None = only the list is shown).</summary>
+    public Mode Current { get; private set; }
+    public bool IsOpen => Visible;
+    /// <summary>True while the mouse is over the panel (the world hover and clicks ignore it).</summary>
+    public bool IsPointerOver => IsOpen && _panel.GetGlobalRect().HasPoint(_pointer);
+    /// <summary>Building type chosen for placing, or null.</summary>
+    public BuildingDef Selected => Current == Mode.Place ? _selected : null;
+    public int BuildRotation => _rotation;
+    /// <summary>Origin cell under the cursor (valid while a building is chosen and the cursor is on the ground).</summary>
+    public (int X, int Z)? Cell => _hasCell ? (_cellX, _cellZ) : null;
+    /// <summary>Why the preview spot is blocked (null = allowed).</summary>
+    public string Problem => _problem;
+    /// <summary>Screen rectangle of the panel (empty while closed).</summary>
+    public Rect2 PanelRect => IsOpen ? _panel.GetGlobalRect() : new Rect2();
+    /// <summary>Test hook: aim at this screen position instead of the mouse cursor.</summary>
+    public Vector2? PointerOverride { get; set; }
+    /// <summary>Placements and tear-downs confirmed by the authority for the local player (for tests).</summary>
+    public int PlacedCount { get; private set; }
+    public int RemovedCount { get; private set; }
+
+    public BuildMenu()
+    {
+        SetAnchorsPreset(LayoutPreset.FullRect);
+        MouseFilter = MouseFilterEnum.Ignore;
+
+        _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop };
+        _panel.AddThemeStyleboxOverride("panel",
+            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+        _panel.SetAnchorsPreset(LayoutPreset.CenterBottom);
+        _panel.GrowHorizontal = GrowDirection.Both;
+        _panel.GrowVertical = GrowDirection.Begin;
+        _panel.OffsetTop = _panel.OffsetBottom = -BottomOffset;
+        AddChild(_panel);
+
+        var margin = CraftingStyle.Quiet(UiTheme.Margin(16, 10, 12, 12));
+        _panel.AddChild(margin);
+        var col = CraftingStyle.Quiet(UiTheme.VBox(8));
+        margin.AddChild(col);
+
+        var header = CraftingStyle.Quiet(UiTheme.HBox(10));
+        col.AddChild(header);
+        header.AddChild(CraftingStyle.Text("Bauen", 22, UiTheme.Text, bold: true));
+        _status = CraftingStyle.Text("", 14, UiTheme.TextDim);
+        _status.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _status.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _status.ClipText = true;
+        _status.CustomMinimumSize = new Vector2(200, 0);
+        header.AddChild(_status);
+        var close = UiTheme.Button("×", 30, 30, 20);
+        close.FocusMode = FocusModeEnum.None;
+        close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("pressed", UiTheme.Box(new Color(1, 1, 1, 0.14f), 6, null, 0, 0, 0));
+        close.AddThemeColorOverride("font_color", UiTheme.TextDim);
+        close.Pressed += Close;
+        header.AddChild(close);
+
+        var row = CraftingStyle.Quiet(UiTheme.HBox(8));
+        col.AddChild(row);
+        _cards = CraftingStyle.Quiet(UiTheme.HBox(8));
+        row.AddChild(_cards);
+        row.AddChild(CraftingStyle.Quiet(new VSeparator()));
+        _removeButton = BuildCard.Toggle("Abreißen", "Gebäude zurückbauen,\nMaterial zurück");
+        _removeButton.Pressed += () => SetMode(Current == Mode.Remove ? Mode.None : Mode.Remove);
+        row.AddChild(_removeButton);
+        UpdateStatus();
+    }
+
+    /// <summary>A game started (or the world changed): lists the buildings and follows the new session.</summary>
+    public void Bind(WorldSession session, WorldView world)
+    {
+        SetMode(Mode.None);
+        if (_inventory != null) _inventory.Changed -= RefreshCosts;
+        _session = session;
+        _world = world;
+        _inventory = session?.Inventory;
+        if (_inventory != null) _inventory.Changed += RefreshCosts;
+        HookActions();
+        BuildCards();
+    }
+
+    public void Toggle()
+    {
+        if (IsOpen) Close();
+        else Open();
+    }
+
+    public void Open()
+    {
+        if (_session == null) return;
+        if (_cardList.Count != BuildingDatabase.All.Count) BuildCards();
+        Visible = true;
+        RefreshCosts();
+        AudioManager.Play(Sfx.InventoryOpen);
+    }
+
+    public void Close()
+    {
+        if (!Visible) return;
+        SetMode(Mode.None);
+        Visible = false;
+        AudioManager.Play(Sfx.InventoryClose);
+    }
+
+    /// <summary>Screen rectangle of a building's card (empty if unknown or closed; for tests).</summary>
+    public Rect2 CardRect(string defId)
+    {
+        var card = _cardList.FirstOrDefault(c => c.Def.Id == defId);
+        return IsOpen && card != null ? card.GetGlobalRect() : new Rect2();
+    }
+
+    /// <summary>Screen rectangle of the „Abreißen“ toggle (for tests).</summary>
+    public Rect2 RemoveToggleRect => IsOpen ? _removeButton.GetGlobalRect() : new Rect2();
+
+    /// <summary>Chooses a building type to place (enters build mode); null or unknown leaves it.</summary>
+    public void Select(string defId)
+    {
+        var def = BuildingDatabase.Get(defId);
+        if (def == null)
+        {
+            SetMode(Mode.None);
+            return;
+        }
+        _selected = def;
+        SetMode(Mode.Place);
+    }
+
+    /// <summary>Turns the preview a quarter turn clockwise.</summary>
+    public void Rotate()
+    {
+        _rotation = (_rotation + 1) % 4;
+        _hasCell = false;
+        UpdatePreview();
+    }
+
+    public void SetMode(Mode mode)
+    {
+        if (mode == Mode.Place && _selected == null) mode = Mode.None;
+        Current = mode;
+        if (mode != Mode.Place) _hasCell = false;
+        var player = _world != null && IsInstanceValid(_world) ? _world.Player : null;
+        if (player != null && IsInstanceValid(player))
+        {
+            player.BuildInput = mode == Mode.None ? null : HandleWorldInput;
+            player.BuildRemoveMode = mode == Mode.Remove;
+            if (mode != Mode.None)
+            {
+                player.StopGathering();
+                player.StopPickup();
+                player.StopDrinking();
+                player.StopUsing();
+            }
+        }
+        if (mode != Mode.Place && _world?.Buildings != null && IsInstanceValid(_world.Buildings)) _world.Buildings.HideGhost();
+        foreach (var card in _cardList) card.SetActive(mode == Mode.Place && card.Def == _selected);
+        BuildCard.SetToggleActive(_removeButton, mode == Mode.Remove);
+        UpdateStatus();
+    }
+
+    /// <summary>
+    /// Places the chosen building at origin cell (x, z) with the current rotation if the local
+    /// check allows it: sends the command and returns null, otherwise the reason (nothing sent).
+    /// The same path a left click in build mode takes.
+    /// </summary>
+    public string PlaceAt(int x, int z)
+    {
+        if (_selected == null || _session?.Actions == null) return BuildRules.TextNoRoom;
+        string problem = CheckPlacement(_selected, x, z, _rotation);
+        if (problem != null)
+        {
+            AudioManager.Play(Sfx.Denied);
+            ShowProblem(problem);
+            return problem;
+        }
+        _session.Actions.Send(new PlaceBuildingCommand(_selected.Id, x, z, _rotation));
+        return null;
+    }
+
+    /// <summary>Sends the tear-down of a building (the path of a left click in tear-down mode).</summary>
+    public bool RemoveBuilding(Building building)
+    {
+        if (building == null || _session?.Actions == null) return false;
+        var p = _world?.Player;
+        if (p != null && !BuildRules.InReach(building.GetFootprint(), p.WorldX, p.WorldZ))
+        {
+            AudioManager.Play(Sfx.Denied);
+            ShowProblem(BuildRules.TextTooFar);
+            return false;
+        }
+        _session.Actions.Send(new RemoveBuildingCommand(building.Id));
+        return true;
+    }
+
+    /// <summary>
+    /// The local pre-check of a spot (same rules as the authority with the mirrored state): reach of
+    /// the local player, ground, slope, buildings, resource nodes, the own figure, then the cost.
+    /// </summary>
+    public string CheckPlacement(BuildingDef def, int x, int z, int rotation)
+    {
+        if (def == null || _session == null || _world == null) return BuildRules.TextNoRoom;
+        var p = _world.Player;
+        var f = Footprint.Of(def, x, z, rotation);
+        if (p != null)
+        {
+            if (p.Swimming) return BuildRules.TextWater;
+            if (!BuildRules.InReach(f, p.WorldX, p.WorldZ)) return BuildRules.TextTooFar;
+        }
+        var gen = _world.Generator;
+        if (_lookup == null || _lookupField != _world.Resources)
+        {
+            _lookupField = _world.Resources;
+            _lookup = _lookupField != null ? new ResourceFieldLookup(_lookupField) : null;
+        }
+        var players = p != null ? new[] { (p.WorldX, p.WorldZ) } : null;
+        string problem = GameAuthority.PlacementProblem(def, x, z, rotation, (gx, gz) => gen.Height(gx, gz), _lookup,
+            _session.Changes, _session.Buildings, players);
+        if (problem != null) return problem;
+        if (!BuildRules.CanAfford(def, _session.Inventory)) return $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, _session.Inventory)}";
+        return null;
+    }
+
+    // ---------------------------------------------------------------- frame and input
+
+    public override void _Input(InputEvent e)
+    {
+        if (e is InputEventMouse m) _pointer = m.Position;
+    }
+
+    public override void _Process(double delta)
+    {
+        HookActions();
+        if (PointerOverride is { } over) _pointer = over;
+        if (!Visible || Current == Mode.None) return;
+        var player = _world?.Player;
+        if (player == null || !IsInstanceValid(player) || !player.InputEnabled)
+        {
+            _world?.Buildings?.HideGhost();
+            return;
+        }
+        // The player character may have been re-created: keep it handing clicks to us.
+        if (player.BuildInput == null) SetMode(Current);
+        if (Current == Mode.Place) UpdatePreview();
+    }
+
+    void UpdatePreview()
+    {
+        var view = _world?.Buildings;
+        if (Current != Mode.Place || _selected == null || view == null) return;
+        Vector2 screen = PointerOverride ?? GetViewport().GetMousePosition();
+        if (IsPointerOver || !_world.PickGround(screen, out double wx, out double wz))
+        {
+            view.HideGhost();
+            return;
+        }
+        var (x, z) = Footprint.OriginFor(_selected, _rotation, wx, wz);
+        _cellX = x;
+        _cellZ = z;
+        _hasCell = true;
+        _problem = CheckPlacement(_selected, x, z, _rotation);
+        view.ShowGhost(_selected, x, z, _rotation, _problem == null);
+        UpdateStatus();
+    }
+
+    /// <summary>World input while a mode is active (called by the player character); true = consumed.</summary>
+    bool HandleWorldInput(InputEvent e)
+    {
+        if (!Visible || Current == Mode.None) return false;
+        if (e.IsActionPressed("build_rotate") && Current == Mode.Place)
+        {
+            Rotate();
+            return true;
+        }
+        if (e.IsActionPressed("move_to"))
+        {
+            SetMode(Mode.None);
+            return true;
+        }
+        if (!e.IsActionPressed("interact")) return false;
+        if (e is InputEventMouse m) _pointer = m.Position;
+        if (Current == Mode.Place)
+        {
+            UpdatePreview();
+            if (_hasCell) PlaceAt(_cellX, _cellZ);
+        }
+        else if (Current == Mode.Remove)
+        {
+            var screen = e is InputEventMouse mm ? mm.Position : PointerOverride ?? GetViewport().GetMousePosition();
+            var b = _world?.Buildings?.Pick(screen);
+            if (b != null) RemoveBuilding(b);
+            else AudioManager.Play(Sfx.Denied);
+        }
+        return true;
+    }
+
+    // ---------------------------------------------------------------- events
+
+    void HookActions()
+    {
+        var actions = _session?.Actions;
+        if (ReferenceEquals(actions, _actions)) return;
+        if (_actions != null) _actions.EventReceived -= OnGameEvent;
+        _actions = actions;
+        if (_actions != null) _actions.EventReceived += OnGameEvent;
+    }
+
+    public override void _ExitTree()
+    {
+        if (_actions != null) _actions.EventReceived -= OnGameEvent;
+        _actions = null;
+        if (_inventory != null) _inventory.Changed -= RefreshCosts;
+        _inventory = null;
+    }
+
+    void OnGameEvent(GameEvent e)
+    {
+        if (_actions == null) return;
+        switch (e)
+        {
+            case BuildingUpsertEvent u when u.ByNetId == _actions.LocalNetId && u.ByNetId != 0:
+                if (_session?.Buildings.Get(u.Building?.Id ?? 0) != null && _placedSeen.Add(u.Building.Id))
+                {
+                    PlacedCount++;
+                    AudioManager.Play(Sfx.BuildPlace);
+                    if (Current == Mode.Place && _selected != null && !BuildRules.CanAfford(_selected, _session.Inventory)) SetMode(Mode.None);
+                }
+                break;
+            case BuildingRemovedEvent r when r.ByNetId == _actions.LocalNetId && r.ByNetId != 0:
+                RemovedCount++;
+                AudioManager.Play(Sfx.BuildRemove);
+                break;
+        }
+    }
+
+    readonly HashSet<long> _placedSeen = new();
+
+    // ---------------------------------------------------------------- content
+
+    void BuildCards()
+    {
+        foreach (var c in _cardList) c.QueueFree();
+        _cardList.Clear();
+        foreach (var def in BuildingDatabase.All)
+        {
+            var card = new BuildCard(def);
+            card.Pressed += () =>
+            {
+                if (Current == Mode.Place && _selected == card.Def) SetMode(Mode.None);
+                else Select(card.Def.Id);
+            };
+            _cards.AddChild(card);
+            _cardList.Add(card);
+        }
+        RefreshCosts();
+    }
+
+    void RefreshCosts()
+    {
+        foreach (var card in _cardList) card.Refresh(_session?.Inventory);
+    }
+
+    void ShowProblem(string text)
+    {
+        _status.Text = text;
+        _status.AddThemeColorOverride("font_color", UiTheme.Warning);
+    }
+
+    void UpdateStatus()
+    {
+        string text;
+        bool warn = false;
+        switch (Current)
+        {
+            case Mode.Place:
+                if (_hasCell && _problem != null)
+                {
+                    text = $"{_selected?.Name}: {_problem}";
+                    warn = true;
+                }
+                else text = $"{_selected?.Name} · Linksklick: bauen · {KeyLabel("build_rotate")}: drehen · Rechtsklick: fertig";
+                break;
+            case Mode.Remove:
+                text = "Abreißen · Linksklick auf ein Gebäude · Rechtsklick: fertig";
+                break;
+            default:
+                text = "Wähle ein Gebäude";
+                break;
+        }
+        _status.Text = text;
+        _status.AddThemeColorOverride("font_color", warn ? UiTheme.Warning : UiTheme.TextDim);
+    }
+
+    static string KeyLabel(string action)
+    {
+        if (!InputMap.HasAction(action)) return "";
+        foreach (var e in InputMap.ActionGetEvents(action))
+        {
+            if (e is InputEventKey key)
+                return OS.GetKeycodeString(key.PhysicalKeycode != Key.None ? key.PhysicalKeycode : key.Keycode);
+        }
+        return "";
+    }
+}

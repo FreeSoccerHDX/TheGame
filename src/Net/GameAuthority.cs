@@ -11,7 +11,8 @@ namespace ModularSandbox.Net;
 /// Runs in the process that owns the world: single player, host, dedicated server. Godot-free.
 /// Single player and the host's own player use exactly the same path as remote players
 /// (LocalActions → Handle → sink → LocalActions.Deliver, all synchronous).
-/// Handcrafting lives in GameAuthority.Crafting.cs, hunger and thirst in GameAuthority.Vitals.cs.
+/// Handcrafting lives in GameAuthority.Crafting.cs, hunger and thirst in GameAuthority.Vitals.cs,
+/// building in GameAuthority.Building.cs, stations and storage in GameAuthority.Stations.cs.
 /// </summary>
 public sealed partial class GameAuthority
 {
@@ -56,6 +57,8 @@ public sealed partial class GameAuthority
     public IEventSink Sink { get; set; }
     /// <summary>Terrain height at a world position (water below <see cref="WaterLevel"/>); set by the owner of the world. Null = unknown.</summary>
     public Func<double, double, float> GroundAt { get; set; }
+    /// <summary>Placed buildings (the session's store on a host; set by the owner of the world).</summary>
+    public BuildingStore Buildings { get; set; } = new();
 
     public GameAuthority(WorldChanges changes, PileStore piles, INodeLookup nodes)
     {
@@ -152,7 +155,8 @@ public sealed partial class GameAuthority
                 SyncInventory(netId, p);
                 break;
             default:
-                if (!HandleCrafting(netId, p, command)) HandleVitals(netId, p, command);
+                if (!HandleCrafting(netId, p, command) && !HandleVitals(netId, p, command) && !HandleBuilding(netId, p, command))
+                    HandleStations(netId, p, command);
                 break;
         }
     }
@@ -167,6 +171,7 @@ public sealed partial class GameAuthority
         if (!(dt > 0) || !double.IsFinite(dt)) return;
         TickCrafting(dt);
         TickVitals(dt);
+        TickStations(dt);
     }
 
     /// <summary>Everything a joining client needs to mirror the shared world state (copies, safe to serialise later).</summary>
@@ -175,6 +180,7 @@ public sealed partial class GameAuthority
         var snapshot = new WorldSnapshot { Now = Changes.Now };
         foreach (var (id, state) in Changes.All()) snapshot.Nodes.Add(new NodeStateEntry(id, state));
         foreach (var pile in Piles.All) snapshot.Piles.Add(pile.Clone());
+        foreach (var b in Buildings.All) snapshot.Buildings.Add(b.Clone());
         return snapshot;
     }
 

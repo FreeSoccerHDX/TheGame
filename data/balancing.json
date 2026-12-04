@@ -34,6 +34,8 @@
   // No death yet: hunger and thirst never take health below this value ("Du bist geschwächt").
   // Below vitalsLowThreshold health blocks sprinting like low food or water.
   "healthMinimum": 1,
+  // Real minutes of one in-game day (day/night cycle, stage 29); a new world starts at 08:00.
+  "dayMinutes": 24,
   // Items a new character starts with (slot = inventory slot index).
   "startKit": [
     { "slot": 0, "item": "item.stone_axe", "count": 1 },

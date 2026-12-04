@@ -28,6 +28,10 @@ public partial class Hud : Control
     public CraftingWindow Crafting { get; } = new() { Name = "Crafting", Visible = false };
     /// <summary>Food and water display (roadmap stage 19). Places and styles itself.</summary>
     public VitalsDisplay Vitals { get; } = new() { Name = "Vitals" };
+    /// <summary>Build menu and build mode ("toggle_build", B; stage 20). Places and styles itself.</summary>
+    public BuildMenu Build { get; } = new() { Name = "Build", Visible = false };
+    /// <summary>Storage window of a chest (stage 22). Places and styles itself.</summary>
+    public StorageWindow Storage { get; } = new() { Name = "Storage", Visible = false };
 
     /// <summary>Network line of the debug window ("Einzelspieler", "Host · …", "Client · …"); set by Main.</summary>
     public Func<string> NetInfo { get; set; }
@@ -111,8 +115,10 @@ public partial class Hud : Control
         Feed.OffsetLeft = Feed.OffsetRight = -FeedRight;
         Feed.OffsetTop = Feed.OffsetBottom = -FeedBottom;
         AddChild(Feed);
+        AddChild(Build);
         AddChild(Inventory);
         AddChild(Crafting);
+        AddChild(Storage);
         AddChild(Interaction);
     }
 
@@ -187,8 +193,9 @@ public partial class Hud : Control
         float lowest = 0;
         if (Inventory.IsOpen) lowest = Mathf.Max(lowest, Inventory.PanelRect.End.Y);
         if (Crafting.IsOpen) lowest = Mathf.Max(lowest, Crafting.PanelRect.End.Y);
+        if (Storage.IsOpen) lowest = Mathf.Max(lowest, Storage.PanelRect.End.Y);
         Feed.MaxHeight = lowest > 0 ? Mathf.Max(0, Size.Y - FeedBottom - lowest - 10) : float.PositiveInfinity;
-        Interaction.HoverSuppressed = Inventory.IsPointerOver || Crafting.IsPointerOver;
+        Interaction.HoverSuppressed = Inventory.IsPointerOver || Crafting.IsPointerOver || Storage.IsPointerOver || Build.IsPointerOver;
         Players.Visible = WantPlayerList();
         // The crafting window sits on the left: the debug window moves beside it while both are open.
         float debugX = Crafting.IsOpen && Crafting.PanelRect.Size.X > 0 ? Crafting.PanelRect.End.X + 12 : 18;
@@ -277,6 +284,7 @@ public partial class Hud : Control
         Add(Bind("interact"), "abbauen/aufheben/trinken");
         Add(Bind("toggle_inventory"), "Inventar");
         Add(Bind("toggle_crafting"), "Herstellen");
+        Add(Bind("toggle_build"), "Bauen");
         Add(Pair("cam_rot_left", "cam_rot_right"), "drehen");
         Add(Pair("cam_tilt_up", "cam_tilt_down"), "neigen");
         Add("Mausrad", "zoomen");

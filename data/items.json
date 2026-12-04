@@ -146,5 +146,24 @@
       "stackSize": 50,
       "icon": "planks.png"
     },
+    {
+      "id": "item.roasted_apple",
+      "name": "Bratapfel",
+      "description": "Ein über dem Lagerfeuer gebratener Apfel, weich, süß und deutlich sättigender als ein roher.",
+      "category": "food",
+      "stackSize": 20,
+      "icon": "roasted_apple.png",
+      "food": 22,
+      "water": 2
+    },
+    {
+      "id": "item.roasted_pine_nuts",
+      "name": "Geröstete Kiefernsamen",
+      "description": "Am Lagerfeuer geröstete Kiefernsamen mit nussigem Duft, die lange satt machen.",
+      "category": "food",
+      "stackSize": 30,
+      "icon": "roasted_pine_nuts.png",
+      "food": 20
+    },
   ],
 }

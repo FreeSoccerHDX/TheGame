@@ -33,6 +33,8 @@ public static class InputSetup
         new("move_to", "Hierhin laufen", GroupActions, new[] { "mouse:2" }),
         new("toggle_inventory", "Inventar", GroupActions, new[] { "key:E" }),
         new("toggle_crafting", "Herstellen", GroupActions, new[] { "key:C" }),
+        new("toggle_build", "Bauen", GroupActions, new[] { "key:B" }),
+        new("build_rotate", "Gebäude drehen", GroupActions, new[] { "key:R" }),
         // Turning and tilting the camera are unbound by default (Q/E and R/F stay free); they can be bound in the options.
         new("cam_rot_left", "Kamera links drehen", GroupCamera, Array.Empty<string>()),
         new("cam_rot_right", "Kamera rechts drehen", GroupCamera, Array.Empty<string>()),

@@ -27,11 +27,19 @@ public static class Sfx
     public const string Eat = "eat";
     /// <summary>Drinking from water (tools/generate_audio_vitals.py).</summary>
     public const string Drink = "drink";
+    /// <summary>A building was placed (tools/generate_audio_building.py).</summary>
+    public const string BuildPlace = "build_place";
+    /// <summary>A building was torn down (tools/generate_audio_building.py).</summary>
+    public const string BuildRemove = "build_remove";
+    /// <summary>A chest opens (stations agent, stage 22).</summary>
+    public const string ChestOpen = "chest_open";
+    /// <summary>A chest closes (stations agent, stage 22).</summary>
+    public const string ChestClose = "chest_close";
 
     internal static readonly string[] All =
     {
         ChopWood, MineRock, TreeFall, RockCrumble, Pickup, Drop, Denied, UiClick, InventoryOpen, InventoryClose,
-        CraftDone, Eat, Drink,
+        CraftDone, Eat, Drink, BuildPlace, BuildRemove, ChestOpen, ChestClose,
     };
 }
 

@@ -16,7 +16,9 @@ namespace ModularSandbox.World;
 /// inventory, what does not fit lands in an item pile. Piles within the pickup radius are also
 /// collected automatically, except one the player has just dropped. "interact" on water walks
 /// to the shore (or swims) until the point is within drinking reach and takes a sip
-/// (roadmap stage 19).
+/// (roadmap stage 19). "interact" on a building walks next to it and raises
+/// <see cref="BuildingUsed"/> (stage 20; Main opens the chest or the station's crafting window).
+/// In build mode (<see cref="InBuildMode"/>) there is no hover and no gathering click.
 /// </summary>
 /// <remarks>
 /// Multiplayer: nothing here changes shared state. The strike of a swing sends a
@@ -54,6 +56,12 @@ public partial class PlayerCharacter
     double _drinkX, _drinkZ;
     int _drinkTries;
     float _lastFood = float.NaN, _lastWater = float.NaN;
+    // Using a building: the clicked building (by id) and walking attempts.
+    long _useId;
+    int _useTries;
+    Building _hoverBuilding;
+    Building _hlBuilding;
+    bool _hlBuildingRemove;
     /// <summary>Piles (ids) the player dropped and has not stepped away from yet: no auto pickup.</summary>
     readonly HashSet<long> _disarmed = new();
 
@@ -106,6 +114,14 @@ public partial class PlayerCharacter
     public bool HoverWater { get; private set; }
     /// <summary>World position of the hovered water point (valid while <see cref="HoverWater"/>).</summary>
     public (double X, double Z) HoverWaterPoint { get; private set; }
+    /// <summary>Building under the mouse cursor (no pile in front of it), or null.</summary>
+    public Building HoverBuilding => _hoverBuilding;
+    /// <summary>The building the player walks to in order to use it, or null.</summary>
+    public Building UseTarget => _useId != 0 ? _session?.Buildings.Get(_useId) : null;
+    /// <summary>Remove mode of the build menu: hovering a building describes tearing it down.</summary>
+    public bool BuildRemoveMode { get; set; }
+    /// <summary>Number of BuildingUsed raised so far (for tests).</summary>
+    public int BuildingUseCount { get; private set; }
     /// <summary>Walking to water to drink.</summary>
     public bool IsDrinking => _drinking;
     /// <summary>Number of sips sent to the authority so far (for tests).</summary>
@@ -122,6 +138,13 @@ public partial class PlayerCharacter
     public event Action<string, int> ItemsGained;
     /// <summary>Short message for the player; true = warning.</summary>
     public event Action<string, bool> Notice;
+    /// <summary>The player walked up to a clicked building and uses it (Main opens storage or crafting). Stage 20.</summary>
+    public event Action<Building> BuildingUsed;
+    internal void RaiseBuildingUsed(Building building)
+    {
+        BuildingUseCount++;
+        BuildingUsed?.Invoke(building);
+    }
 
     void InitGathering(WorldView view)
     {
@@ -160,12 +183,14 @@ public partial class PlayerCharacter
 
     // ---------------------------------------------------------------- public control
 
-    /// <summary>"interact" at a screen position: an item pile is picked up, a tree or rock gathered, water drunk.</summary>
+    /// <summary>"interact" at a screen position: an item pile is picked up, a building used, a tree or rock gathered, water drunk.</summary>
     public bool Interact(Vector2 screen)
     {
         if (_session == null) return false;
         var pile = PickPile(screen);
         if (pile != null) return StartPickup(pile);
+        var building = PickBuilding(screen);
+        if (building != null) return StartUsing(building);
         var node = PickNode(screen);
         if (node != null) return StartGathering(node);
         return PickWater(screen, out double wx, out double wz) && StartDrinking(wx, wz);
@@ -187,12 +212,121 @@ public partial class PlayerCharacter
         StopGathering();
         StopPickup();
         StopDrinking();
+        StopUsing();
         _drinking = true;
         _drinkX = x;
         _drinkZ = z;
         _drinkTries = 0;
         return true;
     }
+
+    /// <summary>Building under a screen position (ray against the footprint boxes), or null.</summary>
+    public Building PickBuilding(Vector2 screen) => _view.Buildings?.Pick(screen);
+
+    /// <summary>Walks next to the building, then raises <see cref="BuildingUsed"/>.</summary>
+    public bool StartUsing(Building building)
+    {
+        if (building == null || _session == null || _session.Buildings.Get(building.Id) == null) return false;
+        if (Swimming)
+        {
+            Warn(GameAuthority.TextInWater);
+            AudioManager.Play(Sfx.Denied);
+            return false;
+        }
+        StopGathering();
+        StopPickup();
+        StopDrinking();
+        _useId = building.Id;
+        _useTries = 0;
+        return true;
+    }
+
+    /// <summary>Stops walking to a building.</summary>
+    public void StopUsing()
+    {
+        if (_useId == 0) return;
+        _useId = 0;
+        if (HasTarget) ClearTarget();
+    }
+
+    /// <summary>Distance at which a building is used: the figure stands next to its footprint.</summary>
+    public const double UseReach = 1.3;
+
+    void UpdateUseJob(bool moveInput)
+    {
+        if (_useId == 0) return;
+        var b = _session.Buildings.Get(_useId);
+        if (!InputEnabled || moveInput || Swimming || b == null)
+        {
+            StopUsing();
+            return;
+        }
+        var f = b.GetFootprint();
+        if (f.DistanceTo(WorldX, WorldZ) <= UseReach)
+        {
+            StopUsing();
+            double dx = f.CenterX - WorldX, dz = f.CenterZ - WorldZ;
+            if (dx * dx + dz * dz > 1e-4) Facing = Mathf.Atan2((float)-dx, (float)-dz);
+            RaiseBuildingUsed(b);
+            return;
+        }
+        if (!HasTarget)
+        {
+            if (++_useTries > 3)
+            {
+                Warn("Kein Weg dorthin");
+                StopUsing();
+                return;
+            }
+            // The closest point beside the footprint, from another side on later tries.
+            double cx = Math.Clamp(WorldX, f.X0, f.X1), cz = Math.Clamp(WorldZ, f.Z0, f.Z1);
+            double ux = WorldX - cx, uz = WorldZ - cz, d = Math.Sqrt(ux * ux + uz * uz);
+            if (d < 1e-3)
+            {
+                ux = WorldX - f.CenterX;
+                uz = WorldZ - f.CenterZ;
+                d = Math.Max(1e-3, Math.Sqrt(ux * ux + uz * uz));
+            }
+            double angle = (_useTries - 1) * 0.9;
+            double rx = ux / d * Math.Cos(angle) - uz / d * Math.Sin(angle), rz = ux / d * Math.Sin(angle) + uz / d * Math.Cos(angle);
+            double stand = Radius + 0.45;
+            SetMoveTarget(cx + rx * stand, cz + rz * stand);
+        }
+    }
+
+    /// <summary>"Kiste – öffnen", "Werkbank – herstellen", "Lagerfeuer – kochen".</summary>
+    public static string UseVerb(BuildingDef def) =>
+        def == null ? "benutzen"
+        : def.StorageSlots > 0 ? "öffnen"
+        : def.Station == "workbench" ? "herstellen"
+        : def.Station == "campfire" ? "kochen"
+        : "benutzen";
+
+    void DescribeBuilding(Building b)
+    {
+        var def = BuildingDatabase.Get(b.Def);
+        string name = def?.Name ?? b.Def;
+        if (BuildRemoveMode)
+        {
+            HoverTitle = $"{name} – abreißen";
+            HoverBlocked = false;
+            string refund = def == null ? "" : string.Join(", ", def.Cost.Select(c => $"{c.Amount} {ItemDatabase.NameOf(c.Item)}"));
+            HoverDetail = $"{BindingLabel("interact")} zum Abreißen" + (refund.Length > 0 ? $" · zurück: {refund}" : "");
+            return;
+        }
+        string verb = UseVerb(def);
+        HoverTitle = $"{name} – {verb}";
+        HoverBlocked = Swimming;
+        HoverDetail = Swimming ? GameAuthority.TextInWater : $"{BindingLabel("interact")} zum {Capitalize(VerbNoun(verb))}";
+    }
+
+    static string VerbNoun(string verb) => verb switch
+    {
+        "öffnen" => "Öffnen",
+        "herstellen" => "Herstellen",
+        "kochen" => "Kochen",
+        _ => "Benutzen",
+    };
 
     /// <summary>Stops walking to the water (no sip).</summary>
     public void StopDrinking()
@@ -223,6 +357,7 @@ public partial class PlayerCharacter
         }
         StopPickup();
         StopDrinking();
+        StopUsing();
         if (_job != null && _job.Id == node.Id) return true;
         StopGathering();
         _job = node;
@@ -254,6 +389,7 @@ public partial class PlayerCharacter
         }
         StopGathering();
         StopDrinking();
+        StopUsing();
         _pileJob = pile;
         _pileTries = 0;
         _disarmed.Remove(pile.Id);
@@ -285,6 +421,7 @@ public partial class PlayerCharacter
         UpdatePickup(delta);
         _warnTimer -= delta;
         UpdatePileJob(moveInput);
+        UpdateUseJob(moveInput);
         UpdateDrinking(moveInput);
         bool working = UpdateJob(dt, moveInput);
         SyncHighlight();
@@ -546,6 +683,7 @@ public partial class PlayerCharacter
         {
             _hover = null;
             _hoverPile = null;
+            _hoverBuilding = null;
             HoverWater = false;
             return;
         }
@@ -556,13 +694,28 @@ public partial class PlayerCharacter
         Vector2 screen = AimOverride ?? vp.GetMousePosition();
         bool overUi = AimOverride == null && vp.GuiGetHoveredControl() != null;
         bool valid = !overUi && vp.GetVisibleRect().HasPoint(screen);
-        _hoverPile = valid ? PickPile(screen) : null;
-        _hover = valid && _hoverPile == null ? PickNode(screen) : null;
         HoverWater = false;
+        if (InBuildMode)
+        {
+            // Build mode: only buildings, and only for tearing down (the ghost shows the rest).
+            _hover = null;
+            _hoverPile = null;
+            _hoverBuilding = valid && BuildRemoveMode ? PickBuilding(screen) : null;
+            if (_hoverBuilding != null) DescribeBuilding(_hoverBuilding);
+            return;
+        }
+        _hoverPile = valid ? PickPile(screen) : null;
+        _hoverBuilding = valid && _hoverPile == null ? PickBuilding(screen) : null;
+        _hover = valid && _hoverPile == null && _hoverBuilding == null ? PickNode(screen) : null;
 
         if (_hoverPile != null)
         {
             DescribePile(_hoverPile);
+            return;
+        }
+        if (_hoverBuilding != null)
+        {
+            DescribeBuilding(_hoverBuilding);
             return;
         }
         if (_hover == null)
@@ -807,6 +960,14 @@ public partial class PlayerCharacter
         {
             _hlTargetPile = _pileJob;
             hl.SetTargetPile(_pileJob);
+        }
+        var building = _hoverBuilding ?? UseTarget;
+        bool remove = building != null && InBuildMode && BuildRemoveMode;
+        if (building != _hlBuilding || remove != _hlBuildingRemove)
+        {
+            _hlBuilding = building;
+            _hlBuildingRemove = remove;
+            _view.Buildings?.SetHighlight(building, remove);
         }
     }
 

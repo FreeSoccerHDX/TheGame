@@ -17,6 +17,8 @@ public sealed class WorldSession
     public PlayerVitals Vitals { get; set; } = new();
     /// <summary>Crafting queue of the local player (the authority's object on a host, the mirror's on a client).</summary>
     public CraftQueue Crafting { get; set; } = new();
+    /// <summary>Placed buildings (authority's store on a host, the mirror's on a client).</summary>
+    public BuildingStore Buildings { get; set; } = new();
     /// <summary>How the local player changes shared state (LocalActions or ClientMirror); set by Main.</summary>
     public IGameActions Actions { get; set; }
 

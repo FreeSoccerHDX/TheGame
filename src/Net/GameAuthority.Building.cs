@@ -1,0 +1,195 @@
+using System;
+using System.Collections.Generic;
+using ModularSandbox.Game;
+
+namespace ModularSandbox.Net;
+
+// Placing and removing buildings (roadmap stage 20): footprint checks, cost and refund.
+public sealed partial class GameAuthority
+{
+    readonly Dictionary<int, string> _buildOwnerIds = new();
+
+    /// <summary>
+    /// Stable PlayerId of a connected player (PlayerInfo.PlayerId), recorded as the Owner of the
+    /// buildings they place. Without it the owner is "net:&lt;netId&gt;".
+    /// </summary>
+    public void SetPlayerId(int netId, string playerId)
+    {
+        if (string.IsNullOrEmpty(playerId)) _buildOwnerIds.Remove(netId);
+        else _buildOwnerIds[netId] = playerId;
+    }
+
+    /// <summary>PlaceBuildingCommand / RemoveBuildingCommand; false = not a building command.</summary>
+    bool HandleBuilding(int netId, Player p, GameCommand command)
+    {
+        switch (command)
+        {
+            case PlaceBuildingCommand c:
+                PlaceBuilding(netId, p, c);
+                return true;
+            case RemoveBuildingCommand c:
+                RemoveBuilding(netId, p, c.Id);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// Why a building of <paramref name="def"/> cannot stand at origin cell (x, z) with this rotation
+    /// (ground, slope, other buildings, resource nodes, player figures), or null if the spot is free.
+    /// Reach and cost are checked separately. Shared by the authority and the client's build preview
+    /// (which passes its mirrored state); <paramref name="players"/> may be null.
+    /// </summary>
+    public static string PlacementProblem(BuildingDef def, int x, int z, int rotation,
+        Func<double, double, float> groundAt, INodeLookup nodes, WorldChanges changes, BuildingStore buildings,
+        IEnumerable<(double X, double Z)> players = null)
+    {
+        if (def == null || rotation < 0 || rotation > 3) return BuildRules.TextNoRoom;
+        var f = Footprint.Of(def, x, z, rotation);
+
+        if (groundAt != null)
+        {
+            foreach (var (cx, cz) in f.Cells())
+            {
+                if (!(groundAt(cx + 0.5, cz + 0.5) > WaterLevel + BuildRules.LandMargin)) return BuildRules.TextWater;
+            }
+            float lo = float.MaxValue, hi = float.MinValue;
+            for (int gz = f.Z0; gz <= f.Z1; gz++)
+            for (int gx = f.X0; gx <= f.X1; gx++)
+            {
+                float h = groundAt(gx, gz);
+                if (!float.IsFinite(h)) return BuildRules.TextNoRoom;
+                lo = Math.Min(lo, h);
+                hi = Math.Max(hi, h);
+            }
+            if (hi - lo > BuildRules.MaxSlope) return BuildRules.TextTooSteep;
+        }
+
+        if (buildings != null)
+        {
+            foreach (var b in buildings.All)
+            {
+                if (b.GetFootprint().Overlaps(f)) return BuildRules.TextNoRoom;
+            }
+        }
+
+        if (nodes != null)
+        {
+            double half = Math.Sqrt(f.W * f.W + f.D * f.D) * 0.5;
+            foreach (var (id, facts) in nodes.Near(f.CenterX, f.CenterZ, half + BuildRules.Clearance))
+            {
+                if (facts.Def == null || (changes != null && changes.IsDepleted(id))) continue;
+                if (f.DistanceTo(facts.X, facts.Z) < facts.ReachRadius + BuildRules.Clearance) return BuildRules.TextNoRoom;
+            }
+        }
+
+        if (players != null)
+        {
+            foreach (var (px, pz) in players)
+            {
+                if (f.DistanceTo(px, pz) < PlayerRadius) return BuildRules.TextNoRoom;
+            }
+        }
+        return null;
+    }
+
+    void PlaceBuilding(int netId, Player p, PlaceBuildingCommand c)
+    {
+        var def = BuildingDatabase.Get(c.Def);
+        if (def == null || c.Rotation < 0 || c.Rotation > 3) return;
+        var f = Footprint.Of(def, c.X, c.Z, c.Rotation);
+        if (p.Swimming)
+        {
+            BuildRejected(netId, BuildRules.TextWater);
+            return;
+        }
+        if (!BuildRules.InReach(f, p.X, p.Z, ReachSlack))
+        {
+            BuildRejected(netId, BuildRules.TextTooFar);
+            return;
+        }
+        var positions = new List<(double, double)>();
+        foreach (var other in _players.Values) positions.Add((other.X, other.Z));
+        string problem = PlacementProblem(def, c.X, c.Z, c.Rotation, GroundAt, Nodes, Changes, Buildings, positions);
+        if (problem != null)
+        {
+            BuildRejected(netId, problem);
+            return;
+        }
+        if (!BuildRules.CanAfford(def, p.Inventory))
+        {
+            BuildRejected(netId, $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, p.Inventory)}");
+            return;
+        }
+
+        foreach (var cost in def.Cost) p.Inventory.Remove(cost.Item, cost.Amount);
+        var building = new Building
+        {
+            Def = def.Id,
+            X = c.X,
+            Z = c.Z,
+            Rotation = c.Rotation,
+            Owner = _buildOwnerIds.TryGetValue(netId, out var pid) ? pid : $"net:{netId}",
+        };
+        if (def.StorageSlots > 0)
+        {
+            building.Storage = new List<SlotData>();
+            for (int i = 0; i < def.StorageSlots; i++) building.Storage.Add(new SlotData { Slot = i, Item = "", Count = 0 });
+        }
+        Buildings.Add(building);
+        Sink?.Broadcast(new BuildingUpsertEvent(building.Clone(), netId));
+        SyncInventory(netId, p);
+    }
+
+    void RemoveBuilding(int netId, Player p, long id)
+    {
+        var building = Buildings.Get(id);
+        if (building == null)
+        {
+            Sink?.Send(netId, new BuildingRemovedEvent(id, 0)); // the sender's mirror is out of date
+            return;
+        }
+        var def = BuildingDatabase.Get(building.Def);
+        var f = building.GetFootprint(def);
+        if (!BuildRules.InReach(f, p.X, p.Z, ReachSlack))
+        {
+            BuildRejected(netId, BuildRules.TextTooFar);
+            return;
+        }
+
+        Buildings.Remove(id);
+        Sink?.Broadcast(new BuildingRemovedEvent(id, netId));
+
+        var gained = new List<ItemStack>();
+        var rest = new List<ItemStack>();
+        bool refundOverflow = false;
+        foreach (var cost in def?.Cost ?? new List<BuildCost>())
+        {
+            int left = p.Inventory.Add(cost.Item, cost.Amount);
+            if (cost.Amount - left > 0) gained.Add(new ItemStack(cost.Item, cost.Amount - left));
+            if (left > 0)
+            {
+                rest.Add(new ItemStack(cost.Item, left));
+                refundOverflow = true;
+            }
+        }
+        foreach (var s in building.Storage ?? new List<SlotData>())
+        {
+            if (s != null && !string.IsNullOrEmpty(s.Item) && s.Count > 0) rest.Add(new ItemStack(s.Item, s.Count));
+        }
+        if (gained.Count > 0)
+        {
+            SyncInventory(netId, p);
+            foreach (var g in gained) Sink?.Send(netId, new ItemsGainedEvent(g.Item, g.Count, null));
+        }
+        if (rest.Count > 0)
+        {
+            var pile = Piles.Drop(f.CenterX, f.CenterZ, rest);
+            if (pile != null) Sink?.Broadcast(new PileUpsertEvent(pile.Clone(), 0));
+            if (refundOverflow) Sink?.Send(netId, new NoticeEvent(TextInventoryFullDropped, true));
+        }
+    }
+
+    void BuildRejected(int netId, string text) => Sink?.Send(netId, new NoticeEvent(text, true));
+}

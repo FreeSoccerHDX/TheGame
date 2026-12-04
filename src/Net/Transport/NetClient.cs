@@ -394,11 +394,13 @@ public partial class NetClient : Node, IPlayerDirectory
         if (w.Player.Inventory != null) inventory.LoadData(w.Player.Inventory);
         var vitals = w.Player.Vitals?.Clone() ?? new PlayerVitals();
         var crafting = new CraftQueue();
-        var session = new WorldSession(changes, piles, inventory) { Vitals = vitals, Crafting = crafting };
+        var buildings = new BuildingStore();
+        var session = new WorldSession(changes, piles, inventory) { Vitals = vitals, Crafting = crafting, Buildings = buildings };
         var mirror = new ClientMirror(changes, piles, inventory, w.NetId, cmd => SendReliable(new CommandMsg(cmd)))
         {
             Vitals = vitals,
             Crafting = crafting,
+            Buildings = buildings,
         };
         if (w.Snapshot != null) mirror.ApplySnapshot(w.Snapshot);
         session.Actions = mirror;

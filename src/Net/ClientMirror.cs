@@ -22,6 +22,8 @@ public sealed class ClientMirror : IGameActions
     public PlayerVitals Vitals { get; init; } = new();
     /// <summary>Crafting queue of the local player as the server reports it (CraftQueueEvent).</summary>
     public CraftQueue Crafting { get; init; } = new();
+    /// <summary>Placed buildings as the server reports them (snapshot, BuildingUpsertEvent, BuildingRemovedEvent).</summary>
+    public BuildingStore Buildings { get; init; } = new();
 
     public ClientMirror(WorldChanges changes, PileStore piles, Inventory inventory, int localNetId, Action<GameCommand> send)
     {
@@ -56,6 +58,7 @@ public sealed class ClientMirror : IGameActions
                 .Select(n => new KeyValuePair<ResourceId, ResourceState>(n.Node, n.State)));
         }
         Piles?.ReplaceAll(snapshot.Piles ?? new List<ItemPile>());
+        Buildings?.ReplaceAll((snapshot.Buildings ?? new List<Building>()).Where(b => b != null));
     }
 
     /// <summary>An event from the server: apply it to the mirror, then raise EventReceived.</summary>
@@ -78,6 +81,12 @@ public sealed class ClientMirror : IGameActions
                 break;
             case VitalsEvent v:
                 Vitals?.Set(v.Food, v.Water, v.Health);
+                break;
+            case BuildingUpsertEvent bu:
+                if (bu.Building != null) Buildings?.Upsert(bu.Building);
+                break;
+            case BuildingRemovedEvent br:
+                Buildings?.Remove(br.Id);
                 break;
             case CraftQueueEvent q:
                 Crafting?.Replace(q.Jobs ?? new List<CraftJob>());

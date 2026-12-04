@@ -6,7 +6,8 @@ using ModularSandbox.Game;
 namespace ModularSandbox.Net;
 
 // Shared contract of the multiplayer layer (roadmap stages 12–16, see docs/MULTIPLAYER.md);
-// handcrafting (stage 18) and hunger/thirst (stage 19) added in protocol version 2.
+// handcrafting (stage 18) and hunger/thirst (stage 19) added in protocol version 2; buildings,
+// stations and storage (stages 20–22) in protocol version 3.
 // Everything in src/Net/*.cs (not in subfolders) must stay free of Godot types: these files
 // are also compiled into tools/CoreTests. Godot-dependent network code lives in src/Net/Transport/.
 //
@@ -19,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 2;
+    public const int ProtocolVersion = 3;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -84,6 +85,9 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(CancelCraftCommand), "craft-")]
 [JsonDerivedType(typeof(ConsumeSlotCommand), "eat")]
 [JsonDerivedType(typeof(DrinkCommand), "drink")]
+[JsonDerivedType(typeof(PlaceBuildingCommand), "build")]
+[JsonDerivedType(typeof(RemoveBuildingCommand), "unbuild")]
+[JsonDerivedType(typeof(StorageTransferCommand), "store")]
 public abstract record GameCommand;
 
 /// <summary>One tool swing hit the node (sent at the strike moment of the animation).</summary>
@@ -109,6 +113,20 @@ public sealed record CancelCraftCommand(int Index) : GameCommand;
 public sealed record ConsumeSlotCommand(int Slot) : GameCommand;
 /// <summary>Drink from the water at (X, Z): must be water and within reach of the player (stage 19).</summary>
 public sealed record DrinkCommand(double X, double Z) : GameCommand;
+/// <summary>
+/// Place a building (stage 20): footprint origin cell (X, Z) and quarter turns (see Building). The
+/// authority checks reach, ground, overlaps and the cost, takes the cost from the inventory and
+/// broadcasts BuildingUpsertEvent.
+/// </summary>
+public sealed record PlaceBuildingCommand(string Def, int X, int Z, int Rotation) : GameCommand;
+/// <summary>Tear a building down (refund into the inventory, rest and storage content as a pile).</summary>
+public sealed record RemoveBuildingCommand(long Id) : GameCommand;
+/// <summary>
+/// Move items between the own inventory and a storage building in reach (stage 22). IntoStorage:
+/// from inventory slot FromSlot to storage slot ToSlot (-1 = anywhere it fits); otherwise from storage
+/// slot FromSlot to inventory slot ToSlot (-1 = anywhere). Count 0 = the whole stack.
+/// </summary>
+public sealed record StorageTransferCommand(long BuildingId, bool IntoStorage, int FromSlot, int ToSlot, int Count) : GameCommand;
 
 // ---------------------------------------------------------------- events (authority to clients)
 
@@ -135,6 +153,8 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(WorkStoppedEvent), "stop")]
 [JsonDerivedType(typeof(CraftQueueEvent), "craftq")]
 [JsonDerivedType(typeof(VitalsEvent), "vitals")]
+[JsonDerivedType(typeof(BuildingUpsertEvent), "bld")]
+[JsonDerivedType(typeof(BuildingRemovedEvent), "bld-")]
 public abstract record GameEvent;
 
 /// <summary>
@@ -159,6 +179,10 @@ public sealed record WorkStoppedEvent(ResourceId Node, string Reason) : GameEven
 public sealed record CraftQueueEvent(List<CraftJob> Jobs) : GameEvent;
 /// <summary>To the owner: food, water and health (0..PlayerVitals.Max), sent throttled and right after eating or drinking.</summary>
 public sealed record VitalsEvent(float Food, float Water, float Health) : GameEvent;
+/// <summary>To everybody: a building was placed or its content changed (copy, includes Storage). <paramref name="ByNetId"/> = player who caused it (0 = none).</summary>
+public sealed record BuildingUpsertEvent(Building Building, int ByNetId) : GameEvent;
+/// <summary>To everybody: a building is gone (torn down by <paramref name="ByNetId"/>).</summary>
+public sealed record BuildingRemovedEvent(long Id, int ByNetId) : GameEvent;
 
 /// <summary>Stored state of one node, for snapshots.</summary>
 public sealed record NodeStateEntry(ResourceId Node, ResourceState State);
@@ -170,6 +194,7 @@ public sealed class WorldSnapshot
     public double Now { get; set; }
     public List<NodeStateEntry> Nodes { get; set; } = new();
     public List<ItemPile> Piles { get; set; } = new();
+    public List<Building> Buildings { get; set; } = new();
 }
 
 // ---------------------------------------------------------------- seams
@@ -206,6 +231,9 @@ public readonly record struct NodeFacts(ResourceDef Def, double X, double Z, flo
 public interface INodeLookup
 {
     bool TryGet(ResourceId id, out NodeFacts facts);
+
+    /// <summary>Nodes (present or depleted; check WorldChanges) whose position lies within <paramref name="radius"/> of (x, z) plus their reach radius. Default: none (test fakes).</summary>
+    IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
 }
 
 /// <summary>Who is connected (for the player list and name tags). Implemented by the network layer.</summary>

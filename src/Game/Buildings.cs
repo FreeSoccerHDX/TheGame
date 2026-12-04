@@ -1,0 +1,412 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+
+namespace ModularSandbox.Game;
+
+// Buildings (roadmap stages 20–22). CONTRACT (stub). Owner: building agent (stage 20).
+// Keep every member below with its meaning; add what you need. Godot-free.
+
+/// <summary>One item of a building's cost.</summary>
+public sealed class BuildCost
+{
+    public string Item { get; set; }
+    public int Amount { get; set; }
+}
+
+/// <summary>A building type from data/buildings.json.</summary>
+public sealed class BuildingDef
+{
+    /// <summary>Stable id, e.g. "building.workbench".</summary>
+    public string Id { get; set; }
+    public string Name { get; set; }
+    public string Description { get; set; }
+    /// <summary>Menu group ("Lager", "Produktion", …).</summary>
+    public string Category { get; set; }
+    /// <summary>Footprint in grid cells (1 cell = 1 m) at rotation 0: SizeX along +X, SizeZ along +Z.</summary>
+    public int SizeX { get; set; } = 1;
+    public int SizeZ { get; set; } = 1;
+    /// <summary>Height in metres (selection, simple collision).</summary>
+    public float Height { get; set; } = 1f;
+    public List<BuildCost> Cost { get; set; } = new();
+    /// <summary>Icon file in res://assets/icons/ (build menu).</summary>
+    public string Icon { get; set; }
+    /// <summary>Model id for the 3D model registry (BuildingModels); null = Id.</summary>
+    public string Model { get; set; }
+    /// <summary>Crafting station this building provides ("workbench", "campfire"), or null.</summary>
+    public string Station { get; set; }
+    /// <summary>Storage slots (chest), 0 = no storage.</summary>
+    public int StorageSlots { get; set; }
+    /// <summary>Light radius in metres (campfire), 0 = none.</summary>
+    public float LightRadius { get; set; }
+}
+
+/// <summary>All building types (loaded by GameData from data/buildings.json).</summary>
+public static class BuildingDatabase
+{
+    static readonly Dictionary<string, BuildingDef> ById = new();
+    static List<BuildingDef> _all = new();
+
+    public static IReadOnlyList<BuildingDef> All => _all;
+    public static IReadOnlyList<string> Warnings { get; private set; } = Array.Empty<string>();
+
+    /// <summary>
+    /// Replaces all definitions with those of the JSON text: {"buildings": [...]} or a bare array
+    /// (camelCase, comments and trailing commas allowed). Malformed JSON throws <see cref="JsonException"/>
+    /// and keeps the old definitions; bad entries are skipped or corrected and listed in <see cref="Warnings"/>.
+    /// Cost items are checked against the ItemDatabase when it holds items. A later entry with the same id wins.
+    /// </summary>
+    public static void LoadFromJson(string json)
+    {
+        var warnings = new List<string>();
+        var defs = GameJson.ReadList<BuildingDef>(json, "buildings", warnings);
+        var byId = new Dictionary<string, BuildingDef>(StringComparer.Ordinal);
+        var order = new List<BuildingDef>();
+        bool checkItems = ItemDatabase.All.Count > 0;
+        foreach (var def in defs)
+        {
+            if (string.IsNullOrWhiteSpace(def.Id))
+            {
+                warnings.Add("building without id skipped");
+                continue;
+            }
+            if (!Normalize(def, checkItems, warnings)) continue;
+            if (byId.TryGetValue(def.Id, out var old))
+            {
+                warnings.Add($"{def.Id}: defined twice, the later entry wins");
+                order[order.IndexOf(old)] = def;
+            }
+            else order.Add(def);
+            byId[def.Id] = def;
+        }
+        ById.Clear();
+        foreach (var (id, def) in byId) ById[id] = def;
+        _all = order;
+        Warnings = warnings.AsReadOnly();
+    }
+
+    static bool Normalize(BuildingDef def, bool checkItems, List<string> warnings)
+    {
+        if (string.IsNullOrWhiteSpace(def.Name))
+        {
+            warnings.Add($"{def.Id}: no name, using the id");
+            def.Name = def.Id;
+        }
+        if (def.SizeX < 1 || def.SizeX > BuildRules.MaxSize || def.SizeZ < 1 || def.SizeZ > BuildRules.MaxSize)
+        {
+            warnings.Add($"{def.Id}: size {def.SizeX}×{def.SizeZ} out of 1..{BuildRules.MaxSize}, clamped");
+            def.SizeX = Math.Clamp(def.SizeX, 1, BuildRules.MaxSize);
+            def.SizeZ = Math.Clamp(def.SizeZ, 1, BuildRules.MaxSize);
+        }
+        if (!(def.Height > 0f) || !float.IsFinite(def.Height))
+        {
+            warnings.Add($"{def.Id}: height {def.Height} invalid, using 1");
+            def.Height = 1f;
+        }
+        if (def.StorageSlots < 0 || def.StorageSlots > 64)
+        {
+            warnings.Add($"{def.Id}: storageSlots {def.StorageSlots} out of 0..64, clamped");
+            def.StorageSlots = Math.Clamp(def.StorageSlots, 0, 64);
+        }
+        if (!(def.LightRadius >= 0f) || !float.IsFinite(def.LightRadius)) def.LightRadius = 0f;
+        var cost = new List<BuildCost>();
+        foreach (var c in def.Cost ?? new List<BuildCost>())
+        {
+            if (c == null || string.IsNullOrWhiteSpace(c.Item) || c.Amount <= 0)
+            {
+                warnings.Add($"{def.Id}.cost: entry without item or amount skipped");
+                continue;
+            }
+            if (checkItems && ItemDatabase.Get(c.Item) == null)
+            {
+                warnings.Add($"{def.Id}.cost: unknown item \"{c.Item}\" – building skipped");
+                return false;
+            }
+            var same = cost.FirstOrDefault(x => x.Item == c.Item);
+            if (same != null) same.Amount += c.Amount;
+            else cost.Add(new BuildCost { Item = c.Item, Amount = c.Amount });
+        }
+        def.Cost = cost;
+        if (string.IsNullOrWhiteSpace(def.Station)) def.Station = null;
+        return true;
+    }
+
+    public static BuildingDef Get(string id) => id != null && ById.TryGetValue(id, out var d) ? d : null;
+}
+
+/// <summary>
+/// A placed building. Grid position: the footprint covers the cells [X, X + w) × [Z, Z + d) where
+/// (w, d) = (SizeX, SizeZ) for Rotation 0 and 2 and (SizeZ, SizeX) for 1 and 3. Rotation counts
+/// quarter turns clockwise seen from above (0..3).
+/// </summary>
+public sealed class Building
+{
+    public long Id { get; set; }
+    public string Def { get; set; }
+    public int X { get; set; }
+    public int Z { get; set; }
+    public int Rotation { get; set; }
+    /// <summary>PlayerId of the builder (for later ownership rules).</summary>
+    public string Owner { get; set; }
+    /// <summary>Content of a storage building (StorageSlots entries), null otherwise.</summary>
+    public List<SlotData> Storage { get; set; }
+
+    /// <summary>Footprint of this building (needs its definition; unknown definition = 1×1).</summary>
+    public Footprint GetFootprint(BuildingDef def = null)
+    {
+        def ??= BuildingDatabase.Get(Def);
+        return Footprint.Of(def?.SizeX ?? 1, def?.SizeZ ?? 1, X, Z, Rotation);
+    }
+
+    public Building Clone() => new()
+    {
+        Id = Id,
+        Def = Def,
+        X = X,
+        Z = Z,
+        Rotation = Rotation,
+        Owner = Owner,
+        Storage = Storage?.Select(s => new SlotData { Slot = s.Slot, Item = s.Item, Count = s.Count }).ToList(),
+    };
+}
+
+/// <summary>
+/// The placed buildings of a world (authority's state on a host/server, mirror on a client).
+/// Saved as entities/buildings.json. Main thread only.
+/// </summary>
+public sealed class BuildingStore
+{
+    public const string FileName = "buildings.json";
+
+    readonly Dictionary<long, Building> _byId = new();
+    long _nextId = 1;
+
+    public event Action<Building> Added;
+    public event Action<Building> Removed;
+    public event Action<Building> Changed;
+
+    public IReadOnlyCollection<Building> All => _byId.Values;
+    public long NextId => _nextId;
+
+    public Building Get(long id) => _byId.TryGetValue(id, out var b) ? b : null;
+
+    /// <summary>Adds a new building with the next id (authority side) and raises Added.</summary>
+    public Building Add(Building building)
+    {
+        building.Id = _nextId++;
+        _byId[building.Id] = building;
+        Added?.Invoke(building);
+        return building;
+    }
+
+    /// <summary>Adds or replaces a building with its own id (mirror side, or after a content change) and raises Added or Changed.</summary>
+    public Building Upsert(Building building)
+    {
+        bool existed = _byId.ContainsKey(building.Id);
+        _byId[building.Id] = building;
+        _nextId = Math.Max(_nextId, building.Id + 1);
+        if (existed) Changed?.Invoke(building);
+        else Added?.Invoke(building);
+        return building;
+    }
+
+    public bool Remove(long id)
+    {
+        if (!_byId.Remove(id, out var b)) return false;
+        Removed?.Invoke(b);
+        return true;
+    }
+
+    /// <summary>Replaces everything (snapshot on join); raises Removed/Added for the differences.</summary>
+    public void ReplaceAll(IEnumerable<Building> buildings)
+    {
+        foreach (var id in _byId.Keys.ToList()) Remove(id);
+        foreach (var b in buildings ?? Enumerable.Empty<Building>()) Upsert(b);
+    }
+
+    /// <summary>Problem of the last Load or Save (null = fine).</summary>
+    public string LastError { get; private set; }
+
+    const int FileVersion = 1;
+    bool _fileUnreadable;
+
+    sealed class FileDto
+    {
+        public int Version { get; set; }
+        public long NextId { get; set; }
+        public List<Building> Buildings { get; set; } = new();
+    }
+
+    /// <summary>
+    /// Loads entities/buildings.json from the folder (missing file = none). Replaces the content
+    /// without events (views read <see cref="All"/> when they start). A newer or corrupt file is
+    /// skipped (LastError set) and copied to "*.unreadable" before the next Save overwrites it.
+    /// </summary>
+    public void Load(string entitiesFolder)
+    {
+        _byId.Clear();
+        _nextId = 1;
+        _fileUnreadable = false;
+        LastError = null;
+        if (string.IsNullOrEmpty(entitiesFolder)) return;
+        string path = Path.Combine(entitiesFolder, FileName);
+        if (!File.Exists(path)) return;
+        try
+        {
+            var file = JsonSerializer.Deserialize<FileDto>(GameJson.StripBom(File.ReadAllText(path)), GameJson.Read)
+                       ?? throw new InvalidDataException("empty document");
+            if (file.Version > FileVersion)
+            {
+                _fileUnreadable = true;
+                LastError = $"{FileName}: version {file.Version} is newer than {FileVersion}, skipped";
+                return;
+            }
+            if (file.Version < 1) throw new InvalidDataException($"invalid version {file.Version}");
+            long maxId = 0;
+            var needId = new List<Building>();
+            foreach (var b in file.Buildings ?? new List<Building>())
+            {
+                if (b == null || string.IsNullOrEmpty(b.Def)) continue;
+                b.Rotation = ((b.Rotation % 4) + 4) % 4;
+                b.Storage = b.Storage?.Where(e => e != null).ToList();
+                if (b.Id <= 0 || _byId.ContainsKey(b.Id)) needId.Add(b);
+                else
+                {
+                    _byId[b.Id] = b;
+                    maxId = Math.Max(maxId, b.Id);
+                }
+            }
+            _nextId = Math.Max(Math.Max(file.NextId, maxId + 1), 1);
+            foreach (var b in needId)
+            {
+                b.Id = _nextId++;
+                _byId[b.Id] = b;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException)
+        {
+            _byId.Clear();
+            _nextId = 1;
+            _fileUnreadable = true;
+            LastError = $"{FileName}: unreadable, skipped ({e.Message})";
+        }
+    }
+
+    /// <summary>Writes entities/buildings.json atomically (temp file → validate → replace); problems go to LastError.</summary>
+    public void Save(string entitiesFolder)
+    {
+        LastError = null;
+        try
+        {
+            if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
+            Directory.CreateDirectory(entitiesFolder);
+            string path = Path.Combine(entitiesFolder, FileName);
+            if (_fileUnreadable && File.Exists(path)) File.Copy(path, path + ".unreadable", overwrite: true);
+            var file = new FileDto
+            {
+                Version = FileVersion,
+                NextId = _nextId,
+                Buildings = _byId.Values.OrderBy(b => b.Id).ToList(),
+            };
+            string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
+            GameJson.WriteAtomic(path, GameJson.Utf8(json), tmp =>
+            {
+                var back = JsonSerializer.Deserialize<FileDto>(File.ReadAllText(tmp), GameJson.Read);
+                if (back == null || back.Version != FileVersion || back.NextId != file.NextId || (back.Buildings?.Count ?? 0) != file.Buildings.Count)
+                    throw new InvalidDataException("validation of the written building file failed");
+            });
+            _fileUnreadable = false;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException or ArgumentException)
+        {
+            LastError = $"{FileName}: not saved ({e.Message})";
+        }
+    }
+}
+
+/// <summary>
+/// The cells a building covers: [X0, X0 + W) × [Z0, Z0 + D) in world metres (1 cell = 1 m).
+/// W/D are SizeX/SizeZ, swapped for rotations 1 and 3.
+/// </summary>
+public readonly record struct Footprint(int X0, int Z0, int W, int D)
+{
+    public static Footprint Of(int sizeX, int sizeZ, int x, int z, int rotation)
+    {
+        bool swap = (((rotation % 4) + 4) % 4) % 2 == 1;
+        return new Footprint(x, z, swap ? sizeZ : sizeX, swap ? sizeX : sizeZ);
+    }
+
+    public static Footprint Of(BuildingDef def, int x, int z, int rotation) => Of(def?.SizeX ?? 1, def?.SizeZ ?? 1, x, z, rotation);
+
+    public int X1 => X0 + W;
+    public int Z1 => Z0 + D;
+    public double CenterX => X0 + W * 0.5;
+    public double CenterZ => Z0 + D * 0.5;
+
+    /// <summary>Every covered cell (its lower corner).</summary>
+    public IEnumerable<(int X, int Z)> Cells()
+    {
+        for (int z = Z0; z < Z1; z++)
+        for (int x = X0; x < X1; x++)
+            yield return (x, z);
+    }
+
+    public bool Overlaps(Footprint o) => X0 < o.X1 && o.X0 < X1 && Z0 < o.Z1 && o.Z0 < Z1;
+
+    public bool Contains(double x, double z) => x >= X0 && x <= X1 && z >= Z0 && z <= Z1;
+
+    /// <summary>Distance from (x, z) to the rectangle (0 inside).</summary>
+    public double DistanceTo(double x, double z)
+    {
+        double dx = Math.Max(Math.Max(X0 - x, 0), x - X1);
+        double dz = Math.Max(Math.Max(Z0 - z, 0), z - Z1);
+        return Math.Sqrt(dx * dx + dz * dz);
+    }
+
+    /// <summary>The origin cell that centres a footprint of this size on (x, z), snapped to the 1 m grid.</summary>
+    public static (int X, int Z) OriginFor(BuildingDef def, int rotation, double x, double z)
+    {
+        var f = Of(def, 0, 0, rotation);
+        return ((int)Math.Round(x - f.W * 0.5), (int)Math.Round(z - f.D * 0.5));
+    }
+}
+
+/// <summary>Shared numbers of the building rules (authority and the client's preview use the same).</summary>
+public static class BuildRules
+{
+    /// <summary>Largest footprint side in cells.</summary>
+    public const int MaxSize = 8;
+    /// <summary>Building reach: the player may be at most this far from the footprint centre (plus half its diagonal).</summary>
+    public const double Reach = 8.0;
+    /// <summary>Highest allowed difference of the ground heights at the footprint corners (metres).</summary>
+    public const float MaxSlope = 0.8f;
+    /// <summary>The ground at every cell centre must lie this much above the water level.</summary>
+    public const float LandMargin = 0.1f;
+    /// <summary>Extra clearance (metres) around resource nodes and players.</summary>
+    public const double Clearance = 0.1;
+
+    public const string TextTooFar = "Zu weit weg";
+    public const string TextNoRoom = "Hier ist kein Platz";
+    public const string TextTooSteep = "Zu steil";
+    public const string TextWater = "Nicht im Wasser";
+    public const string TextMissing = "Dir fehlen Materialien";
+
+    /// <summary>True if (px, pz) is within building reach of the footprint.</summary>
+    public static bool InReach(Footprint f, double px, double pz, double slack = 0) => f.DistanceTo(px, pz) <= Reach + slack;
+
+    /// <summary>"2 Bretter, 1 Stein" of what the inventory lacks for the cost (empty = nothing missing).</summary>
+    public static string MissingText(BuildingDef def, Inventory inv)
+    {
+        var parts = new List<string>();
+        foreach (var c in def?.Cost ?? new List<BuildCost>())
+        {
+            int have = inv?.Count(c.Item) ?? 0;
+            if (have < c.Amount) parts.Add($"{c.Amount - have} {ItemDatabase.NameOf(c.Item)}");
+        }
+        return string.Join(", ", parts);
+    }
+
+    public static bool CanAfford(BuildingDef def, Inventory inv) => def != null && def.Cost.All(c => (inv?.Count(c.Item) ?? 0) >= c.Amount);
+}

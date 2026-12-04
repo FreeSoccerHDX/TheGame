@@ -125,6 +125,7 @@ public static class SaveSystem
             session.Changes.Save(ChunksFolder(save));
             if (session.Changes.LastError != null) GD.PushWarning($"[save] chunks: {session.Changes.LastError}");
             session.Piles.Save(EntitiesFolder(save));
+            session.Buildings?.Save(EntitiesFolder(save));
         }
         save.Meta.LastPlayedUtc = DateTime.UtcNow;
         save.Meta.PlayTimeSeconds += addPlaySeconds;
@@ -147,6 +148,20 @@ public static class SaveSystem
             GD.PushWarning($"[save] item piles unreadable, starting without: {e.Message}");
         }
         GD.Print($"[save] world state: {changes.Count} changed resource nodes, {piles.All.Count} item piles");
+    }
+
+    /// <summary>Loads the placed buildings of a save (missing file = none).</summary>
+    public static void LoadBuildings(SaveInfo save, Game.BuildingStore buildings)
+    {
+        try
+        {
+            buildings.Load(EntitiesFolder(save));
+        }
+        catch (Exception e)
+        {
+            GD.PushWarning($"[save] buildings unreadable, starting without: {e.Message}");
+        }
+        GD.Print($"[save] buildings: {buildings.All.Count}");
     }
 
     public static string ChunksFolder(SaveInfo save) => Path.Combine(save.FolderPath, "chunks");

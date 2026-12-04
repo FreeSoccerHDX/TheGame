@@ -6,7 +6,8 @@ namespace ModularSandbox.UI;
 /// <summary>
 /// One slot of the inventory grid: icon, count (bottom right, hidden for 1), hover highlight.
 /// Drag and drop, right click (eat food, otherwise split; Shift always splits) and double click
-/// (eat) are forwarded to the owning InventoryWindow.
+/// (eat) are forwarded to the owning InventoryWindow. Shift+left click moves the stack into an open
+/// chest (InventoryWindow.QuickMove); chest slots may be dropped onto inventory slots (ForeignDrop).
 /// </summary>
 public partial class InventorySlot : Control
 {
@@ -130,11 +131,14 @@ public partial class InventorySlot : Control
 
     public override Variant _GetDragData(Vector2 atPosition) => _window?.BeginDrag(this) ?? default;
 
-    public override bool _CanDropData(Vector2 atPosition, Variant data) => _window != null && _window.IsOwnDrag(data, out _);
+    public override bool _CanDropData(Vector2 atPosition, Variant data) =>
+        _window != null && (_window.IsOwnDrag(data, out _) || _window.CanDropForeign(data));
 
     public override void _DropData(Vector2 atPosition, Variant data)
     {
-        if (_window != null && _window.IsOwnDrag(data, out int from)) _window.DropOnSlot(from, Index);
+        if (_window == null) return;
+        if (_window.IsOwnDrag(data, out int from)) _window.DropOnSlot(from, Index);
+        else if (_window.CanDropForeign(data)) _window.DropForeign(data, Index);
     }
 
     public override void _GuiInput(InputEvent e)
@@ -143,6 +147,10 @@ public partial class InventorySlot : Control
         {
             if (right.ShiftPressed || !(_window?.ConsumeSlot(Index) ?? false)) _window?.SplitSlot(Index);
             AcceptEvent();
+        }
+        else if (e is InputEventMouseButton { Pressed: true, ShiftPressed: true, ButtonIndex: MouseButton.Left })
+        {
+            if (_window?.QuickMoveSlot(Index) ?? false) AcceptEvent();
         }
         else if (e is InputEventMouseButton { Pressed: true, DoubleClick: true, ButtonIndex: MouseButton.Left })
         {

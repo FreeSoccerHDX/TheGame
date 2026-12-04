@@ -1,0 +1,66 @@
+// Buildings (roadmap stages 20–22). Format: {"buildings": [...]}; JSON with comments and
+// trailing commas, property names in camelCase.
+// Fields per building:
+//   id            stable id "building.…", never rename (saves refer to it)
+//   name          German display name
+//   description   German text for the build menu
+//   category      menu group ("Lager", "Produktion", …)
+//   sizeX, sizeZ  footprint in 1 m cells at rotation 0 (sizeX along east, sizeZ along south)
+//   height        height in metres (selection, simple collision)
+//   cost          [{"item", "amount"}] taken from the inventory when placed, refunded when torn down
+//   icon          file in assets/icons/ for the build menu
+//   model         model id for BuildingModels (default: the id)
+//   station       crafting station it provides ("workbench", "campfire"), optional
+//   storageSlots  slots of a storage building (chest), 0 = none
+//   lightRadius   light radius in metres (campfire), 0 = none
+{
+  "buildings": [
+    {
+      "id": "building.chest",
+      "name": "Kiste",
+      "description": "Eine einfache Holzkiste mit 12 Fächern. Hier lagerst du, was nicht mehr ins Inventar passt.",
+      "category": "Lager",
+      "sizeX": 1,
+      "sizeZ": 1,
+      "height": 0.8,
+      "cost": [
+        { "item": "item.planks", "amount": 6 },
+      ],
+      "icon": "chest.png",
+      "storageSlots": 12,
+    },
+    {
+      "id": "building.workbench",
+      "name": "Werkbank",
+      "description": "Ein stabiler Arbeitstisch. Hier stellst du Werkzeuge und Bauteile her, die von Hand nicht gehen.",
+      "category": "Produktion",
+      "sizeX": 2,
+      "sizeZ": 1,
+      "height": 1.0,
+      "cost": [
+        { "item": "item.planks", "amount": 8 },
+        { "item": "item.sticks", "amount": 4 },
+        { "item": "item.stone", "amount": 2 },
+      ],
+      "icon": "workbench.png",
+      "station": "workbench",
+    },
+    {
+      "id": "building.campfire",
+      "name": "Lagerfeuer",
+      "description": "Ein Steinkreis mit Feuer. Spendet Licht und Wärme, hier kochst und brätst du Essen.",
+      "category": "Produktion",
+      "sizeX": 1,
+      "sizeZ": 1,
+      "height": 0.5,
+      "cost": [
+        { "item": "item.stone", "amount": 6 },
+        { "item": "item.sticks", "amount": 4 },
+        { "item": "item.wood", "amount": 2 },
+      ],
+      "icon": "campfire.png",
+      "station": "campfire",
+      "lightRadius": 6,
+    },
+  ],
+}

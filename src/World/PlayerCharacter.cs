@@ -37,6 +37,13 @@ public partial class PlayerCharacter : Node3D
     public bool InputEnabled { get; set; }
     /// <summary>Test hook: hover and click at this screen position instead of the mouse cursor.</summary>
     public Vector2? AimOverride { get; set; }
+    /// <summary>
+    /// Build mode (stage 20, set by the build menu): while not null, world clicks and keys go to
+    /// this handler first (true = consumed); gathering clicks and hover are off.
+    /// </summary>
+    public Func<InputEvent, bool> BuildInput { get; set; }
+    /// <summary>True while the build menu places or removes buildings (no gathering hover or clicks).</summary>
+    public bool InBuildMode => BuildInput != null;
 
     WorldView _view;
     WorldGenerator _gen;
@@ -58,7 +65,8 @@ public partial class PlayerCharacter : Node3D
     {
         _view = view;
         _gen = view.Generator;
-        _obstacles = new ObstacleField(_gen, view.Session?.Changes);
+        _obstacles?.Detach();
+        _obstacles = new ObstacleField(_gen, view.Session?.Changes, view.Session?.Buildings);
         InitGathering(view);
         WorldX = x;
         WorldZ = z;
@@ -85,6 +93,7 @@ public partial class PlayerCharacter : Node3D
         StopGathering();
         StopPickup();
         StopDrinking();
+        StopUsing();
         (x, z) = ClampWorld(x, z);
         (x, z) = _obstacles.Resolve(x, z, Radius);
         WorldX = x;
@@ -365,12 +374,18 @@ public partial class PlayerCharacter : Node3D
     public override void _UnhandledInput(InputEvent e)
     {
         if (!InputEnabled) return;
+        if (BuildInput != null && BuildInput(e))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (e.IsActionPressed("move_to"))
         {
             // Walk there (holding keeps following the cursor); cancels gathering and pickup.
             StopGathering();
             StopPickup();
             StopDrinking();
+            StopUsing();
             PickTarget(ScreenOf(e));
             _clickHeld = true;
             _repick = 0.15;
@@ -378,7 +393,8 @@ public partial class PlayerCharacter : Node3D
         }
         else if (e.IsActionPressed("interact"))
         {
-            // Item pile: go there and pick it up; tree or rock: go there and gather it; water: go there and drink.
+            // Item pile: go there and pick it up; tree or rock: go there and gather it; water: go there
+            // and drink; building: go there and use it.
             _hoverTimer = 0;
             Interact(ScreenOf(e));
             GetViewport().SetInputAsHandled();
@@ -416,7 +432,7 @@ public partial class PlayerCharacter : Node3D
     void UpdateMarker()
     {
         // Walking to a tree, rock or pile: the selection highlight already marks the goal.
-        if (!HasTarget || _job != null || _pileJob != null)
+        if (!HasTarget || _job != null || _pileJob != null || _useId != 0)
         {
             if (_marker.Visible) _marker.Visible = false;
             return;

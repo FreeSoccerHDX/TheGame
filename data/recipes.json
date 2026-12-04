@@ -13,6 +13,9 @@
 //   outputs     results [{"item", "count"}] of one unit
 //   duration    seconds per unit at a machine of speed 1 (handcrafted: × handcraftMultiplier)
 //   handcraft   true = can be made by hand without a machine (default true)
+//   station     crafting station needed nearby (stage 21): "workbench" or "campfire" (the
+//               "station" of a building in buildings.json); such a recipe is never made by hand
+//               and takes duration × 1 (stations work at speed 1, twice as fast as by hand)
 {
   "handcraftMultiplier": 2.0,
   "recipes": [
@@ -88,6 +91,66 @@
       ],
       "duration": 4.0,
       "handcraft": true,
+    },
+    {
+      "id": "recipe.planks_workbench",
+      "name": "Bretter (Werkbank)",
+      "inputs": [
+        { "item": "item.wood", "count": 1 },
+      ],
+      "outputs": [
+        { "item": "item.planks", "count": 4 },
+      ],
+      "duration": 1.5,
+      "station": "workbench",
+    },
+    {
+      "id": "recipe.stone_axe_workbench",
+      "name": "Steinaxt (Werkbank)",
+      "inputs": [
+        { "item": "item.sticks", "count": 2 },
+        { "item": "item.stone", "count": 3 },
+      ],
+      "outputs": [
+        { "item": "item.stone_axe", "count": 1 },
+      ],
+      "duration": 2.5,
+      "station": "workbench",
+    },
+    {
+      "id": "recipe.stone_pickaxe_workbench",
+      "name": "Steinspitzhacke (Werkbank)",
+      "inputs": [
+        { "item": "item.sticks", "count": 2 },
+        { "item": "item.stone", "count": 3 },
+      ],
+      "outputs": [
+        { "item": "item.stone_pickaxe", "count": 1 },
+      ],
+      "duration": 2.5,
+      "station": "workbench",
+    },
+    {
+      "id": "recipe.roasted_apple",
+      "inputs": [
+        { "item": "item.apple", "count": 1 },
+      ],
+      "outputs": [
+        { "item": "item.roasted_apple", "count": 1 },
+      ],
+      "duration": 4.0,
+      "station": "campfire",
+    },
+    {
+      "id": "recipe.roasted_pine_nuts",
+      "inputs": [
+        { "item": "item.pine_nuts", "count": 2 },
+      ],
+      "outputs": [
+        { "item": "item.roasted_pine_nuts", "count": 1 },
+      ],
+      "duration": 3.0,
+      "station": "campfire",
     },
   ],
 }

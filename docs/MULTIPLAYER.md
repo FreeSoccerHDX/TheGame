@@ -35,10 +35,11 @@ technisch dasselbe wie ein Host ohne Mitspieler.
   Godot-abhängiger Netzcode liegt in `src/Net/Transport/`.
 * **Befehle** (`GameCommand`): Schlag auf Knoten, Beutel nehmen, Slot ablegen, Inventar
   verschieben/teilen/sortieren; ab 0.6 (Protokoll 2) Herstellen und Abbrechen, Essen eines Slots,
-  Trinken an einem Wasserpunkt. Die Authority prüft jeden Befehl (Reichweite zur zuletzt
-  bekannten Position, Werkzeug im Inventar, Schlagrate, Platz, Rezept und Zutaten, Wasser).
+  Trinken an einem Wasserpunkt; ab 0.7 (Protokoll 3) Gebäude bauen und abreißen und Gegenstände
+  zwischen Inventar und Kiste verschieben. Die Authority prüft jeden Befehl (Reichweite zur zuletzt
+  bekannten Position, Werkzeug im Inventar, Schlagrate, Platz, Rezept und Zutaten, Station in der Nähe, Wasser, Bauplatz und Baukosten).
 * **Ereignisse** (`GameEvent`): Knoten geändert (an alle, mit Effekt Schlag/Fällen/Zerbröseln),
-  Beutel neu/geändert/weg (an alle), Inventar, Gewinn, Hinweis, Arbeit beendet, Herstell-Warteschlange,
+  Beutel neu/geändert/weg (an alle), Gebäude neu/geändert/weg samt Kisteninhalt (an alle), Inventar, Gewinn, Hinweis, Arbeit beendet, Herstell-Warteschlange,
   Sättigung/Wasser/Leben (nur an den betroffenen Spieler).
 * **Zeitabhängige Regeln:** `GameAuthority.Tick` läuft beim Besitzer der Welt jedes Bild
   (Einzelspieler nicht während der Pause): Herstellen (`GameAuthority.Crafting.cs`) und Hunger,

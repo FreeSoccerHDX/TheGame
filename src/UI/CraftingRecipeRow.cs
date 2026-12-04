@@ -53,7 +53,7 @@ public partial class CraftingRecipeRow : Button
         _max = CraftingStyle.Text("", 14, UiTheme.Positive, bold: true);
         _max.HorizontalAlignment = HorizontalAlignment.Right;
         right.AddChild(_max);
-        _time = CraftingStyle.Text(CraftingStyle.Seconds(recipe.HandcraftSeconds), 13, UiTheme.TextDim);
+        _time = CraftingStyle.Text(CraftingStyle.Seconds(recipe.CraftSeconds), 13, UiTheme.TextDim);
         _time.HorizontalAlignment = HorizontalAlignment.Right;
         right.AddChild(_time);
     }
@@ -76,12 +76,15 @@ public partial class CraftingRecipeRow : Button
         }
     }
 
-    /// <summary>How many units the free ingredients are enough for (0 = dimmed, "fehlt").</summary>
-    public void SetAvailable(int units)
+    /// <summary>
+    /// How many units the free ingredients are enough for (0 = dimmed, "fehlt"). A station recipe
+    /// without its station nearby is dimmed more and says "Werkbank fehlt" / "Lagerfeuer fehlt".
+    /// </summary>
+    public void SetAvailable(int units, bool stationNear = true)
     {
-        _max.Text = units > 0 ? $"×{units}" : "fehlt";
-        _max.AddThemeColorOverride("font_color", units > 0 ? UiTheme.Positive : CraftingStyle.Missing);
-        _content.Modulate = units > 0 ? Colors.White : new Color(1, 1, 1, 0.6f);
+        _max.Text = !stationNear ? $"{StationRules.Name(Recipe.Station)} fehlt" : units > 0 ? $"×{units}" : "fehlt";
+        _max.AddThemeColorOverride("font_color", stationNear && units > 0 ? UiTheme.Positive : CraftingStyle.Missing);
+        _content.Modulate = !stationNear ? new Color(1, 1, 1, 0.45f) : units > 0 ? Colors.White : new Color(1, 1, 1, 0.6f);
     }
 
     void ApplyStyle()

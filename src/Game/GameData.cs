@@ -47,6 +47,11 @@ public static class GameData
             ReportWarnings("recipes.json", RecipeDatabase.Warnings);
         });
 
+        LoadFile("buildings.json", json =>
+        {
+            BuildingDatabase.LoadFromJson(json);
+            ReportWarnings("buildings.json", BuildingDatabase.Warnings);
+        });
         CheckReferences();
         GD.Print($"[data] {ItemDatabase.All.Count} items, {ResourceDatabase.All.Count} resources, " +
                  $"{RecipeDatabase.All.Count} recipes, {Balancing.Current.InventorySlots} slots, mode {Balancing.Current.ResourceMode}");

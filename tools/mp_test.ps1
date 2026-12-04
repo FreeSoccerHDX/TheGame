@@ -179,6 +179,28 @@ function Test-CraftVitals([string]$group, [string]$name, [string]$label) {
     return (Get-Line $name '^\[mp\] drink:')
 }
 
+# Building, stations and storage of one client (log lines of Main.MpBuilding / Main.MpStations).
+# $observer: another game that must see the client's (still standing) building with chest content, live
+# (building+/building~) or in the snapshot when it joins later (building=). Empty = skip that check.
+function Test-BuildStations([string]$group, [string]$name, [string]$label, [string]$observer, [string]$observerLabel) {
+    $placed = Get-Line $name '^\[mp\] build placed:'
+    Add-Result $group "$label places a building through the server's rules (cost taken)" ([bool]("$placed" -match 'ok=True')) "$placed"
+    $blocked = Get-Line $name '^\[mp\] build blocked:'
+    Add-Result $group "$label cannot build on an invalid spot" ([bool]("$blocked" -match 'ok=True')) "$blocked"
+    $removed = Get-Line $name '^\[mp\] build removed:'
+    Add-Result $group "$label tears a building down (refund)" ([bool]("$removed" -match 'ok=True')) "$removed"
+    $station = Get-Line $name '^\[mp\] station craft:'
+    Add-Result $group "$label crafts at a station (only near it)" ([bool]("$station" -match 'ok=True')) "$station"
+    $storage = Get-Line $name '^\[mp\] storage:'
+    Add-Result $group "$label puts items into a chest and takes some back" ([bool]("$storage" -match 'ok=True')) "$storage"
+    if ($observer -and "$placed" -match 'placed: #(\d+)') {
+        $bid = $Matches[1]
+        $seen = Get-Line $observer "^\[mp\] building[+=] #$bid "
+        $changed = Get-Line $observer "^\[mp\] building[~=] #$bid .*storage=\S"
+        Add-Result $group "$observerLabel sees ${label}'s building and chest content" ([bool]$seen -and [bool]$changed) "$seen | $changed"
+    } elseif ($observer) { Add-Result $group "$observerLabel sees ${label}'s building and chest content" $false 'no placed line' }
+}
+
 function Test-Errors([string]$group, [string[]]$names) {
     $bad = @()
     foreach ($n in $names) {
@@ -217,7 +239,7 @@ $ready = Wait-Line 'server' '^\[server\] ready' 60
 Add-Result $G 'dedicated server starts on 127.0.0.1' ([bool]$ready -and [bool](Get-Line 'server' "listening on 127\.0\.0\.1:$port")) "$ready"
 
 if ($ready) {
-    Start-Game 'anna' @("--join=$join", '--name=Anna', '--mp-test=a', '--mp-time=170', "--saves=$RunDir\anna_saves", "--settings=$setA") | Out-Null
+    Start-Game 'anna' @("--join=$join", '--name=Anna', '--mp-test=a', '--mp-time=300', "--saves=$RunDir\anna_saves", "--settings=$setA") | Out-Null
     $aJoined = Wait-Line 'anna' '^\[mp\] joined as' 120
     Start-Game 'ben' @("--join=$join", '--name=Ben', '--mp-test=b', '--mp-time=70', "--saves=$RunDir\ben_saves", "--settings=$setB") | Out-Null
     $bJoined = Wait-Line 'ben' '^\[mp\] joined as' 120
@@ -247,7 +269,13 @@ if ($ready) {
         $againJoined = Get-Line 'ben_again' '^\[mp\] joined as'
         Add-Result $G 'rejoin after a crash replaces the stale connection' ([bool]$crashJoined -and [bool]$replaced -and [bool]$againJoined) "$replaced | $againJoined"
     }
-    if ($aJoined) { Wait-Exit 'anna' 320 | Out-Null }
+    if ($aJoined) { Wait-Exit 'anna' 460 | Out-Null }
+    # Carl joins after Anna left: her chest and its content must come with the snapshot.
+    if ($aJoined) {
+        $setK = Write-Settings 'carl' 'Carl' 'c0000000000000000000000000000006'
+        Start-Game 'carl' @("--join=$join", '--name=Carl', '--mp-test=rejoin', '--mp-time=6', "--saves=$RunDir\carl_saves", "--settings=$setK") | Out-Null
+        Wait-Exit 'carl' 150 | Out-Null
+    }
 }
 [IO.File]::WriteAllText($stopFile, 'stop')
 Wait-Exit 'server' 60 | Out-Null
@@ -307,8 +335,12 @@ if ($ready) {
 
     $stopped = Get-Line 'server' '^\[server\] saved world .*\(shutdown\)'
     Add-Result $G 'server stops cleanly on the stop file and saves' ([bool]$stopped -and $script:Procs['server'].ExitCode -eq 0) "$stopped"
-    Test-Errors $G @('server', 'anna', 'ben', 'anna2', 'ben_rejoin', 'ben_again')
+    Test-Errors $G @('server', 'anna', 'ben', 'anna2', 'ben_rejoin', 'ben_again', 'carl')
     $drinkA = Test-CraftVitals 'crafting+vitals' 'anna' 'Anna (client of the server)'
+    Test-BuildStations 'building' 'anna' 'Anna' 'carl' 'Carl (joining later)'
+    $bfile = if ($world) { Join-Path $world.FullName 'entities/buildings.json' } else { '' }
+    $bjson = if ($bfile -and (Test-Path $bfile)) { Get-Content $bfile -Raw } else { '' }
+    Add-Result 'building' 'server saves the buildings (entities/buildings.json)' ([bool]($bjson -match '"building\.')) "$bfile"
 
     # ---- needs rules (GameAuthority)
     $R = 'needs rules'
@@ -338,17 +370,17 @@ if (-not $SkipHost) {
     $setH = Write-Settings 'hanna' 'Hanna' $idH
     $setD = Write-Settings 'dora' 'Dora' $idD
     $hostSaves = Join-Path $RunDir 'host_saves'
-    Start-Game 'hanna' @("--host=$port2", '--bind=127.0.0.1', '--world=HostTest', '--seed=777', '--mp-test=host', '--mp-time=150',
+    Start-Game 'hanna' @("--host=$port2", '--bind=127.0.0.1', '--world=HostTest', '--seed=777', '--mp-test=host', '--mp-time=290',
         "--saves=$hostSaves", "--settings=$setH") | Out-Null
     $open = Wait-Line 'hanna' '^\[mp\] host open' 120
     Add-Result $H 'host opens its world on 127.0.0.1' ($open -match ': True') "$open"
     if ($open -match ': True') {
-        Start-Game 'dora' @("--join=127.0.0.1:$port2", '--name=Dora', '--mp-test=walk', '--mp-time=110', "--saves=$RunDir\dora_saves", "--settings=$setD") | Out-Null
+        Start-Game 'dora' @("--join=127.0.0.1:$port2", '--name=Dora', '--mp-test=walk', '--mp-time=240', "--saves=$RunDir\dora_saves", "--settings=$setD") | Out-Null
         $dJoined = Wait-Line 'dora' '^\[mp\] joined as' 120
         Add-Result $H 'Dora joins the host' ([bool]$dJoined) "$dJoined"
-        Wait-Exit 'dora' 240 | Out-Null
+        Wait-Exit 'dora' 370 | Out-Null
     }
-    Wait-Exit 'hanna' 280 | Out-Null
+    Wait-Exit 'hanna' 430 | Out-Null
     if ($open -match ': True') {
         $welcome = Get-Line 'dora' '^\[net\] welcome'
         Add-Result $H 'host keeps colour 0, guest gets another' ($welcome -match 'colour [1-7] ' -and (Get-Line 'dora' '^\[mp\] players') -match 'Hanna#1/c0') "$welcome"
@@ -361,6 +393,7 @@ if (-not $SkipHost) {
         Add-Result $H "host saves the guest's file next to its own" ([bool]$ok) "$($w.FullName)\players"
         Test-Errors $H @('hanna', 'dora')
         $drinkD = Test-CraftVitals 'crafting+vitals' 'dora' 'Dora (client of the host)'
+        Test-BuildStations 'building' 'dora' 'Dora' 'hanna' 'Hanna (host)'
     }
 }
 

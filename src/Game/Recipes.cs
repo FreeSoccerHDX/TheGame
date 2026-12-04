@@ -29,6 +29,11 @@ public sealed class RecipeDef
     public float Duration { get; set; } = 2f;
     /// <summary>True if the recipe can be made by hand, without a machine.</summary>
     public bool Handcraft { get; set; } = true;
+    /// <summary>
+    /// Crafting station the recipe needs nearby ("workbench", "campfire"; BuildingDef.Station), or
+    /// null for a recipe made by hand. Station recipes are never handcrafted (Handcraft is forced false).
+    /// </summary>
+    public string Station { get; set; }
 
     /// <summary>Item shown for the recipe (first output), or null.</summary>
     public string MainOutput => Outputs.Count > 0 ? Outputs[0].Item : null;
@@ -38,6 +43,14 @@ public sealed class RecipeDef
 
     /// <summary>Seconds per unit when made by hand.</summary>
     public double HandcraftSeconds => Math.Max(RecipeDatabase.MinDuration, Duration * RecipeDatabase.HandcraftMultiplier);
+
+    /// <summary>True if the recipe needs a crafting station nearby.</summary>
+    public bool NeedsStation => !string.IsNullOrEmpty(Station);
+
+    /// <summary>Seconds per unit as the queue uses them: at a station Duration × <see cref="RecipeDatabase.StationMultiplier"/>, by hand <see cref="HandcraftSeconds"/>.</summary>
+    public double CraftSeconds => NeedsStation
+        ? Math.Max(RecipeDatabase.MinDuration, Duration * RecipeDatabase.StationMultiplier)
+        : HandcraftSeconds;
 }
 
 /// <summary>
@@ -49,6 +62,8 @@ public static class RecipeDatabase
     /// <summary>Shortest allowed time of one unit in seconds (the queue finishes at most one unit per tick).</summary>
     public const double MinDuration = 0.5;
     public const float DefaultHandcraftMultiplier = 2f;
+    /// <summary>Stations (workbench, campfire) work at speed 1: Duration × 1.</summary>
+    public const float StationMultiplier = 1f;
 
     sealed record Snapshot(Dictionary<string, RecipeDef> ById, ReadOnlyCollection<RecipeDef> List, float Multiplier);
 
@@ -139,6 +154,8 @@ public static class RecipeDatabase
         def.Name = def.Name?.Trim() ?? "";
         def.Inputs = CleanItems(def.Id, "inputs", def.Inputs, warnings);
         def.Outputs = CleanItems(def.Id, "outputs", def.Outputs, warnings);
+        def.Station = string.IsNullOrWhiteSpace(def.Station) ? null : def.Station.Trim();
+        if (def.Station != null) def.Handcraft = false;
         if (def.Outputs.Count == 0)
         {
             warnings.Add($"{def.Id}: no outputs, skipped");
@@ -263,4 +280,71 @@ public static class RecipeRules
         }
         return string.Join(", ", parts);
     }
+}
+
+/// <summary>
+/// Where crafting stations are (roadmap stage 21): shared by the authority (with slack for movement
+/// latency) and the crafting window. Distances go from the player to the centre of the station's
+/// footprint. Godot-free.
+/// </summary>
+public static class StationRules
+{
+    /// <summary>A station counts as near within this distance (metres) of the footprint centre.</summary>
+    public const double Range = 4.0;
+
+    /// <summary>German name of a station ("Werkbank", "Lagerfeuer").</summary>
+    public static string Name(string station) => station switch
+    {
+        "workbench" => "Werkbank",
+        "campfire" => "Lagerfeuer",
+        _ => station ?? "",
+    };
+
+    /// <summary>"Dafür brauchst du eine Werkbank in der Nähe" / "… ein Lagerfeuer …".</summary>
+    public static string NeedText(string station) => station switch
+    {
+        "campfire" => "Dafür brauchst du ein Lagerfeuer in der Nähe",
+        "workbench" => "Dafür brauchst du eine Werkbank in der Nähe",
+        _ => $"Dafür brauchst du „{Name(station)}“ in der Nähe",
+    };
+
+    /// <summary>Centre of a building's footprint in world coordinates (rotation 1 and 3 swap the sizes).</summary>
+    public static (double X, double Z) Center(Building b, BuildingDef def)
+    {
+        int w = def?.SizeX ?? 1, d = def?.SizeZ ?? 1;
+        if ((b.Rotation & 1) == 1) (w, d) = (d, w);
+        return (b.X + w / 2.0, b.Z + d / 2.0);
+    }
+
+    /// <summary>Distance from (x, z) to the building's footprint centre.</summary>
+    public static double Distance(Building b, double x, double z)
+    {
+        var (cx, cz) = Center(b, BuildingDatabase.Get(b?.Def));
+        double dx = cx - x, dz = cz - z;
+        return Math.Sqrt(dx * dx + dz * dz);
+    }
+
+    /// <summary>Nearest building providing the station within <see cref="Range"/> + <paramref name="slack"/> of (x, z), or null.</summary>
+    public static Building Nearest(BuildingStore store, string station, double x, double z, double slack = 0)
+    {
+        if (store == null || string.IsNullOrEmpty(station)) return null;
+        Building best = null;
+        double bestDistance = Range + slack;
+        foreach (var b in store.All)
+        {
+            var def = BuildingDatabase.Get(b.Def);
+            if (def == null || def.Station != station) continue;
+            double d = Distance(b, x, z);
+            if (d <= bestDistance)
+            {
+                best = b;
+                bestDistance = d;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>True if the recipe can be made at (x, z): no station needed, or such a station is near.</summary>
+    public static bool Available(RecipeDef recipe, BuildingStore store, double x, double z, double slack = 0) =>
+        recipe != null && (!recipe.NeedsStation || Nearest(store, recipe.Station, x, z, slack) != null);
 }

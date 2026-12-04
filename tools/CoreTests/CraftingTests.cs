@@ -106,13 +106,14 @@ public static class CraftingTests
     {
         LoadRecipes();
         Assert.Equal(0, RecipeDatabase.Warnings.Count, "recipe warnings: " + string.Join("; ", RecipeDatabase.Warnings));
-        Assert.True(RecipeDatabase.All.Count is >= 5 and <= 8, $"5–8 recipes (got {RecipeDatabase.All.Count})");
+        var hand = RecipeDatabase.All.Where(r => !r.NeedsStation).ToList();
+        Assert.True(hand.Count is >= 5 and <= 8, $"5–8 hand recipes (got {hand.Count})");
         var problems = RecipeDatabase.CheckReferences();
         Assert.Equal(0, problems.Count, "unknown items: " + string.Join("; ", problems));
         Assert.True(RecipeDatabase.HandcraftMultiplier > 1f, "handcrafting is slower than a machine");
 
         var ids = new HashSet<string>();
-        foreach (var r in RecipeDatabase.All)
+        foreach (var r in hand)
         {
             Assert.True(r.Id.StartsWith("recipe."), $"{r.Id}: id starts with recipe.");
             Assert.True(ids.Add(r.Id), $"{r.Id}: unique");

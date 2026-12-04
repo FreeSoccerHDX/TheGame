@@ -27,6 +27,8 @@ public partial class WorldView : Node3D
     public ResourceField Resources { get; private set; }
     public HarvestEffects Effects { get; private set; }
     public ItemPileView Piles { get; private set; }
+    /// <summary>Placed buildings and the build preview (null without a session).</summary>
+    public BuildingView Buildings { get; private set; }
     public SelectionHighlight Highlight { get; private set; }
     /// <summary>Other players' figures; null without a session.</summary>
     public RemotePlayerSet Remotes { get; private set; }
@@ -66,6 +68,9 @@ public partial class WorldView : Node3D
             Piles = new ItemPileView { Name = "Piles" };
             Piles.Init(this, Session.Piles);
             AddChild(Piles);
+            Buildings = new BuildingView { Name = "Buildings" };
+            Buildings.Init(this, Session.Buildings);
+            AddChild(Buildings);
             Highlight = new SelectionHighlight { Name = "Highlight" };
             Highlight.Init(this);
             AddChild(Highlight);

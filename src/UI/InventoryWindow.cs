@@ -28,6 +28,15 @@ public partial class InventoryWindow : Control
     public Net.IGameActions Actions { get; set; }
     /// <summary>Raised after the window was closed (Close(), the × button or Toggle).</summary>
     public event Action Closed;
+    /// <summary>
+    /// Shift+left click on a slot (stage 22): set by an open StorageWindow to move the slot into the
+    /// chest; returns true if it handled the click. Null = Shift+click does nothing special.
+    /// </summary>
+    public Func<int, bool> QuickMove { get; set; }
+    /// <summary>Accepts drags of another window (chest slots) onto inventory slots; set by the StorageWindow.</summary>
+    public Func<Variant, bool> ForeignCanDrop { get; set; }
+    /// <summary>A foreign drag was dropped on inventory slot (int); set by the StorageWindow.</summary>
+    public Action<Variant, int> ForeignDrop { get; set; }
 
     public const int Columns = 6;
     public const float SlotSize = 72;
@@ -40,6 +49,7 @@ public partial class InventoryWindow : Control
     readonly PanelContainer _panel;
     readonly GridContainer _grid;
     readonly Label _usage;
+    readonly Label _storageHint;
     readonly Button _sort;
     readonly ItemTooltip _tooltip;
     readonly InventoryDropZone _dropZone;
@@ -123,6 +133,10 @@ public partial class InventoryWindow : Control
         var hint = UiTheme.Label("Ziehen: verschieben · Rechtsklick: essen bzw. teilen\nShift+Rechtsklick: teilen · Aus dem Fenster ziehen: ablegen", 13, UiTheme.TextDim);
         hint.MouseFilter = MouseFilterEnum.Ignore;
         col.AddChild(hint);
+        _storageHint = UiTheme.Label("Shift+Klick: in die Kiste legen", 13, UiTheme.AccentHover);
+        _storageHint.MouseFilter = MouseFilterEnum.Ignore;
+        _storageHint.Visible = false;
+        col.AddChild(_storageHint);
 
         _tooltip = new ItemTooltip { Name = "Tooltip" };
         AddChild(_tooltip);
@@ -214,6 +228,7 @@ public partial class InventoryWindow : Control
         // Safety net in case the drag-end notification was missed (e.g. window hidden mid-drag).
         if (_dragFrom >= 0 && !GetViewport().GuiIsDragging()) EndDrag();
         if (!Visible) return;
+        if (_storageHint.Visible != (QuickMove != null)) _storageHint.Visible = QuickMove != null;
         if (_dirty) Refresh();
         if (_dragFrom >= 0) UpdateDragFeedback();
         else if (_tooltip.Visible) PlaceTooltip();
@@ -287,6 +302,17 @@ public partial class InventoryWindow : Control
         else if (_hovered == index) _hovered = -1;
         if (_dragFrom < 0) UpdateTooltip();
     }
+
+    /// <summary>Shift+left click on a slot: hands it to <see cref="QuickMove"/> (chest open). True if handled.</summary>
+    internal bool QuickMoveSlot(int index)
+    {
+        if (QuickMove == null || _inventory == null || index < 0 || index >= _inventory.SlotCount || _inventory[index].IsEmpty) return false;
+        return QuickMove(index);
+    }
+
+    internal bool CanDropForeign(Variant data) => ForeignCanDrop?.Invoke(data) ?? false;
+
+    internal void DropForeign(Variant data, int to) => ForeignDrop?.Invoke(data, to);
 
     internal void SplitSlot(int index)
     {

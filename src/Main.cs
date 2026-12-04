@@ -429,7 +429,9 @@ public partial class Main : Node
             foreach (var item in Balancing.Current.StartKit) inventory.Add(item.Item, item.Count);
             GD.Print($"[game] new character: start kit with {Balancing.Current.StartKit.Count} items");
         }
-        return new WorldSession(changes, piles, inventory) { Vitals = player?.Vitals?.Clone() ?? new PlayerVitals() };
+        var session = new WorldSession(changes, piles, inventory) { Vitals = player?.Vitals?.Clone() ?? new PlayerVitals() };
+        SaveSystem.LoadBuildings(save, session.Buildings);
+        return session;
     }
 
     /// <summary>Resource changes (world clock = play time of the save) and item piles of a save.</summary>
@@ -457,8 +459,10 @@ public partial class Main : Node
         var local = new LocalActions(authority, NetConst.HostNetId);
         authority.Sink = new LocalSink(local);
         authority.GroundAt = (x, z) => gen.Height(x, z);
+        authority.Buildings = session.Buildings;
         authority.AddPlayer(NetConst.HostNetId, session.Inventory, player.PlayerX ?? player.FocusX, player.PlayerZ ?? player.FocusZ,
             session.Vitals, session.Crafting);
+        authority.SetPlayerId(NetConst.HostNetId, GameSettings.Current.PlayerId);
         session.Actions = local;
         return authority;
     }
@@ -565,7 +569,28 @@ public partial class Main : Node
         _hud.Crafting.Close();
         _hud.Crafting.Bind(_session);
         _hud.Vitals.Bind(_session);
+        _hud.Build.Bind(_session, _world);
+        _hud.Storage.Close();
+        _hud.Storage.Bind(_session);
         _hud.NetInfo = NetInfoText;
+        if (_world?.Player != null) _world.Player.BuildingUsed += OnBuildingUsed;
+    }
+
+    /// <summary>The player reached a clicked building: open its storage or the crafting window of its station.</summary>
+    void OnBuildingUsed(Building building)
+    {
+        var def = BuildingDatabase.Get(building?.Def);
+        if (def == null || _state != State.Playing || _session == null) return;
+        if (def.StorageSlots > 0)
+        {
+            if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+            _hud.Storage.Open(building.Id);
+        }
+        else if (!string.IsNullOrEmpty(def.Station) && !_hud.Crafting.IsOpen)
+        {
+            _hud.Crafting.Open();
+            AudioManager.Play(Sfx.InventoryOpen);
+        }
     }
 
     /// <summary>Network line of the debug window.</summary>
@@ -730,9 +755,11 @@ public partial class Main : Node
             var gen = new WorldGenerator(save.Config.Seed, save.Config.Width, save.Config.Height);
             var (changes, piles) = LoadSharedState(save);
             _session = new WorldSession(changes, piles, new Inventory(Balancing.Current.InventorySlots));
+            SaveSystem.LoadBuildings(save, _session.Buildings);
             _authority = new GameAuthority(changes, piles, new ResourceFieldLookup(new ResourceField(gen, changes)))
             {
                 GroundAt = (x, z) => gen.Height(x, z),
+                Buildings = _session.Buildings,
             };
             _save = save;
             _worldName = save.Meta.Name;
@@ -873,6 +900,8 @@ public partial class Main : Node
         _state = State.Paused;
         _world.InputEnabled = false;
         _hud.Inventory.Close();
+        _hud.Build.Close();
+        _hud.Storage.Close();
         UpdatePauseInfo();
         _pause.Open();
     }
@@ -972,6 +1001,12 @@ public partial class Main : Node
             GetViewport().SetInputAsHandled();
             return;
         }
+        if (_state == State.Playing && e.IsActionPressed("toggle_build") && _session != null && !_overlay.IsOpen)
+        {
+            _hud.Build.Toggle();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (_state == State.Playing && e.IsActionPressed("toggle_crafting") && _session != null && !_overlay.IsOpen)
         {
             _hud.Crafting.Toggle();
@@ -995,7 +1030,9 @@ public partial class Main : Node
         switch (_state)
         {
             case State.Playing:
-                if (_hud.Crafting.IsOpen) _hud.Crafting.Close();
+                if (_hud.Build.IsOpen) _hud.Build.Close();
+                else if (_hud.Storage.IsOpen) _hud.Storage.Close();
+                else if (_hud.Crafting.IsOpen) _hud.Crafting.Close();
                 else if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
                 else Pause();
                 break;
@@ -1119,6 +1156,11 @@ public partial class Main : Node
             };
             _session.Piles.Added += pile => GD.Print(Inv($"[mp] pile+ #{pile.Id} at ({pile.X:0.0}, {pile.Z:0.0}) {PileText(pile)}"));
             _session.Piles.Removed += pile => GD.Print($"[mp] pile- #{pile.Id}");
+            foreach (var b in _session.Buildings.All.OrderBy(b => b.Id))
+                GD.Print($"[mp] building= #{b.Id} {b.Def} at ({b.X}, {b.Z}) r{b.Rotation} storage={InventoryText(b.Storage ?? new List<SlotData>())}");
+            _session.Buildings.Added += b => GD.Print($"[mp] building+ #{b.Id} {b.Def} at ({b.X}, {b.Z}) r{b.Rotation}");
+            _session.Buildings.Removed += b => GD.Print($"[mp] building- #{b.Id}");
+            _session.Buildings.Changed += b => GD.Print($"[mp] building~ #{b.Id} storage={InventoryText(b.Storage ?? new List<SlotData>())}");
             ulong joined = Time.GetTicksMsec();
             double Left() => limit - (Time.GetTicksMsec() - joined) / 1000.0;
             _ = SampleLoop(dir);
@@ -1141,6 +1183,8 @@ public partial class Main : Node
                 if (role == "b" && InGame) await MpPickup(Left() - 8);
                 if ((role is "a" or "walk") && InGame) await MpCrafting();
                 if ((role is "a" or "walk") && InGame) await MpVitals();
+                if ((role is "a" or "walk") && InGame) await MpBuilding();
+                if ((role is "a" or "walk") && InGame) await MpStations();
             }
             while (InGame && Left() > 1.5) await Wait(0.25);
             if (InGame) FinalReport(dir);
@@ -1433,6 +1477,8 @@ public partial class Main : Node
             await DebugWindowTest(dir);
             await TourCrafting(dir);
             await TourVitals(dir);
+            await TourBuilding(dir);
+            await TourStations(dir);
 
             Pause();
             await Wait(0.3);

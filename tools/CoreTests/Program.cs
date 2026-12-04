@@ -39,6 +39,8 @@ public static class Program
         RemoteMotionTests.Register(Add);
         CraftingTests.Register(Add);
         VitalsTests.Register(Add);
+        BuildingTests.Register(Add);
+        StationTests.Register(Add);
 
         int passed = 0, failed = 0;
         foreach (var (name, body) in Tests)

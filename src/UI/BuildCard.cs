@@ -1,0 +1,125 @@
+using Godot;
+using ModularSandbox.Game;
+
+namespace ModularSandbox.UI;
+
+/// <summary>One building of the build menu: icon, name and cost (missing items in red); a click chooses it.</summary>
+public partial class BuildCard : Button
+{
+    const float Width = 176, Height = 88, IconSize = 52;
+
+    readonly VBoxContainer _cost;
+    bool _active;
+
+    public BuildingDef Def { get; }
+
+    public BuildCard(BuildingDef def)
+    {
+        Def = def;
+        Name = "Card_" + def.Id;
+        FocusMode = FocusModeEnum.None;
+        CustomMinimumSize = new Vector2(Width, Height);
+        TooltipText = string.IsNullOrEmpty(def.Description) ? def.Name : $"{def.Name}\n{def.Description}";
+        ApplyStyle(this, false);
+
+        var margin = CraftingStyle.Quiet(UiTheme.Margin(8, 7, 8, 7));
+        margin.SetAnchorsPreset(LayoutPreset.FullRect);
+        AddChild(margin);
+        var row = CraftingStyle.Quiet(UiTheme.HBox(8));
+        margin.AddChild(row);
+
+        var back = new Panel { CustomMinimumSize = new Vector2(IconSize, IconSize), MouseFilter = MouseFilterEnum.Ignore };
+        back.AddThemeStyleboxOverride("panel", CraftingStyle.IconBack);
+        back.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+        var icon = new TextureRect
+        {
+            Texture = IconOf(def),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        icon.SetAnchorsPreset(LayoutPreset.FullRect);
+        icon.OffsetLeft = icon.OffsetTop = 5;
+        icon.OffsetRight = icon.OffsetBottom = -5;
+        back.AddChild(icon);
+        row.AddChild(back);
+
+        var col = CraftingStyle.Quiet(UiTheme.VBox(1));
+        col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        row.AddChild(col);
+        col.AddChild(CraftingStyle.Text(def.Name, 16, UiTheme.Text, bold: true));
+        _cost = CraftingStyle.Quiet(UiTheme.VBox(0));
+        col.AddChild(_cost);
+        Refresh(null);
+    }
+
+    /// <summary>Cost lines "6 Bretter" with the colour of what the inventory holds (red = missing).</summary>
+    public void Refresh(Inventory inv)
+    {
+        foreach (var c in _cost.GetChildren()) c.QueueFree();
+        bool all = true;
+        foreach (var cost in Def.Cost)
+        {
+            int have = inv?.Count(cost.Item) ?? 0;
+            bool ok = have >= cost.Amount;
+            all &= ok;
+            var l = CraftingStyle.Text($"{cost.Amount} {ItemDatabase.NameOf(cost.Item)}" + (ok || inv == null ? "" : $" ({have})"), 13,
+                ok ? UiTheme.TextDim : CraftingStyle.Missing);
+            _cost.AddChild(l);
+        }
+        Modulate = all || inv == null ? Colors.White : new Color(1, 1, 1, 0.85f);
+    }
+
+    public void SetActive(bool active)
+    {
+        if (_active == active) return;
+        _active = active;
+        ApplyStyle(this, active);
+    }
+
+    /// <summary>The tear-down toggle of the menu (same look as a card).</summary>
+    public static Button Toggle(string title, string tooltip)
+    {
+        var b = new Button { Text = title, FocusMode = FocusModeEnum.None, TooltipText = tooltip, CustomMinimumSize = new Vector2(110, 0) };
+        b.AddThemeFontSizeOverride("font_size", 16);
+        b.AddThemeColorOverride("font_color", UiTheme.Text);
+        ApplyStyle(b, false);
+        return b;
+    }
+
+    public static void SetToggleActive(Button b, bool active)
+    {
+        ApplyStyle(b, active, danger: true);
+        b.AddThemeColorOverride("font_color", active ? new Color(1f, 0.85f, 0.82f) : UiTheme.Text);
+    }
+
+    static void ApplyStyle(Button b, bool active, bool danger = false)
+    {
+        var activeBox = danger
+            ? UiTheme.Box(UiTheme.Danger.Darkened(0.35f), 6, UiTheme.Danger, 2, 0, 0)
+            : CraftingStyle.RowSelected;
+        b.AddThemeStyleboxOverride("normal", active ? activeBox : CraftingStyle.Row);
+        b.AddThemeStyleboxOverride("hover", active ? activeBox : CraftingStyle.RowHover);
+        b.AddThemeStyleboxOverride("pressed", activeBox);
+        b.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+    }
+
+    /// <summary>The building's icon from res://assets/icons/ (raw PNG first, like item icons), else the item placeholder.</summary>
+    static Texture2D IconOf(BuildingDef def)
+    {
+        string file = def.Icon ?? "";
+        Texture2D tex = null;
+        if (file.Length > 0)
+        {
+            string path = "res://assets/icons/" + file;
+            string global = ProjectSettings.GlobalizePath(path);
+            if (System.IO.File.Exists(global))
+            {
+                var image = Image.LoadFromFile(global);
+                if (image != null && !image.IsEmpty()) tex = ImageTexture.CreateFromImage(image);
+            }
+            else if (ResourceLoader.Exists(path)) tex = ResourceLoader.Load<Texture2D>(path);
+        }
+        return tex ?? GameData.Icon(null);
+    }
+}

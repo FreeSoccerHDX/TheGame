@@ -1,19 +1,19 @@
-# Modulare Sandbox – Prototyp 0.6
+# Modulare Sandbox – Prototyp 0.7
 
 Spielbarer Ausschnitt zu **Konzeptstand 2.0**: eine prozedural erzeugte Welt mit Top-Down-Kamera, durch die
 eine Spielfigur läuft, rennt und schwimmt, Bäume fällt, Felsen abbaut und die Beute in einem Slot-Inventar
-sammelt, daraus Werkzeuge herstellt, isst und trinkt – allein oder mit anderen im Netzwerk. Godot 4.7 mit C# (K41).
+sammelt, daraus Werkzeuge herstellt, isst und trinkt, Kisten, Werkbank und Lagerfeuer baut – allein oder mit anderen im Netzwerk. Godot 4.7 mit C# (K41).
 
 ## Kurzabriss
 
-**Stand: 17 / 50 Stufen** · Version 0.6.0 · ausführlich in [docs/ROADMAP.md](docs/ROADMAP.md), Konzept in
+**Stand: 20 / 50 Stufen** · Version 0.7.0 · ausführlich in [docs/ROADMAP.md](docs/ROADMAP.md), Konzept in
 [docs/konzept/](docs/konzept/Technisches_Spielkonzept_v2.0.md)
 
 | | |
 |---|---|
-| **Fertig** | Welt, Gelände-Streaming, Kamera, Spielstände (0.1) · Spielfigur (0.2) · Abbauen und Inventar (0.3) · Optionen, Tastenbelegung, Musik und Sounds, Hervorhebung, Kronen ausblenden, ferne Bäume, Update-Knopf (0.4) · Mehrspieler: Host, Dedicated Server, Serverliste, Wiederbeitritt (0.5) · Herstellen von Hand, Hunger, Durst und Leben, Debug-Fenster (0.6) |
-| **Als Nächstes** | **Bauen: Grundriss, Bauvorschau, Kiste, Werkbank, Lagerfeuer (0.7, Stufen 20–21)**, jeweils von Anfang an im Mehrspieler getestet (`tools/mp_test.ps1`). |
-| **Danach** | Lager-Oberfläche (22), Eventbus und Daten-Mods, Ebenen −1/0/+1 (Stufen 5, 11) → Produktion mit Maschinen, Energie, Förderbändern (23–28) |
+| **Fertig** | Welt, Gelände-Streaming, Kamera, Spielstände (0.1) · Spielfigur (0.2) · Abbauen und Inventar (0.3) · Optionen, Tastenbelegung, Musik und Sounds, Hervorhebung, Kronen ausblenden, ferne Bäume, Update-Knopf (0.4) · Mehrspieler: Host, Dedicated Server, Serverliste, Wiederbeitritt (0.5) · Herstellen von Hand, Hunger, Durst und Leben, Debug-Fenster (0.6) · Bauen mit Vorschau, Kiste mit Lager, Werkbank, Lagerfeuer (0.7) |
+| **Als Nächstes** | **Eventbus und Daten-Mods, Ebenen −1/0/+1 (Stufen 5, 11)**, jeweils von Anfang an im Mehrspieler getestet (`tools/mp_test.ps1`). |
+| **Danach** | Produktion mit Maschinen, Energie, Förderbändern (23–28) |
 | **Später** | Agenten und Kampf · Runen · Forschung und RPG · Dungeons · Modding · Skalierung und Release |
 
 Bilder: `docs/spielfigur.png` (Figur und Welt), `docs/abbauen.png` (Abbauen und Inventar), `docs/icons_preview.png` (Icons).
@@ -35,12 +35,13 @@ Bilder: `docs/spielfigur.png` (Figur und Welt), `docs/abbauen.png` (Abbauen und 
 | Inventar (6.7, E20) | 24 Slots, Fenster mit **E**: Ziehen verschiebt/vereint/tauscht, Rechtsklick teilt, „Sortieren“, Tooltip. Aus dem Fenster ziehen legt den Stapel vor die Figur. Was nicht mehr passt, landet in einem Beutel am Boden. Beutel in 1,3 m Nähe werden automatisch aufgesammelt, weiter weg per Linksklick. |
 | Herstellen (6.2, K34) | Fenster mit **C**: Rezepte für Bretter, Äste, Steinaxt, Steinspitzhacke, Feuersteinaxt und -spitzhacke (1,5-mal so schnell). Menge wählen, Warteschlange mit bis zu 8 Aufträgen, Fortschritt und Abbrechen. Von Hand dauert es doppelt so lange wie später an Maschinen. Zutaten werden erst genommen, wenn ein Stück fertig ist. Rezepte als Daten in `data/recipes.json`. |
 | Hunger, Durst, Leben (7.3) | Anzeige unten links. Sättigung ist in 75 min leer, Wasser in 45 min. Unter 25 kein Rennen, bei 0 langsamer. Leben sinkt, wenn Essen oder Wasser leer sind, und erholt sich, wenn beides über 50 ist; noch kein Tod (Leben bleibt bei 1, „geschwächt“). **Essen** per Rechts- oder Doppelklick im Inventar (Äpfel von Laubbäumen, Kiefernsamen von Nadelbäumen, Trockenfleisch im Startgepäck), **Trinken** per Linksklick auf Wasser (+25). |
+| Bauen (20–22) | **B** öffnet das Baumenü: Kiste (6 Bretter), Werkbank (8 Bretter, 4 Äste, 2 Stein), Lagerfeuer (6 Stein, 4 Äste, 2 Holz). Vorschau im 1-m-Raster, grün = frei, rot = blockiert (zu weit, Wasser, zu steil, belegt); **R** dreht, Linksklick baut, Rechtsklick beendet. „Abreißen“ gibt alle Materialien zurück, der Kisteninhalt fällt als Beutel heraus. Gebäude sind Hindernisse. Linksklick auf ein Gebäude läuft hin und öffnet es: **Kiste** mit 12 Plätzen neben dem Inventar (Klick nimmt, Rechtsklick die Hälfte, Ziehen, Shift+Klick im Inventar legt hinein), **Werkbank** und **Lagerfeuer** schalten Rezepte im Herstellen-Fenster frei (Bretter und Steinwerkzeuge doppelt so schnell, Bratapfel, geröstete Kiefernsamen). Das Lagerfeuer leuchtet nachts. |
 | Debug-Fenster | **F2**: Position, Biom, Seed, Spielzeit, FPS, Draw Calls, Speicher, Netz (Ping), Leben/Sättigung/Wasser. |
 | Optionen | Audio (Gesamt 60 %, Musik 10 %, Umgebung 60 %, Effekte 30 % als Startwerte) · Grafik & Leistung (Vollbild, VSync Aus/An/Adaptiv/Mailbox, Bildrate frei begrenzbar 5–1000 FPS, Schatten, Sichtweite Bäume & Felsen Niedrig ≈430 m bis Sehr hoch ≈2,4 km, Kronen ausblenden, kleine FPS-Anzeige oben rechts, Standard aus) · Spiel (Autosave aus/2/5/10/15 min) · Tastenbelegung (jede Aktion mit zwei Belegungen, Tasten oder Maustasten, Konflikte werden umgehängt, Zurücksetzen, Suche nach Taste wie „E“ oder Aktion wie „Inventar“). Gespeichert in `%APPDATA%\ModularSandbox\settings.json`. |
 | Musik und Sounds | Selbst erzeugt (`tools/generate_audio.py`): ruhige Musikschleife, Naturkulisse, Axt- und Spitzhackenschläge, Baumfall, Felsbröckeln, Aufheben, Ablegen, Klicks. Geräusche in der Welt sind räumlich. |
 | Updates | „Nach Updates suchen“ prüft die Releases dieses Repos, lädt die neue Version, sichert die alte als Zip und installiert über die Kopie. Solange das Repo privat ist, nur mit angemeldeter GitHub CLI (`gh auth login`). |
 | Daten (K50) | Gegenstände, Rohstoffe, Rezepte und Balancing in `data/*.json`, Icons in `assets/icons/` (selbst erzeugt). |
-| Spielstände | `Saves/World_###/` mit Ordnerstruktur aus Kapitel 17, atomares Schreiben, Rotations-Backups (3), Autosave. Abgebaute Knoten als Deltas je 512-m-Region in `chunks/r_X_Z.json.gz`, Beutel in `entities/item_piles.json`. Spielstände aus 0.1–0.3 laden weiter. |
+| Spielstände | `Saves/World_###/` mit Ordnerstruktur aus Kapitel 17, atomares Schreiben, Rotations-Backups (3), Autosave. Abgebaute Knoten als Deltas je 512-m-Region in `chunks/r_X_Z.json.gz`, Beutel in `entities/item_piles.json`, Gebäude in `entities/buildings.json`. Spielstände aus 0.1–0.3 laden weiter. |
 
 ## Steuerung
 
@@ -54,6 +55,8 @@ Standardbelegung, änderbar unter Optionen → Tastenbelegung.
 | Shift | Rennen (im Wasser: schneller schwimmen) |
 | E | Inventar öffnen/schließen |
 | C | Herstellen öffnen/schließen |
+| B | Baumenü öffnen/schließen · im Baumodus R drehen, Linksklick bauen, Rechtsklick beenden |
+| Shift+Klick im Inventar | Bei offener Kiste: Stapel in die Kiste legen |
 | Rechtsklick im Inventar | Essen |
 | F2 | Debug-Fenster |
 | Tab (halten) | Spielerliste im Mehrspieler |
