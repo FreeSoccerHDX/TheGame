@@ -18,7 +18,7 @@ namespace ModularSandbox.Core;
 /// <remarks>
 /// File format (camelCase, unknown fields ignored, missing fields = defaults):
 /// <code>
-/// { "version": 2, "masterVolume": 0.8, "musicVolume": 0.3, "sfxVolume": 0.8,
+/// { "version": 3, "masterVolume": 0.6, "musicVolume": 0.3, "ambienceVolume": 0.8, "sfxVolume": 0.8,
 ///   "fullscreen": false, "vSyncMode": 1, "limitFps": false, "fpsLimit": 60,
 ///   "shadows": true, "canopyFade": true, "showFps": true,
 ///   "detailRange": 2, "autosaveMinutes": 5, "keyBindings": { "move_forward": ["key:Z", "key:Up"] } }
@@ -27,18 +27,23 @@ namespace ModularSandbox.Core;
 /// </remarks>
 public sealed class GameSettings
 {
-    /// <summary>2 (0.4.0): music default lowered from 0.5 to 0.3; version-1 files still at 0.5 move to 0.3.</summary>
-    public const int FormatVersion = 2;
-    public const float DefaultMusicVolume = 0.3f;
+    /// <summary>
+    /// 2 (0.4.0): music default 0.5 -> 0.3. 3 (0.4.1): master default 0.8 -> 0.6, own ambience volume (0.8).
+    /// Older files still at an old default move to the new one (see ReadFile).
+    /// </summary>
+    public const int FormatVersion = 3;
+    public const float DefaultMasterVolume = 0.6f, DefaultMusicVolume = 0.3f, DefaultAmbienceVolume = 0.8f, DefaultSfxVolume = 0.8f;
     public const string DefaultPath = "user://settings.json";
     /// <summary>Choices of the autosave option in minutes (0 = off).</summary>
     public static readonly int[] AutosaveChoices = { 0, 2, 5, 10, 15 };
 
     public int Version { get; set; } = FormatVersion;
 
-    public float MasterVolume { get; set; } = 0.8f;
+    public float MasterVolume { get; set; } = DefaultMasterVolume;
     public float MusicVolume { get; set; } = DefaultMusicVolume;
-    public float SfxVolume { get; set; } = 0.8f;
+    /// <summary>Nature bed (wind, birds) on the bus "Ambience".</summary>
+    public float AmbienceVolume { get; set; } = DefaultAmbienceVolume;
+    public float SfxVolume { get; set; } = DefaultSfxVolume;
 
     public bool Fullscreen { get; set; }
 
@@ -128,8 +133,9 @@ public sealed class GameSettings
                 problem = "settings file is empty";
                 return null;
             }
-            // Version 1 stored the old music default 0.5; a player who never moved the slider gets the new default.
+            // Old defaults that the player never changed move to the new defaults.
             if (s.Version < 2 && MathF.Abs(s.MusicVolume - 0.5f) < 0.001f) s.MusicVolume = DefaultMusicVolume;
+            if (s.Version < 3 && MathF.Abs(s.MasterVolume - 0.8f) < 0.001f) s.MasterVolume = DefaultMasterVolume;
             s.Sanitize();
             return s;
         }
@@ -180,6 +186,7 @@ public sealed class GameSettings
         Engine.MaxFps = LimitFps ? FpsLimit : 0;
         AudioManager.SetBusVolume(AudioManager.BusMaster, MasterVolume);
         AudioManager.SetBusVolume(AudioManager.BusMusic, MusicVolume);
+        AudioManager.SetBusVolume(AudioManager.BusAmbience, AmbienceVolume);
         AudioManager.SetBusVolume(AudioManager.BusSfx, SfxVolume);
         global::ModularSandbox.World.CanopyFade.Enabled = CanopyFade;
         TerrainStreamer.SetDetailRange(DetailRange);
@@ -237,9 +244,10 @@ public sealed class GameSettings
     void Sanitize()
     {
         Version = FormatVersion;
-        MasterVolume = Volume(MasterVolume, 0.8f);
+        MasterVolume = Volume(MasterVolume, DefaultMasterVolume);
         MusicVolume = Volume(MusicVolume, DefaultMusicVolume);
-        SfxVolume = Volume(SfxVolume, 0.8f);
+        AmbienceVolume = Volume(AmbienceVolume, DefaultAmbienceVolume);
+        SfxVolume = Volume(SfxVolume, DefaultSfxVolume);
         DetailRange = Math.Clamp(DetailRange, 0, TerrainStreamer.DetailRangeNames.Length - 1);
         VSyncMode = Math.Clamp(VSyncMode, 0, VSyncNames.Length - 1);
         FpsLimit = Math.Clamp(FpsLimit, MinFpsLimit, MaxFpsLimit);

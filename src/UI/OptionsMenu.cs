@@ -50,8 +50,8 @@ public partial class OptionsMenu : Control
     readonly Label _note;
     readonly Button _back;
 
-    readonly HSlider[] _volume = new HSlider[3];
-    readonly Label[] _volumeText = new Label[3];
+    readonly HSlider[] _volume = new HSlider[Volumes.Length];
+    readonly Label[] _volumeText = new Label[Volumes.Length];
     readonly Dictionary<string, CheckButton> _toggles = new();
     readonly List<PanelContainer> _hoverRows = new();
     Button[] _detail;
@@ -203,6 +203,7 @@ public partial class OptionsMenu : Control
     {
         ("Gesamtlautstärke", s => s.MasterVolume, (s, v) => s.MasterVolume = v),
         ("Musik", s => s.MusicVolume, (s, v) => s.MusicVolume = v),
+        ("Umgebung", s => s.AmbienceVolume, (s, v) => s.AmbienceVolume = v),
         ("Effekte", s => s.SfxVolume, (s, v) => s.SfxVolume = v),
     };
 
@@ -238,7 +239,7 @@ public partial class OptionsMenu : Control
             _volumeText[i] = value;
             box.AddChild(row);
         }
-        box.AddChild(Hint("Musik und Effekte werden zusätzlich mit der Gesamtlautstärke verrechnet."));
+        box.AddChild(Hint("Musik, Umgebung und Effekte werden zusätzlich mit der Gesamtlautstärke verrechnet."));
         return page;
     }
 

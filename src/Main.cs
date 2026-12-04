@@ -610,6 +610,9 @@ public partial class Main : Node
             await Shot(dir, "22_pause");
             _pause.Visible = false;
             _options.Open();
+            _options.ShowSection(0);
+            await Wait(0.3);
+            await Shot(dir, "22a0_optionen_audio");
             _options.ShowSection(1);
             await Wait(0.3);
             await Shot(dir, "22a_optionen_grafik");

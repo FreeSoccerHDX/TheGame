@@ -6,7 +6,7 @@ sammelt. Godot 4.7 mit C# (K41).
 
 ## Kurzabriss
 
-**Stand: 10 / 50 Stufen** · Version 0.4.0 · ausführlich in [docs/ROADMAP.md](docs/ROADMAP.md), Konzept in
+**Stand: 10 / 50 Stufen** · Version 0.4.1 · ausführlich in [docs/ROADMAP.md](docs/ROADMAP.md), Konzept in
 [docs/konzept/](docs/konzept/Technisches_Spielkonzept_v2.0.md)
 
 | | |
@@ -32,7 +32,7 @@ Bilder: `docs/spielfigur.png` (Figur und Welt), `docs/abbauen.png` (Abbauen und 
 | Hervorhebung | Was unter der Maus liegt, bekommt einen hellen Umriss (rötlich, wenn das Werkzeug fehlt) und eine Info mit Vorrat. Das Ziel nach dem Klick leuchtet türkis mit Ring am Boden und kurzem Puls als Bestätigung. |
 | Abbauen (6.8) | Jeder Baum und Fels ist ein Rohstoff-Knoten mit fester ID. Bäume brauchen eine Axt, Felsen eine Spitzhacke. Ein Schlag = eine Einheit. Gefällte Bäume kippen um, lassen einen Stumpf und wachsen nie nach (K18). Felsen schrumpfen, regenerieren langsam und verschwinden endgültig, wenn sie leer sind (K17). |
 | Inventar (6.7, E20) | 24 Slots, Fenster mit **I**: Ziehen verschiebt/vereint/tauscht, Rechtsklick teilt, „Sortieren“, Tooltip. Aus dem Fenster ziehen legt den Stapel vor die Figur. Was nicht mehr passt, landet in einem Beutel am Boden. Beutel in 1,3 m Nähe werden automatisch aufgesammelt, weiter weg per Linksklick. |
-| Optionen | Audio (Gesamt, Musik, Effekte) · Grafik & Leistung (Vollbild, VSync Aus/An/Adaptiv/Mailbox, Bildrate frei begrenzbar 5–1000 FPS, Schatten, Sichtweite Bäume & Felsen Niedrig ≈430 m bis Sehr hoch ≈2,4 km, Kronen ausblenden, FPS-Anzeige) · Spiel (Autosave aus/2/5/10/15 min) · Tastenbelegung (jede Aktion mit zwei Belegungen, Tasten oder Maustasten, Konflikte werden umgehängt, Zurücksetzen). Gespeichert in `%APPDATA%\ModularSandbox\settings.json`. |
+| Optionen | Audio (Gesamt 60 %, Musik 30 %, Umgebung 80 %, Effekte 80 % als Startwerte) · Grafik & Leistung (Vollbild, VSync Aus/An/Adaptiv/Mailbox, Bildrate frei begrenzbar 5–1000 FPS, Schatten, Sichtweite Bäume & Felsen Niedrig ≈430 m bis Sehr hoch ≈2,4 km, Kronen ausblenden, FPS-Anzeige) · Spiel (Autosave aus/2/5/10/15 min) · Tastenbelegung (jede Aktion mit zwei Belegungen, Tasten oder Maustasten, Konflikte werden umgehängt, Zurücksetzen). Gespeichert in `%APPDATA%\ModularSandbox\settings.json`. |
 | Musik und Sounds | Selbst erzeugt (`tools/generate_audio.py`): ruhige Musikschleife, Naturkulisse, Axt- und Spitzhackenschläge, Baumfall, Felsbröckeln, Aufheben, Ablegen, Klicks. Geräusche in der Welt sind räumlich. |
 | Updates | „Nach Updates suchen“ prüft die Releases dieses Repos, lädt die neue Version, sichert die alte als Zip und installiert über die Kopie. Solange das Repo privat ist, nur mit angemeldeter GitHub CLI (`gh auth login`). |
 | Daten (K50) | Gegenstände, Rohstoffe und Balancing in `data/*.json`, Icons in `assets/icons/` (selbst erzeugt). |
