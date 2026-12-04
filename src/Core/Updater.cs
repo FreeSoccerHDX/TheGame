@@ -42,6 +42,9 @@ public sealed class ReleaseInfo
 
 public enum CheckStatus { UpToDate, UpdateAvailable, NoReleases, Unreachable, Failed }
 
+/// <summary>What the player can do about a failed check (the dialog shows a button for it).</summary>
+public enum CheckHelp { None, GitHubLogin, InstallGitHubCli }
+
 public sealed class CheckResult
 {
     public CheckStatus Status { get; }
@@ -51,6 +54,8 @@ public sealed class CheckResult
     public string Message { get; }
     /// <summary>German explanation shown below the state line, or null.</summary>
     public string Detail { get; }
+    /// <summary>For Unreachable: sign in with the GitHub CLI, or install it first (private repository).</summary>
+    public CheckHelp Help { get; set; }
 
     public CheckResult(CheckStatus status, ReleaseInfo release = null, string message = null, string detail = null)
     {
@@ -327,6 +332,7 @@ public sealed class Updater
         }
 
         string cliProblem;
+        var help = CheckHelp.None;
         string gh = SkipGitHubCli ? null : FindGitHubCli();
         if (gh != null)
         {
@@ -339,15 +345,19 @@ public sealed class Updater
                     $"Im Repository {Repo} gibt es noch kein veröffentlichtes Release.");
             }
             cliProblem = cli.Problem;
+            if (cli.NeedsLogin) help = CheckHelp.GitHubLogin;
         }
         else
         {
+            if (!SkipGitHubCli) help = CheckHelp.InstallGitHubCli;
             cliProblem = SkipGitHubCli ? "GitHub CLI übersprungen (--update-no-gh)." : "Die GitHub CLI (gh) ist auf diesem PC nicht installiert.";
         }
         Log("GitHub CLI: " + cliProblem);
 
         var api = await QueryWithApi(cliProblem, ct);
-        return api.Release != null ? Evaluate(api.Release) : api.Result;
+        if (api.Release != null) return Evaluate(api.Release);
+        if (api.Result.Status == CheckStatus.Unreachable) api.Result.Help = help;
+        return api.Result;
     }
 
     CheckResult Evaluate(ReleaseInfo release)
@@ -409,6 +419,7 @@ public sealed class Updater
     {
         public ReleaseInfo Release;
         public bool NoReleases;
+        public bool NeedsLogin;
         public string Problem;
     }
 
@@ -443,7 +454,7 @@ public sealed class Updater
 
         string error = FirstLine(view.StdErr + "\n" + view.StdOut);
         if (view.ExitCode == 4 || Contains(error, "gh auth login") || Contains(error, "not logged"))
-            return new CliOutcome { Problem = "Die GitHub CLI ist auf diesem PC nicht angemeldet." };
+            return new CliOutcome { NeedsLogin = true, Problem = "Die GitHub CLI ist auf diesem PC nicht angemeldet." };
         if (Contains(error, "release not found"))
         {
             // "releases/latest" answers 404 both for "no release yet" and for "no access";
@@ -1167,6 +1178,43 @@ public sealed class Updater
         catch (System.ComponentModel.Win32Exception e)
         {
             throw new UpdaterException("Der Update-Helfer ließ sich nicht starten: " + e.Message, e);
+        }
+    }
+
+    /// <summary>
+    /// Opens a console window that runs "gh auth login" (browser sign-in with a one-time code), so a
+    /// private repository becomes reachable. The player completes it there; the dialog checks again afterwards.
+    /// </summary>
+    public void OpenGitHubLogin()
+    {
+        if (!OperatingSystem.IsWindows()) throw new UpdaterException("Die Anmeldung aus dem Spiel geht nur unter Windows – im Terminal „gh auth login“ ausführen.");
+        string gh = FindGitHubCli() ?? throw new UpdaterException("Die GitHub CLI (gh) ist auf diesem PC nicht installiert.");
+        string script = string.Join("\n",
+            "$Host.UI.RawUI.WindowTitle = 'Modulare Sandbox - GitHub-Anmeldung'",
+            "Write-Host 'Anmeldung bei GitHub für die Updates der Modularen Sandbox.'",
+            "Write-Host 'Gleich erscheint ein Code: im Browser eingeben und bestätigen.'",
+            "Write-Host ''",
+            $"& '{gh.Replace("'", "''")}' auth login --hostname github.com --git-protocol https --web",
+            "Write-Host ''",
+            "if ($LASTEXITCODE -eq 0) { Write-Host 'Angemeldet. Zurück ins Spiel und dort Erneut prüfen klicken.' -ForegroundColor Green }",
+            "else { Write-Host 'Anmeldung nicht abgeschlossen.' -ForegroundColor Red }",
+            "[void](Read-Host 'Enter zum Schließen')");
+        string powershell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        if (!File.Exists(powershell)) powershell = "powershell.exe";
+        var psi = new ProcessStartInfo(powershell)
+        {
+            Arguments = "-NoProfile -ExecutionPolicy Bypass -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(script)),
+            UseShellExecute = true, // own console window
+            WindowStyle = ProcessWindowStyle.Normal,
+        };
+        Log($"Starte GitHub-Anmeldung ({gh} auth login --web)");
+        try
+        {
+            using var process = Process.Start(psi) ?? throw new UpdaterException("Das Anmeldefenster ließ sich nicht öffnen.");
+        }
+        catch (System.ComponentModel.Win32Exception e)
+        {
+            throw new UpdaterException("Das Anmeldefenster ließ sich nicht öffnen: " + e.Message, e);
         }
     }
 

@@ -32,6 +32,7 @@ public partial class UpdateDialog : Control
     readonly Label _notesTitle;
     readonly RichTextLabel _notes;
     readonly Button _recheck;
+    readonly Button _help;
     readonly Button _abort;
     readonly Button _close;
     readonly Button _install;
@@ -42,6 +43,8 @@ public partial class UpdateDialog : Control
     string _message;                // replaces the default text of the state line
     string _info;                   // text below the state line
     string _blocker;                // why this copy cannot install (null = it can)
+    CheckHelp _helpKind;            // button offered after a failed check
+    string _helpNote;               // what the help button did, shown below the error
     CancellationTokenSource _cts;
     int _generation;                // bumped whenever a running operation becomes obsolete
     double _time;
@@ -87,6 +90,9 @@ public partial class UpdateDialog : Control
         _recheck = UiTheme.Button("Erneut prüfen", 180);
         _recheck.Pressed += StartCheck;
         row.AddChild(_recheck);
+        _help = UiTheme.Button("Bei GitHub anmelden", 240);
+        _help.Pressed += OnHelp;
+        row.AddChild(_help);
         _abort = UiTheme.Button("Download abbrechen", 230);
         _abort.Pressed += AbortDownload;
         row.AddChild(_abort);
@@ -178,6 +184,8 @@ public partial class UpdateDialog : Control
         _blocker = null;
         _message = null;
         _info = null;
+        _helpKind = CheckHelp.None;
+        _helpNote = null;
         _previewProgress = null;
         _time = 0;
         SetPhase(Phase.Checking);
@@ -201,6 +209,7 @@ public partial class UpdateDialog : Control
         _release = result.Release;
         _message = result.Message;
         _info = result.Detail;
+        _helpKind = result.Help;
         switch (result.Status)
         {
             case CheckStatus.UpToDate:
@@ -219,6 +228,30 @@ public partial class UpdateDialog : Control
                 SetPhase(Phase.Error);
                 break;
         }
+    }
+
+    /// <summary>Private repository: opens the GitHub sign-in (or the GitHub CLI download page); then "Erneut prüfen".</summary>
+    void OnHelp()
+    {
+        if (_helpKind == CheckHelp.InstallGitHubCli)
+        {
+            OS.ShellOpen("https://cli.github.com/");
+            _helpNote = "Die Seite der GitHub CLI ist im Browser geöffnet. Nach der Installation hier „Erneut prüfen“ und dann anmelden.";
+        }
+        else
+        {
+            try
+            {
+                EnsureUpdater().OpenGitHubLogin();
+                _helpNote = "Ein Anmeldefenster ist offen: den angezeigten Code im Browser eingeben und bestätigen, danach hier „Erneut prüfen“.";
+            }
+            catch (UpdaterException e)
+            {
+                _helpNote = e.Message;
+            }
+        }
+        Render();
+        _recheck.GrabFocus();
     }
 
     /// <summary>"Jetzt aktualisieren": download, prepare, start the helper, quit.</summary>
@@ -341,6 +374,7 @@ public partial class UpdateDialog : Control
                 }
                 color = UiTheme.Danger.Lightened(0.3f);
                 if (newer) warning = _blocker;
+                if (_helpNote != null) detail = (string.IsNullOrEmpty(detail) ? "" : detail + "\n\n") + _helpNote;
                 break;
             default:
                 state = "";
@@ -373,6 +407,8 @@ public partial class UpdateDialog : Control
         _recheck.Visible = !busy;
         _recheck.Disabled = _phase == Phase.Checking;
         _abort.Visible = _phase == Phase.Downloading;
+        _help.Visible = _phase == Phase.Error && _helpKind != CheckHelp.None;
+        _help.Text = _helpKind == CheckHelp.InstallGitHubCli ? "GitHub CLI holen" : "Bei GitHub anmelden";
         _close.Disabled = busy;
         _install.Visible = newer && _phase is Phase.Available or Phase.Error;
         _install.Disabled = _blocker != null || _release?.AssetName == null;

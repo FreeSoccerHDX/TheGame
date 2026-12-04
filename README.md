@@ -6,7 +6,7 @@ sammelt. Godot 4.7 mit C# (K41).
 
 ## Kurzabriss
 
-**Stand: 10 / 50 Stufen** · Version 0.4.1 · ausführlich in [docs/ROADMAP.md](docs/ROADMAP.md), Konzept in
+**Stand: 10 / 50 Stufen** · Version 0.4.2 · ausführlich in [docs/ROADMAP.md](docs/ROADMAP.md), Konzept in
 [docs/konzept/](docs/konzept/Technisches_Spielkonzept_v2.0.md)
 
 | | |
