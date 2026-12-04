@@ -5,7 +5,7 @@
 .DESCRIPTION
     - The version is read from project.godot (application/config/version); the release tag must be v<version>.
     - Every file is stored below the top-level folder "ModularSandbox/" inside the zip.
-    - Not packed: .godot, bin, obj, .vs and screenshots at the top level, tools/*/bin, tools/*/obj,
+    - Not packed: .git (anywhere), .godot, bin, obj, .vs and screenshots at the top level, tools/*/bin, tools/*/obj,
       __pycache__ anywhere, *.tmp, *.user, *.pyc and earlier release zips.
     - ModularSandbox/release_manifest.txt lists every packed file. The in-game updater compares the
       manifests of the installed and the new version and removes source files (src/ only) that the
@@ -55,7 +55,7 @@ $OutDir = (Resolve-Path -LiteralPath $OutDir).ProviderPath.TrimEnd('\')
 $zipPath = Join-Path $OutDir "ModularSandbox-$version.zip"
 
 $excludeTopDirs = @('.godot', 'bin', 'obj', '.vs', 'screenshots')
-$excludeAnyDirs = @('__pycache__', '.vs')
+$excludeAnyDirs = @('__pycache__', '.vs', '.git')
 $excludeFiles = @('*.tmp', '*.user', '*.pyc')
 
 function Get-PackFiles([string]$Dir, [string]$Rel) {
