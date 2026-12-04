@@ -22,7 +22,6 @@ public partial class Hud : Control
     public InventoryWindow Inventory { get; } = new() { Name = "Inventory", Visible = false };
     public PickupFeed Feed { get; } = new() { Name = "PickupFeed" };
     public InteractionPanel Interaction { get; } = new() { Name = "Interaction" };
-    ControlMode? _shownMode;
     double _refresh;
     Tween _toastTween;
 
@@ -65,7 +64,7 @@ public partial class Hud : Control
         hint.GrowVertical = GrowDirection.Begin;
         hint.OffsetBottom = -16;
         AddChild(hint);
-        // Keys in bright text, actions dimmed, mode name in the accent colour (see FormatHint).
+        // Keys in bright text, actions dimmed (see FormatHint).
         _hint = new RichTextLabel
         {
             BbcodeEnabled = true,
@@ -116,13 +115,6 @@ public partial class Hud : Control
     {
         _compass.SetYaw(world.Rig.Yaw);
         var player = world.Player;
-        if (player != null && player.Mode != _shownMode)
-        {
-            bool first = _shownMode == null;
-            _shownMode = player.Mode;
-            ShowControlHint(player.Mode);
-            if (!first) Toast(player.Mode == ControlMode.Direct ? "Direktsteuerung" : "Zielklick");
-        }
 
         _refresh -= delta;
         if (_refresh > 0) return;
@@ -139,8 +131,8 @@ public partial class Hud : Control
         _perf.Text = $"{fps}{t.ReadyCount}/{t.DesiredCount} Kacheln · Seed {seed} · Zoom {world.Rig.Distance:0} m";
     }
 
-    /// <summary>Forgets the shown mode, so the next world sets the hint without a toast.</summary>
-    public void Reset() => _shownMode = null;
+    /// <summary>New world: rebuilds the control hint from the current bindings.</summary>
+    public void Reset() => ShowControlHint();
 
     public override void _EnterTree() => GameSettings.Changed += OnSettingsChanged;
 
@@ -149,29 +141,21 @@ public partial class Hud : Control
     /// <summary>Key bindings or "FPS anzeigen" changed: rebuild the hint and the info box at once.</summary>
     void OnSettingsChanged()
     {
-        if (_shownMode is { } mode) ShowControlHint(mode);
+        ShowControlHint();
         _refresh = 0;
     }
 
-    /// <summary>Shows the control hint of a mode in the bottom bar (no toast).</summary>
-    internal void ShowControlHint(ControlMode mode)
-    {
-        var (name, items) = HintItems(mode);
-        _hint.Text = FormatHint(name, items);
-    }
+    /// <summary>Shows the control hint in the bottom bar.</summary>
+    internal void ShowControlHint() => _hint.Text = FormatHint(HintItems());
 
-    /// <summary>The hint line of a mode as plain text, e.g. "Direkt: WASD laufen · Shift rennen · …".</summary>
-    public static string HintText(ControlMode mode)
-    {
-        var (name, items) = HintItems(mode);
-        return $"{name}: " + string.Join(" · ", items.Select(i => $"{i.Key} {i.Action}"));
-    }
+    /// <summary>The hint line as plain text, e.g. "WASD laufen · Shift rennen · …".</summary>
+    public static string HintText() => string.Join(" · ", HintItems().Select(i => $"{i.Key} {i.Action}"));
 
     /// <summary>
-    /// Mode name and (key, action) pairs of the hint bar, built from the current bindings
+    /// (key, action) pairs of the hint bar, built from the current bindings
     /// (primary binding of each action; unbound actions are left out).
     /// </summary>
-    static (string Name, List<(string Key, string Action)> Items) HintItems(ControlMode mode)
+    static List<(string Key, string Action)> HintItems()
     {
         string Bind(string action) => InputSetup.DescribeAction(action, 0, shortForm: true);
         string Pair(string a, string b) => string.Join("/", new[] { Bind(a), Bind(b) }.Where(k => k.Length > 0));
@@ -186,40 +170,24 @@ public partial class Hud : Control
             if (!string.IsNullOrEmpty(key)) items.Add((key, action));
         }
 
-        if (mode == ControlMode.Direct)
-        {
-            Add(walk, "laufen");
-            Add(Bind("move_sprint"), "rennen");
-            Add("Maus", "zielt");
-            Add(Bind("interact"), "abbauen/aufheben");
-            Add(Bind("move_to"), "laufen");
-            Add(Bind("toggle_inventory"), "Inventar");
-            Add(Bind("toggle_control_mode"), "Zielklick");
-        }
-        else
-        {
-            Add(Bind("move_to"), "laufen (halten folgt)");
-            Add(Bind("interact"), "abbauen/aufheben");
-            Add(walk, "laufen");
-            Add(Bind("move_sprint"), "rennen");
-            Add(Bind("toggle_inventory"), "Inventar");
-            Add(Bind("toggle_control_mode"), "Direkt");
-        }
+        Add(walk, "laufen");
+        Add(Bind("move_sprint"), "rennen");
+        Add(Bind("move_to"), "laufen (halten folgt)");
+        Add(Bind("interact"), "abbauen/aufheben");
+        Add(Bind("toggle_inventory"), "Inventar");
         Add(Pair("cam_rot_left", "cam_rot_right"), "drehen");
         Add(Pair("cam_tilt_up", "cam_tilt_down"), "neigen");
         Add("Mausrad", "zoomen");
         Add("Esc", "Menü");
-        return (mode == ControlMode.Direct ? "Direkt" : "Zielklick", items);
+        return items;
     }
 
-    /// <summary>BBCode of a hint line: the mode in the accent colour, keys bright, actions dimmed.</summary>
-    static string FormatHint(string mode, List<(string Key, string Action)> items)
+    /// <summary>BBCode of a hint line: keys bright, actions dimmed.</summary>
+    static string FormatHint(List<(string Key, string Action)> items)
     {
-        string accent = UiTheme.AccentHover.ToHtml(false);
         string bright = UiTheme.Text.ToHtml(false);
         string sep = $" [color=#{UiTheme.TextDim.ToHtml(false)}80]·[/color] ";
         var sb = new StringBuilder();
-        sb.Append($"[color=#{accent}][b]{Escape(mode)}[/b][/color]   ");
         for (int i = 0; i < items.Count; i++)
         {
             if (i > 0) sb.Append(sep);

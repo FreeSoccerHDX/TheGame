@@ -519,23 +519,19 @@ public partial class Main : Node
             await Wait(1.5);
             var p = _world.Player;
             var rig = _world.Rig;
-            GD.Print($"[auto] player at ({p.WorldX:0.0}, {p.WorldZ:0.0}), feet {p.Elevation:0.00}, surface {p.GroundAt(p.WorldX, p.WorldZ):0.00}, mode {p.Mode}, swimming {p.Swimming}");
+            GD.Print($"[auto] player at ({p.WorldX:0.0}, {p.WorldZ:0.0}), feet {p.Elevation:0.00}, surface {p.GroundAt(p.WorldX, p.WorldZ):0.00}, swimming {p.Swimming}");
             await Shot(dir, "04_spiel");
 
-            // Close-up, the figure turned towards the camera (click mode keeps the facing while idle).
-            p.SetMode(ControlMode.ClickToMove);
+            // Close-up, the figure turned towards the camera (it keeps its facing while idle).
             p.Facing = Mathf.Wrap(rig.Yaw + Mathf.Pi, -Mathf.Pi, Mathf.Pi);
             rig.ZoomTo(8f, 35f);
             await Wait(2.0);
             await WaitUntil(() => _world.Terrain.IsSettled, 20);
             await Shot(dir, "05_figur_nah");
 
-            // Direct mode: walk away from the camera, aiming ahead.
-            p.SetMode(ControlMode.Direct);
+            // WASD: walk away from the camera.
             rig.ZoomTo(14f, 45f);
             await Wait(1.0);
-            var size = GetViewport().GetVisibleRect().Size;
-            p.AimOverride = new Vector2(size.X * 0.5f, size.Y * 0.15f);
             double x0 = p.WorldX, z0 = p.WorldZ;
             Input.ActionPress("move_forward");
             await Wait(0.7);
@@ -560,8 +556,6 @@ public partial class Main : Node
             GD.Print($"[auto] run 1.5 s: {Dist(x0, z0, p.WorldX, p.WorldZ):0.0} m, speed {runSpeed:0.0} m/s");
 
             // Click to move: a real right click on a ground point 12 m to the right of the figure.
-            p.AimOverride = null;
-            p.SetMode(ControlMode.ClickToMove);
             rig.ZoomTo(22f, 52f);
             await Wait(1.2);
             double tx = p.WorldX + Math.Cos(rig.Yaw) * 12.0, tz = p.WorldZ - Math.Sin(rig.Yaw) * 12.0;
@@ -619,6 +613,15 @@ public partial class Main : Node
             _options.ShowSection(3);
             await Wait(0.3);
             await Shot(dir, "22b_optionen_tasten");
+            foreach (var (query, shot) in new[] { ("E", "22b1_suche_taste_e"), ("V", "22b2_suche_taste_v"), ("Kamera", "22b3_suche_kamera"), ("inv", null) })
+            {
+                var (info, visible) = _options.SearchKeys(query);
+                GD.Print($"[auto] key search '{query}': {info} | rows: {string.Join(", ", visible)}");
+                if (shot == null) continue;
+                await Wait(0.2);
+                await Shot(dir, shot);
+            }
+            _options.SearchKeys("");
             _options.Close();
             await Wait(0.2);
             GD.Print($"[auto] options closed: pause menu back {_pause.Visible}, state {_state}");
@@ -642,7 +645,7 @@ public partial class Main : Node
             await WaitUntil(() => _state == State.Playing, 60);
             await Wait(1.0);
             var after = _world.CaptureState();
-            GD.Print($"[auto] save/load player ({before.PlayerX:0.00}, {before.PlayerZ:0.00}) -> ({after.PlayerX:0.00}, {after.PlayerZ:0.00}), facing {before.Facing:0.00} -> {after.Facing:0.00}, mode {before.ControlMode} -> {after.ControlMode}, distance {before.Distance:0} -> {after.Distance:0}");
+            GD.Print($"[auto] save/load player ({before.PlayerX:0.00}, {before.PlayerZ:0.00}) -> ({after.PlayerX:0.00}, {after.PlayerZ:0.00}), facing {before.Facing:0.00} -> {after.Facing:0.00}, distance {before.Distance:0} -> {after.Distance:0}");
             GD.Print($"[auto] save/load inventory same: {InventoryText(before.Inventory) == InventoryText(after.Inventory)} ({InventoryText(after.Inventory)})");
             GD.Print($"[auto] save/load piles {pilesBefore} -> {_session.Piles.All.Count}, changed nodes {_session.Changes.Count}");
             foreach (var id in gathered)
@@ -689,7 +692,6 @@ public partial class Main : Node
         rig.RotateTo(0f);
         rig.ZoomTo(15f, 52f);
         rig.SnapToTarget();
-        p.SetMode(ControlMode.ClickToMove);
         await Wait(1.0);
         await WaitUntil(() => _world.Terrain.IsSettled, 20);
         var counts0 = ItemCounts(inv);
@@ -718,12 +720,11 @@ public partial class Main : Node
         await Wait(1.0);
         await Shot(dir, "17_baumstumpf");
 
-        // 2) Rock in direct mode: a left click from a few metres away walks there and mines it;
+        // 2) Rock: a left click from a few metres away walks there and mines it;
         //    a WASD key stops it after two hits, a second click finishes it.
         var rock = FindNode(p.WorldX, p.WorldZ, n => !n.IsTree && n.Scale > 0.9f && n.Scale < 1.8f, 160);
         if (rock != null)
         {
-            p.SetMode(ControlMode.Direct);
             double stand = PlayerCharacter.Radius + rock.ReachRadius + 3.0;
             _world.TeleportPlayer(rock.X - stand, rock.Z);
             rig.ZoomTo(12f, 50f);
@@ -907,9 +908,7 @@ public partial class Main : Node
         rig.RotateTo(0f);
         rig.ZoomTo(14f, 50f);
         rig.SnapToTarget();
-        p.SetMode(ControlMode.Direct);
         await Frames(2);
-        p.AimOverride = rig.Camera.UnprojectPosition(new Vector3((float)(tree.X - _world.OriginX), tree.Ground + 1f, (float)(tree.Z - _world.OriginZ)));
         double startX = p.WorldX;
         Input.ActionPress("move_right"); // camera yaw 0: right is +X, straight at the trunk
         await Wait(1.6);
@@ -921,7 +920,6 @@ public partial class Main : Node
         await Shot(dir, "12_wald_baum");
 
         // Camera on the far side of the tree: the crown hides the figure, the silhouette shows it.
-        p.AimOverride = null;
         rig.RotateTo(Mathf.Pi / 2f);
         rig.ZoomTo(20f, 62f);
         await Wait(1.8);
@@ -972,7 +970,6 @@ public partial class Main : Node
             return;
         }
         _world.TeleportPlayer(s.X, s.Z);
-        p.SetMode(ControlMode.ClickToMove);
         _world.Rig.ZoomTo(14f, 50f);
         await Wait(1.5);
         await WaitUntil(() => _world.Terrain.IsSettled, 20);

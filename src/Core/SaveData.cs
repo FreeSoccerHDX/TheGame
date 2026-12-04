@@ -12,7 +12,7 @@ public sealed class WorldMetadata
     public DateTime LastPlayedUtc { get; set; }
     public double PlayTimeSeconds { get; set; }
     public int SchemaVersion { get; set; } = SaveSystem.SchemaVersion;
-    public string GameVersion { get; set; } = "0.4.2";
+    public string GameVersion { get; set; } = "0.4.3";
     public int GeneratorVersion { get; set; } = World.WorldGenerator.Version;
     public int ModifierContractVersion { get; set; } = 1;
 }
@@ -56,8 +56,6 @@ public sealed class PlayerState
     public double? PlayerZ { get; set; }
     /// <summary>Character rotation around the vertical axis in radians (0 = north).</summary>
     public float Facing { get; set; }
-    /// <summary>Steering mode (K22): "Direct" or "ClickToMove".</summary>
-    public string ControlMode { get; set; } = "Direct";
 
     /// <summary>Inventory slots (concept 6.7); null in saves before 0.3, which then get the start kit.</summary>
     public List<Game.SlotData> Inventory { get; set; }

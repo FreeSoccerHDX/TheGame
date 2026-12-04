@@ -343,12 +343,37 @@ public partial class PlayerCharacter
 
         var node = _hover;
         string noun = Capitalize(node.Def.Verb);
-        double left = _field.UnitsLeft(node);
-        string amount = $"Vorrat {Math.Floor(left):0}/{node.MaxUnits}";
+        // Units = strikes left (each strike harvests one unit); the yield is the sum of the
+        // per-unit drops plus the bonus when the node is used up.
+        int units = (int)Math.Floor(_field.UnitsLeft(node));
+        string yield = YieldText(node.Def, units);
+        string amount = $"{units}/{node.MaxUnits} Schläge" + (yield.Length > 0 ? $" · ergibt {yield}" : "");
         string reason = BlockReason(node);
         HoverTitle = node.Def.Name;
         HoverBlocked = reason != null;
         HoverDetail = reason != null ? $"{reason} · {amount}" : $"{BindingLabel("interact")} zum {noun} · {amount}";
+    }
+
+    /// <summary>
+    /// Guaranteed yield of the remaining <paramref name="units"/> as "6–12 Stein" or "6–12 Holz, 2–4 Äste"
+    /// (drops with a chance below 1 are left out). Empty if nothing is left.
+    /// </summary>
+    static string YieldText(ResourceDef def, int units)
+    {
+        if (def == null || units <= 0) return "";
+        var sums = new List<(string Item, int Min, int Max)>();
+        void Add(DropDef d, int times)
+        {
+            if (d == null || d.Chance < 1f || string.IsNullOrEmpty(d.Item)) return;
+            int i = sums.FindIndex(s => s.Item == d.Item);
+            var add = (d.Item, d.Min * times, d.Max * times);
+            if (i < 0) sums.Add(add);
+            else sums[i] = (d.Item, sums[i].Min + add.Item2, sums[i].Max + add.Item3);
+        }
+        foreach (var d in def.PerUnit) Add(d, units);
+        foreach (var d in def.OnDepleted) Add(d, 1);
+        return string.Join(", ", sums.Take(2).Select(s =>
+            (s.Min == s.Max ? $"{s.Min}" : $"{s.Min}–{s.Max}") + " " + ItemDatabase.NameOf(s.Item)));
     }
 
     void DescribePile(ItemPile pile)

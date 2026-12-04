@@ -18,7 +18,7 @@ namespace ModularSandbox.Core;
 /// <remarks>
 /// File format (camelCase, unknown fields ignored, missing fields = defaults):
 /// <code>
-/// { "version": 3, "masterVolume": 0.6, "musicVolume": 0.3, "ambienceVolume": 0.8, "sfxVolume": 0.8,
+/// { "version": 4, "masterVolume": 0.6, "musicVolume": 0.1, "ambienceVolume": 0.6, "sfxVolume": 0.3,
 ///   "fullscreen": false, "vSyncMode": 1, "limitFps": false, "fpsLimit": 60,
 ///   "shadows": true, "canopyFade": true, "showFps": true,
 ///   "detailRange": 2, "autosaveMinutes": 5, "keyBindings": { "move_forward": ["key:Z", "key:Up"] } }
@@ -29,10 +29,11 @@ public sealed class GameSettings
 {
     /// <summary>
     /// 2 (0.4.0): music default 0.5 -> 0.3. 3 (0.4.1): master default 0.8 -> 0.6, own ambience volume (0.8).
+    /// 4 (0.4.3): music 0.3 -> 0.1, ambience 0.8 -> 0.6, effects 0.8 -> 0.3.
     /// Older files still at an old default move to the new one (see ReadFile).
     /// </summary>
-    public const int FormatVersion = 3;
-    public const float DefaultMasterVolume = 0.6f, DefaultMusicVolume = 0.3f, DefaultAmbienceVolume = 0.8f, DefaultSfxVolume = 0.8f;
+    public const int FormatVersion = 4;
+    public const float DefaultMasterVolume = 0.6f, DefaultMusicVolume = 0.1f, DefaultAmbienceVolume = 0.6f, DefaultSfxVolume = 0.3f;
     public const string DefaultPath = "user://settings.json";
     /// <summary>Choices of the autosave option in minutes (0 = off).</summary>
     public static readonly int[] AutosaveChoices = { 0, 2, 5, 10, 15 };
@@ -134,8 +135,15 @@ public sealed class GameSettings
                 return null;
             }
             // Old defaults that the player never changed move to the new defaults.
-            if (s.Version < 2 && MathF.Abs(s.MusicVolume - 0.5f) < 0.001f) s.MusicVolume = DefaultMusicVolume;
-            if (s.Version < 3 && MathF.Abs(s.MasterVolume - 0.8f) < 0.001f) s.MasterVolume = DefaultMasterVolume;
+            if (s.Version < 2 && Same(s.MusicVolume, 0.5f)) s.MusicVolume = 0.3f;
+            if (s.Version < 3 && Same(s.MasterVolume, 0.8f)) s.MasterVolume = DefaultMasterVolume;
+            if (s.Version < 3) s.AmbienceVolume = 0.8f; // version 2 and older had no ambience slider
+            if (s.Version < 4)
+            {
+                if (Same(s.MusicVolume, 0.3f)) s.MusicVolume = DefaultMusicVolume;
+                if (Same(s.AmbienceVolume, 0.8f)) s.AmbienceVolume = DefaultAmbienceVolume;
+                if (Same(s.SfxVolume, 0.8f)) s.SfxVolume = DefaultSfxVolume;
+            }
             s.Sanitize();
             return s;
         }
@@ -269,4 +277,6 @@ public sealed class GameSettings
     }
 
     static float Volume(float v, float fallback) => float.IsFinite(v) ? Math.Clamp(v, 0f, 1f) : fallback;
+
+    static bool Same(float a, float b) => MathF.Abs(a - b) < 0.001f;
 }

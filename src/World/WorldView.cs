@@ -82,8 +82,7 @@ public partial class WorldView : Node3D
         if (_withPlayer)
         {
             Player = new PlayerCharacter { Name = "Player" };
-            var mode = Enum.TryParse<ControlMode>(_start.ControlMode, out var m) ? m : ControlMode.Direct;
-            Player.Init(this, startX, startZ, _start.Facing, mode);
+            Player.Init(this, startX, startZ, _start.Facing);
             AddChild(Player);
             Terrain.SetDetailPoint(Player.WorldX, Player.WorldZ);
         }
@@ -124,7 +123,6 @@ public partial class WorldView : Node3D
             state.PlayerX = Math.Round(Player.WorldX, 3);
             state.PlayerZ = Math.Round(Player.WorldZ, 3);
             state.Facing = Player.Facing;
-            state.ControlMode = Player.Mode.ToString();
         }
         if (Session != null) state.Inventory = Session.Inventory.ToData();
         return state;

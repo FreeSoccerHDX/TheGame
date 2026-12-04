@@ -30,10 +30,10 @@ public static class InputSetup
         // Mouse: left = interact (go to a tree/rock/pile and gather or pick up), right = walk there (hold = follow).
         new("interact", "Abbauen / aufheben", GroupActions, new[] { "mouse:1" }),
         new("move_to", "Hierhin laufen", GroupActions, new[] { "mouse:2" }),
-        new("toggle_inventory", "Inventar", GroupActions, new[] { "key:I" }),
-        new("toggle_control_mode", "Steuerungsmodus wechseln", GroupActions, new[] { "key:V" }),
-        new("cam_rot_left", "Kamera links drehen", GroupCamera, new[] { "key:Q" }),
-        new("cam_rot_right", "Kamera rechts drehen", GroupCamera, new[] { "key:E" }),
+        new("toggle_inventory", "Inventar", GroupActions, new[] { "key:E" }),
+        // Turning the camera is unbound by default (Q/E stay free); it can be bound in the options.
+        new("cam_rot_left", "Kamera links drehen", GroupCamera, Array.Empty<string>()),
+        new("cam_rot_right", "Kamera rechts drehen", GroupCamera, Array.Empty<string>()),
         new("cam_tilt_up", "Kamera steiler", GroupCamera, new[] { "key:R" }),
         new("cam_tilt_down", "Kamera flacher", GroupCamera, new[] { "key:F" }),
     };
@@ -200,6 +200,47 @@ public static class InputSetup
         if (string.IsNullOrEmpty(text)) text = OS.GetKeycodeString(key);
         return text.Length == 1 ? text.ToUpperInvariant() : text;
     }
+
+    /// <summary>
+    /// Binding code for a key or mouse button typed by the player: a key name ("V", "Shift",
+    /// "Space"), a German name from the options ("Leertaste", "Pfeil hoch", "Linksklick",
+    /// "Rechte Maustaste") or the label of the player's keyboard layout. Null if it names no key.
+    /// </summary>
+    public static string CodeFromName(string name)
+    {
+        name = name?.Trim();
+        if (string.IsNullOrEmpty(name)) return null;
+        for (int i = 1; i <= 9; i++)
+        {
+            string code = "mouse:" + i;
+            if (!IsValidCode(code)) continue;
+            if (Same(Describe(code), name) || Same(Describe(code, shortForm: true), name)) return code;
+        }
+        foreach (var (key, german) in KeyNames)
+            if (Same(german, name)) return "key:" + OS.GetKeycodeString(key);
+        Key k = OS.FindKeycodeFromString(name.Length == 1 ? name.ToUpperInvariant() : name);
+        if (k != Key.None && k != Key.Unknown && k != Key.Escape)
+        {
+            // Letters and digits: the typed label of the player's layout (Z on QWERTZ is physical Y).
+            try
+            {
+                Key physical = DisplayServer.KeyboardGetKeycodeFromPhysical(k);
+                foreach (Key candidate in new[] { k, physical })
+                {
+                    string code = "key:" + OS.GetKeycodeString(candidate);
+                    if (IsValidCode(code) && Same(Describe(code), name)) return code;
+                }
+            }
+            catch (Exception)
+            {
+                // No layout information (headless): use the key name as it is.
+            }
+            return "key:" + OS.GetKeycodeString(k);
+        }
+        return null;
+    }
+
+    static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Display name of an action's binding in a slot (0 = primary), or "" if unbound.</summary>
     public static string DescribeAction(string action, int slot = 0, bool shortForm = false)

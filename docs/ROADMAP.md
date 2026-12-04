@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 10 / 50 Stufen erledigt** (Version 0.4.2) · als Nächstes: **Multiplayer (Stufen 12–16, Version 0.5)**
+**Stand: 10 / 50 Stufen erledigt** (Version 0.4.3) · als Nächstes: **Multiplayer (Stufen 12–16, Version 0.5)**
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 
@@ -134,3 +134,4 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 | 0.4 | Optionen, Sounds, Hervorhebung, ferne Bäume, Updater, neue Maussteuerung | 10 |
 | 0.4.1 | Leisere Startlautstärke, eigener Regler für Umgebungsgeräusche | – |
 | 0.4.2 | Update-Dialog: Anmeldung bei GitHub per Knopf (privates Repository) | – |
+| 0.4.3 | Suche in der Tastenbelegung (Taste oder Aktion), Inventar auf E, Kamera drehen ohne Standardtaste, Steuerungsmodus V entfällt (Figur blickt in Laufrichtung), Startlautstärken 60/10/60/30 %, Hover zeigt Schläge und Ertrag | – |

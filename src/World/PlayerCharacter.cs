@@ -3,17 +3,10 @@ using Godot;
 
 namespace ModularSandbox.World;
 
-/// <summary>Steering modes of K22, switchable at any time.</summary>
-public enum ControlMode
-{
-    /// <summary>WASD relative to the camera; the figure faces the mouse cursor.</summary>
-    Direct,
-    /// <summary>The figure faces where it walks (right click or WASD) instead of the cursor.</summary>
-    ClickToMove,
-}
-
 /// <summary>
-/// The player character (concept 8.1, steering K22). The position is kept in world
+/// The player character (concept 8.1). One control scheme: WASD relative to the camera or a
+/// right click to walk there; the figure faces where it walks (or the node it works on). The
+/// mouse-aimed facing of K22 comes back with combat (roadmap stage 33). The position is kept in world
 /// coordinates (double) and turned into render coordinates through the floating origin of
 /// the <see cref="WorldView"/>. Ground contact uses the finest terrain triangulation; slopes
 /// steeper than <see cref="MaxGrade"/> block the way uphill (the figure slides along them),
@@ -35,7 +28,6 @@ public partial class PlayerCharacter : Node3D
     public float Elevation { get; private set; }
     /// <summary>Rotation around the vertical axis; 0 faces -Z (north).</summary>
     public float Facing { get; set; }
-    public ControlMode Mode { get; private set; }
     public bool Swimming { get; private set; }
     public bool HasTarget { get; private set; }
     public double TargetX { get; private set; }
@@ -43,10 +35,8 @@ public partial class PlayerCharacter : Node3D
     /// <summary>Measured speed over ground in m/s (smoothed).</summary>
     public float GroundSpeed { get; private set; }
     public bool InputEnabled { get; set; }
-    /// <summary>Test hook: aim at this screen position instead of the mouse cursor.</summary>
+    /// <summary>Test hook: hover and click at this screen position instead of the mouse cursor.</summary>
     public Vector2? AimOverride { get; set; }
-
-    public event Action<ControlMode> ModeChanged;
 
     WorldView _view;
     WorldGenerator _gen;
@@ -60,7 +50,7 @@ public partial class PlayerCharacter : Node3D
     bool _clickHeld;
     double _repick;
 
-    public void Init(WorldView view, double x, double z, float facing, ControlMode mode)
+    public void Init(WorldView view, double x, double z, float facing)
     {
         _view = view;
         _gen = view.Generator;
@@ -69,7 +59,6 @@ public partial class PlayerCharacter : Node3D
         WorldX = x;
         WorldZ = z;
         Facing = facing;
-        Mode = mode;
     }
 
     public override void _Ready()
@@ -102,17 +91,6 @@ public partial class PlayerCharacter : Node3D
         Swimming = WaterLevel - ground > SwimEnterDepth;
         Elevation = TargetElevation(ground);
         UpdateTransform();
-    }
-
-    public void SetMode(ControlMode mode)
-    {
-        if (mode == Mode) return;
-        Mode = mode;
-        StopGathering();
-        StopPickup();
-        _clickHeld = false;
-        if (mode == ControlMode.Direct) ClearTarget();
-        ModeChanged?.Invoke(mode);
     }
 
     public void SetMoveTarget(double x, double z)
@@ -277,28 +255,10 @@ public partial class PlayerCharacter : Node3D
     void UpdateFacing(float dt)
     {
         float desired = Facing;
-        float? aim = WorkFacing() ?? (InputEnabled && Mode == ControlMode.Direct ? AimYaw() : null);
-        if (aim.HasValue) desired = aim.Value;
+        float? work = WorkFacing();
+        if (work.HasValue) desired = work.Value;
         else if (_velocity.Length() > 0.4f) desired = Mathf.Atan2(-_velocity.X, -_velocity.Y);
         Facing = Mathf.Wrap(Mathf.LerpAngle(Facing, desired, 1f - Mathf.Exp(-dt * 14f)), -Mathf.Pi, Mathf.Pi);
-    }
-
-    /// <summary>Yaw towards the mouse cursor, projected onto a plane at chest height.</summary>
-    float? AimYaw()
-    {
-        var cam = _view.Rig.Camera;
-        var vp = GetViewport();
-        Vector2 screen = AimOverride ?? vp.GetMousePosition();
-        if (!vp.GetVisibleRect().HasPoint(screen)) return null;
-        Vector3 o = cam.ProjectRayOrigin(screen), d = cam.ProjectRayNormal(screen);
-        float planeY = Position.Y + 1.0f;
-        if (Mathf.Abs(d.Y) < 1e-4f) return null;
-        float t = (planeY - o.Y) / d.Y;
-        if (t <= 0f) return null;
-        var hit = o + d * t;
-        float dx = hit.X - Position.X, dz = hit.Z - Position.Z;
-        if (dx * dx + dz * dz < 0.16f) return null;
-        return Mathf.Atan2(-dx, -dz);
     }
 
     void UpdateTransform()
@@ -322,12 +282,7 @@ public partial class PlayerCharacter : Node3D
     public override void _UnhandledInput(InputEvent e)
     {
         if (!InputEnabled) return;
-        if (e.IsActionPressed("toggle_control_mode"))
-        {
-            SetMode(Mode == ControlMode.Direct ? ControlMode.ClickToMove : ControlMode.Direct);
-            GetViewport().SetInputAsHandled();
-        }
-        else if (e.IsActionPressed("move_to"))
+        if (e.IsActionPressed("move_to"))
         {
             // Walk there (holding keeps following the cursor); cancels gathering and pickup.
             StopGathering();

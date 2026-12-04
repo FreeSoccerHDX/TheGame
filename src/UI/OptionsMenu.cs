@@ -42,6 +42,15 @@ public partial class OptionsMenu : Control
         public string Action;
         public Button[] Slots;
         public Button Reset;
+        public Control Row;
+    }
+
+    /// <summary>A group heading of the key list with its rows (hidden when none of them matches the search).</summary>
+    sealed class BindingGroup
+    {
+        public Control Caption;
+        public Control Spacer;
+        public readonly List<BindingRow> Rows = new();
     }
 
     readonly PanelContainer _content;
@@ -63,6 +72,9 @@ public partial class OptionsMenu : Control
     Button[] _autosave;
     static readonly int[] FpsPresets = { 30, 60, 120, 144, 165, 240 };
     readonly Dictionary<string, BindingRow> _bindings = new();
+    readonly List<BindingGroup> _bindingGroups = new();
+    LineEdit _keySearch;
+    Label _keySearchInfo;
     readonly Button _resetAll;
 
     int _section;
@@ -293,6 +305,25 @@ public partial class OptionsMenu : Control
         top.AddChild(resetAll);
         page.AddChild(top);
 
+        // Search: a key ("V", "Shift", "Linksklick") lists the actions on it; any other text
+        // filters by action or group name ("Inventar", "Kamera").
+        var search = UiTheme.HBox(14);
+        _keySearch = new LineEdit
+        {
+            PlaceholderText = "Suchen: Taste (z. B. E) oder Aktion (z. B. Inventar)",
+            ClearButtonEnabled = true,
+            CustomMinimumSize = new Vector2(420, 38),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        _keySearch.AddThemeFontSizeOverride("font_size", 16);
+        _keySearch.TextChanged += _ => ApplyKeySearch();
+        search.AddChild(_keySearch);
+        _keySearchInfo = UiTheme.Label("", 15, UiTheme.TextDim);
+        _keySearchInfo.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _keySearchInfo.CustomMinimumSize = new Vector2(300, 0);
+        search.AddChild(_keySearchInfo);
+        page.AddChild(search);
+
         // Column heads, inset like the rows (row padding + scroll bar).
         var headMargin = UiTheme.Margin(14, 0, 14 + 10, 0);
         var head = UiTheme.HBox(10);
@@ -318,15 +349,24 @@ public partial class OptionsMenu : Control
         scroll.AddChild(list);
 
         string groupName = null;
+        BindingGroup group = null;
         foreach (var a in InputSetup.Actions)
         {
             if (a.Group != groupName)
             {
-                if (groupName != null) list.AddChild(UiTheme.Spacer(4));
+                group = new BindingGroup();
+                if (groupName != null)
+                {
+                    group.Spacer = UiTheme.Spacer(4);
+                    list.AddChild(group.Spacer);
+                }
                 groupName = a.Group;
-                list.AddChild(Caption(a.Group));
+                group.Caption = Caption(a.Group);
+                list.AddChild(group.Caption);
+                _bindingGroups.Add(group);
             }
             list.AddChild(BuildBindingRow(a));
+            group.Rows.Add(_bindings[a.Name]);
         }
         return page;
     }
@@ -342,7 +382,7 @@ public partial class OptionsMenu : Control
         label.ClipText = true;
         h.AddChild(label);
 
-        var entry = new BindingRow { Action = a.Name, Slots = new Button[InputSetup.SlotsPerAction] };
+        var entry = new BindingRow { Action = a.Name, Slots = new Button[InputSetup.SlotsPerAction], Row = row };
         for (int slot = 0; slot < entry.Slots.Length; slot++)
         {
             int s = slot;
@@ -606,6 +646,69 @@ public partial class OptionsMenu : Control
 
     // ---------------------------------------------------------------- key bindings
 
+    /// <summary>
+    /// Filters the key list by the search text: a key name shows the actions bound to it (and
+    /// says if the key is free); other text matches action and group names. Empty = all rows.
+    /// </summary>
+    void ApplyKeySearch()
+    {
+        if (_keySearch == null) return;
+        string q = _keySearch.Text.Trim();
+        var s = GameSettings.Current;
+        string code = q.Length > 0 ? InputSetup.CodeFromName(q) : null;
+        var onKey = code == null ? new List<BindingRow>() : _bindings.Values.Where(r => s.BindingsFor(r.Action).Contains(code)).ToList();
+
+        bool TextMatch(BindingRow r)
+        {
+            var info = InputSetup.Find(r.Action);
+            string label = info?.Label ?? r.Action, group = info?.Group ?? "";
+            if (q.Length > 1) return Contains(label, q) || Contains(group, q);
+            // One letter: only word starts, so "E" does not list every action with an e.
+            return WordStart(label, q) || WordStart(group, q);
+        }
+
+        int shown = 0;
+        foreach (var g in _bindingGroups)
+        {
+            bool any = false;
+            foreach (var r in g.Rows)
+            {
+                bool visible = q.Length == 0 || (onKey.Count > 0 ? onKey.Contains(r) : TextMatch(r));
+                r.Row.Visible = visible;
+                any |= visible;
+                if (visible) shown++;
+            }
+            g.Caption.Visible = any;
+            if (g.Spacer != null) g.Spacer.Visible = any;
+        }
+
+        if (q.Length == 0) _keySearchInfo.Text = "";
+        else if (code != null)
+        {
+            string key = InputSetup.Describe(code);
+            _keySearchInfo.Text = onKey.Count == 0
+                ? $"Taste {key} ist frei." + (shown > 0 ? " Passende Aktionen:" : "")
+                : $"Taste {key}: " + string.Join(", ", onKey.Select(r => InputSetup.LabelOf(r.Action)));
+        }
+        else _keySearchInfo.Text = shown == 0 ? "Nichts gefunden." : $"{shown} Treffer";
+        _keySearchInfo.AddThemeColorOverride("font_color", code != null && onKey.Count == 0 ? UiTheme.Positive : UiTheme.TextDim);
+    }
+
+    /// <summary>Test hook: types into the key search; returns the info text and the labels of the visible rows.</summary>
+    internal (string Info, List<string> Visible) SearchKeys(string text)
+    {
+        _keySearch.Text = text;
+        ApplyKeySearch();
+        var visible = _bindings.Values.Where(r => r.Row.Visible).Select(r => InputSetup.LabelOf(r.Action)).ToList();
+        return (_keySearchInfo.Text, visible);
+    }
+
+    static bool Contains(string text, string q) => text.Contains(q, StringComparison.CurrentCultureIgnoreCase);
+
+    static bool WordStart(string text, string q) =>
+        text.Split(new[] { ' ', '/', '-', '(' }, StringSplitOptions.RemoveEmptyEntries)
+            .Any(w => w.StartsWith(q, StringComparison.CurrentCultureIgnoreCase));
+
     void RefreshBindings()
     {
         var s = GameSettings.Current;
@@ -641,6 +744,7 @@ public partial class OptionsMenu : Control
             row.Reset.MouseFilter = changed ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
         }
         _resetAll.Disabled = s.KeyBindings.Count == 0;
+        ApplyKeySearch();
     }
 
     void BeginCapture(string action, int slot)
