@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 10 / 50 Stufen erledigt** (Version 0.4.3) · als Nächstes: **Multiplayer (Stufen 12–16, Version 0.5)**
+**Stand: 15 / 50 Stufen erledigt** (Version 0.5.0) · als Nächstes: **Handcrafting und Hunger/Durst (Stufen 18–19, Version 0.6)**
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 
@@ -34,11 +34,11 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 
 | # | Stufe | Status | Version |
 |---|---|---|---|
-| 12 | Netzwerkschicht: Listen-Server (Host spielt mit), Beitreten per Adresse | ⬜ | |
-| 13 | Dedicated Server headless (Windows und Ubuntu) | ⬜ | |
-| 14 | Zwei Spieler sehen sich: Beitreten/Verlassen, autoritative Bewegung, Glättung | ⬜ | |
-| 15 | Weltzustand über das Netz: Abbau, Inventar, Item-Haufen | ⬜ | |
-| 16 | Verbindungsabbruch und Wiederbeitritt, Spielstand pro Spieler | ⬜ | |
+| 12 | Netzwerkschicht: Listen-Server (Host spielt mit), Beitreten per Adresse, Serverliste | ✅ | 0.5 |
+| 13 | Dedicated Server headless (unter Windows getestet; Ubuntu noch ungetestet) | ✅ | 0.5 |
+| 14 | Zwei Spieler sehen sich: Beitreten/Verlassen, autoritative Bewegung, Glättung | ✅ | 0.5 |
+| 15 | Weltzustand über das Netz: Abbau, Inventar, Item-Haufen | ✅ | 0.5 |
+| 16 | Verbindungsabbruch und Wiederbeitritt, Spielstand pro Spieler | ✅ | 0.5 |
 
 ## Phase 3 – Ressourcen & Bauen
 
@@ -135,3 +135,4 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 | 0.4.1 | Leisere Startlautstärke, eigener Regler für Umgebungsgeräusche | – |
 | 0.4.2 | Update-Dialog: Anmeldung bei GitHub per Knopf (privates Repository) | – |
 | 0.4.3 | Suche in der Tastenbelegung (Taste oder Aktion), Inventar auf E, Kamera drehen ohne Standardtaste, Steuerungsmodus V entfällt (Figur blickt in Laufrichtung), Startlautstärken 60/10/60/30 %, Hover zeigt Schläge und Ertrag | – |
+| 0.5.0 | Mehrspieler: Hauptmenü Einzel-/Mehrspieler, Serverliste, „Für Mitspieler öffnen“, Dedicated Server, Regeln beim Host/Server (Abbau, Beutel, Inventar), andere Spieler mit Farbe, Namen und Glättung, Spielerliste (Tab), Spielstand pro Mitspieler, automatischer Mehrspieler-Test | 12–16 |

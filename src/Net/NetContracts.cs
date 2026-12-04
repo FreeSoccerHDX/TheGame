@@ -1,0 +1,201 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json.Serialization;
+using ModularSandbox.Game;
+
+namespace ModularSandbox.Net;
+
+// Shared contract of the multiplayer layer (roadmap stages 12–16, see docs/MULTIPLAYER.md).
+// Everything in src/Net/*.cs (not in subfolders) must stay free of Godot types: these files
+// are also compiled into tools/CoreTests. Godot-dependent network code lives in src/Net/Transport/.
+//
+// Flow in one sentence: the game never changes shared state directly; it sends a GameCommand
+// through IGameActions, the authority (GameAuthority, in-process for single player and host)
+// applies the rules and answers with GameEvents, which every client mirrors.
+
+/// <summary>Constants of the network protocol.</summary>
+public static class NetConst
+{
+    public const int DefaultPort = 7777;
+    /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
+    public const int ProtocolVersion = 1;
+    public const int MaxPlayers = 8;
+    /// <summary>Movement updates per second (client to server and server to clients).</summary>
+    public const int StateRate = 20;
+    /// <summary>Net id of the server peer; in single player and on a host this is also the local player.</summary>
+    public const int HostNetId = 1;
+    /// <summary>Number of distinct player colours (<see cref="PlayerInfo.ColorIndex"/> is 0..ColorCount-1).</summary>
+    public const int ColorCount = 8;
+}
+
+/// <summary>
+/// Tunic colour of a player by <see cref="PlayerInfo.ColorIndex"/> (sRGB 0..1), used for the
+/// figure and for the colour swatch in the player list. Index 0 is the single-player red.
+/// </summary>
+public static class PlayerPalette
+{
+    static readonly (float R, float G, float B)[] Colors =
+    {
+        (0.68f, 0.20f, 0.15f), // red (single-player look)
+        (0.18f, 0.38f, 0.70f), // blue
+        (0.20f, 0.55f, 0.25f), // green
+        (0.80f, 0.60f, 0.12f), // ochre
+        (0.50f, 0.25f, 0.62f), // purple
+        (0.12f, 0.58f, 0.60f), // teal
+        (0.85f, 0.42f, 0.55f), // pink
+        (0.35f, 0.35f, 0.38f), // slate
+    };
+
+    public static (float R, float G, float B) Rgb(int index) => Colors[((index % Colors.Length) + Colors.Length) % Colors.Length];
+}
+
+/// <summary>A connected player as everybody sees it.</summary>
+/// <param name="NetId">Session id of the connection (1 = host's own player).</param>
+/// <param name="PlayerId">Stable id from the player's settings (GUID text); names the player file on the server.</param>
+/// <param name="Name">Display name (1–24 characters).</param>
+/// <param name="ColorIndex">0..NetConst.ColorCount-1, unique among connected players where possible.</param>
+public sealed record PlayerInfo(int NetId, string PlayerId, string Name, int ColorIndex);
+
+/// <summary>
+/// Movement and animation state of a player character, sent about <see cref="NetConst.StateRate"/>
+/// times a second. Positions are world coordinates.
+/// </summary>
+/// <param name="Facing">Rotation around the vertical axis in radians (0 = north, -Z).</param>
+/// <param name="Speed">Speed over ground in m/s (drives the walk animation).</param>
+/// <param name="Tool">Tool class shown in the hand ("axe", "pickaxe") or null.</param>
+/// <param name="WorkPhase">0..1 swing phase while working, -1 when not working.</param>
+/// <param name="Seq">Increasing sequence number of the sender (older updates are dropped).</param>
+public readonly record struct MoveState(
+    double X, double Z, float Elevation, float Facing, float Speed,
+    bool Swimming, string Tool, float WorkPhase, uint Seq);
+
+// ---------------------------------------------------------------- commands (client to authority)
+
+/// <summary>A request of one player to change shared state. The authority validates every command.</summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "$c")]
+[JsonDerivedType(typeof(StrikeNodeCommand), "strike")]
+[JsonDerivedType(typeof(TakePileCommand), "take")]
+[JsonDerivedType(typeof(DropSlotCommand), "drop")]
+[JsonDerivedType(typeof(MoveSlotCommand), "move")]
+[JsonDerivedType(typeof(SplitSlotCommand), "split")]
+[JsonDerivedType(typeof(SortInventoryCommand), "sort")]
+public abstract record GameCommand;
+
+/// <summary>One tool swing hit the node (sent at the strike moment of the animation).</summary>
+public sealed record StrikeNodeCommand(ResourceId Node) : GameCommand;
+/// <summary>Move what fits from a pile into the player's inventory (pile must be within pickup reach).</summary>
+public sealed record TakePileCommand(long PileId) : GameCommand;
+/// <summary>Drop a whole inventory slot as a pile at (X, Z) (near the player).</summary>
+public sealed record DropSlotCommand(int Slot, double X, double Z) : GameCommand;
+/// <summary>Inventory drag and drop: move, merge or swap (Inventory.MoveOrMerge).</summary>
+public sealed record MoveSlotCommand(int From, int To) : GameCommand;
+/// <summary>Split a stack in half (Inventory.Split).</summary>
+public sealed record SplitSlotCommand(int Slot) : GameCommand;
+/// <summary>Sort the inventory (Inventory.Sort).</summary>
+public sealed record SortInventoryCommand() : GameCommand;
+
+// ---------------------------------------------------------------- events (authority to clients)
+
+/// <summary>What a node change should look and sound like for viewers.</summary>
+public enum NodeFx : byte
+{
+    None = 0,
+    /// <summary>A tool hit: shake, chips, sound.</summary>
+    Strike = 1,
+    /// <summary>Last hit on a tree: it falls.</summary>
+    Felled = 2,
+    /// <summary>Last hit on a rock: it crumbles away.</summary>
+    Depleted = 3,
+}
+
+/// <summary>A result of the rules. Sent to everybody or only to the player concerned (see each type).</summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "$e")]
+[JsonDerivedType(typeof(NodeChangedEvent), "node")]
+[JsonDerivedType(typeof(PileUpsertEvent), "pile")]
+[JsonDerivedType(typeof(PileRemovedEvent), "pile-")]
+[JsonDerivedType(typeof(InventorySyncEvent), "inv")]
+[JsonDerivedType(typeof(ItemsGainedEvent), "gain")]
+[JsonDerivedType(typeof(NoticeEvent), "notice")]
+[JsonDerivedType(typeof(WorkStoppedEvent), "stop")]
+public abstract record GameEvent;
+
+/// <summary>
+/// To everybody: the stored state of a node changed. <paramref name="State"/> null = no stored
+/// change any more (untouched node). <paramref name="FromX"/>/<paramref name="FromZ"/> = where
+/// the hitting player stood (direction of shake and fall).
+/// </summary>
+public sealed record NodeChangedEvent(ResourceId Node, ResourceState State, int ByNetId, NodeFx Fx, double FromX, double FromZ) : GameEvent;
+/// <summary>To everybody: a pile appeared or its content changed. <paramref name="DroppedByNetId"/> = player who dropped it on purpose (0 otherwise); that player does not pick it up automatically until they stepped away.</summary>
+public sealed record PileUpsertEvent(ItemPile Pile, int DroppedByNetId) : GameEvent;
+/// <summary>To everybody: a pile is gone.</summary>
+public sealed record PileRemovedEvent(long PileId) : GameEvent;
+/// <summary>To the owner: the complete inventory after a change.</summary>
+public sealed record InventorySyncEvent(List<SlotData> Slots) : GameEvent;
+/// <summary>To the owner: items went into the inventory. <paramref name="From"/> = gathered node, null = picked up from a pile.</summary>
+public sealed record ItemsGainedEvent(string Item, int Count, ResourceId? From) : GameEvent;
+/// <summary>To the owner: a short message ("Inventar voll – liegt am Boden"); Warning = shown as warning.</summary>
+public sealed record NoticeEvent(string Text, bool Warning) : GameEvent;
+/// <summary>To the owner: the authority refused or ended work on a node (out of reach, no tool, gone); the client stops gathering it.</summary>
+public sealed record WorkStoppedEvent(ResourceId Node, string Reason) : GameEvent;
+
+/// <summary>Stored state of one node, for snapshots.</summary>
+public sealed record NodeStateEntry(ResourceId Node, ResourceState State);
+
+/// <summary>Shared world state a joining client needs (resource changes, piles, game time).</summary>
+public sealed class WorldSnapshot
+{
+    /// <summary>Game time of the world (WorldChanges.Now) when the snapshot was taken.</summary>
+    public double Now { get; set; }
+    public List<NodeStateEntry> Nodes { get; set; } = new();
+    public List<ItemPile> Piles { get; set; } = new();
+}
+
+// ---------------------------------------------------------------- seams
+
+/// <summary>
+/// How the game (player character, inventory window, Main) changes shared state. Single player
+/// and host: <c>LocalActions</c> (calls the authority in-process, events arrive synchronously).
+/// Client: <c>ClientMirror</c> (sends over the network, events arrive later).
+/// </summary>
+public interface IGameActions
+{
+    /// <summary>Net id of the local player (NetConst.HostNetId in single player and on a host).</summary>
+    int LocalNetId { get; }
+    /// <summary>True when the rules run in this process (single player, host).</summary>
+    bool IsAuthority { get; }
+    void Send(GameCommand command);
+    /// <summary>Every event this player receives: broadcasts and its own.</summary>
+    event Action<GameEvent> EventReceived;
+}
+
+/// <summary>Where the authority delivers events. Implemented by LocalSink (single player) and the network server.</summary>
+public interface IEventSink
+{
+    void Send(int netId, GameEvent e);
+    void Broadcast(GameEvent e);
+}
+
+/// <summary>Facts about a resource node the rules need (from the world generator; no Godot types).</summary>
+/// <param name="Ground">Terrain height at the node (floating texts, sounds).</param>
+/// <param name="ReachRadius">Radius of trunk or rock for the reach test.</param>
+public readonly record struct NodeFacts(ResourceDef Def, double X, double Z, float Ground, int MaxUnits, float RegenPerHour, float ReachRadius);
+
+/// <summary>Resolves a node id to its facts; false if there is no such node in the generated world.</summary>
+public interface INodeLookup
+{
+    bool TryGet(ResourceId id, out NodeFacts facts);
+}
+
+/// <summary>Who is connected (for the player list and name tags). Implemented by the network layer.</summary>
+public interface IPlayerDirectory
+{
+    int LocalNetId { get; }
+    /// <summary>All connected players including the local one, ordered by join time.</summary>
+    IReadOnlyList<PlayerInfo> Players { get; }
+    /// <summary>Round trip time in ms, or -1 if unknown (always 0 for the local player on a host).</summary>
+    int PingMs(int netId);
+    event Action Changed;
+}
+
+/// <summary>"Beitreten" in the multiplayer dialog.</summary>
+public sealed record JoinRequest(string Address, int Port, string PlayerName);

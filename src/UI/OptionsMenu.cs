@@ -10,7 +10,7 @@ namespace ModularSandbox.UI;
 /// <summary>
 /// Options (from the pause menu and the main menu): Audio (Gesamt, Musik, Effekte), Grafik &amp;
 /// Leistung (Vollbild, VSync, Schatten, Sichtweite, Baumkronen ausblenden, FPS anzeigen), Spiel
-/// (Autosave) and Tastenbelegung (rebind, reset). Works on GameSettings.Current: every change
+/// (Autosave, Spielername, Port für „Für Mitspieler öffnen“) and Tastenbelegung (rebind, reset). Works on GameSettings.Current: every change
 /// is applied at once, the file is saved when the menu closes.
 /// </summary>
 /// <remarks>
@@ -70,6 +70,8 @@ public partial class OptionsMenu : Control
     Control _fpsLimitControls;
     Label _fpsLimitDetail;
     Button[] _autosave;
+    LineEdit _playerName;
+    SpinBox _hostPort;
     static readonly int[] FpsPresets = { 30, 60, 120, 144, 165, 240 };
     readonly Dictionary<string, BindingRow> _bindings = new();
     readonly List<BindingGroup> _bindingGroups = new();
@@ -204,6 +206,8 @@ public partial class OptionsMenu : Control
     internal CheckButton Toggle(string key) => _toggles[key];
     internal Button DetailButton(int level) => _detail[level];
     internal Button AutosaveButton(int minutes) => _autosave[Array.IndexOf(GameSettings.AutosaveChoices, minutes)];
+    internal LineEdit PlayerNameField => _playerName;
+    internal SpinBox HostPortField => _hostPort;
     internal Button BindingButton(string action, int slot) => _bindings[action].Slots[slot];
     internal Button ResetButton(string action) => _bindings[action].Reset;
     internal Button ResetAllButton => _resetAll;
@@ -289,7 +293,59 @@ public partial class OptionsMenu : Control
                 GameSettings.Current.AutosaveMinutes = GameSettings.AutosaveChoices[index];
                 Commit();
             });
+
+        box.AddChild(UiTheme.Spacer(4));
+        box.AddChild(Caption("Mehrspieler"));
+        _playerName = new LineEdit
+        {
+            PlaceholderText = GameSettings.DefaultPlayerName,
+            MaxLength = GameSettings.MaxPlayerNameLength,
+            CustomMinimumSize = new Vector2(280, 40),
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+        };
+        _playerName.AddThemeFontSizeOverride("font_size", 17);
+        // Stored while typing; an empty field keeps the last name and shows it again on leaving.
+        _playerName.TextChanged += text =>
+        {
+            string clean = GameSettings.CleanPlayerName(text);
+            if (clean.Length > 0) GameSettings.Current.PlayerName = clean;
+        };
+        _playerName.TextSubmitted += _ => ShowStoredName();
+        _playerName.FocusExited += ShowStoredName;
+        AddField(box, "Spielername", $"So sehen dich die anderen Spieler (1–{GameSettings.MaxPlayerNameLength} Zeichen). Gilt ab dem nächsten Beitreten oder Öffnen.", _playerName);
+
+        _hostPort = new SpinBox
+        {
+            MinValue = GameSettings.MinHostPort,
+            MaxValue = GameSettings.MaxHostPort,
+            Step = 1,
+            Rounded = true,
+            CustomMinimumSize = new Vector2(150, 40),
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+        };
+        _hostPort.GetLineEdit().AddThemeFontSizeOverride("font_size", 17);
+        _hostPort.ValueChanged += value => GameSettings.Current.HostPort = (int)value;
+        AddField(box, "Port für „Für Mitspieler öffnen“",
+            $"Standard {Net.NetConst.DefaultPort}. Weicht er ab, hängen Mitspieler ihn an die Adresse an (z. B. 192.168.0.12:{Net.NetConst.DefaultPort + 1}). " +
+            $"Erlaubt: {GameSettings.MinHostPort}–{GameSettings.MaxHostPort}.", _hostPort);
         return page;
+    }
+
+    /// <summary>A row with title and hint on the left and an input field on the right.</summary>
+    static void AddField(VBoxContainer box, string title, string detail, Control field)
+    {
+        var row = Row(RowStyle);
+        var h = UiTheme.HBox(16);
+        row.AddChild(h);
+        h.AddChild(TitleBlock(title, detail));
+        h.AddChild(field);
+        box.AddChild(row);
+    }
+
+    void ShowStoredName()
+    {
+        string stored = GameSettings.Current.PlayerName;
+        if (_playerName.Text != stored) _playerName.Text = stored;
     }
 
     Control BuildKeys(out Button resetAll)
@@ -624,6 +680,8 @@ public partial class OptionsMenu : Control
         _toggles["fps"].SetPressedNoSignal(s.ShowFps);
         Select(_detail, s.DetailRange);
         Select(_autosave, Array.IndexOf(GameSettings.AutosaveChoices, s.AutosaveMinutes));
+        _playerName.Text = s.PlayerName;
+        _hostPort.SetValueNoSignal(s.HostPort);
         RefreshBindings();
     }
 
@@ -766,6 +824,13 @@ public partial class OptionsMenu : Control
     public override void _Input(InputEvent e)
     {
         if (!Visible) return;
+        // A focused text field (name, key search, number fields) would swallow Esc: close here.
+        if (_capture == null && e.IsActionPressed("ui_cancel") && GetViewport().GuiGetFocusOwner() is LineEdit field && IsAncestorOf(field))
+        {
+            GetViewport().SetInputAsHandled();
+            Close();
+            return;
+        }
         if (_capture == null)
         {
             // Swallow the release of the key or button that was just captured.

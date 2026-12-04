@@ -1,0 +1,554 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using ModularSandbox.Core;
+using ModularSandbox.Game;
+using ModularSandbox.World;
+
+namespace ModularSandbox.Net;
+
+/// <summary>How a <see cref="NetServer"/> listens.</summary>
+/// <param name="BindAddress">Local address to listen on; null, "" or "*" = all interfaces.</param>
+public sealed record ServerOptions(int Port, string BindAddress = null, int MaxPlayers = NetConst.MaxPlayers);
+
+/// <summary>
+/// Network side of the authority (host or dedicated server): ENet (ENetMultiplayerPeer) with
+/// SceneMultiplayer raw packets. Handles the handshake, keeps one guest per connection, feeds
+/// their commands and positions into the <see cref="GameAuthority"/>, delivers its events
+/// (<see cref="IEventSink"/>), relays movement 20 times a second and stores every guest in
+/// players/&lt;PlayerId&gt;.json of the save. On a host the own player is NetId 1 and gets its
+/// events in-process through <see cref="LocalActions"/>.
+/// </summary>
+public partial class NetServer : Node, IEventSink, IPlayerDirectory
+{
+    /// <summary>A connection (before the handshake) or a guest player (after the Welcome).</summary>
+    sealed class Guest
+    {
+        public int NetId;
+        public PlayerInfo Info;
+        public bool Welcomed => Info != null;
+        /// <summary>Connection closed; the leave is finished after the current poll (a Bye in the same poll still counts).</summary>
+        public bool Gone;
+        public ulong ConnectedMsec;
+        public ulong RejectedMsec;
+        public long JoinOrder;
+        public Inventory Inventory;
+        public double GoodX, GoodZ;
+        public float Facing;
+        public ulong GoodAtMsec;
+        public ulong CorrectedAtMsec;
+        public int Corrections;
+        public MoveState? State;
+        public bool StateDirty;
+        public uint LastSeq;
+        public bool HasSeq;
+        public bool Quit;
+        public int BadPackets;
+    }
+
+    const double PendingTimeout = 10.0;
+    const double PingRefresh = 2.0;
+
+    ENetMultiplayerPeer _peer;
+    SceneMultiplayer _mp;
+    GameAuthority _authority;
+    SaveInfo _save;
+    WorldGenerator _gen;
+    LocalActions _hostLocal;
+    PlayerInfo _hostInfo;
+    Func<MoveState?> _hostState;
+    MoveState? _hostSent;
+    uint _hostSeq;
+    int _maxPlayers;
+    readonly Dictionary<int, Guest> _guests = new();
+    readonly List<int> _gone = new();
+    List<PlayerInfo> _players = new();
+    long _joinCounter;
+    double _tickTime;
+    long _tick;
+    double _pingTime;
+    (double X, double Z)? _spawn;
+
+    /// <summary>A guest finished the handshake (raised after the Welcome went out).</summary>
+    public event Action<PlayerInfo> PlayerJoined;
+    /// <summary>A guest left; reason = <see cref="LeaveReasons"/>.</summary>
+    public event Action<PlayerInfo, string> PlayerLeft;
+    /// <summary>An accepted movement state of a guest (the host shows it in WorldView.Remotes).</summary>
+    public event Action<int, MoveState> RemoteMoved;
+    /// <summary>Players joined or left, or the pings were refreshed (every 2 s).</summary>
+    public event Action Changed;
+
+    public bool IsRunning => _peer != null;
+    public int Port { get; private set; }
+    public string BindAddress { get; private set; }
+    public int LocalNetId => NetConst.HostNetId;
+    public IReadOnlyList<PlayerInfo> Players => _players;
+    /// <summary>Number of guests (without the host's own player).</summary>
+    public int GuestCount => Active.Count();
+
+    /// <summary>Guests that finished the handshake and are still connected.</summary>
+    IEnumerable<Guest> Active => _guests.Values.Where(g => g.Welcomed && !g.Gone);
+
+    /// <summary>
+    /// Starts listening. <paramref name="hostLocal"/>, <paramref name="hostInfo"/> and
+    /// <paramref name="hostState"/> describe the host's own player (all null on a dedicated server);
+    /// the server numbers the host's states itself.
+    /// The caller sets <c>authority.Sink = server</c> after a successful start.
+    /// </summary>
+    public Error Start(ServerOptions options, GameAuthority authority, SaveInfo save, WorldGenerator gen,
+        LocalActions hostLocal = null, PlayerInfo hostInfo = null, Func<MoveState?> hostState = null)
+    {
+        if (_peer != null) return Error.AlreadyInUse;
+        _authority = authority;
+        _save = save;
+        _gen = gen;
+        _hostLocal = hostLocal;
+        _hostInfo = hostInfo;
+        _hostState = hostState;
+        _maxPlayers = Math.Clamp(options.MaxPlayers, 1, 64);
+
+        var peer = new ENetMultiplayerPeer();
+        string bind = string.IsNullOrWhiteSpace(options.BindAddress) || options.BindAddress == "*" ? null : options.BindAddress.Trim();
+        if (bind != null) peer.SetBindIP(bind);
+        // A few spare connections, so that a client of a full server still gets the "voll" answer.
+        var err = peer.CreateServer(options.Port, _maxPlayers + 2);
+        if (err != Error.Ok)
+        {
+            GD.PushWarning($"[server] cannot listen on {bind ?? "*"}:{options.Port}: {err}");
+            return err;
+        }
+        _peer = peer;
+        // Polled by this node (not registered in the scene tree); raw packets still need a root path.
+        _mp = new SceneMultiplayer { ServerRelay = false, AllowObjectDecoding = false, RootPath = IsInsideTree() ? GetPath() : "/root" };
+        _mp.MultiplayerPeer = _peer;
+        _mp.PeerConnected += OnPeerConnected;
+        _mp.PeerDisconnected += OnPeerDisconnected;
+        _mp.PeerPacket += OnPeerPacket;
+        Port = options.Port;
+        BindAddress = bind ?? "*";
+        ProcessMode = ProcessModeEnum.Always;
+        RebuildPlayers();
+        GD.Print($"[server] listening on {BindAddress}:{Port}, world '{save.Meta.Name}', max {_maxPlayers} players{(hostInfo != null ? $", host '{hostInfo.Name}'" : ", dedicated")}");
+        return Error.Ok;
+    }
+
+    /// <summary>Saves every guest, says goodbye to all clients and closes the port.</summary>
+    public void Shutdown(string reason = "Der Server wurde beendet.")
+    {
+        if (_peer == null) return;
+        SaveGuests();
+        byte[] bye = NetCodec.Encode(new ByeMsg(reason));
+        foreach (var g in _guests.Values.Where(g => !g.Gone)) _mp.SendBytes(bye, g.NetId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+        foreach (var g in _guests.Values.Where(g => g.Welcomed)) _authority.RemovePlayer(g.NetId);
+        _mp.PeerConnected -= OnPeerConnected;
+        _mp.PeerDisconnected -= OnPeerDisconnected;
+        _mp.PeerPacket -= OnPeerPacket;
+        // The clients get the Bye before the connection ends (waits at most 300 ms).
+        EnetClose.Graceful(_peer, _guests.Values.Where(g => !g.Gone).Select(g => g.NetId).ToList());
+        _mp.MultiplayerPeer = null;
+        _peer = null;
+        _mp = null;
+        int count = _guests.Values.Count(g => g.Welcomed);
+        _guests.Clear();
+        _gone.Clear();
+        RebuildPlayers();
+        GD.Print($"[server] closed ({count} guests disconnected): {reason}");
+        Changed?.Invoke();
+    }
+
+    public override void _ExitTree() => Shutdown();
+
+    /// <summary>Writes players/&lt;PlayerId&gt;.json of every connected guest (called with every world save).</summary>
+    public void SaveGuests()
+    {
+        int n = 0;
+        foreach (var g in _guests.Values)
+        {
+            if (!g.Welcomed) continue;
+            SaveGuest(g);
+            n++;
+        }
+        if (n > 0) GD.Print($"[server] saved {n} guest player files");
+    }
+
+    public int PingMs(int netId)
+    {
+        if (netId == NetConst.HostNetId) return _hostInfo != null ? 0 : -1;
+        if (_peer == null || !_guests.ContainsKey(netId)) return -1;
+        var p = _peer.GetPeer(netId);
+        return p == null ? -1 : (int)Math.Round(p.GetStatistic(ENetPacketPeer.PeerStatistic.RoundTripTime));
+    }
+
+    /// <summary>Latest accepted movement of a guest (tests and the host's own diagnostics).</summary>
+    public bool TryGetGuestState(int netId, out MoveState state)
+    {
+        state = default;
+        if (!_guests.TryGetValue(netId, out var g) || g.State == null) return false;
+        state = g.State.Value;
+        return true;
+    }
+
+    // ---------------------------------------------------------------- IEventSink
+
+    public void Send(int netId, GameEvent e)
+    {
+        if (netId == NetConst.HostNetId)
+        {
+            _hostLocal?.Deliver(e);
+            return;
+        }
+        if (_guests.TryGetValue(netId, out var g) && g.Welcomed && !g.Gone) SendTo(netId, new EventMsg(e));
+    }
+
+    public void Broadcast(GameEvent e)
+    {
+        _hostLocal?.Deliver(e);
+        if (_mp == null) return;
+        byte[] bytes = null;
+        foreach (var g in Active)
+        {
+            bytes ??= NetCodec.Encode(new EventMsg(e));
+            _mp.SendBytes(bytes, g.NetId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+        }
+    }
+
+    // ---------------------------------------------------------------- loop
+
+    public override void _Process(double delta)
+    {
+        if (_mp == null) return;
+        _mp.Poll();
+        if (_mp == null) return; // shut down while handling a packet
+        FinishLeaves();
+
+        ulong now = Time.GetTicksMsec();
+        foreach (var g in _guests.Values.ToList())
+        {
+            if (g.Welcomed || g.Gone) continue;
+            if (g.RejectedMsec > 0 && now - g.RejectedMsec > 3000)
+            {
+                _guests.Remove(g.NetId);
+                _peer.DisconnectPeer(g.NetId, true);
+            }
+            else if (g.RejectedMsec == 0 && (now - g.ConnectedMsec) / 1000.0 > PendingTimeout)
+            {
+                GD.Print($"[server] #{g.NetId}: no hello within {PendingTimeout:0} s, disconnecting");
+                _peer.DisconnectPeer(g.NetId);
+                g.RejectedMsec = now;
+            }
+        }
+
+        _tickTime += delta;
+        double step = 1.0 / NetConst.StateRate;
+        if (_tickTime >= step)
+        {
+            _tickTime = Math.Min(_tickTime - step, step);
+            SendMoves();
+        }
+        _pingTime += delta;
+        if (_pingTime >= PingRefresh)
+        {
+            _pingTime = 0;
+            if (GuestCount > 0) Changed?.Invoke();
+        }
+    }
+
+    void SendMoves()
+    {
+        _tick++;
+        bool heartbeat = _tick % (NetConst.StateRate / 2) == 0;
+        var moves = new List<NetMove>();
+        if (_hostInfo != null && _hostState?.Invoke() is { } hs)
+        {
+            if (heartbeat || _hostSent == null || NetRules.MoveDiffers(hs, _hostSent.Value))
+            {
+                // One sequence number per state that goes out (receivers drop older ones).
+                var sent = hs with { Seq = ++_hostSeq };
+                moves.Add(new NetMove(NetConst.HostNetId, sent));
+                _hostSent = sent;
+            }
+        }
+        bool anyGuest = false;
+        foreach (var g in Active)
+        {
+            anyGuest = true;
+            if (g.State is { } s && (g.StateDirty || heartbeat)) moves.Add(new NetMove(g.NetId, s));
+            g.StateDirty = false;
+        }
+        if (!anyGuest) return;
+        byte[] bytes = NetCodec.Encode(new MovesMsg(_authority.Changes.Now, moves));
+        foreach (var g in Active) _mp.SendBytes(bytes, g.NetId, MultiplayerPeer.TransferModeEnum.UnreliableOrdered, 1);
+    }
+
+    // ---------------------------------------------------------------- connections
+
+    void OnPeerConnected(long id)
+    {
+        int netId = (int)id;
+        _guests[netId] = new Guest { NetId = netId, ConnectedMsec = Time.GetTicksMsec() };
+        var p = _peer.GetPeer(netId);
+        // Notice a vanished client after 5–12 s instead of ENet's default of up to 30 s.
+        p?.SetTimeout(32, 5000, 12000);
+        GD.Print($"[server] #{netId} connected from {p?.GetRemoteAddress()}:{p?.GetRemotePort()}");
+    }
+
+    void OnPeerDisconnected(long id)
+    {
+        int netId = (int)id;
+        if (!_guests.TryGetValue(netId, out var g) || g.Gone) return;
+        if (!g.Welcomed)
+        {
+            _guests.Remove(netId);
+            GD.Print($"[server] #{netId} disconnected before joining");
+            return;
+        }
+        // Packets that arrived in the same poll (a Bye) are still handled; the leave is finished after the poll.
+        g.Gone = true;
+        _gone.Add(netId);
+    }
+
+    void FinishLeaves()
+    {
+        if (_gone.Count == 0) return;
+        foreach (int netId in _gone.ToList()) FinishLeave(netId);
+        _gone.Clear();
+    }
+
+    void FinishLeave(int netId)
+    {
+        if (!_guests.Remove(netId, out var g)) return;
+        SaveGuest(g);
+        _authority.RemovePlayer(netId);
+        string reason = g.Quit ? LeaveReasons.Quit : LeaveReasons.Lost;
+        BroadcastMsg(new PlayerLeftMsg(netId, reason));
+        RebuildPlayers();
+        GD.Print(FormattableString.Invariant($"[server] '{g.Info.Name}' #{netId} left ({reason}) at ({g.GoodX:0.0}, {g.GoodZ:0.0}); {GuestCount} guests"));
+        PlayerLeft?.Invoke(g.Info, reason);
+        Changed?.Invoke();
+    }
+
+    void OnPeerPacket(long id, byte[] packet)
+    {
+        int netId = (int)id;
+        if (!_guests.TryGetValue(netId, out var g)) return;
+        if (!NetCodec.TryDecode(packet, out var msg, out string error))
+        {
+            if (++g.BadPackets <= 3) GD.PushWarning($"[server] #{netId}: unreadable packet ({packet.Length} bytes): {error}");
+            if (g.BadPackets > 50) _peer.DisconnectPeer(netId);
+            return;
+        }
+        if (!g.Welcomed)
+        {
+            if (msg is HelloMsg hello && g.RejectedMsec == 0 && !g.Gone) HandleHello(g, hello);
+            return;
+        }
+        if (g.Gone && msg is not ByeMsg) return;
+        switch (msg)
+        {
+            case MoveMsg m:
+                HandleMove(g, m.State);
+                break;
+            case CommandMsg { Command: not null } c:
+                try
+                {
+                    _authority.Handle(netId, c.Command);
+                }
+                catch (Exception e)
+                {
+                    GD.PushError($"[server] command {c.Command.GetType().Name} of #{netId} failed: {e}");
+                }
+                break;
+            case PingMsg ping:
+                SendTo(netId, new PongMsg(ping.Stamp, Players.Select(p => new NetPing(p.NetId, PingMs(p.NetId))).ToList()));
+                break;
+            case ByeMsg bye:
+                g.Quit = true;
+                GD.Print($"[server] '{g.Info.Name}' #{netId} says goodbye ({bye.Reason})");
+                // Leave at once (nothing more is sent to it); the client closes the connection itself.
+                if (!g.Gone)
+                {
+                    g.Gone = true;
+                    _gone.Add(netId);
+                    _peer.GetPeer(netId)?.PeerDisconnectLater();
+                }
+                break;
+        }
+    }
+
+    void HandleHello(Guest g, HelloMsg hello)
+    {
+        // The same player again (after a crash, before the old connection timed out, or a second
+        // game of the same installation): the old connection ends, the new one takes over.
+        var stale = _guests.Values.FirstOrDefault(o => o != g && o.Welcomed && !o.Gone
+            && string.Equals(o.Info.PlayerId, hello?.PlayerId, StringComparison.OrdinalIgnoreCase));
+        if (stale != null)
+        {
+            GD.Print($"[server] '{stale.Info.Name}' #{stale.NetId} is replaced by a new connection of the same player (#{g.NetId})");
+            SendTo(stale.NetId, new ByeMsg("Du hast dich mit diesem Spieler erneut angemeldet."));
+            stale.Gone = true;
+            stale.Quit = true;
+            _peer.GetPeer(stale.NetId)?.PeerDisconnectLater();
+            FinishLeave(stale.NetId);
+        }
+        // The host's own player is stored as players/local.json: a guest with the host's id (a second
+        // game of the same installation) does not collide with it.
+        var connected = _players.Select(p => p.NetId == NetConst.HostNetId ? p with { PlayerId = "" } : p).ToList();
+        var reject = NetRules.CheckHello(hello, connected, _maxPlayers, SaveSystem.GameVersion());
+        if (reject != null)
+        {
+            GD.Print($"[server] #{g.NetId} rejected ({reject.Reason}): '{hello.Name}' – {reject.Text}");
+            SendTo(g.NetId, reject);
+            g.RejectedMsec = Time.GetTicksMsec();
+            _peer.GetPeer(g.NetId)?.PeerDisconnectLater();
+            return;
+        }
+
+        string name = NetRules.CleanName(hello.Name);
+        var stored = SaveSystem.LoadPlayer(_save, hello.PlayerId);
+        var inventory = new Inventory(Balancing.Current.InventorySlots);
+        double x, z;
+        float facing;
+        string origin;
+        if (stored?.PlayerX is { } sx && stored.PlayerZ is { } sz && _gen.InBounds(sx, sz))
+        {
+            x = sx;
+            z = sz;
+            facing = stored.Facing;
+            origin = "player file";
+        }
+        else
+        {
+            (x, z) = SpawnPoint();
+            facing = 0.6f + MathF.PI;
+            origin = "new spawn";
+        }
+        if (stored?.Inventory != null) inventory.LoadData(stored.Inventory);
+        else foreach (var item in Balancing.Current.StartKit) inventory.Add(item.Item, item.Count);
+
+        int color = NetRules.FreeColor(_players.Select(p => p.ColorIndex));
+        ulong now = Time.GetTicksMsec();
+        g.Info = new PlayerInfo(g.NetId, hello.PlayerId, name, color);
+        g.Inventory = inventory;
+        g.GoodX = x;
+        g.GoodZ = z;
+        g.Facing = facing;
+        g.GoodAtMsec = now;
+        g.JoinOrder = ++_joinCounter;
+        _authority.AddPlayer(g.NetId, inventory, x, z);
+        RebuildPlayers();
+
+        var changes = _authority.Changes;
+        var world = new WorldInfo(_save.Meta.Name, _save.Config.Seed, _save.Config.SeedText, _save.Config.Width, _save.Config.Height,
+            WorldGenerator.Version, changes.RegenMultiplier, changes.Unlimited);
+        var welcome = new WelcomeMsg(g.NetId, SaveSystem.GameVersion(), world, _authority.Snapshot(),
+            new NetPlayerState(x, z, facing, inventory.ToData()), _players.ToList(), _authority.Changes.Now);
+        SendTo(g.NetId, welcome);
+        foreach (var other in Active)
+        {
+            if (other.NetId != g.NetId) SendTo(other.NetId, new PlayerJoinedMsg(g.Info));
+        }
+        int items = inventory.ToData().Count;
+        GD.Print(FormattableString.Invariant($"[server] '{name}' #{g.NetId} joined (id {hello.PlayerId}, colour {color}, game {hello.GameVersion}) at ({x:0.0}, {z:0.0}) from {origin}, {items} inventory slots used; {GuestCount} guests"));
+        PlayerJoined?.Invoke(g.Info);
+        Changed?.Invoke();
+    }
+
+    void HandleMove(Guest g, MoveState s)
+    {
+        if (g.HasSeq && s.Seq <= g.LastSeq) return;
+        g.LastSeq = s.Seq;
+        g.HasSeq = true;
+        ulong now = Time.GetTicksMsec();
+        double seconds = (now - g.GoodAtMsec) / 1000.0;
+        bool ok = double.IsFinite(s.X) && double.IsFinite(s.Z) && _gen.InBounds(s.X, s.Z)
+            && NetRules.MovePlausible(g.GoodX, g.GoodZ, s.X, s.Z, seconds, PlayerCharacter.RunSpeed);
+        if (!ok)
+        {
+            // Packets already on their way after a correction are dropped quietly for a second.
+            if (now - g.CorrectedAtMsec > 1000)
+            {
+                g.CorrectedAtMsec = now;
+                g.Corrections++;
+                SendTo(g.NetId, new CorrectionMsg(g.GoodX, g.GoodZ));
+                double d = Math.Sqrt((s.X - g.GoodX) * (s.X - g.GoodX) + (s.Z - g.GoodZ) * (s.Z - g.GoodZ));
+                GD.Print(FormattableString.Invariant($"[server] '{g.Info.Name}' #{g.NetId}: implausible move of {d:0.0} m in {seconds:0.00} s to ({s.X:0.0}, {s.Z:0.0}), corrected to ({g.GoodX:0.0}, {g.GoodZ:0.0})"));
+            }
+            return;
+        }
+        g.GoodX = s.X;
+        g.GoodZ = s.Z;
+        g.Facing = s.Facing;
+        g.GoodAtMsec = now;
+        g.State = s;
+        g.StateDirty = true;
+        _authority.UpdatePosition(g.NetId, s.X, s.Z, s.Swimming);
+        RemoteMoved?.Invoke(g.NetId, s);
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    void SaveGuest(Guest g)
+    {
+        if (!g.Welcomed || _save == null) return;
+        var inventory = _authority.InventoryOf(g.NetId) ?? g.Inventory;
+        var state = PlayerState.At(Math.Round(g.GoodX, 3), Math.Round(g.GoodZ, 3));
+        state.Facing = g.Facing;
+        state.Inventory = inventory?.ToData();
+        try
+        {
+            SaveSystem.SavePlayer(_save, g.Info.PlayerId, state);
+        }
+        catch (Exception e)
+        {
+            GD.PushError($"[server] saving player '{g.Info.Name}' failed: {e.Message}");
+        }
+    }
+
+    /// <summary>Where a new guest appears: on dry land near the host's figure, or near the world spawn.</summary>
+    (double X, double Z) SpawnPoint()
+    {
+        (double X, double Z) centre;
+        if (_hostInfo != null && _hostState?.Invoke() is { } hs) centre = (hs.X, hs.Z);
+        else centre = _spawn ??= _gen.FindSpawn();
+        double start = _joinCounter * 1.3;
+        for (int ring = 0; ring < 4; ring++)
+        {
+            double r = 2.5 + ring * 2.0;
+            for (int i = 0; i < 12; i++)
+            {
+                double a = start + i * Math.PI / 6;
+                double x = centre.X + Math.Cos(a) * r, z = centre.Z + Math.Sin(a) * r;
+                if (_gen.InBounds(x, z) && _gen.Height(x, z) > 0.6f) return (x, z);
+            }
+        }
+        return centre;
+    }
+
+    void SendTo(int netId, NetMessage msg)
+    {
+        if (_mp == null) return;
+        bool movement = NetCodec.IsMovement(msg);
+        _mp.SendBytes(NetCodec.Encode(msg), netId,
+            movement ? MultiplayerPeer.TransferModeEnum.UnreliableOrdered : MultiplayerPeer.TransferModeEnum.Reliable, movement ? 1 : 0);
+    }
+
+    void BroadcastMsg(NetMessage msg)
+    {
+        if (_mp == null) return;
+        byte[] bytes = null;
+        foreach (var g in Active)
+        {
+            bytes ??= NetCodec.Encode(msg);
+            _mp.SendBytes(bytes, g.NetId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+        }
+    }
+
+    void RebuildPlayers()
+    {
+        var list = new List<PlayerInfo>();
+        if (_hostInfo != null) list.Add(_hostInfo);
+        list.AddRange(Active.OrderBy(g => g.JoinOrder).Select(g => g.Info));
+        _players = list;
+    }
+}

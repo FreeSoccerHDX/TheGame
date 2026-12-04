@@ -1,0 +1,301 @@
+using System;
+using System.Collections.Generic;
+using ModularSandbox.Game;
+
+namespace ModularSandbox.Net;
+
+/// <summary>
+/// The rules of shared state: validates commands of every player against the world (reach,
+/// tools, strike rate, inventory space) and applies them to WorldChanges, PileStore and the
+/// players' inventories, then reports the results as GameEvents through <see cref="Sink"/>.
+/// Runs in the process that owns the world: single player, host, dedicated server. Godot-free.
+/// Single player and the host's own player use exactly the same path as remote players
+/// (LocalActions → Handle → sink → LocalActions.Deliver, all synchronous).
+/// </summary>
+public sealed class GameAuthority
+{
+    /// <summary>Radius of the player figure (PlayerCharacter.Radius) in the reach test.</summary>
+    public const double PlayerRadius = 0.3;
+    /// <summary>Extra gathering reach (metres) beyond the client's own test, for movement latency.</summary>
+    public const double ReachSlack = 1.0;
+    /// <summary>Extra pickup reach (metres) beyond <see cref="Balancing.PickupRadius"/>, for movement latency.</summary>
+    public const double PickupSlack = 1.0;
+    /// <summary>A dropped slot lands at most this far from the player, otherwise at the player.</summary>
+    public const double MaxDropDistance = 3.0;
+    /// <summary>
+    /// A strike counts only if at least this share of the work cycle passed since the player's
+    /// previous accepted strike (WorldChanges.Now). Faster strikes are ignored without an event,
+    /// the work goes on (network jitter must not stop gathering).
+    /// </summary>
+    public const double MinStrikeInterval = 0.75;
+
+    public const string TextInventoryFullDropped = "Inventar voll – liegt am Boden";
+    public const string TextInventoryFull = "Inventar voll";
+    public const string TextTooFar = "Zu weit entfernt";
+    public const string TextInWater = "Im Wasser nicht möglich";
+
+    sealed class Player
+    {
+        public Inventory Inventory;
+        public double X, Z;
+        public bool Swimming;
+        public double LastStrike = double.NegativeInfinity;
+    }
+
+    readonly Dictionary<int, Player> _players = new();
+
+    public WorldChanges Changes { get; }
+    public PileStore Piles { get; }
+    public INodeLookup Nodes { get; }
+    /// <summary>Where events go (LocalSink in single player, the network server when open).</summary>
+    public IEventSink Sink { get; set; }
+
+    public GameAuthority(WorldChanges changes, PileStore piles, INodeLookup nodes)
+    {
+        Changes = changes;
+        Piles = piles;
+        Nodes = nodes;
+    }
+
+    // ---------------------------------------------------------------- players
+
+    /// <summary>
+    /// A player enters the world with this inventory (the object is used, not copied; null = an
+    /// empty one with Balancing.InventorySlots) at (x, z). Replaces an entry with the same id.
+    /// </summary>
+    public void AddPlayer(int netId, Inventory inventory, double x, double z)
+    {
+        _players[netId] = new Player
+        {
+            Inventory = inventory ?? new Inventory(Balancing.Current.InventorySlots),
+            X = x,
+            Z = z,
+        };
+    }
+
+    public void RemovePlayer(int netId) => _players.Remove(netId);
+
+    /// <summary>The player's inventory as the authority keeps it, or null.</summary>
+    public Inventory InventoryOf(int netId) => _players.TryGetValue(netId, out var p) ? p.Inventory : null;
+
+    /// <summary>Latest accepted position of a player; false for unknown players.</summary>
+    public bool TryGetPosition(int netId, out double x, out double z)
+    {
+        bool known = _players.TryGetValue(netId, out var p);
+        x = known ? p.X : 0;
+        z = known ? p.Z : 0;
+        return known;
+    }
+
+    /// <summary>Latest accepted position of a player (from movement updates; reach checks use it).</summary>
+    public void UpdatePosition(int netId, double x, double z, bool swimming)
+    {
+        if (!_players.TryGetValue(netId, out var p) || !double.IsFinite(x) || !double.IsFinite(z)) return;
+        p.X = x;
+        p.Z = z;
+        p.Swimming = swimming;
+    }
+
+    // ---------------------------------------------------------------- commands
+
+    /// <summary>Validates and applies one command of a player. Commands of unknown players are ignored.</summary>
+    public void Handle(int netId, GameCommand command)
+    {
+        if (command == null || !_players.TryGetValue(netId, out var p)) return;
+        switch (command)
+        {
+            case StrikeNodeCommand c:
+                Strike(netId, p, c.Node);
+                break;
+            case TakePileCommand c:
+                TakePile(netId, p, c.PileId);
+                break;
+            case DropSlotCommand c:
+                DropSlot(netId, p, c);
+                break;
+            case MoveSlotCommand c:
+                p.Inventory.MoveOrMerge(c.From, c.To);
+                SyncInventory(netId, p);
+                break;
+            case SplitSlotCommand c:
+                p.Inventory.Split(c.Slot);
+                SyncInventory(netId, p);
+                break;
+            case SortInventoryCommand:
+                p.Inventory.Sort();
+                SyncInventory(netId, p);
+                break;
+        }
+    }
+
+    /// <summary>Everything a joining client needs to mirror the shared world state (copies, safe to serialise later).</summary>
+    public WorldSnapshot Snapshot()
+    {
+        var snapshot = new WorldSnapshot { Now = Changes.Now };
+        foreach (var (id, state) in Changes.All()) snapshot.Nodes.Add(new NodeStateEntry(id, state));
+        foreach (var pile in Piles.All) snapshot.Piles.Add(pile.Clone());
+        return snapshot;
+    }
+
+    // ---------------------------------------------------------------- rules shared with the client
+
+    /// <summary>Seconds of one work cycle (one strike) on a node with this tool.</summary>
+    public static float StrikeCycle(ResourceDef def, ItemDef tool) =>
+        Math.Max(0.2f, (def?.SecondsPerUnit ?? 1f) / Math.Max(0.1f, tool?.ToolPower ?? 1f));
+
+    /// <summary>German name of a tool class ("Axt", "Spitzhacke").</summary>
+    public static string ToolName(string toolClass) => toolClass switch
+    {
+        "axe" => "Axt",
+        "pickaxe" => "Spitzhacke",
+        _ => toolClass ?? "",
+    };
+
+    /// <summary>"Benötigt eine Axt".</summary>
+    public static string NeedsToolText(string toolClass) => $"Benötigt eine {ToolName(toolClass)}";
+
+    /// <summary>
+    /// The drops of one strike: PerUnit for every unit taken plus OnDepleted when the node is used
+    /// up, from the deterministic sequence of (seed, node, game time, units before the strike).
+    /// </summary>
+    public static List<ItemStack> StrikeDrops(int seed, ResourceId id, ResourceDef def, double now, double unitsBefore, int taken, bool depleted)
+    {
+        var drops = new List<ItemStack>();
+        if (def == null || taken <= 0) return drops;
+        int step = unchecked((int)Math.Floor(now * 8.0) * 64 + (int)unitsBefore);
+        var rng = ResourceRules.RngFor(seed, id, step);
+        for (int i = 0; i < taken; i++) ResourceRules.RollDrops(def.PerUnit, rng, drops);
+        if (depleted) ResourceRules.RollDrops(def.OnDepleted, rng, drops);
+        return drops;
+    }
+
+    // ---------------------------------------------------------------- strike
+
+    void Strike(int netId, Player p, ResourceId id)
+    {
+        if (!Nodes.TryGet(id, out var node) || node.Def == null || Changes.IsDepleted(id))
+        {
+            Stop(netId, id, ""); // gone (e.g. felled by somebody else): stop quietly
+            return;
+        }
+        if (p.Swimming)
+        {
+            Stop(netId, id, TextInWater);
+            return;
+        }
+        double reach = PlayerRadius + node.ReachRadius + Balancing.Current.GatherReach + ReachSlack;
+        if (Distance(p, node.X, node.Z) > reach)
+        {
+            Stop(netId, id, TextTooFar);
+            return;
+        }
+        var tool = p.Inventory.BestTool(node.Def.ToolClass);
+        if (tool == null)
+        {
+            Stop(netId, id, NeedsToolText(node.Def.ToolClass));
+            return;
+        }
+        double now = Changes.Now;
+        if (now >= p.LastStrike && now - p.LastStrike < MinStrikeInterval * StrikeCycle(node.Def, tool)) return;
+
+        double before = Changes.UnitsLeft(id, node.MaxUnits, node.RegenPerHour);
+        int taken = Changes.Harvest(id, node.MaxUnits, node.RegenPerHour, 1);
+        if (taken <= 0)
+        {
+            Stop(netId, id, "");
+            return;
+        }
+        p.LastStrike = now;
+        bool depleted = Changes.IsDepleted(id);
+        var drops = StrikeDrops(Changes.Seed, id, node.Def, now, before, taken, depleted);
+
+        Changes.TryGet(id, out var state);
+        var fx = !depleted ? NodeFx.Strike : id.Kind == ResourceKind.Tree ? NodeFx.Felled : NodeFx.Depleted;
+        Sink?.Broadcast(new NodeChangedEvent(id, state, netId, fx, p.X, p.Z));
+        Give(netId, p, drops, id, node);
+    }
+
+    /// <summary>Puts drops into the inventory; what does not fit goes onto a pile between node and player.</summary>
+    void Give(int netId, Player p, List<ItemStack> drops, ResourceId id, NodeFacts node)
+    {
+        var gained = new List<ItemStack>();
+        var overflow = new List<ItemStack>();
+        foreach (var stack in drops)
+        {
+            int rest = p.Inventory.Add(stack.Item, stack.Count);
+            int got = stack.Count - rest;
+            if (got > 0) gained.Add(new ItemStack(stack.Item, got));
+            if (rest > 0) overflow.Add(new ItemStack(stack.Item, rest));
+        }
+        if (gained.Count > 0)
+        {
+            SyncInventory(netId, p);
+            foreach (var g in gained) Sink?.Send(netId, new ItemsGainedEvent(g.Item, g.Count, id));
+        }
+        if (overflow.Count == 0) return;
+
+        double dx = p.X - node.X, dz = p.Z - node.Z;
+        double d = Math.Max(1e-3, Math.Sqrt(dx * dx + dz * dz));
+        double off = node.ReachRadius + 0.35;
+        var pile = Piles.Drop(node.X + dx / d * off, node.Z + dz / d * off, overflow);
+        if (pile != null) Sink?.Broadcast(new PileUpsertEvent(pile.Clone(), 0));
+        Sink?.Send(netId, new NoticeEvent(TextInventoryFullDropped, true));
+    }
+
+    void Stop(int netId, ResourceId id, string reason) => Sink?.Send(netId, new WorkStoppedEvent(id, reason ?? ""));
+
+    // ---------------------------------------------------------------- piles
+
+    void TakePile(int netId, Player p, long pileId)
+    {
+        var pile = Piles.Get(pileId);
+        if (pile == null)
+        {
+            Sink?.Send(netId, new PileRemovedEvent(pileId)); // the sender's mirror is out of date
+            return;
+        }
+        // Out of reach or swimming: ignored without a message (auto pickup simply tries again).
+        if (p.Swimming || Distance(p, pile.X, pile.Z) > Balancing.Current.PickupRadius + PickupSlack) return;
+
+        var moved = Piles.TakeInto(pile, p.Inventory);
+        int total = 0;
+        foreach (var m in moved) total += m.Count;
+        if (total == 0)
+        {
+            Sink?.Send(netId, new NoticeEvent(TextInventoryFull, true));
+            return;
+        }
+        if (Piles.Get(pileId) == null) Sink?.Broadcast(new PileRemovedEvent(pileId));
+        else Sink?.Broadcast(new PileUpsertEvent(pile.Clone(), 0));
+        SyncInventory(netId, p);
+        foreach (var m in moved)
+        {
+            if (!m.IsEmpty) Sink?.Send(netId, new ItemsGainedEvent(m.Item, m.Count, null));
+        }
+    }
+
+    void DropSlot(int netId, Player p, DropSlotCommand c)
+    {
+        if (p.Inventory[c.Slot].IsEmpty) return;
+        double x = c.X, z = c.Z;
+        if (!double.IsFinite(x) || !double.IsFinite(z) || Distance(p, x, z) > MaxDropDistance)
+        {
+            x = p.X;
+            z = p.Z;
+        }
+        var stack = p.Inventory.TakeSlot(c.Slot);
+        var pile = Piles.Drop(x, z, new[] { stack });
+        if (pile != null) Sink?.Broadcast(new PileUpsertEvent(pile.Clone(), netId));
+        SyncInventory(netId, p);
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    void SyncInventory(int netId, Player p) => Sink?.Send(netId, new InventorySyncEvent(p.Inventory.ToData()));
+
+    static double Distance(Player p, double x, double z)
+    {
+        double dx = p.X - x, dz = p.Z - z;
+        return Math.Sqrt(dx * dx + dz * dz);
+    }
+}

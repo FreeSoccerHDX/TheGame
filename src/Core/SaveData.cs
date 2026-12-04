@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 
 namespace ModularSandbox.Core;
 
-/// <summary>metadata.json â€“ identity and versions of a save (concept chapter 17).</summary>
+/// <summary>metadata.json – identity and versions of a save (concept chapter 17).</summary>
 public sealed class WorldMetadata
 {
     public string Name { get; set; } = "";
@@ -12,12 +12,12 @@ public sealed class WorldMetadata
     public DateTime LastPlayedUtc { get; set; }
     public double PlayTimeSeconds { get; set; }
     public int SchemaVersion { get; set; } = SaveSystem.SchemaVersion;
-    public string GameVersion { get; set; } = "0.4.3";
+    public string GameVersion { get; set; } = "0.5.0";
     public int GeneratorVersion { get; set; } = World.WorldGenerator.Version;
     public int ModifierContractVersion { get; set; } = 1;
 }
 
-/// <summary>world_config.json â€“ settings chosen when the world was created (group "Welt").</summary>
+/// <summary>world_config.json – settings chosen when the world was created (group "Welt").</summary>
 public sealed class WorldConfig
 {
     public int Seed { get; set; }
@@ -34,14 +34,17 @@ public sealed class WorldConfig
     public float WaterLevel { get; set; } = 0f;
 }
 
-/// <summary>mod_manifest.json â€“ active mods (empty in the prototype).</summary>
+/// <summary>mod_manifest.json – active mods (empty in the prototype).</summary>
 public sealed class ModManifest
 {
     public List<string> Mods { get; set; } = new();
     public bool NativePluginsAllowed { get; set; }
 }
 
-/// <summary>players/local.json â€“ character and camera state of the local player.</summary>
+/// <summary>
+/// players/local.json – character and camera state of the local player. Guests of a host or
+/// dedicated server are stored the same way as players/&lt;PlayerId&gt;.json (position, facing, inventory).
+/// </summary>
 public sealed class PlayerState
 {
     /// <summary>Camera focus (world coordinates). Saves from 0.1 only have this.</summary>

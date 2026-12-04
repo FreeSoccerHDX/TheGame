@@ -9,7 +9,9 @@ namespace ModularSandbox.UI;
 /// Inventory window (key I): slot grid with item icons and counts, tooltips, drag and drop
 /// (move/merge/swap via Inventory.MoveOrMerge), right click splits a stack, "Sortieren"
 /// button. Dragging a slot outside the window raises DropRequested. Blocks mouse input to
-/// the world only where it is drawn.
+/// the world only where it is drawn. With <see cref="Actions"/> set, changes go to the
+/// authority as commands and the window follows the inventory's Changed event (after the
+/// authority's InventorySync); without, the bound inventory is changed directly.
 /// </summary>
 /// <remarks>
 /// Layout: a full-screen, input-transparent root holds the panel (right side, vertically
@@ -21,6 +23,8 @@ public partial class InventoryWindow : Control
     public bool IsOpen => Visible;
     /// <summary>The player dragged this slot out of the window: put it on the ground.</summary>
     public event Action<int> DropRequested;
+    /// <summary>When set, moves, splits and sorting go through these actions (Move/Split/SortInventory commands) instead of changing the inventory directly.</summary>
+    public Net.IGameActions Actions { get; set; }
     /// <summary>Raised after the window was closed (Close(), the × button or Toggle).</summary>
     public event Action Closed;
 
@@ -97,7 +101,7 @@ public partial class InventoryWindow : Control
         _sort.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.12f, 0.21f, 0.27f), 6, new Color(1, 1, 1, 0.06f), 1, 14, 4));
         _sort.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(0.17f, 0.32f, 0.41f), 6, UiTheme.AccentHover, 1, 14, 4));
         _sort.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent.Darkened(0.15f), 6, UiTheme.AccentHover, 1, 14, 4));
-        _sort.Pressed += () => _inventory?.Sort();
+        _sort.Pressed += SortPressed;
         header.AddChild(_sort);
 
         var close = UiTheme.Button("×", 34, 34, 22);
@@ -286,7 +290,15 @@ public partial class InventoryWindow : Control
     internal void SplitSlot(int index)
     {
         if (_inventory == null || index < 0 || index >= _inventory.SlotCount) return;
-        _inventory.Split(index);
+        if (Actions != null) Actions.Send(new Net.SplitSlotCommand(index));
+        else _inventory.Split(index);
+    }
+
+    void SortPressed()
+    {
+        if (_inventory == null) return;
+        if (Actions != null) Actions.Send(new Net.SortInventoryCommand());
+        else _inventory.Sort();
     }
 
     int SlotAt(Vector2 globalPos)
@@ -369,7 +381,8 @@ public partial class InventoryWindow : Control
         if (_inventory == null || from == to) return;
         if (from < 0 || to < 0 || from >= _inventory.SlotCount || to >= _inventory.SlotCount) return;
         if (_inventory[from].IsEmpty) return; // emptied meanwhile (e.g. by a script)
-        _inventory.MoveOrMerge(from, to);
+        if (Actions != null) Actions.Send(new Net.MoveSlotCommand(from, to));
+        else _inventory.MoveOrMerge(from, to);
     }
 
     /// <summary>Drop outside the panel: ask the game to put the stack on the ground.</summary>

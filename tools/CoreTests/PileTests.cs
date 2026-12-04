@@ -18,6 +18,7 @@ public static class PileTests
         add("piles: Near sorted by distance", Near);
         add("piles: save/load round trip, ids never reused", SaveLoad);
         add("piles: corrupt or newer file is skipped and kept as a copy", CorruptFile);
+        add("piles: Upsert with the server id, Remove, ReplaceAll keep objects and NextId (multiplayer)", Mirror);
     }
 
     static void DropAndMerge()
@@ -190,5 +191,54 @@ public static class PileTests
         var none = new PileStore();
         none.Load(Path.Combine(folder, "missing"));
         Assert.True(none.LastError == null && none.All.Count == 0 && none.NextId == 1, "missing file = empty store");
+    }
+
+    static void Mirror()
+    {
+        var store = new PileStore();
+        var events = new List<string>();
+        store.Added += p => events.Add($"+{p.Id}");
+        store.Changed += p => events.Add($"~{p.Id}");
+        store.Removed += p => events.Add($"-{p.Id}");
+
+        var sent = new ItemPile { Id = 7, X = 3, Z = 4, Items = { new SlotData { Item = Wood, Count = 5 }, new SlotData { Item = Wood, Count = 2 }, new SlotData { Item = Stone, Count = 0 } } };
+        var stored = store.Upsert(sent);
+        Assert.True(stored != null && !ReferenceEquals(stored, sent), "a copy is stored");
+        Assert.Equal(7L, stored.Id, "server id kept");
+        Assert.Equal(1, stored.Items.Count, "entries merged, empty ones dropped");
+        Assert.Equal(7, stored.Items[0].Count, "7 wood");
+        Assert.Equal(8L, store.NextId, "NextId above the server id");
+        sent.Items[0].Count = 99;
+        Assert.Equal(7, store.Get(7).Items[0].Count, "the argument is not shared");
+
+        var update = new ItemPile { Id = 7, X = 3, Z = 4, Items = { new SlotData { Item = Stone, Count = 2 } } };
+        var again = store.Upsert(update);
+        Assert.True(ReferenceEquals(again, stored), "same object for a known id");
+        Assert.Equal(Stone, stored.Items.Single().Item, "content replaced");
+        Assert.Equal("+7 ~7", string.Join(" ", events), "Added, then Changed");
+
+        Assert.True(store.Upsert(new ItemPile { Id = 0, Items = { new SlotData { Item = Wood, Count = 1 } } }) == null, "id 0 refused");
+        Assert.True(store.Upsert(new ItemPile { Id = 7 }) == null, "empty upsert removes");
+        Assert.True(store.Get(7) == null && events.Last() == "-7", "removed with event");
+        Assert.False(store.Remove(7), "unknown id: false");
+
+        var a = store.Upsert(new ItemPile { Id = 2, X = 0, Z = 0, Items = { new SlotData { Item = Wood, Count = 1 } } });
+        store.Upsert(new ItemPile { Id = 3, X = 5, Z = 0, Items = { new SlotData { Item = Wood, Count = 1 } } });
+        Assert.True(store.Remove(3) && store.Get(3) == null, "Remove by id");
+        var fresh = store.Drop(50, 50, new[] { new ItemStack(Flint, 1) });
+        Assert.Equal(8L, fresh.Id, "a local drop never reuses a server id");
+
+        events.Clear();
+        store.ReplaceAll(new[]
+        {
+            new ItemPile { Id = 2, X = 0, Z = 0, Items = { new SlotData { Item = Wood, Count = 4 } } },
+            new ItemPile { Id = 20, X = 9, Z = 9, Items = { new SlotData { Item = Stone, Count = 1 } } },
+        });
+        Assert.Equal("-8 ~2 +20", string.Join(" ", events), "missing removed, known changed, new added");
+        Assert.True(ReferenceEquals(store.Get(2), a) && a.Items[0].Count == 4, "known pile keeps its object");
+        Assert.Equal(2, store.All.Count, "two piles");
+        Assert.Equal(21L, store.NextId, "NextId follows the highest id");
+        store.ReplaceAll(null);
+        Assert.Equal(0, store.All.Count, "null clears");
     }
 }

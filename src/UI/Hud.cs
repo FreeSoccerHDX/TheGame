@@ -22,6 +22,8 @@ public partial class Hud : Control
     public InventoryWindow Inventory { get; } = new() { Name = "Inventory", Visible = false };
     public PickupFeed Feed { get; } = new() { Name = "PickupFeed" };
     public InteractionPanel Interaction { get; } = new() { Name = "Interaction" };
+    /// <summary>Player list in multiplayer: shown while "show_players" (Tab) is held and a directory is bound.</summary>
+    public PlayerList Players { get; } = new() { Name = "Players", Visible = false };
     double _refresh;
     Tween _toastTween;
 
@@ -87,6 +89,10 @@ public partial class Hud : Control
         _toast.Modulate = new Color(1, 1, 1, 0);
         AddChild(_toast);
 
+        // Top centre, just below the toast line; bound by Main in multiplayer only.
+        AddChild(Players);
+        Players.BoundChanged += ShowControlHint;
+
         // Gathering and inventory overlays. Order = draw order: work bar and feed below the
         // inventory window, the cursor tooltip on top.
         Feed.SetAnchorsPreset(LayoutPreset.BottomRight);
@@ -109,6 +115,14 @@ public partial class Hud : Control
         }
         Feed.MaxHeight = maxFeed;
         Interaction.HoverSuppressed = Inventory.IsPointerOver;
+        Players.Visible = WantPlayerList();
+    }
+
+    /// <summary>Held "show_players" with a bound directory, but not while typing in a text field.</summary>
+    bool WantPlayerList()
+    {
+        if (!Players.IsBound || !IsVisibleInTree() || !Input.IsActionPressed("show_players")) return false;
+        return GetViewport()?.GuiGetFocusOwner() is not (LineEdit or TextEdit);
     }
 
     public void UpdateFrom(WorldView world, string worldName, int seed, double delta)
@@ -131,8 +145,12 @@ public partial class Hud : Control
         _perf.Text = $"{fps}{t.ReadyCount}/{t.DesiredCount} Kacheln · Seed {seed} · Zoom {world.Rig.Distance:0} m";
     }
 
-    /// <summary>New world: rebuilds the control hint from the current bindings.</summary>
-    public void Reset() => ShowControlHint();
+    /// <summary>New world: rebuilds the control hint from the current bindings and hides the player list.</summary>
+    public void Reset()
+    {
+        Players.Visible = false;
+        ShowControlHint();
+    }
 
     public override void _EnterTree() => GameSettings.Changed += OnSettingsChanged;
 
@@ -146,16 +164,17 @@ public partial class Hud : Control
     }
 
     /// <summary>Shows the control hint in the bottom bar.</summary>
-    internal void ShowControlHint() => _hint.Text = FormatHint(HintItems());
+    internal void ShowControlHint() => _hint.Text = FormatHint(HintItems(Players.IsBound));
 
-    /// <summary>The hint line as plain text, e.g. "WASD laufen · Shift rennen · …".</summary>
-    public static string HintText() => string.Join(" · ", HintItems().Select(i => $"{i.Key} {i.Action}"));
+    /// <summary>The hint line as plain text, e.g. "WASD laufen · Shift rennen · …" (<paramref name="players"/> adds "Tab Spieler").</summary>
+    public static string HintText(bool players = false) => string.Join(" · ", HintItems(players).Select(i => $"{i.Key} {i.Action}"));
 
     /// <summary>
     /// (key, action) pairs of the hint bar, built from the current bindings
-    /// (primary binding of each action; unbound actions are left out).
+    /// (primary binding of each action; unbound actions are left out). "Spieler" (the player
+    /// list key) only in multiplayer.
     /// </summary>
-    static List<(string Key, string Action)> HintItems()
+    static List<(string Key, string Action)> HintItems(bool players)
     {
         string Bind(string action) => InputSetup.DescribeAction(action, 0, shortForm: true);
         string Pair(string a, string b) => string.Join("/", new[] { Bind(a), Bind(b) }.Where(k => k.Length > 0));
@@ -178,6 +197,7 @@ public partial class Hud : Control
         Add(Pair("cam_rot_left", "cam_rot_right"), "drehen");
         Add(Pair("cam_tilt_up", "cam_tilt_down"), "neigen");
         Add("Mausrad", "zoomen");
+        if (players) Add(Bind("show_players"), "Spieler");
         Add("Esc", "Menü");
         return items;
     }

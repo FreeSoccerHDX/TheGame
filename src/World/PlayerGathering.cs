@@ -4,6 +4,7 @@ using System.Linq;
 using Godot;
 using ModularSandbox.Core;
 using ModularSandbox.Game;
+using ModularSandbox.Net;
 
 namespace ModularSandbox.World;
 
@@ -15,6 +16,14 @@ namespace ModularSandbox.World;
 /// inventory, what does not fit lands in an item pile. Piles within the pickup radius are also
 /// collected automatically, except one the player has just dropped.
 /// </summary>
+/// <remarks>
+/// Multiplayer: nothing here changes shared state. The strike of a swing sends a
+/// <see cref="StrikeNodeCommand"/>, pickups send <see cref="TakePileCommand"/>s; the authority's
+/// events (<see cref="IGameActions.EventReceived"/>) drive effects, sounds, floating texts and the
+/// end of a job – for the hits of every player, so others chopping are seen and heard. Single
+/// player and host get the events synchronously, a client one round trip later. Hover texts,
+/// block reasons and the highlight read the local (on a client: mirrored) state.
+/// </remarks>
 public partial class PlayerCharacter
 {
     WorldSession _session;
@@ -37,7 +46,27 @@ public partial class PlayerCharacter
     float _shownProgress;
     double _pickupTimer;
     double _warnTimer;
-    readonly HashSet<ItemPile> _disarmed = new();
+    /// <summary>Piles (ids) the player dropped and has not stepped away from yet: no auto pickup.</summary>
+    readonly HashSet<long> _disarmed = new();
+
+    // Multiplayer: the actions whose events we follow, a running clock for throttles,
+    // the last strike sent and pending pile takes (pile id → clock when sent).
+    IGameActions _actions;
+    bool _exitHooked;
+    double _clock;
+    double _lastStrikeSent = double.NegativeInfinity;
+    readonly Dictionary<long, double> _takeSent = new();
+    // Stacking of the floating texts of one strike and one pickup sound per frame.
+    ulong _gainFrame = ulong.MaxValue, _pickupSoundFrame = ulong.MaxValue;
+    ResourceId? _gainFrom;
+    int _gainLine;
+
+    /// <summary>A strike is sent only if this share of the work cycle passed since the last one (the authority accepts 0.75).</summary>
+    const double StrikeSpacing = 0.8;
+    /// <summary>A take of the same pile is not sent again within this time (the answer may still be on its way).</summary>
+    const double TakeRepeat = 0.5;
+    /// <summary>Hits of other players farther away than this are neither shown nor heard.</summary>
+    const double RemoteFxRange = 150.0;
 
     // What the selection highlight currently shows (calls go out only on changes).
     ResourceNode _hlHover;
@@ -76,6 +105,28 @@ public partial class PlayerCharacter
         _session = view.Session;
         _field = view.Resources;
         _fx = view.Effects;
+        HookActions();
+        if (!_exitHooked)
+        {
+            _exitHooked = true;
+            TreeExiting += UnhookActions;
+        }
+    }
+
+    /// <summary>Follows the events of the session's actions (set by Main; may be replaced, e.g. when a host opens).</summary>
+    void HookActions()
+    {
+        var actions = _session?.Actions;
+        if (ReferenceEquals(actions, _actions)) return;
+        UnhookActions();
+        _actions = actions;
+        if (_actions != null) _actions.EventReceived += OnGameEvent;
+    }
+
+    void UnhookActions()
+    {
+        if (_actions != null) _actions.EventReceived -= OnGameEvent;
+        _actions = null;
     }
 
     // ---------------------------------------------------------------- public control
@@ -127,14 +178,14 @@ public partial class PlayerCharacter
         if (pile == null || _session == null || _session.Piles.Get(pile.Id) != pile) return false;
         if (Swimming)
         {
-            Warn("Im Wasser nicht möglich");
+            Warn(GameAuthority.TextInWater);
             AudioManager.Play(Sfx.Denied);
             return false;
         }
         StopGathering();
         _pileJob = pile;
         _pileTries = 0;
-        _disarmed.Remove(pile);
+        _disarmed.Remove(pile.Id);
         return true;
     }
 
@@ -148,7 +199,7 @@ public partial class PlayerCharacter
     /// <summary>A pile the player just dropped: not picked up automatically until the player has stepped away from it.</summary>
     public void DisarmPickup(ItemPile pile)
     {
-        if (pile != null) _disarmed.Add(pile);
+        if (pile != null) _disarmed.Add(pile.Id);
     }
 
     // ---------------------------------------------------------------- frame
@@ -157,6 +208,8 @@ public partial class PlayerCharacter
     bool UpdateGathering(float dt, double delta, bool moveInput)
     {
         if (_session == null) return false;
+        _clock += delta;
+        HookActions();
         UpdateHover(delta);
         UpdatePickup(delta);
         _warnTimer -= delta;
@@ -220,12 +273,15 @@ public partial class PlayerCharacter
         ShowTool(_job.Def.ToolClass);
         WorkLabel = $"{_job.Def.Name} {_job.Def.Verb}";
 
-        float cycle = Mathf.Max(0.2f, _job.Def.SecondsPerUnit / Mathf.Max(0.1f, tool.ToolPower));
+        float cycle = GameAuthority.StrikeCycle(_job.Def, tool);
         _phase += dt / cycle;
-        if (!_struck && _phase >= CharacterModel.StrikePhase)
+        // The authority ignores strikes that come faster than its rate limit (e.g. right after a
+        // restart of the work): such a hit waits until it may land.
+        if (!_struck && _phase >= CharacterModel.StrikePhase && _clock - _lastStrikeSent >= StrikeSpacing * cycle)
         {
             _struck = true;
-            Strike(_job);
+            _lastStrikeSent = _clock;
+            _session.Actions?.Send(new StrikeNodeCommand(_job.Id)); // single player: the answer is already handled here
             if (_job == null) return false;
         }
         if (_phase >= 1f)
@@ -240,78 +296,114 @@ public partial class PlayerCharacter
         return true;
     }
 
-    void Strike(ResourceNode node)
+    // ---------------------------------------------------------------- events of the authority
+
+    void OnGameEvent(GameEvent e)
     {
-        var changes = _session.Changes;
-        double before = _field.UnitsLeft(node);
-        int taken = changes.Harvest(node.Id, node.MaxUnits, node.RegenPerHour, 1);
-        StrikeCount++;
-        bool depleted = changes.IsDepleted(node.Id);
-
-        var drops = new List<ItemStack>();
-        if (taken > 0)
+        if (_session == null || !IsInstanceValid(this)) return;
+        switch (e)
         {
-            int step = unchecked((int)Math.Floor(changes.Now * 8.0) * 64 + (int)before);
-            var rng = ResourceRules.RngFor(changes.Seed, node.Id, step);
-            for (int i = 0; i < taken; i++) ResourceRules.RollDrops(node.Def.PerUnit, rng, drops);
-            if (depleted) ResourceRules.RollDrops(node.Def.OnDepleted, rng, drops);
+            case NodeChangedEvent n:
+                OnNodeChanged(n);
+                break;
+            case ItemsGainedEvent g:
+                OnItemsGained(g);
+                break;
+            case NoticeEvent n:
+                if (n.Warning) Warn(n.Text, force: false);
+                else if (!string.IsNullOrEmpty(n.Text)) Notice?.Invoke(n.Text, false);
+                break;
+            case WorkStoppedEvent w:
+                if (_job != null && _job.Id == w.Node)
+                {
+                    Warn(w.Reason);
+                    StopGathering();
+                }
+                break;
+            case PileUpsertEvent p:
+                if (p.Pile != null && p.DroppedByNetId != 0 && p.DroppedByNetId == _actions?.LocalNetId)
+                    DisarmPickup(_session.Piles.Get(p.Pile.Id));
+                break;
+            case PileRemovedEvent r:
+                _takeSent.Remove(r.PileId);
+                break;
         }
+    }
 
-        double left = depleted ? 0 : _field.UnitsLeft(node);
-        float ratio = node.MaxUnits > 0 ? (float)Math.Clamp(left / node.MaxUnits, 0.0, 1.0) : 0f;
-        _fx?.Strike(node, ratio, WorldX, WorldZ);
-        AudioManager.PlayAt(node.IsTree ? Sfx.ChopWood : Sfx.MineRock, RenderPos(node, node.IsTree ? 1.1f : 0.4f));
-        Give(drops, node);
+    /// <summary>A node changed by any player: hit, fall and crumble effects with sounds; ends our job when it is used up.</summary>
+    void OnNodeChanged(NodeChangedEvent e)
+    {
+        var node = _field?.Get(e.Node);
+        if (node == null) return;
+        bool mine = _actions != null && e.ByNetId == _actions.LocalNetId;
+        bool ours = _job != null && _job.Id == e.Node;
+        bool depleted = e.State != null && e.State.Status == NodeStatus.Depleted;
+        if (mine && e.Fx != NodeFx.None) StrikeCount++;
+        if (e.Fx != NodeFx.None && (mine || ours || Distance(node.X, node.Z) <= RemoteFxRange)) PlayNodeFx(node, e, depleted);
+        if (!ours || !depleted) return;
 
-        if (depleted)
+        if (e.Fx is NodeFx.Felled or NodeFx.Depleted)
         {
-            if (node.IsTree)
-            {
-                _fx?.Felled(node, WorldX, WorldZ);
-                AudioManager.PlayAt(Sfx.TreeFall, RenderPos(node, 2f));
-            }
-            else
-            {
-                _fx?.Depleted(node);
-                AudioManager.PlayAt(Sfx.RockCrumble, RenderPos(node, 0.3f));
-            }
             _proxyBegun = false; // the effect hands the decoration back by itself
             _shownProgress = 1f;
             _job = null;
             _working = false;
             _toolHide = 1.2f;
         }
-        else if (taken == 0)
+        else
         {
             StopGathering();
         }
     }
 
-    /// <summary>Puts drops into the inventory; what does not fit goes onto a pile between node and player.</summary>
-    void Give(List<ItemStack> drops, ResourceNode node)
+    void PlayNodeFx(ResourceNode node, NodeChangedEvent e, bool depleted)
     {
-        var overflow = new List<ItemStack>();
-        int line = 0;
-        float textY = node.Ground + (node.IsTree ? 1.7f : 0.5f + node.Scale * 0.5f);
-        foreach (var stack in drops)
+        double left = depleted ? 0 : _field.UnitsLeft(node);
+        float ratio = node.MaxUnits > 0 ? (float)Math.Clamp(left / node.MaxUnits, 0.0, 1.0) : 0f;
+        float before = node.MaxUnits > 0 ? (float)Math.Clamp((left + 1.0) / node.MaxUnits, 0.0, 1.0) : 1f;
+        _fx?.Strike(node, ratio, e.FromX, e.FromZ, before);
+        AudioManager.PlayAt(node.IsTree ? Sfx.ChopWood : Sfx.MineRock, RenderPos(node, node.IsTree ? 1.1f : 0.4f));
+        if (e.Fx is not (NodeFx.Felled or NodeFx.Depleted)) return;
+        if (node.IsTree)
         {
-            int rest = _session.Inventory.Add(stack.Item, stack.Count);
-            int got = stack.Count - rest;
-            if (got > 0)
-            {
-                ItemsGained?.Invoke(stack.Item, got);
-                _fx?.FloatingText(node.X, node.Z, textY + line * 0.05f, $"+{got} {ItemDatabase.NameOf(stack.Item)}", new Color(1f, 0.95f, 0.78f));
-                line++;
-            }
-            if (rest > 0) overflow.Add(new ItemStack(stack.Item, rest));
+            _fx?.Felled(node, e.FromX, e.FromZ);
+            AudioManager.PlayAt(Sfx.TreeFall, RenderPos(node, 2f));
         }
-        if (overflow.Count == 0) return;
+        else
+        {
+            _fx?.Depleted(node);
+            AudioManager.PlayAt(Sfx.RockCrumble, RenderPos(node, 0.3f));
+        }
+    }
 
-        double dx = WorldX - node.X, dz = WorldZ - node.Z;
-        double d = Math.Max(1e-3, Math.Sqrt(dx * dx + dz * dz));
-        double off = node.ReachRadius + 0.35;
-        _session.Piles.Drop(node.X + dx / d * off, node.Z + dz / d * off, overflow);
-        Warn("Inventar voll – liegt am Boden", force: false);
+    /// <summary>Items went into our inventory: HUD feed and a floating text at the node (gathered) or the player (picked up).</summary>
+    void OnItemsGained(ItemsGainedEvent g)
+    {
+        if (g.Count <= 0 || string.IsNullOrEmpty(g.Item)) return;
+        ItemsGained?.Invoke(g.Item, g.Count);
+        string text = $"+{g.Count} {ItemDatabase.NameOf(g.Item)}";
+        ulong frame = Engine.GetProcessFrames();
+        if (g.From is { } from)
+        {
+            // Texts of one strike arrive together: stack them like before.
+            if (frame != _gainFrame || _gainFrom != from) _gainLine = 0;
+            _gainFrame = frame;
+            _gainFrom = from;
+            var node = _field?.Get(from);
+            if (node != null)
+            {
+                float textY = node.Ground + (node.IsTree ? 1.7f : 0.5f + node.Scale * 0.5f);
+                _fx?.FloatingText(node.X, node.Z, textY + _gainLine * 0.05f, text, new Color(1f, 0.95f, 0.78f));
+            }
+            _gainLine++;
+            return;
+        }
+        _fx?.FloatingText(WorldX, WorldZ, Elevation + 2.1f, text, new Color(0.85f, 1f, 0.85f));
+        if (_pickupSoundFrame != frame)
+        {
+            _pickupSoundFrame = frame;
+            AudioManager.Play(Sfx.Pickup);
+        }
     }
 
     // ---------------------------------------------------------------- hover
@@ -450,13 +542,18 @@ public partial class PlayerCharacter
         if ((_pickupTimer -= delta) > 0) return;
         _pickupTimer = 0.2;
         float radius = Balancing.Current.PickupRadius;
-        _disarmed.RemoveWhere(p => p.Items.Count == 0 || Distance(p.X, p.Z) > radius + 0.4);
+        var piles = _session.Piles;
+        _disarmed.RemoveWhere(id => piles.Get(id) is not { } p || p.Items.Count == 0 || Distance(p.X, p.Z) > radius + 0.4);
+        if (_takeSent.Count > 0)
+        {
+            foreach (var id in _takeSent.Where(kv => _clock - kv.Value >= TakeRepeat).Select(kv => kv.Key).ToList()) _takeSent.Remove(id);
+        }
         if (Swimming) return;
 
-        foreach (var pile in _session.Piles.Near(WorldX, WorldZ, radius))
+        foreach (var pile in piles.Near(WorldX, WorldZ, radius))
         {
-            if (_disarmed.Contains(pile)) continue;
-            TakePile(pile);
+            if (_disarmed.Contains(pile.Id) || !AnyFits(pile)) continue;
+            SendTake(pile);
         }
     }
 
@@ -472,12 +569,14 @@ public partial class PlayerCharacter
         if (Distance(pile.X, pile.Z) <= Balancing.Current.PickupRadius + 0.05)
         {
             StopPickup();
-            int got = TakePile(pile);
-            if (_session.Piles.Get(pile.Id) == pile)
+            var (fits, total) = WhatFits(pile);
+            if (fits == 0)
             {
-                Warn(got > 0 ? "Inventar voll – Rest bleibt liegen" : "Inventar voll");
-                if (got == 0) AudioManager.Play(Sfx.Denied);
+                Warn(GameAuthority.TextInventoryFull);
+                AudioManager.Play(Sfx.Denied);
+                return;
             }
+            if (SendTake(pile) && fits < total) Warn("Inventar voll – Rest bleibt liegen");
             return;
         }
         if (!HasTarget)
@@ -492,19 +591,43 @@ public partial class PlayerCharacter
         }
     }
 
-    /// <summary>Moves what fits from the pile into the inventory. Returns the number of items moved.</summary>
-    int TakePile(ItemPile pile)
+    /// <summary>
+    /// Asks the authority to move what fits from the pile into the inventory. Not sent again for
+    /// the same pile within <see cref="TakeRepeat"/> s (the answer may still be on its way).
+    /// Returns false if throttled.
+    /// </summary>
+    bool SendTake(ItemPile pile)
     {
-        int total = 0;
-        foreach (var moved in _session.Piles.TakeInto(pile, _session.Inventory))
+        if (_session.Actions == null) return false;
+        if (_takeSent.TryGetValue(pile.Id, out double sent) && _clock - sent < TakeRepeat) return false;
+        _takeSent[pile.Id] = _clock;
+        _session.Actions.Send(new TakePileCommand(pile.Id));
+        return true;
+    }
+
+    /// <summary>True if at least one item of the pile fits into the (local) inventory.</summary>
+    bool AnyFits(ItemPile pile)
+    {
+        foreach (var entry in pile.Items)
         {
-            if (moved.IsEmpty) continue;
-            total += moved.Count;
-            ItemsGained?.Invoke(moved.Item, moved.Count);
-            _fx?.FloatingText(WorldX, WorldZ, Elevation + 2.1f, $"+{moved.Count} {ItemDatabase.NameOf(moved.Item)}", new Color(0.85f, 1f, 0.85f));
+            if (entry != null && entry.Count > 0 && !string.IsNullOrEmpty(entry.Item) && _session.Inventory.SpaceFor(entry.Item) > 0) return true;
         }
-        if (total > 0) AudioManager.Play(Sfx.Pickup);
-        return total;
+        return false;
+    }
+
+    /// <summary>How many items of the pile would fit into the (local) inventory, and how many it holds.</summary>
+    (int Fits, int Total) WhatFits(ItemPile pile)
+    {
+        var copy = new Inventory(_session.Inventory.SlotCount);
+        copy.LoadData(_session.Inventory.ToData());
+        int fits = 0, total = 0;
+        foreach (var entry in pile.Items)
+        {
+            if (entry == null || entry.Count <= 0 || string.IsNullOrEmpty(entry.Item)) continue;
+            total += entry.Count;
+            fits += entry.Count - copy.Add(entry.Item, entry.Count);
+        }
+        return (fits, total);
     }
 
     // ---------------------------------------------------------------- highlight
@@ -544,17 +667,12 @@ public partial class PlayerCharacter
     /// <summary>Why this node cannot be worked on right now, or null.</summary>
     string BlockReason(ResourceNode node)
     {
-        if (Swimming) return "Im Wasser nicht möglich";
-        if (_session.Inventory.BestTool(node.Def.ToolClass) == null) return $"Benötigt eine {ToolName(node.Def.ToolClass)}";
+        if (Swimming) return GameAuthority.TextInWater;
+        if (_session.Inventory.BestTool(node.Def.ToolClass) == null) return GameAuthority.NeedsToolText(node.Def.ToolClass);
         return null;
     }
 
-    public static string ToolName(string toolClass) => toolClass switch
-    {
-        "axe" => "Axt",
-        "pickaxe" => "Spitzhacke",
-        _ => toolClass ?? "",
-    };
+    public static string ToolName(string toolClass) => GameAuthority.ToolName(toolClass);
 
     /// <summary>Short German name of the first binding of an action, e.g. "Linksklick" or "F".</summary>
     static string BindingLabel(string action)

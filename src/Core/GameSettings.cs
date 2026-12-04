@@ -21,9 +21,15 @@ namespace ModularSandbox.Core;
 /// { "version": 4, "masterVolume": 0.6, "musicVolume": 0.1, "ambienceVolume": 0.6, "sfxVolume": 0.3,
 ///   "fullscreen": false, "vSyncMode": 1, "limitFps": false, "fpsLimit": 60,
 ///   "shadows": true, "canopyFade": true, "showFps": true,
-///   "detailRange": 2, "autosaveMinutes": 5, "keyBindings": { "move_forward": ["key:Z", "key:Up"] } }
+///   "detailRange": 2, "autosaveMinutes": 5, "keyBindings": { "move_forward": ["key:Z", "key:Up"] },
+///   "playerName": "Spieler", "playerId": "3f2b9c0e5d7a4e1b8c6d2a9f0e1b2c3d",
+///   "servers": [ { "name": "Tims PC", "address": "192.168.0.12" }, { "name": "Keller", "address": "192.168.0.20:7778" } ],
+///   "lastServer": 0, "lastJoinAddress": "192.168.0.12:7777", "hostPort": 7777 }
 /// </code>
 /// keyBindings only lists changed actions (see <see cref="InputSetup"/> for the codes).
+/// playerId is created on first start and must not change (it names the player file on servers).
+/// servers is the list in "Mehrspieler" (lastServer = index of the last joined or selected one,
+/// -1 = none); lastJoinAddress only prefills "Direkt verbinden" (older files: no entry is made from it).
 /// </remarks>
 public sealed class GameSettings
 {
@@ -82,6 +88,64 @@ public sealed class GameSettings
     /// <summary>Changed key bindings: action name → list of binding codes ("key:W", "mouse:1"; see InputSetup). Missing actions use the defaults; an empty list means unbound.</summary>
     public Dictionary<string, List<string>> KeyBindings { get; set; } = new();
 
+    // ---------------------------------------------------------------- multiplayer
+
+    public const string DefaultPlayerName = "Spieler";
+    public const int MaxPlayerNameLength = 24;
+    public const int MaxJoinAddressLength = 100;
+    public const int MaxServers = 50, MaxServerNameLength = 32;
+    /// <summary>Range of <see cref="HostPort"/> (no privileged ports below 1024).</summary>
+    public const int MinHostPort = 1024, MaxHostPort = 65535;
+
+    /// <summary>Name shown to other players (1–24 characters, see <see cref="CleanPlayerName"/>).</summary>
+    public string PlayerName { get; set; } = DefaultPlayerName;
+    /// <summary>Stable id of this installation's player (GUID "N" format); created on first start.</summary>
+    public string PlayerId { get; set; } = "";
+    /// <summary>Saved servers of the "Mehrspieler" list, in list order (at most <see cref="MaxServers"/>).</summary>
+    public List<SavedServer> Servers { get; set; } = new();
+    /// <summary>Index in <see cref="Servers"/> of the last joined or selected server; -1 = none.</summary>
+    public int LastServer { get; set; } = -1;
+    /// <summary>Last address of "Direkt verbinden" ("host", "host:port" or "[ipv6]:port"); prefills that form.</summary>
+    public string LastJoinAddress { get; set; } = "127.0.0.1";
+    /// <summary>Port used by "Für Mitspieler öffnen" (<see cref="MinHostPort"/>..<see cref="MaxHostPort"/>).</summary>
+    public int HostPort { get; set; } = Net.NetConst.DefaultPort;
+
+    /// <summary>
+    /// A player name as it is stored and sent: one line (tabs and line breaks become spaces,
+    /// other control characters are removed, runs of spaces collapse), trimmed, at most
+    /// <see cref="MaxPlayerNameLength"/> characters. Empty if nothing is left (callers decide
+    /// whether that is an error or <see cref="DefaultPlayerName"/>).
+    /// </summary>
+    public static string CleanPlayerName(string name) => CleanName(name, MaxPlayerNameLength);
+
+    /// <summary>A server name as it is stored: like <see cref="CleanPlayerName"/>, at most <see cref="MaxServerNameLength"/> characters.</summary>
+    public static string CleanServerName(string name) => CleanName(name, MaxServerNameLength);
+
+    static string CleanName(string name, int maxLength)
+    {
+        if (string.IsNullOrEmpty(name)) return "";
+        var sb = new StringBuilder(name.Length);
+        foreach (char c in name)
+        {
+            bool space = char.IsWhiteSpace(c); // includes tab, line breaks and line/paragraph separators
+            if (!space && char.IsControl(c)) continue;
+            if (space)
+            {
+                if (sb.Length > 0 && sb[^1] != ' ') sb.Append(' ');
+                continue;
+            }
+            sb.Append(c);
+        }
+        string clean = sb.ToString().Trim();
+        if (clean.Length > maxLength)
+        {
+            int cut = maxLength;
+            if (char.IsHighSurrogate(clean[cut - 1])) cut--; // do not split an emoji or other pair
+            clean = clean[..cut].TrimEnd();
+        }
+        return clean;
+    }
+
     public static GameSettings Current { get; private set; } = new();
 
     /// <summary>Raised after Apply (e.g. Main updates the sun's shadows and the autosave timer).</summary>
@@ -110,6 +174,7 @@ public sealed class GameSettings
         FilePath = Resolve(path);
         var loaded = ReadFile(FilePath, out string problem);
         Current = loaded ?? new GameSettings();
+        Current.Sanitize(); // a first start also gets its PlayerId here (saved with the next Save)
         if (problem != null) GD.PushWarning($"[settings] {problem} – using defaults ({FilePath})");
         else if (loaded != null) GD.Print($"[settings] loaded {FilePath}");
     }
@@ -248,7 +313,10 @@ public sealed class GameSettings
 
     // ---------------------------------------------------------------- validation
 
-    /// <summary>Clamps values from the file into their valid ranges and drops unknown actions or codes.</summary>
+    /// <summary>
+    /// Clamps values from the file into their valid ranges, drops unknown actions or codes,
+    /// cleans name, address and port and creates the PlayerId if there is none.
+    /// </summary>
     void Sanitize()
     {
         Version = FormatVersion;
@@ -274,9 +342,54 @@ public sealed class GameSettings
             }
         }
         KeyBindings = clean;
+
+        PlayerName = CleanPlayerName(PlayerName);
+        if (PlayerName.Length == 0) PlayerName = DefaultPlayerName;
+        // Keep a valid id in any GUID spelling (normalised to "N"); anything else gets a new one.
+        PlayerId = Guid.TryParse(PlayerId?.Trim(), out var id) && id != Guid.Empty ? id.ToString("N") : Guid.NewGuid().ToString("N");
+        LastJoinAddress = (LastJoinAddress ?? "").Trim();
+        if (LastJoinAddress.Length > MaxJoinAddressLength) LastJoinAddress = LastJoinAddress[..MaxJoinAddressLength].Trim();
+        HostPort = HostPort <= 0 ? Net.NetConst.DefaultPort : Math.Clamp(HostPort, MinHostPort, MaxHostPort);
+        SanitizeServers();
+    }
+
+    /// <summary>
+    /// Server list: drops entries whose address does not parse, keeps at most
+    /// <see cref="MaxServers"/>, names 1–32 characters (empty = the address). LastServer follows
+    /// its entry when earlier ones are dropped and becomes -1 if its own entry is gone.
+    /// </summary>
+    void SanitizeServers()
+    {
+        var clean = new List<SavedServer>();
+        int last = -1;
+        if (Servers != null)
+        {
+            for (int i = 0; i < Servers.Count && clean.Count < MaxServers; i++)
+            {
+                var entry = Servers[i];
+                string address = (entry?.Address ?? "").Trim();
+                if (address.Length > MaxJoinAddressLength) continue;
+                if (!UI.JoinAddress.TryParse(address, Net.NetConst.DefaultPort, out _, out _, out _)) continue;
+                string name = CleanServerName(entry.Name);
+                if (name.Length == 0) name = CleanServerName(address);
+                if (i == LastServer) last = clean.Count;
+                clean.Add(new SavedServer { Name = name, Address = address });
+            }
+        }
+        Servers = clean;
+        LastServer = last;
     }
 
     static float Volume(float v, float fallback) => float.IsFinite(v) ? Math.Clamp(v, 0f, 1f) : fallback;
 
     static bool Same(float a, float b) => MathF.Abs(a - b) < 0.001f;
+}
+
+/// <summary>One entry of the "Mehrspieler" server list.</summary>
+public sealed class SavedServer
+{
+    /// <summary>Display name (1–32 characters; the address if none was given).</summary>
+    public string Name { get; set; } = "";
+    /// <summary>"host", "host:port" or "[ipv6]:port" as typed (see JoinAddress).</summary>
+    public string Address { get; set; } = "";
 }

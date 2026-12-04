@@ -12,6 +12,14 @@ namespace ModularSandbox.World;
 /// Keeps world coordinates and follows floating-origin shifts by itself (WorldView.OriginX/Z).
 /// Child of the WorldView.
 /// </summary>
+/// <remarks>
+/// Multiplayer: effects follow the authority's node events of every player. The local player
+/// holds the proxy of the node it works on (<see cref="Begin(ResourceNode, float)"/> /
+/// <see cref="End"/>); a strike, fall or crumble on a node nobody local holds creates the proxy
+/// by itself, and a proxy nobody holds goes back to the decoration
+/// <see cref="ReleaseAfter"/> seconds after its last strike. Several players on one node share
+/// the one proxy.
+/// </remarks>
 public partial class HarvestEffects : Node3D
 {
     const float FallDuration = 1.2f;     // tree: upright → on the ground
@@ -23,6 +31,10 @@ public partial class HarvestEffects : Node3D
     const float TextRise = 1.2f;         // metres in the billboard plane (screen-aligned)
     const float TextLine = 0.26f;        // spacing of stacked texts, metres in the billboard plane
     const float TextMinScreenPx = 28f;   // font size on screen never drops below this (far camera)
+    /// <summary>Seconds after the last strike until a proxy nobody local holds is handed back to the decoration.</summary>
+    public const float ReleaseAfter = 3f;
+    /// <summary>End() hands the proxy back at once only when the last strike is at least this old (the shake is over).</summary>
+    const float QuietAfter = 2f;
 
     /// <summary>Visual size of a partly mined rock (1 = untouched) for the units left (0..1).</summary>
     public static float RockSize(float unitsLeftRatio) => 0.45f + 0.55f * Mathf.Clamp(unitsLeftRatio, 0f, 1f);
@@ -46,6 +58,8 @@ public partial class HarvestEffects : Node3D
         public float FallFrom, FallTo;
         public bool Impacted, Fading;
         public float Seed;
+        /// <summary>The local player works on the node (Begin until End); not released automatically.</summary>
+        public bool Held;
     }
 
     sealed class Fx
@@ -97,14 +111,19 @@ public partial class HarvestEffects : Node3D
         var p = Find(node.Id);
         if (p == null) p = Create(node, unitsLeftRatio);
         else if (p.State == State.Working && !p.IsTree && unitsLeftRatio >= 0f) p.TargetSize = RockSize(unitsLeftRatio);
+        if (p.State == State.Working) p.Held = true;
     }
 
-    /// <summary>A tool hit: short shake and chips. <paramref name="unitsLeftRatio"/> (0..1) lets a rock shrink.</summary>
-    public void Strike(ResourceNode node, float unitsLeftRatio, double fromX, double fromZ)
+    /// <summary>
+    /// A tool hit: short shake and chips. <paramref name="unitsLeftRatio"/> (0..1) lets a rock shrink.
+    /// Without a proxy (a remote player's hit) one is created at <paramref name="ratioBefore"/>
+    /// (the size before the hit; negative = last known size, else full).
+    /// </summary>
+    public void Strike(ResourceNode node, float unitsLeftRatio, double fromX, double fromZ, float ratioBefore = -1f)
     {
         if (node == null) return;
         SyncOrigin();
-        var p = Find(node.Id) ?? Create(node, -1f);
+        var p = Find(node.Id) ?? Create(node, ratioBefore);
         if (p.State != State.Working) return;
         p.Away = AwayFrom(p, fromX, fromZ);
         p.Time = 0f;
@@ -164,13 +183,18 @@ public partial class HarvestEffects : Node3D
         StartCrumble(p);
     }
 
-    /// <summary>Stops working without using the node up: proxy removed, decoration instance shown again.</summary>
+    /// <summary>
+    /// Stops working without using the node up: proxy removed, decoration instance shown again –
+    /// at once if the node is quiet, otherwise (another player may still be hitting it) after
+    /// <see cref="ReleaseAfter"/> seconds without strikes.
+    /// </summary>
     public void End(ResourceNode node)
     {
         if (node == null) return;
         var p = Find(node.Id);
         if (p == null || p.State != State.Working) return; // falling / crumbling proxies finish by themselves
-        Finish(p);
+        p.Held = false;
+        if (p.Time >= QuietAfter) Finish(p);
     }
 
     /// <summary>
@@ -295,7 +319,7 @@ public partial class HarvestEffects : Node3D
         {
             case State.Working:
                 if (!p.IsTree) p.Size = Mathf.Lerp(p.Size, p.TargetSize, 1f - Mathf.Exp(-dt * 7f));
-                return true;
+                return p.Held || p.Time < ReleaseAfter;
 
             case State.Crumbling:
             {

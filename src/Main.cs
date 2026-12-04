@@ -1,40 +1,70 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using ModularSandbox.Core;
 using ModularSandbox.Game;
+using ModularSandbox.Net;
 using ModularSandbox.UI;
 using ModularSandbox.World;
 
 namespace ModularSandbox;
 
 /// <summary>
-/// Root of the game: environment, UI and the flow main menu → create/load → loading screen → play.
-/// Command line (after "--"): --saves=DIR uses another save folder, --shots=DIR runs an automated
-/// tour that stores screenshots and quits (used for testing).
+/// Root of the game: environment, UI and the flow main menu → create/load/join → loading screen → play.
 /// </summary>
+/// <remarks>
+/// Command line (after "--"):
+/// <list type="bullet">
+/// <item>--saves=DIR other save folder, --settings=FILE other settings file.</item>
+/// <item>--shots=DIR automated single-player tour with screenshots, then quit (testing).</item>
+/// <item>--server [--world=NAME] [--seed=TEXT] [--size=W[xH]] [--port=7777] [--bind=ADDR] [--max-players=8]
+///   [--stop-file=FILE] [--quit-after=SECONDS]: dedicated server (use with Godot's --headless). Loads
+///   the world by name or creates it; stops and saves on Ctrl+C, when the stop file appears or after the time.</item>
+/// <item>--join=HOST[:PORT] [--name=NAME] [--player-id=ID]: joins a server at start (testing).</item>
+/// <item>--host=PORT [--bind=ADDR] [--world=NAME] [--seed=TEXT]: loads or creates a world and opens it (testing).</item>
+/// <item>--mp-test=ROLE [--mp-time=SECONDS]: scripted multiplayer behaviour with [mp] log lines (tools/mp_test.ps1).</item>
+/// </list>
+/// </remarks>
 public partial class Main : Node
 {
-    enum State { Menu, Loading, Playing, Paused }
+    enum State { Menu, Loading, Playing, Paused, Server }
+
+    /// <summary>Who owns the world of the running game.</summary>
+    enum NetMode { Offline, Host, Client }
 
     const int DemoSeed = 777;
     const double AutosaveSeconds = 300;
 
     State _state;
+    NetMode _net;
     WorldView _world;
     WorldSession _session;
+    /// <summary>Rules of the shared state when they run in this process (single player, host, server); null as a client.</summary>
+    GameAuthority _authority;
+    /// <summary>The save of the running world; null as a client (nothing of a foreign world is saved).</summary>
     SaveInfo _save;
+    string _worldName = "";
+    int _worldSeed;
     double _unsavedPlay;
     double _autosave;
     double _loadingTime;
     CmdArgs _args;
 
+    /// <summary>Open to other players (host) or dedicated server.</summary>
+    NetServer _server;
+    /// <summary>Connecting to or playing in someone else's world.</summary>
+    NetClient _client;
+    string _lastJoinError;
+
     MainMenu _menu;
     NewWorldDialog _newWorld;
     LoadWorldDialog _loadWorld;
+    MultiplayerDialog _mp;
+    ConnectionOverlay _overlay;
     LoadingScreen _loading;
     Hud _hud;
     PauseMenu _pause;
@@ -43,11 +73,24 @@ public partial class Main : Node
     DirectionalLight3D _sun;
     double _autosaveInterval = AutosaveSeconds;
 
+    // Dedicated server
+    string _stopFile;
+    double _quitAfter = double.PositiveInfinity;
+    double _serverTime;
+    double _stopCheck;
+    static volatile bool _stopRequested;
+
     public override void _Ready()
     {
         _args = new CmdArgs(OS.GetCmdlineUserArgs());
+        if (_args.Has("server"))
+        {
+            RunDedicatedServer();
+            return;
+        }
         SaveSystem.Init(_args.Get("saves"));
         GameSettings.Load(_args.Get("settings"));
+        if (_args.Get("player-id") is { Length: > 0 } pid) GameSettings.Current.PlayerId = pid;
         InputSetup.Register();
         GameData.LoadAll();
         AddChild(new AudioManager { Name = "Audio" });
@@ -58,6 +101,8 @@ public partial class Main : Node
         AudioManager.Instance?.StartMusic();
         EnterMenu();
         if (_args.Has("shots")) _ = RunAutomation(_args.Get("shots"));
+        else if (_args.Has("join")) _ = AutoJoin(_args.Get("join"));
+        else if (_args.Has("host")) _ = AutoHost();
     }
 
     // ---------------------------------------------------------------- setup
@@ -119,11 +164,14 @@ public partial class Main : Node
         _menu = new MainMenu { Name = "MainMenu" };
         _newWorld = new NewWorldDialog { Name = "NewWorld", Visible = false };
         _loadWorld = new LoadWorldDialog { Name = "LoadWorld", Visible = false };
+        _mp = new MultiplayerDialog { Name = "Multiplayer", Visible = false };
         _pause = new PauseMenu { Name = "Pause", Visible = false };
         _options = new OptionsMenu { Name = "Options", Visible = false };
         _update = new UpdateDialog { Name = "Update", Visible = false };
         _loading = new LoadingScreen { Name = "Loading", Visible = false };
-        foreach (Control c in new Control[] { _hud, _menu, _newWorld, _loadWorld, _pause, _options, _update, _loading }) root.AddChild(c);
+        // The connection overlay comes last: it is drawn over everything (and moves itself to the end when shown).
+        _overlay = new ConnectionOverlay { Name = "Connection", Visible = false };
+        foreach (Control c in new Control[] { _hud, _menu, _newWorld, _loadWorld, _mp, _pause, _options, _update, _loading, _overlay }) root.AddChild(c);
 
         _menu.UpdateRequested += () =>
         {
@@ -159,7 +207,16 @@ public partial class Main : Node
             _menu.Visible = false;
             _loadWorld.Open(SaveSystem.ListWorlds());
         };
-        _menu.QuitRequested += () => GetTree().Quit();
+        _menu.MultiplayerRequested += () =>
+        {
+            _menu.Visible = false;
+            _mp.Open();
+        };
+        _menu.QuitRequested += () =>
+        {
+            StopNetwork();
+            GetTree().Quit();
+        };
 
         _newWorld.BackRequested += ShowMenuPanel;
         _newWorld.CreateRequested += CreateWorld;
@@ -171,6 +228,16 @@ public partial class Main : Node
             _loadWorld.Open(SaveSystem.ListWorlds());
         };
 
+        _mp.JoinRequested += Join;
+        _mp.BackRequested += () =>
+        {
+            // "Abbrechen" while connecting cancels the attempt and keeps the dialog; "Zurück" leaves it.
+            if (_mp.IsBusy || IsJoining) CancelJoin();
+            else ShowMenuPanel();
+        };
+        _overlay.CancelRequested += CancelJoin;
+        _overlay.Acknowledged += OnOverlayAcknowledged;
+
         _hud.Inventory.DropRequested += DropSlot;
 
         _pause.ResumeRequested += Resume;
@@ -180,11 +247,14 @@ public partial class Main : Node
             SaveNow();
             EnterMenu();
         };
+        _pause.DisconnectRequested += EnterMenu;
         _pause.QuitRequested += () =>
         {
-            SaveNow();
+            SaveNow(); // nothing to save as a client
+            StopNetwork();
             GetTree().Quit();
         };
+        _pause.OpenToNetworkRequested += () => OpenToNetwork(GameSettings.Current.HostPort, null);
     }
 
     /// <summary>Parts of the options that live in Main: sun shadows and the autosave interval.</summary>
@@ -201,15 +271,21 @@ public partial class Main : Node
 
     void EnterMenu()
     {
+        StopNetwork();
         _state = State.Menu;
+        _net = NetMode.Offline;
         _save = null;
         _session = null;
+        _authority = null;
+        _hud.Inventory.Actions = null;
         _hud.Inventory.Close();
         _hud.Interaction.HideHover();
         _hud.Interaction.HideWork();
         _hud.Feed.Clear();
+        _hud.Players.Unbind();
         _hud.Visible = false;
         _pause.Visible = false;
+        _pause.SetMode(PauseMode.Single);
         _loading.Visible = false;
 
         var gen = new WorldGenerator(DemoSeed, 10000, 10000);
@@ -217,6 +293,7 @@ public partial class Main : Node
         var demo = new WorldView { Name = "DemoWorld" };
         demo.Setup(gen, new PlayerState { FocusX = x, FocusZ = z, Yaw = 0.4f, Pitch = 38f, Distance = 150f }, withPlayer: false);
         SwapWorld(demo);
+        _menu.ShowTop();
         ShowMenuPanel();
     }
 
@@ -224,6 +301,7 @@ public partial class Main : Node
     {
         _newWorld.Visible = false;
         _loadWorld.Visible = false;
+        _mp.Visible = false;
         _menu.Visible = true;
         _menu.SetContinueTarget(SaveSystem.ListWorlds().FirstOrDefault()?.Meta.Name);
         _menu.FocusFirst();
@@ -300,17 +378,23 @@ public partial class Main : Node
 
     void StartGame(SaveInfo save, WorldGenerator gen, PlayerState player)
     {
+        StopNetwork();
         _state = State.Loading;
+        _net = NetMode.Offline;
         _loadingTime = 0;
         _save = save;
+        _worldName = save.Meta.Name;
+        _worldSeed = save.Config.Seed;
         _unsavedPlay = 0;
         _autosave = _autosaveInterval;
-        _menu.Visible = false;
-        _newWorld.Visible = false;
-        _loadWorld.Visible = false;
+        HideMenuDialogs();
         _loading.Begin(save.Meta.Name, $"Seed {save.Config.SeedText} · {UiTheme.Number(save.Config.Width)} × {UiTheme.Number(save.Config.Height)}");
 
         _session = CreateSession(save, player);
+        _authority = CreateLocalAuthority(gen, _session, player);
+        _session.Actions.EventReceived += OnGameEvent;
+        _pendingDrop = null;
+        _hud.Inventory.Actions = _session.Actions;
         var view = new WorldView { Name = "World" };
         view.Setup(gen, player, withPlayer: true, _session);
         SwapWorld(view);
@@ -318,10 +402,37 @@ public partial class Main : Node
         view.Player.Notice += (text, warning) => _hud.Feed.Message(text, warning);
         _hud.Inventory.Close();
         _hud.Reset();
+        _hud.Players.Unbind();
+        _pause.SetMode(PauseMode.Single);
+    }
+
+    void HideMenuDialogs()
+    {
+        _menu.Visible = false;
+        _newWorld.Visible = false;
+        _loadWorld.Visible = false;
+        _mp.Visible = false;
     }
 
     /// <summary>Resource changes and item piles from the save, inventory from the player file (or the start kit).</summary>
     static WorldSession CreateSession(SaveInfo save, PlayerState player)
+    {
+        var (changes, piles) = LoadSharedState(save);
+        var inventory = new Inventory(Balancing.Current.InventorySlots);
+        if (player?.Inventory != null)
+        {
+            inventory.LoadData(player.Inventory);
+        }
+        else if (player != null)
+        {
+            foreach (var item in Balancing.Current.StartKit) inventory.Add(item.Item, item.Count);
+            GD.Print($"[game] new character: start kit with {Balancing.Current.StartKit.Count} items");
+        }
+        return new WorldSession(changes, piles, inventory);
+    }
+
+    /// <summary>Resource changes (world clock = play time of the save) and item piles of a save.</summary>
+    static (WorldChanges Changes, PileStore Piles) LoadSharedState(SaveInfo save)
     {
         var balancing = Balancing.Current;
         var changes = new WorldChanges(save.Config.Seed)
@@ -332,26 +443,365 @@ public partial class Main : Node
         };
         var piles = new PileStore();
         SaveSystem.LoadWorldState(save, changes, piles);
-
-        var inventory = new Inventory(balancing.InventorySlots);
-        if (player.Inventory != null)
-        {
-            inventory.LoadData(player.Inventory);
-        }
-        else
-        {
-            foreach (var item in balancing.StartKit) inventory.Add(item.Item, item.Count);
-            GD.Print($"[game] new character: start kit with {balancing.StartKit.Count} items");
-        }
-        return new WorldSession(changes, piles, inventory);
+        return (changes, piles);
     }
 
-    /// <summary>The player dragged a slot out of the inventory window: the stack lands on the ground in front of the figure.</summary>
+    /// <summary>
+    /// Single player and host: the rules run in this process. The local player talks to them
+    /// through LocalActions; events come back synchronously.
+    /// </summary>
+    static GameAuthority CreateLocalAuthority(WorldGenerator gen, WorldSession session, PlayerState player)
+    {
+        var authority = new GameAuthority(session.Changes, session.Piles, new ResourceFieldLookup(new ResourceField(gen, session.Changes)));
+        var local = new LocalActions(authority, NetConst.HostNetId);
+        authority.Sink = new LocalSink(local);
+        authority.AddPlayer(NetConst.HostNetId, session.Inventory, player.PlayerX ?? player.FocusX, player.PlayerZ ?? player.FocusZ);
+        session.Actions = local;
+        return authority;
+    }
+
+    // ---------------------------------------------------------------- multiplayer: join
+
+    bool IsJoining => _client != null && _client.State is NetClient.Phase.Resolving or NetClient.Phase.Connecting or NetClient.Phase.Handshake;
+
+    /// <summary>"Beitreten" in the multiplayer dialog.</summary>
+    void Join(JoinRequest request)
+    {
+        if (_state != State.Menu || _client != null) return;
+        string address = JoinAddress.Format(request.Address, request.Port);
+        _lastJoinError = null;
+        _mp.SetBusy(true, $"Verbinde mit {address} …");
+        _overlay.ShowConnecting(address);
+        _client = new NetClient { Name = "NetClient" };
+        AddChild(_client);
+        _client.Welcomed += OnWelcomed;
+        _client.Failed += OnJoinFailed;
+        _client.Disconnected += OnConnectionLost;
+        _client.PlayerJoined += OnPlayerJoined;
+        _client.PlayerLeft += OnPlayerLeft;
+        _client.Connect(request.Address, request.Port, request.PlayerName, GameSettings.Current.PlayerId);
+    }
+
+    void CancelJoin()
+    {
+        if (IsJoining)
+        {
+            _client.Cancel();
+            DropClient();
+        }
+        _overlay.Close();
+        _mp.SetBusy(false);
+    }
+
+    void OnJoinFailed(string text)
+    {
+        _lastJoinError = text;
+        DropClient();
+        _mp.ShowError(text);
+        _overlay.ShowError("Beitreten fehlgeschlagen", text);
+    }
+
+    void OnWelcomed(ClientGame game)
+    {
+        _overlay.Close();
+        _mp.SetBusy(false);
+        StartClientGame(game);
+    }
+
+    /// <summary>The server is gone while playing: back to the menu with a message.</summary>
+    void OnConnectionLost(string reason)
+    {
+        DropClient();
+        EnterMenu();
+        _overlay.ShowError("Verbindung verloren", reason);
+    }
+
+    void OnOverlayAcknowledged()
+    {
+        _overlay.Close();
+        if (_state == State.Menu && !_mp.Visible && !_newWorld.Visible && !_loadWorld.Visible && !_options.Visible && !_update.Visible) ShowMenuPanel();
+        if (_state == State.Playing && _world != null) _world.InputEnabled = true;
+    }
+
+    void StartClientGame(ClientGame game)
+    {
+        _state = State.Loading;
+        _net = NetMode.Client;
+        _loadingTime = 0;
+        _save = null;
+        _worldName = game.World.Name;
+        _worldSeed = game.World.Seed;
+        _unsavedPlay = 0;
+        _autosave = double.PositiveInfinity;
+        HideMenuDialogs();
+        _loading.Begin(game.World.Name, $"Mehrspieler · {game.Address} · {UiTheme.Number(game.World.Width)} × {UiTheme.Number(game.World.Height)}");
+
+        _session = game.Session;
+        _authority = null;
+        _session.Actions.EventReceived += OnGameEvent;
+        _pendingDrop = null;
+        _hud.Inventory.Actions = _session.Actions;
+        var view = new WorldView { Name = "World" };
+        view.Setup(game.Generator, game.Player, withPlayer: true, _session);
+        SwapWorld(view);
+        view.Player.ItemsGained += (item, count) => _hud.Feed.Add(item, count);
+        view.Player.Notice += (text, warning) => _hud.Feed.Message(text, warning);
+        _client.Attach(view);
+        _hud.Inventory.Close();
+        _hud.Reset();
+        _hud.Players.Bind(_client);
+        _pause.SetMode(PauseMode.Client, ClientInfo());
+    }
+
+    string ClientInfo() => _client == null ? "" : $"Verbunden mit {_client.Address} · {_client.Players.Count} Spieler";
+
+    void OnPlayerJoined(PlayerInfo info)
+    {
+        if (_net == NetMode.Host) _world?.Remotes?.Add(info);
+        _hud.Feed.Message($"{info.Name} ist beigetreten");
+        UpdatePauseInfo();
+    }
+
+    void OnPlayerLeft(PlayerInfo info, string reason)
+    {
+        if (_net == NetMode.Host) _world?.Remotes?.Remove(info.NetId);
+        _hud.Feed.Message($"{info.Name} hat die Welt verlassen");
+        UpdatePauseInfo();
+    }
+
+    void UpdatePauseInfo()
+    {
+        if (_net == NetMode.Client) _pause.SetMode(PauseMode.Client, ClientInfo());
+        else if (_net == NetMode.Host && _server != null) _pause.SetMode(PauseMode.Host, $"Offen auf Port {_server.Port} · {_server.Players.Count} Spieler");
+    }
+
+    void DropClient()
+    {
+        if (_client == null) return;
+        _client.Welcomed -= OnWelcomed;
+        _client.Failed -= OnJoinFailed;
+        _client.Disconnected -= OnConnectionLost;
+        _client.PlayerJoined -= OnPlayerJoined;
+        _client.PlayerLeft -= OnPlayerLeft;
+        _client.Detach();
+        // Only queued: this may run inside the client's own packet handling.
+        _client.QueueFree();
+        _client = null;
+    }
+
+    // ---------------------------------------------------------------- multiplayer: host
+
+    /// <summary>"Für Mitspieler öffnen": the running single-player world becomes reachable on the port.</summary>
+    bool OpenToNetwork(int port, string bind)
+    {
+        if (_net != NetMode.Offline || _authority == null || _save == null || _world?.Player == null || _session?.Actions is not LocalActions local) return false;
+        var s = GameSettings.Current;
+        string name = GameSettings.CleanPlayerName(s.PlayerName);
+        if (name.Length == 0) name = GameSettings.DefaultPlayerName;
+        var host = new PlayerInfo(NetConst.HostNetId, s.PlayerId, name, 0);
+        var server = new NetServer { Name = "NetServer" };
+        AddChild(server);
+        var err = server.Start(new ServerOptions(port, bind), _authority, _save, _world.Generator, local, host, HostMoveState);
+        if (err != Error.Ok)
+        {
+            RemoveChild(server);
+            server.QueueFree();
+            if (_state == State.Playing) _world.InputEnabled = false;
+            _overlay.ShowError("Öffnen fehlgeschlagen", $"Port {port} lässt sich nicht öffnen ({err}). Läuft dort schon ein Server? Den Port kannst du in den Optionen ändern.");
+            return false;
+        }
+        _server = server;
+        _authority.Sink = server;
+        _net = NetMode.Host;
+        _world.Player.SetColorIndex(host.ColorIndex);
+        server.PlayerJoined += OnPlayerJoined;
+        server.PlayerLeft += OnPlayerLeft;
+        server.RemoteMoved += OnRemoteMoved;
+        _hud.Players.Bind(server);
+        UpdatePauseInfo();
+        var addresses = LocalAddresses(bind);
+        string where = addresses.Count == 0 ? $"Port {port}" : string.Join(", ", addresses.Select(a => JoinAddress.Format(a, port)));
+        _hud.Toast($"Für Mitspieler geöffnet: {where}");
+        GD.Print($"[game] world opened to other players on {server.BindAddress}:{port} ({where})");
+        return true;
+    }
+
+    void OnRemoteMoved(int netId, MoveState state) => _world?.Remotes?.Apply(netId, state);
+
+    /// <summary>The host's own figure as the guests see it (NetId 1).</summary>
+    MoveState? HostMoveState()
+    {
+        var p = _world?.Player;
+        if (p == null || _state is not (State.Playing or State.Paused)) return null;
+        return p.CaptureMoveState(0); // numbered by the server when sent
+    }
+
+    /// <summary>IPv4 addresses of this machine that other players can type (no loopback or link-local), or the bind address.</summary>
+    static List<string> LocalAddresses(string bind)
+    {
+        if (!string.IsNullOrWhiteSpace(bind) && bind != "*") return new List<string> { bind };
+        return IP.GetLocalAddresses()
+            .Where(a => a.Contains('.') && !a.StartsWith("127.") && !a.StartsWith("169.254."))
+            .Distinct().OrderBy(a => a.StartsWith("192.168.") ? 0 : a.StartsWith("10.") ? 1 : 2).ThenBy(a => a)
+            .Take(3).ToList();
+    }
+
+    /// <summary>Closes the server (guests are saved and told) or leaves the foreign world. Idempotent.</summary>
+    void StopNetwork()
+    {
+        if (_server != null)
+        {
+            _server.PlayerJoined -= OnPlayerJoined;
+            _server.PlayerLeft -= OnPlayerLeft;
+            _server.RemoteMoved -= OnRemoteMoved;
+            _server.Shutdown("Der Host hat die Welt geschlossen.");
+            if (_authority != null && _session?.Actions is LocalActions local) _authority.Sink = new LocalSink(local);
+            _server.QueueFree();
+            _server = null;
+        }
+        if (_client != null)
+        {
+            if (IsJoining) _client.Cancel();
+            else _client.Disconnect("Spiel verlassen");
+            DropClient();
+        }
+        _world?.Remotes?.Clear();
+        _hud?.Players.Unbind();
+    }
+
+    // ---------------------------------------------------------------- dedicated server
+
+    /// <summary>--server: authority and network without picture or own player.</summary>
+    void RunDedicatedServer()
+    {
+        try
+        {
+            Engine.MaxFps = 60;
+            SaveSystem.Init(_args.Get("saves"));
+            GameSettings.Load(_args.Get("settings"));
+            GameData.LoadAll();
+            string name = (_args.Get("world") ?? "").Trim();
+            if (name.Length == 0) name = "Server";
+            var save = SaveSystem.FindWorld(name);
+            if (save == null)
+            {
+                string seedText = _args.Get("seed") ?? Random.Shared.Next(1, int.MaxValue).ToString(CultureInfo.InvariantCulture);
+                var config = new WorldConfig { Seed = SaveSystem.SeedFromText(seedText), SeedText = seedText };
+                if (_args.Get("size") is { Length: > 0 } size)
+                {
+                    var parts = size.ToLowerInvariant().Split('x');
+                    if (int.TryParse(parts[0], out int w)) config.Width = config.Height = Math.Clamp(w, 2000, 100000);
+                    if (parts.Length > 1 && int.TryParse(parts[1], out int h)) config.Height = Math.Clamp(h, 2000, 100000);
+                }
+                save = SaveSystem.CreateWorld(name, config);
+                SaveSystem.Save(save, null, 0);
+                GD.Print($"[server] created world '{name}' (seed '{seedText}', {config.Width} x {config.Height})");
+            }
+            else GD.Print($"[server] loaded world '{save.Meta.Name}' from {save.FolderPath} (play time {save.Meta.PlayTimeSeconds:0} s)");
+
+            var gen = new WorldGenerator(save.Config.Seed, save.Config.Width, save.Config.Height);
+            var (changes, piles) = LoadSharedState(save);
+            _session = new WorldSession(changes, piles, new Inventory(Balancing.Current.InventorySlots));
+            _authority = new GameAuthority(changes, piles, new ResourceFieldLookup(new ResourceField(gen, changes)));
+            _save = save;
+            _worldName = save.Meta.Name;
+            _worldSeed = save.Config.Seed;
+
+            int port = int.TryParse(_args.Get("port"), out int p) ? p : NetConst.DefaultPort;
+            int max = int.TryParse(_args.Get("max-players"), out int m) ? m : NetConst.MaxPlayers;
+            _server = new NetServer { Name = "NetServer" };
+            AddChild(_server);
+            var err = _server.Start(new ServerOptions(port, _args.Get("bind"), max), _authority, save, gen);
+            if (err != Error.Ok)
+            {
+                GD.PrintErr($"[server] cannot open port {port}: {err}");
+                GetTree().Quit(2);
+                return;
+            }
+            _authority.Sink = _server;
+            _server.PlayerJoined += info => GD.Print($"[server] players: {string.Join(", ", _server.Players.Select(pl => pl.Name))}");
+
+            int minutes = GameSettings.Current.AutosaveMinutes;
+            _autosaveInterval = minutes > 0 ? minutes * 60.0 : double.PositiveInfinity;
+            _autosave = _autosaveInterval;
+            _stopFile = _args.Get("stop-file");
+            if (double.TryParse(_args.Get("quit-after"), NumberStyles.Float, CultureInfo.InvariantCulture, out double after)) _quitAfter = after;
+            _state = State.Server;
+            _net = NetMode.Host;
+            Console.CancelKeyPress += OnCancelKey;
+            GD.Print($"[server] ready: world '{save.Meta.Name}', seed {save.Config.Seed}, {save.Config.Width} x {save.Config.Height}, port {port}, "
+                + $"autosave {(minutes > 0 ? $"every {minutes} min" : "off")}; stop with Ctrl+C{(_stopFile != null ? $" or by creating {_stopFile}" : "")}");
+        }
+        catch (Exception e)
+        {
+            GD.PrintErr($"[server] start failed: {e}");
+            GetTree().Quit(1);
+        }
+    }
+
+    static void OnCancelKey(object sender, ConsoleCancelEventArgs e)
+    {
+        // Ctrl+C: save and stop in the next frame instead of being killed.
+        e.Cancel = true;
+        _stopRequested = true;
+    }
+
+    void ProcessServer(double delta)
+    {
+        _unsavedPlay += delta;
+        _serverTime += delta;
+        _session.Changes.Now = _save.Meta.PlayTimeSeconds + _unsavedPlay;
+        _autosave -= delta;
+        if (_autosave <= 0) SaveServer("autosave");
+        _stopCheck -= delta;
+        if (_stopCheck > 0) return;
+        _stopCheck = 0.25;
+        bool stopFile = _stopFile != null && File.Exists(_stopFile);
+        if (_stopRequested || stopFile || _serverTime >= _quitAfter)
+            StopServer(_stopRequested ? "Ctrl+C" : stopFile ? "stop file" : "time limit");
+    }
+
+    void SaveServer(string why)
+    {
+        try
+        {
+            _session.Changes.Now = _save.Meta.PlayTimeSeconds + _unsavedPlay;
+            SaveSystem.Save(_save, null, _unsavedPlay, _session);
+            _unsavedPlay = 0;
+            _server?.SaveGuests();
+            GD.Print($"[server] saved world '{_save.Meta.Name}' ({why}): {_session.Changes.Count} changed nodes, {_session.Piles.All.Count} piles, play time {_save.Meta.PlayTimeSeconds:0} s");
+        }
+        catch (Exception e)
+        {
+            GD.PushError($"[server] save failed: {e}");
+        }
+        _autosave = _autosaveInterval;
+    }
+
+    void StopServer(string why)
+    {
+        if (_state != State.Server) return;
+        GD.Print($"[server] stopping ({why})");
+        Console.CancelKeyPress -= OnCancelKey;
+        SaveServer("shutdown");
+        _server?.Shutdown("Der Server wurde beendet.");
+        _state = State.Menu;
+        GetTree().Quit();
+    }
+
+    // ---------------------------------------------------------------- game
+
+    /// <summary>
+    /// The player dragged a slot out of the inventory window: the stack lands on the ground in
+    /// front of the figure (the authority creates the pile; the player does not pick it up again
+    /// automatically until stepping away, see PileUpsertEvent.DroppedByNetId).
+    /// </summary>
     void DropSlot(int slot)
     {
         var p = _world?.Player;
-        if (_session == null || p == null || _state != State.Playing) return;
-        var stack = _session.Inventory.TakeSlot(slot);
+        if (_session?.Actions == null || p == null || _state != State.Playing) return;
+        if (slot < 0 || slot >= _session.Inventory.SlotCount) return;
+        var stack = _session.Inventory[slot];
         if (stack.IsEmpty) return;
         double x = p.WorldX - Math.Sin(p.Facing) * 1.6, z = p.WorldZ - Math.Cos(p.Facing) * 1.6;
         if (p.GroundAt(x, z) < -0.6f || !_world.Generator.InBounds(x, z))
@@ -359,10 +809,22 @@ public partial class Main : Node
             x = p.WorldX;
             z = p.WorldZ;
         }
-        var pile = _session.Piles.Drop(x, z, new[] { stack });
-        p.DisarmPickup(pile);
-        AudioManager.Play(Sfx.Drop);
-        _hud.Feed.Message($"{stack.Count} × {ItemDatabase.NameOf(stack.Item)} abgelegt");
+        // Sound and message come with the authority's answer (at once in single player, one round trip later as a client).
+        _pendingDrop = (stack.Item, stack.Count);
+        _session.Actions.Send(new DropSlotCommand(slot, x, z));
+    }
+
+    (string Item, int Count)? _pendingDrop;
+
+    /// <summary>Events of the local player's IGameActions that Main shows itself.</summary>
+    void OnGameEvent(GameEvent e)
+    {
+        if (e is PileUpsertEvent up && _pendingDrop is { } drop && _session?.Actions != null && up.DroppedByNetId == _session.Actions.LocalNetId)
+        {
+            _pendingDrop = null;
+            AudioManager.Play(Sfx.Drop);
+            _hud.Feed.Message($"{drop.Count} × {ItemDatabase.NameOf(drop.Item)} abgelegt");
+        }
     }
 
     void FinishLoading()
@@ -370,8 +832,8 @@ public partial class Main : Node
         _state = State.Playing;
         _loading.FadeOut();
         _hud.Visible = true;
-        _world.InputEnabled = true;
-        GD.Print($"[game] '{_save.Meta.Name}' ready after {_loadingTime:0.00} s, {_world.Terrain.NodeCount} tiles");
+        _world.InputEnabled = !_overlay.IsOpen;
+        GD.Print($"[game] '{_worldName}' ready after {_loadingTime:0.00} s, {_world.Terrain.NodeCount} tiles{(_net == NetMode.Client ? $" (client of {_client?.Address})" : "")}");
     }
 
     void Pause()
@@ -379,6 +841,7 @@ public partial class Main : Node
         _state = State.Paused;
         _world.InputEnabled = false;
         _hud.Inventory.Close();
+        UpdatePauseInfo();
         _pause.Open();
     }
 
@@ -386,16 +849,17 @@ public partial class Main : Node
     {
         _state = State.Playing;
         _pause.Visible = false;
-        _world.InputEnabled = true;
+        _world.InputEnabled = !_overlay.IsOpen;
     }
 
     void SaveNow(bool quiet = false)
     {
-        if (_save == null || _world == null || _state is State.Menu or State.Loading) return;
+        if (_save == null || _world == null || _state is State.Menu or State.Loading or State.Server) return;
         try
         {
             if (_session != null) _session.Changes.Now = _save.Meta.PlayTimeSeconds + _unsavedPlay;
             SaveSystem.Save(_save, _world.CaptureState(), _unsavedPlay, _session);
+            _server?.SaveGuests();
             _unsavedPlay = 0;
             _autosave = _autosaveInterval;
             _hud.Toast(quiet ? "Automatisch gespeichert" : "Gespeichert");
@@ -415,6 +879,9 @@ public partial class Main : Node
     {
         switch (_state)
         {
+            case State.Server:
+                ProcessServer(delta);
+                break;
             case State.Loading:
             {
                 _loadingTime += delta;
@@ -426,11 +893,18 @@ public partial class Main : Node
             }
             case State.Playing:
             case State.Paused:
-                _unsavedPlay += delta;
-                if (_session != null) _session.Changes.Now = _save.Meta.PlayTimeSeconds + _unsavedPlay;
-                _autosave -= delta;
-                if (_autosave <= 0) SaveNow(quiet: true);
-                _hud.UpdateFrom(_world, _save.Meta.Name, _save.Config.Seed, delta);
+                // As a client the world clock follows the server (NetClient) and nothing is saved.
+                if (_save != null)
+                {
+                    _unsavedPlay += delta;
+                    if (_session != null) _session.Changes.Now = _save.Meta.PlayTimeSeconds + _unsavedPlay;
+                    _autosave -= delta;
+                    if (_autosave <= 0) SaveNow(quiet: true);
+                }
+                var me = _world.Player;
+                if (_authority != null && me != null) _authority.UpdatePosition(NetConst.HostNetId, me.WorldX, me.WorldZ, me.Swimming);
+                if (_overlay.IsOpen && _state == State.Playing) _world.InputEnabled = false;
+                _hud.UpdateFrom(_world, _worldName, _worldSeed, delta);
                 UpdateInteraction();
                 break;
         }
@@ -458,7 +932,8 @@ public partial class Main : Node
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (_state == State.Playing && e.IsActionPressed("toggle_inventory") && _session != null)
+        if (_state == State.Server) return;
+        if (_state == State.Playing && e.IsActionPressed("toggle_inventory") && _session != null && !_overlay.IsOpen)
         {
             _hud.Inventory.Toggle(_session.Inventory);
             AudioManager.Play(_hud.Inventory.IsOpen ? Sfx.InventoryOpen : Sfx.InventoryClose);
@@ -466,6 +941,11 @@ public partial class Main : Node
             return;
         }
         if (!e.IsActionPressed("ui_cancel")) return;
+        if (_overlay.HandleCancel())
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         switch (_state)
         {
             case State.Playing:
@@ -476,9 +956,10 @@ public partial class Main : Node
                 if (!_options.HandleCancel()) Resume();
                 break;
             case State.Menu:
-                if (_options.HandleCancel() || _update.HandleCancel()) break;
+                if (_options.HandleCancel() || _update.HandleCancel() || _mp.HandleCancel()) break;
                 if (_loadWorld.Visible && _loadWorld.ConfirmOpen) _loadWorld.CloseConfirm();
                 else if (_newWorld.Visible || _loadWorld.Visible) ShowMenuPanel();
+                else _menu.HandleCancel();
                 break;
         }
         GetViewport().SetInputAsHandled();
@@ -486,11 +967,311 @@ public partial class Main : Node
 
     public override void _Notification(int what)
     {
-        if (what == NotificationWMCloseRequest) SaveNow(quiet: true);
+        if (what != NotificationWMCloseRequest) return;
+        if (_state == State.Server)
+        {
+            StopServer("window closed");
+            return;
+        }
+        SaveNow(quiet: true);
+        StopNetwork();
     }
 
     // Static caches would otherwise hold textures past engine shutdown (leak warnings at exit).
-    public override void _ExitTree() => GameData.ClearIconCache();
+    public override void _ExitTree()
+    {
+        Console.CancelKeyPress -= OnCancelKey;
+        GameData.ClearIconCache();
+    }
+
+    // ---------------------------------------------------------------- multiplayer test hooks (tools/mp_test.ps1)
+
+    bool _mpDone;
+    readonly Dictionary<int, (MoveState State, int Updates, double FirstX, double FirstZ, double Moved)> _hostSeen = new();
+
+    /// <summary>--join=HOST[:PORT] [--name=NAME]: joins through the multiplayer dialog, like a player.</summary>
+    async Task AutoJoin(string target)
+    {
+        await Frames(3);
+        string name = _args.Get("name") ?? GameSettings.Current.PlayerName;
+        GD.Print($"[mp] auto-join {target} as '{name}' (player id {GameSettings.Current.PlayerId})");
+        _menu.Visible = false;
+        _mp.Open();
+        _mp.Fill(name, target);
+        _mp.Submit();
+        if (_client == null) _lastJoinError = "the dialog refused the input";
+        if (_args.Has("mp-test")) await MpTest(_args.Get("mp-test"));
+    }
+
+    /// <summary>--host=PORT [--bind=ADDR] [--world=NAME] [--seed=TEXT]: loads or creates a world and opens it.</summary>
+    async Task AutoHost()
+    {
+        await Frames(3);
+        if (!int.TryParse(_args.Get("host"), out int port)) port = GameSettings.Current.HostPort;
+        string name = _args.Get("world") ?? "Mehrspieler-Test";
+        var save = SaveSystem.FindWorld(name);
+        if (save != null) LoadWorld(save);
+        else CreateWorld(new NewWorldRequest(name, _args.Get("seed") ?? "4242", 10000, 10000));
+        await WaitFor(() => _state == State.Playing, 90);
+        bool ok = _state == State.Playing && OpenToNetwork(port, _args.Get("bind"));
+        GD.Print($"[mp] host open on port {port}: {ok}");
+        if (!ok)
+        {
+            GetTree().Quit(1);
+            return;
+        }
+        _server.RemoteMoved += TrackHostSeen;
+        if (_args.Has("mp-test")) await MpTest(_args.Get("mp-test"));
+    }
+
+    void TrackHostSeen(int netId, MoveState s)
+    {
+        if (!_hostSeen.TryGetValue(netId, out var t)) t = (s, 0, s.X, s.Z, 0);
+        double moved = Math.Max(t.Moved, Dist(s.X, s.Z, t.FirstX, t.FirstZ));
+        _hostSeen[netId] = (s, t.Updates + 1, t.FirstX, t.FirstZ, moved);
+    }
+
+    /// <summary>
+    /// Scripted multiplayer behaviour. Roles: "a" walks, fells the nearest tree and drops a stack;
+    /// "b" walks, tries a teleport (the server must correct it) and picks up a pile somebody
+    /// dropped; "host"/"walk" only walk; "rejoin" only reports where it stands; "reject" expects
+    /// the join to fail. Every role logs its own and the others' positions 4 times a second and
+    /// leaves after --mp-time seconds (default 40).
+    /// </summary>
+    async Task MpTest(string role)
+    {
+        double limit = double.TryParse(_args.Get("mp-time"), NumberStyles.Float, CultureInfo.InvariantCulture, out double lt) ? lt : 40;
+        GD.Print($"[mp] role {role}, leaving after {limit:0} s");
+        int exitCode = 0;
+        try
+        {
+            await WaitFor(() => _state == State.Playing || (_client == null && _net != NetMode.Host) || _lastJoinError != null, 90);
+            if (_state != State.Playing)
+            {
+                GD.Print($"[mp] join failed: {_lastJoinError ?? "timeout"}");
+                await Frames(2);
+                GetTree().Quit(role == "reject" && _lastJoinError != null ? 0 : 1);
+                return;
+            }
+            if (role == "reject")
+            {
+                GD.Print("[mp] joined although a rejection was expected");
+                exitCode = 1;
+                limit = 0;
+            }
+
+            IPlayerDirectory dir = _net == NetMode.Client ? _client : _server;
+            var p = _world.Player;
+            var self = dir.Players.FirstOrDefault(pl => pl.NetId == dir.LocalNetId);
+            GD.Print(Inv($"[mp] joined as #{dir.LocalNetId} colour {self?.ColorIndex} at x={p.WorldX:0.00} z={p.WorldZ:0.00} name={self?.Name} inv={InventoryText(_session.Inventory.ToData())}"));
+            _session.Changes.Changed += id =>
+            {
+                _session.Changes.TryGet(id, out var st);
+                GD.Print(Inv($"[mp] node {id} depleted={_session.Changes.IsDepleted(id)} units={st?.Units ?? -1:0.0}"));
+            };
+            _session.Piles.Added += pile => GD.Print(Inv($"[mp] pile+ #{pile.Id} at ({pile.X:0.0}, {pile.Z:0.0}) {PileText(pile)}"));
+            _session.Piles.Removed += pile => GD.Print($"[mp] pile- #{pile.Id}");
+            ulong joined = Time.GetTicksMsec();
+            double Left() => limit - (Time.GetTicksMsec() - joined) / 1000.0;
+            _ = SampleLoop(dir);
+
+            if (role is "a" or "b" or "host" or "walk")
+            {
+                bool other = await WaitFor(() => dir.Players.Count >= 2 || !InGame, Math.Max(1, Left() - 5));
+                GD.Print($"[mp] players ({(other ? "ok" : "alone")}): {string.Join(", ", dir.Players.Select(pl => $"{pl.Name}#{pl.NetId}/c{pl.ColorIndex}"))}");
+                await Wait(1.5);
+                double sign = role is "b" or "walk" ? -1 : 1;
+                await WalkBy(10 * sign, 4, 7);
+                await WalkBy(-3 * sign, -9 * sign, 7);
+                if (InGame) GD.Print(Inv($"[mp] walked to x={p.WorldX:0.00} z={p.WorldZ:0.00}"));
+                if (role == "b" && InGame) await TeleportTest();
+                if (role == "a" && InGame)
+                {
+                    await MpGather();
+                    await MpDrop();
+                }
+                if (role == "b" && InGame) await MpPickup(Left() - 8);
+            }
+            while (InGame && Left() > 1.5) await Wait(0.25);
+            if (InGame) FinalReport(dir);
+            else GD.Print("[mp] connection lost before the end of the test");
+            await Wait(0.3);
+        }
+        catch (Exception e)
+        {
+            GD.PushError($"[mp] failed: {e}");
+            exitCode = 1;
+        }
+        _mpDone = true;
+        GD.Print("[mp] leaving");
+        SaveNow(quiet: true);
+        StopNetwork();
+        await Frames(3);
+        GetTree().Quit(exitCode);
+    }
+
+    bool InGame => (_state is State.Playing or State.Paused) && _world?.Player != null;
+
+    async Task SampleLoop(IPlayerDirectory dir)
+    {
+        while (!_mpDone && InGame)
+        {
+            var p = _world.Player;
+            long t = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            GD.Print(Inv($"[mp] self t={t} x={p.WorldX:0.00} z={p.WorldZ:0.00}"));
+            foreach (var r in SeenRemotes(dir))
+                GD.Print(Inv($"[mp] seen t={t} id={r.Info.NetId} x={r.State.X:0.00} z={r.State.Z:0.00} n={r.Updates} name={r.Info.Name}"));
+            foreach (var f in Figures(dir))
+                GD.Print(Inv($"[mp] figure t={t} id={f.Info.NetId} x={f.X:0.00} z={f.Z:0.00} visible={f.Visible} name={f.Info.Name}"));
+            await Wait(0.25);
+        }
+    }
+
+    IEnumerable<(PlayerInfo Info, MoveState State, int Updates, double Moved)> SeenRemotes(IPlayerDirectory dir)
+    {
+        foreach (var info in dir.Players)
+        {
+            if (info.NetId == dir.LocalNetId) continue;
+            if (_net == NetMode.Client && _client != null && _client.TryGetRemote(info.NetId, out var s, out int n, out double moved))
+                yield return (info, s, n, moved);
+            else if (_net == NetMode.Host && _hostSeen.TryGetValue(info.NetId, out var h))
+                yield return (info, h.State, h.Updates, h.Moved);
+        }
+    }
+
+    /// <summary>The other players' figures as drawn in this game (WorldView.Remotes).</summary>
+    IEnumerable<(PlayerInfo Info, double X, double Z, bool Visible)> Figures(IPlayerDirectory dir)
+    {
+        var remotes = _world?.Remotes;
+        if (remotes == null) yield break;
+        foreach (var info in dir.Players)
+        {
+            if (info.NetId == dir.LocalNetId) continue;
+            var figure = remotes.Get(info.NetId);
+            if (figure == null || !remotes.TryGetPosition(info.NetId, out double x, out double z)) continue;
+            yield return (info, x, z, figure.Visible);
+        }
+    }
+
+    void FinalReport(IPlayerDirectory dir)
+    {
+        var p = _world.Player;
+        GD.Print(Inv($"[mp] final self x={p.WorldX:0.00} z={p.WorldZ:0.00} inv={InventoryText(_session.Inventory.ToData())}"));
+        foreach (var r in SeenRemotes(dir))
+            GD.Print(Inv($"[mp] final seen id={r.Info.NetId} x={r.State.X:0.00} z={r.State.Z:0.00} n={r.Updates} moved={r.Moved:0.0} name={r.Info.Name}"));
+        foreach (var f in Figures(dir))
+            GD.Print(Inv($"[mp] final figure id={f.Info.NetId} x={f.X:0.00} z={f.Z:0.00} visible={f.Visible} name={f.Info.Name} figures={_world.Remotes.Count}"));
+        GD.Print($"[mp] final players={dir.Players.Count} piles={_session.Piles.All.Count} nodes={_session.Changes.Count} corrections={_client?.Corrections ?? 0} ping={dir.PingMs(dir.LocalNetId)}");
+    }
+
+    /// <summary>Click-to-move by (dx, dz), turned towards dry land if needed.</summary>
+    async Task WalkBy(double dx, double dz, double timeout)
+    {
+        if (!InGame) return;
+        var p = _world.Player;
+        var gen = _world.Generator;
+        double len = Math.Sqrt(dx * dx + dz * dz), a0 = Math.Atan2(dz, dx);
+        double tx = p.WorldX + dx, tz = p.WorldZ + dz;
+        for (int i = 0; i < 8; i++)
+        {
+            double a = a0 + i * Math.PI / 4;
+            double x = p.WorldX + Math.Cos(a) * len, z = p.WorldZ + Math.Sin(a) * len;
+            if (gen.InBounds(x, z) && gen.Height(x, z) > 0.5f)
+            {
+                tx = x;
+                tz = z;
+                break;
+            }
+        }
+        p.SetMoveTarget(tx, tz);
+        await WaitFor(() => !InGame || !p.HasTarget, timeout);
+        if (InGame && p.HasTarget) p.ClearTarget();
+    }
+
+    /// <summary>A jump of 120 m must be corrected by the server.</summary>
+    async Task TeleportTest()
+    {
+        var p = _world.Player;
+        double x0 = p.WorldX, z0 = p.WorldZ;
+        int c0 = _client?.Corrections ?? 0;
+        _world.TeleportPlayer(x0 + 120, z0);
+        bool corrected = await WaitFor(() => !InGame || (_client?.Corrections ?? 0) > c0, 4);
+        await Wait(0.5);
+        if (!InGame) return;
+        GD.Print(Inv($"[mp] teleport test: corrected={corrected && (_client?.Corrections ?? 0) > c0}, back {Dist(p.WorldX, p.WorldZ, x0, z0):0.00} m from the start"));
+    }
+
+    async Task MpGather()
+    {
+        var p = _world.Player;
+        var tree = FindNode(p.WorldX, p.WorldZ, n => n.IsTree && !_session.Changes.IsDepleted(n.Id), 60);
+        if (tree == null)
+        {
+            GD.Print("[mp] gather: no tree within 60 m");
+            return;
+        }
+        GD.Print(Inv($"[mp] gather target {tree.Id} at ({tree.X:0.0}, {tree.Z:0.0}), {Dist(p.WorldX, p.WorldZ, tree.X, tree.Z):0.0} m away"));
+        int strikes0 = p.StrikeCount;
+        bool started = p.StartGathering(tree);
+        await WaitFor(() => !InGame || !p.IsGathering || _session.Changes.IsDepleted(tree.Id), 25);
+        if (!InGame) return;
+        if (p.IsGathering) p.StopGathering();
+        await Wait(0.5);
+        GD.Print($"[mp] gather done: started={started} strikes={p.StrikeCount - strikes0} depleted={_session.Changes.IsDepleted(tree.Id)} inv={InventoryText(_session.Inventory.ToData())}");
+    }
+
+    async Task MpDrop()
+    {
+        var inv = _session.Inventory;
+        int slot = -1;
+        for (int i = inv.SlotCount - 1; i >= 0 && slot < 0; i--)
+            if (!inv[i].IsEmpty && ItemDatabase.Get(inv[i].Item)?.IsTool != true) slot = i;
+        for (int i = inv.SlotCount - 1; i >= 0 && slot < 0; i--)
+            if (!inv[i].IsEmpty) slot = i;
+        if (slot < 0)
+        {
+            GD.Print("[mp] drop: inventory empty");
+            return;
+        }
+        var stack = inv[slot];
+        int piles0 = _session.Piles.All.Count;
+        DropSlot(slot);
+        bool appeared = await WaitFor(() => !InGame || _session.Piles.All.Count > piles0, 3);
+        if (!InGame) return;
+        GD.Print($"[mp] drop slot {slot} ({stack.Count} {stack.Item}): pile appeared={appeared && _session.Piles.All.Count > piles0}, piles {piles0} -> {_session.Piles.All.Count}");
+    }
+
+    async Task MpPickup(double seconds)
+    {
+        bool any = await WaitFor(() => !InGame || _session.Piles.All.Count > 0, Math.Max(1, seconds));
+        if (!InGame) return;
+        if (!any)
+        {
+            GD.Print("[mp] pickup: no pile appeared");
+            return;
+        }
+        var p = _world.Player;
+        var pile = _session.Piles.All.OrderBy(pl => Dist(pl.X, pl.Z, p.WorldX, p.WorldZ)).First();
+        GD.Print(Inv($"[mp] pickup target #{pile.Id} at ({pile.X:0.0}, {pile.Z:0.0}), {Dist(pile.X, pile.Z, p.WorldX, p.WorldZ):0.0} m away"));
+        bool started = p.StartPickup(pile);
+        bool gone = await WaitFor(() => !InGame || _session.Piles.Get(pile.Id) == null, 25);
+        if (!InGame) return;
+        GD.Print($"[mp] pickup done: started={started} gone={gone && _session.Piles.Get(pile.Id) == null} inv={InventoryText(_session.Inventory.ToData())}");
+    }
+
+    /// <summary>Like WaitUntil, but quiet; false on timeout.</summary>
+    async Task<bool> WaitFor(Func<bool> condition, double timeoutSeconds)
+    {
+        ulong start = Time.GetTicksMsec();
+        while (!condition())
+        {
+            if ((Time.GetTicksMsec() - start) / 1000.0 > timeoutSeconds) return false;
+            await Frames(1);
+        }
+        return true;
+    }
+
+    static string Inv(FormattableString text) => FormattableString.Invariant(text);
 
     // ---------------------------------------------------------------- automated test tour
 

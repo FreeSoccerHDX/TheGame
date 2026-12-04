@@ -1,4 +1,5 @@
 using ModularSandbox.Game;
+using ModularSandbox.Net;
 
 namespace ModularSandbox.World;
 
@@ -12,6 +13,8 @@ public sealed class WorldSession
     public WorldChanges Changes { get; }
     public PileStore Piles { get; }
     public Inventory Inventory { get; }
+    /// <summary>How the local player changes shared state (LocalActions or ClientMirror); set by Main.</summary>
+    public IGameActions Actions { get; set; }
 
     public WorldSession(WorldChanges changes, PileStore piles, Inventory inventory)
     {

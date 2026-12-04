@@ -1,0 +1,237 @@
+using System;
+using Godot;
+using ModularSandbox.Net;
+
+namespace ModularSandbox.World;
+
+/// <summary>
+/// Figure of another player: a <see cref="CharacterModel"/> in the player's colour, moved by
+/// <see cref="RemoteMotion"/> (interpolated MoveStates) and a name tag above the head. Keeps
+/// world coordinates; the render position follows the floating origin of the <see cref="WorldView"/>.
+/// Hidden until the first state arrives. Child of the <see cref="RemotePlayerSet"/>.
+/// </summary>
+public partial class RemotePlayer : Node3D
+{
+    /// <summary>Anchor of the name tag above the feet (just over the hair).</summary>
+    const float TagHeight = 2.08f;
+    const int TagFontSize = 40;
+    const float TagPixelSize = 0.004f;
+    /// <summary>Font size of the name on screen in pixels, at every zoom level.</summary>
+    const float TagScreenPx = 22f;
+    /// <summary>Gap between head and name in label pixels (scales with the tag).</summary>
+    const float TagGap = 10f;
+
+    WorldView _view;
+    CharacterModel _model;
+    Label3D _tag;
+    string _tool;
+    RemoteMotion.Pose _pose;
+    bool _placed;
+    double _lastX, _lastZ;
+    Color _tagColor, _tagOutline;
+    Vector2 _tagSize; // text size in label pixels
+    float _tagLift;   // current stacking lift in screen pixels
+
+    public PlayerInfo Info { get; private set; }
+    public RemoteMotion Motion { get; } = new();
+    /// <summary>World position currently drawn (valid once a state arrived).</summary>
+    public double WorldX => _pose.X;
+    public double WorldZ => _pose.Z;
+    public float Elevation => _pose.Elevation;
+    public float Facing => _pose.Facing;
+    /// <summary>Last drawn pose (position, swing phase, tool …).</summary>
+    public RemoteMotion.Pose Pose => _pose;
+    public bool HasState => Motion.HasState;
+    /// <summary>Opacity of the name tag (0 = hidden by distance), for tests.</summary>
+    public float TagAlpha { get; private set; }
+
+    public void Init(WorldView view, PlayerInfo info)
+    {
+        _view = view;
+        Info = info;
+    }
+
+    public override void _Ready()
+    {
+        Visible = false; // until the first state
+        _model = new CharacterModel { Name = "Model" };
+        AddChild(_model);
+        _tag = new Label3D
+        {
+            Name = "NameTag",
+            FontSize = TagFontSize,
+            PixelSize = TagPixelSize,
+            OutlineSize = 12,
+            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Offset = new Vector2(0f, TagGap),
+            Position = new Vector3(0f, TagHeight, 0f),
+            // Always on top (trees, hills, the canopy cut), below floating texts and pile icons (10).
+            NoDepthTest = true,
+            Shaded = false,
+            RenderPriority = 6,
+            OutlineRenderPriority = 5,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        AddChild(_tag);
+        ApplyInfo();
+    }
+
+    /// <summary>Name or colour changed (PlayerJoined again with new data).</summary>
+    public void SetInfo(PlayerInfo info)
+    {
+        Info = info;
+        ApplyInfo();
+    }
+
+    void ApplyInfo()
+    {
+        if (_model == null || Info == null) return;
+        int index = Info.ColorIndex;
+        _model.SetColorIndex(index);
+        var c = CharacterModel.TunicColor(index);
+        // Silhouette behind trees and hills in the player's colour (lightened, so dark colours still show).
+        _model.SetSilhouetteColor(c.Lerp(Colors.White, 0.35f) with { A = 0.6f });
+        _tagColor = c.Lerp(Colors.White, 0.62f);
+        _tagOutline = c.Darkened(0.72f) with { A = 0.9f };
+        _tag.Text = Info.Name ?? "";
+        var font = _tag.Font ?? ThemeDB.FallbackFont;
+        _tagSize = font == null
+            ? new Vector2(_tag.Text.Length * TagFontSize * 0.55f, TagFontSize * 1.2f)
+            : font.GetStringSize(_tag.Text, HorizontalAlignment.Left, -1f, TagFontSize);
+        _tagSize += new Vector2(_tag.OutlineSize, _tag.OutlineSize * 0.5f);
+        UpdateTag();
+    }
+
+    // ---------------------------------------------------------------- tag stacking (driven by RemotePlayerSet)
+
+    /// <summary>
+    /// Screen rectangle of the name tag as it would be without stacking lift (pixels); false if
+    /// the tag is not shown or behind the camera.
+    /// </summary>
+    internal bool TagRect(Camera3D cam, out Rect2 rect)
+    {
+        rect = default;
+        if (!Visible || _tag == null || !_tag.Visible || !_tag.IsInsideTree()) return false;
+        var anchor = _tag.GlobalPosition;
+        if (cam.IsPositionBehind(anchor)) return false;
+        Vector2 a = cam.UnprojectPosition(anchor);
+        const float k = TagScreenPx / TagFontSize; // label pixels -> screen pixels (see UpdateTag)
+        var size = _tagSize * k;
+        float bottom = a.Y - TagGap * k;
+        rect = new Rect2(a.X - size.X * 0.5f, bottom - size.Y, size.X, size.Y);
+        return true;
+    }
+
+    /// <summary>Moves the tag up by <paramref name="px"/> screen pixels (eased) so it does not cover another one.</summary>
+    internal void SetTagLift(float px, float dt)
+    {
+        if (_tag == null) return;
+        _tagLift = dt <= 0f ? px : Mathf.Lerp(_tagLift, px, 1f - Mathf.Exp(-dt * 12f));
+        if (Mathf.Abs(_tagLift - px) < 0.05f) _tagLift = px;
+        _tag.Offset = new Vector2(0f, TagGap + _tagLift * TagFontSize / TagScreenPx);
+    }
+
+    /// <summary>A movement state arrived (receive time = now). Older states than the newest are dropped.</summary>
+    public bool Push(MoveState state)
+    {
+        if (!Motion.Push(state, Now())) return false;
+        if (!_placed && IsInsideTree())
+        {
+            // First state: appear right there, without walking in from nowhere.
+            Refresh(0f);
+            Visible = true;
+        }
+        return true;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!Motion.HasState) return;
+        if (!_placed) Visible = true;
+        Refresh((float)delta);
+    }
+
+    /// <summary>Re-applies the render position after a floating-origin shift.</summary>
+    public void OnOriginChanged()
+    {
+        if (_placed) UpdateTransform();
+    }
+
+    void Refresh(float dt)
+    {
+        if (_view == null || _model == null) return;
+        Motion.Advance(dt);
+        _pose = Motion.Sample(Now());
+
+        // Walking backwards (moved against the facing): the stride plays in reverse, as for the local player.
+        bool backward = false;
+        if (_placed && dt > 0f)
+        {
+            float vx = (float)(_pose.X - _lastX) / dt, vz = (float)(_pose.Z - _lastZ) / dt;
+            float v = Mathf.Sqrt(vx * vx + vz * vz);
+            var forward = new Vector2(-Mathf.Sin(_pose.Facing), -Mathf.Cos(_pose.Facing));
+            backward = v > 0.5f && v < 20f && new Vector2(vx, vz).Dot(forward) < -0.3f * v;
+        }
+        _lastX = _pose.X;
+        _lastZ = _pose.Z;
+        _placed = true;
+
+        UpdateTransform();
+        if (_pose.Tool != _tool)
+        {
+            _tool = _pose.Tool;
+            _model.SetTool(_tool);
+        }
+        _model.Animate(dt, _pose.Speed, _pose.Swimming, backward, _pose.WorkPhase);
+        UpdateTag();
+    }
+
+    void UpdateTransform()
+    {
+        if (_view == null) return;
+        Position = new Vector3((float)(_pose.X - _view.OriginX), _pose.Elevation, (float)(_pose.Z - _view.OriginZ));
+        if (_model != null) _model.Rotation = new Vector3(0f, _pose.Facing, 0f);
+    }
+
+    /// <summary>
+    /// Keeps the name the same size on screen at every zoom (like the floating texts, which
+    /// never drop below a minimum) and fades it out for players far beyond the visible area.
+    /// </summary>
+    void UpdateTag()
+    {
+        if (_tag == null || !IsInsideTree()) return;
+        var vp = GetViewport();
+        var cam = vp?.GetCamera3D();
+        if (cam == null) return;
+        var anchor = _tag.GlobalPosition;
+        float dist = anchor.DistanceTo(cam.GlobalPosition);
+        float viewHeight, px = vp.GetVisibleRect().Size.Y;
+        if (cam.Projection == Camera3D.ProjectionType.Orthogonal) viewHeight = cam.Size;
+        else
+        {
+            float depth = Mathf.Max((anchor - cam.GlobalPosition).Dot(-cam.GlobalBasis.Z), 0.1f);
+            viewHeight = 2f * depth * Mathf.Tan(Mathf.DegToRad(cam.Fov) * 0.5f);
+        }
+        if (px > 0f)
+        {
+            float scale = Mathf.Max(0.05f, TagScreenPx * viewHeight / (TagFontSize * TagPixelSize * px));
+            _tag.Scale = new Vector3(scale, scale, scale);
+        }
+
+        // Visible range grows with the zoom: everything on screen keeps its name, far-away
+        // players towards the horizon fade out instead of cluttering it.
+        float zoom = _view?.Rig?.Distance ?? 85f;
+        float near = zoom * 1.5f + 80f, far = near * 1.35f;
+        float t = Mathf.Clamp((dist - near) / (far - near), 0f, 1f);
+        float alpha = 1f - t * t * (3f - 2f * t);
+        TagAlpha = alpha;
+        bool show = alpha > 0.01f && !string.IsNullOrEmpty(_tag.Text);
+        if (_tag.Visible != show) _tag.Visible = show;
+        if (!show) return;
+        _tag.Modulate = _tagColor with { A = alpha };
+        _tag.OutlineModulate = _tagOutline with { A = _tagOutline.A * alpha };
+    }
+
+    static double Now() => Time.GetTicksUsec() * 1e-6;
+}

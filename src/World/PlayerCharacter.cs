@@ -49,6 +49,10 @@ public partial class PlayerCharacter : Node3D
     float _stuckTime;
     bool _clickHeld;
     double _repick;
+    int _colorIndex;
+    /// <summary>Visual offset (shown minus simulated position) left by a small server correction; decays to zero.</summary>
+    Vector2 _corr;
+    float _corrY;
 
     public void Init(WorldView view, double x, double z, float facing)
     {
@@ -64,6 +68,7 @@ public partial class PlayerCharacter : Node3D
     public override void _Ready()
     {
         _model = new CharacterModel { Name = "Model" };
+        _model.SetColorIndex(_colorIndex);
         AddChild(_model);
         _marker = CreateMarker();
         AddChild(_marker);
@@ -85,6 +90,8 @@ public partial class PlayerCharacter : Node3D
         WorldZ = z;
         _velocity = Vector2.Zero;
         _yOffset = 0f;
+        _corr = Vector2.Zero;
+        _corrY = 0f;
         GroundSpeed = 0f;
         ClearTarget();
         float ground = GroundAt(x, z);
@@ -108,6 +115,77 @@ public partial class PlayerCharacter : Node3D
 
     /// <summary>Re-applies the render position after a floating-origin shift.</summary>
     public void OnOriginChanged() => UpdateTransform();
+
+    // ---------------------------------------------------------------- multiplayer
+
+    /// <summary>Corrections closer than this blend over <see cref="CorrectionBlendTime"/>; farther ones teleport.</summary>
+    public const float CorrectionSnapDistance = 3f;
+    /// <summary>Time (s) in which a small correction has visually caught up (about 95 %).</summary>
+    public const float CorrectionBlendTime = 0.15f;
+
+    /// <summary>
+    /// Movement and animation state to send to the server. Tool = the tool in the hand (stays
+    /// about a second after work ends, like on screen); WorkPhase = swing phase 0..1 while
+    /// standing at the node and swinging, -1 otherwise (also while walking to it).
+    /// </summary>
+    public Net.MoveState CaptureMoveState(uint seq) =>
+        new(WorldX, WorldZ, Elevation, Mathf.Wrap(Facing, -Mathf.Pi, Mathf.Pi), GroundSpeed, Swimming,
+            _toolShown, _working ? Mathf.Clamp(_phase, 0f, 1f) : -1f, seq);
+
+    /// <summary>
+    /// The server rejected our position: move to (x, z). Closer than <see cref="CorrectionSnapDistance"/>
+    /// the position is taken at once but the figure (and the camera following it) glides there
+    /// within <see cref="CorrectionBlendTime"/>; gathering and walking go on. Farther it is a
+    /// teleport (stops gathering and pickup, camera jumps along).
+    /// </summary>
+    public void ApplyCorrection(double x, double z)
+    {
+        if (_gen == null) return;
+        var (cx, cz) = ClampWorld(x, z);
+        (cx, cz) = _obstacles.Resolve(cx, cz, Radius);
+        double shownX = WorldX + _corr.X, shownZ = WorldZ + _corr.Y;
+        double dx = shownX - cx, dz = shownZ - cz;
+        if (dx * dx + dz * dz >= CorrectionSnapDistance * CorrectionSnapDistance || !IsInsideTree())
+        {
+            _corr = Vector2.Zero;
+            _corrY = 0f;
+            if (_view != null && _view.Player == this && IsInsideTree()) _view.TeleportPlayer(cx, cz); // also rebases and snaps the camera
+            else Teleport(cx, cz);
+            return;
+        }
+        float shownY = Elevation + _corrY;
+        WorldX = cx;
+        WorldZ = cz;
+        _corr = new Vector2((float)dx, (float)dz);
+        float ground = GroundAt(cx, cz);
+        // Same rule as UpdateElevation: the swim state follows the new spot (with hysteresis).
+        if (!Swimming && WaterLevel - ground > SwimEnterDepth) Swimming = true;
+        else if (Swimming && WaterLevel - ground < SwimLeaveDepth) Swimming = false;
+        _yOffset = 0f;
+        Elevation = TargetElevation(ground);
+        _corrY = shownY - Elevation;
+        UpdateTransform();
+    }
+
+    /// <summary>Colour of the figure (PlayerInfo.ColorIndex); 0 = the single-player look.</summary>
+    public void SetColorIndex(int index)
+    {
+        _colorIndex = index;
+        _model?.SetColorIndex(index);
+    }
+
+    /// <summary>Palette index set by <see cref="SetColorIndex"/>.</summary>
+    public int ColorIndex => _colorIndex;
+
+    void DecayCorrection(float dt)
+    {
+        if (_corr == Vector2.Zero && _corrY == 0f) return;
+        float k = Mathf.Exp(-dt * 3f / CorrectionBlendTime); // e^-3 ≈ 5 % left after the blend time
+        _corr *= k;
+        _corrY *= k;
+        if (_corr.LengthSquared() < 1e-6f) _corr = Vector2.Zero;
+        if (Mathf.Abs(_corrY) < 1e-3f) _corrY = 0f;
+    }
 
     // ---------------------------------------------------------------- frame
 
@@ -139,6 +217,7 @@ public partial class PlayerCharacter : Node3D
 
         UpdateElevation(dt);
         UpdateFacing(dt);
+        DecayCorrection(dt);
         UpdateTransform();
 
         var forward = new Vector2(-Mathf.Sin(Facing), -Mathf.Cos(Facing));
@@ -264,7 +343,7 @@ public partial class PlayerCharacter : Node3D
     void UpdateTransform()
     {
         if (_view == null) return;
-        Position = new Vector3((float)(WorldX - _view.OriginX), Elevation, (float)(WorldZ - _view.OriginZ));
+        Position = new Vector3((float)(WorldX - _view.OriginX) + _corr.X, Elevation + _corrY, (float)(WorldZ - _view.OriginZ) + _corr.Y);
         Rotation = new Vector3(0f, Facing, 0f);
     }
 

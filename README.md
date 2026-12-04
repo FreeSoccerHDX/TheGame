@@ -1,19 +1,19 @@
-# Modulare Sandbox – Prototyp 0.4
+# Modulare Sandbox – Prototyp 0.5
 
 Spielbarer Ausschnitt zu **Konzeptstand 2.0**: eine prozedural erzeugte Welt mit Top-Down-Kamera, durch die
 eine Spielfigur läuft, rennt und schwimmt, Bäume fällt, Felsen abbaut und die Beute in einem Slot-Inventar
-sammelt. Godot 4.7 mit C# (K41).
+sammelt – allein oder mit anderen im Netzwerk. Godot 4.7 mit C# (K41).
 
 ## Kurzabriss
 
-**Stand: 10 / 50 Stufen** · Version 0.4.3 · ausführlich in [docs/ROADMAP.md](docs/ROADMAP.md), Konzept in
+**Stand: 15 / 50 Stufen** · Version 0.5.0 · ausführlich in [docs/ROADMAP.md](docs/ROADMAP.md), Konzept in
 [docs/konzept/](docs/konzept/Technisches_Spielkonzept_v2.0.md)
 
 | | |
 |---|---|
-| **Fertig** | Welt, Gelände-Streaming, Kamera, Spielstände (0.1) · Spielfigur (0.2) · Abbauen und Inventar (0.3) · Optionen, Tastenbelegung, Musik und Sounds, Hervorhebung, Kronen ausblenden, ferne Bäume, Update-Knopf (0.4) |
-| **Als Nächstes** | **Multiplayer (0.5, Stufen 12–16):** Host spielt mit, Dedicated Server, zwei Spieler sehen sich, Abbau/Inventar übers Netz, Wiederbeitritt. Ab dann wird jede neue Mechanik im Multiplayer mitgetestet. |
-| **Danach** | Eventbus und Daten-Mods, Ebenen −1/0/+1 (Stufen 5, 11) → Handcrafting, Hunger/Durst, Bauen, Kisten (18–22) → Produktion mit Maschinen, Energie, Förderbändern (23–28) |
+| **Fertig** | Welt, Gelände-Streaming, Kamera, Spielstände (0.1) · Spielfigur (0.2) · Abbauen und Inventar (0.3) · Optionen, Tastenbelegung, Musik und Sounds, Hervorhebung, Kronen ausblenden, ferne Bäume, Update-Knopf (0.4) · Mehrspieler: Host, Dedicated Server, Serverliste, Wiederbeitritt (0.5) |
+| **Als Nächstes** | **Handcrafting und Hunger/Durst (0.6, Stufen 18–19)**, jeweils von Anfang an im Mehrspieler getestet (`tools/mp_test.ps1`). |
+| **Danach** | Eventbus und Daten-Mods, Ebenen −1/0/+1 (Stufen 5, 11) → Bauen, Kisten (20–22) → Produktion mit Maschinen, Energie, Förderbändern (23–28) |
 | **Später** | Agenten und Kampf · Runen · Forschung und RPG · Dungeons · Modding · Skalierung und Release |
 
 Bilder: `docs/spielfigur.png` (Figur und Welt), `docs/abbauen.png` (Abbauen und Inventar), `docs/icons_preview.png` (Icons).
@@ -22,7 +22,8 @@ Bilder: `docs/spielfigur.png` (Figur und Welt), `docs/abbauen.png` (Abbauen und 
 
 | Bereich | Stand |
 |---|---|
-| Hauptmenü | Läuft über einer Demo-Welt mit kreisender Kamera. „Weiterspielen“ lädt die zuletzt gespielte Welt. „Optionen“ und „Nach Updates suchen“ (unten links neben der Version). |
+| Hauptmenü | Läuft über einer Demo-Welt mit kreisender Kamera. Oben nur **Einzelspieler**, **Mehrspieler**, Optionen, Beenden; „Nach Updates suchen“ unten neben der Version. Einzelspieler: Weiterspielen (zuletzt gespielte Welt), Neue Welt, Welt laden. |
+| Mehrspieler (12–16) | **Serverliste**: Server hinzufügen, bearbeiten/umbenennen, entfernen, „Direkt verbinden“; Spielername. **Für Mitspieler öffnen** im Pausemenü macht die eigene Welt zum Host (Port 7777, einstellbar; Windows fragt beim ersten Mal nach der Firewall). **Dedicated Server** ohne Bild (`--server`). Die Welt gehört dem Host/Server: Abbauen, Beutel und Inventar laufen über dessen Regeln (Reichweite, Werkzeug, Schlagtempo werden geprüft). Andere Spieler erscheinen als Figur in ihrer Farbe mit Namen, flüssig interpoliert und hinter Bäumen als Silhouette. **Tab** zeigt die Spielerliste mit Ping. Mitspieler werden im Spielstand des Hosts unter `players/<Id>.json` gespeichert und stehen beim Wiederkommen mit ihrem Inventar dort, wo sie gegangen sind. Details: [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md). |
 | Neue Welt | Name, Seed (Zahl oder Text, leer = zufällig), Größe Klein/Mittel/Groß/Riesig (10.000² bis 100.000² Zellen) oder Breite und Höhe getrennt (K36). |
 | Welt laden | Liste aller Spielstände mit Seed, Größe, zuletzt gespielt und Spielzeit; Löschen mit Bestätigung. |
 | Welt | Kontinente, Ozean am Weltrand (K48), Seen, Hügel, Gebirge, Klima (Norden kälter) und 8 Bodenarten. Bäume (Nadel/Laub) und Felsen; in der Ferne als vereinfachte Modelle, Sichtweite einstellbar. |
@@ -49,6 +50,7 @@ Standardbelegung, änderbar unter Optionen → Tastenbelegung.
 | W A S D / Pfeiltasten | Laufen (bricht Abbauen ab) |
 | Shift | Rennen (im Wasser: schneller schwimmen) |
 | E | Inventar öffnen/schließen |
+| Tab (halten) | Spielerliste im Mehrspieler |
 | – | Kamera links/rechts drehen: ohne Standardtaste, unter Optionen belegbar |
 | R / F | Kamera neigen (35°–80°) |
 | Mausrad | Zoomen (8–250 m) |
@@ -86,6 +88,10 @@ Optionen nach `--`:
   Inventar → volles Inventar (Beutel) → Beutel anklicken und aufheben → Stapel ablegen und wieder aufheben →
   Pause und Optionen → Updates → Speichern → Laden mit Vergleich. Messwerte im Log (Zeilen mit `[auto]`).
 - Updater-Tests: `--update-test-zip=<zip>`, `--update-dry-run`, `--update-no-restart`, `--update-dir=<Ordner>`, `--update-no-gh`
+- Dedicated Server: `& $godot --headless --path . -- --server --world=<Name> [--seed=<Seed>] [--port=7777] [--bind=<IP>] [--max-players=8]`
+  (legt die Welt an, wenn es sie noch nicht gibt; speichert automatisch und beim Beenden)
+- Mehrspieler-Test: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\mp_test.ps1 -Strict` startet einen Server
+  und mehrere Clients nur auf `127.0.0.1` und prüft Beitreten, Bewegung, Abbau, Beutel, Korrektur und Wiederbeitritt
 
 Spielstände liegen standardmäßig unter `%APPDATA%\ModularSandbox\Saves`.
 
@@ -109,6 +115,9 @@ src/World/ResourceField.cs   Bäume/Felsen als Rohstoff-Knoten, Mausstrahl-Treff
 src/World/SelectionHighlight.cs Umriss und Bodenring für Hover und Ziel
 src/World/CanopyFade.cs      Kronen um die Figur ausblenden
 src/World/HarvestEffects.cs  Wackeln, Späne, fallender Baum, zerbröselnder Fels, schwebende Texte
+src/World/RemotePlayer*.cs   Andere Spieler: Figur in Spielerfarbe, Namensschild, Interpolation (RemoteMotion.cs)
+src/Net/                     Mehrspieler: Vertrag (NetContracts.cs), Regeln (GameAuthority.cs), Client-Spiegel,
+                             Protokoll (NetProtocol.cs); Transport/ mit ENet-Server und -Client
 src/Game/                    Reines C#: Gegenstände, Inventar, Rohstoffe, Weltänderungen, Beutel (mit Tests)
 src/UI/                      Menüs, Optionen, Update-Dialog, Ladebildschirm, HUD, Inventar (im Code gebaut)
 data/                        items.json, resources.json, balancing.json (K50)

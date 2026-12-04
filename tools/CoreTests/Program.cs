@@ -34,6 +34,9 @@ public static class Program
         ResourceTests.Register(Add);
         WorldChangesTests.Register(Add);
         PileTests.Register(Add);
+        NetTests.Register(Add);
+        AuthorityTests.Register(Add);
+        RemoteMotionTests.Register(Add);
 
         int passed = 0, failed = 0;
         foreach (var (name, body) in Tests)

@@ -1,0 +1,107 @@
+# Multiplayer – Design (Version 0.5, Roadmap-Stufen 12–16)
+
+Ziel: Ab jetzt wird jede Funktion von Anfang an im Mehrspieler mitgetestet. Einzelspieler ist
+technisch dasselbe wie ein Host ohne Mitspieler.
+
+## Begriffe
+
+| Begriff | Bedeutung |
+|---|---|
+| Authority | Der Prozess, dem die Welt gehört: Einzelspieler, Host oder dedizierter Server. Nur er ändert Rohstoffe, Beutel und Inventare (`GameAuthority`). |
+| Client | Ein Spieler, der einer fremden Welt beitritt. Er spiegelt den Zustand (`ClientMirror`) und schickt Befehle. |
+| Host | Ein Spieler, dessen eigene Welt per „Für Mitspieler öffnen“ im Netz erreichbar ist. Spielt selbst mit (NetId 1). |
+| Dedizierter Server | `--headless -- --server --world=<Name> [--port=7777]`: Authority ohne Bild und ohne eigenen Spieler. |
+| NetId | Sitzungs-Id einer Verbindung (Godot-Peer-Id). 1 = Server/Host. |
+| PlayerId | Dauerhafte Id aus den Einstellungen (GUID). Benennt die Spielerdatei `players/<PlayerId>.json` auf dem Server. |
+
+## Architektur
+
+```
+             Einzelspieler / Host                               Client
+ ┌─────────────────────────────────────────┐        ┌──────────────────────────────┐
+ │ PlayerCharacter ─ IGameActions.Send ──┐ │        │ PlayerCharacter ─ Send ─┐    │
+ │ InventoryWindow ─┘                    ▼ │        │ InventoryWindow ─┘      ▼    │
+ │                   LocalActions ─► GameAuthority  │                  ClientMirror │
+ │                        ▲           │  (Regeln)   │                    │     ▲    │
+ │       EventReceived ───┘           ▼             │   GameCommand ─────┘     │    │
+ │                       IEventSink (LocalSink      │   (zuverlässig)          │    │
+ │                       oder NetServer) ──────────────► GameEvent ───────────┘    │
+ │ MoveState ◄─────────── NetServer ◄────────────────── MoveState (20/s, unzuverl.) │
+ └─────────────────────────────────────────┘        └──────────────────────────────┘
+```
+
+* **Vertrag:** `src/Net/NetContracts.cs` (Befehle, Ereignisse, MoveState, Schnittstellen).
+  `src/Net/*.cs` ist frei von Godot-Typen und wird in `tools/CoreTests` mitkompiliert.
+  Godot-abhängiger Netzcode liegt in `src/Net/Transport/`.
+* **Befehle** (`GameCommand`): Schlag auf Knoten, Beutel nehmen, Slot ablegen, Inventar
+  verschieben/teilen/sortieren. Die Authority prüft jeden Befehl (Reichweite zur zuletzt
+  bekannten Position, Werkzeug im Inventar, Schlagrate, Platz).
+* **Ereignisse** (`GameEvent`): Knoten geändert (an alle, mit Effekt Schlag/Fällen/Zerbröseln),
+  Beutel neu/geändert/weg (an alle), Inventar, Gewinn, Hinweis, Arbeit beendet (nur an den
+  betroffenen Spieler).
+* **Bewegung:** Jeder Client bewegt seine Figur selbst (sofort, ohne Verzögerung) und schickt
+  `MoveState` 20-mal pro Sekunde. Der Server prüft Plausibilität (Geschwindigkeit, Weltgrenze)
+  und schickt sonst eine Korrektur. Andere Figuren werden mit ca. 100 ms Puffer interpoliert.
+* **Effekte:** Schläge, Fällen, Zerbröseln und Schwebetexte entstehen aus den Ereignissen –
+  beim Einzelspieler sofort (synchron), beim Client nach einer Paketlaufzeit.
+* **Zeit:** `WorldChanges.Now` (Spielzeit der Welt) kommt vom Server (Welcome und laufend),
+  damit Nachwachsen auf allen Rechnern gleich gerechnet wird.
+
+## Protokoll
+
+ENet (`ENetMultiplayerPeer`) mit `SceneMultiplayer.SendBytes`, Nachrichten als JSON (UTF-8).
+Kanal 0 zuverlässig geordnet (Handshake, Befehle, Ereignisse), Kanal 1 unzuverlässig
+(Bewegung). Ablauf:
+
+1. Client → `Hello(ProtocolVersion, GameVersion, PlayerId, Name)`
+2. Server → `Welcome(NetId, Welt: Name/Seed/Größe, WorldSnapshot, eigener PlayerState mit
+   Position und Inventar, Spielerliste)` oder `Reject(Grund)` (Version, voll, Name doppelt …)
+3. Danach: `PlayerJoined/PlayerLeft`, `Moves` (Sammelpaket mit Serverzeit), `Correction`,
+   `Command`, `Event`, `Ping/Pong`.
+
+## Speichern
+
+* Einzelspieler und eigener Spieler des Hosts: wie bisher `players/local.json`.
+* Mitspieler: `players/<PlayerId>.json` im Spielstand des Hosts/Servers (Position, Blick,
+  Inventar). Beim Wiederkommen steht man dort, wo man gegangen ist, mit seinem Inventar.
+* Clients speichern nichts von der fremden Welt.
+
+## Bedienung
+
+* Hauptmenü → **Mehrspieler**: Spielername und Serverliste (hinzufügen, bearbeiten/umbenennen,
+  entfernen, „Direkt verbinden“). Adressen als `host`, `host:port` oder `[ipv6]:port`.
+* Pausemenü → **Für Mitspieler öffnen** (Port aus den Einstellungen, Standard 7777).
+  Als Client: **Verbindung trennen** statt Speichern.
+* **Tab** (halten): Spielerliste mit Ping. Namen schweben über den anderen Figuren.
+* Meldet sich jemand mit derselben PlayerId erneut an (z. B. nach einem Absturz), ersetzt die neue
+  Verbindung die alte.
+* Beim ersten „Für Mitspieler öffnen“ fragt Windows nach der Firewall-Freigabe; für Spieler außerhalb
+  des Heimnetzes muss der Port (UDP, Standard 7777) im Router weitergeleitet werden.
+
+## Kommandozeile (nach `--`)
+
+| Schalter | Wirkung |
+|---|---|
+| `--server` | Dedizierter Server (mit Godot `--headless`). Dazu `--world=<Name>`, `--seed=`, `--size=`, `--port=`, `--bind=<IP>`, `--max-players=`, `--stop-file=<Datei>` (beendet und speichert, sobald die Datei existiert), `--quit-after=<s>` |
+| `--join=host:port` | Tritt beim Start direkt bei; `--name=`, `--player-id=` |
+| `--host=<port>` | Startet bzw. lädt eine Welt und öffnet sie (mit `--bind=127.0.0.1` nur lokal) |
+| `--mp-test=<Rolle>` | Testablauf für `tools/mp_test.ps1` (a, b, host, walk, rejoin, reject), Dauer `--mp-time=` |
+
+## Test
+
+* `tools/CoreTests`: Protokoll-Rundreisen und Regeln der Authority ohne Godot.
+* `tools/mp_test.ps1 [-Strict] [-Windowed] [-SkipHost] [-RunDir <Ordner>]`: startet einen
+  dedizierten Server (nur `127.0.0.1`, freie UDP-Ports, keine Firewall-Abfrage) und Clients ohne
+  Fenster mit Testablauf; prüft Beitreten, abgelehnten doppelten Namen, Bewegung und Figuren in
+  beide Richtungen, Korrektur eines unerlaubten Sprungs, Baum fällt bei beiden, Beutel erscheint und
+  verschwindet bei beiden, Wiederbeitritt mit gleicher Position und gleichem Inventar, sauberes
+  Beenden; danach dasselbe mit einem Host (`--host`) und einem Gast. Exit-Code 0 = alles bestanden.
+
+## Aufteilung der Arbeit (0.5.0)
+
+| Teil | Dateien |
+|---|---|
+| A – Netz, Server, Ablauf | `src/Net/NetProtocol.cs`, `src/Net/Transport/*`, `src/Main.cs`, `src/Core/SaveSystem.cs`, `src/Core/SaveData.cs`, `src/Core/CmdArgs.cs`, `tools/mp_test.ps1`, `tools/CoreTests/NetTests.cs` |
+| B – Oberfläche | `src/UI/MainMenu.cs`, `MultiplayerDialog.cs`, `ConnectionOverlay.cs`, `PlayerList.cs`, `PauseMenu.cs`, `Hud.cs`, `OptionsMenu.cs`, `UiTheme.cs`, `src/Core/GameSettings.cs`, `src/Core/InputSetup.cs` |
+| C – Andere Spieler | `src/World/RemotePlayerSet.cs`, `src/World/Remote*.cs`, `src/World/PlayerCharacter.cs`, `src/World/WorldView.cs`, `src/World/CharacterModel.cs` |
+| D – Regeln | `src/Net/GameAuthority.cs`, `LocalActions.cs`, `ClientMirror.cs`, `src/World/NodeLookup.cs`, `WorldSession.cs`, `PlayerGathering.cs`, `HarvestEffects.cs`, `ItemPileView.cs`, `SelectionHighlight.cs`, `src/Game/*`, `src/UI/InventoryWindow.cs`, `tools/CoreTests/AuthorityTests.cs` (+ bestehende Tests bei API-Änderungen) |

@@ -1,0 +1,350 @@
+<#
+.SYNOPSIS
+  Automated multiplayer test (docs/MULTIPLAYER.md, "Test").
+
+.DESCRIPTION
+  Scenario 1 (dedicated server): starts "--server" bound to 127.0.0.1 on a free UDP port (never on
+  all interfaces, so Windows shows no firewall prompt) with temporary saves and settings, then
+  headless clients with scripted roles (Main.MpTest):
+    Anna (role a)   walks, fells the nearest tree, drops a stack
+    Ben  (role b)   walks, tries a 120 m teleport (the server must correct it), picks up the pile
+    "Anna" again    must be rejected (name taken)
+    Ben  (rejoin)   joins again and must stand where he left, with the same inventory
+  Scenario 2 (host): a game opens its world with --host (127.0.0.1) and Dora joins it.
+
+  Checks that only depend on the network layer decide the exit code (0 = all passed). Checks that
+  need the rules of GameAuthority (tree felled for both, pile appears/disappears for both) are
+  listed separately under "needs rules" and do not change the exit code unless -Strict is given.
+
+.PARAMETER Godot     Godot 4.7.2 .NET console executable.
+.PARAMETER RunDir    Folder for logs, saves and settings (default: a new folder in %TEMP%).
+.PARAMETER Windowed  Run the clients with a window instead of --headless.
+.PARAMETER SkipHost  Only scenario 1.
+.PARAMETER Strict    The "needs rules" checks also decide the exit code.
+
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File tools\mp_test.ps1
+#>
+param(
+    [string]$Godot = "$env:LOCALAPPDATA\Programs\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe",
+    [string]$RunDir = "",
+    [switch]$Windowed,
+    [switch]$SkipHost,
+    [switch]$Strict
+)
+
+$ErrorActionPreference = 'Stop'
+$Project = Split-Path -Parent $PSScriptRoot
+if (-not (Test-Path $Godot)) { throw "Godot not found: $Godot" }
+if (-not $RunDir) { $RunDir = Join-Path ([IO.Path]::GetTempPath()) ('ms_mptest_' + (Get-Date -Format 'yyyyMMdd_HHmmss')) }
+New-Item -ItemType Directory -Force $RunDir | Out-Null
+$RunDir = (Resolve-Path $RunDir).Path
+Write-Host "run folder: $RunDir"
+
+$script:Results = New-Object System.Collections.Generic.List[object]
+$script:Procs = @{}
+$Inv = [Globalization.CultureInfo]::InvariantCulture
+
+# ---------------------------------------------------------------- helpers
+
+function Get-FreeUdpPort {
+    $u = New-Object Net.Sockets.UdpClient (New-Object Net.IPEndPoint ([Net.IPAddress]::Loopback, 0))
+    $port = $u.Client.LocalEndPoint.Port
+    $u.Close()
+    return $port
+}
+
+function Write-Settings([string]$name, [string]$playerName, [string]$playerId) {
+    $path = Join-Path $RunDir "$name.settings.json"
+    $json = '{ "playerName": "' + $playerName + '", "playerId": "' + $playerId + '", "limitFps": true, "fpsLimit": 30, "vSyncMode": 0, ' +
+            '"masterVolume": 0, "musicVolume": 0, "autosaveMinutes": 5, "detailRange": 0, "shadows": false }'
+    [IO.File]::WriteAllText($path, $json)
+    return $path
+}
+
+function Quote([string]$a) { if ($a -match '\s') { return '"' + $a + '"' } return $a }
+
+function Start-Game([string]$name, [string[]]$gameArgs, [switch]$Server) {
+    $all = @()
+    if ($Server -or -not $Windowed) { $all += '--headless' }
+    $all += @('--path', $Project, '--') + $gameArgs
+    $out = Join-Path $RunDir "$name.out"
+    $err = Join-Path $RunDir "$name.err"
+    $p = Start-Process -FilePath $Godot -ArgumentList (($all | ForEach-Object { Quote $_ }) -join ' ') `
+        -RedirectStandardOutput $out -RedirectStandardError $err -PassThru -NoNewWindow
+    $null = $p.Handle # keeps the exit code readable after the process ended (Windows PowerShell)
+    $script:Procs[$name] = $p
+    Write-Host ("{0:HH:mm:ss} started {1} (pid {2})" -f (Get-Date), $name, $p.Id)
+    return $p
+}
+
+function Read-Log([string]$name) {
+    $path = Join-Path $RunDir "$name.out"
+    if (-not (Test-Path $path)) { return @() }
+    # The file is still being written: open it shared.
+    $fs = [IO.File]::Open($path, 'Open', 'Read', 'ReadWrite')
+    try {
+        $sr = New-Object IO.StreamReader($fs, [Text.Encoding]::UTF8)
+        $text = $sr.ReadToEnd()
+    } finally { $fs.Close() }
+    return $text -split "`r?`n"
+}
+
+function Wait-Line([string]$name, [string]$pattern, [int]$seconds) {
+    $end = (Get-Date).AddSeconds($seconds)
+    while ((Get-Date) -lt $end) {
+        $hit = Read-Log $name | Where-Object { $_ -match $pattern } | Select-Object -First 1
+        if ($hit) { return $hit }
+        $p = $script:Procs[$name]
+        if ($p -and $p.HasExited) { return $null }
+        Start-Sleep -Milliseconds 500
+    }
+    return $null
+}
+
+function Wait-Exit([string]$name, [int]$seconds) {
+    $p = $script:Procs[$name]
+    if (-not $p.WaitForExit($seconds * 1000)) {
+        Write-Host "$name did not finish within $seconds s, stopping it"
+        Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+        return $false
+    }
+    Write-Host ("{0:HH:mm:ss} {1} finished (exit {2})" -f (Get-Date), $name, $p.ExitCode)
+    return $true
+}
+
+function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
+    $script:Results.Add([pscustomobject]@{ Group = $group; Name = $name; Ok = $ok; Detail = $detail })
+}
+
+function Get-Samples([string]$name, [string]$kind) {
+    $list = New-Object System.Collections.Generic.List[object]
+    foreach ($line in Read-Log $name) {
+        if ($kind -eq 'self' -and $line -match '^\[mp\] self t=(\d+) x=(\S+) z=(\S+)') {
+            $list.Add([pscustomobject]@{ T = [long]$Matches[1]; X = [double]::Parse($Matches[2], $Inv); Z = [double]::Parse($Matches[3], $Inv); Name = '' })
+        } elseif ($kind -eq 'seen' -and $line -match '^\[mp\] seen t=(\d+) id=(\d+) x=(\S+) z=(\S+) n=(\d+) name=(.+)$') {
+            $list.Add([pscustomobject]@{ T = [long]$Matches[1]; X = [double]::Parse($Matches[3], $Inv); Z = [double]::Parse($Matches[4], $Inv); Name = $Matches[6].Trim() })
+        } elseif ($kind -eq 'figure' -and $line -match '^\[mp\] figure t=(\d+) id=(\d+) x=(\S+) z=(\S+) visible=True name=(.+)$') {
+            $list.Add([pscustomobject]@{ T = [long]$Matches[1]; X = [double]::Parse($Matches[3], $Inv); Z = [double]::Parse($Matches[4], $Inv); Name = $Matches[5].Trim() })
+        }
+    }
+    return $list
+}
+
+# Did $viewer see $mover where $mover really was? Compares the viewer's last received state ('seen')
+# or the drawn figure ('figure', WorldView.Remotes) with the mover's own position at the same
+# wall-clock time (both log 4 times a second).
+function Test-Seen([string]$group, [string]$viewer, [string]$mover, [string]$moverName, [string]$kind = 'seen') {
+    $what = if ($kind -eq 'figure') { "$viewer shows the figure of $moverName where it is" } else { "$viewer receives where $moverName moves" }
+    $seen = @(Get-Samples $viewer $kind | Where-Object { $_.Name -eq $moverName })
+    $self = @(Get-Samples $mover 'self')
+    if ($seen.Count -lt 8 -or $self.Count -lt 8) {
+        Add-Result $group $what $false "too few samples ($kind $($seen.Count), self $($self.Count))"
+        return
+    }
+    $xs = $seen | ForEach-Object { $_.X }; $zs = $seen | ForEach-Object { $_.Z }
+    $range = [Math]::Max((($xs | Measure-Object -Maximum).Maximum - ($xs | Measure-Object -Minimum).Minimum),
+                         (($zs | Measure-Object -Maximum).Maximum - ($zs | Measure-Object -Minimum).Minimum))
+    $matched = 0; $close = 0; $worst = 0.0
+    $j = 0
+    foreach ($s in $seen) {
+        while ($j -lt $self.Count - 1 -and [Math]::Abs($self[$j + 1].T - $s.T) -le [Math]::Abs($self[$j].T - $s.T)) { $j++ }
+        $o = $self[$j]
+        if ([Math]::Abs($o.T - $s.T) -gt 200) { continue }
+        $matched++
+        $d = [Math]::Sqrt(($o.X - $s.X) * ($o.X - $s.X) + ($o.Z - $s.Z) * ($o.Z - $s.Z))
+        if ($d -le 2.5) { $close++ }
+        if ($d -gt $worst) { $worst = $d }
+    }
+    $share = if ($matched -gt 0) { $close / $matched } else { 0 }
+    $ok = ($matched -ge 8) -and ($share -ge 0.8) -and ($range -ge 5)
+    Add-Result $group $what $ok ("{0} samples, {1:P0} within 2.5 m of the real position (worst {2:0.0} m), moved {3:0.0} m" -f $matched, $share, $worst, $range)
+}
+
+function Get-Line([string]$name, [string]$pattern) { return (Read-Log $name | Where-Object { $_ -match $pattern } | Select-Object -Last 1) }
+function Get-FirstLine([string]$name, [string]$pattern) { return (Read-Log $name | Where-Object { $_ -match $pattern } | Select-Object -First 1) }
+
+function Test-Errors([string]$group, [string[]]$names) {
+    $bad = @()
+    foreach ($n in $names) {
+        $path = Join-Path $RunDir "$n.err"
+        if (-not (Test-Path $path)) { continue }
+        $lines = Get-Content -Encoding UTF8 $path | Where-Object { $_ -match '^(ERROR|SCRIPT ERROR|USER ERROR)' }
+        # Known noise of headless runs: keyboard labels are not available without a display server.
+        $lines = $lines | Where-Object { $_ -notmatch 'Not supported by this display server' }
+        foreach ($l in $lines) { $bad += "${n}: $l" }
+        $leak = Get-Content -Encoding UTF8 $path | Where-Object { $_ -match 'leaked|ObjectDB instances' }
+        foreach ($l in $leak) { $bad += "${n}: $l" }
+    }
+    $detail = if ($bad.Count -eq 0) { 'none' } else { ($bad | Select-Object -Unique -First 6) -join ' | ' }
+    Add-Result $group 'no errors in the logs' ($bad.Count -eq 0) $detail
+}
+
+# ---------------------------------------------------------------- scenario 1: dedicated server
+
+$port = Get-FreeUdpPort
+$idA = 'a0000000000000000000000000000001'
+$idB = 'b0000000000000000000000000000002'
+$idC = 'c0000000000000000000000000000003'
+$setA = Write-Settings 'anna' 'Anna' $idA
+$setB = Write-Settings 'ben' 'Ben' $idB
+$setC = Write-Settings 'anna2' 'Anna' $idC
+$setS = Write-Settings 'server' 'Server' 'f0000000000000000000000000000000'
+$serverSaves = Join-Path $RunDir 'server_saves'
+$stopFile = Join-Path $RunDir 'stop.txt'
+$join = "127.0.0.1:$port"
+$G = 'server'
+
+Start-Game 'server' @('--server', '--world=MpTest', '--seed=1', '--size=10000', "--port=$port", '--bind=127.0.0.1',
+    "--saves=$serverSaves", "--settings=$setS", "--stop-file=$stopFile", '--quit-after=900') -Server | Out-Null
+$ready = Wait-Line 'server' '^\[server\] ready' 60
+Add-Result $G 'dedicated server starts on 127.0.0.1' ([bool]$ready -and [bool](Get-Line 'server' "listening on 127\.0\.0\.1:$port")) "$ready"
+
+if ($ready) {
+    Start-Game 'anna' @("--join=$join", '--name=Anna', '--mp-test=a', '--mp-time=120', "--saves=$RunDir\anna_saves", "--settings=$setA") | Out-Null
+    $aJoined = Wait-Line 'anna' '^\[mp\] joined as' 120
+    Start-Game 'ben' @("--join=$join", '--name=Ben', '--mp-test=b', '--mp-time=70', "--saves=$RunDir\ben_saves", "--settings=$setB") | Out-Null
+    $bJoined = Wait-Line 'ben' '^\[mp\] joined as' 120
+    Add-Result $G 'Anna connects' ([bool]$aJoined) "$aJoined"
+    Add-Result $G 'Ben connects' ([bool]$bJoined) "$bJoined"
+
+    if ($aJoined) {
+        Start-Game 'anna2' @("--join=$join", '--name=Anna', '--mp-test=reject', '--mp-time=10', "--saves=$RunDir\anna2_saves", "--settings=$setC") | Out-Null
+        Wait-Exit 'anna2' 120 | Out-Null
+        $rej = Get-Line 'anna2' '^\[mp\] join failed'
+        Add-Result $G 'second "Anna" is rejected (name taken)' ([bool]$rej -and $rej -match 'vergeben' -and $script:Procs['anna2'].ExitCode -eq 0) "$rej"
+    }
+
+    if ($bJoined) {
+        Wait-Exit 'ben' 180 | Out-Null
+        Start-Game 'ben_rejoin' @("--join=$join", '--name=Ben', '--mp-test=rejoin', '--mp-time=8', "--saves=$RunDir\ben_saves", "--settings=$setB") | Out-Null
+        Wait-Exit 'ben_rejoin' 150 | Out-Null
+
+        # Crash: Ben's game is killed (no goodbye) and he joins again before the server noticed.
+        Start-Game 'ben_crash' @("--join=$join", '--name=Ben', '--mp-test=rejoin', '--mp-time=60', "--saves=$RunDir\ben_saves", "--settings=$setB") | Out-Null
+        $crashJoined = Wait-Line 'ben_crash' '^\[mp\] joined as' 120
+        Start-Sleep -Seconds 2
+        Stop-Process -Id $script:Procs['ben_crash'].Id -Force -ErrorAction SilentlyContinue
+        Start-Game 'ben_again' @("--join=$join", '--name=Ben', '--mp-test=rejoin', '--mp-time=6', "--saves=$RunDir\ben_saves", "--settings=$setB") | Out-Null
+        Wait-Exit 'ben_again' 150 | Out-Null
+        $replaced = Get-Line 'server' "^\[server\] 'Ben' #\d+ is replaced by a new connection"
+        $againJoined = Get-Line 'ben_again' '^\[mp\] joined as'
+        Add-Result $G 'rejoin after a crash replaces the stale connection' ([bool]$crashJoined -and [bool]$replaced -and [bool]$againJoined) "$replaced | $againJoined"
+    }
+    if ($aJoined) { Wait-Exit 'anna' 240 | Out-Null }
+}
+[IO.File]::WriteAllText($stopFile, 'stop')
+Wait-Exit 'server' 60 | Out-Null
+
+if ($ready) {
+    $players = Get-Line 'anna' '^\[mp\] players'
+    $joins = @(Read-Log 'server' | Where-Object { $_ -match "^\[server\] '(.+)' #\d+ joined \(id \S+, colour (\d+)" } | ForEach-Object {
+        if ($_ -match "^\[server\] '(.+)' #\d+ joined \(id \S+, colour (\d+)") { [pscustomobject]@{ Name = $Matches[1]; Colour = [int]$Matches[2] } } } | Select-Object -First 2)
+    $uniqueNames = ($joins | Select-Object -ExpandProperty Name -Unique).Count -eq 2
+    $uniqueColours = ($joins | Select-Object -ExpandProperty Colour -Unique).Count -eq 2
+    Add-Result $G 'names and colours are unique' ($joins.Count -eq 2 -and $uniqueNames -and $uniqueColours -and $players -match 'Ben' -and $players -match 'Anna') "$players"
+
+    Test-Seen $G 'anna' 'ben' 'Ben'
+    Test-Seen $G 'ben' 'anna' 'Anna'
+    Test-Seen $G 'anna' 'ben' 'Ben' 'figure'
+    Test-Seen $G 'ben' 'anna' 'Anna' 'figure'
+
+    $tp = Get-Line 'ben' '^\[mp\] teleport test'
+    $tpOk = $false
+    if ($tp -match 'corrected=True, back (\S+) m') { $tpOk = [double]::Parse($Matches[1], $Inv) -lt 3.0 }
+    Add-Result $G 'implausible jump is corrected by the server' ($tpOk -and [bool](Get-Line 'server' 'implausible move')) "$tp"
+
+    $left = Get-FirstLine 'anna' "^\[net\] 'Ben' #\d+ left"
+    Add-Result $G 'leaving is announced to the others (quit)' ($left -match '\(quit\)') "$left"
+
+    $final = Get-Line 'ben' '^\[mp\] final self'
+    $again = Get-Line 'ben_rejoin' '^\[mp\] joined as'
+    $rejoinOk = $false; $detail = "before: $final | after: $again"
+    if ($final -match 'x=(\S+) z=(\S+) inv=(.*)$') {
+        $fx = [double]::Parse($Matches[1], $Inv); $fz = [double]::Parse($Matches[2], $Inv); $finv = $Matches[3]
+        if ($again -match 'x=(\S+) z=(\S+) name=.* inv=(.*)$') {
+            $ax = [double]::Parse($Matches[1], $Inv); $az = [double]::Parse($Matches[2], $Inv); $ainv = $Matches[3]
+            $d = [Math]::Sqrt(($ax - $fx) * ($ax - $fx) + ($az - $fz) * ($az - $fz))
+            $rejoinOk = ($d -lt 1.0) -and ($ainv -eq $finv)
+            $detail = ("{0:0.00} m from where Ben left; inventory before '{1}' after '{2}'" -f $d, $finv, $ainv)
+        }
+    }
+    $fromFile = Read-Log 'server' | Where-Object { $_ -match "^\[server\] 'Ben' .* from player file" }
+    Add-Result $G 'rejoin restores position and inventory' ($rejoinOk -and [bool]$fromFile) $detail
+
+    $world = Get-ChildItem $serverSaves -Directory -Filter 'World_*' | Select-Object -First 1
+    $filesOk = $false
+    if ($world) { $filesOk = (Test-Path (Join-Path $world.FullName "players\$idA.json")) -and (Test-Path (Join-Path $world.FullName "players\$idB.json")) }
+    Add-Result $G 'guest player files players/<PlayerId>.json written' $filesOk "$($world.FullName)\players"
+
+    $stopped = Get-Line 'server' '^\[server\] saved world .*\(shutdown\)'
+    Add-Result $G 'server stops cleanly on the stop file and saves' ([bool]$stopped -and $script:Procs['server'].ExitCode -eq 0) "$stopped"
+    Test-Errors $G @('server', 'anna', 'ben', 'anna2', 'ben_rejoin', 'ben_again')
+
+    # ---- needs rules (GameAuthority)
+    $R = 'needs rules'
+    $target = Get-Line 'anna' '^\[mp\] gather target (\S+)'
+    if ($target -match 'gather target (\S+)') {
+        $id = [regex]::Escape($Matches[1])
+        $aDep = Get-Line 'anna' "^\[mp\] node $id depleted=True"
+        $bDep = Get-Line 'ben' "^\[mp\] node $id depleted=True"
+        Add-Result $R 'tree felled by Anna is gone for Anna and Ben' ([bool]$aDep -and [bool]$bDep) "$target | Anna: $aDep | Ben: $bDep"
+    } else { Add-Result $R 'tree felled by Anna is gone for Anna and Ben' $false 'Anna found no tree' }
+    $pick = Get-Line 'ben' '^\[mp\] pickup target #(\d+)'
+    if ($pick -match 'pickup target #(\d+)') {
+        $pileId = $Matches[1]
+        $all = @(Get-Line 'anna' "^\[mp\] pile\+ #$pileId "), @(Get-Line 'ben' "^\[mp\] pile\+ #$pileId "), @(Get-Line 'anna' "^\[mp\] pile- #$pileId$"), @(Get-Line 'ben' "^\[mp\] pile- #$pileId$")
+        $ok = ($all | Where-Object { $_ }).Count -eq 4
+        Add-Result $R 'pile dropped by Anna appears and disappears for both' $ok ("pile #$pileId; " + (Get-Line 'ben' '^\[mp\] pickup done'))
+    } else { Add-Result $R 'pile dropped by Anna appears and disappears for both' $false ((Get-Line 'anna' '^\[mp\] drop') + ' | ' + (Get-Line 'ben' '^\[mp\] pickup')) }
+}
+
+# ---------------------------------------------------------------- scenario 2: host ("Fuer Mitspieler oeffnen")
+
+if (-not $SkipHost) {
+    $H = 'host'
+    $port2 = Get-FreeUdpPort
+    $idH = 'e0000000000000000000000000000005'
+    $idD = 'd0000000000000000000000000000004'
+    $setH = Write-Settings 'hanna' 'Hanna' $idH
+    $setD = Write-Settings 'dora' 'Dora' $idD
+    $hostSaves = Join-Path $RunDir 'host_saves'
+    Start-Game 'hanna' @("--host=$port2", '--bind=127.0.0.1', '--world=HostTest', '--seed=777', '--mp-test=host', '--mp-time=50',
+        "--saves=$hostSaves", "--settings=$setH") | Out-Null
+    $open = Wait-Line 'hanna' '^\[mp\] host open' 120
+    Add-Result $H 'host opens its world on 127.0.0.1' ($open -match ': True') "$open"
+    if ($open -match ': True') {
+        Start-Game 'dora' @("--join=127.0.0.1:$port2", '--name=Dora', '--mp-test=walk', '--mp-time=32', "--saves=$RunDir\dora_saves", "--settings=$setD") | Out-Null
+        $dJoined = Wait-Line 'dora' '^\[mp\] joined as' 120
+        Add-Result $H 'Dora joins the host' ([bool]$dJoined) "$dJoined"
+        Wait-Exit 'dora' 150 | Out-Null
+    }
+    Wait-Exit 'hanna' 180 | Out-Null
+    if ($open -match ': True') {
+        $welcome = Get-Line 'dora' '^\[net\] welcome'
+        Add-Result $H 'host keeps colour 0, guest gets another' ($welcome -match 'colour [1-7] ' -and (Get-Line 'dora' '^\[mp\] players') -match 'Hanna#1/c0') "$welcome"
+        Test-Seen $H 'hanna' 'dora' 'Dora'
+        Test-Seen $H 'dora' 'hanna' 'Hanna'
+        Test-Seen $H 'hanna' 'dora' 'Dora' 'figure'
+        Test-Seen $H 'dora' 'hanna' 'Hanna' 'figure'
+        $w = Get-ChildItem $hostSaves -Directory -Filter 'World_*' | Select-Object -First 1
+        $ok = $w -and (Test-Path (Join-Path $w.FullName "players\$idD.json")) -and (Test-Path (Join-Path $w.FullName 'players\local.json'))
+        Add-Result $H "host saves the guest's file next to its own" ([bool]$ok) "$($w.FullName)\players"
+        Test-Errors $H @('hanna', 'dora')
+    }
+}
+
+# ---------------------------------------------------------------- report
+
+foreach ($p in $script:Procs.Values) { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } }
+Write-Host ''
+$failed = 0; $rulesFailed = 0
+foreach ($r in $script:Results) {
+    $tag = if ($r.Ok) { 'PASS' } else { 'FAIL' }
+    Write-Host ("{0} [{1}] {2}: {3}" -f $tag, $r.Group, $r.Name, $r.Detail)
+    if (-not $r.Ok) { if ($r.Group -eq 'needs rules') { $rulesFailed++ } else { $failed++ } }
+}
+Write-Host ''
+Write-Host ("{0} checks, {1} failed; needs-rules checks failed: {2}. Logs: {3}" -f $script:Results.Count, ($failed + $rulesFailed), $rulesFailed, $RunDir)
+if ($failed -gt 0 -or ($Strict -and $rulesFailed -gt 0)) { exit 1 }
+exit 0

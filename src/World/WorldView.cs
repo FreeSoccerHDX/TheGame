@@ -28,6 +28,8 @@ public partial class WorldView : Node3D
     public HarvestEffects Effects { get; private set; }
     public ItemPileView Piles { get; private set; }
     public SelectionHighlight Highlight { get; private set; }
+    /// <summary>Other players' figures; null without a session.</summary>
+    public RemotePlayerSet Remotes { get; private set; }
 
     PlayerState _start;
     bool _withPlayer;
@@ -67,6 +69,9 @@ public partial class WorldView : Node3D
             Highlight = new SelectionHighlight { Name = "Highlight" };
             Highlight.Init(this);
             AddChild(Highlight);
+            Remotes = new RemotePlayerSet { Name = "Remotes" };
+            Remotes.Init(this);
+            AddChild(Remotes);
         }
 
         _water = new MeshInstance3D
@@ -157,6 +162,7 @@ public partial class WorldView : Node3D
         OriginZ += sz;
         Rig.ShiftOrigin(new Vector3(-sx, 0f, -sz));
         Player?.OnOriginChanged();
+        Remotes?.OnOriginChanged();
         Terrain.OnOriginChanged();
     }
 

@@ -17,7 +17,7 @@ public sealed record InputActionInfo(string Name, string Label, string Group, st
 /// </summary>
 public static class InputSetup
 {
-    public const string GroupMove = "Bewegung", GroupActions = "Aktionen", GroupCamera = "Kamera";
+    public const string GroupMove = "Bewegung", GroupActions = "Aktionen", GroupCamera = "Kamera", GroupMultiplayer = "Mehrspieler";
 
     /// <summary>All rebindable actions in menu order.</summary>
     public static readonly IReadOnlyList<InputActionInfo> Actions = new InputActionInfo[]
@@ -36,6 +36,8 @@ public static class InputSetup
         new("cam_rot_right", "Kamera rechts drehen", GroupCamera, Array.Empty<string>()),
         new("cam_tilt_up", "Kamera steiler", GroupCamera, new[] { "key:R" }),
         new("cam_tilt_down", "Kamera flacher", GroupCamera, new[] { "key:F" }),
+        // Held: the player list with pings (only in multiplayer, see Hud).
+        new("show_players", "Spielerliste (halten)", GroupMultiplayer, new[] { "key:Tab" }),
     };
 
     /// <summary>Bindings per action shown in the options (primary and one alternative).</summary>
@@ -187,19 +189,28 @@ public static class InputSetup
         if (KeyNames.TryGetValue(key, out var german)) return german;
         // Letters, digits and punctuation: show the label of the player's keyboard layout.
         Key label = key;
-        try
+        if (HasKeyboardLayout)
         {
-            Key l = DisplayServer.KeyboardGetLabelFromPhysical(key);
-            if (l != Key.None && l != Key.Unknown) label = l;
-        }
-        catch (Exception)
-        {
-            // Headless or a display server without layout support: keep the physical name.
+            try
+            {
+                Key l = DisplayServer.KeyboardGetLabelFromPhysical(key);
+                if (l != Key.None && l != Key.Unknown) label = l;
+            }
+            catch (Exception)
+            {
+                // A display server without layout support: keep the physical name.
+            }
         }
         string text = OS.GetKeycodeString(label);
         if (string.IsNullOrEmpty(text)) text = OS.GetKeycodeString(key);
         return text.Length == 1 ? text.ToUpperInvariant() : text;
     }
+
+    /// <summary>
+    /// False on the headless display server (dedicated server, automated clients): it has no
+    /// keyboard layout and logs an error for every layout query.
+    /// </summary>
+    static bool HasKeyboardLayout => DisplayServer.GetName() != "headless";
 
     /// <summary>
     /// Binding code for a key or mouse button typed by the player: a key name ("V", "Shift",
@@ -224,7 +235,7 @@ public static class InputSetup
             // Letters and digits: the typed label of the player's layout (Z on QWERTZ is physical Y).
             try
             {
-                Key physical = DisplayServer.KeyboardGetKeycodeFromPhysical(k);
+                Key physical = HasKeyboardLayout ? DisplayServer.KeyboardGetKeycodeFromPhysical(k) : k;
                 foreach (Key candidate in new[] { k, physical })
                 {
                     string code = "key:" + OS.GetKeycodeString(candidate);

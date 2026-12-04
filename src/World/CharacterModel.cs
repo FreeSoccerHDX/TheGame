@@ -8,7 +8,8 @@ namespace ModularSandbox.World;
 /// Low-poly player figure (about 1.8 m) built from primitives, with procedural idle, walk,
 /// run and swim animation and a one-handed tool swing (axe / pickaxe in the right hand).
 /// Faces -Z; the origin lies between the feet. Every material has the x-ray pass, so the
-/// figure stays visible behind trees and hills.
+/// figure stays visible behind trees and hills. The tunic takes the player colour
+/// (<see cref="SetColorIndex"/>); used for the local player and for other players' figures.
 /// </summary>
 public partial class CharacterModel : Node3D
 {
@@ -43,6 +44,10 @@ public partial class CharacterModel : Node3D
     readonly Dictionary<Color, StandardMaterial3D> _materials = new();
     ShaderMaterial _xray;
     float _phase, _time, _move, _run, _swim;
+
+    // Player colour (Net.PlayerPalette): the tunic and its darker hem are tinted, the rest stays.
+    int _colorIndex;
+    Color? _silhouette;
 
     // Tool in the right hand: _hand is the wrist pivot at the right hand; a tool's handle runs
     // along -Y (continuing the forearm at wrist angle 0) and its edge / pick points to +Z, the
@@ -118,7 +123,53 @@ public partial class CharacterModel : Node3D
         _hand.Name = "RightHand";
         _hand.Rotation = new Vector3(RestWrist, 0f, 0f);
         ApplyTool();
+        ApplyColors();
     }
+
+    // ---------------------------------------------------------------- player colour
+
+    /// <summary>Palette index of the figure (Net.PlayerInfo.ColorIndex); 0 = the single-player red.</summary>
+    public int ColorIndex => _colorIndex;
+
+    /// <summary>Tints tunic and sleeves with a player colour (Net.PlayerPalette); 0 = the single-player look.</summary>
+    public void SetColorIndex(int index)
+    {
+        _colorIndex = ((index % Net.NetConst.ColorCount) + Net.NetConst.ColorCount) % Net.NetConst.ColorCount;
+        ApplyColors(); // before _Ready the colour is applied when the figure is built
+    }
+
+    /// <summary>
+    /// Colour of the silhouette drawn where something hides the figure; null = the default warm
+    /// tone (local player). Other players use their own colour, so they can be told apart behind trees.
+    /// </summary>
+    public void SetSilhouetteColor(Color? color)
+    {
+        _silhouette = color;
+        ApplyColors();
+    }
+
+    /// <summary>Tunic colour of a palette index (index 0 is exactly the single-player tunic).</summary>
+    public static Color TunicColor(int index)
+    {
+        if (index == 0) return Tunic;
+        var (r, g, b) = Net.PlayerPalette.Rgb(index);
+        return new Color(r, g, b);
+    }
+
+    /// <summary>Darker shade of <see cref="TunicColor"/> for the hem (same ratio as the single-player look).</summary>
+    public static Color TunicDarkColor(int index) => index == 0 ? TunicDark : TunicColor(index).Darkened(0.235f);
+
+    void ApplyColors()
+    {
+        if (_xray == null) return;
+        // The tunic materials are shared by all tunic parts of this figure (Material caches by colour key).
+        Material(Tunic).AlbedoColor = TunicColor(_colorIndex);
+        Material(TunicDark).AlbedoColor = TunicDarkColor(_colorIndex);
+        // Nil removes the override: the shader's own default colour applies again.
+        _xray.SetShaderParameter(SilhouetteParam, _silhouette is { } c ? c : new Variant());
+    }
+
+    static readonly StringName SilhouetteParam = "color";
 
     // ---------------------------------------------------------------- tools
 

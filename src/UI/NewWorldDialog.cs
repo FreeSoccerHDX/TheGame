@@ -93,6 +93,20 @@ public partial class NewWorldDialog : Control
         box.AddChild(buttons);
     }
 
+    /// <summary>
+    /// A focused text field swallows Esc (ui_cancel) before Main sees it; while the focus is in
+    /// one of this dialog's fields (or the size spin boxes), Esc goes back here.
+    /// </summary>
+    public override void _Input(InputEvent e)
+    {
+        if (!Visible || !e.IsActionPressed("ui_cancel")) return;
+        if (GetViewport().GuiGetFocusOwner() is LineEdit field && IsAncestorOf(field))
+        {
+            GetViewport().SetInputAsHandled();
+            BackRequested?.Invoke();
+        }
+    }
+
     static void AddRow(GridContainer grid, string label, Control field)
     {
         var l = UiTheme.Label(label, 17, UiTheme.TextDim);

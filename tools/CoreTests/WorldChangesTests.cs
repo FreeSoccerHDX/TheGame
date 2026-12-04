@@ -27,6 +27,7 @@ public static class WorldChangesTests
         add("world: save writes only regions changed since load/save", SaveOnlyDirty);
         add("world: InArea snapshot by grid cell, half-open rectangle", InArea);
         add("world: concurrent reads while the main thread harvests", ConcurrentReads);
+        add("world: All, ApplyState and ReplaceAll mirror stored states (multiplayer)", MirrorStates);
     }
 
     static readonly ResourceId Tree = new(ResourceKind.Tree, 10, -3);
@@ -361,6 +362,58 @@ public static class WorldChangesTests
         Task.WaitAll(readers);
         Assert.Equal(150 * 20, wc.Count, "all nodes stored");
         Assert.True(Interlocked.Read(ref reads) > 0, "readers ran");
+    }
+
+    static void MirrorStates()
+    {
+        var authority = new WorldChanges(5) { Now = 100 };
+        authority.Harvest(Tree, 5, 0f, 2);
+        authority.Now = 130;
+        authority.Harvest(Rock, 4, 1f, 4); // used up
+        var far = new ResourceId(ResourceKind.Tree, 900, 900); // another region
+        authority.Harvest(far, 3, 0f, 1);
+
+        var all = authority.All();
+        Assert.Equal(3, all.Count, "All lists every stored node");
+        Assert.True(all[0].Key == Tree && all[1].Key == far && all[2].Key == Rock, "All ordered by kind, GZ, GX");
+
+        var mirror = new WorldChanges(5) { Now = 130 };
+        var changed = new List<ResourceId>();
+        mirror.Changed += changed.Add;
+        authority.TryGet(Tree, out var treeState);
+        mirror.ApplyState(Tree, treeState);
+        Assert.True(mirror.TryGet(Tree, out var got) && got == treeState, "ApplyState stores the state as given");
+        Assert.Equal(3.0, mirror.UnitsLeft(Tree, 5, 0f), "units follow the applied state");
+        Assert.Equal(1, mirror.Count, "count after apply");
+        Assert.True(changed.SequenceEqual(new[] { Tree }), "ApplyState raises Changed");
+        Assert.True(mirror.HasUnsavedChanges, "applied region is marked changed");
+
+        mirror.ApplyState(Tree, null);
+        Assert.False(mirror.TryGet(Tree, out _), "null removes the stored state");
+        Assert.Equal(0, mirror.Count, "count after remove");
+        Assert.Equal(5.0, mirror.UnitsLeft(Tree, 5, 0f), "removed node is untouched again");
+        Assert.Equal(2, changed.Count, "removal raises Changed");
+        mirror.ApplyState(Rock, null); // unknown: still raises, no harm
+        Assert.Equal(0, mirror.Count, "removing an unknown node changes nothing");
+
+        // Replace: Tree differs (added), Rock added, far added; a stale node goes away.
+        var stale = new ResourceId(ResourceKind.Rock, 1, 1);
+        mirror.ApplyState(stale, new ResourceState(1, 2, NodeStatus.Active, 50));
+        changed.Clear();
+        mirror.ReplaceAll(all);
+        Assert.Equal(3, mirror.Count, "count after replace");
+        Assert.False(mirror.TryGet(stale, out _), "stale node removed");
+        Assert.True(mirror.IsDepleted(Rock), "depleted state taken over");
+        Assert.Equal(4, changed.Count, "Changed for 3 new + 1 removed");
+        Assert.True(changed.Contains(stale) && changed.Contains(Tree) && changed.Contains(Rock) && changed.Contains(far), "Changed ids");
+        Assert.True(mirror.All().SequenceEqual(all), "mirror equals authority");
+
+        changed.Clear();
+        mirror.ReplaceAll(authority.All());
+        Assert.Equal(0, changed.Count, "same states again: no Changed");
+        mirror.ReplaceAll(null);
+        Assert.Equal(0, mirror.Count, "null replaces with nothing");
+        Assert.Equal(3, changed.Count, "Changed for every removed node");
     }
 
     static string Gunzip(string path)

@@ -82,23 +82,40 @@ public static class SaveSystem
         return new SaveInfo { FolderPath = folder, Meta = meta, Config = config };
     }
 
-    public static PlayerState LoadPlayer(SaveInfo save)
+    /// <summary>Finds a save by its world name (case-insensitive); the most recently played one if several match.</summary>
+    public static SaveInfo FindWorld(string name) =>
+        ListWorlds().FirstOrDefault(s => string.Equals(s.Meta.Name?.Trim(), name?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// The local player's file (players/local.json), or with <paramref name="playerId"/> a guest's
+    /// file players/&lt;PlayerId&gt;.json on a host or dedicated server. Null if missing or unreadable.
+    /// </summary>
+    public static PlayerState LoadPlayer(SaveInfo save, string playerId = null)
     {
-        string path = PlayerPath(save);
+        string path = PlayerPath(save, playerId);
         try
         {
             if (File.Exists(path)) return JsonSerializer.Deserialize<PlayerState>(File.ReadAllText(path), Json);
         }
         catch (Exception e)
         {
-            GD.PushWarning($"[save] player file unreadable, using spawn: {e.Message}");
+            GD.PushWarning($"[save] player file {Path.GetFileName(path)} unreadable, using spawn: {e.Message}");
         }
         return null;
+    }
+
+    /// <summary>Writes one player file (atomic). <paramref name="playerId"/> null = players/local.json.</summary>
+    public static void SavePlayer(SaveInfo save, string playerId, PlayerState player)
+    {
+        string path = PlayerPath(save, playerId);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        WriteJsonAtomic(path, player);
     }
 
     /// <summary>
     /// Writes the world state (resource changes per region, item piles), then player state and
     /// updated metadata. <paramref name="addPlaySeconds"/> is added to the play time.
+    /// <paramref name="player"/> null (dedicated server) keeps players/local.json as it is.
     /// </summary>
     public static void Save(SaveInfo save, PlayerState player, double addPlaySeconds, World.WorldSession session = null)
     {
@@ -112,8 +129,7 @@ public static class SaveSystem
         save.Meta.LastPlayedUtc = DateTime.UtcNow;
         save.Meta.PlayTimeSeconds += addPlaySeconds;
         save.Meta.GameVersion = GameVersion();
-        Directory.CreateDirectory(Path.GetDirectoryName(PlayerPath(save))!);
-        WriteJsonAtomic(PlayerPath(save), player);
+        if (player != null) SavePlayer(save, null, player);
         WriteJsonAtomic(Path.Combine(save.FolderPath, "metadata.json"), save.Meta);
     }
 
@@ -144,7 +160,12 @@ public static class SaveSystem
         GD.Print($"[save] deleted {save.FolderPath}");
     }
 
-    static string PlayerPath(SaveInfo save) => Path.Combine(save.FolderPath, "players", "local.json");
+    static string PlayerPath(SaveInfo save, string playerId = null)
+    {
+        if (playerId != null && !Net.NetRules.IsValidPlayerId(playerId))
+            throw new ArgumentException($"invalid player id '{playerId}'", nameof(playerId));
+        return Path.Combine(save.FolderPath, "players", (playerId ?? "local") + ".json");
+    }
 
     static SaveInfo TryRead(string dir)
     {
@@ -200,6 +221,17 @@ public static class SaveSystem
             string src = Path.Combine(folder, file);
             if (File.Exists(src)) File.Copy(src, Path.Combine(target, Path.GetFileName(file)), overwrite: true);
         }
+        // Guests of a host or dedicated server (players/<PlayerId>.json) go to backups/<time>/players/.
+        string players = Path.Combine(folder, "players");
+        if (Directory.Exists(players))
+        {
+            foreach (var src in Directory.EnumerateFiles(players, "*.json"))
+            {
+                if (string.Equals(Path.GetFileName(src), "local.json", StringComparison.OrdinalIgnoreCase)) continue;
+                Directory.CreateDirectory(Path.Combine(target, "players"));
+                File.Copy(src, Path.Combine(target, "players", Path.GetFileName(src)), overwrite: true);
+            }
+        }
         foreach (var old in Directory.GetDirectories(backups).OrderByDescending(d => d).Skip(BackupsKept))
         {
             try { Directory.Delete(old, true); } catch (IOException) { }
@@ -214,7 +246,8 @@ public static class SaveSystem
         }
     }
 
-    static string GameVersion() => (string)ProjectSettings.GetSetting("application/config/version", "0.1.0");
+    /// <summary>Version of the running game (project setting application/config/version).</summary>
+    public static string GameVersion() => (string)ProjectSettings.GetSetting("application/config/version", "0.1.0");
 
     /// <summary>Stable 32-bit seed from user text: numbers are taken as-is, other text is hashed (FNV-1a).</summary>
     public static int SeedFromText(string text)

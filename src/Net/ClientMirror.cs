@@ -1,0 +1,78 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ModularSandbox.Game;
+
+namespace ModularSandbox.Net;
+
+/// <summary>
+/// IGameActions of a network client: commands are handed to the network (<c>send</c>), events
+/// from the server are applied to the local mirror of the shared state (WorldChanges, PileStore,
+/// own Inventory) and then raised for visuals and HUD. The mirror never applies rules itself;
+/// it only takes over what the authority reports. Godot-free.
+/// </summary>
+public sealed class ClientMirror : IGameActions
+{
+    readonly Action<GameCommand> _send;
+
+    public WorldChanges Changes { get; }
+    public PileStore Piles { get; }
+    public Inventory Inventory { get; }
+
+    public ClientMirror(WorldChanges changes, PileStore piles, Inventory inventory, int localNetId, Action<GameCommand> send)
+    {
+        Changes = changes;
+        Piles = piles;
+        Inventory = inventory;
+        LocalNetId = localNetId;
+        _send = send;
+    }
+
+    public int LocalNetId { get; }
+    public bool IsAuthority => false;
+    public event Action<GameEvent> EventReceived;
+
+    public void Send(GameCommand command)
+    {
+        if (command != null) _send?.Invoke(command);
+    }
+
+    /// <summary>
+    /// Replaces the mirrored world state with the server's (on join): game time, node states and
+    /// piles. Raises WorldChanges.Changed / PileStore events for what differs, no EventReceived.
+    /// </summary>
+    public void ApplySnapshot(WorldSnapshot snapshot)
+    {
+        if (snapshot == null) return;
+        if (Changes != null)
+        {
+            Changes.Now = snapshot.Now;
+            Changes.ReplaceAll((snapshot.Nodes ?? new List<NodeStateEntry>())
+                .Where(n => n != null && n.State != null)
+                .Select(n => new KeyValuePair<ResourceId, ResourceState>(n.Node, n.State)));
+        }
+        Piles?.ReplaceAll(snapshot.Piles ?? new List<ItemPile>());
+    }
+
+    /// <summary>An event from the server: apply it to the mirror, then raise EventReceived.</summary>
+    public void Deliver(GameEvent e)
+    {
+        if (e == null) return;
+        switch (e)
+        {
+            case NodeChangedEvent n:
+                Changes?.ApplyState(n.Node, n.State);
+                break;
+            case PileUpsertEvent p:
+                if (p.Pile != null) Piles?.Upsert(p.Pile);
+                break;
+            case PileRemovedEvent r:
+                Piles?.Remove(r.PileId);
+                break;
+            case InventorySyncEvent s:
+                Inventory?.LoadData(s.Slots ?? new List<SlotData>());
+                break;
+        }
+        EventReceived?.Invoke(e);
+    }
+}

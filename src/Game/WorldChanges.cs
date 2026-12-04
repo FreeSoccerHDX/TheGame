@@ -137,6 +137,85 @@ public sealed class WorldChanges
         return taken;
     }
 
+    // ---- mirroring (multiplayer) -----------------------------------------------------------
+
+    /// <summary>Thread-safe snapshot of every stored node state (for the authority's world snapshot), ordered by kind, GZ, GX.</summary>
+    public List<KeyValuePair<ResourceId, ResourceState>> All()
+    {
+        var list = new List<KeyValuePair<ResourceId, ResourceState>>();
+        lock (_lock)
+        {
+            foreach (var nodes in _regions.Values) list.AddRange(nodes);
+        }
+        list.Sort((a, b) =>
+        {
+            int c = a.Key.Kind.CompareTo(b.Key.Kind);
+            if (c == 0) c = a.Key.GZ.CompareTo(b.Key.GZ);
+            return c != 0 ? c : a.Key.GX.CompareTo(b.Key.GX);
+        });
+        return list;
+    }
+
+    /// <summary>
+    /// Sets the stored state of one node exactly as given (the authority's state, on a client
+    /// mirror); null removes it (untouched node again). Always raises <see cref="Changed"/>, so
+    /// terrain and decorations follow. Main thread only.
+    /// </summary>
+    public void ApplyState(ResourceId id, ResourceState state)
+    {
+        lock (_lock)
+        {
+            if (state == null) Delete(id);
+            else Store(id, state);
+        }
+        RaiseChanged(id);
+    }
+
+    /// <summary>
+    /// Replaces all stored states (e.g. with a server snapshot; null entries are skipped, a later
+    /// entry for the same node wins). Raises <see cref="Changed"/> for every node whose stored
+    /// state differs from before (added, changed or removed). Main thread only.
+    /// </summary>
+    public void ReplaceAll(IEnumerable<KeyValuePair<ResourceId, ResourceState>> states)
+    {
+        var next = new Dictionary<ResourceId, ResourceState>();
+        if (states != null)
+        {
+            foreach (var (id, state) in states)
+            {
+                if (state != null) next[id] = state;
+            }
+        }
+
+        var changed = new List<ResourceId>();
+        lock (_lock)
+        {
+            foreach (var nodes in _regions.Values)
+            {
+                foreach (var (id, old) in nodes)
+                {
+                    if (!next.TryGetValue(id, out var state) || state != old) changed.Add(id);
+                }
+            }
+            foreach (var id in next.Keys)
+            {
+                if (!TryFind(id, out _)) changed.Add(id);
+            }
+
+            var regions = new Dictionary<(long X, long Z), Dictionary<ResourceId, ResourceState>>();
+            foreach (var (id, state) in next)
+            {
+                var key = (id.RegionX, id.RegionZ);
+                if (!regions.TryGetValue(key, out var dict)) regions[key] = dict = new Dictionary<ResourceId, ResourceState>();
+                dict[id] = state;
+            }
+            _regions = regions;
+            _count = next.Count;
+            foreach (var id in changed) _dirty.Add((id.RegionX, id.RegionZ));
+        }
+        foreach (var id in changed) RaiseChanged(id);
+    }
+
     /// <summary>Thread-safe snapshot of touched nodes whose grid cell lies in the world rectangle [minX, maxX) × [minZ, maxZ).</summary>
     /// <remarks>A node's position here is its grid cell origin (GX × Grid, GZ × Grid).</remarks>
     public List<KeyValuePair<ResourceId, ResourceState>> InArea(double minX, double minZ, double maxX, double maxZ)
@@ -319,6 +398,14 @@ public sealed class WorldChanges
         if (!_regions.TryGetValue(key, out var nodes)) _regions[key] = nodes = new Dictionary<ResourceId, ResourceState>();
         if (!nodes.ContainsKey(id)) _count++;
         nodes[id] = state;
+        _dirty.Add(key);
+    }
+
+    void Delete(ResourceId id)
+    {
+        var key = (id.RegionX, id.RegionZ);
+        if (!_regions.TryGetValue(key, out var nodes) || !nodes.Remove(id)) return;
+        _count--;
         _dirty.Add(key);
     }
 

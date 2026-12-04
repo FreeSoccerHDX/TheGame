@@ -18,6 +18,17 @@ public sealed class ItemPile
     public double X { get; set; }
     public double Z { get; set; }
     public List<SlotData> Items { get; set; } = new();
+
+    /// <summary>Deep copy (id, position and items), e.g. for events and snapshots that must not share the live object.</summary>
+    public ItemPile Clone()
+    {
+        var copy = new ItemPile { Id = Id, X = X, Z = Z };
+        foreach (var e in Items ?? new List<SlotData>())
+        {
+            if (e != null) copy.Items.Add(new SlotData { Slot = e.Slot, Item = e.Item, Count = e.Count });
+        }
+        return copy;
+    }
 }
 
 /// <summary>
@@ -126,6 +137,77 @@ public sealed class PileStore
             RaiseChanged(pile);
         }
         return moved;
+    }
+
+    // ---- mirroring (multiplayer) -----------------------------------------------------------
+
+    /// <summary>
+    /// Takes over a pile as the authority sent it, with the authority's id: an existing pile with
+    /// that id is updated in place (same object, raises Changed), otherwise a copy is added
+    /// (raises Added). The argument itself is never stored. A pile without items removes the pile
+    /// of that id (raises Removed). Keeps <see cref="NextId"/> above every known id.
+    /// Returns the stored pile, or null (removed or invalid id).
+    /// </summary>
+    public ItemPile Upsert(ItemPile pile)
+    {
+        if (pile == null || pile.Id <= 0 || !double.IsFinite(pile.X) || !double.IsFinite(pile.Z)) return null;
+        var clean = new ItemPile { Id = pile.Id, X = pile.X, Z = pile.Z };
+        foreach (var e in pile.Items ?? new List<SlotData>())
+        {
+            if (e != null && !string.IsNullOrEmpty(e.Item) && e.Count > 0) AddTo(clean, e.Item, e.Count);
+        }
+        if (clean.Items.Count == 0)
+        {
+            Remove(pile.Id);
+            return null;
+        }
+
+        _nextId = Math.Max(_nextId, pile.Id + 1);
+        var existing = Get(pile.Id);
+        if (existing != null)
+        {
+            existing.X = clean.X;
+            existing.Z = clean.Z;
+            existing.Items ??= new List<SlotData>();
+            existing.Items.Clear();
+            existing.Items.AddRange(clean.Items);
+            RaiseChanged(existing);
+            return existing;
+        }
+        _piles.Add(clean);
+        _snapshot = null;
+        RaiseAdded(clean);
+        return clean;
+    }
+
+    /// <summary>Removes the pile with this id (raises Removed). False if there is none.</summary>
+    public bool Remove(long id)
+    {
+        var pile = Get(id);
+        if (pile == null) return false;
+        _piles.Remove(pile);
+        _snapshot = null;
+        RaiseRemoved(pile);
+        return true;
+    }
+
+    /// <summary>
+    /// Replaces all piles (e.g. with a server snapshot): piles whose id is missing are removed
+    /// (Removed), the others go through <see cref="Upsert"/> (same objects for known ids).
+    /// A later entry with the same id wins. Keeps <see cref="NextId"/> above every id.
+    /// </summary>
+    public void ReplaceAll(IEnumerable<ItemPile> piles)
+    {
+        var next = new Dictionary<long, ItemPile>();
+        var order = new List<long>();
+        foreach (var p in piles ?? Enumerable.Empty<ItemPile>())
+        {
+            if (p == null || p.Id <= 0) continue;
+            if (!next.ContainsKey(p.Id)) order.Add(p.Id);
+            next[p.Id] = p;
+        }
+        foreach (var gone in _piles.Where(p => !next.ContainsKey(p.Id)).Select(p => p.Id).ToList()) Remove(gone);
+        foreach (long id in order) Upsert(next[id]);
     }
 
     /// <summary>Piles within radius of (x, z), closest first.</summary>
