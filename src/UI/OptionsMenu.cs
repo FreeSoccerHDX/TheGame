@@ -280,6 +280,7 @@ public partial class OptionsMenu : Control
             });
         AddToggle(box, "canopy", "Baumkronen um die Figur ausblenden", "Kronen über der Spielfigur werden durchsichtig, wenn die Kamera nah ist.", (s, on) => s.CanopyFade = on);
         AddToggle(box, "fps", "FPS anzeigen", "Kleine Bildraten-Anzeige oben rechts. Alle Werte zeigt das Debug-Fenster (F2).", (s, on) => s.ShowFps = on);
+        AddToggle(box, "weather", "Wettereffekte", "Wolken, Nebel, Regen und Regengeräusch. Aus = immer klarer Himmel (nur Optik).", (s, on) => s.WeatherEffects = on);
         return page;
     }
 
@@ -678,6 +679,7 @@ public partial class OptionsMenu : Control
         _toggles["shadows"].SetPressedNoSignal(s.Shadows);
         _toggles["canopy"].SetPressedNoSignal(s.CanopyFade);
         _toggles["fps"].SetPressedNoSignal(s.ShowFps);
+        _toggles["weather"].SetPressedNoSignal(s.WeatherEffects);
         Select(_detail, s.DetailRange);
         Select(_autosave, Array.IndexOf(GameSettings.AutosaveChoices, s.AutosaveMinutes));
         _playerName.Text = s.PlayerName;

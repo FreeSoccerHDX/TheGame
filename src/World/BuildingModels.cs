@@ -26,7 +26,7 @@ public static class BuildingModels
             "building.chest" or "chest" => Chest(),
             "building.workbench" or "workbench" => Workbench(),
             "building.campfire" or "campfire" => Campfire(def.LightRadius > 0 ? def.LightRadius : 6f),
-            _ => null,
+            _ => LevelModels.Create(id, def), // platform and stairs (stage 11)
         };
         if (model != null) model.Name = "Model";
         return model;

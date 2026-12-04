@@ -150,6 +150,7 @@ public partial class Main : Node
             ShadowEnabled = true,
             DirectionalShadowMaxDistance = 320f,
         });
+        BuildDayNight();
     }
 
     void BuildUi()
@@ -172,6 +173,7 @@ public partial class Main : Node
         // The connection overlay comes last: it is drawn over everything (and moves itself to the end when shown).
         _overlay = new ConnectionOverlay { Name = "Connection", Visible = false };
         foreach (Control c in new Control[] { _hud, _menu, _newWorld, _loadWorld, _mp, _pause, _options, _update, _loading, _overlay }) root.AddChild(c);
+        ModsUi.Attach(_menu, _hud.Debug, () => _session); // stage 5: mods in the menu and the debug window
 
         _menu.UpdateRequested += () =>
         {
@@ -277,6 +279,7 @@ public partial class Main : Node
         _save = null;
         _session = null;
         _authority = null;
+        WorldExtras.Detach();
         _hud.Inventory.Actions = null;
         _hud.Inventory.Close();
         _hud.Interaction.HideHover();
@@ -392,6 +395,8 @@ public partial class Main : Node
 
         _session = CreateSession(save, player);
         _authority = CreateLocalAuthority(gen, _session, player);
+        WorldExtras.Load(save, _session, gen); _authority.Entities = _session.Entities; // stage 5: entities + statistics
+        InitClock(_authority, _session, save);
         _session.Actions.EventReceived += OnGameEvent;
         _pendingDrop = null;
         _hud.Inventory.Actions = _session.Actions;
@@ -756,11 +761,13 @@ public partial class Main : Node
             var (changes, piles) = LoadSharedState(save);
             _session = new WorldSession(changes, piles, new Inventory(Balancing.Current.InventorySlots));
             SaveSystem.LoadBuildings(save, _session.Buildings);
+            WorldExtras.Load(save, _session, gen); // stage 5: entities + statistics
             _authority = new GameAuthority(changes, piles, new ResourceFieldLookup(new ResourceField(gen, changes)))
             {
                 GroundAt = (x, z) => gen.Height(x, z),
                 Buildings = _session.Buildings,
             };
+            InitClock(_authority, _session, save);
             _save = save;
             _worldName = save.Meta.Name;
             _worldSeed = save.Config.Seed;
@@ -777,6 +784,7 @@ public partial class Main : Node
                 return;
             }
             _authority.Sink = _server;
+            _authority.Entities = _session.Entities;
             _server.PlayerJoined += info => GD.Print($"[server] players: {string.Join(", ", _server.Players.Select(pl => pl.Name))}");
 
             int minutes = GameSettings.Current.AutosaveMinutes;
@@ -841,6 +849,7 @@ public partial class Main : Node
     {
         if (_state != State.Server) return;
         GD.Print($"[server] stopping ({why})");
+        GD.Print(ClockLine(_session?.Clock, _session?.Changes.Now ?? 0));
         Console.CancelKeyPress -= OnCancelKey;
         SaveServer("shutdown");
         _server?.Shutdown("Der Server wurde beendet.");
@@ -1149,6 +1158,7 @@ public partial class Main : Node
             var self = dir.Players.FirstOrDefault(pl => pl.NetId == dir.LocalNetId);
             GD.Print(Inv($"[mp] joined as #{dir.LocalNetId} colour {self?.ColorIndex} at x={p.WorldX:0.00} z={p.WorldZ:0.00} name={self?.Name} inv={InventoryText(_session.Inventory.ToData())}"));
             GD.Print(Inv($"[mp] vitals at join food={_session.Vitals.Food:0.00} water={_session.Vitals.Water:0.00} health={_session.Vitals.Health:0.00}"));
+            GD.Print($"[mp] mods: {ModRules.ListText(ModRegistry.Active)} | entities: {string.Join(", ", _session.Entities.All.Select(en => $"#{en.Id} {en.Type}"))}");
             _session.Changes.Changed += id =>
             {
                 _session.Changes.TryGet(id, out var st);
@@ -1185,6 +1195,7 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame) await MpVitals();
                 if ((role is "a" or "walk") && InGame) await MpBuilding();
                 if ((role is "a" or "walk") && InGame) await MpStations();
+                if ((role is "a" or "walk") && InGame) await MpLevels();
             }
             while (InGame && Left() > 1.5) await Wait(0.25);
             if (InGame) FinalReport(dir);
@@ -1215,6 +1226,8 @@ public partial class Main : Node
             GD.Print(Inv($"[mp] self t={t} x={p.WorldX:0.00} z={p.WorldZ:0.00}"));
             foreach (var r in SeenRemotes(dir))
                 GD.Print(Inv($"[mp] seen t={t} id={r.Info.NetId} x={r.State.X:0.00} z={r.State.Z:0.00} n={r.Updates} name={r.Info.Name}"));
+            foreach (var r in SeenRemotes(dir).Where(r => r.State.Level != 0)) // levels (stage 11)
+                GD.Print(Inv($"[mp] seen-level t={t} id={r.Info.NetId} level={r.State.Level} y={r.State.Elevation:0.00} figure-y={_world.Remotes?.Get(r.Info.NetId)?.Elevation ?? float.NaN:0.00} name={r.Info.Name}"));
             foreach (var f in Figures(dir))
                 GD.Print(Inv($"[mp] figure t={t} id={f.Info.NetId} x={f.X:0.00} z={f.Z:0.00} visible={f.Visible} name={f.Info.Name}"));
             await Wait(0.25);
@@ -1252,6 +1265,7 @@ public partial class Main : Node
         var p = _world.Player;
         GD.Print(Inv($"[mp] final self x={p.WorldX:0.00} z={p.WorldZ:0.00} inv={InventoryText(_session.Inventory.ToData())}"));
         GD.Print(Inv($"[mp] final vitals food={_session.Vitals.Food:0.00} water={_session.Vitals.Water:0.00} health={_session.Vitals.Health:0.00}"));
+        GD.Print(ClockLine(_session.Clock, _session.Changes.Now));
         foreach (var r in SeenRemotes(dir))
             GD.Print(Inv($"[mp] final seen id={r.Info.NetId} x={r.State.X:0.00} z={r.State.Z:0.00} n={r.Updates} moved={r.Moved:0.0} name={r.Info.Name}"));
         foreach (var f in Figures(dir))
@@ -1479,6 +1493,9 @@ public partial class Main : Node
             await TourVitals(dir);
             await TourBuilding(dir);
             await TourStations(dir);
+            await TourMods(dir);
+            await TourDayNight(dir);
+            await TourLevels(dir);
 
             Pause();
             await Wait(0.3);

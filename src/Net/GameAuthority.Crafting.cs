@@ -186,6 +186,7 @@ public sealed partial class GameAuthority
         }
         SyncInventory(netId, p);
         foreach (var g in gained) Sink?.Send(netId, new ItemsGainedEvent(g.Item, g.Count, null));
+        Events?.Publish(new ItemsCrafted(netId, recipe.Id, recipe.MainOutput, OutputCount(recipe)));
         if (overflow.Count > 0)
         {
             var pile = Piles.Drop(p.X, p.Z, overflow);

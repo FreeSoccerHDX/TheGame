@@ -201,6 +201,35 @@ function Test-BuildStations([string]$group, [string]$name, [string]$label, [stri
     } elseif ($observer) { Add-Result $group "$observerLabel sees ${label}'s building and chest content" $false 'no placed line' }
 }
 
+# World time and weather (stage 29): lines "[mp] time: ..." of Main.ClockLine. The client's last line is
+# compared with the authority's line closest in game time (server: every 10 s with --log-time, host: with
+# --mp-test), extrapolated by the clock rate. Weather is compared when both lie in the same weather slot.
+function Get-ClockSamples([string]$name) {
+    $re = '^\[mp\] time: day=(\d+) (\d\d:\d\d) weather=(\S+) h=(\S+) now=(\S+) rate=(\S+) slot=(-?\d+)'
+    return @(Read-Log $name | Where-Object { $_ -match $re } | ForEach-Object {
+        if ($_ -match $re) {
+            [pscustomobject]@{ Line = $_; Weather = $Matches[3]; H = [double]::Parse($Matches[4], $Inv); Now = [double]::Parse($Matches[5], $Inv)
+                Rate = [double]::Parse($Matches[6], $Inv); Slot = [long]$Matches[7] }
+        } })
+}
+
+function Test-Clock([string]$group, [string]$client, [string]$label, [string]$ref) {
+    $c = Get-ClockSamples $client | Select-Object -Last 1
+    $refs = Get-ClockSamples $ref
+    $ok = $false
+    $detail = "client: $($c.Line) | $($refs.Count) reference lines"
+    if ($c -and $refs.Count -gt 0) {
+        $r = $refs | Sort-Object { [Math]::Abs($_.Now - $c.Now) } | Select-Object -First 1
+        $expected = $r.H + ($c.Now - $r.Now) * $r.Rate
+        $diffMin = [Math]::Abs($c.H - $expected) * 60
+        $sameSlot = $c.Slot -eq $r.Slot
+        $ok = ($diffMin -lt 5) -and ((-not $sameSlot) -or ($c.Weather -eq $r.Weather))
+        $note = if ($sameSlot) { '' } else { ' (other weather slot, not compared)' }
+        $detail = ("{0:0.0} game min apart, weather {1}/{2}{3} | client: {4} | authority: {5}" -f $diffMin, $c.Weather, $r.Weather, $note, $c.Line, $r.Line)
+    }
+    Add-Result $group "${label}: world time and weather match the authority" $ok $detail
+}
+
 function Test-Errors([string]$group, [string[]]$names) {
     $bad = @()
     foreach ($n in $names) {
@@ -234,7 +263,7 @@ $join = "127.0.0.1:$port"
 $G = 'server'
 
 Start-Game 'server' @('--server', '--world=MpTest', '--seed=1', '--size=10000', "--port=$port", '--bind=127.0.0.1',
-    "--saves=$serverSaves", "--settings=$setS", "--stop-file=$stopFile", '--quit-after=900') -Server | Out-Null
+    "--saves=$serverSaves", "--settings=$setS", "--stop-file=$stopFile", '--quit-after=900', '--log-time') -Server | Out-Null
 $ready = Wait-Line 'server' '^\[server\] ready' 60
 Add-Result $G 'dedicated server starts on 127.0.0.1' ([bool]$ready -and [bool](Get-Line 'server' "listening on 127\.0\.0\.1:$port")) "$ready"
 
@@ -251,6 +280,25 @@ if ($ready) {
         Wait-Exit 'anna2' 120 | Out-Null
         $rej = Get-Line 'anna2' '^\[mp\] join failed'
         Add-Result $G 'second "Anna" is rejected (name taken)' ([bool]$rej -and $rej -match 'vergeben' -and $script:Procs['anna2'].ExitCode -eq 0) "$rej"
+    }
+
+    # Data mods (stage 5): server and client load the same mods; a client with an extra mod is refused.
+    if ($aJoined) {
+        $srvMods = Get-Line 'server' '^\[mods\] \d+ active'
+        $annaMods = Get-Line 'anna' '^\[mp\] mods:'
+        $srvList = if ($srvMods -match 'active \((.*)\), \d+ disabled') { $Matches[1] } else { '?' }
+        $annaList = if ($annaMods -match '^\[mp\] mods: (.*?) \|') { $Matches[1] } else { '!' }
+        Add-Result 'mods' 'client and server report the same mods' ($srvList -eq $annaList -and $srvList -match 'example') "server: $srvList | Anna: $annaList"
+        Add-Result 'mods' 'the spawn signpost comes with the snapshot' ($annaMods -match 'entity\.signpost') "$annaMods"
+        $extra = Join-Path $RunDir 'extra_mods\zz_extra'
+        New-Item -ItemType Directory -Force (Join-Path $extra 'data') | Out-Null
+        [IO.File]::WriteAllText((Join-Path $extra 'mod.json'), '{"id": "zz.extra", "name": "Extra-Mod", "version": "0.1"}')
+        [IO.File]::WriteAllText((Join-Path $extra 'data\items.json'), '{"items": [{"id": "item.extra_test", "name": "Testding"}]}')
+        $setM = Write-Settings 'mona' 'Mona' 'a0000000000000000000000000000007'
+        Start-Game 'mona' @("--join=$join", '--name=Mona', '--mp-test=reject', '--mp-time=10', "--saves=$RunDir\mona_saves", "--settings=$setM", "--mods=$RunDir\extra_mods") | Out-Null
+        Wait-Exit 'mona' 120 | Out-Null
+        $mrej = Get-Line 'mona' '^\[mp\] join failed'
+        Add-Result 'mods' 'a client with an extra mod is refused' ([bool]$mrej -and $mrej -match 'Mods passen nicht zum Server' -and $script:Procs['mona'].ExitCode -eq 0) "$mrej"
     }
 
     if ($bJoined) {
@@ -297,6 +345,8 @@ if ($ready) {
     $tpOk = $false
     if ($tp -match 'corrected=True, back (\S+) m') { $tpOk = [double]::Parse($Matches[1], $Inv) -lt 3.0 }
     Add-Result $G 'implausible jump is corrected by the server' ($tpOk -and [bool](Get-Line 'server' 'implausible move')) "$tp"
+    Test-Clock $G 'anna' 'Anna (client of the server)' 'server'
+    Test-Clock $G 'ben' 'Ben (client of the server)' 'server'
 
     $left = Get-FirstLine 'anna' "^\[net\] 'Ben' #\d+ left"
     Add-Result $G 'leaving is announced to the others (quit)' ($left -match '\(quit\)') "$left"
@@ -338,6 +388,9 @@ if ($ready) {
     Test-Errors $G @('server', 'anna', 'ben', 'anna2', 'ben_rejoin', 'ben_again', 'carl')
     $drinkA = Test-CraftVitals 'crafting+vitals' 'anna' 'Anna (client of the server)'
     Test-BuildStations 'building' 'anna' 'Anna' 'carl' 'Carl (joining later)'
+    # Levels (stage 11, Main.MpLevels)
+    $lvlA = Get-Line 'anna' '^\[mp\] level:'
+    Add-Result 'levels' 'Anna walks up stairs onto a platform (level +1)' ([bool]("$lvlA" -match 'up=True')) "$lvlA"
     $bfile = if ($world) { Join-Path $world.FullName 'entities/buildings.json' } else { '' }
     $bjson = if ($bfile -and (Test-Path $bfile)) { Get-Content $bfile -Raw } else { '' }
     Add-Result 'building' 'server saves the buildings (entities/buildings.json)' ([bool]($bjson -match '"building\.')) "$bfile"
@@ -394,6 +447,12 @@ if (-not $SkipHost) {
         Test-Errors $H @('hanna', 'dora')
         $drinkD = Test-CraftVitals 'crafting+vitals' 'dora' 'Dora (client of the host)'
         Test-BuildStations 'building' 'dora' 'Dora' 'hanna' 'Hanna (host)'
+        Test-Clock $H 'dora' 'Dora (client of the host)' 'hanna'
+        # Levels (stage 11): Dora walks up onto a platform, the host sees her figure on +1.
+        $lvlD = Get-Line 'dora' '^\[mp\] level:'
+        Add-Result 'levels' 'Dora walks up stairs onto a platform (level +1)' ([bool]("$lvlD" -match 'up=True')) "$lvlD"
+        $seenUp = Get-Line 'hanna' '^\[mp\] seen-level .* level=1 .*name=Dora$'
+        Add-Result 'levels' 'Hanna (host) sees Dora on level +1' ([bool]$seenUp) "$seenUp"
     }
 }
 

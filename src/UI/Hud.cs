@@ -32,6 +32,8 @@ public partial class Hud : Control
     public BuildMenu Build { get; } = new() { Name = "Build", Visible = false };
     /// <summary>Storage window of a chest (stage 22). Places and styles itself.</summary>
     public StorageWindow Storage { get; } = new() { Name = "Storage", Visible = false };
+    /// <summary>Clock and weather left of the compass (stage 29). Places and styles itself.</summary>
+    public ClockDisplay Clock { get; } = new() { Name = "Clock" };
 
     /// <summary>Network line of the debug window ("Einzelspieler", "Host · …", "Client · …"); set by Main.</summary>
     public Func<string> NetInfo { get; set; }
@@ -62,6 +64,8 @@ public partial class Hud : Control
         _compass.OffsetRight = -20;
         _compass.OffsetBottom = 102;
         AddChild(_compass);
+        AddChild(Clock);
+        Clock.AddDebugLines(Debug);
 
         // Optional small frame rate counter below the compass ("FPS anzeigen"; hidden while the debug window is open).
         _fps = UiTheme.Label("", 13, UiTheme.TextDim);
@@ -103,6 +107,7 @@ public partial class Hud : Control
         _toast.HorizontalAlignment = HorizontalAlignment.Center;
         _toast.Modulate = new Color(1, 1, 1, 0);
         AddChild(_toast);
+        AddChild(new LevelViewLabel()); // level view filter (stage 11)
 
         // Top centre, just below the toast line; bound by Main in multiplayer only.
         AddChild(Players);
@@ -215,6 +220,7 @@ public partial class Hud : Control
         _worldName = worldName ?? "";
         _seed = seed;
         _compass.SetYaw(world.Rig.Yaw);
+        Clock.UpdateFrom(world.Session?.Clock, delta);
 
         _refresh -= delta;
         if (_refresh > 0) return;

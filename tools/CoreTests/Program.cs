@@ -41,6 +41,10 @@ public static class Program
         VitalsTests.Register(Add);
         BuildingTests.Register(Add);
         StationTests.Register(Add);
+        EventBusTests.Register(Add);
+        ModTests.Register(Add);
+        WorldTimeTests.Register(Add);
+        LevelTests.Register(Add);
 
         int passed = 0, failed = 0;
         foreach (var (name, body) in Tests)

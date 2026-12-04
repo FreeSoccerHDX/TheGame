@@ -38,7 +38,7 @@ public sealed class GameSettings
     /// 4 (0.4.3): music 0.3 -> 0.1, ambience 0.8 -> 0.6, effects 0.8 -> 0.3.
     /// Older files still at an old default move to the new one (see ReadFile).
     /// </summary>
-    public const int FormatVersion = 5;
+    public const int FormatVersion = 6;
     public const float DefaultMasterVolume = 0.6f, DefaultMusicVolume = 0.1f, DefaultAmbienceVolume = 0.6f, DefaultSfxVolume = 0.3f;
     public const string DefaultPath = "user://settings.json";
     /// <summary>Choices of the autosave option in minutes (0 = off).</summary>
@@ -80,6 +80,8 @@ public sealed class GameSettings
     public bool CanopyFade { get; set; } = true;
     /// <summary>Small frame rate counter in the top right corner (the full values are in the debug window, F2).</summary>
     public bool ShowFps { get; set; }
+    /// <summary>Weather effects (stage 29): clouds, fog, rain particles and sound; off = always clear sky.</summary>
+    public bool WeatherEffects { get; set; } = true;
     /// <summary>How far trees and rocks are shown: 0..3 = TerrainStreamer.DetailRangeNames ("Niedrig" … "Sehr hoch").</summary>
     public int DetailRange { get; set; } = 2;
 
@@ -212,6 +214,7 @@ public sealed class GameSettings
             }
             // Up to 0.5 the frame rate was part of the info box, on by default; that box is now the F2 debug window.
             if (s.Version < 5) s.ShowFps = false;
+            if (s.Version < 6) s.WeatherEffects = true; // new in 0.8
             s.Sanitize();
             return s;
         }

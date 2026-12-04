@@ -111,7 +111,7 @@ public partial class BuildCard : Button
         Texture2D tex = null;
         if (file.Length > 0)
         {
-            string path = "res://assets/icons/" + file;
+            string path = System.IO.Path.IsPathRooted(file) ? file : "res://assets/icons/" + file; // mods: absolute path
             string global = ProjectSettings.GlobalizePath(path);
             if (System.IO.File.Exists(global))
             {

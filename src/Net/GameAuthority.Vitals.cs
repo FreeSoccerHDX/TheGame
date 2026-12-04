@@ -179,6 +179,7 @@ public sealed partial class GameAuthority
         if (now > old)
         {
             Sink?.Send(netId, new NoticeEvent(now == VitalsLevel.Empty ? emptyText : lowText, true));
+            Events?.Publish(new VitalsLow(netId, lowText == VitalsRules.TextThirsty ? "water" : "food", now == VitalsLevel.Empty));
             return now;
         }
         if (now == old) return old;

@@ -1,0 +1,21 @@
+// Entity types (roadmap stage 5 "Test-Entity"): placed objects that are neither resources nor
+// buildings. Format: {"entities": [...]}; JSON with comments and trailing commas, camelCase.
+// Fields per entity type:
+//   id           stable id "entity.…", never rename (saves refer to it)
+//   name         German display name
+//   description  German text
+//   model        model id of the view ("signpost"; unknown = a plain post)
+//   label        German text floating above the entity
+//   atSpawn      true = placed once near the spawn point of a new world
+{
+  "entities": [
+    {
+      "id": "entity.signpost",
+      "name": "Wegweiser",
+      "description": "Ein hölzerner Wegweiser am Startpunkt der Welt.",
+      "model": "signpost",
+      "label": "Startpunkt",
+      "atSpawn": true,
+    },
+  ],
+}

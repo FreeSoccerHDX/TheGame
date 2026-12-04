@@ -214,6 +214,7 @@ public partial class NetClient : Node, IPlayerDirectory
         double estimate = _serverTime + (now - _serverTimeAt);
         var changes = Game.Session.Changes;
         changes.Now = Math.Abs(estimate - changes.Now) > 2.0 ? estimate : Math.Max(changes.Now, estimate);
+        Game.Session.Clock?.Advance(delta); // world time between TimeEvents (stage 29)
 
         _sendTime += delta;
         _sinceSent += delta;
@@ -377,6 +378,11 @@ public partial class NetClient : Node, IPlayerDirectory
             Fail("Ungültige Antwort des Servers.");
             return;
         }
+        if (ModRules.Mismatch(w.Snapshot?.Mods, ModRegistry.Active) is { } modProblem)
+        {
+            Fail(modProblem); // stage 5: same data mods as the server, or no join
+            return;
+        }
         if (info.GeneratorVersion != WorldGenerator.Version)
             GD.PushWarning($"[net] server world generator version {info.GeneratorVersion} differs from {WorldGenerator.Version}; terrain may differ.");
 
@@ -401,8 +407,11 @@ public partial class NetClient : Node, IPlayerDirectory
             Vitals = vitals,
             Crafting = crafting,
             Buildings = buildings,
+            Clock = new WorldClock(info.Seed, WorldClock.StartHour, balancing.DayMinutes),
         };
+        session.Clock = mirror.Clock;
         if (w.Snapshot != null) mirror.ApplySnapshot(w.Snapshot);
+        session.Entities = EntityStore.FromList(w.Snapshot?.Entities);
         session.Actions = mirror;
 
         var start = PlayerState.At(w.Player.X, w.Player.Z);

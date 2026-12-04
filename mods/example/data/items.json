@@ -1,0 +1,13 @@
+// Same format as data/items.json. "icon" refers to a PNG in the mod's icons/ folder.
+{
+  "items": [
+    {
+      "id": "item.stone_slab",
+      "name": "Steinplatte",
+      "description": "Eine flach geschlagene Steinplatte – Baumaterial aus der Beispiel-Mod.",
+      "category": "resource",
+      "stackSize": 20,
+      "icon": "stone_slab.png",
+    },
+  ],
+}

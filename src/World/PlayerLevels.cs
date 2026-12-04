@@ -1,0 +1,91 @@
+using Godot;
+using ModularSandbox.Game;
+
+namespace ModularSandbox.World;
+
+/// <summary>
+/// Walking on levels (roadmap stage 11): on and near platforms and stairs every step goes through
+/// <see cref="LevelRules.StepTo"/>: the figure takes the surface (ground, stairs slope, platform
+/// floor) closest to its current height within one step. Stairs lift it smoothly between level 0
+/// and +1; at platform edges and the high sides of stairs there is no surface within a step, so
+/// the figure is blocked there (it slides along the edge; it never falls). Obstacles count per
+/// level (<see cref="ObstacleField.Level"/>).
+/// </summary>
+public partial class PlayerCharacter
+{
+    /// <summary>Level the figure stands on (0 = ground, 1 = platforms; the upper half of stairs counts as +1).</summary>
+    public int Level { get; private set; }
+    /// <summary>True while standing on a platform or stairs (Elevation follows them, not the ground).</summary>
+    public bool OnStructure { get; private set; }
+
+    float _surface;
+
+    BuildingStore LevelStore => _view?.Session?.Buildings;
+
+    void ResetLevel()
+    {
+        Level = 0;
+        OnStructure = false;
+        if (_obstacles != null) _obstacles.Level = 0;
+    }
+
+    /// <summary>Moves by <paramref name="step"/> under the level rules; false = not near platforms or stairs (normal walking).</summary>
+    bool MoveOnLevels(Vector2 step)
+    {
+        var store = LevelStore;
+        if (store == null) return false;
+        double tx = WorldX + step.X, tz = WorldZ + step.Y;
+        if (!OnStructure && Level == 0 && !LevelRules.InWalkable(store, tx, tz)) return false;
+        _obstacles.Level = Level;
+        var (nx, nz) = _obstacles.Resolve(tx, tz, Radius);
+        (nx, nz) = ClampWorld(nx, nz);
+        float h = OnStructure ? _surface : GroundAt(WorldX, WorldZ);
+        // Blocked at an edge: slide along it (one axis at a time).
+        if (!TryStep(store, nx, nz, h) && !TryStep(store, nx, WorldZ, h)) TryStep(store, WorldX, nz, h);
+        return true;
+    }
+
+    bool TryStep(BuildingStore store, double x, double z, float height)
+    {
+        if (LevelRules.StepTo(store, GroundAt, height, x, z) is not { } s) return false;
+        WorldX = x;
+        WorldZ = z;
+        Level = s.Level;
+        OnStructure = s.OnStructure;
+        _surface = s.Height;
+        _obstacles.Level = Level;
+        return true;
+    }
+
+    /// <summary>On a structure a click aims at the plane of the figure's feet, not the ground below.</summary>
+    (double X, double Z) PickOnLevel(Vector2 screen, double x, double z)
+    {
+        var cam = _view?.Rig?.Camera;
+        if (cam == null) return (x, z);
+        Vector3 o = cam.ProjectRayOrigin(screen), d = cam.ProjectRayNormal(screen);
+        if (Mathf.Abs(d.Y) < 1e-4f) return (x, z);
+        float t = (Elevation - o.Y) / d.Y;
+        if (t <= 0f) return (x, z);
+        var hit = o + d * t;
+        return (hit.X + _view.OriginX, hit.Z + _view.OriginZ);
+    }
+
+    void SetMoveTarget((double X, double Z) p) => SetMoveTarget(p.X, p.Z);
+
+    /// <summary>Elevation while on a structure (true = handled; the ground rule otherwise).</summary>
+    bool UpdateLevelElevation(float dt)
+    {
+        if (!OnStructure) return false;
+        // The structure under the figure was torn down: back onto the ground.
+        if (LevelRules.StepTo(LevelStore, GroundAt, _surface, WorldX, WorldZ) is not { OnStructure: true } s)
+        {
+            ResetLevel();
+            return false;
+        }
+        _surface = s.Height;
+        Swimming = false;
+        _yOffset *= Mathf.Exp(-dt * 6f);
+        Elevation = _surface + _yOffset;
+        return true;
+    }
+}

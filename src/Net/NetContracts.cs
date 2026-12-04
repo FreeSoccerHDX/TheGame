@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 3;
+    public const int ProtocolVersion = 4;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -67,9 +67,10 @@ public sealed record PlayerInfo(int NetId, string PlayerId, string Name, int Col
 /// <param name="Tool">Tool class shown in the hand ("axe", "pickaxe") or null.</param>
 /// <param name="WorkPhase">0..1 swing phase while working, -1 when not working.</param>
 /// <param name="Seq">Increasing sequence number of the sender (older updates are dropped).</param>
+/// <param name="Level">Level the figure stands on (stage 11; Elevation carries the height).</param>
 public readonly record struct MoveState(
     double X, double Z, float Elevation, float Facing, float Speed,
-    bool Swimming, string Tool, float WorkPhase, uint Seq);
+    bool Swimming, string Tool, float WorkPhase, uint Seq, int Level = 0);
 
 // ---------------------------------------------------------------- commands (client to authority)
 
@@ -118,7 +119,7 @@ public sealed record DrinkCommand(double X, double Z) : GameCommand;
 /// authority checks reach, ground, overlaps and the cost, takes the cost from the inventory and
 /// broadcasts BuildingUpsertEvent.
 /// </summary>
-public sealed record PlaceBuildingCommand(string Def, int X, int Z, int Rotation) : GameCommand;
+public sealed record PlaceBuildingCommand(string Def, int X, int Z, int Rotation, int Level = 0) : GameCommand;
 /// <summary>Tear a building down (refund into the inventory, rest and storage content as a pile).</summary>
 public sealed record RemoveBuildingCommand(long Id) : GameCommand;
 /// <summary>
@@ -155,6 +156,7 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(VitalsEvent), "vitals")]
 [JsonDerivedType(typeof(BuildingUpsertEvent), "bld")]
 [JsonDerivedType(typeof(BuildingRemovedEvent), "bld-")]
+[JsonDerivedType(typeof(TimeEvent), "time")]
 public abstract record GameEvent;
 
 /// <summary>
@@ -183,6 +185,8 @@ public sealed record VitalsEvent(float Food, float Water, float Health) : GameEv
 public sealed record BuildingUpsertEvent(Building Building, int ByNetId) : GameEvent;
 /// <summary>To everybody: a building is gone (torn down by <paramref name="ByNetId"/>).</summary>
 public sealed record BuildingRemovedEvent(long Id, int ByNetId) : GameEvent;
+/// <summary>To everybody, every GameAuthority.TimeSyncInterval seconds: world time and weather (stage 29).</summary>
+public sealed record TimeEvent(WorldClockSync Clock) : GameEvent;
 
 /// <summary>Stored state of one node, for snapshots.</summary>
 public sealed record NodeStateEntry(ResourceId Node, ResourceState State);
@@ -195,6 +199,12 @@ public sealed class WorldSnapshot
     public List<NodeStateEntry> Nodes { get; set; } = new();
     public List<ItemPile> Piles { get; set; } = new();
     public List<Building> Buildings { get; set; } = new();
+    /// <summary>Placed entities (stage 5).</summary>
+    public List<Entity> Entities { get; set; } = new();
+    /// <summary>Active data mods of the server (stage 5); the client refuses to join on a mismatch.</summary>
+    public List<ModRef> Mods { get; set; }
+    /// <summary>World time and weather (stage 29); null from older servers.</summary>
+    public WorldClockSync Clock { get; set; }
 }
 
 // ---------------------------------------------------------------- seams

@@ -479,6 +479,9 @@ public sealed class Balancing
     /// <summary>Health never falls below this value from hunger or thirst (no death yet).</summary>
     public float HealthMinimum { get; set; } = 1f;
 
+    /// <summary>Real minutes of one in-game day (stage 29, day/night cycle; a new world starts at 08:00).</summary>
+    public float DayMinutes { get; set; } = 24f;
+
     /// <summary>Health lost per second while food and water are both 0.</summary>
     [JsonIgnore] public float HealthLossPerSecond => HealthEmptyMinutes > 0f ? PlayerVitals.Max / (HealthEmptyMinutes * 60f) : 0f;
     /// <summary>Health regained per second while well fed.</summary>
@@ -527,6 +530,7 @@ public sealed class Balancing
         if (!(HealthRegenPerMinute >= 0f) || HealthRegenPerMinute > 6000f) HealthRegenPerMinute = d.HealthRegenPerMinute;
         if (!(HealthRegenAbove >= 0f) || HealthRegenAbove > PlayerVitals.Max) HealthRegenAbove = d.HealthRegenAbove;
         if (!(HealthMinimum >= 0f) || HealthMinimum > PlayerVitals.Max) HealthMinimum = d.HealthMinimum;
+        if (!(DayMinutes >= 0.1f) || DayMinutes > 100000f) DayMinutes = d.DayMinutes;
         ResourceMode = string.IsNullOrWhiteSpace(ResourceMode) ? ModeExhaustible : ResourceMode.Trim().ToLowerInvariant();
         StartKit = (StartKit ?? new List<SlotData>())
             .Where(s => s != null && !string.IsNullOrEmpty(s.Item) && s.Count > 0)

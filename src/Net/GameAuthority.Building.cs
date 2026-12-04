@@ -43,12 +43,17 @@ public sealed partial class GameAuthority
     /// </summary>
     public static string PlacementProblem(BuildingDef def, int x, int z, int rotation,
         Func<double, double, float> groundAt, INodeLookup nodes, WorldChanges changes, BuildingStore buildings,
-        IEnumerable<(double X, double Z)> players = null)
+        IEnumerable<(double X, double Z)> players = null, int level = 0)
     {
         if (def == null || rotation < 0 || rotation > 3) return BuildRules.TextNoRoom;
         var f = Footprint.Of(def, x, z, rotation);
+        // Levels (stage 11): range, allowed levels, platform support, stairs landing; buildings on
+        // platforms skip the ground, node and player checks, overlap counts per level.
+        string levelProblem = LevelRules.Problem(def, x, z, rotation, level, buildings);
+        if (levelProblem != null) return levelProblem;
+        bool elevated = LevelRules.Elevated(def, level);
 
-        if (groundAt != null)
+        if (groundAt != null && !elevated)
         {
             foreach (var (cx, cz) in f.Cells())
             {
@@ -70,11 +75,12 @@ public sealed partial class GameAuthority
         {
             foreach (var b in buildings.All)
             {
-                if (b.GetFootprint().Overlaps(f)) return BuildRules.TextNoRoom;
+                var bdef = BuildingDatabase.Get(b.Def);
+                if (b.GetFootprint(bdef).Overlaps(f) && LevelRules.Conflicts(def, level, bdef, b.Level)) return BuildRules.TextNoRoom;
             }
         }
 
-        if (nodes != null)
+        if (nodes != null && !elevated)
         {
             double half = Math.Sqrt(f.W * f.W + f.D * f.D) * 0.5;
             foreach (var (id, facts) in nodes.Near(f.CenterX, f.CenterZ, half + BuildRules.Clearance))
@@ -84,7 +90,7 @@ public sealed partial class GameAuthority
             }
         }
 
-        if (players != null)
+        if (players != null && !elevated && !LevelRules.IsPlatform(def))
         {
             foreach (var (px, pz) in players)
             {
@@ -111,7 +117,7 @@ public sealed partial class GameAuthority
         }
         var positions = new List<(double, double)>();
         foreach (var other in _players.Values) positions.Add((other.X, other.Z));
-        string problem = PlacementProblem(def, c.X, c.Z, c.Rotation, GroundAt, Nodes, Changes, Buildings, positions);
+        string problem = PlacementProblem(def, c.X, c.Z, c.Rotation, GroundAt, Nodes, Changes, Buildings, positions, c.Level);
         if (problem != null)
         {
             BuildRejected(netId, problem);
@@ -130,6 +136,7 @@ public sealed partial class GameAuthority
             X = c.X,
             Z = c.Z,
             Rotation = c.Rotation,
+            Level = c.Level,
             Owner = _buildOwnerIds.TryGetValue(netId, out var pid) ? pid : $"net:{netId}",
         };
         if (def.StorageSlots > 0)
@@ -139,6 +146,7 @@ public sealed partial class GameAuthority
         }
         Buildings.Add(building);
         Sink?.Broadcast(new BuildingUpsertEvent(building.Clone(), netId));
+        Events?.Publish(new BuildingPlaced(netId, building.Id, building.Def));
         SyncInventory(netId, p);
     }
 
@@ -160,6 +168,7 @@ public sealed partial class GameAuthority
 
         Buildings.Remove(id);
         Sink?.Broadcast(new BuildingRemovedEvent(id, netId));
+        Events?.Publish(new BuildingRemoved(netId, id, building.Def));
 
         var gained = new List<ItemStack>();
         var rest = new List<ItemStack>();

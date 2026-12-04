@@ -65,6 +65,14 @@ Kanal 0 zuverlässig geordnet (Handshake, Befehle, Ereignisse), Kanal 1 unzuverl
    Position und Inventar, Spielerliste)` oder `Reject(Grund)` (Version, voll, Name doppelt …)
 3. Danach: `PlayerJoined/PlayerLeft`, `Moves` (Sammelpaket mit Serverzeit), `Correction`,
    `Command`, `Event`, `Ping/Pong`.
+4. Stufe 5: Der `WorldSnapshot` im Welcome trägt die Objekte der Welt (`Entities`, z. B. den
+   Wegweiser) und die aktiven Daten-Mods des Servers (`Mods`: Id, Version, Prüfsumme). Weichen die
+   Mods des Clients ab, bricht er den Beitritt ab („Mods passen nicht zum Server: …“, siehe
+   [MODDING.md](MODDING.md)).
+5. Weltzeit und Wetter (Stufe 29): Die Authority besitzt die `WorldClock` (Uhrzeit, Tag, Tageslänge
+   `dayMinutes` aus `balancing.json`). `WorldSnapshot.Clock` beim Beitritt, danach alle 10 s ein
+   `TimeEvent`; Clients rechnen dazwischen selbst weiter. Das Wetter (Klar, Bewölkt, Nebel, Regen,
+   Gewitter; nur Optik) folgt einem festen Plan aus Seed und Zeit, alle Seiten berechnen dasselbe.
 
 ## Speichern
 
@@ -72,6 +80,7 @@ Kanal 0 zuverlässig geordnet (Handshake, Befehle, Ereignisse), Kanal 1 unzuverl
 * Mitspieler: `players/<PlayerId>.json` im Spielstand des Hosts/Servers (Position, Blick,
   Inventar). Beim Wiederkommen steht man dort, wo man gegangen ist, mit seinem Inventar.
 * Clients speichern nichts von der fremden Welt.
+* Die Weltzeit steht in `metadata.json` (`WorldHours`, Stunden seit Tag 1, 00:00; fehlt = 08:00).
 
 ## Bedienung
 
@@ -92,6 +101,8 @@ Kanal 0 zuverlässig geordnet (Handshake, Befehle, Ereignisse), Kanal 1 unzuverl
 | `--server` | Dedizierter Server (mit Godot `--headless`). Dazu `--world=<Name>`, `--seed=`, `--size=`, `--port=`, `--bind=<IP>`, `--max-players=`, `--stop-file=<Datei>` (beendet und speichert, sobald die Datei existiert), `--quit-after=<s>` |
 | `--join=host:port` | Tritt beim Start direkt bei; `--name=`, `--player-id=` |
 | `--host=<port>` | Startet bzw. lädt eine Welt und öffnet sie (mit `--bind=127.0.0.1` nur lokal) |
+| `--mods=<Ordner>` | Eigener Mod-Ordner statt `%APPDATA%\ModularSandbox\mods` (Tests, mehrere Mod-Sets) |
+| `--time=HH:MM`, `--weather=<klar/bewölkt/nebel/regen/gewitter>` | Uhrzeit bzw. festes Wetter beim Laden/Erstellen einer Welt (Tests); `--log-time` schreibt `[mp] time:`-Zeilen bei jedem `TimeEvent` |
 | `--mp-test=<Rolle>` | Testablauf für `tools/mp_test.ps1` (a, b, host, walk, rejoin, reject), Dauer `--mp-time=` |
 
 ## Test
@@ -102,7 +113,11 @@ Kanal 0 zuverlässig geordnet (Handshake, Befehle, Ereignisse), Kanal 1 unzuverl
   Fenster mit Testablauf; prüft Beitreten, abgelehnten doppelten Namen, Bewegung und Figuren in
   beide Richtungen, Korrektur eines unerlaubten Sprungs, Baum fällt bei beiden, Beutel erscheint und
   verschwindet bei beiden, Wiederbeitritt mit gleicher Position, gleichem Inventar und gleichen
-  Werten, Herstellen, Essen und Trinken als Client, sauberes Beenden; danach dasselbe mit einem Host (`--host`) und einem Gast. Exit-Code 0 = alles bestanden.
+  Werten, Herstellen, Essen und Trinken als Client, gleiche Weltzeit und gleiches Wetter, sauberes Beenden; danach dasselbe mit einem Host (`--host`) und einem Gast. Exit-Code 0 = alles bestanden.
+* Ebenen (0.8, Stufe 11): `Building.Level` und `PlaceBuildingCommand.Level` (fehlt = 0),
+  `MoveState.Level` (Höhe weiter über `Elevation`); der Server prüft Bewegung nur in X/Z, Treppen
+  und Plattformen brauchen keine Ausnahme. `mp_test.ps1` prüft: Anna und Dora bauen Plattform und
+  Treppe und laufen hinauf, Hanna (Host) sieht Dora auf Ebene +1 (`[mp] seen-level`).
 
 ## Aufteilung der Arbeit (0.5.0)
 

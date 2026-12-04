@@ -126,6 +126,8 @@ public static class SaveSystem
             if (session.Changes.LastError != null) GD.PushWarning($"[save] chunks: {session.Changes.LastError}");
             session.Piles.Save(EntitiesFolder(save));
             session.Buildings?.Save(EntitiesFolder(save));
+            WorldExtras.Save(save, session);
+            if (session.Clock != null) save.Meta.WorldHours = Math.Round(session.Clock.TotalHours, 5);
         }
         save.Meta.LastPlayedUtc = DateTime.UtcNow;
         save.Meta.PlayTimeSeconds += addPlaySeconds;

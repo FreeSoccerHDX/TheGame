@@ -19,8 +19,14 @@ public sealed class WorldSession
     public CraftQueue Crafting { get; set; } = new();
     /// <summary>Placed buildings (authority's store on a host, the mirror's on a client).</summary>
     public BuildingStore Buildings { get; set; } = new();
+    /// <summary>Placed entities (stage 5; authority's store, or the copy from the snapshot on a client).</summary>
+    public EntityStore Entities { get; set; } = new();
+    /// <summary>World statistics (authority side only; null on a client).</summary>
+    public WorldStats Stats { get; set; }
     /// <summary>How the local player changes shared state (LocalActions or ClientMirror); set by Main.</summary>
     public IGameActions Actions { get; set; }
+    /// <summary>World time and weather (stage 29): the authority's clock on a host, the mirror's on a client.</summary>
+    public WorldClock Clock { get; set; } = new();
 
     public WorldSession(WorldChanges changes, PileStore piles, Inventory inventory)
     {

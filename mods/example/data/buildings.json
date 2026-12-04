@@ -1,0 +1,18 @@
+// Same format as data/buildings.json. Without a known "model" the game shows a plain box.
+{
+  "buildings": [
+    {
+      "id": "building.stone_bench",
+      "name": "Steinbank",
+      "description": "Eine schlichte Bank aus Steinplatten. Zum Ausruhen und Aussicht genießen (Beispiel-Mod).",
+      "category": "Deko",
+      "sizeX": 2,
+      "sizeZ": 1,
+      "height": 0.5,
+      "cost": [
+        { "item": "item.stone_slab", "amount": 2 },
+      ],
+      "icon": "stone_bench.png",
+    },
+  ],
+}

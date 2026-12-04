@@ -54,6 +54,24 @@ public partial class BuildMenu : Control
     /// <summary>Building type chosen for placing, or null.</summary>
     public BuildingDef Selected => Current == Mode.Place ? _selected : null;
     public int BuildRotation => _rotation;
+    int _level;
+    /// <summary>Level the chosen building goes on (stage 11; PageUp/PageDown in build mode).</summary>
+    public int BuildLevel => _level;
+    int PlayerLevel => _world?.Player is { } pl && IsInstanceValid(pl) ? pl.Level : 0;
+
+    /// <summary>Steps the build level up or down among the levels the chosen building allows (false = no other level).</summary>
+    public bool StepLevel(bool up)
+    {
+        if (_selected == null) return false;
+        var allowed = LevelRules.AllowedLevels(_selected);
+        int i = allowed.IndexOf(_level) + (up ? 1 : -1);
+        if (i < 0 || i >= allowed.Count) return false;
+        _level = allowed[i];
+        _hasCell = false;
+        UpdatePreview();
+        UpdateStatus();
+        return true;
+    }
     /// <summary>Origin cell under the cursor (valid while a building is chosen and the cursor is on the ground).</summary>
     public (int X, int Z)? Cell => _hasCell ? (_cellX, _cellZ) : null;
     /// <summary>Why the preview spot is blocked (null = allowed).</summary>
@@ -171,6 +189,7 @@ public partial class BuildMenu : Control
             return;
         }
         _selected = def;
+        _level = LevelRules.DefaultLevel(def, PlayerLevel);
         SetMode(Mode.Place);
     }
 
@@ -221,7 +240,7 @@ public partial class BuildMenu : Control
             ShowProblem(problem);
             return problem;
         }
-        _session.Actions.Send(new PlaceBuildingCommand(_selected.Id, x, z, _rotation));
+        _session.Actions.Send(new PlaceBuildingCommand(_selected.Id, x, z, _rotation, _level));
         return null;
     }
 
@@ -262,7 +281,7 @@ public partial class BuildMenu : Control
         }
         var players = p != null ? new[] { (p.WorldX, p.WorldZ) } : null;
         string problem = GameAuthority.PlacementProblem(def, x, z, rotation, (gx, gz) => gen.Height(gx, gz), _lookup,
-            _session.Changes, _session.Buildings, players);
+            _session.Changes, _session.Buildings, players, def == _selected ? _level : LevelRules.DefaultLevel(def, PlayerLevel));
         if (problem != null) return problem;
         if (!BuildRules.CanAfford(def, _session.Inventory)) return $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, _session.Inventory)}";
         return null;
@@ -301,12 +320,13 @@ public partial class BuildMenu : Control
             view.HideGhost();
             return;
         }
+        if (_level >= 1) (wx, wz) = PickOnLevel(screen, wx, wz);
         var (x, z) = Footprint.OriginFor(_selected, _rotation, wx, wz);
         _cellX = x;
         _cellZ = z;
         _hasCell = true;
         _problem = CheckPlacement(_selected, x, z, _rotation);
-        view.ShowGhost(_selected, x, z, _rotation, _problem == null);
+        view.ShowGhost(_selected, x, z, _rotation, _problem == null, _level);
         UpdateStatus();
     }
 
@@ -322,6 +342,11 @@ public partial class BuildMenu : Control
         if (e.IsActionPressed("move_to"))
         {
             SetMode(Mode.None);
+            return true;
+        }
+        if (Current == Mode.Place && InputMap.HasAction("level_up") && (e.IsActionPressed("level_up") || e.IsActionPressed("level_down")))
+        {
+            if (!StepLevel(e.IsActionPressed("level_up"))) AudioManager.Play(Sfx.Denied);
             return true;
         }
         if (!e.IsActionPressed("interact")) return false;
@@ -425,7 +450,7 @@ public partial class BuildMenu : Control
                     text = $"{_selected?.Name}: {_problem}";
                     warn = true;
                 }
-                else text = $"{_selected?.Name} · Linksklick: bauen · {KeyLabel("build_rotate")}: drehen · Rechtsklick: fertig";
+                else text = $"{_selected?.Name} · {LevelText(_level)} · Linksklick: bauen · {KeyLabel("build_rotate")}: drehen · Rechtsklick: fertig";
                 break;
             case Mode.Remove:
                 text = "Abreißen · Linksklick auf ein Gebäude · Rechtsklick: fertig";
@@ -436,6 +461,28 @@ public partial class BuildMenu : Control
         }
         _status.Text = text;
         _status.AddThemeColorOverride("font_color", warn ? UiTheme.Warning : UiTheme.TextDim);
+    }
+
+    static string LevelText(int level) => level == 0 ? "Ebene 0" : level > 0 ? $"Ebene +{level}" : $"Ebene −{-level}";
+
+    /// <summary>
+    /// The point under the cursor on the build level: the camera ray against the horizontal plane at
+    /// the figure's height (standing on that level) or the ground below plus the level height.
+    /// </summary>
+    (double X, double Z) PickOnLevel(Vector2 screen, double wx, double wz)
+    {
+        var cam = _world?.Rig?.Camera;
+        var p = _world?.Player;
+        if (cam == null) return (wx, wz);
+        float y = p != null && p.Level == _level && p.OnStructure
+            ? p.Elevation
+            : TileBuilder.SurfaceHeight(_world.Generator, wx, wz) + _level * LevelRules.Height;
+        Vector3 o = cam.ProjectRayOrigin(screen), d = cam.ProjectRayNormal(screen);
+        if (Mathf.Abs(d.Y) < 1e-4f) return (wx, wz);
+        float t = (y - o.Y) / d.Y;
+        if (t <= 0f) return (wx, wz);
+        var hit = o + d * t;
+        return (hit.X + _world.OriginX, hit.Z + _world.OriginZ);
     }
 
     static string KeyLabel(string action)

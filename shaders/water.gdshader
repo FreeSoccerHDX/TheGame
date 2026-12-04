@@ -15,6 +15,8 @@ uniform float depth_fade = 6.0;    // metres until the deep colour dominates
 uniform float opacity_fade = 1.0;  // metres until the ground is no longer visible through the water
 uniform float foam_depth = 0.25;
 uniform float normal_strength = 0.55;
+// Scales the self-glow with daylight (day/night cycle, set by DayNightCycle; 1 = day).
+uniform float light_level = 1.0;
 
 varying vec3 v_world;
 
@@ -44,7 +46,7 @@ void fragment() {
 	ALPHA = clamp(mix(0.55, 1.0, opaque) + foam * 0.2, 0.0, 1.0);
 	NORMAL_MAP = n;
 	NORMAL_MAP_DEPTH = normal_strength;
-	EMISSION = col * 0.18 * (1.0 - foam);
+	EMISSION = col * 0.18 * light_level * (1.0 - foam);
 	ROUGHNESS = roughness;
 	SPECULAR = reflection;
 }

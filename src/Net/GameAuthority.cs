@@ -172,6 +172,7 @@ public sealed partial class GameAuthority
         TickCrafting(dt);
         TickVitals(dt);
         TickStations(dt);
+        TickClock(dt);
     }
 
     /// <summary>Everything a joining client needs to mirror the shared world state (copies, safe to serialise later).</summary>
@@ -181,6 +182,8 @@ public sealed partial class GameAuthority
         foreach (var (id, state) in Changes.All()) snapshot.Nodes.Add(new NodeStateEntry(id, state));
         foreach (var pile in Piles.All) snapshot.Piles.Add(pile.Clone());
         foreach (var b in Buildings.All) snapshot.Buildings.Add(b.Clone());
+        AddEntitiesAndMods(snapshot);
+        snapshot.Clock = Clock.ToSync();
         return snapshot;
     }
 
@@ -259,6 +262,7 @@ public sealed partial class GameAuthority
         Changes.TryGet(id, out var state);
         var fx = !depleted ? NodeFx.Strike : id.Kind == ResourceKind.Tree ? NodeFx.Felled : NodeFx.Depleted;
         Sink?.Broadcast(new NodeChangedEvent(id, state, netId, fx, p.X, p.Z));
+        if (depleted) Events?.Publish(new NodeDepleted(netId, id, node.Def.Id, id.Kind == ResourceKind.Tree));
         Give(netId, p, drops, id, node);
     }
 
@@ -278,6 +282,7 @@ public sealed partial class GameAuthority
         {
             SyncInventory(netId, p);
             foreach (var g in gained) Sink?.Send(netId, new ItemsGainedEvent(g.Item, g.Count, id));
+            PublishGained(netId, gained, "gather");
         }
         if (overflow.Count == 0) return;
 

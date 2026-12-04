@@ -52,6 +52,11 @@ public static class GameData
             BuildingDatabase.LoadFromJson(json);
             ReportWarnings("buildings.json", BuildingDatabase.Warnings);
         });
+        LoadFile("entities.json", json =>
+        {
+            EntityDatabase.LoadFromJson(json);
+            ReportWarnings("entities.json", EntityDatabase.Warnings);
+        });
         CheckReferences();
         GD.Print($"[data] {ItemDatabase.All.Count} items, {ResourceDatabase.All.Count} resources, " +
                  $"{RecipeDatabase.All.Count} recipes, {Balancing.Current.InventorySlots} slots, mode {Balancing.Current.ResourceMode}");
@@ -93,7 +98,7 @@ public static class GameData
                 GD.PushError($"[data] {path} could not be read ({err}), using defaults");
                 return;
             }
-            apply(json);
+            apply(ModularSandbox.Core.ModLoader.Merge(name, json));
         }
         catch (JsonException e)
         {
@@ -133,7 +138,7 @@ public static class GameData
     /// </summary>
     static Texture2D LoadIcon(string fileName)
     {
-        string path = IconFolder + fileName;
+        string path = System.IO.Path.IsPathRooted(fileName) ? fileName : IconFolder + fileName; // mods: absolute path
         try
         {
             string global = ProjectSettings.GlobalizePath(path);

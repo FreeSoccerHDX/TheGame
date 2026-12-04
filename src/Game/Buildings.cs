@@ -41,6 +41,12 @@ public sealed class BuildingDef
     public int StorageSlots { get; set; }
     /// <summary>Light radius in metres (campfire), 0 = none.</summary>
     public float LightRadius { get; set; }
+    /// <summary>Level role (stage 11): "platform" (walkable floor on level ≥ 1), "connector" (stairs between levels) or null.</summary>
+    public string Role { get; set; }
+    /// <summary>Levels this type may be placed on (null = every level of LevelRules.Min..Max).</summary>
+    public List<int> Levels { get; set; }
+    /// <summary>Connector only: the level the stairs lead to from their own level.</summary>
+    public int? ConnectsTo { get; set; }
 }
 
 /// <summary>All building types (loaded by GameData from data/buildings.json).</summary>
@@ -62,6 +68,7 @@ public static class BuildingDatabase
     {
         var warnings = new List<string>();
         var defs = GameJson.ReadList<BuildingDef>(json, "buildings", warnings);
+        LevelRules.LoadFromJson(json, warnings);
         var byId = new Dictionary<string, BuildingDef>(StringComparer.Ordinal);
         var order = new List<BuildingDef>();
         bool checkItems = ItemDatabase.All.Count > 0;
@@ -130,6 +137,13 @@ public static class BuildingDatabase
         }
         def.Cost = cost;
         if (string.IsNullOrWhiteSpace(def.Station)) def.Station = null;
+        if (string.IsNullOrWhiteSpace(def.Role)) def.Role = null;
+        if (def.Role != null && def.Role != LevelRules.RolePlatform && def.Role != LevelRules.RoleConnector)
+        {
+            warnings.Add($"{def.Id}: unknown role \"{def.Role}\" ignored");
+            def.Role = null;
+        }
+        if (def.Role == LevelRules.RoleConnector && def.ConnectsTo == null) def.ConnectsTo = 1;
         return true;
     }
 
@@ -152,6 +166,8 @@ public sealed class Building
     public string Owner { get; set; }
     /// <summary>Content of a storage building (StorageSlots entries), null otherwise.</summary>
     public List<SlotData> Storage { get; set; }
+    /// <summary>Level (stage 11): 0 = ground, 1 = on platforms, -1 = cellar. Old saves without it = 0.</summary>
+    public int Level { get; set; }
 
     /// <summary>Footprint of this building (needs its definition; unknown definition = 1×1).</summary>
     public Footprint GetFootprint(BuildingDef def = null)
@@ -168,6 +184,7 @@ public sealed class Building
         Z = Z,
         Rotation = Rotation,
         Owner = Owner,
+        Level = Level,
         Storage = Storage?.Select(s => new SlotData { Slot = s.Slot, Item = s.Item, Count = s.Count }).ToList(),
     };
 }

@@ -35,6 +35,9 @@ public static class InputSetup
         new("toggle_crafting", "Herstellen", GroupActions, new[] { "key:C" }),
         new("toggle_build", "Bauen", GroupActions, new[] { "key:B" }),
         new("build_rotate", "Gebäude drehen", GroupActions, new[] { "key:R" }),
+        // Levels (stage 11): build level in build mode, otherwise the view filter (BuildingView).
+        new("level_up", "Ebene hoch", GroupActions, new[] { "key:PageUp" }),
+        new("level_down", "Ebene runter", GroupActions, new[] { "key:PageDown" }),
         // Turning and tilting the camera are unbound by default (Q/E and R/F stay free); they can be bound in the options.
         new("cam_rot_left", "Kamera links drehen", GroupCamera, Array.Empty<string>()),
         new("cam_rot_right", "Kamera rechts drehen", GroupCamera, Array.Empty<string>()),

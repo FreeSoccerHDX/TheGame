@@ -1,0 +1,59 @@
+using System;
+using System.IO;
+using Godot;
+using ModularSandbox.Game;
+using ModularSandbox.World;
+
+namespace ModularSandbox.Core;
+
+/// <summary>
+/// Roadmap stage 5 parts of a save: the entities (entities/entities.json; the spawn signpost is
+/// placed when a world has no such file yet) and the world statistics (world_state/stats.json),
+/// which count the authority's domain events from <see cref="GameEvents.Bus"/>. Authority side
+/// only (single player, host, dedicated server).
+/// </summary>
+public static class WorldExtras
+{
+    static WorldStats _active;
+
+    public static string StatsFolder(SaveInfo save) => Path.Combine(save.FolderPath, "world_state");
+
+    /// <summary>Loads entities and statistics into the session and attaches the statistics to the bus (detaching those of an earlier world).</summary>
+    public static void Load(SaveInfo save, WorldSession session, WorldGenerator gen)
+    {
+        session.Entities = new EntityStore();
+        session.Entities.Load(SaveSystem.EntitiesFolder(save));
+        if (session.Entities.LastError != null) GD.PushWarning($"[save] {session.Entities.LastError}");
+        if (!session.Entities.FromFile && gen != null)
+        {
+            var (x, z) = gen.FindSpawn();
+            int placed = session.Entities.PlaceSpawnEntities(x, z);
+            GD.Print($"[save] placed {placed} spawn entities near ({x:0.0}, {z:0.0})");
+        }
+        _active?.Detach();
+        session.Stats = WorldStats.Load(StatsFolder(save)).Attach(GameEvents.Bus);
+        _active = session.Stats;
+        GD.Print($"[save] entities: {session.Entities.All.Count}; stats: {session.Stats.Summary()}");
+    }
+
+    /// <summary>Called by SaveSystem.Save with the session.</summary>
+    public static void Save(SaveInfo save, WorldSession session)
+    {
+        try
+        {
+            session.Entities?.Save(SaveSystem.EntitiesFolder(save));
+            session.Stats?.Save(StatsFolder(save));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            GD.PushWarning($"[save] entities/stats not saved: {e.Message}");
+        }
+    }
+
+    /// <summary>Leaving a world: the statistics stop counting.</summary>
+    public static void Detach()
+    {
+        _active?.Detach();
+        _active = null;
+    }
+}

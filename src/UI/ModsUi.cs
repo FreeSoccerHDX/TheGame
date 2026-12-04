@@ -1,0 +1,62 @@
+using System;
+using System.Linq;
+using Godot;
+using ModularSandbox.Core;
+using ModularSandbox.Game;
+using ModularSandbox.World;
+
+namespace ModularSandbox.UI;
+
+/// <summary>
+/// Roadmap stage 5 in the interface: a quiet "Mods: 1 geladen – Beispiel-Mod 1.0" line in the
+/// bottom right corner of the main menu (tooltip: details and warnings) and the sections "Mods"
+/// and "Statistik" in the debug window (F2).
+/// </summary>
+public static class ModsUi
+{
+    /// <summary>The menu label (for tests).</summary>
+    public static Label MenuLabel { get; private set; }
+
+    public static void Attach(MainMenu menu, DebugPanel debug, Func<WorldSession> session)
+    {
+        MenuLabel = UiTheme.Label(ModLoader.Summary, 14, UiTheme.TextDim);
+        MenuLabel.Name = "ModsInfo";
+        MenuLabel.SetAnchorsPreset(Control.LayoutPreset.BottomRight);
+        MenuLabel.GrowHorizontal = Control.GrowDirection.Begin;
+        MenuLabel.GrowVertical = Control.GrowDirection.Begin;
+        MenuLabel.OffsetRight = -24;
+        MenuLabel.OffsetBottom = -18;
+        MenuLabel.HorizontalAlignment = HorizontalAlignment.Right;
+        MenuLabel.MouseFilter = Control.MouseFilterEnum.Pass;
+        // Readable over bright sand and water of the demo world.
+        MenuLabel.AddThemeColorOverride("font_color", UiTheme.Text);
+        MenuLabel.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.05f, 0.07f, 0.85f));
+        MenuLabel.AddThemeConstantOverride("outline_size", 5);
+        MenuLabel.TooltipText = Details();
+        menu.AddChild(MenuLabel);
+
+        debug.AddLine("Mods", "mods", () => ModLoader.Summary);
+        debug.AddLine("Mods", "warnings", () => ModLoader.Warnings.Count == 0 ? null : $"{ModLoader.Warnings.Count} Warnungen (siehe Log)");
+        debug.AddLine("Statistik", "stats", () =>
+        {
+            var s = session();
+            if (s == null) return null;
+            return s.Stats == null ? "Statistik wird nur beim Gastgeber geführt" : s.Stats.Summary();
+        });
+        debug.AddLine("Statistik", "entities", () =>
+        {
+            var s = session();
+            return s?.Entities == null ? null : $"Objekte {s.Entities.All.Count} · Ereignisse {GameEvents.Bus.Published}";
+        });
+    }
+
+    /// <summary>Tooltip text: every mod with id, version, description and folder; then the warnings.</summary>
+    static string Details()
+    {
+        var lines = ModLoader.Mods.Select(m => $"{m.Manifest.Name} {m.Manifest.Version} ({m.Id}, {(m.Source.Origin == "res" ? "mitgeliefert" : "Mod-Ordner")}): {m.Manifest.Description}").ToList();
+        if (ModLoader.Disabled.Count > 0) lines.Add("Ausgeschaltet: " + string.Join(", ", ModLoader.Disabled.Select(d => d.Name)));
+        lines.Add($"Eigene Mods: {ModLoader.UserFolder}");
+        foreach (var w in ModLoader.Warnings.Take(8)) lines.Add("Warnung: " + w);
+        return string.Join("\n", lines);
+    }
+}

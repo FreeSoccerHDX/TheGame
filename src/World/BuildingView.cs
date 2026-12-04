@@ -12,7 +12,7 @@ namespace ModularSandbox.World;
 /// building and answers hit tests (screen position → building). Follows floating-origin shifts by
 /// itself. Child of the <see cref="WorldView"/>.
 /// </summary>
-public partial class BuildingView : Node3D
+public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
 {
     static readonly Color GhostOk = new(0.35f, 0.95f, 0.45f, 0.42f);
     static readonly Color GhostBlocked = new(1f, 0.3f, 0.25f, 0.42f);
@@ -64,10 +64,12 @@ public partial class BuildingView : Node3D
 
     public override void _Process(double delta)
     {
-        if (_view == null || (_view.OriginX == _originX && _view.OriginZ == _originZ)) return;
+        UpdateLevelVisibility(delta);
+        if (_view == null || (_view.OriginX == _originX && _view.OriginZ == _originZ && !_replaceAll)) return;
         _originX = _view.OriginX;
         _originZ = _view.OriginZ;
-        foreach (var (b, node) in _nodes.Values) Place(node, b.GetFootprint(), b.Rotation);
+        _replaceAll = false;
+        foreach (var (b, node) in _nodes.Values) PlaceBuilding(node, b);
         if (_highlighted != null) SetHighlight(_highlighted, _highlightRemove);
     }
 
@@ -85,13 +87,16 @@ public partial class BuildingView : Node3D
         node.AddChild(CreateModel(def));
         AddChild(node);
         _nodes[b.Id] = (b, node);
-        Place(node, b.GetFootprint(def), b.Rotation);
+        PlaceBuilding(node, b);
+        _replaceAll = true; // stairs and buildings on platforms depend on other buildings' heights
     }
 
     void Remove(Building b)
     {
         if (!_nodes.Remove(b.Id, out var entry)) return;
         entry.Node.QueueFree();
+        _replaceAll = true;
+        _levelState.Remove(b.Id);
         if (_highlighted != null && _highlighted.Id == b.Id) SetHighlight(null, false);
     }
 
@@ -103,7 +108,7 @@ public partial class BuildingView : Node3D
             return;
         }
         _nodes[b.Id] = (b, entry.Node); // the mirror replaces the object on every upsert
-        Place(entry.Node, b.GetFootprint(), b.Rotation);
+        PlaceBuilding(entry.Node, b);
     }
 
     /// <summary>The model of a building type, or a plain box of its footprint and height.</summary>
@@ -139,7 +144,7 @@ public partial class BuildingView : Node3D
     // ---------------------------------------------------------------- ghost
 
     /// <summary>Shows the build preview of <paramref name="def"/> at origin cell (x, z) with the rotation; green when <paramref name="ok"/>.</summary>
-    public void ShowGhost(BuildingDef def, int x, int z, int rotation, bool ok)
+    public void ShowGhost(BuildingDef def, int x, int z, int rotation, bool ok, int level = 0)
     {
         if (def == null)
         {
@@ -176,7 +181,7 @@ public partial class BuildingView : Node3D
         }
         _ghostMaterial.AlbedoColor = ok ? GhostOk : GhostBlocked;
         GhostOkShown = ok;
-        Place(_ghost, Footprint.Of(def, x, z, rotation), rotation);
+        PlaceBuilding(_ghost, new Building { Def = def.Id, X = x, Z = z, Rotation = rotation, Level = level });
         _ghost.Visible = true;
     }
 
@@ -231,7 +236,7 @@ public partial class BuildingView : Node3D
         float h = (def?.Height ?? 1f) + 0.15f;
         _highlightMaterial.AlbedoColor = remove ? HighlightRemove : HighlightUse;
         _highlight.Scale = new Vector3(f.W + 0.12f, h, f.D + 0.12f);
-        _highlight.Position = new Vector3((float)(f.CenterX - _view.OriginX), GroundOf(f) + h * 0.5f - 0.05f, (float)(f.CenterZ - _view.OriginZ));
+        _highlight.Position = new Vector3((float)(f.CenterX - _view.OriginX), PickBase(building, def) + h * 0.5f - 0.05f, (float)(f.CenterZ - _view.OriginZ));
         _highlight.Visible = true;
     }
 
@@ -245,9 +250,10 @@ public partial class BuildingView : Node3D
         float bestT = float.MaxValue;
         foreach (var (b, _) in _nodes.Values)
         {
+            if (!Pickable(b)) continue; // hidden or faded levels are not clickable
             var def = BuildingDatabase.Get(b.Def);
             var f = b.GetFootprint(def);
-            float ground = GroundOf(f);
+            float ground = PickBase(b, def);
             var min = new Vector3((float)(f.X0 - _view.OriginX), ground - 0.2f, (float)(f.Z0 - _view.OriginZ));
             var max = new Vector3((float)(f.X1 - _view.OriginX), ground + (def?.Height ?? 1f) + 0.15f, (float)(f.Z1 - _view.OriginZ));
             if (RayBox(o, d, min, max, out float t) && t < bestT)

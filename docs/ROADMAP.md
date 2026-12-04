@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 20 / 50 Stufen erledigt** (Version 0.7.0) · als Nächstes: **Eventbus und Daten-Mods, Ebenen (Stufen 5, 11)**, danach Produktion
+**Stand: 23 / 50 Stufen erledigt** (Version 0.8.0) · als Nächstes: **Produktion: erste Maschinen, Energie, Förderbänder (Stufen 23–25, Version 0.9)**
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 
@@ -17,7 +17,7 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 | 2 | Daten-IDs und JSON-Daten (Gegenstände, Ressourcen, Balancing) | ✅ | 0.3 |
 | 3 | Deterministische Seed-Generierung | ✅ | 0.1 |
 | 4 | Spielstände: Welt anlegen, laden, speichern, Backups | ✅ | 0.1 |
-| 5 | Eventbus, Test-Entity, Daten-Mods aus einem Mod-Ordner laden | ⬜ | |
+| 5 | Eventbus, Test-Entity, Daten-Mods aus einem Mod-Ordner laden | ✅ | 0.8 |
 
 ## Phase 1 – Weltkern
 
@@ -28,7 +28,7 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 | 8 | Kamera: Zoom, Drehen, Neigen, Folgen | ✅ | 0.1 |
 | 9 | Spielfigur: Laufen, Rennen, Hänge, Schwimmen, Kollision, Röntgen-Umriss | ✅ | 0.2 |
 | 10 | Menüs, Optionen, Tastenbelegung, Musik und Sounds, Update-Knopf, ferne Bäume | ✅ | 0.4 |
-| 11 | Ebenen −1 / 0 / +1 und Ebenen-Ausblendung der Kamera | ⬜ | |
+| 11 | Ebenen −1 / 0 / +1 und Ebenen-Ausblendung der Kamera (Plattform, Treppe; −1 nur als Regel, noch ohne Keller) | ✅ | 0.8 |
 
 ## Phase 2 – Netzwerk-Spike (Multiplayer-Grundlage)
 
@@ -66,7 +66,7 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 
 | # | Stufe | Status | Version |
 |---|---|---|---|
-| 29 | Tag-Nacht-Zyklus, Wetter Stufe 1 (optisch) | ⬜ | |
+| 29 | Tag-Nacht-Zyklus, Wetter Stufe 1 (optisch) | ✅ | 0.8 |
 | 30 | Navigation und Pfadfindung | ⬜ | |
 | 31 | Arbeiter, Auftragsbörse, Intelligenzstufen 0–2 | ⬜ | |
 | 32 | Landwirtschaft, Tierhaltung, Forst | ⬜ | |
@@ -121,8 +121,8 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
    Multiplayer mitgetestet (`tools/mp_test.ps1`).
 3. **Handcrafting, Hunger/Durst und Leben** (Stufen 18–19, Version 0.6) – erledigt.
 4. **Bauen** (Stufen 20–22, Version 0.7) – erledigt.
-   **Als Nächstes:** Stufe 5 und 11 (Eventbus/Daten-Mods, Ebenen).
-5. Danach Produktion (Phase 4).
+5. **Eventbus/Daten-Mods, Ebenen, Tag und Nacht mit Wetter** (Stufen 5, 11, 29, Version 0.8) – erledigt.
+6. **Als Nächstes:** Produktion (Phase 4), beginnend mit Maschinen, Energie und Förderbändern (23–25).
 
 ## Versionen
 
@@ -135,6 +135,7 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 | 0.4.1 | Leisere Startlautstärke, eigener Regler für Umgebungsgeräusche | – |
 | 0.4.2 | Update-Dialog: Anmeldung bei GitHub per Knopf (privates Repository) | – |
 | 0.4.3 | Suche in der Tastenbelegung (Taste oder Aktion), Inventar auf E, Kamera drehen ohne Standardtaste, Steuerungsmodus V entfällt (Figur blickt in Laufrichtung), Startlautstärken 60/10/60/30 %, Hover zeigt Schläge und Ertrag | – |
+| 0.8.0 | Eventbus mit Weltstatistik, Wegweiser als erstes Objekt, Daten-Mods aus `mods/` (Beispiel-Mod, Prüfung im Mehrspieler), Ebenen −1/0/+1 mit Holzplattform und Holztreppe und Ausblenden oberer Ebenen, Tag-Nacht-Zyklus mit Uhr, Wetter (Klar, Bewölkt, Nebel, Regen, Gewitter) | 5, 11, 29 |
 | 0.7.0 | Bauen (Taste B) mit Vorschau, Drehen und Abreißen, Kiste mit Lager-Oberfläche, Werkbank und Lagerfeuer als Stationen mit eigenen Rezepten, Bratapfel und geröstete Kiefernsamen, Lagerfeuer-Licht | 20, 21, 22 |
 | 0.6.0 | Herstellen von Hand (Taste C, Warteschlange, Stein- und Feuersteinwerkzeuge, Bretter), Hunger, Durst und Leben mit Anzeige, Essen (Rechtsklick) und Trinken (Linksklick auf Wasser), Nahrung von Bäumen, Debug-Fenster (F2), Neigen ohne Standardtaste | 18, 19 |
 | 0.5.0 | Mehrspieler: Hauptmenü Einzel-/Mehrspieler, Serverliste, „Für Mitspieler öffnen“, Dedicated Server, Regeln beim Host/Server (Abbau, Beutel, Inventar), andere Spieler mit Farbe, Namen und Glättung, Spielerliste (Tab), Spielstand pro Mitspieler, automatischer Mehrspieler-Test | 12–16 |

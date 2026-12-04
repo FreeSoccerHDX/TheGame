@@ -13,6 +13,12 @@
 //   station       crafting station it provides ("workbench", "campfire"), optional
 //   storageSlots  slots of a storage building (chest), 0 = none
 //   lightRadius   light radius in metres (campfire), 0 = none
+//   role          levels (stage 11): "platform" = walkable floor on level +1 (on posts from the ground),
+//                 "connector" = stairs from their level to "connectsTo", rising towards the front (−Z at rotation 0)
+//   levels        levels the building may stand on, e.g. [1]; missing = every level of "levels.min..max"
+//   connectsTo    connector only: the level the stairs lead to (default +1)
+// Root "levels": level range (min, max; special areas may widen it later) and the height of one level
+// step in metres (a platform floor lies level × height above the highest ground corner of its footprint).
 {
   "buildings": [
     {
@@ -62,5 +68,39 @@
       "station": "campfire",
       "lightRadius": 6,
     },
+    {
+      "id": "building.platform",
+      "name": "Holzplattform",
+      "description": "Ein Bretterboden auf Pfosten, eine Ebene über dem Boden. Darauf kannst du weitere Gebäude stellen, darunter bleibt Platz.",
+      "category": "Ebenen",
+      "sizeX": 2,
+      "sizeZ": 2,
+      "height": 0.3,
+      "cost": [
+        { "item": "item.planks", "amount": 4 },
+        { "item": "item.wood", "amount": 1 },
+      ],
+      "icon": "planks.png",
+      "role": "platform",
+      "levels": [1],
+    },
+    {
+      "id": "building.stairs",
+      "name": "Holztreppe",
+      "description": "Eine Treppe vom Boden hinauf zu einer Plattform. Stell sie mit dem oberen Ende an eine Plattform.",
+      "category": "Ebenen",
+      "sizeX": 1,
+      "sizeZ": 4,
+      "height": 2.6,
+      "cost": [
+        { "item": "item.planks", "amount": 2 },
+        { "item": "item.wood", "amount": 1 },
+      ],
+      "icon": "planks.png",
+      "role": "connector",
+      "levels": [0],
+      "connectsTo": 1,
+    },
   ],
+  "levels": { "min": -1, "max": 1, "height": 2.6 },
 }

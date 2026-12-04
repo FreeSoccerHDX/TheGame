@@ -185,7 +185,7 @@ public partial class Main
             var env = GetNodeOrNull<WorldEnvironment>("Environment")?.Environment;
             float sun = _sun?.LightEnergy ?? 1f;
             float bg = env?.BackgroundEnergyMultiplier ?? 1f, amb = env?.AmbientLightEnergy ?? 1f;
-            if (_sun != null) _sun.LightEnergy = 0.02f;
+            SetTourTime(23.0); // night through the day/night cycle (stage 29)
             if (env != null)
             {
                 env.BackgroundEnergyMultiplier = 0.08f;
@@ -194,7 +194,7 @@ public partial class Main
             _world.Rig.ZoomTo(11f, 40f);
             await Wait(1.2);
             await Shot(dir, "campfire_night");
-            if (_sun != null) _sun.LightEnergy = sun;
+            SetTourTime(10.0);
             if (env != null)
             {
                 env.BackgroundEnergyMultiplier = bg;

@@ -1,0 +1,16 @@
+// Same format as data/recipes.json (only the "recipes" list is read from mods).
+{
+  "recipes": [
+    {
+      "id": "recipe.stone_slab",
+      "inputs": [
+        { "item": "item.stone", "count": 2 },
+      ],
+      "outputs": [
+        { "item": "item.stone_slab", "count": 1 },
+      ],
+      "duration": 1.0,
+      "handcraft": true,
+    },
+  ],
+}

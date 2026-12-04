@@ -71,6 +71,7 @@ public partial class WorldView : Node3D
             Buildings = new BuildingView { Name = "Buildings" };
             Buildings.Init(this, Session.Buildings);
             AddChild(Buildings);
+            AddChild(EntityView.For(this, Session.Entities)); // stage 5: test entity (signpost)
             Highlight = new SelectionHighlight { Name = "Highlight" };
             Highlight.Init(this);
             AddChild(Highlight);

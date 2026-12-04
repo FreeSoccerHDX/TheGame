@@ -104,6 +104,7 @@ public partial class PlayerCharacter : Node3D
         _corrY = 0f;
         GroundSpeed = 0f;
         ClearTarget();
+        ResetLevel();
         float ground = GroundAt(x, z);
         Swimming = WaterLevel - ground > SwimEnterDepth;
         Elevation = TargetElevation(ground);
@@ -140,7 +141,7 @@ public partial class PlayerCharacter : Node3D
     /// </summary>
     public Net.MoveState CaptureMoveState(uint seq) =>
         new(WorldX, WorldZ, Elevation, Mathf.Wrap(Facing, -Mathf.Pi, Mathf.Pi), GroundSpeed, Swimming,
-            _toolShown, _working ? Mathf.Clamp(_phase, 0f, 1f) : -1f, seq);
+            _toolShown, _working ? Mathf.Clamp(_phase, 0f, 1f) : -1f, seq, Level);
 
     /// <summary>
     /// The server rejected our position: move to (x, z). Closer than <see cref="CorrectionSnapDistance"/>
@@ -172,6 +173,7 @@ public partial class PlayerCharacter : Node3D
         if (!Swimming && WaterLevel - ground > SwimEnterDepth) Swimming = true;
         else if (Swimming && WaterLevel - ground < SwimLeaveDepth) Swimming = false;
         _yOffset = 0f;
+        ResetLevel(); // a correction puts the figure on the ground (stage 11)
         Elevation = TargetElevation(ground);
         _corrY = shownY - Elevation;
         UpdateTransform();
@@ -289,6 +291,7 @@ public partial class PlayerCharacter : Node3D
     {
         float len = step.Length();
         if (len < 1e-6f) return;
+        if (MoveOnLevels(step)) return; // platforms and stairs (stage 11, PlayerLevels.cs)
         float factor = Climb(step / len, ground);
         if (factor <= 0f)
         {
@@ -329,6 +332,7 @@ public partial class PlayerCharacter : Node3D
 
     void UpdateElevation(float dt)
     {
+        if (UpdateLevelElevation(dt)) return;
         float ground = GroundAt(WorldX, WorldZ);
         float depth = WaterLevel - ground;
         bool was = Swimming;
@@ -368,7 +372,7 @@ public partial class PlayerCharacter : Node3D
 
     void PickTarget(Vector2 screen)
     {
-        if (_view.PickGround(screen, out double x, out double z)) SetMoveTarget(x, z);
+        if (_view.PickGround(screen, out double x, out double z)) SetMoveTarget(OnStructure ? PickOnLevel(screen, x, z) : (x, z));
     }
 
     public override void _UnhandledInput(InputEvent e)

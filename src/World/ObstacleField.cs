@@ -51,13 +51,35 @@ public sealed class ObstacleField
 
     void MarkBoxes(Building _) => _boxesDirty = true;
 
+    int _level;
+
+    /// <summary>
+    /// Level the figure walks on (stage 11): only buildings occupying this level block; platforms
+    /// and stairs never block (they are walked on, see LevelRules.StepTo).
+    /// </summary>
+    public int Level
+    {
+        get => _level;
+        set
+        {
+            if (_level == value) return;
+            _level = value;
+            _boxesDirty = true;
+        }
+    }
+
     List<Footprint> Boxes()
     {
         if (!_boxesDirty) return _boxes;
         _boxesDirty = false;
         _boxes.Clear();
         if (_buildings != null)
-            foreach (var b in _buildings.All) _boxes.Add(b.GetFootprint());
+            foreach (var b in _buildings.All)
+            {
+                var def = BuildingDatabase.Get(b.Def);
+                if (LevelRules.IsWalkable(def) || !LevelRules.SharesLevel((_level, _level), LevelRules.Occupied(def, b.Level))) continue;
+                _boxes.Add(b.GetFootprint(def));
+            }
         return _boxes;
     }
 
