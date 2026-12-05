@@ -331,7 +331,7 @@ public partial class PlayerCharacter
     public static string UseVerb(BuildingDef def) => BuildingUseRules.Verb(def);
 
     /// <summary>0.13: a click on the building does something (a site to build, a window to open).</summary>
-    public static bool CanUse(Building b) => b != null && (b.Construction != null || DefenseRules.HeroRepairs(b) || BuildingUseRules.UseOf(BuildingDatabase.Get(b.Def)) != BuildingUse.None
+    public static bool CanUse(Building b) => b != null && (b.Construction != null || DefenseRules.HeroRepairs(b) || b.Upgrade != null || BuildingUseRules.UseOf(BuildingDatabase.Get(b.Def)) != BuildingUse.None
         || HeroWorkRules.CanWork(b.Def)); // 0.13: the hero works there
 
     void DescribeBuilding(Building b)
@@ -354,6 +354,13 @@ public partial class PlayerCharacter
                 : _buildSite == b.Id ? "Du baust hier mit · Arbeiter helfen, wenn „Bauen“ an ist"
                 : $"{BindingLabel("interact")} zum Mitbauen";
         }
+        else if (b.Upgrade != null && !DefenseRules.HeroRepairs(b)) // 0.15: an upgrade runs: the hero builds on it
+        {
+            HoverTitle = $"{name} – Ausbau auf Stufe {UpgradeRules.Level(b) + 1} – {(int)(UpgradeRules.Progress(b, def) * 100)} %";
+            HoverDetail = Swimming ? GameAuthority.TextInWater
+                : _buildSite == b.Id ? "Du baust hier mit · Arbeiter helfen, wenn „Bauen“ an ist"
+                : $"{BindingLabel("interact")} zum Mitbauen";
+        }
         else if (DefenseRules.HeroRepairs(b)) // 0.14: damaged: the hero repairs it
         {
             HoverTitle = $"{name} – {(int)DefenseRules.Health(b)} / {(int)DefenseRules.MaxHealth(def)}";
@@ -365,8 +372,8 @@ public partial class PlayerCharacter
         {
             HoverTitle = $"{name} – {BuildingUseRules.Verb(def)}";
             HoverDetail = _heroWorkId == b.Id
-                ? $"Du arbeitest hier mit ({HeroWorkRules.ActivityText(def.Id)})" + (def.StorageSlots > 0 ? $" · {BindingLabel("interact")}: Vorrat ansehen" : "")
-                : $"{BindingLabel("interact")}: mitarbeiten";
+                ? $"Du arbeitest hier mit ({HeroWorkRules.ActivityText(def.Id)}) · {BindingLabel("interact")}: Fenster öffnen"
+                : $"{BindingLabel("interact")}: Fenster öffnen (Vorrat, Arbeiter, mitarbeiten) · {BuildingRoleRules.VillageLabel}"; // 0.15
             if (b.Def == FoodRules.Field && _session != null) // 0.13 field care: growth and "wird gepflegt"
                 HoverDetail += $" · {FieldCareRules.StatusText(b, _session.Changes.Now, _session.Units?.All)}";
         }

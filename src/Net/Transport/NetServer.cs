@@ -206,6 +206,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
 
     public void Broadcast(GameEvent e)
     {
+        using var prof = Profiler.Scope("net.send"); // 0.15 profiler: encode and send
         _hostLocal?.Deliver(e);
         if (_mp == null) return;
         byte[] bytes = null;
@@ -220,6 +221,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("net.server"); // 0.15 profiler
         if (_mp == null) return;
         _mp.Poll();
         if (_mp == null) return; // shut down while handling a packet
@@ -548,6 +550,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
     void SendTo(int netId, NetMessage msg)
     {
         if (_mp == null) return;
+        using var prof = Profiler.Scope("net.send"); // 0.15 profiler
         bool movement = NetCodec.IsMovement(msg);
         _mp.SendBytes(NetCodec.Encode(msg), netId,
             movement ? MultiplayerPeer.TransferModeEnum.UnreliableOrdered : MultiplayerPeer.TransferModeEnum.Reliable, movement ? 1 : 0);

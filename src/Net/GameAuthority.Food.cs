@@ -107,6 +107,7 @@ public sealed partial class GameAuthority
                         s.Working = false;
                         MarkBuildingDirty(b);
                     }
+                    else if (s.Working) MarkBuildingDirty(b); // 0.15: the batch progress reaches the windows about once a second
                     break;
                 case FoodRules.Forester:
                     GrowSaplings(b, s, now);
@@ -162,6 +163,7 @@ public sealed partial class GameAuthority
     void FieldWork(Unit u, Building b, double dt)
     {
         if (!FoodCanWork(b)) return;
+        if (FieldToolTrip(u, dt)) return; // 0.15: no rake: get or make one first (GameAuthority.ToolMaking.cs)
         var j = FoodJobOf(u, b);
         var s = b.Food ??= new FoodState();
         double now = Changes.Now;
@@ -183,8 +185,9 @@ public sealed partial class GameAuthority
         var (su, sv) = FoodRules.FieldSpots[j.Spot % n];
         double x = f.X0 + su * f.W, z = f.Z0 + sv * f.D;
         if (!GoTo(u, j, x, z)) return;
-        double seconds = (sow ? FoodRules.SowSeconds : FoodRules.HarvestSeconds) / n;
+        double seconds = (sow ? FoodRules.SowSeconds : FoodRules.HarvestSeconds) / n * FieldToolTime(u); // 0.15: rake
         if (!WorkFor(u, j, seconds, dt, f.CenterX, f.CenterZ)) return;
+        WearFieldTool(u); // 0.15
         j.Spot++;
         if (j.Spot < n) return;
         j.Spot = 0;
@@ -201,46 +204,7 @@ public sealed partial class GameAuthority
 
     // ---------------------------------------------------------------- mill
 
-    void MillWork(Unit u, Building b, double dt)
-    {
-        if (!FoodCanWork(b)) return;
-        var j = FoodJobOf(u, b);
-        var s = b.Food ??= new FoodState();
-        var f = b.GetFootprint();
-        var (dx, dz) = FoodStandAt(u, f);
-        if (!GoTo(u, j, dx, dz)) return;
-        bool can = Count(b, FoodRules.Grain) >= FoodRules.GrainPerBread && Room(b, FoodRules.Bread) >= 1;
-        if (!can)
-        {
-            u.Activity = UnitActivity.Idle;
-            return;
-        }
-        _millWorked[b.Id] = Changes.Now;
-        if (!s.Working)
-        {
-            s.Working = true;
-            MarkBuildingDirty(b);
-        }
-        u.Activity = UnitActivity.Work;
-        FoodFace(u, f.CenterX - u.X, f.CenterZ - u.Z);
-        s.Progress += dt;
-        if (s.Progress < FoodRules.MillSeconds) return;
-        s.Progress = 0;
-        int taken = 0;
-        for (int i = 0; i < 4 && taken < FoodRules.GrainPerBread; i++)
-        {
-            var (item, c) = ExtractFrom(b, it => it == FoodRules.Grain, FoodRules.GrainPerBread - taken);
-            if (item == null) break;
-            taken += c;
-        }
-        if (taken < FoodRules.GrainPerBread)
-        {
-            if (taken > 0) InsertInto(b, FoodRules.Grain, taken);
-            return;
-        }
-        int put = InsertInto(b, FoodRules.Bread, 1);
-        if (put > 0) FoodProduced?.Invoke(b, FoodRules.Bread, put);
-    }
+    // 0.15: the miller works inside the mill (MillWork, MillInsideStep in GameAuthority.MillWork.cs).
 
     // ---------------------------------------------------------------- fisher, hunter, gatherer
 
@@ -450,7 +414,8 @@ public sealed partial class GameAuthority
     static int Room(Building b, string item)
     {
         var def = BuildingDatabase.Get(b.Def);
-        if (def == null || def.StorageSlots <= 0) return 0;
+        int slots = UpgradeRules.StorageSlots(b, def); // 0.15: upgraded buildings hold more
+        if (slots <= 0) return 0;
         int stack = Math.Max(1, ItemDatabase.StackSizeOf(item));
         int room = 0, used = 0;
         foreach (var s in b.Storage ?? new List<SlotData>())
@@ -459,7 +424,7 @@ public sealed partial class GameAuthority
             used++;
             if (s.Item == item) room += Math.Max(0, stack - s.Count);
         }
-        return room + Math.Max(0, def.StorageSlots - used) * stack;
+        return room + Math.Max(0, slots - used) * stack;
     }
 
     /// <summary>How many of an item a building's storage holds.</summary>

@@ -40,8 +40,8 @@
   "buildings": [
     {
       "id": "building.chest",
-      "name": "Kiste",
-      "description": "Eine einfache Holzkiste mit 12 Fächern. Hier lagerst du, was nicht mehr ins Inventar passt.",
+      "name": "Spielerlager",
+      "description": "Deine eigene Holzkiste mit 12 Fächern – nur für dich, Arbeiter nutzen sie nicht. Hier lagerst du, was nicht mehr ins Inventar passt.",
       "category": "Lager",
       "sizeX": 1,
       "sizeZ": 1,
@@ -149,7 +149,7 @@
     {
       "id": "building.saw",
       "name": "Säge",
-      "description": "Ein Sägetisch mit Kreissäge. Schneidet Holz schnell in viele Bretter, ganz ohne Brennstoff.",
+      "description": "Ein Sägetisch mit Kreissäge. Schneidet Holz in viele Bretter (6 je Holz, 10 s), ganz ohne Brennstoff.",
       "category": "Produktion",
       "age": "age.craft",
       "sizeX": 2,
@@ -295,7 +295,7 @@
     {
       "id": "building.school",
       "name": "Schule",
-      "description": "Gelehrte erforschen hier neue Techniken für das Dorf (Forschung, Taste T).",
+      "description": "Gelehrte bringen den Arbeitern Neues bei: Tragen, Laufen, Sammeln, Bauen und Werkzeugpflege (Forschung im Gebäude).",
       "category": "Dorf",
       "age": "age.village",
       "sizeX": 3,
@@ -333,7 +333,7 @@
       "id": "building.mill",
       "name": "Mühle",
       "age": "age.village",
-      "description": "Eine Windmühle mit Backstube. Der Müller mahlt je 2 Getreide zu Mehl und backt daraus 1 Brot.",
+      "description": "Eine Windmühle mit Backstube. Der Müller mahlt drinnen je 8 Getreide zu Mehl und backt daraus 1 Brot.",
       "category": "Nahrung",
       "sizeX": 3,
       "sizeZ": 3,
@@ -348,7 +348,7 @@
       "storageSlots": 4,
       "workerSlots": 1,
       "inputs": [
-        { "item": "item.grain", "amount": 10 },
+        { "item": "item.grain", "amount": 24 },
       ],
     },
     {
@@ -427,12 +427,12 @@
       // placement: minRocks rock nodes within rockRange m, or the ground rises minRise m within slopeRange m.
       "id": "building.mine",
       "name": "Mine",
-      "description": "Ein Stollen im Fels. Bis zu drei Arbeiter verschwinden darin, bauen langsam Stein ab und tragen ihn zum nächsten Lager. Muss an Felsen oder an einem Berghang stehen.",
+      "description": "Ein Stollen tief in den Berg. Bis zu drei Arbeiter verschwinden darin, bauen langsam Stein ab und tragen ihn zum nächsten Lager. Muss an Felsen oder an einem Berghang stehen.",
       "category": "Produktion",
       "age": "age.village",
-      "sizeX": 3,
-      "sizeZ": 3,
-      "height": 2.8,
+      "sizeX": 4,
+      "sizeZ": 4,
+      "height": 3.6,
       "cost": [
         { "item": "item.wood", "amount": 40 },
         { "item": "item.stone", "amount": 10 },
@@ -581,6 +581,83 @@
       "workerSlots": 1,
       "jobCategory": "build",
       "defense": { "kind": "tower", "range": 20, "damage": 10, "seconds": 1.5 },
+    },
+    // 0.15 research buildings (techs.json "building"): each has its own research window and queue.
+    {
+      "id": "building.barracks",
+      "name": "Kaserne",
+      "description": "Hier wird für Krieg und Verteidigung geforscht: Wachtürme, Palisaden und die Waffen des Helden.",
+      "category": "Dorf",
+      "age": "age.village",
+      "sizeX": 3,
+      "sizeZ": 3,
+      "height": 3.0,
+      "cost": [
+        { "item": "item.wood", "amount": 40 },
+        { "item": "item.stone", "amount": 30 },
+      ],
+      "icon": "barracks.png",
+      "buildSeconds": 30,
+      "health": 500,
+    },
+    {
+      "id": "building.laboratory",
+      "name": "Labor",
+      "description": "Tüftler erforschen hier bessere Betriebe: Mühle, Säge und Ofen arbeiten schneller, später Dampfkraft.",
+      "category": "Dorf",
+      "age": "age.craft",
+      "sizeX": 3,
+      "sizeZ": 3,
+      "height": 3.4,
+      "cost": [
+        { "item": "item.wood", "amount": 30 },
+        { "item": "item.planks", "amount": 20 },
+        { "item": "item.stone", "amount": 40 },
+      ],
+      "icon": "laboratory.png",
+      "buildSeconds": 40,
+    },
+    // 0.15 toolmaking (src/Net/GameAuthority.ToolMaking.cs): a village building, not the hero's workbench.
+    // Workers whose tool broke take wood and stone from the stockpile and make stone tools here (items.json
+    // "workerStation"); wooden tools they carve at the stockpile without it. Nobody is employed here.
+    {
+      "id": "building.toolmaker",
+      "name": "Werkzeugmacher",
+      "description": "Ein offener Werkzeugschuppen mit Hackklotz. Arbeiter, deren Werkzeug zerbrochen ist, holen Holz und Stein aus dem Dorflager und fertigen sich hier Steinwerkzeug. Ohne ihn schnitzen sie nur Holzwerkzeug.",
+      "category": "Dorf",
+      "sizeX": 2,
+      "sizeZ": 2,
+      "height": 2.4,
+      "cost": [
+        { "item": "item.wood", "amount": 12 },
+        { "item": "item.stone", "amount": 4 },
+      ],
+      "icon": "toolmaker.png",
+      "buildSeconds": 12,
+    },
+    // 0.15 sawmill (src/Game/Sawmill.cs): carriers bring logs from the stockpile, the workers saw them into planks
+    // (1 log -> 4 planks per 8 s of work), carriers take the planks to the stockpile.
+    {
+      "id": "building.sawmill",
+      "name": "Sägewerk",
+      "description": "Ein offener Schuppen mit großer Säge. Bis zu zwei Arbeiter sägen Holz aus dem Dorflager zu Brettern (1 Holz ergibt 4 Bretter) – Träger bringen das Holz und holen die Bretter ab.",
+      "category": "Produktion",
+      "age": "age.village",
+      "sizeX": 3,
+      "sizeZ": 3,
+      "height": 2.8,
+      "cost": [
+        { "item": "item.wood", "amount": 30 },
+        { "item": "item.stone", "amount": 10 },
+      ],
+      "icon": "sawmill.png",
+      "buildSeconds": 30,
+      "storageSlots": 4,
+      "workerSlots": 2,
+      "jobCategory": "wood",
+      "inputs": [
+        { "item": "item.wood", "amount": 10 },
+      ],
     },
   ],
   "levels": { "min": 0, "max": 1, "height": 2.6 },

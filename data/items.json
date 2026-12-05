@@ -8,9 +8,13 @@
 //   category    "tool", "food", "resource" or "seed" (inventory sort order: tools, food, resources, seeds)
 //   stackSize   items per inventory slot
 //   icon        PNG file name inside res://assets/icons/ (128x128); missing -> placeholder.png
-//   toolClass   tools only: "axe" or "pickaxe" (which resources the tool can gather)
+//   toolClass   tools only: "axe" or "pickaxe" (which resources the tool can gather); 0.15: "rake" (field work)
 //   toolPower   tools only: work speed multiplier (stone tools = 1)
 //   durability  tools only (0.13): strikes the tool lasts before it breaks (0 or missing = never)
+//   workerCost  tools only (0.15 toolmaking): [{"item", "amount"}] a worker takes from the village stockpile
+//               to make this tool for itself when its own broke (missing = workers never make it)
+//   workerStation  0.15: building where the worker makes it ("building.toolmaker"); missing = on the spot
+//               at the stockpile; workerSeconds  0.15: seconds of making (default 4)
 //   food        food only: food points one item restores when eaten (0..100; 100 = full)
 //   water       food only: water points one item restores when eaten (0..100)
 {
@@ -24,7 +28,13 @@
       "icon": "stone_axe.png",
       "toolClass": "axe",
       "toolPower": 1,
-      "durability": 150
+      "durability": 150,
+      "workerCost": [
+        { "item": "item.wood", "amount": 2 },
+        { "item": "item.stone", "amount": 3 },
+      ],
+      "workerStation": "building.toolmaker",
+      "workerSeconds": 6
     },
     {
       "id": "item.stone_pickaxe",
@@ -35,7 +45,13 @@
       "icon": "stone_pickaxe.png",
       "toolClass": "pickaxe",
       "toolPower": 1,
-      "durability": 150
+      "durability": 150,
+      "workerCost": [
+        { "item": "item.wood", "amount": 2 },
+        { "item": "item.stone", "amount": 3 },
+      ],
+      "workerStation": "building.toolmaker",
+      "workerSeconds": 6
     },
     {
       "id": "item.wood",
@@ -298,6 +314,70 @@
       "category": "resource",
       "stackSize": 20,
       "icon": "hide.png"
+    },
+    // 0.15 toolmaking (src/Net/GameAuthority.ToolMaking.cs): wooden tools workers carve at the stockpile when
+    // there is no stone (or no Werkzeugmacher), and the rake ("Harke") field workers use.
+    {
+      "id": "item.wood_axe",
+      "name": "Holzaxt",
+      "description": "Eine grob geschnitzte Axt ganz aus Holz. Besser als bloße Hände, aber langsam und schnell abgenutzt.",
+      "category": "tool",
+      "stackSize": 1,
+      "icon": "wood_axe.png",
+      "toolClass": "axe",
+      "toolPower": 0.7,
+      "durability": 60,
+      "workerCost": [
+        { "item": "item.wood", "amount": 3 },
+      ],
+      "workerSeconds": 4,
+    },
+    {
+      "id": "item.wood_pickaxe",
+      "name": "Holzspitzhacke",
+      "description": "Eine Spitzhacke mit gehärteter Holzspitze. Bricht schnell, ist aber besser als bloße Hände.",
+      "category": "tool",
+      "stackSize": 1,
+      "icon": "wood_pickaxe.png",
+      "toolClass": "pickaxe",
+      "toolPower": 0.7,
+      "durability": 60,
+      "workerCost": [
+        { "item": "item.wood", "amount": 3 },
+      ],
+      "workerSeconds": 4,
+    },
+    {
+      "id": "item.wood_rake",
+      "name": "Holzharke",
+      "description": "Eine Harke mit Holzzinken. Damit bestellen Feldarbeiter ihre Felder schneller als mit bloßen Händen.",
+      "category": "tool",
+      "stackSize": 1,
+      "icon": "wood_rake.png",
+      "toolClass": "rake",
+      "toolPower": 0.7,
+      "durability": 100,
+      "workerCost": [
+        { "item": "item.wood", "amount": 2 },
+      ],
+      "workerSeconds": 4,
+    },
+    {
+      "id": "item.stone_rake",
+      "name": "Steinharke",
+      "description": "Eine Harke mit Zinken aus geschärftem Stein. Feldarbeiter säen, pflegen und ernten damit zügig.",
+      "category": "tool",
+      "stackSize": 1,
+      "icon": "stone_rake.png",
+      "toolClass": "rake",
+      "toolPower": 1,
+      "durability": 300,
+      "workerCost": [
+        { "item": "item.wood", "amount": 2 },
+        { "item": "item.stone", "amount": 2 },
+      ],
+      "workerStation": "building.toolmaker",
+      "workerSeconds": 6,
     },
   ],
 }

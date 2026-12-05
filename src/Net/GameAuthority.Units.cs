@@ -89,6 +89,8 @@ public sealed partial class GameAuthority
         /// <summary>0.13: the tool item whose definition is cached (no item lookup per strike cycle).</summary>
         public string ToolItem;
         public ItemDef ToolDef;
+        /// <summary>0.15: JobTime at which a hungry worker without food looks into the stockpile again (GameAuthority.WorkerFood.cs).</summary>
+        public double NextFoodCheck;
     }
 
     readonly Dictionary<long, UnitBrain> _brains = new();
@@ -250,6 +252,7 @@ public sealed partial class GameAuthority
         u.Target = 0;
         u.Delivering = false;
         u.NoDropOff = false;
+        ToolsOnReset(u); // 0.15: a tool trip ends, taken material goes back (GameAuthority.ToolMaking.cs)
         u.Fetching = false; // 0.13
         var b = Brain(u);
         b.HasGoal = false;
@@ -311,6 +314,7 @@ public sealed partial class GameAuthority
         long j0 = System.Diagnostics.Stopwatch.GetTimestamp();
         TickJobs(dt); // 0.12 job board (GameAuthority.Jobs.cs), in play time
         UnitStats.JobsMs += (System.Diagnostics.Stopwatch.GetTimestamp() - j0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        if (Profiler.Enabled) ProfileUnits(System.Diagnostics.Stopwatch.GetTimestamp() - j0); // 0.15 (GameAuthority.Profiler.cs)
         // Fixed steps (UnitStepRate a second); a long frame is caught up in at most MaxUnitSteps steps.
         _unitAcc += dt;
         int steps = (int)(_unitAcc / UnitStep);
@@ -347,7 +351,7 @@ public sealed partial class GameAuthority
                 b.Unit.VX = b.Unit.VZ = 0f;
                 continue;
             }
-            if (b.Unit.Activity == UnitActivity.Inside && (TowerInsideStep(b.Unit) || MineInsideStep(b.Unit, dt))) // 0.14: archers in towers (GameAuthority.Defense.cs)
+            if (b.Unit.Activity == UnitActivity.Inside && (TowerInsideStep(b.Unit) || MillInsideStep(b.Unit, dt) || MineInsideStep(b.Unit, dt))) // 0.14: archers in towers (GameAuthority.Defense.cs)
             {
                 // 0.13: a worker inside a mine only counts his progress (GameAuthority.Mine.cs).
                 b.Unit.VX = b.Unit.VZ = 0f;
@@ -389,6 +393,7 @@ public sealed partial class GameAuthority
         UnitStats.SeparateMs += (t3 - t2) * f;
         UnitStats.NetMs += (t4 - t3) * f;
         _lastOtherMs = (t4 - t0 - _unitSearchTicks) * f;
+        if (Profiler.Enabled) ProfileStep(t1 - t0, coarse, _unitSearchTicks, t2 - t1 - coarse - _unitSearchTicks, t3 - t2, t4 - t3); // 0.15 (GameAuthority.Profiler.cs)
     }
 
     /// <summary>One step of one unit: its order decides what it does (full or coarse simulation).</summary>
@@ -397,6 +402,12 @@ public sealed partial class GameAuthority
         u.VX = u.VZ = 0f;
         double x0 = u.X, z0 = u.Z;
         if (b.Wait > 0) b.Wait -= dt;
+        double stepDt = dt; // 0.15: a hungry worker gets a shorter dt (slower); the velocity uses the real step
+        if (WorkerFoodStep(u, b, ref dt)) // 0.15: eat, fetch food, hungry = slower, starving = no work (GameAuthority.WorkerFood.cs)
+        {
+            if (stepDt > 0) (u.VX, u.VZ) = ((float)((u.X - x0) / stepDt), (float)((u.Z - z0) / stepDt));
+            return;
+        }
         switch (u.Order)
         {
             case UnitOrder.Move:
@@ -426,10 +437,10 @@ public sealed partial class GameAuthority
                 UnitIdle?.Invoke(u, dt); // 0.12 hook: job decisions for idle units (job system)
                 break;
         }
-        if (dt > 0)
+        if (stepDt > 0)
         {
-            u.VX = (float)((u.X - x0) / dt);
-            u.VZ = (float)((u.Z - z0) / dt);
+            u.VX = (float)((u.X - x0) / stepDt);
+            u.VZ = (float)((u.Z - z0) / stepDt);
         }
     }
 
@@ -463,20 +474,22 @@ public sealed partial class GameAuthority
             u.Activity = UnitActivity.Work;
             Face(u, facts.X - u.X, facts.Z - u.Z);
             b.Timer += dt;
-            double cycle = UnitStrikeCycle(u, b, facts.Def) / Math.Max(0.1, GatherSpeedOf(u, id.Kind)); // 0.12: "worker.gatherSpeed"; 0.13: the worker's tool
+            double cycle = UnitStrikeCycle(u, b, facts.Def) / Math.Max(0.02, GatherSpeedOf(u, id.Kind)); // 0.12: "worker.gatherSpeed"; 0.13: the worker's tool
             if (u.Fetching) return; // 0.13: no tool, the stockpile has one
             int strikes = (int)Math.Floor(b.Timer / cycle);
             if (strikes <= 0) return;
             if (DepositOverride == null && GatherFull(u, facts.Def, fresh: false))
             {
                 b.Timer = 0;
-                RestUnit(u); // 0.12: the store is full
+                StoreBlocked(u); // 0.12: the store is full; 0.15: automatic gatherers look for other work (GameAuthority.JobLogic.cs)
                 return;
             }
             if (_unitCoarseMode)
             {
                 // Coarse: the whole load in one harvest (one event instead of one per strike).
                 int need = Math.Max(1, WorkerCarryCapacity(u.Team) - u.CarryCount);
+                // 0.15: one harvested unit yields up to the main drop's max, so harvest only what fills the hands (no surplus on the ground).
+                need = Math.Max(1, need / MainYieldMax(facts.Def));
                 int left = (int)Math.Ceiling(Changes.UnitsLeft(id, facts.MaxUnits, facts.RegenPerHour));
                 if (strikes < Math.Min(need, Math.Max(1, left))) return;
                 b.Timer -= strikes * cycle;
@@ -488,6 +501,11 @@ public sealed partial class GameAuthority
             return;
         }
         b.Timer = 0;
+        if (u.Auto && u.CarryCount == 0 && DepositOverride == null && GatherFull(u, facts.Def, fresh: false))
+        {
+            StoreBlocked(u); // 0.15: the store filled while it walked to the node: no use going on
+            return;
+        }
         var (sx, sz) = StandNear(u, facts.X, facts.Z, facts.ReachRadius + UnitRules.Radius + 0.3);
         if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed)
         {
@@ -523,7 +541,7 @@ public sealed partial class GameAuthority
             int put = 0;
             if (d.Item == main && (u.Carry == null || u.Carry == d.Item))
             {
-                put = Math.Min(d.Count, WorkerCarryCapacity(u.Team) - u.CarryCount); // 0.12: + "worker.carry"
+                put = d.Count; // 0.15: all of the main yield goes into the hands (a load may end a little over the capacity), nothing chopped is left lying
                 if (put > 0)
                 {
                     u.Carry = d.Item;
@@ -532,6 +550,8 @@ public sealed partial class GameAuthority
             }
             if (d.Count - put > 0) overflow.Add(new ItemStack(d.Item, d.Count - put));
         }
+        // 0.15: deliver once the next strike could overfill the hands (so the main yield never lands on the ground).
+        if (u.Carry == main && u.CarryCount > 0 && u.CarryCount + MainYieldMax(node.Def) > WorkerCarryCapacity(u.Team)) u.Delivering = true;
         if (overflow.Count > 0)
         {
             double dx = u.X - node.X, dz = u.Z - node.Z, len = Math.Max(1e-3, Math.Sqrt(dx * dx + dz * dz));
@@ -541,6 +561,9 @@ public sealed partial class GameAuthority
         }
         _unitsDirty.Add(u.Id);
     }
+
+    /// <summary>0.15: most of the main yield one harvested unit gives (the first per-unit drop's max, at least 1).</summary>
+    static int MainYieldMax(ResourceDef def) => def?.PerUnit is { Count: > 0 } pu && pu[0] != null ? Math.Max(1, pu[0].Max) : 1;
 
     bool CarriesYieldOf(Unit u, ResourceDef def) => u.Carry != null && def?.PerUnit is { Count: > 0 } per && u.Carry == per[0]?.Item;
 
@@ -622,6 +645,7 @@ public sealed partial class GameAuthority
             int accepted = Math.Clamp(Deposit(u.Team, item, offered), 0, offered);
             UnitDeposited?.Invoke(u, item, offered, accepted);
             ToolsAtDropOff(u); // 0.13: a missing tool from the stockpile (GameAuthority.Tools.cs)
+            FoodAtDropOff(u); // 0.15: food for the slot while there anyway (GameAuthority.WorkerFood.cs)
             Mark(u, () =>
             {
                 u.CarryCount -= accepted;
@@ -632,8 +656,16 @@ public sealed partial class GameAuthority
                     u.Delivering = false;
                 }
             });
-            if (u.CarryCount > 0 && DepositOverride == null && FreeOf(u.Team, item, fresh: true) <= 0) RestUnit(u); // 0.12: full, rest
+            if (u.CarryCount > 0 && DepositOverride == null && FreeOf(u.Team, item, fresh: true) <= 0) StoreBlocked(u); // 0.12: full, rest; 0.15: other work
             else if (u.CarryCount > 0) b.Wait = 2.0; // the stockpile took less: try again later
+            else if (accepted > 0 && !KeepGatheringAfterDeposit(u, item))
+            {
+                SetIdle(u); // 0.15: demand-driven, the store is nearly full of this item: the board finds other work
+                var st = JobOf(u);
+                st.NextCheck = JobTime;
+                _jobFast.Enqueue(u.Id);
+                return false;
+            }
             return u.CarryCount == 0;
         }
         var (sx, sz) = StandAt(u, f);
@@ -670,7 +702,8 @@ public sealed partial class GameAuthority
             if (b.Timer >= 1.0)
             {
                 b.Timer -= 1.0;
-                bool done = !SiteCheck(site) ? RepairStep(u, site) : BuildWork(site.Id, UnitRules.BuildWorkPerSecond); // 0.14 repair
+                bool done = !SiteCheck(site) ? (!DefenseRules.NeedsRepair(site) && UpgradeRunning(site) ? UpgradeStep(u, site) : RepairStep(u, site)) // 0.14 repair, 0.15 upgrade
+                    : BuildWork(site.Id, UnitRules.BuildWorkPerSecond);
                 UnitBuilt?.Invoke(u, site.Id, done);
             }
             return;

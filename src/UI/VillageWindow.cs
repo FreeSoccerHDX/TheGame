@@ -487,6 +487,7 @@ public partial class VillageWindow : Control
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
         if (!Visible) return;
         _rangeCheck -= delta;
         if (_rangeCheck <= 0)
@@ -544,7 +545,7 @@ public partial class VillageWindow : Control
         else _status.Text = "";
     }
 
-    int Capacity(string key) => _store == null ? int.MaxValue : StorageRules.Capacity(_store.All, Team, key);
+    int Capacity(string key) => _store == null ? int.MaxValue : TechRules.StorageCapacity(_store.All, _session?.Tech, Team, key); // 0.15: with the research bonus
 
     /// <summary>0.14: true while own workers shelter in the town centre (the authority's alarm order).</summary>
     public bool AlarmOn => (_session?.Units?.All ?? Array.Empty<Unit>()).Any(u => u.Team == Team && u.Order == UnitOrder.Flee && u.Want == "alarm");
@@ -598,7 +599,9 @@ public partial class VillageWindow : Control
 
     void RefreshStock()
     {
-        var items = _village.Of(Team).Where(kv => kv.Value > 0)
+        int foodPoints = _village.Count(Team, VillageRules.Food); // 0.15: one "Nahrung" row (sum) above the real food items
+        var items = _village.Of(Team).Where(kv => kv.Value > 0 && kv.Key != VillageRules.Food)
+            .Append(new KeyValuePair<string, int>(VillageRules.Food, foodPoints)).Where(kv => kv.Value > 0)
             .OrderBy(kv => Array.IndexOf(VillageRules.BarKeys, kv.Key) is int i && i >= 0 ? i : 99)
             .ThenBy(kv => VillageRules.NameOf(kv.Key)).ToList();
         _stockEmpty.Visible = items.Count == 0;
@@ -625,7 +628,8 @@ public partial class VillageWindow : Control
                 _stock.AddChild(row);
             }
             _stock.MoveChild(row, index++);
-            int cap = Capacity(key);
+            int cap = VillageRules.IsFood(key) ? int.MaxValue : Capacity(key); // 0.15: food shares the Nahrung capacity
+            if (key == VillageRules.Food) row.TooltipText = "Summe aller Lebensmittel in Nahrungspunkten – die einzelnen Lebensmittel kannst du entnehmen\n" +VillageRules.FoodBreakdown(_village.Of(Team));
             double fill = StorageRules.Fill(n, cap);
             var count = row.GetNode<Label>("Line/Count");
             count.Text = StorageRules.Text(n, cap);
@@ -655,7 +659,7 @@ public partial class VillageWindow : Control
         row.MouseDefaultCursorShape = takeable ? CursorShape.PointingHand : CursorShape.Arrow;
         row.TooltipText = takeable ? $"{VillageRules.NameOf(key)} auswählen, um es ins Inventar zu nehmen"
             : key == VillageRules.Water ? "Wasser trinkst du am Dorfbrunnen (unten); Brunnen füllen es auf"
-            : "Nahrung bleibt im Dorflager (Ausbildung, Forschung, Arbeiter)";
+            : "Summe aller Lebensmittel in Nahrungspunkten – die einzelnen Lebensmittel kannst du entnehmen";
         row.Pressed += () => SelectTake(key);
         var line = CraftingStyle.Quiet(UiTheme.HBox(4));
         line.Name = "Line";

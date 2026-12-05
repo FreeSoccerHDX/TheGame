@@ -79,6 +79,7 @@ public partial class PowerView : Node3D
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("power"); // 0.15 profiler
         if (_store == null) return;
         _timer += delta;
         if (_dirty || _timer > 1.0) RebuildWires(); // buildings may settle on their ground height later

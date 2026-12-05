@@ -1,0 +1,283 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using ModularSandbox.Core;
+using ModularSandbox.Game;
+using ModularSandbox.World;
+
+namespace ModularSandbox.UI;
+
+/// <summary>
+/// 0.15 (agent A): a part of the building window (StorageWindow) that other features add (B: upgrades, C: a food
+/// slot …). Register a factory once (<see cref="BuildingWindowSections.Register"/>); every StorageWindow creates
+/// one instance and calls <see cref="ShowFor"/> on each refresh (about four times a second while open, and when
+/// the building changes). Hide yourself (Visible = false) for buildings you do not handle.
+/// </summary>
+public interface IBuildingWindowSection
+{
+    void ShowFor(Building building, BuildingDef def, WorldSession session);
+}
+
+/// <summary>0.15: the registry of extra building window parts (<see cref="IBuildingWindowSection"/>).</summary>
+public static class BuildingWindowSections
+{
+    static readonly List<Func<Control>> _factories = new();
+
+    /// <summary>Factories in registration order (each must return a Control that implements IBuildingWindowSection).</summary>
+    public static IReadOnlyList<Func<Control>> Factories => _factories;
+
+    /// <summary>Adds a part to every building window created afterwards (register at start-up, e.g. in a static constructor or Main._Ready).</summary>
+    public static void Register(Func<Control> factory)
+    {
+        if (factory != null && !_factories.Contains(factory)) _factories.Add(factory);
+    }
+}
+
+/// <summary>
+/// 0.15 (agent A): the village part of the building window (StorageWindow) of a work building (mill, mine,
+/// field, fisher, hunter, gatherer, forester, well, pasture, coop): "Dorfgebäude · Arbeiter betreiben es",
+/// the status, the workers (employed / slots, inside), for a recipe building (the mill) the input and output
+/// slots with the progress of the current batch, the description and "Mitarbeiten" – the hero's work there
+/// (0.13 HeroWorkCommand; a click on the building opens this window instead of starting it). Hidden for
+/// other buildings. Main hooks <see cref="WorkToggled"/>.
+/// </summary>
+public partial class WorkplaceSection : PanelContainer
+{
+    const float RecipeSlot = 58;
+
+    readonly StorageWindow _window;
+    readonly Label _role, _status, _workers, _detail, _recipeText;
+    readonly HBoxContainer _recipe;
+    readonly Button _input, _output;
+    readonly ProgressBar _bar;
+    readonly Button _work;
+    WorldSession _session;
+    BuildingDef _def;
+    long _buildingId;
+    double _update;
+    // Batch bar: the progress last received, when it arrived and the value shown (extrapolated while grinding).
+    double _baseProgress = -1, _shown;
+    ulong _baseAt;
+
+    /// <summary>"Mitarbeiten" (true) / "Mitarbeit beenden" (false) was pressed for the building (Main starts or stops the hero's work).</summary>
+    public event Action<long, bool> WorkToggled;
+
+    /// <summary>The local hero's work building (0 = none); set by Main.</summary>
+    public Func<long> HeroWorkId { get; set; }
+
+    public WorkplaceSection(StorageWindow window)
+    {
+        _window = window;
+        Name = "Workplace";
+        Visible = false;
+        MouseFilter = MouseFilterEnum.Stop;
+        AddThemeStyleboxOverride("panel", CraftingStyle.Section);
+        var col = UiTheme.VBox(6);
+        col.MouseFilter = MouseFilterEnum.Ignore;
+        AddChild(col);
+        _role = CraftingStyle.Text("", 13, UiTheme.AccentHover, bold: true);
+        col.AddChild(_role);
+        _status = CraftingStyle.Text("", 15, UiTheme.Text, bold: true);
+        _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _status.CustomMinimumSize = new Vector2(230, 0);
+        col.AddChild(_status);
+        _workers = CraftingStyle.Text("", 14, UiTheme.Text);
+        col.AddChild(_workers);
+
+        // Recipe (mill): [input] → bar → [output]
+        _recipe = CraftingStyle.Quiet(UiTheme.HBox(8));
+        _recipe.Name = "Recipe";
+        col.AddChild(_recipe);
+        _input = SlotLook.Make("RecipeInput", RecipeSlot);
+        _input.Pressed += () => TakeAll(WorkRecipe.Of(_def?.Id)?.Input);
+        _recipe.AddChild(_input);
+        var mid = CraftingStyle.Quiet(UiTheme.VBox(4));
+        mid.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        mid.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _recipe.AddChild(mid);
+        var arrow = CraftingStyle.Text("→", 20, UiTheme.TextDim, bold: true);
+        arrow.HorizontalAlignment = HorizontalAlignment.Center;
+        mid.AddChild(arrow);
+        _bar = UiTheme.WorkBar(90, 10);
+        _bar.Name = "Progress";
+        mid.AddChild(_bar);
+        _output = SlotLook.Make("RecipeOutput", RecipeSlot);
+        _output.Pressed += () => TakeAll(WorkRecipe.Of(_def?.Id)?.Output);
+        _recipe.AddChild(_output);
+        _recipeText = CraftingStyle.Text("", 13, UiTheme.TextDim);
+        col.AddChild(_recipeText);
+
+        _detail = CraftingStyle.Text("", 13, UiTheme.TextDim);
+        _detail.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _detail.CustomMinimumSize = new Vector2(230, 0);
+        col.AddChild(_detail);
+        _work = CraftingStyle.SmallButton("Mitarbeiten", 0, 34, 15);
+        _work.Name = "Work";
+        _work.Pressed += WorkPressed;
+        col.AddChild(_work);
+    }
+
+    // ---------------------------------------------------------------- tests
+
+    public string RoleText => _role.Text;
+    public string StatusText => _status.Text;
+    public string WorkersText => _workers.Text;
+    public string WorkButtonText => _work.Text;
+    public bool RecipeShown => Visible && _recipe.Visible;
+    /// <summary>The batch bar (0..1, -1 hidden).</summary>
+    public double BarValue => RecipeShown ? _bar.Value : -1;
+    public string InputCountText => SlotLook.CountText(_input);
+    public string OutputCountText => SlotLook.CountText(_output);
+    public Rect2 WorkRect => _work.GetGlobalRect();
+
+    /// <summary>Presses "Mitarbeiten" / "Mitarbeit beenden" as a click does (tests).</summary>
+    public bool PressWork()
+    {
+        if (!Visible || _work.Disabled) return false;
+        WorkPressed();
+        return true;
+    }
+
+    // ---------------------------------------------------------------- content
+
+    /// <summary>Shows the village part of a work building (hidden for other buildings).</summary>
+    public void Show(Building b, WorldSession session)
+    {
+        _session = session;
+        var def = BuildingDatabase.Get(b?.Def);
+        Visible = b != null && b.Construction == null && BuildingRoleRules.IsWorkBuilding(def);
+        if (!Visible)
+        {
+            _buildingId = 0;
+            return;
+        }
+        if (_buildingId != b.Id) _baseProgress = -1;
+        _buildingId = b.Id;
+        _def = def;
+        double now = session?.Changes?.Now ?? 0;
+        _role.Text = $"{BuildingRoleRules.VillageHint} · du kannst mitarbeiten";
+        _status.Text = StatusOf(b, def, now);
+        var (employed, inside) = Workers(b.Id);
+        string workers = def.WorkerSlots > 0 ? $"Arbeiter: {employed} / {def.WorkerSlots}" : "Keine Arbeiterplätze";
+        if (inside > 0) workers += $" · {inside} drinnen";
+        bool heroHere = HeroWorkId?.Invoke() == b.Id;
+        if (heroHere) workers += " · du arbeitest mit";
+        _workers.Text = workers;
+
+        var recipe = WorkRecipe.Of(def.Id);
+        _recipe.Visible = _recipeText.Visible = recipe != null;
+        if (recipe != null)
+        {
+            int have = FoodStoredCount(b, recipe.Input), made = FoodStoredCount(b, recipe.Output);
+            ShowSlot(_input, recipe.Input, have);
+            ShowSlot(_output, recipe.Output, made);
+            _recipeText.Text = $"Rezept: {recipe.Text} · {have / Math.Max(1, recipe.InputCount)} Ladung(en) da";
+            UpdateBar(b, recipe, inside + (heroHere ? 1 : 0));
+        }
+        _detail.Text = DetailOf(def);
+        _detail.Visible = _detail.Text != "";
+        _role.TooltipText = _status.TooltipText = def.Description ?? ""; // the long text stays a tooltip (the window must fit 720 p)
+        _work.Text = heroHere ? "Mitarbeit beenden" : $"Mitarbeiten ({HeroWorkRules.ActivityText(def.Id)})";
+        _work.TooltipText = heroHere ? "Du hörst auf, hier mitzuarbeiten." : "Dein Held arbeitet hier wie ein Arbeiter mit, solange er in der Nähe bleibt.";
+    }
+
+    /// <summary>A recipe slot: the stored count; an empty slot shows the item faintly, so the recipe reads "Getreide → Brot".</summary>
+    static void ShowSlot(Button slot, string item, int n)
+    {
+        SlotLook.Set(slot, n > 0 ? item : null, n, $"{ItemDatabase.NameOf(item)} ×{n} (Klick: nehmen)");
+        if (slot.GetNodeOrNull<TextureRect>("SlotIcon") is not { } icon) return;
+        icon.Texture = GameData.Icon(item);
+        icon.Modulate = new Color(1, 1, 1, n > 0 ? 1f : 0.28f);
+    }
+
+    void UpdateBar(Building b, WorkRecipe recipe, int rate)
+    {
+        var s = b.Food;
+        double progress = s?.Progress ?? 0;
+        ulong t = Time.GetTicksMsec();
+        if (Math.Abs(progress - _baseProgress) > 1e-6)
+        {
+            _baseProgress = progress;
+            _baseAt = t;
+            _shown = recipe.Share(progress);
+        }
+        double share = recipe.Share(progress);
+        if (s?.Working == true && rate > 0) share = Math.Min(1, recipe.Share(progress + (t - _baseAt) / 1000.0 * rate)); // between the syncs
+        if (share < _shown && share > 0.02 && _shown - share < 0.5) share = _shown; // never backwards within one batch
+        _shown = share;
+        _bar.Value = share;
+        _bar.TooltipText = s?.Working == true ? $"Aktuelle Ladung: {(int)(share * 100)} %" : "Wartet";
+    }
+
+    static int FoodStoredCount(Building b, string item) => Net.GameAuthority.StoredCount(b, item);
+
+    (int Employed, int Inside) Workers(long buildingId)
+    {
+        int employed = 0, inside = 0;
+        if (_session?.Units == null) return (0, 0);
+        foreach (var u in _session.Units.All)
+        {
+            if (u.Order != UnitOrder.Work || u.Target != buildingId) continue;
+            employed++;
+            if (u.Activity == UnitActivity.Inside) inside++;
+        }
+        return (employed, inside);
+    }
+
+    static string StatusOf(Building b, BuildingDef def, double now)
+    {
+        if (MineRules.IsMine(def)) return "Bergwerk – Arbeiter hauen drinnen Stein und bringen ihn ins Lager";
+        if (def.Id == VillageRules.Well) return "Schöpft Wasser für das Dorf (direkt ins Wasserlager)";
+        if (def.Id == FoodRules.Mill)
+        {
+            var recipe = WorkRecipe.Of(def.Id);
+            int grain = FoodStoredCount(b, recipe.Input);
+            if (b.Food?.Working == true) return "Mahlt Getreide und backt Brot";
+            return grain < recipe.InputCount ? $"Wartet auf Getreide ({grain} / {recipe.InputCount})" : "Wartet auf den Müller";
+        }
+        string text = FoodRules.StatusText(b, now);
+        return string.IsNullOrEmpty(text) ? HeroWorkRules.ActivityText(def.Id) : text;
+    }
+
+    /// <summary>A short hint of what is special about the building ("" = none; the description is the tooltip).</summary>
+    static string DetailOf(BuildingDef def) => def.Id switch
+    {
+        FoodRules.Forester => "Setzlinge kannst du selbst hineinlegen (Shift+Klick im Inventar) und wieder herausnehmen.",
+        FoodRules.Mill => "Der Müller mahlt drinnen und kommt zum Tragen heraus.",
+        _ when MineRules.IsMine(def) => "Die Bergleute arbeiten drinnen und tragen jede Ladung ins Lager.",
+        _ => "",
+    };
+
+    // ---------------------------------------------------------------- actions
+
+    void WorkPressed()
+    {
+        if (_buildingId == 0) return;
+        bool start = HeroWorkId?.Invoke() != _buildingId;
+        AudioManager.Play(Sfx.UiClick);
+        WorkToggled?.Invoke(_buildingId, start);
+        _update = 0;
+    }
+
+    /// <summary>A click on a recipe slot takes that item (the first storage slot holding it) into the inventory.</summary>
+    void TakeAll(string item)
+    {
+        var b = _session?.Buildings?.Get(_buildingId);
+        if (item == null || b?.Storage == null) return;
+        foreach (var s in b.Storage)
+            if (s != null && s.Item == item && s.Count > 0)
+            {
+                _window?.TakeSlot(s.Slot, 0);
+                return;
+            }
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!Visible || _session == null) return;
+        _update -= delta;
+        if (_update > 0) return;
+        _update = 0.1; // workers, batch bar
+        Show(_session.Buildings?.Get(_buildingId), _session);
+    }
+}

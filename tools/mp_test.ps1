@@ -22,7 +22,7 @@
 .PARAMETER SkipHost  Only scenario 1.
 .PARAMETER Strict    The "needs rules" checks also decide the exit code.
 .PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
-                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense). Only these feature
+                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic). Only these feature
                      steps run (plus connection, sync and log checks), the clients leave early. Agents test their
                      own feature this way; the full run (no -Only) is for the release.
 
@@ -124,7 +124,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
-    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense') }
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -283,6 +283,13 @@ function Test-Food([string]$name, [string]$label, [string]$observer, [string]$ob
         $fid = $Matches[1]
         $grown = Get-FirstLine $observer "^\[mp\] food[=~] #$fid building\.field stage=[1-4] "
         $grain = Get-FirstLine $observer "^\[mp\] food[=~] #$fid building\.field stage=\d grain=[1-9]"
+        if ($GrainOnly -and -not $grain) {
+            # 0.15: in the full run later steps (mill, transport) carry the grain on before the late joiner arrives:
+            # then his snapshot shows the field and the grain stored in another building (mill, coop).
+            $fl = Get-FirstLine $observer "^\[mp\] food= #$fid building\.field stage=\d"
+            $moved = Get-FirstLine $observer '^\[mp\] building= #\d+ building\.(mill|coop|storehouse) .* storage=.*grain'
+            if ($fl -and $moved) { $grain = "$fl (grain carried on: $moved)" }
+        }
         Add-Result 'food' "$observerLabel sees ${label}'s field grow and its grain" (($GrainOnly -or [bool]$grown) -and [bool]$grain) "$grown | $grain"
         if (-not $GrainOnly) {
             $prio = Get-Line $observer '^\[mp\] jobs-config team=1 .*food=5'
@@ -341,6 +348,17 @@ function Test-Orders([string]$name, [string]$label, [string[]]$observers, [strin
     } else { Add-Result 'orders' "$observerLabel sees ${label}'s hero working at the field" $false "no hero line: $h" }
 }
 
+# Controls (0.15, Main.MpControls): in the hero mode (no free camera) $name selects two own workers with a box and
+# right-clicks the ground: the authority moves them there, the hero stays. If the next age can be started, its advance
+# shows in the banner below the resource bar with the mirrored progress moving between the network updates, then it is
+# cancelled again.
+function Test-Controls([string]$name, [string]$label) {
+    $o = Get-Line $name '^\[mp\] controls-orders: '
+    Add-Result 'controls' "$label orders selected workers by right click in the hero mode (the hero stays)" ([bool]("$o" -match 'ok=True')) "$o"
+    $a = Get-Line $name '^\[mp\] controls-age: '
+    Add-Result 'controls' "$label sees a running age advance below the resource bar (progress moves smoothly, time left)" ([bool]("$a" -match 'ok=True')) "$a"
+}
+
 # Mine (0.13, Main.MpMine / MpWatchMine): the client builds a mine at rocks; "Stein" on, the job board employs workers who go
 # Enemies and combat (0.14, Main.MpCombat / MpWatchCombat): $name kills a debug wolf with the hero (HitEnemyCommand,
 # damage and death by the authority) and leaves a bandit. The observer sees the wolf arrive, its health drop and
@@ -368,6 +386,34 @@ function Test-Combat([string]$name, [string]$label, [string]$observer, [string]$
     } else { Add-Result 'combat' "$observerLabel sees $label's wolf, its health drop and its death" $false 'no wolf line' }
     $bseen = if ($bid) { Get-Line $observer "^\[mp\] enemy\+ #$bid kind=bandit " } else { $null }
     Add-Result 'combat' "$observerLabel sees the bandit $label left" ([bool]$bseen) "$band | $bseen"
+}
+
+# Toolmaking (0.15, Main.MpToolmaking / MpWatchToolmaking): $name builds a Werkzeugmacher; a worker's pickaxe breaks,
+# with no ready pickaxe in the stockpile it fetches wood and stone, carries them to the Werkzeugmacher and makes a stone
+# pickaxe there. A live observer sees the trip stages and the new pickaxe; one joining later gets the pickaxe in the snapshot.
+function Test-Toolmaking([string]$name, [string]$label, [string]$observer, [string]$observerLabel, [switch]$JoinedLater) {
+    $tm = Get-Line $name '^\[mp\] toolmaking:'
+    Add-Result 'toolmaking' "$label builds a Werkzeugmacher; a worker's broken pickaxe is replaced by a stone pickaxe made there from stockpile material" ([bool]("$tm" -match 'ok=True')) "$tm"
+    if ("$tm" -notmatch 'worker #(\d+)') {
+        Add-Result 'toolmaking' "$observerLabel sees the worker's new stone pickaxe" $false 'no toolmaking line'
+        return
+    }
+    $tuid = $Matches[1]
+    if ($JoinedLater) {
+        $died = Get-Line $name "^\[death\] worker #$tuid "
+        if ($died) {
+            $any = Get-Line $observer "^\[mp\] unit-tools= #$tuid "
+            Add-Result 'toolmaking' "$observerLabel does not get the worker that fell later (defence step)" (-not $any) "$died | $any"
+        } else {
+            $ct = Get-Line $observer "^\[mp\] unit-tools= #$tuid .*tool1=item\.stone_pickaxe "
+            Add-Result 'toolmaking' "$observerLabel gets the worker's self-made stone pickaxe with the snapshot" ([bool]$ct) "$ct"
+        }
+        return
+    }
+    $carry = Get-Line $observer "^\[mp\] unit-make~ #$tuid making=item\.stone_pickaxe stage=1 "
+    $craft = Get-Line $observer "^\[mp\] unit-make~ #$tuid making=item\.stone_pickaxe stage=2 "
+    $done = Get-Line $observer "^\[mp\] unit-make~ #$tuid making=- stage=0 tool1=item\.stone_pickaxe$"
+    Add-Result 'toolmaking' "$observerLabel sees $label's worker carry the material, make the pickaxe and use it" ([bool]$carry -and [bool]$craft -and [bool]$done) "$carry | $craft | $done"
 }
 
 # Defence (0.14, Main.MpDefense / MpWatchDefense): $name's hero is bitten (the observer sees his health bar drop:
@@ -429,6 +475,42 @@ function Test-Mine([string]$name, [string]$label, [string]$observer, [string]$ob
     } else { Add-Result 'mine' "$observerLabel sees ${label}'s mine" $false "no mine: $m" }
 }
 
+# Building windows (0.15, Main.MpBuildingUi / MpWatchMill): a click on a mill opens its window and does not start the
+# hero's work, "Mitarbeiten" there does and "Mitarbeit beenden" ends it (observers: "[mp] herowork ..."); a miller grinds
+# inside the mill, 8 grain per bread (observers: "[mp] mill~ #id inside=1", "[mp] mill-batch #id"); saplings go from
+# the inventory into a forester and one comes back (observers: the forester's storage in "[mp] building~/=" lines).
+function Test-BuildingUi([string]$name, [string]$label, [string]$observer, [string]$observerLabel, [switch]$JoinedLater) {
+    $w = Get-Line $name '^\[mp\] buildingui-window: '
+    Add-Result 'buildingui' "$label clicks a mill: its window opens, the hero does not work; Mitarbeiten in the window starts and ends his work" ([bool]("$w" -match 'ok=True')) "$w"
+    $m = Get-Line $name '^\[mp\] buildingui-mill: '
+    Add-Result 'buildingui' "$label's miller grinds inside the mill (hidden), 8 grain per bread, and comes out" ([bool]("$m" -match 'ok=True')) "$m"
+    $f = Get-Line $name '^\[mp\] buildingui-forester: '
+    Add-Result 'buildingui' "$label puts saplings into a forester and takes one back out" ([bool]("$f" -match 'ok=True')) "$f"
+    $batch = Get-Line $name '^\[mp\] mill-batch #'
+    Add-Result 'buildingui' "${label}: one mill update shows 8 grain taken and 1 bread made" ([bool]$batch) "$batch"
+    if (-not $observer) { return }
+    if ("$w" -match 'mill #(\d+) net=(\d+) ') {
+        $mid = $Matches[1]; $nid = $Matches[2]
+        if ($JoinedLater) {
+            $seen = Get-FirstLine $observer "^\[mp\] mill= #$mid "
+            Add-Result 'buildingui' "$observerLabel sees ${label}'s mill (snapshot)" ([bool]$seen) "$seen"
+        } else {
+            $on = Get-Line $observer "^\[mp\] herowork net=$nid building=#$mid working=True"
+            $off = Get-Line $observer "^\[mp\] herowork net=$nid building=#$mid working=False"
+            Add-Result 'buildingui' "$observerLabel sees ${label}'s hero start and stop working at the mill (Mitarbeiten button)" ([bool]$on -and [bool]$off) "$on | $off"
+            $in = Get-FirstLine $observer "^\[mp\] mill[=~] #$mid inside=1 "
+            Add-Result 'buildingui' "$observerLabel sees ${label}'s miller vanish into the mill" ([bool]$in) "$in"
+            $ob = Get-FirstLine $observer "^\[mp\] mill-batch #$mid "
+            Add-Result 'buildingui' "$observerLabel sees a batch of ${label}'s mill (8 grain -> 1 bread)" ([bool]$ob) "$ob"
+        }
+    } else { Add-Result 'buildingui' "$observerLabel sees ${label}'s mill" $false "no window line: $w" }
+    if ("$f" -match 'forester #(\d+) ') {
+        $fid = $Matches[1]
+        $st = Get-Line $observer "^\[mp\] building[~=] #$fid (.* )?storage=.*sapling_broadleaf"
+        Add-Result 'buildingui' "$observerLabel sees the saplings in ${label}'s forester" ([bool]$st) "$st"
+    } else { Add-Result 'buildingui' "$observerLabel sees the saplings in ${label}'s forester" $false "no forester line: $f" }
+}
+
 # Town centre (0.13, Main.MpTownCentre): the client takes stone out of the stockpile, drinks at the town centre (the
 # server raises the water over several seconds and takes it from the village water stock) and a well with a worker
 # fills the water stock; the observer sees the stockpile after the withdrawal and the water stock drop.
@@ -452,6 +534,38 @@ function Test-TownCentre([string]$name, [string]$label, [string[]]$observers, [s
     } else { Add-Result 'towncentre' "$observerLabel sees the water stock drop after ${label}'s drinking" $false "no drink line: $d" }
 }
 
+# Food as items and worker food (0.15, Main.MpFoodStock / MpWatchFoodStock): the client takes bread out of the stockpile,
+# gives bread to a new worker (it eats one when hungry), takes the rest back, then the hungry worker fetches food from the
+# stockpile by itself; the observer sees the bread in the stockpile and the worker's food slot.
+function Test-FoodStock([string]$name, [string]$label, [string[]]$observers, [string]$observerLabel) {
+    $t = Get-Line $name '^\[mp\] foodstock withdraw: '
+    Add-Result 'foodstock' "$label takes bread (a real food item) out of the stockpile" ([bool]("$t" -match 'ok=True')) "$t"
+    $wk = Get-Line $name '^\[mp\] foodstock worker: '
+    Add-Result 'foodstock' "$label gives bread to a worker, it eats one when hungry, $label takes the rest back" ([bool]("$wk" -match 'ok=True')) "$wk"
+    $fe = Get-Line $name '^\[mp\] foodstock fetch: '
+    Add-Result 'foodstock' "${label}'s hungry worker fetches food from the stockpile and eats" ([bool]("$fe" -match 'ok=True')) "$fe"
+    if (-not $observers) { return }
+    if ("$t" -match '-> item\.bread=(\d+)') {
+        $after = $Matches[1]
+        $seen = $observers | ForEach-Object { Get-Line $_ "^\[mp\] village[=~] .*item\.bread=$after " } | Where-Object { $_ } | Select-Object -First 1
+        Add-Result 'foodstock' "$observerLabel sees ${label}'s bread withdrawal in the stockpile" ([bool]$seen) "$seen"
+    } else { Add-Result 'foodstock' "$observerLabel sees ${label}'s bread withdrawal in the stockpile" $false "no withdraw line: $t" }
+    if ("$wk" -match 'worker: #(\d+) ') {
+        $uid = $Matches[1]
+        $g = $observers | ForEach-Object { Get-FirstLine $_ "^\[mp\] unit-food~ #$uid food=item\.bread:2 " } | Where-Object { $_ } | Select-Object -First 1
+        # After the take-back the slot is empty and the worker hungry (band 2); a later line shows the fetched food eaten (band 0).
+        $f = $null
+        foreach ($o in $observers) {
+            $lines = @(Read-Log $o | Where-Object { $_ -match "^\[mp\] unit-food~ #$uid " })
+            $hungry = -1
+            for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match 'food=-:0 band=2 ') { $hungry = $i } }
+            if ($hungry -ge 0) { $f = $lines[($hungry + 1)..($lines.Count)] | Where-Object { $_ -match 'food=item\.[a-z_]+:\d+ band=0 ' } | Select-Object -First 1 }
+            if ($f) { break }
+        }
+        Add-Result 'foodstock' "$observerLabel sees the bread in the worker's food slot and the food it fetched later" ([bool]$g -and [bool]$f) "$g | $f"
+    } else { Add-Result 'foodstock' "$observerLabel sees the worker's food slot" $false "no worker line: $wk" }
+}
+
 # Forestry (0.13, Main.MpForestry / MpWatchForestry): the client's forester plants saplings carried from the stockpile in
 # its moved work area, the client plants one as the hero, a stump vanishes, all grow; the observer sees all of it.
 function Test-Forestry([string]$name, [string]$label, [string]$observer, [string]$observerLabel) {
@@ -465,7 +579,8 @@ function Test-Forestry([string]$name, [string]$label, [string]$observer, [string
         Add-Result 'forestry' "$observerLabel sees ${label}'s planted saplings and trees (forester and hero)" $allSeen "$($seen -join ' | ')"
         $grown = @($ids | Where-Object { $_ } | ForEach-Object { Get-Line $observer "^\[mp\] forest[=~] $([regex]::Escape($_)) tree " })
         Add-Result 'forestry' "$observerLabel sees them grown into trees" (-not ($grown | Where-Object { -not $_ }) -and $grown.Count -gt 0) "$($grown -join ' | ')"
-        $cl = Get-Line $observer "^\[mp\] forest[=~] $([regex]::Escape($stump)) cleared"
+        # 0.15: in the full run a forester may replant the cleared spot before a late joiner arrives (sapling = stump gone too).
+        $cl = Get-Line $observer "^\[mp\] forest[=~] $([regex]::Escape($stump)) (cleared|sapling )"
         Add-Result 'forestry' "$observerLabel sees the stump vanish" ([bool]$cl) "$cl"
         $area = Get-Line $observer "^\[mp\] forest-area #$fid "
         Add-Result 'forestry' "$observerLabel sees the moved work area" ([bool]$area) "$area"
@@ -541,6 +656,25 @@ function Test-Ramp([string]$name, [string]$label, [string]$observer, [string]$ob
         $file = Join-Path $World.FullName 'entities/terrain.json'
         Add-Result 'ramp' 'server saves the ramp (entities/terrain.json)' ([bool]((Test-Path $file) -and ((Get-Content $file -Raw) -match '"done": true'))) "$file"
     }
+}
+
+# Building upgrades (0.15, Main.MpUpgrades / MpWatchUpgrades): the client places a sawmill, starts its upgrade (the stockpile
+# pays wood and stone), a debug command finishes it; the observer sees the running upgrade and level 2 with 6 storage slots
+# (a later joiner: level 2 with the snapshot).
+function Test-Upgrades([string]$name, [string]$label, [string]$observer, [string]$observerLabel, [switch]$JoinedLater) {
+    $u = Get-Line $name '^\[mp\] upgrades: '
+    Add-Result 'upgrades' "$label places a sawmill and upgrades it to level 2 (paid from the stockpile)" ([bool]("$u" -match 'ok=True')) "$u"
+    if (-not $observer) { return }
+    if ("$u" -match 'sawmill #(\d+) ') {
+        $sid = $Matches[1]
+        $final = Get-Line $observer "^\[mp\] upgrade[=~] #$sid building\.sawmill level=2 running=False slots=6"
+        if ($JoinedLater) {
+            Add-Result 'upgrades' "$observerLabel gets ${label}'s level 2 sawmill with the snapshot" ([bool]$final) "$final"
+        } else {
+            $run = Get-FirstLine $observer "^\[mp\] upgrade~ #$sid building\.sawmill level=1 running=True"
+            Add-Result 'upgrades' "$observerLabel sees ${label}'s sawmill being upgraded and then at level 2" ([bool]$run -and [bool]$final) "$run | $final"
+        }
+    } else { Add-Result 'upgrades' "$observerLabel sees ${label}'s upgraded sawmill" $false "no sawmill: $u" }
 }
 
 function Test-Errors([string]$group, [string[]]$names) {
@@ -712,8 +846,10 @@ if ($ready) {
     Test-Construction 'anna' 'Anna' $null $null
     # Ben left long before and Carl joins after Anna: only the snapshot (the far site) can be seen; the live hero work is checked by Hanna.
     Test-Orders 'anna' 'Anna' @('carl') 'Carl (joining later)' -JoinedLater
+    Test-Controls 'anna' 'Anna'
     Test-Mine 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-Forestry 'anna' 'Anna' 'carl' 'Carl (joining later)'
+    Test-BuildingUi 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-FieldCare 'anna' 'Anna' $null $null
     Test-Animals 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-Ramp 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater -World $world
@@ -732,12 +868,22 @@ if ($ready) {
     Add-Result 'research' 'Carl (joining later) sees age Dorf, the researched tech and the unlocked school' ([bool]("$techC" -match 'age=age\.village .*tech\.baskets.* school=open')) "$techC"
     $tfile = if ($world) { Join-Path $world.FullName 'entities/tech.json' } else { '' }
     Add-Result 'research' 'server saves the research state (entities/tech.json)' ([bool]($tfile -and (Test-Path $tfile) -and ((Get-Content $tfile -Raw) -match 'age\.village'))) "$tfile"
+    # 0.15 (Main.MpResearch): Anna pays Vorratsgruben with the wood in her inventory; the shown storage capacity rises;
+    # Carl (joining later) gets the storage bonus with the snapshot.
+    $res2A = Get-Line 'anna' '^\[mp\] research2: '
+    Add-Result 'research' 'Anna pays a research with wood from her inventory; the shown storage capacity rises by the bonus' ([bool]("$res2A" -match 'ok=True')) "$res2A"
+    $techC2 = Get-FirstLine 'carl' '^\[mp\] tech= '
+    Add-Result 'research' 'Carl (joining later) sees Vorratsgruben and the storage bonus' ([bool]("$techC2" -match 'tech\.storage_pits.* storage=20')) "$techC2"
     # Town centre (0.13): Anna takes stone out and drinks; Ben (connected meanwhile) or Carl (joining later) sees the stockpile.
     # Live observers only in scenario 2 (Hanna): Ben left before and Carl joins after Anna (the final stockpile is checked above).
     Test-TownCentre 'anna' 'Anna' $null $null
+    Test-FoodStock 'anna' 'Anna' $null $null
     # Job board (0.12, Main.MpJobs): Anna raises "Bauen", idle workers build a storehouse site by themselves.
     $jA = Get-Line 'anna' '^\[mp\] jobs: '
     Add-Result 'jobs' 'Anna raises "Bauen": idle workers build a storehouse site by themselves, capacity +100' ([bool]("$jA" -match 'ok=True')) "$jA"
+    # Job logic (0.15, Main.MpJobLogic): at a full wood store nobody goes chopping, the stock stays at the cap, idle workers build a site.
+    $jlA = Get-Line 'anna' '^\[mp\] joblogic: '
+    Add-Result 'joblogic' "Anna's full wood store: no gatherers, never over the cap; her idle workers build a storehouse site" ([bool]("$jlA" -match 'ok=True')) "$jlA"
     # Jumping (0.10, Main.MpJump / Main.WatchRemoteJumps): Ben jumps, Anna sees his figure go up and come down.
     $jumpB = Get-Line 'ben' '^\[mp\] jump:'
     Add-Result 'jump' 'Ben jumps and lands' ([bool]("$jumpB" -match 'ok=True')) "$jumpB"
@@ -772,8 +918,10 @@ if ($ready) {
             Add-Result 'tools' "Carl (joining later) gets the worker's flint axe with the snapshot" ([bool]$ct) "$ct"
         }
     } else { Add-Result 'tools' "Carl (joining later) gets the worker's flint axe with the snapshot" $false 'no tools line' }
+    Test-Toolmaking 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-Combat 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-Defense 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
+    Test-Upgrades 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     $ufile = if ($world) { Join-Path $world.FullName 'entities/units.json' } else { '' }
     Add-Result 'workers' 'server saves the units (entities/units.json)' ([bool]($ufile -and (Test-Path $ufile) -and ((Get-Content $ufile -Raw) -match '"worker"'))) "$ufile"
     $bfile = if ($world) { Join-Path $world.FullName 'entities/buildings.json' } else { '' }
@@ -808,17 +956,17 @@ if (-not $SkipHost) {
     $setH = Write-Settings 'hanna' 'Hanna' $idH
     $setD = Write-Settings 'dora' 'Dora' $idD
     $hostSaves = Join-Path $RunDir 'host_saves'
-    Start-Game 'hanna' (@("--host=$port2", '--bind=127.0.0.1', '--world=HostTest', '--seed=777', '--mp-test=host', '--mp-time=660',
+    Start-Game 'hanna' (@("--host=$port2", '--bind=127.0.0.1', '--world=HostTest', '--seed=777', '--mp-test=host', '--mp-time=1160',
         "--saves=$hostSaves", "--settings=$setH") + $script:MpOnlyArg) | Out-Null
     $open = Wait-Line 'hanna' '^\[mp\] host open' 120
     Add-Result $H 'host opens its world on 127.0.0.1' ($open -match ': True') "$open"
     if ($open -match ': True') {
-        Start-Game 'dora' (@("--join=127.0.0.1:$port2", '--name=Dora', '--mp-test=walk', '--mp-time=600', "--saves=$RunDir\dora_saves", "--settings=$setD") + $script:MpOnlyArg) | Out-Null
+        Start-Game 'dora' (@("--join=127.0.0.1:$port2", '--name=Dora', '--mp-test=walk', '--mp-time=1100', "--saves=$RunDir\dora_saves", "--settings=$setD") + $script:MpOnlyArg) | Out-Null
         $dJoined = Wait-Line 'dora' '^\[mp\] joined as' 120
         Add-Result $H 'Dora joins the host' ([bool]$dJoined) "$dJoined"
-        Wait-Exit 'dora' 750 | Out-Null
+        Wait-Exit 'dora' 1250 | Out-Null
     }
-    Wait-Exit 'hanna' 810 | Out-Null
+    Wait-Exit 'hanna' 1310 | Out-Null
     if ($open -match ': True') {
         $welcome = Get-Line 'dora' '^\[net\] welcome'
         Add-Result $H 'host keeps colour 0, guest gets another' ($welcome -match 'colour [1-7] ' -and (Get-Line 'dora' '^\[mp\] players') -match 'Hanna#1/c0') "$welcome"
@@ -870,13 +1018,17 @@ if (-not $SkipHost) {
         Test-Food 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Construction 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Orders 'dora' 'Dora' @('hanna') 'Hanna (host)' -SeesStop
+        Test-Controls 'dora' 'Dora'
         Test-Mine 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Forestry 'dora' 'Dora' 'hanna' 'Hanna (host)'
+        Test-BuildingUi 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-FieldCare 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Animals 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Ramp 'dora' 'Dora' 'hanna' 'Hanna (host)' -HostWalker 'hanna'
+        Test-Toolmaking 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Combat 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Defense 'dora' 'Dora' 'hanna' 'Hanna (host)'
+        Test-Upgrades 'dora' 'Dora' 'hanna' 'Hanna (host)'
         # The host keeps running after Dora left (her well worker still fills the water stock): one of the states
         # the host saw must be exactly the last one Dora saw.
         $hvAll = @(Read-Log 'hanna' | Where-Object { $_ -match '^\[mp\] village~ ' } | ForEach-Object { if ($_ -match 'village~ (.*)$') { $Matches[1] } })
@@ -888,13 +1040,21 @@ if (-not $SkipHost) {
         Add-Result 'research' 'Dora (client of the host) researches a tech and advances to Dorf' ([bool]("$techD" -match 'ok=True')) "$techD"
         $techH = Get-Line 'hanna' '^\[mp\] tech~ .*age=age\.village .*school=open'
         Add-Result 'research' "Hanna (host) sees Dora's new age and the unlocked school" ([bool]$techH) "$techH"
+        $res2D = Get-Line 'dora' '^\[mp\] research2: '
+        Add-Result 'research' 'Dora (client of the host) pays a research with wood from her inventory; the shown capacity rises' ([bool]("$res2D" -match 'ok=True')) "$res2D"
+        $techH2 = Get-Line 'hanna' '^\[mp\] tech~ .*tech\.storage_pits.* storage=20'
+        Add-Result 'research' "Hanna (host) sees Dora's Vorratsgruben and the storage bonus" ([bool]$techH2) "$techH2"
         # Town centre (0.13): Dora (client) takes stone out and drinks; Hanna (host) sees the stockpile change.
         Test-TownCentre 'dora' 'Dora' @('hanna') 'Hanna (host)'
+        Test-FoodStock 'dora' 'Dora' @('hanna') 'Hanna (host)'
         # Job board (0.12): Dora raises "Bauen" (JobPriorityCommand), idle workers build her site; the host sees the priority.
         $jD = Get-Line 'dora' '^\[mp\] jobs: '
         Add-Result 'jobs' 'Dora (client of the host) raises "Bauen": idle workers build a storehouse site by themselves' ([bool]("$jD" -match 'ok=True')) "$jD"
         $hj = Get-Line 'hanna' '^\[mp\] jobs-config team=1 .*food=1 build=5'
         Add-Result 'jobs' "Hanna (host) sees Dora's job priorities (0.13 levels: Nahrung Sehr niedrig, Bauen Sehr hoch)" ([bool]$hj) "$hj"
+        # Job logic (0.15): the same on a client of the host.
+        $jlD = Get-Line 'dora' '^\[mp\] joblogic: '
+        Add-Result 'joblogic' "Dora (client of the host): full wood store without gatherers, never over the cap; idle workers build her site" ([bool]("$jlD" -match 'ok=True')) "$jlD"
     }
 }
 

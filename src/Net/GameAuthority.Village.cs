@@ -53,8 +53,8 @@ public sealed partial class GameAuthority
         int free = FreeOfKey(team, key); // 0.12: storage capacity (GameAuthority.Jobs.cs)
         if (free != int.MaxValue) count = Math.Min(count, free / Math.Max(1, per));
         if (count <= 0) return 0;
-        Village.Add(team, key, count * per);
-        SyncVillage(team, key);
+        Village.Add(team, item, count); // 0.15: food stays a real item (the capacity counts it in Nahrung points)
+        SyncVillage(team, item);
         return count;
     }
 
@@ -188,8 +188,8 @@ public sealed partial class GameAuthority
             if (fits < have) full.Add(VillageRules.NameOf(key));
             int removed = fits > 0 ? p.Inventory.Remove(item, fits) : 0;
             if (removed <= 0) continue;
-            Village.Add(team, key, removed * per);
-            keys.Add(key);
+            Village.Add(team, item, removed); // 0.15: food stays a real item
+            keys.Add(item);
             moved.Add(new ItemStack(item, removed));
         }
         DepositTools(team, p, string.IsNullOrEmpty(c.Item) ? null : c.Item, moved, keys, full); // 0.13: spare tools (GameAuthority.Tools.cs)
@@ -226,7 +226,7 @@ public sealed partial class GameAuthority
                 t.Progress = 0;
                 t.Status = "";
             }
-            foreach (var k in cost) Village.Add(team, k.Item, k.Amount * m);
+            foreach (var k in cost) StockAdd(team, k.Item, k.Amount * m); // 0.15: never above the capacity
             SyncVillage(team, cost.Select(k => k.Item).ToArray());
             BroadcastBuilding(b, netId);
             return;
@@ -267,7 +267,7 @@ public sealed partial class GameAuthority
             Sink?.Send(netId, new BuildingRemovedEvent(id, 0));
             return;
         }
-        if (b.Construction == null && !DefenseRules.NeedsRepair(b)) return; // finished meanwhile (0.14: or repaired)
+        if (b.Construction == null && !DefenseRules.NeedsRepair(b) && !UpgradeRunning(b)) return; // finished meanwhile (0.14: or repaired, 0.15: or upgraded)
         if (p.Swimming || b.GetFootprint().DistanceTo(p.X, p.Z) > HeroBuildReach + ReachSlack)
         {
             Sink?.Send(netId, new NoticeEvent(TextTooFar, true));
@@ -276,6 +276,12 @@ public sealed partial class GameAuthority
         double now = Changes.Now;
         if (_heroBuildAt.TryGetValue(netId, out double last) && now >= last && now - last < VillageRules.HeroCycle * MinStrikeInterval) return;
         _heroBuildAt[netId] = now;
+        if (b.Construction == null && !DefenseRules.NeedsRepair(b)) // 0.15: the hero builds on an upgrade (GameAuthority.Upgrades.cs)
+        {
+            if (AddUpgradeWork(b, VillageRules.HeroWorkPerCycle))
+                Sink?.Send(netId, new NoticeEvent($"{BuildingDatabase.Get(b.Def)?.Name ?? b.Def} ist jetzt Stufe {UpgradeRules.Level(b)}", false));
+            return;
+        }
         if (b.Construction == null) // 0.14: the hero repairs a damaged building (GameAuthority.Defense.cs)
         {
             if (RepairWork(b, VillageRules.HeroWorkPerCycle, netId) > 0)
@@ -311,7 +317,7 @@ public sealed partial class GameAuthority
                 continue;
             }
             t.Status = "";
-            t.Progress += dt;
+            t.Progress += dt * ModifierFactor(team, TechRules.KeyTrain); // 0.15: "worker.trainSpeed"
             if (t.Progress < Math.Max(0.1, def.TrainSeconds))
             {
                 MarkBuildingDirty(b);
@@ -369,14 +375,14 @@ public sealed partial class GameAuthority
         if (b.Training?.Queued > 0 && def?.TrainCost != null)
             foreach (var k in def.TrainCost)
             {
-                Village.Add(team, k.Item, k.Amount * b.Training.Queued);
+                StockAdd(team, k.Item, k.Amount * b.Training.Queued); // 0.15: never above the capacity
                 keys.Add(k.Item);
             }
         bool site = b.Construction != null;
         if (site)
             foreach (var c in def?.Cost ?? new List<BuildCost>())
             {
-                Village.Add(team, c.Item, c.Amount);
+                StockAdd(team, c.Item, c.Amount); // 0.15: never above the capacity
                 keys.Add(c.Item);
             }
         if (keys.Count > 0) SyncVillage(team, keys.ToArray());
@@ -403,7 +409,7 @@ public sealed partial class GameAuthority
     {
         if (Village == null || keys == null || keys.Length == 0) return;
         var items = new Dictionary<string, int>();
-        foreach (var k in keys.Distinct()) items[k] = Village.Count(team, k);
+        foreach (var k in VillageRules.ExpandKeys(keys).Distinct()) items[k] = Village.RawCount(team, k); // 0.15: Food = every food item + its change entry
         var (w, cap) = Village.Population(team);
         Sink?.Broadcast(new VillageEvent(team, items, w, cap));
     }

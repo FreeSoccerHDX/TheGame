@@ -10,9 +10,13 @@ namespace ModularSandbox.Game;
 // population, construction sites and worker training. Godot-free (also compiled into CoreTests).
 //
 // Stockpile keys are item ids ("item.wood", "item.planks", …) plus the abstract resource
-// VillageRules.Food ("Nahrung"): every edible item (an item with a "food" value in items.json) is
-// converted on deposit into that many Nahrung points (apple 12, dried meat 30, …). Other items of
-// category "resource" stay what they are. Tools and seeds are never deposited.
+// VillageRules.Food ("Nahrung"): 0.15: edible items (an item with a "food" value in items.json) stay
+// real items in the stockpile (apples, bread, fish, …) and can be taken out; "village.food" is the
+// sum of their food values in Nahrung points (VillageStore.Count) — costs in "village.food" are paid
+// from the food items (VillageStore.Take), refunds come back as bread/apples (VillageStore.Add). The
+// raw "village.food" entry only holds the small change of such payments (and the Nahrung of a 0.14
+// save until its migration on load). Food shares one storage capacity in points ("foodStorageCap").
+// Other items of category "resource" stay what they are. Tools are never deposited.
 
 /// <summary>Rules and constants of the village economy.</summary>
 public static class VillageRules
@@ -85,7 +89,10 @@ public static class VillageRules
         return def != null && def.IsTool && inv.BestToolSlot(def.ToolClass) != slot;
     }
 
-    /// <summary>Stockpile key of a deposited item and how much one item counts (food → Nahrung points).</summary>
+    /// <summary>
+    /// Storage capacity key of a deposited item and how much one item counts (food → Nahrung points of the
+    /// shared food capacity). 0.15: food items are stored as themselves (the stockpile key is the item id).
+    /// </summary>
     public static (string Key, int PerItem) KeyOf(string item)
     {
         int food = FoodValue(item);
@@ -161,6 +168,61 @@ public static class VillageRules
 
     /// <summary>True for buildings where the hero can drink for free (finished town centres: the buildings that train).</summary>
     public static bool CanDrinkAt(BuildingDef def) => Trains(def);
+
+    // ---- 0.15: food as real items (VillageStore.Count/Take/Add with the key Food)
+
+    /// <summary>True for an edible item (a "food" value in items.json).</summary>
+    public static bool IsFood(string item) => item != null && item != Food && FoodValue(item) > 0;
+
+    /// <summary>Items a Nahrung amount turns into when it is put back (refunds, grants, old saves): the best first.</summary>
+    public static readonly string[] FoodChangeItems = { "item.bread", "item.apple" };
+
+    static IReadOnlyCollection<ItemDef> _foodItemsFor;
+    static string[] _foodItems = Array.Empty<string>();
+
+    /// <summary>All edible item ids of the item database (cached per database).</summary>
+    public static IReadOnlyList<string> FoodItems()
+    {
+        var all = ItemDatabase.All;
+        if (!ReferenceEquals(all, _foodItemsFor))
+        {
+            _foodItems = all.Where(d => d.Food > 0f).Select(d => d.Id).OrderBy(id => id, StringComparer.Ordinal).ToArray();
+            _foodItemsFor = all;
+        }
+        return _foodItems;
+    }
+
+    /// <summary>Count of a key in a stockpile view (VillageStore.Of); Food = the Nahrung points of its food items plus the change entry.</summary>
+    public static int CountIn(IReadOnlyDictionary<string, int> stock, string key)
+    {
+        if (stock == null || key == null) return 0;
+        if (key != Food) return stock.TryGetValue(key, out int n) ? n : 0;
+        long sum = 0;
+        foreach (var kv in stock)
+            if (kv.Value > 0) sum += kv.Key == Food ? kv.Value : (long)kv.Value * FoodValue(kv.Key);
+        return (int)Math.Min(sum, int.MaxValue);
+    }
+
+    /// <summary>Stockpile keys a change of <paramref name="key"/> may touch: Food stands for every food item plus its change entry.</summary>
+    public static IEnumerable<string> ExpandKeys(IEnumerable<string> keys)
+    {
+        foreach (var k in keys ?? Enumerable.Empty<string>())
+        {
+            yield return k;
+            if (k == Food)
+                foreach (var f in FoodItems()) yield return f;
+        }
+    }
+
+    /// <summary>"Nahrung 120: 3 Brot, 2 Apfel …" lines for tooltips (per food item: count and points).</summary>
+    public static string FoodBreakdown(IReadOnlyDictionary<string, int> items)
+    {
+        var lines = new List<string>();
+        foreach (var kv in (items ?? new Dictionary<string, int>()).Where(kv => kv.Value > 0 && IsFood(kv.Key)).OrderByDescending(kv => kv.Value * FoodValue(kv.Key)))
+            lines.Add($"{kv.Value} {ItemDatabase.NameOf(kv.Key)} (je {FoodValue(kv.Key)} Nahrung)");
+        if (items != null && items.TryGetValue(Food, out int rest) && rest > 0) lines.Add($"{rest} Nahrung als Rest");
+        return lines.Count == 0 ? "keine Lebensmittel" : string.Join("\n", lines);
+    }
 }
 
 /// <summary>Training queue of a building that trains units (town centre).</summary>
@@ -213,7 +275,8 @@ public sealed class VillageTeamData
 public sealed class VillageStore
 {
     public const string FileName = "village.json";
-    const int FileVersion = 1;
+    /// <summary>2 = 0.15 (food as items; version 1 files get their Nahrung migrated on load).</summary>
+    const int FileVersion = 2;
 
     readonly Dictionary<int, VillageTeamData> _teams = new();
     static readonly IReadOnlyDictionary<string, int> Empty = new Dictionary<string, int>();
@@ -233,26 +296,123 @@ public sealed class VillageStore
         return t;
     }
 
+    /// <summary>Count of a stockpile key; 0.15: VillageRules.Food = the Nahrung points of all food items (plus the change entry).</summary>
     public int Count(int team, string key) =>
+        key == VillageRules.Food ? FoodPoints(team) : RawCount(team, key);
+
+    /// <summary>0.15: the stored entry itself (for VillageRules.Food only the change of payments).</summary>
+    public int RawCount(int team, string key) =>
         key != null && _teams.TryGetValue(team, out var t) && t.Items.TryGetValue(key, out int n) ? n : 0;
+
+    /// <summary>0.15: Nahrung points of a team: every food item times its food value, plus the change entry.</summary>
+    public int FoodPoints(int team)
+    {
+        if (!_teams.TryGetValue(team, out var t)) return 0;
+        long sum = 0;
+        foreach (var kv in t.Items)
+        {
+            if (kv.Value <= 0) continue;
+            if (kv.Key == VillageRules.Food) sum += kv.Value;
+            else
+            {
+                int v = VillageRules.FoodValue(kv.Key);
+                if (v > 0) sum += (long)kv.Value * v;
+            }
+        }
+        return (int)Math.Min(sum, int.MaxValue);
+    }
 
     /// <summary>All stockpile entries of a team (read only view; empty if none).</summary>
     public IReadOnlyDictionary<string, int> Of(int team) => _teams.TryGetValue(team, out var t) ? t.Items : Empty;
 
     public (int Workers, int Capacity) Population(int team) => _teams.TryGetValue(team, out var t) ? (t.Workers, t.Capacity) : (0, 0);
 
+    /// <summary>Adds to an entry; 0.15: VillageRules.Food (Nahrung points) arrives as bread and apples, the rest as change.</summary>
     public void Add(int team, string key, int count)
     {
         if (string.IsNullOrEmpty(key) || count <= 0) return;
         var t = Team(team);
-        t.Items[key] = t.Items.GetValueOrDefault(key) + count;
+        if (key == VillageRules.Food) AddFoodPoints(t, count, roundUp: false);
+        else t.Items[key] = t.Items.GetValueOrDefault(key) + count;
         Changed?.Invoke(team);
     }
 
-    /// <summary>Takes up to <paramref name="count"/>; returns how many were taken.</summary>
+    /// <summary>0.15: Nahrung points as items (VillageRules.FoodChangeItems, best first); the remainder as change, or (roundUp) one more of the last item.</summary>
+    static void AddFoodPoints(VillageTeamData t, int points, bool roundUp)
+    {
+        int rest = points;
+        string last = null;
+        foreach (var item in VillageRules.FoodChangeItems)
+        {
+            int v = VillageRules.FoodValue(item);
+            if (v <= 0) continue;
+            last = item;
+            int n = rest / v;
+            if (n <= 0) continue;
+            t.Items[item] = t.Items.GetValueOrDefault(item) + n;
+            rest -= n * v;
+        }
+        if (rest <= 0) return;
+        if (roundUp && last != null) t.Items[last] = t.Items.GetValueOrDefault(last) + 1;
+        else t.Items[VillageRules.Food] = t.Items.GetValueOrDefault(VillageRules.Food) + rest;
+    }
+
+    /// <summary>
+    /// 0.15: takes Nahrung points from the food items: the change entry first, then from the food with the
+    /// most points in stock (keeps the variety); an item worth more than the rest leaves its change in the
+    /// change entry. Returns the points taken (at most what the team has).
+    /// </summary>
+    int TakeFoodPoints(int team, int points)
+    {
+        int take = Math.Min(FoodPoints(team), Math.Max(0, points));
+        if (take <= 0) return 0;
+        var t = Team(team);
+        int rest = take;
+        int change = t.Items.GetValueOrDefault(VillageRules.Food);
+        int use = Math.Min(change, rest);
+        change -= use;
+        rest -= use;
+        while (rest > 0)
+        {
+            string best = null;
+            long bestPoints = 0;
+            int bestValue = 0;
+            foreach (var kv in t.Items)
+            {
+                int v = kv.Key == VillageRules.Food ? 0 : VillageRules.FoodValue(kv.Key);
+                if (v <= 0 || kv.Value <= 0) continue;
+                long pts = (long)kv.Value * v;
+                if (pts > bestPoints || (pts == bestPoints && string.CompareOrdinal(kv.Key, best) < 0))
+                    (best, bestPoints, bestValue) = (kv.Key, pts, v);
+            }
+            if (best == null) break;
+            int have = t.Items[best];
+            int n = Math.Min(have, Math.Max(1, rest / bestValue));
+            if (have - n > 0) t.Items[best] = have - n;
+            else t.Items.Remove(best);
+            int got = n * bestValue;
+            if (got >= rest)
+            {
+                change += got - rest;
+                rest = 0;
+            }
+            else rest -= got;
+        }
+        if (change > 0) t.Items[VillageRules.Food] = change;
+        else t.Items.Remove(VillageRules.Food);
+        return take - rest;
+    }
+
+    /// <summary>Takes up to <paramref name="count"/>; returns how many were taken (0.15: VillageRules.Food in Nahrung points from the food items).</summary>
     public int Take(int team, string key, int count)
     {
-        int have = Count(team, key);
+        if (key == VillageRules.Food)
+        {
+            int got = TakeFoodPoints(team, count);
+            if (got > 0) Changed?.Invoke(team);
+            return got;
+        }
+        int have = RawCount(team, key);
         int take = Math.Min(have, Math.Max(0, count));
         if (take <= 0) return 0;
         var t = Team(team);
@@ -341,11 +501,27 @@ public sealed class VillageStore
                        ?? throw new InvalidDataException("empty document");
             if (file.Version > FileVersion) throw new InvalidDataException($"version {file.Version} is newer than {FileVersion}");
             ReplaceAll(file.Teams);
+            if (file.Version < 2) MigrateFood();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException)
         {
             _teams.Clear();
             LastError = $"{FileName}: unreadable, skipped ({e.Message})";
+        }
+    }
+
+    /// <summary>
+    /// 0.15: a 0.14 village kept its food as one Nahrung number; it becomes real items (bread, then apples,
+    /// rounded up to a whole apple) so the player can take it out and the workers can eat it.
+    /// </summary>
+    void MigrateFood()
+    {
+        foreach (var t in _teams.Values)
+        {
+            int old = t.Items.GetValueOrDefault(VillageRules.Food);
+            if (old <= 0) continue;
+            t.Items.Remove(VillageRules.Food);
+            AddFoodPoints(t, old, roundUp: true);
         }
     }
 

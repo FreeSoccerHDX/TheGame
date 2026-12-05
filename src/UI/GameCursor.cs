@@ -147,6 +147,7 @@ public partial class GameCursor : Node
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
         if (!Enabled) return;
         _unitTimer -= delta;
         var vp = GetViewport();

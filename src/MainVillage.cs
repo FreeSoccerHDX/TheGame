@@ -62,7 +62,7 @@ public partial class Main
     {
         _hud.Resources.Bind(_session?.Village);
         var buildings = _session?.Buildings;
-        _hud.Resources.CapacityOf = buildings == null ? null : key => StorageRules.Capacity(buildings.All, VillageRules.DefaultTeam, key); // 0.12
+        _hud.Resources.CapacityOf = buildings == null ? null : key => TechRules.StorageCapacity(buildings.All, _session?.Tech, VillageRules.DefaultTeam, key); // 0.12; 0.15: with the research bonus
         VillageWindow.Find(_hud)?.Close();
         BindTech(); // 0.12 (MainTech.cs)
         StopHeroBuild();
@@ -73,16 +73,16 @@ public partial class Main
     /// <summary>Main.OnBuildingUsed: a construction site is built by the hero, a town centre or storehouse opens its window.</summary>
     bool VillageBuildingUsed(Building building, BuildingDef def)
     {
-        if (building.Construction != null || DefenseRules.HeroRepairs(building)) // 0.14: the hero repairs damaged buildings
+        if (building.Construction != null || DefenseRules.HeroRepairs(building) || building.Upgrade != null) // 0.14: the hero repairs damaged buildings, 0.15: builds upgrades
         {
             StartHeroBuild(building);
             return true;
         }
         if (HeroWorkUsed(building, def)) return true; // 0.13: field, mill ... the hero works there (MainHeroWork.cs)
-        if (BuildingUseRules.UseOf(def) == BuildingUse.Research) // 0.13: the school opens the research window
+        if (BuildingUseRules.UseOf(def) == BuildingUse.Research) // 0.13: the school opens the research window; 0.15: the page of this building
         {
             var w = ResearchWindow.Ensure(_hud, _session);
-            if (!w.IsOpen) w.Open();
+            if (!w.IsOpen || w.Building != def.Id) w.OpenFor(def.Id);
             return true;
         }
         if (!VillageRules.IsDropOff(def) && !VillageRules.Trains(def)) return false;
@@ -126,10 +126,10 @@ public partial class Main
         if (_heroSite == 0) return;
         var p = _world?.Player;
         var b = _session?.Buildings.Get(_heroSite);
-        if (p == null || b == null || (b.Construction == null && !DefenseRules.NeedsRepair(b)) || _state != State.Playing || _session.Actions == null)
+        if (p == null || b == null || (b.Construction == null && !DefenseRules.NeedsRepair(b) && b.Upgrade == null) || _state != State.Playing || _session.Actions == null)
         {
             // Finished (the "finished" sound plays at the site, BuildingViewSiteBars.cs): on to the next own site.
-            bool done = b != null && b.Construction == null && !DefenseRules.NeedsRepair(b);
+            bool done = b != null && b.Construction == null && !DefenseRules.NeedsRepair(b) && b.Upgrade == null;
             StopHeroBuild();
             if (!done) CancelAutoBuild();
             return;

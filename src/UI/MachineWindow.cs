@@ -106,6 +106,7 @@ public partial class MachineWindow : Control
         if (!MachineRules.IsMachine(def)) return;
         BuildingId = buildingId;
         _title.Text = def.Name;
+        RoleTag.Attach(_title, def); // 0.15: player or village building
         BuildSlots(def);
         BuildRecipes(def);
         HookInventoryWindow();
@@ -127,6 +128,7 @@ public partial class MachineWindow : Control
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
         if (!Visible) return;
         _rangeCheck -= delta;
         if (_rangeCheck <= 0)
@@ -174,8 +176,7 @@ public partial class MachineWindow : Control
                 Alignment = HorizontalAlignment.Right,
                 ClipText = false,
             };
-            btn.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.PanelLight, 6, new Color(1, 1, 1, 0.1f), 1, 4, 4));
-            btn.AddThemeFontSizeOverride("font_size", 14);
+            SlotLook.Apply(btn, SlotSize); // 0.15: looks (and hovers) like an inventory slot
             btn.SetMeta("group", (int)group);
             btn.SetMeta("slot", i);
             int slot = i;
@@ -216,9 +217,7 @@ public partial class MachineWindow : Control
             int slot = btn.GetMeta("slot").AsInt32();
             SlotData s = null;
             foreach (var d in m.Group(g)) if (d.Slot == slot && d.Count > 0) s = d;
-            btn.Icon = s == null ? null : GameData.Icon(s.Item);
-            btn.Text = s == null ? "" : s.Count.ToString();
-            btn.TooltipText = s == null ? "" : ItemDatabase.NameOf(s.Item);
+            SlotLook.Set(btn, s?.Item, s?.Count ?? 0, s == null ? null : ItemDatabase.NameOf(s.Item)); // 0.15
         }
         string status = m.Status ?? MachineRules.StatusIdle; // the authority sets "Kein Strom" when PowerSatisfaction < 1
         var active = m.ActiveRecipe != null ? RecipeDatabase.Get(m.ActiveRecipe) : null;

@@ -28,7 +28,7 @@ public sealed partial class GameAuthority
         int free = FreeOfKey(team, VillageRules.Water);
         if (free <= 0)
         {
-            u.Activity = UnitActivity.Idle; // the stock is full: wait at the well
+            StoreBlocked(u); // the stock is full (0.15: automatic well workers find other work, placed ones rest)
             return;
         }
         var s = b.Food ??= new FoodState();
@@ -36,7 +36,7 @@ public sealed partial class GameAuthority
         int n = Math.Min((int)s.Progress, free);
         if (n <= 0) return;
         s.Progress -= n;
-        Village.Add(team, VillageRules.Water, n);
+        StockAdd(team, VillageRules.Water, n); // 0.15: clamped to the capacity
         SyncVillage(team, VillageRules.Water);
     }
 
@@ -53,7 +53,7 @@ public sealed partial class GameAuthority
         if (Village.Count(team, VillageRules.Water) > 0) return 0;
         int n = VillageRules.StartStock.TryGetValue(VillageRules.Water, out int w) ? w : 0;
         if (n <= 0) return 0;
-        Village.Add(team, VillageRules.Water, n);
+        n = StockAdd(team, VillageRules.Water, n); // 0.15: clamped to the capacity
         SyncVillage(team, VillageRules.Water);
         return n;
     }
@@ -154,7 +154,7 @@ public sealed partial class GameAuthority
         if (_drinkCredit.Remove(netId, out double credit) && credit >= 1 && Village != null)
         {
             int team = TeamOf(netId); // whole units taken but not drunk go back into the stock
-            Village.Add(team, VillageRules.Water, (int)Math.Floor(credit));
+            StockAdd(team, VillageRules.Water, (int)Math.Floor(credit)); // 0.15: never above the capacity
             SyncVillage(team, VillageRules.Water);
         }
         if (_players.TryGetValue(netId, out var p))

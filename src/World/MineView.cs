@@ -55,6 +55,7 @@ public partial class MineView : Node3D
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("mines"); // 0.15 profiler
         if (_view == null || _units == null || _buildings == null) return;
         _time += delta;
         _timer -= delta;
@@ -143,7 +144,7 @@ public partial class MineView : Node3D
             double gap = KnockMin + _rng.NextDouble() * (KnockMax - KnockMin);
             s.NextKnock = _time + gap / Math.Sqrt(s.Count);
             var b = _buildings.Get(id);
-            if (b == null) continue;
+            if (b == null || !MineRules.IsMine(BuildingDatabase.Get(b.Def))) continue; // 0.15: the mill's miller works inside too, without picks
             var at = PortalPos(b);
             if (cam != null && cam.GlobalPosition.DistanceTo(at) > HearRadius + 40) continue;
             AudioManager.PlayAt(Sfx.MineInside, at);
@@ -163,7 +164,8 @@ public partial class MineView : Node3D
     {
         var f = b.GetFootprint();
         float ground = Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, f.CenterX, f.CenterZ), 0f);
-        return new Vector3((float)(f.CenterX - _view.OriginX), ground + LabelHeight, (float)(f.CenterZ - _view.OriginZ));
+        float height = Mathf.Max(LabelHeight, (BuildingDatabase.Get(b.Def)?.Height ?? 0f) + 0.8f); // 0.15: above a tall mill
+        return new Vector3((float)(f.CenterX - _view.OriginX), ground + height, (float)(f.CenterZ - _view.OriginZ));
     }
 
     Vector3 PortalPos(Building b)

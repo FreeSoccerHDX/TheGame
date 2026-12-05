@@ -102,6 +102,7 @@ public partial class DayNightCycle : Node
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("daynight"); // 0.15 profiler
         _accum += delta;
         if (_accum < 1.0 / UpdateRate) return;
         double dt = Math.Min(_accum, 1.0);

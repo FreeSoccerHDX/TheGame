@@ -174,6 +174,7 @@ public partial class AreaOverlay : Node3D
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("overlays"); // 0.15 profiler
         if (_view == null || _session == null) return;
         var buildings = _session.Buildings;
 

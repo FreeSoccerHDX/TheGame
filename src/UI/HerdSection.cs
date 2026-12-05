@@ -85,6 +85,7 @@ public partial class HerdSection : PanelContainer
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
         if (!Visible || _session == null) return;
         _update -= delta;
         if (_update > 0) return;

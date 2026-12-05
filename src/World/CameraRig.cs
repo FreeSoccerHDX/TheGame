@@ -105,6 +105,16 @@ public partial class CameraRig : Node3D
 
     public void RotateTo(float yaw) => _targetYaw = yaw;
 
+    /// <summary>Yaw the camera is easing towards (0.15: compass steps).</summary>
+    public float TargetYaw => _targetYaw;
+
+    /// <summary>
+    /// 0.15 compass click: eases to the next multiple of <paramref name="step"/> (radians; yaw 0 = north), or with
+    /// <paramref name="north"/> to the nearest view to the north.
+    /// </summary>
+    public void StepYaw(float step, bool north = false) =>
+        _targetYaw = north ? Game.ControlRules.NorthYaw(_targetYaw) : Game.ControlRules.NextCompassYaw(_targetYaw, step);
+
     /// <summary>Jumps to the follow target without smoothing (after a teleport).</summary>
     public void SnapToTarget()
     {
@@ -127,6 +137,7 @@ public partial class CameraRig : Node3D
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("camera"); // 0.15 profiler
         float dt = (float)delta;
         if (AutoOrbit) _targetYaw += dt * 0.045f;
 

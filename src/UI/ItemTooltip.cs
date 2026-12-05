@@ -76,7 +76,8 @@ public partial class ItemTooltip : PanelContainer
         bool tool = def != null && !string.IsNullOrEmpty(def.ToolClass);
         _tool.Visible = tool;
         if (tool) _tool.Text = $"Werkzeug: {ItemText.ToolClass(def.ToolClass)} · Tempo ×{ItemText.Decimal(def.ToolPower)}"
-            + (def.Wears ? "\n" + ToolWear.Text(stack.Item, stack.Wear) : ""); // 0.13
+            + (def.Wears ? "\n" + ToolWear.Text(stack.Item, stack.Wear) : "") // 0.13
+            + (ToolMakingRules.TooltipText(def) is { Length: > 0 } make ? "\n" + make : ""); // 0.15 toolmaking
 
         bool food = def != null && def.IsConsumable;
         _food.Visible = _eatHint.Visible = food;
@@ -124,6 +125,7 @@ public static class ItemText
         "shovel" => "Schaufel",
         "hammer" => "Hammer",
         "sickle" => "Sichel",
+        "rake" => "Harke", // 0.15
         null or "" => "",
         _ => char.ToUpperInvariant(toolClass[0]) + toolClass[1..],
     };

@@ -240,6 +240,7 @@ public partial class HerdView : Node3D
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("herds"); // 0.15 profiler
         if (_kind == null || _animals.Count == 0 || !IsVisibleInTree()) return;
         Place((float)delta);
         PlaySounds();

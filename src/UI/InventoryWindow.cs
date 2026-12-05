@@ -133,7 +133,7 @@ public partial class InventoryWindow : Control
         var hint = UiTheme.Label("Ziehen: verschieben · Rechtsklick: essen bzw. teilen\nShift+Rechtsklick: teilen · Aus dem Fenster ziehen: ablegen", 13, UiTheme.TextDim);
         hint.MouseFilter = MouseFilterEnum.Ignore;
         col.AddChild(hint);
-        _storageHint = UiTheme.Label("Shift+Klick: in die Kiste legen", 13, UiTheme.AccentHover);
+        _storageHint = UiTheme.Label("Shift+Klick: hineinlegen", 13, UiTheme.AccentHover);
         _storageHint.MouseFilter = MouseFilterEnum.Ignore;
         _storageHint.Visible = false;
         col.AddChild(_storageHint);
@@ -225,6 +225,7 @@ public partial class InventoryWindow : Control
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
         // Safety net in case the drag-end notification was missed (e.g. window hidden mid-drag).
         if (_dragFrom >= 0 && !GetViewport().GuiIsDragging()) EndDrag();
         if (!Visible) return;

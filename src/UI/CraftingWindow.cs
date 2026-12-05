@@ -289,6 +289,7 @@ public partial class CraftingWindow : Control
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
         if (!Visible) return;
         var viewport = GetViewportRect().Size;
         if (viewport != _lastViewport)

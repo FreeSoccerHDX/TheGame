@@ -81,6 +81,10 @@ public sealed class GameSettings
     public bool CanopyFade { get; set; } = true;
     /// <summary>Small frame rate counter in the top right corner (the full values are in the debug window, F2).</summary>
     public bool ShowFps { get; set; }
+    /// <summary>0.15: frame profiler overlay (F2 + F): what each part of a frame costs.</summary>
+    public bool ProfilerFrame { get; set; }
+    /// <summary>0.15: tick profiler overlay (F2 + T): what each system of the authority tick costs.</summary>
+    public bool ProfilerTick { get; set; }
     /// <summary>Weather effects (stage 29): clouds, fog, rain particles and sound; off = always clear sky.</summary>
     public bool WeatherEffects { get; set; } = true;
     /// <summary>UI size: 0 = Auto, 1 = 75 %, 2 = 100 %, 3 = 125 % (see UI.UiScale.ChoiceNames).</summary>

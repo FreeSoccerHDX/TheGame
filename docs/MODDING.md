@@ -74,7 +74,12 @@ jedes Team beginnt im ersten. Der Aufstieg kostet Rohstoffe aus dem Dorflager (`
 (`requires`) und fertige Gebäude (`buildings`) voraussetzen. `techs.json` beschreibt die Forschungen:
 Bereich (`area`: automation, logistics, combat, agriculture, exploration, magic), Zeitalter (`age`),
 Forschungsgebäude (`building`, Standard Dorfzentrum), Kosten, Dauer, Voraussetzungen (`requires`,
-Kreise werden beim Laden verworfen) und Wirkungen.
+Kreise werden beim Laden verworfen) und Wirkungen. Seit 0.15 hat jedes Forschungsgebäude (jedes
+Gebäude, das in einem `building` vorkommt, plus das Dorfzentrum) eine eigene Seite im Forschungsfenster
+und eine eigene Warteschlange: Dorfzentrum (Zeitalter, Verwaltung, Lager), Schule (Arbeiter), Kaserne
+(Krieg und Verteidigung), Labor (Betriebe). Kosten zahlt zuerst das Dorflager, den Rest das Inventar
+des Spielers, der die Forschung startet (Nahrung nur aus dem Lager); beim Abbrechen geht alles ins
+Dorflager zurück.
 
 Gebäude in `buildings.json` nennen ihr Zeitalter mit `"age": "age.village"` (ohne Angabe: erstes
 Zeitalter) und benötigte Forschungen mit `"requires": ["tech.…"]`; eine Forschung kann mit
@@ -94,8 +99,14 @@ den Faktor `ModifierFactor(team, key)` = 1 + Summe / 100 ab. Eigene Schlüssel s
 | `worker.gatherSpeed.tree`, `worker.gatherSpeed.rock` | + % | zusätzlich nur beim Holzfällen bzw. Steinabbau |
 | `worker.moveSpeed` | + % | Laufgeschwindigkeit der Arbeiter |
 | `build.speed` | + % | Baugeschwindigkeit auf Baustellen (Arbeiter und Held) |
-| `storage.capacity` | + % | Lagerkapazität des Dorflagers (für die Lagergrenzen) |
+| `storage.capacity` | + % | Lagerkapazität aller Lager (Dorfzentrum und jedes Lager, je Rohstoff und Nahrung) |
 | `research.speed` | + % | Forschungs- und Aufstiegsgeschwindigkeit |
+| `worker.trainSpeed` | + % | Ausbildungstempo neuer Arbeiter im Dorfzentrum (0.15) |
+| `production.speed` | + % | Arbeitstempo von Mühle, Säge, Ofen und anderen Maschinen (0.15) |
+| `tool.durability` | + % | Haltbarkeit der Werkzeuge von Arbeitern und Held (0.15) |
+| `tower.range`, `tower.damage` | + % | Reichweite bzw. Pfeilschaden der Wachtürme (0.15) |
+| `wall.health` | + % | Haltbarkeit von Palisaden, Toren und Türmen (Schaden ÷ Faktor) (0.15) |
+| `hero.damage` | + % | Waffenschaden des Helden (0.15) |
 
 ### Fehler und Warnungen
 

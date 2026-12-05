@@ -35,9 +35,11 @@ public sealed partial class GameAuthority
             j.Moving = false;
             u.Activity = UnitActivity.Work;
             j.Timer += dt;
-            if (j.Timer < FieldCareRules.CoarseCycleSeconds) return;
-            j.Timer -= FieldCareRules.CoarseCycleSeconds;
+            double cycle = FieldCareRules.CoarseCycleSeconds * FieldToolTime(u); // 0.15: rake
+            if (j.Timer < cycle) return;
+            j.Timer -= cycle;
             ApplyFieldCare(b, u, s, now);
+            WearFieldTool(u); // 0.15
             SetCareTask(u, NextCareTask(u, now));
             return;
         }
@@ -47,8 +49,9 @@ public sealed partial class GameAuthority
             j.Timer = 0;
             return;
         }
-        if (!WorkFor(u, j, FieldCareRules.TendSeconds, dt, j.TX, j.TZ)) return;
+        if (!WorkFor(u, j, FieldCareRules.TendSeconds * FieldToolTime(u), dt, j.TX, j.TZ)) return; // 0.15: rake
         ApplyFieldCare(b, u, s, now);
+        WearFieldTool(u); // 0.15
         j.HasTarget = false; // the next spot on the next tick
     }
 

@@ -36,6 +36,8 @@ public partial class Hud : Control
     public ClockDisplay Clock { get; } = new() { Name = "Clock" };
     /// <summary>Village resource bar at the top centre (0.11). Bound by Main to the session's stockpile.</summary>
     public ResourceBar Resources { get; } = new() { Name = "Resources" };
+    /// <summary>0.15 performance overlays (F2 + F frame, F2 + T tick); also handles the F2 key itself.</summary>
+    public ProfilerOverlay Profiling { get; }
 
     /// <summary>Network line of the debug window ("Einzelspieler", "Host · …", "Client · …"); set by Main.</summary>
     public Func<string> NetInfo { get; set; }
@@ -58,8 +60,11 @@ public partial class Hud : Control
         Debug.Position = new Vector2(18, 18);
         AddChild(Debug);
         AddDebugLines();
+        Profiling = new ProfilerOverlay(this); // 0.15
+        AddChild(Profiling);
+        Debug.AddLine("Leistung", "profiler", Profiling.HintText);
 
-        _compass = new Compass { CustomMinimumSize = new Vector2(84, 84), MouseFilter = MouseFilterEnum.Ignore };
+        _compass = new Compass { CustomMinimumSize = new Vector2(84, 84), MouseFilter = MouseFilterEnum.Stop }; // 0.15: clickable (turns the camera)
         _compass.SetAnchorsPreset(LayoutPreset.TopRight);
         _compass.OffsetLeft = -104;
         _compass.OffsetTop = 18;
@@ -195,6 +200,7 @@ public partial class Hud : Control
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
         // While a window is open the feed only uses the space below it; the world hover tooltip
         // is hidden while the pointer is over a window or dragging a slot.
         float lowest = 0;
@@ -209,6 +215,7 @@ public partial class Hud : Control
             || Resources.PanelRect.HasPoint(mouse) || Resources.ListRect.HasPoint(mouse) || (GetNodeOrNull<VillageWindow>("Village") is { IsOpen: true } vw && vw.PanelRect.HasPoint(mouse))
             || (GetNodeOrNull<ResearchWindow>("Research") is { IsOpen: true } rw && rw.PanelRect.HasPoint(mouse)); // 0.12
         Players.Visible = WantPlayerList();
+        _toast.OffsetTop = Mathf.Max(64, AgeProgressBanner.BottomOf(this) + 8); // 0.15: below a running age advance
         // The crafting window sits on the left: the debug window moves beside it while both are open.
         float debugX = Crafting.IsOpen && Crafting.PanelRect.Size.X > 0 ? Crafting.PanelRect.End.X + 12 : 18;
         if (Debug.Position.X != debugX) Debug.Position = new Vector2(debugX, 18);
@@ -227,6 +234,7 @@ public partial class Hud : Control
         _worldName = worldName ?? "";
         _seed = seed;
         _compass.SetYaw(world.Rig.Yaw);
+        _compass.Rig = world.Rig; // 0.15: compass clicks turn the camera
         Clock.UpdateFrom(world.Session?.Clock, delta);
 
         _refresh -= delta;
@@ -295,7 +303,7 @@ public partial class Hud : Control
         Add(Bind("move_sprint"), "rennen");
         Add(Bind("jump"), "springen");
         Add(Bind("move_to"), "laufen (halten folgt)");
-        Add(Bind("interact"), "abbauen/aufheben/trinken");
+        Add(Bind("interact"), "abbauen/aufheben/trinken/Arbeiter wählen"); // 0.15: selecting works in the hero mode too
         Add(Bind("toggle_inventory"), "Inventar");
         Add(Bind("toggle_crafting"), "Herstellen");
         Add(Bind("toggle_build"), "Bauen");

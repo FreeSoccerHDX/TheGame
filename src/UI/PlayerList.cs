@@ -132,6 +132,7 @@ public partial class PlayerList : Control
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
         if (_directory == null || !IsVisibleInTree()) return;
         _pingTimer -= delta;
         if (_dirty) Rebuild();

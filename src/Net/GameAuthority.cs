@@ -70,6 +70,7 @@ public sealed partial class GameAuthority
         RegisterWorkplace(VillageRules.Well, (a, u, b, dt) => a.WellWork(u, b, dt)); // 0.13: well (GameAuthority.TownCentre.cs)
         RegisterHerdWorkplaces(); // 0.14: pasture, chicken coop (GameAuthority.Herds.cs)
         RegisterWorkplace(DefenseRules.Watchtower, (a, u, b, dt) => a.TowerWork(u, b, dt)); // 0.14: watchtower (GameAuthority.Defense.cs)
+        RegisterSawmillWorkplace(); // 0.15: sawmill (GameAuthority.Upgrades.cs)
     }
 
     // ---------------------------------------------------------------- players
@@ -143,6 +144,8 @@ public sealed partial class GameAuthority
         if (HandleTerrain(netId, p, command)) return; // 0.14 ramps (GameAuthority.Terrain.cs)
         if (HandleCombat(netId, p, command)) return; // 0.14 combat (GameAuthority.Combat.cs)
         if (HandleDefense(netId, p, command)) return; // 0.14 defence (GameAuthority.Defense.cs)
+        if (HandleWorkerFood(netId, p, command)) return; // 0.15 worker food slot (GameAuthority.WorkerFood.cs)
+        if (HandleUpgrades(netId, p, command)) return; // 0.15 building upgrades (GameAuthority.Upgrades.cs)
         switch (command)
         {
             case DebugFoodCommand c: // 0.12 tests (GameAuthority.Food.cs)
@@ -189,29 +192,33 @@ public sealed partial class GameAuthority
     public void Tick(double dt)
     {
         if (!(dt > 0) || !double.IsFinite(dt)) return;
-        TickCrafting(dt);
-        TickVitals(dt);
-        TickStations(dt);
-        TickClock(dt);
-        TickPower(dt);
-        TickMachines(dt);
-        TickVillage(dt); // 0.11: training queues, population
-        TickTech(dt); // 0.12: research queues and age advances
-        FlushDirtyBuildings(dt);
-        TickUnits(dt); // 0.11: worker units
-        TickFood(dt); // 0.12: field growth, saplings, mill (GameAuthority.Food.cs)
-        TickForestry(dt); // 0.13: planted saplings grow, stumps vanish (GameAuthority.Forestry.cs)
-        TickHerds(dt); // 0.14: herds grow, wool and eggs (GameAuthority.Herds.cs)
-        TickTerrain(dt); // 0.14: finished ramp sites change the ground (GameAuthority.Terrain.cs)
-        TickCombat(dt); // 0.14: enemy spawns, worker regeneration (GameAuthority.Combat.cs)
-        TickDefense(dt); // 0.14: towers shoot, garrisons (GameAuthority.Defense.cs)
-        TickHeroDown(dt); // 0.14: defeated heroes lie down, then stand again (GameAuthority.HeroDown.cs)
-        TickPlayerHealth(dt); // 0.14: heroes' health to everybody (GameAuthority.PlayerHealth.cs)
+        var prof = Profiler.BeginTick(); // 0.15 profiler: one lap per system (src/Game/Profiler.cs)
+        TickCrafting(dt); prof.Lap("crafting");
+        TickVitals(dt); prof.Lap("vitals");
+        TickStations(dt); prof.Lap("stations");
+        TickClock(dt); prof.Lap("clock");
+        TickPower(dt); prof.Lap("power");
+        TickMachines(dt); prof.Lap("machines");
+        TickVillage(dt); prof.Lap("village"); // 0.11: training queues, population
+        TickTech(dt); prof.Lap("tech"); // 0.12: research queues and age advances
+        FlushDirtyBuildings(dt); prof.Lap("dirty_buildings");
+        TickUnits(dt); prof.Lap("units"); // 0.11: worker units
+        TickFood(dt); prof.Lap("food"); // 0.12: field growth, saplings, mill (GameAuthority.Food.cs)
+        TickForestry(dt); prof.Lap("forestry"); // 0.13: planted saplings grow, stumps vanish (GameAuthority.Forestry.cs)
+        TickHerds(dt); prof.Lap("herds"); // 0.14: herds grow, wool and eggs (GameAuthority.Herds.cs)
+        TickTerrain(dt); prof.Lap("terrain"); // 0.14: finished ramp sites change the ground (GameAuthority.Terrain.cs)
+        TickCombat(dt); prof.Lap("combat"); // 0.14: enemy spawns, worker regeneration (GameAuthority.Combat.cs)
+        TickDefense(dt); prof.Lap("defense"); // 0.14: towers shoot, garrisons (GameAuthority.Defense.cs)
+        TickHeroDown(dt); prof.Lap("hero_down"); // 0.14: defeated heroes lie down, then stand again (GameAuthority.HeroDown.cs)
+        TickPlayerHealth(dt); prof.Lap("player_health"); // 0.14: heroes' health to everybody (GameAuthority.PlayerHealth.cs)
+        TickUpgrades(dt); prof.Lap("upgrades"); // 0.15: sawmill blade state (GameAuthority.Upgrades.cs)
+        prof.End();
     }
 
     /// <summary>Everything a joining client needs to mirror the shared world state (copies, safe to serialise later).</summary>
     public WorldSnapshot Snapshot()
     {
+        using var prof = Profiler.Scope("snapshot"); // 0.15 profiler
         var snapshot = new WorldSnapshot { Now = Changes.Now };
         foreach (var (id, state) in Changes.All()) snapshot.Nodes.Add(new NodeStateEntry(id, state));
         foreach (var pile in Piles.All) snapshot.Piles.Add(pile.Clone());

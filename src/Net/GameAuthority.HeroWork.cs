@@ -228,7 +228,7 @@ public sealed partial class GameAuthority
                 int n = Math.Min((int)s.Progress, free);
                 if (n <= 0) return true;
                 s.Progress -= n;
-                Village.Add(team, VillageRules.Water, n);
+                StockAdd(team, VillageRules.Water, n); // 0.15: clamped to the capacity
                 SyncVillage(team, VillageRules.Water);
                 HeroWorkDone++;
                 return true;

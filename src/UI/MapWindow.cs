@@ -48,6 +48,7 @@ public partial class MapView : Control
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("ui.map"); // 0.15 profiler
         if (!IsVisibleInTree()) return;
         var w = Context.World;
         if (Follow && w != null && w.Rig != null) CenterOn(w.FocusWorldX, w.FocusWorldZ);
@@ -387,6 +388,7 @@ public partial class MapWindow : Control
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("ui.map"); // 0.15 profiler
         if (!Visible) return;
         if (_world == null || !IsInstanceValid(_world))
         {

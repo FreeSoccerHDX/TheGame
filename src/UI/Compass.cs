@@ -1,11 +1,35 @@
+using System;
 using Godot;
+using ModularSandbox.Game;
+using ModularSandbox.World;
 
 namespace ModularSandbox.UI;
 
-/// <summary>Small compass: the red needle points north (−Z) relative to the camera yaw.</summary>
+/// <summary>
+/// Small compass: the red needle points north (−Z) relative to the camera yaw. 0.15: clickable – a left click
+/// turns the camera smoothly to the next 90° step (Shift: 45°), a right click back to north; a light ring on hover.
+/// </summary>
 public partial class Compass : Control
 {
     float _yaw = float.NaN;
+    bool _hover;
+
+    /// <summary>0.15: the camera the clicks turn (set by the HUD every frame).</summary>
+    public CameraRig Rig { get; set; }
+
+    /// <summary>0.15: the last click (tests): +1 = step, 0 = north.</summary>
+    public int Clicks { get; private set; }
+
+    /// <summary>Tooltip text (German).</summary>
+    public const string Tooltip = "Kompass – Klick: Kamera um 90° drehen\nUmschalt + Klick: um 45° drehen\nRechtsklick: nach Norden ausrichten";
+
+    public Compass()
+    {
+        TooltipText = Tooltip;
+        MouseDefaultCursorShape = CursorShape.PointingHand;
+        MouseEntered += () => { _hover = true; QueueRedraw(); };
+        MouseExited += () => { _hover = false; QueueRedraw(); };
+    }
 
     public void SetYaw(float yaw)
     {
@@ -14,16 +38,42 @@ public partial class Compass : Control
         QueueRedraw();
     }
 
+    /// <summary>0.15: a click on the compass (also used by tests): one step (Shift = 45°) or back to north.</summary>
+    public void Turn(bool fine, bool north)
+    {
+        if (Rig == null || !IsInstanceValid(Rig)) return;
+        Rig.StepYaw(fine ? ControlRules.EighthTurn : ControlRules.QuarterTurn, north);
+        Clicks++;
+        Core.AudioManager.Play(Core.Sfx.UiClick);
+    }
+
+    public override void _GuiInput(InputEvent e)
+    {
+        if (e is not InputEventMouseButton { Pressed: true } mb) return;
+        if (mb.ButtonIndex == MouseButton.Left) Turn(mb.ShiftPressed, false);
+        else if (mb.ButtonIndex == MouseButton.Right) Turn(false, true);
+        else return;
+        AcceptEvent();
+    }
+
     public override void _Draw()
     {
         var c = Size / 2f;
         float r = Mathf.Min(c.X, c.Y) - 2f;
-        DrawCircle(c, r, new Color(0.04f, 0.08f, 0.11f, 0.78f));
-        DrawArc(c, r, 0f, Mathf.Tau, 48, new Color(1, 1, 1, 0.18f), 1.5f, true);
+        DrawCircle(c, r, new Color(0.04f, 0.08f, 0.11f, _hover ? 0.9f : 0.78f));
+        DrawArc(c, r, 0f, Mathf.Tau, 48, _hover ? UiTheme.AccentHover : new Color(1, 1, 1, 0.18f), _hover ? 2.5f : 1.5f, true);
 
         // At yaw 0 the camera looks north, so north is up on screen; turning the camera turns the needle.
         // North on screen = (sin yaw, −cos yaw) for the rig's camera orientation.
         float a = float.IsNaN(_yaw) ? 0f : _yaw;
+        // 0.15: small ticks at the 45° steps the clicks snap to (major ones at 90°).
+        for (int i = 0; i < 8; i++)
+        {
+            float t = a + i * Mathf.Pi / 4f;
+            var d = new Vector2(Mathf.Sin(t), -Mathf.Cos(t));
+            float len = i % 2 == 0 ? 5f : 3f;
+            DrawLine(c + d * (r - 1.5f), c + d * (r - 1.5f - len), new Color(1, 1, 1, i % 2 == 0 ? 0.35f : 0.2f), 1.2f, true);
+        }
         var dir = new Vector2(Mathf.Sin(a), -Mathf.Cos(a));
         var side = new Vector2(-dir.Y, dir.X);
         DrawColoredPolygon(new[] { c + dir * (r - 16), c + side * 6, c - side * 6 }, new Color(0.86f, 0.3f, 0.27f));

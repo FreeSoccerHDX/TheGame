@@ -18,7 +18,7 @@ public static class FoodTests
         add("food: deposit converts bread, fish, Jagdfleisch and apples into Nahrung; grain stays grain", Deposit);
         add("food: field is sown by its worker, grows through the stages over game time, harvest puts grain into its storage", FieldGrowth);
         add("food: field without a worker is not sown", FieldNeedsWorker);
-        add("food: mill turns 2 grain into 1 bread only while a worker is employed; the sail state follows", MillConversion);
+        add("food: mill turns 8 grain into 1 bread only while a worker is employed (inside the mill); the sail state follows", MillConversion);
         add("food: fisher's hut needs water; the fisher brings fish until the waters are empty, then they come back", FisherYieldAndDepletion);
         add("food: hunter brings Jagdfleisch from the surroundings until the game is depleted", HunterYieldAndDepletion);
         add("food: gatherer picks apples from broadleaf trees without felling them; a picked tree rests", GathererApples);
@@ -191,21 +191,27 @@ public static class FoodTests
         var w = Setup();
         Priorities(w);
         var (mill, u) = Employ(w, FoodRules.Mill, 0, 0);
-        Assert.Equal(5, w.A.InsertInto(mill, FoodRules.Grain, 5), "carriers bring grain");
+        Assert.Equal(17, w.A.InsertInto(mill, FoodRules.Grain, 17), "carriers bring grain");
         Run(w, 20);
         Assert.Equal(0, Stored(mill, FoodRules.Bread), "no bread without a worker");
-        Assert.Equal(5, Stored(mill, FoodRules.Grain), "grain untouched");
+        Assert.Equal(17, Stored(mill, FoodRules.Grain), "grain untouched");
+        bool inside = false;
         Priorities(w, food: JobRules.MaxPriority);
         Run(w, 30, () => mill.Food?.Working == true);
         Assert.True(u.Order == UnitOrder.Work && u.Target == mill.Id && u.Auto, "the job board employed the miller");
         Assert.Equal(1, w.A.WorkersAt(mill.Id), "WorkersAt");
         Assert.True(mill.Food?.Working == true, "the miller works (sail turns)");
-        Run(w, 30, () => Stored(mill, FoodRules.Bread) >= 2);
-        Assert.Equal(2, Stored(mill, FoodRules.Bread), "2 bread");
-        Assert.Equal(1, Stored(mill, FoodRules.Grain), "4 grain used, 1 left");
+        Run(w, 30, () =>
+        {
+            inside |= u.Activity == UnitActivity.Inside;
+            return Stored(mill, FoodRules.Grain) <= 1;
+        });
+        Assert.True(inside, "0.15: the miller grinds inside the mill");
+        Assert.Equal(1, Stored(mill, FoodRules.Grain), "16 grain used (8 per bread), 1 left");
         Run(w, 3);
         Assert.False(mill.Food.Working, "stops with too little grain");
-        Assert.Equal(2, Stored(mill, FoodRules.Bread), "no third bread from 1 grain");
+        Assert.True(u.Activity != UnitActivity.Inside, "0.15: he came out");
+        Assert.Equal(2, w.Produced.Where(p => p.Item == FoodRules.Bread).Sum(p => p.Count), "2 bread from 17 grain");
     }
 
     static void FisherYieldAndDepletion()
@@ -312,6 +318,9 @@ public static class FoodTests
     static void JobBoardChain() => JobBoardChain(far: false);
     static void JobBoardChainFar() => JobBoardChain(far: true);
 
+    /// <summary>0.15: one harvest (10 grain) makes one bread at 8 grain per bread; the run sees at least two.</summary>
+    const int MinBread = 2;
+
     static void JobBoardChain(bool far)
     {
         var w = Setup(far: far);
@@ -334,14 +343,17 @@ public static class FoodTests
                 grainIn |= u.Target == mill.Id && u.Carry == FoodRules.Grain;
                 breadOut |= u.Target == 0 && u.Source == mill.Id && u.Carry == FoodRules.Bread;
             }
-            if (far) return w.Produced.Count(p => p.Item == FoodRules.Bread) >= JobRules.OutputCarryMin && w.A.VillageCount(Team, VillageRules.Food) > food0;
+            // 0.15: the miller also comes out of the mill and carries the bread himself (GameAuthority.MillWork.cs).
+            foreach (var u in w.A.Units.All)
+                breadOut |= u.Order == UnitOrder.Work && u.Target == mill.Id && u.Carry == FoodRules.Bread && u.CarryCount > 0;
+            if (far) return w.Produced.Count(p => p.Item == FoodRules.Bread) >= MinBread && w.A.VillageCount(Team, VillageRules.Food) > food0;
             return grainIn && breadOut && w.A.VillageCount(Team, VillageRules.Food) > food0;
         });
         Assert.True(farmer && miller, $"farmer {farmer} and miller {miller} employed by the board");
         Assert.True(w.Produced.Any(p => p.Item == FoodRules.Grain), "harvest by the employed farmer");
         if (!far) Assert.True(grainIn, "a carrier brought grain into the mill");
-        Assert.True(w.Produced.Count(p => p.Item == FoodRules.Bread) >= JobRules.OutputCarryMin, "bread baked: " + w.Produced.Count(p => p.Item == FoodRules.Bread));
-        if (!far) Assert.True(breadOut, "a carrier took bread to the store");
+        Assert.True(w.Produced.Count(p => p.Item == FoodRules.Bread) >= (far ? MinBread : 1), "bread baked: " + w.Produced.Count(p => p.Item == FoodRules.Bread));
+        if (!far) Assert.True(breadOut, "a carrier (or the miller, 0.15) took bread to the store");
         else Assert.True(w.A.UnitStats.CoarseUnits > 0, "the workers ran the coarse simulation");
         Assert.True(w.A.VillageCount(Team, VillageRules.Food) > food0, "Nahrung rose in the stockpile");
         Assert.True(ids.All(id => w.A.Units.Get(id)?.Auto == true || w.A.Units.Get(id)?.Order == UnitOrder.Idle), "all workers ran through the board");

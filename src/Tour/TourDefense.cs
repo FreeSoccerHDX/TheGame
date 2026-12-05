@@ -44,7 +44,27 @@ public partial class Main
         {
             var tf = tc.GetFootprint();
             int cx = (int)Math.Floor(tf.CenterX), cz = (int)Math.Floor(tf.CenterZ);
-            const int R = 13;
+            // 0.15: no wall may cover a building's entrance (EntranceRules); in the full tour earlier steps leave stores
+            // and houses around the town centre, so the ring takes the first distance whose line crosses no entrance
+            // and whose gate cells are free.
+            bool RingFits(int r)
+            {
+                var line = new HashSet<(int, int)>();
+                for (int x = cx - r; x <= cx + r; x++) { line.Add((x, cz - r)); line.Add((x, cz + r)); }
+                for (int z = cz - r + 1; z < cz + r; z++) { line.Add((cx - r, z)); line.Add((cx + r, z)); }
+                foreach (var b in _session.Buildings.All)
+                {
+                    if (b.Level != 0 || b.Id == tc.Id) continue;
+                    var bd = BuildingDatabase.Get(b.Def);
+                    if (EntranceRules.CellsOf(b, bd).Any(line.Contains)) return false;
+                    var bf = b.GetFootprint(bd);
+                    for (int gx = cx - 1; gx <= cx + 1; gx++)
+                        if (bf.Contains(gx + 0.5, cz - r + 0.5)) return false;
+                }
+                return true;
+            }
+            int R = new[] { 13, 14, 12, 15, 16, 17, 18 }.FirstOrDefault(RingFits);
+            if (R == 0) R = 13;
             int x0 = cx - R, x1 = cx + R, z0 = cz - R, z1 = cz + R;
             // The ring cells (and the gate's way out) free of trees and rocks.
             var cells = new List<(int, int)>();
@@ -220,7 +240,7 @@ public partial class Main
                 }
                 GD.Print($"[auto] defense: ring gaps {gaps.Count}: {string.Join("; ", gaps.Take(12))}");
             }
-            GD.Print($"[auto] defense: ring of {segments} segments, gate #{gate?.Id.ToString() ?? "-"} ({gateProblem ?? "placed"}), segments under the gate {underGate}, walled in {ring?.Enclosed} ok={gate != null && !underGate && ring?.Enclosed == true}");
+            GD.Print($"[auto] defense: ring of {segments} segments (R {R}), gate #{gate?.Id.ToString() ?? "-"} ({gateProblem ?? "placed"}), segments under the gate {underGate}, walled in {ring?.Enclosed} ok={gate != null && !underGate && ring?.Enclosed == true}");
             if (gate == null) return;
 
             // 3) The watchtower inside: build preview with the range circle.
@@ -306,6 +326,11 @@ public partial class Main
             await Frames(2);
             if (gate.Damage < 150) _session.Actions.Send(new DebugDamageBuildingCommand(gate.Id, 150 - gate.Damage));
             await Frames(2);
+            // In the full tour workers that sheltered during the alarm still carry wood home: let them deliver first
+            // (all jobs off), so only the repair changes the stockpile's wood while it is measured.
+            _authority.SetJobPriorities(team, JobRules.OffPriorities);
+            await WaitFor(() => !_session.Units.All.Any(u => u.Team == team && u.CarryCount > 0 && u.Carry == "item.wood"), 25);
+            await Wait(0.5);
             TopUp(40);
             int wood0 = _session.Village.Count(team, "item.wood");
             float damage0 = gate.Damage;
@@ -363,19 +388,41 @@ public partial class Main
 
         // In the full run the earlier steps leave workers and buildings around the hero: a wolf goes for the nearest
         // target and the tower needs free ground, so the hero first walks to an open spot without workers.
-        if (OpenGround(BuildingDatabase.Get(VillageRules.Storehouse), p.WorldX, p.WorldZ, 9, 90, noUnits: true) is { } open)
+        var lagerDef = BuildingDatabase.Get(VillageRules.Storehouse);
+        if ((OpenGround(lagerDef, p.WorldX, p.WorldZ, 9, 90, noUnits: true) ?? OpenGround(lagerDef, p.WorldX, p.WorldZ, 6, 180, noUnits: true)) is { } open)
         {
             p.WalkTo(open.X, open.Z);
-            await WaitFor(() => !InGame || Math.Abs(p.WorldX - open.X) + Math.Abs(p.WorldZ - open.Z) < 2.5, 45);
+            await WaitFor(() => !InGame || Math.Abs(p.WorldX - open.X) + Math.Abs(p.WorldZ - open.Z) < 2.5, 60);
             if (p.HasTarget) p.ClearTarget();
             await Wait(0.5);
             if (!InGame) return;
         }
 
         // 1) Health bar: a wolf bites.
+        // The wolf goes for the nearest hero or worker: it appears right next to the hero (workers may still walk by in
+        // the full run, then it bites one of them; up to three tries). Health regenerates meanwhile, so a bite is a drop
+        // against the last sample, not against the start.
         float h0 = _session.Vitals.Health;
-        _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, p.WorldX + 3, p.WorldZ + 1.5, 1));
-        bool bitten = await WaitFor(() => !InGame || _session.Vitals.Health < h0 - 0.5f, 20);
+        bool bitten = false;
+        for (int attempt = 0; attempt < 3 && !bitten && InGame; attempt++)
+        {
+            if (attempt > 0)
+            {
+                ClearWolves();
+                await Wait(0.5);
+            }
+            GD.Print(Inv($"[mp] defense-bite try {attempt + 1}: hero at ({p.WorldX:0.0}, {p.WorldZ:0.0}), nearest worker {_session.Units.All.Where(u => u.Kind == UnitRules.Worker).Select(u => Dist(u.X, u.Z, p.WorldX, p.WorldZ)).DefaultIfEmpty(-1).Min():0.0} m"));
+            float last = _session.Vitals.Health;
+            _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, p.WorldX + 1.4, p.WorldZ + 0.6, 1));
+            bitten = await WaitFor(() =>
+            {
+                if (!InGame) return true;
+                float h = _session.Vitals.Health;
+                if (h < last - 0.5f) return true;
+                last = Math.Max(last, h);
+                return false;
+            }, 15) && InGame;
+        }
         await Wait(0.5);
         ClearWolves();
         if (!InGame) return;

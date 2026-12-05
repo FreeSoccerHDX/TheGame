@@ -134,13 +134,14 @@ public static class OrderTests
         var (b, cb, _, _) = Setup(sites: false);
         var mill = b.Buildings.Add(new Building { Def = FoodRules.Mill, X = 2, Z = 2, Team = Team });
         Assert.True(mill != null, "mill placed");
-        b.InsertInto(mill, FoodRules.Grain, 4);
+        b.InsertInto(mill, FoodRules.Grain, FoodRules.GrainPerBread);
+        int bread0 = b.MillBatches;
         var mf = mill.GetFootprint();
         long m = b.SpawnWorker(Team, mf.CenterX + 6, mf.Z0 - 4);
         b.Handle(Me, new UnitOrderCommand(new List<long> { m }, UnitOrder.Build, mf.CenterX, mf.CenterZ, null, mill.Id));
         Assert.Equal(UnitOrder.Work, b.Units.Get(m).Order, "the mill employs the worker at once");
         Run(b, cb, FoodRules.MillSeconds + 8);
-        Assert.True(GameAuthority.StoredCount(mill, FoodRules.Bread) >= 1, "bread ground without the job board");
+        Assert.True(b.MillBatches > bread0, "bread ground without the job board");
     }
 
     static void HeroWorksAtMine()
@@ -149,7 +150,7 @@ public static class OrderTests
         var mineDef = BuildingDatabase.Get(MineRules.Mine);
         Assert.True(HeroWorkRules.CanWork(mineDef) && HeroWorkRules.CanWork(MineRules.Mine), "rules: the mine yes");
         Assert.Equal("pickaxe", HeroWorkRules.ToolOf(MineRules.Mine), "pickaxe pose");
-        Assert.Equal("mitarbeiten", BuildingUseRules.Verb(mineDef), "hover verb");
+        Assert.Equal("öffnen", BuildingUseRules.Verb(mineDef), "hover verb (0.15: the window; Mitarbeiten is a button there)");
         var mine = a.Buildings.Add(new Building { Def = MineRules.Mine, X = 10, Z = 10, Team = Team });
         var (px, pz) = MineRules.Portal(mine, mineDef);
         // No drop-off: nothing to put the stone in, he waits.
@@ -216,7 +217,7 @@ public static class OrderTests
         var field = a.Buildings.Add(new Building { Def = FoodRules.Field, X = 2, Z = 2, Team = Team });
         var f = field.GetFootprint();
         Assert.True(HeroWorkRules.CanWork(FoodRules.Field) && HeroWorkRules.CanWork(FoodRules.Mill) && !HeroWorkRules.CanWork(VillageRules.House), "rules: field and mill yes, house no");
-        Assert.Equal("mitarbeiten", BuildingUseRules.Verb(BuildingDatabase.Get(FoodRules.Field)), "hover verb");
+        Assert.Equal("öffnen", BuildingUseRules.Verb(BuildingDatabase.Get(FoodRules.Field)), "hover verb (0.15: the window; Mitarbeiten is a button there)");
         // Too far: refused.
         a.UpdatePosition(Me, f.CenterX + 20, f.CenterZ, false);
         a.Handle(Me, new HeroWorkCommand(field.Id));
@@ -248,7 +249,7 @@ public static class OrderTests
 
         // Mill: grinds bread from grain with nobody employed; Stop ends it.
         var mill = a.Buildings.Add(new Building { Def = FoodRules.Mill, X = 20, Z = 2, Team = Team });
-        a.InsertInto(mill, FoodRules.Grain, 4);
+        a.InsertInto(mill, FoodRules.Grain, FoodRules.GrainPerBread * 2);
         var mf = mill.GetFootprint();
         a.UpdatePosition(Me, mf.CenterX, mf.Z0 - 1.0, false);
         a.Handle(Me, new HeroWorkCommand(mill.Id));

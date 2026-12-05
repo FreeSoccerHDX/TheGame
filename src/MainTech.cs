@@ -19,6 +19,9 @@ public partial class Main
     string _shownAge;
     HashSet<string> _shownResearched = new();
 
+    /// <summary>0.15: age advances run this much faster in the tours and MP tests (GameAuthority.AgeTimeScale).</summary>
+    const double TestAgeTimeScale = 12.0;
+
     /// <summary>Tours and MP tests gate only the "Dorf" buildings (the older checks place workbenches, furnaces, …).</summary>
     bool TechTestGating => _args.Has("shots") || _args.Has("mp-test") || _args.Has("village-sites-only");
 
@@ -28,6 +31,7 @@ public partial class Main
         session.Tech ??= new TechStore();
         authority.Tech = session.Tech;
         authority.TechGating = testGating ? def => def.Category == VillageRules.Category : _ => true;
+        authority.AgeTimeScale = testGating ? TestAgeTimeScale : 1.0; // 0.15: 5-minute ages take 25 s in the tours and MP tests
         GD.Print($"[tech] {TechText(session.Tech)}; {TechDatabase.All.Count} techs, {TechDatabase.Ages.Count} ages; gating "
             + (testGating ? "village buildings only (test)" : "all buildings"));
     }
@@ -37,7 +41,7 @@ public partial class Main
     {
         var t = store?.Of(team) ?? new TechTeamData();
         string school = TechRules.BuildingLock(BuildingDatabase.Get("building.school"), t) == null ? "open" : "locked";
-        return $"team={team} age={TechRules.CurrentAge(t)?.Id ?? "-"} researched={(t.Researched.Count == 0 ? "-" : string.Join(",", t.Researched))} queue={t.Queue.Count} school={school}";
+        return $"team={team} age={TechRules.CurrentAge(t)?.Id ?? "-"} researched={(t.Researched.Count == 0 ? "-" : string.Join(",", t.Researched))} queue={t.Queue.Count} school={school} storage={store?.Modifier(team, TechRules.KeyStorage) ?? 0:0}"; // 0.15: storage bonus (MpResearch)
     }
 
     /// <summary>The lock of a building for the local team as the build menu shows it (same filter as the authority's TechGating).</summary>
@@ -55,6 +59,9 @@ public partial class Main
         w.Close();
         w.CanToggle = () => _state == State.Playing && _session != null && !_overlay.IsOpen;
         _hud.Build.LockOf = LocalBuildingLock;
+        // 0.15: a running age advance big below the resource bar (drawn below the bar's "Mehr" list).
+        var banner = AgeProgressBanner.Ensure(_hud, _session, () => _hud.Resources.PanelRect);
+        _hud.MoveChild(banner, _hud.Resources.GetIndex());
         if (_techWatched != null) _techWatched.Changed -= OnTechChanged;
         _techWatched = _session?.Tech;
         if (_techWatched != null) _techWatched.Changed += OnTechChanged;

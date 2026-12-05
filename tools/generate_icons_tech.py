@@ -1,5 +1,6 @@
-"""Generates the build menu icon of the 0.12 school (Schule, research building) in the style of
-tools/generate_icons_village.py: school.png, 128x128 RGBA.
+"""Generates the build menu icons of the research buildings in the style of
+tools/generate_icons_village.py: school.png (0.12 Schule), barracks.png (0.15 Kaserne) and
+laboratory.png (0.15 Labor), 128x128 RGBA.
 
 Usage:  python -I tools/generate_icons_tech.py [output_dir]
 Default output: assets/icons next to this tools folder. Fixed seed, reproducible output.
@@ -51,11 +52,70 @@ def icon_school(ic, rng):
             L.line([(x0 - 54, yy + 9), (x0 + 4, yy + 9)], (236, 228, 208), 3)
 
 
+STEEL = [(110, 118, 128), (160, 168, 178), (210, 216, 222)]
+FLAG = [(150, 32, 28), (200, 60, 44)]
+COPPER = [(150, 84, 44), (196, 120, 64), (228, 168, 108)]
+FLASK = [(60, 160, 120), (110, 210, 170)]
+
+
+def icon_barracks(ic, rng):
+    x0, y0, w, h, dx, dy = 86, 262, 260, 138, 104, -64
+    with ic.piece() as L:  # stone base
+        box(L, x0 - 14, y0 + h, w + 28, 26, dx, dy, STONE[1], STONE[0], STONE[2])
+    with ic.piece() as L:  # dark timber hall with a wide gate
+        box(L, x0, y0, w, h, dx, dy, WOOD[1], WOOD[0])
+        for t in (0, 0.33, 0.66, 1):
+            L.line([(x0 + w * t, y0), (x0 + w * t, y0 + h)], WOOD_DARK[1], 9)
+        L.poly([(x0 + w * 0.5 - 40, y0 + h), (x0 + w * 0.5 - 40, y0 + h - 84), (x0 + w * 0.5, y0 + h - 104),
+                (x0 + w * 0.5 + 40, y0 + h - 84), (x0 + w * 0.5 + 40, y0 + h)], WOOD_DARK[0])
+    with ic.piece() as L:  # flat roof with battlements
+        L.poly([(x0 - 10, y0), (x0 + w + 10, y0), (x0 + w + 10 + dx, y0 + dy), (x0 - 10 + dx, y0 + dy)], STONE[2])
+        for i in range(6):
+            bx = x0 - 6 + i * (w + 4) / 5.5
+            L.poly([(bx, y0), (bx, y0 - 26), (bx + 26, y0 - 26), (bx + 26, y0)], STONE[1])
+    with ic.piece() as L:  # flag pole with a red banner
+        px, py = x0 + w + dx * 0.5, y0 + dy * 0.5
+        L.line([(px, py), (px, py - 170)], WOOD_DARK[1], 8)
+        L.poly([(px + 4, py - 168), (px + 84, py - 150), (px + 4, py - 120)], FLAG[1])
+    with ic.piece() as L:  # crossed spears in front
+        L.line([(x0 - 50, y0 + h + 30), (x0 + 70, y0 + 10)], WOOD[2], 10)
+        L.line([(x0 + 70, y0 + h + 30), (x0 - 50, y0 + 10)], WOOD[2], 10)
+        for tip in ((x0 + 70, y0 + 10), (x0 - 50, y0 + 10)):
+            L.poly([(tip[0] - 12, tip[1] + 14), (tip[0], tip[1] - 26), (tip[0] + 12, tip[1] + 14)], STEEL[2])
+
+
+def icon_laboratory(ic, rng):
+    x0, y0, w, h, dx, dy = 96, 250, 240, 150, 104, -64
+    with ic.piece() as L:  # stone base
+        box(L, x0 - 14, y0 + h, w + 28, 26, dx, dy, STONE[1], STONE[0], STONE[2])
+    with ic.piece() as L:  # stone walls with round windows
+        box(L, x0, y0, w, h, dx, dy, STONE[2], STONE[0])
+        L.poly([(x0 + w * 0.5 - 26, y0 + h), (x0 + w * 0.5 - 26, y0 + h - 82), (x0 + w * 0.5 + 26, y0 + h - 82),
+                (x0 + w * 0.5 + 26, y0 + h)], WOOD_DARK[2])
+        for cx in (x0 + 48, x0 + w - 48):
+            L.circle((cx, y0 + 58), 24, GLASS, n=16)
+    with ic.piece() as L:  # copper roof
+        top = (x0 + w * 0.5, y0 - 90)
+        L.poly([(x0 - 6, y0 + 4), (x0 + w + 6, y0 + 4), top], STONE[1])
+        L.poly([(x0 - 24, y0 + 14), top, (top[0] + dx, top[1] + dy), (x0 - 24 + dx, y0 + 14 + dy)], COPPER[1])
+        L.poly([top, (x0 + w + 24, y0 + 14), (x0 + w + 24 + dx, y0 + 14 + dy), (top[0] + dx, top[1] + dy)], COPPER[2])
+    with ic.piece() as L:  # chimney with a puff
+        cx, cy = x0 + w + dx * 0.6 - 30, y0 + dy * 0.6 - 30
+        box(L, cx, cy - 90, 40, 110, 14, -9, STONE[1], STONE[0])
+        L.circle((cx + 34, cy - 124), 22, (226, 226, 230), n=14)
+        L.circle((cx + 62, cy - 150), 16, (236, 236, 240), n=12)
+    with ic.piece() as L:  # big flask in front
+        fx, fy = x0 - 20, y0 + h + 10
+        L.poly([(fx - 12, fy - 110), (fx + 12, fy - 110), (fx + 12, fy - 70), (fx + 50, fy), (fx - 50, fy), (fx - 12, fy - 70)], (220, 236, 240))
+        L.poly([(fx - 30, fy - 34), (fx + 30, fy - 34), (fx + 50, fy), (fx - 50, fy)], FLASK[1])
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    im = render(icon_school, SEED)
-    im.save(OUT / "school.png", optimize=True)
-    print("wrote school ->", OUT)
+    for name, fn in (("school", icon_school), ("barracks", icon_barracks), ("laboratory", icon_laboratory)):
+        im = render(fn, SEED)
+        im.save(OUT / f"{name}.png", optimize=True)
+        print("wrote", name, "->", OUT)
 
 
 if __name__ == "__main__":

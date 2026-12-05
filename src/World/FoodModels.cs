@@ -293,6 +293,7 @@ public partial class FoodSpinner : Node3D
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("fields"); // 0.15 profiler
         if (Spinning) RotateObjectLocal(Vector3.Back, (float)delta * Speed);
     }
 }
@@ -339,6 +340,7 @@ public partial class SaplingView : Node3D
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("fields"); // 0.15 profiler
         if (_view == null || (_view.OriginX == _originX && _view.OriginZ == _originZ)) return;
         _originX = _view.OriginX;
         _originZ = _view.OriginZ;

@@ -34,6 +34,9 @@ public static class BuildingModels
         model ??= WellModels.Create(id, def); // well (0.13)
         model ??= HerdModels.Create(id, def); // pasture, chicken coop (0.14)
         model ??= DefenseModels.Create(id, def); // palisade, gate, watchtower (0.14)
+        model ??= ResearchModels.Create(id, def); // barracks, laboratory (0.15)
+        model ??= ToolmakerModels.Create(id, def); // Werkzeugmacher (0.15)
+        model ??= SawmillModels.Create(id, def); // sawmill (0.15)
         if (model != null) model.Name = "Model";
         return model;
     }

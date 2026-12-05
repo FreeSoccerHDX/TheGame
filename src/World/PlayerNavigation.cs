@@ -132,6 +132,7 @@ public partial class PlayerCharacter
     void AdvanceSearch()
     {
         if (_search == null) return;
+        using var prof = ModularSandbox.Game.Profiler.Scope("hero.path"); // 0.15 profiler
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         bool done;
         double ms;

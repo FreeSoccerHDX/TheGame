@@ -158,6 +158,7 @@ public partial class RemotePlayer : Node3D
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("remotes"); // 0.15 profiler
         if (ProcessDeath((float)delta)) return; // 0.14 (PlayerDeathRemote.cs)
         if (!Motion.HasState) return;
         if (!_placed) Visible = true;

@@ -480,6 +480,7 @@ public partial class Main : Node
         authority.Units = session.Units; // 0.11
         authority.HostSharesUnits = true; // 0.12: the host's view reads the authority's units directly
         authority.AllowDebugCommands = OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--mp-test") || a.StartsWith("--shots") || a == "--debug-commands");
+        authority.WorkerHungerScale = authority.AllowDebugCommands ? 0 : 1; // 0.15: scripted test runs keep the workers fed (steps set hunger by debug command)
         authority.AddPlayer(NetConst.HostNetId, session.Inventory, player.PlayerX ?? player.FocusX, player.PlayerZ ?? player.FocusZ,
             session.Vitals, session.Crafting);
         authority.SetPlayerId(NetConst.HostNetId, GameSettings.Current.PlayerId);
@@ -787,6 +788,7 @@ public partial class Main : Node
                 Buildings = _session.Buildings,
                 Units = _session.Units,
                 AllowDebugCommands = _args.Has("debug-commands"),
+                WorkerHungerScale = _args.Has("debug-commands") ? 0 : 1, // 0.15: scripted test servers keep the workers fed
             };
             InitClock(_authority, _session, save);
             InitVillage(_authority, _session, save, gen); // 0.11 (MainVillage.cs)
@@ -969,6 +971,7 @@ public partial class Main : Node
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("main"); // 0.15 profiler
         switch (_state)
         {
             case State.Server:
@@ -1201,6 +1204,7 @@ public partial class Main : Node
             MpWatchFood(); // 0.12: fields (TourFood.cs)
             MpWatchConstruction(); // 0.13: site bars (TourConstruction.cs)
             MpWatchTools(); // 0.13: worker tool slots (TourTools.cs)
+            MpWatchToolmaking(); // 0.15: workers making tools (TourToolmaking.cs)
             MpWatchMine(); // 0.13: workers inside mines (TourMine.cs)
             MpWatchForestry(); // 0.13: planted trees, stumps, work areas (TourForestry.cs)
             MpWatchFieldCare(); // 0.13: field care (TourFieldCare.cs)
@@ -1208,6 +1212,9 @@ public partial class Main : Node
             MpWatchRamp(); // 0.14: ramps and the ground under them (TourRamp.cs)
             MpWatchCombat(); // 0.14: enemies (TourCombat.cs)
             MpWatchDefense(); // 0.14: walls, towers, heroes' health and falls (TourDefense.cs)
+            MpWatchFoodStock(); // 0.15: worker food slots (TourFoodStock.cs)
+            MpWatchUpgrades(); // 0.15: building levels (TourUpgrades.cs)
+            MpWatchMill(); // 0.15: millers inside, finished batches (TourBuildingUi.cs)
             ulong joined = Time.GetTicksMsec();
             double Left() => limit - (Time.GetTicksMsec() - joined) / 1000.0;
             _ = SampleLoop(dir);
@@ -1239,12 +1246,15 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("power")) await MpPower(); // stage 24
                 if ((role is "a" or "walk") && InGame && MpRuns("workers")) await MpWorkers(); // 0.11 (TourWorkers.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("village")) await MpVillage(); // 0.11 (TourVillage.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("controls")) await MpControls(); // 0.15 (TourControls.cs); before research: the next age (Dorf) can still be started
                 if ((role is "a" or "walk") && InGame && MpRuns("research")) await MpTech(); // 0.12 (TourTech.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("research")) await MpResearch(); // 0.15 (TourResearch.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("jobs")) await MpJobs(); // 0.12 job board (TourJobs.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("forestry")) await MpForestry(); // 0.13 (TourForestry.cs); before the food step, whose ripe grain a late joiner must still see in the field
                 if ((role is "a" or "walk") && InGame && MpRuns("food")) await MpFood(); // 0.12 (TourFood.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("construction")) await MpConstruction(); // 0.13 (TourConstruction.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("tools")) await MpTools(); // 0.13 (TourTools.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("toolmaking")) await MpToolmaking(); // 0.15 (TourToolmaking.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("mine")) await MpMine(); // 0.13 (TourMine.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("towncentre")) await MpTownCentre(); // 0.13 (TourTownCentre.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("fieldcare")) await MpFieldCare(); // 0.13 (TourFieldCare.cs)
@@ -1253,7 +1263,11 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("ramp")) await MpRamp(); // 0.14 (TourRamp.cs)
                 if (role == "host" && InGame && MpRuns("ramp")) await MpRampHost(Left() - 20); // 0.14: the host walks up the guest's ramp
                 if ((role is "a" or "walk") && InGame && MpRuns("combat")) await MpCombat(); // 0.14 (TourCombat.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("buildingui")) await MpBuildingUi(); // 0.15 building windows (TourBuildingUi.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("defense")) await MpDefense(); // 0.14 (TourDefense.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("foodstock")) await MpFoodStock(); // 0.15 (TourFoodStock.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("upgrades")) await MpUpgrades(); // 0.15 (TourUpgrades.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("joblogic")) await MpJobLogic(); // 0.15 job logic (TourJobLogic.cs); last: fills the wood store
             }
             // Leave once the steps are done (Anna stays long enough for Ben's rejoin checks, the host until
             // its guest has left); --mp-time is the upper limit. 0.13: also in the full run (the steps take long).
@@ -1479,6 +1493,14 @@ public partial class Main : Node
         ("ramp", TourRamp), // 0.14: digging a ramp up a cliff band (TourRamp.cs)
         ("combat", TourCombat), // 0.14 enemies and combat (TourCombat.cs)
         ("defense", TourDefense), // 0.14 walls, gates, towers (TourDefense.cs)
+        ("techtree", TourResearchTree), // 0.15 research buildings, costs from the hero, storage fix (TourResearch.cs)
+        ("foodstock", TourFoodStock), // 0.15 food as items, worker hunger (TourFoodStock.cs)
+        ("toolmaking", TourToolmaking), // 0.15 workers make their own tools, Werkzeugmacher, rake (TourToolmaking.cs)
+        ("controls", TourControls), // 0.15: orders in the hero mode, orange far placement, compass, age banner (TourControls.cs)
+        ("upgrades", TourUpgrades), // 0.15 building upgrades, sawmill, entrances, mine and storehouse models (TourUpgrades.cs)
+        ("buildingui", TourBuildingUi), // 0.15 building windows, player/village buildings, mill recipe (TourBuildingUi.cs)
+        ("profiler", TourProfiler), // 0.15 performance overlays F2+F / F2+T (TourProfiler.cs)
+        ("joblogic", TourJobLogic), // 0.15 demand-driven gathering, store-blocked workers, stockpile caps (TourJobLogic.cs)
     };
 
     HashSet<string> _tourOnly;

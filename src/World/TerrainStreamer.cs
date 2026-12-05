@@ -591,6 +591,7 @@ public partial class TerrainStreamer : Node3D
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("terrain"); // 0.15 profiler
         if (_gen == null || _view.Rig?.Camera == null) return;
         long t0 = Stopwatch.GetTimestamp();
         Drain();

@@ -68,7 +68,7 @@ public sealed partial class GameAuthority
     void VillageRefund(int team, IReadOnlyCollection<BuildCost> cost)
     {
         if (Village == null || cost == null || cost.Count == 0) return;
-        foreach (var c in cost) Village.Add(team, c.Item, c.Amount);
+        foreach (var c in cost) StockAdd(team, c.Item, c.Amount); // 0.15: never above the capacity
         SyncVillage(team, cost.Select(c => c.Item).ToArray());
     }
 
@@ -84,6 +84,9 @@ public sealed partial class GameAuthority
                 return true;
             case CancelResearchCommand c:
                 CancelResearch(netId, c.Id);
+                return true;
+            case DebugHeroItemsCommand h: // 0.15 tests (GameAuthority.Research.cs)
+                if (AllowDebugCommands) DebugHeroItems(netId, h);
                 return true;
             case DebugGrantCommand d:
                 if (AllowDebugCommands && Village != null && d.Count > 0 && d.Count <= 100000 && !string.IsNullOrEmpty(d.Item)
@@ -119,9 +122,11 @@ public sealed partial class GameAuthority
             return;
         }
         var cost = TechRules.CostOf(c.Id);
-        if (!VillageTrySpend(team, cost))
+        if (!ResearchTrySpend(netId, team, cost)) // 0.15: stockpile first, then the hero's inventory (GameAuthority.Research.cs)
         {
-            Sink?.Send(netId, new NoticeEvent(TechRules.MissingCost(cost, Village?.Of(team)) ?? "Dem Dorf fehlen Rohstoffe", true));
+            _players.TryGetValue(netId, out var payer);
+            Sink?.Send(netId, new NoticeEvent(TechRules.MissingCost(cost, item => Village?.Count(team, item) ?? 0, item => payer?.Inventory.Count(item) ?? 0)
+                ?? "Dem Dorf fehlen Rohstoffe", true));
             return;
         }
         t.Queue.Add(new ResearchJob { Id = c.Id, BuildingId = b.Id });
@@ -200,7 +205,7 @@ public sealed partial class GameAuthority
                     b = other;
                 }
                 if (!busy.Add(job.BuildingId) || b.Construction != null) continue;
-                job.Progress += dt * speed;
+                job.Progress += dt * speed * (TechRules.IsAge(job.Id) ? AgeTimeScale : 1.0); // 0.15: tests shorten the long age advances
                 if (job.Progress < TechRules.SecondsOf(job.Id))
                 {
                     _techProgressed.Add(team);

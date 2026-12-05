@@ -53,6 +53,8 @@ public partial class BuildMenu : Control
     int _cellX, _cellZ;
     string _problem;
     bool _farSpot;
+    /// <summary>0.15: what else is wrong with a spot beyond the reach (reach ignored; null = nothing).</summary>
+    string _farOther;
 
     /// <summary>Current mode (None = only the list is shown).</summary>
     public Mode Current { get; private set; }
@@ -153,14 +155,20 @@ public partial class BuildMenu : Control
     readonly Label _hintLabel;
     static readonly StyleBox HintBlocked = UiTheme.Box(new Color(0.32f, 0.05f, 0.05f, 0.9f), 6, new Color(1f, 0.42f, 0.38f, 0.75f), 1, 8, 3);
     static readonly StyleBox HintInfo = UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.88f), 6, new Color(1, 1, 1, 0.14f), 1, 8, 3);
+    /// <summary>0.15: a fine spot beyond the reach (orange, the hero walks there).</summary>
+    static readonly StyleBox HintFar = UiTheme.Box(new Color(0.30f, 0.17f, 0.03f, 0.92f), 6, new Color(1f, 0.68f, 0.25f, 0.8f), 1, 8, 3);
     /// <summary>Text of the hint beside the mouse ("" while hidden; tests).</summary>
     public string CursorHintText => _hintPanel.Visible ? _hintLabel.Text : "";
     /// <summary>The shown hint is a blocking problem (red), not an info (tests).</summary>
     public bool CursorHintBlocked { get; private set; }
+    /// <summary>0.15: the shown hint is the orange "too far, the hero walks there" (tests).</summary>
+    public bool CursorHintFar { get; private set; }
+    /// <summary>0.15: look of the previewed spot: green, orange (too far, the hero walks there) or red (blocked; tests).</summary>
+    public PlacementLook PreviewLook => _farSpot ? PlacementLook.Far : _problem != null ? PlacementLook.Blocked : PlacementLook.Ok;
     /// <summary>Screen rectangle of the hint beside the mouse (empty while hidden; tests).</summary>
     public Rect2 CursorHintRect => _hintPanel.Visible ? _hintPanel.GetGlobalRect() : new Rect2();
     /// <summary>Hint text for a free spot beyond the reach.</summary>
-    public const string TextFarHint = "Weiter weg: Linksklick – die Figur geht hin";
+    public const string TextFarHint = ControlRules.TextFarWalk; // 0.15: orange "Zu weit weg – der Held läuft hin"
 
     /// <summary>
     /// Shows the problem of the previewed spot (red) or the far-spot info (neutral) beside the mouse, offset
@@ -169,30 +177,36 @@ public partial class BuildMenu : Control
     void UpdateCursorHint()
     {
         string text = null;
-        bool blocked = false;
+        bool blocked = false, far = false;
         bool preview = Visible && Current == Mode.Place && _hasCell && !IsPointerOver
             && _world?.Buildings is { } view && IsInstanceValid(view) && view.GhostVisible;
         if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null))
         {
-            if (_problem != null)
+            // 0.15: too far alone = orange; too far and blocked = red with "Zu weit weg" and the blocker below.
+            var fb = _farSpot ? ControlRules.Placement(true, null)
+                : _problem == null ? null
+                : _problem == BuildRules.TextTooFar ? ControlRules.Placement(true, _farOther, PlacementDeferred != null)
+                : ControlRules.Placement(false, _problem);
+            if (fb != null && fb.Look != PlacementLook.Ok)
             {
-                text = _problem;
-                blocked = true;
+                text = fb.Text;
+                blocked = fb.Look == PlacementLook.Blocked;
+                far = fb.Look == PlacementLook.Far;
             }
-            else if (_farSpot) text = TextFarHint;
         }
         if (text == null)
         {
             _hintPanel.Visible = false;
             return;
         }
-        if (_hintLabel.Text != text || CursorHintBlocked != blocked || !_hintPanel.Visible)
+        if (_hintLabel.Text != text || CursorHintBlocked != blocked || CursorHintFar != far || !_hintPanel.Visible)
         {
             _hintLabel.Text = text;
-            _hintLabel.AddThemeColorOverride("font_color", blocked ? new Color(1f, 0.86f, 0.84f) : UiTheme.Text);
-            _hintPanel.AddThemeStyleboxOverride("panel", blocked ? HintBlocked : HintInfo);
+            _hintLabel.AddThemeColorOverride("font_color", blocked ? new Color(1f, 0.86f, 0.84f) : far ? new Color(1f, 0.9f, 0.74f) : UiTheme.Text);
+            _hintPanel.AddThemeStyleboxOverride("panel", blocked ? HintBlocked : far ? HintFar : HintInfo);
             _hintPanel.Size = Vector2.Zero; // shrink to the new text
             CursorHintBlocked = blocked;
+            CursorHintFar = far;
             _hintPanel.Visible = true;
         }
         // The cursor image is GameCursor.SizeFor(factor) window pixels; in UI units that is size / factor.
@@ -225,6 +239,8 @@ public partial class BuildMenu : Control
 
     /// <summary>The lock text of a building's card (null = available; tests).</summary>
     public string CardLock(string defId) => _cardList.FirstOrDefault(c => c.Def.Id == defId)?.LockText;
+    /// <summary>0.15: the role badge of a card ("Spieler", "Dorf", ""; tests).</summary>
+    public string CardBadge(string defId) => _cardList.FirstOrDefault(c => c.Def.Id == defId)?.RoleBadge;
 
     /// <summary>A game started (or the world changed): lists the buildings and follows the new session.</summary>
     public void Bind(WorldSession session, WorldView world)
@@ -508,6 +524,7 @@ public partial class BuildMenu : Control
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
         HookActions();
         if (PointerOverride is { } over) _pointer = over;
         UpdateCursorHint(); // 0.13
@@ -561,9 +578,10 @@ public partial class BuildMenu : Control
         _cellZ = z;
         _hasCell = true;
         _problem = CheckPlacement(_selected, x, z, _rotation);
-        _farSpot = _problem == BuildRules.TextTooFar && PlacementDeferred != null && CheckPlacement(_selected, x, z, _rotation, true, _level) == null; // 0.13
+        _farOther = _problem == BuildRules.TextTooFar ? CheckPlacement(_selected, x, z, _rotation, true, _level) : null; // 0.15: shown below "Zu weit weg"
+        _farSpot = _problem == BuildRules.TextTooFar && PlacementDeferred != null && _farOther == null; // 0.13
         if (_farSpot) _problem = null;
-        view.ShowGhost(_selected, x, z, _rotation, _problem == null, _level);
+        view.ShowGhost(_selected, x, z, _rotation, _problem == null, _level, _farSpot); // 0.15: orange while the hero must walk there
         UpdateStatus();
     }
 
@@ -703,7 +721,7 @@ public partial class BuildMenu : Control
     {
         foreach (var c in _cardList) c.QueueFree();
         _cardList.Clear();
-        foreach (var def in BuildingDatabase.All)
+        foreach (var def in BuildingDatabase.All.OrderBy(BuildingRoleRules.Order)) // 0.15: player buildings first, then village buildings (stable)
         {
             var card = new BuildCard(def);
             card.Pressed += () =>
@@ -751,10 +769,10 @@ public partial class BuildMenu : Control
             case Mode.Place:
                 if (_hasCell && _problem != null)
                 {
-                    text = $"{_selected?.Name}: {_problem}";
+                    text = $"{_selected?.Name}: {_problem}" + (_problem == BuildRules.TextTooFar && _farOther != null ? $" · {_farOther}" : ""); // 0.15
                     warn = true;
                 }
-                else if (_hasCell && _farSpot) text = $"{_selected?.Name} · weiter weg: Linksklick – die Figur geht hin und baut dort · Umschalt halten: mehrere"; // 0.13
+                else if (_hasCell && _farSpot) text = $"{_selected?.Name} · zu weit weg: Linksklick – der Held läuft hin und baut dort · Umschalt halten: mehrere"; // 0.13
                 else text = $"{_selected?.Name}{(_level != 0 ? " · " + LevelText(_level) : "")} · Linksklick: bauen · Umschalt halten: mehrere · {KeyLabel("build_rotate")}: drehen · Rechtsklick: fertig";
                 break;
             case Mode.Remove:

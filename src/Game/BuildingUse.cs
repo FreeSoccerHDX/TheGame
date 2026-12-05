@@ -15,7 +15,7 @@ public enum BuildingUse
     Machine,
     /// <summary>Crafting station window (workbench, campfire).</summary>
     Station,
-    /// <summary>Research window (school).</summary>
+    /// <summary>Research window (school, barracks, laboratory: every building that researches techs).</summary>
     Research,
 }
 
@@ -30,6 +30,19 @@ public static class BuildingUseRules
     /// <summary>True if the player may put items into the building's storage by hand (chests, fuel slots), false for workplaces.</summary>
     public static bool AcceptsPlayerItems(BuildingDef def) => def != null && def.StorageSlots > 0 && !IsWorkplace(def);
 
+    /// <summary>0.15: the forester takes saplings from the player (and gives them back).</summary>
+    public const string TextOnlySaplings = "In den Förster kannst du nur Setzlinge legen";
+
+    /// <summary>0.15: the player may put at least some items in by hand (chests, fuel slots; the forester: saplings).</summary>
+    public static bool AcceptsSomePlayerItems(BuildingDef def) => AcceptsPlayerItems(def) || (def?.Id == FoodRules.Forester && def.StorageSlots > 0);
+
+    /// <summary>0.15: the player may put this item into the building by hand.</summary>
+    public static bool AcceptsPlayerItem(BuildingDef def, string item)
+    {
+        if (AcceptsPlayerItems(def)) return true;
+        return def?.Id == FoodRules.Forester && def.StorageSlots > 0 && ForestryRules.IsSapling(item);
+    }
+
     /// <summary>What a click on the finished building opens.</summary>
     public static BuildingUse UseOf(BuildingDef def)
     {
@@ -38,12 +51,12 @@ public static class BuildingUseRules
         if (def.StorageSlots > 0) return IsWorkplace(def) ? BuildingUse.Produce : BuildingUse.Storage;
         if (MachineRules.IsMachine(def)) return BuildingUse.Machine;
         if (StationCraftRules.IsCraftStation(def)) return BuildingUse.Station;
-        if (def.Id == "building.school") return BuildingUse.Research;
+        if (TechRules.IsResearchBuilding(def.Id)) return BuildingUse.Research; // 0.15: school, barracks, laboratory
         return BuildingUse.None;
     }
 
     /// <summary>Verb of the hover title ("Kiste – öffnen"), null = nothing to use.</summary>
-    public static string Verb(BuildingDef def) => HeroWorkRules.CanWork(def) ? "mitarbeiten" : UseOf(def) switch // 0.13: the hero works there (HeroWork.cs)
+    public static string Verb(BuildingDef def) => HeroWorkRules.CanWork(def) ? "öffnen" : UseOf(def) switch // 0.15: a work building opens its window ("Mitarbeiten" is a button there)
     {
         BuildingUse.Village => "verwalten",
         BuildingUse.Storage => "öffnen",
@@ -55,7 +68,7 @@ public static class BuildingUseRules
     };
 
     /// <summary>Noun for "Linksklick zum …" ("Öffnen", "Herstellen" …), null = nothing to use.</summary>
-    public static string Noun(BuildingDef def) => HeroWorkRules.CanWork(def) ? "Mitarbeiten" : UseOf(def) switch // 0.13
+    public static string Noun(BuildingDef def) => HeroWorkRules.CanWork(def) ? "Öffnen" : UseOf(def) switch // 0.15: the window of the work building
     {
         BuildingUse.Village => "Verwalten",
         BuildingUse.Storage => "Öffnen",

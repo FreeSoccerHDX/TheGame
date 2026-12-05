@@ -40,6 +40,9 @@ public partial class StorageWindow : Control
     readonly ItemTooltip _tooltip;
     readonly List<StorageSlot> _slots = new();
     readonly HerdSection _herd = new(); // 0.14: pasture, chicken coop (HerdSection.cs)
+    readonly UpgradeSection _upgrade = new(); // 0.15: building upgrades (UpgradeSection.cs)
+    readonly WorkplaceSection _workplace; // 0.15: village work buildings: workers, recipe, "Mitarbeiten" (WorkplaceSection.cs)
+    readonly VBoxContainer _extras; // 0.15: parts other features register (BuildingWindowSections)
 
     WorldSession _session;
     BuildingStore _store;
@@ -83,6 +86,9 @@ public partial class StorageWindow : Control
         close.Pressed += Close;
         header.AddChild(close);
 
+        _workplace = new WorkplaceSection(this); // 0.15: above the storage
+        col.AddChild(_workplace);
+
         _grid = new GridContainer { Columns = Columns, MouseFilter = MouseFilterEnum.Ignore };
         _grid.AddThemeConstantOverride("h_separation", SlotGap);
         _grid.AddThemeConstantOverride("v_separation", SlotGap);
@@ -91,6 +97,12 @@ public partial class StorageWindow : Control
         _hint = CraftingStyle.Text(HintPut, 13, UiTheme.TextDim);
         col.AddChild(_hint);
         col.AddChild(_herd); // 0.14
+        col.AddChild(_upgrade); // 0.15
+        _extras = CraftingStyle.Quiet(UiTheme.VBox(8)); // 0.15
+        _extras.Name = "Extras";
+        col.AddChild(_extras);
+        foreach (var factory in BuildingWindowSections.Factories)
+            if (factory?.Invoke() is { } part) _extras.AddChild(part);
 
         _tooltip = new ItemTooltip { Name = "Tooltip", Visible = false };
         AddChild(_tooltip);
@@ -102,6 +114,10 @@ public partial class StorageWindow : Control
     public bool IsOpen => Visible;
     /// <summary>0.14: the herd part of the window (pasture, coop; tests).</summary>
     public HerdSection Herd => _herd;
+    /// <summary>0.15: the upgrade part of the window (tests).</summary>
+    public UpgradeSection Upgrade => _upgrade;
+    /// <summary>0.15: the village part of a work building's window (tests, Main hooks "Mitarbeiten").</summary>
+    public WorkplaceSection Workplace => _workplace;
     /// <summary>True while the pointer is over the open panel or a chest slot is dragged.</summary>
     public bool IsPointerOver => IsOpen && (_dragFrom >= 0 || _panel.GetGlobalRect().HasPoint(_pointer));
     /// <summary>Screen rectangle of the panel while open, otherwise empty.</summary>
@@ -128,13 +144,15 @@ public partial class StorageWindow : Control
         }
         var b = _store?.Get(buildingId);
         var def = BuildingDatabase.Get(b?.Def);
-        if (def == null || def.StorageSlots <= 0) return;
+        if (def == null || (def.StorageSlots <= 0 && !BuildingRoleRules.IsWorkBuilding(def))) return; // 0.15: mine and well have no storage but a window
         bool wasOpen = Visible && BuildingId == buildingId;
         BuildingId = buildingId;
         _title.Text = (string.IsNullOrWhiteSpace(def.Name) ? "Kiste" : def.Name)
-            + (BuildingUseRules.AcceptsPlayerItems(def) ? "" : " – Vorrat (nur Entnahme)"); // 0.13
-        EnsureSlots(def.StorageSlots);
-        _hint.Text = BuildingUseRules.AcceptsPlayerItems(def) ? HintPut : HintTake; // 0.13
+            + (BuildingUseRules.AcceptsSomePlayerItems(def) || BuildingRoleRules.IsWorkBuilding(def) ? "" : " – Vorrat (nur Entnahme)"); // 0.13; 0.15: work buildings say it in their section
+        RoleTag.Attach(_title, def); // 0.15: player or village building
+        EnsureSlots(UpgradeRules.StorageSlots(b, def)); // 0.15: upgraded buildings hold more
+        _hint.Text = BuildingUseRules.AcceptsPlayerItems(def) ? HintPut : BuildingUseRules.AcceptsSomePlayerItems(def) ? HintSaplings : HintTake; // 0.13; 0.15: forester
+        _hint.Visible = _usage.Visible = _grid.Visible = _slots.Count > 0; // 0.15
         HookInventoryWindow();
         if (_pointer.X < 0 && IsInsideTree()) _pointer = GetGlobalMousePosition();
         Visible = true;
@@ -179,6 +197,7 @@ public partial class StorageWindow : Control
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
         if (_dragFrom >= 0 && !GetViewport().GuiIsDragging()) _dragFrom = -1;
         if (!Visible) return;
         _rangeCheck -= delta;
@@ -302,6 +321,7 @@ public partial class StorageWindow : Control
     void Refresh()
     {
         _dirty = false;
+        if (_store?.Get(BuildingId) is { } upgraded && UpgradeRules.StorageSlots(upgraded, BuildingDatabase.Get(upgraded.Def)) is > 0 and var n && n != _slots.Count) EnsureSlots(n); // 0.15
         var content = Content();
         int used = 0;
         for (int i = 0; i < _slots.Count; i++)
@@ -311,6 +331,11 @@ public partial class StorageWindow : Control
         }
         _usage.Text = $"{used} / {_slots.Count}";
         _herd.Show(_store?.Get(BuildingId), _session); // 0.14: the herd of a pasture or coop
+        _upgrade.Show(_store?.Get(BuildingId), _session); // 0.15: "Ausbau"
+        var shown = _store?.Get(BuildingId);
+        _workplace.Show(shown, _session); // 0.15
+        foreach (var part in _extras.GetChildren())
+            if (part is IBuildingWindowSection section) section.ShowFor(shown, BuildingDatabase.Get(shown?.Def), _session);
         if (_hovered >= 0) UpdateTooltip();
     }
 
@@ -332,7 +357,7 @@ public partial class StorageWindow : Control
     internal bool PutFromInventory(int inventorySlot)
     {
         if (!Visible || _session?.Inventory == null || _session.Inventory[inventorySlot].IsEmpty) return false;
-        if (!AcceptsItems) return false; // 0.13: workplaces are filled by workers only
+        if (!AcceptsItems) return false; // 0.13: workplaces are filled by workers only (0.15: the forester takes saplings, the authority checks the item)
         Send(new StorageTransferCommand(BuildingId, true, inventorySlot, -1, 0));
         return true;
     }
@@ -342,9 +367,10 @@ public partial class StorageWindow : Control
     /// <summary>0.13: the open building takes items from the player (chests, fuel slots); workplaces do not (BuildingUseRules).</summary>
     const string HintPut = "Klick: nehmen\nRechtsklick: Hälfte\nShift+Klick im\nInventar: hineinlegen";
     const string HintTake = "Klick: nehmen\nRechtsklick: Hälfte\nArbeiter füllen\nund leeren den Vorrat";
+    const string HintSaplings = "Klick: nehmen\nRechtsklick: Hälfte\nShift+Klick im Inventar:\nSetzlinge hineinlegen"; // 0.15: forester
     Label _hint;
 
-    public bool AcceptsItems => BuildingUseRules.AcceptsPlayerItems(BuildingDatabase.Get(_store?.Get(BuildingId)?.Def));
+    public bool AcceptsItems => BuildingUseRules.AcceptsSomePlayerItems(BuildingDatabase.Get(_store?.Get(BuildingId)?.Def)); // 0.15: or saplings (forester)
 
     internal void DropFromInventory(Variant data, int toSlot)
     {

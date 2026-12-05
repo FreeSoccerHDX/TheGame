@@ -167,7 +167,7 @@ public partial class Main
             string hover = $"{p.HoverTitle} | {p.HoverDetail}";
             bool hoverOk = p.HoverBuilding?.Id == mine.Id && p.HoverDetail.Contains("mitarbeiten");
             p.AimOverride = null;
-            p.StartUsing(mine);
+            StartUsingToWork(mine); // 0.15: the window opens, "Mitarbeiten" there
             bool works = await WaitFor(() => p.IsHeroWorking && p.HeroWorkId == mine.Id, 12);
             double atPortal = Dist(p.WorldX, p.WorldZ, px, pz);
             bool busy = await WaitFor(() => p.HeroWorkBusy && p.HeroWorkSwings > 0, 5);
@@ -239,11 +239,11 @@ public partial class Main
             var tried = new HashSet<ResourceId>();
             for (int tries = 0; tries < 4 && spot == null && InGame; tries++)
             {
-                var rock = FindNode(p.WorldX, p.WorldZ, n => !n.IsTree && !tried.Contains(n.Id), 90);
+                var rock = FindNode(p.WorldX, p.WorldZ, n => !n.IsTree && !tried.Contains(n.Id), 200); // the full run's earlier steps mine the near rocks
                 if (rock == null) break;
                 tried.Add(rock.Id);
                 p.WalkTo(rock.X, rock.Z + 4.5);
-                await WaitFor(() => !InGame || Dist(p.WorldX, p.WorldZ, rock.X, rock.Z + 4.5) < 1.5, 25);
+                await WaitFor(() => !InGame || Dist(p.WorldX, p.WorldZ, rock.X, rock.Z + 4.5) < 1.5, 60);
                 double best = double.MaxValue;
                 for (int dz = -9; dz <= 9; dz++)
                 for (int dx = -9; dx <= 9; dx++)
@@ -289,7 +289,7 @@ public partial class Main
             int stone0 = store.Count(team, "item.stone");
             _session.Actions.Send(new DebugMineCommand(mine.Id, 1000));
             bool came = await WaitFor(() => !InGame || _session.Units.All.Any(u => u.Target == mine.Id && u.CarryCount > 0 && u.Activity != UnitActivity.Inside), 10);
-            bool stone = await WaitFor(() => !InGame || store.Count(team, "item.stone") > stone0, 60);
+            bool stone = await WaitFor(() => !InGame || store.Count(team, "item.stone") > stone0, 120); // the rock may be far from the stockpile
             int stone1 = store.Count(team, "item.stone");
             ok = entered && inside >= 1 && auto && came && stone;
             result = $"mine #{mine.Id} inside={inside} employed={auto} came-out={came} stone={stone0}->{stone1}";

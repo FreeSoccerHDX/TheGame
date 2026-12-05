@@ -215,10 +215,7 @@ public partial class StationWindow : Control
             ClipText = false,
             ButtonMask = MouseButtonMask.Left | MouseButtonMask.Right,
         };
-        btn.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0.055f, 0.10f, 0.135f, 0.95f), 6, new Color(1, 1, 1, 0.08f), 1, 4, 4));
-        btn.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(0.15f, 0.28f, 0.36f), 6, UiTheme.AccentHover, 1, 4, 4));
-        btn.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent.Darkened(0.35f), 6, UiTheme.AccentHover, 1, 4, 4));
-        btn.AddThemeFontSizeOverride("font_size", 15);
+        SlotLook.Apply(btn, SlotSize); // 0.15: looks (and hovers) like an inventory slot
         btn.GuiInput += e =>
         {
             if (e is InputEventMouseButton { Pressed: false } mb && btn.GetGlobalRect().HasPoint(mb.GlobalPosition))
@@ -275,6 +272,7 @@ public partial class StationWindow : Control
         bool same = Visible && BuildingId == buildingId;
         BuildingId = buildingId;
         _title.Text = def.Name;
+        RoleTag.Attach(_title, def); // 0.15: player or village building
         if (!same)
         {
             BuildRows(def);
@@ -320,6 +318,7 @@ public partial class StationWindow : Control
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
         if (!Visible) return;
         _rangeCheck -= delta;
         if (_rangeCheck <= 0)
@@ -527,9 +526,7 @@ public partial class StationWindow : Control
         for (int i = 0; i < _slots.Count; i++)
         {
             var d = slots[i];
-            _slots[i].Icon = d == null ? null : GameData.Icon(d.Item);
-            _slots[i].Text = d == null ? "" : d.Count.ToString();
-            _slots[i].TooltipText = d == null ? "" : $"{ItemDatabase.NameOf(d.Item)} ×{d.Count}";
+            SlotLook.Set(_slots[i], d?.Item, d?.Count ?? 0); // 0.15
         }
     }
 

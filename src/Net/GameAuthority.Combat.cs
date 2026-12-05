@@ -148,7 +148,7 @@ public sealed partial class GameAuthority
         _lastHit[netId] = now;
         if (w.Slot >= 0 && WearHeroTool(netId, p, w.Slot)) SyncInventory(netId, p);
         Provoke(u, 0, netId, p.X, p.Z);
-        HurtUnit(u, w.Damage, 0, netId);
+        HurtUnit(u, HeroDamage(netId, w.Damage), 0, netId); // 0.15: "hero.damage"
     }
 
     /// <summary>"Alarm": every worker of the team runs to the town centre and stays there; off: back to work.</summary>

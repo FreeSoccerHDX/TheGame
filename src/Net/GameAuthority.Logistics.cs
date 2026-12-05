@@ -33,7 +33,7 @@ public sealed partial class GameAuthority
         }
         var def = BuildingDatabase.Get(b.Def);
         if (def == null || def.StorageSlots <= 0) return 0;
-        var slots = ToSlots(b.Storage, def.StorageSlots);
+        var slots = ToSlots(b.Storage, UpgradeRules.StorageSlots(b, def)); // 0.15: upgraded buildings hold more
         int put = Put(slots, -1, item, count);
         if (put > 0)
         {
@@ -65,7 +65,7 @@ public sealed partial class GameAuthority
         }
         var def = BuildingDatabase.Get(b.Def);
         if (def == null || def.StorageSlots <= 0) return (null, 0);
-        var slots = ToSlots(b.Storage, def.StorageSlots);
+        var slots = ToSlots(b.Storage, UpgradeRules.StorageSlots(b, def)); // 0.15
         for (int i = 0; i < slots.Length; i++)
         {
             var s = slots[i];

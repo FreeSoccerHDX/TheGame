@@ -25,6 +25,11 @@ public partial class UnitPanel : Control
     /// <summary>0.13: "Trägt: 7/10 Holz" above the carry slots (one item kind split over the slots).</summary>
     Label _carryLabel;
 
+    /// <summary>0.15: the worker's food slot (UnitFoodGroup; UnitControl sends the commands).</summary>
+    public UnitFoodGroup Food { get; } = new() { Name = "Food" };
+    /// <summary>0.15: true if the hero has food to give to this worker (enables "Geben").</summary>
+    public Func<Unit, bool> CanGiveFood { get; set; }
+
     /// <summary>"Untätige Arbeiter" was clicked.</summary>
     public event Action IdleClicked;
 
@@ -39,6 +44,12 @@ public partial class UnitPanel : Control
     public UnitSlotView[] CarrySlots => _carrySlots;
     /// <summary>0.13: the inventory row is shown (exactly one worker selected).</summary>
     public bool InventoryVisible => _panel.Visible && _inventory.Visible;
+
+    /// <summary>0.15: the controls of a selection, also in the hero mode (right click orders the selection, Alt+right click lets the hero walk).</summary>
+    public const string HintText = "Rechtsklick: Befehl (Baum, Stein, Baustelle, Haufen, Boden) · Alt+Rechtsklick: Held läuft · Esc oder Klick ins Leere: abwählen";
+
+    /// <summary>0.15: the hint line of the selection panel (tests).</summary>
+    public string Hint => _panel.Visible && _hint.Visible ? _hint.Text : "";
 
     public UnitPanel()
     {
@@ -62,7 +73,7 @@ public partial class UnitPanel : Control
         _panel.AddChild(v);
         _title = UiTheme.Label("", 16, UiTheme.Text, bold: true);
         _jobs = UiTheme.Label("", 14, UiTheme.TextDim);
-        _hint = UiTheme.Label("Rechtsklick: Befehl (Baum, Stein, Baustelle, Haufen, Boden) · Esc: abwählen", 12, UiTheme.TextDim);
+        _hint = UiTheme.Label(HintText, 12, UiTheme.TextDim);
         foreach (var l in new[] { _title, _jobs })
         {
             l.HorizontalAlignment = HorizontalAlignment.Center;
@@ -76,6 +87,8 @@ public partial class UnitPanel : Control
         var gap = new Control { CustomMinimumSize = new Vector2(14, 0), MouseFilter = MouseFilterEnum.Ignore };
         _inventory.AddChild(gap);
         _inventory.AddChild(Group("Trägt", _carrySlots, out _carryLabel));
+        _inventory.AddChild(new Control { CustomMinimumSize = new Vector2(14, 0), MouseFilter = MouseFilterEnum.Ignore }); // 0.15
+        _inventory.AddChild(Food);
         v.AddChild(_inventory);
         _hint.HorizontalAlignment = HorizontalAlignment.Center;
         v.AddChild(_hint);
@@ -152,7 +165,11 @@ public partial class UnitPanel : Control
             string item = unit.ToolIn(i), cls = UnitRules.ToolSlotClass(i);
             int wear = unit.WearIn(i);
             string caption = item == null ? $"keine {UnitRules.GameToolName(cls)}" : $"{ToolWear.Left(item, wear)}/{ToolWear.Max(item)}";
+            // 0.15 toolmaking: what happens to an empty slot, and a warning when a tool is nearly used up.
+            if (ToolMakingRules.SlotTripCaption(unit, i) is { } trip) caption = $"{UnitRules.GameToolName(cls)}: {trip}";
+            bool low = item != null && ToolWear.Max(item) > 0 && ToolWear.Fraction(item, wear) < ToolMakingRules.LowShare;
             _toolSlots[i].Set(item, 1, wear, caption);
+            _toolSlots[i].SetCaptionColor(item == null || low ? UiTheme.Warning : UiTheme.TextDim);
             parts.Add(item == null ? caption : $"{ItemDatabase.NameOf(item)} {caption}");
         }
         string load = unit.CarryCount > 0 ? unit.Carry : null;
@@ -164,6 +181,8 @@ public partial class UnitPanel : Control
         string carried = load == null ? $"nichts (0/{carryCapacity})" : $"{unit.CarryCount}/{carryCapacity} {ItemDatabase.NameOf(load)}";
         _carryLabel.Text = "Trägt: " + carried; // 0.13: one item kind, split over the slots
         _inventoryText = "Werkzeug: " + string.Join(", ", parts) + " | Trägt: " + carried;
+        Food.Set(unit, CanGiveFood?.Invoke(unit) == true); // 0.15
+        _inventoryText += $" | Essen: {(unit.FoodCount > 0 ? $"{unit.FoodCount} {ItemDatabase.NameOf(unit.FoodItem)}" : "leer")}, {WorkerFoodRules.HungerText(unit)}";
     }
 
     /// <summary>Number of idle workers of the own team (0 hides the button); 0.13: <paramref name="waiting"/> of them rest at a full store.</summary>

@@ -82,7 +82,7 @@ public sealed partial class GameAuthority
         if (JobTime >= b.NextToolCheck)
         {
             b.NextToolCheck = JobTime + UnitRules.ToolCheckSeconds;
-            if (UnitRules.ToolSlotOf(def.ToolClass) >= 0 && StockTool(u.Team, def.ToolClass) != null) Mark(u, () => u.Fetching = true);
+            PlanToolTrip(u, b, def.ToolClass); // 0.15: a ready tool from the stockpile, or make one (GameAuthority.ToolMaking.cs)
         }
         return cycle / UnitRules.NoToolFactor;
     }
@@ -93,7 +93,7 @@ public sealed partial class GameAuthority
         int slot = UnitRules.ToolSlotOf(toolClass);
         string item = slot >= 0 ? u.ToolIn(slot) : null;
         if (item == null || strikes <= 0) return;
-        int wear = ToolWear.Apply(item, u.WearIn(slot), strikes);
+        int wear = ToolWear.Apply(item, u.WearIn(slot), ToolStrikes(u.Team, strikes)); // 0.15: "tool.durability"
         if (wear == u.WearIn(slot)) return;
         if (wear < 0)
         {
@@ -125,47 +125,22 @@ public sealed partial class GameAuthority
         if (u.Order != UnitOrder.Gather) return;
         string cls = UnitRules.ClassOf(u.GatherKind);
         if (!UnitRules.HasTool(u, cls)) TakeToolFromStock(u, cls);
-        if (u.Fetching) Mark(u, () => u.Fetching = false);
+        if (u.Fetching && UnitRules.HasTool(u, cls)) EndToolTrip(u, Brain(u), refund: true);
+        else if (u.Fetching && u.Making == null) Mark(u, () => u.Fetching = false);
+        else if (!u.Fetching && !UnitRules.HasTool(u, cls)) PlanToolTrip(u, Brain(u), cls); // 0.15: make one right here (material at this stockpile)
     }
 
-    /// <summary>Gather order, Fetching: walk to the nearest drop-off and take a tool; then back to work.</summary>
+    /// <summary>Gather order, Fetching: the tool trip (0.13 a ready tool from the stockpile; 0.15 or make one, GameAuthority.ToolMaking.cs); then back to work.</summary>
     void FetchToolStep(Unit u, UnitBrain b, double dt)
     {
-        string cls = UnitRules.ClassOf(u.GatherKind);
-        if (UnitRules.HasTool(u, cls))
-        {
-            Mark(u, () => u.Fetching = false);
-            return;
-        }
-        var drop = CachedDropOff(u, b, out var f);
-        if (drop == null)
-        {
-            Mark(u, () => u.Fetching = false);
-            b.NextToolCheck = JobTime + UnitRules.ToolCheckSeconds;
-            return;
-        }
-        if (f.DistanceTo(u.X, u.Z) <= UnitRules.BuildingReach)
-        {
-            StopWalking(b);
-            u.Activity = UnitActivity.Idle;
-            TakeToolFromStock(u, cls);
-            Mark(u, () => u.Fetching = false);
-            b.NextToolCheck = JobTime + UnitRules.ToolCheckSeconds;
-            b.HasGoal = false;
-            return;
-        }
-        var (sx, sz) = StandAt(u, f);
-        if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed)
-        {
-            Mark(u, () => u.Fetching = false);
-            b.NextToolCheck = JobTime + UnitRules.ToolCheckSeconds;
-        }
+        ToolTripStep(u, b, UnitRules.ClassOf(u.GatherKind), dt);
+        if (!u.Fetching) b.HasGoal = false;
     }
 
     /// <summary>The hero's tool in a slot wears by one strike; a broken tool is announced. True when the inventory changed.</summary>
     bool WearHeroTool(int netId, Player p, int slot)
     {
-        if (slot < 0 || !p.Inventory.WearSlot(slot, 1, out string broken)) return false;
+        if (slot < 0 || ToolStrikes(TeamOf(netId), 1) <= 0 || !p.Inventory.WearSlot(slot, 1, out string broken)) return false; // 0.15: "tool.durability"
         if (broken != null)
         {
             Sink?.Send(netId, new NoticeEvent(ToolWear.BrokenText(broken), true));

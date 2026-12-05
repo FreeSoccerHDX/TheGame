@@ -135,7 +135,7 @@ public static class MachineTests
         var w = Setup();
         var s = Place(w, "building.saw");
         Assert.Equal(3, w.Authority.InsertInto(s, Wood, 3), "wood into the saw");
-        Run(w, 3.5);
+        Run(w, 30.5); // 0.15: 10 s per log
         Assert.Equal(18, Count(s.Machine.Output, Planks), "6 planks per wood");
         Assert.Equal(0, Count(s.Machine.Input, Wood), "wood used");
         Assert.True(s.Machine.Produced == 3, "three units");

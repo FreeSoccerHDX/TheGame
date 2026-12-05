@@ -155,8 +155,8 @@ public static class JobTests
 
         // Something is taken out: they do NOT run off at once.
         w.A.Village.Take(Team, Wood, 60);
-        Run(w, 30);
-        Assert.True(units.All(u => u.Resting), "still resting 30 s later");
+        Run(w, JobRules.RestMinSeconds * 0.5); // 0.15: rests are 30-60 s
+        Assert.True(units.All(u => u.Resting), "still resting a while later");
         Assert.Near(units0, w.Changes.UnitsLeft(tree, 30, 0), 1e-6, "no chopping while resting");
 
         // Fake clock: the rest time is over for the first worker -> it gets up and works; the second still sits.

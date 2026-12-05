@@ -40,6 +40,7 @@ public partial class FreeCameraBadge : PanelContainer
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
         var rig = _world != null && IsInstanceValid(_world) ? _world.Rig : null;
         bool on = rig != null && rig.FreeMode;
         if (Visible != on) Visible = on;
@@ -51,6 +52,6 @@ public partial class FreeCameraBadge : PanelContainer
         if (_label.Text != text) _label.Text = text;
         var size = GetViewportRect().Size;
         Size = GetCombinedMinimumSize();
-        Position = new Vector2((size.X - Size.X) * 0.5f, 64f);
+        Position = new Vector2((size.X - Size.X) * 0.5f, Mathf.Max(64f, AgeProgressBanner.BottomOf(GetParent() as Control) + 8f)); // 0.15: below a running age advance
     }
 }

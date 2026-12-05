@@ -213,6 +213,7 @@ public partial class PlayerCharacter : Node3D
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("hero"); // 0.15 profiler
         float dt = (float)delta;
         _time += dt;
         Vector2 wish = ReadWish(delta, out bool sprint, out bool moveInput);

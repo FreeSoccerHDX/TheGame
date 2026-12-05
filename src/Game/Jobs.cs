@@ -76,9 +76,9 @@ public static class JobRules
 
     // ---- timing (seconds of play time; the authority's JobTime)
 
-    /// <summary>A resting worker checks again after a random time in this range (3–8 minutes).</summary>
-    public static double RestMinSeconds { get; set; } = 180;
-    public static double RestMaxSeconds { get; set; } = 480;
+    /// <summary>A resting worker checks again after a random time in this range (0.15: 30–60 s; 0.12–0.14 had 3–8 minutes).</summary>
+    public static double RestMinSeconds { get; set; } = 30;
+    public static double RestMaxSeconds { get; set; } = 60;
     /// <summary>The job board looks at idle workers this often.</summary>
     public const double ScanInterval = 0.5;
     /// <summary>Most idle workers looked at per scan (the rest wait for the next scan).</summary>
@@ -94,8 +94,8 @@ public static class JobRules
     public const double GatherRadius = 14;
     /// <summary>The board sends gatherers only to nodes this close to a drop-off.</summary>
     public const double GatherAreaRadius = 45;
-    /// <summary>Piles this close to a drop-off are hauled automatically.</summary>
-    public const double HaulRadius = 40;
+    /// <summary>Piles this close to a drop-off are hauled automatically (0.15: covers the whole gather area, so nothing felled is left lying).</summary>
+    public const double HaulRadius = GatherAreaRadius + 5;
     /// <summary>Longest way (worker → source → target) of an automatic carry job.</summary>
     public const double MaxCarryDistance = 80;
     /// <summary>Automatic jobs (sites, workplaces, hauling, carrying outputs) only go to workers within this distance.</summary>
@@ -211,6 +211,45 @@ public static class JobRules
         }
     }
 
+    // ---- 0.15 job logic (demand-driven gathering, store-blocked workers, idle builders)
+
+    /// <summary>Workers chop trees at this share of the node's speed (0.15: a quarter; upgrades may raise it later). The hero is not affected.</summary>
+    public const double WorkerChopFactor = 0.25;
+
+    /// <summary>Base gather speed factor of a worker on a node kind (trees: <see cref="WorkerChopFactor"/>, rocks 1).</summary>
+    public static double WorkerGatherFactor(ResourceKind kind) => kind == ResourceKind.Tree ? WorkerChopFactor : 1.0;
+
+    /// <summary>
+    /// Demand-driven gathering: the board sends one more gatherer for a stockpile item only while the free
+    /// room is at least a load for every gatherer already out on it plus this one
+    /// (free ≥ (gatherers + 1) · carry). int.MaxValue = no limit.
+    /// </summary>
+    public static bool GatherWanted(int free, int gatherers, int carry)
+    {
+        if (free == int.MaxValue) return true;
+        carry = Math.Max(1, carry);
+        return (long)free >= (long)(Math.Max(0, gatherers) + 1) * carry;
+    }
+
+    /// <summary>
+    /// After unloading, an automatic gatherer goes on only while the room left still takes a load from every
+    /// gatherer of that item (itself included): free ≥ gatherers · carry. Otherwise it asks the board for other work.
+    /// </summary>
+    public static bool KeepGathering(int free, int gatherers, int carry)
+    {
+        if (free == int.MaxValue) return true;
+        carry = Math.Max(1, carry);
+        return free > 0 && (long)free >= (long)Math.Max(1, gatherers) * carry;
+    }
+
+    /// <summary>Idle workers may join a site beyond its builder slots up to this many in all (helping out beats standing around).</summary>
+    public static int SiteWorkersWhenIdle(int slots) => Math.Max(1, slots) * 2;
+
+    /// <summary>Resting idle workers look for construction and repair jobs this often while the team has some open.</summary>
+    public const double BuildWakeSeconds = 5;
+
+    public const string TextBlocked = "Lager voll – sucht andere Arbeit";
+
     /// <summary>True for items of a building's "inputs".</summary>
     public static bool IsInput(BuildingDef def, string item)
     {
@@ -253,6 +292,22 @@ public static class StorageRules
         int cap = Capacity(buildings, team, key);
         if (cap == int.MaxValue) return int.MaxValue;
         return Math.Max(0, cap - (store?.Count(team, key) ?? 0));
+    }
+
+    /// <summary>0.15: capacity with the team's "storage.capacity" research bonus in percent (what the authority enforces; the HUD shows the same).</summary>
+    public static int Capacity(IEnumerable<Building> buildings, int team, string key, double storagePercent)
+    {
+        int cap = Capacity(buildings, team, key);
+        if (cap == int.MaxValue) return cap;
+        return (int)Math.Min(int.MaxValue - 1, Math.Round(cap * Math.Max(0.1, 1.0 + storagePercent / 100.0)));
+    }
+
+    /// <summary>0.15: how many of <paramref name="add"/> a stock of <paramref name="count"/> with capacity <paramref name="cap"/> accepts (never above the cap; nothing when already over it).</summary>
+    public static int Accept(int count, int cap, int add)
+    {
+        if (add <= 0) return 0;
+        if (cap == int.MaxValue) return add;
+        return (int)Math.Clamp((long)cap - count, 0, add);
     }
 
     /// <summary>"120 / 300" or just "120" without a limit.</summary>

@@ -97,6 +97,8 @@ public partial class AmountSelector : HBoxContainer
         _half.Disabled = !on || Max < 2;
         _max.Disabled = !on;
         _max.TooltipText = Max >= 1 ? $"Höchstens {Max}" : "";
+        // 0.15: "½" is half of the most that can be chosen (Max), never half of the current value.
+        _half.TooltipText = Max >= 2 ? $"Hälfte der möglichen Menge: {StationCraftRules.Half(Max)} von {Max}" : "Hälfte der möglichen Menge";
     }
 
     /// <summary>Presses a button by its label ("−10", "+5", "½", "Max", …) as a click does (test hook); false if disabled or unknown.</summary>

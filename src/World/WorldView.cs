@@ -158,6 +158,7 @@ public partial class WorldView : Node3D
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("world"); // 0.15 profiler
         Rebase();
         if (Player != null) Terrain.SetDetailPoint(Player.WorldX, Player.WorldZ);
         var f = Rig.Focus;

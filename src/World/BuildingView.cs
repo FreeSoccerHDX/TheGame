@@ -16,6 +16,8 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
 {
     static readonly Color GhostOk = new(0.35f, 0.95f, 0.45f, 0.42f);
     static readonly Color GhostBlocked = new(1f, 0.3f, 0.25f, 0.42f);
+    /// <summary>0.15: a fine spot beyond the reach (the hero walks there first).</summary>
+    static readonly Color GhostFar = new(1f, 0.62f, 0.15f, 0.45f);
     static readonly Color HighlightUse = new(1f, 0.95f, 0.75f, 0.16f);
     static readonly Color HighlightRemove = new(1f, 0.25f, 0.2f, 0.38f);
 
@@ -38,6 +40,12 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
     public bool GhostVisible => _ghost != null && _ghost.Visible;
     /// <summary>Colour state of the preview: true = green (allowed).</summary>
     public bool GhostOkShown { get; private set; }
+    /// <summary>0.15: the preview is orange (allowed, but the hero walks there first).</summary>
+    public bool GhostFarShown { get; private set; }
+    /// <summary>0.15: the preview shows an entrance marker (tests).</summary>
+    public bool GhostEntranceShown => GhostVisible && _ghost.GetNodeOrNull<Node3D>("Entrance") != null;
+    /// <summary>0.15: the node of a placed building (tests), or null.</summary>
+    public Node3D NodeOf(long id) => _nodes.TryGetValue(id, out var e) ? e.Node : null;
 
     public void Init(WorldView view, BuildingStore store)
     {
@@ -67,6 +75,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("buildings"); // 0.15 profiler
         UpdateLevelVisibility(delta);
         UpdateSiteBars(delta); // 0.13: progress bars above construction sites (BuildingViewSiteBars.cs)
         UpdateHeroBars(delta); // 0.13: the hero's work bar above the building (BuildingViewHeroBars.cs)
@@ -95,6 +104,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         _nodes[b.Id] = (b, node);
         PlaceBuilding(node, b);
         FoodModels.Refresh(node, b); // 0.12: crop stage, mill sails
+        UpgradeDecor.Refresh(node, b); // 0.15: level marks, upgrade scaffold, sawmill blade (UpgradeDecor.cs)
         _replaceAll = true; // stairs and buildings on platforms depend on other buildings' heights
     }
 
@@ -117,6 +127,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         _nodes[b.Id] = (b, entry.Node); // the mirror replaces the object on every upsert
         UpdateSiteModel(b, entry.Node); // 0.11: site progress, finished site → real model
         FoodModels.Refresh(entry.Node, b); // 0.12: crop stage, mill sails
+        UpgradeDecor.Refresh(entry.Node, b); // 0.15
         PlaceBuilding(entry.Node, b);
     }
 
@@ -153,7 +164,10 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
     // ---------------------------------------------------------------- ghost
 
     /// <summary>Shows the build preview of <paramref name="def"/> at origin cell (x, z) with the rotation; green when <paramref name="ok"/>.</summary>
-    public void ShowGhost(BuildingDef def, int x, int z, int rotation, bool ok, int level = 0)
+    public void ShowGhost(BuildingDef def, int x, int z, int rotation, bool ok, int level = 0) => ShowGhost(def, x, z, rotation, ok, level, false);
+
+    /// <summary>0.15: <paramref name="far"/> (with <paramref name="ok"/>) = orange: allowed once the hero walked there.</summary>
+    public void ShowGhost(BuildingDef def, int x, int z, int rotation, bool ok, int level, bool far)
     {
         if (def == null)
         {
@@ -185,11 +199,13 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
                     Position = new Vector3(cx - def.SizeX * 0.5f + 0.5f, 0.03f, cz - def.SizeZ * 0.5f + 0.5f),
                 });
             }
+            if (EntranceMarker.Create(def) is { } door) _ghost.AddChild(door); // 0.15: the entrance with an arrow (UpgradeDecor.cs)
             AddChild(_ghost);
             _ghostDef = def.Id;
         }
-        _ghostMaterial.AlbedoColor = ok ? GhostOk : GhostBlocked;
+        _ghostMaterial.AlbedoColor = ok ? (far ? GhostFar : GhostOk) : GhostBlocked;
         GhostOkShown = ok;
+        GhostFarShown = ok && far;
         PlaceBuilding(_ghost, new Building { Def = def.Id, X = x, Z = z, Rotation = rotation, Level = level });
         _ghost.Visible = true;
         PowerView.Ghost = new Building { Def = def.Id, X = x, Z = z, Rotation = rotation, Level = level }; // stage 24: wire preview

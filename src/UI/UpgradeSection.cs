@@ -1,0 +1,212 @@
+using System.Linq;
+using Godot;
+using ModularSandbox.Core;
+using ModularSandbox.Game;
+using ModularSandbox.Net;
+using ModularSandbox.World;
+
+namespace ModularSandbox.UI;
+
+/// <summary>
+/// 0.15 building upgrades: the "Ausbau" part of a building window. Shows "Ausbau – Stufe 1 / 3", what the next
+/// level brings ("Arbeiter 1 → 2 · Lagerplätze 4 → 6"), its raw materials from the village stockpile and the button
+/// "Ausbauen" (UpgradeBuildingCommand); while an upgrade runs a progress bar and "Abbrechen" (refund). Hidden for
+/// buildings that cannot be upgraded. Hosted by the StorageWindow (workplaces with a storage) and by the small
+/// <see cref="UpgradeWindow"/> (mine, well: no storage). Reads everything from the session (same for everybody).
+/// </summary>
+public partial class UpgradeSection : PanelContainer
+{
+    readonly Label _title;
+    readonly Label _detail;
+    readonly ProgressBar _bar;
+    readonly Button _upgrade;
+    readonly Button _cancel;
+    WorldSession _session;
+    long _buildingId;
+    double _update;
+
+    public UpgradeSection()
+    {
+        Name = "Upgrade";
+        Visible = false;
+        MouseFilter = MouseFilterEnum.Stop;
+        AddThemeStyleboxOverride("panel", CraftingStyle.Section);
+        var col = UiTheme.VBox(6);
+        col.MouseFilter = MouseFilterEnum.Ignore;
+        AddChild(col);
+        _title = CraftingStyle.Text("", 17, UiTheme.Text, bold: true);
+        col.AddChild(_title);
+        _detail = CraftingStyle.Text("", 13, UiTheme.TextDim);
+        _detail.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _detail.CustomMinimumSize = new Vector2(230, 0);
+        col.AddChild(_detail);
+        _bar = UiTheme.WorkBar(230, 10);
+        _bar.Visible = false;
+        col.AddChild(_bar);
+        var row = CraftingStyle.Quiet(UiTheme.HBox(8));
+        col.AddChild(row);
+        _upgrade = CraftingStyle.SmallButton("Ausbauen", 0, 32, 15);
+        _upgrade.Pressed += () => Send(new UpgradeBuildingCommand(_buildingId));
+        row.AddChild(_upgrade);
+        _cancel = CraftingStyle.SmallButton("Abbrechen", 0, 32, 14);
+        _cancel.Pressed += () => Send(new UpgradeBuildingCommand(_buildingId, Cancel: true));
+        row.AddChild(_cancel);
+    }
+
+    /// <summary>Text of the title line (tests).</summary>
+    public string TitleText => _title.Text;
+    /// <summary>Text of the detail lines (tests).</summary>
+    public string DetailText => _detail.Text;
+    /// <summary>The "Ausbauen" button (tests).</summary>
+    public Button UpgradeButton => _upgrade;
+
+    /// <summary>Shows the upgrade state of a building (hidden for buildings that cannot be upgraded).</summary>
+    public void Show(Building b, WorldSession session)
+    {
+        _session = session;
+        var def = BuildingDatabase.Get(b?.Def);
+        Visible = b != null && UpgradeRules.CanUpgrade(def) && b.Construction == null;
+        _buildingId = Visible ? b.Id : 0;
+        if (!Visible) return;
+        int level = UpgradeRules.Level(b);
+        _title.Text = $"Ausbau – Stufe {level} / {UpgradeRules.MaxLevel}";
+        _bar.Visible = b.Upgrade != null;
+        _cancel.Visible = b.Upgrade != null;
+        if (b.Upgrade != null)
+        {
+            double p = UpgradeRules.Progress(b, def);
+            _bar.Value = p * 100;
+            _detail.Text = $"Wird auf Stufe {level + 1} ausgebaut: {(int)(p * 100)} %\nArbeiter („Bauen“) oder du selbst bauen daran.\n{UpgradeRules.EffectText(b, def)}";
+            _upgrade.Visible = false;
+            return;
+        }
+        if (level >= UpgradeRules.MaxLevel)
+        {
+            _detail.Text = $"{UpgradeRules.TextMaxLevel}.\nArbeiter: {UpgradeRules.WorkerSlots(b, def)}"
+                + (def.StorageSlots > 0 ? $" · Lagerplätze: {UpgradeRules.StorageSlots(b, def)}" : "");
+            _upgrade.Visible = false;
+            return;
+        }
+        var cost = UpgradeRules.Cost(def, level + 1);
+        int team = VillageRules.TeamOf(b);
+        var village = session?.Village;
+        string missing = village == null ? "" : string.Join(", ", cost.Where(c => village.Count(team, c.Item) < c.Amount)
+            .Select(c => $"{c.Amount - village.Count(team, c.Item)} {VillageRules.NameOf(c.Item)}"));
+        _detail.Text = $"Stufe {level + 1}: {UpgradeRules.EffectText(b, def)}\nKosten aus dem Dorflager: {UpgradeRules.CostText(cost)}"
+            + (missing.Length > 0 ? $"\nEs fehlen: {missing}" : "");
+        _upgrade.Visible = true;
+        _upgrade.Text = $"Auf Stufe {level + 1} ausbauen";
+        _upgrade.Disabled = missing.Length > 0;
+        _upgrade.TooltipText = $"Arbeiter bauen den Ausbau wie eine kleine Baustelle ({UpgradeRules.Seconds(def, level + 1):0} s Arbeit); das Gebäude arbeitet weiter.";
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!Visible || _session == null) return;
+        _update -= delta;
+        if (_update > 0) return;
+        _update = 0.3;
+        Show(_session.Buildings?.Get(_buildingId), _session);
+    }
+
+    void Send(GameCommand command)
+    {
+        if (_session?.Actions == null || _buildingId == 0) return;
+        _session.Actions.Send(command);
+        AudioManager.Play(Sfx.UiClick);
+    }
+}
+
+/// <summary>
+/// 0.15: small window with only the <see cref="UpgradeSection"/> for upgradable buildings without a storage window
+/// (mine, well): opened by the second click while the hero works there (MainHeroWork.cs). Closes with ×, when the
+/// building is gone or the hero walks away. Child "Upgrade" of the HUD, created lazily by <see cref="OpenFor"/>.
+/// </summary>
+public partial class UpgradeWindow : Control
+{
+    readonly PanelContainer _panel;
+    readonly Label _title;
+    readonly UpgradeSection _section = new();
+    WorldSession _session;
+    double _rangeCheck;
+
+    public long BuildingId { get; private set; }
+    public bool IsOpen => Visible;
+    public UpgradeSection Section => _section;
+    public Rect2 PanelRect => IsOpen ? _panel.GetGlobalRect() : new Rect2();
+
+    public static UpgradeWindow OpenFor(Control hud, WorldSession session, long buildingId)
+    {
+        var w = Find(hud);
+        if (w == null)
+        {
+            w = new UpgradeWindow { Name = "Upgrade", Visible = false };
+            hud.AddChild(w);
+        }
+        w.Open(session, buildingId);
+        return w;
+    }
+
+    public static UpgradeWindow Find(Control hud) => hud?.GetNodeOrNull<UpgradeWindow>("Upgrade");
+
+    public UpgradeWindow()
+    {
+        SetAnchorsPreset(LayoutPreset.FullRect);
+        MouseFilter = MouseFilterEnum.Ignore;
+        _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop };
+        _panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+        _panel.AnchorLeft = _panel.AnchorRight = 0.5f;
+        _panel.AnchorTop = _panel.AnchorBottom = 0.5f;
+        _panel.GrowHorizontal = _panel.GrowVertical = GrowDirection.Both;
+        AddChild(_panel);
+        var margin = CraftingStyle.Quiet(UiTheme.Margin(18, 12, 16, 16));
+        _panel.AddChild(margin);
+        var col = CraftingStyle.Quiet(UiTheme.VBox(10));
+        margin.AddChild(col);
+        var header = CraftingStyle.Quiet(UiTheme.HBox(8));
+        col.AddChild(header);
+        _title = CraftingStyle.Text("", 22, UiTheme.Text, bold: true);
+        _title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        header.AddChild(_title);
+        var close = UiTheme.Button("×", 34, 34, 22);
+        close.FocusMode = FocusModeEnum.None;
+        close.Pressed += Close;
+        header.AddChild(close);
+        col.AddChild(_section);
+    }
+
+    public void Open(WorldSession session, long buildingId)
+    {
+        _session = session;
+        var b = session?.Buildings?.Get(buildingId);
+        var def = BuildingDatabase.Get(b?.Def);
+        if (b == null || !UpgradeRules.CanUpgrade(def)) return;
+        BuildingId = buildingId;
+        _title.Text = def.Name;
+        _section.Show(b, session);
+        Visible = true;
+        _rangeCheck = 0.3;
+    }
+
+    public void Close()
+    {
+        Visible = false;
+        BuildingId = 0;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!Visible) return;
+        _rangeCheck -= delta;
+        if (_rangeCheck > 0) return;
+        _rangeCheck = 0.3;
+        var b = _session?.Buildings?.Get(BuildingId);
+        if (b == null)
+        {
+            Close();
+            return;
+        }
+        if (GetTree().GetFirstNodeInGroup(PlayerCharacter.LocalGroup) is PlayerCharacter p
+            && b.GetFootprint().DistanceTo(p.WorldX, p.WorldZ) > GameAuthority.StationRange + 4.0) Close();
+    }
+}

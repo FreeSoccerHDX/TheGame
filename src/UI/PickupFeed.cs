@@ -125,6 +125,7 @@ public partial class PickupFeed : Control
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
         _now += delta;
         for (int i = _rows.Count - 1; i >= 0; i--)
         {

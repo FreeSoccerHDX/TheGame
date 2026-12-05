@@ -184,7 +184,8 @@
       "outputs": [
         { "item": "item.planks", "count": 6 },
       ],
-      "duration": 1.0,
+      // 0.15: ten times slower than before (was 1 s; the sawmill's workers make planks for the village).
+      "duration": 10.0,
       "station": "saw",
     },
     // 0.14 combat: weapons by hand and at the workbench.

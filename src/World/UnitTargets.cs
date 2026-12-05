@@ -270,6 +270,16 @@ public partial class UnitView
             t.Text = u.IsIdle || t.Text == "untätig" ? UnitRules.TextWaitingFull : $"{t.Text} ({UnitRules.TextWaitingFull})";
             t.Color = ColIdle;
         }
+        if (WorkerFoodRules.Applies(u)) // 0.15 worker food (src/Game/WorkerFood.cs)
+        {
+            if (u.FoodTrip) SetDropOff(t, u, WorkerFoodRules.TextFetching);
+            else if (WorkerFoodRules.IsStarving(u) && WorkerFoodRules.MayFetch(u.Order))
+            {
+                t.Text = WorkerFoodRules.TextStarving;
+                t.Color = new Color(1f, 0.45f, 0.4f);
+            }
+            else if (WorkerFoodRules.IsHungry(u)) t.Text += $" ({WorkerFoodRules.TextHungry})";
+        }
         return t;
     }
 

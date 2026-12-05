@@ -126,9 +126,15 @@ public static class VillageModels
         foreach (var x in new[] { -0.85f, 0.85f })
         foreach (var z in new[] { -0.85f, 0.85f })
             Box(root, new Vector3(0.12f, z < 0 ? 1.95f : 1.55f, 0.12f), Wood, new Vector3(x, (z < 0 ? 1.95f : 1.55f) / 2, z));
-        // Back wall (planks) and a lean-to roof sloping to the back (+Z).
+        // Back wall (planks) and a lean-to roof sloping down to the back (+Z): it rests on a beam across the tall
+        // front posts (1.95 m) and one across the short back posts (1.55 m). 0.15: the roof was tilted the wrong
+        // way (high at the back, under the front posts); a positive X turn lowers +Z.
         Box(root, new Vector3(1.8f, 1.4f, 0.06f), WoodLight, new Vector3(0, 0.8f, 0.86f));
-        Box(root, new Vector3(2.2f, 0.08f, 2.2f), WoodDark, new Vector3(0, 1.83f, 0), new Vector3(-11, 0, 0));
+        Box(root, new Vector3(1.86f, 0.12f, 0.14f), WoodDark, new Vector3(0, 1.89f, -0.85f));
+        Box(root, new Vector3(1.86f, 0.12f, 0.14f), WoodDark, new Vector3(0, 1.49f, 0.85f));
+        float slope = Mathf.RadToDeg(Mathf.Atan2(0.4f, 1.7f));
+        Box(root, new Vector3(2.2f, 0.08f, 2.3f), WoodDark, new Vector3(0, 1.79f, 0), new Vector3(slope, 0, 0));
+        Box(root, new Vector3(2.24f, 0.1f, 0.1f), Wood, new Vector3(0, 1.79f + 0.04f + Mathf.Tan(Mathf.DegToRad(slope)) * 1.15f, -1.13f)); // eaves board at the high front edge
         // Logs stacked on the left.
         for (int row = 0; row < 3; row++)
             for (int i = 0; i < 3 - row; i++)

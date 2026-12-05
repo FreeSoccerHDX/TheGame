@@ -410,6 +410,20 @@ public static class TechRules
     public const string KeyStorage = "storage.capacity";
     /// <summary>Percent research and age advance speed.</summary>
     public const string KeyResearch = "research.speed";
+    /// <summary>0.15: percent training speed of new workers (town centre).</summary>
+    public const string KeyTrain = "worker.trainSpeed";
+    /// <summary>0.15: percent work speed of production buildings (mill, saw, furnace and other machines).</summary>
+    public const string KeyProduction = "production.speed";
+    /// <summary>0.15: percent longer tool life (workers and hero): wear per strike is divided by the factor.</summary>
+    public const string KeyToolDurability = "tool.durability";
+    /// <summary>0.15: percent range of the team's watchtowers.</summary>
+    public const string KeyTowerRange = "tower.range";
+    /// <summary>0.15: percent arrow damage of the team's watchtowers.</summary>
+    public const string KeyTowerDamage = "tower.damage";
+    /// <summary>0.15: percent effective hit points of walls, gates and towers (damage they take is divided by the factor).</summary>
+    public const string KeyWallHealth = "wall.health";
+    /// <summary>0.15: percent weapon damage of the hero.</summary>
+    public const string KeyHeroDamage = "hero.damage";
 
     public const string TextQueueFull = "Die Forschungs-Warteschlange ist voll";
     public const string TextAlreadyDone = "Bereits erforscht";
@@ -544,8 +558,8 @@ public static class TechRules
     public static string MissingCost(IEnumerable<BuildCost> cost, IReadOnlyDictionary<string, int> stock)
     {
         var missing = (cost ?? Enumerable.Empty<BuildCost>())
-            .Where(c => (stock != null && stock.TryGetValue(c.Item, out int n) ? n : 0) < c.Amount)
-            .Select(c => $"{c.Amount - (stock != null && stock.TryGetValue(c.Item, out int n) ? n : 0)} {VillageRules.NameOf(c.Item)}").ToList();
+            .Where(c => VillageRules.CountIn(stock, c.Item) < c.Amount) // 0.15: Nahrung = the points of the food items
+            .Select(c => $"{c.Amount - VillageRules.CountIn(stock, c.Item)} {VillageRules.NameOf(c.Item)}").ToList();
         return missing.Count > 0 ? "Dem Dorf fehlen: " + string.Join(", ", missing) : null;
     }
 
@@ -578,8 +592,15 @@ public static class TechRules
             KeyGather + ".rock" => $"{v} % Steinabbau",
             KeyMove => $"{v} % Laufgeschwindigkeit der Arbeiter",
             KeyBuild => $"{v} % Baugeschwindigkeit",
-            KeyStorage => $"{v} % Lagerkapazität",
+            KeyStorage => $"{v} % Lagerkapazität (Dorfzentrum und alle Lager)",
             KeyResearch => $"{v} % Forschungsgeschwindigkeit",
+            KeyTrain => $"{v} % Ausbildungstempo neuer Arbeiter",
+            KeyProduction => $"{v} % Arbeitstempo von Mühle, Säge und Ofen",
+            KeyToolDurability => $"{v} % Haltbarkeit der Werkzeuge",
+            KeyTowerRange => $"{v} % Reichweite der Wachtürme",
+            KeyTowerDamage => $"{v} % Schaden der Wachtürme",
+            KeyWallHealth => $"{v} % Haltbarkeit von Palisaden, Toren und Türmen",
+            KeyHeroDamage => $"{v} % Waffenschaden des Helden",
             _ => $"{e.Modifier} {v}",
         };
     }
@@ -591,6 +612,100 @@ public static class TechRules
         if (tech?.Unlocks?.Count > 0) lines.Add("Schaltet frei: " + string.Join(", ", tech.Unlocks.Select(NameOf)));
         return lines;
     }
+
+    // ---------------------------------------------------------------- 0.15: research buildings, costs
+
+    /// <summary>True for a building type that researches something: the town centre (ages) and every "building" of a tech or age.</summary>
+    public static bool IsResearchBuilding(string defId) =>
+        defId != null && (defId == VillageRules.TownCenter || TechDatabase.All.Any(t => BuildingOf(t.Id) == defId) || TechDatabase.Ages.Any(a => BuildingOf(a.Id) == defId));
+
+    /// <summary>Research building types in window order: the town centre first, then by the earliest age they research in.</summary>
+    public static List<string> ResearchBuildings()
+    {
+        var list = new List<string> { VillageRules.TownCenter };
+        foreach (var t in TechDatabase.All.OrderBy(t => Math.Max(0, TechDatabase.AgeIndex(t.Age))))
+        {
+            string b = BuildingOf(t.Id);
+            if (!list.Contains(b)) list.Add(b);
+        }
+        foreach (var a in TechDatabase.Ages)
+            if (a.Building != null && !list.Contains(a.Building)) list.Add(a.Building);
+        return list;
+    }
+
+    /// <summary>Techs researched in a building type (file order).</summary>
+    public static List<TechDef> TechsOf(string buildingDefId) => TechDatabase.All.Where(t => BuildingOf(t.Id) == buildingDefId).ToList();
+
+    /// <summary>
+    /// How a cost is paid (0.15): every entry first from the village stockpile, the rest from the hero's
+    /// inventory (Nahrung only from the stockpile). Null if stockpile and inventory together are short.
+    /// </summary>
+    public static List<(string Item, int FromStock, int FromHero)> PaymentPlan(IEnumerable<BuildCost> cost, Func<string, int> stock, Func<string, int> hero)
+    {
+        var plan = new List<(string, int, int)>();
+        foreach (var c in cost ?? Enumerable.Empty<BuildCost>())
+        {
+            int s = Math.Max(0, stock?.Invoke(c.Item) ?? 0);
+            int h = c.Item == VillageRules.Food ? 0 : Math.Max(0, hero?.Invoke(c.Item) ?? 0);
+            int fromStock = Math.Min(s, c.Amount), fromHero = c.Amount - fromStock;
+            if (fromHero > h) return null;
+            plan.Add((c.Item, fromStock, fromHero));
+        }
+        return plan;
+    }
+
+    /// <summary>"Dem Dorf fehlen: 20 Holz" when stockpile and hero inventory together cannot pay, else null.</summary>
+    public static string MissingCost(IEnumerable<BuildCost> cost, Func<string, int> stock, Func<string, int> hero)
+    {
+        var missing = new List<string>();
+        foreach (var c in cost ?? Enumerable.Empty<BuildCost>())
+        {
+            int have = Math.Max(0, stock?.Invoke(c.Item) ?? 0) + (c.Item == VillageRules.Food ? 0 : Math.Max(0, hero?.Invoke(c.Item) ?? 0));
+            if (have < c.Amount) missing.Add($"{c.Amount - have} {VillageRules.NameOf(c.Item)}");
+        }
+        return missing.Count > 0 ? "Dem Dorf fehlen: " + string.Join(", ", missing) : null;
+    }
+
+    /// <summary>One cost line with where it comes from: "100 Holz – Lager 80 + Held 20", "50 Nahrung – Lager 50", "… (fehlen 10)".</summary>
+    public static string CostLine(BuildCost c, int stock, int hero)
+    {
+        if (c == null) return "";
+        if (c.Item == VillageRules.Food) hero = 0;
+        stock = Math.Max(0, stock);
+        hero = Math.Max(0, hero);
+        int fromStock = Math.Min(stock, c.Amount), fromHero = Math.Min(hero, c.Amount - fromStock);
+        int missing = c.Amount - fromStock - fromHero;
+        string from = fromHero > 0 ? $"Lager {fromStock} + Held {fromHero}" : $"Lager {fromStock}";
+        return $"{c.Amount} {VillageRules.NameOf(c.Item)} – {from}" + (missing > 0 ? $" (fehlen {missing})" : "");
+    }
+
+    /// <summary>
+    /// Before/after of a storage tech (0.15 tooltip): capacity per item and of Nahrung with the team's
+    /// current bonus and with this tech's bonus added. <paramref name="itemBase"/>/<paramref name="foodBase"/>
+    /// are the building capacities without research (StorageRules.Capacity); int.MaxValue = no limit.
+    /// </summary>
+    public static string StorageBeforeAfter(int itemBase, int foodBase, double currentPercent, double addPercent)
+    {
+        string Line(string what, int baseCap)
+        {
+            if (baseCap == int.MaxValue) return $"{what}: kein Limit";
+            int now = ScaledCapacity(baseCap, currentPercent), then = ScaledCapacity(baseCap, currentPercent + addPercent);
+            return $"{what}: {now} → {then}";
+        }
+        return "Lagerkapazität aller Lager (Dorfzentrum und jedes Lager):\n" + Line("je Rohstoff", itemBase) + "\n" + Line("Nahrung", foodBase);
+    }
+
+    /// <summary>Building capacity scaled by a "storage.capacity" percent (the authority's storage limits use the same rounding).</summary>
+    public static int ScaledCapacity(int baseCap, double percent) =>
+        baseCap == int.MaxValue ? int.MaxValue : (int)Math.Min(int.MaxValue - 1, Math.Round(baseCap * Factor(percent)));
+
+    /// <summary>
+    /// Storage capacity of a team per stockpile key as the authority enforces it (0.15 fix: the displays
+    /// showed only the building capacity, so a "storage.capacity" bonus looked like more contents than room):
+    /// StorageRules.Capacity scaled by the team's research bonus.
+    /// </summary>
+    public static int StorageCapacity(IEnumerable<Building> buildings, TechStore tech, int team, string key) =>
+        ScaledCapacity(StorageRules.Capacity(buildings, team, key), tech?.Modifier(team, KeyStorage) ?? 0);
 
     /// <summary>Buildings whose "age" is exactly this age (the research window lists what an age unlocks).</summary>
     public static List<BuildingDef> BuildingsOfAge(AgeDef age) =>

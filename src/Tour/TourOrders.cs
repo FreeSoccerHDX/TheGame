@@ -251,7 +251,7 @@ public partial class Main
             string hover = $"{p.HoverTitle} | {p.HoverDetail}";
             p.AimOverride = null;
             bool hoverOk = p.HoverDetail.Contains("mitarbeiten");
-            p.StartUsing(field2);
+            StartUsingToWork(field2); // 0.15: the window opens, "Mitarbeiten" there
             bool started = await WaitFor(() => p.IsHeroWorking && p.HeroWorkId == field2.Id, 10);
             bool busy = await WaitFor(() => p.HeroWorkBusy && p.HeroWorkSwings > 0, 5);
             bool authoritySees = _authority.HeroWorkOf(NetConst.HostNetId) == field2.Id;
@@ -373,7 +373,7 @@ public partial class Main
                 hero = $"no field at {fs}";
                 return;
             }
-            p.StartUsing(field);
+            StartUsingToWork(field); // 0.15: the window opens, "Mitarbeiten" there
             bool works = await WaitFor(() => !InGame || (p.IsHeroWorking && p.HeroWorkId == field.Id), 15);
             bool busy = await WaitFor(() => !InGame || (p.HeroWorkBusy && p.HeroWorkSwings > 0), 6);
             bool sowed = await WaitFor(() => !InGame || _session.Buildings.Get(field.Id)?.Food?.Sown > 0, FoodRules.SowSeconds + 6);

@@ -186,6 +186,7 @@ public partial class NetClient : Node, IPlayerDirectory
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("net.client"); // 0.15 profiler
         switch (State)
         {
             case Phase.Resolving:
@@ -298,11 +299,13 @@ public partial class NetClient : Node, IPlayerDirectory
 
     void OnPacket(long id, byte[] packet)
     {
+        using var prof = Profiler.Scope("net.apply"); // 0.15 profiler: decode and apply
         if (!NetCodec.TryDecode(packet, out var msg, out string error))
         {
             GD.PushWarning($"[net] unreadable packet ({packet.Length} bytes): {error}");
             return;
         }
+        if (Profiler.Enabled) Profiler.ClientReceived(packet.Length, msg is EventMsg, msg is MovesMsg);
         if (State == Phase.Handshake)
         {
             switch (msg)
@@ -358,6 +361,7 @@ public partial class NetClient : Node, IPlayerDirectory
                 break;
             case PongMsg p:
                 _rtt = (int)Math.Max(0, (long)Time.GetTicksMsec() - p.Stamp);
+                Profiler.ClientRttMs = _rtt; // 0.15 tick overlay of a client
                 if (p.Pings != null)
                 {
                     foreach (var ping in p.Pings) _pings[ping.NetId] = ping.Ms;

@@ -3,13 +3,13 @@ using ModularSandbox.Game;
 
 namespace ModularSandbox.World;
 
-// 3D model of the mine (0.13, src/Game/Mine.cs): a faceted rock mound over the 3×3 footprint with a
-// timber-framed tunnel portal at the front (−Z), rails leading out, a mine cart with stones, a small
+// 3D model of the mine (0.13, src/Game/Mine.cs; 0.15: 4×4): a rock hill over the footprint with a
+// timber-framed tunnel driven into it at the front (−Z), rails leading out, a mine cart with stones, a small
 // stone heap and a lantern. Same conventions as BuildingModels: origin at the footprint centre on the
 // ground, front towards −Z. Hooked into BuildingModels.Create. Workers walk to MineRules.Portal.
 public static class MineModels
 {
-    static StandardMaterial3D _rock, _rockDark, _rockLight, _wood, _woodDark, _iron, _dark, _lamp, _stone;
+    static StandardMaterial3D _moss, _floor, _rock, _rockDark, _rockLight, _wood, _woodDark, _iron, _dark, _lamp, _stone;
 
     static StandardMaterial3D Mat(ref StandardMaterial3D slot, Color c, float rough = 0.9f, float metal = 0f) =>
         slot ??= new StandardMaterial3D { AlbedoColor = c, Roughness = rough, Metallic = metal };
@@ -57,35 +57,60 @@ public static class MineModels
 
     static Node3D Mine()
     {
+        // 0.15: a 4×4 hill of rock with the tunnel driven into it (the old model was a door frame before a few
+        // boulders). The rock mass rises to about 3.6 m at the back and wraps the portal; the tunnel is an open,
+        // black-lined gallery 1 m deep with a second timber set inside, so it reads as going into the mountain.
         var root = new Node3D();
-        // The rock mound: big boulders at the back, smaller ones framing the portal.
-        Boulder(root, 1.45f, new Vector3(1.15f, 1.0f, 0.95f), Rock, new Vector3(0f, 0.95f, 0.55f), 10);
-        Boulder(root, 1.0f, new Vector3(1.1f, 1.05f, 1.0f), RockDark, new Vector3(-0.95f, 0.75f, 0.2f), 35);
-        Boulder(root, 1.0f, new Vector3(1.0f, 1.1f, 1.1f), RockDark, new Vector3(0.95f, 0.8f, 0.25f), -20);
-        Boulder(root, 0.9f, new Vector3(1.0f, 0.8f, 1.0f), RockLight, new Vector3(0.3f, 2.0f, 0.75f), 60);
-        Boulder(root, 0.55f, new Vector3(1.0f, 0.9f, 1.0f), Rock, new Vector3(-1.15f, 0.35f, -0.65f), 15);
-        Boulder(root, 0.5f, new Vector3(1.0f, 0.85f, 1.0f), RockLight, new Vector3(1.2f, 0.32f, -0.6f), -40);
-        // The portal: a dark tunnel mouth in a timber frame.
-        Box(root, new Vector3(1.0f, 1.5f, 0.3f), Dark, new Vector3(0f, 0.75f, -0.86f));
-        foreach (float x in new[] { -0.6f, 0.6f })
+        // The hill: a wide core and boulders piled on it (they reach a little below the ground for slopes).
+        Boulder(root, 2.0f, new Vector3(1.0f, 0.95f, 0.75f), RockDark, new Vector3(0f, 0.7f, 1.0f), 10);
+        Boulder(root, 1.05f, new Vector3(1.0f, 1.0f, 1.0f), Rock, new Vector3(-0.75f, 2.25f, 0.85f), 30);
+        Boulder(root, 0.95f, new Vector3(1.0f, 0.95f, 1.0f), RockLight, new Vector3(0.75f, 2.45f, 1.0f), -25);
+        Boulder(root, 0.65f, Vector3.One, Rock, new Vector3(0.05f, 3.05f, 1.05f), 60);
+        Boulder(root, 0.95f, new Vector3(1.0f, 1.15f, 1.05f), Rock, new Vector3(-1.45f, 0.8f, -0.25f), 15);
+        Boulder(root, 0.95f, new Vector3(1.0f, 1.1f, 1.0f), RockDark, new Vector3(1.45f, 0.85f, -0.2f), -35);
+        Boulder(root, 0.55f, new Vector3(1.0f, 0.8f, 1.0f), RockLight, new Vector3(-1.55f, 0.3f, -1.35f), 40);
+        Boulder(root, 0.5f, new Vector3(1.0f, 0.8f, 1.0f), Rock, new Vector3(1.6f, 0.28f, -1.3f), -10);
+        Boulder(root, 0.7f, new Vector3(1.0f, 0.9f, 1.0f), RockDark, new Vector3(-1.5f, 1.6f, 0.6f), 5);
+        Boulder(root, 0.7f, new Vector3(1.0f, 0.9f, 1.0f), Rock, new Vector3(1.5f, 1.7f, 0.55f), 50);
+        // Rock face around the portal: blocks left, right and over the lintel.
+        Box(root, new Vector3(0.75f, 1.95f, 0.7f), RockDark, new Vector3(-1.0f, 0.95f, -1.3f), new Vector3(0, 6, -3));
+        Box(root, new Vector3(0.75f, 2.05f, 0.7f), Rock, new Vector3(1.0f, 1.0f, -1.28f), new Vector3(0, -5, 4));
+        Box(root, new Vector3(2.3f, 0.75f, 0.85f), Rock, new Vector3(0f, 2.25f, -1.15f), new Vector3(8, 0, 3));
+        Boulder(root, 0.55f, new Vector3(1.4f, 0.7f, 1.0f), RockLight, new Vector3(-0.35f, 2.65f, -0.95f), 20);
+        // A little green on top: the mine is dug into a hill.
+        var moss = Mat(ref _moss, new Color(0.30f, 0.42f, 0.20f), 1f);
+        Boulder(root, 0.35f, new Vector3(1.3f, 0.5f, 1.0f), moss, new Vector3(-0.5f, 3.05f, 0.9f), 0);
+        Boulder(root, 0.3f, new Vector3(1.2f, 0.5f, 1.1f), moss, new Vector3(0.65f, 3.2f, 1.25f), 40);
+        Boulder(root, 0.25f, new Vector3(1.2f, 0.5f, 1.0f), moss, new Vector3(1.55f, 2.2f, 0.4f), 10);
+        // The gallery: black walls, ceiling and end, open at the front.
+        const float tw = 1.12f, th = 1.55f, front = -1.6f, back = -0.55f;
+        float depth = back - front, mid = (back + front) / 2;
+        Box(root, new Vector3(tw, th, 0.08f), Dark, new Vector3(0f, th / 2, back));
+        foreach (float x in new[] { -tw / 2, tw / 2 })
+            Box(root, new Vector3(0.08f, th, depth), Dark, new Vector3(x, th / 2, mid));
+        Box(root, new Vector3(tw, 0.08f, depth), Dark, new Vector3(0f, th, mid));
+        Box(root, new Vector3(tw, 0.03f, depth), Mat(ref _floor, new Color(0.12f, 0.10f, 0.08f), 1f), new Vector3(0f, 0.015f, mid));
+        // Timber sets: the portal frame and one inside the tunnel.
+        foreach (var (z, mat, scale) in new[] { (front - 0.06f, Wood, 1f), (-1.05f, WoodDark, 0.92f) })
         {
-            Box(root, new Vector3(0.2f, 1.7f, 0.2f), Wood, new Vector3(x, 0.85f, -0.98f), new Vector3(0, 0, x < 0 ? 3 : -3));
-            Box(root, new Vector3(0.24f, 0.12f, 0.24f), WoodDark, new Vector3(x, 0.06f, -0.98f));
+            foreach (float x in new[] { -0.6f, 0.6f })
+                Box(root, new Vector3(0.2f * scale, 1.72f * scale, 0.2f), mat, new Vector3(x * scale, 0.86f * scale, z), new Vector3(0, 0, x < 0 ? 3 : -3));
+            Box(root, new Vector3(1.55f * scale, 0.22f, 0.26f), mat, new Vector3(0f, 1.74f * scale, z));
         }
-        Box(root, new Vector3(1.55f, 0.22f, 0.26f), Wood, new Vector3(0f, 1.74f, -0.98f));
-        Box(root, new Vector3(1.2f, 0.1f, 0.12f), WoodDark, new Vector3(0f, 1.92f, -1.0f)); // sign board
-        Box(root, new Vector3(0.18f, 0.16f, 0.2f), WoodDark, new Vector3(-0.42f, 1.6f, -0.98f), new Vector3(0, 0, 40)); // bracing
-        Box(root, new Vector3(0.18f, 0.16f, 0.2f), WoodDark, new Vector3(0.42f, 1.6f, -0.98f), new Vector3(0, 0, -40));
-        // Crossed picks on the sign.
-        Box(root, new Vector3(0.5f, 0.04f, 0.03f), Iron, new Vector3(0f, 1.93f, -1.07f), new Vector3(0, 0, 30));
-        Box(root, new Vector3(0.5f, 0.04f, 0.03f), Iron, new Vector3(0f, 1.93f, -1.07f), new Vector3(0, 0, -30));
-        // Rails and sleepers out of the tunnel.
+        foreach (float x in new[] { -0.6f, 0.6f })
+            Box(root, new Vector3(0.26f, 0.12f, 0.26f), WoodDark, new Vector3(x, 0.06f, front - 0.06f));
+        Box(root, new Vector3(1.2f, 0.12f, 0.1f), WoodDark, new Vector3(0f, 1.93f, front - 0.1f)); // sign board
+        Box(root, new Vector3(0.18f, 0.16f, 0.2f), WoodDark, new Vector3(-0.42f, 1.6f, front - 0.06f), new Vector3(0, 0, 40)); // bracing
+        Box(root, new Vector3(0.18f, 0.16f, 0.2f), WoodDark, new Vector3(0.42f, 1.6f, front - 0.06f), new Vector3(0, 0, -40));
+        Box(root, new Vector3(0.5f, 0.04f, 0.03f), Iron, new Vector3(0f, 1.94f, front - 0.17f), new Vector3(0, 0, 30)); // crossed picks
+        Box(root, new Vector3(0.5f, 0.04f, 0.03f), Iron, new Vector3(0f, 1.94f, front - 0.17f), new Vector3(0, 0, -30));
+        // Rails from inside the tunnel out to the edge, on sleepers.
         foreach (float x in new[] { -0.22f, 0.22f })
-            Box(root, new Vector3(0.05f, 0.05f, 1.2f), Iron, new Vector3(x, 0.06f, -1.05f));
-        for (int i = 0; i < 4; i++)
-            Box(root, new Vector3(0.65f, 0.04f, 0.12f), WoodDark, new Vector3(0f, 0.03f, -0.55f - i * 0.3f));
-        // The cart with stones on the rails.
-        var cart = new Node3D { Position = new Vector3(0f, 0f, -1.38f) };
+            Box(root, new Vector3(0.05f, 0.05f, 1.45f), Iron, new Vector3(x, 0.06f, -1.27f));
+        for (int i = 0; i < 5; i++)
+            Box(root, new Vector3(0.65f, 0.04f, 0.12f), WoodDark, new Vector3(0f, 0.03f, -0.7f - i * 0.3f));
+        // The cart with stones just outside the portal.
+        var cart = new Node3D { Position = new Vector3(0f, 0f, -1.85f) };
         root.AddChild(cart);
         Box(cart, new Vector3(0.6f, 0.32f, 0.42f), Wood, new Vector3(0f, 0.3f, 0f));
         Box(cart, new Vector3(0.64f, 0.05f, 0.46f), Iron, new Vector3(0f, 0.47f, 0f));
@@ -101,13 +126,15 @@ public static class MineModels
         Boulder(cart, 0.13f, Vector3.One, Stone, new Vector3(-0.12f, 0.5f, 0.02f), 0);
         Boulder(cart, 0.12f, Vector3.One, RockLight, new Vector3(0.12f, 0.52f, -0.05f), 40);
         Boulder(cart, 0.1f, Vector3.One, Stone, new Vector3(0.02f, 0.58f, 0.08f), 80);
-        // A heap of broken stone beside the portal.
-        Boulder(root, 0.2f, Vector3.One, Stone, new Vector3(-0.95f, 0.12f, -1.2f), 0);
-        Boulder(root, 0.17f, Vector3.One, RockLight, new Vector3(-0.75f, 0.1f, -1.32f), 30);
-        Boulder(root, 0.15f, Vector3.One, Stone, new Vector3(-0.88f, 0.28f, -1.25f), 70);
+        // A heap of broken stone and a few props beside the portal.
+        Boulder(root, 0.22f, Vector3.One, Stone, new Vector3(-1.1f, 0.12f, -1.85f), 0);
+        Boulder(root, 0.18f, Vector3.One, RockLight, new Vector3(-0.9f, 0.1f, -1.9f), 30);
+        Boulder(root, 0.16f, Vector3.One, Stone, new Vector3(-1.02f, 0.3f, -1.82f), 70);
+        for (int i = 0; i < 3; i++)
+            Box(root, new Vector3(0.09f, 0.09f, 1.1f), WoodDark, new Vector3(1.05f + i * 0.11f, 0.05f + (i == 1 ? 0.09f : 0f), -1.85f), new Vector3(0, 90, 0));
         // A lantern on the right post.
-        Box(root, new Vector3(0.05f, 0.05f, 0.18f), Iron, new Vector3(0.78f, 1.35f, -1.05f));
-        Box(root, new Vector3(0.12f, 0.16f, 0.12f), Lamp, new Vector3(0.82f, 1.22f, -1.12f));
+        Box(root, new Vector3(0.05f, 0.05f, 0.18f), Iron, new Vector3(0.78f, 1.35f, front - 0.12f));
+        Box(root, new Vector3(0.12f, 0.16f, 0.12f), Lamp, new Vector3(0.82f, 1.22f, front - 0.2f));
         return root;
     }
 }

@@ -9,7 +9,10 @@
 //   requires     tech ids that must be researched first
 //   buildings    building ids the team must own (finished) first
 //   building     where the advance runs (default: "building.town_center")
-//   effects      [{"modifier", "value"}] granted while the team is in this age or later (see techs.json)
+//   effects      [{"modifier", "value"}] granted while the team is in this age or later (see techs.json):
+//                the milestone bonus of reaching the age
+// 0.15: ages are big steps (5 minutes for the first advances, 10 minutes later); costs use raw wood and
+// are paid from the stockpile first, the rest from the inventory of the player who starts the advance.
 // Buildings name their age in buildings.json ("age"); buildings without it belong to the first age.
 {
   "ages": [
@@ -26,8 +29,9 @@
         { "item": "village.food", "amount": 150 },
         { "item": "item.wood", "amount": 60 },
       ],
-      "seconds": 25,
+      "seconds": 300,
       "requires": [ "tech.baskets" ],
+      "effects": [ { "modifier": "worker.trainSpeed", "value": 10 } ],
     },
     {
       "id": "age.craft",
@@ -38,9 +42,10 @@
         { "item": "item.wood", "amount": 200 },
         { "item": "item.stone", "amount": 100 },
       ],
-      "seconds": 60,
+      "seconds": 300,
       "requires": [ "tech.carpentry" ],
       "buildings": [ "building.workbench", "building.school" ],
+      "effects": [ { "modifier": "build.speed", "value": 10 } ],
     },
     {
       "id": "age.industry",
@@ -48,12 +53,13 @@
       "description": "Wasserräder und Generatoren liefern Strom für Maschinen und Lampen.",
       "cost": [
         { "item": "village.food", "amount": 500 },
-        { "item": "item.planks", "amount": 300 },
+        { "item": "item.wood", "amount": 400 },
         { "item": "item.stone", "amount": 200 },
       ],
-      "seconds": 90,
+      "seconds": 600,
       "requires": [ "tech.metallurgy" ],
-      "buildings": [ "building.furnace" ],
+      "buildings": [ "building.furnace", "building.laboratory" ],
+      "effects": [ { "modifier": "production.speed", "value": 15 } ],
     },
   ],
 }

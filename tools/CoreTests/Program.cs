@@ -53,10 +53,12 @@ public static class Program
         UnitSimTests.Register(Add); // 0.12: many units
         VillageTests.Register(Add); // 0.11
         TechTests.Register(Add); // 0.12: research and ages
+        ResearchTests.Register(Add); // 0.15: research buildings, costs from the hero, storage fix, effect hooks
         JobTests.Register(Add); // 0.12: job board
         FoodTests.Register(Add); // 0.12: food chain and forestry
         ConstructionTests.Register(Add); // 0.13: construction flow
         ToolTests.Register(Add); // 0.13: tool durability, worker tool slots
+        ToolMakingTests.Register(Add); // 0.15: workers make their own tools, rake slot
         MineTests.Register(Add); // 0.13: mine
         TownCentreTests.Register(Add); // 0.13: water stock, well, drinking, withdraw
         CombatTests.Register(Add); // 0.14: enemies and combat
@@ -69,6 +71,12 @@ public static class Program
         WorldNamesTests.Register(Add); // 0.13: world list in the main menu (rename, delete guard)
         HerdTests.Register(Add); // 0.14: animal husbandry
         RampTests.Register(Add); // 0.14: ramps (terrain edits)
+        WorkerFoodTests.Register(Add); // 0.15: food as items, worker hunger
+        ControlTests.Register(Add); // 0.15: controls, compass, placement look, age display
+        UpgradeTests.Register(Add); // 0.15: building upgrades, sawmill, entrances
+        BuildingUiTests.Register(Add); // 0.15: building windows, player and village buildings, mill recipe
+        ProfilerTests.Register(Add); // 0.15: in-game profiler statistics
+        JobLogicTests.Register(Add); // 0.15: demand-driven gathering, store-blocked workers, stockpile caps
 
         int passed = 0, failed = 0;
         foreach (var (name, body) in Tests)

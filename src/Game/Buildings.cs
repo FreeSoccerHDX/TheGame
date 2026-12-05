@@ -250,6 +250,12 @@ public sealed class Building
     /// <summary>0.14: archers in a watchtower (set by the authority, shown on the tower).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public int Garrison { get; set; }
+    /// <summary>0.15: upgrade steps done (0 = level 1, also older saves); see UpgradeRules (src/Game/Upgrades.cs).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int Tier { get; set; }
+    /// <summary>0.15: seconds of work done on the running upgrade to the next level; null = no upgrade running.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public float? Upgrade { get; set; }
 
     /// <summary>Footprint of this building (needs its definition; unknown definition = 1×1).</summary>
     public Footprint GetFootprint(BuildingDef def = null)
@@ -277,6 +283,8 @@ public sealed class Building
         Food = Food?.Clone(),
         Damage = Damage, // 0.14
         Garrison = Garrison,
+        Tier = Tier, // 0.15
+        Upgrade = Upgrade,
     };
 }
 
@@ -531,5 +539,5 @@ public static class BuildRules
 
     /// <summary>Inventory plus stockpile count of an item (0.11: costs are paid from the stockpile first).</summary>
     public static int Have(string item, Inventory inv, IReadOnlyDictionary<string, int> stock = null) =>
-        (inv?.Count(item) ?? 0) + (stock != null && stock.TryGetValue(item, out int n) ? n : 0);
+        (inv?.Count(item) ?? 0) + VillageRules.CountIn(stock, item); // 0.15: Nahrung = the points of the food items
 }

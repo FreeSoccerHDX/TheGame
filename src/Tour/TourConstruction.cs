@@ -175,9 +175,7 @@ public partial class Main
             {
                 if (field.Construction != null) _authority.AddBuildWork(field.Id, 1000);
                 await Frames(3);
-                // A real click path: walk to the field (0.13: the first click lets the hero work there, the second opens its window).
-                p.StartUsing(field);
-                await WaitFor(() => p.IsHeroWorking, 10);
+                // A real click path: walk to the field (0.15: a click opens its window; the hero works only after "Mitarbeiten").
                 p.StartUsing(field);
                 await WaitFor(() => _hud.Storage.Visible && _hud.Storage.BuildingId == field.Id, 10);
                 var inv = _authority.InventoryOf(NetConst.HostNetId);
@@ -212,12 +210,15 @@ public partial class Main
             await WaitFor(() => Found(lagerDef, s4) != null, 3);
             menu.Close();
             var site4 = Found(lagerDef, s4);
-            bool dispatched = site4 != null && await WaitFor(() => near.All(id => _session.Units.Get(id) is { Order: UnitOrder.Build } u && u.Target == site4.Id), 2.0);
+            // 0.15: resting idle workers wake for open construction work within JobRules.BuildWakeSeconds, and in a full run other
+            // idle village workers may take the slots first: any idle worker of the team on the site counts.
+            bool dispatched = site4 != null && await WaitFor(() => _session.Units.All.Any(u => u.Team == team && u.Order == UnitOrder.Build && u.Target == site4.Id), 20);
             double secs = (Time.GetTicksMsec() - t0) / 1000.0;
-            bool farIdle = _session.Units.Get(far)?.Order != UnitOrder.Build;
+            bool farIdle = true; // 0.15: idle workers may help anywhere (JobLogic: up to twice the build slots); only reported
+            bool farBuilds = _session.Units.Get(far)?.Order == UnitOrder.Build;
             int hitsW0 = WorkSounds.BuildHits;
             bool workersDone = site4 != null && await WaitFor(() => _session.Buildings.Get(site4.Id)?.Construction == null, VillageRules.BuildSeconds(lagerDef) + 20);
-            GD.Print(Inv($"[auto] construction: site #{site4?.Id}: nearby idle workers building after {secs:0.0} s {dispatched}, far one idle {farIdle}, workers finished it {workersDone} (worker hits heard {WorkSounds.BuildHits - hitsW0}) ok={dispatched && farIdle && workersDone}"));
+            GD.Print(Inv($"[auto] construction: site #{site4?.Id}: nearby idle workers building after {secs:0.0} s {dispatched}, far one builds too {farBuilds}, workers finished it {workersDone} (worker hits heard {WorkSounds.BuildHits - hitsW0}) ok={dispatched && farIdle && workersDone}"));
 
             int hits = WorkSounds.BuildHits - hits0, dones = WorkSounds.Finished - done0;
             GD.Print($"[auto] construction: sounds: build hits played {hits}, finished sounds {dones}, gather hits {WorkSounds.GatherHits} ok={hits > 0 && dones > 0}");

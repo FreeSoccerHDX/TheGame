@@ -7,12 +7,12 @@ using ModularSandbox.World;
 
 namespace ModularSandbox;
 
-// 0.13: the hero works at a production building himself (HeroWorkRules). A click on a field, mill, fisher,
-// hunter, gatherer or well walks there (PlayerGathering.StartUsing); arriving starts the work: the figure
-// works there (PlayerHeroWork.cs) and Main sends a HeroWorkCommand; the authority counts him like one more
-// worker while he stays close (GameAuthority.HeroWork.cs). A second click on the same building opens its
-// store (look and take out). Walking away ends it (stop command). Every player's work is followed through
-// HeroWorkEvents (logs, tests).
+// 0.13: the hero works at a production building himself (HeroWorkRules). 0.15: a click on a field, mill, fisher,
+// hunter, gatherer, forester, well or mine walks there (PlayerGathering.StartUsing) and opens the building's window
+// (StorageWindow with the WorkplaceSection: storage, workers, recipe); its button "Mitarbeiten" starts the work:
+// the figure works there (PlayerHeroWork.cs) and Main sends a HeroWorkCommand; the authority counts him like one
+// more worker while he stays close (GameAuthority.HeroWork.cs). Walking away or "Mitarbeit beenden" ends it
+// (stop command). Every player's work is followed through HeroWorkEvents (logs, tests).
 public partial class Main
 {
     IGameActions _heroWorkActions;
@@ -23,23 +23,70 @@ public partial class Main
     /// <summary>Who works where (tests, logs): net id → (building, busy).</summary>
     public IReadOnlyDictionary<int, (long Building, bool Busy)> HeroWorkers => _heroWorkers;
 
-    /// <summary>VillageBuildingUsed: the hero reached a building he can work at; true = handled.</summary>
+    /// <summary>
+    /// VillageBuildingUsed: the hero reached a village work building (field, mill, mine …); true = handled.
+    /// 0.15: a click opens its window (storage, workers, recipe; StorageWindow + WorkplaceSection) – the hero
+    /// works there only after "Mitarbeiten" in that window.
+    /// </summary>
     bool HeroWorkUsed(Building building, BuildingDef def)
     {
         if (!HeroWorkRules.CanWork(def) || building.Construction != null) return false;
-        var p = _world?.Player;
-        if (p == null || _session?.Actions == null) return false;
-        if (p.HeroWorkId == building.Id)
-        {
-            // Second click: the store of the building (look and take out only).
-            if (def.StorageSlots <= 0) return true;
-            if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
-            StationWindow.Find(_hud)?.Close();
-            _hud.Storage.Open(building.Id);
-            return true;
-        }
-        StartHeroWork(building);
+        if (_world?.Player == null || _session?.Actions == null) return true;
+        OpenWorkBuilding(building.Id);
         return true;
+    }
+
+    /// <summary>0.15: the window of a work building with the inventory (like a chest's).</summary>
+    void OpenWorkBuilding(long buildingId)
+    {
+        HookWorkplaceWindow();
+        if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+        StationWindow.Find(_hud)?.Close();
+        VillageWindow.Find(_hud)?.Close();
+        _hud.Storage.Open(buildingId);
+        if (_pressWorkOn == buildingId) // tests: "click" Mitarbeiten in the window
+        {
+            _pressWorkOn = 0;
+            _hud.Storage.Workplace.PressWork();
+        }
+    }
+
+    long _pressWorkOn;
+    bool _workplaceHooked;
+
+    /// <summary>Tests: walk to the building like a click (the window opens) and press "Mitarbeiten" there.</summary>
+    public void StartUsingToWork(Building building)
+    {
+        if (building == null || _world?.Player == null) return;
+        _pressWorkOn = building.Id;
+        _world.Player.StartUsing(building);
+    }
+
+    /// <summary>0.15: "Mitarbeiten" / "Mitarbeit beenden" in the building window.</summary>
+    void HookWorkplaceWindow()
+    {
+        if (_workplaceHooked || _hud?.Storage == null) return;
+        _workplaceHooked = true;
+        var w = _hud.Storage.Workplace;
+        w.HeroWorkId = () => _world?.Player?.HeroWorkId ?? 0;
+        w.WorkToggled += (id, start) =>
+        {
+            var p = _world?.Player;
+            if (p == null || _session?.Actions == null || _state != State.Playing) return;
+            if (!start)
+            {
+                if (p.HeroWorkId == id) p.EndHeroWork(); // sends the stop (OnHeroWorkEnded)
+                return;
+            }
+            var b = _session.Buildings.Get(id);
+            if (b == null || b.Construction != null) return;
+            if (!HeroWorkRules.InReach(b.GetFootprint(), p.WorldX, p.WorldZ, 0.3))
+            {
+                _hud.Feed.Message(GameAuthority.TextTooFar);
+                return;
+            }
+            StartHeroWork(b);
+        };
     }
 
     /// <summary>Starts the hero's work at a building next to him (tests call it directly).</summary>
@@ -66,6 +113,7 @@ public partial class Main
             if (actions != null) actions.EventReceived += OnHeroWorkEvent;
         }
         if (_world?.Buildings != null) _world.Buildings.HeroWorkers = _heroWorkers; // the bar above the building (BuildingViewHeroBars.cs)
+        HookWorkplaceWindow(); // 0.15
         var p = _world?.Player;
         if (ReferenceEquals(p, _heroWorkFigure)) return;
         if (_heroWorkFigure != null && IsInstanceValid(_heroWorkFigure)) _heroWorkFigure.HeroWorkEnded -= OnHeroWorkEnded;

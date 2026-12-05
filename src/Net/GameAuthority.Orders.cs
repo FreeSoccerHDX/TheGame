@@ -33,7 +33,7 @@ public sealed partial class GameAuthority
                 hired.Add(u);
                 continue;
             }
-            if (taken >= def.WorkerSlots) continue;
+            if (taken >= UpgradeRules.WorkerSlots(b, def)) continue; // 0.15: upgraded buildings employ more
             Reset(u, UnitOrder.Work);
             u.Target = b.Id;
             Employ(u, b.Id);

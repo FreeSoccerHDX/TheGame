@@ -43,6 +43,12 @@ public sealed class ItemDef
     public float AttackSeconds { get; set; }
     /// <summary>0.14 combat: reach of a hit in metres beyond the figure (0 = CombatRules.DefaultReach).</summary>
     public float Reach { get; set; }
+    /// <summary>0.15 toolmaking: what a worker takes from the village stockpile to make this tool (null = workers never make it).</summary>
+    public List<BuildCost> WorkerCost { get; set; }
+    /// <summary>0.15: building where a worker makes this tool (null = on the spot at the stockpile).</summary>
+    public string WorkerStation { get; set; }
+    /// <summary>0.15: seconds a worker needs to make this tool (0 = ToolMakingRules.DefaultSeconds).</summary>
+    public float WorkerSeconds { get; set; }
 
     /// <summary>0.13: the item wears out (tools with a durability).</summary>
     [JsonIgnore] public bool Wears => Durability > 0;

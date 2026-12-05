@@ -76,7 +76,7 @@ public partial class Main
             window = _hud.GetNodeOrNull<MachineWindow>("Machine");
             inv.Add("item.wood", 2);
             window?.PutFromInventory(SlotOf("item.wood"));
-            await WaitUntil(() => (saw.Machine?.Output?.Sum(s => s.Count) ?? 0) >= 6, 8);
+            await WaitUntil(() => (saw.Machine?.Output?.Sum(s => s.Count) ?? 0) >= 6, 16); // 0.15: 10 s per log
             int planksBefore = inv.Count("item.planks");
             window?.Take(MachineSlots.Output, 0);
             await Frames(3);
@@ -163,7 +163,7 @@ public partial class Main
             int woodSlot = Enumerable.Range(0, inv.SlotCount).First(i => inv[i].Item == "item.wood");
             _session.Actions.Send(new MachineTransferCommand(saw.Id, (int)MachineSlots.Input, true, woodSlot, -1, 0));
             int Out() => _session.Buildings.Get(saw.Id)?.Machine?.Output?.Where(s => s.Item == "item.planks").Sum(s => s.Count) ?? 0;
-            await WaitFor(() => !InGame || Out() >= 6, 12);
+            await WaitFor(() => !InGame || Out() >= 6, 22); // 0.15: 10 s per log
             int produced = Out();
             int before = inv.Count("item.planks");
             var outSlot = _session.Buildings.Get(saw.Id)?.Machine?.Output?.FirstOrDefault(s => s.Item == "item.planks");

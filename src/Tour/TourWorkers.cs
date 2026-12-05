@@ -309,5 +309,8 @@ public partial class Main
         }
         bool depleted = _session.Changes.IsDepleted(tree.Id);
         GD.Print(Inv($"[mp] workers: spawned={string.Join(",", mine.Select(u => "#" + u.Id))} tree={tree.Id} moved={moved} worked={worked} carried={carried} depleted={depleted} after {(Time.GetTicksMsec() - t0) / 1000.0:0.0} s ok={moved && carried && depleted}"));
+        // 0.15: workers chop at a quarter of the speed, so the order would run on through the trees around the town centre
+        // during the later steps (and fell the forestry step's planted trees): the order ends here.
+        if (InGame) _session.Actions.Send(new UnitOrderCommand(mine.Select(u => u.Id).ToList(), UnitOrder.Idle, p.WorldX, p.WorldZ));
     }
 }

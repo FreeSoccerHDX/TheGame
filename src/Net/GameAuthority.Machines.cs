@@ -158,7 +158,7 @@ public sealed partial class GameAuthority
             {
                 m.Working = true;
                 m.Status = power < 1f ? MachineRules.StatusNoPower : MachineRules.StatusWorking;
-                m.Progress += dt * power;
+                m.Progress += dt * power * ProductionFactor(b); // 0.15: "production.speed"
                 if (MachineRules.NeedsFuel(def)) m.FuelLeft = Math.Max(0, m.FuelLeft - dt);
                 changed = true; // progress bar
                 if (m.Progress >= m.ProgressMax - 1e-6)

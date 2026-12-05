@@ -241,6 +241,7 @@ public partial class AudioManager : Node
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("audio"); // 0.15 profiler
         UpdateFade((float)delta);
         FollowCamera();
     }

@@ -81,6 +81,7 @@ public sealed partial class GameAuthority
             {
                 var bdef = BuildingDatabase.Get(b.Def);
                 if (b.GetFootprint(bdef).Overlaps(f) && LevelRules.Conflicts(def, level, bdef, b.Level) && !DefenseRules.Replaces(def, bdef)) return BuildRules.TextNoRoom; // 0.14: a gate replaces wall segments
+                if (!DefenseRules.Replaces(def, bdef) && EntranceRules.Problem(def, f, rotation, level, b, bdef) is { } entrance) return entrance; // 0.15: entrances stay free (Entrances.cs)
             }
         }
 

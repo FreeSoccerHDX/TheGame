@@ -10,32 +10,40 @@ using ModularSandbox.World;
 namespace ModularSandbox.UI;
 
 /// <summary>
-/// Research window (0.12, roadmap stage 37), opened only with the "Forschung" button of the town centre
-/// window (0.13: no key any more). One row per age (TechDatabase.Ages): on the left the age with its state and,
-/// for the next age, cost, time, requirements and "Aufsteigen"; on the right the techs of that age as
-/// cards (area, effects, cost, time, research building, state: gesperrt / verfügbar / in Forschung /
-/// erforscht) with "Erforschen" or "Abbrechen". Below: the research queue with progress. Shows
-/// session.Tech, session.Village and session.Buildings, so everybody sees the same; sends
-/// ResearchCommand / CancelResearchCommand. Created by Main.BindTech as child "Research" of the HUD.
+/// Research window (0.12, roadmap stage 37; 0.15: one window per research building). Every research
+/// building has its own page and queue: the town centre ("Forschung" button of its window: ages,
+/// administration, storage), the school, the barracks and the laboratory (a click on the building opens
+/// its page). Tabs at the top switch between the pages. A page shows one band per age: on the town
+/// centre's page the age card (state, cost, time, requirements, "Aufsteigen"), then the techs of this
+/// building in that age as cards (area, effects, cost split into stockpile and hero inventory, time,
+/// state with "Erforschen" or "Abbrechen"; the tooltip shows the effect before and after). Below: the
+/// queue of this building type with progress. Shows session.Tech, session.Village, session.Buildings and
+/// the local inventory, so everybody sees the same; sends ResearchCommand / CancelResearchCommand.
+/// Created by Main.BindTech as child "Research" of the HUD.
 /// </summary>
 public partial class ResearchWindow : Control
 {
-    const float AgeWidth = 230, CardWidth = 214, CardHeight = 178;
+    const float AgeWidth = 230, AgeLabelWidth = 132, CardWidth = 226, CardHeight = 190;
     const int Team = VillageRules.DefaultTeam;
 
     readonly PanelContainer _panel;
-    readonly Label _subtitle;
+    readonly Label _title, _subtitle, _info;
+    readonly HBoxContainer _tabs;
     readonly VBoxContainer _rows;
     readonly HBoxContainer _queue;
-    readonly Label _queueEmpty;
+    readonly Label _queueTitle, _queueEmpty;
     readonly ScrollContainer _scroll;
     readonly Dictionary<string, Button> _buttons = new();
+    readonly Dictionary<string, Button> _tabButtons = new();
     readonly Dictionary<string, ProgressBar> _bars = new();
+    readonly Dictionary<string, Control> _cards = new();
 
     WorldSession _session;
     TechStore _tech;
     VillageStore _village;
     BuildingStore _store;
+    Inventory _inventory;
+    string _building = VillageRules.TownCenter;
     string _shownKey = "";
     bool _dirty = true;
 
@@ -43,6 +51,9 @@ public partial class ResearchWindow : Control
     public Func<bool> CanToggle { get; set; }
     public bool IsOpen => Visible;
     public Rect2 PanelRect => IsOpen ? _panel.GetGlobalRect() : new Rect2();
+
+    /// <summary>Building type whose research page is shown (0.15).</summary>
+    public string Building => _building;
 
     /// <summary>The window under the HUD, or null.</summary>
     public static ResearchWindow Find(Control hud) => hud?.GetNodeOrNull<ResearchWindow>("Research");
@@ -72,12 +83,13 @@ public partial class ResearchWindow : Control
         AddChild(_panel);
         var margin = CraftingStyle.Quiet(UiTheme.Margin(18, 12, 16, 16));
         _panel.AddChild(margin);
-        var col = CraftingStyle.Quiet(UiTheme.VBox(10));
+        var col = CraftingStyle.Quiet(UiTheme.VBox(8));
         margin.AddChild(col);
 
         var header = CraftingStyle.Quiet(UiTheme.HBox(12));
         col.AddChild(header);
-        header.AddChild(CraftingStyle.Text("Forschung", 24, UiTheme.Text, bold: true));
+        _title = CraftingStyle.Text("Forschung", 24, UiTheme.Text, bold: true);
+        header.AddChild(_title);
         _subtitle = CraftingStyle.Text("", 15, UiTheme.AccentHover);
         _subtitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _subtitle.SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -91,6 +103,14 @@ public partial class ResearchWindow : Control
         close.Pressed += Close;
         header.AddChild(close);
 
+        _tabs = CraftingStyle.Quiet(UiTheme.HBox(6));
+        _tabs.Name = "Tabs";
+        col.AddChild(_tabs);
+        _info = CraftingStyle.Text("", 13, UiTheme.TextDim);
+        _info.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _info.CustomMinimumSize = new Vector2(700, 0);
+        col.AddChild(_info);
+
         _scroll = new ScrollContainer { Name = "Scroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Auto };
         _scroll.SizeFlagsVertical = SizeFlags.ExpandFill;
         col.AddChild(_scroll);
@@ -103,9 +123,9 @@ public partial class ResearchWindow : Control
         col.AddChild(qbox);
         var qrow = CraftingStyle.Quiet(UiTheme.HBox(12));
         qbox.AddChild(qrow);
-        var qtitle = CraftingStyle.Text("Warteschlange", 15, UiTheme.AccentHover, bold: true);
-        qtitle.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        qrow.AddChild(qtitle);
+        _queueTitle = CraftingStyle.Text("Warteschlange", 15, UiTheme.AccentHover, bold: true);
+        _queueTitle.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        qrow.AddChild(_queueTitle);
         _queue = CraftingStyle.Quiet(UiTheme.HBox(10));
         _queue.Name = "Queue";
         qrow.AddChild(_queue);
@@ -119,12 +139,13 @@ public partial class ResearchWindow : Control
     public void Bind(WorldSession session)
     {
         if (ReferenceEquals(_session, session) && ReferenceEquals(_tech, session?.Tech) && ReferenceEquals(_village, session?.Village)
-            && ReferenceEquals(_store, session?.Buildings)) return;
+            && ReferenceEquals(_store, session?.Buildings) && ReferenceEquals(_inventory, session?.Inventory)) return;
         Unsubscribe();
         _session = session;
         _tech = session?.Tech;
         _village = session?.Village;
         _store = session?.Buildings;
+        _inventory = session?.Inventory;
         if (IsInsideTree()) Subscribe();
         _dirty = true;
         _shownKey = "";
@@ -137,6 +158,7 @@ public partial class ResearchWindow : Control
         if (_store != null) _store.Changed += OnBuildingChanged;
         if (_store != null) _store.Added += OnBuildingChanged;
         if (_store != null) _store.Removed += OnBuildingChanged;
+        if (_inventory != null) _inventory.Changed += OnInventoryChanged;
     }
 
     void Unsubscribe()
@@ -146,6 +168,7 @@ public partial class ResearchWindow : Control
         if (_store != null) _store.Changed -= OnBuildingChanged;
         if (_store != null) _store.Added -= OnBuildingChanged;
         if (_store != null) _store.Removed -= OnBuildingChanged;
+        if (_inventory != null) _inventory.Changed -= OnInventoryChanged;
     }
 
     public override void _EnterTree() => Subscribe();
@@ -153,6 +176,7 @@ public partial class ResearchWindow : Control
 
     void OnTeamChanged(int team) => _dirty = true;
     void OnBuildingChanged(Building b) => _dirty = true;
+    void OnInventoryChanged() => _dirty = true;
 
     public void Toggle()
     {
@@ -160,16 +184,42 @@ public partial class ResearchWindow : Control
         else Open();
     }
 
-    public void Open()
+    /// <summary>Opens the town centre's page (ages, administration, storage; the town centre window's "Forschung" button).</summary>
+    public void Open() => OpenFor(VillageRules.TownCenter);
+
+    /// <summary>Opens the research page of a building type (0.15: a click on the school, barracks or laboratory).</summary>
+    public void OpenFor(string buildingDef)
     {
         if (_session == null) return;
         bool was = Visible;
+        string target = TechRules.ResearchBuildings().Contains(buildingDef) ? buildingDef : VillageRules.TownCenter;
+        if (!was || target != _building)
+        {
+            _scroll.ScrollVertical = 0; // a new page starts at its first age
+            _scroll.ScrollHorizontal = 0;
+        }
+        _building = target;
         Visible = true;
         _dirty = true;
         _shownKey = "";
         Refresh();
         Place();
         if (!was) AudioManager.Play(Sfx.InventoryOpen);
+    }
+
+    /// <summary>Switches to the page of another research building (tabs).</summary>
+    public void ShowTab(string buildingDef)
+    {
+        if (!TechRules.ResearchBuildings().Contains(buildingDef) || buildingDef == _building) return;
+        _building = buildingDef;
+        _dirty = true;
+        _shownKey = "";
+        if (IsOpen)
+        {
+            Refresh();
+            _scroll.ScrollVertical = 0;
+            _scroll.ScrollHorizontal = 0;
+        }
     }
 
     public void Close()
@@ -190,6 +240,7 @@ public partial class ResearchWindow : Control
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
         if (!Visible) return;
         if (_session == null || _session.Actions == null)
         {
@@ -204,8 +255,8 @@ public partial class ResearchWindow : Control
     void Place()
     {
         var size = GetViewportRect().Size;
-        _scroll.CustomMinimumSize = new Vector2(Math.Min(_rows.GetCombinedMinimumSize().X + 4, size.X - 80),
-            Math.Min(_rows.GetCombinedMinimumSize().Y + 2, Math.Max(200, size.Y - 260)));
+        _scroll.CustomMinimumSize = new Vector2(Math.Min(Math.Max(_rows.GetCombinedMinimumSize().X + 4, 760), size.X - 80),
+            Math.Min(_rows.GetCombinedMinimumSize().Y + 2, Math.Max(200, size.Y - 320)));
         WindowPlacement.CenterAvoiding(_panel, size, new Rect2());
     }
 
@@ -216,6 +267,28 @@ public partial class ResearchWindow : Control
 
     /// <summary>Text of the action button of a tech or age ("" if none).</summary>
     public string ButtonText(string id) => _buttons.TryGetValue(id, out var b) && IsInstanceValid(b) ? b.Text : "";
+
+    /// <summary>Screen rectangle of the tab of a research building (0.15); empty if none.</summary>
+    public Rect2 TabRect(string buildingDef) => IsOpen && _tabButtons.TryGetValue(buildingDef, out var b) && IsInstanceValid(b) ? b.GetGlobalRect() : new Rect2();
+
+    /// <summary>Tooltip of a tech card (0.15: effect before/after) or "" when the card is not shown.</summary>
+    public string CardTooltip(string id) => _cards.TryGetValue(id, out var c) && IsInstanceValid(c) ? c.TooltipText : "";
+
+    /// <summary>Texts of all labels of a tech or age card (0.15 tests: cost lines with stockpile and hero share).</summary>
+    public List<string> CardTexts(string id)
+    {
+        var list = new List<string>();
+        void Walk(Node n)
+        {
+            if (n is Label l) list.Add(l.Text);
+            foreach (var c in n.GetChildren()) Walk(c);
+        }
+        if (_cards.TryGetValue(id, out var card) && IsInstanceValid(card)) Walk(card);
+        return list;
+    }
+
+    /// <summary>Ids of the techs shown on the current page.</summary>
+    public IEnumerable<string> ShownTechs => _cards.Keys.Where(k => TechDatabase.Get(k) != null).ToList();
 
     /// <summary>Scrolls a card into view (tests take screenshots and click it).</summary>
     public void ShowEntry(string id)
@@ -237,15 +310,26 @@ public partial class ResearchWindow : Control
 
     TechTeamData State => _tech?.Of(Team) ?? new TechTeamData();
 
+    int StockOf(string item) => _village?.Count(Team, item) ?? 0;
+    int HeroOf(string item) => item == VillageRules.Food ? 0 : _inventory?.Count(item) ?? 0;
+
     /// <summary>What decides the layout (rebuilt only when it changes, so clicks never hit a freed button).</summary>
     string Key()
     {
         var t = State;
         var stock = _village?.Of(Team);
         string stockKey = stock == null ? "" : string.Join(",", stock.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key}={kv.Value}"));
+        string hero = _inventory == null ? "" : string.Join(",", new[] { "item.wood", "item.stone", "item.planks" }.Select(i => _inventory.Count(i)));
         string buildings = _store == null ? "" : string.Join(",", _store.All.Where(b => b.Construction == null).Select(b => b.Def).Distinct().OrderBy(d => d, StringComparer.Ordinal));
-        return $"{t.Age}|{string.Join(",", t.Researched)}|{string.Join(",", t.Queue.Select(j => $"{j.Id}@{j.BuildingId}"))}|{stockKey}|{buildings}|{_session?.Actions != null}";
+        return $"{_building}|{t.Age}|{string.Join(",", t.Researched)}|{string.Join(",", t.Queue.Select(j => $"{j.Id}@{j.BuildingId}"))}|{stockKey}|{hero}|{buildings}|{_session?.Actions != null}";
     }
+
+    bool HasBuilding(string def) => _store?.All.Any(b => b.Def == def && b.Construction == null && VillageRules.TeamOf(b) == Team) == true;
+
+    /// <summary>Short line about what a research building is for (town centre fixed, others: its description).</summary>
+    static string BuildingInfo(string def) => def == VillageRules.TownCenter
+        ? "Zeitalter, Verwaltung und Lagerkapazität des ganzen Dorfs."
+        : BuildingDatabase.Get(def)?.Description ?? "";
 
     void Refresh()
     {
@@ -259,28 +343,78 @@ public partial class ResearchWindow : Control
         _shownKey = key;
         _buttons.Clear();
         _bars.Clear();
+        _cards.Clear();
         foreach (var c in _rows.GetChildren())
         {
             _rows.RemoveChild(c);
             c.QueueFree();
         }
+        RefreshTabs(t);
+        string name = TechRules.NameOf(_building);
+        _title.Text = $"Forschung – {name}";
         int current = TechRules.AgeIndex(t);
+        var info = BuildingInfo(_building);
+        string lockText = TechRules.BuildingLock(BuildingDatabase.Get(_building), t);
+        if (!HasBuilding(_building))
+            info += lockText != null ? $"  {lockText} – danach kannst du hier forschen." : $"  Baue zuerst ein Gebäude „{name}“, um hier zu forschen.";
+        _info.Text = info;
+        bool town = _building == VillageRules.TownCenter;
         foreach (var a in TechDatabase.Ages)
         {
+            var techs = TechRules.TechsOf(_building).Where(x => Math.Max(0, TechDatabase.AgeIndex(x.Age)) == a.Index).ToList();
+            if (!town && techs.Count == 0) continue;
             // Each age is a band of its own colour (0.12 user feedback: the ages must be easy to tell apart).
             var band = AgeBand(a, current);
             _rows.AddChild(band);
             var row = CraftingStyle.Quiet(UiTheme.HBox(10));
             row.Name = "Age_" + a.Id;
             band.AddChild(row);
-            row.AddChild(AgeCard(a, t, current));
+            row.AddChild(town ? AgeCard(a, t, current) : AgeLabel(a, current));
             var cards = CraftingStyle.Quiet(UiTheme.HBox(8));
             row.AddChild(cards);
-            var techs = TechDatabase.All.Where(x => Math.Max(0, TechDatabase.AgeIndex(x.Age)) == a.Index).ToList();
-            if (techs.Count == 0) cards.AddChild(CraftingStyle.Text("Keine Forschung in diesem Zeitalter.", 13, UiTheme.TextDim));
+            if (techs.Count == 0)
+            {
+                var none = CraftingStyle.Text(town ? "Hier keine Forschung in diesem Zeitalter." : "Keine Forschung in diesem Zeitalter.", 13, UiTheme.TextDim);
+                none.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+                cards.AddChild(none);
+            }
             foreach (var tech in techs) cards.AddChild(TechCard(tech, t));
         }
         RefreshQueue(t);
+    }
+
+    void RefreshTabs(TechTeamData t)
+    {
+        foreach (var c in _tabs.GetChildren())
+        {
+            _tabs.RemoveChild(c);
+            c.QueueFree();
+        }
+        _tabButtons.Clear();
+        foreach (var def in TechRules.ResearchBuildings())
+        {
+            bool built = HasBuilding(def);
+            int available = TechRules.TechsOf(def).Count(x => TechRules.StatusOf(x, t, out _) == TechStatus.Available);
+            int running = t.Queue.Count(j => TechRules.BuildingOf(j.Id) == def);
+            string label = TechRules.NameOf(def) + (running > 0 ? $" ({running} in Arbeit)" : available > 0 && built ? $" · {available} neu" : "");
+            var b = CraftingStyle.SmallButton(label, 0, 30, 14);
+            b.Name = "Tab_" + def;
+            b.FocusMode = FocusModeEnum.None;
+            bool selected = def == _building;
+            var c = selected ? UiTheme.Accent.Darkened(0.15f) : new Color(0.10f, 0.16f, 0.20f, 0.95f);
+            b.AddThemeStyleboxOverride("normal", UiTheme.Box(c, 6, selected ? UiTheme.AccentHover : new Color(1, 1, 1, 0.08f), selected ? 2 : 1, 12, 3));
+            b.AddThemeStyleboxOverride("hover", UiTheme.Box(c.Lightened(0.1f), 6, UiTheme.AccentHover, selected ? 2 : 1, 12, 3));
+            if (!built) b.Modulate = new Color(1, 1, 1, 0.6f);
+            b.TooltipText = (built ? "" : "Noch nicht gebaut\n") + BuildingInfo(def);
+            string d = def;
+            b.Pressed += () =>
+            {
+                ShowTab(d);
+                AudioManager.Play(Sfx.UiClick);
+            };
+            _tabs.AddChild(b);
+            _tabButtons[def] = b;
+        }
     }
 
     /// <summary>Accent colour of an age (by its position): settlement green, village amber, crafts copper, industry steel blue.</summary>
@@ -309,6 +443,20 @@ public partial class ResearchWindow : Control
         return band;
     }
 
+    /// <summary>Compact age label on the pages of the other research buildings (0.15).</summary>
+    Control AgeLabel(AgeDef a, int current)
+    {
+        var box = new PanelContainer { Name = "AgeLabel_" + a.Id, CustomMinimumSize = new Vector2(AgeLabelWidth, 0), MouseFilter = MouseFilterEnum.Pass };
+        box.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.06f, 0.10f, 0.13f, 0.85f), 8, new Color(1, 1, 1, 0.05f), 1, 10, 8));
+        var col = CraftingStyle.Quiet(UiTheme.VBox(3));
+        box.AddChild(col);
+        col.AddChild(CraftingStyle.Text($"Zeitalter {Roman(a.Index + 1)}", 12, AgeColor(a.Index), bold: true));
+        col.AddChild(CraftingStyle.Text(a.Name, 19, AgeColor(a.Index).Lightened(0.25f), bold: true));
+        string state = a.Index == current ? "Aktuell" : a.Index < current ? "Erreicht" : "Noch nicht erreicht";
+        col.AddChild(CraftingStyle.Text(state, 12, a.Index <= current ? UiTheme.Positive : UiTheme.TextDim));
+        return box;
+    }
+
     Control AgeCard(AgeDef a, TechTeamData t, int current)
     {
         bool reached = a.Index <= current;
@@ -317,6 +465,8 @@ public partial class ResearchWindow : Control
         var box = new PanelContainer { Name = "AgeCard_" + a.Id, CustomMinimumSize = new Vector2(AgeWidth, CardHeight), MouseFilter = MouseFilterEnum.Pass };
         var border = a.Index == current ? UiTheme.AccentHover : next ? UiTheme.Warning with { A = 0.5f } : new Color(1, 1, 1, 0.06f);
         box.AddThemeStyleboxOverride("panel", UiTheme.Box(reached ? new Color(0.10f, 0.20f, 0.17f, 0.95f) : new Color(0.06f, 0.10f, 0.13f, 0.95f), 8, border, a.Index == current ? 2 : 1, 12, 8));
+        box.TooltipText = a.Description + MilestoneText(a);
+        _cards[a.Id] = box;
         var col = CraftingStyle.Quiet(UiTheme.VBox(3));
         box.AddChild(col);
         col.AddChild(CraftingStyle.Text($"Zeitalter {Roman(a.Index + 1)}", 12, AgeColor(a.Index), bold: true));
@@ -326,10 +476,12 @@ public partial class ResearchWindow : Control
         var unlocks = TechRules.BuildingsOfAge(a);
         if (unlocks.Count > 0 && a.Index > 0)
             col.AddChild(Wrapped($"Gebäude: {string.Join(", ", unlocks.Select(b => b.Name))}", 12, UiTheme.TextDim, AgeWidth - 24));
+        if (a.Effects.Count > 0 && a.Index > 0)
+            col.AddChild(Wrapped("Meilenstein: " + string.Join(", ", a.Effects.Select(TechRules.EffectText)), 12, UiTheme.AccentHover, AgeWidth - 24));
         if (!reached)
         {
-            if (a.Cost.Count > 0 || a.Seconds > 0)
-                col.AddChild(Wrapped($"{VillageRules.CostText(a.Cost)} · {CraftingStyle.Seconds(a.Seconds)}", 12, UiTheme.Text, AgeWidth - 24));
+            if (a.Seconds > 0) col.AddChild(CraftingStyle.Text($"Dauer: {CraftingStyle.Seconds(a.Seconds)}", 12, UiTheme.Text));
+            foreach (var c in a.Cost) col.AddChild(Wrapped(TechRules.CostLine(c, StockOf(c.Item), HeroOf(c.Item)), 12, CostColor(c), AgeWidth - 24));
             var needs = a.Requires.Select(TechRules.NameOf).Concat(a.Buildings.Select(TechRules.NameOf)).ToList();
             if (needs.Count > 0) col.AddChild(Wrapped($"Voraussetzung: {string.Join(", ", needs)}", 12, UiTheme.TextDim, AgeWidth - 24));
         }
@@ -342,14 +494,40 @@ public partial class ResearchWindow : Control
         else if (next)
         {
             string problem = TechRules.AgeProblem(a, t, _store?.All, Team);
-            if (problem == null && TechRules.BuildingOf(a.Id) is { } where && _store?.All.Any(b => b.Def == where && b.Construction == null) != true)
+            if (problem == null && TechRules.BuildingOf(a.Id) is { } where && !HasBuilding(where))
                 problem = $"Benötigt: {TechRules.NameOf(where)}";
-            problem ??= TechRules.MissingCost(a.Cost, _village?.Of(Team));
+            problem ??= TechRules.MissingCost(a.Cost, StockOf, HeroOf);
             if (problem != null) col.AddChild(Wrapped(problem, 12, UiTheme.Warning, AgeWidth - 24));
             AddButton(col, a.Id, "Aufsteigen", false, problem, () => Send(new ResearchCommand(a.Id)));
         }
         return box;
     }
+
+    static string MilestoneText(AgeDef a) =>
+        a.Effects.Count == 0 ? "" : "\nMeilenstein: " + string.Join(", ", a.Effects.Select(TechRules.EffectText));
+
+    Color CostColor(BuildCost c) => StockOf(c.Item) + HeroOf(c.Item) >= c.Amount ? UiTheme.Text : CraftingStyle.Missing;
+
+    /// <summary>Tooltip of a tech: description, then every effect with the team's value now and after (0.15), storage with the capacities.</summary>
+    string TechTooltip(TechDef tech, TechTeamData t, bool done)
+    {
+        var lines = new List<string> { tech.Description };
+        foreach (var e in tech.Effects)
+        {
+            double now = _tech?.Modifier(Team, e.Modifier) ?? 0;
+            double before = done ? now - e.Value : now, after = done ? now : now + e.Value;
+            if (e.Modifier == TechRules.KeyStorage)
+            {
+                int itemBase = StorageRules.Capacity(_store?.All, Team, "item.wood"), foodBase = StorageRules.Capacity(_store?.All, Team, VillageRules.Food);
+                lines.Add(TechRules.StorageBeforeAfter(itemBase, foodBase, before, after - before));
+            }
+            else lines.Add($"{TechRules.EffectText(e)}: gesamt {Signed(before)} → {Signed(after)}{(e.Modifier == TechRules.KeyCarry ? "" : " %")}");
+        }
+        if (!done && tech.Cost.Count > 0) lines.Add("Kosten kommen zuerst aus dem Dorflager, der Rest aus deinem Rucksack.");
+        return string.Join("\n", lines.Where(l => !string.IsNullOrEmpty(l)));
+    }
+
+    static string Signed(double v) => v.ToString("+0.##;-0.##;0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
 
     Control TechCard(TechDef tech, TechTeamData t)
     {
@@ -363,7 +541,8 @@ public partial class ResearchWindow : Control
             _ => (new Color(0.06f, 0.09f, 0.11f, 0.95f), new Color(1, 1, 1, 0.05f)),
         };
         box.AddThemeStyleboxOverride("panel", UiTheme.Box(bg, 8, border, 1, 10, 8));
-        box.TooltipText = tech.Description;
+        box.TooltipText = TechTooltip(tech, t, status == TechStatus.Done);
+        _cards[tech.Id] = box;
         var col = CraftingStyle.Quiet(UiTheme.VBox(2));
         box.AddChild(col);
         var head = CraftingStyle.Quiet(UiTheme.HBox(8));
@@ -380,8 +559,8 @@ public partial class ResearchWindow : Control
         foreach (var line in TechRules.EffectLines(tech)) col.AddChild(Wrapped(line, 12, UiTheme.AccentHover, CardWidth - 20));
         if (status != TechStatus.Done)
         {
-            col.AddChild(Wrapped($"{VillageRules.CostText(tech.Cost)} · {CraftingStyle.Seconds(tech.Seconds)}", 12, UiTheme.Text, CardWidth - 20));
-            col.AddChild(CraftingStyle.Text($"In: {TechRules.NameOf(TechRules.BuildingOf(tech.Id))}", 12, UiTheme.TextDim));
+            col.AddChild(CraftingStyle.Text($"Dauer: {CraftingStyle.Seconds(tech.Seconds)}", 12, UiTheme.TextDim));
+            foreach (var c in tech.Cost) col.AddChild(Wrapped(TechRules.CostLine(c, StockOf(c.Item), HeroOf(c.Item)), 12, CostColor(c), CardWidth - 20));
         }
         col.AddChild(CraftingStyle.Quiet(new Control { SizeFlagsVertical = SizeFlags.ExpandFill }));
         switch (status)
@@ -399,9 +578,9 @@ public partial class ResearchWindow : Control
             {
                 string problem = reason;
                 string where = TechRules.BuildingOf(tech.Id);
-                if (problem == null && _store?.All.Any(b => b.Def == where && b.Construction == null && VillageRules.TeamOf(b) == Team) != true)
+                if (problem == null && !HasBuilding(where))
                     problem = $"Benötigt: {TechRules.NameOf(where)}";
-                problem ??= TechRules.MissingCost(tech.Cost, _village?.Of(Team));
+                problem ??= TechRules.MissingCost(tech.Cost, StockOf, HeroOf);
                 if (problem != null) col.AddChild(Wrapped(problem, 12, status == TechStatus.Locked ? UiTheme.TextDim : UiTheme.Warning, CardWidth - 20));
                 AddButton(col, tech.Id, "Erforschen", false, problem, () => Send(new ResearchCommand(tech.Id)));
                 break;
@@ -418,8 +597,12 @@ public partial class ResearchWindow : Control
             _queue.RemoveChild(c);
             c.QueueFree();
         }
-        _queueEmpty.Visible = t.Queue.Count == 0;
-        foreach (var job in t.Queue)
+        var jobs = t.Queue.Where(j => TechRules.BuildingOf(j.Id) == _building).ToList();
+        _queueTitle.Text = $"Warteschlange {TechRules.NameOf(_building)}";
+        _queueEmpty.Visible = jobs.Count == 0;
+        int elsewhere = t.Queue.Count - jobs.Count;
+        _queueEmpty.Text = elsewhere > 0 ? $"Nichts in Forschung. ({elsewhere} in anderen Gebäuden)" : "Nichts in Forschung.";
+        foreach (var job in jobs)
         {
             var entry = CraftingStyle.Quiet(UiTheme.VBox(2));
             entry.CustomMinimumSize = new Vector2(170, 0);

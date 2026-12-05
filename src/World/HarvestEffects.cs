@@ -253,6 +253,7 @@ public partial class HarvestEffects : Node3D
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("effects"); // 0.15 profiler
         float dt = (float)delta;
         if (_view != null && !ViewAlive)
         {

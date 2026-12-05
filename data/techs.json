@@ -1,24 +1,33 @@
-// Technologies (0.12, roadmap stage 37; concept 10.1–10.2). Format: {"techs": [...]}; JSON with
-// comments and trailing commas, property names in camelCase.
+// Technologies (0.12, roadmap stage 37; concept 10.1–10.2; 0.15: research split over buildings).
+// Format: {"techs": [...]}; JSON with comments and trailing commas, property names in camelCase.
 // Fields per tech:
 //   id           stable id "tech.…", never rename (saves refer to it)
 //   name         German display name; description  German text for the research window
 //   area         research area: automation, logistics, combat, agriculture, exploration, magic
 //   age          age id the team must have reached (default: the first age)
-//   building     building type that researches it (default: "building.town_center"); a team building
-//                works on one job at a time, up to 5 wait in its queue
+//   building     building type that researches it (default: "building.town_center"); every research
+//                building has its own research window and queue: a team building works on one job at a
+//                time, up to 5 wait in its queue. 0.15 split: Dorfzentrum = ages, administration, storage;
+//                Schule = workers (carrying, walking, gathering, building, tools); Labor = production;
+//                Kaserne = war and defence (towers, walls, the hero's weapons)
 //   icon         item id whose icon stands for the tech
-//   cost         [{"item", "amount"}] taken from the village stockpile when queued ("village.food" =
-//                Nahrung); refunded when cancelled
+//   cost         [{"item", "amount"}] taken when queued: first from the village stockpile, the rest from
+//                the inventory of the player who starts it ("village.food" = Nahrung, stockpile only);
+//                refunded into the stockpile when cancelled. 0.15: raw wood ("item.wood"), never planks
 //   seconds      research time (research.speed makes it faster)
 //   requires     prerequisite tech ids (researched first; cycles are refused when loading)
 //   effects      [{"modifier": key, "value": number}] summed per team, see docs/MODDING.md:
 //                worker.carry (+items), worker.gatherSpeed (+%; .tree / .rock per node kind),
-//                worker.moveSpeed (+%), build.speed (+%), storage.capacity (+%), research.speed (+%)
+//                worker.moveSpeed (+%), build.speed (+%), storage.capacity (+% of all storage capacity:
+//                town centre and every storehouse), research.speed (+%), worker.trainSpeed (+%),
+//                production.speed (+% mill, saw, furnace), tool.durability (+% tool life),
+//                tower.range (+%), tower.damage (+%), wall.health (+% effective hit points of walls,
+//                gates and towers), hero.damage (+% the hero's weapon damage)
 //   unlocks      building or recipe ids that stay locked until this tech is researched
 {
   "techs": [
-    // ---- Siedlung (town centre)
+    // ================================================================ Siedlung (age I)
+    // ---- Dorfzentrum
     {
       "id": "tech.baskets",
       "name": "Tragekörbe",
@@ -47,7 +56,51 @@
       "seconds": 20,
       "effects": [ { "modifier": "worker.gatherSpeed", "value": 15 } ],
     },
-    // ---- Dorf (school, town centre)
+    {
+      "id": "tech.storage_pits",
+      "name": "Vorratsgruben",
+      "description": "Ausgekleidete Gruben unter dem Boden: jedes Lager fasst mehr – das Dorfzentrum und jedes Lagerhaus.",
+      "area": "logistics",
+      "age": "age.settlement",
+      "icon": "item.apple",
+      "cost": [
+        { "item": "village.food", "amount": 40 },
+        { "item": "item.wood", "amount": 60 },
+      ],
+      "seconds": 25,
+      "effects": [ { "modifier": "storage.capacity", "value": 20 } ],
+    },
+    // ================================================================ Dorf (age II)
+    // ---- Dorfzentrum
+    {
+      "id": "tech.granary",
+      "name": "Vorratskammern",
+      "description": "Trockene Kammern und Regale: das Dorfzentrum und jedes Lagerhaus fassen mehr.",
+      "area": "logistics",
+      "age": "age.village",
+      "icon": "item.grain",
+      "cost": [
+        { "item": "item.wood", "amount": 100 },
+        { "item": "item.stone", "amount": 50 },
+      ],
+      "seconds": 35,
+      "effects": [ { "modifier": "storage.capacity", "value": 25 } ],
+    },
+    {
+      "id": "tech.administration",
+      "name": "Dorfverwaltung",
+      "description": "Ein Schreiber führt Listen über Betten und Vorräte: neue Arbeiter sind schneller ausgebildet.",
+      "area": "logistics",
+      "age": "age.village",
+      "icon": "item.resin",
+      "cost": [
+        { "item": "village.food", "amount": 120 },
+        { "item": "item.wood", "amount": 60 },
+      ],
+      "seconds": 40,
+      "effects": [ { "modifier": "worker.trainSpeed", "value": 30 } ],
+    },
+    // ---- Schule
     {
       "id": "tech.carpentry",
       "name": "Zimmerei",
@@ -83,18 +136,20 @@
       ],
     },
     {
-      "id": "tech.granary",
-      "name": "Vorratskammern",
-      "description": "Trockene Kammern und Regale: das Dorflager fasst mehr.",
-      "area": "logistics",
+      "id": "tech.felling",
+      "name": "Fälltechnik",
+      "description": "Kerbe, Keil und Fallrichtung: Arbeiter fällen Bäume deutlich schneller.",
+      "area": "exploration",
       "age": "age.village",
-      "icon": "item.apple",
+      "building": "building.school",
+      "icon": "item.stone_axe",
+      "requires": [ "tech.stone_tools" ],
       "cost": [
-        { "item": "item.wood", "amount": 100 },
-        { "item": "item.stone", "amount": 50 },
+        { "item": "village.food", "amount": 80 },
+        { "item": "item.wood", "amount": 60 },
       ],
-      "seconds": 35,
-      "effects": [ { "modifier": "storage.capacity", "value": 25 } ],
+      "seconds": 40,
+      "effects": [ { "modifier": "worker.gatherSpeed.tree", "value": 25 } ],
     },
     {
       "id": "tech.quarrying",
@@ -112,7 +167,67 @@
       "seconds": 40,
       "effects": [ { "modifier": "worker.gatherSpeed.rock", "value": 25 } ],
     },
-    // ---- Handwerk (school, furnace)
+    // ---- Kaserne
+    {
+      "id": "tech.longbows",
+      "name": "Langbögen",
+      "description": "Lange Eibenbögen für die Wachtürme: sie treffen Gegner schon von weiter weg.",
+      "area": "combat",
+      "age": "age.village",
+      "building": "building.barracks",
+      "icon": "item.sticks",
+      "cost": [
+        { "item": "item.wood", "amount": 80 },
+        { "item": "item.stone", "amount": 30 },
+      ],
+      "seconds": 40,
+      "effects": [ { "modifier": "tower.range", "value": 20 } ],
+    },
+    {
+      "id": "tech.sharpened_stakes",
+      "name": "Verstärkte Palisaden",
+      "description": "Angespitzte Pfähle und Querbalken: Palisaden, Tore und Türme halten mehr aus.",
+      "area": "combat",
+      "age": "age.village",
+      "building": "building.barracks",
+      "icon": "item.wood",
+      "cost": [ { "item": "item.wood", "amount": 120 } ],
+      "seconds": 40,
+      "effects": [ { "modifier": "wall.health", "value": 30 } ],
+    },
+    {
+      "id": "tech.weapon_drill",
+      "name": "Waffenübung",
+      "description": "Tägliches Üben mit Speer und Axt: der Held trifft härter.",
+      "area": "combat",
+      "age": "age.village",
+      "building": "building.barracks",
+      "icon": "item.spear",
+      "cost": [
+        { "item": "village.food", "amount": 80 },
+        { "item": "item.wood", "amount": 40 },
+      ],
+      "seconds": 35,
+      "effects": [ { "modifier": "hero.damage", "value": 20 } ],
+    },
+    // ================================================================ Handwerk (age III)
+    // ---- Dorfzentrum
+    {
+      "id": "tech.bookkeeping",
+      "name": "Buchführung",
+      "description": "Jeder Sack und jedes Brett wird gezählt und ordentlich gestapelt: noch mehr Lagerplatz.",
+      "area": "logistics",
+      "age": "age.craft",
+      "icon": "item.resin",
+      "requires": [ "tech.granary" ],
+      "cost": [
+        { "item": "item.wood", "amount": 150 },
+        { "item": "item.stone", "amount": 100 },
+      ],
+      "seconds": 60,
+      "effects": [ { "modifier": "storage.capacity", "value": 25 } ],
+    },
+    // ---- Schule
     {
       "id": "tech.masonry",
       "name": "Steinmetzkunst",
@@ -139,28 +254,128 @@
       "icon": "item.resin",
       "cost": [
         { "item": "village.food", "amount": 200 },
-        { "item": "item.planks", "amount": 60 },
+        { "item": "item.wood", "amount": 100 },
       ],
       "seconds": 50,
       "effects": [ { "modifier": "research.speed", "value": 25 } ],
     },
     {
-      "id": "tech.metallurgy",
-      "name": "Metallurgie",
-      "description": "Holzkohle und heiße Öfen: Grundlage der Industrie, Stein wird schneller gebrochen.",
+      "id": "tech.tool_care",
+      "name": "Werkzeugpflege",
+      "description": "Schleifstein, Fett und Lederhüllen: Werkzeuge von Arbeitern und Held halten länger.",
       "area": "automation",
       "age": "age.craft",
-      "building": "building.furnace",
+      "building": "building.school",
+      "icon": "item.stone_pickaxe",
+      "cost": [
+        { "item": "village.food", "amount": 100 },
+        { "item": "item.wood", "amount": 80 },
+      ],
+      "seconds": 60,
+      "effects": [ { "modifier": "tool.durability", "value": 50 } ],
+    },
+    // ---- Labor
+    {
+      "id": "tech.metallurgy",
+      "name": "Metallurgie",
+      "description": "Holzkohle und heiße Öfen: Grundlage der Industrie. Stein wird schneller gebrochen, Betriebe arbeiten schneller.",
+      "area": "automation",
+      "age": "age.craft",
+      "building": "building.laboratory",
       "icon": "item.charcoal",
       "requires": [ "tech.masonry" ],
       "cost": [
         { "item": "item.stone", "amount": 200 },
-        { "item": "item.planks", "amount": 100 },
+        { "item": "item.wood", "amount": 150 },
       ],
       "seconds": 60,
-      "effects": [ { "modifier": "worker.gatherSpeed.rock", "value": 15 } ],
+      "effects": [
+        { "modifier": "worker.gatherSpeed.rock", "value": 15 },
+        { "modifier": "production.speed", "value": 10 },
+      ],
     },
-    // ---- Industrie (school)
+    {
+      "id": "tech.millwright",
+      "name": "Mühlenbau",
+      "description": "Bessere Zahnräder und Lager aus Hartholz: Mühle, Säge und Ofen arbeiten schneller.",
+      "area": "agriculture",
+      "age": "age.craft",
+      "building": "building.laboratory",
+      "icon": "item.bread",
+      "cost": [
+        { "item": "item.wood", "amount": 150 },
+        { "item": "item.stone", "amount": 80 },
+      ],
+      "seconds": 60,
+      "effects": [ { "modifier": "production.speed", "value": 25 } ],
+    },
+    // ---- Kaserne
+    {
+      "id": "tech.crossbows",
+      "name": "Armbrüste",
+      "description": "Gespannte Armbrüste auf den Wachtürmen: jeder Treffer richtet mehr Schaden an.",
+      "area": "combat",
+      "age": "age.craft",
+      "building": "building.barracks",
+      "icon": "item.stone_spear",
+      "requires": [ "tech.longbows" ],
+      "cost": [
+        { "item": "item.wood", "amount": 150 },
+        { "item": "item.stone", "amount": 60 },
+      ],
+      "seconds": 60,
+      "effects": [ { "modifier": "tower.damage", "value": 30 } ],
+    },
+    {
+      "id": "tech.stone_walls",
+      "name": "Steinsockel",
+      "description": "Gemauerte Sockel unter Palisaden, Toren und Türmen: sie halten noch mehr aus.",
+      "area": "combat",
+      "age": "age.craft",
+      "building": "building.barracks",
+      "icon": "item.stone_brick",
+      "requires": [ "tech.sharpened_stakes" ],
+      "cost": [
+        { "item": "item.stone", "amount": 250 },
+        { "item": "item.wood", "amount": 50 },
+      ],
+      "seconds": 60,
+      "effects": [ { "modifier": "wall.health", "value": 40 } ],
+    },
+    {
+      "id": "tech.swordsmanship",
+      "name": "Schwertkampf",
+      "description": "Ein alter Söldner zeigt Finten und Paraden: der Held trifft noch härter.",
+      "area": "combat",
+      "age": "age.craft",
+      "building": "building.barracks",
+      "icon": "item.stone_spear",
+      "requires": [ "tech.weapon_drill" ],
+      "cost": [
+        { "item": "village.food", "amount": 120 },
+        { "item": "item.stone", "amount": 80 },
+      ],
+      "seconds": 50,
+      "effects": [ { "modifier": "hero.damage", "value": 25 } ],
+    },
+    // ================================================================ Industrie (age IV)
+    // ---- Dorfzentrum
+    {
+      "id": "tech.warehouses",
+      "name": "Lagerhallen",
+      "description": "Hohe Hallen mit Flaschenzügen: das Dorfzentrum und jedes Lagerhaus fassen viel mehr.",
+      "area": "logistics",
+      "age": "age.industry",
+      "icon": "item.planks",
+      "requires": [ "tech.bookkeeping" ],
+      "cost": [
+        { "item": "item.wood", "amount": 300 },
+        { "item": "item.stone", "amount": 200 },
+      ],
+      "seconds": 90,
+      "effects": [ { "modifier": "storage.capacity", "value": 50 } ],
+    },
+    // ---- Schule
     {
       "id": "tech.mechanics",
       "name": "Mechanik",
@@ -171,13 +386,69 @@
       "icon": "item.planks",
       "requires": [ "tech.metallurgy" ],
       "cost": [
-        { "item": "item.planks", "amount": 300 },
+        { "item": "item.wood", "amount": 300 },
         { "item": "item.stone", "amount": 200 },
       ],
       "seconds": 80,
       "effects": [
         { "modifier": "worker.moveSpeed", "value": 15 },
         { "modifier": "build.speed", "value": 25 },
+      ],
+    },
+    // ---- Labor
+    {
+      "id": "tech.steam_power",
+      "name": "Dampfkraft",
+      "description": "Kessel und Kolben treiben die Betriebe an: Mühle, Säge und Ofen arbeiten viel schneller.",
+      "area": "automation",
+      "age": "age.industry",
+      "building": "building.laboratory",
+      "icon": "item.charcoal",
+      "requires": [ "tech.millwright" ],
+      "cost": [
+        { "item": "item.wood", "amount": 300 },
+        { "item": "item.stone", "amount": 250 },
+      ],
+      "seconds": 120,
+      "effects": [ { "modifier": "production.speed", "value": 30 } ],
+    },
+    {
+      "id": "tech.steel_tools",
+      "name": "Stahlwerkzeug",
+      "description": "Gehärtete Klingen: Werkzeuge halten länger und Arbeiter sammeln schneller.",
+      "area": "automation",
+      "age": "age.industry",
+      "building": "building.laboratory",
+      "icon": "item.stone_pickaxe",
+      "requires": [ "tech.tool_care", "tech.metallurgy" ],
+      "cost": [
+        { "item": "item.wood", "amount": 200 },
+        { "item": "item.stone", "amount": 200 },
+      ],
+      "seconds": 100,
+      "effects": [
+        { "modifier": "tool.durability", "value": 50 },
+        { "modifier": "worker.gatherSpeed", "value": 15 },
+      ],
+    },
+    // ---- Kaserne
+    {
+      "id": "tech.ballistics",
+      "name": "Ballistik",
+      "description": "Berechnete Flugbahnen: Wachtürme schießen weiter und treffen härter.",
+      "area": "combat",
+      "age": "age.industry",
+      "building": "building.barracks",
+      "icon": "item.spear",
+      "requires": [ "tech.crossbows" ],
+      "cost": [
+        { "item": "item.wood", "amount": 300 },
+        { "item": "item.stone", "amount": 200 },
+      ],
+      "seconds": 100,
+      "effects": [
+        { "modifier": "tower.range", "value": 20 },
+        { "modifier": "tower.damage", "value": 20 },
       ],
     },
   ],

@@ -170,7 +170,7 @@ public static class TechTests
         TechDatabase.GetAge("age.village").Effects.Add(new TechEffect { Modifier = TechRules.KeyBuild, Value = 10 });
         t.Age = "age.craft";
         w.A.Tech.Raise(Team);
-        Assert.Near(10, w.A.Modifier(Team, TechRules.KeyBuild), 1e-9, "effect of a reached earlier age");
+        Assert.Near(20, w.A.Modifier(Team, TechRules.KeyBuild), 1e-9, "effect of a reached earlier age (+10) and of the current one (0.15 milestone of Handwerk: +10)");
         Assert.Equal("+5 Tragekraft der Arbeiter", TechRules.EffectText(new TechEffect { Modifier = TechRules.KeyCarry, Value = 5 }), "effect text");
         Assert.Equal("+12,5 % Baugeschwindigkeit", TechRules.EffectText(new TechEffect { Modifier = TechRules.KeyBuild, Value = 12.5 }), "percent text");
     }
@@ -249,7 +249,9 @@ public static class TechTests
         w.A.Handle(Me, new CancelResearchCommand("tech.stone_tools"));
         Assert.Equal(0, T(w).Queue.Count, "cancelled");
         Assert.Equal(food + 60, w.A.VillageCount(Team, Food), "food refunded");
-        Assert.Equal(wood + 40, w.A.VillageCount(Team, Wood), "wood refunded");
+        // 0.15: refunds never lift a stock above its capacity (the test stock of 500 wood is over the town centre's cap).
+        int woodCap = w.A.StorageCapacity(Team, Wood);
+        Assert.Equal(Math.Max(wood, Math.Min(wood + 40, woodCap)), w.A.VillageCount(Team, Wood), "wood refund clamped to the cap");
         w.A.Handle(Me, new ResearchCommand("tech.stone_tools"));
         Assert.Equal(1, T(w).Queue.Count, "queued again");
         // The building is torn down: the job is cancelled with a refund (no other town centre).
@@ -280,7 +282,10 @@ public static class TechTests
         Assert.Equal("Der Aufstieg läuft bereits", w.Sink.LastNotice, "one advance at a time");
         string finished = null;
         w.A.ResearchFinished += (team, id) => finished = id;
-        Run(w, 26);
+        Assert.Near(300, TechDatabase.GetAge("age.village").Seconds, 1e-6, "0.15: an age advance is a big step (5 min)");
+        Run(w, 290);
+        Assert.Equal(null, T(w).Age, "still advancing after 290 s");
+        Run(w, 11);
         Assert.Equal("age.village", T(w).Age, "Dorf reached");
         Assert.Equal("age.village", finished, "event");
         Assert.Equal("Dorf", TechRules.CurrentAge(T(w)).Name, "current age");

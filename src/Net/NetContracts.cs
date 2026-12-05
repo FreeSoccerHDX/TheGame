@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 10;
+    public const int ProtocolVersion = 11;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -106,6 +106,8 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(JobPriorityCommand), "job-prio")]
 [JsonDerivedType(typeof(DebugFoodCommand), "food-debug")]
 [JsonDerivedType(typeof(DebugWearCommand), "debug-wear")]
+[JsonDerivedType(typeof(WorkerFoodCommand), "worker-food")]
+[JsonDerivedType(typeof(DebugHungerCommand), "debug-hunger")]
 [JsonDerivedType(typeof(DebugMineCommand), "mine-debug")]
 [JsonDerivedType(typeof(VillageWithdrawCommand), "v-withdraw")]
 [JsonDerivedType(typeof(TownDrinkCommand), "v-drink")]
@@ -123,6 +125,9 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(PlaceWallCommand), "wall")] // 0.14 defence
 [JsonDerivedType(typeof(DebugDamageBuildingCommand), "bld-damage")]
 [JsonDerivedType(typeof(DebugRaidCommand), "raid-debug")]
+[JsonDerivedType(typeof(DebugHeroItemsCommand), "hero-items-debug")] // 0.15 research costs
+[JsonDerivedType(typeof(UpgradeBuildingCommand), "upgrade")] // 0.15 building upgrades
+[JsonDerivedType(typeof(DebugUpgradeCommand), "upgrade-debug")]
 public abstract record GameCommand;
 
 /// <summary>One tool swing hit the node (sent at the strike moment of the animation).</summary>
@@ -221,6 +226,13 @@ public sealed record JobPriorityCommand(string Category, int Priority) : GameCom
 /// </summary>
 public sealed record DebugWearCommand(long UnitId, int Slot, string Item, int Wear) : GameCommand;
 /// <summary>
+/// 0.15 worker food (GameAuthority.WorkerFood.cs): Count &gt; 0 puts that many of Item from the hero's inventory into
+/// the worker's food slot, Count &lt; 0 takes that many out of the slot into the inventory (own worker in reach).
+/// </summary>
+public sealed record WorkerFoodCommand(long UnitId, string Item, int Count) : GameCommand;
+/// <summary>Test and debug only (0.15, accepted when AllowDebugCommands): sets the hunger of a worker (UnitId 0 = every worker of the team).</summary>
+public sealed record DebugHungerCommand(long UnitId, float Hunger) : GameCommand;
+/// <summary>
 /// Village (0.13, GameAuthority.TownCentre.cs): take Count of a real item (not Nahrung) out of the team's stockpile
 /// into the own inventory at a drop-off building in reach (town centre, storehouse); as much as fits.
 /// </summary>
@@ -274,6 +286,15 @@ public sealed record DebugDamageBuildingCommand(long BuildingId, float Amount) :
 
 /// <summary>0.14 tests: Count bandits at (X, Z) that raid the nearest town centre right away (only with AllowDebugCommands).</summary>
 public sealed record DebugRaidCommand(double X, double Z, int Count) : GameCommand;
+/// <summary>Test and debug only (0.15, accepted when AllowDebugCommands): Count &gt; 0 puts that many Item into the sender's inventory, Count &lt; 0 removes them.</summary>
+public sealed record DebugHeroItemsCommand(string Item, int Count) : GameCommand;
+/// <summary>
+/// 0.15 building upgrades (GameAuthority.Upgrades.cs): start the upgrade of an own finished work building to the
+/// next level (raw wood and stone from the team's stockpile; workers or the hero then build it), or Cancel a running one (refund).
+/// </summary>
+public sealed record UpgradeBuildingCommand(long BuildingId, bool Cancel = false) : GameCommand;
+/// <summary>0.15 tests: adds Work seconds to a running upgrade (needs AllowDebugCommands).</summary>
+public sealed record DebugUpgradeCommand(long BuildingId, double Work) : GameCommand;
 
 // ---------------------------------------------------------------- events (authority to clients)
 

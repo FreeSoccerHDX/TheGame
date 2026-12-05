@@ -66,6 +66,9 @@ public partial class UnitSlotView : VBoxContainer
         if (changed) _box.QueueRedraw();
     }
 
+    /// <summary>0.15: colour of the caption (a missing or nearly used-up tool is highlighted).</summary>
+    public void SetCaptionColor(Color color) => _caption.AddThemeColorOverride("font_color", color);
+
     /// <summary>The slot background and the durability bar (drawn below the icon).</summary>
     partial class SlotBox : Control
     {

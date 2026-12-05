@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 33 / 50 Stufen erledigt** (Version 0.14.0) · als Nächstes: **Strommasten mit fester Reichweite und Attributschema (Stufen 35 ff. – Version 0.15)**
+**Stand: 34 / 50 Stufen erledigt** (Version 0.15.0) · als Nächstes: **Strommasten mit fester Reichweite, Attributschema und Runen (Stufen 35–36 – Version 0.16)**
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 
@@ -84,7 +84,7 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 
 | # | Stufe | Status | Version |
 |---|---|---|---|
-| 37 | Technologiegraph, sechs Forschungsbereiche, Meilensteine | 🔨 | 0.12 |
+| 37 | Technologiegraph, sechs Forschungsbereiche, Meilensteine | ✅ | 0.12, 0.15 |
 | 38 | Charakterprogression und Skillbäume | ⬜ | |
 | 39 | Ausrüstung, Fähigkeiten, Intelligenzstufen 3–4 | ⬜ | |
 
@@ -177,6 +177,16 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
      und Laufgeschwindigkeit der Arbeiter, Baugeschwindigkeit, Forschungsgeschwindigkeit, Lagerkapazität
      (Schlüssel für die Lagergrenzen). Noch offen: Einheiten-Freischaltungen (es gibt nur Arbeiter),
      Forschungsstufen pro Bereich, Forschung pro Spieler statt pro Team (Konzept 10.4).
+     *Stand 0.15 (Stufe 37):* Forschung auf Gebäude verteilt, jedes mit eigener Seite und Warteschlange im
+     Forschungsfenster (Reiter): **Dorfzentrum** (Zeitalter, Verwaltung, Lager), **Schule** (Arbeiter: Tragen,
+     Laufen, Sammeln, Bauen, Werkzeugpflege), neue **Kaserne** (Dorf: Wachtürme, Palisaden, Waffen des Helden)
+     und neues **Labor** (Handwerk: Mühle, Säge, Ofen, Dampfkraft). 26 Forschungen über vier Zeitalter mit neuen
+     Wirkungen (Ausbildungstempo, Arbeitstempo der Betriebe, Werkzeug-Haltbarkeit, Reichweite und Schaden der
+     Türme, Haltbarkeit der Mauern, Schaden des Helden); jeder Aufstieg ist ein großer Schritt (5, 5, 10 Minuten)
+     mit Meilenstein-Bonus. Kosten nur aus Rohholz, Stein und Nahrung; zuerst aus dem Dorflager, der Rest aus dem
+     Inventar des Spielers (Kostenzeile „Lager … + Held …“). Fehler behoben: „+25 % Lagerkapazität“ erhöhte
+     scheinbar den Inhalt statt der Grenze (die Anzeigen rechneten den Bonus nicht ein); der Text nennt jetzt alle
+     Lager, der Tooltip zeigt vorher/nachher.
      *Stand 0.12 (Stufe 32, Landwirtschaft und Forst):* wenige Nahrungsarten – Äpfel, Getreide → Brot,
      Fisch, Jagdfleisch. **Feld** (4×4): der Bauer sät, das Korn wächst sichtbar in Stufen (gesät, keimt,
      wächst, reif, 4 Spielminuten), dann erntet er 10 Getreide ins Lager des Felds. **Mühle** (3×3, Flügel

@@ -165,9 +165,16 @@ public sealed partial class GameAuthority
             u.Activity = UnitActivity.Idle;
             return;
         }
-        if (FreeOf(u.Team, item, fresh: false) <= 0)
+        // 0.15: a full yield is skipped for one with room (the next trips' picks).
+        for (int k = 0; k < 8 && FreeOf(u.Team, item, fresh: false) <= 0; k++)
         {
-            RestUnit(u); // the store is full: no use mining
+            j.Trip++;
+            (item, rate) = MineRules.Pick(def.Mine, u.Id, j.Trip);
+            if (item == null) break;
+        }
+        if (item == null || FreeOf(u.Team, item, fresh: false) <= 0)
+        {
+            StoreBlocked(u); // the store is full: no use mining (0.15: automatic miners look for other work)
             return;
         }
         j.Item = item;
@@ -222,7 +229,7 @@ public sealed partial class GameAuthority
                 u.Delivering = false;
             }
         });
-        if (u.CarryCount > 0) RestUnit(u); // the store is full: rest (0.12), StillBlocked looks at the load
+        if (u.CarryCount > 0) StoreBlocked(u); // the store is full: rest (0.12), StillBlocked looks at the load; 0.15: automatic miners find other work
     }
 
     /// <summary>Walks to (x, z) with one MoveUnitTo per target; true when there (or the walk ended).</summary>

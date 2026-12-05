@@ -110,13 +110,13 @@ public static class VillageTests
         Assert.Equal(0, w.A.VillageDeposit(Team, Wood, 0), "nothing");
         Assert.Equal(5, w.A.VillageCount(Team, Wood), "wood count");
         Assert.Equal(36, w.A.VillageCount(Team, Food), "3 apples = 36 Nahrung");
-        Assert.Equal(0, w.A.VillageCount(Team, Apple), "apples are not kept as items");
+        Assert.Equal(3, w.A.VillageCount(Team, Apple), "0.15: apples stay real items");
         Assert.Equal(0, w.A.VillageCount(2, Wood), "other team");
         Assert.Equal(2, s.Take(Team, Wood, 2), "take");
         Assert.Equal(3, s.Take(Team, Wood, 10), "take what is there");
         Assert.True(!s.Of(Team).ContainsKey(Wood), "empty entry removed");
         var ev = w.Sink.Of<VillageEvent>();
-        Assert.True(ev.Any(e => e.Items != null && e.Items.TryGetValue(Food, out int n) && n == 36), "event with the new food count");
+        Assert.True(ev.Any(e => e.Items != null && e.Items.TryGetValue(Apple, out int n) && n == 3), "event with the new apple count");
 
         string dir = Program.NewTempFolder("village");
         s.Add(Team, Stone, 7);

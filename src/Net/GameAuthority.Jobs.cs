@@ -177,6 +177,10 @@ public sealed partial class GameAuthority
         public double MoveX, MoveZ;
         /// <summary>0.13: idle after a player's order until then (OnSitePlaced leaves it alone, like the board's grace).</summary>
         public double PinnedUntil = double.NegativeInfinity;
+        /// <summary>0.15: handed back by StoreBlocked (rests when the board has nothing; GameAuthority.JobLogic.cs).</summary>
+        public bool Blocked;
+        /// <summary>0.15: a resting idle unit looks for construction work again from then on.</summary>
+        public double NextBuildCheck;
     }
 
     readonly Dictionary<long, JobState> _jobStates = new();
@@ -293,7 +297,8 @@ public sealed partial class GameAuthority
     /// <summary>A full workplace: every storage slot used and no output has room in the team's store.</summary>
     bool WorkplaceBlocked(Building b, BuildingDef def)
     {
-        if (def == null || def.StorageSlots <= 0 || b.Storage == null) return false;
+        int slots = UpgradeRules.StorageSlots(b, def); // 0.15: upgraded buildings hold more
+        if (def == null || slots <= 0 || b.Storage == null) return false;
         int used = 0;
         bool output = false;
         foreach (var s in b.Storage)
@@ -304,7 +309,7 @@ public sealed partial class GameAuthority
             output = true;
             if (FreeOf(VillageRules.TeamOf(b), s.Item, fresh: false) > 0) return false;
         }
-        return output && used >= def.StorageSlots;
+        return output && used >= slots;
     }
 
     // ---------------------------------------------------------------- per unit (called by TickUnits)
@@ -321,6 +326,12 @@ public sealed partial class GameAuthority
         }
         if (StillBlocked(u))
         {
+            if (u.Auto && u.Order != UnitOrder.Idle && DepositOverride == null)
+            {
+                Mark(u, () => u.Resting = false);
+                StoreBlocked(u); // 0.15: an automatic job looks for other work instead of resting on (also old saves)
+                return true;
+            }
             st.RestUntil = JobTime + JobRules.RestSeconds(u.Id, JobTime);
             u.Activity = UnitActivity.Rest;
             UnitRested?.Invoke(u, st.RestUntil - JobTime);
@@ -340,7 +351,7 @@ public sealed partial class GameAuthority
                 return u.Node is { } id && Nodes.TryGet(id, out var f) && GatherFull(u, f.Def, fresh: true);
             case UnitOrder.Work:
                 var b = Buildings.Get(u.Target);
-                return b != null && WorkplaceBlocked(b, BuildingDatabase.Get(b.Def));
+                return b != null && (WorkplaceBlocked(b, BuildingDatabase.Get(b.Def)) || WorkplaceStoreFull(b, BuildingDatabase.Get(b.Def)));
             default:
                 return false;
         }
@@ -381,7 +392,7 @@ public sealed partial class GameAuthority
         }
         if (WorkplaceBlocked(wp, def))
         {
-            RestUnit(u);
+            StoreBlocked(u); // 0.15: automatic workers find other work, player-placed ones rest
             return;
         }
         if (st.HasMove)
@@ -507,17 +518,21 @@ public sealed partial class GameAuthority
     {
         JobTime += dt;
         if (!ReferenceEquals(_jobsPrimedFor, Units)) PrimeJobs();
+        CountJobLogic(); // 0.15 (GameAuthority.JobLogic.cs)
         _jobScan += dt;
-        if (_jobScan >= JobRules.ScanInterval && _jobQueue.Count > 0)
+        if (_jobScan >= JobRules.ScanInterval && (_jobQueue.Count > 0 || _jobFast.Count > 0))
         {
             _jobScan = 0;
             _scanBoards = null;
+            _scanBoardsAt = JobTime;
             _scanLeft = Math.Min(_jobQueue.Count, JobRules.ScanBudget);
         }
+        int perTick = Math.Max(1, (int)Math.Ceiling(JobRules.ScanBudget * dt / JobRules.ScanInterval));
+        if (_jobFast.Count > 0) TickJobFast(perTick); // 0.15: workers blocked by a full store first
         if (_scanLeft <= 0) return;
         // 0.12 many units: the scan's workers are spread over the ticks until the next scan (one
         // board per scan as before), so a big backlog of idle workers gives no spikes.
-        int n = Math.Min(_scanLeft, Math.Max(1, (int)Math.Ceiling(JobRules.ScanBudget * dt / JobRules.ScanInterval)));
+        int n = Math.Min(_scanLeft, perTick);
         _scanLeft -= n;
         for (int i = 0; i < n && _jobQueue.Count > 0; i++)
         {
@@ -534,27 +549,23 @@ public sealed partial class GameAuthority
                 st.Queued = false;
                 continue;
             }
-            if (st.NextCheck <= JobTime)
+            if (JobDue(u, st)) // 0.15: resting idle units also when construction work is open
             {
-                _scanBoards ??= new Dictionary<int, JobBoard>();
-                if (!_scanBoards.TryGetValue(u.Team, out var board))
-                {
-                    long b0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                    _scanBoards[u.Team] = board = BuildBoard(u.Team);
-                    UnitStats.BoardMs += (System.Diagnostics.Stopwatch.GetTimestamp() - b0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-                }
-                if (board.AnyPriority && TryAssign(u, board))
+                if (TryBoard(u))
                 {
                     st.Queued = false;
                     continue;
                 }
-                st.NextCheck = JobTime + JobRules.RecheckSeconds(u.Id, JobTime);
+                // 0.15: after a job blocked by a full store (or with a load the store cannot take) it rests 30–60 s.
+                if (st.Blocked || (u.CarryCount > 0 && u.Carry != null && FreeOf(u.Team, u.Carry, fresh: false) <= 0)) RestIdle(u, st);
+                else st.NextCheck = JobTime + JobRules.RecheckSeconds(u.Id, JobTime);
             }
             _jobQueue.Enqueue(id);
         }
     }
 
     Dictionary<int, JobBoard> _scanBoards;
+    double _scanBoardsAt;
     int _scanLeft;
 
     sealed class OpenJob
@@ -594,6 +605,8 @@ public sealed partial class GameAuthority
         public readonly Dictionary<string, List<(Building B, int Count)>> Outputs = new();
         public readonly Dictionary<ResourceId, int> Claims = new();
         public readonly Dictionary<(long, ResourceKind), List<(ResourceId Id, NodeFacts F)>> NodesNear = new();
+        /// <summary>0.15: automatic gatherers per ResourceKind (not resting), plus those this board sent.</summary>
+        public readonly int[] Gathering = new int[8];
     }
 
     JobBoard BuildBoard(int team)
@@ -620,6 +633,7 @@ public sealed partial class GameAuthority
                     break;
                 case UnitOrder.Gather:
                     if (o.Node is { } n) board.Claims[n] = board.Claims.GetValueOrDefault(n) + 1;
+                    if (o.Auto && !o.Resting && (int)o.GatherKind < board.Gathering.Length) board.Gathering[(int)o.GatherKind]++;
                     break;
             }
         }
@@ -642,8 +656,10 @@ public sealed partial class GameAuthority
                 board.DropOffs.Add(b);
                 board.DropFeet.Add(f);
             }
+            if (UpgradeJobOpen(b)) // 0.15: a running upgrade is built like a site ("Bauen"; GameAuthority.Upgrades.cs)
+                board.Jobs.Add(new OpenJob { Cat = JobCategory.Build, Order = UnitOrder.Build, Target = b.Id, Tag = "build", X = f.CenterX, Z = f.CenterZ, Slots = UpgradeRules.Builders, Urgency = 0.6 });
             if (def.WorkerSlots > 0)
-                board.Jobs.Add(new OpenJob { Cat = JobRules.CategoryOf(def), Order = UnitOrder.Work, Target = b.Id, Tag = "work", X = f.CenterX, Z = f.CenterZ, Slots = def.WorkerSlots, Urgency = 0.8,
+                board.Jobs.Add(new OpenJob { Cat = JobRules.CategoryOf(def), Order = UnitOrder.Work, Target = b.Id, Tag = "work", X = f.CenterX, Z = f.CenterZ, Slots = UpgradeRules.WorkerSlots(b, def), Urgency = 0.8,
                     MinPriority = JobRules.WorkPriority(def.Id, 0, true) }); // 0.13: wells always at least "Niedrig"
             if (def.Inputs != null)
                 foreach (var input in def.Inputs)
@@ -711,6 +727,11 @@ public sealed partial class GameAuthority
             }
             else if (job.Order == UnitOrder.Haul)
                 job.Blocked = FreeOf(board.Team, job.Item, fresh: false) <= 0;
+            else if (job.Order == UnitOrder.Work && Buildings.Get(job.Target) is { } wb)
+            {
+                var wd = BuildingDatabase.Get(wb.Def); // 0.15: no worker for a workplace whose products have no room
+                job.Blocked = WorkplaceBlocked(wb, wd) || WorkplaceStoreFull(wb, wd);
+            }
         }
     }
 
@@ -757,17 +778,32 @@ public sealed partial class GameAuthority
     /// <summary>The best open job for an idle worker (highest JobRules.Score); false if none fits.</summary>
     bool TryAssign(Unit u, JobBoard board)
     {
+        // 0.15: a load the store takes now goes there first (nothing a worker carries is dropped).
+        if (u.CarryCount > 0 && u.Carry != null && board.DropOffs.Count > 0 && FreeOf(u.Team, u.Carry, fresh: false) > 0)
+        {
+            Reset(u, UnitOrder.Carry);
+            u.Want = u.Carry;
+            u.Delivering = true;
+            Assigned(u, board, JobCategory.Transport);
+            return true;
+        }
         OpenJob best = null;
         double bestScore = 0;
         long bestSource = 0;
+        bool loaded = u.CarryCount > 0 && u.Carry != null;
         foreach (var job in board.Jobs)
         {
             int pr = Math.Max(board.Priority[(int)job.Cat], job.MinPriority);
-            if (job.Order == UnitOrder.Carry && u.CarryCount > 0) continue; // hands must be free
-            if (pr <= 0 || job.Blocked || job.Taken >= job.Slots) continue;
+            // Hands must be free for carry jobs; 0.15: except bringing the load itself to a building that needs it.
+            bool bringLoad = loaded && job.Order == UnitOrder.Carry && job.Source == 0 && job.Item == u.Carry;
+            if (job.Order == UnitOrder.Carry && loaded && !bringLoad) continue;
+            // 0.15: idle workers help on a site beyond its slots (JobRules.SiteWorkersWhenIdle), with a lower score.
+            int slots = job.Order == UnitOrder.Build ? JobRules.SiteWorkersWhenIdle(job.Slots) : job.Slots;
+            if (pr <= 0 || job.Blocked || job.Taken >= slots) continue;
             double d;
             long source = 0;
-            if (job.Order == UnitOrder.Carry && job.Source != 0)
+            if (bringLoad) d = Dist(u.X, u.Z, job.X, job.Z);
+            else if (job.Order == UnitOrder.Carry && job.Source != 0)
             {
                 // Output to the store.
                 d = Dist(u.X, u.Z, job.X, job.Z) + job.StoreDistance;
@@ -799,6 +835,8 @@ public sealed partial class GameAuthority
             else d = Dist(u.X, u.Z, job.X, job.Z);
             if (d > JobRules.MaxJobDistance) continue; // far-away idle workers do not walk across the map for a job
             double score = JobRules.Score(pr, job.Urgency, d, board.InCategory[(int)job.Cat]);
+            if (job.Taken >= job.Slots) score *= 0.5; // 0.15: an extra builder
+            if (bringLoad) source = -1; // marker: no fetching, the load goes straight to the building
             if (score > bestScore)
             {
                 bestScore = score;
@@ -817,6 +855,7 @@ public sealed partial class GameAuthority
                 var drop = NearestDropOff(board, u.X, u.Z, out _);
                 var node = GatherNode(board, drop, kind, u);
                 if (node == null || GatherFull(u, node.Value.F.Def, fresh: false)) continue;
+                if (!GatherWanted(board, u, kind, node.Value.F.Def)) continue; // 0.15: demand-driven
                 double score = JobRules.Score(pr, 0, Dist(u.X, u.Z, node.Value.F.X, node.Value.F.Z), board.InCategory[(int)cat]);
                 if (score > bestScore)
                 {
@@ -835,6 +874,7 @@ public sealed partial class GameAuthority
             u.GoalZ = u.AnchorZ = bn.F.Z;
             if (u.Carry != null && !CarriesYieldOf(u, bn.F.Def)) u.Delivering = true;
             board.Claims[bn.Id] = board.Claims.GetValueOrDefault(bn.Id) + 1;
+            board.Gathering[(int)bn.Id.Kind]++; // 0.15: reserves a load of room
             Assigned(u, board, nodeCat);
             return true;
         }
@@ -852,14 +892,24 @@ public sealed partial class GameAuthority
                 if (u.CarryCount > 0) u.Delivering = true;
                 break;
             case UnitOrder.Carry:
-                u.Source = best.Source != 0 ? best.Source : bestSource;
+                u.Source = best.Source != 0 ? best.Source : Math.Max(0, bestSource);
                 u.Want = best.Item;
+                if (bestSource < 0) u.Delivering = true; // 0.15: brings its own load
                 break;
         }
         Take(board, best.Order == UnitOrder.Carry && best.Source != 0 ? best.Source : best.Target, best.Tag);
         best.Taken++;
         Assigned(u, board, best.Cat);
         return true;
+    }
+
+    /// <summary>0.15: the store has room for a load of every gatherer of the node's main yield plus one more (JobRules.GatherWanted).</summary>
+    bool GatherWanted(JobBoard board, Unit u, ResourceKind kind, ResourceDef def)
+    {
+        string main = def?.PerUnit?.Count > 0 ? def.PerUnit[0]?.Item : null;
+        if (main == null || !VillageRules.CanDeposit(main)) return true;
+        int k = (int)kind;
+        return JobRules.GatherWanted(FreeOf(u.Team, main, fresh: false), k < board.Gathering.Length ? board.Gathering[k] : 0, WorkerCarryCapacity(u.Team));
     }
 
     void Assigned(Unit u, JobBoard board, JobCategory cat)

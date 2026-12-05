@@ -146,6 +146,7 @@ public partial class ConnectionOverlay : Control
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
         if (!Visible || _mode != Mode.Connecting) return;
         _time += delta;
         int n = 1 + (int)(_time / 0.45) % 3;

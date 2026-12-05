@@ -14,7 +14,7 @@ public partial class Main
     /// <summary>
     /// Single-player tour step "buildhint": (1) build mode with a chest over the hero's own cell: the hint
     /// beside the mouse shows exactly the placement problem in red (screenshot "build_hint_blocked");
-    /// (2) a free spot beyond the reach shows the neutral far-spot hint; a free spot in reach shows none.
+    /// (2) a free spot beyond the reach shows the orange far-spot hint (0.15); a free spot in reach shows none.
     /// (3) the resource bar's "Mehr ▾" toggle sits right of the bar resources and unfolds only the stockpile
     /// entries the bar does not show (screenshot "bar_more"); a second click folds it. Prints "[auto] buildhint: … ok=…".
     /// </summary>
@@ -71,7 +71,7 @@ public partial class Main
                 await Wait(0.2);
                 await Frames(2);
                 farHint = menu.CursorHintText;
-                farInfo = !menu.CursorHintBlocked;
+                farInfo = !menu.CursorHintBlocked && menu.CursorHintFar; // 0.15: orange, not red
             }
             string nearHint = "?";
             if (FreeCell(chestDef, px + 2, pz + 2) is { } near)
@@ -81,7 +81,7 @@ public partial class Main
                 await Frames(2);
                 nearHint = menu.CursorHintText;
             }
-            GD.Print($"[auto] buildhint: far spot {far} hint '{farHint}' neutral {farInfo}, free spot in reach hint '{nearHint}' ok={farHint == BuildMenu.TextFarHint && farInfo && nearHint == ""}");
+            GD.Print($"[auto] buildhint: far spot {far} hint '{farHint}' orange {farInfo}, free spot in reach hint '{nearHint}' ok={farHint == BuildMenu.TextFarHint && farInfo && nearHint == ""}");
             menu.PointerOverride = null;
             menu.Close();
             await Frames(2);

@@ -24,7 +24,7 @@ public partial class BuildCard : Button
         Name = "Card_" + def.Id;
         FocusMode = FocusModeEnum.None;
         CustomMinimumSize = new Vector2(Width, Height);
-        TooltipText = string.IsNullOrEmpty(def.Description) ? def.Name : $"{def.Name}\n{def.Description}";
+        TooltipText = BaseTooltip(def);
         ApplyStyle(this, false);
 
         var margin = CraftingStyle.Quiet(UiTheme.Margin(6, 5, 6, 5));
@@ -58,7 +58,34 @@ public partial class BuildCard : Button
         col.AddChild(name);
         _cost = CraftingStyle.Quiet(UiTheme.VBox(0));
         col.AddChild(_cost);
+        AddRoleBadge(def); // 0.15
         Refresh(null);
+    }
+
+    /// <summary>0.15: "Spieler" / "Dorf" in the bottom right corner (player or village building), empty for the rest.</summary>
+    public string RoleBadge { get; private set; } = "";
+
+    static string BaseTooltip(BuildingDef def)
+    {
+        string text = string.IsNullOrEmpty(def.Description) ? def.Name : $"{def.Name}\n{def.Description}";
+        return BuildingRoleRules.Tag(def) is { } tag ? $"{text}\n{tag}" : text; // 0.15
+    }
+
+    void AddRoleBadge(BuildingDef def)
+    {
+        var role = BuildingRoleRules.RoleOf(def);
+        if (role == BuildingRole.Neutral) return;
+        RoleBadge = role == BuildingRole.Player ? "Spieler" : "Dorf";
+        var color = role == BuildingRole.Player ? new Color(0.45f, 0.72f, 0.95f) : new Color(0.62f, 0.86f, 0.48f);
+        var badge = new PanelContainer { Name = "Role", MouseFilter = MouseFilterEnum.Ignore };
+        badge.AddThemeStyleboxOverride("panel", UiTheme.Box(color with { A = 0.16f }, 4, color with { A = 0.55f }, 1, 4, 0));
+        badge.AddChild(CraftingStyle.Text(RoleBadge, 10, color, bold: true));
+        badge.SetAnchorsPreset(LayoutPreset.BottomRight);
+        badge.GrowHorizontal = GrowDirection.Begin;
+        badge.GrowVertical = GrowDirection.Begin;
+        badge.OffsetRight = -4;
+        badge.OffsetBottom = -4;
+        AddChild(badge);
     }
 
     /// <summary>
@@ -86,7 +113,7 @@ public partial class BuildCard : Button
     {
         LockText = text;
         Disabled = text != null;
-        TooltipText = (string.IsNullOrEmpty(Def.Description) ? Def.Name : $"{Def.Name}\n{Def.Description}") + (text != null ? $"\n{text}" : "");
+        TooltipText = BaseTooltip(Def) + (text != null ? $"\n{text}" : "");
         if (text == null) return;
         foreach (var c in _cost.GetChildren()) c.QueueFree();
         var l = CraftingStyle.Text(text, 11, UiTheme.Warning);

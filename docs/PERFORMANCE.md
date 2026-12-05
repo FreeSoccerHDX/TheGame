@@ -24,6 +24,12 @@ Andere Prozesse liefen teils parallel (Werte sind daher eher pessimistisch).
   path searches/s ... memory ... net bytes/s ... ms/s: search/active/coarse/separate/net ...
   snapshot=...`.
 
+- `--bench-profiler` (0.15): derselbe Lauf mit eingeschaltetem In-Game-Profiler; gibt zusätzlich
+  `[bench] profiler: … units.search=… units.active=…` (Ø ms je Takt) aus. 10 000 Arbeiter, kopflos:
+  Profiler aus 0,805 ms, an 0,770 ms Takt Ø (Unterschied im Rauschen, Rechner unter Last).
+- Im Spiel: F2 halten + F (Bild) bzw. + T (Server-Takt) zeigt dieselbe Aufteilung live
+  (`src/Game/Profiler.cs`, `src/UI/ProfilerOverlay.cs`).
+
 ## Ergebnisse
 
 ### Kopflos (Server-Takt; Takt = ein 60-Hz-Schritt der Authority)

@@ -106,7 +106,7 @@ public static class BuildingTests
         Assert.Equal(0, BuildingDatabase.Warnings.Count, "warnings: " + string.Join("; ", BuildingDatabase.Warnings));
         Assert.True(BuildingDatabase.All.Count >= 5, "count (with platform and stairs of stage 11; later stages add more)");
         var chest = BuildingDatabase.Get(Chest);
-        Assert.Equal("Kiste", chest.Name, "chest name");
+        Assert.Equal("Spielerlager", chest.Name, "chest name (0.15: the player-only storage)");
         Assert.Equal(12, chest.StorageSlots, "chest slots");
         Assert.Equal(6, chest.Cost.Single(c => c.Item == Planks).Amount, "chest cost");
         Assert.Equal("chest.png", chest.Icon, "chest icon");

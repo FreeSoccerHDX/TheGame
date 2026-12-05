@@ -37,19 +37,20 @@ $village = 'workers,village'
 $tourParts = [ordered]@{
     'tour-basics'    = 'crafting,vitals,building,stations,mods,daynight'
     'tour-world'     = 'levels,machines,power,foundation,jump,uiscale,path'
-    'tour-economy'   = "$village,ux,tech,jobs,food"
+    'tour-economy'   = "$village,ux,tech,jobs,food,techtree,foodstock"
     'tour-forest'    = "$village,forestry,fieldcare,manygnomes,map"
-    'tour-buildflow' = "$village,construction,tools,mine,towncentre"
-    'tour-ui'        = "$village,cursor,orders,terrain,buildhint,menus"
+    'tour-buildflow' = "$village,construction,tools,mine,towncentre,toolmaking,upgrades"
+    'tour-ui'        = "$village,cursor,orders,terrain,buildhint,menus,controls,buildingui,profiler"
     'tour-animals'   = "$village,animals,ramp"
     'tour-combat'    = "$village,combat,defense"
+    'tour-joblogic'  = "$village,jobs,joblogic"
 }
 # Multiplayer parts: groups of tools/mp_test.ps1 ($script:GroupKeys); every part also runs the connection checks.
 $mpParts = [ordered]@{
     'mp-basics'    = 'crafting,vitals,building,stations,levels,machines,power,jump,mods'
-    'mp-economy'   = 'workers,village,research,jobs,food'
-    'mp-buildflow' = 'construction,tools,mine,towncentre'
-    'mp-forest'    = 'forestry,fieldcare,orders'
+    'mp-economy'   = 'workers,village,research,jobs,food,foodstock,joblogic'
+    'mp-buildflow' = 'construction,tools,mine,towncentre,toolmaking,upgrades'
+    'mp-forest'    = 'forestry,fieldcare,orders,controls,buildingui'
     'mp-animals'   = 'animals,ramp'
     'mp-combat'    = 'combat,defense'
 }

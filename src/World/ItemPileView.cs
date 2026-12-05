@@ -55,6 +55,7 @@ public partial class ItemPileView : Node3D
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("piles"); // 0.15 profiler
         _time += (float)delta;
         var cam = _view.Rig?.Camera;
         _haveCam = cam != null && cam.IsInsideTree();

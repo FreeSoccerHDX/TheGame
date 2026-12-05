@@ -1,0 +1,86 @@
+using System;
+
+namespace ModularSandbox.Game;
+
+/// <summary>0.15: who uses a building – the player by hand, or the village's workers.</summary>
+public enum BuildingRole
+{
+    /// <summary>Platforms, stairs, walls, power poles …: nobody works there.</summary>
+    Neutral,
+    /// <summary>Player building: workbench, campfire, chest (Spielerlager), furnace, saw … – the player uses it himself.</summary>
+    Player,
+    /// <summary>Village building: run by workers (mill, mine, fisher …) or serving the village (town centre, storehouse, house, school).</summary>
+    Village,
+}
+
+/// <summary>
+/// 0.15 (agent A): player buildings and village buildings. Shown in the build menu (a tag on every card and
+/// grouping inside each tab) and in the building windows; a click on a village work building opens its window
+/// (StorageWindow with the WorkplaceSection) instead of letting the hero work right away.
+/// </summary>
+public static class BuildingRoleRules
+{
+    public const string PlayerLabel = "Spielergebäude";
+    public const string VillageLabel = "Dorfgebäude";
+    public const string PlayerHint = "Du bedienst es selbst";
+    public const string VillageHint = "Arbeiter betreiben es";
+    public const string VillageServiceHint = "Für das ganze Dorf";
+
+    /// <summary>The role of a building type.</summary>
+    public static BuildingRole RoleOf(BuildingDef def)
+    {
+        if (def == null) return BuildingRole.Neutral;
+        if (IsWorkBuilding(def) || def.WorkerSlots > 0 || def.Inputs != null || VillageRules.IsDropOff(def) || VillageRules.Trains(def)
+            || def.Population > 0 || BuildingUseRules.UseOf(def) == BuildingUse.Research)
+            return BuildingRole.Village;
+        if (def.StorageSlots > 0 || MachineRules.IsMachine(def) || StationCraftRules.IsCraftStation(def)) return BuildingRole.Player;
+        return BuildingRole.Neutral;
+    }
+
+    /// <summary>A village work building: workers produce there and its window shows storage, workers and "Mitarbeiten".</summary>
+    public static bool IsWorkBuilding(BuildingDef def) => HeroWorkRules.CanWork(def);
+
+    /// <summary>"Spielergebäude" / "Dorfgebäude" / null.</summary>
+    public static string Label(BuildingDef def) => RoleOf(def) switch
+    {
+        BuildingRole.Player => PlayerLabel,
+        BuildingRole.Village => VillageLabel,
+        _ => null,
+    };
+
+    /// <summary>"Spielergebäude · Du bedienst es selbst", "Dorfgebäude · Arbeiter betreiben es" …; null for neutral buildings.</summary>
+    public static string Tag(BuildingDef def) => RoleOf(def) switch
+    {
+        BuildingRole.Player => $"{PlayerLabel} · {PlayerHint}",
+        BuildingRole.Village => $"{VillageLabel} · {(def.WorkerSlots > 0 || IsWorkBuilding(def) ? VillageHint : VillageServiceHint)}",
+        _ => null,
+    };
+
+    /// <summary>Sort key inside a build menu tab: player buildings first, then village buildings, then the rest (stable within).</summary>
+    public static int Order(BuildingDef def) => RoleOf(def) switch
+    {
+        BuildingRole.Player => 0,
+        BuildingRole.Village => 1,
+        _ => 2,
+    };
+}
+
+/// <summary>
+/// 0.15 (agent A): a work building as a recipe (the mill: 8 grain → 1 bread). The building window shows the
+/// input and output slots and the progress of the current batch; the authority uses the same numbers.
+/// </summary>
+public sealed record WorkRecipe(string Input, int InputCount, string Output, int OutputCount, double Seconds)
+{
+    /// <summary>The recipe of a work building, null if it has none.</summary>
+    public static WorkRecipe Of(string defId) => defId switch
+    {
+        FoodRules.Mill => new WorkRecipe(FoodRules.Grain, FoodRules.GrainPerBread, FoodRules.Bread, 1, FoodRules.MillSeconds),
+        _ => null,
+    };
+
+    /// <summary>"8 Getreide → 1 Brot · 5 s".</summary>
+    public string Text => $"{InputCount} {ItemDatabase.NameOf(Input)} → {OutputCount} {ItemDatabase.NameOf(Output)} · {Seconds:0.#} s";
+
+    /// <summary>Share (0..1) of the current batch from the building's progress seconds.</summary>
+    public double Share(double progress) => Seconds > 0 ? Math.Clamp(progress / Seconds, 0, 1) : 0;
+}

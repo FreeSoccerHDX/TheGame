@@ -265,6 +265,7 @@ public partial class SelectionHighlight : Node3D
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("selection"); // 0.15 profiler
         if (!ViewAlive || _view.Generator == null)
         {
             if (_built) HideAll();

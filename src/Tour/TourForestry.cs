@@ -174,7 +174,7 @@ public partial class Main
                 rig.ZoomTo(16f, 45f);
                 rig.SnapToTarget();
                 await Wait(0.4);
-                p.StartUsing(forester);
+                StartUsingToWork(forester); // 0.15: the window opens, "Mitarbeiten" there
                 bool works = await WaitFor(() => p.IsHeroWorking && p.HeroWorkId == forester.Id, 10);
                 bool busy = await WaitFor(() => p.HeroWorkBusy && p.HeroWorkSwings > 0, 5);
                 bool plantedOne = await WaitFor(() => _authority.HeroPlanted > planted0, HeroWorkRules.CycleSeconds(FoodRules.Forester) + 6);

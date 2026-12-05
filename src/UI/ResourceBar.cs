@@ -51,6 +51,8 @@ public partial class ResourceBar : Control
     readonly List<string> _extraKeys = new();
     /// <summary>Plain text of the bar, e.g. "Holz 0 · Stein 0 · Nahrung 100 · Bretter 0 · Arbeiter 0 / 5" (tests).</summary>
     public string Text { get; private set; } = "";
+    /// <summary>0.15: tooltip of the Nahrung entry (total and every food item; tests).</summary>
+    public string FoodTooltip { get; private set; } = "";
     /// <summary>Name of the shown age ("Siedlung"; 0.12), "" while none is set.</summary>
     public string AgeText => _age.Text;
 
@@ -189,6 +191,7 @@ public partial class ResourceBar : Control
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
         if (!Visible) return;
         _capTimer -= delta;
         if (_capTimer <= 0)
@@ -210,7 +213,9 @@ public partial class ResourceBar : Control
         var parts = new List<string>();
         foreach (var (key, label) in _counts)
         {
-            int n = items.TryGetValue(key, out int c) ? c : 0;
+            int n = _store.Count(_team, key); // 0.15: Nahrung = the points of all food items
+            if (key == VillageRules.Food && label.GetParent() is Control foodBox)
+                foodBox.TooltipText = FoodTooltip = $"Nahrung: {UiTheme.Number(n)} (alle Lebensmittel im Dorflager)\n" +VillageRules.FoodBreakdown(items);
             int keyCap = CapacityOf?.Invoke(key) ?? int.MaxValue;
             label.Text = keyCap == int.MaxValue ? UiTheme.Number(n) : $"{UiTheme.Number(n)}/{UiTheme.Number(keyCap)}";
             double fill = StorageRules.Fill(n, keyCap);
@@ -238,7 +243,7 @@ public partial class ResourceBar : Control
         foreach (var (key, n) in all)
         {
             var label = AddEntry(_list, key, 20, 15, withName: true);
-            label.Text = StorageRules.Text(n, CapacityOf?.Invoke(key) ?? int.MaxValue);
+            label.Text = StorageRules.Text(n, VillageRules.IsFood(key) ? int.MaxValue : CapacityOf?.Invoke(key) ?? int.MaxValue); // 0.15: food shares the Nahrung capacity
         }
         _list.Columns = Math.Clamp(all.Count, 1, 3);
         _listPanel.Size = Vector2.Zero; // shrink to the new content

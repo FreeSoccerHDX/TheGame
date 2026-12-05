@@ -176,7 +176,7 @@ public sealed partial class GameAuthority
             Events?.Publish(new BuildingRemoved(0, b.Id, b.Def));
             foreach (var c in BuildingDatabase.Get(b.Def)?.Cost ?? new List<BuildCost>())
             {
-                Village?.Add(team, c.Item, c.Amount);
+                StockAdd(team, c.Item, c.Amount); // 0.15: never above the capacity
                 keys.Add(c.Item);
             }
         }
@@ -190,6 +190,7 @@ public sealed partial class GameAuthority
     {
         if (b == null || !(amount > 0) || Buildings.Get(b.Id) != b) return false;
         var def = BuildingDatabase.Get(b.Def);
+        amount = WallDamage(b, def, amount); // 0.15: "wall.health" (GameAuthority.Research.cs)
         float max = DefenseRules.MaxHealth(def);
         float cap = Math.Max(0f, max - DefenseRules.MinHealth(def));
         float before = b.Damage;
@@ -249,7 +250,7 @@ public sealed partial class GameAuthority
     // ---------------------------------------------------------------- repair
 
     /// <summary>A damaged finished building gets repaired by the job board (not with the test hooks of the old worker tests).</summary>
-    bool SiteOrRepair(Building b) => SiteCheck(b) || (ConstructionSiteOverride == null && DefenseRules.NeedsRepair(b));
+    bool SiteOrRepair(Building b) => SiteCheck(b) || (ConstructionSiteOverride == null && (DefenseRules.NeedsRepair(b) || UpgradeRunning(b))); // 0.15: or an upgrade
 
     /// <summary>Job board: a repair job is open while the building is damaged and the stockpile holds its materials.</summary>
     bool RepairJobOpen(Building b) => ConstructionSiteOverride == null && DefenseRules.NeedsRepair(b) && RepairAffordable(b);
@@ -395,7 +396,7 @@ public sealed partial class GameAuthority
             }
             var def = BuildingDatabase.Get(t.Def);
             var f = t.GetFootprint(def);
-            var target = DefenseRules.TowerTarget(f.CenterX, f.CenterZ, def.Defense.Range, _hostileScratch);
+            var target = DefenseRules.TowerTarget(f.CenterX, f.CenterZ, TowerRange(t, def.Defense.Range), _hostileScratch); // 0.15: "tower.range"
             if (target == null)
             {
                 st.Cooldown = 0;
@@ -403,7 +404,7 @@ public sealed partial class GameAuthority
             }
             long guard = _employed.TryGetValue(t.Id, out var set) ? set.FirstOrDefault() : 0;
             double interval = DefenseRules.ShotSeconds(def.Defense, garrison);
-            float damage = def.Defense.Damage;
+            float damage = TowerDamage(t, def.Defense.Damage); // 0.15: "tower.damage" (GameAuthority.Research.cs)
             if (NearAnyPlayer(f.CenterX, f.CenterZ, UnitLod.ActiveRadius))
             {
                 st.Cooldown = interval;

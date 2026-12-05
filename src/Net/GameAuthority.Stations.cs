@@ -48,13 +48,19 @@ public sealed partial class GameAuthority
             return;
         }
         if (SiteRefused(netId, b)) return; // 0.11: construction site
-        if (c.IntoStorage && !BuildingUseRules.AcceptsPlayerItems(def)) // 0.13: workplaces are filled by workers only
+        if (c.IntoStorage && !BuildingUseRules.AcceptsSomePlayerItems(def)) // 0.13: workplaces are filled by workers only
         {
             Sink?.Send(netId, new NoticeEvent(BuildingUseRules.TextNoPutIn, true));
             return;
         }
+        if (c.IntoStorage && c.FromSlot >= 0 && c.FromSlot < p.Inventory.SlotCount && !p.Inventory[c.FromSlot].IsEmpty
+            && !BuildingUseRules.AcceptsPlayerItem(def, p.Inventory[c.FromSlot].Item)) // 0.15: the forester takes saplings only
+        {
+            Sink?.Send(netId, new NoticeEvent(BuildingUseRules.TextOnlySaplings, true));
+            return;
+        }
 
-        var storage = ToSlots(b.Storage, def.StorageSlots);
+        var storage = ToSlots(b.Storage, UpgradeRules.StorageSlots(b, def)); // 0.15: upgraded buildings hold more
         var inventory = new ItemStack[p.Inventory.SlotCount];
         for (int i = 0; i < inventory.Length; i++) inventory[i] = p.Inventory[i];
 

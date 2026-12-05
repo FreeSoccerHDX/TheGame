@@ -222,6 +222,7 @@ public partial class UnitView : Node3D
 
     public override void _Process(double delta)
     {
+        using var prof = ModularSandbox.Game.Profiler.Scope("unitview"); // 0.15 profiler
         if (_view == null || _store == null) return;
         ulong t0 = Time.GetTicksUsec();
         float dt = (float)delta;

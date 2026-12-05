@@ -45,6 +45,8 @@ public partial class UnitView
     public UnitOrderCommand LastOrder { get; private set; }
     /// <summary>The overlay (tests).</summary>
     public UnitPanel Panel => _panel;
+    /// <summary>0.15: where the last right click on the world went (tests).</summary>
+    public RightClickRoute LastRoute { get; private set; }
     /// <summary>True while a box is being dragged (tests).</summary>
     public bool Dragging => _dragging;
 
@@ -53,6 +55,8 @@ public partial class UnitView
         _layer = new CanvasLayer { Name = "UnitUi", Layer = 9 };
         _panel = new UnitPanel { Name = "UnitPanel" };
         _panel.IdleClicked += SelectNextIdle;
+        _panel.Food.Requested += (id, dir) => SendWorkerFood(id, dir); // 0.15 (UnitFoodGroup)
+        _panel.CanGiveFood = u => WorkerFoodRules.FoodToGive(_view.Session?.Inventory, u) is { } it && WorkerFoodRules.SlotCapacity(it) > (u.FoodItem == it ? u.FoodCount : 0);
         _layer.AddChild(_panel);
         AddChild(_layer);
         _orderMarker = new MeshInstance3D
@@ -134,8 +138,13 @@ public partial class UnitView
             _dragStart = _dragEnd = mb.Position;
             return true;
         }
-        if (e.IsActionPressed("move_to") && _selected.Count > 0)
+        if (e.IsActionPressed("move_to"))
         {
+            // 0.15: with a selection the workers get the order, also in the hero mode; Alt+right click lets the hero
+            // walk anyway; without a selection the hero walks (ControlRules.RouteRightClick).
+            var route = ControlRules.RouteRightClick(_selected.Count, _view.Rig?.FreeMode == true, mb.AltPressed);
+            LastRoute = route;
+            if (route != RightClickRoute.OrderWorkers) return false;
             Order(mb.Position);
             return true;
         }
@@ -294,6 +303,25 @@ public partial class UnitView
         _orderMarker.Position = new Vector3((float)(mx - _view.OriginX), ground + 0.1f, (float)(mz - _view.OriginZ));
         _orderMarker.Visible = true;
         _orderMarkerTime = 0.5;
+        return cmd;
+    }
+
+    /// <summary>0.15: "Geben" (dir +1: the best food of the inventory, up to the slot's room) or "Nehmen" (dir -1: all of it).</summary>
+    public WorkerFoodCommand SendWorkerFood(long unitId, int dir)
+    {
+        var actions = _view.Session?.Actions;
+        var u = _store.Get(unitId);
+        if (actions == null || u == null) return null;
+        WorkerFoodCommand cmd;
+        if (dir > 0)
+        {
+            string item = WorkerFoodRules.FoodToGive(_view.Session.Inventory, u);
+            if (item == null) return null;
+            int room = WorkerFoodRules.SlotCapacity(item) - (u.FoodItem == item ? u.FoodCount : 0);
+            cmd = new WorkerFoodCommand(unitId, item, Math.Max(1, room));
+        }
+        else cmd = new WorkerFoodCommand(unitId, u.FoodItem, -Math.Max(1, u.FoodCount));
+        actions.Send(cmd);
         return cmd;
     }
 
