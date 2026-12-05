@@ -87,6 +87,8 @@ public sealed class GameSettings
     public int UiScale { get; set; }
     /// <summary>How far trees and rocks are shown: 0..3 = TerrainStreamer.DetailRangeNames ("Niedrig" … "Sehr hoch").</summary>
     public int DetailRange { get; set; } = 2;
+    /// <summary>Small dots along the found path while walking to a clicked target (stage 30).</summary>
+    public bool ShowWaypoints { get; set; } = true;
 
     /// <summary>Autosave interval in minutes (0 = off).</summary>
     public int AutosaveMinutes { get; set; } = 5;
@@ -272,6 +274,7 @@ public sealed class GameSettings
         AudioManager.SetBusVolume(AudioManager.BusAmbience, AmbienceVolume);
         AudioManager.SetBusVolume(AudioManager.BusSfx, SfxVolume);
         global::ModularSandbox.World.CanopyFade.Enabled = CanopyFade;
+        PlayerCharacter.ShowWaypoints = ShowWaypoints;
         TerrainStreamer.SetDetailRange(DetailRange);
         InputSetup.ApplyBindings(KeyBindings);
         Changed?.Invoke();

@@ -84,7 +84,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         }
         var def = BuildingDatabase.Get(b.Def);
         var node = new Node3D { Name = $"Building{b.Id}" };
-        node.AddChild(CreateModel(def));
+        node.AddChild(CreateModelFor(b, def)); // 0.11: construction sites (BuildingViewVillage.cs)
         AddChild(node);
         _nodes[b.Id] = (b, node);
         PlaceBuilding(node, b);
@@ -108,6 +108,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
             return;
         }
         _nodes[b.Id] = (b, entry.Node); // the mirror replaces the object on every upsert
+        UpdateSiteModel(b, entry.Node); // 0.11: site progress, finished site → real model
         PlaceBuilding(entry.Node, b);
     }
 

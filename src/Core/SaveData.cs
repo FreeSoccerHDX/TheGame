@@ -12,7 +12,7 @@ public sealed class WorldMetadata
     public DateTime LastPlayedUtc { get; set; }
     public double PlayTimeSeconds { get; set; }
     public int SchemaVersion { get; set; } = SaveSystem.SchemaVersion;
-    public string GameVersion { get; set; } = "0.10.0";
+    public string GameVersion { get; set; } = "0.11.0";
     public int GeneratorVersion { get; set; } = World.WorldGenerator.Version;
     public int ModifierContractVersion { get; set; } = 1;
     /// <summary>World clock: in-game hours since day 1, 00:00 (stage 29); null in older saves = a new day at 08:00.</summary>
@@ -34,6 +34,8 @@ public sealed class WorldConfig
     public string EdgeRule { get; set; } = "ocean";
     public float BiomeScale { get; set; } = 1f;
     public float WaterLevel { get; set; } = 0f;
+    /// <summary>Hunger and thirst (0.11, chosen in "Neue Welt", default off there); missing in older saves = on.</summary>
+    public bool NeedsEnabled { get; set; } = true;
 }
 
 /// <summary>mod_manifest.json – active mods (empty in the prototype).</summary>

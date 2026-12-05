@@ -56,6 +56,7 @@ public sealed partial class GameAuthority
             Sink?.Send(netId, new NoticeEvent(TextNotMachine, true));
             return null;
         }
+        if (SiteRefused(netId, b)) return null; // 0.11: construction site
         if (StationRules.Distance(b, p.X, p.Z) > StationRange)
         {
             Sink?.Send(netId, new NoticeEvent(TextTooFar, true));
@@ -113,7 +114,7 @@ public sealed partial class GameAuthority
         foreach (var b in Buildings.All)
         {
             var def = BuildingDatabase.Get(b.Def);
-            if (!MachineRules.IsMachine(def)) continue;
+            if (!MachineRules.IsMachine(def) || b.Construction != null) continue; // 0.11: sites do not work
             if (RunMachine(b, def, dt)) MarkBuildingDirty(b);
         }
     }

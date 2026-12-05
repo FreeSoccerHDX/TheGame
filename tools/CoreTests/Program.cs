@@ -49,6 +49,9 @@ public static class Program
         ConveyorTests.Register(Add);
         PowerTests.Register(Add);
         FoundationTests.Register(Add);
+        NavigationTests.Register(Add);
+        UnitTests.Register(Add); // 0.11: worker units
+        VillageTests.Register(Add); // 0.11
 
         int passed = 0, failed = 0;
         foreach (var (name, body) in Tests)

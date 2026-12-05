@@ -36,6 +36,8 @@ public static class InputSetup
         new("toggle_crafting", "Herstellen", GroupActions, new[] { "key:C" }),
         new("toggle_build", "Bauen", GroupActions, new[] { "key:B" }),
         new("build_rotate", "Gebäude drehen", GroupActions, new[] { "key:R" }),
+        // 0.11: selects the next idle worker (also the HUD button "Untätige Arbeiter").
+        new("select_idle_workers", "Untätige Arbeiter", GroupActions, new[] { "key:Period" }),
         // Turning and tilting the camera are unbound by default (Q/E and R/F stay free); they can be bound in the options.
         new("cam_rot_left", "Kamera links drehen", GroupCamera, Array.Empty<string>()),
         new("cam_rot_right", "Kamera rechts drehen", GroupCamera, Array.Empty<string>()),

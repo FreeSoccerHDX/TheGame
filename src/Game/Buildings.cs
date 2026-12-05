@@ -68,6 +68,18 @@ public sealed class BuildingDef
     public float MachineSpeed { get; set; } = 1f;
     /// <summary>Fuel the machine burns (stage 23); empty = needs no fuel.</summary>
     public List<FuelValue> Fuel { get; set; }
+    /// <summary>Village (0.11): seconds of work a construction site needs; null = from the cost (VillageRules.BuildSeconds).</summary>
+    public float? BuildSeconds { get; set; }
+    /// <summary>Village (0.11): population limit this building adds when finished (town centre, house).</summary>
+    public int Population { get; set; }
+    /// <summary>Village (0.11): workers deliver here into the team's stockpile (town centre, storehouse).</summary>
+    public bool DropOff { get; set; }
+    /// <summary>Village (0.11): unit this building trains ("worker"), null = none.</summary>
+    public string Trains { get; set; }
+    /// <summary>Village (0.11): cost of one trained unit, taken from the stockpile (keys like VillageRules.Food).</summary>
+    public List<BuildCost> TrainCost { get; set; }
+    /// <summary>Village (0.11): seconds to train one unit.</summary>
+    public float TrainSeconds { get; set; } = 12f;
 }
 
 /// <summary>All building types (loaded by GameData from data/buildings.json).</summary>
@@ -204,6 +216,12 @@ public sealed class Building
     public float Power { get; set; }
     /// <summary>Order queue and output of a crafting station (workbench, campfire; 0.10), null for other buildings (created on first use).</summary>
     public StationState Crafting { get; set; }
+    /// <summary>Village (0.11): seconds of work done while this is a construction site; null = finished (also every building of older saves).</summary>
+    public float? Construction { get; set; }
+    /// <summary>Village (0.11): team of the builder; 0 = VillageRules.DefaultTeam (older saves).</summary>
+    public int Team { get; set; }
+    /// <summary>Village (0.11): training queue of a town centre, null for other buildings (created on first use).</summary>
+    public TrainingState Training { get; set; }
 
     /// <summary>Footprint of this building (needs its definition; unknown definition = 1×1).</summary>
     public Footprint GetFootprint(BuildingDef def = null)
@@ -227,6 +245,9 @@ public sealed class Building
         Belt = Belt?.Select(i => i.Clone()).ToList(),
         Filter = Filter,
         Crafting = Crafting?.Clone(),
+        Construction = Construction,
+        Team = Team,
+        Training = Training?.Clone(),
     };
 }
 
@@ -457,17 +478,25 @@ public static class BuildRules
     /// <summary>True if (px, pz) is within building reach of the footprint.</summary>
     public static bool InReach(Footprint f, double px, double pz, double slack = 0) => f.DistanceTo(px, pz) <= Reach + slack;
 
-    /// <summary>"2 Bretter, 1 Stein" of what the inventory lacks for the cost (empty = nothing missing).</summary>
-    public static string MissingText(BuildingDef def, Inventory inv)
+    /// <summary>
+    /// "2 Bretter, 1 Stein" of what the inventory (plus the village stockpile <paramref name="stock"/>,
+    /// 0.11) lacks for the cost (empty = nothing missing).
+    /// </summary>
+    public static string MissingText(BuildingDef def, Inventory inv, IReadOnlyDictionary<string, int> stock = null)
     {
         var parts = new List<string>();
         foreach (var c in def?.Cost ?? new List<BuildCost>())
         {
-            int have = inv?.Count(c.Item) ?? 0;
+            int have = Have(c.Item, inv, stock);
             if (have < c.Amount) parts.Add($"{c.Amount - have} {ItemDatabase.NameOf(c.Item)}");
         }
         return string.Join(", ", parts);
     }
 
-    public static bool CanAfford(BuildingDef def, Inventory inv) => def != null && def.Cost.All(c => (inv?.Count(c.Item) ?? 0) >= c.Amount);
+    public static bool CanAfford(BuildingDef def, Inventory inv, IReadOnlyDictionary<string, int> stock = null) =>
+        def != null && def.Cost.All(c => Have(c.Item, inv, stock) >= c.Amount);
+
+    /// <summary>Inventory plus stockpile count of an item (0.11: costs are paid from the stockpile first).</summary>
+    public static int Have(string item, Inventory inv, IReadOnlyDictionary<string, int> stock = null) =>
+        (inv?.Count(item) ?? 0) + (stock != null && stock.TryGetValue(item, out int n) ? n : 0);
 }

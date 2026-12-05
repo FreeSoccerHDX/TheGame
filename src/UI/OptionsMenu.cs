@@ -304,6 +304,10 @@ public partial class OptionsMenu : Control
             });
 
         box.AddChild(UiTheme.Spacer(4));
+        box.AddChild(Caption("Steuerung"));
+        AddToggle(box, "waypoints", "Wegpunkte anzeigen", "Beim Laufen per Klick zeigen kleine Punkte den gefundenen Weg um Bäume, Felsen und Gebäude.", (s, on) => s.ShowWaypoints = on);
+
+        box.AddChild(UiTheme.Spacer(4));
         box.AddChild(Caption("Mehrspieler"));
         _playerName = new LineEdit
         {
@@ -688,6 +692,7 @@ public partial class OptionsMenu : Control
         _toggles["canopy"].SetPressedNoSignal(s.CanopyFade);
         _toggles["fps"].SetPressedNoSignal(s.ShowFps);
         _toggles["weather"].SetPressedNoSignal(s.WeatherEffects);
+        _toggles["waypoints"].SetPressedNoSignal(s.ShowWaypoints);
         Select(_detail, s.DetailRange);
         Select(_uiScale, s.UiScale);
         Select(_autosave, Array.IndexOf(GameSettings.AutosaveChoices, s.AutosaveMinutes));

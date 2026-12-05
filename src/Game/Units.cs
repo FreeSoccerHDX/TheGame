@@ -1,0 +1,313 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace ModularSandbox.Game;
+
+// Worker units (0.11, roadmap stage 31). Godot-free: the authority (GameAuthority.Units.cs) owns
+// the store and runs the workers; clients mirror it (snapshot, UnitUpsertEvent, UnitMovesEvent).
+
+/// <summary>The order a unit follows (what the player told it to do).</summary>
+public enum UnitOrder : byte
+{
+    /// <summary>Nothing to do (shown with the idle marker).</summary>
+    Idle = 0,
+    /// <summary>Walk to a point, then idle.</summary>
+    Move = 1,
+    /// <summary>Chop or mine nodes of one kind, carry the yield to the nearest drop-off, repeat.</summary>
+    Gather = 2,
+    /// <summary>Work on a construction site, then the next one nearby.</summary>
+    Build = 3,
+    /// <summary>Carry the content of an item pile to the nearest drop-off.</summary>
+    Haul = 4,
+}
+
+/// <summary>What the unit is doing right now (drives the animation).</summary>
+public enum UnitActivity : byte
+{
+    Idle = 0,
+    Walk = 1,
+    /// <summary>Swinging the tool (chopping, mining, hammering).</summary>
+    Work = 2,
+}
+
+/// <summary>Position and motion of one unit, sent several times a second (UnitMovesEvent).</summary>
+/// <param name="VX">Velocity (m/s) for the client's extrapolation between updates.</param>
+public readonly record struct UnitPose(long Id, double X, double Z, float Facing, float VX, float VZ, UnitActivity Activity);
+
+/// <summary>One unit (a worker of a team). Copies travel in snapshots and events; the authority's object is the truth.</summary>
+public sealed class Unit
+{
+    public long Id { get; set; }
+    public int Team { get; set; } = 1;
+    public string Kind { get; set; } = UnitRules.Worker;
+    public double X { get; set; }
+    public double Z { get; set; }
+    /// <summary>Rotation around the vertical axis; 0 faces -Z.</summary>
+    public float Facing { get; set; }
+    public float VX { get; set; }
+    public float VZ { get; set; }
+    public UnitOrder Order { get; set; }
+    public UnitActivity Activity { get; set; }
+    /// <summary>Carried item id (null = empty hands) and amount (at most UnitRules.CarryCapacity).</summary>
+    public string Carry { get; set; }
+    public int CarryCount { get; set; }
+    /// <summary>Gather: the node worked on (or walked to).</summary>
+    public ResourceId? Node { get; set; }
+    /// <summary>Gather: kind of node to look for when the current one is used up.</summary>
+    public ResourceKind GatherKind { get; set; }
+    /// <summary>Build: construction site id; Haul: pile id.</summary>
+    public long Target { get; set; }
+    /// <summary>Move: destination; Gather: where the work area is (the last node).</summary>
+    public double GoalX { get; set; }
+    public double GoalZ { get; set; }
+    /// <summary>On the way to a drop-off with the load.</summary>
+    public bool Delivering { get; set; }
+    /// <summary>Gather/Haul: no drop-off found (waits with its load); shown in the panel.</summary>
+    public bool NoDropOff { get; set; }
+
+    public Unit Clone() => (Unit)MemberwiseClone();
+
+    /// <summary>Takes over every field of <paramref name="o"/> (mirrors keep their objects).</summary>
+    public void CopyFrom(Unit o)
+    {
+        Team = o.Team;
+        Kind = o.Kind;
+        X = o.X;
+        Z = o.Z;
+        Facing = o.Facing;
+        VX = o.VX;
+        VZ = o.VZ;
+        Order = o.Order;
+        Activity = o.Activity;
+        Carry = o.Carry;
+        CarryCount = o.CarryCount;
+        Node = o.Node;
+        GatherKind = o.GatherKind;
+        Target = o.Target;
+        GoalX = o.GoalX;
+        GoalZ = o.GoalZ;
+        Delivering = o.Delivering;
+        NoDropOff = o.NoDropOff;
+    }
+
+    /// <summary>Tool shown in the hand for the current order: "axe", "pickaxe", "hammer", "basket" or null.</summary>
+    [JsonIgnore]
+    public string Tool => UnitRules.ToolFor(this);
+
+    [JsonIgnore]
+    public bool IsIdle => Order == UnitOrder.Idle;
+}
+
+/// <summary>Numbers and texts of the worker rules (shared by authority, view and panel).</summary>
+public static class UnitRules
+{
+    public const string Worker = "worker";
+    /// <summary>Most items a worker carries.</summary>
+    public const int CarryCapacity = 10;
+    /// <summary>Walking speed (m/s; the hero walks 4.2).</summary>
+    public const float Speed = 3.4f;
+    /// <summary>Radius of a worker (pathfinding, separation).</summary>
+    public const float Radius = 0.25f;
+    /// <summary>Seconds of build work a worker adds per call (one call a second).</summary>
+    public const double BuildWorkPerSecond = 1.0;
+    /// <summary>Next node of the same kind is searched within this radius of the last one.</summary>
+    public const double NextNodeRadius = 24;
+    /// <summary>Next construction site is searched within this radius.</summary>
+    public const double NextSiteRadius = 30;
+    /// <summary>A worker uses a building (drop-off, site) within this distance of its footprint.</summary>
+    public const double BuildingReach = 1.3;
+    /// <summary>Most units in one order.</summary>
+    public const int MaxOrderUnits = 200;
+
+    public static string ToolFor(Unit u) => u?.Order switch
+    {
+        UnitOrder.Gather => u.Delivering ? "basket" : u.GatherKind == ResourceKind.Rock ? "pickaxe" : "axe",
+        UnitOrder.Build => "hammer",
+        UnitOrder.Haul => "basket",
+        _ => null,
+    };
+
+    /// <summary>German job name for the panel ("Holz fällen", "Bauen", …).</summary>
+    public static string JobText(Unit u) => u.Order switch
+    {
+        UnitOrder.Move => "Unterwegs",
+        UnitOrder.Gather when u.NoDropOff => "Kein Lager erreichbar",
+        UnitOrder.Gather when u.Delivering => "Bringt Ladung zum Lager",
+        UnitOrder.Gather => u.GatherKind == ResourceKind.Rock ? "Stein abbauen" : "Holz fällen",
+        UnitOrder.Build => "Bauen",
+        UnitOrder.Haul when u.NoDropOff => "Kein Lager erreichbar",
+        UnitOrder.Haul => "Trägt Gegenstände",
+        _ => "Untätig",
+    };
+
+    /// <summary>
+    /// Formation spread for a move order: slot <paramref name="index"/> of <paramref name="count"/>
+    /// units around the clicked point (a filled square grid, 1.1 m apart, centred).
+    /// </summary>
+    public static (double X, double Z) FormationOffset(int index, int count)
+    {
+        if (count <= 1) return (0, 0);
+        int side = (int)Math.Ceiling(Math.Sqrt(count));
+        int row = index / side, col = index % side;
+        int rows = (count + side - 1) / side;
+        const double gap = 1.1;
+        return ((col - (side - 1) * 0.5) * gap, (row - (rows - 1) * 0.5) * gap);
+    }
+}
+
+/// <summary>All units of the world (authority: the truth, saved in entities/units.json; client: the mirror).</summary>
+public sealed class UnitStore
+{
+    public const string FileName = "units.json";
+    const int FileVersion = 1;
+
+    readonly Dictionary<long, Unit> _byId = new();
+    long _nextId = 1;
+
+    public event Action<Unit> Added;
+    public event Action<Unit> Removed;
+    public event Action<Unit> Changed;
+
+    public IReadOnlyCollection<Unit> All => _byId.Values;
+    public int Count => _byId.Count;
+    public long NextId => _nextId;
+    /// <summary>Problem of the last Load or Save (null = fine).</summary>
+    public string LastError { get; private set; }
+
+    public Unit Get(long id) => _byId.TryGetValue(id, out var u) ? u : null;
+
+    /// <summary>Adds a new unit with the next id (authority) and raises Added.</summary>
+    public Unit Add(Unit unit)
+    {
+        unit.Id = _nextId++;
+        _byId[unit.Id] = unit;
+        Added?.Invoke(unit);
+        return unit;
+    }
+
+    /// <summary>Takes over a unit as the authority sent it (copy into the existing object, or a new copy); raises Changed or Added.</summary>
+    public Unit Upsert(Unit unit)
+    {
+        if (unit == null || unit.Id <= 0 || !double.IsFinite(unit.X) || !double.IsFinite(unit.Z)) return null;
+        _nextId = Math.Max(_nextId, unit.Id + 1);
+        if (_byId.TryGetValue(unit.Id, out var existing))
+        {
+            existing.CopyFrom(unit);
+            Changed?.Invoke(existing);
+            return existing;
+        }
+        var copy = unit.Clone();
+        _byId[copy.Id] = copy;
+        Added?.Invoke(copy);
+        return copy;
+    }
+
+    /// <summary>Raises Changed for a unit the authority changed in place.</summary>
+    public void Touch(Unit unit)
+    {
+        if (unit != null && _byId.ContainsKey(unit.Id)) Changed?.Invoke(unit);
+    }
+
+    /// <summary>Takes over positions (no events: views read them every frame).</summary>
+    public void ApplyPoses(IEnumerable<UnitPose> poses)
+    {
+        foreach (var p in poses ?? Enumerable.Empty<UnitPose>())
+        {
+            if (!_byId.TryGetValue(p.Id, out var u) || !double.IsFinite(p.X) || !double.IsFinite(p.Z)) continue;
+            u.X = p.X;
+            u.Z = p.Z;
+            u.Facing = p.Facing;
+            u.VX = float.IsFinite(p.VX) ? p.VX : 0f;
+            u.VZ = float.IsFinite(p.VZ) ? p.VZ : 0f;
+            u.Activity = p.Activity;
+        }
+    }
+
+    public bool Remove(long id)
+    {
+        if (!_byId.Remove(id, out var u)) return false;
+        Removed?.Invoke(u);
+        return true;
+    }
+
+    /// <summary>Replaces everything (snapshot on join); raises Removed/Added/Changed.</summary>
+    public void ReplaceAll(IEnumerable<Unit> units)
+    {
+        var keep = new HashSet<long>((units ?? Enumerable.Empty<Unit>()).Where(u => u != null).Select(u => u.Id));
+        foreach (var id in _byId.Keys.Where(id => !keep.Contains(id)).ToList()) Remove(id);
+        foreach (var u in units ?? Enumerable.Empty<Unit>()) Upsert(u);
+    }
+
+    sealed class FileDto
+    {
+        public int Version { get; set; }
+        public long NextId { get; set; }
+        public List<Unit> Units { get; set; } = new();
+    }
+
+    /// <summary>Loads entities/units.json (missing file = none), without events. Unreadable files are skipped (LastError).</summary>
+    public void Load(string entitiesFolder)
+    {
+        _byId.Clear();
+        _nextId = 1;
+        LastError = null;
+        if (string.IsNullOrEmpty(entitiesFolder)) return;
+        string path = Path.Combine(entitiesFolder, FileName);
+        if (!File.Exists(path)) return;
+        try
+        {
+            var file = JsonSerializer.Deserialize<FileDto>(GameJson.StripBom(File.ReadAllText(path)), GameJson.Read)
+                       ?? throw new InvalidDataException("empty document");
+            if (file.Version > FileVersion || file.Version < 1)
+            {
+                LastError = $"{FileName}: version {file.Version} not supported, skipped";
+                return;
+            }
+            foreach (var u in file.Units ?? new List<Unit>())
+            {
+                if (u == null || u.Id <= 0 || _byId.ContainsKey(u.Id) || !double.IsFinite(u.X) || !double.IsFinite(u.Z)) continue;
+                u.CarryCount = Math.Clamp(u.CarryCount, 0, UnitRules.CarryCapacity);
+                if (u.CarryCount == 0) u.Carry = null;
+                u.Activity = UnitActivity.Idle;
+                u.VX = u.VZ = 0f;
+                _byId[u.Id] = u;
+                _nextId = Math.Max(_nextId, u.Id + 1);
+            }
+            _nextId = Math.Max(_nextId, file.NextId);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException)
+        {
+            _byId.Clear();
+            _nextId = 1;
+            LastError = $"{FileName}: unreadable, skipped ({e.Message})";
+        }
+    }
+
+    /// <summary>Writes entities/units.json atomically; problems go to LastError.</summary>
+    public void Save(string entitiesFolder)
+    {
+        LastError = null;
+        try
+        {
+            if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
+            Directory.CreateDirectory(entitiesFolder);
+            string path = Path.Combine(entitiesFolder, FileName);
+            var file = new FileDto { Version = FileVersion, NextId = _nextId, Units = _byId.Values.OrderBy(u => u.Id).ToList() };
+            string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
+            GameJson.WriteAtomic(path, GameJson.Utf8(json), tmp =>
+            {
+                var back = JsonSerializer.Deserialize<FileDto>(File.ReadAllText(tmp), GameJson.Read);
+                if (back == null || back.Version != FileVersion || (back.Units?.Count ?? 0) != file.Units.Count)
+                    throw new InvalidDataException("validation of the written unit file failed");
+            });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException or ArgumentException)
+        {
+            LastError = $"{FileName}: not saved ({e.Message})";
+        }
+    }
+}

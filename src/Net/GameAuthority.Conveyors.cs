@@ -42,6 +42,7 @@ public sealed partial class GameAuthority
         _cellIndex.Clear();
         foreach (var b in Buildings.All)
         {
+            if (b.Construction != null) continue; // 0.11: sites do not work
             if (ConveyorRules.IsBelt(b)) (belts ??= new()).Add(b);
             else if (ConveyorRules.IsInserter(b)) (inserters ??= new()).Add(b);
         }

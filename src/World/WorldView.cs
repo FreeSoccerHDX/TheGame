@@ -32,6 +32,8 @@ public partial class WorldView : Node3D
     public SelectionHighlight Highlight { get; private set; }
     /// <summary>Other players' figures; null without a session.</summary>
     public RemotePlayerSet Remotes { get; private set; }
+    /// <summary>Worker units, their selection and orders (0.11); null without a session.</summary>
+    public UnitView Units { get; private set; }
 
     PlayerState _start;
     bool _withPlayer;
@@ -74,6 +76,7 @@ public partial class WorldView : Node3D
             AddChild(ConveyorView.For(this, Session.Buildings)); // stage 25: items on belts, inserter arms
             AddChild(PowerView.For(this, Session.Buildings)); // stage 24: wires, lamps, water wheels
             AddChild(EntityView.For(this, Session.Entities)); // stage 5: test entity (signpost)
+            AddChild(Units = UnitView.For(this, Session.Units)); // 0.11: worker units
             Highlight = new SelectionHighlight { Name = "Highlight" };
             Highlight.Init(this);
             AddChild(Highlight);

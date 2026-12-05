@@ -3,7 +3,8 @@ using Godot;
 
 namespace ModularSandbox.UI;
 
-public sealed record NewWorldRequest(string Name, string SeedText, int Width, int Height);
+/// <param name="Needs">Hunger and thirst on (0.11 world setting; the dialog's default is off).</param>
+public sealed record NewWorldRequest(string Name, string SeedText, int Width, int Height, bool Needs = false);
 
 /// <summary>Create-world form: name, seed, size presets or separate width/height (K36).</summary>
 public partial class NewWorldDialog : Control
@@ -29,6 +30,7 @@ public partial class NewWorldDialog : Control
     readonly SpinBox _height;
     readonly Label _error;
     readonly Label _info;
+    readonly CheckBox _needs;
 
     public NewWorldDialog()
     {
@@ -72,6 +74,12 @@ public partial class NewWorldDialog : Control
         AddRow(grid, "Breite × Höhe", dims);
         _width.ValueChanged += _ => UpdateInfo();
         _height.ValueChanged += _ => UpdateInfo();
+
+        // 0.11: hunger and thirst are a setting of the world (off = the figure never needs food or water).
+        _needs = new CheckBox { Name = "Needs", Text = "Hunger und Durst", ButtonPressed = false, FocusMode = FocusModeEnum.None };
+        _needs.AddThemeFontSizeOverride("font_size", 17);
+        _needs.TooltipText = "An: Die Figur muss essen und trinken. Aus: Sättigung und Wasser bleiben voll.";
+        AddRow(grid, "Bedürfnisse", _needs);
 
         _info = UiTheme.Label("", 14, UiTheme.TextDim);
         _info.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -135,15 +143,17 @@ public partial class NewWorldDialog : Control
         _seed.Text = "";
         _size.Select(DefaultPreset);
         ApplyPreset(DefaultPreset);
+        _needs.ButtonPressed = false;
         _error.Visible = false;
         Visible = true;
         _name.GrabFocus();
         _name.SelectAll();
     }
 
-    /// <summary>Used by the automated test run.</summary>
-    public void Fill(string name, string seed, int preset)
+    /// <summary>Used by the automated test run (<paramref name="needs"/>: hunger and thirst, on for the tour's vitals checks).</summary>
+    public void Fill(string name, string seed, int preset, bool needs = true)
     {
+        _needs.ButtonPressed = needs;
         _name.Text = name;
         _seed.Text = seed;
         _size.Select(preset);
@@ -162,7 +172,7 @@ public partial class NewWorldDialog : Control
         }
         string seed = _seed.Text.Trim();
         if (seed.Length == 0) seed = RandomSeed();
-        CreateRequested?.Invoke(new NewWorldRequest(name, seed, (int)_width.Value, (int)_height.Value));
+        CreateRequested?.Invoke(new NewWorldRequest(name, seed, (int)_width.Value, (int)_height.Value, _needs.ButtonPressed));
     }
 
     void ApplyPreset(int index)

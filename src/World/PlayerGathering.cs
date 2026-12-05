@@ -290,7 +290,7 @@ public partial class PlayerCharacter
             double angle = (_useTries - 1) * 0.9;
             double rx = ux / d * Math.Cos(angle) - uz / d * Math.Sin(angle), rz = ux / d * Math.Sin(angle) + uz / d * Math.Cos(angle);
             double stand = Radius + 0.45;
-            SetMoveTarget(cx + rx * stand, cz + rz * stand);
+            WalkTo(cx + rx * stand, cz + rz * stand);
         }
     }
 
@@ -314,8 +314,8 @@ public partial class PlayerCharacter
             HoverDetail = $"{BindingLabel("interact")} zum Abreißen" + (refund.Length > 0 ? $" · zurück: {refund}" : "");
             return;
         }
-        string verb = UseVerb(def);
-        HoverTitle = $"{name} – {verb}";
+        string verb = b.Construction != null ? "bauen" : UseVerb(def); // 0.11: construction site
+        HoverTitle = b.Construction != null ? $"Baustelle: {name} – {(int)(VillageRules.Progress(b, def) * 100)} %" : $"{name} – {verb}";
         HoverBlocked = Swimming;
         HoverDetail = Swimming ? GameAuthority.TextInWater : $"{BindingLabel("interact")} zum {Capitalize(VerbNoun(verb))}";
         string power = PowerInfo.Text(b, PowerView.Store?.All); // stage 24
@@ -327,6 +327,7 @@ public partial class PlayerCharacter
         "öffnen" => "Öffnen",
         "herstellen" => "Herstellen",
         "kochen" => "Kochen",
+        "bauen" => "Bauen",
         _ => "Benutzen",
     };
 
@@ -462,7 +463,7 @@ public partial class PlayerCharacter
                     return false;
                 }
                 var (ax, az) = ApproachPoint(_job);
-                SetMoveTarget(ax, az);
+                WalkTo(ax, az);
             }
             return false;
         }
@@ -579,7 +580,7 @@ public partial class PlayerCharacter
                 StopDrinking();
                 return;
             }
-            SetMoveTarget(_drinkX, _drinkZ);
+            WalkTo(_drinkX, _drinkZ);
         }
     }
 
@@ -892,7 +893,7 @@ public partial class PlayerCharacter
                 StopPickup();
                 return;
             }
-            SetMoveTarget(pile.X, pile.Z);
+            WalkTo(pile.X, pile.Z);
         }
     }
 

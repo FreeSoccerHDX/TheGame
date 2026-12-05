@@ -1,0 +1,403 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ModularSandbox.Game;
+
+namespace ModularSandbox.Net;
+
+// 0.11 contract between the village (agent V) and the worker units (agent W).
+// Agent V owns this file; agent W only calls the contract members (TeamOf, VillageDeposit,
+// VillageCount, IsDropOff, IsConstructionSite, AddBuildWork).
+//
+// Village economy (roadmap stage 31 part): the shared stockpile of every team (VillageStore, saved as
+// entities/village.json, in the snapshot, VillageEvent with the changed entries), drop-off buildings
+// (town centre, storehouse), construction sites (placed buildings need work: AddBuildWork from
+// workers or the hero's HeroBuildCommand), worker training in the town centre (cost from the
+// stockpile, population limit from town centres and houses; finished units come from
+// SpawnWorker in GameAuthority.Units.cs) and the per-world hunger/thirst switch (NeedsEnabled).
+public sealed partial class GameAuthority
+{
+    /// <summary>Stockpiles of all teams (the session's store on a host; set by the owner of the world).</summary>
+    public VillageStore Village { get; set; } = new();
+
+    /// <summary>Hunger and thirst of this world (0.11 world setting). Off: food and water stay full.</summary>
+    public bool NeedsEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Which placed buildings start as construction sites (0.11). Null = none, every building is finished
+    /// at once (the rule tests that predate 0.11). The game sets <c>_ => true</c>; the automated tours and
+    /// multiplayer tests keep the pre-0.11 buildings instant (test helper: only "Dorf" buildings become
+    /// sites there), so their older checks still find working buildings.
+    /// </summary>
+    public Func<BuildingDef, bool> ConstructionSites { get; set; }
+
+    /// <summary>A unit finished training: (building id, unit id from SpawnWorker, 0 if none was spawned).</summary>
+    public event Action<long, long> UnitTrained;
+
+    /// <summary>Hero work may reach a site from this far (metres from the footprint; the figure stands next to it).</summary>
+    public const double HeroBuildReach = 2.5;
+
+    readonly Dictionary<int, double> _heroBuildAt = new();
+    double _villageTimer;
+
+    // ---------------------------------------------------------------- contract (agent W)
+
+    /// <summary>Team of a player (co-op: everybody is team 1 for now).</summary>
+    public int TeamOf(long playerNetId) => VillageRules.TeamOfPlayer(playerNetId);
+
+    /// <summary>Puts items into the team's shared village stockpile; returns how many were accepted.</summary>
+    public int VillageDeposit(int team, string item, int count)
+    {
+        if (count <= 0 || Village == null || !VillageRules.CanDeposit(item)) return 0;
+        var (key, per) = VillageRules.KeyOf(item);
+        Village.Add(team, key, count * per);
+        SyncVillage(team, key);
+        return count;
+    }
+
+    /// <summary>How many of an item the team's stockpile holds.</summary>
+    public int VillageCount(int team, string item) => Village?.Count(team, item) ?? 0;
+
+    /// <summary>True for buildings where workers drop off what they carry (town centre, storehouse).</summary>
+    public bool IsDropOff(Building b) => b != null && b.Construction == null && VillageRules.IsDropOff(BuildingDatabase.Get(b.Def));
+
+    /// <summary>True while a placed building is still a construction site.</summary>
+    public bool IsConstructionSite(Building b) => b?.Construction != null;
+
+    /// <summary>Adds work to a construction site (worker or hero); returns true when it got finished by this call.</summary>
+    public bool AddBuildWork(long buildingId, double workSeconds)
+    {
+        var b = Buildings?.Get(buildingId);
+        if (b?.Construction == null || !(workSeconds > 0) || !double.IsFinite(workSeconds)) return false;
+        float total = VillageRules.BuildSeconds(BuildingDatabase.Get(b.Def));
+        b.Construction = (float)Math.Min(total, b.Construction.Value + workSeconds);
+        if (b.Construction.Value < total - 1e-4f)
+        {
+            MarkBuildingDirty(b); // progress goes out with the next flush
+            return false;
+        }
+        b.Construction = null;
+        Buildings.Upsert(b);
+        Sink?.Broadcast(new BuildingUpsertEvent(b.Clone(), 0));
+        SyncPopulation(VillageRules.TeamOf(b), force: false);
+        return true;
+    }
+
+    // ---------------------------------------------------------------- setup (owner of the world)
+
+    /// <summary>A new village (no village file yet): the team gets <see cref="VillageRules.StartStock"/>.</summary>
+    public void SeedStartStock(int team)
+    {
+        foreach (var (key, n) in VillageRules.StartStock) Village.Add(team, key, n);
+        SyncVillage(team, VillageRules.StartStock.Keys.ToArray());
+    }
+
+    /// <summary>
+    /// Places a finished town centre for the team near (x, z) if the team has none (new worlds and old
+    /// saves): the first free, flat spot on rings 14..40 m around the point, starting north. Returns
+    /// the new building or null (already there or no room).
+    /// </summary>
+    public Building EnsureTownCenter(int team, double x, double z)
+    {
+        var def = BuildingDatabase.Get(VillageRules.TownCenter);
+        if (def == null || Buildings == null) return null;
+        if (Buildings.All.Any(b => b.Def == def.Id && VillageRules.TeamOf(b) == team)) return null;
+        for (double r = 14; r <= 40; r += 2)
+        {
+            int steps = 16;
+            for (int i = 0; i < steps; i++)
+            {
+                double a = i * Math.PI * 2 / steps;
+                int cx = (int)Math.Floor(x + Math.Sin(a) * r - def.SizeX * 0.5);
+                int cz = (int)Math.Floor(z - Math.Cos(a) * r - def.SizeZ * 0.5);
+                if (PlacementProblem(def, cx, cz, 0, GroundAt, Nodes, Changes, Buildings) != null) continue;
+                var b = new Building { Def = def.Id, X = cx, Z = cz, Rotation = 0, Owner = "village", Team = team };
+                Buildings.Add(b);
+                Sink?.Broadcast(new BuildingUpsertEvent(b.Clone(), 0));
+                SyncPopulation(team, force: true);
+                return b;
+            }
+        }
+        return null;
+    }
+
+    // ---------------------------------------------------------------- commands
+
+    /// <summary>VillageDepositCommand / TrainUnitCommand / HeroBuildCommand; false = not a village command.</summary>
+    bool HandleVillage(int netId, Player p, GameCommand command)
+    {
+        switch (command)
+        {
+            case VillageDepositCommand c:
+                DepositAll(netId, p, c);
+                return true;
+            case TrainUnitCommand c:
+                Train(netId, p, c);
+                return true;
+            case HeroBuildCommand c:
+                HeroBuild(netId, p, c.BuildingId);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    Building VillageBuildingInReach(int netId, Player p, long id, out BuildingDef def)
+    {
+        def = null;
+        var b = Buildings?.Get(id);
+        if (b == null)
+        {
+            Sink?.Send(netId, new BuildingRemovedEvent(id, 0));
+            return null;
+        }
+        def = BuildingDatabase.Get(b.Def);
+        if (SiteRefused(netId, b)) return null;
+        if (StationRules.Distance(b, p.X, p.Z) > StationRange + Math.Max(def?.SizeX ?? 1, def?.SizeZ ?? 1) * 0.5)
+        {
+            Sink?.Send(netId, new NoticeEvent(TextTooFar, true));
+            return null;
+        }
+        return b;
+    }
+
+    void DepositAll(int netId, Player p, VillageDepositCommand c)
+    {
+        var b = VillageBuildingInReach(netId, p, c.BuildingId, out var def);
+        if (b == null) return;
+        if (!VillageRules.IsDropOff(def))
+        {
+            Sink?.Send(netId, new NoticeEvent(VillageRules.TextNotVillage, true));
+            return;
+        }
+        int team = TeamOf(netId);
+        var moved = new List<ItemStack>();
+        var keys = new HashSet<string>();
+        foreach (var item in p.Inventory.ToData().Where(s => s != null && s.Count > 0).Select(s => s.Item).Distinct().ToList())
+        {
+            if (!string.IsNullOrEmpty(c.Item) && item != c.Item) continue;
+            if (!VillageRules.CanDeposit(item)) continue;
+            int removed = p.Inventory.Remove(item, p.Inventory.Count(item));
+            if (removed <= 0) continue;
+            var (key, per) = VillageRules.KeyOf(item);
+            Village.Add(team, key, removed * per);
+            keys.Add(key);
+            moved.Add(new ItemStack(item, removed));
+        }
+        if (moved.Count == 0)
+        {
+            Sink?.Send(netId, new NoticeEvent(VillageRules.TextNothingToStore, true));
+            return;
+        }
+        SyncInventory(netId, p);
+        SyncVillage(team, keys.ToArray());
+        Sink?.Send(netId, new NoticeEvent("Eingelagert: " + string.Join(", ", moved.Select(m => $"{m.Count} {ItemDatabase.NameOf(m.Item)}")), false));
+    }
+
+    void Train(int netId, Player p, TrainUnitCommand c)
+    {
+        var b = VillageBuildingInReach(netId, p, c.BuildingId, out var def);
+        if (b == null || c.Count == 0) return;
+        if (!VillageRules.Trains(def))
+        {
+            Sink?.Send(netId, new NoticeEvent(VillageRules.TextNotVillage, true));
+            return;
+        }
+        int team = VillageRules.TeamOf(b);
+        var t = b.Training ??= new TrainingState();
+        var cost = def.TrainCost ?? new List<BuildCost>();
+        if (c.Count < 0)
+        {
+            int m = Math.Min(-c.Count, t.Queued);
+            if (m <= 0) return;
+            t.Queued -= m;
+            if (t.Queued == 0)
+            {
+                t.Progress = 0;
+                t.Status = "";
+            }
+            foreach (var k in cost) Village.Add(team, k.Item, k.Amount * m);
+            SyncVillage(team, cost.Select(k => k.Item).ToArray());
+            BroadcastBuilding(b, netId);
+            return;
+        }
+        int n = Math.Min(c.Count, VillageRules.MaxQueue - t.Queued);
+        if (n <= 0)
+        {
+            Sink?.Send(netId, new NoticeEvent(VillageRules.TextQueueFull, true));
+            return;
+        }
+        int room = VillageRules.Capacity(Buildings.All, team) - WorkerCount(team) - VillageRules.Queued(Buildings.All, team);
+        n = Math.Min(n, room);
+        if (n <= 0)
+        {
+            Sink?.Send(netId, new NoticeEvent(VillageRules.TextNoRoom, true));
+            return;
+        }
+        foreach (var k in cost)
+            if (k.Amount > 0) n = Math.Min(n, Village.Count(team, k.Item) / k.Amount);
+        if (n <= 0)
+        {
+            string missing = string.Join(", ", cost.Where(k => Village.Count(team, k.Item) < k.Amount)
+                .Select(k => $"{k.Amount - Village.Count(team, k.Item)} {VillageRules.NameOf(k.Item)}"));
+            Sink?.Send(netId, new NoticeEvent($"Dem Dorf fehlen: {missing}", true));
+            return;
+        }
+        foreach (var k in cost) Village.Take(team, k.Item, k.Amount * n);
+        t.Queued += n;
+        SyncVillage(team, cost.Select(k => k.Item).ToArray());
+        BroadcastBuilding(b, netId);
+    }
+
+    void HeroBuild(int netId, Player p, long id)
+    {
+        var b = Buildings?.Get(id);
+        if (b == null)
+        {
+            Sink?.Send(netId, new BuildingRemovedEvent(id, 0));
+            return;
+        }
+        if (b.Construction == null) return; // finished meanwhile
+        if (p.Swimming || b.GetFootprint().DistanceTo(p.X, p.Z) > HeroBuildReach + ReachSlack)
+        {
+            Sink?.Send(netId, new NoticeEvent(TextTooFar, true));
+            return;
+        }
+        double now = Changes.Now;
+        if (_heroBuildAt.TryGetValue(netId, out double last) && now >= last && now - last < VillageRules.HeroCycle * MinStrikeInterval) return;
+        _heroBuildAt[netId] = now;
+        if (AddBuildWork(id, VillageRules.HeroWorkPerCycle))
+            Sink?.Send(netId, new NoticeEvent($"{BuildingDatabase.Get(b.Def)?.Name ?? b.Def} ist fertig", false));
+    }
+
+    // ---------------------------------------------------------------- tick
+
+    /// <summary>Training queues and the population numbers (see <see cref="Tick"/>).</summary>
+    void TickVillage(double dt)
+    {
+        if (Buildings == null || Village == null) return;
+        foreach (var b in Buildings.All.ToList())
+        {
+            var t = b.Training;
+            if (t == null || t.Queued <= 0 || b.Construction != null) continue;
+            var def = BuildingDatabase.Get(b.Def);
+            if (!VillageRules.Trains(def)) continue;
+            int team = VillageRules.TeamOf(b);
+            if (WorkerCount(team) >= VillageRules.Capacity(Buildings.All, team))
+            {
+                if (t.Status != VillageRules.TextWaiting)
+                {
+                    t.Status = VillageRules.TextWaiting;
+                    MarkBuildingDirty(b);
+                }
+                continue;
+            }
+            t.Status = "";
+            t.Progress += dt;
+            if (t.Progress < Math.Max(0.1, def.TrainSeconds))
+            {
+                MarkBuildingDirty(b);
+                continue;
+            }
+            t.Progress = 0;
+            t.Queued--;
+            t.Trained++;
+            var f = b.GetFootprint(def);
+            long unit = SpawnWorker(team, f.CenterX, f.Z0 + f.D + 1.0);
+            BroadcastBuilding(b, 0);
+            UnitTrained?.Invoke(b.Id, unit);
+            SyncPopulation(team, force: false);
+        }
+        _villageTimer += dt;
+        if (_villageTimer < 0.5) return;
+        _villageTimer = 0;
+        foreach (int team in Village.Teams.Select(t => t.Team).Union(Buildings.All.Select(VillageRules.TeamOf)).Distinct().ToList())
+            SyncPopulation(team, force: false);
+    }
+
+    // ---------------------------------------------------------------- helpers (also used by building and vitals rules)
+
+    /// <summary>Snapshot part: stockpiles and the world's needs setting.</summary>
+    void AddVillage(WorldSnapshot snapshot)
+    {
+        snapshot.Village = Village?.ToData() ?? new List<VillageTeamData>();
+        snapshot.NeedsEnabled = NeedsEnabled;
+    }
+
+    /// <summary>A building placed by this rule set becomes a construction site.</summary>
+    bool SiteFor(BuildingDef def) => ConstructionSites?.Invoke(def) == true && VillageRules.BuildSeconds(def) > 0f;
+
+    /// <summary>Pays a building's cost: from the team's stockpile first, the rest from the inventory (checked before with BuildRules.CanAfford).</summary>
+    void PayBuildCost(int team, BuildingDef def, Inventory inv)
+    {
+        var changed = new List<string>();
+        foreach (var c in def.Cost)
+        {
+            int fromStock = Village?.Take(team, c.Item, c.Amount) ?? 0;
+            if (fromStock > 0) changed.Add(c.Item);
+            if (c.Amount - fromStock > 0) inv.Remove(c.Item, c.Amount - fromStock);
+        }
+        if (changed.Count > 0) SyncVillage(team, changed.ToArray());
+    }
+
+    /// <summary>
+    /// Tear-down: a construction site refunds its whole cost into the team's stockpile (true = refunded
+    /// here, the inventory refund is skipped); paid training orders always go back to the stockpile.
+    /// </summary>
+    bool RefundToVillage(Building b, BuildingDef def)
+    {
+        int team = VillageRules.TeamOf(b);
+        var keys = new List<string>();
+        if (b.Training?.Queued > 0 && def?.TrainCost != null)
+            foreach (var k in def.TrainCost)
+            {
+                Village.Add(team, k.Item, k.Amount * b.Training.Queued);
+                keys.Add(k.Item);
+            }
+        bool site = b.Construction != null;
+        if (site)
+            foreach (var c in def?.Cost ?? new List<BuildCost>())
+            {
+                Village.Add(team, c.Item, c.Amount);
+                keys.Add(c.Item);
+            }
+        if (keys.Count > 0) SyncVillage(team, keys.ToArray());
+        SyncPopulation(team, force: false);
+        return site;
+    }
+
+    /// <summary>Sites are not usable yet: sends "Noch im Bau" and returns true.</summary>
+    bool SiteRefused(int netId, Building b)
+    {
+        if (b?.Construction == null) return false;
+        Sink?.Send(netId, new NoticeEvent(VillageRules.TextSite, true));
+        return true;
+    }
+
+    void BroadcastBuilding(Building b, int byNetId)
+    {
+        Buildings.Upsert(b);
+        Sink?.Broadcast(new BuildingUpsertEvent(b.Clone(), byNetId));
+    }
+
+    /// <summary>Broadcasts the new counts of the given stockpile keys of a team.</summary>
+    void SyncVillage(int team, params string[] keys)
+    {
+        if (Village == null || keys == null || keys.Length == 0) return;
+        var items = new Dictionary<string, int>();
+        foreach (var k in keys.Distinct()) items[k] = Village.Count(team, k);
+        var (w, cap) = Village.Population(team);
+        Sink?.Broadcast(new VillageEvent(team, items, w, cap));
+    }
+
+    /// <summary>Updates workers and population limit of a team; broadcasts when they changed (or always with force).</summary>
+    void SyncPopulation(int team, bool force)
+    {
+        if (Village == null || Buildings == null) return;
+        int workers = WorkerCount(team), cap = VillageRules.Capacity(Buildings.All, team);
+        var (w0, c0) = Village.Population(team);
+        if (!force && w0 == workers && c0 == cap) return;
+        Village.SetPopulation(team, workers, cap);
+        Sink?.Broadcast(new VillageEvent(team, null, workers, cap));
+    }
+}

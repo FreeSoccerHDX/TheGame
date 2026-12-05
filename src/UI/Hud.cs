@@ -34,6 +34,8 @@ public partial class Hud : Control
     public StorageWindow Storage { get; } = new() { Name = "Storage", Visible = false };
     /// <summary>Clock and weather left of the compass (stage 29). Places and styles itself.</summary>
     public ClockDisplay Clock { get; } = new() { Name = "Clock" };
+    /// <summary>Village resource bar at the top centre (0.11). Bound by Main to the session's stockpile.</summary>
+    public ResourceBar Resources { get; } = new() { Name = "Resources" };
 
     /// <summary>Network line of the debug window ("Einzelspieler", "Host · …", "Client · …"); set by Main.</summary>
     public Func<string> NetInfo { get; set; }
@@ -103,7 +105,7 @@ public partial class Hud : Control
         _toast = UiTheme.Label("", 18, UiTheme.Text, bold: true);
         _toast.SetAnchorsPreset(LayoutPreset.CenterTop);
         _toast.GrowHorizontal = GrowDirection.Both;
-        _toast.OffsetTop = 22;
+        _toast.OffsetTop = 64; // below the resource bar (0.11)
         _toast.HorizontalAlignment = HorizontalAlignment.Center;
         _toast.Modulate = new Color(1, 1, 1, 0);
         AddChild(_toast);
@@ -115,6 +117,7 @@ public partial class Hud : Control
         // Gathering, inventory and crafting overlays. Order = draw order: vitals, work bar and feed
         // below the windows, the cursor tooltip on top.
         AddChild(Vitals);
+        AddChild(Resources);
         Feed.SetAnchorsPreset(LayoutPreset.BottomRight);
         Feed.OffsetLeft = Feed.OffsetRight = -FeedRight;
         Feed.OffsetTop = Feed.OffsetBottom = -FeedBottom;
@@ -202,7 +205,8 @@ public partial class Hud : Control
         var mouse = GetViewport().GetMousePosition();
         bool overMachine = GetNodeOrNull<MachineWindow>("Machine") is { IsOpen: true } mw && mw.PanelRect.HasPoint(mouse);
         bool overStation = GetNodeOrNull<StationWindow>("Station") is { IsOpen: true } sw && sw.PanelRect.HasPoint(mouse);
-        Interaction.HoverSuppressed = Inventory.IsPointerOver || Crafting.IsPointerOver || Storage.IsPointerOver || Build.IsPointerOver || overMachine || overStation;
+        Interaction.HoverSuppressed = Inventory.IsPointerOver || Crafting.IsPointerOver || Storage.IsPointerOver || Build.IsPointerOver || overMachine || overStation
+            || Resources.PanelRect.HasPoint(mouse) || (GetNodeOrNull<VillageWindow>("Village") is { IsOpen: true } vw && vw.PanelRect.HasPoint(mouse));
         Players.Visible = WantPlayerList();
         // The crafting window sits on the left: the debug window moves beside it while both are open.
         float debugX = Crafting.IsOpen && Crafting.PanelRect.Size.X > 0 ? Crafting.PanelRect.End.X + 12 : 18;

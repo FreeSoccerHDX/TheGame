@@ -137,7 +137,9 @@ public partial class BuildMenu : Control
     {
         SetMode(Mode.None);
         if (_inventory != null) _inventory.Changed -= RefreshCosts;
+        if (_session?.Village != null) _session.Village.Changed -= OnVillageChanged;
         _session = session;
+        if (_session?.Village != null) _session.Village.Changed += OnVillageChanged;
         _world = world;
         _inventory = session?.Inventory;
         if (_inventory != null) _inventory.Changed += RefreshCosts;
@@ -299,7 +301,7 @@ public partial class BuildMenu : Control
         string problem = GameAuthority.PlacementProblem(def, x, z, rotation, (gx, gz) => gen.Height(gx, gz), _lookup,
             _session.Changes, _session.Buildings, players, def == _selected ? _level : LevelRules.DefaultLevel(def, PlayerLevel));
         if (problem != null) return problem;
-        if (!BuildRules.CanAfford(def, _session.Inventory)) return $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, _session.Inventory)}";
+        if (!BuildRules.CanAfford(def, _session.Inventory, Stock)) return $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, _session.Inventory, Stock)}";
         return null;
     }
 
@@ -412,7 +414,7 @@ public partial class BuildMenu : Control
                 {
                     PlacedCount++;
                     AudioManager.Play(Sfx.BuildPlace);
-                    if (Current == Mode.Place && _selected != null && !BuildRules.CanAfford(_selected, _session.Inventory)) SetMode(Mode.None);
+                    if (Current == Mode.Place && _selected != null && !BuildRules.CanAfford(_selected, _session.Inventory, Stock)) SetMode(Mode.None);
                 }
                 break;
             case BuildingRemovedEvent r when r.ByNetId == _actions.LocalNetId && r.ByNetId != 0:
@@ -489,8 +491,13 @@ public partial class BuildMenu : Control
 
     void RefreshCosts()
     {
-        foreach (var card in _cardList) card.Refresh(_session?.Inventory);
+        foreach (var card in _cardList) card.Refresh(_session?.Inventory, Stock);
     }
+
+    /// <summary>The local team's village stockpile (0.11: building costs are paid from it first).</summary>
+    IReadOnlyDictionary<string, int> Stock => _session?.Village?.Of(VillageRules.DefaultTeam);
+
+    void OnVillageChanged(int team) => RefreshCosts();
 
     void ShowProblem(string text)
     {

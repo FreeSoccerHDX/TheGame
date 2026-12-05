@@ -30,6 +30,9 @@ public static class WorldExtras
             int placed = session.Entities.PlaceSpawnEntities(x, z);
             GD.Print($"[save] placed {placed} spawn entities near ({x:0.0}, {z:0.0})");
         }
+        session.Village = new VillageStore(); // 0.11: village stockpiles (entities/village.json)
+        session.Village.Load(SaveSystem.EntitiesFolder(save));
+        if (session.Village.LastError != null) GD.PushWarning($"[save] {session.Village.LastError}");
         _active?.Detach();
         session.Stats = WorldStats.Load(StatsFolder(save)).Attach(GameEvents.Bus);
         _active = session.Stats;
@@ -43,6 +46,8 @@ public static class WorldExtras
         {
             session.Entities?.Save(SaveSystem.EntitiesFolder(save));
             session.Stats?.Save(StatsFolder(save));
+            session.Village?.Save(SaveSystem.EntitiesFolder(save));
+            if (session.Village?.LastError != null) GD.PushWarning($"[save] {session.Village.LastError}");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

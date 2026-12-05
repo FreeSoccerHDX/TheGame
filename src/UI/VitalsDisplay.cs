@@ -85,9 +85,19 @@ public partial class VitalsDisplay : Control
     public string Describe() => _session == null ? "" :
         $"Leben {_health.Value.Text} · Sättigung {_food.Value.Text} · Wasser {_water.Value.Text}";
 
+    /// <summary>The food and water rows are shown (0.11: hidden when the world has hunger and thirst switched off).</summary>
+    public bool NeedsShown => _food.Bar.GetParent<Control>().Visible;
+
     public override void _Process(double delta)
     {
         if (_session == null) return;
+        bool needs = _session.NeedsEnabled;
+        if (_food.Bar.GetParent<Control>().Visible != needs)
+        {
+            _food.Bar.GetParent<Control>().Visible = needs;
+            _water.Bar.GetParent<Control>().Visible = needs;
+            _panel.OffsetTop = _panel.OffsetBottom = -Bottom; // shrink to the health row (grows up from the bottom)
+        }
         _time += delta;
         Refresh((float)delta);
     }

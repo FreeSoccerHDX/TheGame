@@ -89,7 +89,8 @@ public sealed partial class GameAuthority
         float food = b.FoodPerSecond, water = b.WaterPerSecond;
         foreach (var (netId, p) in _players)
         {
-            p.Vitals.Decay(dt, food, water);
+            if (NeedsEnabled) p.Vitals.Decay(dt, food, water);
+            else if (p.Vitals.Food < PlayerVitals.Max || p.Vitals.Water < PlayerVitals.Max) p.Vitals.Set(PlayerVitals.Max, PlayerVitals.Max); // 0.11: needs off
             p.Vitals.UpdateHealth(dt, b);
             if (!_vitalsTrack.TryGetValue(netId, out var track)) continue;
             CheckLevels(netId, p, track, b);

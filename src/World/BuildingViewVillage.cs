@@ -1,0 +1,41 @@
+using Godot;
+using ModularSandbox.Game;
+
+namespace ModularSandbox.World;
+
+// Construction sites in the building view (0.11): a building with Construction set shows the
+// scaffold of VillageModels.Site, whose body grows with the progress; when the site is finished the
+// scaffold is replaced by the building's real model.
+public partial class BuildingView
+{
+    static readonly string[] ModelNames = { "Model", "Fallback", VillageModels.SiteName };
+
+    /// <summary>The site scaffold for a construction site, otherwise the building's model.</summary>
+    static Node3D CreateModelFor(Building b, BuildingDef def) =>
+        b?.Construction != null ? VillageModels.Site(def, VillageRules.Progress(b, def)) : CreateModel(def);
+
+    void UpdateSiteModel(Building b, Node3D node)
+    {
+        Node3D model = null;
+        foreach (var name in ModelNames)
+            if (node.GetNodeOrNull<Node3D>(name) is { } m && !m.IsQueuedForDeletion())
+            {
+                model = m;
+                break;
+            }
+        bool isSite = model?.Name == VillageModels.SiteName;
+        var def = BuildingDatabase.Get(b.Def);
+        if (isSite && b.Construction != null)
+        {
+            VillageModels.SetProgress(model, VillageRules.Progress(b, def));
+            return;
+        }
+        if (model != null && isSite == (b.Construction != null)) return;
+        if (model != null)
+        {
+            node.RemoveChild(model);
+            model.QueueFree();
+        }
+        node.AddChild(CreateModelFor(b, def));
+    }
+}

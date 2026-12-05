@@ -125,13 +125,15 @@ public sealed partial class GameAuthority
             BuildRejected(netId, problem);
             return;
         }
-        if (!BuildRules.CanAfford(def, p.Inventory))
+        int team = TeamOf(netId);
+        var stock = Village?.Of(team); // 0.11: costs come from the village stockpile first, then the inventory
+        if (!BuildRules.CanAfford(def, p.Inventory, stock))
         {
-            BuildRejected(netId, $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, p.Inventory)}");
+            BuildRejected(netId, $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, p.Inventory, stock)}");
             return;
         }
 
-        foreach (var cost in def.Cost) p.Inventory.Remove(cost.Item, cost.Amount);
+        PayBuildCost(team, def, p.Inventory);
         var building = new Building
         {
             Def = def.Id,
@@ -140,6 +142,8 @@ public sealed partial class GameAuthority
             Rotation = c.Rotation,
             Level = c.Level,
             Owner = _buildOwnerIds.TryGetValue(netId, out var pid) ? pid : $"net:{netId}",
+            Team = team,
+            Construction = SiteFor(def) ? 0f : null, // 0.11: a construction site until AddBuildWork finishes it
         };
         if (def.StorageSlots > 0)
         {
@@ -174,7 +178,8 @@ public sealed partial class GameAuthority
         var gained = new List<ItemStack>();
         var rest = new List<ItemStack>();
         bool refundOverflow = false;
-        foreach (var cost in def?.Cost ?? new List<BuildCost>())
+        bool toVillage = RefundToVillage(building, def); // 0.11: a site refunds into the stockpile
+        foreach (var cost in (toVillage ? null : def?.Cost) ?? new List<BuildCost>())
         {
             int left = p.Inventory.Add(cost.Item, cost.Amount);
             if (cost.Amount - left > 0) gained.Add(new ItemStack(cost.Item, cost.Amount - left));

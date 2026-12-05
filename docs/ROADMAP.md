@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 26 / 50 Stufen erledigt** (Version 0.10.0) · als Nächstes: **Dorfzentrum, Arbeiter mit Befehlen, gemeinsames Dorflager (Stufen 30–31, Version 0.11)**
+**Stand: 27 / 50 Stufen erledigt** (Version 0.11.0) · als Nächstes: **Auftragsbörse für Arbeiter, Forschung und Zeitalter (Stufen 31, 37 – Version 0.12)**
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 
@@ -67,8 +67,8 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 | # | Stufe | Status | Version |
 |---|---|---|---|
 | 29 | Tag-Nacht-Zyklus, Wetter Stufe 1 (optisch) | ✅ | 0.8 |
-| 30 | Navigation und Pfadfindung | ⬜ | |
-| 31 | Arbeiter, Auftragsbörse, Intelligenzstufen 0–2 | ⬜ | |
+| 30 | Navigation und Pfadfindung | ✅ | 0.11 |
+| 31 | Arbeiter, Auftragsbörse, Intelligenzstufen 0–2 (0.11: Dorfwirtschaft mit Dorflager, Dorfzentrum, Lager, Haus, Baustellen, Arbeiter-Ausbildung) | 🔨 | 0.11 |
 | 32 | Landwirtschaft, Tierhaltung, Forst | ⬜ | |
 | 33 | Gegner und Kampf (beide Steuerungen) | ⬜ | |
 | 34 | Verteidigung: Mauern, Türme | ⬜ | |
@@ -133,6 +133,19 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
      oder Lager, gemeinsames Dorflager mit Rohstoffleiste, Gebäude werden aus dem Dorflager bezahlt.
      Die Figur wird zum Helden, der mithelfen kann, aber für die Wirtschaft nicht nötig ist. Hunger und
      Durst werden eine Einstellung pro Spielstand.
+   - **Stufe 31, Stand 0.11 (Arbeiter):** Arbeiter-Gnomen als Einheiten beim Host/Server (gespeichert,
+     Mehrspieler-Abgleich mit Snapshot, Positionen 5×/s mit Glättung beim Client), Rahmen- und Klickauswahl,
+     Befehle per Rechtsklick (fällen/abbauen mit Tragen bis 10 und Abliefern am Lager, bauen an Baustellen,
+     Beutel tragen, laufen in Formation), Anzeige untätiger Arbeiter (Taste „.“). Noch offen:
+     Auftragsbörse (Arbeiter suchen sich Arbeit selbst) und Intelligenzstufen.
+     *Stand 0.11 (Dorfwirtschaft):* gemeinsames Dorflager pro Team (gespeichert, im Mehrspieler
+     synchron) mit Rohstoffleiste oben und Arbeiterzahl; Essbares wird beim Einlagern zu „Nahrung“.
+     Jede Welt (auch ein alter Spielstand) bekommt ein Dorfzentrum am Startpunkt: Fenster mit Dorflager,
+     „Alles einlagern“ und Arbeiter-Ausbildung (50 Nahrung, 12 s, Wohnraum 5 je Dorfzentrum und Haus).
+     Neue Gebäude Lager (Abgabestelle) und Haus (+5 Wohnraum). Gebäude werden zu Baustellen, bezahlt
+     zuerst aus dem Dorflager, und erst durch Arbeit fertig (Held per Linksklick oder Arbeiter);
+     Abreißen einer Baustelle erstattet ins Dorflager. Hunger und Durst sind eine Einstellung in
+     „Neue Welt“ (Standard aus, alte Welten an).
    - **0.12 – Forschung und Zeitalter** (Stufe 37, vorgezogen): Technologiebaum, Zeitalter schalten Gebäude
      und Einheiten frei, Forschung läuft in Gebäuden.
    - **Danach:** Landwirtschaft, Tierhaltung, Forst (32), Gegner und Kampf (33), Verteidigung (34),
@@ -152,6 +165,7 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 | 0.4.3 | Suche in der Tastenbelegung (Taste oder Aktion), Inventar auf E, Kamera drehen ohne Standardtaste, Steuerungsmodus V entfällt (Figur blickt in Laufrichtung), Startlautstärken 60/10/60/30 %, Hover zeigt Schläge und Ertrag | – |
 | 0.9.0 | Kellerzugang mit Kellerraum auf Ebene −1, Ofen und Säge als Maschinen, Strom mit Wasserrad, Holzgenerator, Strommasten und Lampe, Förderbänder, Greifer und Sortierer | 23, 24, 25 |
 | 0.10.0 | Überarbeitung nach Spieltest: Werkbank und Lagerfeuer mit eigenem Fertigungsfenster (Zutaten und Ergebnisse liegen in der Station), Mengenwahl ±1/5/10, ½, Max, Baumenü mit Reitern, Fundamente unter Gebäuden am Hang, Springen und Überlaufen niedriger Gebäude, UI-Skalierung mit der Fenstergröße; Keller und Bild↑/↓-Ebenenansicht entfernt | – |
+| 0.11.0 | Wegfindung für Klicks; Dorfzentrum mit gemeinsamem Dorflager, Rohstoffleiste, Arbeiter-Ausbildung, Lager und Haus; Gebäude als Baustellen; Arbeiter-Gnome mit Rahmenauswahl und Befehlen (fällen, abbauen, tragen, bauen); Hunger/Durst als Welteinstellung | 30 (31 teilweise) |
 | 0.8.0 | Eventbus mit Weltstatistik, Wegweiser als erstes Objekt, Daten-Mods aus `mods/` (Beispiel-Mod, Prüfung im Mehrspieler), Ebenen −1/0/+1 mit Holzplattform und Holztreppe und Ausblenden oberer Ebenen, Tag-Nacht-Zyklus mit Uhr, Wetter (Klar, Bewölkt, Nebel, Regen, Gewitter) | 5, 11, 29 |
 | 0.7.0 | Bauen (Taste B) mit Vorschau, Drehen und Abreißen, Kiste mit Lager-Oberfläche, Werkbank und Lagerfeuer als Stationen mit eigenen Rezepten, Bratapfel und geröstete Kiefernsamen, Lagerfeuer-Licht | 20, 21, 22 |
 | 0.6.0 | Herstellen von Hand (Taste C, Warteschlange, Stein- und Feuersteinwerkzeuge, Bretter), Hunger, Durst und Leben mit Anzeige, Essen (Rechtsklick) und Trinken (Linksklick auf Wasser), Nahrung von Bäumen, Debug-Fenster (F2), Neigen ohne Standardtaste | 18, 19 |

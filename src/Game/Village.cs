@@ -1,0 +1,311 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+
+namespace ModularSandbox.Game;
+
+// Village economy (0.11, roadmap stage 31 part): the shared stockpile of a team, food values,
+// population, construction sites and worker training. Godot-free (also compiled into CoreTests).
+//
+// Stockpile keys are item ids ("item.wood", "item.planks", …) plus the abstract resource
+// VillageRules.Food ("Nahrung"): every edible item (an item with a "food" value in items.json) is
+// converted on deposit into that many Nahrung points (apple 12, dried meat 30, …). Other items of
+// category "resource" stay what they are. Tools and seeds are never deposited.
+
+/// <summary>Rules and constants of the village economy.</summary>
+public static class VillageRules
+{
+    /// <summary>Co-op: every player belongs to this team (factions come later).</summary>
+    public const int DefaultTeam = 1;
+    /// <summary>Stockpile key of the abstract food resource ("Nahrung").</summary>
+    public const string Food = "village.food";
+    public const string TownCenter = "building.town_center";
+    public const string Storehouse = "building.storehouse";
+    public const string House = "building.house";
+    /// <summary>Build menu tab of the village buildings.</summary>
+    public const string Category = "Dorf";
+    /// <summary>Trainable unit of a town centre ("trains" in buildings.json).</summary>
+    public const string UnitWorker = "worker";
+
+    /// <summary>Most units waiting in one building's training queue.</summary>
+    public const int MaxQueue = 10;
+    /// <summary>Upper limit of the population of a team, whatever the houses say.</summary>
+    public const int MaxPopulation = 200;
+    /// <summary>Seconds of work one hero click cycle adds to a construction site.</summary>
+    public const double HeroWorkPerCycle = 1.0;
+    /// <summary>The hero adds work at most this often (seconds; the client sends one command per cycle).</summary>
+    public const double HeroCycle = 1.0;
+
+    /// <summary>What a new village (new world, or an old save without a village file) owns at the start.</summary>
+    public static IReadOnlyDictionary<string, int> StartStock { get; } = new Dictionary<string, int> { [Food] = 100 };
+
+    /// <summary>Resources shown in the HUD bar (the rest in its expanded list).</summary>
+    public static readonly string[] BarKeys = { "item.wood", "item.stone", Food, "item.planks" };
+
+    public const string TextSite = "Noch im Bau";
+    public const string TextNoRoom = "Kein Wohnraum mehr – baue ein Haus";
+    public const string TextQueueFull = "Die Warteschlange ist voll";
+    public const string TextWaiting = "Wartet auf Wohnraum";
+    public const string TextNothingToStore = "Nichts zum Einlagern";
+    public const string TextNotVillage = "Das ist kein Dorfgebäude";
+
+    /// <summary>Team of a player by its net id (co-op: always <see cref="DefaultTeam"/>).</summary>
+    public static int TeamOfPlayer(long netId) => DefaultTeam;
+
+    /// <summary>Team of a building (buildings of older saves have no team: <see cref="DefaultTeam"/>).</summary>
+    public static int TeamOf(Building b) => b != null && b.Team > 0 ? b.Team : DefaultTeam;
+
+    /// <summary>Nahrung points one item of <paramref name="item"/> gives in the stockpile (its "food" value, at least 1), 0 = not food.</summary>
+    public static int FoodValue(string item)
+    {
+        var def = ItemDatabase.Get(item);
+        return def != null && def.Food > 0f ? Math.Max(1, (int)Math.Round(def.Food)) : 0;
+    }
+
+    /// <summary>True if the item may go into the stockpile (resources and food; not tools or seeds).</summary>
+    public static bool CanDeposit(string item)
+    {
+        var def = ItemDatabase.Get(item);
+        return def != null && (def.Category == "resource" || FoodValue(item) > 0);
+    }
+
+    /// <summary>Stockpile key of a deposited item and how much one item counts (food → Nahrung points).</summary>
+    public static (string Key, int PerItem) KeyOf(string item)
+    {
+        int food = FoodValue(item);
+        return food > 0 ? (Food, food) : (item, 1);
+    }
+
+    /// <summary>German name of a stockpile key ("Nahrung", "Holz", …).</summary>
+    public static string NameOf(string key) => key == Food ? "Nahrung" : ItemDatabase.NameOf(key);
+
+    /// <summary>Item whose icon stands for a stockpile key (Nahrung: the apple).</summary>
+    public static string IconItemOf(string key) => key == Food ? "item.apple" : key;
+
+    /// <summary>Seconds of work a construction site of this type needs: "buildSeconds", else from the cost (½ s per item, 3..60 s).</summary>
+    public static float BuildSeconds(BuildingDef def)
+    {
+        if (def == null) return 0f;
+        if (def.BuildSeconds is { } s) return Math.Max(0f, s);
+        int items = def.Cost?.Sum(c => c.Amount) ?? 0;
+        return Math.Clamp(items * 0.5f, 3f, 60f);
+    }
+
+    public static bool IsSite(Building b) => b?.Construction != null;
+
+    /// <summary>Share of the work done on a site, 0..1 (1 for finished buildings).</summary>
+    public static float Progress(Building b, BuildingDef def = null)
+    {
+        if (b?.Construction == null) return 1f;
+        float total = BuildSeconds(def ?? BuildingDatabase.Get(b.Def));
+        return total <= 0f ? 1f : Math.Clamp(b.Construction.Value / total, 0f, 1f);
+    }
+
+    public static bool IsDropOff(BuildingDef def) => def?.DropOff == true;
+    public static bool Trains(BuildingDef def) => !string.IsNullOrEmpty(def?.Trains);
+
+    /// <summary>Population limit of a team: "population" of its finished buildings (town centre 5, house 5), at most <see cref="MaxPopulation"/>.</summary>
+    public static int Capacity(IEnumerable<Building> buildings, int team)
+    {
+        int cap = 0;
+        foreach (var b in buildings ?? Enumerable.Empty<Building>())
+        {
+            if (b.Construction != null || TeamOf(b) != team) continue;
+            cap += Math.Max(0, BuildingDatabase.Get(b.Def)?.Population ?? 0);
+        }
+        return Math.Min(cap, MaxPopulation);
+    }
+
+    /// <summary>Units waiting in the training queues of a team's buildings.</summary>
+    public static int Queued(IEnumerable<Building> buildings, int team) =>
+        (buildings ?? Enumerable.Empty<Building>()).Where(b => TeamOf(b) == team).Sum(b => b.Training?.Queued ?? 0);
+
+    /// <summary>"50 Nahrung" of a training cost.</summary>
+    public static string CostText(IEnumerable<BuildCost> cost) =>
+        string.Join(", ", (cost ?? Enumerable.Empty<BuildCost>()).Select(c => $"{c.Amount} {NameOf(c.Item)}"));
+}
+
+/// <summary>Training queue of a building that trains units (town centre).</summary>
+public sealed class TrainingState
+{
+    /// <summary>Units ordered and paid, still waiting (the first one is in training).</summary>
+    public int Queued { get; set; }
+    /// <summary>Seconds of training done on the first unit.</summary>
+    public double Progress { get; set; }
+    /// <summary>Units finished so far (counter).</summary>
+    public int Trained { get; set; }
+    /// <summary>"" or VillageRules.TextWaiting while the population limit holds the queue.</summary>
+    public string Status { get; set; } = "";
+
+    public TrainingState Clone() => new() { Queued = Queued, Progress = Progress, Trained = Trained, Status = Status };
+}
+
+/// <summary>Stockpile and population of one team (save file and network form).</summary>
+public sealed class VillageTeamData
+{
+    public int Team { get; set; }
+    public Dictionary<string, int> Items { get; set; } = new();
+    /// <summary>Living worker units (reported by the authority).</summary>
+    public int Workers { get; set; }
+    /// <summary>Population limit (reported by the authority).</summary>
+    public int Capacity { get; set; }
+
+    public VillageTeamData Clone() => new()
+    {
+        Team = Team,
+        Items = new Dictionary<string, int>(Items ?? new Dictionary<string, int>()),
+        Workers = Workers,
+        Capacity = Capacity,
+    };
+}
+
+/// <summary>
+/// The shared stockpiles of all teams: the authority's state on a host/server (saved as
+/// entities/village.json), the mirror on a client. Main thread only.
+/// </summary>
+public sealed class VillageStore
+{
+    public const string FileName = "village.json";
+    const int FileVersion = 1;
+
+    readonly Dictionary<int, VillageTeamData> _teams = new();
+    static readonly IReadOnlyDictionary<string, int> Empty = new Dictionary<string, int>();
+
+    /// <summary>Raised with the team after any change (items or population).</summary>
+    public event Action<int> Changed;
+
+    /// <summary>The last Load found a file (false = new village: start stock and town centre).</summary>
+    public bool FromFile { get; private set; }
+    public string LastError { get; private set; }
+
+    public IReadOnlyCollection<VillageTeamData> Teams => _teams.Values;
+
+    VillageTeamData Team(int team)
+    {
+        if (!_teams.TryGetValue(team, out var t)) _teams[team] = t = new VillageTeamData { Team = team };
+        return t;
+    }
+
+    public int Count(int team, string key) =>
+        key != null && _teams.TryGetValue(team, out var t) && t.Items.TryGetValue(key, out int n) ? n : 0;
+
+    /// <summary>All stockpile entries of a team (read only view; empty if none).</summary>
+    public IReadOnlyDictionary<string, int> Of(int team) => _teams.TryGetValue(team, out var t) ? t.Items : Empty;
+
+    public (int Workers, int Capacity) Population(int team) => _teams.TryGetValue(team, out var t) ? (t.Workers, t.Capacity) : (0, 0);
+
+    public void Add(int team, string key, int count)
+    {
+        if (string.IsNullOrEmpty(key) || count <= 0) return;
+        var t = Team(team);
+        t.Items[key] = t.Items.GetValueOrDefault(key) + count;
+        Changed?.Invoke(team);
+    }
+
+    /// <summary>Takes up to <paramref name="count"/>; returns how many were taken.</summary>
+    public int Take(int team, string key, int count)
+    {
+        int have = Count(team, key);
+        int take = Math.Min(have, Math.Max(0, count));
+        if (take <= 0) return 0;
+        var t = Team(team);
+        if (have - take > 0) t.Items[key] = have - take;
+        else t.Items.Remove(key);
+        Changed?.Invoke(team);
+        return take;
+    }
+
+    /// <summary>Sets an entry to an absolute value (mirror side; 0 removes it).</summary>
+    public void Set(int team, string key, int value, bool raise = true)
+    {
+        if (string.IsNullOrEmpty(key)) return;
+        var t = Team(team);
+        if (value > 0) t.Items[key] = value;
+        else t.Items.Remove(key);
+        if (raise) Changed?.Invoke(team);
+    }
+
+    public void SetPopulation(int team, int workers, int capacity, bool raise = true)
+    {
+        var t = Team(team);
+        if (t.Workers == workers && t.Capacity == capacity) return;
+        t.Workers = workers;
+        t.Capacity = capacity;
+        if (raise) Changed?.Invoke(team);
+    }
+
+    public void Raise(int team) => Changed?.Invoke(team);
+
+    public List<VillageTeamData> ToData() => _teams.Values.OrderBy(t => t.Team).Select(t => t.Clone()).ToList();
+
+    /// <summary>Replaces everything (snapshot on join, load) and raises Changed for every team.</summary>
+    public void ReplaceAll(IEnumerable<VillageTeamData> teams)
+    {
+        var old = _teams.Keys.ToList();
+        _teams.Clear();
+        foreach (var t in teams ?? Enumerable.Empty<VillageTeamData>())
+        {
+            if (t == null || t.Team <= 0) continue;
+            var c = t.Clone();
+            foreach (var key in c.Items.Where(kv => kv.Value <= 0 || string.IsNullOrEmpty(kv.Key)).Select(kv => kv.Key).ToList()) c.Items.Remove(key);
+            _teams[c.Team] = c;
+        }
+        foreach (var team in old.Union(_teams.Keys).ToList()) Changed?.Invoke(team);
+    }
+
+    sealed class FileDto
+    {
+        public int Version { get; set; }
+        public List<VillageTeamData> Teams { get; set; } = new();
+    }
+
+    /// <summary>Loads entities/village.json (missing file = empty village, FromFile false; unreadable = empty, LastError).</summary>
+    public void Load(string entitiesFolder)
+    {
+        _teams.Clear();
+        FromFile = false;
+        LastError = null;
+        if (string.IsNullOrEmpty(entitiesFolder)) return;
+        string path = Path.Combine(entitiesFolder, FileName);
+        if (!File.Exists(path)) return;
+        FromFile = true;
+        try
+        {
+            var file = JsonSerializer.Deserialize<FileDto>(GameJson.StripBom(File.ReadAllText(path)), GameJson.Read)
+                       ?? throw new InvalidDataException("empty document");
+            if (file.Version > FileVersion) throw new InvalidDataException($"version {file.Version} is newer than {FileVersion}");
+            ReplaceAll(file.Teams);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException)
+        {
+            _teams.Clear();
+            LastError = $"{FileName}: unreadable, skipped ({e.Message})";
+        }
+    }
+
+    /// <summary>Writes entities/village.json atomically; problems go to LastError.</summary>
+    public void Save(string entitiesFolder)
+    {
+        LastError = null;
+        try
+        {
+            if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
+            Directory.CreateDirectory(entitiesFolder);
+            string path = Path.Combine(entitiesFolder, FileName);
+            var file = new FileDto { Version = FileVersion, Teams = ToData() };
+            string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
+            GameJson.WriteAtomic(path, GameJson.Utf8(json), tmp =>
+            {
+                var back = JsonSerializer.Deserialize<FileDto>(File.ReadAllText(tmp), GameJson.Read);
+                if (back == null || back.Version != FileVersion || (back.Teams?.Count ?? 0) != file.Teams.Count)
+                    throw new InvalidDataException("validation of the written village file failed");
+            });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException or ArgumentException)
+        {
+            LastError = $"{FileName}: not saved ({e.Message})";
+        }
+    }
+}

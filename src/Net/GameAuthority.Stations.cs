@@ -47,6 +47,7 @@ public sealed partial class GameAuthority
             Sink?.Send(netId, new NoticeEvent(TextTooFar, true));
             return;
         }
+        if (SiteRefused(netId, b)) return; // 0.11: construction site
 
         var storage = ToSlots(b.Storage, def.StorageSlots);
         var inventory = new ItemStack[p.Inventory.SlotCount];

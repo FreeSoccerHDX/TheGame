@@ -330,6 +330,7 @@ public partial class Main : Node
             SeedText = request.SeedText,
             Width = request.Width,
             Height = request.Height,
+            NeedsEnabled = request.Needs, // 0.11
         };
         SaveInfo save;
         try
@@ -398,6 +399,7 @@ public partial class Main : Node
         _authority = CreateLocalAuthority(gen, _session, player);
         WorldExtras.Load(save, _session, gen); _authority.Entities = _session.Entities; // stage 5: entities + statistics
         InitClock(_authority, _session, save);
+        InitVillage(_authority, _session, save, gen); // 0.11 (MainVillage.cs)
         _session.Actions.EventReceived += OnGameEvent;
         _pendingDrop = null;
         _hud.Inventory.Actions = _session.Actions;
@@ -437,6 +439,7 @@ public partial class Main : Node
         }
         var session = new WorldSession(changes, piles, inventory) { Vitals = player?.Vitals?.Clone() ?? new PlayerVitals() };
         SaveSystem.LoadBuildings(save, session.Buildings);
+        LoadUnits(save, session); // 0.11 (TourWorkers.cs)
         return session;
     }
 
@@ -466,6 +469,8 @@ public partial class Main : Node
         authority.Sink = new LocalSink(local);
         authority.GroundAt = (x, z) => gen.Height(x, z);
         authority.Buildings = session.Buildings;
+        authority.Units = session.Units; // 0.11
+        authority.AllowDebugCommands = OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--mp-test") || a.StartsWith("--shots") || a == "--debug-commands");
         authority.AddPlayer(NetConst.HostNetId, session.Inventory, player.PlayerX ?? player.FocusX, player.PlayerZ ?? player.FocusZ,
             session.Vitals, session.Crafting);
         authority.SetPlayerId(NetConst.HostNetId, GameSettings.Current.PlayerId);
@@ -580,6 +585,7 @@ public partial class Main : Node
         _hud.Storage.Bind(_session);
         _hud.NetInfo = NetInfoText;
         if (_world?.Player != null) _world.Player.BuildingUsed += OnBuildingUsed;
+        BindVillage(); // 0.11 (MainVillage.cs)
     }
 
     /// <summary>The player reached a clicked building: open its storage, its machine window or its own station window (centred, with the inventory).</summary>
@@ -587,6 +593,7 @@ public partial class Main : Node
     {
         var def = BuildingDatabase.Get(building?.Def);
         if (def == null || _state != State.Playing || _session == null) return;
+        if (VillageBuildingUsed(building, def)) return; // 0.11: sites, town centre, storehouse (MainVillage.cs)
         if (def.StorageSlots > 0)
         {
             if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
@@ -760,13 +767,17 @@ public partial class Main : Node
             var (changes, piles) = LoadSharedState(save);
             _session = new WorldSession(changes, piles, new Inventory(Balancing.Current.InventorySlots));
             SaveSystem.LoadBuildings(save, _session.Buildings);
+            LoadUnits(save, _session); // 0.11 (TourWorkers.cs)
             WorldExtras.Load(save, _session, gen); // stage 5: entities + statistics
             _authority = new GameAuthority(changes, piles, new ResourceFieldLookup(new ResourceField(gen, changes)))
             {
                 GroundAt = (x, z) => gen.Height(x, z),
                 Buildings = _session.Buildings,
+                Units = _session.Units,
+                AllowDebugCommands = _args.Has("debug-commands"),
             };
             InitClock(_authority, _session, save);
+            InitVillage(_authority, _session, save, gen); // 0.11 (MainVillage.cs)
             _save = save;
             _worldName = save.Meta.Name;
             _worldSeed = save.Config.Seed;
@@ -976,6 +987,7 @@ public partial class Main : Node
                 if (_overlay.IsOpen && _state == State.Playing) _world.InputEnabled = false;
                 _hud.UpdateFrom(_world, _worldName, _worldSeed, delta);
                 UpdateInteraction();
+                TickVillage(delta); // 0.11: hero building work (MainVillage.cs)
                 break;
         }
     }
@@ -1104,7 +1116,7 @@ public partial class Main : Node
         string name = _args.Get("world") ?? "Mehrspieler-Test";
         var save = SaveSystem.FindWorld(name);
         if (save != null) LoadWorld(save);
-        else CreateWorld(new NewWorldRequest(name, _args.Get("seed") ?? "4242", 10000, 10000));
+        else CreateWorld(new NewWorldRequest(name, _args.Get("seed") ?? "4242", 10000, 10000, Needs: true)); // hunger/thirst on like a dedicated server (0.11)
         await WaitFor(() => _state == State.Playing, 90);
         bool ok = _state == State.Playing && OpenToNetwork(port, _args.Get("bind"));
         GD.Print($"[mp] host open on port {port}: {ok}");
@@ -1172,6 +1184,8 @@ public partial class Main : Node
             _session.Buildings.Removed += b => GD.Print($"[mp] building- #{b.Id}");
             _session.Buildings.Changed += b => GD.Print($"[mp] building~ #{b.Id} storage={InventoryText(b.Storage ?? new List<SlotData>())}");
             MpWatchStations(); // crafting station orders and output (TourStations.cs)
+            MpWatchUnits(); // 0.11: worker units (TourWorkers.cs)
+            MpWatchVillage(); // 0.11: stockpile and construction sites (TourVillage.cs)
             ulong joined = Time.GetTicksMsec();
             double Left() => limit - (Time.GetTicksMsec() - joined) / 1000.0;
             _ = SampleLoop(dir);
@@ -1202,6 +1216,8 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame) await MpMachines();
                 if ((role is "a" or "walk") && InGame) await MpPower(); // stage 24
                 if (role == "a" && InGame) await MpConveyors();
+                if ((role is "a" or "walk") && InGame) await MpWorkers(); // 0.11 (TourWorkers.cs)
+                if ((role is "a" or "walk") && InGame) await MpVillage(); // 0.11 (TourVillage.cs)
             }
             while (InGame && Left() > 1.5) await Wait(0.25);
             if (InGame) FinalReport(dir);
@@ -1509,6 +1525,9 @@ public partial class Main : Node
             await TourFoundation(dir); // 0.10: foundations on slopes
             await TourJump(dir); // 0.10
             await TourUiScale(dir); // 0.10
+            await TourPath(dir); // 0.11: pathfinding (stage 30)
+            await TourWorkers(dir); // 0.11: worker units (stage 31, TourWorkers.cs)
+            await TourVillage(dir); // 0.11: village economy (TourVillage.cs)
 
             Pause();
             await Wait(0.3);
@@ -1521,6 +1540,9 @@ public partial class Main : Node
             _options.ShowSection(1);
             await Wait(0.3);
             await Shot(dir, "22a_optionen_grafik");
+            _options.ShowSection(2);
+            await Wait(0.3);
+            await Shot(dir, "22a1_optionen_spiel"); // 0.11: "Wegpunkte anzeigen"
             _options.ShowSection(3);
             await Wait(0.3);
             await Shot(dir, "22b_optionen_tasten");

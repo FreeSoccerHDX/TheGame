@@ -27,6 +27,12 @@ public sealed class WorldSession
     public IGameActions Actions { get; set; }
     /// <summary>World time and weather (stage 29): the authority's clock on a host, the mirror's on a client.</summary>
     public WorldClock Clock { get; set; } = new();
+    /// <summary>Worker units (0.11): the authority's store on a host, the mirror's on a client.</summary>
+    public UnitStore Units { get; set; } = new();
+    /// <summary>Village stockpiles and population (0.11): the authority's store on a host, the mirror's on a client.</summary>
+    public VillageStore Village { get; set; } = new();
+    /// <summary>Hunger and thirst are on in this world (0.11 world setting; old worlds: on).</summary>
+    public bool NeedsEnabled { get; set; } = true;
 
     public WorldSession(WorldChanges changes, PileStore piles, Inventory inventory)
     {

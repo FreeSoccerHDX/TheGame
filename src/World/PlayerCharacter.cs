@@ -42,6 +42,8 @@ public partial class PlayerCharacter : Node3D
     /// this handler first (true = consumed); gathering clicks and hover are off.
     /// </summary>
     public Func<InputEvent, bool> BuildInput { get; set; }
+    /// <summary>Worker selection and orders (0.11, UnitView): world clicks and keys go here after build mode (true = consumed).</summary>
+    public Func<InputEvent, bool> UnitInput { get; set; }
     /// <summary>True while the build menu places or removes buildings (no gathering hover or clicks).</summary>
     public bool InBuildMode => BuildInput != null;
 
@@ -68,6 +70,7 @@ public partial class PlayerCharacter : Node3D
         _obstacles?.Detach();
         _obstacles = new ObstacleField(_gen, view.Session?.Changes, view.Session?.Buildings);
         InitGathering(view);
+        InitNavigation(view);
         WorldX = x;
         WorldZ = z;
         Facing = facing;
@@ -80,6 +83,8 @@ public partial class PlayerCharacter : Node3D
         AddChild(_model);
         _marker = CreateMarker();
         AddChild(_marker);
+        _dots = CreateDots();
+        AddChild(_dots);
         Teleport(WorldX, WorldZ);
     }
 
@@ -112,8 +117,10 @@ public partial class PlayerCharacter : Node3D
         UpdateTransform();
     }
 
+    /// <summary>Walks straight to (x, z) (no pathfinding; scripted tests). Clicks use <see cref="WalkTo"/>.</summary>
     public void SetMoveTarget(double x, double z)
     {
+        ClearPath();
         (TargetX, TargetZ) = ClampWorld(x, z);
         HasTarget = true;
         _stuckTime = 0f;
@@ -122,6 +129,7 @@ public partial class PlayerCharacter : Node3D
     public void ClearTarget()
     {
         HasTarget = false;
+        ClearPath();
         if (_marker != null) _marker.Visible = false;
     }
 
@@ -230,7 +238,7 @@ public partial class PlayerCharacter : Node3D
         {
             // Click target that cannot be reached (cliff, obstacle): give up after a moment.
             _stuckTime = moved < 0.25f * max * dt ? _stuckTime + dt : 0f;
-            if (_stuckTime > 0.7f) ClearTarget();
+            if (_stuckTime > 0.7f && !RepathWhenStuck()) ClearTarget();
         }
 
         UpdateElevation(dt);
@@ -242,6 +250,7 @@ public partial class PlayerCharacter : Node3D
         bool backward = _velocity.Dot(forward) < -0.3f * _velocity.Length();
         _model.Animate(dt, GroundSpeed, Swimming, backward, _working ? _phase : -1f, Airborne);
         UpdateMarker();
+        UpdateDots();
     }
 
     Vector2 ReadWish(double delta, out bool sprint, out bool moveInput)
@@ -276,16 +285,17 @@ public partial class PlayerCharacter : Node3D
             else if ((_repick -= delta) <= 0)
             {
                 _repick = 0.1;
-                PickTarget(GetViewport().GetMousePosition());
+                PickTarget(GetViewport().GetMousePosition(), false);
             }
         }
 
-        if (HasTarget)
+        if (HasTarget && SteerPoint() is { } aim)
         {
-            var to = new Vector2((float)(TargetX - WorldX), (float)(TargetZ - WorldZ));
+            // Along the path (PlayerNavigation.cs): full speed to waypoints, slowing down at the end.
+            var to = new Vector2((float)(aim.X - WorldX), (float)(aim.Z - WorldZ));
             float dist = to.Length();
-            if (dist < 0.2f) ClearTarget();
-            else wish = to / dist * Mathf.Min(1f, dist / 0.6f);
+            if (aim.Final && dist < 0.2f) ClearTarget();
+            else if (dist > 1e-4f) wish = aim.Final ? to / dist * Mathf.Min(1f, dist / 0.6f) : to / dist;
         }
         return wish;
     }
@@ -374,15 +384,26 @@ public partial class PlayerCharacter : Node3D
 
     // ---------------------------------------------------------------- click target
 
-    void PickTarget(Vector2 screen)
+    void PickTarget(Vector2 screen, bool notify)
     {
-        if (_view.PickGround(screen, out double x, out double z)) SetMoveTarget(OnStructure ? PickOnLevel(screen, x, z) : (x, z));
+        // A platform floor under the cursor: up there over the stairs (stage 30).
+        if (PickPlatform(screen, out double px, out double pz)) WalkTo(px, pz, 1, notify);
+        else if (_view.PickGround(screen, out double x, out double z))
+        {
+            var (tx, tz) = OnStructure ? PickOnLevel(screen, x, z) : (x, z);
+            WalkTo(tx, tz, -1, notify);
+        }
     }
 
     public override void _UnhandledInput(InputEvent e)
     {
         if (!InputEnabled) return;
         if (BuildInput != null && BuildInput(e))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (UnitInput != null && UnitInput(e))
         {
             GetViewport().SetInputAsHandled();
             return;
@@ -394,7 +415,7 @@ public partial class PlayerCharacter : Node3D
             StopPickup();
             StopDrinking();
             StopUsing();
-            PickTarget(ScreenOf(e));
+            PickTarget(ScreenOf(e), true);
             _clickHeld = true;
             _repick = 0.15;
             GetViewport().SetInputAsHandled();
@@ -450,11 +471,20 @@ public partial class PlayerCharacter : Node3D
             if (_marker.Visible) _marker.Visible = false;
             return;
         }
+        // The end of the path (the target, or the closest reachable point; a platform floor).
+        double mx = TargetX, mz = TargetZ;
         float y = Mathf.Max(GroundAt(TargetX, TargetZ), WaterLevel) + 0.08f;
+        if (_path is { Count: > 0 })
+        {
+            var end = _path[^1];
+            mx = end.X;
+            mz = end.Z;
+            y = (end.OnStructure ? end.Height : Mathf.Max(GroundAt(mx, mz), WaterLevel)) + 0.08f;
+        }
         float pulse = 1f + 0.12f * Mathf.Sin(_time * 6f);
         _marker.GlobalTransform = new Transform3D(
             new Basis(Vector3.Up, _time * 1.5f).Scaled(new Vector3(pulse, 0.35f, pulse)),
-            new Vector3((float)(TargetX - _view.OriginX), y, (float)(TargetZ - _view.OriginZ)));
+            new Vector3((float)(mx - _view.OriginX), y, (float)(mz - _view.OriginZ)));
         _marker.Visible = true;
     }
 }

@@ -56,6 +56,7 @@ public sealed partial class GameAuthority
             Sink?.Send(netId, new NoticeEvent(TextNotStation, true));
             return null;
         }
+        if (SiteRefused(netId, b)) return null; // 0.11: construction site
         if (StationRules.Distance(b, p.X, p.Z) > StationRange)
         {
             Sink?.Send(netId, new NoticeEvent(TextTooFar, true));
@@ -206,7 +207,7 @@ public sealed partial class GameAuthority
         {
             var s = b.Crafting;
             if (s == null || (s.Orders == null || s.Orders.Count == 0) && !s.Working) continue;
-            if (!StationCraftRules.IsCraftStation(BuildingDatabase.Get(b.Def))) continue;
+            if (!StationCraftRules.IsCraftStation(BuildingDatabase.Get(b.Def)) || b.Construction != null) continue;
             if (RunStation(b, s, dt)) MarkBuildingDirty(b);
         }
     }

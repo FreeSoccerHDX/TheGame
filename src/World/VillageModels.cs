@@ -1,0 +1,215 @@
+using Godot;
+using ModularSandbox.Game;
+
+namespace ModularSandbox.World;
+
+// 3D models of the village buildings (0.11): town centre (4×4 timber hall with a stone base, a
+// hipped roof and a banner), storehouse (2×2 open shed with logs, stones and baskets), house (2×2
+// small timber house with a thatched gable roof) and the construction site of any building
+// (foundation, scaffold posts and a body that grows with the progress). Same conventions as
+// BuildingModels: origin at the footprint centre on the ground, front towards −Z. Hooked into
+// BuildingModels.Create; the site is used by BuildingView for buildings with Construction set.
+public static class VillageModels
+{
+    /// <summary>Node name of a construction site model (BuildingView swaps it for the real model when finished).</summary>
+    public const string SiteName = "Site";
+    const string ProgressName = "Progress";
+
+    static StandardMaterial3D _wood, _woodDark, _woodLight, _stone, _stoneDark, _thatch, _plaster, _banner, _dirt, _basket, _food, _glass;
+
+    static StandardMaterial3D Mat(ref StandardMaterial3D slot, Color c, float rough = 0.9f) =>
+        slot ??= new StandardMaterial3D { AlbedoColor = c, Roughness = rough };
+
+    static StandardMaterial3D Wood => Mat(ref _wood, new Color(0.55f, 0.37f, 0.21f));
+    static StandardMaterial3D WoodDark => Mat(ref _woodDark, new Color(0.30f, 0.19f, 0.11f));
+    static StandardMaterial3D WoodLight => Mat(ref _woodLight, new Color(0.76f, 0.60f, 0.38f));
+    static StandardMaterial3D Stone => Mat(ref _stone, new Color(0.56f, 0.55f, 0.52f));
+    static StandardMaterial3D StoneDark => Mat(ref _stoneDark, new Color(0.40f, 0.39f, 0.37f));
+    static StandardMaterial3D Thatch => Mat(ref _thatch, new Color(0.74f, 0.60f, 0.30f), 1f);
+    static StandardMaterial3D Plaster => Mat(ref _plaster, new Color(0.86f, 0.81f, 0.70f));
+    static StandardMaterial3D Banner => Mat(ref _banner, new Color(0.70f, 0.18f, 0.14f));
+    static StandardMaterial3D Dirt => Mat(ref _dirt, new Color(0.46f, 0.38f, 0.28f), 1f);
+    static StandardMaterial3D Basket => Mat(ref _basket, new Color(0.66f, 0.50f, 0.26f));
+    static StandardMaterial3D FoodRed => Mat(ref _food, new Color(0.78f, 0.20f, 0.14f));
+    static StandardMaterial3D Glass => Mat(ref _glass, new Color(0.95f, 0.80f, 0.45f), 0.4f);
+
+    /// <summary>Model for a village model id, or null.</summary>
+    public static Node3D Create(string id, BuildingDef def) => id switch
+    {
+        "building.town_center" or "town_center" => TownCenter(),
+        "building.storehouse" or "storehouse" => Storehouse(),
+        "building.house" or "house" => House(),
+        _ => null,
+    };
+
+    static MeshInstance3D Box(Node3D parent, Vector3 size, Material mat, Vector3 pos, Vector3? rotDeg = null)
+    {
+        var mi = new MeshInstance3D { Mesh = new BoxMesh { Size = size }, MaterialOverride = mat, Position = pos };
+        if (rotDeg is { } r) mi.RotationDegrees = r;
+        parent.AddChild(mi);
+        return mi;
+    }
+
+    static MeshInstance3D Cyl(Node3D parent, float top, float bottom, float height, Material mat, Vector3 pos, Vector3? rotDeg = null, int sides = 8)
+    {
+        var mi = new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = top, BottomRadius = bottom, Height = height, RadialSegments = sides, Rings = 1 },
+            MaterialOverride = mat,
+            Position = pos,
+        };
+        if (rotDeg is { } r) mi.RotationDegrees = r;
+        parent.AddChild(mi);
+        return mi;
+    }
+
+    /// <summary>A gable roof with its ridge along X: a solid triangular prism with an overhang and a ridge beam.</summary>
+    static void GableRoof(Node3D parent, float width, float depth, float baseY, float rise, Material roof, Material ridge)
+    {
+        parent.AddChild(new MeshInstance3D
+        {
+            Mesh = new PrismMesh { Size = new Vector3(depth + 0.35f, rise, width + 0.3f) },
+            MaterialOverride = roof,
+            Position = new Vector3(0, baseY + rise / 2, 0),
+            RotationDegrees = new Vector3(0, 90, 0),
+        });
+        Box(parent, new Vector3(width + 0.4f, 0.1f, 0.1f), ridge, new Vector3(0, baseY + rise, 0));
+    }
+
+    // ---------------------------------------------------------------- town centre (4×4, about 3.6 m)
+
+    static Node3D TownCenter()
+    {
+        var root = new Node3D();
+        // Stone base with steps at the front.
+        Box(root, new Vector3(3.9f, 0.35f, 3.9f), StoneDark, new Vector3(0, 0.175f, 0));
+        Box(root, new Vector3(3.6f, 0.12f, 3.6f), Stone, new Vector3(0, 0.41f, 0));
+        Box(root, new Vector3(1.2f, 0.18f, 0.35f), Stone, new Vector3(0, 0.09f, -2.05f));
+        // Plastered walls with dark timber framing.
+        const float wallY = 0.47f, wallH = 1.7f, w = 3.2f;
+        Box(root, new Vector3(w, wallH, w), Plaster, new Vector3(0, wallY + wallH / 2, 0));
+        foreach (var x in new[] { -w / 2, 0f, w / 2 })
+        foreach (var z in new[] { -w / 2, w / 2 })
+        {
+            Box(root, new Vector3(0.16f, wallH, 0.16f), WoodDark, new Vector3(x, wallY + wallH / 2, z));
+            Box(root, new Vector3(0.16f, wallH, 0.16f), WoodDark, new Vector3(z, wallY + wallH / 2, x));
+        }
+        Box(root, new Vector3(w + 0.1f, 0.14f, w + 0.1f), WoodDark, new Vector3(0, wallY + wallH, 0));
+        Box(root, new Vector3(w + 0.04f, 0.1f, w + 0.04f), WoodDark, new Vector3(0, wallY + 0.75f, 0));
+        // Door and windows at the front (−Z), windows at the sides.
+        Box(root, new Vector3(0.8f, 1.2f, 0.08f), WoodDark, new Vector3(0, wallY + 0.6f, -w / 2 - 0.03f));
+        Box(root, new Vector3(0.1f, 1.2f, 0.1f), Wood, new Vector3(0, wallY + 0.6f, -w / 2 - 0.06f));
+        foreach (var x in new[] { -0.95f, 0.95f })
+            Box(root, new Vector3(0.45f, 0.4f, 0.06f), Glass, new Vector3(x, wallY + 1.15f, -w / 2 - 0.03f));
+        foreach (var s in new[] { -1f, 1f })
+            Box(root, new Vector3(0.06f, 0.4f, 0.45f), Glass, new Vector3(s * (w / 2 + 0.03f), wallY + 1.15f, 0));
+        // Hipped roof: a four-sided pyramid, and a small upper roof.
+        float roofY = wallY + wallH + 0.07f;
+        Cyl(root, 0.35f, 2.75f, 1.3f, Thatch, new Vector3(0, roofY + 0.65f, 0), new Vector3(0, 45, 0), 4);
+        Cyl(root, 0f, 0.55f, 0.5f, WoodDark, new Vector3(0, roofY + 1.5f, 0), new Vector3(0, 45, 0), 4);
+        // Banner pole at the front corner.
+        Cyl(root, 0.05f, 0.06f, 3.4f, WoodDark, new Vector3(1.75f, 1.7f, -1.75f), null, 6);
+        Box(root, new Vector3(0.7f, 0.45f, 0.03f), Banner, new Vector3(2.12f, 3.05f, -1.75f));
+        // Crates and a bench by the door.
+        Box(root, new Vector3(0.45f, 0.4f, 0.45f), Wood, new Vector3(-1.4f, 0.67f, -1.95f));
+        Box(root, new Vector3(0.35f, 0.3f, 0.35f), WoodLight, new Vector3(-1.4f, 1.02f, -1.95f), new Vector3(0, 20, 0));
+        return root;
+    }
+
+    // ---------------------------------------------------------------- storehouse (2×2, about 2.2 m)
+
+    static Node3D Storehouse()
+    {
+        var root = new Node3D();
+        Box(root, new Vector3(1.9f, 0.1f, 1.9f), WoodDark, new Vector3(0, 0.05f, 0));
+        foreach (var x in new[] { -0.85f, 0.85f })
+        foreach (var z in new[] { -0.85f, 0.85f })
+            Box(root, new Vector3(0.12f, z < 0 ? 1.95f : 1.55f, 0.12f), Wood, new Vector3(x, (z < 0 ? 1.95f : 1.55f) / 2, z));
+        // Back wall (planks) and a lean-to roof sloping to the back (+Z).
+        Box(root, new Vector3(1.8f, 1.4f, 0.06f), WoodLight, new Vector3(0, 0.8f, 0.86f));
+        Box(root, new Vector3(2.2f, 0.08f, 2.2f), WoodDark, new Vector3(0, 1.83f, 0), new Vector3(-11, 0, 0));
+        // Logs stacked on the left.
+        for (int row = 0; row < 3; row++)
+            for (int i = 0; i < 3 - row; i++)
+                Cyl(root, 0.11f, 0.11f, 0.8f, Wood, new Vector3(-0.55f + i * 0.22f + row * 0.11f, 0.21f + row * 0.19f, 0.2f), new Vector3(90, 0, 0), 7);
+        // Stones on the right, a basket of apples at the front.
+        Cyl(root, 0.18f, 0.28f, 0.25f, Stone, new Vector3(0.5f, 0.22f, 0.4f), null, 6);
+        Cyl(root, 0.1f, 0.18f, 0.2f, StoneDark, new Vector3(0.58f, 0.42f, 0.38f), null, 5);
+        Cyl(root, 0.24f, 0.19f, 0.3f, Basket, new Vector3(0.45f, 0.25f, -0.45f), null, 10);
+        foreach (var (dx, dz) in new[] { (-0.07f, 0f), (0.08f, 0.05f), (0f, -0.08f) })
+            Add(root, new SphereMesh { Radius = 0.08f, Height = 0.16f, RadialSegments = 8, Rings = 4 }, FoodRed, new Vector3(0.45f + dx, 0.42f, -0.45f + dz));
+        return root;
+    }
+
+    static void Add(Node3D parent, Mesh mesh, Material mat, Vector3 pos) =>
+        parent.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = mat, Position = pos });
+
+    // ---------------------------------------------------------------- house (2×2, about 2.6 m)
+
+    static Node3D House()
+    {
+        var root = new Node3D();
+        Box(root, new Vector3(1.9f, 0.2f, 1.9f), StoneDark, new Vector3(0, 0.1f, 0));
+        const float wallH = 1.25f;
+        Box(root, new Vector3(1.7f, wallH, 1.6f), Wood, new Vector3(0, 0.2f + wallH / 2, 0));
+        foreach (var x in new[] { -0.85f, 0.85f })
+        foreach (var z in new[] { -0.8f, 0.8f })
+            Box(root, new Vector3(0.12f, wallH, 0.12f), WoodDark, new Vector3(x, 0.2f + wallH / 2, z));
+        // Door at the front, a window at each side.
+        Box(root, new Vector3(0.5f, 0.9f, 0.06f), WoodDark, new Vector3(-0.3f, 0.65f, -0.82f));
+        Box(root, new Vector3(0.35f, 0.3f, 0.05f), Glass, new Vector3(0.45f, 0.95f, -0.82f));
+        Box(root, new Vector3(0.05f, 0.3f, 0.35f), Glass, new Vector3(0.87f, 0.95f, 0.1f));
+        GableRoof(root, 1.9f, 1.8f, 0.2f + wallH, 0.95f, Thatch, Wood);
+        Box(root, new Vector3(0.25f, 0.7f, 0.25f), Stone, new Vector3(0.55f, 2.05f, 0.35f)); // chimney
+        return root;
+    }
+
+    // ---------------------------------------------------------------- construction site
+
+    /// <summary>Site of any building type: foundation, scaffold posts with beams, a stack of planks and a body growing with <paramref name="progress"/> (0..1).</summary>
+    public static Node3D Site(BuildingDef def, float progress)
+    {
+        var root = new Node3D { Name = SiteName };
+        float w = def?.SizeX ?? 1, d = def?.SizeZ ?? 1, h = Mathf.Clamp(def?.Height ?? 1f, 0.5f, 4f);
+        Box(root, new Vector3(w * 0.96f, 0.08f, d * 0.96f), Dirt, new Vector3(0, 0.04f, 0));
+        Box(root, new Vector3(w * 0.86f, 0.12f, d * 0.86f), StoneDark, new Vector3(0, 0.1f, 0));
+        float px = w * 0.46f, pz = d * 0.46f, post = h * 0.95f + 0.2f;
+        foreach (var x in new[] { -px, px })
+        foreach (var z in new[] { -pz, pz })
+            Box(root, new Vector3(0.09f, post, 0.09f), WoodLight, new Vector3(x, post / 2, z));
+        foreach (var y in new[] { post * 0.5f, post - 0.05f })
+        {
+            Box(root, new Vector3(w * 0.94f, 0.07f, 0.07f), WoodLight, new Vector3(0, y, -pz));
+            Box(root, new Vector3(w * 0.94f, 0.07f, 0.07f), WoodLight, new Vector3(0, y, pz));
+            Box(root, new Vector3(0.07f, 0.07f, d * 0.94f), WoodLight, new Vector3(-px, y, 0));
+            Box(root, new Vector3(0.07f, 0.07f, d * 0.94f), WoodLight, new Vector3(px, y, 0));
+        }
+        // Diagonal braces on the front.
+        float diag = Mathf.Sqrt(w * w * 0.8f + post * post * 0.25f);
+        Box(root, new Vector3(diag, 0.06f, 0.06f), WoodLight, new Vector3(0, post * 0.25f, -pz - 0.02f), new Vector3(0, 0, Mathf.RadToDeg(Mathf.Atan2(post * 0.5f, w * 0.9f))));
+        // Plank stack beside the site.
+        for (int i = 0; i < 4; i++)
+            Box(root, new Vector3(0.9f, 0.05f, 0.18f), Wood, new Vector3(0, 0.2f + i * 0.055f, -pz + 0.25f), new Vector3(0, i * 6f, 0));
+        // The growing body (scaled by SetProgress).
+        var body = new MeshInstance3D
+        {
+            Name = ProgressName,
+            Mesh = new BoxMesh { Size = new Vector3(w * 0.78f, 1f, d * 0.78f) },
+            MaterialOverride = Wood,
+        };
+        body.SetMeta("height", h * 0.85f);
+        root.AddChild(body);
+        SetProgress(root, progress);
+        return root;
+    }
+
+    /// <summary>Updates the growing body of a site model.</summary>
+    public static void SetProgress(Node3D site, float progress)
+    {
+        if (site?.GetNodeOrNull<MeshInstance3D>(ProgressName) is not { } body) return;
+        float full = (float)body.GetMeta("height", 1f);
+        float h = Mathf.Max(0.02f, full * Mathf.Clamp(progress, 0f, 1f));
+        body.Scale = new Vector3(1f, h, 1f);
+        body.Position = new Vector3(0, 0.16f + h / 2, 0);
+    }
+}

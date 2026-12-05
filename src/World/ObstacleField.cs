@@ -164,6 +164,26 @@ public sealed class ObstacleField
         return best;
     }
 
+    /// <summary>True if a circle of <paramref name="radius"/> at (x, z) touches a tree trunk or blocking rock (pathfinding, stage 30).</summary>
+    public bool NaturalBlocks(double x, double z, float radius)
+    {
+        foreach (var kind in NaturalKinds)
+        {
+            int grid = kind == ResourceKind.Tree ? DecorRules.TreeGrid : DecorRules.RockGrid;
+            long cx = (long)Math.Floor(x / grid), cz = (long)Math.Floor(z / grid);
+            for (long gz = cz - 1; gz <= cz + 1; gz++)
+            for (long gx = cx - 1; gx <= cx + 1; gx++)
+            {
+                if (Get(new ResourceId(kind, gx, gz)) is not { } c) continue;
+                double dx = x - c.X, dz = z - c.Z, min = radius + c.Radius;
+                if (dx * dx + dz * dz < min * min) return true;
+            }
+        }
+        return false;
+    }
+
+    static readonly ResourceKind[] NaturalKinds = { ResourceKind.Tree, ResourceKind.Rock };
+
     bool PushOut(ref double x, ref double z, float radius, ResourceKind kind)
     {
         int grid = kind == ResourceKind.Tree ? DecorRules.TreeGrid : DecorRules.RockGrid;

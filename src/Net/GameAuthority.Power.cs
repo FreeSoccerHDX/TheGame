@@ -117,7 +117,7 @@ public sealed partial class GameAuthority
     {
         _powerNet.Clear();
         var alive = new HashSet<long>();
-        foreach (var net in PowerRules.Networks(Buildings.All))
+        foreach (var net in PowerRules.Networks(Buildings.All.Where(b => b.Construction == null))) // 0.11: sites do not work
         {
             float supply = 0f, demand = 0f;
             foreach (var b in net)

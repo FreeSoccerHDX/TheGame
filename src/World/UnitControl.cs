@@ -1,0 +1,296 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using ModularSandbox.Game;
+using ModularSandbox.Net;
+using ModularSandbox.UI;
+
+namespace ModularSandbox.World;
+
+/// <summary>
+/// Selecting and commanding worker units (0.11). Mouse, through
+/// <see cref="PlayerCharacter.UnitInput"/> (before the hero's own clicks):
+/// <list type="bullet">
+/// <item>"interact" (left) on an own worker selects it (Shift: adds or removes it).</item>
+/// <item>"interact" pressed on empty ground and dragged farther than <see cref="DragThreshold"/>
+///   draws a selection box (Shift adds); released without dragging it deselects. On a tree, rock,
+///   pile, building or water the hero acts as before.</item>
+/// <item>"move_to" (right) with a selection gives an order: tree/rock = gather, construction site =
+///   build, pile = haul to the drop-off, ground = move there (spread out). Without a selection the
+///   hero walks as before.</item>
+/// <item>Esc deselects; "select_idle_workers" (.) or the HUD button selects the next idle worker.</item>
+/// </list>
+/// Orders go to the authority as <see cref="UnitOrderCommand"/>s.
+/// </summary>
+public partial class UnitView
+{
+    /// <summary>Pixels the mouse must move with the button held before a press becomes a box selection.</summary>
+    public const float DragThreshold = 8f;
+
+    readonly HashSet<long> _selected = new();
+    CanvasLayer _layer;
+    UnitPanel _panel;
+    bool _pressed, _dragging, _dragShift;
+    Vector2 _dragStart, _dragEnd;
+    int _idleCursor;
+    double _panelRefresh;
+    MeshInstance3D _orderMarker;
+    double _orderMarkerTime;
+
+    /// <summary>Selected unit ids (own team only).</summary>
+    public IReadOnlyCollection<long> Selected => _selected;
+    /// <summary>The last order sent (tests).</summary>
+    public UnitOrderCommand LastOrder { get; private set; }
+    /// <summary>The overlay (tests).</summary>
+    public UnitPanel Panel => _panel;
+    /// <summary>True while a box is being dragged (tests).</summary>
+    public bool Dragging => _dragging;
+
+    void ReadyControl()
+    {
+        _layer = new CanvasLayer { Name = "UnitUi", Layer = 9 };
+        _panel = new UnitPanel { Name = "UnitPanel" };
+        _panel.IdleClicked += SelectNextIdle;
+        _layer.AddChild(_panel);
+        AddChild(_layer);
+        _orderMarker = new MeshInstance3D
+        {
+            Name = "OrderMarker",
+            Mesh = new TorusMesh { InnerRadius = 0.5f, OuterRadius = 0.62f, Rings = 24, RingSegments = 4, Material = RingMaterial() },
+            Visible = false,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        AddChild(_orderMarker);
+    }
+
+    void ProcessControl(double delta)
+    {
+        var player = _view.Player;
+        if (player != null && player.UnitInput == null) player.UnitInput = HandleInput;
+        _selected.RemoveWhere(id => _store.Get(id) == null);
+        bool active = player != null && player.InputEnabled;
+        if (_layer != null) _layer.Visible = active;
+        if (!active && _pressed) EndDrag(false);
+        _panelRefresh -= delta;
+        if (_panelRefresh <= 0)
+        {
+            _panelRefresh = 0.2;
+            RefreshPanel();
+        }
+        if (_orderMarker.Visible)
+        {
+            _orderMarkerTime -= delta;
+            float t = (float)Math.Max(0, _orderMarkerTime);
+            _orderMarker.Scale = new Vector3(0.6f + t, 0.3f, 0.6f + t);
+            if (_orderMarkerTime <= 0) _orderMarker.Visible = false;
+        }
+    }
+
+    // ---------------------------------------------------------------- input
+
+    /// <summary>World input before the hero's (true = consumed).</summary>
+    public bool HandleInput(InputEvent e)
+    {
+        var p = _view.Player;
+        if (p == null || p.InBuildMode) return false;
+        if (e.IsActionPressed("select_idle_workers"))
+        {
+            SelectNextIdle();
+            return true;
+        }
+        if (e.IsActionPressed("ui_cancel") && _selected.Count > 0)
+        {
+            _selected.Clear();
+            RefreshPanel();
+            return true;
+        }
+        if (e is not InputEventMouseButton mb) return false;
+        if (e.IsActionPressed("interact"))
+        {
+            var unit = PickUnit(mb.Position);
+            if (unit != null)
+            {
+                if (unit.Team != LocalTeam) return false;
+                if (!mb.ShiftPressed) _selected.Clear();
+                if (mb.ShiftPressed && _selected.Contains(unit.Id)) _selected.Remove(unit.Id);
+                else _selected.Add(unit.Id);
+                RefreshPanel();
+                return true;
+            }
+            if (HeroTarget(p, mb.Position)) return false;
+            _pressed = true;
+            _dragging = false;
+            _dragShift = mb.ShiftPressed;
+            _dragStart = _dragEnd = mb.Position;
+            return true;
+        }
+        if (e.IsActionPressed("move_to") && _selected.Count > 0)
+        {
+            Order(mb.Position);
+            return true;
+        }
+        return false;
+    }
+
+    public override void _Input(InputEvent e)
+    {
+        if (!_pressed) return;
+        if (e is InputEventMouseMotion mm)
+        {
+            _dragEnd = mm.Position;
+            if (!_dragging && (_dragEnd - _dragStart).Length() > DragThreshold) _dragging = true;
+            if (_dragging) _panel?.ShowRect(new Rect2(_dragStart, _dragEnd - _dragStart).Abs());
+        }
+        else if (e.IsActionReleased("interact"))
+        {
+            if (e is InputEventMouse m) _dragEnd = m.Position;
+            if (!_dragging && (_dragEnd - _dragStart).Length() > DragThreshold) _dragging = true;
+            EndDrag(true);
+        }
+    }
+
+    void EndDrag(bool apply)
+    {
+        bool dragging = _dragging;
+        _pressed = false;
+        _dragging = false;
+        _panel?.ShowRect(null);
+        if (!apply) return;
+        if (dragging) BoxSelect(new Rect2(_dragStart, _dragEnd - _dragStart).Abs(), _dragShift);
+        else if (!_dragShift) _selected.Clear(); // a click on empty ground deselects
+        RefreshPanel();
+    }
+
+    /// <summary>True if the hero's "interact" has something to do there (pile, building, tree, rock, water).</summary>
+    public static bool HeroTarget(PlayerCharacter p, Vector2 screen) =>
+        p.PickPile(screen) != null || p.PickBuilding(screen) != null || p.PickNode(screen) != null || p.PickWater(screen, out _, out _);
+
+    // ---------------------------------------------------------------- selection
+
+    /// <summary>The unit drawn under a screen position (own or not), or null.</summary>
+    public Unit PickUnit(Vector2 screen)
+    {
+        var cam = _view.Rig?.Camera;
+        if (cam == null) return null;
+        Unit best = null;
+        float bestD = float.MaxValue;
+        foreach (var s in _shown.Values)
+        {
+            var c = s.Root.Position + new Vector3(0f, 0.55f, 0f);
+            if (cam.IsPositionBehind(c)) continue;
+            var sp = cam.UnprojectPosition(c);
+            var top = cam.UnprojectPosition(c + new Vector3(0f, 0.7f, 0f));
+            float radius = Mathf.Max(14f, (top - sp).Length() * 0.95f);
+            float d = (sp - screen).Length();
+            if (d <= radius && d < bestD)
+            {
+                bestD = d;
+                best = s.Unit;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>Own units whose body lies inside a screen rectangle; <paramref name="add"/> keeps the selection.</summary>
+    public int BoxSelect(Rect2 rect, bool add)
+    {
+        var cam = _view.Rig?.Camera;
+        if (cam == null) return 0;
+        if (!add) _selected.Clear();
+        int n = 0;
+        foreach (var s in _shown.Values)
+        {
+            if (s.Unit.Team != LocalTeam) continue;
+            var c = s.Root.Position + new Vector3(0f, 0.55f, 0f);
+            if (cam.IsPositionBehind(c) || !rect.Grow(6f).HasPoint(cam.UnprojectPosition(c))) continue;
+            _selected.Add(s.Unit.Id);
+            n++;
+        }
+        RefreshPanel();
+        return n;
+    }
+
+    /// <summary>Replaces the selection (own units only; tests and scripts).</summary>
+    public void Select(IEnumerable<long> ids)
+    {
+        _selected.Clear();
+        foreach (long id in ids ?? Enumerable.Empty<long>())
+            if (_store.Get(id) is { } u && u.Team == LocalTeam) _selected.Add(id);
+        RefreshPanel();
+    }
+
+    /// <summary>Selects the next idle worker of the own team (cycles).</summary>
+    public void SelectNextIdle()
+    {
+        var idle = _store.All.Where(u => u.Team == LocalTeam && u.IsIdle).OrderBy(u => u.Id).ToList();
+        if (idle.Count == 0) return;
+        _idleCursor = (_idleCursor + 1) % idle.Count;
+        _selected.Clear();
+        _selected.Add(idle[_idleCursor].Id);
+        RefreshPanel();
+    }
+
+    // ---------------------------------------------------------------- orders
+
+    /// <summary>Order for the selected units at a screen position (see the file header); returns the command or null.</summary>
+    public UnitOrderCommand Order(Vector2 screen)
+    {
+        var p = _view.Player;
+        var actions = _view.Session?.Actions;
+        if (p == null || actions == null || _selected.Count == 0) return null;
+        var ids = _selected.OrderBy(id => id).ToList();
+        UnitOrderCommand cmd = null;
+        double mx, mz;
+        if (p.PickPile(screen) is { } pile)
+        {
+            cmd = new UnitOrderCommand(ids, UnitOrder.Haul, pile.X, pile.Z, null, pile.Id);
+            (mx, mz) = (pile.X, pile.Z);
+        }
+        else if (p.PickBuilding(screen) is { } b)
+        {
+            var f = b.GetFootprint();
+            cmd = new UnitOrderCommand(ids, UnitOrder.Build, f.CenterX, f.CenterZ, null, b.Id);
+            (mx, mz) = (f.CenterX, f.CenterZ);
+        }
+        else if (p.PickNode(screen) is { } node && !_view.Session.Changes.IsDepleted(node.Id))
+        {
+            cmd = new UnitOrderCommand(ids, UnitOrder.Gather, node.X, node.Z, node.Id);
+            (mx, mz) = (node.X, node.Z);
+        }
+        else if (_view.PickGround(screen, out double x, out double z))
+        {
+            cmd = new UnitOrderCommand(ids, UnitOrder.Move, x, z);
+            (mx, mz) = (x, z);
+        }
+        else return null;
+        actions.Send(cmd);
+        LastOrder = cmd;
+        float ground = Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, mx, mz), 0f);
+        _orderMarker.Position = new Vector3((float)(mx - _view.OriginX), ground + 0.1f, (float)(mz - _view.OriginZ));
+        _orderMarker.Visible = true;
+        _orderMarkerTime = 0.5;
+        return cmd;
+    }
+
+    // ---------------------------------------------------------------- panel
+
+    void RefreshPanel()
+    {
+        if (_panel == null) return;
+        _panel.SetIdleCount(_store.All.Count(u => u.Team == LocalTeam && u.IsIdle));
+        var units = _selected.Select(_store.Get).Where(u => u != null).ToList();
+        if (units.Count == 0)
+        {
+            _panel.SetSelection(null, null);
+            return;
+        }
+        string title = units.Count == 1 ? "1 Arbeiter ausgewählt" : $"{units.Count} Arbeiter ausgewählt";
+        var jobs = units.GroupBy(UnitRules.JobText).OrderByDescending(g => g.Count()).Select(g => $"{g.Count()}× {g.Key}");
+        var loads = units.Where(u => u.CarryCount > 0).GroupBy(u => u.Carry).Select(g => $"{g.Sum(u => u.CarryCount)} {ItemDatabase.NameOf(g.Key)}");
+        string line = string.Join(" · ", jobs);
+        string carry = string.Join(", ", loads);
+        if (carry.Length > 0) line += $" · trägt {carry}";
+        _panel.SetSelection(title, line);
+    }
+}

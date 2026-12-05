@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 6;
+    public const int ProtocolVersion = 7;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -96,6 +96,11 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(StationCraftCommand), "st-craft")]
 [JsonDerivedType(typeof(StationCancelCommand), "st-cancel")]
 [JsonDerivedType(typeof(StationTakeCommand), "st-take")]
+[JsonDerivedType(typeof(UnitOrderCommand), "unit-order")]
+[JsonDerivedType(typeof(DebugSpawnWorkersCommand), "unit-spawn")]
+[JsonDerivedType(typeof(VillageDepositCommand), "v-deposit")]
+[JsonDerivedType(typeof(TrainUnitCommand), "v-train")]
+[JsonDerivedType(typeof(HeroBuildCommand), "v-build")]
 public abstract record GameCommand;
 
 /// <summary>One tool swing hit the node (sent at the strike moment of the animation).</summary>
@@ -155,6 +160,21 @@ public sealed record StationCraftCommand(long BuildingId, string RecipeId, int C
 public sealed record StationCancelCommand(long BuildingId, int Index) : GameCommand;
 /// <summary>Take from output slot FromSlot of a station in reach into inventory slot ToSlot (-1 = anywhere); Count 0 = the whole stack.</summary>
 public sealed record StationTakeCommand(long BuildingId, int FromSlot, int ToSlot, int Count) : GameCommand;
+/// <summary>
+/// Order for own worker units (0.11, GameAuthority.Units.cs): Move to (X, Z), Gather the Node, Build
+/// the construction site / Haul the pile with id Target, Idle = stop. Units of other teams are ignored.
+/// </summary>
+public sealed record UnitOrderCommand(List<long> Units, UnitOrder Order, double X, double Z, ResourceId? Node = null, long Target = 0) : GameCommand;
+/// <summary>Test and debug only (accepted when GameAuthority.AllowDebugCommands): spawns workers of the sender's team near (X, Z).</summary>
+public sealed record DebugSpawnWorkersCommand(int Count, double X, double Z) : GameCommand;
+/// Village (0.11, GameAuthority.Village.cs): put inventory items into the team's stockpile at a drop-off
+/// building in reach (town centre, storehouse). Item null/empty = every resource and food item ("Alles einlagern").
+/// </summary>
+public sealed record VillageDepositCommand(long BuildingId, string Item = null) : GameCommand;
+/// <summary>Village (0.11): queue Count units at a training building in reach (cost from the stockpile); Count &lt; 0 cancels that many (refund).</summary>
+public sealed record TrainUnitCommand(long BuildingId, int Count) : GameCommand;
+/// <summary>Village (0.11): the hero works one cycle (VillageRules.HeroWorkPerCycle) on a construction site in reach.</summary>
+public sealed record HeroBuildCommand(long BuildingId) : GameCommand;
 
 // ---------------------------------------------------------------- events (authority to clients)
 
@@ -184,6 +204,10 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(BuildingUpsertEvent), "bld")]
 [JsonDerivedType(typeof(BuildingRemovedEvent), "bld-")]
 [JsonDerivedType(typeof(TimeEvent), "time")]
+[JsonDerivedType(typeof(UnitUpsertEvent), "unit")]
+[JsonDerivedType(typeof(UnitRemovedEvent), "unit-")]
+[JsonDerivedType(typeof(UnitMovesEvent), "unit-moves")]
+[JsonDerivedType(typeof(VillageEvent), "village")]
 public abstract record GameEvent;
 
 /// <summary>
@@ -214,6 +238,17 @@ public sealed record BuildingUpsertEvent(Building Building, int ByNetId) : GameE
 public sealed record BuildingRemovedEvent(long Id, int ByNetId) : GameEvent;
 /// <summary>To everybody, every GameAuthority.TimeSyncInterval seconds: world time and weather (stage 29).</summary>
 public sealed record TimeEvent(WorldClockSync Clock) : GameEvent;
+/// <summary>To everybody: a unit appeared or its order, load or target changed (copy).</summary>
+public sealed record UnitUpsertEvent(Unit Unit) : GameEvent;
+/// <summary>To everybody: a unit is gone.</summary>
+public sealed record UnitRemovedEvent(long Id) : GameEvent;
+/// <summary>To everybody, about GameAuthority.UnitSyncInterval: positions of the units that moved (clients interpolate).</summary>
+public sealed record UnitMovesEvent(List<UnitPose> Poses) : GameEvent;
+/// <summary>
+/// To everybody (0.11): the stockpile of a team changed. <paramref name="Items"/> holds only the changed
+/// entries with their new absolute counts (0 = gone); Workers/Capacity = population and its limit.
+/// </summary>
+public sealed record VillageEvent(int Team, Dictionary<string, int> Items, int Workers, int Capacity) : GameEvent;
 
 /// <summary>Stored state of one node, for snapshots.</summary>
 public sealed record NodeStateEntry(ResourceId Node, ResourceState State);
@@ -232,6 +267,12 @@ public sealed class WorldSnapshot
     public List<ModRef> Mods { get; set; }
     /// <summary>World time and weather (stage 29); null from older servers.</summary>
     public WorldClockSync Clock { get; set; }
+    /// <summary>Worker units (0.11).</summary>
+    public List<Unit> Units { get; set; } = new();
+    /// <summary>Village stockpiles and population of every team (0.11).</summary>
+    public List<VillageTeamData> Village { get; set; }
+    /// <summary>Hunger and thirst are on in this world (0.11 world setting); null from older servers = on.</summary>
+    public bool? NeedsEnabled { get; set; }
 }
 
 // ---------------------------------------------------------------- seams

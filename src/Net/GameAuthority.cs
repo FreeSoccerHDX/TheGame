@@ -157,7 +157,8 @@ public sealed partial class GameAuthority
             default:
                 if (!HandleCrafting(netId, p, command) && !HandleVitals(netId, p, command) && !HandleBuilding(netId, p, command))
                     if (!HandleStations(netId, p, command) && !HandleMachines(netId, p, command) && !HandlePower(netId, p, command))
-                        HandleConveyors(netId, p, command);
+                        if (!HandleVillage(netId, p, command)) // 0.11 village (GameAuthority.Village.cs)
+                            if (!HandleConveyors(netId, p, command)) HandleUnits(netId, command);
                 break;
         }
     }
@@ -177,7 +178,9 @@ public sealed partial class GameAuthority
         TickPower(dt);
         TickMachines(dt);
         TickConveyors(dt);
+        TickVillage(dt); // 0.11: training queues, population
         FlushDirtyBuildings(dt);
+        TickUnits(dt); // 0.11: worker units
     }
 
     /// <summary>Everything a joining client needs to mirror the shared world state (copies, safe to serialise later).</summary>
@@ -189,6 +192,8 @@ public sealed partial class GameAuthority
         foreach (var b in Buildings.All) snapshot.Buildings.Add(b.Clone());
         AddEntitiesAndMods(snapshot);
         snapshot.Clock = Clock.ToSync();
+        AddUnits(snapshot); // 0.11
+        AddVillage(snapshot); // 0.11: stockpiles, needs setting
         return snapshot;
     }
 

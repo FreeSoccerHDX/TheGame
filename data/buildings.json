@@ -19,6 +19,12 @@
 //                 "connector" = stairs from their level to "connectsTo", rising towards the front (−Z at rotation 0)
 //   levels        levels the building may stand on, e.g. [1]; missing = every level of "levels.min..max"
 //   connectsTo    connector only: the level the stairs lead to (default +1)
+//   buildSeconds  village (0.11): seconds of work a construction site needs (workers or the hero);
+//                 missing = ½ s per cost item, 3..60 s. Placed buildings start as sites and do not work yet.
+//   population    village: population limit the finished building adds (town centre, house)
+//   dropOff       village: workers deliver into the team stockpile here; the hero can "Alles einlagern"
+//   trains        village: unit trained here ("worker"); trainCost [{"item", "amount"}] from the stockpile
+//                 ("village.food" = Nahrung), trainSeconds per unit
 // Root "levels": level range (min, max; special areas may widen it later) and the height of one level
 // step in metres (a platform floor lies level × height above the highest ground corner of its footprint).
 {
@@ -247,6 +253,58 @@
       ],
       "icon": "lamp.png",
       "powerUse": 2,
+    },
+    {
+      "id": "building.town_center",
+      "name": "Dorfzentrum",
+      "description": "Das Herz deines Dorfes: bildet Arbeiter aus, nimmt Rohstoffe ins Dorflager auf und bietet Wohnraum für 5 Arbeiter.",
+      "category": "Dorf",
+      "sizeX": 4,
+      "sizeZ": 4,
+      "height": 3.6,
+      "cost": [
+        { "item": "item.wood", "amount": 60 },
+        { "item": "item.stone", "amount": 40 },
+      ],
+      "icon": "town_center.png",
+      "buildSeconds": 60,
+      "population": 5,
+      "dropOff": true,
+      "trains": "worker",
+      "trainCost": [
+        { "item": "village.food", "amount": 50 },
+      ],
+      "trainSeconds": 12,
+    },
+    {
+      "id": "building.storehouse",
+      "name": "Lager",
+      "description": "Ein offener Holzschuppen. Arbeiter liefern hier Holz, Stein und Nahrung ins Dorflager ab – baue ihn nah an Wald und Felsen.",
+      "category": "Dorf",
+      "sizeX": 2,
+      "sizeZ": 2,
+      "height": 2.2,
+      "cost": [
+        { "item": "item.wood", "amount": 10 },
+      ],
+      "icon": "storehouse.png",
+      "buildSeconds": 15,
+      "dropOff": true,
+    },
+    {
+      "id": "building.house",
+      "name": "Haus",
+      "description": "Ein kleines Holzhaus mit Strohdach. Bietet Wohnraum für 5 weitere Arbeiter.",
+      "category": "Dorf",
+      "sizeX": 2,
+      "sizeZ": 2,
+      "height": 2.6,
+      "cost": [
+        { "item": "item.wood", "amount": 15 },
+      ],
+      "icon": "house.png",
+      "buildSeconds": 20,
+      "population": 5,
     },
   ],
   "levels": { "min": 0, "max": 1, "height": 2.6 },

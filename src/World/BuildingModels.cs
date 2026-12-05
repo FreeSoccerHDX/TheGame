@@ -29,6 +29,7 @@ public static class BuildingModels
             _ => MachineModels.Create(id, def) ?? PowerModels.Create(id, def) ?? LevelModels.Create(id, def), // machines (23), energy (24), platform and stairs (11)
         };
         model ??= ConveyorModels.Create(id); // belt and inserter (stage 25)
+        model ??= VillageModels.Create(id, def); // town centre, storehouse, house (0.11)
         if (model != null) model.Name = "Model";
         return model;
     }

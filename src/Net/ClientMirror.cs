@@ -26,6 +26,12 @@ public sealed class ClientMirror : IGameActions
     public BuildingStore Buildings { get; init; } = new();
     /// <summary>World time and weather as the server reports them (snapshot, TimeEvent); advanced locally in between.</summary>
     public WorldClock Clock { get; init; } = new();
+    /// <summary>Worker units as the server reports them (snapshot, UnitUpsertEvent, UnitRemovedEvent, UnitMovesEvent; 0.11).</summary>
+    public UnitStore Units { get; init; } = new();
+    /// <summary>Village stockpiles and population as the server reports them (snapshot, VillageEvent; 0.11).</summary>
+    public VillageStore Village { get; init; } = new();
+    /// <summary>Hunger and thirst are on in the server's world (snapshot; 0.11).</summary>
+    public bool NeedsEnabled { get; private set; } = true;
 
     public ClientMirror(WorldChanges changes, PileStore piles, Inventory inventory, int localNetId, Action<GameCommand> send)
     {
@@ -62,6 +68,9 @@ public sealed class ClientMirror : IGameActions
         Piles?.ReplaceAll(snapshot.Piles ?? new List<ItemPile>());
         Buildings?.ReplaceAll((snapshot.Buildings ?? new List<Building>()).Where(b => b != null));
         Clock?.Apply(snapshot.Clock);
+        Units?.ReplaceAll(snapshot.Units ?? new List<Unit>());
+        Village?.ReplaceAll(snapshot.Village);
+        NeedsEnabled = snapshot.NeedsEnabled ?? true;
     }
 
     /// <summary>An event from the server: apply it to the mirror, then raise EventReceived.</summary>
@@ -96,6 +105,20 @@ public sealed class ClientMirror : IGameActions
                 break;
             case TimeEvent t:
                 Clock?.Apply(t.Clock);
+                break;
+            case UnitUpsertEvent uu:
+                Units?.Upsert(uu.Unit);
+                break;
+            case UnitRemovedEvent ur:
+                Units?.Remove(ur.Id);
+                break;
+            case UnitMovesEvent um:
+                Units?.ApplyPoses(um.Poses);
+                break;
+            case VillageEvent v when Village != null:
+                foreach (var (key, count) in v.Items ?? new Dictionary<string, int>()) Village.Set(v.Team, key, count, raise: false);
+                Village.SetPopulation(v.Team, v.Workers, v.Capacity, raise: false);
+                Village.Raise(v.Team);
                 break;
         }
         EventReceived?.Invoke(e);

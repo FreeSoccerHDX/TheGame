@@ -410,7 +410,10 @@ public partial class NetClient : Node, IPlayerDirectory
             Clock = new WorldClock(info.Seed, WorldClock.StartHour, balancing.DayMinutes),
         };
         session.Clock = mirror.Clock;
+        session.Units = mirror.Units; // 0.11: worker units
         if (w.Snapshot != null) mirror.ApplySnapshot(w.Snapshot);
+        session.Village = mirror.Village; // 0.11
+        session.NeedsEnabled = mirror.NeedsEnabled;
         session.Entities = EntityStore.FromList(w.Snapshot?.Entities);
         session.Actions = mirror;
 

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 using ModularSandbox.Game;
 
@@ -58,14 +59,17 @@ public partial class BuildCard : Button
         Refresh(null);
     }
 
-    /// <summary>Cost lines "6 Bretter" with the colour of what the inventory holds (red = missing).</summary>
-    public void Refresh(Inventory inv)
+    /// <summary>
+    /// Cost lines "6 Bretter" with the colour of what the inventory plus the village stockpile
+    /// <paramref name="stock"/> hold (red = missing; 0.11: the stockpile pays first).
+    /// </summary>
+    public void Refresh(Inventory inv, IReadOnlyDictionary<string, int> stock = null)
     {
         foreach (var c in _cost.GetChildren()) c.QueueFree();
         bool all = true;
         foreach (var cost in Def.Cost)
         {
-            int have = inv?.Count(cost.Item) ?? 0;
+            int have = BuildRules.Have(cost.Item, inv, stock);
             bool ok = have >= cost.Amount;
             all &= ok;
             var l = CraftingStyle.Text($"{cost.Amount} {ItemDatabase.NameOf(cost.Item)}" + (ok || inv == null ? "" : $" ({have})"), 11,
