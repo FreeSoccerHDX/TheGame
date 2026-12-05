@@ -45,7 +45,8 @@ public static class TerrainMaterials
     /// <summary>Loads an imported texture as an uncompressed RGBA8 image with mipmaps.</summary>
     static Image LoadImage(string path)
     {
-        Image img = ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path)?.GetImage() : null;
+        Image img = ModularSandbox.Core.ModAssets.GameImage(path) // stage 45: asset packs first
+            ?? (ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path)?.GetImage() : null);
         if (img == null)
         {
             // Not imported yet (fresh checkout without the editor): read the PNG directly.

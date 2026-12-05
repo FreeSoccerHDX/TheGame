@@ -1,17 +1,23 @@
 using System;
+using System.Linq;
 using Godot;
 
 namespace ModularSandbox.UI;
 
 /// <param name="Needs">Hunger and thirst on (0.11 world setting; the dialog's default is off).</param>
 /// <param name="Enemies">0.14 world option "Gegner" as an EnemyModes key ("off", "peaceful", "normal", "strong").</param>
-public sealed record NewWorldRequest(string Name, string SeedText, int Width, int Height, bool Needs = false, string Enemies = "normal");
+/// <param name="Mods">0.18: the mods of the new world (null = the default profile).</param>
+public sealed record NewWorldRequest(string Name, string SeedText, int Width, int Height, bool Needs = false, string Enemies = "normal", ModularSandbox.Game.ModSelection Mods = null);
 
 /// <summary>Create-world form: name, seed, size presets or separate width/height (K36).</summary>
 public partial class NewWorldDialog : Control
 {
     public event Action<NewWorldRequest> CreateRequested;
     public event Action BackRequested;
+    /// <summary>0.18: button "Mods wählen …" (Main opens the mod manager for the new world).</summary>
+    public event Action ModsRequested;
+    /// <summary>0.18: the mods chosen for the new world (null = the default profile).</summary>
+    public ModularSandbox.Game.ModSelection Mods { get; private set; }
 
     // Sizes from concept chapter 3 (cells, 1 cell = 1 m).
     static readonly (string Label, int W, int H)[] Presets =
@@ -33,6 +39,7 @@ public partial class NewWorldDialog : Control
     readonly Label _info;
     readonly CheckBox _needs;
     readonly OptionButton _enemies; // 0.14
+    readonly Label _mods; // 0.18
 
     public NewWorldDialog()
     {
@@ -90,6 +97,21 @@ public partial class NewWorldDialog : Control
         _enemies.Select((int)ModularSandbox.Game.EnemyMode.Normal);
         _enemies.TooltipText = "Aus: keine Gegner · Friedlich: nur scheue Wölfe · Normal: Wolfsrudel und ein Banditenlager · Stark: mehr und stärkere Gegner";
         AddRow(grid, "Gegner", _enemies);
+
+        // 0.18: the mods of the world (mod manager).
+        var modsRow = UiTheme.HBox(10);
+        modsRow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _mods = UiTheme.Label("", 16, UiTheme.Text);
+        _mods.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _mods.ClipText = true;
+        _mods.VerticalAlignment = VerticalAlignment.Center;
+        modsRow.AddChild(_mods);
+        var chooseMods = UiTheme.Button("Mods wählen …", 170, 40, 16);
+        chooseMods.Name = "ChooseMods";
+        chooseMods.FocusMode = FocusModeEnum.None;
+        chooseMods.Pressed += () => ModsRequested?.Invoke();
+        modsRow.AddChild(chooseMods);
+        AddRow(grid, "Mods", modsRow);
 
         _info = UiTheme.Label("", 14, UiTheme.TextDim);
         _info.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -155,6 +177,7 @@ public partial class NewWorldDialog : Control
         ApplyPreset(DefaultPreset);
         _needs.ButtonPressed = false;
         _enemies.Select((int)ModularSandbox.Game.EnemyMode.Normal);
+        SetMods(null);
         _error.Visible = false;
         Visible = true;
         _name.GrabFocus();
@@ -184,7 +207,7 @@ public partial class NewWorldDialog : Control
         string seed = _seed.Text.Trim();
         if (seed.Length == 0) seed = RandomSeed();
         CreateRequested?.Invoke(new NewWorldRequest(name, seed, (int)_width.Value, (int)_height.Value, _needs.ButtonPressed,
-            ModularSandbox.Game.EnemyModes.Key(ModularSandbox.Game.EnemyModes.All[Math.Max(0, _enemies.Selected)])));
+            ModularSandbox.Game.EnemyModes.Key(ModularSandbox.Game.EnemyModes.All[Math.Max(0, _enemies.Selected)]), Mods?.Clone()));
     }
 
     void ApplyPreset(int index)
@@ -208,6 +231,20 @@ public partial class NewWorldDialog : Control
         _info.Text = $"{UiTheme.Number(w / 1000.0 * h / 1000.0)} km² · {UiTheme.Number(chunks)} mögliche Chunks (32 × 32) · " +
                      "Koordinaten zentriert um 0 · am Rand liegt Ozean · Chunks entstehen erst beim Erkunden.";
     }
+
+    /// <summary>0.18: the mods for the new world (null = default profile); updates the summary line.</summary>
+    public void SetMods(ModularSandbox.Game.ModSelection selection)
+    {
+        Mods = selection;
+        var r = ModularSandbox.Core.ModLoader.Preview(selection ?? ModularSandbox.Core.ModLoader.Profile);
+        int errors = r.Entries.Count(e => e.Status == ModularSandbox.Game.ModStatus.Error && e.Enabled);
+        string list = r.Active.Count == 0 ? "keine" : string.Join(", ", r.Active.Select(m => $"{m.Manifest.Name} {m.Manifest.Version}"));
+        _mods.Text = $"{(selection == null ? "Standard" : "Eigene Auswahl")} · {r.Active.Count} aktiv{(errors > 0 ? $" · {errors} mit Fehlern" : "")}";
+        _mods.TooltipText = $"Aktiv: {list}\nLadereihenfolge: {r.OrderText}";
+    }
+
+    /// <summary>The mods line and its tooltip (tests).</summary>
+    public string ModsText => _mods.Text + " | " + _mods.TooltipText;
 
     static string RandomSeed() => ((int)(GD.Randi() & 0x7FFFFFFF)).ToString();
 }

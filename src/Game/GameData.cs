@@ -93,12 +93,20 @@ public static class GameData
                  $"{RecipeDatabase.All.Count} recipes, {Balancing.Current.InventorySlots} slots, mode {Balancing.Current.ResourceMode}");
     }
 
+    /// <summary>0.18: loads every data file again (the mod manager switched the active mods for a world or a join).</summary>
+    public static void Reload()
+    {
+        Loaded = false;
+        ClearIconCache();
+        LoadAll();
+    }
+
     /// <summary>0.16: an icon file of assets/icons by name (abilities; cached), or a placeholder.</summary>
     public static Texture2D IconFile(string fileName)
     {
         string key = "file:" + (fileName ?? "");
         if (IconCache.TryGetValue(key, out var cached) && IsAlive(cached)) return cached;
-        var texture = (string.IsNullOrWhiteSpace(fileName) ? null : LoadIcon(fileName)) ?? Placeholder();
+        var texture = (string.IsNullOrWhiteSpace(fileName) ? null : ModularSandbox.Core.ModAssets.Icon(null, fileName) ?? LoadIcon(fileName)) ?? Placeholder(); // stage 45: asset packs first
         IconCache[key] = texture;
         return texture;
     }
@@ -110,7 +118,8 @@ public static class GameData
         if (IconCache.TryGetValue(key, out var cached) && IsAlive(cached)) return cached;
 
         var def = ItemDatabase.Get(itemId);
-        var texture = (def != null && !string.IsNullOrWhiteSpace(def.Icon) ? LoadIcon(def.Icon) : null)
+        var texture = ModularSandbox.Core.ModAssets.Icon(key, def?.Icon) // stage 45: asset packs first (id, then icons/<file>)
+            ?? (def != null && !string.IsNullOrWhiteSpace(def.Icon) ? LoadIcon(def.Icon) : null)
             ?? (key == VillageRules.Water ? LoadIcon("water.png") : null) // 0.13: the village water stock has no item
             ?? Placeholder();
         IconCache[key] = texture;

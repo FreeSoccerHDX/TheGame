@@ -22,7 +22,7 @@
 .PARAMETER SkipHost  Only scenario 1.
 .PARAMETER Strict    The "needs rules" checks also decide the exit code.
 .PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
-                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence). Only these feature
+                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, assets, scripts). Only these feature
                      steps run (plus connection, sync and log checks), the clients leave early. Agents test their
                      own feature this way; the full run (no -Only) is for the release.
 
@@ -124,7 +124,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
-    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence') }
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'assets' = @('assets'); 'scripts' = @('scripts') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -856,6 +856,23 @@ function Test-Intelligence([string]$name, [string]$label, [string]$authority, [s
     }
 }
 
+# Script mods (0.18, Main.MpScripts / MpWatchScripts): $name asks the authority (debug command) to load the example mod
+# "Morgenbrot" and to run its dawn hook. The authority runs the script (its log has the give/notify lines); $name runs no
+# script herself (no authority, no "[scripts]" lines) and sees the notice and 5 more apples; a live observer sees the notice.
+function Test-Scripts([string]$name, [string]$label, [string]$authority, [string]$authorityLabel, [string]$observer = '', [string]$observerLabel = '') {
+    $r = Get-Line $name '^\[mp\] scripts: '
+    Add-Result 'scripts' "$label sees the script's notice and +5 apples (server runs it, she does not)" ([bool]("$r" -match 'ok=True')) "$r"
+    $give = Get-Line $authority '^\[scripts\] script_example/dawn\.lua give: item\.apple \+5'
+    $note = Get-Line $authority '^\[scripts\] script_example/dawn\.lua notify: '
+    Add-Result 'scripts' "$authorityLabel runs the script (give and notify through its API)" ([bool]$give -and [bool]$note) "$give | $note"
+    $own = @(Read-Log $name | Where-Object { $_ -match '^\[scripts\] ' })
+    Add-Result 'scripts' "$label loads and runs no scripts herself" ($own.Count -eq 0) ($own -join ' | ')
+    if ($observer) {
+        $o = Get-Line $observer '^\[mp\] scripts-seen: notice '
+        Add-Result 'scripts' "$observerLabel sees the script's notice too" ([bool]$o) "$o"
+    }
+}
+
 function Test-Errors([string]$group, [string[]]$names) {
     $bad = @()
     foreach ($n in $names) {
@@ -925,6 +942,18 @@ if ($ready) {
         Wait-Exit 'mona' 120 | Out-Null
         $mrej = Get-Line 'mona' '^\[mp\] join failed'
         Add-Result 'mods' 'a client with an extra mod is refused' ([bool]$mrej -and $mrej -match 'Mods passen nicht zum Server' -and $script:Procs['mona'].ExitCode -eq 0) "$mrej"
+        # 0.18 (stage 44): the refusal names the exact mod and both versions.
+        Add-Result 'mods' 'the refusal names the extra mod and its version' ($mrej -match 'Extra-Mod. \(zz\.extra\) 0\.1: der Server nutzt diese Mod nicht') "$mrej"
+        $oldEx = Join-Path $RunDir 'old_mods\example'
+        New-Item -ItemType Directory -Force $oldEx | Out-Null
+        [IO.File]::WriteAllText((Join-Path $oldEx 'mod.json'), '{"id": "example", "name": "Beispiel-Mod", "version": "0.9"}')
+        $setO = Write-Settings 'otto' 'Otto' 'a0000000000000000000000000000008'
+        Start-Game 'otto' @("--join=$join", '--name=Otto', '--mp-test=reject', '--mp-time=10', "--saves=$RunDir\otto_saves", "--settings=$setO", "--mods=$RunDir\old_mods") | Out-Null
+        Wait-Exit 'otto' 120 | Out-Null
+        $orej = Get-Line 'otto' '^\[mp\] join failed'
+        Add-Result 'mods' 'another version of a server mod is refused with mod, needed and present version' ([bool]$orej -and $orej -match 'Beispiel-Mod. \(example\): Server braucht Version 1\.0, bei dir ist Version 0\.9 aktiv' -and $script:Procs['otto'].ExitCode -eq 0) "$orej"
+        $srvOrder = Get-Line 'server' '^\[mods\] \d+ active'
+        Add-Result 'mods' 'the server lists its active mods with versions' ($srvOrder -match 'example 1\.0 \[[0-9a-f]{12}\]') "$srvOrder"
     }
 
     if ($bJoined) {
@@ -1108,6 +1137,7 @@ if ($ready) {
     Test-HeroSkills 'anna' 'Anna' 'server' 'the dedicated server' -World $world
     Test-WorldEvents 'anna' 'Anna' 'carl' 'Carl (joining later)' 'server' -JoinedLater -World $world # 0.17
     Test-Intelligence 'anna' 'Anna' 'server' 'the dedicated server' -World $world
+    Test-Scripts 'anna' 'Anna' 'server' 'the dedicated server' # 0.18
     $ufile = if ($world) { Join-Path $world.FullName 'entities/units.json' } else { '' }
     Add-Result 'workers' 'server saves the units (entities/units.json)' ([bool]($ufile -and (Test-Path $ufile) -and ((Get-Content $ufile -Raw) -match '"worker"'))) "$ufile"
     $bfile = if ($world) { Join-Path $world.FullName 'entities/buildings.json' } else { '' }
@@ -1130,6 +1160,51 @@ if ($ready) {
         $ok = ($all | Where-Object { $_ }).Count -eq 4
         Add-Result $R 'pile dropped by Anna appears and disappears for both' $ok ("pile #$pileId; " + (Get-Line 'ben' '^\[mp\] pickup done'))
     } else { Add-Result $R 'pile dropped by Anna appears and disappears for both' $false ((Get-Line 'anna' '^\[mp\] drop') + ' | ' + (Get-Line 'ben' '^\[mp\] pickup')) }
+}
+
+# ---------------------------------------------------------------- 0.18 asset packs (stage 45)
+
+# A second dedicated server with the example asset pack (tools/testmods_assets/asset_example). A client with the same pack
+# joins; a client whose pack has another version (same mod version and data, so only the asset check differs) is
+# refused with a German message that names the pack and both versions.
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'assets') {
+    $packSrc = Join-Path $Project 'tools\testmods_assets\asset_example'
+    $packDirs = @{}
+    foreach ($n in @('server', 'ok', 'bad')) {
+        $d = Join-Path $RunDir "asset_mods_$n"
+        New-Item -ItemType Directory -Force $d | Out-Null
+        Copy-Item -Recurse -Force $packSrc (Join-Path $d 'asset_example')
+        $packDirs[$n] = $d
+    }
+    $badManifest = Join-Path $packDirs['bad'] 'asset_example\mod.json'
+    $badText = [IO.File]::ReadAllText($badManifest) -replace '("assets"\s*:\s*\{\s*"version"\s*:\s*)"1\.0"', '$1"1.1"'
+    [IO.File]::WriteAllText($badManifest, $badText)
+    $aport = Get-FreeUdpPort
+    $ajoin = "127.0.0.1:$aport"
+    $setAS = Write-Settings 'asrv' 'Server' 'f0000000000000000000000000000045'
+    $setAO = Write-Settings 'aok' 'Olga' 'a0000000000000000000000000000045'
+    $setAB = Write-Settings 'abad' 'Bert' 'b0000000000000000000000000000045'
+    $aStop = Join-Path $RunDir 'asset_stop.txt'
+    Start-Game 'asrv' @('--server', '--world=AssetTest', '--seed=45', '--size=4000', "--port=$aport", '--bind=127.0.0.1',
+        "--saves=$RunDir\asrv_saves", "--settings=$setAS", "--stop-file=$aStop", '--quit-after=400', "--mods=$($packDirs['server'])") -Server | Out-Null
+    $aReady = Wait-Line 'asrv' '^\[server\] ready' 90
+    Add-Result 'assets' 'server with the example asset pack starts' ([bool]$aReady -and (Get-Line 'asrv' '^\[mods\] assets:') -match 'asset_example 1\.0') "$aReady | $(Get-Line 'asrv' '^\[mods\] assets:')"
+    if ($aReady) {
+        Start-Game 'abad' @("--join=$ajoin", '--name=Bert', '--mp-test=reject', '--mp-time=10', "--saves=$RunDir\abad_saves", "--settings=$setAB", "--mods=$($packDirs['bad'])") | Out-Null
+        Start-Game 'aok' @("--join=$ajoin", '--name=Olga', '--mp-test=walk', '--mp-time=8', '--mp-only=assets', "--saves=$RunDir\aok_saves", "--settings=$setAO", "--mods=$($packDirs['ok'])") | Out-Null
+        Wait-Exit 'abad' 150 | Out-Null
+        Wait-Exit 'aok' 150 | Out-Null
+        $srvPack = if ((Get-Line 'asrv' '^\[mods\] assets:') -match '\((.*)\)$') { $Matches[1] } else { '?' }
+        $okPack = if ((Get-Line 'aok' '^\[mods\] assets:') -match '\((.*)\)$') { $Matches[1] } else { '!' }
+        $okJoined = Get-Line 'aok' '^\[mp\] joined as'
+        Add-Result 'assets' 'a client with the same asset pack (version and hash) joins' ([bool]$okJoined -and $srvPack -eq $okPack -and $srvPack -match '^asset_example 1\.0 \[[0-9a-f]{12}\]$') "server: $srvPack | Olga: $okPack | $okJoined"
+        $arej = Get-Line 'abad' '^\[mp\] join failed'
+        $badPack = Get-Line 'abad' '^\[mods\] assets:'
+        Add-Result 'assets' 'a client with another asset pack version is refused (pack, server and client version named)' ([bool]$arej -and $arej -match 'Asset-Pakete passen nicht zum Server' -and $arej -match 'Asset-Beispiel' -and $arej -match 'Server Version 1\.0' -and $arej -match 'du Version 1\.1' -and $script:Procs['abad'].ExitCode -eq 0) "$arej | $badPack"
+    }
+    [IO.File]::WriteAllText($aStop, 'stop')
+    Wait-Exit 'asrv' 90 | Out-Null
+    Test-Errors 'assets' @('asrv', 'aok', 'abad')
 }
 
 # ---------------------------------------------------------------- scenario 2: host ("Fuer Mitspieler oeffnen")
@@ -1222,6 +1297,7 @@ if (-not $SkipHost) {
         Test-HeroSkills 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-WorldEvents 'dora' 'Dora' 'hanna' 'Hanna (host)' 'hanna' -HostLate # 0.17
         Test-Intelligence 'dora' 'Dora' 'hanna' 'Hanna (host)'
+        Test-Scripts 'dora' 'Dora' 'hanna' 'Hanna (host)' 'hanna' 'Hanna (host)' # 0.18
         # The host keeps running after Dora left (her well worker still fills the water stock): one of the states
         # the host saw must be exactly the last one Dora saw.
         $hvAll = @(Read-Log 'hanna' | Where-Object { $_ -match '^\[mp\] village~ ' } | ForEach-Object { if ($_ -match 'village~ (.*)$') { $Matches[1] } })

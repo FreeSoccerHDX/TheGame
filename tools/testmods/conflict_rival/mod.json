@@ -1,0 +1,8 @@
+{
+  "id": "test.rival",
+  "name": "Rivale",
+  "version": "0.3.0",
+  "author": "Testteam",
+  "description": "Verträgt sich nicht mit der Basis-Mod der Kette.",
+  "conflicts": { "test.chain.base": "*" }
+}

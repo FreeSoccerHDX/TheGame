@@ -47,6 +47,7 @@ $tourParts = [ordered]@{
     'tour-hero'      = "$village,combat,runes,heroskills,caves"
     'tour-industry'  = "power,$village,upgrades,buildingui,industry"
     'tour-living'    = "$village,factions,events,grounding,heroskills,intelligence"
+    'tour-modding'   = "crafting,vitals,building,stations,mods,menus,$village,modmanager,assetpacks,scripts"
 }
 # Multiplayer parts: groups of tools/mp_test.ps1 ($script:GroupKeys); every part also runs the connection checks.
 $mpParts = [ordered]@{
@@ -59,6 +60,7 @@ $mpParts = [ordered]@{
     'mp-hero'      = 'runes,heroskills,caves'
     'mp-industry'  = 'power,upgrades,industry'
     'mp-living'    = 'factions,events,heroskills,intelligence'
+    'mp-modding'   = 'mods,assets,scripts'
 }
 
 $jobs = New-Object System.Collections.Generic.List[object]

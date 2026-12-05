@@ -382,9 +382,14 @@ public partial class NetClient : Node, IPlayerDirectory
             Fail("Ungültige Antwort des Servers.");
             return;
         }
-        if (ModRules.Mismatch(w.Snapshot?.Mods, ModRegistry.Active) is { } modProblem)
+        if (ModCompat.Explain(w.Snapshot?.Mods, ModRegistry.Active, ModularSandbox.Core.ModLoader.InstalledRefs) is { } modProblem) // 0.18: exact mod and versions
         {
             Fail(modProblem); // stage 5: same data mods as the server, or no join
+            return;
+        }
+        if (AssetRules.Mismatch(w.Snapshot?.AssetPacks, AssetPackRegistry.Active) is { } assetProblem)
+        {
+            Fail(assetProblem); // 0.18: same asset packs (version and content hash) as the server, or no join
             return;
         }
         if (info.GeneratorVersion != WorldGenerator.Version)

@@ -19,6 +19,7 @@ public sealed partial class GameAuthority
     {
         if (Entities != null) snapshot.Entities.AddRange(Entities.All.OrderBy(e => e.Id).Select(e => e.Clone()));
         snapshot.Mods = ModRegistry.Active.ToList();
+        snapshot.AssetPacks = AssetPackRegistry.Active.ToList(); // 0.18 asset packs
     }
 
     void PublishGained(int netId, List<ItemStack> gained, string source)

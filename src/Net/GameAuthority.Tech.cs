@@ -95,6 +95,11 @@ public sealed partial class GameAuthority
                     Village.Add(TeamOf(netId), d.Item, d.Count);
                     SyncVillage(TeamOf(netId), d.Item);
                 }
+                else if (AllowDebugCommands && Village != null && d.Count < 0 && d.Count >= -100000 && ItemDatabase.Get(d.Item ?? "") != null)
+                {
+                    // 0.18 tests: a negative count takes up to that many of a real item out of the stockpile
+                    if (Village.Take(TeamOf(netId), d.Item, -d.Count) > 0) SyncVillage(TeamOf(netId), d.Item);
+                }
                 return true;
             default:
                 return false;

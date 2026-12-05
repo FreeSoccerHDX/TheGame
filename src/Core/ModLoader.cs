@@ -13,7 +13,7 @@ namespace ModularSandbox.Core;
 /// folder, e.g. for tests). GameData passes every data file through <see cref="Merge"/>. Rules
 /// (order, override, hash) are in <see cref="ModRules"/>. Main thread only.
 /// </summary>
-public static class ModLoader
+public static partial class ModLoader
 {
     public const string BundledFolder = "res://mods";
     public const string UserFolderDefault = "user://mods";
@@ -60,10 +60,9 @@ public static class ModLoader
         var sources = new List<ModSource>();
         Scan(ProjectSettings.GlobalizePath(BundledFolder), "res", sources);
         Scan(UserFolder, "user", sources);
-        _mods = ModRules.Resolve(sources, _warnings, _disabled);
-        ModRegistry.Active = _mods.Select(m => m.Ref).ToList();
-        foreach (var w in _warnings) GD.PushWarning($"[mods] {w}");
-        GD.Print($"[mods] {_mods.Count} active ({ModRules.ListText(ModRegistry.Active)}), {_disabled.Count} disabled; user folder {UserFolder}");
+        foreach (var extra in ModAssets.ExtraFolders(args)) Scan(extra, "test", sources); // stage 45: --mods-extra, tools/testmods_assets in the tour
+        LoadInitial(sources, args); // 0.18: dependencies, load order, profile and data check (ModLoader.Manager.cs); keeps the sources for ScriptSourcesOf
+        ModAssets.Init(_mods, _warnings); // stage 45: asset packs in load order
     }
 
     static void Scan(string root, string origin, List<ModSource> into)
@@ -81,6 +80,11 @@ public static class ModLoader
                 {
                     foreach (var f in Directory.GetFiles(data, "*.json")) src.DataFiles[Path.GetFileName(f)] = File.ReadAllText(f);
                 }
+                string scripts = Path.Combine(dir, "scripts"); // 0.18 script mods
+                if (Directory.Exists(scripts))
+                {
+                    foreach (var f in Directory.GetFiles(scripts, "*.lua")) src.ScriptFiles[Path.GetFileName(f)] = File.ReadAllText(f);
+                }
                 string icons = Path.Combine(dir, "icons");
                 if (Directory.Exists(icons))
                 {
@@ -93,5 +97,35 @@ public static class ModLoader
         {
             _warnings.Add($"{root}: cannot be read ({e.Message})");
         }
+    }
+
+    // ---------------------------------------------------------------- 0.18 script mods
+
+    // _sources (all scanned mods) is declared in ModLoader.Manager.cs.
+
+    /// <summary>The scripts of the active mods in load order (mods by id, files by manifest or name).</summary>
+    public static List<ScriptSource> ActiveScripts()
+    {
+        EnsureLoaded();
+        var list = new List<ScriptSource>();
+        foreach (var m in _mods)
+        {
+            int before = _warnings.Count;
+            list.AddRange(ScriptRules.SourcesOf(m.Manifest, m.Source, _warnings));
+            for (int i = before; i < _warnings.Count; i++) GD.PushWarning($"[mods] {_warnings[i]}");
+        }
+        return list;
+    }
+
+    /// <summary>Tests: the scripts of a mod by id, also when it is switched off (the user folder wins, as for active mods).</summary>
+    public static List<ScriptSource> ScriptSourcesOf(string modId)
+    {
+        EnsureLoaded();
+        foreach (var src in _sources.OrderBy(s => s.Origin == "user" ? 0 : 1))
+        {
+            var m = ModRules.ParseManifest(src.ManifestJson, src.Folder, new List<string>());
+            if (m != null && string.Equals(m.Id, modId, StringComparison.OrdinalIgnoreCase)) return ScriptRules.SourcesOf(m, src);
+        }
+        return new List<ScriptSource>();
     }
 }

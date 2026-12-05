@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 13;
+    public const int ProtocolVersion = 14;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -144,6 +144,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(EventChoiceCommand), "event-choice")] // 0.17 events
 [JsonDerivedType(typeof(DebugEventCommand), "event-debug")]
 [JsonDerivedType(typeof(SetWorkerRulesCommand), "worker-rules")] // 0.17 worker intelligence
+[JsonDerivedType(typeof(DebugScriptCommand), "script-debug")] // 0.18 script mods
 public abstract record GameCommand;
 
 /// <summary>One tool swing hit the node (sent at the strike moment of the animation).</summary>
@@ -231,7 +232,7 @@ public sealed record HeroBuildCommand(long BuildingId) : GameCommand;
 public sealed record ResearchCommand(string Id, long BuildingId = 0) : GameCommand;
 /// <summary>Research (0.12): remove a queued tech or age advance of the sender's team; its cost goes back to the stockpile.</summary>
 public sealed record CancelResearchCommand(string Id) : GameCommand;
-/// <summary>Test and debug only (accepted when GameAuthority.AllowDebugCommands): puts Count of a stockpile key into the sender's team stockpile.</summary>
+/// <summary>Test and debug only (accepted when GameAuthority.AllowDebugCommands): puts Count of a stockpile key into the sender's team stockpile (0.18: Count &lt; 0 takes up to -Count of a real item out).</summary>
 public sealed record DebugGrantCommand(string Item, int Count) : GameCommand;
 /// <summary>Job board (0.12, GameAuthority.Jobs.cs): priority 0..3 (Aus..Hoch) of a job category (JobRules.Keys) for the sender's team.</summary>
 public sealed record JobPriorityCommand(string Category, int Priority) : GameCommand;
@@ -343,6 +344,8 @@ public sealed record EventChoiceCommand(long Entry, int Option) : GameCommand;
 public sealed record DebugEventCommand(string Id, string Op = "fire") : GameCommand;
 /// <summary>0.17: replaces the if-then rules of the own team (GameAuthority.Intelligence.cs; adding rules needs intelligence level 3).</summary>
 public sealed record SetWorkerRulesCommand(List<WorkerRule> Rules) : GameCommand;
+/// <summary>0.18 tests: "load" the scripts of Mod (GameAuthority.ScriptCatalogue, also switched-off mods), "unload" them, or queue "hook" Hook now (needs debug commands).</summary>
+public sealed record DebugScriptCommand(string Op, string Mod = null, string Hook = null) : GameCommand;
 
 // ---------------------------------------------------------------- events (authority to clients)
 
@@ -546,6 +549,8 @@ public sealed class WorldSnapshot
     public List<Entity> Entities { get; set; } = new();
     /// <summary>Active data mods of the server (stage 5); the client refuses to join on a mismatch.</summary>
     public List<ModRef> Mods { get; set; }
+    /// <summary>0.18: asset packs of the server's mods (version, content hash); null from older servers = none.</summary>
+    public List<AssetPackRef> AssetPacks { get; set; }
     /// <summary>World time and weather (stage 29); null from older servers.</summary>
     public WorldClockSync Clock { get; set; }
     /// <summary>Worker units (0.11).</summary>

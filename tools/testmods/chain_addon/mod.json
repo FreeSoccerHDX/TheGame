@@ -1,0 +1,11 @@
+{
+  "id": "test.chain.addon",
+  "name": "Kette: Erweiterung",
+  "version": "1.0.0",
+  "author": "Testteam",
+  "description": "Braucht die Basis-Mod (^1.2) und baut aus ihrem Zahnrad ein Testgetriebe.",
+  "gameVersion": ">=0.17",
+  "dependencies": { "test.chain.base": "^1.2" },
+  "optionalDependencies": { "example": ">=1.0" },
+  "loadAfter": [ "example" ]
+}

@@ -12,7 +12,7 @@ Sie ändern nur Daten (JSON und Icons), keinen Programmcode.
 | `--mods=<Ordner>` | Ersetzt den eigenen Mod-Ordner (für Tests oder mehrere Mod-Sets) |
 
 Gibt es dieselbe Mod-Id in beiden Ordnern, gilt die Fassung aus dem eigenen Ordner.
-Mods werden einmal beim Spielstart geladen; nach Änderungen das Spiel neu starten.
+Mods werden einmal beim Spielstart geladen; nach Änderungen das Spiel neu starten. *(0.18: new or changed mod folders are found at game start; switching mods on/off and their order is done in the mod manager and applies when a world starts.)*
 
 ## Aufbau einer Mod
 
@@ -31,23 +31,92 @@ mods/example/
 
 ### mod.json
 
+*(0.18: this section is in English.)* Only `id` is required. Every field added in 0.18 is optional, so
+mods written for older versions load unchanged.
+
 ```json
 {
-  "id": "example",
-  "name": "Beispiel-Mod",
-  "version": "1.0",
-  "description": "Was die Mod macht.",
-  "enabled": true
+  "id": "test.chain.addon",
+  "name": "Kette: Erweiterung",
+  "version": "1.0.0",
+  "description": "Needs the base mod and builds a test gearbox from its gear.",
+  "enabled": true,
+
+  "author": "Testteam",
+  "gameVersion": ">=0.18",
+  "dependencies": { "test.chain.base": "^1.2" },
+  "optionalDependencies": { "example": ">=1.0" },
+  "conflicts": { "test.rival": "*" },
+  "loadBefore": [ "some.other.mod" ],
+  "loadAfter": [ "example" ]
 }
 ```
 
-| Feld | Bedeutung |
-|---|---|
-| `id` | Pflicht. Buchstaben, Ziffern, `.`, `_`, `-` (höchstens 64 Zeichen). Bestimmt die Ladereihenfolge. |
-| `name` | Anzeigename (Standard: die Id) |
-| `version` | Versionstext (Standard `1.0`) |
-| `description` | Kurzbeschreibung (Tooltip im Hauptmenü) |
-| `enabled` | `false` schaltet die Mod aus, ohne sie zu löschen (Standard `true`) |
+| Field | Since | Meaning |
+|---|---|---|
+| `id` | 0.8 | Required. Letters, digits, `.`, `_`, `-` (at most 64 characters). Never rename it: worlds and servers refer to it. |
+| `name` | 0.8 | Display name (default: the id). |
+| `version` | 0.8 | Semantic version `major.minor.patch` (`1.0` = `1.0.0`, `1.2.0-beta` is a pre-release). Other text still loads, but version checks against this mod then fail (warning). Default `1.0`. |
+| `description` | 0.8 | Short German description (mod manager, menu tooltip). |
+| `enabled` | 0.8 | Default state: `false` keeps a newly installed mod off until the player switches it on in the mod manager. Default `true`. |
+| `author` | 0.18 | Shown in the mod manager. |
+| `gameVersion` | 0.18 | Version range of the game the mod works with, e.g. `">=0.18"`. A mismatch is an error (the mod is not loaded). |
+| `dependencies` | 0.18 | Mods that must be installed, switched on and in the given version range. They always load first. |
+| `optionalDependencies` | 0.18 | Mods that load first *if* they are switched on; a version outside the range is only a warning. |
+| `conflicts` | 0.18 | Mods (with a range, `"*"` = any version) this mod cannot run with. If both are on, the mod that declares the conflict is not loaded. |
+| `loadBefore`, `loadAfter` | 0.18 | Load order hints (lists of mod ids). Ignored, with a warning, when they contradict a dependency. |
+
+`dependencies`, `optionalDependencies` and `conflicts` accept an object `{"mod-id": "range"}`, a list of
+strings (`"mod-id"`, `"mod-id@>=1.0"`, `"mod-id >=1.0"`) or a list of objects `{"id": ..., "version": ...}`.
+
+**Version ranges:** `*` or empty = any version; `>=1.2`, `>1.2`, `<=2`, `<2`, `=1.2.3`; `^1.2` = same major
+version (for `0.x`: same minor), `~1.2` = same minor version; a bare version `1.2` means *at least 1.2*.
+Several comparators separated by spaces or commas must all hold (`>=1.0 <2.0`), `||` separates alternatives.
+
+### Load order and checks (0.18)
+
+The resolver (`src/Game/ModResolver.cs`) decides which of the switched-on mods load:
+
+1. `mod.json` must be valid JSON with a valid id; otherwise the mod shows **Fehler** with the line, e.g.
+   „mod.json ist kein gültiges JSON (Zeile 4, Zeichen 3)“.
+2. `gameVersion` must contain the running game version.
+3. Every dependency must be installed („Fehlende Abhängigkeit“), in range („Falsche Version: … ist 1.0.0,
+   benötigt wird ^2.0“), switched on („… ist deaktiviert“) and loadable itself („… hat Fehler“). This cascades:
+   a mod whose dependency fails fails too.
+4. Conflicts („Konflikt: verträgt sich nicht mit …“) and dependency cycles („Abhängigkeitskreis: a → b → a“).
+5. The load order is topological: dependencies, then optional dependencies and `loadBefore`/`loadAfter`
+   hints; ties follow the order the player set in the mod manager, then the id (so mods without hints load
+   by id, as before 0.18). Later mods win when two mods change the same entry.
+
+Messages point to the file and line (`mod.json:8`). Problems never stop the game: a mod that fails is
+simply not loaded.
+
+**Data check.** The data files of every loaded mod are checked against the known formats of the game's data
+files: broken JSON (error, the file is skipped, with line and column), entries without `id` (error, entry
+skipped), missing required fields (`name`; `outputs` for recipes; `title` for events; warning), and
+references to ids that neither the game nor a loaded mod defines (warning, with the line), e.g. unknown items
+in `cost`, `inputs`, `outputs`, `perUnit`, `onDepleted`, `workerCost`, unknown ages/techs in `age` and
+`requires`, unknown buildings/recipes in `unlocks`, unknown events in `next`. Ids starting with `village.`
+(stockpile goods such as `village.food`) are always known. A mod with data problems stays active; the mod
+manager shows „aktiv · 2 Warnungen“.
+
+### Mod manager (0.18)
+
+Main menu → **Mods** (and „Neue Welt“ → **Mods wählen …**) opens the mod manager: every installed mod with
+name, version, author, id, origin and status (**aktiv**, **deaktiviert**, **Fehler**), a switch, ▲/▼ to change
+the load order, and for the selected mod its description, dependency tree and all messages with file and
+line. „Mod-Ordner öffnen“ opens the user mods folder (created if missing).
+
+„Gilt für“ selects what is edited:
+
+- **Standard** – the default profile (`<settings>.mods.json` next to `settings.json`, e.g.
+  `%APPDATA%\ModularSandbox\settings.mods.json`). It is used for new worlds, for worlds without their own
+  selection and when joining a server. Mods not listed in it follow their `enabled` field.
+- **Welt: …** – a saved world's own selection (`mods.json` in the world folder, written when the world is
+  created). Mods installed later stay off in that world until switched on.
+
+Changes take effect when a world starts: if its mods differ from the loaded ones, the game data is loaded
+again. Items and buildings of a mod that is switched off stay in the save but are not shown while it is off.
 
 ### Datendateien
 
@@ -59,7 +128,7 @@ Regeln:
 
 - **Neue Id** → der Eintrag kommt dazu.
 - **Vorhandene Id** → der Eintrag der Mod ersetzt den des Spiels **vollständig** (alle Felder angeben).
-- Mehrere Mods werden **nach Id sortiert** geladen; bei gleicher Eintrags-Id gewinnt die spätere Mod.
+- Mehrere Mods werden in der Ladereihenfolge geladen (0.18: Abhängigkeiten zuerst, sonst die Reihenfolge aus dem Mod-Manager, dann nach Id); bei gleicher Eintrags-Id gewinnt die spätere Mod.
 - Weitere Felder auf oberster Ebene (z. B. `handcraftMultiplier` in `recipes.json`) und `balancing.json`
   lassen sich (noch) nicht ändern.
 - `icon`: Liegt die Datei im `icons/`-Ordner der Mod, wird sie von dort geladen; sonst wird sie wie
@@ -154,6 +223,13 @@ Der Server schickt beim Beitreten seine Mod-Liste mit (Id, Version und Prüfsumm
 Datendateien). Weicht die Liste des Clients ab, bricht der Client den Beitritt mit einer Meldung ab,
 z. B. „Mods passen nicht zum Server: dir fehlt „Beispiel-Mod 1.0““. Icons gehören nicht zur Prüfsumme.
 
+*(0.18)* The list is in load order and also compared by order. The refusal names the exact mod, the
+version the server needs and the version present, e.g. „Mods passen nicht zum Server: „Beispiel-Mod“
+(example): Server braucht Version 1.0, bei dir ist Version 0.9 aktiv.“ Other cases: „bei dir nicht
+installiert“, „installiert, aber deaktiviert – im Mod-Manager aktivieren“, „gleiche Version, aber anderer
+Inhalt“, „der Server nutzt diese Mod nicht – im Mod-Manager deaktivieren“, „andere Ladereihenfolge“. A client
+joins with its default profile (Standard); the server uses the selection of its world.
+
 ## Beispiel-Mod
 
 `mods/example/` liegt dem Spiel bei und zeigt alle Teile:
@@ -164,8 +240,245 @@ z. B. „Mods passen nicht zum Server: dir fehlt „Beispiel-Mod 1.0““. Icon
 
 Zum Ausschalten in `mods/example/mod.json` `"enabled": false` setzen.
 
+*(0.18)* Test mods for the mod manager are in `tools/testmods/` (not loaded by the game; copy a folder into
+the user mods folder to try one): `chain_base` + `chain_addon` (a dependency chain with a load hint),
+`conflict_rival` (a conflict), `broken_json` (invalid `mod.json`) and `broken_data` (data with a missing name
+and an unknown item).
+## Asset packs (0.18, roadmap stage 45)
+
+A mod can ship its own assets next to (or instead of) data files: icons, textures, sounds, music and
+simple 3D models. They are plain files loaded at runtime (no Godot import step): images with
+`Image.LoadFromFile`, sounds with `AudioStreamOggVorbis`/`AudioStreamWav.LoadFromFile`, models with
+`GltfDocument`. Mods without assets are not affected.
+
+### Layout
+
+```text
+mymod/
+  mod.json
+  data/buildings.json          optional, may reference the pack's models and icons
+  assets/                      mirrors the game's res://assets/ folder
+    icons/flint.png            replaces assets/icons/flint.png of the game (override by path)
+    icons/my_hut.png           a new icon ("icon": "my_hut.png" in data files)
+    textures/ground_00_gras.png  replaces a terrain texture
+    textures/buildings/building.workbench.png  laid over the workbench model (override by id)
+    audio/sfx/chop_wood.ogg    replaces the whole chop_wood sound set (also chop_wood_1.ogg, _2 … as variants)
+    audio/music/explore.ogg    replaces the music (loops)
+    models/my_hut.glb          model for a building with "model": "my_hut" (or id building.my_hut)
+```
+
+| Kind | Formats | Used for |
+|---|---|---|
+| Images | `.png`, `.jpg`, `.jpeg`, `.webp` | item and building icons (128×128), terrain textures, building textures |
+| Sounds | `.ogg`, `.wav` (16-bit PCM) | sound effects (`audio/sfx/<id>`), music and ambience (`audio/music/…`) |
+| Models | `.glb`, `.gltf` (with embedded or relative buffers) | building models |
+
+A file replaces the game file with the same path; the extension may differ within the same kind (an
+`.ogg` replaces a `.wav`, a `.jpg` a `.png`). Sound ids are the names in `assets/audio/sfx/` (e.g.
+`chop_wood`, `mine_rock`, `build_place`). Models follow the building conventions: origin at the centre
+of the footprint on the ground, 1 unit = 1 m, front (door) towards −Z. Without a pack model a building
+keeps its procedural model; a new building without any model is a plain box.
+
+### Optional "assets" section in mod.json
+
+```json
+{
+  "id": "asset_example",
+  "name": "Asset-Beispiel",
+  "version": "1.0",
+  "assets": {
+    "version": "1.0",
+    "icons":    { "item.flint": "icons/flint_blue.png" },
+    "sounds":   { "chop_wood": "audio/chop.ogg" },
+    "models":   { "building.workbench": "models/bench.glb" },
+    "textures": { "building.chest": "textures/chest_wood.png" }
+  }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `assets.version` | Version of the asset pack (default: the mod's `version`) |
+| `assets.icons` | Item or building id → image (override by id) |
+| `assets.sounds` | Sound id → sound file (replaces the whole set of that id) |
+| `assets.models` | Building id or `model` value → `.glb`/`.gltf` |
+| `assets.textures` | Building id → image laid over the building's model (triplanar) |
+
+Paths in the maps are relative to the mod's `assets/` folder. Per pack an id map entry wins over a
+path match. All fields are optional; a mod with only an `assets/` folder is a pack, too.
+
+### Load order and fallback
+
+Packs follow the mod load order: a later mod wins over an earlier one, the game's own asset comes last.
+A missing, unreadable or broken file (wrong format, no meshes, bad magic bytes) is never fatal: the
+game logs a German warning such as „Asset-Paket „Asset-Beispiel“: assets/icons/flint.png (Icon
+item.flint) kann nicht geladen werden – Standard wird verwendet“ and uses the next pack's file or its
+own asset. Map entries that name a missing file and files of unknown kinds are warned when the mods
+load. Files larger than 32 MB are ignored. Warnings appear in the log (`[mods] …`), in the debug
+window (F2) and in the tooltip of the mod line in the main menu.
+
+### Versions, hashes and multiplayer
+
+Every pack has a version and a content hash: SHA-256 over the pack version, the id maps and every file
+(path, size, bytes), first 12 hex digits (`[mods] assets: 1 packs (asset_example 1.0 [3e02fffad12b])`
+in the log). The server sends its packs with the world snapshot; a client whose packs differ
+(missing, extra, other version or other content) is refused with a German message that names the
+pack and both versions, e.g. „Asset-Pakete passen nicht zum Server: „Asset-Beispiel“: Server Version
+1.0 [3e02fffad12b], du Version 1.1 [9a0c…]“. Unlike the data hash, the asset hash includes every
+file, so both sides must have byte-identical packs. Old servers send no packs; that matches a client
+without packs.
+
+### Example pack and tests
+
+`tools/testmods_assets/asset_example/` (generated by `tools/generate_asset_example.py`) overrides the flint
+icon (blue gem), adds the building **Moos-Hütte** (`building.asset_hut`, „Deko“) with a glb model and
+icon, and replaces the chopping sound with an ogg through `assets.sounds`. It is not bundled with the
+game: copy it to your mods folder to try it, or start the game with `--mods-extra=<folder>` (adds a
+folder of mods next to the bundled and own ones). The tour step `assetpacks` loads it automatically.
+Core tests: `AssetPackTests` (hashing, override order, fallback, comparison); multiplayer: group
+`assets` of `tools/mp_test.ps1`.
+
 ## Ausblick
 
-Asset-Mods (Modelle, Sounds), Regel-Mods und Skript-Mods mit Hooks folgen in späteren Phasen
-(Konzept 13.2/13.3). Der Eventbus (`GameEvents.Bus`), über den die Regeln schon heute Ereignisse wie
-„Baum gefällt“, „Gegenstand hergestellt“ oder „Gebäude gebaut“ melden, ist die Grundlage dafür.
+Seit 0.18 gibt es Mod-Manager, Asset-Pakete und Skript-Mods (Abschnitte oben und unten). Der Eventbus (`GameEvents.Bus`), über den die Regeln schon heute Ereignisse wie
+„Baum gefällt“, „Gegenstand hergestellt“ oder „Gebäude gebaut“ melden, ist die Grundlage der Skript-Hooks.
+
+## Script mods (0.18)
+
+*This section is in English.* Since 0.18 a mod can contain **scripts** (concept 13.2 "Skript-Mods", 13.3 K39).
+Scripts react to events of the game (hooks) and may take a few controlled actions. They run in a sandbox:
+a small Lua subset written for this game (no external package, no native code).
+
+### Where scripts live
+
+```text
+mods/<mod-id>/
+  mod.json
+  scripts/*.lua          script files (UTF-8)
+```
+
+`mod.json` may list the files to run, in this order (optional; without the field every `scripts/*.lua` runs,
+ordered by file name). A listed file that does not exist is skipped with a warning.
+
+```json
+{ "id": "script_example", "name": "Skript-Beispiel: Morgenbrot", "version": "1.0", "scripts": ["dawn.lua"] }
+```
+
+Script files are part of the mod's content hash, so in multiplayer a client with a different script version is
+refused like one with different data files.
+
+### Who runs scripts
+
+Only the **authority** runs scripts: the single-player game, the host of a multiplayer game, or the dedicated server.
+Clients never load or run mod scripts; they see the results through the normal game events (stockpile changes,
+messages, units, world events). Every script works on the shared village (team 1, co-op).
+
+### Language
+
+A subset of Lua 5.x:
+
+- values: `nil`, booleans, numbers (always floating point), strings, tables, functions (closures);
+- `local`, assignments (also `a, b = b, a`), `if/elseif/else`, `while`, `repeat … until`, numeric `for`,
+  `for k, v in pairs(t)` / `ipairs(t)`, `break`, `return` (several values), `function t.a.b()` and `function t:m()`;
+- operators `+ - * / // % ^ ..`, `== ~= < <= > >=`, `and or not`, `#`; comments `--` and `--[[ ]]`; long strings `[[ ]]`.
+- library: `print`, `type`, `tostring`, `tonumber`, `pairs`, `ipairs`, `next`, `select`, `unpack`, `error`, `assert`,
+  `pcall`, `rawget`, `rawequal`, `rawlen`; `math.floor/ceil/abs/sqrt/fmod/min/max/random/pi/huge`;
+  `string.len/sub/upper/lower/rep/find/format/byte/char` (also as methods: `s:upper()`); `table.insert/remove/concat/sort/unpack`.
+
+Not available: varargs (`...`), `goto`, metatables, coroutines, `load`/`require`/`dofile`, `io`, `os`, `debug`.
+`string.find` searches plain text only (no patterns); `string.format` knows `%d %i %f %g %s %x %%`.
+
+### Sandbox and limits
+
+| Limit | Value | When exceeded |
+|---|---|---|
+| Instruction budget per hook call | 100 000 steps (statement, loop round, call; library functions pay for their work) | script switched off |
+| Instruction budget when loading | 200 000 steps | script switched off |
+| Call depth | 60 nested calls | script switched off |
+| Memory per call | about 4 MB of new tables/strings | script switched off |
+| Script state | about 1 MB reachable from the globals after a call | script switched off |
+| Wall clock (safety net only) | 500 ms per call | script switched off |
+| Actions per call | 20 (`give`, `take`, `notify`, …) | script switched off |
+| Source size | 64 KB per file; nesting depth 120 | script not loaded |
+
+There is no file, network, OS, reflection or thread access. Runs are deterministic: tables iterate in insertion
+order and `math.random` is seeded from the world seed and the file. A limit cannot be caught with `pcall`
+(ordinary errors can). Script state (globals) is **not saved**; after loading a world the script starts fresh.
+
+**Errors:** a syntax error, a runtime error, `error()` or any limit switches the script off (other scripts go on).
+A German message goes to the log (`[scripts] …`), to every player's message feed
+("Skript „…“ (datei.lua) abgeschaltet: Zeile 6: Rechenbudget … überschritten (Endlosschleife?)") and to the
+section **Skripte** of the debug window (F2), which lists every script with its state. The game never stops.
+
+### Hooks
+
+A script defines global functions with these names. Events are queued and handed to the scripts at the next
+authority tick (never in the middle of another rule); events caused by a script arrive one tick later.
+
+| Hook | Argument | When |
+|---|---|---|
+| `on_building_finished(b)` | `{id, def, x, z, team}` | a construction site is finished or a building was placed finished |
+| `on_unit_spawned(u)` | `{id, kind, team, enemy, x, z}` | a worker is trained/spawned or an enemy appears |
+| `on_day_start(day)` | day number | at dawn (06:00 game time) |
+| `on_item_crafted(c)` | `{recipe, item, count, player}` | a player or a workshop finished a recipe |
+| `on_enemy_killed(e)` | `{id, kind, by_unit, by_player}` | an enemy died (hero, worker or tower) |
+| `on_event_fired(e)` | `{id, event, title}` | a world event (data/events.json, 0.17) fired |
+| `on_tick(seconds)` | seconds since the last call (about 1) | once per second of game time |
+
+The main chunk runs once when the script is loaded (define functions and constants there).
+
+### API: the `game` table
+
+Item names may be full ids (`"item.bread"`) or short (`"bread"` → `item.bread`; `"food"` → the Nahrung points,
+`"water"` → water).
+
+Reading:
+
+| Function | Result |
+|---|---|
+| `game.stock(item)` | count in the village stockpile |
+| `game.population()` | number of workers |
+| `game.day()` | current day |
+| `game.time()` | `{day, hour, minute, hours, night}` |
+| `game.weather()` | `"clear"`, `"cloudy"`, `"fog"`, `"rain"` or `"storm"` |
+| `game.buildings([def])` | list of `{id, def, x, z, team, finished, level}` (optionally only one building type; at most 500) |
+| `game.enemies_on()` | `true` unless the world's enemies are off |
+| `game.item_name(item)` | German name of an item |
+| `game.log(...)`, `print(...)` | a line in the log |
+
+Actions (checked like player commands; a wrong argument is an error and switches the script off):
+
+| Function | Checks | Result |
+|---|---|---|
+| `game.give(item, n)` | item may go into the stockpile, `n` whole number 1–1000, storage capacity | number added |
+| `game.take(item, n)` | known item, `n` 1–1000 | number taken |
+| `game.notify(text [, warning])` | German text for every player, 1–200 characters (control characters removed) | `true` |
+| `game.spawn_enemy(kind [, count [, distance]])` | kind from data/enemies.json, count 1–5, 15–150 m from the town centre on land | number spawned (0 when enemies are off) |
+| `game.set_job_priority(job, level)` | job `wood`, `stone`, `food`, `build`, `transport`; level 0–5 (0 = off, 5 = sehr hoch; same path as the player's command) | `true` |
+| `game.fire_event(id)` | event from data/events.json, cooldown over, no open question | `true` if it fired |
+
+### Examples
+
+`mods/script_example/` ("Morgenbrot", switched off by default: set `"enabled": true`):
+
+```lua
+local LOW_BREAD = 10
+local APPLES = 5
+
+function on_day_start(day)
+  local bread = game.stock("bread")
+  if bread < LOW_BREAD then
+    local added = game.give("apple", APPLES)
+    game.notify("Tag " .. day .. ": Nur noch " .. bread .. " Brot im Lager – die Nachbarn bringen " .. added .. " Äpfel.")
+  end
+end
+```
+
+`mods/script_runaway/` ("Endlosschleife", switched off) shows the error handling: its `on_day_start` loops forever,
+the sandbox stops it after 100 000 steps and switches it off with a message.
+
+### Tests
+
+Core tests `scripts: …` (tools/CoreTests/ScriptTests.cs), tour step `scripts` (src/Tour/TourScripts.cs), multiplayer
+group `scripts` (tools/mp_test.ps1). The test runs load the switched-off example mods with
+`DebugScriptCommand("load", "<mod-id>")` (debug commands only).

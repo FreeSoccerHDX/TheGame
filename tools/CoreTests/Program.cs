@@ -43,6 +43,8 @@ public static class Program
         StationTests.Register(Add);
         EventBusTests.Register(Add);
         ModTests.Register(Add);
+        ModManagerTests.Register(Add); // 0.18: mod manager, dependencies, data check
+        AssetPackTests.Register(Add); // 0.18: asset packs (stage 45)
         WorldTimeTests.Register(Add);
         LevelTests.Register(Add);
         MachineTests.Register(Add);
@@ -84,6 +86,7 @@ public static class Program
         FactionTests.Register(Add); // 0.17: NPC factions and settlements, S3 tick, trade, raids
         WorldEventTests.Register(Add); // 0.17: events and chains
         IntelligenceTests.Register(Add); // 0.17: worker intelligence levels 3-4, rules, squads, rule alarm
+        ScriptTests.Register(Add); // 0.18: script mods (sandbox, hooks, API)
 
         int passed = 0, failed = 0;
         foreach (var (name, body) in Tests)

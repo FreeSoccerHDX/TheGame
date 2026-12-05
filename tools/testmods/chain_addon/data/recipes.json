@@ -1,0 +1,11 @@
+{
+  "recipes": [
+    {
+      "id": "recipe.test_widget",
+      "inputs": [ { "item": "item.test_gear", "count": 2 } ],
+      "outputs": [ { "item": "item.test_widget", "count": 1 } ],
+      "duration": 2,
+      "handcraft": true,
+    },
+  ],
+}

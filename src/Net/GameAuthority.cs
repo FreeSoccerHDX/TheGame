@@ -153,6 +153,7 @@ public sealed partial class GameAuthority
         if (HandleRunes(netId, p, command)) return; // 0.16 runes (GameAuthority.Runes.cs)
         if (HandleHeroSkills(netId, p, command)) return; // 0.16 skills, equipment, abilities (GameAuthority.HeroSkills.cs)
         if (HandleWorldEvents(netId, p, command)) return; // 0.17 events and chains (GameAuthority.WorldEvents.cs)
+        if (HandleScripts(command)) return; // 0.18 script mods: test commands (GameAuthority.Scripts.cs)
         switch (command)
         {
             case DebugFoodCommand c: // 0.12 tests (GameAuthority.Food.cs)
@@ -224,6 +225,7 @@ public sealed partial class GameAuthority
         TickFactions(dt); prof.Lap("factions"); // 0.17: NPC factions, S3 strategy tick, raids (GameAuthority.Factions.cs)
         TickWorldEvents(dt); prof.Lap("world_events"); // 0.17: events, chains, questions, buffs (GameAuthority.WorldEvents.cs)
         TickIntelligence(dt); prof.Lap("intelligence"); // 0.17: worker intelligence level and rules (GameAuthority.Intelligence.cs)
+        TickScripts(dt); prof.Lap("scripts"); // 0.18: script mods, queued hooks, on_tick, on_day_start (GameAuthority.Scripts.cs)
         prof.End();
     }
 

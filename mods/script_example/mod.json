@@ -1,0 +1,8 @@
+{
+  "id": "script_example",
+  "name": "Skript-Beispiel: Morgenbrot",
+  "version": "1.0",
+  "description": "Skript-Mod (Beispiel): Bei jeder Morgendämmerung prüft das Skript das Dorflager. Gibt es weniger als 10 Brot, bekommt das Dorf 5 Äpfel und eine Nachricht.",
+  "enabled": false,
+  "scripts": ["dawn.lua"]
+}

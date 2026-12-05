@@ -1,0 +1,6 @@
+{
+  "id": "test.broken.data",
+  "name": "Kaputte Daten",
+  "version": "0.1.0",
+  "description": "Gültiges Manifest, aber Daten mit Fehlern."
+}

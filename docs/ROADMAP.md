@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 42 / 50 Stufen erledigt** (Version 0.17.0) · als Nächstes: **Modding (Stufen 44–46)**
+**Stand: 45 / 50 Stufen erledigt** (Version 0.18.0) · als Nächstes: **Skalierung und Release (Stufen 47 ff.)**
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 
@@ -101,9 +101,9 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 
 | # | Stufe | Status | Version |
 |---|---|---|---|
-| 44 | Mod-Manager, Abhängigkeiten, Prüfung | ⬜ | |
-| 45 | Asset-Pakete und Versionierung | ⬜ | |
-| 46 | Sichere Skript-API mit Hooks | ⬜ | |
+| 44 | Mod-Manager, Abhängigkeiten, Prüfung | ✅ | 0.18 |
+| 45 | Asset-Pakete und Versionierung | ✅ | 0.18 |
+| 46 | Sichere Skript-API mit Hooks | ✅ | 0.18 |
 
 ## Phase 10 – Skalierung & Release
 

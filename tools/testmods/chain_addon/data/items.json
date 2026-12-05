@@ -1,0 +1,5 @@
+{
+  "items": [
+    { "id": "item.test_widget", "name": "Testgetriebe", "description": "Aus zwei Testzahnrädern.", "category": "resource", "stackSize": 20, "icon": "planks.png" },
+  ],
+}

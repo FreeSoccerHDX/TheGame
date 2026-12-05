@@ -1,0 +1,5 @@
+{
+  "items": [
+    { "id": "item.test_gear", "name": "Testzahnrad", "description": "Ein Zahnrad aus einer Test-Mod.", "category": "resource", "stackSize": 50, "icon": "planks.png" },
+  ],
+}

@@ -24,6 +24,8 @@ public partial class MainMenu : Control
     public event Action OptionsRequested;
     /// <summary>CONTRACT: button "Nach Updates suchen" (added by the options agent).</summary>
     public event Action UpdateRequested;
+    /// <summary>0.18: button "Mods" (mod manager, UI/ModManagerWindow.cs).</summary>
+    public event Action ModsRequested;
 
     readonly Control _top;
     readonly Control _single;
@@ -90,6 +92,7 @@ public partial class MainMenu : Control
         _singlePlayer = MenuButton(top, "Einzelspieler", ShowSinglePlayer);
         MenuButton(top, "Mehrspieler", ShowMultiplayer);
         MenuButton(top, "Optionen", RaiseOptions);
+        MenuButton(top, "Mods", () => ModsRequested?.Invoke()); // 0.18
         MenuButton(top, "Beenden", () => QuitRequested?.Invoke());
 
         var single = PageBox(pages);
@@ -144,8 +147,8 @@ public partial class MainMenu : Control
     void RaiseUpdate() => UpdateRequested?.Invoke();
 
     const float ButtonHeight = 52, Gap = 12, CaptionHeight = 26;
-    /// <summary>Height of the taller page: caption + four buttons.</summary>
-    const float PageHeight = CaptionHeight + 4 * ButtonHeight + 4 * Gap;
+    /// <summary>Height of the tallest page: five buttons (0.18: "Mods" on the top page; caption + three buttons are less).</summary>
+    const float PageHeight = 5 * ButtonHeight + 4 * Gap;
 
     static VBoxContainer PageBox(Control pages)
     {

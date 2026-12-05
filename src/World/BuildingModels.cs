@@ -20,6 +20,7 @@ public static class BuildingModels
     public static Node3D Create(BuildingDef def)
     {
         if (def == null) return null;
+        if (ModularSandbox.Core.ModAssets.BuildingModel(def) is { } packModel) return packModel; // stage 45: a mod's glb/gltf
         string id = string.IsNullOrEmpty(def.Model) ? def.Id : def.Model;
         Node3D model = id switch
         {
@@ -39,6 +40,7 @@ public static class BuildingModels
         model ??= SawmillModels.Create(id, def); // sawmill (0.15)
         model ??= SteamModels.Create(id, def); // steam engine (0.16)
         if (model != null) model.Name = "Model";
+        ModularSandbox.Core.ModAssets.ApplyBuildingTexture(def, model); // stage 45: a mod's texture over the model
         return model;
     }
 

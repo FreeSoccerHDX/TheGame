@@ -50,12 +50,56 @@ public static class ModsUi
         });
     }
 
+    /// <summary>0.18: the mod manager window (main menu "Mods" and "Neue Welt" → "Mods wählen …").</summary>
+    public static ModManagerWindow Manager { get; private set; }
+
+    /// <summary>0.18: adds the mod manager to the UI root and connects it to the menu and the new-world dialog.</summary>
+    public static void AttachManager(Control root, MainMenu menu, NewWorldDialog newWorld)
+    {
+        Manager = new ModManagerWindow { Name = "ModManager" };
+        ModLoader.Changed += RefreshMenuLabel;
+        root.AddChild(Manager);
+        bool fromNewWorld = false;
+        menu.ModsRequested += () =>
+        {
+            fromNewWorld = false;
+            menu.Visible = false;
+            Manager.OpenFromMenu();
+        };
+        newWorld.ModsRequested += () =>
+        {
+            fromNewWorld = true;
+            newWorld.Visible = false;
+            Manager.OpenForNewWorld(newWorld.Mods, newWorld.SetMods);
+        };
+        Manager.Closed += () =>
+        {
+            if (fromNewWorld) newWorld.Visible = true;
+            else
+            {
+                menu.Visible = true;
+                menu.ShowTop();
+            }
+            RefreshMenuLabel();
+        };
+    }
+
+    /// <summary>The menu line after the profile or the loaded set changed.</summary>
+    public static void RefreshMenuLabel()
+    {
+        if (MenuLabel == null) return;
+        MenuLabel.Text = ModLoader.Summary;
+        MenuLabel.TooltipText = Details();
+    }
+
     /// <summary>Tooltip text: every mod with id, version, description and folder; then the warnings.</summary>
     static string Details()
     {
         var lines = ModLoader.Mods.Select(m => $"{m.Manifest.Name} {m.Manifest.Version} ({m.Id}, {(m.Source.Origin == "res" ? "mitgeliefert" : "Mod-Ordner")}): {m.Manifest.Description}").ToList();
         if (ModLoader.Disabled.Count > 0) lines.Add("Ausgeschaltet: " + string.Join(", ", ModLoader.Disabled.Select(d => d.Name)));
         lines.Add($"Eigene Mods: {ModLoader.UserFolder}");
+        int broken = ModLoader.Resolution.Entries.Count(e => e.Status == ModStatus.Error);
+        if (broken > 0) lines.Add($"{broken} Mod(s) mit Fehlern – Details im Mod-Manager (Hauptmenü → Mods)");
         foreach (var w in ModLoader.Warnings.Take(8)) lines.Add("Warnung: " + w);
         return string.Join("\n", lines);
     }

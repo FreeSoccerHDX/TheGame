@@ -1,0 +1,20 @@
+// Same format as data/buildings.json. "model": "asset_hut" is found as assets/models/asset_hut.glb,
+// "icon": "asset_hut.png" as assets/icons/asset_hut.png of this pack.
+{
+  "buildings": [
+    {
+      "id": "building.asset_hut",
+      "name": "Moos-Hütte",
+      "description": "Eine kleine Hütte mit Moosdach – ihr Modell kommt als glb-Datei aus einem Asset-Paket (Beispiel).",
+      "category": "Deko",
+      "sizeX": 2,
+      "sizeZ": 2,
+      "height": 2.6,
+      "cost": [
+        { "item": "item.wood", "amount": 2 },
+      ],
+      "icon": "asset_hut.png",
+      "model": "asset_hut",
+    },
+  ],
+}

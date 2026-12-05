@@ -84,6 +84,7 @@ public sealed partial class GameAuthority
         Buildings.Upsert(b);
         Sink?.Broadcast(new BuildingUpsertEvent(b.Clone(), 0));
         SyncPopulation(VillageRules.TeamOf(b), force: false);
+        ScriptBuildingFinished(b); // 0.18 script hook on_building_finished (GameAuthority.Scripts.cs)
         return true;
     }
 

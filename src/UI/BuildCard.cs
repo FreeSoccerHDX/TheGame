@@ -178,8 +178,8 @@ public partial class BuildCard : Button
     static Texture2D IconOf(BuildingDef def)
     {
         string file = def.Icon ?? "";
-        Texture2D tex = null;
-        if (file.Length > 0)
+        Texture2D tex = ModularSandbox.Core.ModAssets.Icon(def.Id, file); // stage 45: asset packs first
+        if (tex == null && file.Length > 0)
         {
             string path = System.IO.Path.IsPathRooted(file) ? file : "res://assets/icons/" + file; // mods: absolute path
             string global = ProjectSettings.GlobalizePath(path);

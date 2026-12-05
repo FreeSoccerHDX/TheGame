@@ -220,11 +220,13 @@ public partial class AudioManager : Node
         _ambience.Finished += () => { if (_musicWanted) _ambience.Play(); };
 
         LoadSounds();
+        ModLoader.Changed += LoadSounds; // 0.18: another mod set (world, join, tour) brings other asset-pack sounds
         HookTree(GetTree().Root);
     }
 
     public override void _ExitTree()
     {
+        ModLoader.Changed -= LoadSounds;
         GetTree().NodeAdded -= OnNodeAdded;
         if (Instance == this) Instance = null;
         if (_music == null) return;
@@ -484,12 +486,18 @@ public partial class AudioManager : Node
 
     // ---------------------------------------------------------------- loading
 
+    /// <summary>0.18 tests: the loaded streams of a sound id (empty when unknown).</summary>
+    public AudioStream[] StreamsOf(string id) => _sounds.TryGetValue(id ?? "", out var set) ? set.Streams : Array.Empty<AudioStream>();
+
     void LoadSounds()
     {
         using var options = WavOptions();
         foreach (string id in Sfx.All)
         {
             var list = new List<AudioStream>();
+            if (ModAssets.Sounds(id) is { } packSounds) list.AddRange(packSounds); // stage 45: a pack's set replaces the game's
+            else
+            {
             var single = LoadWav(SfxFolder + id + ".wav", options);
             if (single != null) list.Add(single);
             for (int v = 1; v <= MaxVariants; v++)
@@ -498,6 +506,7 @@ public partial class AudioManager : Node
                 if (!FileAccess.FileExists(path) && !ResourceLoader.Exists(path)) break;
                 var s = LoadWav(path, options);
                 if (s != null) list.Add(s);
+            }
             }
             if (list.Count == 0) GD.PushWarning($"[audio] no sound files for '{id}' in {SfxFolder}");
             var mix = Mix.TryGetValue(id, out var m) ? m : (Db: 0f, Max: 3);
@@ -536,7 +545,8 @@ public partial class AudioManager : Node
 
     static AudioStream LoadLoop(string path, Godot.Collections.Dictionary options)
     {
-        var s = LoadWav(path, options);
+        var s = ModAssets.GameSound(path) ?? LoadWav(path, options); // stage 45: asset packs first
+        if (s is AudioStreamOggVorbis ogg) ogg.Loop = true;
         if (s == null) GD.PushWarning($"[audio] cannot load {path}");
         if (s is AudioStreamWav wav && wav.LoopMode == AudioStreamWav.LoopModeEnum.Disabled)
         {

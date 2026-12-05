@@ -106,6 +106,7 @@ public sealed partial class GameAuthority
         var u = Units.Add(new Unit { Team = team, Kind = UnitRules.Worker, X = fx, Z = fz, GoalX = fx, GoalZ = fz });
         if (ReferenceEquals(_jobsPrimedFor, Units)) JobsOnIdle(u); // 0.12 job board (GameAuthority.Jobs.cs)
         Sink?.Broadcast(new UnitUpsertEvent(u.Clone()));
+        ScriptUnitSpawned(u); // 0.18 script hook on_unit_spawned (GameAuthority.Scripts.cs)
         return u.Id;
     }
 

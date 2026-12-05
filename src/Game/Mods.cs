@@ -22,6 +22,8 @@ public sealed class ModDescriptor
     public string Version { get; set; } = "1.0";
     public string Description { get; set; } = "";
     public bool Enabled { get; set; } = true;
+    /// <summary>0.18 script mods (optional): script files in scripts/ to run, in this order; null = every scripts/*.lua by name.</summary>
+    public List<string> Scripts { get; set; }
 }
 
 /// <summary>Id, version and content hash of an active mod (sent by the server on join).</summary>
@@ -42,6 +44,8 @@ public sealed class ModSource
     public Dictionary<string, string> DataFiles { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>File names inside icons/ (e.g. "bench.png").</summary>
     public HashSet<string> IconFiles { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>0.18: script file name inside scripts/ ("dawn.lua") → text.</summary>
+    public Dictionary<string, string> ScriptFiles { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>A mod that passed the manifest check.</summary>
@@ -153,7 +157,7 @@ public static class ModRules
                 if (WrapperKey(name) == null) warnings.Add($"{m.Id}: data/{name} is not a known data file, ignored");
             }
             var files = src.DataFiles.Where(kv => WrapperKey(kv.Key) != null).ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase);
-            byId[m.Id] = new LoadedMod { Manifest = m, Source = src, Hash = Hash(m, files) };
+            byId[m.Id] = new LoadedMod { Manifest = m, Source = src, Hash = Hash(m, ScriptRules.WithScripts(files, src)) }; // 0.18: scripts count too
         }
         return byId.Values.OrderBy(x => x.Id, StringComparer.Ordinal).ToList();
     }
@@ -306,4 +310,36 @@ public static class ModRules
 public static class ModRegistry
 {
     public static IReadOnlyList<ModRef> Active { get; set; } = Array.Empty<ModRef>();
+}
+
+/// <summary>0.18 script mods: which script files of a mod run (manifest field "scripts", else scripts/*.lua by name).</summary>
+public static class ScriptRules
+{
+    /// <summary>The data files plus the mod's script files as "scripts/&lt;name&gt;" (for the content hash; unchanged without scripts).</summary>
+    public static IReadOnlyDictionary<string, string> WithScripts(Dictionary<string, string> files, ModSource src)
+    {
+        if (src?.ScriptFiles == null || src.ScriptFiles.Count == 0) return files;
+        var all = new Dictionary<string, string>(files, StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, text) in src.ScriptFiles) all["scripts/" + name] = text;
+        return all;
+    }
+
+    /// <summary>The scripts a mod runs, in order; warnings for listed files that do not exist.</summary>
+    public static List<ScriptSource> SourcesOf(ModDescriptor m, ModSource src, List<string> warnings = null)
+    {
+        var list = new List<ScriptSource>();
+        if (m == null || src?.ScriptFiles == null) return list;
+        IEnumerable<string> names = (IEnumerable<string>)m.Scripts ?? src.ScriptFiles.Keys.Where(k => k.EndsWith(".lua", StringComparison.OrdinalIgnoreCase)).OrderBy(k => k, StringComparer.OrdinalIgnoreCase);
+        foreach (var name in names)
+        {
+            if (string.IsNullOrWhiteSpace(name)) continue;
+            if (!src.ScriptFiles.TryGetValue(name.Trim(), out var code))
+            {
+                warnings?.Add($"{m.Id}: scripts/{name} not found");
+                continue;
+            }
+            list.Add(new ScriptSource { ModId = m.Id, ModName = m.Name, File = name.Trim(), Code = code });
+        }
+        return list;
+    }
 }

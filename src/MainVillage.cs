@@ -45,6 +45,7 @@ public partial class Main
         InitHeroSkills(authority); // 0.16 hero progression (MainHeroSkills.cs)
         InitWorldEvents(authority, session, testSites); // 0.17 events (MainWorldEvents.cs)
         InitIntelligence(authority); // 0.17 worker intelligence (MainIntelligence.cs)
+        InitScripts(authority); // 0.18 script mods: only the authority runs them (MainScripts.cs)
         // 0.12 job board: idle workers take jobs by these priorities (the test modes start with all off).
         authority.EnsureJobPriorities(team, testSites ? JobRules.OffPriorities : JobRules.DefaultPriorities);
         var (sx, sz) = gen.FindSpawn();

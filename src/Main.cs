@@ -188,6 +188,7 @@ public partial class Main : Node
         _overlay = new ConnectionOverlay { Name = "Connection", Visible = false };
         foreach (Control c in new Control[] { _hud, _menu, _newWorld, _pause, _options, _update, _loading, _overlay }) root.AddChild(c);
         ModsUi.Attach(_menu, _hud.Debug, () => _session); // stage 5: mods in the menu and the debug window
+        ModsUi.AttachManager(root, _menu, _newWorld); // 0.18: mod manager (ModManagerWindow.cs)
         _menu.AttachBrowsers(_loadWorld, _mp); // 0.13: world list and server list are part of the menu pages
 
         _menu.UpdateRequested += () =>
@@ -351,6 +352,7 @@ public partial class Main : Node
             GD.PushError($"[save] create failed: {e}");
             return;
         }
+        ModLoader.SaveWorldSelection(save, request.Mods ?? ModLoader.Profile); // 0.18: the world keeps its mod set (ModLoader.Manager.cs)
         var gen = new WorldGenerator(config.Seed, config.Width, config.Height);
         var (x, z) = gen.FindSpawn();
         var player = PlayerState.At(x, z);
@@ -393,6 +395,7 @@ public partial class Main : Node
     void StartGame(SaveInfo save, WorldGenerator gen, PlayerState player)
     {
         StopNetwork();
+        ModLoader.ApplyForWorld(save); // 0.18: the world's mods (reloads the game data when they differ)
         _state = State.Loading;
         _net = NetMode.Offline;
         _loadingTime = 0;
@@ -497,6 +500,7 @@ public partial class Main : Node
     void Join(JoinRequest request)
     {
         if (_state != State.Menu || _client != null) return;
+        ModLoader.ApplyProfile(); // 0.18: a join uses the default mod profile (the server's list is checked in the welcome)
         string address = JoinAddress.Format(request.Address, request.Port);
         _lastJoinError = null;
         _mp.SetBusy(true, $"Verbinde mit {address} …");
@@ -775,11 +779,13 @@ public partial class Main : Node
                     if (parts.Length > 1 && int.TryParse(parts[1], out int h)) config.Height = Math.Clamp(h, 2000, 100000);
                 }
                 save = SaveSystem.CreateWorld(name, config);
+                ModLoader.SaveWorldSelection(save, ModLoader.Profile); // 0.18
                 SaveSystem.Save(save, null, 0);
                 GD.Print($"[server] created world '{name}' (seed '{seedText}', {config.Width} x {config.Height})");
             }
             else GD.Print($"[server] loaded world '{save.Meta.Name}' from {save.FolderPath} (play time {save.Meta.PlayTimeSeconds:0} s)");
 
+            ModLoader.ApplyForWorld(save); // 0.18: the world's mod set
             var gen = new WorldGenerator(save.Config.Seed, save.Config.Width, save.Config.Height);
             var (changes, piles) = LoadSharedState(save);
             _session = new WorldSession(changes, piles, new Inventory(Balancing.Current.InventorySlots));
@@ -1105,6 +1111,7 @@ public partial class Main : Node
     {
         Console.CancelKeyPress -= OnCancelKey;
         GameData.ClearIconCache();
+        ModAssets.Release(); // 0.18 asset packs: model templates, textures, sounds
     }
 
     // ---------------------------------------------------------------- multiplayer test hooks (tools/mp_test.ps1)
@@ -1223,6 +1230,7 @@ public partial class Main : Node
             MpWatchCaves(); // 0.16: cave states (TourCaves.cs)
             MpWatchFactions(); // 0.17: NPC factions (TourFactions.cs)
             MpWatchWorldEvents(); // 0.17: event log (TourWorldEvents.cs)
+            MpWatchScripts(); // 0.18: notices of the example script (TourScripts.cs)
             ulong joined = Time.GetTicksMsec();
             double Left() => limit - (Time.GetTicksMsec() - joined) / 1000.0;
             _ = SampleLoop(dir);
@@ -1284,6 +1292,7 @@ public partial class Main : Node
                 if (role == "host" && InGame && MpRuns("events")) await MpEventsHost(Left() - 20); // 0.17: the host answers too late
                 if ((role is "a" or "walk") && InGame && MpRuns("caves")) await MpCaves(); // 0.16 caves and bosses (TourCaves.cs); after the village steps: the hero ends at a cave entrance
                 if ((role is "a" or "walk") && InGame && MpRuns("factions")) await MpFactions(); // 0.17 NPC factions: visit and trade (TourFactions.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("scripts")) await MpScripts(); // 0.18 script mods: the server runs them (TourScripts.cs)
             }
             // Leave once the steps are done (Anna stays long enough for Ben's rejoin checks, the host until
             // its guest has left); --mp-time is the upper limit. 0.13: also in the full run (the steps take long).
@@ -1525,6 +1534,9 @@ public partial class Main : Node
         ("factions", TourFactions), // 0.17 NPC factions and settlements: visit, trade, S3 tick, raid (TourFactions.cs)
         ("events", TourWorldEvents), // 0.17 events and chains (TourWorldEvents.cs)
         ("intelligence", TourIntelligence), // 0.17 worker intelligence levels 3-4: rules, squads, rule alarm (TourIntelligence.cs)
+        ("modmanager", TourModManager), // 0.18 mod manager, dependencies, data check, mods per world (TourModManager.cs)
+        ("assetpacks", TourAssetPacks), // 0.18 asset packs: icon, sound and glb model from a mod (TourAssetPacks.cs)
+        ("scripts", TourScripts), // 0.18 script mods: example dawn script, endless loop switched off (TourScripts.cs)
     };
 
     HashSet<string> _tourOnly;

@@ -1,0 +1,5 @@
+{
+  "items": [
+    { "id": "item.test_nameless", "stackSize": 10 },
+  ],
+}

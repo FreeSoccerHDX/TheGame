@@ -1,0 +1,12 @@
+{
+  "id": "asset_example",
+  "name": "Asset-Beispiel",
+  "version": "1.0",
+  "description": "Beispiel-Asset-Paket (Stufe 45): blaues Feuerstein-Icon, Moos-Hütte als glb-Modell, eigener Hack-Sound.",
+  "enabled": true,
+  // Optional asset section (stage 45): own pack version and id -> file maps (paths relative to assets/).
+  "assets": {
+    "version": "1.0",
+    "sounds": { "chop_wood": "audio/chop.ogg" },
+  },
+}

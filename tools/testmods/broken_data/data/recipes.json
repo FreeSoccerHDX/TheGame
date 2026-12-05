@@ -1,0 +1,10 @@
+{
+  "recipes": [
+    {
+      "id": "recipe.test_unobtainium",
+      "inputs": [ { "item": "item.unobtainium", "count": 1 } ],
+      "outputs": [ { "item": "item.test_nameless", "count": 1 } ],
+      "duration": 1,
+    },
+  ],
+}

@@ -1,0 +1,7 @@
+{
+  "id": "script_runaway",
+  "name": "Skript-Beispiel: Endlosschleife",
+  "version": "1.0",
+  "description": "Skript-Mod (Fehlerbeispiel): Das Skript läuft bei jeder Morgendämmerung in eine Endlosschleife. Das Spiel stoppt es nach seinem Rechenbudget und schaltet es ab.",
+  "enabled": false
+}
