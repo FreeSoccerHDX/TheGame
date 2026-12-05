@@ -525,17 +525,26 @@ public sealed partial class GameAuthority
             _jobScan = 0;
             _scanBoards = null;
             _scanBoardsAt = JobTime;
-            _scanLeft = Math.Min(_jobQueue.Count, JobRules.ScanBudget);
+            _scanBudget = JobRules.ScanBudgetFor(_jobQueue.Count); // 0.19: a share of a long queue
+            _scanLeft = Math.Min(_jobQueue.Count, _scanBudget);
         }
         int perTick = Math.Max(1, (int)Math.Ceiling(JobRules.ScanBudget * dt / JobRules.ScanInterval));
         if (_jobFast.Count > 0) TickJobFast(perTick); // 0.15: workers blocked by a full store first
         if (_scanLeft <= 0) return;
         // 0.12 many units: the scan's workers are spread over the ticks until the next scan (one
         // board per scan as before), so a big backlog of idle workers gives no spikes.
-        int n = Math.Min(_scanLeft, perTick);
+        int n = Math.Min(_scanLeft, Math.Max(perTick, (int)Math.Ceiling(Math.Max(_scanBudget, JobRules.ScanBudget) * dt / JobRules.ScanInterval)));
         _scanLeft -= n;
+        long boxStart = System.Diagnostics.Stopwatch.GetTimestamp();
+        long box = (long)(JobRules.ScanTickMs * System.Diagnostics.Stopwatch.Frequency / 1000.0);
         for (int i = 0; i < n && _jobQueue.Count > 0; i++)
         {
+            // 0.19: time box for big scans (never below the old 64-per-scan pace); the rest goes on next tick.
+            if (i >= perTick && System.Diagnostics.Stopwatch.GetTimestamp() - boxStart > box)
+            {
+                _scanLeft += n - i;
+                break;
+            }
             long id = _jobQueue.Dequeue();
             var u = Units.Get(id);
             if (u == null)
@@ -551,6 +560,7 @@ public sealed partial class GameAuthority
             }
             if (JobDue(u, st)) // 0.15: resting idle units also when construction work is open
             {
+                UnitStats.BoardChecks++; // 0.19
                 if (TryBoard(u))
                 {
                     st.Queued = false;
@@ -567,6 +577,7 @@ public sealed partial class GameAuthority
     Dictionary<int, JobBoard> _scanBoards;
     double _scanBoardsAt;
     int _scanLeft;
+    int _scanBudget = JobRules.ScanBudget;
 
     sealed class OpenJob
     {

@@ -81,6 +81,7 @@ public static class CanopyFade
     {
         if (_registered) return;
         _registered = true;
+        SeasonLook.EnsureGlobals(); // 0.19: the crown shader reads the season's tint and snow
         Add(StrengthParam, RenderingServer.GlobalShaderParameterType.Float, 0f);
         Add(FocusParam, RenderingServer.GlobalShaderParameterType.Vec3, Vector3.Zero);
         Add(CameraParam, RenderingServer.GlobalShaderParameterType.Vec3, Vector3.Zero);

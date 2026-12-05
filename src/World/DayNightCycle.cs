@@ -32,6 +32,10 @@ public partial class DayNightCycle : Node
     public Func<float> CameraDistance { get; set; }
     /// <summary>0.16 grounding, tests only: true = the 0.15 look (no moon shadows, no SSAO, fixed shadow range) for before/after shots.</summary>
     public bool LegacyLook { get; set; }
+    /// <summary>0.19: world position the camera looks at (regional weather); null = the temperate home climate.</summary>
+    public Func<(double X, double Z)?> Place { get; set; }
+    /// <summary>0.19: lightning flash 0..1 (set by a LightningEvent, fades by itself).</summary>
+    public float Flash { get; set; }
 
     DirectionalLight3D _sun;
     DirectionalLight3D _moon;
@@ -142,9 +146,12 @@ public partial class DayNightCycle : Node
     {
         var clock = Source?.Invoke();
         if (clock == null || _sun == null || _env == null) return;
-        double hour = clock.HourOfDay;
+        double hour = clock.SolarHour; // 0.19: short winter days, long summer days
         float e = (float)WorldClock.SunElevation(hour);
-        var mix = WeatherEnabled ? clock.Weather.Mix : WeatherMix.Of(WeatherKind.Clear);
+        var at = Place?.Invoke();
+        var mix = !WeatherEnabled ? WeatherMix.Of(WeatherKind.Clear)
+            : at.HasValue ? clock.WeatherAt(at.Value.X, at.Value.Z).Mix // 0.19: regional weather where the camera looks
+            : clock.Weather.Mix;
         Mix = mix;
         float clouds = mix.Clouds, fog = mix.Fog;
         float overcast = Mathf.Max(clouds, fog * 0.85f); // dims and softens direct light
@@ -189,7 +196,9 @@ public partial class DayNightCycle : Node
             _sky.SunAngleMax = 25f * (1f - 0.9f * clouds);
         }
         _env.AmbientLightSkyContribution = Mathf.Lerp(0.3f, 1f, dayF);
-        _env.AmbientLightEnergy = Mathf.Lerp(LegacyLook ? 0.85f : 0.72f, 1f, dayF) * (1f + 0.2f * overcast * dayF) * (1f - 0.7f * Mathf.Clamp(CaveDim, 0f, 1f));
+        _env.AmbientLightEnergy = Mathf.Lerp(LegacyLook ? 0.85f : 0.72f, 1f, dayF) * (1f + 0.2f * overcast * dayF) * (1f - 0.7f * Mathf.Clamp(CaveDim, 0f, 1f))
+            * (1f + 4f * Flash); // 0.19: lightning
+        Flash = Mathf.Max(0f, Flash - (float)dt * 4f);
         _env.FogLightColor = horizon.Lerp(CloudGrey * Mathf.Lerp(0.18f, 1f, dayF), fog * 0.6f);
         float f = Mathf.Clamp(fog, 0f, 1f);
         _env.Set(FogDepthBegin, Mathf.Lerp(DayFogBegin, 6f, f));

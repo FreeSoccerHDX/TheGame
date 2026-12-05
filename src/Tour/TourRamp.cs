@@ -95,6 +95,7 @@ public partial class Main
             await Wait(1.0);
             await Shot(dir, "ramp_baustelle");
             GD.Print(Inv($"[auto] ramp: site #{site?.Id} at ({site?.X}, {site?.Z}) before the bottom end; ribbon shown {_rampView?.ShownCount > 0}; hero builds {heroWorks}, workers build {workersCame} ok={site != null && heroWorks && workersCame && _rampView?.ShownCount > 0}"));
+            int shadowRebuilds0 = _world.Buildings?.GroundShadowTerrainRebuilds ?? 0; // 0.18
             bool finished = await WaitFor(() => store.Get(planned.Id)?.Done == true, 90);
             double secs = (Time.GetTicksMsec() - t0) / 1000.0;
             var done = store.Get(planned.Id);
@@ -105,6 +106,14 @@ public partial class Main
             float h = gen.Height(px, pz);
             bool ground = done != null && Math.Abs(h - prof) < 0.02f;
             GD.Print(Inv($"[auto] ramp: finished {finished} after {secs:0} s, site gone {_session.Buildings.Get(planned.Site) == null}; ground at ({px:0.0}, {pz:0.0}) {h:0.00} = ramp {prof:0.00} (was {bas:0.00}); {_world.Terrain.Rebuilt} tiles rebuilt; dug {done?.Cut:0} m³, filled {done?.Fill:0} m³, stone {stone0} -> {stone1} (+{done?.Stone}) ok={finished && ground && _world.Terrain.Rebuilt > 0 && stone1 - stone0 == done.Stone}"));
+            if (done != null && _world.Buildings is { } bview) // 0.18: contact shadows next to the ramp follow the new ground
+            {
+                var (bx0, bz0, bx1, bz1) = RampRules.Bounds(done);
+                int near = _session.Buildings.All.Count(b => bview.HasGroundShadow(b.Id) && b.GetFootprint() is var bf
+                    && bf.X0 - 2 <= bx1 && bf.X1 + 2 >= bx0 && bf.Z0 - 2 <= bz1 && bf.Z1 + 2 >= bz0);
+                int rebuilt = bview.GroundShadowTerrainRebuilds - shadowRebuilds0;
+                GD.Print($"[auto] ramp: contact shadows next to the ramp rebuilt {rebuilt} (buildings with a shadow there {near}) ok={rebuilt >= near}");
+            }
             await RampShot(dir, "ramp_fertig", sx, sz, side);
 
             // Up the ramp: the path search finds it now, the hero and a worker walk up.

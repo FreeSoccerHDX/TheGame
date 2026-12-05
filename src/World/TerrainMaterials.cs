@@ -23,6 +23,7 @@ public static class TerrainMaterials
 
     static ShaderMaterial CreateTerrain()
     {
+        SeasonLook.EnsureGlobals(); // 0.19: the terrain shader reads the season's tint and snow
         var images = new Godot.Collections.Array<Image>();
         foreach (var name in GroundFiles) images.Add(LoadImage(TextureDir + name + ".png"));
         var array = new Texture2DArray();

@@ -341,7 +341,7 @@ public sealed partial class GameAuthority
         {
             Day = clock.Day,
             Age = TechRules.AgeIndex(Tech?.Of(team)),
-            Season = EventRules.SeasonOf(clock.Day, EventDatabase.Data.SeasonDays),
+            Season = clock.Season, // 0.19: the world's real season (GameAuthority.Seasons.cs)
             Weather = clock.Weather.Current,
             Night = clock.Night > 0.5,
             Population = WorkerCount(team),

@@ -46,6 +46,7 @@ public static class Program
         ModManagerTests.Register(Add); // 0.18: mod manager, dependencies, data check
         AssetPackTests.Register(Add); // 0.18: asset packs (stage 45)
         WorldTimeTests.Register(Add);
+        SeasonTests.Register(Add); // 0.19: seasons and weather level 2
         LevelTests.Register(Add);
         MachineTests.Register(Add);
         PowerTests.Register(Add);
@@ -87,6 +88,10 @@ public static class Program
         WorldEventTests.Register(Add); // 0.17: events and chains
         IntelligenceTests.Register(Add); // 0.17: worker intelligence levels 3-4, rules, squads, rule alarm
         ScriptTests.Register(Add); // 0.18: script mods (sandbox, hooks, API)
+        LoadBenchTests.Register(Add); // 0.19: load test, building index, separation, job board backlog (stage 47)
+        AdminTests.Register(Add); // 0.19: backups, damaged saves, server config, admin commands
+        DiplomacyTests.Register(Add); // 0.19: player factions, ownership, stances, trade, PvP setting
+        AudioTests.Register(Add); // 0.19: situation audio (music state, ambience layers, loop bundling)
 
         int passed = 0, failed = 0;
         foreach (var (name, body) in Tests)

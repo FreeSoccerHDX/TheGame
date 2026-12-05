@@ -251,7 +251,7 @@ public partial class CharacterWindow : Control
 
     // ---------------------------------------------------------------- content
 
-    TechTeamData Team => _session?.Tech?.Of(VillageRules.DefaultTeam);
+    TechTeamData Team => _session?.Tech?.Of(VillageRules.LocalTeam);
     IReadOnlyList<string> Slots => _session?.Runes?.Slots ?? new List<string>();
 
     /// <summary>The value of a hero attribute as this window shows it.</summary>

@@ -44,7 +44,8 @@ public sealed record WorldInfo(string Name, int Seed, string SeedText, int Width
 public sealed record NetPlayerState(double X, double Z, float Facing, List<SlotData> Inventory, PlayerVitals Vitals = null);
 
 /// <summary>Client → server, first message after connecting.</summary>
-public sealed record HelloMsg(int ProtocolVersion, string GameVersion, string PlayerId, string Name) : NetMessage;
+/// <param name="Password">0.19: join password of the server (null = none given).</param>
+public sealed record HelloMsg(int ProtocolVersion, string GameVersion, string PlayerId, string Name, string Password = null) : NetMessage;
 
 /// <summary>
 /// Server → client: accepted. <paramref name="Players"/> includes the joining player (ordered by join
@@ -63,6 +64,10 @@ public enum RejectReason : byte
     AlreadyConnected = 5,
     BadPlayerId = 6,
     Protocol = 7,
+    /// <summary>0.19: the player is banned (bans.json).</summary>
+    Banned = 8,
+    /// <summary>0.19: wrong or missing server password.</summary>
+    Password = 9,
 }
 
 /// <summary>Server → client: join refused; <paramref name="Text"/> is shown to the player (German).</summary>

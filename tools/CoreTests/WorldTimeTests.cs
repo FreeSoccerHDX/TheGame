@@ -97,7 +97,7 @@ public static class WorldTimeTests
         Assert.True(a.SequenceEqual(a2), "same seed, same plan");
         Assert.False(a.SequenceEqual(b), "other seed, other plan");
         foreach (WeatherKind k in Enum.GetValues(typeof(WeatherKind)))
-            Assert.True(a.Contains(k), $"{k} occurs");
+            if (k != WeatherKind.Snow) Assert.True(a.Contains(k), $"{k} occurs"); // 0.19: the stage 29 plan (= spring, temperate) has no snow
         int clear = a.Count(k => k == WeatherKind.Clear);
         Assert.True(clear > 120 && clear < 220, $"clear is the most common state ({clear}/400)");
         for (int i = 0; i < 400; i++)

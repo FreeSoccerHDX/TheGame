@@ -55,6 +55,6 @@ public partial class Main
 
     /// <summary>Totals of the local hero as this game computes them (client window) – compared with the server's in the MP step.</summary>
     Dictionary<string, double> LocalHeroTotals() =>
-        HeroStats.Totals(_session?.Tech?.Of(VillageRules.DefaultTeam), _session?.Runes?.Slots, CombatRules.HeroWeapon(_session?.Inventory).Damage,
+        HeroStats.Totals(_session?.Tech?.Of(VillageRules.LocalTeam), _session?.Runes?.Slots, CombatRules.HeroWeapon(_session?.Inventory).Damage,
             SkillRules.Sources(_session?.Progress)); // 0.16: skills and equipment
 }

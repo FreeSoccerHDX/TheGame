@@ -58,7 +58,7 @@ public partial class Main
     {
         if (def == null || _session?.Tech == null) return false;
         if (TechTestGating && def.Category != VillageRules.Category) return false;
-        return TechDatabase.AgeIndex(def.Age) > TechRules.AgeIndex(_session.Tech.Of(VillageRules.DefaultTeam));
+        return TechDatabase.AgeIndex(def.Age) > TechRules.AgeIndex(_session.Tech.Of(VillageRules.LocalTeam));
     }
 
     void HookBuildStrike(PlayerCharacter p)

@@ -113,6 +113,7 @@ public partial class Main
             _session.Actions.Send(new PlaceBuildingCommand(VillageRules.Storehouse, (int)site.X + 4, (int)site.Z + 4, 0));
             await Wait(0.3);
             GD.Print($"[auto] factions: build inside the settlement refused {_session.Buildings.All.Count == n0} ok={_session.Buildings.All.Count == n0}");
+            await TourFactionPreview(dir, site);
 
             // 5) S3 ticks: income, growth, strength (values only).
             long ticks0 = s.Ticks;
@@ -163,6 +164,43 @@ public partial class Main
             _authority.EnemyMode = mode0;
         }
         GD.Print("[auto] factions: done");
+    }
+
+    /// <summary>
+    /// 0.18 part of the tour step "factions": the build preview inside the settlement is red with the settlement's reason,
+    /// and no NPC figure stands inside a house. Prints "[auto] factions: preview … ok=…".
+    /// </summary>
+    async Task TourFactionPreview(string dir, SettlementSite site)
+    {
+        var menu = _hud.Build;
+        var view = _world.Buildings;
+        var chest = BuildingDatabase.Get("building.chest");
+        var p = _world.Player;
+        if (menu == null || view == null || chest == null || p == null)
+        {
+            GD.Print("[auto] factions: preview setup ok=False (no build menu or chest)");
+            return;
+        }
+        try
+        {
+            menu.Open();
+            menu.Select(chest.Id);
+            int x = (int)Math.Floor(p.WorldX) + 2, z = (int)Math.Floor(p.WorldZ) - 1;
+            menu.PointerOverride = CellScreen(chest, x, z, menu.BuildRotation);
+            await Wait(0.3);
+            await Frames(2);
+            string problem = menu.Problem;
+            bool red = view.GhostVisible && !view.GhostOkShown;
+            await Shot(dir, "factions_preview");
+            int inside = _factionView.FiguresInBuildings;
+            GD.Print($"[auto] factions: preview in '{site.Name}' at ({x}, {z}) problem '{problem}', red {red}, NPC figures inside houses {inside} of {_factionView.FiguresShown} ok={problem != null && problem.StartsWith(FactionRules.TextNoBuild) && problem.Contains(site.Name) && red && inside == 0}");
+        }
+        finally
+        {
+            menu.PointerOverride = null;
+            menu.Close();
+            await Frames(2);
+        }
     }
 
     /// <summary>

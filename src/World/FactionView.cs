@@ -30,6 +30,7 @@ public partial class FactionView : Node3D
         public float Facing, Wait;
         public bool Guard;
         public Random Rng;
+        public List<Footprint> Blocks; // 0.18: the settlement's standing buildings
     }
 
     sealed class Shown
@@ -38,6 +39,34 @@ public partial class FactionView : Node3D
         public Label3D Label;
         public int Level = -1;
         public readonly List<Figure> Figures = new();
+        /// <summary>0.18: footprints of the standing buildings (figures keep off them).</summary>
+        public readonly List<Footprint> Blocks = new();
+    }
+
+    /// <summary>Clearance of the NPC figures from the house walls (m).</summary>
+    const double FigureClear = 0.7;
+
+    /// <summary>Tests: NPC figures standing inside a building of their settlement right now (should be 0).</summary>
+    public int FiguresInBuildings => _shown.Values.Sum(s => s.Figures.Count(f => Blocked(s.Blocks, f.X, f.Z, 0.25)));
+
+    static bool Blocked(List<Footprint> blocks, double x, double z, double clear)
+    {
+        foreach (var b in blocks)
+            if (b.DistanceTo(x, z) < clear) return true;
+        return false;
+    }
+
+    /// <summary>True if the straight walk from (ax, az) to (bx, bz) keeps clear of every building.</summary>
+    static bool ClearLine(List<Footprint> blocks, double ax, double az, double bx, double bz)
+    {
+        double len = Math.Sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
+        int n = Math.Max(1, (int)Math.Ceiling(len / 0.4));
+        for (int i = 1; i <= n; i++)
+        {
+            double t = (double)i / n;
+            if (Blocked(blocks, ax + (bx - ax) * t, az + (bz - az) * t, FigureClear)) return false;
+        }
+        return true;
     }
 
     readonly Dictionary<int, Shown> _shown = new();
@@ -104,7 +133,7 @@ public partial class FactionView : Node3D
 
     void UpdateLabel(Shown shown, SettlementSite site, FactionState s)
     {
-        int team = VillageRules.DefaultTeam;
+        int team = VillageRules.LocalTeam; // 0.19: relation of the local player faction
         shown.Label.Text = SignText(site, s, team);
         shown.Label.Modulate = StanceColor(FactionRules.Stance(s, team));
     }
@@ -147,6 +176,7 @@ public partial class FactionView : Node3D
         int n = 0;
         foreach (var b in site.Standing(lvl.Houses))
         {
+            shown.Blocks.Add(b.Footprint); // 0.18: the NPC figures keep off the buildings (they also block units, GameAuthority.Factions.cs)
             var def = BuildingDatabase.Get(b.Def);
             var model = BuildingModels.Create(def);
             if (model == null) continue;
@@ -192,25 +222,40 @@ public partial class FactionView : Node3D
             if (guard)
             {
                 double a = (i - lvl.Villagers) * Math.Tau / Math.Max(1, lvl.Guards) + site.Id;
+                for (int k = 0; k < 12 && Blocked(shown.Blocks, site.X + Math.Cos(a) * (site.Radius - 3), site.Z + Math.Sin(a) * (site.Radius - 3), FigureClear); k++)
+                    a += 0.15; // 0.18: never inside a house
                 x = site.X + Math.Cos(a) * (site.Radius - 3);
                 z = site.Z + Math.Sin(a) * (site.Radius - 3);
                 facing = (float)Math.Atan2(-Math.Cos(a), -Math.Sin(a));
             }
             else
             {
-                (x, z) = Wander(site, rng);
+                (x, z) = Wander(site, rng, shown.Blocks, null);
                 facing = (float)(rng.NextDouble() * Math.Tau);
             }
-            var fig = new Figure { Model = model, X = x, Z = z, GoalX = x, GoalZ = z, Facing = facing, Guard = guard, Rng = rng, Wait = (float)rng.NextDouble() * 3f };
+            var fig = new Figure { Model = model, X = x, Z = z, GoalX = x, GoalZ = z, Facing = facing, Guard = guard, Rng = rng, Wait = (float)rng.NextDouble() * 3f, Blocks = shown.Blocks };
             shown.Figures.Add(fig);
             PlaceFigure(site, fig);
         }
     }
 
-    static (double X, double Z) Wander(SettlementSite site, Random rng)
+    /// <summary>
+    /// A new spot for a villager: free of the buildings and (from <paramref name="from"/>) reachable in a straight line
+    /// that keeps clear of them (0.18: no walking through houses). Stays put when no such spot is found.
+    /// </summary>
+    static (double X, double Z) Wander(SettlementSite site, Random rng, List<Footprint> blocks, (double X, double Z)? from)
     {
-        double a = rng.NextDouble() * Math.Tau, r = 5 + rng.NextDouble() * (site.Radius - 9);
-        return (site.X + Math.Cos(a) * r, site.Z + Math.Sin(a) * r);
+        for (int tries = 0; tries < 16; tries++)
+        {
+            double a = rng.NextDouble() * Math.Tau, r = 5 + rng.NextDouble() * (site.Radius - 9);
+            double x = site.X + Math.Cos(a) * r, z = site.Z + Math.Sin(a) * r;
+            if (Blocked(blocks, x, z, FigureClear)) continue;
+            if (from is { } f && !ClearLine(blocks, f.X, f.Z, x, z)) continue;
+            return (x, z);
+        }
+        if (from is { } stay) return stay;
+        double b = rng.NextDouble() * Math.Tau; // the outer ring is free of houses
+        return (site.X + Math.Cos(b) * (site.Radius - 5), site.Z + Math.Sin(b) * (site.Radius - 5));
     }
 
     void StepFigure(SettlementSite site, Figure f, float dt)
@@ -224,7 +269,7 @@ public partial class FactionView : Node3D
                 double dx = f.GoalX - f.X, dz = f.GoalZ - f.Z, d = Math.Sqrt(dx * dx + dz * dz);
                 if (d < 0.3)
                 {
-                    (f.GoalX, f.GoalZ) = Wander(site, f.Rng);
+                    (f.GoalX, f.GoalZ) = Wander(site, f.Rng, f.Blocks, (f.X, f.Z));
                     f.Wait = 1.5f + (float)f.Rng.NextDouble() * 4f;
                 }
                 else

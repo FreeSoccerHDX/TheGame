@@ -60,6 +60,9 @@ public static class VillageRules
     /// <summary>Team of a player by its net id (co-op: always <see cref="DefaultTeam"/>).</summary>
     public static int TeamOfPlayer(long netId) => DefaultTeam;
 
+    /// <summary>0.19: team of the local player as this client sees it (player factions; MainDiplomacy keeps it in step). The UI shows this team's stock, research and workers.</summary>
+    public static int LocalTeam { get; set; } = DefaultTeam;
+
     /// <summary>Team of a building (buildings of older saves have no team: <see cref="DefaultTeam"/>).</summary>
     public static int TeamOf(Building b) => b != null && b.Team > 0 ? b.Team : DefaultTeam;
 

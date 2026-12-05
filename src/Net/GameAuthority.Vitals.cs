@@ -86,7 +86,7 @@ public sealed partial class GameAuthority
     {
         _vitalsClock += dt;
         var b = Balancing.Current;
-        float food = b.FoodPerSecond, water = b.WaterPerSecond;
+        float food = b.FoodPerSecond * (float)SeasonHunger, water = b.WaterPerSecond; // 0.19: the hero gets hungry faster in winter
         foreach (var (netId, p) in _players)
         {
             if (NeedsEnabled) p.Vitals.Decay(dt, food, water);

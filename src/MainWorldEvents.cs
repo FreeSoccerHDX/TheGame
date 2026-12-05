@@ -18,11 +18,13 @@ public partial class Main
     IGameActions _eventActions;
 
     /// <summary>Authority side (single player, host, dedicated server; from InitVillage).</summary>
-    void InitWorldEvents(GameAuthority authority, WorldSession session, bool testSites)
+    void InitWorldEvents(GameAuthority authority, WorldSession session, bool testSites, string intensity = null)
     {
         session.WorldEvents ??= new WorldEventStore();
         authority.WorldEvents = session.WorldEvents;
         authority.RandomEvents = _args.Has("random-events") || (!testSites && !_args.Has("no-events"));
+        authority.EventIntensity = EventIntensities.Value(intensity); // 0.18 world option "Ereignisse" (old worlds: Normal)
+        GD.Print(FormattableString.Invariant($"[events] world option Ereignisse: {EventIntensities.Key(intensity)}{(intensity == null ? " (old world: normal)" : "")} x{authority.EventIntensity:0.0}"));
         authority.WorldEventFired -= OnWorldEventFired;
         authority.WorldEventFired += OnWorldEventFired;
         authority.WorldEventDecided -= OnWorldEventDecided;

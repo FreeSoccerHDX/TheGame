@@ -127,7 +127,7 @@ public sealed partial class GameAuthority
             if (k == null || b.Construction != null) continue;
             var h = HerdOf(b);
             int before = h.Count;
-            if (HerdRules.Step(h, k, step, FoodCanWork(b)) != HerdRules.Changes.None) MarkBuildingDirty(b);
+            if (HerdRules.Step(h, k, step, FoodCanWork(b), SeasonRules.HerdBirth(Season)) != HerdRules.Changes.None) MarkBuildingDirty(b);
             if (h.Count != before) HerdCountChanged?.Invoke(b, before, h.Count);
         }
     }

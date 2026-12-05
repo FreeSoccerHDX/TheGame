@@ -46,7 +46,7 @@ technisch dasselbe wie ein Host ohne Mitspieler.
   (`UpgradeBuildingCommand`), Nahrung entnehmen und Nahrungsplatz der Arbeiter (`WorkerFoodCommand`), Forschung pro Gebäude,
   Werkzeugmacher und Kosten aus dem Inventar des Helden; ab 0.16 (Protokoll 12) Runen einsetzen/herausnehmen
   (`SocketRuneCommand`, `UnsocketRuneCommand`), Skills, Ausrüstung und Fähigkeiten (`LearnSkillCommand`, `EquipCommand`,
-  `UseAbilityCommand` …), Höhlen betreten und verlassen (`CaveCommand`) mit `CaveStateEvent`, `CaveTravelEvent`, `BossSlamEvent`; ab 0.17 (Protokoll 13) NPC-Fraktionen (`FactionCommand`, `FactionStateEvent`, `FactionTravelEvent`), Ereignisse mit Antworten (`EventChoiceCommand`, `WorldEventEvent`) und Intelligenzstufen der Arbeiter; ab 0.18 (Protokoll 14) Asset-Pakete im Snapshot (Beitritt nur mit gleichen Paketen und Prüfsummen), genaue Ablehnung bei abweichenden Mods und Skript-Mods, die nur auf dem Server laufen. Die Authority prüft jeden Befehl (Reichweite zur zuletzt
+  `UseAbilityCommand` …), Höhlen betreten und verlassen (`CaveCommand`) mit `CaveStateEvent`, `CaveTravelEvent`, `BossSlamEvent`; ab 0.17 (Protokoll 13) NPC-Fraktionen (`FactionCommand`, `FactionStateEvent`, `FactionTravelEvent`), Ereignisse mit Antworten (`EventChoiceCommand`, `WorldEventEvent`) und Intelligenzstufen der Arbeiter; ab 0.18 (Protokoll 14) Asset-Pakete im Snapshot (Beitritt nur mit gleichen Paketen und Prüfsummen), genaue Ablehnung bei abweichenden Mods und Skript-Mods, die nur auf dem Server laufen. Ab 0.19 (Protokoll 15) Chat und Admin-Befehle (`ChatCommand`, `ChatEvent`, `AdminStateEvent`, Passwort im Hello), Spieler-Fraktionen und Diplomatie (`DiplomacyCommand`, `TradeCommand`, `HitBuildingCommand`, `TeamsEvent`), Jahreszeiten und Vorhersage im Uhr-Abgleich sowie Blitze (`LightningEvent`). Die Authority prüft jeden Befehl (Reichweite zur zuletzt
   bekannten Position, Werkzeug im Inventar, Schlagrate, Platz, Rezept und Zutaten, Station in der Nähe, Wasser, Bauplatz und Baukosten).
 * **Ereignisse** (`GameEvent`): Knoten geändert (an alle, mit Effekt Schlag/Fällen/Zerbröseln),
   Beutel neu/geändert/weg (an alle), Gebäude neu/geändert/weg samt Kisteninhalt (an alle), Inventar, Gewinn, Hinweis, Arbeit beendet, Herstell-Warteschlange,
@@ -137,3 +137,40 @@ Kanal 0 zuverlässig geordnet (Handshake, Befehle, Ereignisse), Kanal 1 unzuverl
 | B – Oberfläche | `src/UI/MainMenu.cs`, `MultiplayerDialog.cs`, `ConnectionOverlay.cs`, `PlayerList.cs`, `PauseMenu.cs`, `Hud.cs`, `OptionsMenu.cs`, `UiTheme.cs`, `src/Core/GameSettings.cs`, `src/Core/InputSetup.cs` |
 | C – Andere Spieler | `src/World/RemotePlayerSet.cs`, `src/World/Remote*.cs`, `src/World/PlayerCharacter.cs`, `src/World/WorldView.cs`, `src/World/CharacterModel.cs` |
 | D – Regeln | `src/Net/GameAuthority.cs`, `LocalActions.cs`, `ClientMirror.cs`, `src/World/NodeLookup.cs`, `WorldSession.cs`, `PlayerGathering.cs`, `HarvestEffects.cs`, `ItemPileView.cs`, `SelectionHighlight.cs`, `src/Game/*`, `src/UI/InventoryWindow.cs`, `tools/CoreTests/AuthorityTests.cs` (+ bestehende Tests bei API-Änderungen) |
+
+## Admin, Chat und Sicherungen (0.19, Stufe 48)
+
+Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md). Protokoll (Version 15):
+
+* `ChatCommand(Text)` (Client → Server): Chatzeile; beginnt sie mit `/`, ist es ein Befehl. Die Authority
+  (`GameAuthority.Admin.cs`) prüft die Rolle und antwortet mit `ChatEvent(FromNetId, Name, Text, Kind)`,
+  `Kind` = `Player`, `System` (Antwort), `Error` (Ablehnung, deutsch), `Server` (`/say`, Kick, Bann) oder
+  `Motd` (Begrüßung beim Beitritt). Die Server-Konsole hat NetId 0.
+* `AdminStateEvent(Admins)`: NetIds der Admins, nach jedem Beitritt, Verlassen und `/op`/`/deop`; die
+  Spielerliste zeigt damit das Admin-Abzeichen und für Admins Kick/Bann.
+* `HelloMsg.Password` bzw. `JoinRequest.Password` (fehlt = kein Passwort); `RejectReason.Banned` (8) und
+  `RejectReason.Password` (9) mit deutschem Text. Ein Kick schickt `Bye` mit dem Grund; der Client zeigt
+  ihn beim Verbindungsende.
+* Speichern: Sicherungen als Zip in `World_###/backups/` (`WorldBackups.cs`), `server.json` und `bans.json`
+  neben `Saves/`; neue Einstellungen `backupMinutes` und `backupsKept`. Spielstände aus 0.18 laden
+  unverändert (vorher entsteht eine Sicherung `vor-update`).
+* Kommandozeile: `--config=<server.json>`, `--password=` (beim `--join`), `--no-console`, `--no-restart`.
+* Test: `mp_test.ps1 -Only admin` (Konfiguration mit Umlaut-Pfad, Konsole über stdin, Pause ohne
+  Spieler, Begrüßung, Ablehnung, `/save`, Kick mit Grund, Bann und abgelehnter Wiederbeitritt,
+  `bans.json`, rotierende Sicherungen); Tour-Schritt `backups`; `tools/platform_check.ps1`.
+## Fraktionen und Diplomatie (0.19, Stufe 49)
+
+* Ohne eigene Fraktion sind alle Spieler im Team 1 („Siedlergemeinschaft“, Koop wie bisher). Im Fenster
+  **Fraktionen und Diplomatie** (Taste **P**) gründet man eine Fraktion (eigenes Dorfzentrum und Startlager
+  beim Helden), lädt Mitspieler ein, nimmt Einladungen an oder verlässt die Fraktion. Lager, Gebäude,
+  Arbeiter, Forschung und Arbeitsprioritäten gelten je Fraktion; NPC-Beziehungen ebenfalls je Fraktion.
+* Besitz: Gebäude anderer Fraktionen lassen sich weder benutzen noch abreißen, fremde Arbeiter nicht befehligen.
+* Haltung zwischen Fraktionen: neutral, verbündet (Vorschlag + Annahme), Krieg (einseitig; Frieden braucht
+  Zustimmung). Verbündete sehen das Lager des anderen. Handel: Angebot aus dem eigenen Lager an einen Spieler einer
+  anderen Fraktion (nicht im Krieg); der Empfänger nimmt an, der Server prüft und bucht alles oder nichts.
+* PvP: Schaden zwischen Fraktionen nur im Krieg **und** wenn der Server PvP erlaubt: `world_config.json` der Welt
+  `"pvp": true` oder `--pvp=on` (Standard aus).
+* Protokoll: `DiplomacyCommand`, `TradeCommand`, `HitBuildingCommand`, `TeamsEvent`, `WorldSnapshot.Teams`
+  (fehlt bei älteren Servern = alle Team 1). Speichern: `entities/teams.json` (nur sobald es Fraktionen gibt;
+  ohne Datei = alle Team 1). Offene Handelsangebote werden nicht gespeichert.
+* Test: `mp_test.ps1 -Only diplomacy` (eigener Server, Rollen `dipa`/`dipb`).

@@ -27,6 +27,9 @@ namespace ModularSandbox;
 /// <item>--join=HOST[:PORT] [--name=NAME] [--player-id=ID]: joins a server at start (testing).</item>
 /// <item>--host=PORT [--bind=ADDR] [--world=NAME] [--seed=TEXT]: loads or creates a world and opens it (testing).</item>
 /// <item>--bench-units=N [--bench-seconds=S] [--bench-render]: unit benchmark, prints a "[bench]" line and quits (Tour/Bench.cs, docs/PERFORMANCE.md).</item>
+/// <item>--bench-load=small|large|huge [--bench-out=FILE.json]: 0.19 load test of the authority, JSON/CSV result (Tour/BenchLoad.cs).</item>
+/// <item>--server ... [--server-stats=SECONDS] [--bench-populate=PRESET]: 0.19 MP load test: "[server] load:" lines, a populated world (MainServerStats.cs).</item>
+/// <item>--bench-clients=N --join=HOST:PORT [--bench-seconds=S]: 0.19 MP load test: N light bot clients in one process (Tour/BenchMp.cs, tools/mp_load.ps1).</item>
 /// <item>--mp-test=ROLE [--mp-time=SECONDS] [--mp-only=KEYS]: scripted multiplayer behaviour with [mp] log lines (tools/mp_test.ps1);
 ///   --mp-only runs only the listed feature steps (e.g. jobs,food) and leaves early.</item>
 /// <item>--shots=DIR [--tour-only=KEYS]: automated tour with screenshots; --tour-only loads the world and runs only the
@@ -91,6 +94,16 @@ public partial class Main : Node
         if (_args.Has("bench-units") && !_args.Has("bench-render"))
         {
             RunBenchHeadless(); // 0.12: unit benchmark (Tour/Bench.cs)
+            return;
+        }
+        if (_args.Has("bench-clients"))
+        {
+            AddChild(BenchBots.FromArgs(_args)); // 0.19: MP load test bot clients (Tour/BenchBots.cs)
+            return;
+        }
+        if (_args.Has("bench-load"))
+        {
+            RunBenchLoad(); // 0.19: load test (Tour/BenchLoad.cs, src/Net/LoadBench.cs)
             return;
         }
         if (_args.Has("server"))
@@ -190,6 +203,7 @@ public partial class Main : Node
         ModsUi.Attach(_menu, _hud.Debug, () => _session); // stage 5: mods in the menu and the debug window
         ModsUi.AttachManager(root, _menu, _newWorld); // 0.18: mod manager (ModManagerWindow.cs)
         _menu.AttachBrowsers(_loadWorld, _mp); // 0.13: world list and server list are part of the menu pages
+        SetupAdminUi(root); // 0.19: chat, admin buttons, "Sicherungen" (MainAdmin.cs)
 
         _menu.UpdateRequested += () =>
         {
@@ -258,12 +272,14 @@ public partial class Main : Node
         _pause.MainMenuRequested += () =>
         {
             SaveNow();
+            BackupOnLeave(); // 0.19 (MainAdmin.cs)
             EnterMenu();
         };
         _pause.DisconnectRequested += EnterMenu;
         _pause.QuitRequested += () =>
         {
             SaveNow(); // nothing to save as a client
+            BackupOnLeave(); // 0.19
             StopNetwork();
             GetTree().Quit();
         };
@@ -341,6 +357,8 @@ public partial class Main : Node
             Height = request.Height,
             NeedsEnabled = request.Needs, // 0.11
             Enemies = request.Enemies, // 0.14
+            Events = request.Events, // 0.18
+            SeasonDays = request.SeasonDays, // 0.19
         };
         SaveInfo save;
         try
@@ -362,6 +380,7 @@ public partial class Main : Node
 
     void LoadWorld(SaveInfo save)
     {
+        if (!CheckBeforeLoad(save)) return; // 0.19: damaged save → backup question; older version → backup (MainAdmin.cs)
         var gen = new WorldGenerator(save.Config.Seed, save.Config.Width, save.Config.Height);
         if (save.Meta.GeneratorVersion != WorldGenerator.Version)
             GD.PushWarning($"[save] generator version {save.Meta.GeneratorVersion} differs from {WorldGenerator.Version}; terrain may differ.");
@@ -512,7 +531,7 @@ public partial class Main : Node
         _client.Disconnected += OnConnectionLost;
         _client.PlayerJoined += OnPlayerJoined;
         _client.PlayerLeft += OnPlayerLeft;
-        _client.Connect(request.Address, request.Port, request.PlayerName, GameSettings.Current.PlayerId);
+        _client.Connect(request.Address, request.Port, request.PlayerName, GameSettings.Current.PlayerId, request.Password ?? _args.Get("password"));
     }
 
     void CancelJoin()
@@ -606,6 +625,7 @@ public partial class Main : Node
         BindRunes(); // 0.16 character window and rune slots (MainRunes.cs)
         BindHeroSkills(); // 0.16 level bar and abilities in the HUD (MainHeroSkills.cs)
         AreaOverlay.Attach(_world, _session, _hud); // 0.13: work area circles (AreaOverlay.cs)
+        BindChat(); // 0.19 chat and admin commands (MainAdmin.cs)
     }
 
     /// <summary>The player reached a clicked building: open its storage, its machine window or its own station window (centred, with the inventory).</summary>
@@ -698,6 +718,7 @@ public partial class Main : Node
         _server = server;
         _authority.Sink = server;
         _net = NetMode.Host;
+        OnOpenedAdmin(); // 0.19: server.json roles and bans (MainAdmin.cs)
         _world.Player.SetColorIndex(host.ColorIndex);
         server.PlayerJoined += OnPlayerJoined;
         server.PlayerLeft += OnPlayerLeft;
@@ -765,13 +786,14 @@ public partial class Main : Node
             SaveSystem.Init(_args.Get("saves"));
             GameSettings.Load(_args.Get("settings"));
             GameData.LoadAll();
-            string name = (_args.Get("world") ?? "").Trim();
+            var cfg = LoadServerConfig(); // 0.19: server.json (MainAdmin.cs); command line switches win
+            string name = (_args.Get("world") ?? cfg.World ?? "").Trim();
             if (name.Length == 0) name = "Server";
             var save = SaveSystem.FindWorld(name);
             if (save == null)
             {
                 string seedText = _args.Get("seed") ?? Random.Shared.Next(1, int.MaxValue).ToString(CultureInfo.InvariantCulture);
-                var config = new WorldConfig { Seed = SaveSystem.SeedFromText(seedText), SeedText = seedText, Enemies = _args.Get("enemies") ?? "normal" }; // 0.14
+                var config = new WorldConfig { Seed = SaveSystem.SeedFromText(seedText), SeedText = seedText, Enemies = _args.Get("enemies") ?? "normal", Events = _args.Get("events") }; // 0.14; 0.18 events
                 if (_args.Get("size") is { Length: > 0 } size)
                 {
                     var parts = size.ToLowerInvariant().Split('x');
@@ -784,6 +806,13 @@ public partial class Main : Node
                 GD.Print($"[server] created world '{name}' (seed '{seedText}', {config.Width} x {config.Height})");
             }
             else GD.Print($"[server] loaded world '{save.Meta.Name}' from {save.FolderPath} (play time {save.Meta.PlayTimeSeconds:0} s)");
+            save = PrepareServerWorld(save); // 0.19: damaged save → newest healthy backup; older version → backup
+            if (save == null)
+            {
+                GetTree().Quit(3);
+                return;
+            }
+            ApplyConfigMods(save); // 0.19: "mods" of server.json
 
             ModLoader.ApplyForWorld(save); // 0.18: the world's mod set
             var gen = new WorldGenerator(save.Config.Seed, save.Config.Width, save.Config.Height);
@@ -802,15 +831,16 @@ public partial class Main : Node
             };
             InitClock(_authority, _session, save);
             InitVillage(_authority, _session, save, gen); // 0.11 (MainVillage.cs)
+            PopulateServer(_authority, gen); // 0.19 MP load test: --bench-populate=PRESET (MainServerStats.cs)
             _save = save;
             _worldName = save.Meta.Name;
             _worldSeed = save.Config.Seed;
 
-            int port = int.TryParse(_args.Get("port"), out int p) ? p : NetConst.DefaultPort;
-            int max = int.TryParse(_args.Get("max-players"), out int m) ? m : NetConst.MaxPlayers;
+            int port = int.TryParse(_args.Get("port"), out int p) ? p : cfg.Port;
+            int max = int.TryParse(_args.Get("max-players"), out int m) ? m : cfg.MaxPlayers;
             _server = new NetServer { Name = "NetServer" };
             AddChild(_server);
-            var err = _server.Start(new ServerOptions(port, _args.Get("bind"), max), _authority, save, gen);
+            var err = _server.Start(new ServerOptions(port, _args.Get("bind") ?? cfg.Bind, max), _authority, save, gen);
             if (err != Error.Ok)
             {
                 GD.PrintErr($"[server] cannot open port {port}: {err}");
@@ -820,6 +850,7 @@ public partial class Main : Node
             _authority.Sink = _server;
             _authority.Entities = _session.Entities;
             _server.PlayerJoined += info => GD.Print($"[server] players: {string.Join(", ", _server.Players.Select(pl => pl.Name))}");
+            InitServerAdmin(); // 0.19: roles, bans, console, backups, status (MainAdmin.cs)
 
             int minutes = GameSettings.Current.AutosaveMinutes;
             _autosaveInterval = minutes > 0 ? minutes * 60.0 : double.PositiveInfinity;
@@ -848,12 +879,24 @@ public partial class Main : Node
 
     void ProcessServer(double delta)
     {
-        _unsavedPlay += delta;
         _serverTime += delta;
+        long tick0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (!TickServerAdmin(delta)) // 0.19: paused while empty (pauseWhenEmpty), console, backups (MainAdmin.cs)
+        {
+            CheckServerStop(delta);
+            return;
+        }
+        _unsavedPlay += delta;
         _authority?.Tick(delta);
+        ServerStats(delta, tick0); // 0.19: --server-stats=SECONDS (MainServerStats.cs)
         _session.Changes.Now = _save.Meta.PlayTimeSeconds + _unsavedPlay;
         _autosave -= delta;
         if (_autosave <= 0) SaveServer("autosave");
+        CheckServerStop(delta);
+    }
+
+    void CheckServerStop(double delta)
+    {
         _stopCheck -= delta;
         if (_stopCheck > 0) return;
         _stopCheck = 0.25;
@@ -886,6 +929,7 @@ public partial class Main : Node
         GD.Print(ClockLine(_session?.Clock, _session?.Changes.Now ?? 0));
         Console.CancelKeyPress -= OnCancelKey;
         SaveServer("shutdown");
+        ServerShutdownBackup(); // 0.19 (MainAdmin.cs)
         _server?.Shutdown("Der Server wurde beendet.");
         _state = State.Menu;
         GetTree().Quit();
@@ -1005,6 +1049,7 @@ public partial class Main : Node
                     if (_session != null) _session.Changes.Now = _save.Meta.PlayTimeSeconds + _unsavedPlay;
                     _autosave -= delta;
                     if (_autosave <= 0) SaveNow(quiet: true);
+                    TickBackups(delta); // 0.19 (MainAdmin.cs)
                 }
                 var me = _world.Player;
                 if (_authority != null && me != null) _authority.UpdatePosition(NetConst.HostNetId, me.WorldX, me.WorldZ, me.Swimming);
@@ -1103,6 +1148,7 @@ public partial class Main : Node
             return;
         }
         SaveNow(quiet: true);
+        BackupOnLeave(); // 0.19
         StopNetwork();
     }
 
@@ -1231,6 +1277,7 @@ public partial class Main : Node
             MpWatchFactions(); // 0.17: NPC factions (TourFactions.cs)
             MpWatchWorldEvents(); // 0.17: event log (TourWorldEvents.cs)
             MpWatchScripts(); // 0.18: notices of the example script (TourScripts.cs)
+            MpWatchSeasons(); // 0.19: season, forced weather, lightning (TourSeasons.cs)
             ulong joined = Time.GetTicksMsec();
             double Left() => limit - (Time.GetTicksMsec() - joined) / 1000.0;
             _ = SampleLoop(dir);
@@ -1293,7 +1340,10 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("caves")) await MpCaves(); // 0.16 caves and bosses (TourCaves.cs); after the village steps: the hero ends at a cave entrance
                 if ((role is "a" or "walk") && InGame && MpRuns("factions")) await MpFactions(); // 0.17 NPC factions: visit and trade (TourFactions.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("scripts")) await MpScripts(); // 0.18 script mods: the server runs them (TourScripts.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("seasons")) await MpSeasons(); // 0.19 seasons, weather, forecast, lightning (TourSeasons.cs)
             }
+            if (role is "admin" or "user" && InGame) await MpAdmin(role, dir, Left); // 0.19 admin commands (TourAdmin.cs)
+            if (role is "dipa" or "dipb" && InGame) await MpDiplomacy(role, dir); // 0.19 player factions and diplomacy (TourDiplomacy.cs)
             // Leave once the steps are done (Anna stays long enough for Ben's rejoin checks, the host until
             // its guest has left); --mp-time is the upper limit. 0.13: also in the full run (the steps take long).
             bool otherSeen = false;
@@ -1303,6 +1353,8 @@ public partial class Main : Node
                 otherSeen |= dir.Players.Count >= 2;
                 if (role == "a" && up > 150) break;
                 if (role == "walk" && up > 30) break;
+                if (role is "admin" or "user") break; // 0.19: done after MpAdmin
+                if (role is "dipa" or "dipb" && _dipDone) break; // 0.19
                 if (role == "host" && otherSeen && dir.Players.Count < 2 && up > 30) break;
                 await Wait(0.25);
             }
@@ -1537,6 +1589,11 @@ public partial class Main : Node
         ("modmanager", TourModManager), // 0.18 mod manager, dependencies, data check, mods per world (TourModManager.cs)
         ("assetpacks", TourAssetPacks), // 0.18 asset packs: icon, sound and glb model from a mod (TourAssetPacks.cs)
         ("scripts", TourScripts), // 0.18 script mods: example dawn script, endless loop switched off (TourScripts.cs)
+        ("scaling", TourScaling), // 0.19 100 000² world: far corner, floating origin, paths, map, save size, load test smoke (TourScaling.cs)
+        ("backups", TourBackups), // 0.19 chat commands, backups, restore, damaged saves (TourAdmin.cs)
+        ("seasons", TourSeasons), // 0.19 four seasons, snow, crop growth, forecast, lightning (TourSeasons.cs)
+        ("audio", TourAudio), // 0.19 situation audio: buses and sliders, positional sounds, loops, ambience, music states (TourAudio.cs)
+        ("diplomacy", TourDiplomacy), // 0.19 player factions: window, alliance, trade, ownership, PvP off (TourDiplomacy.cs)
     };
 
     HashSet<string> _tourOnly;

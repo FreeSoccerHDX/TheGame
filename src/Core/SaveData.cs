@@ -12,11 +12,13 @@ public sealed class WorldMetadata
     public DateTime LastPlayedUtc { get; set; }
     public double PlayTimeSeconds { get; set; }
     public int SchemaVersion { get; set; } = SaveSystem.SchemaVersion;
-    public string GameVersion { get; set; } = "0.18.0";
+    public string GameVersion { get; set; } = "0.19.0";
     public int GeneratorVersion { get; set; } = World.WorldGenerator.Version;
     public int ModifierContractVersion { get; set; } = 1;
     /// <summary>World clock: in-game hours since day 1, 00:00 (stage 29); null in older saves = a new day at 08:00.</summary>
     public double? WorldHours { get; set; }
+    /// <summary>0.19: season key when saved ("spring" .. "winter"; information for the world list, the clock decides on load).</summary>
+    public string Season { get; set; }
 }
 
 /// <summary>world_config.json – settings chosen when the world was created (group "Welt").</summary>
@@ -38,6 +40,12 @@ public sealed class WorldConfig
     public bool NeedsEnabled { get; set; } = true;
     /// <summary>0.14 world option "Gegner": off/peaceful/normal/strong (EnemyModes); missing in older saves = null = peaceful.</summary>
     public string Enemies { get; set; }
+    /// <summary>0.18 world option "Ereignisse": off/rare/normal/often (EventIntensities); missing in older saves = null = normal.</summary>
+    public string Events { get; set; }
+    /// <summary>0.19 world option "Jahreszeiten": world days of one season; missing in older saves = null = 3 (SeasonRules.DefaultSeasonDays).</summary>
+    public int? SeasonDays { get; set; }
+    /// <summary>0.19 server setting: damage between player factions at war (null/false = off; --pvp=on overrides).</summary>
+    public bool? Pvp { get; set; }
 }
 
 /// <summary>mod_manifest.json – active mods (empty in the prototype).</summary>

@@ -54,7 +54,7 @@ public partial class Main
 
     /// <summary>"[mp] time: day=1 08:30 weather=Klar h=8.5000 now=123.4 rate=0.016667" (tools/mp_test.ps1).</summary>
     static string ClockLine(WorldClock c, double now) => c == null ? "[mp] time: none"
-        : FormattableString.Invariant($"[mp] time: day={c.Day} {c.ClockText} weather={WeatherSchedule.Name(c.Weather.To)} h={c.TotalHours:0.0000} now={now:0.00} rate={c.HoursPerSecond:0.000000} slot={WeatherSchedule.SlotAt(c.TotalHours)}");
+        : FormattableString.Invariant($"[mp] time: day={c.Day} {c.ClockText} weather={WeatherSchedule.Name(c.Weather.To)} h={c.TotalHours:0.0000} now={now:0.00} rate={c.HoursPerSecond:0.000000} slot={WeatherSchedule.SlotAt(c.TotalHours)} season={SeasonRules.Key(c.Season)} days={c.SeasonDays} forecast={Forecasts.Line(c.Forecast)}"); // 0.19: season, forecast
 
     /// <summary>Tests: sets the time of day and a fixed weather, stops the clock and applies the look at once.</summary>
     void SetTourTime(double hour, WeatherKind weather = WeatherKind.Clear)

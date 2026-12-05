@@ -241,6 +241,12 @@ public partial class Main
                 GD.Print($"[auto] defense: ring gaps {gaps.Count}: {string.Join("; ", gaps.Take(12))}");
             }
             GD.Print($"[auto] defense: ring of {segments} segments (R {R}), gate #{gate?.Id.ToString() ?? "-"} ({gateProblem ?? "placed"}), segments under the gate {underGate}, walled in {ring?.Enclosed} ok={gate != null && !underGate && ring?.Enclosed == true}");
+            { // 0.18: wall segments have the lighter contact shadow (no dark stripe where their patches overlap)
+                var walls = _session.Buildings.All.Where(b => DefenseRules.IsWall(BuildingDatabase.Get(b.Def)) && view.HasGroundShadow(b.Id)).ToList();
+                bool light = walls.Count > 0 && walls.All(b => Mathf.IsEqualApprox(view.GroundShadowWeightOf(b.Id), BuildingView.WallShadowWeight));
+                bool gateFull = gate == null || !view.HasGroundShadow(gate.Id) || Mathf.IsEqualApprox(view.GroundShadowWeightOf(gate.Id), 1f);
+                GD.Print($"[auto] defense: wall contact shadows {walls.Count} light ({BuildingView.WallShadowWeight}) {light}, gate full {gateFull} ok={light && gateFull}");
+            }
             if (gate == null) return;
 
             // 3) The watchtower inside: build preview with the range circle.

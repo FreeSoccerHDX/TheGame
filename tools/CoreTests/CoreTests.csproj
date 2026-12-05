@@ -20,5 +20,7 @@
     <Compile Include="..\..\src\World\RemoteMotion.cs" Link="World\RemoteMotion.cs" />
     <!-- 0.13: world list of the main menu (names, rename, delete guard; Godot-free). -->
     <Compile Include="..\..\src\Core\WorldNames.cs" Link="Core\WorldNames.cs" />
+    <!-- 0.19: world backups and the save health check (Godot-free). -->
+    <Compile Include="..\..\src\Core\WorldBackups.cs" Link="Core\WorldBackups.cs" />
   </ItemGroup>
 </Project>

@@ -63,7 +63,7 @@ public partial class PlayerCharacter
         _nav = new NavWorld
         {
             Ground = (x, z) => TileBuilder.SurfaceHeight(_gen, x, z),
-            Natural = _obstacles.NaturalBlocks,
+            Natural = (x, z, r) => _obstacles.NaturalBlocks(x, z, r) || _obstacles.ExtraBlocks(x, z, r), // 0.18: NPC settlement buildings too
             Buildings = view.Session?.Buildings,
             Radius = Radius,
             WaterLevel = WaterLevel,

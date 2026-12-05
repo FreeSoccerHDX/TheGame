@@ -35,7 +35,7 @@ public sealed partial class GameAuthority
     {
         if (!NeedsEnabled || !(dt > 0) || u.Kind != UnitRules.Worker) return false;
         float before = u.Hunger;
-        u.Hunger = (float)Math.Min(WorkerFoodRules.MaxHunger, before + dt * WorkerFoodRules.HungerPerSecond * WorkerHungerScale);
+        u.Hunger = (float)Math.Min(WorkerFoodRules.MaxHunger, before + dt * WorkerFoodRules.HungerPerSecond * WorkerHungerScale * SeasonHunger); // 0.19: winter
         if (u.Hunger >= WorkerFoodRules.EatAt && u.FoodCount > 0) EatFromSlot(u);
         if (WorkerFoodRules.Band(before) != WorkerFoodRules.Band(u.Hunger)) _unitsDirty.Add(u.Id);
         bool mayLeave = WorkerFoodRules.MayFetch(u.Order);

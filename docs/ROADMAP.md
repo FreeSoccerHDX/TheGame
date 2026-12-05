@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 45 / 50 Stufen erledigt** (Version 0.18.0) · als Nächstes: **Skalierung und Release (Stufen 47 ff.)**
+**Stand: 49 / 50 Stufen erledigt** (Version 0.19.0) · als Nächstes: **Stabilisierung und Release 1.0 (Stufe 50)**
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 
@@ -109,10 +109,10 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 
 | # | Stufe | Status | Version |
 |---|---|---|---|
-| 47 | Lasttests, Profiling, Welt 100 000 × 100 000 | ⬜ | |
-| 48 | Admin-Werkzeuge, Backups, Plattformtests | ⬜ | |
-| 49 | Fraktionen und Diplomatie im Multiplayer, Audio-Ausbau | ⬜ | |
-| 50 | Wetter Stufe 2, Jahreszeiten, Stabilisierung, Release | ⬜ | |
+| 47 | Lasttests, Profiling, Welt 100 000 × 100 000 | ✅ | 0.19 |
+| 48 | Admin-Werkzeuge, Backups, Plattformtests | ✅ | 0.19 |
+| 49 | Fraktionen und Diplomatie im Multiplayer, Audio-Ausbau | ✅ | 0.19 |
+| 50 | Wetter Stufe 2, Jahreszeiten, Stabilisierung, Release (0.19: Wetter und Jahreszeiten; Stabilisierung und Release offen) | 🔨 | 0.19 |
 
 ## Reihenfolge der nächsten Schritte
 

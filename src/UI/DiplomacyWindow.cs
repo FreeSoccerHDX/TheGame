@@ -1,0 +1,377 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using ModularSandbox.Game;
+using ModularSandbox.Net;
+using ModularSandbox.World;
+
+namespace ModularSandbox.UI;
+
+/// <summary>
+/// 0.19 window "Fraktionen und Diplomatie" (toggled with "toggle_diplomacy", P): found, join and leave a player faction,
+/// invite players, the stance towards every other faction (Bündnis vorschlagen/annehmen, Krieg erklären, Frieden
+/// anbieten), the stockpile of allies, and trade offers between players (one ware against another, from the stockpile).
+/// Every button sends a DiplomacyCommand / TradeCommand; the window only shows the mirrored TeamStore.
+/// Created by Main.BindDiplomacy as child "Diplomacy" of the HUD.
+/// </summary>
+public partial class DiplomacyWindow : Control
+{
+    readonly PanelContainer _panel;
+    readonly VBoxContainer _body;
+    WorldSession _session;
+    TeamStore _teams;
+    VillageStore _village;
+    bool _dirty = true;
+
+    /// <summary>Main: may the key toggle the window now?</summary>
+    public Func<bool> CanToggle { get; set; }
+    /// <summary>Connected players (empty in single player).</summary>
+    public Func<IReadOnlyList<PlayerInfo>> Players { get; set; }
+    /// <summary>Net id of the local player.</summary>
+    public Func<int> LocalNetId { get; set; }
+    /// <summary>Stable player id of the local player.</summary>
+    public string LocalPlayerId { get; set; }
+    public bool IsOpen => Visible;
+    /// <summary>The text of every row as shown (tests, screenshots).</summary>
+    public string ShownText { get; private set; } = "";
+
+    string _tradeTo, _giveItem, _wantItem;
+    int _giveCount = 10, _wantCount = 5;
+    string _newName = "";
+
+    public static DiplomacyWindow Find(Control hud) => hud?.GetNodeOrNull<DiplomacyWindow>("Diplomacy");
+
+    public static DiplomacyWindow Ensure(Control hud, WorldSession session)
+    {
+        var w = Find(hud);
+        if (w == null)
+        {
+            w = new DiplomacyWindow { Name = "Diplomacy", Visible = false };
+            hud.AddChild(w);
+        }
+        w.Bind(session);
+        return w;
+    }
+
+    public DiplomacyWindow()
+    {
+        SetAnchorsPreset(LayoutPreset.FullRect);
+        MouseFilter = MouseFilterEnum.Ignore;
+        _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop };
+        _panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+        AddChild(_panel);
+        var margin = CraftingStyle.Quiet(UiTheme.Margin(18, 12, 16, 16));
+        _panel.AddChild(margin);
+        var col = CraftingStyle.Quiet(UiTheme.VBox(10));
+        margin.AddChild(col);
+        var header = CraftingStyle.Quiet(UiTheme.HBox(12));
+        col.AddChild(header);
+        header.AddChild(CraftingStyle.Text("Fraktionen und Diplomatie", 24, UiTheme.Text, bold: true));
+        var sub = CraftingStyle.Text("Taste " + Core.InputSetup.DescribeAction("toggle_diplomacy", 0, shortForm: true), 15, UiTheme.AccentHover);
+        sub.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        header.AddChild(sub);
+        var close = UiTheme.Button("×", 34, 34, 22);
+        close.FocusMode = FocusModeEnum.None;
+        close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
+        close.AddThemeColorOverride("font_color", UiTheme.TextDim);
+        close.Pressed += Close;
+        header.AddChild(close);
+        _body = CraftingStyle.Quiet(UiTheme.VBox(8));
+        _body.CustomMinimumSize = new Vector2(760, 0);
+        col.AddChild(_body);
+    }
+
+    public void Bind(WorldSession session)
+    {
+        Unsubscribe();
+        _session = session;
+        _dirty = true;
+        if (Visible) Subscribe();
+    }
+
+    void Subscribe()
+    {
+        if (_teams == _session?.Teams && _village == _session?.Village) return;
+        Unsubscribe();
+        _teams = _session?.Teams;
+        _village = _session?.Village;
+        if (_teams != null) _teams.Changed += MarkDirty;
+        if (_village != null) _village.Changed += OnVillage;
+        _dirty = true;
+    }
+
+    void Unsubscribe()
+    {
+        if (_teams != null) _teams.Changed -= MarkDirty;
+        if (_village != null) _village.Changed -= OnVillage;
+        _teams = null;
+        _village = null;
+    }
+
+    void MarkDirty() => _dirty = true;
+    void OnVillage(int _) => _dirty = true;
+
+    public override void _ExitTree() => Unsubscribe();
+
+    public void Open()
+    {
+        Visible = true;
+        Subscribe();
+        _dirty = true;
+        Core.AudioManager.Play(Core.Sfx.InventoryOpen);
+    }
+
+    public void Toggle()
+    {
+        if (Visible) Close();
+        else Open();
+    }
+
+    public void Close()
+    {
+        if (!Visible) return;
+        Visible = false;
+        Core.AudioManager.Play(Core.Sfx.InventoryClose);
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (e.IsActionPressed("toggle_diplomacy") && !e.IsEcho() && (IsOpen || CanToggle?.Invoke() == true))
+        {
+            Toggle();
+            GetViewport().SetInputAsHandled();
+        }
+        else if (IsOpen && e.IsActionPressed("ui_cancel"))
+        {
+            Close();
+            GetViewport().SetInputAsHandled();
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        using var prof = Profiler.Scope("ui");
+        if (!Visible) return;
+        if (_session?.Actions == null)
+        {
+            Close();
+            return;
+        }
+        Subscribe();
+        if (_dirty) Refresh();
+        var size = GetViewportRect().Size;
+        _panel.Size = _panel.GetCombinedMinimumSize();
+        _panel.Position = new Vector2(Mathf.Round((size.X - _panel.Size.X) * 0.5f), Mathf.Max(60f, Mathf.Round((size.Y - _panel.Size.Y) * 0.4f)));
+    }
+
+    // ---------------------------------------------------------------- content
+
+    void Send(GameCommand c) => _session?.Actions?.Send(c);
+
+    IReadOnlyList<PlayerInfo> PlayerList => Players?.Invoke() ?? Array.Empty<PlayerInfo>();
+
+    int Me => LocalNetId?.Invoke() ?? NetConst.HostNetId;
+
+    string NameOfPlayer(string playerId)
+    {
+        var p = PlayerList.FirstOrDefault(x => x.PlayerId == playerId || (x.NetId == Me && playerId == LocalPlayerId));
+        return p?.Name ?? "(nicht verbunden)";
+    }
+
+    string NameOfNet(int netId) => PlayerList.FirstOrDefault(x => x.NetId == netId)?.Name ?? $"#{netId}";
+
+    int TeamOfInfo(PlayerInfo p) => _teams?.TeamOfPlayer(p.NetId == Me ? LocalPlayerId : p.PlayerId) ?? VillageRules.DefaultTeam;
+
+    readonly List<string> _shown = new();
+
+    void Refresh()
+    {
+        _dirty = false;
+        _shown.Clear();
+        foreach (var c in _body.GetChildren()) c.QueueFree();
+        if (_teams == null) return;
+        int mine = VillageRules.LocalTeam;
+        var own = _teams.Get(mine);
+        bool multi = PlayerList.Count > 0;
+
+        // Own faction.
+        Section("Deine Fraktion");
+        string members = own == null ? "alle ohne eigene Fraktion" : string.Join(", ", own.Members.Select(NameOfPlayer));
+        Line($"{_teams.NameOf(mine)} – Mitglieder: {members}", UiTheme.Text, 16);
+        Line($"PvP auf diesem Server: {(_teams.Pvp ? "an (nur im Krieg)" : "aus – kein Schaden zwischen Fraktionen")}", UiTheme.TextDim, 14);
+        if (!multi) Line("Eigene Fraktionen gibt es im Mehrspieler.", UiTheme.TextDim, 14);
+        if (own == null && multi)
+        {
+            var row = Row();
+            var edit = new LineEdit { PlaceholderText = "Name der Fraktion", Text = _newName, CustomMinimumSize = new Vector2(280, 34), MaxLength = DiplomacyRules.MaxNameLength };
+            edit.TextChanged += t => _newName = t;
+            row.AddChild(edit);
+            Btn(row, "Fraktion gründen", () => Send(new DiplomacyCommand("found", Name: _newName)));
+            foreach (var t in _teams.Teams.Where(t => t.Invites.Contains(LocalPlayerId)))
+            {
+                var r = Row();
+                r.AddChild(Text($"Einladung von „{t.Name}“", 15, UiTheme.AccentHover));
+                Btn(r, "Annehmen", () => Send(new DiplomacyCommand("join", t.Id)));
+                Btn(r, "Ablehnen", () => Send(new DiplomacyCommand("decline-invite", t.Id)));
+            }
+        }
+        else if (own != null)
+        {
+            var row = Row();
+            Btn(row, "Fraktion verlassen", () => Send(new DiplomacyCommand("leave")));
+            foreach (var p in PlayerList.Where(p => p.NetId != Me && TeamOfInfo(p) != mine))
+            {
+                bool invited = own.Invites.Contains(p.PlayerId);
+                Btn(row, invited ? $"{p.Name} eingeladen" : $"{p.Name} einladen", () => Send(new DiplomacyCommand("invite", Player: p.NetId)), !invited);
+            }
+        }
+
+        // Other factions.
+        var others = _teams.AllTeams().Where(t => t != mine && (t != VillageRules.DefaultTeam || PlayerList.Any(p => TeamOfInfo(p) == t))).ToList();
+        if (others.Count > 0) Section("Andere Fraktionen");
+        foreach (int t in others)
+        {
+            var rel = _teams.RelationOf(mine, t);
+            var stance = _teams.Stance(mine, t);
+            var team = _teams.Get(t);
+            string who = team == null ? "" : " – " + (team.Members.Count == 0 ? "verlassen" : string.Join(", ", team.Members.Select(NameOfPlayer)));
+            var row = Row();
+            row.AddChild(Text($"{_teams.NameOf(t)}{who}", 16, UiTheme.Text, bold: true));
+            row.AddChild(Text(DiplomacyRules.StanceText(stance), 15, StanceColor(stance)));
+            bool theyPropose = rel?.ProposedBy == t && rel.Proposal != null;
+            bool iPropose = rel?.ProposedBy == mine && rel.Proposal != null;
+            var acts = Row();
+            if (stance == DiplomacyStance.Neutral)
+            {
+                if (theyPropose) { Btn(acts, "Bündnis annehmen", () => Send(new DiplomacyCommand("accept", t))); Btn(acts, "Ablehnen", () => Send(new DiplomacyCommand("decline", t))); }
+                else Btn(acts, iPropose ? "Bündnis vorgeschlagen" : "Bündnis vorschlagen", () => Send(new DiplomacyCommand("alliance", t)), !iPropose);
+                Btn(acts, "Krieg erklären", () => Send(new DiplomacyCommand("war", t)));
+            }
+            else if (stance == DiplomacyStance.Alliance)
+            {
+                Btn(acts, "Bündnis beenden", () => Send(new DiplomacyCommand("peace", t)));
+                acts.AddChild(Text("Lager: " + StockText(t), 14, UiTheme.TextDim));
+            }
+            else
+            {
+                if (theyPropose) { Btn(acts, "Frieden annehmen", () => Send(new DiplomacyCommand("accept", t))); Btn(acts, "Ablehnen", () => Send(new DiplomacyCommand("decline", t))); }
+                else Btn(acts, iPropose ? "Frieden angeboten" : "Frieden anbieten", () => Send(new DiplomacyCommand("peace", t)), !iPropose);
+            }
+        }
+
+        // Trade.
+        var partners = PlayerList.Where(p => p.NetId != Me && TeamOfInfo(p) != mine && _teams.Stance(mine, TeamOfInfo(p)) != DiplomacyStance.War).ToList();
+        var trades = _teams.Data.Trades.Where(o => o.FromNet == Me || o.ToNet == Me).ToList();
+        if (partners.Count > 0 || trades.Count > 0) Section("Handel");
+        foreach (var o in trades)
+        {
+            var row = Row();
+            if (o.ToNet == Me)
+            {
+                row.AddChild(Text($"{NameOfNet(o.FromNet)} bietet {DiplomacyRules.LinesText(o.Give)} für {DiplomacyRules.LinesText(o.Want)}", 15, UiTheme.AccentHover));
+                Btn(row, "Annehmen", () => Send(new TradeCommand("accept", o.Id)));
+                Btn(row, "Ablehnen", () => Send(new TradeCommand("decline", o.Id)));
+            }
+            else
+            {
+                row.AddChild(Text($"An {NameOfNet(o.ToNet)}: {DiplomacyRules.LinesText(o.Give)} für {DiplomacyRules.LinesText(o.Want)} (wartet)", 15, UiTheme.TextDim));
+                Btn(row, "Zurückziehen", () => Send(new TradeCommand("cancel", o.Id)));
+            }
+        }
+        if (partners.Count > 0)
+        {
+            if (_tradeTo == null || partners.All(p => p.PlayerId != _tradeTo)) _tradeTo = partners[0].PlayerId;
+            var stock = _session.Village?.Of(mine)?.Where(kv => kv.Value > 0 && ItemDatabase.Get(kv.Key) != null).Select(kv => kv.Key).OrderBy(k => k).ToList() ?? new List<string>();
+            var wants = ItemDatabase.All.Where(d => VillageRules.CanDeposit(d.Id)).Select(d => d.Id).OrderBy(k => k).ToList();
+            if (_giveItem == null || !stock.Contains(_giveItem)) _giveItem = stock.FirstOrDefault();
+            if (_wantItem == null || !wants.Contains(_wantItem)) _wantItem = wants.Contains("item.stone") ? "item.stone" : wants.FirstOrDefault();
+            var row = Row();
+            row.AddChild(Text("An", 15, UiTheme.Text));
+            row.AddChild(Choice(partners.Select(p => (p.PlayerId, p.Name)).ToList(), _tradeTo, v => _tradeTo = v));
+            row.AddChild(Text("gib", 15, UiTheme.Text));
+            row.AddChild(Amount(_giveCount, v => _giveCount = v));
+            row.AddChild(Choice(stock.Select(k => (k, DiplomacyRules.ItemName(k))).ToList(), _giveItem, v => _giveItem = v));
+            var row2 = Row();
+            row2.AddChild(Text("und verlange", 15, UiTheme.Text));
+            row2.AddChild(Amount(_wantCount, v => _wantCount = v));
+            row2.AddChild(Choice(wants.Select(k => (k, DiplomacyRules.ItemName(k))).ToList(), _wantItem, v => _wantItem = v));
+            Btn(row2, "Angebot senden", () =>
+            {
+                var to = partners.FirstOrDefault(p => p.PlayerId == _tradeTo);
+                if (to == null) return;
+                var give = _giveItem != null && _giveCount > 0 ? new List<ItemStack> { new(_giveItem, _giveCount) } : new List<ItemStack>();
+                var want = _wantItem != null && _wantCount > 0 ? new List<ItemStack> { new(_wantItem, _wantCount) } : new List<ItemStack>();
+                Send(new TradeCommand("offer", To: to.NetId, Give: give, Want: want));
+            });
+        }
+        ShownText = string.Join("\n", _shown);
+    }
+
+    string StockText(int team)
+    {
+        var items = _session?.Village?.Of(team);
+        if (items == null || items.Count == 0) return "leer";
+        return string.Join(", ", items.Where(kv => kv.Value > 0 && ItemDatabase.Get(kv.Key) != null).OrderByDescending(kv => kv.Value).Take(6)
+            .Select(kv => $"{kv.Value}× {DiplomacyRules.ItemName(kv.Key)}"));
+    }
+
+    static Color StanceColor(DiplomacyStance s) => s switch
+    {
+        DiplomacyStance.Alliance => new Color(0.45f, 0.85f, 0.45f),
+        DiplomacyStance.War => new Color(0.95f, 0.4f, 0.35f),
+        _ => UiTheme.TextDim,
+    };
+
+    void Section(string text)
+    {
+        _body.AddChild(UiTheme.Spacer(2));
+        _body.AddChild(Text(text, 18, UiTheme.AccentHover, bold: true));
+    }
+
+    void Line(string text, Color color, int size) => _body.AddChild(Text(text, size, color));
+
+    Label Text(string text, int size, Color color, bool bold = false)
+    {
+        _shown.Add(text);
+        var l = CraftingStyle.Text(text, size, color, bold);
+        l.AutowrapMode = TextServer.AutowrapMode.Off;
+        return l;
+    }
+
+    HBoxContainer Row()
+    {
+        var r = UiTheme.HBox(8);
+        _body.AddChild(r);
+        return r;
+    }
+
+    void Btn(HBoxContainer row, string text, Action act, bool enabled = true)
+    {
+        _shown.Add($"[{text}]");
+        var b = CraftingStyle.SmallButton(text, 0, 32, 15);
+        b.Disabled = !enabled;
+        b.Pressed += () => act();
+        row.AddChild(b);
+    }
+
+    static OptionButton Choice(List<(string Key, string Name)> options, string selected, Action<string> changed)
+    {
+        var o = new OptionButton { CustomMinimumSize = new Vector2(150, 32) };
+        for (int i = 0; i < options.Count; i++)
+        {
+            o.AddItem(options[i].Name, i);
+            if (options[i].Key == selected) o.Select(i);
+        }
+        o.ItemSelected += i => changed(options[(int)i].Key);
+        return o;
+    }
+
+    static SpinBox Amount(int value, Action<int> changed)
+    {
+        var s = new SpinBox { MinValue = 0, MaxValue = DiplomacyRules.MaxTradeCount, Step = 1, Value = value, CustomMinimumSize = new Vector2(90, 32) };
+        s.ValueChanged += v => changed((int)v);
+        return s;
+    }
+}

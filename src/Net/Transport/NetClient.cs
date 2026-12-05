@@ -52,6 +52,7 @@ public partial class NetClient : Node, IPlayerDirectory
     int _port;
     string _name;
     string _playerId;
+    string _password;
     int _resolveId = -1;
     double _elapsed;
     WorldView _view;
@@ -98,13 +99,14 @@ public partial class NetClient : Node, IPlayerDirectory
     }
 
     /// <summary>Starts connecting to host:port. Raises Welcomed or Failed later.</summary>
-    public void Connect(string host, int port, string playerName, string playerId)
+    public void Connect(string host, int port, string playerName, string playerId, string password = null)
     {
         Close();
         _host = (host ?? "").Trim();
         _port = port;
         _name = NetRules.CleanName(playerName);
         _playerId = playerId;
+        _password = string.IsNullOrEmpty(password) ? null : password; // 0.19
         _elapsed = 0;
         Game = null;
         _self = null;
@@ -285,7 +287,7 @@ public partial class NetClient : Node, IPlayerDirectory
     {
         State = Phase.Handshake;
         _peer.GetPeer(NetConst.HostNetId)?.SetTimeout(32, 5000, 12000);
-        SendReliable(new HelloMsg(NetConst.ProtocolVersion, SaveSystem.GameVersion(), _playerId, _name));
+        SendReliable(new HelloMsg(NetConst.ProtocolVersion, SaveSystem.GameVersion(), _playerId, _name, _password));
         GD.Print($"[net] connected to {Address}, hello sent");
     }
 
@@ -426,6 +428,7 @@ public partial class NetClient : Node, IPlayerDirectory
         session.Terrain = mirror.Terrain; // 0.14: ramps (also applied to the generator below)
         session.Caves = mirror.Caves; // 0.16: cave states
         session.Factions = mirror.Factions; // 0.17: NPC factions
+        session.Teams = mirror.Teams; // 0.19: player factions
         session.Runes = mirror.Runes; // 0.16: rune slots
         session.Progress = mirror.Progress; // 0.16: experience, skills, equipment
         session.WorldEvents = mirror.WorldEvents; // 0.17: event log and buffs

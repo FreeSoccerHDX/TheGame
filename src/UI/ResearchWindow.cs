@@ -24,7 +24,7 @@ namespace ModularSandbox.UI;
 public partial class ResearchWindow : Control
 {
     const float AgeWidth = 230, AgeLabelWidth = 132, CardWidth = 226, CardHeight = 190;
-    const int Team = VillageRules.DefaultTeam;
+    static int Team => VillageRules.LocalTeam; // 0.19: the local player faction
 
     readonly PanelContainer _panel;
     readonly Label _title, _subtitle, _info;

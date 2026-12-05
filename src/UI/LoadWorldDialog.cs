@@ -20,6 +20,8 @@ public partial class LoadWorldDialog : Control
     public event Action<SaveInfo> DeleteRequested;
     /// <summary>A world got a new name (the menu updates "Weiterspielen").</summary>
     public event Action<SaveInfo> WorldRenamed;
+    /// <summary>0.19: "Sicherungen" of the selected world (Main opens the BackupsWindow).</summary>
+    public event Action<SaveInfo> BackupsRequested;
 
     readonly PanelContainer _frame;
     readonly BoxContainer _body;
@@ -135,6 +137,7 @@ public partial class LoadWorldDialog : Control
         _delete.Pressed += AskDelete;
         actions.AddChild(_delete);
         actions.AddChild(MenuBrowser.Small("Ordner öffnen", OpenFolder));
+        actions.AddChild(MenuBrowser.Small("Sicherungen", () => { if (_selected >= 0) BackupsRequested?.Invoke(_rows[_selected].Save); })); // 0.19
         actions.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
         _play = MenuBrowser.Primary("Spielen");
         _play.Pressed += LoadSelected;
@@ -296,6 +299,7 @@ public partial class LoadWorldDialog : Control
         _dCreated.Text = MenuBrowser.When(m.CreatedUtc);
         _dTime.Text = MenuBrowser.PlayTime(m.PlayTimeSeconds);
         _dDay.Text = m.WorldHours is double h ? $"Tag {(int)(h / 24) + 1}, {(int)(h % 24):00}:{(int)(h * 60 % 60):00}" : "Tag 1";
+        _dDay.Text += " · " + Game.SeasonRules.Name(Game.SeasonRules.SeasonAt(m.WorldHours ?? 8, c.SeasonDays ?? Game.SeasonRules.DefaultSeasonDays)); // 0.19
         _dSeed.Text = c.SeedText.Length > 0 && c.SeedText != c.Seed.ToString() ? $"{c.SeedText} ({c.Seed})" : c.Seed.ToString();
         _dSeed.TooltipText = _dSeed.Text;
         _dSize.Text = $"{UiTheme.Number(c.Width)} × {UiTheme.Number(c.Height)} m";

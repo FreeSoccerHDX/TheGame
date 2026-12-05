@@ -298,7 +298,7 @@ public sealed partial class GameAuthority
     double FieldToolTime(Unit u)
     {
         var tool = UnitTool(u, Brain(u), ToolMakingRules.Rake);
-        return tool != null ? 1.0 / Math.Max(0.1, tool.ToolPower) : 1.0 / UnitRules.NoToolFactor;
+        return (tool != null ? 1.0 / Math.Max(0.1, tool.ToolPower) : 1.0 / UnitRules.NoToolFactor) * FieldWeatherTime(u); // 0.19: rain and snow
     }
 
     /// <summary>One field action done: the rake wears by one (and may break).</summary>

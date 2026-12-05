@@ -129,6 +129,7 @@ public static class SaveSystem
             session.Units?.Save(EntitiesFolder(save)); // 0.11: worker units
             WorldExtras.Save(save, session);
             if (session.Clock != null) save.Meta.WorldHours = Math.Round(session.Clock.TotalHours, 5);
+            if (session.Clock != null) save.Meta.Season = Game.SeasonRules.Key(session.Clock.Season); // 0.19
         }
         save.Meta.LastPlayedUtc = DateTime.UtcNow;
         save.Meta.PlayTimeSeconds += addPlaySeconds;

@@ -4,13 +4,14 @@
 //
 // checkSeconds          seconds between two rolls for a random event; baseChance = chance per roll
 // firstRollSeconds      a new world has no random event before this
-// seasonDays            world days of one season (spring, summer, autumn, winter, then spring again)
+// seasonDays            0.17 only, ignored since 0.19: the seasons come from the world's calendar (world_config.json "seasonDays",
+//                       default 3 days each; spring, summer, autumn, winter, then spring again). The season keys stay the same.
 // logSize               entries kept in the event log; choiceSeconds = time to answer a question (then the default)
 // followUpExpireSeconds a due follow-up waits this long for its conditions before it is dropped
 //
 // Event: id, title, text (German; placeholders {count}, {amount}, {cave}, {where} come from the effects),
 //   random (rolled by chance; false = only as a follow-up), weight, chance, cooldownSeconds,
-//   conditions { minDay, maxDay, minAge, maxAge, seasons [spring|summer|autumn|winter], weather [clear|cloudy|fog|rain|storm],
+//   conditions { minDay, maxDay, minAge, maxAge, seasons [spring|summer|autumn|winter], weather [clear|cloudy|fog|rain|storm|snow],
 //                night, minPopulation, maxPopulation, stock [{ item, min, max }], enemiesCleared (follow-ups: the chain's enemies are gone) },
 //   effects [ { type: spawn (enemy, count, distance from the town centre; bandits raid at once)
 //                     | weather (weather, seconds) | stock (item, amount ± or percent of the stock, e.g. -0.2)

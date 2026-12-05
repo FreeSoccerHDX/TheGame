@@ -113,6 +113,26 @@ public sealed class FactionWorld
         return null;
     }
 
+    /// <summary>0.18: the settlement whose ground (plus <paramref name="margin"/>) a footprint touches, or null; <paramref name="skip"/> = given-up settlements.</summary>
+    public SettlementSite Touching(Footprint f, Func<int, bool> skip = null, double margin = 2)
+    {
+        foreach (var site in Sites)
+        {
+            if (skip != null && skip(site.Id)) continue;
+            if (f.DistanceTo(site.X, site.Z) < site.Radius + margin) return site;
+        }
+        return null;
+    }
+
+    /// <summary>0.18: true if a circle touches one of the buildings standing in a settlement with <paramref name="houses"/> houses.</summary>
+    public static bool BuildingAt(SettlementSite site, int houses, double x, double z, double radius)
+    {
+        if (site == null) return false;
+        foreach (var b in site.Buildings)
+            if ((b.Kind != "house" || b.MinHouses < houses) && b.Footprint.DistanceTo(x, z) < radius) return true;
+        return false;
+    }
+
     /// <summary>The settlement nearest to (x, z), or null.</summary>
     public SettlementSite Nearest(double x, double z) =>
         Sites.OrderBy(s => (s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z)).FirstOrDefault();

@@ -292,11 +292,13 @@ public sealed partial class GameAuthority
         /// <summary>Milliseconds spent in total (benchmark breakdown): path searches, full steps, coarse steps, separation, flush + sync.</summary>
         public double SearchMs, ActiveMs, CoarseMs, SeparateMs, NetMs, ClassifyMs, JobsMs, BoardMs;
         public long CoarseSteps, ActiveSteps;
+        /// <summary>0.19: idle workers the job board looked for a job for (due checks).</summary>
+        public long BoardChecks;
 
         public void ResetTotals()
         {
             SearchMs = ActiveMs = CoarseMs = SeparateMs = NetMs = ClassifyMs = JobsMs = BoardMs = 0;
-            CoarseSteps = ActiveSteps = PathCacheHits = PathSearches = 0;
+            CoarseSteps = ActiveSteps = PathCacheHits = PathSearches = BoardChecks = 0;
         }
     }
 
@@ -929,9 +931,12 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>A free spot at or near (x, z) (no trunk, rock or building), searched in rings.</summary>
+    readonly List<Building> _freeSpotNear = new();
+
     (double X, double Z) FreeSpot(double x, double z)
     {
         var nav = UnitNav(x, z, x, z);
+        Buildings.Near(x, z, 8 * 0.6 + UnitRules.Radius, _freeSpotNear); // 0.19: only the buildings around (was: every building per candidate)
         for (int ring = 0; ring < 8; ring++)
         {
             int n = ring == 0 ? 1 : ring * 8;
@@ -940,7 +945,7 @@ public sealed partial class GameAuthority
                 double a = i * Math.Tau / n, d = ring * 0.6;
                 double px = x + Math.Cos(a) * d, pz = z + Math.Sin(a) * d;
                 if (nav.Natural(px, pz, UnitRules.Radius)) continue;
-                if (Buildings.All.Any(b => b.GetFootprint().DistanceTo(px, pz) < UnitRules.Radius && !LevelRules.IsWalkable(BuildingDatabase.Get(b.Def)))) continue;
+                if (_freeSpotNear.Any(b => b.GetFootprint().DistanceTo(px, pz) < UnitRules.Radius && !LevelRules.IsWalkable(BuildingDatabase.Get(b.Def)))) continue;
                 return (px, pz);
             }
         }

@@ -7,7 +7,10 @@ namespace ModularSandbox.UI;
 /// <param name="Needs">Hunger and thirst on (0.11 world setting; the dialog's default is off).</param>
 /// <param name="Enemies">0.14 world option "Gegner" as an EnemyModes key ("off", "peaceful", "normal", "strong").</param>
 /// <param name="Mods">0.18: the mods of the new world (null = the default profile).</param>
-public sealed record NewWorldRequest(string Name, string SeedText, int Width, int Height, bool Needs = false, string Enemies = "normal", ModularSandbox.Game.ModSelection Mods = null);
+/// <param name="Events">0.18 world option "Ereignisse" as an EventIntensities key ("off", "rare", "normal", "often").</param>
+/// <param name="SeasonDays">0.19 world option "Jahreszeiten": game days per season.</param>
+public sealed record NewWorldRequest(string Name, string SeedText, int Width, int Height, bool Needs = false, string Enemies = "normal", ModularSandbox.Game.ModSelection Mods = null,
+    string Events = "normal", int SeasonDays = ModularSandbox.Game.SeasonRules.DefaultSeasonDays);
 
 /// <summary>Create-world form: name, seed, size presets or separate width/height (K36).</summary>
 public partial class NewWorldDialog : Control
@@ -39,7 +42,10 @@ public partial class NewWorldDialog : Control
     readonly Label _info;
     readonly CheckBox _needs;
     readonly OptionButton _enemies; // 0.14
+    readonly OptionButton _seasons; // 0.19
+    static readonly (int Days, string Label)[] SeasonLengths = { (2, "Kurz – 2 Tage je Jahreszeit"), (3, "Normal – 3 Tage je Jahreszeit"), (6, "Lang – 6 Tage je Jahreszeit") };
     readonly Label _mods; // 0.18
+    readonly OptionButton _events; // 0.18
 
     public NewWorldDialog()
     {
@@ -98,6 +104,14 @@ public partial class NewWorldDialog : Control
         _enemies.TooltipText = "Aus: keine Gegner · Friedlich: nur scheue Wölfe · Normal: Wolfsrudel und ein Banditenlager · Stark: mehr und stärkere Gegner";
         AddRow(grid, "Gegner", _enemies);
 
+        // 0.19: length of the seasons (spring, summer, autumn, winter); default 3 world days each.
+        _seasons = new OptionButton { Name = "Seasons", SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.None };
+        _seasons.AddThemeFontSizeOverride("font_size", 17);
+        foreach (var (_, label) in SeasonLengths) _seasons.AddItem(label);
+        _seasons.Select(1);
+        _seasons.TooltipText = "Wie viele Spieltage Frühling, Sommer, Herbst und Winter dauern. Im Winter wachsen keine Felder.";
+        AddRow(grid, "Jahreszeiten", _seasons);
+
         // 0.18: the mods of the world (mod manager).
         var modsRow = UiTheme.HBox(10);
         modsRow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -112,6 +126,13 @@ public partial class NewWorldDialog : Control
         chooseMods.Pressed += () => ModsRequested?.Invoke();
         modsRow.AddChild(chooseMods);
         AddRow(grid, "Mods", modsRow);
+        // 0.18: how often random world events happen; default Normal.
+        _events = new OptionButton { Name = "Events", SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.None };
+        _events.AddThemeFontSizeOverride("font_size", 17);
+        foreach (var k in ModularSandbox.Game.EventIntensities.All) _events.AddItem(ModularSandbox.Game.EventIntensities.Label(k));
+        _events.Select(Array.IndexOf(ModularSandbox.Game.EventIntensities.All, ModularSandbox.Game.EventIntensities.Normal));
+        _events.TooltipText = "Wie oft zufällige Ereignisse geschehen · Aus: keine zufälligen Ereignisse (Folgen schon begonnener Ereignisketten laufen weiter)";
+        AddRow(grid, "Ereignisse", _events);
 
         _info = UiTheme.Label("", 14, UiTheme.TextDim);
         _info.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -177,7 +198,9 @@ public partial class NewWorldDialog : Control
         ApplyPreset(DefaultPreset);
         _needs.ButtonPressed = false;
         _enemies.Select((int)ModularSandbox.Game.EnemyMode.Normal);
+        _seasons.Select(1);
         SetMods(null);
+        _events.Select(Array.IndexOf(ModularSandbox.Game.EventIntensities.All, ModularSandbox.Game.EventIntensities.Normal)); // 0.18
         _error.Visible = false;
         Visible = true;
         _name.GrabFocus();
@@ -207,7 +230,10 @@ public partial class NewWorldDialog : Control
         string seed = _seed.Text.Trim();
         if (seed.Length == 0) seed = RandomSeed();
         CreateRequested?.Invoke(new NewWorldRequest(name, seed, (int)_width.Value, (int)_height.Value, _needs.ButtonPressed,
-            ModularSandbox.Game.EnemyModes.Key(ModularSandbox.Game.EnemyModes.All[Math.Max(0, _enemies.Selected)]), Mods?.Clone()));
+            ModularSandbox.Game.EnemyModes.Key(ModularSandbox.Game.EnemyModes.All[Math.Max(0, _enemies.Selected)]), Mods?.Clone(),
+            _events.Selected >= 0 && _events.Selected < ModularSandbox.Game.EventIntensities.All.Length
+                ? ModularSandbox.Game.EventIntensities.All[_events.Selected] : ModularSandbox.Game.EventIntensities.Normal, // 0.18
+            SeasonLengths[Math.Clamp(_seasons.Selected, 0, SeasonLengths.Length - 1)].Days)); // 0.19
     }
 
     void ApplyPreset(int index)

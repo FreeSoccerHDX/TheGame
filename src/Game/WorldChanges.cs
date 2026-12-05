@@ -355,12 +355,15 @@ public sealed class WorldChanges
             {
                 if (string.IsNullOrEmpty(chunksFolder)) throw new ArgumentException("no chunks folder given");
                 Directory.CreateDirectory(chunksFolder);
-                foreach (var (key, file) in work)
+                void WriteOne(((long X, long Z) Key, RegionFileDto File) item)
                 {
+                    var (key, file) = item;
                     string path = Path.Combine(chunksFolder, RegionFile(key.X, key.Z));
                     try
                     {
-                        if (_unreadable.Contains(key) && File.Exists(path)) File.Copy(path, path + ".unreadable", overwrite: true);
+                        bool unreadable;
+                        lock (_lock) unreadable = _unreadable.Contains(key);
+                        if (unreadable && File.Exists(path)) File.Copy(path, path + ".unreadable", overwrite: true);
                         GameJson.WriteAtomic(path, Encode(file), tmp => Validate(tmp, file));
                         lock (_lock)
                         {
@@ -370,9 +373,14 @@ public sealed class WorldChanges
                     }
                     catch (Exception e) when (IsIoProblem(e) || e is InvalidDataException or JsonException)
                     {
-                        errors.Add($"{RegionFile(key.X, key.Z)}: not saved ({e.Message})");
+                        lock (errors) errors.Add($"{RegionFile(key.X, key.Z)}: not saved ({e.Message})");
                     }
                 }
+                // 0.19 (stage 47): many changed regions (thousands of workers all over a big world) are written in
+                // parallel; each file is still written atomically and flushed to disk (that flush made a save with
+                // 250 regions take ~3 s on the main thread).
+                if (work.Count < 4) foreach (var item in work) WriteOne(item);
+                else System.Threading.Tasks.Parallel.ForEach(work, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount, 2, 8) }, WriteOne);
             }
             catch (Exception e) when (IsIoProblem(e) || e is ArgumentException)
             {

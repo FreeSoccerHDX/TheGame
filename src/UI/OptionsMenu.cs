@@ -8,7 +8,7 @@ using ModularSandbox.World;
 namespace ModularSandbox.UI;
 
 /// <summary>
-/// Options (from the pause menu and the main menu): Audio (Gesamt, Musik, Effekte), Grafik &amp;
+/// Options (from the pause menu and the main menu): Audio (Gesamt, Musik, Umgebung, Effekte, Oberfläche), Grafik &amp;
 /// Leistung (Vollbild, VSync, Schatten, Sichtweite, Baumkronen ausblenden, FPS anzeigen), Spiel
 /// (Autosave, Spielername, Port für „Für Mitspieler öffnen“) and Tastenbelegung (rebind, reset). Works on GameSettings.Current: every change
 /// is applied at once, the file is saved when the menu closes.
@@ -71,6 +71,7 @@ public partial class OptionsMenu : Control
     Control _fpsLimitControls;
     Label _fpsLimitDetail;
     Button[] _autosave;
+    Button[] _backups, _backupsKept; // 0.19
     LineEdit _playerName;
     SpinBox _hostPort;
     static readonly int[] FpsPresets = { 30, 60, 120, 144, 165, 240 };
@@ -223,6 +224,7 @@ public partial class OptionsMenu : Control
         ("Musik", s => s.MusicVolume, (s, v) => s.MusicVolume = v),
         ("Umgebung", s => s.AmbienceVolume, (s, v) => s.AmbienceVolume = v),
         ("Effekte", s => s.SfxVolume, (s, v) => s.SfxVolume = v),
+        ("Oberfläche", s => s.UiVolume, (s, v) => s.UiVolume = v), // 0.19: clicks on the bus "UI"
     };
 
     Control BuildAudio()
@@ -257,7 +259,7 @@ public partial class OptionsMenu : Control
             _volumeText[i] = value;
             box.AddChild(row);
         }
-        box.AddChild(Hint("Musik, Umgebung und Effekte werden zusätzlich mit der Gesamtlautstärke verrechnet."));
+        box.AddChild(Hint("Musik, Umgebung, Effekte und Oberfläche werden zusätzlich mit der Gesamtlautstärke verrechnet."));
         return page;
     }
 
@@ -300,6 +302,19 @@ public partial class OptionsMenu : Control
             labels, index =>
             {
                 GameSettings.Current.AutosaveMinutes = GameSettings.AutosaveChoices[index];
+                Commit();
+            });
+        // 0.19: world backups (zip files in the world's backups folder; "Sicherungen" in the world list).
+        _backups = AddChoice(box, "Sicherungen der Welt", "Legt in diesem Abstand eine vollständige Sicherung an (auch beim Verlassen der Welt). Wiederherstellen: Hauptmenü → Einzelspieler → Welt → Sicherungen.",
+            GameSettings.BackupChoices.Select(m => m == 0 ? "Aus" : $"{m} Min.").ToArray(), index =>
+            {
+                GameSettings.Current.BackupMinutes = GameSettings.BackupChoices[index];
+                Commit();
+            });
+        _backupsKept = AddChoice(box, "Sicherungen behalten", "So viele automatische Sicherungen bleiben pro Welt erhalten; ältere werden gelöscht.",
+            GameSettings.BackupsKeptChoices.Select(n => $"{n}").ToArray(), index =>
+            {
+                GameSettings.Current.BackupsKept = GameSettings.BackupsKeptChoices[index];
                 Commit();
             });
 
@@ -696,6 +711,8 @@ public partial class OptionsMenu : Control
         Select(_detail, s.DetailRange);
         Select(_uiScale, s.UiScale);
         Select(_autosave, Array.IndexOf(GameSettings.AutosaveChoices, s.AutosaveMinutes));
+        Select(_backups, Array.IndexOf(GameSettings.BackupChoices, s.BackupMinutes)); // 0.19
+        Select(_backupsKept, Array.IndexOf(GameSettings.BackupsKeptChoices, s.BackupsKept));
         _playerName.Text = s.PlayerName;
         _hostPort.SetValueNoSignal(s.HostPort);
         RefreshBindings();

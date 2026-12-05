@@ -23,7 +23,7 @@ public partial class AgeProgressBanner : PanelContainer
     readonly ProgressClock _clock = new();
     WorldSession _session;
     Func<Rect2> _below;
-    int _team = VillageRules.DefaultTeam;
+    int _team => VillageRules.LocalTeam; // 0.19: the local player faction
     double _now;
 
     /// <summary>The banner of the HUD, created on first use (bound to the session; <paramref name="below"/> = screen rectangle of the resource bar to sit under).</summary>

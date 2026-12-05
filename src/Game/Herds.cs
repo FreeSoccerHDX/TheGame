@@ -160,7 +160,7 @@ public static class HerdRules
     /// at least two grows towards its limit; while <paramref name="tended"/> (a herder or the hero works there)
     /// the fed animals make product units (wool grows, hens lay). Works with any dt (coarse ticks, time jumps).
     /// </summary>
-    public static Changes Step(HerdState h, HerdKind k, double dt, bool tended)
+    public static Changes Step(HerdState h, HerdKind k, double dt, bool tended, double birthFactor = 1.0) // 0.19: birthFactor = season (SeasonRules.HerdBirth)
     {
         if (h == null || k == null || !(dt > 0) || !double.IsFinite(dt)) return Changes.None;
         int step0 = GrassStep(h, k), count0 = h.Count;
@@ -169,7 +169,7 @@ public static class HerdRules
         bool fed = Fed(h);
         if (fed && h.Count >= 2 && h.Count < Limit(h, k))
         {
-            h.Growth += dt;
+            h.Growth += dt * Math.Max(0, birthFactor);
             while (h.Growth >= k.BirthSeconds && h.Count < Limit(h, k))
             {
                 h.Growth -= k.BirthSeconds;

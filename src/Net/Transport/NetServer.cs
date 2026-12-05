@@ -46,6 +46,10 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         public bool HasSeq;
         public bool Quit;
         public int BadPackets;
+        /// <summary>0.19 load test: bytes and packets sent to this guest since the last <see cref="TakeTraffic"/>.</summary>
+        public long BytesOut, PacketsOut;
+        /// <summary>0.19: thrown out by an admin (/kick, /ban); the leave reason is LeaveReasons.Kicked.</summary>
+        public bool Kicked;
     }
 
     const double PendingTimeout = 10.0;
@@ -214,6 +218,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         {
             bytes ??= NetCodec.Encode(new EventMsg(e));
             _mp.SendBytes(bytes, g.NetId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+            Count(g, bytes.Length);
         }
     }
 
@@ -283,7 +288,11 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         }
         if (!anyGuest) return;
         byte[] bytes = NetCodec.Encode(new MovesMsg(_authority.Changes.Now, moves));
-        foreach (var g in Active) _mp.SendBytes(bytes, g.NetId, MultiplayerPeer.TransferModeEnum.UnreliableOrdered, 1);
+        foreach (var g in Active)
+        {
+            _mp.SendBytes(bytes, g.NetId, MultiplayerPeer.TransferModeEnum.UnreliableOrdered, 1);
+            Count(g, bytes.Length);
+        }
     }
 
     // ---------------------------------------------------------------- connections
@@ -325,12 +334,29 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         if (!_guests.Remove(netId, out var g)) return;
         SaveGuest(g);
         _authority.RemovePlayer(netId);
-        string reason = g.Quit ? LeaveReasons.Quit : LeaveReasons.Lost;
+        string reason = g.Kicked ? LeaveReasons.Kicked : g.Quit ? LeaveReasons.Quit : LeaveReasons.Lost;
         BroadcastMsg(new PlayerLeftMsg(netId, reason));
         RebuildPlayers();
         GD.Print(FormattableString.Invariant($"[server] '{g.Info.Name}' #{netId} left ({reason}) at ({g.GoodX:0.0}, {g.GoodZ:0.0}); {GuestCount} guests"));
         PlayerLeft?.Invoke(g.Info, reason);
         Changed?.Invoke();
+        _authority.BroadcastAdmins(); // 0.19
+    }
+
+    /// <summary>
+    /// 0.19 /kick and /ban: the guest gets a Bye with the German <paramref name="text"/> (the client shows it),
+    /// is saved and leaves with reason "kicked". False if there is no such connected guest.
+    /// </summary>
+    public bool Kick(int netId, string text)
+    {
+        if (!_guests.TryGetValue(netId, out var g) || !g.Welcomed || g.Gone) return false;
+        GD.Print($"[server] '{g.Info.Name}' #{netId} kicked: {text}");
+        SendTo(netId, new ByeMsg(text));
+        g.Kicked = true;
+        g.Gone = true;
+        _peer.GetPeer(netId)?.PeerDisconnectLater();
+        FinishLeave(netId);
+        return true;
     }
 
     void OnPeerPacket(long id, byte[] packet)
@@ -400,6 +426,9 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         // game of the same installation) does not collide with it.
         var connected = _players.Select(p => p.NetId == NetConst.HostNetId ? p with { PlayerId = "" } : p).ToList();
         var reject = NetRules.CheckHello(hello, connected, _maxPlayers, SaveSystem.GameVersion());
+        // 0.19: bans (bans.json) and the server password (server.json).
+        if (reject == null && _authority.Admin?.BanText(hello.PlayerId) is { } banned) reject = new RejectMsg(RejectReason.Banned, banned);
+        if (reject == null && _authority.Admin?.PasswordProblem(hello.Password) is { } pw) reject = new RejectMsg(RejectReason.Password, pw);
         if (reject != null)
         {
             GD.Print($"[server] #{g.NetId} rejected ({reject.Reason}): '{hello.Name}' – {reject.Text}");
@@ -451,7 +480,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
             WorldGenerator.Version, changes.RegenMultiplier, changes.Unlimited);
         var welcome = new WelcomeMsg(g.NetId, SaveSystem.GameVersion(), world, _authority.Snapshot(),
             new NetPlayerState(x, z, facing, inventory.ToData(), vitals.Clone()), _players.ToList(), _authority.Changes.Now);
-        SendTo(g.NetId, welcome);
+        LastWelcomeBytes = SendTo(g.NetId, welcome);
         foreach (var other in Active)
         {
             if (other.NetId != g.NetId) SendTo(other.NetId, new PlayerJoinedMsg(g.Info));
@@ -460,6 +489,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         GD.Print(FormattableString.Invariant($"[server] '{name}' #{g.NetId} joined (id {hello.PlayerId}, colour {color}, game {hello.GameVersion}) at ({x:0.0}, {z:0.0}) from {origin}, {items} inventory slots used; {GuestCount} guests"));
         PlayerJoined?.Invoke(g.Info);
         Changed?.Invoke();
+        _authority.WelcomeAdmin(g.NetId); // 0.19: message of the day, admin list
     }
 
     void HandleMove(Guest g, MoveState s)
@@ -547,13 +577,39 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         return centre;
     }
 
-    void SendTo(int netId, NetMessage msg)
+    int SendTo(int netId, NetMessage msg)
     {
-        if (_mp == null) return;
+        if (_mp == null) return 0;
         using var prof = Profiler.Scope("net.send"); // 0.15 profiler
         bool movement = NetCodec.IsMovement(msg);
-        _mp.SendBytes(NetCodec.Encode(msg), netId,
+        byte[] bytes = NetCodec.Encode(msg);
+        _mp.SendBytes(bytes, netId,
             movement ? MultiplayerPeer.TransferModeEnum.UnreliableOrdered : MultiplayerPeer.TransferModeEnum.Reliable, movement ? 1 : 0);
+        if (_guests.TryGetValue(netId, out var g)) Count(g, bytes.Length);
+        return bytes.Length;
+    }
+
+    // ---------------------------------------------------------------- 0.19 load test: traffic per guest
+
+    /// <summary>Size of the last Welcome (the snapshot a joining client gets), bytes.</summary>
+    public int LastWelcomeBytes { get; private set; }
+
+    static void Count(Guest g, int bytes)
+    {
+        g.BytesOut += bytes;
+        g.PacketsOut++;
+    }
+
+    /// <summary>Bytes and packets sent to every connected guest since the last call (then reset); for --server-stats.</summary>
+    public List<(int NetId, long Bytes, long Packets)> TakeTraffic()
+    {
+        var list = new List<(int, long, long)>();
+        foreach (var g in Active)
+        {
+            list.Add((g.NetId, g.BytesOut, g.PacketsOut));
+            g.BytesOut = g.PacketsOut = 0;
+        }
+        return list;
     }
 
     void BroadcastMsg(NetMessage msg)
@@ -564,6 +620,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         {
             bytes ??= NetCodec.Encode(msg);
             _mp.SendBytes(bytes, g.NetId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+            Count(g, bytes.Length);
         }
     }
 

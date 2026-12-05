@@ -242,6 +242,7 @@ public sealed partial class GameAuthority
                 ("hours", Math.Round(h, 3)), ("night", c.Night > 0.5)));
         });
         Def("weather", (v, a) => ScriptVm.One((Clock ?? new WorldClock()).Weather.Current.ToString().ToLowerInvariant()));
+        Def("season", (v, a) => ScriptVm.One(SeasonRules.Key(Clock?.Season ?? 0))); // 0.19: "spring" .. "winter"
         Def("enemies_on", (v, a) => ScriptVm.One(EnemyMode != EnemyMode.Off));
         Def("item_name", (v, a) => ScriptVm.One(EventRules.ItemName(ScriptKey(ScriptVm.StrArg(a, 0, "game.item_name")))));
         Def("buildings", (v, a) =>

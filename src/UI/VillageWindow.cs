@@ -561,7 +561,7 @@ public partial class VillageWindow : Control
 
     // ---------------------------------------------------------------- content
 
-    int Team => VillageRules.DefaultTeam;
+    int Team => VillageRules.LocalTeam;
 
     void Refresh()
     {

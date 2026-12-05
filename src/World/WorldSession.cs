@@ -47,6 +47,8 @@ public sealed class WorldSession
     public HeroStore Heroes { get; set; }
     /// <summary>0.17: event log, questions and buffs (the authority's store on a host, entities/worldevents.json; the mirror's on a client).</summary>
     public WorldEventStore WorldEvents { get; set; } = new();
+    /// <summary>0.19: player factions and diplomacy (the authority's store on a host, entities/teams.json; the mirror's on a client).</summary>
+    public TeamStore Teams { get; set; } = new();
     /// <summary>Hunger and thirst are on in this world (0.11 world setting; old worlds: on).</summary>
     public bool NeedsEnabled { get; set; } = true;
 

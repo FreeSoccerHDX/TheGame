@@ -234,7 +234,7 @@ public partial class FactionHud : Control
             return;
         }
         var a = FactionDatabase.Archetype(site.Archetype);
-        int team = VillageRules.DefaultTeam;
+        int team = VillageRules.LocalTeam; // 0.19: relation of the local player faction
         double rel = FactionRules.Relation(s, team);
         var stance = FactionRules.StanceOf(rel);
         _title.Text = site.Name;
@@ -290,7 +290,7 @@ public partial class FactionHud : Control
         if (site != null)
         {
             var a = FactionDatabase.Archetype(site.Archetype);
-            var stance = FactionRules.Stance(s, VillageRules.DefaultTeam);
+            var stance = FactionRules.Stance(s, VillageRules.LocalTeam);
             _promptText.Text = $"{site.Name} – {a?.Name} ({FactionRules.StanceText(stance)})";
             _promptPanel.Visible = !_window.Visible;
             _promptPanel.MouseFilter = MouseFilterEnum.Stop;

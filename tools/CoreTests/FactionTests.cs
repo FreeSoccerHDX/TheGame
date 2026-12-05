@@ -26,6 +26,77 @@ public static class FactionTests
         add("factions: visit and trade through the authority: reach, stock, room, hostile refusal, tribute, relation", VisitTrade);
         add("factions: a hostile faction raids with bandits near the town centre; they raid at once and go home later", Raid);
         add("factions: no buildings inside a settlement; factions.json round trip; snapshot; old saves get factions", SavesAndBuild);
+        add("factions 0.18: units path around settlement buildings; the preview check finds the settlement", Obstacles);
+        add("factions 0.18: raiders alive at saving are raiders again after loading", RaidersSaved);
+        add("events 0.18: world option Ereignisse (keys, labels, factors; old worlds = normal)", EventOption);
+    }
+
+    static void Obstacles()
+    {
+        var w = Setup("farmers");
+        var hall = w.Site.Hall.Footprint;
+        Assert.True(w.Site.Contains(hall.CenterX, hall.CenterZ), "hall in the settlement");
+        Assert.True(FactionWorld.BuildingAt(w.Site, 0, hall.CenterX, hall.CenterZ, 0.3), "the hall blocks");
+        Assert.True(Gen().Factions.Touching(new Footprint((int)hall.CenterX, (int)hall.CenterZ, 1, 1)) == w.Site, "a wall cell in the settlement is refused (preview)");
+        Assert.True(Gen().Factions.Touching(new Footprint((int)w.Site.X + 200, (int)w.Site.Z + 200, 2, 2)) == null, "far away it is free");
+        Assert.True(Gen().Factions.Touching(new Footprint((int)hall.CenterX, (int)hall.CenterZ, 1, 1), id => id == w.Site.Id) == null, "a given-up settlement is skipped");
+        // A worker ordered straight across the hall walks around it.
+        double z = hall.CenterZ + 0.3;
+        long id = w.A.SpawnWorker(Team, hall.X0 - 3, z);
+        w.A.Handle(Me, new UnitOrderCommand(new List<long> { id }, UnitOrder.Move, hall.X1 + 3, z));
+        double closest = double.MaxValue;
+        for (int i = 0; i < 120; i++)
+        {
+            Run(w, 0.5);
+            var u = w.A.Units.Get(id);
+            closest = Math.Min(closest, hall.DistanceTo(u.X, u.Z));
+        }
+        var end = w.A.Units.Get(id);
+        Assert.True(closest > 0.1, $"never inside the hall (closest {closest:0.00} m)");
+        Assert.True(Math.Abs(end.X - (hall.X1 + 3)) < 1.5 && Math.Abs(end.Z - z) < 1.5, $"arrived on the other side ({end.X:0.0}, {end.Z:0.0})");
+    }
+
+    static void RaidersSaved()
+    {
+        var w = Setup("raiders");
+        w.A.Handle(Me, new DebugFactionCommand(w.Site.Id, "raid"));
+        var ids = w.A.FactionRaiders.Select(u => u.Id).OrderBy(x => x).ToList();
+        Assert.True(ids.Count >= 2, $"raiders came ({ids.Count})");
+        Assert.Equal(ids.Count, w.A.FactionStates.Raiders.Count, "the store knows the raiders");
+        string dir = Path.Combine(Program.TempRoot, "factions_raiders");
+        w.A.FactionStates.Save(dir);
+        w.A.Units.Save(dir);
+        // A loaded world: the bandits are raiders again, not a bandit camp.
+        var store = new FactionStore();
+        store.Load(dir);
+        Assert.Equal(ids.Count, store.Raiders.Count, "raiders saved in factions.json");
+        var gen = Gen();
+        var a2 = new GameAuthority(new WorldChanges(Seed) { Now = w.Changes.Now + 5 }, new PileStore(), new NoNodes())
+        {
+            Sink = new Sink(), Events = new EventBus(), EnemyMode = EnemyMode.Normal, EnemySpawning = false, GroundAt = gen.Height,
+            Settlements = gen.Factions, FactionStates = store, FactionRaids = false,
+        };
+        a2.Units.Load(dir);
+        Assert.Equal(ids.Count, a2.RestoreRaiders(), "raiders restored");
+        Assert.True(a2.FactionRaiders.Select(u => u.Id).OrderBy(x => x).SequenceEqual(ids), "same units");
+        // A killed raider leaves the saved list.
+        w.A.ClearRaiders();
+        Assert.Equal(0, w.A.FactionStates.Raiders.Count, "gone raiders leave the list");
+        // 0.17 files without the list load with none.
+        File.WriteAllText(Path.Combine(dir, FactionStore.FileName), "{ \"version\": 1, \"factions\": [] }");
+        store.Load(dir);
+        Assert.True(store.FromFile && store.Raiders.Count == 0, "old factions.json: no raiders");
+    }
+
+    static void EventOption()
+    {
+        Assert.Equal("normal", EventIntensities.Key(null), "old worlds: normal");
+        Assert.Equal(1.0, EventIntensities.Value(null), "normal factor");
+        Assert.Equal(0.0, EventIntensities.Value("off"), "off");
+        Assert.True(EventIntensities.Value("rare") < 1 && EventIntensities.Value("often") > 1, "rare < normal < often");
+        Assert.Equal("Häufig", EventIntensities.Label("often"), "German label");
+        Assert.True(EventIntensities.All.Select(EventIntensities.Label).SequenceEqual(new[] { "Aus", "Selten", "Normal", "Häufig" }), "dialog order");
+        Assert.Equal("rare", EventIntensities.Key("Selten"), "German text parses");
     }
 
     sealed class NoNodes : INodeLookup

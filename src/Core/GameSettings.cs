@@ -44,6 +44,9 @@ public sealed class GameSettings
     public const string DefaultPath = "user://settings.json";
     /// <summary>Choices of the autosave option in minutes (0 = off).</summary>
     public static readonly int[] AutosaveChoices = { 0, 2, 5, 10, 15 };
+    /// <summary>0.19: choices of the world backup interval in minutes (0 = off) and of the number of backups kept.</summary>
+    public static readonly int[] BackupChoices = { 0, 10, 15, 30, 60 };
+    public static readonly int[] BackupsKeptChoices = { 3, 5, 10, 20 };
 
     public int Version { get; set; } = FormatVersion;
 
@@ -52,6 +55,8 @@ public sealed class GameSettings
     /// <summary>Nature bed (wind, birds) on the bus "Ambience".</summary>
     public float AmbienceVolume { get; set; } = DefaultAmbienceVolume;
     public float SfxVolume { get; set; } = DefaultSfxVolume;
+    /// <summary>0.19: interface sounds (clicks) on the bus "UI"; older files without it = 1.0.</summary>
+    public float UiVolume { get; set; } = 1f;
 
     public bool Fullscreen { get; set; }
 
@@ -96,6 +101,10 @@ public sealed class GameSettings
 
     /// <summary>Autosave interval in minutes (0 = off).</summary>
     public int AutosaveMinutes { get; set; } = 5;
+    /// <summary>0.19: minutes between automatic world backups (backups/*.zip in the world folder; 0 = off). A backup is also made when leaving a world.</summary>
+    public int BackupMinutes { get; set; } = 15;
+    /// <summary>0.19: automatic backups kept per world (older ones are removed).</summary>
+    public int BackupsKept { get; set; } = 5;
 
     /// <summary>Changed key bindings: action name → list of binding codes ("key:W", "mouse:1"; see InputSetup). Missing actions use the defaults; an empty list means unbound.</summary>
     public Dictionary<string, List<string>> KeyBindings { get; set; } = new();
@@ -277,6 +286,7 @@ public sealed class GameSettings
         AudioManager.SetBusVolume(AudioManager.BusMusic, MusicVolume);
         AudioManager.SetBusVolume(AudioManager.BusAmbience, AmbienceVolume);
         AudioManager.SetBusVolume(AudioManager.BusSfx, SfxVolume);
+        AudioManager.SetBusVolume(AudioManager.BusUi, UiVolume); // 0.19
         global::ModularSandbox.World.CanopyFade.Enabled = CanopyFade;
         PlayerCharacter.ShowWaypoints = ShowWaypoints;
         TerrainStreamer.SetDetailRange(DetailRange);
@@ -341,12 +351,15 @@ public sealed class GameSettings
         MusicVolume = Volume(MusicVolume, DefaultMusicVolume);
         AmbienceVolume = Volume(AmbienceVolume, DefaultAmbienceVolume);
         SfxVolume = Volume(SfxVolume, DefaultSfxVolume);
+        UiVolume = Volume(UiVolume, 1f); // 0.19
         DetailRange = Math.Clamp(DetailRange, 0, TerrainStreamer.DetailRangeNames.Length - 1);
         VSyncMode = Math.Clamp(VSyncMode, 0, VSyncNames.Length - 1);
         UiScale = Math.Clamp(UiScale, 0, UI.UiScale.ChoiceNames.Length - 1);
         FpsLimit = Math.Clamp(FpsLimit, MinFpsLimit, MaxFpsLimit);
         // Snap to the nearest menu choice (0 = off stays off).
         AutosaveMinutes = AutosaveMinutes <= 0 ? 0 : AutosaveChoices.Where(c => c > 0).OrderBy(c => Math.Abs(c - AutosaveMinutes)).First();
+        BackupMinutes = BackupMinutes <= 0 ? 0 : BackupChoices.Where(c => c > 0).OrderBy(c => Math.Abs(c - BackupMinutes)).First(); // 0.19
+        BackupsKept = BackupsKeptChoices.OrderBy(c => Math.Abs(c - BackupsKept)).First();
 
         var clean = new Dictionary<string, List<string>>();
         if (KeyBindings != null)

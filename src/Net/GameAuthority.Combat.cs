@@ -673,7 +673,7 @@ public sealed partial class GameAuthority
     void Acquire(Unit u, CombatState c, EnemyKindDef kind, double hx, double hz, double leash)
     {
         double night = Clock?.Night ?? 0;
-        double aggro = kind.AggroDay + (kind.AggroNight - kind.AggroDay) * night;
+        double aggro = (kind.AggroDay + (kind.AggroNight - kind.AggroDay) * night) * SightFactor(u.X, u.Z); // 0.19: fog shortens the sight
         double best = aggro;
         int bestNet = 0;
         Unit bestUnit = null;

@@ -253,6 +253,18 @@ public sealed class FactionState
     };
 }
 
+/// <summary>0.18: one living bandit of a faction raid (entities/factions.json "raiders"): unit id, faction, start of the raid (world seconds) and where it appeared.</summary>
+public sealed class FactionRaider
+{
+    public long Unit { get; set; }
+    public int Faction { get; set; }
+    public double Start { get; set; }
+    public double X { get; set; }
+    public double Z { get; set; }
+
+    public FactionRaider Clone() => (FactionRaider)MemberwiseClone();
+}
+
 /// <summary>The state of all factions of a world: the authority's (saved in entities/factions.json) or a client's mirror.</summary>
 public sealed class FactionStore
 {
@@ -301,10 +313,28 @@ public sealed class FactionStore
 
     public List<FactionState> ToData() => All.Select(f => f.Clone()).ToList();
 
+    List<FactionRaider> _raiders = new();
+    readonly object _raidersLock = new();
+
+    /// <summary>0.18: bandits of faction raids alive right now (authority; saved, so they stay raiders after loading).</summary>
+    public List<FactionRaider> Raiders
+    {
+        get { lock (_raidersLock) return _raiders.Select(r => r.Clone()).ToList(); }
+    }
+
+    /// <summary>0.18: replaces the list of living raiders (the authority, whenever it changes).</summary>
+    public void SetRaiders(IEnumerable<FactionRaider> raiders)
+    {
+        var list = (raiders ?? Enumerable.Empty<FactionRaider>()).Where(r => r != null).Select(r => r.Clone()).ToList();
+        lock (_raidersLock) _raiders = list;
+    }
+
     sealed class FileDto
     {
         public int Version { get; set; }
         public List<FactionState> Factions { get; set; } = new();
+        /// <summary>0.18 (optional; missing in 0.17 files = none).</summary>
+        public List<FactionRaider> Raiders { get; set; }
     }
 
     /// <summary>Loads entities/factions.json (missing file = no factions yet: worlds before 0.17 get them generated).</summary>
@@ -313,6 +343,7 @@ public sealed class FactionStore
         FromFile = false;
         LastError = null;
         _factions.Clear();
+        SetRaiders(null);
         if (string.IsNullOrEmpty(entitiesFolder)) return;
         string path = Path.Combine(entitiesFolder, FileName);
         if (!File.Exists(path)) return;
@@ -323,6 +354,7 @@ public sealed class FactionStore
             if (file.Version > FileVersion) throw new InvalidDataException($"version {file.Version} is newer than {FileVersion}");
             foreach (var s in file.Factions ?? new List<FactionState>())
                 if (s != null) _factions[s.Id] = s.Clone();
+            SetRaiders(file.Raiders); // 0.18
             FromFile = true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException)
@@ -341,7 +373,7 @@ public sealed class FactionStore
             if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
             Directory.CreateDirectory(entitiesFolder);
             string path = Path.Combine(entitiesFolder, FileName);
-            var file = new FileDto { Version = FileVersion, Factions = ToData() };
+            var file = new FileDto { Version = FileVersion, Factions = ToData(), Raiders = Raiders };
             string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
             GameJson.WriteAtomic(path, GameJson.Utf8(json), tmp =>
             {

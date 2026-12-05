@@ -164,6 +164,13 @@ public sealed partial class GameAuthority
     {
         if (!FoodCanWork(b)) return;
         if (FieldToolTrip(u, dt)) return; // 0.15: no rake: get or make one first (GameAuthority.ToolMaking.cs)
+        if (FieldWeatherStops(b)) // 0.19: no field work in a thunderstorm (GameAuthority.Seasons.cs)
+        {
+            var wj = FoodJobOf(u, b);
+            EndFieldCare(u, wj);
+            Rest(u, wj, b.GetFootprint());
+            return;
+        }
         var j = FoodJobOf(u, b);
         var s = b.Food ??= new FoodState();
         double now = Changes.Now;
@@ -239,7 +246,7 @@ public sealed partial class GameAuthority
                 if (b.Def == FoodRules.Gatherer)
                 {
                     bool standing = ResourceId.TryParse(j.Node, out var id) && !Changes.IsDepleted(id);
-                    load = standing ? FoodRules.ApplesPerTree : 0;
+                    load = standing ? SeasonRules.Apples(Season, FoodRules.ApplesPerTree) : 0; // 0.19: few in winter, more in autumn
                     s.Picked ??= new List<PickedTree>();
                     s.Picked.RemoveAll(p => now - p.At >= FoodRules.TreeRegrowSeconds || p.Node == j.Node);
                     s.Picked.Add(new PickedTree { Node = j.Node, At = now });

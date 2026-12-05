@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 14;
+    public const int ProtocolVersion = 15;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -145,6 +145,11 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(DebugEventCommand), "event-debug")]
 [JsonDerivedType(typeof(SetWorkerRulesCommand), "worker-rules")] // 0.17 worker intelligence
 [JsonDerivedType(typeof(DebugScriptCommand), "script-debug")] // 0.18 script mods
+[JsonDerivedType(typeof(ChatCommand), "chat")] // 0.19 chat and admin commands (GameAuthority.Admin.cs)
+[JsonDerivedType(typeof(DebugSeasonCommand), "season-debug")] // 0.19 seasons and weather level 2
+[JsonDerivedType(typeof(DiplomacyCommand), "diplomacy")] // 0.19 player factions and diplomacy
+[JsonDerivedType(typeof(TradeCommand), "team-trade")]
+[JsonDerivedType(typeof(HitBuildingCommand), "hit-building")]
 public abstract record GameCommand;
 
 /// <summary>One tool swing hit the node (sent at the strike moment of the animation).</summary>
@@ -346,6 +351,15 @@ public sealed record DebugEventCommand(string Id, string Op = "fire") : GameComm
 public sealed record SetWorkerRulesCommand(List<WorkerRule> Rules) : GameCommand;
 /// <summary>0.18 tests: "load" the scripts of Mod (GameAuthority.ScriptCatalogue, also switched-off mods), "unload" them, or queue "hook" Hook now (needs debug commands).</summary>
 public sealed record DebugScriptCommand(string Op, string Mod = null, string Hook = null) : GameCommand;
+/// <summary>0.19: a chat line; text starting with '/' is an admin command (checked by the authority, GameAuthority.Admin.cs).</summary>
+public sealed record ChatCommand(string Text) : GameCommand;
+/// <summary>
+/// 0.19 tests (needs debug commands, GameAuthority.Seasons.cs): Op "season" jumps to the first day of Season (0 spring .. 3
+/// winter; keeps the time of day), "weather" forces Weather (null = schedule), "hours" sets the world clock to Hours,
+/// "lightning" strikes a tree near the sender now, "gameplay" switches the weather's gameplay effects (Value 1 on, 0 off).
+/// The clock goes to everybody at once (TimeEvent).
+/// </summary>
+public sealed record DebugSeasonCommand(string Op, int Season = 0, WeatherKind? Weather = null, double Hours = 0, double Value = 0) : GameCommand;
 
 // ---------------------------------------------------------------- events (authority to clients)
 
@@ -400,7 +414,11 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(FactionStateEvent), "faction")] // 0.17 NPC factions
 [JsonDerivedType(typeof(FactionTravelEvent), "faction-travel")]
 [JsonDerivedType(typeof(WorldEventEvent), "world-event")] // 0.17 events
+[JsonDerivedType(typeof(LightningEvent), "lightning")] // 0.19 weather level 2
 [JsonDerivedType(typeof(WorkerRulesEvent), "worker-rules")] // 0.17 worker intelligence
+[JsonDerivedType(typeof(ChatEvent), "chat")] // 0.19 chat and admin replies
+[JsonDerivedType(typeof(AdminStateEvent), "admins")]
+[JsonDerivedType(typeof(TeamsEvent), "teams")] // 0.19 player factions and diplomacy
 public abstract record GameEvent;
 
 /// <summary>
@@ -523,6 +541,15 @@ public sealed record HeroAbilityEvent(int NetId, string Ability, double X, doubl
 /// <summary>0.17: intelligence level, rules and active rules of a team (after a change; the snapshot has them in VillageTeamData.Rules).</summary>
 public sealed record WorkerRulesEvent(int Team, WorkerRulesData Rules) : GameEvent;
 
+/// <summary>0.19 kinds of chat lines: a player's message, a reply to the sender, a refusal, a server message (/say, console), the message of the day.</summary>
+public enum ChatKind : byte { Player = 0, System = 1, Error = 2, Server = 3, Motd = 4 }
+
+/// <summary>0.19: a chat line (FromNetId 0 = the server); replies to commands go only to the sender.</summary>
+public sealed record ChatEvent(int FromNetId, string Name, string Text, ChatKind Kind = ChatKind.Player) : GameEvent;
+
+/// <summary>0.19: net ids of the connected players with admin rights (sent on every join, /op and /deop; the Tab list shows kick/ban to admins).</summary>
+public sealed record AdminStateEvent(List<int> Admins) : GameEvent;
+
 /// <summary>0.17 NPC factions (GameAuthority.Factions.cs): Visit = the hero arrived at settlement Faction (first contact of
 /// the team); Trade = one trade of offer Offer from the team's stockpile. The authority checks reach, stance, stock and room.</summary>
 public sealed record FactionCommand(int Faction, FactionAction Action, int Offer = -1) : GameCommand;
@@ -536,6 +563,19 @@ public sealed record FactionStateEvent(FactionState State) : GameEvent;
 public sealed record FactionTravelEvent(double X, double Z) : GameEvent;
 /// <summary>0.17, to everybody: an event happened or its question was answered (Entry; null = only the buffs changed), the active worker buffs (null = unchanged) and the event clock (times of entries and buffs).</summary>
 public sealed record WorldEventEvent(EventEntry Entry, List<EventBuff> Buffs, double Clock = 0) : GameEvent;
+/// <summary>0.19, to everybody: lightning struck at (X, Z) during a thunderstorm (flash and thunder; the hit tree comes as NodeChangedEvent).</summary>
+public sealed record LightningEvent(double X, double Z) : GameEvent;
+
+/// <summary>0.19 player factions (GameAuthority.Diplomacy.cs): Op "found" (Name), "invite" (Player = net id), "join" / "decline-invite"
+/// (Team), "leave", and towards Team: "alliance" (propose or accept), "peace", "war", "accept", "decline".</summary>
+public sealed record DiplomacyCommand(string Op, int Team = 0, int Player = 0, string Name = null) : GameCommand;
+/// <summary>0.19 trade between players of different teams: Op "offer" (To = net id, Give from the own stockpile, Want from
+/// the other's), "accept" / "decline" (receiver, Id), "cancel" (sender, Id). Accepting moves all goods or none.</summary>
+public sealed record TradeCommand(string Op, long Id = 0, int To = 0, List<ItemStack> Give = null, List<ItemStack> Want = null) : GameCommand;
+/// <summary>0.19 PvP: one hero blow on a building of another team (needs war and the server setting PvP).</summary>
+public sealed record HitBuildingCommand(long BuildingId) : GameCommand;
+/// <summary>0.19, to everybody: the player factions, stances, open proposals and trade offers changed.</summary>
+public sealed record TeamsEvent(TeamsData Data) : GameEvent;
 
 /// <summary>Shared world state a joining client needs (resource changes, piles, game time).</summary>
 public sealed class WorldSnapshot
@@ -573,6 +613,8 @@ public sealed class WorldSnapshot
     public List<FactionState> Factions { get; set; }
     /// <summary>0.17: event log and active event buffs; null from older servers.</summary>
     public WorldEventsData WorldEvents { get; set; }
+    /// <summary>0.19: player factions, stances, trade offers, PvP setting; null from older servers = everybody team 1.</summary>
+    public TeamsData Teams { get; set; }
 }
 
 // ---------------------------------------------------------------- seams
@@ -626,4 +668,4 @@ public interface IPlayerDirectory
 }
 
 /// <summary>"Beitreten" in the multiplayer dialog.</summary>
-public sealed record JoinRequest(string Address, int Port, string PlayerName);
+public sealed record JoinRequest(string Address, int Port, string PlayerName, string Password = null);

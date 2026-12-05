@@ -49,7 +49,7 @@ public partial class Main
     {
         if (def == null || _session?.Tech == null) return null;
         if (TechTestGating && def.Category != VillageRules.Category) return null;
-        return TechRules.BuildingLock(def, _session.Tech.Of(VillageRules.DefaultTeam));
+        return TechRules.BuildingLock(def, _session.Tech.Of(VillageRules.LocalTeam));
     }
 
     /// <summary>A game started (BindVillage): research window, build menu locks, age display follow the session.</summary>
@@ -65,7 +65,7 @@ public partial class Main
         if (_techWatched != null) _techWatched.Changed -= OnTechChanged;
         _techWatched = _session?.Tech;
         if (_techWatched != null) _techWatched.Changed += OnTechChanged;
-        var t = _session?.Tech?.Of(VillageRules.DefaultTeam);
+        var t = _session?.Tech?.Of(VillageRules.LocalTeam);
         _shownAge = TechRules.CurrentAge(t)?.Id;
         _shownResearched = new HashSet<string>(t?.Researched ?? new List<string>());
         UpdateAgeDisplay();
@@ -73,7 +73,7 @@ public partial class Main
 
     void UpdateAgeDisplay()
     {
-        var t = _session?.Tech?.Of(VillageRules.DefaultTeam);
+        var t = _session?.Tech?.Of(VillageRules.LocalTeam);
         var age = TechRules.CurrentAge(t);
         var next = TechRules.NextAge(t);
         _hud.Resources.SetAge(age?.Name ?? "", age == null ? null
@@ -82,7 +82,7 @@ public partial class Main
 
     void OnTechChanged(int team)
     {
-        if (team != VillageRules.DefaultTeam || _session?.Tech == null) return;
+        if (team != VillageRules.LocalTeam || _session?.Tech == null) return;
         var t = _session.Tech.Of(team);
         var age = TechRules.CurrentAge(t);
         if (age != null && age.Id != _shownAge)

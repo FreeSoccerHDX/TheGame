@@ -43,7 +43,7 @@ public sealed partial class GameAuthority
     // ---------------------------------------------------------------- contract (agent W)
 
     /// <summary>Team of a player (co-op: everybody is team 1 for now).</summary>
-    public int TeamOf(long playerNetId) => VillageRules.TeamOfPlayer(playerNetId);
+    public int TeamOf(long playerNetId) => TeamOfNet(playerNetId); // 0.19: player factions (GameAuthority.Diplomacy.cs)
 
     /// <summary>Puts items into the team's shared village stockpile; returns how many were accepted.</summary>
     public int VillageDeposit(int team, string item, int count)

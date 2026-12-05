@@ -71,6 +71,15 @@ public static class Sfx
     public const string WallBreak = "wall_break";
     public const string WorkerDeath = "worker_death"; // 0.14 death animations
     public const string PlayerDeath = "player_death";
+    /// <summary>0.19 ambience layers (tools/generate_audio_ambience.py; loops on "Ambience", AudioManager.Situation.cs).</summary>
+    public const string AmbBirds = "amb_birds";
+    public const string AmbCrickets = "amb_crickets";
+    public const string AmbWind = "amb_wind";
+    public const string AmbCave = "amb_cave";
+    /// <summary>0.19 building loops while the building works (positional, one emitter per type near the listener).</summary>
+    public const string LoopMill = "loop_mill";
+    public const string LoopSawmill = "loop_sawmill";
+    public const string LoopSteam = "loop_steam";
 
     internal static readonly string[] All =
     {
@@ -84,6 +93,7 @@ public static class Sfx
         CombatHit, CombatSwing, HeroHurt, WolfGrowl, WolfHowl, WolfDeath, BanditDeath, AlarmBell, // 0.14 combat
         ArrowShot, ArrowHit, WallHit, WallBreak, // 0.14 defence
         WorkerDeath, PlayerDeath, // 0.14 death animations
+        AmbBirds, AmbCrickets, AmbWind, AmbCave, LoopMill, LoopSawmill, LoopSteam, // 0.19 ambience layers, building loops
     };
 }
 
@@ -102,6 +112,8 @@ public static class Sfx
 public partial class AudioManager : Node
 {
     public const string BusMaster = "Master", BusMusic = "Music", BusAmbience = "Ambience", BusSfx = "SFX";
+    /// <summary>0.19: interface sounds (button clicks, inventory, "denied") on their own bus (slider "Oberfläche").</summary>
+    public const string BusUi = "UI";
 
     const string SfxFolder = "res://assets/audio/sfx/";
     const string MusicFile = "res://assets/audio/music/explore.wav";
@@ -129,10 +141,11 @@ public partial class AudioManager : Node
         [Sfx.RockCrumble] = (-2f, 2),
         [Sfx.Pickup] = (-8f, 3),
         [Sfx.Drop] = (-6f, 2),
-        [Sfx.Denied] = (-9f, 1),
-        [Sfx.UiClick] = (-12f, 2),
-        [Sfx.InventoryOpen] = (-7f, 1),
-        [Sfx.InventoryClose] = (-7f, 1),
+        // 0.19: interface sounds moved from "SFX" (default 30 %) to "UI" (default 100 %): 9 dB lower here, same loudness.
+        [Sfx.Denied] = (-18f, 1),
+        [Sfx.UiClick] = (-21f, 2),
+        [Sfx.InventoryOpen] = (-16f, 1),
+        [Sfx.InventoryClose] = (-16f, 1),
         [Sfx.BuildHit] = (-5f, 4), // 0.13
         [Sfx.BuildDone] = (-2f, 2),
         [Sfx.MineInside] = (-14f, 3), // 0.13: quiet, muffled
@@ -142,6 +155,9 @@ public partial class AudioManager : Node
         [Sfx.TendWater] = (-15f, 2), // 0.13 field care: quiet
         [Sfx.TendWeed] = (-15f, 2),
         [Sfx.TendLoosen] = (-15f, 2),
+        [Sfx.LoopMill] = (-6f, 1), // 0.19 building loops (base level of the bundled emitter)
+        [Sfx.LoopSawmill] = (-8f, 1),
+        [Sfx.LoopSteam] = (-7f, 1),
     };
 
     sealed class SoundSet
@@ -219,6 +235,7 @@ public partial class AudioManager : Node
         _music.Finished += () => { if (_musicWanted) _music.Play(); };
         _ambience.Finished += () => { if (_musicWanted) _ambience.Play(); };
 
+        BuildSituation(); // 0.19
         LoadSounds();
         ModLoader.Changed += LoadSounds; // 0.18: another mod set (world, join, tour) brings other asset-pack sounds
         HookTree(GetTree().Root);
@@ -238,6 +255,7 @@ public partial class AudioManager : Node
         _ambience.Stop();
         foreach (var v in _flat) v.Flat.Stop();
         foreach (var v in _spatial) v.Spatial.Stop();
+        StopSituation(); // 0.19
         if (live) OS.DelayMsec(ReleaseMsec);
     }
 
@@ -246,6 +264,7 @@ public partial class AudioManager : Node
         using var prof = ModularSandbox.Game.Profiler.Scope("audio"); // 0.15 profiler
         UpdateFade((float)delta);
         FollowCamera();
+        UpdateSituation((float)delta); // 0.19 music state, ambience layers, building loops (AudioManager.Situation.cs)
     }
 
     // ---------------------------------------------------------------- sound effects
@@ -264,6 +283,7 @@ public partial class AudioManager : Node
         _lastStartMsec = Time.GetTicksMsec();
         if (position is { } at)
         {
+            if (Culled(at)) return; // 0.19: concept 15.4, far sounds are not played at all
             var v = TakeVoice(_spatial, id, set.Max);
             var p = v.Spatial;
             p.Stream = stream;
@@ -278,6 +298,7 @@ public partial class AudioManager : Node
         {
             var v = TakeVoice(_flat, id, set.Max);
             var p = v.Flat;
+            p.Bus = BusOf(id); // 0.19: interface sounds on "UI"
             p.Stream = stream;
             p.VolumeDb = set.Db + volumeDb;
             p.PitchScale = pitch;
@@ -406,6 +427,7 @@ public partial class AudioManager : Node
         {
             _music.Stop();
             _ambience.Stop();
+            StopSituation(); // 0.19
         }
     }
 
@@ -413,13 +435,14 @@ public partial class AudioManager : Node
     {
         float gain = _fade * _fade; // gentle start of the fade-in
         float db = gain > 1e-4f ? Mathf.LinearToDb(gain) : -80f;
-        _music.VolumeDb = MusicDb + db;
-        _ambience.VolumeDb = AmbienceDb + db;
+        _music.VolumeDb = MusicDb + db + MoodDb(0); // 0.19: crossfade of the music states
+        _ambience.VolumeDb = AmbienceDb + db + BedDb();
+        ApplySituationLevels(db);
     }
 
     // ---------------------------------------------------------------- buses
 
-    /// <summary>Linear volume 0..1 of a bus ("Master", "Music", "Ambience", "SFX"); 0 mutes it.</summary>
+    /// <summary>Linear volume 0..1 of a bus ("Master", "Music", "Ambience", "SFX", "UI"); 0 mutes it.</summary>
     public static void SetBusVolume(string bus, float linear)
     {
         EnsureBuses();
@@ -449,6 +472,7 @@ public partial class AudioManager : Node
         EnsureBus(BusMusic, false);
         EnsureBus(BusAmbience, false);
         EnsureBus(BusSfx, true);
+        EnsureBus(BusUi, false); // 0.19
     }
 
     static void EnsureBus(string name, bool limiter)
@@ -512,6 +536,7 @@ public partial class AudioManager : Node
             var mix = Mix.TryGetValue(id, out var m) ? m : (Db: 0f, Max: 3);
             _sounds[id] = new SoundSet { Streams = list.ToArray(), Db = mix.Db, Max = mix.Max };
         }
+        RefreshSituationStreams(); // 0.19: loops pick up another asset pack's sounds
     }
 
     /// <summary>Import options for AudioStreamWav.LoadFromFile: plain 16-bit PCM, untouched, loop points from the file.</summary>

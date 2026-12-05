@@ -242,7 +242,7 @@ public partial class EventPanel : Control
         if (key != _builtKey)
         {
             _builtKey = key;
-            var season = EventRules.SeasonName(EventRules.SeasonOf(e.Day, EventDatabase.Data.SeasonDays));
+            var season = SeasonRules.Name(SeasonRules.SeasonOf(e.Day, _session.Clock?.SeasonDays ?? SeasonRules.DefaultSeasonDays)); // 0.19: the world's calendar
             _tag.Text = $"EREIGNIS · TAG {e.Day} · {season.ToUpperInvariant()}";
             _title.Text = e.Title ?? "";
             _text.Text = e.Text ?? "";

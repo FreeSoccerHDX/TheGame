@@ -23,7 +23,7 @@ public partial class PlayerCharacter
         double now = Godot.Time.GetTicksMsec() / 1000.0;
         if (now - _heroStatsAge < HeroStatsInterval && now >= _heroStatsAge) return;
         _heroStatsAge = now;
-        var tech = _session?.Tech?.Of(VillageRules.DefaultTeam);
+        var tech = _session?.Tech?.Of(VillageRules.LocalTeam);
         var runes = _session?.Runes?.Slots;
         var extra = SkillRules.Sources(_session?.Progress); // 0.16: skills and equipment (HeroSkills.cs)
         _heroMove = Clamp(HeroStats.Factor(HeroStats.MoveSpeed, tech, runes, extra));

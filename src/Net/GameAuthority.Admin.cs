@@ -1,0 +1,262 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ModularSandbox.Game;
+
+namespace ModularSandbox.Net;
+
+/// <summary>
+/// 0.19: what the admin commands need from the owner of the world (Main: host, dedicated server or
+/// single player). Kicking, saving and backups happen outside the Godot-free rules.
+/// </summary>
+public interface IServerControl
+{
+    /// <summary>A dedicated server (the only place where /restore is allowed).</summary>
+    bool IsDedicated { get; }
+    /// <summary>Connected players (on a host including the host's own player, NetId 1).</summary>
+    IReadOnlyList<PlayerInfo> Players { get; }
+    /// <summary>Disconnects a guest with the German text; false if there is no such guest.</summary>
+    bool Kick(int netId, string text);
+    /// <summary>Saves the world now; returns the German result.</summary>
+    string Save();
+    /// <summary>Creates a manual backup; returns the German result.</summary>
+    string Backup();
+    /// <summary>Restores a backup (dedicated server: save, back up, restore, restart); returns the German result.</summary>
+    string Restore(string which);
+    /// <summary>One line about the server (players, paused, time, backups).</summary>
+    string Status();
+}
+
+// 0.19 (roadmap stage 48): chat and admin commands. Every command is checked here, on the authority:
+// admins are the host's own player, the server console and the PlayerIds in server.json (ServerAdmin);
+// everybody else gets a German refusal. Replies go only to the sender; /say and plain chat go to all.
+public sealed partial class GameAuthority
+{
+    /// <summary>"Net id" of the dedicated server's console (stdin): always an admin, never a player.</summary>
+    public const int ConsoleNetId = 0;
+
+    /// <summary>Roles and bans (null = no server config: only the host/single player is admin).</summary>
+    public ServerAdmin Admin { get; set; }
+    /// <summary>Kick, save, backup, restore of the owner of the world (null = none of these).</summary>
+    public IServerControl Control { get; set; }
+    /// <summary>Name of the local player in single player and on a host (chat lines of NetId 1).</summary>
+    public string HostName { get; set; } = "Host";
+    /// <summary>Every chat line and every command with its result ("[chat] …", "[admin] …"; the owner prints them).</summary>
+    public event Action<string> AdminLog;
+
+    /// <summary>ChatCommand of a player; false = not a chat command.</summary>
+    bool HandleAdmin(int netId, GameCommand command)
+    {
+        if (command is not ChatCommand c) return false;
+        Chat(netId, c.Text);
+        return true;
+    }
+
+    /// <summary>True for the console, the host's own player (single player, host) and PlayerIds listed as admins.</summary>
+    public bool IsAdmin(int netId)
+    {
+        if (netId == ConsoleNetId) return true;
+        if (netId == NetConst.HostNetId && _players.ContainsKey(NetConst.HostNetId) && Control?.IsDedicated != true) return true;
+        return Admin != null && _buildOwnerIds.TryGetValue(netId, out var id) && Admin.IsAdminId(id);
+    }
+
+    /// <summary>A line typed at the dedicated server's console (stdin): runs as admin, returns the reply.</summary>
+    public string RunConsole(string line)
+    {
+        line = (line ?? "").Trim();
+        if (line.Length == 0) return "";
+        if (!line.StartsWith("/")) line = "/" + line; // the console may leave the slash out
+        return Chat(ConsoleNetId, line);
+    }
+
+    /// <summary>After a join: the message of the day to the new player and the admin list to everybody.</summary>
+    public void WelcomeAdmin(int netId)
+    {
+        if (Admin?.Config.Motd is { Length: > 0 } motd) Sink?.Send(netId, new ChatEvent(ConsoleNetId, "Server", motd, ChatKind.Motd));
+        if (IsAdmin(netId)) Sink?.Send(netId, new ChatEvent(ConsoleNetId, "Server", "Du hast Adminrechte. „/hilfe“ zeigt die Befehle.", ChatKind.System));
+        BroadcastAdmins();
+    }
+
+    /// <summary>Sends the net ids of the connected admins to everybody (AdminStateEvent).</summary>
+    public void BroadcastAdmins()
+    {
+        var admins = _players.Keys.Where(IsAdmin).OrderBy(n => n).ToList();
+        Sink?.Broadcast(new AdminStateEvent(admins));
+    }
+
+    string NameOfNet(int netId)
+    {
+        if (netId == ConsoleNetId) return "Server";
+        var info = Control?.Players?.FirstOrDefault(p => p.NetId == netId);
+        if (info != null) return info.Name;
+        return netId == NetConst.HostNetId ? HostName : $"Spieler {netId}";
+    }
+
+    /// <summary>Plain chat (to all) or a command; returns the reply text to the sender ("" for plain chat).</summary>
+    string Chat(int netId, string text)
+    {
+        text = (text ?? "").Replace('\n', ' ').Replace('\r', ' ').Trim();
+        if (text.Length == 0) return "";
+        if (text.Length > AdminCommands.MaxChatLength) text = text[..AdminCommands.MaxChatLength];
+        string name = NameOfNet(netId);
+        if (!text.StartsWith("/"))
+        {
+            AdminLog?.Invoke($"[chat] {name}: {text}");
+            Sink?.Broadcast(new ChatEvent(netId, name, text, netId == ConsoleNetId ? ChatKind.Server : ChatKind.Player));
+            return "";
+        }
+        string cmd = AdminCommands.NameOf(text);
+        bool admin = IsAdmin(netId);
+        string refusal = AdminCommands.Check(cmd, admin);
+        if (refusal != null)
+        {
+            AdminLog?.Invoke($"[admin] refused '{text}' from {name} (#{netId}, admin={admin}): {refusal}");
+            Reply(netId, refusal, error: true);
+            return refusal;
+        }
+        string reply;
+        bool error = false;
+        try
+        {
+            (reply, error) = RunCommand(netId, name, cmd, AdminCommands.Tokenize(text));
+        }
+        catch (Exception e)
+        {
+            (reply, error) = ($"Der Befehl ist fehlgeschlagen: {e.Message}", true);
+        }
+        AdminLog?.Invoke($"[admin] {name} (#{netId}): {text} -> {(error ? "error: " : "")}{reply}");
+        if (Admin != null)
+        {
+            foreach (var problem in Admin.Errors) AdminLog?.Invoke($"[admin] file problem: {problem}");
+            Admin.Errors.Clear();
+        }
+        Reply(netId, reply, error);
+        return reply;
+    }
+
+    void Reply(int netId, string text, bool error)
+    {
+        if (netId == ConsoleNetId || string.IsNullOrEmpty(text)) return; // the console prints the returned text
+        Sink?.Send(netId, new ChatEvent(ConsoleNetId, "Server", text, error ? ChatKind.Error : ChatKind.System));
+    }
+
+    void ServerSay(string text)
+    {
+        AdminLog?.Invoke($"[chat] Server: {text}");
+        Sink?.Broadcast(new ChatEvent(ConsoleNetId, "Server", text, ChatKind.Server));
+    }
+
+    (string Reply, bool Error) RunCommand(int netId, string name, string cmd, List<string> t)
+    {
+        var players = Control?.Players ?? (_players.ContainsKey(NetConst.HostNetId)
+            ? new List<PlayerInfo> { new(NetConst.HostNetId, _buildOwnerIds.GetValueOrDefault(NetConst.HostNetId, ""), HostName, 0) }
+            : new List<PlayerInfo>());
+        switch (cmd)
+        {
+            case "help":
+                return (AdminCommands.HelpText(IsAdmin(netId)), false);
+            case "players":
+            {
+                if (players.Count == 0) return ("Keine Spieler verbunden.", false);
+                var parts = players.Select(p => $"{p.Name} #{p.NetId}" + (IsAdmin(p.NetId) ? " (Admin)" : "")
+                    + (IsAdmin(netId) && !string.IsNullOrEmpty(p.PlayerId) ? $" [{p.PlayerId}]" : ""));
+                return ($"{players.Count} Spieler: " + string.Join(", ", parts), false);
+            }
+            case "kick":
+            case "ban":
+            {
+                bool ban = cmd == "ban";
+                string spec = t.Count > 1 ? t[1] : "";
+                string reason = AdminCommands.Rest(t, 2);
+                var (target, problem) = AdminCommands.FindPlayer(players, spec);
+                if (target == null && ban && NetRules.IsValidPlayerId(spec) && !spec.StartsWith("#") && Admin != null)
+                {
+                    // Offline ban by PlayerId.
+                    Admin.Ban(new BanEntry(spec, "", reason, name, DateTime.UtcNow));
+                    return ($"Spieler-Id {spec} ist jetzt gesperrt.", false);
+                }
+                if (target == null) return (problem, true);
+                if (target.NetId == netId) return ("Du kannst dich nicht selbst hinauswerfen.", true);
+                if (target.NetId == NetConst.HostNetId && Control?.IsDedicated != true) return ("Den Host kann man nicht hinauswerfen.", true);
+                if (Control == null) return ("Hinauswerfen geht nur im Mehrspieler.", true);
+                if (ban)
+                {
+                    if (Admin == null) return ("Sperren braucht eine Server-Konfiguration.", true);
+                    Admin.Ban(new BanEntry(target.PlayerId, target.Name, reason, name, DateTime.UtcNow));
+                }
+                bool kicked = Control.Kick(target.NetId, ban ? AdminText.BannedNow(reason) : AdminText.Kicked(reason));
+                string what = ban ? "gesperrt" : "vom Server geworfen";
+                ServerSay($"{target.Name} wurde {what}{(reason.Length > 0 ? $" ({reason})" : "")}.");
+                return (kicked ? $"{target.Name} wurde {what}." : $"{target.Name} ist {(ban ? "gesperrt, aber " : "")}nicht mehr verbunden.", false);
+            }
+            case "unban":
+            {
+                if (Admin == null) return ("Keine Server-Konfiguration.", true);
+                string spec = AdminCommands.Rest(t, 1);
+                var ban = Admin.Bans.Match(spec);
+                if (ban == null) return ($"„{spec}“ ist nicht gesperrt.", true);
+                Admin.Unban(ban.PlayerId);
+                return ($"Sperre von {(ban.Name.Length > 0 ? ban.Name : ban.PlayerId)} aufgehoben.", false);
+            }
+            case "op":
+            case "deop":
+            {
+                if (Admin == null) return ("Adminrechte stehen in server.json – hier gibt es keine.", true);
+                string spec = AdminCommands.Rest(t, 1);
+                var (target, problem) = AdminCommands.FindPlayer(players, spec);
+                string id = target?.PlayerId ?? (NetRules.IsValidPlayerId(spec) ? spec : null);
+                if (id == null || id.Length == 0) return (problem, true);
+                string who = target?.Name ?? id;
+                if (cmd == "op")
+                {
+                    if (!Admin.Op(id)) return ($"{who} ist schon Admin.", true);
+                    if (target != null) Sink?.Send(target.NetId, new ChatEvent(ConsoleNetId, "Server", "Du hast jetzt Adminrechte.", ChatKind.System));
+                }
+                else
+                {
+                    if (target != null && target.NetId == netId) return ("Du kannst dir die Rechte nicht selbst nehmen.", true);
+                    if (!Admin.Deop(id)) return ($"{who} ist kein Admin (aus server.json).", true);
+                    if (target != null) Sink?.Send(target.NetId, new ChatEvent(ConsoleNetId, "Server", "Deine Adminrechte wurden entfernt.", ChatKind.System));
+                }
+                BroadcastAdmins();
+                return (cmd == "op" ? $"{who} ist jetzt Admin." : $"{who} ist kein Admin mehr.", false);
+            }
+            case "save":
+                return Control == null ? ("Speichern ist hier nicht möglich.", true) : (Control.Save(), false);
+            case "backup":
+                return Control == null ? ("Sicherungen sind hier nicht möglich.", true) : (Control.Backup(), false);
+            case "restore":
+                if (Control?.IsDedicated != true) return ("Wiederherstellen geht nur auf einem dedizierten Server. Im Spiel: Hauptmenü → Einzelspieler → Welt → Sicherungen.", true);
+                return (Control.Restore(AdminCommands.Rest(t, 1)), false);
+            case "status":
+                return (Control?.Status() ?? $"{_players.Count} Spieler · {Clock.Text}", false);
+            case "time":
+            {
+                double? h = t.Count > 1 ? WorldClock.ParseClock(t[1]) : null;
+                if (h == null) return ("Uhrzeit als HH:MM angeben, z. B. /time 08:00.", true);
+                Clock.SetHourOfDay(h.Value);
+                BroadcastClock();
+                return ($"Uhrzeit: {Clock.Text}.", false);
+            }
+            case "weather":
+            {
+                string arg = t.Count > 1 ? t[1] : "";
+                if (arg.Equals("auto", StringComparison.OrdinalIgnoreCase) || arg.Equals("normal", StringComparison.OrdinalIgnoreCase))
+                    Clock.WeatherOverride = null;
+                else if (WeatherSchedule.Parse(arg) is { } w) Clock.WeatherOverride = w;
+                else return ("Wetter: klar, bewölkt, nebel, regen, gewitter, schnee oder auto.", true);
+                BroadcastClock();
+                return ($"Wetter: {WeatherSchedule.Name(Clock.Weather.To)}{(Clock.WeatherOverride == null ? " (wechselt wieder von selbst)" : "")}.", false);
+            }
+            case "say":
+            {
+                string msg = AdminCommands.Rest(t, 1);
+                if (msg.Length == 0) return ("Was soll gesagt werden? /say <Text>", true);
+                ServerSay(netId == ConsoleNetId ? msg : $"{msg} ({name})");
+                return ("", false);
+            }
+            default:
+                return (AdminText.Unknown, true);
+        }
+    }
+}

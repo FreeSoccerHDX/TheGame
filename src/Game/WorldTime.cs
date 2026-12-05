@@ -18,10 +18,12 @@ public enum WeatherKind : byte
     Fog = 2,
     Rain = 3,
     Storm = 4,
+    /// <summary>0.19: snowfall (winter, cold zones).</summary>
+    Snow = 5,
 }
 
 /// <summary>How strongly each optical effect is active (0..1); blended between two states during a transition.</summary>
-public readonly record struct WeatherMix(float Clouds, float Fog, float Rain, float Storm)
+public readonly record struct WeatherMix(float Clouds, float Fog, float Rain, float Storm, float Snow = 0f)
 {
     public static WeatherMix Of(WeatherKind kind) => kind switch
     {
@@ -29,6 +31,7 @@ public readonly record struct WeatherMix(float Clouds, float Fog, float Rain, fl
         WeatherKind.Fog => new WeatherMix(0.45f, 1f, 0f, 0f),
         WeatherKind.Rain => new WeatherMix(0.85f, 0.3f, 0.75f, 0f),
         WeatherKind.Storm => new WeatherMix(1f, 0.38f, 1f, 1f),
+        WeatherKind.Snow => new WeatherMix(0.8f, 0.4f, 0f, 0f, 1f),
         _ => new WeatherMix(0f, 0f, 0f, 0f),
     };
 
@@ -36,7 +39,8 @@ public readonly record struct WeatherMix(float Clouds, float Fog, float Rain, fl
         a.Clouds + (b.Clouds - a.Clouds) * t,
         a.Fog + (b.Fog - a.Fog) * t,
         a.Rain + (b.Rain - a.Rain) * t,
-        a.Storm + (b.Storm - a.Storm) * t);
+        a.Storm + (b.Storm - a.Storm) * t,
+        a.Snow + (b.Snow - a.Snow) * t);
 }
 
 /// <summary>Weather at one moment: blending from <see cref="From"/> to <see cref="To"/> (Blend 0..1, smoothed).</summary>
@@ -61,14 +65,33 @@ public static class WeatherSchedule
     public const double TransitionSeconds = 45.0;
 
     /// <summary>The state of slot <paramref name="slot"/> (weights: clear 42, cloudy 26, fog 10, rain 16, storm 6; fog only in the morning).</summary>
-    public static WeatherKind StateOf(int seed, long slot)
+    public static WeatherKind StateOf(int seed, long slot) => StateOf(seed, slot, SeasonRules.Spring, WeatherZone.Temperate);
+
+    // 0.19: upper bounds of clear, cloudy, fog, rain per season (rest: storm). Spring = the plan of stage 29.
+    static readonly int[][] SeasonWeights =
+    {
+        new[] { 42, 68, 78, 94 }, // spring
+        new[] { 52, 72, 76, 88 }, // summer: sunny, more thunderstorms
+        new[] { 30, 58, 76, 95 }, // autumn: clouds, fog, rain
+        new[] { 32, 60, 74, 96 }, // winter: rain falls as snow
+    };
+
+    /// <summary>
+    /// 0.19: the state of a slot in a season and climate zone. Same roll as stage 29 (spring in a temperate zone
+    /// gives exactly the old plan); the season moves the weights, winter turns rain and storms into snow, and the
+    /// zone changes the result: cold = snow (except summer), dry = rain mostly stays clouds and no fog, wet = more rain.
+    /// </summary>
+    public static WeatherKind StateOf(int seed, long slot, int season, WeatherZone zone)
     {
         ulong h = Mix64(unchecked((ulong)(uint)seed * 0x9E3779B97F4A7C15UL ^ (ulong)slot * 0xD1B54A32D192ED03UL ^ 0x5A17EA7EUL));
         int roll = (int)(h % 100UL);
-        var kind = roll < 42 ? WeatherKind.Clear
-            : roll < 68 ? WeatherKind.Cloudy
-            : roll < 78 ? WeatherKind.Fog
-            : roll < 94 ? WeatherKind.Rain
+        int roll2 = (int)((h >> 40) % 100UL);
+        season = ((season % 4) + 4) % 4;
+        var w = SeasonWeights[season];
+        var kind = roll < w[0] ? WeatherKind.Clear
+            : roll < w[1] ? WeatherKind.Cloudy
+            : roll < w[2] ? WeatherKind.Fog
+            : roll < w[3] ? WeatherKind.Rain
             : WeatherKind.Storm;
         if (kind == WeatherKind.Fog)
         {
@@ -76,7 +99,56 @@ public static class WeatherSchedule
             double startHour = WorldClock.Mod24(slot * SlotHours);
             if (startHour < 3.0 || startHour >= 10.0) kind = WeatherKind.Cloudy;
         }
+        bool snowy = season == SeasonRules.Winter || (zone == WeatherZone.Cold && season != SeasonRules.Summer);
+        if (snowy && kind is WeatherKind.Rain or WeatherKind.Storm) kind = WeatherKind.Snow;
+        switch (zone)
+        {
+            case WeatherZone.Dry:
+                if (kind is WeatherKind.Rain or WeatherKind.Snow && roll2 < 70) kind = WeatherKind.Cloudy;
+                else if (kind == WeatherKind.Fog) kind = WeatherKind.Clear;
+                break;
+            case WeatherZone.Wet:
+                if (kind == WeatherKind.Cloudy && roll2 < 40) kind = snowy ? WeatherKind.Snow : WeatherKind.Rain;
+                break;
+        }
         return kind;
+    }
+
+    /// <summary>0.19: state of a slot with its season from the calendar.</summary>
+    public static WeatherKind StateAt(int seed, long slot, int seasonDays, WeatherZone zone) =>
+        StateOf(seed, slot, SeasonRules.SeasonAt(slot * SlotHours, seasonDays), zone);
+
+    /// <summary>0.19: weather at <paramref name="totalHours"/> in a zone, with the seasons of <paramref name="seasonDays"/>.</summary>
+    public static WeatherSample Sample(int seed, double totalHours, double transitionHours, int seasonDays, WeatherZone zone)
+    {
+        long slot = SlotAt(totalHours);
+        var to = StateAt(seed, slot, seasonDays, zone);
+        var from = StateAt(seed, slot - 1, seasonDays, zone);
+        return Blend(from, to, totalHours - slot * SlotHours, transitionHours);
+    }
+
+    /// <summary>
+    /// 0.19 forecast: the weather of the daytime (06:00–18:00) of world day <paramref name="day"/>: a thunderstorm,
+    /// snow or rain in any of its slots wins, then fog, then clouds (two slots or more), else clear.
+    /// </summary>
+    public static WeatherKind Forecast(int seed, int day, int seasonDays, WeatherZone zone)
+    {
+        long first = SlotAt((Math.Max(1, day) - 1) * 24.0 + 6.0);
+        int cloudy = 0;
+        bool storm = false, snow = false, rain = false, fog = false;
+        for (long s = first; s < first + 4; s++)
+        {
+            switch (StateAt(seed, s, seasonDays, zone))
+            {
+                case WeatherKind.Storm: storm = true; break;
+                case WeatherKind.Snow: snow = true; break;
+                case WeatherKind.Rain: rain = true; break;
+                case WeatherKind.Fog: fog = true; break;
+                case WeatherKind.Cloudy: cloudy++; break;
+            }
+        }
+        return storm ? WeatherKind.Storm : snow ? WeatherKind.Snow : rain ? WeatherKind.Rain : fog ? WeatherKind.Fog
+            : cloudy >= 2 ? WeatherKind.Cloudy : WeatherKind.Clear;
     }
 
     public static long SlotAt(double totalHours) => (long)Math.Floor(totalHours / SlotHours);
@@ -87,8 +159,12 @@ public static class WeatherSchedule
         long slot = SlotAt(totalHours);
         var to = StateOf(seed, slot);
         var from = StateOf(seed, slot - 1);
+        return Blend(from, to, totalHours - slot * SlotHours, transitionHours);
+    }
+
+    static WeatherSample Blend(WeatherKind from, WeatherKind to, double into, double transitionHours)
+    {
         if (from == to) return new WeatherSample(to, to, 1f);
-        double into = totalHours - slot * SlotHours;
         double tr = Math.Clamp(transitionHours, 1e-6, SlotHours * 0.5);
         float t = (float)Math.Clamp(into / tr, 0.0, 1.0);
         t = t * t * (3f - 2f * t); // smoothstep
@@ -102,9 +178,10 @@ public static class WeatherSchedule
         return z ^ (z >> 31);
     }
 
-    /// <summary>German name ("Klar", "Bewölkt", "Nebel", "Regen", "Gewitter").</summary>
+    /// <summary>German name ("Klar", "Bewölkt", "Nebel", "Regen", "Gewitter", "Schnee").</summary>
     public static string Name(WeatherKind kind) => kind switch
     {
+        WeatherKind.Snow => "Schnee",
         WeatherKind.Cloudy => "Bewölkt",
         WeatherKind.Fog => "Nebel",
         WeatherKind.Rain => "Regen",
@@ -122,6 +199,7 @@ public static class WeatherSchedule
             case "fog": case "nebel": return WeatherKind.Fog;
             case "rain": case "regen": return WeatherKind.Rain;
             case "storm": case "gewitter": return WeatherKind.Storm;
+            case "snow": case "schnee": return WeatherKind.Snow;
             default: return null;
         }
     }
@@ -133,7 +211,11 @@ public static class WeatherSchedule
 /// <param name="Frozen">Time stands still (tests, menu demo).</param>
 /// <param name="Override">Forced weather (debug/tests); null = schedule.</param>
 /// <param name="Weather">The authority's current target weather (for checks; clients compute the same from the schedule).</param>
-public sealed record WorldClockSync(double Hours, double DayMinutes, bool Frozen, WeatherKind? Override, WeatherKind Weather);
+/// <param name="SeasonDays">0.19: world days of one season (the world's calendar; 0 = default).</param>
+/// <param name="Season">0.19: the authority's season index (for checks; clients compute the same from the clock).</param>
+/// <param name="Forecast">0.19: the authority's forecast for tomorrow in the temperate zone (for checks).</param>
+public sealed record WorldClockSync(double Hours, double DayMinutes, bool Frozen, WeatherKind? Override, WeatherKind Weather,
+    int SeasonDays = SeasonRules.DefaultSeasonDays, int Season = 0, WeatherKind Forecast = WeatherKind.Clear);
 
 /// <summary>
 /// In-game time of a world: total hours since day 1 00:00 (a new world starts at 08:00 of day 1),
@@ -169,6 +251,16 @@ public sealed class WorldClock
     /// <summary>Forced weather; null = deterministic schedule.</summary>
     public WeatherKind? WeatherOverride { get; set; }
 
+    int _seasonDays = SeasonRules.DefaultSeasonDays;
+    /// <summary>0.19: world days of one season (world_config.json "seasonDays"; synced to clients).</summary>
+    public int SeasonDays
+    {
+        get => _seasonDays;
+        set => _seasonDays = value <= 0 ? SeasonRules.DefaultSeasonDays : SeasonRules.ClampDays(value);
+    }
+    /// <summary>0.19: climate zones of the world (regional weather); null = everywhere temperate.</summary>
+    public WeatherZoneMap Zones { get; set; }
+
     public WorldClock() { }
 
     public WorldClock(int seed, double totalHours = StartHour, double dayMinutes = DefaultDayMinutes)
@@ -202,10 +294,38 @@ public sealed class WorldClock
     /// <summary>In-game hours a weather change takes.</summary>
     public double TransitionHours => WeatherSchedule.TransitionSeconds * HoursPerSecond;
 
-    /// <summary>Weather now (override or schedule).</summary>
-    public WeatherSample Weather => WeatherOverride is { } w
+    /// <summary>Weather now (override or schedule) in the temperate "home" climate (HUD default, events, checks).</summary>
+    public WeatherSample Weather => WeatherIn(WeatherZone.Temperate);
+
+    /// <summary>0.19: weather now in a climate zone (override or seasonal schedule).</summary>
+    public WeatherSample WeatherIn(WeatherZone zone) => WeatherOverride is { } w
         ? new WeatherSample(w, w, 1f)
-        : WeatherSchedule.Sample(Seed, _hours, TransitionHours);
+        : WeatherSchedule.Sample(Seed, _hours, TransitionHours, _seasonDays, zone);
+
+    /// <summary>0.19: climate zone of a place (temperate without a zone map).</summary>
+    public WeatherZone ZoneAt(double x, double z) => Zones?.At(x, z) ?? WeatherZone.Temperate;
+    /// <summary>0.19: weather now at a place (regional weather).</summary>
+    public WeatherSample WeatherAt(double x, double z) => WeatherIn(ZoneAt(x, z));
+    /// <summary>0.19: forecast for tomorrow in a zone (the schedule; a forced weather is not foreseen).</summary>
+    public WeatherKind ForecastIn(WeatherZone zone) => WeatherSchedule.Forecast(Seed, Day + 1, _seasonDays, zone);
+    public WeatherKind Forecast => ForecastIn(WeatherZone.Temperate);
+
+    /// <summary>0.19: season index now (0 spring .. 3 winter).</summary>
+    public int Season => SeasonRules.SeasonOf(Day, _seasonDays);
+    /// <summary>0.19: hours of daylight today (9 in winter .. 15 in summer).</summary>
+    public double DaylightHours => SeasonRules.DaylightHours(_hours, _seasonDays);
+    /// <summary>0.19: sun time of the clock time (sunrise = 06:00, sunset = 18:00 whatever the day length).</summary>
+    public double SolarHour => SeasonRules.SolarHour(HourOfDay, DaylightHours);
+    /// <summary>0.19: snow on the ground 0..1 (season; falling snow in the temperate zone adds).</summary>
+    public double SnowCover => SeasonRules.SnowCover(_hours, _seasonDays, Weather.Current == WeatherKind.Snow);
+
+    /// <summary>0.19 debug/tests: jumps to the first day of a season (the next one at or after today), keeping the time of day.</summary>
+    public void JumpToSeason(int season)
+    {
+        if (Season == ((season % 4) + 4) % 4) return;
+        int day = SeasonRules.NextStartOf(season, Day, _seasonDays);
+        _hours = (day - 1) * 24.0 + HourOfDay;
+    }
 
     /// <summary>"14:30".</summary>
     public string ClockText
@@ -221,7 +341,7 @@ public sealed class WorldClock
     public string Text => $"Tag {Day} · {ClockText} · {WeatherSchedule.Name(Weather.Current)}";
 
     /// <summary>Night factor 0 (day) .. 1 (deep night), from the sun height (see <see cref="SunElevation"/>).</summary>
-    public double Night => Math.Clamp((0.05 - SunElevation(HourOfDay)) / 0.25, 0.0, 1.0);
+    public double Night => Math.Clamp((0.05 - SunElevation(SolarHour)) / 0.25, 0.0, 1.0); // 0.19: short winter days
 
     /// <summary>
     /// Sine of the sun's height over the horizon for a time of day: sunrise about 06:00, noon 12:00
@@ -233,7 +353,7 @@ public sealed class WorldClock
         return Math.Sin(a) * 0.85 - 0.02;
     }
 
-    public WorldClockSync ToSync() => new(_hours, _dayMinutes, Frozen, WeatherOverride, Weather.To);
+    public WorldClockSync ToSync() => new(_hours, _dayMinutes, Frozen, WeatherOverride, Weather.To, _seasonDays, Season, Forecast);
 
     /// <summary>Takes over the authority's clock (client).</summary>
     public void Apply(WorldClockSync sync)
@@ -243,6 +363,7 @@ public sealed class WorldClock
         TotalHours = sync.Hours;
         Frozen = sync.Frozen;
         WeatherOverride = sync.Override;
+        SeasonDays = sync.SeasonDays; // 0.19 (0 from an older peer = default)
     }
 
     /// <summary>Parses "HH:MM" or "H" into hours of the day; null if invalid.</summary>

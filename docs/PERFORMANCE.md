@@ -192,3 +192,102 @@ Gleicher Lauf wie oben (`--headless -- --bench-units=N --bench-seconds=20 --benc
 | 1 000 | 0,19 / 0,77 / 2,1 ms |
 | 5 000 | 0,90 / 3,12 / 10,6 ms |
 | 10 000 | 1,05 / 3,10 / 9,9 ms |
+
+## 0.19 – load tests, profiling, 100 000 × 100 000 world (roadmap stage 47)
+
+### Tools
+
+Headless load test (authority only, real world generation and ResourceField, no rendering):
+
+```
+<godot> --headless --path . -- --bench-load=small|large|huge [--bench-seconds=20] [--bench-warmup=15]
+        [--bench-workers=N] [--bench-world=M] [--bench-buildings=N] [--bench-enemies=N] [--bench-seed=S]
+        [--bench-out=FILE.json] [--no-events] [--no-factions] [--bench-keep-save]
+powershell -ExecutionPolicy Bypass -File tools\load_bench.ps1 -Presets small,large,huge -Runs 3   # medians, summary.csv
+```
+
+| Preset | Workers | World | Buildings | Enemies |
+|---|---|---|---|---|
+| small | 1 000 | 10 000² | 120 | 40 |
+| large | 10 000 | 25 000² | 1 000 | 200 |
+| huge | 30 000 | 100 000² | 3 000 | 400 |
+
+Workers live in camps of ~50 spread over the whole world (home camp 10 %), each camp has a storehouse;
+player 1 stands at home, player 2 at the farthest camp, so most units run coarse. Random events fire every 15 s.
+Output: `[bench-load]` lines, a German/English summary line, JSON (`src/Net/LoadBench.cs` `LoadBenchResult`)
+and CSV next to it (default `user://bench`). Per profiler section: avg, median, p95, p99, max; the 5 slowest
+ticks with their top section; memory (managed / working set); world generation, population, save and load
+time (load is verified against the saved counts), save size, Welcome snapshot size, net bytes/s of one client.
+
+Multiplayer load test (optional, not part of `tools/mp_test.ps1`):
+
+```
+powershell -ExecutionPolicy Bypass -File tools\mp_load.ps1 -Clients 16 -Preset large -Seconds 30
+```
+
+Starts a dedicated server (`--server-stats=5 --bench-populate=PRESET`, temporary saves, free port on 127.0.0.1)
+and one headless process with N bot clients (`--bench-clients=N --join=HOST:PORT`, `src/Tour/BenchBots.cs`:
+walk circles at 20 Hz, ping, order 10 workers every 5 s). Server prints `[server] load:` (tick median/p95/p99,
+bytes and packets per guest and second, Welcome size), the bots print bytes per client by event type.
+
+### Results (headless, medians of 3 runs, 20 s measured after 15–20 s warm-up)
+
+Machine: RTX 3070 Ti PC; during all runs 6–7 other Godot processes of parallel agents were running
+(two of them at 1+ GB), so absolute numbers are noisy; the "after" runs had more background load than "before".
+
+| Preset | | Tick median / p95 / p99 | Units avg | Populate | Save | Load | Snapshot | Memory managed / WS |
+|---|---|---|---|---|---|---|---|---|
+| small | before | 0.179 / 0.476 / 1.512 ms | 0.182 ms | – | 214 ms, 0.42 MB | 20 ms | 81 KB | 12 / 213 MB |
+| small | after | 0.168 / 0.679 / 2.010 ms | 0.223 ms | 118 ms | 222 ms, 0.42 MB | 28 ms | 81 KB | 12 / 217 MB |
+| large | before | 1.396 / 2.826 / 4.083 ms | – | 1 476 ms | 453 ms, 3.48 MB | 61 ms | 655 KB | – |
+| large | after | 1.650 / 4.827 / 6.396 ms | 1.838 ms | 514 ms | 718 ms, 3.85 MB | 101 ms | 744 KB | 39 / 234 MB |
+| huge | before | 3.682 / 6.390 / 8.334 ms | 2.517 ms | 10 594 ms | 373 ms, 8.48 MB | 122 ms | 1 713 KB | 76 / 266 MB |
+| huge | after | 5.528 / 12.813 / 17.728 ms | 5.032 ms | 1 525 ms | 1 187 ms, 10.96 MB | 260 ms | 2 006 KB | 81 / 272 MB |
+
+The tick got more expensive after the fixes because the colony actually works now: in "huge" before,
+28 851 of 30 000 workers stayed idle (auto-employed 1 149); after, ~5 900 are employed (Gather ~5 760),
+which means more moving units (active and coarse movement, separation, net) and bigger saves (more changed regions).
+
+### Hot spots found and fixed
+
+1. **Job board scan starved large colonies** (`JobRules.ScanBudgetFor`, `GameAuthority.Jobs.TickJobs`). The scan looked at
+   64 idle workers per 0.5 s, so with 28 000 idle workers each one was looked at every ~4 min. Now the budget is
+   1/16 of the queue (64..4096 per interval) with a 0.6 ms time box per tick. Huge: board checks 128/s → ~420/s,
+   employed workers 1 149 → ~5 900; `--bench-units=10000 --bench-jobs` A/B (old budget vs new): auto 1 940 → 2 060,
+   wood in the stockpile after 20 s 2 625 → 6 188, tick avg 1.19–1.66 → 1.65–1.72 ms. Only queues over 1 024 workers change.
+2. **Spawning next to many buildings was O(buildings)** (`GameAuthority.FreeSpot`). `BuildingStore` has a lazy 64 m
+   cell index (`Near`). Huge population: 10 594 ms → 1 525 ms; large 1 476 → 514 ms. Same as in-game spawning of workers
+   at a town centre in a big city.
+3. **Save of many changed regions was serial** (`WorldChanges.Save`): ~250 region files, each gzip + atomic write +
+   flush + read-back validate, on the main thread (huge after fix 1: 2 904 ms). Regions are now written in parallel
+   (max 8 threads, same files, same atomic write): 1 140–1 223 ms for 206–213 files.
+4. Separation (`SeparateUnits`): the tuple dictionary is now an open-addressing hash with compact arrays (identical
+   results, Core test). One single-run A/B in huge: 92 → 62 ms/s; in the final runs with 5× more moving workers and
+   a busier machine it is 88–98 ms/s, so the gain is not clear under this noise. The cost is crowd density (50 workers
+   per camp in 1 m cells), not the hash.
+
+### Multiplayer load (server and bots on the same machine, plus the other agents' processes)
+
+| Run | Server tick median / p95 / p99 (idle median) | Out per guest | Welcome | RTT |
+|---|---|---|---|---|
+| small, 8 clients | 0.185 / 2.9 / 3.8 ms (0.092) | ~20 KB/s | 69 KB | 14 ms |
+| large, 16 clients | 1.57 / 8.3 / 12.3 ms (0.6) | ~67 KB/s | 646 KB (~2.4 s to join) | – |
+
+Per client by type (large): MovesMsg 20 KB/s, NodeChangedEvent 13.6 KB/s (59/s), UnitUpsertEvent 8.3 KB/s,
+PileUpsertEvent 7 KB/s, UnitPosesEvent 5 KB/s (interest-filtered), VillageEvent 2.5 KB/s.
+
+### 100 000 × 100 000 checks (tour step `scaling`, `--tour-only=scaling`)
+
+- Generation of a new 100 000² world: 1.7–1.9 s.
+- Teleport to the four corners (first dry land on the diagonal; the outer 4 km are ocean): terrain settles in 0.7–0.9 s, hero on the ground.
+- Float precision: at ±49 000 m a float step is 3.9 mm; the existing floating origin (WorldView.Rebase) keeps the
+  local position under 600 m (step 0.008 mm). Hero walk: largest per-frame step 0.03 m, no jitter.
+- Hero WalkTo and worker Move paths at the corner work; 161–165 FPS; map (M) of the corner draws 178 chunks in 4.1 s.
+- Save of the visited 100k world: 4 KB (only changed regions are stored).
+
+### Open
+
+- Node/pile/village events and MovesMsg are broadcast to every guest without interest filtering (~45 KB/s per guest in "large").
+- Welcome snapshot is 0.65 MB (large) to 2 MB (huge); joining a huge server takes several seconds.
+- Dense crowds (50 workers in one camp) dominate unit simulation time (separation ~90 ms/s in huge).
+- Save still runs on the main thread (parallel, but the autosave of a huge world blocks ~1.2 s).

@@ -19,6 +19,10 @@ uniform float opacity : hint_range(0.0, 1.0) = 1.0;
 global uniform float canopy_strength; // 0 = off, 1 = full (zoom, option, smoothed over time)
 global uniform vec3 canopy_focus;     // centre of the character (world / render coordinates)
 global uniform vec3 canopy_camera;    // position of the main camera; other views keep the crown
+// 0.19 seasons (SeasonLook): season_leaf.rgb = colour the crowns turn to (times their brightness), .a = snow on top;
+// season_leaf_shift = how far broadleaf crowns turn (autumn 1); conifers turn only a little.
+global uniform vec4 season_leaf;
+global uniform float season_leaf_shift;
 global uniform vec4 canopy_shape;     // x: inner, y: outer radius (m at the character's depth),
                                       // z: depth behind the centre still fully cut, w: no cut beyond
 
@@ -35,7 +39,16 @@ float bayer8(vec2 a) {
 }
 
 void fragment() {
-	ALBEDO = albedo.rgb * COLOR.rgb * tint;
+	vec3 base = albedo.rgb * COLOR.rgb * tint;
+	// 0.19: broadleaf crowns (the lighter green material) turn with the seasons, conifers barely.
+	float broadleaf = step(0.045, albedo.r); // linear red: broadleaf 0.30 (sRGB) = 0.073, conifer 0.16 = 0.022
+	float luma = dot(base, vec3(0.3, 0.59, 0.11));
+	base = mix(base, luma * season_leaf.rgb, season_leaf_shift * mix(0.12, 1.0, broadleaf));
+	if (season_leaf.a > 0.001) {
+		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		base = mix(base, vec3(0.9, 0.93, 0.97), season_leaf.a * smoothstep(0.15, 0.65, wn.y));
+	}
+	ALBEDO = base;
 	ROUGHNESS = roughness;
 	SPECULAR = specular;
 	METALLIC = 0.0;

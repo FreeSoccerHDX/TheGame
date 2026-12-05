@@ -71,7 +71,7 @@ public partial class UnitView : Node3D
     int _full, _instanced;
 
     /// <summary>Team of the local player (co-op: everybody is team 1).</summary>
-    public int LocalTeam { get; set; } = 1;
+    public int LocalTeam { get => VillageRules.LocalTeam; set => VillageRules.LocalTeam = value; } // 0.19: the local player faction
     /// <summary>Units known to the view (tests).</summary>
     public int Count => _shown.Count;
     /// <summary>Units drawn with a full model in the last frame.</summary>

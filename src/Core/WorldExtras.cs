@@ -45,6 +45,9 @@ public static class WorldExtras
         session.Factions = new FactionStore(); // 0.17: NPC factions (entities/factions.json; older worlds get them generated)
         session.Factions.Load(SaveSystem.EntitiesFolder(save));
         if (session.Factions.LastError != null) GD.PushWarning($"[save] {session.Factions.LastError}");
+        session.Teams = new TeamStore(); // 0.19: player factions (entities/teams.json; older worlds: everybody team 1)
+        session.Teams.Load(SaveSystem.EntitiesFolder(save));
+        if (session.Teams.LastError != null) GD.PushWarning($"[save] {session.Teams.LastError}");
         session.WorldEvents = new WorldEventStore(); // 0.17: events (entities/worldevents.json; older worlds have none)
         session.WorldEvents.Load(SaveSystem.EntitiesFolder(save));
         if (session.WorldEvents.LastError != null) GD.PushWarning($"[save] {session.WorldEvents.LastError}");
@@ -74,6 +77,8 @@ public static class WorldExtras
             session.Heroes?.Save(SaveSystem.EntitiesFolder(save)); // 0.16: rune slots per player (entities/heroes.json)
             if (session.Heroes?.LastError != null) GD.PushWarning($"[save] {session.Heroes.LastError}");
             session.WorldEvents?.Save(SaveSystem.EntitiesFolder(save)); // 0.17: events (entities/worldevents.json)
+            session.Teams?.Save(SaveSystem.EntitiesFolder(save)); // 0.19: player factions (entities/teams.json, only once there are any)
+            if (session.Teams?.LastError != null) GD.PushWarning($"[save] {session.Teams.LastError}");
             if (session.WorldEvents?.LastError != null) GD.PushWarning($"[save] {session.WorldEvents.LastError}");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

@@ -13,6 +13,9 @@ uniform float macro_strength = 0.24;
 uniform float blend_sharpness = 2.0;
 uniform float second_scale_mix = 0.42; // second sample at 4x period breaks up visible tiling
 uniform float saturation = 0.86;
+// 0.19 seasons (SeasonLook): rgb = tint of the vegetation layers (grass, forest floor, dry grass, tundra),
+// a = snow cover 0..1 on flat ground. Registered at runtime before this shader loads.
+global uniform vec4 season_ground;
 
 // Per-layer colour correction (rock slightly warmer so sky light does not turn it blue).
 const vec3 LAYER_TINT[8] = vec3[8](
@@ -35,6 +38,7 @@ void fragment() {
 	vec2 uv_large = v_world.xz / (tex_period * 4.0) + vec2(0.31, 0.67);
 	vec3 col = vec3(0.0);
 	float total = 0.0;
+	float veg = 0.0;
 	for (int i = 0; i < 8; i++) {
 		if (w[i] < 0.004) {
 			continue;
@@ -46,8 +50,21 @@ void fragment() {
 		float b = pow(w[i], blend_sharpness) * (0.35 + h);
 		col += s * b;
 		total += b;
+		if (i == 0 || i == 1 || i == 2 || i == 7) {
+			veg += b;
+		}
 	}
 	col /= max(total, 0.0001);
+	// 0.19 seasons: vegetation colour, then snow on flat ground (broken up by the macro noise).
+	col = mix(col, col * season_ground.rgb, veg / max(total, 0.0001));
+	if (season_ground.a > 0.001) {
+		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		vec3 snow = mix(texture(ground_tex, vec3(uv, 5.0)).rgb, texture(ground_tex, vec3(uv_large, 5.0)).rgb, second_scale_mix);
+		float n = texture(macro_noise, v_world.xz / (macro_period * 0.5)).r;
+		float flat_ground = smoothstep(0.6, 0.85, wn.y);
+		float cover = flat_ground * smoothstep(n * 0.6, n * 0.6 + 0.3, season_ground.a); // thin snow first in patches
+		col = mix(col, snow * 1.02, cover);
+	}
 
 	float m1 = texture(macro_noise, v_world.xz / macro_period).r;
 	float m2 = texture(macro_noise, v_world.xz / (macro_period * 0.25) + vec2(0.37, 0.71)).r;

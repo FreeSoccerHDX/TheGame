@@ -57,7 +57,7 @@ public sealed partial class GameAuthority
     long _unitSearchTicks;
 
     /// <summary>Walking speed factor: research ("worker.moveSpeed") times the optional hook.</summary>
-    double SpeedOf(Unit u) => ModifierFactor(u.Team, TechRules.KeyMove) * (UnitSpeedFactor == null ? 1.0 : Math.Clamp(UnitSpeedFactor(u), 0.05, 10)) * CombatSpeed(u); // 0.14: enemies run at their own speed
+    double SpeedOf(Unit u) => ModifierFactor(u.Team, TechRules.KeyMove) * (UnitSpeedFactor == null ? 1.0 : Math.Clamp(UnitSpeedFactor(u), 0.05, 10)) * CombatSpeed(u) * WeatherMoveFactor(u); // 0.14: enemies run at their own speed; 0.19: snow and mud (GameAuthority.Seasons.cs)
     /// <summary>Gather speed factor: research ("worker.gatherSpeed") times the optional hook.</summary>
     double GatherSpeedOf(Unit u, ResourceKind kind) => GatherFactor(u.Team, kind) * JobRules.WorkerGatherFactor(kind) // 0.15: workers chop at a quarter of the speed
         * (UnitGatherFactor == null ? 1.0 : Math.Clamp(UnitGatherFactor(u), 0.05, 10))
@@ -541,6 +541,7 @@ public sealed partial class GameAuthority
     bool ObstacleAt(double x, double z, float rad)
     {
         if (Caves != null && Caves.WallAt(x, z, rad)) return true; // 0.16: cave walls (GameAuthority.Caves.cs)
+        if (Settlements != null && SettlementBuildingAt(x, z, rad)) return true; // 0.18: NPC settlement buildings (GameAuthority.Factions.cs)
         long kx = (long)Math.Floor(x / ObstacleCell), kz = (long)Math.Floor(z / ObstacleCell);
         for (long gz = kz - 1; gz <= kz + 1; gz++)
         for (long gx = kx - 1; gx <= kx + 1; gx++)
@@ -598,28 +599,90 @@ public sealed partial class GameAuthority
     // ---------------------------------------------------------------- separation
 
     const int SepGridMax = 1 << 18;
-    readonly Dictionary<(int, int), int> _sepHead = new();
     int[] _sepNext = Array.Empty<int>();
     int[] _sepGrid = Array.Empty<int>();
+    // 0.19: open-addressing hash of the 1 m cells when the active units are spread out (players far apart,
+    // e.g. at both ends of a 100 000 m world); replaced a Dictionary<(int, int), int> that cost 1.5 ms a step at 3 000 units.
+    long[] _sepKeys = Array.Empty<long>();
+    int[] _sepHeads = Array.Empty<int>();
+    int _sepMask;
+
+    static long SepKey(int cx, int cz) => ((long)cx << 32) | (uint)cz;
+
+    static int SepSlot(long key, int mask)
+    {
+        ulong h = (ulong)key * 0x9E3779B97F4A7C15UL;
+        return (int)(h >> 40) & mask;
+    }
+
+    /// <summary>Clears the cell hash for <paramref name="count"/> units (load factor at most 1/2).</summary>
+    void SepHashReset(int count)
+    {
+        int cap = 64;
+        while (cap < count * 2) cap <<= 1;
+        if (_sepKeys.Length < cap)
+        {
+            _sepKeys = new long[cap];
+            _sepHeads = new int[cap];
+        }
+        else cap = _sepKeys.Length;
+        _sepMask = cap - 1;
+        Array.Fill(_sepHeads, -1, 0, cap);
+    }
+
+    /// <summary>Slot of the cell (cx, cz): its own, or the empty one where it would go (head -1).</summary>
+    int SepHashFind(int cx, int cz)
+    {
+        long key = SepKey(cx, cz);
+        int i = SepSlot(key, _sepMask);
+        while (_sepHeads[i] >= 0 && _sepKeys[i] != key) i = (i + 1) & _sepMask;
+        _sepKeys[i] = key; // harmless for an empty slot that stays empty (head -1)
+        return i;
+    }
+
+    // 0.19: positions, weights and ids of the fully simulated units in flat arrays (compact, in list order) while
+    // they are pushed apart: same order and results as before, without chasing brain -> unit references per pair.
+    Unit[] _sepUnit = Array.Empty<Unit>();
+    double[] _sepX = Array.Empty<double>(), _sepZ = Array.Empty<double>(), _sepW = Array.Empty<double>();
+    long[] _sepId = Array.Empty<long>();
 
     /// <summary>Units standing too close are pushed apart a little (no hard blocking); fully simulated units only (spatial hash).</summary>
     void SeparateUnits(double dt, UnitBrain[] list)
     {
         if (list.Length < 2) return;
-        if (_sepNext.Length < list.Length) _sepNext = new int[Math.Max(list.Length, _sepNext.Length * 2)];
-        // Bounds of the fully simulated units: a flat grid of 1 m cells when small, a dictionary otherwise.
+        if (_sepUnit.Length < list.Length)
+        {
+            int cap = Math.Max(list.Length, _sepUnit.Length * 2);
+            _sepUnit = new Unit[cap];
+            _sepX = new double[cap];
+            _sepZ = new double[cap];
+            _sepW = new double[cap];
+            _sepId = new long[cap];
+            _sepNext = new int[cap];
+        }
+        // Bounds of the fully simulated units: a flat grid of 1 m cells when small, a hash of the cells otherwise.
         int active = 0, x0 = int.MaxValue, z0 = int.MaxValue, x1 = int.MinValue, z1 = int.MinValue;
         for (int i = 0; i < list.Length; i++)
         {
             if (list[i].Coarse || list[i].Unit.Activity == UnitActivity.Inside) continue; // 0.13: inside a mine
+            var u = list[i].Unit;
+            _sepUnit[active] = u;
+            _sepX[active] = u.X;
+            _sepZ[active] = u.Z;
+            _sepW[active] = u.Activity == UnitActivity.Work ? 0.2 : 1; // working units stand their ground; walking ones step aside
+            _sepId[active] = u.Id;
             active++;
-            int cx = (int)Math.Floor(list[i].Unit.X), cz = (int)Math.Floor(list[i].Unit.Z);
+            int cx = (int)Math.Floor(u.X), cz = (int)Math.Floor(u.Z);
             x0 = Math.Min(x0, cx);
             z0 = Math.Min(z0, cz);
             x1 = Math.Max(x1, cx);
             z1 = Math.Max(z1, cz);
         }
-        if (active < 2) return;
+        if (active < 2)
+        {
+            Array.Clear(_sepUnit, 0, active);
+            return;
+        }
         x0--;
         z0--;
         int w = x1 - x0 + 2, h = z1 - z0 + 2;
@@ -629,29 +692,29 @@ public sealed partial class GameAuthority
             if (_sepGrid.Length < w * h) _sepGrid = new int[Math.Max(w * h, Math.Min(SepGridMax, _sepGrid.Length * 2))];
             Array.Fill(_sepGrid, -1, 0, w * h);
         }
-        else _sepHead.Clear();
-        for (int i = 0; i < list.Length; i++)
+        else SepHashReset(active);
+        double[] sx = _sepX, sz = _sepZ, sw = _sepW;
+        int[] next = _sepNext;
+        for (int i = 0; i < active; i++)
         {
-            if (list[i].Coarse || list[i].Unit.Activity == UnitActivity.Inside) continue; // 0.13: inside a mine
-            int cx = (int)Math.Floor(list[i].Unit.X), cz = (int)Math.Floor(list[i].Unit.Z);
+            int cx = (int)Math.Floor(sx[i]), cz = (int)Math.Floor(sz[i]);
             if (flat)
             {
                 int cell = (cz - z0) * w + (cx - x0);
-                _sepNext[i] = _sepGrid[cell];
+                next[i] = _sepGrid[cell];
                 _sepGrid[cell] = i;
             }
             else
             {
-                _sepNext[i] = _sepHead.TryGetValue((cx, cz), out int head) ? head : -1;
-                _sepHead[(cx, cz)] = i;
+                int slot = SepHashFind(cx, cz);
+                next[i] = _sepHeads[slot];
+                _sepHeads[slot] = i;
             }
         }
-        double min = UnitRules.Radius * 2 + 0.1, push = 1.2 * dt;
-        for (int i = 0; i < list.Length; i++)
+        double min = UnitRules.Radius * 2 + 0.1, min2 = min * min, push = 1.2 * dt;
+        for (int i = 0; i < active; i++)
         {
-            if (list[i].Coarse || list[i].Unit.Activity == UnitActivity.Inside) continue; // 0.13: inside a mine
-            Unit a = list[i].Unit;
-            int kx = (int)Math.Floor(a.X), kz = (int)Math.Floor(a.Z);
+            int kx = (int)Math.Floor(sx[i]), kz = (int)Math.Floor(sz[i]);
             for (int gz = kz - 1; gz <= kz + 1; gz++)
             for (int gx = kx - 1; gx <= kx + 1; gx++)
             {
@@ -661,24 +724,29 @@ public sealed partial class GameAuthority
                     if (gx < x0 || gz < z0 || gx >= x0 + w || gz >= z0 + h) continue;
                     j = _sepGrid[(gz - z0) * w + (gx - x0)];
                 }
-                else if (!_sepHead.TryGetValue((gx, gz), out j)) continue;
-                for (; j >= 0; j = _sepNext[j])
+                else if ((j = _sepHeads[SepHashFind(gx, gz)]) < 0) continue;
+                for (; j >= 0; j = next[j])
                 {
                     if (j <= i) continue;
-                    Unit c = list[j].Unit;
-                    double dx = c.X - a.X, dz = c.Z - a.Z, d2 = dx * dx + dz * dz;
-                    if (d2 >= min * min) continue;
+                    double dx = sx[j] - sx[i], dz = sz[j] - sz[i], d2 = dx * dx + dz * dz;
+                    if (d2 >= min2) continue;
                     double d = Math.Sqrt(d2);
-                    if (d < 1e-4) (dx, dz, d) = ((a.Id - c.Id) % 2 == 0 ? 1 : -1, 0.5, 1.1);
+                    if (d < 1e-4) (dx, dz, d) = ((_sepId[i] - _sepId[j]) % 2 == 0 ? 1 : -1, 0.5, 1.1);
                     double m = Math.Min(push, (min - d) * 0.5);
-                    // Working units stand their ground; walking ones step aside.
-                    double wa = a.Activity == UnitActivity.Work ? 0.2 : 1, wc = c.Activity == UnitActivity.Work ? 0.2 : 1;
-                    a.X -= dx / d * m * wa;
-                    a.Z -= dz / d * m * wa;
-                    c.X += dx / d * m * wc;
-                    c.Z += dz / d * m * wc;
+                    double wa = sw[i], wc = sw[j];
+                    sx[i] -= dx / d * m * wa;
+                    sz[i] -= dz / d * m * wa;
+                    sx[j] += dx / d * m * wc;
+                    sz[j] += dz / d * m * wc;
                 }
             }
+        }
+        for (int i = 0; i < active; i++)
+        {
+            var u = _sepUnit[i];
+            if (u.X != sx[i]) u.X = sx[i];
+            if (u.Z != sz[i]) u.Z = sz[i];
+            _sepUnit[i] = null;
         }
     }
 

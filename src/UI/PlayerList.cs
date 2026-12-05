@@ -29,7 +29,21 @@ public partial class PlayerList : Control
         public Control HostBadge;
         public Label Ping;
         public int NetId;
+        // 0.19 admin panel: role badge and kick/ban buttons (only shown to admins).
+        public Control AdminBadge;
+        public Button Kick, Ban;
+        public ulong BanArmedMsec;
     }
+
+    /// <summary>0.19: who has admin rights (ChatBox keeps the authority's AdminStateEvent); null = nobody.</summary>
+    public Func<int, bool> IsAdmin { get; set; }
+    /// <summary>0.19: the local player is an admin (shows "Kicken"/"Sperren" on the other rows).</summary>
+    public Func<bool> LocalIsAdmin { get; set; }
+    /// <summary>0.19: sends a chat command ("/kick #12") as the local player; the authority checks the rights.</summary>
+    public Action<string> SendCommand { get; set; }
+
+    /// <summary>0.19: rebuild on the next frame (admin list changed).</summary>
+    public void MarkDirty() => _dirty = true;
 
     IPlayerDirectory _directory;
     readonly PanelContainer _panel;
@@ -171,6 +185,12 @@ public partial class PlayerList : Control
             row.Name.AddThemeColorOverride("font_color", me ? Colors.White : UiTheme.Text);
             row.Box.AddThemeStyleboxOverride("panel", me ? OwnRowStyle : RowStyle);
             row.HostBadge.Visible = p.NetId == NetConst.HostNetId;
+            // 0.19: admin badge and, for admins, kick/ban on the other guests' rows.
+            row.AdminBadge.Visible = IsAdmin?.Invoke(p.NetId) == true && p.NetId != NetConst.HostNetId;
+            bool canAct = LocalIsAdmin?.Invoke() == true && !me && p.NetId != NetConst.HostNetId && SendCommand != null;
+            row.Kick.Visible = row.Ban.Visible = canAct;
+            row.Ban.Text = "Sperren";
+            row.BanArmedMsec = 0;
         }
         _count.Text = $"{players.Count} / {NetConst.MaxPlayers}";
         _empty.Visible = players.Count == 0;
@@ -217,6 +237,39 @@ public partial class PlayerList : Control
         badge.AddChild(UiTheme.Label("Host", 13, UiTheme.Text, bold: true));
         h.AddChild(badge);
         row.HostBadge = badge;
+
+        var admin = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter, Visible = false };
+        admin.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(UiTheme.Warning, 0.22f), 4, new Color(UiTheme.Warning, 0.55f), 1, 7, 1));
+        admin.AddChild(UiTheme.Label("Admin", 13, UiTheme.Text, bold: true));
+        h.AddChild(admin);
+        row.AdminBadge = admin;
+
+        row.Kick = UiTheme.Button("Kicken", 0, 28, 14);
+        row.Kick.Visible = false;
+        row.Kick.FocusMode = FocusModeEnum.None;
+        row.Kick.TooltipText = "Wirft den Spieler hinaus (er kann wieder beitreten).";
+        row.Kick.Pressed += () => SendCommand?.Invoke($"/kick #{row.NetId}");
+        h.AddChild(row.Kick);
+        row.Ban = UiTheme.Button("Sperren", 0, 28, 14);
+        row.Ban.Visible = false;
+        row.Ban.FocusMode = FocusModeEnum.None;
+        row.Ban.TooltipText = "Sperrt den Spieler dauerhaft (zweimal klicken). Aufheben mit /unban.";
+        row.Ban.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.Danger.Darkened(0.35f), 6, null, 0, 10, 2));
+        row.Ban.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Danger, 6, null, 0, 10, 2));
+        row.Ban.Pressed += () =>
+        {
+            ulong now = Time.GetTicksMsec();
+            if (row.BanArmedMsec == 0 || now - row.BanArmedMsec > 3000)
+            {
+                row.BanArmedMsec = now; // a ban needs a second click within 3 s
+                row.Ban.Text = "Wirklich?";
+                return;
+            }
+            row.BanArmedMsec = 0;
+            row.Ban.Text = "Sperren";
+            SendCommand?.Invoke($"/ban #{row.NetId}");
+        };
+        h.AddChild(row.Ban);
 
         row.Ping = UiTheme.Label("", 15, UiTheme.TextDim);
         row.Ping.CustomMinimumSize = new Vector2(PingWidth, 0);

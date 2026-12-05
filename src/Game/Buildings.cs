@@ -314,11 +314,70 @@ public sealed class BuildingStore
 
     public Building Get(long id) => _byId.TryGetValue(id, out var b) ? b : null;
 
+    // ---- 0.19 spatial index (roadmap stage 47): buildings by the 64 m cell of their footprint centre, rebuilt
+    // lazily after any change (buildings never move in place). FreeSpot and other searches around a point
+    // looked at every building (3 000 buildings: ~200 000 footprints per spawned worker).
+
+    const double NearCell = 64;
+    readonly Dictionary<(long, long), List<Building>> _cells = new();
+    long _version = 1, _indexed;
+    double _maxReach;
+
+    void IndexIfChanged()
+    {
+        if (_indexed == _version) return;
+        _indexed = _version;
+        foreach (var list in _cells.Values) list.Clear();
+        _maxReach = 0;
+        foreach (var b in _byId.Values)
+        {
+            var f = b.GetFootprint();
+            double cx = f.CenterX, cz = f.CenterZ;
+            _maxReach = Math.Max(_maxReach, Math.Sqrt(f.W * f.W + f.D * f.D) * 0.5);
+            var key = ((long)Math.Floor(cx / NearCell), (long)Math.Floor(cz / NearCell));
+            if (!_cells.TryGetValue(key, out var list)) _cells[key] = list = new List<Building>(4);
+            list.Add(b);
+        }
+        if (_cells.Count > 4 * _byId.Count + 64)
+            foreach (var k in _cells.Where(kv => kv.Value.Count == 0).Select(kv => kv.Key).ToList()) _cells.Remove(k);
+    }
+
+    /// <summary>
+    /// 0.19: adds every building whose footprint may come within <paramref name="radius"/> of (x, z) to
+    /// <paramref name="into"/> (a superset: check the footprint distance yourself). Cleared first.
+    /// </summary>
+    public void Near(double x, double z, double radius, List<Building> into)
+    {
+        into.Clear();
+        if (_byId.Count == 0 || !double.IsFinite(x) || !double.IsFinite(z)) return;
+        IndexIfChanged();
+        double r = Math.Max(0, radius) + _maxReach;
+        long x0 = (long)Math.Floor((x - r) / NearCell), x1 = (long)Math.Floor((x + r) / NearCell);
+        long z0 = (long)Math.Floor((z - r) / NearCell), z1 = (long)Math.Floor((z + r) / NearCell);
+        if ((x1 - x0 + 1) * (z1 - z0 + 1) > _cells.Count)
+        {
+            into.AddRange(_byId.Values); // a huge radius: everything
+            return;
+        }
+        for (long gz = z0; gz <= z1; gz++)
+        for (long gx = x0; gx <= x1; gx++)
+            if (_cells.TryGetValue((gx, gz), out var list)) into.AddRange(list);
+    }
+
+    /// <summary>0.19: buildings whose footprint may come within <paramref name="radius"/> of (x, z) (a superset, see the list overload).</summary>
+    public List<Building> Near(double x, double z, double radius)
+    {
+        var list = new List<Building>();
+        Near(x, z, radius, list);
+        return list;
+    }
+
     /// <summary>Adds a new building with the next id (authority side) and raises Added.</summary>
     public Building Add(Building building)
     {
         building.Id = _nextId++;
         _byId[building.Id] = building;
+        _version++; // 0.19: spatial index (Near)
         Added?.Invoke(building);
         return building;
     }
@@ -328,6 +387,7 @@ public sealed class BuildingStore
     {
         bool existed = _byId.ContainsKey(building.Id);
         _byId[building.Id] = building;
+        _version++; // 0.19: spatial index (Near)
         _nextId = Math.Max(_nextId, building.Id + 1);
         if (existed) Changed?.Invoke(building);
         else Added?.Invoke(building);
@@ -337,6 +397,7 @@ public sealed class BuildingStore
     public bool Remove(long id)
     {
         if (!_byId.Remove(id, out var b)) return false;
+        _version++; // 0.19: spatial index (Near)
         Removed?.Invoke(b);
         return true;
     }
@@ -368,6 +429,7 @@ public sealed class BuildingStore
     /// </summary>
     public void Load(string entitiesFolder)
     {
+        _version++; // 0.19: spatial index (Near); the content changes below
         _byId.Clear();
         _nextId = 1;
         _fileUnreadable = false;

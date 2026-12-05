@@ -396,7 +396,7 @@ public sealed partial class GameAuthority
             }
             var def = BuildingDatabase.Get(t.Def);
             var f = t.GetFootprint(def);
-            var target = DefenseRules.TowerTarget(f.CenterX, f.CenterZ, TowerRange(t, def.Defense.Range), _hostileScratch); // 0.15: "tower.range"
+            var target = DefenseRules.TowerTarget(f.CenterX, f.CenterZ, TowerRange(t, def.Defense.Range) * SightFactor(t.X, t.Z), _hostileScratch); // 0.15: "tower.range"; 0.19: fog shortens the sight
             if (target == null)
             {
                 st.Cooldown = 0;

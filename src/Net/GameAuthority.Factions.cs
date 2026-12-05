@@ -23,7 +23,10 @@ namespace ModularSandbox.Net;
 //   bandit rules of GameAuthority.Combat.cs / .Defense.cs (walls, towers). When the raid is over they walk back to where
 //   they appeared and vanish. Rare (cooldown, chance × aggression), only in aggressive enemy modes, off when
 //   FactionRaids is false (the scripted test runs; DebugFactionCommand "raid" triggers one).
-// - Placing buildings or walls inside a settlement is refused.
+//   0.18: the living raiders are kept in the store (FactionStore.Raiders, saved), so after loading they are raiders
+//   again (RestoreRaiders) instead of an ordinary bandit camp.
+// - Placing buildings or walls inside a settlement is refused (0.18: the build preview shows it red with the same text).
+// - 0.18: the standing settlement buildings are obstacles for the units (ObstacleAt -> SettlementBuildingAt).
 public sealed partial class GameAuthority
 {
     /// <summary>The world's NPC settlements (WorldGenerator.Factions; set by the owner of the world). Null = none.</summary>
@@ -37,7 +40,7 @@ public sealed partial class GameAuthority
 
     readonly Dictionary<long, (int Faction, double Start, double X, double Z)> _raiders = new();
     double _factionClock, _raiderScan;
-    bool _factionsHooked;
+    bool _factionsHooked, _raidersRestored;
     Random _factionRng;
 
     Random FactionRng => _factionRng ??= new Random(unchecked(Changes.Seed * 131 + 4242));
@@ -83,12 +86,19 @@ public sealed partial class GameAuthority
     public SettlementSite SettlementTouching(Footprint f, double margin = 2)
     {
         if (Settlements == null) return null;
-        foreach (var site in Settlements.Sites)
-        {
-            if (FactionStates?.Get(site.Id) is { Abandoned: true }) continue;
-            if (f.DistanceTo(site.X, site.Z) < site.Radius + margin) return site;
-        }
-        return null;
+        return Settlements.Touching(f, id => FactionStates?.Get(id) is { Abandoned: true }, margin);
+    }
+
+    /// <summary>
+    /// 0.18: true if a circle touches a building standing in an NPC settlement (hall, store, the houses of the faction's
+    /// level). Part of the units' obstacles (ObstacleAt), so workers, enemies and FreeSpot go around them.
+    /// </summary>
+    bool SettlementBuildingAt(double x, double z, float rad)
+    {
+        if (Settlements == null || FactionStates == null) return false;
+        var site = Settlements.SiteAt(x, z, rad);
+        if (site == null || FactionStates.Get(site.Id) is not { Abandoned: false } s) return false;
+        return FactionWorld.BuildingAt(site, FactionRules.LevelOf(s).Houses, x, z, rad);
     }
 
     IEnumerable<int> PlayerTeams() => _players.Keys.Select(id => TeamOf(id)).Append(VillageRules.DefaultTeam).Distinct();
@@ -259,6 +269,7 @@ public sealed partial class GameAuthority
     void TickFactions(double dt)
     {
         if (Settlements == null || FactionStates == null) return;
+        if (!_raidersRestored) RestoreRaiders(); // 0.18: raiders of a loaded world stay raiders
         if (_raiders.Count > 0)
         {
             _raiderScan -= dt;
@@ -303,6 +314,7 @@ public sealed partial class GameAuthority
     /// </summary>
     int StartRaid(FactionState s, SettlementSite site, int team)
     {
+        if (!_raidersRestored) RestoreRaiders(); // 0.18
         var data = FactionDatabase.Data;
         var tc = NearestTownCentre(team, site.X, site.Z);
         if (tc == null) return 0;
@@ -328,6 +340,7 @@ public sealed partial class GameAuthority
         s.Goal = "defend";
         var a = FactionDatabase.Archetype(s.Archetype);
         Sink?.Broadcast(new NoticeEvent($"Überfall! Der {a?.Name ?? "Clan"} aus {site.Name} greift dein Dorf an", true));
+        SyncRaiders(); // 0.18
         FactionChanged?.Invoke(s.Id, "raid", FormattableString.Invariant($"team {team} bandits {came} at ({x:0}, {z:0}) town centre #{tc.Id}"));
         return came;
     }
@@ -342,6 +355,7 @@ public sealed partial class GameAuthority
             if (u == null)
             {
                 _raiders.Remove(id);
+                SyncRaiders(); // 0.18
                 continue;
             }
             double age = Changes.Now - r.Start;
@@ -353,6 +367,7 @@ public sealed partial class GameAuthority
     void RemoveRaider(long id)
     {
         _raiders.Remove(id);
+        SyncRaiders(); // 0.18
         _combat.Remove(id);
         _hurt.Remove(id);
         RemoveUnit(id);
@@ -369,6 +384,37 @@ public sealed partial class GameAuthority
     void OnRaiderKilled(Unit u, long byUnit, int byNet)
     {
         if (u == null || !_raiders.Remove(u.Id, out var r)) return;
+        SyncRaiders(); // 0.18
         if (FactionStates?.Get(r.Faction) is { } s) s.Strength = Math.Max(0, s.Strength - 2); // published with the next tick
+    }
+
+    // ---------------------------------------------------------------- 0.18: raiders across saving and loading
+
+    /// <summary>Copies the living raiders into the faction store (saved in entities/factions.json).</summary>
+    void SyncRaiders()
+    {
+        if (!_raidersRestored) return; // the saved list is still to be read back
+        FactionStates?.SetRaiders(_raiders.Select(kv => new FactionRaider { Unit = kv.Key, Faction = kv.Value.Faction, Start = kv.Value.Start, X = kv.Value.X, Z = kv.Value.Z }));
+    }
+
+    /// <summary>
+    /// Once, before the first faction tick of a loaded world: the saved raiders that are still bandits in the world are
+    /// raiders again (they finish their raid, walk back to where they appeared and vanish), instead of staying as an
+    /// ordinary bandit camp. Returns how many came back.
+    /// </summary>
+    public int RestoreRaiders()
+    {
+        _raidersRestored = true;
+        if (FactionStates == null) return 0;
+        int n = 0;
+        foreach (var r in FactionStates.Raiders)
+        {
+            if (_raiders.ContainsKey(r.Unit) || Units.Get(r.Unit) is not { Kind: CombatRules.Bandit }) continue;
+            _raiders[r.Unit] = (r.Faction, Math.Min(r.Start, Changes.Now), r.X, r.Z);
+            n++;
+        }
+        SyncRaiders();
+        if (n > 0) FactionChanged?.Invoke(-1, "restore", FormattableString.Invariant($"{n} raiders back from the save"));
+        return n;
     }
 }

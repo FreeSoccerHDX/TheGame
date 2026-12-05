@@ -507,6 +507,9 @@ public partial class BuildMenu : Control
             _lookupField = _world.Resources;
             _lookup = _lookupField != null ? new ResourceFieldLookup(_lookupField) : null;
         }
+        // 0.18: no building inside an NPC settlement (the authority refuses it the same way, GameAuthority.Factions.cs).
+        if (gen?.Factions?.Touching(f, id => _session.Factions?.Get(id) is { Abandoned: true }) is { } site)
+            return $"{FactionRules.TextNoBuild} ({site.Name})";
         var players = p != null ? new[] { (p.WorldX, p.WorldZ) } : null;
         string problem = GameAuthority.PlacementProblem(def, x, z, rotation, (gx, gz) => gen.Height(gx, gz), _lookup,
             _session.Changes, _session.Buildings, players, level ?? (def == _selected ? _level : LevelRules.DefaultLevel(def, PlayerLevel)));
@@ -747,7 +750,7 @@ public partial class BuildMenu : Control
     }
 
     /// <summary>The local team's village stockpile (0.11: building costs are paid from it first).</summary>
-    IReadOnlyDictionary<string, int> Stock => _session?.Village?.Of(VillageRules.DefaultTeam);
+    IReadOnlyDictionary<string, int> Stock => _session?.Village?.Of(VillageRules.LocalTeam);
 
     void OnVillageChanged(int team) => RefreshCosts();
 

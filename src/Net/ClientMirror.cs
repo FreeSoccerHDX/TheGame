@@ -38,6 +38,8 @@ public sealed class ClientMirror : IGameActions
     public CaveStore Caves { get; init; } = new();
     /// <summary>NPC faction states as the server reports them (snapshot, FactionStateEvent; 0.17).</summary>
     public FactionStore Factions { get; init; } = new();
+    /// <summary>0.19: player factions, stances and trade offers as the server reports them (snapshot, TeamsEvent).</summary>
+    public TeamStore Teams { get; init; } = new();
     /// <summary>Rune slots of the local hero as the server reports them (snapshot, HeroRunesEvent; 0.16).</summary>
     public HeroRunes Runes { get; init; } = new();
     /// <summary>Hero attribute totals the server computed with the last HeroRunesEvent (0.16; tests compare them).</summary>
@@ -93,6 +95,7 @@ public sealed class ClientMirror : IGameActions
         Runes?.Set(snapshot.Heroes?.Find(h => h.NetId == LocalNetId)?.Runes); // 0.16
         Progress?.Set(snapshot.HeroProgress?.Find(h => h.NetId == LocalNetId)?.Progress); // 0.16 hero progression
         WorldEvents?.ReplaceAll(snapshot.WorldEvents); // 0.17 events
+        Teams?.ReplaceAll(snapshot.Teams); // 0.19 player factions
         NeedsEnabled = snapshot.NeedsEnabled ?? true;
     }
 
@@ -175,6 +178,9 @@ public sealed class ClientMirror : IGameActions
                 break;
             case WorkerRulesEvent wr when Village != null: // 0.17 worker intelligence
                 Village.SetRules(wr.Team, wr.Rules);
+                break;
+            case TeamsEvent te: // 0.19 player factions
+                Teams?.ReplaceAll(te.Data);
                 break;
         }
         EventReceived?.Invoke(e);

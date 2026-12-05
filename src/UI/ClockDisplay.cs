@@ -12,6 +12,10 @@ public partial class ClockDisplay : PanelContainer
 {
     readonly Label _label;
     readonly WeatherIcon _icon;
+    readonly Label _season; // 0.19: season with a tooltip
+    readonly Label _forecast; // 0.19: "Vorhersage: morgen Regen"
+    /// <summary>0.19: where the player looks (regional weather and forecast); null = the temperate home climate.</summary>
+    public Func<(double X, double Z)?> Place { get; set; }
     WorldClock _clock;
     double _refresh;
 
@@ -24,15 +28,34 @@ public partial class ClockDisplay : PanelContainer
         OffsetRight = -114;
         OffsetLeft = -114;
         OffsetTop = 46;
+        var rows = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        rows.AddThemeConstantOverride("separation", 0);
+        AddChild(rows);
         var row = UiTheme.HBox(6);
         row.MouseFilter = MouseFilterEnum.Ignore;
-        AddChild(row);
+        rows.AddChild(row);
         _icon = new WeatherIcon { CustomMinimumSize = new Vector2(18, 18), MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         row.AddChild(_icon);
         _label = UiTheme.Label("", 14, UiTheme.Text);
         _label.MouseFilter = MouseFilterEnum.Ignore;
         row.AddChild(_label);
+        _season = UiTheme.Label("", 14, new Color(0.62f, 0.86f, 0.55f));
+        _season.Name = "Season";
+        _season.MouseFilter = MouseFilterEnum.Stop; // tooltip
+        row.AddChild(_season);
+        _forecast = UiTheme.Label("", 12, UiTheme.TextDim);
+        _forecast.Name = "Forecast";
+        _forecast.MouseFilter = MouseFilterEnum.Stop;
+        _forecast.HorizontalAlignment = HorizontalAlignment.Right;
+        rows.AddChild(_forecast);
     }
+
+    /// <summary>0.19: season shown (tests).</summary>
+    public string SeasonText => _season.Text;
+    /// <summary>0.19: its tooltip (tests).</summary>
+    public string SeasonTooltip => _season.TooltipText;
+    /// <summary>0.19: forecast line (tests).</summary>
+    public string ForecastText => _forecast.Text;
 
     /// <summary>Text currently shown (tests).</summary>
     public string Text => _label.Text;
@@ -47,10 +70,38 @@ public partial class ClockDisplay : PanelContainer
         _refresh -= delta;
         if (_refresh > 0) return;
         _refresh = 0.25;
-        string text = clock.Text;
+        // 0.19: the weather of the place the player looks at (regional), the season and tomorrow's forecast.
+        var zone = Place?.Invoke() is { } at ? clock.ZoneAt(at.X, at.Z) : WeatherZone.Temperate;
+        var weather = clock.WeatherIn(zone).Current;
+        string text = $"Tag {clock.Day} · {clock.ClockText} · {WeatherSchedule.Name(weather)}";
         if (_label.Text != text) _label.Text = text;
-        _icon.Set(clock.Weather.Current, clock.Night > 0.5);
+        _icon.Set(weather, clock.Night > 0.5);
+        int season = clock.Season;
+        string seasonText = "· " + SeasonRules.Name(season);
+        if (_season.Text != seasonText)
+        {
+            _season.Text = seasonText;
+            _season.AddThemeColorOverride("font_color", SeasonColors[season & 3]);
+        }
+        string tip = SeasonRules.Tooltip(season, clock.Day, clock.SeasonDays)
+                     + FormattableString.Invariant($"\nTageslicht {clock.DaylightHours:0.#} h · Klima hier: {SeasonRules.ZoneName(zone)}");
+        if (_season.TooltipText != tip) _season.TooltipText = tip;
+        var tomorrow = clock.ForecastIn(zone);
+        string forecast = Forecasts.Text(tomorrow);
+        if (_forecast.Text != forecast)
+        {
+            _forecast.Text = forecast;
+            _forecast.TooltipText = "Wetter morgen tagsüber (06–18 Uhr) hier in der Gegend. Gewitter: keine Feldarbeit, Blitze. Regen und Schnee: Felder werden langsamer bestellt, Arbeiter gehen langsamer. Nebel: kürzere Sicht.";
+        }
     }
+
+    static readonly Color[] SeasonColors =
+    {
+        new(0.62f, 0.86f, 0.55f), // spring
+        new(0.98f, 0.84f, 0.42f), // summer
+        new(0.95f, 0.6f, 0.32f), // autumn
+        new(0.75f, 0.86f, 1f), // winter
+    };
 
     /// <summary>Lines "Uhrzeit" and "Wetter" in the debug window's game section.</summary>
     public void AddDebugLines(DebugPanel debug)
@@ -69,7 +120,13 @@ public partial class ClockDisplay : PanelContainer
             var m = w.Mix;
             string change = w.InTransition ? $"{WeatherSchedule.Name(w.From)} → {WeatherSchedule.Name(w.To)} {w.Blend * 100f:0} %" : WeatherSchedule.Name(w.To);
             string forced = c.WeatherOverride != null ? " (fest)" : "";
-            return FormattableString.Invariant($"Wetter {change}{forced} · Wolken {m.Clouds:0.00} Nebel {m.Fog:0.00} Regen {m.Rain:0.00}");
+            return FormattableString.Invariant($"Wetter {change}{forced} · Wolken {m.Clouds:0.00} Nebel {m.Fog:0.00} Regen {m.Rain:0.00} Schnee {m.Snow:0.00}");
+        });
+        debug.AddLine("Spiel", "season", () => // 0.19
+        {
+            var c = _clock;
+            if (c == null) return null;
+            return FormattableString.Invariant($"{SeasonRules.Name(c.Season)} · Tag {SeasonRules.DayInSeason(c.Day, c.SeasonDays)}/{c.SeasonDays} · Licht {c.DaylightHours:0.0} h · Schnee am Boden {c.SnowCover:0.00} · morgen {WeatherSchedule.Name(c.Forecast)}");
         });
     }
 
@@ -129,6 +186,12 @@ public partial class ClockDisplay : PanelContainer
                 }
             if (_kind == WeatherKind.Storm)
                 DrawPolyline(new[] { c + new Vector2(2f, 5f), c + new Vector2(0f, 8f), c + new Vector2(2.5f, 8f), c + new Vector2(0.5f, 11f) }, sun, 1.2f, true);
+            if (_kind == WeatherKind.Snow) // 0.19: snowflakes
+                for (int i = 0; i < 3; i++)
+                {
+                    var p = c + new Vector2(-3.5f + i * 3.5f, 7.5f + (i % 2) * 1.5f);
+                    DrawCircle(p, 1.2f, new Color(0.95f, 0.97f, 1f));
+                }
             if (_kind == WeatherKind.Fog)
                 for (int i = 0; i < 3; i++)
                 {

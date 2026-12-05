@@ -41,9 +41,11 @@ public partial class Main
         InitTerrain(authority, session, gen); // 0.14 ramps (MainTerrain.cs)
         InitCaves(authority, session, gen); // 0.16 caves (MainCaves.cs)
         InitFactions(authority, session, gen); // 0.17 NPC factions and settlements (MainFactions.cs)
+        InitSeasons(authority, session, save, gen); // 0.19 seasons and weather level 2 (MainSeasons.cs)
+        InitDiplomacy(authority, session, save); // 0.19 player factions and diplomacy (MainDiplomacy.cs)
         InitRunes(authority, session, save); // 0.16 runes (MainRunes.cs)
         InitHeroSkills(authority); // 0.16 hero progression (MainHeroSkills.cs)
-        InitWorldEvents(authority, session, testSites); // 0.17 events (MainWorldEvents.cs)
+        InitWorldEvents(authority, session, testSites, save.Config.Events); // 0.17 events (MainWorldEvents.cs); 0.18 world option "Ereignisse"
         InitIntelligence(authority); // 0.17 worker intelligence (MainIntelligence.cs)
         InitScripts(authority); // 0.18 script mods: only the authority runs them (MainScripts.cs)
         // 0.12 job board: idle workers take jobs by these priorities (the test modes start with all off).
@@ -69,7 +71,7 @@ public partial class Main
     {
         _hud.Resources.Bind(_session?.Village);
         var buildings = _session?.Buildings;
-        _hud.Resources.CapacityOf = buildings == null ? null : key => TechRules.StorageCapacity(buildings.All, _session?.Tech, VillageRules.DefaultTeam, key); // 0.12; 0.15: with the research bonus
+        _hud.Resources.CapacityOf = buildings == null ? null : key => TechRules.StorageCapacity(buildings.All, _session?.Tech, VillageRules.LocalTeam, key); // 0.12; 0.15: with the research bonus
         VillageWindow.Find(_hud)?.Close();
         BindTech(); // 0.12 (MainTech.cs)
         StopHeroBuild();
@@ -77,7 +79,9 @@ public partial class Main
         BindTerrain(); // 0.14 ramps (MainTerrain.cs)
         BindCaves(); // 0.16 caves (MainCaves.cs)
         BindFactions(); // 0.17 NPC settlements (MainFactions.cs)
+        BindDiplomacy(); // 0.19 player factions, local team (MainDiplomacy.cs)
         BindWorldEvents(); // 0.17 events (MainWorldEvents.cs)
+        BindSeasons(); // 0.19 seasons and weather level 2 (MainSeasons.cs)
     }
 
     /// <summary>Main.OnBuildingUsed: a construction site is built by the hero, a town centre or storehouse opens its window.</summary>

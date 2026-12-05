@@ -67,6 +67,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
     public override void _ExitTree()
     {
         UnhookDefenseEvents(); // 0.14
+        UnhookTerrainShadows(); // 0.18 (BuildingViewGround.cs)
         if (_store == null) return;
         _store.Added -= Add;
         _store.Removed -= Remove;
@@ -79,6 +80,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         UpdateLevelVisibility(delta);
         UpdateSiteBars(delta); // 0.13: progress bars above construction sites (BuildingViewSiteBars.cs)
         UpdateHeroBars(delta); // 0.13: the hero's work bar above the building (BuildingViewHeroBars.cs)
+        UpdateTerrainShadows(); // 0.18: contact shadows follow ramps dug next to buildings (BuildingViewGround.cs)
         UpdateDefense(delta); // 0.14: health bars, arrows, gates, archers (BuildingViewDefense.cs)
         if (_view == null || (_view.OriginX == _originX && _view.OriginZ == _originZ && !_replaceAll)) return;
         _originX = _view.OriginX;

@@ -83,6 +83,16 @@ public static class JobRules
     public const double ScanInterval = 0.5;
     /// <summary>Most idle workers looked at per scan (the rest wait for the next scan).</summary>
     public const int ScanBudget = 64;
+    /// <summary>
+    /// 0.19 many workers: with a long queue a scan looks at a share of it (1/16, at most 4 096) instead of 64, so
+    /// 30 000 idle workers are not checked only every four minutes; <see cref="ScanTickMs"/> keeps each tick cheap.
+    /// </summary>
+    public const int ScanQueueShare = 16, ScanBudgetMax = 4096;
+    /// <summary>0.19: the board stops for this tick after this many milliseconds of job searches (the rest follows next tick).</summary>
+    public const double ScanTickMs = 0.6;
+
+    /// <summary>Idle workers looked at in one scan of a queue of <paramref name="queued"/> (0.19; 64 up to 1 024 queued, as before).</summary>
+    public static int ScanBudgetFor(int queued) => Math.Clamp(queued / ScanQueueShare, ScanBudget, ScanBudgetMax);
     /// <summary>A worker that just became idle waits this long before the board gives it a job (the player may want it).</summary>
     public const double IdleGrace = 6;
     /// <summary>An idle worker without a job asks again after a random time in this range.</summary>

@@ -34,6 +34,8 @@ public partial class Main
         var rig = _world.Rig;
         try
         {
+            // 0.18: the world option "Ereignisse" reached the authority (the tour world: Normal); scripted runs roll none.
+            GD.Print(Inv($"[auto] events: world option Ereignisse '{EventIntensities.Label(_save?.Config?.Events)}' x{_authority.EventIntensity:0.0}, random events {_authority.RandomEvents} ok={Math.Abs(_authority.EventIntensity - EventIntensities.Value(_save?.Config?.Events)) < 1e-9 && !_authority.RandomEvents}"));
             actions.Send(new DebugEventCommand(null, "reset"));
             bool randomOff = !_authority.RandomEvents;
             actions.Send(new DebugGrantCommand("item.wood", 40));

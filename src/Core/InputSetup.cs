@@ -60,6 +60,10 @@ public static class InputSetup
         // 0.16: the hero's active abilities (unlocked in the skill trees; HeroBar).
         new("ability_1", "Fähigkeit 1 (Kampfschrei)", GroupActions, new[] { "key:1" }),
         new("ability_2", "Fähigkeit 2 (Wirbelschlag)", GroupActions, new[] { "key:2" }),
+        // 0.19: chat and admin commands (ChatBox): Enter opens the input line.
+        new("chat", "Chat / Befehle", GroupMultiplayer, new[] { "key:Enter" }),
+        // 0.19: player factions and diplomacy (DiplomacyWindow).
+        new("toggle_diplomacy", "Fraktionen und Diplomatie", GroupMultiplayer, new[] { "key:P" }),
     };
 
     /// <summary>Bindings per action shown in the options (primary and one alternative).</summary>

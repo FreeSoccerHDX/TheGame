@@ -274,6 +274,9 @@ public sealed class ProfileChannel
 
     public ProfileSection Find(string name) => _byName.TryGetValue(name, out var s) ? s : null;
 
+    /// <summary>0.19 load bench: milliseconds of <paramref name="s"/> in the newest sample (0 = none yet).</summary>
+    public double NewestMs(ProfileSection s) => _count == 0 || s == null ? 0 : s.Ms[(_head - 1 + Capacity) % Capacity];
+
     /// <summary>Adds time to a section of the current sample (tests and external timings).</summary>
     public void Add(string name, long ticks, int depth = 0, int calls = 1) => Get(name, depth).Record(ticks, calls);
 

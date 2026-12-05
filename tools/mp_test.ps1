@@ -22,7 +22,7 @@
 .PARAMETER SkipHost  Only scenario 1.
 .PARAMETER Strict    The "needs rules" checks also decide the exit code.
 .PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
-                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, assets, scripts). Only these feature
+                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, assets, scripts, admin, seasons, diplomacy). Only these feature
                      steps run (plus connection, sync and log checks), the clients leave early. Agents test their
                      own feature this way; the full run (no -Only) is for the release.
 
@@ -124,7 +124,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
-    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'assets' = @('assets'); 'scripts' = @('scripts') }
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -839,6 +839,43 @@ function Test-WorldEvents([string]$name, [string]$label, [string]$observer, [str
     }
 }
 
+# Seasons and weather level 2 (0.19, Main.MpSeasons / MpWatchSeasons): $name jumps to winter with snowfall (debug), sees it
+# on her clock with the forecast, lets lightning strike near her hero and restores the time. The authority logs the same
+# season, weather and forecast and the strike; the observer sees winter, snow, the same forecast and the flash live or
+# (joining later) gets the authority's season, season length and forecast with the snapshot; the server saves the season.
+function Test-Seasons([string]$name, [string]$label, [string]$observer, [string]$observerLabel, [string]$authority, [switch]$JoinedLater, $World) {
+    $w = Get-Line $name '^\[mp\] seasons: winter'
+    Add-Result 'seasons' "$label jumps to winter with snowfall: her clock, season display and forecast show it" ([bool]("$w" -match 'ok=True')) "$w"
+    $lt = Get-Line $name '^\[mp\] seasons: lightning'
+    Add-Result 'seasons' "$label sees the lightning strike near her hero" ([bool]("$lt" -match 'ok=True')) "$lt"
+    $rs = Get-Line $name '^\[mp\] seasons: restored'
+    Add-Result 'seasons' "$label restores season and weather" ([bool]("$rs" -match 'ok=True')) "$rs"
+    $fc = if ("$w" -match 'winter day=(\d+) days=(\d+) weather=snow forecast=(\S+)') { $Matches[3] } else { '?' }
+    $aw = Get-Line $authority "^\[seasons\] debug weather: winter day=\d+ days=\d+ weather=snow forecast=$fc "
+    Add-Result 'seasons' 'the authority has the same season, weather and forecast' ([bool]$aw) "client forecast $fc | $aw"
+    $al = Get-Line $authority '^\[seasons\] lightning at \(\S+, \S+\) tree='
+    Add-Result 'seasons' 'the authority lets lightning strike a tree' ([bool]$al) "$al"
+    if ($JoinedLater) {
+        $o = Get-Line $observer '^\[mp\] season= '
+        $ok = $false; $ref = ''
+        if ("$o" -match 'season= (\S+) day=(\d+) days=(\d+) weather=\S+ forecast=(\S+)') {
+            $os = $Matches[1]; $od = $Matches[2]; $odays = $Matches[3]; $of = $Matches[4]
+            $ref = Get-Line $authority "^\[mp\] time: day=$od .* season=$os days=$odays forecast=$of"
+            $ok = [bool]$ref
+        }
+        Add-Result 'seasons' "$observerLabel gets the season, season length and forecast with the snapshot" $ok "$o | authority: $ref"
+    } else {
+        $os = Get-Line $observer "^\[mp\] season~ winter day=\d+ days=\d+ weather=snow forecast=$fc .*forced=snow"
+        Add-Result 'seasons' "$observerLabel sees winter, snowfall and the same forecast live" ([bool]$os) "$os"
+        $ol = Get-Line $observer '^\[mp\] lightning~ at'
+        Add-Result 'seasons' "$observerLabel sees the lightning flash" ([bool]$ol) "$ol"
+    }
+    if ($World) {
+        $file = Join-Path $World.FullName 'metadata.json'
+        Add-Result 'seasons' 'the world saves its season (metadata.json "Season")' ([bool]((Test-Path $file) -and ((Get-Content $file -Raw) -match '"Season"\s*:\s*"(spring|summer|autumn|winter)"'))) "$file"
+    }
+}
+
 # Worker intelligence (0.17, Main.MpIntelligence): the server refuses a rule at level 2; the client learns "Vorausschauende
 # Arbeiter" (team level 3, seen in her mirror) and her priority rule holds; a harmless rule stays and the hero goes back to
 # level 1 (team level 2). The authority logs the same rules state; the dedicated server saves the rules in village.json.
@@ -1138,6 +1175,7 @@ if ($ready) {
     Test-WorldEvents 'anna' 'Anna' 'carl' 'Carl (joining later)' 'server' -JoinedLater -World $world # 0.17
     Test-Intelligence 'anna' 'Anna' 'server' 'the dedicated server' -World $world
     Test-Scripts 'anna' 'Anna' 'server' 'the dedicated server' # 0.18
+    Test-Seasons 'anna' 'Anna' 'carl' 'Carl (joining later)' 'server' -JoinedLater -World $world # 0.19
     $ufile = if ($world) { Join-Path $world.FullName 'entities/units.json' } else { '' }
     Add-Result 'workers' 'server saves the units (entities/units.json)' ([bool]($ufile -and (Test-Path $ufile) -and ((Get-Content $ufile -Raw) -match '"worker"'))) "$ufile"
     $bfile = if ($world) { Join-Path $world.FullName 'entities/buildings.json' } else { '' }
@@ -1205,6 +1243,147 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'assets') {
     [IO.File]::WriteAllText($aStop, 'stop')
     Wait-Exit 'asrv' 90 | Out-Null
     Test-Errors 'assets' @('asrv', 'aok', 'abad')
+}
+
+# ---------------------------------------------------------------- 0.19 admin tools and backups (stage 48)
+
+# A third dedicated server with a server.json (Alma is admin, message of the day, a backup every 6 s keeping 2,
+# pause when empty, a status line every 3 s) and console commands on stdin. Udo (no rights) tries /kick and /save
+# and is refused in German; Alma saves, kicks Udo (he sees the German reason), Udo rejoins, Alma bans him, his next
+# join is refused; Alma makes a backup by hand; the server's automatic backups rotate.
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'admin') {
+    $dport = Get-FreeUdpPort
+    $djoin = "127.0.0.1:$dport"
+    $idAlma = 'a0000000000000000000000000000048'
+    $idUdo = 'b0000000000000000000000000000048'
+    $setDS = Write-Settings 'adsrv' 'Server' 'f0000000000000000000000000000048'
+    $setDA = Write-Settings 'adm' 'Alma' $idAlma
+    $setDU = Write-Settings 'usr' 'Udo' $idUdo
+    $cfgDir = Join-Path $RunDir ('adsrv config ' + [char]0x00E4) # a space and an umlaut in the path (no literal: Windows PowerShell reads this file as ANSI)
+    New-Item -ItemType Directory -Force $cfgDir | Out-Null
+    $cfgPath = Join-Path $cfgDir 'server.json'
+    $motd = 'Willkommen auf dem Testserver!'
+    [IO.File]::WriteAllText($cfgPath, '{ "name": "Admin-Test", "admins": ["' + $idAlma + '"], "motd": "' + $motd + '", "backupMinutes": 0.1, "backupsKept": 2, ' +
+        '"pauseWhenEmpty": true, "statusLogSeconds": 3 }', (New-Object Text.UTF8Encoding($false)))
+    $stdin = Join-Path $RunDir 'adsrv.stdin.txt'
+    [IO.File]::WriteAllText($stdin, "/say Hallo von der Konsole`nplayers`nstatus`n")
+    $dStop = Join-Path $RunDir 'admin_stop.txt'
+    $dSaves = Join-Path $RunDir 'adsrv_saves'
+    $srvArgs = @('--headless', '--path', $Project, '--', '--server', '--world=AdminTest', '--seed=48', '--size=4000', "--port=$dport", '--bind=127.0.0.1',
+        "--saves=$dSaves", "--settings=$setDS", "--config=$cfgPath", "--stop-file=$dStop", '--quit-after=600')
+    $p = Start-Process -FilePath $Godot -ArgumentList (($srvArgs | ForEach-Object { Quote $_ }) -join ' ') -RedirectStandardInput $stdin `
+        -RedirectStandardOutput (Join-Path $RunDir 'adsrv.out') -RedirectStandardError (Join-Path $RunDir 'adsrv.err') -PassThru -NoNewWindow
+    $null = $p.Handle
+    $script:Procs['adsrv'] = $p
+    Write-Host ("{0:HH:mm:ss} started adsrv (pid {1}, stdin {2})" -f (Get-Date), $p.Id, $stdin)
+    $dReady = Wait-Line 'adsrv' '^\[server\] ready' 90
+    $cfgLine = Get-Line 'adsrv' '^\[server\] config '
+    Add-Result 'admin' 'server reads server.json (path with space and umlaut): admins, backups, pause when empty' ([bool]$dReady -and "$cfgLine" -match '1 admins, backups every 0\.1 min \(keep 2\), pause when empty True') "$cfgLine"
+    if ($dReady) {
+        Start-Sleep -Seconds 8 # empty server: paused status lines
+        Start-Game 'adm' @("--join=$djoin", '--name=Alma', '--mp-test=admin', '--mp-time=300', '--mp-only=admin', "--saves=$RunDir\adm_saves", "--settings=$setDA") | Out-Null
+        Start-Game 'usr' @("--join=$djoin", '--name=Udo', '--mp-test=user', '--mp-time=150', '--mp-only=admin', "--saves=$RunDir\usr_saves", "--settings=$setDU") | Out-Null
+        Wait-Exit 'usr' 200 | Out-Null
+        Start-Game 'usr2' @("--join=$djoin", '--name=Udo', '--mp-test=user', '--mp-time=150', '--mp-only=admin', "--saves=$RunDir\usr_saves", "--settings=$setDU") | Out-Null
+        Wait-Exit 'usr2' 200 | Out-Null
+        Start-Game 'usr3' @("--join=$djoin", '--name=Udo', '--mp-test=reject', '--mp-time=10', "--saves=$RunDir\usr_saves", "--settings=$setDU") | Out-Null
+        Wait-Exit 'usr3' 120 | Out-Null
+        Wait-Exit 'adm' 300 | Out-Null
+    }
+    [IO.File]::WriteAllText($dStop, 'stop')
+    Wait-Exit 'adsrv' 90 | Out-Null
+
+    $say = Get-Line 'adsrv' '^\[chat\] Server: Hallo von der Konsole'
+    $cin = Get-Line 'adsrv' '^\[console\] > /say Hallo von der Konsole'
+    $cstatus = Get-Line 'adsrv' '^\[console\] players=0'
+    Add-Result 'admin' 'the server reads console commands from stdin (/say, status)' ([bool]$say -and [bool]$cin -and [bool]$cstatus) "$cin | $say | $cstatus"
+    $pausedLines = @(Read-Log 'adsrv' | Where-Object { $_ -match '^\[server\] status: players=0 .*paused=True .*h=(\S+)' } | ForEach-Object { if ($_ -match ' h=(\S+)') { $Matches[1] } })
+    $pauseOn = Get-FirstLine 'adsrv' '^\[server\] no players connected: simulation paused'
+    $pauseOff = Get-FirstLine 'adsrv' '^\[server\] a player joined: simulation runs again'
+    $frozen = $pausedLines.Count -ge 2 -and $pausedLines[0] -eq $pausedLines[1]
+    Add-Result 'admin' 'an empty server pauses (pauseWhenEmpty), the clock stands still, a join resumes it' ([bool]$pauseOn -and [bool]$pauseOff -and $frozen) "paused status lines $($pausedLines.Count) h=[$($pausedLines -join ', ')] | $pauseOn | $pauseOff"
+    $motdSeen = Get-Line 'usr' "^\[mp\] chat: Motd Server: $([regex]::Escape($motd))"
+    Add-Result 'admin' 'a joining player gets the message of the day' ([bool]$motdSeen) "$motdSeen"
+    $ref = Get-Line 'usr' '^\[mp\] admin-refused: '
+    $srvRef = Get-Line 'adsrv' "^\[admin\] refused '/kick Alma' from Udo"
+    Add-Result 'admin' 'a non-admin is refused with a German message (/kick, /save), checked on the server' ([bool]("$ref" -match 'ok=True') -and [bool]$srvRef) "$ref | $srvRef"
+    $isAdmin = Get-Line 'adm' '^\[mp\] admin: Udo there True, I am admin True'
+    $aSave = Get-Line 'adm' '^\[mp\] admin-save: '
+    $srvSave = Get-Line 'adsrv' "^\[server\] saved world 'AdminTest' \(command\)"
+    Add-Result 'admin' 'the admin (server.json) knows her role and saves with /save' ([bool]$isAdmin -and [bool]("$aSave" -match 'ok=True') -and [bool]$srvSave) "$isAdmin | $aSave | $srvSave"
+    $aKick = Get-Line 'adm' '^\[mp\] admin-kick: '
+    $uLost = Get-Line 'usr' '^\[net\] connection lost: '
+    $srvLeft = Get-Line 'adsrv' "^\[server\] 'Udo' #\d+ left \(kicked\)"
+    Add-Result 'admin' 'the admin kicks Udo; he sees the German reason' ([bool]("$aKick" -match 'ok=True') -and "$uLost" -match 'Du wurdest vom Server geworfen\. Grund: Testgrund' -and [bool]$srvLeft) "$aKick | $uLost | $srvLeft"
+    $u2Joined = Get-Line 'usr2' '^\[mp\] joined as'
+    $aBan = Get-Line 'adm' '^\[mp\] admin-ban: '
+    $u2Lost = Get-Line 'usr2' '^\[net\] connection lost: '
+    Add-Result 'admin' 'after a kick Udo may rejoin; the ban removes him with a German reason' ([bool]$u2Joined -and [bool]("$aBan" -match 'ok=True') -and "$u2Lost" -match 'Du wurdest auf diesem Server gesperrt\. Grund: Spam im Chat') "$u2Joined | $aBan | $u2Lost"
+    $u3 = Get-Line 'usr3' '^\[mp\] join failed'
+    $bansFile = Join-Path $cfgDir 'bans.json'
+    $bansText = if (Test-Path $bansFile) { [IO.File]::ReadAllText($bansFile) } else { '' }
+    Add-Result 'admin' 'a banned player cannot join again (German reason), the ban is stored in bans.json' ("$u3" -match 'Du bist auf diesem Server gesperrt\. Grund: Spam im Chat' -and $script:Procs['usr3'].ExitCode -eq 0 -and $bansText -match $idUdo) "$u3 | bans.json has Udo: $($bansText -match $idUdo)"
+    $aBackup = Get-Line 'adm' '^\[mp\] admin-backup: '
+    $autoLines = @(Read-Log 'adsrv' | Where-Object { $_ -match '^\[backup\] auto #\d+:' })
+    $lastAuto = $autoLines | Select-Object -Last 1
+    $bdir = Get-ChildItem -Path $dSaves -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'backups') } | Select-Object -First 1
+    $zips = if ($bdir) { @(Get-ChildItem -Path (Join-Path $bdir.FullName 'backups') -Filter '*.zip') } else { @() }
+    $rotatingFiles = @($zips | Where-Object { $_.Name -match '_(auto|beenden)\.zip$' }).Count
+    $manualFiles = @($zips | Where-Object { $_.Name -match '_manuell\.zip$' }).Count
+    Add-Result 'admin' 'the server backs up every 6 s and keeps 2 (rotation incl. the shutdown backup); /backup adds a manual one' ($autoLines.Count -ge 3 -and "$lastAuto" -match 'rotating kept 2/2' -and $rotatingFiles -eq 2 -and $manualFiles -ge 1 -and "$aBackup" -match 'ok=True') "$($autoLines.Count) automatic backups, last: $lastAuto | files: $rotatingFiles rotating, $manualFiles manual | $aBackup"
+    Test-Errors 'admin' @('adsrv', 'adm', 'usr', 'usr2', 'usr3')
+}
+
+# ---------------------------------------------------------------- 0.19 player factions and diplomacy (stage 49)
+
+# A third dedicated server (PvP off, the default) with two players: each founds a faction and sees separate stocks;
+# Dora proposes an alliance and Emil accepts; Dora offers wood for stone and Emil accepts (both stocks change); Dora
+# declares war and her blows on Emil's worker and town centre are refused. The server saves entities/teams.json.
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'diplomacy') {
+    $dport = Get-FreeUdpPort
+    $djoin = "127.0.0.1:$dport"
+    $setDS = Write-Settings 'dsrv' 'Server' 'f0000000000000000000000000000049'
+    $setDA = Write-Settings 'dipa' 'Dora' 'a0000000000000000000000000000049'
+    $setDB = Write-Settings 'dipb' 'Emil' 'b0000000000000000000000000000049'
+    $dStop = Join-Path $RunDir 'diplomacy_stop.txt'
+    Start-Game 'dsrv' @('--server', '--world=DiploTest', '--seed=49', '--size=4000', "--port=$dport", '--bind=127.0.0.1',
+        "--saves=$RunDir\dsrv_saves", "--settings=$setDS", "--stop-file=$dStop", '--quit-after=400', '--debug-commands', '--village-sites-only') -Server | Out-Null
+    $dReady = Wait-Line 'dsrv' '^\[server\] ready' 90
+    Add-Result 'diplomacy' 'server for the diplomacy test starts (PvP off by default)' ([bool]$dReady -and [bool](Get-Line 'dsrv' '^\[diplomacy\] .*pvp off')) "$dReady | $(Get-Line 'dsrv' '^\[diplomacy\] ')"
+    if ($dReady) {
+        Start-Game 'dipa' @("--join=$djoin", '--name=Dora', '--mp-test=dipa', '--mp-time=200', "--saves=$RunDir\dipa_saves", "--settings=$setDA") | Out-Null
+        Start-Game 'dipb' @("--join=$djoin", '--name=Emil', '--mp-test=dipb', '--mp-time=200', "--saves=$RunDir\dipb_saves", "--settings=$setDB") | Out-Null
+        Wait-Exit 'dipa' 300 | Out-Null
+        Wait-Exit 'dipb' 120 | Out-Null
+        foreach ($n in @(@('dipa', 'Dora'), @('dipb', 'Emil'))) {
+            $who = $n[1]
+            $t = Get-Line $n[0] '^\[mp\] diplomacy: teams '
+            Add-Result 'diplomacy' "$who founds a faction (own town centre) and sees separate stocks" ([bool]("$t" -match 'ok=True')) "$t"
+            $al = Get-Line $n[0] '^\[mp\] diplomacy: alliance '
+            Add-Result 'diplomacy' "$who sees the alliance" ([bool]("$al" -match 'ok=True')) "$al"
+            $tr = Get-Line $n[0] '^\[mp\] diplomacy: trade '
+            Add-Result 'diplomacy' "$who sees the trade complete (own stock changed)" ([bool]("$tr" -match 'ok=True')) "$tr"
+            $w = Get-Line $n[0] '^\[mp\] diplomacy: window '
+            Add-Result 'diplomacy' "$who's window shows both factions" ([bool]("$w" -match 'ok=True')) "$w"
+        }
+        $pv = Get-Line 'dipa' '^\[mp\] diplomacy: pvp='
+        Add-Result 'diplomacy' 'with PvP off, Dora''s attacks on Emil''s worker and town centre are refused (war declared)' ([bool]("$pv" -match 'ok=True')) "$pv"
+        $ws = Get-Line 'dipb' '^\[mp\] diplomacy: war seen'
+        Add-Result 'diplomacy' 'Emil sees the war; his worker and town centre stay unharmed' ([bool]("$ws" -match 'ok=True')) "$ws"
+        $srvTrade = Get-Line 'dsrv' '^\[diplomacy\] #\d+ accepted trade \d+: team \d+ gave item\.wood=10, team \d+ gave item\.stone=5'
+        $srvAlly = Get-Line 'dsrv' '^\[diplomacy\] #\d+ accepted (alliance )?\d+-\d+ stance=alliance'
+        $srvRefused = @(Read-Log 'dsrv' | Where-Object { $_ -match '^\[diplomacy\] #\d+ refused hit on .*PvP ist auf diesem Server ausgeschaltet' }).Count
+        Add-Result 'diplomacy' 'the server applied alliance and trade and refused both blows' ([bool]$srvTrade -and [bool]$srvAlly -and $srvRefused -ge 2) "$srvAlly | $srvTrade | refused $srvRefused"
+    }
+    [IO.File]::WriteAllText($dStop, 'stop')
+    Wait-Exit 'dsrv' 90 | Out-Null
+    if ($dReady) {
+        $dWorld = Get-ChildItem "$RunDir\dsrv_saves" -Recurse -Directory -Filter 'World_*' -ErrorAction SilentlyContinue | Select-Object -First 1
+        $tfile = if ($dWorld) { Join-Path $dWorld.FullName 'entities/teams.json' } else { '' }
+        $tjson = if ($tfile -and (Test-Path $tfile)) { [IO.File]::ReadAllText($tfile) } else { '' }
+        Add-Result 'diplomacy' 'server saves the factions and the war (entities/teams.json)' ([bool]($tjson -match 'Nordbund' -and $tjson -match '"stance":\s*2')) "$tfile"
+    }
+    Test-Errors 'diplomacy' @('dsrv', 'dipa', 'dipb')
 }
 
 # ---------------------------------------------------------------- scenario 2: host ("Fuer Mitspieler oeffnen")
@@ -1298,6 +1477,7 @@ if (-not $SkipHost) {
         Test-WorldEvents 'dora' 'Dora' 'hanna' 'Hanna (host)' 'hanna' -HostLate # 0.17
         Test-Intelligence 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Scripts 'dora' 'Dora' 'hanna' 'Hanna (host)' 'hanna' 'Hanna (host)' # 0.18
+        Test-Seasons 'dora' 'Dora' 'hanna' 'Hanna (host)' 'hanna' # 0.19
         # The host keeps running after Dora left (her well worker still fills the water stock): one of the states
         # the host saw must be exactly the last one Dora saw.
         $hvAll = @(Read-Log 'hanna' | Where-Object { $_ -match '^\[mp\] village~ ' } | ForEach-Object { if ($_ -match 'village~ (.*)$') { $Matches[1] } })

@@ -103,6 +103,7 @@ public sealed partial class GameAuthority
         PlayerRemovedCrafting(netId, p);
         PlayerRemovedVitals(netId, p);
         _players.Remove(netId);
+        PlayerRemovedDiplomacy(netId); // 0.19: open trade offers end
     }
 
     /// <summary>The player's inventory as the authority keeps it, or null.</summary>
@@ -138,8 +139,10 @@ public sealed partial class GameAuthority
     public void Handle(int netId, GameCommand command)
     {
         if (command == null || !_players.TryGetValue(netId, out var p)) return;
+        if (HandleAdmin(netId, command)) return; // 0.19 chat and admin commands (GameAuthority.Admin.cs)
         if (HeroIsDown(netId) && command is TakePileCommand or StrikeNodeCommand or HeroBuildCommand or HitEnemyCommand
                 or PlaceBuildingCommand or PlaceWallCommand) return; // 0.14: a defeated hero lies still (GameAuthority.HeroDown.cs)
+        if (HandleDiplomacy(netId, p, command)) return; // 0.19 player factions, ownership, trade, PvP (GameAuthority.Diplomacy.cs)
         if (HandleFactions(netId, p, command)) return; // 0.17 NPC factions; no building inside settlements (GameAuthority.Factions.cs)
         if (HandleForestry(netId, p, command)) return; // 0.13 planting, work areas (GameAuthority.Forestry.cs)
         if (HandleHerds(netId, p, command)) return; // 0.14 animal husbandry (GameAuthority.Herds.cs)
@@ -154,6 +157,7 @@ public sealed partial class GameAuthority
         if (HandleHeroSkills(netId, p, command)) return; // 0.16 skills, equipment, abilities (GameAuthority.HeroSkills.cs)
         if (HandleWorldEvents(netId, p, command)) return; // 0.17 events and chains (GameAuthority.WorldEvents.cs)
         if (HandleScripts(command)) return; // 0.18 script mods: test commands (GameAuthority.Scripts.cs)
+        if (HandleSeasons(netId, p, command)) return; // 0.19 seasons and weather: test commands (GameAuthority.Seasons.cs)
         switch (command)
         {
             case DebugFoodCommand c: // 0.12 tests (GameAuthority.Food.cs)
@@ -226,6 +230,7 @@ public sealed partial class GameAuthority
         TickWorldEvents(dt); prof.Lap("world_events"); // 0.17: events, chains, questions, buffs (GameAuthority.WorldEvents.cs)
         TickIntelligence(dt); prof.Lap("intelligence"); // 0.17: worker intelligence level and rules (GameAuthority.Intelligence.cs)
         TickScripts(dt); prof.Lap("scripts"); // 0.18: script mods, queued hooks, on_tick, on_day_start (GameAuthority.Scripts.cs)
+        TickSeasons(dt); prof.Lap("seasons"); // 0.19: crops by season, lightning (GameAuthority.Seasons.cs)
         prof.End();
     }
 
@@ -248,6 +253,7 @@ public sealed partial class GameAuthority
         AddHeroProgress(snapshot); // 0.16: experience, skills, equipment (GameAuthority.HeroSkills.cs)
         snapshot.Factions = FactionStates?.ToData(); // 0.17: NPC factions (GameAuthority.Factions.cs)
         AddWorldEvents(snapshot); // 0.17: event log and buffs (GameAuthority.WorldEvents.cs)
+        AddDiplomacy(snapshot); // 0.19: player factions (GameAuthority.Diplomacy.cs)
         return snapshot;
     }
 

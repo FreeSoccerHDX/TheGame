@@ -19,7 +19,7 @@ public sealed class MapDrawContext
     public WorldSession Session;
     public MapTerrain Terrain;
     /// <summary>Team of the local player (own workers and buildings).</summary>
-    public int LocalTeam = VillageRules.DefaultTeam;
+    public int LocalTeam = VillageRules.LocalTeam;
     public double CenterX, CenterZ;
     public float MetresPerPixel = 4f;
     public Vector2 Size;

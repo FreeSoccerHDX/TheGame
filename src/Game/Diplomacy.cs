@@ -1,0 +1,339 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+
+namespace ModularSandbox.Game;
+
+// 0.19 player factions and diplomacy (roadmap stage 49, concept 14.6).
+//
+// Every player belongs to a team. Team 1 (VillageRules.DefaultTeam, "Siedlergemeinschaft") is the co-op team of
+// every player who did not found or join another one; it is not stored. Player factions (teams 2, 3, …) are founded
+// by a player, who can invite others; an invited player accepts and moves over; a member can leave (back to team 1).
+// Membership is stored by the stable player id (GameSettings.PlayerId / PlayerInfo.PlayerId) in entities/teams.json.
+// A world without that file (all saves before 0.19) has no player factions: everybody is team 1, nothing changes.
+//
+// Between two teams there is a stance: neutral (default), alliance or war. An alliance needs the other team's
+// consent (proposal → accept); war is declared alone; peace after war needs consent; leaving an alliance is alone.
+// Trade offers between players of different teams (not at war) are kept by the authority (not saved) and applied
+// atomically when the other side accepts. Damage between teams needs war AND the server setting PvP (default off).
+public enum DiplomacyStance
+{
+    Neutral = 0,
+    Alliance = 1,
+    War = 2,
+}
+
+/// <summary>A player faction (team &gt;= 2).</summary>
+public sealed class PlayerTeam
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    /// <summary>Player id of the founder.</summary>
+    public string Founder { get; set; } = "";
+    /// <summary>Player ids of the members (the founder included).</summary>
+    public List<string> Members { get; set; } = new();
+    /// <summary>Player ids invited and not yet joined.</summary>
+    public List<string> Invites { get; set; } = new();
+
+    public PlayerTeam Clone() => new() { Id = Id, Name = Name, Founder = Founder, Members = Members.ToList(), Invites = Invites.ToList() };
+}
+
+/// <summary>Stance between two teams (A &lt; B) and an open proposal ("alliance" or "peace") of team <see cref="ProposedBy"/>.</summary>
+public sealed class TeamRelation
+{
+    public int A { get; set; }
+    public int B { get; set; }
+    public DiplomacyStance Stance { get; set; }
+    public int ProposedBy { get; set; }
+    public string Proposal { get; set; }
+
+    public TeamRelation Clone() => new() { A = A, B = B, Stance = Stance, ProposedBy = ProposedBy, Proposal = Proposal };
+}
+
+/// <summary>An open trade offer: FromNet's team gives <see cref="Give"/> and wants <see cref="Want"/> from ToNet's team.</summary>
+public sealed class TradeOffer
+{
+    public long Id { get; set; }
+    public int FromNet { get; set; }
+    public int ToNet { get; set; }
+    public int FromTeam { get; set; }
+    public int ToTeam { get; set; }
+    public List<ItemStack> Give { get; set; } = new();
+    public List<ItemStack> Want { get; set; } = new();
+
+    public TradeOffer Clone() => new() { Id = Id, FromNet = FromNet, ToNet = ToNet, FromTeam = FromTeam, ToTeam = ToTeam, Give = Give.ToList(), Want = Want.ToList() };
+}
+
+/// <summary>Everything about teams the clients mirror (snapshot, TeamsEvent) and the save keeps (without the trades).</summary>
+public sealed class TeamsData
+{
+    public List<PlayerTeam> Teams { get; set; } = new();
+    public List<TeamRelation> Relations { get; set; } = new();
+    /// <summary>Open trade offers (not saved).</summary>
+    public List<TradeOffer> Trades { get; set; } = new();
+    /// <summary>The server allows damage between teams at war.</summary>
+    public bool Pvp { get; set; }
+
+    public TeamsData Clone() => new()
+    {
+        Teams = Teams.Select(t => t.Clone()).ToList(),
+        Relations = Relations.Select(r => r.Clone()).ToList(),
+        Trades = Trades.Select(t => t.Clone()).ToList(),
+        Pvp = Pvp,
+    };
+}
+
+/// <summary>The teams of a world: authority store (entities/teams.json) and client mirror.</summary>
+public sealed class TeamStore
+{
+    public const string FileName = "teams.json";
+    const int FileVersion = 1;
+
+    TeamsData _data = new();
+    readonly Dictionary<string, int> _byPlayer = new(StringComparer.Ordinal);
+
+    /// <summary>Something changed (mirror: after every TeamsEvent; authority: after every rule).</summary>
+    public event Action Changed;
+    public string LastError { get; private set; }
+    public bool FromFile { get; private set; }
+
+    public TeamsData Data => _data;
+    public IReadOnlyList<PlayerTeam> Teams => _data.Teams;
+    public bool Pvp { get => _data.Pvp; set => _data.Pvp = value; }
+
+    /// <summary>Team of a player id (no faction: <see cref="VillageRules.DefaultTeam"/>).</summary>
+    public int TeamOfPlayer(string playerId) =>
+        !string.IsNullOrEmpty(playerId) && _byPlayer.TryGetValue(playerId, out int t) ? t : VillageRules.DefaultTeam;
+
+    public PlayerTeam Get(int team) => _data.Teams.FirstOrDefault(t => t.Id == team);
+
+    /// <summary>"Siedlergemeinschaft" for team 1, else the faction's name (or "Fraktion N").</summary>
+    public string NameOf(int team) => team == VillageRules.DefaultTeam ? DiplomacyRules.DefaultTeamName : Get(team)?.Name is { Length: > 0 } n ? n : $"Fraktion {team}";
+
+    public DiplomacyStance Stance(int a, int b) => a == b ? DiplomacyStance.Alliance : RelationOf(a, b)?.Stance ?? DiplomacyStance.Neutral;
+
+    public TeamRelation RelationOf(int a, int b)
+    {
+        if (a > b) (a, b) = (b, a);
+        return _data.Relations.FirstOrDefault(r => r.A == a && r.B == b);
+    }
+
+    /// <summary>The relation of two teams, created as neutral when missing (authority).</summary>
+    public TeamRelation Relation(int a, int b)
+    {
+        if (a > b) (a, b) = (b, a);
+        var r = RelationOf(a, b);
+        if (r != null) return r;
+        r = new TeamRelation { A = a, B = b };
+        _data.Relations.Add(r);
+        return r;
+    }
+
+    /// <summary>All teams that exist: team 1 and every player faction.</summary>
+    public IEnumerable<int> AllTeams() => _data.Teams.Select(t => t.Id).Prepend(VillageRules.DefaultTeam).Distinct();
+
+    public int NextId() => Math.Max(VillageRules.DefaultTeam, _data.Teams.Count == 0 ? 0 : _data.Teams.Max(t => t.Id)) + 1;
+
+    /// <summary>Rebuilds the player index after the authority changed members.</summary>
+    public void Reindex()
+    {
+        _byPlayer.Clear();
+        foreach (var t in _data.Teams)
+            foreach (var m in t.Members)
+                if (!string.IsNullOrEmpty(m)) _byPlayer[m] = t.Id;
+    }
+
+    public void Raise() => Changed?.Invoke();
+
+    /// <summary>Mirror: replaces everything (snapshot, TeamsEvent).</summary>
+    public void ReplaceAll(TeamsData data)
+    {
+        _data = data?.Clone() ?? new TeamsData();
+        Reindex();
+        Changed?.Invoke();
+    }
+
+    public TeamsData ToData() => _data.Clone();
+
+    sealed class FileDto
+    {
+        public int Version { get; set; }
+        public List<PlayerTeam> Teams { get; set; } = new();
+        public List<TeamRelation> Relations { get; set; } = new();
+    }
+
+    /// <summary>Loads entities/teams.json (missing file = no player factions: everybody is team 1).</summary>
+    public void Load(string entitiesFolder)
+    {
+        FromFile = false;
+        LastError = null;
+        bool pvp = _data.Pvp;
+        _data = new TeamsData { Pvp = pvp };
+        _byPlayer.Clear();
+        if (string.IsNullOrEmpty(entitiesFolder)) return;
+        string path = Path.Combine(entitiesFolder, FileName);
+        if (!File.Exists(path)) return;
+        try
+        {
+            var file = JsonSerializer.Deserialize<FileDto>(GameJson.StripBom(File.ReadAllText(path)), GameJson.Read)
+                       ?? throw new InvalidDataException("empty document");
+            if (file.Version > FileVersion) throw new InvalidDataException($"version {file.Version} is newer than {FileVersion}");
+            _data.Teams = (file.Teams ?? new List<PlayerTeam>()).Where(t => t != null && t.Id > VillageRules.DefaultTeam).Select(t => t.Clone()).ToList();
+            _data.Relations = (file.Relations ?? new List<TeamRelation>()).Where(r => r != null && r.A != r.B).Select(r => r.Clone()).ToList();
+            Reindex();
+            FromFile = true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException)
+        {
+            _data = new TeamsData { Pvp = pvp };
+            _byPlayer.Clear();
+            LastError = $"{FileName}: unreadable, skipped ({e.Message})";
+        }
+    }
+
+    /// <summary>Writes entities/teams.json atomically (only when there is something to keep); problems go to LastError.</summary>
+    public void Save(string entitiesFolder)
+    {
+        LastError = null;
+        if (string.IsNullOrEmpty(entitiesFolder)) return;
+        string path = Path.Combine(entitiesFolder, FileName);
+        if (_data.Teams.Count == 0 && _data.Relations.Count == 0 && !File.Exists(path)) return; // co-op worlds stay as they were
+        try
+        {
+            Directory.CreateDirectory(entitiesFolder);
+            var file = new FileDto { Version = FileVersion, Teams = _data.Teams.Select(t => t.Clone()).ToList(), Relations = _data.Relations.Select(r => r.Clone()).ToList() };
+            string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
+            GameJson.WriteAtomic(path, GameJson.Utf8(json), tmp =>
+            {
+                var back = JsonSerializer.Deserialize<FileDto>(File.ReadAllText(tmp), GameJson.Read);
+                if (back == null || back.Version != FileVersion || (back.Teams?.Count ?? 0) != file.Teams.Count)
+                    throw new InvalidDataException("validation of the written teams file failed");
+            });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException or ArgumentException)
+        {
+            LastError = $"{FileName}: not saved ({e.Message})";
+        }
+    }
+}
+
+/// <summary>Rules and German texts of player factions and diplomacy (authority, UI, tests).</summary>
+public static class DiplomacyRules
+{
+    public const string DefaultTeamName = "Siedlergemeinschaft";
+    public const int MaxNameLength = 24;
+    public const int MaxTradeLines = 6;
+    public const int MaxTradeCount = 10000;
+    public const int MaxOpenTrades = 4;
+
+    public const string TextNotYours = "Das gehört einer anderen Fraktion";
+    public const string TextPvpOff = "PvP ist auf diesem Server ausgeschaltet";
+    public const string TextNotAtWar = "Ihr seid nicht im Krieg mit dieser Fraktion";
+    public const string TextWarFirst = "Erst Frieden schließen, dann ein Bündnis";
+    public const string TextAtWar ="Mit Kriegsgegnern wird nicht gehandelt";
+    public const string TextNoName = "Bitte einen Namen für die Fraktion eingeben";
+    public const string TextNameTaken = "Diesen Namen trägt schon eine Fraktion";
+    public const string TextAlreadyMember = "Du bist schon in einer Fraktion – verlasse sie zuerst";
+    public const string TextNotMember = "Du bist in keiner eigenen Fraktion";
+    public const string TextNoInvite = "Keine Einladung dieser Fraktion";
+    public const string TextNoProposal = "Kein Vorschlag dieser Fraktion offen";
+    public const string TextSameTeam = "Das ist deine eigene Fraktion";
+    public const string TextTradeGone = "Dieses Angebot gilt nicht mehr";
+    public const string TextTradeEmpty = "Das Angebot ist leer";
+    public const string TextTradeMissing = "Im Lager fehlt";
+    public const string TextTradeNoRoom = "Kein Platz im Lager für";
+    public const string TextTradeDone = "Handel abgeschlossen";
+    public const string TextTooMany = "Zu viele offene Angebote";
+
+    /// <summary>"neutral", "verbündet", "Krieg".</summary>
+    public static string StanceText(DiplomacyStance s) => s switch
+    {
+        DiplomacyStance.Alliance => "verbündet",
+        DiplomacyStance.War => "Krieg",
+        _ => "neutral",
+    };
+
+    /// <summary>Log key: "neutral", "alliance", "war".</summary>
+    public static string StanceKey(DiplomacyStance s) => s switch
+    {
+        DiplomacyStance.Alliance => "alliance",
+        DiplomacyStance.War => "war",
+        _ => "neutral",
+    };
+
+    /// <summary>Trimmed name without control characters, at most <see cref="MaxNameLength"/> characters.</summary>
+    public static string CleanName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "";
+        var chars = name.Where(c => !char.IsControl(c)).ToArray();
+        string s = string.Join(' ', new string(chars).Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        return s.Length > MaxNameLength ? s[..MaxNameLength].TrimEnd() : s;
+    }
+
+    /// <summary>Teams of buildings and units: may <paramref name="actor"/> use or tear down what <paramref name="owner"/> owns?</summary>
+    public static bool MayUse(int actor, int owner) => actor == owner;
+
+    /// <summary>Null when <paramref name="attacker"/> may damage what <paramref name="target"/> owns, else the German reason.</summary>
+    public static string DamageProblem(bool pvp, DiplomacyStance stance, int attacker, int target)
+    {
+        if (attacker == target) return TextSameTeam;
+        if (!pvp) return TextPvpOff;
+        if (stance != DiplomacyStance.War) return TextNotAtWar;
+        return null;
+    }
+
+    /// <summary>Merged, positive item lines (null for an invalid list).</summary>
+    public static List<ItemStack> CleanLines(IEnumerable<ItemStack> lines)
+    {
+        var merged = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var l in lines ?? Enumerable.Empty<ItemStack>())
+        {
+            if (string.IsNullOrEmpty(l.Item) || l.Count <= 0 || l.Count > MaxTradeCount) return null;
+            merged[l.Item] = merged.TryGetValue(l.Item, out int n) ? n + l.Count : l.Count;
+        }
+        if (merged.Count > MaxTradeLines) return null;
+        return merged.Select(kv => new ItemStack(kv.Key, kv.Value)).OrderBy(s => s.Item, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>
+    /// Null when the trade can be done now, else the German reason. <paramref name="count"/>(team, item) is the stock,
+    /// <paramref name="free"/>(team, item) how many more of the item fit (int.MaxValue = no limit).
+    /// </summary>
+    public static string TradeProblem(TradeOffer o, DiplomacyStance stance, Func<int, string, int> count, Func<int, string, int> free)
+    {
+        if (o == null) return TextTradeGone;
+        if (o.FromTeam == o.ToTeam) return TextSameTeam;
+        if (stance == DiplomacyStance.War) return TextAtWar;
+        if ((o.Give?.Count ?? 0) + (o.Want?.Count ?? 0) == 0) return TextTradeEmpty;
+        foreach (var g in o.Give)
+            if (count(o.FromTeam, g.Item) < g.Count) return $"{TextTradeMissing}: {ItemName(g.Item)}";
+        foreach (var w in o.Want)
+            if (count(o.ToTeam, w.Item) < w.Count) return $"{TextTradeMissing}: {ItemName(w.Item)}";
+        foreach (var g in o.Give)
+            if (free(o.ToTeam, g.Item) < g.Count - o.Want.Where(w => w.Item == g.Item).Sum(w => w.Count)) return $"{TextTradeNoRoom} {ItemName(g.Item)}";
+        foreach (var w in o.Want)
+            if (free(o.FromTeam, w.Item) < w.Count - o.Give.Where(g => g.Item == w.Item).Sum(g => g.Count)) return $"{TextTradeNoRoom} {ItemName(w.Item)}";
+        return null;
+    }
+
+    /// <summary>Moves the goods in the store (call only after <see cref="TradeProblem"/> returned null). Returns the changed keys.</summary>
+    public static string[] ApplyTrade(VillageStore store, TradeOffer o)
+    {
+        foreach (var g in o.Give) store.Take(o.FromTeam, g.Item, g.Count);
+        foreach (var w in o.Want) store.Take(o.ToTeam, w.Item, w.Count);
+        foreach (var g in o.Give) store.Add(o.ToTeam, g.Item, g.Count);
+        foreach (var w in o.Want) store.Add(o.FromTeam, w.Item, w.Count);
+        return o.Give.Select(g => g.Item).Concat(o.Want.Select(w => w.Item)).Distinct().ToArray();
+    }
+
+    /// <summary>"10× Holz, 5× Stein" (or "nichts").</summary>
+    public static string LinesText(IEnumerable<ItemStack> lines)
+    {
+        var list = (lines ?? Enumerable.Empty<ItemStack>()).Select(l => $"{l.Count}× {ItemName(l.Item)}").ToList();
+        return list.Count == 0 ? "nichts" : string.Join(", ", list);
+    }
+
+    public static string ItemName(string item) => ItemDatabase.Get(item)?.Name is { Length: > 0 } n ? n : item;
+}

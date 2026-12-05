@@ -197,6 +197,23 @@ public sealed class ObstacleField
 
     static readonly ResourceKind[] NaturalKinds = { ResourceKind.Tree, ResourceKind.Rock };
 
+    List<Footprint> _extraList;
+    int _extraListSeen = -1;
+
+    /// <summary>0.18: true if a circle touches one of the <see cref="ExtraBoxes"/> (NPC settlement buildings; the hero's pathfinding).</summary>
+    public bool ExtraBlocks(double x, double z, float radius)
+    {
+        if (ExtraBoxes == null) return false;
+        if (_extraList == null || _extraListSeen != ExtraVersion)
+        {
+            _extraListSeen = ExtraVersion;
+            _extraList = new List<Footprint>(ExtraBoxes() ?? Array.Empty<Footprint>());
+        }
+        foreach (var f in _extraList)
+            if (f.DistanceTo(x, z) < radius) return true;
+        return false;
+    }
+
     bool PushOut(ref double x, ref double z, float radius, ResourceKind kind)
     {
         int grid = kind == ResourceKind.Tree ? DecorRules.TreeGrid : DecorRules.RockGrid;

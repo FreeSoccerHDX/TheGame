@@ -130,7 +130,7 @@ public sealed class EventData
     public double BaseChance { get; set; } = 0.35;
     /// <summary>A new world has no random event before this many world seconds.</summary>
     public double FirstRollSeconds { get; set; } = 600;
-    /// <summary>World days of one season.</summary>
+    /// <summary>0.17 world days of one season; since 0.19 unused (the world's calendar, WorldClock.SeasonDays), kept so old files and mods still read.</summary>
     public int SeasonDays { get; set; } = 2;
     /// <summary>Entries kept in the event log (open questions are never dropped).</summary>
     public int LogSize { get; set; } = 30;
