@@ -9,7 +9,7 @@ namespace ModularSandbox.World;
 /// Foundations on slopes (0.10): ground-level buildings stand on the highest ground point of their
 /// footprint (<see cref="Foundations"/>) on a plinth that reaches below the lowest one: a stone
 /// plinth for stone buildings, wooden posts with a skirt for wooden ones, a compact solid base for
-/// belts, inserters and other small things. Platform posts and the front posts of stairs are
+/// small low things (campfire). Platform posts and the front posts of stairs are
 /// stretched down to the ground. Derived from terrain and building data only (same on every client);
 /// the build preview shows it too.
 /// </summary>

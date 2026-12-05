@@ -75,6 +75,11 @@ public sealed partial class GameAuthority
     {
         var recipe = RecipeDatabase.Get(c.RecipeId);
         if (recipe == null || c.Count <= 0) return;
+        if (RecipeLocked(TeamOf(netId), recipe.Id) is { } locked) // 0.12: tech "unlocks"
+        {
+            Sink?.Send(netId, new NoticeEvent(locked, true));
+            return;
+        }
         var b = StationInReach(netId, p, c.BuildingId, out var def);
         if (b == null || recipe.Station != def.Station) return;
         var s = b.Crafting ??= new StationState();
@@ -280,7 +285,7 @@ public sealed partial class GameAuthority
         return list;
     }
 
-    /// <summary>Take from a crafting station's output (inserters); Count -1 = not a crafting station.</summary>
+    /// <summary>Take from a crafting station's output (machines, carriers); Count -1 = not a crafting station.</summary>
     (string Item, int Count) StationExtract(Building b, Func<string, bool> accept, int max)
     {
         if (!StationCraftRules.IsCraftStation(BuildingDatabase.Get(b?.Def))) return (null, -1);

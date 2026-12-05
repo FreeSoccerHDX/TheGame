@@ -19,7 +19,8 @@ namespace ModularSandbox.World;
 /// <item>"move_to" (right) with a selection gives an order: tree/rock = gather, construction site =
 ///   build, pile = haul to the drop-off, ground = move there (spread out). Without a selection the
 ///   hero walks as before.</item>
-/// <item>Esc deselects; "select_idle_workers" (.) or the HUD button selects the next idle worker.</item>
+/// <item>Esc deselects; "select_idle_workers" (.) or the HUD button selects the next idle worker and
+///   pans the camera to it (0.12, <see cref="CameraRig.LookAway"/>; the hero moving or H returns).</item>
 /// </list>
 /// Orders go to the authority as <see cref="UnitOrderCommand"/>s.
 /// </summary>
@@ -177,7 +178,8 @@ public partial class UnitView
         float bestD = float.MaxValue;
         foreach (var s in _shown.Values)
         {
-            var c = s.Root.Position + new Vector3(0f, 0.55f, 0f);
+            if (!s.Visible) continue;
+            var c = s.Pos + new Vector3(0f, 0.55f, 0f);
             if (cam.IsPositionBehind(c)) continue;
             var sp = cam.UnprojectPosition(c);
             var top = cam.UnprojectPosition(c + new Vector3(0f, 0.7f, 0f));
@@ -201,8 +203,8 @@ public partial class UnitView
         int n = 0;
         foreach (var s in _shown.Values)
         {
-            if (s.Unit.Team != LocalTeam) continue;
-            var c = s.Root.Position + new Vector3(0f, 0.55f, 0f);
+            if (s.Unit.Team != LocalTeam || !s.Visible) continue;
+            var c = s.Pos + new Vector3(0f, 0.55f, 0f);
             if (cam.IsPositionBehind(c) || !rect.Grow(6f).HasPoint(cam.UnprojectPosition(c))) continue;
             _selected.Add(s.Unit.Id);
             n++;
@@ -227,9 +229,16 @@ public partial class UnitView
         if (idle.Count == 0) return;
         _idleCursor = (_idleCursor + 1) % idle.Count;
         _selected.Clear();
-        _selected.Add(idle[_idleCursor].Id);
+        long id = idle[_idleCursor].Id;
+        _selected.Add(id);
         RefreshPanel();
+        LookAt(id);
     }
+
+    /// <summary>Pans the camera to a unit for a moment (0.12, <see cref="CameraRig.LookAway"/>).</summary>
+    public void LookAt(long id) =>
+        _view.Rig?.LookAway(() => _shown.TryGetValue(id, out var s) && s.Visible ? s.Pos
+            : _store.Get(id) is { } u ? new Vector3((float)(u.X - _view.OriginX), Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, u.X, u.Z), -0.5f), (float)(u.Z - _view.OriginZ)) : null);
 
     // ---------------------------------------------------------------- orders
 

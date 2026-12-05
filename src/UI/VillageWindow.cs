@@ -32,7 +32,14 @@ public partial class VillageWindow : Control
     readonly Label _trainCost, _population, _queueText, _reason;
     readonly AmountSelector _amount;
     readonly Button _train, _cancel;
+    readonly Button _research;
     readonly ProgressBar _progress;
+    // 0.12 job board: storage capacity line and the priorities per job category (town centre).
+    readonly Label _capText;
+    readonly VBoxContainer _jobsColumn;
+    readonly Button[] _jobButtons = new Button[JobRules.CategoryCount];
+    readonly Label[] _jobCounts = new Label[JobRules.CategoryCount];
+    double _jobsTimer;
 
     WorldSession _session;
     BuildingStore _store;
@@ -42,6 +49,11 @@ public partial class VillageWindow : Control
     bool _dirty = true;
     double _rangeCheck;
     double _stateTime;
+    // Training bar: progress and trained count when the last state arrived, and the value shown (never runs backwards
+    // within one worker). On the host the building object is the authority's own and its Progress is live, so the bar
+    // extrapolates only from the remembered value instead of adding the elapsed time to a live value twice.
+    double _baseProgress, _shownProgress;
+    int _baseTrained = -1;
     int _count = 1;
 
     public long BuildingId { get; private set; }
@@ -51,7 +63,14 @@ public partial class VillageWindow : Control
     public Rect2 DepositRect => _deposit.GetGlobalRect();
     public Rect2 TrainRect => _train.GetGlobalRect();
     public Rect2 CancelRect => _cancel.GetGlobalRect();
+    public Rect2 ResearchRect => _research.GetGlobalRect();
     public bool CanTrain => _trainColumn.Visible && !_train.Disabled;
+    /// <summary>0.12: screen rectangle of the priority button of a job category (tests).</summary>
+    public Rect2 JobButtonRect(JobCategory c) => _jobButtons[(int)c].GetGlobalRect();
+    /// <summary>0.12: text of the job section, e.g. "Holz Normal 2 | Stein Niedrig 0 | …" (tests).</summary>
+    public string JobsText { get; private set; } = "";
+    /// <summary>0.12: the capacity line of the stockpile (tests).</summary>
+    public string CapacityText => _capText.Text;
 
     /// <summary>Finds or creates the window under the HUD and opens it for a village building.</summary>
     public static VillageWindow OpenFor(Control hud, WorldSession session, long buildingId)
@@ -93,6 +112,18 @@ public partial class VillageWindow : Control
         _status.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _status.ClipText = true;
         header.AddChild(_status);
+        _research = CraftingStyle.SmallButton("Forschung", 0, 30, 14); // 0.12: opens the research window (ResearchWindow.cs)
+        _research.Name = "Research";
+        _research.TooltipText = "Forschung und Zeitalter (Taste T)";
+        _research.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _research.Pressed += () =>
+        {
+            var hud = GetParent<Control>();
+            Close();
+            hud?.GetNodeOrNull<InventoryWindow>("Inventory")?.Close();
+            ResearchWindow.Find(hud)?.Open();
+        };
+        header.AddChild(_research);
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
         close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -121,6 +152,11 @@ public partial class VillageWindow : Control
         stockCol.AddChild(_stock);
         _stockEmpty = CraftingStyle.Text("Das Dorflager ist leer.", 14, UiTheme.TextDim);
         stockCol.AddChild(_stockEmpty);
+        _capText = CraftingStyle.Text("", 12, UiTheme.TextDim);
+        _capText.Name = "Capacity";
+        _capText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _capText.CustomMinimumSize = new Vector2(ColumnWidth - 24, 0);
+        stockCol.AddChild(_capText);
         left.AddChild(CraftingStyle.Quiet(new Control { SizeFlagsVertical = SizeFlags.ExpandFill }));
         _depositInfo = CraftingStyle.Text("", 13, UiTheme.TextDim);
         _depositInfo.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -180,6 +216,43 @@ public partial class VillageWindow : Control
         qrow.AddChild(_cancel);
         _progress = UiTheme.WorkBar(ColumnWidth, 10);
         _trainColumn.AddChild(_progress);
+
+        // ---- third column: job priorities (town centre, 0.12)
+        _jobsColumn = CraftingStyle.Quiet(UiTheme.VBox(8));
+        _jobsColumn.Name = "Jobs";
+        _jobsColumn.CustomMinimumSize = new Vector2(230, 0);
+        body.AddChild(_jobsColumn);
+        _jobsColumn.AddChild(CraftingStyle.Text("Arbeitsverteilung", 15, UiTheme.AccentHover, bold: true));
+        var jobsBox = new PanelContainer { MouseFilter = MouseFilterEnum.Pass };
+        jobsBox.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
+        _jobsColumn.AddChild(jobsBox);
+        var jcol = CraftingStyle.Quiet(UiTheme.VBox(6));
+        jobsBox.AddChild(jcol);
+        for (int i = 0; i < JobRules.CategoryCount; i++)
+        {
+            var cat = (JobCategory)i;
+            var row = CraftingStyle.Quiet(UiTheme.HBox(8));
+            var name = CraftingStyle.Text(JobRules.NameOf(cat), 14, UiTheme.Text);
+            name.CustomMinimumSize = new Vector2(76, 0);
+            row.AddChild(name);
+            var button = CraftingStyle.SmallButton("Normal", 78, 26, 13);
+            button.Name = "Job_" + JobRules.KeyOf(cat);
+            button.FocusMode = FocusModeEnum.None;
+            button.TooltipText = "Klicken: Vorrang ändern (Aus, Niedrig, Normal, Hoch)";
+            button.Pressed += () => CyclePriority(cat);
+            _jobButtons[i] = button;
+            row.AddChild(button);
+            var count = CraftingStyle.Text("0", 13, UiTheme.TextDim);
+            count.TooltipText = "Arbeiter in dieser Tätigkeit";
+            count.MouseFilter = MouseFilterEnum.Pass;
+            _jobCounts[i] = count;
+            row.AddChild(count);
+            jcol.AddChild(row);
+        }
+        var hint = CraftingStyle.Text("Untätige Arbeiter suchen sich selbst Arbeit. Ist das Lager voll, ruhen sie sich aus.", 12, UiTheme.TextDim);
+        hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        hint.CustomMinimumSize = new Vector2(220, 0);
+        _jobsColumn.AddChild(hint);
     }
 
     static Button AccentButton(string text, float width)
@@ -229,7 +302,7 @@ public partial class VillageWindow : Control
     {
         if (b.Id != BuildingId) return;
         _dirty = true;
-        _stateTime = Time.GetTicksMsec() / 1000.0;
+        StampTraining(b);
     }
 
     void OnVillageChanged(int team) => _dirty = true;
@@ -244,13 +317,16 @@ public partial class VillageWindow : Control
         BuildingId = buildingId;
         _title.Text = def.Name;
         _trainColumn.Visible = VillageRules.Trains(def);
+        _research.Visible = VillageRules.Trains(def);
+        _jobsColumn.Visible = VillageRules.Trains(def);
         _deposit.Visible = _depositInfo.Visible = VillageRules.IsDropOff(def);
         if (!same) _count = 1;
         HookInventoryWindow();
         Visible = true;
         _dirty = true;
         _rangeCheck = 0.25;
-        _stateTime = Time.GetTicksMsec() / 1000.0;
+        _baseTrained = -1;
+        StampTraining(b);
         Refresh();
         Place();
         if (!same) AudioManager.Play(Sfx.InventoryOpen);
@@ -298,6 +374,12 @@ public partial class VillageWindow : Control
                 return;
             }
         }
+        _jobsTimer -= delta;
+        if (_jobsTimer <= 0)
+        {
+            _jobsTimer = 1.0; // worker counts and capacities change without a village event
+            _dirty = true;
+        }
         if (_dirty) Refresh();
         UpdateProgress();
         Place();
@@ -321,8 +403,41 @@ public partial class VillageWindow : Control
         if (b == null || def == null || _village == null) return;
         RefreshStock();
         RefreshDeposit();
-        if (VillageRules.Trains(def)) RefreshTraining(b, def);
+        if (VillageRules.Trains(def))
+        {
+            RefreshTraining(b, def);
+            RefreshJobs();
+        }
         else _status.Text = "";
+    }
+
+    int Capacity(string key) => _store == null ? int.MaxValue : StorageRules.Capacity(_store.All, Team, key);
+
+    void RefreshJobs()
+    {
+        var table = _village.JobsOf(Team);
+        var counts = new int[JobRules.CategoryCount];
+        foreach (var u in _session?.Units?.All ?? (IEnumerable<Unit>)Array.Empty<Unit>())
+            if (u.Team == Team && JobRules.CategoryOf(u, id => BuildingDatabase.Get(_store.Get(id)?.Def)) is { } c) counts[(int)c]++;
+        var parts = new List<string>();
+        for (int i = 0; i < JobRules.CategoryCount; i++)
+        {
+            var cat = (JobCategory)i;
+            int p = JobRules.Priority(table, cat);
+            _jobButtons[i].Text = JobRules.PriorityText(p);
+            _jobButtons[i].Disabled = _session?.Actions == null;
+            _jobButtons[i].AddThemeColorOverride("font_color", p == 0 ? UiTheme.TextDim : p == JobRules.MaxPriority ? UiTheme.Positive : UiTheme.Text);
+            _jobCounts[i].Text = counts[i] == 1 ? "1 Arbeiter" : $"{counts[i]} Arbeiter";
+            parts.Add($"{JobRules.NameOf(cat)} {JobRules.PriorityText(p)} {counts[i]}");
+        }
+        JobsText = string.Join(" | ", parts);
+    }
+
+    void CyclePriority(JobCategory cat)
+    {
+        int p = JobRules.Priority(_village?.JobsOf(Team), cat);
+        Send(new JobPriorityCommand(JobRules.KeyOf(cat), (p + 1) % (JobRules.MaxPriority + 1)));
+        AudioManager.Play(Sfx.UiClick);
     }
 
     void RefreshStock()
@@ -336,6 +451,9 @@ public partial class VillageWindow : Control
             .OrderBy(kv => Array.IndexOf(VillageRules.BarKeys, kv.Key) is int i && i >= 0 ? i : 99)
             .ThenBy(kv => VillageRules.NameOf(kv.Key)).ToList();
         _stockEmpty.Visible = items.Count == 0;
+        int capItems = Capacity("item.wood"), capFood = Capacity(VillageRules.Food);
+        _capText.Text = capItems == int.MaxValue ? "" : $"Platz je Rohstoff: {UiTheme.Number(capItems)} · Nahrung: {UiTheme.Number(capFood)} (jedes Lager erweitert ihn)";
+        _capText.Visible = _capText.Text.Length > 0;
         foreach (var (key, n) in items)
         {
             var line = CraftingStyle.Quiet(UiTheme.HBox(6));
@@ -343,8 +461,10 @@ public partial class VillageWindow : Control
             var name = CraftingStyle.Text(VillageRules.NameOf(key), 14, UiTheme.Text);
             name.CustomMinimumSize = new Vector2(70, 0);
             line.AddChild(name);
-            var count = CraftingStyle.Text(UiTheme.Number(n), 15, UiTheme.Text, bold: true);
-            count.CustomMinimumSize = new Vector2(44, 0);
+            int cap = Capacity(key);
+            double fill = StorageRules.Fill(n, cap);
+            var count = CraftingStyle.Text(StorageRules.Text(n, cap), 15, fill >= 1 ? new Color(1f, 0.45f, 0.4f) : fill >= 0.9 ? UiTheme.Warning : UiTheme.Text, bold: true);
+            count.CustomMinimumSize = new Vector2(84, 0);
             count.HorizontalAlignment = HorizontalAlignment.Right;
             line.AddChild(count);
             _stock.AddChild(line);
@@ -404,8 +524,29 @@ public partial class VillageWindow : Control
         var def = BuildingDatabase.Get(b?.Def);
         var t = b?.Training;
         if (t == null || t.Queued <= 0 || def == null || !_progress.Visible) return;
+        if (t.Trained != _baseTrained) StampTraining(b);
         double running = t.Status?.Length > 0 ? 0 : Math.Max(0, Time.GetTicksMsec() / 1000.0 - _stateTime);
-        _progress.Value = Math.Clamp((t.Progress + running) / Math.Max(0.1, def.TrainSeconds), 0, 1);
+        double seconds = Math.Max(0.1, def.TrainSeconds);
+        // Wait at the end until the authority reports the worker (no jump back to an earlier value).
+        double value = Math.Clamp(Math.Max(t.Progress, _baseProgress + running) / seconds, 0, 0.995);
+        _shownProgress = Math.Max(_shownProgress, value);
+        _progress.Value = _shownProgress;
+    }
+
+    /// <summary>Value of the training bar 0..1 (tour checks that it never runs backwards).</summary>
+    internal double TrainingBarValue => _progress.Visible ? _progress.Value : -1;
+
+    /// <summary>Remembers the training state that just arrived; a new worker in training starts the bar from its value.</summary>
+    void StampTraining(Building b)
+    {
+        var t = b?.Training;
+        _stateTime = Time.GetTicksMsec() / 1000.0;
+        _baseProgress = t?.Progress ?? 0;
+        if (t == null || t.Trained != _baseTrained || t.Queued <= 0)
+        {
+            _baseTrained = t?.Trained ?? -1;
+            _shownProgress = Math.Clamp(_baseProgress / Math.Max(0.1, BuildingDatabase.Get(b?.Def)?.TrainSeconds ?? 1), 0, 1);
+        }
     }
 
     /// <summary>Presses "Alles einlagern" like a click (MP test; pushed clicks can miss an unfocused client window).</summary>

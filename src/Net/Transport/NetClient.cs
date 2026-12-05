@@ -413,6 +413,7 @@ public partial class NetClient : Node, IPlayerDirectory
         session.Units = mirror.Units; // 0.11: worker units
         if (w.Snapshot != null) mirror.ApplySnapshot(w.Snapshot);
         session.Village = mirror.Village; // 0.11
+        session.Tech = mirror.Tech; // 0.12
         session.NeedsEnabled = mirror.NeedsEnabled;
         session.Entities = EntityStore.FromList(w.Snapshot?.Entities);
         session.Actions = mirror;

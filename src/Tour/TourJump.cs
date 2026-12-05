@@ -13,9 +13,8 @@ namespace ModularSandbox;
 public partial class Main
 {
     /// <summary>
-    /// Single-player tour step (--shots), after TourPower: on a flat spot places a row of three belts
-    /// across the way and a chest behind it (build menu, materials through the authority), walks across
-    /// the belts (not blocked, feet lifted onto them), jumps in place (height, landing; screenshot
+    /// Single-player tour step (--shots), after TourPower: on a flat spot places a chest across the way
+    /// (build menu, materials through the authority), jumps in place (height, landing; screenshot
     /// "jump" at the top), is blocked by the chest without jumping, jumps over it, jumps onto it and
     /// walks off it (falls and lands). Prints "[auto] jump: … ok=…" lines.
     /// </summary>
@@ -24,9 +23,8 @@ public partial class Main
         var p = _world?.Player;
         var inv = _authority?.InventoryOf(NetConst.HostNetId);
         var menu = _hud.Build;
-        var beltDef = BuildingDatabase.Get("building.conveyor");
         var chestDef = BuildingDatabase.Get("building.chest");
-        if (p == null || inv == null || beltDef == null || chestDef == null)
+        if (p == null || inv == null || chestDef == null)
         {
             GD.Print("[auto] jump: setup ok=False (no player, authority or buildings)");
             return;
@@ -42,13 +40,11 @@ public partial class Main
             _world.Rig.SnapToTarget();
             await Wait(0.6);
             int cx = (int)Math.Floor(p.WorldX), cz = (int)Math.Floor(p.WorldZ);
-            // Belts at x = cx+2 (z = cz-1..cz+1), chest at (cx+6, cz); the walk line z = cz+0.5 must be free.
+            // Chest at (cx+6, cz); the walk line z = cz+0.5 must be free.
             bool Fits(int x, int z)
             {
-                for (int k = -1; k <= 1; k++)
-                    if (menu.CheckPlacement(beltDef, x + 2, z + k, 2) != null) return false;
                 if (menu.CheckPlacement(chestDef, x + 6, z, 0) != null) return false;
-                for (int k = 3; k <= 9; k++)
+                for (int k = 1; k <= 9; k++)
                     if (k != 6 && menu.CheckPlacement(chestDef, x + k, z, 0) != null) return false;
                 return true;
             }
@@ -61,7 +57,6 @@ public partial class Main
                 cz = (int)Math.Floor(p.WorldZ);
             }
             _world.Rig.SnapToTarget();
-            var belts = await PlaceConveyorLine(new[] { beltDef, beltDef, beltDef }, cx + 2, cz - 1, 2, store);
             menu.Open();
             menu.Select(chestDef.Id);
             while (menu.BuildRotation != 0) menu.Rotate();
@@ -70,21 +65,11 @@ public partial class Main
             var chest = store.All.FirstOrDefault(b => b.Def == chestDef.Id && b.X == cx + 6 && b.Z == cz);
             menu.SetMode(UI.BuildMenu.Mode.None);
             menu.Close();
-            GD.Print(Inv($"[auto] jump: placed {belts.Count(b => b != null)} belts and chest #{chest?.Id} ok={belts.All(b => b != null) && chest != null}"));
+            GD.Print(Inv($"[auto] jump: placed chest #{chest?.Id} ok={chest != null}"));
 
-            // 1) Walk across the belts: not blocked, the feet step up onto them.
+            // 1) Walk to the start of the jump line.
             double z = cz + 0.5;
-            await LevelWalk(cx + 0.5, z, 3);
-            float maxLift = 0f;
-            p.SetMoveTarget(cx + 4.5, z);
-            ulong t0 = Time.GetTicksMsec();
-            while (p.HasTarget && Time.GetTicksMsec() - t0 < 4000)
-            {
-                await Frames(1);
-                if (p.WorldX > cx + 2.1 && p.WorldX < cx + 2.9) maxLift = Mathf.Max(maxLift, p.Elevation - p.GroundAt(p.WorldX, p.WorldZ));
-            }
-            bool across = Dist(p.WorldX, p.WorldZ, cx + 4.5, z) < 0.5;
-            GD.Print(Inv($"[auto] jump: walked over the belts: across={across} x {p.WorldX - cx:0.00} (target 4.5), feet lifted {maxLift:0.00} m on the belts ok={across && maxLift > 0.1f && maxLift < 0.35f}"));
+            await LevelWalk(cx + 4.5, z, 4);
 
             // 2) Jump in place: about 1 m high, lands on the ground; screenshot at the top.
             await Wait(0.3);

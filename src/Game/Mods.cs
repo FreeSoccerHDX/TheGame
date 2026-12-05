@@ -59,7 +59,7 @@ public sealed class LoadedMod
 public static class ModRules
 {
     /// <summary>Data files a mod may contain (in load order).</summary>
-    public static readonly string[] DataFiles = { "items.json", "resources.json", "recipes.json", "buildings.json", "entities.json" };
+    public static readonly string[] DataFiles = { "items.json", "resources.json", "recipes.json", "buildings.json", "entities.json", "ages.json", "techs.json" };
 
     static readonly JsonNodeOptions NodeOptions = new() { PropertyNameCaseInsensitive = true };
 

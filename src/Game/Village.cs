@@ -151,6 +151,8 @@ public sealed class VillageTeamData
     public int Workers { get; set; }
     /// <summary>Population limit (reported by the authority).</summary>
     public int Capacity { get; set; }
+    /// <summary>0.12 job board: priority 0..3 per job category key (JobRules.Keys); null = all off.</summary>
+    public Dictionary<string, int> Jobs { get; set; }
 
     public VillageTeamData Clone() => new()
     {
@@ -158,6 +160,7 @@ public sealed class VillageTeamData
         Items = new Dictionary<string, int>(Items ?? new Dictionary<string, int>()),
         Workers = Workers,
         Capacity = Capacity,
+        Jobs = Jobs == null ? null : new Dictionary<string, int>(Jobs),
     };
 }
 
@@ -237,6 +240,16 @@ public sealed class VillageStore
     }
 
     public void Raise(int team) => Changed?.Invoke(team);
+
+    /// <summary>0.12: job priorities of a team (category key → 0..3), null if never set.</summary>
+    public IReadOnlyDictionary<string, int> JobsOf(int team) => _teams.TryGetValue(team, out var t) ? t.Jobs : null;
+
+    /// <summary>0.12: replaces the job priorities of a team (authority after a JobPriorityCommand, mirror after a JobConfigEvent).</summary>
+    public void SetJobs(int team, IReadOnlyDictionary<string, int> jobs, bool raise = true)
+    {
+        Team(team).Jobs = jobs == null ? null : new Dictionary<string, int>(jobs);
+        if (raise) Changed?.Invoke(team);
+    }
 
     public List<VillageTeamData> ToData() => _teams.Values.OrderBy(t => t.Team).Select(t => t.Clone()).ToList();
 

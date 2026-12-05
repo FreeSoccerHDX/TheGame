@@ -39,6 +39,7 @@ public static class VillageModels
         "building.town_center" or "town_center" => TownCenter(),
         "building.storehouse" or "storehouse" => Storehouse(),
         "building.house" or "house" => House(),
+        "building.school" or "school" => School(), // 0.12: research building
         _ => null,
     };
 
@@ -161,6 +162,37 @@ public static class VillageModels
         Box(root, new Vector3(0.05f, 0.3f, 0.35f), Glass, new Vector3(0.87f, 0.95f, 0.1f));
         GableRoof(root, 1.9f, 1.8f, 0.2f + wallH, 0.95f, Thatch, Wood);
         Box(root, new Vector3(0.25f, 0.7f, 0.25f), Stone, new Vector3(0.55f, 2.05f, 0.35f)); // chimney
+        return root;
+    }
+
+    // ---------------------------------------------------------------- school (3×3, about 3.2 m; 0.12 research building)
+
+    static Node3D School()
+    {
+        var root = new Node3D();
+        Box(root, new Vector3(2.9f, 0.25f, 2.9f), StoneDark, new Vector3(0, 0.125f, 0));
+        Box(root, new Vector3(0.9f, 0.14f, 0.3f), Stone, new Vector3(0, 0.07f, -1.55f));
+        const float wallY = 0.25f, wallH = 1.45f, w = 2.5f, d = 2.3f;
+        Box(root, new Vector3(w, wallH, d), Plaster, new Vector3(0, wallY + wallH / 2, 0));
+        foreach (var x in new[] { -w / 2, w / 2 })
+        foreach (var z in new[] { -d / 2, d / 2 })
+            Box(root, new Vector3(0.14f, wallH, 0.14f), WoodDark, new Vector3(x, wallY + wallH / 2, z));
+        Box(root, new Vector3(w + 0.08f, 0.12f, d + 0.08f), WoodDark, new Vector3(0, wallY + wallH, 0));
+        // Door in the middle of the front (−Z), tall windows beside it and at the sides.
+        Box(root, new Vector3(0.6f, 1.0f, 0.06f), WoodDark, new Vector3(0, wallY + 0.5f, -d / 2 - 0.03f));
+        foreach (var x in new[] { -0.8f, 0.8f })
+            Box(root, new Vector3(0.36f, 0.6f, 0.05f), Glass, new Vector3(x, wallY + 0.85f, -d / 2 - 0.03f));
+        foreach (var s in new[] { -1f, 1f })
+        foreach (var z in new[] { -0.5f, 0.5f })
+            Box(root, new Vector3(0.05f, 0.6f, 0.36f), Glass, new Vector3(s * (w / 2 + 0.03f), wallY + 0.85f, z));
+        GableRoof(root, w + 0.2f, d + 0.2f, wallY + wallH + 0.06f, 1.0f, StoneDark, Wood);
+        // Bell tower on the ridge with a small pyramid roof and a bell.
+        float ridge = wallY + wallH + 1.06f;
+        Box(root, new Vector3(0.5f, 0.55f, 0.5f), Wood, new Vector3(0, ridge + 0.1f, 0));
+        Cyl(root, 0f, 0.45f, 0.45f, StoneDark, new Vector3(0, ridge + 0.6f, 0), new Vector3(0, 45, 0), 4);
+        Cyl(root, 0.06f, 0.13f, 0.18f, FoodRed, new Vector3(0, ridge + 0.1f, -0.26f), null, 8);
+        // A slate board by the door.
+        Box(root, new Vector3(0.5f, 0.38f, 0.05f), StoneDark, new Vector3(-1.0f, 0.55f, -1.32f), new Vector3(-12, 0, 0));
         return root;
     }
 

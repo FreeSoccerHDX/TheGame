@@ -7,7 +7,7 @@ namespace ModularSandbox.World;
 /// Jumping, falling and walking over low buildings (0.10). A jump (action "jump", Space) lifts the
 /// feet about <see cref="WalkRules.JumpHeight"/> with gravity; not while swimming or in the air (no
 /// double jump). Buildings whose top is within <see cref="WalkRules.StepUp"/> of the feet do not block
-/// (<see cref="ObstacleField.FeetAbove"/>): low ones (belts, inserters, sorters) are always walked
+/// (<see cref="ObstacleField.FeetAbove"/>): low ones (a stepHeight, none shipped since 0.12) are always walked
 /// over, taller ones only while the jump lifts the feet high enough; the figure then stands on their
 /// top and falls when it walks off. On platforms and stairs the level rules keep deciding where the
 /// figure may go (a jump there only goes up and down). Elevation is synced as before; the airborne

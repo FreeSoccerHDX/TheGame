@@ -55,7 +55,7 @@ public static class Foundations
     }
 
     /// <summary>
-    /// Look by the building: belts, inserters and other small low 1×1 buildings get a compact solid
+    /// Look by the building: small low 1×1 buildings get a compact solid
     /// base, buildings mostly made of stone a stone plinth, everything else wooden posts with a skirt.
     /// </summary>
     public static Style StyleOf(BuildingDef def)

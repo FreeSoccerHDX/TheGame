@@ -41,7 +41,10 @@ public sealed class ResourceField
 {
     /// <summary>Rocks smaller than this scale can be stepped over (same rule as the obstacle field).</summary>
     public const float MinBlockingRockScale = 0.5f;
-    const int CacheLimit = 16384;
+    /// <summary>Most cached nodes (then the cache starts over); the authority's field keeps more (0.12: workers all over the map).</summary>
+    public int CacheLimit { get; init; } = 16384;
+    /// <summary>Cache size for the authority's own field (GameAuthority node lookup).</summary>
+    public const int AuthorityCacheLimit = 1 << 19;
 
     readonly WorldGenerator _gen;
     readonly WorldChanges _changes;

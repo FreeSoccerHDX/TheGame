@@ -21,6 +21,10 @@
 .PARAMETER Windowed  Run the clients with a window instead of --headless.
 .PARAMETER SkipHost  Only scenario 1.
 .PARAMETER Strict    The "needs rules" checks also decide the exit code.
+.PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
+                     machines, power, workers, village, research, jobs, food, jump, mods). Only these feature
+                     steps run (plus connection, sync and log checks), the clients leave early. Agents test their
+                     own feature this way; the full run (no -Only) is for the release.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File tools\mp_test.ps1
@@ -30,7 +34,8 @@ param(
     [string]$RunDir = "",
     [switch]$Windowed,
     [switch]$SkipHost,
-    [switch]$Strict
+    [switch]$Strict,
+    [string]$Only = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -113,7 +118,15 @@ function Wait-Exit([string]$name, [int]$seconds) {
     return $true
 }
 
+$script:OnlyKeys = @($Only -split ',' | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
+# Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
+$script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
+    'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods') }
+$script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
+
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
+    if ($script:OnlyKeys.Count -gt 0 -and $script:GroupKeys.ContainsKey($group) -and -not ($script:GroupKeys[$group] | Where-Object { $script:OnlyKeys -contains $_ })) { return }
     $script:Results.Add([pscustomobject]@{ Group = $group; Name = $name; Ok = $ok; Detail = $detail })
 }
 
@@ -257,6 +270,24 @@ function Test-Village([string]$name, [string]$label, [string]$observer, [string]
     return $fin
 }
 
+# Food (0.12, Main.MpFood / MpWatchFood): the client builds a field; "Nahrung" on, the job board employs a worker who sows it, the growth
+# is sped up and the harvest puts grain into the field's storage; the observer sees the stages and the grain.
+function Test-Food([string]$name, [string]$label, [string]$observer, [string]$observerLabel, [switch]$GrainOnly) {
+    $f = Get-Line $name '^\[mp\] food: '
+    Add-Result 'food' "$label builds a field that is sown, ripens and gives grain" ([bool]("$f" -match 'ok=True')) "$f"
+    if (-not $observer) { return }
+    if ("$f" -match 'field #(\d+) ') {
+        $fid = $Matches[1]
+        $grown = Get-FirstLine $observer "^\[mp\] food[=~] #$fid building\.field stage=[1-4] "
+        $grain = Get-FirstLine $observer "^\[mp\] food[=~] #$fid building\.field stage=\d grain=[1-9]"
+        Add-Result 'food' "$observerLabel sees ${label}'s field grow and its grain" (($GrainOnly -or [bool]$grown) -and [bool]$grain) "$grown | $grain"
+        if (-not $GrainOnly) {
+            $prio = Get-Line $observer '^\[mp\] jobs-config team=1 .*food=3'
+            Add-Result 'food' "$observerLabel sees ${label}'s ""Nahrung"" priority that employed the farmer" ([bool]$prio -and "$f" -match 'employed=True') "$prio"
+        }
+    } else { Add-Result 'food' "$observerLabel sees ${label}'s field grow and its grain" $false "no field: $f" }
+}
+
 function Test-Errors([string]$group, [string[]]$names) {
     $bad = @()
     foreach ($n in $names) {
@@ -295,9 +326,9 @@ $ready = Wait-Line 'server' '^\[server\] ready' 60
 Add-Result $G 'dedicated server starts on 127.0.0.1' ([bool]$ready -and [bool](Get-Line 'server' "listening on 127\.0\.0\.1:$port")) "$ready"
 
 if ($ready) {
-    Start-Game 'anna' @("--join=$join", '--name=Anna', '--mp-test=a', '--mp-time=420', "--saves=$RunDir\anna_saves", "--settings=$setA") | Out-Null
+    Start-Game 'anna' (@("--join=$join", '--name=Anna', '--mp-test=a', '--mp-time=420', "--saves=$RunDir\anna_saves", "--settings=$setA") + $script:MpOnlyArg) | Out-Null
     $aJoined = Wait-Line 'anna' '^\[mp\] joined as' 120
-    Start-Game 'ben' @("--join=$join", '--name=Ben', '--mp-test=b', '--mp-time=70', "--saves=$RunDir\ben_saves", "--settings=$setB") | Out-Null
+    Start-Game 'ben' (@("--join=$join", '--name=Ben', '--mp-test=b', '--mp-time=70', "--saves=$RunDir\ben_saves", "--settings=$setB") + $script:MpOnlyArg) | Out-Null
     $bJoined = Wait-Line 'ben' '^\[mp\] joined as' 120
     Add-Result $G 'Anna connects' ([bool]$aJoined) "$aJoined"
     Add-Result $G 'Ben connects' ([bool]$bJoined) "$bJoined"
@@ -420,14 +451,23 @@ if ($ready) {
     Add-Result 'levels' 'Anna walks up stairs onto a platform (level +1)' ([bool]("$lvlA" -match 'up=True')) "$lvlA"
     $machA = Get-Line 'anna' '^\[mp\] machine:'
     Add-Result 'machines' 'Anna places a saw, puts wood in and takes planks out' ([bool]("$machA" -match 'ok=True')) "$machA"
-    # Conveyors (stage 25, Main.MpConveyors)
-    $convA = Get-Line 'anna' '^\[mp\] conveyor:'
-    Add-Result 'conveyors' 'Anna: chest -> inserter -> belts -> chest moves items' ([bool]("$convA" -match 'ok=True')) "$convA"
     # Village (0.11): Anna deposits and builds; Carl (joining later) sees the stockpile she left.
     $finA = Test-Village 'anna' 'Anna' $null $null
+    Test-Food 'anna' 'Anna' 'carl' 'Carl (joining later)' -GrainOnly
     $carlV = Get-FirstLine 'carl' '^\[mp\] village= '
     $carlFin = if ("$carlV" -match 'village= (.*)$') { $Matches[1] } else { '!' }
     Add-Result 'village' 'Carl (joining later) sees the stockpile Anna left' ((Strip-Gathered $carlFin) -eq (Strip-Gathered $finA) -and $finA -match 'item\.') "Anna: $finA | Carl: $carlFin"
+    # Research and ages (0.12, Main.MpTech / MpWatchTech): Anna researches Tragekoerbe and advances to Dorf;
+    # Carl (joining later) gets age, techs and the unlocked school with the snapshot; the server saves tech.json.
+    $techA = Get-Line 'anna' '^\[mp\] tech: '
+    Add-Result 'research' 'Anna researches a tech and advances to Dorf through the research window; the school unlocks' ([bool]("$techA" -match 'ok=True')) "$techA"
+    $techC = Get-FirstLine 'carl' '^\[mp\] tech= '
+    Add-Result 'research' 'Carl (joining later) sees age Dorf, the researched tech and the unlocked school' ([bool]("$techC" -match 'age=age\.village .*tech\.baskets.* school=open')) "$techC"
+    $tfile = if ($world) { Join-Path $world.FullName 'entities/tech.json' } else { '' }
+    Add-Result 'research' 'server saves the research state (entities/tech.json)' ([bool]($tfile -and (Test-Path $tfile) -and ((Get-Content $tfile -Raw) -match 'age\.village'))) "$tfile"
+    # Job board (0.12, Main.MpJobs): Anna raises "Bauen", idle workers build a storehouse site by themselves.
+    $jA = Get-Line 'anna' '^\[mp\] jobs: '
+    Add-Result 'jobs' 'Anna raises "Bauen": idle workers build a storehouse site by themselves, capacity +100' ([bool]("$jA" -match 'ok=True')) "$jA"
     # Jumping (0.10, Main.MpJump / Main.WatchRemoteJumps): Ben jumps, Anna sees his figure go up and come down.
     $jumpB = Get-Line 'ben' '^\[mp\] jump:'
     Add-Result 'jump' 'Ben jumps and lands' ([bool]("$jumpB" -match 'ok=True')) "$jumpB"
@@ -478,12 +518,12 @@ if (-not $SkipHost) {
     $setH = Write-Settings 'hanna' 'Hanna' $idH
     $setD = Write-Settings 'dora' 'Dora' $idD
     $hostSaves = Join-Path $RunDir 'host_saves'
-    Start-Game 'hanna' @("--host=$port2", '--bind=127.0.0.1', '--world=HostTest', '--seed=777', '--mp-test=host', '--mp-time=390',
-        "--saves=$hostSaves", "--settings=$setH") | Out-Null
+    Start-Game 'hanna' (@("--host=$port2", '--bind=127.0.0.1', '--world=HostTest', '--seed=777', '--mp-test=host', '--mp-time=390',
+        "--saves=$hostSaves", "--settings=$setH") + $script:MpOnlyArg) | Out-Null
     $open = Wait-Line 'hanna' '^\[mp\] host open' 120
     Add-Result $H 'host opens its world on 127.0.0.1' ($open -match ': True') "$open"
     if ($open -match ': True') {
-        Start-Game 'dora' @("--join=127.0.0.1:$port2", '--name=Dora', '--mp-test=walk', '--mp-time=330', "--saves=$RunDir\dora_saves", "--settings=$setD") | Out-Null
+        Start-Game 'dora' (@("--join=127.0.0.1:$port2", '--name=Dora', '--mp-test=walk', '--mp-time=330', "--saves=$RunDir\dora_saves", "--settings=$setD") + $script:MpOnlyArg) | Out-Null
         $dJoined = Wait-Line 'dora' '^\[mp\] joined as' 120
         Add-Result $H 'Dora joins the host' ([bool]$dJoined) "$dJoined"
         Wait-Exit 'dora' 480 | Out-Null
@@ -526,9 +566,20 @@ if (-not $SkipHost) {
         } else { Add-Result 'workers' "Hanna (host) sees Dora's workers walk and the tree fall" $false 'no workers line' }
         # Village (0.11): Dora deposits and builds a storehouse site, the host sees stockpile and site progress.
         $finD = Test-Village 'dora' 'Dora' 'hanna' 'Hanna (host)'
+        Test-Food 'dora' 'Dora' 'hanna' 'Hanna (host)'
         $hv = Get-Line 'hanna' '^\[mp\] village~ '
         $hvText = if ("$hv" -match 'village~ (.*)$') { $Matches[1] } else { '!' }
         Add-Result 'village' "Hanna (host) sees Dora's stockpile" ((Strip-Gathered $hvText) -eq (Strip-Gathered $finD) -and $finD -match 'item\.') "Dora: $finD | Hanna: $hvText"
+        # Research and ages (0.12): Dora (client) advances to Dorf, the host sees the new age and the unlocked school.
+        $techD = Get-Line 'dora' '^\[mp\] tech: '
+        Add-Result 'research' 'Dora (client of the host) researches a tech and advances to Dorf' ([bool]("$techD" -match 'ok=True')) "$techD"
+        $techH = Get-Line 'hanna' '^\[mp\] tech~ .*age=age\.village .*school=open'
+        Add-Result 'research' "Hanna (host) sees Dora's new age and the unlocked school" ([bool]$techH) "$techH"
+        # Job board (0.12): Dora raises "Bauen" (JobPriorityCommand), idle workers build her site; the host sees the priority.
+        $jD = Get-Line 'dora' '^\[mp\] jobs: '
+        Add-Result 'jobs' 'Dora (client of the host) raises "Bauen": idle workers build a storehouse site by themselves' ([bool]("$jD" -match 'ok=True')) "$jD"
+        $hj = Get-Line 'hanna' '^\[mp\] jobs-config team=1 .*build=3'
+        Add-Result 'jobs' "Hanna (host) sees Dora's job priority" ([bool]$hj) "$hj"
     }
 }
 

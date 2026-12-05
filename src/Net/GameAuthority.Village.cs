@@ -50,6 +50,9 @@ public sealed partial class GameAuthority
     {
         if (count <= 0 || Village == null || !VillageRules.CanDeposit(item)) return 0;
         var (key, per) = VillageRules.KeyOf(item);
+        int free = FreeOfKey(team, key); // 0.12: storage capacity (GameAuthority.Jobs.cs)
+        if (free != int.MaxValue) count = Math.Min(count, free / Math.Max(1, per));
+        if (count <= 0) return 0;
         Village.Add(team, key, count * per);
         SyncVillage(team, key);
         return count;
@@ -70,6 +73,7 @@ public sealed partial class GameAuthority
         var b = Buildings?.Get(buildingId);
         if (b?.Construction == null || !(workSeconds > 0) || !double.IsFinite(workSeconds)) return false;
         float total = VillageRules.BuildSeconds(BuildingDatabase.Get(b.Def));
+        workSeconds *= ModifierFactor(VillageRules.TeamOf(b), TechRules.KeyBuild); // 0.12: "build.speed" (GameAuthority.Tech.cs)
         b.Construction = (float)Math.Min(total, b.Construction.Value + workSeconds);
         if (b.Construction.Value < total - 1e-4f)
         {
@@ -173,25 +177,30 @@ public sealed partial class GameAuthority
         int team = TeamOf(netId);
         var moved = new List<ItemStack>();
         var keys = new HashSet<string>();
+        var full = new List<string>();
         foreach (var item in p.Inventory.ToData().Where(s => s != null && s.Count > 0).Select(s => s.Item).Distinct().ToList())
         {
             if (!string.IsNullOrEmpty(c.Item) && item != c.Item) continue;
             if (!VillageRules.CanDeposit(item)) continue;
-            int removed = p.Inventory.Remove(item, p.Inventory.Count(item));
-            if (removed <= 0) continue;
             var (key, per) = VillageRules.KeyOf(item);
+            int have = p.Inventory.Count(item), free = FreeOfKey(team, key); // 0.12: storage capacity
+            int fits = free == int.MaxValue ? have : Math.Min(have, free / Math.Max(1, per));
+            if (fits < have) full.Add(VillageRules.NameOf(key));
+            int removed = fits > 0 ? p.Inventory.Remove(item, fits) : 0;
+            if (removed <= 0) continue;
             Village.Add(team, key, removed * per);
             keys.Add(key);
             moved.Add(new ItemStack(item, removed));
         }
         if (moved.Count == 0)
         {
-            Sink?.Send(netId, new NoticeEvent(VillageRules.TextNothingToStore, true));
+            Sink?.Send(netId, new NoticeEvent(full.Count > 0 ? $"Das Lager ist voll: {string.Join(", ", full)}" : VillageRules.TextNothingToStore, true));
             return;
         }
         SyncInventory(netId, p);
         SyncVillage(team, keys.ToArray());
-        Sink?.Send(netId, new NoticeEvent("Eingelagert: " + string.Join(", ", moved.Select(m => $"{m.Count} {ItemDatabase.NameOf(m.Item)}")), false));
+        Sink?.Send(netId, new NoticeEvent("Eingelagert: " + string.Join(", ", moved.Select(m => $"{m.Count} {ItemDatabase.NameOf(m.Item)}"))
+            + (full.Count > 0 ? $" – Lager voll: {string.Join(", ", full.Distinct())}" : ""), false));
     }
 
     void Train(int netId, Player p, TrainUnitCommand c)

@@ -15,6 +15,8 @@ public partial class BuildCard : Button
     bool _active;
 
     public BuildingDef Def { get; }
+    /// <summary>Why the building is still locked ("Benötigt: Zeitalter Dorf"; 0.12), null = available.</summary>
+    public string LockText { get; private set; }
 
     public BuildCard(BuildingDef def)
     {
@@ -79,6 +81,20 @@ public partial class BuildCard : Button
         Modulate = all || inv == null ? Colors.White : new Color(1, 1, 1, 0.85f);
     }
 
+    /// <summary>Greys the card out with the reason (0.12: age or tech missing; null = available). Call after <see cref="Refresh"/>.</summary>
+    public void SetLock(string text)
+    {
+        LockText = text;
+        Disabled = text != null;
+        TooltipText = (string.IsNullOrEmpty(Def.Description) ? Def.Name : $"{Def.Name}\n{Def.Description}") + (text != null ? $"\n{text}" : "");
+        if (text == null) return;
+        foreach (var c in _cost.GetChildren()) c.QueueFree();
+        var l = CraftingStyle.Text(text, 11, UiTheme.Warning);
+        l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _cost.AddChild(l);
+        Modulate = new Color(1, 1, 1, 0.55f);
+    }
+
     public void SetActive(bool active)
     {
         if (_active == active) return;
@@ -128,6 +144,7 @@ public partial class BuildCard : Button
         b.AddThemeStyleboxOverride("hover", active ? activeBox : CraftingStyle.RowHover);
         b.AddThemeStyleboxOverride("pressed", activeBox);
         b.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+        b.AddThemeStyleboxOverride("disabled", CraftingStyle.Row); // locked cards (0.12)
     }
 
     /// <summary>The building's icon from res://assets/icons/ (raw PNG first, like item icons), else the item placeholder.</summary>

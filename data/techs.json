@@ -1,0 +1,184 @@
+// Technologies (0.12, roadmap stage 37; concept 10.1–10.2). Format: {"techs": [...]}; JSON with
+// comments and trailing commas, property names in camelCase.
+// Fields per tech:
+//   id           stable id "tech.…", never rename (saves refer to it)
+//   name         German display name; description  German text for the research window
+//   area         research area: automation, logistics, combat, agriculture, exploration, magic
+//   age          age id the team must have reached (default: the first age)
+//   building     building type that researches it (default: "building.town_center"); a team building
+//                works on one job at a time, up to 5 wait in its queue
+//   icon         item id whose icon stands for the tech
+//   cost         [{"item", "amount"}] taken from the village stockpile when queued ("village.food" =
+//                Nahrung); refunded when cancelled
+//   seconds      research time (research.speed makes it faster)
+//   requires     prerequisite tech ids (researched first; cycles are refused when loading)
+//   effects      [{"modifier": key, "value": number}] summed per team, see docs/MODDING.md:
+//                worker.carry (+items), worker.gatherSpeed (+%; .tree / .rock per node kind),
+//                worker.moveSpeed (+%), build.speed (+%), storage.capacity (+%), research.speed (+%)
+//   unlocks      building or recipe ids that stay locked until this tech is researched
+{
+  "techs": [
+    // ---- Siedlung (town centre)
+    {
+      "id": "tech.baskets",
+      "name": "Tragekörbe",
+      "description": "Geflochtene Körbe: Arbeiter tragen mehr auf einmal zum Lager.",
+      "area": "logistics",
+      "age": "age.settlement",
+      "icon": "item.sticks",
+      "cost": [
+        { "item": "village.food", "amount": 50 },
+        { "item": "item.wood", "amount": 25 },
+      ],
+      "seconds": 15,
+      "effects": [ { "modifier": "worker.carry", "value": 5 } ],
+    },
+    {
+      "id": "tech.stone_tools",
+      "name": "Scharfe Klingen",
+      "description": "Geschärfte Klingen und feste Griffe: Arbeiter fällen und hacken schneller.",
+      "area": "exploration",
+      "age": "age.settlement",
+      "icon": "item.stone_axe",
+      "cost": [
+        { "item": "village.food", "amount": 60 },
+        { "item": "item.wood", "amount": 40 },
+      ],
+      "seconds": 20,
+      "effects": [ { "modifier": "worker.gatherSpeed", "value": 15 } ],
+    },
+    // ---- Dorf (school, town centre)
+    {
+      "id": "tech.carpentry",
+      "name": "Zimmerei",
+      "description": "Vorgefertigte Balken und Zapfen: Baustellen werden schneller fertig.",
+      "area": "automation",
+      "age": "age.village",
+      "building": "building.school",
+      "icon": "item.planks",
+      "cost": [
+        { "item": "item.wood", "amount": 100 },
+        { "item": "item.stone", "amount": 40 },
+      ],
+      "seconds": 40,
+      "effects": [ { "modifier": "build.speed", "value": 25 } ],
+    },
+    {
+      "id": "tech.wheelbarrow",
+      "name": "Schubkarren",
+      "description": "Arbeiter tragen noch mehr und laufen schneller zwischen Wald und Lager.",
+      "area": "logistics",
+      "age": "age.village",
+      "building": "building.school",
+      "icon": "item.wood",
+      "requires": [ "tech.baskets" ],
+      "cost": [
+        { "item": "village.food", "amount": 80 },
+        { "item": "item.wood", "amount": 120 },
+      ],
+      "seconds": 45,
+      "effects": [
+        { "modifier": "worker.carry", "value": 5 },
+        { "modifier": "worker.moveSpeed", "value": 10 },
+      ],
+    },
+    {
+      "id": "tech.granary",
+      "name": "Vorratskammern",
+      "description": "Trockene Kammern und Regale: das Dorflager fasst mehr.",
+      "area": "logistics",
+      "age": "age.village",
+      "icon": "item.apple",
+      "cost": [
+        { "item": "item.wood", "amount": 100 },
+        { "item": "item.stone", "amount": 50 },
+      ],
+      "seconds": 35,
+      "effects": [ { "modifier": "storage.capacity", "value": 25 } ],
+    },
+    {
+      "id": "tech.quarrying",
+      "name": "Steinbruch",
+      "description": "Keile und Hebel: Arbeiter brechen Stein deutlich schneller.",
+      "area": "exploration",
+      "age": "age.village",
+      "building": "building.school",
+      "icon": "item.stone",
+      "requires": [ "tech.stone_tools" ],
+      "cost": [
+        { "item": "village.food", "amount": 80 },
+        { "item": "item.wood", "amount": 80 },
+      ],
+      "seconds": 40,
+      "effects": [ { "modifier": "worker.gatherSpeed.rock", "value": 25 } ],
+    },
+    // ---- Handwerk (school, furnace)
+    {
+      "id": "tech.masonry",
+      "name": "Steinmetzkunst",
+      "description": "Behauene Steine und Mörtel: noch schnelleres Bauen.",
+      "area": "automation",
+      "age": "age.craft",
+      "building": "building.school",
+      "icon": "item.stone_brick",
+      "requires": [ "tech.carpentry" ],
+      "cost": [
+        { "item": "item.wood", "amount": 100 },
+        { "item": "item.stone", "amount": 150 },
+      ],
+      "seconds": 60,
+      "effects": [ { "modifier": "build.speed", "value": 25 } ],
+    },
+    {
+      "id": "tech.scholarship",
+      "name": "Gelehrsamkeit",
+      "description": "Bücher und Lehrer: Forschung und Aufstieg gehen schneller.",
+      "area": "exploration",
+      "age": "age.craft",
+      "building": "building.school",
+      "icon": "item.resin",
+      "cost": [
+        { "item": "village.food", "amount": 200 },
+        { "item": "item.planks", "amount": 60 },
+      ],
+      "seconds": 50,
+      "effects": [ { "modifier": "research.speed", "value": 25 } ],
+    },
+    {
+      "id": "tech.metallurgy",
+      "name": "Metallurgie",
+      "description": "Holzkohle und heiße Öfen: Grundlage der Industrie, Stein wird schneller gebrochen.",
+      "area": "automation",
+      "age": "age.craft",
+      "building": "building.furnace",
+      "icon": "item.charcoal",
+      "requires": [ "tech.masonry" ],
+      "cost": [
+        { "item": "item.stone", "amount": 200 },
+        { "item": "item.planks", "amount": 100 },
+      ],
+      "seconds": 60,
+      "effects": [ { "modifier": "worker.gatherSpeed.rock", "value": 15 } ],
+    },
+    // ---- Industrie (school)
+    {
+      "id": "tech.mechanics",
+      "name": "Mechanik",
+      "description": "Zahnräder, Flaschenzüge und Kräne: schneller laufen, schneller bauen.",
+      "area": "automation",
+      "age": "age.industry",
+      "building": "building.school",
+      "icon": "item.planks",
+      "requires": [ "tech.metallurgy" ],
+      "cost": [
+        { "item": "item.planks", "amount": 300 },
+        { "item": "item.stone", "amount": 200 },
+      ],
+      "seconds": 80,
+      "effects": [
+        { "modifier": "worker.moveSpeed", "value": 15 },
+        { "modifier": "build.speed", "value": 25 },
+      ],
+    },
+  ],
+}

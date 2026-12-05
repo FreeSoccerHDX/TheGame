@@ -101,9 +101,8 @@ public static class VitalsTests
         var bl = ResourceDatabase.Get(ResourceDatabase.BroadleafTree);
         var co = ResourceDatabase.Get(ResourceDatabase.ConiferTree);
         Assert.True(bl.OnDepleted.Any(d => d.Item == Apple && d.Chance > 0f && d.Chance <= 0.5f), "apples from felled broadleaf trees, modest chance");
-        Assert.True(co.OnDepleted.Any(d => d.Item == Nuts && d.Chance > 0f && d.Chance <= 0.5f), "pine seeds from felled conifers, modest chance");
+        Assert.False(co.OnDepleted.Any(d => d.Item == Nuts), "0.12: conifers drop no pine seeds any more (food chain: grain, fish, game, apples)");
         Assert.Equal(Apple, bl.OnDepleted[^1].Item, "apple drop appended last (older rolls unchanged)");
-        Assert.Equal(Nuts, co.OnDepleted[^1].Item, "pine seed drop appended last");
 
         var b = Balancing.Current;
         Assert.True(b.StartKit.Any(s => ItemDatabase.Get(s.Item)?.IsConsumable == true), "start kit holds food");

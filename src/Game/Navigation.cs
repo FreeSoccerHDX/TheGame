@@ -121,6 +121,11 @@ public sealed class NavSearch
     public List<NavPoint> Path { get; } = new();
     /// <summary>States expanded so far.</summary>
     public int Expanded { get; private set; }
+    /// <summary>
+    /// Weight of the distance estimate (1 = shortest path). Above 1 the search expands far fewer
+    /// states in cluttered ground for a slightly longer path (0.12: worker units use 1.3).
+    /// </summary>
+    public float HeuristicWeight { get; init; } = 1f;
     /// <summary>The goal lay in an obstacle; the path ends at the nearest free point instead.</summary>
     public bool GoalMoved { get; private set; }
     /// <summary>Total length of the path (m), from the start.</summary>
@@ -250,7 +255,7 @@ public sealed class NavSearch
             _parent[ns] = s;
             _height[ns] = to.H;
             _flags[ns] = (byte)((to.On ? 2 : 0) | (to.Deep ? 4 : 0));
-            _open.Enqueue(ns, g + Heuristic(n));
+            _open.Enqueue(ns, g + HeuristicWeight * Heuristic(n));
         }
     }
 
@@ -440,7 +445,7 @@ public sealed class NavSearch
                 _walk.Add(f);
                 continue;
             }
-            if (WalkRules.Passes(WalkRules.TopOf(def), 0f)) continue; // walked over (belts, inserters)
+            if (WalkRules.Passes(WalkRules.TopOf(def), 0f)) continue; // walked over (low buildings with a stepHeight)
             var (a, c) = LevelRules.Occupied(def, b.Level);
             _boxes.Add((f, a, c));
         }

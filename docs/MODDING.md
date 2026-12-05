@@ -24,6 +24,8 @@ mods/example/
   data/recipes.json      optional, Format wie data/recipes.json (nur die Liste "recipes")
   data/buildings.json    optional, Format wie data/buildings.json
   data/entities.json     optional, Format wie data/entities.json
+  data/ages.json         optional, Format wie data/ages.json (Zeitalter, 0.12)
+  data/techs.json        optional, Format wie data/techs.json (Forschung, 0.12)
   icons/*.png            optional, Icons (128×128) für Gegenstände und Gebäude
 ```
 
@@ -63,6 +65,37 @@ Regeln:
 - `icon`: Liegt die Datei im `icons/`-Ordner der Mod, wird sie von dort geladen; sonst wird sie wie
   bisher in `assets/icons/` des Spiels gesucht (so kann eine Mod auch vorhandene Icons nutzen).
 - Gebäude mit unbekanntem `model` erscheinen als schlichter Quader in ihrer Grundfläche.
+
+### Forschung und Zeitalter (0.12)
+
+`ages.json` legt die Zeitalter in ihrer Reihenfolge fest (Siedlung → Dorf → Handwerk → Industrie);
+jedes Team beginnt im ersten. Der Aufstieg kostet Rohstoffe aus dem Dorflager (`cost`, `village.food`
+= Nahrung), dauert `seconds` Sekunden im Dorfzentrum (oder `building`) und kann Forschungen
+(`requires`) und fertige Gebäude (`buildings`) voraussetzen. `techs.json` beschreibt die Forschungen:
+Bereich (`area`: automation, logistics, combat, agriculture, exploration, magic), Zeitalter (`age`),
+Forschungsgebäude (`building`, Standard Dorfzentrum), Kosten, Dauer, Voraussetzungen (`requires`,
+Kreise werden beim Laden verworfen) und Wirkungen.
+
+Gebäude in `buildings.json` nennen ihr Zeitalter mit `"age": "age.village"` (ohne Angabe: erstes
+Zeitalter) und benötigte Forschungen mit `"requires": ["tech.…"]`; eine Forschung kann mit
+`"unlocks": ["building.…", "recipe.…"]` Gebäude oder Rezepte freischalten. Gesperrte Gebäude sind im
+Baumenü ausgegraut („Benötigt: Zeitalter Dorf“), der Server lehnt sie ab.
+
+Wirkungen sind Modifikatoren `{"modifier": "<Schlüssel>", "value": <Zahl>}`. Alle Werte eines
+Schlüssels werden pro Team addiert (erforschte Forschungen und erreichte Zeitalter, die auch
+`effects` haben dürfen); andere Regeln fragen die Summe mit `GameAuthority.Modifier(team, key)` bzw.
+den Faktor `ModifierFactor(team, key)` = 1 + Summe / 100 ab. Eigene Schlüssel sind erlaubt
+(sie wirken, sobald Code sie abfragt). Schlüssel des Spiels:
+
+| Schlüssel | Einheit | Wirkung |
+|---|---|---|
+| `worker.carry` | + Gegenstände | Tragekraft der Arbeiter (Grundwert 10) |
+| `worker.gatherSpeed` | + % | Sammelgeschwindigkeit der Arbeiter |
+| `worker.gatherSpeed.tree`, `worker.gatherSpeed.rock` | + % | zusätzlich nur beim Holzfällen bzw. Steinabbau |
+| `worker.moveSpeed` | + % | Laufgeschwindigkeit der Arbeiter |
+| `build.speed` | + % | Baugeschwindigkeit auf Baustellen (Arbeiter und Held) |
+| `storage.capacity` | + % | Lagerkapazität des Dorflagers (für die Lagergrenzen) |
+| `research.speed` | + % | Forschungs- und Aufstiegsgeschwindigkeit |
 
 ### Fehler und Warnungen
 

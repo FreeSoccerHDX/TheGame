@@ -30,6 +30,8 @@ public sealed class ClientMirror : IGameActions
     public UnitStore Units { get; init; } = new();
     /// <summary>Village stockpiles and population as the server reports them (snapshot, VillageEvent; 0.11).</summary>
     public VillageStore Village { get; init; } = new();
+    /// <summary>Research state of every team as the server reports it (snapshot, TechEvent; 0.12).</summary>
+    public TechStore Tech { get; init; } = new();
     /// <summary>Hunger and thirst are on in the server's world (snapshot; 0.11).</summary>
     public bool NeedsEnabled { get; private set; } = true;
 
@@ -70,6 +72,7 @@ public sealed class ClientMirror : IGameActions
         Clock?.Apply(snapshot.Clock);
         Units?.ReplaceAll(snapshot.Units ?? new List<Unit>());
         Village?.ReplaceAll(snapshot.Village);
+        Tech?.ReplaceAll(snapshot.Tech); // 0.12
         NeedsEnabled = snapshot.NeedsEnabled ?? true;
     }
 
@@ -115,10 +118,19 @@ public sealed class ClientMirror : IGameActions
             case UnitMovesEvent um:
                 Units?.ApplyPoses(um.Poses);
                 break;
+            case UnitPosesEvent up: // 0.12: packed positions of the interest area
+                Units?.ApplyPoses(UnitPoseCodec.Decode(up.Data));
+                break;
             case VillageEvent v when Village != null:
                 foreach (var (key, count) in v.Items ?? new Dictionary<string, int>()) Village.Set(v.Team, key, count, raise: false);
                 Village.SetPopulation(v.Team, v.Workers, v.Capacity, raise: false);
                 Village.Raise(v.Team);
+                break;
+            case TechEvent te: // 0.12
+                Tech?.Set(te.Team);
+                break;
+            case JobConfigEvent j when Village != null:
+                Village.SetJobs(j.Team, j.Priorities);
                 break;
         }
         EventReceived?.Invoke(e);

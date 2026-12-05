@@ -65,6 +65,7 @@ public sealed partial class GameAuthority
         Changes = changes;
         Piles = piles;
         Nodes = nodes;
+        RegisterFoodWorkplaces(); // 0.12: food and forestry buildings (GameAuthority.Food.cs)
     }
 
     // ---------------------------------------------------------------- players
@@ -133,6 +134,9 @@ public sealed partial class GameAuthority
         if (command == null || !_players.TryGetValue(netId, out var p)) return;
         switch (command)
         {
+            case DebugFoodCommand c: // 0.12 tests (GameAuthority.Food.cs)
+                DebugFood(c);
+                break;
             case StrikeNodeCommand c:
                 Strike(netId, p, c.Node);
                 break;
@@ -158,7 +162,7 @@ public sealed partial class GameAuthority
                 if (!HandleCrafting(netId, p, command) && !HandleVitals(netId, p, command) && !HandleBuilding(netId, p, command))
                     if (!HandleStations(netId, p, command) && !HandleMachines(netId, p, command) && !HandlePower(netId, p, command))
                         if (!HandleVillage(netId, p, command)) // 0.11 village (GameAuthority.Village.cs)
-                            if (!HandleConveyors(netId, p, command)) HandleUnits(netId, command);
+                            if (!HandleTech(netId, command)) HandleUnits(netId, command); // 0.12 research (GameAuthority.Tech.cs)
                 break;
         }
     }
@@ -177,10 +181,11 @@ public sealed partial class GameAuthority
         TickClock(dt);
         TickPower(dt);
         TickMachines(dt);
-        TickConveyors(dt);
         TickVillage(dt); // 0.11: training queues, population
+        TickTech(dt); // 0.12: research queues and age advances
         FlushDirtyBuildings(dt);
         TickUnits(dt); // 0.11: worker units
+        TickFood(dt); // 0.12: field growth, saplings, mill (GameAuthority.Food.cs)
     }
 
     /// <summary>Everything a joining client needs to mirror the shared world state (copies, safe to serialise later).</summary>
@@ -194,6 +199,7 @@ public sealed partial class GameAuthority
         snapshot.Clock = Clock.ToSync();
         AddUnits(snapshot); // 0.11
         AddVillage(snapshot); // 0.11: stockpiles, needs setting
+        snapshot.Tech = Tech?.ToData(); // 0.12: research state
         return snapshot;
     }
 

@@ -16,7 +16,8 @@ namespace ModularSandbox.UI;
 /// Choosing a building enters build mode: a preview follows the mouse on the 1 m grid (green =
 /// allowed, red = blocked, checked locally with the same rules as the authority), R turns it,
 /// a left click sends a <see cref="PlaceBuildingCommand"/> through the session's actions (single
-/// player, host and client alike), a right click leaves build mode. In tear-down mode the
+/// player, host and client alike) and ends build mode; with Shift held the building stays chosen
+/// for the next one (0.12, several in a row like in AoE). A right click leaves build mode. In tear-down mode the
 /// building under the mouse is outlined red and a left click sends a <see cref="RemoveBuildingCommand"/>.
 /// While a mode is active the player character hands its world clicks to this menu
 /// (<see cref="PlayerCharacter.BuildInput"/>), so gathering clicks do not fire.
@@ -72,6 +73,8 @@ public partial class BuildMenu : Control
     public (int X, int Z)? Cell => _hasCell ? (_cellX, _cellZ) : null;
     /// <summary>Why the preview spot is blocked (null = allowed).</summary>
     public string Problem => _problem;
+    /// <summary>The status line text (hints, problems; tests).</summary>
+    public string StatusText => _status.Text;
     /// <summary>Screen rectangle of the panel (empty while closed).</summary>
     public Rect2 PanelRect => IsOpen ? _panel.GetGlobalRect() : new Rect2();
     /// <summary>Test hook: aim at this screen position instead of the mouse cursor.</summary>
@@ -132,14 +135,22 @@ public partial class BuildMenu : Control
         UpdateStatus();
     }
 
+    /// <summary>Why a building is still locked for the local team ("Benötigt: Zeitalter Dorf"; 0.12, set by Main), null = no locks.</summary>
+    public Func<BuildingDef, string> LockOf { get; set; }
+
+    /// <summary>The lock text of a building's card (null = available; tests).</summary>
+    public string CardLock(string defId) => _cardList.FirstOrDefault(c => c.Def.Id == defId)?.LockText;
+
     /// <summary>A game started (or the world changed): lists the buildings and follows the new session.</summary>
     public void Bind(WorldSession session, WorldView world)
     {
         SetMode(Mode.None);
         if (_inventory != null) _inventory.Changed -= RefreshCosts;
         if (_session?.Village != null) _session.Village.Changed -= OnVillageChanged;
+        if (_session?.Tech != null) _session.Tech.Changed -= OnVillageChanged;
         _session = session;
         if (_session?.Village != null) _session.Village.Changed += OnVillageChanged;
+        if (_session?.Tech != null) _session.Tech.Changed += OnVillageChanged; // 0.12: age changes unlock cards
         _world = world;
         _inventory = session?.Inventory;
         if (_inventory != null) _inventory.Changed += RefreshCosts;
@@ -262,6 +273,17 @@ public partial class BuildMenu : Control
         return null;
     }
 
+    /// <summary>
+    /// The path of a left click in build mode (0.12): places like <see cref="PlaceAt"/>; when the
+    /// placement was sent and <paramref name="repeat"/> (Shift held) is false, build mode ends.
+    /// </summary>
+    public string PlaceClick(int x, int z, bool repeat)
+    {
+        string problem = PlaceAt(x, z);
+        if (problem == null && !repeat) SetMode(Mode.None);
+        return problem;
+    }
+
     /// <summary>Sends the tear-down of a building (the path of a left click in tear-down mode).</summary>
     public bool RemoveBuilding(Building building)
     {
@@ -284,6 +306,7 @@ public partial class BuildMenu : Control
     public string CheckPlacement(BuildingDef def, int x, int z, int rotation)
     {
         if (def == null || _session == null || _world == null) return BuildRules.TextNoRoom;
+        if (LockOf?.Invoke(def) is { } locked) return locked; // 0.12: age or tech missing
         var p = _world.Player;
         var f = Footprint.Of(def, x, z, rotation);
         if (p != null)
@@ -373,7 +396,8 @@ public partial class BuildMenu : Control
         if (Current == Mode.Place)
         {
             UpdatePreview();
-            if (_hasCell) PlaceAt(_cellX, _cellZ);
+            bool repeat = e is InputEventWithModifiers mod ? mod.ShiftPressed : Input.IsKeyPressed(Key.Shift);
+            if (_hasCell) PlaceClick(_cellX, _cellZ, repeat);
         }
         else if (Current == Mode.Remove)
         {
@@ -491,7 +515,11 @@ public partial class BuildMenu : Control
 
     void RefreshCosts()
     {
-        foreach (var card in _cardList) card.Refresh(_session?.Inventory, Stock);
+        foreach (var card in _cardList)
+        {
+            card.Refresh(_session?.Inventory, Stock);
+            card.SetLock(LockOf?.Invoke(card.Def)); // 0.12
+        }
     }
 
     /// <summary>The local team's village stockpile (0.11: building costs are paid from it first).</summary>
@@ -517,7 +545,7 @@ public partial class BuildMenu : Control
                     text = $"{_selected?.Name}: {_problem}";
                     warn = true;
                 }
-                else text = $"{_selected?.Name}{(_level != 0 ? " · " + LevelText(_level) : "")} · Linksklick: bauen · {KeyLabel("build_rotate")}: drehen · Rechtsklick: fertig";
+                else text = $"{_selected?.Name}{(_level != 0 ? " · " + LevelText(_level) : "")} · Linksklick: bauen · Umschalt halten: mehrere · {KeyLabel("build_rotate")}: drehen · Rechtsklick: fertig";
                 break;
             case Mode.Remove:
                 text = "Abreißen · Linksklick auf ein Gebäude · Rechtsklick: fertig";

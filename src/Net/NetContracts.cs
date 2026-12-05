@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 7;
+    public const int ProtocolVersion = 8;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -92,7 +92,6 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(StorageTransferCommand), "store")]
 [JsonDerivedType(typeof(MachineTransferCommand), "machine")]
 [JsonDerivedType(typeof(MachineRecipeCommand), "machine-recipe")]
-[JsonDerivedType(typeof(ConveyorFilterCommand), "cfilter")]
 [JsonDerivedType(typeof(StationCraftCommand), "st-craft")]
 [JsonDerivedType(typeof(StationCancelCommand), "st-cancel")]
 [JsonDerivedType(typeof(StationTakeCommand), "st-take")]
@@ -101,6 +100,11 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(VillageDepositCommand), "v-deposit")]
 [JsonDerivedType(typeof(TrainUnitCommand), "v-train")]
 [JsonDerivedType(typeof(HeroBuildCommand), "v-build")]
+[JsonDerivedType(typeof(ResearchCommand), "research")]
+[JsonDerivedType(typeof(CancelResearchCommand), "research-")]
+[JsonDerivedType(typeof(DebugGrantCommand), "debug-grant")]
+[JsonDerivedType(typeof(JobPriorityCommand), "job-prio")]
+[JsonDerivedType(typeof(DebugFoodCommand), "food-debug")]
 public abstract record GameCommand;
 
 /// <summary>One tool swing hit the node (sent at the strike moment of the animation).</summary>
@@ -148,8 +152,6 @@ public sealed record StorageTransferCommand(long BuildingId, bool IntoStorage, i
 public sealed record MachineTransferCommand(long BuildingId, int Group, bool IntoMachine, int FromSlot, int ToSlot, int Count) : GameCommand;
 /// <summary>Choose the recipe of a machine in reach (null/empty = automatic).</summary>
 public sealed record MachineRecipeCommand(long BuildingId, string RecipeId) : GameCommand;
-/// <summary>Sets an inserter's filter item (stage 25); null or "" = any item. GameAuthority.Conveyors.cs.</summary>
-public sealed record ConveyorFilterCommand(long BuildingId, string Item) : GameCommand;
 /// <summary>
 /// Order <paramref name="Count"/> units of a recipe at a crafting station in reach (workbench, campfire;
 /// GameAuthority.StationCrafting.cs). The ingredients of all units move from the inventory into the
@@ -167,6 +169,11 @@ public sealed record StationTakeCommand(long BuildingId, int FromSlot, int ToSlo
 public sealed record UnitOrderCommand(List<long> Units, UnitOrder Order, double X, double Z, ResourceId? Node = null, long Target = 0) : GameCommand;
 /// <summary>Test and debug only (accepted when GameAuthority.AllowDebugCommands): spawns workers of the sender's team near (X, Z).</summary>
 public sealed record DebugSpawnWorkersCommand(int Count, double X, double Z) : GameCommand;
+/// <summary>
+/// Test and debug only (0.12, GameAuthority.Food.cs, accepted when AllowDebugCommands): employs a test
+/// worker at a food building (stand-in for the job system) and moves its growth timers Advance seconds ahead.
+/// </summary>
+public sealed record DebugFoodCommand(long BuildingId, double Advance) : GameCommand;
 /// Village (0.11, GameAuthority.Village.cs): put inventory items into the team's stockpile at a drop-off
 /// building in reach (town centre, storehouse). Item null/empty = every resource and food item ("Alles einlagern").
 /// </summary>
@@ -175,6 +182,18 @@ public sealed record VillageDepositCommand(long BuildingId, string Item = null) 
 public sealed record TrainUnitCommand(long BuildingId, int Count) : GameCommand;
 /// <summary>Village (0.11): the hero works one cycle (VillageRules.HeroWorkPerCycle) on a construction site in reach.</summary>
 public sealed record HeroBuildCommand(long BuildingId) : GameCommand;
+/// <summary>
+/// Research (0.12, GameAuthority.Tech.cs): queue a tech or the advance into an age (Id = tech or age id)
+/// in a building of the sender's team (BuildingId 0 = the least busy finished building of the right type).
+/// The cost is taken from the team's stockpile at once.
+/// </summary>
+public sealed record ResearchCommand(string Id, long BuildingId = 0) : GameCommand;
+/// <summary>Research (0.12): remove a queued tech or age advance of the sender's team; its cost goes back to the stockpile.</summary>
+public sealed record CancelResearchCommand(string Id) : GameCommand;
+/// <summary>Test and debug only (accepted when GameAuthority.AllowDebugCommands): puts Count of a stockpile key into the sender's team stockpile.</summary>
+public sealed record DebugGrantCommand(string Item, int Count) : GameCommand;
+/// <summary>Job board (0.12, GameAuthority.Jobs.cs): priority 0..3 (Aus..Hoch) of a job category (JobRules.Keys) for the sender's team.</summary>
+public sealed record JobPriorityCommand(string Category, int Priority) : GameCommand;
 
 // ---------------------------------------------------------------- events (authority to clients)
 
@@ -207,7 +226,10 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(UnitUpsertEvent), "unit")]
 [JsonDerivedType(typeof(UnitRemovedEvent), "unit-")]
 [JsonDerivedType(typeof(UnitMovesEvent), "unit-moves")]
+[JsonDerivedType(typeof(UnitPosesEvent), "unit-poses")]
 [JsonDerivedType(typeof(VillageEvent), "village")]
+[JsonDerivedType(typeof(TechEvent), "tech")]
+[JsonDerivedType(typeof(JobConfigEvent), "jobs")]
 public abstract record GameEvent;
 
 /// <summary>
@@ -244,11 +266,17 @@ public sealed record UnitUpsertEvent(Unit Unit) : GameEvent;
 public sealed record UnitRemovedEvent(long Id) : GameEvent;
 /// <summary>To everybody, about GameAuthority.UnitSyncInterval: positions of the units that moved (clients interpolate).</summary>
 public sealed record UnitMovesEvent(List<UnitPose> Poses) : GameEvent;
+/// <summary>To one player, about GameAuthority.UnitSyncInterval (0.12): positions of the units in its interest area that moved, packed with UnitPoseCodec.</summary>
+public sealed record UnitPosesEvent(byte[] Data) : GameEvent;
 /// <summary>
 /// To everybody (0.11): the stockpile of a team changed. <paramref name="Items"/> holds only the changed
 /// entries with their new absolute counts (0 = gone); Workers/Capacity = population and its limit.
 /// </summary>
 public sealed record VillageEvent(int Team, Dictionary<string, int> Items, int Workers, int Capacity) : GameEvent;
+/// <summary>To everybody (0.12): the research state of a team changed (age, researched techs, queue with progress; whole team state).</summary>
+public sealed record TechEvent(TechTeamData Team) : GameEvent;
+/// <summary>To everybody (0.12): the job priorities of a team (category key → 0..3).</summary>
+public sealed record JobConfigEvent(int Team, Dictionary<string, int> Priorities) : GameEvent;
 
 /// <summary>Stored state of one node, for snapshots.</summary>
 public sealed record NodeStateEntry(ResourceId Node, ResourceState State);
@@ -273,6 +301,8 @@ public sealed class WorldSnapshot
     public List<VillageTeamData> Village { get; set; }
     /// <summary>Hunger and thirst are on in this world (0.11 world setting); null from older servers = on.</summary>
     public bool? NeedsEnabled { get; set; }
+    /// <summary>Research state of every team (0.12): age, researched techs, queues; null from older servers.</summary>
+    public List<TechTeamData> Tech { get; set; }
 }
 
 // ---------------------------------------------------------------- seams

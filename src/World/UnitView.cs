@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Godot;
 using ModularSandbox.Game;
 using ModularSandbox.Net;
@@ -8,11 +7,16 @@ using ModularSandbox.Net;
 namespace ModularSandbox.World;
 
 /// <summary>
-/// Shows the worker units of the session (0.11): one <see cref="WorkerModel"/> per unit of the
-/// <see cref="UnitStore"/>, drawn where the authority says (on a client between two
-/// UnitMovesEvents: extrapolated along the reported velocity and smoothed), standing on the
-/// terrain. Selected units get a ring, idle ones a "Zz" above the cap. Selection and orders
-/// live in UnitControl.cs (same class). Child of the <see cref="WorldView"/>.
+/// Shows the worker units of the session (0.11; level of detail 0.12): every unit of the
+/// <see cref="UnitStore"/> is drawn where the authority says (on a client between two position
+/// updates: extrapolated along the reported velocity and smoothed), standing on the terrain.
+/// The <see cref="MaxFullModels"/> units nearest to the camera within <see cref="FullRadius"/>
+/// (and every selected one) get a full <see cref="WorkerModel"/> (pooled) with tool, load,
+/// animation, selection ring and "Zz" for idle ones; the others within
+/// <see cref="UnitLod.DrawRadius"/> are drawn as instances of a baked low-poly gnome
+/// (two MultiMeshes: body and team-coloured cap, one draw call each) with a simple waddle and
+/// work bob; farther ones are not drawn. Selection and orders live in UnitControl.cs (same class).
+/// Child of the <see cref="WorldView"/>.
 /// </summary>
 public partial class UnitView : Node3D
 {
@@ -20,31 +24,62 @@ public partial class UnitView : Node3D
     const double SnapDistance = 8.0;
     /// <summary>Longest extrapolation along the reported velocity (s).</summary>
     const double MaxExtrapolation = 0.3;
+    /// <summary>Full models only within this distance of the camera's ground point (m).</summary>
+    public const float FullRadius = 45f;
+    /// <summary>Most full models at a time.</summary>
+    public const int MaxFullModels = 64;
 
     sealed class Shown
     {
         public Unit Unit;
-        public Node3D Root;
-        public WorkerModel Model;
-        public MeshInstance3D Ring;
-        public Label3D Idle;
+        public Full Full;
         public double X, Z;
         public float Facing;
         public double LastX = double.NaN, LastZ = double.NaN;
         public double Age;
         public float Speed;
+        public float Phase, Move, Work;
+        public bool Visible, Fresh = true;
+        /// <summary>Render position of the feet (valid while <see cref="Visible"/>).</summary>
+        public Vector3 Pos;
+        public float Dist2;
+        /// <summary>Terrain corner heights of the 1 m cell the unit stands in (the generator is expensive).</summary>
+        public double CellX = double.NaN, CellZ = double.NaN;
+        public float Ha, Hb, Hc, Hd;
+    }
+
+    /// <summary>A pooled full model: root, gnome, selection ring, idle marker.</summary>
+    sealed class Full
+    {
+        public Node3D Root;
+        public WorkerModel Model;
+        public MeshInstance3D Ring;
+        public Label3D Idle;
+        public int Team = -1;
     }
 
     WorldView _view;
     UnitStore _store;
     readonly Dictionary<long, Shown> _shown = new();
+    readonly List<Shown> _order = new();
+    readonly Stack<Full> _pool = new();
     static StandardMaterial3D _ringMat;
     double _time;
+    MultiMeshInstance3D _bodyMm, _capMm;
+    float[] _bodyBuf = Array.Empty<float>(), _capBuf = Array.Empty<float>();
+    int _capacity;
+    int _full, _instanced;
 
     /// <summary>Team of the local player (co-op: everybody is team 1).</summary>
     public int LocalTeam { get; set; } = 1;
-    /// <summary>Units drawn (tests).</summary>
+    /// <summary>Units known to the view (tests).</summary>
     public int Count => _shown.Count;
+    /// <summary>Units drawn with a full model in the last frame.</summary>
+    public int FullModels => _full;
+    /// <summary>Units drawn as instances in the last frame.</summary>
+    public int Instanced => _instanced;
+    /// <summary>Milliseconds of the last _Process (benchmark).</summary>
+    public double LastProcessMs { get; private set; }
 
     public static UnitView For(WorldView view, UnitStore store) => new() { Name = "Units", _view = view, _store = store };
 
@@ -58,6 +93,7 @@ public partial class UnitView : Node3D
             _store.Added -= OnAdded;
             _store.Removed -= OnRemoved;
         };
+        BuildCrowd();
         foreach (var u in _store.All) OnAdded(u);
         ReadyControl();
     }
@@ -65,10 +101,36 @@ public partial class UnitView : Node3D
     void OnAdded(Unit u)
     {
         if (u == null || _shown.ContainsKey(u.Id)) return;
-        var root = new Node3D { Name = $"Unit{u.Id}" };
+        _shown[u.Id] = new Shown { Unit = u, X = u.X, Z = u.Z, Facing = u.Facing, Phase = (u.Id * 0.618f) % 1f * Mathf.Tau };
+    }
+
+    void OnRemoved(Unit u)
+    {
+        if (u == null || !_shown.Remove(u.Id, out var s)) return;
+        Release(s);
+        _selected.Remove(u.Id);
+    }
+
+    static StandardMaterial3D RingMaterial() => _ringMat ??= new StandardMaterial3D
+    {
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        AlbedoColor = new Color(0.45f, 1f, 0.5f, 0.9f),
+        NoDepthTest = true,
+    };
+
+    // ---------------------------------------------------------------- full models (pooled)
+
+    Full Acquire()
+    {
+        if (_pool.Count > 0)
+        {
+            var f = _pool.Pop();
+            f.Root.Visible = true;
+            return f;
+        }
+        var root = new Node3D { Name = "Unit" };
         var model = new WorkerModel { Name = "Model" };
-        var (r, g, b) = PlayerPalette.Rgb(Math.Max(0, u.Team - 1));
-        model.SetTeamColor(new Color(r, g, b));
         root.AddChild(model);
         var ring = new MeshInstance3D
         {
@@ -96,83 +158,241 @@ public partial class UnitView : Node3D
         };
         root.AddChild(idle);
         AddChild(root);
-        _shown[u.Id] = new Shown { Unit = u, Root = root, Model = model, Ring = ring, Idle = idle, X = u.X, Z = u.Z, Facing = u.Facing };
+        return new Full { Root = root, Model = model, Ring = ring, Idle = idle };
     }
 
-    void OnRemoved(Unit u)
+    void Release(Shown s)
     {
-        if (u == null || !_shown.Remove(u.Id, out var s)) return;
-        s.Root.QueueFree();
-        _selected.Remove(u.Id);
+        if (s.Full == null) return;
+        s.Full.Root.Visible = false;
+        s.Full.Ring.Visible = false;
+        s.Full.Idle.Visible = false;
+        _pool.Push(s.Full);
+        s.Full = null;
     }
 
-    static StandardMaterial3D RingMaterial() => _ringMat ??= new StandardMaterial3D
+    // ---------------------------------------------------------------- crowd (instances)
+
+    void BuildCrowd()
     {
-        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-        AlbedoColor = new Color(0.45f, 1f, 0.5f, 0.9f),
-        NoDepthTest = true,
-    };
+        var (body, cap) = WorkerModel.BakeCrowd();
+        var mat = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.85f };
+        _bodyMm = new MultiMeshInstance3D
+        {
+            Name = "Crowd",
+            Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = body },
+            MaterialOverride = mat,
+        };
+        _capMm = new MultiMeshInstance3D
+        {
+            Name = "CrowdCaps",
+            Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = cap },
+            MaterialOverride = mat,
+        };
+        AddChild(_bodyMm);
+        AddChild(_capMm);
+    }
+
+    void EnsureCapacity(int n)
+    {
+        if (n <= _capacity) return;
+        int cap = Math.Max(256, _capacity);
+        while (cap < n) cap *= 2;
+        _capacity = cap;
+        _bodyBuf = new float[cap * 12];
+        _capBuf = new float[cap * 16];
+        _bodyMm.Multimesh.InstanceCount = cap;
+        _capMm.Multimesh.InstanceCount = cap;
+    }
+
+    static void PutTransform(float[] buf, int at, in Transform3D t)
+    {
+        var b = t.Basis;
+        buf[at] = b.X.X; buf[at + 1] = b.Y.X; buf[at + 2] = b.Z.X; buf[at + 3] = t.Origin.X;
+        buf[at + 4] = b.X.Y; buf[at + 5] = b.Y.Y; buf[at + 6] = b.Z.Y; buf[at + 7] = t.Origin.Y;
+        buf[at + 8] = b.X.Z; buf[at + 9] = b.Y.Z; buf[at + 10] = b.Z.Z; buf[at + 11] = t.Origin.Z;
+    }
+
+    // ---------------------------------------------------------------- frame
 
     public override void _Process(double delta)
     {
         if (_view == null || _store == null) return;
+        ulong t0 = Time.GetTicksUsec();
         float dt = (float)delta;
         _time += delta;
+        var cam = _view.Rig?.Camera;
+        // Distances from the camera's ground point (world coordinates).
+        double cx = 0, cz = 0;
+        if (cam != null)
+        {
+            var cp = cam.GlobalPosition;
+            cx = cp.X + _view.OriginX;
+            cz = cp.Z + _view.OriginZ;
+        }
+        float draw2 = UnitLod.DrawRadius * UnitLod.DrawRadius;
+        _order.Clear();
         foreach (var s in _shown.Values)
         {
             var u = s.Unit;
-            // A new report (position changed): extrapolation starts again from there.
-            if (u.X != s.LastX || u.Z != s.LastZ)
+            double ddx = u.X - cx, ddz = u.Z - cz;
+            float d2 = (float)(ddx * ddx + ddz * ddz);
+            if (cam != null && d2 > draw2 && !_selected.Contains(u.Id))
             {
-                s.LastX = u.X;
-                s.LastZ = u.Z;
-                s.Age = 0;
+                // Not drawn: follow the reports directly (snaps in when it comes into view).
+                s.Visible = false;
+                s.Fresh = true;
+                if (s.Full != null) Release(s);
+                continue;
             }
-            else s.Age += delta;
-            double ahead = Math.Min(s.Age, MaxExtrapolation);
-            double tx = u.X + u.VX * ahead, tz = u.Z + u.VZ * ahead;
-            double ox = s.X, oz = s.Z;
-            double dx = tx - s.X, dz = tz - s.Z;
-            if (dx * dx + dz * dz > SnapDistance * SnapDistance)
+            Smooth(s, delta, dt);
+            float ground = Surface(s);
+            s.Pos = new Vector3((float)(s.X - _view.OriginX), Mathf.Max(ground, -0.5f), (float)(s.Z - _view.OriginZ));
+            s.Visible = true;
+            // Units that already have a model keep it a little longer (no flicker at the border).
+            s.Dist2 = _selected.Contains(u.Id) ? -1f : s.Full != null ? d2 * 0.8f : d2;
+            _order.Add(s);
+        }
+        _order.Sort((a, b) => a.Dist2.CompareTo(b.Dist2));
+        float full2 = FullRadius * FullRadius;
+        int full = 0, inst = 0;
+        EnsureCapacity(_order.Count);
+        foreach (var s in _order)
+        {
+            bool wantFull = full < MaxFullModels && s.Dist2 <= full2;
+            if (wantFull)
             {
-                s.X = tx;
-                s.Z = tz;
+                full++;
+                s.Full ??= Acquire();
+                DrawFull(s, dt);
             }
             else
             {
-                double k = 1.0 - Math.Exp(-delta * 12.0);
-                s.X += dx * k;
-                s.Z += dz * k;
+                if (s.Full != null) Release(s);
+                DrawInstance(s, inst++, dt);
             }
-            float moved = delta > 0 ? (float)(Math.Sqrt((s.X - ox) * (s.X - ox) + (s.Z - oz) * (s.Z - oz)) / delta) : 0f;
-            s.Speed = Mathf.Lerp(s.Speed, moved, 1f - Mathf.Exp(-dt * 10f));
-            s.Facing = Mathf.LerpAngle(s.Facing, u.Facing, 1f - Mathf.Exp(-dt * 12f));
-
-            float ground = TileBuilder.SurfaceHeight(_view.Generator, s.X, s.Z);
-            s.Root.Position = new Vector3((float)(s.X - _view.OriginX), Mathf.Max(ground, -0.5f), (float)(s.Z - _view.OriginZ));
-            s.Model.Rotation = new Vector3(0f, s.Facing, 0f);
-            s.Model.SetTool(u.Tool);
-            s.Model.SetLoad(u.CarryCount > 0 ? u.Carry : null);
-            bool working = u.Activity == UnitActivity.Work;
-            s.Model.Animate(dt, working ? 0f : s.Speed, working, 1f);
-
-            bool selected = _selected.Contains(u.Id);
-            s.Ring.Visible = selected;
-            if (selected) s.Ring.Rotation = new Vector3(0f, (float)_time * 0.8f, 0f);
-            s.Idle.Visible = u.IsIdle && u.Team == LocalTeam;
-            if (s.Idle.Visible) s.Idle.Position = new Vector3(0.18f, WorkerModel.Height + 0.25f + 0.05f * Mathf.Sin((float)_time * 2.5f + u.Id), 0f);
+        }
+        _full = full;
+        _instanced = inst;
+        _bodyMm.Multimesh.VisibleInstanceCount = inst;
+        _capMm.Multimesh.VisibleInstanceCount = inst;
+        if (inst > 0)
+        {
+            RenderingServer.MultimeshSetBuffer(_bodyMm.Multimesh.GetRid(), _bodyBuf);
+            RenderingServer.MultimeshSetBuffer(_capMm.Multimesh.GetRid(), _capBuf);
         }
         ProcessControl(delta);
+        LastProcessMs = (Time.GetTicksUsec() - t0) / 1000.0;
+    }
+
+    /// <summary>Same as TileBuilder.SurfaceHeight, with the corner heights kept per unit while it stays in its cell.</summary>
+    float Surface(Shown s)
+    {
+        double x0 = Math.Floor(s.X), z0 = Math.Floor(s.Z);
+        if (x0 != s.CellX || z0 != s.CellZ)
+        {
+            var gen = _view.Generator;
+            s.CellX = x0;
+            s.CellZ = z0;
+            s.Ha = gen.Height(x0, z0);
+            s.Hb = gen.Height(x0 + 1, z0);
+            s.Hc = gen.Height(x0, z0 + 1);
+            s.Hd = gen.Height(x0 + 1, z0 + 1);
+        }
+        float fx = (float)(s.X - x0), fz = (float)(s.Z - z0);
+        if (fx + fz <= 1f) return s.Ha + (s.Hb - s.Ha) * fx + (s.Hc - s.Ha) * fz;
+        return s.Hd + (s.Hc - s.Hd) * (1f - fx) + (s.Hb - s.Hd) * (1f - fz);
+    }
+
+    void Smooth(Shown s, double delta, float dt)
+    {
+        var u = s.Unit;
+        // A new report (position changed): extrapolation starts again from there.
+        if (u.X != s.LastX || u.Z != s.LastZ)
+        {
+            s.LastX = u.X;
+            s.LastZ = u.Z;
+            s.Age = 0;
+        }
+        else s.Age += delta;
+        double ahead = Math.Min(s.Age, MaxExtrapolation);
+        double tx = u.X + u.VX * ahead, tz = u.Z + u.VZ * ahead;
+        double ox = s.X, oz = s.Z;
+        double dx = tx - s.X, dz = tz - s.Z;
+        if (s.Fresh || dx * dx + dz * dz > SnapDistance * SnapDistance)
+        {
+            s.X = tx;
+            s.Z = tz;
+            s.Facing = u.Facing;
+            s.Fresh = false;
+        }
+        else
+        {
+            double k = 1.0 - Math.Exp(-delta * 12.0);
+            s.X += dx * k;
+            s.Z += dz * k;
+        }
+        float moved = delta > 0 ? (float)(Math.Sqrt((s.X - ox) * (s.X - ox) + (s.Z - oz) * (s.Z - oz)) / delta) : 0f;
+        s.Speed = Mathf.Lerp(s.Speed, moved, 1f - Mathf.Exp(-dt * 10f));
+        s.Facing = Mathf.LerpAngle(s.Facing, u.Facing, 1f - Mathf.Exp(-dt * 12f));
+    }
+
+    void DrawFull(Shown s, float dt)
+    {
+        var u = s.Unit;
+        var f = s.Full;
+        if (f.Team != u.Team)
+        {
+            f.Team = u.Team;
+            var (r, g, b) = PlayerPalette.Rgb(Math.Max(0, u.Team - 1));
+            f.Model.SetTeamColor(new Color(r, g, b));
+        }
+        f.Root.Position = s.Pos;
+        f.Model.Rotation = new Vector3(0f, s.Facing, 0f);
+        f.Model.SetTool(u.Tool);
+        f.Model.SetLoad(u.CarryCount > 0 ? u.Carry : null);
+        bool working = u.Activity == UnitActivity.Work;
+        f.Model.Animate(dt, working ? 0f : s.Speed, working, 1f);
+        f.Model.ApplyRest(dt, u.Resting || u.Activity == UnitActivity.Rest); // 0.12: the store is full
+
+        bool selected = _selected.Contains(u.Id);
+        f.Ring.Visible = selected;
+        if (selected) f.Ring.Rotation = new Vector3(0f, (float)_time * 0.8f, 0f);
+        f.Idle.Visible = (u.IsIdle || u.Resting) && u.Team == LocalTeam; // "Zz": idle or resting (0.12)
+        if (f.Idle.Visible) f.Idle.Position = new Vector3(0.18f, WorkerModel.Height + 0.25f + 0.05f * Mathf.Sin((float)_time * 2.5f + u.Id), 0f);
+    }
+
+    /// <summary>One crowd instance: waddle while walking, a bob and lean while working.</summary>
+    void DrawInstance(Shown s, int i, float dt)
+    {
+        var u = s.Unit;
+        bool working = u.Activity == UnitActivity.Work;
+        float k = 1f - Mathf.Exp(-dt * 8f);
+        s.Move = Mathf.Lerp(s.Move, working ? 0f : Mathf.Clamp(s.Speed / 1.2f, 0f, 1f), k);
+        s.Work = Mathf.Lerp(s.Work, working ? 1f : 0f, k);
+        s.Phase = Mathf.PosMod(s.Phase + (s.Speed / 0.9f * Mathf.Tau + (working ? Mathf.Tau : 0f)) * dt, Mathf.Tau);
+        float sin = Mathf.Sin(s.Phase), cos = Mathf.Cos(s.Phase);
+        float bob = Mathf.Abs(cos) * 0.045f * s.Move;
+        float roll = sin * 0.1f * s.Move;
+        float pitch = -0.08f * s.Move - s.Work * (0.12f + 0.12f * sin);
+        var basis = new Basis(Vector3.Up, s.Facing) * new Basis(Vector3.Back, roll) * new Basis(Vector3.Right, pitch);
+        var t = new Transform3D(basis, s.Pos + new Vector3(0f, bob, 0f));
+        PutTransform(_bodyBuf, i * 12, t);
+        PutTransform(_capBuf, i * 16, t);
+        var (r, g, b) = PlayerPalette.Rgb(Math.Max(0, u.Team - 1));
+        _capBuf[i * 16 + 12] = r;
+        _capBuf[i * 16 + 13] = g;
+        _capBuf[i * 16 + 14] = b;
+        _capBuf[i * 16 + 15] = 1f;
     }
 
     /// <summary>Where unit <paramref name="id"/> is drawn (world coordinates), or null.</summary>
     public (double X, double Z)? ShownPosition(long id) => _shown.TryGetValue(id, out var s) ? (s.X, s.Z) : null;
 
-    /// <summary>The drawn model of a unit (tests).</summary>
-    public WorkerModel ModelOf(long id) => _shown.TryGetValue(id, out var s) ? s.Model : null;
+    /// <summary>The drawn full model of a unit (tests), or null (drawn as an instance or not at all).</summary>
+    public WorkerModel ModelOf(long id) => _shown.TryGetValue(id, out var s) ? s.Full?.Model : null;
 
     /// <summary>Render position of a unit's body centre (for picking and the camera in tests).</summary>
     public Vector3? RenderCenter(long id) =>
-        _shown.TryGetValue(id, out var s) ? s.Root.Position + new Vector3(0f, 0.6f, 0f) : null;
+        _shown.TryGetValue(id, out var s) && s.Visible ? s.Pos + new Vector3(0f, 0.6f, 0f) : null;
 }

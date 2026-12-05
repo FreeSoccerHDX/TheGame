@@ -57,6 +57,12 @@ public static class GameData
             EntityDatabase.LoadFromJson(json);
             ReportWarnings("entities.json", EntityDatabase.Warnings);
         });
+        LoadFile("ages.json", TechDatabase.LoadAgesFromJson); // 0.12: research and ages (Tech.cs)
+        LoadFile("techs.json", json =>
+        {
+            TechDatabase.LoadTechsFromJson(json);
+            ReportWarnings("ages.json/techs.json", TechDatabase.Warnings);
+        });
         CheckReferences();
         GD.Print($"[data] {ItemDatabase.All.Count} items, {ResourceDatabase.All.Count} resources, " +
                  $"{RecipeDatabase.All.Count} recipes, {Balancing.Current.InventorySlots} slots, mode {Balancing.Current.ResourceMode}");

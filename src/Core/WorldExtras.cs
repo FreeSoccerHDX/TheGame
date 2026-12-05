@@ -33,6 +33,9 @@ public static class WorldExtras
         session.Village = new VillageStore(); // 0.11: village stockpiles (entities/village.json)
         session.Village.Load(SaveSystem.EntitiesFolder(save));
         if (session.Village.LastError != null) GD.PushWarning($"[save] {session.Village.LastError}");
+        session.Tech = new TechStore(); // 0.12: research state (entities/tech.json)
+        session.Tech.Load(SaveSystem.EntitiesFolder(save));
+        if (session.Tech.LastError != null) GD.PushWarning($"[save] {session.Tech.LastError}");
         _active?.Detach();
         session.Stats = WorldStats.Load(StatsFolder(save)).Attach(GameEvents.Bus);
         _active = session.Stats;
@@ -48,6 +51,8 @@ public static class WorldExtras
             session.Stats?.Save(StatsFolder(save));
             session.Village?.Save(SaveSystem.EntitiesFolder(save));
             if (session.Village?.LastError != null) GD.PushWarning($"[save] {session.Village.LastError}");
+            session.Tech?.Save(SaveSystem.EntitiesFolder(save)); // 0.12: research state (entities/tech.json)
+            if (session.Tech?.LastError != null) GD.PushWarning($"[save] {session.Tech.LastError}");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

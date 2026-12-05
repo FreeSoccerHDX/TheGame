@@ -101,7 +101,22 @@ public partial class Main
             bool queued = (tc.Training?.Queued ?? 0) == 1 && store.Count(team, Food) == food0 - trainCost;
             await Wait(2.0);
             await Shot(dir, "village_training");
-            await WaitUntil(() => (tc.Training?.Trained ?? 0) > trained0, tcDef.TrainSeconds + 6);
+            // The bar fills smoothly: it never jumps back while the same worker trains (user report 0.12).
+            double lastBar = -1, maxDrop = 0;
+            int barSamples = 0;
+            await WaitUntil(() =>
+            {
+                double v = window?.TrainingBarValue ?? -1;
+                if (v >= 0 && (tc.Training?.Trained ?? 0) == trained0)
+                {
+                    if (lastBar >= 0) maxDrop = Math.Max(maxDrop, lastBar - v);
+                    lastBar = v;
+                    barSamples++;
+                }
+                return (tc.Training?.Trained ?? 0) > trained0;
+            }, tcDef.TrainSeconds + 6);
+            bool smooth = barSamples > 10 && maxDrop < 0.005;
+            GD.Print($"[auto] village: training bar smooth {smooth} ({barSamples} samples, largest step back {maxDrop:0.000}, last {lastBar:0.00}) ok={smooth}");
             _authority.UnitTrained -= OnTrained;
             bool trained = (tc.Training?.Trained ?? 0) == trained0 + 1 && (tc.Training?.Queued ?? 0) == 0 && spawned >= 0
                 && store.Count(team, Food) == food0 - trainCost;

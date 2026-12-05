@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 27 / 50 Stufen erledigt** (Version 0.11.0) · als Nächstes: **Auftragsbörse für Arbeiter, Forschung und Zeitalter (Stufen 31, 37 – Version 0.12)**
+**Stand: 30 / 50 Stufen erledigt** (Version 0.12.0) · als Nächstes: **Gegner, Kampf und Verteidigung (Stufen 33, 34 – Version 0.13)**
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 
@@ -57,10 +57,10 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 |---|---|---|---|
 | 23 | Rezepte und erste Maschinen (Ofen, Säge) | ✅ | 0.9 |
 | 24 | Energie: Erzeuger, Leitungen, Verbraucher | ✅ | 0.9 |
-| 25 | Förderbänder, Greifer, Mischbänder mit Sortierern | ✅ | 0.9 |
-| 26 | Rohre, Pumpen, Tanks | ⬜ | |
+| 25 | Förderbänder, Greifer, Mischbänder mit Sortierern (kam mit 0.9, in 0.12 bewusst wieder entfernt: zu viel Einzelarbeit für ein Spiel im Stil von Age of Empires) | ✅ | 0.9 |
+| 26 | Rohre, Pumpen, Tanks (nicht als von Hand verlegte Netze; Entscheidung 0.12) | ⬜ | |
 | 27 | Gemeinsame Netzwerkgrundlage, Netze über Chunk-Grenzen | ⬜ | |
-| 28 | Simulationsstufen S1/S2: Hintergrundsimulation und Rekonstruktion | ⬜ | |
+| 28 | Simulationsstufen S1/S2: Hintergrundsimulation und Rekonstruktion (0.12: Arbeiter fern aller Spieler laufen grob nach Zeitgebern, Rekonstruktion beim Näherkommen, siehe docs/PERFORMANCE.md; Maschinen und Netze offen) | 🔨 | 0.12 |
 
 ## Phase 5 – Agenten & Kampf
 
@@ -68,8 +68,8 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 |---|---|---|---|
 | 29 | Tag-Nacht-Zyklus, Wetter Stufe 1 (optisch) | ✅ | 0.8 |
 | 30 | Navigation und Pfadfindung | ✅ | 0.11 |
-| 31 | Arbeiter, Auftragsbörse, Intelligenzstufen 0–2 (0.11: Dorfwirtschaft mit Dorflager, Dorfzentrum, Lager, Haus, Baustellen, Arbeiter-Ausbildung) | 🔨 | 0.11 |
-| 32 | Landwirtschaft, Tierhaltung, Forst | ⬜ | |
+| 31 | Arbeiter, Auftragsbörse, Intelligenzstufen 0–2 (0.11: Dorfwirtschaft mit Dorflager, Dorfzentrum, Lager, Haus, Baustellen, Arbeiter-Ausbildung; 0.12: Auftragsbörse, Lagerplatz je Rohstoff, Ausruhen bei vollem Lager, Arbeitsplätze, Tragen zwischen Betrieben) | 🔨 | 0.11 |
+| 32 | Landwirtschaft, Tierhaltung, Forst (0.12: Nahrungskette Feld → Mühle → Brot, Fischer, Jäger, Sammler, Förster; Tierhaltung fehlt noch) | 🔨 | 0.12 |
 | 33 | Gegner und Kampf (beide Steuerungen) | ⬜ | |
 | 34 | Verteidigung: Mauern, Türme | ⬜ | |
 
@@ -84,7 +84,7 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 
 | # | Stufe | Status | Version |
 |---|---|---|---|
-| 37 | Technologiegraph, sechs Forschungsbereiche, Meilensteine | ⬜ | |
+| 37 | Technologiegraph, sechs Forschungsbereiche, Meilensteine | 🔨 | 0.12 |
 | 38 | Charakterprogression und Skillbäume | ⬜ | |
 | 39 | Ausrüstung, Fähigkeiten, Intelligenzstufen 3–4 | ⬜ | |
 
@@ -125,6 +125,12 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 6. **Keller, Maschinen, Energie, Förderbänder** (Stufen 23–25 und Keller zu Stufe 11, Version 0.9) – erledigt.
    Der Keller wurde in 0.10 wieder entfernt (zu viele Probleme auf schrägem Gelände); alte Spielstände
    laden weiter (der Kellerzugang entfällt, Gebäude von Ebene −1 stehen danach auf Ebene 0).
+   Förderbänder, Greifer und Sortierer (Stufe 25) wurden in 0.12 bewusst entfernt: Von Hand verlegte
+   Bänder sind zu viel Einzelarbeit für ein Spiel im Stil von Age of Empires; Waren tragen künftig die
+   Arbeiter. Alte Spielstände laden weiter (die Bänder entfallen ohne Erstattung, Gegenstände darauf
+   gehen verloren). Aus demselben Grund kommen Rohre und Tanks (Stufe 26) nicht als von Hand verlegte
+   Netze. Strom bleibt für später: Strommasten verbinden sich selbst mit allem im Umkreis von 8 m,
+   Leitungen werden nicht verlegt.
 7. **Überarbeitung nach Spieltest** (Version 0.10) – erledigt: Stationsfenster, Baumenü mit Reitern, Fundamente, Springen, UI-Skalierung.
 8. **Neuausrichtung (Dezember 2026):** Das Spiel soll sich wie Age of Empires (plus Factorio) mit eigener
    Heldenfigur anfühlen, nicht wie ein Survival-Spiel mit viel Handarbeit. Deshalb vorgezogen:
@@ -146,11 +152,46 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
      zuerst aus dem Dorflager, und erst durch Arbeit fertig (Held per Linksklick oder Arbeiter);
      Abreißen einer Baustelle erstattet ins Dorflager. Hunger und Durst sind eine Einstellung in
      „Neue Welt“ (Standard aus, alte Welten an).
+   - **Stufe 31, Stand 0.12 (Auftragsbörse):** Die Auftragsbörse beim Host/Server verteilt untätige
+     Arbeiter (Warteschlange, alle 0,5 s höchstens 64 Arbeiter, sonst nach 4–9 s erneut) auf offene
+     Aufträge: Baustellen, Arbeitsplätze („workerSlots“, Verhalten der Betriebe per `RegisterWorkplace`),
+     Beutel und Ausgaben von Betrieben ins Lager, dringende Zutaten („inputs“ unter halbvoll) aus dem
+     Dorflager oder aus Ausgaben anderer Betriebe (bis 80 m Weg), Holz und Stein um das nächste Lager.
+     Bewertung nach Vorrang der Kategorie (im Dorfzentrum: Holz, Stein, Nahrung, Bauen, Transport je
+     Aus/Niedrig/Normal/Hoch), Dringlichkeit, Entfernung und Zahl der Arbeiter in der Kategorie. Befehle
+     des Spielers gehen vor (bis der Auftrag endet). Lagerplatz je Rohstoff (Dorfzentrum 200, Lager +100,
+     Nahrung 1000/+500, Daten in `buildings.json`); bei vollem Lager ruhen Sammler, Träger und Betriebe und
+     prüfen erst nach zufälligen 3–8 Minuten Spielzeit wieder. Sammler bleiben 14 m um ihren Sammelpunkt.
+     Noch offen: Intelligenzstufen.
    - **0.12 – Forschung und Zeitalter** (Stufe 37, vorgezogen): Technologiebaum, Zeitalter schalten Gebäude
      und Einheiten frei, Forschung läuft in Gebäuden.
-   - **Danach:** Landwirtschaft, Tierhaltung, Forst (32), Gegner und Kampf (33), Verteidigung (34),
+     *Stand 0.12 (Stufe 37):* Zeitalter Siedlung → Dorf → Handwerk → Industrie als Meilensteine
+     (`data/ages.json`: Kosten aus dem Dorflager, Dauer, nötige Forschungen und Gebäude, Aufstieg im
+     Dorfzentrum) und ein Technologiegraph (`data/techs.json`: Bereich aus den sechs Forschungsbereichen,
+     Zeitalter, Forschungsgebäude wie Dorfzentrum, Schule oder Ofen, Kosten, Dauer, Voraussetzungen mit
+     Kreisprüfung, Wirkungen als Modifikatoren, Freischalten von Gebäuden und Rezepten), beides per Mod
+     ladbar. Warteschlange pro Gebäude, Abbrechen erstattet; gespeichert, im Snapshot und per Ereignis
+     im Mehrspieler abgeglichen, der Server prüft alles. Gebäude haben ein Zeitalter (gesperrt im
+     Baumenü ausgegraut, vom Server abgelehnt); neue **Schule** als Forschungsgebäude. Forschungsfenster
+     (Taste T), Aufstiegs-Ankündigung, Zeitalter in der Rohstoffleiste. Wirkungen: Tragekraft, Sammel-
+     und Laufgeschwindigkeit der Arbeiter, Baugeschwindigkeit, Forschungsgeschwindigkeit, Lagerkapazität
+     (Schlüssel für die Lagergrenzen). Noch offen: Einheiten-Freischaltungen (es gibt nur Arbeiter),
+     Forschungsstufen pro Bereich, Forschung pro Spieler statt pro Team (Konzept 10.4).
+     *Stand 0.12 (Stufe 32, Landwirtschaft und Forst):* wenige Nahrungsarten – Äpfel, Getreide → Brot,
+     Fisch, Jagdfleisch. **Feld** (4×4): der Bauer sät, das Korn wächst sichtbar in Stufen (gesät, keimt,
+     wächst, reif, 4 Spielminuten), dann erntet er 10 Getreide ins Lager des Felds. **Mühle** (3×3, Flügel
+     drehen sich beim Arbeiten): 2 Getreide → 1 Brot. **Fischerhütte** (muss am Wasser stehen): der Fischer
+     angelt am Ufer und bringt Fisch heim; **Jagdhütte**: der Jäger streift 12–24 m umher und bringt
+     Jagdfleisch; beide mit begrenztem Bestand im Umkreis, der langsam nachwächst. **Sammlerhütte**: pflückt
+     Äpfel von Laubbäumen, ohne sie zu fällen (ein Baum trägt nach 5 min wieder). **Förster** (Reiter Dorf):
+     pflanzt Setzlinge auf gefällte Baumstellen im Umkreis von 12 m; nach 5 Spielminuten steht dort wieder
+     ein Baum (über die Weltänderungen gespeichert und synchron). Erträge landen im Lager des Gebäudes,
+     Träger der Auftragsbörse bringen sie ins Dorflager (dort wird Essbares zu Nahrung). Gearbeitet wird nur
+     mit angestellten Arbeitern (`workerSlots`). Kiefernsamen fallen nicht mehr.
+   - **Danach:** Tierhaltung (32), Gegner und Kampf (33), Verteidigung (34),
      Höhlen/Dungeons mit Bossen und Runen (40–41, 35–36).
-   - **Später:** Rohre, Pumpen, Tanks, Netze über Chunk-Grenzen, Hintergrundsimulation (26–28).
+   - **Später:** Netze über Chunk-Grenzen, Hintergrundsimulation (27–28); Rohre, Pumpen, Tanks (26)
+     höchstens als Gebäude ohne von Hand verlegte Leitungen.
 
 ## Versionen
 

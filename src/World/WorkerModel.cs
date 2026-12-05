@@ -186,7 +186,7 @@ public partial class WorkerModel : Node3D
     void ApplyTeam()
     {
         var mat = Material(_team);
-        foreach (var part in _capParts) ((PrimitiveMesh)part.Mesh).Material = mat;
+        foreach (var part in _capParts) part.MaterialOverride = mat; // the meshes are shared (0.12)
     }
 
     /// <summary>Tool in the hand: "axe", "pickaxe", "hammer", "basket" or null.</summary>
@@ -300,6 +300,32 @@ public partial class WorkerModel : Node3D
         _hand.Rotation = new Vector3(Mathf.Lerp(rest, wrist, _work), 0f, 0f);
     }
 
+    float _rest;
+
+    /// <summary>Share of the sitting pose (0..1; tests).</summary>
+    public float RestAmount => _rest;
+
+    /// <summary>
+    /// 0.12: blends the sitting pose over the pose of <see cref="Animate"/> (call right after it): the
+    /// gnome sits on the ground, legs forward, hands on the knees, head nodding (the store is full).
+    /// </summary>
+    public void ApplyRest(float dt, bool resting)
+    {
+        if (_body == null) return;
+        _rest = Mathf.Lerp(_rest, resting ? 1f : 0f, 1f - Mathf.Exp(-dt * 5f));
+        if (_rest < 0.001f) return;
+        float nod = 0.25f + 0.06f * Mathf.Sin(_time * 1.3f);
+        _body.Position = _body.Position.Lerp(new Vector3(0f, 0.1f, 0f), _rest);
+        for (int i = 0; i < 2; i++)
+        {
+            float side = i == 0 ? -1f : 1f;
+            _leg[i].Rotation = _leg[i].Rotation.Lerp(new Vector3(1.45f, 0f, side * 0.12f), _rest);
+            _arm[i].Rotation = _arm[i].Rotation.Lerp(new Vector3(0.75f, 0f, side * 0.22f), _rest);
+        }
+        _torso.Rotation = _torso.Rotation.Lerp(new Vector3(-0.12f, 0f, 0f), _rest);
+        _head.Rotation = _head.Rotation.Lerp(new Vector3(nod, 0f, 0f), _rest);
+    }
+
     static readonly float[] KeyPhase = { 0f, 0.45f, 0.6f, 1f };
     static readonly float[] KeyArm = { 0.5f, 2.5f, 0.55f, 0.5f };
     static readonly float[] KeyWrist = { 1.0f, 1.3f, 0.95f, 1.0f };
@@ -327,7 +353,8 @@ public partial class WorkerModel : Node3D
 
     static MeshInstance3D Part(Node3D parent, PrimitiveMesh mesh, Color color, float x, float y, float z, Vector3? rotation = null, Vector3? scale = null)
     {
-        mesh.Material = Material(color);
+        if (_lowPoly) Reduce(mesh);
+        mesh = Shared(mesh, color);
         var mi = new MeshInstance3D
         {
             Mesh = mesh,
@@ -337,6 +364,110 @@ public partial class WorkerModel : Node3D
         };
         parent.AddChild(mi);
         return mi;
+    }
+
+    // ---------------------------------------------------------------- shared meshes and the crowd bake (0.12)
+
+    static readonly Dictionary<string, PrimitiveMesh> Meshes = new();
+    [ThreadStatic] static bool _lowPoly;
+
+    /// <summary>One mesh resource per shape and colour for all workers (instead of ~45 new meshes per worker).</summary>
+    static PrimitiveMesh Shared(PrimitiveMesh mesh, Color color)
+    {
+        string key = mesh switch
+        {
+            SphereMesh m => $"S{m.Radius}:{m.Height}:{m.RadialSegments}:{m.Rings}",
+            CylinderMesh m => $"C{m.TopRadius}:{m.BottomRadius}:{m.Height}:{m.RadialSegments}:{m.Rings}",
+            CapsuleMesh m => $"P{m.Radius}:{m.Height}:{m.RadialSegments}:{m.Rings}",
+            BoxMesh m => $"B{m.Size}",
+            TorusMesh m => $"T{m.InnerRadius}:{m.OuterRadius}:{m.Rings}:{m.RingSegments}",
+            _ => null,
+        };
+        mesh.Material = Material(color);
+        if (key == null) return mesh;
+        key += "|" + color.ToHtml();
+        if (Meshes.TryGetValue(key, out var shared)) return shared;
+        Meshes[key] = mesh;
+        return mesh;
+    }
+
+    /// <summary>Fewer segments for the crowd bake.</summary>
+    static void Reduce(PrimitiveMesh mesh)
+    {
+        switch (mesh)
+        {
+            case SphereMesh m:
+                m.RadialSegments = Math.Max(6, m.RadialSegments / 2);
+                m.Rings = Math.Max(3, m.Rings / 2);
+                break;
+            case CylinderMesh m:
+                m.RadialSegments = Math.Max(5, m.RadialSegments / 2);
+                break;
+            case CapsuleMesh m:
+                m.RadialSegments = Math.Max(5, m.RadialSegments / 2);
+                m.Rings = 1;
+                break;
+        }
+    }
+
+    /// <summary>
+    /// The gnome in its rest pose as two low-poly meshes with vertex colours for MultiMesh crowds
+    /// (UnitView): the body, and the cap in white (tinted by the instance colour).
+    /// </summary>
+    public static (ArrayMesh Body, ArrayMesh Cap) BakeCrowd()
+    {
+        var model = new WorkerModel();
+        _lowPoly = true;
+        try
+        {
+            model.Build();
+        }
+        finally
+        {
+            _lowPoly = false;
+        }
+        var caps = new HashSet<MeshInstance3D>(model._capParts);
+        var body = new SurfaceTool();
+        var cap = new SurfaceTool();
+        body.Begin(Mesh.PrimitiveType.Triangles);
+        cap.Begin(Mesh.PrimitiveType.Triangles);
+        void Collect(Node3D node, Transform3D parent)
+        {
+            foreach (var child in node.GetChildren())
+            {
+                if (child is not Node3D n || !n.Visible) continue;
+                var xf = parent * n.Transform;
+                if (n is MeshInstance3D mi && mi.Mesh != null)
+                {
+                    bool isCap = caps.Contains(mi);
+                    var color = isCap ? Colors.White : (mi.Mesh.SurfaceGetMaterial(0) as StandardMaterial3D)?.AlbedoColor ?? Colors.White;
+                    Append(isCap ? cap : body, mi.Mesh, xf, color);
+                }
+                Collect(n, xf);
+            }
+        }
+        Collect(model, Transform3D.Identity);
+        model.Free();
+        return (body.Commit(), cap.Commit());
+    }
+
+    static void Append(SurfaceTool st, Mesh mesh, Transform3D xf, Color color)
+    {
+        var arrays = mesh.SurfaceGetArrays(0);
+        var verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        var normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
+        var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+        var nb = xf.Basis.Inverse().Transposed();
+        void Vertex(int i)
+        {
+            st.SetColor(color);
+            if (normals != null && i < normals.Length) st.SetNormal((nb * normals[i]).Normalized());
+            st.AddVertex(xf * verts[i]);
+        }
+        if (indices != null && indices.Length > 0)
+            foreach (int i in indices) Vertex(i);
+        else
+            for (int i = 0; i < verts.Length; i++) Vertex(i);
     }
 
     static StandardMaterial3D Material(Color color)

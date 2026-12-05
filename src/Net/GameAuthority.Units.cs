@@ -16,6 +16,12 @@ namespace ModularSandbox.Net;
 // construction sites (AddBuildWork once a second) and hauling piles. Clients see the units through
 // UnitUpsertEvent (order, load, target), UnitMovesEvent (positions every UnitSyncInterval) and the
 // snapshot; orders arrive as UnitOrderCommand and are checked here (own team, valid target).
+//
+// 0.12 (many units, docs/PERFORMANCE.md): the units step at a fixed UnitStepRate. Units near a
+// player run the full simulation below; units far from every player run a coarse one (same state
+// machine, but straight-line walking without paths, batched strikes, one step a second) — see
+// GameAuthority.UnitSim.cs, which also holds the path cache, the drop-off cache and the network
+// interest areas (clients only hear about units near their player).
 public sealed partial class GameAuthority
 {
     /// <summary>Seconds between two UnitMovesEvents.</summary>
@@ -24,6 +30,8 @@ public sealed partial class GameAuthority
     const int UnitSearchesPerTick = 3;
     /// <summary>Expansions per unit path search.</summary>
     const int UnitSearchBudget = 8000;
+    /// <summary>Weighted A* for workers: in a forest about 7x fewer states for an equally long path (docs/PERFORMANCE.md).</summary>
+    const float UnitSearchWeight = 1.3f;
     const double UnitWaypointReach = 0.3;
 
     public const string TextNotYourUnit = "Diese Einheit gehört dir nicht";
@@ -45,7 +53,10 @@ public sealed partial class GameAuthority
 
     sealed class UnitBrain
     {
+        public Unit Unit;
         public List<NavPoint> Path;
+        /// <summary>A path search in progress (runs in slices over several steps).</summary>
+        public NavSearch Search;
         public int PathIndex;
         public double GoalX, GoalZ;
         public bool HasGoal;
@@ -54,8 +65,25 @@ public sealed partial class GameAuthority
         public double Wait;
         public double Stuck;
         public double ProgressX, ProgressZ;
-        public readonly HashSet<ResourceId> Skip = new();
-        public UnitPose? Sent;
+        HashSet<ResourceId> _skip;
+        public HashSet<ResourceId> Skip => _skip ??= new HashSet<ResourceId>();
+        public bool HasSkip => _skip != null && _skip.Count > 0;
+        // 0.12 (GameAuthority.UnitSim.cs): level of detail, caches, network revision.
+        /// <summary>Runs the coarse simulation (far from every player).</summary>
+        public bool Coarse;
+        /// <summary>Coarse: seconds collected until the next coarse step.</summary>
+        public double CoarseAcc;
+        /// <summary>The next path search skips the path cache (after getting stuck on a cached path).</summary>
+        public bool NoCache;
+        /// <summary>Node whose facts are cached (coarse steps do not ask the node lookup every time).</summary>
+        public ResourceId? FactsId;
+        public NodeFacts Facts;
+        /// <summary>State revision: counts the changes sent as UnitUpsertEvent (clients catch up when the unit enters their interest area).</summary>
+        public int Rev;
+        /// <summary>Coarse: the drop-off chosen last (valid while the drop-off list generation is the same).</summary>
+        public Building Drop;
+        public Footprint DropFoot;
+        public int DropGen = -1;
     }
 
     readonly Dictionary<long, UnitBrain> _brains = new();
@@ -69,12 +97,13 @@ public sealed partial class GameAuthority
         if (!double.IsFinite(x) || !double.IsFinite(z)) return 0;
         var (fx, fz) = FreeSpot(x, z);
         var u = Units.Add(new Unit { Team = team, Kind = UnitRules.Worker, X = fx, Z = fz, GoalX = fx, GoalZ = fz });
+        if (ReferenceEquals(_jobsPrimedFor, Units)) JobsOnIdle(u); // 0.12 job board (GameAuthority.Jobs.cs)
         Sink?.Broadcast(new UnitUpsertEvent(u.Clone()));
         return u.Id;
     }
 
     /// <summary>Number of living worker units of a team (population display, limits).</summary>
-    public int WorkerCount(int team) => Units.All.Count(u => u.Team == team && u.Kind == UnitRules.Worker);
+    public int WorkerCount(int team) => CountWorkers(team); // 0.12: cached per store version (UnitSim)
 
     bool HandleUnits(int netId, GameCommand command)
     {
@@ -82,6 +111,9 @@ public sealed partial class GameAuthority
         {
             case UnitOrderCommand c:
                 OrderUnits(netId, c);
+                return true;
+            case JobPriorityCommand j: // 0.12 job board (GameAuthority.Jobs.cs)
+                SetJobPriority(netId, j);
                 return true;
             case DebugSpawnWorkersCommand d:
                 if (!AllowDebugCommands || !double.IsFinite(d.X) || !double.IsFinite(d.Z)) return true;
@@ -144,6 +176,8 @@ public sealed partial class GameAuthority
                     u.GatherKind = id.Kind;
                     u.GoalX = n.Facts.X;
                     u.GoalZ = n.Facts.Z;
+                    u.AnchorX = facts.X; // 0.12: the gather point (the worker stays within JobRules.GatherRadius)
+                    u.AnchorZ = facts.Z;
                     if (u.Carry != null && !CarriesYieldOf(u, n.Facts.Def)) u.Delivering = true; // other load first
                 }
                 break;
@@ -196,6 +230,7 @@ public sealed partial class GameAuthority
 
     void Reset(Unit u, UnitOrder order)
     {
+        JobsOnReset(u); // 0.12: ends employment and rest, a new order is not automatic (GameAuthority.Jobs.cs)
         u.Order = order;
         u.Node = null;
         u.Target = 0;
@@ -206,7 +241,7 @@ public sealed partial class GameAuthority
         b.Path = null;
         b.Timer = 0;
         b.Wait = 0;
-        b.Skip.Clear();
+        if (b.HasSkip) b.Skip.Clear();
         _unitsDirty.Add(u.Id);
     }
 
@@ -214,52 +249,109 @@ public sealed partial class GameAuthority
     {
         Reset(u, UnitOrder.Idle);
         u.Activity = UnitActivity.Idle;
+        JobsOnIdle(u); // 0.12: the job board finds it a job
     }
 
     UnitBrain Brain(Unit u)
     {
-        if (!_brains.TryGetValue(u.Id, out var b)) _brains[u.Id] = b = new UnitBrain();
+        if (!_brains.TryGetValue(u.Id, out var b)) _brains[u.Id] = b = new UnitBrain { Unit = u };
+        b.Unit = u;
         return b;
     }
 
     // ---------------------------------------------------------------- tick
 
+    /// <summary>Counters of the unit simulation (benchmark, tests).</summary>
+    public sealed class UnitSimStats
+    {
+        public long PathSearches;
+        public long PathCacheHits;
+        public double LastTickMs;
+        public int ActiveUnits;
+        public int CoarseUnits;
+        public long Reconstructed;
+        /// <summary>Milliseconds spent in total (benchmark breakdown): path searches, full steps, coarse steps, separation, flush + sync.</summary>
+        public double SearchMs, ActiveMs, CoarseMs, SeparateMs, NetMs, ClassifyMs, JobsMs, BoardMs;
+        public long CoarseSteps, ActiveSteps;
+
+        public void ResetTotals()
+        {
+            SearchMs = ActiveMs = CoarseMs = SeparateMs = NetMs = ClassifyMs = JobsMs = BoardMs = 0;
+            CoarseSteps = ActiveSteps = PathCacheHits = PathSearches = 0;
+        }
+    }
+
+    public UnitSimStats UnitStats { get; } = new();
+
     void TickUnits(double dt)
     {
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        TickUnitsInner(dt);
+        UnitStats.LastTickMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+    }
+
+    void TickUnitsInner(double dt)
+    {
         if (Units.Count == 0) return;
-        _unitSearches = 0;
-        foreach (var u in Units.All.ToList())
+        long j0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        TickJobs(dt); // 0.12 job board (GameAuthority.Jobs.cs), in play time
+        UnitStats.JobsMs += (System.Diagnostics.Stopwatch.GetTimestamp() - j0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        // Fixed steps (UnitStepRate a second); a long frame is caught up in at most MaxUnitSteps steps.
+        _unitAcc += dt;
+        int steps = (int)(_unitAcc / UnitStep);
+        if (steps == 0) return;
+        double step = UnitStep;
+        if (steps > MaxUnitSteps)
         {
-            var b = Brain(u);
-            u.VX = u.VZ = 0f;
-            double x0 = u.X, z0 = u.Z;
-            if (b.Wait > 0) b.Wait -= dt;
-            switch (u.Order)
-            {
-                case UnitOrder.Move:
-                    var r = Walk(u, b, u.GoalX, u.GoalZ, 0.25, dt);
-                    if (r != WalkResult.Walking) SetIdle(u);
-                    break;
-                case UnitOrder.Gather:
-                    GatherStep(u, b, dt);
-                    break;
-                case UnitOrder.Build:
-                    BuildStep(u, b, dt);
-                    break;
-                case UnitOrder.Haul:
-                    HaulStep(u, b, dt);
-                    break;
-                default:
-                    u.Activity = UnitActivity.Idle;
-                    break;
-            }
-            if (dt > 0)
-            {
-                u.VX = (float)((u.X - x0) / dt);
-                u.VZ = (float)((u.Z - z0) / dt);
-            }
+            step = _unitAcc / MaxUnitSteps;
+            steps = MaxUnitSteps;
         }
-        SeparateUnits(dt);
+        for (int i = 0; i < steps; i++) StepUnits(step);
+        _unitAcc = Math.Max(0, _unitAcc - steps * step);
+    }
+
+
+    void StepUnits(double dt)
+    {
+        _unitSearches = 0;
+        _unitSearchTicks = 0;
+        PruneSearches();
+        PlanSearchBudget();
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        var list = SimList();
+        ClassifyUnits(dt, list);
+        long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
+        long coarse = 0;
+        _unitCoarseMode = false;
+        for (int i = 0; i < list.Length; i++)
+        {
+            var b = list[i];
+            if (b.Unit.Resting && RestStep(b.Unit))
+            {
+                // 0.12: a resting worker only compares its rest time (no walking, no search, no sync).
+                b.Unit.VX = b.Unit.VZ = 0f;
+                continue;
+            }
+            if (b.Coarse)
+            {
+                b.CoarseAcc += dt;
+                if (b.CoarseAcc < UnitLod.CoarseInterval) continue;
+                long c0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                double cdt = b.CoarseAcc;
+                b.CoarseAcc = 0;
+                _unitCoarseMode = true;
+                StepUnit(b.Unit, b, cdt);
+                _unitCoarseMode = false;
+                coarse += System.Diagnostics.Stopwatch.GetTimestamp() - c0;
+                UnitStats.CoarseSteps++;
+                continue;
+            }
+            StepUnit(b.Unit, b, dt);
+            UnitStats.ActiveSteps++;
+        }
+        long t2 = System.Diagnostics.Stopwatch.GetTimestamp();
+        SeparateUnits(dt, list);
+        long t3 = System.Diagnostics.Stopwatch.GetTimestamp();
         FlushUnits();
         _unitSync += dt;
         if (_unitSync >= UnitSyncInterval)
@@ -267,46 +359,66 @@ public sealed partial class GameAuthority
             _unitSync = 0;
             SendUnitMoves();
         }
+        long t4 = System.Diagnostics.Stopwatch.GetTimestamp();
+        double f = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        UnitStats.ClassifyMs += (t1 - t0) * f;
+        UnitStats.CoarseMs += coarse * f;
+        UnitStats.SearchMs += _unitSearchTicks * f;
+        UnitStats.ActiveMs += (t2 - t1 - coarse - _unitSearchTicks) * f;
+        UnitStats.SeparateMs += (t3 - t2) * f;
+        UnitStats.NetMs += (t4 - t3) * f;
+        _lastOtherMs = (t4 - t0 - _unitSearchTicks) * f;
     }
 
-    void FlushUnits()
+    /// <summary>One step of one unit: its order decides what it does (full or coarse simulation).</summary>
+    void StepUnit(Unit u, UnitBrain b, double dt)
     {
-        if (_unitsDirty.Count == 0) return;
-        foreach (long id in _unitsDirty.ToList())
+        u.VX = u.VZ = 0f;
+        double x0 = u.X, z0 = u.Z;
+        if (b.Wait > 0) b.Wait -= dt;
+        switch (u.Order)
         {
-            var u = Units.Get(id);
-            if (u == null) continue;
-            Units.Touch(u);
-            Sink?.Broadcast(new UnitUpsertEvent(u.Clone()));
+            case UnitOrder.Move:
+                var r = Walk(u, b, u.GoalX, u.GoalZ, 0.25, dt);
+                if (r != WalkResult.Walking) SetIdle(u);
+                break;
+            case UnitOrder.Gather:
+                GatherStep(u, b, dt);
+                break;
+            case UnitOrder.Build:
+                BuildStep(u, b, dt);
+                break;
+            case UnitOrder.Haul:
+                HaulStep(u, b, dt);
+                break;
+            case UnitOrder.Work: // 0.12 (GameAuthority.Jobs.cs)
+                WorkStep(u, b, dt);
+                break;
+            case UnitOrder.Carry: // 0.12 (GameAuthority.Jobs.cs)
+                CarryStep(u, b, dt);
+                break;
+            default:
+                u.Activity = UnitActivity.Idle;
+                UnitIdle?.Invoke(u, dt); // 0.12 hook: job decisions for idle units (job system)
+                break;
         }
-        _unitsDirty.Clear();
-    }
-
-    void SendUnitMoves()
-    {
-        List<UnitPose> poses = null;
-        foreach (var u in Units.All)
+        if (dt > 0)
         {
-            var b = Brain(u);
-            var pose = new UnitPose(u.Id, Math.Round(u.X, 3), Math.Round(u.Z, 3), u.Facing, u.VX, u.VZ, u.Activity);
-            if (b.Sent is { } s && Math.Abs(s.X - pose.X) < 0.01 && Math.Abs(s.Z - pose.Z) < 0.01 && s.Activity == pose.Activity
-                && Math.Abs(s.Facing - pose.Facing) < 0.05f && (s.VX != 0 || s.VZ != 0) == (pose.VX != 0 || pose.VZ != 0)) continue;
-            b.Sent = pose;
-            (poses ??= new List<UnitPose>()).Add(pose);
+            u.VX = (float)((u.X - x0) / dt);
+            u.VZ = (float)((u.Z - z0) / dt);
         }
-        if (poses != null) Sink?.Broadcast(new UnitMovesEvent(poses));
     }
 
     // ---------------------------------------------------------------- jobs
 
     void GatherStep(Unit u, UnitBrain b, double dt)
     {
-        if (u.Delivering || u.CarryCount >= UnitRules.CarryCapacity)
+        if (u.Delivering || u.CarryCount >= WorkerCarryCapacity(u.Team))
         {
             if (DeliverStep(u, b, dt)) b.HasGoal = false;
             return;
         }
-        if (u.Node is not { } id || !Nodes.TryGet(id, out var facts) || facts.Def == null || Changes.IsDepleted(id))
+        if (u.Node is not { } id || !NodeFactsOf(b, id, out var facts) || facts.Def == null || Changes.IsDepleted(id))
         {
             if (!NextNode(u, b))
             {
@@ -322,12 +434,27 @@ public sealed partial class GameAuthority
             u.Activity = UnitActivity.Work;
             Face(u, facts.X - u.X, facts.Z - u.Z);
             b.Timer += dt;
-            double cycle = StrikeCycle(facts.Def, null);
-            if (b.Timer >= cycle)
+            double cycle = StrikeCycle(facts.Def, null) / Math.Max(0.1, GatherSpeedOf(u, id.Kind)); // 0.12: "worker.gatherSpeed"
+            int strikes = (int)Math.Floor(b.Timer / cycle);
+            if (strikes <= 0) return;
+            if (DepositOverride == null && GatherFull(u, facts.Def, fresh: false))
             {
-                b.Timer -= cycle;
-                UnitStrike(u, id, facts);
+                b.Timer = 0;
+                RestUnit(u); // 0.12: the store is full
+                return;
             }
+            if (_unitCoarseMode)
+            {
+                // Coarse: the whole load in one harvest (one event instead of one per strike).
+                int need = Math.Max(1, WorkerCarryCapacity(u.Team) - u.CarryCount);
+                int left = (int)Math.Ceiling(Changes.UnitsLeft(id, facts.MaxUnits, facts.RegenPerHour));
+                if (strikes < Math.Min(need, Math.Max(1, left))) return;
+                b.Timer -= strikes * cycle;
+                UnitStrike(u, id, facts, Math.Min(strikes, need));
+                return;
+            }
+            b.Timer -= strikes * cycle;
+            UnitStrike(u, id, facts, strikes);
             return;
         }
         b.Timer = 0;
@@ -339,31 +466,33 @@ public sealed partial class GameAuthority
         }
     }
 
-    void UnitStrike(Unit u, ResourceId id, NodeFacts node)
+    void UnitStrike(Unit u, ResourceId id, NodeFacts node, int count = 1)
     {
         double before = Changes.UnitsLeft(id, node.MaxUnits, node.RegenPerHour);
-        int taken = Changes.Harvest(id, node.MaxUnits, node.RegenPerHour, 1);
+        int taken = Changes.Harvest(id, node.MaxUnits, node.RegenPerHour, Math.Max(1, count));
         if (taken <= 0)
         {
             Mark(u, () => u.Node = null);
             return;
         }
         bool depleted = Changes.IsDepleted(id);
+        if (depleted) ForgetObstacles(node.X, node.Z);
         var drops = StrikeDrops(Changes.Seed, id, node.Def, Changes.Now, before, taken, depleted);
         Changes.TryGet(id, out var state);
         var fx = !depleted ? NodeFx.Strike : id.Kind == ResourceKind.Tree ? NodeFx.Felled : NodeFx.Depleted;
+        if (_unitCoarseMode) fx = NodeFx.None; // nobody near: no effect to show
         Sink?.Broadcast(new NodeChangedEvent(id, state, 0, fx, u.X, u.Z));
         if (depleted) Events?.Publish(new NodeDepleted(0, id, node.Def.Id, id.Kind == ResourceKind.Tree));
 
         // The load: the main yield (the first per-unit drop); everything else lands on a pile at the node.
-        string main = node.Def.PerUnit?.FirstOrDefault()?.Item;
+        string main = node.Def.PerUnit is { Count: > 0 } per ? per[0]?.Item : null;
         var overflow = new List<ItemStack>();
         foreach (var d in drops)
         {
             int put = 0;
             if (d.Item == main && (u.Carry == null || u.Carry == d.Item))
             {
-                put = Math.Min(d.Count, UnitRules.CarryCapacity - u.CarryCount);
+                put = Math.Min(d.Count, WorkerCarryCapacity(u.Team) - u.CarryCount); // 0.12: + "worker.carry"
                 if (put > 0)
                 {
                     u.Carry = d.Item;
@@ -382,7 +511,7 @@ public sealed partial class GameAuthority
         _unitsDirty.Add(u.Id);
     }
 
-    bool CarriesYieldOf(Unit u, ResourceDef def) => u.Carry != null && u.Carry == def?.PerUnit?.FirstOrDefault()?.Item;
+    bool CarriesYieldOf(Unit u, ResourceDef def) => u.Carry != null && def?.PerUnit is { Count: > 0 } per && u.Carry == per[0]?.Item;
 
     /// <summary>The nearest node of the gathered kind around the work area; false if there is none.</summary>
     bool NextNode(Unit u, UnitBrain b)
@@ -390,20 +519,29 @@ public sealed partial class GameAuthority
         double best = double.MaxValue;
         ResourceId? found = null;
         NodeFacts ff = default;
-        foreach (var (id, f) in Nodes.Near(u.GoalX, u.GoalZ, UnitRules.NextNodeRadius))
+        // 0.12: around the gather point (the first ordered node), not wherever the last node was.
+        bool anchored = u.AnchorX != 0 || u.AnchorZ != 0;
+        double ax = anchored ? u.AnchorX : u.GoalX, az = anchored ? u.AnchorZ : u.GoalZ;
+        if (_unitCoarseMode) found = CoarseFindNode(u, b, ax, az, anchored ? JobRules.GatherRadius : CoarseNextNodeRadius, out ff); // GameAuthority.UnitSim.cs
+        else
         {
-            if (id.Kind != u.GatherKind || f.Def == null || Changes.IsDepleted(id) || b.Skip.Contains(id)) continue;
-            if (u.Carry != null && !CarriesYieldOf(u, f.Def)) continue;
-            // Prefer nodes nobody works on yet (a little), then the closest.
-            double d = Dist(u.X, u.Z, f.X, f.Z) + Units.All.Count(o => o.Id != u.Id && o.Node == id) * 6.0;
-            if (d < best)
+            foreach (var (id, f) in NodesAround(ax, az, anchored ? JobRules.GatherRadius : UnitRules.NextNodeRadius))
             {
-                best = d;
-                found = id;
-                ff = f;
+                if (!NodeCandidate(u, b, id, f)) continue;
+                // Prefer nodes nobody works on yet (a little), then the closest.
+                double d = Dist(u.X, u.Z, f.X, f.Z) + NodeClaims(id, u) * 6.0;
+                if (d < best)
+                {
+                    best = d;
+                    found = id;
+                    ff = f;
+                }
             }
         }
         if (found == null) return false;
+        ClaimNode(found.Value);
+        b.FactsId = found;
+        b.Facts = ff;
         Mark(u, () =>
         {
             u.Node = found;
@@ -433,7 +571,7 @@ public sealed partial class GameAuthority
             u.Activity = UnitActivity.Idle;
             return false;
         }
-        var drop = NearestBuilding(u, DropOffCheck, double.MaxValue);
+        var drop = CachedDropOff(u, b, out var f);
         if (drop == null)
         {
             if (!u.NoDropOff) Mark(u, () => u.NoDropOff = true);
@@ -443,7 +581,6 @@ public sealed partial class GameAuthority
             return false;
         }
         if (u.NoDropOff) Mark(u, () => u.NoDropOff = false);
-        var f = drop.GetFootprint();
         if (f.DistanceTo(u.X, u.Z) <= UnitRules.BuildingReach)
         {
             StopWalking(b);
@@ -463,7 +600,8 @@ public sealed partial class GameAuthority
                     u.Delivering = false;
                 }
             });
-            if (u.CarryCount > 0) b.Wait = 2.0; // the stockpile took less: try again later
+            if (u.CarryCount > 0 && DepositOverride == null && FreeOf(u.Team, item, fresh: true) <= 0) RestUnit(u); // 0.12: full, rest
+            else if (u.CarryCount > 0) b.Wait = 2.0; // the stockpile took less: try again later
             return u.CarryCount == 0;
         }
         var (sx, sz) = StandAt(u, f);
@@ -513,7 +651,7 @@ public sealed partial class GameAuthority
     void HaulStep(Unit u, UnitBrain b, double dt)
     {
         var pile = Piles.Get(u.Target);
-        if (u.Delivering || u.CarryCount >= UnitRules.CarryCapacity)
+        if (u.Delivering || u.CarryCount >= WorkerCarryCapacity(u.Team))
         {
             if (DeliverStep(u, b, dt) && pile == null) SetIdle(u);
             return;
@@ -540,7 +678,7 @@ public sealed partial class GameAuthority
     {
         var entry = pile.Items?.FirstOrDefault(e => e != null && e.Count > 0 && (u.Carry == null || e.Item == u.Carry));
         if (entry == null) return;
-        int n = Math.Min(entry.Count, UnitRules.CarryCapacity - u.CarryCount);
+        int n = Math.Min(entry.Count, WorkerCarryCapacity(u.Team) - u.CarryCount);
         if (n <= 0) return;
         u.Carry = entry.Item;
         u.CarryCount += n;
@@ -598,35 +736,61 @@ public sealed partial class GameAuthority
             u.Activity = UnitActivity.Idle;
             return WalkResult.Arrived;
         }
+        if (_unitCoarseMode) return CoarseWalk(u, b, x, z, reach, dt);
         if (!b.HasGoal || Dist(b.GoalX, b.GoalZ, x, z) > 0.5)
         {
             b.HasGoal = true;
             b.GoalX = x;
             b.GoalZ = z;
             b.Path = null;
+            b.Search = null;
             b.Tries = 0;
             b.Stuck = 0;
         }
         if (b.Path == null)
         {
-            if (_unitSearches >= UnitSearchesPerTick)
+            // 0.12: path cache, then a search that runs in slices within the step budget (GameAuthority.UnitSim.cs).
+            if (b.Search == null)
             {
-                u.Activity = UnitActivity.Idle;
-                return WalkResult.Walking; // next tick
+                var cached = b.NoCache ? null : CachedPath(u.X, u.Z, x, z);
+                if (cached == null && !SearchBudgetLeft())
+                {
+                    u.Activity = UnitActivity.Idle;
+                    return WalkResult.Walking; // next tick
+                }
+                if (++b.Tries > 3) return Fail(u, b);
+                if (cached != null) b.Path = cached;
+                else
+                {
+                    long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    _unitSearches++;
+                    UnitStats.PathSearches++;
+                    var nav = UnitNav(u.X, u.Z, x, z);
+                    b.Search = new NavSearch(nav, u.X, u.Z, nav.Ground(u.X, u.Z), 0, false, x, z, 0, UnitSearchBudget) { HeuristicWeight = UnitSearchWeight };
+                    _unitSearchTicks += System.Diagnostics.Stopwatch.GetTimestamp() - t0;
+                }
             }
-            _unitSearches++;
-            if (++b.Tries > 3) return Fail(u, b);
-            var nav = UnitNav(u.X, u.Z, x, z);
-            var s = NavSearch.Run(nav, u.X, u.Z, nav.Ground(u.X, u.Z), 0, false, x, z, 0, UnitSearchBudget);
-            if (s.Path.Count == 0) return Fail(u, b);
-            b.Path = s.Path;
+            if (b.Search != null)
+            {
+                if (!RunSearch(b))
+                {
+                    u.Activity = UnitActivity.Idle;
+                    return WalkResult.Walking; // the search goes on next tick
+                }
+                var s = b.Search;
+                b.Search = null;
+                if (s.Path.Count == 0) return Fail(u, b);
+                b.Path = s.Path;
+                if (!b.NoCache) StorePath(u.X, u.Z, x, z, s);
+                b.NoCache = false;
+            }
             b.PathIndex = 0;
             b.ProgressX = u.X;
             b.ProgressZ = u.Z;
             b.Stuck = 0;
         }
         // Follow the waypoints.
-        double step = UnitRules.Speed * dt;
+        double step = UnitRules.Speed * dt * SpeedOf(u);
         while (step > 1e-6 && b.Path != null)
         {
             var w = b.Path[b.PathIndex];
@@ -654,7 +818,11 @@ public sealed partial class GameAuthority
         b.Stuck += dt;
         if (b.Stuck > 2.0)
         {
-            if (Dist(u.X, u.Z, b.ProgressX, b.ProgressZ) < 1.0) b.Path = null;
+            if (Dist(u.X, u.Z, b.ProgressX, b.ProgressZ) < 1.0)
+            {
+                b.Path = null;
+                b.NoCache = true; // a cached path may not fit this unit: search its own
+            }
             b.Stuck = 0;
             b.ProgressX = u.X;
             b.ProgressZ = u.Z;
@@ -673,41 +841,19 @@ public sealed partial class GameAuthority
     {
         b.HasGoal = false;
         b.Path = null;
+        b.Search = null;
     }
 
     /// <summary>Pathfinding world of the authority: terrain heights, present trees and rocks (spatial hash), buildings.</summary>
     NavWorld UnitNav(double ax, double az, double bx, double bz)
     {
-        double cx = (ax + bx) * 0.5, cz = (az + bz) * 0.5;
-        double r = Dist(ax, az, bx, bz) * 0.5 + NavSearch.Margin * NavSearch.Cell + 2;
-        r = Math.Min(r, NavSearch.MaxSide * NavSearch.Cell);
-        var hash = new Dictionary<(long, long), List<(double X, double Z, double R)>>();
-        foreach (var (id, f) in Nodes.Near(cx, cz, r))
+        // 0.12: trees and rocks come from a shared obstacle cache (GameAuthority.UnitSim.cs) instead of a hash per search.
+        if (_unitNav != null && _unitNav.Buildings == Buildings && _unitNavGround == GroundAt) return _unitNav;
+        _unitNavGround = GroundAt;
+        return _unitNav = new NavWorld
         {
-            if (Changes.IsDepleted(id)) continue;
-            var key = ((long)Math.Floor(f.X / 4), (long)Math.Floor(f.Z / 4));
-            if (!hash.TryGetValue(key, out var list)) hash[key] = list = new List<(double, double, double)>();
-            list.Add((f.X, f.Z, f.ReachRadius));
-        }
-        var ground = GroundAt ?? ((_, _) => 1f);
-        return new NavWorld
-        {
-            Ground = ground,
-            Natural = (x, z, rad) =>
-            {
-                long kx = (long)Math.Floor(x / 4), kz = (long)Math.Floor(z / 4);
-                for (long gz = kz - 1; gz <= kz + 1; gz++)
-                for (long gx = kx - 1; gx <= kx + 1; gx++)
-                {
-                    if (!hash.TryGetValue((gx, gz), out var list)) continue;
-                    foreach (var c in list)
-                    {
-                        double dx = x - c.X, dz = z - c.Z, min = rad + c.R;
-                        if (dx * dx + dz * dz < min * min) return true;
-                    }
-                }
-                return false;
-            },
+            Ground = UnitGround(),
+            Natural = ObstacleAt,
             Buildings = Buildings,
             Radius = UnitRules.Radius,
             WaterLevel = WaterLevel,
@@ -754,30 +900,6 @@ public sealed partial class GameAuthority
         }
         double stand = UnitRules.Radius + 0.45;
         return (cx + ux / d * stand, cz + uz / d * stand);
-    }
-
-    /// <summary>Units standing too close are pushed apart a little (no hard blocking).</summary>
-    void SeparateUnits(double dt)
-    {
-        if (Units.Count < 2 || Units.Count > 400) return;
-        var all = Units.All.ToList();
-        double min = UnitRules.Radius * 2 + 0.1, push = 1.2 * dt;
-        for (int i = 0; i < all.Count; i++)
-        for (int j = i + 1; j < all.Count; j++)
-        {
-            Unit a = all[i], c = all[j];
-            double dx = c.X - a.X, dz = c.Z - a.Z, d2 = dx * dx + dz * dz;
-            if (d2 >= min * min) continue;
-            double d = Math.Sqrt(d2);
-            if (d < 1e-4) (dx, dz, d) = ((a.Id - c.Id) % 2 == 0 ? 1 : -1, 0.5, 1.1);
-            double m = Math.Min(push, (min - d) * 0.5);
-            // Working units stand their ground; walking ones step aside.
-            double wa = a.Activity == UnitActivity.Work ? 0.2 : 1, wc = c.Activity == UnitActivity.Work ? 0.2 : 1;
-            a.X -= dx / d * m * wa;
-            a.Z -= dz / d * m * wa;
-            c.X += dx / d * m * wc;
-            c.Z += dz / d * m * wc;
-        }
     }
 
     static void Face(Unit u, double dx, double dz)

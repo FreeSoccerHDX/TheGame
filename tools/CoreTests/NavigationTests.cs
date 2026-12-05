@@ -13,7 +13,7 @@ public static class NavigationTests
     {
         add("navigation: open ground is one straight segment", Straight);
         add("navigation: around a wall, the path keeps clear of it", AroundWall);
-        add("navigation: around a row of buildings, belts are walked over", AroundBuildings);
+        add("navigation: around a row of buildings, low walk-over buildings are crossed", AroundBuildings);
         add("navigation: an enclosed target gives a partial path to the closest point", Impossible);
         add("navigation: platform +1 only over the stairs", StairsToPlatform);
         add("navigation: deep water is walked around, steep slopes too", WaterAndSlope);
@@ -94,12 +94,20 @@ public static class NavigationTests
         Assert.True(gap.Path.Count == 1 && gap.Length < 10.01, $"straight through the gap, length {gap.Length:0.00}");
         Along(6, 10.5, gap.Path, (x, z) => gapStore.All.All(b => b.GetFootprint().DistanceTo(x, z) > 0.29), "gap path keeps clear");
 
-        // Belts (walked over) do not block.
-        var belts = new BuildingStore();
-        for (int z = 0; z < 20; z++) belts.Add(new Building { Def = "building.conveyor", X = 10, Z = z });
-        var b2 = NavSearch.Run(World(store: belts), 6, 10.5, Flat, 0, false, 16, 10.5);
-        Assert.Equal(NavStatus.Found, b2.Status, "belts: status");
-        Assert.Equal(1, b2.Path.Count, "belts: straight across");
+        // Low buildings with a walk-over height (stepHeight, none shipped since 0.12; mods may add them) do not block.
+        BuildingDatabase.LoadFromJson("""{"buildings": [{"id": "test.rail", "sizeX": 1, "sizeZ": 1, "height": 0.25, "stepHeight": 0.2}]}""");
+        try
+        {
+            var rails = new BuildingStore();
+            for (int z = 0; z < 20; z++) rails.Add(new Building { Def = "test.rail", X = 10, Z = z });
+            var b2 = NavSearch.Run(World(store: rails), 6, 10.5, Flat, 0, false, 16, 10.5);
+            Assert.Equal(NavStatus.Found, b2.Status, "walk-over row: status");
+            Assert.Equal(1, b2.Path.Count, "walk-over row: straight across");
+        }
+        finally
+        {
+            BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));
+        }
     }
 
     static void Impossible()

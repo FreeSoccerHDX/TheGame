@@ -48,8 +48,7 @@ public static class FoundationTests
         Assert.Equal(Foundations.Style.Stone, Foundations.StyleOf(D("building.furnace")), "furnace");
         Assert.Equal(Foundations.Style.Wood, Foundations.StyleOf(D("building.workbench")), "workbench");
         Assert.Equal(Foundations.Style.Wood, Foundations.StyleOf(D("building.chest")), "chest");
-        Assert.Equal(Foundations.Style.Small, Foundations.StyleOf(D("building.conveyor")), "belt");
-        Assert.Equal(Foundations.Style.Small, Foundations.StyleOf(D("building.inserter")), "inserter");
+        Assert.Equal(Foundations.Style.Small, Foundations.StyleOf(new BuildingDef { Id = "test.low", Height = 0.25f }), "small low 1×1");
 
         // The slope rule bounds the plinth: allowed spots need at most MaxSlope + Sink.
         var furnace = D("building.furnace");

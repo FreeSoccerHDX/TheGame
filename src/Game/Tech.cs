@@ -1,0 +1,736 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace ModularSandbox.Game;
+
+// Research and ages (0.12, roadmap stage 37 pulled forward; concept 10.1–10.4). Godot-free (also
+// compiled into CoreTests).
+//
+// Data: data/ages.json (ordered list of ages, e.g. Siedlung → Dorf → Handwerk → Industrie; advancing
+// costs stockpile resources and time at the town centre and may require techs and finished buildings)
+// and data/techs.json (technologies with area, age, research building, cost, time, prerequisites and
+// effects). Both are mod-loadable like the other data files (ModRules.DataFiles).
+//
+// Effects are generic: a numeric modifier {"modifier": key, "value": v} adds v to the team's sum of
+// that key (see TechRules.Key* and docs/MODDING.md), "unlocks" lists building or recipe ids that stay
+// locked until the tech is researched. Buildings name their age ("age") and techs they need
+// ("requires") in buildings.json; buildings without "age" belong to the first age.
+//
+// State per team (TechTeamData: current age, researched techs, research queue with one running job per
+// building) lives in TechStore: the authority's state (saved as entities/tech.json, in the snapshot,
+// TechEvent with the whole team state on every change) and the client's mirror.
+
+/// <summary>One effect of a tech or an age: a numeric modifier (key + value).</summary>
+public sealed class TechEffect
+{
+    /// <summary>Modifier key, e.g. "worker.carry" (see TechRules).</summary>
+    public string Modifier { get; set; }
+    public double Value { get; set; }
+}
+
+/// <summary>An age from data/ages.json (file order = age order).</summary>
+public sealed class AgeDef
+{
+    public string Id { get; set; }
+    public string Name { get; set; }
+    public string Description { get; set; } = "";
+    /// <summary>Cost of advancing into this age, taken from the village stockpile (keys like VillageRules.Food).</summary>
+    public List<BuildCost> Cost { get; set; } = new();
+    /// <summary>Seconds the advance takes in the building.</summary>
+    public float Seconds { get; set; }
+    /// <summary>Techs that must be researched before advancing.</summary>
+    public List<string> Requires { get; set; } = new();
+    /// <summary>Building types the team must own (finished) before advancing.</summary>
+    public List<string> Buildings { get; set; } = new();
+    /// <summary>Where the advance runs (default: the town centre).</summary>
+    public string Building { get; set; }
+    /// <summary>Modifiers the age itself grants.</summary>
+    public List<TechEffect> Effects { get; set; } = new();
+    /// <summary>Position in the age order (0 = first age; set by the loader).</summary>
+    [JsonIgnore] public int Index { get; set; }
+}
+
+/// <summary>A technology from data/techs.json.</summary>
+public sealed class TechDef
+{
+    public string Id { get; set; }
+    public string Name { get; set; }
+    public string Description { get; set; } = "";
+    /// <summary>Research area (concept 10.2): automation, logistics, combat, agriculture, exploration, magic.</summary>
+    public string Area { get; set; }
+    /// <summary>Age the team must have reached (null = first age).</summary>
+    public string Age { get; set; }
+    /// <summary>Building type that researches it (default: the town centre).</summary>
+    public string Building { get; set; }
+    /// <summary>Item whose icon stands for the tech (optional).</summary>
+    public string Icon { get; set; }
+    public List<BuildCost> Cost { get; set; } = new();
+    public float Seconds { get; set; } = 30f;
+    /// <summary>Prerequisite techs (researched before this one can be queued).</summary>
+    public List<string> Requires { get; set; } = new();
+    public List<TechEffect> Effects { get; set; } = new();
+    /// <summary>Building or recipe ids that stay locked until this tech is researched.</summary>
+    public List<string> Unlocks { get; set; } = new();
+}
+
+/// <summary>All ages and techs (loaded by GameData from data/ages.json and data/techs.json).</summary>
+public static class TechDatabase
+{
+    static List<AgeDef> _ages = new();
+    static List<TechDef> _techs = new();
+    static readonly Dictionary<string, AgeDef> AgeById = new(StringComparer.Ordinal);
+    static readonly Dictionary<string, TechDef> TechById = new(StringComparer.Ordinal);
+    static readonly Dictionary<string, List<string>> UnlockedByMap = new(StringComparer.Ordinal);
+    static List<string> _ageWarnings = new(), _techWarnings = new(), _checkWarnings = new();
+
+    public static IReadOnlyList<AgeDef> Ages => _ages;
+    public static IReadOnlyList<TechDef> All => _techs;
+    /// <summary>Problems of the last loads and <see cref="Validate"/>.</summary>
+    public static IReadOnlyList<string> Warnings => _ageWarnings.Concat(_techWarnings).Concat(_checkWarnings).ToList();
+
+    /// <summary>Id of the first age (null when no ages are loaded: then nothing is gated by age).</summary>
+    public static string FirstAge => _ages.Count > 0 ? _ages[0].Id : null;
+
+    public static AgeDef GetAge(string id) => id != null && AgeById.TryGetValue(id, out var a) ? a : null;
+    public static TechDef Get(string id) => id != null && TechById.TryGetValue(id, out var t) ? t : null;
+
+    /// <summary>Index of an age in the order, -1 if unknown.</summary>
+    public static int AgeIndex(string id) => GetAge(id)?.Index ?? -1;
+
+    /// <summary>Techs whose "unlocks" list names this building or recipe id.</summary>
+    public static IReadOnlyList<string> UnlockedBy(string id) =>
+        id != null && UnlockedByMap.TryGetValue(id, out var l) ? l : (IReadOnlyList<string>)Array.Empty<string>();
+
+    /// <summary>Forgets every age and tech (tests).</summary>
+    public static void Clear()
+    {
+        _ages = new List<AgeDef>();
+        _techs = new List<TechDef>();
+        AgeById.Clear();
+        TechById.Clear();
+        UnlockedByMap.Clear();
+        _ageWarnings = new List<string>();
+        _techWarnings = new List<string>();
+        _checkWarnings = new List<string>();
+    }
+
+    /// <summary>Replaces the ages with those of {"ages": [...]} (malformed JSON throws and keeps the old ones). Call <see cref="Validate"/> afterwards.</summary>
+    public static void LoadAgesFromJson(string json)
+    {
+        var warnings = new List<string>();
+        var list = GameJson.ReadList<AgeDef>(json, "ages", warnings);
+        var result = new List<AgeDef>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var a in list)
+        {
+            if (string.IsNullOrWhiteSpace(a.Id))
+            {
+                warnings.Add("age without id skipped");
+                continue;
+            }
+            a.Id = a.Id.Trim();
+            if (!seen.Add(a.Id))
+            {
+                warnings.Add($"{a.Id}: defined twice, the later entry wins");
+                result.RemoveAll(x => x.Id == a.Id);
+            }
+            if (string.IsNullOrWhiteSpace(a.Name)) a.Name = a.Id;
+            a.Description ??= "";
+            a.Cost = NormalizeCost(a.Id, a.Cost, warnings);
+            a.Requires = CleanIds(a.Requires);
+            a.Buildings = CleanIds(a.Buildings);
+            a.Effects = NormalizeEffects(a.Id, a.Effects, warnings);
+            if (!(a.Seconds >= 0f) || !float.IsFinite(a.Seconds)) a.Seconds = 0f;
+            result.Add(a);
+        }
+        for (int i = 0; i < result.Count; i++) result[i].Index = i;
+        _ages = result;
+        AgeById.Clear();
+        foreach (var a in result) AgeById[a.Id] = a;
+        _ageWarnings = warnings;
+    }
+
+    /// <summary>Replaces the techs with those of {"techs": [...]} (malformed JSON throws and keeps the old ones). Call <see cref="Validate"/> afterwards.</summary>
+    public static void LoadTechsFromJson(string json)
+    {
+        var warnings = new List<string>();
+        var list = GameJson.ReadList<TechDef>(json, "techs", warnings);
+        var result = new List<TechDef>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var t in list)
+        {
+            if (string.IsNullOrWhiteSpace(t.Id))
+            {
+                warnings.Add("tech without id skipped");
+                continue;
+            }
+            t.Id = t.Id.Trim();
+            if (!seen.Add(t.Id))
+            {
+                warnings.Add($"{t.Id}: defined twice, the later entry wins");
+                result.RemoveAll(x => x.Id == t.Id);
+            }
+            if (string.IsNullOrWhiteSpace(t.Name)) t.Name = t.Id;
+            t.Description ??= "";
+            t.Cost = NormalizeCost(t.Id, t.Cost, warnings);
+            t.Requires = CleanIds(t.Requires);
+            t.Unlocks = CleanIds(t.Unlocks);
+            t.Effects = NormalizeEffects(t.Id, t.Effects, warnings);
+            if (!(t.Seconds > 0f) || !float.IsFinite(t.Seconds))
+            {
+                warnings.Add($"{t.Id}: seconds {t.Seconds} invalid, using 30");
+                t.Seconds = 30f;
+            }
+            if (string.IsNullOrWhiteSpace(t.Area)) t.Area = null;
+            if (string.IsNullOrWhiteSpace(t.Age)) t.Age = null;
+            if (string.IsNullOrWhiteSpace(t.Building)) t.Building = null;
+            result.Add(t);
+        }
+        _techs = result;
+        TechById.Clear();
+        foreach (var t in result) TechById[t.Id] = t;
+        _techWarnings = warnings;
+        Validate();
+    }
+
+    /// <summary>
+    /// Cross-checks ages, techs and buildings (call after all three are loaded): unknown ages, research
+    /// buildings and prerequisites are reported and corrected (first age, town centre, dropped); techs in
+    /// a prerequisite cycle can never be researched and are removed; a prerequisite of a later age than
+    /// its tech is reported. Building "age" and "requires" fields are checked too. Returns the problems.
+    /// </summary>
+    public static IReadOnlyList<string> Validate()
+    {
+        var w = new List<string>();
+        bool checkBuildings = BuildingDatabase.All.Count > 0;
+        foreach (var t in _techs)
+        {
+            if (t.Age != null && GetAge(t.Age) == null)
+            {
+                w.Add($"{t.Id}: unknown age \"{t.Age}\", using the first age");
+                t.Age = null;
+            }
+            if (t.Building != null && checkBuildings && BuildingDatabase.Get(t.Building) == null)
+            {
+                w.Add($"{t.Id}: unknown research building \"{t.Building}\", using the town centre");
+                t.Building = null;
+            }
+            foreach (var r in t.Requires.ToList())
+            {
+                if (r == t.Id || Get(r) == null)
+                {
+                    w.Add($"{t.Id}: unknown prerequisite \"{r}\" dropped");
+                    t.Requires.Remove(r);
+                }
+            }
+            if (t.Area != null && !TechRules.Areas.ContainsKey(t.Area)) w.Add($"{t.Id}: unknown area \"{t.Area}\"");
+        }
+        // Prerequisite cycles: depth-first search, every tech on a cycle is removed.
+        var state = new Dictionary<string, int>(StringComparer.Ordinal); // 1 = visiting, 2 = done
+        var cyclic = new HashSet<string>(StringComparer.Ordinal);
+        var stack = new List<string>();
+        void Visit(string id)
+        {
+            state[id] = 1;
+            stack.Add(id);
+            foreach (var r in Get(id)?.Requires ?? new List<string>())
+            {
+                if (!state.TryGetValue(r, out int s)) Visit(r);
+                else if (s == 1)
+                {
+                    int from = stack.LastIndexOf(r);
+                    for (int i = from; i < stack.Count; i++) cyclic.Add(stack[i]);
+                }
+            }
+            stack.RemoveAt(stack.Count - 1);
+            state[id] = 2;
+        }
+        foreach (var t in _techs)
+            if (!state.ContainsKey(t.Id)) Visit(t.Id);
+        if (cyclic.Count > 0)
+        {
+            w.Add($"prerequisite cycle: {string.Join(", ", cyclic.OrderBy(x => x, StringComparer.Ordinal))} removed");
+            _techs = _techs.Where(t => !cyclic.Contains(t.Id)).ToList();
+            foreach (var id in cyclic) TechById.Remove(id);
+            foreach (var t in _techs) t.Requires.RemoveAll(cyclic.Contains);
+        }
+        foreach (var t in _techs)
+        {
+            int age = Math.Max(0, AgeIndex(t.Age));
+            foreach (var r in t.Requires)
+                if (Math.Max(0, AgeIndex(Get(r)?.Age)) > age) w.Add($"{t.Id}: prerequisite \"{r}\" belongs to a later age");
+            foreach (var u in t.Unlocks)
+                if (checkBuildings && BuildingDatabase.Get(u) == null && RecipeDatabase.Get(u) == null) w.Add($"{t.Id}: unlocks unknown id \"{u}\"");
+        }
+        foreach (var a in _ages)
+        {
+            foreach (var r in a.Requires.ToList())
+                if (Get(r) == null)
+                {
+                    w.Add($"{a.Id}: unknown required tech \"{r}\" dropped");
+                    a.Requires.Remove(r);
+                }
+            if (checkBuildings)
+            {
+                foreach (var b in a.Buildings.ToList())
+                    if (BuildingDatabase.Get(b) == null)
+                    {
+                        w.Add($"{a.Id}: unknown required building \"{b}\" dropped");
+                        a.Buildings.Remove(b);
+                    }
+                if (a.Building != null && BuildingDatabase.Get(a.Building) == null)
+                {
+                    w.Add($"{a.Id}: unknown building \"{a.Building}\", using the town centre");
+                    a.Building = null;
+                }
+            }
+        }
+        foreach (var b in BuildingDatabase.All)
+        {
+            if (b.Age != null && _ages.Count > 0 && GetAge(b.Age) == null) w.Add($"{b.Id}: unknown age \"{b.Age}\" (treated as the first age)");
+            foreach (var r in b.Requires ?? new List<string>())
+                if (Get(r) == null) w.Add($"{b.Id}: requires unknown tech \"{r}\" (ignored)");
+        }
+        UnlockedByMap.Clear();
+        foreach (var t in _techs)
+            foreach (var u in t.Unlocks)
+            {
+                if (!UnlockedByMap.TryGetValue(u, out var l)) UnlockedByMap[u] = l = new List<string>();
+                if (!l.Contains(t.Id)) l.Add(t.Id);
+            }
+        _checkWarnings = w;
+        return w;
+    }
+
+    static List<string> CleanIds(List<string> ids) =>
+        (ids ?? new List<string>()).Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).Distinct().ToList();
+
+    static List<BuildCost> NormalizeCost(string owner, List<BuildCost> cost, List<string> warnings)
+    {
+        var result = new List<BuildCost>();
+        bool checkItems = ItemDatabase.All.Count > 0;
+        foreach (var c in cost ?? new List<BuildCost>())
+        {
+            if (c == null || string.IsNullOrWhiteSpace(c.Item) || c.Amount <= 0)
+            {
+                warnings.Add($"{owner}.cost: entry without item or amount skipped");
+                continue;
+            }
+            if (checkItems && c.Item != VillageRules.Food && ItemDatabase.Get(c.Item) == null)
+            {
+                warnings.Add($"{owner}.cost: unknown item \"{c.Item}\" skipped");
+                continue;
+            }
+            var same = result.FirstOrDefault(x => x.Item == c.Item);
+            if (same != null) same.Amount += c.Amount;
+            else result.Add(new BuildCost { Item = c.Item, Amount = c.Amount });
+        }
+        return result;
+    }
+
+    static List<TechEffect> NormalizeEffects(string owner, List<TechEffect> effects, List<string> warnings)
+    {
+        var result = new List<TechEffect>();
+        foreach (var e in effects ?? new List<TechEffect>())
+        {
+            if (e == null || string.IsNullOrWhiteSpace(e.Modifier) || !double.IsFinite(e.Value))
+            {
+                warnings.Add($"{owner}.effects: entry without modifier or value skipped");
+                continue;
+            }
+            result.Add(new TechEffect { Modifier = e.Modifier.Trim(), Value = e.Value });
+        }
+        return result;
+    }
+}
+
+/// <summary>One research or age advance in the queue of a building.</summary>
+public sealed class ResearchJob
+{
+    /// <summary>Tech id or age id.</summary>
+    public string Id { get; set; }
+    /// <summary>Building that works on it (one running job per building, the others wait).</summary>
+    public long BuildingId { get; set; }
+    /// <summary>Seconds of research done (at speed 1).</summary>
+    public double Progress { get; set; }
+
+    public ResearchJob Clone() => new() { Id = Id, BuildingId = BuildingId, Progress = Progress };
+}
+
+/// <summary>Research state of one team (save file and network form).</summary>
+public sealed class TechTeamData
+{
+    public int Team { get; set; }
+    /// <summary>Current age id (null = the first age).</summary>
+    public string Age { get; set; }
+    public List<string> Researched { get; set; } = new();
+    public List<ResearchJob> Queue { get; set; } = new();
+
+    public bool Has(string techId) => techId != null && Researched.Contains(techId);
+
+    public TechTeamData Clone() => new()
+    {
+        Team = Team,
+        Age = Age,
+        Researched = new List<string>(Researched ?? new List<string>()),
+        Queue = (Queue ?? new List<ResearchJob>()).Where(j => j != null).Select(j => j.Clone()).ToList(),
+    };
+}
+
+/// <summary>State of a tech for a team (research window).</summary>
+public enum TechStatus
+{
+    Done,
+    Researching,
+    Queued,
+    Available,
+    Locked,
+}
+
+/// <summary>Rules of research and ages (shared by the authority and the client's window).</summary>
+public static class TechRules
+{
+    /// <summary>Jobs one building may hold (the first runs).</summary>
+    public const int MaxQueuePerBuilding = 5;
+
+    // Modifier keys of the base game (docs/MODDING.md). Percent keys: +25 = 25 % faster/more.
+    /// <summary>Extra items a worker carries (added to UnitRules.CarryCapacity).</summary>
+    public const string KeyCarry = "worker.carry";
+    /// <summary>Percent gather speed of workers; "worker.gatherSpeed.tree" / ".rock" add per node kind.</summary>
+    public const string KeyGather = "worker.gatherSpeed";
+    /// <summary>Percent walking speed of workers.</summary>
+    public const string KeyMove = "worker.moveSpeed";
+    /// <summary>Percent construction speed (workers and hero).</summary>
+    public const string KeyBuild = "build.speed";
+    /// <summary>Percent storage capacity bonus of the village stockpile (read by the storage limits).</summary>
+    public const string KeyStorage = "storage.capacity";
+    /// <summary>Percent research and age advance speed.</summary>
+    public const string KeyResearch = "research.speed";
+
+    public const string TextQueueFull = "Die Forschungs-Warteschlange ist voll";
+    public const string TextAlreadyDone = "Bereits erforscht";
+    public const string TextAlreadyQueued = "Wird bereits erforscht";
+
+    /// <summary>Research areas (concept 10.2) with their German names.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Areas = new Dictionary<string, string>
+    {
+        ["automation"] = "Automation",
+        ["logistics"] = "Logistik",
+        ["combat"] = "Kampf",
+        ["agriculture"] = "Landwirtschaft",
+        ["exploration"] = "Erkundung",
+        ["magic"] = "Runen und Magie",
+    };
+
+    public static string AreaName(string area) => area != null && Areas.TryGetValue(area, out var n) ? n : area ?? "";
+
+    /// <summary>Multiplier of a percent modifier sum: 1 + percent / 100, at least 0.1.</summary>
+    public static double Factor(double percent) => Math.Max(0.1, 1.0 + percent / 100.0);
+
+    /// <summary>True for an age id (ages and techs share the research queue and its commands).</summary>
+    public static bool IsAge(string id) => TechDatabase.GetAge(id) != null;
+
+    /// <summary>Index of the team's current age (0 = first; unknown or no age = 0).</summary>
+    public static int AgeIndex(TechTeamData t) => Math.Max(0, TechDatabase.AgeIndex(t?.Age));
+
+    /// <summary>The team's current age (the first one if none is set), or null when no ages are loaded.</summary>
+    public static AgeDef CurrentAge(TechTeamData t) => TechDatabase.GetAge(t?.Age) ?? (TechDatabase.Ages.Count > 0 ? TechDatabase.Ages[0] : null);
+
+    /// <summary>The age after the team's current one, or null at the last age.</summary>
+    public static AgeDef NextAge(TechTeamData t)
+    {
+        int i = AgeIndex(t) + 1;
+        return i < TechDatabase.Ages.Count ? TechDatabase.Ages[i] : null;
+    }
+
+    public static string AgeName(string id) => TechDatabase.GetAge(id)?.Name ?? id ?? "";
+
+    /// <summary>German name of a tech, age, building or recipe id.</summary>
+    public static string NameOf(string id) =>
+        TechDatabase.Get(id)?.Name ?? TechDatabase.GetAge(id)?.Name ?? BuildingDatabase.Get(id)?.Name ?? RecipeDatabase.Get(id)?.Name ?? id ?? "";
+
+    /// <summary>Building type that works on a tech or age advance (default: the town centre).</summary>
+    public static string BuildingOf(string id) =>
+        TechDatabase.Get(id)?.Building ?? TechDatabase.GetAge(id)?.Building ?? VillageRules.TownCenter;
+
+    public static List<BuildCost> CostOf(string id) => TechDatabase.Get(id)?.Cost ?? TechDatabase.GetAge(id)?.Cost ?? new List<BuildCost>();
+
+    /// <summary>Seconds a tech or age advance takes at speed 1 (at least 0.1).</summary>
+    public static double SecondsOf(string id) => Math.Max(0.1, TechDatabase.Get(id)?.Seconds ?? TechDatabase.GetAge(id)?.Seconds ?? 1f);
+
+    /// <summary>Sum of a modifier key over the researched techs and the reached ages of a team.</summary>
+    public static double ModifierSum(TechTeamData t, string key)
+    {
+        if (t == null || string.IsNullOrEmpty(key)) return 0;
+        double sum = 0;
+        foreach (var id in t.Researched)
+            foreach (var e in TechDatabase.Get(id)?.Effects ?? new List<TechEffect>())
+                if (e.Modifier == key) sum += e.Value;
+        int age = AgeIndex(t);
+        for (int i = 0; i <= age && i < TechDatabase.Ages.Count; i++)
+            foreach (var e in TechDatabase.Ages[i].Effects)
+                if (e.Modifier == key) sum += e.Value;
+        return sum;
+    }
+
+    /// <summary>Techs a building or recipe needs: its own "requires" plus every tech that lists it in "unlocks".</summary>
+    public static IEnumerable<string> RequiredTechs(string id)
+    {
+        var own = BuildingDatabase.Get(id)?.Requires ?? Enumerable.Empty<string>();
+        return own.Where(r => TechDatabase.Get(r) != null).Concat(TechDatabase.UnlockedBy(id)).Distinct();
+    }
+
+    /// <summary>
+    /// Why a team may not place this building yet: "Benötigt: Zeitalter Dorf" (its "age" is later than the
+    /// team's), "Benötigt: Forschung Zimmerei" (a required or unlocking tech is missing), or null.
+    /// Buildings without "age" belong to the first age.
+    /// </summary>
+    public static string BuildingLock(BuildingDef def, TechTeamData t)
+    {
+        if (def == null) return null;
+        int need = TechDatabase.AgeIndex(def.Age);
+        if (need > AgeIndex(t)) return $"Benötigt: Zeitalter {AgeName(def.Age)}";
+        return TechLock(def.Id, t);
+    }
+
+    /// <summary>"Benötigt: Forschung …" when a recipe is still locked by a tech, else null.</summary>
+    public static string RecipeLock(string recipeId, TechTeamData t) => TechLock(recipeId, t);
+
+    static string TechLock(string id, TechTeamData t)
+    {
+        var own = BuildingDatabase.Get(id)?.Requires?.Where(r => TechDatabase.Get(r) != null).ToList() ?? new List<string>();
+        foreach (var r in own)
+            if (t?.Has(r) != true) return $"Benötigt: Forschung {NameOf(r)}";
+        var by = TechDatabase.UnlockedBy(id);
+        if (by.Count > 0 && !by.Any(r => t?.Has(r) == true)) return $"Benötigt: Forschung {string.Join(" oder ", by.Select(NameOf))}";
+        return null;
+    }
+
+    /// <summary>Why a tech cannot be queued (ignoring cost and building): done, queued, age, prerequisites; null = fine.</summary>
+    public static string TechProblem(TechDef tech, TechTeamData t)
+    {
+        if (tech == null) return "Unbekannte Forschung";
+        if (t?.Has(tech.Id) == true) return TextAlreadyDone;
+        if (t?.Queue?.Any(j => j.Id == tech.Id) == true) return TextAlreadyQueued;
+        if (Math.Max(0, TechDatabase.AgeIndex(tech.Age)) > AgeIndex(t)) return $"Benötigt: Zeitalter {AgeName(tech.Age)}";
+        var missing = tech.Requires.Where(r => t?.Has(r) != true).ToList();
+        if (missing.Count > 0) return $"Benötigt: {string.Join(", ", missing.Select(NameOf))}";
+        return null;
+    }
+
+    /// <summary>
+    /// Why the team cannot start advancing into <paramref name="age"/> (ignoring cost): only the next age,
+    /// one advance at a time, required techs and finished buildings of the team; null = fine.
+    /// </summary>
+    public static string AgeProblem(AgeDef age, TechTeamData t, IEnumerable<Building> buildings, int team)
+    {
+        if (age == null) return "Unbekanntes Zeitalter";
+        int current = AgeIndex(t);
+        if (age.Index <= current) return "Dieses Zeitalter ist bereits erreicht";
+        if (age.Index != current + 1) return $"Benötigt: Zeitalter {TechDatabase.Ages[current + 1].Name}";
+        if (t?.Queue?.Any(j => IsAge(j.Id)) == true) return "Der Aufstieg läuft bereits";
+        var missing = age.Requires.Where(r => t?.Has(r) != true).Select(NameOf).ToList();
+        var list = buildings?.ToList() ?? new List<Building>();
+        foreach (var b in age.Buildings)
+            if (!list.Any(x => x.Def == b && x.Construction == null && VillageRules.TeamOf(x) == team)) missing.Add(NameOf(b));
+        return missing.Count > 0 ? $"Benötigt: {string.Join(", ", missing)}" : null;
+    }
+
+    /// <summary>"Dem Dorf fehlen: 20 Holz" when the stockpile cannot pay, else null.</summary>
+    public static string MissingCost(IEnumerable<BuildCost> cost, IReadOnlyDictionary<string, int> stock)
+    {
+        var missing = (cost ?? Enumerable.Empty<BuildCost>())
+            .Where(c => (stock != null && stock.TryGetValue(c.Item, out int n) ? n : 0) < c.Amount)
+            .Select(c => $"{c.Amount - (stock != null && stock.TryGetValue(c.Item, out int n) ? n : 0)} {VillageRules.NameOf(c.Item)}").ToList();
+        return missing.Count > 0 ? "Dem Dorf fehlen: " + string.Join(", ", missing) : null;
+    }
+
+    /// <summary>Status of a tech for a team; <paramref name="reason"/> explains Locked.</summary>
+    public static TechStatus StatusOf(TechDef tech, TechTeamData t, out string reason)
+    {
+        reason = null;
+        if (tech == null) return TechStatus.Locked;
+        if (t?.Has(tech.Id) == true) return TechStatus.Done;
+        var job = t?.Queue?.FirstOrDefault(j => j.Id == tech.Id);
+        if (job != null) return IsRunning(job, t) ? TechStatus.Researching : TechStatus.Queued;
+        reason = TechProblem(tech, t);
+        return reason == null ? TechStatus.Available : TechStatus.Locked;
+    }
+
+    /// <summary>True for the first job of its building (the one being worked on).</summary>
+    public static bool IsRunning(ResearchJob job, TechTeamData t) =>
+        job != null && t?.Queue?.FirstOrDefault(j => j.BuildingId == job.BuildingId) == job;
+
+    /// <summary>German text of an effect: "+5 Tragekraft der Arbeiter", "+15 % Sammelgeschwindigkeit".</summary>
+    public static string EffectText(TechEffect e)
+    {
+        if (e == null) return "";
+        string v = e.Value.ToString("+0.##;-0.##", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
+        return e.Modifier switch
+        {
+            KeyCarry => $"{v} Tragekraft der Arbeiter",
+            KeyGather => $"{v} % Sammelgeschwindigkeit",
+            KeyGather + ".tree" => $"{v} % Holzfällen",
+            KeyGather + ".rock" => $"{v} % Steinabbau",
+            KeyMove => $"{v} % Laufgeschwindigkeit der Arbeiter",
+            KeyBuild => $"{v} % Baugeschwindigkeit",
+            KeyStorage => $"{v} % Lagerkapazität",
+            KeyResearch => $"{v} % Forschungsgeschwindigkeit",
+            _ => $"{e.Modifier} {v}",
+        };
+    }
+
+    /// <summary>All effect lines of a tech (modifiers, then "Schaltet frei: …").</summary>
+    public static List<string> EffectLines(TechDef tech)
+    {
+        var lines = (tech?.Effects ?? new List<TechEffect>()).Select(EffectText).ToList();
+        if (tech?.Unlocks?.Count > 0) lines.Add("Schaltet frei: " + string.Join(", ", tech.Unlocks.Select(NameOf)));
+        return lines;
+    }
+
+    /// <summary>Buildings whose "age" is exactly this age (the research window lists what an age unlocks).</summary>
+    public static List<BuildingDef> BuildingsOfAge(AgeDef age) =>
+        age == null ? new List<BuildingDef>() : BuildingDatabase.All.Where(b => Math.Max(0, TechDatabase.AgeIndex(b.Age)) == age.Index).ToList();
+}
+
+/// <summary>
+/// Research state of all teams: the authority's state on a host/server (saved as entities/tech.json),
+/// the mirror on a client. Keeps a cache of the modifier sums. Main thread only.
+/// </summary>
+public sealed class TechStore
+{
+    public const string FileName = "tech.json";
+    const int FileVersion = 1;
+
+    readonly Dictionary<int, TechTeamData> _teams = new();
+    readonly Dictionary<(int, string), double> _modifiers = new();
+    static readonly TechTeamData Empty = new();
+
+    /// <summary>Raised with the team after any change.</summary>
+    public event Action<int> Changed;
+
+    public bool FromFile { get; private set; }
+    public string LastError { get; private set; }
+
+    public IReadOnlyCollection<TechTeamData> Teams => _teams.Values;
+
+    /// <summary>The team's state (read only use; an empty state if the team has none yet).</summary>
+    public TechTeamData Of(int team) => _teams.TryGetValue(team, out var t) ? t : Empty;
+
+    /// <summary>The team's state for changes (created on first use).</summary>
+    public TechTeamData Team(int team)
+    {
+        if (!_teams.TryGetValue(team, out var t)) _teams[team] = t = new TechTeamData { Team = team };
+        return t;
+    }
+
+    /// <summary>Sum of a modifier key for a team (cached until the next change).</summary>
+    public double Modifier(int team, string key)
+    {
+        if (string.IsNullOrEmpty(key)) return 0;
+        if (_modifiers.TryGetValue((team, key), out double v)) return v;
+        v = TechRules.ModifierSum(Of(team), key);
+        _modifiers[(team, key)] = v;
+        return v;
+    }
+
+    /// <summary>Call after changing a team's state from <see cref="Team"/>: clears the cache and raises Changed.</summary>
+    public void Raise(int team)
+    {
+        _modifiers.Clear();
+        Changed?.Invoke(team);
+    }
+
+    /// <summary>Replaces one team's state (mirror side: TechEvent).</summary>
+    public void Set(TechTeamData data)
+    {
+        if (data == null || data.Team <= 0) return;
+        _teams[data.Team] = Sanitize(data.Clone());
+        Raise(data.Team);
+    }
+
+    public List<TechTeamData> ToData() => _teams.Values.OrderBy(t => t.Team).Select(t => t.Clone()).ToList();
+
+    /// <summary>Replaces everything (snapshot on join, load) and raises Changed for every team.</summary>
+    public void ReplaceAll(IEnumerable<TechTeamData> teams)
+    {
+        var old = _teams.Keys.ToList();
+        _teams.Clear();
+        foreach (var t in teams ?? Enumerable.Empty<TechTeamData>())
+        {
+            if (t == null || t.Team <= 0) continue;
+            _teams[t.Team] = Sanitize(t.Clone());
+        }
+        _modifiers.Clear();
+        foreach (var team in old.Union(_teams.Keys).ToList()) Changed?.Invoke(team);
+    }
+
+    static TechTeamData Sanitize(TechTeamData t)
+    {
+        t.Researched = (t.Researched ?? new List<string>()).Where(s => !string.IsNullOrEmpty(s)).Distinct().ToList();
+        t.Queue = (t.Queue ?? new List<ResearchJob>()).Where(j => j != null && !string.IsNullOrEmpty(j.Id)).ToList();
+        foreach (var j in t.Queue)
+            if (!double.IsFinite(j.Progress) || j.Progress < 0) j.Progress = 0;
+        if (string.IsNullOrWhiteSpace(t.Age)) t.Age = null;
+        return t;
+    }
+
+    sealed class FileDto
+    {
+        public int Version { get; set; }
+        public List<TechTeamData> Teams { get; set; } = new();
+    }
+
+    /// <summary>Loads entities/tech.json (missing file = nothing researched; unreadable = empty, LastError).</summary>
+    public void Load(string entitiesFolder)
+    {
+        _teams.Clear();
+        _modifiers.Clear();
+        FromFile = false;
+        LastError = null;
+        if (string.IsNullOrEmpty(entitiesFolder)) return;
+        string path = Path.Combine(entitiesFolder, FileName);
+        if (!File.Exists(path)) return;
+        FromFile = true;
+        try
+        {
+            var file = JsonSerializer.Deserialize<FileDto>(GameJson.StripBom(File.ReadAllText(path)), GameJson.Read)
+                       ?? throw new InvalidDataException("empty document");
+            if (file.Version > FileVersion) throw new InvalidDataException($"version {file.Version} is newer than {FileVersion}");
+            ReplaceAll(file.Teams);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException)
+        {
+            _teams.Clear();
+            LastError = $"{FileName}: unreadable, skipped ({e.Message})";
+        }
+    }
+
+    /// <summary>Writes entities/tech.json atomically; problems go to LastError.</summary>
+    public void Save(string entitiesFolder)
+    {
+        LastError = null;
+        try
+        {
+            if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
+            Directory.CreateDirectory(entitiesFolder);
+            string path = Path.Combine(entitiesFolder, FileName);
+            var file = new FileDto { Version = FileVersion, Teams = ToData() };
+            string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
+            GameJson.WriteAtomic(path, GameJson.Utf8(json), tmp =>
+            {
+                var back = JsonSerializer.Deserialize<FileDto>(File.ReadAllText(tmp), GameJson.Read);
+                if (back == null || back.Version != FileVersion || (back.Teams?.Count ?? 0) != file.Teams.Count)
+                    throw new InvalidDataException("validation of the written tech file failed");
+            });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException or ArgumentException)
+        {
+            LastError = $"{FileName}: not saved ({e.Message})";
+        }
+    }
+}

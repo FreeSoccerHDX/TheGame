@@ -82,7 +82,7 @@ public static class DataTests
         Assert.Equal(0.9f, co.SecondsPerUnit, "conifer seconds");
         Assert.Equal(4f, co.UnitsPerScale, "conifer units per scale");
         Drop(co.PerUnit, 0, "item.wood", 1, 2, 1f);
-        Assert.Equal(4, co.OnDepleted.Count, "conifer onDepleted count");
+        Assert.Equal(3, co.OnDepleted.Count, "conifer onDepleted count (0.12: no pine nuts)");
         Drop(co.OnDepleted, 0, "item.sticks", 1, 3, 1f);
         Drop(co.OnDepleted, 1, "item.resin", 1, 2, 0.5f);
         Drop(co.OnDepleted, 2, "item.sapling_conifer", 1, 1, 0.35f);

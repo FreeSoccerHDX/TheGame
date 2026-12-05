@@ -174,7 +174,7 @@ public sealed partial class GameAuthority
 
     /// <summary>
     /// Share of the requested power a consumer gets this tick, 0..1. Buildings without a power need
-    /// (BuildingDef.PowerUse = 0) always get 1. Machines and conveyors scale their speed with it.
+    /// (BuildingDef.PowerUse = 0) always get 1. Machines scale their speed with it.
     /// </summary>
     public float PowerSatisfaction(Building b)
     {

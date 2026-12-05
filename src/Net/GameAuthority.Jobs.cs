@@ -1,0 +1,884 @@
+using System;
+using System.Collections.Generic;
+using ModularSandbox.Game;
+
+namespace ModularSandbox.Net;
+
+/// <summary>
+/// Called every authority tick for a worker that is assigned to (and standing at or working around) a
+/// workplace building, e.g. a forester planting trees or a hunter. Registered per building def id.
+/// </summary>
+public delegate void WorkplaceTick(GameAuthority authority, Unit worker, Building workplace, double dt);
+
+// 0.12 contract between the job system (agent A: job board, storage limits, carrying, resting) and the
+// food/forestry buildings (agent B). Agent A owns this file; agent B only calls these members and
+// registers workplace behaviours.
+//
+// Data convention (data/buildings.json, both agents): "workerSlots": n = the building employs n workers;
+// "inputs": [{item, amount}] = what carriers bring into the building's storage (InsertInto); everything
+// else a production building puts into its storage counts as output that carriers take to a store
+// (ExtractFrom) when it piles up or is needed elsewhere.
+//
+// Job board (roadmap stage 31, 0.12). Idle workers of a team are queued (JobsOnIdle); every
+// JobRules.ScanInterval the board looks at up to JobRules.ScanBudget of them whose check time has come
+// and gives each the best open job (JobRules.Score: the team's priority of the category, urgency,
+// distance, workers already in the category): construction sites (Build), workplace slots (Work), piles
+// near a drop-off (Haul), outputs of production buildings to a store and urgent inputs from a store or
+// another building's outputs (Carry), and gathering around a drop-off (Gather, only while the store has
+// room). A worker without a job asks again after a few seconds. Player orders reset Auto (pinned until
+// the order ends). Storage is limited per item (StorageRules: town centre + storehouses); a gatherer,
+// producer or carrier that finds the store full rests (Unit.Resting, UnitActivity.Rest) and checks again
+// after a random JobRules.RestMinSeconds..RestMaxSeconds of play time (JobTime) — not every tick.
+// Clients see Auto/Resting through UnitUpsertEvent, the priorities through JobConfigEvent and the
+// snapshot (VillageTeamData.Jobs), and compute the capacities from the mirrored buildings.
+public sealed partial class GameAuthority
+{
+    /// <summary>Registers the behaviour of the workers employed at buildings of a def (agent B calls this once at start).</summary>
+    public void RegisterWorkplace(string buildingDefId, WorkplaceTick tick)
+    {
+        if (string.IsNullOrEmpty(buildingDefId)) return;
+        if (tick == null) _workplaceTicks.Remove(buildingDefId);
+        else _workplaceTicks[buildingDefId] = tick;
+    }
+
+    /// <summary>Workers currently employed at a building (0 = nobody, the building does not work). Counts those that arrived and do not rest.</summary>
+    public int WorkersAt(long buildingId)
+    {
+        if (!_employed.TryGetValue(buildingId, out var set)) return 0;
+        int n = 0;
+        foreach (long id in set)
+        {
+            var u = Units.Get(id);
+            if (u != null && u.Order == UnitOrder.Work && u.Target == buildingId && !u.Resting && JobOf(u).AtWork) n++;
+        }
+        return n;
+    }
+
+    /// <summary>Sends a unit walking to a world position (path-finding); used by workplace behaviours.</summary>
+    public void MoveUnitTo(Unit unit, double x, double z)
+    {
+        if (unit == null || !double.IsFinite(x) || !double.IsFinite(z)) return;
+        if (unit.Order == UnitOrder.Work)
+        {
+            var st = JobOf(unit);
+            st.HasMove = true;
+            st.MoveX = x;
+            st.MoveZ = z;
+            return;
+        }
+        Reset(unit, UnitOrder.Move);
+        unit.GoalX = x;
+        unit.GoalZ = z;
+    }
+
+    /// <summary>True when the unit has reached the target of its last MoveUnitTo (or cannot get closer).</summary>
+    public bool UnitArrived(Unit unit)
+    {
+        if (unit == null) return true;
+        return unit.Order == UnitOrder.Work ? !JobOf(unit).HasMove : unit.Order != UnitOrder.Move;
+    }
+
+    /// <summary>How much of an item the team may store at most (town centre base + storehouses); food items in items (Nahrung in points).</summary>
+    public int StorageCapacity(int team, string item)
+    {
+        var (key, per) = StorageKey(item);
+        int cap = CapacityOfKey(team, key, fresh: true);
+        return cap == int.MaxValue ? cap : cap / Math.Max(1, per);
+    }
+
+    // ---------------------------------------------------------------- contract extensions (0.12)
+
+    /// <summary>How many more of an item the team's store takes now (int.MaxValue = no limit).</summary>
+    public int StorageFree(int team, string item) => FreeOf(team, item, fresh: true);
+
+    /// <summary>True when the team's store has no room for one more of the item.</summary>
+    public bool IsStorageFull(int team, string item) => StorageFree(team, item) <= 0;
+
+    /// <summary>Lets a worker rest (sit, "Zz"); it checks again after a random 3–8 minutes of play time (workplace behaviours call this when they cannot go on).</summary>
+    public void RestUnit(Unit unit)
+    {
+        if (unit == null || Units.Get(unit.Id) != unit) return;
+        var b = Brain(unit);
+        StopWalking(b);
+        var st = JobOf(unit);
+        st.RestUntil = JobTime + JobRules.RestSeconds(unit.Id, JobTime);
+        unit.Activity = UnitActivity.Rest;
+        if (!unit.Resting) Mark(unit, () => unit.Resting = true);
+        UnitRested?.Invoke(unit, st.RestUntil - JobTime);
+    }
+
+    /// <summary>Game time (play seconds) of the job board: rests and rechecks are measured in it. Tests may set it (fake clock).</summary>
+    public double JobTime { get; set; }
+
+    /// <summary>A worker started to rest: unit, seconds until it checks again (tests, logs).</summary>
+    public event Action<Unit, double> UnitRested;
+    /// <summary>The job board gave a worker a job: unit, category (tests, logs).</summary>
+    public event Action<Unit, JobCategory> JobAssigned;
+
+    /// <summary>Second at which a resting unit checks again (tests), or NaN.</summary>
+    public double RestUntil(Unit unit) => unit != null && unit.Resting ? JobOf(unit).RestUntil : double.NaN;
+
+    /// <summary>Job priority 0..3 of a category for a team (VillageTeamData.Jobs; missing = 0, off).</summary>
+    public int JobPriority(int team, JobCategory c) => JobRules.Priority(Village?.JobsOf(team), c);
+
+    /// <summary>Sets the job priorities of a team if it has none yet (new worlds, old saves; Main.InitVillage).</summary>
+    public void EnsureJobPriorities(int team, IReadOnlyDictionary<string, int> defaults)
+    {
+        if (Village == null || Village.JobsOf(team) != null || defaults == null) return;
+        SetJobPriorities(team, defaults);
+    }
+
+    /// <summary>Replaces the job priorities of a team, tells everybody and re-plans: workers of categories now off stop, idle ones look again.</summary>
+    public void SetJobPriorities(int team, IReadOnlyDictionary<string, int> priorities)
+    {
+        if (Village == null) return;
+        var clean = new Dictionary<string, int>();
+        foreach (var key in JobRules.Keys) clean[key] = priorities != null && priorities.TryGetValue(key, out int p) ? Math.Clamp(p, 0, JobRules.MaxPriority) : 0;
+        Village.SetJobs(team, clean);
+        Sink?.Broadcast(new JobConfigEvent(team, new Dictionary<string, int>(clean)));
+        foreach (var u in Units.All)
+        {
+            if (u.Team != team) continue;
+            if (u.Order == UnitOrder.Idle)
+            {
+                JobOf(u).NextCheck = JobTime;
+                continue;
+            }
+            if (!u.Auto || JobRules.CategoryOf(u, BuildingDefOf) is not { } cat || clean[JobRules.KeyOf(cat)] > 0) continue;
+            if (u.CarryCount > 0) continue; // finishes the trip first
+            SetIdle(u);
+        }
+        FlushUnits();
+    }
+
+    void SetJobPriority(int netId, JobPriorityCommand c)
+    {
+        if (c == null || JobRules.Parse(c.Category) is not { } cat) return;
+        int team = TeamOf(netId);
+        var now = new Dictionary<string, int>();
+        foreach (var key in JobRules.Keys) now[key] = JobPriority(team, JobRules.Parse(key).Value);
+        now[JobRules.KeyOf(cat)] = Math.Clamp(c.Priority, 0, JobRules.MaxPriority);
+        SetJobPriorities(team, now);
+    }
+
+    // ---------------------------------------------------------------- state
+
+    sealed class JobState
+    {
+        public double NextCheck;
+        public double RestUntil;
+        public bool Queued;
+        public bool WasAuto;
+        public bool AtWork;
+        public bool HasMove;
+        public double MoveX, MoveZ;
+    }
+
+    readonly Dictionary<long, JobState> _jobStates = new();
+    readonly Dictionary<string, WorkplaceTick> _workplaceTicks = new();
+    readonly Dictionary<long, HashSet<long>> _employed = new();
+    readonly Queue<long> _jobQueue = new();
+    readonly Dictionary<(int Team, string Key), int> _capCache = new();
+    UnitStore _jobsPrimedFor;
+    double _jobScan;
+    double _capStamp = double.NegativeInfinity;
+    int _capBuildings = -1;
+
+    JobState JobOf(Unit u)
+    {
+        if (!_jobStates.TryGetValue(u.Id, out var s)) _jobStates[u.Id] = s = new JobState();
+        return s;
+    }
+
+    BuildingDef BuildingDefOf(long id) => BuildingDatabase.Get(Buildings?.Get(id)?.Def);
+
+    /// <summary>Hook of Reset (GameAuthority.Units.cs): a new order ends employment, rest and the board's claim.</summary>
+    void JobsOnReset(Unit u)
+    {
+        var st = JobOf(u);
+        if (u.Order == UnitOrder.Work && _employed.TryGetValue(u.Target, out var set))
+        {
+            set.Remove(u.Id);
+            if (set.Count == 0) _employed.Remove(u.Target);
+        }
+        st.WasAuto = u.Auto;
+        st.AtWork = false;
+        st.HasMove = false;
+        u.Auto = false;
+        u.Resting = false;
+        u.Source = 0;
+        u.Want = null;
+    }
+
+    /// <summary>Hook of SetIdle and SpawnWorker: the unit waits for the job board (shortly after an automatic job, longer after a player's order).</summary>
+    void JobsOnIdle(Unit u)
+    {
+        var st = JobOf(u);
+        st.NextCheck = JobTime + (st.WasAuto ? JobRules.ScanInterval : JobRules.IdleGrace);
+        st.WasAuto = false;
+        if (st.Queued) return;
+        st.Queued = true;
+        _jobQueue.Enqueue(u.Id);
+    }
+
+    void PrimeJobs()
+    {
+        _jobsPrimedFor = Units;
+        _jobQueue.Clear();
+        _jobStates.Clear();
+        _employed.Clear();
+        foreach (var u in Units.All)
+        {
+            if (u.Order == UnitOrder.Idle) JobsOnIdle(u);
+            else if (u.Order == UnitOrder.Work) Employ(u, u.Target);
+        }
+    }
+
+    void Employ(Unit u, long building)
+    {
+        if (!_employed.TryGetValue(building, out var set)) _employed[building] = set = new HashSet<long>();
+        set.Add(u.Id);
+    }
+
+    // ---------------------------------------------------------------- storage
+
+    static (string Key, int Per) StorageKey(string item) =>
+        item == VillageRules.Food ? (item, 1) : VillageRules.CanDeposit(item) ? VillageRules.KeyOf(item) : (item, 1);
+
+    int CapacityOfKey(int team, string key, bool fresh)
+    {
+        if (Buildings == null) return int.MaxValue;
+        if (fresh) return TeamCapacity(team, key);
+        if (JobTime - _capStamp >= JobRules.ScanInterval || JobTime < _capStamp || Buildings.All.Count != _capBuildings)
+        {
+            _capCache.Clear();
+            _capStamp = JobTime;
+            _capBuildings = Buildings.All.Count;
+        }
+        if (!_capCache.TryGetValue((team, key), out int cap)) _capCache[(team, key)] = cap = TeamCapacity(team, key);
+        return cap;
+    }
+
+    /// <summary>Building capacity of a key, scaled by the team's "storage.capacity" research bonus (TechRules.KeyStorage).</summary>
+    int TeamCapacity(int team, string key)
+    {
+        int cap = StorageRules.Capacity(Buildings.All, team, key);
+        if (cap == int.MaxValue) return cap;
+        return (int)Math.Min(int.MaxValue - 1, Math.Round(cap * ModifierFactor(team, TechRules.KeyStorage)));
+    }
+
+    /// <summary>Room for more of an item in the team's store, in items (fresh = no cache; the per-tick checks use the cache).</summary>
+    int FreeOf(int team, string item, bool fresh)
+    {
+        if (string.IsNullOrEmpty(item)) return 0;
+        var (key, per) = StorageKey(item);
+        int cap = CapacityOfKey(team, key, fresh);
+        if (cap == int.MaxValue) return int.MaxValue;
+        return Math.Max(0, cap - (Village?.Count(team, key) ?? 0)) / Math.Max(1, per);
+    }
+
+    /// <summary>Items of a stockpile key the store still takes (VillageDeposit, DepositAll).</summary>
+    int FreeOfKey(int team, string key)
+    {
+        int cap = CapacityOfKey(team, key, fresh: true);
+        return cap == int.MaxValue ? int.MaxValue : Math.Max(0, cap - (Village?.Count(team, key) ?? 0));
+    }
+
+    /// <summary>A full workplace: every storage slot used and no output has room in the team's store.</summary>
+    bool WorkplaceBlocked(Building b, BuildingDef def)
+    {
+        if (def == null || def.StorageSlots <= 0 || b.Storage == null) return false;
+        int used = 0;
+        bool output = false;
+        foreach (var s in b.Storage)
+        {
+            if (s == null || s.Count <= 0 || string.IsNullOrEmpty(s.Item)) continue;
+            used++;
+            if (JobRules.IsInput(def, s.Item)) continue;
+            output = true;
+            if (FreeOf(VillageRules.TeamOf(b), s.Item, fresh: false) > 0) return false;
+        }
+        return output && used >= def.StorageSlots;
+    }
+
+    // ---------------------------------------------------------------- per unit (called by TickUnits)
+
+    /// <summary>A resting unit stays seated until its time is up; then it looks again and rests on if the store is still full. True = resting this tick.</summary>
+    bool RestStep(Unit u)
+    {
+        if (!u.Resting) return false;
+        var st = JobOf(u);
+        if (JobTime < st.RestUntil)
+        {
+            u.Activity = UnitActivity.Rest;
+            return true;
+        }
+        if (StillBlocked(u))
+        {
+            st.RestUntil = JobTime + JobRules.RestSeconds(u.Id, JobTime);
+            u.Activity = UnitActivity.Rest;
+            UnitRested?.Invoke(u, st.RestUntil - JobTime);
+            return true;
+        }
+        Mark(u, () => u.Resting = false);
+        return false;
+    }
+
+    bool StillBlocked(Unit u)
+    {
+        if (u.CarryCount > 0 && u.Carry != null && (u.Order != UnitOrder.Carry || u.Target == 0))
+            return FreeOf(u.Team, u.Carry, fresh: true) <= 0;
+        switch (u.Order)
+        {
+            case UnitOrder.Gather:
+                return u.Node is { } id && Nodes.TryGet(id, out var f) && GatherFull(u, f.Def, fresh: true);
+            case UnitOrder.Work:
+                var b = Buildings.Get(u.Target);
+                return b != null && WorkplaceBlocked(b, BuildingDatabase.Get(b.Def));
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>The store has no room for the main yield of the node.</summary>
+    bool GatherFull(Unit u, ResourceDef def, bool fresh)
+    {
+        string main = def?.PerUnit?.Count > 0 ? def.PerUnit[0]?.Item : null;
+        return main != null && VillageRules.CanDeposit(main) && FreeOf(u.Team, main, fresh) <= 0;
+    }
+
+    /// <summary>Employed at a workplace: walk there, stay, run the registered WorkplaceTick (with its MoveUnitTo walks).</summary>
+    void WorkStep(Unit u, UnitBrain b, double dt)
+    {
+        var wp = Buildings.Get(u.Target);
+        var def = BuildingDatabase.Get(wp?.Def);
+        if (wp == null || def == null || wp.Construction != null || def.WorkerSlots <= 0)
+        {
+            SetIdle(u);
+            return;
+        }
+        var st = JobOf(u);
+        var f = wp.GetFootprint(def);
+        if (!st.AtWork)
+        {
+            if (f.DistanceTo(u.X, u.Z) <= UnitRules.BuildingReach)
+            {
+                st.AtWork = true;
+                StopWalking(b);
+            }
+            else
+            {
+                var (sx, sz) = StandAt(u, f);
+                if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed) SetIdle(u);
+                return;
+            }
+        }
+        if (WorkplaceBlocked(wp, def))
+        {
+            RestUnit(u);
+            return;
+        }
+        if (st.HasMove)
+        {
+            if (Walk(u, b, st.MoveX, st.MoveZ, 0.3, dt) != WalkResult.Walking) st.HasMove = false;
+        }
+        else
+        {
+            u.Activity = UnitActivity.Work;
+            if (f.DistanceTo(u.X, u.Z) <= UnitRules.BuildingReach + 0.5) Face(u, f.CenterX - u.X, f.CenterZ - u.Z);
+        }
+        if (_workplaceTicks.TryGetValue(def.Id, out var tick)) tick(this, u, wp, dt);
+    }
+
+    /// <summary>Carry job: fetch Want from Source (or the stockpile at the nearest drop-off), bring it to Target (or the store).</summary>
+    void CarryStep(Unit u, UnitBrain b, double dt)
+    {
+        if (u.CarryCount <= 0 || u.Carry == null)
+        {
+            if (u.CarryCount != 0 || u.Carry != null) Mark(u, () => { u.Carry = null; u.CarryCount = 0; });
+            var dst = u.Target != 0 ? Buildings.Get(u.Target) : null;
+            if (u.Target != 0 && dst == null)
+            {
+                SetIdle(u);
+                return;
+            }
+            int want = dst != null ? Math.Clamp(InputNeed(dst, u.Want), 0, WorkerCarryCapacity(u.Team)) : WorkerCarryCapacity(u.Team);
+            if (want <= 0 || string.IsNullOrEmpty(u.Want))
+            {
+                SetIdle(u);
+                return;
+            }
+            Building src = u.Source != 0 ? Buildings.Get(u.Source) : NearestBuilding(u, DropOffCheck, double.MaxValue);
+            if (src == null)
+            {
+                SetIdle(u);
+                return;
+            }
+            var f = src.GetFootprint();
+            if (f.DistanceTo(u.X, u.Z) > UnitRules.BuildingReach)
+            {
+                var (sx, sz) = StandAt(u, f);
+                if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed) SetIdle(u);
+                return;
+            }
+            StopWalking(b);
+            int got;
+            if (u.Source == 0)
+            {
+                var (key, _) = StorageKey(u.Want);
+                got = key == u.Want ? Village?.Take(u.Team, key, want) ?? 0 : 0;
+                if (got > 0) SyncVillage(u.Team, key);
+            }
+            else got = ExtractFrom(src, it => it == u.Want, want).Count;
+            if (got <= 0)
+            {
+                SetIdle(u);
+                return;
+            }
+            Mark(u, () =>
+            {
+                u.Carry = u.Want;
+                u.CarryCount = got;
+                u.Delivering = true;
+            });
+            return;
+        }
+        if (u.Target == 0)
+        {
+            if (DeliverStep(u, b, dt)) SetIdle(u);
+            return;
+        }
+        var target = Buildings.Get(u.Target);
+        if (target == null)
+        {
+            Mark(u, () => u.Target = 0); // the rest goes to the store
+            return;
+        }
+        var tf = target.GetFootprint();
+        if (tf.DistanceTo(u.X, u.Z) > UnitRules.BuildingReach)
+        {
+            var (sx, sz) = StandAt(u, tf);
+            if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed) Mark(u, () => u.Target = 0);
+            return;
+        }
+        StopWalking(b);
+        u.Activity = UnitActivity.Idle;
+        Face(u, tf.CenterX - u.X, tf.CenterZ - u.Z);
+        int put = InsertInto(target, u.Carry, u.CarryCount);
+        Mark(u, () =>
+        {
+            u.CarryCount -= Math.Clamp(put, 0, u.CarryCount);
+            if (u.CarryCount <= 0)
+            {
+                u.Carry = null;
+                u.CarryCount = 0;
+                u.Delivering = false;
+            }
+            else u.Target = 0; // the building is full: the rest goes to the store
+        });
+        if (u.CarryCount == 0) SetIdle(u);
+    }
+
+    /// <summary>How many of an input item a production building still wants (its "inputs" amount minus what it holds).</summary>
+    int InputNeed(Building b, string item)
+    {
+        var def = BuildingDatabase.Get(b?.Def);
+        if (def?.Inputs == null || item == null) return 0;
+        int want = 0;
+        foreach (var c in def.Inputs)
+            if (c?.Item == item) want += c.Amount;
+        return Math.Max(0, want - StoredCount(b, item));
+    }
+
+
+    /// <summary>Workers on a node (gatherers prefer free nodes); the count is shared with the unit simulation (GameAuthority.UnitSim.cs, recounted four times a second).</summary>
+    int NodeClaims(ResourceId id) => NodeClaims(id, null);
+
+    // ---------------------------------------------------------------- the board
+
+    /// <summary>Called at the start of TickUnits: advances JobTime and every ScanInterval gives queued idle workers a job.</summary>
+    void TickJobs(double dt)
+    {
+        JobTime += dt;
+        if (!ReferenceEquals(_jobsPrimedFor, Units)) PrimeJobs();
+        _jobScan += dt;
+        if (_jobScan >= JobRules.ScanInterval && _jobQueue.Count > 0)
+        {
+            _jobScan = 0;
+            _scanBoards = null;
+            _scanLeft = Math.Min(_jobQueue.Count, JobRules.ScanBudget);
+        }
+        if (_scanLeft <= 0) return;
+        // 0.12 many units: the scan's workers are spread over the ticks until the next scan (one
+        // board per scan as before), so a big backlog of idle workers gives no spikes.
+        int n = Math.Min(_scanLeft, Math.Max(1, (int)Math.Ceiling(JobRules.ScanBudget * dt / JobRules.ScanInterval)));
+        _scanLeft -= n;
+        for (int i = 0; i < n && _jobQueue.Count > 0; i++)
+        {
+            long id = _jobQueue.Dequeue();
+            var u = Units.Get(id);
+            if (u == null)
+            {
+                _jobStates.Remove(id);
+                continue;
+            }
+            var st = JobOf(u);
+            if (u.Order != UnitOrder.Idle)
+            {
+                st.Queued = false;
+                continue;
+            }
+            if (st.NextCheck <= JobTime)
+            {
+                _scanBoards ??= new Dictionary<int, JobBoard>();
+                if (!_scanBoards.TryGetValue(u.Team, out var board))
+                {
+                    long b0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    _scanBoards[u.Team] = board = BuildBoard(u.Team);
+                    UnitStats.BoardMs += (System.Diagnostics.Stopwatch.GetTimestamp() - b0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                }
+                if (board.AnyPriority && TryAssign(u, board))
+                {
+                    st.Queued = false;
+                    continue;
+                }
+                st.NextCheck = JobTime + JobRules.RecheckSeconds(u.Id, JobTime);
+            }
+            _jobQueue.Enqueue(id);
+        }
+    }
+
+    Dictionary<int, JobBoard> _scanBoards;
+    int _scanLeft;
+
+    sealed class OpenJob
+    {
+        public JobCategory Cat;
+        public UnitOrder Order;
+        public long Target, Source;
+        public string Item;
+        public string Tag;
+        public double X, Z;
+        public int Slots;
+        public double Urgency;
+        // 0.12 many units: worked out once per board instead of for every worker (see Prepare).
+        public int Taken;
+        public bool Blocked;
+        public double StoreDistance;
+        public Building StoreDrop;
+    }
+
+    sealed class JobBoard
+    {
+        public int Team;
+        public readonly int[] Priority = new int[JobRules.CategoryCount];
+        public bool AnyPriority;
+        public readonly int[] InCategory = new int[JobRules.CategoryCount];
+        public readonly List<Building> DropOffs = new();
+        /// <summary>Footprints of DropOffs (same order; 0.12 many units: no def lookup per distance).</summary>
+        public readonly List<Footprint> DropFeet = new();
+        /// <summary>Cell size of DropGrid (larger than HaulRadius plus half a building).</summary>
+        public const double DropCell = 64;
+        public Dictionary<(int, int), List<int>> DropGrid;
+        public readonly List<OpenJob> Jobs = new();
+        public readonly Dictionary<(long, string), int> Taken = new();
+        /// <summary>Output stocks of production buildings by item (sources of inputs).</summary>
+        public readonly Dictionary<string, List<(Building B, int Count)>> Outputs = new();
+        public readonly Dictionary<ResourceId, int> Claims = new();
+        public readonly Dictionary<(long, ResourceKind), List<(ResourceId Id, NodeFacts F)>> NodesNear = new();
+    }
+
+    JobBoard BuildBoard(int team)
+    {
+        var board = new JobBoard { Team = team };
+        for (int c = 0; c < JobRules.CategoryCount; c++)
+        {
+            board.Priority[c] = JobPriority(team, (JobCategory)c);
+            board.AnyPriority |= board.Priority[c] > 0;
+        }
+        if (!board.AnyPriority) return board;
+        foreach (var o in Units.All)
+        {
+            if (o.Team != team || o.Order == UnitOrder.Idle) continue;
+            if (JobRules.CategoryOf(o, BuildingDefOf) is { } cat) board.InCategory[(int)cat]++;
+            switch (o.Order)
+            {
+                case UnitOrder.Build: Take(board, o.Target, "build"); break;
+                case UnitOrder.Work: Take(board, o.Target, "work"); break;
+                case UnitOrder.Haul: Take(board, o.Target, "pile"); break;
+                case UnitOrder.Carry:
+                    if (o.Target != 0) Take(board, o.Target, o.Want);
+                    else Take(board, o.Source, "out:" + o.Want);
+                    break;
+                case UnitOrder.Gather:
+                    if (o.Node is { } n) board.Claims[n] = board.Claims.GetValueOrDefault(n) + 1;
+                    break;
+            }
+        }
+        foreach (var b in Buildings.All)
+        {
+            if (VillageRules.TeamOf(b) != team) continue;
+            var def = BuildingDatabase.Get(b.Def);
+            if (def == null) continue;
+            var f = b.GetFootprint(def);
+            if (SiteCheck(b))
+            {
+                board.Jobs.Add(new OpenJob { Cat = JobCategory.Build, Order = UnitOrder.Build, Target = b.Id, Tag = "build", X = f.CenterX, Z = f.CenterZ, Slots = JobRules.SiteWorkers(def), Urgency = 0.5 });
+                continue;
+            }
+            if (b.Construction != null) continue;
+            if (DropOffCheck(b))
+            {
+                board.DropOffs.Add(b);
+                board.DropFeet.Add(f);
+            }
+            if (def.WorkerSlots > 0)
+                board.Jobs.Add(new OpenJob { Cat = JobRules.CategoryOf(def), Order = UnitOrder.Work, Target = b.Id, Tag = "work", X = f.CenterX, Z = f.CenterZ, Slots = def.WorkerSlots, Urgency = 0.8 });
+            if (def.Inputs != null)
+                foreach (var input in def.Inputs)
+                {
+                    if (input == null || input.Amount <= 0 || string.IsNullOrEmpty(input.Item)) continue;
+                    int have = StoredCount(b, input.Item);
+                    if (have >= input.Amount * JobRules.UrgentShare) continue;
+                    int need = input.Amount - have;
+                    board.Jobs.Add(new OpenJob
+                    {
+                        Cat = JobCategory.Transport, Order = UnitOrder.Carry, Target = b.Id, Item = input.Item, Tag = input.Item,
+                        X = f.CenterX, Z = f.CenterZ, Slots = (need + UnitRules.CarryCapacity - 1) / UnitRules.CarryCapacity,
+                        Urgency = 1.0 - (double)have / input.Amount,
+                    });
+                }
+            if (def.StorageSlots > 0 && b.Storage != null && (def.WorkerSlots > 0 || def.Inputs != null))
+            {
+                var outputs = new Dictionary<string, int>();
+                foreach (var s in b.Storage)
+                    if (s != null && s.Count > 0 && !string.IsNullOrEmpty(s.Item) && !JobRules.IsInput(def, s.Item))
+                        outputs[s.Item] = outputs.GetValueOrDefault(s.Item) + s.Count;
+                foreach (var (item, count) in outputs)
+                {
+                    if (!board.Outputs.TryGetValue(item, out var list)) board.Outputs[item] = list = new List<(Building, int)>();
+                    list.Add((b, count));
+                    if (count < JobRules.OutputCarryMin || !VillageRules.CanDeposit(item)) continue;
+                    board.Jobs.Add(new OpenJob
+                    {
+                        Cat = JobCategory.Transport, Order = UnitOrder.Carry, Source = b.Id, Item = item, Tag = "out:" + item,
+                        X = f.CenterX, Z = f.CenterZ, Slots = Math.Min(2, (count + UnitRules.CarryCapacity - 1) / UnitRules.CarryCapacity),
+                        Urgency = Math.Min(1.0, count / (double)(def.StorageSlots * UnitRules.CarryCapacity)),
+                    });
+                }
+            }
+        }
+        if (board.DropOffs.Count > 0 && board.Priority[(int)JobCategory.Transport] > 0)
+            foreach (var pile in Piles.All)
+            {
+                if (pile.Items == null || pile.Items.Count == 0) continue;
+                bool ok = true;
+                foreach (var e in pile.Items)
+                    if (e == null || e.Count <= 0 || !VillageRules.CanDeposit(e.Item)) ok = false;
+                if (!ok || !DropOffWithin(board, pile.X, pile.Z, JobRules.HaulRadius)) continue;
+                board.Jobs.Add(new OpenJob { Cat = JobCategory.Transport, Order = UnitOrder.Haul, Target = pile.Id, Tag = "pile", Item = pile.Items[0].Item, X = pile.X, Z = pile.Z, Slots = 1, Urgency = 0.2 });
+            }
+        Prepare(board);
+        return board;
+    }
+
+    /// <summary>
+    /// Per job what does not depend on the worker (0.12 many units: a board has thousands of pile jobs):
+    /// workers already on it, store full, the drop-off nearest to the building.
+    /// </summary>
+    void Prepare(JobBoard board)
+    {
+        foreach (var job in board.Jobs)
+        {
+            job.Taken = board.Taken.GetValueOrDefault((job.Order == UnitOrder.Carry && job.Source != 0 ? job.Source : job.Target, job.Tag));
+            if (job.Order == UnitOrder.Carry && job.Source != 0)
+                job.Blocked = FreeOf(board.Team, job.Item, fresh: false) <= 0 || NearestDropOff(board, job.X, job.Z, out job.StoreDistance) == null;
+            else if (job.Order == UnitOrder.Carry)
+            {
+                var (key, _) = StorageKey(job.Item);
+                job.StoreDrop = key == job.Item && (Village?.Count(board.Team, key) ?? 0) > 0 ? NearestDropOff(board, job.X, job.Z, out job.StoreDistance) : null;
+            }
+            else if (job.Order == UnitOrder.Haul)
+                job.Blocked = FreeOf(board.Team, job.Item, fresh: false) <= 0;
+        }
+    }
+
+    /// <summary>A drop-off within <paramref name="radius"/> (at most DropCell) of the point; drop-offs bucketed in DropCell cells (0.12 many units: thousands of piles).</summary>
+    static bool DropOffWithin(JobBoard board, double x, double z, double radius)
+    {
+        if (board.DropGrid == null)
+        {
+            board.DropGrid = new Dictionary<(int, int), List<int>>();
+            for (int i = 0; i < board.DropFeet.Count; i++)
+            {
+                var key = ((int)Math.Floor(board.DropFeet[i].CenterX / JobBoard.DropCell), (int)Math.Floor(board.DropFeet[i].CenterZ / JobBoard.DropCell));
+                if (!board.DropGrid.TryGetValue(key, out var list)) board.DropGrid[key] = list = new List<int>();
+                list.Add(i);
+            }
+        }
+        int cx = (int)Math.Floor(x / JobBoard.DropCell), cz = (int)Math.Floor(z / JobBoard.DropCell);
+        for (int dz = -1; dz <= 1; dz++)
+        for (int dx = -1; dx <= 1; dx++)
+            if (board.DropGrid.TryGetValue((cx + dx, cz + dz), out var list))
+                foreach (int i in list)
+                    if (board.DropFeet[i].DistanceTo(x, z) <= radius) return true;
+        return false;
+    }
+
+    static void Take(JobBoard board, long id, string tag) => board.Taken[(id, tag)] = board.Taken.GetValueOrDefault((id, tag)) + 1;
+
+    static Building NearestDropOff(JobBoard board, double x, double z, out double distance)
+    {
+        Building best = null;
+        distance = double.MaxValue;
+        for (int i = 0; i < board.DropOffs.Count; i++)
+        {
+            double d = board.DropFeet[i].DistanceTo(x, z);
+            if (d < distance)
+            {
+                distance = d;
+                best = board.DropOffs[i];
+            }
+        }
+        return best;
+    }
+
+    /// <summary>The best open job for an idle worker (highest JobRules.Score); false if none fits.</summary>
+    bool TryAssign(Unit u, JobBoard board)
+    {
+        OpenJob best = null;
+        double bestScore = 0;
+        long bestSource = 0;
+        foreach (var job in board.Jobs)
+        {
+            int pr = board.Priority[(int)job.Cat];
+            if (job.Order == UnitOrder.Carry && u.CarryCount > 0) continue; // hands must be free
+            if (pr <= 0 || job.Blocked || job.Taken >= job.Slots) continue;
+            double d;
+            long source = 0;
+            if (job.Order == UnitOrder.Carry && job.Source != 0)
+            {
+                // Output to the store.
+                d = Dist(u.X, u.Z, job.X, job.Z) + job.StoreDistance;
+            }
+            else if (job.Order == UnitOrder.Carry)
+            {
+                // Input: from the stockpile (at the drop-off nearest to the building) or another building's output.
+                d = double.MaxValue;
+                if (job.StoreDrop is { } drop)
+                {
+                    var df = drop.GetFootprint();
+                    d = Dist(u.X, u.Z, df.CenterX, df.CenterZ) + job.StoreDistance;
+                    source = 0;
+                }
+                if (board.Outputs.TryGetValue(job.Item, out var sources))
+                    foreach (var (sb, count) in sources)
+                    {
+                        if (count <= 0 || sb.Id == job.Target) continue;
+                        var sf = sb.GetFootprint();
+                        double dd = Dist(u.X, u.Z, sf.CenterX, sf.CenterZ) + Dist(sf.CenterX, sf.CenterZ, job.X, job.Z);
+                        if (dd < d)
+                        {
+                            d = dd;
+                            source = sb.Id;
+                        }
+                    }
+                if (d > JobRules.MaxCarryDistance) continue;
+            }
+            else d = Dist(u.X, u.Z, job.X, job.Z);
+            if (d > JobRules.MaxJobDistance) continue; // far-away idle workers do not walk across the map for a job
+            double score = JobRules.Score(pr, job.Urgency, d, board.InCategory[(int)job.Cat]);
+            if (score > bestScore)
+            {
+                bestScore = score;
+                best = job;
+                bestSource = source;
+            }
+        }
+        // Gathering around the drop-off nearest to the worker.
+        (ResourceId Id, NodeFacts F)? bestNode = null;
+        JobCategory nodeCat = JobCategory.Wood;
+        if (board.DropOffs.Count > 0)
+            foreach (var (kind, cat) in new[] { (ResourceKind.Tree, JobCategory.Wood), (ResourceKind.Rock, JobCategory.Stone) })
+            {
+                int pr = board.Priority[(int)cat];
+                if (pr <= 0) continue;
+                var drop = NearestDropOff(board, u.X, u.Z, out _);
+                var node = GatherNode(board, drop, kind, u);
+                if (node == null || GatherFull(u, node.Value.F.Def, fresh: false)) continue;
+                double score = JobRules.Score(pr, 0, Dist(u.X, u.Z, node.Value.F.X, node.Value.F.Z), board.InCategory[(int)cat]);
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = null;
+                    bestNode = node;
+                    nodeCat = cat;
+                }
+            }
+        if (bestNode is { } bn)
+        {
+            Reset(u, UnitOrder.Gather);
+            u.Node = bn.Id;
+            u.GatherKind = bn.Id.Kind;
+            u.GoalX = u.AnchorX = bn.F.X;
+            u.GoalZ = u.AnchorZ = bn.F.Z;
+            if (u.Carry != null && !CarriesYieldOf(u, bn.F.Def)) u.Delivering = true;
+            board.Claims[bn.Id] = board.Claims.GetValueOrDefault(bn.Id) + 1;
+            Assigned(u, board, nodeCat);
+            return true;
+        }
+        if (best == null) return false;
+        Reset(u, best.Order);
+        u.Target = best.Target;
+        switch (best.Order)
+        {
+            case UnitOrder.Work:
+                Employ(u, best.Target);
+                break;
+            case UnitOrder.Haul:
+                u.GoalX = best.X;
+                u.GoalZ = best.Z;
+                if (u.CarryCount > 0) u.Delivering = true;
+                break;
+            case UnitOrder.Carry:
+                u.Source = best.Source != 0 ? best.Source : bestSource;
+                u.Want = best.Item;
+                break;
+        }
+        Take(board, best.Order == UnitOrder.Carry && best.Source != 0 ? best.Source : best.Target, best.Tag);
+        best.Taken++;
+        Assigned(u, board, best.Cat);
+        return true;
+    }
+
+    void Assigned(Unit u, JobBoard board, JobCategory cat)
+    {
+        u.Auto = true;
+        board.InCategory[(int)cat]++;
+        _unitsDirty.Add(u.Id);
+        JobAssigned?.Invoke(u, cat);
+    }
+
+    /// <summary>A node of a kind near a drop-off, nearest first, with fewer than two workers on it.</summary>
+    (ResourceId Id, NodeFacts F)? GatherNode(JobBoard board, Building drop, ResourceKind kind, Unit u)
+    {
+        if (drop == null || Nodes == null) return null;
+        if (!board.NodesNear.TryGetValue((drop.Id, kind), out var list))
+        {
+            var f = drop.GetFootprint();
+            list = new List<(ResourceId, NodeFacts)>();
+            foreach (var (id, facts) in NodesAround(f.CenterX, f.CenterZ, JobRules.GatherAreaRadius)) // 0.12: cached area lists (GameAuthority.UnitSim.cs)
+                if (id.Kind == kind && facts.Def != null && !Changes.IsDepleted(id)) list.Add((id, facts));
+            double cx = f.CenterX, cz = f.CenterZ;
+            list.Sort((a, b) => Dist(a.F.X, a.F.Z, cx, cz).CompareTo(Dist(b.F.X, b.F.Z, cx, cz)));
+            board.NodesNear[(drop.Id, kind)] = list;
+        }
+        foreach (var n in list)
+        {
+            if (board.Claims.GetValueOrDefault(n.Id) >= 2 || Changes.IsDepleted(n.Id)) continue;
+            if (u.Carry != null && !CarriesYieldOf(u, n.F.Def)) continue;
+            return n;
+        }
+        return null;
+    }
+}

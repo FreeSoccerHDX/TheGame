@@ -65,6 +65,11 @@ public sealed partial class GameAuthority
     {
         var recipe = RecipeDatabase.Get(c.RecipeId);
         if (recipe == null || c.Count <= 0) return;
+        if (RecipeLocked(TeamOf(netId), recipe.Id) is { } locked) // 0.12: tech "unlocks"
+        {
+            Sink?.Send(netId, new NoticeEvent(locked, true));
+            return;
+        }
         if (recipe.NeedsStation)
         {
             bool craftStation = BuildingDatabase.All.Any(d => d.Station == recipe.Station && StationCraftRules.IsCraftStation(d));

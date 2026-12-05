@@ -31,6 +31,8 @@ public sealed class WorldSession
     public UnitStore Units { get; set; } = new();
     /// <summary>Village stockpiles and population (0.11): the authority's store on a host, the mirror's on a client.</summary>
     public VillageStore Village { get; set; } = new();
+    /// <summary>Research state, ages (0.12): the authority's store on a host, the mirror's on a client.</summary>
+    public TechStore Tech { get; set; } = new();
     /// <summary>Hunger and thirst are on in this world (0.11 world setting; old worlds: on).</summary>
     public bool NeedsEnabled { get; set; } = true;
 

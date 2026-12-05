@@ -103,12 +103,12 @@ Kanal 0 zuverlässig geordnet (Handshake, Befehle, Ereignisse), Kanal 1 unzuverl
 | `--host=<port>` | Startet bzw. lädt eine Welt und öffnet sie (mit `--bind=127.0.0.1` nur lokal) |
 | `--mods=<Ordner>` | Eigener Mod-Ordner statt `%APPDATA%\ModularSandbox\mods` (Tests, mehrere Mod-Sets) |
 | `--time=HH:MM`, `--weather=<klar/bewölkt/nebel/regen/gewitter>` | Uhrzeit bzw. festes Wetter beim Laden/Erstellen einer Welt (Tests); `--log-time` schreibt `[mp] time:`-Zeilen bei jedem `TimeEvent` |
-| `--mp-test=<Rolle>` | Testablauf für `tools/mp_test.ps1` (a, b, host, walk, rejoin, reject), Dauer `--mp-time=` |
+| `--mp-test=<Rolle>` | Testablauf für `tools/mp_test.ps1` (a, b, host, walk, rejoin, reject), Dauer `--mp-time=`, nur bestimmte Schritte `--mp-only=jobs,food` |
 
 ## Test
 
 * `tools/CoreTests`: Protokoll-Rundreisen und Regeln der Authority ohne Godot.
-* `tools/mp_test.ps1 [-Strict] [-Windowed] [-SkipHost] [-RunDir <Ordner>]`: startet einen
+* `tools/mp_test.ps1 [-Strict] [-Windowed] [-SkipHost] [-RunDir <Ordner>] [-Only <Schlüssel>]`: startet einen
   dedizierten Server (nur `127.0.0.1`, freie UDP-Ports, keine Firewall-Abfrage) und Clients ohne
   Fenster mit Testablauf; prüft Beitreten, abgelehnten doppelten Namen, Bewegung und Figuren in
   beide Richtungen, Korrektur eines unerlaubten Sprungs, Baum fällt bei beiden, Beutel erscheint und

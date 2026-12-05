@@ -22,6 +22,7 @@ public partial class ResourceBar : Control
     readonly HBoxContainer _row;
     readonly Dictionary<string, Label> _counts = new();
     readonly Label _pop;
+    readonly Label _age;
     readonly Button _more;
     readonly PanelContainer _listPanel;
     readonly GridContainer _list;
@@ -29,6 +30,10 @@ public partial class ResourceBar : Control
     VillageStore _store;
     int _team = VillageRules.DefaultTeam;
     bool _dirty = true;
+    double _capTimer;
+
+    /// <summary>0.12: storage capacity of a stockpile key (StorageRules over the session's buildings); null = no limits shown.</summary>
+    public Func<string, int> CapacityOf { get; set; }
 
     /// <summary>The bar's panel (tests, screenshots).</summary>
     public Rect2 PanelRect => Visible ? _panel.GetGlobalRect() : new Rect2();
@@ -36,6 +41,8 @@ public partial class ResourceBar : Control
     public bool Expanded => _listPanel.Visible;
     /// <summary>Plain text of the bar, e.g. "Holz 0 · Stein 0 · Nahrung 100 · Bretter 0 · Arbeiter 0 / 5" (tests).</summary>
     public string Text { get; private set; } = "";
+    /// <summary>Name of the shown age ("Siedlung"; 0.12), "" while none is set.</summary>
+    public string AgeText => _age.Text;
 
     public ResourceBar()
     {
@@ -61,6 +68,11 @@ public partial class ResourceBar : Control
         _pop.Name = "Population";
         popBox.AddChild(_pop);
         _row.AddChild(popBox);
+
+        _row.AddChild(Separator()); // 0.12: current age (Main.BindTech)
+        _age = CraftingStyle.Text("", 16, UiTheme.AccentHover, bold: true);
+        _age.Name = "Age";
+        _row.AddChild(_age);
 
         _more = CraftingStyle.SmallButton("Alle ▾", 0, 26, 13);
         _more.Name = "More";
@@ -109,7 +121,7 @@ public partial class ResourceBar : Control
         box.AddChild(tex);
         if (withName) box.AddChild(CraftingStyle.Text(VillageRules.NameOf(key), font - 1, UiTheme.TextDim));
         var count = CraftingStyle.Text("0", font, UiTheme.Text, bold: true);
-        count.CustomMinimumSize = new Vector2(withName ? 0 : 30, 0);
+        count.CustomMinimumSize = new Vector2(withName ? 0 : 56, 0);
         box.AddChild(count);
         parent.AddChild(box);
         return count;
@@ -142,6 +154,14 @@ public partial class ResourceBar : Control
         if (team == _team) _dirty = true;
     }
 
+    /// <summary>Shows the team's current age (0.12) with a tooltip, e.g. "Zeitalter: Dorf".</summary>
+    public void SetAge(string name, string tooltip = null)
+    {
+        _age.Text = name ?? "";
+        _age.TooltipText = tooltip ?? "";
+        _age.MouseFilter = string.IsNullOrEmpty(tooltip) ? MouseFilterEnum.Ignore : MouseFilterEnum.Stop;
+    }
+
     public void SetExpanded(bool on)
     {
         _listPanel.Visible = on;
@@ -152,6 +172,12 @@ public partial class ResourceBar : Control
     public override void _Process(double delta)
     {
         if (!Visible) return;
+        _capTimer -= delta;
+        if (_capTimer <= 0)
+        {
+            _capTimer = 1.0; // capacities follow finished storehouses
+            _dirty = true;
+        }
         if (_dirty) Refresh();
         _listPanel.OffsetTop = _panel.GetRect().End.Y + 6;
     }
@@ -165,8 +191,11 @@ public partial class ResourceBar : Control
         foreach (var (key, label) in _counts)
         {
             int n = items.TryGetValue(key, out int c) ? c : 0;
-            label.Text = UiTheme.Number(n);
-            parts.Add($"{VillageRules.NameOf(key)} {n}");
+            int keyCap = CapacityOf?.Invoke(key) ?? int.MaxValue;
+            label.Text = keyCap == int.MaxValue ? UiTheme.Number(n) : $"{UiTheme.Number(n)}/{UiTheme.Number(keyCap)}";
+            double fill = StorageRules.Fill(n, keyCap);
+            label.AddThemeColorOverride("font_color", fill >= 1 ? new Color(1f, 0.45f, 0.4f) : fill >= 0.9 ? UiTheme.Warning : UiTheme.Text);
+            parts.Add(keyCap == int.MaxValue ? $"{VillageRules.NameOf(key)} {n}" : $"{VillageRules.NameOf(key)} {n}/{keyCap}");
         }
         var (workers, cap) = _store.Population(_team);
         _pop.Text = $"{workers} / {cap}";
@@ -176,7 +205,7 @@ public partial class ResourceBar : Control
         var all = items.Where(kv => kv.Value > 0).OrderBy(kv => Array.IndexOf(VillageRules.BarKeys, kv.Key) is int i && i >= 0 ? i : 99)
             .ThenBy(kv => VillageRules.NameOf(kv.Key)).ToList();
         _panel.TooltipText = all.Count == 0 ? "Das Dorflager ist leer"
-            : "Dorflager:\n" + string.Join("\n", all.Select(kv => $"{VillageRules.NameOf(kv.Key)}: {UiTheme.Number(kv.Value)}"));
+            : "Dorflager:\n" + string.Join("\n", all.Select(kv => $"{VillageRules.NameOf(kv.Key)}: {StorageRules.Text(kv.Value, CapacityOf?.Invoke(kv.Key) ?? int.MaxValue)}"));
         if (!Expanded) return;
         foreach (var c in _list.GetChildren())
         {
@@ -187,7 +216,7 @@ public partial class ResourceBar : Control
         foreach (var (key, n) in all)
         {
             var label = AddEntry(_list, key, 20, 15, withName: true);
-            label.Text = UiTheme.Number(n);
+            label.Text = StorageRules.Text(n, CapacityOf?.Invoke(key) ?? int.MaxValue);
         }
     }
 }

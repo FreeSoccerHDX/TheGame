@@ -52,6 +52,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         _store.Removed += Remove;
         _store.Changed += Refresh;
         foreach (var b in _store.All) Add(b);
+        AddChild(new SaplingView(_view, _store)); // 0.12: the forester's saplings (FoodModels.cs)
     }
 
     public override void _ExitTree()
@@ -88,6 +89,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         AddChild(node);
         _nodes[b.Id] = (b, node);
         PlaceBuilding(node, b);
+        FoodModels.Refresh(node, b); // 0.12: crop stage, mill sails
         _replaceAll = true; // stairs and buildings on platforms depend on other buildings' heights
     }
 
@@ -109,6 +111,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         }
         _nodes[b.Id] = (b, entry.Node); // the mirror replaces the object on every upsert
         UpdateSiteModel(b, entry.Node); // 0.11: site progress, finished site → real model
+        FoodModels.Refresh(entry.Node, b); // 0.12: crop stage, mill sails
         PlaceBuilding(entry.Node, b);
     }
 

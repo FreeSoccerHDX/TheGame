@@ -61,6 +61,8 @@ public sealed partial class GameAuthority
             }
             string waterProblem = PowerRules.WaterProblem(def, f, groundAt); // water wheel (stage 24)
             if (waterProblem != null) return waterProblem;
+            string foodProblem = FoodRules.PlacementProblem(def, f, groundAt, WaterLevel); // 0.12: fisher's hut at the water
+            if (foodProblem != null) return foodProblem;
             float lo = float.MaxValue, hi = float.MinValue;
             for (int gz = f.Z0; gz <= f.Z1; gz++)
             for (int gx = f.X0; gx <= f.X1; gx++)
@@ -106,6 +108,12 @@ public sealed partial class GameAuthority
     {
         var def = BuildingDatabase.Get(c.Def);
         if (def == null || c.Rotation < 0 || c.Rotation > 3) return;
+        string locked = BuildingLocked(TeamOf(netId), def); // 0.12: age and tech requirements (GameAuthority.Tech.cs)
+        if (locked != null)
+        {
+            BuildRejected(netId, locked);
+            return;
+        }
         var f = Footprint.Of(def, c.X, c.Z, c.Rotation);
         if (p.Swimming)
         {
@@ -194,8 +202,6 @@ public sealed partial class GameAuthority
             if (s != null && !string.IsNullOrEmpty(s.Item) && s.Count > 0) rest.Add(new ItemStack(s.Item, s.Count));
         }
         rest.AddRange(StationContents(building)); // crafting station: held ingredients and output (0.10)
-        if (ConveyorRules.IsBelt(building)) // items on a belt (stage 25)
-            foreach (var bi in building.Belt ?? new List<BeltItem>()) rest.Add(new ItemStack(bi.Item, 1));
         if (gained.Count > 0)
         {
             SyncInventory(netId, p);

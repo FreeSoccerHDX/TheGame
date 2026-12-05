@@ -32,7 +32,8 @@ public sealed class BuildingDef
     public float Height { get; set; } = 1f;
     /// <summary>
     /// Walk-over height in metres (0.10): above 0 the figure steps onto this low building and walks
-    /// across it (belts, inserters, sorters) instead of being blocked; 0 = it blocks like its Height.
+    /// across it instead of being blocked (no shipped building uses it since the belts were removed in
+    /// 0.12; mods may); 0 = it blocks like its Height.
     /// </summary>
     public float StepHeight { get; set; }
     public List<BuildCost> Cost { get; set; } = new();
@@ -80,6 +81,20 @@ public sealed class BuildingDef
     public List<BuildCost> TrainCost { get; set; }
     /// <summary>Village (0.11): seconds to train one unit.</summary>
     public float TrainSeconds { get; set; } = 12f;
+    /// <summary>Research (0.12): age id the team must have reached to place it; null = the first age (Tech.cs).</summary>
+    public string Age { get; set; }
+    /// <summary>Research (0.12): tech ids the team must have researched to place it; null = none.</summary>
+    public List<string> Requires { get; set; }
+    /// <summary>Jobs (0.12): workers this building employs when finished (0 = none; GameAuthority.Jobs.cs).</summary>
+    public int WorkerSlots { get; set; }
+    /// <summary>Jobs (0.12): items carriers bring into the building's storage (amount = the stock it wants); other stored items are outputs.</summary>
+    public List<BuildCost> Inputs { get; set; }
+    /// <summary>Jobs (0.12): per-item storage capacity this finished building adds to its team (town centre, storehouse).</summary>
+    public int StorageCap { get; set; }
+    /// <summary>Jobs (0.12): Nahrung points of storage capacity this finished building adds (food is stored as points).</summary>
+    public int FoodStorageCap { get; set; }
+    /// <summary>Jobs (0.12): job category of the workplace ("wood", "stone", "food"); null = "food".</summary>
+    public string JobCategory { get; set; }
 }
 
 /// <summary>All building types (loaded by GameData from data/buildings.json).</summary>
@@ -175,6 +190,7 @@ public static class BuildingDatabase
         }
         def.Cost = cost;
         if (string.IsNullOrWhiteSpace(def.Station)) def.Station = null;
+        if (string.IsNullOrWhiteSpace(def.Age)) def.Age = null; // 0.12: research gating (Tech.cs)
         if (string.IsNullOrWhiteSpace(def.Role)) def.Role = null;
         if (def.Role != null && def.Role != LevelRules.RolePlatform && def.Role != LevelRules.RoleConnector)
         {
@@ -208,10 +224,6 @@ public sealed class Building
     public int Level { get; set; }
     /// <summary>Machine state (stage 23), null for other buildings (created on first use).</summary>
     public MachineState Machine { get; set; }
-    /// <summary>Conveyor belt (stage 25): items on the belt cell, null otherwise. Inserter: the item it moved last.</summary>
-    public List<BeltItem> Belt { get; set; }
-    /// <summary>Inserter filter item id (stage 25), null = any item.</summary>
-    public string Filter { get; set; }
     /// <summary>Power satisfaction 0..1 of a consumer or generator (stage 24, set by the authority; 1 = fully powered/working, 0 until computed).</summary>
     public float Power { get; set; }
     /// <summary>Order queue and output of a crafting station (workbench, campfire; 0.10), null for other buildings (created on first use).</summary>
@@ -222,6 +234,8 @@ public sealed class Building
     public int Team { get; set; }
     /// <summary>Village (0.11): training queue of a town centre, null for other buildings (created on first use).</summary>
     public TrainingState Training { get; set; }
+    /// <summary>Food and forestry (0.12): field growth, mill work, fish/game stock, saplings; null for other buildings.</summary>
+    public FoodState Food { get; set; }
 
     /// <summary>Footprint of this building (needs its definition; unknown definition = 1×1).</summary>
     public Footprint GetFootprint(BuildingDef def = null)
@@ -242,12 +256,11 @@ public sealed class Building
         Power = Power,
         Storage = Storage?.Select(s => new SlotData { Slot = s.Slot, Item = s.Item, Count = s.Count }).ToList(),
         Machine = Machine?.Clone(),
-        Belt = Belt?.Select(i => i.Clone()).ToList(),
-        Filter = Filter,
         Crafting = Crafting?.Clone(),
         Construction = Construction,
         Team = Team,
         Training = Training?.Clone(),
+        Food = Food?.Clone(),
     };
 }
 
@@ -258,8 +271,12 @@ public sealed class Building
 public sealed class BuildingStore
 {
     public const string FileName = "buildings.json";
-    /// <summary>Building types removed from the game (0.10: the cellar entrance); old saves drop them on load.</summary>
-    public static readonly IReadOnlySet<string> RemovedDefs = new HashSet<string>(StringComparer.Ordinal) { "building.cellar" };
+    /// <summary>
+    /// Building types removed from the game (0.10: the cellar entrance; 0.12: conveyor belts, inserters
+    /// and sorters, by design); old saves drop them on load without a refund (items on belts are lost).
+    /// </summary>
+    public static readonly IReadOnlySet<string> RemovedDefs = new HashSet<string>(StringComparer.Ordinal)
+        { "building.cellar", "building.conveyor", "building.inserter", "building.sorter" };
 
     readonly Dictionary<long, Building> _byId = new();
     long _nextId = 1;

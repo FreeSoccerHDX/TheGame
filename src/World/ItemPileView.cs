@@ -33,28 +33,62 @@ public partial class ItemPileView : Node3D
 
     public override void _Ready()
     {
-        _piles.Added += Add;
+        _piles.Added += Added;
         _piles.Removed += Remove;
         _piles.Changed += Refresh;
-        foreach (var pile in _piles.All) Add(pile);
+        // The first _Process adds the piles near the camera.
     }
 
     public override void _ExitTree()
     {
-        _piles.Added -= Add;
+        _piles.Added -= Added;
         _piles.Removed -= Remove;
         _piles.Changed -= Refresh;
     }
 
+    // Many piles (thousands of gnomes far away, 0.12, docs/PERFORMANCE.md): only piles within the draw
+    // radius of the camera get nodes; the set is checked a few times a second and the ground height
+    // is computed once per pile position.
+    float _scan;
+    bool _haveCam;
+    Vector3 _cam;
+
     public override void _Process(double delta)
     {
         _time += (float)delta;
+        var cam = _view.Rig?.Camera;
+        _haveCam = cam != null && cam.IsInsideTree();
+        _cam = _haveCam ? cam.GlobalPosition : Vector3.Zero;
+        _scan -= (float)delta;
+        if (_scan <= 0f)
+        {
+            _scan = 0.25f;
+            foreach (var pile in _piles.All)
+            {
+                bool near = IsNear(pile);
+                if (near && !_nodes.ContainsKey(pile)) Add(pile);
+                else if (!near && _nodes.ContainsKey(pile)) Remove(pile);
+            }
+        }
         foreach (var (pile, node) in _nodes)
         {
             Place(pile, node);
             if (node.GetNodeOrNull<Sprite3D>("Icon") is { } icon)
                 icon.Position = new Vector3(0f, 0.95f + 0.08f * Mathf.Sin(_time * 2.4f + pile.Id), 0f);
         }
+    }
+
+    bool IsNear(ItemPile pile)
+    {
+        if (!_haveCam) return true;
+        double dx = pile.X - _view.OriginX - _cam.X, dz = pile.Z - _view.OriginZ - _cam.Z;
+        double r = UnitLod.DrawRadius + 10;
+        return dx * dx + dz * dz <= r * r;
+    }
+
+    void Added(ItemPile pile)
+    {
+        if (IsNear(pile)) Add(pile);
     }
 
     void Add(ItemPile pile)
@@ -95,6 +129,7 @@ public partial class ItemPileView : Node3D
 
     void Remove(ItemPile pile)
     {
+        _ground.Remove(pile);
         if (!_nodes.Remove(pile, out var node)) return;
         node.QueueFree();
     }
@@ -114,9 +149,13 @@ public partial class ItemPileView : Node3D
         Place(pile, node);
     }
 
+    readonly Dictionary<ItemPile, (double X, double Z, float Ground)> _ground = new();
+
     void Place(ItemPile pile, Node3D node)
     {
-        float ground = Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, pile.X, pile.Z), 0f);
+        if (!_ground.TryGetValue(pile, out var g) || g.X != pile.X || g.Z != pile.Z)
+            _ground[pile] = g = (pile.X, pile.Z, Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, pile.X, pile.Z), 0f));
+        float ground = g.Ground;
         node.Position = new Vector3((float)(pile.X - _view.OriginX), ground, (float)(pile.Z - _view.OriginZ));
     }
 

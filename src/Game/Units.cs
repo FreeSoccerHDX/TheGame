@@ -23,6 +23,10 @@ public enum UnitOrder : byte
     Build = 3,
     /// <summary>Carry the content of an item pile to the nearest drop-off.</summary>
     Haul = 4,
+    /// <summary>Employed at a workplace building (0.12 job board, GameAuthority.Jobs.cs): Target = the building.</summary>
+    Work = 5,
+    /// <summary>Carry items between buildings and stores (0.12): Source → Target, Want = the item (0 = the stockpile at a drop-off).</summary>
+    Carry = 6,
 }
 
 /// <summary>What the unit is doing right now (drives the animation).</summary>
@@ -32,6 +36,8 @@ public enum UnitActivity : byte
     Walk = 1,
     /// <summary>Swinging the tool (chopping, mining, hammering).</summary>
     Work = 2,
+    /// <summary>Sitting and resting (0.12: the store is full, the worker waits before it checks again).</summary>
+    Rest = 3,
 }
 
 /// <summary>Position and motion of one unit, sent several times a second (UnitMovesEvent).</summary>
@@ -47,27 +53,56 @@ public sealed class Unit
     public double X { get; set; }
     public double Z { get; set; }
     /// <summary>Rotation around the vertical axis; 0 faces -Z.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] // 0.12: smaller snapshots
     public float Facing { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] // 0.12: smaller snapshots
     public float VX { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] // 0.12: smaller snapshots
     public float VZ { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] // 0.12: smaller snapshots
     public UnitOrder Order { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] // 0.12: smaller snapshots
     public UnitActivity Activity { get; set; }
     /// <summary>Carried item id (null = empty hands) and amount (at most UnitRules.CarryCapacity).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] // 0.12: smaller snapshots
     public string Carry { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] // 0.12: smaller snapshots
     public int CarryCount { get; set; }
     /// <summary>Gather: the node worked on (or walked to).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] // 0.12: smaller snapshots
     public ResourceId? Node { get; set; }
     /// <summary>Gather: kind of node to look for when the current one is used up.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] // 0.12: smaller snapshots
     public ResourceKind GatherKind { get; set; }
     /// <summary>Build: construction site id; Haul: pile id.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] // 0.12: smaller snapshots
     public long Target { get; set; }
     /// <summary>Move: destination; Gather: where the work area is (the last node).</summary>
     public double GoalX { get; set; }
     public double GoalZ { get; set; }
     /// <summary>On the way to a drop-off with the load.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] // 0.12: smaller snapshots
     public bool Delivering { get; set; }
     /// <summary>Gather/Haul: no drop-off found (waits with its load); shown in the panel.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] // 0.12: smaller snapshots
     public bool NoDropOff { get; set; }
+    /// <summary>0.12: the job board gave this job (false = a player's order, pinned until it ends).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] // 0.12: smaller snapshots
+    public bool Auto { get; set; }
+    /// <summary>0.12: resting because the store is full (checks again after a random 3–8 minutes).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] // 0.12: smaller snapshots
+    public bool Resting { get; set; }
+    /// <summary>0.12 gather point: the worker gathers within JobRules.GatherRadius of it (the first ordered node).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] // 0.12: smaller snapshots
+    public double AnchorX { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] // 0.12: smaller snapshots
+    public double AnchorZ { get; set; }
+    /// <summary>0.12 Carry: building the items come from (0 = the team's stockpile at a drop-off).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] // 0.12: smaller snapshots
+    public long Source { get; set; }
+    /// <summary>0.12 Carry: the item to carry.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] // 0.12: smaller snapshots
+    public string Want { get; set; }
 
     public Unit Clone() => (Unit)MemberwiseClone();
 
@@ -92,6 +127,12 @@ public sealed class Unit
         GoalZ = o.GoalZ;
         Delivering = o.Delivering;
         NoDropOff = o.NoDropOff;
+        Auto = o.Auto;
+        Resting = o.Resting;
+        AnchorX = o.AnchorX;
+        AnchorZ = o.AnchorZ;
+        Source = o.Source;
+        Want = o.Want;
     }
 
     /// <summary>Tool shown in the hand for the current order: "axe", "pickaxe", "hammer", "basket" or null.</summary>
@@ -128,12 +169,15 @@ public static class UnitRules
         UnitOrder.Gather => u.Delivering ? "basket" : u.GatherKind == ResourceKind.Rock ? "pickaxe" : "axe",
         UnitOrder.Build => "hammer",
         UnitOrder.Haul => "basket",
+        UnitOrder.Carry => "basket",
         _ => null,
     };
 
     /// <summary>German job name for the panel ("Holz fällen", "Bauen", …).</summary>
-    public static string JobText(Unit u) => u.Order switch
+    public static string JobText(Unit u) => u.Resting ? JobRules.TextResting : u.Order switch
     {
+        UnitOrder.Work => JobRules.TextWorking,
+        UnitOrder.Carry => JobRules.TextCarrying,
         UnitOrder.Move => "Unterwegs",
         UnitOrder.Gather when u.NoDropOff => "Kein Lager erreichbar",
         UnitOrder.Gather when u.Delivering => "Bringt Ladung zum Lager",
@@ -174,6 +218,8 @@ public sealed class UnitStore
 
     public IReadOnlyCollection<Unit> All => _byId.Values;
     public int Count => _byId.Count;
+    /// <summary>Changes whenever a unit is added or removed (0.12: the authority caches its unit list).</summary>
+    public int Version { get; private set; }
     public long NextId => _nextId;
     /// <summary>Problem of the last Load or Save (null = fine).</summary>
     public string LastError { get; private set; }
@@ -185,6 +231,7 @@ public sealed class UnitStore
     {
         unit.Id = _nextId++;
         _byId[unit.Id] = unit;
+        Version++;
         Added?.Invoke(unit);
         return unit;
     }
@@ -202,6 +249,7 @@ public sealed class UnitStore
         }
         var copy = unit.Clone();
         _byId[copy.Id] = copy;
+        Version++;
         Added?.Invoke(copy);
         return copy;
     }
@@ -230,6 +278,7 @@ public sealed class UnitStore
     public bool Remove(long id)
     {
         if (!_byId.Remove(id, out var u)) return false;
+        Version++;
         Removed?.Invoke(u);
         return true;
     }
@@ -255,6 +304,7 @@ public sealed class UnitStore
         _byId.Clear();
         _nextId = 1;
         LastError = null;
+        Version++;
         if (string.IsNullOrEmpty(entitiesFolder)) return;
         string path = Path.Combine(entitiesFolder, FileName);
         if (!File.Exists(path)) return;
@@ -270,7 +320,7 @@ public sealed class UnitStore
             foreach (var u in file.Units ?? new List<Unit>())
             {
                 if (u == null || u.Id <= 0 || _byId.ContainsKey(u.Id) || !double.IsFinite(u.X) || !double.IsFinite(u.Z)) continue;
-                u.CarryCount = Math.Clamp(u.CarryCount, 0, UnitRules.CarryCapacity);
+                u.CarryCount = Math.Clamp(u.CarryCount, 0, UnitRules.CarryCapacity * 4); // research bonus may raise the carry limit
                 if (u.CarryCount == 0) u.Carry = null;
                 u.Activity = UnitActivity.Idle;
                 u.VX = u.VZ = 0f;

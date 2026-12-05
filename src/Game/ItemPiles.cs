@@ -61,7 +61,35 @@ public sealed class PileStore
     /// <summary>Last load/save problem, or null.</summary>
     public string LastError { get; private set; }
 
-    public ItemPile Get(long id) => _piles.Find(p => p.Id == id);
+    public ItemPile Get(long id) => _byId.TryGetValue(id, out var p) ? p : null;
+
+    // 0.12: index by id and a grid of JoinRadius cells (thousands of piles with many workers).
+    readonly Dictionary<long, ItemPile> _byId = new();
+    readonly Dictionary<(long, long), List<ItemPile>> _grid = new();
+
+    static (long, long) CellOf(double x, double z) => ((long)Math.Floor(x / JoinRadius), (long)Math.Floor(z / JoinRadius));
+
+    void Index(ItemPile p)
+    {
+        _byId[p.Id] = p;
+        var key = CellOf(p.X, p.Z);
+        if (!_grid.TryGetValue(key, out var list)) _grid[key] = list = new List<ItemPile>(2);
+        list.Add(p);
+    }
+
+    void Unindex(ItemPile p)
+    {
+        if (_byId.TryGetValue(p.Id, out var known) && known == p) _byId.Remove(p.Id);
+        var key = CellOf(p.X, p.Z);
+        if (_grid.TryGetValue(key, out var list) && list.Remove(p) && list.Count == 0) _grid.Remove(key);
+    }
+
+    void Reindex()
+    {
+        _byId.Clear();
+        _grid.Clear();
+        foreach (var p in _piles) Index(p);
+    }
 
     /// <summary>
     /// Puts items on the ground. Joins an existing pile within 1.0 m instead of creating a new one
@@ -91,6 +119,7 @@ public sealed class PileStore
         if (created)
         {
             _piles.Add(pile);
+            Index(pile);
             _snapshot = null;
             RaiseAdded(pile);
         }
@@ -108,7 +137,7 @@ public sealed class PileStore
     public List<ItemStack> TakeInto(ItemPile pile, Inventory inventory)
     {
         var moved = new List<ItemStack>();
-        if (pile == null || inventory == null || !_piles.Contains(pile)) return moved;
+        if (pile == null || inventory == null || !_byId.TryGetValue(pile.Id, out var known) || known != pile) return moved;
 
         pile.Items ??= new List<SlotData>();
         int before = pile.Items.Count;
@@ -129,6 +158,7 @@ public sealed class PileStore
         if (pile.Items.Count == 0)
         {
             _piles.Remove(pile);
+            Unindex(pile);
             _snapshot = null;
             RaiseRemoved(pile);
         }
@@ -166,8 +196,10 @@ public sealed class PileStore
         var existing = Get(pile.Id);
         if (existing != null)
         {
+            Unindex(existing);
             existing.X = clean.X;
             existing.Z = clean.Z;
+            Index(existing);
             existing.Items ??= new List<SlotData>();
             existing.Items.Clear();
             existing.Items.AddRange(clean.Items);
@@ -175,6 +207,7 @@ public sealed class PileStore
             return existing;
         }
         _piles.Add(clean);
+        Index(clean);
         _snapshot = null;
         RaiseAdded(clean);
         return clean;
@@ -186,6 +219,7 @@ public sealed class PileStore
         var pile = Get(id);
         if (pile == null) return false;
         _piles.Remove(pile);
+        Unindex(pile);
         _snapshot = null;
         RaiseRemoved(pile);
         return true;
@@ -232,6 +266,8 @@ public sealed class PileStore
     {
         _snapshot = null; // every exit path below leaves _piles in its final state
         _piles.Clear();
+        _byId.Clear();
+        _grid.Clear();
         _nextId = 1;
         _fileUnreadable = false;
         LastError = null;
@@ -269,10 +305,12 @@ public sealed class PileStore
             }
             _nextId = Math.Max(Math.Max(file.NextId, maxId + 1), 1);
             foreach (var p in needId) p.Id = _nextId++;
+            Reindex();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException)
         {
             _piles.Clear();
+            Reindex();
             _nextId = 1;
             _fileUnreadable = true;
             LastError = $"{FileName}: unreadable, skipped ({e.Message})";
@@ -322,12 +360,19 @@ public sealed class PileStore
     {
         ItemPile best = null;
         double bestD2 = radius * radius;
-        foreach (var p in _piles)
+        var (cx, cz) = CellOf(x, z);
+        long reach = (long)Math.Ceiling(radius / JoinRadius);
+        for (long gz = cz - reach; gz <= cz + reach; gz++)
+        for (long gx = cx - reach; gx <= cx + reach; gx++)
         {
-            double d2 = (p.X - x) * (p.X - x) + (p.Z - z) * (p.Z - z);
-            if (d2 > bestD2 || (best != null && d2 == bestD2 && p.Id > best.Id)) continue;
-            best = p;
-            bestD2 = d2;
+            if (!_grid.TryGetValue((gx, gz), out var list)) continue;
+            foreach (var p in list)
+            {
+                double d2 = (p.X - x) * (p.X - x) + (p.Z - z) * (p.Z - z);
+                if (d2 > bestD2 || (best != null && d2 == bestD2 && p.Id > best.Id)) continue;
+                best = p;
+                bestD2 = d2;
+            }
         }
         return best;
     }

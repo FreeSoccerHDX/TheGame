@@ -14,7 +14,7 @@ public partial class Main
 {
     /// <summary>
     /// Single-player tour step (--shots), runs after TourPower: finds a slope, places a furnace (stone
-    /// plinth), a workbench (wooden posts), a belt (small base) and a platform on +1 through the build
+    /// plinth), a workbench (wooden posts), a campfire (small base) and a platform on +1 through the build
     /// menu and checks that every floor lies on the highest ground point of the footprint, the
     /// foundation (or the platform's posts) reaches below the lowest one and the build preview shows
     /// a foundation too. Screenshot "foundation". Prints "[auto] foundation: … ok=…".
@@ -26,7 +26,7 @@ public partial class Main
         var menu = _hud.Build;
         var view = _world?.Buildings;
         var store = _session?.Buildings;
-        string[] ids = { "building.furnace", "building.workbench", "building.conveyor", "building.platform" };
+        string[] ids = { "building.furnace", "building.workbench", "building.campfire", "building.platform" };
         var defs = ids.Select(BuildingDatabase.Get).ToList();
         if (p == null || inv == null || view == null || store == null || defs.Any(d => d == null))
         {

@@ -36,6 +36,8 @@ public static class InputSetup
         new("toggle_crafting", "Herstellen", GroupActions, new[] { "key:C" }),
         new("toggle_build", "Bauen", GroupActions, new[] { "key:B" }),
         new("build_rotate", "Gebäude drehen", GroupActions, new[] { "key:R" }),
+        // 0.12: research window (ResearchWindow; also the "Forschung" button of the town centre).
+        new("toggle_research", "Forschung", GroupActions, new[] { "key:T" }),
         // 0.11: selects the next idle worker (also the HUD button "Untätige Arbeiter").
         new("select_idle_workers", "Untätige Arbeiter", GroupActions, new[] { "key:Period" }),
         // Turning and tilting the camera are unbound by default (Q/E and R/F stay free); they can be bound in the options.
@@ -43,6 +45,8 @@ public static class InputSetup
         new("cam_rot_right", "Kamera rechts drehen", GroupCamera, Array.Empty<string>()),
         new("cam_tilt_up", "Kamera steiler", GroupCamera, Array.Empty<string>()),
         new("cam_tilt_down", "Kamera flacher", GroupCamera, Array.Empty<string>()),
+        // 0.12: back to the hero after the camera showed an idle worker (any hero movement does that too).
+        new("cam_to_hero", "Kamera zum Helden", GroupCamera, new[] { "key:H" }),
         // Held: the player list with pings (only in multiplayer, see Hud).
         new("show_players", "Spielerliste (halten)", GroupMultiplayer, new[] { "key:Tab" }),
         // Debug window with world, performance and network values (Hud.Debug).

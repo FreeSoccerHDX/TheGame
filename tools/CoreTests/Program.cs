@@ -46,12 +46,15 @@ public static class Program
         WorldTimeTests.Register(Add);
         LevelTests.Register(Add);
         MachineTests.Register(Add);
-        ConveyorTests.Register(Add);
         PowerTests.Register(Add);
         FoundationTests.Register(Add);
         NavigationTests.Register(Add);
         UnitTests.Register(Add); // 0.11: worker units
+        UnitSimTests.Register(Add); // 0.12: many units
         VillageTests.Register(Add); // 0.11
+        TechTests.Register(Add); // 0.12: research and ages
+        JobTests.Register(Add); // 0.12: job board
+        FoodTests.Register(Add); // 0.12: food chain and forestry
 
         int passed = 0, failed = 0;
         foreach (var (name, body) in Tests)

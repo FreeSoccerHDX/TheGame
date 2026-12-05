@@ -146,7 +146,7 @@ public static class UnitTests
             Assert.True(NetCodec.TryDecode(NetCodec.Encode(new EventMsg(e)), out var m, out string err2), $"event decodes: {err2}");
             mirror.Deliver(((EventMsg)m).Event);
         }
-        Assert.True(w.Sink.Events.OfType<UnitMovesEvent>().Any(), "positions were sent");
+        Assert.True(w.Sink.Events.OfType<UnitPosesEvent>().Any(), "positions were sent");
         foreach (var u in w.A.Units.All)
         {
             var mu = mirror.Units.Get(u.Id);

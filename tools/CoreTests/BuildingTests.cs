@@ -27,6 +27,7 @@ public static class BuildingTests
         add("building authority: overlap with buildings, present nodes and players; depleted nodes are fine", PlaceOverlaps);
         add("building authority: remove refunds the cost, storage and overflow drop as a pile", RemoveRefunds);
         add("building authority: snapshot and client mirror hold the buildings", SnapshotAndMirror);
+        add("buildings: old saves with conveyors load (belts, inserters, sorters dropped, rest kept)", OldConveyorSave); // 0.12
     }
 
     // ---------------------------------------------------------------- fixtures
@@ -397,4 +398,40 @@ public static class BuildingTests
     }
 
     static T RoundTrip<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value, NetCodec.Options), NetCodec.Options);
+
+    /// <summary>0.12: conveyors were removed by design; an old save drops them (no refund) and keeps the rest.</summary>
+    static void OldConveyorSave()
+    {
+        BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));
+        foreach (var id in new[] { "building.conveyor", "building.inserter", "building.sorter" })
+            Assert.True(BuildingDatabase.Get(id) == null && BuildingStore.RemovedDefs.Contains(id), id + " removed");
+        string folder = Program.NewTempFolder("buildings_conveyors");
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, BuildingStore.FileName), """
+                {"version": 1, "nextId": 6, "buildings": [
+                  {"id": 1, "def": "building.chest", "x": 10, "z": 10, "rotation": 1, "storage": [{"slot": 0, "item": "item.stone", "count": 3}]},
+                  {"id": 2, "def": "building.inserter", "x": 11, "z": 10, "rotation": 1, "filter": "item.stone", "belt": [{"item": "item.wood", "progress": 0}]},
+                  {"id": 3, "def": "building.conveyor", "x": 12, "z": 10, "rotation": 1, "belt": [{"item": "item.stone", "progress": 0.5}]},
+                  {"id": 4, "def": "building.sorter", "x": 13, "z": 10, "rotation": 1, "filter": "item.wood", "belt": []},
+                  {"id": 5, "def": "building.chest", "x": 14, "z": 10, "rotation": 1}]}
+                """);
+            var store = new BuildingStore();
+            store.Load(folder);
+            Assert.True(store.LastError == null, "loads: " + store.LastError);
+            Assert.True(store.Get(2) == null && store.Get(3) == null && store.Get(4) == null, "belt, inserter and sorter dropped");
+            Assert.Equal(2, store.All.Count(), "two chests left");
+            Assert.True(store.Get(1)?.Storage?.Sum(s => s.Count) == 3 && store.Get(5) != null, "chests and their contents kept");
+            var added = new Building { Def = Chest, X = 20, Z = 20 };
+            store.Add(added);
+            Assert.True(added.Id >= 6, $"new ids continue after the old NextId ({added.Id})");
+            store.Save(folder);
+            string text = File.ReadAllText(Path.Combine(folder, BuildingStore.FileName));
+            Assert.False(text.Contains("conveyor") || text.Contains("inserter") || text.Contains("\"belt\"") || text.Contains("\"filter\""), "saved again without conveyor data");
+        }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        }
+    }
 }

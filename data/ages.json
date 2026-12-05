@@ -1,0 +1,59 @@
+// Ages (0.12, roadmap stage 37). Format: {"ages": [...]}; JSON with comments and trailing commas,
+// property names in camelCase. The file order is the age order; every team starts in the first age.
+// Fields per age:
+//   id           stable id "age.…", never rename (saves refer to it)
+//   name         German display name ("Dorf"); description  German text for the research window
+//   cost         [{"item", "amount"}] taken from the village stockpile when the advance starts
+//                ("village.food" = Nahrung); refunded when it is cancelled
+//   seconds      how long the advance takes (research.speed makes it faster)
+//   requires     tech ids that must be researched first
+//   buildings    building ids the team must own (finished) first
+//   building     where the advance runs (default: "building.town_center")
+//   effects      [{"modifier", "value"}] granted while the team is in this age or later (see techs.json)
+// Buildings name their age in buildings.json ("age"); buildings without it belong to the first age.
+{
+  "ages": [
+    {
+      "id": "age.settlement",
+      "name": "Siedlung",
+      "description": "Ein paar Hütten um das Dorfzentrum: Holz, Stein und Nahrung sammeln, Häuser und Lager bauen.",
+    },
+    {
+      "id": "age.village",
+      "name": "Dorf",
+      "description": "Aus der Siedlung wird ein Dorf: Werkbank, Lagerfeuer, Ebenen und die Schule für weitere Forschung.",
+      "cost": [
+        { "item": "village.food", "amount": 150 },
+        { "item": "item.wood", "amount": 60 },
+      ],
+      "seconds": 25,
+      "requires": [ "tech.baskets" ],
+    },
+    {
+      "id": "age.craft",
+      "name": "Handwerk",
+      "description": "Handwerker ziehen ins Dorf: Ofen und Säge verarbeiten Rohstoffe selbstständig.",
+      "cost": [
+        { "item": "village.food", "amount": 300 },
+        { "item": "item.wood", "amount": 200 },
+        { "item": "item.stone", "amount": 100 },
+      ],
+      "seconds": 60,
+      "requires": [ "tech.carpentry" ],
+      "buildings": [ "building.workbench", "building.school" ],
+    },
+    {
+      "id": "age.industry",
+      "name": "Industrie",
+      "description": "Wasserräder und Generatoren liefern Strom für Maschinen und Lampen.",
+      "cost": [
+        { "item": "village.food", "amount": 500 },
+        { "item": "item.planks", "amount": 300 },
+        { "item": "item.stone", "amount": 200 },
+      ],
+      "seconds": 90,
+      "requires": [ "tech.metallurgy" ],
+      "buildings": [ "building.furnace" ],
+    },
+  ],
+}

@@ -181,5 +181,42 @@
       "stackSize": 50,
       "icon": "stone_brick.png"
     },
+    // 0.12 food chain (stage 32): grain is milled to bread; food items become Nahrung in the stockpile.
+    {
+      "id": "item.grain",
+      "name": "Getreide",
+      "description": "Reife Ähren vom Feld. In der Mühle wird daraus Mehl und schließlich Brot.",
+      "category": "resource",
+      "stackSize": 50,
+      "icon": "grain.png"
+    },
+    {
+      "id": "item.bread",
+      "name": "Brot",
+      "description": "Frisch gebackenes Brot aus der Mühle, ein nahrhaftes Grundnahrungsmittel des Dorfes.",
+      "category": "food",
+      "stackSize": 30,
+      "icon": "bread.png",
+      "food": 30
+    },
+    {
+      "id": "item.fish",
+      "name": "Fisch",
+      "description": "Ein frisch gefangener Fisch aus dem See oder Fluss.",
+      "category": "food",
+      "stackSize": 30,
+      "icon": "fish.png",
+      "food": 15,
+      "water": 2
+    },
+    {
+      "id": "item.venison",
+      "name": "Jagdfleisch",
+      "description": "Fleisch von erlegtem Wild aus der Jagdhütte, sehr nahrhaft.",
+      "category": "food",
+      "stackSize": 20,
+      "icon": "venison.png",
+      "food": 25
+    },
   ],
 }

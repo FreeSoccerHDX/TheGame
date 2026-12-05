@@ -18,7 +18,7 @@ public static class StationTests
         add("station: recipes.json station recipes load (station set, not by hand, speed 1), roasted food items exist", StationRecipesFile);
         add("station: orders at the station: ingredients move in, work goes on while away, output taken", CraftAtStation);
         add("station: cancel returns held ingredients, orders merge and are limited, full output waits", StationCancelFullAndOrders);
-        add("station: station state in snapshot, net round trip, save file, inserter output, tear-down pile", StationStateTravels);
+        add("station: station state in snapshot, net round trip, save file, ExtractFrom output, tear-down pile", StationStateTravels);
         add("station: storage transfer into the chest (stacking, ToSlot, Count) and back", StorageBothWays);
         add("station: storage partial fit, full chest, full inventory", StoragePartial);
         add("station: storage refused out of range, not a storage building, unknown building, empty slot", StorageRefusals);
@@ -313,7 +313,7 @@ public static class StationTests
             if (Directory.Exists(folder)) Directory.Delete(folder, true);
         }
 
-        // Inserters take from the output.
+        // ExtractFrom (carriers, machines) takes from the output.
         var taken = w.Authority.ExtractFrom(bench, null, 3);
         Assert.True(taken.Item == Planks && taken.Count == 3 && StationCraftRules.OutputCount(bench.Crafting, Planks) == 1, "ExtractFrom the output");
 

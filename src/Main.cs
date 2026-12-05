@@ -26,7 +26,11 @@ namespace ModularSandbox;
 ///   the world by name or creates it; stops and saves on Ctrl+C, when the stop file appears or after the time.</item>
 /// <item>--join=HOST[:PORT] [--name=NAME] [--player-id=ID]: joins a server at start (testing).</item>
 /// <item>--host=PORT [--bind=ADDR] [--world=NAME] [--seed=TEXT]: loads or creates a world and opens it (testing).</item>
-/// <item>--mp-test=ROLE [--mp-time=SECONDS]: scripted multiplayer behaviour with [mp] log lines (tools/mp_test.ps1).</item>
+/// <item>--bench-units=N [--bench-seconds=S] [--bench-render]: unit benchmark, prints a "[bench]" line and quits (Tour/Bench.cs, docs/PERFORMANCE.md).</item>
+/// <item>--mp-test=ROLE [--mp-time=SECONDS] [--mp-only=KEYS]: scripted multiplayer behaviour with [mp] log lines (tools/mp_test.ps1);
+///   --mp-only runs only the listed feature steps (e.g. jobs,food) and leaves early.</item>
+/// <item>--shots=DIR [--tour-only=KEYS]: automated tour with screenshots; --tour-only loads the world and runs only the
+///   listed tour steps (e.g. village,jobs; list prerequisite steps too), see <see cref="TourSteps"/>.</item>
 /// </list>
 /// </remarks>
 public partial class Main : Node
@@ -83,6 +87,11 @@ public partial class Main : Node
     public override void _Ready()
     {
         _args = new CmdArgs(OS.GetCmdlineUserArgs());
+        if (_args.Has("bench-units") && !_args.Has("bench-render"))
+        {
+            RunBenchHeadless(); // 0.12: unit benchmark (Tour/Bench.cs)
+            return;
+        }
         if (_args.Has("server"))
         {
             RunDedicatedServer();
@@ -104,6 +113,7 @@ public partial class Main : Node
         if (_args.Has("shots")) _ = RunAutomation(_args.Get("shots"));
         else if (_args.Has("join")) _ = AutoJoin(_args.Get("join"));
         else if (_args.Has("host")) _ = AutoHost();
+        else if (_args.Has("bench-units")) _ = RunBenchRender(); // 0.12 (Tour/Bench.cs)
     }
 
     // ---------------------------------------------------------------- setup
@@ -464,12 +474,13 @@ public partial class Main : Node
     /// </summary>
     static GameAuthority CreateLocalAuthority(WorldGenerator gen, WorldSession session, PlayerState player)
     {
-        var authority = new GameAuthority(session.Changes, session.Piles, new ResourceFieldLookup(new ResourceField(gen, session.Changes)));
+        var authority = new GameAuthority(session.Changes, session.Piles, new ResourceFieldLookup(new ResourceField(gen, session.Changes) { CacheLimit = ResourceField.AuthorityCacheLimit }));
         var local = new LocalActions(authority, NetConst.HostNetId);
         authority.Sink = new LocalSink(local);
         authority.GroundAt = (x, z) => gen.Height(x, z);
         authority.Buildings = session.Buildings;
         authority.Units = session.Units; // 0.11
+        authority.HostSharesUnits = true; // 0.12: the host's view reads the authority's units directly
         authority.AllowDebugCommands = OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--mp-test") || a.StartsWith("--shots") || a == "--debug-commands");
         authority.AddPlayer(NetConst.HostNetId, session.Inventory, player.PlayerX ?? player.FocusX, player.PlayerZ ?? player.FocusZ,
             session.Vitals, session.Crafting);
@@ -769,7 +780,7 @@ public partial class Main : Node
             SaveSystem.LoadBuildings(save, _session.Buildings);
             LoadUnits(save, _session); // 0.11 (TourWorkers.cs)
             WorldExtras.Load(save, _session, gen); // stage 5: entities + statistics
-            _authority = new GameAuthority(changes, piles, new ResourceFieldLookup(new ResourceField(gen, changes)))
+            _authority = new GameAuthority(changes, piles, new ResourceFieldLookup(new ResourceField(gen, changes) { CacheLimit = ResourceField.AuthorityCacheLimit }))
             {
                 GroundAt = (x, z) => gen.Height(x, z),
                 Buildings = _session.Buildings,
@@ -1186,6 +1197,9 @@ public partial class Main : Node
             MpWatchStations(); // crafting station orders and output (TourStations.cs)
             MpWatchUnits(); // 0.11: worker units (TourWorkers.cs)
             MpWatchVillage(); // 0.11: stockpile and construction sites (TourVillage.cs)
+            MpWatchTech(); // 0.12: research state (TourTech.cs)
+            MpWatchJobs(); // 0.12: job priorities (TourJobs.cs)
+            MpWatchFood(); // 0.12: fields (TourFood.cs)
             ulong joined = Time.GetTicksMsec();
             double Left() => limit - (Time.GetTicksMsec() - joined) / 1000.0;
             _ = SampleLoop(dir);
@@ -1201,25 +1215,42 @@ public partial class Main : Node
                 await WalkBy(-3 * sign, -9 * sign, 7);
                 if (InGame) GD.Print(Inv($"[mp] walked to x={p.WorldX:0.00} z={p.WorldZ:0.00}"));
                 if (role == "b" && InGame) await TeleportTest();
-                if (role == "b" && InGame) await MpJump(); // 0.10 (TourJump.cs)
+                if (role == "b" && InGame && MpRuns("jump")) await MpJump(); // 0.10 (TourJump.cs)
                 if (role == "a" && InGame)
                 {
                     await MpGather();
                     await MpDrop();
                 }
                 if (role == "b" && InGame) await MpPickup(Left() - 8);
-                if ((role is "a" or "walk") && InGame) await MpCrafting();
-                if ((role is "a" or "walk") && InGame) await MpVitals();
-                if ((role is "a" or "walk") && InGame) await MpBuilding();
-                if ((role is "a" or "walk") && InGame) await MpStations();
-                if ((role is "a" or "walk") && InGame) await MpLevels();
-                if ((role is "a" or "walk") && InGame) await MpMachines();
-                if ((role is "a" or "walk") && InGame) await MpPower(); // stage 24
-                if (role == "a" && InGame) await MpConveyors();
-                if ((role is "a" or "walk") && InGame) await MpWorkers(); // 0.11 (TourWorkers.cs)
-                if ((role is "a" or "walk") && InGame) await MpVillage(); // 0.11 (TourVillage.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("crafting")) await MpCrafting();
+                if ((role is "a" or "walk") && InGame && MpRuns("vitals")) await MpVitals();
+                if ((role is "a" or "walk") && InGame && MpRuns("building")) await MpBuilding();
+                if ((role is "a" or "walk") && InGame && MpRuns("stations")) await MpStations();
+                if ((role is "a" or "walk") && InGame && MpRuns("levels")) await MpLevels();
+                if ((role is "a" or "walk") && InGame && MpRuns("machines")) await MpMachines();
+                if ((role is "a" or "walk") && InGame && MpRuns("power")) await MpPower(); // stage 24
+                if ((role is "a" or "walk") && InGame && MpRuns("workers")) await MpWorkers(); // 0.11 (TourWorkers.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("village")) await MpVillage(); // 0.11 (TourVillage.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("research")) await MpTech(); // 0.12 (TourTech.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("jobs")) await MpJobs(); // 0.12 job board (TourJobs.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("food")) await MpFood(); // 0.12 (TourFood.cs)
             }
-            while (InGame && Left() > 1.5) await Wait(0.25);
+            // --mp-only: leave once the steps are done (Anna stays long enough for Ben's rejoin checks,
+            // the host until its guest has left).
+            bool focused = KeyList(_args.Get("mp-only")).Count > 0;
+            bool otherSeen = false;
+            while (InGame && Left() > 1.5)
+            {
+                if (focused)
+                {
+                    double up = (Time.GetTicksMsec() - joined) / 1000.0;
+                    otherSeen |= dir.Players.Count >= 2;
+                    if (role == "a" && up > 150) break;
+                    if (role == "walk" && up > 30) break;
+                    if (role == "host" && otherSeen && dir.Players.Count < 2 && up > 30) break;
+                }
+                await Wait(0.25);
+            }
             if (InGame) FinalReport(dir);
             else GD.Print("[mp] connection lost before the end of the test");
             await Wait(0.3);
@@ -1407,6 +1438,27 @@ public partial class Main : Node
 
     // ---------------------------------------------------------------- automated test tour
 
+    /// <summary>
+    /// Feature steps of the tour in their order, with the keys of --tour-only. New features add their step here.
+    /// Later steps may rely on earlier ones (e.g. jobs on village); a focused run lists those keys too.
+    /// </summary>
+    List<(string Key, Func<string, Task> Step)> TourSteps() => new()
+    {
+        ("crafting", TourCrafting), ("vitals", TourVitals), ("building", TourBuilding), ("stations", TourStations),
+        ("mods", TourMods), ("daynight", TourDayNight), ("levels", TourLevels), ("machines", TourMachines),
+        ("power", TourPower), ("foundation", TourFoundation), ("jump", TourJump), ("uiscale", TourUiScale),
+        ("path", TourPath), ("workers", TourWorkers), ("village", TourVillage), ("ux", TourUx), ("tech", TourTech),
+        ("jobs", TourJobs), ("food", TourFood), ("manygnomes", TourManyGnomes),
+    };
+
+    HashSet<string> _tourOnly;
+    HashSet<string> TourOnly() => _tourOnly ??= KeyList(_args.Get("tour-only"));
+    HashSet<string> _mpOnly;
+    /// <summary>True when the multiplayer test runs this feature step (--mp-only empty = all).</summary>
+    bool MpRuns(string key) => (_mpOnly ??= KeyList(_args.Get("mp-only"))).Count == 0 || _mpOnly.Contains(key);
+    static HashSet<string> KeyList(string text) =>
+        new((text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(k => k.ToLowerInvariant()));
+
     async Task RunAutomation(string dir)
     {
         try
@@ -1434,6 +1486,15 @@ public partial class Main : Node
             var rig = _world.Rig;
             GD.Print($"[auto] player at ({p.WorldX:0.0}, {p.WorldZ:0.0}), feet {p.Elevation:0.00}, surface {p.GroundAt(p.WorldX, p.WorldZ):0.00}, swimming {p.Swimming}");
             await Shot(dir, "04_spiel");
+            if (TourOnly().Count > 0)
+            {
+                // Focused run (--tour-only): only the steps a change touched; the full tour runs before a release.
+                foreach (var (key, step) in TourSteps())
+                    if (TourOnly().Contains(key)) { GD.Print($"[auto] step {key}"); await step(dir); }
+                GD.Print("[auto] done");
+                GetTree().Quit();
+                return;
+            }
 
             // Close-up, the figure turned towards the camera (it keeps its facing while idle).
             p.Facing = Mathf.Wrap(rig.Yaw + Mathf.Pi, -Mathf.Pi, Mathf.Pi);
@@ -1512,22 +1573,7 @@ public partial class Main : Node
             await SwimTest(dir);
             var gathered = await GatherTest(dir);
             await DebugWindowTest(dir);
-            await TourCrafting(dir);
-            await TourVitals(dir);
-            await TourBuilding(dir);
-            await TourStations(dir);
-            await TourMods(dir);
-            await TourDayNight(dir);
-            await TourLevels(dir);
-            await TourMachines(dir);
-            await TourConveyors(dir);
-            await TourPower(dir); // stage 24
-            await TourFoundation(dir); // 0.10: foundations on slopes
-            await TourJump(dir); // 0.10
-            await TourUiScale(dir); // 0.10
-            await TourPath(dir); // 0.11: pathfinding (stage 30)
-            await TourWorkers(dir); // 0.11: worker units (stage 31, TourWorkers.cs)
-            await TourVillage(dir); // 0.11: village economy (TourVillage.cs)
+            foreach (var (_, step) in TourSteps()) await step(dir); // all feature steps in order (TourSteps)
 
             Pause();
             await Wait(0.3);

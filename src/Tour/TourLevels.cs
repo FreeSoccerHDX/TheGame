@@ -246,7 +246,7 @@ public partial class Main
                 detail = Inv($"platform #{platform.Id} stairs #{stairs.Id} r{stairs.Rotation}, level {p.Level}, feet {p.Elevation:0.00} floor {floor:0.00}");
                 // Stay on the platform so the others sample the figure up there.
                 await Wait(4);
-                // Back down to level 0: the later steps (machines, power, conveyors) gather and build on the ground.
+                // Back down to level 0: the later steps (machines, power) gather and build on the ground.
                 await LevelWalk(sf.CenterX + fx * (half + 0.6), sf.CenterZ + fz * (half + 0.6), 6);
                 await LevelWalk(footX, footZ, 8);
                 await LevelWalk(footX - fz * 1.5, footZ + fx * 1.5, 5);

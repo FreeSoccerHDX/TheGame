@@ -37,6 +37,9 @@ public partial class Main
         authority.ConstructionSites = testSites ? def => def.Category == VillageRules.Category : _ => true;
         int team = VillageRules.DefaultTeam;
         if (!session.Village.FromFile) authority.SeedStartStock(team);
+        InitTech(authority, session, testSites); // 0.12 (MainTech.cs)
+        // 0.12 job board: idle workers take jobs by these priorities (the test modes start with all off).
+        authority.EnsureJobPriorities(team, testSites ? JobRules.OffPriorities : JobRules.DefaultPriorities);
         var (sx, sz) = gen.FindSpawn();
         var tc = authority.EnsureTownCenter(team, sx, sz);
         if (tc != null) GD.Print($"[village] town centre #{tc.Id} placed at ({tc.X}, {tc.Z}) near the spawn ({sx:0}, {sz:0})");
@@ -57,7 +60,10 @@ public partial class Main
     void BindVillage()
     {
         _hud.Resources.Bind(_session?.Village);
+        var buildings = _session?.Buildings;
+        _hud.Resources.CapacityOf = buildings == null ? null : key => StorageRules.Capacity(buildings.All, VillageRules.DefaultTeam, key); // 0.12
         VillageWindow.Find(_hud)?.Close();
+        BindTech(); // 0.12 (MainTech.cs)
         StopHeroBuild();
     }
 
