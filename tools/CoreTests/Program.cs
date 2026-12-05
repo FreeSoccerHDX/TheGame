@@ -59,12 +59,16 @@ public static class Program
         ToolTests.Register(Add); // 0.13: tool durability, worker tool slots
         MineTests.Register(Add); // 0.13: mine
         TownCentreTests.Register(Add); // 0.13: water stock, well, drinking, withdraw
+        CombatTests.Register(Add); // 0.14: enemies and combat
+        DefenseTests.Register(Add); // 0.14: walls, gates, towers, building hit points
         ForestryTests.Register(Add); // 0.13: planting, work areas, stumps
         FieldCareTests.Register(Add); // 0.13: field care
         OrderTests.Register(Add); // 0.13: far placement, ordered workers, hero work
         TerrainTests.Register(Add); // 0.13: terrain shape for building
         CursorTests.Register(Add); // 0.13: cursor hotspots match the generator
         WorldNamesTests.Register(Add); // 0.13: world list in the main menu (rename, delete guard)
+        HerdTests.Register(Add); // 0.14: animal husbandry
+        RampTests.Register(Add); // 0.14: ramps (terrain edits)
 
         int passed = 0, failed = 0;
         foreach (var (name, body) in Tests)

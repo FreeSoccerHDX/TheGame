@@ -88,6 +88,7 @@ public static class MapLayers
         _layers.Add(new MapLayer(Buildings, "Gebäude", true, 20, DrawBuildings, "Gebäude und Baustellen in Teamfarbe"));
         _layers.Add(new MapLayer(Workers, "Arbeiter", true, 30, DrawWorkers, "Arbeiter in Teamfarbe (eigene hell umrandet)"));
         _layers.Add(new MapLayer(Players, "Spieler", true, 40, DrawPlayers, "Held und Mitspieler"));
+        _layers.Add(new MapLayer(Enemies, "Gegner", true, 35, DrawEnemies, "Wölfe und Banditen in der Nähe (rot)")); // 0.14
     }
 
     // ---------------------------------------------------------------- default painters
@@ -128,6 +129,7 @@ public static class MapLayers
         float r = Mathf.Clamp(1.2f * c.PixelsPerMetre, 3f, 5f);
         foreach (var u in units.All)
         {
+            if (CombatRules.IsHostile(u)) continue; // 0.14: own layer (DrawEnemies)
             var p = c.ToScreen(u.X, u.Z);
             if (!c.OnCanvas(p)) continue;
             var color = MapDrawContext.TeamColor(u.Team);
@@ -135,6 +137,28 @@ public static class MapLayers
             c.Canvas.DrawCircle(p, r + 1f, own ? new Color(1f, 1f, 1f, 0.9f) : new Color(0f, 0f, 0f, 0.8f));
             c.Canvas.DrawCircle(p, r, color);
             if (selected != null && selected.Contains(u.Id)) c.Canvas.DrawArc(p, r + 3f, 0f, Mathf.Tau, 16, UiTheme.Warning, 1.5f);
+        }
+    }
+
+    /// <summary>Id of the 0.14 enemy layer.</summary>
+    public const string Enemies = "enemies";
+
+    /// <summary>0.14: hostile units (wolves, bandits) the local game knows as red diamonds.</summary>
+    static void DrawEnemies(MapDrawContext c)
+    {
+        var units = c.Session?.Units;
+        if (units == null) return;
+        float r = Mathf.Clamp(1.4f * c.PixelsPerMetre, 3f, 6f);
+        var fill = new Color(0.86f, 0.16f, 0.12f);
+        foreach (var u in units.All)
+        {
+            if (!CombatRules.IsHostile(u)) continue;
+            var p = c.ToScreen(u.X, u.Z);
+            if (!c.OnCanvas(p)) continue;
+            var pts = new[] { p + new Vector2(0f, -r - 1f), p + new Vector2(r + 1f, 0f), p + new Vector2(0f, r + 1f), p + new Vector2(-r - 1f, 0f) };
+            c.Canvas.DrawColoredPolygon(pts, new Color(0f, 0f, 0f, 0.85f));
+            var inner = new[] { p + new Vector2(0f, -r), p + new Vector2(r, 0f), p + new Vector2(0f, r), p + new Vector2(-r, 0f) };
+            c.Canvas.DrawColoredPolygon(inner, u.Kind == CombatRules.Bandit ? fill.Darkened(0.25f) : fill);
         }
     }
 

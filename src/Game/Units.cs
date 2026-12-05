@@ -27,6 +27,12 @@ public enum UnitOrder : byte
     Work = 5,
     /// <summary>Carry items between buildings and stores (0.12): Source → Target, Want = the item (0 = the stockpile at a drop-off).</summary>
     Carry = 6,
+    /// <summary>0.14 combat: attack the enemy unit Target (GameAuthority.Combat.cs).</summary>
+    Attack = 7,
+    /// <summary>0.14 combat: run to the town centre and stay there (low health, or Want = "alarm").</summary>
+    Flee = 8,
+    /// <summary>0.14 combat: an enemy's own behaviour (wander, chase, attack, raid; AnchorX/Z = home).</summary>
+    Roam = 9,
 }
 
 /// <summary>What the unit is doing right now (drives the animation).</summary>
@@ -115,6 +121,12 @@ public sealed class Unit
     /// <summary>0.13: walking to the stockpile to take a tool (its own is missing or broke).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Fetching { get; set; }
+    /// <summary>0.14 combat: damage taken (0 = full health; CombatRules.Health). Sent only when it changes.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public float Damage { get; set; }
+    /// <summary>0.14 combat: health multiplier of an enemy (world option at its spawn; 0 = 1).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public float HealthScale { get; set; }
 
     /// <summary>
     /// 0.13 network and save form of the tool slots: null (left out) = the unused basic kit, otherwise
@@ -175,6 +187,8 @@ public sealed class Unit
         Tool1 = o.Tool1;
         Wear1 = o.Wear1;
         Fetching = o.Fetching;
+        Damage = o.Damage; // 0.14
+        HealthScale = o.HealthScale;
     }
 
     /// <summary>Tool shown in the hand for the current order: "axe", "pickaxe", "hammer", "basket" or null.</summary>
@@ -213,7 +227,8 @@ public static class UnitRules
         UnitOrder.Build => "hammer",
         UnitOrder.Haul => "basket",
         UnitOrder.Carry => "basket",
-        UnitOrder.Work => FieldCareRules.ToolOf(u.Want), // 0.13 field care: watering can, hoe
+        UnitOrder.Work => FieldCareRules.ToolOf(u.Want) ?? HerdRules.ToolOf(u.Want), // 0.13 field care: watering can, hoe; 0.14 herder: basket
+        UnitOrder.Attack => HasTool(u, "axe") ? "axe" : null, // 0.14: fights with its axe
         _ => null,
     };
 
@@ -232,6 +247,7 @@ public static class UnitRules
     {
         UnitOrder.Gather when u.Fetching => TextFetching, // 0.13
         UnitOrder.Work when FieldCareRules.TaskText(u.Want) is { } care => care, // 0.13 "Feld gießen", …
+        UnitOrder.Work when HerdRules.TaskText(u.Want) is { } herd => herd, // 0.14 "Schafe scheren", …
         UnitOrder.Work => JobRules.TextWorking,
         UnitOrder.Carry => JobRules.TextCarrying,
         UnitOrder.Move => "Unterwegs",
@@ -242,6 +258,9 @@ public static class UnitRules
         UnitOrder.Build => "Bauen",
         UnitOrder.Haul when u.NoDropOff => "Kein Lager erreichbar",
         UnitOrder.Haul => "Trägt Gegenstände",
+        UnitOrder.Attack => "Kämpft", // 0.14
+        UnitOrder.Flee when u.Want == "alarm" => "Alarm: im Dorfzentrum",
+        UnitOrder.Flee => "Flieht zum Dorfzentrum",
         _ => "Untätig",
     };
 

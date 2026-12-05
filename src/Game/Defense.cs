@@ -1,0 +1,262 @@
+using System;
+using System.Collections.Generic;
+
+namespace ModularSandbox.Game;
+
+// 0.14 defence (roadmap stage 34). Godot-free rules shared by the authority (GameAuthority.Defense.cs),
+// the views and the core tests: palisade walls placed as a dragged line of 1×1 segments, gates that let
+// the own side through and stop enemies, watchtowers whose garrison shoots arrows, hit points of buildings
+// and their repair, and the "is this village walled in" flood fill the bandits use to pick a wall to break.
+
+/// <summary>Defence part of a building type (data/buildings.json "defense").</summary>
+public sealed class DefenseDef
+{
+    /// <summary>"wall" (palisade segment, placed as a line), "gate" (passable for the own side) or "tower" (arrows).</summary>
+    public string Kind { get; set; }
+    /// <summary>Tower: shooting range in metres (from the footprint centre).</summary>
+    public float Range { get; set; } = 20f;
+    /// <summary>Tower: damage of one arrow.</summary>
+    public float Damage { get; set; } = 10f;
+    /// <summary>Tower: seconds between two arrows of one archer.</summary>
+    public float Seconds { get; set; } = 1.5f;
+}
+
+/// <summary>Rules and numbers of walls, gates, towers and building hit points.</summary>
+public static class DefenseRules
+{
+    public const string Palisade = "building.palisade", Gate = "building.gate", Watchtower = "building.watchtower";
+    public const string KindWall = "wall", KindGate = "gate", KindTower = "tower";
+
+    /// <summary>Most segments of one dragged wall line.</summary>
+    public const int MaxWallSegments = 40;
+    /// <summary>Every segment of a wall line must lie this close to the hero (m).</summary>
+    public const double WallReach = 48;
+    /// <summary>A full repair (from 0 to full health) costs this share of the building cost.</summary>
+    public const float RepairShare = 0.5f;
+    /// <summary>Buildings that are no wall, gate or tower never drop below this health (they are damaged, not destroyed).</summary>
+    public const float MinHealthOther = 1f;
+    /// <summary>Health of a building type without "health" in the data: base plus per footprint cell.</summary>
+    public const float BaseHealth = 60f, HealthPerCell = 30f;
+    /// <summary>Radius (m) around a town centre in which the walls are looked at for "walled in".</summary>
+    public const int EnclosureRadius = 60;
+    /// <summary>Raiding bandits within this distance (m) of the town centre attack the village's buildings.</summary>
+    public const double RaidBuildingRadius = 26;
+    /// <summary>Building hits and arrows reach players within this distance (m).</summary>
+    public const double EventRadius = 190;
+    /// <summary>Notices about attacked or destroyed buildings at most this often (seconds of play).</summary>
+    public const double NoticeInterval = 30;
+
+    public const string TextWallHit = "Banditen greifen die Verteidigung an!";
+    public const string TextDestroyed = "{0} wurde zerstört";
+    public const string TextRepairMissing = "Für die Reparatur fehlt: {0}";
+    public const string TextNoWall = "Keine Palisade gebaut – hier ist kein Platz";
+    public const string TextWallShort = "Material reicht nur für {0} Abschnitte";
+    public const string TextRepair = "Reparieren";
+
+    public static bool IsWall(BuildingDef def) => def?.Defense?.Kind == KindWall;
+    public static bool IsGate(BuildingDef def) => def?.Defense?.Kind == KindGate;
+    public static bool IsTower(BuildingDef def) => def?.Defense?.Kind == KindTower;
+    public static bool IsWall(string defId) => IsWall(BuildingDatabase.Get(defId));
+    public static bool IsGate(string defId) => IsGate(BuildingDatabase.Get(defId));
+    public static bool IsTower(string defId) => IsTower(BuildingDatabase.Get(defId));
+
+    /// <summary>Walls, gates and towers: they fall when their health is gone (everything else only gets damaged).</summary>
+    public static bool Destructible(BuildingDef def) => def?.Defense != null;
+
+    /// <summary>
+    /// Height difference allowed across a footprint: palisade segments (1×1, stakes dug in) stand on any slope a
+    /// walker can climb (1.6 m over a cell, NavWorld.MaxGrade 1.1 along the diagonal), else BuildRules.MaxSlope.
+    /// </summary>
+    public static float MaxSlope(BuildingDef def) => IsWall(def) ? 1.6f : BuildRules.MaxSlope;
+
+    /// <summary>A gate is placed over wall segments and replaces them.</summary>
+    public static bool Replaces(BuildingDef placed, BuildingDef existing) => IsGate(placed) && IsWall(existing);
+
+    /// <summary>Full health of a building type ("health" in the data, else from its footprint).</summary>
+    public static float MaxHealth(BuildingDef def)
+    {
+        if (def == null) return BaseHealth;
+        if (def.Health > 0f && float.IsFinite(def.Health)) return def.Health;
+        return BaseHealth + HealthPerCell * Math.Max(1, def.SizeX) * Math.Max(1, def.SizeZ);
+    }
+
+    public static float MaxHealth(Building b) => MaxHealth(BuildingDatabase.Get(b?.Def));
+
+    /// <summary>Health left (0..MaxHealth); Building.Damage is the health lost.</summary>
+    public static float Health(Building b) => b == null ? 0f : Math.Max(0f, MaxHealth(b) - Math.Max(0f, b.Damage));
+
+    /// <summary>Share of health left (0..1).</summary>
+    public static float Fraction(Building b) => b == null ? 0f : Math.Clamp(Health(b) / Math.Max(1f, MaxHealth(b)), 0f, 1f);
+
+    /// <summary>Lowest health a building can drop to: 0 for walls, gates and towers, else <see cref="MinHealthOther"/>.</summary>
+    public static float MinHealth(BuildingDef def) => Destructible(def) ? 0f : MinHealthOther;
+
+    /// <summary>A finished building that lost at least one hit point: workers and the hero can repair it.</summary>
+    public static bool NeedsRepair(Building b) => b != null && b.Construction == null && b.Damage >= 1f;
+
+    /// <summary>
+    /// A click of the hero on this building repairs it (instead of using it): damaged walls, gates and towers, and
+    /// damaged buildings that have nothing else to do by hand.
+    /// </summary>
+    public static bool HeroRepairs(Building b)
+    {
+        if (!NeedsRepair(b)) return false;
+        var def = BuildingDatabase.Get(b.Def);
+        return Destructible(def) || (BuildingUseRules.UseOf(def) == BuildingUse.None && !HeroWorkRules.CanWork(def));
+    }
+
+    /// <summary>Health a second of repair work gives back: the whole building in about its build time (at least 5).</summary>
+    public static float RepairPerSecond(BuildingDef def) => Math.Max(5f, MaxHealth(def) / Math.Max(4f, VillageRules.BuildSeconds(def)));
+
+    /// <summary>Material a repair of <paramref name="health"/> hit points costs (fractions; the authority takes whole items as they add up).</summary>
+    public static IEnumerable<(string Item, double Amount)> RepairCost(BuildingDef def, float health)
+    {
+        if (def?.Cost == null || health <= 0) yield break;
+        double share = RepairShare * health / Math.Max(1f, MaxHealth(def));
+        foreach (var c in def.Cost)
+            if (c != null && c.Amount > 0 && !string.IsNullOrEmpty(c.Item)) yield return (c.Item, c.Amount * share);
+    }
+
+    /// <summary>
+    /// Buildings an enemy cannot walk through (its path search and the "walled in" check): everything that blocks
+    /// a walker (no platform or stairs), gates included. <paramref name="friendly"/> = a walker of a player team:
+    /// gates let it through.
+    /// </summary>
+    public static bool Blocks(BuildingDef def, bool friendly)
+    {
+        if (def == null) return true;
+        if (LevelRules.IsWalkable(def)) return false;
+        if (WalkRules.Passes(WalkRules.TopOf(def), 0f)) return false;
+        return !(friendly && IsGate(def));
+    }
+
+    /// <summary>
+    /// Cells of a wall line from (x0, z0) to (x1, z1) (Bresenham, 8-connected: diagonal neighbours touch at a
+    /// corner, which a walker cannot squeeze through), at most <paramref name="max"/> cells.
+    /// </summary>
+    public static List<(int X, int Z)> LineCells(int x0, int z0, int x1, int z1, int max = MaxWallSegments)
+    {
+        var cells = new List<(int, int)>();
+        int dx = Math.Abs(x1 - x0), dz = -Math.Abs(z1 - z0);
+        int sx = x0 < x1 ? 1 : -1, sz = z0 < z1 ? 1 : -1;
+        int err = dx + dz;
+        int x = x0, z = z0;
+        while (cells.Count < Math.Max(1, max))
+        {
+            cells.Add((x, z));
+            if (x == x1 && z == z1) break;
+            int e2 = 2 * err;
+            if (e2 >= dz)
+            {
+                err += dz;
+                x += sx;
+            }
+            if (e2 <= dx)
+            {
+                err += dx;
+                z += sz;
+            }
+        }
+        return cells;
+    }
+
+    /// <summary>
+    /// The enemy a tower shoots at: the nearest of <paramref name="enemies"/> within <paramref name="range"/> of
+    /// (x, z), or null.
+    /// </summary>
+    public static Unit TowerTarget(double x, double z, double range, IEnumerable<Unit> enemies)
+    {
+        Unit best = null;
+        double bestD = range * range;
+        foreach (var u in enemies ?? Array.Empty<Unit>())
+        {
+            if (u == null) continue;
+            double d = (u.X - x) * (u.X - x) + (u.Z - z) * (u.Z - z);
+            if (d <= bestD)
+            {
+                bestD = d;
+                best = u;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>Seconds between two arrows of a tower with <paramref name="archers"/> in it (a second archer shoots too).</summary>
+    public static double ShotSeconds(DefenseDef d, int archers) => Math.Max(0.3, (d?.Seconds ?? 1.5f) / Math.Max(1, archers));
+}
+
+/// <summary>
+/// "Walled in" around a town centre (0.14): a 4-connected flood fill on the 1 m grid from the town centre out to
+/// <see cref="DefenseRules.EnclosureRadius"/>, where every building an enemy cannot pass (walls, closed gates,
+/// houses …) blocks. If the fill cannot reach the edge of the square, the village is enclosed: enemies outside
+/// cannot reach anybody inside and break through the nearest wall or gate instead. Trees, rocks, water and cliffs
+/// are not taken into account (a ring closed only by a tree counts as open; the bandits then walk up to it).
+/// </summary>
+public sealed class Enclosure
+{
+    public long TownCentre { get; init; }
+    public int Team { get; init; }
+    public int X0 { get; init; }
+    public int Z0 { get; init; }
+    public int Size { get; init; }
+    /// <summary>True when the fill did not reach the edge: the village is walled in.</summary>
+    public bool Enclosed { get; init; }
+    /// <summary>Cells reached by the fill (only kept when enclosed).</summary>
+    public bool[] Inside { get; init; }
+
+    /// <summary>True if (x, z) lies inside the walls (always false when not enclosed).</summary>
+    public bool Contains(double x, double z)
+    {
+        if (!Enclosed || Inside == null) return false;
+        int ix = (int)Math.Floor(x) - X0, iz = (int)Math.Floor(z) - Z0;
+        if (ix < 0 || iz < 0 || ix >= Size || iz >= Size) return false;
+        return Inside[iz * Size + ix];
+    }
+
+    /// <summary>Flood fill around a town centre over the given buildings (see the class summary).</summary>
+    public static Enclosure Compute(Building townCentre, IEnumerable<Building> buildings, int radius = DefenseRules.EnclosureRadius)
+    {
+        var tf = townCentre.GetFootprint();
+        int cx = (int)Math.Floor(tf.CenterX), cz = (int)Math.Floor(tf.CenterZ);
+        int size = radius * 2 + 1, x0 = cx - radius, z0 = cz - radius;
+        var blocked = new bool[size * size];
+        foreach (var b in buildings ?? Array.Empty<Building>())
+        {
+            if (b == null || b.Id == townCentre.Id || b.Level != 0) continue;
+            var def = BuildingDatabase.Get(b.Def);
+            if (!DefenseRules.Blocks(def, friendly: false)) continue;
+            var f = b.GetFootprint(def);
+            if (f.X1 <= x0 || f.Z1 <= z0 || f.X0 >= x0 + size || f.Z0 >= z0 + size) continue;
+            for (int z = Math.Max(f.Z0, z0); z < Math.Min(f.Z1, z0 + size); z++)
+            for (int x = Math.Max(f.X0, x0); x < Math.Min(f.X1, x0 + size); x++)
+                blocked[(z - z0) * size + (x - x0)] = true;
+        }
+        var inside = new bool[size * size];
+        var queue = new Queue<int>();
+        int start = (cz - z0) * size + (cx - x0);
+        inside[start] = true;
+        queue.Enqueue(start);
+        bool open = false;
+        while (queue.Count > 0)
+        {
+            int i = queue.Dequeue();
+            int ix = i % size, iz = i / size;
+            if (ix == 0 || iz == 0 || ix == size - 1 || iz == size - 1)
+            {
+                open = true;
+                break;
+            }
+            foreach (int n in new[] { i - 1, i + 1, i - size, i + size })
+            {
+                if (inside[n] || blocked[n]) continue;
+                inside[n] = true;
+                queue.Enqueue(n);
+            }
+        }
+        return new Enclosure
+        {
+            TownCentre = townCentre.Id, Team = VillageRules.TeamOf(townCentre), X0 = x0, Z0 = z0, Size = size,
+            Enclosed = !open, Inside = open ? null : inside,
+        };
+    }
+}

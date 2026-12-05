@@ -22,7 +22,7 @@
 .PARAMETER SkipHost  Only scenario 1.
 .PARAMETER Strict    The "needs rules" checks also decide the exit code.
 .PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
-                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders). Only these feature
+                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense). Only these feature
                      steps run (plus connection, sync and log checks), the clients leave early. Agents test their
                      own feature this way; the full run (no -Only) is for the release.
 
@@ -124,7 +124,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
-    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders') }
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -342,6 +342,72 @@ function Test-Orders([string]$name, [string]$label, [string[]]$observers, [strin
 }
 
 # Mine (0.13, Main.MpMine / MpWatchMine): the client builds a mine at rocks; "Stein" on, the job board employs workers who go
+# Enemies and combat (0.14, Main.MpCombat / MpWatchCombat): $name kills a debug wolf with the hero (HitEnemyCommand,
+# damage and death by the authority) and leaves a bandit. The observer sees the wolf arrive, its health drop and
+# its death; an observer joining later (-JoinedLater) sees the bandit with the snapshot instead.
+function Test-Combat([string]$name, [string]$label, [string]$observer, [string]$observerLabel, [switch]$JoinedLater) {
+    $arr = Get-Line $name '^\[mp\] combat: wolf #(\d+) arrived'
+    $kill = Get-Line $name '^\[mp\] combat: hero killed'
+    Add-Result 'combat' "$label sees a wolf appear next to the hero" ([bool]("$arr" -match 'ok=True')) "$arr"
+    Add-Result 'combat' "$label's hero fights the wolf until it dies (hits through the authority)" ([bool]("$kill" -match 'ok=True')) "$kill"
+    $def = Get-Line $name '^\[mp\] combat: hero defeated'
+    Add-Result 'combat' "$label's hero is defeated by a pack and stands again at the town centre (the server takes the new position)" ([bool]("$def" -match 'ok=True')) "$def"
+    $band = Get-Line $name '^\[mp\] combat: bandit #(\d+) left'
+    $bid = if ("$band" -match 'bandit #(\d+) left') { $Matches[1] } else { '' }
+    if ($JoinedLater) {
+        $seen = if ($bid) { Get-Line $observer "^\[mp\] enemy= #$bid kind=bandit " } else { $null }
+        Add-Result 'combat' "$observerLabel gets the bandit $label left with the snapshot" ([bool]$seen) "$band | $seen"
+        return
+    }
+    if ("$arr" -match 'wolf #(\d+) arrived') {
+        $wid = $Matches[1]
+        $plus = Get-Line $observer "^\[mp\] enemy\+ #$wid kind=wolf "
+        $hurt = Get-Line $observer "^\[mp\] enemy~ #$wid kind=wolf health="
+        $gone = Get-Line $observer "^\[mp\] enemy- #$wid$"
+        Add-Result 'combat' "$observerLabel sees $label's wolf, its health drop and its death" ([bool]$plus -and [bool]$hurt -and [bool]$gone) "$plus | $hurt | $gone"
+    } else { Add-Result 'combat' "$observerLabel sees $label's wolf, its health drop and its death" $false 'no wolf line' }
+    $bseen = if ($bid) { Get-Line $observer "^\[mp\] enemy\+ #$bid kind=bandit " } else { $null }
+    Add-Result 'combat' "$observerLabel sees the bandit $label left" ([bool]$bseen) "$band | $bseen"
+}
+
+# Defence (0.14, Main.MpDefense / MpWatchDefense): $name's hero is bitten (the observer sees his health bar drop:
+# PlayerHealthEvent, bar shown), builds a palisade line and a watchtower that the alarm mans and that shoots at a wolf
+# (arrow events), damages one segment and destroys another (debug), and is defeated by a pack: he lies for
+# GameAuthority.HeroDownSeconds (input blocked, "Du wurdest besiegt"), then stands again at the town centre. The
+# observer sees the fall with the death sound, the delay and the stand-up; one joining later gets the buildings.
+function Test-Defense([string]$name, [string]$label, [string]$observer, [string]$observerLabel, [switch]$JoinedLater) {
+    $hurt = Get-Line $name '^\[mp\] defense: hero hurt'
+    $wall = Get-Line $name '^\[mp\] defense: walls='
+    $down = Get-Line $name '^\[mp\] defense: hero down'
+    Add-Result 'defense' "$label's hero is bitten: health drops, his own bar shows" ([bool]("$hurt" -match 'ok=True')) "$hurt"
+    Add-Result 'defense' "$label builds a palisade line and a watchtower; the alarm mans it, it shoots; a segment is damaged, another destroyed" ([bool]("$wall" -match 'ok=True')) "$wall"
+    Add-Result 'defense' "$label's hero is defeated: lies with the death screen (no input), stands again after the delay" ([bool]("$down" -match 'ok=True')) "$down"
+    $net = if ("$hurt" -match 'net=#(\d+)') { $Matches[1] } else { '' }
+    $tid = if ("$wall" -match 'tower=#(\d+)') { $Matches[1] } else { '' }
+    $did = if ("$wall" -match 'damaged=#(\d+)') { $Matches[1] } else { '' }
+    $xid = if ("$wall" -match 'destroyed=#(\d+)') { $Matches[1] } else { '' }
+    if ($JoinedLater) {
+        $tw = if ($tid) { Get-Line $observer "^\[mp\] building= #$tid building\.watchtower " } else { $null }
+        $gone = if ($xid) { -not (Get-Line $observer "^\[mp\] building= #$xid ") } else { $false }
+        Add-Result 'defense' "$observerLabel gets ${label}'s tower with the snapshot, not the destroyed segment" ([bool]$tw -and $gone) "$tw"
+        return
+    }
+    $bar = if ($net) { Get-FirstLine $observer "^\[mp\] p-health #$net health=\d+ bar=0\.\d\d" } else { $null }
+    Add-Result 'defense' "$observerLabel sees the health bar over ${label}'s hero drop after the bite" ([bool]$bar) "$bar"
+    $arrow = if ($tid) { Get-Line $observer "^\[mp\] arrow tower=#$tid " } else { $null }
+    $man = if ($tid) { Get-Line $observer "^\[mp\] bld-hp #$tid building\.watchtower hp=\d+/\d+ garrison=1" } else { $null }
+    Add-Result 'defense' "$observerLabel sees the tower manned and its arrows" ([bool]$arrow -and [bool]$man) "$man | $arrow"
+    $hp = if ($did) { Get-Line $observer "^\[mp\] bld-hp #$did building\.palisade hp=150/200" } else { $null }
+    $rm = if ($xid) { Get-Line $observer "^\[mp\] building- #$xid$" } else { $null }
+    Add-Result 'defense' "$observerLabel sees the damaged segment's hit points and the destroyed one vanish" ([bool]$hp -and [bool]$rm) "$hp | $rm"
+    $d1 = if ($net) { Get-Line $observer "^\[mp\] hero-down #$net down=True ms=" } else { $null }
+    $d2 = if ($net) { Get-Line $observer "^\[mp\] hero-down #$net down=False ms=" } else { $null }
+    $snd = if ($net) { Get-Line $observer "^\[death\] player $net down at .* sound player_death" } else { $null }
+    $delay = if ("$d1" -match 'ms=(\d+)' ) { [double]$Matches[1] } else { -1 }
+    $delay = if ($delay -ge 0 -and "$d2" -match 'ms=(\d+)') { ([double]$Matches[1] - $delay) / 1000 } else { -1 }
+    Add-Result 'defense' "$observerLabel sees ${label}'s hero fall (death sound), lie ~4 s and stand again" ([bool]$snd -and $delay -ge 3.0 -and $delay -le 8.0) ("$snd | delay {0:0.0} s" -f $delay)
+}
+
 # inside (hidden); mining is sped up and they carry stone to the store. The observer sees them inside (count) and the stone arrive;
 # an observer joining later (-JoinedLater) sees the mine and its count.
 function Test-Mine([string]$name, [string]$label, [string]$observer, [string]$observerLabel, [switch]$JoinedLater) {
@@ -419,6 +485,62 @@ function Test-FieldCare([string]$name, [string]$label, [string]$observer, [strin
         $boost = Get-FirstLine $observer "^\[mp\] fieldcare-boost #$fid \+\d\.\d s"
         Add-Result 'fieldcare' "$observerLabel sees ${label}'s farmer tend the field and its growth jump ahead" ([bool]$task -and [bool]$boost) "$task | $boost"
     } else { Add-Result 'fieldcare' "$observerLabel sees ${label}'s farmer tend the field and its growth jump ahead" $false "no field: $c" }
+}
+
+# Animal husbandry (0.14, Main.MpAnimals / MpWatchHerds): the client builds a chicken coop, its herder slaughters the hen
+# above the capacity (meat) and collects eggs, the client switches "Ueberschuss schlachten" off and buys a hen for Nahrung;
+# the observer sees the herd count change and the products arrive in the coop (a later joiner: the final herd).
+function Test-Animals([string]$name, [string]$label, [string]$observer, [string]$observerLabel, [switch]$JoinedLater) {
+    $a = Get-Line $name '^\[mp\] animals: '
+    Add-Result 'animals' "$label builds a chicken coop; the herder slaughters the surplus and collects eggs; switch and buying work" ([bool]("$a" -match 'ok=True')) "$a"
+    if (-not $observer) { return }
+    if ("$a" -match 'coop #(\d+) ') {
+        $cid = $Matches[1]
+        $final = Get-Line $observer "^\[mp\] herd[=~] #$cid building\.coop count=4 slaughter=False "
+        if ($JoinedLater) {
+            # The herd keeps growing on the server after she left (switch off: up to the capacity of 6).
+            $final = Get-Line $observer "^\[mp\] herd[=~] #$cid building\.coop count=[4-6] slaughter=False "
+            Add-Result 'animals' "$observerLabel sees ${label}'s coop with its herd (4-6 hens, switch off)" ([bool]$final) "$final"
+        } else {
+            $surplus = Get-FirstLine $observer "^\[mp\] herd~ #$cid building\.coop count=7 "
+            $meat = Get-FirstLine $observer "^\[mp\] herd~ #$cid building\.coop count=6 .*meat=[1-9]"
+            $eggs = Get-FirstLine $observer "^\[mp\] herd~ #$cid building\.coop .*egg=[1-9]"
+            Add-Result 'animals' "$observerLabel sees the hen count of ${label}'s coop change (surplus, slaughter, bought)" ([bool]$surplus -and [bool]$meat -and [bool]$final) "$surplus | $meat | $final"
+            Add-Result 'animals' "$observerLabel sees eggs and meat arrive in ${label}'s coop" ([bool]$eggs -and [bool]$meat) "$eggs"
+        }
+    } else { Add-Result 'animals' "$observerLabel sees ${label}'s coop" $false "no coop: $a" }
+}
+
+# Ramp (0.14, Main.MpRamp / MpWatchRamp / MpRampHost): the client draws a ramp with the build menu's ramp tool, the hero
+# builds its site, the ground follows the ramp and the hero walks up. The observer (connected or joining later) logs the
+# ramp with its own ground height at the point where the ramp changes the ground most (match=True: same as the ramp);
+# a host observer also walks up the guest's ramp; the server saves it (entities/terrain.json).
+function Test-Ramp([string]$name, [string]$label, [string]$observer, [string]$observerLabel, [switch]$JoinedLater, [string]$HostWalker, $World) {
+    $r = Get-Line $name '^\[mp\] ramp: '
+    Add-Result 'ramp' "$label draws a ramp, the hero builds it, the ground follows and the hero walks up" ([bool]("$r" -match 'ok=True')) "$r"
+    if (-not ("$r" -match ' #(\d+) ')) {
+        if ($observer) { Add-Result 'ramp' "$observerLabel sees ${label}'s ramp" $false "no ramp: $r" }
+        return
+    }
+    $rid = $Matches[1]
+    if ($observer) {
+        if ($JoinedLater) {
+            $seen = Get-FirstLine $observer "^\[mp\] ramp= #$rid done=True .*match=True"
+            Add-Result 'ramp' "$observerLabel gets ${label}'s finished ramp with the snapshot (own ground follows it)" ([bool]$seen) "$seen"
+        } else {
+            $plan = Get-FirstLine $observer "^\[mp\] ramp[=~] #$rid done=False"
+            $seen = Get-Line $observer "^\[mp\] ramp~ #$rid done=True .*match=True"
+            Add-Result 'ramp' "$observerLabel sees ${label}'s planned ramp and then the ground follow the finished one" ([bool]$plan -and [bool]$seen) "$plan | $seen"
+        }
+    }
+    if ($HostWalker) {
+        $hw = Get-Line $HostWalker '^\[mp\] ramp-host: '
+        Add-Result 'ramp' "$observerLabel walks up ${label}'s ramp" ([bool]("$hw" -match 'ok=True')) "$hw"
+    }
+    if ($World) {
+        $file = Join-Path $World.FullName 'entities/terrain.json'
+        Add-Result 'ramp' 'server saves the ramp (entities/terrain.json)' ([bool]((Test-Path $file) -and ((Get-Content $file -Raw) -match '"done": true'))) "$file"
+    }
 }
 
 function Test-Errors([string]$group, [string[]]$names) {
@@ -593,6 +715,8 @@ if ($ready) {
     Test-Mine 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-Forestry 'anna' 'Anna' 'carl' 'Carl (joining later)'
     Test-FieldCare 'anna' 'Anna' $null $null
+    Test-Animals 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
+    Test-Ramp 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater -World $world
     $carlV = Get-FirstLine 'carl' '^\[mp\] village= '
     $carlFin = if ("$carlV" -match 'village= (.*)$') { $Matches[1] } else { '!' }
     # Anna's well worker keeps filling the water stock on the server after she left: Carl may see more water.
@@ -639,8 +763,17 @@ if ($ready) {
     if ("$tA" -match 'worker #(\d+)') {
         $tuid = $Matches[1]
         $ct = Get-Line 'carl' "^\[mp\] unit-tools= #$tuid tool0=item\.flint_axe "
-        Add-Result 'tools' "Carl (joining later) gets the worker's flint axe with the snapshot" ([bool]$ct) "$ct"
+        # The defence step's wolf pack may kill this worker before Carl joins: then he must not get it at all.
+        $died = Get-Line 'anna' "^\[death\] worker #$tuid "
+        if ($died) {
+            $any = Get-Line 'carl' "^\[mp\] unit-tools= #$tuid "
+            Add-Result 'tools' "Carl (joining later) does not get the worker that fell later (defence step)" (-not $any) "$died | $any"
+        } else {
+            Add-Result 'tools' "Carl (joining later) gets the worker's flint axe with the snapshot" ([bool]$ct) "$ct"
+        }
     } else { Add-Result 'tools' "Carl (joining later) gets the worker's flint axe with the snapshot" $false 'no tools line' }
+    Test-Combat 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
+    Test-Defense 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     $ufile = if ($world) { Join-Path $world.FullName 'entities/units.json' } else { '' }
     Add-Result 'workers' 'server saves the units (entities/units.json)' ([bool]($ufile -and (Test-Path $ufile) -and ((Get-Content $ufile -Raw) -match '"worker"'))) "$ufile"
     $bfile = if ($world) { Join-Path $world.FullName 'entities/buildings.json' } else { '' }
@@ -740,6 +873,10 @@ if (-not $SkipHost) {
         Test-Mine 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Forestry 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-FieldCare 'dora' 'Dora' 'hanna' 'Hanna (host)'
+        Test-Animals 'dora' 'Dora' 'hanna' 'Hanna (host)'
+        Test-Ramp 'dora' 'Dora' 'hanna' 'Hanna (host)' -HostWalker 'hanna'
+        Test-Combat 'dora' 'Dora' 'hanna' 'Hanna (host)'
+        Test-Defense 'dora' 'Dora' 'hanna' 'Hanna (host)'
         # The host keeps running after Dora left (her well worker still fills the water stock): one of the states
         # the host saw must be exactly the last one Dora saw.
         $hvAll = @(Read-Log 'hanna' | Where-Object { $_ -match '^\[mp\] village~ ' } | ForEach-Object { if ($_ -match 'village~ (.*)$') { $Matches[1] } })

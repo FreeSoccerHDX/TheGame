@@ -187,5 +187,55 @@
       "duration": 1.0,
       "station": "saw",
     },
+    // 0.14 combat: weapons by hand and at the workbench.
+    {
+      "id": "recipe.wood_club",
+      "inputs": [
+        { "item": "item.wood", "count": 3 },
+      ],
+      "outputs": [
+        { "item": "item.wood_club", "count": 1 },
+      ],
+      "duration": 2.0,
+      "handcraft": true,
+    },
+    {
+      "id": "recipe.stone_spear",
+      "inputs": [
+        { "item": "item.sticks", "count": 3 },
+        { "item": "item.flint", "count": 2 },
+        { "item": "item.resin", "count": 1 },
+      ],
+      "outputs": [
+        { "item": "item.stone_spear", "count": 1 },
+      ],
+      "duration": 3.0,
+      "handcraft": true,
+    },
+    {
+      "id": "recipe.wood_club_workbench",
+      "name": "Holzkeule (Werkbank)",
+      "inputs": [
+        { "item": "item.wood", "count": 3 },
+      ],
+      "outputs": [
+        { "item": "item.wood_club", "count": 1 },
+      ],
+      "duration": 2.0,
+      "station": "workbench",
+    },
+    {
+      "id": "recipe.spear",
+      "inputs": [
+        { "item": "item.wood", "count": 2 },
+        { "item": "item.flint", "count": 2 },
+        { "item": "item.hide", "count": 1 },
+      ],
+      "outputs": [
+        { "item": "item.spear", "count": 1 },
+      ],
+      "duration": 4.0,
+      "station": "workbench",
+    },
   ],
 }

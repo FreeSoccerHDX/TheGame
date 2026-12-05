@@ -30,6 +30,10 @@
 //   age           research (0.12): age id the team must have reached to place it (data/ages.json);
 //                 missing = the first age ("Siedlung"); locked buildings are greyed in the build menu
 //   requires      research (0.12): tech ids (data/techs.json) the team must have researched to place it
+//   health        0.14: hit points (missing = 60 + 30 per footprint cell); enemies damage buildings, workers repair
+//   defense       0.14: {"kind": "wall" | "gate" | "tower", "range", "damage", "seconds"} (src/Game/Defense.cs):
+//                 walls are placed as a dragged line, a gate replaces wall segments and lets the own side
+//                 through, a tower's worker shoots arrows; walls, gates and towers fall at 0 hit points
 // Root "levels": level range (min, max; special areas may widen it later) and the height of one level
 // step in metres (a platform floor lies level × height above the highest ground corner of its footprint).
 {
@@ -252,6 +256,8 @@
       "foodStorageCap": 1000,
       // 0.13: water stock ("Wasser", filled by wells, drunk at the town centre).
       "waterStorageCap": 100,
+      // 0.14: enemies damage it, but it is never destroyed (it keeps 1 hit point; workers repair it).
+      "health": 1500,
     },
     {
       "id": "building.storehouse",
@@ -460,6 +466,121 @@
       "buildSeconds": 15,
       "workerSlots": 1,
       "jobCategory": "food",
+    },
+    // 0.14 animal husbandry (Tierhaltung, src/Game/Herds.cs): the herd lives in the building (no units); the herder
+    // shears / collects eggs / feeds / slaughters the surplus, carriers bring optional grain feed and take the products.
+    {
+      "id": "building.pasture",
+      "name": "Weide",
+      "age": "age.village",
+      "description": "Eine eingezäunte Weide mit zwei Schafen. Sie vermehren sich langsam bis 8, solange Gras (oder Getreide als Futter) da ist. Der Hirte schert Wolle und schlachtet überzählige Tiere (Fleisch).",
+      "category": "Nahrung",
+      "sizeX": 8,
+      "sizeZ": 8,
+      "height": 1.1,
+      "stepHeight": 0.15,
+      "cost": [
+        { "item": "item.wood", "amount": 30 },
+        { "item": "item.planks", "amount": 10 },
+      ],
+      "icon": "pasture.png",
+      "buildSeconds": 30,
+      "storageSlots": 3,
+      "workerSlots": 1,
+      "jobCategory": "food",
+      "inputs": [
+        { "item": "item.grain", "amount": 5 },
+      ],
+    },
+    {
+      "id": "building.coop",
+      "name": "Hühnerstall",
+      "description": "Ein kleiner Stall mit Auslauf und zwei Hühnern, die sich bis 6 vermehren. Der Hirte sammelt die Eier ein, füttert bei Bedarf Getreide zu und schlachtet überzählige Hühner.",
+      "category": "Nahrung",
+      "sizeX": 3,
+      "sizeZ": 3,
+      "height": 1.9,
+      "cost": [
+        { "item": "item.wood", "amount": 15 },
+      ],
+      "icon": "coop.png",
+      "buildSeconds": 15,
+      "storageSlots": 3,
+      "workerSlots": 1,
+      "jobCategory": "food",
+      "inputs": [
+        { "item": "item.grain", "amount": 5 },
+      ],
+    },
+    // 0.14 "Rampe graben": not placed like a building – the build menu draws a ramp with two clicks (bottom,
+    // top) and this is its construction site just before the bottom end. When it is finished the ground in
+    // the 4 m corridor follows the ramp, the site disappears and the dug-out rock goes into the stockpile as stone.
+    {
+      "id": "building.ramp",
+      "name": "Rampe",
+      "description": "Gräbt einen begehbaren Weg (4 m breit, höchstens 50 % Steigung, bis 60 m lang) einen Hang oder eine Klippe hinauf. Klicke unten den Fuß und oben das Ende an; ausgegrabenes Gestein kommt als Stein ins Dorflager.",
+      "category": "Wege",
+      "sizeX": 2,
+      "sizeZ": 2,
+      "height": 0.8,
+      "cost": [
+        { "item": "item.wood", "amount": 10 },
+      ],
+      "icon": "ramp.png",
+      "buildSeconds": 30,
+    },
+    // 0.14 defence (stage 34, src/Game/Defense.cs, src/Net/GameAuthority.Defense.cs).
+    {
+      "id": "building.palisade",
+      "name": "Holzpalisade",
+      "description": "Angespitzte Pfähle als Mauer gegen Banditen und Wölfe. Linksklick halten und eine Linie ziehen: jeder Meter ist ein Abschnitt (2 Holz).",
+      "category": "Verteidigung",
+      "sizeX": 1,
+      "sizeZ": 1,
+      "height": 2.2,
+      "cost": [
+        { "item": "item.wood", "amount": 2 },
+      ],
+      "icon": "palisade.png",
+      "buildSeconds": 4,
+      "health": 200,
+      "defense": { "kind": "wall" },
+    },
+    {
+      "id": "building.gate",
+      "name": "Tor",
+      "description": "Ein Palisadentor: deine Arbeiter und Helden gehen hindurch, Gegner nicht. Kann auf eine Palisade gesetzt werden und ersetzt sie dort.",
+      "category": "Verteidigung",
+      "sizeX": 3,
+      "sizeZ": 1,
+      "height": 2.6,
+      "cost": [
+        { "item": "item.wood", "amount": 10 },
+      ],
+      "icon": "gate.png",
+      "buildSeconds": 12,
+      "health": 400,
+      "defense": { "kind": "gate" },
+    },
+    {
+      "id": "building.watchtower",
+      "name": "Wachturm",
+      "description": "Ein Arbeiter klettert hinauf und schießt Pfeile auf Gegner in 20 m Umkreis. Bei Alarm wird er sofort besetzt.",
+      "category": "Verteidigung",
+      "age": "age.village",
+      "sizeX": 2,
+      "sizeZ": 2,
+      "height": 5.4,
+      "cost": [
+        { "item": "item.wood", "amount": 25 },
+        { "item": "item.stone", "amount": 10 },
+      ],
+      "icon": "watchtower.png",
+      "buildSeconds": 25,
+      "health": 350,
+      "workerSlots": 1,
+      "jobCategory": "build",
+      "defense": { "kind": "tower", "range": 20, "damage": 10, "seconds": 1.5 },
     },
   ],
   "levels": { "min": 0, "max": 1, "height": 2.6 },

@@ -69,6 +69,7 @@ public partial class PlayerCharacter
             WaterLevel = WaterLevel,
             WadeDepth = SwimEnterDepth,
             MaxGrade = MaxGrade,
+            Passable = b => DefenseRules.IsGate(BuildingDatabase.Get(b.Def)), // 0.14: gates open for heroes
         };
         if (_navStore != null)
         {

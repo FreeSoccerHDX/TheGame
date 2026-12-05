@@ -4,7 +4,8 @@ using Godot;
 namespace ModularSandbox.UI;
 
 /// <param name="Needs">Hunger and thirst on (0.11 world setting; the dialog's default is off).</param>
-public sealed record NewWorldRequest(string Name, string SeedText, int Width, int Height, bool Needs = false);
+/// <param name="Enemies">0.14 world option "Gegner" as an EnemyModes key ("off", "peaceful", "normal", "strong").</param>
+public sealed record NewWorldRequest(string Name, string SeedText, int Width, int Height, bool Needs = false, string Enemies = "normal");
 
 /// <summary>Create-world form: name, seed, size presets or separate width/height (K36).</summary>
 public partial class NewWorldDialog : Control
@@ -31,6 +32,7 @@ public partial class NewWorldDialog : Control
     readonly Label _error;
     readonly Label _info;
     readonly CheckBox _needs;
+    readonly OptionButton _enemies; // 0.14
 
     public NewWorldDialog()
     {
@@ -80,6 +82,14 @@ public partial class NewWorldDialog : Control
         _needs.AddThemeFontSizeOverride("font_size", 17);
         _needs.TooltipText = "An: Die Figur muss essen und trinken. Aus: Sättigung und Wasser bleiben voll.";
         AddRow(grid, "Bedürfnisse", _needs);
+
+        // 0.14: enemies (wolves, bandit camps); default Normal.
+        _enemies = new OptionButton { Name = "Enemies", SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.None };
+        _enemies.AddThemeFontSizeOverride("font_size", 17);
+        foreach (var m in ModularSandbox.Game.EnemyModes.All) _enemies.AddItem(ModularSandbox.Game.EnemyModes.Label(m));
+        _enemies.Select((int)ModularSandbox.Game.EnemyMode.Normal);
+        _enemies.TooltipText = "Aus: keine Gegner · Friedlich: nur scheue Wölfe · Normal: Wolfsrudel und ein Banditenlager · Stark: mehr und stärkere Gegner";
+        AddRow(grid, "Gegner", _enemies);
 
         _info = UiTheme.Label("", 14, UiTheme.TextDim);
         _info.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -144,6 +154,7 @@ public partial class NewWorldDialog : Control
         _size.Select(DefaultPreset);
         ApplyPreset(DefaultPreset);
         _needs.ButtonPressed = false;
+        _enemies.Select((int)ModularSandbox.Game.EnemyMode.Normal);
         _error.Visible = false;
         Visible = true;
         _name.GrabFocus();
@@ -172,7 +183,8 @@ public partial class NewWorldDialog : Control
         }
         string seed = _seed.Text.Trim();
         if (seed.Length == 0) seed = RandomSeed();
-        CreateRequested?.Invoke(new NewWorldRequest(name, seed, (int)_width.Value, (int)_height.Value, _needs.ButtonPressed));
+        CreateRequested?.Invoke(new NewWorldRequest(name, seed, (int)_width.Value, (int)_height.Value, _needs.ButtonPressed,
+            ModularSandbox.Game.EnemyModes.Key(ModularSandbox.Game.EnemyModes.All[Math.Max(0, _enemies.Selected)])));
     }
 
     void ApplyPreset(int index)

@@ -331,7 +331,7 @@ public partial class PlayerCharacter
     public static string UseVerb(BuildingDef def) => BuildingUseRules.Verb(def);
 
     /// <summary>0.13: a click on the building does something (a site to build, a window to open).</summary>
-    public static bool CanUse(Building b) => b != null && (b.Construction != null || BuildingUseRules.UseOf(BuildingDatabase.Get(b.Def)) != BuildingUse.None
+    public static bool CanUse(Building b) => b != null && (b.Construction != null || DefenseRules.HeroRepairs(b) || BuildingUseRules.UseOf(BuildingDatabase.Get(b.Def)) != BuildingUse.None
         || HeroWorkRules.CanWork(b.Def)); // 0.13: the hero works there
 
     void DescribeBuilding(Building b)
@@ -353,6 +353,13 @@ public partial class PlayerCharacter
             HoverDetail = Swimming ? GameAuthority.TextInWater
                 : _buildSite == b.Id ? "Du baust hier mit · Arbeiter helfen, wenn „Bauen“ an ist"
                 : $"{BindingLabel("interact")} zum Mitbauen";
+        }
+        else if (DefenseRules.HeroRepairs(b)) // 0.14: damaged: the hero repairs it
+        {
+            HoverTitle = $"{name} – {(int)DefenseRules.Health(b)} / {(int)DefenseRules.MaxHealth(def)}";
+            HoverDetail = Swimming ? GameAuthority.TextInWater
+                : _buildSite == b.Id ? "Du reparierst · Arbeiter helfen, wenn „Bauen“ an ist"
+                : $"{BindingLabel("interact")} zum {DefenseRules.TextRepair}";
         }
         else if (HeroWorkRules.CanWork(def) && !Swimming) // 0.13: the hero works there himself (PlayerHeroWork.cs)
         {
@@ -476,6 +483,7 @@ public partial class PlayerCharacter
         bool working = UpdateJob(dt, moveInput);
         working |= UpdateBuildWork(dt, moveInput); // 0.13: hammering on a construction site (PlayerBuilding.cs)
         working |= UpdateHeroWork(dt, moveInput); // 0.13: working at a field, mill … (PlayerHeroWork.cs)
+        working |= UpdateCombat(dt, moveInput); // 0.14: attacking an enemy (PlayerCombat.cs)
         SyncHighlight();
         return working;
     }
@@ -571,7 +579,7 @@ public partial class PlayerCharacter
                 OnItemsGained(g);
                 break;
             case NoticeEvent n:
-                if (n.Warning) Warn(n.Text, force: false);
+                if (n.Warning) Warn(n.Text, force: n.Text == CombatRules.TextDefeated); // 0.14: the defeat is never swallowed by an earlier warning
                 else if (!string.IsNullOrEmpty(n.Text)) Notice?.Invoke(n.Text, false);
                 break;
             case WorkStoppedEvent w:
@@ -590,6 +598,12 @@ public partial class PlayerCharacter
                 break;
             case VitalsEvent v:
                 OnVitals(v);
+                break;
+            case HeroRespawnEvent r: // 0.14 (PlayerCombat.cs)
+                OnRespawn(r);
+                break;
+            case HeroDownEvent d when d.Down && d.NetId == _actions?.LocalNetId: // 0.14 (PlayerDeath.cs)
+                OnHeroDown(d);
                 break;
         }
     }

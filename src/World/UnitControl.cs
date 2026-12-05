@@ -101,6 +101,8 @@ public partial class UnitView
             SelectNextIdle();
             return true;
         }
+        if (e.IsActionPressed("attack_nearest")) // 0.14: the hero attacks the nearest enemy (UnitViewCombat)
+            return AttackNearest(p);
         if (e.IsActionPressed("ui_cancel") && _selected.Count > 0)
         {
             _selected.Clear();
@@ -111,6 +113,11 @@ public partial class UnitView
         if (e.IsActionPressed("interact"))
         {
             var unit = PickUnit(mb.Position);
+            if (unit != null && CombatRules.IsHostile(unit)) // 0.14: the hero attacks the enemy
+            {
+                p.StartAttack(unit.Id);
+                return true;
+            }
             if (unit != null)
             {
                 if (unit.Team != LocalTeam) return false;
@@ -254,7 +261,12 @@ public partial class UnitView
         var ids = _selected.OrderBy(id => id).ToList();
         UnitOrderCommand cmd = null;
         double mx, mz;
-        if (p.PickPile(screen) is { } pile)
+        if (PickUnit(screen) is { } enemy && CombatRules.IsHostile(enemy)) // 0.14: attack the enemy
+        {
+            cmd = new UnitOrderCommand(ids, UnitOrder.Attack, enemy.X, enemy.Z, null, enemy.Id);
+            (mx, mz) = (enemy.X, enemy.Z);
+        }
+        else if (p.PickPile(screen) is { } pile)
         {
             cmd = new UnitOrderCommand(ids, UnitOrder.Haul, pile.X, pile.Z, null, pile.Id);
             (mx, mz) = (pile.X, pile.Z);

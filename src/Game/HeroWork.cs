@@ -25,7 +25,8 @@ public static class HeroWorkRules
     public static bool CanWork(BuildingDef def) => def != null && (CanWork(def.Id) || MineRules.IsMine(def));
 
     public static bool CanWork(string defId) => defId is FoodRules.Field or FoodRules.Mill or FoodRules.Fisher or FoodRules.Hunter
-        or FoodRules.Gatherer or VillageRules.Well or FoodRules.Forester or MineRules.Mine || IsMine(defId); // 0.13: mine and forester too
+        or FoodRules.Gatherer or VillageRules.Well or FoodRules.Forester or MineRules.Mine // 0.13: mine and forester too
+        or HerdRules.Pasture or HerdRules.Coop || IsMine(defId); // 0.14
 
     /// <summary>True for a mine def (building.mine or any def with a "mine" block).</summary>
     public static bool IsMine(string defId) => defId == MineRules.Mine || (defId != null && MineRules.IsMine(BuildingDatabase.Get(defId)));
@@ -49,6 +50,8 @@ public static class HeroWorkRules
         FoodRules.Gatherer => "Äpfel sammeln",
         VillageRules.Well => "Wasser schöpfen",
         FoodRules.Forester => "Setzlinge pflanzen",
+        HerdRules.Pasture => "Schafe versorgen", // 0.14
+        HerdRules.Coop => "Hühner versorgen",
         _ when IsMine(defId) => "Stein hauen",
         _ => "Mitarbeiten",
     };
@@ -63,6 +66,8 @@ public static class HeroWorkRules
         FoodRules.Gatherer => FoodRules.PickSeconds + TripSeconds,
         VillageRules.Well => 1.0 / VillageRules.WellWaterPerSecond,
         FoodRules.Forester => FoodRules.PlantSeconds + TripSeconds,
+        HerdRules.Pasture => HerdRules.TaskSeconds(HerdRules.Shear), // 0.14
+        HerdRules.Coop => HerdRules.TaskSeconds(HerdRules.Eggs),
         _ when IsMine(defId) => MineItemSeconds(BuildingDatabase.Get(defId)),
         _ => 5,
     };

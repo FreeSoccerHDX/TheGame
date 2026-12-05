@@ -68,6 +68,8 @@ public sealed partial class GameAuthority
         RegisterFoodWorkplaces(); // 0.12: food and forestry buildings (GameAuthority.Food.cs)
         RegisterMineWorkplaces(); // 0.13: mines (GameAuthority.Mine.cs)
         RegisterWorkplace(VillageRules.Well, (a, u, b, dt) => a.WellWork(u, b, dt)); // 0.13: well (GameAuthority.TownCentre.cs)
+        RegisterHerdWorkplaces(); // 0.14: pasture, chicken coop (GameAuthority.Herds.cs)
+        RegisterWorkplace(DefenseRules.Watchtower, (a, u, b, dt) => a.TowerWork(u, b, dt)); // 0.14: watchtower (GameAuthority.Defense.cs)
     }
 
     // ---------------------------------------------------------------- players
@@ -134,7 +136,13 @@ public sealed partial class GameAuthority
     public void Handle(int netId, GameCommand command)
     {
         if (command == null || !_players.TryGetValue(netId, out var p)) return;
+        if (HeroIsDown(netId) && command is TakePileCommand or StrikeNodeCommand or HeroBuildCommand or HitEnemyCommand
+                or PlaceBuildingCommand or PlaceWallCommand) return; // 0.14: a defeated hero lies still (GameAuthority.HeroDown.cs)
         if (HandleForestry(netId, p, command)) return; // 0.13 planting, work areas (GameAuthority.Forestry.cs)
+        if (HandleHerds(netId, p, command)) return; // 0.14 animal husbandry (GameAuthority.Herds.cs)
+        if (HandleTerrain(netId, p, command)) return; // 0.14 ramps (GameAuthority.Terrain.cs)
+        if (HandleCombat(netId, p, command)) return; // 0.14 combat (GameAuthority.Combat.cs)
+        if (HandleDefense(netId, p, command)) return; // 0.14 defence (GameAuthority.Defense.cs)
         switch (command)
         {
             case DebugFoodCommand c: // 0.12 tests (GameAuthority.Food.cs)
@@ -193,6 +201,12 @@ public sealed partial class GameAuthority
         TickUnits(dt); // 0.11: worker units
         TickFood(dt); // 0.12: field growth, saplings, mill (GameAuthority.Food.cs)
         TickForestry(dt); // 0.13: planted saplings grow, stumps vanish (GameAuthority.Forestry.cs)
+        TickHerds(dt); // 0.14: herds grow, wool and eggs (GameAuthority.Herds.cs)
+        TickTerrain(dt); // 0.14: finished ramp sites change the ground (GameAuthority.Terrain.cs)
+        TickCombat(dt); // 0.14: enemy spawns, worker regeneration (GameAuthority.Combat.cs)
+        TickDefense(dt); // 0.14: towers shoot, garrisons (GameAuthority.Defense.cs)
+        TickHeroDown(dt); // 0.14: defeated heroes lie down, then stand again (GameAuthority.HeroDown.cs)
+        TickPlayerHealth(dt); // 0.14: heroes' health to everybody (GameAuthority.PlayerHealth.cs)
     }
 
     /// <summary>Everything a joining client needs to mirror the shared world state (copies, safe to serialise later).</summary>
@@ -207,6 +221,7 @@ public sealed partial class GameAuthority
         AddUnits(snapshot); // 0.11
         AddVillage(snapshot); // 0.11: stockpiles, needs setting
         snapshot.Tech = Tech?.ToData(); // 0.12: research state
+        snapshot.Terrain = Terrain?.ToData(); // 0.14: ramps
         return snapshot;
     }
 

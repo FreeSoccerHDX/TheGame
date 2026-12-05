@@ -32,6 +32,8 @@ public static class BuildingModels
         model ??= FoodModels.Create(id, def); // field, mill, huts, forester (0.12)
         model ??= MineModels.Create(id, def); // mine (0.13)
         model ??= WellModels.Create(id, def); // well (0.13)
+        model ??= HerdModels.Create(id, def); // pasture, chicken coop (0.14)
+        model ??= DefenseModels.Create(id, def); // palisade, gate, watchtower (0.14)
         if (model != null) model.Name = "Model";
         return model;
     }

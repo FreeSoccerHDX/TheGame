@@ -63,9 +63,33 @@ public sealed class MapTerrain : IDisposable
         int lod = 0;
         while (ChunkPx * (double)(1 << lod) < Math.Max(gen.Width, gen.Depth) && lod < 16) lod++;
         MaxLod = lod;
+        if (gen.Edits != null) gen.Edits.Changed += OnTerrainEdit; // 0.14: ramps change the ground
     }
 
-    public void Dispose() => _cts.Cancel();
+    public void Dispose()
+    {
+        _cts.Cancel();
+        if (_gen.Edits != null) _gen.Edits.Changed -= OnTerrainEdit;
+    }
+
+    void OnTerrainEdit(ModularSandbox.Game.TerrainEdit edit, bool heights)
+    {
+        if (!heights) return;
+        var (x0, z0, x1, z1) = ModularSandbox.Game.RampRules.Bounds(edit);
+        Invalidate(x0, z0, x1, z1);
+    }
+
+    /// <summary>0.14: the ground in this world rectangle changed: finished chunks over it are rendered again when drawn.</summary>
+    public void Invalidate(double x0, double z0, double x1, double z1)
+    {
+        foreach (var (key, _) in _chunks.Where(kv => !kv.Value.Pending).ToList())
+        {
+            double size = ChunkMetres(key.Lod);
+            if (key.X * size > x1 || (key.X + 1) * size < x0 || key.Z * size > z1 || (key.Z + 1) * size < z0) continue;
+            _chunks.Remove(key);
+            ReadyCount--;
+        }
+    }
 
     static double ChunkMetres(int lod) => ChunkPx * (double)(1 << lod);
 

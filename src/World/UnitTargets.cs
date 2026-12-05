@@ -256,6 +256,13 @@ public partial class UnitView
                     else SetDropOff(t, u, $"Holt {item}");
                 }
                 break;
+            case UnitOrder.Attack: // 0.14
+                if (_store.Get(u.Target) is { } enemy) SetPoint(t, enemy.X, enemy.Z, "Kämpft", new Color(0.9f, 0.2f, 0.15f), 0.7f);
+                else t.Text = "Kämpft";
+                break;
+            case UnitOrder.Flee: // 0.14
+                SetPoint(t, u.GoalX, u.GoalZ, u.Want == "alarm" ? "Alarm: zum Dorfzentrum" : "Flieht", new Color(0.95f, 0.75f, 0.2f), 0.6f);
+                break;
         }
         if (u.Resting)
         {

@@ -301,6 +301,8 @@ public partial class CharacterModel : Node3D
                 "axe" => BuildAxe(),
                 "pickaxe" => BuildPickaxe(),
                 "hammer" => BuildHammer(), // 0.13: construction (PlayerBuilding.cs)
+                "club" => BuildClub(), // 0.14 combat (CharacterModelWeapons.cs)
+                "spear" => BuildSpear(),
                 _ => null,
             };
             if (next != null)

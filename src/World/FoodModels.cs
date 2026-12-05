@@ -62,6 +62,7 @@ public static class FoodModels
         if (model == null) return;
         if (b.Def == FoodRules.Field) SetCropStage(model, b.Food?.Stage ?? 0);
         else if (b.Def == FoodRules.Mill && model.GetNodeOrNull<FoodSpinner>(SailsName) is { } sails) sails.Spinning = b.Food?.Working == true;
+        else HerdModels.Refresh(model, b); // 0.14: animals of a pasture or coop (HerdModels.cs)
     }
 
     /// <summary>Stage shown by a field model (tests), −1 if none.</summary>

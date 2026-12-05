@@ -96,6 +96,7 @@ public sealed class ObstacleField
             {
                 var def = BuildingDatabase.Get(b.Def);
                 if (LevelRules.IsWalkable(def) || !LevelRules.SharesLevel((_level, _level), LevelRules.Occupied(def, b.Level))) continue;
+                if (DefenseRules.IsGate(def)) continue; // 0.14: gates open for heroes
                 _boxes.Add((b.GetFootprint(def), WalkRules.TopOf(def)));
             }
         return _boxes;

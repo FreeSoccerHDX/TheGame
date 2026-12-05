@@ -232,6 +232,9 @@ public sealed partial class GameAuthority
                 }
                 break;
             }
+            case UnitOrder.Attack: // 0.14 combat (GameAuthority.Combat.cs)
+                if (!OrderAttack(units, c.Target)) return 0;
+                break;
             default:
                 return 0;
         }
@@ -344,7 +347,7 @@ public sealed partial class GameAuthority
                 b.Unit.VX = b.Unit.VZ = 0f;
                 continue;
             }
-            if (b.Unit.Activity == UnitActivity.Inside && MineInsideStep(b.Unit, dt))
+            if (b.Unit.Activity == UnitActivity.Inside && (TowerInsideStep(b.Unit) || MineInsideStep(b.Unit, dt))) // 0.14: archers in towers (GameAuthority.Defense.cs)
             {
                 // 0.13: a worker inside a mine only counts his progress (GameAuthority.Mine.cs).
                 b.Unit.VX = b.Unit.VZ = 0f;
@@ -414,6 +417,9 @@ public sealed partial class GameAuthority
                 break;
             case UnitOrder.Carry: // 0.12 (GameAuthority.Jobs.cs)
                 CarryStep(u, b, dt);
+                break;
+            case UnitOrder.Attack or UnitOrder.Flee or UnitOrder.Roam: // 0.14 combat (GameAuthority.Combat.cs)
+                CombatStep(u, b, dt);
                 break;
             default:
                 u.Activity = UnitActivity.Idle;
@@ -642,9 +648,9 @@ public sealed partial class GameAuthority
     void BuildStep(Unit u, UnitBrain b, double dt)
     {
         var site = Buildings.Get(u.Target);
-        if (site == null || !SiteCheck(site))
+        if (site == null || !SiteOrRepair(site)) // 0.14: or a damaged building to repair (GameAuthority.Defense.cs)
         {
-            var next = NearestBuilding(u, SiteCheck, UnitRules.NextSiteRadius);
+            var next = NearestBuilding(u, SiteOrRepair, UnitRules.NextSiteRadius);
             if (next == null) SetIdle(u);
             else
             {
@@ -664,7 +670,7 @@ public sealed partial class GameAuthority
             if (b.Timer >= 1.0)
             {
                 b.Timer -= 1.0;
-                bool done = BuildWork(site.Id, UnitRules.BuildWorkPerSecond);
+                bool done = !SiteCheck(site) ? RepairStep(u, site) : BuildWork(site.Id, UnitRules.BuildWorkPerSecond); // 0.14 repair
                 UnitBuilt?.Invoke(u, site.Id, done);
             }
             return;
@@ -776,9 +782,10 @@ public sealed partial class GameAuthority
         if (b.Path == null)
         {
             // 0.12: path cache, then a search that runs in slices within the step budget (GameAuthority.UnitSim.cs).
+            bool hostile = CombatRules.IsHostile(u); // 0.14: enemies search their own paths (closed gates), no shared cache
             if (b.Search == null)
             {
-                var cached = b.NoCache ? null : CachedPath(u.X, u.Z, x, z);
+                var cached = b.NoCache || hostile ? null : CachedPath(u.X, u.Z, x, z);
                 if (cached == null && !SearchBudgetLeft())
                 {
                     u.Activity = UnitActivity.Idle;
@@ -791,7 +798,7 @@ public sealed partial class GameAuthority
                     long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                     _unitSearches++;
                     UnitStats.PathSearches++;
-                    var nav = UnitNav(u.X, u.Z, x, z);
+                    var nav = hostile ? HostileNav() : UnitNav(u.X, u.Z, x, z);
                     b.Search = new NavSearch(nav, u.X, u.Z, nav.Ground(u.X, u.Z), 0, false, x, z, 0, UnitSearchBudget) { HeuristicWeight = UnitSearchWeight };
                     _unitSearchTicks += System.Diagnostics.Stopwatch.GetTimestamp() - t0;
                 }
@@ -807,7 +814,7 @@ public sealed partial class GameAuthority
                 b.Search = null;
                 if (s.Path.Count == 0) return Fail(u, b);
                 b.Path = s.Path;
-                if (!b.NoCache) StorePath(u.X, u.Z, x, z, s);
+                if (!b.NoCache && !hostile) StorePath(u.X, u.Z, x, z, s);
                 b.NoCache = false;
             }
             b.PathIndex = 0;
@@ -883,6 +890,7 @@ public sealed partial class GameAuthority
             Buildings = Buildings,
             Radius = UnitRules.Radius,
             WaterLevel = WaterLevel,
+            Passable = FriendlyPasses, // 0.14: gates are open for workers (GameAuthority.Defense.cs)
         };
     }
 

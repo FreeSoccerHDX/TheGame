@@ -1,0 +1,89 @@
+// Enemies and combat (0.14, roadmap stage 33; read by EnemyDatabase in src/Game/Combat.cs).
+// JSON with comments and trailing commas; property names in camelCase. Missing parts keep the built-in defaults.
+//
+// kinds: one entry per enemy kind
+//   id            stable id ("wolf", "bandit"), never rename (saves refer to it)
+//   name/plural   German names ("Wölfe greifen an!")
+//   health        hit points (workers have 40, the hero 100)
+//   damage        damage of one bite / blow; attackSeconds between two
+//   reach         metres between the bodies for a hit; radius = body radius
+//   speed         running speed as a factor of the worker speed (3.4 m/s); wanderSpeed = share of it while wandering
+//   aggroDay/Night  notices heroes and workers within this distance (blends with the darkness)
+//   leash         gives up a chase this far from its home (raids: + 30 m around the town centre) and walks home to heal
+//   wanderRadius  wanders this far around its home; fleeDistance: "Friedlich" wolves run from anybody this close
+//   loot          dropped on a pile when it dies: item, min..max, chance
+// spawn: when and where enemies appear (rounds every intervalSeconds of play)
+// modes: the world option "Gegner" (peaceful = Friedlich, normal, strong = Stark; "Aus" spawns nothing)
+{
+  "kinds": [
+    {
+      "id": "wolf",
+      "name": "Wolf",
+      "plural": "Wölfe",
+      "health": 32,
+      "damage": 4,
+      "attackSeconds": 1.3,
+      "reach": 0.8,
+      "radius": 0.35,
+      "speed": 1.25,
+      "wanderSpeed": 0.45,
+      "aggroDay": 9,
+      "aggroNight": 16,
+      "leash": 35,
+      "wanderRadius": 14,
+      "fleeDistance": 8,
+      "loot": [
+        { "item": "item.venison", "min": 1, "max": 2 },
+        { "item": "item.hide", "min": 1, "max": 1 },
+      ],
+    },
+    {
+      "id": "bandit",
+      "name": "Bandit",
+      "plural": "Banditen",
+      "health": 50,
+      "damage": 6,
+      "attackSeconds": 1.6,
+      "reach": 0.9,
+      "radius": 0.3,
+      "speed": 1.05,
+      "wanderSpeed": 0.4,
+      "aggroDay": 12,
+      "aggroNight": 12,
+      "leash": 40,
+      "wanderRadius": 8,
+      "fleeDistance": 8,
+      "loot": [
+        { "item": "item.flint", "min": 1, "max": 3 },
+        { "item": "item.dried_meat", "min": 1, "max": 2, "chance": 0.6 },
+        { "item": "item.stone_spear", "min": 1, "max": 1, "chance": 0.15 },
+      ],
+    },
+  ],
+  "spawn": {
+    "intervalSeconds": 20,
+    "regionSize": 256,       // per-region caps of the modes count wolves in squares of this size
+    "minDistance": 60,       // wolves appear between these distances from a hero
+    "maxDistance": 140,
+    "safeRadius": 70,        // never within this distance of any building
+    "graceSeconds": 600,     // a fresh world: nothing within graceRadius of a town centre in the first 10 minutes
+    "graceRadius": 220,
+    "forestTrees": 5,        // a wolf spot needs this many trees within forestRadius
+    "forestRadius": 14,
+    "wolfChanceDay": 0.15,   // chance per round and hero of a pack (more at night)
+    "wolfChanceNight": 0.55,
+    "packMin": 2,
+    "packMax": 3,
+    "campChance": 0.1,       // chance per round of a new bandit camp (while below the mode's camp count)
+    "campMin": 3,
+    "campMax": 4,
+    "campDistanceMin": 170,  // a camp lies this far from the nearest town centre
+    "campDistanceMax": 300,
+    "despawnDistance": 380,  // wolves this far from every hero vanish (camps stay)
+  },
+  "modes": {
+    "peaceful": { "health": 1, "damage": 1, "wolvesPerRegion": 3, "wolvesPerRegionNight": 4, "banditCamps": 0, "raidAfterSeconds": 900, "maxEnemies": 30 },
+    "normal": { "health": 1, "damage": 1, "wolvesPerRegion": 4, "wolvesPerRegionNight": 7, "banditCamps": 1, "raidAfterSeconds": 900, "maxEnemies": 60 },
+    "strong": { "health": 1.3, "damage": 1.4, "wolvesPerRegion": 6, "wolvesPerRegionNight": 10, "banditCamps": 2, "raidAfterSeconds": 480, "maxEnemies": 90 },
+  },
+}

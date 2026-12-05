@@ -57,7 +57,7 @@ public sealed partial class GameAuthority
     long _unitSearchTicks;
 
     /// <summary>Walking speed factor: research ("worker.moveSpeed") times the optional hook.</summary>
-    double SpeedOf(Unit u) => ModifierFactor(u.Team, TechRules.KeyMove) * (UnitSpeedFactor == null ? 1.0 : Math.Clamp(UnitSpeedFactor(u), 0.05, 10));
+    double SpeedOf(Unit u) => ModifierFactor(u.Team, TechRules.KeyMove) * (UnitSpeedFactor == null ? 1.0 : Math.Clamp(UnitSpeedFactor(u), 0.05, 10)) * CombatSpeed(u); // 0.14: enemies run at their own speed
     /// <summary>Gather speed factor: research ("worker.gatherSpeed") times the optional hook.</summary>
     double GatherSpeedOf(Unit u, ResourceKind kind) => GatherFactor(u.Team, kind) * (UnitGatherFactor == null ? 1.0 : Math.Clamp(UnitGatherFactor(u), 0.05, 10));
 

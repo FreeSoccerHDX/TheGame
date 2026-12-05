@@ -36,6 +36,9 @@ public static class WorldExtras
         session.Tech = new TechStore(); // 0.12: research state (entities/tech.json)
         session.Tech.Load(SaveSystem.EntitiesFolder(save));
         if (session.Tech.LastError != null) GD.PushWarning($"[save] {session.Tech.LastError}");
+        session.Terrain = new TerrainEditStore(); // 0.14: ramps (entities/terrain.json; older worlds have none)
+        session.Terrain.Load(SaveSystem.EntitiesFolder(save));
+        if (session.Terrain.LastError != null) GD.PushWarning($"[save] {session.Terrain.LastError}");
         _active?.Detach();
         session.Stats = WorldStats.Load(StatsFolder(save)).Attach(GameEvents.Bus);
         _active = session.Stats;
@@ -53,6 +56,8 @@ public static class WorldExtras
             if (session.Village?.LastError != null) GD.PushWarning($"[save] {session.Village.LastError}");
             session.Tech?.Save(SaveSystem.EntitiesFolder(save)); // 0.12: research state (entities/tech.json)
             if (session.Tech?.LastError != null) GD.PushWarning($"[save] {session.Tech.LastError}");
+            session.Terrain?.Save(SaveSystem.EntitiesFolder(save)); // 0.14: ramps (entities/terrain.json)
+            if (session.Terrain?.LastError != null) GD.PushWarning($"[save] {session.Terrain.LastError}");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

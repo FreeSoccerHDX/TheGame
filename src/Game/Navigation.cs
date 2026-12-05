@@ -53,6 +53,8 @@ public sealed class NavWorld
     public float WadeDepth { get; init; } = 1.35f;
     /// <summary>Steepest climbable rise per metre.</summary>
     public float MaxGrade { get; init; } = 1.1f;
+    /// <summary>0.14: buildings this walker passes through (gates for the own side); null = none.</summary>
+    public Func<Building, bool> Passable { get; init; }
 }
 
 /// <summary>One path search (see the file header). Not thread-safe; create one per request.</summary>
@@ -460,6 +462,7 @@ public sealed class NavSearch
         double x0 = _x0 * Cell - 2, z0 = _z0 * Cell - 2, x1 = (_x0 + _nx) * Cell + 2, z1 = (_z0 + _nz) * Cell + 2;
         foreach (var b in _w.Buildings.All)
         {
+            if (_w.Passable != null && _w.Passable(b)) continue; // 0.14: an open gate
             var def = BuildingDatabase.Get(b.Def);
             var f = b.GetFootprint(def);
             if (f.X1 < x0 || f.X0 > x1 || f.Z1 < z0 || f.Z0 > z1) continue;

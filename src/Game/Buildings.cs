@@ -99,6 +99,10 @@ public sealed class BuildingDef
     public string JobCategory { get; set; }
     /// <summary>Mine (0.13): what the workers inside mine and where it may stand (src/Game/Mine.cs); null = no mine.</summary>
     public MineDef Mine { get; set; }
+    /// <summary>0.14: hit points (0 = from the footprint, DefenseRules.MaxHealth).</summary>
+    public float Health { get; set; }
+    /// <summary>0.14: wall, gate or tower (src/Game/Defense.cs); null = no defence building.</summary>
+    public DefenseDef Defense { get; set; }
 }
 
 /// <summary>All building types (loaded by GameData from data/buildings.json).</summary>
@@ -240,6 +244,12 @@ public sealed class Building
     public TrainingState Training { get; set; }
     /// <summary>Food and forestry (0.12): field growth, mill work, fish/game stock, saplings; null for other buildings.</summary>
     public FoodState Food { get; set; }
+    /// <summary>0.14: hit points lost (0 = unhurt; older saves); see DefenseRules.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public float Damage { get; set; }
+    /// <summary>0.14: archers in a watchtower (set by the authority, shown on the tower).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int Garrison { get; set; }
 
     /// <summary>Footprint of this building (needs its definition; unknown definition = 1×1).</summary>
     public Footprint GetFootprint(BuildingDef def = null)
@@ -265,6 +275,8 @@ public sealed class Building
         Team = Team,
         Training = Training?.Clone(),
         Food = Food?.Clone(),
+        Damage = Damage, // 0.14
+        Garrison = Garrison,
     };
 }
 

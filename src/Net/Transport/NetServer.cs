@@ -102,6 +102,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
     {
         if (_peer != null) return Error.AlreadyInUse;
         _authority = authority;
+        _authority.PlayerRespawned += OnPlayerRespawned; // 0.14
         _save = save;
         _gen = gen;
         _hostLocal = hostLocal;
@@ -145,6 +146,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         _mp.PeerConnected -= OnPeerConnected;
         _mp.PeerDisconnected -= OnPeerDisconnected;
         _mp.PeerPacket -= OnPeerPacket;
+        _authority.PlayerRespawned -= OnPlayerRespawned;
         // The clients get the Bye before the connection ends (waits at most 300 ms).
         EnetClose.Graceful(_peer, _guests.Values.Where(g => !g.Gone).Select(g => g.NetId).ToList());
         _mp.MultiplayerPeer = null;
@@ -488,6 +490,19 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         g.StateDirty = true;
         _authority.UpdatePosition(g.NetId, s.X, s.Z, s.Swimming);
         RemoteMoved?.Invoke(g.NetId, s);
+    }
+
+    /// <summary>0.14: a defeated guest stands again at the town centre (HeroRespawnEvent moves the figure);
+    /// the plausibility check starts from there and drops the moves still on their way for a second.</summary>
+    void OnPlayerRespawned(int netId, double x, double z)
+    {
+        if (!_guests.TryGetValue(netId, out var g) || !g.Welcomed) return;
+        ulong now = Time.GetTicksMsec();
+        g.GoodX = x;
+        g.GoodZ = z;
+        g.GoodAtMsec = now;
+        g.CorrectedAtMsec = now;
+        g.StateDirty = true;
     }
 
     // ---------------------------------------------------------------- helpers

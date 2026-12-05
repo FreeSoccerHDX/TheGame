@@ -163,7 +163,7 @@ public sealed partial class GameAuthority
     {
         track.FoodLevel = Step(netId, p.Vitals.Food, track.FoodLevel, b, VitalsRules.TextHungry, VitalsRules.TextStarving);
         track.WaterLevel = Step(netId, p.Vitals.Water, track.WaterLevel, b, VitalsRules.TextThirsty, VitalsRules.TextParched);
-        if (!track.Weakened && VitalsRules.IsWeakened(p.Vitals, b))
+        if (!track.Weakened && VitalsRules.IsWeakened(p.Vitals, b) && !HeroIsDown(netId)) // 0.14: not while lying defeated
         {
             track.Weakened = true;
             Sink?.Send(netId, new NoticeEvent(VitalsRules.TextWeakened, true));

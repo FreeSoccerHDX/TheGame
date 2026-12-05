@@ -322,6 +322,11 @@ public partial class BuildMenu : Control
         if (mode != Mode.Place) _seriesOpen = false; // 0.13: the next placement starts a new series
         Current = mode;
         if (mode != Mode.Place) _hasCell = false;
+        if (mode != Mode.Place || !DefenseRules.IsWall(_selected))
+        {
+            _lineActive = false; // 0.14
+            HideWallPreview();
+        }
         var player = _world != null && IsInstanceValid(_world) ? _world.Player : null;
         if (player != null && IsInstanceValid(player))
         {
@@ -338,6 +343,7 @@ public partial class BuildMenu : Control
         if (mode != Mode.Place && _world?.Buildings != null && IsInstanceValid(_world.Buildings)) _world.Buildings.HideGhost();
         foreach (var card in _cardList) card.SetActive(mode == Mode.Place && card.Def == _selected);
         BuildCard.SetToggleActive(_removeButton, mode == Mode.Remove);
+        if (mode != Mode.Place || !RampRules.IsRamp(_selected)) ClearRamp(); // 0.14 (BuildMenuRamp.cs)
         UpdateStatus();
     }
 
@@ -525,7 +531,19 @@ public partial class BuildMenu : Control
     {
         var view = _world?.Buildings;
         if (Current != Mode.Place || _selected == null || view == null) return;
+        if (WallMode)
+        {
+            UpdateWallPreview(); // 0.14: wall lines (BuildMenuWalls.cs)
+            return;
+        }
         Vector2 screen = PointerOverride ?? GetViewport().GetMousePosition();
+        if (RampRules.IsRamp(_selected)) // 0.14: ramps are drawn with two clicks (BuildMenuRamp.cs)
+        {
+            view.HideGhost();
+            UpdateRampPreview(screen);
+            UpdateStatus();
+            return;
+        }
         int level = LevelRules.DefaultLevel(_selected, PlayerLevel); // follows the figure (up or down the stairs)
         if (level != _level)
         {
@@ -553,6 +571,7 @@ public partial class BuildMenu : Control
     bool HandleWorldInput(InputEvent e)
     {
         if (!Visible || Current == Mode.None) return false;
+        if (WallInput(e)) return true; // 0.14: wall lines (BuildMenuWalls.cs)
         if (e.IsActionPressed("build_rotate") && Current == Mode.Place)
         {
             Rotate();
@@ -560,12 +579,17 @@ public partial class BuildMenu : Control
         }
         if (e.IsActionPressed("move_to"))
         {
+            if (RampSelected && CancelRampStart()) return true; // 0.14: first drop the ramp's start point
             SetMode(Mode.None);
             return true;
         }
         if (!e.IsActionPressed("interact")) return false;
         if (e is InputEventMouse m) _pointer = m.Position;
-        if (Current == Mode.Place)
+        if (Current == Mode.Place && RampSelected) // 0.14 (BuildMenuRamp.cs)
+        {
+            RampClick(e is InputEventWithModifiers rm ? rm.ShiftPressed : Input.IsKeyPressed(Key.Shift));
+        }
+        else if (Current == Mode.Place)
         {
             UpdatePreview();
             bool repeat = e is InputEventWithModifiers mod ? mod.ShiftPressed : Input.IsKeyPressed(Key.Shift);
@@ -613,6 +637,9 @@ public partial class BuildMenu : Control
                     AudioManager.Play(Sfx.BuildPlace);
                     if (Current == Mode.Place && _selected != null && !BuildRules.CanAfford(_selected, _session.Inventory, Stock)) SetMode(Mode.None);
                 }
+                break;
+            case TerrainEditEvent te: // 0.14: the hero builds the confirmed ramp site (BuildMenuRamp.cs)
+                OnRampEvent(te);
                 break;
             case BuildingRemovedEvent r when r.ByNetId == _actions.LocalNetId && r.ByNetId != 0:
                 RemovedCount++;
@@ -718,6 +745,9 @@ public partial class BuildMenu : Control
         bool warn = false;
         switch (Current)
         {
+            case Mode.Place when RampRules.IsRamp(_selected): // 0.14 (BuildMenuRamp.cs)
+                text = RampStatus(out warn);
+                break;
             case Mode.Place:
                 if (_hasCell && _problem != null)
                 {

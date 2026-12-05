@@ -136,6 +136,16 @@ public partial class RemotePlayer : Node3D
     /// <summary>A movement state arrived (receive time = now). Older states than the newest are dropped.</summary>
     public bool Push(MoveState state)
     {
+        if (_down) return false; // 0.14: lies where he fell (PlayerDeathRemote.cs)
+        if (_awaitUp)
+        {
+            // Only states from the respawn spot on (older ones from the fall are still on their way).
+            if ((state.X - _upX) * (state.X - _upX) + (state.Z - _upZ) * (state.Z - _upZ) > 6.0 * 6.0) return false;
+            _awaitUp = false;
+            _placed = false;
+            _fadeIn = 0f;
+            Motion.Restart();
+        }
         if (!Motion.Push(state, Now())) return false;
         if (!_placed && IsInsideTree())
         {
@@ -148,6 +158,7 @@ public partial class RemotePlayer : Node3D
 
     public override void _Process(double delta)
     {
+        if (ProcessDeath((float)delta)) return; // 0.14 (PlayerDeathRemote.cs)
         if (!Motion.HasState) return;
         if (!_placed) Visible = true;
         Refresh((float)delta);

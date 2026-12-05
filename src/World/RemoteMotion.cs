@@ -86,6 +86,14 @@ public sealed class RemoteMotion
     /// Adds a state received at local time <paramref name="recv"/> (s). Returns false if it is not
     /// newer than the newest one (dropped). A Seq far below the newest one counts as a restarted sender.
     /// </summary>
+    /// <summary>0.14: forgets every state (a defeated hero stands again far away: no gliding there).</summary>
+    public void Restart()
+    {
+        _states.Clear();
+        _fit.Clear();
+        ClearError();
+    }
+
     public bool Push(MoveState state, double recv)
     {
         bool had = _states.Count > 0;

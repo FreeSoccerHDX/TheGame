@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 9;
+    public const int ProtocolVersion = 10;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -114,6 +114,15 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(SetWorkAreaCommand), "work-area")]
 [JsonDerivedType(typeof(DebugForestCommand), "forest-debug")]
 [JsonDerivedType(typeof(HeroWorkCommand), "hero-work")]
+[JsonDerivedType(typeof(HerdCommand), "herd")]
+[JsonDerivedType(typeof(DebugHerdCommand), "herd-debug")]
+[JsonDerivedType(typeof(PlaceRampCommand), "ramp")]
+[JsonDerivedType(typeof(HitEnemyCommand), "hit")] // 0.14 combat
+[JsonDerivedType(typeof(AlarmCommand), "alarm")]
+[JsonDerivedType(typeof(DebugSpawnEnemyCommand), "enemy-debug")]
+[JsonDerivedType(typeof(PlaceWallCommand), "wall")] // 0.14 defence
+[JsonDerivedType(typeof(DebugDamageBuildingCommand), "bld-damage")]
+[JsonDerivedType(typeof(DebugRaidCommand), "raid-debug")]
 public abstract record GameCommand;
 
 /// <summary>One tool swing hit the node (sent at the strike moment of the animation).</summary>
@@ -235,6 +244,36 @@ public sealed record DebugForestCommand(double Advance, string GiveItem = null, 
 /// hunter, gatherer, well) like one more worker while he stays next to it; Stop = stop working (GameAuthority.HeroWork.cs).
 /// </summary>
 public sealed record HeroWorkCommand(long BuildingId, bool Stop = false) : GameCommand;
+/// <summary>
+/// 0.14 animal husbandry (GameAuthority.Herds.cs): at an own pasture or chicken coop, Slaughter (not null) switches
+/// "Überschuss schlachten"; Buy = one more animal for HerdKind.BuyCost Nahrung from the team's stockpile (up to the capacity).
+/// </summary>
+public sealed record HerdCommand(long BuildingId, bool? Slaughter = null, bool Buy = false) : GameCommand;
+/// <summary>Test and debug only (0.14, accepted when AllowDebugCommands): SetCount ≥ 0 sets the herd size, Advance runs the herd that many seconds as tended.</summary>
+public sealed record DebugHerdCommand(long BuildingId, double Advance, int SetCount = -1) : GameCommand;
+/// 0.14: dig a ramp between two points (either order; the lower one becomes the bottom). Becomes a construction
+/// site; when it is finished the ground in the corridor follows the ramp (GameAuthority.Terrain.cs).
+/// </summary>
+public sealed record PlaceRampCommand(double X0, double Z0, double X1, double Z1) : GameCommand;
+
+/// <summary>0.14: one swing of the hero hit the enemy unit (sent at the strike of the swing; the authority checks reach and rate).</summary>
+public sealed record HitEnemyCommand(long UnitId) : GameCommand;
+
+/// <summary>0.14: town centre "Alarm" (On) sends every worker of the team to the town centre; "Entwarnung" (off) sends them back to work.</summary>
+public sealed record AlarmCommand(bool On) : GameCommand;
+
+/// <summary>0.14 tests: spawns enemies of a kind ("wolf", "bandit") at a position (only with AllowDebugCommands);
+/// Count 0 removes the enemies of that kind within DebugClearRadius of the position instead.</summary>
+public sealed record DebugSpawnEnemyCommand(string Kind, double X, double Z, int Count) : GameCommand;
+
+/// <summary>0.14: a wall line (palisade) dragged from cell (X0, Z0) to (X1, Z1): one segment per cell, each paid and placed on its own (GameAuthority.Defense.cs).</summary>
+public sealed record PlaceWallCommand(string Def, int X0, int Z0, int X1, int Z1) : GameCommand;
+
+/// <summary>0.14 tests: takes Amount hit points from a building (negative = repairs for free; only with AllowDebugCommands).</summary>
+public sealed record DebugDamageBuildingCommand(long BuildingId, float Amount) : GameCommand;
+
+/// <summary>0.14 tests: Count bandits at (X, Z) that raid the nearest town centre right away (only with AllowDebugCommands).</summary>
+public sealed record DebugRaidCommand(double X, double Z, int Count) : GameCommand;
 
 // ---------------------------------------------------------------- events (authority to clients)
 
@@ -273,6 +312,13 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(JobConfigEvent), "jobs")]
 [JsonDerivedType(typeof(TownDrinkEvent), "v-drink")]
 [JsonDerivedType(typeof(HeroWorkEvent), "hero-work")]
+[JsonDerivedType(typeof(TerrainEditEvent), "terrain")]
+[JsonDerivedType(typeof(CombatHitEvent), "hit")] // 0.14 combat
+[JsonDerivedType(typeof(HeroRespawnEvent), "respawn")]
+[JsonDerivedType(typeof(ArrowEvent), "arrow")] // 0.14 defence
+[JsonDerivedType(typeof(BuildingHitEvent), "bld-hit")]
+[JsonDerivedType(typeof(PlayerHealthEvent), "p-health")] // 0.14 health bars over the heroes
+[JsonDerivedType(typeof(HeroDownEvent), "hero-down")] // 0.14 hero death animation
 public abstract record GameEvent;
 
 /// <summary>
@@ -330,6 +376,35 @@ public sealed record TownDrinkEvent(long BuildingId, bool Active, float Water, f
 /// (false: waiting, e.g. the grain grows or the storage is full). Sent on start, stop and when Busy changes only.
 /// </summary>
 public sealed record HeroWorkEvent(int NetId, long BuildingId, bool Working, bool Busy) : GameEvent;
+/// <summary>
+/// To everybody (0.14): a terrain edit was planned, finished (Edit.Done) or dropped (<paramref name="Removed"/>);
+/// <paramref name="ByNetId"/> = player who ordered it (0 = none).
+/// </summary>
+public sealed record TerrainEditEvent(TerrainEdit Edit, bool Removed, int ByNetId) : GameEvent;
+
+/// <summary>
+/// 0.14: a hit in a fight (to players near it): the target (unit id, or 0 and TargetNet = a player), the attacker (unit id,
+/// or 0 and ByNet = a player), damage and whether the target died (a unit is removed right after, a player respawns).
+/// </summary>
+public sealed record CombatHitEvent(long Target, int TargetNet, long By, int ByNet, float Amount, bool Killed, double X, double Z) : GameEvent;
+
+/// <summary>0.14: the receiving player was defeated and stands again at (X, Z) (next to the town centre).</summary>
+public sealed record HeroRespawnEvent(double X, double Z) : GameEvent;
+
+/// <summary>0.14: a watchtower shot an arrow at the enemy unit Target standing at (ToX, ToZ) (to players near the tower; far towers send none).</summary>
+public sealed record ArrowEvent(long Tower, long Target, double ToX, double ToZ) : GameEvent;
+
+/// <summary>0.14: an enemy (By, a unit id) hit a building (to players near it); Destroyed = it fell and is removed right after.</summary>
+public sealed record BuildingHitEvent(long Building, long By, float Amount, bool Destroyed, double X, double Z) : GameEvent;
+
+/// <summary>0.14: the health of player NetId changed (to everybody, on change only, at most 4 times a second): the bar over the head.</summary>
+public sealed record PlayerHealthEvent(int NetId, float Health) : GameEvent;
+
+/// <summary>
+/// 0.14: hero NetId was defeated and lies at (X, Z) (Down; to everybody: death animation, sound, input blocked for
+/// the owner), or stands again at the town centre at (X, Z) (not Down; the others show him there without sliding).
+/// </summary>
+public sealed record HeroDownEvent(int NetId, bool Down, double X, double Z) : GameEvent;
 
 /// <summary>Stored state of one node, for snapshots.</summary>
 public sealed record NodeStateEntry(ResourceId Node, ResourceState State);
@@ -356,6 +431,8 @@ public sealed class WorldSnapshot
     public bool? NeedsEnabled { get; set; }
     /// <summary>Research state of every team (0.12): age, researched techs, queues; null from older servers.</summary>
     public List<TechTeamData> Tech { get; set; }
+    /// <summary>Terrain edits (0.14: ramps, planned and finished); null from older servers.</summary>
+    public List<TerrainEdit> Terrain { get; set; }
 }
 
 // ---------------------------------------------------------------- seams

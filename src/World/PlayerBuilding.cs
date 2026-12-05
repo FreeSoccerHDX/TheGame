@@ -31,7 +31,7 @@ public partial class PlayerCharacter
     /// <summary>Starts hammering on a construction site next to the figure.</summary>
     public void BeginBuildWork(Building site)
     {
-        if (site == null || site.Construction == null) return;
+        if (site == null || (site.Construction == null && !DefenseRules.NeedsRepair(site))) return; // 0.14: repairs too
         StopGathering();
         StopPickup();
         StopDrinking();
@@ -59,7 +59,7 @@ public partial class PlayerCharacter
     {
         if (_buildSite == 0) return false;
         var b = _session?.Buildings.Get(_buildSite);
-        if (!InputEnabled || moveInput || Swimming || _job != null || HasTarget || b == null || b.Construction == null
+        if (!InputEnabled || moveInput || Swimming || _job != null || HasTarget || b == null || (b.Construction == null && !DefenseRules.NeedsRepair(b)) // 0.14: repairs too
             || b.GetFootprint().DistanceTo(WorldX, WorldZ) > GameAuthority.HeroBuildReach)
         {
             EndBuildWork();
@@ -67,7 +67,7 @@ public partial class PlayerCharacter
         }
         _working = true;
         ShowTool("hammer");
-        WorkLabel = "Bauen";
+        WorkLabel = b.Construction == null ? DefenseRules.TextRepair : "Bauen"; // 0.14
         float cycle = (float)VillageRules.HeroCycle;
         _phase += dt / cycle;
         if (!_buildStruck && _phase >= CharacterModel.StrikePhase)

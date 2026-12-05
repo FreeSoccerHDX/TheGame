@@ -267,7 +267,7 @@ public sealed partial class GameAuthority
             Sink?.Send(netId, new BuildingRemovedEvent(id, 0));
             return;
         }
-        if (b.Construction == null) return; // finished meanwhile
+        if (b.Construction == null && !DefenseRules.NeedsRepair(b)) return; // finished meanwhile (0.14: or repaired)
         if (p.Swimming || b.GetFootprint().DistanceTo(p.X, p.Z) > HeroBuildReach + ReachSlack)
         {
             Sink?.Send(netId, new NoticeEvent(TextTooFar, true));
@@ -276,6 +276,12 @@ public sealed partial class GameAuthority
         double now = Changes.Now;
         if (_heroBuildAt.TryGetValue(netId, out double last) && now >= last && now - last < VillageRules.HeroCycle * MinStrikeInterval) return;
         _heroBuildAt[netId] = now;
+        if (b.Construction == null) // 0.14: the hero repairs a damaged building (GameAuthority.Defense.cs)
+        {
+            if (RepairWork(b, VillageRules.HeroWorkPerCycle, netId) > 0)
+                Sink?.Send(netId, new NoticeEvent($"{BuildingDatabase.Get(b.Def)?.Name ?? b.Def} ist repariert", false));
+            return;
+        }
         if (AddBuildWork(id, VillageRules.HeroWorkPerCycle))
             Sink?.Send(netId, new NoticeEvent($"{BuildingDatabase.Get(b.Def)?.Name ?? b.Def} ist fertig", false));
     }

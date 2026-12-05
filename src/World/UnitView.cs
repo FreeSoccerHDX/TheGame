@@ -110,8 +110,10 @@ public partial class UnitView : Node3D
     void OnRemoved(Unit u)
     {
         if (u == null || !_shown.Remove(u.Id, out var s)) return;
+        WorkerRemoved(u, s); // 0.14: a killed worker falls (UnitViewDeaths.cs)
         Release(s);
         _selected.Remove(u.Id);
+        EnemyRemoved(u); // 0.14 (UnitViewCombat.cs)
     }
 
     static StandardMaterial3D RingMaterial() => _ringMat ??= new StandardMaterial3D
@@ -246,12 +248,18 @@ public partial class UnitView : Node3D
                 s.Visible = false;
                 s.Fresh = true;
                 if (s.Full != null) Release(s);
+                HideEnemy(u.Id); // 0.14
                 continue;
             }
             Smooth(s, delta, dt);
             float ground = Surface(s);
             s.Pos = new Vector3((float)(s.X - _view.OriginX), Mathf.Max(ground, -0.5f), (float)(s.Z - _view.OriginZ));
             s.Visible = true;
+            if (CombatRules.IsHostile(u))
+            {
+                DrawEnemy(s, dt); // 0.14: wolves and bandits have their own models (UnitViewCombat.cs)
+                continue;
+            }
             // Units that already have a model keep it a little longer (no flicker at the border).
             s.Dist2 = _selected.Contains(u.Id) ? -1f : s.Full != null ? d2 * 0.8f : d2;
             _order.Add(s);
@@ -285,6 +293,7 @@ public partial class UnitView : Node3D
             RenderingServer.MultimeshSetBuffer(_capMm.Multimesh.GetRid(), _capBuf);
         }
         ProcessControl(delta);
+        ProcessCombat(delta); // 0.14: dying enemies, hover ring, health bars, hit feedback (UnitViewCombat.cs)
         LastProcessMs = (Time.GetTicksUsec() - t0) / 1000.0;
     }
 

@@ -32,11 +32,13 @@ public partial class Main
         authority.Village = session.Village;
         session.NeedsEnabled = authority.NeedsEnabled = save.Config.NeedsEnabled;
         bool testSites = _args.Has("shots") || _args.Has("mp-test") || _args.Has("village-sites-only");
+        InitCombat(authority, save, testSites); // 0.14 (MainCombat.cs)
         authority.ConstructionSites = testSites ? def => def.Category == VillageRules.Category : _ => true;
         int team = VillageRules.DefaultTeam;
         if (!session.Village.FromFile) authority.SeedStartStock(team);
         if (authority.EnsureStartWater(team) is > 0 and var water) GD.Print($"[village] old village without water: start water {water} given once"); // 0.13
         InitTech(authority, session, testSites); // 0.12 (MainTech.cs)
+        InitTerrain(authority, session, gen); // 0.14 ramps (MainTerrain.cs)
         // 0.12 job board: idle workers take jobs by these priorities (the test modes start with all off).
         authority.EnsureJobPriorities(team, testSites ? JobRules.OffPriorities : JobRules.DefaultPriorities);
         var (sx, sz) = gen.FindSpawn();
@@ -65,12 +67,13 @@ public partial class Main
         BindTech(); // 0.12 (MainTech.cs)
         StopHeroBuild();
         BindConstruction(); // 0.13 (MainConstruction.cs)
+        BindTerrain(); // 0.14 ramps (MainTerrain.cs)
     }
 
     /// <summary>Main.OnBuildingUsed: a construction site is built by the hero, a town centre or storehouse opens its window.</summary>
     bool VillageBuildingUsed(Building building, BuildingDef def)
     {
-        if (building.Construction != null)
+        if (building.Construction != null || DefenseRules.HeroRepairs(building)) // 0.14: the hero repairs damaged buildings
         {
             StartHeroBuild(building);
             return true;
@@ -123,10 +126,10 @@ public partial class Main
         if (_heroSite == 0) return;
         var p = _world?.Player;
         var b = _session?.Buildings.Get(_heroSite);
-        if (p == null || b == null || b.Construction == null || _state != State.Playing || _session.Actions == null)
+        if (p == null || b == null || (b.Construction == null && !DefenseRules.NeedsRepair(b)) || _state != State.Playing || _session.Actions == null)
         {
             // Finished (the "finished" sound plays at the site, BuildingViewSiteBars.cs): on to the next own site.
-            bool done = b != null && b.Construction == null;
+            bool done = b != null && b.Construction == null && !DefenseRules.NeedsRepair(b);
             StopHeroBuild();
             if (!done) CancelAutoBuild();
             return;

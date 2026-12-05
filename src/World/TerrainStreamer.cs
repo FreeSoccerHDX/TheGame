@@ -731,6 +731,7 @@ public partial class TerrainStreamer : Node3D
     /// </summary>
     void Dispatch()
     {
+        DispatchRebuilds(); // 0.14: tiles whose ground changed (ramps)
         foreach (var (key, _) in _desired)
         {
             if (JobsInFlight >= _maxJobs) return;
@@ -820,11 +821,20 @@ public partial class TerrainStreamer : Node3D
 
             var data = job.Terrain;
             _inFlight.Remove(data.Key);
-            if (!_desiredSet.Contains(data.Key) || _tiles.ContainsKey(data.Key)) continue;
+            // 0.14: a rebuilt tile (its ground changed) replaces the loaded one in place.
+            Tile replaced = _rebuilding.Remove(data.Key) && _tiles.TryGetValue(data.Key, out var loadedTile) ? loadedTile : null;
+            if (replaced == null && (!_desiredSet.Contains(data.Key) || _tiles.ContainsKey(data.Key))) continue;
             if (data.Error != null) GD.PushError($"[terrain] tile {data.Key} failed: {data.Error}");
             var tile = CreateTile(data);
             tile.Node.Position = LocalOrigin(data.Key);
-            tile.Node.Visible = false;
+            tile.Node.Visible = replaced?.Node.Visible ?? false;
+            if (replaced != null)
+            {
+                DropFar(replaced);
+                replaced.Node.QueueFree();
+                _tiles.Remove(data.Key);
+                Rebuilt++;
+            }
             AddChild(tile.Node);
             _tiles[data.Key] = tile;
             ApplyArea(tile, far: false);
@@ -986,6 +996,49 @@ public partial class TerrainStreamer : Node3D
         DesiredCount = _desired.Count;
         ReadyCount = ready;
         IsSettled = DesiredCount > 0 && ready == DesiredCount;
+    }
+
+    // ------------------------------------------------------------ 0.14: rebuilding tiles whose ground changed
+
+    readonly HashSet<TileKey> _rebuild = new();
+    readonly HashSet<TileKey> _rebuilding = new();
+
+    /// <summary>Loaded tiles rebuilt so far because their ground changed (tests).</summary>
+    public int Rebuilt { get; private set; }
+    /// <summary>Tiles still waiting for or being rebuilt (tests).</summary>
+    public int RebuildsPending => _rebuild.Count + _rebuilding.Count;
+
+    /// <summary>
+    /// The ground heights in this world rectangle changed (a finished ramp): every loaded or loading tile that
+    /// touches it is built again on a worker and replaces the old one when ready (the old one stays until then).
+    /// </summary>
+    public void RebuildArea(double x0, double z0, double x1, double z1)
+    {
+        x0 -= 2; z0 -= 2; x1 += 2; z1 += 2; // tiles sample one step beyond their edge (normals)
+        foreach (var key in _tiles.Keys)
+            if (key.WorldX <= x1 && key.WorldX + key.Size >= x0 && key.WorldZ <= z1 && key.WorldZ + key.Size >= z0) _rebuild.Add(key);
+        foreach (var key in _inFlight)
+            if (key.WorldX <= x1 && key.WorldX + key.Size >= x0 && key.WorldZ <= z1 && key.WorldZ + key.Size >= z0) _rebuild.Add(key);
+    }
+
+    void DispatchRebuilds()
+    {
+        if (_rebuild.Count == 0) return;
+        List<TileKey> start = null;
+        foreach (var key in _rebuild)
+        {
+            if (_inFlight.Contains(key)) continue; // an older build of it is still running: after that one
+            (start ??= new List<TileKey>()).Add(key);
+        }
+        if (start == null) return;
+        foreach (var key in start)
+        {
+            _rebuild.Remove(key);
+            if (!_tiles.TryGetValue(key, out var tile)) continue; // not loaded (any more): built fresh when wanted
+            _inFlight.Add(key);
+            _rebuilding.Add(key);
+            StartJob(key, terrain: true, far: tile.HasFar && WantsFar(key, FarDropMargin));
+        }
     }
 
     /// <summary>Build and upload timings (main thread), for tests and tuning.</summary>

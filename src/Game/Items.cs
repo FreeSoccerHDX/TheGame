@@ -37,6 +37,12 @@ public sealed class ItemDef
     public float Water { get; set; }
     /// <summary>0.13: strikes a tool lasts before it breaks (0 = never wears out). Tools with durability stack to 1.</summary>
     public int Durability { get; set; }
+    /// <summary>0.14 combat: damage of one hit with this item (0 = the tool-class default, see CombatRules.HeroWeapon).</summary>
+    public float Damage { get; set; }
+    /// <summary>0.14 combat: seconds per swing (0 = 1 s).</summary>
+    public float AttackSeconds { get; set; }
+    /// <summary>0.14 combat: reach of a hit in metres beyond the figure (0 = CombatRules.DefaultReach).</summary>
+    public float Reach { get; set; }
 
     /// <summary>0.13: the item wears out (tools with a durability).</summary>
     [JsonIgnore] public bool Wears => Durability > 0;

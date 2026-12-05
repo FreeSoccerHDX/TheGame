@@ -81,8 +81,23 @@ public sealed class WorldGenerator
         return c * e - (1.0 - e) * 0.85;
     }
 
-    /// <summary>Terrain height in metres; sea level is 0.</summary>
+    /// <summary>
+    /// 0.14: the world's terrain edits (ramps dug by the player, src/Game/TerrainEdits.cs), set by the owner of
+    /// the world (authority store on a host, the mirror's on a client); null = none. Finished edits change
+    /// <see cref="Height"/> for everything that samples it; reading is thread-safe.
+    /// </summary>
+    public ModularSandbox.Game.TerrainEditStore Edits { get; set; }
+
+    /// <summary>Terrain height in metres; sea level is 0. Includes the finished <see cref="Edits"/>.</summary>
     public float Height(double x, double z)
+    {
+        float h = BaseHeight(x, z);
+        var edits = Edits;
+        return edits == null ? h : edits.Apply(x, z, h);
+    }
+
+    /// <summary>Generated terrain height in metres without player edits (0.14).</summary>
+    public float BaseHeight(double x, double z)
     {
         double land = Landness(x, z);
         if (land <= 0.0) return (float)Math.Max(land * 75.0, -90.0);

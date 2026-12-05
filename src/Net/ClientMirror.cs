@@ -32,6 +32,8 @@ public sealed class ClientMirror : IGameActions
     public VillageStore Village { get; init; } = new();
     /// <summary>Research state of every team as the server reports it (snapshot, TechEvent; 0.12).</summary>
     public TechStore Tech { get; init; } = new();
+    /// <summary>Terrain edits as the server reports them (snapshot, TerrainEditEvent; 0.14).</summary>
+    public TerrainEditStore Terrain { get; init; } = new();
     /// <summary>Hunger and thirst are on in the server's world (snapshot; 0.11).</summary>
     public bool NeedsEnabled { get; private set; } = true;
 
@@ -73,6 +75,7 @@ public sealed class ClientMirror : IGameActions
         Units?.ReplaceAll(snapshot.Units ?? new List<Unit>());
         Village?.ReplaceAll(snapshot.Village);
         Tech?.ReplaceAll(snapshot.Tech); // 0.12
+        Terrain?.ReplaceAll(snapshot.Terrain); // 0.14
         NeedsEnabled = snapshot.NeedsEnabled ?? true;
     }
 
@@ -128,6 +131,10 @@ public sealed class ClientMirror : IGameActions
                 break;
             case TechEvent te: // 0.12
                 Tech?.Set(te.Team);
+                break;
+            case TerrainEditEvent te when te.Edit != null: // 0.14
+                if (te.Removed) Terrain?.Remove(te.Edit.Id);
+                else Terrain?.Upsert(te.Edit);
                 break;
             case JobConfigEvent j when Village != null:
                 Village.SetJobs(j.Team, j.Priorities);

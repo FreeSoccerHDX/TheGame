@@ -251,13 +251,14 @@ public partial class PlayerCharacter : Node3D
         _model.Animate(dt, GroundSpeed, Swimming, backward, _working ? _phase : -1f, Airborne);
         UpdateMarker();
         UpdateDots();
+        UpdateDeath(dt); // 0.14: defeated: lies down, screen dims (PlayerDeath.cs)
     }
 
     Vector2 ReadWish(double delta, out bool sprint, out bool moveInput)
     {
         sprint = false;
         moveInput = false;
-        if (!InputEnabled)
+        if (!InputEnabled || Downed) // 0.14: no moving while defeated
         {
             _clickHeld = false;
             return Vector2.Zero;
@@ -405,7 +406,7 @@ public partial class PlayerCharacter : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (!InputEnabled) return;
+        if (!InputEnabled || Downed) return; // 0.14
         if (BuildInput != null && BuildInput(e))
         {
             GetViewport().SetInputAsHandled();

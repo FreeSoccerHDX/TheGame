@@ -338,6 +338,7 @@ public partial class Main : Node
             Width = request.Width,
             Height = request.Height,
             NeedsEnabled = request.Needs, // 0.11
+            Enemies = request.Enemies, // 0.14
         };
         SaveInfo save;
         try
@@ -761,7 +762,7 @@ public partial class Main : Node
             if (save == null)
             {
                 string seedText = _args.Get("seed") ?? Random.Shared.Next(1, int.MaxValue).ToString(CultureInfo.InvariantCulture);
-                var config = new WorldConfig { Seed = SaveSystem.SeedFromText(seedText), SeedText = seedText };
+                var config = new WorldConfig { Seed = SaveSystem.SeedFromText(seedText), SeedText = seedText, Enemies = _args.Get("enemies") ?? "normal" }; // 0.14
                 if (_args.Get("size") is { Length: > 0 } size)
                 {
                     var parts = size.ToLowerInvariant().Split('x');
@@ -1203,6 +1204,10 @@ public partial class Main : Node
             MpWatchMine(); // 0.13: workers inside mines (TourMine.cs)
             MpWatchForestry(); // 0.13: planted trees, stumps, work areas (TourForestry.cs)
             MpWatchFieldCare(); // 0.13: field care (TourFieldCare.cs)
+            MpWatchHerds(); // 0.14: pastures and coops (TourAnimals.cs)
+            MpWatchRamp(); // 0.14: ramps and the ground under them (TourRamp.cs)
+            MpWatchCombat(); // 0.14: enemies (TourCombat.cs)
+            MpWatchDefense(); // 0.14: walls, towers, heroes' health and falls (TourDefense.cs)
             ulong joined = Time.GetTicksMsec();
             double Left() => limit - (Time.GetTicksMsec() - joined) / 1000.0;
             _ = SampleLoop(dir);
@@ -1244,6 +1249,11 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("towncentre")) await MpTownCentre(); // 0.13 (TourTownCentre.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("fieldcare")) await MpFieldCare(); // 0.13 (TourFieldCare.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("orders")) await MpOrders(); // 0.13 (TourOrders.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("animals")) await MpAnimals(); // 0.14 (TourAnimals.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("ramp")) await MpRamp(); // 0.14 (TourRamp.cs)
+                if (role == "host" && InGame && MpRuns("ramp")) await MpRampHost(Left() - 20); // 0.14: the host walks up the guest's ramp
+                if ((role is "a" or "walk") && InGame && MpRuns("combat")) await MpCombat(); // 0.14 (TourCombat.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("defense")) await MpDefense(); // 0.14 (TourDefense.cs)
             }
             // Leave once the steps are done (Anna stays long enough for Ben's rejoin checks, the host until
             // its guest has left); --mp-time is the upper limit. 0.13: also in the full run (the steps take long).
@@ -1465,6 +1475,10 @@ public partial class Main : Node
         ("terrain", TourTerrain), // 0.13: terraced mountains, flat lowland
         ("buildhint", TourBuildHint), // 0.13: placement hint at the mouse, "Mehr ▾" resource list (TourBuildHint.cs)
         ("menus", TourMenus), // 0.13: world list and server list in the main menu (TourMenus.cs)
+        ("animals", TourAnimals), // 0.14 animal husbandry (TourAnimals.cs)
+        ("ramp", TourRamp), // 0.14: digging a ramp up a cliff band (TourRamp.cs)
+        ("combat", TourCombat), // 0.14 enemies and combat (TourCombat.cs)
+        ("defense", TourDefense), // 0.14 walls, gates, towers (TourDefense.cs)
     };
 
     HashSet<string> _tourOnly;

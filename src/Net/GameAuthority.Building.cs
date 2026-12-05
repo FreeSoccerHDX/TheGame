@@ -72,7 +72,7 @@ public sealed partial class GameAuthority
                 lo = Math.Min(lo, h);
                 hi = Math.Max(hi, h);
             }
-            if (hi - lo > BuildRules.MaxSlope && !PowerRules.NeedsWater(def)) return BuildRules.TextTooSteep;
+            if (hi - lo > DefenseRules.MaxSlope(def) && !PowerRules.NeedsWater(def)) return BuildRules.TextTooSteep; // 0.14: walls steeper
         }
 
         if (buildings != null)
@@ -80,7 +80,7 @@ public sealed partial class GameAuthority
             foreach (var b in buildings.All)
             {
                 var bdef = BuildingDatabase.Get(b.Def);
-                if (b.GetFootprint(bdef).Overlaps(f) && LevelRules.Conflicts(def, level, bdef, b.Level)) return BuildRules.TextNoRoom;
+                if (b.GetFootprint(bdef).Overlaps(f) && LevelRules.Conflicts(def, level, bdef, b.Level) && !DefenseRules.Replaces(def, bdef)) return BuildRules.TextNoRoom; // 0.14: a gate replaces wall segments
             }
         }
 
@@ -145,6 +145,7 @@ public sealed partial class GameAuthority
         }
 
         PayBuildCost(team, def, p.Inventory);
+        ReplaceWalls(def, f, team); // 0.14: a gate goes over wall segments (GameAuthority.Defense.cs)
         var building = new Building
         {
             Def = def.Id,

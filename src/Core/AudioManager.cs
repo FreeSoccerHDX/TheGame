@@ -51,6 +51,26 @@ public static class Sfx
     public const string TendWater = "tend_water";
     public const string TendWeed = "tend_weed";
     public const string TendLoosen = "tend_loosen";
+    /// <summary>0.14: a sheep on a pasture bleats / a hen in a coop clucks (tools/generate_audio_animals.py; HerdModels, quiet).</summary>
+    public const string SheepBleat = "sheep_bleat";
+    public const string ChickenCluck = "chicken_cluck";
+    /// <summary>0.14 combat (tools/generate_audio_combat.py): a hit on flesh (variants), a weapon swing, the hero hurt.</summary>
+    public const string CombatHit = "combat_hit";
+    public const string CombatSwing = "combat_swing";
+    public const string HeroHurt = "hero_hurt";
+    /// <summary>0.14: wolf growl (attacking), howl (at night), yelp (dying); a bandit's death grunt; the town centre alarm bell.</summary>
+    public const string WolfGrowl = "wolf_growl";
+    public const string WolfHowl = "wolf_howl";
+    public const string WolfDeath = "wolf_death";
+    public const string BanditDeath = "bandit_death";
+    public const string AlarmBell = "alarm_bell";
+    /// <summary>0.14 defence (tools/generate_audio_defense.py): a bow shot, an arrow hitting, a blow on a wall, a wall breaking.</summary>
+    public const string ArrowShot = "arrow_shot";
+    public const string ArrowHit = "arrow_hit";
+    public const string WallHit = "wall_hit";
+    public const string WallBreak = "wall_break";
+    public const string WorkerDeath = "worker_death"; // 0.14 death animations
+    public const string PlayerDeath = "player_death";
 
     internal static readonly string[] All =
     {
@@ -60,6 +80,10 @@ public static class Sfx
         MineInside, MineDoor, // 0.13 mine
         Plant, StumpVanish, // 0.13 forestry
         TendWater, TendWeed, TendLoosen, // 0.13 field care
+        SheepBleat, ChickenCluck, // 0.14 animal husbandry
+        CombatHit, CombatSwing, HeroHurt, WolfGrowl, WolfHowl, WolfDeath, BanditDeath, AlarmBell, // 0.14 combat
+        ArrowShot, ArrowHit, WallHit, WallBreak, // 0.14 defence
+        WorkerDeath, PlayerDeath, // 0.14 death animations
     };
 }
 

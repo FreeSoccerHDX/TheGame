@@ -635,6 +635,8 @@ public sealed partial class GameAuthority
                 continue;
             }
             if (b.Construction != null) continue;
+            if (RepairJobOpen(b)) // 0.14: repair a damaged building ("Bauen"; GameAuthority.Defense.cs)
+                board.Jobs.Add(new OpenJob { Cat = JobCategory.Build, Order = UnitOrder.Build, Target = b.Id, Tag = "build", X = f.CenterX, Z = f.CenterZ, Slots = 2, Urgency = 1 - DefenseRules.Fraction(b) });
             if (DropOffCheck(b))
             {
                 board.DropOffs.Add(b);

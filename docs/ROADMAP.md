@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 30 / 50 Stufen erledigt** (Version 0.13.0) · als Nächstes: **Gegner, Kampf und Verteidigung (Stufen 33, 34 – Version 0.14)**
+**Stand: 33 / 50 Stufen erledigt** (Version 0.14.0) · als Nächstes: **Strommasten mit fester Reichweite und Attributschema (Stufen 35 ff. – Version 0.15)**
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 
@@ -69,9 +69,9 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 | 29 | Tag-Nacht-Zyklus, Wetter Stufe 1 (optisch) | ✅ | 0.8 |
 | 30 | Navigation und Pfadfindung | ✅ | 0.11 |
 | 31 | Arbeiter, Auftragsbörse, Intelligenzstufen 0–2 (0.11: Dorfwirtschaft mit Dorflager, Dorfzentrum, Lager, Haus, Baustellen, Arbeiter-Ausbildung; 0.12: Auftragsbörse, Lagerplatz je Rohstoff, Ausruhen bei vollem Lager, Arbeitsplätze, Tragen zwischen Betrieben) | 🔨 | 0.11 |
-| 32 | Landwirtschaft, Tierhaltung, Forst (0.12: Nahrungskette Feld → Mühle → Brot, Fischer, Jäger, Sammler, Förster; Tierhaltung fehlt noch) | 🔨 | 0.12 |
-| 33 | Gegner und Kampf (beide Steuerungen) | ⬜ | |
-| 34 | Verteidigung: Mauern, Türme | ⬜ | |
+| 32 | Landwirtschaft, Tierhaltung, Forst (0.12: Nahrungskette Feld → Mühle → Brot, Fischer, Jäger, Sammler, Förster; 0.14: Weide mit Schafen, Hühnerstall) | ✅ | 0.12, 0.14 |
+| 33 | Gegner und Kampf (beide Steuerungen) | ✅ | 0.14 |
+| 34 | Verteidigung: Mauern, Türme | ✅ | 0.14 |
 
 ## Phase 6 – Modifier & Runen
 
@@ -204,6 +204,7 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 
 | Version | Inhalt | Stufen |
 |---|---|---|
+| 0.14.0 | Gegner (Weltoption Aus/Friedlich/Normal/Stark): Wolfsrudel, Banditenlager und Raubzüge, Kampf für Held und Arbeiter, Waffen (Holzkeule, Speer), Alarm; Verteidigung: Holzpalisade als gezogene Linie, Tor, Wachturm mit Schützen, Gebäude-Lebenspunkte und Reparatur; Lebensleiste über den Helden, Todesanimation mit Todessound für Arbeiter und Held; Tierhaltung (Weide, Hühnerstall, Hirte, Wolle, Eier, Fleisch); Rampen graben auf Plateaus; Protokoll 10 | 32, 33, 34 |
 | 0.1 | Welt, Gelände-Streaming, Kamera, Spielstände | 1, 3, 4, 6, 7, 8 |
 | 0.2 | Spielfigur | 9 |
 | 0.3 | Abbauen und Inventar | 2, 17 |

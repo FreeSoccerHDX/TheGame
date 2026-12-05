@@ -58,6 +58,7 @@ public static class GameData
             ReportWarnings("entities.json", EntityDatabase.Warnings);
         });
         LoadFile("ages.json", TechDatabase.LoadAgesFromJson); // 0.12: research and ages (Tech.cs)
+        LoadFile("enemies.json", EnemyDatabase.LoadFromJson); // 0.14: enemies and combat (Combat.cs)
         LoadFile("techs.json", json =>
         {
             TechDatabase.LoadTechsFromJson(json);

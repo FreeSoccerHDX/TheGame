@@ -1,0 +1,943 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ModularSandbox.Game;
+
+namespace ModularSandbox.Net;
+
+// 0.14 enemies and combat (roadmap stage 33).
+//
+// Enemies are units of CombatRules.HostileTeam in the same UnitStore as the workers (order Roam), so the
+// 30 Hz stepping, the coarse simulation far from every player (> 200 m: one step a second, straight walking,
+// no fights - only wandering and raid walks), the network interest areas (UnitPosesEvent, UnitUpsertEvent
+// only on change) and saving (entities/units.json) apply to them unchanged.
+//
+// Enemy behaviour (full simulation): wander around home (AnchorX/Z), notice heroes and workers within the
+// aggro radius (larger at night for wolves), chase them while they stay within the leash of home, bite or
+// club every AttackSeconds; an enemy out of its leash walks home and heals. Bandits of a camp raid the
+// nearest town centre RaidAfterSeconds after the camp appeared (Unit.Source = world seconds of the last
+// raid start; saved), then walk home again. In the world option "Friedlich" wolves flee instead.
+//
+// Workers (orders Attack, Flee): an attacked worker fights back (Attack on the attacker); below
+// CombatRules.WorkerFleeBelow it runs to the town centre (Flee) and goes back to work when healed.
+// "Alarm" (AlarmCommand) sends every worker to the town centre (Flee with Want = "alarm") until "Entwarnung".
+// Health is Unit.Damage (sent with the unit only when it changes). Heroes keep their health in PlayerVitals:
+// at 0 the hero drops his non-tool items on a pile and stands again next to the town centre with
+// CombatRules.RespawnHealth (HeroRespawnEvent; the server also corrects a guest's position, PlayerRespawned).
+public sealed partial class GameAuthority
+{
+    /// <summary>World option "Gegner" (set by the owner of the world from world_config.json).</summary>
+    public EnemyMode EnemyMode { get; set; } = EnemyMode.Normal;
+    /// <summary>Enemies appear by themselves (off in the scripted tests, which spawn them with DebugSpawnEnemyCommand).</summary>
+    public bool EnemySpawning { get; set; } = true;
+    /// <summary>A defeated player stands again at (x, z) (NetServer moves a guest there).</summary>
+    public event Action<int, double, double> PlayerRespawned;
+    /// <summary>A unit died: the unit, the attacking unit (0 = none) and the attacking player (0 = none) (tests, logs).</summary>
+    public event Action<Unit, long, int> UnitKilled;
+    /// <summary>An enemy appeared (spawn rules or debug command) (tests, logs).</summary>
+    public event Action<Unit> EnemySpawned;
+
+    sealed class CombatState
+    {
+        public double Cooldown;
+        public double Scan;
+        public long TargetUnit;
+        public int TargetNet;
+        public double LastHurt = double.NegativeInfinity;
+        public double Regen;
+        public double Wander;
+        public double ChaseX, ChaseZ;
+        public bool HasChase;
+        public bool Running;
+        public bool Returning;
+        /// <summary>Peaceful: runs away from this point until FleeUntil.</summary>
+        public double FleeFromX, FleeFromZ, FleeUntil = double.NegativeInfinity;
+    }
+
+    readonly Dictionary<long, CombatState> _combat = new();
+    readonly HashSet<long> _hurt = new();
+    readonly Dictionary<int, double> _lastHit = new();
+    readonly Dictionary<string, double> _attackNotice = new();
+    double _combatClock, _spawnTimer, _regenTimer;
+    Random _combatRng;
+
+    CombatState CombatOf(Unit u)
+    {
+        if (!_combat.TryGetValue(u.Id, out var c)) _combat[u.Id] = c = new CombatState { Scan = (u.Id % 8) * 0.06 };
+        return c;
+    }
+
+    Random CombatRng => _combatRng ??= new Random(unchecked(Changes.Seed * 31 + 77));
+
+    // ---------------------------------------------------------------- commands
+
+    bool HandleCombat(int netId, Player p, GameCommand command)
+    {
+        switch (command)
+        {
+            case HitEnemyCommand h:
+                HeroHit(netId, p, h.UnitId);
+                return true;
+            case AlarmCommand a:
+                Alarm(TeamOf(netId), a.On);
+                return true;
+            case DebugSpawnEnemyCommand d:
+                if (!AllowDebugCommands || !double.IsFinite(d.X) || !double.IsFinite(d.Z)) return true;
+                if (d.Count <= 0)
+                {
+                    ClearEnemies(d.X, d.Z, DebugClearRadius, d.Kind);
+                    return true;
+                }
+                int n = Math.Clamp(d.Count, 1, 10);
+                for (int i = 0; i < n; i++)
+                {
+                    var (ox, oz) = UnitRules.FormationOffset(i, n);
+                    SpawnEnemy(d.Kind, d.X + ox * 1.6, d.Z + oz * 1.6, d.X, d.Z);
+                }
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>Spawns an enemy of a kind at (x, z) with its home at (homeX, homeZ); returns its id or 0.</summary>
+    public long SpawnEnemy(string kind, double x, double z, double homeX, double homeZ)
+    {
+        var def = EnemyDatabase.Get(kind);
+        if (def == null || !double.IsFinite(x) || !double.IsFinite(z)) return 0;
+        var (fx, fz) = FreeSpot(x, z);
+        float scale = EnemyDatabase.Mode(EnemyMode).Health;
+        var u = Units.Add(new Unit
+        {
+            Team = CombatRules.HostileTeam, Kind = def.Id, X = fx, Z = fz, GoalX = fx, GoalZ = fz,
+            AnchorX = homeX, AnchorZ = homeZ, Order = UnitOrder.Roam, Source = (long)Math.Floor(Changes.Now),
+            HealthScale = Math.Abs(scale - 1f) < 1e-3f ? 0f : scale,
+        });
+        Sink?.Broadcast(new UnitUpsertEvent(u.Clone()));
+        EnemySpawned?.Invoke(u);
+        return u.Id;
+    }
+
+    /// <summary>Radius of DebugSpawnEnemyCommand with Count 0 (removes the enemies around the spot).</summary>
+    public const double DebugClearRadius = 80;
+
+    /// <summary>Removes every enemy (or those of <paramref name="kind"/> within <paramref name="radius"/> of (x, z)); tests: a clean world after a combat step. Returns how many.</summary>
+    public int ClearEnemies(double x = 0, double z = 0, double radius = double.PositiveInfinity, string kind = null)
+    {
+        var ids = Units.All.Where(u => CombatRules.IsHostile(u) && (kind == null || u.Kind == kind)
+                                       && (double.IsPositiveInfinity(radius) || Dist(u.X, u.Z, x, z) <= radius)).Select(u => u.Id).ToList();
+        foreach (long id in ids)
+        {
+            _combat.Remove(id);
+            _hurt.Remove(id);
+            RemoveUnit(id);
+        }
+        return ids.Count;
+    }
+
+    /// <summary>The hero's swing hit an enemy: reach (weapon + slack) and rate (MinHitInterval of the swing) are checked.</summary>
+    void HeroHit(int netId, Player p, long unitId)
+    {
+        var u = Units.Get(unitId);
+        if (u == null || !CombatRules.IsHostile(u) || p.Swimming || p.Vitals.Health <= 0 || HeroIsDown(netId)) return;
+        var w = CombatRules.HeroWeapon(p.Inventory);
+        double reach = PlayerRadius + w.Reach + CombatRules.RadiusOf(u) + ReachSlack;
+        if (Distance(p, u.X, u.Z) > reach) return; // out of reach (latency): ignored, the next swing tries again
+        double now = Changes.Now;
+        if (_lastHit.TryGetValue(netId, out double last) && now >= last && now - last < CombatRules.MinHitInterval * w.Seconds) return;
+        _lastHit[netId] = now;
+        if (w.Slot >= 0 && WearHeroTool(netId, p, w.Slot)) SyncInventory(netId, p);
+        Provoke(u, 0, netId, p.X, p.Z);
+        HurtUnit(u, w.Damage, 0, netId);
+    }
+
+    /// <summary>"Alarm": every worker of the team runs to the town centre and stays there; off: back to work.</summary>
+    public void Alarm(int team, bool on)
+    {
+        int n = 0;
+        foreach (var u in Units.All.ToList())
+        {
+            if (u.Team != team || u.Kind != UnitRules.Worker || u.Activity == UnitActivity.Inside) continue;
+            if (on && !(u.Order == UnitOrder.Flee && u.Want == "alarm"))
+            {
+                StartFlee(u, alarm: true);
+                n++;
+            }
+            else if (!on && u.Order == UnitOrder.Flee)
+            {
+                if (u.Want == "alarm" && CombatRules.Fraction(u) >= CombatRules.WorkerFleeBelow) SetIdle(u);
+                else u.Want = null; // hurt: stays until healed
+                n++;
+            }
+        }
+        if (n > 0 || on) Sink?.Broadcast(new NoticeEvent(on ? CombatRules.TextAlarmOn : CombatRules.TextAlarmOff, on));
+        AlarmTowers(team, on); // 0.14: sheltering workers also man the towers (GameAuthority.Defense.cs)
+        FlushUnits();
+    }
+
+    /// <summary>True while workers of the team are sheltered by the alarm.</summary>
+    public bool AlarmActive(int team) => Units.All.Any(u => u.Team == team && u.Order == UnitOrder.Flee && u.Want == "alarm");
+
+    /// <summary>Orders workers to attack an enemy unit; false if the target is no enemy.</summary>
+    bool OrderAttack(List<Unit> units, long target)
+    {
+        var t = Units.Get(target);
+        if (t == null || !CombatRules.IsHostile(t)) return false;
+        foreach (var u in units)
+        {
+            if (CombatRules.IsHostile(u)) continue;
+            Reset(u, UnitOrder.Attack);
+            u.Target = t.Id;
+            u.GoalX = t.X;
+            u.GoalZ = t.Z;
+        }
+        return true;
+    }
+
+    void StartFlee(Unit u, bool alarm)
+    {
+        Reset(u, UnitOrder.Flee);
+        u.Want = alarm ? "alarm" : null;
+        CombatOf(u).HasChase = false;
+    }
+
+    // ---------------------------------------------------------------- damage and death
+
+    /// <summary>Takes health from a unit and tells the players near it; at 0 it dies. Returns true if it died.</summary>
+    bool HurtUnit(Unit u, float amount, long byUnit, int byNet)
+    {
+        if (u == null || amount <= 0 || Units.Get(u.Id) != u) return false;
+        var c = CombatOf(u);
+        c.LastHurt = _combatClock;
+        c.Regen = 0;
+        u.Damage = Math.Min(CombatRules.MaxHealth(u), u.Damage + amount);
+        _unitsDirty.Add(u.Id);
+        _hurt.Add(u.Id);
+        bool dead = CombatRules.Health(u) <= 1e-3f;
+        SendHit(new CombatHitEvent(u.Id, 0, byUnit, byNet, amount, dead, u.X, u.Z), u.X, u.Z);
+        if (dead)
+        {
+            KillUnit(u, byUnit, byNet);
+            return true;
+        }
+        if (!CombatRules.IsHostile(u)) OnWorkerHurt(u, Units.Get(byUnit));
+        return false;
+    }
+
+    void OnWorkerHurt(Unit w, Unit attacker)
+    {
+        if (CombatRules.Fraction(w) < CombatRules.WorkerFleeBelow)
+        {
+            if (w.Order != UnitOrder.Flee) StartFlee(w, alarm: false);
+            return;
+        }
+        if (attacker == null || !CombatRules.IsHostile(attacker)) return;
+        if (!(w.Order is UnitOrder.Flee or UnitOrder.Attack) && w.Activity != UnitActivity.Inside)
+        {
+            Reset(w, UnitOrder.Attack); // defends itself
+            w.Target = attacker.Id;
+        }
+        // Idle workers of the team close by come to help (busy ones keep working).
+        foreach (var o in Units.All)
+        {
+            if (o == w || o.Team != w.Team || o.Kind != UnitRules.Worker || o.Order != UnitOrder.Idle || o.Activity == UnitActivity.Inside) continue;
+            if (Dist(o.X, o.Z, w.X, w.Z) > CombatRules.HelpRadius || CombatRules.Fraction(o) < CombatRules.WorkerFleeBelow) continue;
+            Reset(o, UnitOrder.Attack);
+            o.Target = attacker.Id;
+        }
+    }
+
+    void KillUnit(Unit u, long byUnit, int byNet)
+    {
+        var drops = new List<ItemStack>();
+        if (CombatRules.IsHostile(u)) drops.AddRange(CombatRules.RollLoot(EnemyDatabase.Get(u.Kind), unchecked((int)(u.Id * 7919) ^ Changes.Seed)));
+        else
+        {
+            if (u.CarryCount > 0 && u.Carry != null) drops.Add(new ItemStack(u.Carry, u.CarryCount));
+            JobsOnReset(u);
+            Sink?.Broadcast(new NoticeEvent(CombatRules.TextWorkerKilled, true));
+        }
+        if (drops.Count > 0)
+        {
+            var pile = Piles.Drop(u.X, u.Z, drops);
+            if (pile != null) Sink?.Broadcast(new PileUpsertEvent(pile.Clone(), 0));
+        }
+        _combat.Remove(u.Id);
+        _hurt.Remove(u.Id);
+        _unitsDirty.Remove(u.Id);
+        RemoveUnit(u.Id);
+        UnitKilled?.Invoke(u, byUnit, byNet);
+    }
+
+    /// <summary>An enemy hits a hero: health from PlayerVitals; at 0 the hero is defeated.</summary>
+    void HurtHero(int netId, Player p, float amount, Unit by)
+    {
+        if (amount <= 0 || p.Vitals.Health <= 0 || HeroIsDown(netId)) return; // 0.14: lying down
+        p.Vitals.Set(p.Vitals.Food, p.Vitals.Water, Math.Max(0f, p.Vitals.Health - amount));
+        bool dead = p.Vitals.Health <= 1e-3f;
+        SendHit(new CombatHitEvent(0, netId, by?.Id ?? 0, 0, amount, dead, p.X, p.Z), p.X, p.Z);
+        if (dead) DefeatHero(netId, p);
+        else if (_vitalsTrack.TryGetValue(netId, out var track)) SendVitals(netId, p, track, force: true);
+        else Sink?.Send(netId, new VitalsEvent(p.Vitals.Food, p.Vitals.Water, p.Vitals.Health));
+    }
+
+    /// <summary>The hero fell: his non-tool items stay on a pile where he fell; he stands again next to the town centre.</summary>
+    void DefeatHero(int netId, Player p)
+    {
+        var lost = new List<ItemStack>();
+        for (int i = 0; i < p.Inventory.SlotCount; i++)
+        {
+            var s = p.Inventory[i];
+            if (s.IsEmpty) continue;
+            var def = ItemDatabase.Get(s.Item);
+            if (def != null && (def.IsTool || def.Damage > 0)) continue; // tools and weapons stay with him
+            lost.Add(p.Inventory.TakeSlot(i));
+        }
+        if (lost.Count > 0)
+        {
+            var pile = Piles.Drop(p.X, p.Z, lost);
+            if (pile != null) Sink?.Broadcast(new PileUpsertEvent(pile.Clone(), 0));
+            SyncInventory(netId, p);
+        }
+        // 0.14: the hero lies on the ground for HeroDownSeconds first (death animation for everybody, input
+        // blocked); then RespawnHero stands him up at the town centre (GameAuthority.HeroDown.cs).
+        foreach (var c in _combat.Values)
+            if (c.TargetNet == netId) c.TargetNet = 0;
+        if (_vitalsTrack.TryGetValue(netId, out var down)) down.Weakened = true; // no "Du bist geschwächt" at 0
+        StartHeroDown(netId, p);
+    }
+
+    /// <summary>The end of a defeat: the hero stands again next to the town centre with RespawnHealth.</summary>
+    void RespawnHero(int netId, Player p)
+    {
+        p.Vitals.Set(p.Vitals.Food, p.Vitals.Water, CombatRules.RespawnHealth);
+        double x = p.X, z = p.Z;
+        var tc = NearestTownCentre(TeamOf(netId), p.X, p.Z);
+        if (tc != null)
+        {
+            var f = tc.GetFootprint();
+            (x, z) = FreeSpot(f.CenterX, f.Z1 + 1.6);
+        }
+        p.X = x;
+        p.Z = z;
+        p.Swimming = false;
+        foreach (var c in _combat.Values)
+            if (c.TargetNet == netId) c.TargetNet = 0;
+        if (_vitalsTrack.TryGetValue(netId, out var track)) SendVitals(netId, p, track, force: true);
+        else Sink?.Send(netId, new VitalsEvent(p.Vitals.Food, p.Vitals.Water, p.Vitals.Health));
+        Sink?.Send(netId, new HeroRespawnEvent(x, z));
+        Sink?.Broadcast(new HeroDownEvent(netId, false, x, z)); // 0.14: the others see him again there
+        PlayerRespawned?.Invoke(netId, x, z);
+    }
+
+    /// <summary>A hit event to the players near the spot.</summary>
+    void SendHit(CombatHitEvent e, double x, double z)
+    {
+        if (Sink == null) return;
+        double r2 = CombatRules.HitEventRadius * CombatRules.HitEventRadius;
+        foreach (var (netId, p) in _players)
+        {
+            double dx = p.X - x, dz = p.Z - z;
+            if (dx * dx + dz * dz <= r2 || netId == e.TargetNet || netId == e.ByNet) Sink.Send(netId, e);
+        }
+    }
+
+    /// <summary>An enemy was hit: it turns on the attacker (aggressive modes) or runs away (peaceful).</summary>
+    void Provoke(Unit enemy, long byUnit, int byNet, double fromX, double fromZ)
+    {
+        var c = CombatOf(enemy);
+        if (!CombatRules.Aggressive(EnemyMode))
+        {
+            c.FleeFromX = fromX;
+            c.FleeFromZ = fromZ;
+            c.FleeUntil = _combatClock + 6;
+            return;
+        }
+        if (c.TargetUnit != 0 || c.TargetNet != 0) return;
+        c.TargetUnit = byUnit;
+        c.TargetNet = byNet;
+        c.Returning = false;
+    }
+
+    // ---------------------------------------------------------------- stepping (called from StepUnit)
+
+    /// <summary>Walking speed factor of the combat orders (enemies run at their kind's speed, wander slower).</summary>
+    double CombatSpeed(Unit u)
+    {
+        if (u.Order == UnitOrder.Flee) return 1.15;
+        if (u.Order != UnitOrder.Roam) return 1.0;
+        var k = EnemyDatabase.Get(u.Kind);
+        if (k == null) return 1.0;
+        return _combat.TryGetValue(u.Id, out var c) && c.Running ? k.Speed : k.Speed * k.WanderSpeed;
+    }
+
+    void CombatStep(Unit u, UnitBrain b, double dt)
+    {
+        var c = CombatOf(u);
+        if (c.Cooldown > 0) c.Cooldown -= dt;
+        switch (u.Order)
+        {
+            case UnitOrder.Attack:
+                WorkerAttackStep(u, b, c, dt);
+                break;
+            case UnitOrder.Flee:
+                FleeStep(u, b, c, dt);
+                break;
+            default:
+                EnemyStep(u, b, c, dt);
+                break;
+        }
+    }
+
+    void WorkerAttackStep(Unit u, UnitBrain b, CombatState c, double dt)
+    {
+        var t = Units.Get(u.Target);
+        if (t == null || !CombatRules.IsHostile(t) || _unitCoarseMode)
+        {
+            SetIdle(u); // target gone, or far from every player (no fights in the coarse simulation)
+            return;
+        }
+        double d = Dist(u.X, u.Z, t.X, t.Z);
+        if (d > CombatRules.WorkerChaseLimit)
+        {
+            SetIdle(u);
+            return;
+        }
+        double reach = CombatRules.WorkerReach + UnitRules.Radius + CombatRules.RadiusOf(t);
+        if (d <= reach)
+        {
+            StopWalking(b);
+            c.HasChase = false;
+            u.Activity = UnitActivity.Work;
+            Face(u, t.X - u.X, t.Z - u.Z);
+            if (c.Cooldown <= 0)
+            {
+                c.Cooldown = CombatRules.WorkerAttackSeconds;
+                Provoke(t, u.Id, 0, u.X, u.Z);
+                HurtUnit(t, CombatRules.WorkerBlow(u), u.Id, 0);
+            }
+            return;
+        }
+        Chase(u, b, c, t.X, t.Z, reach, dt);
+    }
+
+    void FleeStep(Unit u, UnitBrain b, CombatState c, double dt)
+    {
+        var tc = NearestTownCentre(u.Team, u.X, u.Z);
+        if (tc == null)
+        {
+            if (u.Want != "alarm" && CombatRules.Fraction(u) >= CombatRules.WorkerHealed) SetIdle(u);
+            else u.Activity = UnitActivity.Idle;
+            return;
+        }
+        var f = tc.GetFootprint();
+        if (f.DistanceTo(u.X, u.Z) <= CombatRules.ShelterRadius)
+        {
+            StopWalking(b);
+            u.Activity = UnitActivity.Idle;
+            if (u.Want != "alarm" && CombatRules.Fraction(u) >= CombatRules.WorkerHealed) SetIdle(u);
+            return;
+        }
+        // A spot around the town centre by id (the crowd spreads around it).
+        double a = (u.Id * 2.399963) % Math.Tau;
+        double r = Math.Max(f.W, f.D) * 0.5 + 1.2 + (u.Id % 3) * 0.7;
+        double sx = f.CenterX + Math.Cos(a) * r, sz = f.CenterZ + Math.Sin(a) * r;
+        c.Running = true;
+        if (Walk(u, b, sx, sz, 0.6, dt) == WalkResult.Failed) b.Wait = 1.0;
+    }
+
+    void EnemyStep(Unit u, UnitBrain b, CombatState c, double dt)
+    {
+        var kind = EnemyDatabase.Get(u.Kind);
+        if (kind == null) return;
+        bool raiding = Raiding(u, out double rx, out double rz);
+        double hx = raiding ? rx : u.AnchorX, hz = raiding ? rz : u.AnchorZ;
+        double leash = kind.Leash + (raiding ? 30 : 0);
+        if (_unitCoarseMode)
+        {
+            // Far from every player: no targets, no fights; wander or walk the raid.
+            c.TargetUnit = 0;
+            c.TargetNet = 0;
+            c.Running = raiding;
+            if (raiding && SiegeStep(u, b, c, kind, dt)) return; // 0.14: walls and buildings, roughly (GameAuthority.Defense.cs)
+            WanderStep(u, b, c, kind, hx, hz, raiding ? 8 : kind.WanderRadius, dt);
+            return;
+        }
+        bool aggressive = CombatRules.Aggressive(EnemyMode);
+        c.Scan -= dt;
+        if (!aggressive)
+        {
+            if (c.Scan <= 0)
+            {
+                c.Scan = 0.5;
+                if (NearestThreat(u, kind.FleeDistance, out double fx, out double fz))
+                {
+                    c.FleeFromX = fx;
+                    c.FleeFromZ = fz;
+                    c.FleeUntil = Math.Max(c.FleeUntil, _combatClock + 2);
+                }
+            }
+            if (_combatClock < c.FleeUntil)
+            {
+                // Run away from the threat (a point 10 m further along the line).
+                double dx = u.X - c.FleeFromX, dz = u.Z - c.FleeFromZ, d = Math.Max(0.1, Math.Sqrt(dx * dx + dz * dz));
+                c.Running = true;
+                if (Walk(u, b, u.X + dx / d * 10, u.Z + dz / d * 10, 1.0, dt) == WalkResult.Failed) c.FleeUntil = _combatClock;
+                return;
+            }
+            c.Running = false;
+            WanderStep(u, b, c, kind, hx, hz, kind.WanderRadius, dt);
+            return;
+        }
+        if (c.Scan <= 0)
+        {
+            c.Scan = 0.5;
+            if (c.TargetUnit == 0 && c.TargetNet == 0 && !c.Returning) Acquire(u, c, kind, hx, hz, leash);
+        }
+        if (TargetOf(c, out double tx, out double tz, out float tr, out Unit tu, out Player tp, out int tnet))
+        {
+            if (!CombatRules.WithinLeash(hx, hz, tx, tz, leash))
+            {
+                // Out of the leash: back home (and heal there).
+                c.TargetUnit = 0;
+                c.TargetNet = 0;
+                c.Returning = true;
+                c.HasChase = false;
+            }
+            else
+            {
+                double reach = kind.Reach + kind.Radius + tr;
+                double d = Dist(u.X, u.Z, tx, tz);
+                c.Running = true;
+                if (d <= reach)
+                {
+                    StopWalking(b);
+                    c.HasChase = false;
+                    u.Activity = UnitActivity.Work;
+                    Face(u, tx - u.X, tz - u.Z);
+                    if (c.Cooldown <= 0)
+                    {
+                        c.Cooldown = kind.AttackSeconds;
+                        float dmg = kind.Damage * EnemyDatabase.Mode(EnemyMode).Damage;
+                        if (tu != null) HurtUnit(tu, dmg, u.Id, 0);
+                        else if (tp != null) HurtHero(tnet, tp, dmg, u);
+                    }
+                    return;
+                }
+                if (c.Cooldown < 0.35) c.Cooldown = 0.35; // a short wind-up after closing in
+                Chase(u, b, c, tx, tz, reach, dt);
+                return;
+            }
+        }
+        if (raiding && SiegeStep(u, b, c, kind, dt)) // 0.14: walls, gates and buildings of the raided village (GameAuthority.Defense.cs)
+        {
+            c.Returning = false;
+            return;
+        }
+        if (c.Returning)
+        {
+            c.Running = false;
+            if (Walk(u, b, hx, hz, 2.0, dt) != WalkResult.Walking)
+            {
+                c.Returning = false;
+                if (u.Damage > 0) Mark(u, () => u.Damage = 0);
+            }
+            return;
+        }
+        c.Running = raiding && Dist(u.X, u.Z, hx, hz) > 10;
+        WanderStep(u, b, c, kind, hx, hz, raiding ? 8 : kind.WanderRadius, dt);
+    }
+
+    void WanderStep(Unit u, UnitBrain b, CombatState c, EnemyKindDef kind, double hx, double hz, double radius, double dt)
+    {
+        c.Wander -= dt;
+        bool far = Dist(u.X, u.Z, hx, hz) > radius + 4;
+        if (c.Wander <= 0 || (far && Dist(u.GoalX, u.GoalZ, hx, hz) > radius + 1))
+        {
+            var rng = CombatRng;
+            c.Wander = 5 + rng.NextDouble() * 9;
+            double a = rng.NextDouble() * Math.Tau, r = Math.Sqrt(rng.NextDouble()) * radius;
+            u.GoalX = hx + Math.Cos(a) * r;
+            u.GoalZ = hz + Math.Sin(a) * r;
+        }
+        if (b.Wait > 0)
+        {
+            u.Activity = UnitActivity.Idle;
+            return;
+        }
+        var res = Walk(u, b, u.GoalX, u.GoalZ, 0.6, dt);
+        if (res != WalkResult.Walking)
+        {
+            b.Wait = 1.0 + CombatRng.NextDouble() * 2; // sniff around a little
+            if (res == WalkResult.Failed) c.Wander = 0;
+        }
+    }
+
+    /// <summary>Closes in on a moving target: straight when close and clear, else along a path to a goal that follows the target in steps.</summary>
+    void Chase(Unit u, UnitBrain b, CombatState c, double tx, double tz, double reach, double dt)
+    {
+        double d = Dist(u.X, u.Z, tx, tz);
+        if (d < 8 && ClearLine(u.X, u.Z, tx, tz))
+        {
+            StopWalking(b);
+            c.HasChase = false;
+            double step = Math.Min(UnitRules.Speed * SpeedOf(u) * dt, Math.Max(0, d - reach * 0.85));
+            u.X += (tx - u.X) / d * step;
+            u.Z += (tz - u.Z) / d * step;
+            Face(u, tx - u.X, tz - u.Z);
+            u.Activity = UnitActivity.Walk;
+            return;
+        }
+        if (!c.HasChase || Dist(c.ChaseX, c.ChaseZ, tx, tz) > 2.5)
+        {
+            c.ChaseX = tx;
+            c.ChaseZ = tz;
+            c.HasChase = true;
+        }
+        if (Walk(u, b, c.ChaseX, c.ChaseZ, reach * 0.8, dt) == WalkResult.Failed)
+        {
+            // Unreachable (water, cliff): give up.
+            c.HasChase = false;
+            if (u.Order == UnitOrder.Attack) SetIdle(u);
+            else
+            {
+                c.TargetUnit = 0;
+                c.TargetNet = 0;
+                c.Returning = true;
+            }
+        }
+    }
+
+    bool ClearLine(double ax, double az, double bx, double bz)
+    {
+        double d = Dist(ax, az, bx, bz);
+        int n = Math.Max(1, (int)Math.Ceiling(d / 0.6));
+        for (int i = 1; i < n; i++)
+        {
+            double t = (double)i / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+            if (ObstacleAt(x, z, UnitRules.Radius)) return false;
+        }
+        foreach (var bl in Buildings.All)
+        {
+            var f = bl.GetFootprint();
+            if (f.DistanceTo((ax + bx) * 0.5, (az + bz) * 0.5) > d * 0.5 + 1) continue;
+            if (LevelRules.IsWalkable(BuildingDatabase.Get(bl.Def))) continue;
+            for (int i = 1; i < n; i++)
+            {
+                double t = (double)i / n;
+                if (f.DistanceTo(ax + (bx - ax) * t, az + (bz - az) * t) < UnitRules.Radius) return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>Where the current target is; false (and the target cleared) if it is gone or dead.</summary>
+    bool TargetOf(CombatState c, out double x, out double z, out float radius, out Unit unit, out Player player, out int netId)
+    {
+        x = z = 0;
+        radius = 0;
+        unit = null;
+        player = null;
+        netId = 0;
+        if (c.TargetUnit != 0)
+        {
+            var t = Units.Get(c.TargetUnit);
+            if (t == null || t.Activity == UnitActivity.Inside)
+            {
+                c.TargetUnit = 0;
+                return false;
+            }
+            (x, z, radius, unit) = (t.X, t.Z, CombatRules.RadiusOf(t), t);
+            return true;
+        }
+        if (c.TargetNet != 0)
+        {
+            if (!_players.TryGetValue(c.TargetNet, out var p) || p.Swimming || p.Vitals.Health <= 0 || HeroIsDown(c.TargetNet))
+            {
+                c.TargetNet = 0;
+                return false;
+            }
+            (x, z, radius, player, netId) = (p.X, p.Z, (float)PlayerRadius, p, c.TargetNet);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>The nearest hero or worker within the aggro radius (and within the leash of home) becomes the target.</summary>
+    void Acquire(Unit u, CombatState c, EnemyKindDef kind, double hx, double hz, double leash)
+    {
+        double night = Clock?.Night ?? 0;
+        double aggro = kind.AggroDay + (kind.AggroNight - kind.AggroDay) * night;
+        double best = aggro;
+        int bestNet = 0;
+        Unit bestUnit = null;
+        foreach (var (netId, p) in _players)
+        {
+            if (p.Swimming || p.Vitals.Health <= 0 || HeroIsDown(netId)) continue;
+            double d = Dist(u.X, u.Z, p.X, p.Z);
+            if (d < best && CombatRules.WithinLeash(hx, hz, p.X, p.Z, leash) && !BehindWalls(u, p.X, p.Z)) // 0.14
+            {
+                best = d;
+                bestNet = netId;
+            }
+        }
+        foreach (var w in WorkersNear(u.X, u.Z, aggro))
+        {
+            double d = Dist(u.X, u.Z, w.X, w.Z);
+            if (d < best && CombatRules.WithinLeash(hx, hz, w.X, w.Z, leash) && !BehindWalls(u, w.X, w.Z)) // 0.14
+            {
+                best = d;
+                bestUnit = w;
+                bestNet = 0;
+            }
+        }
+        if (bestUnit == null && bestNet == 0) return;
+        c.TargetUnit = bestUnit?.Id ?? 0;
+        c.TargetNet = bestUnit == null ? bestNet : 0;
+        c.HasChase = false;
+        NoticeAttack(kind);
+    }
+
+    /// <summary>"Wölfe greifen an!" to everybody, at most once a minute per kind.</summary>
+    void NoticeAttack(EnemyKindDef kind)
+    {
+        if (_attackNotice.TryGetValue(kind.Id, out double last) && _combatClock - last < 60) return;
+        _attackNotice[kind.Id] = _combatClock;
+        Sink?.Broadcast(new NoticeEvent($"{(kind.Plural.Length > 0 ? kind.Plural : kind.Name)} greifen an!", true));
+    }
+
+    bool NearestThreat(Unit u, double radius, out double x, out double z)
+    {
+        x = z = 0;
+        double best = radius;
+        bool found = false;
+        foreach (var p in _players.Values)
+        {
+            double d = Dist(u.X, u.Z, p.X, p.Z);
+            if (d < best)
+            {
+                (best, x, z, found) = (d, p.X, p.Z, true);
+            }
+        }
+        foreach (var w in WorkersNear(u.X, u.Z, radius))
+        {
+            double d = Dist(u.X, u.Z, w.X, w.Z);
+            if (d < best)
+            {
+                (best, x, z, found) = (d, w.X, w.Z, true);
+            }
+        }
+        return found;
+    }
+
+    // Workers in 16 m cells, rebuilt at most twice a second while enemies look for targets.
+    readonly Dictionary<(int, int), List<Unit>> _workerGrid = new();
+    double _workerGridTime = double.NegativeInfinity;
+    const double WorkerCell = 16;
+
+    IEnumerable<Unit> WorkersNear(double x, double z, double radius)
+    {
+        if (_combatClock - _workerGridTime >= 0.5 || _combatClock < _workerGridTime)
+        {
+            _workerGridTime = _combatClock;
+            foreach (var l in _workerGrid.Values) l.Clear();
+            foreach (var b in SimList())
+            {
+                var w = b.Unit;
+                if (b.Coarse || w.Kind != UnitRules.Worker || CombatRules.IsHostile(w) || w.Activity == UnitActivity.Inside) continue;
+                var key = ((int)Math.Floor(w.X / WorkerCell), (int)Math.Floor(w.Z / WorkerCell));
+                if (!_workerGrid.TryGetValue(key, out var list)) _workerGrid[key] = list = new List<Unit>();
+                list.Add(w);
+            }
+        }
+        int x0 = (int)Math.Floor((x - radius) / WorkerCell), x1 = (int)Math.Floor((x + radius) / WorkerCell);
+        int z0 = (int)Math.Floor((z - radius) / WorkerCell), z1 = (int)Math.Floor((z + radius) / WorkerCell);
+        for (int gz = z0; gz <= z1; gz++)
+        for (int gx = x0; gx <= x1; gx++)
+        {
+            if (!_workerGrid.TryGetValue((gx, gz), out var list)) continue;
+            foreach (var w in list)
+                if (Units.Get(w.Id) == w) yield return w;
+        }
+    }
+
+    /// <summary>
+    /// Bandits raid RaidAfterSeconds after the camp appeared (or after their last raid) for RaidSeconds, at the
+    /// town centre nearest to their camp; then the timer starts again. Aggressive modes only.
+    /// </summary>
+    bool Raiding(Unit u, out double x, out double z)
+    {
+        x = z = 0;
+        if (u.Kind != CombatRules.Bandit || !CombatRules.Aggressive(EnemyMode)) return false;
+        double since = Changes.Now - u.Source, after = EnemyDatabase.Mode(EnemyMode).RaidAfterSeconds;
+        if (since < after) return false;
+        if (since > after + RaidSeconds)
+        {
+            u.Source = (long)Math.Floor(Changes.Now); // the next raid later (saved with the unit)
+            return false;
+        }
+        var tc = NearestTownCentre(VillageRules.DefaultTeam, u.AnchorX, u.AnchorZ, anyTeam: true);
+        if (tc == null) return false;
+        var f = tc.GetFootprint();
+        (x, z) = (f.CenterX, f.CenterZ);
+        string key = $"raid:{Math.Round(u.AnchorX)}:{Math.Round(u.AnchorZ)}";
+        if (!_attackNotice.TryGetValue(key, out double last) || _combatClock - last > RaidSeconds + 60)
+        {
+            _attackNotice[key] = _combatClock;
+            Sink?.Broadcast(new NoticeEvent("Banditen überfallen dein Dorf!", true));
+        }
+        return true;
+    }
+
+    /// <summary>Seconds a raid lasts before the bandits go home.</summary>
+    public const double RaidSeconds = 150;
+
+    Building NearestTownCentre(int team, double x, double z, bool anyTeam = false)
+    {
+        Building best = null;
+        double bestD = double.MaxValue;
+        foreach (var b in Buildings.All)
+        {
+            if (b.Def != VillageRules.TownCenter || b.Construction != null) continue;
+            if (!anyTeam && VillageRules.TeamOf(b) != team) continue;
+            double d = b.GetFootprint().DistanceTo(x, z);
+            if (d < bestD)
+            {
+                bestD = d;
+                best = b;
+            }
+        }
+        return best;
+    }
+
+    // ---------------------------------------------------------------- time: regeneration and spawning
+
+    void TickCombat(double dt)
+    {
+        _combatClock += dt;
+        _regenTimer += dt;
+        if (_regenTimer >= 1.0)
+        {
+            _regenTimer = 0;
+            Regenerate();
+        }
+        _spawnTimer += dt;
+        if (_spawnTimer < EnemyDatabase.Spawn.IntervalSeconds) return;
+        _spawnTimer = 0;
+        if (EnemySpawning && EnemyMode != EnemyMode.Off && _players.Count > 0) SpawnRound();
+    }
+
+    readonly List<long> _regenDone = new();
+
+    void Regenerate()
+    {
+        if (_hurt.Count == 0) return;
+        _regenDone.Clear();
+        foreach (long id in _hurt)
+        {
+            var u = Units.Get(id);
+            if (u == null || u.Damage <= 0)
+            {
+                _regenDone.Add(id);
+                continue;
+            }
+            if (CombatRules.IsHostile(u)) continue; // enemies heal when they get home
+            var c = CombatOf(u);
+            if (_combatClock - c.LastHurt < CombatRules.RegenDelay) continue;
+            c.Regen += 1.0;
+            if (c.Regen < CombatRules.RegenStep) continue;
+            c.Regen = 0;
+            bool sheltered = u.Order == UnitOrder.Flee && u.Activity != UnitActivity.Walk;
+            float amount = CombatRules.RegenAmount * (sheltered ? 3f : 1f);
+            u.Damage = Math.Max(0f, u.Damage - amount);
+            _unitsDirty.Add(u.Id);
+            if (u.Damage <= 0) _regenDone.Add(id);
+        }
+        foreach (long id in _regenDone) _hurt.Remove(id);
+    }
+
+    /// <summary>One round of the spawn rules (EnemyDatabase.Spawn, the world option's caps): wolf packs near heroes in forests, bandit camps far from villages; far wolves vanish.</summary>
+    void SpawnRound()
+    {
+        var rules = EnemyDatabase.Spawn;
+        var mode = EnemyDatabase.Mode(EnemyMode);
+        var rng = CombatRng;
+        bool night = (Clock?.Night ?? 0) > 0.5;
+        int total = 0;
+        var wolves = new Dictionary<(long, long), int>();
+        var camps = new List<(double X, double Z)>();
+        var gone = new List<long>();
+        foreach (var u in Units.All)
+        {
+            if (!CombatRules.IsHostile(u)) continue;
+            total++;
+            if (u.Kind == CombatRules.Wolf)
+            {
+                if (!NearAnyPlayer(u.X, u.Z, rules.DespawnDistance)) gone.Add(u.Id);
+                var r = CombatRules.RegionOf(u.AnchorX, u.AnchorZ, rules.RegionSize); // by home: wandering does not move a wolf between caps
+                wolves[r] = wolves.GetValueOrDefault(r) + 1;
+            }
+            else if (u.Kind == CombatRules.Bandit && !camps.Any(cp => Dist(cp.X, cp.Z, u.AnchorX, u.AnchorZ) < 5)) camps.Add((u.AnchorX, u.AnchorZ));
+        }
+        foreach (long id in gone)
+        {
+            _combat.Remove(id);
+            RemoveUnit(id);
+            total--;
+        }
+        var buildings = Buildings.All.Select(b =>
+        {
+            var f = b.GetFootprint();
+            return (f.CenterX, f.CenterZ, b.Def == VillageRules.TownCenter);
+        }).ToList();
+        float Ground(double x, double z) => GroundAt?.Invoke(x, z) ?? 1f;
+        // Wolf packs near heroes, in forests.
+        int cap = CombatRules.WolfCap(EnemyMode, night);
+        foreach (var p in _players.Values.ToList())
+        {
+            if (total >= mode.MaxEnemies) break;
+            if (rng.NextDouble() > (night ? rules.WolfChanceNight : rules.WolfChanceDay)) continue;
+            for (int attempt = 0; attempt < 6; attempt++)
+            {
+                double a = rng.NextDouble() * Math.Tau, d = rules.MinDistance + rng.NextDouble() * (rules.MaxDistance - rules.MinDistance);
+                double x = p.X + Math.Cos(a) * d, z = p.Z + Math.Sin(a) * d;
+                if (!CombatRules.SpawnAllowed(x, z, Changes.Now, buildings, Ground(x, z), WaterLevel, rules)) continue;
+                if (_players.Values.Any(o => Dist(o.X, o.Z, x, z) < rules.MinDistance)) continue;
+                int trees = Nodes.Near(x, z, rules.ForestRadius).Count(n => n.Id.Kind == ResourceKind.Tree && !Changes.IsDepleted(n.Id));
+                if (trees < rules.ForestTrees) continue;
+                var region = CombatRules.RegionOf(x, z, rules.RegionSize);
+                int pack = rules.PackMin + rng.Next(Math.Max(1, rules.PackMax - rules.PackMin + 1));
+                pack = Math.Min(pack, cap - wolves.GetValueOrDefault(region));
+                if (pack <= 0) break;
+                for (int i = 0; i < pack; i++) SpawnEnemy(CombatRules.Wolf, x + (i % 2) * 1.5, z + (i / 2) * 1.5, x, z);
+                wolves[region] = wolves.GetValueOrDefault(region) + pack;
+                total += pack;
+                break;
+            }
+        }
+        // Bandit camps far from the villages.
+        if (camps.Count < CombatRules.CampCap(EnemyMode) && total < mode.MaxEnemies && rng.NextDouble() < rules.CampChance)
+        {
+            var tcs = Buildings.All.Where(b => b.Def == VillageRules.TownCenter && b.Construction == null).ToList();
+            if (tcs.Count > 0)
+            {
+                var tc = tcs[rng.Next(tcs.Count)].GetFootprint();
+                for (int attempt = 0; attempt < 8; attempt++)
+                {
+                    double a = rng.NextDouble() * Math.Tau, d = rules.CampDistanceMin + rng.NextDouble() * (rules.CampDistanceMax - rules.CampDistanceMin);
+                    double x = tc.CenterX + Math.Cos(a) * d, z = tc.CenterZ + Math.Sin(a) * d;
+                    if (!CombatRules.SpawnAllowed(x, z, Changes.Now, buildings, Ground(x, z), WaterLevel, rules)) continue;
+                    if (buildings.Any(bl => bl.Item3 && Dist(bl.Item1, bl.Item2, x, z) < rules.CampDistanceMin)) continue;
+                    if (camps.Any(cp => Dist(cp.X, cp.Z, x, z) < 250) || _players.Values.Any(o => Dist(o.X, o.Z, x, z) < rules.MinDistance)) continue;
+                    int n = rules.CampMin + rng.Next(Math.Max(1, rules.CampMax - rules.CampMin + 1));
+                    for (int i = 0; i < n; i++)
+                    {
+                        var (ox, oz) = UnitRules.FormationOffset(i, n);
+                        SpawnEnemy(CombatRules.Bandit, x + ox * 2, z + oz * 2, x, z);
+                    }
+                    break;
+                }
+            }
+        }
+    }
+}

@@ -223,5 +223,81 @@
       "icon": "venison.png",
       "food": 25
     },
+    // 0.14 animal husbandry (src/Game/Herds.cs): eggs and meat become Nahrung in the stockpile, wool stays a resource.
+    {
+      "id": "item.egg",
+      "name": "Eier",
+      "description": "Frische Eier aus dem Hühnerstall.",
+      "category": "food",
+      "stackSize": 30,
+      "icon": "egg.png",
+      "food": 6
+    },
+    {
+      "id": "item.meat",
+      "name": "Fleisch",
+      "description": "Fleisch von überzähligen Tieren der Weide oder des Hühnerstalls.",
+      "category": "food",
+      "stackSize": 20,
+      "icon": "meat.png",
+      "food": 20
+    },
+    {
+      "id": "item.wool",
+      "name": "Wolle",
+      "description": "Geschorene Schafwolle. Später wird daraus Stoff.",
+      "category": "resource",
+      "stackSize": 50,
+      "icon": "wool.png"
+    },
+    // 0.14 combat (data/enemies.json): weapons have "damage" (per hit), "attackSeconds" (per swing) and
+    // "reach" (metres beyond the figure); toolClass names the model in the hand ("club", "spear").
+    {
+      "id": "item.wood_club",
+      "name": "Holzkeule",
+      "description": "Ein schwerer Knüppel aus Hartholz, mit dem man sich Wölfe vom Leib hält.",
+      "category": "tool",
+      "stackSize": 1,
+      "icon": "wood_club.png",
+      "toolClass": "club",
+      "durability": 120,
+      "damage": 9,
+      "attackSeconds": 0.9,
+      "reach": 1.3
+    },
+    {
+      "id": "item.stone_spear",
+      "name": "Steinspeer",
+      "description": "Ein langer Speer mit Feuersteinspitze: trifft aus größerem Abstand.",
+      "category": "tool",
+      "stackSize": 1,
+      "icon": "stone_spear.png",
+      "toolClass": "spear",
+      "durability": 150,
+      "damage": 12,
+      "attackSeconds": 1.1,
+      "reach": 2.0
+    },
+    {
+      "id": "item.spear",
+      "name": "Speer",
+      "description": "Ein ausgewogener Jagdspeer aus der Werkbank, mit Fell umwickeltem Griff.",
+      "category": "tool",
+      "stackSize": 1,
+      "icon": "spear.png",
+      "toolClass": "spear",
+      "durability": 260,
+      "damage": 16,
+      "attackSeconds": 1.0,
+      "reach": 2.1
+    },
+    {
+      "id": "item.hide",
+      "name": "Fell",
+      "description": "Das Fell eines Wolfes, gut für Griffe, Riemen und warme Kleidung.",
+      "category": "resource",
+      "stackSize": 20,
+      "icon": "hide.png"
+    },
   ],
 }

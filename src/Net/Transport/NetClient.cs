@@ -414,6 +414,7 @@ public partial class NetClient : Node, IPlayerDirectory
         if (w.Snapshot != null) mirror.ApplySnapshot(w.Snapshot);
         session.Village = mirror.Village; // 0.11
         session.Tech = mirror.Tech; // 0.12
+        session.Terrain = mirror.Terrain; // 0.14: ramps (also applied to the generator below)
         session.NeedsEnabled = mirror.NeedsEnabled;
         session.Entities = EntityStore.FromList(w.Snapshot?.Entities);
         session.Actions = mirror;
@@ -433,7 +434,7 @@ public partial class NetClient : Node, IPlayerDirectory
         Game = new ClientGame
         {
             World = info,
-            Generator = new WorldGenerator(info.Seed, info.Width, info.Height),
+            Generator = new WorldGenerator(info.Seed, info.Width, info.Height) { Edits = mirror.Terrain },
             Session = session,
             Mirror = mirror,
             Player = start,

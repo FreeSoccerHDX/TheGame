@@ -36,6 +36,7 @@ public partial class GameCursor : Node
         ["axe"] = new(3, 15), ["pickaxe"] = new(7, 7), ["hammer"] = new(7, 7), ["movehere"] = new(8, 29),
         ["build_blocked"] = new(3, 2), ["resize_h"] = new(16, 16), ["resize_v"] = new(16, 16),
         ["resize_d1"] = new(16, 16), ["resize_d2"] = new(16, 16),
+        ["attack"] = new(3, 3),
     };
 
     /// <summary>Images of the fixed shapes (the Arrow shape is chosen per frame).</summary>
@@ -214,11 +215,12 @@ public partial class GameCursor : Node
             _hoverUnit = u != null && u.Team == units.LocalTeam ? u : null;
         }
         if (units == null) _hoverUnit = null;
+        if (units?.HoverEnemy != null) return "attack"; // 0.14
         if (_hoverUnit != null) return "grab";
         if (p.HoverPile != null) return "grab";
         if (p.HoverBuilding is { } b)
         {
-            if (b.Construction != null) return "hammer";
+            if (b.Construction != null || DefenseRules.HeroRepairs(b)) return "hammer"; // 0.14: repair
             return ordering || PlayerCharacter.CanUse(b) ? "grab" : "arrow";
         }
         if (p.HoverNode is { } node) return node.IsTree ? "axe" : "pickaxe";

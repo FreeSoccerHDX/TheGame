@@ -41,6 +41,7 @@ HOTSPOTS = {
     "busy": (3, 2), "wait": (16, 16), "forbidden": (16, 16), "axe": (3, 15), "pickaxe": (7, 7),
     "hammer": (7, 7), "movehere": (8, 29), "build_blocked": (3, 2),
     "resize_h": (16, 16), "resize_v": (16, 16), "resize_d1": (16, 16), "resize_d2": (16, 16),
+    "attack": (3, 3),
 }
 
 
@@ -287,6 +288,23 @@ def c_movehere(p):
     p.circle((8, 2.6), 1.6, BRASS[2], OUTLINE, 0.35)
 
 
+def c_attack(p):
+    """0.14: a short flint-bladed sword pointing to the upper left (over enemies)."""
+    tip, guard = (3.0, 3.0), (17.0, 17.0)
+    down = (D, D)
+    side = (D, -D)
+    blade = [tip, along(guard, down, side, -0.6, 2.4), along(guard, down, side, 0.0, 2.2),
+             along(guard, down, side, 0.0, -2.2), along(guard, down, side, -0.6, -2.4)]
+    p.poly(blade, IRON[1], OUTLINE, 0.4)
+    p.poly([tip, along(guard, down, side, -0.6, 2.4), along(guard, down, side, 0.0, 2.2), along(guard, down, side, 0.0, 0.0)], IRON[2])
+    p.line([along(tip, down, side, 2.0, 0.0), along(guard, down, side, -2.0, 0.0)], IRON[3], 0.6)
+    p.poly(thick(along(guard, down, side, 0.4, 5.6), along(guard, down, side, 0.4, -5.6), 2.2), BRASS[1], OUTLINE, 0.35)
+    handle(p, along(guard, down, side, 1.6, 0.0), (26.2, 26.2), 2.6)
+    p.poly(thick(along(guard, down, side, 3.4, 0.0), along(guard, down, side, 7.0, 0.0), 3.0), LEATHER[1], OUTLINE, 0.3)
+    p.circle((27.2, 27.2), 1.9, BRASS[2], OUTLINE, 0.35)
+    p.circle((4.6, 4.6), 0.9, RED[2])
+
+
 def c_resize(p, ang):
     arrowhead(p, (16, 16), ang, 6.2, 4.8, 6.8)
     arrowhead(p, (16, 16), ang + math.pi, 6.2, 4.8, 6.8)
@@ -298,6 +316,7 @@ CURSORS = {
     "hammer": c_hammer, "movehere": c_movehere, "build_blocked": c_build_blocked,
     "resize_h": lambda p: c_resize(p, 0), "resize_v": lambda p: c_resize(p, math.pi / 2),
     "resize_d1": lambda p: c_resize(p, math.pi / 4), "resize_d2": lambda p: c_resize(p, -math.pi / 4),
+    "attack": c_attack,
 }
 
 

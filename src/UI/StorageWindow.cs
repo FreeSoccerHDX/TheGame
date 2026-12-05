@@ -39,6 +39,7 @@ public partial class StorageWindow : Control
     readonly GridContainer _grid;
     readonly ItemTooltip _tooltip;
     readonly List<StorageSlot> _slots = new();
+    readonly HerdSection _herd = new(); // 0.14: pasture, chicken coop (HerdSection.cs)
 
     WorldSession _session;
     BuildingStore _store;
@@ -89,6 +90,7 @@ public partial class StorageWindow : Control
 
         _hint = CraftingStyle.Text(HintPut, 13, UiTheme.TextDim);
         col.AddChild(_hint);
+        col.AddChild(_herd); // 0.14
 
         _tooltip = new ItemTooltip { Name = "Tooltip", Visible = false };
         AddChild(_tooltip);
@@ -98,6 +100,8 @@ public partial class StorageWindow : Control
     // ---------------------------------------------------------------- public API
 
     public bool IsOpen => Visible;
+    /// <summary>0.14: the herd part of the window (pasture, coop; tests).</summary>
+    public HerdSection Herd => _herd;
     /// <summary>True while the pointer is over the open panel or a chest slot is dragged.</summary>
     public bool IsPointerOver => IsOpen && (_dragFrom >= 0 || _panel.GetGlobalRect().HasPoint(_pointer));
     /// <summary>Screen rectangle of the panel while open, otherwise empty.</summary>
@@ -306,6 +310,7 @@ public partial class StorageWindow : Control
             if (!content[i].IsEmpty) used++;
         }
         _usage.Text = $"{used} / {_slots.Count}";
+        _herd.Show(_store?.Get(BuildingId), _session); // 0.14: the herd of a pasture or coop
         if (_hovered >= 0) UpdateTooltip();
     }
 

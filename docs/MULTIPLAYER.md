@@ -39,7 +39,10 @@ technisch dasselbe wie ein Host ohne Mitspieler.
   zwischen Inventar und Kiste verschieben; ab 0.13 (Protokoll 9) Held baut per Schlag, Mitarbeiten in Betrieben
   (`HeroWorkCommand`), Entnehmen aus dem Dorflager, Trinken am Dorfzentrum aus dem Wasservorrat, Setzling pflanzen,
   Arbeitsbereich verschieben; Werkzeug-Abnutzung, Arbeiter in Minen (`UnitActivity.Inside`) und gepflanzte/geräumte
-  Baumstellen gehen über die bestehenden Einheiten-, Gebäude- und Knoten-Ereignisse. Die Authority prüft jeden Befehl (Reichweite zur zuletzt
+  Baumstellen gehen über die bestehenden Einheiten-, Gebäude- und Knoten-Ereignisse; ab 0.14 (Protokoll 10) Gegner schlagen
+  (`HitEnemyCommand`), Alarm, Palisade als Linie (`PlaceWallCommand`), Rampe graben (`PlaceRampCommand`), Herde (`HerdCommand`);
+  Ereignisse für Treffer, Pfeile, Gebäudeschaden, Lebenspunkte der Helden (`PlayerHealthEvent`), Fallen und Aufstehen
+  (`HeroDownEvent`, `HeroRespawnEvent`) und Geländeänderung (`TerrainEditEvent`). Die Authority prüft jeden Befehl (Reichweite zur zuletzt
   bekannten Position, Werkzeug im Inventar, Schlagrate, Platz, Rezept und Zutaten, Station in der Nähe, Wasser, Bauplatz und Baukosten).
 * **Ereignisse** (`GameEvent`): Knoten geändert (an alle, mit Effekt Schlag/Fällen/Zerbröseln),
   Beutel neu/geändert/weg (an alle), Gebäude neu/geändert/weg samt Kisteninhalt (an alle), Inventar, Gewinn, Hinweis, Arbeit beendet, Herstell-Warteschlange,

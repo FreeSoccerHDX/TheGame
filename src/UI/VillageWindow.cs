@@ -39,6 +39,7 @@ public partial class VillageWindow : Control
     readonly AmountSelector _amount;
     readonly Button _train, _cancel;
     readonly Button _research;
+    readonly Button _alarm; // 0.14
     // 0.13: taking items out of the stockpile and drinking at the town centre.
     readonly Dictionary<string, Button> _stockRows = new();
     readonly Label _takeTitle, _takeInfo;
@@ -170,6 +171,17 @@ public partial class VillageWindow : Control
         _jobsButton.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         _jobsButton.Pressed += JobsPressed;
         header.AddChild(_jobsButton);
+        // 0.14: "Alarm" sends every worker to the town centre (sheltered, they heal faster); again = "Entwarnung".
+        _alarm = AccentButton("Alarm", 130);
+        _alarm.Name = "Alarm";
+        _alarm.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _alarm.Pressed += () =>
+        {
+            Send(new AlarmCommand(!AlarmOn));
+            AudioManager.Play(Sfx.AlarmBell);
+            _dirty = true;
+        };
+        header.AddChild(_alarm);
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
         close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -424,6 +436,7 @@ public partial class VillageWindow : Control
         _title.Text = def.Name;
         _trainColumn.Visible = VillageRules.Trains(def);
         _research.Visible = VillageRules.Trains(def);
+        _alarm.Visible = VillageRules.Trains(def);
         _drinkColumn.Visible = VillageRules.CanDrinkAt(def) && _session?.NeedsEnabled != false;
         _jobsColumn.Visible = _jobsButton.Visible = VillageRules.Trains(def);
         if (!VillageRules.Trains(def)) _jobsPopup.Close();
@@ -526,11 +539,26 @@ public partial class VillageWindow : Control
             RefreshTraining(b, def);
             RefreshJobs();
             RefreshDrink();
+            RefreshAlarm();
         }
         else _status.Text = "";
     }
 
     int Capacity(string key) => _store == null ? int.MaxValue : StorageRules.Capacity(_store.All, Team, key);
+
+    /// <summary>0.14: true while own workers shelter in the town centre (the authority's alarm order).</summary>
+    public bool AlarmOn => (_session?.Units?.All ?? Array.Empty<Unit>()).Any(u => u.Team == Team && u.Order == UnitOrder.Flee && u.Want == "alarm");
+
+    /// <summary>Rectangle of the alarm button (tests).</summary>
+    public Rect2 AlarmButtonRect => _alarm.GetGlobalRect();
+
+    void RefreshAlarm()
+    {
+        bool on = AlarmOn;
+        _alarm.Text = on ? "Entwarnung" : "Alarm";
+        _alarm.TooltipText = on ? "Die Arbeiter gehen wieder an ihre Arbeit" : "Alle Arbeiter laufen zum Dorfzentrum und warten dort (heilen schneller)";
+        _alarm.Disabled = _session?.Actions == null;
+    }
 
     void RefreshJobs()
     {

@@ -184,7 +184,7 @@ public static class FoodRules
             case Forester:
                 return $"{s?.Saplings?.Count ?? 0} Setzlinge wachsen"; // 0.13: the authority counts its planted saplings (GameAuthority.Forestry.cs)
             default:
-                return "";
+                return HerdRules.StatusText(b) ?? ""; // 0.14: pasture, chicken coop (Herds.cs)
         }
     }
 }
@@ -235,6 +235,8 @@ public sealed class FoodState
     public bool AreaSet { get; set; }
     public double AreaX { get; set; }
     public double AreaZ { get; set; }
+    /// <summary>0.14 animal husbandry (Herds.cs): the herd of a pasture or chicken coop.</summary>
+    public HerdState Herd { get; set; }
 
     public FoodState Clone() => new()
     {
@@ -249,5 +251,6 @@ public sealed class FoodState
         AreaSet = AreaSet,
         AreaX = AreaX,
         AreaZ = AreaZ,
+        Herd = Herd?.Clone(), // 0.14
     };
 }

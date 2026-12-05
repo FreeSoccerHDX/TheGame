@@ -233,6 +233,9 @@ public sealed partial class GameAuthority
                 HeroWorkDone++;
                 return true;
             }
+            case HerdRules.Pasture: // 0.14 (GameAuthority.Herds.cs)
+            case HerdRules.Coop:
+                return HeroHerdStep(ref j.Timer, b, dt);
             default:
                 return false;
         }
