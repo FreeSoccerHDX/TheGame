@@ -77,6 +77,10 @@ public static class Program
         BuildingUiTests.Register(Add); // 0.15: building windows, player and village buildings, mill recipe
         ProfilerTests.Register(Add); // 0.15: in-game profiler statistics
         JobLogicTests.Register(Add); // 0.15: demand-driven gathering, store-blocked workers, stockpile caps
+        IndustryTests.Register(Add); // 0.16: power poles, network cache, steam engine, powered industry
+        CaveTests.Register(Add); // 0.16: caves, room generator, bosses, loot
+        RuneTests.Register(Add); // 0.16: attribute schema, modifier pipeline, runes
+        HeroSkillTests.Register(Add); // 0.16: experience, skill trees, equipment, abilities
 
         int passed = 0, failed = 0;
         foreach (var (name, body) in Tests)

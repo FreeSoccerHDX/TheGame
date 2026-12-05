@@ -335,6 +335,16 @@ public partial class InventoryWindow : Control
             Actions.Send(new Net.PlantSaplingCommand(index, double.NaN, double.NaN));
             return true;
         }
+        if (!stack.IsEmpty && RuneRules.IsRune(stack.Item)) // 0.16: right click puts a rune into the first free rune slot
+        {
+            Actions.Send(new Net.SocketRuneCommand(index, -1));
+            return true;
+        }
+        if (!stack.IsEmpty && EquipmentRules.IsEquipment(stack.Item)) // 0.16: right click puts the item on (character window, tab Ausrüstung)
+        {
+            Actions.Send(new Net.EquipCommand(index));
+            return true;
+        }
         if (stack.IsEmpty || ItemDatabase.Get(stack.Item)?.IsConsumable != true) return false;
         Actions.Send(new Net.ConsumeSlotCommand(index));
         return true;

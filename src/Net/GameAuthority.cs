@@ -71,6 +71,7 @@ public sealed partial class GameAuthority
         RegisterHerdWorkplaces(); // 0.14: pasture, chicken coop (GameAuthority.Herds.cs)
         RegisterWorkplace(DefenseRules.Watchtower, (a, u, b, dt) => a.TowerWork(u, b, dt)); // 0.14: watchtower (GameAuthority.Defense.cs)
         RegisterSawmillWorkplace(); // 0.15: sawmill (GameAuthority.Upgrades.cs)
+        RegisterIndustryWorkplaces(); // 0.16: steam engine (GameAuthority.Industry.cs)
     }
 
     // ---------------------------------------------------------------- players
@@ -146,6 +147,9 @@ public sealed partial class GameAuthority
         if (HandleDefense(netId, p, command)) return; // 0.14 defence (GameAuthority.Defense.cs)
         if (HandleWorkerFood(netId, p, command)) return; // 0.15 worker food slot (GameAuthority.WorkerFood.cs)
         if (HandleUpgrades(netId, p, command)) return; // 0.15 building upgrades (GameAuthority.Upgrades.cs)
+        if (HandleCaves(netId, p, command)) return; // 0.16 caves (GameAuthority.Caves.cs)
+        if (HandleRunes(netId, p, command)) return; // 0.16 runes (GameAuthority.Runes.cs)
+        if (HandleHeroSkills(netId, p, command)) return; // 0.16 skills, equipment, abilities (GameAuthority.HeroSkills.cs)
         switch (command)
         {
             case DebugFoodCommand c: // 0.12 tests (GameAuthority.Food.cs)
@@ -212,6 +216,8 @@ public sealed partial class GameAuthority
         TickHeroDown(dt); prof.Lap("hero_down"); // 0.14: defeated heroes lie down, then stand again (GameAuthority.HeroDown.cs)
         TickPlayerHealth(dt); prof.Lap("player_health"); // 0.14: heroes' health to everybody (GameAuthority.PlayerHealth.cs)
         TickUpgrades(dt); prof.Lap("upgrades"); // 0.15: sawmill blade state (GameAuthority.Upgrades.cs)
+        TickCaves(dt); prof.Lap("caves"); // 0.16: cave instances wake and sleep, boss slams (GameAuthority.Caves.cs)
+        TickHeroSkills(dt); prof.Lap("hero_skills"); // 0.16: hero progress, work auras (GameAuthority.HeroSkills.cs)
         prof.End();
     }
 
@@ -229,6 +235,9 @@ public sealed partial class GameAuthority
         AddVillage(snapshot); // 0.11: stockpiles, needs setting
         snapshot.Tech = Tech?.ToData(); // 0.12: research state
         snapshot.Terrain = Terrain?.ToData(); // 0.14: ramps
+        snapshot.Caves = CaveStates?.ToData(); // 0.16: caves
+        AddHeroes(snapshot); // 0.16: rune slots (GameAuthority.Runes.cs)
+        AddHeroProgress(snapshot); // 0.16: experience, skills, equipment (GameAuthority.HeroSkills.cs)
         return snapshot;
     }
 
@@ -291,7 +300,7 @@ public sealed partial class GameAuthority
             return;
         }
         double now = Changes.Now;
-        if (now >= p.LastStrike && now - p.LastStrike < MinStrikeInterval * StrikeCycle(node.Def, tool)) return;
+        if (now >= p.LastStrike && now - p.LastStrike < MinStrikeInterval * StrikeCycle(node.Def, tool) / HeroFactor(netId, HeroStats.GatherSpeed)) return; // 0.16: "Abbautempo"
 
         double before = Changes.UnitsLeft(id, node.MaxUnits, node.RegenPerHour);
         int taken = Changes.Harvest(id, node.MaxUnits, node.RegenPerHour, 1);

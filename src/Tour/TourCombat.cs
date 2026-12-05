@@ -103,14 +103,31 @@ public partial class Main
             for (int i = 0; i < 3; i++) workers.Add(_authority.SpawnWorker(team, p.WorldX - 1.5 + i * 1.3, p.WorldZ - 4));
             await Wait(0.5);
             _authority.Handle(me, new DebugSpawnEnemyCommand(CombatRules.Wolf, p.WorldX + 1, p.WorldZ - 10, 1));
-            var wolf2 = _session.Units.All.FirstOrDefault(CombatRules.IsHostile);
-            bool defended = await WaitFor(() => workers.Any(id => _session.Units.Get(id) is { Order: UnitOrder.Attack }), 20);
+            var wolf2 = _session.Units.All.Where(CombatRules.IsHostile).OrderByDescending(u => u.Id).FirstOrDefault(); // the one just spawned
+            // In the full tour 50+ village workers stand around: the wolf bites the nearest one, which need not be one of
+            // ours, and any worker it bites (and the idle ones close by) fights back. Count every worker of the team.
+            var defenders = new HashSet<long>();
+            void NoteDefenders()
+            {
+                if (wolf2 == null) return;
+                foreach (var u in _session.Units.All)
+                    if (u.Team == team && u.Kind == UnitRules.Worker && u.Order == UnitOrder.Attack && u.Target == wolf2.Id) defenders.Add(u.Id);
+            }
+            bool defended = await WaitFor(() =>
+            {
+                NoteDefenders();
+                return defenders.Count > 0;
+            }, 20);
             await Wait(1.0);
             await Shot(dir, "combat_workers_defend");
             int killed0 = units.DeathsSeen;
-            bool won = await WaitFor(() => wolf2 == null || _session.Units.Get(wolf2.Id) == null
-                                          || workers.All(id => _session.Units.Get(id) is not { Order: UnitOrder.Attack }), 40);
-            GD.Print($"[auto] combat: workers fight wolf #{wolf2?.Id}: defended {defended}, wolf gone {wolf2 != null && _session.Units.Get(wolf2.Id) == null}, worker jobs '{string.Join("', '", workers.Select(id => _session.Units.Get(id) is { } u ? UnitRules.JobText(u) : "tot"))}' ok={wolf2 != null && defended && won}");
+            bool won = await WaitFor(() =>
+            {
+                NoteDefenders();
+                return wolf2 == null || _session.Units.Get(wolf2.Id) == null
+                       || defenders.All(id => _session.Units.Get(id) is not { Order: UnitOrder.Attack });
+            }, 40);
+            GD.Print($"[auto] combat: workers fight wolf #{wolf2?.Id}: defended {defended} by {defenders.Count} worker(s) (#{string.Join(", #", defenders.Take(6))}), wolf gone {wolf2 != null && _session.Units.Get(wolf2.Id) == null}, worker jobs '{string.Join("', '", workers.Select(id => _session.Units.Get(id) is { } u ? UnitRules.JobText(u) : "tot"))}' ok={wolf2 != null && defended && won}");
             _authority.ClearEnemies();
 
             // 4) Alarm: every worker runs to the town centre; all-clear sends them back.

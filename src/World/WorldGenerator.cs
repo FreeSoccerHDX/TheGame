@@ -56,6 +56,22 @@ public sealed class WorldGenerator
         // 0.13: drawn after all older fields so those keep their values for a seed.
         _terrace = new Perlin2D(rng.Next());
         _ramp = new Perlin2D(rng.Next());
+        // 0.16: cave instances in the ocean corners and their entrances (src/Game/CaveWorld.cs).
+        Caves = new ModularSandbox.Game.CaveWorld(seed, MinX, MaxX, MinZ, MaxZ, _halfMin, _edgeWidth, BaseHeight);
+    }
+
+    /// <summary>0.16: the caves of this world (instances and entrances, deterministic from the seed).</summary>
+    public ModularSandbox.Game.CaveWorld Caves { get; }
+
+    /// <summary>0.16: true inside a cave instance region (no trees, rocks or grass there).</summary>
+    public bool InCave(double x, double z) => Caves?.InCave(x, z) == true;
+
+    /// <summary>0.16: terrain height without the cave instances (the map).</summary>
+    public float HeightWithoutCaves(double x, double z)
+    {
+        float h = BaseHeight(x, z);
+        var edits = Edits;
+        return edits == null ? h : edits.Apply(x, z, h);
     }
 
     public bool InBounds(double x, double z) => x >= MinX && x < MaxX && z >= MinZ && z < MaxZ;
@@ -91,6 +107,7 @@ public sealed class WorldGenerator
     /// <summary>Terrain height in metres; sea level is 0. Includes the finished <see cref="Edits"/>.</summary>
     public float Height(double x, double z)
     {
+        if (Caves != null && Caves.TryHeight(x, z, out float cave)) return cave; // 0.16: cave floor and walls
         float h = BaseHeight(x, z);
         var edits = Edits;
         return edits == null ? h : edits.Apply(x, z, h);
@@ -155,6 +172,13 @@ public sealed class WorldGenerator
     public void Materials(double x, double z, float h, float slope, float t, float m, Span<float> w)
     {
         w.Clear();
+        if (Caves != null && Caves.SiteAt(x, z) is { } cave) // 0.16: rock walls, a floor of earth and rock
+        {
+            bool floor = cave.FloorAt(x, z) && h < cave.WallTop - 0.5f;
+            w[floor ? Dirt : Rock] = floor ? 0.65f : 1f;
+            if (floor) w[Rock] = 0.35f;
+            return;
+        }
         w[Grass] = 1f;
         Blend(w, Forest, SmoothStep(0.52, 0.72, m) * SmoothStep(0.18, 0.32, t) * (1.0 - SmoothStep(0.75, 0.9, t)) * 0.95);
         Blend(w, DryGrass, SmoothStep(0.55, 0.72, t) * (1.0 - SmoothStep(0.35, 0.55, m)));

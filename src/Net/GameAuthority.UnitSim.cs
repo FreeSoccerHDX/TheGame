@@ -60,7 +60,8 @@ public sealed partial class GameAuthority
     double SpeedOf(Unit u) => ModifierFactor(u.Team, TechRules.KeyMove) * (UnitSpeedFactor == null ? 1.0 : Math.Clamp(UnitSpeedFactor(u), 0.05, 10)) * CombatSpeed(u); // 0.14: enemies run at their own speed
     /// <summary>Gather speed factor: research ("worker.gatherSpeed") times the optional hook.</summary>
     double GatherSpeedOf(Unit u, ResourceKind kind) => GatherFactor(u.Team, kind) * JobRules.WorkerGatherFactor(kind) // 0.15: workers chop at a quarter of the speed
-        * (UnitGatherFactor == null ? 1.0 : Math.Clamp(UnitGatherFactor(u), 0.05, 10));
+        * (UnitGatherFactor == null ? 1.0 : Math.Clamp(UnitGatherFactor(u), 0.05, 10))
+        * WorkAuraFactor(u); // 0.16: hero auras (GameAuthority.HeroSkills.cs)
 
     // ---------------------------------------------------------------- unit list
 
@@ -539,6 +540,7 @@ public sealed partial class GameAuthority
     /// <summary>True if a circle touches a present tree trunk or rock (NavWorld.Natural of the units).</summary>
     bool ObstacleAt(double x, double z, float rad)
     {
+        if (Caves != null && Caves.WallAt(x, z, rad)) return true; // 0.16: cave walls (GameAuthority.Caves.cs)
         long kx = (long)Math.Floor(x / ObstacleCell), kz = (long)Math.Floor(z / ObstacleCell);
         for (long gz = kz - 1; gz <= kz + 1; gz++)
         for (long gx = kx - 1; gx <= kx + 1; gx++)

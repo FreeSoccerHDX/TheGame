@@ -1,0 +1,158 @@
+using System;
+using Godot;
+using ModularSandbox.Game;
+using ModularSandbox.World;
+
+namespace ModularSandbox.UI;
+
+/// <summary>
+/// 0.16 cave HUD: the boss's health bar at the top of the screen while the hero is in a cave with a living boss,
+/// the name of the cave, and a prompt with a button above the key hints when the hero stands at an entrance, the
+/// exit or the chest ("Höhle betreten", "Höhle verlassen", "Truhe öffnen").
+/// </summary>
+public partial class CaveHud : Control
+{
+    WorldView _world;
+    WorldSession _session;
+    CaveView _caves;
+    PanelContainer _bossPanel, _promptPanel;
+    Label _bossName, _caveName, _promptText;
+    ProgressBar _bossBar;
+    Button _promptButton;
+    (int Cave, CaveAction Action, double X, double Z)? _usable;
+
+    /// <summary>Boss health shown right now (0..1; -1 = no bar) (tests).</summary>
+    public float BossShown { get; private set; } = -1f;
+    /// <summary>The prompt shown right now ("" = none) (tests).</summary>
+    public string PromptShown { get; private set; } = "";
+
+    public static CaveHud Ensure(Control hud)
+    {
+        var h = hud.GetNodeOrNull<CaveHud>("CaveHud");
+        if (h == null)
+        {
+            h = new CaveHud { Name = "CaveHud" };
+            hud.AddChild(h);
+        }
+        return h;
+    }
+
+    public CaveHud()
+    {
+        SetAnchorsPreset(LayoutPreset.FullRect);
+        MouseFilter = MouseFilterEnum.Ignore;
+
+        _bossPanel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        _bossPanel.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.06f, 0.03f, 0.03f, 0.82f), 8, new Color(0.7f, 0.2f, 0.15f, 0.7f), 1, 16, 8));
+        _bossPanel.SetAnchorsPreset(LayoutPreset.CenterTop);
+        _bossPanel.GrowHorizontal = GrowDirection.Both;
+        _bossPanel.OffsetTop = 96;
+        AddChild(_bossPanel);
+        var bv = UiTheme.VBox(4);
+        _bossPanel.AddChild(bv);
+        _bossName = UiTheme.Label("", 18, new Color(1f, 0.85f, 0.75f), bold: true);
+        _bossName.HorizontalAlignment = HorizontalAlignment.Center;
+        bv.AddChild(_bossName);
+        _bossBar = new ProgressBar { MinValue = 0, MaxValue = 1, Step = 0.001, ShowPercentage = false, CustomMinimumSize = new Vector2(420, 16), MouseFilter = MouseFilterEnum.Ignore };
+        _bossBar.AddThemeStyleboxOverride("background", UiTheme.Box(new Color(0.1f, 0.03f, 0.03f, 0.95f), 4, new Color(1, 1, 1, 0.12f), 1, 0, 0));
+        _bossBar.AddThemeStyleboxOverride("fill", UiTheme.Box(new Color(0.78f, 0.16f, 0.12f), 4, null, 0, 0, 0));
+        bv.AddChild(_bossBar);
+
+        _caveName = UiTheme.Label("", 15, new Color(0.85f, 0.8f, 0.7f));
+        _caveName.SetAnchorsPreset(LayoutPreset.CenterTop);
+        _caveName.GrowHorizontal = GrowDirection.Both;
+        _caveName.HorizontalAlignment = HorizontalAlignment.Center;
+        _caveName.OffsetTop = 72;
+        _caveName.MouseFilter = MouseFilterEnum.Ignore;
+        AddChild(_caveName);
+
+        _promptPanel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        _promptPanel.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.86f), 8, new Color(1f, 0.8f, 0.45f, 0.5f), 1, 14, 8));
+        _promptPanel.SetAnchorsPreset(LayoutPreset.CenterBottom);
+        _promptPanel.GrowHorizontal = GrowDirection.Both;
+        _promptPanel.GrowVertical = GrowDirection.Begin;
+        _promptPanel.OffsetBottom = -70;
+        AddChild(_promptPanel);
+        var row = UiTheme.HBox(12);
+        _promptPanel.AddChild(row);
+        _promptText = UiTheme.Label("", 16, UiTheme.Text);
+        _promptText.VerticalAlignment = VerticalAlignment.Center;
+        row.AddChild(_promptText);
+        _promptButton = UiTheme.Button("", 0, 36, 16);
+        _promptButton.Pressed += Press;
+        row.AddChild(_promptButton);
+    }
+
+    public void Bind(WorldView world, WorldSession session, CaveView caves)
+    {
+        _world = world;
+        _session = session;
+        _caves = caves;
+    }
+
+    /// <summary>The prompt's button (tests click it through <see cref="Press"/>).</summary>
+    public void Press()
+    {
+        if (_usable is { } u) _caves?.Use(u.Cave, u.Action);
+    }
+
+    public override void _Process(double delta)
+    {
+        var p = _world?.Player;
+        var gen = _world?.Generator;
+        if (p == null || gen?.Caves == null || _caves == null || !IsInstanceValid(_caves))
+        {
+            _bossPanel.Visible = _promptPanel.Visible = false;
+            _caveName.Text = "";
+            BossShown = -1f;
+            PromptShown = "";
+            return;
+        }
+        var site = gen.Caves.SiteAt(p.WorldX, p.WorldZ);
+        _caveName.Text = site != null ? CaveRules.Label(site.Id, _session?.Caves?.Get(site.Id)) : "";
+
+        // Boss bar: the living boss of this cave.
+        Unit boss = null;
+        string bossKind = CaveDatabase.Data.Boss?.Kind;
+        if (site != null && bossKind != null)
+            foreach (var u in _session?.Units.All ?? Array.Empty<Unit>())
+                if (u.Kind == bossKind && site.Contains(u.X, u.Z))
+                {
+                    boss = u;
+                    break;
+                }
+        _bossPanel.Visible = boss != null;
+        if (boss != null)
+        {
+            float f = CombatRules.Fraction(boss);
+            _bossBar.Value = f;
+            _bossName.Text = $"{EnemyDatabase.Get(boss.Kind)?.Name ?? "Wächter"} · {Mathf.CeilToInt(CombatRules.Health(boss))} / {Mathf.CeilToInt(CombatRules.MaxHealth(boss))}";
+            BossShown = f;
+        }
+        else BossShown = -1f;
+
+        // Prompt.
+        _usable = p.Downed ? null : _caves.UsableNear(p.WorldX, p.WorldZ, CaveDatabase.Data.UseReach);
+        if (_usable is { } us)
+        {
+            var st = _session?.Caves?.Get(us.Cave);
+            (string text, string button) = us.Action switch
+            {
+                CaveAction.Enter => ($"{CaveRules.Label(us.Cave, st)}", CaveRules.TextEnter),
+                CaveAction.Leave => ("Ausgang", CaveRules.TextLeave),
+                _ => (st?.Cleared == true ? (st.Chest.Count > 0 ? "Schatztruhe" : "Leere Truhe") : "Truhe des Wächters", CaveRules.TextChest),
+            };
+            _promptText.Text = text;
+            _promptButton.Text = button;
+            _promptButton.Disabled = us.Action == CaveAction.OpenChest && (st?.Cleared != true || st.Chest.Count == 0);
+            _promptPanel.Visible = true;
+            _promptPanel.MouseFilter = MouseFilterEnum.Stop;
+            PromptShown = button;
+        }
+        else
+        {
+            _promptPanel.Visible = false;
+            PromptShown = "";
+        }
+    }
+}

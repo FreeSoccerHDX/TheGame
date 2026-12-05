@@ -1,0 +1,106 @@
+// Hero progression (0.16, roadmap stages 38-39; read by SkillDatabase in src/Game/HeroSkills.cs).
+// JSON with comments and trailing commas; property names in camelCase.
+//
+// levels     maxLevel; firstLevelXp: experience from level 1 to 2; growth: every further level needs this factor
+//            more; pointsPerLevel: skill points per level-up
+// xp         experience the server gives: kill (per enemy kind, else killDefault) for the hero who slew it,
+//            buildStrike per hammer blow on a site / repair / upgrade, buildFinished when his blow finishes a
+//            site, heroWork per finished work cycle at a building, research to every hero of the team per
+//            finished research or age
+// resetCost  what "Skills zurücksetzen" takes from the team's stockpile ("village.food" = Nahrung)
+// trees      skill trees (character window, key K, tab "Skillbäume"): id, German name, description, colour,
+//            nodes: id (stable, saved), name, description, row (0 = top), cost (skill points), requires (node
+//            ids of the same or another tree), minLevel, modifiers (like runes: attribute, op, value) and
+//            optional ability (id of an ability the node unlocks)
+// abilities  active hero abilities: id, name, description, key (1 or 2: the hotkey "ability_1"/"ability_2"),
+//            icon (assets/icons), cooldown and duration (s), radius (m), value:
+//              warcry  workers of the team within radius of the hero work value % faster for duration s
+//              whirl   every enemy within radius takes value × the hero's damage
+{
+  "levels": { "maxLevel": 20, "firstLevelXp": 100, "growth": 1.25, "pointsPerLevel": 1 },
+  "xp": {
+    "kill": { "wolf": 12, "bandit": 18 },
+    "killDefault": 10,
+    "buildStrike": 1,
+    "buildFinished": 15,
+    "heroWork": 3,
+    "research": 20,
+  },
+  "resetCost": [
+    { "item": "village.food", "amount": 40 },
+  ],
+  "trees": [
+    {
+      "id": "fighter",
+      "name": "Kämpfer",
+      "description": "Schaden, Leben und Rüstung – der Held schützt das Dorf.",
+      "color": "#e0705a",
+      "nodes": [
+        { "id": "fighter.strength", "name": "Kraftvolle Schläge", "row": 0, "cost": 1,
+          "description": "Härter zuschlagen.",
+          "modifiers": [ { "attribute": "hero.damage", "op": "percent", "value": 10 } ] },
+        { "id": "fighter.toughness", "name": "Zähigkeit", "row": 0, "cost": 1,
+          "description": "Mehr aushalten.",
+          "modifiers": [ { "attribute": "hero.health", "op": "flat", "value": 20 } ] },
+        { "id": "fighter.whirl", "name": "Wirbelschlag", "row": 1, "cost": 2, "requires": [ "fighter.strength" ],
+          "description": "Fähigkeit: ein Rundumschlag trifft alle Gegner in der Nähe.",
+          "ability": "whirl", "modifiers": [] },
+        { "id": "fighter.hardened", "name": "Abhärtung", "row": 1, "cost": 1, "requires": [ "fighter.toughness" ],
+          "description": "Haut wie Leder.",
+          "modifiers": [ { "attribute": "hero.armor", "op": "flat", "value": 12 } ] },
+        { "id": "fighter.frenzy", "name": "Kampfrausch", "row": 2, "cost": 2, "requires": [ "fighter.whirl" ], "minLevel": 5,
+          "description": "Schneller zuschlagen.",
+          "modifiers": [ { "attribute": "hero.attackSpeed", "op": "percent", "value": 15 }, { "attribute": "hero.damage", "op": "percent", "value": 5 } ] },
+      ],
+    },
+    {
+      "id": "builder",
+      "name": "Baumeister",
+      "description": "Der Held baut schneller und treibt die Arbeiter in seiner Nähe an.",
+      "color": "#e8b44c",
+      "nodes": [
+        { "id": "builder.hands", "name": "Geschickte Hände", "row": 0, "cost": 1,
+          "description": "Schneller bauen, reparieren und mitarbeiten.",
+          "modifiers": [ { "attribute": "hero.workSpeed", "op": "percent", "value": 25 } ] },
+        { "id": "builder.foreman", "name": "Vorarbeiter", "row": 1, "cost": 1, "requires": [ "builder.hands" ],
+          "description": "Arbeiter im Umkreis von 12 m um den Helden arbeiten 10 % schneller.",
+          "modifiers": [ { "attribute": "hero.workAura", "op": "flat", "value": 10 } ] },
+        { "id": "builder.master", "name": "Meister am Bau", "row": 1, "cost": 2, "requires": [ "builder.hands" ],
+          "description": "Noch schneller bauen und mitarbeiten.",
+          "modifiers": [ { "attribute": "hero.workSpeed", "op": "percent", "value": 35 } ] },
+        { "id": "builder.warcry", "name": "Kampfschrei", "row": 2, "cost": 2, "requires": [ "builder.foreman" ],
+          "description": "Fähigkeit: feuert die Arbeiter in der Nähe für eine Weile an.",
+          "ability": "warcry", "modifiers": [] },
+        { "id": "builder.example", "name": "Leuchtendes Vorbild", "row": 2, "cost": 2, "requires": [ "builder.foreman" ], "minLevel": 5,
+          "description": "Die Aura des Vorarbeiters wird stärker: Arbeiter in der Nähe arbeiten weitere 10 % schneller.",
+          "modifiers": [ { "attribute": "hero.workAura", "op": "flat", "value": 10 } ] },
+      ],
+    },
+    {
+      "id": "gatherer",
+      "name": "Sammler",
+      "description": "Schneller abbauen und schneller unterwegs sein.",
+      "color": "#7cc46a",
+      "nodes": [
+        { "id": "gatherer.axe", "name": "Flinke Axt", "row": 0, "cost": 1,
+          "description": "Bäume und Steine schneller abbauen.",
+          "modifiers": [ { "attribute": "hero.gatherSpeed", "op": "percent", "value": 15 } ] },
+        { "id": "gatherer.feet", "name": "Leichtfüßig", "row": 0, "cost": 1,
+          "description": "Schneller laufen.",
+          "modifiers": [ { "attribute": "hero.moveSpeed", "op": "percent", "value": 6 } ] },
+        { "id": "gatherer.lumber", "name": "Holzfällerkunst", "row": 1, "cost": 2, "requires": [ "gatherer.axe" ],
+          "description": "Noch schneller abbauen.",
+          "modifiers": [ { "attribute": "hero.gatherSpeed", "op": "percent", "value": 25 } ] },
+        { "id": "gatherer.scout", "name": "Pfadfinder", "row": 1, "cost": 2, "requires": [ "gatherer.feet" ],
+          "description": "Weite Wege in kurzer Zeit.",
+          "modifiers": [ { "attribute": "hero.moveSpeed", "op": "percent", "value": 8 } ] },
+      ],
+    },
+  ],
+  "abilities": [
+    { "id": "warcry", "name": "Kampfschrei", "key": 1, "icon": "ability_warcry.png", "cooldown": 90, "duration": 30, "radius": 15, "value": 30,
+      "description": "Arbeiter im Umkreis von 15 m arbeiten 30 s lang 30 % schneller." },
+    { "id": "whirl", "name": "Wirbelschlag", "key": 2, "icon": "ability_whirl.png", "cooldown": 15, "radius": 3.5, "value": 1.5,
+      "description": "Trifft jeden Gegner im Umkreis von 3,5 m mit 150 % Schaden." },
+  ],
+}

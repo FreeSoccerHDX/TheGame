@@ -1,0 +1,55 @@
+// Runes (0.16, roadmap stage 36; read by RuneDatabase in src/Game/Runes.cs). Rune items (name, description,
+// icon) are in data/items.json with "category": "rune".
+//
+// slots      rune slots of every hero (character window, key K)
+// rarities   id, German name, colour, weights: chance weight of the rarity in a loot roll per tier
+//            (index 0 = tier 1 = wolves and bandits; caves and bosses roll higher tiers: RuneRules.RollLoot)
+// drops      chance that a killed enemy of this kind drops one rune, and the loot tier
+// runes      item, rarity, tier (lowest loot tier that can roll it), stacking, modifiers
+//   stacking  mode: "unlimited" | "limited" (count) | "diminishing" (factor) | "highest"; group: shared group
+//             (default: the rune itself). Stacking only matters between runes of the same group.
+//   modifiers attribute (data/attributes.json), op ("flat", "percent", "multiply", …), value (+15 = +15 %)
+{
+  "slots": 3,
+  "rarities": [
+    { "id": "common", "name": "Gewöhnlich", "color": "#c9d2d8", "weights": [ 80, 60, 40 ] },
+    { "id": "rare", "name": "Selten", "color": "#5aa8ff", "weights": [ 18, 32, 40 ] },
+    { "id": "epic", "name": "Episch", "color": "#c77dff", "weights": [ 2, 8, 20 ] },
+  ],
+  "drops": {
+    "wolf": { "chance": 0.04, "tier": 1 },
+    "bandit": { "chance": 0.08, "tier": 1 },
+  },
+  "runes": [
+    { "item": "item.rune_strength", "rarity": "common", "tier": 1,
+      "stacking": { "mode": "diminishing", "factor": 0.5 },
+      "modifiers": [ { "attribute": "hero.damage", "op": "percent", "value": 15 } ] },
+    { "item": "item.rune_haste", "rarity": "common", "tier": 1,
+      "stacking": { "mode": "diminishing", "factor": 0.5 },
+      "modifiers": [ { "attribute": "hero.moveSpeed", "op": "percent", "value": 8 } ] },
+    { "item": "item.rune_diligence", "rarity": "common", "tier": 1,
+      "stacking": { "mode": "diminishing", "factor": 0.5 },
+      "modifiers": [ { "attribute": "hero.gatherSpeed", "op": "percent", "value": 20 } ] },
+    { "item": "item.rune_stone", "rarity": "common", "tier": 1,
+      "stacking": { "mode": "limited", "count": 2 },
+      "modifiers": [ { "attribute": "hero.armor", "op": "flat", "value": 15 } ] },
+    { "item": "item.rune_life", "rarity": "rare", "tier": 1,
+      "stacking": { "mode": "limited", "count": 1 },
+      "modifiers": [ { "attribute": "hero.health", "op": "flat", "value": 25 } ] },
+    { "item": "item.rune_fury", "rarity": "rare", "tier": 1,
+      "stacking": { "mode": "highest", "group": "rage" },
+      "modifiers": [ { "attribute": "hero.attackSpeed", "op": "percent", "value": 15 } ] },
+    { "item": "item.rune_berserker", "rarity": "epic", "tier": 1,
+      "stacking": { "mode": "highest", "group": "rage" },
+      "modifiers": [
+        { "attribute": "hero.attackSpeed", "op": "percent", "value": 25 },
+        { "attribute": "hero.damage", "op": "percent", "value": 10 },
+      ] },
+    { "item": "item.rune_wild", "rarity": "epic", "tier": 2,
+      "stacking": { "mode": "limited", "count": 1 },
+      "modifiers": [
+        { "attribute": "hero.moveSpeed", "op": "percent", "value": 12 },
+        { "attribute": "hero.gatherSpeed", "op": "percent", "value": 12 },
+      ] },
+  ],
+}

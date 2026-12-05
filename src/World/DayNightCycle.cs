@@ -25,6 +25,8 @@ public partial class DayNightCycle : Node
     /// <summary>Direct light now: sun plus moon energy.</summary>
     public float SunEnergy => (_sun?.Visible == true ? _sun.LightEnergy : 0f) + (_moon?.Visible == true ? _moon.LightEnergy : 0f);
     public float NightFactor { get; private set; }
+    /// <summary>0.16: 0..1 while the camera is in a cave: sun, moon and ambient light dim (torches light it).</summary>
+    public float CaveDim { get; set; }
     public WeatherMix Mix { get; private set; }
 
     DirectionalLight3D _sun;
@@ -130,14 +132,14 @@ public partial class DayNightCycle : Node
         float sunPitch = -Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(e, 0.03f, 1f)));
         _sun.RotationDegrees = new Vector3(sunPitch, yaw, 0f);
         _sun.LightColor = SunLow.Lerp(SunDay, Smooth(0.02f, 0.4f, e));
-        float sunEnergy = 1.05f * Smooth(-0.1f, 0.15f, e) * (1f - 0.8f * overcast);
+        float sunEnergy = 1.05f * Smooth(-0.1f, 0.15f, e) * (1f - 0.8f * overcast) * (1f - 0.88f * Mathf.Clamp(CaveDim, 0f, 1f));
         _sun.LightEnergy = sunEnergy;
         if (_sun.Visible != sunEnergy > 0.002f) _sun.Visible = sunEnergy > 0.002f;
         if (_moon != null)
         {
             float moonPitch = -Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(-e, 0.25f, 1f)));
             _moon.RotationDegrees = new Vector3(moonPitch, yaw + 180f, 0f);
-            float moonEnergy = 0.3f * Smooth(-0.05f, 0.2f, -e) * (1f - 0.6f * overcast);
+            float moonEnergy = 0.3f * Smooth(-0.05f, 0.2f, -e) * (1f - 0.6f * overcast) * (1f - Mathf.Clamp(CaveDim, 0f, 1f));
             _moon.LightEnergy = moonEnergy;
             if (_moon.Visible != moonEnergy > 0.002f) _moon.Visible = moonEnergy > 0.002f;
         }
@@ -160,7 +162,7 @@ public partial class DayNightCycle : Node
             _sky.SunAngleMax = 25f * (1f - 0.9f * clouds);
         }
         _env.AmbientLightSkyContribution = Mathf.Lerp(0.3f, 1f, dayF);
-        _env.AmbientLightEnergy = Mathf.Lerp(0.85f, 1f, dayF) * (1f + 0.2f * overcast * dayF);
+        _env.AmbientLightEnergy = Mathf.Lerp(0.85f, 1f, dayF) * (1f + 0.2f * overcast * dayF) * (1f - 0.7f * Mathf.Clamp(CaveDim, 0f, 1f));
         _env.FogLightColor = horizon.Lerp(CloudGrey * Mathf.Lerp(0.18f, 1f, dayF), fog * 0.6f);
         float f = Mathf.Clamp(fog, 0f, 1f);
         _env.Set(FogDepthBegin, Mathf.Lerp(DayFogBegin, 6f, f));

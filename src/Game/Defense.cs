@@ -102,7 +102,7 @@ public static class DefenseRules
     {
         if (!NeedsRepair(b)) return false;
         var def = BuildingDatabase.Get(b.Def);
-        return Destructible(def) || (BuildingUseRules.UseOf(def) == BuildingUse.None && !HeroWorkRules.CanWork(def));
+        return Destructible(def) || ((BuildingUseRules.UseOf(def) is BuildingUse.None or BuildingUse.Power) && !HeroWorkRules.CanWork(def)); // 0.16: power buildings too
     }
 
     /// <summary>Health a second of repair work gives back: the whole building in about its build time (at least 5).</summary>

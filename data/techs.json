@@ -399,7 +399,7 @@
     {
       "id": "tech.steam_power",
       "name": "Dampfkraft",
-      "description": "Kessel und Kolben treiben die Betriebe an: Mühle, Säge und Ofen arbeiten viel schneller.",
+      "description": "Kessel und Kolben treiben die Betriebe an: Mühle, Säge und Ofen arbeiten viel schneller. Schaltet die Dampfmaschine frei.",
       "area": "automation",
       "age": "age.industry",
       "building": "building.laboratory",

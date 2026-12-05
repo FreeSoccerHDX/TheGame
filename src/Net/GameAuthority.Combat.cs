@@ -144,7 +144,7 @@ public sealed partial class GameAuthority
         double reach = PlayerRadius + w.Reach + CombatRules.RadiusOf(u) + ReachSlack;
         if (Distance(p, u.X, u.Z) > reach) return; // out of reach (latency): ignored, the next swing tries again
         double now = Changes.Now;
-        if (_lastHit.TryGetValue(netId, out double last) && now >= last && now - last < CombatRules.MinHitInterval * w.Seconds) return;
+        if (_lastHit.TryGetValue(netId, out double last) && now >= last && now - last < CombatRules.MinHitInterval * w.Seconds / HeroFactor(netId, HeroStats.AttackSpeed)) return; // 0.16: "Angriffstempo"
         _lastHit[netId] = now;
         if (w.Slot >= 0 && WearHeroTool(netId, p, w.Slot)) SyncInventory(netId, p);
         Provoke(u, 0, netId, p.X, p.Z);
@@ -250,7 +250,12 @@ public sealed partial class GameAuthority
     void KillUnit(Unit u, long byUnit, int byNet)
     {
         var drops = new List<ItemStack>();
-        if (CombatRules.IsHostile(u)) drops.AddRange(CombatRules.RollLoot(EnemyDatabase.Get(u.Kind), unchecked((int)(u.Id * 7919) ^ Changes.Seed)));
+        if (CombatRules.IsHostile(u))
+        {
+            drops.AddRange(CombatRules.RollLoot(EnemyDatabase.Get(u.Kind), unchecked((int)(u.Id * 7919) ^ Changes.Seed)));
+            if (RuneDrop(u) is { } rune) drops.Add(new ItemStack(rune, 1)); // 0.16: rare rune (GameAuthority.Runes.cs)
+            if (byNet > 0) GainXp(byNet, SkillRules.KillXp(u.Kind)); // 0.16: experience for the hero who slew it (GameAuthority.HeroSkills.cs)
+        }
         else
         {
             if (u.CarryCount > 0 && u.Carry != null) drops.Add(new ItemStack(u.Carry, u.CarryCount));
@@ -273,6 +278,7 @@ public sealed partial class GameAuthority
     void HurtHero(int netId, Player p, float amount, Unit by)
     {
         if (amount <= 0 || p.Vitals.Health <= 0 || HeroIsDown(netId)) return; // 0.14: lying down
+        amount = HeroDamageTaken(netId, amount); // 0.16: "Leben" and "Rüstung" (GameAuthority.Runes.cs)
         p.Vitals.Set(p.Vitals.Food, p.Vitals.Water, Math.Max(0f, p.Vitals.Health - amount));
         bool dead = p.Vitals.Health <= 1e-3f;
         SendHit(new CombatHitEvent(0, netId, by?.Id ?? 0, 0, amount, dead, p.X, p.Z), p.X, p.Z);
@@ -346,7 +352,7 @@ public sealed partial class GameAuthority
     void Provoke(Unit enemy, long byUnit, int byNet, double fromX, double fromZ)
     {
         var c = CombatOf(enemy);
-        if (!CombatRules.Aggressive(EnemyMode))
+        if (!CombatRules.Aggressive(EnemyMode) && !InCaveSpace(enemy.X, enemy.Z)) // 0.16: cave monsters fight back
         {
             c.FleeFromX = fromX;
             c.FleeFromZ = fromZ;
@@ -463,7 +469,7 @@ public sealed partial class GameAuthority
             WanderStep(u, b, c, kind, hx, hz, raiding ? 8 : kind.WanderRadius, dt);
             return;
         }
-        bool aggressive = CombatRules.Aggressive(EnemyMode);
+        bool aggressive = CombatRules.Aggressive(EnemyMode) || InCaveSpace(u.X, u.Z); // 0.16: cave monsters always fight
         c.Scan -= dt;
         if (!aggressive)
         {

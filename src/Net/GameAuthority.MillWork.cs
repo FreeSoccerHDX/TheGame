@@ -92,7 +92,7 @@ public sealed partial class GameAuthority
             s.Working = true;
             MarkBuildingDirty(b);
         }
-        s.Progress += dt * ProductionFactor(b); // 0.15 "production.speed"; the hero at the mill adds to the same batch (GameAuthority.HeroWork.cs)
+        s.Progress += dt * ProductionFactor(b) * PowerSpeed(b); // 0.15 "production.speed", 0.16 power; the hero at the mill adds to the same batch (GameAuthority.HeroWork.cs)
         if (s.Progress < FoodRules.MillSeconds) return true;
         s.Progress = 0;
         var (item, taken) = ExtractFrom(b, it => it == FoodRules.Grain, FoodRules.GrainPerBread);

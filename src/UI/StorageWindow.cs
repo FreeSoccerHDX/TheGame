@@ -144,11 +144,11 @@ public partial class StorageWindow : Control
         }
         var b = _store?.Get(buildingId);
         var def = BuildingDatabase.Get(b?.Def);
-        if (def == null || (def.StorageSlots <= 0 && !BuildingRoleRules.IsWorkBuilding(def))) return; // 0.15: mine and well have no storage but a window
+        if (def == null || (def.StorageSlots <= 0 && !BuildingRoleRules.IsWorkBuilding(def) && BuildingUseRules.UseOf(def) != BuildingUse.Power)) return; // 0.15: mine and well have no storage but a window; 0.16: power poles neither
         bool wasOpen = Visible && BuildingId == buildingId;
         BuildingId = buildingId;
         _title.Text = (string.IsNullOrWhiteSpace(def.Name) ? "Kiste" : def.Name)
-            + (BuildingUseRules.AcceptsSomePlayerItems(def) || BuildingRoleRules.IsWorkBuilding(def) ? "" : " – Vorrat (nur Entnahme)"); // 0.13; 0.15: work buildings say it in their section
+            + (BuildingUseRules.AcceptsSomePlayerItems(def) || BuildingRoleRules.IsWorkBuilding(def) || def.StorageSlots <= 0 ? "" : " – Vorrat (nur Entnahme)"); // 0.13; 0.15: work buildings say it in their section; 0.16: no storage
         RoleTag.Attach(_title, def); // 0.15: player or village building
         EnsureSlots(UpgradeRules.StorageSlots(b, def)); // 0.15: upgraded buildings hold more
         _hint.Text = BuildingUseRules.AcceptsPlayerItems(def) ? HintPut : BuildingUseRules.AcceptsSomePlayerItems(def) ? HintSaplings : HintTake; // 0.13; 0.15: forester

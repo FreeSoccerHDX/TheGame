@@ -34,6 +34,14 @@ public sealed class ClientMirror : IGameActions
     public TechStore Tech { get; init; } = new();
     /// <summary>Terrain edits as the server reports them (snapshot, TerrainEditEvent; 0.14).</summary>
     public TerrainEditStore Terrain { get; init; } = new();
+    /// <summary>Cave states as the server reports them (snapshot, CaveStateEvent; 0.16).</summary>
+    public CaveStore Caves { get; init; } = new();
+    /// <summary>Rune slots of the local hero as the server reports them (snapshot, HeroRunesEvent; 0.16).</summary>
+    public HeroRunes Runes { get; init; } = new();
+    /// <summary>Hero attribute totals the server computed with the last HeroRunesEvent (0.16; tests compare them).</summary>
+    public Dictionary<string, double> HeroTotals { get; private set; }
+    /// <summary>Experience, skills, equipment and cooldowns of the local hero as the server reports them (snapshot, HeroProgressEvent; 0.16).</summary>
+    public HeroProgress Progress { get; init; } = new();
     /// <summary>Hunger and thirst are on in the server's world (snapshot; 0.11).</summary>
     public bool NeedsEnabled { get; private set; } = true;
 
@@ -76,6 +84,9 @@ public sealed class ClientMirror : IGameActions
         Village?.ReplaceAll(snapshot.Village);
         Tech?.ReplaceAll(snapshot.Tech); // 0.12
         Terrain?.ReplaceAll(snapshot.Terrain); // 0.14
+        Caves?.ReplaceAll(snapshot.Caves); // 0.16
+        Runes?.Set(snapshot.Heroes?.Find(h => h.NetId == LocalNetId)?.Runes); // 0.16
+        Progress?.Set(snapshot.HeroProgress?.Find(h => h.NetId == LocalNetId)?.Progress); // 0.16 hero progression
         NeedsEnabled = snapshot.NeedsEnabled ?? true;
     }
 
@@ -135,6 +146,17 @@ public sealed class ClientMirror : IGameActions
             case TerrainEditEvent te when te.Edit != null: // 0.14
                 if (te.Removed) Terrain?.Remove(te.Edit.Id);
                 else Terrain?.Upsert(te.Edit);
+                break;
+            case CaveStateEvent ce when ce.State != null: // 0.16
+                Caves?.Upsert(ce.State);
+                break;
+            case HeroRunesEvent hr when hr.NetId == LocalNetId: // 0.16
+                Runes?.Set(hr.Runes);
+                HeroTotals = hr.Totals;
+                break;
+            case HeroProgressEvent hp when hp.NetId == LocalNetId: // 0.16 hero progression
+                Progress?.Set(hp.Progress);
+                HeroTotals = hp.Totals;
                 break;
             case JobConfigEvent j when Village != null:
                 Village.SetJobs(j.Team, j.Priorities);

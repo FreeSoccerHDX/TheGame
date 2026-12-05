@@ -108,6 +108,38 @@ den Faktor `ModifierFactor(team, key)` = 1 + Summe / 100 ab. Eigene Schlüssel s
 | `wall.health` | + % | Haltbarkeit von Palisaden, Toren und Türmen (Schaden ÷ Faktor) (0.15) |
 | `hero.damage` | + % | Waffenschaden des Helden (0.15) |
 
+### Attribute, Modifikatoren und Runen (0.16)
+
+`attributes.json` beschreibt die Werte des Helden (und zur Erklärung die Forschungswerte des Dorfs):
+`id`, deutscher `name`, `description`, `target` (`hero`/`worker`), `unit`, `base`, `min`/`max`, `integer`,
+`decimals` und optional `techKey` (ein Forschungsschlüssel wie `hero.damage`, der als Quelle mitzählt). Jeder
+Endwert entsteht in derselben Pipeline (Regelvertrag 2.0, Konzept 11.2): (Grundwert + feste Boni) ×
+(1 + Prozentsumme, mindestens −90 %) × Sonderfaktoren → Grenzen → Extras → Override → Rundung. Das
+Heldenfenster (Taste K) zeigt zu jedem Wert die Rechnung mit allen Quellen.
+
+Runen sind Gegenstände mit `"category": "rune"` in `items.json`; ihre Wirkung steht in `runes.json`:
+`{"item": …, "rarity": "common|rare|epic", "tier": 1, "stacking": {…}, "modifiers": [{"attribute": "hero.damage",
+"op": "percent", "value": 15}]}`. Operationen: `flat`, `percent`, `multiply`, `override_base`, `extra`,
+`extra_free`, `override_final`. Stapelung (`mode`): `unlimited`, `limited` (`count`), `diminishing` (`factor`,
+z. B. 0,5 → 100 %, 50 %, 25 %), `highest`; `group` lässt verschiedene Runen eine Gruppe teilen (ohne Angabe
+gilt `limited` mit 1 pro Rune). `slots` legt die Runenplätze des Helden fest, `drops` die Fundchance bei
+Gegnern (`{"wolf": {"chance": 0.04, "tier": 1}}`). Der Server prüft das Einsetzen; Werte schickt nie ein Client.
+
+### Erfahrung, Skillbäume, Ausrüstung und Fähigkeiten (0.16)
+
+`skills.json` legt die Stufen (`levels`: `maxLevel`, `firstLevelXp`, `growth`, `pointsPerLevel`), die Erfahrung
+(`xp`: `kill` je Gegnerart, `killDefault`, `buildStrike`, `buildFinished`, `heroWork`, `research`), die Kosten von
+„Skills zurücksetzen" (`resetCost`, aus dem Dorflager, `village.food` = Nahrung), die Skillbäume (`trees`) und die
+Fähigkeiten (`abilities`) fest. Ein Knoten hat `id`, `name`, `description`, `row`, `cost`, `requires` (Knoten-Ids),
+`minLevel`, `modifiers` (wie bei Runen) und optional `ability`. Fähigkeiten: `id` (`warcry` = Kampfschrei, `whirl` =
+Wirbelschlag), `key` (1 oder 2), `icon`, `cooldown`, `duration`, `radius`, `value`.
+
+Ausrüstung sind Gegenstände mit `"category": "equipment"` in `items.json`; Platz und Wirkung stehen in
+`equipment.json`: `slots` (`head` Kopf, `body` Körper, `amulet` Amulett) und `items`
+(`{"item": …, "slot": "head", "modifiers": [ … ]}`). Die Waffe ist kein Platz: Der Held kämpft immer mit der besten
+Waffe im Inventar. Skills und Ausrüstung wirken als eigene Quellen in derselben Pipeline wie Forschung und Runen;
+der Server prüft Lernen, Anlegen und Abklingzeiten.
+
 ### Fehler und Warnungen
 
 Fehler stoppen das Spiel nicht: Eine Mod ohne gültige `mod.json` wird übersprungen, eine kaputte

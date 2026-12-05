@@ -114,7 +114,9 @@ public sealed partial class GameAuthority
                 StopHeroWork(netId, HeroWorkRules.TextStopped);
                 continue;
             }
-            bool busy = HeroWorkStep(j, b, def, dt);
+            int done = HeroWorkDone;
+            bool busy = HeroWorkStep(j, b, def, dt * HeroWorkFactor(netId)); // 0.16: "Arbeitstempo" (GameAuthority.HeroSkills.cs)
+            if (HeroWorkDone > done) GainXp(netId, (HeroWorkDone - done) * SkillDatabase.Data.Xp.HeroWork);
             if (busy == j.Busy) continue;
             j.Busy = busy;
             Sink?.Broadcast(new HeroWorkEvent(netId, b.Id, true, busy));

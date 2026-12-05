@@ -46,6 +46,8 @@ public partial class PlayerCharacter : Node3D
     public Func<InputEvent, bool> UnitInput { get; set; }
     /// <summary>True while the build menu places or removes buildings (no gathering hover or clicks).</summary>
     public bool InBuildMode => BuildInput != null;
+    /// <summary>0.16: "interact" on world objects of other parts (cave entrances) before the worker selection (true = consumed).</summary>
+    public Func<Vector2, bool> WorldInteract { get; set; }
 
     WorldView _view;
     WorldGenerator _gen;
@@ -224,7 +226,7 @@ public partial class PlayerCharacter : Node3D
         // Hunger and thirst (stage 19): no sprinting when low, slower at 0 (from the local or mirrored values).
         if (sprint && !CanSprint) sprint = false;
         float max = Swimming ? (sprint ? SwimFastSpeed : SwimSpeed) : (sprint ? RunSpeed : WalkSpeed);
-        max *= VitalsSpeedFactor;
+        max *= VitalsSpeedFactor * HeroMoveFactor; // 0.16: "Laufgeschwindigkeit" (PlayerRunes.cs)
         if (!Swimming && depth > 0f) max *= Mathf.Lerp(1f, 0.5f, Mathf.Clamp(depth / SwimEnterDepth, 0f, 1f));
         var desired = wish * max;
         _velocity = _velocity.Lerp(desired, 1f - Mathf.Exp(-dt * (desired == Vector2.Zero ? 14f : 9f)));
@@ -409,6 +411,11 @@ public partial class PlayerCharacter : Node3D
     {
         if (!InputEnabled || Downed) return; // 0.14
         if (BuildInput != null && BuildInput(e))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (WorldInteract != null && e.IsActionPressed("interact") && WorldInteract(ScreenOf(e))) // 0.16: cave entrances, exits, chests
         {
             GetViewport().SetInputAsHandled();
             return;

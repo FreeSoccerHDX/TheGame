@@ -205,19 +205,32 @@ public partial class Main
             // Far and blocked (steep or occupied): red with "Zu weit weg" and the blocker below.
             (int X, int Z)? bad = null;
             string other = null;
-            for (int r = 12; r <= 30 && bad == null; r += 2)
-            for (int k = 0; k < 24 && bad == null; k++)
+            var badCandidates = new List<((int X, int Z) Cell, string Why)>();
+            for (int r = 12; r <= 30 && badCandidates.Count < 6; r += 2)
+            for (int k = 0; k < 24 && badCandidates.Count < 6; k++)
             {
                 double a = k * Math.PI / 12;
                 int cx = px + (int)Math.Round(Math.Cos(a) * r), cz = pz + (int)Math.Round(Math.Sin(a) * r);
+                if (badCandidates.Any(c => c.Cell == (cx, cz))) continue;
                 if (menu.CheckPlacement(lagerDef, cx, cz, 0) != BuildRules.TextTooFar) continue;
                 var o = menu.CheckPlacement(lagerDef, cx, cz, 0, true, 0);
                 if (o == null || o == BuildRules.TextTooFar) continue;
                 var sp = CellScreen(lagerDef, cx, cz, 0);
                 var vr = GetViewport().GetVisibleRect();
                 if (sp.X < 80 || sp.Y < 120 || sp.X > vr.Size.X - 300 || sp.Y > vr.Size.Y - 120) continue;
-                bad = (cx, cz);
-                other = o;
+                badCandidates.Add(((cx, cz), o));
+            }
+            // The pointer must really land on the cell (steep ground: the projected spot can hit the slope or a building
+            // in front, e.g. in the full tour); else the next candidate, at last our own site below.
+            foreach (var (cell, why) in badCandidates)
+            {
+                menu.PointerOverride = CellScreen(lagerDef, cell.X, cell.Z, 0);
+                await Wait(0.2);
+                await Frames(2);
+                if (menu.Cell != cell || menu.CursorHintText.Length == 0) continue;
+                bad = cell;
+                other = why;
+                break;
             }
             long blocker = 0;
             if (bad == null && FreeCell(lagerDef, px - 6, pz) is { } bc && menu.PlaceAt(bc.X, bc.Z) == null)

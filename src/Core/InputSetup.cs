@@ -55,6 +55,11 @@ public static class InputSetup
         new("toggle_debug", "Debug-Fenster", GroupInterface, new[] { "key:F2" }),
         // 0.13: the map window with layers (MapWindow).
         new("toggle_map", "Karte", GroupInterface, new[] { "key:M" }),
+        // 0.16: the character window with attributes and rune slots (CharacterWindow).
+        new("toggle_character", "Held: Werte und Runen", GroupInterface, new[] { "key:K" }),
+        // 0.16: the hero's active abilities (unlocked in the skill trees; HeroBar).
+        new("ability_1", "Fähigkeit 1 (Kampfschrei)", GroupActions, new[] { "key:1" }),
+        new("ability_2", "Fähigkeit 2 (Wirbelschlag)", GroupActions, new[] { "key:2" }),
     };
 
     /// <summary>Bindings per action shown in the options (primary and one alternative).</summary>

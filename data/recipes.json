@@ -238,5 +238,43 @@
       "duration": 4.0,
       "station": "workbench",
     },
+    // 0.16 hero equipment (data/equipment.json)
+    {
+      "id": "recipe.hide_cap",
+      "inputs": [
+        { "item": "item.hide", "count": 2 },
+        { "item": "item.sticks", "count": 1 },
+      ],
+      "outputs": [
+        { "item": "item.hide_cap", "count": 1 },
+      ],
+      "duration": 4.0,
+      "station": "workbench",
+    },
+    {
+      "id": "recipe.hide_vest",
+      "inputs": [
+        { "item": "item.hide", "count": 4 },
+        { "item": "item.sticks", "count": 2 },
+      ],
+      "outputs": [
+        { "item": "item.hide_vest", "count": 1 },
+      ],
+      "duration": 6.0,
+      "station": "workbench",
+    },
+    {
+      "id": "recipe.lucky_charm",
+      "inputs": [
+        { "item": "item.wood", "count": 1 },
+        { "item": "item.flint", "count": 2 },
+        { "item": "item.resin", "count": 1 },
+      ],
+      "outputs": [
+        { "item": "item.lucky_charm", "count": 1 },
+      ],
+      "duration": 5.0,
+      "station": "workbench",
+    },
   ],
 }

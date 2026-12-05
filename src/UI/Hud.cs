@@ -308,6 +308,7 @@ public partial class Hud : Control
         Add(Bind("toggle_crafting"), "Herstellen");
         Add(Bind("toggle_build"), "Bauen");
         Add(Bind("toggle_map"), "Karte"); // 0.13
+        Add(Bind("toggle_character"), "Held"); // 0.16 attributes and runes
         Add(Bind("cam_free"), "freie Kamera"); // 0.13
         Add(Pair("cam_rot_left", "cam_rot_right"), "drehen");
         Add(Pair("cam_tilt_up", "cam_tilt_down"), "neigen");

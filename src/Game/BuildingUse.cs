@@ -17,6 +17,8 @@ public enum BuildingUse
     Station,
     /// <summary>Research window (school, barracks, laboratory: every building that researches techs).</summary>
     Research,
+    /// <summary>0.16: power building without other use (pole, lamp, water wheel): the building window with its network.</summary>
+    Power,
 }
 
 /// <summary>Rules of using buildings by hand (0.13; shared by the hover hint, Main.OnBuildingUsed and the authority).</summary>
@@ -52,6 +54,7 @@ public static class BuildingUseRules
         if (MachineRules.IsMachine(def)) return BuildingUse.Machine;
         if (StationCraftRules.IsCraftStation(def)) return BuildingUse.Station;
         if (TechRules.IsResearchBuilding(def.Id)) return BuildingUse.Research; // 0.15: school, barracks, laboratory
+        if (def.PowerRange > 0 || def.PowerUse > 0 || def.PowerOutput > 0) return BuildingUse.Power; // 0.16: network window
         return BuildingUse.None;
     }
 
@@ -64,6 +67,7 @@ public static class BuildingUseRules
         BuildingUse.Machine => "bedienen",
         BuildingUse.Station => def.Station == "campfire" ? "kochen" : "herstellen",
         BuildingUse.Research => "forschen",
+        BuildingUse.Power => "ansehen", // 0.16
         _ => null,
     };
 
@@ -76,6 +80,7 @@ public static class BuildingUseRules
         BuildingUse.Machine => "Bedienen",
         BuildingUse.Station => def.Station == "campfire" ? "Kochen" : "Herstellen",
         BuildingUse.Research => "Forschen",
+        BuildingUse.Power => "Ansehen", // 0.16
         _ => null,
     };
 }

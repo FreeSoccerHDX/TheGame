@@ -47,7 +47,7 @@ public partial class ProfilerOverlay : VBoxContainer
         ["units.coarse"] = "ferne (grob)", ["units.search"] = "Pfadsuche", ["units.separate"] = "Abstoßung",
         ["units.net"] = "Netz-Abgleich", ["units.classify"] = "Einteilung", ["food"] = "Nahrung", ["forestry"] = "Forst",
         ["herds"] = "Herden", ["combat"] = "Kampf", ["defense"] = "Verteidigung", ["hero_down"] = "Helden besiegt",
-        ["player_health"] = "Helden-Leben", ["upgrades"] = "Ausbau, Sägewerk", ["other"] = "übrige Systeme", ["tick:terrain"] = "Rampen (Gelände)",
+        ["player_health"] = "Helden-Leben", ["upgrades"] = "Ausbau, Sägewerk", ["hero_skills"] = "Helden-Skills, Auren", ["other"] = "übrige Systeme", ["tick:terrain"] = "Rampen (Gelände)", ["caves"] = "Höhlen",
     };
 
     readonly Hud _hud;

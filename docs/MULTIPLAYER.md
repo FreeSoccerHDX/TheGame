@@ -44,7 +44,9 @@ technisch dasselbe wie ein Host ohne Mitspieler.
   Ereignisse für Treffer, Pfeile, Gebäudeschaden, Lebenspunkte der Helden (`PlayerHealthEvent`), Fallen und Aufstehen
   (`HeroDownEvent`, `HeroRespawnEvent`) und Geländeänderung (`TerrainEditEvent`); ab 0.15 (Protokoll 11) Gebäude ausbauen
   (`UpgradeBuildingCommand`), Nahrung entnehmen und Nahrungsplatz der Arbeiter (`WorkerFoodCommand`), Forschung pro Gebäude,
-  Werkzeugmacher und Kosten aus dem Inventar des Helden. Die Authority prüft jeden Befehl (Reichweite zur zuletzt
+  Werkzeugmacher und Kosten aus dem Inventar des Helden; ab 0.16 (Protokoll 12) Runen einsetzen/herausnehmen
+  (`SocketRuneCommand`, `UnsocketRuneCommand`), Skills, Ausrüstung und Fähigkeiten (`LearnSkillCommand`, `EquipCommand`,
+  `UseAbilityCommand` …), Höhlen betreten und verlassen (`CaveCommand`) mit `CaveStateEvent`, `CaveTravelEvent`, `BossSlamEvent`. Die Authority prüft jeden Befehl (Reichweite zur zuletzt
   bekannten Position, Werkzeug im Inventar, Schlagrate, Platz, Rezept und Zutaten, Station in der Nähe, Wasser, Bauplatz und Baukosten).
 * **Ereignisse** (`GameEvent`): Knoten geändert (an alle, mit Effekt Schlag/Fällen/Zerbröseln),
   Beutel neu/geändert/weg (an alle), Gebäude neu/geändert/weg samt Kisteninhalt (an alle), Inventar, Gewinn, Hinweis, Arbeit beendet, Herstell-Warteschlange,

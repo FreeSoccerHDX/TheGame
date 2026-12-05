@@ -549,7 +549,7 @@ public partial class PlayerCharacter
         ShowTool(_job.Def.ToolClass);
         WorkLabel = $"{_job.Def.Name} {_job.Def.Verb}";
 
-        float cycle = GameAuthority.StrikeCycle(_job.Def, tool);
+        float cycle = GameAuthority.StrikeCycle(_job.Def, tool) / HeroGatherFactor; // 0.16: "Abbautempo" (PlayerRunes.cs)
         _phase += dt / cycle;
         // The authority ignores strikes that come faster than its rate limit (e.g. right after a
         // restart of the work): such a hit waits until it may land.

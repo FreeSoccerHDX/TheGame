@@ -1,0 +1,61 @@
+// Caves (0.16, roadmap stages 40–41; read by CaveDatabase in src/Game/Caves.cs).
+// JSON with comments and trailing commas; property names in camelCase. Missing parts keep the built-in defaults.
+// Changing the generator numbers changes the caves of existing worlds (layouts are not saved, only what was killed).
+//
+// count          cave entrances per world (in hills and mountains, at least minSpacing metres apart; the first one
+//                within firstNear metres of the world spawn if the terrain allows, none closer than spawnClear)
+// width/depth    grid of the room generator in cells; cell = metres per cell; margin = rock cells around it
+// roomsMin/Max   rooms per cave (start room with the exit and the boss room included); roomMin/Max = side in cells
+// floor          height of the cave floor; wallHeight = rock walls above the floor (m)
+// perRoomMin/Max monsters per ordinary room, picked from "enemies" (kind of data/enemies.json, weight, and
+//                minDepth: 0 = from the first room, 1 = only in the deepest rooms)
+// boss           kind, ground slam every slamEvery seconds when a hero is within slamRange: a warning circle of
+//                slamRadius for slamDelay seconds, then slamDamage to every hero inside; guards in the boss room
+// loot           the chest in the boss room once the boss fell (item, min..max, chance); runeChance: chance of a
+//                rune (hook CaveRules.RuneLoot, connected to the runes after the 0.16 merge)
+// respawnSeconds world seconds after clearing until monsters move in again (0 = never)
+// useReach       metres to the entrance, exit or chest to use it; sleepSeconds: an empty cave stops after this
+// names          German cave names in order
+{
+  "count": 8,
+  "minSpacing": 420,
+  "firstNear": 520,
+  "spawnClear": 90,
+  "width": 40,
+  "depth": 40,
+  "cell": 2,
+  "margin": 8,
+  "roomsMin": 6,
+  "roomsMax": 9,
+  "roomMin": 4,
+  "roomMax": 8,
+  "floor": 3,
+  "wallHeight": 5,
+  "perRoomMin": 1,
+  "perRoomMax": 3,
+  "enemies": [
+    { "kind": "bat", "weight": 3 },
+    { "kind": "spider", "weight": 2, "minDepth": 0.2 },
+    { "kind": "skeleton", "weight": 2, "minDepth": 0.45 },
+  ],
+  "boss": {
+    "kind": "cave_troll",
+    "slamEvery": 6.5,
+    "slamRange": 7,
+    "slamRadius": 3.6,
+    "slamDelay": 1.4,
+    "slamDamage": 22,
+    "guards": [ "skeleton" ],
+  },
+  "loot": [
+    { "item": "item.iron_ore", "min": 4, "max": 8 },
+    { "item": "item.gold_nugget", "min": 2, "max": 5 },
+    { "item": "item.cave_crystal", "min": 1, "max": 1, "chance": 0.35 },
+    { "item": "item.stone", "min": 3, "max": 6 },
+  ],
+  "runeChance": 0.5,
+  "respawnSeconds": 14400,
+  "useReach": 3.5,
+  "sleepSeconds": 8,
+  "names": [ "Fledermausgrotte", "Spinnenhöhle", "Knochenkluft", "Tiefe Grotte", "Kristallhöhle", "Trollloch", "Schattenschlund", "Echohöhle" ],
+}

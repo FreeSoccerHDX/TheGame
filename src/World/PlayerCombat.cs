@@ -129,7 +129,7 @@ public partial class PlayerCharacter
         ShowTool(weapon.Tool);
         var def = EnemyDatabase.Get(u.Kind);
         WorkLabel = $"{def?.Name ?? "Gegner"} angreifen";
-        _phase += dt / Math.Max(0.3f, weapon.Seconds);
+        _phase += dt / Math.Max(0.3f, weapon.Seconds / HeroAttackFactor); // 0.16: "Angriffstempo" (PlayerRunes.cs)
         if (!_attackStruck && _phase >= CharacterModel.StrikePhase)
         {
             _attackStruck = true;

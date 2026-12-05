@@ -39,6 +39,9 @@ public static class WorldExtras
         session.Terrain = new TerrainEditStore(); // 0.14: ramps (entities/terrain.json; older worlds have none)
         session.Terrain.Load(SaveSystem.EntitiesFolder(save));
         if (session.Terrain.LastError != null) GD.PushWarning($"[save] {session.Terrain.LastError}");
+        session.Caves = new CaveStore(); // 0.16: caves (entities/caves.json; older worlds have none)
+        session.Caves.Load(SaveSystem.EntitiesFolder(save));
+        if (session.Caves.LastError != null) GD.PushWarning($"[save] {session.Caves.LastError}");
         _active?.Detach();
         session.Stats = WorldStats.Load(StatsFolder(save)).Attach(GameEvents.Bus);
         _active = session.Stats;
@@ -58,6 +61,10 @@ public static class WorldExtras
             if (session.Tech?.LastError != null) GD.PushWarning($"[save] {session.Tech.LastError}");
             session.Terrain?.Save(SaveSystem.EntitiesFolder(save)); // 0.14: ramps (entities/terrain.json)
             if (session.Terrain?.LastError != null) GD.PushWarning($"[save] {session.Terrain.LastError}");
+            session.Caves?.Save(SaveSystem.EntitiesFolder(save)); // 0.16: caves (entities/caves.json)
+            if (session.Caves?.LastError != null) GD.PushWarning($"[save] {session.Caves.LastError}");
+            session.Heroes?.Save(SaveSystem.EntitiesFolder(save)); // 0.16: rune slots per player (entities/heroes.json)
+            if (session.Heroes?.LastError != null) GD.PushWarning($"[save] {session.Heroes.LastError}");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

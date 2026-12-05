@@ -470,7 +470,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         ulong now = Time.GetTicksMsec();
         double seconds = (now - g.GoodAtMsec) / 1000.0;
         bool ok = double.IsFinite(s.X) && double.IsFinite(s.Z) && _gen.InBounds(s.X, s.Z)
-            && NetRules.MovePlausible(g.GoodX, g.GoodZ, s.X, s.Z, seconds, PlayerCharacter.RunSpeed);
+            && NetRules.MovePlausible(g.GoodX, g.GoodZ, s.X, s.Z, seconds, PlayerCharacter.RunSpeed * Math.Max(1.0, _authority.HeroFactor(g.NetId, HeroStats.MoveSpeed))); // 0.16: "Laufgeschwindigkeit"
         if (!ok)
         {
             // Packets already on their way after a correction are dropped quietly for a second.

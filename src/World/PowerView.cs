@@ -19,6 +19,14 @@ public partial class PowerView : Node3D
     /// <summary>Building shown as build-mode ghost (set by BuildingView), null = none: power nodes preview their wires.</summary>
     public static Building Ghost { get; set; }
 
+    /// <summary>0.16: building whose window is open (set by PowerSection), 0 = none: its connection lines are highlighted.</summary>
+    public static long SelectedId { get; set; }
+
+    /// <summary>0.16: lines drawn for the ghost or the selected building this frame (tests).</summary>
+    public int HighlightCount { get; private set; }
+
+    readonly PowerGraph _graph = new();
+
     WorldView _view;
     MeshInstance3D _preview;
     ImmediateMesh _previewMesh;
@@ -82,6 +90,7 @@ public partial class PowerView : Node3D
         using var prof = ModularSandbox.Game.Profiler.Scope("power"); // 0.15 profiler
         if (_store == null) return;
         _timer += delta;
+        if (_graph.Update(_store.All)) _dirty = true; // 0.16: cached topology (finished power buildings)
         if (_dirty || _timer > 1.0) RebuildWires(); // buildings may settle on their ground height later
         DrawPreview();
         foreach (var b in _store.All)
@@ -90,6 +99,7 @@ public partial class PowerView : Node3D
             {
                 if (b.Power > 0.5f && ModelOf(b)?.GetNodeOrNull<Node3D>("Wheel") is { } wheel) wheel.RotateX((float)delta * 1.2f);
             }
+            else if (b.Def == PowerRules.SteamEngine) SteamModels.Animate(ModelOf(b), b.Power > 0.5f, delta); // 0.16
             else if (b.Def == PowerRules.Lamp || b.Def == PowerRules.BurnerGenerator)
             {
                 var model = ModelOf(b);
@@ -112,7 +122,7 @@ public partial class PowerView : Node3D
         _timer = 0;
         _mesh.ClearSurfaces();
         WireCount = 0;
-        var segs = Wires(_store.All).ToList();
+        var segs = _graph.Links.Select(l => (_store.Get(l.A), _store.Get(l.B))).Where(w => w.Item1 != null && w.Item2 != null).ToList();
         if (segs.Count == 0) return;
         _mesh.SurfaceBegin(Mesh.PrimitiveType.Lines);
         foreach (var (a, b) in segs)
@@ -136,27 +146,50 @@ public partial class PowerView : Node3D
         _mesh.SurfaceEnd();
     }
 
-    /// <summary>Build mode: lines from the ghost of a power building to everything it would connect to.</summary>
+    /// <summary>
+    /// Build mode: lines from the ghost of a power building to everything it would connect to; 0.16: else the
+    /// connection lines of the building whose window is open (SelectedId).
+    /// </summary>
     void DrawPreview()
     {
         _previewMesh.ClearSurfaces();
+        HighlightCount = 0;
         var ghost = Ghost;
         var gdef = ghost != null ? BuildingDatabase.Get(ghost.Def) : null;
-        if (!PowerRules.IsPowerNode(gdef) || _view?.Buildings?.GetNodeOrNull<Node3D>("Ghost") is not { Visible: true } gnode) return;
-        float gh = gdef.PowerRange > 0 ? PowerModels.PoleTop - 0.05f : gdef.Height * 0.7f;
-        var from = gnode.GlobalPosition + Vector3.Up * gh;
-        var targets = Wires(_store.All.Append(ghost))
-            .Where(w => ReferenceEquals(w.A, ghost) || ReferenceEquals(w.B, ghost))
-            .Select(w => ReferenceEquals(w.A, ghost) ? w.B : w.A)
-            .Select(Anchor).Where(a => a != null).ToList();
+        Vector3 from;
+        var targets = new List<Vector3>();
+        if (PowerRules.IsPowerNode(gdef) && _view?.Buildings?.GetNodeOrNull<Node3D>("Ghost") is { Visible: true } gnode)
+        {
+            float gh = gdef.PowerRange > 0 ? PowerModels.PoleTop - 0.05f : gdef.Height * 0.7f;
+            from = gnode.GlobalPosition + Vector3.Up * gh;
+            var g = new PowerRules.Node(ghost, gdef, ghost.GetFootprint(gdef));
+            foreach (var b in _store.All)
+            {
+                if (b.Construction != null) continue;
+                var def = BuildingDatabase.Get(b.Def);
+                if (!PowerRules.IsPowerNode(def) || !PowerRules.Connects(g, new PowerRules.Node(b, def, b.GetFootprint(def)))) continue;
+                if (Anchor(b) is { } a) targets.Add(a);
+            }
+        }
+        else if (Ghost == null && SelectedId != 0 && _store.Get(SelectedId) is { } sel && Anchor(sel) is { } sa)
+        {
+            from = sa;
+            foreach (var (a, b) in _graph.Links)
+            {
+                long other = a == SelectedId ? b : b == SelectedId ? a : 0;
+                if (other != 0 && _store.Get(other) is { } o && Anchor(o) is { } oa) targets.Add(oa);
+            }
+        }
+        else return;
         if (targets.Count == 0) return;
         _previewMesh.SurfaceBegin(Mesh.PrimitiveType.Lines);
         foreach (var t in targets)
         {
             _previewMesh.SurfaceAddVertex(from);
-            _previewMesh.SurfaceAddVertex(t.Value);
+            _previewMesh.SurfaceAddVertex(t);
         }
         _previewMesh.SurfaceEnd();
+        HighlightCount = targets.Count;
     }
 
     Vector3? Anchor(Building b)
@@ -168,22 +201,10 @@ public partial class PowerView : Node3D
         return node.GlobalPosition + Vector3.Up * h;
     }
 
-    /// <summary>Wire segments: every pole to each power building within its range (pole pairs once).</summary>
+    /// <summary>Wire segments: every pole to each power building within its range (pole pairs once; PowerRules.Links).</summary>
     public static IEnumerable<(Building A, Building B)> Wires(IEnumerable<Building> all)
     {
-        var nodes = all.Select(b => (B: b, D: BuildingDatabase.Get(b.Def))).Where(x => PowerRules.IsPowerNode(x.D)).ToList();
-        for (int i = 0; i < nodes.Count; i++)
-        {
-            if (nodes[i].D.PowerRange <= 0) continue;
-            var fi = nodes[i].B.GetFootprint(nodes[i].D);
-            for (int j = 0; j < nodes.Count; j++)
-            {
-                if (i == j) continue;
-                bool pole = nodes[j].D.PowerRange > 0;
-                if (pole && j < i) continue;
-                double r = pole ? System.Math.Max(nodes[i].D.PowerRange, nodes[j].D.PowerRange) : nodes[i].D.PowerRange;
-                if (nodes[j].B.GetFootprint(nodes[j].D).DistanceTo(fi.CenterX, fi.CenterZ) <= r) yield return (nodes[i].B, nodes[j].B);
-            }
-        }
+        var nodes = PowerRules.Nodes(all);
+        return PowerRules.Links(nodes).Select(l => (nodes[l.A].B, nodes[l.B].B));
     }
 }

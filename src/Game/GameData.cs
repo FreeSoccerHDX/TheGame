@@ -59,14 +59,41 @@ public static class GameData
         });
         LoadFile("ages.json", TechDatabase.LoadAgesFromJson); // 0.12: research and ages (Tech.cs)
         LoadFile("enemies.json", EnemyDatabase.LoadFromJson); // 0.14: enemies and combat (Combat.cs)
+        LoadFile("caves.json", CaveDatabase.LoadFromJson); // 0.16: caves, room generator, bosses (Caves.cs)
         LoadFile("techs.json", json =>
         {
             TechDatabase.LoadTechsFromJson(json);
             ReportWarnings("ages.json/techs.json", TechDatabase.Warnings);
         });
+        LoadFile("attributes.json", AttributeDatabase.LoadFromJson); // 0.16: attribute schema (Attributes.cs)
+        LoadFile("runes.json", json =>
+        {
+            RuneDatabase.LoadFromJson(json); // 0.16: runes (Runes.cs)
+            ReportWarnings("runes.json", RuneDatabase.Warnings);
+        });
+        LoadFile("equipment.json", json =>
+        {
+            EquipmentDatabase.LoadFromJson(json); // 0.16: hero equipment (Equipment.cs)
+            ReportWarnings("equipment.json", EquipmentDatabase.Warnings);
+        });
+        LoadFile("skills.json", json =>
+        {
+            SkillDatabase.LoadFromJson(json); // 0.16: levels, skill trees, abilities (HeroSkills.cs)
+            ReportWarnings("skills.json", SkillDatabase.Warnings);
+        });
         CheckReferences();
         GD.Print($"[data] {ItemDatabase.All.Count} items, {ResourceDatabase.All.Count} resources, " +
                  $"{RecipeDatabase.All.Count} recipes, {Balancing.Current.InventorySlots} slots, mode {Balancing.Current.ResourceMode}");
+    }
+
+    /// <summary>0.16: an icon file of assets/icons by name (abilities; cached), or a placeholder.</summary>
+    public static Texture2D IconFile(string fileName)
+    {
+        string key = "file:" + (fileName ?? "");
+        if (IconCache.TryGetValue(key, out var cached) && IsAlive(cached)) return cached;
+        var texture = (string.IsNullOrWhiteSpace(fileName) ? null : LoadIcon(fileName)) ?? Placeholder();
+        IconCache[key] = texture;
+        return texture;
     }
 
     /// <summary>Icon of an item (cached). Unknown item or missing file: a generated placeholder texture.</summary>

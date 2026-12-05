@@ -5,7 +5,8 @@
 //   id          stable id, never rename (saves refer to it)
 //   name        German display name
 //   description German one-sentence description (tooltip)
-//   category    "tool", "food", "resource" or "seed" (inventory sort order: tools, food, resources, seeds)
+//   category    "tool", "food", "resource" or "seed" (inventory sort order: tools, food, resources, seeds);
+//               0.16: "rune" (data/runes.json) and "equipment" (data/equipment.json)
 //   stackSize   items per inventory slot
 //   icon        PNG file name inside res://assets/icons/ (128x128); missing -> placeholder.png
 //   toolClass   tools only: "axe" or "pickaxe" (which resources the tool can gather); 0.15: "rake" (field work)
@@ -378,6 +379,129 @@
       ],
       "workerStation": "building.toolmaker",
       "workerSeconds": 6,
+    },
+    // 0.16 cave loot (data/caves.json): the chest in the boss room, skeletons.
+    {
+      "id": "item.iron_ore",
+      "name": "Eisenerz",
+      "description": "Rostrotes Gestein mit Eisenadern, aus der Tiefe einer Höhle. Später lässt sich daraus Eisen schmelzen.",
+      "category": "resource",
+      "stackSize": 30,
+      "icon": "iron_ore.png",
+    },
+    {
+      "id": "item.gold_nugget",
+      "name": "Goldnugget",
+      "description": "Ein glänzender Klumpen Gold aus dem Schatz eines Höhlenwächters.",
+      "category": "resource",
+      "stackSize": 50,
+      "icon": "gold_nugget.png",
+    },
+    {
+      "id": "item.cave_crystal",
+      "name": "Höhlenkristall",
+      "description": "Ein seltener, schwach leuchtender Kristall, den nur Höhlenwächter hüten.",
+      "category": "resource",
+      "stackSize": 10,
+      "icon": "cave_crystal.png",
+    },
+    {
+      "id": "item.rune_strength",
+      "name": "Rune der Stärke",
+      "description": "Ein Stein mit eingeritztem Hammerzeichen. In einen Runenplatz des Helden gesetzt, schlägt er härter zu.",
+      "category": "rune",
+      "stackSize": 10,
+      "icon": "rune_strength.png",
+    },
+    {
+      "id": "item.rune_haste",
+      "name": "Rune der Eile",
+      "description": "Ein glatter Flussstein mit Flügelzeichen. Der Held läuft, rennt und schwimmt schneller.",
+      "category": "rune",
+      "stackSize": 10,
+      "icon": "rune_haste.png",
+    },
+    {
+      "id": "item.rune_diligence",
+      "name": "Rune des Fleißes",
+      "description": "Ein Stein mit Spitzhackenzeichen. Der Held fällt Bäume und baut Steine schneller ab.",
+      "category": "rune",
+      "stackSize": 10,
+      "icon": "rune_diligence.png",
+    },
+    {
+      "id": "item.rune_stone",
+      "name": "Rune des Steins",
+      "description": "Ein schwerer grauer Runenstein. Er gibt dem Helden Rüstung: jeder Treffer schmerzt weniger.",
+      "category": "rune",
+      "stackSize": 10,
+      "icon": "rune_stone.png",
+    },
+    {
+      "id": "item.rune_life",
+      "name": "Rune des Lebens",
+      "description": "Ein warm leuchtender Runenstein. Der Held hält mehr Treffer aus.",
+      "category": "rune",
+      "stackSize": 10,
+      "icon": "rune_life.png",
+    },
+    {
+      "id": "item.rune_fury",
+      "name": "Rune der Wut",
+      "description": "Ein roter Splitter mit Blitzzeichen. Der Held schlägt im Kampf schneller zu.",
+      "category": "rune",
+      "stackSize": 10,
+      "icon": "rune_fury.png",
+    },
+    {
+      "id": "item.rune_berserker",
+      "name": "Rune des Berserkers",
+      "description": "Eine seltene, dunkelrote Rune. Schneller und härter zuschlagen – wirkt nicht zusammen mit der Rune der Wut.",
+      "category": "rune",
+      "stackSize": 10,
+      "icon": "rune_berserker.png",
+    },
+    {
+      "id": "item.rune_wild",
+      "name": "Rune der Wildnis",
+      "description": "Eine grüne, uralte Rune aus tiefen Höhlen. Schneller laufen und schneller abbauen.",
+      "category": "rune",
+      "stackSize": 10,
+      "icon": "rune_wild.png",
+    },
+    // 0.16 equipment (data/equipment.json, src/Game/Equipment.cs): worn by the hero in the slots Kopf, Körper and
+    // Amulett (character window, key K); made at the workbench or dropped by enemies.
+    {
+      "id": "item.hide_cap",
+      "name": "Fellkappe",
+      "description": "Eine dicke Kappe aus Wolfsfell. Fängt den einen oder anderen Biss ab.",
+      "category": "equipment",
+      "stackSize": 1,
+      "icon": "hide_cap.png",
+    },
+    {
+      "id": "item.hide_vest",
+      "name": "Fellwams",
+      "description": "Ein mit Riemen verschnürtes Wams aus mehreren Fellen.",
+      "category": "equipment",
+      "stackSize": 1,
+      "icon": "hide_vest.png",
+    },
+    {
+      "id": "item.wolf_tooth_amulet",
+      "name": "Wolfszahn-Amulett",
+      "description": "Eine Kette aus Wolfszähnen. Selten bei Wölfen und Banditen zu finden.",
+      "category": "equipment",
+      "stackSize": 1,
+      "icon": "wolf_tooth_amulet.png",
+    },
+    {
+      "id": "item.lucky_charm",
+      "name": "Glücksbringer",
+      "description": "Ein geschnitzter Anhänger mit Feuerstein. Die Arbeit geht leichter von der Hand.",
+      "category": "equipment",
+      "stackSize": 1,
+      "icon": "lucky_charm.png",
     },
   ],
 }

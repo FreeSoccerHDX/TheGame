@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 11;
+    public const int ProtocolVersion = 12;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -128,6 +128,17 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(DebugHeroItemsCommand), "hero-items-debug")] // 0.15 research costs
 [JsonDerivedType(typeof(UpgradeBuildingCommand), "upgrade")] // 0.15 building upgrades
 [JsonDerivedType(typeof(DebugUpgradeCommand), "upgrade-debug")]
+[JsonDerivedType(typeof(CaveCommand), "cave")] // 0.16 caves
+[JsonDerivedType(typeof(DebugCaveCommand), "cave-debug")]
+[JsonDerivedType(typeof(SocketRuneCommand), "rune")] // 0.16 runes
+[JsonDerivedType(typeof(UnsocketRuneCommand), "rune-")]
+[JsonDerivedType(typeof(DebugRuneCommand), "rune-debug")]
+[JsonDerivedType(typeof(LearnSkillCommand), "skill")] // 0.16 hero progression
+[JsonDerivedType(typeof(ResetSkillsCommand), "skill-reset")]
+[JsonDerivedType(typeof(EquipCommand), "equip")]
+[JsonDerivedType(typeof(UnequipCommand), "equip-")]
+[JsonDerivedType(typeof(UseAbilityCommand), "ability")]
+[JsonDerivedType(typeof(DebugHeroXpCommand), "xp-debug")]
 public abstract record GameCommand;
 
 /// <summary>One tool swing hit the node (sent at the strike moment of the animation).</summary>
@@ -295,6 +306,32 @@ public sealed record DebugHeroItemsCommand(string Item, int Count) : GameCommand
 public sealed record UpgradeBuildingCommand(long BuildingId, bool Cancel = false) : GameCommand;
 /// <summary>0.15 tests: adds Work seconds to a running upgrade (needs AllowDebugCommands).</summary>
 public sealed record DebugUpgradeCommand(long BuildingId, double Work) : GameCommand;
+/// <summary>0.16: enter a cave at its entrance, leave it at the exit, or open the chest in the boss room (GameAuthority.Caves.cs).</summary>
+public sealed record CaveCommand(int Cave, CaveAction Action) : GameCommand;
+/// <summary>0.16 tests (needs AllowDebugCommands): Op "kill" (all monsters but the boss die), "boss-low" (boss at 5 % health),
+/// "reset" (untouched cave), "respawn-due" (cleared long ago), "teleport" (sender to the entrance outside).</summary>
+public sealed record DebugCaveCommand(int Cave, string Op) : GameCommand;
+/// <summary>
+/// 0.16 runes (GameAuthority.Runes.cs): put one rune from inventory slot InventorySlot into rune slot RuneSlot
+/// (-1 = the first free one); a rune already there goes back into the inventory. The authority checks the item.
+/// </summary>
+public sealed record SocketRuneCommand(int InventorySlot, int RuneSlot = -1) : GameCommand;
+/// <summary>0.16: take the rune out of rune slot RuneSlot back into the inventory.</summary>
+public sealed record UnsocketRuneCommand(int RuneSlot) : GameCommand;
+/// <summary>0.16 tests: gives the sender a rune (Item null = a loot roll of Tier); needs AllowDebugCommands.</summary>
+public sealed record DebugRuneCommand(string Item, int Tier = 1) : GameCommand;
+/// <summary>0.16 skill trees (GameAuthority.HeroSkills.cs): learn a node; the authority checks points, level and requirements.</summary>
+public sealed record LearnSkillCommand(string Node) : GameCommand;
+/// <summary>0.16: forget every learned node (costs SkillData.ResetCost from the team's stockpile).</summary>
+public sealed record ResetSkillsCommand : GameCommand;
+/// <summary>0.16 equipment: wear the item of inventory slot InventorySlot (its slot comes from data/equipment.json; a worn item goes back).</summary>
+public sealed record EquipCommand(int InventorySlot) : GameCommand;
+/// <summary>0.16: take the item of equipment slot Slot off, back into the inventory.</summary>
+public sealed record UnequipCommand(int Slot) : GameCommand;
+/// <summary>0.16 abilities: use an unlocked ability (Kampfschrei, Wirbelschlag); the authority checks the cooldown.</summary>
+public sealed record UseAbilityCommand(string Ability) : GameCommand;
+/// <summary>0.16 tests: gives the sender experience (negative: back to 0 and no skills); needs AllowDebugCommands.</summary>
+public sealed record DebugHeroXpCommand(int Amount) : GameCommand;
 
 // ---------------------------------------------------------------- events (authority to clients)
 
@@ -340,6 +377,12 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(BuildingHitEvent), "bld-hit")]
 [JsonDerivedType(typeof(PlayerHealthEvent), "p-health")] // 0.14 health bars over the heroes
 [JsonDerivedType(typeof(HeroDownEvent), "hero-down")] // 0.14 hero death animation
+[JsonDerivedType(typeof(CaveStateEvent), "cave")] // 0.16 caves
+[JsonDerivedType(typeof(CaveTravelEvent), "cave-travel")]
+[JsonDerivedType(typeof(BossSlamEvent), "boss-slam")]
+[JsonDerivedType(typeof(HeroRunesEvent), "hero-runes")] // 0.16 runes
+[JsonDerivedType(typeof(HeroProgressEvent), "hero-progress")] // 0.16 hero progression
+[JsonDerivedType(typeof(HeroAbilityEvent), "hero-ability")]
 public abstract record GameEvent;
 
 /// <summary>
@@ -427,8 +470,38 @@ public sealed record PlayerHealthEvent(int NetId, float Health) : GameEvent;
 /// </summary>
 public sealed record HeroDownEvent(int NetId, bool Down, double X, double Z) : GameEvent;
 
+/// <summary>0.16: to everybody: the state of a cave changed (visited, cleared, chest, killed monsters).</summary>
+public sealed record CaveStateEvent(CaveState State) : GameEvent;
+
+/// <summary>0.16: to the player: the authority moved the hero into a cave (Inside) or out to its entrance, now at (X, Z).</summary>
+public sealed record CaveTravelEvent(int Cave, bool Inside, double X, double Z) : GameEvent;
+
+/// <summary>0.16: to the players in the cave: the boss (unit) slams the ground at (X, Z) within Radius after Seconds (warning circle).</summary>
+public sealed record BossSlamEvent(long Unit, double X, double Z, float Radius, float Seconds) : GameEvent;
+
 /// <summary>Stored state of one node, for snapshots.</summary>
 public sealed record NodeStateEntry(ResourceId Node, ResourceState State);
+
+/// <summary>
+/// 0.16, to the owner: the hero's rune slots (null = empty) and the attribute totals the server computed with them
+/// (the client computes the same for its window; the totals let tests compare).
+/// </summary>
+public sealed record HeroRunesEvent(int NetId, List<string> Runes, Dictionary<string, double> Totals) : GameEvent;
+
+/// <summary>0.16: rune slots of one connected hero in the snapshot.</summary>
+public sealed record HeroRunesEntry(int NetId, List<string> Runes);
+
+/// <summary>
+/// 0.16 hero progression, to the owner: experience, learned skills, worn equipment, ability cooldowns and the attribute
+/// totals the server computed with them (the client computes the same for its window; tests compare).
+/// </summary>
+public sealed record HeroProgressEvent(int NetId, HeroProgressData Progress, Dictionary<string, double> Totals) : GameEvent;
+
+/// <summary>0.16: progress of one connected hero in the snapshot.</summary>
+public sealed record HeroProgressEntry(int NetId, HeroProgressData Progress);
+
+/// <summary>0.16, to everybody: a hero used an ability at (X, Z) (Hits: enemies hit by Wirbelschlag, workers cheered by Kampfschrei).</summary>
+public sealed record HeroAbilityEvent(int NetId, string Ability, double X, double Z, int Hits) : GameEvent;
 
 /// <summary>Shared world state a joining client needs (resource changes, piles, game time).</summary>
 public sealed class WorldSnapshot
@@ -454,6 +527,12 @@ public sealed class WorldSnapshot
     public List<TechTeamData> Tech { get; set; }
     /// <summary>Terrain edits (0.14: ramps, planned and finished); null from older servers.</summary>
     public List<TerrainEdit> Terrain { get; set; }
+    /// <summary>Cave states (0.16); null from older servers.</summary>
+    public List<CaveState> Caves { get; set; }
+    /// <summary>0.16: rune slots of the connected heroes; null from older servers.</summary>
+    public List<HeroRunesEntry> Heroes { get; set; }
+    /// <summary>0.16: experience, skills and equipment of the connected heroes; null from older servers.</summary>
+    public List<HeroProgressEntry> HeroProgress { get; set; }
 }
 
 // ---------------------------------------------------------------- seams

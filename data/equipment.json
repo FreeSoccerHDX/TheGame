@@ -1,0 +1,25 @@
+// Hero equipment (0.16, roadmap stage 39; read by EquipmentDatabase in src/Game/Equipment.cs). Equipment items
+// (name, description, icon) are in data/items.json with "category": "equipment"; they are made at the workbench
+// (data/recipes.json) or dropped by enemies (data/enemies.json "loot").
+//
+// slots   equipment slots of every hero (character window, key K, tab "Ausrüstung"): id (stable, saved), German name.
+//         The weapon is not a slot: the hero always fights with the best weapon in his inventory (shown there).
+// items   item, slot, modifiers (like runes: attribute from data/attributes.json, op, value). Every equipped item
+//         counts fully (one per slot).
+{
+  "slots": [
+    { "id": "head", "name": "Kopf" },
+    { "id": "body", "name": "Körper" },
+    { "id": "amulet", "name": "Amulett" },
+  ],
+  "items": [
+    { "item": "item.hide_cap", "slot": "head",
+      "modifiers": [ { "attribute": "hero.armor", "op": "flat", "value": 6 } ] },
+    { "item": "item.hide_vest", "slot": "body",
+      "modifiers": [ { "attribute": "hero.armor", "op": "flat", "value": 12 }, { "attribute": "hero.health", "op": "flat", "value": 10 } ] },
+    { "item": "item.wolf_tooth_amulet", "slot": "amulet",
+      "modifiers": [ { "attribute": "hero.damage", "op": "percent", "value": 12 }, { "attribute": "hero.attackSpeed", "op": "percent", "value": 5 } ] },
+    { "item": "item.lucky_charm", "slot": "amulet",
+      "modifiers": [ { "attribute": "hero.gatherSpeed", "op": "percent", "value": 10 }, { "attribute": "hero.workSpeed", "op": "percent", "value": 10 } ] },
+  ],
+}

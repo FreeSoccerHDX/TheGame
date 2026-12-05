@@ -217,6 +217,7 @@ public sealed partial class GameAuthority
                 changed = true;
                 Tech.Raise(team); // modifiers change now (e.g. research.speed for the next job)
                 ResearchFinished?.Invoke(team, job.Id);
+                GainTeamXp(team, SkillDatabase.Data.Xp.Research); // 0.16: experience for the team's heroes (GameAuthority.HeroSkills.cs)
             }
             if (changed)
             {

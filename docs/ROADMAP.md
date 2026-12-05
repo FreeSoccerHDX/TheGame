@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 34 / 50 Stufen erledigt** (Version 0.15.0) · als Nächstes: **Strommasten mit fester Reichweite, Attributschema und Runen (Stufen 35–36 – Version 0.16)**
+**Stand: 39 / 50 Stufen erledigt** (Version 0.16.0) · als Nächstes: **NPC-Fraktionen, Ereignisse, Intelligenzstufen 3–4 (Stufen 39, 42 ff.)**
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 
@@ -56,7 +56,7 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 | # | Stufe | Status | Version |
 |---|---|---|---|
 | 23 | Rezepte und erste Maschinen (Ofen, Säge) | ✅ | 0.9 |
-| 24 | Energie: Erzeuger, Leitungen, Verbraucher | ✅ | 0.9 |
+| 24 | Energie: Erzeuger, Leitungen, Verbraucher (0.16: Strommasten mit fester Reichweite statt Leitungen, Dampfmaschine, Industrie mit Strom) | ✅ | 0.9, 0.16 |
 | 25 | Förderbänder, Greifer, Mischbänder mit Sortierern (kam mit 0.9, in 0.12 bewusst wieder entfernt: zu viel Einzelarbeit für ein Spiel im Stil von Age of Empires) | ✅ | 0.9 |
 | 26 | Rohre, Pumpen, Tanks (nicht als von Hand verlegte Netze; Entscheidung 0.12) | ⬜ | |
 | 27 | Gemeinsame Netzwerkgrundlage, Netze über Chunk-Grenzen | ⬜ | |
@@ -77,23 +77,23 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 
 | # | Stufe | Status | Version |
 |---|---|---|---|
-| 35 | Attributschema und Modifier-Pipeline (Regelvertrag 2.0) | ⬜ | |
-| 36 | Runen, Stapelung, Erklärung in der Oberfläche, Prüfung auf dem Server | ⬜ | |
+| 35 | Attributschema und Modifier-Pipeline (Regelvertrag 2.0) | ✅ | 0.16 |
+| 36 | Runen, Stapelung, Erklärung in der Oberfläche, Prüfung auf dem Server | ✅ | 0.16 |
 
 ## Phase 7 – Forschung & RPG
 
 | # | Stufe | Status | Version |
 |---|---|---|---|
 | 37 | Technologiegraph, sechs Forschungsbereiche, Meilensteine | ✅ | 0.12, 0.15 |
-| 38 | Charakterprogression und Skillbäume | ⬜ | |
-| 39 | Ausrüstung, Fähigkeiten, Intelligenzstufen 3–4 | ⬜ | |
+| 38 | Charakterprogression und Skillbäume | ✅ | 0.16 |
+| 39 | Ausrüstung, Fähigkeiten, Intelligenzstufen 3–4 (0.16: Ausrüstung und Fähigkeiten; Intelligenzstufen offen) | 🔨 | 0.16 |
 
 ## Phase 8 – Dungeons & lebende Welt
 
 | # | Stufe | Status | Version |
 |---|---|---|---|
-| 40 | Höhleninstanzen und Raumgenerator | ⬜ | |
-| 41 | Bosse, Beute, Runenbelohnungen, dauerhafte Orte | ⬜ | |
+| 40 | Höhleninstanzen und Raumgenerator | ✅ | 0.16 |
+| 41 | Bosse, Beute, Runenbelohnungen, dauerhafte Orte | ✅ | 0.16 |
 | 42 | NPC-Fraktionen und Siedlungen (S3) | ⬜ | |
 | 43 | Ereignissystem und Ereignisketten | ⬜ | |
 

@@ -57,7 +57,7 @@ public sealed partial class GameAuthority
     // ---------------------------------------------------------------- effect hooks
 
     /// <summary>Work speed factor of a production building of its team ("production.speed": mill, saw, furnace …).</summary>
-    public double ProductionFactor(Building b) => b == null ? 1.0 : ModifierFactor(VillageRules.TeamOf(b), TechRules.KeyProduction);
+    public double ProductionFactor(Building b) => b == null ? 1.0 : ModifierFactor(VillageRules.TeamOf(b), TechRules.KeyProduction) * WorkAuraOf(b); // 0.16: hero auras
 
     /// <summary>
     /// Strikes that really wear a tool ("tool.durability"): strikes / factor; the fraction carries over per
@@ -85,5 +85,5 @@ public sealed partial class GameAuthority
         def?.Defense == null ? amount : (float)(amount / ModifierFactor(VillageRules.TeamOf(b), TechRules.KeyWallHealth));
 
     /// <summary>Weapon damage of a hero ("hero.damage" of the player's team).</summary>
-    public float HeroDamage(int netId, float baseDamage) => (float)(baseDamage * ModifierFactor(TeamOf(netId), TechRules.KeyHeroDamage));
+    public float HeroDamage(int netId, float baseDamage) => (float)HeroValue(netId, HeroStats.Damage, baseDamage).Total; // 0.16: modifier pipeline (research + runes)
 }

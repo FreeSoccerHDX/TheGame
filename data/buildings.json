@@ -201,7 +201,7 @@
     {
       "id": "building.power_pole",
       "name": "Strommast",
-      "description": "Verbindet Erzeuger, Verbraucher und andere Masten im Umkreis von 8 m zu einem Stromnetz.",
+      "description": "Verbindet Erzeuger (Dampfmaschine, Wasserrad …), Verbraucher (Mühle, Sägewerk, Lampe) und andere Masten im Umkreis von 8 m von selbst zu einem Stromnetz – Leitungen verlegst du nicht.",
       "category": "Energie",
       "age": "age.industry",
       "sizeX": 1,
@@ -333,7 +333,7 @@
       "id": "building.mill",
       "name": "Mühle",
       "age": "age.village",
-      "description": "Eine Windmühle mit Backstube. Der Müller mahlt drinnen je 8 Getreide zu Mehl und backt daraus 1 Brot.",
+      "description": "Eine Windmühle mit Backstube. Der Müller mahlt drinnen je 8 Getreide zu Mehl und backt daraus 1 Brot. Mit Strom (Industrie) arbeitet sie doppelt so schnell.",
       "category": "Nahrung",
       "sizeX": 3,
       "sizeZ": 3,
@@ -347,6 +347,7 @@
       "buildSeconds": 40,
       "storageSlots": 4,
       "workerSlots": 1,
+      "powerUse": 15, // 0.16: with power (a pole to a steam engine) it works twice as fast
       "inputs": [
         { "item": "item.grain", "amount": 24 },
       ],
@@ -640,7 +641,7 @@
     {
       "id": "building.sawmill",
       "name": "Sägewerk",
-      "description": "Ein offener Schuppen mit großer Säge. Bis zu zwei Arbeiter sägen Holz aus dem Dorflager zu Brettern (1 Holz ergibt 4 Bretter) – Träger bringen das Holz und holen die Bretter ab.",
+      "description": "Ein offener Schuppen mit großer Säge. Bis zu zwei Arbeiter sägen Holz aus dem Dorflager zu Brettern (1 Holz ergibt 4 Bretter) – Träger bringen das Holz und holen die Bretter ab. Mit Strom (Industrie) sägt es doppelt so schnell.",
       "category": "Produktion",
       "age": "age.village",
       "sizeX": 3,
@@ -654,7 +655,36 @@
       "buildSeconds": 30,
       "storageSlots": 4,
       "workerSlots": 2,
+      "powerUse": 15, // 0.16: with power it saws twice as fast
       "jobCategory": "wood",
+      "inputs": [
+        { "item": "item.wood", "amount": 10 },
+      ],
+    },
+    // 0.16 industry (src/Net/GameAuthority.Industry.cs): the village's generator. Carriers bring logs from the
+    // stockpile, the stoker feeds the fire; while he works it delivers 50 kW to every pole network it touches and
+    // burns 1 log per 30 s, but only while power is drawn. Power poles (8 m) connect it automatically.
+    {
+      "id": "building.steam_engine",
+      "name": "Dampfmaschine",
+      "description": "Ein Kessel mit Schwungrad. Ein Heizer verfeuert Holz aus dem Dorflager (1 Holz je 30 s, nur solange Strom gebraucht wird) und liefert 50 kW an alle Strommasten in der Nähe.",
+      "category": "Energie",
+      "age": "age.industry",
+      "requires": [ "tech.steam_power" ],
+      "sizeX": 3,
+      "sizeZ": 2,
+      "height": 3.6,
+      "cost": [
+        { "item": "item.wood", "amount": 40 },
+        { "item": "item.planks", "amount": 20 },
+        { "item": "item.stone", "amount": 60 },
+      ],
+      "icon": "steam_engine.png",
+      "buildSeconds": 40,
+      "storageSlots": 2,
+      "workerSlots": 1,
+      "jobCategory": "wood",
+      "powerOutput": 50,
       "inputs": [
         { "item": "item.wood", "amount": 10 },
       ],

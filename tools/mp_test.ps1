@@ -22,7 +22,7 @@
 .PARAMETER SkipHost  Only scenario 1.
 .PARAMETER Strict    The "needs rules" checks also decide the exit code.
 .PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
-                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic). Only these feature
+                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills). Only these feature
                      steps run (plus connection, sync and log checks), the clients leave early. Agents test their
                      own feature this way; the full run (no -Only) is for the release.
 
@@ -124,7 +124,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
-    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic') }
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -677,6 +677,91 @@ function Test-Upgrades([string]$name, [string]$label, [string]$observer, [string
     } else { Add-Result 'upgrades' "$observerLabel sees ${label}'s upgraded sawmill" $false "no sawmill: $u" }
 }
 
+# Power poles and industry (0.16, Main.MpIndustry / MpWatchIndustry): the client places a sawmill, a steam engine and a
+# pole between them; workers stoke and saw; the mirror shows the engine running and the sawmill at full power (network
+# line from the mirror). The observer sees both powered (a later joiner: the engine and the sawmill with the snapshot).
+function Test-Industry([string]$name, [string]$label, [string]$observer, [string]$observerLabel, [switch]$JoinedLater) {
+    $u = Get-Line $name '^\[mp\] industry: '
+    Add-Result 'industry' "$label powers a sawmill with a steam engine through a pole" ([bool]("$u" -match 'ok=True')) "$u"
+    if (-not $observer) { return }
+    if ("$u" -match 'engine #(\d+) .*sawmill #(\d+) ') {
+        $eid = $Matches[1]; $sid = $Matches[2]
+        if ($JoinedLater) {
+            $e = Get-Line $observer "^\[mp\] industry[=~] #$eid building\.steam_engine "
+            $s = Get-Line $observer "^\[mp\] industry[=~] #$sid building\.sawmill "
+            Add-Result 'industry' "$observerLabel gets ${label}'s steam engine and sawmill with the snapshot" ([bool]$e -and [bool]$s) "$e | $s"
+        } else {
+            $e = Get-Line $observer "^\[mp\] industry[=~] #$eid building\.steam_engine power=1\.00"
+            $s = Get-Line $observer "^\[mp\] industry[=~] #$sid building\.sawmill power=1\.00"
+            Add-Result 'industry' "$observerLabel sees ${label}'s steam engine running and the sawmill powered" ([bool]$e -and [bool]$s) "$e | $s"
+        }
+    } else { Add-Result 'industry' "$observerLabel sees ${label}'s powered sawmill" $false "no industry line: $u" }
+}
+
+# Caves (0.16, Main.MpCaves / MpWatchCaves): $name resets the nearest cave, stands at its entrance, enters (the authority
+# moves the hero and wakes the monsters), kills the boss (the slam is telegraphed), opens the chest and leaves through
+# the exit; the observer sees the cave cleared live or (joining later) with the snapshot; the server saves caves.json.
+function Test-Caves([string]$name, [string]$label, [string]$observer, [string]$observerLabel, [switch]$JoinedLater, $World) {
+    $at = Get-Line $name '^\[mp\] cave: at entrance'
+    Add-Result 'caves' "$label stands at a cave entrance (debug teleport through the authority)" ([bool]("$at" -match 'ok=True')) "$at"
+    $en = Get-Line $name '^\[mp\] cave: entered'
+    Add-Result 'caves' "$label enters the cave: the authority moves the hero inside, the monsters arrive" ([bool]("$en" -match 'ok=True')) "$en"
+    $bo = Get-Line $name '^\[mp\] cave: boss'
+    Add-Result 'caves' "$label sees the boss's slam telegraph and kills the boss: the cave is cleared, the chest fills" ([bool]("$bo" -match 'ok=True')) "$bo"
+    $ch = Get-Line $name '^\[mp\] cave: chest'
+    Add-Result 'caves' "$label opens the chest into the inventory" ([bool]("$ch" -match 'ok=True')) "$ch"
+    $lf = Get-Line $name '^\[mp\] cave: left'
+    Add-Result 'caves' "$label leaves through the exit and stands at the entrance again (no corrections, level 0)" ([bool]("$lf" -match 'ok=True')) "$lf"
+    if ("$at" -match 'entrance #(\d+) ') {
+        $cid = $Matches[1]
+        if ($observer) {
+            $pat = if ($JoinedLater) { "^\[mp\] cave= #$cid visited=True cleared=True .*chest=0 looted=True" } else { "^\[mp\] cave~ #$cid visited=True cleared=True .*chest=0 looted=True" }
+            $seen = Get-Line $observer $pat
+            $how = if ($JoinedLater) { 'with the snapshot' } else { 'live' }
+            Add-Result 'caves' "$observerLabel gets ${label}'s cleared and looted cave $how" ([bool]$seen) "$seen"
+        }
+        if ($World) {
+            $cfile = Join-Path $World.FullName 'entities/caves.json'
+            $cjson = if (Test-Path $cfile) { Get-Content $cfile -Raw } else { '' }
+            Add-Result 'caves' 'server saves the cave states (entities/caves.json)' ([bool]($cjson -match '"cleared":\s*true')) "$cfile"
+        }
+    } else { Add-Result 'caves' "$observerLabel sees ${label}'s cave" $false "no entrance line: $at" }
+}
+
+# Runes (0.16, Main.MpRunes): the client gets runes (debug grant), the server refuses a non-rune, three runes are socketed,
+# the totals the server sent equal the client's own window, one rune is taken out again. The authority (dedicated server or
+# host) logs the client's final slots; the dedicated server saves them in entities/heroes.json.
+function Test-Runes([string]$name, [string]$label, [string]$authority, [string]$authorityLabel, $World) {
+    $r = Get-Line $name '^\[mp\] runes: '
+    Add-Result 'runes' "$label sockets runes (server checks them); server totals equal her character window" ([bool]("$r" -match 'ok=True')) "$r"
+    if ("$r" -match 'netid=#(\d+) .* slots=(\S+)') {
+        $id = $Matches[1]; $slots = [regex]::Escape($Matches[2])
+        $s = Get-Line $authority "^\[runes\] #$id slots=$slots "
+        Add-Result 'runes' "$authorityLabel keeps ${label}'s rune slots" ([bool]$s) "$s"
+    } else { Add-Result 'runes' "$authorityLabel keeps ${label}'s rune slots" $false "no runes line: $r" }
+    if ($World) {
+        $file = Join-Path $World.FullName 'entities/heroes.json'
+        Add-Result 'runes' 'server saves the rune slots per player (entities/heroes.json)' ([bool]((Test-Path $file) -and ((Get-Content $file -Raw) -match 'item\.rune_strength'))) "$file"
+    }
+}
+
+# Hero progression (0.16, Main.MpHeroSkills): the server refuses a node without points, the client reaches level 4 (debug
+# experience), learns two Sammler nodes and wears a Fellkappe through commands; Wirbelschlag (not learned) is refused; the
+# totals the server sent equal the client's own. The authority logs the client's progress; the dedicated server saves it.
+function Test-HeroSkills([string]$name, [string]$label, [string]$authority, [string]$authorityLabel, $World) {
+    $r = Get-Line $name '^\[mp\] heroskills: '
+    Add-Result 'heroskills' "$label learns skills and wears equipment (server checks them); server totals equal her own" ([bool]("$r" -match 'ok=True')) "$r"
+    if ("$r" -match 'netid=#(\d+) .* (level=\d+ xp=\d+ points=\d+ skills=\S+ equip=\S+)') {
+        $id = $Matches[1]; $state = [regex]::Escape($Matches[2])
+        $s = Get-Line $authority "^\[skills\] #$id $state"
+        Add-Result 'heroskills' "$authorityLabel keeps ${label}'s level, skills and equipment" ([bool]$s) "$s"
+    } else { Add-Result 'heroskills' "$authorityLabel keeps ${label}'s level, skills and equipment" $false "no heroskills line: $r" }
+    if ($World) {
+        $file = Join-Path $World.FullName 'entities/heroes.json'
+        Add-Result 'heroskills' 'server saves experience, skills and equipment per player (entities/heroes.json)' ([bool]((Test-Path $file) -and ((Get-Content $file -Raw) -match 'gatherer\.lumber') -and ((Get-Content $file -Raw) -match 'item\.hide_cap'))) "$file"
+    }
+}
+
 function Test-Errors([string]$group, [string[]]$names) {
     $bad = @()
     foreach ($n in $names) {
@@ -922,6 +1007,10 @@ if ($ready) {
     Test-Combat 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-Defense 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-Upgrades 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
+    Test-Industry 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
+    Test-Caves 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater -World $world
+    Test-Runes 'anna' 'Anna' 'server' 'the dedicated server' -World $world
+    Test-HeroSkills 'anna' 'Anna' 'server' 'the dedicated server' -World $world
     $ufile = if ($world) { Join-Path $world.FullName 'entities/units.json' } else { '' }
     Add-Result 'workers' 'server saves the units (entities/units.json)' ([bool]($ufile -and (Test-Path $ufile) -and ((Get-Content $ufile -Raw) -match '"worker"'))) "$ufile"
     $bfile = if ($world) { Join-Path $world.FullName 'entities/buildings.json' } else { '' }
@@ -1029,6 +1118,10 @@ if (-not $SkipHost) {
         Test-Combat 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Defense 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Upgrades 'dora' 'Dora' 'hanna' 'Hanna (host)'
+        Test-Industry 'dora' 'Dora' 'hanna' 'Hanna (host)'
+        Test-Caves 'dora' 'Dora' 'hanna' 'Hanna (host)'
+        Test-Runes 'dora' 'Dora' 'hanna' 'Hanna (host)'
+        Test-HeroSkills 'dora' 'Dora' 'hanna' 'Hanna (host)'
         # The host keeps running after Dora left (her well worker still fills the water stock): one of the states
         # the host saw must be exactly the last one Dora saw.
         $hvAll = @(Read-Log 'hanna' | Where-Object { $_ -match '^\[mp\] village~ ' } | ForEach-Object { if ($_ -match 'village~ (.*)$') { $Matches[1] } })

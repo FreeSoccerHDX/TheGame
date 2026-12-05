@@ -133,6 +133,7 @@ public static class SaveSystem
         save.Meta.LastPlayedUtc = DateTime.UtcNow;
         save.Meta.PlayTimeSeconds += addPlaySeconds;
         save.Meta.GameVersion = GameVersion();
+        save.Meta.ModifierContractVersion = Game.ModifierPipeline.ContractVersion; // 0.16: Regelvertrag 2.0
         if (player != null) SavePlayer(save, null, player);
         WriteJsonAtomic(Path.Combine(save.FolderPath, "metadata.json"), save.Meta);
     }

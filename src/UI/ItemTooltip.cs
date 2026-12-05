@@ -91,6 +91,19 @@ public partial class ItemTooltip : PanelContainer
             _food.Text = ItemText.Nutrition(def.Food, def.Water);
             _eatHint.Text = def.Food > 0f ? "Rechtsklick: essen" : "Rechtsklick: trinken";
         }
+        if (RuneRules.IsRune(stack.Item)) // 0.16 runes: rarity, effects, stacking
+        {
+            _tool.Visible = _eatHint.Visible = true;
+            _tool.Text = RuneRules.TooltipText(stack.Item);
+            _eatHint.Text = "Rechtsklick: in einen freien Runenplatz setzen (Held: Taste K)";
+            _category.AddThemeColorOverride("font_color", new Color(RuneDatabase.Rarity(RuneDatabase.Get(stack.Item)?.Rarity).Color));
+        }
+        if (EquipmentRules.IsEquipment(stack.Item)) // 0.16 equipment: slot and effects
+        {
+            _tool.Visible = _eatHint.Visible = true;
+            _tool.Text = EquipmentRules.TooltipText(stack.Item);
+            _eatHint.Text = "Rechtsklick: anlegen (Held: Taste K, Ausrüstung)";
+        }
         ResetSize();
     }
 }
@@ -106,6 +119,8 @@ public static class ItemText
         "resource" => "Rohstoff",
         "seed" => "Setzling",
         "food" => "Nahrung",
+        "rune" => "Rune", // 0.16
+        "equipment" => "Ausrüstung", // 0.16
         null or "" => "",
         _ => category,
     };

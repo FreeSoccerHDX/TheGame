@@ -1,0 +1,319 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using ModularSandbox.Game;
+using ModularSandbox.Net;
+
+namespace ModularSandbox.UI;
+
+// 0.16 hero progression in the character window (roadmap stages 38-39): the level with the experience in the header
+// and three tabs: "Werte und Runen" (stages 35-36), "Ausrüstung" (worn items: Kopf, Körper, Amulett; the weapon is
+// the best one in the inventory) and "Skillbäume" (Kämpfer, Baumeister, Sammler: learn a node by click, reset for
+// a cost from the stockpile, the unlocked abilities). Every change is a command the server checks.
+public partial class CharacterWindow
+{
+    public const int TabRunes = 0, TabEquipment = 1, TabSkills = 2;
+    static readonly string[] TabNames = { "Werte und Runen", "Ausrüstung", "Skillbäume" };
+
+    Label _levelLabel;
+    readonly List<Button> _tabButtons = new();
+    Control _runeBody;
+    HBoxContainer _equipPanel;
+    VBoxContainer _equipSlots, _equipBag, _equipStats;
+    VBoxContainer _skillPanel;
+    HeroProgress _progress;
+    int _tab;
+
+    /// <summary>The tab shown (TabRunes, TabEquipment, TabSkills).</summary>
+    public int Tab => _tab;
+    /// <summary>"Stufe 3 · 45 / 141 EP · 1 Skillpunkt" as shown in the header (tests).</summary>
+    public string LevelText => _levelLabel?.Text ?? "";
+
+    void BuildHeroTabs(VBoxContainer col, HBoxContainer header, Control body)
+    {
+        _runeBody = body;
+        _levelLabel = CraftingStyle.Text("", 15, UiTheme.Warning, bold: true);
+        _levelLabel.Name = "Level";
+        header.AddChild(_levelLabel);
+        header.MoveChild(_levelLabel, 1);
+
+        var tabs = CraftingStyle.Quiet(UiTheme.HBox(6));
+        tabs.Name = "Tabs";
+        col.AddChild(tabs);
+        col.MoveChild(tabs, body.GetIndex());
+        for (int i = 0; i < TabNames.Length; i++)
+        {
+            var b = CraftingStyle.SmallButton(TabNames[i], 160, 32, 15);
+            b.Name = "Tab" + i;
+            int tab = i;
+            b.Pressed += () => ShowTab(tab);
+            tabs.AddChild(b);
+            _tabButtons.Add(b);
+        }
+
+        _equipPanel = CraftingStyle.Quiet(UiTheme.HBox(16));
+        _equipPanel.Name = "Equipment";
+        _equipPanel.Visible = false;
+        col.AddChild(_equipPanel);
+        var left = CraftingStyle.Quiet(UiTheme.VBox(8));
+        left.CustomMinimumSize = new Vector2(430, 0);
+        _equipPanel.AddChild(left);
+        left.AddChild(CraftingStyle.Text("Angelegt", 17, UiTheme.Text, bold: true));
+        _equipSlots = CraftingStyle.Quiet(UiTheme.VBox(6));
+        left.AddChild(_equipSlots);
+        var right = CraftingStyle.Quiet(UiTheme.VBox(8));
+        right.CustomMinimumSize = new Vector2(440, 0);
+        _equipPanel.AddChild(right);
+        right.AddChild(CraftingStyle.Text("Ausrüstung im Inventar", 17, UiTheme.Text, bold: true));
+        var hint = CraftingStyle.Text("Anlegen hier oder per Rechtsklick im Inventar. Fellkappe, Fellwams und Glücksbringer entstehen an der Werkbank; " +
+                                      "das Wolfszahn-Amulett findest du selten bei Wölfen und Banditen.", 13, UiTheme.TextDim);
+        hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        hint.CustomMinimumSize = new Vector2(440, 0);
+        right.AddChild(hint);
+        _equipBag = CraftingStyle.Quiet(UiTheme.VBox(6));
+        right.AddChild(_equipBag);
+        right.AddChild(UiTheme.Spacer(4));
+        right.AddChild(CraftingStyle.Text("Werte mit allem, was der Held trägt und gelernt hat", 15, UiTheme.Text, bold: true));
+        _equipStats = CraftingStyle.Quiet(UiTheme.VBox(4));
+        right.AddChild(_equipStats);
+
+        _skillPanel = CraftingStyle.Quiet(UiTheme.VBox(10));
+        _skillPanel.Name = "Skills";
+        _skillPanel.Visible = false;
+        col.AddChild(_skillPanel);
+        StyleTabs();
+    }
+
+    void SubscribeHero()
+    {
+        if (_session == null || _progress == _session.Progress) return;
+        if (_progress != null) _progress.Changed -= MarkDirty;
+        _progress = _session.Progress;
+        if (_progress != null) _progress.Changed += MarkDirty;
+    }
+
+    void UnsubscribeHero()
+    {
+        if (_progress != null) _progress.Changed -= MarkDirty;
+        _progress = null;
+    }
+
+    /// <summary>Shows a tab (buttons, tests).</summary>
+    public void ShowTab(int tab)
+    {
+        _tab = Math.Clamp(tab, 0, TabNames.Length - 1);
+        StyleTabs();
+        _dirty = true;
+    }
+
+    void StyleTabs()
+    {
+        if (_runeBody == null) return;
+        _runeBody.Visible = _tab == TabRunes;
+        _equipPanel.Visible = _tab == TabEquipment;
+        _skillPanel.Visible = _tab == TabSkills;
+        for (int i = 0; i < _tabButtons.Count; i++)
+        {
+            var b = _tabButtons[i];
+            b.AddThemeStyleboxOverride("normal", i == _tab ? CraftingStyle.RowSelected : CraftingStyle.Row);
+            b.AddThemeColorOverride("font_color", i == _tab ? UiTheme.Text : UiTheme.TextDim);
+            _buttons["Tab" + i] = b;
+        }
+    }
+
+    HeroProgress Progress => _session?.Progress ?? new HeroProgress();
+
+    void RefreshHero()
+    {
+        if (_levelLabel == null) return;
+        var g = Progress;
+        int level = g.Level, need = SkillRules.XpForNext(level), from = SkillRules.XpToReach(level);
+        string xp = need <= 0 ? "höchste Stufe" : $"{g.Xp - from} / {need} EP";
+        _levelLabel.Text = $"Stufe {level} · {xp}" + (g.Points > 0 ? $" · {g.Points} Skillpunkt{(g.Points == 1 ? "" : "e")}" : "");
+        _tabButtons[TabSkills].Text = TabNames[TabSkills] + (g.Points > 0 ? $" ({g.Points})" : "");
+        StyleTabs();
+        Clear(_equipSlots);
+        Clear(_equipBag);
+        Clear(_equipStats);
+        Clear(_skillPanel);
+        if (_tab == TabEquipment) FillEquipment(g);
+        if (_tab == TabSkills) FillSkills(g);
+    }
+
+    // ---------------------------------------------------------------- equipment
+
+    void FillEquipment(HeroProgress g)
+    {
+        var weapon = CombatRules.HeroWeapon(_session?.Inventory);
+        _equipSlots.AddChild(EquipRow(EquipmentRules.TextWeapon, weapon.Item,
+            weapon.Item == null ? $"Fäuste · Schaden {AttributeFormat.Number(weapon.Damage, 1)}" : $"Schaden {AttributeFormat.Number(weapon.Damage, 1)} · {EquipmentRules.TextWeaponHint}",
+            null, -1));
+        for (int i = 0; i < EquipmentRules.SlotCount; i++)
+        {
+            string item = g.EquippedIn(i);
+            _equipSlots.AddChild(EquipRow(EquipmentRules.SlotName(i), item, item == null ? "leer" : string.Join(", ", EquipmentRules.EffectLines(item)),
+                item == null ? null : "Ablegen", i));
+        }
+        var inv = _session?.Inventory;
+        bool any = false;
+        if (inv != null)
+            for (int i = 0; i < inv.SlotCount; i++)
+            {
+                var s = inv[i];
+                if (s.IsEmpty || !EquipmentRules.IsEquipment(s.Item)) continue;
+                any = true;
+                _equipBag.AddChild(EquipBagRow(i, s.Item));
+            }
+        if (!any) _equipBag.AddChild(CraftingStyle.Text("Keine Ausrüstung im Inventar.", 14, UiTheme.TextDim));
+        foreach (var id in new[] { HeroStats.Health, HeroStats.Armor, HeroStats.Damage, HeroStats.WorkSpeed, HeroStats.GatherSpeed })
+            if (AttributeDatabase.Get(id) is { } def) _equipStats.AddChild(StatRow(def, Value(id), selectable: false));
+    }
+
+    Control EquipRow(string slotName, string item, string text, string button, int slot)
+    {
+        var row = new PanelContainer { Name = slot < 0 ? "Weapon" : $"Equip{slot}", MouseFilter = MouseFilterEnum.Pass };
+        row.AddThemeStyleboxOverride("panel", CraftingStyle.Row);
+        var h = CraftingStyle.Quiet(UiTheme.HBox(8));
+        row.AddChild(h);
+        var slotLabel = CraftingStyle.Text(slotName, 13, UiTheme.TextDim);
+        slotLabel.CustomMinimumSize = new Vector2(64, 0);
+        h.AddChild(slotLabel);
+        if (item != null) h.AddChild(CraftingStyle.Icon(item, 38));
+        else h.AddChild(new Control { CustomMinimumSize = new Vector2(38, 38), MouseFilter = MouseFilterEnum.Ignore });
+        var v = CraftingStyle.Quiet(UiTheme.VBox(1));
+        v.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        h.AddChild(v);
+        v.AddChild(CraftingStyle.Text(item == null ? (slot < 0 ? "Keine Waffe" : "–") : ItemDatabase.NameOf(item), 14, item == null ? UiTheme.TextDim : UiTheme.Text, bold: item != null));
+        var t = CraftingStyle.Text(text, 12, slot >= 0 && item != null ? UiTheme.Positive : UiTheme.TextDim);
+        t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        t.CustomMinimumSize = new Vector2(220, 0);
+        v.AddChild(t);
+        if (button != null)
+        {
+            var b = CraftingStyle.SmallButton(button, 92, 30, 14);
+            b.Name = $"Unequip{slot}";
+            _buttons[b.Name] = b;
+            int s = slot;
+            b.Pressed += () => _session?.Actions?.Send(new UnequipCommand(s));
+            h.AddChild(b);
+        }
+        if (item != null) row.TooltipText = EquipmentRules.IsEquipment(item) ? EquipmentRules.TooltipText(item) : EquipmentRules.TextWeaponHint;
+        _rowTexts[slot < 0 ? "weapon" : $"equip{slot}"] = item ?? "";
+        return row;
+    }
+
+    Control EquipBagRow(int invSlot, string item)
+    {
+        var row = new PanelContainer { MouseFilter = MouseFilterEnum.Pass };
+        row.AddThemeStyleboxOverride("panel", CraftingStyle.Row);
+        var h = CraftingStyle.Quiet(UiTheme.HBox(8));
+        row.AddChild(h);
+        h.AddChild(CraftingStyle.Icon(item, 38));
+        var v = CraftingStyle.Quiet(UiTheme.VBox(1));
+        v.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        h.AddChild(v);
+        int slot = EquipmentRules.SlotOf(item);
+        v.AddChild(CraftingStyle.Text($"{ItemDatabase.NameOf(item)} · {EquipmentRules.SlotName(slot)}", 14, UiTheme.Text, bold: true));
+        v.AddChild(CraftingStyle.Text(string.Join(", ", EquipmentRules.EffectLines(item)), 12, UiTheme.Positive));
+        string worn = Progress.EquippedIn(slot);
+        var b = CraftingStyle.SmallButton(worn == null ? "Anlegen" : "Tauschen", 92, 30, 14);
+        b.Name = "Equip";
+        _buttons.TryAdd("Equip_" + item, b);
+        b.TooltipText = worn == null ? $"In den Platz {EquipmentRules.SlotName(slot)} anlegen" : $"Statt {ItemDatabase.NameOf(worn)} anlegen";
+        int i = invSlot;
+        b.Pressed += () => _session?.Actions?.Send(new EquipCommand(i));
+        h.AddChild(b);
+        row.TooltipText = EquipmentRules.TooltipText(item);
+        return row;
+    }
+
+    // ---------------------------------------------------------------- skill trees
+
+    void FillSkills(HeroProgress g)
+    {
+        var top = CraftingStyle.Quiet(UiTheme.HBox(12));
+        _skillPanel.AddChild(top);
+        var pts = CraftingStyle.Text(g.Points > 0 ? $"{g.Points} Skillpunkt{(g.Points == 1 ? "" : "e")} frei" : "Keine Skillpunkte frei", 16,
+            g.Points > 0 ? UiTheme.Warning : UiTheme.TextDim, bold: true);
+        top.AddChild(pts);
+        var info = CraftingStyle.Text($"Je Stufe {SkillDatabase.Data.Levels.PointsPerLevel} Punkt · Erfahrung durch Kämpfe, Bauen, Mitarbeit und Forschung", 13, UiTheme.TextDim);
+        info.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        top.AddChild(info);
+        var reset = CraftingStyle.SmallButton($"Zurücksetzen ({SkillRules.ResetCostText()})", 0, 30, 13);
+        reset.Name = "ResetSkills";
+        reset.Disabled = g.Skills.Count == 0;
+        reset.TooltipText = "Alle Skills vergessen und die Punkte neu verteilen. Kosten aus dem Dorflager.";
+        reset.Pressed += () => _session?.Actions?.Send(new ResetSkillsCommand());
+        _buttons[reset.Name] = reset;
+        top.AddChild(reset);
+
+        var trees = CraftingStyle.Quiet(UiTheme.HBox(12));
+        _skillPanel.AddChild(trees);
+        var skills = g.Skills.ToList();
+        foreach (var t in SkillDatabase.Trees)
+        {
+            var column = new PanelContainer { Name = "Tree_" + t.Id, MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(296, 0) };
+            column.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
+            trees.AddChild(column);
+            var v = CraftingStyle.Quiet(UiTheme.VBox(6));
+            column.AddChild(v);
+            int learned = t.Nodes.Count(n => skills.Contains(n.Id));
+            v.AddChild(CraftingStyle.Text($"{t.Name}  {learned}/{t.Nodes.Count}", 17, new Color(t.Color), bold: true));
+            var d = CraftingStyle.Text(t.Description, 12, UiTheme.TextDim);
+            d.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            d.CustomMinimumSize = new Vector2(272, 0);
+            v.AddChild(d);
+            foreach (var n in t.Nodes.OrderBy(n => n.Row)) v.AddChild(NodeCard(g, skills, t, n));
+        }
+
+        var abilities = CraftingStyle.Quiet(UiTheme.VBox(3));
+        _skillPanel.AddChild(abilities);
+        abilities.AddChild(CraftingStyle.Text("Fähigkeiten", 15, UiTheme.Text, bold: true));
+        foreach (var a in SkillDatabase.Abilities.OrderBy(a => a.Key))
+        {
+            bool on = SkillRules.Unlocked(skills, a.Id);
+            string keyName = Core.InputSetup.DescribeAction("ability_" + a.Key, 0, shortForm: true);
+            var node = SkillDatabase.Nodes.FirstOrDefault(n => n.Ability == a.Id);
+            abilities.AddChild(CraftingStyle.Text($"Taste {keyName}: {a.Name} – {a.Description}" + (on ? "" : $" (gesperrt: Skill {node?.Name})"), 13, on ? UiTheme.Positive : UiTheme.TextDim));
+        }
+    }
+
+    Control NodeCard(HeroProgress g, List<string> skills, SkillTree t, SkillNode n)
+    {
+        bool has = skills.Contains(n.Id);
+        string why = has ? null : SkillRules.CannotLearn(g.Xp, skills, n.Id);
+        var card = new PanelContainer { Name = "Node_" + n.Id, MouseFilter = MouseFilterEnum.Pass };
+        var border = has ? new Color(t.Color) : why == null ? UiTheme.Warning : new Color(1, 1, 1, 0.07f);
+        card.AddThemeStyleboxOverride("panel", UiTheme.Box(has ? new Color(t.Color).Darkened(0.72f) : new Color(0.055f, 0.10f, 0.135f, 0.95f), 7, border, has || why == null ? 2 : 1, 10, 6));
+        var h = CraftingStyle.Quiet(UiTheme.HBox(8));
+        card.AddChild(h);
+        var v = CraftingStyle.Quiet(UiTheme.VBox(1));
+        v.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        h.AddChild(v);
+        v.AddChild(CraftingStyle.Text($"{n.Name}", 14, has ? UiTheme.Text : why == null ? UiTheme.Text : UiTheme.TextDim, bold: true));
+        var fx = CraftingStyle.Text(string.Join("\n", SkillRules.EffectLines(n)), 12, has || why == null ? UiTheme.Positive : UiTheme.TextDim);
+        v.AddChild(fx);
+        string state = has ? "Gelernt" : why == null ? $"{n.Cost} Punkt{(n.Cost == 1 ? "" : "e")}" : why;
+        var st = CraftingStyle.Text(state, 11, has ? new Color(t.Color) : why == null ? UiTheme.Warning : UiTheme.TextDim);
+        st.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        st.CustomMinimumSize = new Vector2(180, 0);
+        v.AddChild(st);
+        if (!has)
+        {
+            var b = CraftingStyle.SmallButton("Lernen", 72, 28, 13);
+            b.Name = "Learn";
+            b.Disabled = why != null;
+            b.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            b.TooltipText = why ?? $"{n.Name} lernen ({n.Cost} Punkt{(n.Cost == 1 ? "" : "e")})";
+            string id = n.Id;
+            b.Pressed += () => _session?.Actions?.Send(new LearnSkillCommand(id));
+            _buttons["Learn_" + n.Id] = b;
+            h.AddChild(b);
+        }
+        card.TooltipText = n.Description + (n.Requires.Count > 0 ? "\nBenötigt: " + string.Join(", ", n.Requires.Select(r => SkillDatabase.Node(r)?.Name ?? r)) : "")
+                           + (n.MinLevel > 0 ? $"\nAb Stufe {n.MinLevel}" : "");
+        _rowTexts["node:" + n.Id] = $"{n.Name} {state}";
+        return card;
+    }
+}

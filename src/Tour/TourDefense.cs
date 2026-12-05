@@ -282,9 +282,16 @@ public partial class Main
             // 4) Alarm: sheltering workers man the tower; the archer shows on the platform.
             var workers = _session.Units.All.Where(u => u.Kind == UnitRules.Worker && u.Team == team).Select(u => u.Id).ToList();
             for (int i = workers.Count; i < 3; i++) workers.Add(_authority.SpawnWorker(team, tf.CenterX - 2 + i, tf.Z0 - 2));
+            // Two fresh workers beside the tower: the alarm picks the nearest sheltering worker, and in the full tour the
+            // others may be anywhere (outside the ring, in a mine, hurt) – the archer must not depend on them.
+            var tfp = tower.GetFootprint();
+            for (int i = 0; i < 2; i++) workers.Add(_authority.SpawnWorker(team, tfp.CenterX - 0.8 + 1.6 * i, tfp.Z0 - 1.2));
             await Frames(2);
             _session.Actions.Send(new AlarmCommand(true));
             bool manned = await WaitFor(() => _authority.GarrisonOf(tower.Id) >= 1 && view.GuardShown(tower.Id), 40);
+            if (!manned)
+                foreach (var g in _session.Units.All.Where(u => u.Order == UnitOrder.Work && u.Target == tower.Id))
+                    GD.Print($"[auto] defense: tower guard #{g.Id} {g.Activity} at ({g.X:0.0}, {g.Z:0.0}), {tfp.DistanceTo(g.X, g.Z):0.0} m from the tower");
             _world.TeleportPlayer(ts.X + 1, ts.Z + 4);
             rig.ZoomTo(30f, 50f);
             rig.SnapToTarget();
@@ -295,7 +302,9 @@ public partial class Main
             // 5) Bandits raid from the south: arrows from the tower, they break at the gate.
             int arrows0 = view.ArrowsSeen, hits0 = view.BuildingHitsSeen;
             var gf = gate.GetFootprint();
-            _session.Actions.Send(new DebugRaidCommand(gf.CenterX, gf.CenterZ - 26, 3));
+            // 12 m in front of the gate: within the tower's reach at once. From 26 m away the raiders sometimes stayed out of
+            // reach in the full tour (2 of 6 runs, crowded village; the lines below list them when it happens).
+            _session.Actions.Send(new DebugRaidCommand(gf.CenterX, gf.CenterZ - 12, 3));
             _world.TeleportPlayer(gf.CenterX, gf.CenterZ + 5);
             rig.RotateTo(0f);
             rig.ZoomTo(34f, 52f);
@@ -305,6 +314,12 @@ public partial class Main
             await Shot(dir, "defense_arrows");
             int bandits = _session.Units.All.Count(u => u.Kind == CombatRules.Bandit);
             GD.Print($"[auto] defense: tower shoots: arrows {view.ArrowsSeen - arrows0}, bandits left {bandits} ok={shot}");
+            if (!shot)
+            {
+                var tcs = _session.Buildings.All.Where(b => b.Def == VillageRules.TownCenter).Select(b => $"#{b.Id}@({b.GetFootprint().CenterX:0},{b.GetFootprint().CenterZ:0})");
+                foreach (var u in _session.Units.All.Where(u => u.Kind == CombatRules.Bandit))
+                    GD.Print($"[auto] defense: bandit #{u.Id} {u.Order} {u.Activity} at ({u.X:0.0}, {u.Z:0.0}) home ({u.AnchorX:0}, {u.AnchorZ:0}), {gf.DistanceTo(u.X, u.Z):0.0} m from the gate, tower {tower.GetFootprint().DistanceTo(u.X, u.Z):0.0} m; town centres {string.Join(" ", tcs)} (ring #{tc.Id}), garrison {_authority.GarrisonOf(tower.Id)}");
+            }
             bool attacked = await WaitFor(() => gate.Damage > 0 && view.BuildingHitsSeen > hits0 || _session.Units.All.All(u => u.Kind != CombatRules.Bandit), 60);
             bool byBandits = gate.Damage > 0;
             if (!byBandits)
@@ -333,14 +348,22 @@ public partial class Main
             await Wait(0.5);
             TopUp(40);
             int wood0 = _session.Village.Count(team, "item.wood");
+            // Wood still delivered meanwhile (a worker that could not reach a store before, a workplace) is counted out.
+            int delivered = 0;
+            void OnDeposit(Unit u, string item, int offered, int accepted)
+            {
+                if (u.Team == team && item == "item.wood") delivered += accepted;
+            }
+            _authority.UnitDeposited += OnDeposit;
             float damage0 = gate.Damage;
             _authority.SetJobPriorities(team, new Dictionary<string, int>(JobRules.OffPriorities) { ["build"] = 3 });
             bool repairing = await WaitFor(() => gate.Damage < damage0 - 1, 40);
             await Shot(dir, "defense_repair");
             bool repaired = await WaitFor(() => gate.Damage <= 0, 60);
             await Wait(0.3);
-            int used = wood0 - _session.Village.Count(team, "item.wood");
-            GD.Print($"[auto] defense: workers repair the gate: started {repairing}, done {repaired}, wood used {used}, bar gone {view.HealthBarText(gate.Id) == null} ok={repairing && repaired && used > 0 && view.HealthBarText(gate.Id) == null}");
+            _authority.UnitDeposited -= OnDeposit;
+            int used = wood0 + delivered - _session.Village.Count(team, "item.wood");
+            GD.Print($"[auto] defense: workers repair the gate: started {repairing}, done {repaired}, wood used {used} ({delivered} delivered meanwhile), bar gone {view.HealthBarText(gate.Id) == null} ok={repairing && repaired && used > 0 && view.HealthBarText(gate.Id) == null}");
             _authority.SetJobPriorities(team, JobRules.OffPriorities);
 
             // 7) A segment destroyed: removed, the ring is open.

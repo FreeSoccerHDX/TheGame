@@ -37,6 +37,7 @@ public static class BuildingModels
         model ??= ResearchModels.Create(id, def); // barracks, laboratory (0.15)
         model ??= ToolmakerModels.Create(id, def); // Werkzeugmacher (0.15)
         model ??= SawmillModels.Create(id, def); // sawmill (0.15)
+        model ??= SteamModels.Create(id, def); // steam engine (0.16)
         if (model != null) model.Name = "Model";
         return model;
     }

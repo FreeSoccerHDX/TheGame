@@ -92,6 +92,7 @@ public static class ForestryRules
             case FoodRules.Fisher: return FoodRules.FishRange + Math.Max(def.SizeX, def.SizeZ) * 0.5;
         }
         if (DefenseRules.IsTower(def)) return def.Defense.Range; // 0.14: the watchtower's range
+        if (def.PowerRange > 0) return def.PowerRange; // 0.16: a power pole's fixed reach (preview, window, hover)
         return VillageRules.IsDropOff(def) ? JobRules.GatherAreaRadius : 0;
     }
 

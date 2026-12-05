@@ -276,20 +276,25 @@ public sealed partial class GameAuthority
         double now = Changes.Now;
         if (_heroBuildAt.TryGetValue(netId, out double last) && now >= last && now - last < VillageRules.HeroCycle * MinStrikeInterval) return;
         _heroBuildAt[netId] = now;
+        double work = VillageRules.HeroWorkPerCycle * HeroWorkFactor(netId); // 0.16: "Arbeitstempo" (GameAuthority.HeroSkills.cs)
+        GainXp(netId, SkillDatabase.Data.Xp.BuildStrike);
         if (b.Construction == null && !DefenseRules.NeedsRepair(b)) // 0.15: the hero builds on an upgrade (GameAuthority.Upgrades.cs)
         {
-            if (AddUpgradeWork(b, VillageRules.HeroWorkPerCycle))
+            if (AddUpgradeWork(b, work))
                 Sink?.Send(netId, new NoticeEvent($"{BuildingDatabase.Get(b.Def)?.Name ?? b.Def} ist jetzt Stufe {UpgradeRules.Level(b)}", false));
             return;
         }
         if (b.Construction == null) // 0.14: the hero repairs a damaged building (GameAuthority.Defense.cs)
         {
-            if (RepairWork(b, VillageRules.HeroWorkPerCycle, netId) > 0)
+            if (RepairWork(b, work, netId) > 0)
                 Sink?.Send(netId, new NoticeEvent($"{BuildingDatabase.Get(b.Def)?.Name ?? b.Def} ist repariert", false));
             return;
         }
-        if (AddBuildWork(id, VillageRules.HeroWorkPerCycle))
+        if (AddBuildWork(id, work))
+        {
             Sink?.Send(netId, new NoticeEvent($"{BuildingDatabase.Get(b.Def)?.Name ?? b.Def} ist fertig", false));
+            GainXp(netId, SkillDatabase.Data.Xp.BuildFinished); // 0.16
+        }
     }
 
     // ---------------------------------------------------------------- tick

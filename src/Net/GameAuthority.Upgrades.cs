@@ -149,7 +149,7 @@ public sealed partial class GameAuthority
         }
         u.Activity = UnitActivity.Work;
         FoodFace(u, f.CenterX - u.X, f.CenterZ - u.Z);
-        s.Progress += dt;
+        s.Progress += dt * PowerSpeed(b); // 0.16: powered sawmill saws faster (GameAuthority.Industry.cs)
         if (s.Progress < SawmillRules.SawSeconds) return;
         s.Progress = 0;
         var (item, taken) = ExtractFrom(b, it => it == SawmillRules.Wood, SawmillRules.WoodPerUnit);

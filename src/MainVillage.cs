@@ -39,6 +39,9 @@ public partial class Main
         if (authority.EnsureStartWater(team) is > 0 and var water) GD.Print($"[village] old village without water: start water {water} given once"); // 0.13
         InitTech(authority, session, testSites); // 0.12 (MainTech.cs)
         InitTerrain(authority, session, gen); // 0.14 ramps (MainTerrain.cs)
+        InitCaves(authority, session, gen); // 0.16 caves (MainCaves.cs)
+        InitRunes(authority, session, save); // 0.16 runes (MainRunes.cs)
+        InitHeroSkills(authority); // 0.16 hero progression (MainHeroSkills.cs)
         // 0.12 job board: idle workers take jobs by these priorities (the test modes start with all off).
         authority.EnsureJobPriorities(team, testSites ? JobRules.OffPriorities : JobRules.DefaultPriorities);
         var (sx, sz) = gen.FindSpawn();
@@ -68,6 +71,7 @@ public partial class Main
         StopHeroBuild();
         BindConstruction(); // 0.13 (MainConstruction.cs)
         BindTerrain(); // 0.14 ramps (MainTerrain.cs)
+        BindCaves(); // 0.16 caves (MainCaves.cs)
     }
 
     /// <summary>Main.OnBuildingUsed: a construction site is built by the hero, a town centre or storehouse opens its window.</summary>

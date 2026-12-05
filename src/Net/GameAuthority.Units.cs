@@ -698,7 +698,7 @@ public sealed partial class GameAuthority
             StopWalking(b);
             u.Activity = UnitActivity.Work;
             Face(u, f.CenterX - u.X, f.CenterZ - u.Z);
-            b.Timer += dt;
+            b.Timer += dt * WorkAuraFactor(u); // 0.16: hero auras (GameAuthority.HeroSkills.cs)
             if (b.Timer >= 1.0)
             {
                 b.Timer -= 1.0;

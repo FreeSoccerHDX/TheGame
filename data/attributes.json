@@ -1,0 +1,43 @@
+// Attribute schema (0.16, roadmap stage 35; read by AttributeDatabase in src/Game/Attributes.cs).
+// JSON with comments and trailing commas; property names in camelCase.
+//
+// Every value of a target (hero, worker) is an attribute: base value + modifiers from sources (research,
+// ages, runes; later skills and equipment) through the modifier pipeline (concept 11.2, Regelvertrag 2.0):
+//   (base + flat) × (1 + percent sum) × special multipliers → caps → extras → override → rounding.
+//
+//   id           stable id, never rename (runes and saves refer to it)
+//   name         German name; description: what it does (shown in the character window, key K)
+//   target       "hero" or "worker"
+//   unit         shown after the value ("%", "m/s", "" = plain number); decimals: shown decimals
+//   base         base value (hero.damage takes the current weapon's damage instead)
+//   min / max    caps of the regular result (step 7)
+//   integer      whole numbers only (step 10)
+//   techKey      research modifier key read as a source (data/techs.json "effects"), techOp "percent" or "flat"
+{
+  "attributes": [
+    { "id": "hero.health", "name": "Leben", "target": "hero", "base": 100, "min": 10, "max": 1000, "integer": true,
+      "description": "Mehr Leben lässt den Helden mehr aushalten: erlittener Schaden sinkt im Verhältnis 100 / Leben (die Lebensleiste bleibt 0–100 %)." },
+    { "id": "hero.armor", "name": "Rüstung", "target": "hero", "base": 0, "min": 0, "max": 500, "integer": true,
+      "description": "Jeder Treffer macht nur 100 / (100 + Rüstung) des Schadens." },
+    { "id": "hero.damage", "name": "Schaden", "target": "hero", "base": 3, "min": 0.1, "decimals": 1, "techKey": "hero.damage",
+      "description": "Schaden eines Schlags mit der besten Waffe (Grundwert = Waffe)." },
+    { "id": "hero.attackSpeed", "name": "Angriffstempo", "target": "hero", "unit": "%", "base": 100, "min": 25, "max": 300,
+      "description": "Schläge pro Zeit im Kampf (200 % = doppelt so schnell)." },
+    { "id": "hero.moveSpeed", "name": "Laufgeschwindigkeit", "target": "hero", "unit": "m/s", "base": 4.2, "min": 1, "max": 8.4, "decimals": 2,
+      "description": "Gehtempo; Rennen und Schwimmen werden im selben Verhältnis schneller." },
+    { "id": "hero.gatherSpeed", "name": "Abbautempo", "target": "hero", "unit": "%", "base": 100, "min": 25, "max": 400,
+      "description": "Wie schnell der Held Bäume fällt und Steine abbaut." },
+    { "id": "hero.workSpeed", "name": "Arbeitstempo", "target": "hero", "unit": "%", "base": 100, "min": 25, "max": 400,
+      "description": "Wie schnell der Held baut, repariert und an Gebäuden mitarbeitet (Skills, Ausrüstung)." },
+    { "id": "hero.workAura", "name": "Anführer-Aura", "target": "hero", "unit": "%", "base": 0, "min": 0, "max": 100,
+      "description": "Arbeiter im Umkreis von 12 m um den Helden arbeiten um diesen Wert schneller (Skillbaum Baumeister)." },
+    { "id": "worker.carry", "name": "Tragkraft der Arbeiter", "target": "worker", "base": 10, "min": 1, "integer": true, "techKey": "worker.carry", "techOp": "flat",
+      "description": "Gegenstände, die ein Arbeiter auf einmal trägt." },
+    { "id": "worker.gatherSpeed", "name": "Sammeltempo der Arbeiter", "target": "worker", "unit": "%", "base": 100, "min": 10, "techKey": "worker.gatherSpeed",
+      "description": "Holzfällen und Steinabbau der Arbeiter (Forschung)." },
+    { "id": "worker.moveSpeed", "name": "Lauftempo der Arbeiter", "target": "worker", "unit": "%", "base": 100, "min": 10, "techKey": "worker.moveSpeed",
+      "description": "Wie schnell Arbeiter laufen (Forschung)." },
+    { "id": "build.speed", "name": "Bautempo", "target": "worker", "unit": "%", "base": 100, "min": 10, "techKey": "build.speed",
+      "description": "Baugeschwindigkeit auf Baustellen, für Arbeiter und Held (Forschung)." },
+  ],
+}

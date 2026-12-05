@@ -39,32 +39,125 @@ public static class PowerRules
     }
 
     /// <summary>
-    /// Splits the power nodes into networks: a pole links every power node whose footprint centre
-    /// lies within its PowerRange (pole↔pole uses the larger range). Generators and consumers only
-    /// connect through poles. Returns lists of building ids; nodes without any pole form their own network.
+    /// Splits the power nodes into networks (connected components of <see cref="Connects"/>): a pole links every
+    /// power node whose footprint lies within its PowerRange of the pole's centre (pole↔pole uses the larger range).
+    /// Generators and consumers only connect through poles; nodes without any pole form their own network.
+    /// 0.16: grid-bucketed (<see cref="Links"/>), so thousands of nodes stay cheap.
     /// </summary>
     public static List<List<Building>> Networks(IEnumerable<Building> buildings)
     {
-        var nodes = buildings.Where(b => IsPowerNode(BuildingDatabase.Get(b.Def))).ToList();
-        int n = nodes.Count;
-        var parent = Enumerable.Range(0, n).ToArray();
+        var nodes = Nodes(buildings);
+        var parent = Enumerable.Range(0, nodes.Count).ToArray();
         int Find(int i) { while (parent[i] != i) i = parent[i] = parent[parent[i]]; return i; }
-        var defs = nodes.Select(b => BuildingDatabase.Get(b.Def)).ToArray();
-        var fps = nodes.Select((b, i) => b.GetFootprint(defs[i])).ToArray();
-        for (int i = 0; i < n; i++)
+        foreach (var (i, j) in Links(nodes)) parent[Find(i)] = Find(j);
+        return Enumerable.Range(0, nodes.Count).GroupBy(Find).Select(g => g.Select(i => nodes[i].B).ToList()).ToList();
+    }
+
+    // ---------------------------------------------------------------- 0.16 power poles and industry
+
+    /// <summary>0.16: the village's generator (GameAuthority.Industry.cs): a stoker burns logs from its storage.</summary>
+    public const string SteamEngine = "building.steam_engine";
+    /// <summary>
+    /// 0.16: the fixed reach of a power pole in metres (data: "powerRange" of building.power_pole). Everything whose
+    /// footprint lies within it of the pole's centre is connected automatically – no wires are laid by hand.
+    /// </summary>
+    public const float PoleRange = 8f;
+    /// <summary>0.16: extra speed of a powered industry building at full power (1 = twice as fast); unpowered it works at base speed.</summary>
+    public const double IndustryBoost = 1.0;
+    /// <summary>0.16: seconds one log keeps the steam engine running (only while its network draws power).</summary>
+    public const double SteamSecondsPerLog = 30;
+    public const string SteamFuel = "item.wood";
+
+    /// <summary>0.16: a village work building that runs faster with power (mill, sawmill: "powerUse" and "workerSlots").</summary>
+    public static bool IsIndustry(BuildingDef def) => def != null && def.PowerUse > 0 && def.WorkerSlots > 0;
+
+    /// <summary>0.16: a consumer draws power right now: industry only while it works (Building.Food.Working), lamps always.</summary>
+    public static bool ConsumerActive(Building b, BuildingDef def) => !IsIndustry(def) || b?.Food?.Working == true;
+
+    /// <summary>0.16: speed multiplier of an industry building at this power satisfaction (1 unpowered … 1 + IndustryBoost).</summary>
+    public static double SpeedFactor(float satisfaction) => 1.0 + IndustryBoost * Math.Clamp(satisfaction, 0f, 1f);
+
+    /// <summary>Seconds one unit of fuel keeps this generator running (steam engine: logs only), 0 = no fuel.</summary>
+    public static double FuelSecondsOf(BuildingDef def, string item)
+    {
+        if (def?.Id == SteamEngine) return item == SteamFuel ? SteamSecondsPerLog : 0;
+        return item != null && FuelSeconds.TryGetValue(item, out var s) ? s : 0;
+    }
+
+    /// <summary>A power node with its definition and footprint (Links, PowerGraph).</summary>
+    public readonly record struct Node(Building B, BuildingDef D, Footprint F);
+
+    /// <summary>The power nodes among the buildings (all of them, sites included; callers filter).</summary>
+    public static List<Node> Nodes(IEnumerable<Building> buildings)
+    {
+        var list = new List<Node>();
+        foreach (var b in buildings ?? Enumerable.Empty<Building>())
         {
-            if (defs[i].PowerRange <= 0) continue;
-            for (int j = 0; j < n; j++)
+            var def = BuildingDatabase.Get(b?.Def);
+            if (IsPowerNode(def)) list.Add(new Node(b, def, b.GetFootprint(def)));
+        }
+        return list;
+    }
+
+    /// <summary>
+    /// 0.16: are two power nodes connected? A pole reaches every node whose footprint is within its range of the
+    /// pole's centre; two poles use the larger range (either direction). Two non-poles never connect directly.
+    /// </summary>
+    public static bool Connects(in Node a, in Node b)
+    {
+        float ra = a.D.PowerRange, rb = b.D.PowerRange;
+        if (ra <= 0 && rb <= 0) return false;
+        if (ra > 0 && rb > 0)
+        {
+            double r = Math.Max(ra, rb);
+            return b.F.DistanceTo(a.F.CenterX, a.F.CenterZ) <= r || a.F.DistanceTo(b.F.CenterX, b.F.CenterZ) <= r;
+        }
+        return ra > 0 ? b.F.DistanceTo(a.F.CenterX, a.F.CenterZ) <= ra : a.F.DistanceTo(b.F.CenterX, b.F.CenterZ) <= rb;
+    }
+
+    /// <summary>
+    /// 0.16: every connected pair (i &lt; j, indices into <paramref name="nodes"/>), found through a grid of cells as
+    /// large as the longest pole range: each pole only looks at the nodes in the cells around it.
+    /// </summary>
+    public static List<(int A, int B)> Links(IReadOnlyList<Node> nodes)
+    {
+        var links = new List<(int, int)>();
+        if (nodes == null || nodes.Count < 2) return links;
+        double maxRange = 0, maxHalf = 0;
+        foreach (var n in nodes)
+        {
+            maxRange = Math.Max(maxRange, n.D.PowerRange);
+            maxHalf = Math.Max(maxHalf, Math.Max(n.F.W, n.F.D) * 0.75);
+        }
+        if (maxRange <= 0) return links;
+        double cell = Math.Max(4.0, maxRange);
+        var grid = new Dictionary<(int, int), List<int>>();
+        (int, int) CellOf(double x, double z) => ((int)Math.Floor(x / cell), (int)Math.Floor(z / cell));
+        for (int i = 0; i < nodes.Count; i++)
+        {
+            var key = CellOf(nodes[i].F.CenterX, nodes[i].F.CenterZ);
+            if (!grid.TryGetValue(key, out var list)) grid[key] = list = new List<int>();
+            list.Add(i);
+        }
+        int reach = (int)Math.Ceiling((maxRange + maxHalf) / cell);
+        for (int i = 0; i < nodes.Count; i++)
+        {
+            if (nodes[i].D.PowerRange <= 0) continue;
+            var (cx, cz) = CellOf(nodes[i].F.CenterX, nodes[i].F.CenterZ);
+            for (int gx = cx - reach; gx <= cx + reach; gx++)
+            for (int gz = cz - reach; gz <= cz + reach; gz++)
             {
-                if (i == j) continue;
-                double r = Math.Max(defs[i].PowerRange, defs[j].PowerRange);
-                if (defs[j].PowerRange <= 0) r = defs[i].PowerRange;
-                // distance from the pole centre to the other building's footprint (big generators reach too)
-                if (fps[j].DistanceTo(fps[i].CenterX, fps[i].CenterZ) > r) continue;
-                parent[Find(i)] = Find(j);
+                if (!grid.TryGetValue((gx, gz), out var list)) continue;
+                foreach (int j in list)
+                {
+                    if (j == i) continue;
+                    if (nodes[j].D.PowerRange > 0 && j < i) continue; // pole pairs once (the lower index finds them)
+                    if (!Connects(nodes[i], nodes[j])) continue;
+                    links.Add(i < j ? (i, j) : (j, i));
+                }
             }
         }
-        return Enumerable.Range(0, n).GroupBy(Find).Select(g => g.Select(i => nodes[i]).ToList()).ToList();
+        return links;
     }
 
     /// <summary>Satisfaction of a network: min(1, supply / demand); 1 without demand.</summary>
@@ -100,11 +193,12 @@ public sealed partial class GameAuthority
         RecomputePower(step);
     }
 
-    /// <summary>Generator output right now in kW (water wheel needs water, burner generator fuel).</summary>
+    /// <summary>Generator output right now in kW (water wheel needs water, burner generator fuel, 0.16 steam engine logs and a stoker).</summary>
     public float GeneratorOutput(Building b)
     {
         var def = BuildingDatabase.Get(b?.Def);
-        if (def == null || def.PowerOutput <= 0) return 0f;
+        if (def == null || def.PowerOutput <= 0 || b.Construction != null) return 0f;
+        if (def.Id == PowerRules.SteamEngine) return SteamRunning(b) ? def.PowerOutput : 0f; // 0.16 (GameAuthority.Industry.cs)
         if (PowerRules.NeedsWater(def)) return PowerRules.TouchesWater(b.GetFootprint(def), GroundAt) ? def.PowerOutput : 0f;
         if (def.StorageSlots > 0) return HasFuel(b) ? def.PowerOutput : 0f;
         return def.PowerOutput;
@@ -112,61 +206,77 @@ public sealed partial class GameAuthority
 
     static bool HasFuel(Building b) => b.Storage != null && b.Storage.Any(s => s != null && s.Count > 0 && PowerRules.IsFuel(s.Item));
 
+    /// <summary>0.16: the cached network topology (rebuilt only when a power building is added, removed or finished).</summary>
+    readonly PowerGraph _powerGraph = new();
+
+    /// <summary>0.16: how often the network topology was rebuilt (tests: not every tick).</summary>
+    public int PowerGraphRebuilds => _powerGraph.Rebuilds;
+
     /// <summary>Recomputes all networks now (also used by tests); <paramref name="dt"/> burns fuel.</summary>
     public void RecomputePower(double dt = 0)
     {
-        _powerNet.Clear();
-        var alive = new HashSet<long>();
-        foreach (var net in PowerRules.Networks(Buildings.All.Where(b => b.Construction == null))) // 0.11: sites do not work
+        bool rebuilt = _powerGraph.Update(Buildings.All); // 0.11: sites do not work (finished buildings only)
+        if (rebuilt) _powerNet.Clear();
+        foreach (var net in _powerGraph.Networks)
         {
             float supply = 0f, demand = 0f;
-            foreach (var b in net)
+            foreach (long id in net)
             {
+                var b = Buildings.Get(id);
+                if (b == null) continue;
                 var def = BuildingDatabase.Get(b.Def);
                 supply += GeneratorOutput(b);
-                if (def.PowerUse > 0 && (IsConsumerActive == null || IsConsumerActive(b))) demand += def.PowerUse;
+                if (def.PowerUse > 0 && (IsConsumerActive?.Invoke(b) ?? PowerRules.ConsumerActive(b, def))) demand += def.PowerUse;
             }
-            float sat = PowerRules.Satisfaction(supply, demand);
-            foreach (var b in net)
+            float sat = supply <= 0f ? 0f : PowerRules.Satisfaction(supply, demand); // 0.16: no supply = no power, also while idle
+            foreach (long id in net)
             {
-                alive.Add(b.Id);
+                var b = Buildings.Get(id);
+                if (b == null) continue;
                 _powerNet[b.Id] = (supply, demand);
                 var def = BuildingDatabase.Get(b.Def);
-                float value = def.PowerUse > 0 ? sat : def.PowerOutput > 0 ? (GeneratorOutput(b) > 0 ? 1f : 0f) : (supply > 0 ? 1f : 0f);
+                float output = def.PowerOutput > 0 ? GeneratorOutput(b) : 0f;
+                float value = def.PowerUse > 0 ? sat : def.PowerOutput > 0 ? (output > 0 ? 1f : 0f) : (supply > 0 ? 1f : 0f);
                 _satisfaction[b.Id] = value;
                 if (Math.Abs(b.Power - value) > 0.005f)
                 {
                     b.Power = value;
                     MarkBuildingDirty(b);
                 }
-                if (dt > 0 && def.StorageSlots > 0 && def.PowerOutput > 0 && demand > 0) BurnFuel(b, dt);
+                if (dt > 0 && def.StorageSlots > 0 && def.PowerOutput > 0 && demand > 0 && output > 0) BurnFuel(b, def, dt);
             }
         }
-        foreach (var id in _satisfaction.Keys.Where(id => !alive.Contains(id)).ToList()) _satisfaction.Remove(id);
-        foreach (var id in _burnLeft.Keys.Where(id => !alive.Contains(id)).ToList()) _burnLeft.Remove(id);
+        if (!rebuilt) return;
+        foreach (var id in _satisfaction.Keys.Where(id => _powerGraph.NetworkOf(id) < 0).ToList()) _satisfaction.Remove(id);
+        foreach (var id in _burnLeft.Keys.Where(id => _powerGraph.NetworkOf(id) < 0).ToList()) _burnLeft.Remove(id);
+        foreach (var id in _powerNet.Keys.Where(id => _powerGraph.NetworkOf(id) < 0).ToList()) _powerNet.Remove(id);
     }
 
-    /// <summary>Burns fuel of a burner generator: the first fuel unit in storage is used up after FuelSeconds of running.</summary>
-    void BurnFuel(Building b, double dt)
+    /// <summary>Burns fuel of a generator: the first fuel unit in storage is used up after its fuel seconds of running.</summary>
+    void BurnFuel(Building b, BuildingDef def, double dt)
     {
         double used = _burnLeft.GetValueOrDefault(b.Id) + dt;
         while (true)
         {
-            var slot = b.Storage?.FirstOrDefault(s => s != null && s.Count > 0 && PowerRules.IsFuel(s.Item));
+            var slot = b.Storage?.FirstOrDefault(s => s != null && s.Count > 0 && PowerRules.FuelSecondsOf(def, s.Item) > 0);
             if (slot == null)
             {
                 used = 0;
                 break;
             }
-            double need = PowerRules.FuelSeconds[slot.Item];
+            double need = PowerRules.FuelSecondsOf(def, slot.Item);
             if (used < need) break;
             used -= need;
             slot.Count--;
             if (slot.Count <= 0) b.Storage.Remove(slot);
             MarkBuildingDirty(b);
+            FuelBurned?.Invoke(b, slot.Item);
         }
         _burnLeft[b.Id] = used;
     }
+
+    /// <summary>0.16: a generator used up one unit of fuel (tests, logs).</summary>
+    public event Action<Building, string> FuelBurned;
 
     /// <summary>Supply and demand (kW) of the network a building belongs to; (0, 0) if none.</summary>
     public (float Supply, float Demand) PowerNetwork(Building b) =>
@@ -183,25 +293,148 @@ public sealed partial class GameAuthority
         if (def == null || def.PowerUse <= 0) return 1f;
         return _satisfaction.TryGetValue(b.Id, out var s) ? s : 0f;
     }
+
+    /// <summary>0.16: speed multiplier of a powered industry building (mill, sawmill): 1 unpowered, up to 1 + IndustryBoost.</summary>
+    public double PowerSpeed(Building b)
+    {
+        var def = BuildingDatabase.Get(b?.Def);
+        return PowerRules.IsIndustry(def) ? PowerRules.SpeedFactor(PowerSatisfaction(b)) : 1.0;
+    }
+}
+
+/// <summary>
+/// 0.16: the topology of the power networks, cached. <see cref="Update"/> hashes the finished power buildings
+/// (id, position, rotation, type) – O(buildings) without allocations – and only rebuilds the links and networks
+/// (grid-bucketed, PowerRules.Links) when that hash changes. Keeps ids, not objects (a client's mirror replaces
+/// Building objects on every update). Godot-free; used by the authority, the client's info texts and PowerView.
+/// </summary>
+public sealed class PowerGraph
+{
+    readonly List<long[]> _nets = new();
+    readonly List<(long A, long B)> _links = new();
+    readonly Dictionary<long, int> _netOf = new();
+    readonly List<Building> _scratch = new();
+    long _key;
+    bool _built;
+
+    /// <summary>Networks as building ids (each a connected component).</summary>
+    public IReadOnlyList<long[]> Networks => _nets;
+    /// <summary>Connected pairs (pole–node and pole–pole) as building ids.</summary>
+    public IReadOnlyList<(long A, long B)> Links => _links;
+    /// <summary>Times the topology was rebuilt.</summary>
+    public int Rebuilds { get; private set; }
+
+    /// <summary>Index of the network of a building, -1 if it is no (finished) power building.</summary>
+    public int NetworkOf(long id) => _netOf.TryGetValue(id, out int n) ? n : -1;
+
+    /// <summary>The ids of the network that contains the building, or null.</summary>
+    public long[] NetworkIds(long id) => _netOf.TryGetValue(id, out int n) ? _nets[n] : null;
+
+    /// <summary>Recomputes the topology if the finished power buildings changed; true when it was rebuilt.</summary>
+    public bool Update(IEnumerable<Building> buildings)
+    {
+        _scratch.Clear();
+        ulong sum = 0, mix = 0;
+        foreach (var b in buildings ?? Enumerable.Empty<Building>())
+        {
+            if (b == null || b.Construction != null) continue;
+            var def = BuildingDatabase.Get(b.Def);
+            if (!PowerRules.IsPowerNode(def)) continue;
+            _scratch.Add(b);
+            ulong h = Hash(b, def);
+            sum += h;
+            mix ^= h * 0x9E3779B97F4A7C15UL + (h >> 29);
+        }
+        long key = (long)(sum * 31 + mix) ^ _scratch.Count;
+        if (_built && key == _key) return false;
+        _built = true;
+        _key = key;
+        Rebuilds++;
+        var nodes = PowerRules.Nodes(_scratch);
+        var parent = new int[nodes.Count];
+        for (int i = 0; i < parent.Length; i++) parent[i] = i;
+        int Find(int i) { while (parent[i] != i) i = parent[i] = parent[parent[i]]; return i; }
+        _links.Clear();
+        foreach (var (i, j) in PowerRules.Links(nodes))
+        {
+            _links.Add((nodes[i].B.Id, nodes[j].B.Id));
+            parent[Find(i)] = Find(j);
+        }
+        _nets.Clear();
+        _netOf.Clear();
+        var byRoot = new Dictionary<int, List<long>>();
+        var order = new List<int>();
+        for (int i = 0; i < nodes.Count; i++)
+        {
+            int r = Find(i);
+            if (!byRoot.TryGetValue(r, out var list))
+            {
+                byRoot[r] = list = new List<long>();
+                order.Add(r);
+            }
+            list.Add(nodes[i].B.Id);
+        }
+        foreach (int r in order)
+        {
+            var ids = byRoot[r].ToArray();
+            foreach (long id in ids) _netOf[id] = _nets.Count;
+            _nets.Add(ids);
+        }
+        _scratch.Clear();
+        return true;
+    }
+
+    static ulong Hash(Building b, BuildingDef def)
+    {
+        unchecked
+        {
+            ulong h = (ulong)b.Id * 0x9E3779B97F4A7C15UL;
+            h ^= (ulong)(uint)b.X * 0xC2B2AE3D27D4EB4FUL;
+            h = (h << 23 | h >> 41) ^ (ulong)(uint)b.Z * 0x165667B19E3779F9UL;
+            h ^= (ulong)(b.Rotation & 3) << 61;
+            h ^= (ulong)(uint)def.Id.GetHashCode() * 0x27D4EB2F165667C5UL;
+            return h ^ (h >> 31);
+        }
+    }
 }
 
 /// <summary>Client-side summary of a power network from mirrored buildings (Building.Power of generators = producing).</summary>
 public static class PowerInfo
 {
-    /// <summary>Supply/demand in kW of the network that contains <paramref name="b"/>, or null if b is no power building.</summary>
+    static readonly PowerGraph _graph = new();
+
+    /// <summary>The topology of the mirrored buildings (cached; rebuilt when power buildings change).</summary>
+    public static PowerGraph Graph(IEnumerable<Building> all)
+    {
+        _graph.Update(all);
+        return _graph;
+    }
+
+    /// <summary>Supply/demand in kW of the network that contains <paramref name="b"/>, or null if b is no (finished) power building.</summary>
     public static (float Supply, float Demand)? Of(Building b, IEnumerable<Building> all)
     {
         if (b == null || all == null || !PowerRules.IsPowerNode(BuildingDatabase.Get(b.Def))) return null;
-        var net = PowerRules.Networks(all).FirstOrDefault(n => n.Any(x => x.Id == b.Id));
-        if (net == null) return null;
+        var ids = Graph(all).NetworkIds(b.Id);
+        if (ids == null) return null;
         float supply = 0f, demand = 0f;
-        foreach (var x in net)
+        foreach (var x in Members(ids, all))
         {
             var def = BuildingDatabase.Get(x.Def);
+            if (def == null) continue;
             if (def.PowerOutput > 0 && x.Power > 0.5f) supply += def.PowerOutput;
-            demand += def.PowerUse;
+            if (def.PowerUse > 0 && PowerRules.ConsumerActive(x, def)) demand += def.PowerUse;
         }
         return (supply, demand);
+    }
+
+    /// <summary>Buildings of a network by id (one pass over the collection).</summary>
+    public static List<Building> Members(long[] ids, IEnumerable<Building> all)
+    {
+        var want = new HashSet<long>(ids ?? Array.Empty<long>());
+        var list = new List<Building>(want.Count);
+        foreach (var x in all ?? Enumerable.Empty<Building>())
+            if (x != null && want.Contains(x.Id)) list.Add(x);
+        return list;
     }
 
     /// <summary>"Netz: 30/2 kW (100 %)" for the hover text; "" for buildings without power.</summary>
@@ -210,7 +443,17 @@ public static class PowerInfo
         var info = Of(b, all);
         if (info == null) return "";
         var (s, d) = info.Value;
-        int pct = (int)Math.Round(PowerRules.Satisfaction(s, d) * 100f);
+        int pct = (int)Math.Round((s <= 0 ? 0f : PowerRules.Satisfaction(s, d)) * 100f);
         return $"Netz: {s:0}/{d:0} kW ({pct} %)";
+    }
+
+    /// <summary>0.16: "Erzeugung 50 kW · Verbrauch 15 kW · 100 %" for the building window; "" for buildings without power.</summary>
+    public static string NetworkLine(Building b, IEnumerable<Building> all)
+    {
+        var info = Of(b, all);
+        if (info == null) return "";
+        var (s, d) = info.Value;
+        int pct = (int)Math.Round((s <= 0 ? 0f : PowerRules.Satisfaction(s, d)) * 100f);
+        return $"Erzeugung {s:0} kW · Verbrauch {d:0} kW · {pct} %";
     }
 }

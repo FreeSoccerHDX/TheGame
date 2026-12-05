@@ -18,6 +18,10 @@ public sealed class ItemDef
     public const string CategorySeed = "seed";
     /// <summary>Something to eat or drink (has a <see cref="Food"/> or <see cref="Water"/> value).</summary>
     public const string CategoryFood = "food";
+    /// <summary>0.16: a rune for the hero's rune slots (data/runes.json).</summary>
+    public const string CategoryRune = "rune";
+    /// <summary>0.16: equipment the hero wears (data/equipment.json).</summary>
+    public const string CategoryEquipment = "equipment";
 
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
@@ -121,7 +125,7 @@ public static class ItemDatabase
         def.Description ??= "";
         def.Icon ??= "";
         def.Category = string.IsNullOrWhiteSpace(def.Category) ? ItemDef.CategoryResource : def.Category.Trim().ToLowerInvariant();
-        if (def.Category is not (ItemDef.CategoryTool or ItemDef.CategoryResource or ItemDef.CategorySeed or ItemDef.CategoryFood))
+        if (def.Category is not (ItemDef.CategoryTool or ItemDef.CategoryResource or ItemDef.CategorySeed or ItemDef.CategoryFood or ItemDef.CategoryRune or ItemDef.CategoryEquipment))
             warnings.Add($"{def.Id}: unknown category \"{def.Category}\" (sorted last)");
         if (def.StackSize < 1)
         {

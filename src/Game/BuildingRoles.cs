@@ -31,7 +31,8 @@ public static class BuildingRoleRules
     {
         if (def == null) return BuildingRole.Neutral;
         if (IsWorkBuilding(def) || def.WorkerSlots > 0 || def.Inputs != null || VillageRules.IsDropOff(def) || VillageRules.Trains(def)
-            || def.Population > 0 || BuildingUseRules.UseOf(def) == BuildingUse.Research)
+            || def.Population > 0 || BuildingUseRules.UseOf(def) == BuildingUse.Research
+            || def.PowerRange > 0) // 0.16: power poles serve the whole village
             return BuildingRole.Village;
         if (def.StorageSlots > 0 || MachineRules.IsMachine(def) || StationCraftRules.IsCraftStation(def)) return BuildingRole.Player;
         return BuildingRole.Neutral;

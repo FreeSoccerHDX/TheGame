@@ -22,7 +22,7 @@ public abstract partial class EnemyModel : Node3D
     bool _flashOn;
 
     /// <summary>Model of a kind ("wolf", "bandit"; unknown kinds get the wolf).</summary>
-    public static EnemyModel For(string kind) => kind == Game.CombatRules.Bandit ? new BanditModel() : new WolfModel();
+    public static EnemyModel For(string kind) => CaveEnemyModels.For(kind) ?? (kind == Game.CombatRules.Bandit ? new BanditModel() : new WolfModel()); // 0.16: cave creatures
 
     /// <summary>Height of the top of the model (health bar above it).</summary>
     public abstract float Height { get; }

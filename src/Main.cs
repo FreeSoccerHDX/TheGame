@@ -103,6 +103,7 @@ public partial class Main : Node
         if (_args.Get("player-id") is { Length: > 0 } pid) GameSettings.Current.PlayerId = pid;
         InputSetup.Register();
         GameData.LoadAll();
+        PowerSection.Register(); // 0.16: network part of the building window (PowerSection.cs)
         AddChild(new AudioManager { Name = "Audio" });
         BuildEnvironment();
         BuildUi();
@@ -598,6 +599,8 @@ public partial class Main : Node
         if (_world?.Player != null) _world.Player.BuildingUsed += OnBuildingUsed;
         BindVillage(); // 0.11 (MainVillage.cs)
         BindMap(); // 0.13 (MainMap.cs)
+        BindRunes(); // 0.16 character window and rune slots (MainRunes.cs)
+        BindHeroSkills(); // 0.16 level bar and abilities in the HUD (MainHeroSkills.cs)
         AreaOverlay.Attach(_world, _session, _hud); // 0.13: work area circles (AreaOverlay.cs)
     }
 
@@ -615,6 +618,7 @@ public partial class Main : Node
         }
         else if (MachineRules.IsMachine(def)) OpenMachine(building.Id);
         else if (StationCraftRules.IsCraftStation(def)) OpenStation(building.Id);
+        else if (BuildingUseRules.UseOf(def) == BuildingUse.Power) OpenPowerBuilding(building.Id); // 0.16 (MainPower.cs)
     }
 
     /// <summary>Network line of the debug window.</summary>
@@ -1215,6 +1219,8 @@ public partial class Main : Node
             MpWatchFoodStock(); // 0.15: worker food slots (TourFoodStock.cs)
             MpWatchUpgrades(); // 0.15: building levels (TourUpgrades.cs)
             MpWatchMill(); // 0.15: millers inside, finished batches (TourBuildingUi.cs)
+            MpWatchIndustry(); // 0.16: steam engines and powered industry (TourIndustry.cs)
+            MpWatchCaves(); // 0.16: cave states (TourCaves.cs)
             ulong joined = Time.GetTicksMsec();
             double Left() => limit - (Time.GetTicksMsec() - joined) / 1000.0;
             _ = SampleLoop(dir);
@@ -1267,7 +1273,11 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("defense")) await MpDefense(); // 0.14 (TourDefense.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("foodstock")) await MpFoodStock(); // 0.15 (TourFoodStock.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("upgrades")) await MpUpgrades(); // 0.15 (TourUpgrades.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("industry")) await MpIndustry(); // 0.16 power poles, steam engine (TourIndustry.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("runes")) await MpRunes(); // 0.16 runes (TourRunes.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("heroskills")) await MpHeroSkills(); // 0.16 hero progression (TourHeroSkills.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("joblogic")) await MpJobLogic(); // 0.15 job logic (TourJobLogic.cs); last: fills the wood store
+                if ((role is "a" or "walk") && InGame && MpRuns("caves")) await MpCaves(); // 0.16 caves and bosses (TourCaves.cs); after the village steps: the hero ends at a cave entrance
             }
             // Leave once the steps are done (Anna stays long enough for Ben's rejoin checks, the host until
             // its guest has left); --mp-time is the upper limit. 0.13: also in the full run (the steps take long).
@@ -1501,6 +1511,10 @@ public partial class Main : Node
         ("buildingui", TourBuildingUi), // 0.15 building windows, player/village buildings, mill recipe (TourBuildingUi.cs)
         ("profiler", TourProfiler), // 0.15 performance overlays F2+F / F2+T (TourProfiler.cs)
         ("joblogic", TourJobLogic), // 0.15 demand-driven gathering, store-blocked workers, stockpile caps (TourJobLogic.cs)
+        ("industry", TourIndustry), // 0.16 power poles with a fixed range, steam engine, powered industry (TourIndustry.cs)
+        ("caves", TourCaves), // 0.16 caves and bosses (TourCaves.cs)
+        ("runes", TourRunes), // 0.16 attributes, modifier pipeline, runes, character window (TourRunes.cs)
+        ("heroskills", TourHeroSkills), // 0.16 experience, skill trees, equipment, abilities (TourHeroSkills.cs)
     };
 
     HashSet<string> _tourOnly;

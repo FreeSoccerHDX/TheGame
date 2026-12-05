@@ -257,7 +257,7 @@ public sealed class MapTerrain : IDisposable
             for (int i = 0; i < n; i++)
             {
                 double x = x0 + (i - border + 0.5) * mpp;
-                h[j * n + i] = gen.InBounds(x, z) ? gen.Height(x, z) : -90f;
+                h[j * n + i] = gen.InBounds(x, z) ? gen.HeightWithoutCaves(x, z) : -90f; // 0.16: cave instances stay off the map
             }
             if (token.IsCancellationRequested) return (null, null);
         }
