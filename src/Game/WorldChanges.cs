@@ -21,7 +21,13 @@ public enum NodeStatus : byte
 }
 
 /// <summary>Immutable state of a touched node. Units is fractional so regeneration can accumulate.</summary>
-public sealed record ResourceState(double Units, int MaxUnits, NodeStatus Status, double LastTime);
+public sealed record ResourceState(double Units, int MaxUnits, NodeStatus Status, double LastTime)
+{
+    /// <summary>0.13 forestry: a tree planted in this cell (sapling until Grown); null = the generator's node (Forestry.cs).</summary>
+    public TreePlant Plant { get; init; }
+    /// <summary>0.13 forestry: the stump of the felled tree is gone (free ground).</summary>
+    public bool Cleared { get; init; }
+}
 
 /// <summary>
 /// Sparse player changes to natural resources (concept 4.3): only touched nodes are stored,
@@ -131,7 +137,7 @@ public sealed class WorldChanges
                 remaining = 0;
                 status = NodeStatus.Depleted; // cannot yield another whole unit: gone for good (K17)
             }
-            Store(id, new ResourceState(Math.Max(0, remaining), max, status, Now));
+            Store(id, new ResourceState(Math.Max(0, remaining), max, status, Now) { Plant = known ? s.Plant : null }); // 0.13: a planted tree stays planted
         }
         RaiseChanged(id);
         return taken;
@@ -214,6 +220,19 @@ public sealed class WorldChanges
             foreach (var id in changed) _dirty.Add((id.RegionX, id.RegionZ));
         }
         foreach (var id in changed) RaiseChanged(id);
+    }
+
+    /// <summary>0.13: thread-safe unsorted snapshot of the stored states that match (forestry ticks, views).</summary>
+    public List<KeyValuePair<ResourceId, ResourceState>> Find(Func<ResourceId, ResourceState, bool> match)
+    {
+        var list = new List<KeyValuePair<ResourceId, ResourceState>>();
+        lock (_lock)
+        {
+            foreach (var nodes in _regions.Values)
+                foreach (var kv in nodes)
+                    if (match == null || match(kv.Key, kv.Value)) list.Add(kv);
+        }
+        return list;
     }
 
     /// <summary>Thread-safe snapshot of touched nodes whose grid cell lies in the world rectangle [minX, maxX) × [minZ, maxZ).</summary>
@@ -427,6 +446,21 @@ public sealed class WorldChanges
         public int Max { get; set; }
         public string Status { get; set; }
         public double T { get; set; }
+        /// <summary>0.13: planted tree (null for the generator's nodes).</summary>
+        public PlantDto Plant { get; set; }
+        /// <summary>0.13: stump gone.</summary>
+        public bool Cleared { get; set; }
+    }
+
+    /// <summary>{"x":12.5,"z":-3,"conifer":false,"scale":0.9,"planted":1234,"grown":true}</summary>
+    sealed class PlantDto
+    {
+        public double X { get; set; }
+        public double Z { get; set; }
+        public bool Conifer { get; set; }
+        public float Scale { get; set; }
+        public double Planted { get; set; }
+        public bool Grown { get; set; }
     }
 
     static RegionFileDto ToDto((long X, long Z) key, Dictionary<ResourceId, ResourceState> nodes)
@@ -443,6 +477,8 @@ public sealed class WorldChanges
                     Max = s.MaxUnits,
                     Status = s.Status == NodeStatus.Depleted ? StatusDepleted : StatusActive,
                     T = s.LastTime,
+                    Plant = s.Plant == null ? null : new PlantDto { X = s.Plant.X, Z = s.Plant.Z, Conifer = s.Plant.Conifer, Scale = s.Plant.Scale, Planted = s.Plant.Planted, Grown = s.Plant.Grown },
+                    Cleared = s.Cleared,
                 });
             }
         }
@@ -462,7 +498,10 @@ public sealed class WorldChanges
         else { problem = $"{n.Id}: bad status \"{n.Status}\""; return false; }
         if (!double.IsFinite(n.Units) || !double.IsFinite(n.T)) { problem = $"{n.Id}: bad numbers"; return false; }
         double units = status == NodeStatus.Depleted ? 0 : Math.Max(0, n.Units);
-        state = new ResourceState(units, Math.Max(1, n.Max), status, n.T);
+        TreePlant plant = null;
+        if (n.Plant is { } p && double.IsFinite(p.X) && double.IsFinite(p.Z) && double.IsFinite(p.Planted) && float.IsFinite(p.Scale))
+            plant = new TreePlant(p.X, p.Z, p.Conifer, Math.Clamp(p.Scale, 0.3f, 2f), p.Planted, p.Grown);
+        state = new ResourceState(units, Math.Max(1, n.Max), status, n.T) { Plant = plant, Cleared = n.Cleared && status == NodeStatus.Depleted };
         return true;
     }
 

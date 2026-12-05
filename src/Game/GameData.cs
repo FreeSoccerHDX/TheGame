@@ -75,7 +75,9 @@ public static class GameData
         if (IconCache.TryGetValue(key, out var cached) && IsAlive(cached)) return cached;
 
         var def = ItemDatabase.Get(itemId);
-        var texture = (def != null && !string.IsNullOrWhiteSpace(def.Icon) ? LoadIcon(def.Icon) : null) ?? Placeholder();
+        var texture = (def != null && !string.IsNullOrWhiteSpace(def.Icon) ? LoadIcon(def.Icon) : null)
+            ?? (key == VillageRules.Water ? LoadIcon("water.png") : null) // 0.13: the village water stock has no item
+            ?? Placeholder();
         IconCache[key] = texture;
         return texture;
     }

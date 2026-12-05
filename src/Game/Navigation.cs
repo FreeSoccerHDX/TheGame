@@ -103,6 +103,7 @@ public sealed class NavSearch
 
     // Per lattice cell.
     float[] _ground;
+    float[] _steep; // gradient magnitude per lattice cell (NaN = not yet known)
     byte[] _natural; // 0 unknown, 1 free, 2 blocked
     bool[] _boxBlocked; // per state
     // Per state (cell × level).
@@ -363,6 +364,9 @@ public sealed class NavSearch
             bool deep = Deep(g);
             if (deep && !_allowWater) return false;
             if (!deep && (g - from.H) / dist > _w.MaxGrade * GradeSafety) return false;
+            // 0.13: no climbing onto ground that is too steep in any direction (the foot and sides of
+            // terrace cliffs): the figure drifts a little off the line and would get stuck there.
+            if (!deep && g > from.H + 0.01f && Steepness(cell, x, z) > _w.MaxGrade * GradeSafety) return false;
             to = new Stand(g, 0, false, deep);
         }
         if (!checkObstacles) return true;
@@ -415,6 +419,25 @@ public sealed class NavSearch
         return n == 2;
     }
 
+    /// <summary>Gradient magnitude of the ground (central differences over 1 m) at a lattice cell (cached) or a point (cell &lt; 0).</summary>
+    float Steepness(int cell, double x, double z)
+    {
+        if (cell >= 0)
+        {
+            float st = _steep[cell];
+            if (!float.IsNaN(st)) return st;
+            int cx = cell % _nx, cz = cell / _nx;
+            float l = GroundCell(cz * _nx + Math.Max(cx - 1, 0)), r = GroundCell(cz * _nx + Math.Min(cx + 1, _nx - 1));
+            float d = GroundCell(Math.Max(cz - 1, 0) * _nx + cx), u = GroundCell(Math.Min(cz + 1, _nz - 1) * _nx + cx);
+            float gx = (r - l) / (float)(Cell * (Math.Min(cx + 1, _nx - 1) - Math.Max(cx - 1, 0)));
+            float gz = (u - d) / (float)(Cell * (Math.Min(cz + 1, _nz - 1) - Math.Max(cz - 1, 0)));
+            return _steep[cell] = MathF.Sqrt(gx * gx + gz * gz);
+        }
+        float sx = (_w.Ground(x + Cell, z) - _w.Ground(x - Cell, z)) / (float)(2 * Cell);
+        float sz = (_w.Ground(x, z + Cell) - _w.Ground(x, z - Cell)) / (float)(2 * Cell);
+        return MathF.Sqrt(sx * sx + sz * sz);
+    }
+
     float GroundCell(int cell)
     {
         float g = _ground[cell];
@@ -456,6 +479,8 @@ public sealed class NavSearch
         int cells = _nx * _nz, states = cells * _levels;
         _ground = new float[cells];
         Array.Fill(_ground, float.NaN);
+        _steep = new float[cells];
+        Array.Fill(_steep, float.NaN);
         _natural = new byte[cells];
         _boxBlocked = new bool[states];
         _g = new float[states];

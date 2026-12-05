@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using ModularSandbox.Game;
 
 namespace ModularSandbox.UI;
 
@@ -16,6 +17,13 @@ public partial class UnitPanel : Control
     readonly Label _jobs;
     readonly Label _hint;
     readonly Button _idle;
+    // 0.13: inventory of a single selected worker (fixed tool and carry slots).
+    readonly HBoxContainer _inventory;
+    readonly UnitSlotView[] _toolSlots = new UnitSlotView[UnitRules.ToolSlots];
+    readonly UnitSlotView[] _carrySlots = new UnitSlotView[UnitRules.CarrySlots];
+    string _inventoryText = "";
+    /// <summary>0.13: "Trägt: 7/10 Holz" above the carry slots (one item kind split over the slots).</summary>
+    Label _carryLabel;
 
     /// <summary>"Untätige Arbeiter" was clicked.</summary>
     public event Action IdleClicked;
@@ -25,7 +33,12 @@ public partial class UnitPanel : Control
     /// <summary>The selection panel (tests, screenshots).</summary>
     public PanelContainer SelectionPanel => _panel;
     /// <summary>Text of the selection panel (tests).</summary>
-    public string PanelText => _panel.Visible ? $"{_title.Text} | {_jobs.Text}" : "";
+    public string PanelText => _panel.Visible ? $"{_title.Text} | {_jobs.Text}" + (_inventory.Visible ? " | " + _inventoryText : "") : "";
+    /// <summary>0.13: the worker's tool slots and carry slots (tests, screenshots).</summary>
+    public UnitSlotView[] ToolSlots => _toolSlots;
+    public UnitSlotView[] CarrySlots => _carrySlots;
+    /// <summary>0.13: the inventory row is shown (exactly one worker selected).</summary>
+    public bool InventoryVisible => _panel.Visible && _inventory.Visible;
 
     public UnitPanel()
     {
@@ -50,11 +63,22 @@ public partial class UnitPanel : Control
         _title = UiTheme.Label("", 16, UiTheme.Text, bold: true);
         _jobs = UiTheme.Label("", 14, UiTheme.TextDim);
         _hint = UiTheme.Label("Rechtsklick: Befehl (Baum, Stein, Baustelle, Haufen, Boden) · Esc: abwählen", 12, UiTheme.TextDim);
-        foreach (var l in new[] { _title, _jobs, _hint })
+        foreach (var l in new[] { _title, _jobs })
         {
             l.HorizontalAlignment = HorizontalAlignment.Center;
             v.AddChild(l);
         }
+        _inventory = UiTheme.HBox(6);
+        _inventory.Alignment = BoxContainer.AlignmentMode.Center;
+        _inventory.MouseFilter = MouseFilterEnum.Ignore;
+        _inventory.Visible = false;
+        _inventory.AddChild(Group("Werkzeug", _toolSlots));
+        var gap = new Control { CustomMinimumSize = new Vector2(14, 0), MouseFilter = MouseFilterEnum.Ignore };
+        _inventory.AddChild(gap);
+        _inventory.AddChild(Group("Trägt", _carrySlots, out _carryLabel));
+        v.AddChild(_inventory);
+        _hint.HorizontalAlignment = HorizontalAlignment.Center;
+        v.AddChild(_hint);
         AddChild(_panel);
 
         _idle = UiTheme.Button("", 0, 30, 14);
@@ -90,10 +114,66 @@ public partial class UnitPanel : Control
         _jobs.Text = jobs ?? "";
     }
 
-    /// <summary>Number of idle workers of the own team (0 hides the button).</summary>
-    public void SetIdleCount(int count)
+    static VBoxContainer Group(string title, UnitSlotView[] slots) => Group(title, slots, out _);
+
+    static VBoxContainer Group(string title, UnitSlotView[] slots, out Label label)
+    {
+        var box = UiTheme.VBox(2);
+        box.MouseFilter = MouseFilterEnum.Ignore;
+        label = UiTheme.Label(title, 12, UiTheme.AccentHover, bold: true);
+        label.HorizontalAlignment = HorizontalAlignment.Center;
+        box.AddChild(label);
+        var row = UiTheme.HBox(4);
+        row.MouseFilter = MouseFilterEnum.Ignore;
+        for (int i = 0; i < slots.Length; i++)
+        {
+            slots[i] = new UnitSlotView();
+            row.AddChild(slots[i]);
+        }
+        box.AddChild(row);
+        return box;
+    }
+
+    /// <summary>
+    /// 0.13: the inventory of a single selected worker — tool slots (axe, pickaxe) with their durability
+    /// and the carry slots (the load split over them, <paramref name="carryCapacity"/> in all); null hides it.
+    /// </summary>
+    public void SetUnit(Unit unit, int carryCapacity)
+    {
+        _inventory.Visible = unit != null;
+        if (unit == null)
+        {
+            _inventoryText = "";
+            return;
+        }
+        var parts = new System.Collections.Generic.List<string>();
+        for (int i = 0; i < _toolSlots.Length; i++)
+        {
+            string item = unit.ToolIn(i), cls = UnitRules.ToolSlotClass(i);
+            int wear = unit.WearIn(i);
+            string caption = item == null ? $"keine {UnitRules.GameToolName(cls)}" : $"{ToolWear.Left(item, wear)}/{ToolWear.Max(item)}";
+            _toolSlots[i].Set(item, 1, wear, caption);
+            parts.Add(item == null ? caption : $"{ItemDatabase.NameOf(item)} {caption}");
+        }
+        string load = unit.CarryCount > 0 ? unit.Carry : null;
+        for (int i = 0; i < _carrySlots.Length; i++)
+        {
+            int n = load == null ? 0 : UnitRules.CarryInSlot(i, unit.CarryCount, carryCapacity);
+            _carrySlots[i].Set(n > 0 ? load : null, n, 0, n > 0 ? $"{n} {ItemDatabase.NameOf(load)}" : "leer");
+        }
+        string carried = load == null ? $"nichts (0/{carryCapacity})" : $"{unit.CarryCount}/{carryCapacity} {ItemDatabase.NameOf(load)}";
+        _carryLabel.Text = "Trägt: " + carried; // 0.13: one item kind, split over the slots
+        _inventoryText = "Werkzeug: " + string.Join(", ", parts) + " | Trägt: " + carried;
+    }
+
+    /// <summary>Number of idle workers of the own team (0 hides the button); 0.13: <paramref name="waiting"/> of them rest at a full store.</summary>
+    public void SetIdleCount(int count, int waiting = 0)
     {
         _idle.Visible = count > 0;
-        _idle.Text = $"Untätige Arbeiter ({count})";
+        _idle.Text = waiting > 0 ? $"Untätige Arbeiter ({count}, {waiting} warten)" : $"Untätige Arbeiter ({count})";
+        IdleCount = count;
     }
+
+    /// <summary>The count on the idle button (tests).</summary>
+    public int IdleCount { get; private set; }
 }

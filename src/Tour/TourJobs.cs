@@ -74,6 +74,21 @@ public partial class Main
             string panel = UnitRules.JobText(mine[0]);
             double waits = mine.Min(u => _authority.RestUntil(u) - _authority.JobTime);
             await Shot(dir, "jobs_rest");
+            // 0.13: resting at the full store counts as idle for the player (button "Untätige Arbeiter", ".").
+            await Wait(0.6);
+            int idleShown = units.Panel?.IdleCount ?? -1;
+            int idleWant = _session.Units.All.Count(u => u.Team == team && UnitRules.CountsAsIdle(u));
+            string idleText = units.Panel?.IdleButton.Text ?? "";
+            var cycled = new HashSet<long>();
+            for (int k = 0; k < idleWant + 1; k++)
+            {
+                units.SelectNextIdle();
+                foreach (long sid in units.Selected) cycled.Add(sid);
+            }
+            units.Select(Array.Empty<long>());
+            rig.SnapToTarget();
+            bool idleOk = idleShown == idleWant && ids.All(cycled.Contains) && idleText.Contains("warten");
+            GD.Print($"[auto] jobs: resting workers count as idle: button '{idleText}' ({idleShown}, want {idleWant}), '.' reaches the resting ones {ids.All(cycled.Contains)} ok={idleOk}");
             bool chopped = _session.Changes.UnitsLeft(tree.Id, tree.MaxUnits, tree.RegenPerHour) < units0;
             GD.Print(Inv($"[auto] jobs: store full {full}, workers {string.Join(",", ids.Select(i => "#" + i))} rest {rested} sitting {sitting} '{panel}', next check in {waits:0} s, chopped {chopped} ok={full && rested && sitting && !chopped && waits >= JobRules.RestMinSeconds - 60}"));
 
@@ -85,7 +100,7 @@ public partial class Main
             bool resumed = await WaitFor(() => mine.All(u => !u.Resting) && mine.Any(u => u.Activity == UnitActivity.Work || u.CarryCount > 0), 20);
             GD.Print($"[auto] jobs: 60 wood taken -> still resting {stayed}; after the rest time working again {resumed} ok={stayed && resumed}");
 
-            // 3) The town centre window: "Bauen" to "Hoch" with real clicks.
+            // 3) The town centre window: the button "Arbeitsverteilung" opens the JobsPopup (0.13); "Bauen" to "Sehr hoch" with real clicks.
             _authority.OrderUnits(NetConst.HostNetId, new UnitOrderCommand(ids, UnitOrder.Idle, 0, 0));
             _world.TeleportPlayer(tf.CenterX, tf.Z0 + tf.D + 1.2);
             rig.ZoomTo(18f, 50f);
@@ -94,19 +109,38 @@ public partial class Main
             p.RaiseBuildingUsed(tc);
             await Frames(3);
             var window = VillageWindow.Find(_hud);
+            bool hiddenFirst = window != null && window.IsOpen && !window.Jobs.IsOpen;
+            await Wait(0.3);
+            await Shot(dir, "jobs_town_centre");
+            if (window != null) Click(window.JobsButtonRect.GetCenter());
+            await Frames(4);
+            bool popupOpen = window != null && window.Jobs.IsOpen;
+            int options = window?.Jobs.OptionCount ?? 0;
             int clicks = 0;
-            while (window != null && window.IsOpen && _authority.JobPriority(team, JobCategory.Build) < JobRules.MaxPriority && clicks < 6)
+            if (popupOpen)
             {
-                Click(window.JobButtonRect(JobCategory.Build).GetCenter());
+                // "Niedrig" first (one step), then "Sehr hoch".
+                Click(window.Jobs.OptionRect(JobCategory.Build, JobRules.Low).GetCenter());
                 clicks++;
-                await Frames(3);
+                await Frames(4);
+            }
+            bool lowSet = _authority.JobPriority(team, JobCategory.Build) == JobRules.Low;
+            if (popupOpen)
+            {
+                Click(window.Jobs.OptionRect(JobCategory.Build, JobRules.VeryHigh).GetCenter());
+                clicks++;
+                await Frames(4);
             }
             await Wait(0.4);
             string jobsText = window?.JobsText ?? "";
             string capText = window?.CapacityText ?? "";
             await Shot(dir, "jobs_window");
-            bool prioOk = _authority.JobPriority(team, JobCategory.Build) == JobRules.MaxPriority && jobsText.Contains("Bauen Hoch") && capText.Contains(cap0.ToString());
-            GD.Print($"[auto] jobs: window '{jobsText}' | '{capText}', {clicks} clicks ok={prioOk}");
+            bool prioOk = hiddenFirst && popupOpen && options == 6 && lowSet && _authority.JobPriority(team, JobCategory.Build) == JobRules.VeryHigh
+                && jobsText.Contains("Bauen Sehr hoch") && capText.Contains(cap0.ToString());
+            GD.Print($"[auto] jobs: window '{jobsText}' | '{capText}', hidden at first {hiddenFirst}, opened by the button {popupOpen} with {options} choices, Niedrig {lowSet}, {clicks} clicks ok={prioOk}");
+            if (window != null && window.Jobs.IsOpen) Click(window.JobsButtonRect.GetCenter()); // the button closes it again
+            await Frames(3);
+            GD.Print($"[auto] jobs: the button closes the job window {window != null && !window.Jobs.IsOpen} ok={window != null && !window.Jobs.IsOpen}");
             window?.Close();
             _hud.Inventory.Close();
 
@@ -201,13 +235,18 @@ public partial class Main
         int need = lagerDef?.Cost.FirstOrDefault(c => c.Item == "item.wood")?.Amount ?? 10;
         string result = "not started";
         bool ok = false;
+        int food0 = JobRules.Priority(store.JobsOf(team), JobCategory.Food);
         try
         {
+            // 0.13: a level that did not exist in 0.12 ("Sehr niedrig") travels like the others (observer: "[mp] jobs-config … food=1"); "Nahrung"
+            // because no food building is near here (wood on would send the builders off to chop).
+            _session.Actions.Send(new JobPriorityCommand("food", JobRules.VeryLow));
             var known = _session.Units.All.Select(u => u.Id).ToHashSet();
             _session.Actions.Send(new DebugSpawnWorkersCommand(2, p.WorldX + 1.5, p.WorldZ - 1.5));
             await WaitFor(() => !InGame || _session.Units.All.Count(u => !known.Contains(u.Id)) >= 2, 10);
             _session.Actions.Send(new JobPriorityCommand("build", JobRules.MaxPriority));
-            bool config = await WaitFor(() => !InGame || JobRules.Priority(store.JobsOf(team), JobCategory.Build) == JobRules.MaxPriority, 8);
+            bool config = await WaitFor(() => !InGame || (JobRules.Priority(store.JobsOf(team), JobCategory.Build) == JobRules.MaxPriority
+                && JobRules.Priority(store.JobsOf(team), JobCategory.Food) == JobRules.VeryLow), 8);
             if (!InGame) return;
             // Wood for the site (stockpile + inventory), gathered without the "[mp] gather target" line.
             for (int tries = 0; tries < 3 && InGame && inv.Count("item.wood") + store.Count(team, "item.wood") < need; tries++)
@@ -251,13 +290,14 @@ public partial class Main
             await Wait(0.5);
             int cap1 = StorageRules.Capacity(_session.Buildings.All, team, "item.wood");
             ok = config && built && builders.Count >= 1 && HeroBuildCycles == hero && cap1 == cap0 + 100;
-            result = Inv($"config build=Hoch {config}, site #{site.Id} built by workers {built} (automatic builders {string.Join(",", builders.Select(b => "#" + b))}, hero cycles {HeroBuildCycles - hero}) in {(Time.GetTicksMsec() - t0) / 1000.0:0.0} s, capacity {cap0} -> {cap1}");
+            result = Inv($"config build=Sehr hoch food=Sehr niedrig {config}, site #{site.Id} built by workers {built} (automatic builders {string.Join(",", builders.Select(b => "#" + b))}, hero cycles {HeroBuildCycles - hero}) in {(Time.GetTicksMsec() - t0) / 1000.0:0.0} s, capacity {cap0} -> {cap1}");
         }
         finally
         {
             if (InGame)
             {
                 _session.Actions.Send(new JobPriorityCommand("build", 0));
+                _session.Actions.Send(new JobPriorityCommand("food", food0));
                 GD.Print($"[mp] jobs: {result} ok={ok}");
                 await Wait(1.0);
                 if (InGame) GD.Print($"[mp] village-final {VillageText(_session.Village)}"); // the stockpile after this step (compared by tools/mp_test.ps1)

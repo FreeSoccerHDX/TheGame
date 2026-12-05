@@ -228,6 +228,20 @@ public partial class CharacterModel : Node3D
         return root;
     }
 
+    /// <summary>Claw hammer (0.13): wooden handle (~0.4 m), iron head with a face and a split claw.</summary>
+    Node3D BuildHammer()
+    {
+        var root = new Node3D { Name = "Hammer" };
+        Part(root, new CylinderMesh { TopRadius = 0.018f, BottomRadius = 0.022f, Height = 0.42f, RadialSegments = 6, Rings = 1 }, Wood, 0f, -0.15f, 0f);
+        Part(root, new CylinderMesh { TopRadius = 0.024f, BottomRadius = 0.024f, Height = 0.03f, RadialSegments = 6, Rings = 1 }, WoodDark, 0f, 0.05f, 0f);
+        const float hy = -0.36f;
+        Part(root, new BoxMesh { Size = new Vector3(0.05f, 0.05f, 0.09f) }, StoneDark, 0f, hy, 0.02f);
+        Part(root, new CylinderMesh { TopRadius = 0.03f, BottomRadius = 0.03f, Height = 0.05f, RadialSegments = 8, Rings = 1 }, Stone,
+            0f, hy, 0.085f, rotation: new Vector3(Mathf.Pi / 2f, 0f, 0f));
+        Part(root, new BoxMesh { Size = new Vector3(0.04f, 0.022f, 0.1f) }, StoneDark, 0f, hy + 0.012f, -0.07f, rotation: new Vector3(-0.35f, 0f, 0f));
+        return root;
+    }
+
     /// <summary>
     /// Flat-shaded convex solid along +Z from rectangular cross-sections (z, half height along Y,
     /// half thickness along X), capped at both ends.
@@ -286,6 +300,7 @@ public partial class CharacterModel : Node3D
             {
                 "axe" => BuildAxe(),
                 "pickaxe" => BuildPickaxe(),
+                "hammer" => BuildHammer(), // 0.13: construction (PlayerBuilding.cs)
                 _ => null,
             };
             if (next != null)
@@ -383,7 +398,7 @@ public partial class CharacterModel : Node3D
         float stroke = 0.5f + 0.5f * s; // 0..1 over a swim stroke
 
         Span<float> pose = stackalloc float[Channels];
-        if (_work > 0f) SamplePose(_toolClass == "pickaxe" ? PickaxeKeys : AxeKeys, _workPhase, pose);
+        if (_work > 0f) SamplePose(_toolClass == "pickaxe" ? PickaxeKeys : _toolClass == "hammer" ? HammerKeys : AxeKeys, _workPhase, pose);
         float w = _work;
         float bend = pose[Bend];
 
@@ -488,6 +503,13 @@ public partial class CharacterModel : Node3D
     static readonly float[] PickHit = { -0.45f, 0.14f, -0.02f, 0.92f, 0.03f, 0.10f, 0.72f, -0.18f, -0.30f, 0.30f, 1f };
     static readonly float[] PickFollow = { -0.50f, 0.17f, 0.00f, 0.78f, 0.00f, 0.14f, 0.60f, -0.24f, -0.34f, 0.35f, 1f };
     static readonly float[][] PickaxeKeys = { PickReady, PickReady, PickWind, PickHit, PickFollow, PickReady };
+
+    // 0.13 hammering at a construction site: a short overhead swing from the elbow, bent over the work.
+    static readonly float[] HammerReady = { -0.25f, 0.10f, -0.10f, 0.55f, 0.10f, 0.90f, 0.70f, 0.55f, -0.15f, 0.60f, 0.45f };
+    static readonly float[] HammerWind = { -0.15f, -0.05f, -0.25f, 1.95f, 0.20f, 1.70f, 1.20f, 0.60f, -0.18f, 0.65f, 0.4f };
+    static readonly float[] HammerHit = { -0.42f, 0.12f, 0.05f, 0.70f, 0.05f, 0.35f, 1.05f, 0.50f, -0.20f, 0.60f, 0.6f };
+    static readonly float[] HammerFollow = { -0.44f, 0.12f, 0.06f, 0.62f, 0.04f, 0.40f, 0.95f, 0.50f, -0.20f, 0.60f, 0.6f };
+    static readonly float[][] HammerKeys = { HammerReady, HammerReady, HammerWind, HammerHit, HammerFollow, HammerReady };
 
     static void SamplePose(float[][] keys, float phase, Span<float> pose)
     {

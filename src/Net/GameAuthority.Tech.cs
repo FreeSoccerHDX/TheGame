@@ -87,7 +87,7 @@ public sealed partial class GameAuthority
                 return true;
             case DebugGrantCommand d:
                 if (AllowDebugCommands && Village != null && d.Count > 0 && d.Count <= 100000 && !string.IsNullOrEmpty(d.Item)
-                    && (d.Item == VillageRules.Food || ItemDatabase.Get(d.Item) != null))
+                    && (d.Item == VillageRules.Food || d.Item == VillageRules.Water || ItemDatabase.Get(d.Item) != null))
                 {
                     Village.Add(TeamOf(netId), d.Item, d.Count);
                     SyncVillage(TeamOf(netId), d.Item);

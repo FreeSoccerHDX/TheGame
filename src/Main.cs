@@ -70,6 +70,7 @@ public partial class Main : Node
     MultiplayerDialog _mp;
     ConnectionOverlay _overlay;
     LoadingScreen _loading;
+    GameCursor _cursor; // 0.13
     Hud _hud;
     PauseMenu _pause;
     OptionsMenu _options;
@@ -107,6 +108,7 @@ public partial class Main : Node
         BuildUi();
         GameSettings.Changed += ApplySettings;
         if (DisplayServer.GetName() != "headless") UiScale.Attach(GetWindow()); // 0.10: UI follows the window size
+        AddChild(_cursor = new GameCursor { Name = "Cursor", World = () => _world, Build = () => _hud?.Build, Playing = () => _state == State.Playing, Loading = () => _state == State.Loading }); // 0.13
         GameSettings.Current.Apply();
         AudioManager.Instance?.StartMusic();
         EnterMenu();
@@ -183,8 +185,9 @@ public partial class Main : Node
         _loading = new LoadingScreen { Name = "Loading", Visible = false };
         // The connection overlay comes last: it is drawn over everything (and moves itself to the end when shown).
         _overlay = new ConnectionOverlay { Name = "Connection", Visible = false };
-        foreach (Control c in new Control[] { _hud, _menu, _newWorld, _loadWorld, _mp, _pause, _options, _update, _loading, _overlay }) root.AddChild(c);
+        foreach (Control c in new Control[] { _hud, _menu, _newWorld, _pause, _options, _update, _loading, _overlay }) root.AddChild(c);
         ModsUi.Attach(_menu, _hud.Debug, () => _session); // stage 5: mods in the menu and the debug window
+        _menu.AttachBrowsers(_loadWorld, _mp); // 0.13: world list and server list are part of the menu pages
 
         _menu.UpdateRequested += () =>
         {
@@ -215,16 +218,6 @@ public partial class Main : Node
             _menu.Visible = false;
             _newWorld.Open(SuggestName());
         };
-        _menu.LoadWorldRequested += () =>
-        {
-            _menu.Visible = false;
-            _loadWorld.Open(SaveSystem.ListWorlds());
-        };
-        _menu.MultiplayerRequested += () =>
-        {
-            _menu.Visible = false;
-            _mp.Open();
-        };
         _menu.QuitRequested += () =>
         {
             StopNetwork();
@@ -233,12 +226,13 @@ public partial class Main : Node
 
         _newWorld.BackRequested += ShowMenuPanel;
         _newWorld.CreateRequested += CreateWorld;
-        _loadWorld.BackRequested += ShowMenuPanel;
         _loadWorld.LoadRequested += LoadWorld;
         _loadWorld.DeleteRequested += save =>
         {
             DeleteSave(save);
             _loadWorld.Open(SaveSystem.ListWorlds());
+            _menu.SetContinueTarget(SaveSystem.ListWorlds().FirstOrDefault()?.Meta.Name);
+            _loadWorld.FocusSelected();
         };
 
         _mp.JoinRequested += Join;
@@ -246,7 +240,11 @@ public partial class Main : Node
         {
             // "Abbrechen" while connecting cancels the attempt and keeps the dialog; "Zurück" leaves it.
             if (_mp.IsBusy || IsJoining) CancelJoin();
-            else ShowMenuPanel();
+            else
+            {
+                _menu.ShowTop();
+                ShowMenuPanel();
+            }
         };
         _overlay.CancelRequested += CancelJoin;
         _overlay.Acknowledged += OnOverlayAcknowledged;
@@ -314,10 +312,9 @@ public partial class Main : Node
     void ShowMenuPanel()
     {
         _newWorld.Visible = false;
-        _loadWorld.Visible = false;
-        _mp.Visible = false;
         _menu.Visible = true;
         _menu.SetContinueTarget(SaveSystem.ListWorlds().FirstOrDefault()?.Meta.Name);
+        _menu.RefreshPage(); // 0.13: the world/server list of the current menu page
         _menu.FocusFirst();
     }
 
@@ -534,6 +531,7 @@ public partial class Main : Node
     {
         _overlay.Close();
         _mp.SetBusy(false);
+        _mp.RememberJoin(game.World?.Name, game.ServerVersion, _client?.Players.Count ?? 0); // 0.13: server details
         StartClientGame(game);
     }
 
@@ -548,7 +546,7 @@ public partial class Main : Node
     void OnOverlayAcknowledged()
     {
         _overlay.Close();
-        if (_state == State.Menu && !_mp.Visible && !_newWorld.Visible && !_loadWorld.Visible && !_options.Visible && !_update.Visible) ShowMenuPanel();
+        if (_state == State.Menu && !_mp.Visible && !_newWorld.Visible && !_options.Visible && !_update.Visible) ShowMenuPanel();
         if (_state == State.Playing && _world != null) _world.InputEnabled = true;
     }
 
@@ -597,6 +595,8 @@ public partial class Main : Node
         _hud.NetInfo = NetInfoText;
         if (_world?.Player != null) _world.Player.BuildingUsed += OnBuildingUsed;
         BindVillage(); // 0.11 (MainVillage.cs)
+        BindMap(); // 0.13 (MainMap.cs)
+        AreaOverlay.Attach(_world, _session, _hud); // 0.13: work area circles (AreaOverlay.cs)
     }
 
     /// <summary>The player reached a clicked building: open its storage, its machine window or its own station window (centred, with the inventory).</summary>
@@ -1014,7 +1014,7 @@ public partial class Main : Node
             ui.HideWork();
             return;
         }
-        if (p.IsWorking) ui.ShowWork(p.WorkLabel, p.WorkProgress);
+        if (p.IsWorking && !p.IsBuilding && !p.IsHeroWorking) ui.ShowWork(p.WorkLabel, p.WorkProgress); // 0.13: building and hero work show their bar above the building (BuildingViewSiteBars.cs, BuildingViewHeroBars.cs); hand gathering keeps the HUD bar
         else ui.HideWork();
         var hover = p.HoverNode;
         var pile = p.HoverPile;
@@ -1066,16 +1066,15 @@ public partial class Main : Node
                 else if (_hud.Storage.IsOpen) _hud.Storage.Close();
                 else if (_hud.Crafting.IsOpen) _hud.Crafting.Close();
                 else if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
-                else Pause();
+                else if (!CancelHeroOrders()) Pause(); // 0.13: Esc first ends a walk to a far placement (MainConstruction.cs)
                 break;
             case State.Paused:
                 if (!_options.HandleCancel()) Resume();
                 break;
             case State.Menu:
-                if (_options.HandleCancel() || _update.HandleCancel() || _mp.HandleCancel()) break;
-                if (_loadWorld.Visible && _loadWorld.ConfirmOpen) _loadWorld.CloseConfirm();
-                else if (_newWorld.Visible || _loadWorld.Visible) ShowMenuPanel();
-                else _menu.HandleCancel();
+                if (_options.HandleCancel() || _update.HandleCancel()) break;
+                if (_newWorld.Visible) ShowMenuPanel();
+                else _menu.HandleCancel(); // 0.13: also the server list and the world list (delete question first)
                 break;
         }
         GetViewport().SetInputAsHandled();
@@ -1111,8 +1110,7 @@ public partial class Main : Node
         await Frames(3);
         string name = _args.Get("name") ?? GameSettings.Current.PlayerName;
         GD.Print($"[mp] auto-join {target} as '{name}' (player id {GameSettings.Current.PlayerId})");
-        _menu.Visible = false;
-        _mp.Open();
+        _menu.ShowMultiplayer(); // 0.13: the server list is a page of the menu
         _mp.Fill(name, target);
         _mp.Submit();
         if (_client == null) _lastJoinError = "the dialog refused the input";
@@ -1200,6 +1198,11 @@ public partial class Main : Node
             MpWatchTech(); // 0.12: research state (TourTech.cs)
             MpWatchJobs(); // 0.12: job priorities (TourJobs.cs)
             MpWatchFood(); // 0.12: fields (TourFood.cs)
+            MpWatchConstruction(); // 0.13: site bars (TourConstruction.cs)
+            MpWatchTools(); // 0.13: worker tool slots (TourTools.cs)
+            MpWatchMine(); // 0.13: workers inside mines (TourMine.cs)
+            MpWatchForestry(); // 0.13: planted trees, stumps, work areas (TourForestry.cs)
+            MpWatchFieldCare(); // 0.13: field care (TourFieldCare.cs)
             ulong joined = Time.GetTicksMsec();
             double Left() => limit - (Time.GetTicksMsec() - joined) / 1000.0;
             _ = SampleLoop(dir);
@@ -1233,22 +1236,25 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("village")) await MpVillage(); // 0.11 (TourVillage.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("research")) await MpTech(); // 0.12 (TourTech.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("jobs")) await MpJobs(); // 0.12 job board (TourJobs.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("forestry")) await MpForestry(); // 0.13 (TourForestry.cs); before the food step, whose ripe grain a late joiner must still see in the field
                 if ((role is "a" or "walk") && InGame && MpRuns("food")) await MpFood(); // 0.12 (TourFood.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("construction")) await MpConstruction(); // 0.13 (TourConstruction.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("tools")) await MpTools(); // 0.13 (TourTools.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("mine")) await MpMine(); // 0.13 (TourMine.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("towncentre")) await MpTownCentre(); // 0.13 (TourTownCentre.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("fieldcare")) await MpFieldCare(); // 0.13 (TourFieldCare.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("orders")) await MpOrders(); // 0.13 (TourOrders.cs)
             }
-            // --mp-only: leave once the steps are done (Anna stays long enough for Ben's rejoin checks,
-            // the host until its guest has left).
-            bool focused = KeyList(_args.Get("mp-only")).Count > 0;
+            // Leave once the steps are done (Anna stays long enough for Ben's rejoin checks, the host until
+            // its guest has left); --mp-time is the upper limit. 0.13: also in the full run (the steps take long).
             bool otherSeen = false;
             while (InGame && Left() > 1.5)
             {
-                if (focused)
-                {
-                    double up = (Time.GetTicksMsec() - joined) / 1000.0;
-                    otherSeen |= dir.Players.Count >= 2;
-                    if (role == "a" && up > 150) break;
-                    if (role == "walk" && up > 30) break;
-                    if (role == "host" && otherSeen && dir.Players.Count < 2 && up > 30) break;
-                }
+                double up = (Time.GetTicksMsec() - joined) / 1000.0;
+                otherSeen |= dir.Players.Count >= 2;
+                if (role == "a" && up > 150) break;
+                if (role == "walk" && up > 30) break;
+                if (role == "host" && otherSeen && dir.Players.Count < 2 && up > 30) break;
                 await Wait(0.25);
             }
             if (InGame) FinalReport(dir);
@@ -1448,7 +1454,17 @@ public partial class Main : Node
         ("mods", TourMods), ("daynight", TourDayNight), ("levels", TourLevels), ("machines", TourMachines),
         ("power", TourPower), ("foundation", TourFoundation), ("jump", TourJump), ("uiscale", TourUiScale),
         ("path", TourPath), ("workers", TourWorkers), ("village", TourVillage), ("ux", TourUx), ("tech", TourTech),
-        ("jobs", TourJobs), ("food", TourFood), ("manygnomes", TourManyGnomes),
+        ("jobs", TourJobs), ("food", TourFood), ("forestry", TourForestry), ("fieldcare", TourFieldCare), ("manygnomes", TourManyGnomes),
+        ("map", TourMap), // 0.13 (TourMap.cs)
+        ("construction", TourConstruction), // 0.13 (TourConstruction.cs)
+        ("tools", TourTools), // 0.13 tool durability, worker inventory (TourTools.cs)
+        ("mine", TourMine), // 0.13 (TourMine.cs)
+        ("towncentre", TourTownCentre), // 0.13 (TourTownCentre.cs)
+        ("cursor", TourCursor), // 0.13 game cursors (TourCursor.cs)
+        ("orders", TourOrders), // 0.13 far placement, ordered workers, target lines, hero work (TourOrders.cs)
+        ("terrain", TourTerrain), // 0.13: terraced mountains, flat lowland
+        ("buildhint", TourBuildHint), // 0.13: placement hint at the mouse, "Mehr ▾" resource list (TourBuildHint.cs)
+        ("menus", TourMenus), // 0.13: world list and server list in the main menu (TourMenus.cs)
     };
 
     HashSet<string> _tourOnly;
@@ -1615,8 +1631,7 @@ public partial class Main : Node
             await Shot(dir, "22c_updates");
             _update.HandleCancel();
             await Wait(0.2);
-            _menu.Visible = false;
-            _loadWorld.Open(SaveSystem.ListWorlds());
+            _menu.ShowSinglePlayer(); // 0.13: the world list of the Einzelspieler page
             await Wait(0.3);
             await Shot(dir, "23_welt_laden");
 

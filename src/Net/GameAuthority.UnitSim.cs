@@ -608,7 +608,7 @@ public sealed partial class GameAuthority
         int active = 0, x0 = int.MaxValue, z0 = int.MaxValue, x1 = int.MinValue, z1 = int.MinValue;
         for (int i = 0; i < list.Length; i++)
         {
-            if (list[i].Coarse) continue;
+            if (list[i].Coarse || list[i].Unit.Activity == UnitActivity.Inside) continue; // 0.13: inside a mine
             active++;
             int cx = (int)Math.Floor(list[i].Unit.X), cz = (int)Math.Floor(list[i].Unit.Z);
             x0 = Math.Min(x0, cx);
@@ -629,7 +629,7 @@ public sealed partial class GameAuthority
         else _sepHead.Clear();
         for (int i = 0; i < list.Length; i++)
         {
-            if (list[i].Coarse) continue;
+            if (list[i].Coarse || list[i].Unit.Activity == UnitActivity.Inside) continue; // 0.13: inside a mine
             int cx = (int)Math.Floor(list[i].Unit.X), cz = (int)Math.Floor(list[i].Unit.Z);
             if (flat)
             {
@@ -646,7 +646,7 @@ public sealed partial class GameAuthority
         double min = UnitRules.Radius * 2 + 0.1, push = 1.2 * dt;
         for (int i = 0; i < list.Length; i++)
         {
-            if (list[i].Coarse) continue;
+            if (list[i].Coarse || list[i].Unit.Activity == UnitActivity.Inside) continue; // 0.13: inside a mine
             Unit a = list[i].Unit;
             int kx = (int)Math.Floor(a.X), kz = (int)Math.Floor(a.Z);
             for (int gz = kz - 1; gz <= kz + 1; gz++)

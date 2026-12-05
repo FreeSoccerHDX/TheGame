@@ -24,12 +24,48 @@ public static class JobRules
     public const int CategoryCount = 5;
     /// <summary>Keys of the categories (JobPriorityCommand, VillageTeamData.Jobs), in enum order.</summary>
     public static readonly string[] Keys = { "wood", "stone", "food", "build", "transport" };
-    public const int MaxPriority = 3;
+    // 0.13: five levels besides "Aus" (0.12 had Aus/Niedrig/Normal/Hoch = 0..3, see MigrateFrom012).
+    public const int Off = 0, VeryLow = 1, Low = 2, Normal = 3, High = 4, VeryHigh = 5;
+    public const int MaxPriority = VeryHigh;
+    /// <summary>Scale of the saved priorities (VillageTeamData.JobScale): 0 = 0.12 (0..3), 1 = 0.13 (0..5).</summary>
+    public const int PriorityScale = 1;
 
-    /// <summary>Priorities of a new game ("Normal" for most, "Hoch" for building).</summary>
+    /// <summary>Priorities of a new game ("Normal" for most, "Niedrig" for stone, "Hoch" for building).</summary>
     public static readonly IReadOnlyDictionary<string, int> DefaultPriorities = new Dictionary<string, int>
     {
-        ["wood"] = 2, ["stone"] = 1, ["food"] = 2, ["build"] = 3, ["transport"] = 2,
+        ["wood"] = Normal, ["stone"] = Low, ["food"] = Normal, ["build"] = High, ["transport"] = Normal,
+    };
+
+    /// <summary>0.13: a 0.12 priority (0 Aus, 1 Niedrig, 2 Normal, 3 Hoch) on the five-level scale (same names).</summary>
+    public static int MigrateFrom012(int old) => old switch
+    {
+        <= 0 => Off,
+        1 => Low,
+        2 => Normal,
+        _ => High,
+    };
+
+    /// <summary>0.13: a whole 0.12 priority table on the new scale (null stays null).</summary>
+    public static Dictionary<string, int> MigrateFrom012(IReadOnlyDictionary<string, int> old)
+    {
+        if (old == null) return null;
+        var now = new Dictionary<string, int>();
+        foreach (var (key, p) in old) now[key] = MigrateFrom012(p);
+        return now;
+    }
+
+    /// <summary>
+    /// 0.13: weight of a priority in <see cref="Score"/>: Sehr niedrig 0.5, Niedrig 1, Normal 2, Hoch 3, Sehr hoch 5
+    /// (Niedrig/Normal/Hoch weigh like in 0.12, so migrated worlds behave the same). Strictly rising.
+    /// </summary>
+    public static double Weight(int priority) => priority switch
+    {
+        <= 0 => 0,
+        VeryLow => 0.5,
+        Low => 1,
+        Normal => 2,
+        High => 3,
+        _ => 5,
     };
 
     /// <summary>All off (automated tests and older worlds in the test modes): idle workers stay idle.</summary>
@@ -96,24 +132,37 @@ public static class JobRules
     public static string PriorityText(int p) => p switch
     {
         <= 0 => "Aus",
-        1 => "Niedrig",
-        2 => "Normal",
-        _ => "Hoch",
+        VeryLow => "Sehr niedrig",
+        Low => "Niedrig",
+        Normal => "Normal",
+        High => "Hoch",
+        _ => "Sehr hoch",
     };
+
+    /// <summary>
+    /// 0.13: a well is staffed with at least this priority ("Niedrig") even when "Nahrung" is off: the water
+    /// stock is what the hero drinks, and nobody expects a well to stand empty. Only when every category is
+    /// off (the player stopped all work, also the test modes) the well stays empty too.
+    /// </summary>
+    public const int WellMinPriority = Low;
+
+    /// <summary>The priority a workplace job of <paramref name="buildingDef"/> really gets (the category's, raised for wells, see <see cref="WellMinPriority"/>).</summary>
+    public static int WorkPriority(string buildingDef, int categoryPriority, bool anyOn) =>
+        buildingDef == VillageRules.Well && anyOn ? Math.Max(categoryPriority, WellMinPriority) : categoryPriority;
 
     /// <summary>Priority of a category in a priority table (missing = 0).</summary>
     public static int Priority(IReadOnlyDictionary<string, int> table, JobCategory c) =>
         table != null && table.TryGetValue(KeyOf(c), out int p) ? Math.Clamp(p, 0, MaxPriority) : 0;
 
     /// <summary>
-    /// How attractive an open job is for a worker: priority, urgency (0..1) and distance, divided by the
+    /// How attractive an open job is for a worker: priority (<see cref="Weight"/>), urgency (0..1) and distance, divided by the
     /// workers already in the category (so the workers spread over the categories by their priorities).
     /// 0 = not at all (priority off).
     /// </summary>
     public static double Score(int priority, double urgency, double distance, int workersInCategory)
     {
         if (priority <= 0) return 0;
-        return priority * (1 + Math.Clamp(urgency, 0, 1)) / (1 + 0.35 * Math.Max(0, workersInCategory)) / (1 + Math.Max(0, distance) / 30);
+        return Weight(priority) * (1 + Math.Clamp(urgency, 0, 1)) / (1 + 0.35 * Math.Max(0, workersInCategory)) / (1 + Math.Max(0, distance) / 30);
     }
 
     /// <summary>Rest time of a worker (randomised per worker and rest: unit id and the time it lay down).</summary>
@@ -185,15 +234,15 @@ public static class StorageRules
         if (buildings == null) return int.MaxValue;
         bool any = false;
         long cap = 0;
-        bool food = key == VillageRules.Food;
+        bool food = key == VillageRules.Food, water = key == VillageRules.Water; // 0.13: water stock
         foreach (var b in buildings)
         {
             if (VillageRules.TeamOf(b) != team) continue;
             var def = BuildingDatabase.Get(b.Def);
-            if (def == null || (def.StorageCap <= 0 && def.FoodStorageCap <= 0)) continue;
+            if (def == null || (def.StorageCap <= 0 && def.FoodStorageCap <= 0 && def.WaterStorageCap <= 0)) continue;
             any = true;
             if (b.Construction != null) continue;
-            cap += Math.Max(0, food ? def.FoodStorageCap : def.StorageCap);
+            cap += Math.Max(0, food ? def.FoodStorageCap : water ? def.WaterStorageCap : def.StorageCap);
         }
         return any ? (int)Math.Min(cap, int.MaxValue - 1) : int.MaxValue;
     }

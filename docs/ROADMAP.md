@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 30 / 50 Stufen erledigt** (Version 0.12.0) · als Nächstes: **Gegner, Kampf und Verteidigung (Stufen 33, 34 – Version 0.13)**
+**Stand: 30 / 50 Stufen erledigt** (Version 0.13.0) · als Nächstes: **Gegner, Kampf und Verteidigung (Stufen 33, 34 – Version 0.14)**
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 
@@ -188,7 +188,14 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
      ein Baum (über die Weltänderungen gespeichert und synchron). Erträge landen im Lager des Gebäudes,
      Träger der Auftragsbörse bringen sie ins Dorflager (dort wird Essbares zu Nahrung). Gearbeitet wird nur
      mit angestellten Arbeitern (`workerSlots`). Kiefernsamen fallen nicht mehr.
-   - **Danach:** Tierhaltung (32), Gegner und Kampf (33), Verteidigung (34),
+   - **0.13 – Bauablauf und Dorfarbeit** (Ausbau der Stufen 20–22, 31, 32, 37, Gelände zu Stufe 3): Bau startet beim Platzieren,
+     Held baut mit Animation, Baubalken über Baustellen, untätige Arbeiter helfen sofort, ferne Plätze: Held läuft hin;
+     Baumenü nach Zeitaltern; Bretter als Baukosten; keine Gegenstände in Arbeitsgebäude; Werkzeug-Haltbarkeit mit
+     Werkzeugfächern der Arbeiter; Mine mit verborgenen Arbeitern; Brunnen und Wasservorrat (Trinken am Dorfzentrum);
+     Forschung nur im Dorfzentrum; Entnehmen aus dem Lager; Förster mit Setzlingen aus dem Lager, verschiebbare
+     Arbeitsbereiche, Pflanzen durch den Helden, Stümpfe verschwinden; Feldpflege; Held arbeitet in Betrieben mit;
+     Ziel-Linien markierter Gnome; Karte (M), freie Kamera (Z); Terrassen-Gebirge; eigene Mauszeiger. Protokoll 9.
+   - **Danach:** Gegner und Kampf (33), Verteidigung (34), Tierhaltung (32),
      Höhlen/Dungeons mit Bossen und Runen (40–41, 35–36).
    - **Später:** Netze über Chunk-Grenzen, Hintergrundsimulation (27–28); Rohre, Pumpen, Tanks (26)
      höchstens als Gebäude ohne von Hand verlegte Leitungen.
@@ -207,6 +214,8 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 | 0.9.0 | Kellerzugang mit Kellerraum auf Ebene −1, Ofen und Säge als Maschinen, Strom mit Wasserrad, Holzgenerator, Strommasten und Lampe, Förderbänder, Greifer und Sortierer | 23, 24, 25 |
 | 0.10.0 | Überarbeitung nach Spieltest: Werkbank und Lagerfeuer mit eigenem Fertigungsfenster (Zutaten und Ergebnisse liegen in der Station), Mengenwahl ±1/5/10, ½, Max, Baumenü mit Reitern, Fundamente unter Gebäuden am Hang, Springen und Überlaufen niedriger Gebäude, UI-Skalierung mit der Fenstergröße; Keller und Bild↑/↓-Ebenenansicht entfernt | – |
 | 0.11.0 | Wegfindung für Klicks; Dorfzentrum mit gemeinsamem Dorflager, Rohstoffleiste, Arbeiter-Ausbildung, Lager und Haus; Gebäude als Baustellen; Arbeiter-Gnome mit Rahmenauswahl und Befehlen (fällen, abbauen, tragen, bauen); Hunger/Durst als Welteinstellung | 30 (31 teilweise) |
+| 0.12.0 | Auftragsbörse, Lagerplatz je Rohstoff, Nahrungskette (Feld, Mühle, Fischer, Jäger, Sammler, Förster), Forschung und Zeitalter, 10.000 Gnome mit grober Fernsimulation, Förderbänder entfernt | 31, 32, 37 |
+| 0.13.0 | Bauablauf mit Hammer, Baubalken und Hilfe untätiger Arbeiter, Platzieren aus der Ferne, Werkzeug-Haltbarkeit, Mine, Brunnen und Wasservorrat, Förster mit Setzlingen und Arbeitsbereichen, Feldpflege, Held arbeitet mit, Ziel-Linien, Karte, freie Kamera, Terrassen-Gebirge, eigene Mauszeiger | Ausbau 20–22, 31, 32, 37 |
 | 0.8.0 | Eventbus mit Weltstatistik, Wegweiser als erstes Objekt, Daten-Mods aus `mods/` (Beispiel-Mod, Prüfung im Mehrspieler), Ebenen −1/0/+1 mit Holzplattform und Holztreppe und Ausblenden oberer Ebenen, Tag-Nacht-Zyklus mit Uhr, Wetter (Klar, Bewölkt, Nebel, Regen, Gewitter) | 5, 11, 29 |
 | 0.7.0 | Bauen (Taste B) mit Vorschau, Drehen und Abreißen, Kiste mit Lager-Oberfläche, Werkbank und Lagerfeuer als Stationen mit eigenen Rezepten, Bratapfel und geröstete Kiefernsamen, Lagerfeuer-Licht | 20, 21, 22 |
 | 0.6.0 | Herstellen von Hand (Taste C, Warteschlange, Stein- und Feuersteinwerkzeuge, Bretter), Hunger, Durst und Leben mit Anzeige, Essen (Rechtsklick) und Trinken (Linksklick auf Wasser), Nahrung von Bäumen, Debug-Fenster (F2), Neigen ohne Standardtaste | 18, 19 |

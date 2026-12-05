@@ -10,8 +10,9 @@ namespace ModularSandbox.UI;
 /// <summary>
 /// Village resource bar at the top centre of the HUD (0.11): icon and amount of the most important
 /// stockpile resources (VillageRules.BarKeys: Holz, Stein, Nahrung, Bretter) and the population
-/// "Arbeiter x / y". "Alle ▾" opens a list with every resource of the stockpile below the bar (the
-/// tooltip of the bar lists them too). Shows the session's VillageStore (the authority's on a host,
+/// "Arbeiter x / y". "Mehr ▾" directly right of the bar resources (0.13) unfolds a panel attached below
+/// them with only the stockpile entries the bar does not show (Setzlinge, Werkzeuge, Brot, …); each bar
+/// entry names itself in its tooltip. Shows the session's VillageStore (the authority's on a host,
 /// the mirror's on a client); hidden while not bound.
 /// </summary>
 public partial class ResourceBar : Control
@@ -39,6 +40,15 @@ public partial class ResourceBar : Control
     public Rect2 PanelRect => Visible ? _panel.GetGlobalRect() : new Rect2();
     /// <summary>The expanded list is open.</summary>
     public bool Expanded => _listPanel.Visible;
+    /// <summary>Screen rectangle of the expanded list (empty while closed; tests, the HUD's hover check).</summary>
+    public Rect2 ListRect => Visible && Expanded ? _listPanel.GetGlobalRect() : new Rect2();
+    /// <summary>Screen rectangle of the "Mehr ▾" toggle (tests).</summary>
+    public Rect2 MoreRect => Visible ? _more.GetGlobalRect() : new Rect2();
+    /// <summary>Label of the toggle ("Mehr ▾" / "Weniger ▴"; tests).</summary>
+    public string MoreText => _more.Text;
+    /// <summary>Stockpile keys the expanded list shows (only those not in the bar; tests).</summary>
+    public IReadOnlyList<string> ExtraKeys => _extraKeys;
+    readonly List<string> _extraKeys = new();
     /// <summary>Plain text of the bar, e.g. "Holz 0 · Stein 0 · Nahrung 100 · Bretter 0 · Arbeiter 0 / 5" (tests).</summary>
     public string Text { get; private set; } = "";
     /// <summary>Name of the shown age ("Siedlung"; 0.12), "" while none is set.</summary>
@@ -59,7 +69,20 @@ public partial class ResourceBar : Control
         _row = UiTheme.HBox(14);
         _row.MouseFilter = MouseFilterEnum.Ignore;
         _panel.AddChild(_row);
-        foreach (var key in VillageRules.BarKeys) _counts[key] = AddEntry(_row, key, 22, 16);
+        foreach (var key in VillageRules.BarKeys) _counts[key] = AddEntry(_row, key, 22, 16, tooltip: true);
+
+        // 0.13: the toggle sits right of the bar resources (it only unfolds further stockpile entries).
+        _more = CraftingStyle.SmallButton(MoreLabel, 0, 26, 13);
+        _more.Name = "More";
+        _more.TooltipText = "Weitere Vorräte im Dorflager";
+        _more.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _more.CustomMinimumSize = new Vector2(78, _more.CustomMinimumSize.Y); // same width for both labels: the bar does not jump
+        _more.Pressed += () =>
+        {
+            SetExpanded(!Expanded);
+            AudioManager.Play(Sfx.UiClick);
+        };
+        _row.AddChild(_more);
 
         _row.AddChild(Separator());
         var popBox = CraftingStyle.Quiet(UiTheme.HBox(5));
@@ -74,25 +97,13 @@ public partial class ResourceBar : Control
         _age.Name = "Age";
         _row.AddChild(_age);
 
-        _more = CraftingStyle.SmallButton("Alle ▾", 0, 26, 13);
-        _more.Name = "More";
-        _more.TooltipText = "Alle Rohstoffe im Dorflager";
-        _more.Pressed += () =>
-        {
-            SetExpanded(!Expanded);
-            AudioManager.Play(Sfx.UiClick);
-        };
-        _row.AddChild(_more);
-
         _listPanel = new PanelContainer { Name = "List", MouseFilter = MouseFilterEnum.Stop, Visible = false };
         _listPanel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 8, new Color(1, 1, 1, 0.08f), 1, 14, 10), 10, 0.35f));
-        _listPanel.SetAnchorsPreset(LayoutPreset.CenterTop);
-        _listPanel.GrowHorizontal = GrowDirection.Both;
-        AddChild(_listPanel);
+        AddChild(_listPanel); // placed below the bar's left edge in _Process
         var col = CraftingStyle.Quiet(UiTheme.VBox(6));
         _listPanel.AddChild(col);
-        col.AddChild(CraftingStyle.Text("Dorflager", 15, UiTheme.AccentHover, bold: true));
-        _list = new GridContainer { Columns = 2, MouseFilter = MouseFilterEnum.Ignore };
+        col.AddChild(CraftingStyle.Text("Weitere Vorräte", 15, UiTheme.AccentHover, bold: true));
+        _list = new GridContainer { Columns = 3, MouseFilter = MouseFilterEnum.Ignore };
         _list.AddThemeConstantOverride("h_separation", 22);
         _list.AddThemeConstantOverride("v_separation", 4);
         col.AddChild(_list);
@@ -106,10 +117,15 @@ public partial class ResourceBar : Control
     }
 
     /// <summary>Icon and count of one stockpile key; returns the count label.</summary>
-    static Label AddEntry(Container parent, string key, float icon, int font, bool withName = false)
+    static Label AddEntry(Container parent, string key, float icon, int font, bool withName = false, bool tooltip = false)
     {
         var box = CraftingStyle.Quiet(UiTheme.HBox(5));
         box.Name = "Entry_" + key;
+        if (tooltip)
+        {
+            box.TooltipText = VillageRules.NameOf(key); // 0.13: the bar shows no names, its tooltip does
+            box.MouseFilter = MouseFilterEnum.Pass;
+        }
         var tex = new TextureRect
         {
             Texture = GameData.Icon(VillageRules.IconItemOf(key)),
@@ -165,9 +181,11 @@ public partial class ResourceBar : Control
     public void SetExpanded(bool on)
     {
         _listPanel.Visible = on;
-        _more.Text = on ? "Alle ▴" : "Alle ▾";
+        _more.Text = on ? LessLabel : MoreLabel;
         _dirty = true;
     }
+
+    const string MoreLabel = "Mehr ▾", LessLabel = "Weniger ▴";
 
     public override void _Process(double delta)
     {
@@ -179,7 +197,9 @@ public partial class ResourceBar : Control
             _dirty = true;
         }
         if (_dirty) Refresh();
-        _listPanel.OffsetTop = _panel.GetRect().End.Y + 6;
+        // 0.13: attached below the bar, left-aligned with its resources.
+        var bar = _panel.GetRect();
+        _listPanel.Position = new Vector2(bar.Position.X, bar.End.Y + 4);
     }
 
     void Refresh()
@@ -202,21 +222,25 @@ public partial class ResourceBar : Control
         _pop.AddThemeColorOverride("font_color", cap > 0 && workers >= cap ? UiTheme.Warning : UiTheme.Text);
         Text = string.Join(" · ", parts) + $" · Arbeiter {workers} / {cap}";
 
-        var all = items.Where(kv => kv.Value > 0).OrderBy(kv => Array.IndexOf(VillageRules.BarKeys, kv.Key) is int i && i >= 0 ? i : 99)
-            .ThenBy(kv => VillageRules.NameOf(kv.Key)).ToList();
-        _panel.TooltipText = all.Count == 0 ? "Das Dorflager ist leer"
-            : "Dorflager:\n" + string.Join("\n", all.Select(kv => $"{VillageRules.NameOf(kv.Key)}: {StorageRules.Text(kv.Value, CapacityOf?.Invoke(kv.Key) ?? int.MaxValue)}"));
+        // 0.13: only what the bar does not show already (no tooltip repeating the bar).
+        var all = items.Where(kv => kv.Value > 0 && Array.IndexOf(VillageRules.BarKeys, kv.Key) < 0)
+            .OrderBy(kv => VillageRules.NameOf(kv.Key)).ToList();
+        _extraKeys.Clear();
+        _extraKeys.AddRange(all.Select(kv => kv.Key));
+        _more.TooltipText = all.Count == 0 ? "Keine weiteren Vorräte im Dorflager" : $"Weitere Vorräte im Dorflager ({all.Count})";
         if (!Expanded) return;
         foreach (var c in _list.GetChildren())
         {
             _list.RemoveChild(c);
             c.QueueFree();
         }
-        if (all.Count == 0) _list.AddChild(CraftingStyle.Text("Das Dorflager ist leer.", 14, UiTheme.TextDim));
+        if (all.Count == 0) _list.AddChild(CraftingStyle.Text("Sonst nichts im Lager.", 14, UiTheme.TextDim));
         foreach (var (key, n) in all)
         {
             var label = AddEntry(_list, key, 20, 15, withName: true);
             label.Text = StorageRules.Text(n, CapacityOf?.Invoke(key) ?? int.MaxValue);
         }
+        _list.Columns = Math.Clamp(all.Count, 1, 3);
+        _listPanel.Size = Vector2.Zero; // shrink to the new content
     }
 }

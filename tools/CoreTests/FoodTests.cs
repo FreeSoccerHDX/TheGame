@@ -22,7 +22,7 @@ public static class FoodTests
         add("food: fisher's hut needs water; the fisher brings fish until the waters are empty, then they come back", FisherYieldAndDepletion);
         add("food: hunter brings Jagdfleisch from the surroundings until the game is depleted", HunterYieldAndDepletion);
         add("food: gatherer picks apples from broadleaf trees without felling them; a picked tree rests", GathererApples);
-        add("food: forester plants saplings on felled spots within 12 m; they grow into trees (NodeChangedEvent, saved in WorldChanges)", ForesterPlantsAndGrows);
+        add("food: forester plants saplings from his storage on free ground in his area; they grow into trees (NodeChangedEvent, WorldChanges)", ForesterPlantsAndGrows);
         add("food: the job board staffs the workplaces; carriers bring the field's grain into the mill and the produce to the stockpile", JobBoardChain);
         add("food: far from every player (coarse simulation) the chain field -> mill -> stockpile still produces", JobBoardChainFar); // 0.12 many units
         add("food: field, mill and forester state survive a save/load round trip and the network clone", SaveLoad);
@@ -274,34 +274,38 @@ public static class FoodTests
 
     static void ForesterPlantsAndGrows()
     {
+        // 0.13: the forester plants saplings from his storage on free ground anywhere in his work area.
         var w = Setup();
-        var near = AddTree(w, 2, 2, 8, 8);
-        var far = AddTree(w, 10, 10, 40, 40);
-        var standing = AddTree(w, 1, 3, 4, 12);
-        var blocked = AddTree(w, 3, 1, 12, 3);
-        foreach (var id in new[] { near, far, blocked }) w.Changes.Harvest(id, 5, 0f, 5); // felled
-        Assert.True(w.Changes.IsDepleted(near) && w.Changes.IsDepleted(far), "felled");
-        w.A.Buildings.Add(new Building { Def = "building.chest", X = 12, Z = 3 }); // stands on the stump
+        var standing = AddTree(w, 1, 3, 4.5, 12.5);
+        var felled = AddTree(w, 2, 2, 8.5, 8.5);
+        w.Changes.Harvest(felled, 5, 0f, 5); // a fresh stump: not free yet
+        w.A.Buildings.Add(new Building { Def = "building.chest", X = 12, Z = 3 });
         var (forester, fu) = Employ(w, FoodRules.Forester, 0, 0);
         var planted = new List<ResourceId>();
         w.A.SaplingPlanted += (b, id) => planted.Add(id);
-        Run(w, 40, () => planted.Count > 0);
-        Assert.True(planted.SequenceEqual(new[] { near }), "planted the free felled spot within range: " + string.Join(",", planted));
         Run(w, 30);
-        Assert.Equal(1, forester.Food.Saplings.Count, "no sapling far away, on the blocked spot or at a standing tree");
-        Assert.True(w.Changes.IsDepleted(near), "still a sapling");
+        Assert.Equal(0, planted.Count, "no saplings in the storage: nothing is planted (none are invented)");
+        w.A.InsertInto(forester, ForestryRules.SaplingBroadleaf, 2);
+        w.A.InsertInto(forester, ForestryRules.SaplingConifer, 1);
+        Run(w, 120, () => planted.Count >= 3);
+        Assert.Equal(3, planted.Count, "three saplings planted: " + string.Join(",", planted));
+        Assert.Equal(0, Stored(forester, ForestryRules.SaplingBroadleaf) + Stored(forester, ForestryRules.SaplingConifer), "the saplings were taken from the storage");
+        var (cx, cz) = ForestryRules.AreaCentre(forester);
+        var plants = planted.Select(id => (Id: id, P: w.Changes.TryGet(id, out var st) ? st.Plant : null)).ToList();
+        Assert.True(plants.All(p => p.P != null && !p.P.Grown), "saplings stored in WorldChanges");
+        Assert.True(planted.Distinct().Count() == 3 && !planted.Contains(standing) && !planted.Contains(felled), "new spots, not on a standing tree or a fresh stump");
+        Assert.True(plants.All(p => Math.Sqrt((p.P.X - cx) * (p.P.X - cx) + (p.P.Z - cz) * (p.P.Z - cz)) <= FoodRules.ForestRange), "inside the work area");
+        Assert.True(plants.All(p => plants.All(q => q.Id == p.Id || Math.Sqrt((p.P.X - q.P.X) * (p.P.X - q.P.X) + (p.P.Z - q.P.Z) * (p.P.Z - q.P.Z)) >= ForestryRules.TreeSpacing)), "saplings keep their spacing");
+        Assert.True(plants.All(p => w.A.Buildings.All.All(o => o.GetFootprint().DistanceTo(p.P.X, p.P.Z) >= ForestryRules.BuildingSpacing)), "not on buildings");
+        Assert.Equal(1, plants.Count(p => p.P.Conifer), "one conifer from the conifer sapling");
+        Assert.True(w.Sink.Events.OfType<NodeChangedEvent>().Count(e => planted.Contains(e.Node) && e.State?.Plant != null) >= 3, "clients are told");
+        Assert.True(w.A.FoodStatus(forester).StartsWith("3 Setzlinge wachsen"), "status: " + w.A.FoodStatus(forester));
         var grown = new List<ResourceId>();
         w.A.TreeGrown += (b, id) => grown.Add(id);
-        int stage0 = forester.Food.Saplings[0].Stage;
-        Run(w, FoodRules.SaplingGrowSeconds * 0.6);
-        Assert.True(forester.Food.Saplings.Count == 1 && forester.Food.Saplings[0].Stage > stage0, "the sapling grows in stages");
         NoWorkers(w, fu); // growing needs no worker
-        Run(w, FoodRules.SaplingGrowSeconds * 0.5, () => grown.Count > 0);
-        Assert.True(grown.SequenceEqual(new[] { near }), "grown into a tree");
-        Assert.False(w.Changes.IsDepleted(near), "the node stands again");
-        Assert.False(w.Changes.TryGet(near, out _), "untouched again in WorldChanges (saved as such)");
-        Assert.True(w.Sink.Events.OfType<NodeChangedEvent>().Any(e => e.Node == near && e.State == null), "clients are told");
-        Assert.Equal(0, forester.Food.Saplings.Count, "sapling gone");
+        Run(w, FoodRules.SaplingGrowSeconds + 5, () => grown.Count >= 3);
+        Assert.Equal(3, grown.Count, "grown into trees");
+        Assert.True(planted.All(id => w.Changes.TryGet(id, out var st) && st.Plant.Grown && st.Status == NodeStatus.Active && st.Units >= 1), "standing planted trees");
         Assert.True(w.Changes.HasUnsavedChanges, "region marked for saving");
     }
 

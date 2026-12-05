@@ -18,6 +18,12 @@ namespace ModularSandbox.UI;
 /// queue with the progress of the unit in training and "Abbrechen". Shows session.Village and the
 /// building's Training state from session.Buildings, so everybody sees the same. Created lazily by
 /// <see cref="OpenFor"/> as child "Village" of the HUD.
+/// 0.13: a click on a stockpile entry selects it for "Entnehmen" (VillageWithdrawCommand, amount with the
+/// AmountSelector, only real items, as much as fits the inventory); the town centre offers "Trinken" (from the
+/// village water stock, TownDrinkCommand: water rises over a few seconds, the bar shows it; stops when the window closes or the
+/// hero walks away; hidden while hunger and thirst are off) and the "Forschung" button is the only way into
+/// the research window. 0.13: the job priorities sit behind the button "Arbeitsverteilung" (JobsPopup.cs, five
+/// levels besides "Aus"); a short summary line stays visible.
 /// </summary>
 public partial class VillageWindow : Control
 {
@@ -33,12 +39,31 @@ public partial class VillageWindow : Control
     readonly AmountSelector _amount;
     readonly Button _train, _cancel;
     readonly Button _research;
+    // 0.13: taking items out of the stockpile and drinking at the town centre.
+    readonly Dictionary<string, Button> _stockRows = new();
+    readonly Label _takeTitle, _takeInfo;
+    readonly AmountSelector _takeAmount;
+    readonly Button _take;
+    string _takeKey;
+    int _takeCount = 1;
+    readonly VBoxContainer _drinkColumn;
+    readonly Label _drinkText;
+    readonly ProgressBar _drinkBar;
+    readonly Button _drink;
+    IGameActions _actions;
+    PlayerVitals _vitals;
+    bool _thirsty;
+    bool _drinking;
+    long _drinkBuilding;
+    float _drinkWater, _drinkRate;
+    double _drinkSince;
     readonly ProgressBar _progress;
     // 0.12 job board: storage capacity line and the priorities per job category (town centre).
     readonly Label _capText;
     readonly VBoxContainer _jobsColumn;
-    readonly Button[] _jobButtons = new Button[JobRules.CategoryCount];
-    readonly Label[] _jobCounts = new Label[JobRules.CategoryCount];
+    readonly Button _jobsButton; // 0.13: opens the JobsPopup
+    readonly Label _jobsSummary;
+    readonly JobsPopup _jobsPopup;
     double _jobsTimer;
 
     WorldSession _session;
@@ -58,15 +83,34 @@ public partial class VillageWindow : Control
 
     public long BuildingId { get; private set; }
     public bool IsOpen => Visible;
-    public Rect2 PanelRect => IsOpen ? _panel.GetGlobalRect() : new Rect2();
+    public Rect2 PanelRect => !IsOpen ? new Rect2() : _jobsPopup.IsOpen ? _panel.GetGlobalRect().Merge(_jobsPopup.GetGlobalRect()) : _panel.GetGlobalRect(); // 0.13: with the JobsPopup
     /// <summary>Screen rectangles of the buttons (tests).</summary>
     public Rect2 DepositRect => _deposit.GetGlobalRect();
     public Rect2 TrainRect => _train.GetGlobalRect();
     public Rect2 CancelRect => _cancel.GetGlobalRect();
     public Rect2 ResearchRect => _research.GetGlobalRect();
+    /// <summary>0.13: screen rectangles of a stockpile entry, "Entnehmen" and "Trinken" (tests).</summary>
+    public Rect2 StockRowRect(string key) => _stockRows.TryGetValue(key ?? "", out var r) ? r.GetGlobalRect() : new Rect2();
+    public Rect2 TakeRect => _take.GetGlobalRect();
+    /// <summary>0.13: a button of the "Entnehmen" amount selector by its text ("+5", "Max", …), tests.</summary>
+    public Rect2 TakeAmountButtonRect(string name) => _takeAmount.GetNodeOrNull<Button>(name)?.GetGlobalRect() ?? new Rect2();
+    public Rect2 DrinkRect => _drink.GetGlobalRect();
+    /// <summary>0.13: the stockpile key selected for "Entnehmen" (null = none) and the chosen amount.</summary>
+    public string TakeKey => _takeKey;
+    public int TakeCount => _takeCount;
+    public bool TakeEnabled => !_take.Disabled;
+    /// <summary>0.13: the drinking section is shown (town centre, hunger and thirst on) / the hero drinks here now.</summary>
+    public bool DrinkShown => _drinkColumn.Visible && IsOpen;
+    public bool Drinking => _drinking;
+    /// <summary>0.13: water shown by the drinking bar, 0..1 (-1 hidden).</summary>
+    internal double DrinkBarValue => _drinkColumn.Visible ? _drinkBar.Value : -1;
     public bool CanTrain => _trainColumn.Visible && !_train.Disabled;
     /// <summary>0.12: screen rectangle of the priority button of a job category (tests).</summary>
-    public Rect2 JobButtonRect(JobCategory c) => _jobButtons[(int)c].GetGlobalRect();
+    public Rect2 JobButtonRect(JobCategory c) => _jobsPopup.OptionRect(c, Math.Min(JobRules.Priority(_village?.JobsOf(Team), c) + 1, JobRules.MaxPriority)); // 0.13: the next higher choice in the JobsPopup
+    /// <summary>0.13: the button "Arbeitsverteilung" (opens the JobsPopup).</summary>
+    public Rect2 JobsButtonRect => _jobsButton.GetGlobalRect();
+    /// <summary>0.13: the job distribution window of the town centre.</summary>
+    public JobsPopup Jobs => _jobsPopup;
     /// <summary>0.12: text of the job section, e.g. "Holz Normal 2 | Stein Niedrig 0 | …" (tests).</summary>
     public string JobsText { get; private set; } = "";
     /// <summary>0.12: the capacity line of the stockpile (tests).</summary>
@@ -112,18 +156,20 @@ public partial class VillageWindow : Control
         _status.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _status.ClipText = true;
         header.AddChild(_status);
-        _research = CraftingStyle.SmallButton("Forschung", 0, 30, 14); // 0.12: opens the research window (ResearchWindow.cs)
+        // 0.12: opens the research window (ResearchWindow.cs); 0.13: the only way in (no key any more).
+        _research = AccentButton("Forschung und Zeitalter", 230);
         _research.Name = "Research";
-        _research.TooltipText = "Forschung und Zeitalter (Taste T)";
+        _research.TooltipText = "Forschungen und der Aufstieg ins nächste Zeitalter – bezahlt aus dem Dorflager";
         _research.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        _research.Pressed += () =>
-        {
-            var hud = GetParent<Control>();
-            Close();
-            hud?.GetNodeOrNull<InventoryWindow>("Inventory")?.Close();
-            ResearchWindow.Find(hud)?.Open();
-        };
+        _research.Pressed += ResearchPressed;
         header.AddChild(_research);
+        // 0.13: the job distribution is a window of its own (JobsPopup), only opened when wanted.
+        _jobsButton = AccentButton("Arbeitsverteilung", 190);
+        _jobsButton.Name = "JobsButton";
+        _jobsButton.TooltipText = "Vorrang der Arbeiten für untätige Arbeiter (Holz, Stein, Nahrung, Bauen, Transport)";
+        _jobsButton.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _jobsButton.Pressed += JobsPressed;
+        header.AddChild(_jobsButton);
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
         close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -147,7 +193,7 @@ public partial class VillageWindow : Control
         var stockCol = CraftingStyle.Quiet(UiTheme.VBox(4));
         stockBox.AddChild(stockCol);
         _stock = new GridContainer { Name = "Stock", Columns = 2, MouseFilter = MouseFilterEnum.Ignore };
-        _stock.AddThemeConstantOverride("h_separation", 14);
+        _stock.AddThemeConstantOverride("h_separation", 10);
         _stock.AddThemeConstantOverride("v_separation", 4);
         stockCol.AddChild(_stock);
         _stockEmpty = CraftingStyle.Text("Das Dorflager ist leer.", 14, UiTheme.TextDim);
@@ -157,6 +203,35 @@ public partial class VillageWindow : Control
         _capText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _capText.CustomMinimumSize = new Vector2(ColumnWidth - 24, 0);
         stockCol.AddChild(_capText);
+
+        // 0.13: "Entnehmen" of the selected stockpile entry.
+        var takeBox = new PanelContainer { Name = "Take", MouseFilter = MouseFilterEnum.Pass };
+        takeBox.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
+        left.AddChild(takeBox);
+        var takeCol = CraftingStyle.Quiet(UiTheme.VBox(6));
+        takeBox.AddChild(takeCol);
+        _takeTitle = CraftingStyle.Text("Entnehmen", 14, UiTheme.Text, bold: true);
+        takeCol.AddChild(_takeTitle);
+        _takeAmount = new AmountSelector { Name = "TakeAmount" };
+        _takeAmount.Changed += v =>
+        {
+            _takeCount = v;
+            _dirty = true;
+        };
+        takeCol.AddChild(_takeAmount);
+        var takeRow = CraftingStyle.Quiet(UiTheme.HBox(8));
+        takeCol.AddChild(takeRow);
+        _takeInfo = CraftingStyle.Text("", 12, UiTheme.TextDim);
+        _takeInfo.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _takeInfo.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _takeInfo.CustomMinimumSize = new Vector2(150, 0);
+        takeRow.AddChild(_takeInfo);
+        _take = AccentButton("Entnehmen", 130);
+        _take.Name = "TakeButton";
+        _take.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _take.TooltipText = "Die gewählte Menge aus dem Dorflager ins Inventar nehmen";
+        _take.Pressed += TakePressed;
+        takeRow.AddChild(_take);
         left.AddChild(CraftingStyle.Quiet(new Control { SizeFlagsVertical = SizeFlags.ExpandFill }));
         _depositInfo = CraftingStyle.Text("", 13, UiTheme.TextDim);
         _depositInfo.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -217,42 +292,45 @@ public partial class VillageWindow : Control
         _progress = UiTheme.WorkBar(ColumnWidth, 10);
         _trainColumn.AddChild(_progress);
 
-        // ---- third column: job priorities (town centre, 0.12)
-        _jobsColumn = CraftingStyle.Quiet(UiTheme.VBox(8));
+        // 0.13: drinking for free at the town centre (below the training, same column).
+        _drinkColumn = CraftingStyle.Quiet(UiTheme.VBox(8));
+        _drinkColumn.Name = "Drink";
+        _trainColumn.AddChild(_drinkColumn);
+        _drinkColumn.AddChild(CraftingStyle.Text("Dorfbrunnen", 15, UiTheme.AccentHover, bold: true));
+        var drinkBox = new PanelContainer { MouseFilter = MouseFilterEnum.Pass };
+        drinkBox.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
+        _drinkColumn.AddChild(drinkBox);
+        var dcol = CraftingStyle.Quiet(UiTheme.VBox(8));
+        drinkBox.AddChild(dcol);
+        _drinkText = CraftingStyle.Text("", 13, UiTheme.TextDim);
+        _drinkText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _drinkText.CustomMinimumSize = new Vector2(ColumnWidth - 30, 0);
+        dcol.AddChild(_drinkText);
+        var drow = CraftingStyle.Quiet(UiTheme.HBox(10));
+        dcol.AddChild(drow);
+        _drinkBar = UiTheme.WorkBar(120, 10);
+        _drinkBar.Name = "DrinkBar";
+        _drinkBar.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _drinkBar.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        drow.AddChild(_drinkBar);
+        _drink = AccentButton("Trinken", 130);
+        _drink.Name = "DrinkButton";
+        _drink.TooltipText = "Aus dem Wasservorrat trinken – dauert ein paar Sekunden, Weggehen bricht ab";
+        _drink.Pressed += DrinkPressed;
+        drow.AddChild(_drink);
+
+        // ---- job priorities (town centre, 0.12; 0.13: a window of its own behind the button "Arbeitsverteilung", JobsPopup.cs)
+        _jobsColumn = CraftingStyle.Quiet(UiTheme.VBox(4));
         _jobsColumn.Name = "Jobs";
-        _jobsColumn.CustomMinimumSize = new Vector2(230, 0);
-        body.AddChild(_jobsColumn);
-        _jobsColumn.AddChild(CraftingStyle.Text("Arbeitsverteilung", 15, UiTheme.AccentHover, bold: true));
-        var jobsBox = new PanelContainer { MouseFilter = MouseFilterEnum.Pass };
-        jobsBox.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
-        _jobsColumn.AddChild(jobsBox);
-        var jcol = CraftingStyle.Quiet(UiTheme.VBox(6));
-        jobsBox.AddChild(jcol);
-        for (int i = 0; i < JobRules.CategoryCount; i++)
-        {
-            var cat = (JobCategory)i;
-            var row = CraftingStyle.Quiet(UiTheme.HBox(8));
-            var name = CraftingStyle.Text(JobRules.NameOf(cat), 14, UiTheme.Text);
-            name.CustomMinimumSize = new Vector2(76, 0);
-            row.AddChild(name);
-            var button = CraftingStyle.SmallButton("Normal", 78, 26, 13);
-            button.Name = "Job_" + JobRules.KeyOf(cat);
-            button.FocusMode = FocusModeEnum.None;
-            button.TooltipText = "Klicken: Vorrang ändern (Aus, Niedrig, Normal, Hoch)";
-            button.Pressed += () => CyclePriority(cat);
-            _jobButtons[i] = button;
-            row.AddChild(button);
-            var count = CraftingStyle.Text("0", 13, UiTheme.TextDim);
-            count.TooltipText = "Arbeiter in dieser Tätigkeit";
-            count.MouseFilter = MouseFilterEnum.Pass;
-            _jobCounts[i] = count;
-            row.AddChild(count);
-            jcol.AddChild(row);
-        }
-        var hint = CraftingStyle.Text("Untätige Arbeiter suchen sich selbst Arbeit. Ist das Lager voll, ruhen sie sich aus.", 12, UiTheme.TextDim);
-        hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        hint.CustomMinimumSize = new Vector2(220, 0);
-        _jobsColumn.AddChild(hint);
+        col.AddChild(_jobsColumn);
+        _jobsSummary = CraftingStyle.Text("", 13, UiTheme.TextDim);
+        _jobsSummary.Name = "JobsSummary";
+        _jobsSummary.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _jobsSummary.CustomMinimumSize = new Vector2(ColumnWidth, 0);
+        _jobsColumn.AddChild(_jobsSummary);
+        _jobsPopup = new JobsPopup();
+        _jobsPopup.Chosen += ChoosePriority;
+        AddChild(_jobsPopup);
     }
 
     static Button AccentButton(string text, float width)
@@ -272,12 +350,15 @@ public partial class VillageWindow : Control
     void Bind(WorldSession session)
     {
         if (ReferenceEquals(_session, session) && ReferenceEquals(_store, session?.Buildings) && ReferenceEquals(_village, session?.Village)
-            && ReferenceEquals(_inventory, session?.Inventory)) return;
+            && ReferenceEquals(_inventory, session?.Inventory) && ReferenceEquals(_actions, session?.Actions) && ReferenceEquals(_vitals, session?.Vitals)) return;
         Unsubscribe();
         _session = session;
         _store = session?.Buildings;
         _village = session?.Village;
         _inventory = session?.Inventory;
+        _actions = session?.Actions;
+        _vitals = session?.Vitals;
+        _drinking = false;
         if (IsInsideTree()) Subscribe();
     }
 
@@ -286,6 +367,8 @@ public partial class VillageWindow : Control
         if (_store != null) _store.Changed += OnBuildingChanged;
         if (_village != null) _village.Changed += OnVillageChanged;
         if (_inventory != null) _inventory.Changed += OnInventoryChanged;
+        if (_actions != null) _actions.EventReceived += OnGameEvent;
+        if (_vitals != null) _vitals.Changed += OnVitalsChanged;
     }
 
     void Unsubscribe()
@@ -293,6 +376,8 @@ public partial class VillageWindow : Control
         if (_store != null) _store.Changed -= OnBuildingChanged;
         if (_village != null) _village.Changed -= OnVillageChanged;
         if (_inventory != null) _inventory.Changed -= OnInventoryChanged;
+        if (_actions != null) _actions.EventReceived -= OnGameEvent;
+        if (_vitals != null) _vitals.Changed -= OnVitalsChanged;
     }
 
     public override void _EnterTree() => Subscribe();
@@ -308,6 +393,27 @@ public partial class VillageWindow : Control
     void OnVillageChanged(int team) => _dirty = true;
     void OnInventoryChanged() => _dirty = true;
 
+    /// <summary>Vitals change every tick on a host: refresh only when "Trinken" becomes possible or pointless.</summary>
+    void OnVitalsChanged()
+    {
+        bool room = _vitals != null && VitalsRules.HasRoom(_vitals.Water);
+        if (room == _thirsty) return;
+        _thirsty = room;
+        _dirty = true;
+    }
+
+    /// <summary>0.13: drinking at the town centre started or ended (TownDrinkEvent from the authority).</summary>
+    void OnGameEvent(GameEvent e)
+    {
+        if (e is not TownDrinkEvent d) return;
+        _drinking = d.Active;
+        _drinkBuilding = d.BuildingId;
+        _drinkWater = d.Water;
+        _drinkRate = d.PerSecond;
+        _drinkSince = Time.GetTicksMsec() / 1000.0;
+        _dirty = true;
+    }
+
     public void Open(long buildingId)
     {
         var b = _store?.Get(buildingId);
@@ -318,9 +424,16 @@ public partial class VillageWindow : Control
         _title.Text = def.Name;
         _trainColumn.Visible = VillageRules.Trains(def);
         _research.Visible = VillageRules.Trains(def);
-        _jobsColumn.Visible = VillageRules.Trains(def);
+        _drinkColumn.Visible = VillageRules.CanDrinkAt(def) && _session?.NeedsEnabled != false;
+        _jobsColumn.Visible = _jobsButton.Visible = VillageRules.Trains(def);
+        if (!VillageRules.Trains(def)) _jobsPopup.Close();
         _deposit.Visible = _depositInfo.Visible = VillageRules.IsDropOff(def);
-        if (!same) _count = 1;
+        if (!same)
+        {
+            _count = 1;
+            _takeCount = 1;
+            if (_takeKey != null && !VillageRules.CanWithdraw(_takeKey)) _takeKey = null;
+        }
         HookInventoryWindow();
         Visible = true;
         _dirty = true;
@@ -335,7 +448,9 @@ public partial class VillageWindow : Control
     public void Close()
     {
         if (!Visible) return;
+        if (_drinking) Send(new TownDrinkCommand(_drinkBuilding, true)); // 0.13: leaving the window stops drinking
         Visible = false;
+        _jobsPopup.Visible = false; // 0.13: closes with the window
         BuildingId = 0;
         UnhookInventoryWindow();
         AudioManager.Play(Sfx.InventoryClose);
@@ -382,6 +497,7 @@ public partial class VillageWindow : Control
         }
         if (_dirty) Refresh();
         UpdateProgress();
+        UpdateDrink();
         Place();
     }
 
@@ -389,6 +505,7 @@ public partial class VillageWindow : Control
     {
         var inv = _inventoryWindow != null && _inventoryWindow.IsOpen ? _inventoryWindow.PanelRect : new Rect2();
         WindowPlacement.CenterAvoiding(_panel, GetViewportRect().Size, inv);
+        if (_jobsPopup.Visible) _jobsPopup.PlaceOver(_panel.GetRect(), GetViewportRect().Size); // 0.13
     }
 
     // ---------------------------------------------------------------- content
@@ -402,11 +519,13 @@ public partial class VillageWindow : Control
         var def = BuildingDatabase.Get(b?.Def);
         if (b == null || def == null || _village == null) return;
         RefreshStock();
+        RefreshTake();
         RefreshDeposit();
         if (VillageRules.Trains(def))
         {
             RefreshTraining(b, def);
             RefreshJobs();
+            RefreshDrink();
         }
         else _status.Text = "";
     }
@@ -420,55 +539,185 @@ public partial class VillageWindow : Control
         foreach (var u in _session?.Units?.All ?? (IEnumerable<Unit>)Array.Empty<Unit>())
             if (u.Team == Team && JobRules.CategoryOf(u, id => BuildingDatabase.Get(_store.Get(id)?.Def)) is { } c) counts[(int)c]++;
         var parts = new List<string>();
+        var summary = new List<string>();
+        var prios = new int[JobRules.CategoryCount];
         for (int i = 0; i < JobRules.CategoryCount; i++)
         {
             var cat = (JobCategory)i;
             int p = JobRules.Priority(table, cat);
-            _jobButtons[i].Text = JobRules.PriorityText(p);
-            _jobButtons[i].Disabled = _session?.Actions == null;
-            _jobButtons[i].AddThemeColorOverride("font_color", p == 0 ? UiTheme.TextDim : p == JobRules.MaxPriority ? UiTheme.Positive : UiTheme.Text);
-            _jobCounts[i].Text = counts[i] == 1 ? "1 Arbeiter" : $"{counts[i]} Arbeiter";
+            prios[i] = p;
             parts.Add($"{JobRules.NameOf(cat)} {JobRules.PriorityText(p)} {counts[i]}");
+            summary.Add($"{JobRules.NameOf(cat)} {JobRules.PriorityText(p)}");
         }
+        _jobsPopup.ShowState(prios, counts, _session?.Actions != null);
+        _jobsSummary.Text = "Arbeitsverteilung: " + string.Join(" · ", summary);
         JobsText = string.Join(" | ", parts);
     }
 
-    void CyclePriority(JobCategory cat)
+    /// <summary>0.13: a choice in the JobsPopup.</summary>
+    void ChoosePriority(JobCategory cat, int priority)
     {
-        int p = JobRules.Priority(_village?.JobsOf(Team), cat);
-        Send(new JobPriorityCommand(JobRules.KeyOf(cat), (p + 1) % (JobRules.MaxPriority + 1)));
+        Send(new JobPriorityCommand(JobRules.KeyOf(cat), Math.Clamp(priority, 0, JobRules.MaxPriority)));
         AudioManager.Play(Sfx.UiClick);
+    }
+
+    void JobsPressed()
+    {
+        _jobsPopup.Toggle();
+        AudioManager.Play(Sfx.UiClick);
+        _dirty = true;
     }
 
     void RefreshStock()
     {
-        foreach (var c in _stock.GetChildren())
-        {
-            _stock.RemoveChild(c);
-            c.QueueFree();
-        }
         var items = _village.Of(Team).Where(kv => kv.Value > 0)
             .OrderBy(kv => Array.IndexOf(VillageRules.BarKeys, kv.Key) is int i && i >= 0 ? i : 99)
             .ThenBy(kv => VillageRules.NameOf(kv.Key)).ToList();
         _stockEmpty.Visible = items.Count == 0;
-        int capItems = Capacity("item.wood"), capFood = Capacity(VillageRules.Food);
-        _capText.Text = capItems == int.MaxValue ? "" : $"Platz je Rohstoff: {UiTheme.Number(capItems)} · Nahrung: {UiTheme.Number(capFood)} (jedes Lager erweitert ihn)";
+        int capItems = Capacity("item.wood"), capFood = Capacity(VillageRules.Food), capWater = Capacity(VillageRules.Water);
+        _capText.Text = capItems == int.MaxValue ? "" : $"Platz je Rohstoff: {UiTheme.Number(capItems)} · Nahrung: {UiTheme.Number(capFood)} · Wasser: {UiTheme.Number(capWater)} (jedes Lager erweitert ihn)";
         _capText.Visible = _capText.Text.Length > 0;
+        // 0.13: the rows are buttons (select for "Entnehmen") and stay while their key stays, so a click is never
+        // lost to the periodic refresh.
+        var keys = items.Select(kv => kv.Key).ToHashSet();
+        foreach (var gone in _stockRows.Keys.Where(k => !keys.Contains(k)).ToList())
+        {
+            _stock.RemoveChild(_stockRows[gone]);
+            _stockRows[gone].QueueFree();
+            _stockRows.Remove(gone);
+        }
+        if (_takeKey != null && !keys.Contains(_takeKey)) _takeKey = null;
+        int index = 0;
         foreach (var (key, n) in items)
         {
-            var line = CraftingStyle.Quiet(UiTheme.HBox(6));
-            line.AddChild(CraftingStyle.Icon(VillageRules.IconItemOf(key), 24));
-            var name = CraftingStyle.Text(VillageRules.NameOf(key), 14, UiTheme.Text);
-            name.CustomMinimumSize = new Vector2(70, 0);
-            line.AddChild(name);
+            if (!_stockRows.TryGetValue(key, out var row))
+            {
+                row = StockRow(key);
+                _stockRows[key] = row;
+                _stock.AddChild(row);
+            }
+            _stock.MoveChild(row, index++);
             int cap = Capacity(key);
             double fill = StorageRules.Fill(n, cap);
-            var count = CraftingStyle.Text(StorageRules.Text(n, cap), 15, fill >= 1 ? new Color(1f, 0.45f, 0.4f) : fill >= 0.9 ? UiTheme.Warning : UiTheme.Text, bold: true);
-            count.CustomMinimumSize = new Vector2(84, 0);
-            count.HorizontalAlignment = HorizontalAlignment.Right;
-            line.AddChild(count);
-            _stock.AddChild(line);
+            var count = row.GetNode<Label>("Line/Count");
+            count.Text = StorageRules.Text(n, cap);
+            count.AddThemeColorOverride("font_color", fill >= 1 ? new Color(1f, 0.45f, 0.4f) : fill >= 0.9 ? UiTheme.Warning : UiTheme.Text);
+            row.CustomMinimumSize = new Vector2(Math.Max(170, row.GetNode<Control>("Line").GetCombinedMinimumSize().X + 6), 30);
+            bool selected = key == _takeKey;
+            row.AddThemeStyleboxOverride("normal", selected ? RowSelected : RowNormal);
+            row.AddThemeStyleboxOverride("hover", selected ? RowSelected : RowHover);
         }
+    }
+
+    static StyleBoxFlat RowNormal => UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 4, 2);
+    static StyleBoxFlat RowHover => UiTheme.Box(new Color(1, 1, 1, 0.07f), 6, null, 0, 4, 2);
+    static StyleBoxFlat RowSelected => UiTheme.Box(UiTheme.Accent with { A = 0.35f }, 6, UiTheme.AccentHover with { A = 0.7f }, 1, 4, 2);
+
+    /// <summary>0.13: one stockpile entry (icon, name, count) as a flat button; real items can be selected for "Entnehmen".</summary>
+    Button StockRow(string key)
+    {
+        bool takeable = VillageRules.CanWithdraw(key);
+        var row = new Button { Name = "Row_" + key, FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(170, 30) };
+        row.AddThemeStyleboxOverride("normal", RowNormal);
+        row.AddThemeStyleboxOverride("hover", RowHover);
+        row.AddThemeStyleboxOverride("pressed", RowSelected);
+        row.AddThemeStyleboxOverride("disabled", RowNormal);
+        row.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+        row.Disabled = !takeable;
+        row.MouseDefaultCursorShape = takeable ? CursorShape.PointingHand : CursorShape.Arrow;
+        row.TooltipText = takeable ? $"{VillageRules.NameOf(key)} auswählen, um es ins Inventar zu nehmen"
+            : key == VillageRules.Water ? "Wasser trinkst du am Dorfbrunnen (unten); Brunnen füllen es auf"
+            : "Nahrung bleibt im Dorflager (Ausbildung, Forschung, Arbeiter)";
+        row.Pressed += () => SelectTake(key);
+        var line = CraftingStyle.Quiet(UiTheme.HBox(4));
+        line.Name = "Line";
+        line.SetAnchorsPreset(LayoutPreset.FullRect);
+        line.OffsetLeft = 3;
+        line.OffsetRight = -3;
+        row.AddChild(line);
+        var icon = CraftingStyle.Icon(VillageRules.IconItemOf(key), 22);
+        icon.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        line.AddChild(icon);
+        var name = CraftingStyle.Text(VillageRules.NameOf(key), 14, UiTheme.Text);
+        name.CustomMinimumSize = new Vector2(62, 0);
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        name.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        line.AddChild(name);
+        var count = CraftingStyle.Text("", 15, UiTheme.Text, bold: true);
+        count.Name = "Count";
+        count.CustomMinimumSize = new Vector2(72, 0);
+        count.HorizontalAlignment = HorizontalAlignment.Right;
+        count.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        line.AddChild(count);
+        return row;
+    }
+
+    void SelectTake(string key)
+    {
+        if (!VillageRules.CanWithdraw(key)) return;
+        if (_takeKey != key) _takeCount = 1;
+        _takeKey = key;
+        _dirty = true;
+        AudioManager.Play(Sfx.UiClick);
+    }
+
+    void RefreshTake()
+    {
+        bool can = _takeKey != null && VillageRules.CanWithdraw(_takeKey);
+        if (!can)
+        {
+            _takeTitle.Text = "Entnehmen";
+            _takeInfo.Text = "Klicke oben auf einen Rohstoff, um ihn ins Inventar zu nehmen.";
+            _takeAmount.SetMax(0);
+            _takeAmount.SetEnabled(false);
+            _take.Disabled = true;
+            _take.Text = "Entnehmen";
+            return;
+        }
+        int stock = _village.Count(Team, _takeKey);
+        int space = _inventory?.SpaceFor(_takeKey) ?? 0;
+        int max = Math.Min(stock, space);
+        _takeTitle.Text = $"{VillageRules.NameOf(_takeKey)} entnehmen";
+        _takeCount = Math.Clamp(_takeCount, 1, Math.Max(1, max));
+        _takeAmount.SetEnabled(max > 0);
+        _takeAmount.SetMax(max);
+        _takeAmount.SetValue(_takeCount);
+        _takeInfo.Text = space <= 0 ? "Kein Platz im Inventar." : $"Im Lager {UiTheme.Number(stock)} · Platz im Inventar {UiTheme.Number(space)}";
+        _takeInfo.AddThemeColorOverride("font_color", space <= 0 ? UiTheme.Warning : UiTheme.TextDim);
+        _take.Disabled = max <= 0 || _session?.Actions == null;
+        _take.Text = max > 0 ? $"{_takeCount} entnehmen" : "Entnehmen";
+    }
+
+    void RefreshDrink()
+    {
+        var b = _store?.Get(BuildingId);
+        _drinkColumn.Visible = VillageRules.CanDrinkAt(BuildingDatabase.Get(b?.Def)) && _session?.NeedsEnabled != false;
+        if (!_drinkColumn.Visible) return;
+        float water = _session?.Vitals?.Water ?? PlayerVitals.Max;
+        bool room = VitalsRules.HasRoom(water);
+        bool stock = _village.Count(Team, VillageRules.Water) > 0;
+        _drink.Text = _drinking ? "Aufhören" : "Trinken";
+        _drink.Disabled = _session?.Actions == null || (!_drinking && (!room || !stock));
+        _drink.TooltipText = _drinking ? "Mit dem Trinken aufhören" : !room ? "Du hast keinen Durst"
+            : !stock ? VillageRules.TextNoWaterStock + " – baue einen Brunnen und gib ihm einen Arbeiter"
+            : "Aus dem Wasservorrat trinken – dauert ein paar Sekunden, Weggehen bricht ab";
+        UpdateDrink();
+    }
+
+    /// <summary>Water bar and text; while drinking extrapolated from the start event (the authority reports about once a second).</summary>
+    void UpdateDrink()
+    {
+        if (!_drinkColumn.Visible) return;
+        float water = _session?.Vitals?.Water ?? PlayerVitals.Max;
+        if (_drinking)
+            water = Math.Max(water, Math.Min(PlayerVitals.Max, _drinkWater + (float)(_drinkRate * (Time.GetTicksMsec() / 1000.0 - _drinkSince))));
+        _drinkBar.Value = water / PlayerVitals.Max;
+        int stock = _village?.Count(Team, VillageRules.Water) ?? 0;
+        string text = _drinking ? $"Du trinkst … dein Wasser {water:0} / {PlayerVitals.Max:0} · Vorrat {stock} Wasser"
+            : !VitalsRules.HasRoom(water) ? $"Dein Wasser {water:0} / {PlayerVitals.Max:0} – du hast keinen Durst. Vorrat: {stock} Wasser."
+            : stock <= 0 ? $"Dein Wasser {water:0} / {PlayerVitals.Max:0} – {VillageRules.TextNoWaterStock}. Brunnen füllen den Vorrat."
+            : $"Dein Wasser {water:0} / {PlayerVitals.Max:0} – trinke aus dem Wasservorrat ({stock} Wasser), es dauert ein paar Sekunden.";
+        if (_drinkText.Text != text) _drinkText.Text = text;
     }
 
     void RefreshDeposit()
@@ -481,6 +730,9 @@ public partial class VillageWindow : Control
             var (key, per) = VillageRules.KeyOf(item);
             parts.Add(key == VillageRules.Food ? $"{n} {ItemDatabase.NameOf(item)} (= {n * per} Nahrung)" : $"{n} {ItemDatabase.NameOf(item)}");
         }
+        if (_inventory != null) // 0.13: unused spare tools (the best of each class stays with the hero)
+            for (int i = 0; i < _inventory.SlotCount; i++)
+                if (VillageRules.IsSpareTool(_inventory, i)) parts.Add($"1 {ItemDatabase.NameOf(_inventory[i].Item)}");
         _depositInfo.Text = parts.Count == 0 ? "Nichts zum Einlagern im Inventar." : "Aus dem Inventar: " + string.Join(", ", parts);
         _deposit.Disabled = parts.Count == 0 || _session?.Actions == null;
     }
@@ -568,6 +820,57 @@ public partial class VillageWindow : Control
         Send(new TrainUnitCommand(BuildingId, Math.Max(1, _count)));
         AudioManager.Play(Sfx.UiClick);
         _count = 1;
+    }
+
+    void ResearchPressed()
+    {
+        var hud = GetParent<Control>();
+        Close();
+        hud?.GetNodeOrNull<InventoryWindow>("Inventory")?.Close();
+        ResearchWindow.Find(hud)?.Open();
+        AudioManager.Play(Sfx.UiClick);
+    }
+
+    /// <summary>0.13: presses "Forschung und Zeitalter" like a click (tests; pushed clicks can miss an unfocused client window).</summary>
+    internal bool PressResearch()
+    {
+        if (!IsOpen || !_research.Visible) return false;
+        ResearchPressed();
+        return true;
+    }
+
+    void TakePressed()
+    {
+        if (_takeKey == null || _take.Disabled) return;
+        Send(new VillageWithdrawCommand(BuildingId, _takeKey, Math.Max(1, _takeCount)));
+        AudioManager.Play(Sfx.UiClick);
+        _takeCount = 1;
+    }
+
+    /// <summary>0.13: selects a stockpile entry and presses "Entnehmen" with that amount (MP test).</summary>
+    internal bool PressTake(string key, int count)
+    {
+        if (!IsOpen || !VillageRules.CanWithdraw(key)) return false;
+        SelectTake(key);
+        Refresh();
+        if (_take.Disabled) return false;
+        _takeCount = Math.Clamp(count, 1, Math.Max(1, _takeAmount.Max));
+        TakePressed();
+        return true;
+    }
+
+    void DrinkPressed()
+    {
+        Send(new TownDrinkCommand(BuildingId, _drinking));
+        AudioManager.Play(Sfx.UiClick);
+    }
+
+    /// <summary>0.13: presses "Trinken" like a click (MP test).</summary>
+    internal bool PressDrink()
+    {
+        if (!IsOpen || !_drinkColumn.Visible || _drink.Disabled) return false;
+        DrinkPressed();
+        return true;
     }
 
     void Send(GameCommand command) => _session?.Actions?.Send(command);

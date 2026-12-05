@@ -87,8 +87,8 @@ public partial class StorageWindow : Control
         _grid.AddThemeConstantOverride("v_separation", SlotGap);
         col.AddChild(_grid);
 
-        var hint = CraftingStyle.Text("Klick: nehmen\nRechtsklick: Hälfte\nShift+Klick im\nInventar: hineinlegen", 13, UiTheme.TextDim);
-        col.AddChild(hint);
+        _hint = CraftingStyle.Text(HintPut, 13, UiTheme.TextDim);
+        col.AddChild(_hint);
 
         _tooltip = new ItemTooltip { Name = "Tooltip", Visible = false };
         AddChild(_tooltip);
@@ -127,8 +127,10 @@ public partial class StorageWindow : Control
         if (def == null || def.StorageSlots <= 0) return;
         bool wasOpen = Visible && BuildingId == buildingId;
         BuildingId = buildingId;
-        _title.Text = string.IsNullOrWhiteSpace(def.Name) ? "Kiste" : def.Name;
+        _title.Text = (string.IsNullOrWhiteSpace(def.Name) ? "Kiste" : def.Name)
+            + (BuildingUseRules.AcceptsPlayerItems(def) ? "" : " – Vorrat (nur Entnahme)"); // 0.13
         EnsureSlots(def.StorageSlots);
+        _hint.Text = BuildingUseRules.AcceptsPlayerItems(def) ? HintPut : HintTake; // 0.13
         HookInventoryWindow();
         if (_pointer.X < 0 && IsInsideTree()) _pointer = GetGlobalMousePosition();
         Visible = true;
@@ -234,11 +236,11 @@ public partial class StorageWindow : Control
     void HookInventoryWindow()
     {
         var inv = FindInventoryWindow();
-        if (inv == _inventoryWindow && inv?.QuickMove != null) return;
+        if (inv == _inventoryWindow && inv != null && (inv.QuickMove != null) == AcceptsItems) return; // 0.13: rehook when chest/workplace changes
         UnhookInventoryWindow();
         _inventoryWindow = inv;
         if (inv == null) return;
-        inv.QuickMove = PutFromInventory;
+        inv.QuickMove = AcceptsItems ? PutFromInventory : null; // 0.13: no "Shift+Klick: in die Kiste legen" for workplaces
         inv.ForeignCanDrop = IsOwnDrag;
         inv.ForeignDrop = DropOnInventory;
         inv.Closed += OnInventoryClosed;
@@ -288,7 +290,7 @@ public partial class StorageWindow : Control
         foreach (var s in b.Storage)
         {
             if (s != null && s.Slot >= 0 && s.Slot < stacks.Length && s.Count > 0 && !string.IsNullOrEmpty(s.Item))
-                stacks[s.Slot] = new ItemStack(s.Item, s.Count);
+                stacks[s.Slot] = new ItemStack(s.Item, s.Count) { Wear = s.Wear }; // 0.13
         }
         return stacks;
     }
@@ -325,11 +327,19 @@ public partial class StorageWindow : Control
     internal bool PutFromInventory(int inventorySlot)
     {
         if (!Visible || _session?.Inventory == null || _session.Inventory[inventorySlot].IsEmpty) return false;
+        if (!AcceptsItems) return false; // 0.13: workplaces are filled by workers only
         Send(new StorageTransferCommand(BuildingId, true, inventorySlot, -1, 0));
         return true;
     }
 
-    internal bool CanAcceptInventoryDrop(Variant data) => Visible && _inventoryWindow != null && _inventoryWindow.IsOwnDrag(data, out _);
+    internal bool CanAcceptInventoryDrop(Variant data) => Visible && AcceptsItems && _inventoryWindow != null && _inventoryWindow.IsOwnDrag(data, out _);
+
+    /// <summary>0.13: the open building takes items from the player (chests, fuel slots); workplaces do not (BuildingUseRules).</summary>
+    const string HintPut = "Klick: nehmen\nRechtsklick: Hälfte\nShift+Klick im\nInventar: hineinlegen";
+    const string HintTake = "Klick: nehmen\nRechtsklick: Hälfte\nArbeiter füllen\nund leeren den Vorrat";
+    Label _hint;
+
+    public bool AcceptsItems => BuildingUseRules.AcceptsPlayerItems(BuildingDatabase.Get(_store?.Get(BuildingId)?.Def));
 
     internal void DropFromInventory(Variant data, int toSlot)
     {

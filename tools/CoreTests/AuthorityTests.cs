@@ -252,7 +252,9 @@ public static class AuthorityTests
         Assert.True(pile.Items.Any(i => i.Item == Wood && i.Count >= 1), "wood on the pile");
         Assert.Equal(woodBefore, w.Inv.Count(Wood), "nothing went into the inventory");
         Assert.Equal(GameAuthority.TextInventoryFullDropped, w.Sink.Of<NoticeEvent>(Me).Single().Text, "notice to the player");
-        Assert.False(w.Sink.Events.Any(e => e.Event is InventorySyncEvent or ItemsGainedEvent), "no sync or gain when nothing fit");
+        Assert.False(w.Sink.Events.Any(e => e.Event is ItemsGainedEvent), "no gain when nothing fit");
+        // 0.13: the one sync left only reports the axe's wear (tool durability).
+        Assert.True(w.Sink.Events.Where(e => e.Event is InventorySyncEvent).All(e => ((InventorySyncEvent)e.Event).Slots.Sum(s => s.Item == Wood ? s.Count : 0) == woodBefore), "no items gained in the sync");
 
         w.Sink.Clear();
         Strike(w, Me, Tree);

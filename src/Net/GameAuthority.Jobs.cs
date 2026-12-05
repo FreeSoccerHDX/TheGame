@@ -136,6 +136,8 @@ public sealed partial class GameAuthority
         foreach (var key in JobRules.Keys) clean[key] = priorities != null && priorities.TryGetValue(key, out int p) ? Math.Clamp(p, 0, JobRules.MaxPriority) : 0;
         Village.SetJobs(team, clean);
         Sink?.Broadcast(new JobConfigEvent(team, new Dictionary<string, int>(clean)));
+        bool anyOn = false;
+        foreach (int p in clean.Values) anyOn |= p > 0;
         foreach (var u in Units.All)
         {
             if (u.Team != team) continue;
@@ -145,6 +147,7 @@ public sealed partial class GameAuthority
                 continue;
             }
             if (!u.Auto || JobRules.CategoryOf(u, BuildingDefOf) is not { } cat || clean[JobRules.KeyOf(cat)] > 0) continue;
+            if (u.Order == UnitOrder.Work && JobRules.WorkPriority(BuildingDefOf(u.Target)?.Id, 0, anyOn) > 0) continue; // 0.13: the well stays staffed
             if (u.CarryCount > 0) continue; // finishes the trip first
             SetIdle(u);
         }
@@ -172,6 +175,8 @@ public sealed partial class GameAuthority
         public bool AtWork;
         public bool HasMove;
         public double MoveX, MoveZ;
+        /// <summary>0.13: idle after a player's order until then (OnSitePlaced leaves it alone, like the board's grace).</summary>
+        public double PinnedUntil = double.NegativeInfinity;
     }
 
     readonly Dictionary<long, JobState> _jobStates = new();
@@ -196,6 +201,7 @@ public sealed partial class GameAuthority
     void JobsOnReset(Unit u)
     {
         var st = JobOf(u);
+        if (!u.Auto && u.Order != UnitOrder.Idle) st.PinnedUntil = JobTime + JobRules.IdleGrace; // 0.13 (GameAuthority.Construction.cs)
         if (u.Order == UnitOrder.Work && _employed.TryGetValue(u.Target, out var set))
         {
             set.Remove(u.Id);
@@ -561,6 +567,8 @@ public sealed partial class GameAuthority
         public double X, Z;
         public int Slots;
         public double Urgency;
+        /// <summary>0.13: lowest priority of this job whatever its category says (wells: JobRules.WellMinPriority).</summary>
+        public int MinPriority;
         // 0.12 many units: worked out once per board instead of for every worker (see Prepare).
         public int Taken;
         public bool Blocked;
@@ -633,7 +641,8 @@ public sealed partial class GameAuthority
                 board.DropFeet.Add(f);
             }
             if (def.WorkerSlots > 0)
-                board.Jobs.Add(new OpenJob { Cat = JobRules.CategoryOf(def), Order = UnitOrder.Work, Target = b.Id, Tag = "work", X = f.CenterX, Z = f.CenterZ, Slots = def.WorkerSlots, Urgency = 0.8 });
+                board.Jobs.Add(new OpenJob { Cat = JobRules.CategoryOf(def), Order = UnitOrder.Work, Target = b.Id, Tag = "work", X = f.CenterX, Z = f.CenterZ, Slots = def.WorkerSlots, Urgency = 0.8,
+                    MinPriority = JobRules.WorkPriority(def.Id, 0, true) }); // 0.13: wells always at least "Niedrig"
             if (def.Inputs != null)
                 foreach (var input in def.Inputs)
                 {
@@ -751,7 +760,7 @@ public sealed partial class GameAuthority
         long bestSource = 0;
         foreach (var job in board.Jobs)
         {
-            int pr = board.Priority[(int)job.Cat];
+            int pr = Math.Max(board.Priority[(int)job.Cat], job.MinPriority);
             if (job.Order == UnitOrder.Carry && u.CarryCount > 0) continue; // hands must be free
             if (pr <= 0 || job.Blocked || job.Taken >= job.Slots) continue;
             double d;

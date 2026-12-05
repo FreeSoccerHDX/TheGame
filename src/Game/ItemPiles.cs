@@ -25,7 +25,7 @@ public sealed class ItemPile
         var copy = new ItemPile { Id = Id, X = X, Z = Z };
         foreach (var e in Items ?? new List<SlotData>())
         {
-            if (e != null) copy.Items.Add(new SlotData { Slot = e.Slot, Item = e.Item, Count = e.Count });
+            if (e != null) copy.Items.Add(new SlotData { Slot = e.Slot, Item = e.Item, Count = e.Count, Wear = e.Wear });
         }
         return copy;
     }
@@ -104,7 +104,7 @@ public sealed class PileStore
             foreach (var s in items)
             {
                 if (s.IsEmpty) continue;
-                int i = stacks.FindIndex(t => t.Item == s.Item);
+                int i = s.Wear != 0 ? -1 : stacks.FindIndex(t => t.Item == s.Item && t.Wear == 0); // 0.13: used tools stay apart
                 if (i >= 0) stacks[i] = new ItemStack(s.Item, SaturatingAdd(stacks[i].Count, s.Count));
                 else stacks.Add(s);
             }
@@ -114,7 +114,7 @@ public sealed class PileStore
         var pile = NearestPile(x, z, JoinRadius);
         bool created = pile == null;
         if (created) pile = new ItemPile { Id = _nextId++, X = x, Z = z };
-        foreach (var s in stacks) AddTo(pile, s.Item, s.Count);
+        foreach (var s in stacks) AddTo(pile, s.Item, s.Count, s.Wear);
 
         if (created)
         {
@@ -144,7 +144,7 @@ public sealed class PileStore
         foreach (var entry in pile.Items)
         {
             if (entry == null || string.IsNullOrEmpty(entry.Item) || entry.Count <= 0) continue;
-            int left = inventory.Add(entry.Item, entry.Count);
+            int left = inventory.AddStack(new ItemStack(entry.Item, entry.Count) { Wear = entry.Wear }); // 0.13: keeps the wear of used tools
             int got = entry.Count - left;
             if (got <= 0) continue;
             entry.Count = left;
@@ -378,16 +378,16 @@ public sealed class PileStore
     }
 
     /// <summary>Merges by item id (no stack limit in piles).</summary>
-    static void AddTo(ItemPile pile, string item, int count)
+    static void AddTo(ItemPile pile, string item, int count, int wear = 0)
     {
         pile.Items ??= new List<SlotData>();
         foreach (var e in pile.Items)
         {
-            if (e == null || e.Item != item) continue;
+            if (wear != 0 || e == null || e.Item != item || e.Wear != 0) continue; // 0.13: a used tool keeps its own entry
             e.Count = SaturatingAdd(e.Count, count);
             return;
         }
-        pile.Items.Add(new SlotData { Slot = pile.Items.Count, Item = item, Count = count });
+        pile.Items.Add(new SlotData { Slot = pile.Items.Count, Item = item, Count = count, Wear = wear });
     }
 
     static void Renumber(ItemPile pile)

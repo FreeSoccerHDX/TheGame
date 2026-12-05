@@ -387,7 +387,11 @@ public sealed class GameSettings
                 string name = CleanServerName(entry.Name);
                 if (name.Length == 0) name = CleanServerName(address);
                 if (i == LastServer) last = clean.Count;
-                clean.Add(new SavedServer { Name = name, Address = address });
+                clean.Add(new SavedServer
+                {
+                    Name = name, Address = address,
+                    LastJoinedUtc = entry.LastJoinedUtc, LastWorld = entry.LastWorld, LastVersion = entry.LastVersion, LastPlayers = entry.LastPlayers,
+                });
             }
         }
         Servers = clean;
@@ -406,4 +410,10 @@ public sealed class SavedServer
     public string Name { get; set; } = "";
     /// <summary>"host", "host:port" or "[ipv6]:port" as typed (see JoinAddress).</summary>
     public string Address { get; set; } = "";
+    /// <summary>0.13: last successful join (null = never); shown in the server details.</summary>
+    public DateTime? LastJoinedUtc { get; set; }
+    /// <summary>0.13: world name, game version and player count seen at the last join (null = unknown).</summary>
+    public string LastWorld { get; set; }
+    public string LastVersion { get; set; }
+    public int? LastPlayers { get; set; }
 }

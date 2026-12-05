@@ -142,7 +142,7 @@ public sealed partial class GameAuthority
                 HeroBuild(netId, p, c.BuildingId);
                 return true;
             default:
-                return false;
+                return HandleTownCentre(netId, p, command); // 0.13: withdraw, drink (GameAuthority.TownCentre.cs)
         }
     }
 
@@ -192,6 +192,7 @@ public sealed partial class GameAuthority
             keys.Add(key);
             moved.Add(new ItemStack(item, removed));
         }
+        DepositTools(team, p, string.IsNullOrEmpty(c.Item) ? null : c.Item, moved, keys, full); // 0.13: spare tools (GameAuthority.Tools.cs)
         if (moved.Count == 0)
         {
             Sink?.Send(netId, new NoticeEvent(full.Count > 0 ? $"Das Lager ist voll: {string.Join(", ", full)}" : VillageRules.TextNothingToStore, true));
@@ -285,6 +286,8 @@ public sealed partial class GameAuthority
     void TickVillage(double dt)
     {
         if (Buildings == null || Village == null) return;
+        TickTownDrink(dt); // 0.13: drinking at the town centre (GameAuthority.TownCentre.cs)
+        TickHeroWork(dt); // 0.13: the hero works at a building (GameAuthority.HeroWork.cs)
         foreach (var b in Buildings.All.ToList())
         {
             var t = b.Training;

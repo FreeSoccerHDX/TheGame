@@ -14,9 +14,9 @@
   "resourceMode": "exhaustible",
   // Hunger and thirst (roadmap stage 19; concept 7.3). Values run from 100 (full) to 0.
   // Minutes of play in which food / water fall from full to 0 (decay is linear; 0 = off).
-  // 75 min food = 1.33 points per minute, 45 min water = 2.22 points per minute.
+  // 75 min food = 1.33 points per minute, 80 min water = 1.25 points per minute (0.13: was 45).
   "foodEmptyMinutes": 75,
-  "waterEmptyMinutes": 45,
+  "waterEmptyMinutes": 80,
   // Below this value (food or water) the player cannot sprint and gets a warning ("Du hast Hunger").
   "vitalsLowThreshold": 25,
   // Walking and swimming speed multiplier while food or water is at 0 (no damage yet: health comes later).

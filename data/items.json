@@ -10,6 +10,7 @@
 //   icon        PNG file name inside res://assets/icons/ (128x128); missing -> placeholder.png
 //   toolClass   tools only: "axe" or "pickaxe" (which resources the tool can gather)
 //   toolPower   tools only: work speed multiplier (stone tools = 1)
+//   durability  tools only (0.13): strikes the tool lasts before it breaks (0 or missing = never)
 //   food        food only: food points one item restores when eaten (0..100; 100 = full)
 //   water       food only: water points one item restores when eaten (0..100)
 {
@@ -22,7 +23,8 @@
       "stackSize": 1,
       "icon": "stone_axe.png",
       "toolClass": "axe",
-      "toolPower": 1
+      "toolPower": 1,
+      "durability": 150
     },
     {
       "id": "item.stone_pickaxe",
@@ -32,7 +34,8 @@
       "stackSize": 1,
       "icon": "stone_pickaxe.png",
       "toolClass": "pickaxe",
-      "toolPower": 1
+      "toolPower": 1,
+      "durability": 150
     },
     {
       "id": "item.wood",
@@ -126,7 +129,8 @@
       "stackSize": 1,
       "icon": "flint_axe.png",
       "toolClass": "axe",
-      "toolPower": 1.5
+      "toolPower": 1.5,
+      "durability": 300
     },
     {
       "id": "item.flint_pickaxe",
@@ -136,7 +140,8 @@
       "stackSize": 1,
       "icon": "flint_pickaxe.png",
       "toolClass": "pickaxe",
-      "toolPower": 1.5
+      "toolPower": 1.5,
+      "durability": 300
     },
     {
       "id": "item.planks",

@@ -140,6 +140,16 @@ public partial class WorkerModel : Node3D
                 Part(root, new CylinderMesh { TopRadius = 0.12f, BottomRadius = 0.09f, Height = 0.14f, RadialSegments = 12, Rings = 1 }, Wicker, 0f, -0.2f, 0f);
                 Part(root, new CylinderMesh { TopRadius = 0.125f, BottomRadius = 0.125f, Height = 0.025f, RadialSegments = 12, Rings = 1 }, Bark, 0f, -0.13f, 0f);
                 break;
+            case "can": // 0.13 field care: a watering can, spout pointing forward
+                Part(root, new TorusMesh { InnerRadius = 0.05f, OuterRadius = 0.062f, Rings = 10, RingSegments = 4 }, Metal, 0f, -0.05f, 0f, rotation: new Vector3(0f, 0f, Mathf.Pi / 2f));
+                Part(root, new CylinderMesh { TopRadius = 0.075f, BottomRadius = 0.08f, Height = 0.13f, RadialSegments = 10, Rings = 1 }, Metal, 0f, -0.16f, 0f);
+                Part(root, new CylinderMesh { TopRadius = 0.012f, BottomRadius = 0.02f, Height = 0.2f, RadialSegments = 6, Rings = 1 }, Metal, 0f, -0.15f, 0.13f, rotation: new Vector3(1.0f, 0f, 0f));
+                Part(root, new CylinderMesh { TopRadius = 0.03f, BottomRadius = 0.015f, Height = 0.03f, RadialSegments = 6, Rings = 1 }, Metal, 0f, -0.09f, 0.21f, rotation: new Vector3(1.0f, 0f, 0f));
+                break;
+            case "hoe": // 0.13 field care: long handle, flat blade
+                Part(root, new CylinderMesh { TopRadius = 0.016f, BottomRadius = 0.018f, Height = 0.56f, RadialSegments = 6, Rings = 1 }, Wood, 0f, -0.2f, 0f);
+                Part(root, new BoxMesh { Size = new Vector3(0.12f, 0.02f, 0.09f) }, Metal, 0f, -0.47f, 0.05f);
+                break;
             default:
                 return null;
         }
@@ -301,6 +311,11 @@ public partial class WorkerModel : Node3D
     }
 
     float _rest;
+
+    /// <summary>0.13: phase 0..1 of the current tool swing (the hit lands at <see cref="HitPhase"/>), for the work sounds.</summary>
+    public float WorkPhase => _workPhase;
+    /// <summary>0.13: phase of a swing at which the tool hits (the "hit" key of the swing).</summary>
+    public const float HitPhase = 0.6f;
 
     /// <summary>Share of the sitting pose (0..1; tests).</summary>
     public float RestAmount => _rest;

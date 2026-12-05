@@ -86,6 +86,7 @@ public partial class UnitView
             _orderMarker.Scale = new Vector3(0.6f + t, 0.3f, 0.6f + t);
             if (_orderMarkerTime <= 0) _orderMarker.Visible = false;
         }
+        ProcessTargets(delta); // 0.13: target lines and activity labels of the selection (UnitTargets.cs)
     }
 
     // ---------------------------------------------------------------- input
@@ -180,7 +181,9 @@ public partial class UnitView
         {
             if (!s.Visible) continue;
             var c = s.Pos + new Vector3(0f, 0.55f, 0f);
-            if (cam.IsPositionBehind(c)) continue;
+            // 0.13: only units in view; one just in front of the camera plane but outside the view (below and
+            // beside the camera on terraced ground) projects huge and would take every click.
+            if (cam.IsPositionBehind(c) || !cam.IsPositionInFrustum(c)) continue;
             var sp = cam.UnprojectPosition(c);
             var top = cam.UnprojectPosition(c + new Vector3(0f, 0.7f, 0f));
             float radius = Mathf.Max(14f, (top - sp).Length() * 0.95f);
@@ -225,7 +228,7 @@ public partial class UnitView
     /// <summary>Selects the next idle worker of the own team (cycles).</summary>
     public void SelectNextIdle()
     {
-        var idle = _store.All.Where(u => u.Team == LocalTeam && u.IsIdle).OrderBy(u => u.Id).ToList();
+        var idle = _store.All.Where(u => u.Team == LocalTeam && UnitRules.CountsAsIdle(u)).OrderBy(u => u.Id).ToList(); // 0.13: resting ones too
         if (idle.Count == 0) return;
         _idleCursor = (_idleCursor + 1) % idle.Count;
         _selected.Clear();
@@ -287,13 +290,16 @@ public partial class UnitView
     void RefreshPanel()
     {
         if (_panel == null) return;
-        _panel.SetIdleCount(_store.All.Count(u => u.Team == LocalTeam && u.IsIdle));
+        _panel.SetIdleCount(_store.All.Count(u => u.Team == LocalTeam && UnitRules.CountsAsIdle(u)), _store.All.Count(u => u.Team == LocalTeam && u.Resting)); // 0.13: waiting (store full) counts as idle
         var units = _selected.Select(_store.Get).Where(u => u != null).ToList();
         if (units.Count == 0)
         {
             _panel.SetSelection(null, null);
+            _panel.SetUnit(null, 0); // 0.13
             return;
         }
+        // 0.13: one worker selected: its tool and carry slots.
+        _panel.SetUnit(units.Count == 1 ? units[0] : null, UnitRules.CarryCapacityWith(_view.Session?.Tech?.Modifier(LocalTeam, TechRules.KeyCarry) ?? 0));
         string title = units.Count == 1 ? "1 Arbeiter ausgewählt" : $"{units.Count} Arbeiter ausgewählt";
         var jobs = units.GroupBy(UnitRules.JobText).OrderByDescending(g => g.Count()).Select(g => $"{g.Count()}× {g.Key}");
         var loads = units.Where(u => u.CarryCount > 0).GroupBy(u => u.Carry).Select(g => $"{g.Sum(u => u.CarryCount)} {ItemDatabase.NameOf(g.Key)}");

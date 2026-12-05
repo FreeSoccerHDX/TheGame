@@ -71,7 +71,7 @@ public static class FoodRules
     public const double GatherRange = 16;
 
     // ---------------------------------------------------------------- forester
-    public const double ForestRange = 12;
+    public const double ForestRange = 16;
     public const double PlantSeconds = 4;
     /// <summary>Game seconds from planting to a grown tree.</summary>
     public const double SaplingGrowSeconds = 300;
@@ -182,7 +182,7 @@ public static class FoodRules
                 return (b.Def == Fisher ? "Fische im Wasser: " : "Wild in der Umgebung: ") + left;
             }
             case Forester:
-                return $"{s?.Saplings?.Count ?? 0} Setzlinge wachsen";
+                return $"{s?.Saplings?.Count ?? 0} Setzlinge wachsen"; // 0.13: the authority counts its planted saplings (GameAuthority.Forestry.cs)
             default:
                 return "";
         }
@@ -231,6 +231,10 @@ public sealed class FoodState
     public List<Sapling> Saplings { get; set; }
     /// <summary>Gatherer: trees picked recently.</summary>
     public List<PickedTree> Picked { get; set; }
+    /// <summary>0.13 (Forestry.cs): the work area was moved; its centre in world coordinates.</summary>
+    public bool AreaSet { get; set; }
+    public double AreaX { get; set; }
+    public double AreaZ { get; set; }
 
     public FoodState Clone() => new()
     {
@@ -242,5 +246,8 @@ public sealed class FoodState
         StockTime = StockTime,
         Saplings = Saplings?.Select(s => s.Clone()).ToList(),
         Picked = Picked?.Select(p => p.Clone()).ToList(),
+        AreaSet = AreaSet,
+        AreaX = AreaX,
+        AreaZ = AreaZ,
     };
 }

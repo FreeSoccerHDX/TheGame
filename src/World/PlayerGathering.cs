@@ -190,7 +190,7 @@ public partial class PlayerCharacter
         var pile = PickPile(screen);
         if (pile != null) return StartPickup(pile);
         var building = PickBuilding(screen);
-        if (building != null) return StartUsing(building);
+        if (building != null) return CanUse(building) && StartUsing(building); // 0.13: nothing to use: no walk
         var node = PickNode(screen);
         if (node != null) return StartGathering(node);
         return PickWater(screen, out double wx, out double wz) && StartDrinking(wx, wz);
@@ -262,6 +262,7 @@ public partial class PlayerCharacter
             return;
         }
         var f = b.GetFootprint();
+        if (UseAtPortal(b)) return; // 0.13: the hero works at a mine from its portal
         if (f.DistanceTo(WorldX, WorldZ) <= UseReach)
         {
             StopUsing();
@@ -294,13 +295,44 @@ public partial class PlayerCharacter
         }
     }
 
-    /// <summary>"Kiste – öffnen", "Werkbank – herstellen", "Lagerfeuer – kochen".</summary>
-    public static string UseVerb(BuildingDef def) =>
-        def == null ? "benutzen"
-        : def.StorageSlots > 0 ? "öffnen"
-        : def.Station == "workbench" ? "herstellen"
-        : def.Station == "campfire" ? "kochen"
-        : "benutzen";
+    /// <summary>
+    /// 0.13: a finished mine is used from its portal (the hero works there like a miner, visible in front of
+    /// it), not from the nearest side of the footprint, which may lie in the rock. True = handled.
+    /// </summary>
+    bool UseAtPortal(Building b)
+    {
+        var def = BuildingDatabase.Get(b.Def);
+        if (!MineRules.IsMine(def) || b.Construction != null || BuildRemoveMode) return false;
+        var (px, pz) = MineRules.Portal(b, def);
+        double dx = px - WorldX, dz = pz - WorldZ;
+        if (dx * dx + dz * dz <= 0.8 * 0.8)
+        {
+            StopUsing();
+            var f = b.GetFootprint(def);
+            double fx = f.CenterX - WorldX, fz = f.CenterZ - WorldZ;
+            if (fx * fx + fz * fz > 1e-4) Facing = Mathf.Atan2((float)-fx, (float)-fz);
+            RaiseBuildingUsed(b);
+            return true;
+        }
+        if (!HasTarget)
+        {
+            if (++_useTries > 3)
+            {
+                Warn("Kein Weg dorthin");
+                StopUsing();
+                return true;
+            }
+            WalkTo(px, pz);
+        }
+        return true;
+    }
+
+    /// <summary>"Kiste – öffnen", "Werkbank – herstellen", "Lagerfeuer – kochen"; null = nothing to use (0.13, BuildingUseRules).</summary>
+    public static string UseVerb(BuildingDef def) => BuildingUseRules.Verb(def);
+
+    /// <summary>0.13: a click on the building does something (a site to build, a window to open).</summary>
+    public static bool CanUse(Building b) => b != null && (b.Construction != null || BuildingUseRules.UseOf(BuildingDatabase.Get(b.Def)) != BuildingUse.None
+        || HeroWorkRules.CanWork(b.Def)); // 0.13: the hero works there
 
     void DescribeBuilding(Building b)
     {
@@ -314,22 +346,37 @@ public partial class PlayerCharacter
             HoverDetail = $"{BindingLabel("interact")} zum Abreißen" + (refund.Length > 0 ? $" · zurück: {refund}" : "");
             return;
         }
-        string verb = b.Construction != null ? "bauen" : UseVerb(def); // 0.11: construction site
-        HoverTitle = b.Construction != null ? $"Baustelle: {name} – {(int)(VillageRules.Progress(b, def) * 100)} %" : $"{name} – {verb}";
         HoverBlocked = Swimming;
-        HoverDetail = Swimming ? GameAuthority.TextInWater : $"{BindingLabel("interact")} zum {Capitalize(VerbNoun(verb))}";
+        if (b.Construction != null) // 0.11: construction site (0.13: own hint while the hero builds it)
+        {
+            HoverTitle = $"Baustelle: {name} – {(int)(VillageRules.Progress(b, def) * 100)} %";
+            HoverDetail = Swimming ? GameAuthority.TextInWater
+                : _buildSite == b.Id ? "Du baust hier mit · Arbeiter helfen, wenn „Bauen“ an ist"
+                : $"{BindingLabel("interact")} zum Mitbauen";
+        }
+        else if (HeroWorkRules.CanWork(def) && !Swimming) // 0.13: the hero works there himself (PlayerHeroWork.cs)
+        {
+            HoverTitle = $"{name} – {BuildingUseRules.Verb(def)}";
+            HoverDetail = _heroWorkId == b.Id
+                ? $"Du arbeitest hier mit ({HeroWorkRules.ActivityText(def.Id)})" + (def.StorageSlots > 0 ? $" · {BindingLabel("interact")}: Vorrat ansehen" : "")
+                : $"{BindingLabel("interact")}: mitarbeiten";
+            if (b.Def == FoodRules.Field && _session != null) // 0.13 field care: growth and "wird gepflegt"
+                HoverDetail += $" · {FieldCareRules.StatusText(b, _session.Changes.Now, _session.Units?.All)}";
+        }
+        else if (UseVerb(def) is { } verb) // 0.13: only actions that exist (BuildingUseRules)
+        {
+            HoverTitle = $"{name} – {verb}";
+            HoverDetail = Swimming ? GameAuthority.TextInWater : $"{BindingLabel("interact")} zum {BuildingUseRules.Noun(def)}";
+        }
+        else
+        {
+            HoverTitle = name;
+            HoverBlocked = false;
+            HoverDetail = def?.Description is { Length: > 0 } d && d.Length <= 90 ? d : "";
+        }
         string power = PowerInfo.Text(b, PowerView.Store?.All); // stage 24
-        if (power.Length > 0) HoverDetail += " · " + power;
+        if (power.Length > 0) HoverDetail += (HoverDetail.Length > 0 ? " · " : "") + power;
     }
-
-    static string VerbNoun(string verb) => verb switch
-    {
-        "öffnen" => "Öffnen",
-        "herstellen" => "Herstellen",
-        "kochen" => "Kochen",
-        "bauen" => "Bauen",
-        _ => "Benutzen",
-    };
 
     /// <summary>Stops walking to the water (no sip).</summary>
     public void StopDrinking()
@@ -427,6 +474,8 @@ public partial class PlayerCharacter
         UpdateUseJob(moveInput);
         UpdateDrinking(moveInput);
         bool working = UpdateJob(dt, moveInput);
+        working |= UpdateBuildWork(dt, moveInput); // 0.13: hammering on a construction site (PlayerBuilding.cs)
+        working |= UpdateHeroWork(dt, moveInput); // 0.13: working at a field, mill … (PlayerHeroWork.cs)
         SyncHighlight();
         return working;
     }

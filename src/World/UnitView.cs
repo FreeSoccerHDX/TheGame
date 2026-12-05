@@ -78,6 +78,8 @@ public partial class UnitView : Node3D
     public int FullModels => _full;
     /// <summary>Units drawn as instances in the last frame.</summary>
     public int Instanced => _instanced;
+    /// <summary>0.13: counters "3 Arbeiter drinnen" and sounds of the mines.</summary>
+    public MineView Mines { get; private set; }
     /// <summary>Milliseconds of the last _Process (benchmark).</summary>
     public double LastProcessMs { get; private set; }
 
@@ -94,6 +96,7 @@ public partial class UnitView : Node3D
             _store.Removed -= OnRemoved;
         };
         BuildCrowd();
+        AddChild(Mines = MineView.For(_view, _store)); // 0.13: counters and sounds of mines (MineView.cs)
         foreach (var u in _store.All) OnAdded(u);
         ReadyControl();
     }
@@ -237,7 +240,7 @@ public partial class UnitView : Node3D
             var u = s.Unit;
             double ddx = u.X - cx, ddz = u.Z - cz;
             float d2 = (float)(ddx * ddx + ddz * ddz);
-            if (cam != null && d2 > draw2 && !_selected.Contains(u.Id))
+            if ((cam != null && d2 > draw2 && !_selected.Contains(u.Id)) || u.Activity == UnitActivity.Inside) // 0.13: inside a mine
             {
                 // Not drawn: follow the reports directly (snaps in when it comes into view).
                 s.Visible = false;
@@ -352,8 +355,9 @@ public partial class UnitView : Node3D
         f.Model.SetTool(u.Tool);
         f.Model.SetLoad(u.CarryCount > 0 ? u.Carry : null);
         bool working = u.Activity == UnitActivity.Work;
-        f.Model.Animate(dt, working ? 0f : s.Speed, working, 1f);
+        f.Model.Animate(dt, working ? 0f : s.Speed, working, u.Order == UnitOrder.Work ? FieldCareRules.WorkCycle(u.Want) : 1f); // 0.13 field care
         f.Model.ApplyRest(dt, u.Resting || u.Activity == UnitActivity.Rest); // 0.12: the store is full
+        WorkSound(s.Pos, u, f.Model, working); // 0.13: hammer / chop / mine sounds (UnitViewSounds.cs)
 
         bool selected = _selected.Contains(u.Id);
         f.Ring.Visible = selected;

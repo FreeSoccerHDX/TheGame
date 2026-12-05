@@ -94,6 +94,9 @@ public sealed partial class GameAuthority
             }
         }
 
+        string mineProblem = elevated ? null : MinePlacementProblem(def, f, groundAt, nodes); // 0.13: a mine at rocks or a slope (GameAuthority.Mine.cs)
+        if (mineProblem != null) return mineProblem;
+
         if (players != null && !elevated && !LevelRules.IsPlatform(def))
         {
             foreach (var (px, pz) in players)
@@ -162,6 +165,7 @@ public sealed partial class GameAuthority
         Sink?.Broadcast(new BuildingUpsertEvent(building.Clone(), netId));
         Events?.Publish(new BuildingPlaced(netId, building.Id, building.Def));
         SyncInventory(netId, p);
+        if (building.Construction != null) OnSitePlaced(building); // 0.13: nearby idle workers start at once (GameAuthority.Construction.cs)
     }
 
     void RemoveBuilding(int netId, Player p, long id)

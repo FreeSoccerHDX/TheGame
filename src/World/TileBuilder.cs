@@ -327,7 +327,7 @@ public static class DecorRules
         float slope = gen.SlopeAt(px, pz, 1.5);
         gen.Climate(px, pz, h, out float t, out float m);
         gen.Materials(px, pz, h, slope, t, m, w);
-        if (roll >= WorldGenerator.RockDensity(w, h)) return false;
+        if (roll >= WorldGenerator.RockDensity(w, h, slope)) return false;
 
         ulong h2 = SplitMix64.Hash(gen.Seed, gx, gz, 22);
         rock = new RockSpot

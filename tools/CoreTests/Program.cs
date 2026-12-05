@@ -55,6 +55,16 @@ public static class Program
         TechTests.Register(Add); // 0.12: research and ages
         JobTests.Register(Add); // 0.12: job board
         FoodTests.Register(Add); // 0.12: food chain and forestry
+        ConstructionTests.Register(Add); // 0.13: construction flow
+        ToolTests.Register(Add); // 0.13: tool durability, worker tool slots
+        MineTests.Register(Add); // 0.13: mine
+        TownCentreTests.Register(Add); // 0.13: water stock, well, drinking, withdraw
+        ForestryTests.Register(Add); // 0.13: planting, work areas, stumps
+        FieldCareTests.Register(Add); // 0.13: field care
+        OrderTests.Register(Add); // 0.13: far placement, ordered workers, hero work
+        TerrainTests.Register(Add); // 0.13: terrain shape for building
+        CursorTests.Register(Add); // 0.13: cursor hotspots match the generator
+        WorldNamesTests.Register(Add); // 0.13: world list in the main menu (rename, delete guard)
 
         int passed = 0, failed = 0;
         foreach (var (name, body) in Tests)

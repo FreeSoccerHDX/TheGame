@@ -26,6 +26,8 @@ public static class JobTests
         add("jobs: gatherers stay around their gather point", GatherPoint);
         add("jobs: priorities, resting and capacities reach the clients (JSON)", SyncToClients);
         add("jobs: far from every player (coarse simulation) workplaces still work and carriers still carry", FarJobsCoarse); // 0.12 many units
+        add("jobs: five priority levels, weights rise strictly; 0.12 priorities (0..3) migrate on load and only once", PriorityLevels); // 0.13
+        add("jobs: workers resting at a full store count as idle for the player; an order wakes them", RestingCountsAsIdle); // 0.13
     }
 
     // ---------------------------------------------------------------- fixtures
@@ -326,22 +328,22 @@ public static class JobTests
         Add(w, VillageRules.TownCenter, 0, 0);
         w.A.EnsureJobPriorities(Team, JobRules.DefaultPriorities);
         w.A.EnsureJobPriorities(Team, JobRules.OffPriorities); // only once
-        Assert.Equal(3, w.A.JobPriority(Team, JobCategory.Build), "defaults set");
+        Assert.Equal(JobRules.High, w.A.JobPriority(Team, JobCategory.Build), "defaults set");
         var opts = new JsonSerializerOptions(JsonSerializerDefaults.Web);
         var snap = JsonSerializer.Deserialize<WorldSnapshot>(JsonSerializer.Serialize(w.A.Snapshot(), opts), opts);
         var mirror = new ClientMirror(new WorldChanges(9), new PileStore(), new Inventory(8), 2, _ => { });
         mirror.ApplySnapshot(snap);
-        Assert.Equal(3, JobRules.Priority(mirror.Village.JobsOf(Team), JobCategory.Build), "priorities in the snapshot");
+        Assert.Equal(JobRules.High, JobRules.Priority(mirror.Village.JobsOf(Team), JobCategory.Build), "priorities in the snapshot");
         // A player changes a priority through the command (also through JSON).
         w.Sink.Events.Clear();
-        var cmd = JsonSerializer.Deserialize<GameCommand>(JsonSerializer.Serialize<GameCommand>(new JobPriorityCommand("stone", 3), opts), opts);
+        var cmd = JsonSerializer.Deserialize<GameCommand>(JsonSerializer.Serialize<GameCommand>(new JobPriorityCommand("stone", JobRules.VeryHigh), opts), opts);
         w.A.Handle(Me, cmd);
         w.A.Handle(Me, new JobPriorityCommand("nonsense", 3));
-        Assert.Equal(3, w.A.JobPriority(Team, JobCategory.Stone), "stone set to Hoch");
+        Assert.Equal(JobRules.VeryHigh, w.A.JobPriority(Team, JobCategory.Stone), "stone set to Sehr hoch");
         foreach (var e in w.Sink.Events)
             mirror.Deliver(JsonSerializer.Deserialize<GameEvent>(JsonSerializer.Serialize(e, opts), opts));
-        Assert.Equal(3, JobRules.Priority(mirror.Village.JobsOf(Team), JobCategory.Stone), "mirror got the new priority");
-        Assert.Equal(2, JobRules.Priority(mirror.Village.JobsOf(Team), JobCategory.Wood), "others kept");
+        Assert.Equal(JobRules.VeryHigh, JobRules.Priority(mirror.Village.JobsOf(Team), JobCategory.Stone), "mirror got the new priority");
+        Assert.Equal(JobRules.Normal, JobRules.Priority(mirror.Village.JobsOf(Team), JobCategory.Wood), "others kept");
         Assert.Equal(1, w.Sink.Events.OfType<JobConfigEvent>().Count(), "one event (the bad command is ignored)");
         // Resting and Auto travel with the unit.
         var u = new Unit { Id = 5, Team = Team, X = 1, Z = 2, Order = UnitOrder.Work, Target = 9, Auto = true, Resting = true };
@@ -378,5 +380,107 @@ public static class JobTests
         Assert.True(maxDt > 0.5 && maxDt < 1.6, $"at the coarse rate with the gathered time (dt up to {maxDt:0.00} s)");
         Assert.Equal(10, StoredWood(mill), "a far carrier brought a load of the wood the workplace wants (one free worker; half full is not urgent)");
         Assert.Equal(90, w.A.VillageCount(Team, Wood), "taken from the stockpile");
+    }
+
+    /// <summary>0.13: Aus + five levels; the weight in the score rises with every level; 0.12 saves keep their names.</summary>
+    static void PriorityLevels()
+    {
+        Assert.Equal(5, JobRules.MaxPriority, "five levels besides Aus");
+        var names = Enumerable.Range(0, JobRules.MaxPriority + 1).Select(JobRules.PriorityText).ToList();
+        Assert.Equal("Aus|Sehr niedrig|Niedrig|Normal|Hoch|Sehr hoch", string.Join("|", names), "names");
+        Assert.Equal(0.0, JobRules.Weight(0), "Aus weighs nothing");
+        for (int p = 1; p <= JobRules.MaxPriority; p++)
+        {
+            Assert.True(JobRules.Weight(p) > JobRules.Weight(p - 1), $"weight rises {p - 1} -> {p}");
+            foreach (var (urg, dist, crowd) in new[] { (0.0, 5.0, 0), (1.0, 60.0, 3), (0.5, 20.0, 10) })
+                Assert.True(JobRules.Score(p, urg, dist, crowd) > JobRules.Score(p - 1, urg, dist, crowd), $"score rises {p - 1} -> {p} ({urg}, {dist}, {crowd})");
+        }
+        Assert.Equal(JobRules.Priority(new Dictionary<string, int> { ["wood"] = 99 }, JobCategory.Wood), JobRules.MaxPriority, "clamped");
+        // Wells: at least "Niedrig" while anything is on, a higher food priority stays (monotonic).
+        for (int p = 0; p <= JobRules.MaxPriority; p++)
+        {
+            int well = JobRules.WorkPriority(VillageRules.Well, p, true);
+            Assert.True(well >= p && well >= JobRules.WellMinPriority, $"well priority {well} for food {p}");
+            if (p > 0) Assert.True(well >= JobRules.WorkPriority(VillageRules.Well, p - 1, true), "well priority monotonic");
+        }
+
+        // Migration of the 0.12 scale: Aus/Niedrig/Normal/Hoch = 0..3 keep their names.
+        Assert.Equal("0 2 3 4", string.Join(" ", new[] { 0, 1, 2, 3 }.Select(JobRules.MigrateFrom012)), "0.12 -> 0.13 values");
+        string folder = Path.Combine(Path.GetTempPath(), "ms_jobs_migrate_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, VillageStore.FileName),
+                "{ \"version\": 1, \"teams\": [ { \"team\": 1, \"items\": { \"item.wood\": 5 }, \"workers\": 2, \"capacity\": 5, "
+                + "\"jobs\": { \"wood\": 2, \"stone\": 1, \"food\": 0, \"build\": 3, \"transport\": 2 } } ] }");
+            var store = new VillageStore();
+            store.Load(folder);
+            Assert.True(store.LastError == null, $"old file loads ({store.LastError})");
+            string Text(VillageStore v) => string.Join(" ", JobRules.Keys.Select(k => $"{k}={JobRules.Priority(v.JobsOf(1), JobRules.Parse(k).Value)}"));
+            Assert.Equal("wood=3 stone=2 food=0 build=4 transport=3", Text(store), "0.12 priorities migrated (Normal, Niedrig, Aus, Hoch, Normal)");
+            store.Save(folder);
+            var again = new VillageStore();
+            again.Load(folder);
+            Assert.Equal("wood=3 stone=2 food=0 build=4 transport=3", Text(again), "saved on the new scale: not migrated twice");
+            Assert.True(File.ReadAllText(Path.Combine(folder, VillageStore.FileName)).Contains("jobScale", StringComparison.OrdinalIgnoreCase), "scale saved");
+            // The snapshot of a 0.13 authority is not migrated again on the client.
+            var w = Setup();
+            w.A.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = JobRules.VeryLow, ["build"] = JobRules.VeryHigh });
+            var opts = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+            var snap = JsonSerializer.Deserialize<WorldSnapshot>(JsonSerializer.Serialize(w.A.Snapshot(), opts), opts);
+            var mirror = new ClientMirror(new WorldChanges(9), new PileStore(), new Inventory(8), 2, _ => { });
+            mirror.ApplySnapshot(snap);
+            Assert.Equal(JobRules.VeryLow, JobRules.Priority(mirror.Village.JobsOf(Team), JobCategory.Wood), "Sehr niedrig in the snapshot");
+            Assert.Equal(JobRules.VeryHigh, JobRules.Priority(mirror.Village.JobsOf(Team), JobCategory.Build), "Sehr hoch in the snapshot");
+        }
+        finally
+        {
+            try { Directory.Delete(folder, true); } catch (IOException) { }
+        }
+
+        // Effect on the board: one idle worker between a site (Bauen) and a tree (Holz) the same distance away
+        // takes the category with the higher priority, whichever it is.
+        foreach (var (wood, build, expect) in new[] { (JobRules.VeryHigh, JobRules.VeryLow, UnitOrder.Gather), (JobRules.VeryLow, JobRules.VeryHigh, UnitOrder.Build),
+                     (JobRules.High, JobRules.Normal, UnitOrder.Gather), (JobRules.Low, JobRules.Normal, UnitOrder.Build) })
+        {
+            var w = Setup();
+            Add(w, VillageRules.TownCenter, 0, 0);
+            Add(w, VillageRules.House, 14, 8, site: true);
+            AddTree(w, 3, 0, 18, -4);
+            Priorities(w, wood: wood, build: build);
+            long id = w.A.SpawnWorker(Team, 15, 2);
+            var u = w.A.Units.Get(id);
+            Run(w, 20, () => u.Order != UnitOrder.Idle);
+            Assert.Equal(expect, u.Order, $"wood {JobRules.PriorityText(wood)}, build {JobRules.PriorityText(build)}");
+        }
+    }
+
+    /// <summary>0.13: a worker resting at a full store counts as idle for the player (counter, "."); an order wakes it.</summary>
+    static void RestingCountsAsIdle()
+    {
+        Assert.True(UnitRules.CountsAsIdle(new Unit { Order = UnitOrder.Idle }), "idle");
+        Assert.False(UnitRules.CountsAsIdle(new Unit { Order = UnitOrder.Gather }), "working");
+        Assert.True(UnitRules.CountsAsIdle(new Unit { Order = UnitOrder.Gather, Resting = true }), "resting gatherer");
+        Assert.True(UnitRules.CountsAsIdle(new Unit { Order = UnitOrder.Work, Resting = true }), "resting at a workplace");
+        Assert.False(UnitRules.CountsAsIdle(null), "null");
+
+        var w = Setup();
+        Add(w, VillageRules.TownCenter, 0, 0);
+        var tree = AddTree(w, 3, 0, 12, 2);
+        w.A.VillageDeposit(Team, Wood, 200);
+        var ids = new List<long> { w.A.SpawnWorker(Team, 6, 2), w.A.SpawnWorker(Team, 6, 3.5), w.A.SpawnWorker(Team, -6, 3.5) };
+        w.A.OrderUnits(Me, new UnitOrderCommand(ids.Take(2).ToList(), UnitOrder.Gather, 12, 2, tree));
+        var units = ids.Select(w.A.Units.Get).ToList();
+        Run(w, 20, () => units[0].Resting && units[1].Resting);
+        int Idle() => w.A.Units.All.Count(u => u.Team == Team && UnitRules.CountsAsIdle(u));
+        Assert.True(units[0].Resting && units[1].Resting && units[2].IsIdle, "two rest, one idle");
+        Assert.Equal(3, Idle(), "idle count includes the resting ones");
+        Assert.Equal(2, w.A.Units.All.Count(u => u.Team == Team && u.IsIdle == false && UnitRules.CountsAsIdle(u)), "two of them wait");
+        // The job board's own rest is unchanged: they still rest, keeping their order.
+        Assert.True(units.Take(2).All(u => u.Order == UnitOrder.Gather), "order kept");
+        // A player order wakes one.
+        w.A.OrderUnits(Me, new UnitOrderCommand(new List<long> { ids[0] }, UnitOrder.Move, 3, 3));
+        Assert.False(units[0].Resting, "ordered worker woke up");
+        Assert.Equal(2, Idle(), "no longer idle");
     }
 }

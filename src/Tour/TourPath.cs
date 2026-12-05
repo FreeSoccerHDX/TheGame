@@ -45,7 +45,7 @@ public partial class Main
             {
                 for (int k = -6; k <= 6; k++)
                 for (int i = -1; i <= 12; i++)
-                    if (menu.CheckPlacement(chestDef, x + i, z + k, 0) != null) return false;
+                    if (CheckPlacementNoReach(chestDef, x + i, z + k) != null) return false; // 0.13: without reach (x+12 is beyond it)
                 return true;
             }
             for (int i = 0; i < 40 && !Fits(cx, cz); i++)
@@ -119,7 +119,7 @@ public partial class Main
             menu.Select(chestDef.Id);
             for (int i = 9; i <= 11; i++)
             for (int k = -1; k <= 1; k++)
-                if (i != 10 || k != 0) menu.PlaceAt(cx + i, cz + k);
+                if ((i != 10 || k != 0) && menu.PlaceAt(cx + i, cz + k) is { } why) GD.Print(Inv($"[auto] path: ring chest at x+{i}, z{k:+0;-0;+0}: {why}"));
             menu.SetMode(UI.BuildMenu.Mode.None);
             menu.Close();
             bool ring = await WaitFor(() => store.All.Count(b => b.Def == chestDef.Id && b.X >= cx + 9 && b.X <= cx + 11 && Math.Abs(b.Z - cz) <= 1) == 8, 3);

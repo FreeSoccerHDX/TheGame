@@ -66,6 +66,8 @@ public sealed partial class GameAuthority
         Piles = piles;
         Nodes = nodes;
         RegisterFoodWorkplaces(); // 0.12: food and forestry buildings (GameAuthority.Food.cs)
+        RegisterMineWorkplaces(); // 0.13: mines (GameAuthority.Mine.cs)
+        RegisterWorkplace(VillageRules.Well, (a, u, b, dt) => a.WellWork(u, b, dt)); // 0.13: well (GameAuthority.TownCentre.cs)
     }
 
     // ---------------------------------------------------------------- players
@@ -132,10 +134,14 @@ public sealed partial class GameAuthority
     public void Handle(int netId, GameCommand command)
     {
         if (command == null || !_players.TryGetValue(netId, out var p)) return;
+        if (HandleForestry(netId, p, command)) return; // 0.13 planting, work areas (GameAuthority.Forestry.cs)
         switch (command)
         {
             case DebugFoodCommand c: // 0.12 tests (GameAuthority.Food.cs)
                 DebugFood(c);
+                break;
+            case DebugMineCommand c: // 0.13 tests (GameAuthority.Mine.cs)
+                if (AllowDebugCommands) DebugMineAdvance(c.BuildingId, c.Advance);
                 break;
             case StrikeNodeCommand c:
                 Strike(netId, p, c.Node);
@@ -186,6 +192,7 @@ public sealed partial class GameAuthority
         FlushDirtyBuildings(dt);
         TickUnits(dt); // 0.11: worker units
         TickFood(dt); // 0.12: field growth, saplings, mill (GameAuthority.Food.cs)
+        TickForestry(dt); // 0.13: planted saplings grow, stumps vanish (GameAuthority.Forestry.cs)
     }
 
     /// <summary>Everything a joining client needs to mirror the shared world state (copies, safe to serialise later).</summary>
@@ -279,11 +286,12 @@ public sealed partial class GameAuthority
         var fx = !depleted ? NodeFx.Strike : id.Kind == ResourceKind.Tree ? NodeFx.Felled : NodeFx.Depleted;
         Sink?.Broadcast(new NodeChangedEvent(id, state, netId, fx, p.X, p.Z));
         if (depleted) Events?.Publish(new NodeDepleted(netId, id, node.Def.Id, id.Kind == ResourceKind.Tree));
-        Give(netId, p, drops, id, node);
+        bool worn = WearHeroTool(netId, p, p.Inventory.BestToolSlot(node.Def.ToolClass)); // 0.13 (GameAuthority.Tools.cs)
+        if (!Give(netId, p, drops, id, node) && worn) SyncInventory(netId, p);
     }
 
-    /// <summary>Puts drops into the inventory; what does not fit goes onto a pile between node and player.</summary>
-    void Give(int netId, Player p, List<ItemStack> drops, ResourceId id, NodeFacts node)
+    /// <summary>Puts drops into the inventory; what does not fit goes onto a pile between node and player. True when the inventory was synced.</summary>
+    bool Give(int netId, Player p, List<ItemStack> drops, ResourceId id, NodeFacts node)
     {
         var gained = new List<ItemStack>();
         var overflow = new List<ItemStack>();
@@ -300,7 +308,7 @@ public sealed partial class GameAuthority
             foreach (var g in gained) Sink?.Send(netId, new ItemsGainedEvent(g.Item, g.Count, id));
             PublishGained(netId, gained, "gather");
         }
-        if (overflow.Count == 0) return;
+        if (overflow.Count == 0) return gained.Count > 0;
 
         double dx = p.X - node.X, dz = p.Z - node.Z;
         double d = Math.Max(1e-3, Math.Sqrt(dx * dx + dz * dz));
@@ -308,6 +316,7 @@ public sealed partial class GameAuthority
         var pile = Piles.Drop(node.X + dx / d * off, node.Z + dz / d * off, overflow);
         if (pile != null) Sink?.Broadcast(new PileUpsertEvent(pile.Clone(), 0));
         Sink?.Send(netId, new NoticeEvent(TextInventoryFullDropped, true));
+        return gained.Count > 0;
     }
 
     void Stop(int netId, ResourceId id, string reason) => Sink?.Send(netId, new WorkStoppedEvent(id, reason ?? ""));

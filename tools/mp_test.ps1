@@ -22,7 +22,7 @@
 .PARAMETER SkipHost  Only scenario 1.
 .PARAMETER Strict    The "needs rules" checks also decide the exit code.
 .PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
-                     machines, power, workers, village, research, jobs, food, jump, mods). Only these feature
+                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders). Only these feature
                      steps run (plus connection, sync and log checks), the clients leave early. Agents test their
                      own feature this way; the full run (no -Only) is for the release.
 
@@ -119,10 +119,12 @@ function Wait-Exit([string]$name, [int]$seconds) {
 }
 
 $script:OnlyKeys = @($Only -split ',' | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
+# crafting and vitals share one check group: selecting one runs both steps.
+if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vitals')) { $script:OnlyKeys += @('crafting', 'vitals') | Where-Object { $script:OnlyKeys -notcontains $_ } }
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
-    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods') }
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -258,8 +260,9 @@ function Test-Village([string]$name, [string]$label, [string]$observer, [string]
     Add-Result 'village' "$label finds a town centre and the start stock at join" ([bool]$tc -and ("$vj" -match 'village\.food=\d+')) "$tc | $vj"
     $v = Get-Line $name '^\[mp\] village: '
     Add-Result 'village' "$label deposits into the stockpile and finishes a storehouse site by hero work" ([bool]("$v" -match 'ok=True')) "$v"
-    $final = Get-Line $name '^\[mp\] village-final '
-    $fin = if ("$final" -match 'village-final (.*)$') { $Matches[1] } else { '-' }
+    # Last stockpile state the client saw (later 0.13 steps still change it after village-final).
+    $final = Get-Line $name '^\[mp\] village(~|-final) team='
+    $fin = if ("$final" -match 'village(?:~|-final) (.*)$') { $Matches[1] } else { '-' }
     if ($observer -and "$v" -match 'site #(\d+) ') {
         $sid = $Matches[1]
         $seenSite = Get-FirstLine $observer "^\[mp\] site[+=] #$sid building\.storehouse"
@@ -282,10 +285,140 @@ function Test-Food([string]$name, [string]$label, [string]$observer, [string]$ob
         $grain = Get-FirstLine $observer "^\[mp\] food[=~] #$fid building\.field stage=\d grain=[1-9]"
         Add-Result 'food' "$observerLabel sees ${label}'s field grow and its grain" (($GrainOnly -or [bool]$grown) -and [bool]$grain) "$grown | $grain"
         if (-not $GrainOnly) {
-            $prio = Get-Line $observer '^\[mp\] jobs-config team=1 .*food=3'
+            $prio = Get-Line $observer '^\[mp\] jobs-config team=1 .*food=5'
             Add-Result 'food' "$observerLabel sees ${label}'s ""Nahrung"" priority that employed the farmer" ([bool]$prio -and "$f" -match 'employed=True') "$prio"
         }
     } else { Add-Result 'food' "$observerLabel sees ${label}'s field grow and its grain" $false "no field: $f" }
+}
+
+# Construction (0.13, Main.MpConstruction / MpWatchConstruction): a click-placed site is built by the hero by himself,
+# a workplace refuses items, nearby idle workers start on a new site at once; the observer sees the site's bar and its end.
+function Test-Construction([string]$name, [string]$label, [string]$observer, [string]$observerLabel) {
+    $c = Get-Line $name '^\[mp\] construction: '
+    Add-Result 'construction' "$label places a storehouse with a click and the hero builds it by himself" ([bool]("$c" -match 'ok=True')) "$c"
+    $r = Get-Line $name '^\[mp\] construction-refuse: '
+    Add-Result 'construction' "$label cannot put items into a field (refused by the authority)" ([bool]("$r" -match 'ok=True')) "$r"
+    $w = Get-Line $name '^\[mp\] construction-workers: '
+    Add-Result 'construction' "$label's nearby idle workers start on a new site at once" ([bool]("$w" -match 'ok=True')) "$w"
+    if (-not $observer) { return }
+    if ("$c" -match 'site #(\d+) ') {
+        $sid = $Matches[1]
+        $bars = @(Read-Log $observer | Where-Object { $_ -match "^\[mp\] sitebar #$sid .*value=0\.(\d+)" -and [int]$Matches[1] -gt 0 })
+        $done = Get-Line $observer "^\[mp\] sitebar-done #$sid .*bar=gone"
+        Add-Result 'construction' "$observerLabel sees the progress bar over ${label}'s site rise and vanish when finished" ($bars.Count -gt 0 -and [bool]$done) "bar lines $($bars.Count): $($bars | Select-Object -Last 1) | $done"
+    } else { Add-Result 'construction' "$observerLabel sees the progress bar over ${label}'s site rise and vanish when finished" $false "no site: $c" }
+}
+
+# Orders (0.13, Main.MpOrders): a storehouse clicked beyond the reach is placed only after the hero walked there, the hero
+# works at a field himself, a worker sent to the field is employed at once. The observer sees the site appear and the hero's
+# work (HeroWorkEvent: "[mp] herowork net=<n> building=#<id> working=True busy=True").
+function Test-Orders([string]$name, [string]$label, [string[]]$observers, [string]$observerLabel, [switch]$SeesStop, [switch]$JoinedLater) {
+    $pl = Get-Line $name '^\[mp\] orders-place: '
+    Add-Result 'orders' "$label clicks a storehouse beyond the reach: the hero walks there, it is placed only on arrival and he builds it" ([bool]("$pl" -match 'ok=True')) "$pl"
+    $h = Get-Line $name '^\[mp\] orders-hero: '
+    Add-Result 'orders' "$label's hero works at a field himself (sows it); walking away ends it" ([bool]("$h" -match 'ok=True')) "$h"
+    $w = Get-Line $name '^\[mp\] orders-worker: '
+    Add-Result 'orders' "$label's worker sent to the field is employed at once" ([bool]("$w" -match 'ok=True')) "$w"
+    if (-not $observers) { return }
+    if ("$pl" -match 'site #(\d+) ') {
+        $sid = $Matches[1]
+        # A later joiner gets the site with the snapshot ("building="), a connected observer sees it appear ("building+").
+        $pat = if ($JoinedLater) { "^\[mp\] building= #$sid " } else { "^\[mp\] building\+ #$sid " }
+        $seen = $observers | ForEach-Object { Get-Line $_ $pat } | Where-Object { $_ } | Select-Object -First 1
+        Add-Result 'orders' "$observerLabel sees ${label}'s far site$(if ($JoinedLater) { ' (snapshot)' } else { ' appear (after the walk)' })" ([bool]$seen) "$seen"
+        if ($JoinedLater) { return }
+    } else { Add-Result 'orders' "$observerLabel sees ${label}'s far site appear (after the walk)" $false "no site: $pl" }
+    if ("$h" -match 'field #(\d+) net=(\d+) ') {
+        $fid = $Matches[1]; $nid = $Matches[2]
+        $on = $observers | ForEach-Object { Get-Line $_ "^\[mp\] herowork net=$nid building=#$fid working=True busy=True" } | Where-Object { $_ } | Select-Object -First 1
+        $off = $observers | ForEach-Object { Get-Line $_ "^\[mp\] herowork net=$nid building=#$fid working=False" } | Where-Object { $_ } | Select-Object -First 1
+        Add-Result 'orders' "$observerLabel sees ${label}'s hero working at the field" ([bool]$on) "$on"
+        # 0.13: the work bar with the activity stands above the field on the observer's side too (BuildingViewHeroBars.cs).
+        $bar = $observers | ForEach-Object { Get-Line $_ "^\[mp\] herobar net=$nid building=#$fid shown=True text='Feld bestellen" } | Where-Object { $_ } | Select-Object -First 1
+        Add-Result 'orders' "$observerLabel sees the work bar above the field while ${label}'s hero works" ([bool]$bar) "$bar"
+        # Only an observer that stays connected until the end (the host) must also see him stop.
+        if ($SeesStop) { Add-Result 'orders' "$observerLabel sees ${label}'s hero stop working when he walks away" ([bool]$off) "$off" }
+    } else { Add-Result 'orders' "$observerLabel sees ${label}'s hero working at the field" $false "no hero line: $h" }
+}
+
+# Mine (0.13, Main.MpMine / MpWatchMine): the client builds a mine at rocks; "Stein" on, the job board employs workers who go
+# inside (hidden); mining is sped up and they carry stone to the store. The observer sees them inside (count) and the stone arrive;
+# an observer joining later (-JoinedLater) sees the mine and its count.
+function Test-Mine([string]$name, [string]$label, [string]$observer, [string]$observerLabel, [switch]$JoinedLater) {
+    $m = Get-Line $name '^\[mp\] mine: '
+    Add-Result 'mine' "$label builds a mine; workers go inside (hidden) and bring stone out to the store" ([bool]("$m" -match 'ok=True')) "$m"
+    if (-not $observer) { return }
+    if ("$m" -match 'mine #(\d+) .*stone=(\d+)->(\d+)') {
+        $mid = $Matches[1]; $s1 = $Matches[3]
+        if ($JoinedLater) {
+            $seen = Get-FirstLine $observer "^\[mp\] mine[=~] #$mid inside=\d"
+            Add-Result 'mine' "$observerLabel sees ${label}'s mine and its worker count" ([bool]$seen) "$seen"
+        } else {
+            $in = Get-FirstLine $observer "^\[mp\] mine[=~] #$mid inside=[1-9]"
+            $out = Get-Line $observer "^\[mp\] mine[=~] #$mid inside=0"
+            Add-Result 'mine' "$observerLabel sees ${label}'s workers vanish into the mine and come out again" ([bool]$in -and [bool]$out) "$in | $out"
+            $st = Get-FirstLine $observer "^\[mp\] village~ .*item\.stone=$s1( |$)"
+            Add-Result 'mine' "$observerLabel sees the mined stone arrive in the stockpile (stone=$s1)" ([bool]$st) "$st"
+        }
+    } else { Add-Result 'mine' "$observerLabel sees ${label}'s mine" $false "no mine: $m" }
+}
+
+# Town centre (0.13, Main.MpTownCentre): the client takes stone out of the stockpile, drinks at the town centre (the
+# server raises the water over several seconds and takes it from the village water stock) and a well with a worker
+# fills the water stock; the observer sees the stockpile after the withdrawal and the water stock drop.
+function Test-TownCentre([string]$name, [string]$label, [string[]]$observers, [string]$observerLabel) {
+    $t = Get-Line $name '^\[mp\] towncentre withdraw: '
+    Add-Result 'towncentre' "$label takes stone out of the stockpile at the town centre" ([bool]("$t" -match 'ok=True')) "$t"
+    $d = Get-Line $name '^\[mp\] towncentre drink: '
+    Add-Result 'towncentre' "$label drinks at the town centre: the server raises the water over several seconds, paid from the water stock" ([bool]("$d" -match 'ok=True')) "$d"
+    $wl = Get-Line $name '^\[mp\] towncentre well: '
+    Add-Result 'towncentre' "$label builds a well whose worker fills the water stock" ([bool]("$wl" -match 'ok=True')) "$wl"
+    if (-not $observers) { return }
+    if ("$t" -match '-> item\.stone=(\d+)') {
+        $after = $Matches[1]
+        $seen = $observers | ForEach-Object { Get-Line $_ "^\[mp\] village[=~] .*item\.stone=$after " } | Where-Object { $_ } | Select-Object -First 1
+        Add-Result 'towncentre' "$observerLabel sees ${label}'s withdrawal in the stockpile" ([bool]$seen) "$seen"
+    } else { Add-Result 'towncentre' "$observerLabel sees ${label}'s withdrawal in the stockpile" $false "no withdraw line: $t" }
+    if ("$d" -match '-> village\.water=(\d+)') {
+        $after = $Matches[1]
+        $seen = $observers | ForEach-Object { Get-Line $_ "^\[mp\] village[=~] .*village\.water=$after " } | Where-Object { $_ } | Select-Object -First 1
+        Add-Result 'towncentre' "$observerLabel sees the water stock drop after ${label}'s drinking" ([bool]$seen) "$seen"
+    } else { Add-Result 'towncentre' "$observerLabel sees the water stock drop after ${label}'s drinking" $false "no drink line: $d" }
+}
+
+# Forestry (0.13, Main.MpForestry / MpWatchForestry): the client's forester plants saplings carried from the stockpile in
+# its moved work area, the client plants one as the hero, a stump vanishes, all grow; the observer sees all of it.
+function Test-Forestry([string]$name, [string]$label, [string]$observer, [string]$observerLabel) {
+    $f = Get-Line $name '^\[mp\] forestry: '
+    Add-Result 'forestry' "${label}: forester plants saplings from the store in its moved area, the hero plants one, a stump vanishes" ([bool]("$f" -match 'ok=True')) "$f"
+    if (-not $observer) { return }
+    if ("$f" -match 'forester #(\d+) .*planted=(\S+) hero=(\S+) stump=(\S+):') {
+        $fid = $Matches[1]; $ids = @($Matches[2] -split ';') + @($Matches[3]); $stump = $Matches[4]
+        $seen = @($ids | Where-Object { $_ } | ForEach-Object { Get-Line $observer "^\[mp\] forest[=~] $([regex]::Escape($_)) (sapling|tree) " })
+        $allSeen = ($seen.Count -eq @($ids | Where-Object { $_ }).Count) -and -not ($seen | Where-Object { -not $_ })
+        Add-Result 'forestry' "$observerLabel sees ${label}'s planted saplings and trees (forester and hero)" $allSeen "$($seen -join ' | ')"
+        $grown = @($ids | Where-Object { $_ } | ForEach-Object { Get-Line $observer "^\[mp\] forest[=~] $([regex]::Escape($_)) tree " })
+        Add-Result 'forestry' "$observerLabel sees them grown into trees" (-not ($grown | Where-Object { -not $_ }) -and $grown.Count -gt 0) "$($grown -join ' | ')"
+        $cl = Get-Line $observer "^\[mp\] forest[=~] $([regex]::Escape($stump)) cleared"
+        Add-Result 'forestry' "$observerLabel sees the stump vanish" ([bool]$cl) "$cl"
+        $area = Get-Line $observer "^\[mp\] forest-area #$fid "
+        Add-Result 'forestry' "$observerLabel sees the moved work area" ([bool]$area) "$area"
+    } else { Add-Result 'forestry' "$observerLabel sees ${label}'s planted saplings and trees (forester and hero)" $false "no forestry line: $f" }
+}
+
+# Field care (0.13, Main.MpFieldCare / MpWatchFieldCare): the client builds a field, its farmer tends it while the grain grows
+# (job text on the mirrored unit, the growth timer jumps ahead), the harvest is the usual amount; the observer sees the
+# care actions and the growth jumping ahead.
+function Test-FieldCare([string]$name, [string]$label, [string]$observer, [string]$observerLabel) {
+    $c = Get-Line $name '^\[mp\] fieldcare: '
+    Add-Result 'fieldcare' "$label sees her farmer tend the growing field (job text, growth ahead) and the usual harvest" ([bool]("$c" -match 'ok=True')) "$c"
+    if (-not $observer) { return }
+    if ("$c" -match 'field #(\d+) ') {
+        $fid = $Matches[1]
+        $task = Get-FirstLine $observer "^\[mp\] fieldcare-task #\d+ field=#$fid text=(Feld gie|Unkraut j|Boden lockern)"
+        $boost = Get-FirstLine $observer "^\[mp\] fieldcare-boost #$fid \+\d\.\d s"
+        Add-Result 'fieldcare' "$observerLabel sees ${label}'s farmer tend the field and its growth jump ahead" ([bool]$task -and [bool]$boost) "$task | $boost"
+    } else { Add-Result 'fieldcare' "$observerLabel sees ${label}'s farmer tend the field and its growth jump ahead" $false "no field: $c" }
 }
 
 function Test-Errors([string]$group, [string[]]$names) {
@@ -326,7 +459,7 @@ $ready = Wait-Line 'server' '^\[server\] ready' 60
 Add-Result $G 'dedicated server starts on 127.0.0.1' ([bool]$ready -and [bool](Get-Line 'server' "listening on 127\.0\.0\.1:$port")) "$ready"
 
 if ($ready) {
-    Start-Game 'anna' (@("--join=$join", '--name=Anna', '--mp-test=a', '--mp-time=420', "--saves=$RunDir\anna_saves", "--settings=$setA") + $script:MpOnlyArg) | Out-Null
+    Start-Game 'anna' (@("--join=$join", '--name=Anna', '--mp-test=a', '--mp-time=540', "--saves=$RunDir\anna_saves", "--settings=$setA") + $script:MpOnlyArg) | Out-Null
     $aJoined = Wait-Line 'anna' '^\[mp\] joined as' 120
     Start-Game 'ben' (@("--join=$join", '--name=Ben', '--mp-test=b', '--mp-time=70', "--saves=$RunDir\ben_saves", "--settings=$setB") + $script:MpOnlyArg) | Out-Null
     $bJoined = Wait-Line 'ben' '^\[mp\] joined as' 120
@@ -375,7 +508,7 @@ if ($ready) {
         $againJoined = Get-Line 'ben_again' '^\[mp\] joined as'
         Add-Result $G 'rejoin after a crash replaces the stale connection' ([bool]$crashJoined -and [bool]$replaced -and [bool]$againJoined) "$replaced | $againJoined"
     }
-    if ($aJoined) { Wait-Exit 'anna' 600 | Out-Null }
+    if ($aJoined) { Wait-Exit 'anna' 720 | Out-Null }
     # Carl joins after Anna left: her chest and its content must come with the snapshot.
     if ($aJoined) {
         $setK = Write-Settings 'carl' 'Carl' 'c0000000000000000000000000000006'
@@ -454,9 +587,19 @@ if ($ready) {
     # Village (0.11): Anna deposits and builds; Carl (joining later) sees the stockpile she left.
     $finA = Test-Village 'anna' 'Anna' $null $null
     Test-Food 'anna' 'Anna' 'carl' 'Carl (joining later)' -GrainOnly
+    Test-Construction 'anna' 'Anna' $null $null
+    # Ben left long before and Carl joins after Anna: only the snapshot (the far site) can be seen; the live hero work is checked by Hanna.
+    Test-Orders 'anna' 'Anna' @('carl') 'Carl (joining later)' -JoinedLater
+    Test-Mine 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
+    Test-Forestry 'anna' 'Anna' 'carl' 'Carl (joining later)'
+    Test-FieldCare 'anna' 'Anna' $null $null
     $carlV = Get-FirstLine 'carl' '^\[mp\] village= '
     $carlFin = if ("$carlV" -match 'village= (.*)$') { $Matches[1] } else { '!' }
-    Add-Result 'village' 'Carl (joining later) sees the stockpile Anna left' ((Strip-Gathered $carlFin) -eq (Strip-Gathered $finA) -and $finA -match 'item\.') "Anna: $finA | Carl: $carlFin"
+    # Anna's well worker keeps filling the water stock on the server after she left: Carl may see more water.
+    $waterA = if ("$finA" -match 'village\.water=(\d+)') { [int]$Matches[1] } else { 0 }
+    $waterC = if ("$carlFin" -match 'village\.water=(\d+)') { [int]$Matches[1] } else { 0 }
+    $noWater = { param($s) ((Strip-Gathered $s) -replace 'village\.water=\d+ ?', '').Trim() }
+    Add-Result 'village' 'Carl (joining later) sees the stockpile Anna left' ((& $noWater $carlFin) -eq (& $noWater $finA) -and $waterC -ge $waterA -and $finA -match 'item\.') "Anna: $finA | Carl: $carlFin"
     # Research and ages (0.12, Main.MpTech / MpWatchTech): Anna researches Tragekoerbe and advances to Dorf;
     # Carl (joining later) gets age, techs and the unlocked school with the snapshot; the server saves tech.json.
     $techA = Get-Line 'anna' '^\[mp\] tech: '
@@ -465,6 +608,9 @@ if ($ready) {
     Add-Result 'research' 'Carl (joining later) sees age Dorf, the researched tech and the unlocked school' ([bool]("$techC" -match 'age=age\.village .*tech\.baskets.* school=open')) "$techC"
     $tfile = if ($world) { Join-Path $world.FullName 'entities/tech.json' } else { '' }
     Add-Result 'research' 'server saves the research state (entities/tech.json)' ([bool]($tfile -and (Test-Path $tfile) -and ((Get-Content $tfile -Raw) -match 'age\.village'))) "$tfile"
+    # Town centre (0.13): Anna takes stone out and drinks; Ben (connected meanwhile) or Carl (joining later) sees the stockpile.
+    # Live observers only in scenario 2 (Hanna): Ben left before and Carl joins after Anna (the final stockpile is checked above).
+    Test-TownCentre 'anna' 'Anna' $null $null
     # Job board (0.12, Main.MpJobs): Anna raises "Bauen", idle workers build a storehouse site by themselves.
     $jA = Get-Line 'anna' '^\[mp\] jobs: '
     Add-Result 'jobs' 'Anna raises "Bauen": idle workers build a storehouse site by themselves, capacity +100' ([bool]("$jA" -match 'ok=True')) "$jA"
@@ -484,6 +630,17 @@ if ($ready) {
         $cseen = Get-Line 'carl' "^\[mp\] unit= #$uid "
         Add-Result 'workers' "Carl (joining later) gets Anna's workers with the snapshot" ([bool]$cseen) "$cseen"
     } else { Add-Result 'workers' "Carl (joining later) gets Anna's workers with the snapshot" $false 'no workers line' }
+    # Tools (0.13, Main.MpTools / Main.MpWatchTools): Anna's worker breaks its stone axe and fetches a flint axe
+    # from the stockpile, her own axe breaks; Carl (joining later) gets the worker's tool slots with the snapshot.
+    $tA = Get-Line 'anna' '^\[mp\] tools: worker'
+    Add-Result 'tools' "Anna's worker breaks its stone axe, fetches a flint axe from the stockpile and chops on" ([bool]("$tA" -match 'ok=True')) "$tA"
+    $thA = Get-Line 'anna' '^\[mp\] tools: hero'
+    Add-Result 'tools' "Anna's own axe wears out and breaks" ([bool]("$thA" -match 'ok=True')) "$thA"
+    if ("$tA" -match 'worker #(\d+)') {
+        $tuid = $Matches[1]
+        $ct = Get-Line 'carl' "^\[mp\] unit-tools= #$tuid tool0=item\.flint_axe "
+        Add-Result 'tools' "Carl (joining later) gets the worker's flint axe with the snapshot" ([bool]$ct) "$ct"
+    } else { Add-Result 'tools' "Carl (joining later) gets the worker's flint axe with the snapshot" $false 'no tools line' }
     $ufile = if ($world) { Join-Path $world.FullName 'entities/units.json' } else { '' }
     Add-Result 'workers' 'server saves the units (entities/units.json)' ([bool]($ufile -and (Test-Path $ufile) -and ((Get-Content $ufile -Raw) -match '"worker"'))) "$ufile"
     $bfile = if ($world) { Join-Path $world.FullName 'entities/buildings.json' } else { '' }
@@ -518,17 +675,17 @@ if (-not $SkipHost) {
     $setH = Write-Settings 'hanna' 'Hanna' $idH
     $setD = Write-Settings 'dora' 'Dora' $idD
     $hostSaves = Join-Path $RunDir 'host_saves'
-    Start-Game 'hanna' (@("--host=$port2", '--bind=127.0.0.1', '--world=HostTest', '--seed=777', '--mp-test=host', '--mp-time=390',
+    Start-Game 'hanna' (@("--host=$port2", '--bind=127.0.0.1', '--world=HostTest', '--seed=777', '--mp-test=host', '--mp-time=660',
         "--saves=$hostSaves", "--settings=$setH") + $script:MpOnlyArg) | Out-Null
     $open = Wait-Line 'hanna' '^\[mp\] host open' 120
     Add-Result $H 'host opens its world on 127.0.0.1' ($open -match ': True') "$open"
     if ($open -match ': True') {
-        Start-Game 'dora' (@("--join=127.0.0.1:$port2", '--name=Dora', '--mp-test=walk', '--mp-time=330', "--saves=$RunDir\dora_saves", "--settings=$setD") + $script:MpOnlyArg) | Out-Null
+        Start-Game 'dora' (@("--join=127.0.0.1:$port2", '--name=Dora', '--mp-test=walk', '--mp-time=600', "--saves=$RunDir\dora_saves", "--settings=$setD") + $script:MpOnlyArg) | Out-Null
         $dJoined = Wait-Line 'dora' '^\[mp\] joined as' 120
         Add-Result $H 'Dora joins the host' ([bool]$dJoined) "$dJoined"
-        Wait-Exit 'dora' 480 | Out-Null
+        Wait-Exit 'dora' 750 | Out-Null
     }
-    Wait-Exit 'hanna' 540 | Out-Null
+    Wait-Exit 'hanna' 810 | Out-Null
     if ($open -match ': True') {
         $welcome = Get-Line 'dora' '^\[net\] welcome'
         Add-Result $H 'host keeps colour 0, guest gets another' ($welcome -match 'colour [1-7] ' -and (Get-Line 'dora' '^\[mp\] players') -match 'Hanna#1/c0') "$welcome"
@@ -564,22 +721,43 @@ if (-not $SkipHost) {
             $hd = Get-Line 'hanna' "^\[mp\] node $tid depleted=True"
             Add-Result 'workers' "Hanna (host) sees Dora's workers walk and the tree fall" ([bool]$hm -and [bool]$hd) "$hm | $hd"
         } else { Add-Result 'workers' "Hanna (host) sees Dora's workers walk and the tree fall" $false 'no workers line' }
+        # Tools (0.13): Dora's worker breaks its axe and fetches a flint axe; the host sees both changes; Dora's own axe breaks.
+        $tD = Get-Line 'dora' '^\[mp\] tools: worker'
+        Add-Result 'tools' "Dora (client of the host): her worker breaks its axe and fetches a flint axe from the stockpile" ([bool]("$tD" -match 'ok=True')) "$tD"
+        $thD = Get-Line 'dora' '^\[mp\] tools: hero'
+        Add-Result 'tools' "Dora's own axe wears out and breaks" ([bool]("$thD" -match 'ok=True')) "$thD"
+        if ("$tD" -match 'worker #(\d+)') {
+            $tuid = $Matches[1]
+            $hb = Get-Line 'hanna' "^\[mp\] unit-tools~ #$tuid tool0=- "
+            $hf = Get-Line 'hanna' "^\[mp\] unit-tools~ #$tuid tool0=item\.flint_axe "
+            Add-Result 'tools' "Hanna (host) sees the axe of Dora's worker break and the flint axe arrive" ([bool]$hb -and [bool]$hf) "$hb | $hf"
+        } else { Add-Result 'tools' "Hanna (host) sees the axe of Dora's worker break and the flint axe arrive" $false 'no tools line' }
         # Village (0.11): Dora deposits and builds a storehouse site, the host sees stockpile and site progress.
         $finD = Test-Village 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Food 'dora' 'Dora' 'hanna' 'Hanna (host)'
-        $hv = Get-Line 'hanna' '^\[mp\] village~ '
-        $hvText = if ("$hv" -match 'village~ (.*)$') { $Matches[1] } else { '!' }
+        Test-Construction 'dora' 'Dora' 'hanna' 'Hanna (host)'
+        Test-Orders 'dora' 'Dora' @('hanna') 'Hanna (host)' -SeesStop
+        Test-Mine 'dora' 'Dora' 'hanna' 'Hanna (host)'
+        Test-Forestry 'dora' 'Dora' 'hanna' 'Hanna (host)'
+        Test-FieldCare 'dora' 'Dora' 'hanna' 'Hanna (host)'
+        # The host keeps running after Dora left (her well worker still fills the water stock): one of the states
+        # the host saw must be exactly the last one Dora saw.
+        $hvAll = @(Read-Log 'hanna' | Where-Object { $_ -match '^\[mp\] village~ ' } | ForEach-Object { if ($_ -match 'village~ (.*)$') { $Matches[1] } })
+        $hvText = $hvAll | Where-Object { (Strip-Gathered $_) -eq (Strip-Gathered $finD) } | Select-Object -Last 1
+        if (-not $hvText) { $hvText = if ($hvAll.Count -gt 0) { $hvAll[-1] } else { '!' } }
         Add-Result 'village' "Hanna (host) sees Dora's stockpile" ((Strip-Gathered $hvText) -eq (Strip-Gathered $finD) -and $finD -match 'item\.') "Dora: $finD | Hanna: $hvText"
         # Research and ages (0.12): Dora (client) advances to Dorf, the host sees the new age and the unlocked school.
         $techD = Get-Line 'dora' '^\[mp\] tech: '
         Add-Result 'research' 'Dora (client of the host) researches a tech and advances to Dorf' ([bool]("$techD" -match 'ok=True')) "$techD"
         $techH = Get-Line 'hanna' '^\[mp\] tech~ .*age=age\.village .*school=open'
         Add-Result 'research' "Hanna (host) sees Dora's new age and the unlocked school" ([bool]$techH) "$techH"
+        # Town centre (0.13): Dora (client) takes stone out and drinks; Hanna (host) sees the stockpile change.
+        Test-TownCentre 'dora' 'Dora' @('hanna') 'Hanna (host)'
         # Job board (0.12): Dora raises "Bauen" (JobPriorityCommand), idle workers build her site; the host sees the priority.
         $jD = Get-Line 'dora' '^\[mp\] jobs: '
         Add-Result 'jobs' 'Dora (client of the host) raises "Bauen": idle workers build a storehouse site by themselves' ([bool]("$jD" -match 'ok=True')) "$jD"
-        $hj = Get-Line 'hanna' '^\[mp\] jobs-config team=1 .*build=3'
-        Add-Result 'jobs' "Hanna (host) sees Dora's job priority" ([bool]$hj) "$hj"
+        $hj = Get-Line 'hanna' '^\[mp\] jobs-config team=1 .*food=1 build=5'
+        Add-Result 'jobs' "Hanna (host) sees Dora's job priorities (0.13 levels: Nahrung Sehr niedrig, Bauen Sehr hoch)" ([bool]$hj) "$hj"
     }
 }
 

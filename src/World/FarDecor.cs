@@ -134,7 +134,7 @@ public static class FarDecor
                     var layer = data.Layers[kind];
                     int i = IndexOf(layer, key, id);
                     if (i < 0) continue;
-                    if (changes.IsDepleted(id)) Collapse(layer, i);
+                    if (changes.TryGet(id, out var st) && ForestryRules.HidesNatural(st)) Collapse(layer, i); // 0.13: planted trees
                     break;
                 }
                 continue;

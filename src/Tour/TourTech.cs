@@ -18,7 +18,7 @@ public partial class Main
     /// <summary>
     /// Single-player tour step (--shots), runs after the village step: the world starts in "Siedlung" (resource
     /// bar), the school is greyed in the build menu ("Benötigt: Zeitalter Dorf") and the authority refuses it;
-    /// T opens the research window, "Erforschen" (real clicks) queues Tragekörbe (cost from the stockpile,
+    /// T does nothing any more (0.13), the "Forschung" button of the town centre window opens the research window, "Erforschen" (real clicks) queues Tragekörbe (cost from the stockpile,
     /// screenshot "research"), a second tech is queued and cancelled (refund), Tragekörbe finishes (+5 carry),
     /// "Aufsteigen" advances to Dorf (announcement, bar, screenshot "age_up") and the school becomes
     /// available and is placed. Prints "[auto] research: …".
@@ -66,14 +66,33 @@ public partial class Main
             bool refused = notices.Contains("Benötigt: Zeitalter Dorf") && !_session.Buildings.All.Any(b => b.Def == TechSchool);
             GD.Print($"[auto] research: age '{_hud.Resources.AgeText}', school card '{cardLock}', local check '{localCheck}', authority refused {refused} ok={first && cardLock == "Benötigt: Zeitalter Dorf" && localCheck == cardLock && refused}");
 
-            // 2) Stockpile for Tragekörbe, Steinwerkzeuge and Dorf; T opens the research window.
+            // 2) Stockpile for Tragekörbe, Steinwerkzeuge and Dorf; T does nothing any more (0.13), the
+            //    "Forschung" button of the town centre window opens the research window (real click).
             _authority.VillageDeposit(team, "item.wood", 300);
             _authority.VillageDeposit(team, "item.stone", 100);
+            _authority.VillageDeposit(team, "item.planks", 60); // 0.13: school and mill need planks
             _authority.VillageDeposit(team, "item.apple", 40); // 480 Nahrung
             PressKey(Key.T);
             await Frames(4);
             var w = ResearchWindow.Find(_hud);
-            bool opened = w != null && w.IsOpen;
+            bool noKey = w != null && !w.IsOpen && !InputMap.HasAction("toggle_research");
+            bool viaButton = false;
+            if (tc != null)
+            {
+                var tf = tc.GetFootprint();
+                _world.TeleportPlayer(tf.CenterX, tf.Z0 + tf.D + 1.2);
+                await Frames(2);
+                p.RaiseBuildingUsed(tc);
+                await Frames(3);
+                var vw = VillageWindow.Find(_hud);
+                if (vw != null && vw.IsOpen)
+                {
+                    Click(vw.ResearchRect.GetCenter());
+                    await Frames(4);
+                    viaButton = !vw.IsOpen && w != null && w.IsOpen;
+                }
+            }
+            bool opened = noKey && viaButton;
             int food0 = store.Count(team, VillageRules.Food), wood0 = store.Count(team, "item.wood");
             if (w != null)
             {
@@ -118,7 +137,7 @@ public partial class Main
                 rig.ZoomTo(d0, rig.Pitch);
                 GD.Print($"[auto] research: wheel over the window keeps zoom {keptOver} ({d0:0.0} -> {rig.TargetDistance:0.0}), beside it zooms {zoomedOutside} ok={keptOver && zoomedOutside}");
             }
-            GD.Print($"[auto] research: window open {opened} (T), Tragekörbe queued {queued}, second queued {second}, cancelled with refund {cancelled} ok={opened && queued && second && cancelled}");
+            GD.Print($"[auto] research: T ignored {noKey}, window open by the town centre button {viaButton}, Tragekörbe queued {queued}, second queued {second}, cancelled with refund {cancelled} ok={opened && queued && second && cancelled}");
 
             // 3) Tragekörbe finishes: +5 carry for the workers.
             bool done = await WaitFor(() => tech.Of(team).Has(TechBaskets), TechDatabase.Get(TechBaskets).Seconds + 8);
@@ -192,6 +211,7 @@ public partial class Main
     /// <summary>
     /// Multiplayer test step (roles "a" and "walk"), after the village step: gets exactly the cost of
     /// Tragekörbe and the Dorf advance into the stockpile (debug command, so the stockpile ends as it was),
+    /// walks to the town centre and opens the research window with its "Forschung" button (0.13: the only way in),
     /// researches Tragekörbe and advances to Dorf through the research window; the school must then be
     /// unlocked in the build menu. Prints "[mp] tech: … ok=…" and "[mp] tech-final …".
     /// </summary>
@@ -219,8 +239,24 @@ public partial class Main
                 result = "no research window";
                 return;
             }
-            w.Open();
+            var p = _world.Player;
+            var tc = _session.Buildings.All.Where(b => b.Def == VillageRules.TownCenter && b.Construction == null)
+                .OrderBy(b => b.GetFootprint().DistanceTo(p.WorldX, p.WorldZ)).FirstOrDefault();
+            if (tc == null)
+            {
+                result = "no town centre";
+                return;
+            }
+            p.StartUsing(tc);
+            await WaitFor(() => !InGame || VillageWindow.Find(_hud) is { IsOpen: true } vw && vw.BuildingId == tc.Id, 60);
+            if (!InGame) return;
+            bool viaButton = VillageWindow.Find(_hud)?.PressResearch() == true;
             await Frames(3);
+            if (!viaButton || !w.IsOpen)
+            {
+                result = "the town centre's research button did not open the research window";
+                return;
+            }
             bool pressed = w.Press(TechBaskets);
             bool researched = await WaitFor(() => !InGame || tech.Of(team).Has(TechBaskets), TechDatabase.Get(TechBaskets).Seconds + 20);
             if (!InGame) return;
@@ -233,7 +269,7 @@ public partial class Main
             string schoolLock = LocalBuildingLock(BuildingDatabase.Get(TechSchool));
             bool restored = await WaitFor(() => !InGame || expect.All(kv => store.Count(team, kv.Key) == kv.Value - need[kv.Key]), 5);
             ok = granted && pressed && researched && pressedAge && reached && schoolLock == null; // restored: info only (workers may deliver meanwhile)
-            result = Inv($"granted {granted}, researched {TechBaskets} {researched}, reached {AgeVillage} {reached}, school {(schoolLock == null ? "open" : schoolLock)}, stockpile restored {restored}, in {(Time.GetTicksMsec() - start) / 1000.0:0.0} s");
+            result = Inv($"granted {granted}, opened by the town centre button, researched {TechBaskets} {researched}, reached {AgeVillage} {reached}, school {(schoolLock == null ? "open" : schoolLock)}, stockpile restored {restored}, in {(Time.GetTicksMsec() - start) / 1000.0:0.0} s");
         }
         finally
         {

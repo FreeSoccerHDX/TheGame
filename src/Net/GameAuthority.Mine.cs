@@ -1,0 +1,264 @@
+using System;
+using System.Collections.Generic;
+using ModularSandbox.Game;
+
+namespace ModularSandbox.Net;
+
+// Mine (0.13; rules and texts in src/Game/Mine.cs). Every building def with a "mine" block registers a
+// WorkplaceTick (GameAuthority.Jobs.cs): an employed worker walks to the portal (MoveUnitTo) and goes
+// inside (UnitActivity.Inside, synced with UnitUpsertEvent and the poses). Inside workers skip the whole
+// unit step (StepUnits calls MineInsideStep before anything else): no path, no separation, nothing sent,
+// only a progress counter. When the load (WorkerCarryCapacity, research included) is mined the worker
+// comes out with it in his hands (Unit.Carry, saved), walks to the nearest drop-off, deposits and goes
+// back in. A full store lets him rest there (RestUnit, 0.12 rules; StillBlocked checks the load).
+// The fraction of the current load is not saved (a loaded world starts the load again).
+public sealed partial class GameAuthority
+{
+    /// <summary>A worker came out of a mine with a load: mine, item, count (tests, logs).</summary>
+    public event Action<Building, string, int> MineProduced;
+    /// <summary>A worker went into (true) or came out of (false) a mine (tests, logs).</summary>
+    public event Action<Unit, Building, bool> MineEntered;
+
+    sealed class MineJob
+    {
+        public long Building;
+        public string Item;
+        public double Rate;
+        public double Progress;
+        public int Trip;
+        public bool Moving;
+        public double MX, MZ;
+        public int Tries;
+    }
+
+    readonly Dictionary<long, MineJob> _mineJobs = new();
+
+    /// <summary>Registers the worker behaviour of every mine def (called from the constructor; data loaded before).</summary>
+    void RegisterMineWorkplaces()
+    {
+        RegisterWorkplace(MineRules.Mine, (a, u, b, dt) => a.MineWork(u, b, dt));
+        foreach (var def in BuildingDatabase.All)
+            if (MineRules.IsMine(def)) RegisterWorkplace(def.Id, (a, u, b, dt) => a.MineWork(u, b, dt));
+    }
+
+    /// <summary>Workers inside a mine right now.</summary>
+    public int InsideCount(long mineId)
+    {
+        int n = 0;
+        if (Units == null) return 0;
+        foreach (var u in Units.All)
+            if (u.Activity == UnitActivity.Inside && u.Order == UnitOrder.Work && u.Target == mineId) n++;
+        return n;
+    }
+
+    /// <summary>Share (0..1) of the current load a worker inside a mine has mined (tests, panels); 0 outside.</summary>
+    public double MineProgress(Unit u)
+    {
+        if (u == null || u.Activity != UnitActivity.Inside || !_mineJobs.TryGetValue(u.Id, out var j)) return 0;
+        return Math.Clamp(j.Progress / Math.Max(1, WorkerCarryCapacity(u.Team)), 0, 1);
+    }
+
+    /// <summary>Tests: the workers inside a mine have mined <paramref name="seconds"/> more (they come out on their next step when the load is full).</summary>
+    public void DebugMineAdvance(long mineId, double seconds)
+    {
+        var b = Buildings?.Get(mineId);
+        if (b == null || !(seconds > 0) || !double.IsFinite(seconds) || Units == null) return;
+        foreach (var u in Units.All)
+        {
+            if (u.Activity != UnitActivity.Inside || u.Order != UnitOrder.Work || u.Target != mineId) continue;
+            var j = MineJobOf(u, b);
+            if (j.Item != null) j.Progress += seconds * j.Rate;
+        }
+    }
+
+    MineJob MineJobOf(Unit u, Building b)
+    {
+        if (!_mineJobs.TryGetValue(u.Id, out var j) || j.Building != b.Id)
+        {
+            if (_mineJobs.Count > 64 + Units.Count) PruneMineJobs();
+            _mineJobs[u.Id] = j = new MineJob { Building = b.Id };
+        }
+        return j;
+    }
+
+    void PruneMineJobs()
+    {
+        var gone = new List<long>();
+        foreach (long id in _mineJobs.Keys)
+            if (Units.Get(id) == null) gone.Add(id);
+        foreach (long id in gone) _mineJobs.Remove(id);
+    }
+
+    /// <summary>
+    /// A worker inside a mine (called by StepUnits before the normal step): mines on; false when he comes
+    /// out (load full, no longer employed there, the mine is gone) — then the normal step runs this tick.
+    /// </summary>
+    bool MineInsideStep(Unit u, double dt)
+    {
+        var b = u.Order == UnitOrder.Work ? Buildings.Get(u.Target) : null;
+        var def = BuildingDatabase.Get(b?.Def);
+        if (b == null || b.Construction != null || !MineRules.IsMine(def))
+        {
+            Mark(u, () => u.Activity = UnitActivity.Idle); // visible again where he went in
+            if (b != null) MineEntered?.Invoke(u, b, false);
+            return false;
+        }
+        var j = MineJobOf(u, b);
+        JobOf(u).AtWork = true; // also after loading a world with workers inside
+        if (j.Item == null)
+        {
+            (j.Item, j.Rate) = MineRules.Pick(def.Mine, u.Id, j.Trip);
+            if (j.Item == null)
+            {
+                Mark(u, () => u.Activity = UnitActivity.Idle);
+                return false;
+            }
+        }
+        j.Progress += dt * j.Rate * GatherSpeedOf(u, ResourceKind.Rock);
+        int cap = WorkerCarryCapacity(u.Team);
+        if (j.Progress + 1e-9 < cap) return true;
+        string item = j.Item;
+        j.Item = null;
+        j.Progress = 0;
+        j.Moving = false;
+        Mark(u, () =>
+        {
+            u.Activity = UnitActivity.Idle;
+            u.Carry = item;
+            u.CarryCount = cap;
+            u.Delivering = true;
+        });
+        MineProduced?.Invoke(b, item, cap);
+        MineEntered?.Invoke(u, b, false);
+        return false;
+    }
+
+    /// <summary>The WorkplaceTick of a mine: deliver a load, else walk to the portal and go in.</summary>
+    void MineWork(Unit u, Building b, double dt)
+    {
+        var def = BuildingDatabase.Get(b.Def);
+        if (def?.Mine == null || b.Construction != null) return;
+        var j = MineJobOf(u, b);
+        if (u.CarryCount > 0 && u.Carry != null)
+        {
+            MineDeliver(u, j);
+            return;
+        }
+        if (u.Delivering || u.NoDropOff || u.Carry != null)
+            Mark(u, () =>
+            {
+                u.Delivering = false;
+                u.NoDropOff = false;
+                u.Carry = null;
+                u.CarryCount = 0;
+            });
+        if (u.Auto && JobPriority(u.Team, JobRules.CategoryOf(def)) <= 0)
+        {
+            SetIdle(u); // the priority went off while he carried a load: done after the trip
+            return;
+        }
+        var (px, pz) = MineRules.Portal(b, def);
+        if (!MineGoTo(u, j, px, pz)) return;
+        var (item, rate) = MineRules.Pick(def.Mine, u.Id, j.Trip);
+        if (item == null)
+        {
+            u.Activity = UnitActivity.Idle;
+            return;
+        }
+        if (FreeOf(u.Team, item, fresh: false) <= 0)
+        {
+            RestUnit(u); // the store is full: no use mining
+            return;
+        }
+        j.Item = item;
+        j.Rate = rate;
+        j.Progress = 0;
+        j.Trip++;
+        j.Moving = false;
+        j.Tries = 0;
+        var (fx, fz) = MineRules.Front(b.Rotation);
+        Face(u, -fx, -fz);
+        Mark(u, () => u.Activity = UnitActivity.Inside);
+        MineEntered?.Invoke(u, b, true);
+    }
+
+    /// <summary>Carries the load to the nearest drop-off and deposits it (rests there when the store is full).</summary>
+    void MineDeliver(Unit u, MineJob j)
+    {
+        if (!u.Delivering) Mark(u, () => u.Delivering = true);
+        var drop = NearestDropOff(u, out var f);
+        if (drop == null)
+        {
+            if (!u.NoDropOff) Mark(u, () => u.NoDropOff = true);
+            u.Activity = UnitActivity.Idle;
+            return;
+        }
+        if (u.NoDropOff) Mark(u, () => u.NoDropOff = false);
+        if (f.DistanceTo(u.X, u.Z) > UnitRules.BuildingReach)
+        {
+            var (sx, sz) = StandAt(u, f);
+            if (MineGoTo(u, j, sx, sz) && f.DistanceTo(u.X, u.Z) > UnitRules.BuildingReach && ++j.Tries > 3)
+            {
+                j.Tries = 0;
+                RestUnit(u); // cannot get there: try again later
+            }
+            return;
+        }
+        j.Moving = false;
+        j.Tries = 0;
+        u.Activity = UnitActivity.Idle;
+        Face(u, f.CenterX - u.X, f.CenterZ - u.Z);
+        string item = u.Carry;
+        int offered = u.CarryCount;
+        int accepted = Math.Clamp(Deposit(u.Team, item, offered), 0, offered);
+        UnitDeposited?.Invoke(u, item, offered, accepted);
+        Mark(u, () =>
+        {
+            u.CarryCount -= accepted;
+            if (u.CarryCount <= 0)
+            {
+                u.Carry = null;
+                u.CarryCount = 0;
+                u.Delivering = false;
+            }
+        });
+        if (u.CarryCount > 0) RestUnit(u); // the store is full: rest (0.12), StillBlocked looks at the load
+    }
+
+    /// <summary>Walks to (x, z) with one MoveUnitTo per target; true when there (or the walk ended).</summary>
+    bool MineGoTo(Unit u, MineJob j, double x, double z)
+    {
+        if (Dist(u.X, u.Z, x, z) <= 0.4)
+        {
+            j.Moving = false;
+            return true;
+        }
+        if (!j.Moving || Dist(j.MX, j.MZ, x, z) > 0.05)
+        {
+            j.MX = x;
+            j.MZ = z;
+            j.Moving = true;
+            MoveUnitTo(u, x, z);
+            return false;
+        }
+        bool arrived = UnitArrived(u);
+        if (arrived) j.Moving = false;
+        return arrived;
+    }
+
+    /// <summary>The mine's placement rule (rock nodes — present or mined — near the footprint, or a slope); null = fine or no mine.</summary>
+    static string MinePlacementProblem(BuildingDef def, Footprint f, Func<double, double, float> groundAt, INodeLookup nodes)
+    {
+        var m = def?.Mine;
+        if (m == null) return null;
+        List<(double X, double Z)> rocks = null;
+        if (nodes != null)
+        {
+            rocks = new List<(double, double)>();
+            double half = Math.Sqrt(f.W * f.W + f.D * f.D) * 0.5;
+            foreach (var (id, facts) in nodes.Near(f.CenterX, f.CenterZ, half + m.RockRange))
+                if (id.Kind == ResourceKind.Rock && facts.Def != null) rocks.Add((facts.X, facts.Z));
+        }
+        return MineRules.PlacementProblem(def, f, groundAt, rocks);
+    }
+}

@@ -21,8 +21,8 @@ public partial class Main
     /// "food_menu"), a storehouse and a forester. Idle workers next to them are employed by the job board
     /// ("Nahrung" and "Transport" on): the field is sown and (time jump) ripens, carriers bring its grain
     /// into the mill, the mill bakes bread with a turning sail, carriers take fish, Jagdfleisch and apples
-    /// to the store (screenshots "food", "food_produce"). Then the forester plants saplings on felled spots
-    /// (screenshot "forester") that grow into trees. Priorities go back to "Aus". Prints "[auto] food: … ok=…".
+    /// to the store (screenshots "food", "food_produce"). Then carriers bring saplings from the store and the
+    /// forester plants them in his area (screenshot "forester"); they grow into trees (0.13). Priorities go back to "Aus". Prints "[auto] food: … ok=…".
     /// </summary>
     async Task TourFood(string dir)
     {
@@ -43,6 +43,7 @@ public partial class Main
         {
             _authority.VillageDeposit(team, "item.wood", 300);
             _authority.VillageDeposit(team, "item.stone", 80);
+            _authority.VillageDeposit(team, "item.planks", 60); // 0.13: school and mill need planks
 
             // 1) A shore: the fisher's hut must stand close to water.
             var fisherDef = BuildingDatabase.Get(FoodRules.Fisher);
@@ -99,8 +100,13 @@ public partial class Main
             var mill = await Place(FoodRules.Mill, cx + ax * 7 - ox * 4, cz + az * 7 - oz * 4);
             var hunter = await Place(FoodRules.Hunter, cx + ax * 13 + ox * 6, cz + az * 13 + oz * 6);
             // The gatherer next to broadleaf trees (apples), as close to the others as possible.
-            var apple = FindNode(cx + ax * 13 - ox * 6, cz + az * 13 - oz * 6, n => n.IsTree && n.Def?.Id == ResourceDatabase.BroadleafTree && !_session.Changes.IsDepleted(n.Id), 150);
-            var gatherer = apple != null ? await Place(FoodRules.Gatherer, apple.X, apple.Z + 4, 10) : null;
+            // 0.13: several candidates (in dense forest on flat land the nearest tree may have no free cell around it).
+            double gx0 = cx + ax * 13 - ox * 6, gz0 = cz + az * 13 - oz * 6;
+            Building gatherer = null;
+            foreach (var apple in _world.Resources.Near(gx0, gz0, 150)
+                         .Where(n => n.IsTree && n.Def?.Id == ResourceDatabase.BroadleafTree && !_session.Changes.IsDepleted(n.Id))
+                         .OrderBy(n => Dist(n.X, n.Z, gx0, gz0)).Take(12).ToList())
+                if ((gatherer = await Place(FoodRules.Gatherer, apple.X, apple.Z + 4, 10)) != null) break;
             menu.Open();
             menu.Select(FoodRules.Field);
             await Frames(2);
@@ -214,33 +220,31 @@ public partial class Main
                      + $"carried to the store: {string.Join(", ", carriedOut.Select(Name))}; Nahrung {food0} -> {store.Count(team, VillageRules.Food)} ok={chain && outs && ripeModel == FoodRules.RipeStage}");
             await Shot(dir, "food_produce");
 
-            // 7) Felled trees around the forester: the employed forester plants saplings, they grow into trees.
-            var felled = new List<ResourceId>();
-            foreach (var (id, facts) in _authority.Nodes.Near(ff.CenterX, ff.CenterZ, FoodRules.ForestRange - 1)
-                         .Where(n => n.Id.Kind == ResourceKind.Tree && n.Facts.Def != null && !_session.Changes.IsDepleted(n.Id))
-                         .OrderBy(n => Dist(n.Facts.X, n.Facts.Z, ff.CenterX, ff.CenterZ)).Take(4).ToList())
-            {
-                _session.Changes.Harvest(id, facts.MaxUnits, 0f, facts.MaxUnits + 5);
-                if (_session.Changes.IsDepleted(id)) felled.Add(id);
-            }
+            // 7) 0.13: carriers bring saplings from the store to the forester, who plants them on free ground in
+            // his area; they grow into trees (planted trees: WorldChanges, PlantedTreeView).
+            // The forester here stands far from any drop-off, so the saplings go straight into his store (the
+            // carrier path is covered by the forestry step).
+            _authority.InsertInto(forester, ForestryRules.SaplingBroadleaf, 2);
+            _authority.InsertInto(forester, ForestryRules.SaplingConifer, 1);
+            var (acx, acz) = ForestryRules.AreaCentre(forester);
+            List<ResourceId> Planted() => _session.Changes.Find((id, s) => ForestryRules.IsSapling(s) && Dist(s.Plant.X, s.Plant.Z, acx, acz) <= FoodRules.ForestRange + 0.5).Select(kv => kv.Key).ToList();
             _world.TeleportPlayer(ff.CenterX, ff.Z1 + 7);
             rig.RotateTo(0f);
-            rig.ZoomTo(20f, 45f);
+            rig.ZoomTo(24f, 50f);
             rig.SnapToTarget();
-            await WaitUntil(() => (forester.Food?.Saplings?.Count ?? 0) >= Math.Min(2, felled.Count), 45);
-            _authority.DebugFoodAdvance(forester.Id, FoodRules.SaplingGrowSeconds * 0.55);
-            await Wait(1.5);
-            int saplings = forester.Food?.Saplings?.Count ?? 0;
-            var view = _world.Buildings.GetNodeOrNull<SaplingView>("Saplings");
+            await WaitUntil(() => Planted().Count >= 2, 90);
+            var plantedIds = Planted();
+            _authority.DebugForestAdvance(FoodRules.SaplingGrowSeconds * 0.55);
+            await Wait(2.5);
+            var view = _world.Buildings.GetNodeOrNull<PlantedTreeView>("PlantedTrees");
             await Shot(dir, "forester");
-            GD.Print($"[auto] food: forester #{forester.Id} (worker employed {_authority.WorkersAt(forester.Id)}) felled {felled.Count} trees around, {saplings} saplings (stage {forester.Food?.Saplings?.FirstOrDefault()?.Stage}), drawn {view?.Count} ok={felled.Count > 0 && saplings > 0 && view?.Count == saplings}");
-            var grownIds = forester.Food?.Saplings?.Select(s => s.Node).ToList() ?? new List<string>();
-            _authority.DebugFoodAdvance(forester.Id, FoodRules.SaplingGrowSeconds);
-            await WaitUntil(() => (forester.Food?.Saplings?.Count ?? 0) == 0, 6);
-            bool grown = grownIds.Count > 0 && grownIds.All(n => ResourceId.TryParse(n, out var id) && !_session.Changes.IsDepleted(id));
+            GD.Print($"[auto] food: forester #{forester.Id} (worker employed {_authority.WorkersAt(forester.Id)}) planted {plantedIds.Count} saplings from the store ({_authority.FoodStatus(forester)}), drawn {view?.SaplingCount} ok={plantedIds.Count >= 2 && view?.SaplingCount >= plantedIds.Count}");
+            _authority.DebugForestAdvance(FoodRules.SaplingGrowSeconds);
+            await WaitUntil(() => plantedIds.All(id => _session.Changes.TryGet(id, out var st) && st.Plant?.Grown == true), 8);
+            bool grown = plantedIds.Count > 0 && plantedIds.All(id => _session.Changes.TryGet(id, out var st) && st.Plant?.Grown == true && !_session.Changes.IsDepleted(id));
             await Wait(1.0);
             await Shot(dir, "forester_grown");
-            GD.Print($"[auto] food: saplings grew into trees {grown} ({string.Join(", ", grownIds)}), drawn saplings {view?.Count} ok={grown && view?.Count == 0}");
+            GD.Print($"[auto] food: saplings grew into trees {grown} ({string.Join(", ", plantedIds)}), drawn trees {view?.TreeCount} ok={grown && view?.TreeCount >= plantedIds.Count}");
         }
         finally
         {
@@ -330,14 +334,17 @@ public partial class Main
             menu.Select(def.Id);
             await Frames(2);
             (int X, int Z)? spot = null;
+            string problem = "no free spot";
+            Building Found() => spot is { } s2 ? _session.Buildings.All.FirstOrDefault(b => b.Def == def.Id && b.X == s2.X && b.Z == s2.Z) : null;
+            // The server may still refuse a spot the client thinks free (e.g. trees the forestry step just grew
+            // there reach the client a moment later): then the next candidate.
             foreach (var (dx, dz) in new[] { (3, 3), (-7, 2), (2, -7), (-7, -7), (6, -3) })
             {
                 spot = FreeCell(def, (int)Math.Floor(p.WorldX) + dx, (int)Math.Floor(p.WorldZ) + dz);
-                if (spot != null) break;
+                if (spot is not { } sp) continue;
+                problem = menu.PlaceAt(sp.X, sp.Z) ?? "sent, not placed by the server";
+                if (await WaitFor(() => !InGame || Found() != null, 4)) break;
             }
-            string problem = spot is { } sp ? menu.PlaceAt(sp.X, sp.Z) : "no free spot";
-            Building Found() => spot is { } s2 ? _session.Buildings.All.FirstOrDefault(b => b.Def == def.Id && b.X == s2.X && b.Z == s2.Z) : null;
-            await WaitFor(() => !InGame || Found() != null, 5);
             menu.Close();
             var field = Found();
             if (field == null)

@@ -7,35 +7,35 @@ using ModularSandbox.Net;
 namespace ModularSandbox.UI;
 
 /// <summary>
-/// "Mehrspieler" from the main menu: player name and the list of saved servers
-/// (<see cref="GameSettings.Servers"/>). Beitreten (also double click or Enter on a row),
-/// Server hinzufügen / Bearbeiten (small form: name and address), Entfernen (with
-/// confirmation), Direkt verbinden (an address that is not saved) and Zurück. The last joined
-/// or selected server is preselected next time.
+/// "Mehrspieler" page of the main menu (0.13 layout, see <see cref="MenuBrowser"/>): player name
+/// and the list of saved servers (<see cref="GameSettings.Servers"/>) next to the menu buttons.
+/// One click selects a server and shows its details (name and address editable in place, last
+/// join: world, players, version), Verbinden (also double click or Enter on a row), Entfernen
+/// (with confirmation). "Server hinzufügen" and "Direkt verbinden" are buttons of the menu
+/// column (<see cref="OpenAddForm"/>, <see cref="OpenDirectForm"/>) and open small forms here.
+/// The last joined or selected server is preselected next time.
 /// </summary>
 /// <remarks>
-/// While busy (see <see cref="SetBusy"/>) everything is locked and "Zurück" reads "Abbrechen";
-/// it (and Esc) still raises <see cref="BackRequested"/>, which should cancel the pending join.
-/// Esc first closes an open form or confirmation.
+/// While busy (see <see cref="SetBusy"/>) everything is locked and the menu's "Zurück" reads
+/// "Abbrechen"; it (and Esc) still raises <see cref="BackRequested"/>, which should cancel the
+/// pending join. Esc first closes an open form or confirmation.
 /// </remarks>
 public partial class MultiplayerDialog : Control
 {
     public event Action<JoinRequest> JoinRequested;
     public event Action BackRequested;
 
-    static readonly StyleBoxFlat RowNormal = UiTheme.Box(new Color(0.10f, 0.17f, 0.22f), 6, new Color(1, 1, 1, 0.05f), 1, 16, 9);
-    static readonly StyleBoxFlat RowSelected = UiTheme.Box(new Color(0.14f, 0.29f, 0.38f), 6, UiTheme.AccentHover, 2, 16, 9);
+    /// <summary>Focus target outside the panel (the menu's "Zurück"/"Abbrechen" button), set by the menu.</summary>
+    public Control BackFocus { get; set; }
 
+    readonly PanelContainer _frame;
+    readonly BoxContainer _body;
+    readonly PanelContainer _details;
+    readonly Label _count;
     readonly LineEdit _name;
     readonly Control _listArea;
     readonly VBoxContainer _list;
     readonly Label _empty;
-    readonly Button _add;
-    readonly Button _edit;
-    readonly Button _remove;
-    readonly Button _direct;
-    readonly Button _back;
-    readonly Button _join;
     readonly Label _error;
     readonly HBoxContainer _statusRow;
     readonly Label _status;
@@ -43,8 +43,22 @@ public partial class MultiplayerDialog : Control
     int _selected = -1;
     bool _busy;
     double _time;
+    /// <summary>Index of the saved server being joined (-1 = a direct address).</summary>
+    int _joining = -1;
 
-    // "Server hinzufügen" / "Bearbeiten"
+    // details card
+    readonly Control _detailContent;
+    readonly Label _noSelection;
+    readonly Label _dTitle;
+    readonly LineEdit _dName;
+    readonly LineEdit _dAddress;
+    readonly Button _dSave;
+    readonly Label _dError;
+    readonly Label _dLast, _dWorld, _dPlayers, _dVersion;
+    readonly Button _join;
+    readonly Button _remove;
+
+    // "Server hinzufügen" / "Bearbeiten" (form)
     readonly Control _form;
     readonly Label _formTitle;
     readonly LineEdit _formName;
@@ -67,17 +81,13 @@ public partial class MultiplayerDialog : Control
     public MultiplayerDialog()
     {
         SetAnchorsPreset(LayoutPreset.FullRect);
-        var box = UiTheme.CenteredPanel(this, 760, 12);
+        MouseFilter = MouseFilterEnum.Ignore;
 
-        box.AddChild(UiTheme.Label("Mehrspieler", 30, UiTheme.Text, bold: true));
-        var intro = UiTheme.Label("Tritt einem Server oder der Welt eines Mitspielers bei. Die eigene Welt öffnest du im Pausemenü mit „Für Mitspieler öffnen“.", 15, UiTheme.TextDim);
-        intro.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        box.AddChild(intro);
-        box.AddChild(UiTheme.Spacer(2));
+        _frame = MenuBrowser.Frame(this, out var content);
+        _count = MenuBrowser.Header(content, "Server", out _);
 
-        var nameRow = UiTheme.HBox(18);
-        var nameLabel = UiTheme.Label("Spielername", 17, UiTheme.TextDim);
-        nameLabel.CustomMinimumSize = new Vector2(140, 0);
+        var nameRow = UiTheme.HBox(14);
+        var nameLabel = UiTheme.Label("Spielername", 16, UiTheme.TextDim);
         nameLabel.VerticalAlignment = VerticalAlignment.Center;
         nameRow.AddChild(nameLabel);
         _name = new LineEdit
@@ -89,48 +99,16 @@ public partial class MultiplayerDialog : Control
         _name.TextSubmitted += _ => JoinSelected();
         _name.TextChanged += _ => HideError();
         nameRow.AddChild(_name);
-        box.AddChild(nameRow);
+        content.AddChild(nameRow);
 
-        box.AddChild(UiTheme.Spacer(2));
-        var caption = UiTheme.Label("Server", 15, UiTheme.AccentHover, bold: true);
-        box.AddChild(caption);
-
-        // Framed list area (also frames the empty-list hint).
-        var frame = new PanelContainer();
-        frame.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.03f, 0.065f, 0.09f, 0.55f), 8, new Color(1, 1, 1, 0.05f), 1, 8, 8));
-        _listArea = frame;
-        box.AddChild(frame);
-        var scroll = new ScrollContainer
-        {
-            CustomMinimumSize = new Vector2(0, 270),
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
-            FollowFocus = true,
-        };
-        frame.AddChild(scroll);
-        _list = UiTheme.VBox(6);
-        _list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        scroll.AddChild(_list);
-        _empty = UiTheme.Label("Noch keine Server gespeichert – „Server hinzufügen“ oder „Direkt verbinden“.", 16, UiTheme.TextDim);
-        _empty.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _empty.HorizontalAlignment = HorizontalAlignment.Center;
-        _empty.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _empty.CustomMinimumSize = new Vector2(0, 120);
-        _empty.VerticalAlignment = VerticalAlignment.Center;
-        _list.AddChild(_empty);
-
-        var tools = UiTheme.HBox(10);
-        _add = ToolButton(tools, "Server hinzufügen", () => OpenForm(-1));
-        _edit = ToolButton(tools, "Bearbeiten", () => OpenForm(_selected));
-        _remove = ToolButton(tools, "Entfernen", AskRemove);
-        _remove.AddThemeColorOverride("font_color", UiTheme.Danger.Lightened(0.25f));
-        tools.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
-        _direct = ToolButton(tools, "Direkt verbinden", OpenDirect);
-        box.AddChild(tools);
+        _body = MenuBrowser.Body(content, out _list, out _empty,
+            "Noch keine Server gespeichert – „Server hinzufügen“ oder „Direkt verbinden“.", out _details, out var d);
+        _listArea = _list;
 
         _error = UiTheme.Label("", 15, UiTheme.Danger.Lightened(0.15f));
         _error.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _error.Visible = false;
-        box.AddChild(_error);
+        content.AddChild(_error);
 
         _statusRow = UiTheme.HBox(10);
         _statusRow.Visible = false;
@@ -147,37 +125,91 @@ public partial class MultiplayerDialog : Control
         _status.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _status.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         _statusRow.AddChild(_status);
-        box.AddChild(_statusRow);
+        content.AddChild(_statusRow);
 
-        box.AddChild(UiTheme.Spacer(4));
-        var buttons = UiTheme.HBox(12);
-        buttons.Alignment = BoxContainer.AlignmentMode.End;
-        _back = UiTheme.Button("Zurück", 150);
-        _back.Pressed += Back;
-        buttons.AddChild(_back);
-        _join = UiTheme.Button("Beitreten", 220);
+        // ---- details card
+        _noSelection = UiTheme.Label("", 16, UiTheme.TextDim);
+        _noSelection.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _noSelection.HorizontalAlignment = HorizontalAlignment.Center;
+        _noSelection.VerticalAlignment = VerticalAlignment.Center;
+        _noSelection.CustomMinimumSize = new Vector2(0, 80);
+        d.AddChild(_noSelection);
+        var dc = UiTheme.VBox(10);
+        dc.SizeFlagsVertical = SizeFlags.ExpandFill;
+        _detailContent = dc;
+        d.AddChild(dc);
+        _dTitle = UiTheme.Label("", 23, UiTheme.Text, bold: true);
+        _dTitle.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        _dTitle.ClipText = true;
+        dc.AddChild(_dTitle);
+
+        // Editable name and address, then what was seen at the last join; wraps on narrow panels.
+        var flow = new HFlowContainer();
+        flow.AddThemeConstantOverride("h_separation", 24);
+        flow.AddThemeConstantOverride("v_separation", 10);
+        dc.AddChild(flow);
+        var editBox = UiTheme.VBox(8);
+        editBox.CustomMinimumSize = new Vector2(380, 0);
+        editBox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        flow.AddChild(editBox);
+        var edit = new GridContainer { Columns = 2 };
+        edit.AddThemeConstantOverride("h_separation", 14);
+        edit.AddThemeConstantOverride("v_separation", 8);
+        editBox.AddChild(edit);
+        _dName = new LineEdit { PlaceholderText = "leer = Adresse", MaxLength = GameSettings.MaxServerNameLength, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _dName.TextChanged += _ => DetailsEdited();
+        _dName.TextSubmitted += _ => SaveDetails();
+        FieldRow(edit, "Name", _dName, 15);
+        _dAddress = AddressEdit();
+        _dAddress.TextChanged += _ => DetailsEdited();
+        _dAddress.TextSubmitted += _ => SaveDetails();
+        FieldRow(edit, "Adresse", _dAddress, 15);
+        var saveRow = UiTheme.HBox(8);
+        saveRow.Alignment = BoxContainer.AlignmentMode.End;
+        _dError = ErrorLabel();
+        _dError.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        saveRow.AddChild(_dError);
+        _dSave = MenuBrowser.Small("Änderungen speichern", SaveDetails);
+        saveRow.AddChild(_dSave);
+        editBox.AddChild(saveRow);
+
+        var grid = MenuBrowser.InfoGrid();
+        grid.CustomMinimumSize = new Vector2(300, 0);
+        grid.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+        flow.AddChild(grid);
+        _dLast = MenuBrowser.Info(grid, "Zuletzt verbunden");
+        _dWorld = MenuBrowser.Info(grid, "Welt");
+        _dPlayers = MenuBrowser.Info(grid, "Spieler");
+        _dVersion = MenuBrowser.Info(grid, "Version");
+
+        var actions = UiTheme.HBox(10);
+        _remove = MenuBrowser.Danger("Entfernen");
+        _remove.Pressed += AskRemove;
+        actions.AddChild(_remove);
+        actions.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+        _join = MenuBrowser.Primary("Verbinden");
         _join.Pressed += JoinSelected;
-        buttons.AddChild(_join);
-        box.AddChild(buttons);
+        actions.AddChild(_join);
+        dc.AddChild(actions);
 
         // ---- form: add / edit (kept inside this control so it shares the theme)
         _form = Overlay(out var fbox, 560);
         _formTitle = UiTheme.Label("", 26, UiTheme.Text, bold: true);
         fbox.AddChild(_formTitle);
-        var grid = new GridContainer { Columns = 2 };
-        grid.AddThemeConstantOverride("h_separation", 18);
-        grid.AddThemeConstantOverride("v_separation", 12);
-        fbox.AddChild(grid);
+        var fgrid = new GridContainer { Columns = 2 };
+        fgrid.AddThemeConstantOverride("h_separation", 18);
+        fgrid.AddThemeConstantOverride("v_separation", 12);
+        fbox.AddChild(fgrid);
         _formName = new LineEdit { PlaceholderText = "leer = Adresse", MaxLength = GameSettings.MaxServerNameLength, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _formName.TextSubmitted += _ => SubmitForm();
         _formName.TextChanged += _ => _formError.Visible = false;
-        FieldRow(grid, "Name", _formName);
+        FieldRow(fgrid, "Name", _formName);
         _formAddress = AddressEdit();
         _formAddress.TextSubmitted += _ => SubmitForm();
         _formAddress.TextChanged += _ => _formError.Visible = false;
-        FieldRow(grid, "Adresse", _formAddress);
-        grid.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore });
-        grid.AddChild(AddressHint());
+        FieldRow(fgrid, "Adresse", _formAddress);
+        fgrid.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore });
+        fgrid.AddChild(AddressHint());
         _formError = ErrorLabel();
         fbox.AddChild(_formError);
         fbox.AddChild(DialogButtons("Abbrechen", CloseOverlays, "Speichern", SubmitForm, out _, out _));
@@ -215,14 +247,6 @@ public partial class MultiplayerDialog : Control
 
     // ---------------------------------------------------------------- building blocks
 
-    static Button ToolButton(HBoxContainer row, string text, Action action)
-    {
-        var b = UiTheme.Button(text, 0, 40, 16);
-        b.Pressed += action;
-        row.AddChild(b);
-        return b;
-    }
-
     Control Overlay(out VBoxContainer box, float width)
     {
         var overlay = new Control { Visible = false };
@@ -232,10 +256,10 @@ public partial class MultiplayerDialog : Control
         return overlay;
     }
 
-    static void FieldRow(GridContainer grid, string label, Control field)
+    static void FieldRow(GridContainer grid, string label, Control field, int size = 17)
     {
-        var l = UiTheme.Label(label, 17, UiTheme.TextDim);
-        l.CustomMinimumSize = new Vector2(100, 0);
+        var l = UiTheme.Label(label, size, UiTheme.TextDim);
+        l.CustomMinimumSize = new Vector2(size < 17 ? 70 : 100, 0);
         l.VerticalAlignment = VerticalAlignment.Center;
         grid.AddChild(l);
         grid.AddChild(field);
@@ -280,7 +304,10 @@ public partial class MultiplayerDialog : Control
 
     // ---------------------------------------------------------------- public API
 
-    /// <summary>Shows the dialog with name, server list and selection from the settings.</summary>
+    /// <summary>Called by the menu every frame while shown: frame rect in menu coordinates.</summary>
+    public void Place(Rect2 rect) => MenuBrowser.Place(_frame, _body, _details, rect);
+
+    /// <summary>Shows the page with name, server list and selection from the settings.</summary>
     public void Open()
     {
         var s = GameSettings.Current;
@@ -292,14 +319,20 @@ public partial class MultiplayerDialog : Control
         HideError();
         Rebuild(s.LastServer >= 0 ? s.LastServer : 0);
         Visible = true;
-        // A new player first picks a name; otherwise the list (or "Server hinzufügen" when empty).
+        FocusStart();
+    }
+
+    /// <summary>A new player first picks a name; otherwise the selected server.</summary>
+    public void FocusStart()
+    {
+        if (!IsVisibleInTree()) return;
         if (_name.Text.Trim().Length == 0 || _name.Text == GameSettings.DefaultPlayerName)
         {
             _name.GrabFocus();
             _name.CaretColumn = _name.Text.Length;
         }
         else if (_selected >= 0) _rows[_selected].GrabFocus();
-        else _add.GrabFocus();
+        else _name.GrabFocus();
     }
 
     /// <summary>While connecting: everything locked and a status line ("Verbinde mit …").</summary>
@@ -308,7 +341,8 @@ public partial class MultiplayerDialog : Control
         _busy = busy;
         if (busy) CloseOverlays();
         _name.Editable = !busy;
-        _back.Text = busy ? "Abbrechen" : "Zurück";
+        _dName.Editable = !busy;
+        _dAddress.Editable = !busy;
         _status.Text = status ?? "Verbinde …";
         _statusRow.Visible = busy;
         _status.Modulate = Colors.White;
@@ -318,7 +352,7 @@ public partial class MultiplayerDialog : Control
         if (busy)
         {
             HideError();
-            if (_back.IsVisibleInTree()) _back.GrabFocus();
+            if (BackFocus != null && BackFocus.IsVisibleInTree()) BackFocus.GrabFocus();
         }
     }
 
@@ -326,12 +360,30 @@ public partial class MultiplayerDialog : Control
     public void ShowError(string text)
     {
         SetBusy(false);
+        _joining = -1;
         _error.Text = string.IsNullOrWhiteSpace(text) ? "Beitreten fehlgeschlagen." : text;
         _error.Visible = true;
         if (_selected >= 0 && _rows[_selected].IsVisibleInTree()) _rows[_selected].GrabFocus();
     }
 
-    /// <summary>Esc: closes an open form or confirmation, else like "Zurück" ("Abbrechen" while busy). True if the dialog was open.</summary>
+    /// <summary>
+    /// After a successful join of a saved server: remembers when, the world, the server's version
+    /// and the player count for the details card (saved with the settings).
+    /// </summary>
+    public void RememberJoin(string world, string version, int players)
+    {
+        var servers = GameSettings.Current.Servers;
+        int i = _joining;
+        _joining = -1;
+        if (i < 0 || i >= servers.Count) return;
+        servers[i].LastJoinedUtc = DateTime.UtcNow;
+        servers[i].LastWorld = string.IsNullOrWhiteSpace(world) ? null : world.Trim();
+        servers[i].LastVersion = string.IsNullOrWhiteSpace(version) ? null : version.Trim();
+        servers[i].LastPlayers = players > 0 ? players : null;
+        GameSettings.Current.Save();
+    }
+
+    /// <summary>Esc: closes an open form or confirmation, else like "Zurück" ("Abbrechen" while busy). True if the page was open.</summary>
     public bool HandleCancel()
     {
         if (!Visible) return false;
@@ -342,16 +394,38 @@ public partial class MultiplayerDialog : Control
 
     public bool IsBusy => _busy;
 
+    /// <summary>"Server hinzufügen" possible (not busy, list not full).</summary>
+    public bool CanAdd => !_busy && GameSettings.Current.Servers.Count < GameSettings.MaxServers;
+
+    /// <summary>The menu's "Zurück" ("Abbrechen" while connecting).</summary>
+    public void Back()
+    {
+        if (!_busy)
+        {
+            // Keep a changed name and the selection even without joining.
+            string name = GameSettings.CleanPlayerName(_name.Text);
+            if (name.Length > 0) GameSettings.Current.PlayerName = name;
+            GameSettings.Current.Save();
+        }
+        RaiseBack();
+    }
+
     /// <summary>
     /// A focused text field swallows Esc (ui_cancel) before Main sees it; while the focus is in
-    /// one of this dialog's fields, Esc is handled here (form/confirmation first, then back).
+    /// one of this page's fields, Esc is handled here (form/confirmation first, then back).
     /// </summary>
     public override void _Input(InputEvent e)
     {
-        if (!Visible || !e.IsActionPressed("ui_cancel")) return;
+        if (!IsVisibleInTree() || !e.IsActionPressed("ui_cancel")) return;
         if (GetViewport().GuiGetFocusOwner() is LineEdit field && IsAncestorOf(field))
         {
             GetViewport().SetInputAsHandled();
+            if ((field == _dName || field == _dAddress) && !OverlayOpen)
+            {
+                ShowDetails(); // undo the edit, back to the list
+                if (_selected >= 0) _rows[_selected].GrabFocus();
+                return;
+            }
             HandleCancel();
         }
     }
@@ -371,19 +445,34 @@ public partial class MultiplayerDialog : Control
         else JoinSelected();
     }
 
+    /// <summary>"Server hinzufügen" (menu button).</summary>
+    public void OpenAddForm() => OpenForm(-1);
+
+    /// <summary>"Direkt verbinden" (menu button).</summary>
+    public void OpenDirectForm() => OpenDirect();
+
     // Test hooks for the automated run.
     internal int SelectedIndex => _selected;
+    internal int RowCount => _rows.Count;
     internal bool OverlayOpen => _form.Visible || _confirm.Visible || _directBox.Visible;
+    internal bool DetailsShown => _detailContent.Visible;
+    internal string DetailTitle => _dTitle.Text;
+    internal string DetailText => $"{_dName.Text} | {_dAddress.Text} | {_dLast.Text} | {_dWorld.Text} | {_dPlayers.Text} | {_dVersion.Text}";
+    internal string RowTitle(int i) => (_rows[i].FindChild("TitleLabel", true, false) as Label)?.Text ?? "";
     internal void SelectServer(int index) => Select(index);
-    internal void OpenAddForm() => OpenForm(-1);
     internal void OpenEditForm() => OpenForm(_selected);
     internal void FillForm(string name, string address)
     {
         _formName.Text = name;
         _formAddress.Text = address;
     }
+    internal void FillDetails(string name, string address)
+    {
+        _dName.Text = name;
+        _dAddress.Text = address;
+        DetailsEdited();
+    }
     internal void AskRemoveSelected() => AskRemove();
-    internal void OpenDirectForm() => OpenDirect();
 
     // ---------------------------------------------------------------- list
 
@@ -395,25 +484,19 @@ public partial class MultiplayerDialog : Control
         for (int i = 0; i < servers.Count; i++)
         {
             int index = i;
-            var row = new PanelContainer { FocusMode = FocusModeEnum.All, MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand };
-            row.AddThemeStyleboxOverride("panel", RowNormal);
-            var v = UiTheme.VBox(1);
-            v.MouseFilter = MouseFilterEnum.Ignore;
-            var name = UiTheme.Label(servers[i].Name, 18, UiTheme.Text, bold: true);
-            name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-            name.MouseFilter = MouseFilterEnum.Ignore;
-            v.AddChild(name);
-            var address = UiTheme.Label(servers[i].Address, 15, UiTheme.TextDim);
-            address.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-            address.MouseFilter = MouseFilterEnum.Ignore;
-            v.AddChild(address);
-            row.AddChild(v);
+            var s = servers[i];
+            string note = s.LastJoinedUtc is DateTime t ? MenuBrowser.When(t) : "noch nie verbunden";
+            string detail = s.Address + (s.LastWorld != null ? $" · Welt „{s.LastWorld}“" : "") + (s.LastPlayers is int p ? $" · {p} Spieler" : "");
+            var row = MenuBrowser.Row(s.Name, note, detail, out var title, out _);
+            row.Name = "Server_" + i;
+            title.Name = "TitleLabel";
             row.FocusEntered += () => Select(index);
             row.GuiInput += e => OnRowInput(row, index, e);
             _list.AddChild(row);
             _rows.Add(row);
         }
         _empty.Visible = servers.Count == 0;
+        _count.Text = servers.Count == 0 ? "" : servers.Count == 1 ? "1 Server" : $"{servers.Count} Server";
         _selected = -1;
         Select(servers.Count == 0 ? -1 : Math.Clamp(select, 0, servers.Count - 1));
     }
@@ -438,21 +521,104 @@ public partial class MultiplayerDialog : Control
     void Select(int index)
     {
         if (_busy && index != _selected) return;
-        _selected = index >= 0 && index < _rows.Count ? index : -1;
-        for (int i = 0; i < _rows.Count; i++) _rows[i].AddThemeStyleboxOverride("panel", i == _selected ? RowSelected : RowNormal);
+        // Rows and settings can briefly disagree while an entry is removed (focus moves before the rebuild).
+        _selected = index >= 0 && index < _rows.Count && index < GameSettings.Current.Servers.Count ? index : -1;
+        for (int i = 0; i < _rows.Count; i++) MenuBrowser.Highlight(_rows[i], i == _selected);
         if (_selected >= 0) GameSettings.Current.LastServer = _selected;
+        ShowDetails();
         UpdateButtons();
+    }
+
+    void ShowDetails()
+    {
+        bool any = _selected >= 0;
+        _detailContent.Visible = any;
+        _noSelection.Visible = !any;
+        _noSelection.Text = _rows.Count == 0
+            ? "Füge links mit „Server hinzufügen“ einen Server hinzu oder verbinde dich direkt mit einer Adresse."
+            : "Wähle einen Server aus, um Details zu sehen.";
+        _dError.Visible = false;
+        if (!any) return;
+        var s = GameSettings.Current.Servers[_selected];
+        _dTitle.Text = s.Name;
+        _dTitle.TooltipText = s.Name;
+        _dName.Text = s.Name;
+        _dAddress.Text = s.Address;
+        _dLast.Text = s.LastJoinedUtc is DateTime t ? MenuBrowser.When(t) : "noch nie";
+        _dWorld.Text = s.LastWorld ?? "–";
+        _dPlayers.Text = s.LastPlayers is int p ? $"{p} beim letzten Besuch" : "–";
+        string mine = SaveSystem.GameVersion();
+        if (s.LastVersion == null)
+        {
+            _dVersion.Text = "unbekannt";
+            _dVersion.RemoveThemeColorOverride("font_color");
+        }
+        else if (s.LastVersion == mine)
+        {
+            _dVersion.Text = $"{s.LastVersion} – passt";
+            _dVersion.AddThemeColorOverride("font_color", UiTheme.Positive);
+        }
+        else
+        {
+            _dVersion.Text = $"{s.LastVersion} – du hast {mine}";
+            _dVersion.AddThemeColorOverride("font_color", UiTheme.Warning);
+        }
+        _dVersion.TooltipText = "Version des Servers beim letzten Beitritt; Server und Spieler brauchen dieselbe Version.";
+        UpdateButtons();
+    }
+
+    void DetailsEdited()
+    {
+        _dError.Visible = false;
+        UpdateButtons();
+    }
+
+    bool DetailsChanged()
+    {
+        if (_selected < 0) return false;
+        var s = GameSettings.Current.Servers[_selected];
+        string name = GameSettings.CleanServerName(_dName.Text);
+        if (name.Length == 0) name = GameSettings.CleanServerName(_dAddress.Text.Trim());
+        return name != s.Name || _dAddress.Text.Trim() != s.Address;
+    }
+
+    /// <summary>"Änderungen speichern" in the details card: validates the address, changes the entry and saves.</summary>
+    internal void SaveDetails()
+    {
+        if (_busy || _selected < 0) return;
+        string address = _dAddress.Text.Trim();
+        if (!JoinAddress.TryParse(address, NetConst.DefaultPort, out _, out _, out string error))
+        {
+            ShowOverlayError(_dError, error, _dAddress);
+            return;
+        }
+        if (!DetailsChanged()) return;
+        string name = GameSettings.CleanServerName(_dName.Text);
+        if (name.Length == 0) name = GameSettings.CleanServerName(address);
+        var s = GameSettings.Current;
+        var entry = s.Servers[_selected];
+        if (entry.Address != address)
+        {
+            // Another server: what was seen at the old address no longer applies.
+            entry.LastJoinedUtc = null;
+            entry.LastWorld = null;
+            entry.LastVersion = null;
+            entry.LastPlayers = null;
+        }
+        entry.Name = name;
+        entry.Address = address;
+        int index = _selected;
+        s.Save();
+        Rebuild(index);
+        _rows[index].GrabFocus();
     }
 
     void UpdateButtons()
     {
         bool any = _selected >= 0;
         _join.Disabled = _busy || !any;
-        _edit.Disabled = _busy || !any;
         _remove.Disabled = _busy || !any;
-        _add.Disabled = _busy || GameSettings.Current.Servers.Count >= GameSettings.MaxServers;
-        _add.TooltipText = GameSettings.Current.Servers.Count >= GameSettings.MaxServers ? $"Höchstens {GameSettings.MaxServers} Server." : "";
-        _direct.Disabled = _busy;
+        _dSave.Disabled = _busy || !DetailsChanged();
     }
 
     // ---------------------------------------------------------------- joining
@@ -494,6 +660,7 @@ public partial class MultiplayerDialog : Control
         GameSettings.Current.LastServer = _selected;
         GameSettings.Current.Save(); // also keeps the new PlayerId, so the server finds this player again
         HideError();
+        _joining = _selected;
         RaiseJoin(new JoinRequest(host, port, name));
     }
 
@@ -518,19 +685,9 @@ public partial class MultiplayerDialog : Control
         GameSettings.Current.LastJoinAddress = typed;
         GameSettings.Current.Save();
         HideError();
+        // A direct address that is in the list still updates that entry's details.
+        _joining = GameSettings.Current.Servers.FindIndex(s => string.Equals(s.Address, typed, StringComparison.OrdinalIgnoreCase));
         RaiseJoin(new JoinRequest(host, port, name));
-    }
-
-    void Back()
-    {
-        if (!_busy)
-        {
-            // Keep a changed name and the selection even without joining.
-            string name = GameSettings.CleanPlayerName(_name.Text);
-            if (name.Length > 0) GameSettings.Current.PlayerName = name;
-            GameSettings.Current.Save();
-        }
-        RaiseBack();
     }
 
     // ---------------------------------------------------------------- add / edit / remove / direct
@@ -605,7 +762,7 @@ public partial class MultiplayerDialog : Control
         CloseOverlays();
         Rebuild(next);
         if (next >= 0) _rows[next].GrabFocus();
-        else _add.GrabFocus();
+        else FocusStart();
     }
 
     void OpenDirect()
@@ -626,7 +783,7 @@ public partial class MultiplayerDialog : Control
         _directBox.Visible = false;
         if (!any || !IsVisibleInTree()) return;
         if (_selected >= 0) _rows[_selected].GrabFocus();
-        else _add.GrabFocus();
+        else FocusStart();
     }
 
     // ---------------------------------------------------------------- errors, status

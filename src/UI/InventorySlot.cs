@@ -80,7 +80,7 @@ public partial class InventorySlot : Control
         _icon.Texture = empty ? null : icon;
         _count.Text = !empty && stack.Count > 1 ? stack.Count.ToString() : "";
         _count.Visible = _count.Text != "";
-        if (empty != _empty)
+        if (empty != _empty || stack.Wear != 0)
         {
             _empty = empty;
             QueueRedraw();
@@ -127,6 +127,7 @@ public partial class InventorySlot : Control
             : _hover && !(_window?.IsDragging ?? false) ? FilledStyle
             : _empty ? EmptyStyle : FilledStyle;
         DrawStyleBox(box, new Rect2(Vector2.Zero, Size));
+        if (!_empty && !_source) DurabilityBar.Draw(this, Size, Stack.Item, Stack.Wear); // 0.13
     }
 
     public override Variant _GetDragData(Vector2 atPosition) => _window?.BeginDrag(this) ?? default;

@@ -97,7 +97,7 @@ public static class VillageTests
         // Default build time from the cost: chest = 6 planks → 3 s (clamped 3..60).
         Assert.Near(3, VillageRules.BuildSeconds(BuildingDatabase.Get("building.chest")), 1e-6, "default build time");
         Assert.Equal(12, VillageRules.FoodValue(Apple), "apple food value");
-        Assert.True(VillageRules.CanDeposit(Wood) && VillageRules.CanDeposit(Apple) && !VillageRules.CanDeposit(Axe) && !VillageRules.CanDeposit("item.sapling_conifer"), "what can be deposited");
+        Assert.True(VillageRules.CanDeposit(Wood) && VillageRules.CanDeposit(Apple) && !VillageRules.CanDeposit(Axe) && VillageRules.CanDeposit("item.sapling_conifer"), "what can be deposited (0.13: saplings too)");
     }
 
     static void StockpileAndDeposit()

@@ -72,6 +72,15 @@ public partial class Main
                 var (key, per) = VillageRules.KeyOf(s.Item);
                 expect[key] = expect.GetValueOrDefault(key) + s.Count * per;
             }
+            // 0.13: unused spare tools (earlier steps may have left a second axe) go into the stockpile too;
+            // the best tool of each class stays with the hero.
+            int spareTools = 0;
+            for (int i = 0; i < inv.SlotCount; i++)
+                if (VillageRules.IsSpareTool(inv, i))
+                {
+                    if (inv[i].Item is "item.stone_axe" or "item.stone_pickaxe") spareTools += inv[i].Count;
+                    expect[inv[i].Item] = expect.GetValueOrDefault(inv[i].Item) + inv[i].Count;
+                }
             p.RaiseBuildingUsed(tc);
             await Frames(3);
             var window = VillageWindow.Find(_hud);
@@ -82,7 +91,7 @@ public partial class Main
             await Frames(3);
             bool deposited = expect.All(kv => store.Count(team, kv.Key) >= kv.Value)
                 && !inv.ToData().Any(s => s != null && s.Count > 0 && VillageRules.CanDeposit(s.Item))
-                && inv.Count("item.stone_axe") + inv.Count("item.stone_pickaxe") == tools0;
+                && inv.Count("item.stone_axe") + inv.Count("item.stone_pickaxe") == tools0 - spareTools;
             GD.Print($"[auto] village: window open {opened}, deposit -> {VillageText(store)}, inventory {InventoryText(inv.ToData())} ok={opened && deposited}");
 
             // 3) Train a worker with a real click: the cost leaves the stockpile, the queue finishes.
@@ -155,7 +164,7 @@ public partial class Main
             Click(siteScreen);
             await Wait(4.0);
             float mid = VillageRules.Progress(_session.Buildings.Get(site.Id) ?? site, lagerDef);
-            bool working = _hud.Interaction.WorkVisible;
+            bool working = p.IsBuilding && _world.Buildings.SiteBarValue(site.Id) is > 0f; // 0.13: hammering, progress on the bar above the site
             await Shot(dir, "construction_work");
             await WaitUntil(() => _session.Buildings.Get(site.Id)?.Construction == null, VillageRules.BuildSeconds(lagerDef) + 10);
             await Wait(0.5);
@@ -287,6 +296,16 @@ public partial class Main
             menu.Select(lagerDef.Id);
             await Frames(2);
             int wood0 = store.Count(team, "item.wood");
+            // Own workers of the workers step may still bring wood meanwhile: watch for the drop by the price.
+            int woodLast = wood0;
+            bool sawPay = false;
+            void OnStock(int changedTeam)
+            {
+                int w = store.Count(team, "item.wood");
+                if (woodLast - w == need) sawPay = true;
+                woodLast = w;
+            }
+            store.Changed += OnStock;
             var spot = FreeCell(lagerDef, (int)Math.Floor(p.WorldX) + 2, (int)Math.Floor(p.WorldZ) + 2)
                        ?? FreeCell(lagerDef, (int)Math.Floor(p.WorldX) - 3, (int)Math.Floor(p.WorldZ));
             string problem = spot is { } sp ? menu.PlaceAt(sp.X, sp.Z) : "no free spot";
@@ -296,12 +315,14 @@ public partial class Main
             var site = Found();
             if (site == null)
             {
+                store.Changed -= OnStock;
                 result = $"storehouse not placed: {problem}";
                 return;
             }
             bool wasSite = site.Construction != null;
-            await WaitFor(() => !InGame || store.Count(team, "item.wood") == wood0 - need, 3);
-            bool paid = store.Count(team, "item.wood") == wood0 - need;
+            await WaitFor(() => !InGame || sawPay || store.Count(team, "item.wood") == wood0 - need, 3);
+            bool paid = sawPay || store.Count(team, "item.wood") == wood0 - need;
+            store.Changed -= OnStock;
 
             // The hero finishes it.
             p.StartUsing(site);

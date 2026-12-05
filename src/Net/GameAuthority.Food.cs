@@ -51,13 +51,13 @@ public sealed partial class GameAuthority
         Reg(FoodRules.Fisher, (a, u, b, dt) => a.TripWork(u, b, dt));
         Reg(FoodRules.Hunter, (a, u, b, dt) => a.TripWork(u, b, dt));
         Reg(FoodRules.Gatherer, (a, u, b, dt) => a.TripWork(u, b, dt));
-        Reg(FoodRules.Forester, (a, u, b, dt) => a.ForesterWork(u, b, dt));
+        Reg(FoodRules.Forester, (a, u, b, dt) => a.ForesterPlantWork(u, b, dt)); // 0.13: saplings from the store (GameAuthority.Forestry.cs)
     }
 
     /// <summary>German status line of a food building ("Getreide wächst (40 %)", …).</summary>
-    public string FoodStatus(Building b) => FoodRules.StatusText(b, Changes.Now);
+    public string FoodStatus(Building b) => b?.Def == FoodRules.Forester ? ForesterStatus(b) : FieldCareRules.StatusText(b, Changes.Now, Units?.All); // 0.13: "wird gepflegt"
 
-    bool FoodCanWork(Building b) => b != null && b.Construction == null && WorkersAt(b.Id) > 0;
+    bool FoodCanWork(Building b) => b != null && b.Construction == null && (WorkersAt(b.Id) > 0 || HeroWorksAt(b.Id)); // 0.13: or the hero (GameAuthority.HeroWork.cs)
 
     // ---------------------------------------------------------------- test helpers
 
@@ -168,6 +168,12 @@ public sealed partial class GameAuthority
         int stage = FoodRules.FieldStage(s, now);
         bool sow = stage == 0, harvest = stage == FoodRules.RipeStage;
         var f = b.GetFootprint();
+        if (!sow && !harvest)
+        {
+            TendField(u, b, j, s, f, dt); // 0.13: tend the growing grain (GameAuthority.FieldCare.cs)
+            return;
+        }
+        EndFieldCare(u, j);
         if ((!sow && !harvest) || (harvest && Room(b, FoodRules.Grain) < FoodRules.GrainPerHarvest))
         {
             Rest(u, j, f); // the grain grows, or the storage is full
@@ -341,10 +347,13 @@ public sealed partial class GameAuthority
                 var (max, regen) = FoodRules.StockOf(b.Def);
                 if (FoodRules.StockLeft(s, max, regen, now) < 1) return false;
                 var rng = new Random(unchecked((int)(u.Id * 7919 + (long)(now * 10))));
+                var (acx, acz) = ForestryRules.AreaCentre(b); // 0.13: movable hunting grounds
+                bool moved = b.Food?.AreaSet == true;
                 for (int i = 0; i < 12; i++)
                 {
-                    double a = rng.NextDouble() * Math.PI * 2, r = FoodRules.HuntMin + rng.NextDouble() * (FoodRules.HuntMax - FoodRules.HuntMin);
-                    double x = f.CenterX + Math.Cos(a) * r, z = f.CenterZ + Math.Sin(a) * r;
+                    double a = rng.NextDouble() * Math.PI * 2;
+                    double r = moved ? Math.Sqrt(rng.NextDouble()) * FoodRules.HuntMax : FoodRules.HuntMin + rng.NextDouble() * (FoodRules.HuntMax - FoodRules.HuntMin);
+                    double x = acx + Math.Cos(a) * r, z = acz + Math.Sin(a) * r;
                     if (GroundAt != null && !(GroundAt(x, z) > WaterLevel + 0.2f)) continue;
                     if (Buildings.All.Any(o => o.GetFootprint().DistanceTo(x, z) < 1.0)) continue;
                     SetTarget(j, x, z, x + Math.Cos(a) * 4, z + Math.Sin(a) * 4);
@@ -356,10 +365,11 @@ public sealed partial class GameAuthority
             {
                 var picked = new HashSet<string>((s.Picked ?? new List<PickedTree>()).Where(p => now - p.At < FoodRules.TreeRegrowSeconds).Select(p => p.Node));
                 var busy = new HashSet<string>(_foodJobs.Where(kv => kv.Key != u.Id && kv.Value.Node != null).Select(kv => kv.Value.Node));
-                var tree = Nodes.Near(f.CenterX, f.CenterZ, FoodRules.GatherRange)
+                var (gcx, gcz) = ForestryRules.AreaCentre(b); // 0.13: movable gathering area
+                var tree = Nodes.Near(gcx, gcz, FoodRules.GatherRange)
                     .Where(n => n.Id.Kind == ResourceKind.Tree && n.Facts.Def?.Id == ResourceDatabase.BroadleafTree && !Changes.IsDepleted(n.Id)
                                 && !picked.Contains(n.Id.ToString()) && !busy.Contains(n.Id.ToString()))
-                    .OrderBy(n => FoodDist(n.Facts.X, n.Facts.Z, f.CenterX, f.CenterZ))
+                    .OrderBy(n => FoodDist(n.Facts.X, n.Facts.Z, gcx, gcz))
                     .Select(n => ((ResourceId, NodeFacts)?)n).FirstOrDefault();
                 if (tree is not { } t) return false;
                 var (sx, sz) = FoodStandNear(u, t.Item2.X, t.Item2.Z, t.Item2.ReachRadius + UnitRules.Radius + 0.3);
@@ -382,61 +392,8 @@ public sealed partial class GameAuthority
 
     // ---------------------------------------------------------------- forester
 
-    void ForesterWork(Unit u, Building b, double dt)
-    {
-        if (!FoodCanWork(b)) return;
-        var j = FoodJobOf(u, b);
-        var s = b.Food ??= new FoodState();
-        var f = b.GetFootprint();
-        double now = Changes.Now;
-        if (j.Phase == FoodPhase.Out)
-        {
-            if (!j.HasTarget)
-            {
-                if ((s.Saplings?.Count ?? 0) >= FoodRules.MaxSaplings || !FindPlantSpot(u, f, s, j))
-                {
-                    Rest(u, j, f);
-                    return;
-                }
-            }
-            if (!GoTo(u, j, j.GoX, j.GoZ)) return;
-            j.Phase = FoodPhase.Work;
-            j.Timer = 0;
-            return;
-        }
-        if (!WorkFor(u, j, FoodRules.PlantSeconds, dt, j.TX, j.TZ)) return;
-        j.Phase = FoodPhase.Out;
-        j.HasTarget = false;
-        j.Moving = false;
-        if (!ResourceId.TryParse(j.Node, out var id) || !Changes.IsDepleted(id) || PlantedAnywhere(j.Node)) return;
-        s.Saplings ??= new List<Sapling>();
-        s.Saplings.Add(new Sapling { Node = j.Node, X = j.TX + 0.45, Z = j.TZ, Planted = now, Stage = 0 });
-        j.Node = null;
-        MarkBuildingDirty(b);
-        SaplingPlanted?.Invoke(b.Id, id);
-    }
-
-    bool PlantedAnywhere(string node) =>
-        Buildings.All.Any(o => o.Food?.Saplings?.Any(sp => sp.Node == node) == true);
-
-    bool FindPlantSpot(Unit u, Footprint f, FoodState s, FoodJob j)
-    {
-        var busy = new HashSet<string>(_foodJobs.Where(kv => kv.Key != u.Id && kv.Value.Node != null).Select(kv => kv.Value.Node));
-        foreach (var (id, facts) in Nodes.Near(f.CenterX, f.CenterZ, FoodRules.ForestRange)
-                     .Where(n => n.Id.Kind == ResourceKind.Tree && n.Facts.Def != null && Changes.IsDepleted(n.Id))
-                     .OrderBy(n => FoodDist(n.Facts.X, n.Facts.Z, f.CenterX, f.CenterZ)))
-        {
-            string key = id.ToString();
-            if (busy.Contains(key) || PlantedAnywhere(key)) continue;
-            if (Buildings.All.Any(o => o.GetFootprint().DistanceTo(facts.X, facts.Z) < facts.ReachRadius + BuildRules.Clearance)) continue;
-            if (GroundAt != null && !(GroundAt(facts.X, facts.Z) > WaterLevel)) continue;
-            var (sx, sz) = FoodStandNear(u, facts.X, facts.Z, facts.ReachRadius + UnitRules.Radius + 0.5);
-            SetTarget(j, sx, sz, facts.X, facts.Z);
-            j.Node = key;
-            return true;
-        }
-        return false;
-    }
+    // 0.13: the forester plants saplings from his storage anywhere free in his work area
+    // (ForesterPlantWork in GameAuthority.Forestry.cs); saplings of older saves still grow (GrowSaplings).
 
     // ---------------------------------------------------------------- helpers
 

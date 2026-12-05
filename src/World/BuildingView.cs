@@ -53,6 +53,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         _store.Changed += Refresh;
         foreach (var b in _store.All) Add(b);
         AddChild(new SaplingView(_view, _store)); // 0.12: the forester's saplings (FoodModels.cs)
+        AddChild(new PlantedTreeView(_view)); // 0.13: planted saplings and trees (PlantedTreeView.cs)
     }
 
     public override void _ExitTree()
@@ -66,6 +67,8 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
     public override void _Process(double delta)
     {
         UpdateLevelVisibility(delta);
+        UpdateSiteBars(delta); // 0.13: progress bars above construction sites (BuildingViewSiteBars.cs)
+        UpdateHeroBars(delta); // 0.13: the hero's work bar above the building (BuildingViewHeroBars.cs)
         if (_view == null || (_view.OriginX == _originX && _view.OriginZ == _originZ && !_replaceAll)) return;
         _originX = _view.OriginX;
         _originZ = _view.OriginZ;

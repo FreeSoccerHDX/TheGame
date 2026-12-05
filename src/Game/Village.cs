@@ -21,6 +21,8 @@ public static class VillageRules
     public const int DefaultTeam = 1;
     /// <summary>Stockpile key of the abstract food resource ("Nahrung").</summary>
     public const string Food = "village.food";
+    /// <summary>0.13: stockpile key of the abstract water stock ("Wasser"; filled by wells, drunk at the town centre).</summary>
+    public const string Water = "village.water";
     public const string TownCenter = "building.town_center";
     public const string Storehouse = "building.storehouse";
     public const string House = "building.house";
@@ -39,10 +41,10 @@ public static class VillageRules
     public const double HeroCycle = 1.0;
 
     /// <summary>What a new village (new world, or an old save without a village file) owns at the start.</summary>
-    public static IReadOnlyDictionary<string, int> StartStock { get; } = new Dictionary<string, int> { [Food] = 100 };
+    public static IReadOnlyDictionary<string, int> StartStock { get; } = new Dictionary<string, int> { [Food] = 100, [Water] = 60 };
 
     /// <summary>Resources shown in the HUD bar (the rest in its expanded list).</summary>
-    public static readonly string[] BarKeys = { "item.wood", "item.stone", Food, "item.planks" };
+    public static readonly string[] BarKeys = { "item.wood", "item.stone", Food, Water, "item.planks" };
 
     public const string TextSite = "Noch im Bau";
     public const string TextNoRoom = "Kein Wohnraum mehr – baue ein Haus";
@@ -68,7 +70,19 @@ public static class VillageRules
     public static bool CanDeposit(string item)
     {
         var def = ItemDatabase.Get(item);
-        return def != null && (def.Category == "resource" || FoodValue(item) > 0);
+        return def != null && (def.Category == "resource" || def.Category == "seed" || FoodValue(item) > 0); // 0.13: saplings go into the store too
+    }
+
+    /// <summary>
+    /// 0.13: an unused tool in this inventory slot that "Alles einlagern" puts into the stockpile (workers
+    /// take tools from there); the best tool of each class stays with the hero.
+    /// </summary>
+    public static bool IsSpareTool(Inventory inv, int slot)
+    {
+        var s = inv?[slot] ?? ItemStack.Empty;
+        if (s.IsEmpty || s.Wear != 0) return false;
+        var def = ItemDatabase.Get(s.Item);
+        return def != null && def.IsTool && inv.BestToolSlot(def.ToolClass) != slot;
     }
 
     /// <summary>Stockpile key of a deposited item and how much one item counts (food → Nahrung points).</summary>
@@ -79,7 +93,7 @@ public static class VillageRules
     }
 
     /// <summary>German name of a stockpile key ("Nahrung", "Holz", …).</summary>
-    public static string NameOf(string key) => key == Food ? "Nahrung" : ItemDatabase.NameOf(key);
+    public static string NameOf(string key) => key == Food ? "Nahrung" : key == Water ? "Wasser" : ItemDatabase.NameOf(key);
 
     /// <summary>Item whose icon stands for a stockpile key (Nahrung: the apple).</summary>
     public static string IconItemOf(string key) => key == Food ? "item.apple" : key;
@@ -125,6 +139,28 @@ public static class VillageRules
     /// <summary>"50 Nahrung" of a training cost.</summary>
     public static string CostText(IEnumerable<BuildCost> cost) =>
         string.Join(", ", (cost ?? Enumerable.Empty<BuildCost>()).Select(c => $"{c.Amount} {NameOf(c.Item)}"));
+
+    // ---- 0.13: taking items out of the stockpile, drinking at the town centre (GameAuthority.TownCentre.cs)
+
+    /// <summary>Water points per second while the hero drinks at a town centre (0 → full in about 8 s).</summary>
+    public const float DrinkPerSecond = 12f;
+    /// <summary>Water vital points one unit of the water stock gives (a full drink from 0 takes 50 units).</summary>
+    public const int DrinkPointsPerWater = 2;
+    /// <summary>Building id of the well (fills the water stock with an employed worker).</summary>
+    public const string Well = "building.well";
+    /// <summary>Water units per second a well adds to the stockpile while its worker works (30 a minute).</summary>
+    public const double WellWaterPerSecond = 0.5;
+    public const string TextNoWaterStock = "Kein Wasser im Lager";
+    public const string TextDrinkDone = "Du hast deinen Durst gestillt";
+    public const string TextDrinkStopped = "Trinken abgebrochen";
+    public const string TextNeedsOff = "Hunger und Durst sind in dieser Welt aus";
+    public const string TextNothingToTake = "Davon ist nichts im Dorflager";
+
+    /// <summary>True if a stockpile key can be taken out into an inventory (real items; not the abstract Nahrung).</summary>
+    public static bool CanWithdraw(string key) => !string.IsNullOrEmpty(key) && key != Food && ItemDatabase.Get(key) != null;
+
+    /// <summary>True for buildings where the hero can drink for free (finished town centres: the buildings that train).</summary>
+    public static bool CanDrinkAt(BuildingDef def) => Trains(def);
 }
 
 /// <summary>Training queue of a building that trains units (town centre).</summary>
@@ -151,8 +187,12 @@ public sealed class VillageTeamData
     public int Workers { get; set; }
     /// <summary>Population limit (reported by the authority).</summary>
     public int Capacity { get; set; }
-    /// <summary>0.12 job board: priority 0..3 per job category key (JobRules.Keys); null = all off.</summary>
+    /// <summary>0.12 job board: priority per job category key (JobRules.Keys; 0.13: 0..5, see JobScale); null = all off.</summary>
     public Dictionary<string, int> Jobs { get; set; }
+    /// <summary>0.13: scale of <see cref="Jobs"/> (JobRules.PriorityScale); 0 = a 0.12 save (0..3), migrated by VillageStore.ReplaceAll.</summary>
+    public int JobScale { get; set; }
+    /// <summary>0.13: the start water was given (new village, or once to an old 0.12 village without water; GameAuthority.EnsureStartWater).</summary>
+    public bool StartWater { get; set; }
 
     public VillageTeamData Clone() => new()
     {
@@ -161,6 +201,8 @@ public sealed class VillageTeamData
         Workers = Workers,
         Capacity = Capacity,
         Jobs = Jobs == null ? null : new Dictionary<string, int>(Jobs),
+        JobScale = JobScale,
+        StartWater = StartWater,
     };
 }
 
@@ -248,8 +290,15 @@ public sealed class VillageStore
     public void SetJobs(int team, IReadOnlyDictionary<string, int> jobs, bool raise = true)
     {
         Team(team).Jobs = jobs == null ? null : new Dictionary<string, int>(jobs);
+        Team(team).JobScale = JobRules.PriorityScale; // 0.13
         if (raise) Changed?.Invoke(team);
     }
+
+    /// <summary>0.13: true once the team got its start water (see VillageTeamData.StartWater).</summary>
+    public bool StartWaterGiven(int team) => _teams.TryGetValue(team, out var t) && t.StartWater;
+
+    /// <summary>0.13: remembers that the team got its start water (saved with the village).</summary>
+    public void MarkStartWater(int team) => Team(team).StartWater = true;
 
     public List<VillageTeamData> ToData() => _teams.Values.OrderBy(t => t.Team).Select(t => t.Clone()).ToList();
 
@@ -262,6 +311,8 @@ public sealed class VillageStore
         {
             if (t == null || t.Team <= 0) continue;
             var c = t.Clone();
+            if (c.Jobs != null && c.JobScale < JobRules.PriorityScale) c.Jobs = JobRules.MigrateFrom012(c.Jobs); // 0.13: Aus/Niedrig/Normal/Hoch keep their names
+            c.JobScale = JobRules.PriorityScale;
             foreach (var key in c.Items.Where(kv => kv.Value <= 0 || string.IsNullOrEmpty(kv.Key)).Select(kv => kv.Key).ToList()) c.Items.Remove(key);
             _teams[c.Team] = c;
         }

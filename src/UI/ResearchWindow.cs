@@ -10,8 +10,8 @@ using ModularSandbox.World;
 namespace ModularSandbox.UI;
 
 /// <summary>
-/// Research window (0.12, roadmap stage 37), toggled with "toggle_research" (T) or the "Forschung" button
-/// of the town centre window. One row per age (TechDatabase.Ages): on the left the age with its state and,
+/// Research window (0.12, roadmap stage 37), opened only with the "Forschung" button of the town centre
+/// window (0.13: no key any more). One row per age (TechDatabase.Ages): on the left the age with its state and,
 /// for the next age, cost, time, requirements and "Aufsteigen"; on the right the techs of that age as
 /// cards (area, effects, cost, time, research building, state: gesperrt / verfügbar / in Forschung /
 /// erforscht) with "Erforschen" or "Abbrechen". Below: the research queue with progress. Shows
@@ -39,7 +39,7 @@ public partial class ResearchWindow : Control
     string _shownKey = "";
     bool _dirty = true;
 
-    /// <summary>Main: may the key toggle the window now (playing, no menu open)?</summary>
+    /// <summary>Main: may the window open now (playing, no menu open)? Since 0.13 there is no key; kept for callers.</summary>
     public Func<bool> CanToggle { get; set; }
     public bool IsOpen => Visible;
     public Rect2 PanelRect => IsOpen ? _panel.GetGlobalRect() : new Rect2();
@@ -181,12 +181,7 @@ public partial class ResearchWindow : Control
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (e.IsActionPressed("toggle_research") && CanToggle?.Invoke() == true)
-        {
-            Toggle();
-            GetViewport().SetInputAsHandled();
-        }
-        else if (IsOpen && e.IsActionPressed("ui_cancel"))
+        if (IsOpen && e.IsActionPressed("ui_cancel"))
         {
             Close();
             GetViewport().SetInputAsHandled();

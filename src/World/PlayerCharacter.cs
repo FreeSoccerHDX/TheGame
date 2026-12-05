@@ -263,6 +263,14 @@ public partial class PlayerCharacter : Node3D
             return Vector2.Zero;
         }
 
+        if (_view.Rig?.FreeMode == true)
+        {
+            // Free camera (0.13): WASD pans the camera, the hero stands still.
+            _clickHeld = false;
+            if (HasTarget) ClearTarget();
+            return Vector2.Zero;
+        }
+
         sprint = Input.IsActionPressed("move_sprint");
         Vector2 wish = Vector2.Zero;
         Vector2 move = Input.GetVector("move_left", "move_right", "move_forward", "move_back");
@@ -408,6 +416,7 @@ public partial class PlayerCharacter : Node3D
             GetViewport().SetInputAsHandled();
             return;
         }
+        if (_view.Rig?.FreeMode == true) return; // free camera (0.13): no own orders for the hero (worker orders above still work)
         if (e.IsActionPressed("move_to"))
         {
             // Walk there (holding keeps following the cursor); cancels gathering and pickup.

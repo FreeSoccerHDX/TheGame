@@ -35,7 +35,11 @@ public sealed class ItemDef
     public float Food { get; set; }
     /// <summary>Water points one item restores when eaten or drunk (0..PlayerVitals.Max).</summary>
     public float Water { get; set; }
+    /// <summary>0.13: strikes a tool lasts before it breaks (0 = never wears out). Tools with durability stack to 1.</summary>
+    public int Durability { get; set; }
 
+    /// <summary>0.13: the item wears out (tools with a durability).</summary>
+    [JsonIgnore] public bool Wears => Durability > 0;
     [JsonIgnore] public bool IsTool => !string.IsNullOrEmpty(ToolClass);
     /// <summary>True if the item can be eaten or drunk (ConsumeSlotCommand).</summary>
     [JsonIgnore] public bool IsConsumable => Food > 0f || Water > 0f;
@@ -119,6 +123,16 @@ public static class ItemDatabase
             warnings.Add($"{def.Id}: toolPower {def.ToolPower} invalid, using 1");
             def.ToolPower = 1f;
         }
+        if (def.Durability < 0)
+        {
+            warnings.Add($"{def.Id}: durability {def.Durability} < 0, using 0");
+            def.Durability = 0;
+        }
+        if (def.Durability > 0 && def.StackSize > 1)
+        {
+            warnings.Add($"{def.Id}: items with a durability stack to 1");
+            def.StackSize = 1;
+        }
         def.Food = NutritionValue(def, "food", def.Food, warnings);
         def.Water = NutritionValue(def, "water", def.Water, warnings);
     }
@@ -145,6 +159,48 @@ public readonly record struct ItemStack(string Item, int Count)
 {
     public static readonly ItemStack Empty = new(null, 0);
     public bool IsEmpty => Count <= 0 || string.IsNullOrEmpty(Item);
+    /// <summary>0.13: durability used up (tools; 0 = new). Only items with a durability (stack size 1) carry wear.</summary>
+    public int Wear { get; init; }
+}
+
+/// <summary>0.13 tool durability: shared numbers and texts (inventory, worker slots, UI).</summary>
+public static class ToolWear
+{
+    /// <summary>Durability of an item (0 = does not wear out).</summary>
+    public static int Max(string item) => ItemDatabase.Get(item)?.Durability ?? 0;
+
+    /// <summary>Durability left of a stack with this wear (0 for items that do not wear out).</summary>
+    public static int Left(string item, int wear)
+    {
+        int max = Max(item);
+        return max <= 0 ? 0 : Math.Clamp(max - Math.Max(0, wear), 0, max);
+    }
+
+    /// <summary>Share of the durability left, 0..1 (1 for items that do not wear out).</summary>
+    public static float Fraction(string item, int wear)
+    {
+        int max = Max(item);
+        return max <= 0 ? 1f : Math.Clamp((max - Math.Max(0, wear)) / (float)max, 0f, 1f);
+    }
+
+    /// <summary>"Haltbarkeit 87 / 150" (empty for items that do not wear out).</summary>
+    public static string Text(string item, int wear)
+    {
+        int max = Max(item);
+        return max <= 0 ? "" : $"Haltbarkeit {Left(item, wear)} / {max}";
+    }
+
+    /// <summary>"Steinaxt ist zerbrochen".</summary>
+    public static string BrokenText(string item) => $"{ItemDatabase.NameOf(item)} ist zerbrochen";
+
+    /// <summary>Adds wear; returns the new wear, or -1 when the item broke (wear reached the durability). Items without durability keep 0.</summary>
+    public static int Apply(string item, int wear, int amount)
+    {
+        int max = Max(item);
+        if (max <= 0 || amount <= 0) return Math.Max(0, wear);
+        long w = (long)Math.Max(0, wear) + amount;
+        return w >= max ? -1 : (int)w;
+    }
 }
 
 /// <summary>Serialised slot (players/local.json, item piles).</summary>
@@ -153,6 +209,9 @@ public sealed class SlotData
     public int Slot { get; set; }
     public string Item { get; set; } = "";
     public int Count { get; set; }
+    /// <summary>0.13: durability used up (tools); missing in older saves = 0, a new tool.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Wear { get; set; }
 }
 
 /// <summary>
@@ -330,10 +389,17 @@ public sealed class Inventory
     public void Sort()
     {
         var totals = new Dictionary<string, (long Total, int Stacks)>(StringComparer.Ordinal);
+        List<ItemStack> worn = null; // 0.13: used tools keep their own slot and wear
         foreach (var s in _slots)
         {
             if (s.IsEmpty) continue;
             totals.TryGetValue(s.Item, out var t);
+            if (s.Wear != 0)
+            {
+                (worn ??= new List<ItemStack>()).Add(s);
+                totals[s.Item] = t;
+                continue;
+            }
             totals[s.Item] = (t.Total + s.Count, t.Stacks + 1);
         }
 
@@ -357,6 +423,8 @@ public sealed class Inventory
                 long count = k < pieces - 1 ? size : total - (long)size * (pieces - 1);
                 result[next++] = new ItemStack(item, (int)Math.Min(count, int.MaxValue));
             }
+            if (worn == null) continue;
+            foreach (var w in worn.Where(w => w.Item == item).OrderBy(w => w.Wear)) result[next++] = w;
         }
 
         if (result.AsSpan().SequenceEqual(_slots)) return;
@@ -379,6 +447,62 @@ public sealed class Inventory
         return best;
     }
 
+    /// <summary>0.13: slot of the tool <see cref="BestTool"/> returns (the first of the best), or -1.</summary>
+    public int BestToolSlot(string toolClass)
+    {
+        if (string.IsNullOrEmpty(toolClass)) return -1;
+        int best = -1;
+        float power = 0f;
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            var s = _slots[i];
+            if (s.IsEmpty) continue;
+            var def = ItemDatabase.Get(s.Item);
+            if (def == null || !string.Equals(def.ToolClass, toolClass, StringComparison.OrdinalIgnoreCase)) continue;
+            if (best < 0 || def.ToolPower > power)
+            {
+                best = i;
+                power = def.ToolPower;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// 0.13: wears the item in a slot by <paramref name="amount"/> (one per strike). At its durability
+    /// the item breaks: the slot empties and <paramref name="broken"/> names the item. Items without a
+    /// durability do not change. Returns true when the slot changed.
+    /// </summary>
+    public bool WearSlot(int slot, int amount, out string broken)
+    {
+        broken = null;
+        if (!InRange(slot) || amount <= 0) return false;
+        var s = _slots[slot];
+        if (s.IsEmpty) return false;
+        int wear = ToolWear.Apply(s.Item, s.Wear, amount);
+        if (wear == s.Wear) return false;
+        if (wear < 0)
+        {
+            broken = s.Item;
+            _slots[slot] = s.Count > 1 ? new ItemStack(s.Item, s.Count - 1) : ItemStack.Empty;
+        }
+        else _slots[slot] = s with { Wear = wear };
+        RaiseChanged();
+        return true;
+    }
+
+    /// <summary>0.13: puts a stack with its wear into the first empty slot (used tools); unused stacks go in like <see cref="Add"/>. Returns the amount that did not fit.</summary>
+    public int AddStack(ItemStack stack)
+    {
+        if (stack.IsEmpty) return 0;
+        if (stack.Wear == 0) return Add(stack.Item, stack.Count);
+        int empty = FirstEmptySlot();
+        if (empty < 0) return stack.Count;
+        _slots[empty] = stack;
+        RaiseChanged();
+        return 0;
+    }
+
     /// <summary>Index of the first empty slot, or -1.</summary>
     public int FirstEmptySlot()
     {
@@ -396,7 +520,7 @@ public sealed class Inventory
         for (int i = 0; i < _slots.Length; i++)
         {
             var s = _slots[i];
-            if (!s.IsEmpty) list.Add(new SlotData { Slot = i, Item = s.Item, Count = s.Count });
+            if (!s.IsEmpty) list.Add(new SlotData { Slot = i, Item = s.Item, Count = s.Count, Wear = s.Wear });
         }
         return list;
     }
@@ -415,7 +539,7 @@ public sealed class Inventory
             foreach (var d in data)
             {
                 if (d == null || !InRange(d.Slot) || string.IsNullOrEmpty(d.Item) || d.Count <= 0) continue;
-                result[d.Slot] = new ItemStack(d.Item, d.Count);
+                result[d.Slot] = new ItemStack(d.Item, d.Count) { Wear = Math.Max(0, d.Wear) };
             }
         }
         if (result.AsSpan().SequenceEqual(_slots)) return;
@@ -460,7 +584,7 @@ public sealed class Balancing
     /// <summary>Minutes of play in which food falls from full to 0 (0 = no hunger).</summary>
     public float FoodEmptyMinutes { get; set; } = 75f;
     /// <summary>Minutes of play in which water falls from full to 0 (0 = no thirst).</summary>
-    public float WaterEmptyMinutes { get; set; } = 45f;
+    public float WaterEmptyMinutes { get; set; } = 80f; // 0.13: was 45 – thirst was too harsh at the start
     /// <summary>Below this value (food or water) the player cannot sprint and gets a warning.</summary>
     public float VitalsLowThreshold { get; set; } = 25f;
     /// <summary>Walking speed multiplier while food or water is at 0.</summary>

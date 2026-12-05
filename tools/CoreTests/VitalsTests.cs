@@ -107,12 +107,12 @@ public static class VitalsTests
         var b = Balancing.Current;
         Assert.True(b.StartKit.Any(s => ItemDatabase.Get(s.Item)?.IsConsumable == true), "start kit holds food");
         Assert.Equal(75f, b.FoodEmptyMinutes, "food empty minutes");
-        Assert.Equal(45f, b.WaterEmptyMinutes, "water empty minutes");
+        Assert.Equal(80f, b.WaterEmptyMinutes, "water empty minutes (0.13: 80)");
         Assert.Equal(25f, b.VitalsLowThreshold, "low threshold");
         Assert.Equal(0.7f, b.StarvingSpeedFactor, "starving speed factor");
         Assert.Equal(25f, b.DrinkAmount, "drink amount");
         Assert.Near(100.0 / 4500.0, b.FoodPerSecond, 1e-6, "food per second");
-        Assert.Near(100.0 / 2700.0, b.WaterPerSecond, 1e-6, "water per second");
+        Assert.Near(100.0 / 4800.0, b.WaterPerSecond, 1e-6, "water per second");
 
         var bad = Balancing.FromJson("{ \"foodEmptyMinutes\": -3, \"waterEmptyMinutes\": 0, \"starvingSpeedFactor\": 4, \"drinkAmount\": 0, \"vitalsLowThreshold\": 500 }");
         Assert.Equal(75f, bad.FoodEmptyMinutes, "negative minutes → default");
@@ -159,15 +159,15 @@ public static class VitalsTests
         var v = authority.VitalsOf(Me);
         authority.Tick(60);
         Assert.Near(100 - 100.0 / 75, v.Food, 1e-3, "food after one minute");
-        Assert.Near(100 - 100.0 / 45, v.Water, 1e-3, "water after one minute");
+        Assert.Near(100 - 100.0 / 80, v.Water, 1e-3, "water after one minute");
         for (int i = 0; i < 600; i++) authority.Tick(0.1);
         Assert.Near(100 - 2 * 100.0 / 75, v.Food, 2e-3, "small steps add up the same");
-        Assert.True(v.Water < v.Food, "water falls faster");
-        authority.Tick(45 * 60);
-        Assert.Equal(0f, v.Water, "water empty after 45 minutes");
-        Assert.True(v.Food > 0f, "food not yet empty");
+        Assert.True(v.Water > v.Food, "water falls a little slower than food (0.13)");
         authority.Tick(75 * 60);
-        Assert.Equal(0f, v.Food, "food empty, never negative");
+        Assert.Equal(0f, v.Food, "food empty after 75 minutes, never negative");
+        Assert.True(v.Water > 0f, "water not yet empty");
+        authority.Tick(80 * 60);
+        Assert.Equal(0f, v.Water, "water empty after 80 minutes");
         authority.Tick(0);
         authority.Tick(double.NaN);
         authority.Tick(-5);
@@ -175,6 +175,15 @@ public static class VitalsTests
     }
 
     static void Thresholds()
+    {
+        // The timeline below was written for 45 minutes of water (0.13 data: 80); run it with the old rate.
+        float waterMinutes = Balancing.Current.WaterEmptyMinutes;
+        Balancing.Current.WaterEmptyMinutes = 45f;
+        try { ThresholdsAt45(); }
+        finally { Balancing.Current.WaterEmptyMinutes = waterMinutes; }
+    }
+
+    static void ThresholdsAt45()
     {
         var (authority, sink, inv) = Setup();
         var b = Balancing.Current;

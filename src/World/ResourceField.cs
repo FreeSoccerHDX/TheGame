@@ -57,6 +57,7 @@ public sealed class ResourceField
     {
         _gen = gen;
         _changes = changes;
+        if (_changes != null) _changes.Changed += id => _cache.Remove(id); // 0.13: a planted tree changes the node of its cell
     }
 
     /// <summary>Node of a grid cell, or null if the cell holds none. Ignores depletion.</summary>
@@ -213,7 +214,7 @@ public sealed class ResourceField
     {
         if (id.Kind == ResourceKind.Tree)
         {
-            if (!DecorRules.TryTree(_gen, id.GX, id.GZ, _weights, out var tree)) return null;
+            if (!PlantedTrees.TryTree(_gen, _changes, id.GX, id.GZ, _weights, out var tree)) return null; // 0.13: planted trees
             var def = ResourceDatabase.Get(tree.Conifer ? ResourceDatabase.ConiferTree : ResourceDatabase.BroadleafTree);
             if (def == null) return null;
             return new ResourceNode

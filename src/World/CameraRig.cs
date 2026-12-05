@@ -11,6 +11,10 @@ namespace ModularSandbox.World;
 /// wheel zooms, dragging with the middle mouse button rotates and tilts.
 /// <see cref="LookAway"/> (0.12) pans to another point for a moment (an idle worker): any movement
 /// of the hero, a jump or "cam_to_hero" (H) brings the camera back to the hero.
+/// <see cref="FreeMode"/> (0.13, "cam_free", Z): the camera leaves the hero, WASD pans it within
+/// <see cref="FreeRadius"/> of the hero (the area that is loaded and synced; the mouse at the window edge pans too)
+/// and the hero stands still;
+/// Z again or H returns to the hero.
 /// </summary>
 public partial class CameraRig : Node3D
 {
@@ -58,6 +62,23 @@ public partial class CameraRig : Node3D
     /// <summary>Ends <see cref="LookAway"/>: the camera glides back to the hero.</summary>
     public void ReturnToHero() => _lookTarget = null;
 
+    /// <summary>Free camera (0.13): WASD pans the focus around the hero instead of moving the hero.</summary>
+    public bool FreeMode { get; private set; }
+    /// <summary>Free camera: the focus stays this close to the hero (metres; units are synced to clients within it).</summary>
+    public float FreeRadius = (float)Game.UnitLod.InterestRadius;
+    /// <summary>Raised when <see cref="FreeMode"/> turns on or off.</summary>
+    public event Action<bool> FreeModeChanged;
+
+    /// <summary>Turns the free camera on or off (only with a follow target, in game). Off: the camera glides back to the hero.</summary>
+    public void SetFreeMode(bool on)
+    {
+        if (on && FollowTarget == null) return;
+        _lookTarget = null;
+        if (FreeMode == on) return;
+        FreeMode = on;
+        FreeModeChanged?.Invoke(on);
+    }
+
     public float HeightAboveFocus => Distance * Mathf.Sin(Mathf.DegToRad(Pitch));
 
     public override void _Ready()
@@ -88,6 +109,7 @@ public partial class CameraRig : Node3D
     public void SnapToTarget()
     {
         _lookTarget = null;
+        SetFreeMode(false);
         if (FollowTarget == null) return;
         Focus = FollowTarget();
         Yaw = _targetYaw;
@@ -131,7 +153,11 @@ public partial class CameraRig : Node3D
         Pitch = Mathf.Lerp(Pitch, _targetPitch, k);
         Distance = Mathf.Lerp(Distance, _targetDistance, 1f - Mathf.Exp(-dt * 8f));
 
-        if (FollowTarget != null)
+        if (FollowTarget != null && FreeMode)
+        {
+            ProcessFree(dt);
+        }
+        else if (FollowTarget != null)
         {
             var hero = FollowTarget();
             if (_lookTarget != null)
@@ -153,6 +179,76 @@ public partial class CameraRig : Node3D
         Apply();
     }
 
+    /// <summary>Free camera: WASD pans the focus (a LookAway pans there until a key moves the camera), kept near the hero.</summary>
+    void ProcessFree(float dt)
+    {
+        var hero = FollowTarget();
+        Vector2 move = InputEnabled ? Input.GetVector("move_left", "move_right", "move_forward", "move_back") : Vector2.Zero;
+        if (move == Vector2.Zero && InputEnabled) move = EdgePan();
+        if (move != Vector2.Zero)
+        {
+            _lookTarget = null;
+            float speed = (12f + Distance * 1.1f) * (Input.IsActionPressed("move_sprint") ? 2.5f : 1f);
+            var forward = new Vector3(-Mathf.Sin(Yaw), 0f, -Mathf.Cos(Yaw));
+            var right = new Vector3(Mathf.Cos(Yaw), 0f, -Mathf.Sin(Yaw));
+            Focus += (right * move.X - forward * move.Y) * speed * dt;
+        }
+        else if (_lookTarget != null)
+        {
+            var look = _lookTarget();
+            if (look == null) _lookTarget = null;
+            else Focus = Focus.Lerp(look.Value, 1f - Mathf.Exp(-dt * 4f));
+        }
+        Focus = ClampToHero(Focus, hero);
+        if (ClampFocus != null) Focus = ClampFocus(Focus);
+        float ground = Mathf.Max(GroundAt?.Invoke(Focus.X, Focus.Z) ?? 0f, 0f);
+        Focus.Y = Mathf.Lerp(Focus.Y, ground, 1f - Mathf.Exp(-dt * 6f));
+    }
+
+    /// <summary>Free camera: pixels at the window edge where the mouse pans the camera (0 = off).</summary>
+    public float EdgePanMargin = 6f;
+    bool _mouseInWindow = true;
+
+    /// <summary>Pan direction from the mouse at the window edge (only while the window has focus and the mouse is in it).</summary>
+    Vector2 EdgePan()
+    {
+        if (EdgePanMargin <= 0f || !_mouseInWindow || !DisplayServer.WindowIsFocused()) return Vector2.Zero;
+        var vp = GetViewport();
+        var r = vp.GetVisibleRect();
+        var m = vp.GetMousePosition();
+        if (!r.HasPoint(m)) return Vector2.Zero;
+        var dir = Vector2.Zero;
+        if (m.X < r.Position.X + EdgePanMargin) dir.X = -1f;
+        else if (m.X > r.End.X - EdgePanMargin) dir.X = 1f;
+        if (m.Y < r.Position.Y + EdgePanMargin) dir.Y = -1f;
+        else if (m.Y > r.End.Y - EdgePanMargin) dir.Y = 1f;
+        return dir.LengthSquared() > 1f ? dir.Normalized() : dir;
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMMouseExit) _mouseInWindow = false;
+        else if (what == NotificationWMMouseEnter) _mouseInWindow = true;
+    }
+
+    /// <summary>A focus at most <see cref="FreeRadius"/> (horizontally) from the hero.</summary>
+    public Vector3 ClampToHero(Vector3 focus, Vector3 hero)
+    {
+        var off = new Vector2(focus.X - hero.X, focus.Z - hero.Z);
+        float len = off.Length();
+        if (len <= FreeRadius || len < 1e-4f) return focus;
+        off *= FreeRadius / len;
+        return new Vector3(hero.X + off.X, focus.Y, hero.Z + off.Y);
+    }
+
+    /// <summary>Free camera: pans the focus to a local point (map clicks), clamped near the hero.</summary>
+    public void PanTo(Vector3 local)
+    {
+        if (!FreeMode || FollowTarget == null) return;
+        _lookTarget = null;
+        Focus = ClampToHero(new Vector3(local.X, Focus.Y, local.Z), FollowTarget());
+    }
+
     void Apply()
     {
         if (Camera == null) return;
@@ -169,11 +265,19 @@ public partial class CameraRig : Node3D
     {
         // Back to the hero after LookAway: "cam_to_hero" (H) or a jump (Space).
         if (_lookTarget != null && InputEnabled && (e.IsActionPressed("cam_to_hero") || e.IsActionPressed("jump"))) _lookTarget = null;
+        // Free camera (0.13): H returns to the hero as well.
+        if (FreeMode && InputEnabled && e.IsActionPressed("cam_to_hero")) SetFreeMode(false);
     }
 
     public override void _UnhandledInput(InputEvent e)
     {
         if (!InputEnabled) return;
+        if (FollowTarget != null && e.IsActionPressed("cam_free") && !e.IsEcho())
+        {
+            SetFreeMode(!FreeMode);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (e is InputEventMouseButton mb && mb.Pressed)
         {
             // The wheel over a window or panel scrolls that UI only; zoom only over the open world.

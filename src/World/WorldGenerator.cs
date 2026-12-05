@@ -6,12 +6,14 @@ namespace ModularSandbox.World;
 /// Deterministic terrain generator (pure C#, no engine types, thread-safe after construction).
 /// Coordinates are world cells (1 cell = 1 m), centred on 0: X in [-W/2, W/2), Z in [-H/2, H/2).
 /// Generation: continents from domain-warped fBm, an ocean ring at the world edge (K48),
-/// hills, ridged mountain ranges, then temperature/moisture for biomes and ground materials.
+/// gentle hills, ridged mountain ranges cut into terraces (0.13: flat plateaus at several levels
+/// with steep cliff bands between them and walkable passages where the cliffs dip), then
+/// temperature/moisture for biomes and ground materials.
 /// </summary>
 public sealed class WorldGenerator
 {
     /// <summary>Stored in every save; bump when the output for a seed changes.</summary>
-    public const int Version = 1;
+    public const int Version = 2; // 2 = 0.13 terraced mountains, flatter lowlands
 
     // Ground material layers (order = texture array layer = shader weight slot).
     public const int Grass = 0, Forest = 1, DryGrass = 2, Sand = 3, Rock = 4, Snow = 5, Dirt = 6, Tundra = 7;
@@ -24,7 +26,7 @@ public sealed class WorldGenerator
 
     readonly double _edgeWidth;
     readonly double _halfMin;
-    readonly Perlin2D _continent, _warpX, _warpZ, _coast, _hills, _mountMask, _ridge, _detail, _temp, _moist, _patch, _grove;
+    readonly Perlin2D _continent, _warpX, _warpZ, _coast, _hills, _mountMask, _ridge, _detail, _temp, _moist, _patch, _grove, _terrace, _ramp;
 
     public WorldGenerator(int seed, int width, int depth)
     {
@@ -51,6 +53,9 @@ public sealed class WorldGenerator
         _moist = new Perlin2D(rng.Next());
         _patch = new Perlin2D(rng.Next());
         _grove = new Perlin2D(rng.Next());
+        // 0.13: drawn after all older fields so those keep their values for a seed.
+        _terrace = new Perlin2D(rng.Next());
+        _ramp = new Perlin2D(rng.Next());
     }
 
     public bool InBounds(double x, double z) => x >= MinX && x < MaxX && z >= MinZ && z < MaxZ;
@@ -84,11 +89,41 @@ public sealed class WorldGenerator
 
         double coast = SmoothStep(0.0, 0.10, land);
         double h = land * 42.0;
-        h += _hills.Fbm(x * 0.0029, z * 0.0029, 4) * 14.0 * coast;
+        // 0.13: wider, lower hills and less fine detail, so most of the lowland stays buildable.
+        h += _hills.Fbm(x * HillFreq, z * HillFreq, 4) * HillAmp * coast;
         double mask = SmoothStep(0.28, 0.75, land + _mountMask.Fbm(x * 0.00025, z * 0.00025, 3) * 0.6);
-        if (mask > 0.0) h += mask * Math.Pow(_ridge.Ridged(x * 0.0011, z * 0.0011, 5), 1.6) * 170.0;
-        h += _detail.Fbm(x * 0.017, z * 0.017, 3) * 1.6 * coast;
+        if (mask > 0.0) h += Terrace(mask * Math.Pow(_ridge.Ridged(x * 0.0011, z * 0.0011, 5), 1.6) * 170.0, x, z);
+        h += _detail.Fbm(x * 0.017, z * 0.017, 3) * DetailAmp * coast;
         return (float)h;
+    }
+
+    const double HillFreq = 0.0021, HillAmp = 9.0, DetailAmp = 0.7;
+    /// <summary>Share of a terrace step (horizontally) that is plateau; the rest is the cliff band.</summary>
+    const double PlateauShare = 0.8;
+    /// <summary>Share of the unterraced mountain height kept on plateaus (so they are not perfectly flat).</summary>
+    const double TerraceBlend = 0.08;
+
+    /// <summary>
+    /// Cuts the mountain height <paramref name="m"/> into terraces (0.13): steps of 8–20 m (varying with
+    /// noise), each a nearly flat plateau followed by a steep cliff band. In passage zones (ramp noise)
+    /// the step blends back to the plain slope, so the cliffs dip into walkable ramps there.
+    /// </summary>
+    double Terrace(double m, double x, double z)
+    {
+        if (m <= 0.0) return 0.0;
+        double step = Math.Clamp(13.0 + _terrace.Fbm(x * 0.0007, z * 0.0007, 2) * 10.0, 8.0, 20.0);
+        // Wiggle of the cliff lines (shifts where a step starts, keeps the plateaus flat) and a
+        // varying cliff width, so the terraces do not look like contour lines.
+        // Faded in over the first step so the mountain still starts at 0 at the edge of its mask.
+        double wiggle = Math.Clamp(_terrace.Fbm(x * 0.0045 + 31.7, z * 0.0045 - 12.3, 3), -1.0, 1.0) * 0.45;
+        double t = m / step + wiggle * SmoothStep(0.0, step, m);
+        double k = Math.Floor(t);
+        double f = t - k;
+        double share = PlateauShare + _ramp.Fbm(x * 0.0016 - 7.1, z * 0.0016 + 19.4, 2) * 0.12;
+        double cliff = SmoothStep(Math.Clamp(share, 0.62, 0.9), 1.0, f);
+        double ramp = SmoothStep(0.18, 0.42, _ramp.Fbm(x * 0.0055, z * 0.0055, 2));
+        double s = cliff + (f - cliff) * ramp;
+        return Math.Max(0.0, (k + s) * step * (1.0 - TerraceBlend) + m * TerraceBlend);
     }
 
     /// <summary>Temperature and moisture in [0, 1]. North (negative Z) is colder; height cools.</summary>
@@ -136,11 +171,15 @@ public sealed class WorldGenerator
         return d * (1f - w[Snow]) * (1f - w[Rock]) * (1f - w[Sand]);
     }
 
-    /// <summary>Rocks per 8 m grid cell (0..1).</summary>
-    public static float RockDensity(ReadOnlySpan<float> w, float h)
+    /// <summary>
+    /// Rocks per 8 m grid cell (0..1). <paramref name="slope"/> (1 - normal.y, 0.13): none on cliff
+    /// faces too steep to walk, where nobody could mine them.
+    /// </summary>
+    public static float RockDensity(ReadOnlySpan<float> w, float h, float slope = 0f)
     {
         if (h < -0.5f) return 0f;
-        return 0.012f + w[Rock] * 0.3f + w[Dirt] * 0.03f + w[Tundra] * 0.04f + w[Snow] * 0.02f;
+        float d = 0.012f + w[Rock] * 0.3f + w[Dirt] * 0.03f + w[Tundra] * 0.04f + w[Snow] * 0.02f;
+        return d * (1f - (float)SmoothStep(0.30, 0.42, slope));
     }
 
     /// <summary>Slope (1 - normal.y) from central differences over <paramref name="step"/> metres.</summary>

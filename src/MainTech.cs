@@ -70,7 +70,7 @@ public partial class Main
         var age = TechRules.CurrentAge(t);
         var next = TechRules.NextAge(t);
         _hud.Resources.SetAge(age?.Name ?? "", age == null ? null
-            : $"Zeitalter: {age.Name}" + (next != null ? $"\nNächstes: {next.Name} (Forschung, Taste T)" : ""));
+            : $"Zeitalter: {age.Name}" + (next != null ? $"\nNächstes: {next.Name} (Forschung im Dorfzentrum)" : ""));
     }
 
     void OnTechChanged(int team)

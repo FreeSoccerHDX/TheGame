@@ -1,0 +1,178 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using ModularSandbox.Game;
+
+namespace ModularSandbox.World;
+
+// Construction progress in the world (0.13): every construction site within SiteBarRange of the
+// local figure (or the camera focus) shows a bar above it, facing the camera: dark frame, a fill that
+// grows with VillageRules.Progress and "Name 45 %" above. All players see it (the progress comes with
+// the building upserts). When a known site turns into a finished building the "finished" sound plays
+// at the site (on every client that is near).
+public partial class BuildingView
+{
+    /// <summary>Bars are shown for sites within this distance (m) of the local figure.</summary>
+    public const float SiteBarRange = 60f;
+    const int BarW = 120, BarH = 14;
+
+    sealed class SiteBar
+    {
+        public Node3D Root;
+        public Sprite3D Bar;
+        public Label3D Label;
+        public Image Image;
+        public ImageTexture Texture;
+        public int Percent = -1;
+        public string Name;
+    }
+
+    readonly Dictionary<long, SiteBar> _bars = new();
+    readonly HashSet<long> _knownSites = new();
+    readonly List<long> _scratch = new();
+    double _barTimer;
+    bool _sitesPrimed;
+
+    /// <summary>The progress (0..1) a site's bar shows, or null when it has no visible bar (tests).</summary>
+    public float? SiteBarValue(long id) =>
+        _bars.TryGetValue(id, out var bar) && bar.Root.Visible ? bar.Percent / 100f : null;
+
+    /// <summary>Text above a site's bar ("Lager 45 %"), or null (tests).</summary>
+    public string SiteBarText(long id) => _bars.TryGetValue(id, out var bar) && bar.Root.Visible ? bar.Label.Text : null;
+
+    /// <summary>Number of visible site bars (tests).</summary>
+    public int SiteBarsShown
+    {
+        get
+        {
+            int n = 0;
+            foreach (var b in _bars.Values) if (b.Root.Visible) n++;
+            return n;
+        }
+    }
+
+    void UpdateSiteBars(double delta)
+    {
+        if (_view == null) return;
+        _barTimer -= delta;
+        if (_barTimer > 0) return;
+        _barTimer = 0.1;
+
+        double fx, fz;
+        var p = _view.Player;
+        if (p != null && IsInstanceValid(p))
+        {
+            fx = p.WorldX;
+            fz = p.WorldZ;
+        }
+        else
+        {
+            fx = _view.FocusWorldX;
+            fz = _view.FocusWorldZ;
+        }
+
+        foreach (var (b, node) in _nodes.Values)
+        {
+            bool site = b.Construction != null;
+            if (site)
+            {
+                _knownSites.Add(b.Id);
+                var def = BuildingDatabase.Get(b.Def);
+                var f = b.GetFootprint(def);
+                double dx = f.CenterX - fx, dz = f.CenterZ - fz;
+                bool near = dx * dx + dz * dz <= SiteBarRange * SiteBarRange;
+                if (!near)
+                {
+                    if (_bars.TryGetValue(b.Id, out var far)) far.Root.Visible = false;
+                    continue;
+                }
+                if (!_bars.TryGetValue(b.Id, out var bar))
+                {
+                    bar = CreateBar(def?.Name ?? b.Def);
+                    _bars[b.Id] = bar;
+                    AddChild(bar.Root);
+                }
+                bar.Root.Visible = true;
+                bar.Root.Position = node.Position + new Vector3(0f, Math.Max(1.2f, (def?.Height ?? 2f) * node.Scale.Y) + 0.9f, 0f);
+                SetBar(bar, VillageRules.Progress(b, def));
+            }
+            else if (_knownSites.Remove(b.Id))
+            {
+                RemoveBar(b.Id);
+                // Finished while we watched: the "finished" sound at the site (not at load time).
+                if (_sitesPrimed) WorkSounds.BuildDone(b.Id, node.Position + new Vector3(0f, 1f, 0f));
+            }
+        }
+        _sitesPrimed = true;
+
+        // Torn down sites and buildings that left the store.
+        _scratch.Clear();
+        foreach (var id in _knownSites) if (!_nodes.ContainsKey(id)) _scratch.Add(id);
+        foreach (var id in _bars.Keys) if (!_nodes.ContainsKey(id) && !_scratch.Contains(id)) _scratch.Add(id);
+        foreach (var id in _scratch)
+        {
+            _knownSites.Remove(id);
+            RemoveBar(id);
+        }
+    }
+
+    void RemoveBar(long id)
+    {
+        if (!_bars.Remove(id, out var bar)) return;
+        bar.Root.QueueFree();
+    }
+
+    static SiteBar CreateBar(string name)
+    {
+        var root = new Node3D { Name = "SiteBar" };
+        var image = Image.CreateEmpty(BarW, BarH, false, Image.Format.Rgba8);
+        var texture = ImageTexture.CreateFromImage(image);
+        var sprite = new Sprite3D
+        {
+            Name = "Bar",
+            Texture = texture,
+            PixelSize = 0.018f,
+            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+            NoDepthTest = true,
+            Shaded = false,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.Nearest,
+            RenderPriority = 10,
+        };
+        root.AddChild(sprite);
+        var label = new Label3D
+        {
+            Name = "Label",
+            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+            NoDepthTest = true,
+            Shaded = false,
+            FontSize = 40,
+            OutlineSize = 10,
+            PixelSize = 0.008f,
+            Modulate = new Color(1f, 0.97f, 0.88f),
+            OutlineModulate = new Color(0.08f, 0.06f, 0.04f, 0.9f),
+            Position = new Vector3(0f, 0.36f, 0f),
+            RenderPriority = 11,
+            OutlineRenderPriority = 10,
+        };
+        root.AddChild(label);
+        return new SiteBar { Root = root, Bar = sprite, Label = label, Image = image, Texture = texture, Name = name };
+    }
+
+    static void SetBar(SiteBar bar, float progress)
+    {
+        int percent = Math.Clamp((int)(progress * 100f), 0, 100);
+        if (percent == bar.Percent) return;
+        bar.Percent = percent;
+        var frame = new Color(0.08f, 0.06f, 0.04f, 0.92f);
+        var empty = new Color(0.22f, 0.19f, 0.15f, 0.85f);
+        var fill = new Color(0.95f, 0.72f, 0.22f).Lerp(new Color(0.45f, 0.85f, 0.35f), progress);
+        var top = fill.Lightened(0.25f);
+        int inner = BarW - 4, filled = (int)Math.Round(inner * progress);
+        bar.Image.Fill(frame);
+        for (int y = 2; y < BarH - 2; y++)
+        for (int x = 2; x < BarW - 2; x++)
+            bar.Image.SetPixel(x, y, x - 2 < filled ? (y < 5 ? top : fill) : empty);
+        bar.Texture.Update(bar.Image);
+        bar.Label.Text = $"{bar.Name} {percent} %";
+    }
+}

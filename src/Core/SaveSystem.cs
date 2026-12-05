@@ -172,10 +172,41 @@ public static class SaveSystem
 
     public static void DeleteWorld(SaveInfo save)
     {
-        if (!save.FolderPath.StartsWith(Root, StringComparison.OrdinalIgnoreCase))
+        if (!WorldNames.IsInside(Root, save.FolderPath)) // 0.13: strict check (not the root, not a sibling folder)
             throw new InvalidOperationException("Refusing to delete a folder outside the save root.");
         Directory.Delete(save.FolderPath, recursive: true);
         GD.Print($"[save] deleted {save.FolderPath}");
+    }
+
+    /// <summary>
+    /// 0.13 world list: gives a save a new display name (metadata.json only; the folder and every
+    /// other file stay, so the save keeps loading). Returns "" or the reason it was refused.
+    /// </summary>
+    public static string RenameWorld(SaveInfo save, string newName)
+    {
+        var others = ListWorlds().Select(s => (s.FolderPath, s.Meta.Name));
+        string problem = WorldNames.Problem(others, newName, save.FolderPath);
+        if (problem.Length > 0) return problem;
+        try
+        {
+            string clean;
+            if (File.Exists(Path.Combine(save.FolderPath, "metadata.json"))) clean = WorldNames.RenameMetadata(save.FolderPath, newName);
+            else
+            {
+                // Recovered from a backup: write the metadata we have, with the new name.
+                clean = WorldNames.Clean(newName);
+                save.Meta.Name = clean;
+                WriteJsonAtomic(Path.Combine(save.FolderPath, "metadata.json"), save.Meta);
+            }
+            GD.Print($"[save] renamed {save.FolderName}: '{save.Meta.Name}' -> '{clean}'");
+            save.Meta.Name = clean;
+            return "";
+        }
+        catch (Exception e)
+        {
+            GD.PushWarning($"[save] rename of {save.FolderName} failed: {e.Message}");
+            return "Umbenennen fehlgeschlagen: " + e.Message;
+        }
     }
 
     static string PlayerPath(SaveInfo save, string playerId = null)

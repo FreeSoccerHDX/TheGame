@@ -38,6 +38,8 @@ public enum UnitActivity : byte
     Work = 2,
     /// <summary>Sitting and resting (0.12: the store is full, the worker waits before it checks again).</summary>
     Rest = 3,
+    /// <summary>0.13: inside a mine (GameAuthority.Mine.cs): hidden, not selectable, no walking, no separation.</summary>
+    Inside = 4,
 }
 
 /// <summary>Position and motion of one unit, sent several times a second (UnitMovesEvent).</summary>
@@ -104,6 +106,41 @@ public sealed class Unit
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] // 0.12: smaller snapshots
     public string Want { get; set; }
 
+    // 0.13 tool slots (UnitRules.ToolSlotClass: slot 0 the axe, slot 1 the pickaxe): item id (null = empty) and wear.
+    // A new worker carries the basic kit (UnitRules.DefaultTools); saved and sent as one compact string, ToolsData.
+    [JsonIgnore] public string Tool0 { get; set; } = UnitRules.DefaultAxe;
+    [JsonIgnore] public int Wear0 { get; set; }
+    [JsonIgnore] public string Tool1 { get; set; } = UnitRules.DefaultPickaxe;
+    [JsonIgnore] public int Wear1 { get; set; }
+    /// <summary>0.13: walking to the stockpile to take a tool (its own is missing or broke).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Fetching { get; set; }
+
+    /// <summary>
+    /// 0.13 network and save form of the tool slots: null (left out) = the unused basic kit, otherwise
+    /// "item:wear,item:wear" per slot (empty item = empty slot). Older saves have none: the basic kit.
+    /// </summary>
+    [JsonPropertyName("tools")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string ToolsData
+    {
+        get => UnitRules.EncodeTools(this);
+        set => UnitRules.DecodeTools(this, value);
+    }
+
+    /// <summary>Item id in a tool slot (null = empty).</summary>
+    public string ToolIn(int slot) => slot == 0 ? Tool0 : slot == 1 ? Tool1 : null;
+    /// <summary>Wear of the tool in a slot.</summary>
+    public int WearIn(int slot) => slot == 0 ? Wear0 : slot == 1 ? Wear1 : 0;
+
+    /// <summary>Puts a tool (or null) with its wear into a slot.</summary>
+    public void SetTool(int slot, string item, int wear)
+    {
+        if (string.IsNullOrEmpty(item)) (item, wear) = (null, 0);
+        if (slot == 0) (Tool0, Wear0) = (item, Math.Max(0, wear));
+        else if (slot == 1) (Tool1, Wear1) = (item, Math.Max(0, wear));
+    }
+
     public Unit Clone() => (Unit)MemberwiseClone();
 
     /// <summary>Takes over every field of <paramref name="o"/> (mirrors keep their objects).</summary>
@@ -133,6 +170,11 @@ public sealed class Unit
         AnchorZ = o.AnchorZ;
         Source = o.Source;
         Want = o.Want;
+        Tool0 = o.Tool0; // 0.13
+        Wear0 = o.Wear0;
+        Tool1 = o.Tool1;
+        Wear1 = o.Wear1;
+        Fetching = o.Fetching;
     }
 
     /// <summary>Tool shown in the hand for the current order: "axe", "pickaxe", "hammer", "basket" or null.</summary>
@@ -166,27 +208,116 @@ public static class UnitRules
 
     public static string ToolFor(Unit u) => u?.Order switch
     {
-        UnitOrder.Gather => u.Delivering ? "basket" : u.GatherKind == ResourceKind.Rock ? "pickaxe" : "axe",
+        UnitOrder.Gather when u.Delivering || u.Fetching => "basket",
+        UnitOrder.Gather => HasTool(u, ClassOf(u.GatherKind)) ? ClassOf(u.GatherKind) : null, // 0.13: bare hands without a tool
         UnitOrder.Build => "hammer",
         UnitOrder.Haul => "basket",
         UnitOrder.Carry => "basket",
+        UnitOrder.Work => FieldCareRules.ToolOf(u.Want), // 0.13 field care: watering can, hoe
         _ => null,
     };
+
+    /// <summary>Label of a worker that waits because the store is full (0.13; counts as idle for the player).</summary>
+    public const string TextWaitingFull = "wartet – Lager voll";
+
+    /// <summary>
+    /// 0.13: idle for the player: no order, or resting because the store is full (Unit.Resting; the job board
+    /// lets it check again after 3–8 minutes). The idle counter and "." (select the next idle worker) use it;
+    /// a player order or a new job (a site nearby) still wakes it.
+    /// </summary>
+    public static bool CountsAsIdle(Unit u) => u != null && (u.IsIdle || u.Resting);
 
     /// <summary>German job name for the panel ("Holz fällen", "Bauen", …).</summary>
     public static string JobText(Unit u) => u.Resting ? JobRules.TextResting : u.Order switch
     {
+        UnitOrder.Gather when u.Fetching => TextFetching, // 0.13
+        UnitOrder.Work when FieldCareRules.TaskText(u.Want) is { } care => care, // 0.13 "Feld gießen", …
         UnitOrder.Work => JobRules.TextWorking,
         UnitOrder.Carry => JobRules.TextCarrying,
         UnitOrder.Move => "Unterwegs",
         UnitOrder.Gather when u.NoDropOff => "Kein Lager erreichbar",
         UnitOrder.Gather when u.Delivering => "Bringt Ladung zum Lager",
-        UnitOrder.Gather => u.GatherKind == ResourceKind.Rock ? "Stein abbauen" : "Holz fällen",
+        UnitOrder.Gather => (u.GatherKind == ResourceKind.Rock ? "Stein abbauen" : "Holz fällen")
+            + (HasTool(u, ClassOf(u.GatherKind)) ? "" : $" ohne {GameToolName(ClassOf(u.GatherKind))} (langsam)"), // 0.13
         UnitOrder.Build => "Bauen",
         UnitOrder.Haul when u.NoDropOff => "Kein Lager erreichbar",
         UnitOrder.Haul => "Trägt Gegenstände",
         _ => "Untätig",
     };
+
+    // ---------------------------------------------------------------- 0.13 tools and carry slots
+
+    /// <summary>The basic kit of a new worker.</summary>
+    public const string DefaultAxe = "item.stone_axe";
+    public const string DefaultPickaxe = "item.stone_pickaxe";
+    /// <summary>Fixed tool slots of a worker; slot i holds a tool of class ToolSlotClass(i).</summary>
+    public const int ToolSlots = 2;
+    /// <summary>Fixed carry slots of a worker (the load, one item kind, split evenly over them).</summary>
+    public const int CarrySlots = 2;
+    /// <summary>Gathering speed without a fitting tool (share of the speed with a stone tool).</summary>
+    public const double NoToolFactor = 0.4;
+    /// <summary>A worker gathering without a tool looks at most this often (play seconds) whether the stockpile has one.</summary>
+    public const double ToolCheckSeconds = 10;
+    public const string TextFetching = "Holt Werkzeug";
+
+    /// <summary>Tool class of a slot ("axe", "pickaxe").</summary>
+    public static string ToolSlotClass(int slot) => slot == 0 ? "axe" : slot == 1 ? "pickaxe" : null;
+
+    /// <summary>Slot for a tool class, or -1.</summary>
+    public static int ToolSlotOf(string toolClass) => toolClass == "axe" ? 0 : toolClass == "pickaxe" ? 1 : -1;
+
+    /// <summary>Tool class a node kind needs.</summary>
+    public static string ClassOf(ResourceKind kind) => kind == ResourceKind.Rock ? "pickaxe" : "axe";
+
+    /// <summary>German name of a tool class for texts ("Axt", "Spitzhacke").</summary>
+    public static string GameToolName(string toolClass) => toolClass switch { "axe" => "Axt", "pickaxe" => "Spitzhacke", _ => toolClass ?? "" };
+
+    /// <summary>The worker holds a tool of the class (in its slot).</summary>
+    public static bool HasTool(Unit u, string toolClass)
+    {
+        int slot = ToolSlotOf(toolClass);
+        return slot >= 0 && !string.IsNullOrEmpty(u.ToolIn(slot));
+    }
+
+    /// <summary>Carry slots in use and their counts: slot i of <see cref="CarrySlots"/> for a load of <paramref name="count"/> with this capacity.</summary>
+    public static int CarryInSlot(int slot, int count, int capacity)
+    {
+        int per = Math.Max(1, (Math.Max(capacity, count) + CarrySlots - 1) / CarrySlots);
+        return Math.Clamp(count - slot * per, 0, per);
+    }
+
+    /// <summary>Carry capacity with the team's "worker.carry" research bonus.</summary>
+    public static int CarryCapacityWith(double carryModifier) => Math.Max(1, CarryCapacity + (int)Math.Round(carryModifier));
+
+    internal static string EncodeTools(Unit u)
+    {
+        if (u.Tool0 == DefaultAxe && u.Wear0 == 0 && u.Tool1 == DefaultPickaxe && u.Wear1 == 0) return null;
+        return $"{u.Tool0}:{u.Wear0},{u.Tool1}:{u.Wear1}";
+    }
+
+    internal static void DecodeTools(Unit u, string data)
+    {
+        if (data == null)
+        {
+            u.SetTool(0, DefaultAxe, 0);
+            u.SetTool(1, DefaultPickaxe, 0);
+            return;
+        }
+        var parts = data.Split(',');
+        for (int slot = 0; slot < ToolSlots; slot++)
+        {
+            string item = null;
+            int wear = 0;
+            if (slot < parts.Length)
+            {
+                string p = parts[slot];
+                int colon = p.LastIndexOf(':');
+                item = colon >= 0 ? p[..colon] : p;
+                if (colon >= 0 && !int.TryParse(p[(colon + 1)..], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out wear)) wear = 0;
+            }
+            u.SetTool(slot, item, wear);
+        }
+    }
 
     /// <summary>
     /// Formation spread for a move order: slot <paramref name="index"/> of <paramref name="count"/>

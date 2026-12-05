@@ -85,7 +85,7 @@ public partial class Main
                 if (p.GroundAt(wx, wz) > 0.3f) id = _authority.SpawnWorker(team, wx, wz);
             }
             await Frames(3);
-            int idleCount = _session.Units.All.Count(u => u.Team == team && u.IsIdle);
+            int idleCount = _session.Units.All.Count(u => u.Team == team && UnitRules.CountsAsIdle(u)); // 0.13: resting ones too
             bool selected = false;
             for (int k = 0; k <= idleCount && !selected; k++)
             {

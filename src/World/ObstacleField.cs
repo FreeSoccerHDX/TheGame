@@ -232,7 +232,8 @@ public sealed class ObstacleField
                 if (r.Scale * size >= ResourceField.MinBlockingRockScale) result = new Circle(r.X, r.Z, r.Scale * size * 1.05f);
             }
         }
-        else if (DecorRules.TryTree(_gen, id.GX, id.GZ, _weights, out var t))
+        else if (PlantedTrees.TryTree(_gen, _changes, id.GX, id.GZ, _weights, out var t)
+                 && !(_changes != null && _changes.TryGet(id, out var ts) && ts.Cleared)) // 0.13: planted trees; a cleared stump is free ground
         {
             // Standing tree or stump: the trunk circle stays.
             result = new Circle(t.X, t.Z, t.TrunkRadius + 0.04f);

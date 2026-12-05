@@ -329,6 +329,11 @@ public partial class InventoryWindow : Control
     {
         if (_inventory == null || Actions == null || index < 0 || index >= _inventory.SlotCount) return false;
         var stack = _inventory[index];
+        if (!stack.IsEmpty && ForestryRules.IsSapling(stack.Item)) // 0.13: right click plants a sapling next to the hero
+        {
+            Actions.Send(new Net.PlantSaplingCommand(index, double.NaN, double.NaN));
+            return true;
+        }
         if (stack.IsEmpty || ItemDatabase.Get(stack.Item)?.IsConsumable != true) return false;
         Actions.Send(new Net.ConsumeSlotCommand(index));
         return true;

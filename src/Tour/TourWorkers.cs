@@ -104,13 +104,20 @@ public partial class Main
             var pts = ids.Select(id => cam.UnprojectPosition(units.RenderCenter(id) ?? Vector3.Zero)).ToList();
             var rect = new Rect2(pts[0], Vector2.Zero);
             foreach (var pt in pts) rect = rect.Expand(pt);
-            rect = rect.Grow(40f);
-            Vector2 a = rect.Position, bEnd = rect.End;
-            foreach (var (s, e) in new[] { (rect.Position, rect.End), (rect.End, rect.Position), (new Vector2(rect.End.X, rect.Position.Y), new Vector2(rect.Position.X, rect.End.Y)), (new Vector2(rect.Position.X, rect.End.Y), new Vector2(rect.End.X, rect.Position.Y)) })
+            var core = rect;
+            Vector2 a = core.Grow(40f).Position, bEnd = core.Grow(40f).End;
+            // 0.13: dense forest on flat ground can cover every corner with a crown; grow the box until a corner is free.
+            bool found = false;
+            for (float grow = 40f; grow <= 220f && !found; grow += 30f)
             {
-                if (UnitView.HeroTarget(p, s) || units.PickUnit(s) != null) continue;
-                (a, bEnd) = (s, e);
-                break;
+                rect = core.Grow(grow);
+                foreach (var (s, e) in new[] { (rect.Position, rect.End), (rect.End, rect.Position), (new Vector2(rect.End.X, rect.Position.Y), new Vector2(rect.Position.X, rect.End.Y)), (new Vector2(rect.Position.X, rect.End.Y), new Vector2(rect.End.X, rect.Position.Y)) })
+                {
+                    if (UnitView.HeroTarget(p, s) || units.PickUnit(s) != null) continue;
+                    (a, bEnd) = (s, e);
+                    found = true;
+                    break;
+                }
             }
             Drag(a, bEnd, true);
             await Frames(2);
@@ -273,7 +280,8 @@ public partial class Main
     {
         var p = _world.Player;
         var store = _session.Units;
-        var tree = FindNode(p.WorldX, p.WorldZ, n => n.IsTree && !_session.Changes.IsDepleted(n.Id), 60);
+        // 0.13: at least 6 m from where the workers appear, so they must walk (flat forests grow right up to the hero).
+        var tree = FindNode(p.WorldX, p.WorldZ, n => n.IsTree && !_session.Changes.IsDepleted(n.Id) && Dist(n.X, n.Z, p.WorldX + 1.5, p.WorldZ + 1.5) >= 6, 60);
         if (tree == null)
         {
             GD.Print("[mp] workers: no tree within 60 m ok=False");

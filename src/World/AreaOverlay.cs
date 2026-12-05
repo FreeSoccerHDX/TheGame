@@ -1,0 +1,290 @@
+using System;
+using Godot;
+using ModularSandbox.Game;
+using ModularSandbox.UI;
+
+namespace ModularSandbox.World;
+
+/// <summary>
+/// 0.13: work area circles on the ground (ForestryRules.WorkRadius: forester, hunter, gatherer, fisher,
+/// drop-offs with their gathering area). Shown for the build preview (PowerView.Ghost, set by
+/// BuildingView.ShowGhost — no build menu hook needed), for the building whose window is open
+/// (storage, village) and, fainter, for the building under the mouse. For a forester, hunter or
+/// gatherer whose window is open a small panel offers "Arbeitsbereich verschieben": the circle then
+/// follows the mouse (clamped so the house stays inside, at most on the edge), a left click sends
+/// SetWorkAreaCommand, right click or Esc cancels. Child of the WorldView (Attach from Main).
+/// </summary>
+public partial class AreaOverlay : Node3D
+{
+    const int Segments = 120;
+    const float Width = 0.22f, Lift = 0.14f;
+    static readonly Color PreviewColor = new(0.45f, 1f, 0.55f, 0.85f);
+    static readonly Color SelectedColor = new(1f, 0.85f, 0.35f, 0.9f);
+    static readonly Color MoveColor = new(0.45f, 0.8f, 1f, 0.95f);
+    static readonly Color HoverColor = new(1f, 1f, 1f, 0.45f);
+
+    sealed class Ring
+    {
+        public MeshInstance3D Node;
+        public ImmediateMesh Mesh;
+        public StandardMaterial3D Material;
+        public double X, Z, R;
+        public long OX, OZ;
+        public bool Built;
+    }
+
+    WorldView _view;
+    WorldSession _session;
+    Hud _hud;
+    readonly Ring[] _rings = new Ring[3];
+    PanelContainer _panel;
+    Label _title, _info;
+    Button _move, _reset;
+    long _panelBuilding, _moveBuilding;
+    double _mouseX, _mouseZ;
+    bool _mouseValid;
+
+    /// <summary>The overlay of the running world (tests).</summary>
+    public static AreaOverlay Current { get; private set; }
+    /// <summary>Circles drawn this frame: preview, selected/moving, hover (tests).</summary>
+    public bool PreviewShown => _rings[0]?.Node.Visible == true;
+    public bool SelectedShown => _rings[1]?.Node.Visible == true;
+    public double SelectedRadius => _rings[1]?.R ?? 0;
+    public (double X, double Z) SelectedCentre => _rings[1] == null ? (0, 0) : (_rings[1].X, _rings[1].Z);
+    public bool PanelShown => _panel != null && _panel.Visible;
+    /// <summary>Waiting for the click that places the work area of this building (0 = no).</summary>
+    public long Moving => _moveBuilding;
+
+    /// <summary>Creates the overlay under the world view (replaces an older one).</summary>
+    public static AreaOverlay Attach(WorldView view, WorldSession session, Hud hud)
+    {
+        if (view == null) return null;
+        view.GetNodeOrNull<AreaOverlay>("AreaOverlay")?.QueueFree();
+        var o = new AreaOverlay { Name = "AreaOverlay", _view = view, _session = session, _hud = hud };
+        view.AddChild(o);
+        return o;
+    }
+
+    public override void _Ready()
+    {
+        Current = this;
+        for (int i = 0; i < _rings.Length; i++)
+        {
+            var mat = new StandardMaterial3D
+            {
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+                RenderPriority = 2,
+            };
+            var mesh = new ImmediateMesh();
+            var node = new MeshInstance3D { Name = $"Ring{i}", Mesh = mesh, MaterialOverride = mat, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            AddChild(node);
+            _rings[i] = new Ring { Node = node, Mesh = mesh, Material = mat };
+        }
+        BuildPanel();
+    }
+
+    public override void _ExitTree()
+    {
+        if (Current == this) Current = null;
+        if (_panel != null && IsInstanceValid(_panel)) _panel.QueueFree();
+    }
+
+    void BuildPanel()
+    {
+        if (_hud == null) return;
+        _panel = new PanelContainer { Name = "WorkArea", Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
+        _panel.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
+        _panel.GrowHorizontal = Control.GrowDirection.Both;
+        _panel.OffsetTop = 64;
+        var margin = new MarginContainer();
+        foreach (var side in new[] { "left", "right" }) margin.AddThemeConstantOverride("margin_" + side, 12);
+        foreach (var side in new[] { "top", "bottom" }) margin.AddThemeConstantOverride("margin_" + side, 6);
+        _panel.AddChild(margin);
+        var box = new VBoxContainer();
+        box.AddThemeConstantOverride("separation", 4);
+        margin.AddChild(box);
+        _title = new Label { Text = "Arbeitsbereich", HorizontalAlignment = HorizontalAlignment.Center };
+        _info = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        _info.AddThemeFontSizeOverride("font_size", 13);
+        var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        row.AddThemeConstantOverride("separation", 6);
+        _move = new Button { Text = ForestryRules.TextMoveArea, TooltipText = "Danach auf den Boden klicken: dort liegt die Mitte des Bereichs (Rechtsklick oder Esc bricht ab)." };
+        _move.Pressed += () =>
+        {
+            if (_moveBuilding != 0) CancelMove();
+            else BeginMove(_panelBuilding);
+        };
+        _reset = new Button { Text = "Zurücksetzen", TooltipText = "Der Bereich liegt wieder um das Gebäude." };
+        _reset.Pressed += () =>
+        {
+            if (_panelBuilding != 0) _session?.Actions?.Send(new Net.SetWorkAreaCommand(_panelBuilding, 0, 0, true));
+            CancelMove();
+        };
+        row.AddChild(_move);
+        row.AddChild(_reset);
+        box.AddChild(_title);
+        box.AddChild(_info);
+        box.AddChild(row);
+        _hud.AddChild(_panel);
+    }
+
+    /// <summary>Starts moving the work area of a building (panel button; tests).</summary>
+    public void BeginMove(long buildingId)
+    {
+        var b = _session?.Buildings.Get(buildingId);
+        if (b == null || !ForestryRules.AreaMovable(b.Def)) return;
+        _moveBuilding = buildingId;
+    }
+
+    public void CancelMove() => _moveBuilding = 0;
+
+    /// <summary>Places the moved area at world (x, z) (the click; tests).</summary>
+    public void CommitMove(double x, double z)
+    {
+        if (_moveBuilding == 0) return;
+        _session?.Actions?.Send(new Net.SetWorkAreaCommand(_moveBuilding, x, z));
+        Core.AudioManager.Play(Core.Sfx.UiClick);
+        _moveBuilding = 0;
+    }
+
+    public override void _Input(InputEvent e)
+    {
+        if (_moveBuilding == 0) return;
+        if (e is InputEventKey { Pressed: true, Keycode: Key.Escape })
+        {
+            CancelMove();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (e is not InputEventMouseButton { Pressed: true } mb) return;
+        if (_panel != null && _panel.Visible && _panel.GetGlobalRect().HasPoint(mb.Position)) return; // the panel's buttons
+        if (mb.ButtonIndex == MouseButton.Right)
+        {
+            CancelMove();
+            GetViewport().SetInputAsHandled();
+        }
+        else if (mb.ButtonIndex == MouseButton.Left)
+        {
+            if (_view.PickGround(mb.Position, out double x, out double z)) CommitMove(x, z);
+            GetViewport().SetInputAsHandled();
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_view == null || _session == null) return;
+        var buildings = _session.Buildings;
+
+        // Preview of the build menu.
+        var ghost = PowerView.Ghost;
+        Show(_rings[0], ghost, PreviewColor, null);
+
+        // The building whose window is open (or whose area is being moved).
+        Building selected = null;
+        if (_moveBuilding != 0) selected = buildings.Get(_moveBuilding);
+        if (selected == null && _hud != null)
+        {
+            if (_hud.Storage.IsOpen) selected = buildings.Get(_hud.Storage.BuildingId);
+            if (selected == null && VillageWindow.Find(_hud) is { IsOpen: true } vw) selected = buildings.Get(vw.BuildingId);
+        }
+        if (_moveBuilding != 0 && selected == null) _moveBuilding = 0;
+        (double, double)? moveCentre = null;
+        if (_moveBuilding != 0)
+        {
+            var mouse = _view.GetViewport().GetMousePosition();
+            _mouseValid = _view.PickGround(mouse, out _mouseX, out _mouseZ);
+            if (_mouseValid) moveCentre = ForestryRules.ClampCentre(selected, _mouseX, _mouseZ);
+        }
+        Show(_rings[1], selected, _moveBuilding != 0 ? MoveColor : SelectedColor, moveCentre);
+
+        var hover = _view.Player?.HoverBuilding;
+        Show(_rings[2], hover != null && hover.Id != selected?.Id && ghost == null ? buildings.Get(hover.Id) ?? hover : null, HoverColor, null);
+
+        UpdatePanel(selected);
+    }
+
+    void UpdatePanel(Building b)
+    {
+        if (_panel == null) return;
+        bool show = b != null && ForestryRules.AreaMovable(b.Def) && b.Construction == null;
+        _panel.Visible = show;
+        if (!show)
+        {
+            _panelBuilding = 0;
+            return;
+        }
+        _panelBuilding = b.Id;
+        var def = BuildingDatabase.Get(b.Def);
+        _title.Text = $"Arbeitsbereich · {def?.Name ?? b.Def}";
+        string text = $"Radius {ForestryRules.WorkRadius(def):0} m";
+        if (b.Def == FoodRules.Forester)
+        {
+            var (cx, cz) = ForestryRules.AreaCentre(b);
+            double r = FoodRules.ForestRange + 1;
+            int growing = _session.Changes.Find((id, s) => ForestryRules.IsSapling(s) && Math.Sqrt((s.Plant.X - cx) * (s.Plant.X - cx) + (s.Plant.Z - cz) * (s.Plant.Z - cz)) <= r).Count;
+            int stock = Net.GameAuthority.StoredCount(b, ForestryRules.SaplingBroadleaf) + Net.GameAuthority.StoredCount(b, ForestryRules.SaplingConifer);
+            text += $" · {growing} Setzlinge wachsen · {stock} auf Lager";
+        }
+        _info.Text = _moveBuilding != 0 ? "Klicke auf den Boden, um die Mitte festzulegen" : text;
+        _move.Text = _moveBuilding != 0 ? "Abbrechen" : ForestryRules.TextMoveArea;
+        _reset.Visible = b.Food?.AreaSet == true && _moveBuilding == 0;
+    }
+
+    void Show(Ring ring, Building b, Color color, (double X, double Z)? centre)
+    {
+        double r = b == null ? 0 : ForestryRules.WorkRadius(BuildingDatabase.Get(b.Def));
+        if (r <= 0)
+        {
+            ring.Node.Visible = false;
+            return;
+        }
+        var (x, z) = centre ?? ForestryRules.AreaCentre(b);
+        ring.Material.AlbedoColor = color;
+        ring.Node.Visible = true;
+        if (ring.Built && ring.X == x && ring.Z == z && ring.R == r && ring.OX == _view.OriginX && ring.OZ == _view.OriginZ) return;
+        ring.X = x;
+        ring.Z = z;
+        ring.R = r;
+        ring.OX = _view.OriginX;
+        ring.OZ = _view.OriginZ;
+        ring.Built = true;
+        Draw(ring.Mesh, x, z, r);
+    }
+
+    void Draw(ImmediateMesh mesh, double cx, double cz, double r)
+    {
+        var gen = _view.Generator;
+        mesh.ClearSurfaces();
+        mesh.SurfaceBegin(Mesh.PrimitiveType.TriangleStrip);
+        for (int i = 0; i <= Segments; i++)
+        {
+            double a = i * Math.PI * 2 / Segments;
+            double s = Math.Sin(a), c = Math.Cos(a);
+            foreach (double rr in new[] { r - Width, r + Width })
+            {
+                double x = cx + c * rr, z = cz + s * rr;
+                float y = gen != null ? Mathf.Max(TileBuilder.SurfaceHeight(gen, x, z), 0f) : 0f;
+                mesh.SurfaceAddVertex(new Vector3((float)(x - _view.OriginX), y + Lift, (float)(z - _view.OriginZ)));
+            }
+        }
+        mesh.SurfaceEnd();
+        // A small cross in the middle (only when the area is moved away from the building it matters).
+        mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles);
+        float cy = gen != null ? Mathf.Max(TileBuilder.SurfaceHeight(gen, cx, cz), 0f) + Lift : Lift;
+        var o = new Vector3((float)(cx - _view.OriginX), cy, (float)(cz - _view.OriginZ));
+        foreach (var (dx, dz) in new[] { (1f, 0f), (0f, 1f) })
+        {
+            var along = new Vector3(dx, 0, dz) * 0.8f;
+            var side = new Vector3(-dz, 0, dx) * 0.12f;
+            mesh.SurfaceAddVertex(o - along - side);
+            mesh.SurfaceAddVertex(o + along - side);
+            mesh.SurfaceAddVertex(o + along + side);
+            mesh.SurfaceAddVertex(o - along - side);
+            mesh.SurfaceAddVertex(o + along + side);
+            mesh.SurfaceAddVertex(o - along + side);
+        }
+        mesh.SurfaceEnd();
+    }
+}

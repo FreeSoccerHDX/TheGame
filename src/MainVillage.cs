@@ -16,8 +16,6 @@ namespace ModularSandbox;
 public partial class Main
 {
     long _heroSite;
-    double _heroTimer;
-    double _heroX, _heroZ;
 
     /// <summary>Hero work cycles sent so far (tests).</summary>
     public int HeroBuildCycles { get; private set; }
@@ -37,6 +35,7 @@ public partial class Main
         authority.ConstructionSites = testSites ? def => def.Category == VillageRules.Category : _ => true;
         int team = VillageRules.DefaultTeam;
         if (!session.Village.FromFile) authority.SeedStartStock(team);
+        if (authority.EnsureStartWater(team) is > 0 and var water) GD.Print($"[village] old village without water: start water {water} given once"); // 0.13
         InitTech(authority, session, testSites); // 0.12 (MainTech.cs)
         // 0.12 job board: idle workers take jobs by these priorities (the test modes start with all off).
         authority.EnsureJobPriorities(team, testSites ? JobRules.OffPriorities : JobRules.DefaultPriorities);
@@ -65,6 +64,7 @@ public partial class Main
         VillageWindow.Find(_hud)?.Close();
         BindTech(); // 0.12 (MainTech.cs)
         StopHeroBuild();
+        BindConstruction(); // 0.13 (MainConstruction.cs)
     }
 
     /// <summary>Main.OnBuildingUsed: a construction site is built by the hero, a town centre or storehouse opens its window.</summary>
@@ -73,6 +73,13 @@ public partial class Main
         if (building.Construction != null)
         {
             StartHeroBuild(building);
+            return true;
+        }
+        if (HeroWorkUsed(building, def)) return true; // 0.13: field, mill ... the hero works there (MainHeroWork.cs)
+        if (BuildingUseRules.UseOf(def) == BuildingUse.Research) // 0.13: the school opens the research window
+        {
+            var w = ResearchWindow.Ensure(_hud, _session);
+            if (!w.IsOpen) w.Open();
             return true;
         }
         if (!VillageRules.IsDropOff(def) && !VillageRules.Trains(def)) return false;
@@ -93,9 +100,11 @@ public partial class Main
     void StartHeroBuild(Building site)
     {
         _heroSite = site.Id;
-        _heroTimer = 0;
-        _heroX = _world?.Player?.WorldX ?? 0;
-        _heroZ = _world?.Player?.WorldZ ?? 0;
+        // 0.13: the figure hammers (PlayerBuilding.cs); every hit of the swing sends one HeroBuildCommand.
+        var p = _world?.Player;
+        if (p == null) return;
+        HookBuildStrike(p);
+        p.BeginBuildWork(site);
     }
 
     void StopHeroBuild()
@@ -103,36 +112,32 @@ public partial class Main
         if (_heroSite == 0) return;
         _heroSite = 0;
         _hud.Interaction.HideWork();
+        _world?.Player?.EndBuildWork();
     }
 
     /// <summary>Every frame while playing: the hero works on the chosen site until it is finished or the figure leaves.</summary>
     void TickVillage(double delta)
     {
+        TickAutoBuild(); // 0.13: walk to the next own new site and start (MainConstruction.cs)
+        HookHeroWork(); // 0.13: the hero's work at a field, mill ... (MainHeroWork.cs)
         if (_heroSite == 0) return;
         var p = _world?.Player;
         var b = _session?.Buildings.Get(_heroSite);
         if (p == null || b == null || b.Construction == null || _state != State.Playing || _session.Actions == null)
         {
-            if (b != null && b.Construction == null) AudioManager.Play(Sfx.CraftDone);
+            // Finished (the "finished" sound plays at the site, BuildingViewSiteBars.cs): on to the next own site.
+            bool done = b != null && b.Construction == null;
             StopHeroBuild();
+            if (!done) CancelAutoBuild();
             return;
         }
-        // Walking away (a new target, WASD) or gathering ends the work.
-        double moved = System.Math.Sqrt((p.WorldX - _heroX) * (p.WorldX - _heroX) + (p.WorldZ - _heroZ) * (p.WorldZ - _heroZ));
-        if (p.HasTarget || p.IsGathering || moved > 0.8 || b.GetFootprint().DistanceTo(p.WorldX, p.WorldZ) > GameAuthority.HeroBuildReach)
+        // Walking away (a new target, WASD), gathering or swimming ends the work (PlayerBuilding.cs), and the
+        // queue of own new sites with it.
+        if (!p.IsBuilding || p.BuildSiteId != b.Id)
         {
             StopHeroBuild();
-            return;
+            CancelAutoBuild();
         }
-        _heroTimer -= delta;
-        if (_heroTimer <= 0)
-        {
-            _heroTimer = VillageRules.HeroCycle;
-            _session.Actions.Send(new HeroBuildCommand(b.Id));
-            HeroBuildCycles++;
-            AudioManager.Play(Sfx.ChopWood);
-        }
-        var def = BuildingDatabase.Get(b.Def);
-        _hud.Interaction.ShowWork($"Bauen: {def?.Name ?? b.Def}", VillageRules.Progress(b, def));
+        // 0.13: the progress shows on the bar above the site (BuildingViewSiteBars.cs), not in the HUD.
     }
 }

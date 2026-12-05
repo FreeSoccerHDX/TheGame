@@ -84,6 +84,11 @@ public sealed partial class GameAuthority
         public Building Drop;
         public Footprint DropFoot;
         public int DropGen = -1;
+        /// <summary>0.13: JobTime at which a gatherer without a tool looks into the stockpile again (GameAuthority.Tools.cs).</summary>
+        public double NextToolCheck;
+        /// <summary>0.13: the tool item whose definition is cached (no item lookup per strike cycle).</summary>
+        public string ToolItem;
+        public ItemDef ToolDef;
     }
 
     readonly Dictionary<long, UnitBrain> _brains = new();
@@ -111,6 +116,9 @@ public sealed partial class GameAuthority
         {
             case UnitOrderCommand c:
                 OrderUnits(netId, c);
+                return true;
+            case DebugWearCommand w: // 0.13 tests (GameAuthority.Tools.cs)
+                DebugWear(netId, w);
                 return true;
             case JobPriorityCommand j: // 0.12 job board (GameAuthority.Jobs.cs)
                 SetJobPriority(netId, j);
@@ -188,15 +196,18 @@ public sealed partial class GameAuthority
                 if (b == null) return 0;
                 if (!SiteCheck(b))
                 {
-                    // A finished building: the workers walk next to it.
+                    // 0.13: a workplace employs the ordered workers at once, up to its free slots (GameAuthority.Orders.cs).
+                    var hired = EmployOrdered(b, units);
+                    var rest = hired.Count > 0 ? units.Where(u => !hired.Contains(u)).ToList() : units;
+                    // A finished building: the (other) workers walk next to it.
                     var f = b.GetFootprint();
-                    for (int i = 0; i < units.Count; i++)
+                    for (int i = 0; i < rest.Count; i++)
                     {
-                        var (ox, oz) = UnitRules.FormationOffset(i, units.Count);
-                        var (sx, sz) = StandAt(units[i], f);
-                        Reset(units[i], UnitOrder.Move);
-                        units[i].GoalX = sx + ox * 0.5;
-                        units[i].GoalZ = sz + oz * 0.5;
+                        var (ox, oz) = UnitRules.FormationOffset(i, rest.Count);
+                        var (sx, sz) = StandAt(rest[i], f);
+                        Reset(rest[i], UnitOrder.Move);
+                        rest[i].GoalX = sx + ox * 0.5;
+                        rest[i].GoalZ = sz + oz * 0.5;
                     }
                     break;
                 }
@@ -236,6 +247,7 @@ public sealed partial class GameAuthority
         u.Target = 0;
         u.Delivering = false;
         u.NoDropOff = false;
+        u.Fetching = false; // 0.13
         var b = Brain(u);
         b.HasGoal = false;
         b.Path = null;
@@ -332,6 +344,12 @@ public sealed partial class GameAuthority
                 b.Unit.VX = b.Unit.VZ = 0f;
                 continue;
             }
+            if (b.Unit.Activity == UnitActivity.Inside && MineInsideStep(b.Unit, dt))
+            {
+                // 0.13: a worker inside a mine only counts his progress (GameAuthority.Mine.cs).
+                b.Unit.VX = b.Unit.VZ = 0f;
+                continue;
+            }
             if (b.Coarse)
             {
                 b.CoarseAcc += dt;
@@ -418,6 +436,11 @@ public sealed partial class GameAuthority
             if (DeliverStep(u, b, dt)) b.HasGoal = false;
             return;
         }
+        if (u.Fetching)
+        {
+            FetchToolStep(u, b, dt); // 0.13: to the stockpile for a tool (GameAuthority.Tools.cs)
+            return;
+        }
         if (u.Node is not { } id || !NodeFactsOf(b, id, out var facts) || facts.Def == null || Changes.IsDepleted(id))
         {
             if (!NextNode(u, b))
@@ -434,7 +457,8 @@ public sealed partial class GameAuthority
             u.Activity = UnitActivity.Work;
             Face(u, facts.X - u.X, facts.Z - u.Z);
             b.Timer += dt;
-            double cycle = StrikeCycle(facts.Def, null) / Math.Max(0.1, GatherSpeedOf(u, id.Kind)); // 0.12: "worker.gatherSpeed"
+            double cycle = UnitStrikeCycle(u, b, facts.Def) / Math.Max(0.1, GatherSpeedOf(u, id.Kind)); // 0.12: "worker.gatherSpeed"; 0.13: the worker's tool
+            if (u.Fetching) return; // 0.13: no tool, the stockpile has one
             int strikes = (int)Math.Floor(b.Timer / cycle);
             if (strikes <= 0) return;
             if (DepositOverride == null && GatherFull(u, facts.Def, fresh: false))
@@ -450,11 +474,11 @@ public sealed partial class GameAuthority
                 int left = (int)Math.Ceiling(Changes.UnitsLeft(id, facts.MaxUnits, facts.RegenPerHour));
                 if (strikes < Math.Min(need, Math.Max(1, left))) return;
                 b.Timer -= strikes * cycle;
-                UnitStrike(u, id, facts, Math.Min(strikes, need));
+                UnitStrike(u, id, facts, Math.Min(strikes, need), b);
                 return;
             }
             b.Timer -= strikes * cycle;
-            UnitStrike(u, id, facts, strikes);
+            UnitStrike(u, id, facts, strikes, b);
             return;
         }
         b.Timer = 0;
@@ -466,7 +490,7 @@ public sealed partial class GameAuthority
         }
     }
 
-    void UnitStrike(Unit u, ResourceId id, NodeFacts node, int count = 1)
+    void UnitStrike(Unit u, ResourceId id, NodeFacts node, int count = 1, UnitBrain brain = null)
     {
         double before = Changes.UnitsLeft(id, node.MaxUnits, node.RegenPerHour);
         int taken = Changes.Harvest(id, node.MaxUnits, node.RegenPerHour, Math.Max(1, count));
@@ -475,6 +499,7 @@ public sealed partial class GameAuthority
             Mark(u, () => u.Node = null);
             return;
         }
+        WearUnitTool(u, brain ?? Brain(u), node.Def.ToolClass, taken); // 0.13 (GameAuthority.Tools.cs)
         bool depleted = Changes.IsDepleted(id);
         if (depleted) ForgetObstacles(node.X, node.Z);
         var drops = StrikeDrops(Changes.Seed, id, node.Def, Changes.Now, before, taken, depleted);
@@ -590,6 +615,7 @@ public sealed partial class GameAuthority
             int offered = u.CarryCount;
             int accepted = Math.Clamp(Deposit(u.Team, item, offered), 0, offered);
             UnitDeposited?.Invoke(u, item, offered, accepted);
+            ToolsAtDropOff(u); // 0.13: a missing tool from the stockpile (GameAuthority.Tools.cs)
             Mark(u, () =>
             {
                 u.CarryCount -= accepted;
@@ -683,7 +709,7 @@ public sealed partial class GameAuthority
         u.Carry = entry.Item;
         u.CarryCount += n;
         var rest = pile.Clone();
-        rest.Items = pile.Items.Where(e => e != null).Select(e => new SlotData { Slot = e.Slot, Item = e.Item, Count = e.Count }).ToList();
+        rest.Items = pile.Items.Where(e => e != null).Select(e => new SlotData { Slot = e.Slot, Item = e.Item, Count = e.Count, Wear = e.Wear }).ToList();
         rest.Items.First(e => e.Item == entry.Item && e.Count > 0).Count -= n;
         rest.Items.RemoveAll(e => e.Count <= 0);
         if (rest.Items.Count == 0)

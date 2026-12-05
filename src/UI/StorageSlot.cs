@@ -97,6 +97,7 @@ public partial class StorageSlot : Control
     {
         StyleBox box = DropTarget ? _targetBox : _hover && !Stack.IsEmpty ? _hoverBox : Stack.IsEmpty ? _empty : _filled;
         DrawStyleBox(box, new Rect2(Vector2.Zero, Size));
+        if (!Stack.IsEmpty) DurabilityBar.Draw(this, Size, Stack.Item, Stack.Wear); // 0.13
     }
 
     public override void _Notification(int what)

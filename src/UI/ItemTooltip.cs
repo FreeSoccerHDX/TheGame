@@ -75,10 +75,16 @@ public partial class ItemTooltip : PanelContainer
 
         bool tool = def != null && !string.IsNullOrEmpty(def.ToolClass);
         _tool.Visible = tool;
-        if (tool) _tool.Text = $"Werkzeug: {ItemText.ToolClass(def.ToolClass)} · Tempo ×{ItemText.Decimal(def.ToolPower)}";
+        if (tool) _tool.Text = $"Werkzeug: {ItemText.ToolClass(def.ToolClass)} · Tempo ×{ItemText.Decimal(def.ToolPower)}"
+            + (def.Wears ? "\n" + ToolWear.Text(stack.Item, stack.Wear) : ""); // 0.13
 
         bool food = def != null && def.IsConsumable;
         _food.Visible = _eatHint.Visible = food;
+        if (ForestryRules.IsSapling(stack.Item)) // 0.13
+        {
+            _eatHint.Visible = true;
+            _eatHint.Text = "Rechtsklick: neben dir pflanzen";
+        }
         if (food)
         {
             _food.Text = ItemText.Nutrition(def.Food, def.Water);

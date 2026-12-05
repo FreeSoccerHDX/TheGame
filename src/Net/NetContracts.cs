@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 8;
+    public const int ProtocolVersion = 9;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -105,6 +105,15 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(DebugGrantCommand), "debug-grant")]
 [JsonDerivedType(typeof(JobPriorityCommand), "job-prio")]
 [JsonDerivedType(typeof(DebugFoodCommand), "food-debug")]
+[JsonDerivedType(typeof(DebugWearCommand), "debug-wear")]
+[JsonDerivedType(typeof(DebugMineCommand), "mine-debug")]
+[JsonDerivedType(typeof(VillageWithdrawCommand), "v-withdraw")]
+[JsonDerivedType(typeof(TownDrinkCommand), "v-drink")]
+[JsonDerivedType(typeof(DebugVitalsCommand), "vitals-debug")]
+[JsonDerivedType(typeof(PlantSaplingCommand), "plant")]
+[JsonDerivedType(typeof(SetWorkAreaCommand), "work-area")]
+[JsonDerivedType(typeof(DebugForestCommand), "forest-debug")]
+[JsonDerivedType(typeof(HeroWorkCommand), "hero-work")]
 public abstract record GameCommand;
 
 /// <summary>One tool swing hit the node (sent at the strike moment of the animation).</summary>
@@ -174,6 +183,8 @@ public sealed record DebugSpawnWorkersCommand(int Count, double X, double Z) : G
 /// worker at a food building (stand-in for the job system) and moves its growth timers Advance seconds ahead.
 /// </summary>
 public sealed record DebugFoodCommand(long BuildingId, double Advance) : GameCommand;
+/// <summary>Test and debug only (0.13, GameAuthority.Mine.cs, accepted when AllowDebugCommands): the workers inside a mine mine Advance seconds ahead.</summary>
+public sealed record DebugMineCommand(long BuildingId, double Advance) : GameCommand;
 /// Village (0.11, GameAuthority.Village.cs): put inventory items into the team's stockpile at a drop-off
 /// building in reach (town centre, storehouse). Item null/empty = every resource and food item ("Alles einlagern").
 /// </summary>
@@ -194,6 +205,36 @@ public sealed record CancelResearchCommand(string Id) : GameCommand;
 public sealed record DebugGrantCommand(string Item, int Count) : GameCommand;
 /// <summary>Job board (0.12, GameAuthority.Jobs.cs): priority 0..3 (Aus..Hoch) of a job category (JobRules.Keys) for the sender's team.</summary>
 public sealed record JobPriorityCommand(string Category, int Priority) : GameCommand;
+/// <summary>
+/// Test and debug only (0.13, GameAuthority.Tools.cs, accepted when AllowDebugCommands): UnitId &gt; 0 puts
+/// Item (null = nothing) with Wear into tool slot Slot of an own worker; UnitId 0 sets the wear of the
+/// sender's best tool of Item's class (a new Item is added first if the hero has none).
+/// </summary>
+public sealed record DebugWearCommand(long UnitId, int Slot, string Item, int Wear) : GameCommand;
+/// <summary>
+/// Village (0.13, GameAuthority.TownCentre.cs): take Count of a real item (not Nahrung) out of the team's stockpile
+/// into the own inventory at a drop-off building in reach (town centre, storehouse); as much as fits.
+/// </summary>
+public sealed record VillageWithdrawCommand(long BuildingId, string Item, int Count) : GameCommand;
+/// <summary>
+/// Village (0.13): start drinking at a finished town centre in reach (water rises over a few seconds,
+/// VillageRules.DrinkPerSecond, paid from the team's water stock VillageRules.Water); Stop = stop drinking.
+/// Refused while hunger and thirst are off or the water stock is empty.
+/// </summary>
+public sealed record TownDrinkCommand(long BuildingId, bool Stop = false) : GameCommand;
+/// <summary>Test and debug only (0.13, accepted when GameAuthority.AllowDebugCommands): sets the sender's food and water.</summary>
+public sealed record DebugVitalsCommand(float Food, float Water) : GameCommand;
+/// <summary>Forestry (0.13, GameAuthority.Forestry.cs): plant the sapling of inventory slot Slot at (X, Z) or the nearest free spot (NaN = where the player stands).</summary>
+public sealed record PlantSaplingCommand(int Slot, double X, double Z) : GameCommand;
+/// <summary>Forestry (0.13): move the work area of an own forester, hunter or gatherer to centre (X, Z) (clamped to its radius around the house); Reset = back to the house.</summary>
+public sealed record SetWorkAreaCommand(long BuildingId, double X, double Z, bool Reset = false) : GameCommand;
+/// <summary>Test and debug only (0.13, accepted when AllowDebugCommands): saplings and stumps age Advance seconds; GiveCount saplings GiveItem go into the sender's inventory.</summary>
+public sealed record DebugForestCommand(double Advance, string GiveItem = null, int GiveCount = 0) : GameCommand;
+/// <summary>
+/// 0.13: the hero works at a finished production building in reach (HeroWorkRules.CanWork: field, mill, fisher,
+/// hunter, gatherer, well) like one more worker while he stays next to it; Stop = stop working (GameAuthority.HeroWork.cs).
+/// </summary>
+public sealed record HeroWorkCommand(long BuildingId, bool Stop = false) : GameCommand;
 
 // ---------------------------------------------------------------- events (authority to clients)
 
@@ -230,6 +271,8 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(VillageEvent), "village")]
 [JsonDerivedType(typeof(TechEvent), "tech")]
 [JsonDerivedType(typeof(JobConfigEvent), "jobs")]
+[JsonDerivedType(typeof(TownDrinkEvent), "v-drink")]
+[JsonDerivedType(typeof(HeroWorkEvent), "hero-work")]
 public abstract record GameEvent;
 
 /// <summary>
@@ -277,6 +320,16 @@ public sealed record VillageEvent(int Team, Dictionary<string, int> Items, int W
 public sealed record TechEvent(TechTeamData Team) : GameEvent;
 /// <summary>To everybody (0.12): the job priorities of a team (category key → 0..3).</summary>
 public sealed record JobConfigEvent(int Team, Dictionary<string, int> Priorities) : GameEvent;
+/// <summary>
+/// To the owner (0.13): drinking at the town centre started (Active, with the water value now and the rise per
+/// second) or ended (not Active: full, stopped, or walked away).
+/// </summary>
+public sealed record TownDrinkEvent(long BuildingId, bool Active, float Water, float PerSecond) : GameEvent;
+/// <summary>
+/// To everybody (0.13): player NetId works at a building (Working) or stopped; Busy = the work goes on right now
+/// (false: waiting, e.g. the grain grows or the storage is full). Sent on start, stop and when Busy changes only.
+/// </summary>
+public sealed record HeroWorkEvent(int NetId, long BuildingId, bool Working, bool Busy) : GameEvent;
 
 /// <summary>Stored state of one node, for snapshots.</summary>
 public sealed record NodeStateEntry(ResourceId Node, ResourceState State);

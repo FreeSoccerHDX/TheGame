@@ -28,6 +28,7 @@ public partial class RemotePlayer : Node3D
     RemoteMotion.Pose _pose;
     bool _placed;
     double _lastX, _lastZ;
+    float _lastWorkPhase = -1f;
     Color _tagColor, _tagOutline;
     Vector2 _tagSize; // text size in label pixels
     float _tagLift;   // current stacking lift in screen pixels
@@ -184,6 +185,7 @@ public partial class RemotePlayer : Node3D
             _model.SetTool(_tool);
         }
         _model.Animate(dt, _pose.Speed, _pose.Swimming, backward, _pose.WorkPhase, _pose.Airborne);
+        RemoteBuildHit(); // 0.13: hammer sound of another player's construction work
         UpdateTag();
     }
 
@@ -234,4 +236,18 @@ public partial class RemotePlayer : Node3D
     }
 
     static double Now() => Time.GetTicksUsec() * 1e-6;
+
+    /// <summary>
+    /// 0.13: another player swings the hammer (tool "hammer" in the MoveState): when the received swing
+    /// passes the hit, the construction hit plays in front of the figure (rate-limited, see WorkSounds).
+    /// </summary>
+    void RemoteBuildHit()
+    {
+        float ph = _pose.WorkPhase;
+        bool hit = _tool == "hammer" && ph >= CharacterModel.StrikePhase && (_lastWorkPhase < CharacterModel.StrikePhase || _lastWorkPhase > ph);
+        _lastWorkPhase = ph;
+        if (!hit || _view == null || !Visible) return;
+        var at = Position + new Vector3(-Mathf.Sin(_pose.Facing) * 0.7f, 0.6f, -Mathf.Cos(_pose.Facing) * 0.7f);
+        if (WorkSounds.TryPlay(Core.Sfx.BuildHit, 0x5300_0000_0000L ^ (Info?.NetId ?? 0), at)) SiteDust.Puff(_view, at);
+    }
 }

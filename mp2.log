@@ -1,0 +1,71 @@
+run folder: C:\Users\timau\AppData\Local\Temp\claude\s\402007871263\scratchpad\mp21\U\mprun2
+14:17:01 started server (pid 25300)
+14:17:03 started anna (pid 26924)
+14:17:06 started ben (pid 26508)
+14:17:09 started anna2 (pid 10608)
+14:17:10 anna2 finished (exit 0)
+14:17:11 started mona (pid 13504)
+14:17:12 mona finished (exit 0)
+14:18:18 ben finished (exit 0)
+14:18:18 started ben_rejoin (pid 2152)
+14:18:28 ben_rejoin finished (exit 0)
+14:18:28 started ben_crash (pid 12432)
+14:18:33 started ben_again (pid 11012)
+14:18:42 ben_again finished (exit 0)
+14:19:36 anna finished (exit 0)
+14:19:36 started carl (pid 27484)
+14:19:45 carl finished (exit 0)
+14:19:45 server finished (exit 0)
+14:19:46 started hanna (pid 25648)
+14:19:49 started dora (pid 10140)
+14:20:34 dora finished (exit 0)
+14:20:35 hanna finished (exit 0)
+
+PASS [server] dedicated server starts on 127.0.0.1: [server] ready: world 'MpTest', seed 1, 10000 x 10000, port 56451, autosave every 5 min; stop with Ctrl+C or by creating C:\Users\timau\AppData\Local\Temp\claude\s\402007871263\scratchpad\mp21\U\mprun2\stop.txt
+PASS [server] Anna connects: [mp] joined as #1037347647 colour 1 at x=2.50 z=0.00 name=Anna inv=0:stone_axež1 1:stone_pickaxež1 2:dried_meatž2
+PASS [server] Ben connects: [mp] joined as #1472546022 colour 2 at x=0.67 z=2.41 name=Ben inv=0:stone_axež1 1:stone_pickaxež1 2:dried_meatž2
+PASS [server] second "Anna" is rejected (name taken): [mp] join failed: Der Name "Anna" ist bereits vergeben.
+PASS [server] rejoin after a crash replaces the stale connection: [server] 'Ben' #559247699 is replaced by a new connection of the same player (#454211458) | [mp] joined as #454211458 colour 2 at x=6.67 z=-6.94 name=Ben inv=0:stone_axež1 1:stone_pickaxež1 2:dried_meatž2 3:sapling_coniferž1
+PASS [server] names and colours are unique: [mp] players (ok): Anna#1037347647/c1, Ben#1472546022/c2
+PASS [server] anna receives where Ben moves: 260 samples, 100 % within 2.5 m of the real position (worst 0,8 m), moved 22,2 m
+PASS [server] ben receives where Anna moves: 259 samples, 100 % within 2.5 m of the real position (worst 0,5 m), moved 31,1 m
+PASS [server] anna shows the figure of Ben where it is: 260 samples, 100 % within 2.5 m of the real position (worst 1,4 m), moved 22,2 m
+PASS [server] ben shows the figure of Anna where it is: 259 samples, 100 % within 2.5 m of the real position (worst 0,5 m), moved 31,1 m
+PASS [server] implausible jump is corrected by the server: [mp] teleport test: corrected=True, back 0.07 m from the start
+PASS [server] Anna (client of the server): world time and weather match the authority: 0,0 game min apart, weather Bew”lkt/Bew”lkt | client: [mp] time: day=1 10:33 weather=Bew”lkt h=10.5583 now=153.48 rate=0.016667 slot=3 | authority: [mp] time: day=1 10:30 weather=Bew”lkt h=10.5021 now=150.11 rate=0.016667 slot=3
+PASS [server] Ben (client of the server): world time and weather match the authority: 0,0 game min apart, weather Bew”lkt/Bew”lkt | client: [mp] time: day=1 09:15 weather=Bew”lkt h=9.2518 now=75.08 rate=0.016667 slot=3 | authority: [mp] time: day=1 09:20 weather=Bew”lkt h=9.3343 now=80.04 rate=0.016667 slot=3
+PASS [server] leaving is announced to the others (quit): [net] 'Ben' #1472546022 left (quit)
+PASS [server] rejoin restores position and inventory: 0,00 m from where Ben left; inventory before '0:stone_axež1 1:stone_pickaxež1 2:dried_meatž2 3:sapling_coniferž1' after '0:stone_axež1 1:stone_pickaxež1 2:dried_meatž2 3:sapling_coniferž1'
+PASS [server] guest player files players/<PlayerId>.json written: C:\Users\timau\AppData\Local\Temp\claude\s\402007871263\scratchpad\mp21\U\mprun2\server_saves\World_001\players
+PASS [server] server stops cleanly on the stop file and saves: [server] saved world 'MpTest' (shutdown): 2 changed nodes, 0 piles, play time 163 s
+PASS [server] no errors in the logs: none
+PASS [orders] Anna clicks a storehouse beyond the reach: the hero walks there, it is placed only on arrival and he builds it: [mp] orders-place: site #3 queued True no site before True placed at 6.8 m hero builds True ok=True
+PASS [orders] Anna's hero works at a field himself (sows it); walking away ends it: [mp] orders-hero: field #4 net=1037347647 works True busy True swings 5 sowed True stopped by walking away True ok=True
+PASS [orders] Anna's worker sent to the field is employed at once: [mp] orders-worker: worker #3 employed at field #4 after 0.1 s True ok=True
+PASS [orders] Ben or Carl sees Anna's far site appear (after the walk): [mp] building+ #3 building.storehouse at (25, -14) r0
+PASS [orders] Ben or Carl sees Anna's hero working at the field: [mp] herowork net=1037347647 building=#4 working=True busy=True
+PASS [orders] Ben or Carl sees the work bar above the field while Anna's hero works: [mp] herobar net=1037347647 building=#4 shown=True text='Feld bestellen 20 %'
+PASS [jobs] Anna raises "Bauen": idle workers build a storehouse site by themselves, capacity +100: [mp] jobs: config build=Sehr hoch food=Sehr niedrig True, site #2 built by workers True (automatic builders #1,#2, hero cycles 0) in 8.7 s, capacity 200 -> 300 ok=True
+PASS [needs rules] tree felled by Anna is gone for Anna and Ben: [mp] gather target T:1,-2 at (7.6, -7.1), 2.8 m away | Anna: [mp] node T:1,-2 depleted=True units=0.0 | Ben: [mp] node T:1,-2 depleted=True units=0.0
+PASS [needs rules] pile dropped by Anna appears and disappears for both: pile #1; [mp] pickup done: started=True gone=True inv=0:stone_axež1 1:stone_pickaxež1 2:dried_meatž2 3:sapling_coniferž1
+PASS [host] host opens its world on 127.0.0.1: [mp] host open on port 56349: True
+PASS [host] Dora joins the host: [mp] joined as #738025948 colour 1 at x=-315.50 z=751.00 name=Dora inv=0:stone_axež1 1:stone_pickaxež1 2:dried_meatž2
+PASS [host] host keeps colour 0, guest gets another: [net] welcome: #738025948 'Dora' colour 1 in 'HostTest' (seed 777, 10000x10000, server 0.13.0) at (-315.5, 751.0)
+PASS [host] hanna receives where Dora moves: 155 samples, 100 % within 2.5 m of the real position (worst 0,4 m), moved 23,6 m
+PASS [host] dora receives where Hanna moves: 155 samples, 100 % within 2.5 m of the real position (worst 0,1 m), moved 9,3 m
+PASS [host] hanna shows the figure of Dora where it is: 155 samples, 100 % within 2.5 m of the real position (worst 1,2 m), moved 23,2 m
+PASS [host] dora shows the figure of Hanna where it is: 155 samples, 100 % within 2.5 m of the real position (worst 0,5 m), moved 9,6 m
+PASS [host] host saves the guest's file next to its own: C:\Users\timau\AppData\Local\Temp\claude\s\402007871263\scratchpad\mp21\U\mprun2\host_saves\World_001\players
+PASS [host] no errors in the logs: none
+PASS [host] Dora (client of the host): world time and weather match the authority: 0,0 game min apart, weather Nebel/Nebel | client: [mp] time: day=1 08:44 weather=Nebel h=8.7394 now=44.35 rate=0.016667 slot=2 | authority: [mp] time: day=1 08:44 weather=Nebel h=8.7450 now=44.70 rate=0.016667 slot=2
+PASS [orders] Dora clicks a storehouse beyond the reach: the hero walks there, it is placed only on arrival and he builds it: [mp] orders-place: site #3 queued True no site before True placed at 6.8 m hero builds True ok=True
+PASS [orders] Dora's hero works at a field himself (sows it); walking away ends it: [mp] orders-hero: field #4 net=738025948 works True busy True swings 5 sowed True stopped by walking away True ok=True
+PASS [orders] Dora's worker sent to the field is employed at once: [mp] orders-worker: worker #3 employed at field #4 after 0.1 s True ok=True
+PASS [orders] Hanna (host) sees Dora's far site appear (after the walk): [mp] building+ #3 building.storehouse at (-303, 757) r0
+PASS [orders] Hanna (host) sees Dora's hero working at the field: [mp] herowork net=738025948 building=#4 working=True busy=True
+PASS [orders] Hanna (host) sees the work bar above the field while Dora's hero works: [mp] herobar net=738025948 building=#4 shown=True text='Feld bestellen 20 %'
+PASS [orders] Hanna (host) sees Dora's hero stop working when he walks away: [mp] herowork net=738025948 building=#4 working=False busy=False
+PASS [jobs] Dora (client of the host) raises "Bauen": idle workers build a storehouse site by themselves: [mp] jobs: config build=Sehr hoch food=Sehr niedrig True, site #2 built by workers True (automatic builders #1,#2, hero cycles 0) in 8.7 s, capacity 200 -> 300 ok=True
+PASS [jobs] Hanna (host) sees Dora's job priorities (0.13 levels: Nahrung Sehr niedrig, Bauen Sehr hoch): [mp] jobs-config team=1 wood=0 stone=0 food=1 build=5 transport=0
+
+46 checks, 0 failed; needs-rules checks failed: 0. Logs: C:\Users\timau\AppData\Local\Temp\claude\s\402007871263\scratchpad\mp21\U\mprun2

@@ -93,8 +93,12 @@ public sealed class BuildingDef
     public int StorageCap { get; set; }
     /// <summary>Jobs (0.12): Nahrung points of storage capacity this finished building adds (food is stored as points).</summary>
     public int FoodStorageCap { get; set; }
+    /// <summary>0.13: units of the water stock (VillageRules.Water) this finished building adds.</summary>
+    public int WaterStorageCap { get; set; }
     /// <summary>Jobs (0.12): job category of the workplace ("wood", "stone", "food"); null = "food".</summary>
     public string JobCategory { get; set; }
+    /// <summary>Mine (0.13): what the workers inside mine and where it may stand (src/Game/Mine.cs); null = no mine.</summary>
+    public MineDef Mine { get; set; }
 }
 
 /// <summary>All building types (loaded by GameData from data/buildings.json).</summary>
@@ -254,7 +258,7 @@ public sealed class Building
         Owner = Owner,
         Level = Level,
         Power = Power,
-        Storage = Storage?.Select(s => new SlotData { Slot = s.Slot, Item = s.Item, Count = s.Count }).ToList(),
+        Storage = Storage?.Select(s => new SlotData { Slot = s.Slot, Item = s.Item, Count = s.Count, Wear = s.Wear }).ToList(),
         Machine = Machine?.Clone(),
         Crafting = Crafting?.Clone(),
         Construction = Construction,

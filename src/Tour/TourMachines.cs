@@ -119,7 +119,8 @@ public partial class Main
                 return;
             }
             int Need(string item) => sawDef.Cost.Where(c => c.Item == item).Sum(c => c.Amount);
-            int woodNeed = (Math.Max(0, Need("item.planks") - inv.Count("item.planks")) + 1) / 2 + 2;
+            int woodNeed = (Math.Max(0, Need("item.planks") - inv.Count("item.planks")) + 1) / 2 + 2
+                + (Math.Max(0, Need("item.sticks") - inv.Count("item.sticks")) + 1) / 2; // sticks are carved from wood
             if (inv.Count("item.wood") < woodNeed)
             {
                 var tree = FindNode(p.WorldX, p.WorldZ, n => n.IsTree && !_session.Changes.IsDepleted(n.Id), 80);
@@ -136,6 +137,14 @@ public partial class Main
                 if (rock == null || !p.StartGathering(rock)) continue;
                 await WaitFor(() => !InGame || !p.IsGathering || inv.Count("item.stone") >= Need("item.stone"), 25);
                 if (InGame && p.IsGathering) p.StopGathering();
+            }
+            // Sticks only drop now and then from trees: carve the missing ones from wood.
+            int sticksMissing = Need("item.sticks") - inv.Count("item.sticks");
+            if (sticksMissing > 0 && InGame)
+            {
+                int carve = (sticksMissing + 1) / 2;
+                _session.Actions.Send(new CraftCommand("recipe.sticks", carve));
+                await WaitFor(() => !InGame || inv.Count("item.sticks") >= Need("item.sticks"), carve * (RecipeDatabase.Get("recipe.sticks")?.CraftSeconds ?? 2) + 6);
             }
             int missing = Need("item.planks") - inv.Count("item.planks");
             if (missing > 0 && InGame)

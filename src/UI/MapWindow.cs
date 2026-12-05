@@ -1,0 +1,401 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using ModularSandbox.Core;
+using ModularSandbox.World;
+
+namespace ModularSandbox.UI;
+
+/// <summary>
+/// Map canvas (0.13): draws the enabled <see cref="MapLayers"/> around a centre at a scale (metres per pixel).
+/// Mouse wheel zooms around the cursor, dragging with the left button pans, a left click centres there,
+/// a right click looks there with the free camera (within its range around the hero). Used by the map window;
+/// <see cref="Follow"/> keeps it centred on the camera.
+/// </summary>
+public partial class MapView : Control
+{
+    public const float MinMpp = 0.15f, MaxMpp = 64f;
+
+    public readonly MapDrawContext Context = new();
+    /// <summary>Ids of the layers to draw.</summary>
+    public Func<string, bool> LayerOn = _ => true;
+    /// <summary>Keep the centre on the camera focus.</summary>
+    public bool Follow;
+    /// <summary>Hover text (biome, coordinates, distance to the hero), updated when the mouse moves.</summary>
+    public string HoverText { get; private set; } = "";
+    public event Action HoverChanged;
+
+    bool _dragging, _moved;
+    Vector2 _pressAt;
+
+    public MapView()
+    {
+        ClipContents = true;
+        MouseFilter = MouseFilterEnum.Stop;
+        TextureFilter = TextureFilterEnum.Linear;
+        FocusMode = FocusModeEnum.None;
+    }
+
+    public void CenterOn(double x, double z)
+    {
+        Context.CenterX = x;
+        Context.CenterZ = z;
+        QueueRedraw();
+    }
+
+    public void ZoomTo(float mpp) => Context.MetresPerPixel = Mathf.Clamp(mpp, MinMpp, MaxMpp);
+
+    public override void _Process(double delta)
+    {
+        if (!IsVisibleInTree()) return;
+        var w = Context.World;
+        if (Follow && w != null && w.Rig != null) CenterOn(w.FocusWorldX, w.FocusWorldZ);
+        QueueRedraw();
+    }
+
+    public override void _Draw()
+    {
+        var c = Context;
+        c.Canvas = this;
+        c.Size = Size;
+        DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.05f, 0.09f, 0.12f));
+        if (c.World == null) return;
+        foreach (var layer in MapLayers.All)
+        {
+            if (!LayerOn(layer.Id)) continue;
+            try
+            {
+                layer.Draw(c);
+            }
+            catch (Exception e)
+            {
+                GD.PushWarning($"[map] layer {layer.Id} failed: {e.Message}");
+            }
+        }
+        DrawCamera(c);
+    }
+
+    /// <summary>The camera: a cross at its focus; with the free camera, its range around the hero.</summary>
+    void DrawCamera(MapDrawContext c)
+    {
+        var w = c.World;
+        if (w?.Rig == null) return;
+        var rig = w.Rig;
+        if (rig.FreeMode && w.Player != null)
+        {
+            var hero = c.ToScreen(w.Player.WorldX, w.Player.WorldZ);
+            DrawArc(hero, rig.FreeRadius / c.MetresPerPixel, 0f, Mathf.Tau, 64, new Color(1f, 1f, 1f, 0.55f), 1.5f, true);
+        }
+        var f = c.ToScreen(w.FocusWorldX, w.FocusWorldZ);
+        float s = c.Compact ? 5f : 7f;
+        var col = rig.FreeMode ? UiTheme.Warning : new Color(1f, 1f, 1f, 0.8f);
+        DrawLine(f + new Vector2(-s, 0), f + new Vector2(s, 0), col, 1.5f);
+        DrawLine(f + new Vector2(0, -s), f + new Vector2(0, s), col, 1.5f);
+    }
+
+    public override void _GuiInput(InputEvent e)
+    {
+        var c = Context;
+        if (e is InputEventMouseButton mb)
+        {
+            if (mb.Pressed && mb.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
+            {
+                // Zoom around the cursor: the point under it stays put.
+                var (wx, wz) = c.ToWorld(mb.Position);
+                float factor = mb.ButtonIndex == MouseButton.WheelUp ? 1f / 1.2f : 1.2f;
+                ZoomTo(c.MetresPerPixel * factor);
+                var (nx, nz) = c.ToWorld(mb.Position);
+                CenterOn(c.CenterX + wx - nx, c.CenterZ + wz - nz);
+                AcceptEvent();
+            }
+            else if (mb.ButtonIndex == MouseButton.Left)
+            {
+                if (mb.Pressed)
+                {
+                    _dragging = true;
+                    _moved = false;
+                    _pressAt = mb.Position;
+                }
+                else
+                {
+                    if (_dragging && !_moved && !Follow)
+                    {
+                        var (wx, wz) = c.ToWorld(mb.Position);
+                        CenterOn(wx, wz);
+                    }
+                    _dragging = false;
+                }
+                AcceptEvent();
+            }
+            else if (mb.ButtonIndex == MouseButton.Right && mb.Pressed)
+            {
+                LookThere(mb.Position);
+                AcceptEvent();
+            }
+        }
+        else if (e is InputEventMouseMotion mm)
+        {
+            if (_dragging && (mm.ButtonMask & MouseButtonMask.Left) != 0)
+            {
+                if (!_moved && (mm.Position - _pressAt).Length() > 4f) _moved = true;
+                if (_moved && !Follow) CenterOn(c.CenterX - mm.Relative.X * c.MetresPerPixel, c.CenterZ - mm.Relative.Y * c.MetresPerPixel);
+            }
+            UpdateHover(mm.Position);
+        }
+    }
+
+    /// <summary>Right click: the free camera looks at that point (clamped to its range around the hero).</summary>
+    public void LookThere(Vector2 local)
+    {
+        var w = Context.World;
+        if (w?.Rig == null || w.Player == null) return;
+        var (x, z) = Context.ToWorld(local);
+        w.Rig.SetFreeMode(true);
+        w.Rig.PanTo(new Vector3((float)(x - w.OriginX), 0f, (float)(z - w.OriginZ)));
+    }
+
+    void UpdateHover(Vector2 local)
+    {
+        var w = Context.World;
+        var gen = Context.Terrain?.Generator;
+        if (w == null || gen == null) return;
+        var (x, z) = Context.ToWorld(local);
+        string text;
+        if (!gen.InBounds(x, z)) text = "Außerhalb der Welt";
+        else
+        {
+            text = $"{gen.BiomeName(x, z)} · {Math.Round(gen.Height(x, z)):0} m hoch";
+            if (w.Player != null)
+            {
+                double d = Math.Sqrt((x - w.Player.WorldX) * (x - w.Player.WorldX) + (z - w.Player.WorldZ) * (z - w.Player.WorldZ));
+                text += $" · {UiTheme.Number(d)} m vom Helden";
+            }
+        }
+        if (text == HoverText) return;
+        HoverText = text;
+        HoverChanged?.Invoke();
+    }
+}
+
+/// <summary>
+/// Map window (0.13), toggled with "toggle_map" (M): the map of the world with toggle buttons for its layers
+/// (<see cref="MapLayers"/>: Biome, Ressourcen, Gebäude, Arbeiter, Spieler; later features add more), "Zum Helden"
+/// and a hover line. The terrain is drawn from the world generator in chunks on background threads
+/// (<see cref="MapTerrain"/>); markers show what this game knows (as a client: units in its interest range).
+/// Created by Main.BindMap as child "Map" of the HUD.
+/// </summary>
+public partial class MapWindow : Control
+{
+    /// <summary>Layer switches, kept while the game runs (also across worlds).</summary>
+    static readonly Dictionary<string, bool> LayerState = new();
+
+    readonly PanelContainer _panel;
+    readonly HBoxContainer _layerRow;
+    readonly Label _hover;
+    readonly Dictionary<string, Button> _layerButtons = new();
+    public readonly MapView View;
+
+    WorldView _world;
+    MapTerrain _terrain;
+    bool _centredOnce;
+
+    /// <summary>Main: may the key toggle the window now (playing, no menu open)?</summary>
+    public Func<bool> CanToggle { get; set; }
+    public bool IsOpen => Visible;
+    public MapTerrain Terrain => _terrain;
+    public Rect2 PanelRect => IsOpen ? _panel.GetGlobalRect() : new Rect2();
+
+    public static MapWindow Find(Control hud) => hud?.GetNodeOrNull<MapWindow>("Map");
+
+    /// <summary>Finds or creates the window under the HUD and binds it to the game.</summary>
+    public static MapWindow Ensure(Control hud, WorldView world, WorldSession session)
+    {
+        var w = Find(hud);
+        if (w == null)
+        {
+            w = new MapWindow { Name = "Map", Visible = false };
+            hud.AddChild(w);
+        }
+        w.Bind(world, session);
+        return w;
+    }
+
+    public static bool IsLayerOn(string id) => LayerState.TryGetValue(id, out var on) ? on : MapLayers.Get(id)?.DefaultOn ?? false;
+
+    public void SetLayer(string id, bool on)
+    {
+        LayerState[id] = on;
+        if (_layerButtons.TryGetValue(id, out var b)) b.SetPressedNoSignal(on);
+        View.QueueRedraw();
+    }
+
+    public MapWindow()
+    {
+        SetAnchorsPreset(LayoutPreset.FullRect);
+        MouseFilter = MouseFilterEnum.Ignore;
+        _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop };
+        _panel.AddThemeStyleboxOverride("panel",
+            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+        _panel.SetAnchorsPreset(LayoutPreset.FullRect);
+        AddChild(_panel);
+        var margin = CraftingStyle.Quiet(UiTheme.Margin(16, 10, 16, 12));
+        _panel.AddChild(margin);
+        var col = CraftingStyle.Quiet(UiTheme.VBox(8));
+        margin.AddChild(col);
+
+        var header = CraftingStyle.Quiet(UiTheme.HBox(10));
+        col.AddChild(header);
+        var title = CraftingStyle.Text("Karte", 24, UiTheme.Text, bold: true);
+        title.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        header.AddChild(title);
+        header.AddChild(new Control { CustomMinimumSize = new Vector2(12, 0), MouseFilter = MouseFilterEnum.Ignore });
+        _layerRow = CraftingStyle.Quiet(UiTheme.HBox(6));
+        _layerRow.Name = "Layers";
+        _layerRow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _layerRow.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        header.AddChild(_layerRow);
+        var hero = UiTheme.Button("Zum Helden", 0, 34, 15);
+        hero.Name = "ToHero";
+        hero.FocusMode = FocusModeEnum.None;
+        hero.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        hero.Pressed += CenterOnHero;
+        header.AddChild(hero);
+        var close = UiTheme.Button("×", 34, 34, 22);
+        close.FocusMode = FocusModeEnum.None;
+        close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
+        close.AddThemeColorOverride("font_color", UiTheme.TextDim);
+        close.Pressed += Close;
+        header.AddChild(close);
+
+        View = new MapView { Name = "View" };
+        View.SizeFlagsVertical = SizeFlags.ExpandFill;
+        View.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        View.LayerOn = IsLayerOn;
+        col.AddChild(View);
+
+        var footer = CraftingStyle.Quiet(UiTheme.HBox(12));
+        col.AddChild(footer);
+        _hover = CraftingStyle.Text("", 14, UiTheme.Text);
+        _hover.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        footer.AddChild(_hover);
+        footer.AddChild(CraftingStyle.Text("Mausrad zoomen · Ziehen verschieben · Klick zentriert · Rechtsklick: Kamera hierhin", 13, UiTheme.TextDim));
+        View.HoverChanged += () => _hover.Text = View.HoverText;
+
+        BuildLayerButtons();
+    }
+
+    void BuildLayerButtons()
+    {
+        foreach (var child in _layerRow.GetChildren()) child.QueueFree();
+        _layerButtons.Clear();
+        foreach (var layer in MapLayers.All)
+        {
+            var b = UiTheme.Button(layer.Label, 0, 32, 15);
+            b.Name = "Layer_" + layer.Id;
+            b.ToggleMode = true;
+            b.FocusMode = FocusModeEnum.None;
+            b.TooltipText = layer.Tooltip;
+            b.SetPressedNoSignal(IsLayerOn(layer.Id));
+            string id = layer.Id;
+            b.Toggled += on => SetLayer(id, on);
+            _layerRow.AddChild(b);
+            _layerButtons[id] = b;
+        }
+    }
+
+    /// <summary>Screen rectangle of a layer's toggle button (tests).</summary>
+    public Rect2 LayerButtonRect(string id) => _layerButtons.TryGetValue(id, out var b) ? b.GetGlobalRect() : new Rect2();
+
+    public void Bind(WorldView world, WorldSession session)
+    {
+        if (!ReferenceEquals(_world, world))
+        {
+            _centredOnce = false;
+            if (_terrain == null || world?.Generator == null || !ReferenceEquals(_terrain.Generator, world.Generator))
+            {
+                _terrain?.Dispose();
+                _terrain = world?.Generator == null ? null : new MapTerrain(world.Generator);
+            }
+        }
+        _world = world;
+        var c = View.Context;
+        c.World = world;
+        c.Session = session;
+        c.Terrain = _terrain;
+        c.LocalTeam = world?.Units?.LocalTeam ?? c.LocalTeam;
+        if (_layerButtons.Count != MapLayers.All.Count) BuildLayerButtons();
+    }
+
+    public void Toggle()
+    {
+        if (IsOpen) Close();
+        else Open();
+    }
+
+    public void Open()
+    {
+        if (_world == null) return;
+        if (_layerButtons.Count != MapLayers.All.Count) BuildLayerButtons();
+        Visible = true;
+        Place();
+        // Opens centred on the camera (the hero, or where the free camera looks).
+        View.CenterOn(_world.FocusWorldX, _world.FocusWorldZ);
+        if (!_centredOnce) View.ZoomTo(1.5f);
+        _centredOnce = true;
+        AudioManager.Play(Sfx.InventoryOpen);
+    }
+
+    public void Close()
+    {
+        if (!Visible) return;
+        Visible = false;
+        AudioManager.Play(Sfx.InventoryClose);
+    }
+
+    public void CenterOnHero()
+    {
+        var p = _world?.Player;
+        if (p != null) View.CenterOn(p.WorldX, p.WorldZ);
+    }
+
+    /// <summary>The panel fills most of the screen (space for the resource bar on top and the hint bar below).</summary>
+    void Place()
+    {
+        var size = GetViewportRect().Size;
+        float w = Mathf.Min(size.X - 80f, 1500f), h = Mathf.Min(size.Y - 150f, 980f);
+        _panel.SetAnchorsPreset(LayoutPreset.TopLeft);
+        _panel.Position = new Vector2((size.X - w) * 0.5f, Mathf.Max(56f, (size.Y - h) * 0.5f));
+        _panel.Size = new Vector2(w, h);
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (e.IsActionPressed("toggle_map") && !e.IsEcho() && (IsOpen || CanToggle?.Invoke() == true))
+        {
+            Toggle();
+            GetViewport().SetInputAsHandled();
+        }
+        else if (IsOpen && e.IsActionPressed("ui_cancel"))
+        {
+            Close();
+            GetViewport().SetInputAsHandled();
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!Visible) return;
+        if (_world == null || !IsInstanceValid(_world))
+        {
+            Close();
+            return;
+        }
+        Place();
+        _terrain?.Process();
+    }
+
+    public override void _ExitTree() => _terrain?.Dispose();
+}

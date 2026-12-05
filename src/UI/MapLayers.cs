@@ -1,0 +1,179 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using ModularSandbox.Game;
+using ModularSandbox.Net;
+using ModularSandbox.World;
+
+namespace ModularSandbox.UI;
+
+/// <summary>
+/// What a map layer needs to draw itself (0.13): the canvas to draw on, the world and session of the game,
+/// and the view (centre and metres per pixel; north = −Z is up). Coordinates are world metres.
+/// </summary>
+public sealed class MapDrawContext
+{
+    public Control Canvas;
+    public WorldView World;
+    public WorldSession Session;
+    public MapTerrain Terrain;
+    /// <summary>Team of the local player (own workers and buildings).</summary>
+    public int LocalTeam = VillageRules.DefaultTeam;
+    public double CenterX, CenterZ;
+    public float MetresPerPixel = 4f;
+    public Vector2 Size;
+    /// <summary>True for the small corner map (fewer labels).</summary>
+    public bool Compact;
+
+    public float PixelsPerMetre => 1f / MetresPerPixel;
+
+    public Vector2 ToScreen(double x, double z) =>
+        new((float)((x - CenterX) / MetresPerPixel) + Size.X * 0.5f, (float)((z - CenterZ) / MetresPerPixel) + Size.Y * 0.5f);
+
+    public (double X, double Z) ToWorld(Vector2 p) =>
+        (CenterX + (p.X - Size.X * 0.5f) * MetresPerPixel, CenterZ + (p.Y - Size.Y * 0.5f) * MetresPerPixel);
+
+    /// <summary>True if a point is on the canvas (with a margin in pixels).</summary>
+    public bool OnCanvas(Vector2 p, float margin = 8f) => p.X >= -margin && p.Y >= -margin && p.X <= Size.X + margin && p.Y <= Size.Y + margin;
+
+    /// <summary>Colour of a team (PlayerPalette, team 1 = first colour).</summary>
+    public static Color TeamColor(int team)
+    {
+        var (r, g, b) = PlayerPalette.Rgb(Math.Max(0, (team <= 0 ? VillageRules.DefaultTeam : team) - 1));
+        return new Color(r, g, b);
+    }
+}
+
+/// <summary>One toggleable layer of the map: id, German button label, shown by default, draw order and painter.</summary>
+public sealed record MapLayer(string Id, string Label, bool DefaultOn, int Order, Action<MapDrawContext> Draw, string Tooltip = "");
+
+/// <summary>
+/// Data-driven list of map layers (0.13). The window shows one toggle button per layer in <see cref="Order"/>.
+/// Later features add their own layer with <see cref="Register"/> (e.g. "Feinde" for enemy units), using only
+/// what the local game knows (on a client: the units in its interest range).
+/// </summary>
+public static class MapLayers
+{
+    public const string Biome = "biome", Resources = "resources", Buildings = "buildings", Workers = "workers", Players = "players";
+
+    static readonly List<MapLayer> _layers = new();
+
+    /// <summary>All layers in draw order (lowest first).</summary>
+    public static IReadOnlyList<MapLayer> All
+    {
+        get
+        {
+            if (_layers.Count == 0) RegisterDefaults();
+            return _layers;
+        }
+    }
+
+    public static MapLayer Get(string id) => All.FirstOrDefault(l => l.Id == id);
+
+    /// <summary>Adds or replaces a layer (same id), keeping the list sorted by order.</summary>
+    public static void Register(MapLayer layer)
+    {
+        if (layer == null) return;
+        if (_layers.Count == 0) RegisterDefaults();
+        _layers.RemoveAll(l => l.Id == layer.Id);
+        _layers.Add(layer);
+        _layers.Sort((a, b) => a.Order.CompareTo(b.Order));
+    }
+
+    static void RegisterDefaults()
+    {
+        _layers.Add(new MapLayer(Biome, "Biome", true, 0, c => c.Terrain?.Draw(c, MapTerrain.Kind.Biome), "Gelände, Biome, Wasser und Höhen"));
+        _layers.Add(new MapLayer(Resources, "Ressourcen", false, 10, c => c.Terrain?.Draw(c, MapTerrain.Kind.Resources), "Wälder (grün) und Felsen (grau)"));
+        _layers.Add(new MapLayer(Buildings, "Gebäude", true, 20, DrawBuildings, "Gebäude und Baustellen in Teamfarbe"));
+        _layers.Add(new MapLayer(Workers, "Arbeiter", true, 30, DrawWorkers, "Arbeiter in Teamfarbe (eigene hell umrandet)"));
+        _layers.Add(new MapLayer(Players, "Spieler", true, 40, DrawPlayers, "Held und Mitspieler"));
+    }
+
+    // ---------------------------------------------------------------- default painters
+
+    static void DrawBuildings(MapDrawContext c)
+    {
+        var store = c.Session?.Buildings;
+        if (store == null) return;
+        foreach (var b in store.All)
+        {
+            var def = BuildingDatabase.Get(b.Def);
+            var fp = b.GetFootprint(def);
+            var a = c.ToScreen(fp.X0, fp.Z0);
+            var e = c.ToScreen(fp.X1, fp.Z1);
+            var rect = new Rect2(a, e - a);
+            float minSize = c.Compact ? 4f : 6f; // small buildings stay visible when zoomed out
+            if (rect.Size.X < minSize || rect.Size.Y < minSize) rect = rect.Grow(Math.Max(0f, (minSize - Math.Min(rect.Size.X, rect.Size.Y)) * 0.5f));
+            if (!c.OnCanvas(rect.GetCenter(), 20f)) continue;
+            var color = MapDrawContext.TeamColor(b.Team);
+            if (b.Construction != null)
+            {
+                c.Canvas.DrawRect(rect, color with { A = 0.35f });
+                c.Canvas.DrawRect(rect, color.Lightened(0.3f), false, 1.5f);
+            }
+            else
+            {
+                c.Canvas.DrawRect(rect, color.Darkened(0.1f));
+                c.Canvas.DrawRect(rect, new Color(0f, 0f, 0f, 0.7f), false, 1f);
+            }
+        }
+    }
+
+    static void DrawWorkers(MapDrawContext c)
+    {
+        var units = c.Session?.Units;
+        if (units == null) return;
+        var selected = c.World?.Units?.Selected;
+        float r = Mathf.Clamp(1.2f * c.PixelsPerMetre, 3f, 5f);
+        foreach (var u in units.All)
+        {
+            var p = c.ToScreen(u.X, u.Z);
+            if (!c.OnCanvas(p)) continue;
+            var color = MapDrawContext.TeamColor(u.Team);
+            bool own = u.Team == c.LocalTeam;
+            c.Canvas.DrawCircle(p, r + 1f, own ? new Color(1f, 1f, 1f, 0.9f) : new Color(0f, 0f, 0f, 0.8f));
+            c.Canvas.DrawCircle(p, r, color);
+            if (selected != null && selected.Contains(u.Id)) c.Canvas.DrawArc(p, r + 3f, 0f, Mathf.Tau, 16, UiTheme.Warning, 1.5f);
+        }
+    }
+
+    static void DrawPlayers(MapDrawContext c)
+    {
+        var font = c.Canvas.GetThemeDefaultFont();
+        var remotes = c.World?.Remotes;
+        if (remotes != null)
+        {
+            foreach (int id in remotes.NetIds)
+            {
+                var rp = remotes.Get(id);
+                if (rp == null || !rp.HasState) continue;
+                var color = CharacterModel.TunicColor(rp.Info?.ColorIndex ?? 0);
+                var p = c.ToScreen(rp.WorldX, rp.WorldZ);
+                if (!c.OnCanvas(p, 30f)) continue;
+                DrawArrow(c.Canvas, p, rp.Facing, color, 7f);
+                if (!c.Compact && font != null)
+                    c.Canvas.DrawStringOutline(font, p + new Vector2(9f, 4f), rp.Info?.Name ?? "", HorizontalAlignment.Left, -1, 13, 4, Colors.Black);
+                if (!c.Compact && font != null)
+                    c.Canvas.DrawString(font, p + new Vector2(9f, 4f), rp.Info?.Name ?? "", HorizontalAlignment.Left, -1, 13, color.Lightened(0.5f));
+            }
+        }
+        var hero = c.World?.Player;
+        if (hero != null)
+        {
+            var p = c.ToScreen(hero.WorldX, hero.WorldZ);
+            DrawArrow(c.Canvas, p, hero.Facing, CharacterModel.TunicColor(hero.ColorIndex).Lightened(0.2f), c.Compact ? 6f : 8f);
+        }
+    }
+
+    /// <summary>A small arrow (pointing along the facing; facing 0 = north = −Z) with a white outline.</summary>
+    public static void DrawArrow(Control canvas, Vector2 p, float facing, Color color, float size)
+    {
+        var fwd = new Vector2(-Mathf.Sin(facing), -Mathf.Cos(facing));
+        var side = new Vector2(-fwd.Y, fwd.X);
+        var pts = new[] { p + fwd * size, p - fwd * size * 0.6f + side * size * 0.7f, p - fwd * size * 0.25f, p - fwd * size * 0.6f - side * size * 0.7f };
+        canvas.DrawColoredPolygon(pts, color);
+        var outline = new[] { pts[0], pts[1], pts[2], pts[3], pts[0] };
+        canvas.DrawPolyline(outline, Colors.White, 1.5f, true);
+    }
+}

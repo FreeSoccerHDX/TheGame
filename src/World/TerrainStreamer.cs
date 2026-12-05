@@ -34,6 +34,8 @@ public partial class TerrainStreamer : Node3D
     /// </summary>
     public static int DetailRange { get; private set; } = 2;
     public static event Action DetailRangeChanged;
+    /// <summary>0.13: a node was handed to an effect proxy or back (PlantedTreeView hides its own trees too).</summary>
+    public static event Action<ResourceId, bool> ProxyHiddenChanged;
     public static readonly string[] DetailRangeNames = { "Niedrig", "Mittel", "Hoch", "Sehr hoch" };
 
     public static void SetDetailRange(int level)
@@ -205,6 +207,7 @@ public partial class TerrainStreamer : Node3D
     /// <summary>Hides (or shows again) the decoration instance of a node while an effect proxy stands in for it.</summary>
     public void SetProxyHidden(ResourceId id, bool hidden)
     {
+        ProxyHiddenChanged?.Invoke(id, hidden); // 0.13: planted trees (PlantedTreeView)
         if (hidden) _proxyHidden.Add(id);
         else _proxyHidden.Remove(id);
         ApplyToLoaded(id);
@@ -332,8 +335,11 @@ public partial class TerrainStreamer : Node3D
                 var layer = tile.Layers[kind];
                 int i = IndexOf(layer, id);
                 if (i < 0) continue;
-                bool felled = _changes != null && _changes.IsDepleted(id);
-                SetCollapsed(layer, i, felled || _proxyHidden.Contains(id));
+                // 0.13 forestry: a planted tree of the cell hides the natural one; the stump vanishes when cleared.
+                ResourceState st = null;
+                bool known = _changes != null && _changes.TryGet(id, out st);
+                bool felled = known && ForestryRules.ShowsStump(st) && st.Plant == null;
+                SetCollapsed(layer, i, (known && ForestryRules.HidesNatural(st)) || _proxyHidden.Contains(id));
                 if (felled || tile.Stumps != null) SetStump(tile, layer, i, felled);
                 return false;
             }
@@ -375,7 +381,7 @@ public partial class TerrainStreamer : Node3D
                 var layer = tile.Far[kind];
                 int i = layer == null ? -1 : FarDecor.IndexOf(layer.Cells, layer.Count, key, id);
                 if (i < 0) continue;
-                bool hide = (_changes != null && _changes.IsDepleted(id)) || _proxyHidden.Contains(id);
+                bool hide = (_changes != null && _changes.TryGet(id, out var st) && ForestryRules.HidesNatural(st)) || _proxyHidden.Contains(id); // 0.13: planted trees
                 if (hide == layer.Modified.ContainsKey(i) || !DecorRules.TryTree(_gen, id.GX, id.GZ, _weights, out var tree)) return false;
                 var t = TileBuilder.TreeTransform(tree, LocalGround(key, tree.X, tree.Ground, tree.Z));
                 SetFarInstance(layer, i, t, hide ? 0f : 1f);

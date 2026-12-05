@@ -154,7 +154,7 @@ public partial class Main
 
     /// <summary>
     /// Multiplayer test step (tools/mp_test.ps1) of a client: of the dedicated server (role "a") and
-    /// of a host (role "walk"); runs after MpCrafting. About 40 s at most: decay seen from the
+    /// of a host (role "walk"); runs after MpCrafting. About 50 s at most: decay seen from the
     /// server's events; then the walk to the nearest water (within 150 m, the same path as a click
     /// on it) starts, and on the way one start-kit food item is eaten through the inventory
     /// window's command; finally the sip is checked.
@@ -162,9 +162,11 @@ public partial class Main
     async Task MpVitals()
     {
         ulong start = Time.GetTicksMsec();
-        double Budget() => 40.0 - (Time.GetTicksMsec() - start) / 1000.0;
+        // 0.13: 50 s (was 40): with the flatter terrain the host world's nearest pond lies ~117 m away (was 90 m).
+        double Budget() => 50.0 - (Time.GetTicksMsec() - start) / 1000.0;
         var p = _world.Player;
         var v = _session.Vitals;
+        var home = (X: p.WorldX, Z: p.WorldZ);
 
         // Decay: both values must fall through VitalsEvents of the server.
         float a = v.Food, c = v.Water;
@@ -188,6 +190,8 @@ public partial class Main
             if (dist / 3.0 > Budget() - 6) skipped = Inv($"water {dist:0} m away, {Budget():0} s left");
             else
             {
+                // 0.13: water lasts 80 min now, so waiting for natural thirst takes too long: make the figure a little thirsty (debug command).
+                if (!VitalsRules.HasRoom(v.Water)) _session.Actions.Send(new DebugVitalsCommand(v.Food, 90f));
                 await WaitFor(() => !InGame || VitalsRules.HasRoom(v.Water), 10);
                 if (!InGame) return;
                 water0 = v.Water;
@@ -229,6 +233,10 @@ public partial class Main
         if (!InGame) return;
         bool drank = started && p.DrinkCount > 0 && v.Water > water0 + 0.05f; // near full the sip is capped at 100: any rise counts
         GD.Print(Inv($"[mp] drink: water {water0:0.00} -> {v.Water:0.00} ok={drank} ({Dist(p.WorldX, p.WorldZ, target.X, target.Z):0.0} m from the point, sips {p.DrinkCount})"));
+        // 0.13: back to where the step began; the later steps need trees and free building land,
+        // which the shore of the (now larger) pond lacks.
+        p.WalkTo(home.X, home.Z);
+        await WaitFor(() => !InGame || !p.HasTarget, 45);
     }
 
     // ---------------------------------------------------------------- helpers

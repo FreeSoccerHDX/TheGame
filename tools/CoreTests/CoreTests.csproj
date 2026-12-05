@@ -12,9 +12,13 @@
   <ItemGroup>
     <Compile Include="..\..\src\Game\*.cs" Exclude="..\..\src\Game\GameData.cs" LinkBase="Game" />
     <Compile Include="..\..\src\World\Noise.cs" Link="World\Noise.cs" />
+    <!-- 0.13: terrain shape tests (the generator is Godot-free). -->
+    <Compile Include="..\..\src\World\WorldGenerator.cs" Link="World\WorldGenerator.cs" />
     <!-- Multiplayer rules and protocol: src/Net/*.cs is Godot-free by contract (transport lives in src/Net/Transport/). -->
     <Compile Include="..\..\src\Net\*.cs" LinkBase="Net" />
     <!-- Interpolation of other players (Godot-free). -->
     <Compile Include="..\..\src\World\RemoteMotion.cs" Link="World\RemoteMotion.cs" />
+    <!-- 0.13: world list of the main menu (names, rename, delete guard; Godot-free). -->
+    <Compile Include="..\..\src\Core\WorldNames.cs" Link="Core\WorldNames.cs" />
   </ItemGroup>
 </Project>

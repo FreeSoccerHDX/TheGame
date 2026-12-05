@@ -1,0 +1,56 @@
+using System.Linq;
+using Godot;
+using ModularSandbox.Core;
+using ModularSandbox.World;
+
+namespace ModularSandbox.UI;
+
+/// <summary>
+/// Small HUD badge (0.13) while the free camera is on: "Freie Kamera (Z) · WASD bewegt die Kamera · Z/H zurück zum Helden",
+/// with the current key bindings. Created by Main.BindMap as child "FreeCamera" of the HUD.
+/// </summary>
+public partial class FreeCameraBadge : PanelContainer
+{
+    readonly Label _label;
+    WorldView _world;
+
+    public static FreeCameraBadge Ensure(Control hud, WorldView world)
+    {
+        var b = hud.GetNodeOrNull<FreeCameraBadge>("FreeCamera");
+        if (b == null)
+        {
+            b = new FreeCameraBadge { Name = "FreeCamera", Visible = false };
+            hud.AddChild(b);
+        }
+        b._world = world;
+        return b;
+    }
+
+    public FreeCameraBadge()
+    {
+        MouseFilter = MouseFilterEnum.Ignore;
+        AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.08f, 0.145f, 0.19f, 0.88f), 8, UiTheme.Warning with { A = 0.7f }, 1, 14, 6));
+        _label = UiTheme.Label("", 15, UiTheme.Text);
+        _label.MouseFilter = MouseFilterEnum.Ignore;
+        AddChild(_label);
+    }
+
+    /// <summary>The badge text with the current bindings (tests read it).</summary>
+    public string Text => _label.Text;
+
+    public override void _Process(double delta)
+    {
+        var rig = _world != null && IsInstanceValid(_world) ? _world.Rig : null;
+        bool on = rig != null && rig.FreeMode;
+        if (Visible != on) Visible = on;
+        if (!on) return;
+        string free = InputSetup.DescribeAction("cam_free", 0, shortForm: true);
+        string hero = InputSetup.DescribeAction("cam_to_hero", 0, shortForm: true);
+        string back = string.Join("/", new[] { free, hero }.Where(k => k.Length > 0));
+        string text = $"Freie Kamera ({free}) · WASD bewegt die Kamera, der Held bleibt stehen · {back}: zurück zum Helden";
+        if (_label.Text != text) _label.Text = text;
+        var size = GetViewportRect().Size;
+        Size = GetCombinedMinimumSize();
+        Position = new Vector2((size.X - Size.X) * 0.5f, 64f);
+    }
+}

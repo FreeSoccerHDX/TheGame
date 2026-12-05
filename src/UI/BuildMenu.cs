@@ -43,6 +43,7 @@ public partial class BuildMenu : Control
     static string _category;
     readonly Button _removeButton;
     readonly Label _status;
+    readonly Label _ageHint;
     readonly List<BuildCard> _cardList = new();
     Vector2 _pointer;
 
@@ -51,6 +52,7 @@ public partial class BuildMenu : Control
     bool _hasCell;
     int _cellX, _cellZ;
     string _problem;
+    bool _farSpot;
 
     /// <summary>Current mode (None = only the list is shown).</summary>
     public Mode Current { get; private set; }
@@ -132,11 +134,94 @@ public partial class BuildMenu : Control
         _cards.AddThemeConstantOverride("h_separation", 6);
         _cards.AddThemeConstantOverride("v_separation", 6);
         col.AddChild(_cards);
+        _ageHint = CraftingStyle.Text("Weitere Gebäude im nächsten Zeitalter", 13, UiTheme.TextDim);
+        _ageHint.Visible = false;
+        col.AddChild(_ageHint);
         UpdateStatus();
+
+        // 0.13: the placement problem right beside the mouse (where the player looks), not only in the status line.
+        _hintPanel = new PanelContainer { Name = "CursorHint", MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        _hintLabel = CraftingStyle.Text("", 14, UiTheme.Text, bold: true);
+        _hintLabel.MouseFilter = MouseFilterEnum.Ignore;
+        _hintPanel.AddChild(_hintLabel);
+        AddChild(_hintPanel);
+    }
+
+    // ---------------------------------------------------------------- 0.13: hint at the mouse cursor
+
+    readonly PanelContainer _hintPanel;
+    readonly Label _hintLabel;
+    static readonly StyleBox HintBlocked = UiTheme.Box(new Color(0.32f, 0.05f, 0.05f, 0.9f), 6, new Color(1f, 0.42f, 0.38f, 0.75f), 1, 8, 3);
+    static readonly StyleBox HintInfo = UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.88f), 6, new Color(1, 1, 1, 0.14f), 1, 8, 3);
+    /// <summary>Text of the hint beside the mouse ("" while hidden; tests).</summary>
+    public string CursorHintText => _hintPanel.Visible ? _hintLabel.Text : "";
+    /// <summary>The shown hint is a blocking problem (red), not an info (tests).</summary>
+    public bool CursorHintBlocked { get; private set; }
+    /// <summary>Screen rectangle of the hint beside the mouse (empty while hidden; tests).</summary>
+    public Rect2 CursorHintRect => _hintPanel.Visible ? _hintPanel.GetGlobalRect() : new Rect2();
+    /// <summary>Hint text for a free spot beyond the reach.</summary>
+    public const string TextFarHint = "Weiter weg: Linksklick – die Figur geht hin";
+
+    /// <summary>
+    /// Shows the problem of the previewed spot (red) or the far-spot info (neutral) beside the mouse, offset
+    /// right of the cursor image; hidden without a visible preview, over a control or on an allowed spot.
+    /// </summary>
+    void UpdateCursorHint()
+    {
+        string text = null;
+        bool blocked = false;
+        bool preview = Visible && Current == Mode.Place && _hasCell && !IsPointerOver
+            && _world?.Buildings is { } view && IsInstanceValid(view) && view.GhostVisible;
+        if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null))
+        {
+            if (_problem != null)
+            {
+                text = _problem;
+                blocked = true;
+            }
+            else if (_farSpot) text = TextFarHint;
+        }
+        if (text == null)
+        {
+            _hintPanel.Visible = false;
+            return;
+        }
+        if (_hintLabel.Text != text || CursorHintBlocked != blocked || !_hintPanel.Visible)
+        {
+            _hintLabel.Text = text;
+            _hintLabel.AddThemeColorOverride("font_color", blocked ? new Color(1f, 0.86f, 0.84f) : UiTheme.Text);
+            _hintPanel.AddThemeStyleboxOverride("panel", blocked ? HintBlocked : HintInfo);
+            _hintPanel.Size = Vector2.Zero; // shrink to the new text
+            CursorHintBlocked = blocked;
+            _hintPanel.Visible = true;
+        }
+        // The cursor image is GameCursor.SizeFor(factor) window pixels; in UI units that is size / factor.
+        float factor = Mathf.Max(UiScale.Factor, 0.01f);
+        float cursor = GameCursor.SizeFor(factor) / factor;
+        Vector2 at = _pointer + new Vector2(cursor * 0.8f, cursor * 0.2f);
+        var size = _hintPanel.GetCombinedMinimumSize();
+        var screen = GetViewportRect().Size;
+        if (at.X + size.X > screen.X - 4) at.X = _pointer.X - size.X - 8; // flip left at the right edge
+        at.Y = Mathf.Clamp(at.Y, 4, Mathf.Max(4, screen.Y - size.Y - 4));
+        _hintPanel.Position = at;
     }
 
     /// <summary>Why a building is still locked for the local team ("Benötigt: Zeitalter Dorf"; 0.12, set by Main), null = no locks.</summary>
     public Func<BuildingDef, string> LockOf { get; set; }
+
+    /// <summary>
+    /// 0.13: buildings of a later age than the local team's (set by Main): their cards are not shown at all
+    /// (tabs without a shown card disappear), a hint below the cards says that more come with the next age.
+    /// </summary>
+    public Func<BuildingDef, bool> HiddenOf { get; set; }
+
+    /// <summary>True if a building's card is hidden because its age is not reached yet (tests).</summary>
+    public bool CardHidden(string defId) => _cardList.FirstOrDefault(c => c.Def.Id == defId) is { } c && HiddenOf?.Invoke(c.Def) == true;
+
+    /// <summary>The "next age" hint below the cards is shown (tests).</summary>
+    public bool AgeHintShown => _ageHint.Visible;
+
+    bool AgeHidden(BuildCard card) => HiddenOf?.Invoke(card.Def) == true;
 
     /// <summary>The lock text of a building's card (null = available; tests).</summary>
     public string CardLock(string defId) => _cardList.FirstOrDefault(c => c.Def.Id == defId)?.LockText;
@@ -216,6 +301,7 @@ public partial class BuildMenu : Control
             SetMode(Mode.None);
             return;
         }
+        if (_selected != def) _seriesOpen = false; // 0.13: another building type starts a new series
         _selected = def;
         _level = LevelRules.DefaultLevel(def, PlayerLevel);
         if (_cardList.Any(c => c.Def == def)) ShowCategory(CategoryOf(def));
@@ -233,6 +319,7 @@ public partial class BuildMenu : Control
     public void SetMode(Mode mode)
     {
         if (mode == Mode.Place && _selected == null) mode = Mode.None;
+        if (mode != Mode.Place) _seriesOpen = false; // 0.13: the next placement starts a new series
         Current = mode;
         if (mode != Mode.Place) _hasCell = false;
         var player = _world != null && IsInstanceValid(_world) ? _world.Player : null;
@@ -279,9 +366,81 @@ public partial class BuildMenu : Control
     /// </summary>
     public string PlaceClick(int x, int z, bool repeat)
     {
+        // 0.13: placements of one stay in build mode (Shift) form a series; the hero builds its sites in order.
+        if (!_seriesOpen)
+        {
+            _series++;
+            _seriesOpen = true;
+        }
+        // 0.13: a free spot beyond the reach: the hero walks there and places it on arrival (Main, MainConstruction.cs).
+        if (_selected != null && _session?.Actions != null && PlacementDeferred != null && FarSpotOk(x, z))
+        {
+            PlacementDeferred.Invoke(new PendingPlacement(_selected.Id, x, z, _rotation, _level, _series));
+            DeferredCount++;
+            AudioManager.Play(Sfx.BuildPlace);
+            if (!repeat) SetMode(Mode.None);
+            return null;
+        }
+        // Recorded before sending: in single player the authority answers within PlaceAt.
+        var entry = (_selected?.Id, x, z, _level, _series, Time.GetTicksMsec());
+        if (_selected != null) _clicked.Add(entry);
         string problem = PlaceAt(x, z);
+        if (problem != null) _clicked.Remove(entry);
         if (problem == null && !repeat) SetMode(Mode.None);
         return problem;
+    }
+
+    // ---------------------------------------------------------------- 0.13: placements beyond the reach
+
+    /// <summary>A click on a free spot beyond the reach (0.13): Main lets the hero walk there and place it (<see cref="PlaceDeferred"/>).</summary>
+    public event Action<PendingPlacement> PlacementDeferred;
+
+    /// <summary>Clicks that were deferred until the hero arrives (tests).</summary>
+    public int DeferredCount { get; private set; }
+
+    /// <summary>The chosen building may go there once the hero walks close: too far now, everything else fine.</summary>
+    bool FarSpotOk(int x, int z) =>
+        CheckPlacement(_selected, x, z, _rotation) == BuildRules.TextTooFar && CheckPlacement(_selected, x, z, _rotation, true, _level) == null;
+
+    /// <summary>
+    /// The hero arrived at a deferred placement: checks the spot and the costs again and sends the placement
+    /// (it counts as placed by a click of its series, so the hero builds it). Returns null or the reason.
+    /// </summary>
+    public string PlaceDeferred(PendingPlacement pp)
+    {
+        var def = BuildingDatabase.Get(pp?.Def);
+        if (def == null || _session?.Actions == null) return BuildRules.TextNoRoom;
+        string problem = CheckPlacement(def, pp.X, pp.Z, pp.Rotation, false, pp.Level);
+        if (problem != null)
+        {
+            AudioManager.Play(Sfx.Denied);
+            return problem;
+        }
+        _clicked.Add((def.Id, pp.X, pp.Z, pp.Level, pp.Series, Time.GetTicksMsec()));
+        _session.Actions.Send(new PlaceBuildingCommand(def.Id, pp.X, pp.Z, pp.Rotation, pp.Level));
+        return null;
+    }
+
+    // ---------------------------------------------------------------- 0.13: sites placed by a click
+
+    int _series;
+    bool _seriesOpen;
+    readonly List<(string Def, int X, int Z, int Level, int Series, ulong At)> _clicked = new();
+
+    /// <summary>
+    /// A building the local player placed with a click in build mode was confirmed by the authority
+    /// (building, series number: placements of one Shift series share it). Main lets the hero build it.
+    /// </summary>
+    public event Action<Building, int> PlacedByClick;
+
+    void MatchClicked(Building b)
+    {
+        _clicked.RemoveAll(c => Time.GetTicksMsec() - c.At > 10000);
+        int i = _clicked.FindIndex(c => c.Def == b.Def && c.X == b.X && c.Z == b.Z && c.Level == b.Level);
+        if (i < 0) return;
+        int series = _clicked[i].Series;
+        _clicked.RemoveAt(i);
+        PlacedByClick?.Invoke(b, series);
     }
 
     /// <summary>Sends the tear-down of a building (the path of a left click in tear-down mode).</summary>
@@ -303,7 +462,13 @@ public partial class BuildMenu : Control
     /// The local pre-check of a spot (same rules as the authority with the mirrored state): reach of
     /// the local player, ground, slope, buildings, resource nodes, the own figure, then the cost.
     /// </summary>
-    public string CheckPlacement(BuildingDef def, int x, int z, int rotation)
+    public string CheckPlacement(BuildingDef def, int x, int z, int rotation) => CheckPlacement(def, x, z, rotation, false, null);
+
+    /// <summary>
+    /// <see cref="CheckPlacement(BuildingDef, int, int, int)"/>; 0.13: <paramref name="ignoreReach"/> = a spot beyond the reach
+    /// counts (the hero walks there first), <paramref name="level"/> = the level of a deferred placement.
+    /// </summary>
+    public string CheckPlacement(BuildingDef def, int x, int z, int rotation, bool ignoreReach, int? level)
     {
         if (def == null || _session == null || _world == null) return BuildRules.TextNoRoom;
         if (LockOf?.Invoke(def) is { } locked) return locked; // 0.12: age or tech missing
@@ -312,7 +477,7 @@ public partial class BuildMenu : Control
         if (p != null)
         {
             if (p.Swimming) return BuildRules.TextWater;
-            if (!BuildRules.InReach(f, p.WorldX, p.WorldZ)) return BuildRules.TextTooFar;
+            if (!ignoreReach && !BuildRules.InReach(f, p.WorldX, p.WorldZ)) return BuildRules.TextTooFar;
         }
         var gen = _world.Generator;
         if (_lookup == null || _lookupField != _world.Resources)
@@ -322,7 +487,7 @@ public partial class BuildMenu : Control
         }
         var players = p != null ? new[] { (p.WorldX, p.WorldZ) } : null;
         string problem = GameAuthority.PlacementProblem(def, x, z, rotation, (gx, gz) => gen.Height(gx, gz), _lookup,
-            _session.Changes, _session.Buildings, players, def == _selected ? _level : LevelRules.DefaultLevel(def, PlayerLevel));
+            _session.Changes, _session.Buildings, players, level ?? (def == _selected ? _level : LevelRules.DefaultLevel(def, PlayerLevel)));
         if (problem != null) return problem;
         if (!BuildRules.CanAfford(def, _session.Inventory, Stock)) return $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, _session.Inventory, Stock)}";
         return null;
@@ -339,6 +504,7 @@ public partial class BuildMenu : Control
     {
         HookActions();
         if (PointerOverride is { } over) _pointer = over;
+        UpdateCursorHint(); // 0.13
         if (!Visible || Current == Mode.None) return;
         var player = _world?.Player;
         if (player == null || !IsInstanceValid(player) || !player.InputEnabled)
@@ -348,7 +514,11 @@ public partial class BuildMenu : Control
         }
         // The player character may have been re-created: keep it handing clicks to us.
         if (player.BuildInput == null) SetMode(Current);
-        if (Current == Mode.Place) UpdatePreview();
+        if (Current == Mode.Place)
+        {
+            UpdatePreview();
+            UpdateCursorHint();
+        }
     }
 
     void UpdatePreview()
@@ -373,6 +543,8 @@ public partial class BuildMenu : Control
         _cellZ = z;
         _hasCell = true;
         _problem = CheckPlacement(_selected, x, z, _rotation);
+        _farSpot = _problem == BuildRules.TextTooFar && PlacementDeferred != null && CheckPlacement(_selected, x, z, _rotation, true, _level) == null; // 0.13
+        if (_farSpot) _problem = null;
         view.ShowGhost(_selected, x, z, _rotation, _problem == null, _level);
         UpdateStatus();
     }
@@ -437,6 +609,7 @@ public partial class BuildMenu : Control
                 if (_session?.Buildings.Get(u.Building?.Id ?? 0) != null && _placedSeen.Add(u.Building.Id))
                 {
                     PlacedCount++;
+                    MatchClicked(_session.Buildings.Get(u.Building.Id)); // 0.13
                     AudioManager.Play(Sfx.BuildPlace);
                     if (Current == Mode.Place && _selected != null && !BuildRules.CanAfford(_selected, _session.Inventory, Stock)) SetMode(Mode.None);
                 }
@@ -487,9 +660,14 @@ public partial class BuildMenu : Control
     public void ShowCategory(string category)
     {
         if (category == null || !_tabList.Any(t => t.Category == category)) return;
+        // 0.13: tabs whose buildings all belong to later ages are hidden; a hidden tab falls back to the first shown one.
+        foreach (var (c, b) in _tabList) b.Visible = _cardList.Any(card => CategoryOf(card.Def) == c && !AgeHidden(card));
+        if (!_tabList.Any(t => t.Category == category && t.Button.Visible) && _tabList.FirstOrDefault(t => t.Button.Visible) is { Button: not null } first)
+            category = first.Category;
         _category = category;
         foreach (var (c, b) in _tabList) BuildCard.SetTabActive(b, c == category);
-        foreach (var card in _cardList) card.Visible = CategoryOf(card.Def) == category;
+        foreach (var card in _cardList) card.Visible = CategoryOf(card.Def) == category && !AgeHidden(card);
+        _ageHint.Visible = _cardList.Any(AgeHidden);
         // Lay the cards out right away (tests read card rectangles in the same frame).
         _cards.Notification((int)Container.NotificationSortChildren);
     }
@@ -520,6 +698,7 @@ public partial class BuildMenu : Control
             card.Refresh(_session?.Inventory, Stock);
             card.SetLock(LockOf?.Invoke(card.Def)); // 0.12
         }
+        if (_category != null) ShowCategory(_category); // 0.13: an age change shows new cards
     }
 
     /// <summary>The local team's village stockpile (0.11: building costs are paid from it first).</summary>
@@ -545,6 +724,7 @@ public partial class BuildMenu : Control
                     text = $"{_selected?.Name}: {_problem}";
                     warn = true;
                 }
+                else if (_hasCell && _farSpot) text = $"{_selected?.Name} · weiter weg: Linksklick – die Figur geht hin und baut dort · Umschalt halten: mehrere"; // 0.13
                 else text = $"{_selected?.Name}{(_level != 0 ? " · " + LevelText(_level) : "")} · Linksklick: bauen · Umschalt halten: mehrere · {KeyLabel("build_rotate")}: drehen · Rechtsklick: fertig";
                 break;
             case Mode.Remove:

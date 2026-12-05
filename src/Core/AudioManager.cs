@@ -35,11 +35,31 @@ public static class Sfx
     public const string ChestOpen = "chest_open";
     /// <summary>A chest closes (stations agent, stage 22).</summary>
     public const string ChestClose = "chest_close";
+    /// <summary>One hit of work on a construction site, 5 variants (0.13, tools/generate_audio_construction.py).</summary>
+    public const string BuildHit = "build_hit";
+    /// <summary>A construction site is finished (0.13, tools/generate_audio_construction.py).</summary>
+    public const string BuildDone = "build_done";
+    /// <summary>0.13: muffled pick knocks from inside a mine (tools/generate_audio_mine.py; MineView).</summary>
+    public const string MineInside = "mine_inside";
+    /// <summary>0.13: a worker goes into or comes out of a mine (tools/generate_audio_mine.py; MineView).</summary>
+    public const string MineDoor = "mine_door";
+    /// <summary>A sapling is planted (0.13, tools/generate_audio_forestry.py).</summary>
+    public const string Plant = "plant";
+    /// <summary>A stump crumbles away (0.13, tools/generate_audio_forestry.py; quiet).</summary>
+    public const string StumpVanish = "stump_vanish";
+    /// <summary>0.13 field care, quiet: watering, weeding, loosening the soil (tools/generate_audio_fieldcare.py; UnitViewSounds).</summary>
+    public const string TendWater = "tend_water";
+    public const string TendWeed = "tend_weed";
+    public const string TendLoosen = "tend_loosen";
 
     internal static readonly string[] All =
     {
         ChopWood, MineRock, TreeFall, RockCrumble, Pickup, Drop, Denied, UiClick, InventoryOpen, InventoryClose,
         CraftDone, Eat, Drink, BuildPlace, BuildRemove, ChestOpen, ChestClose,
+        BuildHit, BuildDone, // 0.13 construction
+        MineInside, MineDoor, // 0.13 mine
+        Plant, StumpVanish, // 0.13 forestry
+        TendWater, TendWeed, TendLoosen, // 0.13 field care
     };
 }
 
@@ -89,6 +109,15 @@ public partial class AudioManager : Node
         [Sfx.UiClick] = (-12f, 2),
         [Sfx.InventoryOpen] = (-7f, 1),
         [Sfx.InventoryClose] = (-7f, 1),
+        [Sfx.BuildHit] = (-5f, 4), // 0.13
+        [Sfx.BuildDone] = (-2f, 2),
+        [Sfx.MineInside] = (-14f, 3), // 0.13: quiet, muffled
+        [Sfx.MineDoor] = (-13f, 2),
+        [Sfx.Plant] = (-5f, 2), // 0.13 forestry
+        [Sfx.StumpVanish] = (-14f, 1),
+        [Sfx.TendWater] = (-15f, 2), // 0.13 field care: quiet
+        [Sfx.TendWeed] = (-15f, 2),
+        [Sfx.TendLoosen] = (-15f, 2),
     };
 
     sealed class SoundSet

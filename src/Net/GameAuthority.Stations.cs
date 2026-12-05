@@ -48,6 +48,11 @@ public sealed partial class GameAuthority
             return;
         }
         if (SiteRefused(netId, b)) return; // 0.11: construction site
+        if (c.IntoStorage && !BuildingUseRules.AcceptsPlayerItems(def)) // 0.13: workplaces are filled by workers only
+        {
+            Sink?.Send(netId, new NoticeEvent(BuildingUseRules.TextNoPutIn, true));
+            return;
+        }
 
         var storage = ToSlots(b.Storage, def.StorageSlots);
         var inventory = new ItemStack[p.Inventory.SlotCount];
@@ -57,7 +62,7 @@ public sealed partial class GameAuthority
         if (c.FromSlot < 0 || c.FromSlot >= from.Length || from[c.FromSlot].IsEmpty) return;
         var stack = from[c.FromSlot];
         int want = c.Count <= 0 ? stack.Count : Math.Min(c.Count, stack.Count);
-        int moved = Put(to, c.ToSlot, stack.Item, want);
+        int moved = Put(to, c.ToSlot, stack.Item, want, stack.Wear); // 0.13: a used tool keeps its wear
         if (moved <= 0)
         {
             Sink?.Send(netId, new NoticeEvent(c.IntoStorage ? TextStorageFull : TextInventoryFull, true));
@@ -77,9 +82,17 @@ public sealed partial class GameAuthority
     /// Puts up to <paramref name="count"/> of an item into the slots: into slot <paramref name="toSlot"/>
     /// if it is empty or holds the same item, otherwise (or for -1) like Inventory.Add. Returns the amount put.
     /// </summary>
-    static int Put(ItemStack[] slots, int toSlot, string item, int count)
+    static int Put(ItemStack[] slots, int toSlot, string item, int count, int wear = 0)
     {
         int size = Math.Max(1, ItemDatabase.StackSizeOf(item));
+        if (wear != 0)
+        {
+            // 0.13: a used tool (stack size 1) only goes into an empty slot, as it is.
+            int at = toSlot >= 0 && toSlot < slots.Length && slots[toSlot].IsEmpty ? toSlot : Array.FindIndex(slots, s => s.IsEmpty);
+            if (at < 0) return 0;
+            slots[at] = new ItemStack(item, Math.Min(count, size)) { Wear = wear };
+            return Math.Min(count, size);
+        }
         if (toSlot >= 0 && toSlot < slots.Length)
         {
             var s = slots[toSlot];
@@ -118,7 +131,7 @@ public sealed partial class GameAuthority
         foreach (var d in data)
         {
             if (d == null || d.Slot < 0 || d.Slot >= count || string.IsNullOrEmpty(d.Item) || d.Count <= 0) continue;
-            slots[d.Slot] = new ItemStack(d.Item, d.Count);
+            slots[d.Slot] = new ItemStack(d.Item, d.Count) { Wear = Math.Max(0, d.Wear) };
         }
         return slots;
     }
@@ -129,7 +142,7 @@ public sealed partial class GameAuthority
         var list = new List<SlotData>();
         for (int i = 0; i < slots.Length; i++)
         {
-            if (!slots[i].IsEmpty) list.Add(new SlotData { Slot = i, Item = slots[i].Item, Count = slots[i].Count });
+            if (!slots[i].IsEmpty) list.Add(new SlotData { Slot = i, Item = slots[i].Item, Count = slots[i].Count, Wear = slots[i].Wear });
         }
         return list;
     }

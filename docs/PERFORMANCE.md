@@ -168,3 +168,13 @@ Sammelpunkt bleiben und danach untätig werden; das Messwerkzeug gibt ihnen nur 
   freien Platz. Ein ferner Spieler-Client sieht sie nie dort.
 - Neues Ereignis `UnitPosesEvent` → Protokollversion sollte beim Zusammenführen erhöht werden.
 - Maschinen und Netze (Stufen 26/27) haben noch keine Hintergrundsimulation.
+
+### Stand 0.13 (Werkzeuge, Mine, Brunnen, Feldpflege, Förster, Heldenarbeit)
+
+Gleicher Lauf wie oben (`--headless -- --bench-units=N --bench-seconds=20 --bench-jobs`), Server-Takt avg / p95 / max:
+
+| Arbeiter | Takt avg / p95 / max | Netz B/s | Schnappschuss |
+|---|---|---|---|
+| 1 000 | 0,17 / 0,72 / 2,7 ms | 17 k | 135 KB / 15 ms |
+| 5 000 | 0,80 / 2,74 / 10,5 ms | 57 k | 622 KB / 56 ms |
+| 10 000 | 0,92 / 2,62 / 7,3 ms | 70 k | 900 KB / 40 ms |
