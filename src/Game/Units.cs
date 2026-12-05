@@ -147,6 +147,9 @@ public sealed class Unit
     /// <summary>0.15: walking to the stockpile for food.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool FoodTrip { get; set; }
+    /// <summary>0.17 worker intelligence level 4: member of the squad of rule Squad - 1 of the team (0 = none; Intelligence.cs).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public byte Squad { get; set; }
 
     /// <summary>
     /// 0.13 network and save form of the tool slots: null (left out) = the unused basic kit, otherwise
@@ -215,6 +218,7 @@ public sealed class Unit
         Damage = o.Damage; // 0.14
         HealthScale = o.HealthScale;
         (Hunger, FoodItem, FoodCount, FoodTrip) = (o.Hunger, o.FoodItem, o.FoodCount, o.FoodTrip); // 0.15 worker food
+        Squad = o.Squad; // 0.17
     }
 
     /// <summary>Tool shown in the hand for the current order: "axe", "pickaxe", "hammer", "basket" or null.</summary>

@@ -60,6 +60,13 @@ public static class GameData
         LoadFile("ages.json", TechDatabase.LoadAgesFromJson); // 0.12: research and ages (Tech.cs)
         LoadFile("enemies.json", EnemyDatabase.LoadFromJson); // 0.14: enemies and combat (Combat.cs)
         LoadFile("caves.json", CaveDatabase.LoadFromJson); // 0.16: caves, room generator, bosses (Caves.cs)
+        LoadFile("factions.json", FactionDatabase.LoadFromJson); // 0.17: NPC factions and settlements (Factions.cs)
+        LoadFile("events.json", json =>
+        {
+            EventDatabase.LoadFromJson(json); // 0.17: events and chains (WorldEvents.cs)
+            ReportWarnings("events.json", EventDatabase.Warnings);
+            ReportWarnings("events.json", EventDatabase.CheckReferences());
+        });
         LoadFile("techs.json", json =>
         {
             TechDatabase.LoadTechsFromJson(json);

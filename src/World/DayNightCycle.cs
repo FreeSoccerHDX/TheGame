@@ -28,6 +28,10 @@ public partial class DayNightCycle : Node
     /// <summary>0.16: 0..1 while the camera is in a cave: sun, moon and ambient light dim (torches light it).</summary>
     public float CaveDim { get; set; }
     public WeatherMix Mix { get; private set; }
+    /// <summary>0.16 grounding: camera distance (m) of the strategy camera; the shadow range follows it. Null = fixed range.</summary>
+    public Func<float> CameraDistance { get; set; }
+    /// <summary>0.16 grounding, tests only: true = the 0.15 look (no moon shadows, no SSAO, fixed shadow range) for before/after shots.</summary>
+    public bool LegacyLook { get; set; }
 
     DirectionalLight3D _sun;
     DirectionalLight3D _moon;
@@ -65,12 +69,33 @@ public partial class DayNightCycle : Node
         if (_env != null)
         {
             _env.AmbientLightColor = NightAmbient;
+            // 0.16 grounding: ambient occlusion darkens the ground where buildings, trees and units meet it
+            // (radius in metres, tuned to 2..6 m buildings). Follows the option "Schatten" (Apply).
+            _env.SsaoRadius = 1.6f;
+            _env.SsaoIntensity = 2.2f;
+            _env.SsaoPower = 1.6f;
+            _env.SsaoDetail = 0.4f;
+            _env.SsaoHorizon = 0.06f;
+            _env.SsaoLightAffect = 0.15f;
         }
+        if (_sun != null) TightShadows(_sun);
+    }
+
+    /// <summary>0.16 grounding: low biases so shadows start right at the wall (no "peter-panning" gap).</summary>
+    static void TightShadows(DirectionalLight3D light)
+    {
+        light.ShadowBias = 0.03f;
+        light.ShadowNormalBias = 0.9f;
+        light.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits;
+        light.DirectionalShadowSplit1 = 0.08f;
+        light.DirectionalShadowSplit2 = 0.22f;
+        light.DirectionalShadowSplit3 = 0.5f;
     }
 
     public override void _Ready()
     {
-        // The moon: a second, shadowless light that fades in at dusk while the sun fades out (no dark gap).
+        // The moon: a second light that fades in at dusk while the sun fades out (no dark gap).
+        // 0.16: it casts shadows too (with the sun's shadow option), so buildings stay anchored at night.
         _moon = new DirectionalLight3D
         {
             Name = "Moon",
@@ -80,6 +105,7 @@ public partial class DayNightCycle : Node
             SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
             Visible = false,
         };
+        TightShadows(_moon);
         AddChild(_moon);
         _rain = CreateRain();
         AddChild(_rain);
@@ -139,10 +165,11 @@ public partial class DayNightCycle : Node
         {
             float moonPitch = -Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(-e, 0.25f, 1f)));
             _moon.RotationDegrees = new Vector3(moonPitch, yaw + 180f, 0f);
-            float moonEnergy = 0.3f * Smooth(-0.05f, 0.2f, -e) * (1f - 0.6f * overcast) * (1f - Mathf.Clamp(CaveDim, 0f, 1f));
+            float moonEnergy = (LegacyLook ? 0.3f : 0.4f) * Smooth(-0.05f, 0.2f, -e) * (1f - 0.6f * overcast) * (1f - Mathf.Clamp(CaveDim, 0f, 1f));
             _moon.LightEnergy = moonEnergy;
             if (_moon.Visible != moonEnergy > 0.002f) _moon.Visible = moonEnergy > 0.002f;
         }
+        ApplyShadows();
 
         // ---- sky, ambient and fog colours
         var top = NightTop.Lerp(DayTop, dayF);
@@ -162,7 +189,7 @@ public partial class DayNightCycle : Node
             _sky.SunAngleMax = 25f * (1f - 0.9f * clouds);
         }
         _env.AmbientLightSkyContribution = Mathf.Lerp(0.3f, 1f, dayF);
-        _env.AmbientLightEnergy = Mathf.Lerp(0.85f, 1f, dayF) * (1f + 0.2f * overcast * dayF) * (1f - 0.7f * Mathf.Clamp(CaveDim, 0f, 1f));
+        _env.AmbientLightEnergy = Mathf.Lerp(LegacyLook ? 0.85f : 0.72f, 1f, dayF) * (1f + 0.2f * overcast * dayF) * (1f - 0.7f * Mathf.Clamp(CaveDim, 0f, 1f));
         _env.FogLightColor = horizon.Lerp(CloudGrey * Mathf.Lerp(0.18f, 1f, dayF), fog * 0.6f);
         float f = Mathf.Clamp(fog, 0f, 1f);
         _env.Set(FogDepthBegin, Mathf.Lerp(DayFogBegin, 6f, f));
@@ -193,6 +220,25 @@ public partial class DayNightCycle : Node
                 if (play) _rainSound.Play();
                 else _rainSound.Stop();
             }
+        }
+    }
+
+    /// <summary>
+    /// 0.16 grounding: moon shadows and SSAO follow the sun's shadow option ("Schatten" off = the cheap
+    /// look); the shadow range follows the camera distance so near shadows stay sharp.
+    /// </summary>
+    void ApplyShadows()
+    {
+        bool shadows = _sun.ShadowEnabled;
+        bool moonShadows = shadows && !LegacyLook;
+        if (_moon != null && _moon.ShadowEnabled != moonShadows) _moon.ShadowEnabled = moonShadows;
+        bool ssao = shadows && !LegacyLook;
+        if (_env.SsaoEnabled != ssao) _env.SsaoEnabled = ssao;
+        float range = LegacyLook || CameraDistance == null ? 320f : Mathf.Clamp(CameraDistance() * 1.5f + 60f, 120f, 440f);
+        if (Mathf.Abs(_sun.DirectionalShadowMaxDistance - range) > 2f)
+        {
+            _sun.DirectionalShadowMaxDistance = range;
+            if (_moon != null) _moon.DirectionalShadowMaxDistance = range;
         }
     }
 

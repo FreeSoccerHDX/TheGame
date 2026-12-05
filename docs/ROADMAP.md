@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 39 / 50 Stufen erledigt** (Version 0.16.0) · als Nächstes: **NPC-Fraktionen, Ereignisse, Intelligenzstufen 3–4 (Stufen 39, 42 ff.)**
+**Stand: 42 / 50 Stufen erledigt** (Version 0.17.0) · als Nächstes: **Modding (Stufen 44–46)**
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 
@@ -86,7 +86,7 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 |---|---|---|---|
 | 37 | Technologiegraph, sechs Forschungsbereiche, Meilensteine | ✅ | 0.12, 0.15 |
 | 38 | Charakterprogression und Skillbäume | ✅ | 0.16 |
-| 39 | Ausrüstung, Fähigkeiten, Intelligenzstufen 3–4 (0.16: Ausrüstung und Fähigkeiten; Intelligenzstufen offen) | 🔨 | 0.16 |
+| 39 | Ausrüstung, Fähigkeiten, Intelligenzstufen 3–4 (0.16: Ausrüstung und Fähigkeiten; 0.17: Intelligenzstufen 3–4) | ✅ | 0.17 |
 
 ## Phase 8 – Dungeons & lebende Welt
 
@@ -94,8 +94,8 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 |---|---|---|---|
 | 40 | Höhleninstanzen und Raumgenerator | ✅ | 0.16 |
 | 41 | Bosse, Beute, Runenbelohnungen, dauerhafte Orte | ✅ | 0.16 |
-| 42 | NPC-Fraktionen und Siedlungen (S3) | ⬜ | |
-| 43 | Ereignissystem und Ereignisketten | ⬜ | |
+| 42 | NPC-Fraktionen und Siedlungen (S3) | ✅ | 0.17 |
+| 43 | Ereignissystem und Ereignisketten | ✅ | 0.17 |
 
 ## Phase 9 – Modding
 

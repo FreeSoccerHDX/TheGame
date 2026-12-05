@@ -22,7 +22,7 @@
 .PARAMETER SkipHost  Only scenario 1.
 .PARAMETER Strict    The "needs rules" checks also decide the exit code.
 .PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
-                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills). Only these feature
+                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence). Only these feature
                      steps run (plus connection, sync and log checks), the clients leave early. Agents test their
                      own feature this way; the full run (no -Only) is for the release.
 
@@ -124,7 +124,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
-    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills') }
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -728,6 +728,42 @@ function Test-Caves([string]$name, [string]$label, [string]$observer, [string]$o
     } else { Add-Result 'caves' "$observerLabel sees ${label}'s cave" $false "no entrance line: $at" }
 }
 
+# NPC factions (0.17, Main.MpFactions / MpWatchFactions): $name is taken to the nearest peaceful settlement, the visit is
+# registered and one offer is traded from the team's stockpile; the observer sees the trade and the new relation live or
+# (joining later) with the snapshot, and a late joiner gets every settlement; the server saves factions.json.
+function Test-Factions([string]$name, [string]$label, [string]$observer, [string]$observerLabel, [switch]$JoinedLater, $World, [string]$authority) {
+    $at = Get-Line $name '^\[mp\] factions: at settlement'
+    Add-Result 'factions' "$label visits an NPC settlement (debug teleport through the authority, first contact)" ([bool]("$at" -match 'ok=True')) "$at"
+    $tr = Get-Line $name '^\[mp\] factions: trade'
+    Add-Result 'factions' "$label trades with the settlement from the stockpile; the relation rises" ([bool]("$tr" -match 'ok=True')) "$tr"
+    $hm = Get-Line $name '^\[mp\] factions: home'
+    Add-Result 'factions' "$label is back at the town centre (level 0)" ([bool]("$hm" -match 'ok=True')) "$hm"
+    if ("$tr" -match 'trade #(\d+) trades=(\d+) relation=(\S+)') {
+        $fid = $Matches[1]; $trades = $Matches[2]; $rel = [regex]::Escape($Matches[3])
+        if ($observer) {
+            if ($JoinedLater) {
+                $seen = Get-Line $observer "^\[mp\] faction= #$fid .* trades=$trades .*contacted=1 "
+                Add-Result 'factions' "$observerLabel gets ${label}'s trade and contact with the snapshot" ([bool]$seen) "$seen"
+            } else {
+                $seen = Get-Line $observer "^\[mp\] faction~ #$fid .* trades=$trades relation=$rel "
+                Add-Result 'factions' "$observerLabel sees ${label}'s trade and the new relation live" ([bool]$seen) "$seen"
+            }
+        }
+        if ($World) {
+            $file = Join-Path $World.FullName 'entities/factions.json'
+            $json = if (Test-Path $file) { Get-Content $file -Raw -Encoding UTF8 } else { '' }
+            Add-Result 'factions' 'server saves the factions (entities/factions.json)' ([bool]($json -match '"trades":\s*[1-9]')) "$file"
+        }
+    } else { Add-Result 'factions' "$observerLabel sees ${label}'s trade" $false "no trade line: $tr" }
+    if ($observer -and $authority) {
+        # Every settlement of the authority arrives at the observer (same places from the seed, states from the server).
+        $srv = @(Read-Log $authority | Where-Object { $_ -match "^\[faction\] #\d+ '" } | ForEach-Object { if ($_ -match "^\[faction\] (#\d+ '[^']*' \S+ at \(\S+ \S+\))") { $Matches[1] } })
+        $obs = @(Read-Log $observer | Where-Object { $_ -match '^\[mp\] faction= #' } | ForEach-Object { if ($_ -match "^\[mp\] faction= (#\d+ '[^']*' \S+ at \(\S+ \S+\))") { $Matches[1] } })
+        $same = $srv.Count -ge 3 -and (($srv -join '|') -eq (($obs | Select-Object -First $srv.Count) -join '|'))
+        Add-Result 'factions' "$observerLabel sees every settlement of the world ($($srv.Count))" $same "server: $($srv -join ', ') | ${observerLabel}: $($obs -join ', ')"
+    }
+}
+
 # Runes (0.16, Main.MpRunes): the client gets runes (debug grant), the server refuses a non-rune, three runes are socketed,
 # the totals the server sent equal the client's own window, one rune is taken out again. The authority (dedicated server or
 # host) logs the client's final slots; the dedicated server saves them in entities/heroes.json.
@@ -759,6 +795,64 @@ function Test-HeroSkills([string]$name, [string]$label, [string]$authority, [str
     if ($World) {
         $file = Join-Path $World.FullName 'entities/heroes.json'
         Add-Result 'heroskills' 'server saves experience, skills and equipment per player (entities/heroes.json)' ([bool]((Test-Path $file) -and ((Get-Content $file -Raw) -match 'gatherer\.lumber') -and ((Get-Content $file -Raw) -match 'item\.hide_cap'))) "$file"
+    }
+}
+
+# World events (0.17, Main.MpWorldEvents / MpEventsHost / MpWatchWorldEvents): $name fires "Wolfsspuren" (debug), sees the
+# question on her event card and answers it first; the follow-up (made due by debug) brings two wolves, the reward follows
+# once they are removed. The authority logs the decision; the observer sees question, decision and follow-up live (the
+# host also answers late and is refused) or (joining later) gets the chain with the snapshot; the server saves the state.
+function Test-WorldEvents([string]$name, [string]$label, [string]$observer, [string]$observerLabel, [string]$authority, [switch]$JoinedLater, [switch]$HostLate, $World) {
+    $q = Get-Line $name '^\[mp\] events: question'
+    Add-Result 'events' "$label sees the question on her event card" ([bool]("$q" -match 'ok=True')) "$q"
+    $an = Get-Line $name '^\[mp\] events: answered'
+    Add-Result 'events' "$label answers first: her answer counts" ([bool]("$an" -match 'ok=True')) "$an"
+    $fu = Get-Line $name '^\[mp\] events: follow-up'
+    Add-Result 'events' "$label sees the follow-up of her answer (wolves near the village)" ([bool]("$fu" -match 'ok=True')) "$fu"
+    $rw = Get-Line $name '^\[mp\] events: reward'
+    Add-Result 'events' "$label sees the reward once the wolves are gone (3 steps in the chain)" ([bool]("$rw" -match 'ok=True')) "$rw"
+    if ("$q" -match 'question #(\d+) chain #(\d+)' -and "$an" -match 'by #(\d+) self') {
+        $null = "$q" -match 'question #(\d+) chain #(\d+)'; $qid = $Matches[1]; $chain = $Matches[2]
+        $null = "$an" -match 'by #(\d+) self'; $by = $Matches[1]
+        $dec = Get-Line $authority "^\[events\] decided #$qid event\.wolf_tracks option 0 by #$by"
+        Add-Result 'events' "the authority takes ${label}'s answer" ([bool]$dec) "$dec"
+        if ($JoinedLater) {
+            $s1 = Get-Line $observer "^\[mp\] event= #$qid event\.wolf_tracks chain #$chain open=False chosen=0 by=#$by"
+            $s2 = Get-Line $observer "^\[mp\] event= #\d+ event\.wolf_attack_small chain #$chain "
+            $s3 = Get-Line $observer "^\[mp\] event= #\d+ event\.wolf_reward chain #$chain "
+            Add-Result 'events' "$observerLabel gets ${label}'s answered question and its follow-ups with the snapshot" ([bool]$s1 -and [bool]$s2 -and [bool]$s3) "$s1 | $s2 | $s3"
+        } else {
+            $o1 = Get-Line $observer "^\[mp\] event~ #$qid event\.wolf_tracks chain #$chain open=True "
+            $o2 = Get-Line $observer "^\[mp\] event~ #$qid event\.wolf_tracks chain #$chain open=False chosen=0 by=#$by"
+            $o3 = Get-Line $observer "^\[mp\] event~ #\d+ event\.wolf_attack_small chain #$chain "
+            Add-Result 'events' "$observerLabel sees the question, ${label}'s decision and the follow-up live" ([bool]$o1 -and [bool]$o2 -and [bool]$o3) "$o1 | $o2 | $o3"
+        }
+        if ($HostLate) {
+            $late = Get-Line $observer '^\[mp\] events-host: late answer refused'
+            $ign = Get-Line $authority "^\[events\] answer of #\d+ to #$qid event\.wolf_tracks ignored"
+            Add-Result 'events' "$observerLabel answers too late: refused, ${label}'s answer stays" ([bool]("$late" -match 'ok=True') -and [bool]$ign) "$late | $ign"
+        }
+    } else { Add-Result 'events' "the authority takes ${label}'s answer" $false "no question/answer line: $q | $an" }
+    if ($World) {
+        $file = Join-Path $World.FullName 'entities/worldevents.json'
+        Add-Result 'events' 'server saves the event state (entities/worldevents.json)' ([bool]((Test-Path $file) -and ((Get-Content $file -Raw) -match 'event\.wolf_reward'))) "$file"
+    }
+}
+
+# Worker intelligence (0.17, Main.MpIntelligence): the server refuses a rule at level 2; the client learns "Vorausschauende
+# Arbeiter" (team level 3, seen in her mirror) and her priority rule holds; a harmless rule stays and the hero goes back to
+# level 1 (team level 2). The authority logs the same rules state; the dedicated server saves the rules in village.json.
+function Test-Intelligence([string]$name, [string]$label, [string]$authority, [string]$authorityLabel, $World) {
+    $r = Get-Line $name '^\[mp\] intelligence: '
+    Add-Result 'intelligence' "$label reaches worker intelligence 3 (skill Fuehrung) and her rule holds (server checks the level)" ([bool]("$r" -match 'ok=True')) "$r"
+    if ("$r" -match ' seen (team=\d+ level=3 rules=\S+ active=0 alarm=False)') {
+        $state = [regex]::Escape($Matches[1])
+        $s = Get-Line $authority "^\[intel\] $state"
+        Add-Result 'intelligence' "$authorityLabel has the same level, rules and active rules as $label" ([bool]$s) "$s"
+    } else { Add-Result 'intelligence' "$authorityLabel has the same level, rules and active rules as $label" $false "no intelligence line: $r" }
+    if ($World) {
+        $file = Join-Path $World.FullName 'entities/village.json'
+        Add-Result 'intelligence' 'server saves the worker rules with the village (entities/village.json)' ([bool]((Test-Path $file) -and ((Get-Content $file -Raw) -match '"amount":\s*99999'))) "$file"
     }
 }
 
@@ -1009,8 +1103,11 @@ if ($ready) {
     Test-Upgrades 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-Industry 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-Caves 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater -World $world
+    Test-Factions 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater -World $world -authority 'server'
     Test-Runes 'anna' 'Anna' 'server' 'the dedicated server' -World $world
     Test-HeroSkills 'anna' 'Anna' 'server' 'the dedicated server' -World $world
+    Test-WorldEvents 'anna' 'Anna' 'carl' 'Carl (joining later)' 'server' -JoinedLater -World $world # 0.17
+    Test-Intelligence 'anna' 'Anna' 'server' 'the dedicated server' -World $world
     $ufile = if ($world) { Join-Path $world.FullName 'entities/units.json' } else { '' }
     Add-Result 'workers' 'server saves the units (entities/units.json)' ([bool]($ufile -and (Test-Path $ufile) -and ((Get-Content $ufile -Raw) -match '"worker"'))) "$ufile"
     $bfile = if ($world) { Join-Path $world.FullName 'entities/buildings.json' } else { '' }
@@ -1120,8 +1217,11 @@ if (-not $SkipHost) {
         Test-Upgrades 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Industry 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Caves 'dora' 'Dora' 'hanna' 'Hanna (host)'
+        Test-Factions 'dora' 'Dora' 'hanna' 'Hanna (host)' -authority 'hanna'
         Test-Runes 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-HeroSkills 'dora' 'Dora' 'hanna' 'Hanna (host)'
+        Test-WorldEvents 'dora' 'Dora' 'hanna' 'Hanna (host)' 'hanna' -HostLate # 0.17
+        Test-Intelligence 'dora' 'Dora' 'hanna' 'Hanna (host)'
         # The host keeps running after Dora left (her well worker still fills the water stock): one of the states
         # the host saw must be exactly the last one Dora saw.
         $hvAll = @(Read-Log 'hanna' | Where-Object { $_ -match '^\[mp\] village~ ' } | ForEach-Object { if ($_ -match 'village~ (.*)$') { $Matches[1] } })

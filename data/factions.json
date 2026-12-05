@@ -1,0 +1,89 @@
+// NPC factions and settlements (0.17, roadmap stage 42; read by FactionDatabase in src/Game/Factions.cs).
+// JSON with comments and trailing commas; property names in camelCase. Missing parts keep the built-in defaults.
+// Changing the placement numbers moves the settlements of existing worlds (only the factions' state is saved).
+//
+// count          settlements (= factions) per world, one archetype after the other (first: farmers, near the spawn)
+// minDistance    settlements lie between minDistance and maxDistance metres from the world spawn, the first one
+//                within firstWithin; at least minSpacing apart and caveClear away from cave entrances
+// radius         radius of a settlement (m): no trees or rocks, no player buildings inside
+// tickSeconds    world seconds between two steps of the abstract strategy level S3 (income, growth, strength,
+//                relations drift by "drift" towards the archetype's baseRelation, stock refill, goal)
+// visitReach     a hero within this distance of the hall visits the settlement and can trade
+// hostile/friendly  relation thresholds (-100..100); friendly factions give friendlyBonus more per trade
+// firstVisit     relation gained when a team first visits; strengthGrowth: strength regained per tick (× level + 1)
+// levels         Weiler, Dorf, Marktflecken: houses and NPC figures shown, resources to grow, strength cap
+// raid           hostile factions with minStrength raid with chance × aggression per tick, at most every cooldown
+//                seconds: min..max bandits (one per strengthPerRaider) appear distance metres from the town centre
+// archetypes     id, German name and description, settlement names, colour, baseRelation, aggression, income
+//                per tick, and offers: the team gives giveCount × give from its stockpile and gets getCount × get;
+//                relation gained per trade, stock per level (refilled one per tick), hostile = also while hostile
+//                (tribute), value = resources the faction gains
+{
+  "count": 3,
+  "minDistance": 300,
+  "maxDistance": 1500,
+  "firstWithin": 650,
+  "minSpacing": 380,
+  "caveClear": 120,
+  "radius": 24,
+  "tickSeconds": 60,
+  "visitReach": 30,
+  "hostile": -30,
+  "friendly": 30,
+  "drift": 0.5,
+  "firstVisit": 3,
+  "friendlyBonus": 0.25,
+  "strengthGrowth": 2,
+  "levels": [
+    { "name": "Weiler", "houses": 3, "villagers": 3, "guards": 1, "grow": 120, "strengthCap": 24 },
+    { "name": "Dorf", "houses": 5, "villagers": 5, "guards": 2, "grow": 300, "strengthCap": 40 },
+    { "name": "Marktflecken", "houses": 7, "villagers": 7, "guards": 3, "grow": 0, "strengthCap": 60 },
+  ],
+  "raid": { "chance": 0.25, "cooldown": 1800, "min": 2, "max": 4, "strengthPerRaider": 8, "minStrength": 18, "distance": 75 },
+  "archetypes": [
+    {
+      "id": "farmers",
+      "name": "Bauernbund",
+      "description": "Friedliche Bauern. Tauschen Brot und Äpfel gegen Holz und Stein.",
+      "settlements": [ "Grünau", "Eichhof", "Mühlbach" ],
+      "color": "#6fae4a",
+      "baseRelation": 10,
+      "aggression": 0,
+      "income": 8,
+      "offers": [
+        { "give": "item.wood", "giveCount": 10, "get": "item.bread", "getCount": 4, "relation": 3, "stock": 3 },
+        { "give": "item.stone", "giveCount": 10, "get": "item.apple", "getCount": 8, "relation": 2, "stock": 3 },
+        { "give": "item.planks", "giveCount": 6, "get": "item.gold_nugget", "getCount": 2, "relation": 2, "stock": 2 },
+      ],
+    },
+    {
+      "id": "traders",
+      "name": "Händlergilde",
+      "description": "Reisende Händler. Kaufen Waren für Gold und verkaufen Erz und Felle.",
+      "settlements": [ "Goldfurt", "Kaufring", "Salzweg" ],
+      "color": "#d9a531",
+      "baseRelation": 0,
+      "aggression": 0.1,
+      "income": 10,
+      "offers": [
+        { "give": "item.wood", "giveCount": 15, "get": "item.gold_nugget", "getCount": 2, "relation": 2, "stock": 3 },
+        { "give": "item.gold_nugget", "giveCount": 3, "get": "item.iron_ore", "getCount": 5, "relation": 2, "stock": 2 },
+        { "give": "item.gold_nugget", "giveCount": 2, "get": "item.hide", "getCount": 3, "relation": 2, "stock": 2 },
+      ],
+    },
+    {
+      "id": "raiders",
+      "name": "Grauwolf-Clan",
+      "description": "Ein kriegerischer Clan. Überfällt schwache Dörfer – Tribut stimmt ihn milder.",
+      "settlements": [ "Wolfsklamm", "Rabenfels", "Dornwall" ],
+      "color": "#b8453a",
+      "baseRelation": -45,
+      "aggression": 0.8,
+      "income": 6,
+      "offers": [
+        { "give": "item.gold_nugget", "giveCount": 4, "get": "item.hide", "getCount": 2, "relation": 12, "stock": 2, "hostile": true, "value": 14 },
+        { "give": "item.bread", "giveCount": 6, "get": "item.flint", "getCount": 4, "relation": 6, "stock": 2, "hostile": true, "value": 8 },
+      ],
+    },
+  ],
+}

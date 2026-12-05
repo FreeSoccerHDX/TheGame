@@ -119,7 +119,7 @@ public sealed partial class GameAuthority
     public double RestUntil(Unit unit) => unit != null && unit.Resting ? JobOf(unit).RestUntil : double.NaN;
 
     /// <summary>Job priority 0..3 of a category for a team (VillageTeamData.Jobs; missing = 0, off).</summary>
-    public int JobPriority(int team, JobCategory c) => JobRules.Priority(Village?.JobsOf(team), c);
+    public int JobPriority(int team, JobCategory c) => RulePriority(team, c) is var r && r >= 0 ? r : JobRules.Priority(Village?.JobsOf(team), c); // 0.17: a holding rule sets it (GameAuthority.Intelligence.cs)
 
     /// <summary>Sets the job priorities of a team if it has none yet (new worlds, old saves; Main.InitVillage).</summary>
     public void EnsureJobPriorities(int team, IReadOnlyDictionary<string, int> defaults)
@@ -146,7 +146,7 @@ public sealed partial class GameAuthority
                 JobOf(u).NextCheck = JobTime;
                 continue;
             }
-            if (!u.Auto || JobRules.CategoryOf(u, BuildingDefOf) is not { } cat || clean[JobRules.KeyOf(cat)] > 0) continue;
+            if (!u.Auto || JobRules.CategoryOf(u, BuildingDefOf) is not { } cat || JobPriority(team, cat) > 0) continue; // 0.17: with the rules' priorities
             if (u.Order == UnitOrder.Work && JobRules.WorkPriority(BuildingDefOf(u.Target)?.Id, 0, anyOn) > 0) continue; // 0.13: the well stays staffed
             if (u.CarryCount > 0) continue; // finishes the trip first
             SetIdle(u);
@@ -159,7 +159,7 @@ public sealed partial class GameAuthority
         if (c == null || JobRules.Parse(c.Category) is not { } cat) return;
         int team = TeamOf(netId);
         var now = new Dictionary<string, int>();
-        foreach (var key in JobRules.Keys) now[key] = JobPriority(team, JobRules.Parse(key).Value);
+        foreach (var key in JobRules.Keys) now[key] = JobRules.Priority(Village?.JobsOf(team), JobRules.Parse(key).Value); // 0.17: the player's own table, not a rule's
         now[JobRules.KeyOf(cat)] = Math.Clamp(c.Priority, 0, JobRules.MaxPriority);
         SetJobPriorities(team, now);
     }
@@ -592,6 +592,8 @@ public sealed partial class GameAuthority
         public int Team;
         public readonly int[] Priority = new int[JobRules.CategoryCount];
         public bool AnyPriority;
+        /// <summary>0.17: the team has squads (level 4 rules).</summary>
+        public bool Squads;
         public readonly int[] InCategory = new int[JobRules.CategoryCount];
         public readonly List<Building> DropOffs = new();
         /// <summary>Footprints of DropOffs (same order; 0.12 many units: no def lookup per distance).</summary>
@@ -617,7 +619,9 @@ public sealed partial class GameAuthority
             board.Priority[c] = JobPriority(team, (JobCategory)c);
             board.AnyPriority |= board.Priority[c] > 0;
         }
-        if (!board.AnyPriority) return board;
+        board.Squads = TeamHasSquads(team); // 0.17: squads work even with every priority off (GameAuthority.Intelligence.cs)
+        if (!board.AnyPriority && !board.Squads) return board;
+        double inputShare = InputShareOf(team); // 0.17: level 3 plans ahead
         foreach (var o in Units.All)
         {
             if (o.Team != team || o.Order == UnitOrder.Idle) continue;
@@ -666,7 +670,7 @@ public sealed partial class GameAuthority
                 {
                     if (input == null || input.Amount <= 0 || string.IsNullOrEmpty(input.Item)) continue;
                     int have = StoredCount(b, input.Item);
-                    if (have >= input.Amount * JobRules.UrgentShare) continue;
+                    if (have >= input.Amount * inputShare) continue;
                     int need = input.Amount - have;
                     board.Jobs.Add(new OpenJob
                     {
@@ -791,9 +795,11 @@ public sealed partial class GameAuthority
         double bestScore = 0;
         long bestSource = 0;
         bool loaded = u.CarryCount > 0 && u.Carry != null;
+        int squad = SquadCategoryOf(u); // 0.17: a squad member prefers its category (GameAuthority.Intelligence.cs)
         foreach (var job in board.Jobs)
         {
             int pr = Math.Max(board.Priority[(int)job.Cat], job.MinPriority);
+            if (squad == (int)job.Cat) pr = Math.Max(pr, JobRules.VeryHigh);
             // Hands must be free for carry jobs; 0.15: except bringing the load itself to a building that needs it.
             bool bringLoad = loaded && job.Order == UnitOrder.Carry && job.Source == 0 && job.Item == u.Carry;
             if (job.Order == UnitOrder.Carry && loaded && !bringLoad) continue;
@@ -834,7 +840,7 @@ public sealed partial class GameAuthority
             }
             else d = Dist(u.X, u.Z, job.X, job.Z);
             if (d > JobRules.MaxJobDistance) continue; // far-away idle workers do not walk across the map for a job
-            double score = JobRules.Score(pr, job.Urgency, d, board.InCategory[(int)job.Cat]);
+            double score = JobRules.Score(pr, job.Urgency, d, board.InCategory[(int)job.Cat]) * SquadFactor(squad, job.Cat);
             if (job.Taken >= job.Slots) score *= 0.5; // 0.15: an extra builder
             if (bringLoad) source = -1; // marker: no fetching, the load goes straight to the building
             if (score > bestScore)
@@ -851,12 +857,13 @@ public sealed partial class GameAuthority
             foreach (var (kind, cat) in new[] { (ResourceKind.Tree, JobCategory.Wood), (ResourceKind.Rock, JobCategory.Stone) })
             {
                 int pr = board.Priority[(int)cat];
+                if (squad == (int)cat) pr = Math.Max(pr, JobRules.VeryHigh); // 0.17
                 if (pr <= 0) continue;
                 var drop = NearestDropOff(board, u.X, u.Z, out _);
                 var node = GatherNode(board, drop, kind, u);
                 if (node == null || GatherFull(u, node.Value.F.Def, fresh: false)) continue;
                 if (!GatherWanted(board, u, kind, node.Value.F.Def)) continue; // 0.15: demand-driven
-                double score = JobRules.Score(pr, 0, Dist(u.X, u.Z, node.Value.F.X, node.Value.F.Z), board.InCategory[(int)cat]);
+                double score = JobRules.Score(pr, 0, Dist(u.X, u.Z, node.Value.F.X, node.Value.F.Z), board.InCategory[(int)cat]) * SquadFactor(squad, cat);
                 if (score > bestScore)
                 {
                     bestScore = score;

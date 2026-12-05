@@ -1,0 +1,150 @@
+using Godot;
+using ModularSandbox.Game;
+
+namespace ModularSandbox.World;
+
+/// <summary>
+/// Ground contact shadows (0.16 grounding, purely optical): every placed building and construction
+/// site standing on the ground gets a soft dark, slightly earthy patch on the terrain around its
+/// footprint, so it does not seem to hover even when the light is flat (night, overcast). The patch is
+/// a small mesh on the terrain grid points (same triangulation as the terrain, so it never cuts into
+/// slopes) with one shared unshaded material; the falloff is computed in the shader from the distance
+/// to the footprint (no texture). The build preview gets none. The mesh depends only on the footprint
+/// and is rebuilt only when that changes.
+/// </summary>
+public partial class BuildingView
+{
+    const string GroundShadowName = "GroundShadow";
+    /// <summary>Strength (alpha) of the patch next to the walls.</summary>
+    public const float GroundShadowAlpha = 0.8f;
+
+    static ShaderMaterial _groundShadowMaterial;
+
+    /// <summary>The shared material (all buildings).</summary>
+    static ShaderMaterial GroundShadowMaterial => _groundShadowMaterial ??= CreateGroundShadowMaterial();
+
+    /// <summary>Tests: strength of all contact shadows at once (0 = off, for before/after shots).</summary>
+    public static float GroundShadowStrength
+    {
+        get => (float)GroundShadowMaterial.GetShaderParameter("strength");
+        set => GroundShadowMaterial.SetShaderParameter("strength", value);
+    }
+
+    /// <summary>Tests: the building shows a contact shadow.</summary>
+    public bool HasGroundShadow(long id) => _nodes.TryGetValue(id, out var e) && e.Node.GetNodeOrNull<Node3D>(GroundShadowName) != null;
+
+    /// <summary>Tests: the build preview shows a contact shadow (it should not).</summary>
+    public bool GhostHasGroundShadow => _ghost != null && _ghost.GetNodeOrNull<Node3D>(GroundShadowName) != null;
+
+    static ShaderMaterial CreateGroundShadowMaterial()
+    {
+        var shader = new Shader
+        {
+            Code = """
+                shader_type spatial;
+                render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, skip_vertex_transform;
+                uniform vec3 tint : source_color = vec3(0.07, 0.055, 0.035);
+                uniform float strength = 0.5;
+                void vertex() {
+                    // Pull the patch a little towards the camera along the view ray: same screen position,
+                    // but it wins the depth test against the terrain at any zoom (no flicker).
+                    VERTEX = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz * 0.998;
+                }
+                void fragment() {
+                    // UV: metres outside the footprint along x and z (negative inside); UV2.x: fade width.
+                    vec2 q = UV;
+                    float d = length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0);
+                    float a = 1.0 - smoothstep(-0.3, UV2.x, d);
+                    ALBEDO = tint;
+                    ALPHA = strength * a;
+                }
+                """,
+        };
+        var mat = new ShaderMaterial { Shader = shader, RenderPriority = -1 };
+        mat.SetShaderParameter("strength", GroundShadowAlpha);
+        return mat;
+    }
+
+    /// <summary>True if a building gets a contact shadow: ground level, not a platform, and tall enough (no fields or paths).</summary>
+    static bool WantsGroundShadow(Building b, BuildingDef def) =>
+        def != null && b.Level == 0 && !LevelRules.IsPlatform(def) && def.Height >= 0.6f;
+
+    void UpdateGroundShadow(Node3D node, Building b, BuildingDef def)
+    {
+        var old = node.GetNodeOrNull<MeshInstance3D>(GroundShadowName);
+        if (node == _ghost || !WantsGroundShadow(b, def))
+        {
+            if (old != null)
+            {
+                node.RemoveChild(old);
+                old.QueueFree();
+            }
+            return;
+        }
+        var f = b.GetFootprint(def);
+        var key = new Vector4I(f.X0, f.Z0, f.W, f.D);
+        if (old == null || (Vector4I)old.GetMeta("key") != key)
+        {
+            if (old != null)
+            {
+                node.RemoveChild(old);
+                old.QueueFree();
+            }
+            old = new MeshInstance3D
+            {
+                Name = GroundShadowName,
+                Mesh = BuildGroundShadowMesh(f),
+                MaterialOverride = GroundShadowMaterial,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+            };
+            old.SetMeta("key", key);
+            node.AddChild(old);
+            if (IsFaded(b.Id)) old.Transparency = FadeTransparency;
+        }
+        // The mesh holds world heights relative to the footprint centre: cancel the node's rotation, stretch and floor height.
+        var inv = node.Basis.Inverse();
+        old.Transform = new Transform3D(inv, inv * new Vector3(0f, -node.Position.Y, 0f));
+    }
+
+    /// <summary>Patch on the terrain grid points of the footprint plus 2 m; the shadow fades out over 1.7 m (2.4 m for big buildings).</summary>
+    ArrayMesh BuildGroundShadowMesh(Footprint f)
+    {
+        const int m = 2;
+        float fade = Mathf.Max(f.W, f.D) >= 4 ? 2.4f : 1.7f;
+        int x0 = f.X0 - m, z0 = f.Z0 - m, nx = f.W + 2 * m, nz = f.D + 2 * m;
+        double cx = f.CenterX, cz = f.CenterZ;
+        float hw = f.W * 0.5f, hd = f.D * 0.5f;
+        var verts = new Vector3[(nx + 1) * (nz + 1)];
+        var uvs = new Vector2[verts.Length];
+        var uv2 = new Vector2[verts.Length];
+        for (int j = 0; j <= nz; j++)
+            for (int i = 0; i <= nx; i++)
+            {
+                int x = x0 + i, z = z0 + j, k = j * (nx + 1) + i;
+                float dx = (float)(x - cx), dz = (float)(z - cz);
+                verts[k] = new Vector3(dx, Ground(x, z) + 0.03f, dz);
+                uvs[k] = new Vector2(Mathf.Abs(dx) - hw, Mathf.Abs(dz) - hd);
+                uv2[k] = new Vector2(fade, 0f);
+            }
+        // Same diagonal as the terrain (TileBuilder.SurfaceHeight): (x,z),(x+1,z),(x,z+1) and (x+1,z),(x+1,z+1),(x,z+1).
+        var idx = new int[nx * nz * 6];
+        int n = 0;
+        for (int j = 0; j < nz; j++)
+            for (int i = 0; i < nx; i++)
+            {
+                int a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
+                idx[n++] = a; idx[n++] = b; idx[n++] = c;
+                idx[n++] = b; idx[n++] = d; idx[n++] = c;
+            }
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = verts;
+        arrays[(int)Mesh.ArrayType.TexUV] = uvs;
+        arrays[(int)Mesh.ArrayType.TexUV2] = uv2;
+        arrays[(int)Mesh.ArrayType.Index] = idx;
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return mesh;
+    }
+}

@@ -37,12 +37,16 @@ public sealed class WorldSession
     public TerrainEditStore Terrain { get; set; } = new();
     /// <summary>Cave states (0.16): the authority's store on a host (entities/caves.json), the mirror's on a client.</summary>
     public CaveStore Caves { get; set; } = new();
+    /// <summary>NPC factions (0.17): the authority's store on a host (entities/factions.json), the mirror's on a client.</summary>
+    public FactionStore Factions { get; set; } = new();
     /// <summary>0.16: rune slots of the local hero (the mirror's on a client; on a host kept in step by Main.BindRunes).</summary>
     public HeroRunes Runes { get; set; } = new();
     /// <summary>0.16: experience, skills, equipment and cooldowns of the local hero (the mirror's on a client; on a host kept in step by Main.BindHeroSkills).</summary>
     public HeroProgress Progress { get; set; } = new();
     /// <summary>0.16: saved hero state of every player (authority side, entities/heroes.json; null on a client).</summary>
     public HeroStore Heroes { get; set; }
+    /// <summary>0.17: event log, questions and buffs (the authority's store on a host, entities/worldevents.json; the mirror's on a client).</summary>
+    public WorldEventStore WorldEvents { get; set; } = new();
     /// <summary>Hunger and thirst are on in this world (0.11 world setting; old worlds: on).</summary>
     public bool NeedsEnabled { get; set; } = true;
 

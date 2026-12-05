@@ -86,8 +86,18 @@ public sealed class ObstacleField
         return best;
     }
 
+    /// <summary>0.17: further blocking rectangles on level 0 (NPC settlement buildings, Main.BindFactions); bump <see cref="ExtraVersion"/> when they change.</summary>
+    public static Func<IEnumerable<Footprint>> ExtraBoxes { get; set; }
+    public static int ExtraVersion;
+    int _extraSeen = -1;
+
     List<(Footprint F, float Top)> Boxes()
     {
+        if (_extraSeen != ExtraVersion)
+        {
+            _extraSeen = ExtraVersion;
+            _boxesDirty = true;
+        }
         if (!_boxesDirty) return _boxes;
         _boxesDirty = false;
         _boxes.Clear();
@@ -99,6 +109,8 @@ public sealed class ObstacleField
                 if (DefenseRules.IsGate(def)) continue; // 0.14: gates open for heroes
                 _boxes.Add((b.GetFootprint(def), WalkRules.TopOf(def)));
             }
+        if (_level == 0 && ExtraBoxes?.Invoke() is { } extra)
+            foreach (var f in extra) _boxes.Add((f, 6f)); // 0.17: settlement buildings
         return _boxes;
     }
 

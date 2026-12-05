@@ -79,6 +79,7 @@ public partial class BuildingView
             StretchPosts(node, FrontGround(f, b.Rotation) - Foundations.Sink - floor, scaleY);
         }
         UpdateFoundation(node, b, def, floor);
+        UpdateGroundShadow(node, b, def); // 0.16 grounding: soft contact shadow (BuildingViewGround.cs)
     }
 
     /// <summary>Lowest ground on the grid points of the front edge of stairs.</summary>

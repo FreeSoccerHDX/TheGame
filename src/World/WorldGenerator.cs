@@ -58,10 +58,22 @@ public sealed class WorldGenerator
         _ramp = new Perlin2D(rng.Next());
         // 0.16: cave instances in the ocean corners and their entrances (src/Game/CaveWorld.cs).
         Caves = new ModularSandbox.Game.CaveWorld(seed, MinX, MaxX, MinZ, MaxZ, _halfMin, _edgeWidth, BaseHeight);
+        Factions = NewFactions(); // 0.17: NPC settlements (src/Game/FactionWorld.cs; the search runs on first use)
     }
 
     /// <summary>0.16: the caves of this world (instances and entrances, deterministic from the seed).</summary>
     public ModularSandbox.Game.CaveWorld Caves { get; }
+
+    /// <summary>0.17: the NPC settlements of this world (deterministic from the seed; searched on first use).</summary>
+    public ModularSandbox.Game.FactionWorld Factions { get; }
+
+    ModularSandbox.Game.FactionWorld NewFactions() => new(Seed,
+        Math.Max(MinX, -(_halfMin - _edgeWidth)), Math.Min(MaxX, _halfMin - _edgeWidth), Math.Max(MinZ, -(_halfMin - _edgeWidth)), Math.Min(MaxZ, _halfMin - _edgeWidth),
+        BaseHeight, () => ModularSandbox.Game.FactionWorld.SpawnOf(Seed, _halfMin, _edgeWidth, BaseHeight),
+        () => System.Linq.Enumerable.Select(Caves.Open, c => (c.EntranceX, c.EntranceZ)));
+
+    /// <summary>0.17: true inside an NPC settlement (no trees or rocks there).</summary>
+    public bool InSettlement(double x, double z) => Factions.SiteAt(x, z, 3) != null;
 
     /// <summary>0.16: true inside a cave instance region (no trees, rocks or grass there).</summary>
     public bool InCave(double x, double z) => Caves?.InCave(x, z) == true;

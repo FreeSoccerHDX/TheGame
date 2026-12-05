@@ -1221,6 +1221,8 @@ public partial class Main : Node
             MpWatchMill(); // 0.15: millers inside, finished batches (TourBuildingUi.cs)
             MpWatchIndustry(); // 0.16: steam engines and powered industry (TourIndustry.cs)
             MpWatchCaves(); // 0.16: cave states (TourCaves.cs)
+            MpWatchFactions(); // 0.17: NPC factions (TourFactions.cs)
+            MpWatchWorldEvents(); // 0.17: event log (TourWorldEvents.cs)
             ulong joined = Time.GetTicksMsec();
             double Left() => limit - (Time.GetTicksMsec() - joined) / 1000.0;
             _ = SampleLoop(dir);
@@ -1275,9 +1277,13 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("upgrades")) await MpUpgrades(); // 0.15 (TourUpgrades.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("industry")) await MpIndustry(); // 0.16 power poles, steam engine (TourIndustry.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("runes")) await MpRunes(); // 0.16 runes (TourRunes.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("intelligence")) await MpIntelligence(); // 0.17 worker intelligence (TourIntelligence.cs); before heroskills, whose progress must stay for the save check
                 if ((role is "a" or "walk") && InGame && MpRuns("heroskills")) await MpHeroSkills(); // 0.16 hero progression (TourHeroSkills.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("joblogic")) await MpJobLogic(); // 0.15 job logic (TourJobLogic.cs); last: fills the wood store
+                if ((role is "a" or "walk") && InGame && MpRuns("events")) await MpWorldEvents(); // 0.17 events and chains (TourWorldEvents.cs)
+                if (role == "host" && InGame && MpRuns("events")) await MpEventsHost(Left() - 20); // 0.17: the host answers too late
                 if ((role is "a" or "walk") && InGame && MpRuns("caves")) await MpCaves(); // 0.16 caves and bosses (TourCaves.cs); after the village steps: the hero ends at a cave entrance
+                if ((role is "a" or "walk") && InGame && MpRuns("factions")) await MpFactions(); // 0.17 NPC factions: visit and trade (TourFactions.cs)
             }
             // Leave once the steps are done (Anna stays long enough for Ben's rejoin checks, the host until
             // its guest has left); --mp-time is the upper limit. 0.13: also in the full run (the steps take long).
@@ -1515,6 +1521,10 @@ public partial class Main : Node
         ("caves", TourCaves), // 0.16 caves and bosses (TourCaves.cs)
         ("runes", TourRunes), // 0.16 attributes, modifier pipeline, runes, character window (TourRunes.cs)
         ("heroskills", TourHeroSkills), // 0.16 experience, skill trees, equipment, abilities (TourHeroSkills.cs)
+        ("grounding", TourGrounding), // 0.16 contact shadows, moon shadows, SSAO under buildings (TourGrounding.cs)
+        ("factions", TourFactions), // 0.17 NPC factions and settlements: visit, trade, S3 tick, raid (TourFactions.cs)
+        ("events", TourWorldEvents), // 0.17 events and chains (TourWorldEvents.cs)
+        ("intelligence", TourIntelligence), // 0.17 worker intelligence levels 3-4: rules, squads, rule alarm (TourIntelligence.cs)
     };
 
     HashSet<string> _tourOnly;

@@ -1,0 +1,259 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using ModularSandbox.Game;
+
+namespace ModularSandbox.World;
+
+/// <summary>
+/// 0.17 NPC settlements in the world (roadmap stage 42): every settlement within <see cref="ShowRange"/> of the hero is
+/// built from the village models (hall, houses for the faction's level, the traders' storehouse), a banner in the
+/// faction's colour and a name sign with level and relation; NPC villagers (gnomes in the faction's colour) walk
+/// between the houses and guards stand at the edge. All of it is local decoration from the deterministic layout and the
+/// mirrored faction state (FactionStore); nothing of it is simulated by the authority (concept 12.2: units only near
+/// players, values in the distance).
+/// </summary>
+public partial class FactionView : Node3D
+{
+    /// <summary>Settlements closer than this to the hero are shown; farther than <see cref="HideRange"/> removed.</summary>
+    public const double ShowRange = 320, HideRange = 380;
+
+    WorldView _view;
+    WorldSession _session;
+    FactionWorld _sites;
+
+    sealed class Figure
+    {
+        public WorkerModel Model;
+        public double X, Z, GoalX, GoalZ;
+        public float Facing, Wait;
+        public bool Guard;
+        public Random Rng;
+    }
+
+    sealed class Shown
+    {
+        public Node3D Root;
+        public Label3D Label;
+        public int Level = -1;
+        public readonly List<Figure> Figures = new();
+    }
+
+    readonly Dictionary<int, Shown> _shown = new();
+
+    /// <summary>Settlements built right now (tests).</summary>
+    public int ShownCount => _shown.Count;
+    /// <summary>NPC figures walking or standing right now (tests).</summary>
+    public int FiguresShown => _shown.Values.Sum(s => s.Figures.Count);
+    /// <summary>Building models of a shown settlement (tests; -1 = not shown).</summary>
+    public int BuildingsShown(int id) => _shown.TryGetValue(id, out var s) ? s.Root.GetChildren().Count(c => c.Name.ToString().StartsWith("B_")) : -1;
+    /// <summary>Name sign text of a shown settlement (tests).</summary>
+    public string LabelOf(int id) => _shown.TryGetValue(id, out var s) ? s.Label.Text : "";
+
+    public static FactionView For(WorldView view, WorldSession session) =>
+        new() { Name = "Factions", _view = view, _session = session, _sites = view.Generator?.Factions };
+
+    public override void _Ready()
+    {
+        if (_session?.Factions != null) _session.Factions.Changed += OnState;
+    }
+
+    public override void _ExitTree()
+    {
+        if (_session?.Factions != null) _session.Factions.Changed -= OnState;
+    }
+
+    Vector3 Local(double x, double z, float y) => new((float)(x - _view.OriginX), y, (float)(z - _view.OriginZ));
+
+    float Ground(double x, double z) => Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, x, z), 0f);
+
+    /// <summary>German sign text: "Grünau – Bauernbund · Weiler\nneutral (12)".</summary>
+    public static string SignText(SettlementSite site, FactionState s, int team)
+    {
+        var a = FactionDatabase.Archetype(site.Archetype);
+        double rel = FactionRules.Relation(s, team);
+        return $"{site.Name} – {a?.Name} · {FactionRules.LevelName(s?.Level ?? 0)}\n{FactionRules.StanceText(FactionRules.StanceOf(rel))} ({rel:0})";
+    }
+
+    public static Color StanceColor(FactionStance st) => st switch
+    {
+        FactionStance.Hostile => new Color(1f, 0.45f, 0.38f),
+        FactionStance.Friendly => new Color(0.6f, 0.95f, 0.55f),
+        _ => new Color(1f, 0.93f, 0.75f),
+    };
+
+    public static Color ColorOf(string archetype)
+    {
+        string hex = FactionDatabase.Archetype(archetype)?.Color;
+        return !string.IsNullOrEmpty(hex) && Color.HtmlIsValid(hex) ? Color.FromHtml(hex) : new Color(0.75f, 0.6f, 0.35f);
+    }
+
+    void OnState(FactionState s)
+    {
+        if (s == null || !_shown.TryGetValue(s.Id, out var shown)) return;
+        var site = _sites?.Get(s.Id);
+        if (site == null) return;
+        if (s.Abandoned || s.Level != shown.Level)
+        {
+            Remove(s.Id); // rebuilt next frame with the new level
+            return;
+        }
+        UpdateLabel(shown, site, s);
+    }
+
+    void UpdateLabel(Shown shown, SettlementSite site, FactionState s)
+    {
+        int team = VillageRules.DefaultTeam;
+        shown.Label.Text = SignText(site, s, team);
+        shown.Label.Modulate = StanceColor(FactionRules.Stance(s, team));
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_sites == null || _view == null) return;
+        var p = _view.Player;
+        double fx = p?.WorldX ?? _view.FocusWorldX, fz = p?.WorldZ ?? _view.FocusWorldZ;
+        foreach (var site in _sites.Sites)
+        {
+            double d = Math.Sqrt((site.X - fx) * (site.X - fx) + (site.Z - fz) * (site.Z - fz));
+            var state = _session?.Factions?.Get(site.Id);
+            bool want = state != null && !state.Abandoned && d < (_shown.ContainsKey(site.Id) ? HideRange : ShowRange);
+            if (want && !_shown.ContainsKey(site.Id)) Build(site, state);
+            else if (!want && _shown.ContainsKey(site.Id)) Remove(site.Id);
+        }
+        float dt = (float)delta;
+        foreach (var (id, shown) in _shown)
+        {
+            var site = _sites.Get(id);
+            shown.Root.Position = Local(site.X, site.Z, 0f);
+            foreach (var f in shown.Figures) StepFigure(site, f, dt);
+        }
+    }
+
+    void Remove(int id)
+    {
+        if (!_shown.Remove(id, out var s)) return;
+        s.Root.QueueFree();
+    }
+
+    void Build(SettlementSite site, FactionState state)
+    {
+        var lvl = FactionRules.LevelOf(state);
+        var root = new Node3D { Name = $"Settlement{site.Id}" };
+        AddChild(root);
+        var shown = new Shown { Root = root, Level = state.Level };
+        _shown[site.Id] = shown;
+        int n = 0;
+        foreach (var b in site.Standing(lvl.Houses))
+        {
+            var def = BuildingDatabase.Get(b.Def);
+            var model = BuildingModels.Create(def);
+            if (model == null) continue;
+            var f = b.Footprint;
+            float y = new[] { Ground(f.CenterX, f.CenterZ), Ground(f.X0, f.Z0), Ground(f.X1, f.Z0), Ground(f.X0, f.Z1), Ground(f.X1, f.Z1) }.Min();
+            var holder = new Node3D { Name = $"B_{b.Kind}{n++}", Position = new Vector3((float)(b.X - site.X), y, (float)(b.Z - site.Z)), Rotation = new Vector3(0f, -b.Rotation * Mathf.Pi * 0.5f, 0f) };
+            holder.AddChild(model);
+            root.AddChild(holder);
+        }
+        var hall = site.Hall;
+        float hy = hall != null ? Ground(hall.X, hall.Z) : Ground(site.X, site.Z);
+        var col = ColorOf(site.Archetype);
+        // Banner pole in the faction's colour next to the hall.
+        var bx = (float)((hall?.Footprint.X1 ?? site.X) - site.X + 1.2);
+        var bz = (float)((hall?.Footprint.Z1 ?? site.Z) - site.Z + 1.2);
+        float by = Ground(site.X + bx, site.Z + bz);
+        root.AddChild(Mesh(new CylinderMesh { TopRadius = 0.06f, BottomRadius = 0.08f, Height = 5f, RadialSegments = 6, Rings = 1 }, Mat(new Color(0.35f, 0.24f, 0.14f)), new Vector3(bx, by + 2.5f, bz)));
+        root.AddChild(Mesh(new BoxMesh { Size = new Vector3(1.4f, 0.9f, 0.04f) }, Mat(col), new Vector3(bx + 0.75f, by + 4.4f, bz)));
+        var label = new Label3D
+        {
+            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 52, PixelSize = 0.012f, OutlineSize = 12,
+            Position = new Vector3(0f, hy + 8.5f, 0f), HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        root.AddChild(label);
+        shown.Label = label;
+        UpdateLabel(shown, site, state);
+        // NPC figures: villagers between the houses, guards at the edge (looking outwards).
+        var rng = new Random(site.Id * 977 + state.Level * 31 + 5);
+        for (int i = 0; i < lvl.Villagers + lvl.Guards; i++)
+        {
+            bool guard = i >= lvl.Villagers;
+            var model = new WorkerModel { Name = guard ? $"Guard{i}" : $"Villager{i}" };
+            root.AddChild(model);
+            model.SetTeamColor(col);
+            if (guard)
+            {
+                model.SetTool("axe");
+                model.Scale = Vector3.One * 1.12f;
+            }
+            else if (i % 3 == 1) model.SetLoad("item.wheat");
+            double x, z;
+            float facing;
+            if (guard)
+            {
+                double a = (i - lvl.Villagers) * Math.Tau / Math.Max(1, lvl.Guards) + site.Id;
+                x = site.X + Math.Cos(a) * (site.Radius - 3);
+                z = site.Z + Math.Sin(a) * (site.Radius - 3);
+                facing = (float)Math.Atan2(-Math.Cos(a), -Math.Sin(a));
+            }
+            else
+            {
+                (x, z) = Wander(site, rng);
+                facing = (float)(rng.NextDouble() * Math.Tau);
+            }
+            var fig = new Figure { Model = model, X = x, Z = z, GoalX = x, GoalZ = z, Facing = facing, Guard = guard, Rng = rng, Wait = (float)rng.NextDouble() * 3f };
+            shown.Figures.Add(fig);
+            PlaceFigure(site, fig);
+        }
+    }
+
+    static (double X, double Z) Wander(SettlementSite site, Random rng)
+    {
+        double a = rng.NextDouble() * Math.Tau, r = 5 + rng.NextDouble() * (site.Radius - 9);
+        return (site.X + Math.Cos(a) * r, site.Z + Math.Sin(a) * r);
+    }
+
+    void StepFigure(SettlementSite site, Figure f, float dt)
+    {
+        float speed = 0f;
+        if (!f.Guard)
+        {
+            if (f.Wait > 0) f.Wait -= dt;
+            else
+            {
+                double dx = f.GoalX - f.X, dz = f.GoalZ - f.Z, d = Math.Sqrt(dx * dx + dz * dz);
+                if (d < 0.3)
+                {
+                    (f.GoalX, f.GoalZ) = Wander(site, f.Rng);
+                    f.Wait = 1.5f + (float)f.Rng.NextDouble() * 4f;
+                }
+                else
+                {
+                    speed = 1.1f;
+                    double step = Math.Min(d, speed * dt);
+                    f.X += dx / d * step;
+                    f.Z += dz / d * step;
+                    f.Facing = Mathf.LerpAngle(f.Facing, (float)Math.Atan2(-dx, -dz), 1f - Mathf.Exp(-dt * 8f));
+                }
+            }
+        }
+        f.Model.Animate(dt, speed, false);
+        PlaceFigure(site, f);
+    }
+
+    void PlaceFigure(SettlementSite site, Figure f)
+    {
+        f.Model.Position = new Vector3((float)(f.X - site.X), Ground(f.X, f.Z), (float)(f.Z - site.Z));
+        f.Model.Rotation = new Vector3(0f, f.Facing, 0f);
+    }
+
+    static readonly Dictionary<Color, StandardMaterial3D> Mats = new();
+
+    static StandardMaterial3D Mat(Color c)
+    {
+        if (!Mats.TryGetValue(c, out var m)) Mats[c] = m = new StandardMaterial3D { AlbedoColor = c, Roughness = 0.9f };
+        return m;
+    }
+
+    static MeshInstance3D Mesh(Mesh mesh, Material mat, Vector3 pos) => new() { Mesh = mesh, MaterialOverride = mat, Position = pos };
+}

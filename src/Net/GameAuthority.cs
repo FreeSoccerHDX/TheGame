@@ -140,9 +140,11 @@ public sealed partial class GameAuthority
         if (command == null || !_players.TryGetValue(netId, out var p)) return;
         if (HeroIsDown(netId) && command is TakePileCommand or StrikeNodeCommand or HeroBuildCommand or HitEnemyCommand
                 or PlaceBuildingCommand or PlaceWallCommand) return; // 0.14: a defeated hero lies still (GameAuthority.HeroDown.cs)
+        if (HandleFactions(netId, p, command)) return; // 0.17 NPC factions; no building inside settlements (GameAuthority.Factions.cs)
         if (HandleForestry(netId, p, command)) return; // 0.13 planting, work areas (GameAuthority.Forestry.cs)
         if (HandleHerds(netId, p, command)) return; // 0.14 animal husbandry (GameAuthority.Herds.cs)
         if (HandleTerrain(netId, p, command)) return; // 0.14 ramps (GameAuthority.Terrain.cs)
+        if (HandleIntelligence(netId, p, command)) return; // 0.17 worker intelligence rules (GameAuthority.Intelligence.cs); before Combat (all-clear)
         if (HandleCombat(netId, p, command)) return; // 0.14 combat (GameAuthority.Combat.cs)
         if (HandleDefense(netId, p, command)) return; // 0.14 defence (GameAuthority.Defense.cs)
         if (HandleWorkerFood(netId, p, command)) return; // 0.15 worker food slot (GameAuthority.WorkerFood.cs)
@@ -150,6 +152,7 @@ public sealed partial class GameAuthority
         if (HandleCaves(netId, p, command)) return; // 0.16 caves (GameAuthority.Caves.cs)
         if (HandleRunes(netId, p, command)) return; // 0.16 runes (GameAuthority.Runes.cs)
         if (HandleHeroSkills(netId, p, command)) return; // 0.16 skills, equipment, abilities (GameAuthority.HeroSkills.cs)
+        if (HandleWorldEvents(netId, p, command)) return; // 0.17 events and chains (GameAuthority.WorldEvents.cs)
         switch (command)
         {
             case DebugFoodCommand c: // 0.12 tests (GameAuthority.Food.cs)
@@ -218,6 +221,9 @@ public sealed partial class GameAuthority
         TickUpgrades(dt); prof.Lap("upgrades"); // 0.15: sawmill blade state (GameAuthority.Upgrades.cs)
         TickCaves(dt); prof.Lap("caves"); // 0.16: cave instances wake and sleep, boss slams (GameAuthority.Caves.cs)
         TickHeroSkills(dt); prof.Lap("hero_skills"); // 0.16: hero progress, work auras (GameAuthority.HeroSkills.cs)
+        TickFactions(dt); prof.Lap("factions"); // 0.17: NPC factions, S3 strategy tick, raids (GameAuthority.Factions.cs)
+        TickWorldEvents(dt); prof.Lap("world_events"); // 0.17: events, chains, questions, buffs (GameAuthority.WorldEvents.cs)
+        TickIntelligence(dt); prof.Lap("intelligence"); // 0.17: worker intelligence level and rules (GameAuthority.Intelligence.cs)
         prof.End();
     }
 
@@ -238,6 +244,8 @@ public sealed partial class GameAuthority
         snapshot.Caves = CaveStates?.ToData(); // 0.16: caves
         AddHeroes(snapshot); // 0.16: rune slots (GameAuthority.Runes.cs)
         AddHeroProgress(snapshot); // 0.16: experience, skills, equipment (GameAuthority.HeroSkills.cs)
+        snapshot.Factions = FactionStates?.ToData(); // 0.17: NPC factions (GameAuthority.Factions.cs)
+        AddWorldEvents(snapshot); // 0.17: event log and buffs (GameAuthority.WorldEvents.cs)
         return snapshot;
     }
 

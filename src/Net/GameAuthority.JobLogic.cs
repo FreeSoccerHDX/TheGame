@@ -130,7 +130,7 @@ public sealed partial class GameAuthority
             UnitStats.BoardMs += (System.Diagnostics.Stopwatch.GetTimestamp() - b0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             if (Profiler.Enabled) Profiler.AddTicks("units.board", System.Diagnostics.Stopwatch.GetTimestamp() - b0, extraDepth: 1); // 0.15
         }
-        if (!board.AnyPriority || !TryAssign(u, board)) return false;
+        if ((!board.AnyPriority && !(board.Squads && u.Squad > 0)) || !TryAssign(u, board)) return false; // 0.17: squads
         var st = JobOf(u);
         st.Blocked = false;
         return true;

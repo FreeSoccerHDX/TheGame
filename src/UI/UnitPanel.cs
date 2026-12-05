@@ -15,6 +15,8 @@ public partial class UnitPanel : Control
     readonly PanelContainer _panel;
     readonly Label _title;
     readonly Label _jobs;
+    /// <summary>0.17: worker intelligence level of the team and the squad of a single worker.</summary>
+    readonly Label _intel;
     readonly Label _hint;
     readonly Button _idle;
     // 0.13: inventory of a single selected worker (fixed tool and carry slots).
@@ -38,7 +40,9 @@ public partial class UnitPanel : Control
     /// <summary>The selection panel (tests, screenshots).</summary>
     public PanelContainer SelectionPanel => _panel;
     /// <summary>Text of the selection panel (tests).</summary>
-    public string PanelText => _panel.Visible ? $"{_title.Text} | {_jobs.Text}" + (_inventory.Visible ? " | " + _inventoryText : "") : "";
+    public string PanelText => _panel.Visible ? $"{_title.Text} | {_jobs.Text}" + (_inventory.Visible ? " | " + _inventoryText : "") + (_intel.Visible ? " | " + _intel.Text : "") : "";
+    /// <summary>0.17: the intelligence line ("Intelligenz Stufe 3 – Regeln · Trupp Holz (Regel 1)"; tests).</summary>
+    public string IntelligenceText => _panel.Visible && _intel.Visible ? _intel.Text : "";
     /// <summary>0.13: the worker's tool slots and carry slots (tests, screenshots).</summary>
     public UnitSlotView[] ToolSlots => _toolSlots;
     public UnitSlotView[] CarrySlots => _carrySlots;
@@ -74,7 +78,9 @@ public partial class UnitPanel : Control
         _title = UiTheme.Label("", 16, UiTheme.Text, bold: true);
         _jobs = UiTheme.Label("", 14, UiTheme.TextDim);
         _hint = UiTheme.Label(HintText, 12, UiTheme.TextDim);
-        foreach (var l in new[] { _title, _jobs })
+        _intel = UiTheme.Label("", 13, new Color(0.56f, 0.71f, 0.94f)); // 0.17: colour of the skill tree "Führung"
+        _intel.Visible = false;
+        foreach (var l in new[] { _title, _jobs, _intel })
         {
             l.HorizontalAlignment = HorizontalAlignment.Center;
             v.AddChild(l);
@@ -125,6 +131,13 @@ public partial class UnitPanel : Control
         _panel.Visible = !string.IsNullOrEmpty(title);
         _title.Text = title ?? "";
         _jobs.Text = jobs ?? "";
+    }
+
+    /// <summary>0.17: the intelligence line under the jobs (null or empty hides it).</summary>
+    public void SetIntelligence(string text)
+    {
+        _intel.Visible = !string.IsNullOrEmpty(text);
+        _intel.Text = text ?? "";
     }
 
     static VBoxContainer Group(string title, UnitSlotView[] slots) => Group(title, slots, out _);

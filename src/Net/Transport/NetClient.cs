@@ -420,8 +420,10 @@ public partial class NetClient : Node, IPlayerDirectory
         session.Tech = mirror.Tech; // 0.12
         session.Terrain = mirror.Terrain; // 0.14: ramps (also applied to the generator below)
         session.Caves = mirror.Caves; // 0.16: cave states
+        session.Factions = mirror.Factions; // 0.17: NPC factions
         session.Runes = mirror.Runes; // 0.16: rune slots
         session.Progress = mirror.Progress; // 0.16: experience, skills, equipment
+        session.WorldEvents = mirror.WorldEvents; // 0.17: event log and buffs
         session.NeedsEnabled = mirror.NeedsEnabled;
         session.Entities = EntityStore.FromList(w.Snapshot?.Entities);
         session.Actions = mirror;

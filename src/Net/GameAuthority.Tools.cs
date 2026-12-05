@@ -124,6 +124,7 @@ public sealed partial class GameAuthority
     {
         if (u.Order != UnitOrder.Gather) return;
         string cls = UnitRules.ClassOf(u.GatherKind);
+        SwapWornTool(u, cls); // 0.17 level 3: a nearly worn tool is swapped in time (GameAuthority.Intelligence.cs)
         if (!UnitRules.HasTool(u, cls)) TakeToolFromStock(u, cls);
         if (u.Fetching && UnitRules.HasTool(u, cls)) EndToolTrip(u, Brain(u), refund: true);
         else if (u.Fetching && u.Making == null) Mark(u, () => u.Fetching = false);

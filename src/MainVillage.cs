@@ -40,8 +40,11 @@ public partial class Main
         InitTech(authority, session, testSites); // 0.12 (MainTech.cs)
         InitTerrain(authority, session, gen); // 0.14 ramps (MainTerrain.cs)
         InitCaves(authority, session, gen); // 0.16 caves (MainCaves.cs)
+        InitFactions(authority, session, gen); // 0.17 NPC factions and settlements (MainFactions.cs)
         InitRunes(authority, session, save); // 0.16 runes (MainRunes.cs)
         InitHeroSkills(authority); // 0.16 hero progression (MainHeroSkills.cs)
+        InitWorldEvents(authority, session, testSites); // 0.17 events (MainWorldEvents.cs)
+        InitIntelligence(authority); // 0.17 worker intelligence (MainIntelligence.cs)
         // 0.12 job board: idle workers take jobs by these priorities (the test modes start with all off).
         authority.EnsureJobPriorities(team, testSites ? JobRules.OffPriorities : JobRules.DefaultPriorities);
         var (sx, sz) = gen.FindSpawn();
@@ -72,6 +75,8 @@ public partial class Main
         BindConstruction(); // 0.13 (MainConstruction.cs)
         BindTerrain(); // 0.14 ramps (MainTerrain.cs)
         BindCaves(); // 0.16 caves (MainCaves.cs)
+        BindFactions(); // 0.17 NPC settlements (MainFactions.cs)
+        BindWorldEvents(); // 0.17 events (MainWorldEvents.cs)
     }
 
     /// <summary>Main.OnBuildingUsed: a construction site is built by the hero, a town centre or storehouse opens its window.</summary>

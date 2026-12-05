@@ -255,6 +255,8 @@ public sealed class VillageTeamData
     public int JobScale { get; set; }
     /// <summary>0.13: the start water was given (new village, or once to an old 0.12 village without water; GameAuthority.EnsureStartWater).</summary>
     public bool StartWater { get; set; }
+    /// <summary>0.17: worker intelligence level and if-then rules of the team (Intelligence.cs); null in older saves.</summary>
+    public WorkerRulesData Rules { get; set; }
 
     public VillageTeamData Clone() => new()
     {
@@ -265,6 +267,7 @@ public sealed class VillageTeamData
         Jobs = Jobs == null ? null : new Dictionary<string, int>(Jobs),
         JobScale = JobScale,
         StartWater = StartWater,
+        Rules = Rules?.Clone(), // 0.17
     };
 }
 
@@ -451,6 +454,16 @@ public sealed class VillageStore
     {
         Team(team).Jobs = jobs == null ? null : new Dictionary<string, int>(jobs);
         Team(team).JobScale = JobRules.PriorityScale; // 0.13
+        if (raise) Changed?.Invoke(team);
+    }
+
+    /// <summary>0.17: worker intelligence and rules of a team (null = never set: level 2, no rules).</summary>
+    public WorkerRulesData RulesOf(int team) => _teams.TryGetValue(team, out var t) ? t.Rules : null;
+
+    /// <summary>0.17: replaces the rules of a team (authority after a change, mirror after a WorkerRulesEvent).</summary>
+    public void SetRules(int team, WorkerRulesData rules, bool raise = true)
+    {
+        Team(team).Rules = rules?.Clone();
         if (raise) Changed?.Invoke(team);
     }
 

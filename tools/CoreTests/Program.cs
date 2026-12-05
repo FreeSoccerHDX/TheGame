@@ -81,6 +81,9 @@ public static class Program
         CaveTests.Register(Add); // 0.16: caves, room generator, bosses, loot
         RuneTests.Register(Add); // 0.16: attribute schema, modifier pipeline, runes
         HeroSkillTests.Register(Add); // 0.16: experience, skill trees, equipment, abilities
+        FactionTests.Register(Add); // 0.17: NPC factions and settlements, S3 tick, trade, raids
+        WorldEventTests.Register(Add); // 0.17: events and chains
+        IntelligenceTests.Register(Add); // 0.17: worker intelligence levels 3-4, rules, squads, rule alarm
 
         int passed = 0, failed = 0;
         foreach (var (name, body) in Tests)

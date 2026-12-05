@@ -347,5 +347,12 @@ public partial class UnitView
         string carry = string.Join(", ", loads);
         if (carry.Length > 0) line += $" · trägt {carry}";
         _panel.SetSelection(title, line);
+        // 0.17: the team's worker intelligence (skill tree "Führung") and the squads of the selection.
+        var rules = _view.Session?.Village?.RulesOf(LocalTeam);
+        int level = rules?.Level ?? IntelligenceRules.BaseLevel;
+        string intel = $"Intelligenz {IntelligenceRules.LevelText(level)}";
+        var squads = units.Select(u => IntelligenceRules.SquadText(rules, u.Squad)).Where(t => t != null).Distinct().ToList();
+        if (squads.Count > 0) intel += " · " + string.Join(", ", squads);
+        _panel.SetIntelligence(intel);
     }
 }

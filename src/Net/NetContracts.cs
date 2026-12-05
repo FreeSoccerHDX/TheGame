@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 12;
+    public const int ProtocolVersion = 13;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -139,6 +139,11 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(UnequipCommand), "equip-")]
 [JsonDerivedType(typeof(UseAbilityCommand), "ability")]
 [JsonDerivedType(typeof(DebugHeroXpCommand), "xp-debug")]
+[JsonDerivedType(typeof(FactionCommand), "faction")] // 0.17 NPC factions
+[JsonDerivedType(typeof(DebugFactionCommand), "faction-debug")]
+[JsonDerivedType(typeof(EventChoiceCommand), "event-choice")] // 0.17 events
+[JsonDerivedType(typeof(DebugEventCommand), "event-debug")]
+[JsonDerivedType(typeof(SetWorkerRulesCommand), "worker-rules")] // 0.17 worker intelligence
 public abstract record GameCommand;
 
 /// <summary>One tool swing hit the node (sent at the strike moment of the animation).</summary>
@@ -332,6 +337,12 @@ public sealed record UnequipCommand(int Slot) : GameCommand;
 public sealed record UseAbilityCommand(string Ability) : GameCommand;
 /// <summary>0.16 tests: gives the sender experience (negative: back to 0 and no skills); needs AllowDebugCommands.</summary>
 public sealed record DebugHeroXpCommand(int Amount) : GameCommand;
+/// <summary>0.17 events: answer the team's open question (event log entry, answer index); the first answer counts (GameAuthority.WorldEvents.cs).</summary>
+public sealed record EventChoiceCommand(long Entry, int Option) : GameCommand;
+/// <summary>0.17 tests: "fire" the event Id now (follow-ups included), "due" (scheduled follow-ups are due now), "reset" the event state, "random-on"/"random-off" (needs debug commands).</summary>
+public sealed record DebugEventCommand(string Id, string Op = "fire") : GameCommand;
+/// <summary>0.17: replaces the if-then rules of the own team (GameAuthority.Intelligence.cs; adding rules needs intelligence level 3).</summary>
+public sealed record SetWorkerRulesCommand(List<WorkerRule> Rules) : GameCommand;
 
 // ---------------------------------------------------------------- events (authority to clients)
 
@@ -383,6 +394,10 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(HeroRunesEvent), "hero-runes")] // 0.16 runes
 [JsonDerivedType(typeof(HeroProgressEvent), "hero-progress")] // 0.16 hero progression
 [JsonDerivedType(typeof(HeroAbilityEvent), "hero-ability")]
+[JsonDerivedType(typeof(FactionStateEvent), "faction")] // 0.17 NPC factions
+[JsonDerivedType(typeof(FactionTravelEvent), "faction-travel")]
+[JsonDerivedType(typeof(WorldEventEvent), "world-event")] // 0.17 events
+[JsonDerivedType(typeof(WorkerRulesEvent), "worker-rules")] // 0.17 worker intelligence
 public abstract record GameEvent;
 
 /// <summary>
@@ -502,6 +517,22 @@ public sealed record HeroProgressEntry(int NetId, HeroProgressData Progress);
 
 /// <summary>0.16, to everybody: a hero used an ability at (X, Z) (Hits: enemies hit by Wirbelschlag, workers cheered by Kampfschrei).</summary>
 public sealed record HeroAbilityEvent(int NetId, string Ability, double X, double Z, int Hits) : GameEvent;
+/// <summary>0.17: intelligence level, rules and active rules of a team (after a change; the snapshot has them in VillageTeamData.Rules).</summary>
+public sealed record WorkerRulesEvent(int Team, WorkerRulesData Rules) : GameEvent;
+
+/// <summary>0.17 NPC factions (GameAuthority.Factions.cs): Visit = the hero arrived at settlement Faction (first contact of
+/// the team); Trade = one trade of offer Offer from the team's stockpile. The authority checks reach, stance, stock and room.</summary>
+public sealed record FactionCommand(int Faction, FactionAction Action, int Offer = -1) : GameCommand;
+/// <summary>0.17 tests (needs AllowDebugCommands): Op "relation" (set the relation of the sender's team to Value), "tick"
+/// (Value S3 ticks at once), "raid" (a raid on the sender's town centre now), "teleport" (sender next to the hall; Faction -1 =
+/// back to the town centre), "reset" (new state for the settlement).</summary>
+public sealed record DebugFactionCommand(int Faction, string Op, double Value = 0) : GameCommand;
+/// <summary>0.17, to everybody: a faction's state changed (relation, trade, level, goal).</summary>
+public sealed record FactionStateEvent(FactionState State) : GameEvent;
+/// <summary>0.17 tests, to the owner: the authority moved the hero to (X, Z) (DebugFactionCommand "teleport").</summary>
+public sealed record FactionTravelEvent(double X, double Z) : GameEvent;
+/// <summary>0.17, to everybody: an event happened or its question was answered (Entry; null = only the buffs changed), the active worker buffs (null = unchanged) and the event clock (times of entries and buffs).</summary>
+public sealed record WorldEventEvent(EventEntry Entry, List<EventBuff> Buffs, double Clock = 0) : GameEvent;
 
 /// <summary>Shared world state a joining client needs (resource changes, piles, game time).</summary>
 public sealed class WorldSnapshot
@@ -533,6 +564,10 @@ public sealed class WorldSnapshot
     public List<HeroRunesEntry> Heroes { get; set; }
     /// <summary>0.16: experience, skills and equipment of the connected heroes; null from older servers.</summary>
     public List<HeroProgressEntry> HeroProgress { get; set; }
+    /// <summary>0.17: NPC factions (relations, levels, trades); null from older servers.</summary>
+    public List<FactionState> Factions { get; set; }
+    /// <summary>0.17: event log and active event buffs; null from older servers.</summary>
+    public WorldEventsData WorldEvents { get; set; }
 }
 
 // ---------------------------------------------------------------- seams

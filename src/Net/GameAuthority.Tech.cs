@@ -35,7 +35,7 @@ public sealed partial class GameAuthority
     // ---------------------------------------------------------------- modifier pipeline (query API)
 
     /// <summary>Sum of a modifier key for a team (researched techs and reached ages; 0 = no bonus).</summary>
-    public double Modifier(int team, string key) => Tech?.Modifier(team, key) ?? 0;
+    public double Modifier(int team, string key) => (Tech?.Modifier(team, key) ?? 0) + EventModifier(team, key); // 0.17: + event buffs (GameAuthority.WorldEvents.cs)
 
     /// <summary>Multiplier of a percent modifier key: 1 + Modifier / 100 (at least 0.1).</summary>
     public double ModifierFactor(int team, string key) => TechRules.Factor(Modifier(team, key));

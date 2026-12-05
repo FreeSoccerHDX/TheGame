@@ -66,6 +66,10 @@ public partial class VillageWindow : Control
     readonly Label _jobsSummary;
     readonly JobsPopup _jobsPopup;
     double _jobsTimer;
+    // 0.17 worker intelligence: level line and the rules window (WorkerRulesPopup.cs).
+    readonly Label _intelLine;
+    readonly Button _rulesButton;
+    readonly WorkerRulesPopup _rulesPopup;
 
     WorldSession _session;
     BuildingStore _store;
@@ -84,7 +88,14 @@ public partial class VillageWindow : Control
 
     public long BuildingId { get; private set; }
     public bool IsOpen => Visible;
-    public Rect2 PanelRect => !IsOpen ? new Rect2() : _jobsPopup.IsOpen ? _panel.GetGlobalRect().Merge(_jobsPopup.GetGlobalRect()) : _panel.GetGlobalRect(); // 0.13: with the JobsPopup
+    public Rect2 PanelRect => !IsOpen ? new Rect2() : _jobsPopup.IsOpen ? _panel.GetGlobalRect().Merge(_jobsPopup.GetGlobalRect())
+        : _rulesPopup.IsOpen ? _panel.GetGlobalRect().Merge(_rulesPopup.GetGlobalRect()) : _panel.GetGlobalRect(); // 0.13: with the JobsPopup; 0.17: the rules
+    /// <summary>0.17: the worker rules window, its button and the intelligence line (tests).</summary>
+    public WorkerRulesPopup Rules => _rulesPopup;
+    public Rect2 RulesButtonRect => _rulesButton.GetGlobalRect();
+    public string IntelligenceText => _intelLine.Visible ? _intelLine.Text : "";
+    /// <summary>0.17: the short job line under the window (with "(Regel)" where a rule sets the priority).</summary>
+    public string JobsSummaryText => _jobsSummary.Text;
     /// <summary>Screen rectangles of the buttons (tests).</summary>
     public Rect2 DepositRect => _deposit.GetGlobalRect();
     public Rect2 TrainRect => _train.GetGlobalRect();
@@ -343,6 +354,29 @@ public partial class VillageWindow : Control
         _jobsPopup = new JobsPopup();
         _jobsPopup.Chosen += ChoosePriority;
         AddChild(_jobsPopup);
+        // 0.17: worker intelligence level (skill tree "Führung") and the button of the rules window.
+        var intelRow = CraftingStyle.Quiet(UiTheme.HBox(10));
+        _jobsColumn.AddChild(intelRow);
+        _intelLine = CraftingStyle.Text("", 13, new Color(0.56f, 0.71f, 0.94f));
+        _intelLine.Name = "Intelligence";
+        _intelLine.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _intelLine.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _intelLine.CustomMinimumSize = new Vector2(ColumnWidth, 0);
+        intelRow.AddChild(_intelLine);
+        _rulesButton = CraftingStyle.SmallButton("Arbeiterregeln", 150, 30, 14);
+        _rulesButton.Name = "RulesButton";
+        _rulesButton.TooltipText = "Wenn-Dann-Regeln für die Arbeiter (ab Arbeiter-Intelligenz Stufe 3, Skillbaum „Führung“)";
+        _rulesButton.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _rulesButton.Pressed += () =>
+        {
+            _jobsPopup.Close();
+            _rulesPopup.Toggle();
+            _dirty = true;
+        };
+        intelRow.AddChild(_rulesButton);
+        _rulesPopup = new WorkerRulesPopup();
+        _rulesPopup.Changed += rules => Send(new SetWorkerRulesCommand(rules));
+        AddChild(_rulesPopup);
     }
 
     static Button AccentButton(string text, float width)
@@ -440,6 +474,7 @@ public partial class VillageWindow : Control
         _drinkColumn.Visible = VillageRules.CanDrinkAt(def) && _session?.NeedsEnabled != false;
         _jobsColumn.Visible = _jobsButton.Visible = VillageRules.Trains(def);
         if (!VillageRules.Trains(def)) _jobsPopup.Close();
+        if (!VillageRules.Trains(def)) _rulesPopup.Close(); // 0.17
         _deposit.Visible = _depositInfo.Visible = VillageRules.IsDropOff(def);
         if (!same)
         {
@@ -464,6 +499,7 @@ public partial class VillageWindow : Control
         if (_drinking) Send(new TownDrinkCommand(_drinkBuilding, true)); // 0.13: leaving the window stops drinking
         Visible = false;
         _jobsPopup.Visible = false; // 0.13: closes with the window
+        _rulesPopup.Visible = false; // 0.17
         BuildingId = 0;
         UnhookInventoryWindow();
         AudioManager.Play(Sfx.InventoryClose);
@@ -520,6 +556,7 @@ public partial class VillageWindow : Control
         var inv = _inventoryWindow != null && _inventoryWindow.IsOpen ? _inventoryWindow.PanelRect : new Rect2();
         WindowPlacement.CenterAvoiding(_panel, GetViewportRect().Size, inv);
         if (_jobsPopup.Visible) _jobsPopup.PlaceOver(_panel.GetRect(), GetViewportRect().Size); // 0.13
+        if (_rulesPopup.Visible) _rulesPopup.PlaceOver(_panel.GetRect(), GetViewportRect().Size); // 0.17
     }
 
     // ---------------------------------------------------------------- content
@@ -579,6 +616,13 @@ public partial class VillageWindow : Control
             summary.Add($"{JobRules.NameOf(cat)} {JobRules.PriorityText(p)}");
         }
         _jobsPopup.ShowState(prios, counts, _session?.Actions != null);
+        // 0.17: a holding rule sets the priority of a category ("Holz Sehr hoch (Regel)"); the level line and the rules window.
+        var rules = _village.RulesOf(Team);
+        var ov = IntelligenceRules.Overrides(rules, rules?.Level ?? IntelligenceRules.BaseLevel);
+        for (int i = 0; i < JobRules.CategoryCount; i++)
+            if (ov[i] >= 0) summary[i] = $"{JobRules.NameOf((JobCategory)i)} {JobRules.PriorityText(ov[i])} (Regel)";
+        _intelLine.Text = IntelligenceRules.Summary(rules);
+        _rulesPopup.ShowState(rules, _session?.Actions != null);
         _jobsSummary.Text = "Arbeitsverteilung: " + string.Join(" · ", summary);
         JobsText = string.Join(" | ", parts);
     }
@@ -592,6 +636,7 @@ public partial class VillageWindow : Control
 
     void JobsPressed()
     {
+        _rulesPopup.Close(); // 0.17: one window at a time
         _jobsPopup.Toggle();
         AudioManager.Play(Sfx.UiClick);
         _dirty = true;

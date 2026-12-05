@@ -49,6 +49,8 @@ public sealed class SkillNode
     public List<AttributeModifier> Modifiers { get; set; } = new();
     /// <summary>Ability id the node unlocks, or null.</summary>
     public string Ability { get; set; }
+    /// <summary>0.17: worker intelligence level the node gives the team (3 or 4, 0 = none; Intelligence.cs).</summary>
+    public int Intelligence { get; set; }
     /// <summary>Tree id (set on load).</summary>
     public string Tree { get; set; } = "";
 }
@@ -155,6 +157,7 @@ public static class SkillDatabase
                 n.Modifiers = (n.Modifiers ?? new List<AttributeModifier>()).Where(m => m != null && !string.IsNullOrWhiteSpace(m.Attribute) && double.IsFinite(m.Value)).ToList();
                 foreach (var m in n.Modifiers)
                     if (ModifierPipeline.ParseOp(m.Op) == null) warnings.Add($"{n.Id}: unknown op \"{m.Op}\" (percent used)");
+                n.Intelligence = Math.Clamp(n.Intelligence, 0, IntelligenceRules.MaxLevel); // 0.17
                 if (string.IsNullOrWhiteSpace(n.Ability)) n.Ability = null;
                 else if (!read.Abilities.Any(a => a.Id == n.Ability)) warnings.Add($"{n.Id}: unknown ability \"{n.Ability}\"");
                 nodes[n.Id] = n;
@@ -290,6 +293,7 @@ public static class SkillRules
     {
         var lines = ModifierLines(n?.Modifiers);
         if (n?.Ability != null && SkillDatabase.Ability(n.Ability) is { } a) lines.Add($"Fähigkeit {a.Name} (Taste {a.Key})");
+        if (n?.Intelligence > 0) lines.Add($"Arbeiter-Intelligenz {IntelligenceRules.LevelText(n.Intelligence)}"); // 0.17
         return lines;
     }
 

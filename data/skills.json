@@ -11,7 +11,8 @@
 // trees      skill trees (character window, key K, tab "Skillbäume"): id, German name, description, colour,
 //            nodes: id (stable, saved), name, description, row (0 = top), cost (skill points), requires (node
 //            ids of the same or another tree), minLevel, modifiers (like runes: attribute, op, value) and
-//            optional ability (id of an ability the node unlocks)
+//            optional ability (id of an ability the node unlocks); 0.17: optional intelligence (3 or 4: the worker
+//            intelligence level the node gives every worker of the team, src/Game/Intelligence.cs)
 // abilities  active hero abilities: id, name, description, key (1 or 2: the hotkey "ability_1"/"ability_2"),
 //            icon (assets/icons), cooldown and duration (s), radius (m), value:
 //              warcry  workers of the team within radius of the hero work value % faster for duration s
@@ -94,6 +95,20 @@
         { "id": "gatherer.scout", "name": "Pfadfinder", "row": 1, "cost": 2, "requires": [ "gatherer.feet" ],
           "description": "Weite Wege in kurzer Zeit.",
           "modifiers": [ { "attribute": "hero.moveSpeed", "op": "percent", "value": 8 } ] },
+      ],
+    },
+    {
+      "id": "leader",
+      "name": "Führung",
+      "description": "Klügere Arbeiter: Die Arbeiter-Intelligenz gilt für alle Arbeiter des Dorfes.",
+      "color": "#8fb4f0",
+      "nodes": [
+        { "id": "leader.planning", "name": "Vorausschauende Arbeiter", "row": 0, "cost": 1, "minLevel": 2,
+          "description": "Arbeiter holen Nachschub, bevor ein Vorrat ausgeht, tauschen abgenutzte Werkzeuge rechtzeitig und befolgen deine Wenn-Dann-Regeln (Dorfzentrum: „Regeln“).",
+          "intelligence": 3, "modifiers": [] },
+        { "id": "leader.coordination", "name": "Koordination", "row": 1, "cost": 2, "requires": [ "leader.planning" ], "minLevel": 4,
+          "description": "Arbeiter stimmen sich ab: Regeln können Trupps für knappe Arbeit bilden und bei Feinden im Dorf selbst Alarm schlagen.",
+          "intelligence": 4, "modifiers": [] },
       ],
     },
   ],

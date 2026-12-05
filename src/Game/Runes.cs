@@ -259,6 +259,8 @@ public sealed class HeroStore
     public string LastError { get; private set; }
     public bool FromFile { get; private set; }
     public IEnumerable<string> Players => _runes.Keys.Union(_progress.Keys).Distinct();
+    /// <summary>0.17: the progress of every hero of the world (worker intelligence of the team, GameAuthority.Intelligence.cs).</summary>
+    public IEnumerable<HeroProgress> AllProgress => _progress.Values;
 
     /// <summary>The rune slots of a player (created on first use).</summary>
     public HeroRunes RunesOf(string playerId)

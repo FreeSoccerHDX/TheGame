@@ -1,0 +1,244 @@
+// Events and event chains (0.17, roadmap stage 43, concept 12.3; read by EventDatabase in src/Game/WorldEvents.cs).
+// JSON with comments and trailing commas; property names in camelCase. Mods add or replace events by "id"
+// (mods/<mod>/data/events.json with an "events" list). All times are world seconds (play time).
+//
+// checkSeconds          seconds between two rolls for a random event; baseChance = chance per roll
+// firstRollSeconds      a new world has no random event before this
+// seasonDays            world days of one season (spring, summer, autumn, winter, then spring again)
+// logSize               entries kept in the event log; choiceSeconds = time to answer a question (then the default)
+// followUpExpireSeconds a due follow-up waits this long for its conditions before it is dropped
+//
+// Event: id, title, text (German; placeholders {count}, {amount}, {cave}, {where} come from the effects),
+//   random (rolled by chance; false = only as a follow-up), weight, chance, cooldownSeconds,
+//   conditions { minDay, maxDay, minAge, maxAge, seasons [spring|summer|autumn|winter], weather [clear|cloudy|fog|rain|storm],
+//                night, minPopulation, maxPopulation, stock [{ item, min, max }], enemiesCleared (follow-ups: the chain's enemies are gone) },
+//   effects [ { type: spawn (enemy, count, distance from the town centre; bandits raid at once)
+//                     | weather (weather, seconds) | stock (item, amount ± or percent of the stock, e.g. -0.2)
+//                     | buff (keys of the modifier pipeline, percent, seconds, label) | workers (count) | revealCave } ],
+//   choices [ 2–3 × { text, cost [{ item, amount }], effects, next, result } ], defaultChoice (-1 = the last one),
+//   next [ { event, delaySeconds, chance, expireSeconds } ] (follow-ups of an event without choices).
+{
+  "checkSeconds": 180,
+  "baseChance": 0.35,
+  "firstRollSeconds": 600,
+  "seasonDays": 2,
+  "logSize": 30,
+  "choiceSeconds": 180,
+  "followUpExpireSeconds": 900,
+  "events": [
+    // ---------------------------------------------------------------- chain: wolf pack (tracks -> attack -> reward)
+    {
+      "id": "event.wolf_tracks",
+      "title": "Wolfsspuren",
+      "text": "Holzfäller haben frische Wolfsspuren am Waldrand gefunden. Ein Rudel streift um das Dorf.",
+      "random": true,
+      "weight": 3,
+      "cooldownSeconds": 2400,
+      "conditions": { "minDay": 2, "minPopulation": 3 },
+      "choices": [
+        {
+          "text": "Zäune verstärken",
+          "cost": [{ "item": "item.wood", "amount": 20 }],
+          "result": "Die Arbeiter verstärken die Zäune – nur ein Teil des Rudels wird durchkommen.",
+          "next": [{ "event": "event.wolf_attack_small", "delaySeconds": 90 }],
+        },
+        {
+          "text": "Abwarten",
+          "result": "Das Dorf wartet ab. Nachts hört man das Heulen näher kommen …",
+          "next": [{ "event": "event.wolf_attack", "delaySeconds": 90 }],
+        },
+      ],
+    },
+    {
+      "id": "event.wolf_attack",
+      "title": "Wolfsangriff!",
+      "text": "Ein Rudel von {count} Wölfen bricht {where} aus dem Wald. Schütze die Arbeiter!",
+      "effects": [{ "type": "spawn", "enemy": "wolf", "count": 4, "distance": 50 }],
+      "next": [{ "event": "event.wolf_reward", "delaySeconds": 5, "expireSeconds": 1500 }],
+    },
+    {
+      "id": "event.wolf_attack_small",
+      "title": "Wolfsangriff!",
+      "text": "Die Zäune halten das Rudel zum Teil auf – {count} Wölfe kommen {where} trotzdem durch.",
+      "effects": [{ "type": "spawn", "enemy": "wolf", "count": 2, "distance": 50 }],
+      "next": [{ "event": "event.wolf_reward", "delaySeconds": 5, "expireSeconds": 1500 }],
+    },
+    {
+      "id": "event.wolf_reward",
+      "title": "Das Rudel ist vertrieben",
+      "text": "Die Wölfe sind fort. Die Jäger bringen Felle und Fleisch ins Lager.",
+      "conditions": { "enemiesCleared": true },
+      "effects": [
+        { "type": "stock", "item": "item.hide", "amount": 6 },
+        { "type": "stock", "item": "item.meat", "amount": 8 },
+      ],
+    },
+    // ---------------------------------------------------------------- travelling merchant
+    {
+      "id": "event.merchant",
+      "title": "Wandernder Händler",
+      "text": "Ein Händler mit einem schwer beladenen Karren macht am Dorfzentrum Halt und bietet seine Waren an.",
+      "random": true,
+      "weight": 2,
+      "cooldownSeconds": 3000,
+      "conditions": { "minPopulation": 3 },
+      "choices": [
+        {
+          "text": "Eisenerz kaufen (12 Eisenerz)",
+          "cost": [{ "item": "item.wood", "amount": 40 }],
+          "effects": [{ "type": "stock", "item": "item.iron_ore", "amount": 12 }],
+          "result": "Der Händler lädt {amount} Eisenerz ab und zieht zufrieden weiter.",
+        },
+        {
+          "text": "Vorräte kaufen (60 Nahrung)",
+          "cost": [{ "item": "item.stone", "amount": 30 }],
+          "effects": [{ "type": "stock", "item": "village.food", "amount": 60 }],
+          "result": "Säcke voller Vorräte wandern ins Lager.",
+        },
+        {
+          "text": "Weiterziehen lassen",
+          "result": "Der Händler zuckt mit den Schultern und zieht weiter.",
+        },
+      ],
+    },
+    // ---------------------------------------------------------------- chain: drought (drought -> bad harvest -> rain)
+    {
+      "id": "event.drought",
+      "title": "Dürre",
+      "text": "Seit Tagen fällt kein Regen. Die Felder trocknen aus.",
+      "random": true,
+      "weight": 2,
+      "cooldownSeconds": 4800,
+      "conditions": { "minDay": 2, "seasons": ["summer"] },
+      "effects": [{ "type": "weather", "weather": "clear", "seconds": 600 }],
+      "next": [{ "event": "event.bad_harvest", "delaySeconds": 240 }],
+    },
+    {
+      "id": "event.bad_harvest",
+      "title": "Schlechte Ernte",
+      "text": "Die Dürre hat einen Teil der Vorräte verdorben: {amount} Nahrung sind verloren.",
+      "effects": [{ "type": "stock", "item": "village.food", "percent": -0.2 }],
+      "next": [{ "event": "event.rain_returns", "delaySeconds": 240 }],
+    },
+    {
+      "id": "event.rain_returns",
+      "title": "Endlich Regen",
+      "text": "Dunkle Wolken ziehen auf – der Regen rettet, was von den Feldern übrig ist. Die Arbeiter schöpfen neuen Mut.",
+      "effects": [
+        { "type": "weather", "weather": "rain", "seconds": 300 },
+        { "type": "buff", "keys": ["worker.gatherSpeed"], "percent": 10, "seconds": 300, "label": "Neuer Mut" },
+      ],
+    },
+    // ---------------------------------------------------------------- festival
+    {
+      "id": "event.festival",
+      "title": "Erntefest",
+      "text": "Die Arbeiter wünschen sich ein Fest. Es kostet Vorräte, hebt aber die Stimmung.",
+      "random": true,
+      "weight": 2,
+      "cooldownSeconds": 3600,
+      "conditions": { "minPopulation": 5, "stock": [{ "item": "village.food", "min": 80 }] },
+      "choices": [
+        {
+          "text": "Fest feiern",
+          "cost": [{ "item": "village.food", "amount": 40 }],
+          "effects": [{ "type": "buff", "keys": ["worker.gatherSpeed", "worker.moveSpeed", "build.speed"], "percent": 20, "seconds": 300, "label": "Festlaune" }],
+          "result": "Es wird gesungen und getanzt – die Arbeiter sind bester Laune.",
+        },
+        {
+          "text": "Kein Fest",
+          "effects": [{ "type": "buff", "keys": ["worker.gatherSpeed", "worker.moveSpeed", "build.speed"], "percent": -10, "seconds": 180, "label": "Enttäuschung" }],
+          "result": "Die Arbeiter sind enttäuscht und arbeiten eine Weile lustlos.",
+        },
+      ],
+    },
+    // ---------------------------------------------------------------- chain: refugees (request -> join -> thanks)
+    {
+      "id": "event.refugees",
+      "title": "Flüchtlinge",
+      "text": "Eine Familie, deren Hof von Banditen niedergebrannt wurde, bittet um Aufnahme im Dorf.",
+      "random": true,
+      "weight": 1.5,
+      "cooldownSeconds": 6000,
+      "conditions": { "minDay": 2, "stock": [{ "item": "village.food", "min": 30 }] },
+      "choices": [
+        {
+          "text": "Aufnehmen",
+          "cost": [{ "item": "village.food", "amount": 30 }],
+          "effects": [{ "type": "workers", "count": 3 }],
+          "result": "{count} Flüchtlinge ziehen ins Dorf und arbeiten ab sofort mit.",
+          "next": [{ "event": "event.refugees_thanks", "delaySeconds": 300 }],
+        },
+        {
+          "text": "Abweisen",
+          "result": "Die Familie zieht traurig weiter.",
+        },
+      ],
+    },
+    {
+      "id": "event.refugees_thanks",
+      "title": "Dank der Flüchtlinge",
+      "text": "Die neue Familie hat sich eingelebt und bringt ihr gerettetes Hab und Gut ins Lager.",
+      "effects": [
+        { "type": "stock", "item": "item.wood", "amount": 25 },
+        { "type": "stock", "item": "item.stone", "amount": 15 },
+      ],
+    },
+    // ---------------------------------------------------------------- bandits (scouts -> loot)
+    {
+      "id": "event.bandit_scouts",
+      "title": "Banditen gesichtet",
+      "text": "Späher melden {count} Banditen {where}. Sie halten direkt auf das Dorf zu!",
+      "random": true,
+      "weight": 1,
+      "cooldownSeconds": 6000,
+      "conditions": { "minDay": 3, "minPopulation": 6 },
+      "effects": [{ "type": "spawn", "enemy": "bandit", "count": 3, "distance": 70 }],
+      "next": [{ "event": "event.bandit_loot", "delaySeconds": 5, "expireSeconds": 1800 }],
+    },
+    {
+      "id": "event.bandit_loot",
+      "title": "Banditenbeute",
+      "text": "Die Banditen sind geschlagen. In ihrem Gepäck finden sich Erz und Gold.",
+      "conditions": { "enemiesCleared": true },
+      "effects": [
+        { "type": "stock", "item": "item.iron_ore", "amount": 6 },
+        { "type": "stock", "item": "item.gold_nugget", "amount": 3 },
+      ],
+    },
+    // ---------------------------------------------------------------- single events
+    {
+      "id": "event.mysterious_cave",
+      "title": "Geheimnisvolle Höhle",
+      "text": "Ein Hirte erzählt von seltsamen Geräuschen aus der {cave}, {where} vom Dorf. Dort soll ein Schatz liegen.",
+      "random": true,
+      "weight": 1,
+      "cooldownSeconds": 7200,
+      "conditions": { "minDay": 1 },
+      "effects": [{ "type": "revealCave" }],
+    },
+    {
+      "id": "event.storm",
+      "title": "Sturm",
+      "text": "Ein schwerer Sturm fegt über das Land und reißt {amount} Holz aus dem Lager.",
+      "random": true,
+      "weight": 2,
+      "cooldownSeconds": 3600,
+      "conditions": { "seasons": ["autumn", "winter"] },
+      "effects": [
+        { "type": "weather", "weather": "storm", "seconds": 240 },
+        { "type": "stock", "item": "item.wood", "percent": -0.15 },
+      ],
+    },
+    {
+      "id": "event.good_harvest",
+      "title": "Reiche Ernte",
+      "text": "Die Felder tragen dieses Jahr besonders gut: {amount} Nahrung kommen ins Lager.",
+      "random": true,
+      "weight": 2,
+      "cooldownSeconds": 4800,
+      "conditions": { "seasons": ["autumn"] },
+      "effects": [{ "type": "stock", "item": "village.food", "amount": 50 }],
+    },
+  ],
+}
