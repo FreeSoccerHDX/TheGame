@@ -79,8 +79,10 @@ public static class RampRules
     /// <summary>Stone per m³ of dug-out earth and rock.</summary>
     public const double StonePerCubicMetre = 0.25;
     public const int MaxStone = 200;
-    /// <summary>The construction site stands this far before the bottom end (outside the corridor).</summary>
+    /// <summary>Before 0.31 the construction site stood this far before the bottom end (outside the corridor; unused).</summary>
     public const double SiteOffset = 2.5;
+    /// <summary>0.31: the construction site's centre lies this far up the corridor from its bottom end (on the ramp itself).</summary>
+    public const double SiteInset = 1.0;
 
     public const string TextTooShort = "Zu kurz";
     public const string TextTooLong = "Zu lang (höchstens 60 m)";
@@ -183,12 +185,16 @@ public static class RampRules
         return ((float)cut, (float)fill, stone);
     }
 
-    /// <summary>Where the construction site (2×2 cells) of a ramp goes: just before its bottom end.</summary>
+    /// <summary>
+    /// Where the construction site (2×2 cells) of a ramp goes: 0.31 on the ramp's own footprint, at its bottom end
+    /// (centre <see cref="SiteInset"/> up the axis), so workers and the hero dig where the ramp appears (before: in
+    /// front of it). The site's scaffold is drawn along the whole corridor by the view (RampView).
+    /// </summary>
     public static (int X, int Z) SiteOrigin(TerrainEdit e, BuildingDef def)
     {
         double len = Math.Max(1e-6, e.Length);
         double ux = (e.X1 - e.X0) / len, uz = (e.Z1 - e.Z0) / len;
-        double off = SiteOffset + Math.Max(def?.SizeX ?? 2, def?.SizeZ ?? 2) * 0.5;
+        double off = -Math.Min(SiteInset, len * 0.5);
         double cx = e.X0 - ux * off, cz = e.Z0 - uz * off;
         return ((int)Math.Floor(cx - (def?.SizeX ?? 2) * 0.5 + 0.5), (int)Math.Floor(cz - (def?.SizeZ ?? 2) * 0.5 + 0.5));
     }

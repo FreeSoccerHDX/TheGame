@@ -406,3 +406,59 @@ fern höchstens 6 statt 60 Schritte je Sekunde). Rundgang `--tour-only=farsim`, 
 **Grenzen.** Die offene Spanne (unter 1 s) wird beim Speichern abgearbeitet, aber nicht beim automatischen Beenden
 durch einen Absturz. Ausbildung (Dorfzentrum), Forschung und Feld/Herden-Zeitgeber laufen fern wie nah (sie sind schon
 billig oder zeitgesteuert). Die Stromnetz-Topologie wird weiter alle 0,25 s über alle Gebäude gehasht (billig).
+
+## 0.31 – Bild-Profiler mit Unterbereichen, „Held“-Spitzen, Rendern bei weitem Zoom
+
+**Drill-down.** Im Bild- und im Takt-Profiler (F2+F, F2+T) ist jede Zeile mit „▸“ anklickbar: die Tabelle zeigt dann
+die Unterbereiche dieses Bereichs mit denselben Spalten (letzt, Ø, max, ms/s, ×, %) und die „eigene Zeit (ohne
+Unterbereiche)“; die Brotkrumen-Zeile („◂ Bild › Held › Zeiger-Ziel“) führt zurück. Verschachtelte `Profiler.Scope`
+bilden einen Baum (src/Game/Profiler.cs: `Parent`, `Children`, `Path`, `SelfAvgMs`; derselbe Name unter zwei Eltern
+sind zwei Bereiche). Takt-Bereiche, die während einer Runde gemessen werden, hängen unter dieser Runde (`units ›
+units.step › units.search` …). Spitzen nennen den Unterbereich, der den Großteil hielt („Held 11,7 ms › Gebäude unter
+Zeiger 10,9 ms“). Neue Unterbereiche: Held (Eingabe, Bewegung/Kollision, Höhe/Schwimmen, Animation, Zielring,
+Niederlage, Zeiger-Ziel mit Haufen/Gebäude/Baum/Wasser/Boden unter Zeiger, Haufen in Reichweite, Abbau/Bau/Kampf,
+Hervorhebung), Gelände (einbauen, planen, verteilen, Sichtbarkeit), Hauptschleife (HUD, Tooltip, Bauarbeit).
+Kopfzeilen: Rendern CPU/GPU (gemessene Renderzeit des Viewports), Draw Calls gesamt (Bild · Schatten), Objekte,
+Dreiecke (src/UI/RenderStats.cs).
+
+**Warum „Held“ teuer war.** Gemessen in einer Kopie der Spielerwelt (80 Gebäude, 40 Arbeiter, Sichtweite „Sehr hoch“,
+Schatten an): 99 % der Held-Zeit war die Zeiger-Abfrage (15× je Sekunde), davon fast alles „Gebäude unter Zeiger“:
+für jedes Gebäude wurde die Sockelhöhe neu berechnet (Geländehöhe über die ganze Grundfläche, Fundamente) – 10–11 ms
+je Abfrage. Jetzt wird die beim Platzieren berechnete Höhe wiederverwendet (BuildingViewLevels.cs). Der Boden-Strahl
+(bis zu 3× je Abfrage) wird je Bild nur einmal gerechnet und macht hoch über dem Boden lange, sichere Schritte
+(WorldView.PickGround; die Rundfahrt vergleicht 165 Strahlen mit dem alten feinen Verfahren: gleiche Punkte, 3–5× schneller).
+
+| Held (Ø / max ms) | vorher | nachher |
+|---|---|---|
+| Zoom 30 m | 1,13 / 10,75 | 0,16 / 0,51 |
+| Zoom 170 m | 1,72 / 13,04 | 0,18 / 1,10 |
+
+**Rendern bei weitem Zoom.** Nicht die gemessenen Bereiche, sondern der Render-Thread (CPU) war der Engpass: jedes
+Gebäude bestand aus 20–40 Einzelteilen, jedes ein Draw Call im Tiefen-Vorpass, im Farbpass und in jeder Schatten-Kaskade
+(2 200 Mesh-Knoten bei 80 Gebäuden, davon 950 Fundament-Bretter). Neu: `StaticBatch` (src/World/StaticBatch.cs) fügt die
+schlichten Teile eines Gebäudemodells, seines Fundaments und der Höhleneingänge zu einem Mesh je Oberflächen-Art
+zusammen (Farbe als Vertexfarbe, wie schon bei den Palisaden). Benannte Teile (Türen, Flügel, Lichter, Felder,
+Gerüste, Ausbau-Marken), Mod-Modelle und Materialien mit Textur, Leuchten oder Transparenz bleiben einzeln. Das Bild
+bleibt gleich (Pixelvergleich Dorf mit/ohne: 0,17 % der Pixel weichen sichtbar ab – laufende Arbeiter, Mühlenflügel).
+
+Spielerwelt-Kopie, 1600×900, VSync aus, „Sehr hoch“, Schatten an (vorher = 0.30, nachher = 0.31):
+
+| Zoom | FPS vorher → nachher | Bild Ø ms | Draw Calls (Bild/Schatten) | Objekte | Render-CPU ms |
+|---|---|---|---|---|---|
+| nah 20 m | 76 → 192 | 13,1 → 5,2 | 2 702 (1 105/1 524) → 947 (301/573) | 4 535 → 2 816 | 4,7 → 1,6 |
+| mittel 85 m | 57 → 183 | 17,4 → 5,5 | 5 564 (2 091/3 397) → 1 517 (566/875) | 7 556 → 3 562 | 7,8 → 1,5 |
+| fern 170 m | 60 → 169 | 16,8 → 5,9 | 5 186 (2 487/2 626) → 1 551 (748/730) | 6 719 → 2 995 | 6,9 → 2,8 |
+| max 250 m | 60 → 206 | 16,9 → 4,9 | 5 169 (2 552/2 544) → 1 622 (781/768) | 6 641 → 3 155 | 5,1 → 1,7 |
+
+Neue Welt ohne Dorf (Testwelt 4242): Draw Calls nah/mittel/fern/max 538/559/700/778 → 404/431/596/662 (Höhleneingänge).
+GPU-Zeit liegt in allen Fällen bei 1–3 ms; die Dreiecke bei weitem Zoom (2,4–4,6 Mio, davon gut die Hälfte Schatten der
+nahen Bäume) sind auf diesem Rechner kein Engpass.
+
+**Tests.** CoreTests `profiler 0.31: …` (Baum, eigene Zeit, Spitzen-Unterbereich, Takt-Runden, AddTicks mit Eltern).
+Rundgang `--tour-only=perf` (Klick auf „Held“, zweite Ebene, zurück; Zoomstufen mit FPS/Draw-Call-Zeilen; Boden-Strahl-
+Vergleich); mit `--perf-world=<Name>` in einer gespeicherten Welt, `--no-batch` schaltet das Zusammenfassen für einen
+A/B-Vergleich ab.
+
+**Grenzen.** Arbeiter-Werkzeuge (≈150 Knoten bei 40 Arbeitern), Geländekacheln (je Kachel Gelände + Baum-MultiMeshes) und
+Fern-Bäume (3 MultiMeshes je Kachel) sind nicht zusammengefasst. Bäume haben keine LOD-Stufen; bei schwacher GPU wären
+LODs für die nahen Baum-Meshes und kürzere Schatten bei weitem Zoom der nächste Schritt.

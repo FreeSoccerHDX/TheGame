@@ -105,7 +105,32 @@ public partial class SeasonLook : Node
     {
         if (_thunder?.Stream == null) return;
         _thunder.VolumeDb = -4f - Mathf.Clamp(distance / 20f, 0f, 14f);
+        _thunder.PitchScale = 1f;
         _thunder.Play();
+    }
+
+    double _rumbleTimer = 6.0;
+    /// <summary>0.31: distant rumbles played so far (tests).</summary>
+    public int Rumbles { get; private set; }
+
+    /// <summary>
+    /// 0.31: while a thunderstorm comes (or is there) the thunder rolls far away now and then – quiet and deep, no
+    /// flash; lightning (LightningEvent) strikes only once the storm is fully there (GameAuthority.LightningFromStorm).
+    /// </summary>
+    void DistantThunder(float storm, double dt)
+    {
+        if (!WeatherEnabled || storm < 0.04f || _thunder?.Stream == null)
+        {
+            _rumbleTimer = Math.Max(_rumbleTimer, 4.0);
+            return;
+        }
+        _rumbleTimer -= dt;
+        if (_rumbleTimer > 0 || _thunder.Playing) return;
+        _rumbleTimer = 9.0 + GD.Randf() * 12.0;
+        _thunder.VolumeDb = -26f + 10f * Mathf.Clamp(storm, 0f, 1f);
+        _thunder.PitchScale = 0.62f + GD.Randf() * 0.12f;
+        _thunder.Play();
+        Rumbles++;
     }
 
     public override void _Process(double delta)
@@ -135,6 +160,7 @@ public partial class SeasonLook : Node
         var at = Place?.Invoke();
         var weather = at is { } p ? clock.WeatherAt(p.X, p.Z) : clock.Weather;
         float falling = WeatherEnabled ? weather.Mix.Snow : 0f;
+        DistantThunder(weather.Mix.Storm, dt); // 0.31
         float target = (float)SeasonRules.SnowCover(clock.TotalHours, n, falling > 0.5f);
         // Snow settles and melts over a few seconds instead of popping (a debug jump snaps at once: Refresh).
         _snowNow = _snowNow < 0f ? target : Mathf.MoveToward(_snowNow, target, (float)dt * 0.25f);

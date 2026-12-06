@@ -48,6 +48,8 @@ public sealed class ServerConfig
     public bool RestoreCorrupt { get; set; } = true;
     /// <summary>Mods of the world by id (null = keep the world's own selection, mods.json).</summary>
     public List<string> Mods { get; set; }
+    /// <summary>0.31: permission groups (default, moderator, admin, own ones) and per-player groups and nodes (Permissions.cs).</summary>
+    public PermissionConfig Permissions { get; set; } = new();
 
     static readonly JsonSerializerOptions Json = new()
     {
@@ -89,6 +91,8 @@ public sealed class ServerConfig
         Bind ??= "";
         Password ??= "";
         Motd ??= "";
+        Permissions ??= new PermissionConfig();
+        Permissions.Normalize();
     }
 
     /// <summary>Writes the file atomically (temp file, then replace).</summary>
@@ -199,9 +203,74 @@ public sealed class ServerAdmin
 
     public bool Deop(string playerId)
     {
-        if (Config.Admins.RemoveAll(a => string.Equals(a, playerId, StringComparison.OrdinalIgnoreCase)) == 0) return false;
+        bool listed = Config.Admins.RemoveAll(a => string.Equals(a, playerId, StringComparison.OrdinalIgnoreCase)) > 0;
+        bool grouped = Config.Permissions.Players.TryGetValue(playerId ?? "", out var p)
+                       && p.Groups.RemoveAll(g => string.Equals(g, PermissionNodes.AdminGroup, StringComparison.OrdinalIgnoreCase)) > 0;
+        if (!listed && !grouped) return false;
         SaveConfig();
         return true;
+    }
+
+    // ---------------------------------------------------------------- 0.31 permissions
+
+    /// <summary>True when the player is in the admin group (legacy "admins" list or permissions → players → groups).</summary>
+    public bool InAdminGroup(string playerId) => Resolve(playerId).Groups.Contains(PermissionNodes.AdminGroup, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The effective permissions of a player (own nodes, groups with inheritance, default).</summary>
+    public PermissionSet Resolve(string playerId) => Config.Permissions.Resolve(playerId, IsAdminId(playerId));
+
+    /// <summary>
+    /// /grant: a node ("game.command.time", "-game.command.op", "mymod.*") or a group ("@moderator") for a player.
+    /// Returns null when done, else the German problem.
+    /// </summary>
+    public string Grant(string playerId, string name, string what)
+    {
+        if (!NetRules.IsValidPlayerId(playerId)) return "Ungültige Spieler-Id.";
+        var p = Config.Permissions.Player(playerId);
+        if (!string.IsNullOrWhiteSpace(name)) p.Name = name;
+        if (what != null && what.StartsWith("@"))
+        {
+            string g = PermissionNodes.Clean(what[1..]);
+            if (g == null || !Config.Permissions.Groups.ContainsKey(g)) return $"Gruppe „{what[1..]}“ gibt es nicht (/gruppen).";
+            if (g == PermissionNodes.DefaultGroup) return "In der Gruppe „default“ ist jeder schon.";
+            if (p.Groups.Contains(g, StringComparer.OrdinalIgnoreCase)) return $"Schon in der Gruppe „{g}“.";
+            p.Groups.Add(g);
+        }
+        else
+        {
+            string node = PermissionNodes.Clean(what);
+            if (node == null || !PermissionNodes.IsValid(node)) return $"Ungültiges Recht „{what}“ (z. B. game.command.time, game.command.*, -game.command.op).";
+            string opposite = node.StartsWith("-") ? node[1..] : "-" + node;
+            p.Permissions.RemoveAll(x => x == opposite);
+            if (p.Permissions.Contains(node)) return $"Das Recht „{node}“ ist schon eingetragen.";
+            p.Permissions.Add(node);
+        }
+        SaveConfig();
+        return null;
+    }
+
+    /// <summary>/revoke: removes a node or a group ("@moderator"; "@admin" also clears the legacy admin list). Null = done.</summary>
+    public string Revoke(string playerId, string what)
+    {
+        Config.Permissions.Players.TryGetValue(playerId ?? "", out var p);
+        bool removed;
+        if (what != null && what.StartsWith("@"))
+        {
+            string g = PermissionNodes.Clean(what[1..]);
+            removed = p != null && p.Groups.RemoveAll(x => x == g) > 0;
+            if (g == PermissionNodes.AdminGroup)
+                removed |= Config.Admins.RemoveAll(a => string.Equals(a, playerId, StringComparison.OrdinalIgnoreCase)) > 0;
+            if (!removed) return $"Nicht in der Gruppe „{g}“.";
+        }
+        else
+        {
+            string node = PermissionNodes.Clean(what);
+            removed = p != null && p.Permissions.Remove(node ?? "");
+            if (!removed) return $"Das Recht „{what}“ ist nicht eigens eingetragen (Gruppenrechte ändert man in server.json).";
+        }
+        if (p != null && p.Groups.Count == 0 && p.Permissions.Count == 0) Config.Permissions.Players.Remove(playerId);
+        SaveConfig();
+        return null;
     }
 
     public void Ban(BanEntry ban)
@@ -243,7 +312,7 @@ public sealed class ServerAdmin
 /// <summary>German texts of the admin layer (shown to players).</summary>
 public static class AdminText
 {
-    public static string NoRights(string command) => $"Dazu fehlen dir die Rechte: „/{command}“ dürfen nur Admins benutzen.";
+    public static string NoRights(string command) => $"Dazu fehlen dir die Rechte: „/{command}“ darfst du nicht benutzen.";
     public static string Kicked(string reason) => string.IsNullOrWhiteSpace(reason) ? "Du wurdest vom Server geworfen." : $"Du wurdest vom Server geworfen. Grund: {reason}";
     public static string BannedNow(string reason) => string.IsNullOrWhiteSpace(reason) ? "Du wurdest auf diesem Server gesperrt." : $"Du wurdest auf diesem Server gesperrt. Grund: {reason}";
     public static string Banned(string reason) => string.IsNullOrWhiteSpace(reason) ? "Du bist auf diesem Server gesperrt." : $"Du bist auf diesem Server gesperrt. Grund: {reason}";
@@ -255,46 +324,93 @@ public static class AdminCommands
 {
     public const int MaxChatLength = 200;
 
-    /// <summary>Command → (admin only, German help line). German aliases map to the same commands.</summary>
-    public static readonly IReadOnlyDictionary<string, (bool AdminOnly, string Help)> All = new Dictionary<string, (bool, string)>
+    /// <summary>
+    /// 0.31: the game's own commands for the registry (GameAuthority.Commands.cs). Permission "game.command.&lt;name&gt;"
+    /// unless set; the default groups (PermissionConfig.DefaultGroups) decide who may use them.
+    /// </summary>
+    public static List<CommandSpec> BuiltIns()
     {
-        ["help"] = (false, "/hilfe – diese Liste"),
-        ["players"] = (false, "/players – wer ist verbunden (mit Rolle)"),
-        ["kick"] = (true, "/kick <Name|#Id> [Grund] – Spieler hinauswerfen"),
-        ["ban"] = (true, "/ban <Name|#Id|Spieler-Id> [Grund] – Spieler sperren (bleibt gespeichert)"),
-        ["unban"] = (true, "/unban <Name|Spieler-Id> – Sperre aufheben"),
-        ["save"] = (true, "/save – Welt jetzt speichern"),
-        ["backup"] = (true, "/backup – Sicherung der Welt anlegen"),
-        ["restore"] = (true, "/restore [Datei|neueste] – Sicherung zurückspielen (nur dedizierter Server, startet neu)"),
-        ["time"] = (true, "/time <HH:MM> – Uhrzeit setzen"),
-        ["weather"] = (true, "/weather <klar|bewölkt|nebel|regen|gewitter|auto> – Wetter setzen"),
-        ["say"] = (true, "/say <Text> – Servernachricht an alle"),
-        ["op"] = (true, "/op <Name|Spieler-Id> – Adminrechte geben"),
-        ["deop"] = (true, "/deop <Name|Spieler-Id> – Adminrechte nehmen"),
-        ["status"] = (true, "/status – Zustand des Servers"),
-    };
+        static CommandSpec C(string name, string usage, string desc, string[] aliases = null, CommandArg[] args = null, string perm = null, string details = "") => new()
+        {
+            Name = name, Usage = usage, Description = desc, Aliases = aliases ?? Array.Empty<string>(), Args = args ?? Array.Empty<CommandArg>(),
+            Permission = perm ?? PermissionNodes.Command(name), Details = details,
+        };
+        var player = new CommandArg("Spieler", Completers.Player);
+        var reason = new CommandArg("Grund", Optional: true, Rest: true);
+        return new List<CommandSpec>
+        {
+            C("help", "/hilfe [Seite|Befehl]", "Befehle seitenweise oder einen Befehl genau erklären", new[] { "hilfe", "?" },
+                new[] { new CommandArg("Seite|Befehl", Completers.Command, true) }),
+            C("players", "/players", "Wer ist verbunden (mit Gruppe)", new[] { "spieler", "list" }),
+            C("perms", "/rechte [Spieler|@Gruppe]", "Eigene Rechte und Gruppen zeigen (andere: Recht game.command.permissions)", new[] { "rechte" },
+                new[] { new CommandArg("Spieler|@Gruppe", Completers.Player, true) }),
+            C("groups", "/gruppen", "Rechtegruppen mit Vererbung zeigen", new[] { "gruppen" }, perm: "game.command.permissions"),
+            C("grant", "/grant <Spieler> <Recht|@Gruppe>", "Einem Spieler ein Recht oder eine Gruppe geben (bleibt gespeichert)", new[] { "erlauben" },
+                new[] { player, new CommandArg("Recht|@Gruppe", Completers.Permission) }, "game.command.permissions",
+                "Gibt einem Spieler ein Recht (game.command.time, game.command.*, -game.command.op verbietet) oder eine Gruppe (@moderator). Steht danach in server.json."),
+            C("revoke", "/revoke <Spieler> <Recht|@Gruppe>", "Ein eigens gegebenes Recht oder eine Gruppe wieder nehmen", new[] { "entziehen" },
+                new[] { player, new CommandArg("Recht|@Gruppe", Completers.Permission) }, "game.command.permissions"),
+            C("kick", "/kick <Spieler> [Grund]", "Spieler hinauswerfen", new[] { "kicken" }, new[] { player, reason }),
+            C("ban", "/ban <Spieler|Spieler-Id> [Grund]", "Spieler sperren (bleibt gespeichert)", new[] { "sperren" }, new[] { player, reason }),
+            C("unban", "/unban <Name|Spieler-Id>", "Sperre aufheben", new[] { "entsperren" }, new[] { new CommandArg("Gesperrter", Completers.Banned) }),
+            C("save", "/save", "Welt jetzt speichern", new[] { "speichern" }),
+            C("backup", "/backup", "Sicherung der Welt anlegen", new[] { "sichern" }),
+            C("restore", "/restore [Datei|neueste]", "Sicherung zurückspielen (nur dedizierter Server, startet neu)", null,
+                new[] { new CommandArg("Datei|neueste", Optional: true, Options: new List<string> { "neueste" }) }),
+            C("time", "/time <HH:MM>", "Uhrzeit setzen", new[] { "zeit" }, new[] { new CommandArg("HH:MM", Completers.Time) }),
+            C("weather", "/weather <klar|bewölkt|nebel|regen|gewitter|schnee|auto>", "Wetter setzen", new[] { "wetter" },
+                new[] { new CommandArg("Wetter", Completers.Weather) }),
+            C("say", "/say <Text>", "Servernachricht an alle", null, new[] { new CommandArg("Text", Rest: true) }),
+            C("op", "/op <Spieler|Spieler-Id>", "Adminrechte geben (Gruppe admin)", null, new[] { player }),
+            C("deop", "/deop <Spieler|Spieler-Id>", "Adminrechte nehmen", null, new[] { player }),
+            C("status", "/status", "Zustand des Servers"),
+            C("give", "/give <Spieler> <Gegenstand> [Menge]", "Gegenstände ins Dorflager eines Spielers legen", new[] { "geben" },
+                new[] { player, new CommandArg("Gegenstand", Completers.Item), new CommandArg("Menge", Optional: true, Options: new List<string> { "1", "10", "50", "100" }) }),
+        };
+    }
 
-    static readonly Dictionary<string, string> Aliases = new(StringComparer.OrdinalIgnoreCase)
+    static CommandRegistry _defaults;
+    static PermissionSet _defaultPlayer;
+
+    /// <summary>The built-in commands alone (parsing, the compatibility checks below).</summary>
+    public static CommandRegistry Defaults
     {
-        ["hilfe"] = "help", ["?"] = "help", ["spieler"] = "players", ["list"] = "players", ["kicken"] = "kick", ["sperren"] = "ban",
-        ["entsperren"] = "unban", ["speichern"] = "save", ["sichern"] = "backup", ["zeit"] = "time", ["wetter"] = "weather",
-    };
+        get
+        {
+            if (_defaults != null) return _defaults;
+            var r = new CommandRegistry();
+            foreach (var c in BuiltIns()) r.Register(c);
+            return _defaults = r;
+        }
+    }
 
-    /// <summary>Canonical command name of a chat line starting with '/', or null for plain chat.</summary>
+    /// <summary>What a player without a group may do (the default group of a fresh server.json).</summary>
+    public static PermissionSet DefaultPlayer
+    {
+        get
+        {
+            if (_defaultPlayer != null) return _defaultPlayer;
+            var cfg = new PermissionConfig();
+            cfg.Normalize();
+            return _defaultPlayer = cfg.Resolve(null, false);
+        }
+    }
+
+    /// <summary>Canonical command name of a chat line starting with '/', or null for plain chat (unknown names stay as typed).</summary>
     public static string NameOf(string line)
     {
         var t = Tokenize(line);
         if (t.Count == 0 || !t[0].StartsWith("/") || t[0].Length < 2) return null;
         string n = t[0][1..].ToLowerInvariant();
-        return Aliases.TryGetValue(n, out var a) ? a : n;
+        return Defaults.Find(n)?.Name ?? n;
     }
 
-    public static bool IsKnown(string name) => name != null && All.ContainsKey(name);
+    public static bool IsKnown(string name) => name != null && Defaults.Find(name) != null;
 
-    /// <summary>True when only admins may run this command (unknown commands count as admin-only).</summary>
-    public static bool NeedsAdmin(string name) => !IsKnown(name) || All[name].AdminOnly;
+    /// <summary>True when a player without a group may not run this built-in command (unknown commands count as admin-only).</summary>
+    public static bool NeedsAdmin(string name) => !IsKnown(name) || !DefaultPlayer.Has(Defaults.Find(name).Permission);
 
-    /// <summary>The permission check: null = allowed, else the German refusal.</summary>
+    /// <summary>The permission check of the default groups: null = allowed, else the German refusal.</summary>
     public static string Check(string name, bool isAdmin) =>
         !IsKnown(name) ? AdminText.Unknown : NeedsAdmin(name) && !isAdmin ? AdminText.NoRights(name) : null;
 
@@ -329,9 +445,6 @@ public static class AdminCommands
 
     /// <summary>Text after the first <paramref name="skip"/> tokens (the rest of the line, e.g. a reason).</summary>
     public static string Rest(List<string> tokens, int skip) => string.Join(" ", tokens.Skip(skip)).Trim();
-
-    public static string HelpText(bool admin) =>
-        "Befehle: " + string.Join(" · ", All.Where(kv => admin || !kv.Value.AdminOnly).Select(kv => kv.Value.Help));
 
     /// <summary>
     /// Finds a connected player by "#NetId", PlayerId, exact name (case-insensitive) or a unique

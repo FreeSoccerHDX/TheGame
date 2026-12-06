@@ -451,10 +451,11 @@
       },
     },
     // 0.13: the well draws water into the village water stock while its worker works (GameAuthority.TownCentre.cs).
+    // 0.31: the hero drinks at the well (left click, free); the town centre only until the village has a well.
     {
       "id": "building.well",
       "name": "Brunnen",
-      "description": "Ein gemauerter Ziehbrunnen. Sein Arbeiter schöpft Wasser ins Dorflager (30 Wasser pro Minute); getrunken wird am Dorfzentrum. Wird immer besetzt, auch wenn „Nahrung“ aus ist.",
+      "description": "Ein gemauerter Ziehbrunnen. Sein Arbeiter schöpft Wasser ins Dorflager (30 Wasser pro Minute). Dein Held trinkt direkt hier: Linksklick auf den Brunnen. Wird immer besetzt, auch wenn „Nahrung“ aus ist.",
       "category": "Nahrung",
       "sizeX": 2,
       "sizeZ": 2,
@@ -582,6 +583,65 @@
       "workerSlots": 1,
       "jobCategory": "build",
       "defense": { "kind": "tower", "range": 20, "damage": 10, "seconds": 1.5 },
+    },
+    // 0.31 stone defence (age "Handwerk", src/Game/Defense.cs "tier" 1): drawn and placed like the wooden ones;
+    // a stone wall line drawn over a palisade replaces it segment by segment (its wood goes back to the stockpile),
+    // stone gates and towers go over wall segments too. Walls join their neighbours (WallJoin, DefenseModels).
+    {
+      "id": "building.stone_wall",
+      "name": "Steinmauer",
+      "description": "Eine gemauerte Wehrmauer mit Zinnen – hält dreimal so viel aus wie eine Palisade.\nLinksklick halten und eine Linie ziehen: jeder Meter ist ein Abschnitt (4 Stein, 1 Brett).\nÜber eine Palisade gezogen ersetzt sie diese (das Holz kommt zurück ins Lager).",
+      "category": "Verteidigung",
+      "age": "age.craft",
+      "sizeX": 1,
+      "sizeZ": 1,
+      "height": 2.8,
+      "cost": [
+        { "item": "item.stone", "amount": 4 },
+        { "item": "item.planks", "amount": 1 },
+      ],
+      "icon": "stone_wall.png",
+      "buildSeconds": 8,
+      "health": 600,
+      "defense": { "kind": "wall", "tier": 1 },
+    },
+    {
+      "id": "building.stone_gate",
+      "name": "Steintor",
+      "description": "Ein gemauertes Torhaus mit schweren Bohlentüren: deine Arbeiter und Helden gehen hindurch, Gegner nicht.\nKann auf Mauern, Palisaden und ein Holztor gesetzt werden und ersetzt sie dort.",
+      "category": "Verteidigung",
+      "age": "age.craft",
+      "sizeX": 3,
+      "sizeZ": 1,
+      "height": 3.6,
+      "cost": [
+        { "item": "item.stone", "amount": 30 },
+        { "item": "item.planks", "amount": 10 },
+      ],
+      "icon": "stone_gate.png",
+      "buildSeconds": 25,
+      "health": 1200,
+      "defense": { "kind": "gate", "tier": 1 },
+    },
+    {
+      "id": "building.stone_tower",
+      "name": "Steinturm",
+      "description": "Ein hoher gemauerter Turm für zwei Bogenschützen: sie schießen auf Gegner in 28 m Umkreis.\nBei Alarm wird er sofort besetzt. Kann auf Mauern und einen Wachturm gesetzt werden und ersetzt sie dort.",
+      "category": "Verteidigung",
+      "age": "age.craft",
+      "sizeX": 2,
+      "sizeZ": 2,
+      "height": 7.2,
+      "cost": [
+        { "item": "item.stone", "amount": 60 },
+        { "item": "item.planks", "amount": 20 },
+      ],
+      "icon": "stone_tower.png",
+      "buildSeconds": 45,
+      "health": 1000,
+      "workerSlots": 2,
+      "jobCategory": "build",
+      "defense": { "kind": "tower", "range": 28, "damage": 12, "seconds": 1.5, "tier": 1 },
     },
     // 0.15 research buildings (techs.json "building"): each has its own research window and queue.
     {

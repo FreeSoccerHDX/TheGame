@@ -18,13 +18,17 @@ namespace ModularSandbox.UI;
 /// a combination was used while it was held. State persists in the settings
 /// (<see cref="GameSettings.ProfilerFrame"/>, <see cref="GameSettings.ProfilerTick"/>).
 /// The text is rebuilt 4 times a second; the profiler records only while an overlay is shown.
+/// 0.31 drill-down: a click on a row marked "▸" zooms into that section and lists its sub-sections
+/// (nested scopes) with the same columns plus the section's own time; the breadcrumb line leads back.
+/// The frame table also shows render statistics (draw calls and objects of the visible and the shadow
+/// passes, triangles, render time on CPU and GPU, see <see cref="RenderStats"/>).
 /// </summary>
 public partial class ProfilerOverlay : VBoxContainer
 {
     public const Key FrameKey = Key.F, TickKey = Key.T;
     public const int MaxRows = 15;
     const double RefreshInterval = 0.25;
-    const int NameWidth = 24;
+    const int NameWidth = 30;
 
     static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
 
@@ -39,6 +43,17 @@ public partial class ProfilerOverlay : VBoxContainer
         ["piles"] = "Haufen", ["mines"] = "Minen", ["saplings"] = "Setzlinge", ["remotes"] = "Mitspieler",
         ["selection"] = "Auswahl", ["overlays"] = "Bereichsanzeige", ["daynight"] = "Tag/Nacht", ["snapshot"] = "Snapshot",
         ["profiler"] = "Profiler selbst",
+        // 0.31: inside the hero ("Held")
+        ["hero.input"] = "Eingabe, Klickziel", ["hero.work"] = "Arbeiten, Aufheben", ["hero.hover"] = "Zeiger-Ziel (Tooltip)",
+        ["pick.ground"] = "Boden unter Zeiger", ["hero.pick.pile"] = "Haufen unter Zeiger", ["hero.pick.building"] = "Gebäude unter Zeiger",
+        ["hero.pick.node"] = "Baum/Fels unter Zeiger", ["hero.pick.water"] = "Wasser unter Zeiger", ["hero.hover.text"] = "Tooltip-Text",
+        ["hero.pickup"] = "Haufen in Reichweite", ["hero.jobs"] = "Abbau, Bau, Kampf", ["hero.highlight"] = "Hervorhebung",
+        ["hero.move"] = "Bewegung, Kollision", ["hero.elevation"] = "Höhe, Schwimmen", ["hero.animate"] = "Figur-Animation",
+        ["hero.marker"] = "Zielring, Wegpunkte", ["hero.death"] = "Niederlage",
+        // 0.31: inside other sections
+        ["terrain.drain"] = "fertige Kacheln einbauen", ["terrain.plan"] = "Kacheln planen", ["terrain.dispatch"] = "Aufträge verteilen",
+        ["terrain.visibility"] = "Sichtbarkeit", ["terrain.regrowth"] = "nachwachsende Felsen",
+        ["main.hud"] = "HUD-Werte, F2-Fenster", ["main.interaction"] = "Tooltip, Arbeitsbalken", ["main.village"] = "Bauarbeit des Helden",
         // tick
         ["crafting"] = "Handwerk", ["vitals"] = "Hunger/Durst", ["stations"] = "Stationen", ["clock"] = "Uhr/Wetter",
         ["power"] = "Strom", ["machines"] = "Maschinen", ["village"] = "Dorf", ["tech"] = "Forschung",
@@ -53,6 +68,8 @@ public partial class ProfilerOverlay : VBoxContainer
     readonly Hud _hud;
     readonly PanelContainer _framePanel, _tickPanel;
     readonly RichTextLabel _frameText, _tickText;
+    /// <summary>0.31: the section each table is zoomed into (null = top level).</summary>
+    ProfileSection _frameFocus, _tickFocus;
     long _lastFrame;
     double _refresh;
     bool _held, _combo;
@@ -72,9 +89,11 @@ public partial class ProfilerOverlay : VBoxContainer
         SetAnchorsPreset(LayoutPreset.TopRight);
         GrowHorizontal = GrowDirection.Begin;
         OffsetRight = -20;
-        OffsetTop = 176; // below the "Untätige Arbeiter" button (UnitPanel)
+        OffsetTop = 176; // 0.31: follows HudColumn.ProfilerTop (below "Untätige Arbeiter" and "Ereignisse")
         (_framePanel, _frameText) = MakePanel();
         (_tickPanel, _tickText) = MakePanel();
+        _frameText.MetaClicked += meta => OnMeta(_frameText, meta.AsString(), tick: false);
+        _tickText.MetaClicked += meta => OnMeta(_tickText, meta.AsString(), tick: true);
         Sync();
     }
 
@@ -89,8 +108,11 @@ public partial class ProfilerOverlay : VBoxContainer
             FitContent = true,
             AutowrapMode = TextServer.AutowrapMode.Off,
             ScrollActive = false,
-            MouseFilter = MouseFilterEnum.Ignore,
-            CustomMinimumSize = new Vector2(560, 0),
+            // 0.31: rows are links (drill-down); the panel itself stays click-through.
+            MouseFilter = MouseFilterEnum.Stop,
+            MetaUnderlined = false,
+            CustomMinimumSize = new Vector2(610, 0),
+            MouseDefaultCursorShape = CursorShape.PointingHand,
         };
         text.AddThemeFontOverride("normal_font", mono);
         text.AddThemeFontOverride("bold_font", mono);
@@ -105,6 +127,7 @@ public partial class ProfilerOverlay : VBoxContainer
     {
         AddChild(_framePanel);
         AddChild(_tickPanel);
+        RenderStats.Measure(GetViewport(), FrameOn);
     }
 
     public override void _EnterTree() => GameSettings.Changed += Sync;
@@ -113,7 +136,58 @@ public partial class ProfilerOverlay : VBoxContainer
     {
         GameSettings.Changed -= Sync;
         Profiler.SetEnabled(false);
+        RenderStats.Measure(GetViewport(), false);
     }
+
+    // ---------------------------------------------------------------- drill-down (0.31)
+
+    /// <summary>Section the frame table shows the children of (null = top level).</summary>
+    public ProfileSection FrameFocus => _frameFocus;
+    public ProfileSection TickFocus => _tickFocus;
+
+    /// <summary>Zooms the frame (or tick) table into <paramref name="s"/> (null = back to the top level); redraws at once.</summary>
+    public void Focus(ProfileSection s, bool tick = false)
+    {
+        if (tick) _tickFocus = s;
+        else _frameFocus = s;
+        _refresh = 0;
+    }
+
+    /// <summary>Link in a table: "s:N" = zoom into section N, "top" = top level.</summary>
+    void OnMeta(RichTextLabel label, string meta, bool tick)
+    {
+        var c = tick ? Profiler.Tick : Profiler.Frame;
+        if (meta == "top") Focus(null, tick);
+        else if (meta.StartsWith("s:", StringComparison.Ordinal) && int.TryParse(meta.AsSpan(2), NumberStyles.Integer, CultureInfo.InvariantCulture, out int i) && c.At(i) is { } s)
+            Focus(s, tick);
+        if (label.IsInsideTree()) label.AcceptEvent(); // the click does not reach the world
+        Redraw();
+    }
+
+    /// <summary>Rebuilds the visible tables now (tests, clicks).</summary>
+    public void Redraw()
+    {
+        _refresh = 0;
+        if (!Profiler.Enabled) return;
+        long now = Stopwatch.GetTimestamp();
+        if (FrameOn)
+        {
+            Profiler.Frame.Compute(now);
+            _frameText.Text = FrameText(now);
+        }
+        if (TickOn)
+        {
+            Profiler.Tick.Compute(now);
+            _tickText.Text = TickText(now);
+        }
+    }
+
+    /// <summary>Meta id of a section row (tests).</summary>
+    public static string MetaOf(ProfileSection s) => s == null ? "top" : "s:" + s.Index.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>Simulates a click on a link of a table (tests): the same handler as a mouse click.</summary>
+    public void ClickMeta(string meta, bool tick = false) =>
+        (tick ? _tickText : _frameText).EmitSignal(RichTextLabel.SignalName.MetaClicked, meta);
 
     public bool FrameOn => GameSettings.Current.ProfilerFrame;
     public bool TickOn => GameSettings.Current.ProfilerTick;
@@ -145,6 +219,9 @@ public partial class ProfilerOverlay : VBoxContainer
         _framePanel.Visible = FrameOn;
         _tickPanel.Visible = TickOn;
         Profiler.SetEnabled(FrameOn || TickOn);
+        if (IsInsideTree()) RenderStats.Measure(GetViewport(), FrameOn);
+        if (!FrameOn) _frameFocus = null;
+        if (!TickOn) _tickFocus = null;
         _refresh = 0;
     }
 
@@ -205,6 +282,7 @@ public partial class ProfilerOverlay : VBoxContainer
         if (Profiler.Enabled && _lastFrame != 0) Profiler.Frame.EndFrame(now - _lastFrame, now);
         _lastFrame = now;
         if (!Profiler.Enabled) return;
+        OffsetTop = HudColumn.ProfilerTop; // 0.31: stacked below the idle button and the event button/card
         using var prof = Profiler.Scope("profiler");
         _refresh -= delta;
         if (_refresh > 0) return;
@@ -212,6 +290,7 @@ public partial class ProfilerOverlay : VBoxContainer
         UpdateClientRates(now);
         if (FrameOn)
         {
+            RenderStats.Sample(GetViewport());
             Profiler.Frame.Compute(now);
             _frameText.Text = FrameText(now);
         }
@@ -247,11 +326,12 @@ public partial class ProfilerOverlay : VBoxContainer
         double fps = Engine.GetFramesPerSecond();
         double process = Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000.0;
         double physics = Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000.0;
-        int draws = (int)Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame);
-        int objects = (int)Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame);
         sb.Append("[b][color=#8fd3ff]BILD[/color][/b]  ").Append(F(fps, "0")).Append(" FPS · Bild Ø ").Append(F(c.AvgMs)).Append(" ms · p95 ")
             .Append(F(c.P95Ms)).Append(" · max ").Append(F(c.MaxMs)).Append('\n');
-        sb.Append(Dim($"Logik {F(process)} ms · Physik {F(physics)} ms · Draw Calls {UiTheme.Number(draws)} · Objekte {UiTheme.Number(objects)}")).Append('\n');
+        sb.Append(Dim($"Logik {F(process)} ms · Physik {F(physics)} ms · Rendern CPU {F(RenderStats.CpuMs, "0.0")} ms · GPU {F(RenderStats.GpuMs, "0.0")} ms")).Append('\n');
+        // 0.31: render statistics (visible pass incl. depth pre-pass, and all shadow passes).
+        sb.Append(Dim($"Draw Calls {UiTheme.Number(RenderStats.TotalDrawCalls)} (Bild {UiTheme.Number(RenderStats.DrawCalls)} · Schatten {UiTheme.Number(RenderStats.ShadowDrawCalls)})"
+            + $" · Objekte {UiTheme.Number(RenderStats.TotalObjects)} · Dreiecke {RenderStats.Count(RenderStats.TotalPrimitives)}")).Append('\n');
         AppendTable(sb, c, "nicht erfasst (Rendern/Warten)");
         AppendSpikes(sb, c, now);
         return sb.ToString();
@@ -292,18 +372,50 @@ public partial class ProfilerOverlay : VBoxContainer
         return sb.ToString();
     }
 
+    /// <summary>One row of a table: a section and its indent (0.31: rows with children are links).</summary>
+    readonly List<(ProfileSection S, int Indent)> _rows = new();
+    readonly List<ProfileSection> _sorted = new();
+
+    static readonly Comparison<ProfileSection> ByAvg = (a, b) => b.AvgMs.CompareTo(a.AvgMs);
+
+    /// <summary>Children of <paramref name="parent"/> (null = top level) with time in the window, most expensive first.</summary>
+    List<ProfileSection> SortedChildren(ProfileChannel c, ProfileSection parent, List<ProfileSection> into)
+    {
+        into.Clear();
+        var list = parent == null ? c.Roots : parent.Children;
+        foreach (var s in list)
+            if (s.AvgMs > 0 || s.MaxMs > 0) into.Add(s);
+        into.Sort(ByAvg);
+        return into;
+    }
+
     void AppendTable(StringBuilder sb, ProfileChannel c, string uncoveredLabel)
     {
+        bool tick = c == Profiler.Tick;
+        var focus = tick ? _tickFocus : _frameFocus;
+        if (focus != null && c.At(focus.Index) != focus) focus = null; // channel was rebuilt
+        AppendBreadcrumb(sb, focus, tick);
         sb.Append(Dim(Pad("Bereich", NameWidth) + Col("letzt") + Col("Ø") + Col("max") + Col("ms/s") + Col("×") + Col("%"))).Append('\n');
-        var rows = c.Sections.Where(s => s.AvgMs > 0 || s.MaxMs > 0).OrderByDescending(s => s.AvgMs).ToList();
-        int shown = 0;
+
+        // Rows: the children of the focus (top level: the roots), each followed by its own big children
+        // (at least 5 % of the sample) so the expensive parts stay visible without a click.
+        _rows.Clear();
+        var top = SortedChildren(c, focus, new List<ProfileSection>());
+        foreach (var s in top)
+        {
+            _rows.Add((s, 0));
+            foreach (var k in SortedChildren(c, s, _sorted))
+                if (k.SharePct >= 5 && k.AvgMs >= 0.05) _rows.Add((k, 1));
+        }
+        int shown = 0, rest = 0;
         double restAvg = 0, restMax = 0, restPerSecond = 0;
-        foreach (var s in rows)
+        foreach (var (s, indent) in _rows)
         {
             if (shown >= MaxRows)
             {
-                if (s.Depth == 0)
+                if (indent == 0)
                 {
+                    rest++;
                     restAvg += s.AvgMs;
                     restMax = Math.Max(restMax, s.MaxMs);
                     restPerSecond += s.MsPerSecond;
@@ -311,18 +423,59 @@ public partial class ProfilerOverlay : VBoxContainer
                 continue;
             }
             shown++;
-            string name = new string(' ', Math.Min(s.Depth, 3) * 2) + LabelOf(s.Name, c == Profiler.Tick);
-            string line = Pad(name, NameWidth) + Col(T(s.LastMs)) + Col(T(s.AvgMs)) + Col(T(s.MaxMs)) + Col(F(s.MsPerSecond, s.MsPerSecond < 10 ? "0.0" : "0"))
-                + Col(F(s.CallsPerSample, s.CallsPerSample >= 10 ? "0" : "0.#")) + Col(F(s.SharePct, "0"));
-            sb.Append(Colored(line, s.SharePct, s.Depth)).Append('\n');
+            AppendRow(sb, s, indent, tick, LabelOf(s.Name, tick));
         }
-        if (rows.Count > shown)
-            sb.Append(Dim(Pad($"sonstige ({rows.Count - shown})", NameWidth) + Col("") + Col(T(restAvg)) + Col(T(restMax)) + Col(F(restPerSecond, restPerSecond < 10 ? "0.0" : "0")))).Append('\n');
-        if (uncoveredLabel != null && c.AvgMs > 0)
+        if (rest > 0)
+            sb.Append(Dim(Pad($"sonstige ({rest})", NameWidth) + Col("") + Col(T(restAvg)) + Col(T(restMax)) + Col(F(restPerSecond, restPerSecond < 10 ? "0.0" : "0")))).Append('\n');
+        if (focus != null)
         {
-            double rest = Math.Max(0, c.AvgMs - c.CoveredMs);
-            sb.Append(Dim(Pad(uncoveredLabel, NameWidth + 7) + Col(T(rest)) + Col("") + Col("") + Col("") + Col(F(rest / c.AvgMs * 100, "0")))).Append('\n');
+            // Own time of the zoomed section: what its sub-sections do not cover.
+            if (focus.Children.Count > 0)
+            {
+                string line = Pad("  eigene Zeit (ohne Unterbereiche)", NameWidth + 7) + Col(T(focus.SelfAvgMs)) + Col(T(focus.SelfMaxMs)) + Col("") + Col("")
+                    + Col(F(c.AvgMs > 0 ? focus.SelfAvgMs / c.AvgMs * 100 : 0, "0"));
+                sb.Append(Dim(line)).Append('\n');
+            }
+            else sb.Append(Dim("  (keine Unterbereiche gemessen)")).Append('\n');
         }
+        else if (uncoveredLabel != null && c.AvgMs > 0)
+        {
+            double uncovered = Math.Max(0, c.AvgMs - c.CoveredMs);
+            sb.Append(Dim(Pad(uncoveredLabel, NameWidth + 7) + Col(T(uncovered)) + Col("") + Col("") + Col("") + Col(F(uncovered / c.AvgMs * 100, "0")))).Append('\n');
+        }
+    }
+
+    /// <summary>Path of the zoomed section as links back up ("Bild › Held › …"), or the click hint at the top level.</summary>
+    static void AppendBreadcrumb(StringBuilder sb, ProfileSection focus, bool tick)
+    {
+        if (focus == null)
+        {
+            sb.Append(Dim("▸ = Klick zeigt die Unterbereiche")).Append('\n');
+            return;
+        }
+        var chain = new List<ProfileSection>();
+        for (var s = focus; s != null; s = s.Parent) chain.Insert(0, s);
+        sb.Append("[url=top][color=#8fd3ff]◂ ").Append(tick ? "Takt" : "Bild").Append("[/color][/url]");
+        foreach (var s in chain)
+        {
+            sb.Append(Dim(" › "));
+            string label = Escape(LabelOf(s.Name, tick));
+            if (s == focus) sb.Append("[b]").Append(label).Append("[/b]");
+            else sb.Append("[url=").Append(MetaOf(s)).Append("][color=#8fd3ff]").Append(label).Append("[/color][/url]");
+        }
+        sb.Append(Dim($"  Ø {T(focus.AvgMs)} ms · max {T(focus.MaxMs)} ms")).Append('\n');
+    }
+
+    static void AppendRow(StringBuilder sb, ProfileSection s, int indent, bool tick, string label)
+    {
+        bool link = s.Children.Count > 0;
+        string name = new string(' ', indent * 2) + (link ? "▸ " : "  ") + label;
+        string line = Pad(name, NameWidth) + Col(T(s.LastMs)) + Col(T(s.AvgMs)) + Col(T(s.MaxMs)) + Col(F(s.MsPerSecond, s.MsPerSecond < 10 ? "0.0" : "0"))
+            + Col(F(s.CallsPerSample, s.CallsPerSample >= 10 ? "0" : "0.#")) + Col(F(s.SharePct, "0"));
+        if (link) sb.Append("[url=").Append(MetaOf(s)).Append(']');
+        sb.Append(Colored(line, s.SharePct, indent));
+        if (link) sb.Append("[/url]");
+        sb.Append('\n');
     }
 
     static void AppendSpikes(StringBuilder sb, ProfileChannel c, long now)
@@ -333,6 +486,7 @@ public partial class ProfilerOverlay : VBoxContainer
         {
             double ago = (now - s.Stamp) / (double)Stopwatch.Frequency;
             string top = s.Top == null ? "" : $" · {LabelOf(s.Top, c == Profiler.Tick)} {T(s.TopMs)} ms";
+            if (s.Sub != null) top += $" › {LabelOf(s.Sub, c == Profiler.Tick)} {T(s.SubMs)} ms"; // 0.31: the part that held most of it
             sb.Append("[color=#ffc875]").Append($"  vor {F(ago, "0")} s: {T(s.Ms)} ms (Ø {T(s.AvgMs)}){top}").Append("[/color]\n");
         }
     }

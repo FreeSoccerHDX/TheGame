@@ -26,6 +26,7 @@ public static class CaveTests
         add("caves: killed monsters stay dead; the boss falls: cleared, chest, loot to the inventory; respawn later", BossAndChest);
         add("caves: the boss slams the ground: warning first, damage only inside the circle", BossSlam);
         add("caves: caves.json state round trip, snapshot; workers are never ordered into a cave", SavesAndWorkers);
+        add("caves 0.31: mouths at a cliff face, open ground in front, terrain shaped, nothing grows there, settlements stay", CliffMouths);
     }
 
     sealed class NoNodes : INodeLookup
@@ -379,5 +380,44 @@ public static class CaveTests
         Assert.True(w.Sink.Of<NoticeEvent>().Any(n => n.Text == CaveRules.TextNoWorkers), "refused");
         Assert.True(worker.Order != UnitOrder.Move, "the worker did not take the order");
         Assert.True(w.A.Caves.WallAt(w.Site.OriginX + 2, w.Site.OriginZ + 2, 0.25), "walls are unit obstacles");
+    }
+
+    static void CliffMouths()
+    {
+        LoadData();
+        foreach (int seed in new[] { Seed, 7, 4242, 31337 })
+        {
+            var gen = seed == Seed ? Gen() : new WorldGenerator(seed, 8192, 8192);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            int legacy = gen.Caves.LegacyEntrances.Count;
+            long legacyMs = watch.ElapsedMilliseconds;
+            var open = gen.Caves.Open.ToList();
+            long ms = watch.ElapsedMilliseconds - legacyMs;
+            Console.WriteLine($"    seed {seed}: {open.Count} mouths in {ms} ms (with the settlements), 0.16 places {legacy} in {legacyMs} ms");
+            Assert.True(open.Count >= Math.Min(3, gen.Caves.LegacyEntrances.Count), $"seed {seed}: mouths found ({open.Count})");
+            foreach (var s in open)
+            {
+                var (fx, fz) = s.FrontDir;
+                double bx = -fx, bz = -fz;
+                float h = gen.Height(s.EntranceX, s.EntranceZ);
+                Assert.Near(s.EntranceHeight, h, 0.05, $"cave {s.Id}: the pad lies at the mouth's height");
+                Assert.True(gen.BaseHeight(s.EntranceX + bx * 8, s.EntranceZ + bz * 8) - s.EntranceHeight >= 5f, $"cave {s.Id}: a cliff rises behind the mouth");
+                Assert.True(gen.Height(s.EntranceX + bx * 2.5, s.EntranceZ + bz * 2.5) - h >= 3f, $"cave {s.Id}: the shaped rock face stands right behind the opening");
+                for (double d = 1; d <= 9; d += 1)
+                {
+                    float g = gen.Height(s.EntranceX + fx * d, s.EntranceZ + fz * d);
+                    Assert.True(Math.Abs(g - h) < 0.6f, $"cave {s.Id}: the path in front is flat ({d} m: {g - h:0.00})");
+                    Assert.True(gen.AtCaveMouth(s.EntranceX + fx * d, s.EntranceZ + fz * d), $"cave {s.Id}: nothing grows on the path");
+                }
+                for (double d = 10; d <= 18; d += 2)
+                    Assert.True(gen.BaseHeight(s.EntranceX + fx * d, s.EntranceZ + fz * d) - h < 2.5f, $"cave {s.Id}: no hill in front ({d} m)");
+                Assert.False(gen.InSettlement(s.EntranceX, s.EntranceZ), $"cave {s.Id}: not in an NPC settlement");
+                Assert.True(gen.Caves.BlocksMouth((int)Math.Floor(s.EntranceX + fx * 4) - 1, (int)Math.Floor(s.EntranceZ + fz * 4) - 1,
+                    (int)Math.Floor(s.EntranceX + fx * 4) + 1, (int)Math.Floor(s.EntranceZ + fz * 4) + 1), $"cave {s.Id}: no building on the path");
+                Assert.False(gen.AtCaveMouth(s.EntranceX + 40, s.EntranceZ + 40), "trees grow away from the mouth");
+            }
+            // The settlements keep the 0.16 entrance places for their distance check: same sites as without the new mouths.
+            Assert.True(gen.Caves.LegacyEntrances.Count >= 1, "the 0.16 places are known");
+        }
     }
 }

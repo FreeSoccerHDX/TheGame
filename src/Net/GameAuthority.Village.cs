@@ -418,17 +418,18 @@ public sealed partial class GameAuthority
         var items = new Dictionary<string, int>();
         foreach (var k in VillageRules.ExpandKeys(keys).Distinct()) items[k] = Village.RawCount(team, k); // 0.15: Food = every food item + its change entry
         var (w, cap) = Village.Population(team);
-        Sink?.Broadcast(new VillageEvent(team, items, w, cap));
+        Sink?.Broadcast(new VillageEvent(team, items, w, cap) { Soldiers = Village.Soldiers(team) }); // 0.31: soldiers apart
     }
 
     /// <summary>Updates workers and population limit of a team; broadcasts when they changed (or always with force).</summary>
     void SyncPopulation(int team, bool force)
     {
         if (Village == null || Buildings == null) return;
-        int workers = WorkerCount(team), cap = VillageRules.Capacity(Buildings.All, team);
+        int workers = WorkerCount(team), cap = VillageRules.Capacity(Buildings.All, team), soldiers = SoldierCount(team);
         var (w0, c0) = Village.Population(team);
-        if (!force && w0 == workers && c0 == cap) return;
+        if (!force && w0 == workers && c0 == cap && Village.Soldiers(team) == soldiers) return;
         Village.SetPopulation(team, workers, cap);
-        Sink?.Broadcast(new VillageEvent(team, null, workers, cap));
+        Village.SetSoldiers(team, soldiers); // 0.31: the top bar shows workers and soldiers apart
+        Sink?.Broadcast(new VillageEvent(team, null, workers, cap) { Soldiers = soldiers });
     }
 }

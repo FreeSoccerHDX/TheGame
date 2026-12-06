@@ -98,6 +98,10 @@ public static class Program
         WorkerLevelTests.Register(Add); // 0.30: worker intelligence levels 0-2 (stage 31)
         FarSimTests.Register(Add); // 0.30: stage 28, far machines, stations, power networks and millers (S1/S2)
         MilitaryTests.Register(Add); // 0.30: troops, Kaserne and Schießstand, commands, ranks
+        ChatCommandTests.Register(Add); // 0.31: permissions, command registry, completion, /hilfe pages, rich chat
+        WallTests.Register(Add); // 0.31: wall joints, the hero's line building, stone defence, upgrade costs by age, ramp site
+        WeatherRampTests.Register(Add); // 0.31: gradual weather (staged ramps, event storms, clients follow)
+        BuildingWindowTests.Register(Add); // 0.31: building windows, watchtower crew, soldiers apart, stock categories, tooltip wrap
 
         int passed = 0, failed = 0;
         string only = Environment.GetEnvironmentVariable("CORETESTS_ONLY"); // 0.30: run only tests whose name contains this

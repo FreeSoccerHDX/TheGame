@@ -94,7 +94,12 @@ public partial class Main
             _world.Rig.ZoomTo(24f, 38f);
             await Wait(1.0);
             await Shot(dir, "ramp_baustelle");
-            GD.Print(Inv($"[auto] ramp: site #{site?.Id} at ({site?.X}, {site?.Z}) before the bottom end; ribbon shown {_rampView?.ShownCount > 0}; hero builds {heroWorks}, workers build {workersCame} ok={site != null && heroWorks && workersCame && _rampView?.ShownCount > 0}"));
+            // 0.31: the site stands on the corridor's foot, pegs mark the corridor, the dug strip grows with the work.
+            var sfp = site?.GetFootprint();
+            bool onFoot = sfp != null && RampRules.DistanceToAxis(planned, sfp.Value.CenterX, sfp.Value.CenterZ) < 1.0;
+            bool pegs = _rampView?.PegsShown > 0;
+            float dug = _rampView?.DugShown(planned.Id) ?? -1f;
+            GD.Print(Inv($"[auto] ramp: site #{site?.Id} at ({site?.X}, {site?.Z}) on the ramp's foot {onFoot}, pegs {pegs}, dug {dug:0.00}; ribbon shown {_rampView?.ShownCount > 0}; hero builds {heroWorks}, workers build {workersCame} ok={site != null && onFoot && pegs && dug > 0 && heroWorks && workersCame && _rampView?.ShownCount > 0}"));
             int shadowRebuilds0 = _world.Buildings?.GroundShadowTerrainRebuilds ?? 0; // 0.18
             bool finished = await WaitFor(() => store.Get(planned.Id)?.Done == true, 90);
             double secs = (Time.GetTicksMsec() - t0) / 1000.0;

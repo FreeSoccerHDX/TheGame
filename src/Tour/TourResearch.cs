@@ -39,6 +39,12 @@ public partial class Main
             return;
         }
         var w = ResearchWindow.Ensure(_hud, _session);
+        var notices = new List<string>();
+        void OnNotice(GameEvent e)
+        {
+            if (e is NoticeEvent n) notices.Add(n.Text);
+        }
+        _session.Actions.EventReceived += OnNotice;
         try
         {
             // 0) Dorf reached (the tech step does it; alone it is set here), a finished school and barracks on free ground.
@@ -69,15 +75,30 @@ public partial class Main
             GD.Print($"[auto] techtree: age {TechRules.CurrentAge(tech.Of(team))?.Id}, barracks #{barracks?.Id}, school {_session.Buildings.All.Any(b => b.Def == TechSchool && b.Construction == null)} ok={barracks != null}");
             if (barracks == null) return;
 
-            // 1) The town centre's page: only its techs, age cards with 5-minute advances.
+            // 1) The town centre's page (0.31): tabs "Stufe 1 …" per age (real clicks), only its own techs (ages and
+            //    general ones, no school/Kaserne/laboratory techs), age cards with 5-minute advances, one fixed size.
             w.Open();
             await Frames(4);
-            var shown = w.ShownTechs.ToList();
+            var tabTexts = w.TabTexts;
+            var shown = new List<string>();
+            var sizes = new List<Vector2> { w.PanelSize };
+            bool fiveMin = TechRules.AgeIndex(tech.Of(team)) >= TechDatabase.AgeIndex("age.craft");
+            foreach (var age in TechDatabase.Ages)
+            {
+                Click(w.TabRect(age.Id).GetCenter());
+                await Frames(3);
+                shown.AddRange(w.ShownTechs);
+                sizes.Add(w.PanelSize);
+                if (age.Id == "age.craft")
+                {
+                    fiveMin |= w.CardTexts("age.craft").Contains("Dauer: 5:00 min");
+                    await Shot(dir, "techtree_town_stage3");
+                }
+            }
             bool onlyTown = shown.Count > 0 && shown.All(id => TechRules.BuildingOf(id) == VillageRules.TownCenter) && shown.Contains(TechStoragePits);
-            var craftCard = w.CardTexts("age.craft");
-            bool fiveMin = craftCard.Contains("Dauer: 5:00 min") || TechRules.AgeIndex(tech.Of(team)) >= TechDatabase.AgeIndex("age.craft");
-            string tabs = string.Join(",", TechRules.ResearchBuildings().Where(b => w.TabRect(b).Size.X > 0));
-            GD.Print($"[auto] techtree: town centre page techs {string.Join(",", shown)}, tabs {tabs}, Handwerk card 5 min {fiveMin} ok={onlyTown && fiveMin && tabs.Split(',').Length == 4}");
+            bool tabsOk = tabTexts.Count == TechDatabase.Ages.Count && tabTexts.All(x => x.StartsWith("Stufe ")) && TechDatabase.Ages.All(a => w.TabRect(a.Id).Size.X > 0);
+            bool fixedSize = sizes.All(x => x == sizes[0]);
+            GD.Print($"[auto] techtree: town centre page techs {string.Join(",", shown.Distinct())}, tabs {string.Join(" | ", tabTexts)}, size {sizes[0]} fixed {fixedSize}, Handwerk card 5 min {fiveMin} ok={onlyTown && fiveMin && tabsOk && fixedSize}");
 
             // 2) Vorratsgruben: the stockpile has the food but no wood, the hero carries the wood.
             var cost = TechDatabase.Get(TechStoragePits).Cost;
@@ -123,22 +144,29 @@ public partial class Main
             bool capOk = done && cap1 == expected && cap1 > cap0 && resinFull == cap1 && resinBefore == count0;
             GD.Print($"[auto] techtree: {TechStoragePits} done {done}, shown capacity {cap0} -> {cap1} (buildings {raw}, expected {expected}), stock filled to {resinFull}, contents unchanged {resinBefore == count0} ok={capOk}");
 
-            // 4) Tabs: school, barracks, laboratory (real clicks), each with its own techs.
-            bool PageOk(string def) => w.Building == def && w.ShownTechs.Any() && w.ShownTechs.All(id => TechRules.BuildingOf(id) == def);
-            Click(w.TabRect(TechSchool).GetCenter());
+            // 4) 0.31: the school's techs only in the school (a click on the school opens its page, nothing else);
+            //    the laboratory's page has only its techs; every page has the same size; the server refuses a
+            //    school tech sent to the town centre.
+            var sizeTown = w.PanelSize;
+            bool PageOk(string def) => w.Building == def && w.ShownTechs.Any() && w.ShownTechs.All(id => TechRules.BuildingOf(id) == def) && w.PanelSize == sizeTown;
+            w.Close();
+            await Frames(2);
+            var schoolB = _session.Buildings.All.FirstOrDefault(b => b.Def == TechSchool && b.Construction == null && VillageRules.TeamOf(b) == team);
+            if (schoolB != null) p.RaiseBuildingUsed(schoolB);
             await Frames(4);
-            bool school = PageOk(TechSchool);
+            bool school = schoolB != null && PageOk(TechSchool) && w.BuildingId == schoolB.Id && w.TabTexts.All(x => x.StartsWith("Stufe "));
             await Shot(dir, "techtree_school");
-            Click(w.TabRect(Barracks).GetCenter());
-            await Frames(4);
-            bool barracksPage = PageOk(Barracks);
-            await Shot(dir, "techtree_barracks");
-            Click(w.TabRect(Laboratory).GetCenter());
+            w.OpenFor(Laboratory);
             await Frames(4);
             bool lab = PageOk(Laboratory) && w.ButtonText("tech.millwright") == "Erforschen";
             await Shot(dir, "techtree_laboratory");
-            GD.Print($"[auto] techtree: tabs school {school}, barracks {barracksPage}, laboratory {lab} ok={school && barracksPage && lab}");
             w.Close();
+            notices.Clear();
+            string schoolTech = TechRules.TechsOf(TechSchool).FirstOrDefault(x => TechRules.TechProblem(x, tech.Of(team)) == null)?.Id;
+            if (schoolTech != null) _session.Actions.Send(new ResearchCommand(schoolTech, tc.Id));
+            await Frames(3);
+            bool refusedWrong = schoolTech != null && !tech.Of(team).Queue.Any(j => j.Id == schoolTech) && notices.Any(n => n.Contains("nur im Gebäude „Schule“"));
+            GD.Print($"[auto] techtree: school page {school}, laboratory page {lab}, school tech {schoolTech} at the town centre refused {refusedWrong} ({notices.LastOrDefault()}) ok={school && lab && refusedWrong}");
             await Frames(2);
 
             // 5) A click on the barracks opens its page; Langbögen runs in the barracks' queue, cancel refunds.
@@ -147,7 +175,8 @@ public partial class Main
             var troops = TroopWindow.Find(_hud); // 0.30 military: the barracks opens the troop window, its "Forschung" button the page
             if (troops != null && troops.IsOpen) Click(troops.ResearchRect.GetCenter());
             await Frames(4);
-            bool openedBarracks = w.IsOpen && w.Building == Barracks;
+            bool openedBarracks = w.IsOpen && w.Building == Barracks && w.BuildingId == barracks.Id && w.PanelSize == sizeTown;
+            await Shot(dir, "techtree_barracks");
             _authority.VillageDeposit(team, "item.wood", 100);
             _authority.VillageDeposit(team, "item.stone", 40);
             await Frames(3);
@@ -165,11 +194,62 @@ public partial class Main
         }
         finally
         {
+            _session.Actions.EventReceived -= OnNotice;
             w.Close();
         }
     }
 
     // ---------------------------------------------------------------- multiplayer
+
+    /// <summary>
+    /// 0.31 (group "research"): a school tech sent to the town centre (ResearchCommand with the town centre's id) is
+    /// refused by the server with a German notice and nothing is queued; the town centre's window shows no school
+    /// tech. Prints "[mp] research-building: … ok=…".
+    /// </summary>
+    async Task MpResearchWrongBuilding(Building tc)
+    {
+        var tech = _session.Tech;
+        int team = VillageRules.LocalTeam;
+        var notices = new List<string>();
+        void OnNotice(GameEvent e)
+        {
+            if (e is NoticeEvent n) notices.Add(n.Text);
+        }
+        _session.Actions.EventReceived += OnNotice;
+        try
+        {
+            string schoolTech = TechRules.TechsOf(TechSchool).Select(x => x.Id).FirstOrDefault(id => !tech.Of(team).Has(id));
+            if (schoolTech == null || tc == null)
+            {
+                GD.Print("[mp] research-building: no school tech or town centre ok=False");
+                return;
+            }
+            _session.Actions.Send(new ResearchCommand(schoolTech, tc.Id));
+            bool refused = await WaitFor(() => !InGame || notices.Any(n => n.Contains("nur im Gebäude")), 10);
+            await Wait(0.5);
+            if (!InGame) return;
+            bool none = !tech.Of(team).Queue.Any(j => j.Id == schoolTech) && !tech.Of(team).Has(schoolTech);
+            var w = ResearchWindow.Find(_hud);
+            bool windowClean = true;
+            if (w != null)
+            {
+                w.OpenFor(VillageRules.TownCenter, tc.Id);
+                await Frames(3);
+                foreach (var age in w.TabAges())
+                {
+                    w.ShowAge(age.Index);
+                    await Frames(2);
+                    windowClean &= w.ShownTechs.All(id => TechRules.BuildingOf(id) == VillageRules.TownCenter);
+                }
+                w.Close();
+            }
+            GD.Print($"[mp] research-building: {schoolTech} at the town centre #{tc.Id} refused={refused} ({notices.LastOrDefault(n => n.Contains("nur im Gebäude"))}) queued={!none} town window school-free={windowClean} ok={refused && none && windowClean}");
+        }
+        finally
+        {
+            _session.Actions.EventReceived -= OnNotice;
+        }
+    }
 
     /// <summary>
     /// Multiplayer step (roles "a" and "walk", group "research", after MpTech): walks to the town centre,
@@ -244,6 +324,7 @@ public partial class Main
             await WaitFor(() => !InGame || _session.Inventory.Count("item.wood") == 0, 5);
             ok = pressed && queued && researched && heroPaid > 0 && heroPaid <= needWood && shown == expected && shown > raw;
             result = Inv($"stockpile wood {stockWood} (parked {parked}), hero paid {heroPaid} of {needWood} wood, researched {TechStoragePits} {researched}, capacity buildings {raw} shown {shown} expected {expected}, in {(Time.GetTicksMsec() - start) / 1000.0:0.0} s");
+            await MpResearchWrongBuilding(tc);
         }
         finally
         {

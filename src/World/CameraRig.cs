@@ -164,6 +164,11 @@ public partial class CameraRig : Node3D
         Pitch = Mathf.Lerp(Pitch, _targetPitch, k);
         Distance = Mathf.Lerp(Distance, _targetDistance, 1f - Mathf.Exp(-dt * 8f));
 
+        if (FirstPerson && FollowTarget != null) // 0.31: caves in first person (CameraRigFirstPerson.cs)
+        {
+            ProcessFirstPerson(dt);
+            return;
+        }
         if (FollowTarget != null && FreeMode)
         {
             ProcessFree(dt);
@@ -283,6 +288,7 @@ public partial class CameraRig : Node3D
     public override void _UnhandledInput(InputEvent e)
     {
         if (!InputEnabled) return;
+        if (FirstPerson && FirstPersonInput(e)) return; // 0.31 (CameraRigFirstPerson.cs)
         if (FollowTarget != null && e.IsActionPressed("cam_free") && !e.IsEcho())
         {
             SetFreeMode(!FreeMode);

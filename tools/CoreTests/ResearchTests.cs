@@ -20,6 +20,7 @@ public static class ResearchTests
         add("research 0.15: storage research raises the capacity (town centre and every storehouse), not the contents", StorageBonus);
         add("research 0.15: production, tools, towers, walls, hero damage and training follow their modifiers", EffectHooks);
         add("research 0.15: old saves keep their techs; a job at a building type that no longer researches it moves or refunds", OldSaves);
+        add("research 0.31: a tech is researched only in its own building type; the command naming another building is refused", OwnBuildingOnly);
     }
 
     sealed class Sink : IEventSink
@@ -219,6 +220,44 @@ public static class ResearchTests
         a.Tech.Team(Team).Age = "age.village";
         a.Tech.Raise(Team);
         Assert.Near(1.40, a.ModifierFactor(Team, TechRules.KeyTrain), 1e-9, "plus the Dorf milestone");
+    }
+
+    static void OwnBuildingOnly()
+    {
+        var (a, sink, _, tc) = Setup();
+        a.Village.Add(Team, Food, 2000);
+        a.Village.Add(Team, Wood, 2000);
+        a.Village.Add(Team, Stone, 2000);
+        a.Tech.Team(Team).Age = "age.village";
+        Research(a, "tech.baskets", "tech.stone_tools");
+        var school = a.Buildings.Add(new Building { Def = "building.school", X = 30, Z = 10, Team = Team });
+        var barracks = a.Buildings.Add(new Building { Def = "building.barracks", X = 40, Z = 10, Team = Team });
+        // Every tech belongs to exactly one building; the town centre keeps only general techs (storage, administration, basics).
+        foreach (var t in TechDatabase.All) Assert.True(TechRules.IsResearchBuilding(TechRules.BuildingOf(t.Id)), $"{t.Id}: one research building");
+        Assert.True(TechRules.TechsOf(VillageRules.TownCenter).All(t => t.Area is "logistics" or "exploration"), "town centre: general techs only");
+        Assert.True(TechRules.TechsOf(VillageRules.TownCenter).All(t => t.Effects.All(e => !e.Modifier.StartsWith("tower.") && !e.Modifier.StartsWith("hero.") && !e.Modifier.StartsWith("troop"))), "no war techs in the town centre");
+        // A school tech sent to the town centre or the barracks: refused with a German notice, nothing taken.
+        int wood0 = a.VillageCount(Team, Wood);
+        a.Handle(Me, new ResearchCommand("tech.felling", tc.Id));
+        Assert.True(a.Tech.Of(Team).Queue.Count == 0 && sink.LastNotice == "„Fälltechnik“ wird nur im Gebäude „Schule“ erforscht" && a.VillageCount(Team, Wood) == wood0, "school tech at the town centre refused");
+        a.Handle(Me, new ResearchCommand("tech.felling", barracks.Id));
+        Assert.True(a.Tech.Of(Team).Queue.Count == 0, "school tech at the barracks refused");
+        a.Handle(Me, new ResearchCommand("tech.longbows", school.Id));
+        Assert.True(a.Tech.Of(Team).Queue.Count == 0 && sink.LastNotice.Contains("Kaserne"), "barracks tech at the school refused");
+        a.Handle(Me, new ResearchCommand("age.craft", school.Id));
+        Assert.True(a.Tech.Of(Team).Queue.Count == 0 && sink.LastNotice.StartsWith("Den Aufstieg"), "age advance only in the town centre");
+        a.Handle(Me, new ResearchCommand("tech.felling", 999999));
+        Assert.Equal(0, a.Tech.Of(Team).Queue.Count, "unknown building refused");
+        // The right building: queued there.
+        a.Handle(Me, new ResearchCommand("tech.felling", school.Id));
+        a.Handle(Me, new ResearchCommand("tech.longbows", barracks.Id));
+        var q = a.Tech.Of(Team).Queue;
+        Assert.True(q.Any(j => j.Id == "tech.felling" && j.BuildingId == school.Id) && q.Any(j => j.Id == "tech.longbows" && j.BuildingId == barracks.Id), "queued at their own buildings");
+        // Without a building id the server picks one of the right type (scripts, older callers).
+        a.Handle(Me, new ResearchCommand("tech.quarrying"));
+        Assert.True(a.Tech.Of(Team).Queue.Any(j => j.Id == "tech.quarrying" && j.BuildingId == school.Id), "id 0: a building of the right type");
+        Assert.Equal(null, TechRules.WrongBuildingProblem("tech.felling", "building.school"), "rule: right building");
+        Assert.Equal(null, TechRules.WrongBuildingProblem("age.village", VillageRules.TownCenter), "rule: ages in the town centre");
     }
 
     static void OldSaves()

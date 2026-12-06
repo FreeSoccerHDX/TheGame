@@ -119,6 +119,7 @@ public partial class MineView : Node3D
             s.Label.Text = MineRules.InsideText(n);
             s.Label.Visible = true;
             s.Label.Position = Top(b);
+            if (b.Damage >= 1f) s.Label.Position += new Vector3(0f, 0.7f, 0f); // 0.31: above the health bar of a damaged building (watchtower)
         }
         // Mines that are gone.
         if (_shown.Count > _count.Count)

@@ -88,6 +88,7 @@ public partial class ResourceBar : Control
 
         _row.AddChild(Separator());
         var popBox = CraftingStyle.Quiet(UiTheme.HBox(5));
+        popBox.MouseFilter = MouseFilterEnum.Pass; // 0.31: tooltip with workers and soldiers
         popBox.AddChild(CraftingStyle.Text("Arbeiter", 15, UiTheme.TextDim));
         _pop = CraftingStyle.Text("0 / 0", 16, UiTheme.Text, bold: true);
         _pop.Name = "Population";
@@ -205,6 +206,10 @@ public partial class ResourceBar : Control
         _listPanel.Position = new Vector2(bar.Position.X, bar.End.Y + 4);
     }
 
+    /// <summary>0.31: "32 / 40", with soldiers "32 · Soldaten 8 / 40" (behind the label "Arbeiter"; the limit counts both).</summary>
+    public static string PopulationText(int workers, int soldiers, int cap) =>
+        soldiers > 0 ? $"{Math.Max(0, workers - soldiers)} · Soldaten {soldiers} / {cap}" : $"{workers} / {cap}";
+
     void Refresh()
     {
         _dirty = false;
@@ -223,9 +228,12 @@ public partial class ResourceBar : Control
             parts.Add(keyCap == int.MaxValue ? $"{VillageRules.NameOf(key)} {n}" : $"{VillageRules.NameOf(key)} {n}/{keyCap}");
         }
         var (workers, cap) = _store.Population(_team);
-        _pop.Text = $"{workers} / {cap}";
+        int soldiers = _store.Soldiers(_team); // 0.31: soldiers take a place too, but are no workers
+        _pop.Text = PopulationText(workers, soldiers, cap);
         _pop.AddThemeColorOverride("font_color", cap > 0 && workers >= cap ? UiTheme.Warning : UiTheme.Text);
-        Text = string.Join(" · ", parts) + $" · Arbeiter {workers} / {cap}";
+        if (_pop.GetParent() is Control popBox)
+            popBox.TooltipText = $"{workers - soldiers} Arbeiter" + (soldiers > 0 ? $" und {soldiers} Soldaten" : "") + $" – {workers} von {cap} Plätzen belegt.\nHäuser und Dorfzentren geben mehr Platz.";
+        Text = string.Join(" · ", parts) + $" · Arbeiter {_pop.Text}";
 
         // 0.13: only what the bar does not show already (no tooltip repeating the bar).
         var all = items.Where(kv => kv.Value > 0 && Array.IndexOf(VillageRules.BarKeys, kv.Key) < 0)

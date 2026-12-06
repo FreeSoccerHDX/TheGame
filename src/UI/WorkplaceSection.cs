@@ -40,17 +40,21 @@ public static class BuildingWindowSections
 /// slots with the progress of the current batch, the description and "Mitarbeiten" – the hero's work there
 /// (0.13 HeroWorkCommand; a click on the building opens this window instead of starting it). Hidden for
 /// other buildings. Main hooks <see cref="WorkToggled"/>.
+/// 0.31 (agent U): the storage shows once, as input → product entries with "count / most" (BuildingStock); the
+/// StorageWindow hides its slot grid for these buildings. A click takes a stack, a right click half of one.
+/// The sawmill and the steam engine get this part too (no "Mitarbeiten" there), the sawmill with its batch bar.
 /// </summary>
 public partial class WorkplaceSection : PanelContainer
 {
     const float RecipeSlot = 58;
 
     readonly StorageWindow _window;
-    readonly Label _role, _status, _workers, _detail, _recipeText;
-    readonly HBoxContainer _recipe;
-    readonly Button _input, _output;
+    readonly Label _role, _status, _workers, _detail, _recipeText, _flowHint;
+    readonly HBoxContainer _recipe, _inputs, _outputs;
+    readonly Control _mid;
     readonly ProgressBar _bar;
     readonly Button _work;
+    readonly List<FlowCell> _cells = new();
     WorldSession _session;
     BuildingDef _def;
     long _buildingId;
@@ -84,28 +88,35 @@ public partial class WorkplaceSection : PanelContainer
         _workers = CraftingStyle.Text("", 14, UiTheme.Text);
         col.AddChild(_workers);
 
-        // Recipe (mill): [input] → bar → [output]
+        // 0.31: [inputs] → bar → [products], each with "count / most" below (the only storage display).
         _recipe = CraftingStyle.Quiet(UiTheme.HBox(8));
         _recipe.Name = "Recipe";
         col.AddChild(_recipe);
-        _input = SlotLook.Make("RecipeInput", RecipeSlot);
-        _input.Pressed += () => TakeAll(WorkRecipe.Of(_def?.Id)?.Input);
-        _recipe.AddChild(_input);
+        _inputs = CraftingStyle.Quiet(UiTheme.HBox(6));
+        _inputs.Name = "Inputs";
+        _recipe.AddChild(_inputs);
         var mid = CraftingStyle.Quiet(UiTheme.VBox(4));
         mid.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         mid.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        mid.CustomMinimumSize = new Vector2(70, 0);
+        _mid = mid;
         _recipe.AddChild(mid);
         var arrow = CraftingStyle.Text("→", 20, UiTheme.TextDim, bold: true);
         arrow.HorizontalAlignment = HorizontalAlignment.Center;
         mid.AddChild(arrow);
-        _bar = UiTheme.WorkBar(90, 10);
+        _bar = UiTheme.WorkBar(70, 10);
         _bar.Name = "Progress";
         mid.AddChild(_bar);
-        _output = SlotLook.Make("RecipeOutput", RecipeSlot);
-        _output.Pressed += () => TakeAll(WorkRecipe.Of(_def?.Id)?.Output);
-        _recipe.AddChild(_output);
+        _outputs = CraftingStyle.Quiet(UiTheme.HBox(6));
+        _outputs.Name = "Outputs";
+        _recipe.AddChild(_outputs);
         _recipeText = CraftingStyle.Text("", 13, UiTheme.TextDim);
+        _recipeText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _recipeText.CustomMinimumSize = new Vector2(230, 0);
         col.AddChild(_recipeText);
+        _flowHint = CraftingStyle.Text("Klick: Stapel nehmen · Rechtsklick: Hälfte", 12, UiTheme.TextDim);
+        _flowHint.Name = "FlowHint";
+        col.AddChild(_flowHint);
 
         _detail = CraftingStyle.Text("", 13, UiTheme.TextDim);
         _detail.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -123,20 +134,30 @@ public partial class WorkplaceSection : PanelContainer
     public string StatusText => _status.Text;
     public string WorkersText => _workers.Text;
     public string WorkButtonText => _work.Text;
+    /// <summary>The input → product display is shown (0.31: every production building with a storage).</summary>
     public bool RecipeShown => Visible && _recipe.Visible;
     /// <summary>The batch bar (0..1, -1 hidden).</summary>
-    public double BarValue => RecipeShown ? _bar.Value : -1;
-    public string InputCountText => SlotLook.CountText(_input);
-    public string OutputCountText => SlotLook.CountText(_output);
+    public double BarValue => RecipeShown && _mid.Visible && _bar.Visible ? _bar.Value : -1;
+    public string InputCountText => FirstCell(true) is { } c ? SlotLook.CountText(c.Slot) : "";
+    public string OutputCountText => FirstCell(false) is { } c ? SlotLook.CountText(c.Slot) : "";
+    /// <summary>0.31: "count / most" lines of the shown entries ("item=63 / 90", tests).</summary>
+    public IEnumerable<string> FlowLines() { foreach (var c in _cells) if (c.Visible) yield return $"{c.Item}={c.Amount.Text}"; }
+    /// <summary>0.31: the screen rectangle of an entry's slot (tests click it).</summary>
+    public Rect2 FlowSlotRect(string item) => _cells.Find(c => c.Visible && c.Item == item)?.Slot.GetGlobalRect() ?? new Rect2();
     public Rect2 WorkRect => _work.GetGlobalRect();
+
+    FlowCell FirstCell(bool input) => _cells.Find(c => c.Visible && c.Input == input);
 
     /// <summary>Presses "Mitarbeiten" / "Mitarbeit beenden" as a click does (tests).</summary>
     public bool PressWork()
     {
-        if (!Visible || _work.Disabled) return false;
+        if (!Visible || !_work.Visible || _work.Disabled) return false;
         WorkPressed();
         return true;
     }
+
+    /// <summary>0.31: the window shows this part for the building (and then no slot grid when it shows the storage as flow).</summary>
+    public static bool HandlesBuilding(BuildingDef def) => BuildingRoleRules.IsWorkBuilding(def) || BuildingStock.ShowsAsFlow(def);
 
     // ---------------------------------------------------------------- content
 
@@ -145,7 +166,7 @@ public partial class WorkplaceSection : PanelContainer
     {
         _session = session;
         var def = BuildingDatabase.Get(b?.Def);
-        Visible = b != null && b.Construction == null && BuildingRoleRules.IsWorkBuilding(def);
+        Visible = b != null && b.Construction == null && HandlesBuilding(def);
         if (!Visible)
         {
             _buildingId = 0;
@@ -154,40 +175,73 @@ public partial class WorkplaceSection : PanelContainer
         if (_buildingId != b.Id) _baseProgress = -1;
         _buildingId = b.Id;
         _def = def;
+        bool heroCan = BuildingRoleRules.IsWorkBuilding(def);
         double now = session?.Changes?.Now ?? 0;
-        _role.Text = $"{BuildingRoleRules.VillageHint} · du kannst mitarbeiten";
-        _status.Text = StatusOf(b, def, now);
+        _role.Text = heroCan ? $"{BuildingRoleRules.VillageHint} · du kannst mitarbeiten" : BuildingRoleRules.VillageHint;
         var (employed, inside) = Workers(b.Id);
-        string workers = def.WorkerSlots > 0 ? $"Arbeiter: {employed} / {def.WorkerSlots}" : "Keine Arbeiterplätze";
+        var carriers = Carriers(b.Id);
+        _status.Text = StatusOf(b, def, now, carriers);
+        int slots = UpgradeRules.WorkerSlots(b, def);
+        string workers = slots > 0 ? $"Arbeiter: {employed} / {slots}" : "Keine Arbeiterplätze";
         if (inside > 0) workers += $" · {inside} drinnen";
-        bool heroHere = HeroWorkId?.Invoke() == b.Id;
+        bool heroHere = heroCan && HeroWorkId?.Invoke() == b.Id;
         if (heroHere) workers += " · du arbeitest mit";
+        int bringing = 0;
+        foreach (var n in carriers.Values) bringing += n;
+        if (bringing > 0) workers += $" · {bringing} Träger unterwegs";
         _workers.Text = workers;
 
+        // 0.31: the storage as input → product entries (no slot grid any more).
+        bool flow = BuildingStock.ShowsAsFlow(def);
         var recipe = WorkRecipe.Of(def.Id);
-        _recipe.Visible = _recipeText.Visible = recipe != null;
-        if (recipe != null)
+        _recipe.Visible = _flowHint.Visible = flow;
+        if (flow) ShowFlow(b, def, recipe);
+        _mid.Visible = flow && (recipe != null || _inputs.Visible); // a field shows only its produce, no arrow
+        _bar.Visible = recipe != null;
+        _recipeText.Visible = flow && recipe != null;
+        if (recipe != null && flow)
         {
-            int have = FoodStoredCount(b, recipe.Input), made = FoodStoredCount(b, recipe.Output);
-            ShowSlot(_input, recipe.Input, have);
-            ShowSlot(_output, recipe.Output, made);
+            int have = FoodStoredCount(b, recipe.Input);
             _recipeText.Text = $"Rezept: {recipe.Text} · {have / Math.Max(1, recipe.InputCount)} Ladung(en) da";
-            UpdateBar(b, recipe, inside + (heroHere ? 1 : 0));
+            UpdateBar(b, recipe, def.Id == FoodRules.Mill ? inside + (heroHere ? 1 : 0) : employed);
         }
         _detail.Text = DetailOf(def);
         _detail.Visible = _detail.Text != "";
         _role.TooltipText = _status.TooltipText = def.Description ?? ""; // the long text stays a tooltip (the window must fit 720 p)
+        _work.Visible = heroCan && !VillageRules.IsWell(def); // 0.31: at the well the hero drinks (left click), only workers draw water
         _work.Text = heroHere ? "Mitarbeit beenden" : $"Mitarbeiten ({HeroWorkRules.ActivityText(def.Id)})";
-        _work.TooltipText = heroHere ? "Du hörst auf, hier mitzuarbeiten." : "Dein Held arbeitet hier wie ein Arbeiter mit, solange er in der Nähe bleibt.";
+        _work.TooltipText = heroHere ? "Du hörst auf, hier mitzuarbeiten." : "Dein Held arbeitet hier wie ein Arbeiter mit,\nsolange er in der Nähe bleibt.";
     }
 
-    /// <summary>A recipe slot: the stored count; an empty slot shows the item faintly, so the recipe reads "Getreide → Brot".</summary>
-    static void ShowSlot(Button slot, string item, int n)
+    /// <summary>0.31: one cell per stock entry; inputs left of the arrow, products right.</summary>
+    void ShowFlow(Building b, BuildingDef def, WorkRecipe recipe)
     {
-        SlotLook.Set(slot, n > 0 ? item : null, n, $"{ItemDatabase.NameOf(item)} ×{n} (Klick: nehmen)");
-        if (slot.GetNodeOrNull<TextureRect>("SlotIcon") is not { } icon) return;
-        icon.Texture = GameData.Icon(item);
-        icon.Modulate = new Color(1, 1, 1, n > 0 ? 1f : 0.28f);
+        var entries = BuildingStock.Of(b, def);
+        while (_cells.Count < entries.Count)
+        {
+            var cell = new FlowCell(this, $"Flow{_cells.Count}", RecipeSlot);
+            _cells.Add(cell);
+        }
+        for (int i = 0; i < _cells.Count; i++)
+        {
+            var cell = _cells[i];
+            if (i >= entries.Count)
+            {
+                cell.Visible = false;
+                continue;
+            }
+            var e = entries[i];
+            var parent = e.Input ? _inputs : _outputs;
+            if (cell.GetParent() != parent)
+            {
+                cell.GetParent()?.RemoveChild(cell);
+                parent.AddChild(cell);
+            }
+            parent.MoveChild(cell, -1);
+            cell.Visible = true;
+            cell.Show(e, BuildingStock.Tooltip(e, true));
+        }
+        _inputs.Visible = entries.Exists(e => e.Input);
     }
 
     void UpdateBar(Building b, WorkRecipe recipe, int rate)
@@ -224,17 +278,37 @@ public partial class WorkplaceSection : PanelContainer
         return (employed, inside);
     }
 
-    static string StatusOf(Building b, BuildingDef def, double now)
+    /// <summary>0.31: carriers on the way with an input for the building (item → workers).</summary>
+    Dictionary<string, int> Carriers(long buildingId)
+    {
+        var result = new Dictionary<string, int>();
+        if (_session?.Units == null) return result;
+        foreach (var u in _session.Units.All)
+            if (u.Order == UnitOrder.Carry && u.Target == buildingId && u.Source == 0 && !string.IsNullOrEmpty(u.Want))
+                result[u.Want] = result.GetValueOrDefault(u.Want) + 1;
+        return result;
+    }
+
+    string StatusOf(Building b, BuildingDef def, double now, Dictionary<string, int> carriers)
     {
         if (MineRules.IsMine(def)) return "Bergwerk – Arbeiter hauen drinnen Stein und bringen ihn ins Lager";
-        if (def.Id == VillageRules.Well) return "Schöpft Wasser für das Dorf (direkt ins Wasserlager)";
-        if (def.Id == FoodRules.Mill)
+        if (def.Id == VillageRules.Well) return "Schöpft Wasser für das Dorf (direkt ins Wasserlager).\nDurst? Linksklick auf den Brunnen: dein Held trinkt hier."; // 0.31
+        var recipe = WorkRecipe.Of(def.Id);
+        if (recipe != null && b.Food?.Working == true)
+            return def.Id == FoodRules.Mill ? "Mahlt Getreide und backt Brot" : SawmillRules.StatusText(b);
+        // 0.31: what the building waits for, and that carriers fetch it from the stockpile ("holt Holz aus dem Lager").
+        bool needsInput = recipe != null || def.Id == Net.PowerRules.SteamEngine; // others (pasture, forester) work without
+        foreach (var input in needsInput ? BuildingStock.Inputs(def) : new List<string>())
         {
-            var recipe = WorkRecipe.Of(def.Id);
-            int grain = FoodStoredCount(b, recipe.Input);
-            if (b.Food?.Working == true) return "Mahlt Getreide und backt Brot";
-            return grain < recipe.InputCount ? $"Wartet auf Getreide ({grain} / {recipe.InputCount})" : "Wartet auf den Müller";
+            int need = recipe != null && recipe.Input == input ? recipe.InputCount : 1;
+            if (FoodStoredCount(b, input) >= need) continue;
+            string name = ItemDatabase.NameOf(input);
+            if (carriers.TryGetValue(input, out int n) && n > 0) return $"Träger holen {name} aus dem Dorflager ({n} unterwegs)";
+            int stock = _session?.Village?.Count(VillageRules.TeamOf(b), input) ?? 0;
+            return stock > 0 ? $"Wartet auf {name} – Träger holen es aus dem Dorflager" : $"Wartet auf {name} – im Dorflager ist keins";
         }
+        if (def.Id == FoodRules.Mill) return "Wartet auf den Müller";
+        if (def.Id == SawmillRules.Sawmill) return "Wartet auf einen Säger";
         string text = FoodRules.StatusText(b, now);
         return string.IsNullOrEmpty(text) ? HeroWorkRules.ActivityText(def.Id) : text;
     }
@@ -244,6 +318,7 @@ public partial class WorkplaceSection : PanelContainer
     {
         FoodRules.Forester => "Setzlinge kannst du selbst hineinlegen (Shift+Klick im Inventar) und wieder herausnehmen.",
         FoodRules.Mill => "Der Müller mahlt drinnen und kommt zum Tragen heraus.",
+        SawmillRules.Sawmill => "Träger holen das Holz selbst aus dem Dorflager und bringen die Bretter hin.",
         _ when MineRules.IsMine(def) => "Die Bergleute arbeiten drinnen und tragen jede Ladung ins Lager.",
         _ => "",
     };
@@ -259,17 +334,26 @@ public partial class WorkplaceSection : PanelContainer
         _update = 0;
     }
 
-    /// <summary>A click on a recipe slot takes that item (the first storage slot holding it) into the inventory.</summary>
-    void TakeAll(string item)
+    /// <summary>0.31: a click takes the fullest stack of the item, a right click half of it (into the inventory).</summary>
+    internal void Take(string item, bool half)
     {
         var b = _session?.Buildings?.Get(_buildingId);
-        if (item == null || b?.Storage == null) return;
-        foreach (var s in b.Storage)
-            if (s != null && s.Item == item && s.Count > 0)
-            {
-                _window?.TakeSlot(s.Slot, 0);
-                return;
-            }
+        int slot = BuildingStock.TakeSlot(b, item);
+        if (slot < 0) return;
+        int count = 0;
+        if (half)
+            foreach (var s in b.Storage)
+                if (s != null && s.Slot == slot) count = Math.Max(1, (s.Count + 1) / 2);
+        _window?.TakeSlot(slot, count);
+        _update = 0;
+    }
+
+    /// <summary>Takes a whole stack of the item as a click does (tests).</summary>
+    public bool PressTake(string item, bool half = false)
+    {
+        if (!Visible || _cells.Find(c => c.Visible && c.Item == item) == null) return false;
+        Take(item, half);
+        return true;
     }
 
     public override void _Process(double delta)
@@ -279,5 +363,54 @@ public partial class WorkplaceSection : PanelContainer
         if (_update > 0) return;
         _update = 0.1; // workers, batch bar
         Show(_session.Buildings?.Get(_buildingId), _session);
+    }
+
+    /// <summary>0.31: one entry of the storage: the slot (icon, count) and "count / most" below.</summary>
+    sealed partial class FlowCell : VBoxContainer
+    {
+        readonly WorkplaceSection _owner;
+        public readonly Button Slot;
+        public readonly Label Amount;
+        public string Item { get; private set; }
+        public bool Input { get; private set; }
+
+        public FlowCell(WorkplaceSection owner, string name, float size)
+        {
+            _owner = owner;
+            Name = name;
+            MouseFilter = MouseFilterEnum.Ignore;
+            AddThemeConstantOverride("separation", 2);
+            Slot = SlotLook.Make("Slot", size);
+            Slot.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+            Slot.Pressed += () => _owner.Take(Item, false);
+            Slot.GuiInput += e =>
+            {
+                if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true })
+                {
+                    _owner.Take(Item, true);
+                    Slot.AcceptEvent();
+                }
+            };
+            AddChild(Slot);
+            Amount = CraftingStyle.Text("", 12, UiTheme.TextDim);
+            Amount.HorizontalAlignment = HorizontalAlignment.Center;
+            AddChild(Amount);
+        }
+
+        public void Show(StockEntry e, string tooltip)
+        {
+            Item = e.Item;
+            Input = e.Input;
+            SlotLook.Set(Slot, e.Count > 0 ? e.Item : null, e.Count, tooltip);
+            Slot.TooltipText = tooltip; // also for an empty entry
+            if (Slot.GetNodeOrNull<TextureRect>("SlotIcon") is { } icon)
+            {
+                icon.Texture = GameData.Icon(e.Item);
+                icon.Modulate = new Color(1, 1, 1, e.Count > 0 ? 1f : 0.28f); // an empty entry shows the item faintly
+            }
+            Amount.Text = BuildingStock.CountText(e);
+            bool full = e.Capacity > 0 && e.Count >= e.Capacity;
+            Amount.AddThemeColorOverride("font_color", full ? UiTheme.Warning : UiTheme.TextDim);
+        }
     }
 }

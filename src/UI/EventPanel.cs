@@ -72,6 +72,8 @@ public partial class EventPanel : Control
     public IReadOnlyList<string> ShownLog => _card.Visible && _log.Visible ? _log.GetChildren().OfType<Label>().Select(l => l.Text).ToList() : new();
     public bool BadgeShown => _badge.Visible;
     public Rect2 CardRect => _card.Visible ? _card.GetGlobalRect() : new Rect2();
+    /// <summary>0.31: the "Ereignisse" button (tests: it never overlaps "Untätige Arbeiter").</summary>
+    public Rect2 BadgeRect => _badge.Visible ? _badge.GetGlobalRect() : new Rect2();
 
     public EventPanel()
     {
@@ -222,11 +224,12 @@ public partial class EventPanel : Control
         _badge.AddThemeColorOverride("font_color", question != null ? UiTheme.Warning : UiTheme.Text);
 
         var screen = GetViewportRect().Size;
-        float top = 150f;
+        float top = HudColumn.EventsTop; // 0.31: below "Untätige Arbeiter", never over it (HudColumn.cs)
         _card.Size = new Vector2(Width, 0);
-        _card.Position = new Vector2(screen.X - Width - 18, top);
+        _card.Position = new Vector2(screen.X - Width - 20, top);
         _badge.Size = Vector2.Zero;
-        _badge.Position = new Vector2(screen.X - _badge.Size.X - 18, top);
+        _badge.Position = new Vector2(screen.X - _badge.Size.X - 20, top);
+        HudColumn.ReportEvents(_card.Visible ? _card.Position.Y + _card.Size.Y : _badge.Visible ? _badge.Position.Y + _badge.Size.Y : 0);
     }
 
     void Fill(EventEntry e)

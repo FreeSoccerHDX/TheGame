@@ -7,7 +7,7 @@ namespace ModularSandbox.Game;
 // Building upgrades (0.15, "Ausbau"): a finished single work building (mill, mine, sawmill, fisher, hunter,
 // gatherer, forester, well, coop …) can be upgraded twice (levels 1..3). Each level employs one more worker
 // and (with a storage) holds two more storage slots. The player starts an upgrade in the building window
-// (UpgradeBuildingCommand): the raw wood and stone are taken from the village stockpile at once, then
+// (UpgradeBuildingCommand): the materials (0.31: by age, Cost) are taken from the village stockpile at once, then
 // workers (job board, category "Bauen") or the hero work on it like on a short construction site; the
 // building keeps working meanwhile. State: Building.Tier (steps done, 0 = level 1, older saves) and
 // Building.Upgrade (seconds of work on the running upgrade, null = none), saved and synced with the
@@ -33,7 +33,7 @@ public static class UpgradeRules
 
     /// <summary>A single work building (workers employed there; no wall, tower, field or pasture).</summary>
     public static bool CanUpgrade(BuildingDef def) =>
-        def != null && def.WorkerSlots > 0 && def.Defense == null && !(def.StepHeight > 0) && def.Role == null;
+        def != null && def.WorkerSlots > 0 && (def.Defense == null || DefenseRules.IsTower(def)) && !(def.StepHeight > 0) && def.Role == null; // 0.31: watchtowers too
 
     /// <summary>Upgrade steps done (0..MaxLevel-1).</summary>
     public static int Tier(Building b) => Math.Clamp(b?.Tier ?? 0, 0, MaxLevel - 1);
@@ -55,16 +55,56 @@ public static class UpgradeRules
         return Math.Min(64, def.StorageSlots + (CanUpgrade(def) ? Tier(b) * SlotsPerLevel : 0));
     }
 
-    /// <summary>Raw materials (stockpile keys) of the upgrade to <paramref name="toLevel"/> (2 or 3).</summary>
+    /// <summary>
+    /// Materials (stockpile keys) of the upgrade to <paramref name="toLevel"/> (2 or 3). 0.31: by the age of the
+    /// building type, processed planks (sawmill, "Dorf") replace raw wood the later it gets; stone stays (mined from
+    /// the start, it is the masonry). Buildings of the first age ("Siedlung": fisher, hunter, gatherer, well,
+    /// forester, coop …) take raw wood and stone for level 2, so they can be upgraded before a sawmill stands, and
+    /// planks for level 3; "Dorf" buildings take half planks at level 2 and only planks at level 3; "Handwerk" and
+    /// "Industrie" buildings only planks. The sum stays close to the old 30 / 65 (level 3 a little more).
+    /// Bricks and tools are left out: bricks come only from the hero's furnace and tools are what the workers
+    /// carry - neither has a supply chain into the stockpile yet.
+    /// </summary>
     public static List<BuildCost> Cost(BuildingDef def, int toLevel)
     {
         int step = Math.Clamp(toLevel - 1, 1, MaxLevel - 1);
-        return new List<BuildCost>
+        int age = AgeOf(def);
+        var list = new List<BuildCost>();
+        void Add(string item, int amount)
         {
-            new() { Item = "item.wood", Amount = step == 1 ? 20 : 40 },
-            new() { Item = "item.stone", Amount = step == 1 ? 10 : 25 },
-        };
+            if (amount > 0) list.Add(new BuildCost { Item = item, Amount = amount });
+        }
+        if (age <= 0)
+        {
+            Add(Wood, step == 1 ? 20 : 15);
+            Add(Planks, step == 1 ? 0 : 20);
+            Add(Stone, step == 1 ? 10 : 25);
+        }
+        else if (age == 1)
+        {
+            Add(Wood, step == 1 ? 10 : 0);
+            Add(Planks, step == 1 ? 10 : 35);
+            Add(Stone, step == 1 ? 10 : 30);
+        }
+        else
+        {
+            Add(Planks, step == 1 ? 20 : 35);
+            Add(Stone, step == 1 ? 15 : 40);
+        }
+        return list;
     }
+
+    const string Wood = "item.wood", Planks = "item.planks", Stone = "item.stone";
+
+    /// <summary>Age index of a building type (0 = "Siedlung", 1 = "Dorf", 2 = "Handwerk", 3 = "Industrie"; mod ages by the age list).</summary>
+    public static int AgeOf(BuildingDef def) => def?.Age switch
+    {
+        null or "" or "age.settlement" => 0,
+        "age.village" => 1,
+        "age.craft" => 2,
+        "age.industry" => 3,
+        _ => Math.Max(0, TechDatabase.AgeIndex(def.Age)),
+    };
 
     /// <summary>Seconds of work of the upgrade to <paramref name="toLevel"/> (a short construction).</summary>
     public static float Seconds(BuildingDef def, int toLevel) => toLevel <= 2 ? 15f : 25f;
@@ -95,8 +135,9 @@ public static class UpgradeRules
     {
         if (b == null || def == null || Level(b) >= MaxLevel) return "";
         var next = new Building { Def = b.Def, Tier = Tier(b) + 1 };
-        string text = $"Arbeiter {WorkerSlots(b, def)} → {WorkerSlots(next, def)}";
+        string text = $"{(DefenseRules.IsTower(def) ? "Schützen" : "Arbeiter")} {WorkerSlots(b, def)} → {WorkerSlots(next, def)}"; // 0.31: tower archers
         if (def.StorageSlots > 0) text += $" · Lagerplätze {StorageSlots(b, def)} → {StorageSlots(next, def)}";
+        if (DefenseRules.IsTower(def)) text += $" · {TowerRules.EffectText(b, def)}"; // 0.31
         return text;
     }
 

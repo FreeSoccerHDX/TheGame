@@ -17,6 +17,21 @@ public partial class Main
 {
     CaveView _caveView;
     IGameActions _caveActions;
+    CaveFirstPerson _caveFirstPerson;
+
+    /// <summary>0.31: the hero (or the camera) is in a cave: no map, no compass.</summary>
+    bool HeroUnderground => _caveView != null && IsInstanceValid(_caveView) && _caveView.HeroCave >= 0;
+
+    /// <summary>0.31: a window, menu or the chat needs the mouse (first person frees it).</summary>
+    bool CaveUiBlocking()
+    {
+        if (_state != State.Playing || _world?.InputEnabled != true || _overlay.IsOpen || _chat?.IsOpen == true) return true;
+        foreach (var n in _hud.GetChildren())
+            if (n is Control { Visible: true } and (InventoryWindow or StorageWindow or CraftingWindow or BuildMenu or CharacterWindow or DiplomacyWindow
+                or ResearchWindow or StationWindow or MachineWindow or TroopWindow or VillageWindow or JobsPopup or WorkerRulesPopup or DebugPanel or MapWindow))
+                return true;
+        return false;
+    }
 
     /// <summary>Authority side (single player, host, dedicated server; from InitVillage).</summary>
     void InitCaves(GameAuthority authority, WorldSession session, WorldGenerator gen)
@@ -56,10 +71,16 @@ public partial class Main
         _caveView = null;
         if (_caveActions != null) _caveActions.EventReceived -= OnCaveEvent;
         _caveActions = null;
+        if (_caveFirstPerson != null && IsInstanceValid(_caveFirstPerson)) _caveFirstPerson.QueueFree();
+        _caveFirstPerson = null;
         if (_world == null || _session == null) return;
         _caveView = CaveView.For(_world, _session);
         _caveView.Dim = v => { if (_dayNight != null) _dayNight.CaveDim = v; };
         _world.AddChild(_caveView);
+        _caveFirstPerson = CaveFirstPerson.For(_world, _caveView); // 0.31: caves in first person
+        _caveFirstPerson.UiBlocking = CaveUiBlocking;
+        _caveFirstPerson.Notice = (text, warn) => _hud.Feed.Message(text, warn);
+        _world.AddChild(_caveFirstPerson);
         CaveHud.Ensure(_hud).Bind(_world, _session, _caveView);
         _caveActions = _session.Actions;
         if (_caveActions != null) _caveActions.EventReceived += OnCaveEvent;

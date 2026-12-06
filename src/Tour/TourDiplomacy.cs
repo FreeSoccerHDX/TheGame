@@ -70,8 +70,12 @@ public partial class Main
             if (!InGame) return;
             GD.Print($"[mp] diplomacy: alliance {(a ? "proposed" : "accepted")} stance={DiplomacyRules.StanceKey(teams.Stance(mine, other))} ({DiplomacyRules.StanceText(teams.Stance(mine, other))}) ok={allied}");
 
-            // Trade: dipa gives 10 wood for 5 stone, dipb accepts.
-            int wood0 = village.Count(mine, "item.wood"), stone0 = village.Count(mine, "item.stone");
+            // Trade: dipa gives 10 wood for 5 stone, dipb accepts. 0.31: from the heroes' inventories, never the stockpile.
+            var inv = _session.Inventory;
+            _session.Actions.Send(new DebugHeroItemsCommand(ownItem, a ? 12 : 7));
+            await WaitFor(() => !InGame || inv.Count(ownItem) >= (a ? 12 : 7), 20);
+            int wood0 = inv.Count("item.wood"), stone0 = inv.Count("item.stone");
+            int stockWood0 = village.Count(mine, "item.wood"), stockStone0 = village.Count(mine, "item.stone");
             if (a && otherPlayer != null)
                 _session.Actions.Send(new TradeCommand("offer", To: otherPlayer.NetId, Give: new List<ItemStack> { new("item.wood", 10) }, Want: new List<ItemStack> { new("item.stone", 5) }));
             if (!a)
@@ -82,10 +86,33 @@ public partial class Main
                 if (o != null) _session.Actions.Send(new TradeCommand("accept", o.Id));
             }
             int dw = a ? -10 : 10, ds = a ? 5 : -5;
-            bool traded = await WaitFor(() => !InGame || (village.Count(mine, "item.wood") == wood0 + dw && village.Count(mine, "item.stone") == stone0 + ds), 30);
+            bool traded = await WaitFor(() => !InGame || (inv.Count("item.wood") == wood0 + dw && inv.Count("item.stone") == stone0 + ds), 30);
             await Wait(0.5);
             if (!InGame) return;
-            GD.Print(Inv($"[mp] diplomacy: trade wood {wood0}->{village.Count(mine, "item.wood")} stone {stone0}->{village.Count(mine, "item.stone")} other wood={village.Count(other, "item.wood")} stone={village.Count(other, "item.stone")} open={teams.Data.Trades.Count} ok={traded && teams.Data.Trades.Count == 0}"));
+            bool stockSame = village.Count(mine, "item.wood") == stockWood0 && village.Count(mine, "item.stone") == stockStone0;
+            GD.Print(Inv($"[mp] diplomacy: trade hero inventory wood {wood0}->{inv.Count("item.wood")} stone {stone0}->{inv.Count("item.stone")} stockpile unchanged={stockSame} (wood {stockWood0}->{village.Count(mine, "item.wood")}) open={teams.Data.Trades.Count} ok={traded && stockSame && teams.Data.Trades.Count == 0}"));
+
+            // 0.31: goods that are gone fail the trade. dipa offers 1 wood it carries, then drops it from the inventory; dipb's accept fails.
+            if (a && otherPlayer != null)
+            {
+                await Wait(1.0);
+                _session.Actions.Send(new DebugHeroItemsCommand("item.wood", 1));
+                await WaitFor(() => !InGame || inv.Count("item.wood") >= 3, 10);
+                _session.Actions.Send(new TradeCommand("offer", To: otherPlayer.NetId, Give: new List<ItemStack> { new("item.wood", 3) }, Want: new List<ItemStack> { new("item.stone", 1) }));
+                await WaitFor(() => !InGame || teams.Data.Trades.Any(t => t.FromNet == dir.LocalNetId), 20);
+                _session.Actions.Send(new DebugHeroItemsCommand("item.wood", -inv.Count("item.wood")));
+            }
+            else if (!a)
+            {
+                await WaitFor(() => !InGame || teams.Data.Trades.Any(t => t.ToNet == dir.LocalNetId), 30);
+                await Wait(2.0); // dipa empties its inventory meanwhile
+                var o = teams.Data.Trades.FirstOrDefault(t => t.ToNet == dir.LocalNetId);
+                if (o != null) _session.Actions.Send(new TradeCommand("accept", o.Id));
+            }
+            bool failed = await WaitFor(() => !InGame || notices.Any(n => n.StartsWith(TradeGoods.TextGoneFailed)), 30);
+            await WaitFor(() => !InGame || teams.Data.Trades.Count == 0, 10);
+            if (!InGame) return;
+            GD.Print(Inv($"[mp] diplomacy: gone goods fail the trade notice={failed} stone={inv.Count("item.stone")} open={teams.Data.Trades.Count} ok={failed && teams.Data.Trades.Count == 0 && inv.Count("item.stone") == stone0 + ds}"));
 
             // PvP is off on this server: war is possible, damage is not.
             if (!a)
@@ -160,7 +187,7 @@ public partial class Main
         try
         {
             double bx = p.WorldX + 150, bz = p.WorldZ + 150;
-            _authority.AddPlayer(Bot, null, bx, bz);
+            _authority.AddPlayer(Bot, new Inventory(24), bx, bz); // 0.31: trades use what the hero carries
             _authority.SetPlayerId(Bot, "tour-diplomacy-bot");
             win.Players = () => new List<PlayerInfo>
             {
@@ -183,27 +210,30 @@ public partial class Main
 
             // The bot proposes an alliance and a trade (its stone for the village's wood).
             _authority.Handle(Bot, new DebugGrantCommand("item.stone", 30));
+            _authority.InventoryOf(Bot)?.Add("item.stone", 8);
             _session.Actions.Send(new DebugGrantCommand("item.wood", 20));
+            _session.Actions.Send(new DebugHeroItemsCommand("item.wood", 6));
             _authority.Handle(Bot, new DiplomacyCommand("alliance", VillageRules.DefaultTeam));
             _authority.Handle(Bot, new TradeCommand("offer", To: NetConst.HostNetId, Give: new List<ItemStack> { new("item.stone", 8) }, Want: new List<ItemStack> { new("item.wood", 6) }));
             win.Open();
             await Frames(4);
             string text = win.ShownText;
-            bool buttons = text.Contains("[Bündnis annehmen]") && text.Contains("[Annehmen]") && text.Contains("Testbund") && text.Contains("Berta bietet");
+            bool buttons = text.Contains("[Bündnis annehmen]") && text.Contains("[Annehmen]") && text.Contains("Testbund") && text.Contains("Berta bietet") && text.Contains("Dabei: ");
             await Shot(dir, "diplomacy_window");
             GD.Print($"[auto] diplomacy: window shows the proposal and the offer with German buttons ok={buttons}");
 
-            int wood0 = village.Count(1, "item.wood"), stone0 = village.Count(1, "item.stone");
+            var heroInv = _session.Inventory;
+            int wood0 = heroInv.Count("item.wood"), stone0 = heroInv.Count("item.stone"), stock0 = village.Count(1, "item.wood");
             _session.Actions.Send(new DiplomacyCommand("accept", bt));
             var o = teams.Data.Trades.FirstOrDefault(t => t.ToNet == NetConst.HostNetId);
             if (o != null) _session.Actions.Send(new TradeCommand("accept", o.Id));
             await Frames(3);
             bool allied = teams.Stance(1, bt) == DiplomacyStance.Alliance;
-            bool traded = village.Count(1, "item.wood") == wood0 - 6 && village.Count(1, "item.stone") == stone0 + 8;
+            bool traded = heroInv.Count("item.wood") == wood0 - 6 && heroInv.Count("item.stone") == stone0 + 8 && village.Count(1, "item.wood") == stock0; // 0.31: hero inventory, not the stockpile
             await Frames(2);
             string after = win.ShownText;
             await Shot(dir, "diplomacy_allied");
-            GD.Print(Inv($"[auto] diplomacy: alliance {DiplomacyRules.StanceKey(teams.Stance(1, bt))}, trade wood {wood0}->{village.Count(1, "item.wood")} stone {stone0}->{village.Count(1, "item.stone")}, ally stock shown={after.Contains("Lager:")} ok={allied && traded && after.Contains("verbündet") && after.Contains("Lager:")}"));
+            GD.Print(Inv($"[auto] diplomacy: alliance {DiplomacyRules.StanceKey(teams.Stance(1, bt))}, trade (hero inventory) wood {wood0}->{heroInv.Count("item.wood")} stone {stone0}->{heroInv.Count("item.stone")} stock wood {stock0}->{village.Count(1, "item.wood")}, ally stock shown={after.Contains("Lager:")} ok={allied && traded && after.Contains("verbündet") && after.Contains("Lager:")}"));
             win.Close();
         }
         finally

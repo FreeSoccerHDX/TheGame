@@ -594,19 +594,20 @@ public partial class TerrainStreamer : Node3D
         using var prof = ModularSandbox.Game.Profiler.Scope("terrain"); // 0.15 profiler
         if (_gen == null || _view.Rig?.Camera == null) return;
         long t0 = Stopwatch.GetTimestamp();
-        Drain();
-        RefreshRegrowth(delta);
+        using (ModularSandbox.Game.Profiler.Scope("terrain.drain")) Drain(); // 0.31 profiler sub-sections
+        using (ModularSandbox.Game.Profiler.Scope("terrain.regrowth")) RefreshRegrowth(delta);
 
         var cam = _view.Rig.Camera.Position; // local (rebased) coordinates
         _replanTimer -= delta;
         if (_replanTimer <= 0 || cam.DistanceSquaredTo(_lastPlanCam) > 64f)
         {
+            using var plan = ModularSandbox.Game.Profiler.Scope("terrain.plan");
             Plan(cam);
             _lastPlanCam = cam;
             _replanTimer = 0.25;
         }
-        Dispatch();
-        UpdateVisibility();
+        using (ModularSandbox.Game.Profiler.Scope("terrain.dispatch")) Dispatch();
+        using (ModularSandbox.Game.Profiler.Scope("terrain.visibility")) UpdateVisibility();
         Stats.ProcessMsMax = Math.Max(Stats.ProcessMsMax, Stopwatch.GetElapsedTime(t0).TotalMilliseconds);
     }
 

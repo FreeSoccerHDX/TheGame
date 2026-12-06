@@ -147,6 +147,8 @@ public partial class Main
             GD.Print($"[auto] upgrades: sawmill #{saw.Id}: sawyers {_authority.WorkersAt(saw.Id)}, blade turns {spinning}, sawn {sawn} planks, wood in its store {GameAuthority.StoredCount(saw, "item.wood")}, stockpile planks {planks0} -> {_authority.VillageCount(team, "item.planks")} ({SawmillRules.StatusText(saw)}) ok={spinning && sawn >= 2 * SawmillRules.PlanksPerUnit && _authority.VillageCount(team, "item.planks") > planks0}");
 
             // 4) "Ausbau" in the building window: the workers build it to level 2.
+            int planksNeed = UpgradeRules.Cost(sawDef, 2).Where(c => c.Item == "item.planks").Sum(c => c.Amount); // 0.31: by age
+            if (_authority.VillageCount(team, "item.planks") < planksNeed) _authority.VillageDeposit(team, "item.planks", planksNeed - _authority.VillageCount(team, "item.planks"));
             _world.TeleportPlayer(sf.CenterX, sf.Z0 - 1.5);
             await Frames(2);
             if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
@@ -215,6 +217,8 @@ public partial class Main
             rig.SnapToTarget();
             await Wait(1.0);
             await Shot(dir, "upgrades_mine");
+            foreach (var c in UpgradeRules.Cost(mineDef, 2)) // 0.31: the mine's upgrade takes planks (by age)
+                if (_authority.VillageCount(team, c.Item) < c.Amount) _authority.VillageDeposit(team, c.Item, c.Amount - _authority.VillageCount(team, c.Item));
             var w = UpgradeWindow.OpenFor(_hud, _session, mine.Id);
             await Wait(0.4);
             string mineTitle = w.Section.TitleText;
@@ -277,11 +281,13 @@ public partial class Main
         try
         {
             var cost = UpgradeRules.Cost(def, 2);
-            int woodNeed = def.Cost.Where(c => c.Item == "item.wood").Sum(c => c.Amount) + cost.First(c => c.Item == "item.wood").Amount;
-            int stoneNeed = def.Cost.Where(c => c.Item == "item.stone").Sum(c => c.Amount) + cost.First(c => c.Item == "item.stone").Amount;
+            int woodNeed = def.Cost.Where(c => c.Item == "item.wood").Sum(c => c.Amount) + cost.Where(c => c.Item == "item.wood").Sum(c => c.Amount);
+            int stoneNeed = def.Cost.Where(c => c.Item == "item.stone").Sum(c => c.Amount) + cost.Where(c => c.Item == "item.stone").Sum(c => c.Amount);
             _session.Actions.Send(new DebugGrantCommand("item.wood", woodNeed + 5));
             _session.Actions.Send(new DebugGrantCommand("item.stone", stoneNeed + 5));
-            await WaitFor(() => !InGame || (store.Count(team, "item.wood") >= woodNeed && store.Count(team, "item.stone") >= stoneNeed), 5);
+            int planksNeed = cost.Where(c => c.Item == "item.planks").Sum(c => c.Amount); // 0.31: by age (UpgradeRules.Cost)
+            if (planksNeed > 0) _session.Actions.Send(new DebugGrantCommand("item.planks", planksNeed + 5));
+            await WaitFor(() => !InGame || (store.Count(team, "item.wood") >= woodNeed && store.Count(team, "item.stone") >= stoneNeed && store.Count(team, "item.planks") >= planksNeed), 5);
             if (!InGame) return;
             var menu = _hud.Build;
             menu.Open();

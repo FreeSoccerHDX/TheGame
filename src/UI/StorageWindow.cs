@@ -42,6 +42,7 @@ public partial class StorageWindow : Control
     readonly HerdSection _herd = new(); // 0.14: pasture, chicken coop (HerdSection.cs)
     readonly UpgradeSection _upgrade = new(); // 0.15: building upgrades (UpgradeSection.cs)
     readonly WorkplaceSection _workplace; // 0.15: village work buildings: workers, recipe, "Mitarbeiten" (WorkplaceSection.cs)
+    readonly TowerSection _tower = new(); // 0.31: watchtower: crew, "Hinauswerfen", hit points (TowerSection.cs)
     readonly VBoxContainer _extras; // 0.15: parts other features register (BuildingWindowSections)
 
     WorldSession _session;
@@ -88,6 +89,7 @@ public partial class StorageWindow : Control
 
         _workplace = new WorkplaceSection(this); // 0.15: above the storage
         col.AddChild(_workplace);
+        col.AddChild(_tower); // 0.31
 
         _grid = new GridContainer { Columns = Columns, MouseFilter = MouseFilterEnum.Ignore };
         _grid.AddThemeConstantOverride("h_separation", SlotGap);
@@ -118,6 +120,8 @@ public partial class StorageWindow : Control
     public UpgradeSection Upgrade => _upgrade;
     /// <summary>0.15: the village part of a work building's window (tests, Main hooks "Mitarbeiten").</summary>
     public WorkplaceSection Workplace => _workplace;
+    /// <summary>0.31: the watchtower part of the window (tests, Main hooks "Selbst reparieren").</summary>
+    public TowerSection Tower => _tower;
     /// <summary>True while the pointer is over the open panel or a chest slot is dragged.</summary>
     public bool IsPointerOver => IsOpen && (_dragFrom >= 0 || _panel.GetGlobalRect().HasPoint(_pointer));
     /// <summary>Screen rectangle of the panel while open, otherwise empty.</summary>
@@ -144,15 +148,17 @@ public partial class StorageWindow : Control
         }
         var b = _store?.Get(buildingId);
         var def = BuildingDatabase.Get(b?.Def);
-        if (def == null || (def.StorageSlots <= 0 && !BuildingRoleRules.IsWorkBuilding(def) && BuildingUseRules.UseOf(def) != BuildingUse.Power)) return; // 0.15: mine and well have no storage but a window; 0.16: power poles neither
+        if (def == null || (def.StorageSlots <= 0 && !BuildingRoleRules.IsWorkBuilding(def) && BuildingUseRules.UseOf(def) != BuildingUse.Power && !DefenseRules.IsTower(def))) return; // 0.15: mine and well have no storage but a window; 0.16: power poles neither; 0.31: watchtowers
         bool wasOpen = Visible && BuildingId == buildingId;
         BuildingId = buildingId;
         _title.Text = (string.IsNullOrWhiteSpace(def.Name) ? "Kiste" : def.Name)
-            + (BuildingUseRules.AcceptsSomePlayerItems(def) || BuildingRoleRules.IsWorkBuilding(def) || def.StorageSlots <= 0 ? "" : " – Vorrat (nur Entnahme)"); // 0.13; 0.15: work buildings say it in their section; 0.16: no storage
+            + (BuildingUseRules.AcceptsSomePlayerItems(def) || WorkplaceSection.HandlesBuilding(def) || def.StorageSlots <= 0 ? "" : " – Vorrat (nur Entnahme)"); // 0.31: sawmill, steam engine say it in their section // 0.13; 0.15: work buildings say it in their section; 0.16: no storage
         RoleTag.Attach(_title, def); // 0.15: player or village building
         EnsureSlots(UpgradeRules.StorageSlots(b, def)); // 0.15: upgraded buildings hold more
         _hint.Text = BuildingUseRules.AcceptsPlayerItems(def) ? HintPut : BuildingUseRules.AcceptsSomePlayerItems(def) ? HintSaplings : HintTake; // 0.13; 0.15: forester
-        _hint.Visible = _usage.Visible = _grid.Visible = _slots.Count > 0; // 0.15
+        _usage.Visible = _slots.Count > 0; // 0.15
+        _hint.Visible = _grid.Visible = _slots.Count > 0 && !BuildingStock.ShowsAsFlow(def); // 0.31: production buildings show their storage once (WorkplaceSection)
+        _usage.TooltipText = BuildingStock.ShowsAsFlow(def) ? "Belegte Lagerplätze (jeder Platz hält einen Stapel)" : "";
         HookInventoryWindow();
         if (_pointer.X < 0 && IsInsideTree()) _pointer = GetGlobalMousePosition();
         Visible = true;
@@ -334,6 +340,7 @@ public partial class StorageWindow : Control
         _upgrade.Show(_store?.Get(BuildingId), _session); // 0.15: "Ausbau"
         var shown = _store?.Get(BuildingId);
         _workplace.Show(shown, _session); // 0.15
+        _tower.Show(shown, _session); // 0.31
         foreach (var part in _extras.GetChildren())
             if (part is IBuildingWindowSection section) section.ShowFor(shown, BuildingDatabase.Get(shown?.Def), _session);
         if (_hovered >= 0) UpdateTooltip();

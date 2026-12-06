@@ -33,7 +33,8 @@ public partial class Main
         session.NeedsEnabled = authority.NeedsEnabled = save.Config.NeedsEnabled;
         bool testSites = _args.Has("shots") || _args.Has("mp-test") || _args.Has("village-sites-only");
         InitCombat(authority, save, testSites); // 0.14 (MainCombat.cs)
-        authority.ConstructionSites = testSites ? def => def.Category == VillageRules.Category : _ => true;
+        // 0.31: in the test modes the stone defence is built as sites too (the hero builds a wall line, TourWalls.cs).
+        authority.ConstructionSites = testSites ? def => def.Category == VillageRules.Category || DefenseRules.TierOf(def) >= 1 : _ => true;
         int team = VillageRules.DefaultTeam;
         if (!session.Village.FromFile) authority.SeedStartStock(team);
         if (authority.EnsureStartWater(team) is > 0 and var water) GD.Print($"[village] old village without water: start water {water} given once"); // 0.13
@@ -89,7 +90,8 @@ public partial class Main
     /// <summary>Main.OnBuildingUsed: a construction site is built by the hero, a town centre or storehouse opens its window.</summary>
     bool VillageBuildingUsed(Building building, BuildingDef def)
     {
-        if (building.Construction != null || DefenseRules.HeroRepairs(building) || building.Upgrade != null) // 0.14: the hero repairs damaged buildings, 0.15: builds upgrades
+        bool towerWindow = DefenseRules.IsTower(def) && building.Construction == null && building.Upgrade == null; // 0.31: a watchtower opens its window (repair there)
+        if (building.Construction != null || (DefenseRules.HeroRepairs(building) && !towerWindow) || building.Upgrade != null) // 0.14: the hero repairs damaged buildings, 0.15: builds upgrades
         {
             StartHeroBuild(building);
             return true;
@@ -104,7 +106,7 @@ public partial class Main
         if (BuildingUseRules.UseOf(def) == BuildingUse.Research) // 0.13: the school opens the research window; 0.15: the page of this building
         {
             var w = ResearchWindow.Ensure(_hud, _session);
-            if (!w.IsOpen || w.Building != def.Id) w.OpenFor(def.Id);
+            if (!w.IsOpen || w.Building != def.Id || w.BuildingId != building.Id) w.OpenFor(def.Id, building.Id); // 0.31: this building's research only
             return true;
         }
         if (!VillageRules.IsDropOff(def) && !VillageRules.Trains(def)) return false;
@@ -125,6 +127,7 @@ public partial class Main
     void StartHeroBuild(Building site)
     {
         _heroSite = site.Id;
+        _heroSiteWasSite = site.Construction != null; // 0.31: only a finished site leads on along a wall line (MainWalls.cs)
         // 0.13: the figure hammers (PlayerBuilding.cs); every hit of the swing sends one HeroBuildCommand.
         var p = _world?.Player;
         if (p == null) return;
@@ -154,6 +157,7 @@ public partial class Main
             bool done = b != null && b.Construction == null && !DefenseRules.NeedsRepair(b) && b.Upgrade == null;
             StopHeroBuild();
             if (!done) CancelAutoBuild();
+            else if (_heroSiteWasSite) ContinueWallLine(b); // 0.31: on to the next own site of the wall line (MainWalls.cs)
             return;
         }
         // Walking away (a new target, WASD), gathering or swimming ends the work (PlayerBuilding.cs), and the

@@ -59,6 +59,7 @@ public sealed class WorldGenerator
         // 0.16: cave instances in the ocean corners and their entrances (src/Game/CaveWorld.cs).
         Caves = new ModularSandbox.Game.CaveWorld(seed, MinX, MaxX, MinZ, MaxZ, _halfMin, _edgeWidth, BaseHeight);
         Factions = NewFactions(); // 0.17: NPC settlements (src/Game/FactionWorld.cs; the search runs on first use)
+        Caves.Blocked = (x, z) => Factions.SiteAt(x, z, 30) != null; // 0.31: no cave mouth in an NPC settlement
     }
 
     /// <summary>0.16: the caves of this world (instances and entrances, deterministic from the seed).</summary>
@@ -70,7 +71,7 @@ public sealed class WorldGenerator
     ModularSandbox.Game.FactionWorld NewFactions() => new(Seed,
         Math.Max(MinX, -(_halfMin - _edgeWidth)), Math.Min(MaxX, _halfMin - _edgeWidth), Math.Max(MinZ, -(_halfMin - _edgeWidth)), Math.Min(MaxZ, _halfMin - _edgeWidth),
         BaseHeight, () => ModularSandbox.Game.FactionWorld.SpawnOf(Seed, _halfMin, _edgeWidth, BaseHeight),
-        () => System.Linq.Enumerable.Select(Caves.Open, c => (c.EntranceX, c.EntranceZ)));
+        () => Caves.LegacyEntrances); // 0.31: the 0.16 entrance places, so the settlements of older worlds stay put
 
     /// <summary>0.17: true inside an NPC settlement (no trees or rocks there).</summary>
     public bool InSettlement(double x, double z) => Factions.SiteAt(x, z, 3) != null;
@@ -78,10 +79,14 @@ public sealed class WorldGenerator
     /// <summary>0.16: true inside a cave instance region (no trees, rocks or grass there).</summary>
     public bool InCave(double x, double z) => Caves?.InCave(x, z) == true;
 
+    /// <summary>0.31: true on the pad, path and rock face of a cave mouth (no trees or rocks there).</summary>
+    public bool AtCaveMouth(double x, double z) => Caves?.ClearAt(x, z) == true;
+
     /// <summary>0.16: terrain height without the cave instances (the map).</summary>
     public float HeightWithoutCaves(double x, double z)
     {
         float h = BaseHeight(x, z);
+        if (Caves != null) h = Caves.ShapeHeight(x, z, h); // 0.31: cave mouths set into the rock
         var edits = Edits;
         return edits == null ? h : edits.Apply(x, z, h);
     }
@@ -121,6 +126,7 @@ public sealed class WorldGenerator
     {
         if (Caves != null && Caves.TryHeight(x, z, out float cave)) return cave; // 0.16: cave floor and walls
         float h = BaseHeight(x, z);
+        if (Caves != null) h = Caves.ShapeHeight(x, z, h); // 0.31: cave mouths set into the rock (CaveWorld.ShapeHeight)
         var edits = Edits;
         return edits == null ? h : edits.Apply(x, z, h);
     }

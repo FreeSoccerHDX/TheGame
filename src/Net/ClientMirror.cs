@@ -216,6 +216,7 @@ public sealed class ClientMirror : IGameActions
             case VillageEvent v when Village != null:
                 foreach (var (key, count) in v.Items ?? new Dictionary<string, int>()) Village.Set(v.Team, key, count, raise: false);
                 Village.SetPopulation(v.Team, v.Workers, v.Capacity, raise: false);
+                Village.SetSoldiers(v.Team, v.Soldiers, raise: false); // 0.31
                 Village.Raise(v.Team);
                 break;
             case TechEvent te: // 0.12

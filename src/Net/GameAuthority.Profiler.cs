@@ -19,11 +19,11 @@ public sealed partial class GameAuthority
     void ProfileStep(long classify, long coarse, long search, long active, long separate, long net)
     {
         Profiler.AddTicks("units.step", classify + coarse + search + active + separate + net);
-        Profiler.AddTicks("units.active", active, extraDepth: 1, calls: 0);
-        Profiler.AddTicks("units.coarse", coarse, extraDepth: 1, calls: 0);
-        Profiler.AddTicks("units.search", search, extraDepth: 1, calls: 0);
-        Profiler.AddTicks("units.separate", separate, extraDepth: 1, calls: 0);
-        Profiler.AddTicks("units.net", net, extraDepth: 1, calls: 0);
-        Profiler.AddTicks("units.classify", classify, extraDepth: 1, calls: 0);
+        Profiler.AddTicks("units.active", active, calls: 0, parent: "units.step");
+        Profiler.AddTicks("units.coarse", coarse, calls: 0, parent: "units.step");
+        Profiler.AddTicks("units.search", search, calls: 0, parent: "units.step");
+        Profiler.AddTicks("units.separate", separate, calls: 0, parent: "units.step");
+        Profiler.AddTicks("units.net", net, calls: 0, parent: "units.step");
+        Profiler.AddTicks("units.classify", classify, calls: 0, parent: "units.step");
     }
 }

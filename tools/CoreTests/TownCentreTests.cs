@@ -22,6 +22,7 @@ public static class TownCentreTests
         add("towncentre: a well with a worker fills the water stock up to the capacity, also in the coarse far simulation", WellFills);
         add("towncentre: a well is staffed with \"Nahrung\" off (at least Niedrig), but not when every job is off", WellAlwaysStaffed);
         add("towncentre: an old village without water gets the start water once (flag saved), a village with water keeps its stock", StartWaterOnce);
+        add("towncentre 0.31: the hero drinks at a finished well for free; the town centre refers to the well; no hero work at the well", DrinkAtWell);
     }
 
     // ---------------------------------------------------------------- fixtures
@@ -302,5 +303,50 @@ public static class TownCentreTests
             Run(w, 30);
             Assert.Equal(100, Stock(w, Water), $"never above the capacity (far {far})");
         }
+    }
+
+    static void DrinkAtWell()
+    {
+        var w = Setup();
+        w.A.NeedsEnabled = true;
+        w.A.Village.Add(Team, Water, 60);
+        int stock0 = Stock(w, Water);
+        var v = w.A.VitalsOf(Me);
+        // Without a well the town centre still serves (the start, old worlds).
+        Assert.True(VillageRules.TownCentreDrinkAllowed(w.A.Buildings.All, Team), "no well yet: the town centre serves");
+        var site = w.A.Buildings.Add(new Building { Def = VillageRules.Well, X = 3, Z = 6, Team = Team, Construction = 0.2f });
+        Assert.True(VillageRules.TownCentreDrinkAllowed(w.A.Buildings.All, Team), "a well site does not count");
+        v.Set(v.Food, 30f);
+        w.A.Handle(Me, new TownDrinkCommand(site.Id));
+        Assert.False(w.A.IsDrinkingAtTownCentre(Me), "no drinking at a well site");
+        site.Construction = null;
+        Assert.False(VillageRules.TownCentreDrinkAllowed(w.A.Buildings.All, Team), "a finished well takes over");
+        // At the town centre: refused with the hint to the well.
+        w.A.Handle(Me, new TownDrinkCommand(w.Tc.Id));
+        Assert.False(w.A.IsDrinkingAtTownCentre(Me), "the town centre refuses once there is a well");
+        Assert.Equal(VillageRules.TextUseWell, w.Sink.LastNotice, "hint to the well");
+        // At the well: the water rises over a few seconds, free (the stock stays).
+        w.A.Handle(Me, new TownDrinkCommand(site.Id));
+        Assert.True(w.A.IsDrinkingAtTownCentre(Me) && w.A.DrinkingAt(Me) == site.Id, "drinking at the well");
+        Run(w, 1.0);
+        Assert.True(v.Water > 31f && v.Water < 60f, $"water rises gradually ({v.Water:0.0})");
+        Run(w, 12, until: () => !w.A.IsDrinkingAtTownCentre(Me));
+        Assert.Near(PlayerVitals.Max, v.Water, 0.01, "full after a few seconds");
+        Assert.Equal(stock0, Stock(w, Water), "the well's water is free (stock unchanged)");
+        Assert.Equal(VillageRules.TextDrinkDone, w.Sink.LastNotice, "done notice");
+        // Walking away stops it.
+        v.Set(v.Food, 20f);
+        w.A.Handle(Me, new TownDrinkCommand(site.Id));
+        w.A.UpdatePosition(Me, 30, 30, false);
+        Run(w, 0.5);
+        Assert.False(w.A.IsDrinkingAtTownCentre(Me), "walking away stops drinking at the well");
+        // The hero does not work at the well (workers do).
+        w.A.UpdatePosition(Me, 2, 5.5, false);
+        w.A.Handle(Me, new HeroWorkCommand(site.Id));
+        Assert.Equal(VillageRules.TextWellNoWork, w.Sink.LastNotice, "no hero work at the well");
+        // Needs off: refused.
+        w.A.NeedsEnabled = false;
+        w.A.Handle(Me, new TownDrinkCommand(site.Id));
+        Assert.False(w.A.IsDrinkingAtTownCentre(Me), "needs off: no drinking");
     }
 }

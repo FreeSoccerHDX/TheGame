@@ -200,6 +200,36 @@ public partial class Main
         bool restored = await WaitFor(() => !InGame || (clock.Season == season0 && clock.WeatherOverride == null && Math.Abs(clock.TotalHours - back) < 1), 10);
         if (!InGame) return;
         GD.Print($"{SeasonLine("[mp] seasons: restored", clock)} ok={restored}");
+        await MpStormRamp();
+    }
+
+    /// <summary>
+    /// 0.31 MP: a storm comes gradually ("weather-ramp", like an event): from clear weather the client's clock ramps over
+    /// <see cref="WorldClock.RampDuration"/> s, clouds first, the storm itself hardly after 6 s. Prints "[mp] seasons:
+    /// storm ramp …"; every role logs the ramp and its mix after 5 s ("[mp] weather-ramp~/@5", MpWatchSeasons), which
+    /// mp_test.ps1 compares. Ends with the instant weather of the schedule again.
+    /// </summary>
+    async Task MpStormRamp()
+    {
+        var clock = _session.Clock;
+        var a = _session.Actions;
+        a.Send(new DebugSeasonCommand("weather", Weather: WeatherKind.Clear));
+        await WaitFor(() => !InGame || (clock.WeatherOverride == WeatherKind.Clear && clock.RampFrom == null), 8);
+        await Wait(0.5);
+        if (!InGame) return;
+        a.Send(new DebugSeasonCommand("weather-ramp", Weather: WeatherKind.Storm));
+        bool ramp = await WaitFor(() => !InGame || (clock.WeatherOverride == WeatherKind.Storm && clock.RampFrom != null), 8);
+        if (!InGame) return;
+        var m1 = clock.Weather.Mix;
+        double s1 = clock.RampSeconds;
+        await Wait(6);
+        if (!InGame) return;
+        var m2 = clock.Weather.Mix;
+        double s2 = clock.RampSeconds;
+        bool gradual = ramp && m1.Storm < 0.05f && m2.Storm < 0.2f && m2.Clouds > m1.Clouds && s2 - s1 is > 4 and < 9;
+        GD.Print(Inv($"[mp] seasons: storm ramp: from={clock.RampFrom} seconds={s1:0.0}->{s2:0.0}/{WorldClock.RampDuration:0} clouds {m1.Clouds:0.00}->{m2.Clouds:0.00} storm {m1.Storm:0.00}->{m2.Storm:0.00} ok={gradual}"));
+        a.Send(new DebugSeasonCommand("weather", Weather: null));
+        await WaitFor(() => !InGame || (clock.WeatherOverride == null && clock.RampFrom == null), 8);
     }
 
     /// <summary>Every multiplayer role: the season with the snapshot ("[mp] season= …"), changes of season or forced weather ("[mp] season~ …") and lightning ("[mp] lightning~ …").</summary>
@@ -210,9 +240,23 @@ public partial class Main
         GD.Print(SeasonLine("[mp] season=", clock));
         LightningSeen += e => GD.Print(Inv($"[mp] lightning~ at ({e.X:0.0}, {e.Z:0.0})"));
         string last = $"{clock.Season}|{clock.WeatherOverride}";
+        bool rampSeen = false, rampMid = false;
         while (InGame && _session?.Clock == clock)
         {
             await Wait(0.25);
+            // 0.31: a gradual weather change (event, "weather-ramp"): its start and the mix after 5 s.
+            if (clock.RampFrom is { } from)
+            {
+                if (!rampSeen) GD.Print(Inv($"[mp] weather-ramp~ from={from} to={clock.WeatherOverride?.ToString() ?? "schedule"} seconds={clock.RampSeconds:0.0}"));
+                rampSeen = true;
+                if (!rampMid && clock.RampSeconds >= 5)
+                {
+                    var m = clock.Weather.Mix;
+                    GD.Print(Inv($"[mp] weather-ramp@5 to={clock.WeatherOverride?.ToString() ?? "schedule"} seconds={clock.RampSeconds:0.00} clouds={m.Clouds:0.000} storm={m.Storm:0.000}"));
+                    rampMid = true;
+                }
+            }
+            else rampSeen = rampMid = false;
             string now = $"{clock.Season}|{clock.WeatherOverride}";
             if (now == last) continue;
             last = now;

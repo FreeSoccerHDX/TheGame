@@ -54,18 +54,24 @@ public sealed partial class GameAuthority
     /// <summary>ChatCommand of a player; false = not a chat command.</summary>
     bool HandleAdmin(int netId, GameCommand command)
     {
-        if (command is not ChatCommand c) return false;
-        Chat(netId, c.Text);
-        return true;
+        switch (command)
+        {
+            case ChatCommand c:
+                Chat(netId, c.Text);
+                return true;
+            case ChatClickCommand k: // 0.31 rich chat
+                ClickServerRun(netId, k.Token);
+                return true;
+            default:
+                return false;
+        }
     }
 
-    /// <summary>True for the console, the host's own player (single player, host) and PlayerIds listed as admins.</summary>
-    public bool IsAdmin(int netId)
-    {
-        if (netId == ConsoleNetId) return true;
-        if (netId == NetConst.HostNetId && _players.ContainsKey(NetConst.HostNetId) && Control?.IsDedicated != true) return true;
-        return Admin != null && _buildOwnerIds.TryGetValue(netId, out var id) && Admin.IsAdminId(id);
-    }
+    /// <summary>
+    /// True for the console, the host's own player (single player, host) and players in the admin group (server.json
+    /// "admins" or permissions; 0.31: everybody whose permissions include "*").
+    /// </summary>
+    public bool IsAdmin(int netId) => PermissionsOf(netId).Has(PermissionNodes.All);
 
     /// <summary>A line typed at the dedicated server's console (stdin): runs as admin, returns the reply.</summary>
     public string RunConsole(string line)
@@ -81,7 +87,7 @@ public sealed partial class GameAuthority
     {
         if (Admin?.Config.Motd is { Length: > 0 } motd) Sink?.Send(netId, new ChatEvent(ConsoleNetId, "Server", motd, ChatKind.Motd));
         if (IsAdmin(netId)) Sink?.Send(netId, new ChatEvent(ConsoleNetId, "Server", "Du hast Adminrechte. „/hilfe“ zeigt die Befehle.", ChatKind.System));
-        BroadcastAdmins();
+        BroadcastAdmins(); // 0.31: also every player's command list
     }
 
     /// <summary>Sends the net ids of the connected admins to everybody (AdminStateEvent).</summary>
@@ -89,6 +95,17 @@ public sealed partial class GameAuthority
     {
         var admins = _players.Keys.Where(IsAdmin).OrderBy(n => n).ToList();
         Sink?.Broadcast(new AdminStateEvent(admins));
+        SendCommandLists(); // 0.31: rights may have changed
+    }
+
+    /// <summary>" (Admin)", " (Moderator)", other groups by title, "" for default players.</summary>
+    string RoleText(int netId)
+    {
+        if (IsAdmin(netId)) return " (Admin)";
+        var groups = PermissionsOf(netId).Groups.Where(g => g != PermissionNodes.DefaultGroup).ToList();
+        if (groups.Count == 0) return "";
+        var cfg = Admin?.Config.Permissions;
+        return " (" + string.Join(", ", groups.Take(2).Select(g => cfg != null && cfg.Groups.TryGetValue(g, out var pg) && pg.Title.Length > 0 ? pg.Title : g)) + ")";
     }
 
     string NameOfNet(int netId)
@@ -100,7 +117,8 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>Plain chat (to all) or a command; returns the reply text to the sender ("" for plain chat).</summary>
-    string Chat(int netId, string text)
+    /// <remarks>0.31: <paramref name="asServer"/> = a RunAsServer click: checked with server rights.</remarks>
+    string Chat(int netId, string text, bool asServer = false)
     {
         text = (text ?? "").Replace('\n', ' ').Replace('\r', ' ').Trim();
         if (text.Length == 0) return "";
@@ -112,20 +130,23 @@ public sealed partial class GameAuthority
             Sink?.Broadcast(new ChatEvent(netId, name, text, netId == ConsoleNetId ? ChatKind.Server : ChatKind.Player));
             return "";
         }
-        string cmd = AdminCommands.NameOf(text);
-        bool admin = IsAdmin(netId);
-        string refusal = AdminCommands.Check(cmd, admin);
+        var tokens = AdminCommands.Tokenize(text);
+        string typed = tokens.Count > 0 ? tokens[0][1..].ToLowerInvariant() : "";
+        var spec = Commands.Find(typed);
+        bool allowed = spec != null && (asServer || CommandRegistry.May(PermissionsOf(netId), spec));
+        string refusal = spec == null ? AdminText.Unknown : !allowed ? AdminText.NoRights(typed) : null;
         if (refusal != null)
         {
-            AdminLog?.Invoke($"[admin] refused '{text}' from {name} (#{netId}, admin={admin}): {refusal}");
+            AdminLog?.Invoke($"[admin] refused '{text}' from {name} (#{netId}, admin={IsAdmin(netId)}): {refusal}");
             Reply(netId, refusal, error: true);
             return refusal;
         }
+        string cmd = spec.Name;
         string reply;
         bool error = false;
         try
         {
-            (reply, error) = RunCommand(netId, name, cmd, AdminCommands.Tokenize(text));
+            (reply, error) = spec.Handler != null ? RunModCommand(spec, netId, name, text, tokens, asServer) : RunCommand(netId, name, cmd, tokens, asServer);
         }
         catch (Exception e)
         {
@@ -161,7 +182,7 @@ public sealed partial class GameAuthority
         Sink?.Broadcast(new ChatEvent(ConsoleNetId, "Server", text, ChatKind.Server));
     }
 
-    (string Reply, bool Error) RunCommand(int netId, string name, string cmd, List<string> t)
+    (string Reply, bool Error) RunCommand(int netId, string name, string cmd, List<string> t, bool asServer = false)
     {
         var players = Control?.Players ?? (_players.ContainsKey(NetConst.HostNetId)
             ? new List<PlayerInfo> { new(NetConst.HostNetId, _buildOwnerIds.GetValueOrDefault(NetConst.HostNetId, ""), HostName, 0) }
@@ -169,11 +190,20 @@ public sealed partial class GameAuthority
         switch (cmd)
         {
             case "help":
-                return (AdminCommands.HelpText(IsAdmin(netId)), false);
+                return HelpCommand(netId, t, asServer);
+            case "perms":
+                return PermsCommand(netId, t, players, asServer);
+            case "groups":
+                return GroupsCommand(netId);
+            case "grant":
+            case "revoke":
+                return GrantCommand(netId, cmd, t, players);
+            case "give":
+                return GiveCommand(t, players);
             case "players":
             {
                 if (players.Count == 0) return ("Keine Spieler verbunden.", false);
-                var parts = players.Select(p => $"{p.Name} #{p.NetId}" + (IsAdmin(p.NetId) ? " (Admin)" : "")
+                var parts = players.Select(p => $"{p.Name} #{p.NetId}" + RoleText(p.NetId)
                     + (IsAdmin(netId) && !string.IsNullOrEmpty(p.PlayerId) ? $" [{p.PlayerId}]" : ""));
                 return ($"{players.Count} Spieler: " + string.Join(", ", parts), false);
             }

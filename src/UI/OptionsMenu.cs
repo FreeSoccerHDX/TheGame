@@ -321,6 +321,7 @@ public partial class OptionsMenu : Control
         box.AddChild(UiTheme.Spacer(4));
         box.AddChild(Caption("Steuerung"));
         AddToggle(box, "waypoints", "Wegpunkte anzeigen", "Beim Laufen per Klick zeigen kleine Punkte den gefundenen Weg um Bäume, Felsen und Gebäude.", (s, on) => s.ShowWaypoints = on);
+        AddToggle(box, "cavefp", "Höhlen in Ich-Perspektive", "In Höhlen siehst du durch die Augen des Helden:\nMaus = umsehen, WASD = laufen, Linksklick auf das Fadenkreuz = angreifen/benutzen.\nIn der Höhle schaltet X jederzeit um. Alt hält den Mauszeiger frei.", (s, on) => s.CaveFirstPerson = on); // 0.31
 
         box.AddChild(UiTheme.Spacer(4));
         box.AddChild(Caption("Mehrspieler"));
@@ -708,6 +709,7 @@ public partial class OptionsMenu : Control
         _toggles["fps"].SetPressedNoSignal(s.ShowFps);
         _toggles["weather"].SetPressedNoSignal(s.WeatherEffects);
         _toggles["waypoints"].SetPressedNoSignal(s.ShowWaypoints);
+        _toggles["cavefp"].SetPressedNoSignal(s.CaveFirstPerson); // 0.31
         Select(_detail, s.DetailRange);
         Select(_uiScale, s.UiScale);
         Select(_autosave, Array.IndexOf(GameSettings.AutosaveChoices, s.AutosaveMinutes));

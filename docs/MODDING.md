@@ -149,6 +149,10 @@ und eine eigene Warteschlange: Dorfzentrum (Zeitalter, Verwaltung, Lager), Schul
 (Krieg und Verteidigung), Labor (Betriebe). Kosten zahlt zuerst das Dorflager, den Rest das Inventar
 des Spielers, der die Forschung startet (Nahrung nur aus dem Lager); beim Abbrechen geht alles ins
 Dorflager zurück.
+Seit 0.31 gehört jede Forschung genau einem Gebäude: Sie erscheint nur in dessen Forschungsfenster
+(Reiter „Stufe 1“, „Stufe 2“ … je Zeitalter) und der Server lehnt einen Forschungsbefehl ab, der ein
+Gebäude eines anderen Typs nennt. Ins Dorfzentrum gehören nur die Zeitalter und allgemeine
+Forschungen; Mods setzen `building` für ihre Forschungen genauso.
 
 Gebäude in `buildings.json` nennen ihr Zeitalter mit `"age": "age.village"` (ohne Angabe: erstes
 Zeitalter) und benötigte Forschungen mit `"requires": ["tech.…"]`; eine Forschung kann mit
@@ -456,6 +460,35 @@ Actions (checked like player commands; a wrong argument is an error and switches
 | `game.spawn_enemy(kind [, count [, distance]])` | kind from data/enemies.json, count 1–5, 15–150 m from the town centre on land | number spawned (0 when enemies are off) |
 | `game.set_job_priority(job, level)` | job `wood`, `stone`, `food`, `build`, `transport`; level 0–5 (0 = off, 5 = sehr hoch; same path as the player's command) | `true` |
 | `game.fire_event(id)` | event from data/events.json, cooldown over, no open question | `true` if it fired |
+| `game.register_command(spec, handler)` | 0.31: name a–z/0–9/_/- (max. 24), not taken by the game or another mod; permission must start with `<modid>.`; at most 16 commands per mod | `true` |
+| `game.chat(parts [, player])` | 0.31: a text or a list of parts; `player` = net id (nil = everybody); same limits as server lines | `true` if sent |
+
+### Chat commands and rich chat (0.31)
+
+A script registers chat commands; they appear in `/hilfe`, in the Tab completion of every player who may use
+them, and the server checks the permission before the handler runs:
+
+```lua
+game.register_command({
+  name = "tanz", aliases = { "dance" },
+  usage = "/tanz [Stil]", description = "Lässt dich tanzen",
+  permission = "tanzmod.command.tanz", -- default: <modid>.command.<name>
+  public = true,                       -- everybody may (unless a group denies it); false = only with the permission
+  args = { { name = "Stil", options = { "wild", "ruhig" }, optional = true } },
+  -- completer instead of options: "player", "item", "weather", "time", "command"
+}, function(player, args)              -- player = { id = <net id>, name = "Udo" }, args = list of words
+  game.chat({ { text = player.name .. " tanzt ", color = "gold" },
+              { text = args[1] or "normal", bold = true, hover = "Stil", click = "suggest", value = "/tanz wild" } })
+  return "Du tanzt."                   -- reply to the player; return text, true for an error reply
+end)
+```
+
+Parts: `text`, `color` (`#rrggbb` or gold, rot/red, grün/green, blau/blue, gelb/yellow, orange, grau/gray,
+weiß/white, türkis/aqua, lila/purple), `bold`, `italic`, `hover` (multi-line text) and `click` with `value`:
+`"url"` (http/https only; the player is asked before the browser opens), `"run"` (runs `/…` as the clicking
+player, with his rights), `"suggest"` (puts the text into the chat line), `"copy"` (clipboard). Scripts cannot
+make "run as server" links. The commands go away with the mod's scripts. Permission nodes of a mod are granted
+in `server.json` like the game's (`tanzmod.*`, see docs/SERVER.md).
 
 ### Examples
 

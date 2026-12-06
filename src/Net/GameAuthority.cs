@@ -71,6 +71,7 @@ public sealed partial class GameAuthority
         RegisterWorkplace(VillageRules.Well, (a, u, b, dt) => a.WellWork(u, b, dt)); // 0.13: well (GameAuthority.TownCentre.cs)
         RegisterHerdWorkplaces(); // 0.14: pasture, chicken coop (GameAuthority.Herds.cs)
         RegisterWorkplace(DefenseRules.Watchtower, (a, u, b, dt) => a.TowerWork(u, b, dt)); // 0.14: watchtower (GameAuthority.Defense.cs)
+        RegisterWorkplace(DefenseRules.StoneTower, (a, u, b, dt) => a.TowerWork(u, b, dt)); // 0.31: stone tower
         RegisterSawmillWorkplace(); // 0.15: sawmill (GameAuthority.Upgrades.cs)
         RegisterIndustryWorkplaces(); // 0.16: steam engine (GameAuthority.Industry.cs)
     }
@@ -155,6 +156,7 @@ public sealed partial class GameAuthority
         if (HandleMilitary(netId, p, command)) return; // 0.30 military: training, troop orders (GameAuthority.Military.cs)
         if (HandleWorkerFood(netId, p, command)) return; // 0.15 worker food slot (GameAuthority.WorkerFood.cs)
         if (HandleUpgrades(netId, p, command)) return; // 0.15 building upgrades (GameAuthority.Upgrades.cs)
+        if (HandleTowers(netId, p, command)) return; // 0.31 crew limit, "Hinauswerfen" (GameAuthority.Towers.cs)
         if (HandleCaves(netId, p, command)) return; // 0.16 caves (GameAuthority.Caves.cs)
         if (HandleRunes(netId, p, command)) return; // 0.16 runes (GameAuthority.Runes.cs)
         if (HandleHeroSkills(netId, p, command)) return; // 0.16 skills, equipment, abilities (GameAuthority.HeroSkills.cs)

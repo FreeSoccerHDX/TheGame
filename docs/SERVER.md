@@ -33,7 +33,8 @@ mit den Standardwerten und meldet den Fehler im Log.
 | `bind` | leer (alle) | IP-Adresse, z. B. `127.0.0.1` nur lokal |
 | `maxPlayers` | 8 | Höchstzahl gleichzeitiger Spieler |
 | `password` | leer | Passwort zum Beitreten; Spieler tragen es im Mehrspieler-Dialog ein |
-| `admins` | `[]` | Spieler-Ids (32 Hex-Zeichen, im Spiel unter Optionen bzw. in `settings.json`) |
+| `admins` | `[]` | Spieler-Ids (32 Hex-Zeichen, im Spiel unter Optionen bzw. in `settings.json`) – Gruppe `admin` |
+| `permissions` | Standardgruppen | 0.31: Gruppen und Rechte je Spieler (siehe „Rollen, Rechte und Befehle“) |
 | `motd` | leer | Begrüßung im Chat bei jedem Beitritt |
 | `backupMinutes` | 30 | Sicherung alle N Minuten (0 = aus; Kommazahlen erlaubt) |
 | `backupsKept` | 10 | so viele automatische Sicherungen bleiben, die ältesten fallen weg |
@@ -43,36 +44,82 @@ mit den Standardwerten und meldet den Fehler im Log.
 | `mods` | fehlt | Liste der Mod-Ids, die der Server aktiviert; fehlt = Auswahl bleibt wie sie ist |
 
 Gesperrte Spieler stehen in `bans.json` neben `server.json` (Spieler-Id, Name, Grund, wer, wann).
-`/op` und `/deop` schreiben die Admin-Liste in `server.json` zurück.
+`/op`, `/deop`, `/grant` und `/revoke` schreiben `admins` bzw. `permissions` in `server.json` zurück.
 
-## Rollen und Befehle
+## Rollen, Rechte und Befehle (0.31)
 
-Rollen: **Admin** und **Spieler**. Admin ist, wer in `admins` steht, beim Spiel mit „Für Mitspieler
-öffnen“ der Host selbst, und immer die Server-Konsole. Jeder Befehl wird auf dem Server geprüft; ohne
-Rechte kommt eine Meldung im Chat („Dazu fehlen dir die Rechte …“) und eine Zeile
-`[admin] refused …` im Log.
+Jeder Befehl braucht ein **Recht** (Permission-Knoten), z. B. `game.command.kick`. Muster mit `*` decken
+mehrere ab: `game.command.*` (alle Befehle des Spiels), `game.*`, `*` (alles). Ein `-` davor verbietet:
+`-game.command.op`. Mods haben eigene Knoten `<modid>.command.<name>` (z. B. `tanzmod.*`).
+
+Rechte kommen aus **Gruppen** mit Vererbung und aus Einträgen je Spieler, beide in `server.json` unter
+`permissions`. Fehlen die Standardgruppen, legt der Server sie an:
+
+| Gruppe | erbt von | Rechte |
+|---|---|---|
+| `default` (jeder) | – | `game.command.help`, `game.command.players`, `game.command.perms` |
+| `moderator` | default | dazu `kick`, `time`, `weather`, `say`, `status` |
+| `admin` | moderator | `*` |
+
+```json
+"permissions": {
+  "groups": {
+    "builder": { "title": "Baumeister", "inherits": ["moderator"], "permissions": ["game.command.give", "-game.command.kick"] }
+  },
+  "players": {
+    "<Spieler-Id>": { "name": "Udo", "groups": ["builder"], "permissions": ["game.command.backup"] }
+  }
+}
+```
+
+Geprüft wird in dieser Reihenfolge: die eigenen Rechte des Spielers, dann seine Gruppen (jeweils erst die
+eigenen Knoten der Gruppe, dann die geerbten), zuletzt `default`. Die erste Stelle, an der ein Muster passt,
+entscheidet; dort gewinnt das genauere Muster, bei Gleichstand das Verbot. Was nirgends passt, ist verboten.
+Wer in `admins` steht, ist in der Gruppe `admin` (`/op` trägt dort ein). Im Einzelspieler und beim Host darf
+der Besitzer der Welt alles (`*`), die Server-Konsole ebenso. Ohne `server.json` gelten für Mitspieler die
+Standardgruppen.
+
+Jeder Befehl wird auf dem Server geprüft; ohne Recht kommt „Dazu fehlen dir die Rechte …“ im Chat und
+`[admin] refused …` im Log. Jeder Spieler bekommt vom Server nur die Befehle, die er benutzen darf: Andere
+tauchen weder in `/hilfe` noch in der Vervollständigung auf. Ändern sich Rechte (`/grant`, `/op`, …), gilt
+das sofort.
 
 Im Spiel öffnet **Enter** den Chat (Belegung unter Optionen → Steuerung → „Chat / Befehle“). Text ohne
-`/` geht an alle. In der Spielerliste (**Tab** halten) sehen Admins „Kick“ und „Bann“ neben jedem
-Mitspieler (Bann braucht einen zweiten Klick).
+`/` geht an alle. Mit `/` erscheinen Vorschläge über der Chatzeile: erst Befehle, dann je nach Argument
+Spielernamen, Gegenstände, Wetter, Uhrzeiten, Gruppen und Rechte. **Tab** übernimmt den nächsten Vorschlag,
+**Umschalt+Tab** den vorigen; ein Klick auf einen Vorschlag geht auch. In der Spielerliste (**Tab** halten,
+Chat geschlossen) sehen Admins „Kick“ und „Bann“ neben jedem Mitspieler (Bann braucht einen zweiten Klick).
 
-| Befehl | Wer | Wirkung |
+Chatzeilen können farbig und anklickbar sein (Server, Mods): Beim Überfahren mit der Maus (Chat offen)
+leuchtet der Teil auf und zeigt einen Hinweis; ein Klick führt einen Befehl aus (mit den Rechten des
+Klickenden), trägt ihn in die Chatzeile ein, kopiert Text oder öffnet einen Link (erst nach Rückfrage).
+Links „als Server ausführen“ kann nur der Server bzw. ein Spieler mit dem nötigen Recht beim Senden erzeugen;
+sie gelten nur für die Empfänger und 10 Minuten.
+
+| Befehl | Recht (Standardgruppe) | Wirkung |
 |---|---|---|
-| `/hilfe`, `/players` | alle | Befehlsliste, verbundene Spieler mit Rolle |
-| `/kick <Name\|#Id> [Grund]` | Admin | wirft hinaus; der Spieler sieht den Grund |
-| `/ban <Name\|#Id\|Spieler-Id> [Grund]` | Admin | sperrt (auch offline per Spieler-Id); Wiederbeitritt wird abgelehnt |
-| `/unban <Name\|Spieler-Id>` | Admin | hebt die Sperre auf |
-| `/save` | Admin | speichert die Welt sofort |
-| `/backup` | Admin | legt eine Sicherung an (Art „manuell“) |
-| `/restore [Datei\|neueste]` | Admin | nur dedizierter Server: sichert den Ist-Stand, spielt die Sicherung zurück und startet neu |
-| `/time <HH:MM>` | Admin | Uhrzeit setzen |
-| `/weather <klar\|bewölkt\|nebel\|regen\|gewitter\|auto>` | Admin | Wetter festlegen bzw. wieder dem Plan überlassen |
-| `/say <Text>` | Admin | Servernachricht an alle |
-| `/op`, `/deop <Name\|Spieler-Id>` | Admin | Adminrechte geben bzw. nehmen |
-| `/status` | Admin | Spieler, Tag, Uhrzeit, Einheiten, Gebäude, Laufzeit, Sicherungen |
+| `/hilfe [Seite\|Befehl]` | `game.command.help` (alle) | Befehle seitenweise (8 je Seite, „« Zurück“/„Weiter »“ anklickbar) oder ein Befehl genau |
+| `/players` | `game.command.players` (alle) | verbundene Spieler mit Gruppe |
+| `/rechte [Spieler\|@Gruppe]` | `game.command.perms` (alle); fremde: `game.command.permissions` | Gruppen und Rechte |
+| `/gruppen` | `game.command.permissions` (admin) | Gruppen mit Vererbung |
+| `/grant <Spieler> <Recht\|@Gruppe>` | `game.command.permissions` (admin) | Recht oder Gruppe geben (in `server.json`) |
+| `/revoke <Spieler> <Recht\|@Gruppe>` | `game.command.permissions` (admin) | eigens gegebenes Recht oder Gruppe nehmen |
+| `/kick <Name\|#Id> [Grund]` | `game.command.kick` (moderator) | wirft hinaus; der Spieler sieht den Grund |
+| `/ban <Name\|#Id\|Spieler-Id> [Grund]` | `game.command.ban` (admin) | sperrt (auch offline per Spieler-Id); Wiederbeitritt wird abgelehnt |
+| `/unban <Name\|Spieler-Id>` | `game.command.unban` (admin) | hebt die Sperre auf |
+| `/save` | `game.command.save` (admin) | speichert die Welt sofort |
+| `/backup` | `game.command.backup` (admin) | legt eine Sicherung an (Art „manuell“) |
+| `/restore [Datei\|neueste]` | `game.command.restore` (admin) | nur dedizierter Server: sichert den Ist-Stand, spielt die Sicherung zurück und startet neu |
+| `/time <HH:MM>` | `game.command.time` (moderator) | Uhrzeit setzen |
+| `/weather <klar\|bewölkt\|nebel\|regen\|gewitter\|schnee\|auto>` | `game.command.weather` (moderator) | Wetter festlegen bzw. wieder dem Plan überlassen |
+| `/say <Text>` | `game.command.say` (moderator) | Servernachricht an alle |
+| `/status` | `game.command.status` (moderator) | Spieler, Tag, Uhrzeit, Einheiten, Gebäude, Laufzeit, Sicherungen |
+| `/op`, `/deop <Name\|Spieler-Id>` | `game.command.op` / `.deop` (admin) | Gruppe admin geben bzw. nehmen |
+| `/give <Spieler> <Gegenstand> [Menge]` | `game.command.give` (admin) | Gegenstände ins Dorflager des Spielers (bis es voll ist) |
 
-Deutsche Namen gehen auch: `/spieler`, `/kicken`, `/sperren`, `/entsperren`, `/speichern`, `/sichern`,
-`/zeit`, `/wetter`. Namen mit Leerzeichen in Anführungszeichen setzen.
+Deutsche Namen gehen auch: `/hilfe`, `/spieler`, `/rechte`, `/gruppen`, `/erlauben`, `/entziehen`, `/kicken`,
+`/sperren`, `/entsperren`, `/speichern`, `/sichern`, `/zeit`, `/wetter`, `/geben`. Namen mit Leerzeichen in
+Anführungszeichen setzen. Mods können eigene Befehle anmelden (docs/MODDING.md, „Chat-Befehle“).
 
 **Konsole:** Der dedizierte Server liest Befehle von der Standardeingabe, mit oder ohne `/`
 (`players`, `say Hallo`). `stop`, `quit` oder `beenden` speichern und beenden den Server.

@@ -142,7 +142,7 @@ public partial class BuildCard : Button
     /// <summary>A category tab of the menu (same look as a card, smaller).</summary>
     public static Button Tab(string title)
     {
-        var b = new Button { Text = title, Name = "Tab_" + title, FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(84, 28) };
+        var b = new Button { Text = title, Name = "Tab_" + title, FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(76, 28) }; // 0.31: a bit narrower (the tabs wrap when they do not fit)
         b.AddThemeFontSizeOverride("font_size", 14);
         b.AddThemeColorOverride("font_color", UiTheme.TextDim);
         b.AddThemeColorOverride("font_hover_color", UiTheme.Text);

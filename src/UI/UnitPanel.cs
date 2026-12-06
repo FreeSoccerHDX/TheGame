@@ -108,7 +108,8 @@ public partial class UnitPanel : Control
         _idle.SetAnchorsPreset(LayoutPreset.TopRight);
         _idle.GrowHorizontal = GrowDirection.Begin;
         _idle.OffsetRight = -20;
-        _idle.OffsetTop = 128;
+        _idle.OffsetTop = HudColumn.Top; // 0.31: the right column stacks below it (HudColumn.cs)
+        HudColumn.RegisterIdle(_idle);
         _idle.Visible = false;
         _idle.FocusMode = FocusModeEnum.None;
         _idle.TooltipText = "Wählt den nächsten untätigen Arbeiter aus (Taste .)";

@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 17;
+    public const int ProtocolVersion = 18;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -128,6 +128,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(DebugHeroItemsCommand), "hero-items-debug")] // 0.15 research costs
 [JsonDerivedType(typeof(UpgradeBuildingCommand), "upgrade")] // 0.15 building upgrades
 [JsonDerivedType(typeof(DebugUpgradeCommand), "upgrade-debug")]
+[JsonDerivedType(typeof(SetCrewCommand), "crew")] // 0.31 watchtower window: crew limit, "Hinauswerfen"
 [JsonDerivedType(typeof(CaveCommand), "cave")] // 0.16 caves
 [JsonDerivedType(typeof(DebugCaveCommand), "cave-debug")]
 [JsonDerivedType(typeof(SocketRuneCommand), "rune")] // 0.16 runes
@@ -146,6 +147,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(SetWorkerRulesCommand), "worker-rules")] // 0.17 worker intelligence
 [JsonDerivedType(typeof(DebugScriptCommand), "script-debug")] // 0.18 script mods
 [JsonDerivedType(typeof(ChatCommand), "chat")] // 0.19 chat and admin commands (GameAuthority.Admin.cs)
+[JsonDerivedType(typeof(ChatClickCommand), "chat-click")] // 0.31 rich chat: click on a "run as server" part
 [JsonDerivedType(typeof(DebugSeasonCommand), "season-debug")] // 0.19 seasons and weather level 2
 [JsonDerivedType(typeof(DiplomacyCommand), "diplomacy")] // 0.19 player factions and diplomacy
 [JsonDerivedType(typeof(TradeCommand), "team-trade")]
@@ -320,6 +322,8 @@ public sealed record DebugHeroItemsCommand(string Item, int Count) : GameCommand
 /// next level (raw wood and stone from the team's stockpile; workers or the hero then build it), or Cancel a running one (refund).
 /// </summary>
 public sealed record UpgradeBuildingCommand(long BuildingId, bool Cancel = false) : GameCommand;
+/// <summary>0.31 (GameAuthority.Towers.cs): crew limit of an own work building or watchtower (places the job board fills, clamped to its places); Release = a worker employed there that leaves at once (0 = none; extras beyond the limit leave too).</summary>
+public sealed record SetCrewCommand(long BuildingId, int Crew, long Release = 0) : GameCommand;
 /// <summary>0.15 tests: adds Work seconds to a running upgrade (needs AllowDebugCommands).</summary>
 public sealed record DebugUpgradeCommand(long BuildingId, double Work) : GameCommand;
 /// <summary>0.16: enter a cave at its entrance, leave it at the exit, or open the chest in the boss room (GameAuthority.Caves.cs).</summary>
@@ -360,6 +364,8 @@ public sealed record WorkerMindCommand(List<long> Units, int Cap) : GameCommand;
 public sealed record DebugScriptCommand(string Op, string Mod = null, string Hook = null) : GameCommand;
 /// <summary>0.19: a chat line; text starting with '/' is an admin command (checked by the authority, GameAuthority.Admin.cs).</summary>
 public sealed record ChatCommand(string Text) : GameCommand;
+/// <summary>0.31: click on a rich chat part with ChatClick.RunAsServer; the token was issued by the server for this player.</summary>
+public sealed record ChatClickCommand(string Token) : GameCommand;
 /// <summary>
 /// 0.19 tests (needs debug commands, GameAuthority.Seasons.cs): Op "season" jumps to the first day of Season (0 spring .. 3
 /// winter; keeps the time of day), "weather" forces Weather (null = schedule), "hours" sets the world clock to Hours,
@@ -431,6 +437,7 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(WorkerRulesEvent), "worker-rules")] // 0.17 worker intelligence
 [JsonDerivedType(typeof(ChatEvent), "chat")] // 0.19 chat and admin replies
 [JsonDerivedType(typeof(AdminStateEvent), "admins")]
+[JsonDerivedType(typeof(CommandListEvent), "commands")] // 0.31 command registry and permissions (GameAuthority.Commands.cs)
 [JsonDerivedType(typeof(TeamsEvent), "teams")] // 0.19 player factions and diplomacy
 [JsonDerivedType(typeof(InterestEvent), "interest")] // 0.20 interest management (NetInterest.cs)
 [JsonDerivedType(typeof(TroopArrowEvent), "troop-arrow")] // 0.30 military
@@ -476,7 +483,11 @@ public sealed record UnitPosesEvent(byte[] Data) : GameEvent;
 /// To everybody (0.11): the stockpile of a team changed. <paramref name="Items"/> holds only the changed
 /// entries with their new absolute counts (0 = gone); Workers/Capacity = population and its limit.
 /// </summary>
-public sealed record VillageEvent(int Team, Dictionary<string, int> Items, int Workers, int Capacity) : GameEvent;
+public sealed record VillageEvent(int Team, Dictionary<string, int> Items, int Workers, int Capacity) : GameEvent
+{
+    /// <summary>0.31: soldiers among <see cref="Workers"/> (older hosts send none: 0).</summary>
+    public int Soldiers { get; init; }
+}
 /// <summary>To everybody (0.12): the research state of a team changed (age, researched techs, queue with progress; whole team state).</summary>
 public sealed record TechEvent(TechTeamData Team) : GameEvent;
 /// <summary>To everybody (0.12): the job priorities of a team (category key → 0..3).</summary>
@@ -560,10 +571,18 @@ public sealed record WorkerRulesEvent(int Team, WorkerRulesData Rules) : GameEve
 public enum ChatKind : byte { Player = 0, System = 1, Error = 2, Server = 3, Motd = 4 }
 
 /// <summary>0.19: a chat line (FromNetId 0 = the server); replies to commands go only to the sender.</summary>
-public sealed record ChatEvent(int FromNetId, string Name, string Text, ChatKind Kind = ChatKind.Player) : GameEvent;
+/// <remarks>0.31: <paramref name="Parts"/> = rich line (colours, hover, click actions; ChatComponents.cs); Text is its plain text.</remarks>
+public sealed record ChatEvent(int FromNetId, string Name, string Text, ChatKind Kind = ChatKind.Player, List<ChatPart> Parts = null) : GameEvent;
 
 /// <summary>0.19: net ids of the connected players with admin rights (sent on every join, /op and /deop; the Tab list shows kick/ban to admins).</summary>
 public sealed record AdminStateEvent(List<int> Admins) : GameEvent;
+
+/// <summary>
+/// 0.31, to one player (join, rights or commands changed): the commands it may use, its own permission patterns
+/// (checking order), its groups, and server-side completer values (groups, permission nodes, bans; only when allowed).
+/// </summary>
+public sealed record CommandListEvent(List<CommandInfo> Commands, List<string> Permissions, List<string> Groups,
+    Dictionary<string, List<string>> Values) : GameEvent;
 
 /// <summary>0.17 NPC factions (GameAuthority.Factions.cs): Visit = the hero arrived at settlement Faction (first contact of
 /// the team); Trade = one trade of offer Offer from the team's stockpile. The authority checks reach, stance, stock and room.</summary>

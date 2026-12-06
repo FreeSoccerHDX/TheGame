@@ -68,6 +68,11 @@ public sealed partial class GameAuthority
             return;
         }
         var def = BuildingDatabase.Get(b.Def);
+        if (VillageRules.IsWell(def)) // 0.31: the hero drinks at the well; drawing water for the stock is the workers' job
+        {
+            Sink?.Send(netId, new NoticeEvent(VillageRules.TextWellNoWork, true));
+            return;
+        }
         if (!HeroWorkRules.CanWork(def) || b.Construction != null || VillageRules.TeamOf(b) != TeamOf(netId))
         {
             Sink?.Send(netId, new NoticeEvent(HeroWorkRules.TextCannot, true));

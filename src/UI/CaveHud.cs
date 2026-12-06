@@ -25,6 +25,32 @@ public partial class CaveHud : Control
     public float BossShown { get; private set; } = -1f;
     /// <summary>The prompt shown right now ("" = none) (tests).</summary>
     public string PromptShown { get; private set; } = "";
+    /// <summary>0.31: the crosshair is shown (first person) (tests).</summary>
+    public bool CrosshairShown => _crosshair.Visible;
+    /// <summary>0.31: the compass is hidden underground (tests).</summary>
+    public bool CompassHidden { get; private set; }
+
+    readonly Crosshair _crosshair;
+    Control _compass;
+
+    /// <summary>0.31: a small cross in the middle of the screen (first person: clicks aim there).</summary>
+    sealed partial class Crosshair : Control
+    {
+        public override void _Draw()
+        {
+            var c = Size * 0.5f;
+            var shade = new Color(0f, 0f, 0f, 0.55f);
+            var col = new Color(1f, 0.95f, 0.85f, 0.9f);
+            foreach (var (w, colr) in new[] { (4f, shade), (2f, col) })
+            {
+                DrawLine(c + new Vector2(-11, 0), c + new Vector2(-4, 0), colr, w);
+                DrawLine(c + new Vector2(4, 0), c + new Vector2(11, 0), colr, w);
+                DrawLine(c + new Vector2(0, -11), c + new Vector2(0, -4), colr, w);
+                DrawLine(c + new Vector2(0, 4), c + new Vector2(0, 11), colr, w);
+            }
+            DrawCircle(c, 1.6f, col);
+        }
+    }
 
     public static CaveHud Ensure(Control hud)
     {
@@ -81,6 +107,24 @@ public partial class CaveHud : Control
         _promptButton = UiTheme.Button("", 0, 36, 16);
         _promptButton.Pressed += Press;
         row.AddChild(_promptButton);
+
+        _crosshair = new Crosshair { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        _crosshair.SetAnchorsPreset(LayoutPreset.FullRect);
+        AddChild(_crosshair);
+    }
+
+    /// <summary>0.31: no compass underground (the HUD's compass is found once among the siblings).</summary>
+    void HideCompass(bool underground)
+    {
+        if (_compass == null || !IsInstanceValid(_compass))
+        {
+            _compass = null;
+            foreach (var c in GetParent()?.GetChildren() ?? new Godot.Collections.Array<Node>())
+                if (c is Compass k) _compass = k;
+        }
+        if (_compass == null || CompassHidden == underground) return;
+        CompassHidden = underground;
+        _compass.Visible = !underground;
     }
 
     public void Bind(WorldView world, WorldSession session, CaveView caves)
@@ -103,6 +147,8 @@ public partial class CaveHud : Control
         if (p == null || gen?.Caves == null || _caves == null || !IsInstanceValid(_caves))
         {
             _bossPanel.Visible = _promptPanel.Visible = false;
+            _crosshair.Visible = false;
+            HideCompass(false);
             _caveName.Text = "";
             BossShown = -1f;
             PromptShown = "";
@@ -110,6 +156,8 @@ public partial class CaveHud : Control
         }
         var site = gen.Caves.SiteAt(p.WorldX, p.WorldZ);
         _caveName.Text = site != null ? CaveRules.Label(site.Id, _session?.Caves?.Get(site.Id)) : "";
+        HideCompass(site != null); // 0.31: no compass and no map underground
+        _crosshair.Visible = site != null && _world.Rig?.FirstPerson == true;
 
         // Boss bar: the living boss of this cave.
         Unit boss = null;

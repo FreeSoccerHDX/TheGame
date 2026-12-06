@@ -25,6 +25,10 @@ public sealed partial class GameAuthority
     public event Action<string, WorldClock> SeasonDebugged;
 
     readonly WeatherKind[] _zoneWeather = new WeatherKind[4];
+    /// <summary>0.31: storm strength 0..1 per climate zone (lightning only once the storm is fully there).</summary>
+    readonly float[] _zoneStorm = new float[4];
+    /// <summary>0.31: lightning strikes only from this storm strength on (first clouds, rain and distant thunder).</summary>
+    public const float LightningFromStorm = 0.7f;
     double _seasonTimer = 1.0, _fieldSyncTimer, _lightningTimer = WeatherEffects.LightningMin;
     double _groundSnow;
     readonly HashSet<long> _seasonFields = new();
@@ -35,6 +39,9 @@ public sealed partial class GameAuthority
 
     /// <summary>Weather now at a place (cached per climate zone, refreshed once a second).</summary>
     public WeatherKind WeatherHere(double x, double z) => Clock == null ? WeatherKind.Clear : _zoneWeather[(int)Clock.ZoneAt(x, z) & 3];
+
+    /// <summary>0.31: storm strength 0..1 at a place (refreshed once a second).</summary>
+    public float StormHere(double x, double z) => Clock == null ? 0f : _zoneStorm[(int)Clock.ZoneAt(x, z) & 3];
 
     /// <summary>Walking speed factor of a unit from snow on the ground (season) and the weather at its place.</summary>
     double WeatherMoveFactor(Unit u) => WeatherEffects.Move(WeatherGameplay ? WeatherHere(u.X, u.Z) : WeatherKind.Clear, _groundSnow);
@@ -62,7 +69,12 @@ public sealed partial class GameAuthority
     /// <summary>Weather per climate zone and the snow on the ground now.</summary>
     void RefreshSeasonState()
     {
-        for (int z = 0; z < 4; z++) _zoneWeather[z] = Clock.WeatherIn((WeatherZone)z).Current;
+        for (int z = 0; z < 4; z++)
+        {
+            var w = Clock.WeatherIn((WeatherZone)z);
+            _zoneWeather[z] = w.Current;
+            _zoneStorm[z] = w.Mix.Storm; // 0.31
+        }
         _groundSnow = SeasonRules.SnowCover(Clock.TotalHours, Clock.SeasonDays);
     }
 
@@ -97,6 +109,7 @@ public sealed partial class GameAuthority
     void TickLightning(double step)
     {
         if (Array.IndexOf(_zoneWeather, WeatherKind.Storm) < 0) return;
+        if (Array.TrueForAll(_zoneStorm, v => v < LightningFromStorm)) return; // 0.31: the storm is still coming
         _lightningTimer -= step;
         if (_lightningTimer > 0) return;
         var rng = _lightningRng ??= new Random(Changes.Seed ^ 0x11647);
@@ -104,10 +117,10 @@ public sealed partial class GameAuthority
         // Somewhere people are: a player or a town centre under the storm.
         var spots = new List<(double X, double Z)>();
         foreach (var p in _players.Values)
-            if (WeatherHere(p.X, p.Z) == WeatherKind.Storm) spots.Add((p.X, p.Z));
+            if (WeatherHere(p.X, p.Z) == WeatherKind.Storm && StormHere(p.X, p.Z) >= LightningFromStorm) spots.Add((p.X, p.Z));
         if (Buildings != null)
             foreach (var b in Buildings.All)
-                if (b.Def == VillageRules.TownCenter && b.Construction == null && WeatherHere(b.X, b.Z) == WeatherKind.Storm) spots.Add((b.X, b.Z));
+                if (b.Def == VillageRules.TownCenter && b.Construction == null && WeatherHere(b.X, b.Z) == WeatherKind.Storm && StormHere(b.X, b.Z) >= LightningFromStorm) spots.Add((b.X, b.Z));
         if (spots.Count == 0) return;
         var (sx, sz) = spots[rng.Next(spots.Count)];
         StrikeLightning(sx, sz, WeatherEffects.LightningRange, rng);
@@ -166,6 +179,9 @@ public sealed partial class GameAuthority
                 break;
             case "weather":
                 Clock.WeatherOverride = d.Weather;
+                break;
+            case "weather-ramp": // 0.31: like an event: the weather comes (or goes, null) gradually
+                Clock.ChangeWeather(d.Weather);
                 break;
             case "hours":
                 if (double.IsFinite(d.Hours) && d.Hours >= 0) Clock.TotalHours = d.Hours;

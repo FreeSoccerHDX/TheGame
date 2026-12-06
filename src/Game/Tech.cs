@@ -641,6 +641,20 @@ public static class TechRules
     public static List<TechDef> TechsOf(string buildingDefId) => TechDatabase.All.Where(t => BuildingOf(t.Id) == buildingDefId).ToList();
 
     /// <summary>
+    /// 0.31: null when <paramref name="buildingDef"/> is the building type that researches the tech or age, else the
+    /// German reason ("„Fälltechnik“ wird nur in der Schule erforscht"). Unknown building = refused too.
+    /// </summary>
+    public static string WrongBuildingProblem(string id, string buildingDef)
+    {
+        string where = BuildingOf(id);
+        if (buildingDef == where) return null;
+        string whereName = BuildingDatabase.Get(where)?.Name ?? where;
+        return IsAge(id)
+            ? $"Den Aufstieg nach „{NameOf(id)}“ gibt es nur im Gebäude „{whereName}“"
+            : $"„{NameOf(id)}“ wird nur im Gebäude „{whereName}“ erforscht";
+    }
+
+    /// <summary>
     /// How a cost is paid (0.15): every entry first from the village stockpile, the rest from the hero's
     /// inventory (Nahrung only from the stockpile). Null if stockpile and inventory together are short.
     /// </summary>

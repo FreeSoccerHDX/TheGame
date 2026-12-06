@@ -148,11 +148,12 @@ public partial class Main
             // 4) Advance to Dorf with a real click on "Aufsteigen".
             if (w != null && !w.IsOpen) w.Open();
             await Frames(3);
-            string ageButton = w?.ButtonText(AgeVillage) ?? "";
+            string ageButton = "";
             if (w != null)
             {
-                w.ShowEntry(AgeVillage);
+                w.ShowEntry(AgeVillage); // 0.31: the age card is on its own tab "Stufe 2"
                 await Frames(2);
+                ageButton = w.ButtonText(AgeVillage);
                 Click(w.ButtonRect(AgeVillage).GetCenter());
             }
             await Frames(4);

@@ -184,6 +184,7 @@ public partial class Main
             var errors = _chat.LineTexts.Where(l => l.StartsWith("Error:")).ToList();
             bool ok = errors.Count >= 2 && errors.All(l => l.Contains("Dazu fehlen dir die Rechte"));
             GD.Print($"[mp] admin-refused: {errors.Count} refusals [{string.Join(" | ", errors)}] ok={ok}");
+            await MpCommandView("user");
             _chat.Send("Hallo vom Spieler");
             // Stay until kicked (the connection ends) or the time is up.
             await WaitFor(() => !InGame, Math.Max(1, left() - 3));
@@ -193,6 +194,7 @@ public partial class Main
         // role "admin"
         bool udo = await WaitFor(() => dir.Players.Any(p => p.Name == "Udo") || !InGame, Math.Max(1, left() - 5));
         GD.Print($"[mp] admin: Udo there {udo}, I am admin {_chat.LocalIsAdmin}");
+        await MpCommandView("admin");
         await Wait(6.0); // Udo tries his commands first
         int lines = _chat.LineTexts.Count();
         _chat.Send("/save");
@@ -220,5 +222,33 @@ public partial class Main
         _chat.Send("/players");
         await Wait(1.0);
         GD.Print($"[mp] admin-players: {_chat.LastLineText}");
+    }
+
+    /// <summary>
+    /// 0.31: what the player's chat offers (command list from the server, completion, /hilfe): "[mp] admin-commands: …".
+    /// A player without rights must not see /kick; the admin sees it and completes player names.
+    /// </summary>
+    async Task MpCommandView(string role)
+    {
+        await WaitFor(() => _chat.Commands.Count > 0, 15);
+        _chat.Open();
+        await Wait(0.2);
+        _chat.TypeForTest("/");
+        var all = _chat.Suggestions.Select(s => s.Label).ToList();
+        _chat.TypeForTest("/k");
+        var k = _chat.Suggestions.Select(s => s.Line).ToList();
+        _chat.TypeForTest("/kick U");
+        var names = _chat.Suggestions.Select(s => s.Label).ToList();
+        _chat.TypeForTest("");
+        _chat.Close();
+        int before = _chat.LineTexts.Count();
+        _chat.Send("/hilfe");
+        await WaitFor(() => _chat.LineTexts.Skip(before).Any(l => l.Contains(" von ")), 10);
+        var help = _chat.LineTexts.Skip(before).ToList();
+        bool helpKick = help.Any(l => l.Contains("/kick"));
+        bool ok = role == "user"
+            ? !_chat.CanUse("kick") && k.Count == 0 && all.Count == 3 && all.Contains("/help") && !helpKick && help.Count >= 3
+            : _chat.CanUse("kick") && k.SequenceEqual(new[] { "/kick " }) && all.Count >= 15 && names.Contains("Udo") && helpKick;
+        GD.Print($"[mp] admin-commands: {role} {_chat.Commands.Count} commands [{string.Join(",", all.Take(6))}…], groups [{string.Join(",", _chat.Groups)}], '/k' -> [{string.Join(",", k)}], '/kick U' -> [{string.Join(",", names)}], /hilfe lists /kick {helpKick} ({help.Count} lines) ok={ok}");
     }
 }

@@ -215,46 +215,60 @@ public partial class PlayerCharacter : Node3D
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("hero"); // 0.15 profiler
+        using var prof = ModularSandbox.Game.Profiler.Scope("hero"); // 0.15 profiler; 0.31 with sub-sections
         float dt = (float)delta;
         _time += dt;
-        Vector2 wish = ReadWish(delta, out bool sprint, out bool moveInput);
+        Vector2 wish;
+        bool sprint, moveInput;
+        using (ModularSandbox.Game.Profiler.Scope("hero.input")) wish = ReadWish(delta, out sprint, out moveInput);
         if (UpdateGathering(dt, delta, moveInput)) wish = Vector2.Zero;
 
-        float ground = GroundAt(WorldX, WorldZ);
-        float depth = WaterLevel - ground;
-        // Hunger and thirst (stage 19): no sprinting when low, slower at 0 (from the local or mirrored values).
-        if (sprint && !CanSprint) sprint = false;
-        float max = Swimming ? (sprint ? SwimFastSpeed : SwimSpeed) : (sprint ? RunSpeed : WalkSpeed);
-        max *= VitalsSpeedFactor * HeroMoveFactor; // 0.16: "Laufgeschwindigkeit" (PlayerRunes.cs)
-        if (!Swimming && depth > 0f) max *= Mathf.Lerp(1f, 0.5f, Mathf.Clamp(depth / SwimEnterDepth, 0f, 1f));
-        var desired = wish * max;
-        _velocity = _velocity.Lerp(desired, 1f - Mathf.Exp(-dt * (desired == Vector2.Zero ? 14f : 9f)));
-
-        double ox = WorldX, oz = WorldZ;
-        UpdateFeetAbove();
-        Move(_velocity * dt, ground);
-        float moved = (float)Math.Sqrt((WorldX - ox) * (WorldX - ox) + (WorldZ - oz) * (WorldZ - oz));
-        GroundSpeed = Mathf.Lerp(GroundSpeed, dt > 0f ? moved / dt : 0f, 1f - Mathf.Exp(-dt * 12f));
-
-        if (HasTarget && wish != Vector2.Zero)
+        using (ModularSandbox.Game.Profiler.Scope("hero.move"))
         {
-            // Click target that cannot be reached (cliff, obstacle): give up after a moment.
-            _stuckTime = moved < 0.25f * max * dt ? _stuckTime + dt : 0f;
-            if (_stuckTime > 0.7f && !RepathWhenStuck()) ClearTarget();
+            float ground = GroundAt(WorldX, WorldZ);
+            float depth = WaterLevel - ground;
+            // Hunger and thirst (stage 19): no sprinting when low, slower at 0 (from the local or mirrored values).
+            if (sprint && !CanSprint) sprint = false;
+            float max = Swimming ? (sprint ? SwimFastSpeed : SwimSpeed) : (sprint ? RunSpeed : WalkSpeed);
+            max *= VitalsSpeedFactor * HeroMoveFactor; // 0.16: "Laufgeschwindigkeit" (PlayerRunes.cs)
+            if (!Swimming && depth > 0f) max *= Mathf.Lerp(1f, 0.5f, Mathf.Clamp(depth / SwimEnterDepth, 0f, 1f));
+            var desired = wish * max;
+            _velocity = _velocity.Lerp(desired, 1f - Mathf.Exp(-dt * (desired == Vector2.Zero ? 14f : 9f)));
+
+            double ox = WorldX, oz = WorldZ;
+            UpdateFeetAbove();
+            Move(_velocity * dt, ground);
+            float moved = (float)Math.Sqrt((WorldX - ox) * (WorldX - ox) + (WorldZ - oz) * (WorldZ - oz));
+            GroundSpeed = Mathf.Lerp(GroundSpeed, dt > 0f ? moved / dt : 0f, 1f - Mathf.Exp(-dt * 12f));
+
+            if (HasTarget && wish != Vector2.Zero)
+            {
+                // Click target that cannot be reached (cliff, obstacle): give up after a moment.
+                _stuckTime = moved < 0.25f * max * dt ? _stuckTime + dt : 0f;
+                if (_stuckTime > 0.7f && !RepathWhenStuck()) ClearTarget();
+            }
         }
 
-        UpdateElevation(dt);
-        UpdateFacing(dt);
-        DecayCorrection(dt);
-        UpdateTransform();
+        using (ModularSandbox.Game.Profiler.Scope("hero.elevation"))
+        {
+            UpdateElevation(dt);
+            UpdateFacing(dt);
+            DecayCorrection(dt);
+            UpdateTransform();
+        }
 
-        var forward = new Vector2(-Mathf.Sin(Facing), -Mathf.Cos(Facing));
-        bool backward = _velocity.Dot(forward) < -0.3f * _velocity.Length();
-        _model.Animate(dt, GroundSpeed, Swimming, backward, _working ? _phase : -1f, Airborne);
-        UpdateMarker();
-        UpdateDots();
-        UpdateDeath(dt); // 0.14: defeated: lies down, screen dims (PlayerDeath.cs)
+        using (ModularSandbox.Game.Profiler.Scope("hero.animate"))
+        {
+            var forward = new Vector2(-Mathf.Sin(Facing), -Mathf.Cos(Facing));
+            bool backward = _velocity.Dot(forward) < -0.3f * _velocity.Length();
+            _model.Animate(dt, GroundSpeed, Swimming, backward, _working ? _phase : -1f, Airborne);
+        }
+        using (ModularSandbox.Game.Profiler.Scope("hero.marker"))
+        {
+            UpdateMarker();
+            UpdateDots();
+        }
+        using (ModularSandbox.Game.Profiler.Scope("hero.death")) UpdateDeath(dt); // 0.14: defeated: lies down, screen dims (PlayerDeath.cs)
     }
 
     Vector2 ReadWish(double delta, out bool sprint, out bool moveInput)

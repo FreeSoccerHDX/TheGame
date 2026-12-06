@@ -31,7 +31,20 @@ public partial class VillageWindow : Control
 
     readonly PanelContainer _panel;
     readonly Label _title, _status;
-    readonly GridContainer _stock;
+    readonly VBoxContainer _stock; // 0.31: one group per top category (StockCategories)
+    readonly ScrollContainer _stockScroll;
+    /// <summary>0.31: highest stock list before it scrolls (smaller screens: less).</summary>
+    const float MaxStockHeight = 330;
+
+    void FitStockHeight()
+    {
+        if (!IsInstanceValid(_stockScroll)) return;
+        float screen = GetViewport()?.GetVisibleRect().Size.Y ?? 900;
+        float max = Math.Clamp(screen - 560, 160, MaxStockHeight);
+        _stockScroll.CustomMinimumSize = new Vector2(0, Math.Min(_stock.GetCombinedMinimumSize().Y, max));
+    }
+    readonly Dictionary<string, (VBoxContainer Box, Label Header, GridContainer Grid)> _stockGroups = new();
+    bool _foodOpen; // 0.31: the Nahrung row unfolds to the single foods
     readonly Label _stockEmpty, _depositInfo;
     readonly Button _deposit;
     readonly VBoxContainer _trainColumn;
@@ -92,7 +105,7 @@ public partial class VillageWindow : Control
         : _rulesPopup.IsOpen ? _panel.GetGlobalRect().Merge(_rulesPopup.GetGlobalRect()) : _panel.GetGlobalRect(); // 0.13: with the JobsPopup; 0.17: the rules
     /// <summary>0.17: the worker rules window, its button and the intelligence line (tests).</summary>
     public WorkerRulesPopup Rules => _rulesPopup;
-    public Rect2 RulesButtonRect => _rulesButton.GetGlobalRect();
+    public Rect2 RulesButtonRect => UiReveal.Rect(_rulesButton); // 0.31: a long stock list may push it out of view
     public string IntelligenceText => _intelLine.Visible ? _intelLine.Text : "";
     /// <summary>0.17: the short job line under the window (with "(Regel)" where a rule sets the priority).</summary>
     public string JobsSummaryText => _jobsSummary.Text;
@@ -102,7 +115,19 @@ public partial class VillageWindow : Control
     public Rect2 CancelRect => _cancel.GetGlobalRect();
     public Rect2 ResearchRect => _research.GetGlobalRect();
     /// <summary>0.13: screen rectangles of a stockpile entry, "Entnehmen" and "Trinken" (tests).</summary>
-    public Rect2 StockRowRect(string key) => _stockRows.TryGetValue(key ?? "", out var r) ? r.GetGlobalRect() : new Rect2();
+    public Rect2 StockRowRect(string key) => _stockRows.TryGetValue(key ?? "", out var r) && r.IsVisibleInTree() ? r.GetGlobalRect() : new Rect2();
+    /// <summary>0.31: the Nahrung row is unfolded (the single foods shown; tests).</summary>
+    public bool FoodExpanded => _foodOpen;
+    /// <summary>0.31: unfolds or folds the Nahrung row (tests; a click on the row does the same).</summary>
+    public void SetFoodExpanded(bool open)
+    {
+        _foodOpen = open;
+        RefreshStock();
+    }
+    /// <summary>0.31: shown category headers in order ("Nahrung", "Baustoffe" …; tests).</summary>
+    public IEnumerable<string> StockCategoryNames => _stock.GetChildren().OfType<VBoxContainer>().Where(b => b.Visible).Select(b => b.Name.ToString().Replace("Group_", ""));
+    /// <summary>0.31: the category a stockpile row sits in ("" = none; tests).</summary>
+    public string StockRowCategory(string key) => _stockRows.TryGetValue(key ?? "", out var r) ? _stockGroups.FirstOrDefault(g => g.Value.Grid == r.GetParent() || g.Value.Box == r.GetParent()).Key ?? "" : "";
     public Rect2 TakeRect => _take.GetGlobalRect();
     /// <summary>0.13: a button of the "Entnehmen" amount selector by its text ("+5", "Max", …), tests.</summary>
     public Rect2 TakeAmountButtonRect(string name) => _takeAmount.GetNodeOrNull<Button>(name)?.GetGlobalRect() ?? new Rect2();
@@ -215,10 +240,15 @@ public partial class VillageWindow : Control
         left.AddChild(stockBox);
         var stockCol = CraftingStyle.Quiet(UiTheme.VBox(4));
         stockBox.AddChild(stockCol);
-        _stock = new GridContainer { Name = "Stock", Columns = 2, MouseFilter = MouseFilterEnum.Ignore };
-        _stock.AddThemeConstantOverride("h_separation", 10);
-        _stock.AddThemeConstantOverride("v_separation", 4);
-        stockCol.AddChild(_stock);
+        _stock = CraftingStyle.Quiet(UiTheme.VBox(6));
+        _stock.Name = "Stock";
+        _stock.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        // 0.31: a long stockpile scrolls inside its own area, so the window never grows past the screen (the
+        // buttons below - Arbeiterregeln, Entnehmen - stay reachable).
+        _stockScroll = new ScrollContainer { Name = "StockScroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Pass };
+        _stockScroll.AddChild(_stock);
+        stockCol.AddChild(_stockScroll);
+        _stock.MinimumSizeChanged += FitStockHeight;
         _stockEmpty = CraftingStyle.Text("Das Dorflager ist leer.", 14, UiTheme.TextDim);
         stockCol.AddChild(_stockEmpty);
         _capText = CraftingStyle.Text("", 12, UiTheme.TextDim);
@@ -453,6 +483,7 @@ public partial class VillageWindow : Control
     void OnGameEvent(GameEvent e)
     {
         if (e is not TownDrinkEvent d) return;
+        if (VillageRules.IsWell(BuildingDatabase.Get(_store?.Get(d.BuildingId)?.Def))) return; // 0.31: drinking at a well (PlayerWellDrink.cs)
         _drinking = d.Active;
         _drinkBuilding = d.BuildingId;
         _drinkWater = d.Water;
@@ -657,36 +688,83 @@ public partial class VillageWindow : Control
         _capText.Text = capItems == int.MaxValue ? "" : $"Platz je Rohstoff: {UiTheme.Number(capItems)} · Nahrung: {UiTheme.Number(capFood)} · Wasser: {UiTheme.Number(capWater)} (jedes Lager erweitert ihn)";
         _capText.Visible = _capText.Text.Length > 0;
         // 0.13: the rows are buttons (select for "Entnehmen") and stay while their key stays, so a click is never
-        // lost to the periodic refresh.
+        // lost to the periodic refresh. 0.31: grouped by top category (StockCategories); the Nahrung row is the
+        // group's header and unfolds to the single foods.
         var keys = items.Select(kv => kv.Key).ToHashSet();
         foreach (var gone in _stockRows.Keys.Where(k => !keys.Contains(k)).ToList())
         {
-            _stock.RemoveChild(_stockRows[gone]);
+            _stockRows[gone].GetParent()?.RemoveChild(_stockRows[gone]);
             _stockRows[gone].QueueFree();
             _stockRows.Remove(gone);
         }
         if (_takeKey != null && !keys.Contains(_takeKey)) _takeKey = null;
-        int index = 0;
-        foreach (var (key, n) in items)
+        var counts = items.ToDictionary(kv => kv.Key, kv => kv.Value);
+        var groups = StockCategories.Group(items.Select(kv => kv.Key)
+            .OrderBy(k => k == VillageRules.Food ? 0 : 1)
+            .ThenBy(k => VillageRules.IsFood(k) ? -(long)counts[k] * VillageRules.FoodValue(k) : 0)); // foods: the biggest share first
+        var shown = groups.Select(g => g.Category).ToHashSet();
+        foreach (var (cat, g) in _stockGroups) g.Box.Visible = shown.Contains(cat);
+        int groupIndex = 0;
+        foreach (var (cat, groupKeys) in groups)
         {
-            if (!_stockRows.TryGetValue(key, out var row))
+            var g = StockGroup(cat);
+            _stock.MoveChild(g.Box, groupIndex++);
+            bool food = cat == StockCategories.Food;
+            g.Header.Visible = !food; // the Nahrung row is its own header
+            int index = 0;
+            foreach (var key in groupKeys)
             {
-                row = StockRow(key);
-                _stockRows[key] = row;
-                _stock.AddChild(row);
+                int n = counts[key];
+                if (!_stockRows.TryGetValue(key, out var row))
+                {
+                    row = StockRow(key);
+                    _stockRows[key] = row;
+                }
+                Container parent = key == VillageRules.Food ? g.Box : g.Grid;
+                if (row.GetParent() != parent)
+                {
+                    row.GetParent()?.RemoveChild(row);
+                    parent.AddChild(row);
+                }
+                if (key == VillageRules.Food) g.Box.MoveChild(row, 1); // below the (hidden) header, above the foods
+                else g.Grid.MoveChild(row, index++);
+                int cap = VillageRules.IsFood(key) ? int.MaxValue : Capacity(key); // 0.15: food shares the Nahrung capacity
+                if (key == VillageRules.Food)
+                {
+                    row.TooltipText = (_foodOpen ? "Klick: Lebensmittel zuklappen" : "Klick: alle Lebensmittel einzeln zeigen")
+                        + "\nSumme aller Lebensmittel in Nahrungspunkten:\n" + VillageRules.FoodBreakdown(_village.Of(Team));
+                    if (row.GetNodeOrNull<Label>("Line/Name") is { } name) name.Text = (_foodOpen ? "▾ " : "▸ ") + VillageRules.NameOf(key);
+                }
+                double fill = StorageRules.Fill(n, cap);
+                var count = row.GetNode<Label>("Line/Count");
+                count.Text = StorageRules.Text(n, cap);
+                count.AddThemeColorOverride("font_color", fill >= 1 ? new Color(1f, 0.45f, 0.4f) : fill >= 0.9 ? UiTheme.Warning : UiTheme.Text);
+                row.CustomMinimumSize = new Vector2(Math.Max(170, row.GetNode<Control>("Line").GetCombinedMinimumSize().X + 6), 30);
+                bool selected = key == _takeKey;
+                row.AddThemeStyleboxOverride("normal", selected ? RowSelected : RowNormal);
+                row.AddThemeStyleboxOverride("hover", selected ? RowSelected : RowHover);
             }
-            _stock.MoveChild(row, index++);
-            int cap = VillageRules.IsFood(key) ? int.MaxValue : Capacity(key); // 0.15: food shares the Nahrung capacity
-            if (key == VillageRules.Food) row.TooltipText = "Summe aller Lebensmittel in Nahrungspunkten – die einzelnen Lebensmittel kannst du entnehmen\n" +VillageRules.FoodBreakdown(_village.Of(Team));
-            double fill = StorageRules.Fill(n, cap);
-            var count = row.GetNode<Label>("Line/Count");
-            count.Text = StorageRules.Text(n, cap);
-            count.AddThemeColorOverride("font_color", fill >= 1 ? new Color(1f, 0.45f, 0.4f) : fill >= 0.9 ? UiTheme.Warning : UiTheme.Text);
-            row.CustomMinimumSize = new Vector2(Math.Max(170, row.GetNode<Control>("Line").GetCombinedMinimumSize().X + 6), 30);
-            bool selected = key == _takeKey;
-            row.AddThemeStyleboxOverride("normal", selected ? RowSelected : RowNormal);
-            row.AddThemeStyleboxOverride("hover", selected ? RowSelected : RowHover);
+            g.Grid.Visible = !food || _foodOpen;
         }
+    }
+
+    /// <summary>0.31: the box of a top category: a small header and a two-column grid of rows.</summary>
+    (VBoxContainer Box, Label Header, GridContainer Grid) StockGroup(string category)
+    {
+        if (_stockGroups.TryGetValue(category, out var g)) return g;
+        var box = CraftingStyle.Quiet(UiTheme.VBox(2));
+        box.Name = "Group_" + category;
+        var header = CraftingStyle.Text(category, 13, UiTheme.AccentHover, bold: true);
+        header.Name = "Header";
+        box.AddChild(header);
+        var grid = new GridContainer { Name = "Grid", Columns = 2, MouseFilter = MouseFilterEnum.Ignore };
+        grid.AddThemeConstantOverride("h_separation", 10);
+        grid.AddThemeConstantOverride("v_separation", 4);
+        box.AddChild(grid);
+        _stock.AddChild(box);
+        g = (box, header, grid);
+        _stockGroups[category] = g;
+        return g;
     }
 
     static StyleBoxFlat RowNormal => UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 4, 2);
@@ -703,8 +781,8 @@ public partial class VillageWindow : Control
         row.AddThemeStyleboxOverride("pressed", RowSelected);
         row.AddThemeStyleboxOverride("disabled", RowNormal);
         row.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
-        row.Disabled = !takeable;
-        row.MouseDefaultCursorShape = takeable ? CursorShape.PointingHand : CursorShape.Arrow;
+        row.Disabled = !takeable && key != VillageRules.Food; // 0.31: the Nahrung row folds and unfolds
+        row.MouseDefaultCursorShape = takeable || key == VillageRules.Food ? CursorShape.PointingHand : CursorShape.Arrow;
         row.TooltipText = takeable ? $"{VillageRules.NameOf(key)} auswählen, um es ins Inventar zu nehmen"
             : key == VillageRules.Water ? "Wasser trinkst du am Dorfbrunnen (unten); Brunnen füllen es auf"
             : "Summe aller Lebensmittel in Nahrungspunkten – die einzelnen Lebensmittel kannst du entnehmen";
@@ -719,6 +797,7 @@ public partial class VillageWindow : Control
         icon.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         line.AddChild(icon);
         var name = CraftingStyle.Text(VillageRules.NameOf(key), 14, UiTheme.Text);
+        name.Name = "Name";
         name.CustomMinimumSize = new Vector2(62, 0);
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         name.SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -734,6 +813,13 @@ public partial class VillageWindow : Control
 
     void SelectTake(string key)
     {
+        if (key == VillageRules.Food) // 0.31: unfold / fold the single foods
+        {
+            _foodOpen = !_foodOpen;
+            _dirty = true;
+            AudioManager.Play(Sfx.UiClick);
+            return;
+        }
         if (!VillageRules.CanWithdraw(key)) return;
         if (_takeKey != key) _takeCount = 1;
         _takeKey = key;
@@ -776,9 +862,10 @@ public partial class VillageWindow : Control
         float water = _session?.Vitals?.Water ?? PlayerVitals.Max;
         bool room = VitalsRules.HasRoom(water);
         bool stock = _village.Count(Team, VillageRules.Water) > 0;
+        bool atWell = !VillageRules.TownCentreDrinkAllowed(_store?.All, Team); // 0.31: once there is a well, the hero drinks there
         _drink.Text = _drinking ? "Aufhören" : "Trinken";
-        _drink.Disabled = _session?.Actions == null || (!_drinking && (!room || !stock));
-        _drink.TooltipText = _drinking ? "Mit dem Trinken aufhören" : !room ? "Du hast keinen Durst"
+        _drink.Disabled = _session?.Actions == null || (!_drinking && (!room || !stock || atWell));
+        _drink.TooltipText = _drinking ? "Mit dem Trinken aufhören" : atWell ? VillageRules.TextUseWell : !room ? "Du hast keinen Durst"
             : !stock ? VillageRules.TextNoWaterStock + " – baue einen Brunnen und gib ihm einen Arbeiter"
             : "Aus dem Wasservorrat trinken – dauert ein paar Sekunden, Weggehen bricht ab";
         UpdateDrink();
@@ -794,6 +881,7 @@ public partial class VillageWindow : Control
         _drinkBar.Value = water / PlayerVitals.Max;
         int stock = _village?.Count(Team, VillageRules.Water) ?? 0;
         string text = _drinking ? $"Du trinkst … dein Wasser {water:0} / {PlayerVitals.Max:0} · Vorrat {stock} Wasser"
+            : !VillageRules.TownCentreDrinkAllowed(_store?.All, Team) ? $"Dein Wasser {water:0} / {PlayerVitals.Max:0}.\n{VillageRules.TextUseWell} (kostenlos)." // 0.31
             : !VitalsRules.HasRoom(water) ? $"Dein Wasser {water:0} / {PlayerVitals.Max:0} – du hast keinen Durst. Vorrat: {stock} Wasser."
             : stock <= 0 ? $"Dein Wasser {water:0} / {PlayerVitals.Max:0} – {VillageRules.TextNoWaterStock}. Brunnen füllen den Vorrat."
             : $"Dein Wasser {water:0} / {PlayerVitals.Max:0} – trinke aus dem Wasservorrat ({stock} Wasser), es dauert ein paar Sekunden.";
@@ -907,7 +995,7 @@ public partial class VillageWindow : Control
         var hud = GetParent<Control>();
         Close();
         hud?.GetNodeOrNull<InventoryWindow>("Inventory")?.Close();
-        ResearchWindow.Find(hud)?.Open();
+        ResearchWindow.Find(hud)?.OpenFor(VillageRules.TownCenter, BuildingId); // 0.31: ages and general techs of this town centre
         AudioManager.Play(Sfx.UiClick);
     }
 

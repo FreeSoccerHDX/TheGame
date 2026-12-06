@@ -225,7 +225,7 @@ public sealed partial class GameAuthority
                 case "weather" when WeatherSchedule.Parse(x.Weather) is { } w:
                     EventState.Weather = w;
                     EventState.WeatherUntil = now + Math.Max(1, x.Seconds);
-                    Clock.WeatherOverride = w;
+                    Clock.ChangeWeather(w); // 0.31: the event weather comes gradually (clouds, rain, then the storm)
                     BroadcastClock();
                     e.Effects.Add($"Wetter: {WeatherSchedule.Name(w)} für {EventRules.Duration(x.Seconds)}");
                     break;
@@ -367,7 +367,7 @@ public sealed partial class GameAuthority
             {
                 if (Clock.WeatherOverride == w)
                 {
-                    Clock.WeatherOverride = null;
+                    Clock.ChangeWeather(null); // 0.31: and goes gradually
                     BroadcastClock();
                 }
                 s.Weather = null;

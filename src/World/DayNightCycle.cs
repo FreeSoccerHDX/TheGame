@@ -215,6 +215,12 @@ public partial class DayNightCycle : Node
             {
                 _rain.GlobalPosition = focus.Value + new Vector3(0f, 16f, 0f);
                 _rain.AmountRatio = Mathf.Clamp(rain, 0.05f, 1f);
+                // 0.31: the wind of a coming storm drives the rain slanted.
+                if (_rain.ProcessMaterial is ParticleProcessMaterial pm)
+                {
+                    var dir = new Vector3(0.08f + 0.4f * mix.Storm, -1f, 0.04f + 0.18f * mix.Storm);
+                    if (pm.Direction.DistanceSquaredTo(dir) > 1e-4f) pm.Direction = dir;
+                }
             }
             if (_rain.Emitting != raining) _rain.Emitting = raining;
         }

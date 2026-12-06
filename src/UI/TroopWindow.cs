@@ -297,7 +297,7 @@ public partial class TroopWindow : Control
         if (def == null || GetParent() is not Control hud) return;
         Close();
         var w = ResearchWindow.Ensure(hud, _session);
-        w.OpenFor(def.Id);
+        w.OpenFor(def.Id, Building.Id); // 0.31: the research of this Kaserne only
     }
 
     void Send(GameCommand command)

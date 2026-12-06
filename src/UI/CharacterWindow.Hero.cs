@@ -24,6 +24,17 @@ public partial class CharacterWindow
     VBoxContainer _skillPanel;
     HeroProgress _progress;
     int _tab;
+    // 0.31: content scrolls inside the fixed window; the skill selected by click and its detail area.
+    ScrollContainer _content;
+    PanelContainer _skillDetailBox;
+    Label _skillDetailTitle, _skillDetail;
+    string _selectedNode;
+    readonly Dictionary<string, (PanelContainer Card, StyleBoxFlat Normal, StyleBoxFlat Hover, StyleBoxFlat Selected)> _nodeCards = new();
+
+    /// <summary>0.31: id of the skill selected by click (null = none).</summary>
+    public string SelectedNode => _selectedNode;
+    /// <summary>0.31: the detail text of the selected skill as shown (tests).</summary>
+    public string SkillDetailText => _skillDetail?.Text ?? "";
 
     /// <summary>The tab shown (TabRunes, TabEquipment, TabSkills).</summary>
     public int Tab => _tab;
@@ -82,6 +93,35 @@ public partial class CharacterWindow
         _skillPanel.Name = "Skills";
         _skillPanel.Visible = false;
         col.AddChild(_skillPanel);
+
+        // 0.31: the tab pages scroll inside one fixed area, so the window keeps its size on every tab.
+        _content = new ScrollContainer { Name = "Content", SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Auto };
+        var inner = CraftingStyle.Quiet(UiTheme.VBox(0));
+        inner.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _content.AddChild(inner);
+        int at = body.GetIndex();
+        col.AddChild(_content);
+        col.MoveChild(_content, at);
+        foreach (var page in new[] { body, _equipPanel, (Control)_skillPanel })
+        {
+            col.RemoveChild(page);
+            inner.AddChild(page);
+        }
+        // 0.31: details of the skill selected by click, always in the same place below the trees.
+        _skillDetailBox = new PanelContainer { Name = "SkillDetail", MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, 128), Visible = false };
+        _skillDetailBox.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
+        col.AddChild(_skillDetailBox);
+        var dv = CraftingStyle.Quiet(UiTheme.VBox(3));
+        _skillDetailBox.AddChild(dv);
+        _skillDetailTitle = CraftingStyle.Text("Skill-Details", 15, UiTheme.AccentHover, bold: true);
+        _skillDetailTitle.ClipText = true;
+        dv.AddChild(_skillDetailTitle);
+        var ds = new ScrollContainer { CustomMinimumSize = new Vector2(0, 86), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        dv.AddChild(ds);
+        _skillDetail = CraftingStyle.Text("", 13, UiTheme.Text);
+        _skillDetail.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _skillDetail.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        ds.AddChild(_skillDetail);
         StyleTabs();
     }
 
@@ -127,7 +167,9 @@ public partial class CharacterWindow
     /// <summary>Shows a tab (buttons, tests).</summary>
     public void ShowTab(int tab)
     {
-        _tab = Math.Clamp(tab, 0, TabNames.Length - 1);
+        int next = Math.Clamp(tab, 0, TabNames.Length - 1);
+        if (next != _tab && _content != null) _content.ScrollVertical = 0;
+        _tab = next;
         StyleTabs();
         _dirty = true;
     }
@@ -138,6 +180,7 @@ public partial class CharacterWindow
         _runeBody.Visible = _tab == TabRunes;
         _equipPanel.Visible = _tab == TabEquipment;
         _skillPanel.Visible = _tab == TabSkills;
+        if (_skillDetailBox != null) _skillDetailBox.Visible = _tab == TabSkills;
         for (int i = 0; i < _tabButtons.Count; i++)
         {
             var b = _tabButtons[i];
@@ -162,8 +205,10 @@ public partial class CharacterWindow
         Clear(_equipBag);
         Clear(_equipStats);
         Clear(_skillPanel);
+        _nodeCards.Clear();
         if (_tab == TabEquipment) FillEquipment(g);
         if (_tab == TabSkills) FillSkills(g);
+        ShowSkillDetail();
     }
 
     // ---------------------------------------------------------------- equipment
@@ -309,9 +354,29 @@ public partial class CharacterWindow
         bool has = skills.Contains(n.Id);
         var intel = _session?.Village?.RulesOf(VillageRules.LocalTeam); // 0.30: worker intelligence ladder (start of the world, level now)
         string why = has ? null : SkillRules.CannotLearn(g.Xp, skills, n.Id, IntelligenceRules.StartOf(intel), intel?.Level ?? IntelligenceRules.BaseLevel);
-        var card = new PanelContainer { Name = "Node_" + n.Id, MouseFilter = MouseFilterEnum.Pass };
+        var card = new PanelContainer { Name = "Node_" + n.Id, MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand };
         var border = has ? new Color(t.Color) : why == null ? UiTheme.Warning : new Color(1, 1, 1, 0.07f);
-        card.AddThemeStyleboxOverride("panel", UiTheme.Box(has ? new Color(t.Color).Darkened(0.72f) : new Color(0.055f, 0.10f, 0.135f, 0.95f), 7, border, has || why == null ? 2 : 1, 10, 6));
+        var bg = has ? new Color(t.Color).Darkened(0.72f) : new Color(0.055f, 0.10f, 0.135f, 0.95f);
+        var normal = UiTheme.Box(bg, 7, border, has || why == null ? 2 : 1, 10, 6);
+        var hover = UiTheme.Box(bg.Lightened(0.06f), 7, UiTheme.AccentHover, has || why == null ? 2 : 1, 10, 6);
+        var selected = UiTheme.Box(bg.Lightened(0.1f), 7, UiTheme.AccentHover, 3, 10, 6);
+        card.AddThemeStyleboxOverride("panel", n.Id == _selectedNode ? selected : normal);
+        _nodeCards[n.Id] = (card, normal, hover, selected);
+        // 0.31: click selects the skill (details below the trees); hover only highlights the card.
+        string nodeId = n.Id;
+        card.MouseEntered += () =>
+        {
+            if (nodeId != _selectedNode) card.AddThemeStyleboxOverride("panel", hover);
+        };
+        card.MouseExited += () => card.AddThemeStyleboxOverride("panel", nodeId == _selectedNode ? selected : normal);
+        card.GuiInput += e =>
+        {
+            if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+            {
+                SelectNode(nodeId);
+                Core.AudioManager.Play(Core.Sfx.UiClick);
+            }
+        };
         var h = CraftingStyle.Quiet(UiTheme.HBox(8));
         card.AddChild(h);
         var v = CraftingStyle.Quiet(UiTheme.VBox(1));
@@ -337,9 +402,44 @@ public partial class CharacterWindow
             _buttons["Learn_" + n.Id] = b;
             h.AddChild(b);
         }
-        card.TooltipText = n.Description + (n.Requires.Count > 0 ? "\nBenötigt: " + string.Join(", ", n.Requires.Select(r => SkillDatabase.Node(r)?.Name ?? r)) : "")
-                           + (n.MinLevel > 0 ? $"\nAb Stufe {n.MinLevel}" : "");
         _rowTexts["node:" + n.Id] = $"{n.Name} {state}";
         return card;
+    }
+
+    /// <summary>0.31: selects a skill (click on its card; tests): highlighted, its details in the fixed area below the trees.</summary>
+    public void SelectNode(string id)
+    {
+        if (SkillDatabase.Node(id) == null) return;
+        _selectedNode = id;
+        foreach (var (key, c) in _nodeCards)
+            if (IsInstanceValid(c.Card)) c.Card.AddThemeStyleboxOverride("panel", key == id ? c.Selected : c.Normal);
+        ShowSkillDetail();
+    }
+
+    void ShowSkillDetail()
+    {
+        if (_skillDetail == null) return;
+        var n = _selectedNode != null ? SkillDatabase.Node(_selectedNode) : null;
+        if (n == null)
+        {
+            _skillDetailTitle.Text = "Skill-Details";
+            _skillDetail.Text = "Klicke auf einen Skill, um seine Wirkung, Voraussetzungen und Kosten hier zu sehen.";
+            return;
+        }
+        var g = Progress;
+        var skills = g.Skills.ToList();
+        var tree = SkillDatabase.Trees.FirstOrDefault(t => t.Nodes.Any(x => x.Id == n.Id));
+        bool has = skills.Contains(n.Id);
+        var intel = _session?.Village?.RulesOf(VillageRules.LocalTeam);
+        string why = has ? null : SkillRules.CannotLearn(g.Xp, skills, n.Id, IntelligenceRules.StartOf(intel), intel?.Level ?? IntelligenceRules.BaseLevel);
+        _skillDetailTitle.Text = $"{n.Name}" + (tree != null ? $" · {tree.Name}" : "");
+        var lines = new List<string>();
+        if (!string.IsNullOrEmpty(n.Description)) lines.Add(n.Description);
+        var fx = SkillRules.EffectLines(n).ToList();
+        if (fx.Count > 0) lines.Add("Wirkung: " + string.Join(", ", fx));
+        if (n.Requires.Count > 0) lines.Add("Benötigt: " + string.Join(", ", n.Requires.Select(r => SkillDatabase.Node(r)?.Name ?? r)));
+        if (n.MinLevel > 0) lines.Add($"Ab Stufe {n.MinLevel}");
+        lines.Add(has ? "Status: gelernt" : why == null ? $"Status: lernbar für {n.Cost} Punkt{(n.Cost == 1 ? "" : "e")}" : $"Status: {why}");
+        _skillDetail.Text = string.Join("\n", lines);
     }
 }

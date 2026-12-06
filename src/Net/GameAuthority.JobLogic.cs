@@ -129,7 +129,7 @@ public sealed partial class GameAuthority
             long b0 = System.Diagnostics.Stopwatch.GetTimestamp();
             _scanBoards[u.Team] = board = BuildBoard(u.Team);
             UnitStats.BoardMs += (System.Diagnostics.Stopwatch.GetTimestamp() - b0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-            if (Profiler.Enabled) Profiler.AddTicks("units.board", System.Diagnostics.Stopwatch.GetTimestamp() - b0, extraDepth: 1); // 0.15
+            if (Profiler.Enabled) Profiler.AddTicks("units.board", System.Diagnostics.Stopwatch.GetTimestamp() - b0, parent: "units.jobs"); // 0.15; 0.31 tree
         }
         if ((!board.AnyPriority && !(board.Squads && u.Squad > 0)) || !TryAssign(u, board)) return false; // 0.17: squads
         var st = JobOf(u);

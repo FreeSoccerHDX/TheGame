@@ -12,6 +12,11 @@ namespace ModularSandbox.Game;
 //   without special cases; a flat island of rock nobody can reach from the sea.
 // - Entrances: flat spots at the foot of a slope in hills and mountains (BaseHeight, without player edits),
 //   at least MinSpacing apart, the first one within FirstNear of the world spawn when the terrain allows.
+// - 0.31: entrances sit at the foot of a real cliff face (rock rising behind and beside the mouth, open, walkable
+//   ground in front, no hill or mountain blocking the way, not in an NPC settlement). The terrain around the mouth is
+//   shaped (ShapeHeight: a flat pad and path in front, a rock face behind and around the opening) and no trees or
+//   rocks grow there (ClearAt). Entrances are not saved, so every older world gets the new places on load; the
+//   0.16 places stay available as LegacyEntrances (the NPC settlements keep their distance to those, so they do not move).
 
 /// <summary>One cave: entrance in the world, instance region with its layout.</summary>
 public sealed class CaveSite
@@ -22,6 +27,8 @@ public sealed class CaveSite
     public double EntranceZ { get; set; }
     public float EntranceFacing { get; set; }
     public bool HasEntrance { get; set; }
+    /// <summary>0.31: generated ground height at the mouth (the pad and the path in front are flattened to it).</summary>
+    public float EntranceHeight { get; set; }
     /// <summary>Min corner of the instance region (whole metres).</summary>
     public double OriginX { get; init; }
     public double OriginZ { get; init; }
@@ -54,6 +61,9 @@ public sealed class CaveSite
 
     public (double X, double Z) ExitPos => World(Layout.Exit.X, Layout.Exit.Z);
     public (double X, double Z) ChestPos => World(Layout.Chest.X, Layout.Chest.Z);
+
+    /// <summary>0.31: unit vector the mouth faces (out of the cliff).</summary>
+    public (double X, double Z) FrontDir => (-Math.Sin(EntranceFacing), -Math.Cos(EntranceFacing));
 
     /// <summary>Where a hero stands outside after leaving (2.5 m in front of the mouth).</summary>
     public (double X, double Z) OutsidePos => (EntranceX - Math.Sin(EntranceFacing) * 2.5, EntranceZ - Math.Cos(EntranceFacing) * 2.5);
@@ -90,6 +100,21 @@ public sealed class CaveWorld
 
     /// <summary>Caves with an entrance (the ones players can visit).</summary>
     public IEnumerable<CaveSite> Open => Sites.Where(s => s.HasEntrance);
+
+    /// <summary>
+    /// 0.31: places the entrances must keep away from (NPC settlements; set by WorldGenerator before first use).
+    /// Must not depend on the new entrances (the settlements use <see cref="LegacyEntrances"/>).
+    /// </summary>
+    public Func<double, double, bool> Blocked { get; set; }
+
+    /// <summary>Radius around a mouth in which <see cref="ShapeHeight"/> and <see cref="ClearAt"/> act (m).</summary>
+    public const double ShapeRadius = 15.0;
+    /// <summary>Length of the flattened path in front of a mouth (m) and its half width at the mouth.</summary>
+    public const double PathLength = 11.0, PathHalfWidth = 2.6;
+    /// <summary>Height of the rock face shaped behind and around the opening (m above the mouth).</summary>
+    public const float FaceHeight = 6.0f;
+
+    CaveSite[] _mouths = Array.Empty<CaveSite>();
 
     public CaveSite Get(int id) => id >= 0 && id < Sites.Count ? Sites[id] : null;
 
@@ -210,11 +235,33 @@ public sealed class CaveWorld
     void FindEntrances()
     {
         if (_sites.Count == 0) return;
+        var picked = Search(NewEntrance, true);
+        for (int i = 0; i < _sites.Count && i < picked.Count; i++)
+        {
+            _sites[i].EntranceX = picked[i].X;
+            _sites[i].EntranceZ = picked[i].Z;
+            _sites[i].EntranceFacing = picked[i].F;
+            _sites[i].EntranceHeight = H(picked[i].X, picked[i].Z);
+            _sites[i].HasEntrance = true;
+        }
+        _mouths = _sites.Where(s => s.HasEntrance).ToArray();
+    }
+
+    delegate bool EntranceTest(double x, double z, out double ex, out double ez, out float facing);
+
+    /// <summary>
+    /// The entrance search: candidates on a jittered grid over the land (the test may move a candidate to the foot
+    /// of the cliff next to it), the first one near the spawn (a fine search there when the grid has none), the rest
+    /// in hash order at least MinSpacing apart.
+    /// </summary>
+    List<(double X, double Z, float F)> Search(EntranceTest test, bool avoidBlocked)
+    {
         var (spX, spZ) = SpawnOf();
         double inner = _halfMin - _edgeWidth * 0.5;
         double lo = Math.Max(_worldMinX, -inner), hi = Math.Min(_worldMaxX, inner);
         double loZ = Math.Max(_worldMinZ, -inner), hiZ = Math.Min(_worldMaxZ, inner);
         double step = Math.Max(36, Math.Max(hi - lo, hiZ - loZ) / 140);
+        var blocked = avoidBlocked ? Blocked : null;
         var cands = new List<(double X, double Z, float Facing, double Spawn, ulong Hash)>();
         for (double z = loZ; z < hiZ; z += step)
         for (double x = lo; x < hi; x += step)
@@ -223,10 +270,12 @@ public sealed class CaveWorld
             ulong h = Mix(unchecked((ulong)(uint)_seed * 0x9E3779B97F4A7C15UL ^ (ulong)(long)Math.Floor(x) * 0xBF58476D1CE4E5B9UL ^ (ulong)(long)Math.Floor(z) * 0x94D049BB133111EBUL));
             double px = Math.Round(x + ((h & 0xFFFF) / 65535.0 - 0.5) * step * 0.6);
             double pz = Math.Round(z + (((h >> 16) & 0xFFFF) / 65535.0 - 0.5) * step * 0.6);
-            if (!Entrance(px, pz, out float facing)) continue;
-            double ds = Math.Sqrt((px - spX) * (px - spX) + (pz - spZ) * (pz - spZ));
+            if (!test(px, pz, out double ex, out double ez, out float facing)) continue;
+            if (ex < lo || ex > hi || ez < loZ || ez > hiZ) continue;
+            double ds = Math.Sqrt((ex - spX) * (ex - spX) + (ez - spZ) * (ez - spZ));
             if (ds < _data.SpawnClear) continue;
-            cands.Add((px, pz, facing, ds, h));
+            if (blocked != null && blocked(ex, ez)) continue;
+            cands.Add((ex, ez, facing, ds, h));
         }
         var picked = new List<(double X, double Z, float F)>();
         // The first cave near the spawn: the coarse grid has only a few samples there, so search finely.
@@ -237,10 +286,13 @@ public sealed class CaveWorld
             for (double z = spZ - _data.FirstNear; z <= spZ + _data.FirstNear; z += fine)
             for (double x = spX - _data.FirstNear; x <= spX + _data.FirstNear; x += fine)
             {
-                double ds = Math.Sqrt((x - spX) * (x - spX) + (z - spZ) * (z - spZ));
+                double d0 = Math.Sqrt((x - spX) * (x - spX) + (z - spZ) * (z - spZ));
+                if (d0 < _data.SpawnClear - 20 || d0 > _data.FirstNear + 20 || (near.Spawn > 0 && d0 >= near.Spawn + 20)) continue;
+                if (x < lo || x > hi || z < loZ || z > hiZ || !test(x, z, out double ex, out double ez, out float f)) continue;
+                double ds = Math.Sqrt((ex - spX) * (ex - spX) + (ez - spZ) * (ez - spZ));
                 if (ds < _data.SpawnClear || ds > _data.FirstNear || (near.Spawn > 0 && ds >= near.Spawn)) continue;
-                if (x < lo || x > hi || z < loZ || z > hiZ || !Entrance(x, z, out float f)) continue;
-                near = (x, z, f, ds, 1UL);
+                if (blocked != null && blocked(ex, ez)) continue;
+                near = (ex, ez, f, ds, 1UL);
             }
         }
         if (near.Spawn > 0) picked.Add((near.X, near.Z, near.Facing));
@@ -250,18 +302,35 @@ public sealed class CaveWorld
             if (picked.Any(p => (p.X - c.X) * (p.X - c.X) + (p.Z - c.Z) * (p.Z - c.Z) < _data.MinSpacing * _data.MinSpacing)) continue;
             picked.Add((c.X, c.Z, c.Facing));
         }
-        for (int i = 0; i < _sites.Count && i < picked.Count; i++)
+        return picked;
+    }
+
+    List<(double X, double Z)> _legacy;
+    readonly object _legacyLock = new();
+
+    /// <summary>
+    /// 0.31: where the entrances of 0.16–0.30 lay (the old search, on the generated heights). The NPC settlements keep
+    /// their distance to these, so the settlements of older worlds stay where they are.
+    /// </summary>
+    public IReadOnlyList<(double X, double Z)> LegacyEntrances
+    {
+        get
         {
-            _sites[i].EntranceX = picked[i].X;
-            _sites[i].EntranceZ = picked[i].Z;
-            _sites[i].EntranceFacing = picked[i].F;
-            _sites[i].HasEntrance = true;
+            if (_legacy != null) return _legacy;
+            lock (_legacyLock)
+            {
+                if (_legacy != null) return _legacy;
+                _legacy = _sites.Count == 0 ? new List<(double, double)>() : Search(LegacyEntrance, false).Select(p => (p.X, p.Z)).ToList();
+                return _legacy;
+            }
         }
     }
 
-    /// <summary>A flat spot in the hills or mountains with a rise behind it; the mouth faces away from the rise.</summary>
-    bool Entrance(double x, double z, out float facing)
+    /// <summary>The 0.16 test: a flat spot in the hills or mountains with a rise 9 m away; the mouth faces away from the rise.</summary>
+    bool LegacyEntrance(double x, double z, out double ex, out double ez, out float facing)
     {
+        ex = x;
+        ez = z;
         facing = 0f;
         float h = H(x, z);
         if (h < 10f || h > 105f) return false;
@@ -280,12 +349,172 @@ public sealed class CaveWorld
             }
         }
         if (best < 3.5f) return false;
-        // The rise lies at direction bestA (dx = sin, dz = cos); the mouth faces the other way. Facing 0 = -Z.
         double fx = -Math.Sin(bestA), fz = -Math.Cos(bestA);
         facing = (float)Math.Atan2(-fx, -fz);
-        // The spot in front must be walkable too.
         float front = H(x + fx * 3, z + fz * 3);
         return Math.Abs(front - h) < 1.2f && front > 0.6f;
+    }
+
+    /// <summary>
+    /// 0.31: a mouth at the foot of a real cliff face. From a sample point: the steepest rise within 12 m gives the
+    /// cliff; the spot moves towards it until the rock starts (the mouth stands right at the face). Then: rock rises
+    /// behind the mouth and beside it (a face, not a lone knoll), the pad is flat, and the ground in front stays open
+    /// for 18 m in a widening fan (no rise, no deep drop, no water) with no hill right ahead.
+    /// </summary>
+    bool NewEntrance(double x, double z, out double ex, out double ez, out float facing)
+    {
+        ex = x;
+        ez = z;
+        facing = 0f;
+        float h0 = H(x, z);
+        if (h0 < 4f || h0 > 110f) return false;
+        // Quick test first (most samples have no cliff near): a rise in one of 8 directions.
+        bool any = false;
+        for (int k = 0; k < 8 && !any; k++)
+            any = H(x + Math.Sin(k * Math.PI / 4) * 12, z + Math.Cos(k * Math.PI / 4) * 12) - h0 >= 3.5f;
+        if (!any) return false;
+        // Steepest rise around the sample (16 directions, 12 m).
+        float best = 0f;
+        double bestA = 0;
+        for (int k = 0; k < 16; k++)
+        {
+            double a = k * Math.PI / 8;
+            float rise = H(x + Math.Sin(a) * 12, z + Math.Cos(a) * 12) - h0;
+            if (rise > best)
+            {
+                best = rise;
+                bestA = a;
+            }
+        }
+        if (best < 5f) return false;
+        // Walk towards the cliff until the ground starts to rise.
+        double bx = Math.Sin(bestA), bz = Math.Cos(bestA);
+        double foot = -1;
+        float prev = h0;
+        for (double d = 0.5; d <= 12.0; d += 0.5)
+        {
+            float hh = H(x + bx * d, z + bz * d);
+            if (hh - h0 > 0.9f || hh - prev > 0.45f)
+            {
+                foot = d;
+                break;
+            }
+            prev = hh;
+        }
+        if (foot < 0) return false;
+        double px = Math.Round(x + bx * Math.Max(0, foot - 1.4), 1), pz = Math.Round(z + bz * Math.Max(0, foot - 1.4), 1);
+        float h = H(px, pz);
+        if (h < 4f || h > 110f) return false;
+        // Refine the direction of the face at the mouth (16 directions, 6 m).
+        best = 0f;
+        for (int k = 0; k < 16; k++)
+        {
+            double a = k * Math.PI / 8;
+            float rise = H(px + Math.Sin(a) * 6, pz + Math.Cos(a) * 6) - h;
+            if (rise > best)
+            {
+                best = rise;
+                bestA = a;
+            }
+        }
+        if (best < 3f) return false;
+        bx = Math.Sin(bestA);
+        bz = Math.Cos(bestA);
+        double sx = bz, sz = -bx; // sideways
+        float At(double back, double side) => H(px + bx * back + sx * side, pz + bz * back + sz * side) - h;
+        // Rock behind and beside the opening: a cliff face.
+        if (At(4, 0) < 2.5f || At(8, 0) < 5f || At(5, 2.6) < 2.2f || At(5, -2.6) < 2.2f) return false;
+        // A flat pad at the mouth.
+        if (Math.Abs(At(0, 1.8)) > 0.9f || Math.Abs(At(0, -1.8)) > 0.9f || Math.Abs(At(-2, 0)) > 0.9f) return false;
+        // Open, walkable ground in front: a widening fan, no rise, no deep drop, no water.
+        foreach (double d in FrontSteps)
+        {
+            double w = 1.5 + d * 0.25;
+            for (int l = -1; l <= 1; l++)
+            {
+                float r = At(-d, l * w);
+                if (r > 1.2f + d * 0.06f || r < -(1.5f + (float)d * 0.3f) || h + r < 0.8f) return false;
+            }
+        }
+        // No hill or mountain right ahead.
+        if (At(-24, 0) > 4f || At(-30, 0) > 5f || At(-24, 8) > 5f || At(-24, -8) > 5f) return false;
+        ex = px;
+        ez = pz;
+        double fx = -bx, fz = -bz; // the mouth faces away from the face
+        facing = (float)Math.Atan2(-fx, -fz);
+        return true;
+    }
+
+    static readonly double[] FrontSteps = { 3, 5, 7, 9, 12, 15, 18 };
+
+    // ---------------------------------------------------------------- terrain at the mouths (0.31)
+
+    /// <summary>
+    /// 0.31: the generated height <paramref name="h"/> shaped around the mouths: a flat pad and path in front (to the
+    /// mouth's height), a rock face behind and around the opening (the model is set into it). Cheap away from the
+    /// mouths (a box test per entrance). Deterministic: every process shapes the same.
+    /// </summary>
+    public float ShapeHeight(double x, double z, float h)
+    {
+        EnsureEntrances();
+        var mouths = _mouths;
+        for (int i = 0; i < mouths.Length; i++)
+        {
+            var s = mouths[i];
+            double dx = x - s.EntranceX, dz = z - s.EntranceZ;
+            if (dx > ShapeRadius || dx < -ShapeRadius || dz > ShapeRadius || dz < -ShapeRadius) continue;
+            var (fx, fz) = s.FrontDir;
+            double v = dx * fx + dz * fz;  // ahead of the mouth (+) or behind it (−)
+            double u = Math.Abs(dx * fz - dz * fx); // sideways
+            float h0 = s.EntranceHeight;
+            if (v > -0.8 && v < PathLength)
+            {
+                double half = PathHalfWidth + Math.Max(0, v) * 0.15;
+                double w = (1 - Smooth(half, half + 2.2, u)) * (1 - Smooth(PathLength - 3.5, PathLength, v));
+                if (w > 0) h = (float)(h + (h0 - h) * w);
+            }
+            if (v < 0 && v > -7)
+            {
+                double w = (1 - Smooth(3.1, 5.0, u)) * Smooth(-0.35, -2.2, v) * (1 - Smooth(-5.0, -7.0, v));
+                float face = h0 + FaceHeight;
+                if (w > 0 && face > h) h = (float)(h + (face - h) * w);
+            }
+        }
+        return h;
+    }
+
+    /// <summary>0.31: true where nothing may grow or lie (the pad, the path and the rock face of a mouth).</summary>
+    public bool ClearAt(double x, double z)
+    {
+        EnsureEntrances();
+        var mouths = _mouths;
+        for (int i = 0; i < mouths.Length; i++)
+        {
+            var s = mouths[i];
+            double dx = x - s.EntranceX, dz = z - s.EntranceZ;
+            if (dx > ShapeRadius || dx < -ShapeRadius || dz > ShapeRadius || dz < -ShapeRadius) continue;
+            var (fx, fz) = s.FrontDir;
+            double v = dx * fx + dz * fz, u = Math.Abs(dx * fz - dz * fx);
+            if (dx * dx + dz * dz < 6.5 * 6.5) return true;
+            if (v > -1 && v < PathLength + 2 && u < PathHalfWidth + 2 + Math.Max(0, v) * 0.15) return true;
+        }
+        return false;
+    }
+
+    /// <summary>0.31: true if a footprint (cells x0..x1, z0..z1, exclusive ends) covers a mouth's pad or path (no building there).</summary>
+    public bool BlocksMouth(int x0, int z0, int x1, int z1)
+    {
+        for (int z = z0; z < z1; z++)
+        for (int x = x0; x < x1; x++)
+            if (ClearAt(x + 0.5, z + 0.5)) return true;
+        return false;
+    }
+
+    /// <summary>Smooth step from 0 at <paramref name="a"/> to 1 at <paramref name="b"/> (a &gt; b allowed).</summary>
+    static double Smooth(double a, double b, double x)
+    {
+        double t = Math.Clamp((x - a) / (b - a), 0.0, 1.0);
+        return t * t * (3 - 2 * t);
     }
 
     /// <summary>Same search as WorldGenerator.FindSpawn, on the generated heights.</summary>

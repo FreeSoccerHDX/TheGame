@@ -41,6 +41,30 @@ public readonly record struct WeatherMix(float Clouds, float Fog, float Rain, fl
         a.Rain + (b.Rain - a.Rain) * t,
         a.Storm + (b.Storm - a.Storm) * t,
         a.Snow + (b.Snow - a.Snow) * t);
+
+    /// <summary>
+    /// 0.31: a gradual change from <paramref name="a"/> to <paramref name="b"/> (t 0..1 over the transition): the effects
+    /// do not move together. Coming weather: clouds and fog gather first, then rain and snow start, the storm (wind,
+    /// thunder, lightning) comes last. Going weather: the storm calms first, then the rain stops, the clouds clear last.
+    /// </summary>
+    public static WeatherMix Ramp(WeatherMix a, WeatherMix b, float t)
+    {
+        static float Ch(float from, float to, float t, float riseStart, float riseEnd, float fallStart, float fallEnd)
+        {
+            bool rising = to >= from;
+            float s0 = rising ? riseStart : fallStart, s1 = rising ? riseEnd : fallEnd;
+            float k = Math.Clamp((t - s0) / (s1 - s0), 0f, 1f);
+            k = k * k * (3f - 2f * k);
+            return from + (to - from) * k;
+        }
+        t = Math.Clamp(t, 0f, 1f);
+        return new WeatherMix(
+            Ch(a.Clouds, b.Clouds, t, 0f, 0.55f, 0.45f, 1f),
+            Ch(a.Fog, b.Fog, t, 0.05f, 0.65f, 0.3f, 1f),
+            Ch(a.Rain, b.Rain, t, 0.3f, 0.85f, 0.15f, 0.7f),
+            Ch(a.Storm, b.Storm, t, 0.5f, 1f, 0f, 0.5f),
+            Ch(a.Snow, b.Snow, t, 0.3f, 0.85f, 0.15f, 0.7f));
+    }
 }
 
 /// <summary>Weather at one moment: blending from <see cref="From"/> to <see cref="To"/> (Blend 0..1, smoothed).</summary>
@@ -49,7 +73,11 @@ public readonly record struct WeatherSample(WeatherKind From, WeatherKind To, fl
     /// <summary>The state that dominates right now (for texts).</summary>
     public WeatherKind Current => Blend >= 0.5f ? To : From;
     public bool InTransition => From != To && Blend < 1f;
-    public WeatherMix Mix => From == To ? WeatherMix.Of(To) : WeatherMix.Lerp(WeatherMix.Of(From), WeatherMix.Of(To), Blend);
+    public WeatherMix Mix => From == To ? WeatherMix.Of(To) : WeatherMix.Ramp(WeatherMix.Of(From), WeatherMix.Of(To), Raw); // 0.31: staged ramp
+    /// <summary>0.31: the transition's progress 0..1 before smoothing (the staged ramp smooths each effect itself).</summary>
+    public float Raw => Blend <= 0f ? 0f : Blend >= 1f ? 1f : InverseSmooth(Blend);
+
+    static float InverseSmooth(float y) => 0.5f - (float)Math.Sin(Math.Asin(1.0 - 2.0 * y) / 3.0); // inverse of 3t² − 2t³
 }
 
 /// <summary>
@@ -61,8 +89,8 @@ public static class WeatherSchedule
 {
     /// <summary>In-game hours of one weather slot (3 real minutes with the default 24-minute day).</summary>
     public const double SlotHours = 3.0;
-    /// <summary>Real seconds a change of weather takes.</summary>
-    public const double TransitionSeconds = 45.0;
+    /// <summary>Real seconds a change of weather takes (0.31: 90, was 45 – thunderstorms came too suddenly).</summary>
+    public const double TransitionSeconds = 90.0;
 
     /// <summary>The state of slot <paramref name="slot"/> (weights: clear 42, cloudy 26, fog 10, rain 16, storm 6; fog only in the morning).</summary>
     public static WeatherKind StateOf(int seed, long slot) => StateOf(seed, slot, SeasonRules.Spring, WeatherZone.Temperate);
@@ -214,8 +242,11 @@ public static class WeatherSchedule
 /// <param name="SeasonDays">0.19: world days of one season (the world's calendar; 0 = default).</param>
 /// <param name="Season">0.19: the authority's season index (for checks; clients compute the same from the clock).</param>
 /// <param name="Forecast">0.19: the authority's forecast for tomorrow in the temperate zone (for checks).</param>
+/// <param name="RampFrom">0.31: a forced weather (event storm) or its end is ramping in from this state; null = no ramp.</param>
+/// <param name="RampSeconds">0.31: real seconds of that ramp done (clients go on counting).</param>
 public sealed record WorldClockSync(double Hours, double DayMinutes, bool Frozen, WeatherKind? Override, WeatherKind Weather,
-    int SeasonDays = SeasonRules.DefaultSeasonDays, int Season = 0, WeatherKind Forecast = WeatherKind.Clear);
+    int SeasonDays = SeasonRules.DefaultSeasonDays, int Season = 0, WeatherKind Forecast = WeatherKind.Clear,
+    WeatherKind? RampFrom = null, double RampSeconds = 0);
 
 /// <summary>
 /// In-game time of a world: total hours since day 1 00:00 (a new world starts at 08:00 of day 1),
@@ -248,8 +279,40 @@ public sealed class WorldClock
 
     /// <summary>Time stands still (tests, menu demo world).</summary>
     public bool Frozen { get; set; }
-    /// <summary>Forced weather; null = deterministic schedule.</summary>
-    public WeatherKind? WeatherOverride { get; set; }
+    WeatherKind? _override;
+    /// <summary>Forced weather; null = deterministic schedule. Setting it switches at once (debug, tests); events use <see cref="ChangeWeather"/>.</summary>
+    public WeatherKind? WeatherOverride
+    {
+        get => _override;
+        set
+        {
+            _override = value;
+            RampFrom = null;
+        }
+    }
+
+    /// <summary>0.31: a forced weather or its end ramps in from this state (null = no ramp).</summary>
+    public WeatherKind? RampFrom { get; private set; }
+    /// <summary>0.31: real seconds of the ramp done (counts even while the clock is frozen).</summary>
+    public double RampSeconds { get; private set; }
+    /// <summary>0.31: real seconds a forced weather takes to come or go (like a scheduled change).</summary>
+    public static double RampDuration => WeatherSchedule.TransitionSeconds;
+    /// <summary>0.31: progress 0..1 of the ramp (1 = none running).</summary>
+    public float RampProgress => RampFrom == null ? 1f : (float)Math.Clamp(RampSeconds / RampDuration, 0.0, 1.0);
+
+    /// <summary>
+    /// 0.31: forces a weather (or with null returns to the schedule) gradually: the weather blends from what is shown
+    /// now over <see cref="RampDuration"/> real seconds (clouds first, the storm last), like a scheduled change.
+    /// </summary>
+    public void ChangeWeather(WeatherKind? kind)
+    {
+        var now = Weather;
+        var from = now.InTransition ? now.Current : now.To;
+        _override = kind;
+        RampFrom = from;
+        RampSeconds = 0;
+        if (WeatherIn(WeatherZone.Temperate).To == from) RampFrom = null; // nothing changes
+    }
 
     int _seasonDays = SeasonRules.DefaultSeasonDays;
     /// <summary>0.19: world days of one season (world_config.json "seasonDays"; synced to clients).</summary>
@@ -280,7 +343,9 @@ public sealed class WorldClock
     /// <summary>Advances by <paramref name="seconds"/> real seconds (not while frozen).</summary>
     public void Advance(double seconds)
     {
-        if (Frozen || !(seconds > 0) || !double.IsFinite(seconds)) return;
+        if (!(seconds > 0) || !double.IsFinite(seconds)) return;
+        if (RampFrom != null && (RampSeconds += seconds) >= RampDuration) RampFrom = null; // 0.31: real time, also while frozen
+        if (Frozen) return;
         _hours += seconds * HoursPerSecond;
     }
 
@@ -298,9 +363,17 @@ public sealed class WorldClock
     public WeatherSample Weather => WeatherIn(WeatherZone.Temperate);
 
     /// <summary>0.19: weather now in a climate zone (override or seasonal schedule).</summary>
-    public WeatherSample WeatherIn(WeatherZone zone) => WeatherOverride is { } w
-        ? new WeatherSample(w, w, 1f)
-        : WeatherSchedule.Sample(Seed, _hours, TransitionHours, _seasonDays, zone);
+    public WeatherSample WeatherIn(WeatherZone zone)
+    {
+        var sample = _override is { } w ? new WeatherSample(w, w, 1f) : WeatherSchedule.Sample(Seed, _hours, TransitionHours, _seasonDays, zone);
+        // 0.31: an event weather (or its end) ramps in like a scheduled change.
+        if (RampFrom is { } from && from != sample.To && RampSeconds < RampDuration)
+        {
+            float t = (float)Math.Clamp(RampSeconds / RampDuration, 0.0, 1.0);
+            return new WeatherSample(from, sample.To, t * t * (3f - 2f * t));
+        }
+        return sample;
+    }
 
     /// <summary>0.19: climate zone of a place (temperate without a zone map).</summary>
     public WeatherZone ZoneAt(double x, double z) => Zones?.At(x, z) ?? WeatherZone.Temperate;
@@ -353,7 +426,7 @@ public sealed class WorldClock
         return Math.Sin(a) * 0.85 - 0.02;
     }
 
-    public WorldClockSync ToSync() => new(_hours, _dayMinutes, Frozen, WeatherOverride, Weather.To, _seasonDays, Season, Forecast);
+    public WorldClockSync ToSync() => new(_hours, _dayMinutes, Frozen, WeatherOverride, Weather.To, _seasonDays, Season, Forecast, RampFrom, RampSeconds);
 
     /// <summary>Takes over the authority's clock (client).</summary>
     public void Apply(WorldClockSync sync)
@@ -363,6 +436,8 @@ public sealed class WorldClock
         TotalHours = sync.Hours;
         Frozen = sync.Frozen;
         WeatherOverride = sync.Override;
+        RampFrom = sync.RampFrom; // 0.31: the ramp of an event weather (absent from an older peer = none)
+        RampSeconds = Math.Max(0, sync.RampSeconds);
         SeasonDays = sync.SeasonDays; // 0.19 (0 from an older peer = default)
     }
 

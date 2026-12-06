@@ -123,7 +123,7 @@ public sealed partial class GameAuthority
         var positions = new List<(double, double)>();
         foreach (var other in _players.Values) positions.Add((other.X, other.Z));
         int rotation = Math.Abs(c.X1 - c.X0) >= Math.Abs(c.Z1 - c.Z0) ? 0 : 1;
-        int placed = 0;
+        int placed = 0, replaced = 0;
         bool shortOf = false, far = false;
         foreach (var (cx, cz) in DefenseRules.LineCells(c.X0, c.Z0, c.X1, c.Z1))
         {
@@ -133,13 +133,14 @@ public sealed partial class GameAuthority
                 far = true;
                 continue;
             }
-            if (PlacementProblem(def, cx, cz, rotation, GroundAt, Nodes, Changes, Buildings, positions) != null) continue;
+            if (PlacementProblem(def, cx, cz, rotation, GroundAt, Nodes, Changes, Buildings, positions) != null || ReplacesForeign(def, f, team)) continue;
             if (!BuildRules.CanAfford(def, p.Inventory, Village?.Of(team)))
             {
                 shortOf = true;
                 break;
             }
             PayBuildCost(team, def, p.Inventory);
+            replaced += ReplaceWalls(def, f, team); // 0.31: a stone wall line over a palisade replaces it in place
             var building = new Building
             {
                 Def = def.Id, X = cx, Z = cz, Rotation = rotation, Level = 0,
@@ -158,16 +159,27 @@ public sealed partial class GameAuthority
             BuildRejected(netId, shortOf ? $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, p.Inventory, Village?.Of(team))}" : far ? BuildRules.TextTooFar : DefenseRules.TextNoWall);
         else if (shortOf) BuildRejected(netId, string.Format(DefenseRules.TextWallShort, placed));
         WallPlaced?.Invoke(netId, placed);
+        if (replaced > 0) WallsReplaced?.Invoke(netId, replaced);
     }
+
+    /// <summary>0.31: lower walls replaced by a placed wall line (player, segments; tests, logs).</summary>
+    public event Action<int, int> WallsReplaced;
 
     /// <summary>A wall line was placed: player, segments (tests, logs).</summary>
     public event Action<int, int> WallPlaced;
 
-    /// <summary>A gate goes over wall segments: they are removed, their cost goes back to the team's stockpile.</summary>
-    void ReplaceWalls(BuildingDef def, Footprint f, int team)
+    /// <summary>0.31: the spot holds a defence building of another team that this one would replace (not allowed).</summary>
+    bool ReplacesForeign(BuildingDef def, Footprint f, int team) =>
+        def?.Defense != null && Buildings.All.Any(b => b.Level == 0 && VillageRules.TeamOf(b) != team && DefenseRules.Replaces(def, BuildingDatabase.Get(b.Def)) && b.GetFootprint().Overlaps(f));
+
+    /// <summary>
+    /// A gate (0.31: or a tower, or a wall of a higher tier) goes over defence buildings it replaces
+    /// (DefenseRules.Replaces): they are removed, their cost goes back to the team's stockpile. Returns how many.
+    /// </summary>
+    int ReplaceWalls(BuildingDef def, Footprint f, int team)
     {
-        if (!DefenseRules.IsGate(def)) return;
-        var gone = Buildings.All.Where(b => b.Level == 0 && DefenseRules.Replaces(def, BuildingDatabase.Get(b.Def)) && b.GetFootprint().Overlaps(f)).ToList();
+        if (def?.Defense == null) return 0;
+        var gone = Buildings.All.Where(b => b.Level == 0 && VillageRules.TeamOf(b) == team && DefenseRules.Replaces(def, BuildingDatabase.Get(b.Def)) && b.GetFootprint().Overlaps(f)).ToList();
         var keys = new List<string>();
         foreach (var b in gone)
         {
@@ -181,6 +193,7 @@ public sealed partial class GameAuthority
             }
         }
         if (keys.Count > 0) SyncVillage(team, keys.ToArray());
+        return gone.Count;
     }
 
     // ---------------------------------------------------------------- hit points
@@ -191,7 +204,7 @@ public sealed partial class GameAuthority
         if (b == null || !(amount > 0) || Buildings.Get(b.Id) != b) return false;
         var def = BuildingDatabase.Get(b.Def);
         amount = WallDamage(b, def, amount); // 0.15: "wall.health" (GameAuthority.Research.cs)
-        float max = DefenseRules.MaxHealth(def);
+        float max = DefenseRules.MaxHealth(b); // 0.31: upgraded towers hold more
         float cap = Math.Max(0f, max - DefenseRules.MinHealth(def));
         float before = b.Damage;
         b.Damage = Math.Min(cap, b.Damage + amount);
@@ -396,7 +409,7 @@ public sealed partial class GameAuthority
             }
             var def = BuildingDatabase.Get(t.Def);
             var f = t.GetFootprint(def);
-            var target = DefenseRules.TowerTarget(f.CenterX, f.CenterZ, TowerRange(t, def.Defense.Range) * SightFactor(t.X, t.Z), _hostileScratch); // 0.15: "tower.range"; 0.19: fog shortens the sight
+            var target = DefenseRules.TowerTarget(f.CenterX, f.CenterZ, TowerRange(t, TowerRules.Range(t, def.Defense)) * SightFactor(t.X, t.Z), _hostileScratch); // 0.15: "tower.range"; 0.19: fog shortens the sight
             if (target == null)
             {
                 st.Cooldown = 0;
@@ -404,7 +417,7 @@ public sealed partial class GameAuthority
             }
             long guard = _employed.TryGetValue(t.Id, out var set) ? set.FirstOrDefault() : 0;
             double interval = DefenseRules.ShotSeconds(def.Defense, garrison);
-            float damage = TowerDamage(t, def.Defense.Damage); // 0.15: "tower.damage" (GameAuthority.Research.cs)
+            float damage = TowerDamage(t, TowerRules.Damage(t, def.Defense)); // 0.31: tower level; 0.15: "tower.damage" (GameAuthority.Research.cs)
             if (NearAnyPlayer(f.CenterX, f.CenterZ, UnitLod.ActiveRadius))
             {
                 st.Cooldown = interval;
@@ -452,7 +465,7 @@ public sealed partial class GameAuthority
             if (t.Construction != null || VillageRules.TeamOf(t) != team || def == null) continue;
             int taken = _employed.TryGetValue(t.Id, out var set) ? set.Count : 0;
             var f = t.GetFootprint(def);
-            for (int free = def.WorkerSlots - taken; free > 0; free--)
+            for (int free = UpgradeRules.WorkerSlots(t, def) - taken; free > 0; free--) // 0.31: upgraded towers hold more
             {
                 Unit best = null;
                 double bestD = 80;

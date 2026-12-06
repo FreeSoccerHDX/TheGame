@@ -11,7 +11,8 @@ namespace ModularSandbox.UI;
 /// <summary>
 /// 0.19 window "Clans und Diplomatie" (0.30; was "Fraktionen und Diplomatie"; toggled with "toggle_diplomacy", P): found, join and leave a clan,
 /// invite players, the stance towards every other faction (Bündnis vorschlagen/annehmen, Krieg erklären, Frieden
-/// anbieten), the stockpile of allies, and trade offers between players (one ware against another, from the stockpile).
+/// anbieten), the stockpile of allies, and trade offers between players (one ware against another; 0.31: only what the
+/// hero carries or the clan's workers near him carry, never the stockpile).
 /// Every button sends a DiplomacyCommand / TradeCommand; the window only shows the mirrored TeamStore.
 /// Created by Main.BindDiplomacy as child "Diplomacy" of the HUD.
 /// </summary>
@@ -32,6 +33,8 @@ public partial class DiplomacyWindow : Control
     public Func<int> LocalNetId { get; set; }
     /// <summary>Stable player id of the local player.</summary>
     public string LocalPlayerId { get; set; }
+    /// <summary>0.31: where the local hero stands (the workers near him carry trade goods too); null = unknown.</summary>
+    public Func<(double X, double Z)?> HeroPosition { get; set; }
     public bool IsOpen => Visible;
     /// <summary>The text of every row as shown (tests, screenshots).</summary>
     public string ShownText { get; private set; } = "";
@@ -160,6 +163,17 @@ public partial class DiplomacyWindow : Control
             return;
         }
         Subscribe();
+        _carriedTimer -= delta;
+        if (_carriedTimer <= 0) // 0.31: what the hero has with him changes when he picks up items or workers walk by
+        {
+            _carriedTimer = 0.5;
+            string key = string.Join(",", Carried().Select(kv => $"{kv.Key}={kv.Value.Hero}+{kv.Value.Workers}"));
+            if (key != _carriedKey)
+            {
+                _carriedKey = key;
+                _dirty = true;
+            }
+        }
         if (_dirty) Refresh();
         var size = GetViewportRect().Size;
         _panel.Size = _panel.GetCombinedMinimumSize();
@@ -169,6 +183,20 @@ public partial class DiplomacyWindow : Control
     // ---------------------------------------------------------------- content
 
     void Send(GameCommand c) => _session?.Actions?.Send(c);
+
+    double _carriedTimer;
+    string _carriedKey = "";
+
+    /// <summary>0.31: what the local hero has with him for trading: inventory plus the loads of the clan's workers within 10 m.</summary>
+    SortedDictionary<string, (int Hero, int Workers)> Carried()
+    {
+        var pos = HeroPosition?.Invoke();
+        var escorts = pos is { } p ? TradeGoods.Escorts(_session?.Units?.All, VillageRules.LocalTeam, p.X, p.Z) : new List<Unit>();
+        return TradeGoods.Available(_session?.Inventory, escorts);
+    }
+
+    /// <summary>"12× Holz (10 Rucksack, 2 Arbeiter)" as shown in the trade section (tests).</summary>
+    public string CarriedText => TradeGoods.AvailableText(Carried(), TradeGoods.Tradeable);
 
     IReadOnlyList<PlayerInfo> PlayerList => Players?.Invoke() ?? Array.Empty<PlayerInfo>();
 
@@ -298,13 +326,24 @@ public partial class DiplomacyWindow : Control
         // Trade.
         var partners = PlayerList.Where(p => p.NetId != Me && TeamOfInfo(p) != mine && _teams.Stance(mine, TeamOfInfo(p)) != DiplomacyStance.War).ToList();
         var trades = _teams.Data.Trades.Where(o => o.FromTeam == mine || o.ToTeam == mine).ToList(); // 0.30: the whole clan's offers
-        if (partners.Count > 0 || trades.Count > 0) Section("Handel");
+        var carried = Carried();
+        if (partners.Count > 0 || trades.Count > 0)
+        {
+            Section("Handel");
+            var hint = Text(TradeGoods.TextSource, 14, UiTheme.TextDim);
+            hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            hint.CustomMinimumSize = new Vector2(740, 0);
+            _body.AddChild(hint);
+            Line("Dabei: " + TradeGoods.AvailableText(carried, TradeGoods.Tradeable), UiTheme.Text, 15);
+        }
         foreach (var o in trades)
         {
             var row = Row();
             if (o.ToTeam == mine)
             {
-                row.AddChild(Text($"{NameOfNet(o.FromNet)} bietet {DiplomacyRules.LinesText(o.Give)} für {DiplomacyRules.LinesText(o.Want)}", 15, UiTheme.AccentHover));
+                var missing = o.Want.Where(w => (carried.TryGetValue(w.Item, out var c) ? c.Hero + c.Workers : 0) < w.Count).Select(w => DiplomacyRules.ItemName(w.Item)).ToList();
+                row.AddChild(Text($"{NameOfNet(o.FromNet)} bietet {DiplomacyRules.LinesText(o.Give)} für {DiplomacyRules.LinesText(o.Want)}"
+                                  + (missing.Count > 0 ? $" – dir fehlt dabei: {string.Join(", ", missing)}" : ""), 15, missing.Count > 0 ? UiTheme.Warning : UiTheme.AccentHover));
                 Btn(row, "Annehmen", () => Send(new TradeCommand("accept", o.Id)));
                 Btn(row, "Ablehnen", () => Send(new TradeCommand("decline", o.Id)));
             }
@@ -317,7 +356,7 @@ public partial class DiplomacyWindow : Control
         if (partners.Count > 0)
         {
             if (_tradeTo == null || partners.All(p => p.PlayerId != _tradeTo)) _tradeTo = partners[0].PlayerId;
-            var stock = _session.Village?.Of(mine)?.Where(kv => kv.Value > 0 && ItemDatabase.Get(kv.Key) != null).Select(kv => kv.Key).OrderBy(k => k).ToList() ?? new List<string>();
+            var stock = carried.Where(kv => kv.Value.Hero + kv.Value.Workers > 0 && TradeGoods.Tradeable(kv.Key)).Select(kv => kv.Key).ToList(); // 0.31: carried goods only
             var wants = ItemDatabase.All.Where(d => VillageRules.CanDeposit(d.Id)).Select(d => d.Id).OrderBy(k => k).ToList();
             if (_giveItem == null || !stock.Contains(_giveItem)) _giveItem = stock.FirstOrDefault();
             if (_wantItem == null || !wants.Contains(_wantItem)) _wantItem = wants.Contains("item.stone") ? "item.stone" : wants.FirstOrDefault();
@@ -326,7 +365,8 @@ public partial class DiplomacyWindow : Control
             row.AddChild(Choice(partners.Select(p => (p.PlayerId, p.Name)).ToList(), _tradeTo, v => _tradeTo = v));
             row.AddChild(Text("gib", 15, UiTheme.Text));
             row.AddChild(Amount(_giveCount, v => _giveCount = v));
-            row.AddChild(Choice(stock.Select(k => (k, DiplomacyRules.ItemName(k))).ToList(), _giveItem, v => _giveItem = v));
+            row.AddChild(Choice(stock.Select(k => (k, $"{DiplomacyRules.ItemName(k)} ({carried[k].Hero + carried[k].Workers} dabei)")).ToList(), _giveItem, v => _giveItem = v));
+            if (stock.Count == 0) row.AddChild(Text("(du trägst nichts zum Handeln)", 14, UiTheme.Warning));
             var row2 = Row();
             row2.AddChild(Text("und verlange", 15, UiTheme.Text));
             row2.AddChild(Amount(_wantCount, v => _wantCount = v));

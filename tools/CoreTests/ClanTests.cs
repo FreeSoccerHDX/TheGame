@@ -229,12 +229,15 @@ public static class ClanTests
         int t = Clan(a);
         a.Village.Add(1, Wood, 40);
         a.Village.Add(t, Stone, 30);
+        a.InventoryOf(P1).Add(Wood, 11); // 0.31: trades use what the heroes carry, not the stockpile
+        a.InventoryOf(P3).Add(Stone, 5);
         a.Handle(P1, new TradeCommand("offer", To: P2, Give: new List<ItemStack> { new(Wood, 10) }, Want: new List<ItemStack> { new(Stone, 5) }));
         var o = a.Teams.Data.Trades.Single();
         a.Handle(P4, new TradeCommand("accept", o.Id));
         Assert.Equal(1, a.Teams.Data.Trades.Count, "an outsider cannot accept");
         a.Handle(P3, new TradeCommand("accept", o.Id));
-        Assert.True(a.Teams.Data.Trades.Count == 0 && a.VillageCount(t, Wood) == 10, "a member (not the addressed founder) accepted");
+        Assert.True(a.Teams.Data.Trades.Count == 0 && a.InventoryOf(P3).Count(Wood) == 10 && a.InventoryOf(P1).Count(Stone) == 5 && a.VillageCount(t, Stone) == 30,
+            "a member (not the addressed founder) accepted with its own carried goods");
         a.Handle(P1, new TradeCommand("offer", To: P2, Give: new List<ItemStack> { new(Wood, 1) }));
         a.Handle(P3, new TradeCommand("decline", a.Teams.Data.Trades.Single().Id));
         Assert.Equal(0, a.Teams.Data.Trades.Count, "a member declined");

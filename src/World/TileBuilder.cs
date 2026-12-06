@@ -272,7 +272,7 @@ public static class DecorRules
         ulong h1 = SplitMix64.Hash(gen.Seed, gx, gz, 11);
         double px = (gx + SplitMix64.Unit(h1, 0)) * TreeGrid;
         double pz = (gz + SplitMix64.Unit(h1, 1)) * TreeGrid;
-        if (!gen.InBounds(px, pz) || gen.InCave(px, pz) || gen.InSettlement(px, pz)) return false; // 0.16: nothing grows in caves; 0.17: nor in NPC settlements
+        if (!gen.InBounds(px, pz) || gen.InCave(px, pz) || gen.InSettlement(px, pz) || gen.AtCaveMouth(px, pz)) return false; // 0.16: nothing grows in caves; 0.17: nor in NPC settlements
         // Early outs with the same result as the full test below: the forest weight can only shrink
         // after its blend in WorldGenerator.Materials, and the other ground weights add at most 0.2
         // per unit (grove ≤ 1), so TreeDensity ≤ 0.2 + 0.7 × forest blend. Above that bound the cell
@@ -322,7 +322,7 @@ public static class DecorRules
         if (roll >= 0.3121) return false;
         double px = (gx + SplitMix64.Unit(h1, 0)) * RockGrid;
         double pz = (gz + SplitMix64.Unit(h1, 1)) * RockGrid;
-        if (!gen.InBounds(px, pz) || gen.InCave(px, pz) || gen.InSettlement(px, pz)) return false; // 0.16: nothing grows in caves; 0.17: nor in NPC settlements
+        if (!gen.InBounds(px, pz) || gen.InCave(px, pz) || gen.InSettlement(px, pz) || gen.AtCaveMouth(px, pz)) return false; // 0.16: nothing grows in caves; 0.17: nor in NPC settlements
         float h = gen.Height(px, pz);
         float slope = gen.SlopeAt(px, pz, 1.5);
         gen.Climate(px, pz, h, out float t, out float m);

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Diagnostics;
 using ModularSandbox.Game;
 
@@ -15,6 +16,153 @@ public static class ProfilerTests
         add("profiler: reset clears max values and spikes", ResetClears);
         add("profiler: scopes record only while enabled, nested scopes are indented", Scopes);
         add("profiler: an authority tick goes to the tick channel with laps", TickLaps);
+        add("profiler 0.31: nested scopes form a tree (parent, children, path, same name under two parents)", Tree);
+        add("profiler 0.31: own time of a section, covered sum only over top-level sections", SelfTime);
+        add("profiler 0.31: a spike names the child that held most of it", SpikeSub);
+        add("profiler 0.31: tick laps adopt the scopes measured during them, also in later ticks", TickTree);
+        add("profiler 0.31: AddTicks under a named parent (unit simulation breakdown)", AddTicksParent);
+    }
+
+    static void Tree()
+    {
+        Profiler.SetEnabled(true);
+        try
+        {
+            using (Profiler.Scope("t.hero"))
+            {
+                using (Profiler.Scope("t.hover"))
+                {
+                    using (Profiler.Scope("t.ground")) { }
+                }
+                using (Profiler.Scope("t.move")) { }
+            }
+            using (Profiler.Scope("t.camera"))
+            {
+                using (Profiler.Scope("t.ground")) { }
+            }
+            var f = Profiler.Frame;
+            var hero = f.FindPath("t.hero");
+            var hover = f.FindPath("t.hero/t.hover");
+            var ground = f.FindPath("t.hero/t.hover/t.ground");
+            var camGround = f.FindPath("t.camera/t.ground");
+            Assert.True(hero != null && hero.Parent == null && hero.Depth == 0, "root");
+            Assert.True(hover != null && hover.Parent == hero && hover.Depth == 1, "child of the hero");
+            Assert.True(ground != null && ground.Parent == hover && ground.Depth == 2, "grandchild");
+            Assert.True(camGround != null && camGround != ground, "same name under another parent is its own section");
+            Assert.Equal(2, hero.Children.Count, "hover and move");
+            Assert.Equal("t.hero/t.hover/t.ground", ground.Path, "path");
+            Assert.True(f.Roots.Contains(hero) && !f.Roots.Contains(hover), "only top-level sections are roots");
+            Assert.True(f.At(hover.Index) == hover, "index lookup (overlay links)");
+            // Same nesting again: the same sections, nothing new.
+            int count = f.Sections.Count;
+            using (Profiler.Scope("t.hero")) { using (Profiler.Scope("t.hover")) { } }
+            Assert.Equal(count, f.Sections.Count, "sections are reused");
+            using (Profiler.Scope("t.after")) { }
+            Assert.True(f.FindPath("t.after")?.Parent == null, "closed scopes restore the parent");
+        }
+        finally
+        {
+            Profiler.SetEnabled(false);
+        }
+    }
+
+    static void SelfTime()
+    {
+        var c = new ProfileChannel("test");
+        long now = Freq;
+        var hero = c.Child(null, "hero");
+        var hover = c.Child(hero, "hover");
+        var move = c.Child(hero, "move");
+        var other = c.Child(null, "other");
+        for (int i = 0; i < 10; i++)
+        {
+            now += Freq / 100;
+            hero.Record(Ms(5));
+            hover.Record(Ms(i == 9 ? 3.5 : 2));
+            move.Record(Ms(1));
+            other.Record(Ms(1));
+            c.EndFrame(Ms(10), now);
+        }
+        c.Compute(now);
+        Assert.Near(5, hero.AvgMs, 1e-6, "hero average");
+        Assert.Near(5 - (2 * 9 + 3.5) / 10 - 1, hero.SelfAvgMs, 1e-6, "own time = hero minus its children");
+        Assert.Near(2, hero.SelfMaxMs, 1e-6, "largest own time (children smallest)");
+        Assert.Near(1, move.SelfAvgMs, 1e-6, "a leaf's own time is its time");
+        Assert.Near(6, c.CoveredMs, 1e-6, "covered = top-level sections only (children are inside them)");
+    }
+
+    static void SpikeSub()
+    {
+        var c = new ProfileChannel("test");
+        var hero = c.Child(null, "hero");
+        var hover = c.Child(hero, "hover");
+        var pick = c.Child(hover, "pick.building");
+        long now = Freq;
+        for (int i = 0; i < 50; i++)
+        {
+            now += Freq / 60;
+            hero.Record(Ms(0.3));
+            c.EndFrame(Ms(5), now);
+        }
+        now += Freq / 60;
+        hero.Record(Ms(11));
+        hover.Record(Ms(10.8));
+        pick.Record(Ms(10.5));
+        c.EndFrame(Ms(16), now);
+        Assert.Equal(1, c.Spikes.Count, "one spike");
+        Assert.Equal("hero", c.Spikes[0].Top, "top section");
+        Assert.Equal("pick.building", c.Spikes[0].Sub, "deepest child holding most of it");
+        Assert.Near(10.5, c.Spikes[0].SubMs, 1e-6, "its time");
+    }
+
+    static void TickTree()
+    {
+        Profiler.SetEnabled(true);
+        try
+        {
+            for (int tick = 0; tick < 2; tick++)
+            {
+                var laps = Profiler.BeginTick();
+                using (Profiler.Scope("tt.snapshot")) { }
+                laps.Lap("tt.units");
+                using (Profiler.Scope("tt.late")) { }
+                laps.End();
+            }
+            var t = Profiler.Tick;
+            var units = t.FindPath("tt.units");
+            var snap = t.Find("tt.snapshot");
+            Assert.True(units != null && units.IsLap && units.Parent == null, "lap at the top level");
+            Assert.True(snap != null && snap.Parent == units && snap.Depth == 1, "scope adopted by the lap it ran in");
+            Assert.True(t.Find("tt.late")?.Parent?.Name == "other", "scope after the last lap goes to \"other\"");
+            Assert.Equal(1, t.Sections.Count(s => s.Name == "tt.snapshot"), "the second tick reuses the adopted section");
+            Assert.True(Profiler.Frame.Find("authority") != null, "frame section of the tick");
+        }
+        finally
+        {
+            Profiler.SetEnabled(false);
+        }
+    }
+
+    static void AddTicksParent()
+    {
+        Profiler.SetEnabled(true);
+        try
+        {
+            var laps = Profiler.BeginTick();
+            Profiler.AddTicks("at.step", Ms(2));
+            Profiler.AddTicks("at.search", Ms(0.5), calls: 0, parent: "at.step");
+            laps.Lap("at.units");
+            laps.End();
+            var t = Profiler.Tick;
+            var step = t.FindPath("at.units/at.step");
+            var search = t.FindPath("at.units/at.step/at.search");
+            Assert.True(step != null, "step under the lap");
+            Assert.True(search != null && search.Parent == step, "search under the step");
+        }
+        finally
+        {
+            Profiler.SetEnabled(false);
+        }
     }
 
     static readonly long Freq = Stopwatch.Frequency;

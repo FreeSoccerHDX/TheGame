@@ -32,9 +32,13 @@ public partial class Main
         authority.Tech = session.Tech;
         authority.TechGating = testGating ? def => def.Category == VillageRules.Category : _ => true;
         authority.AgeTimeScale = testGating ? TestAgeTimeScale : 1.0; // 0.15: 5-minute ages take 25 s in the tours and MP tests
+        authority.ResearchRefused -= OnResearchRefused; // 0.31: wrong research building (server log, tools/mp_test.ps1)
+        authority.ResearchRefused += OnResearchRefused;
         GD.Print($"[tech] {TechText(session.Tech)}; {TechDatabase.All.Count} techs, {TechDatabase.Ages.Count} ages; gating "
             + (testGating ? "village buildings only (test)" : "all buildings"));
     }
+
+    static void OnResearchRefused(int netId, string id, string reason) => GD.Print($"[tech] #{netId} refused research {id}: {reason}");
 
     /// <summary>"team=1 age=age.village researched=tech.baskets queue=0 school=open" (logs, tools/mp_test.ps1).</summary>
     static string TechText(TechStore store, int team = VillageRules.DefaultTeam)

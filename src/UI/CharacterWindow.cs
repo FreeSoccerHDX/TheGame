@@ -13,6 +13,8 @@ namespace ModularSandbox.UI;
 /// (take a rune out), the runes in the inventory (put one in; also right click in the inventory), the hero's
 /// attributes with base and total value, and an explanation of the selected value (every source, stacking, formula).
 /// Values are computed with the same pipeline as the server (HeroStats). Created by Main.BindRunes as child "Character" of the HUD.
+/// 0.31 (playtest feedback): the window has one fixed size (content scrolls); a value or skill is selected by CLICK
+/// (highlighted, its details in a fixed area), hovering only highlights the row and never changes the layout.
 /// </summary>
 public partial class CharacterWindow : Control
 {
@@ -43,6 +45,11 @@ public partial class CharacterWindow : Control
     public string ExplainText => _explain.Text;
 
     public static CharacterWindow Find(Control hud) => hud?.GetNodeOrNull<CharacterWindow>("Character");
+
+    /// <summary>0.31: the one size of the window on every tab (smaller screens: the viewport minus a margin).</summary>
+    public const float PanelWidth = 1290, PanelHeight = 760; // four skill trees side by side
+    /// <summary>0.31: the panel's size on screen (tests: the same on every tab, with any selection or hover).</summary>
+    public Vector2 PanelSize => _panel.Size;
 
     public static CharacterWindow Ensure(Control hud, WorldSession session)
     {
@@ -118,17 +125,22 @@ public partial class CharacterWindow : Control
         _stats.Name = "Stats";
         right.AddChild(_stats);
 
-        var box = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var box = new PanelContainer { Name = "Explain", MouseFilter = MouseFilterEnum.Ignore };
         box.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
         right.AddChild(box);
         var ev = CraftingStyle.Quiet(UiTheme.VBox(3));
         box.AddChild(ev);
         _explainTitle = CraftingStyle.Text("Erklärung", 15, UiTheme.AccentHover, bold: true);
+        _explainTitle.ClipText = true;
         ev.AddChild(_explainTitle);
+        // 0.31: a fixed area (scrolls inside) so another explanation never changes the window's layout.
+        var explainScroll = new ScrollContainer { Name = "ExplainScroll", CustomMinimumSize = new Vector2(410, 150), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        ev.AddChild(explainScroll);
         _explain = CraftingStyle.Text("", 14, UiTheme.Text);
         _explain.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _explain.CustomMinimumSize = new Vector2(410, 0);
-        ev.AddChild(_explain);
+        _explain.CustomMinimumSize = new Vector2(396, 0);
+        _explain.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        explainScroll.AddChild(_explain);
 
         right.AddChild(CraftingStyle.Text("Dorf (aus der Forschung)", 15, UiTheme.Text, bold: true));
         _village = CraftingStyle.Quiet(UiTheme.VBox(4));
@@ -244,9 +256,12 @@ public partial class CharacterWindow : Control
         }
         Subscribe();
         if (_dirty) Refresh();
+        // 0.31: one fixed size (the content scrolls inside); hover or another selection never resizes the window.
         var size = GetViewportRect().Size;
-        _panel.Size = _panel.GetCombinedMinimumSize();
-        _panel.Position = new Vector2(Mathf.Round((size.X - _panel.Size.X) * 0.5f), Mathf.Max(60f, Mathf.Round((size.Y - _panel.Size.Y) * 0.45f)));
+        var fixedSize = new Vector2(Mathf.Min(PanelWidth, size.X - 40), Mathf.Min(PanelHeight, size.Y - 40));
+        _panel.CustomMinimumSize = fixedSize;
+        _panel.Size = fixedSize;
+        _panel.Position = new Vector2(Mathf.Round((size.X - _panel.Size.X) * 0.5f), Mathf.Max(20f, Mathf.Round((size.Y - _panel.Size.Y) * 0.45f)));
     }
 
     // ---------------------------------------------------------------- content
@@ -265,6 +280,7 @@ public partial class CharacterWindow : Control
         Subscribe();
         _rowTexts.Clear();
         _buttons.Clear();
+        _statRows.Clear();
         Clear(_slots);
         Clear(_bag);
         Clear(_stats);
@@ -383,26 +399,38 @@ public partial class CharacterWindow : Control
         var color = !v.Changed ? UiTheme.Text : v.Total > v.Base ? UiTheme.Positive : CraftingStyle.Missing;
         h.AddChild(Column(AttributeFormat.Value(def, v.Total), color, 14, bold: true));
         _rowTexts[def.Id] = $"{def.Name} {AttributeFormat.Value(def, v.Base)} {AttributeFormat.Value(def, v.Total)}";
-        row.TooltipText = string.Join("\n", v.Explain());
         if (selectable)
         {
+            _statRows[def.Id] = row;
+            // 0.31: click selects (explanation in the fixed area); hover only highlights the row, no tooltip, no layout change.
             string id = def.Id;
-            row.MouseEntered += () => Select(id);
+            row.MouseDefaultCursorShape = CursorShape.PointingHand;
+            row.MouseEntered += () =>
+            {
+                if (id != _selected) row.AddThemeStyleboxOverride("panel", CraftingStyle.RowHover);
+            };
+            row.MouseExited += () => row.AddThemeStyleboxOverride("panel", id == _selected ? CraftingStyle.RowSelected : CraftingStyle.Row);
             row.GuiInput += e =>
             {
-                if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Select(id);
+                if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+                {
+                    Select(id);
+                    Core.AudioManager.Play(Core.Sfx.UiClick);
+                }
             };
         }
+        else row.TooltipText = string.Join("\n", v.Explain());
         return row;
     }
 
-    /// <summary>Shows the explanation of an attribute (hover or click on its row; tests).</summary>
+    /// <summary>Shows the explanation of an attribute (0.31: a click on its row; tests).</summary>
     public void Select(string attribute)
     {
         if (attribute == _selected || AttributeDatabase.Get(attribute) == null) return;
         _selected = attribute;
-        foreach (var row in _stats.GetChildren().Concat(_village.GetChildren()).OfType<PanelContainer>())
-            row.AddThemeStyleboxOverride("panel", row.Name == "Stat_" + _selected ? CraftingStyle.RowSelected : CraftingStyle.Row);
+        // 0.31: by id (node names lose the dots of "hero.damage", so the old name compare never highlighted the selection)
+        foreach (var (id, row) in _statRows)
+            if (IsInstanceValid(row)) row.AddThemeStyleboxOverride("panel", id == _selected ? CraftingStyle.RowSelected : CraftingStyle.Row);
         ShowExplain();
     }
 
@@ -424,7 +452,16 @@ public partial class CharacterWindow : Control
     /// <summary>"Schaden 5 5,75" of a shown attribute row, or "" (tests).</summary>
     public string RowText(string attribute) => _rowTexts.GetValueOrDefault(attribute, "");
 
+    /// <summary>0.31: screen rectangle of a value row ("Stat_hero.damage"), empty if not shown (tests).</summary>
+    public Rect2 StatRowRect(string attribute) =>
+        IsOpen && _statRows.TryGetValue(attribute, out var r) && IsInstanceValid(r) && r.IsVisibleInTree() ? r.GetGlobalRect() : new Rect2();
+
+    readonly Dictionary<string, Control> _statRows = new();
+
+    /// <summary>0.31: screen rectangle of a skill card, empty if not shown (tests).</summary>
+    public Rect2 NodeRect(string node) => IsOpen && _nodeCards.TryGetValue(node, out var c) && IsInstanceValid(c.Card) && c.Card.IsVisibleInTree() ? c.Card.GetGlobalRect() : new Rect2();
+
     /// <summary>Screen rectangle of a named button ("Unsocket0", "Socket_item.rune_strength"), empty if not shown (tests).</summary>
     public Rect2 ButtonRect(string name) =>
-        IsOpen && _buttons.TryGetValue(name, out var b) && IsInstanceValid(b) && b.IsVisibleInTree() ? b.GetGlobalRect() : new Rect2();
+        IsOpen && _buttons.TryGetValue(name, out var b) && IsInstanceValid(b) ? UiReveal.Rect(b) : new Rect2(); // 0.31: scrolled into view
 }

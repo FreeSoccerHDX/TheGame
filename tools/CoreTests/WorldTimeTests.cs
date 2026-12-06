@@ -125,7 +125,7 @@ public static class WorldTimeTests
         long slot = Enumerable.Range(1, 500).First(i => WeatherSchedule.StateOf(seed, i) != WeatherSchedule.StateOf(seed, i - 1));
         var clock = new WorldClock(seed);
         double tr = clock.TransitionHours;
-        Assert.Near(0.75, tr, 1e-9, "45 s at 24 min/day = 0.75 in-game hours");
+        Assert.Near(1.5, tr, 1e-9, "0.31: 90 s at 24 min/day = 1.5 in-game hours");
         double start = slot * WeatherSchedule.SlotHours;
         var from = WeatherSchedule.StateOf(seed, slot - 1);
         var to = WeatherSchedule.StateOf(seed, slot);

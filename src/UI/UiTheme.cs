@@ -56,6 +56,10 @@ public static class UiTheme
 
         t.SetStylebox("background", "ProgressBar", Box(new Color(0.04f, 0.08f, 0.11f), 6, new Color(1, 1, 1, 0.08f), 1, 0, 0));
         t.SetStylebox("fill", "ProgressBar", Box(Accent, 6, null, 0, 0, 0));
+        // 0.31: tooltips (Godot's own popup) in the game's look; TooltipStyler wraps their text at ~360 px.
+        t.SetStylebox("panel", "TooltipPanel", Box(Tooltip, 6, new Color(1, 1, 1, 0.14f), 1, 10, 7));
+        t.SetColor("font_color", "TooltipLabel", Text);
+        t.SetFontSize("font_size", "TooltipLabel", 15);
         AddSettingsControls(t);
         return t;
     }

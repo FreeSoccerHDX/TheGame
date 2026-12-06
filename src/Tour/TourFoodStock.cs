@@ -63,6 +63,15 @@ public partial class Main
                 return;
             }
             await Wait(0.4);
+            // 0.31: the stockpile in top categories; the Nahrung row (sum) unfolds to the single foods.
+            bool folded = !w.FoodExpanded && w.StockRowRect(Bread).Size.X == 0 && w.StockRowRect(VillageRules.Food).Size.X > 0;
+            string cats = string.Join(",", w.StockCategoryNames);
+            await Shot(dir, "foodstock_window_folded");
+            Click(w.StockRowRect(VillageRules.Food).GetCenter());
+            await Frames(3);
+            await Wait(0.3);
+            bool unfolded = w.FoodExpanded && w.StockRowCategory(Bread) == StockCategories.Food;
+            GD.Print($"[auto] foodstock: categories '{cats}', Nahrung folded {folded}, unfolded by a click {unfolded} ok={folded && unfolded && cats.StartsWith(StockCategories.Food)}");
             bool rows = w.StockRowRect(Bread).Size.X > 0 && w.StockRowRect(Fish).Size.X > 0 && w.StockRowRect(Apple).Size.X > 0
                         && w.StockRowRect(VillageRules.Food).Size.X > 0;
             await Shot(dir, "foodstock_window");

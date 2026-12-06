@@ -203,6 +203,12 @@ public partial class MapWindow : Control
 
     /// <summary>Main: may the key toggle the window now (playing, no menu open)?</summary>
     public Func<bool> CanToggle { get; set; }
+    /// <summary>0.31: why the map cannot open now (in a cave: "Unter Tage gibt es keine Karte"), null = it can.</summary>
+    public Func<string> Refuse { get; set; }
+    /// <summary>0.31: the map was refused (text for the player).</summary>
+    public event Action<string> Refused;
+    /// <summary>0.31: times the map was refused (tests).</summary>
+    public int RefusedCount { get; private set; }
     public bool IsOpen => Visible;
     public MapTerrain Terrain => _terrain;
     public Rect2 PanelRect => IsOpen ? _panel.GetGlobalRect() : new Rect2();
@@ -339,6 +345,12 @@ public partial class MapWindow : Control
     public void Open()
     {
         if (_world == null) return;
+        if (Refuse?.Invoke() is { } why) // 0.31: no map underground
+        {
+            RefusedCount++;
+            Refused?.Invoke(why);
+            return;
+        }
         if (_layerButtons.Count != MapLayers.All.Count) BuildLayerButtons();
         Visible = true;
         Place();
@@ -390,7 +402,7 @@ public partial class MapWindow : Control
     {
         using var prof = ModularSandbox.Game.Profiler.Scope("ui.map"); // 0.15 profiler
         if (!Visible) return;
-        if (_world == null || !IsInstanceValid(_world))
+        if (_world == null || !IsInstanceValid(_world) || Refuse?.Invoke() != null) // 0.31: closes when the hero goes underground
         {
             Close();
             return;

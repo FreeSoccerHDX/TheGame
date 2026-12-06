@@ -296,6 +296,16 @@ public partial class Main
             bool thirsty = await WaitFor(() => !InGame || v.Water < 45f, 6);
             if (!InGame) return;
             await Frames(3);
+            bool drank;
+            if (!VillageRules.TownCentreDrinkAllowed(_session.Buildings.All, team))
+            {
+                // 0.31: an earlier step left a finished well: the town centre refers to it (the well drink follows below).
+                var (refused, buttonOff) = await MpTownCentreRefers(w, tc);
+                drank = refused && buttonOff;
+                GD.Print(Inv($"[mp] towncentre drink: a well exists: button disabled {buttonOff}, refused with the hint {refused}, water {v.Water:0.0}, stock village.water={stockBefore} -> village.water={store.Count(team, W)} ok={drank}"));
+            }
+            else
+            {
             bool drinkPressed = w.PressDrink();
             bool started = await WaitFor(() => !InGame || w.Drinking, 5);
             ulong t0 = Time.GetTicksMsec();
@@ -313,15 +323,18 @@ public partial class Main
             await WaitFor(() => !InGame || store.Count(team, W) <= stockBefore - 29, 3);
             int stockAfter = store.Count(team, W);
             bool paid = stockBefore - stockAfter is >= 29 and <= 31; // 60 points = 30 units
-            bool drank = drinkPressed && started && full && secs >= 2.5 && steps >= 2 && paid;
+            drank = drinkPressed && started && full && secs >= 2.5 && steps >= 2 && paid;
             GD.Print(Inv($"[mp] towncentre drink: thirsty {thirsty}, started {started}, water 40 -> {v.Water:0.0} in {secs:0.0} s, {steps} steps in between ({string.Join(" ", seen.Select(x => x.ToString("0")))}), stock village.water={stockBefore} -> village.water={stockAfter} ok={drank}"));
+            }
             w.Close();
             _hud.Inventory.Close();
 
             // A well with a worker from the job board ("Nahrung" on) fills the water stock.
             bool wellOk = await MpWell();
-            ok = granted && pressed && took && drank && wellOk;
-            result = Inv($"town centre #{tc.Id}, withdrew 5 stone {took}, drank to full {drank}, well fills {wellOk} in {(Time.GetTicksMsec() - start) / 1000.0:0.0} s");
+            // 0.31: the hero drinks at the well (free), the town centre then refers to the well.
+            bool wellDrink = InGame && await MpWellDrink(tc);
+            ok = granted && pressed && took && drank && wellOk && wellDrink;
+            result = Inv($"town centre #{tc.Id}, withdrew 5 stone {took}, drank to full {drank}, well fills {wellOk}, drinks at the well {wellDrink} in {(Time.GetTicksMsec() - start) / 1000.0:0.0} s");
         }
         finally
         {
@@ -335,6 +348,86 @@ public partial class Main
                 if (InGame) GD.Print($"[mp] village-final {VillageText(_session.Village)}");
             }
         }
+    }
+
+    /// <summary>
+    /// 0.31 MP: the hero walks to the finished well (left click = StartUsing) while thirsty and drinks there: the authority
+    /// raises the water for free (TownDrinkCommand for the well), the figure shows "Trinkt am Brunnen". Back at the town
+    /// centre its drink button is disabled and a drink command is refused with the hint to the well. Prints
+    /// "[mp] towncentre welldrink: …".
+    /// </summary>
+    async Task<bool> MpWellDrink(Building tc)
+    {
+        var p = _world.Player;
+        var v = _session.Vitals;
+        var store = _session.Village;
+        const int team = VillageRules.DefaultTeam;
+        const string W = VillageRules.Water;
+        string result = "no finished well";
+        bool ok = false;
+        try
+        {
+            var well = _session.Buildings.All.Where(b => b.Def == VillageRules.Well && b.Construction == null)
+                .OrderBy(b => b.GetFootprint().DistanceTo(p.WorldX, p.WorldZ)).FirstOrDefault();
+            if (well == null) return false;
+            _session.Actions.Send(new DebugVitalsCommand(v.Food, 30f));
+            await WaitFor(() => !InGame || v.Water < 35f, 6);
+            if (!InGame) return false;
+            int stock0 = store.Count(team, W);
+            float water0 = v.Water;
+            p.StartUsing(well);
+            bool started = await WaitFor(() => !InGame || p.WellDrinkId == well.Id, 30);
+            await Wait(1.0);
+            bool gesture = p.WellDrinkId == well.Id && p.IsWorking && p.WorkLabel == World.PlayerCharacter.TextWellDrinking;
+            bool full = await WaitFor(() => !InGame || (p.WellDrinkId == 0 && v.Water >= PlayerVitals.Max - 0.6f), 20);
+            if (!InGame) return false;
+            int stock1 = store.Count(team, W);
+            bool free = stock1 >= stock0; // the worker may still add water meanwhile
+            p.StartUsing(tc);
+            await WaitFor(() => !InGame || VillageWindow.Find(_hud) is { IsOpen: true } vw && vw.BuildingId == tc.Id, 60);
+            var w = VillageWindow.Find(_hud);
+            if (!InGame || w == null || !w.IsOpen)
+            {
+                result = "town centre window did not open";
+                return false;
+            }
+            _session.Actions.Send(new DebugVitalsCommand(v.Food, 50f));
+            await WaitFor(() => !InGame || v.Water < 55f, 6);
+            var (refused, buttonOff) = await MpTownCentreRefers(w, tc);
+            w.Close();
+            ok = started && gesture && full && free && refused && buttonOff;
+            result = Inv($"well #{well.Id}: started {started}, gesture {gesture}, water {water0:0} -> full {full}, free: village.water={stock0} -> village.water={stock1}; town centre: button disabled {buttonOff}, refused with the hint {refused}");
+            return ok;
+        }
+        finally
+        {
+            if (InGame) GD.Print($"[mp] towncentre welldrink: {result} ok={ok}");
+        }
+    }
+
+    /// <summary>0.31: with a finished well the town centre's drink button is disabled and the authority refuses its drink command with the hint to the well.</summary>
+    async Task<(bool Refused, bool ButtonOff)> MpTownCentreRefers(VillageWindow w, Building tc)
+    {
+        bool hint = false;
+        void OnNotice(GameEvent e)
+        {
+            if (e is NoticeEvent n && n.Text == VillageRules.TextUseWell) hint = true;
+        }
+        await Frames(3);
+        bool buttonOff = !w.PressDrink();
+        float water0 = _session.Vitals.Water;
+        _session.Actions.EventReceived += OnNotice;
+        try
+        {
+            _session.Actions.Send(new TownDrinkCommand(tc.Id));
+            await WaitFor(() => !InGame || hint, 5);
+            await Wait(1.0);
+        }
+        finally
+        {
+            _session.Actions.EventReceived -= OnNotice;
+        }
+        return (hint && !w.Drinking && _session.Vitals.Water <= water0 + 0.5f, buttonOff);
     }
 
     /// <summary>MP: places a well (stockpile pays, debug grant), employs a worker through the job board ("Nahrung" off, "Bauen" on: wells are always staffed) and waits until the water stock rises. Prints "[mp] towncentre well: …".</summary>

@@ -259,6 +259,9 @@ public sealed class Building
     /// <summary>0.30 military: training queue and rally point of a Kaserne or Schießstand (MilitaryRules); null for other buildings.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public TroopQueue Troops { get; set; }
+    /// <summary>0.31: crew limit of a work building or watchtower (places the job board fills; null = every place). See TowerRules.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? Crew { get; set; }
 
     /// <summary>Footprint of this building (needs its definition; unknown definition = 1×1).</summary>
     public Footprint GetFootprint(BuildingDef def = null)
@@ -289,6 +292,7 @@ public sealed class Building
         Tier = Tier, // 0.15
         Upgrade = Upgrade,
         Troops = Troops?.Clone(), // 0.30
+        Crew = Crew, // 0.31
     };
 }
 

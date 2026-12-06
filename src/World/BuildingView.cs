@@ -82,6 +82,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         UpdateHeroBars(delta); // 0.13: the hero's work bar above the building (BuildingViewHeroBars.cs)
         UpdateTerrainShadows(); // 0.18: contact shadows follow ramps dug next to buildings (BuildingViewGround.cs)
         UpdateDefense(delta); // 0.14: health bars, arrows, gates, archers (BuildingViewDefense.cs)
+        UpdateWallJoints(); // 0.31: wall segments join their neighbours (BuildingViewWalls.cs)
         if (_view == null || (_view.OriginX == _originX && _view.OriginZ == _originZ && !_replaceAll)) return;
         _originX = _view.OriginX;
         _originZ = _view.OriginZ;
@@ -108,12 +109,15 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         FoodModels.Refresh(node, b); // 0.12: crop stage, mill sails
         UpgradeDecor.Refresh(node, b); // 0.15: level marks, upgrade scaffold, sawmill blade (UpgradeDecor.cs)
         _replaceAll = true; // stairs and buildings on platforms depend on other buildings' heights
+        WallsTouched(b); // 0.31 (BuildingViewWalls.cs)
     }
 
     void Remove(Building b)
     {
         if (!_nodes.Remove(b.Id, out var entry)) return;
+        _baseCache.Remove(b.Id); // 0.31
         entry.Node.QueueFree();
+        WallsTouched(entry.Building); // 0.31
         _replaceAll = true;
         _levelState.Remove(b.Id);
         if (_highlighted != null && _highlighted.Id == b.Id) SetHighlight(null, false);
@@ -131,6 +135,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         FoodModels.Refresh(entry.Node, b); // 0.12: crop stage, mill sails
         UpgradeDecor.Refresh(entry.Node, b); // 0.15
         PlaceBuilding(entry.Node, b);
+        WallsTouched(b); // 0.31: a finished site gets its joined model (BuildingViewWalls.cs)
     }
 
     /// <summary>The model of a building type, or a plain box of its footprint and height.</summary>

@@ -75,7 +75,7 @@ public partial class UpgradeSection : PanelContainer
         if (b.Upgrade != null)
         {
             double p = UpgradeRules.Progress(b, def);
-            _bar.Value = p * 100;
+            _bar.Value = p; // 0.31: the work bar runs 0..1
             _detail.Text = $"Wird auf Stufe {level + 1} ausgebaut: {(int)(p * 100)} %\nArbeiter („Bauen“) oder du selbst bauen daran.\n{UpgradeRules.EffectText(b, def)}";
             _upgrade.Visible = false;
             return;

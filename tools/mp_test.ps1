@@ -22,7 +22,7 @@
 .PARAMETER SkipHost  Only scenario 1.
 .PARAMETER Strict    The "needs rules" checks also decide the exit code.
 .PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
-                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, seasons, diplomacy, interest, clan, farsim, military). Only these feature
+                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows). Only these feature
                      steps run (plus connection, sync and log checks), the clients leave early. Agents test their
                      own feature this way; the full run (no -Only) is for the release.
 
@@ -124,7 +124,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
-    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military') }
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -428,6 +428,24 @@ function Test-Toolmaking([string]$name, [string]$label, [string]$observer, [stri
     Add-Result 'toolmaking' "$observerLabel sees $label's worker carry the material, make the pickaxe and use it" ([bool]$carry -and [bool]$craft -and [bool]$done) "$carry | $craft | $done"
 }
 
+# 0.31 walls (Main.MpWalls / MpWatchWalls): the client drags a stone wall over a palisade line (replaced in place; the
+# stone defence is built as sites in the test modes) and the hero builds the drawn line to the end, then he starts a
+# placed stone line by hand and goes on along it by himself. The observer sees the six stone walls finished; one
+# joining later gets them with the snapshot.
+function Test-Walls([string]$name, [string]$label, [string]$observer, [string]$observerLabel, [switch]$JoinedLater) {
+    $w = Get-Line $name '^\[mp\] walls: '
+    $l = Get-Line $name '^\[mp\] walls-line: '
+    Add-Result 'walls' "$label drags a stone wall over a palisade (replaced in place); the hero builds the drawn line to the end" ([bool]("$w" -match 'ok=True')) "$w"
+    Add-Result 'walls' "$label's hero builds a placed stone line he started by hand and goes on along it by himself" ([bool]("$l" -match 'ok=True')) "$l"
+    $ids = @()
+    if ("$w" -match 'ids=([\d,]+)') { $ids += $Matches[1] -split ',' }
+    if ("$l" -match 'ids=([\d,]+)') { $ids += $Matches[1] -split ',' }
+    $ids = @($ids | Where-Object { $_ -and $_ -ne '0' })
+    $seen = @($ids | Where-Object { (Get-Line $observer "^\[mp\] stonewall #$_ building\.stone_wall .*done=True") -or ($JoinedLater -and (Get-Line $observer "^\[mp\] building= #$_ building\.stone_wall ")) })
+    $what = if ($JoinedLater) { "gets ${label}'s finished stone walls with the snapshot" } else { "sees ${label}'s six stone wall sites finished" }
+    Add-Result 'walls' "$observerLabel $what" ($ids.Count -eq 6 -and $seen.Count -eq 6) ("{0}/{1}" -f $seen.Count, $ids.Count)
+}
+
 # Defence (0.14, Main.MpDefense / MpWatchDefense): $name's hero is bitten (the observer sees his health bar drop:
 # PlayerHealthEvent, bar shown), builds a palisade line and a watchtower that the alarm mans and that shoots at a wolf
 # (arrow events), damages one segment and destroys another (debug), and is defeated by a pack: he lies for
@@ -533,6 +551,8 @@ function Test-TownCentre([string]$name, [string]$label, [string[]]$observers, [s
     Add-Result 'towncentre' "$label drinks at the town centre: the server raises the water over several seconds, paid from the water stock" ([bool]("$d" -match 'ok=True')) "$d"
     $wl = Get-Line $name '^\[mp\] towncentre well: '
     Add-Result 'towncentre' "$label builds a well whose worker fills the water stock" ([bool]("$wl" -match 'ok=True')) "$wl"
+    $wd = Get-Line $name '^\[mp\] towncentre welldrink: ' # 0.31
+    Add-Result 'towncentre' "$label drinks at the well (free, through the authority); the town centre then refers to the well" ([bool]("$wd" -match 'ok=True')) "$wd"
     if (-not $observers) { return }
     if ("$t" -match '-> item\.stone=(\d+)') {
         $after = $Matches[1]
@@ -687,6 +707,23 @@ function Test-Upgrades([string]$name, [string]$label, [string]$observer, [string
             Add-Result 'upgrades' "$observerLabel sees ${label}'s sawmill being upgraded and then at level 2" ([bool]$run -and [bool]$final) "$run | $final"
         }
     } else { Add-Result 'upgrades' "$observerLabel sees ${label}'s upgraded sawmill" $false "no sawmill: $u" }
+}
+
+# Building windows (0.31, Main.MpBuildingWindows / MpWatchBuildingWindows): the client places a watchtower, sets its
+# crew limit to 0 and back (SetCrewCommand: the observer sees crew=0, then crew=all) and spawns two soldiers (debug),
+# which every mirror counts apart from the workers (VillageEvent.Soldiers), then clears them again.
+function Test-BuildingWindows([string]$name, [string]$label, [string]$observer, [string]$observerLabel, [switch]$JoinedLater) {
+    $u = Get-Line $name '^\[mp\] buildingwindows: '
+    Add-Result 'buildingwindows' "$label sets a watchtower's crew limit and sees soldiers apart from workers" ([bool]("$u" -match 'ok=True')) "$u"
+    if (-not $observer -or $JoinedLater) { return }
+    if ("$u" -match 'tower #(\d+) ') {
+        $tid = $Matches[1]
+        $zero = Get-FirstLine $observer "^\[mp\] crew~ #$tid building\.watchtower crew=0"
+        $all = Get-Line $observer "^\[mp\] crew~ #$tid building\.watchtower crew=all"
+        Add-Result 'buildingwindows' "$observerLabel sees ${label}'s watchtower crew limit 0 and back to every place" ([bool]$zero -and [bool]$all) "$zero | $all"
+        $sold = Get-FirstLine $observer '^\[mp\] soldiers~ team=1 n=[2-9]'
+        Add-Result 'buildingwindows' "$observerLabel counts ${label}'s soldiers apart from the workers" ([bool]$sold) "$sold"
+    } else { Add-Result 'buildingwindows' "$observerLabel sees ${label}'s watchtower crew" $false "no tower: $u" }
 }
 
 # Power poles and industry (0.16, Main.MpIndustry / MpWatchIndustry): the client places a sawmill, a steam engine and a
@@ -855,7 +892,7 @@ function Test-WorldEvents([string]$name, [string]$label, [string]$observer, [str
 # on her clock with the forecast, lets lightning strike near her hero and restores the time. The authority logs the same
 # season, weather and forecast and the strike; the observer sees winter, snow, the same forecast and the flash live or
 # (joining later) gets the authority's season, season length and forecast with the snapshot; the server saves the season.
-function Test-Seasons([string]$name, [string]$label, [string]$observer, [string]$observerLabel, [string]$authority, [switch]$JoinedLater, $World) {
+function Test-Seasons([string]$name, [string]$label, [string]$observer, [string]$observerLabel, [string]$authority, [switch]$JoinedLater, $World, [string]$rampPeer) {
     $w = Get-Line $name '^\[mp\] seasons: winter'
     Add-Result 'seasons' "$label jumps to winter with snowfall: her clock, season display and forecast show it" ([bool]("$w" -match 'ok=True')) "$w"
     $lt = Get-Line $name '^\[mp\] seasons: lightning'
@@ -867,6 +904,21 @@ function Test-Seasons([string]$name, [string]$label, [string]$observer, [string]
     Add-Result 'seasons' 'the authority has the same season, weather and forecast' ([bool]$aw) "client forecast $fc | $aw"
     $al = Get-Line $authority '^\[seasons\] lightning at \(\S+, \S+\) tree='
     Add-Result 'seasons' 'the authority lets lightning strike a tree' ([bool]$al) "$al"
+    # 0.31: a storm comes gradually (debug "weather-ramp", like an event); a role that saw it live ($observer, $authority or
+    # $rampPeer: a dedicated server logs no ramp, a client joining later misses it) has the same mix after 5 s.
+    $sr = Get-Line $name '^\[mp\] seasons: storm ramp: '
+    Add-Result 'seasons' "$label lets a storm come gradually: clouds first, hardly any storm after 6 s" ([bool]("$sr" -match 'ok=True')) "$sr"
+    $mine = Get-Line $name '^\[mp\] weather-ramp@5 to=Storm '
+    $other = @($observer, $authority, $rampPeer) | Where-Object { $_ } | ForEach-Object { Get-Line $_ '^\[mp\] weather-ramp@5 to=Storm ' } | Where-Object { $_ } | Select-Object -First 1
+    $same = $false
+    if ("$mine" -match 'clouds=(\S+) storm=(\S+)') {
+        $c1 = [double]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture); $s1 = [double]::Parse($Matches[2], [Globalization.CultureInfo]::InvariantCulture)
+        if ("$other" -match 'clouds=(\S+) storm=(\S+)') {
+            $c2 = [double]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture); $s2 = [double]::Parse($Matches[2], [Globalization.CultureInfo]::InvariantCulture)
+            $same = ([Math]::Abs($c1 - $c2) -lt 0.06) -and ([Math]::Abs($s1 - $s2) -lt 0.06)
+        }
+    }
+    Add-Result 'seasons' "the storm ramp runs the same on $label's client and another role (mix after 5 s)" $same "$mine | $other"
     if ($JoinedLater) {
         $o = Get-Line $observer '^\[mp\] season= '
         $ok = $false; $ref = ''
@@ -1187,6 +1239,11 @@ if ($ready) {
     Add-Result 'research' 'Anna pays a research with wood from her inventory; the shown storage capacity rises by the bonus' ([bool]("$res2A" -match 'ok=True')) "$res2A"
     $techC2 = Get-FirstLine 'carl' '^\[mp\] tech= '
     Add-Result 'research' 'Carl (joining later) sees Vorratsgruben and the storage bonus' ([bool]("$techC2" -match 'tech\.storage_pits.* storage=20')) "$techC2"
+    # 0.31: research only in its own building: a school tech sent to the town centre is refused by the server.
+    $resB = Get-Line 'anna' '^\[mp\] research-building: '
+    Add-Result 'research' 'a school tech sent to the town centre is refused (German notice), the town centre window lists no school tech' ([bool]("$resB" -match 'ok=True')) "$resB"
+    $srvResB = Get-Line 'server' '^\[tech\] #\d+ refused research tech\.\w+: .*nur im Geb'
+    Add-Result 'research' 'the server logs the refused research at the wrong building' ([bool]$srvResB) "$srvResB"
     # Town centre (0.13): Anna takes stone out and drinks; Ben (connected meanwhile) or Carl (joining later) sees the stockpile.
     # Live observers only in scenario 2 (Hanna): Ben left before and Carl joins after Anna (the final stockpile is checked above).
     Test-TownCentre 'anna' 'Anna' $null $null
@@ -1234,7 +1291,9 @@ if ($ready) {
     Test-Toolmaking 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-Combat 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-Defense 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
+    Test-Walls 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater # 0.31
     Test-Upgrades 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
+    Test-BuildingWindows 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-Industry 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-Caves 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater -World $world
     Test-Factions 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater -World $world -authority 'server'
@@ -1244,7 +1303,7 @@ if ($ready) {
     Test-Intelligence 'anna' 'Anna' 'server' 'the dedicated server' -World $world
     Test-WorkerLevels 'anna' 'Anna' 'server' 'the dedicated server' # 0.30
     Test-Scripts 'anna' 'Anna' 'server' 'the dedicated server' # 0.18
-    Test-Seasons 'anna' 'Anna' 'carl' 'Carl (joining later)' 'server' -JoinedLater -World $world # 0.19
+    Test-Seasons 'anna' 'Anna' 'carl' 'Carl (joining later)' 'server' -JoinedLater -World $world -rampPeer 'ben' # 0.19 (0.31: Ben sees the storm ramp live)
     Test-Interest 'anna' 'Anna' 'server' # 0.20
     Test-FarSim 'anna' 'Anna' # 0.30 stage 28
     $ufile = if ($world) { Join-Path $world.FullName 'entities/units.json' } else { '' }
@@ -1378,6 +1437,9 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'admin') {
     $ref = Get-Line 'usr' '^\[mp\] admin-refused: '
     $srvRef = Get-Line 'adsrv' "^\[admin\] refused '/kick Alma' from Udo"
     Add-Result 'admin' 'a non-admin is refused with a German message (/kick, /save), checked on the server' ([bool]("$ref" -match 'ok=True') -and [bool]$srvRef) "$ref | $srvRef"
+    $uCmd = Get-Line 'usr' '^\[mp\] admin-commands: user '
+    $aCmd = Get-Line 'adm' '^\[mp\] admin-commands: admin '
+    Add-Result 'admin' '0.31: a player without rights neither sees nor completes /kick (/hilfe, Tab); the admin does; the completion lists differ' ([bool]("$uCmd" -match 'ok=True') -and [bool]("$aCmd" -match 'ok=True')) "$uCmd | $aCmd"
     $isAdmin = Get-Line 'adm' '^\[mp\] admin: Udo there True, I am admin True'
     $aSave = Get-Line 'adm' '^\[mp\] admin-save: '
     $srvSave = Get-Line 'adsrv' "^\[server\] saved world 'AdminTest' \(command\)"
@@ -1433,7 +1495,9 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'diplomacy') {
             $al = Get-Line $n[0] '^\[mp\] diplomacy: alliance '
             Add-Result 'diplomacy' "$who sees the alliance" ([bool]("$al" -match 'ok=True')) "$al"
             $tr = Get-Line $n[0] '^\[mp\] diplomacy: trade '
-            Add-Result 'diplomacy' "$who sees the trade complete (own stock changed)" ([bool]("$tr" -match 'ok=True')) "$tr"
+            Add-Result 'diplomacy' "$who sees the trade complete (hero inventory changed, stockpile untouched)" ([bool]("$tr" -match 'ok=True')) "$tr"
+            $gone = Get-Line $n[0] '^\[mp\] diplomacy: gone goods '
+            Add-Result 'diplomacy' "$who sees a trade fail whose offered goods are gone (0.31)" ([bool]("$gone" -match 'ok=True')) "$gone"
             $w = Get-Line $n[0] '^\[mp\] diplomacy: window '
             Add-Result 'diplomacy' "$who's window shows both factions" ([bool]("$w" -match 'ok=True')) "$w"
         }
@@ -1445,6 +1509,8 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'diplomacy') {
         $srvAlly = Get-Line 'dsrv' '^\[diplomacy\] #\d+ accepted (alliance )?\d+-\d+ stance=alliance'
         $srvRefused = @(Read-Log 'dsrv' | Where-Object { $_ -match '^\[diplomacy\] #\d+ refused hit on .*PvP ist auf diesem Server ausgeschaltet' }).Count
         Add-Result 'diplomacy' 'the server applied alliance and trade and refused both blows' ([bool]$srvTrade -and [bool]$srvAlly -and $srvRefused -ge 2) "$srvAlly | $srvTrade | refused $srvRefused"
+        $srvGone = Get-Line 'dsrv' '^\[diplomacy\] #\d+ refused trade \d+: Handel gescheitert'
+        Add-Result 'diplomacy' 'the server refused the trade whose goods were gone (0.31: carried goods only)' ([bool]$srvGone) "$srvGone"
     }
     [IO.File]::WriteAllText($dStop, 'stop')
     Wait-Exit 'dsrv' 90 | Out-Null
@@ -1638,7 +1704,9 @@ if (-not $SkipHost) {
         Test-Toolmaking 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Combat 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Defense 'dora' 'Dora' 'hanna' 'Hanna (host)'
+        Test-Walls 'dora' 'Dora' 'hanna' 'Hanna (host)' # 0.31
         Test-Upgrades 'dora' 'Dora' 'hanna' 'Hanna (host)'
+        Test-BuildingWindows 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Industry 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Caves 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Factions 'dora' 'Dora' 'hanna' 'Hanna (host)' -authority 'hanna'
@@ -1664,6 +1732,8 @@ if (-not $SkipHost) {
         Add-Result 'research' 'Dora (client of the host) pays a research with wood from her inventory; the shown capacity rises' ([bool]("$res2D" -match 'ok=True')) "$res2D"
         $techH2 = Get-Line 'hanna' '^\[mp\] tech~ .*tech\.storage_pits.* storage=20'
         Add-Result 'research' "Hanna (host) sees Dora's Vorratsgruben and the storage bonus" ([bool]$techH2) "$techH2"
+        $resBD = Get-Line 'dora' '^\[mp\] research-building: '
+        Add-Result 'research' 'Dora (client of the host): a school tech sent to the town centre is refused (0.31)' ([bool]("$resBD" -match 'ok=True')) "$resBD"
         # Town centre (0.13): Dora (client) takes stone out and drinks; Hanna (host) sees the stockpile change.
         Test-TownCentre 'dora' 'Dora' @('hanna') 'Hanna (host)'
         Test-FoodStock 'dora' 'Dora' @('hanna') 'Hanna (host)'

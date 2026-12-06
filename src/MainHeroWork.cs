@@ -32,6 +32,7 @@ public partial class Main
     {
         if (!HeroWorkRules.CanWork(def) || building.Construction != null) return false;
         if (_world?.Player == null || _session?.Actions == null) return true;
+        if (WellDrinkUsed(building, def)) return true; // 0.31: a thirsty hero drinks at the well (MainWell.cs)
         OpenWorkBuilding(building.Id);
         return true;
     }
@@ -69,6 +70,11 @@ public partial class Main
         _workplaceHooked = true;
         var w = _hud.Storage.Workplace;
         w.HeroWorkId = () => _world?.Player?.HeroWorkId ?? 0;
+        _hud.Storage.Tower.RepairPressed += id => // 0.31: "Selbst reparieren" in the watchtower window
+        {
+            var t = _session?.Buildings?.Get(id);
+            if (t != null && _state == State.Playing && DefenseRules.NeedsRepair(t)) StartHeroBuild(t);
+        };
         w.WorkToggled += (id, start) =>
         {
             var p = _world?.Player;

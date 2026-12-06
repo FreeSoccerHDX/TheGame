@@ -19,12 +19,16 @@ public sealed class DefenseDef
     public float Damage { get; set; } = 10f;
     /// <summary>Tower: seconds between two arrows of one archer.</summary>
     public float Seconds { get; set; } = 1.5f;
+    /// <summary>0.31: material tier (0 = wood/palisade, 1 = stone). A wall of a higher tier is placed over lower walls and replaces them.</summary>
+    public int Tier { get; set; }
 }
 
 /// <summary>Rules and numbers of walls, gates, towers and building hit points.</summary>
 public static class DefenseRules
 {
     public const string Palisade = "building.palisade", Gate = "building.gate", Watchtower = "building.watchtower";
+    /// <summary>0.31 stone defence (age "Handwerk"): stone wall, stone gate, stone tower.</summary>
+    public const string StoneWall = "building.stone_wall", StoneGate = "building.stone_gate", StoneTower = "building.stone_tower";
     public const string KindWall = "wall", KindGate = "gate", KindTower = "tower";
 
     /// <summary>Most segments of one dragged wall line.</summary>
@@ -69,8 +73,24 @@ public static class DefenseRules
     /// </summary>
     public static float MaxSlope(BuildingDef def) => IsWall(def) ? 1.6f : BuildRules.MaxSlope;
 
-    /// <summary>A gate is placed over wall segments and replaces them.</summary>
-    public static bool Replaces(BuildingDef placed, BuildingDef existing) => IsGate(placed) && IsWall(existing);
+    /// <summary>Material tier of a defence building (0 = wood, 1 = stone; other buildings 0).</summary>
+    public static int TierOf(BuildingDef def) => def?.Defense?.Tier ?? 0;
+
+    /// <summary>
+    /// A defence building placed over others replaces them (their cost goes back to the stockpile): a gate or a
+    /// tower goes over wall segments of its tier or lower; 0.31: a wall goes over walls of a lower tier (stone over
+    /// palisade = the upgrade in place), a gate over gates of a lower tier, a tower over towers of a lower tier.
+    /// </summary>
+    public static bool Replaces(BuildingDef placed, BuildingDef existing)
+    {
+        if (placed?.Defense == null || existing?.Defense == null) return false;
+        int tp = TierOf(placed), te = TierOf(existing);
+        if ((IsGate(placed) || IsTower(placed)) && IsWall(existing)) return te <= tp;
+        if (IsWall(placed) && IsWall(existing)) return te < tp;
+        if (IsGate(placed) && IsGate(existing)) return te < tp;
+        if (IsTower(placed) && IsTower(existing)) return te < tp;
+        return false;
+    }
 
     /// <summary>Full health of a building type ("health" in the data, else from its footprint).</summary>
     public static float MaxHealth(BuildingDef def)
@@ -80,7 +100,11 @@ public static class DefenseRules
         return BaseHealth + HealthPerCell * Math.Max(1, def.SizeX) * Math.Max(1, def.SizeZ);
     }
 
-    public static float MaxHealth(Building b) => MaxHealth(BuildingDatabase.Get(b?.Def));
+    public static float MaxHealth(Building b)
+    {
+        var def = BuildingDatabase.Get(b?.Def);
+        return MaxHealth(def) * TowerRules.HealthFactor(b, def); // 0.31: upgraded watchtowers hold more
+    }
 
     /// <summary>Health left (0..MaxHealth); Building.Damage is the health lost.</summary>
     public static float Health(Building b) => b == null ? 0f : Math.Max(0f, MaxHealth(b) - Math.Max(0f, b.Damage));
@@ -183,6 +207,105 @@ public static class DefenseRules
 
     /// <summary>Seconds between two arrows of a tower with <paramref name="archers"/> in it (a second archer shoots too).</summary>
     public static double ShotSeconds(DefenseDef d, int archers) => Math.Max(0.3, (d?.Seconds ?? 1.5f) / Math.Max(1, archers));
+}
+
+/// <summary>
+/// 0.31 wall joints: which neighbours a wall segment reaches out to. A segment draws an arm towards every
+/// neighbouring cell that holds a wall, gate or tower (any tier, sites too); towards a diagonal neighbour only
+/// when neither of the two cells between holds one (a staircase of a drawn diagonal line, no triangles at
+/// corners). A lone segment or a line end gets the straight piece along its rotation. Directions are world
+/// directions (+X east, +Z south), bit i = <see cref="Dirs"/>[i]. Godot-free (views and core tests).
+/// </summary>
+public static class WallJoin
+{
+    public const int E = 1, SE = 2, S = 4, SW = 8, W = 16, NW = 32, N = 64, NE = 128;
+    public static readonly (int Dx, int Dz)[] Dirs = { (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1) };
+
+    /// <summary>True for directions 1, 3, 5, 7 (diagonal arms, √2 long).</summary>
+    public static bool Diagonal(int dir) => (dir & 1) == 1;
+
+    /// <summary>Arms of the segment at (x, z): <paramref name="connects"/> says whether a cell holds a joining defence building.</summary>
+    public static int Mask(int x, int z, int rotation, Func<int, int, bool> connects)
+    {
+        int mask = 0;
+        if (connects != null)
+        {
+            for (int d = 0; d < 8; d += 2)
+                if (connects(x + Dirs[d].Dx, z + Dirs[d].Dz)) mask |= 1 << d;
+            for (int d = 1; d < 8; d += 2)
+            {
+                var (dx, dz) = Dirs[d];
+                if (connects(x + dx, z + dz) && !connects(x + dx, z) && !connects(x, z + dz)) mask |= 1 << d;
+            }
+        }
+        if (mask == 0) return rotation % 2 == 1 ? N | S : E | W;
+        // A line end: straight through (the open end looks like the old segment).
+        for (int d = 0; d < 8; d++)
+            if (mask == 1 << d) return mask | 1 << ((d + 4) % 8);
+        return mask;
+    }
+
+    /// <summary>The straight pieces (the plain segment model): east–west or north–south only.</summary>
+    public static bool Straight(int mask) => mask == (E | W) || mask == (N | S);
+
+    /// <summary>Number of arms.</summary>
+    public static int Arms(int mask)
+    {
+        int n = 0;
+        for (int d = 0; d < 8; d++) if ((mask & 1 << d) != 0) n++;
+        return n;
+    }
+
+    /// <summary>Cells of a footprint that hold defence buildings (wall, gate, tower) of the store, level 0 (helper for views and tests).</summary>
+    public static HashSet<(int X, int Z)> Cells(IEnumerable<Building> buildings)
+    {
+        var set = new HashSet<(int, int)>();
+        foreach (var b in buildings ?? Array.Empty<Building>())
+        {
+            if (b == null || b.Level != 0) continue;
+            var def = BuildingDatabase.Get(b.Def);
+            if (def?.Defense == null) continue;
+            foreach (var c in b.GetFootprint(def).Cells()) set.Add(c);
+        }
+        return set;
+    }
+
+    /// <summary>
+    /// Own wall sites that continue a line from <paramref name="from"/>: the unfinished wall, gate and tower sites of
+    /// the team reachable from it over neighbouring defence buildings (finished ones bridge), at most
+    /// <paramref name="steps"/> cells away, nearest along the chain first (the hero builds them one after another).
+    /// </summary>
+    public static List<Building> LineSites(Building from, IEnumerable<Building> buildings, int team, int steps = DefenseRules.MaxWallSegments * 2)
+    {
+        var result = new List<Building>();
+        if (from == null) return result;
+        var byCell = new Dictionary<(int, int), Building>();
+        foreach (var b in buildings ?? Array.Empty<Building>())
+        {
+            if (b == null || b.Level != 0) continue;
+            var def = BuildingDatabase.Get(b.Def);
+            if (def?.Defense == null) continue;
+            foreach (var c in b.GetFootprint(def).Cells()) byCell[c] = b;
+        }
+        var seen = new HashSet<long> { from.Id };
+        var queue = new Queue<((int, int) Cell, int Depth)>();
+        foreach (var c in from.GetFootprint().Cells()) queue.Enqueue((c, 0));
+        var visited = new HashSet<(int, int)>(from.GetFootprint().Cells());
+        while (queue.Count > 0)
+        {
+            var ((cx, cz), depth) = queue.Dequeue();
+            if (depth >= steps) continue;
+            foreach (var (dx, dz) in Dirs)
+            {
+                var n = (cx + dx, cz + dz);
+                if (!visited.Add(n) || !byCell.TryGetValue(n, out var nb)) continue;
+                queue.Enqueue((n, depth + 1));
+                if (!seen.Add(nb.Id)) continue;
+                if (nb.Construction != null && VillageRules.TeamOf(nb) == team) result.Add(nb);
+            }
+        }
+        return result;
+    }
 }
 
 /// <summary>

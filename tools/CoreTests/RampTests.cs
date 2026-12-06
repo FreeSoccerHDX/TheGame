@@ -215,7 +215,8 @@ public static class RampTests
         var site = a.Buildings.All.SingleOrDefault();
         Assert.True(plan != null && !plan.Done && site != null && site.Def == RampRules.SiteDef && site.Construction == 0f && plan.Site == site.Id && plan.Z0 == -20,
             "a planned ramp and its construction site");
-        Assert.True(site.GetFootprint().Z1 <= -20 - 1, $"site stands before the bottom end ({site.X}, {site.Z})");
+        var sf = site.GetFootprint(); // 0.31: the site stands on the ramp's own footprint, at its foot
+        Assert.True(RampRules.DistanceToAxis(plan, sf.CenterX, sf.CenterZ) < 0.6 && sf.Z0 >= -20 - 0.01 && sf.Z1 <= -20 + 3, $"site stands on the corridor at the bottom end ({site.X}, {site.Z})");
         Assert.Equal(40, a.VillageCount(Team, "item.wood"), "10 wood paid from the stockpile");
         Assert.True(sink.Events.OfType<TerrainEditEvent>().Any(t => !t.Removed && t.ByNetId == Me && !t.Edit.Done), "plan broadcast");
         Assert.Near(1f, ground(0, -6), 1e-4, "ground unchanged while planned");

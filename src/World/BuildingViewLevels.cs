@@ -50,6 +50,7 @@ public partial class BuildingView
         var def = BuildingDatabase.Get(b.Def);
         var f = b.GetFootprint(def);
         float y = BaseHeight(b, def, out float sy);
+        _baseCache[b.Id] = (b, y); // 0.31: picking reuses the placed height
         node.Position = new Vector3((float)(f.CenterX - _view.OriginX), y, (float)(f.CenterZ - _view.OriginZ));
         // Quarter turns clockwise seen from above = negative yaw.
         node.Rotation = new Vector3(0f, -b.Rotation * Mathf.Pi * 0.5f, 0f);
@@ -60,9 +61,21 @@ public partial class BuildingView
     /// <summary>Lower end of the pick and highlight box (platforms: just below the deck).</summary>
     float PickBase(Building b, BuildingDef def)
     {
-        float y = BaseHeight(b, def, out _);
+        // 0.31: the height the building was placed at (PlaceBuilding). Computing it samples the ground
+        // over the whole footprint; for every building on every hover update (15 per second) that cost
+        // up to 11 ms per update with 80 buildings (profiler: Held › Zeiger-Ziel › Gebäude unter Zeiger).
+        float y;
+        if (_baseCache.TryGetValue(b.Id, out var c) && ReferenceEquals(c.B, b)) y = c.Y;
+        else
+        {
+            y = BaseHeight(b, def, out _);
+            _baseCache[b.Id] = (b, y);
+        }
         return LevelRules.IsPlatform(def) ? y - 0.25f : y;
     }
+
+    /// <summary>0.31: base height per building as last placed (the mirror replaces the object on every change, so a new object misses).</summary>
+    readonly Dictionary<long, (Building B, float Y)> _baseCache = new();
 
     void UpdateLevelVisibility(double delta)
     {

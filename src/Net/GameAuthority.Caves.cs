@@ -106,6 +106,10 @@ public sealed partial class GameAuthority
             case UnitOrderCommand o when Caves != null && (InCaveSpace(o.X, o.Z) || (o.Target != 0 && Units.Get(o.Target) is { } t && InCaveSpace(t.X, t.Z))):
                 Sink?.Send(netId, new NoticeEvent(CaveRules.TextNoWorkers, true)); // workers never enter caves
                 return true;
+            case PlaceBuildingCommand b when Caves != null && BuildingDatabase.Get(b.Def) is { } def && b.Level == 0
+                                             && Footprint.Of(def, b.X, b.Z, b.Rotation) is var f && Caves.BlocksMouth(f.X0, f.Z0, f.X1, f.Z1):
+                Sink?.Send(netId, new NoticeEvent(CaveRules.TextMouthBlocked, true)); // 0.31: the way into a cave stays free
+                return true;
             default:
                 return false;
         }

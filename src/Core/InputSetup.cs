@@ -68,6 +68,8 @@ public static class InputSetup
         new("troop_patrol", "Truppen: Patrouille (dann Rechtsklick)", GroupTroops, new[] { "key:T" }),
         new("troop_hold", "Truppen: Stellung halten", GroupTroops, new[] { "key:G" }),
         new("troop_stance", "Truppen: Haltung wechseln", GroupTroops, new[] { "key:V" }),
+        // 0.31: caves in first person (CaveFirstPerson.cs); the option "Höhlen in Ich-Perspektive" sets the default.
+        new("cave_view", "Höhle: Ich-Perspektive umschalten", GroupCamera, new[] { "key:X" }),
     };
 
     /// <summary>Bindings per action shown in the options (primary and one alternative).</summary>

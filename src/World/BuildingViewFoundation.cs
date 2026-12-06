@@ -133,6 +133,7 @@ public partial class BuildingView
         }
         if (depth <= 0f) return;
         var fnode = CreateFoundation(def, depth);
+        if (node != _ghost) StaticBatch.Bake(fnode); // 0.31: posts, boards and courses as one mesh per look
         fnode.Name = FoundationName;
         fnode.SetMeta("depth", depth);
         node.AddChild(fnode);

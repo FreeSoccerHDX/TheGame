@@ -169,8 +169,25 @@ public static class VillageRules
     /// <summary>True if a stockpile key can be taken out into an inventory (real items; not the abstract Nahrung).</summary>
     public static bool CanWithdraw(string key) => !string.IsNullOrEmpty(key) && key != Food && ItemDatabase.Get(key) != null;
 
-    /// <summary>True for buildings where the hero can drink for free (finished town centres: the buildings that train).</summary>
-    public static bool CanDrinkAt(BuildingDef def) => Trains(def);
+    /// <summary>True for buildings where the hero can drink (finished town centres: the buildings that train; 0.31: wells).</summary>
+    public static bool CanDrinkAt(BuildingDef def) => Trains(def) || IsWell(def);
+
+    // ---- 0.31: drinking at the well (GameAuthority.TownCentre.cs)
+
+    /// <summary>0.31: a well (the hero drinks there directly, for free; workers draw water there for the stock).</summary>
+    public static bool IsWell(BuildingDef def) => def?.Id == Well;
+    public const string TextDrinkAtWell = "Du trinkst am Brunnen …";
+    /// <summary>0.31: the town centre refers to the well once the village has one.</summary>
+    public const string TextUseWell = "Getrunken wird am Brunnen: Linksklick auf den Brunnen";
+    /// <summary>0.31: the hero does not work at the well (only workers do).</summary>
+    public const string TextWellNoWork = "Am Brunnen schöpfen nur Arbeiter – Linksklick auf den Brunnen zum Trinken";
+
+    /// <summary>
+    /// 0.31: may the hero drink at the town centre? Only while his team has no finished well (the start, older worlds
+    /// without a well); afterwards he drinks at the well.
+    /// </summary>
+    public static bool TownCentreDrinkAllowed(IEnumerable<Building> buildings, int team) =>
+        !(buildings ?? Enumerable.Empty<Building>()).Any(b => b.Def == Well && b.Construction == null && TeamOf(b) == team);
 
     // ---- 0.15: food as real items (VillageStore.Count/Take/Add with the key Food)
 
@@ -252,6 +269,9 @@ public sealed class VillageTeamData
     public int Workers { get; set; }
     /// <summary>Population limit (reported by the authority).</summary>
     public int Capacity { get; set; }
+    /// <summary>0.31: soldiers among <see cref="Workers"/> (they take a population place too; reported by the authority).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int Soldiers { get; set; }
     /// <summary>0.12 job board: priority per job category key (JobRules.Keys; 0.13: 0..5, see JobScale); null = all off.</summary>
     public Dictionary<string, int> Jobs { get; set; }
     /// <summary>0.13: scale of <see cref="Jobs"/> (JobRules.PriorityScale); 0 = a 0.12 save (0..3), migrated by VillageStore.ReplaceAll.</summary>
@@ -267,6 +287,7 @@ public sealed class VillageTeamData
         Items = new Dictionary<string, int>(Items ?? new Dictionary<string, int>()),
         Workers = Workers,
         Capacity = Capacity,
+        Soldiers = Soldiers, // 0.31
         Jobs = Jobs == null ? null : new Dictionary<string, int>(Jobs),
         JobScale = JobScale,
         StartWater = StartWater,
@@ -332,6 +353,19 @@ public sealed class VillageStore
     public IReadOnlyDictionary<string, int> Of(int team) => _teams.TryGetValue(team, out var t) ? t.Items : Empty;
 
     public (int Workers, int Capacity) Population(int team) => _teams.TryGetValue(team, out var t) ? (t.Workers, t.Capacity) : (0, 0);
+
+    /// <summary>0.31: soldiers among the population of a team (the top bar shows workers and soldiers apart).</summary>
+    public int Soldiers(int team) => _teams.TryGetValue(team, out var t) ? Math.Clamp(t.Soldiers, 0, t.Workers) : 0;
+
+    /// <summary>0.31: sets the soldiers of a team (authority, mirror); true when it changed.</summary>
+    public bool SetSoldiers(int team, int soldiers, bool raise = true)
+    {
+        var t = Team(team);
+        if (t.Soldiers == soldiers) return false;
+        t.Soldiers = soldiers;
+        if (raise) Changed?.Invoke(team);
+        return true;
+    }
 
     /// <summary>Adds to an entry; 0.15: VillageRules.Food (Nahrung points) arrives as bread and apples, the rest as change.</summary>
     public void Add(int team, string key, int count)

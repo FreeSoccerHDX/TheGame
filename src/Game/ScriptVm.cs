@@ -228,6 +228,13 @@ public sealed class ScriptVm
         return r.Length > 0 ? r[0] : null;
     }
 
+    /// <summary>0.31: calls a stored function value (command handlers) with the budget of one hook call; returns its results.</summary>
+    public object[] CallFunction(object fn, params object[] args)
+    {
+        if (fn is not ScriptFunction f) throw new ScriptError($"Aufruf eines {TypeName(fn)}-Werts");
+        return Run(f, args ?? None, Limits.Instructions);
+    }
+
     object[] Run(ScriptFunction f, object[] args, long budget)
     {
         Steps = 0;

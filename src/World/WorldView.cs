@@ -187,18 +187,52 @@ public partial class WorldView : Node3D
     /// </summary>
     public bool PickGround(Vector2 screen, out double worldX, out double worldZ)
     {
+        using var prof = Game.Profiler.Scope("pick.ground"); // 0.31 profiler (inside the hero's hover and clicks)
         worldX = worldZ = 0;
         var cam = Rig.Camera;
         Vector3 o = cam.ProjectRayOrigin(screen), d = cam.ProjectRayNormal(screen);
         if (d.Y > -0.005f) return false;
+        // 0.31: one hover update asks for the same ray up to three times (node, pile, water): reuse the result
+        // of the same ray in the same frame (the ray march costs up to 0.7 ms at far zoom).
+        ulong frame = Engine.GetProcessFrames();
+        if (_pickFrame == frame && _pickOrigin == o && _pickDir == d && _pickOriginX == OriginX && _pickOriginZ == OriginZ)
+        {
+            (worldX, worldZ) = (_pickX, _pickZ);
+            return _pickHit;
+        }
+        _pickFrame = frame;
+        _pickOrigin = o;
+        _pickDir = d;
+        _pickOriginX = OriginX;
+        _pickOriginZ = OriginZ;
+        _pickHit = MarchGround(o, d, out worldX, out worldZ);
+        (_pickX, _pickZ) = (worldX, worldZ);
+        return _pickHit;
+    }
+
+    ulong _pickFrame = ulong.MaxValue;
+    Vector3 _pickOrigin, _pickDir;
+    double _pickOriginX, _pickOriginZ, _pickX, _pickZ;
+    bool _pickHit;
+
+    bool MarchGround(Vector3 o, Vector3 d, out double worldX, out double worldZ, bool fine = false)
+    {
+        worldX = worldZ = 0;
 
         float t = 0f;
         const float top = 400f; // above any terrain
         if (o.Y > top) t = (top - o.Y) / d.Y;
         float prev = t;
+        // 0.31: far above the ground the ray takes long steps: within s metres the terrain rises at most
+        // SlopeBound * s on its slopes plus one cliff band or cave wall (StepMargin), so a step that keeps
+        // the ray above that cannot pass through a hill. Close to the ground the old fine steps remain.
+        const float SlopeBound = 2f, StepMargin = 25f;
+        float horizontal = Mathf.Sqrt(d.X * d.X + d.Z * d.Z);
         for (int i = 0; i < 4000 && t < 5000f; i++)
         {
-            if (Below(o + d * t))
+            var p = o + d * t;
+            float ground = Mathf.Max(Generator.Height((double)p.X + OriginX, (double)p.Z + OriginZ), 0f);
+            if (p.Y <= ground)
             {
                 float lo = prev, hi = t;
                 for (int k = 0; k < 12; k++)
@@ -213,9 +247,21 @@ public partial class WorldView : Node3D
                 return Generator.InBounds(worldX, worldZ);
             }
             prev = t;
-            t += 0.75f + t * 0.004f;
+            float step = 0.75f + t * 0.004f;
+            float gap = p.Y - ground;
+            if (gap > StepMargin && !fine) step = Mathf.Max(step, (gap - StepMargin) / (-d.Y + SlopeBound * horizontal));
+            t += step;
         }
         return false;
+    }
+
+    /// <summary>0.31 test hook: the ground point of a screen ray with the long steps (as <see cref="PickGround"/>) or only fine steps.</summary>
+    public bool PickGroundTest(Vector2 screen, bool fine, out double worldX, out double worldZ)
+    {
+        var cam = Rig.Camera;
+        Vector3 o = cam.ProjectRayOrigin(screen), d = cam.ProjectRayNormal(screen);
+        worldX = worldZ = 0;
+        return d.Y <= -0.005f && MarchGround(o, d, out worldX, out worldZ, fine);
     }
 
     bool Below(Vector3 p) => p.Y <= Mathf.Max(Generator.Height((double)p.X + OriginX, (double)p.Z + OriginZ), 0f);

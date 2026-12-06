@@ -18,6 +18,8 @@ namespace ModularSandbox.Net;
 //   between the teams AND PvpEnabled (server setting, default off); otherwise it is refused with a notice.
 // - TradeCommand: offer (to a player of another team, not at war), accept (the receiver; validated and applied in one
 //   step: either all goods move or none), decline, cancel. Open offers are part of TeamsData but not saved.
+//   0.31: goods come only from what the trading heroes have with them (inventory + loads of their team's workers
+//   within 10 m, TradeGoods) and go into the hero inventories; checked on offer and again on accept.
 // - 0.30 clans (co-control): every permission goes through TeamRules.CanControl (src/Game/Diplomacy.cs) — team
 //   membership only, never the founder or the building's Owner. Members are equal; the optional clan setting
 //   "Mitglieder dürfen alles" (off) reserves ClanRight.Manage for the leader. Invite (also from the player list), accept
@@ -560,10 +562,12 @@ public sealed partial class GameAuthority
                 if (Teams.Data.Trades.Count(t => t.FromNet == netId) >= DiplomacyRules.MaxOpenTrades) { DiplomacyRefuse(netId, DiplomacyRules.TextTooMany, "trade offer"); return; }
                 var offer = new TradeOffer { Id = _nextTrade++, FromNet = netId, ToNet = c.To, FromTeam = from, ToTeam = to, Give = give, Want = want };
                 // The receiver's goods are checked when it accepts; the sender must hold what it gives now.
+                // 0.31: "hold" = the hero's inventory plus the loads of the team's workers near the hero (TradeGoods), not the stockpile.
                 var check = offer.Clone();
                 check.Want.Clear();
-                string problem = DiplomacyRules.TradeProblem(check, StanceOf(from, to), TradeCount, (_, _) => int.MaxValue);
+                string problem = DiplomacyRules.TradeProblem(check, StanceOf(from, to), (_, _) => int.MaxValue, (_, _) => int.MaxValue);
                 if (problem == DiplomacyRules.TextTradeEmpty && want.Count > 0) problem = null; // only asking is fine
+                if (problem == null) TradePlan(netId, give, out problem);
                 if (problem != null) { DiplomacyRefuse(netId, problem, "trade offer"); return; }
                 Teams.Data.Trades.Add(offer);
                 Sink?.Send(c.To, new NoticeEvent($"Handelsangebot von „{Teams.NameOf(from)}“: {DiplomacyRules.LinesText(give)} gegen {DiplomacyRules.LinesText(want)}", false));
@@ -575,19 +579,41 @@ public sealed partial class GameAuthority
                 var o = Teams.Data.Trades.FirstOrDefault(t => t.Id == c.Id);
                 // 0.30: any member of the receiving clan accepts (team membership, not the addressed player).
                 if (o == null || !TeamRules.CanControl(TeamOf(netId), o.ToTeam)) { DiplomacyRefuse(netId, DiplomacyRules.TextTradeGone, "trade accept"); return; }
-                if (TeamOf(o.FromNet) != o.FromTeam || Village == null)
+                if (TeamOf(o.FromNet) != o.FromTeam || !_players.ContainsKey(o.FromNet))
                 {
                     Teams.Data.Trades.Remove(o);
                     DiplomacyRefuse(netId, DiplomacyRules.TextTradeGone, "trade accept");
                     PublishTeams(null);
                     return;
                 }
-                string problem = DiplomacyRules.TradeProblem(o, StanceOf(o.FromTeam, o.ToTeam), TradeCount, (team, item) => FreeOf(team, item, fresh: true));
+                string problem = DiplomacyRules.TradeProblem(o, StanceOf(o.FromTeam, o.ToTeam), (_, _) => int.MaxValue, (_, _) => int.MaxValue);
                 if (problem != null) { DiplomacyRefuse(netId, problem, $"trade {o.Id}"); return; }
-                var keys = DiplomacyRules.ApplyTrade(Village, o); // all or nothing: checked above, the authority runs on one thread
+                // 0.31: both sides pay from what their hero has with him (inventory + nearby workers' loads), checked
+                // together before anything moves (all or nothing; the authority runs on one thread).
+                var senderPlan = TradePlan(o.FromNet, o.Give, out string senderProblem);
+                if (senderPlan == null)
+                {
+                    Teams.Data.Trades.Remove(o); // the offered goods are gone: the offer fails for good
+                    string text = $"{TradeGoods.TextGoneFailed} ({senderProblem.Replace(TradeGoods.TextMissing + ": ", "")} fehlt bei {Teams.NameOf(o.FromTeam)})";
+                    Sink?.Send(o.FromNet, new NoticeEvent(text, true));
+                    DiplomacyRefuse(netId, text, $"trade {o.Id}");
+                    PublishTeams(null);
+                    return;
+                }
+                var takerPlan = TradePlan(netId, o.Want, out problem);
+                _players.TryGetValue(o.FromNet, out var giver);
+                _players.TryGetValue(netId, out var taker);
+                problem ??= TradeGoods.RoomProblem(taker?.Inventory, takerPlan, o.Give);
+                if (problem == null && TradeGoods.RoomProblem(giver?.Inventory, senderPlan, o.Want) is { } room) problem = room + " (beim Anbieter)";
+                if (problem != null) { DiplomacyRefuse(netId, problem, $"trade {o.Id}"); return; }
+                var moved = TradeGoods.Apply(giver.Inventory, senderPlan);
+                moved.AddRange(TradeGoods.Apply(taker.Inventory, takerPlan));
+                foreach (var g in o.Give) taker.Inventory.Add(g.Item, g.Count);
+                foreach (var w in o.Want) giver.Inventory.Add(w.Item, w.Count);
+                foreach (var u in moved) _unitsDirty.Add(u.Id);
                 Teams.Data.Trades.Remove(o);
-                SyncVillage(o.FromTeam, keys);
-                SyncVillage(o.ToTeam, keys);
+                SyncInventory(o.FromNet, giver);
+                SyncInventory(netId, taker);
                 Sink?.Send(o.FromNet, new NoticeEvent($"{DiplomacyRules.TextTradeDone}: {DiplomacyRules.LinesText(o.Give)} gegen {DiplomacyRules.LinesText(o.Want)}", false));
                 Sink?.Send(netId, new NoticeEvent($"{DiplomacyRules.TextTradeDone}: {DiplomacyRules.LinesText(o.Want)} gegen {DiplomacyRules.LinesText(o.Give)}", false));
                 PublishTeams($"#{netId} accepted trade {o.Id}: team {o.FromTeam} gave {LinesKey(o.Give)}, team {o.ToTeam} gave {LinesKey(o.Want)}");
@@ -608,9 +634,22 @@ public sealed partial class GameAuthority
         }
     }
 
-    int TradeCount(int team, string item) => Village?.Count(team, item) ?? 0;
+    /// <summary>
+    /// 0.31: how a player pays trade lines from what the hero has with him (inventory, then the loads of the team's
+    /// workers within TradeGoods.EscortRadius); null and the German reason when anything is short or the player is gone.
+    /// </summary>
+    List<TradeGoods.Take> TradePlan(int netId, IEnumerable<ItemStack> lines, out string problem)
+    {
+        if (!_players.TryGetValue(netId, out var p))
+        {
+            problem = DiplomacyRules.TextTradeGone;
+            return null;
+        }
+        var escorts = TradeGoods.Escorts(Units?.All, TeamOf(netId), p.X, p.Z);
+        return TradeGoods.Plan(lines, p.Inventory, escorts, out problem);
+    }
 
-    static bool Tradeable(string item) => item == VillageRules.Water || (ItemDatabase.Get(item) != null && VillageRules.CanDeposit(item));
+    static bool Tradeable(string item) => TradeGoods.Tradeable(item); // 0.31: only real items a hero or worker can carry
 
     static string LinesKey(IEnumerable<ItemStack> lines) => string.Join(",", lines.Select(l => $"{l.Item}={l.Count}"));
 

@@ -78,7 +78,11 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>Removes the scripts of a mod; returns how many.</summary>
-    public int UnloadScripts(string modId) => Scripts?.Unload(modId) ?? 0;
+    public int UnloadScripts(string modId)
+    {
+        _commands?.UnregisterOwner(modId); // 0.31: the mod's chat commands go with its scripts
+        return Scripts?.Unload(modId) ?? 0;
+    }
 
     /// <summary>Ends the script system of this authority (unsubscribes from the game-wide bus).</summary>
     public void DisposeScripts()
@@ -229,6 +233,7 @@ public sealed partial class GameAuthority
         string who = unit.Label;
 
         void Def(string name, Func<ScriptVm, object[], object[]> body) => g.Set(name, ScriptVm.Fn("game." + name, body));
+        InstallChatApi(unit, g); // 0.31 game.register_command, game.chat (GameAuthority.ScriptChat.cs)
 
         // read
         Def("stock", (v, a) => ScriptVm.One((double)VillageCount(team, ScriptKey(ScriptVm.StrArg(a, 0, "game.stock")))));

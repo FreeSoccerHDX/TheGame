@@ -58,8 +58,14 @@ public sealed partial class GameAuthority
         return n;
     }
 
-    /// <summary>True while the player drinks at a town centre (tests).</summary>
+    /// <summary>True while the player drinks at a town centre (or, 0.31, at a well) (tests).</summary>
     public bool IsDrinkingAtTownCentre(int netId) => _townDrinkers.ContainsKey(netId);
+
+    /// <summary>0.31: the building the player drinks at (town centre or well), 0 = none (tests).</summary>
+    public long DrinkingAt(int netId) => _townDrinkers.TryGetValue(netId, out long id) ? id : 0;
+
+    /// <summary>0.31: the own team's well or town centre (a clan member's too, with the right to use buildings).</summary>
+    bool CanUseWaterOf(int netId, Building b) => VillageRules.TeamOf(b) == TeamOf(netId) || CanControl(netId, VillageRules.TeamOf(b));
 
     /// <summary>VillageWithdrawCommand / TownDrinkCommand; false = not one of them.</summary>
     bool HandleTownCentre(int netId, Player p, GameCommand command)
@@ -128,14 +134,28 @@ public sealed partial class GameAuthority
         }
         var b = VillageBuildingInReach(netId, p, buildingId, out var def);
         if (b == null) return;
-        if (!VillageRules.CanDrinkAt(def) || VillageRules.TeamOf(b) != TeamOf(netId))
+        if (!VillageRules.CanDrinkAt(def) || !CanUseWaterOf(netId, b))
         {
             Sink?.Send(netId, new NoticeEvent(VillageRules.TextNotVillage, true));
+            return;
+        }
+        bool well = VillageRules.IsWell(def); // 0.31: the hero drinks at the well directly (free)
+        if (well && b.Construction != null) return;
+        if (!well && !VillageRules.TownCentreDrinkAllowed(Buildings?.All, TeamOf(netId)))
+        {
+            Sink?.Send(netId, new NoticeEvent(VillageRules.TextUseWell, true));
             return;
         }
         if (!VitalsRules.HasRoom(p.Vitals.Water))
         {
             Sink?.Send(netId, new NoticeEvent(VitalsRules.TextNotThirsty, true));
+            return;
+        }
+        if (well)
+        {
+            _townDrinkers[netId] = b.Id;
+            _drinkCredit[netId] = 0;
+            Sink?.Send(netId, new TownDrinkEvent(b.Id, true, p.Vitals.Water, VillageRules.DrinkPerSecond));
             return;
         }
         if (Village.Count(TeamOf(netId), VillageRules.Water) <= 0)
@@ -183,6 +203,16 @@ public sealed partial class GameAuthority
                 || StationRules.Distance(b, p.X, p.Z) > StationRange + Math.Max(def?.SizeX ?? 1, def?.SizeZ ?? 1) * 0.5 + ReachSlack)
             {
                 StopTownDrink(netId, VillageRules.TextDrinkStopped, true);
+                continue;
+            }
+            if (VillageRules.IsWell(def)) // 0.31: at the well the hero draws his own water (free, not from the stock)
+            {
+                p.Vitals.Set(p.Vitals.Food, p.Vitals.Water + (float)(VillageRules.DrinkPerSecond * dt));
+                if (!VitalsRules.HasRoom(p.Vitals.Water))
+                {
+                    p.Vitals.Set(p.Vitals.Food, PlayerVitals.Max);
+                    StopTownDrink(netId, VillageRules.TextDrinkDone);
+                }
                 continue;
             }
             // Paid from the water stock: units are taken in small chunks (fewer stockpile events), the rest stays as credit.

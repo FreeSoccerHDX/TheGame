@@ -111,6 +111,8 @@ public partial class Main
             var tabRect = cw.ButtonRect("Tab" + CharacterWindow.TabSkills);
             if (tabRect.Size.X > 0) Click(tabRect.GetCenter());
             await Frames(4);
+            cw.ButtonRect("Learn_leader.planning"); // 0.31: scrolls it into view
+            await Frames(2);
             var learn = cw.ButtonRect("Learn_leader.planning");
             if (learn.Size.X > 0) Click(learn.GetCenter());
             bool learned = await WaitFor(() => g.Has("leader.planning"), 3);
@@ -174,6 +176,8 @@ public partial class Main
             cw.Open();
             cw.ShowTab(CharacterWindow.TabSkills);
             await Frames(4);
+            cw.ButtonRect("Learn_leader.coordination"); // 0.31: scrolls it into view
+            await Frames(2);
             var learn4 = cw.ButtonRect("Learn_leader.coordination");
             if (learn4.Size.X > 0) Click(learn4.GetCenter());
             bool level4 = await WaitFor(() => g.Has("leader.coordination") && _authority.IntelligenceOf(team) == 4, 3);

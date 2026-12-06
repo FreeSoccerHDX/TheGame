@@ -32,6 +32,19 @@ public partial class CaveView : Node3D
     public Action<float> Dim { get; set; }
     /// <summary>Cave the local hero is in (-1 = outside).</summary>
     public int HeroCave { get; private set; } = -1;
+    /// <summary>0.31: a dark rock ceiling over the cave the hero is in (first person; the strategy camera looks in from above).</summary>
+    public bool Ceiling
+    {
+        get => _ceilingOn;
+        set
+        {
+            _ceilingOn = value;
+            if (_ceiling != null && IsInstanceValid(_ceiling)) _ceiling.Visible = value;
+        }
+    }
+    bool _ceilingOn;
+    MeshInstance3D _ceiling;
+
     /// <summary>Commands sent by walking up to something (tests).</summary>
     public int CommandsSent { get; private set; }
 
@@ -75,24 +88,47 @@ public partial class CaveView : Node3D
         AddChild(root);
         var arch = new Node3D { Rotation = new Vector3(0f, s.EntranceFacing, 0f) };
         root.AddChild(arch);
-        // The hole: a dark half-sunk box behind the opening, framed by boulders.
-        arch.AddChild(Mesh(new BoxMesh { Size = new Vector3(2.6f, 2.6f, 1.6f) }, Hole(), new Vector3(0f, 1.1f, 1.0f)));
+        // 0.31: the mouth is set into the rock face the terrain forms behind it (CaveWorld.ShapeHeight): a dark hole
+        // reaching back into the cliff, framed by big boulders in the terrain's rock colour that sink into the ground
+        // and the face; a lintel of flat stones over the opening (no free-standing box), scree at the foot.
+        arch.AddChild(Mesh(new BoxMesh { Size = new Vector3(2.4f, 2.5f, 3.4f) }, Hole(), new Vector3(0f, 1.1f, 1.55f)));
         var rnd = new Random(s.Id * 31 + 7);
         for (int i = 0; i < 9; i++)
         {
             float a = Mathf.Pi * i / 8f;
-            float r = 0.55f + (float)rnd.NextDouble() * 0.35f;
-            var pos = new Vector3(Mathf.Cos(a) * 1.75f, Mathf.Sin(a) * 2.3f + 0.15f, 0.35f + (float)rnd.NextDouble() * 0.3f);
-            arch.AddChild(Mesh(new SphereMesh { Radius = r, Height = r * 1.6f, RadialSegments = 7, Rings = 4 }, Rock(), pos,
+            float r = 0.6f + (float)rnd.NextDouble() * 0.35f;
+            var pos = new Vector3(Mathf.Cos(a) * 1.75f, Mathf.Sin(a) * 2.25f + 0.1f, 0.25f + (float)rnd.NextDouble() * 0.3f);
+            arch.AddChild(Mesh(new SphereMesh { Radius = r, Height = r * 1.5f, RadialSegments = 7, Rings = 4 }, Rock(), pos,
                 new Vector3((float)rnd.NextDouble(), (float)rnd.NextDouble() * 3f, 0f)));
         }
-        arch.AddChild(Mesh(new BoxMesh { Size = new Vector3(5.2f, 1.6f, 2.6f) }, Rock(), new Vector3(0f, 3.0f, 1.3f), new Vector3(0.1f, 0f, 0.05f)));
-        for (int i = 0; i < 2; i++) arch.AddChild(Torch(new Vector3(i == 0 ? -1.6f : 1.6f, 0f, -0.4f), 6f));
+        // Lintel: flat stones over the top, reaching back into the face.
+        for (int i = 0; i < 3; i++)
+        {
+            float x = (i - 1) * 1.25f;
+            float r = 1.0f + (float)rnd.NextDouble() * 0.3f;
+            arch.AddChild(Mesh(new SphereMesh { Radius = r, Height = r * 0.9f, RadialSegments = 7, Rings = 4 }, Rock(),
+                new Vector3(x, 2.75f + (float)rnd.NextDouble() * 0.2f, 0.9f), new Vector3(0.05f, (float)rnd.NextDouble() * 3f, 0.08f)));
+        }
+        // Buttresses on both sides, half sunk into the ground, and scree at the foot.
+        for (int side = -1; side <= 1; side += 2)
+        {
+            float r = 1.35f + (float)rnd.NextDouble() * 0.3f;
+            arch.AddChild(Mesh(new SphereMesh { Radius = r, Height = r * 1.7f, RadialSegments = 8, Rings = 5 }, Rock(),
+                new Vector3(side * 2.55f, 0.55f, 0.9f), new Vector3(0.1f, (float)rnd.NextDouble() * 3f, 0.05f * side)));
+            for (int k = 0; k < 2; k++)
+            {
+                float rs = 0.22f + (float)rnd.NextDouble() * 0.18f;
+                arch.AddChild(Mesh(new SphereMesh { Radius = rs, Height = rs * 1.3f, RadialSegments = 6, Rings = 3 }, Rock(),
+                    new Vector3(side * (2.2f + k * 0.7f), 0.05f, -0.9f - k * 0.6f - (float)rnd.NextDouble() * 0.4f)));
+            }
+        }
+        for (int i = 0; i < 2; i++) arch.AddChild(Torch(new Vector3(i == 0 ? -1.75f : 1.75f, 0f, -0.75f), 6f));
+        StaticBatch.Bake(arch); // 0.31: boulders and torch sticks as one mesh per look (StaticBatch.cs)
         var label = new Label3D
         {
             Text = CaveRules.Label(s.Id, _session?.Caves?.Get(s.Id)),
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
-            FontSize = 48, PixelSize = 0.01f, OutlineSize = 10, Position = new Vector3(0f, 4.4f, 0f),
+            FontSize = 48, PixelSize = 0.01f, OutlineSize = 10, Position = new Vector3(0f, 5.2f, 0f),
             Modulate = new Color(1f, 0.92f, 0.75f),
         };
         root.AddChild(label);
@@ -129,6 +165,13 @@ public partial class CaveView : Node3D
         Frame(s.OriginX - far, s.MaxZ, s.MaxX + far, s.MaxZ + far);
         Frame(s.OriginX - far, s.OriginZ, s.OriginX, s.MaxZ);
         Frame(s.MaxX, s.OriginZ, s.MaxX + far, s.MaxZ);
+        // 0.31: the ceiling for first person (hidden for the strategy camera).
+        _ceiling = Mesh(new PlaneMesh { Size = new Vector2((float)w, (float)d), FlipFaces = true }, FrameMat(), new Vector3(0f, top + 0.6f, 0f));
+        _ceiling.SetMeta("wx", s.OriginX + w * 0.5);
+        _ceiling.SetMeta("wz", s.OriginZ + d * 0.5);
+        _ceiling.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        _ceiling.Visible = _ceilingOn;
+        _inside.AddChild(_ceiling);
         TorchesShown = s.Layout.Torches.Count;
         foreach (var (tx, tz) in s.Layout.Torches)
         {
@@ -372,7 +415,7 @@ public partial class CaveView : Node3D
         return t;
     }
 
-    static StandardMaterial3D Rock() => _rock ??= new StandardMaterial3D { AlbedoColor = new Color(0.36f, 0.34f, 0.32f), Roughness = 0.95f };
+    static StandardMaterial3D Rock() => _rock ??= new StandardMaterial3D { AlbedoColor = new Color(0.4f, 0.4f, 0.42f), Roughness = 0.95f }; // 0.31: close to the terrain's rock
     static StandardMaterial3D Hole() => _hole ??= new StandardMaterial3D { AlbedoColor = new Color(0.02f, 0.02f, 0.025f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
     static StandardMaterial3D Wood() => _wood ??= new StandardMaterial3D { AlbedoColor = new Color(0.36f, 0.24f, 0.14f), Roughness = 0.9f };
     static StandardMaterial3D Flame() => _flame ??= new StandardMaterial3D

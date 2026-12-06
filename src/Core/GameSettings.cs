@@ -98,6 +98,8 @@ public sealed class GameSettings
     public int DetailRange { get; set; } = 2;
     /// <summary>Small dots along the found path while walking to a clicked target (stage 30).</summary>
     public bool ShowWaypoints { get; set; } = true;
+    /// <summary>0.31: caves and dungeons in first person (mouse look, crosshair); "cave_view" (X) switches inside a cave.</summary>
+    public bool CaveFirstPerson { get; set; }
 
     /// <summary>Autosave interval in minutes (0 = off).</summary>
     public int AutosaveMinutes { get; set; } = 5;

@@ -10,6 +10,9 @@
 //                time, up to 5 wait in its queue. 0.15 split: Dorfzentrum = ages, administration, storage;
 //                Schule = workers (carrying, walking, gathering, building, tools); Labor = production;
 //                Kaserne = war and defence (towers, walls, the hero's weapons)
+//                0.31: a tech is shown and researched ONLY in its building's window (the town centre: the
+//                ages and the general techs; school, Kaserne, laboratory: their own); the server refuses a
+//                research command naming another building type. Mods set "building" the same way.
 //   icon         item id whose icon stands for the tech
 //   cost         [{"item", "amount"}] taken when queued: first from the village stockpile, the rest from
 //                the inventory of the player who starts it ("village.food" = Nahrung, stockpile only);

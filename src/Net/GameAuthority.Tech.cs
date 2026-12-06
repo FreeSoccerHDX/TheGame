@@ -23,6 +23,9 @@ public sealed partial class GameAuthority
     /// </summary>
     public Func<BuildingDef, bool> TechGating { get; set; }
 
+    /// <summary>0.31: a research command named the wrong building type: (net id, tech or age id, German reason). Logged by the game.</summary>
+    public event Action<int, string, string> ResearchRefused;
+
     /// <summary>A team finished a tech or reached an age: (team, tech or age id).</summary>
     public event Action<int, string> ResearchFinished;
 
@@ -113,6 +116,14 @@ public sealed partial class GameAuthority
         var t = Tech.Team(team);
         var tech = TechDatabase.Get(c.Id);
         var age = tech == null ? TechDatabase.GetAge(c.Id) : null;
+        // 0.31: a tech is researched only in its own building type (school techs in the school, Kaserne techs in the
+        // Kaserne, ages and general techs in the town centre). A command naming another building is refused.
+        if ((tech != null || age != null) && c.BuildingId != 0 && TechRules.WrongBuildingProblem(c.Id, Buildings?.Get(c.BuildingId)?.Def) is { } wrong)
+        {
+            Sink?.Send(netId, new NoticeEvent(wrong, true));
+            ResearchRefused?.Invoke(netId, c.Id, wrong);
+            return;
+        }
         string problem = tech != null ? TechRules.TechProblem(tech, t)
             : age != null ? TechRules.AgeProblem(age, t, Buildings?.All, team) : "Unbekannte Forschung";
         if (problem != null)

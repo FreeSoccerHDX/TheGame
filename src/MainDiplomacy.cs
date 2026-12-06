@@ -47,6 +47,7 @@ public partial class Main
         w.Players = () => (IPlayerDirectory)(_net == NetMode.Client ? _client : _server) is { } dir ? dir.Players : Array.Empty<PlayerInfo>();
         w.LocalNetId = () => _session?.Actions?.LocalNetId ?? NetConst.HostNetId;
         w.LocalPlayerId = GameSettings.Current.PlayerId;
+        w.HeroPosition = () => _world?.Player is { } hero ? (hero.WorldX, hero.WorldZ) : null; // 0.31: trade goods of nearby workers
         // 0.30 clans: answer invitations / join requests at once, invite from the player list (Tab), clan tags.
         var prompt = ClanPrompt.Ensure(_hud, _session);
         prompt.Players = () => w.Players?.Invoke() ?? Array.Empty<PlayerInfo>();

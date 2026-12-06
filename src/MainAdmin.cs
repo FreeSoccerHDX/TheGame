@@ -60,6 +60,8 @@ public partial class Main
         _hud.Players.IsAdmin = id => _chat.IsAdmin(id);
         _hud.Players.LocalIsAdmin = () => _chat.LocalIsAdmin;
         _hud.Players.SendCommand = text => _chat.Send(text);
+        _chat.PlayerNames = () => (_net == NetMode.Client ? (IPlayerDirectory)_client : _server)?.Players.Select(p => p.Name)
+                                  ?? new[] { _authority?.HostName ?? GameSettings.CleanPlayerName(GameSettings.Current.PlayerName) }; // 0.31 completion
 
         _backupsWindow = new BackupsWindow { Name = "Backups" };
         root.AddChild(_backupsWindow);

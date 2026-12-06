@@ -113,13 +113,25 @@ public sealed partial class GameAuthority
             _teamWorkersStore = Units;
             _teamWorkersVersion = Units.Version;
             _teamWorkers.Clear();
+            _teamSoldiers.Clear();
             foreach (var u in Units.All)
             {
-                if (u.Kind != UnitRules.Worker && !MilitaryRules.IsSoldier(u)) continue; // 0.30: soldiers take a population slot too
+                bool soldier = MilitaryRules.IsSoldier(u);
+                if (u.Kind != UnitRules.Worker && !soldier) continue; // 0.30: soldiers take a population slot too
                 _teamWorkers[u.Team] = _teamWorkers.GetValueOrDefault(u.Team) + 1;
+                if (soldier) _teamSoldiers[u.Team] = _teamSoldiers.GetValueOrDefault(u.Team) + 1; // 0.31
             }
         }
         return _teamWorkers.GetValueOrDefault(team);
+    }
+
+    readonly Dictionary<int, int> _teamSoldiers = new();
+
+    /// <summary>0.31: soldiers of a team (part of <see cref="WorkerCount"/>; same cache).</summary>
+    public int SoldierCount(int team)
+    {
+        CountWorkers(team);
+        return _teamSoldiers.GetValueOrDefault(team);
     }
 
     /// <summary>Removes a unit (everybody is told). Returns false if there is no such unit.</summary>

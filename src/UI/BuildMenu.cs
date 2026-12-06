@@ -37,7 +37,7 @@ public partial class BuildMenu : Control
 
     readonly PanelContainer _panel;
     readonly GridContainer _cards;
-    readonly HBoxContainer _tabs;
+    readonly HFlowContainer _tabs; // 0.31: wraps into a second row instead of running over the edge
     readonly List<(string Category, Button Button)> _tabList = new();
     /// <summary>The chosen category tab (kept across games and menu openings).</summary>
     static string _category;
@@ -130,7 +130,9 @@ public partial class BuildMenu : Control
         header.AddChild(close);
 
         // Category tabs, then the compact cards of the chosen tab (one row; up to 8 per row).
-        _tabs = CraftingStyle.Quiet(UiTheme.HBox(4));
+        _tabs = CraftingStyle.Quiet(new HFlowContainer { Name = "Tabs" });
+        _tabs.AddThemeConstantOverride("h_separation", 4);
+        _tabs.AddThemeConstantOverride("v_separation", 4);
         col.AddChild(_tabs);
         _cards = CraftingStyle.Quiet(new GridContainer { Columns = 8 });
         _cards.AddThemeConstantOverride("h_separation", 6);

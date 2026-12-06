@@ -174,6 +174,35 @@ public sealed class ScriptRuntime
         return ok;
     }
 
+    /// <summary>
+    /// 0.31: calls a function value of a running script (a command handler) like a hook: budget, action count, a failure
+    /// switches the script off. Returns the results, or null when the script is off or failed.
+    /// </summary>
+    public object[] Invoke(ScriptUnit u, object fn, Func<ScriptVm, object[]> args, string where)
+    {
+        if (u == null || u.Disabled) return null;
+        var prev = Current;
+        Current = u;
+        Actions = 0;
+        try
+        {
+            var r = u.Vm.CallFunction(fn, args?.Invoke(u.Vm) ?? Array.Empty<object>());
+            u.Calls++;
+            u.Steps += u.Vm.Steps;
+            return r;
+        }
+        catch (Exception e)
+        {
+            u.Steps += u.Vm.Steps;
+            Fail(u, where, e);
+            return null;
+        }
+        finally
+        {
+            Current = prev;
+        }
+    }
+
     /// <summary>Counts one host action of the running script; too many in one call is an error.</summary>
     public void CountAction(string what)
     {

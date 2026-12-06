@@ -139,6 +139,11 @@ public sealed partial class GameAuthority
             return;
         }
         int team = TeamOf(netId);
+        if (ReplacesForeign(def, f, team)) // 0.31: never over another team's walls (GameAuthority.Defense.cs)
+        {
+            BuildRejected(netId, BuildRules.TextNoRoom);
+            return;
+        }
         var stock = Village?.Of(team); // 0.11: costs come from the village stockpile first, then the inventory
         if (!BuildRules.CanAfford(def, p.Inventory, stock))
         {

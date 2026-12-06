@@ -155,10 +155,14 @@ public partial class Main
             cw.ShowTab(CharacterWindow.TabSkills);
             await Frames(4);
             string choiceBefore = cw.RowText("node:leader.choice");
+            cw.ButtonRect("Learn_leader.repeat"); // 0.31: scrolls it into view
+            await Frames(2);
             var learn1 = cw.ButtonRect("Learn_leader.repeat");
             if (learn1.Size.X > 0) Click(learn1.GetCenter());
             bool level1 = await WaitFor(() => _authority.IntelligenceOf(team) == 1 && store.RulesOf(team)?.Level == 1, 3);
             await Frames(4);
+            cw.ButtonRect("Learn_leader.choice"); // 0.31: scrolls it into view
+            await Frames(2);
             var learn2 = cw.ButtonRect("Learn_leader.choice");
             if (learn2.Size.X > 0) Click(learn2.GetCenter());
             bool level2 = await WaitFor(() => _authority.IntelligenceOf(team) == 2 && store.RulesOf(team)?.Level == 2, 3);

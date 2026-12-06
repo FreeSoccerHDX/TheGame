@@ -332,7 +332,8 @@ public partial class PlayerCharacter
 
     /// <summary>0.13: a click on the building does something (a site to build, a window to open).</summary>
     public static bool CanUse(Building b) => b != null && (b.Construction != null || DefenseRules.HeroRepairs(b) || b.Upgrade != null || BuildingUseRules.UseOf(BuildingDatabase.Get(b.Def)) != BuildingUse.None
-        || HeroWorkRules.CanWork(b.Def)); // 0.13: the hero works there
+        || HeroWorkRules.CanWork(b.Def) // 0.13: the hero works there
+        || DefenseRules.IsTower(b.Def)); // 0.31: the watchtower window
 
     void DescribeBuilding(Building b)
     {
@@ -361,12 +362,26 @@ public partial class PlayerCharacter
                 : _buildSite == b.Id ? "Du baust hier mit · Arbeiter helfen, wenn „Bauen“ an ist"
                 : $"{BindingLabel("interact")} zum Mitbauen";
         }
+        else if (DefenseRules.IsTower(def)) // 0.31: a watchtower opens its window (crew, repair, upgrade)
+        {
+            HoverTitle = $"{name} – {(int)DefenseRules.Health(b)} / {(int)DefenseRules.MaxHealth(b)}";
+            HoverDetail = _buildSite == b.Id ? "Du reparierst · Arbeiter helfen, wenn „Bauen“ an ist"
+                : $"{BindingLabel("interact")}: Fenster öffnen (Besatzung, Reparatur, Ausbau) · Schützen oben: {b.Garrison}";
+        }
         else if (DefenseRules.HeroRepairs(b)) // 0.14: damaged: the hero repairs it
         {
-            HoverTitle = $"{name} – {(int)DefenseRules.Health(b)} / {(int)DefenseRules.MaxHealth(def)}";
+            HoverTitle = $"{name} – {(int)DefenseRules.Health(b)} / {(int)DefenseRules.MaxHealth(b)}";
             HoverDetail = Swimming ? GameAuthority.TextInWater
                 : _buildSite == b.Id ? "Du reparierst · Arbeiter helfen, wenn „Bauen“ an ist"
                 : $"{BindingLabel("interact")} zum {DefenseRules.TextRepair}";
+        }
+        else if (VillageRules.IsWell(def) && !Swimming) // 0.31: a left click drinks at the well (PlayerWellDrink.cs)
+        {
+            bool thirsty = _session?.NeedsEnabled != false && VitalsRules.HasRoom(_session?.Vitals?.Water ?? PlayerVitals.Max);
+            HoverTitle = thirsty ? $"{name} – trinken" : $"{name} – öffnen";
+            HoverDetail = _wellDrinkId == b.Id ? "Du trinkst hier"
+                : thirsty ? $"{BindingLabel("interact")}: hingehen und trinken (kostenlos) · {BuildingRoleRules.VillageLabel}"
+                : $"{BindingLabel("interact")}: Fenster öffnen (Arbeiter schöpfen Wasser ins Lager) · {BuildingRoleRules.VillageLabel}";
         }
         else if (HeroWorkRules.CanWork(def) && !Swimming) // 0.13: the hero works there himself (PlayerHeroWork.cs)
         {
@@ -481,17 +496,22 @@ public partial class PlayerCharacter
         if (_session == null) return false;
         _clock += delta;
         HookActions();
-        UpdateHover(delta);
-        UpdatePickup(delta);
+        using (Profiler.Scope("hero.hover")) UpdateHover(delta); // 0.31 profiler sub-sections of "hero"
+        using (Profiler.Scope("hero.pickup")) UpdatePickup(delta);
         _warnTimer -= delta;
-        UpdatePileJob(moveInput);
-        UpdateUseJob(moveInput);
-        UpdateDrinking(moveInput);
-        bool working = UpdateJob(dt, moveInput);
-        working |= UpdateBuildWork(dt, moveInput); // 0.13: hammering on a construction site (PlayerBuilding.cs)
-        working |= UpdateHeroWork(dt, moveInput); // 0.13: working at a field, mill … (PlayerHeroWork.cs)
-        working |= UpdateCombat(dt, moveInput); // 0.14: attacking an enemy (PlayerCombat.cs)
-        SyncHighlight();
+        bool working;
+        using (Profiler.Scope("hero.jobs"))
+        {
+            UpdatePileJob(moveInput);
+            UpdateUseJob(moveInput);
+            UpdateDrinking(moveInput);
+            working = UpdateJob(dt, moveInput);
+            working |= UpdateBuildWork(dt, moveInput); // 0.13: hammering on a construction site (PlayerBuilding.cs)
+            working |= UpdateHeroWork(dt, moveInput); // 0.13: working at a field, mill … (PlayerHeroWork.cs)
+            working |= UpdateCombat(dt, moveInput); // 0.14: attacking an enemy (PlayerCombat.cs)
+            working |= UpdateWellDrink(dt, moveInput); // 0.31: drinking at a well (PlayerWellDrink.cs)
+        }
+        using (Profiler.Scope("hero.highlight")) SyncHighlight();
         return working;
     }
 
@@ -605,6 +625,9 @@ public partial class PlayerCharacter
                 break;
             case VitalsEvent v:
                 OnVitals(v);
+                break;
+            case TownDrinkEvent td: // 0.31: drinking at a well (PlayerWellDrink.cs)
+                OnWellDrink(td);
                 break;
             case HeroRespawnEvent r: // 0.14 (PlayerCombat.cs)
                 OnRespawn(r);
@@ -777,9 +800,9 @@ public partial class PlayerCharacter
             if (_hoverBuilding != null) DescribeBuilding(_hoverBuilding);
             return;
         }
-        _hoverPile = valid ? PickPile(screen) : null;
-        _hoverBuilding = valid && _hoverPile == null ? PickBuilding(screen) : null;
-        _hover = valid && _hoverPile == null && _hoverBuilding == null ? PickNode(screen) : null;
+        using (Profiler.Scope("hero.pick.pile")) _hoverPile = valid ? PickPile(screen) : null;
+        using (Profiler.Scope("hero.pick.building")) _hoverBuilding = valid && _hoverPile == null ? PickBuilding(screen) : null;
+        using (Profiler.Scope("hero.pick.node")) _hover = valid && _hoverPile == null && _hoverBuilding == null ? PickNode(screen) : null;
 
         if (_hoverPile != null)
         {
@@ -793,9 +816,11 @@ public partial class PlayerCharacter
         }
         if (_hover == null)
         {
-            if (valid && PickWater(screen, out double wx, out double wz)) DescribeWater(wx, wz);
+            using (Profiler.Scope("hero.pick.water"))
+                if (valid && PickWater(screen, out double wx, out double wz)) DescribeWater(wx, wz);
             return;
         }
+        using var text = Profiler.Scope("hero.hover.text");
 
         var node = _hover;
         string noun = Capitalize(node.Def.Verb);

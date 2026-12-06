@@ -91,6 +91,7 @@ public partial class Main : Node
     public override void _Ready()
     {
         _args = new CmdArgs(OS.GetCmdlineUserArgs());
+        UI.TooltipStyler.Install(GetTree()); // 0.31: every tooltip wraps at ~360 px (TooltipStyler.cs)
         if (_args.Has("bench-units") && !_args.Has("bench-render"))
         {
             RunBenchHeadless(); // 0.12: unit benchmark (Tour/Bench.cs)
@@ -637,7 +638,7 @@ public partial class Main : Node
         var def = BuildingDatabase.Get(building?.Def);
         if (def == null || _state != State.Playing || _session == null) return;
         if (VillageBuildingUsed(building, def)) return; // 0.11: sites, town centre, storehouse (MainVillage.cs)
-        if (def.StorageSlots > 0)
+        if (def.StorageSlots > 0 || DefenseRules.IsTower(def)) // 0.31: the watchtower window (TowerSection)
         {
             if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
             StationWindow.Find(_hud)?.Close();
@@ -1085,9 +1086,9 @@ public partial class Main : Node
                 if (_authority != null && me != null) _authority.UpdatePosition(NetConst.HostNetId, me.WorldX, me.WorldZ, me.Swimming);
                 if (_authority != null && (_state == State.Playing || _net == NetMode.Host)) _authority.Tick(delta);
                 if (_overlay.IsOpen && _state == State.Playing) _world.InputEnabled = false;
-                _hud.UpdateFrom(_world, _worldName, _worldSeed, delta);
-                UpdateInteraction();
-                TickVillage(delta); // 0.11: hero building work (MainVillage.cs)
+                using (ModularSandbox.Game.Profiler.Scope("main.hud")) _hud.UpdateFrom(_world, _worldName, _worldSeed, delta); // 0.31 profiler
+                using (ModularSandbox.Game.Profiler.Scope("main.interaction")) UpdateInteraction();
+                using (ModularSandbox.Game.Profiler.Scope("main.village")) TickVillage(delta); // 0.11: hero building work (MainVillage.cs)
                 break;
         }
     }
@@ -1301,8 +1302,10 @@ public partial class Main : Node
             MpWatchRamp(); // 0.14: ramps and the ground under them (TourRamp.cs)
             MpWatchCombat(); // 0.14: enemies (TourCombat.cs)
             MpWatchDefense(); // 0.14: walls, towers, heroes' health and falls (TourDefense.cs)
+            MpWatchWalls(); // 0.31: stone walls finished (TourWalls.cs)
             MpWatchFoodStock(); // 0.15: worker food slots (TourFoodStock.cs)
             MpWatchUpgrades(); // 0.15: building levels (TourUpgrades.cs)
+            MpWatchBuildingWindows(); // 0.31: crew limits, soldiers (TourBuildingWindows.cs)
             MpWatchMill(); // 0.15: millers inside, finished batches (TourBuildingUi.cs)
             MpWatchIndustry(); // 0.16: steam engines and powered industry (TourIndustry.cs)
             MpWatchCaves(); // 0.16: cave states (TourCaves.cs)
@@ -1360,8 +1363,10 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("combat")) await MpCombat(); // 0.14 (TourCombat.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("buildingui")) await MpBuildingUi(); // 0.15 building windows (TourBuildingUi.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("defense")) await MpDefense(); // 0.14 (TourDefense.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("walls")) await MpWalls(); // 0.31 stone walls, the hero builds lines (TourWalls.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("foodstock")) await MpFoodStock(); // 0.15 (TourFoodStock.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("upgrades")) await MpUpgrades(); // 0.15 (TourUpgrades.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("buildingwindows")) await MpBuildingWindows(); // 0.31 (TourBuildingWindows.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("industry")) await MpIndustry(); // 0.16 power poles, steam engine (TourIndustry.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("runes")) await MpRunes(); // 0.16 runes (TourRunes.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("intelligence")) await MpIntelligence(); // 0.17 worker intelligence (TourIntelligence.cs); before heroskills, whose progress must stay for the save check
@@ -1609,6 +1614,7 @@ public partial class Main : Node
         ("ramp", TourRamp), // 0.14: digging a ramp up a cliff band (TourRamp.cs)
         ("combat", TourCombat), // 0.14 enemies and combat (TourCombat.cs)
         ("defense", TourDefense), // 0.14 walls, gates, towers (TourDefense.cs)
+        ("walls", TourWalls), // 0.31 wall joints, stone defence, the hero builds wall lines (TourWalls.cs)
         ("techtree", TourResearchTree), // 0.15 research buildings, costs from the hero, storage fix (TourResearch.cs)
         ("foodstock", TourFoodStock), // 0.15 food as items, worker hunger (TourFoodStock.cs)
         ("toolmaking", TourToolmaking), // 0.15 workers make their own tools, Werkzeugmacher, rake (TourToolmaking.cs)
@@ -1637,6 +1643,14 @@ public partial class Main : Node
         ("clan", TourClan), // 0.30 clans: invitation prompt, join with travel, members control like the leader, ranks, leave (TourClan.cs)
         ("farsim", TourFarSim), // 0.30 stage 28: a far furnace runs coarsely and is reconstructed when the hero comes (TourFarSim.cs)
         ("military", TourMilitary), // 0.30 troops: Kaserne, Schießstand, selection, commands, fights (TourMilitary.cs)
+        ("herowindow", TourHeroWindow), // 0.31 hero window: fixed size, click selects, hover only highlights (TourHeroWindow.cs)
+        ("chatcmds", TourChatCommands), // 0.31 chat: completion, /hilfe pages, rich clickable lines (TourChat.cs)
+        ("cavemouth", TourCaveMouth), // 0.31 cave mouths in the cliff, path free (TourPlaytest31.cs)
+        ("cavefp", TourCaveFirstPerson), // 0.31 no map underground, first person in caves (TourPlaytest31.cs)
+        ("stormramp", TourStormRamp), // 0.31 gradual weather, storms come slowly (TourPlaytest31.cs)
+        ("welldrink", TourWellDrink), // 0.31 drinking at the well (TourPlaytest31.cs)
+        ("perf", TourPerf), // 0.31 profiler drill-down, hero sub-sections, render statistics at near/mid/far zoom (TourPerf.cs)
+        ("buildingwindows", TourBuildingWindows), // 0.31 building windows, watchtower window, stock categories, tooltips, HUD column (TourBuildingWindows.cs)
     };
 
     HashSet<string> _tourOnly;

@@ -29,6 +29,8 @@ public partial class BuildMenu
     public int WallPreviewOk { get; private set; }
     /// <summary>Segments of the dragged line shown in all (tests).</summary>
     public int WallPreviewCount { get; private set; }
+    /// <summary>0.31: wall lines sent from the build menu (tests).</summary>
+    public int WallLinesSent { get; private set; }
 
     /// <summary>World input in wall mode (called first by HandleWorldInput): press starts the line, release places it.</summary>
     bool WallInput(InputEvent e)
@@ -78,7 +80,18 @@ public partial class BuildMenu
             ShowProblem(problem);
             return problem;
         }
+        // 0.31: the segments of the line count as placed by a click of one series: the hero builds them one after
+        // another (Main.OnPlacedByClick); Shift-drawn lines join the same series. Recorded before sending (single
+        // player answers within Send).
+        if (!_seriesOpen)
+        {
+            _series++;
+            _seriesOpen = true;
+        }
+        ulong at = Time.GetTicksMsec();
+        foreach (var (cx, cz) in DefenseRules.LineCells(_lineX0, _lineZ0, x, z)) _clicked.Add((def.Id, cx, cz, 0, _series, at));
         _session.Actions.Send(new PlaceWallCommand(def.Id, _lineX0, _lineZ0, x, z));
+        WallLinesSent++;
         if (!repeat) SetMode(Mode.None);
         return null;
     }
@@ -152,10 +165,10 @@ public partial class BuildMenu
         }
         WallPreviewOk = ok;
         WallPreviewCount = cells.Count;
-        int costEach = _selected.Cost.FirstOrDefault()?.Amount ?? 0;
-        string item = _selected.Cost.FirstOrDefault() is { } c ? ItemDatabase.NameOf(c.Item) : "";
+        // 0.31: every material of the line (stone walls cost stone and planks).
+        string costText = string.Join(", ", _selected.Cost.Where(c => c != null && c.Amount > 0).Select(c => $"{ok * c.Amount} {ItemDatabase.NameOf(c.Item)}"));
         _status.Text = _lineActive
-            ? $"{_selected.Name}: {ok} von {cells.Count} Abschnitten · {ok * costEach} {item} · loslassen: bauen"
+            ? $"{_selected.Name}: {ok} von {cells.Count} Abschnitten · {costText} · loslassen: bauen"
             : $"{_selected.Name} · Linksklick halten und ziehen: Mauerlinie · Umschalt halten: mehrere · Rechtsklick: fertig";
         _status.AddThemeColorOverride("font_color", ok == 0 && _lineActive ? UiTheme.Warning : UiTheme.TextDim);
     }

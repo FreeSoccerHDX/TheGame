@@ -18,7 +18,7 @@ public static class DiplomacyTests
         add("diplomacy: without factions everybody is team 1; found gives an own team with town centre and stock; invite, join, leave", Teams);
         add("diplomacy: buildings of another team cannot be used or torn down; own ones can; unit orders stay own-team", Ownership);
         add("diplomacy: alliance needs consent, war is declared alone, peace after war needs consent; both sides see it", Stances);
-        add("diplomacy: trade moves all goods or none (missing goods, at war, gone offer), only the receiver accepts", Trade);
+        add("diplomacy: trade moves all goods or none (only carried goods: hero inventory + workers within 10 m; missing, gone, at war), only the receiver accepts", Trade);
         add("diplomacy: PvP off refuses damage between teams; on, only at war; NPC relations stay per team", Pvp);
         add("diplomacy: teams.json round trip; no file = team 1; co-op worlds write no file; snapshot and mirror", SaveAndMirror);
     }
@@ -138,48 +138,82 @@ public static class DiplomacyTests
         var (a, s) = Setup();
         a.Handle(P2, new DiplomacyCommand("found", Name: "Nordbund"));
         int t2 = a.TeamOf(P2);
+        // 0.31: only what the heroes carry (inventory + nearby workers' loads) is traded, never the stockpile.
         a.Village.Add(1, Wood, 40);
         a.Village.Add(t2, Stone, 30);
+        var inv1 = a.InventoryOf(P1);
+        var inv2 = a.InventoryOf(P2);
         var give = new List<ItemStack> { new(Wood, 10) };
         var want = new List<ItemStack> { new(Stone, 5) };
         a.Handle(P1, new TradeCommand("offer", To: P2, Give: give, Want: want));
+        Assert.True(a.Teams.Data.Trades.Count == 0 && s.LastNoticeTo(P1).StartsWith(TradeGoods.TextMissing), "stockpile wood does not count");
+        inv1.Add(Wood, 6);
+        long carrier = a.SpawnWorker(1, 14, 10); // 4 m from the hero: walks with him
+        var cu = a.Units.Get(carrier);
+        cu.Carry = Wood;
+        cu.CarryCount = 4;
+        long far = a.SpawnWorker(1, 40, 10); // 30 m away: does not count
+        a.Units.Get(far).Carry = Wood;
+        a.Units.Get(far).CarryCount = 8;
+        a.Handle(P1, new TradeCommand("offer", To: P2, Give: give, Want: want));
         var o = a.Teams.Data.Trades.Single();
-        Assert.True(o.FromTeam == 1 && o.ToTeam == t2, "offer between the teams");
+        Assert.True(o.FromTeam == 1 && o.ToTeam == t2, "offer between the teams (6 in the inventory + 4 carried by the worker nearby)");
         a.Handle(P1, new TradeCommand("accept", o.Id));
-        Assert.True(a.Teams.Data.Trades.Count == 1 && a.VillageCount(1, Wood) == 40, "the sender cannot accept");
+        Assert.True(a.Teams.Data.Trades.Count == 1 && inv1.Count(Wood) == 6, "the sender cannot accept");
         a.Handle(P2, new TradeCommand("accept", o.Id));
-        Assert.True(a.VillageCount(1, Wood) == 30 && a.VillageCount(t2, Wood) == 10, "wood moved");
-        Assert.True(a.VillageCount(t2, Stone) == 25 && a.VillageCount(1, Stone) == 5, "stone moved");
+        Assert.True(a.Teams.Data.Trades.Count == 1 && s.LastNoticeTo(P2).StartsWith(TradeGoods.TextMissing), "the receiver's stockpile stone does not count");
+        inv2.Add(Stone, 7);
+        a.Handle(P2, new TradeCommand("accept", o.Id));
+        Assert.True(inv1.Count(Wood) == 0 && cu.CarryCount == 0 && cu.Carry == null && inv2.Count(Wood) == 10, "wood moved from inventory and worker into the receiver's inventory");
+        Assert.True(inv2.Count(Stone) == 2 && inv1.Count(Stone) == 5, "stone moved hero to hero");
+        Assert.True(a.VillageCount(1, Wood) == 40 && a.VillageCount(t2, Stone) == 30 && a.Units.Get(far).CarryCount == 8, "stockpiles and far workers untouched");
         Assert.Equal(0, a.Teams.Data.Trades.Count, "offer done");
-        Assert.True(s.Events.Any(e => e.Event is VillageEvent v && v.Team == t2 && v.Items?.ContainsKey(Wood) == true), "stock synced");
-        // Missing goods on the receiver's side: nothing moves.
+        Assert.True(s.Events.Any(e => e.To == P2 && e.Event is InventorySyncEvent), "inventory synced");
+        // Missing goods on the receiver's side: nothing moves, the offer stays.
+        inv1.Add(Wood, 10);
         a.Handle(P1, new TradeCommand("offer", To: P2, Give: give, Want: new List<ItemStack> { new(Stone, 500) }));
         var o2 = a.Teams.Data.Trades.Single();
         a.Handle(P2, new TradeCommand("accept", o2.Id));
-        Assert.True(a.VillageCount(1, Wood) == 30 && a.VillageCount(t2, Stone) == 25 && s.LastNoticeTo(P2).StartsWith(DiplomacyRules.TextTradeMissing), "all or nothing");
+        Assert.True(inv1.Count(Wood) == 10 && inv2.Count(Stone) == 2 && s.LastNoticeTo(P2).StartsWith(TradeGoods.TextMissing) && a.Teams.Data.Trades.Count == 1, "all or nothing");
         a.Handle(P2, new TradeCommand("decline", o2.Id));
         Assert.Equal(0, a.Teams.Data.Trades.Count, "declined");
+        // The sender's goods are gone when the receiver accepts: the trade fails with a notice to both.
+        a.Handle(P1, new TradeCommand("offer", To: P2, Give: give, Want: new List<ItemStack> { new(Stone, 1) }));
+        var o3 = a.Teams.Data.Trades.Single();
+        inv1.Remove(Wood, 5);
+        a.Handle(P2, new TradeCommand("accept", o3.Id));
+        Assert.True(a.Teams.Data.Trades.Count == 0 && inv1.Count(Wood) == 5 && inv2.Count(Stone) == 2
+                    && s.LastNoticeTo(P2).StartsWith(TradeGoods.TextGoneFailed) && s.LastNoticeTo(P1).StartsWith(TradeGoods.TextGoneFailed), "goods gone: trade failed");
+        inv1.Add(Wood, 5);
         // Sender lacks the goods: refused at once.
         a.Handle(P1, new TradeCommand("offer", To: P2, Give: new List<ItemStack> { new(Wood, 999) }, Want: want));
-        Assert.True(a.Teams.Data.Trades.Count == 0 && s.LastNoticeTo(P1).StartsWith(DiplomacyRules.TextTradeMissing), "cannot offer what is missing");
+        Assert.True(a.Teams.Data.Trades.Count == 0 && s.LastNoticeTo(P1).StartsWith(TradeGoods.TextMissing), "cannot offer what is missing");
+        // No room in the receiver's inventory: refused, nothing moves.
+        var full = new Inventory(1);
+        full.Add(Stone, 1);
+        var plan = TradeGoods.Plan(want, inv2, new List<Unit>(), out _);
+        Assert.True(TradeGoods.RoomProblem(full, null, give)?.StartsWith(TradeGoods.TextNoRoom) == true && plan == null, "rule: no room / missing");
         // At war: no trade; war also ends open offers.
-        a.Handle(P1, new TradeCommand("offer", To: P2, Give: give, Want: want));
+        a.Handle(P1, new TradeCommand("offer", To: P2, Give: give, Want: new List<ItemStack> { new(Stone, 1) }));
         long id = a.Teams.Data.Trades.Single().Id;
         a.Handle(P2, new DiplomacyCommand("war", 1));
         Assert.Equal(0, a.Teams.Data.Trades.Count, "war ends offers");
         a.Handle(P2, new TradeCommand("accept", id));
-        Assert.Equal(30, a.VillageCount(1, Wood), "nothing after war");
+        Assert.Equal(10, inv1.Count(Wood), "nothing after war");
         a.Handle(P1, new TradeCommand("offer", To: P2, Give: give, Want: want));
         Assert.True(a.Teams.Data.Trades.Count == 0 && s.LastNoticeTo(P1) == DiplomacyRules.TextAtWar, "no offers at war");
         // Same team: no trade.
         a.Handle(P3, new TradeCommand("offer", To: P1, Give: give, Want: want));
         Assert.Equal(0, a.Teams.Data.Trades.Count, "same team");
-        // The pure rule.
+        // The pure rules.
         var rule = new TradeOffer { FromTeam = 1, ToTeam = 2, Give = give, Want = want };
         Assert.Equal(null, DiplomacyRules.TradeProblem(rule, DiplomacyStance.Alliance, (t, i) => 100, (t, i) => int.MaxValue), "rule ok");
         Assert.True(DiplomacyRules.TradeProblem(rule, DiplomacyStance.Neutral, (t, i) => 100, (t, i) => t == 2 && i == Wood ? 3 : int.MaxValue)?.StartsWith(DiplomacyRules.TextTradeNoRoom) == true, "rule: no room");
         Assert.True(DiplomacyRules.CleanLines(new[] { new ItemStack(Wood, 2), new ItemStack(Wood, 3) }).Single().Count == 5, "lines merged");
         Assert.True(DiplomacyRules.CleanLines(new[] { new ItemStack(Wood, -2) }) == null, "negative refused");
+        var units = new[] { new Unit { Id = 1, Team = 1, X = 3, Z = 0, Carry = Wood, CarryCount = 5 }, new Unit { Id = 2, Team = 2, X = 1, Z = 0, Carry = Wood, CarryCount = 5 },
+            new Unit { Id = 3, Team = 1, X = 11, Z = 0, Carry = Wood, CarryCount = 5 } };
+        Assert.True(TradeGoods.Escorts(units, 1, 0, 0).Select(u => u.Id).SequenceEqual(new long[] { 1 }), "escorts: own team, within 10 m");
     }
 
     static void Pvp()
@@ -231,6 +265,7 @@ public static class DiplomacyTests
         int t2 = a.TeamOf(P2), t3 = a.TeamOf(P3);
         a.Handle(P2, new DiplomacyCommand("war", t3));
         a.Village.Add(t2, Wood, 5);
+        a.InventoryOf(P2).Add(Wood, 5); // 0.31: trades use what the hero carries
         a.Handle(P2, new TradeCommand("offer", To: P1, Give: new List<ItemStack> { new(Wood, 5) }));
         a.Teams.Save(folder);
         var back = new TeamStore();

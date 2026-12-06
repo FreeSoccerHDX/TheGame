@@ -87,6 +87,7 @@ public static class UpgradeTests
     {
         w.A.Village.Add(Team, Wood, wood);
         w.A.Village.Add(Team, Stone, stone);
+        w.A.Village.Add(Team, Planks, Math.Max(wood, stone)); // 0.31: upgrades of later buildings take planks
     }
 
     // ---------------------------------------------------------------- tests
@@ -94,9 +95,9 @@ public static class UpgradeTests
     static void Rules()
     {
         BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));
-        foreach (var id in new[] { FoodRules.Mill, FoodRules.Fisher, FoodRules.Hunter, FoodRules.Gatherer, FoodRules.Forester, MineRules.Mine, SawmillRules.Sawmill, VillageRules.Well })
+        foreach (var id in new[] { FoodRules.Mill, FoodRules.Fisher, FoodRules.Hunter, FoodRules.Gatherer, FoodRules.Forester, MineRules.Mine, SawmillRules.Sawmill, VillageRules.Well, "building.watchtower" }) // 0.31: watchtowers too
             Assert.True(UpgradeRules.CanUpgrade(BuildingDatabase.Get(id)), $"{id} can be upgraded");
-        foreach (var id in new[] { FoodRules.Field, "building.palisade", "building.watchtower", "building.house", "building.storehouse", "building.chest" })
+        foreach (var id in new[] { FoodRules.Field, "building.palisade", "building.gate", "building.house", "building.storehouse", "building.chest" })
             Assert.False(UpgradeRules.CanUpgrade(BuildingDatabase.Get(id)), $"{id} cannot be upgraded");
         var mill = BuildingDatabase.Get(FoodRules.Mill);
         var b = new Building { Def = mill.Id };
@@ -117,7 +118,7 @@ public static class UpgradeTests
         for (int to = 2; to <= UpgradeRules.MaxLevel; to++)
         {
             var cost = UpgradeRules.Cost(mill, to);
-            Assert.True(cost.All(c => c.Item == Wood || c.Item == Stone) && cost.Sum(c => c.Amount) > 0, $"level {to}: raw wood and stone only");
+            Assert.True(cost.All(c => c.Item == Wood || c.Item == Stone || c.Item == Planks) && cost.Sum(c => c.Amount) > 0, $"level {to}: stockpile materials only");
             Assert.True(UpgradeRules.Seconds(mill, to) > 0, "work time");
         }
         Assert.True(UpgradeRules.Cost(mill, 3).Sum(c => c.Amount) > UpgradeRules.Cost(mill, 2).Sum(c => c.Amount), "level 3 costs more");
@@ -136,13 +137,14 @@ public static class UpgradeTests
         Grant(w, 100, 100);
         w.A.Handle(NetConst.HostNetId, new UpgradeBuildingCommand(mill.Id));
         Assert.True(mill.Upgrade == 0f, "upgrade running");
-        Assert.Equal(100 - cost.First(c => c.Item == Wood).Amount, w.A.VillageCount(Team, Wood), "wood paid from the stockpile");
+        Assert.Equal(100 - cost.Where(c => c.Item == Wood).Sum(c => c.Amount), w.A.VillageCount(Team, Wood), "wood paid from the stockpile");
+        Assert.Equal(100 - cost.Where(c => c.Item == Planks).Sum(c => c.Amount), w.A.VillageCount(Team, Planks), "0.31: planks paid from the stockpile");
         Assert.Equal(100 - cost.First(c => c.Item == Stone).Amount, w.A.VillageCount(Team, Stone), "stone paid from the stockpile");
         Assert.True(w.Sink.Events.OfType<BuildingUpsertEvent>().Any(e => e.Building.Id == mill.Id && e.Building.Upgrade != null), "upgrade broadcast");
         w.A.Handle(NetConst.HostNetId, new UpgradeBuildingCommand(mill.Id));
-        Assert.Equal(100 - cost.First(c => c.Item == Wood).Amount, w.A.VillageCount(Team, Wood), "a second start pays nothing");
+        Assert.Equal(100 - cost.Where(c => c.Item == Wood).Sum(c => c.Amount), w.A.VillageCount(Team, Wood), "a second start pays nothing");
         w.A.Handle(NetConst.HostNetId, new UpgradeBuildingCommand(mill.Id, Cancel: true));
-        Assert.True(mill.Upgrade == null && w.A.VillageCount(Team, Wood) == 100 && w.A.VillageCount(Team, Stone) == 100, "cancel refunds");
+        Assert.True(mill.Upgrade == null && w.A.VillageCount(Team, Wood) == 100 && w.A.VillageCount(Team, Stone) == 100 && w.A.VillageCount(Team, Planks) == 100, "cancel refunds");
         Assert.True(w.A.StartUpgrade(NetConst.HostNetId, mill.Id), "start again");
         Assert.False(w.A.AddUpgradeWork(mill, UpgradeRules.Seconds(def, 2) * 0.5), "half way");
         Assert.Near(0.5, UpgradeRules.Progress(mill, def), 0.01, "progress");
