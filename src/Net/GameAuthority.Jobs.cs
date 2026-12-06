@@ -712,6 +712,8 @@ public sealed partial class GameAuthority
             }
         }
         if (board.DropOffs.Count > 0 && board.Priority[(int)JobCategory.Transport] > 0)
+        {
+            var room = new Dictionary<string, int>(); // 0.32: free room per item, once per board
             foreach (var pile in Piles.All)
             {
                 if (pile.Items == null || pile.Items.Count == 0) continue;
@@ -719,10 +721,36 @@ public sealed partial class GameAuthority
                 foreach (var e in pile.Items)
                     if (e == null || e.Count <= 0 || !VillageRules.CanDeposit(e.Item)) ok = false;
                 if (!ok || !DropOffWithin(board, pile.X, pile.Z, JobRules.HaulRadius)) continue;
-                board.Jobs.Add(new OpenJob { Cat = JobCategory.Transport, Order = UnitOrder.Haul, Target = pile.Id, Tag = "pile", Item = pile.Items[0].Item, X = pile.X, Z = pile.Z, Slots = 1, Urgency = 0.2 });
+                // 0.32 (playtest "no saplings anywhere"): haul what has room, saplings first. Before, the job always named the
+                // pile's first item (the sticks of a felled tree): once the sticks were full every felling pile was blocked
+                // and the saplings in it never reached the store, so foresters had nothing to plant.
+                string item = PileHaulItem(board.Team, pile, room);
+                board.Jobs.Add(new OpenJob { Cat = JobCategory.Transport, Order = UnitOrder.Haul, Target = pile.Id, Tag = "pile", Item = item ?? pile.Items[0].Item, X = pile.X, Z = pile.Z, Slots = 1,
+                    Urgency = item != null && ForestryRules.IsSapling(item) ? JobRules.SaplingHaulUrgency : 0.2 });
             }
+        }
         Prepare(board);
         return board;
+    }
+
+    /// <summary>
+    /// 0.32: the item of a pile a carrier takes: a sapling if the store has room for it, else the first item with room;
+    /// null if nothing in it fits. <paramref name="room"/> caches the free room per item (null = ask each time).
+    /// </summary>
+    string PileHaulItem(int team, ItemPile pile, Dictionary<string, int> room = null)
+    {
+        string first = null;
+        foreach (var e in pile.Items)
+        {
+            if (e == null || e.Count <= 0 || string.IsNullOrEmpty(e.Item)) continue;
+            int free;
+            if (room == null) free = FreeOf(team, e.Item, fresh: false);
+            else if (!room.TryGetValue(e.Item, out free)) room[e.Item] = free = FreeOf(team, e.Item, fresh: false);
+            if (free <= 0) continue;
+            if (ForestryRules.IsSapling(e.Item)) return e.Item;
+            first ??= e.Item;
+        }
+        return first;
     }
 
     /// <summary>

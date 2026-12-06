@@ -462,3 +462,47 @@ A/B-Vergleich ab.
 **Grenzen.** Arbeiter-Werkzeuge (≈150 Knoten bei 40 Arbeitern), Geländekacheln (je Kachel Gelände + Baum-MultiMeshes) und
 Fern-Bäume (3 MultiMeshes je Kachel) sind nicht zusammengefasst. Bäume haben keine LOD-Stufen; bei schwacher GPU wären
 LODs für die nahen Baum-Meshes und kürzere Schatten bei weitem Zoom der nächste Schritt.
+
+## 0.32 – Regen und Schnee vor der Kamera, Jahreszeit auf den Fern-Bäumen, Z-Fighting
+
+**Regen/Schnee.** Das Partikel-Volumen (Regen 48 × 28 × 48 m, Schnee 44 × 24 × 44 m) sitzt nicht mehr über dem
+Kamera-Fokus, sondern 9–22 m vor der Kamera (src/World/Precipitation.cs); bei nahem Zoom reicht es bis zum Helden und
+zum Boden, bei weitem Zoom fällt der Regen zwischen Kamera und Land – es regnet im ganzen Bild. Die Partikel leben in
+Weltkoordinaten, nur der Emitter wird je Bild versetzt (keine Allokation). Regen: 4 000 statt 3 000 Partikel, eigener
+Shader (Streifen entlang der Geschwindigkeit, also auch schräg im Sturm, mindestens ~1,3 px breit, nah an der Linse
+ausgeblendet, nachts gedimmt). Schnee: 3 000 statt 1 800 Flocken. Bei weitem Zoom verdichten Regen/Schnee den Dunst
+etwas. In Höhlen (Held unter Tage) fällt nichts, der Regen ist dort nur leise zu hören.
+
+Kosten (Testwelt, 1600×900, Rundgang `--tour-only=rainview`, Mittel über 2 s; GPU / Bildzeit / Draw Calls):
+
+| Zoom | ohne Regen | Regen 0.31-Platzierung | Regen 0.32 |
+|---|---|---|---|
+| 85 m | 3,34 ms / 6,79 ms / 647 | 3,40 ms / 7,03 ms / 652 | 3,21 ms / 7,04 ms / 652 |
+| 250 m | 3,54 ms / 7,66 ms / 640 | 3,42 ms / 7,74 ms / 644 | 3,46 ms / 7,50 ms / 644 |
+
+Der Unterschied liegt im Messrauschen (ein Draw Call mehr je Emitter wie bisher).
+
+**Jahreszeit fern.** Die Fern-Bäume (FarDecor, jenseits der nahen Kacheln) hatten einen eigenen Shader ohne
+Jahreszeit: bei weitem Zoom blieb der Wald hinter der Nähe grün. Jetzt lesen sie dieselben globalen Parameter wie die
+nahen Kronen (`season_leaf`, `season_leaf_shift`: Herbstfarben, Winterbraun, Schnee oben); Felsen bleiben wie nah
+unverändert. Das Gelände (auch die groben Kacheln) nutzte schon den Jahreszeit-Shader. Messung im Rundgang: mittlere
+Farbe des fernen Bildteils (Rot − Grün) Sommer −0,170 → Herbst −0,045 (ohne Fern-Jahreszeit −0,103); Helligkeit Winter
+0,822 (ohne 0,762). Keine Mehrkosten (eine Verzweigung im Fragment-Shader).
+
+**Z-Fighting.** Der Brunnen flackerte aus zwei Gründen: (1) Der Steinsockel (Fundament am Hang) hatte die Oberseite der
+Mauer und der dunklen Deckschicht in derselben Ebene (y = 0) – betraf alle Gebäude mit Steinsockel (Brunnen, Ofen,
+Steinmauer/-tor/-turm); die Mauer endet jetzt 1 cm tiefer. (2) Der Kontaktschatten (0.16) wird zur Kamera gezogen, um
+nicht mit dem Gelände zu flackern – um 0,2 % der Entfernung, ab ~40 m also mehr als die 8 cm hohe Bodenplatte; er
+malte dann flackernd über die Platte. Der Zug ist jetzt auf 3 cm + 0,02 % der Entfernung begrenzt. Ein Prüfer
+(src/World/ZFightScan.cs) sucht in allen 38 Gebäudemodellen samt Sockel deckungsgleiche, gleich ausgerichtete Flächen
+verschiedener Farbe, die nicht verdeckt sind: gefunden und behoben außerdem Truhe (Plankenfugen 3 mm → 8 mm vorstehend),
+Schießstand (Zaunlatten bündig mit dem Pfosten) und Werkzeugmacher (Rechen bündig mit dem Stiel); jetzt 0 Treffer.
+
+**Tests.** Rundgang `--tour-only=rainview`: Regen bei 20/85/170/250 m (Volumen < 25 m vor der Kamera, im Bild),
+`rain_250m_before` (0.31-Platzierung), Sturm, Nacht, kein Regen in der Höhle, Fernsicht Sommer/Herbst/Winter mit
+`_before`-Bildern, Schnee bei 170 m, Z-Fighting-Prüfer, Brunnen bei 12–140 m (Bodenplatte nie vom Kontaktschatten
+übermalt: vorher 20 von 144 Punkten, jetzt 0). Dazu `daynight`, `seasons`, `stormramp`, `cavefp`, `grounding`.
+
+**Grenzen.** Der Prüfer kennt nur Quader und Zylinderdeckel in achsparallelen Lagen (Dächer, schräge Teile, Mod-Modelle
+nicht). Weit entfernte Gebäude auf groben Geländekacheln können einen Teil ihres Kontaktschattens verlieren (dort ist er
+1–2 px groß).

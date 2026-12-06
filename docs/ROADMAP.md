@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 50 / 52 Stufen erledigt** (Version 0.31.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Stall, Reiter, Rammbock und feindliche Trupps (Stufe 54), dann Stabilisierung und Release 1.0 (Stufe 50)**
+**Stand: 50 / 52 Stufen erledigt** (Version 0.32.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Stall, Reiter, Rammbock und feindliche Trupps (Stufe 54), dann Stabilisierung und Release 1.0 (Stufe 50)**
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt · ✖ gestrichen
 

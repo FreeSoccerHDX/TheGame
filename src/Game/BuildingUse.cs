@@ -21,6 +21,8 @@ public enum BuildingUse
     Power,
     /// <summary>0.30 military: troop building without research (Schießstand): the troop window. The Kaserne stays Research (it also trains).</summary>
     Troops,
+    /// <summary>0.32: the marker "Wegpunkt": the waypoint window (name, icon, sharing).</summary>
+    Waypoint,
 }
 
 /// <summary>Rules of using buildings by hand (0.13; shared by the hover hint, Main.OnBuildingUsed and the authority).</summary>
@@ -51,6 +53,7 @@ public static class BuildingUseRules
     public static BuildingUse UseOf(BuildingDef def)
     {
         if (def == null) return BuildingUse.None;
+        if (WaypointRules.IsMarker(def)) return BuildingUse.Waypoint; // 0.32
         if (VillageRules.IsDropOff(def) || VillageRules.Trains(def)) return BuildingUse.Village;
         if (def.StorageSlots > 0) return IsWorkplace(def) ? BuildingUse.Produce : BuildingUse.Storage;
         if (MachineRules.IsMachine(def)) return BuildingUse.Machine;
@@ -71,6 +74,7 @@ public static class BuildingUseRules
         BuildingUse.Station => def.Station == "campfire" ? "kochen" : "herstellen",
         BuildingUse.Research => "forschen",
         BuildingUse.Power => "ansehen", // 0.16
+        BuildingUse.Waypoint => "bearbeiten", // 0.32
         _ => null,
     };
 
@@ -84,6 +88,7 @@ public static class BuildingUseRules
         BuildingUse.Station => def.Station == "campfire" ? "Kochen" : "Herstellen",
         BuildingUse.Research => "Forschen",
         BuildingUse.Power => "Ansehen", // 0.16
+        BuildingUse.Waypoint => "Bearbeiten", // 0.32
         _ => null,
     };
 }

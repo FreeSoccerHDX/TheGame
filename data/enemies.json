@@ -6,6 +6,8 @@
 //   name/plural   German names ("Wölfe greifen an!")
 //   health        hit points (workers have 40, the hero 100)
 //   damage        damage of one bite / blow; attackSeconds between two
+//   windup        0.32: seconds from the start of an attack to its hit (the damage lands then, the animation hits
+//                 then); missing = 0.42 × attackSeconds
 //   reach         metres between the bodies for a hit; radius = body radius
 //   speed         running speed as a factor of the worker speed (3.4 m/s); wanderSpeed = share of it while wandering
 //   aggroDay/Night  notices heroes and workers within this distance (blends with the darkness)
@@ -130,6 +132,7 @@
       "health": 420,
       "damage": 11,
       "attackSeconds": 2.0,
+      "windup": 0.95, // 0.32: a slow, heavy swing
       "reach": 1.3,
       "radius": 0.75,
       "speed": 0.9,

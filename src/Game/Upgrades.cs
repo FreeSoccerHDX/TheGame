@@ -33,7 +33,8 @@ public static class UpgradeRules
 
     /// <summary>A single work building (workers employed there; no wall, tower, field or pasture).</summary>
     public static bool CanUpgrade(BuildingDef def) =>
-        def != null && def.WorkerSlots > 0 && (def.Defense == null || DefenseRules.IsTower(def)) && !(def.StepHeight > 0) && def.Role == null; // 0.31: watchtowers too
+        def != null && ((def.WorkerSlots > 0 && (def.Defense == null || DefenseRules.IsTower(def)) && !(def.StepHeight > 0) && def.Role == null) // 0.31: watchtowers too
+            || GeneratorRules.UpgradesEfficiency(def)); // 0.32: the Holzgenerator (more kW, longer burn per log)
 
     /// <summary>Upgrade steps done (0..MaxLevel-1).</summary>
     public static int Tier(Building b) => Math.Clamp(b?.Tier ?? 0, 0, MaxLevel - 1);
@@ -135,7 +136,7 @@ public static class UpgradeRules
     {
         if (b == null || def == null || Level(b) >= MaxLevel) return "";
         var next = new Building { Def = b.Def, Tier = Tier(b) + 1 };
-        string text = $"{(DefenseRules.IsTower(def) ? "Schützen" : "Arbeiter")} {WorkerSlots(b, def)} → {WorkerSlots(next, def)}"; // 0.31: tower archers
+        string text = def.WorkerSlots > 0 ? $"{(DefenseRules.IsTower(def) ? "Schützen" : "Arbeiter")} {WorkerSlots(b, def)} → {WorkerSlots(next, def)}" : GeneratorRules.EffectText(b, def, next); // 0.31: tower archers; 0.32: generator
         if (def.StorageSlots > 0) text += $" · Lagerplätze {StorageSlots(b, def)} → {StorageSlots(next, def)}";
         if (DefenseRules.IsTower(def)) text += $" · {TowerRules.EffectText(b, def)}"; // 0.31
         return text;

@@ -33,16 +33,74 @@ public partial class VillageWindow : Control
     readonly Label _title, _status;
     readonly VBoxContainer _stock; // 0.31: one group per top category (StockCategories)
     readonly ScrollContainer _stockScroll;
-    /// <summary>0.31: highest stock list before it scrolls (smaller screens: less).</summary>
-    const float MaxStockHeight = 330;
+    // 0.32: tabs "Dorf" and "Lager" (town centre; a storehouse shows only "Lager") over one fixed page area.
+    public const string TabVillage = "Dorf", TabStock = "Lager";
+    const float StockWidth = 418, RowWidth = 196;
+    /// <summary>0.32: one width for both tabs (the wider "Lager" page with its scroll bar fits in it).</summary>
+    const float PageWidth = 830;
+    /// <summary>Highest page area (smaller screens: less, see FitPageHeight).</summary>
+    const float MaxPageHeight = 470, MinPageHeight = 240;
+    /// <summary>The tab shown last (kept while the game runs; a new window opens on it).</summary>
+    static string _lastTab = TabVillage;
+    string _tab = TabVillage;
+    readonly HBoxContainer _tabs;
+    readonly Button _tabVillage, _tabStock;
+    readonly MarginContainer _pages;
+    readonly HBoxContainer _pageStock;
+    readonly ScrollContainer _pageVillage;
+    readonly Label _quickHint;
+    const string QuickHint = "Shift+Klick auf einen Inventarplatz: ganzen Stapel einlagern · Strg+Klick: ein Stück";
 
-    void FitStockHeight()
+    /// <summary>0.32: the page area has one height on both tabs: the screen height minus the window frame, at most MaxPageHeight.</summary>
+    void FitPageHeight()
     {
-        if (!IsInstanceValid(_stockScroll)) return;
         float screen = GetViewport()?.GetVisibleRect().Size.Y ?? 900;
-        float max = Math.Clamp(screen - 560, 160, MaxStockHeight);
-        _stockScroll.CustomMinimumSize = new Vector2(0, Math.Min(_stock.GetCombinedMinimumSize().Y, max));
+        float h = Math.Clamp(screen - 250, MinPageHeight, MaxPageHeight);
+        if (Math.Abs(_pages.CustomMinimumSize.Y - h) > 0.5f) _pages.CustomMinimumSize = new Vector2(PageWidth, h);
     }
+
+    Button TabButton(string name, string tooltip)
+    {
+        var b = CraftingStyle.SmallButton(name, 140, 32, 15);
+        b.Name = "Tab" + name;
+        b.TooltipText = tooltip;
+        b.Pressed += () =>
+        {
+            ShowTab(name);
+            AudioManager.Play(Sfx.UiClick);
+        };
+        _tabs.AddChild(b);
+        return b;
+    }
+
+    /// <summary>0.32: the shown tab (TabVillage or TabStock).</summary>
+    public string Tab => _tab;
+
+    /// <summary>0.32: shows a tab (a storehouse always shows "Lager"); the town centre remembers it for the next opening.</summary>
+    public void ShowTab(string tab)
+    {
+        bool trains = VillageRules.Trains(BuildingDatabase.Get(_store?.Get(BuildingId)?.Def));
+        _tab = !trains || tab == TabStock ? TabStock : TabVillage;
+        if (trains) _lastTab = _tab;
+        StyleTabs();
+        _dirty = true;
+    }
+
+    void StyleTabs()
+    {
+        _pageStock.Visible = _tab == TabStock;
+        _pageVillage.Visible = _tab == TabVillage;
+        foreach (var (b, on) in new[] { (_tabVillage, _tab == TabVillage), (_tabStock, _tab == TabStock) })
+        {
+            b.AddThemeStyleboxOverride("normal", on ? CraftingStyle.RowSelected : CraftingStyle.Row);
+            b.AddThemeColorOverride("font_color", on ? UiTheme.Text : UiTheme.TextDim);
+        }
+    }
+
+    /// <summary>0.32: screen rectangle of a tab button (tests).</summary>
+    public Rect2 TabRect(string tab) => (tab == TabStock ? _tabStock : _tabVillage).IsVisibleInTree() ? (tab == TabStock ? _tabStock : _tabVillage).GetGlobalRect() : new Rect2();
+    /// <summary>0.32: the hint line about Shift/Ctrl+click (tests).</summary>
+    public string QuickHintText => _quickHint.Text;
     readonly Dictionary<string, (VBoxContainer Box, Label Header, GridContainer Grid)> _stockGroups = new();
     bool _foodOpen; // 0.31: the Nahrung row unfolds to the single foods
     readonly Label _stockEmpty, _depositInfo;
@@ -110,9 +168,9 @@ public partial class VillageWindow : Control
     /// <summary>0.17: the short job line under the window (with "(Regel)" where a rule sets the priority).</summary>
     public string JobsSummaryText => _jobsSummary.Text;
     /// <summary>Screen rectangles of the buttons (tests).</summary>
-    public Rect2 DepositRect => _deposit.GetGlobalRect();
-    public Rect2 TrainRect => _train.GetGlobalRect();
-    public Rect2 CancelRect => _cancel.GetGlobalRect();
+    public Rect2 DepositRect => UiReveal.Rect(_deposit); // 0.32: empty on the other tab
+    public Rect2 TrainRect => UiReveal.Rect(_train);
+    public Rect2 CancelRect => UiReveal.Rect(_cancel);
     public Rect2 ResearchRect => _research.GetGlobalRect();
     /// <summary>0.13: screen rectangles of a stockpile entry, "Entnehmen" and "Trinken" (tests).</summary>
     public Rect2 StockRowRect(string key) => _stockRows.TryGetValue(key ?? "", out var r) && r.IsVisibleInTree() ? r.GetGlobalRect() : new Rect2();
@@ -128,10 +186,10 @@ public partial class VillageWindow : Control
     public IEnumerable<string> StockCategoryNames => _stock.GetChildren().OfType<VBoxContainer>().Where(b => b.Visible).Select(b => b.Name.ToString().Replace("Group_", ""));
     /// <summary>0.31: the category a stockpile row sits in ("" = none; tests).</summary>
     public string StockRowCategory(string key) => _stockRows.TryGetValue(key ?? "", out var r) ? _stockGroups.FirstOrDefault(g => g.Value.Grid == r.GetParent() || g.Value.Box == r.GetParent()).Key ?? "" : "";
-    public Rect2 TakeRect => _take.GetGlobalRect();
+    public Rect2 TakeRect => UiReveal.Rect(_take);
     /// <summary>0.13: a button of the "Entnehmen" amount selector by its text ("+5", "Max", …), tests.</summary>
     public Rect2 TakeAmountButtonRect(string name) => _takeAmount.GetNodeOrNull<Button>(name)?.GetGlobalRect() ?? new Rect2();
-    public Rect2 DrinkRect => _drink.GetGlobalRect();
+    public Rect2 DrinkRect => UiReveal.Rect(_drink);
     /// <summary>0.13: the stockpile key selected for "Entnehmen" (null = none) and the chosen amount.</summary>
     public string TakeKey => _takeKey;
     public int TakeCount => _takeCount;
@@ -227,15 +285,27 @@ public partial class VillageWindow : Control
         close.Pressed += Close;
         header.AddChild(close);
 
-        var body = CraftingStyle.Quiet(UiTheme.HBox(16));
-        col.AddChild(body);
+        // 0.32: the town centre has two tabs, "Dorf" (training, well, jobs and rules) and "Lager" (the stockpile);
+        // both pages share one fixed area, so the window keeps its size and never grows past a small screen.
+        _tabs = CraftingStyle.Quiet(UiTheme.HBox(6));
+        _tabs.Name = "Tabs";
+        col.AddChild(_tabs);
+        _tabVillage = TabButton(TabVillage, "Arbeiter ausbilden, Dorfbrunnen, Arbeitsverteilung und Arbeiterregeln");
+        _tabStock = TabButton(TabStock, "Das Dorflager: Vorräte ansehen, entnehmen und einlagern");
+        _pages = CraftingStyle.Quiet(new MarginContainer { Name = "Pages" });
+        _pages.SizeFlagsVertical = SizeFlags.ExpandFill;
+        col.AddChild(_pages);
 
-        // ---- left: stockpile and "Alles einlagern"
+        // ---- page "Lager": stockpile (left), "Entnehmen" and "Alles einlagern" (right)
+        _pageStock = CraftingStyle.Quiet(UiTheme.HBox(16));
+        _pageStock.Name = "PageStock";
+        _pages.AddChild(_pageStock);
         var left = CraftingStyle.Quiet(UiTheme.VBox(8));
-        left.CustomMinimumSize = new Vector2(ColumnWidth, 0);
-        body.AddChild(left);
+        left.CustomMinimumSize = new Vector2(StockWidth, 0);
+        left.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _pageStock.AddChild(left);
         left.AddChild(CraftingStyle.Text("Dorflager", 15, UiTheme.AccentHover, bold: true));
-        var stockBox = new PanelContainer { MouseFilter = MouseFilterEnum.Pass };
+        var stockBox = new PanelContainer { MouseFilter = MouseFilterEnum.Pass, SizeFlagsVertical = SizeFlags.ExpandFill };
         stockBox.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
         left.AddChild(stockBox);
         var stockCol = CraftingStyle.Quiet(UiTheme.VBox(4));
@@ -243,24 +313,27 @@ public partial class VillageWindow : Control
         _stock = CraftingStyle.Quiet(UiTheme.VBox(6));
         _stock.Name = "Stock";
         _stock.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        // 0.31: a long stockpile scrolls inside its own area, so the window never grows past the screen (the
-        // buttons below - Arbeiterregeln, Entnehmen - stay reachable).
+        // 0.31: a long stockpile scrolls inside its own area; 0.32: the area fills the fixed page.
         _stockScroll = new ScrollContainer { Name = "StockScroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Pass };
+        _stockScroll.SizeFlagsVertical = SizeFlags.ExpandFill;
         _stockScroll.AddChild(_stock);
         stockCol.AddChild(_stockScroll);
-        _stock.MinimumSizeChanged += FitStockHeight;
         _stockEmpty = CraftingStyle.Text("Das Dorflager ist leer.", 14, UiTheme.TextDim);
         stockCol.AddChild(_stockEmpty);
         _capText = CraftingStyle.Text("", 12, UiTheme.TextDim);
         _capText.Name = "Capacity";
         _capText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _capText.CustomMinimumSize = new Vector2(ColumnWidth - 24, 0);
+        _capText.CustomMinimumSize = new Vector2(StockWidth - 24, 0);
         stockCol.AddChild(_capText);
 
+        var stockRight = CraftingStyle.Quiet(UiTheme.VBox(8));
+        stockRight.CustomMinimumSize = new Vector2(ColumnWidth, 0);
+        _pageStock.AddChild(stockRight);
         // 0.13: "Entnehmen" of the selected stockpile entry.
+        stockRight.AddChild(CraftingStyle.Text("Entnehmen und einlagern", 15, UiTheme.AccentHover, bold: true));
         var takeBox = new PanelContainer { Name = "Take", MouseFilter = MouseFilterEnum.Pass };
         takeBox.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
-        left.AddChild(takeBox);
+        stockRight.AddChild(takeBox);
         var takeCol = CraftingStyle.Quiet(UiTheme.VBox(6));
         takeBox.AddChild(takeCol);
         _takeTitle = CraftingStyle.Text("Entnehmen", 14, UiTheme.Text, bold: true);
@@ -272,34 +345,46 @@ public partial class VillageWindow : Control
             _dirty = true;
         };
         takeCol.AddChild(_takeAmount);
-        var takeRow = CraftingStyle.Quiet(UiTheme.HBox(8));
-        takeCol.AddChild(takeRow);
         _takeInfo = CraftingStyle.Text("", 12, UiTheme.TextDim);
         _takeInfo.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _takeInfo.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _takeInfo.CustomMinimumSize = new Vector2(150, 0);
-        takeRow.AddChild(_takeInfo);
-        _take = AccentButton("Entnehmen", 130);
+        _takeInfo.CustomMinimumSize = new Vector2(ColumnWidth - 24, 0);
+        takeCol.AddChild(_takeInfo);
+        _take = AccentButton("Entnehmen", 150);
         _take.Name = "TakeButton";
-        _take.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         _take.TooltipText = "Die gewählte Menge aus dem Dorflager ins Inventar nehmen";
         _take.Pressed += TakePressed;
-        takeRow.AddChild(_take);
-        left.AddChild(CraftingStyle.Quiet(new Control { SizeFlagsVertical = SizeFlags.ExpandFill }));
+        takeCol.AddChild(_take);
+        stockRight.AddChild(CraftingStyle.Quiet(new Control { SizeFlagsVertical = SizeFlags.ExpandFill }));
         _depositInfo = CraftingStyle.Text("", 13, UiTheme.TextDim);
         _depositInfo.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _depositInfo.CustomMinimumSize = new Vector2(ColumnWidth, 0);
-        left.AddChild(_depositInfo);
+        _depositInfo.MaxLinesVisible = 4;
+        stockRight.AddChild(_depositInfo);
         _deposit = AccentButton("Alles einlagern", 180);
         _deposit.Name = "Deposit";
         _deposit.TooltipText = "Rohstoffe und Nahrung aus deinem Inventar ins Dorflager legen (Werkzeuge und Setzlinge bleiben)";
         _deposit.Pressed += DepositPressed;
-        left.AddChild(_deposit);
+        stockRight.AddChild(_deposit);
+        // 0.32: single stacks from the inventory (InventoryWindow.QuickMove / QuickMoveOne).
+        _quickHint = CraftingStyle.Text(QuickHint, 12, UiTheme.AccentHover);
+        _quickHint.Name = "QuickHint";
+        _quickHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _quickHint.CustomMinimumSize = new Vector2(ColumnWidth, 0);
+        _quickHint.MouseFilter = MouseFilterEnum.Pass;
+        _quickHint.TooltipText = "Shift + Linksklick auf einen Inventarplatz: der ganze Stapel kommt ins Dorflager.\n"
+                                 + "Strg + Linksklick: nur ein Stück.\n"
+                                 + "Was nicht mehr ins Lager passt, bleibt im Inventar.";
+        stockRight.AddChild(_quickHint);
 
-        // ---- right: worker training (town centre)
+        // ---- page "Dorf": worker training (left), well, job distribution and rules (right)
+        _pageVillage = new ScrollContainer { Name = "PageVillage", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Pass };
+        _pages.AddChild(_pageVillage);
+        var villageRow = CraftingStyle.Quiet(UiTheme.HBox(16));
+        villageRow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _pageVillage.AddChild(villageRow);
         _trainColumn = CraftingStyle.Quiet(UiTheme.VBox(8));
         _trainColumn.CustomMinimumSize = new Vector2(ColumnWidth, 0);
-        body.AddChild(_trainColumn);
+        villageRow.AddChild(_trainColumn);
         _trainColumn.AddChild(CraftingStyle.Text("Arbeiter ausbilden", 15, UiTheme.AccentHover, bold: true));
         var trainBox = new PanelContainer { MouseFilter = MouseFilterEnum.Pass };
         trainBox.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
@@ -314,6 +399,8 @@ public partial class VillageWindow : Control
         head.AddChild(htext);
         htext.AddChild(CraftingStyle.Text("Arbeiter", 18, UiTheme.Text, bold: true));
         _trainCost = CraftingStyle.Text("", 13, UiTheme.TextDim);
+        _trainCost.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _trainCost.CustomMinimumSize = new Vector2(ColumnWidth - 90, 0);
         htext.AddChild(_trainCost);
         _population = CraftingStyle.Text("", 14, UiTheme.Text);
         tcol.AddChild(_population);
@@ -345,10 +432,14 @@ public partial class VillageWindow : Control
         _progress = UiTheme.WorkBar(ColumnWidth, 10);
         _trainColumn.AddChild(_progress);
 
-        // 0.13: drinking for free at the town centre (below the training, same column).
+        var villageRight = CraftingStyle.Quiet(UiTheme.VBox(8));
+        villageRight.CustomMinimumSize = new Vector2(ColumnWidth, 0);
+        villageRight.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        villageRow.AddChild(villageRight);
+        // 0.13: drinking for free at the town centre.
         _drinkColumn = CraftingStyle.Quiet(UiTheme.VBox(8));
         _drinkColumn.Name = "Drink";
-        _trainColumn.AddChild(_drinkColumn);
+        villageRight.AddChild(_drinkColumn);
         _drinkColumn.AddChild(CraftingStyle.Text("Dorfbrunnen", 15, UiTheme.AccentHover, bold: true));
         var drinkBox = new PanelContainer { MouseFilter = MouseFilterEnum.Pass };
         drinkBox.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
@@ -373,41 +464,45 @@ public partial class VillageWindow : Control
         drow.AddChild(_drink);
 
         // ---- job priorities (town centre, 0.12; 0.13: a window of its own behind the button "Arbeitsverteilung", JobsPopup.cs)
-        _jobsColumn = CraftingStyle.Quiet(UiTheme.VBox(4));
+        _jobsColumn = CraftingStyle.Quiet(UiTheme.VBox(6));
         _jobsColumn.Name = "Jobs";
-        col.AddChild(_jobsColumn);
+        villageRight.AddChild(_jobsColumn);
+        _jobsColumn.AddChild(CraftingStyle.Text("Arbeit und Regeln", 15, UiTheme.AccentHover, bold: true));
+        var jobsBox = new PanelContainer { MouseFilter = MouseFilterEnum.Pass };
+        jobsBox.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
+        _jobsColumn.AddChild(jobsBox);
+        var jcol = CraftingStyle.Quiet(UiTheme.VBox(8));
+        jobsBox.AddChild(jcol);
         _jobsSummary = CraftingStyle.Text("", 13, UiTheme.TextDim);
         _jobsSummary.Name = "JobsSummary";
         _jobsSummary.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _jobsSummary.CustomMinimumSize = new Vector2(ColumnWidth, 0);
-        _jobsColumn.AddChild(_jobsSummary);
+        _jobsSummary.CustomMinimumSize = new Vector2(ColumnWidth - 30, 0);
+        jcol.AddChild(_jobsSummary);
         _jobsPopup = new JobsPopup();
         _jobsPopup.Chosen += ChoosePriority;
         AddChild(_jobsPopup);
         // 0.17: worker intelligence level (skill tree "Führung") and the button of the rules window.
-        var intelRow = CraftingStyle.Quiet(UiTheme.HBox(10));
-        _jobsColumn.AddChild(intelRow);
         _intelLine = CraftingStyle.Text("", 13, new Color(0.56f, 0.71f, 0.94f));
         _intelLine.Name = "Intelligence";
         _intelLine.MouseFilter = MouseFilterEnum.Pass; // 0.30: tooltip
-        _intelLine.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _intelLine.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _intelLine.CustomMinimumSize = new Vector2(ColumnWidth, 0);
-        intelRow.AddChild(_intelLine);
+        _intelLine.CustomMinimumSize = new Vector2(ColumnWidth - 30, 0);
+        jcol.AddChild(_intelLine);
         _rulesButton = CraftingStyle.SmallButton("Arbeiterregeln", 150, 30, 14);
         _rulesButton.Name = "RulesButton";
         _rulesButton.TooltipText = "Wenn-Dann-Regeln für die Arbeiter (ab Arbeiter-Intelligenz Stufe 3, Skillbaum „Führung“)";
-        _rulesButton.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _rulesButton.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         _rulesButton.Pressed += () =>
         {
             _jobsPopup.Close();
             _rulesPopup.Toggle();
             _dirty = true;
         };
-        intelRow.AddChild(_rulesButton);
+        jcol.AddChild(_rulesButton);
         _rulesPopup = new WorkerRulesPopup();
         _rulesPopup.Changed += rules => Send(new SetWorkerRulesCommand(rules));
         AddChild(_rulesPopup);
+        StyleTabs();
     }
 
     static Button AccentButton(string text, float width)
@@ -507,7 +602,10 @@ public partial class VillageWindow : Control
         _jobsColumn.Visible = _jobsButton.Visible = VillageRules.Trains(def);
         if (!VillageRules.Trains(def)) _jobsPopup.Close();
         if (!VillageRules.Trains(def)) _rulesPopup.Close(); // 0.17
-        _deposit.Visible = _depositInfo.Visible = VillageRules.IsDropOff(def);
+        _deposit.Visible = _depositInfo.Visible = _quickHint.Visible = VillageRules.IsDropOff(def);
+        _tabs.Visible = VillageRules.Trains(def); // 0.32: a storehouse has only the stockpile
+        _tab = VillageRules.Trains(def) ? _lastTab : TabStock;
+        StyleTabs();
         if (!same)
         {
             _count = 1;
@@ -520,6 +618,7 @@ public partial class VillageWindow : Control
         _rangeCheck = 0.25;
         _baseTrained = -1;
         StampTraining(b);
+        FitPageHeight(); // 0.32
         Refresh();
         Place();
         if (!same) AudioManager.Play(Sfx.InventoryOpen);
@@ -540,6 +639,12 @@ public partial class VillageWindow : Control
     void HookInventoryWindow()
     {
         var inv = GetParent()?.GetNodeOrNull<InventoryWindow>("Inventory");
+        if (inv != null) // 0.32: Shift/Ctrl+click on an inventory slot puts it into the stockpile
+        {
+            inv.QuickMove = DepositStack;
+            inv.QuickMoveOne = DepositOne;
+            inv.QuickMoveHint = "Shift+Klick: Stapel einlagern · Strg+Klick: ein Stück";
+        }
         if (inv == _inventoryWindow) return;
         UnhookInventoryWindow();
         _inventoryWindow = inv;
@@ -549,6 +654,9 @@ public partial class VillageWindow : Control
     void UnhookInventoryWindow()
     {
         if (_inventoryWindow == null) return;
+        if (_inventoryWindow.QuickMove == DepositStack) _inventoryWindow.QuickMove = null; // 0.32
+        if (_inventoryWindow.QuickMoveOne == DepositOne) _inventoryWindow.QuickMoveOne = null;
+        if (_inventoryWindow.QuickMove == null) _inventoryWindow.QuickMoveHint = null;
         _inventoryWindow.Closed -= Close;
         _inventoryWindow = null;
     }
@@ -577,6 +685,7 @@ public partial class VillageWindow : Control
             _jobsTimer = 1.0; // worker counts and capacities change without a village event
             _dirty = true;
         }
+        FitPageHeight(); // 0.32
         if (_dirty) Refresh();
         UpdateProgress();
         UpdateDrink();
@@ -684,8 +793,9 @@ public partial class VillageWindow : Control
             .OrderBy(kv => Array.IndexOf(VillageRules.BarKeys, kv.Key) is int i && i >= 0 ? i : 99)
             .ThenBy(kv => VillageRules.NameOf(kv.Key)).ToList();
         _stockEmpty.Visible = items.Count == 0;
-        int capItems = Capacity("item.wood"), capFood = Capacity(VillageRules.Food), capWater = Capacity(VillageRules.Water);
-        _capText.Text = capItems == int.MaxValue ? "" : $"Platz je Rohstoff: {UiTheme.Number(capItems)} · Nahrung: {UiTheme.Number(capFood)} · Wasser: {UiTheme.Number(capWater)} (jedes Lager erweitert ihn)";
+        int capItems = Capacity("item.wood"), capFood = Capacity(FoodRules.Bread), capWater = Capacity(VillageRules.Water);
+        // 0.32: every food item has its own (lower) limit; Nahrung is only their sum.
+        _capText.Text = capItems == int.MaxValue ? "" : $"Platz je Rohstoff: {UiTheme.Number(capItems)} · je Lebensmittel: {UiTheme.Number(capFood)} · Wasser: {UiTheme.Number(capWater)} (jedes Lager erweitert ihn)";
         _capText.Visible = _capText.Text.Length > 0;
         // 0.13: the rows are buttons (select for "Entnehmen") and stay while their key stays, so a click is never
         // lost to the periodic refresh. 0.31: grouped by top category (StockCategories); the Nahrung row is the
@@ -728,18 +838,19 @@ public partial class VillageWindow : Control
                 }
                 if (key == VillageRules.Food) g.Box.MoveChild(row, 1); // below the (hidden) header, above the foods
                 else g.Grid.MoveChild(row, index++);
-                int cap = VillageRules.IsFood(key) ? int.MaxValue : Capacity(key); // 0.15: food shares the Nahrung capacity
+                int cap = Capacity(key); // 0.32: every food item has its own cap; the Nahrung row (sum) has none
                 if (key == VillageRules.Food)
                 {
                     row.TooltipText = (_foodOpen ? "Klick: Lebensmittel zuklappen" : "Klick: alle Lebensmittel einzeln zeigen")
-                        + "\nSumme aller Lebensmittel in Nahrungspunkten:\n" + VillageRules.FoodBreakdown(_village.Of(Team));
+                        + "\nSumme aller Lebensmittel in Nahrungspunkten:\n" + VillageRules.FoodBreakdown(_village.Of(Team))
+                        + $"\nJedes Lebensmittel hat ein eigenes Limit ({UiTheme.Number(Capacity(FoodRules.Bread))} Stück je Sorte)."; // 0.32
                     if (row.GetNodeOrNull<Label>("Line/Name") is { } name) name.Text = (_foodOpen ? "▾ " : "▸ ") + VillageRules.NameOf(key);
                 }
                 double fill = StorageRules.Fill(n, cap);
                 var count = row.GetNode<Label>("Line/Count");
                 count.Text = StorageRules.Text(n, cap);
                 count.AddThemeColorOverride("font_color", fill >= 1 ? new Color(1f, 0.45f, 0.4f) : fill >= 0.9 ? UiTheme.Warning : UiTheme.Text);
-                row.CustomMinimumSize = new Vector2(Math.Max(170, row.GetNode<Control>("Line").GetCombinedMinimumSize().X + 6), 30);
+                row.CustomMinimumSize = new Vector2(RowWidth, 30); // 0.32: fixed (long names are cut, the tooltip has them), so the window keeps its width
                 bool selected = key == _takeKey;
                 row.AddThemeStyleboxOverride("normal", selected ? RowSelected : RowNormal);
                 row.AddThemeStyleboxOverride("hover", selected ? RowSelected : RowHover);
@@ -775,7 +886,7 @@ public partial class VillageWindow : Control
     Button StockRow(string key)
     {
         bool takeable = VillageRules.CanWithdraw(key);
-        var row = new Button { Name = "Row_" + key, FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(170, 30) };
+        var row = new Button { Name = "Row_" + key, FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(RowWidth, 30) };
         row.AddThemeStyleboxOverride("normal", RowNormal);
         row.AddThemeStyleboxOverride("hover", RowHover);
         row.AddThemeStyleboxOverride("pressed", RowSelected);
@@ -798,13 +909,15 @@ public partial class VillageWindow : Control
         line.AddChild(icon);
         var name = CraftingStyle.Text(VillageRules.NameOf(key), 14, UiTheme.Text);
         name.Name = "Name";
-        name.CustomMinimumSize = new Vector2(62, 0);
+        name.CustomMinimumSize = new Vector2(40, 0);
+        name.ClipText = true; // 0.32: the row has a fixed width
+        name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         name.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         line.AddChild(name);
         var count = CraftingStyle.Text("", 15, UiTheme.Text, bold: true);
         count.Name = "Count";
-        count.CustomMinimumSize = new Vector2(72, 0);
+        count.CustomMinimumSize = new Vector2(62, 0);
         count.HorizontalAlignment = HorizontalAlignment.Right;
         count.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         line.AddChild(count);
@@ -895,8 +1008,8 @@ public partial class VillageWindow : Control
         {
             if (!VillageRules.CanDeposit(item)) continue;
             int n = _inventory.Count(item);
-            var (key, per) = VillageRules.KeyOf(item);
-            parts.Add(key == VillageRules.Food ? $"{n} {ItemDatabase.NameOf(item)} (= {n * per} Nahrung)" : $"{n} {ItemDatabase.NameOf(item)}");
+            int per = VillageRules.FoodValue(item);
+            parts.Add(VillageRules.IsFood(item) ? $"{n} {ItemDatabase.NameOf(item)} (= {n * per} Nahrung)" : $"{n} {ItemDatabase.NameOf(item)}");
         }
         if (_inventory != null) // 0.13: unused spare tools (the best of each class stays with the hero)
             for (int i = 0; i < _inventory.SlotCount; i++)
@@ -976,6 +1089,21 @@ public partial class VillageWindow : Control
         DepositPressed();
         return true;
     }
+
+    bool DepositStack(int slot) => DepositSlot(slot, 0);
+    bool DepositOne(int slot) => DepositSlot(slot, 1);
+
+    /// <summary>0.32: Shift+click (whole stack, count 0) / Ctrl+click (one item) on an inventory slot while the window is open.</summary>
+    bool DepositSlot(int slot, int count)
+    {
+        if (!IsOpen || _session?.Actions == null || _inventory == null || _inventory[slot].IsEmpty) return false;
+        Send(new VillageDepositCommand(BuildingId, null, slot, count));
+        AudioManager.Play(Sfx.UiClick);
+        return true;
+    }
+
+    /// <summary>0.32: Shift+click (count 0) or Ctrl+click (count 1) on an inventory slot as the inventory window hands it over (tests, MP).</summary>
+    internal bool PressDepositSlot(int slot, int count) => DepositSlot(slot, count);
 
     void DepositPressed()
     {

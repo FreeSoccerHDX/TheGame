@@ -93,6 +93,13 @@ public sealed class BuildingDef
     public int StorageCap { get; set; }
     /// <summary>Jobs (0.12): Nahrung points of storage capacity this finished building adds (food is stored as points).</summary>
     public int FoodStorageCap { get; set; }
+    /// <summary>
+    /// 0.32: storage capacity this finished building adds for each food item (bread, apples, …), in items; food
+    /// no longer shares one Nahrung capacity. Unset: 30 % of <see cref="StorageCap"/> (see EffectiveFoodItemCap).
+    /// </summary>
+    public int? FoodItemCap { get; set; }
+    /// <summary>0.32: <see cref="FoodItemCap"/>, else 30 % of <see cref="StorageCap"/>.</summary>
+    public int EffectiveFoodItemCap => Math.Max(0, FoodItemCap ?? StorageCap * 3 / 10);
     /// <summary>0.13: units of the water stock (VillageRules.Water) this finished building adds.</summary>
     public int WaterStorageCap { get; set; }
     /// <summary>Jobs (0.12): job category of the workplace ("wood", "stone", "food"); null = "food".</summary>
@@ -262,6 +269,15 @@ public sealed class Building
     /// <summary>0.31: crew limit of a work building or watchtower (places the job board fills; null = every place). See TowerRules.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public int? Crew { get; set; }
+    /// <summary>0.32: the fuel item burning in a generator right now (lit from the storage, can not be taken back); null = cold. See GeneratorRules.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string BurnItem { get; set; }
+    /// <summary>0.32: seconds of running left on <see cref="BurnItem"/> (runs down only while the network draws power).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public float BurnLeft { get; set; }
+    /// <summary>0.32: a generator switched off by the player ("Deaktiviert"): keeps its fuel, burns nothing, delivers nothing.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Off { get; set; }
 
     /// <summary>Footprint of this building (needs its definition; unknown definition = 1×1).</summary>
     public Footprint GetFootprint(BuildingDef def = null)
@@ -293,6 +309,9 @@ public sealed class Building
         Upgrade = Upgrade,
         Troops = Troops?.Clone(), // 0.30
         Crew = Crew, // 0.31
+        BurnItem = BurnItem, // 0.32 generators
+        BurnLeft = BurnLeft,
+        Off = Off,
     };
 }
 

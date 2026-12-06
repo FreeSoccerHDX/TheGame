@@ -17,7 +17,8 @@ public static class WorkerFoodTests
     public static void Register(Action<string, Action> add)
     {
         add("foodstock: food stays real items; Nahrung = points; costs paid from items with exact change; refunds as bread/apples", StockItems);
-        add("foodstock: shared Nahrung capacity in points; every food item can be withdrawn at the town centre", CapacityAndWithdraw);
+        add("foodstock: 0.32 every food item has its own cap (no shared Nahrung cap); every food item can be withdrawn at the town centre", CapacityAndWithdraw);
+        add("foodstock: 0.32 Nahrung refunds respect the per-item caps; Shift/Ctrl+click deposits one slot or one item", SlotDepositAndRefund);
         add("foodstock: a 0.14 village (village.food) becomes bread and apples on load; version 2 round trip", Migration);
         add("foodstock: the mirror follows food payments (item entries and change) through VillageEvents", MirrorSync);
         add("workerfood: a hungry worker walks to the town centre, fills its slot, eats; hunger drops", FetchAndEat);
@@ -116,17 +117,58 @@ public static class WorkerFoodTests
         Assert.True(VillageRules.FoodBreakdown(s.Of(Team)).Contains("Brot"), "breakdown names the food: " + VillageRules.FoodBreakdown(s.Of(Team)));
     }
 
+    static void SlotDepositAndRefund()
+    {
+        var w = Setup();
+        int cap = w.A.StorageCapacity(Team, Bread);
+        // Training costs still spend Nahrung across the food items; a refund comes back only as far as the caps allow.
+        w.A.Village.Take(Team, Food, 1_000_000);
+        w.A.Village.Add(Team, Fish, 20); // 300 Nahrung
+        int before = Stock(w, Food);
+        w.A.Handle(Me, new TrainUnitCommand(w.Tc.Id, 2));
+        Assert.Equal(before - 100, Stock(w, Food), "two workers cost 100 Nahrung from the fish");
+        w.A.Village.Add(Team, Bread, cap - Stock(w, Bread)); // bread full
+        w.A.Handle(Me, new TrainUnitCommand(w.Tc.Id, -2));
+        Assert.Equal(cap, Stock(w, Bread), "the refund does not lift bread above its cap");
+        Assert.True(Stock(w, Apple) <= w.A.StorageCapacity(Team, Apple), "nor apples");
+        // Shift+click: one slot (the whole stack); Ctrl+click: one item.
+        w.A.Village.Take(Team, Food, 1_000_000);
+        w.Inv.Add(Apple, 7);
+        w.Inv.Add(Wood, 4);
+        int slot = Enumerable.Range(0, w.Inv.SlotCount).First(i => w.Inv[i].Item == Apple);
+        w.A.Handle(Me, new VillageDepositCommand(w.Tc.Id, null, slot, 1));
+        Assert.Equal(6, w.Inv.Count(Apple), "Ctrl+click: one apple went in");
+        Assert.Equal(1, Stock(w, Apple), "one apple in the stockpile");
+        w.A.Handle(Me, new VillageDepositCommand(w.Tc.Id, null, slot));
+        Assert.Equal(0, w.Inv.Count(Apple), "Shift+click: the rest of the stack went in");
+        Assert.Equal(7, Stock(w, Apple), "seven apples in the stockpile");
+        Assert.Equal(4, w.Inv.Count(Wood), "the other slot stays");
+        // A full item stays in the inventory.
+        w.A.Village.Add(Team, Apple, cap - Stock(w, Apple));
+        w.Inv.Add(Apple, 3);
+        slot = Enumerable.Range(0, w.Inv.SlotCount).First(i => w.Inv[i].Item == Apple);
+        w.A.Handle(Me, new VillageDepositCommand(w.Tc.Id, null, slot));
+        Assert.Equal(3, w.Inv.Count(Apple), "full: apples stay");
+        Assert.Equal(cap, Stock(w, Apple), "not above the cap");
+        // An empty slot does nothing.
+        int empty = w.Inv.FirstEmptySlot();
+        w.A.Handle(Me, new VillageDepositCommand(w.Tc.Id, null, empty));
+        Assert.Equal(cap, Stock(w, Apple), "nothing changed");
+    }
+
     static void CapacityAndWithdraw()
     {
         var w = Setup();
-        int cap = w.A.StorageCapacity(Team, Food);
-        Assert.True(cap > 0 && cap < int.MaxValue, "food capacity in points: " + cap);
-        Assert.Equal(cap / 30, w.A.StorageCapacity(Team, Bread), "bread capacity = points / 30");
-        w.A.Village.Add(Team, Fish, (cap - 30) / 15); // almost full
-        int free = w.A.StorageFree(Team, Bread);
-        Assert.True(free <= 2, "little room for bread: " + free);
-        Assert.Equal(free, w.A.VillageDeposit(Team, Bread, 10), "only what fits in points");
-        Assert.True(Stock(w, Food) <= cap, "never above the shared capacity");
+        Assert.Equal(int.MaxValue, w.A.StorageCapacity(Team, Food), "0.32: Nahrung is only the sum (no cap)");
+        int cap = w.A.StorageCapacity(Team, Bread);
+        Assert.True(cap > 0 && cap < w.A.StorageCapacity(Team, Wood), "a food item has a lower cap than wood: " + cap);
+        Assert.Equal(cap, w.A.StorageCapacity(Team, Fish), "every food item the same cap");
+        w.A.Village.Add(Team, Fish, cap); // fish full
+        Assert.Equal(0, w.A.VillageDeposit(Team, Fish, 5), "no more fish");
+        int bread0 = Stock(w, Bread);
+        Assert.Equal(Math.Min(10, cap - bread0), w.A.VillageDeposit(Team, Bread, 10), "full fish do not block bread");
+        Assert.Equal(cap - bread0, w.A.StorageFree(Team, Bread) + Math.Min(10, cap - bread0), "free bread room in items");
+        Assert.True(Stock(w, Fish) <= cap && Stock(w, Bread) <= cap, "never above the per-item caps");
         // Withdraw real food items at the town centre.
         w.A.Village.Add(Team, Apple, 8);
         w.A.Handle(Me, new VillageWithdrawCommand(w.Tc.Id, Apple, 5));

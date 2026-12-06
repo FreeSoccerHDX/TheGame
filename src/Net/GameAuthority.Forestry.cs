@@ -12,12 +12,20 @@ namespace ModularSandbox.Net;
 // the snapshot); TickForestry lets it grow into a tree and clears the stumps of felled trees after
 // 3–5 minutes. Work areas of forester, hunter and gatherer can be moved (SetWorkAreaCommand,
 // Building.Food.AreaX/Z, synced with the building).
+// 0.32 natural regrowth: a cleared stump spot sprouts a wild sapling of the same kind with a chance, 4–10 minutes
+// later (ForestryRules.SproutAt; TreePlant.Wild, foresters do not count it). Runs in the same 2 s scan for every
+// region, near or far from the players, so felled forests come back without a forester (only more slowly and thinner).
 public sealed partial class GameAuthority
 {
     /// <summary>A stump vanished (node) — tests, logs.</summary>
     public event Action<ResourceId> StumpCleared;
 
     double _forestTimer;
+    /// <summary>0.32: cleared spots that cannot sprout (a building, a sapling next door, water): not looked at again this session.</summary>
+    readonly HashSet<ResourceId> _noSprout = new();
+    /// <summary>0.32: wild saplings that sprouted on cleared stump spots (tests, logs).</summary>
+    public event Action<ResourceId> WildSprouted;
+    public int WildSprouts { get; private set; }
 
     /// <summary>PlantSaplingCommand / SetWorkAreaCommand; true if the command was one of them.</summary>
     bool HandleForestry(int netId, Player p, GameCommand command)
@@ -33,6 +41,7 @@ public sealed partial class GameAuthority
             case DebugForestCommand c:
                 if (!AllowDebugCommands) return true;
                 if (c.Advance > 0) DebugForestAdvance(c.Advance);
+                if (c.Sprout) DebugSprout(p.X, p.Z, DebugSproutRadius); // 0.32
                 if (c.GiveCount > 0 && c.GiveCount <= 100 && ForestryRules.IsSapling(c.GiveItem))
                 {
                     p.Inventory.Add(c.GiveItem, Math.Min(c.GiveCount, p.Inventory.SpaceFor(c.GiveItem)));
@@ -107,7 +116,7 @@ public sealed partial class GameAuthority
     {
         var (cx, cz) = ForestryRules.AreaCentre(b);
         double r = FoodRules.ForestRange + 1;
-        int n = Changes.Find((id, s) => ForestryRules.IsSapling(s) && FoodDist(s.Plant.X, s.Plant.Z, cx, cz) <= r).Count;
+        int n = Changes.Find((id, s) => ForestryRules.IsSapling(s) && !s.Plant.Wild && FoodDist(s.Plant.X, s.Plant.Z, cx, cz) <= r).Count;
         return n + (b.Food?.Saplings?.Count ?? 0);
     }
 
@@ -253,10 +262,10 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>Puts a sapling into the cell (state with Plant, broadcast).</summary>
-    void PlantAt(ResourceId id, double x, double z, bool conifer, long byBuilding, int byNetId)
+    void PlantAt(ResourceId id, double x, double z, bool conifer, long byBuilding, int byNetId, bool wild = false)
     {
         double now = Changes.Now;
-        var plant = new TreePlant(Math.Round(x, 3), Math.Round(z, 3), conifer, ForestryRules.ScaleFor(Changes.Seed, id, now), now, false);
+        var plant = new TreePlant(Math.Round(x, 3), Math.Round(z, 3), conifer, ForestryRules.ScaleFor(Changes.Seed, id, now), now, false) { Wild = wild };
         var def = ResourceDatabase.Get(conifer ? ResourceDatabase.ConiferTree : ResourceDatabase.BroadleafTree);
         var state = new ResourceState(0, ResourceRules.MaxUnits(def, plant.Scale), NodeStatus.Active, now) { Plant = plant };
         Changes.ApplyState(id, state);
@@ -276,10 +285,16 @@ public sealed partial class GameAuthority
         int seed = Changes.Seed;
         var due = Changes.Find((id, s) => id.Kind == ResourceKind.Tree
             && ((ForestryRules.IsSapling(s) && ForestryRules.SaplingGrown(s.Plant, now))
-                || (s.Status == NodeStatus.Depleted && !s.Cleared && now - s.LastTime >= ForestryRules.StumpSeconds(seed, id))));
+                || (s.Status == NodeStatus.Depleted && !s.Cleared && now - s.LastTime >= ForestryRules.StumpSeconds(seed, id))
+                || (s.Status == NodeStatus.Depleted && s.Cleared && now >= ForestryRules.SproutAt(seed, id, s.LastTime) && !_noSprout.Contains(id))));
         bool grew = false;
         foreach (var (id, s) in due)
         {
+            if (s.Cleared)
+            {
+                Sprout(id, s);
+                continue;
+            }
             if (ForestryRules.IsSapling(s))
             {
                 var p = s.Plant;
@@ -301,7 +316,57 @@ public sealed partial class GameAuthority
         if (grew) _areaNodes.Clear(); // cached work area node lists (GameAuthority.UnitSim.cs) must see the new trees
     }
 
+    /// <summary>0.32: a wild sapling of the felled tree's kind sprouts on its cleared spot (if the spot is still free).</summary>
+    void Sprout(ResourceId id, ResourceState s)
+    {
+        double x, z;
+        bool conifer;
+        if (s.Plant != null)
+        {
+            x = s.Plant.X;
+            z = s.Plant.Z;
+            conifer = s.Plant.Conifer;
+        }
+        else if (Nodes != null && Nodes.TryGet(id, out var f) && f.Def != null)
+        {
+            x = f.X;
+            z = f.Z;
+            conifer = f.Def.Id == ResourceDatabase.ConiferTree;
+        }
+        else
+        {
+            _noSprout.Add(id);
+            return;
+        }
+        if (!PlantSpotOk(id, x, z, null))
+        {
+            _noSprout.Add(id); // built over, a sapling or tree too close, water: this spot stays free
+            return;
+        }
+        PlantAt(id, x, z, conifer, 0, 0, wild: true);
+        WildSprouts++;
+        WildSprouted?.Invoke(id);
+    }
+
     // ---------------------------------------------------------------- tests
+
+    /// <summary>0.32 tests: DebugForestCommand.Sprout acts on cleared stump spots within this distance of the sender's hero.</summary>
+    public const double DebugSproutRadius = 30;
+
+    /// <summary>0.32 tests: every cleared stump spot within <paramref name="radius"/> of (x, z) sprouts a wild sapling now (whatever its roll). Returns how many.</summary>
+    public int DebugSprout(double x, double z, double radius)
+    {
+        int n0 = WildSprouts;
+        foreach (var (id, s) in Changes.Find((id, s) => id.Kind == ResourceKind.Tree && s.Status == NodeStatus.Depleted && s.Cleared))
+        {
+            double px, pz;
+            if (s.Plant != null) (px, pz) = (s.Plant.X, s.Plant.Z);
+            else if (Nodes != null && Nodes.TryGet(id, out var f)) (px, pz) = (f.X, f.Z);
+            else continue;
+            if (FoodDist(px, pz, x, z) <= radius) Sprout(id, s);
+        }
+        return WildSprouts - n0;
+    }
 
     /// <summary>Tests: moves every sapling's time of planting and every stump's time of felling <paramref name="seconds"/> into the past.</summary>
     public void DebugForestAdvance(double seconds)

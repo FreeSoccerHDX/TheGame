@@ -17,6 +17,9 @@ public partial class Compass : Control
     /// <summary>0.15: the camera the clicks turn (set by the HUD every frame).</summary>
     public CameraRig Rig { get; set; }
 
+    /// <summary>0.32: waypoint marks on the rim: direction from the hero (world dx, dz) and colour; null = none.</summary>
+    public Func<System.Collections.Generic.IReadOnlyList<(double Dx, double Dz, Color Color)>> Markers { get; set; }
+
     /// <summary>0.15: the last click (tests): +1 = step, 0 = north.</summary>
     public int Clicks { get; private set; }
 
@@ -78,7 +81,26 @@ public partial class Compass : Control
         var side = new Vector2(-dir.Y, dir.X);
         DrawColoredPolygon(new[] { c + dir * (r - 16), c + side * 6, c - side * 6 }, new Color(0.86f, 0.3f, 0.27f));
         DrawColoredPolygon(new[] { c - dir * (r - 16), c - side * 6, c + side * 6 }, new Color(0.85f, 0.88f, 0.9f));
+        DrawWaypointMarks(c, r, a); // 0.32
         var labelPos = c + dir * (r - 8) + new Vector2(-4.5f, 5f);
         DrawString(ThemeDB.FallbackFont, labelPos, "N", HorizontalAlignment.Left, -1, 13, UiTheme.Text);
+    }
+
+    /// <summary>0.32: small coloured dots on the rim towards the nearest waypoints (world north = −Z, turned with the camera).</summary>
+    void DrawWaypointMarks(Vector2 c, float r, float yaw)
+    {
+        var marks = Markers?.Invoke();
+        if (marks == null) return;
+        float cos = Mathf.Cos(yaw), sin = Mathf.Sin(yaw);
+        foreach (var (dx, dz, color) in marks)
+        {
+            double len = Math.Sqrt(dx * dx + dz * dz);
+            if (len < 1e-3) continue;
+            float x = (float)(dx / len), z = (float)(dz / len);
+            var d = new Vector2(x * cos - z * sin, x * sin + z * cos);
+            var p = c + d * (r - 5f);
+            DrawCircle(p, 4f, new Color(0f, 0f, 0f, 0.85f));
+            DrawCircle(p, 2.8f, color);
+        }
     }
 }

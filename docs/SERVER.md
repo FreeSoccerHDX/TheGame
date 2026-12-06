@@ -79,6 +79,10 @@ Wer in `admins` steht, ist in der Gruppe `admin` (`/op` trägt dort ein). Im Ein
 der Besitzer der Welt alles (`*`), die Server-Konsole ebenso. Ohne `server.json` gelten für Mitspieler die
 Standardgruppen.
 
+0.32: `/wegpunkt liste` (alle Wegpunkte, die man sehen darf, mit Entfernung und Richtung) und `/wegpunkt hier [Name]`
+(setzt am Standort einen privaten Wegpunkt) darf jeder Spieler (`game.command.waypoint`, öffentlich; verbieten mit
+`-game.command.waypoint`).
+
 Jeder Befehl wird auf dem Server geprüft; ohne Recht kommt „Dazu fehlen dir die Rechte …“ im Chat und
 `[admin] refused …` im Log. Jeder Spieler bekommt vom Server nur die Befehle, die er benutzen darf: Andere
 tauchen weder in `/hilfe` noch in der Vervollständigung auf. Ändern sich Rechte (`/grant`, `/op`, …), gilt

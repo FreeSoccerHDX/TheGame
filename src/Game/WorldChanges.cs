@@ -502,6 +502,8 @@ public sealed class WorldChanges
         public float Scale { get; set; }
         public double Planted { get; set; }
         public bool Grown { get; set; }
+        /// <summary>0.32: sprouted by itself (natural regrowth); missing in older saves = false.</summary>
+        public bool Wild { get; set; }
     }
 
     static RegionFileDto ToDto((long X, long Z) key, IEnumerable<KeyValuePair<ResourceId, ResourceState>> nodes)
@@ -518,7 +520,7 @@ public sealed class WorldChanges
                     Max = s.MaxUnits,
                     Status = s.Status == NodeStatus.Depleted ? StatusDepleted : StatusActive,
                     T = s.LastTime,
-                    Plant = s.Plant == null ? null : new PlantDto { X = s.Plant.X, Z = s.Plant.Z, Conifer = s.Plant.Conifer, Scale = s.Plant.Scale, Planted = s.Plant.Planted, Grown = s.Plant.Grown },
+                    Plant = s.Plant == null ? null : new PlantDto { X = s.Plant.X, Z = s.Plant.Z, Conifer = s.Plant.Conifer, Scale = s.Plant.Scale, Planted = s.Plant.Planted, Grown = s.Plant.Grown, Wild = s.Plant.Wild },
                     Cleared = s.Cleared,
                 });
             }
@@ -541,7 +543,7 @@ public sealed class WorldChanges
         double units = status == NodeStatus.Depleted ? 0 : Math.Max(0, n.Units);
         TreePlant plant = null;
         if (n.Plant is { } p && double.IsFinite(p.X) && double.IsFinite(p.Z) && double.IsFinite(p.Planted) && float.IsFinite(p.Scale))
-            plant = new TreePlant(p.X, p.Z, p.Conifer, Math.Clamp(p.Scale, 0.3f, 2f), p.Planted, p.Grown);
+            plant = new TreePlant(p.X, p.Z, p.Conifer, Math.Clamp(p.Scale, 0.3f, 2f), p.Planted, p.Grown) { Wild = p.Wild };
         state = new ResourceState(units, Math.Max(1, n.Max), status, n.T) { Plant = plant, Cleared = n.Cleared && status == NodeStatus.Depleted };
         return true;
     }

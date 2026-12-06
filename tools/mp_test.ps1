@@ -22,7 +22,7 @@
 .PARAMETER SkipHost  Only scenario 1.
 .PARAMETER Strict    The "needs rules" checks also decide the exit code.
 .PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
-                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows). Only these feature
+                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator). Only these feature
                      steps run (plus connection, sync and log checks), the clients leave early. Agents test their
                      own feature this way; the full run (no -Only) is for the release.
 
@@ -124,7 +124,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
-    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows') }
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -380,6 +380,8 @@ function Test-Combat([string]$name, [string]$label, [string]$observer, [string]$
     $kill = Get-Line $name '^\[mp\] combat: hero killed'
     Add-Result 'combat' "$label sees a wolf appear next to the hero" ([bool]("$arr" -match 'ok=True')) "$arr"
     Add-Result 'combat' "$label's hero fights the wolf until it dies (hits through the authority)" ([bool]("$kill" -match 'ok=True')) "$kill"
+    $strike = Get-Line $name '^\[mp\] combat: strike timing'
+    Add-Result 'combat' "$label's hero is bitten one wind-up after each bite starts (0.32 combat timing, UnitStrikeEvent)" ([bool]("$strike" -match 'ok=True')) "$strike"
     $def = Get-Line $name '^\[mp\] combat: hero defeated'
     Add-Result 'combat' "$label's hero is defeated by a pack and stands again at the town centre (the server takes the new position)" ([bool]("$def" -match 'ok=True')) "$def"
     $band = Get-Line $name '^\[mp\] combat: bandit #(\d+) left'
@@ -614,6 +616,12 @@ function Test-Forestry([string]$name, [string]$label, [string]$observer, [string
         # 0.15: in the full run a forester may replant the cleared spot before a late joiner arrives (sapling = stump gone too).
         $cl = Get-Line $observer "^\[mp\] forest[=~] $([regex]::Escape($stump)) (cleared|sapling )"
         Add-Result 'forestry' "$observerLabel sees the stump vanish" ([bool]$cl) "$cl"
+        # 0.32 natural regrowth: the cleared spot sprouts a wild sapling (a late joiner may already see it grown or felled).
+        if ("$f" -match ' wild=(\S+):') {
+            $wildId = $Matches[1]
+            $wl = Get-Line $observer "^\[mp\] forest[=~] $([regex]::Escape($wildId)) (sapling|tree|stump) .* wild"
+            Add-Result 'forestry' "$observerLabel sees a wild sapling sprout on the cleared stump spot (0.32 natural regrowth)" ([bool]$wl) "$wl"
+        } else { Add-Result 'forestry' "$observerLabel sees a wild sapling sprout on the cleared stump spot (0.32 natural regrowth)" $false "no wild id: $f" }
         $area = Get-Line $observer "^\[mp\] forest-area #$fid "
         Add-Result 'forestry' "$observerLabel sees the moved work area" ([bool]$area) "$area"
     } else { Add-Result 'forestry' "$observerLabel sees ${label}'s planted saplings and trees (forester and hero)" $false "no forestry line: $f" }
@@ -724,6 +732,20 @@ function Test-BuildingWindows([string]$name, [string]$label, [string]$observer, 
         $sold = Get-FirstLine $observer '^\[mp\] soldiers~ team=1 n=[2-9]'
         Add-Result 'buildingwindows' "$observerLabel counts ${label}'s soldiers apart from the workers" ([bool]$sold) "$sold"
     } else { Add-Result 'buildingwindows' "$observerLabel sees ${label}'s watchtower crew" $false "no tower: $u" }
+}
+
+# Stockpile (0.32, Main.MpStockTabs): the client takes apples out, puts one back with Ctrl+click and the rest with
+# Shift+click on the inventory slot (VillageDepositCommand with a slot); caps per food item, no Nahrung cap. The
+# observer sees the apples arrive in the stockpile.
+function Test-StockTabs([string]$name, [string]$label, [string[]]$observers, [string]$observerLabel) {
+    $u = Get-Line $name '^\[mp\] stocktabs: '
+    Add-Result 'stocktabs' "$label deposits single inventory slots (Ctrl+click one item, Shift+click the stack); caps per food item" ([bool]("$u" -match 'ok=True')) "$u"
+    if (-not $observers) { return }
+    if ("$u" -match '-> item\.apple=(\d+) ') {
+        $after = $Matches[1]
+        $seen = $observers | ForEach-Object { Get-Line $_ "^\[mp\] village[=~] .*item\.apple=$after " } | Where-Object { $_ } | Select-Object -First 1
+        Add-Result 'stocktabs' "$observerLabel sees ${label}'s apples arrive in the stockpile" ([bool]$seen) "$seen"
+    } else { Add-Result 'stocktabs' "$observerLabel sees ${label}'s apples arrive in the stockpile" $false "no stocktabs line: $u" }
 }
 
 # Power poles and industry (0.16, Main.MpIndustry / MpWatchIndustry): the client places a sawmill, a steam engine and a
@@ -918,7 +940,12 @@ function Test-Seasons([string]$name, [string]$label, [string]$observer, [string]
             $same = ([Math]::Abs($c1 - $c2) -lt 0.06) -and ([Math]::Abs($s1 - $s2) -lt 0.06)
         }
     }
-    Add-Result 'seasons' "the storm ramp runs the same on $label's client and another role (mix after 5 s)" $same "$mine | $other"
+    if ($other) {
+        Add-Result 'seasons' "the storm ramp runs the same on $label's client and another role (mix after 5 s)" $same "$mine | $other"
+    } else {
+        # 0.32: in the dedicated-server scenario no other role sees the ramp live (Ben has left, the server logs none).
+        Write-Host "SKIP [seasons] storm ramp comparison for ${label}: no role saw it live | $mine"
+    }
     if ($JoinedLater) {
         $o = Get-Line $observer '^\[mp\] season= '
         $ok = $false; $ref = ''
@@ -1129,7 +1156,7 @@ if ($ready) {
         $againJoined = Get-Line 'ben_again' '^\[mp\] joined as'
         Add-Result $G 'rejoin after a crash replaces the stale connection' ([bool]$crashJoined -and [bool]$replaced -and [bool]$againJoined) "$replaced | $againJoined"
     }
-    if ($aJoined) { Wait-Exit 'anna' 720 | Out-Null }
+    if ($aJoined) { Wait-Exit 'anna' 1200 | Out-Null } # 0.32: more steps (generator, stock tabs, regrowth)
     # Carl joins after Anna left: her chest and its content must come with the snapshot.
     if ($aJoined) {
         $setK = Write-Settings 'carl' 'Carl' 'c0000000000000000000000000000006'
@@ -1248,6 +1275,7 @@ if ($ready) {
     # Live observers only in scenario 2 (Hanna): Ben left before and Carl joins after Anna (the final stockpile is checked above).
     Test-TownCentre 'anna' 'Anna' $null $null
     Test-FoodStock 'anna' 'Anna' $null $null
+    Test-StockTabs 'anna' 'Anna' $null $null # 0.32
     # Job board (0.12, Main.MpJobs): Anna raises "Bauen", idle workers build a storehouse site by themselves.
     $jA = Get-Line 'anna' '^\[mp\] jobs: '
     Add-Result 'jobs' 'Anna raises "Bauen": idle workers build a storehouse site by themselves, capacity +100' ([bool]("$jA" -match 'ok=True')) "$jA"
@@ -1622,6 +1650,61 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'military') {
     Test-Errors 'military' @('msrv', 'mila', 'milb')
 }
 
+# ---------------------------------------------------------------- 0.32 map waypoints (sharing decided by the server, not by distance)
+
+# A dedicated server: Wanda founds "Wegbund", builds a marker post and makes it "Lager Nord" (Alle), sets "Geheimversteck"
+# (Nur ich), "Clanlager" (Clan) and "Fernturm" (Alle, 1.7 km away) on the map. Kurt joins later: he sees exactly
+# "Lager Nord" and "Fernturm" at once, without walking. Wanda invites
+# him: he sees "Clanlager" at once and renames it (members may); Wanda sees the new name. Kurt leaves: "Clanlager" vanishes
+# for him, his change of "Lager Nord" is refused. "Geheimversteck" never reaches Kurt's game.
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'waypoints') {
+    $wport = Get-FreeUdpPort
+    $wjoin = "127.0.0.1:$wport"
+    $setWS = Write-Settings 'wsrv' 'Server' 'f0000000000000000000000000000061'
+    $setWA = Write-Settings 'wpa' 'Wanda' 'a0000000000000000000000000000061'
+    $setWB = Write-Settings 'wpb' 'Kurt' 'b0000000000000000000000000000061'
+    $wStop = Join-Path $RunDir 'waypoints_stop.txt'
+    Start-Game 'wsrv' @('--server', '--world=WpTest', '--seed=61', '--size=4000', "--port=$wport", '--bind=127.0.0.1',
+        "--saves=$RunDir\wsrv_saves", "--settings=$setWS", "--stop-file=$wStop", '--quit-after=400', '--debug-commands', '--village-sites-only') -Server | Out-Null
+    $wReady = Wait-Line 'wsrv' '^\[server\] ready' 90
+    Add-Result 'waypoints' 'server for the waypoint test starts' ([bool]$wReady) "$wReady"
+    if ($wReady) {
+        Start-Game 'wpa' @("--join=$wjoin", '--name=Wanda', '--mp-test=wpa', '--mp-time=220', "--saves=$RunDir\wpa_saves", "--settings=$setWA") | Out-Null
+        $placed = Wait-Line 'wpa' '^\[mp\] wp: placed ' 120
+        Start-Game 'wpb' @("--join=$wjoin", '--name=Kurt', '--mp-test=wpb', '--mp-time=200', "--saves=$RunDir\wpb_saves", "--settings=$setWB") | Out-Null
+        Wait-Exit 'wpa' 320 | Out-Null
+        Wait-Exit 'wpb' 120 | Out-Null
+        $checks = @(
+            @('wpa', '^\[mp\] wp: placed ', 'Wanda builds a post ("Lager Nord", Alle) and sets a private and a clan waypoint'),
+            @('wpb', '^\[mp\] wp: late join sees ', 'Kurt joins later: he sees exactly the public waypoints at once, also the one 1.7 km away'),
+            @('wpb', '^\[mp\] wp: joined the clan', 'joining the clan shows its waypoint at once (the private one stays hidden)'),
+            @('wpb', '^\[mp\] wp: member renamed ', 'a clan member renames the clan waypoint'),
+            @('wpa', '^\[mp\] wp: member joined=', 'Wanda sees the member''s new name'),
+            @('wpb', '^\[mp\] wp: after leaving ', 'after leaving the clan waypoint vanishes, the public one stays, changing it is refused'),
+            @('wpa', '^\[mp\] wp: member left=', 'Wanda''s waypoints are unchanged')
+        )
+        foreach ($c in $checks) {
+            $l = Get-Line $c[0] $c[1]
+            Add-Result 'waypoints' $c[2] ([bool]("$l" -match 'ok=True')) "$l"
+        }
+        $leak = @(Read-Log 'wpb' | Where-Object { $_ -match 'Geheimversteck' }).Count
+        $srvFull = Get-Line 'wsrv' '^\[waypoints\] #\d+ added waypoint #\d+ ''Geheimversteck'' treasure share=me'
+        Add-Result 'waypoints' 'the private waypoint never reached Kurt''s game' ($leak -eq 0 -and [bool]$srvFull) "mentions in Kurt's log: $leak | $srvFull"
+        $srvEdit = Get-Line 'wsrv' "^\[waypoints\] #\d+ edited waypoint #\d+ 'Clanlager 2'"
+        $srvRef = Get-Line 'wsrv' '^\[waypoints\] #\d+ refused edit #\d+: Diesen Wegpunkt darf nur'
+        Add-Result 'waypoints' 'the server applied the member''s edit and refused the outsider''s' ([bool]$srvEdit -and [bool]$srvRef) "$srvEdit | $srvRef"
+    }
+    [IO.File]::WriteAllText($wStop, 'stop')
+    Wait-Exit 'wsrv' 90 | Out-Null
+    if ($wReady) {
+        $wWorld = Get-ChildItem "$RunDir\wsrv_saves" -Recurse -Directory -Filter 'World_*' -ErrorAction SilentlyContinue | Select-Object -First 1
+        $wfile = if ($wWorld) { Join-Path $wWorld.FullName 'entities/waypoints.json' } else { '' }
+        $wjson = if ($wfile -and (Test-Path $wfile)) { [IO.File]::ReadAllText($wfile) } else { '' }
+        Add-Result 'waypoints' 'server saves the waypoints (entities/waypoints.json)' ([bool]($wjson -match 'Lager Nord' -and $wjson -match 'Geheimversteck' -and $wjson -match '"share":\s*3')) "$wfile"
+    }
+    Test-Errors 'waypoints' @('wsrv', 'wpa', 'wpb')
+}
+
 # ---------------------------------------------------------------- scenario 2: host ("Fuer Mitspieler oeffnen")
 
 if (-not $SkipHost) {
@@ -1669,6 +1752,15 @@ if (-not $SkipHost) {
         Add-Result 'power' 'Dora powers a lamp (generator + pole + lamp)' ([bool]("$powD" -match 'lamp=1\.00 ok=True')) "$powD"
         $seenLamp = Get-Line 'hanna' '^\[mp\] seen-lamp .* power=1\.00'
         Add-Result 'power' "Hanna (host) sees Dora's lamp powered" ([bool]$seenLamp) "$seenLamp"
+        # Generator (0.32): fuel is lit at once (taking the rest out keeps the lamp lit), Deaktiviert / Aktiviert.
+        $genD = Get-Line 'dora' '^\[mp\] generator:'
+        Add-Result 'generator' 'Dora: put-in fuel is lit at once, stored fuel taken out keeps the lamp lit, off and on' ([bool]("$genD" -match 'ok=True')) "$genD"
+        if ("$genD" -match 'generator: #(\d+) ') {
+            $gid = $Matches[1]
+            $gOff = Get-Line 'hanna' "^\[mp\] seen-generator id=$gid off=True burn=item\.wood"
+            $gOn = Get-Line 'hanna' "^\[mp\] seen-generator id=$gid off=False burn=item\.wood"
+            Add-Result 'generator' "Hanna (host) sees Dora's generator burning, switched off (log kept) and on" ([bool]$gOff -and [bool]$gOn) "$gOff | $gOn"
+        } else { Add-Result 'generator' "Hanna (host) sees Dora's generator burning, switched off (log kept) and on" $false 'no generator line' }
         # Worker units (0.11): Dora (client) commands workers, the host sees them walk and the tree fall.
         $wD = Get-Line 'dora' '^\[mp\] workers:'
         Add-Result 'workers' 'Dora (client of the host) spawns and commands workers to fell a tree' ([bool]("$wD" -match 'ok=True')) "$wD"
@@ -1737,6 +1829,7 @@ if (-not $SkipHost) {
         # Town centre (0.13): Dora (client) takes stone out and drinks; Hanna (host) sees the stockpile change.
         Test-TownCentre 'dora' 'Dora' @('hanna') 'Hanna (host)'
         Test-FoodStock 'dora' 'Dora' @('hanna') 'Hanna (host)'
+        Test-StockTabs 'dora' 'Dora' @('hanna') 'Hanna (host)' # 0.32
         # Job board (0.12): Dora raises "Bauen" (JobPriorityCommand), idle workers build her site; the host sees the priority.
         $jD = Get-Line 'dora' '^\[mp\] jobs: '
         Add-Result 'jobs' 'Dora (client of the host) raises "Bauen": idle workers build a storehouse site by themselves' ([bool]("$jD" -match 'ok=True')) "$jD"

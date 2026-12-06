@@ -97,7 +97,7 @@
     {
       "id": "item.sapling_broadleaf",
       "name": "Laubbaum-Setzling",
-      "description": "Ein junger Laubbaum zum Anpflanzen, denn gefällte Bäume wachsen nicht von selbst nach.",
+      "description": "Ein junger Laubbaum zum Anpflanzen. Gefällte Bäume wachsen nur langsam und lückenhaft von selbst nach – mit Setzlingen und einem Förster geht es schneller.",
       "category": "seed",
       "stackSize": 20,
       "icon": "sapling_broadleaf.png"
@@ -105,7 +105,7 @@
     {
       "id": "item.sapling_conifer",
       "name": "Nadelbaum-Setzling",
-      "description": "Ein junger Nadelbaum zum Anpflanzen, denn gefällte Bäume wachsen nicht von selbst nach.",
+      "description": "Ein junger Nadelbaum zum Anpflanzen. Gefällte Bäume wachsen nur langsam und lückenhaft von selbst nach – mit Setzlingen und einem Förster geht es schneller.",
       "category": "seed",
       "stackSize": 20,
       "icon": "sapling_conifer.png"

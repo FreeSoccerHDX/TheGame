@@ -220,7 +220,8 @@ public partial class ResourceBar : Control
         {
             int n = _store.Count(_team, key); // 0.15: Nahrung = the points of all food items
             if (key == VillageRules.Food && label.GetParent() is Control foodBox)
-                foodBox.TooltipText = FoodTooltip = $"Nahrung: {UiTheme.Number(n)} (alle Lebensmittel im Dorflager)\n" +VillageRules.FoodBreakdown(items);
+                foodBox.TooltipText = FoodTooltip = $"Nahrung: {UiTheme.Number(n)} (alle Lebensmittel im Dorflager zusammen)\n" + VillageRules.FoodBreakdown(items)
+                    + "\nJedes Lebensmittel hat ein eigenes Lagerlimit (Dorfzentrum, Reiter „Lager“)."; // 0.32
             int keyCap = CapacityOf?.Invoke(key) ?? int.MaxValue;
             label.Text = keyCap == int.MaxValue ? UiTheme.Number(n) : $"{UiTheme.Number(n)}/{UiTheme.Number(keyCap)}";
             double fill = StorageRules.Fill(n, keyCap);
@@ -251,7 +252,7 @@ public partial class ResourceBar : Control
         foreach (var (key, n) in all)
         {
             var label = AddEntry(_list, key, 20, 15, withName: true);
-            label.Text = StorageRules.Text(n, VillageRules.IsFood(key) ? int.MaxValue : CapacityOf?.Invoke(key) ?? int.MaxValue); // 0.15: food shares the Nahrung capacity
+            label.Text = StorageRules.Text(n, CapacityOf?.Invoke(key) ?? int.MaxValue); // 0.32: every food item has its own cap
         }
         _list.Columns = Math.Clamp(all.Count, 1, 3);
         _listPanel.Size = Vector2.Zero; // shrink to the new content

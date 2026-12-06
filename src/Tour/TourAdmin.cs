@@ -247,7 +247,7 @@ public partial class Main
         var help = _chat.LineTexts.Skip(before).ToList();
         bool helpKick = help.Any(l => l.Contains("/kick"));
         bool ok = role == "user"
-            ? !_chat.CanUse("kick") && k.Count == 0 && all.Count == 3 && all.Contains("/help") && !helpKick && help.Count >= 3
+            ? !_chat.CanUse("kick") && k.Count == 0 && all.Count == 4 && all.Contains("/help") && all.Contains("/waypoint") /* 0.32: /wegpunkt is public */ && !helpKick && help.Count >= 3
             : _chat.CanUse("kick") && k.SequenceEqual(new[] { "/kick " }) && all.Count >= 15 && names.Contains("Udo") && helpKick;
         GD.Print($"[mp] admin-commands: {role} {_chat.Commands.Count} commands [{string.Join(",", all.Take(6))}…], groups [{string.Join(",", _chat.Groups)}], '/k' -> [{string.Join(",", k)}], '/kick U' -> [{string.Join(",", names)}], /hilfe lists /kick {helpKick} ({help.Count} lines) ok={ok}");
     }

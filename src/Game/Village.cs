@@ -15,7 +15,8 @@ namespace ModularSandbox.Game;
 // sum of their food values in Nahrung points (VillageStore.Count) — costs in "village.food" are paid
 // from the food items (VillageStore.Take), refunds come back as bread/apples (VillageStore.Add). The
 // raw "village.food" entry only holds the small change of such payments (and the Nahrung of a 0.14
-// save until its migration on load). Food shares one storage capacity in points ("foodStorageCap").
+// save until its migration on load). 0.32: every food item has its own storage capacity ("foodItemCap",
+// lower than "storageCap"); Nahrung is only their sum and has no capacity of its own.
 // Other items of category "resource" stay what they are. Tools are never deposited.
 
 /// <summary>Rules and constants of the village economy.</summary>
@@ -55,6 +56,8 @@ public static class VillageRules
     public const string TextQueueFull = "Die Warteschlange ist voll";
     public const string TextWaiting = "Wartet auf Wohnraum";
     public const string TextNothingToStore = "Nichts zum Einlagern";
+    /// <summary>0.32: Shift/Ctrl+click on an item that does not go into the stockpile (worn tools, weapons …).</summary>
+    public const string TextCannotStore = "Das kommt nicht ins Dorflager";
     public const string TextNotVillage = "Das ist kein Dorfgebäude";
 
     /// <summary>Team of a player by its net id (co-op: always <see cref="DefaultTeam"/>).</summary>
@@ -93,14 +96,11 @@ public static class VillageRules
     }
 
     /// <summary>
-    /// Storage capacity key of a deposited item and how much one item counts (food → Nahrung points of the
-    /// shared food capacity). 0.15: food items are stored as themselves (the stockpile key is the item id).
+    /// Storage capacity key of a deposited item and how much one item counts. 0.15: food items are stored as
+    /// themselves; 0.32: they also have their own capacity per item (no shared Nahrung capacity), so this is
+    /// always (item, 1).
     /// </summary>
-    public static (string Key, int PerItem) KeyOf(string item)
-    {
-        int food = FoodValue(item);
-        return food > 0 ? (Food, food) : (item, 1);
-    }
+    public static (string Key, int PerItem) KeyOf(string item) => (item, 1);
 
     /// <summary>German name of a stockpile key ("Nahrung", "Holz", …).</summary>
     public static string NameOf(string key) => key == Food ? "Nahrung" : key == Water ? "Wasser" : ItemDatabase.NameOf(key);
@@ -395,6 +395,36 @@ public sealed class VillageStore
         if (rest <= 0) return;
         if (roundUp && last != null) t.Items[last] = t.Items.GetValueOrDefault(last) + 1;
         else t.Items[VillageRules.Food] = t.Items.GetValueOrDefault(VillageRules.Food) + rest;
+    }
+
+    /// <summary>
+    /// 0.32: adds Nahrung points as bread, then apples (VillageRules.FoodChangeItems), each only as far as
+    /// <paramref name="room"/> (free items of that food) allows; a remainder smaller than an apple goes into the
+    /// change entry. Returns the points added (refunds and grants never lift a food item above its cap).
+    /// </summary>
+    public int AddFoodCapped(int team, int points, Func<string, int> room)
+    {
+        if (points <= 0) return 0;
+        var t = Team(team);
+        int rest = points, smallest = int.MaxValue;
+        foreach (var item in VillageRules.FoodChangeItems)
+        {
+            int v = VillageRules.FoodValue(item);
+            if (v <= 0) continue;
+            smallest = Math.Min(smallest, v);
+            int n = Math.Min(rest / v, Math.Max(0, room?.Invoke(item) ?? int.MaxValue));
+            if (n <= 0) continue;
+            t.Items[item] = t.Items.GetValueOrDefault(item) + n;
+            rest -= n * v;
+        }
+        if (rest > 0 && rest < smallest)
+        {
+            t.Items[VillageRules.Food] = t.Items.GetValueOrDefault(VillageRules.Food) + rest;
+            rest = 0;
+        }
+        int added = points - rest;
+        if (added > 0) Changed?.Invoke(team);
+        return added;
     }
 
     /// <summary>

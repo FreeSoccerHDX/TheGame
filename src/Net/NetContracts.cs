@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 18;
+    public const int ProtocolVersion = 19;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -129,6 +129,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(UpgradeBuildingCommand), "upgrade")] // 0.15 building upgrades
 [JsonDerivedType(typeof(DebugUpgradeCommand), "upgrade-debug")]
 [JsonDerivedType(typeof(SetCrewCommand), "crew")] // 0.31 watchtower window: crew limit, "Hinauswerfen"
+[JsonDerivedType(typeof(SetGeneratorCommand), "generator")] // 0.32 generator window: "Aktiviert" / "Deaktiviert"
 [JsonDerivedType(typeof(CaveCommand), "cave")] // 0.16 caves
 [JsonDerivedType(typeof(DebugCaveCommand), "cave-debug")]
 [JsonDerivedType(typeof(SocketRuneCommand), "rune")] // 0.16 runes
@@ -157,6 +158,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(TrainTroopsCommand), "troop-train")] // 0.30 military (GameAuthority.Military.cs)
 [JsonDerivedType(typeof(TroopCommand), "troop")]
 [JsonDerivedType(typeof(DebugTroopsCommand), "troop-debug")]
+[JsonDerivedType(typeof(WaypointCommand), "waypoint")] // 0.32 map waypoints (GameAuthority.Waypoints.cs)
 public abstract record GameCommand;
 
 /// <summary>One tool swing hit the node (sent at the strike moment of the animation).</summary>
@@ -230,8 +232,9 @@ public sealed record DebugFoodCommand(long BuildingId, double Advance) : GameCom
 public sealed record DebugMineCommand(long BuildingId, double Advance) : GameCommand;
 /// Village (0.11, GameAuthority.Village.cs): put inventory items into the team's stockpile at a drop-off
 /// building in reach (town centre, storehouse). Item null/empty = every resource and food item ("Alles einlagern").
+/// 0.32: Slot &gt;= 0 = only this inventory slot (Shift+click: the whole stack, Count 0; Ctrl+click: Count 1).
 /// </summary>
-public sealed record VillageDepositCommand(long BuildingId, string Item = null) : GameCommand;
+public sealed record VillageDepositCommand(long BuildingId, string Item = null, int Slot = -1, int Count = 0) : GameCommand;
 /// <summary>Village (0.11): queue Count units at a training building in reach (cost from the stockpile); Count &lt; 0 cancels that many (refund).</summary>
 public sealed record TrainUnitCommand(long BuildingId, int Count) : GameCommand;
 /// <summary>Village (0.11): the hero works one cycle (VillageRules.HeroWorkPerCycle) on a construction site in reach.</summary>
@@ -279,7 +282,7 @@ public sealed record PlantSaplingCommand(int Slot, double X, double Z) : GameCom
 /// <summary>Forestry (0.13): move the work area of an own forester, hunter or gatherer to centre (X, Z) (clamped to its radius around the house); Reset = back to the house.</summary>
 public sealed record SetWorkAreaCommand(long BuildingId, double X, double Z, bool Reset = false) : GameCommand;
 /// <summary>Test and debug only (0.13, accepted when AllowDebugCommands): saplings and stumps age Advance seconds; GiveCount saplings GiveItem go into the sender's inventory.</summary>
-public sealed record DebugForestCommand(double Advance, string GiveItem = null, int GiveCount = 0) : GameCommand;
+public sealed record DebugForestCommand(double Advance, string GiveItem = null, int GiveCount = 0, bool Sprout = false) : GameCommand; // 0.32 Sprout: cleared stump spots near the sender sprout now (tests)
 /// <summary>
 /// 0.13: the hero works at a finished production building in reach (HeroWorkRules.CanWork: field, mill, fisher,
 /// hunter, gatherer, well) like one more worker while he stays next to it; Stop = stop working (GameAuthority.HeroWork.cs).
@@ -324,6 +327,8 @@ public sealed record DebugHeroItemsCommand(string Item, int Count) : GameCommand
 public sealed record UpgradeBuildingCommand(long BuildingId, bool Cancel = false) : GameCommand;
 /// <summary>0.31 (GameAuthority.Towers.cs): crew limit of an own work building or watchtower (places the job board fills, clamped to its places); Release = a worker employed there that leaves at once (0 = none; extras beyond the limit leave too).</summary>
 public sealed record SetCrewCommand(long BuildingId, int Crew, long Release = 0) : GameCommand;
+/// <summary>0.32 (GameAuthority.Power.cs): switches a fuel generator of the sender's team on or off (off keeps its fuel, burns nothing, delivers nothing).</summary>
+public sealed record SetGeneratorCommand(long BuildingId, bool On) : GameCommand;
 /// <summary>0.15 tests: adds Work seconds to a running upgrade (needs AllowDebugCommands).</summary>
 public sealed record DebugUpgradeCommand(long BuildingId, double Work) : GameCommand;
 /// <summary>0.16: enter a cave at its entrance, leave it at the exit, or open the chest in the boss room (GameAuthority.Caves.cs).</summary>
@@ -441,6 +446,8 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(TeamsEvent), "teams")] // 0.19 player factions and diplomacy
 [JsonDerivedType(typeof(InterestEvent), "interest")] // 0.20 interest management (NetInterest.cs)
 [JsonDerivedType(typeof(TroopArrowEvent), "troop-arrow")] // 0.30 military
+[JsonDerivedType(typeof(WaypointsEvent), "waypoints")] // 0.32 map waypoints
+[JsonDerivedType(typeof(UnitStrikeEvent), "unit-strike")] // 0.32 combat timing: an enemy starts an attack
 public abstract record GameEvent;
 
 /// <summary>
@@ -540,6 +547,11 @@ public sealed record CaveTravelEvent(int Cave, bool Inside, double X, double Z) 
 
 /// <summary>0.16: to the players in the cave: the boss (unit) slams the ground at (X, Z) within Radius after Seconds (warning circle).</summary>
 public sealed record BossSlamEvent(long Unit, double X, double Z, float Radius, float Seconds) : GameEvent;
+/// <summary>
+/// 0.32, to the players near: enemy <paramref name="Unit"/> starts an attack whose hit lands <paramref name="Windup"/>
+/// seconds later (the damage comes then as a CombatHitEvent); the clients play the swing so that it hits then.
+/// </summary>
+public sealed record UnitStrikeEvent(long Unit, float Windup) : GameEvent;
 
 /// <summary>Stored state of one node, for snapshots.</summary>
 public sealed record NodeStateEntry(ResourceId Node, ResourceState State);
@@ -735,3 +747,14 @@ public sealed record TroopCommand(List<long> Units, string Op, double X = 0, dou
 public sealed record DebugTroopsCommand(string Op, string Kind = null, double X = 0, double Z = 0, int Count = 0, long Building = 0, double Value = 0) : GameCommand;
 /// <summary>An archer shot an arrow from (FromX, FromZ) at a unit (to the players near it; the damage is applied at once like a tower's).</summary>
 public sealed record TroopArrowEvent(long Unit, long Target, double FromX, double FromZ, double ToX, double ToZ) : GameEvent;
+
+// ---------------------------------------------------------------- 0.32 map waypoints (src/Game/Waypoints.cs, GameAuthority.Waypoints.cs)
+
+/// <summary>
+/// A waypoint of the sender: Op "add" (a new one at (X, Z) without a building), "edit" (Id: Name, Icon, Share, Color;
+/// null / -1 = unchanged), "remove" (Id; only waypoints set on the map – a built one goes with its marker building),
+/// "sync" (the client's view is new: the server sends everything it may see again, Full).
+/// </summary>
+public sealed record WaypointCommand(string Op, long Id = 0, double X = 0, double Z = 0, string Name = null, string Icon = null, int Share = -1, int Color = -1) : GameCommand;
+/// <summary>The waypoints this player may see changed (only to that player): Full = replace everything (join).</summary>
+public sealed record WaypointsEvent(bool Full, List<Waypoint> Upserts, List<long> Removed) : GameEvent;

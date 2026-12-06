@@ -176,6 +176,11 @@ public sealed partial class GameAuthority
             return;
         }
         int team = TeamOf(netId);
+        if (c.Slot >= 0)
+        {
+            DepositSlot(netId, p, team, c.Slot, c.Count); // 0.32: Shift/Ctrl+click on an inventory slot
+            return;
+        }
         var moved = new List<ItemStack>();
         var keys = new HashSet<string>();
         var full = new List<string>();
@@ -203,6 +208,37 @@ public sealed partial class GameAuthority
         SyncVillage(team, keys.ToArray());
         Sink?.Send(netId, new NoticeEvent("Eingelagert: " + string.Join(", ", moved.Select(m => $"{m.Count} {ItemDatabase.NameOf(m.Item)}"))
             + (full.Count > 0 ? $" – Lager voll: {string.Join(", ", full.Distinct())}" : ""), false));
+    }
+
+    /// <summary>
+    /// 0.32: puts one inventory slot into the stockpile (Shift+click: the whole stack, count 0; Ctrl+click: one
+    /// item), as far as the storage capacity allows. Resources, food, seeds and unused tools; worn tools stay.
+    /// </summary>
+    void DepositSlot(int netId, Player p, int team, int slot, int count)
+    {
+        var s = p.Inventory[slot];
+        var def = ItemDatabase.Get(s.Item);
+        bool tool = def != null && def.IsTool && s.Wear == 0;
+        if (s.IsEmpty || def == null || !(VillageRules.CanDeposit(s.Item) || tool))
+        {
+            Sink?.Send(netId, new NoticeEvent(s.IsEmpty ? VillageRules.TextNothingToStore : VillageRules.TextCannotStore, true));
+            return;
+        }
+        int want = count > 0 ? Math.Min(count, s.Count) : s.Count;
+        int free = FreeOfKey(team, s.Item);
+        int n = free == int.MaxValue ? want : Math.Min(want, free);
+        if (n <= 0)
+        {
+            Sink?.Send(netId, new NoticeEvent($"Das Lager ist voll: {VillageRules.NameOf(s.Item)}", true));
+            return;
+        }
+        int removed = p.Inventory.RemoveFromSlot(slot, n);
+        if (removed <= 0) return;
+        Village.Add(team, s.Item, removed);
+        SyncInventory(netId, p);
+        SyncVillage(team, s.Item);
+        Sink?.Send(netId, new NoticeEvent($"Eingelagert: {removed} {ItemDatabase.NameOf(s.Item)}"
+            + (removed < want ? $" – Lager voll: {VillageRules.NameOf(s.Item)}" : ""), false));
     }
 
     void Train(int netId, Player p, TrainUnitCommand c)

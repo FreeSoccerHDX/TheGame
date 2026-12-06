@@ -146,6 +146,7 @@ public sealed partial class GameAuthority
         if (HeroIsDown(netId) && command is TakePileCommand or StrikeNodeCommand or HeroBuildCommand or HitEnemyCommand
                 or PlaceBuildingCommand or PlaceWallCommand) return; // 0.14: a defeated hero lies still (GameAuthority.HeroDown.cs)
         if (HandleDiplomacy(netId, p, command)) return; // 0.19 player factions, ownership, trade, PvP (GameAuthority.Diplomacy.cs)
+        if (HandleWaypoints(netId, p, command)) return; // 0.32 map waypoints (GameAuthority.Waypoints.cs)
         if (HandleFactions(netId, p, command)) return; // 0.17 NPC factions; no building inside settlements (GameAuthority.Factions.cs)
         if (HandleForestry(netId, p, command)) return; // 0.13 planting, work areas (GameAuthority.Forestry.cs)
         if (HandleHerds(netId, p, command)) return; // 0.14 animal husbandry (GameAuthority.Herds.cs)
@@ -238,6 +239,7 @@ public sealed partial class GameAuthority
         TickIntelligence(dt); prof.Lap("intelligence"); // 0.17: worker intelligence level and rules (GameAuthority.Intelligence.cs)
         TickScripts(dt); prof.Lap("scripts"); // 0.18: script mods, queued hooks, on_tick, on_day_start (GameAuthority.Scripts.cs)
         TickSeasons(dt); prof.Lap("seasons"); // 0.19: crops by season, lightning (GameAuthority.Seasons.cs)
+        TickWaypoints(dt); prof.Lap("waypoints"); // 0.32: built waypoints, per-player sending by sharing rule (GameAuthority.Waypoints.cs)
         TickInterest(dt); prof.Lap("interest"); // 0.20: interest areas of the guests follow their heroes (GameAuthority.Interest.cs)
         prof.End();
     }

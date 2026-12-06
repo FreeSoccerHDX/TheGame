@@ -142,7 +142,7 @@ public partial class BuildingView
     }
 
     /// <summary>Foundation model in building space (unrotated footprint, top at y = 0, reaching <paramref name="depth"/> down).</summary>
-    static Node3D CreateFoundation(BuildingDef def, float depth)
+    internal static Node3D CreateFoundation(BuildingDef def, float depth)
     {
         var root = new Node3D();
         float w = def.SizeX, d = def.SizeZ, cy = -depth * 0.5f;
@@ -152,7 +152,8 @@ public partial class BuildingView
                 FBox(root, new Vector3(0.84f, depth, 0.84f), FStoneDark, new Vector3(0f, cy, 0f));
                 break;
             case Foundations.Style.Stone:
-                FBox(root, new Vector3(w - 0.04f, depth, d - 0.04f), FStone, new Vector3(0f, cy, 0f));
+                // 0.32: the wall's top stays 1 cm under the top course (both at y = 0 flickered: z-fighting, the well's plate).
+                FBox(root, new Vector3(w - 0.04f, depth - 0.01f, d - 0.04f), FStone, new Vector3(0f, cy - 0.005f, 0f));
                 // Darker courses every 0.3 m (slightly proud of the wall) and a top course under the floor.
                 FBox(root, new Vector3(w + 0.02f, 0.08f, d + 0.02f), FStoneDark, new Vector3(0f, -0.04f, 0f));
                 for (float y = -0.34f; y > -depth + 0.1f; y -= 0.3f)

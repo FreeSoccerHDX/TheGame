@@ -44,6 +44,7 @@ public partial class Main
         InitFactions(authority, session, gen); // 0.17 NPC factions and settlements (MainFactions.cs)
         InitSeasons(authority, session, save, gen); // 0.19 seasons and weather level 2 (MainSeasons.cs)
         InitDiplomacy(authority, session, save); // 0.19 player factions and diplomacy (MainDiplomacy.cs)
+        InitWaypoints(authority, session); // 0.32 map waypoints (MainWaypoints.cs)
         InitMilitary(authority); // 0.30 military: server log lines (TourMilitary.cs)
         InitRunes(authority, session, save); // 0.16 runes (MainRunes.cs)
         InitHeroSkills(authority); // 0.16 hero progression (MainHeroSkills.cs)

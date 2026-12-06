@@ -386,6 +386,18 @@ public sealed class Inventory
         return true;
     }
 
+    /// <summary>0.32: removes up to <paramref name="count"/> from exactly this slot; returns the amount removed.</summary>
+    public int RemoveFromSlot(int slot, int count)
+    {
+        if (!InRange(slot) || count <= 0) return 0;
+        var s = _slots[slot];
+        if (s.IsEmpty) return 0;
+        int take = Math.Min(count, s.Count);
+        _slots[slot] = s.Count - take > 0 ? s with { Count = s.Count - take } : ItemStack.Empty;
+        RaiseChanged();
+        return take;
+    }
+
     /// <summary>Empties a slot and returns what was in it.</summary>
     public ItemStack TakeSlot(int slot)
     {

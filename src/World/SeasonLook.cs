@@ -6,7 +6,7 @@ namespace ModularSandbox.World;
 
 /// <summary>
 /// 0.19 seasons (roadmap stage 50), purely optical: tints grass and tree crowns by season (autumn colours), lays
-/// snow on flat ground, crowns and building roofs in winter (global shader parameters <c>season_ground</c> and
+/// snow on flat ground, crowns (0.32: the far trees too) and building roofs in winter (global shader parameters <c>season_ground</c> and
 /// <c>season_leaf</c>, read by terrain.gdshader, canopy_crown.gdshader and snow_overlay.gdshader), shows falling
 /// snow around the camera focus and plays the thunder of a lightning strike. Updated a few times a second.
 /// </summary>
@@ -28,6 +28,13 @@ public partial class SeasonLook : Node
     public Func<Node> Buildings { get; set; }
     /// <summary>Weather effects on (option "Wettereffekte"); off = no falling snow.</summary>
     public bool WeatherEnabled { get; set; } = true;
+    /// <summary>0.32: the main camera (the snowfall volume sits in front of it) and its distance to the focus.</summary>
+    public Func<Camera3D> Camera { get; set; }
+    public Func<float> CameraDistance { get; set; }
+    /// <summary>0.32: true while the hero is underground (no snowfall in caves).</summary>
+    public Func<bool> Sheltered { get; set; }
+    /// <summary>0.32 (tests): centre of the snowfall volume.</summary>
+    public Vector3 SnowCentre { get; private set; }
 
     /// <summary>Last applied values (tests, debug).</summary>
     public Vector4 Ground { get; private set; } = new(1, 1, 1, 0);
@@ -137,6 +144,7 @@ public partial class SeasonLook : Node
     {
         _accum += delta;
         _overlayTimer += delta;
+        if (Snowing) PlaceSnow(); // 0.32: every frame, the volume stays in front of the camera
         if (_accum < 1.0 / UpdateRate) return;
         double dt = Math.Min(_accum, 1.0);
         _accum = 0;
@@ -170,14 +178,13 @@ public partial class SeasonLook : Node
         RenderingServer.GlobalShaderParameterSet(LeafParam, Leaf);
         RenderingServer.GlobalShaderParameterSet(LeafShiftParam, LeafShiftNow);
 
-        // Falling snow around the camera focus.
-        var focus = Focus?.Invoke();
-        Snowing = falling > 0.02f && focus.HasValue;
+        // Falling snow in front of the camera (0.32; before: over the camera focus), none in caves.
+        Snowing = falling > 0.02f && Focus?.Invoke() != null && Sheltered?.Invoke() != true;
         if (_snow != null)
         {
             if (Snowing)
             {
-                _snow.GlobalPosition = focus.Value + new Vector3(0f, 14f, 0f);
+                PlaceSnow();
                 _snow.AmountRatio = Mathf.Clamp(falling, 0.1f, 1f);
             }
             if (_snow.Emitting != Snowing) _snow.Emitting = Snowing;
@@ -213,41 +220,13 @@ public partial class SeasonLook : Node
         }
     }
 
-    static GpuParticles3D CreateSnow()
+    static GpuParticles3D CreateSnow() => Precipitation.CreateSnow(); // 0.32: camera-relative volume
+
+    void PlaceSnow()
     {
-        var process = new ParticleProcessMaterial
-        {
-            EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
-            EmissionBoxExtents = new Vector3(32f, 2f, 32f),
-            Direction = new Vector3(0.15f, -1f, 0.05f),
-            Spread = 18f,
-            InitialVelocityMin = 1.6f,
-            InitialVelocityMax = 2.6f,
-            Gravity = new Vector3(0f, -0.4f, 0f),
-        };
-        var mat = new StandardMaterial3D
-        {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            AlbedoColor = new Color(0.97f, 0.98f, 1f, 0.85f),
-            BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
-            BillboardKeepScale = true,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-        };
-        var mesh = new QuadMesh { Size = new Vector2(0.07f, 0.07f), Material = mat };
-        return new GpuParticles3D
-        {
-            Name = "Snow",
-            Amount = 1800,
-            Lifetime = 8.0,
-            Preprocess = 6.0,
-            LocalCoords = false,
-            Emitting = false,
-            ProcessMaterial = process,
-            DrawPass1 = mesh,
-            VisibilityAabb = new Aabb(new Vector3(-40f, -30f, -40f), new Vector3(80f, 45f, 80f)),
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        };
+        var focus = Focus?.Invoke();
+        if (_snow == null || focus == null) return;
+        SnowCentre = Precipitation.Place(_snow, Camera?.Invoke(), focus.Value, CameraDistance?.Invoke() ?? 30f);
     }
 
     static float Smooth(float a, float b, float x)

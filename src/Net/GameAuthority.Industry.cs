@@ -15,7 +15,7 @@ public sealed partial class GameAuthority
     void RegisterIndustryWorkplaces() => RegisterWorkplace(PowerRules.SteamEngine, (a, u, b, dt) => a.SteamWork(u, b, dt));
 
     /// <summary>The steam engine runs: logs in its storage and a stoker at work.</summary>
-    bool SteamRunning(Building b) => b != null && b.Construction == null && Count(b, PowerRules.SteamFuel) > 0 && WorkersAt(b.Id) > 0;
+    bool SteamRunning(Building b) => b != null && b.Construction == null && !b.Off && b.BurnLeft > 0 && WorkersAt(b.Id) > 0; // 0.32: a log burns (lit from the storage), not switched off
 
     /// <summary>The stoker stands at the firebox and stokes while there are logs (else he waits for the carriers).</summary>
     void SteamWork(Unit u, Building b, double dt)
@@ -25,7 +25,7 @@ public sealed partial class GameAuthority
         var f = b.GetFootprint();
         var (dx, dz) = FoodStandAt(u, f);
         if (!GoTo(u, j, dx, dz)) return;
-        if (Count(b, PowerRules.SteamFuel) <= 0)
+        if (b.Off || (Count(b, PowerRules.SteamFuel) <= 0 && b.BurnLeft <= 0)) // 0.32: switched off, or no log burning or stored
         {
             u.Activity = UnitActivity.Idle; // waits for logs (carriers bring them from the stockpile)
             return;

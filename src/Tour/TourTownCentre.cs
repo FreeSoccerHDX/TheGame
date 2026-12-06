@@ -15,7 +15,7 @@ public partial class Main
 {
     /// <summary>
     /// Single-player tour step (--shots, key "towncentre"; works on its own): the town centre window
-    /// (screenshot "towncentre"), a real click on the wood entry selects it, "+5" and "Entnehmen" move 6 wood
+    /// (screenshot "towncentre"), a real click on the wood entry selects it, "+5" and "Entnehmen" move 5 wood (0.32: steps snap to multiples)
     /// into the inventory; Nahrung cannot be selected and the authority refuses it; a huge amount is cut
     /// to what fits. "Trinken" (real click) raises the water over several seconds (screenshot
     /// "towncentre_drink") until full, paid from the water stock; walking away stops it; an empty stock is
@@ -69,7 +69,9 @@ public partial class Main
             await Shot(dir, "towncentre");
             bool researchShown = w.ResearchRect.Size.X > 0;
 
-            // 2) "Entnehmen" with real clicks: select wood, +5, take.
+            // 2) "Entnehmen" with real clicks: select wood, +5, take (0.32: on the tab "Lager"; +5 from 1 snaps to 5).
+            Click(w.TabRect(VillageWindow.TabStock).GetCenter());
+            await Frames(3);
             int stock0 = store.Count(team, Wood), inv0 = inv.Count(Wood);
             Click(w.StockRowRect(Wood).GetCenter());
             await Frames(3);
@@ -79,9 +81,9 @@ public partial class Main
             int chosen = w.TakeCount;
             Click(w.TakeRect.GetCenter());
             await Frames(4);
-            bool took = store.Count(team, Wood) == stock0 - 6 && inv.Count(Wood) == inv0 + 6;
+            bool took = store.Count(team, Wood) == stock0 - 5 && inv.Count(Wood) == inv0 + 5;
             await Shot(dir, "towncentre_take");
-            GD.Print($"[auto] towncentre: research button {researchShown}, wood selected {selected}, amount {chosen}, stockpile {stock0} -> {store.Count(team, Wood)}, inventory {inv0} -> {inv.Count(Wood)} ok={researchShown && selected && chosen == 6 && took}");
+            GD.Print($"[auto] towncentre: research button {researchShown}, wood selected {selected}, amount {chosen}, stockpile {stock0} -> {store.Count(team, Wood)}, inventory {inv0} -> {inv.Count(Wood)} ok={researchShown && selected && chosen == 5 && took && w.Tab == VillageWindow.TabStock}");
 
             // 3) Nahrung stays; a huge amount is cut to what fits; the window refuses Nahrung too.
             int food0 = store.Count(team, VillageRules.Food);
@@ -106,6 +108,8 @@ public partial class Main
             _authority.Village.Add(team, W, 60);
             store.Raise(team);
             vitals.Set(vitals.Food, 30f);
+            await Frames(3);
+            Click(w.TabRect(VillageWindow.TabVillage).GetCenter()); // 0.32: the well sits on the tab "Dorf"
             await Frames(3);
             bool shown = w.DrinkShown;
             ulong t0 = Time.GetTicksMsec();

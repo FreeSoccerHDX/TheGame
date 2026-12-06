@@ -246,6 +246,29 @@ public partial class Main
             await Wait(1.5);
             await Shot(dir, "forestry_grown");
             GD.Print($"[auto] forestry: {grown.Count} planted trees grown, drawn {view.TreeCount}, saplings drawn {view.SaplingCount}, node at the planted spot {real} ok={grown.Count >= 5 && view.TreeCount >= grown.Count && view.SaplingCount == 0 && real}");
+
+            // 7) 0.32 natural regrowth: the cleared stump spot of step 5 sprouts a wild sapling of its kind by itself
+            // (normally 4-10 min after the stump went, with a chance; here at once with the debug command).
+            string wildText = "no tree";
+            bool wildOk = false;
+            if (tree != null)
+            {
+                _world.TeleportPlayer(tree.X, tree.Z + 6);
+                rig.ZoomTo(14f, 50f);
+                rig.SnapToTarget();
+                await Wait(0.5);
+                int saplings0 = view.SaplingCount;
+                _authority.Handle(NetConst.HostNetId, new DebugForestCommand(0, Sprout: true));
+                await WaitUntil(() => changes.TryGet(tree.Id, out var ws) && ws.Plant is { Wild: true, Grown: false }, 3);
+                bool wild = changes.TryGet(tree.Id, out var ws2) && ws2.Plant is { Wild: true, Grown: false };
+                await Wait(0.8);
+                await Shot(dir, "forestry_wild");
+                changes.TryGet(tree.Id, out var wst);
+                bool sameKind = wst?.Plant != null && wst.Plant.Conifer == (tree.Def?.Id == ResourceDatabase.ConiferTree) && Dist(wst.Plant.X, wst.Plant.Z, tree.X, tree.Z) < 1e-3;
+                wildOk = wild && sameKind && view.SaplingCount > saplings0;
+                wildText = $"spot {tree.Id}: wild sapling {wild}, same kind and spot {sameKind}, saplings drawn {saplings0} -> {view.SaplingCount}, sprouts so far {_authority.WildSprouts}";
+            }
+            GD.Print($"[auto] forestry: natural regrowth {wildText} ok={wildOk}");
         }
         finally
         {
@@ -266,7 +289,7 @@ public partial class Main
             if (id.Kind != ResourceKind.Tree || !_session.Changes.TryGet(id, out var s)) return;
             string kind = s.Plant != null && !s.Plant.Grown ? "sapling" : s.Cleared ? "cleared" : s.Plant != null ? (s.Status == NodeStatus.Depleted ? "stump" : "tree") : null;
             if (kind == null) return;
-            string at = s.Plant != null ? Inv($" at ({s.Plant.X:0.00}, {s.Plant.Z:0.00}) {(s.Plant.Conifer ? "conifer" : "broadleaf")}") : "";
+            string at = s.Plant != null ? Inv($" at ({s.Plant.X:0.00}, {s.Plant.Z:0.00}) {(s.Plant.Conifer ? "conifer" : "broadleaf")}{(s.Plant.Wild ? " wild" : "")}") : "";
             GD.Print($"[mp] forest{what} {id} {kind}{at}");
         }
         foreach (var (id, _) in _session.Changes.Find((id, s) => s.Plant != null || s.Cleared)) Log(id, "=");
@@ -408,8 +431,27 @@ public partial class Main
             bool grown = await WaitFor(() => !InGame || byForester.Concat(hero is { } h ? new[] { h } : Array.Empty<ResourceId>())
                 .All(id => changes.TryGet(id, out var st) && st.Plant?.Grown == true), 10);
             if (!InGame) return;
-            ok = built && areaMoved && foresterPlanted && sent && heroPlanted && stumpGone && grown;
-            result = $"forester #{fid} built={built} area={areaMoved} planted={string.Join(";", byForester)} hero={hero} stump={tree?.Id}:{stumpGone} grown={grown}";
+            // 0.32 natural regrowth: the cleared stump spot sprouts a wild sapling (at once with the debug command).
+            bool wild = false;
+            ResourceId? wildId = null;
+            if (tree != null && stumpGone)
+            {
+                // In a long run an earlier step may have built over or planted next to this stump spot (then it rightly
+                // stays free); any other cleared spot nearby that sprouts counts too, and its id is reported.
+                var before = changes.All().Where(kv => kv.Value.Plant?.Wild == true).Select(kv => kv.Key).ToHashSet();
+                _session.Actions.Send(new DebugForestCommand(0, Sprout: true));
+                wild = await WaitFor(() =>
+                {
+                    if (!InGame) return true;
+                    if (changes.TryGet(tree.Id, out var ws) && ws.Plant is { Wild: true, Grown: false }) { wildId = tree.Id; return true; }
+                    foreach (var kv in changes.All())
+                        if (kv.Value.Plant is { Wild: true, Grown: false } && !before.Contains(kv.Key)) { wildId = kv.Key; return true; }
+                    return false;
+                }, 8);
+            }
+            if (!InGame) return;
+            ok = built && areaMoved && foresterPlanted && sent && heroPlanted && stumpGone && grown && wild;
+            result = $"forester #{fid} built={built} area={areaMoved} planted={string.Join(";", byForester)} hero={hero} stump={tree?.Id}:{stumpGone} grown={grown} wild={wildId ?? tree?.Id}:{wild}";
         }
         finally
         {

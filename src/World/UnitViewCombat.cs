@@ -38,6 +38,8 @@ public partial class UnitView
     public int HealthBarsShown => _bars?.Count ?? 0;
     /// <summary>Hits seen through CombatHitEvents (tests) and the floating numbers shown.</summary>
     public int HitsSeen { get; private set; }
+    /// <summary>0.32: attack starts of enemies seen through UnitStrikeEvents (tests).</summary>
+    public int StrikesSeen { get; private set; }
     /// <summary>Death animations started (tests).</summary>
     public int DeathsSeen { get; private set; }
 
@@ -231,6 +233,19 @@ public partial class UnitView
         {
             // 0.14: another hero falls or stands again (the own hero: PlayerDeath.cs).
             if (_combatActions != null && hd.NetId != _combatActions.LocalNetId) _view.Remotes?.Get(hd.NetId)?.SetDown(hd.Down, hd.X, hd.Z);
+            return;
+        }
+        if (e is UnitStrikeEvent st && IsInstanceValid(this))
+        {
+            // 0.32: an enemy starts an attack; its swing hits when the damage comes (CombatHitEvent after st.Windup s).
+            StrikesSeen++;
+            if (_enemyModels.TryGetValue(st.Unit, out var sm)) sm.StartStrike(st.Windup);
+            return;
+        }
+        if (e is BossSlamEvent bs && IsInstanceValid(this))
+        {
+            // 0.32: the boss raises its club with both arms and slams the ground when the warning circle closes.
+            if (_enemyModels.TryGetValue(bs.Unit, out var bm)) bm.StartStrike(bs.Seconds, slam: true);
             return;
         }
         if (e is not CombatHitEvent h || !IsInstanceValid(this)) return;

@@ -177,10 +177,11 @@ public static class ResearchTests
         int took = a.VillageDeposit(Team, Wood, 500);
         Assert.Equal(135, took, "the authority takes exactly up to the shown capacity");
         Assert.Equal(435, a.VillageCount(Team, Wood), "full at 435");
-        int food = StorageRules.Capacity(store.All, Team, Food);
-        Assert.Equal(TechRules.ScaledCapacity(food, 45), TechRules.StorageCapacity(store.All, a.Tech, Team, Food), "Nahrung scaled too");
-        string tip = TechRules.StorageBeforeAfter(300, 1500, 20, 25);
-        Assert.True(tip.Contains("Dorfzentrum und jedes Lager") && tip.Contains("je Rohstoff: 360 → 435") && tip.Contains("Nahrung: 1800 → 2175"), "before/after: " + tip);
+        int food = StorageRules.Capacity(store.All, Team, "item.bread"); // 0.32: per food item
+        Assert.Equal(TechRules.ScaledCapacity(food, 45), TechRules.StorageCapacity(store.All, a.Tech, Team, "item.bread"), "food items scaled too");
+        Assert.Equal(int.MaxValue, TechRules.StorageCapacity(store.All, a.Tech, Team, Food), "0.32: Nahrung (the sum) has no cap");
+        string tip = TechRules.StorageBeforeAfter(300, 90, 20, 25);
+        Assert.True(tip.Contains("Dorfzentrum und jedes Lager") && tip.Contains("je Rohstoff: 360 → 435") && tip.Contains("je Lebensmittel: 108 → 130"), "before/after: " + tip);
     }
 
     static void EffectHooks()

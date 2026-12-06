@@ -64,7 +64,13 @@ public partial class BuildingView
                 void vertex() {
                     // Pull the patch a little towards the camera along the view ray: same screen position,
                     // but it wins the depth test against the terrain at any zoom (no flicker).
-                    VERTEX = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz * 0.998;
+                    // 0.32: by at most ~3-8 cm (0.2 % of the distance before): from about 40 m on the patch came
+                    // in front of low parts of the building itself (the well's 8 cm ground plate) and flickered
+                    // over them while the camera moved.
+                    vec3 v = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+                    float d = max(length(v), 0.001);
+                    float pull = min(0.002 * d, 0.03 + 0.0002 * d);
+                    VERTEX = v * (1.0 - pull / d);
                 }
                 void fragment() {
                     // UV: metres outside the footprint along x and z (negative inside); UV2.x: fade width, UV2.y: weight.

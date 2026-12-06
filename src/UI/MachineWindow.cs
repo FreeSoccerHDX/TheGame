@@ -269,6 +269,7 @@ public partial class MachineWindow : Control
         UnhookInventoryWindow();
         _inventoryWindow = inv;
         if (inv == null) return;
+        inv.QuickMoveHint = null; // 0.32: the village window sets its own hint
         inv.QuickMove = PutFromInventory;
         inv.Closed += OnInventoryClosed;
     }

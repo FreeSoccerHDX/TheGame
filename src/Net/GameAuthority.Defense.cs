@@ -581,10 +581,10 @@ public sealed partial class GameAuthority
             u.Activity = UnitActivity.Work;
             double hx = Math.Clamp(u.X, f.X0, f.X1), hz = Math.Clamp(u.Z, f.Z0, f.Z1);
             Face(u, hx - u.X, hz - u.Z);
-            if (c.Cooldown <= 0)
+            if (c.Cooldown <= 0 && c.StrikeLeft < 0)
             {
                 c.Cooldown = kind.AttackSeconds;
-                HurtBuilding(target, kind.Damage * EnemyDatabase.Mode(EnemyMode).Damage, u.Id);
+                StartStrike(u, c, kind, 0, 0, target.Id); // 0.32: the blow lands when the swing hits (ResolveStrike, GameAuthority.Combat.cs)
             }
             return true;
         }

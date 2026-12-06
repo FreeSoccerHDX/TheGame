@@ -269,6 +269,7 @@ public partial class StorageWindow : Control
         UnhookInventoryWindow();
         _inventoryWindow = inv;
         if (inv == null) return;
+        inv.QuickMoveHint = null; // 0.32: the village window sets its own hint
         inv.QuickMove = AcceptsItems ? PutFromInventory : null; // 0.13: no "Shift+Klick: in die Kiste legen" for workplaces
         inv.ForeignCanDrop = IsOwnDrag;
         inv.ForeignDrop = DropOnInventory;

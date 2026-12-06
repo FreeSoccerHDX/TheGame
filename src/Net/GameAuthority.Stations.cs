@@ -78,6 +78,7 @@ public sealed partial class GameAuthority
 
         p.Inventory.LoadData(ToData(inventory));
         b.Storage = ToData(storage);
+        if (c.IntoStorage) IgniteAfterInsert(b); // 0.32: a generator lights the fuel at once, it can not be taken back (GameAuthority.Power.cs)
         Buildings.Upsert(b); // same object: raises Changed for the host's own view
         Sink?.Broadcast(new BuildingUpsertEvent(b.Clone(), netId));
         SyncInventory(netId, p);

@@ -44,7 +44,9 @@ public partial class Main
         {
             // 1) Food items in the stockpile; the town centre window lists them one by one.
             int foodCap = _authority.StorageFree(team, Bread);
-            if (foodCap < 10) store.Take(team, VillageRules.Food, 400); // an earlier step may have filled the food store
+            if (foodCap < 10) store.Take(team, Bread, 20); // an earlier step may have filled the bread store (0.32: caps per food item)
+            foreach (var it in new[] { Fish, Apple })
+                if (_authority.StorageFree(team, it) < 10) store.Take(team, it, 20);
             _authority.Handle(me, new DebugGrantCommand(Bread, 6));
             _authority.Handle(me, new DebugGrantCommand(Fish, 4));
             _authority.Handle(me, new DebugGrantCommand(Apple, 5));
@@ -62,6 +64,7 @@ public partial class Main
                 GD.Print("[auto] foodstock: town centre window did not open ok=False");
                 return;
             }
+            w.ShowTab(VillageWindow.TabStock); // 0.32: the stockpile has its own tab
             await Wait(0.4);
             // 0.31: the stockpile in top categories; the Nahrung row (sum) unfolds to the single foods.
             bool folded = !w.FoodExpanded && w.StockRowRect(Bread).Size.X == 0 && w.StockRowRect(VillageRules.Food).Size.X > 0;

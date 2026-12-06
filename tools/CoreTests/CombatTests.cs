@@ -31,6 +31,7 @@ public static class CombatTests
         add("combat: spawn rules (water, buildings, grace), caps per region and mode, wolf packs in forests, camps, despawn", Spawning);
         add("combat: units.json and the snapshot keep kind, damage and home; old units load unhurt", Saves);
         add("combat: hit events reach only players near the fight; debug spawn needs debug commands", EventRange);
+        add("combat 0.32: an enemy's blow lands when its swing hits (wind-up), not when it starts; it misses a target that stepped away or a dead attacker", StrikeTiming);
     }
 
     // ---------------------------------------------------------------- fixtures
@@ -498,5 +499,68 @@ public static class CombatTests
         long bandit = w.A.SpawnEnemy(CombatRules.Bandit, 70, 0, 70, 0);
         w.A.Handle(Me, new DebugSpawnEnemyCommand(CombatRules.Wolf, 60, 0, 0));
         Assert.True(w.A.Units.All.Count(u => u.Kind == CombatRules.Wolf) == 0 && w.A.Units.Get(bandit) != null, "count 0 removes the wolves around, not the bandit");
+    }
+
+    /// <summary>0.32 playtest: "the troll hurt me at the start of its swing". The damage follows UnitStrikeEvent after the wind-up.</summary>
+    static void StrikeTiming()
+    {
+        foreach (string kind in new[] { CombatRules.Wolf, CombatRules.Bandit, "cave_troll" })
+        {
+            var def = EnemyDatabase.Get(kind);
+            float windup = CombatRules.WindupSeconds(def);
+            Assert.True(windup >= CombatRules.MinWindup - 1e-4 && windup < def.AttackSeconds, $"{kind}: wind-up {windup:0.00} s within the attack cycle {def.AttackSeconds}");
+        }
+        Assert.Near(0.95, CombatRules.WindupSeconds(EnemyDatabase.Get("cave_troll")), 1e-4, "the troll's slow swing from the data");
+
+        var w = Setup(px: 60, pz: 0);
+        long id = w.A.SpawnEnemy(CombatRules.Wolf, 61.2, 0, 61.2, 0);
+        var wolfDef = EnemyDatabase.Get(CombatRules.Wolf);
+        float wu = CombatRules.WindupSeconds(wolfDef);
+        double started = double.NaN, hit = double.NaN;
+        float health0 = w.A.VitalsOf(Me).Health;
+        Run(w, 10, () =>
+        {
+            if (double.IsNaN(started) && w.Sink.Events.OfType<UnitStrikeEvent>().Any(e => e.Unit == id)) started = w.Changes.Now;
+            if (double.IsNaN(hit) && Hits(w).Any(h => h.TargetNet == Me)) hit = w.Changes.Now;
+            return !double.IsNaN(hit);
+        });
+        var strike = w.Sink.Sent.FirstOrDefault(s => s.E is UnitStrikeEvent e && e.Unit == id);
+        Assert.True(strike.E is UnitStrikeEvent se && Math.Abs(se.Windup - wu) < 1e-4 && strike.To == Me, "the strike start goes to the player with the wind-up");
+        Assert.True(!double.IsNaN(started) && !double.IsNaN(hit), $"strike {started} and hit {hit}");
+        Assert.Near(wu, hit - started, 0.08, "the bite lands after the wind-up");
+        Assert.True(w.A.VitalsOf(Me).Health < health0, "the hero is hurt");
+
+        // The hero steps out of reach during the wind-up: the bite misses.
+        int hits = Hits(w).Count(h => h.TargetNet == Me), strikes = w.A.StrikesStarted, missed = w.A.StrikesMissed;
+        Run(w, 5, () => w.A.StrikesStarted > strikes);
+        Assert.True(w.A.StrikesStarted > strikes, "the next attack starts");
+        var wolf = w.A.Units.Get(id);
+        w.A.UpdatePosition(Me, wolf.X + 6, wolf.Z, false); // jumps away (more than reach + slack)
+        Run(w, wu + 0.05);
+        Assert.Equal(hits, Hits(w).Count(h => h.TargetNet == Me), "no damage after stepping away");
+        Assert.Equal(missed + 1, w.A.StrikesMissed, "counted as a miss");
+
+        // The attacker dies during the wind-up: no damage.
+        w.A.UpdatePosition(Me, wolf.X + 1.0, wolf.Z, false);
+        strikes = w.A.StrikesStarted;
+        Run(w, 5, () => w.A.StrikesStarted > strikes);
+        Assert.True(w.A.StrikesStarted > strikes, "attacks again");
+        hits = Hits(w).Count(h => h.TargetNet == Me);
+        w.A.ClearEnemies();
+        Run(w, wu + 0.2);
+        Assert.Equal(hits, Hits(w).Count(h => h.TargetNet == Me), "a dead wolf bites nobody");
+
+        // Workers: same wind-up.
+        var w2 = Setup(px: 120, pz: 0);
+        long worker = w2.A.SpawnWorker(Team, 20, 0);
+        long id2 = w2.A.SpawnEnemy(CombatRules.Bandit, 21.0, 0, 21.0, 0);
+        double s2 = double.NaN, h2 = double.NaN;
+        Run(w2, 10, () =>
+        {
+            if (double.IsNaN(s2) && w2.A.StrikesStarted > 0) s2 = w2.Changes.Now;
+            if (double.IsNaN(h2) && Hits(w2).Any(h => h.Target == worker && h.By == id2)) h2 = w2.Changes.Now;
+            return !double.IsNaN(h2);
+        });
+        Assert.Near(CombatRules.WindupSeconds(EnemyDatabase.Get(CombatRules.Bandit)), h2 - s2, 0.08, "a bandit's blow on a worker after the wind-up");
     }
 }

@@ -39,6 +39,7 @@ public sealed partial class GameAuthority
             if (_commands != null) return _commands;
             _commands = new CommandRegistry();
             foreach (var c in AdminCommands.BuiltIns()) _commands.Register(c);
+            _commands.Register(WaypointChatCommand()); // 0.32 "/wegpunkt" (GameAuthority.Waypoints.cs)
             _commands.Changed += SendCommandLists;
             return _commands;
         }

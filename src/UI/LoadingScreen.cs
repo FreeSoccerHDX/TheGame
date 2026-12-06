@@ -21,7 +21,7 @@ public partial class LoadingScreen : Control
         "Tipp: V wechselt zwischen Direktsteuerung (WASD, Blick zur Maus) und Zielklick.",
         "Tipp: Linksklick auf einen Baum, Felsen oder Beutel – die Figur läuft hin und baut ab bzw. hebt auf.",
         "Tipp: Rechtsklick lässt die Figur dorthin laufen. Halte die rechte Maustaste gedrückt, und sie folgt dem Zeiger.",
-        "Tipp: Bäume fällst du mit einer Axt, Felsen baust du mit einer Spitzhacke ab. Gefällte Bäume wachsen nicht von selbst nach – pflanze später Setzlinge.",
+        "Tipp: Bäume fällst du mit einer Axt, Felsen baust du mit einer Spitzhacke ab. Gefällte Bäume wachsen nur langsam von selbst nach – ein Förster pflanzt Setzlinge schneller nach.",
         "Tipp: Tastenbelegung, Lautstärke und Grafik stellst du unter „Optionen“ im Pausen- oder Hauptmenü ein.",
         "Tipp: I öffnet das Inventar. Ziehe einen Stapel aus dem Fenster, um ihn abzulegen; Rechtsklick teilt einen Stapel.",
     };

@@ -710,7 +710,7 @@ public static class TechRules
             int now = ScaledCapacity(baseCap, currentPercent), then = ScaledCapacity(baseCap, currentPercent + addPercent);
             return $"{what}: {now} → {then}";
         }
-        return "Lagerkapazität aller Lager (Dorfzentrum und jedes Lager):\n" + Line("je Rohstoff", itemBase) + "\n" + Line("Nahrung", foodBase);
+        return "Lagerkapazität aller Lager (Dorfzentrum und jedes Lager):\n" + Line("je Rohstoff", itemBase) + "\n" + Line("je Lebensmittel", foodBase); // 0.32: per food item
     }
 
     /// <summary>Building capacity scaled by a "storage.capacity" percent (the authority's storage limits use the same rounding).</summary>

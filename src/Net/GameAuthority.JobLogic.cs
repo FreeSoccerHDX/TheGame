@@ -171,6 +171,7 @@ public sealed partial class GameAuthority
     int StockAdd(int team, string key, int count)
     {
         if (Village == null || string.IsNullOrEmpty(key) || count <= 0) return 0;
+        if (key == VillageRules.Food) return Village.AddFoodCapped(team, count, item => FreeOfKey(team, item)); // 0.32: per food item
         int cap = CapacityOfKey(team, key, fresh: true);
         int n = StorageRules.Accept(Village.Count(team, key), cap, count);
         if (n > 0) Village.Add(team, key, n);

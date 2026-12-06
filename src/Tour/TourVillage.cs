@@ -86,6 +86,8 @@ public partial class Main
             var window = VillageWindow.Find(_hud);
             bool opened = window != null && window.IsOpen && window.BuildingId == tc.Id && window.CanTrain;
             await Wait(0.3);
+            window?.ShowTab(VillageWindow.TabStock); // 0.32: "Alles einlagern" sits on the tab "Lager"
+            await Frames(3);
             await Shot(dir, "village");
             if (window != null) Click(window.DepositRect.GetCenter());
             await Frames(3);
@@ -104,6 +106,7 @@ public partial class Main
                 if (building == tc.Id) spawned = unit;
             }
             _authority.UnitTrained += OnTrained;
+            window?.ShowTab(VillageWindow.TabVillage); // 0.32: training sits on the tab "Dorf"
             await Frames(2);
             if (window != null) Click(window.TrainRect.GetCenter());
             await Frames(3);

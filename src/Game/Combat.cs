@@ -33,6 +33,11 @@ public sealed class EnemyKindDef
     public float Health { get; set; } = 30f;
     public float Damage { get; set; } = 4f;
     public float AttackSeconds { get; set; } = 1.4f;
+    /// <summary>
+    /// 0.32: seconds from the start of an attack (bite, club swing) to its hit; 0 = CombatRules.WindupShare of
+    /// AttackSeconds. The authority applies the damage then, the clients' attack animation reaches its hit then.
+    /// </summary>
+    public float Windup { get; set; }
     /// <summary>Hit reach in metres between the bodies.</summary>
     public float Reach { get; set; } = 0.9f;
     /// <summary>Body radius (picking, reach).</summary>
@@ -272,6 +277,23 @@ public static class CombatRules
     public const float RespawnHealth = 50f;
     /// <summary>Hit events go to players within this distance (m).</summary>
     public const double HitEventRadius = 190;
+
+    /// <summary>
+    /// 0.32 (playtest: "the troll hurt me when its swing started"): an enemy's attack lands this share of its
+    /// AttackSeconds after it starts (data "windup" overrides), at least <see cref="MinWindup"/> s.
+    /// </summary>
+    public const float WindupShare = 0.42f, MinWindup = 0.3f;
+    /// <summary>0.32: the hit lands only if the target is still within the reach plus this slack (m) when the swing comes down.</summary>
+    public const double StrikeSlack = 0.6;
+
+    /// <summary>0.32: seconds from the start of an enemy's attack to its hit (always shorter than AttackSeconds).</summary>
+    public static float WindupSeconds(EnemyKindDef kind)
+    {
+        if (kind == null) return MinWindup;
+        float cycle = Math.Max(0.3f, kind.AttackSeconds);
+        float w = kind.Windup > 0f ? kind.Windup : cycle * WindupShare;
+        return Math.Clamp(w, Math.Min(MinWindup, cycle * 0.8f), cycle * 0.8f);
+    }
 
     public const string TextDefeated = "Du wurdest besiegt – deine Sachen liegen am Kampfort";
     public const string TextWorkerKilled = "Ein Arbeiter wurde getötet";

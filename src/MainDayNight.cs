@@ -26,6 +26,7 @@ public partial class Main
         _dayNight.Source = () => _session?.Clock ?? _demoClock;
         _dayNight.Focus = () => _world?.Rig != null ? (Vector3?)_world.Rig.Focus : null;
         _dayNight.CameraDistance = () => _world?.Rig?.Distance ?? 85f; // 0.16 grounding: shadow range
+        _dayNight.Camera = () => GetViewport().GetCamera3D(); // 0.32: rain in front of the camera (also first person)
         AddChild(_dayNight);
         _dayNight.WeatherEnabled = GameSettings.Current.WeatherEffects;
         GameSettings.Changed += () => _dayNight.WeatherEnabled = GameSettings.Current.WeatherEffects;

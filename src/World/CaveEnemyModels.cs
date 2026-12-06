@@ -98,6 +98,8 @@ public partial class SpiderModel : EnemyModel
 /// <summary>A skeleton warrior (about 1.7 m): white bones, a rusty sword.</summary>
 public partial class SkeletonModel : EnemyModel
 {
+    /// <summary>0.32: the blade comes down.</summary>
+    public override float ImpactPhase => 0.52f;
     static readonly Color Bone = new(0.86f, 0.83f, 0.74f), BoneDark = new(0.6f, 0.57f, 0.5f), Rust = new(0.5f, 0.3f, 0.2f), Socket = new(0.08f, 0.06f, 0.06f);
     Node3D _torso, _armR, _armL;
     readonly Node3D[] _legs = new Node3D[2];
@@ -153,6 +155,8 @@ public partial class SkeletonModel : EnemyModel
 /// <summary>The cave troll boss (about 2.8 m): massive grey-green body, long arms, a stone club; slams the ground.</summary>
 public partial class TrollModel : EnemyModel
 {
+    /// <summary>0.32: the club hits the ground.</summary>
+    public override float ImpactPhase => 0.57f;
     static readonly Color Skin = new(0.38f, 0.44f, 0.34f), SkinDark = new(0.27f, 0.32f, 0.24f), Loin = new(0.36f, 0.25f, 0.15f),
         StoneC = new(0.45f, 0.44f, 0.42f), EyeC = new(1f, 0.8f, 0.2f), WoodC = new(0.42f, 0.3f, 0.18f);
     Node3D _torso, _armR, _armL;
@@ -205,7 +209,9 @@ public partial class TrollModel : EnemyModel
             swing = (a < 0.45f ? Mathf.Lerp(0.2f, 2.5f, a / 0.45f) : a < 0.6f ? Mathf.Lerp(2.5f, -0.5f, (a - 0.45f) / 0.15f) : Mathf.Lerp(-0.5f, 0.2f, (a - 0.6f) / 0.4f)) * Attack;
         }
         _armR.Rotation = new Vector3(s * amp * 0.7f * (1f - Attack) + swing, 0f, -0.15f);
-        _torso.Rotation = new Vector3(0.12f - Attack * 0.15f, 0.04f * Mathf.Sin(Time * 1.2f), 0f);
+        if (Slamming) _armL.Rotation = new Vector3(swing, 0f, 0.15f); // 0.32: the ground slam with both arms
+        float bend = Slamming && AttackPhase > 0.45f && AttackPhase < 0.8f ? 0.35f * Attack : 0f;
+        _torso.Rotation = new Vector3(0.12f - Attack * 0.15f - bend, 0.04f * Mathf.Sin(Time * 1.2f), 0f);
         Body.Position = new Vector3(0f, 1.15f + Mathf.Abs(Mathf.Cos(Phase)) * 0.06f * Move, 0f);
     }
 }

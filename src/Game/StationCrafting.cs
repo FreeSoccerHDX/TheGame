@@ -92,4 +92,16 @@ public static class StationCraftRules
 
     /// <summary>"½": half of <paramref name="max"/>, at least 1.</summary>
     public static int Half(int max) => Math.Max(1, max / 2);
+
+    /// <summary>
+    /// 0.32: a step button of the amount selector snaps to multiples of the step: +10 from 1 → 10, then 20, 30;
+    /// +5 from 1 → 5; −10 from 25 → 20, from 20 → 10. Not clamped (the selector clamps to 1..max).
+    /// </summary>
+    public static int SnapStep(int value, int delta)
+    {
+        if (delta == 0) return value;
+        int d = Math.Abs(delta);
+        if (delta > 0) return value < 0 ? d : (value / d + 1) * d;
+        return value <= 0 ? 0 : (value - 1) / d * d;
+    }
 }

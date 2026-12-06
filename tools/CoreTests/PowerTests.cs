@@ -14,10 +14,10 @@ public static class PowerTests
 
     public static void Register(Action<string, Action> add)
     {
-        add("power: buildings.json energy defs (generator 30 kW + 1 slot, wheel 20 kW, pole range, lamp 2 kW)", Defs);
+        add("power: buildings.json energy defs (generator 10 kW + 1 slot, wheel 20 kW, pole range, lamp 2 kW)", Defs);
         add("power: poles link within range, out-of-range lamp stays alone", Networks);
         add("power: satisfaction = min(1, supply/demand), unfueled generator gives 0", Satisfaction);
-        add("power: burner generator burns its fuel and stops when it is empty or taken out", Fuel);
+        add("power: burner generator burns its fuel and stops when it is empty; stored fuel taken out does not stop the burning item", Fuel);
         add("power: water wheel only works and may only be placed touching water", WaterWheel);
         add("power: removing the middle pole splits the network", RemovalSplits);
         add("power: Building.Power survives clone, net round trip and save/load", SaveRoundTrip);
@@ -66,7 +66,7 @@ public static class PowerTests
         Setup();
         Assert.Equal(0, BuildingDatabase.Warnings.Count, "warnings: " + string.Join("; ", BuildingDatabase.Warnings));
         var gen = BuildingDatabase.Get(Gen);
-        Assert.True(gen != null && gen.PowerOutput == 30 && gen.StorageSlots == 1, "generator");
+        Assert.True(gen != null && gen.PowerOutput == 10 && gen.StorageSlots == 1, "generator");
         Assert.True(BuildingDatabase.Get(Wheel)?.PowerOutput == 20, "wheel");
         Assert.True(BuildingDatabase.Get(Pole)?.PowerRange >= 4, "pole range");
         Assert.True(BuildingDatabase.Get(Lamp)?.PowerUse == 2, "lamp");
@@ -101,14 +101,14 @@ public static class PowerTests
         Assert.Near(0, a.PowerSatisfaction(lamps[0]), 1e-6, "no fuel → 0");
         Fuel(g, "item.wood", 2);
         a.RecomputePower();
-        Assert.Near(1, a.PowerSatisfaction(lamps[0]), 1e-6, "30 kW for 10 kW → 1");
-        Assert.Near(30, a.PowerNetwork(lamps[0]).Supply, 1e-6, "supply 30");
+        Assert.Near(1, a.PowerSatisfaction(lamps[0]), 1e-6, "10 kW for 10 kW → 1 (0.32: 10 kW generator)");
+        Assert.Near(10, a.PowerNetwork(lamps[0]).Supply, 1e-6, "supply 10");
         Assert.Near(10, a.PowerNetwork(lamps[0]).Demand, 1e-6, "demand 10");
-        // 20 lamps = 40 kW demand → 0.75
+        // 20 lamps = 40 kW demand → 0.25
         for (int i = 0; i < 15; i++) Place(a, Lamp, -3 + (i % 5), 3 + i / 5);
         a.RecomputePower();
-        Assert.Near(0.75, a.PowerSatisfaction(lamps[0]), 1e-6, "30/40");
-        Assert.Near(0.75, lamps[0].Power, 1e-6, "Building.Power mirrors it");
+        Assert.Near(0.25, a.PowerSatisfaction(lamps[0]), 1e-6, "10/40");
+        Assert.Near(0.25, lamps[0].Power, 1e-6, "Building.Power mirrors it");
         a.IsConsumerActive = b => b.Id == lamps[0].Id;
         a.RecomputePower();
         Assert.Near(1, a.PowerSatisfaction(lamps[0]), 1e-6, "idle consumers do not count");
@@ -123,19 +123,22 @@ public static class PowerTests
         Fuel(g, "item.sticks", 2); // 15 s each
         Run(a, 10);
         Assert.Near(1, a.PowerSatisfaction(lamp), 1e-6, "running");
-        Assert.Equal(2, g.Storage.Sum(s => s.Count), "first stick still burning");
+        Assert.Equal(1, g.Storage.Sum(s => s.Count), "0.32: the first stick was lit (out of the storage) and still burns");
         Run(a, 10);
-        Assert.Equal(1, g.Storage.Sum(s => s.Count), "one stick used up after 15 s");
+        Assert.Equal(0, g.Storage.Sum(s => s.Count), "first used up after 15 s, the second lit");
+        Assert.Near(1, a.PowerSatisfaction(lamp), 1e-6, "second stick burns");
         Run(a, 12);
-        Assert.Equal(0, g.Storage.Sum(s => s.Count), "both used up");
+        Assert.True(g.BurnItem == null, "both used up");
         Assert.Near(0, a.PowerSatisfaction(lamp), 1e-6, "out of fuel → 0");
         Assert.Near(0, g.Power, 1e-6, "generator shows idle");
-        Fuel(g, "item.wood", 1);
+        Fuel(g, "item.wood", 2);
         Run(a, 0.5);
         Assert.Near(1, a.PowerSatisfaction(lamp), 1e-6, "refuelled");
         g.Storage.Clear();
         Run(a, 0.5);
-        Assert.Near(0, a.PowerSatisfaction(lamp), 1e-6, "fuel taken out → 0");
+        Assert.Near(1, a.PowerSatisfaction(lamp), 1e-6, "0.32: stored fuel taken out, the lit log keeps burning");
+        Run(a, 60);
+        Assert.Near(0, a.PowerSatisfaction(lamp), 1e-6, "the lit log burnt out → 0");
         Fuel(g, "item.apple", 3);
         Run(a, 0.5);
         Assert.Near(0, a.PowerSatisfaction(lamp), 1e-6, "apples are no fuel");

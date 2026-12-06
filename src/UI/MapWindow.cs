@@ -25,6 +25,8 @@ public partial class MapView : Control
     /// <summary>Hover text (biome, coordinates, distance to the hero), updated when the mouse moves.</summary>
     public string HoverText { get; private set; } = "";
     public event Action HoverChanged;
+    /// <summary>0.32: a click without dragging (local position, Shift held); true = handled (waypoints), the map does not centre.</summary>
+    public Func<Vector2, bool, bool> Clicked;
 
     bool _dragging, _moved;
     Vector2 _pressAt;
@@ -120,7 +122,8 @@ public partial class MapView : Control
                 }
                 else
                 {
-                    if (_dragging && !_moved && !Follow)
+                    if (_dragging && !_moved && Clicked?.Invoke(mb.Position, mb.ShiftPressed) == true) { } // 0.32: waypoints
+                    else if (_dragging && !_moved && !Follow)
                     {
                         var (wx, wz) = c.ToWorld(mb.Position);
                         CenterOn(wx, wz);
@@ -288,7 +291,7 @@ public partial class MapWindow : Control
         _hover = CraftingStyle.Text("", 14, UiTheme.Text);
         _hover.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         footer.AddChild(_hover);
-        footer.AddChild(CraftingStyle.Text("Mausrad zoomen · Ziehen verschieben · Klick zentriert · Rechtsklick: Kamera hierhin", 13, UiTheme.TextDim));
+        footer.AddChild(CraftingStyle.Text("Mausrad zoomen · Ziehen verschieben · Klick zentriert · Rechtsklick: Kamera hierhin · Umschalt + Klick: Wegpunkt setzen", 13, UiTheme.TextDim));
         View.HoverChanged += () => _hover.Text = View.HoverText;
 
         BuildLayerButtons();

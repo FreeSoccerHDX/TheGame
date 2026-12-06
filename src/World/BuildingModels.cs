@@ -40,6 +40,7 @@ public static class BuildingModels
         model ??= SawmillModels.Create(id, def); // sawmill (0.15)
         model ??= SteamModels.Create(id, def); // steam engine (0.16)
         model ??= MilitaryModels.Create(id, def); // Schießstand (0.30)
+        model ??= WaypointModels.Create(id, def); // waypoint marker (0.32)
         if (model != null) model.Name = "Model";
         ModularSandbox.Core.ModAssets.ApplyBuildingTexture(def, model); // stage 45: a mod's texture over the model
         return model;
@@ -129,7 +130,7 @@ void fragment() {
         for (int i = 1; i <= 2; i++)
         {
             float y = 0.06f + body * i / 3f;
-            Box(root, new Vector3(w + 0.006f, 0.012f, d + 0.006f), WoodDark, new Vector3(0, y, 0));
+            Box(root, new Vector3(w + 0.016f, 0.012f, d + 0.016f), WoodDark, new Vector3(0, y, 0)); // 0.32: 8 mm proud (3 mm flickered at a distance)
         }
         // Dark bands over body and lid, iron corners, lock on the front (−Z).
         foreach (float x in new[] { -w * 0.32f, w * 0.32f })

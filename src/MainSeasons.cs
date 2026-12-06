@@ -64,6 +64,9 @@ public partial class Main
         _seasonLook.Place = place;
         _seasonLook.Focus = () => _world?.Rig != null ? (Vector3?)_world.Rig.Focus : null;
         _seasonLook.Buildings = () => _world?.Buildings;
+        _seasonLook.Camera = () => GetViewport().GetCamera3D(); // 0.32: snowfall in front of the camera
+        _seasonLook.CameraDistance = () => _world?.Rig?.Distance ?? 30f;
+        _seasonLook.Sheltered = () => HeroUnderground || (_dayNight?.CaveDim ?? 0f) > 0.5f; // 0.32: no snowfall in caves
         _seasonLook.Refresh();
         if (_dayNight != null) _dayNight.Place = place;
         _hud.Clock.Place = place;

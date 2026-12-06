@@ -20,6 +20,32 @@ public abstract partial class EnemyModel : Node3D
     protected float Phase, Move, Attack, AttackPhase, Time;
     float _flash, _dying = -1f;
     bool _flashOn;
+    // 0.32: one swing per UnitStrikeEvent, timed so that ImpactPhase is reached when the authority applies the damage.
+    float _strikeT = -1f, _strikeLen = 1f;
+    /// <summary>0.32: the running swing is the boss's ground slam (both arms, TrollModel).</summary>
+    protected bool Slamming;
+
+    /// <summary>0.32: phase of the attack animation (0..1) at which the bite or blow hits.</summary>
+    public virtual float ImpactPhase => 0.5f;
+    /// <summary>0.32: swings started by the authority (tests).</summary>
+    public int StrikesShown { get; private set; }
+    /// <summary>0.32: phase of the running swing (0 = ready pose; tests compare it with <see cref="ImpactPhase"/> when the hit arrives).</summary>
+    public float SwingPhase => AttackPhase;
+    /// <summary>0.32: true while a swing plays.</summary>
+    public bool Striking => _strikeT >= 0f;
+
+    /// <summary>
+    /// 0.32: starts one attack animation that reaches its hit (<see cref="ImpactPhase"/>) after <paramref name="windup"/>
+    /// seconds, when the authority applies the damage (UnitStrikeEvent; the boss slam: BossSlamEvent).
+    /// </summary>
+    public void StartStrike(float windup, bool slam = false)
+    {
+        _strikeLen = Mathf.Max(0.15f, windup) / Mathf.Clamp(ImpactPhase, 0.2f, 0.9f);
+        _strikeT = 0f;
+        AttackPhase = 0f;
+        Slamming = slam;
+        StrikesShown++;
+    }
 
     /// <summary>Model of a kind ("wolf", "bandit"; unknown kinds get the wolf).</summary>
     public static EnemyModel For(string kind) => CaveEnemyModels.For(kind) ?? (kind == Game.CombatRules.Bandit ? new BanditModel() : new WolfModel()); // 0.16: cave creatures
@@ -41,9 +67,21 @@ public abstract partial class EnemyModel : Node3D
         Time += dt;
         float k = 1f - Mathf.Exp(-dt * 8f);
         Move = Mathf.Lerp(Move, Mathf.Clamp(speed / 2.5f, 0f, 1.6f), k);
-        Attack = Mathf.Lerp(Attack, attacking ? 1f : 0f, 1f - Mathf.Exp(-dt * 10f));
-        if (attacking) AttackPhase = Mathf.PosMod(AttackPhase + dt / Mathf.Max(0.3f, attackSeconds), 1f);
+        // 0.32: the swing runs once per started attack (UnitStrikeEvent), so its hit matches the damage; between two
+        // attacks the enemy holds its ready pose (phase 0) while it stands at its target.
+        if (_strikeT >= 0f)
+        {
+            _strikeT += dt;
+            AttackPhase = Mathf.Clamp(_strikeT / _strikeLen, 0f, 1f);
+            if (_strikeT >= _strikeLen)
+            {
+                _strikeT = -1f;
+                AttackPhase = 0f;
+                Slamming = false;
+            }
+        }
         else AttackPhase = 0f;
+        Attack = Mathf.Lerp(Attack, attacking || _strikeT >= 0f ? 1f : 0f, 1f - Mathf.Exp(-dt * (_strikeT >= 0f ? 18f : 10f)));
         Phase = Mathf.PosMod(Phase + speed * dt * StrideRate, Mathf.Tau);
         Pose(dt);
         if (_dying >= 0f)
@@ -133,6 +171,8 @@ public abstract partial class EnemyModel : Node3D
 /// <summary>A grey wolf (about 0.75 m at the shoulder): four legs, long snout, ears, bushy tail; bites with a lunge.</summary>
 public partial class WolfModel : EnemyModel
 {
+    /// <summary>0.32: the lunge is furthest forward.</summary>
+    public override float ImpactPhase => 0.58f;
     static readonly Color Fur = new(0.46f, 0.44f, 0.42f), FurDark = new(0.3f, 0.29f, 0.28f), FurLight = new(0.72f, 0.69f, 0.64f),
         Nose = new(0.08f, 0.07f, 0.07f), EyeC = new(0.95f, 0.75f, 0.2f);
 
@@ -203,6 +243,8 @@ public partial class WolfModel : EnemyModel
 /// <summary>A bandit (about 1.65 m): dark hooded cloak, mask, leather vest, a club in the right hand.</summary>
 public partial class BanditModel : EnemyModel
 {
+    /// <summary>0.32: the club comes down.</summary>
+    public override float ImpactPhase => 0.52f;
     static readonly Color Cloak = new(0.22f, 0.2f, 0.19f), CloakDark = new(0.15f, 0.14f, 0.13f), Vest = new(0.42f, 0.28f, 0.16f),
         SkinC = new(0.78f, 0.58f, 0.45f), Mask = new(0.55f, 0.12f, 0.1f), PantsC = new(0.3f, 0.27f, 0.22f), BootsC = new(0.18f, 0.12f, 0.08f),
         WoodC = new(0.5f, 0.35f, 0.2f);

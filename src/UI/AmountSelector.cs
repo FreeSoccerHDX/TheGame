@@ -8,7 +8,8 @@ namespace ModularSandbox.UI;
 /// <summary>
 /// Amount selector of the crafting windows (hand crafting and stations): −10 −5 −1 [count] +1 +5 +10,
 /// "½" (half of the maximum) and "Max". The value stays within 1..max(1, <see cref="Max"/>); with
-/// Max 0 (nothing can be made) every button is disabled. Raises <see cref="Changed"/> after a button
+/// Max 0 (nothing can be made) every button is disabled. 0.32: the step buttons snap to multiples of
+/// their step (+10 from 1 → 10, 20, …; −10 from 25 → 20; StationCraftRules.SnapStep). Raises <see cref="Changed"/> after a button
 /// changed the value.
 /// </summary>
 public partial class AmountSelector : HBoxContainer
@@ -79,7 +80,7 @@ public partial class AmountSelector : HBoxContainer
         Refresh();
     }
 
-    void Step(int delta) => Pick(Value + delta);
+    void Step(int delta) => Pick(StationCraftRules.SnapStep(Value, delta)); // 0.32: snaps to multiples of the step
 
     void Pick(int value)
     {

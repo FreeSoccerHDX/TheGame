@@ -214,14 +214,18 @@ public static class IndustryTests
         w.A.FuelBurned += (b, item) => { if (b.Id == engine.Id) burned++; };
         Run(w, 65);
         Assert.True(burned == 2, $"2 logs in 65 s ({burned})");
-        Assert.Equal(2, GameAuthority.StoredCount(engine, Wood), "2 logs left");
+        Assert.Equal(1, GameAuthority.StoredCount(engine, Wood), "1 log left (0.32: one more burns, lit out of the storage)");
         w.A.Buildings.Remove(lamp.Id);
         Run(w, 65);
         Assert.Equal(2, burned, "no demand: no logs burned");
         Assert.Near(1, engine.Power, 1e-6, "still ready");
         w.A.ExtractFrom(engine, it => it == Wood, 10);
         Run(w, 1);
-        Assert.Near(0, engine.Power, 1e-6, "no logs: stands still");
+        Assert.Near(1, engine.Power, 1e-6, "0.32: stored logs taken out, the lit log keeps it going");
+        w.A.SetGenerator(0, engine.Id, false);
+        Run(w, 1);
+        Assert.Near(0, engine.Power, 1e-6, "0.32: switched off: stands still");
+        Assert.True(engine.BurnLeft > 0, "0.32: the log waits while off");
     }
 
     static int SawFor(bool powered, out float power)

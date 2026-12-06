@@ -200,6 +200,7 @@ public partial class Main
             await WaitFor(() => VillageWindow.Find(_hud)?.IsOpen == true, 5);
             await Wait(0.5);
             var vw = VillageWindow.Find(_hud);
+            vw?.ShowTab(VillageWindow.TabStock); // 0.32: the stockpile has its own tab
             vw?.SetFoodExpanded(false); // an earlier step (foodstock) may have unfolded it
             await Frames(3);
             string cats = vw == null ? "" : string.Join(",", vw.StockCategoryNames);

@@ -239,8 +239,30 @@ public partial class Main
         // the new position (no correction back to the place where he fell). The pack is removed afterwards.
         int r0 = p.Respawns;
         double fx = p.WorldX, fz = p.WorldZ;
+        // 0.32 combat timing: every bite starts with a UnitStrikeEvent and its damage arrives one wind-up later.
+        var strikeAt = new Dictionary<long, double>();
+        var gaps = new List<double>();
+        int strikes = 0;
+        int meNet = _session.Actions.LocalNetId;
+        void OnStrike(GameEvent e)
+        {
+            double now = Time.GetTicksMsec() / 1000.0;
+            if (e is UnitStrikeEvent st)
+            {
+                strikes++;
+                strikeAt[st.Unit] = now;
+            }
+            else if (e is CombatHitEvent h && h.TargetNet == meNet && strikeAt.Remove(h.By, out double t0)) gaps.Add(now - t0);
+        }
+        _session.Actions.EventReceived += OnStrike;
         _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, fx + awayX * 2.5, fz + awayZ * 2.5, 6));
         bool fell = await WaitFor(() => !InGame || p.Respawns > r0, 45);
+        _session.Actions.EventReceived -= OnStrike;
+        {
+            float windup = CombatRules.WindupSeconds(EnemyDatabase.Get(CombatRules.Wolf));
+            bool timed = gaps.Count > 0 && gaps.All(g => g > windup - 0.15 && g < windup + 0.3);
+            GD.Print(Inv($"[mp] combat: strike timing starts={strikes} bites={gaps.Count} wind-up={windup:0.00} gaps={(gaps.Count > 0 ? gaps.Min() : 0):0.00}..{(gaps.Count > 0 ? gaps.Max() : 0):0.00} ok={timed}"));
+        }
         _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, fx, fz, 0));
         if (!InGame) return;
         double rx = p.WorldX, rz = p.WorldZ;

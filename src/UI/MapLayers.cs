@@ -99,6 +99,7 @@ public static class MapLayers
         if (store == null) return;
         foreach (var b in store.All)
         {
+            if (WaypointRules.IsMarker(b.Def)) continue; // 0.32: posts show as waypoints (layer "Wegpunkte"), private ones not at all
             var def = BuildingDatabase.Get(b.Def);
             var fp = b.GetFootprint(def);
             var a = c.ToScreen(fp.X0, fp.Z0);

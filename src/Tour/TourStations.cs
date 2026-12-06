@@ -103,7 +103,8 @@ public partial class Main
                 steps.Add($"{label}→{st.Amount}");
             }
             int max = st.MaxUnits;
-            int e1 = Math.Max(1, max - 1), e2 = StationCraftRules.Half(max), e3 = Math.Min(max, e2 + 10), e4 = Math.Max(1, e3 - 5), e5 = Math.Min(max, e4 + 1);
+            int Snap(int v, int d) => Math.Clamp(StationCraftRules.SnapStep(v, d), 1, Math.Max(1, max)); // 0.32: steps snap to multiples
+            int e1 = Snap(max, -1), e2 = StationCraftRules.Half(max), e3 = Snap(e2, 10), e4 = Snap(e3, -5), e5 = Snap(e4, 1);
             string expected = $"Max→{max} −1→{e1} ½→{e2} +10→{e3} −5→{e4} +1→{e5}";
             bool amountOk = max >= 4 && string.Join(" ", steps) == expected;
             GD.Print($"[auto] stations: amount selector ok={amountOk} (max {max}: {string.Join(" ", steps)}, expected {expected})");

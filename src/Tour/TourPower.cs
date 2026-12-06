@@ -15,7 +15,7 @@ public partial class Main
     /// <summary>
     /// Single-player tour step (--shots), runs after TourLevels: places a burner generator, two poles
     /// and a lamp through the build menu (materials given), fuels the generator, checks the lamp gets
-    /// full power, takes a night screenshot "power", removes the fuel and checks 0.
+    /// full power, takes a night screenshot "power", switches the generator off (0.32: "Deaktiviert") and checks 0.
     /// Prints "[auto] power: … ok=…".
     /// </summary>
     async Task TourPower(string dir)
@@ -81,8 +81,7 @@ public partial class Main
                 env.AmbientLightEnergy = amb;
             }
 
-            gen.Storage.Clear();
-            _authority.MarkBuildingDirty(gen);
+            _session.Actions.Send(new SetGeneratorCommand(gen.Id, false)); // 0.32: the lit log can not be taken out; switch it off
             await Wait(0.8);
             float off = _authority.PowerSatisfaction(lamp);
             bool ok = before < 0.01f && on > 0.99f && off < 0.01f && net.Contains("100 %");

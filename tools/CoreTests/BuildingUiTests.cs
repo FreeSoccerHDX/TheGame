@@ -149,5 +149,16 @@ public static class BuildingUiTests
         Assert.Equal(10, StationCraftRules.Half(20), "half of 20");
         Assert.Equal(1, StationCraftRules.Half(1), "at least 1");
         Assert.Equal(3, StationCraftRules.Half(7), "rounded down");
+        // 0.32: the step buttons snap to multiples of their step.
+        Assert.Equal(10, StationCraftRules.SnapStep(1, 10), "+10 from 1 -> 10");
+        Assert.Equal(20, StationCraftRules.SnapStep(10, 10), "+10 from 10 -> 20");
+        Assert.Equal(30, StationCraftRules.SnapStep(25, 10), "+10 from 25 -> 30");
+        Assert.Equal(5, StationCraftRules.SnapStep(1, 5), "+5 from 1 -> 5");
+        Assert.Equal(2, StationCraftRules.SnapStep(1, 1), "+1 from 1 -> 2");
+        Assert.Equal(20, StationCraftRules.SnapStep(25, -10), "-10 from 25 -> 20");
+        Assert.Equal(10, StationCraftRules.SnapStep(20, -10), "-10 from 20 -> 10");
+        Assert.Equal(0, StationCraftRules.SnapStep(7, -10), "-10 from 7 -> 0 (the selector clamps to 1)");
+        Assert.Equal(15, StationCraftRules.SnapStep(17, -5), "-5 from 17 -> 15");
+        Assert.Equal(16, StationCraftRules.SnapStep(17, -1), "-1 from 17 -> 16");
     }
 }

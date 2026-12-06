@@ -784,7 +784,11 @@ public sealed partial class GameAuthority
 
     void TakeFromPile(Unit u, ItemPile pile)
     {
-        var entry = pile.Items?.FirstOrDefault(e => e != null && e.Count > 0 && (u.Carry == null || e.Item == u.Carry));
+        // 0.32: an empty-handed automatic carrier takes what the store has room for (saplings first), not the full sticks
+        // (an ordered one takes what lies there, as before).
+        string want = u.Carry;
+        if (want == null && u.Auto && DepositOverride == null && pile.Items != null && (want = PileHaulItem(u.Team, pile)) == null) return; // nothing fits
+        var entry = pile.Items?.FirstOrDefault(e => e != null && e.Count > 0 && (want == null || e.Item == want));
         if (entry == null) return;
         int n = Math.Min(entry.Count, WorkerCarryCapacity(u.Team) - u.CarryCount);
         if (n <= 0) return;

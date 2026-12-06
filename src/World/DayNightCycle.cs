@@ -36,6 +36,13 @@ public partial class DayNightCycle : Node
     public Func<(double X, double Z)?> Place { get; set; }
     /// <summary>0.19: lightning flash 0..1 (set by a LightningEvent, fades by itself).</summary>
     public float Flash { get; set; }
+    /// <summary>0.32: the main camera; the rain volume sits in front of it (Precipitation). Null = over the focus.</summary>
+    public Func<Camera3D> Camera { get; set; }
+    /// <summary>0.32 (tests): rain particles are emitting, and the centre of their volume.</summary>
+    public bool Raining { get; private set; }
+    public Vector3 RainCentre { get; private set; }
+    /// <summary>0.32 (tests): the rain emitter (amount, ratio).</summary>
+    public GpuParticles3D RainEmitter => _rain;
 
     DirectionalLight3D _sun;
     DirectionalLight3D _moon;
@@ -136,6 +143,7 @@ public partial class DayNightCycle : Node
     {
         using var prof = ModularSandbox.Game.Profiler.Scope("daynight"); // 0.15 profiler
         _accum += delta;
+        if (Raining) PlaceRain(); // 0.32: every frame, the volume stays in front of the camera
         if (_accum < 1.0 / UpdateRate) return;
         double dt = Math.Min(_accum, 1.0);
         _accum = 0;
@@ -200,22 +208,29 @@ public partial class DayNightCycle : Node
             * (1f + 4f * Flash); // 0.19: lightning
         Flash = Mathf.Max(0f, Flash - (float)dt * 4f);
         _env.FogLightColor = horizon.Lerp(CloudGrey * Mathf.Lerp(0.18f, 1f, dayF), fog * 0.6f);
-        float f = Mathf.Clamp(fog, 0f, 1f);
+        // 0.32: at far zoom rain and snowfall also thicken the haze a little, so the land beyond the drawn
+        // rain volume looks wet and grey too (the streaks only fall in front of the camera).
+        float far = CameraDistance == null || LegacyLook ? 0f : Smooth(60f, 220f, CameraDistance());
+        float haze = Mathf.Clamp(mix.Rain + 0.6f * mix.Snow, 0f, 1f) * far;
+        float f = Mathf.Clamp(fog + 0.22f * haze, 0f, 1f);
         _env.Set(FogDepthBegin, Mathf.Lerp(DayFogBegin, 6f, f));
         _env.Set(FogDepthEnd, Mathf.Lerp(DayFogEnd, 110f, Mathf.Sqrt(f)));
         TerrainMaterials.Water.SetShaderParameter(LightLevel, Mathf.Lerp(0.25f, 1f, dayF));
+        Precipitation.SetLight(Mathf.Lerp(0.22f, 1f, dayF) * (1f - 0.25f * overcast * dayF)); // 0.32: rain and snow follow the daylight
 
-        // ---- rain around the camera focus, and its sound
+        // ---- rain in front of the camera (0.32; before: over the camera focus), and its sound.
+        // No rain in a cave (the hero is underground: CaveDim).
         float rain = mix.Rain;
-        var focus = Focus?.Invoke();
-        bool raining = rain > 0.02f && focus.HasValue;
+        bool sheltered = CaveDim > 0.5f;
+        bool raining = rain > 0.02f && Focus?.Invoke() != null && !sheltered;
+        Raining = raining;
         if (_rain != null)
         {
             if (raining)
             {
-                _rain.GlobalPosition = focus.Value + new Vector3(0f, 16f, 0f);
+                PlaceRain();
                 _rain.AmountRatio = Mathf.Clamp(rain, 0.05f, 1f);
-                // 0.31: the wind of a coming storm drives the rain slanted.
+                // 0.31: the wind of a coming storm drives the rain slanted (0.32: the streaks follow it).
                 if (_rain.ProcessMaterial is ParticleProcessMaterial pm)
                 {
                     var dir = new Vector3(0.08f + 0.4f * mix.Storm, -1f, 0.04f + 0.18f * mix.Storm);
@@ -226,10 +241,12 @@ public partial class DayNightCycle : Node
         }
         if (_rainSound?.Stream != null)
         {
-            float target = raining ? Mathf.LinearToDb(Mathf.Clamp(rain * 0.7f, 0.0001f, 1f)) : -80f;
+            // 0.32: underground the rain is only heard faintly.
+            float heard = rain > 0.02f ? rain * 0.7f * (sheltered ? 0.15f : 1f) : 0f;
+            float target = heard > 0.0001f ? Mathf.LinearToDb(Mathf.Clamp(heard, 0.0001f, 1f)) : -80f;
             float k = 1f - Mathf.Exp(-(float)dt * 1.5f);
             _rainSound.VolumeDb = Mathf.Lerp(_rainSound.VolumeDb, target, k);
-            bool play = _rainSound.VolumeDb > -60f || raining;
+            bool play = _rainSound.VolumeDb > -60f || heard > 0.0001f;
             if (play != _rainSound.Playing)
             {
                 if (play) _rainSound.Play();
@@ -257,41 +274,14 @@ public partial class DayNightCycle : Node
         }
     }
 
-    static GpuParticles3D CreateRain()
+    static GpuParticles3D CreateRain() => Precipitation.CreateRain(); // 0.32: camera-relative streaks
+
+    /// <summary>0.32: moves the rain volume in front of the camera.</summary>
+    void PlaceRain()
     {
-        var process = new ParticleProcessMaterial
-        {
-            EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
-            EmissionBoxExtents = new Vector3(30f, 2f, 30f),
-            Direction = new Vector3(0.08f, -1f, 0.04f),
-            Spread = 2f,
-            InitialVelocityMin = 22f,
-            InitialVelocityMax = 27f,
-            Gravity = Vector3.Zero,
-        };
-        var mat = new StandardMaterial3D
-        {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            AlbedoColor = new Color(0.66f, 0.72f, 0.8f, 0.2f),
-            BillboardMode = BaseMaterial3D.BillboardModeEnum.FixedY,
-            BillboardKeepScale = true,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-        };
-        var mesh = new QuadMesh { Size = new Vector2(0.03f, 0.8f), Material = mat };
-        return new GpuParticles3D
-        {
-            Name = "Rain",
-            Amount = 3000,
-            Lifetime = 1.1,
-            Preprocess = 1.0,
-            LocalCoords = false,
-            Emitting = false,
-            ProcessMaterial = process,
-            DrawPass1 = mesh,
-            VisibilityAabb = new Aabb(new Vector3(-40f, -45f, -40f), new Vector3(80f, 60f, 80f)),
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        };
+        var focus = Focus?.Invoke();
+        if (_rain == null || focus == null) return;
+        RainCentre = Precipitation.Place(_rain, Camera?.Invoke(), focus.Value, CameraDistance?.Invoke() ?? 30f);
     }
 
     static float Smooth(float a, float b, float x)

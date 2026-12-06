@@ -12,6 +12,8 @@ namespace ModularSandbox.UI;
 public partial class Hud : Control
 {
     readonly Compass _compass;
+    /// <summary>0.32: the compass (waypoint marks on its rim).</summary>
+    public Compass CompassView => _compass;
     readonly Label _fps;
     readonly Label _toast;
     readonly RichTextLabel _hint;

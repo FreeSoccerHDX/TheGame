@@ -1,5 +1,5 @@
 // Harvestable natural resources (concept 6.8; K17: an exhausted node is gone for good;
-// K18: wild trees never regrow, new trees only by planting).
+// K18: a felled tree's units never come back; 0.32: its cleared spot may sprout a wild sapling, ForestryRules.SproutAt).
 // Format: an object {"resources": [...]} (a bare array is accepted as well). JSON with comments.
 // Fields per resource:
 //   id              fixed ids used by the decoration rules (resource.tree.broadleaf/conifer, resource.rock)

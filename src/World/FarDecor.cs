@@ -274,6 +274,17 @@ public static class FarDecor
         }
     }
 
+    /// <summary>Tests only: switches the season look of the far trees off (the 0.31 look, before/after shots) or on.</summary>
+    public static void SetSeasonal(bool on)
+    {
+        foreach (var m in Materials)
+            if (!m.GetMeta("rock", false).AsBool())
+                m.SetShaderParameter("seasonal", on ? 1f : 0f);
+    }
+
+    /// <summary>Far tree materials (tests).</summary>
+    public static int MaterialCount => Materials.Count;
+
     /// <summary>Releases the meshes and materials (call at exit so nothing outlives the engine).</summary>
     public static void Clear()
     {
@@ -295,6 +306,11 @@ uniform float roughness_trunk = 0.9;
 uniform float roughness_crown = 0.9;
 uniform float fade_begin = 1250.0;
 uniform float fade_end = 1550.0;
+// 0.32: the far trees follow the season like the near crowns (canopy_crown.gdshader, SeasonLook): autumn
+// colours, winter brown and snow on top. Rocks: seasonal = 0 (the near rocks stay unchanged too).
+uniform float seasonal = 1.0;
+global uniform vec4 season_leaf;
+global uniform float season_leaf_shift;
 
 varying float part;
 varying float shade;
@@ -310,13 +326,27 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = mix(albedo_trunk, albedo_crown, part) * COLOR.rgb * shade;
+	vec3 base = mix(albedo_trunk, albedo_crown, part) * COLOR.rgb * shade;
+	float crown = part * seasonal;
+	if (crown > 0.0) {
+		// Same rule as canopy_crown.gdshader: broadleaf crowns turn fully, conifers only a little.
+		float broadleaf = step(0.045, albedo_crown.r);
+		float luma = dot(base, vec3(0.3, 0.59, 0.11));
+		vec3 turned = mix(base, luma * season_leaf.rgb, season_leaf_shift * mix(0.12, 1.0, broadleaf));
+		if (season_leaf.a > 0.001) {
+			vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+			turned = mix(turned, vec3(0.9, 0.93, 0.97), season_leaf.a * smoothstep(0.15, 0.65, wn.y));
+		}
+		base = mix(base, turned, crown);
+	}
+	ALBEDO = base;
 	ROUGHNESS = mix(roughness_trunk, roughness_crown, part);
 }
 ";
 
     static ShaderMaterial Material(Color trunk, Color crown, float roughTrunk, float roughCrown)
     {
+        SeasonLook.EnsureGlobals(); // 0.32: the far shader reads the season's tint and snow
         _shader ??= new Shader { Code = ShaderCode };
         var m = new ShaderMaterial { Shader = _shader };
         m.SetShaderParameter("albedo_trunk", trunk);
@@ -568,6 +598,9 @@ void fragment() {
             mb.Flat(low[j], high[j], high[i], (low[j] + high[j] + high[i]) with { Y = 0.4f }, 1f);
             mb.Flat(high[i], high[j], top, Vector3.Up + (high[i] + high[j]) * 0.3f, 1f);
         }
-        return mb.Commit(Material(rock.Albedo, rock.Albedo, rock.Roughness, rock.Roughness));
+        var rockMaterial = Material(rock.Albedo, rock.Albedo, rock.Roughness, rock.Roughness);
+        rockMaterial.SetShaderParameter("seasonal", 0f); // 0.32: rocks keep their colour
+        rockMaterial.SetMeta("rock", true);
+        return mb.Commit(rockMaterial);
     }
 }

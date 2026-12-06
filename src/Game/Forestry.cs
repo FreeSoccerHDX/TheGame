@@ -16,7 +16,11 @@ namespace ModularSandbox.Game;
 // region files and synced with NodeChangedEvent / the world snapshot.
 
 /// <summary>A tree planted by a forester or a player (ResourceState.Plant).</summary>
-public sealed record TreePlant(double X, double Z, bool Conifer, float Scale, double Planted, bool Grown);
+public sealed record TreePlant(double X, double Z, bool Conifer, float Scale, double Planted, bool Grown)
+{
+    /// <summary>0.32: sprouted by itself on a cleared stump spot (natural regrowth); foresters do not count it as theirs.</summary>
+    public bool Wild { get; init; }
+}
 
 /// <summary>Numbers, ids and texts of planting, work areas and stumps.</summary>
 public static class ForestryRules
@@ -39,6 +43,14 @@ public static class ForestryRules
     /// <summary>The work area centre may be moved this far from the building (times its radius): the house can stand on the edge.</summary>
     public const double AreaShift = 1.0;
 
+    /// <summary>
+    /// 0.32 natural regrowth (playtest: "the whole forest is empty"): after its stump has gone, a felled tree's spot
+    /// sprouts a wild sapling of the same kind with this chance, 4–10 minutes later (fixed per node from the seed).
+    /// Foresters still replant every spot and faster; the wild sapling grows like a planted one.
+    /// </summary>
+    public const double WildSproutChance = 0.7;
+    public const double SproutMinSeconds = 240, SproutMaxSeconds = 600;
+
     public const string TextNoSpot = "Hier ist kein Platz für einen Setzling";
     public const string TextPlanted = "Setzling gepflanzt";
     public const string TextMoveArea = "Arbeitsbereich verschieben";
@@ -55,6 +67,18 @@ public static class ForestryRules
     /// <summary>Seconds the stump of a felled tree stays (3–5 min, fixed per node from the seed).</summary>
     public static double StumpSeconds(int seed, ResourceId id) =>
         StumpMinSeconds + SplitMix64.Unit(SplitMix64.Hash(seed, id.GX, id.GZ, 43), 0) * (StumpMaxSeconds - StumpMinSeconds);
+
+    /// <summary>
+    /// 0.32: game time at which the cleared spot of a tree felled at <paramref name="felled"/> sprouts a wild sapling
+    /// (stump time plus 4–10 min), or +infinity when this spot does not sprout (1 − WildSproutChance of the spots).
+    /// Rolled from the seed, the cell and the time of felling, so a spot felled again rolls anew.
+    /// </summary>
+    public static double SproutAt(int seed, ResourceId id, double felled)
+    {
+        ulong h = SplitMix64.Hash(seed, id.GX, id.GZ, 53 + (long)Math.Floor(felled) % 100000);
+        if (SplitMix64.Unit(h, 0) >= WildSproutChance) return double.PositiveInfinity;
+        return felled + StumpSeconds(seed, id) + SproutMinSeconds + SplitMix64.Unit(h, 1) * (SproutMaxSeconds - SproutMinSeconds);
+    }
 
     /// <summary>The tree cell that holds a position.</summary>
     public static ResourceId CellOf(double x, double z) =>

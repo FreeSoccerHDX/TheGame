@@ -630,6 +630,7 @@ public partial class Main : Node
         BindHeroSkills(); // 0.16 level bar and abilities in the HUD (MainHeroSkills.cs)
         AreaOverlay.Attach(_world, _session, _hud); // 0.13: work area circles (AreaOverlay.cs)
         BindChat(); // 0.19 chat and admin commands (MainAdmin.cs)
+        BindWaypoints(); // 0.32 map waypoints: view, map layer, compass, labels, window (MainWaypoints.cs)
     }
 
     /// <summary>The player reached a clicked building: open its storage, its machine window or its own station window (centred, with the inventory).</summary>
@@ -647,6 +648,7 @@ public partial class Main : Node
         else if (MachineRules.IsMachine(def)) OpenMachine(building.Id);
         else if (StationCraftRules.IsCraftStation(def)) OpenStation(building.Id);
         else if (BuildingUseRules.UseOf(def) == BuildingUse.Power) OpenPowerBuilding(building.Id); // 0.16 (MainPower.cs)
+        else if (BuildingUseRules.UseOf(def) == BuildingUse.Waypoint) OpenWaypointOfBuilding(building.Id); // 0.32 (MainWaypoints.cs)
     }
 
     /// <summary>Network line of the debug window.</summary>
@@ -1342,6 +1344,7 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("levels")) await MpLevels();
                 if ((role is "a" or "walk") && InGame && MpRuns("machines")) await MpMachines();
                 if ((role is "a" or "walk") && InGame && MpRuns("power")) await MpPower(); // stage 24
+                if ((role is "a" or "walk") && InGame && MpRuns("generator")) await MpGenerator(); // 0.32 generator: fuel lit at once, on/off (TourGenerator.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("workers")) await MpWorkers(); // 0.11 (TourWorkers.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("village")) await MpVillage(); // 0.11 (TourVillage.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("controls")) await MpControls(); // 0.15 (TourControls.cs); before research: the next age (Dorf) can still be started
@@ -1367,6 +1370,7 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("foodstock")) await MpFoodStock(); // 0.15 (TourFoodStock.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("upgrades")) await MpUpgrades(); // 0.15 (TourUpgrades.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("buildingwindows")) await MpBuildingWindows(); // 0.31 (TourBuildingWindows.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("stocktabs")) await MpStockTabs(); // 0.32 food caps per item, slot deposits (TourStockTabs.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("industry")) await MpIndustry(); // 0.16 power poles, steam engine (TourIndustry.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("runes")) await MpRunes(); // 0.16 runes (TourRunes.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("intelligence")) await MpIntelligence(); // 0.17 worker intelligence (TourIntelligence.cs); before heroskills, whose progress must stay for the save check
@@ -1386,6 +1390,7 @@ public partial class Main : Node
             if (role is "dipa" or "dipb" && InGame) await MpDiplomacy(role, dir); // 0.19 player factions and diplomacy (TourDiplomacy.cs)
             if (role is "clana" or "clanb" && InGame) await MpClan(role, dir); // 0.30 clans: members control everything (TourClan.cs)
             if (role is "mila" or "milb" && InGame) await MpMilitary(role, dir); // 0.30 military (TourMilitary.cs)
+            if (role is "wpa" or "wpb" && InGame) await MpWaypoints(role, dir); // 0.32 map waypoints (TourWaypoints.cs)
             // Leave once the steps are done (Anna stays long enough for Ben's rejoin checks, the host until
             // its guest has left); --mp-time is the upper limit. 0.13: also in the full run (the steps take long).
             bool otherSeen = false;
@@ -1399,6 +1404,7 @@ public partial class Main : Node
                 if (role is "dipa" or "dipb" && _dipDone) break; // 0.19
                 if (role is "clana" or "clanb" && _clanDone) break; // 0.30
                 if (role is "mila" or "milb" && _milDone) break; // 0.30 military
+                if (role is "wpa" or "wpb" && _wpDone) break; // 0.32 waypoints
                 if (role == "host" && otherSeen && dir.Players.Count < 2 && up > 30) break;
                 await Wait(0.25);
             }
@@ -1435,6 +1441,7 @@ public partial class Main : Node
             foreach (var f in Figures(dir))
                 GD.Print(Inv($"[mp] figure t={t} id={f.Info.NetId} x={f.X:0.00} z={f.Z:0.00} visible={f.Visible} name={f.Info.Name}"));
             LogSeenLamps(); // stage 24
+            LogSeenGenerators(); // 0.32 (TourGenerator.cs)
             await Wait(0.25);
         }
     }
@@ -1613,6 +1620,7 @@ public partial class Main : Node
         ("animals", TourAnimals), // 0.14 animal husbandry (TourAnimals.cs)
         ("ramp", TourRamp), // 0.14: digging a ramp up a cliff band (TourRamp.cs)
         ("combat", TourCombat), // 0.14 enemies and combat (TourCombat.cs)
+        ("strike", TourStrike), // 0.32 combat timing: enemy blows land when the swing hits (TourStrike.cs)
         ("defense", TourDefense), // 0.14 walls, gates, towers (TourDefense.cs)
         ("walls", TourWalls), // 0.31 wall joints, stone defence, the hero builds wall lines (TourWalls.cs)
         ("techtree", TourResearchTree), // 0.15 research buildings, costs from the hero, storage fix (TourResearch.cs)
@@ -1651,6 +1659,10 @@ public partial class Main : Node
         ("welldrink", TourWellDrink), // 0.31 drinking at the well (TourPlaytest31.cs)
         ("perf", TourPerf), // 0.31 profiler drill-down, hero sub-sections, render statistics at near/mid/far zoom (TourPerf.cs)
         ("buildingwindows", TourBuildingWindows), // 0.31 building windows, watchtower window, stock categories, tooltips, HUD column (TourBuildingWindows.cs)
+        ("waypoints", TourWaypoints), // 0.32 map waypoints: marker post, window, map, compass, sharing, chat (TourWaypoints.cs)
+        ("rainview", TourRainView), // 0.32 rain/snow in front of the camera, far trees follow the season, well plate (TourRainView.cs)
+        ("stocktabs", TourStockTabs), // 0.32 caps per food item, Shift/Ctrl+click deposits, snapping amount steps, town centre tabs (TourStockTabs.cs)
+        ("generator", TourGenerator), // 0.32 Holzgenerator: 10 kW, fuel lit at once, burn bar, on/off, upgrade (TourGenerator.cs)
     };
 
     HashSet<string> _tourOnly;

@@ -84,6 +84,27 @@ public static class PowerRules
         return item != null && FuelSeconds.TryGetValue(item, out var s) ? s : 0;
     }
 
+    /// <summary>0.32: seconds one unit of fuel keeps this generator running at its upgrade level (GeneratorRules.BurnFactor).</summary>
+    public static double FuelSecondsOf(Building b, BuildingDef def, string item) => FuelSecondsOf(def, item) * GeneratorRules.BurnFactor(b, def);
+
+    /// <summary>0.32: seconds of running in the storage (not counting the burning item).</summary>
+    public static double StoredFuelSeconds(Building b, BuildingDef def)
+    {
+        double sum = 0;
+        if (b?.Storage == null) return 0;
+        foreach (var s in b.Storage)
+            if (s != null && s.Count > 0) sum += s.Count * FuelSecondsOf(b, def, s.Item);
+        return sum;
+    }
+
+    /// <summary>0.32: share 0..1 of the burning item still left (0 = cold).</summary>
+    public static double BurnShare(Building b, BuildingDef def)
+    {
+        if (b?.BurnItem == null || b.BurnLeft <= 0) return 0;
+        double total = FuelSecondsOf(b, def, b.BurnItem);
+        return total <= 0 ? 0 : Math.Clamp(b.BurnLeft / total, 0, 1);
+    }
+
     /// <summary>A power node with its definition and footprint (Links, PowerGraph).</summary>
     public readonly record struct Node(Building B, BuildingDef D, Footprint F);
 
@@ -177,10 +198,86 @@ public sealed partial class GameAuthority
     /// <summary>Per network info by building id: supply and demand in kW (for the info text).</summary>
     readonly Dictionary<long, (float Supply, float Demand)> _powerNet = new();
     readonly Dictionary<long, float> _satisfaction = new();
-    readonly Dictionary<long, double> _burnLeft = new();
     double _powerTimer = PowerInterval;
 
-    bool HandlePower(int netId, Player p, GameCommand command) => false;
+    /// <summary>0.32: SetGeneratorCommand ("Aktiviert" / "Deaktiviert"); false = not a power command.</summary>
+    bool HandlePower(int netId, Player p, GameCommand command)
+    {
+        if (command is not SetGeneratorCommand c) return false;
+        SetGenerator(netId, c.BuildingId, c.On);
+        return true;
+    }
+
+    /// <summary>0.32: a generator was switched on (true) or off (tests, logs).</summary>
+    public event Action<Building, bool> GeneratorSwitched;
+
+    /// <summary>
+    /// 0.32: switches a fuel generator of a team the sender may control on or off (netId 0 = tests, no check).
+    /// Off keeps the storage and the burning item; on lights the next item at once. True = applied.
+    /// </summary>
+    public bool SetGenerator(int netId, long buildingId, bool on)
+    {
+        var b = Buildings?.Get(buildingId);
+        var def = BuildingDatabase.Get(b?.Def);
+        if (b == null || !GeneratorRules.IsFuelGenerator(def) || b.Construction != null)
+        {
+            if (netId != 0) Sink?.Send(netId, new NoticeEvent(GeneratorRules.TextNoGenerator, true));
+            return false;
+        }
+        if (netId != 0 && !CanControl(netId, VillageRules.TeamOf(b)))
+        {
+            Sink?.Send(netId, new NoticeEvent(GeneratorRules.TextNotOwn, true));
+            return false;
+        }
+        if (b.Off == !on) return true;
+        b.Off = !on;
+        if (on) Ignite(b, def);
+        BroadcastBuilding(b, netId);
+        GeneratorSwitched?.Invoke(b, on);
+        return true;
+    }
+
+    /// <summary>
+    /// 0.32: lights the next fuel item of a generator that is on and cold: one item leaves the storage and burns
+    /// (Building.BurnItem/BurnLeft), so it can not be taken back. The steam engine needs its stoker. True = lit.
+    /// </summary>
+    bool Ignite(Building b, BuildingDef def)
+    {
+        if (b == null || b.Off || b.Construction != null || b.BurnLeft > 0 || !GeneratorRules.IsFuelGenerator(def)) return false;
+        if (def.Id == PowerRules.SteamEngine && WorkersAt(b.Id) <= 0) return false;
+        return LightNext(b, def, 0);
+    }
+
+    /// <summary>Takes the next fuel item out of the storage into the fire with <paramref name="carry"/> seconds already used; false = none.</summary>
+    bool LightNext(Building b, BuildingDef def, double carry)
+    {
+        var slot = b.Storage?.FirstOrDefault(s => s != null && s.Count > 0 && PowerRules.FuelSecondsOf(def, s.Item) > 0);
+        if (slot == null)
+        {
+            if (b.BurnItem != null || b.BurnLeft != 0)
+            {
+                b.BurnItem = null;
+                b.BurnLeft = 0;
+                MarkBuildingDirty(b);
+            }
+            return false;
+        }
+        string item = slot.Item;
+        slot.Count--;
+        if (slot.Count <= 0) b.Storage.Remove(slot);
+        b.BurnItem = item;
+        b.BurnLeft = (float)Math.Max(0, PowerRules.FuelSecondsOf(b, def, item) - carry);
+        MarkBuildingDirty(b);
+        FuelBurned?.Invoke(b, item);
+        return true;
+    }
+
+    /// <summary>0.32: lights a fuel generator right after fuel was put in (StorageTransferCommand, InsertInto).</summary>
+    void IgniteAfterInsert(Building b)
+    {
+        var def = BuildingDatabase.Get(b?.Def);
+        if (GeneratorRules.IsFuelGenerator(def)) Ignite(b, def);
+    }
 
     /// <summary>Recomputes networks and balances supply/demand. Runs before TickMachines.</summary>
     void TickPower(double dt)
@@ -206,14 +303,12 @@ public sealed partial class GameAuthority
     public float GeneratorOutput(Building b)
     {
         var def = BuildingDatabase.Get(b?.Def);
-        if (def == null || def.PowerOutput <= 0 || b.Construction != null) return 0f;
+        if (def == null || def.PowerOutput <= 0 || b.Construction != null || b.Off) return 0f; // 0.32: switched off
         if (def.Id == PowerRules.SteamEngine) return SteamRunning(b) ? def.PowerOutput : 0f; // 0.16 (GameAuthority.Industry.cs)
         if (PowerRules.NeedsWater(def)) return PowerRules.TouchesWater(b.GetFootprint(def), GroundAt) ? def.PowerOutput : 0f;
-        if (def.StorageSlots > 0) return HasFuel(b) ? def.PowerOutput : 0f;
+        if (def.StorageSlots > 0) return b.BurnLeft > 0 ? GeneratorRules.Output(b, def) : 0f; // 0.32: only while an item burns
         return def.PowerOutput;
     }
-
-    static bool HasFuel(Building b) => b.Storage != null && b.Storage.Any(s => s != null && s.Count > 0 && PowerRules.IsFuel(s.Item));
 
     /// <summary>0.16: the cached network topology (rebuilt only when a power building is added, removed or finished).</summary>
     readonly PowerGraph _powerGraph = new();
@@ -260,6 +355,7 @@ public sealed partial class GameAuthority
                 var b = Buildings.Get(id);
                 if (b == null) continue;
                 var def = BuildingDatabase.Get(b.Def);
+                if (b.BurnLeft <= 0 && GeneratorRules.IsFuelGenerator(def)) Ignite(b, def); // 0.32: fuel lights at once
                 supply += GeneratorOutput(b);
                 if (!near && NearAnyPlayer(b.X, b.Z, BuildingLod.CoarseRadius)) near = true;
                 if (def.PowerUse > 0 && (IsConsumerActive?.Invoke(b) ?? PowerRules.ConsumerActive(b, def))) demand += def.PowerUse;
@@ -279,40 +375,38 @@ public sealed partial class GameAuthority
                     b.Power = value;
                     MarkBuildingDirty(b);
                 }
-                if (netDt > 0 && def.StorageSlots > 0 && def.PowerOutput > 0 && demand > 0 && output > 0) BurnFuel(b, def, netDt);
+                if (netDt > 0 && GeneratorRules.IsFuelGenerator(def) && demand > 0 && output > 0) BurnFuel(b, def, netDt);
             }
             _powerNetFar[n] = !near;
         }
         if (!rebuilt) return;
         foreach (var id in _satisfaction.Keys.Where(id => _powerGraph.NetworkOf(id) < 0).ToList()) _satisfaction.Remove(id);
-        foreach (var id in _burnLeft.Keys.Where(id => _powerGraph.NetworkOf(id) < 0).ToList()) _burnLeft.Remove(id);
         foreach (var id in _powerNet.Keys.Where(id => _powerGraph.NetworkOf(id) < 0).ToList()) _powerNet.Remove(id);
     }
 
-    /// <summary>Burns fuel of a generator: the first fuel unit in storage is used up after its fuel seconds of running.</summary>
+    /// <summary>
+    /// Burns fuel of a generator (0.32): the burning item runs down by <paramref name="dt"/>; when it is used up the
+    /// next item of the storage is lit with the rest of the time. The building goes out to the clients when an item
+    /// is lit or goes out and every <see cref="BurnSyncSeconds"/> of burning (the window runs its bar in between).
+    /// </summary>
     void BurnFuel(Building b, BuildingDef def, double dt)
     {
-        double used = _burnLeft.GetValueOrDefault(b.Id) + dt;
-        while (true)
+        double before = b.BurnLeft;
+        double left = before - dt;
+        while (left <= 0)
         {
-            var slot = b.Storage?.FirstOrDefault(s => s != null && s.Count > 0 && PowerRules.FuelSecondsOf(def, s.Item) > 0);
-            if (slot == null)
-            {
-                used = 0;
-                break;
-            }
-            double need = PowerRules.FuelSecondsOf(def, slot.Item);
-            if (used < need) break;
-            used -= need;
-            slot.Count--;
-            if (slot.Count <= 0) b.Storage.Remove(slot);
-            MarkBuildingDirty(b);
-            FuelBurned?.Invoke(b, slot.Item);
+            if (!LightNext(b, def, 0)) return; // out of fuel: cold (LightNext marked it)
+            left += b.BurnLeft; // the next item burns the rest of the time
+            before = double.MaxValue; // a new item: send it
         }
-        _burnLeft[b.Id] = used;
+        b.BurnLeft = (float)left;
+        if (Math.Floor(before / BurnSyncSeconds) != Math.Floor(left / BurnSyncSeconds)) MarkBuildingDirty(b);
     }
 
-    /// <summary>0.16: a generator used up one unit of fuel (tests, logs).</summary>
+    /// <summary>0.32: the burning item's time left goes out to the clients this often (seconds of burning).</summary>
+    public const double BurnSyncSeconds = 5;
+
+    /// <summary>0.16: a generator used up one unit of fuel (tests, logs); 0.32: raised when the item is lit (it leaves the storage then).</summary>
     public event Action<Building, string> FuelBurned;
 
     /// <summary>Supply and demand (kW) of the network a building belongs to; (0, 0) if none.</summary>
@@ -458,7 +552,7 @@ public static class PowerInfo
         {
             var def = BuildingDatabase.Get(x.Def);
             if (def == null) continue;
-            if (def.PowerOutput > 0 && x.Power > 0.5f) supply += def.PowerOutput;
+            if (def.PowerOutput > 0 && x.Power > 0.5f) supply += GeneratorRules.Output(x, def); // 0.32: by upgrade level
             if (def.PowerUse > 0 && PowerRules.ConsumerActive(x, def)) demand += def.PowerUse;
         }
         return (supply, demand);

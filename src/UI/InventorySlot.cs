@@ -7,7 +7,7 @@ namespace ModularSandbox.UI;
 /// One slot of the inventory grid: icon, count (bottom right, hidden for 1), hover highlight.
 /// Drag and drop, right click (eat food, otherwise split; Shift always splits) and double click
 /// (eat) are forwarded to the owning InventoryWindow. Shift+left click moves the stack into an open
-/// chest (InventoryWindow.QuickMove); chest slots may be dropped onto inventory slots (ForeignDrop).
+/// chest (InventoryWindow.QuickMove; 0.32: also into the village stockpile, Ctrl+left click one item: QuickMoveOne); chest slots may be dropped onto inventory slots (ForeignDrop).
 /// </summary>
 public partial class InventorySlot : Control
 {
@@ -152,6 +152,10 @@ public partial class InventorySlot : Control
         else if (e is InputEventMouseButton { Pressed: true, ShiftPressed: true, ButtonIndex: MouseButton.Left })
         {
             if (_window?.QuickMoveSlot(Index) ?? false) AcceptEvent();
+        }
+        else if (e is InputEventMouseButton { Pressed: true, CtrlPressed: true, ButtonIndex: MouseButton.Left })
+        {
+            if (_window?.QuickMoveOneSlot(Index) ?? false) AcceptEvent(); // 0.32: one item into the village stockpile
         }
         else if (e is InputEventMouseButton { Pressed: true, DoubleClick: true, ButtonIndex: MouseButton.Left })
         {

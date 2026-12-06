@@ -442,7 +442,16 @@ public partial class Main
             }
             GD.Print(Inv($"[mp] defense-bite try {attempt + 1}: hero at ({p.WorldX:0.0}, {p.WorldZ:0.0}), nearest worker {_session.Units.All.Where(u => u.Kind == UnitRules.Worker).Select(u => Dist(u.X, u.Z, p.WorldX, p.WorldZ)).DefaultIfEmpty(-1).Min():0.0} m"));
             float last = _session.Vitals.Health;
-            _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, p.WorldX + 1.4, p.WorldZ + 0.6, 1));
+            // 0.32: the wolf takes the nearest target; spawn it on the hero's side away from the nearest worker.
+            double ox = 1.4, oz = 0.6;
+            var near = _session.Units.All.Where(u => u.Kind == UnitRules.Worker).OrderBy(u => Dist(u.X, u.Z, p.WorldX, p.WorldZ)).FirstOrDefault();
+            if (near != null && Dist(near.X, near.Z, p.WorldX, p.WorldZ) is > 0.05 and < 8)
+            {
+                double d = Dist(near.X, near.Z, p.WorldX, p.WorldZ);
+                ox = (p.WorldX - near.X) / d * 1.5;
+                oz = (p.WorldZ - near.Z) / d * 1.5;
+            }
+            _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, p.WorldX + ox, p.WorldZ + oz, 1));
             bitten = await WaitFor(() =>
             {
                 if (!InGame) return true;

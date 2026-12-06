@@ -24,6 +24,12 @@ namespace ModularSandbox.Net;
 // Health is Unit.Damage (sent with the unit only when it changes). Heroes keep their health in PlayerVitals:
 // at 0 the hero drops his non-tool items on a pile and stands again next to the town centre with
 // CombatRules.RespawnHealth (HeroRespawnEvent; the server also corrects a guest's position, PlayerRespawned).
+//
+// 0.32 combat timing (playtest: "the troll hurt me when its swing started, not when it hit"): an enemy's attack
+// starts (UnitStrikeEvent to the players near, the clients start the swing) and its damage lands
+// CombatRules.WindupSeconds later, when the swing comes down (ResolveStrike) - only if the attacker still lives and
+// is not far away (no fights in the coarse simulation) and the target is still there and within reach + StrikeSlack.
+// Attacks on buildings (sieges) work the same. Heroes already send their hit at the strike of their swing.
 public sealed partial class GameAuthority
 {
     /// <summary>World option "Gegner" (set by the owner of the world from world_config.json).</summary>
@@ -52,6 +58,10 @@ public sealed partial class GameAuthority
         public bool Returning;
         /// <summary>Peaceful: runs away from this point until FleeUntil.</summary>
         public double FleeFromX, FleeFromZ, FleeUntil = double.NegativeInfinity;
+        /// <summary>0.32: seconds until the started attack hits (negative = none) and what it hits (unit, hero or building).</summary>
+        public double StrikeLeft = -1;
+        public long StrikeUnit, StrikeBuilding;
+        public int StrikeNet;
     }
 
     readonly Dictionary<long, CombatState> _combat = new();
@@ -463,6 +473,16 @@ public sealed partial class GameAuthority
     {
         var kind = EnemyDatabase.Get(u.Kind);
         if (kind == null) return;
+        if (c.StrikeLeft >= 0) // 0.32: an attack under way lands when the swing comes down
+        {
+            c.StrikeLeft -= dt;
+            if (_unitCoarseMode && c.StrikeBuilding == 0) c.StrikeLeft = -1; // far from every player: no fights (sieges go on, roughly)
+            else if (c.StrikeLeft <= 0 || _unitCoarseMode)
+            {
+                c.StrikeLeft = -1;
+                ResolveStrike(u, c, kind);
+            }
+        }
         bool raiding = Raiding(u, out double rx, out double rz);
         double hx = raiding ? rx : u.AnchorX, hz = raiding ? rz : u.AnchorZ;
         double leash = kind.Leash + (raiding ? 30 : 0);
@@ -528,16 +548,14 @@ public sealed partial class GameAuthority
                     c.HasChase = false;
                     u.Activity = UnitActivity.Work;
                     Face(u, tx - u.X, tz - u.Z);
-                    if (c.Cooldown <= 0)
+                    if (c.Cooldown <= 0 && c.StrikeLeft < 0)
                     {
                         c.Cooldown = kind.AttackSeconds;
-                        float dmg = kind.Damage * EnemyDatabase.Mode(EnemyMode).Damage;
-                        if (tu != null) HurtUnit(tu, dmg, u.Id, 0);
-                        else if (tp != null) HurtHero(tnet, tp, dmg, u);
+                        StartStrike(u, c, kind, tu?.Id ?? 0, tu == null ? tnet : 0, 0); // 0.32: the damage follows when the swing hits
                     }
                     return;
                 }
-                if (c.Cooldown < 0.35) c.Cooldown = 0.35; // a short wind-up after closing in
+                if (c.Cooldown < 0.2) c.Cooldown = 0.2; // a short pause after closing in (0.32: the swing's wind-up follows)
                 Chase(u, b, c, tx, tz, reach, dt);
                 return;
             }
@@ -560,6 +578,63 @@ public sealed partial class GameAuthority
         c.Running = raiding && Dist(u.X, u.Z, hx, hz) > 10;
         WanderStep(u, b, c, kind, hx, hz, raiding ? 8 : kind.WanderRadius, dt);
     }
+
+    /// <summary>0.32: an enemy starts an attack on a unit, a hero or a building; the players near see the swing start.</summary>
+    void StartStrike(Unit u, CombatState c, EnemyKindDef kind, long unit, int net, long building)
+    {
+        float windup = CombatRules.WindupSeconds(kind);
+        c.StrikeLeft = windup;
+        c.StrikeUnit = unit;
+        c.StrikeNet = net;
+        c.StrikeBuilding = building;
+        StrikesStarted++;
+        if (_unitCoarseMode)
+        {
+            // Far from every player (one step a second, nobody watching): a siege blow lands at once.
+            c.StrikeLeft = -1;
+            if (building != 0) ResolveStrike(u, c, kind);
+            return;
+        }
+        if (Sink == null) return;
+        var e = new UnitStrikeEvent(u.Id, windup);
+        double r2 = CombatRules.HitEventRadius * CombatRules.HitEventRadius;
+        foreach (var (netId, p) in _players)
+        {
+            double dx = p.X - u.X, dz = p.Z - u.Z;
+            if (dx * dx + dz * dz <= r2 || netId == net) Sink.Send(netId, e);
+        }
+    }
+
+    /// <summary>0.32: the swing comes down: damage if the target is still there and within reach (plus a little slack).</summary>
+    void ResolveStrike(Unit u, CombatState c, EnemyKindDef kind)
+    {
+        float dmg = kind.Damage * EnemyDatabase.Mode(EnemyMode).Damage;
+        if (c.StrikeBuilding != 0)
+        {
+            var bld = Buildings.Get(c.StrikeBuilding);
+            if (bld == null || bld.GetFootprint().DistanceTo(u.X, u.Z) > kind.Reach + kind.Radius + 0.3 + CombatRules.StrikeSlack) { StrikesMissed++; return; }
+            HurtBuilding(bld, dmg, u.Id);
+            return;
+        }
+        if (c.StrikeUnit != 0)
+        {
+            var t = Units.Get(c.StrikeUnit);
+            if (t == null || t.Activity == UnitActivity.Inside
+                || Dist(u.X, u.Z, t.X, t.Z) > kind.Reach + kind.Radius + CombatRules.RadiusOf(t) + CombatRules.StrikeSlack) { StrikesMissed++; return; }
+            HurtUnit(t, dmg, u.Id, 0);
+            return;
+        }
+        if (c.StrikeNet != 0)
+        {
+            if (!_players.TryGetValue(c.StrikeNet, out var p) || p.Swimming || p.Vitals.Health <= 0 || HeroIsDown(c.StrikeNet)
+                || Dist(u.X, u.Z, p.X, p.Z) > kind.Reach + kind.Radius + PlayerRadius + CombatRules.StrikeSlack) { StrikesMissed++; return; }
+            HurtHero(c.StrikeNet, p, dmg, u);
+        }
+    }
+
+    /// <summary>0.32: enemy attacks started, and those that came down on nothing (target gone or out of reach) (tests, logs).</summary>
+    public int StrikesStarted { get; private set; }
+    public int StrikesMissed { get; private set; }
 
     void WanderStep(Unit u, UnitBrain b, CombatState c, EnemyKindDef kind, double hx, double hz, double radius, double dt)
     {

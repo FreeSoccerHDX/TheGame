@@ -40,6 +40,7 @@ public sealed partial class GameAuthority
         {
             b.Storage = ToData(slots);
             MarkBuildingDirty(b);
+            IgniteAfterInsert(b); // 0.32: a generator lights the fuel at once (GameAuthority.Power.cs)
         }
         return put;
     }

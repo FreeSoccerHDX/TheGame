@@ -106,6 +106,8 @@ public static class JobRules
     public const double GatherAreaRadius = 45;
     /// <summary>Piles this close to a drop-off are hauled automatically (0.15: covers the whole gather area, so nothing felled is left lying).</summary>
     public const double HaulRadius = GatherAreaRadius + 5;
+    /// <summary>0.32: urgency of hauling a pile with saplings (other piles 0.2), so foresters get them before they are buried under wood work.</summary>
+    public const double SaplingHaulUrgency = 0.45;
     /// <summary>Longest way (worker → source → target) of an automatic carry job.</summary>
     public const double MaxCarryDistance = 80;
     /// <summary>Automatic jobs (sites, workplaces, hauling, carrying outputs) only go to workers within this distance.</summary>
@@ -274,24 +276,26 @@ public static class JobRules
 public static class StorageRules
 {
     /// <summary>
-    /// Most of a stockpile key (item id or VillageRules.Food in points) a team may hold: the sum of
-    /// "storageCap" ("foodStorageCap" for Nahrung) of its finished buildings. A team without any storage
+    /// Most of a stockpile key (item id) a team may hold: the sum of "storageCap" of its finished buildings;
+    /// 0.32: each food item has its own, lower cap ("foodItemCap", in items) and Nahrung (VillageRules.Food,
+    /// the sum of all food items in points) has no cap of its own any more. A team without any storage
     /// building (not even a site; tests, worlds without a village) has no limit: int.MaxValue.
     /// </summary>
     public static int Capacity(IEnumerable<Building> buildings, int team, string key)
     {
         if (buildings == null) return int.MaxValue;
+        if (key == VillageRules.Food) return int.MaxValue; // 0.32: limited per food item only
         bool any = false;
         long cap = 0;
-        bool food = key == VillageRules.Food, water = key == VillageRules.Water; // 0.13: water stock
+        bool food = VillageRules.IsFood(key), water = key == VillageRules.Water; // 0.13: water stock
         foreach (var b in buildings)
         {
             if (VillageRules.TeamOf(b) != team) continue;
             var def = BuildingDatabase.Get(b.Def);
-            if (def == null || (def.StorageCap <= 0 && def.FoodStorageCap <= 0 && def.WaterStorageCap <= 0)) continue;
+            if (def == null || (def.StorageCap <= 0 && def.FoodStorageCap <= 0 && def.WaterStorageCap <= 0 && def.EffectiveFoodItemCap <= 0)) continue;
             any = true;
             if (b.Construction != null) continue;
-            cap += Math.Max(0, food ? def.FoodStorageCap : water ? def.WaterStorageCap : def.StorageCap);
+            cap += Math.Max(0, food ? def.EffectiveFoodItemCap : water ? def.WaterStorageCap : def.StorageCap);
         }
         return any ? (int)Math.Min(cap, int.MaxValue - 1) : int.MaxValue;
     }

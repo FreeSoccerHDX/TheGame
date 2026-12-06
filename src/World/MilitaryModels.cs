@@ -83,7 +83,7 @@ public static class MilitaryModels
         // Low fence along the sides.
         foreach (var x in new[] { -1.9f, 1.9f })
         {
-            Box(root, new Vector3(0.06f, 0.06f, 1.6f), Wood, new Vector3(x, 0.55f, -0.6f));
+            Box(root, new Vector3(0.06f, 0.06f, 1.58f), Wood, new Vector3(x, 0.55f, -0.59f)); // 0.32: ends inside the post (flush ends flickered)
             Box(root, new Vector3(0.1f, 0.7f, 0.1f), WoodDark, new Vector3(x, 0.35f, -1.35f));
         }
         return root;

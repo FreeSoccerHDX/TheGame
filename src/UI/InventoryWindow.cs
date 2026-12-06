@@ -33,6 +33,10 @@ public partial class InventoryWindow : Control
     /// chest; returns true if it handled the click. Null = Shift+click does nothing special.
     /// </summary>
     public Func<int, bool> QuickMove { get; set; }
+    /// <summary>0.32: Ctrl+left click on a slot (the village window: one item into the stockpile); null = nothing special.</summary>
+    public Func<int, bool> QuickMoveOne { get; set; }
+    /// <summary>0.32: text of the hint line while <see cref="QuickMove"/> is set (null = "Shift+Klick: hineinlegen").</summary>
+    public string QuickMoveHint { get; set; }
     /// <summary>Accepts drags of another window (chest slots) onto inventory slots; set by the StorageWindow.</summary>
     public Func<Variant, bool> ForeignCanDrop { get; set; }
     /// <summary>A foreign drag was dropped on inventory slot (int); set by the StorageWindow.</summary>
@@ -230,6 +234,8 @@ public partial class InventoryWindow : Control
         if (_dragFrom >= 0 && !GetViewport().GuiIsDragging()) EndDrag();
         if (!Visible) return;
         if (_storageHint.Visible != (QuickMove != null)) _storageHint.Visible = QuickMove != null;
+        string quickHint = QuickMoveHint ?? "Shift+Klick: hineinlegen"; // 0.32: the village window explains Shift/Ctrl+click
+        if (_storageHint.Text != quickHint) _storageHint.Text = quickHint;
         if (_dirty) Refresh();
         if (_dragFrom >= 0) UpdateDragFeedback();
         else if (_tooltip.Visible) PlaceTooltip();
@@ -309,6 +315,13 @@ public partial class InventoryWindow : Control
     {
         if (QuickMove == null || _inventory == null || index < 0 || index >= _inventory.SlotCount || _inventory[index].IsEmpty) return false;
         return QuickMove(index);
+    }
+
+    /// <summary>0.32: Ctrl+left click on a slot: hands it to <see cref="QuickMoveOne"/>. True if handled.</summary>
+    internal bool QuickMoveOneSlot(int index)
+    {
+        if (QuickMoveOne == null || _inventory == null || index < 0 || index >= _inventory.SlotCount || _inventory[index].IsEmpty) return false;
+        return QuickMoveOne(index);
     }
 
     internal bool CanDropForeign(Variant data) => ForeignCanDrop?.Invoke(data) ?? false;

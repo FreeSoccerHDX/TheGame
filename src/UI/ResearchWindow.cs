@@ -579,7 +579,7 @@ public partial class ResearchWindow : Control
             double before = done ? now - e.Value : now, after = done ? now : now + e.Value;
             if (e.Modifier == TechRules.KeyStorage)
             {
-                int itemBase = StorageRules.Capacity(_store?.All, Team, "item.wood"), foodBase = StorageRules.Capacity(_store?.All, Team, VillageRules.Food);
+                int itemBase = StorageRules.Capacity(_store?.All, Team, "item.wood"), foodBase = StorageRules.Capacity(_store?.All, Team, "item.bread"); // 0.32: per food item
                 lines.Add(TechRules.StorageBeforeAfter(itemBase, foodBase, before, after - before));
             }
             else lines.Add($"{TechRules.EffectText(e)}: gesamt {Signed(before)} → {Signed(after)}{(e.Modifier == TechRules.KeyCarry ? "" : " %")}");

@@ -55,7 +55,7 @@ public static class ToolmakerModels
             case 0: Box(root, new Vector3(0.2f, 0.14f, 0.06f), Stone, new Vector3(x + 0.08f, 1.6f, z)); break; // axe
             case 1: Box(root, new Vector3(0.36f, 0.07f, 0.07f), Stone, new Vector3(x, 1.63f, z), new Vector3(0, 0, 8)); break; // pickaxe
             default: // rake
-                Box(root, new Vector3(0.32f, 0.05f, 0.05f), WoodDark, new Vector3(x, 1.66f, z));
+                Box(root, new Vector3(0.32f, 0.05f, 0.065f), WoodDark, new Vector3(x, 1.66f, z)); // 0.32: thicker than the handle (flush faces flickered)
                 for (int i = 0; i < 4; i++) Box(root, new Vector3(0.025f, 0.1f, 0.025f), StoneLight, new Vector3(x - 0.12f + i * 0.08f, 1.6f, z - 0.03f));
                 break;
         }
