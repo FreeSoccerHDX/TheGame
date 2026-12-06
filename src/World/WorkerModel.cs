@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace ModularSandbox.World;
@@ -40,6 +41,9 @@ public partial class WorkerModel : Node3D
     static readonly Dictionary<Color, StandardMaterial3D> Materials = new();
 
     Node3D _body, _torso, _head, _cap, _hand, _back;
+    // 0.33 soldier look (SoldierLook): one merged gear mesh each on the head, the torso and both arms.
+    readonly MeshInstance3D[] _gear = new MeshInstance3D[4];
+    bool _geared;
     readonly Node3D[] _leg = new Node3D[2], _arm = new Node3D[2];
     readonly Dictionary<string, Node3D> _tools = new();
     readonly Dictionary<string, Node3D> _loads = new();
@@ -110,6 +114,13 @@ public partial class WorkerModel : Node3D
         }
         _hand = Pivot(_arm[1], 0f, -0.26f, 0f);
         _back = Pivot(_torso, 0f, 0.28f, 0.22f);
+        if (!_lowPoly) MergeStatic(); // 0.33: one mesh per limb (draw calls)
+        var gearAt = new[] { _head, _torso, _arm[0], _arm[1] };
+        for (int i = 0; i < _gear.Length; i++)
+        {
+            _gear[i] = new MeshInstance3D { Name = "Gear" + i, Visible = false };
+            gearAt[i].AddChild(_gear[i]);
+        }
         ApplyTool();
         ApplyLoad();
         ApplyTeam();
@@ -154,9 +165,7 @@ public partial class WorkerModel : Node3D
                 Part(root, new CylinderMesh { TopRadius = 0.016f, BottomRadius = 0.018f, Height = 0.1f, RadialSegments = 6, Rings = 1 }, Wood, 0f, -0.03f, 0f);
                 Part(root, new BoxMesh { Size = new Vector3(0.12f, 0.025f, 0.03f) }, Metal, 0f, -0.09f, 0f);
                 Part(root, new BoxMesh { Size = new Vector3(0.045f, 0.36f, 0.012f) }, Metal, 0f, -0.28f, 0f);
-                Part(root, new CylinderMesh { TopRadius = 0.14f, BottomRadius = 0.14f, Height = 0.025f, RadialSegments = 14, Rings = 1 }, Wood, -0.1f, 0.05f, -0.02f, rotation: new Vector3(0f, 0f, Mathf.Pi / 2f));
-                Part(root, new SphereMesh { Radius = 0.035f, Height = 0.05f, RadialSegments = 8, Rings = 3 }, Metal, -0.12f, 0.05f, -0.02f);
-                break;
+                break; // 0.33: the shield is part of the soldier look (SoldierLook: on the left arm)
             case "spear": // 0.30 military: Speerträger (long shaft, iron tip up front)
                 Part(root, new CylinderMesh { TopRadius = 0.015f, BottomRadius = 0.017f, Height = 1.1f, RadialSegments = 6, Rings = 1 }, Wood, 0f, -0.1f, 0.1f, rotation: new Vector3(1.25f, 0f, 0f));
                 Part(root, new CylinderMesh { TopRadius = 0.0f, BottomRadius = 0.035f, Height = 0.14f, RadialSegments = 6, Rings = 1 }, Metal, 0f, 0.07f, 0.64f, rotation: new Vector3(1.25f, 0f, 0f));
@@ -242,6 +251,7 @@ public partial class WorkerModel : Node3D
         if (_tool != null && !_tools.ContainsKey(_tool))
         {
             var t = BuildTool(_tool);
+            if (t != null && !_lowPoly) MergeChildren(t, "tool:" + _tool); // 0.33
             if (t != null) _hand.AddChild(t);
             _tools[_tool] = t;
         }
@@ -254,6 +264,7 @@ public partial class WorkerModel : Node3D
         if (_load != null && !_loads.ContainsKey(_load))
         {
             var l = BuildLoad(_load);
+            if (!_lowPoly) MergeChildren(l, "load:" + _load); // 0.33
             _back.AddChild(l);
             _loads[_load] = l;
         }
@@ -264,19 +275,33 @@ public partial class WorkerModel : Node3D
 
     /// <summary>
     /// Advances the animation: <paramref name="speed"/> over ground (m/s), <paramref name="working"/>
-    /// swings the tool (one swing per <paramref name="cycle"/> seconds).
+    /// swings the tool (one swing per <paramref name="cycle"/> seconds). 0.33: <paramref name="strikeDriven"/>
+    /// (fighting workers and soldiers): no looping swing - the unit holds its ready pose and swings once per
+    /// <see cref="StartStrike"/> (UnitStrikeEvent), so the weapon comes down when the authority applies the damage.
     /// </summary>
-    public void Animate(float dt, float speed, bool working, float cycle = 1f)
+    public void Animate(float dt, float speed, bool working, float cycle = 1f, bool strikeDriven = false)
     {
         if (_body == null) return;
         _time += dt;
         float k = 1f - Mathf.Exp(-dt * 8f);
         _move = Mathf.Lerp(_move, Mathf.Clamp(speed / 1.2f, 0f, 1f), k);
-        _work = Mathf.Lerp(_work, working ? 1f : 0f, 1f - Mathf.Exp(-dt * 8f));
+        bool striking = _strikeT >= 0f;
+        _work = Mathf.Lerp(_work, working || striking ? 1f : 0f, 1f - Mathf.Exp(-dt * (striking ? 18f : 8f)));
         _carry = Mathf.Lerp(_carry, _load != null ? 1f : 0f, k);
         // Short legs: quick steps.
         _phase = Mathf.PosMod(_phase + speed / 0.9f * Mathf.Tau * dt, Mathf.Tau);
-        if (working || _work > 0.01f) _workPhase = Mathf.PosMod(_workPhase + dt / Mathf.Max(0.3f, cycle), 1f);
+        if (striking)
+        {
+            _strikeT += dt;
+            _workPhase = Mathf.Clamp(_strikeT / _strikeLen, 0f, 1f);
+            if (_strikeT >= _strikeLen)
+            {
+                _strikeT = -1f;
+                _workPhase = 0f;
+            }
+        }
+        else if (strikeDriven) _workPhase = 0f; // ready pose between two blows
+        else if (working || _work > 0.01f) _workPhase = Mathf.PosMod(_workPhase + dt / Mathf.Max(0.3f, cycle), 1f);
 
         float s = Mathf.Sin(_phase), c = Mathf.Cos(_phase);
         float breath = Mathf.Sin(_time * 2.2f);
@@ -292,8 +317,10 @@ public partial class WorkerModel : Node3D
         _look = Mathf.Lerp(_look, _lookTarget * still, 1f - Mathf.Exp(-dt * 3f));
 
         // Swing keys of the right arm (X: + = forward/up) and the wrist: ready, wind-up, hit, back.
-        float armR, wrist, lean;
-        Swing(_workPhase, out armR, out wrist, out lean);
+        float armR, wrist, lean, armL = 0f, armLz = 0f;
+        bool bow = _tool == "bow";
+        if (bow) BowDraw(_workPhase, out armR, out armL, out armLz, out wrist, out lean); // 0.33: archers draw and loose
+        else Swing(_workPhase, out armR, out wrist, out lean);
         bool basket = _tool == "basket";
 
         for (int i = 0; i < 2; i++)
@@ -306,7 +333,8 @@ public partial class WorkerModel : Node3D
             if (i == 1 && basket) arm = arm.Lerp(new Vector3(0.15f + armWalk * 0.3f, 0f, 0.2f), 1f - _work);
             if (_work > 0f)
             {
-                var workArm = i == 1 ? new Vector3(armR, 0f, 0.1f) : new Vector3(armR * 0.55f + 0.2f, 0f, -0.35f);
+                var workArm = bow ? (i == 1 ? new Vector3(armR, 0f, -0.08f) : new Vector3(armL, 0f, armLz))
+                    : i == 1 ? new Vector3(armR, 0f, 0.1f) : new Vector3(armR * 0.55f + 0.2f, 0f, -0.35f);
                 var workLeg = new Vector3(i == 0 ? 0.25f : -0.2f, 0f, side * 0.06f);
                 arm = arm.Lerp(workArm, _work);
                 leg = leg.Lerp(workLeg, _work);
@@ -374,6 +402,125 @@ public partial class WorkerModel : Node3D
         lean = Mathf.Lerp(KeyLean[seg], KeyLean[seg + 1], u);
     }
 
+    // ---------------------------------------------------------------- 0.33: strikes synced with the authority
+
+    float _strikeT = -1f, _strikeLen = 1f;
+
+    /// <summary>0.33: true while a blow started by <see cref="StartStrike"/> plays.</summary>
+    public bool Striking => _strikeT >= 0f;
+    /// <summary>0.33: blows started by the authority (UnitStrikeEvent; tests).</summary>
+    public int StrikesShown { get; private set; }
+
+    /// <summary>
+    /// 0.33: one blow (bow: one draw and loose) that reaches its hit (<see cref="HitPhase"/>) after
+    /// <paramref name="windup"/> seconds, when the authority applies the damage (UnitStrikeEvent).
+    /// </summary>
+    public void StartStrike(float windup)
+    {
+        _strikeLen = Mathf.Max(0.15f, windup) / HitPhase;
+        _strikeT = 0f;
+        _workPhase = 0f;
+        StrikesShown++;
+    }
+
+    // Bow keys (arm X: + = forward/up): both arms up front, the left hand draws the string back to the chin until
+    // the release at HitPhase, then lets go and comes back.
+    static readonly float[] BowPhase = { 0f, 0.6f, 0.68f, 1f };
+    static readonly float[] BowArmL = { 1.45f, 1.05f, 1.55f, 1.45f };
+    static readonly float[] BowArmLz = { 0.45f, 0.75f, 0.35f, 0.45f };
+
+    static void BowDraw(float phase, out float armR, out float armL, out float armLz, out float wrist, out float lean)
+    {
+        int seg = 0;
+        while (seg < BowPhase.Length - 2 && phase >= BowPhase[seg + 1]) seg++;
+        float u = Mathf.Clamp((phase - BowPhase[seg]) / (BowPhase[seg + 1] - BowPhase[seg]), 0f, 1f);
+        u = u * u * (3f - 2f * u);
+        armR = 1.5f;
+        armL = Mathf.Lerp(BowArmL[seg], BowArmL[seg + 1], u);
+        armLz = Mathf.Lerp(BowArmLz[seg], BowArmLz[seg + 1], u);
+        wrist = -1.45f; // the bow stands upright in the stretched hand
+        lean = seg == 0 ? -0.05f * u : -0.05f;
+    }
+
+    // ---------------------------------------------------------------- 0.33: soldier gear (SoldierLook)
+
+    /// <summary>0.33: pivots for gear of other looks (SoldierLook): head, torso, left arm, right hand.</summary>
+    public Node3D HeadPivot => _head;
+    public Node3D TorsoPivot => _torso;
+    public Node3D LeftArmPivot => _arm[0];
+    public Node3D RightArmPivot => _arm[1];
+    public Node3D HandPivot => _hand;
+    /// <summary>0.33: wears soldier gear (the cap is hidden then).</summary>
+    public bool Geared => _geared;
+    /// <summary>0.33: the look key SoldierLook applied last (null = the worker look).</summary>
+    public string LookKey { get; set; }
+
+    /// <summary>
+    /// 0.33: soldier gear: one mesh each on the head (helmet), the torso (armour, tunic, quiver), the left arm
+    /// (shield, sleeve) and the right arm (sleeve); all null = the worker look with its cap again (unless
+    /// <paramref name="hideCap"/>). Meshes carry their own (vertex colour) material.
+    /// </summary>
+    public void SetGear(Mesh head, Mesh torso, Mesh leftArm, Mesh rightArm, bool hideCap = false)
+    {
+        if (_body == null) return;
+        var meshes = new[] { head, torso, leftArm, rightArm };
+        _geared = hideCap;
+        for (int i = 0; i < _gear.Length; i++)
+        {
+            _gear[i].Mesh = meshes[i];
+            _gear[i].Visible = meshes[i] != null;
+            _geared |= meshes[i] != null;
+        }
+        foreach (var part in _capParts) part.Visible = !_geared;
+    }
+
+    // ---------------------------------------------------------------- 0.33: merged limbs
+
+    static readonly Dictionary<string, ArrayMesh> Merged = new();
+    static StandardMaterial3D _vertexMat;
+
+    /// <summary>0.33: material of the merged meshes (vertex colours as albedo, like the crowd).</summary>
+    public static StandardMaterial3D VertexColorMaterial() =>
+        _vertexMat ??= new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.85f };
+
+    /// <summary>The parts of each limb as one mesh (shared by all gnomes): about 30 draw calls per gnome become about 10.</summary>
+    void MergeStatic()
+    {
+        MergeChildren(_leg[0], "leg");
+        MergeChildren(_leg[1], "leg");
+        MergeChildren(_torso, "torso");
+        MergeChildren(_head, "head");
+        MergeChildren(_arm[0], "arm");
+        MergeChildren(_arm[1], "arm");
+        var cap = MergeChildren(_cap, "cap", team: true);
+        if (cap != null) _capParts = new[] { cap };
+    }
+
+    /// <summary>Replaces the direct mesh children of <paramref name="pivot"/> by one merged mesh (cached by <paramref name="key"/>).</summary>
+    static MeshInstance3D MergeChildren(Node3D pivot, string key, bool team = false)
+    {
+        var parts = pivot.GetChildren().OfType<MeshInstance3D>().Where(m => m.Mesh != null).ToList();
+        if (parts.Count < 2) return null;
+        if (!Merged.TryGetValue(key, out var mesh))
+        {
+            var st = new SurfaceTool();
+            st.Begin(Mesh.PrimitiveType.Triangles);
+            foreach (var mi in parts)
+                Append(st, mi.Mesh, mi.Transform, team ? Colors.White : (mi.Mesh.SurfaceGetMaterial(0) as StandardMaterial3D)?.AlbedoColor ?? Colors.White);
+            mesh = st.Commit();
+            if (!team) mesh.SurfaceSetMaterial(0, VertexColorMaterial());
+            Merged[key] = mesh;
+        }
+        foreach (var mi in parts)
+        {
+            pivot.RemoveChild(mi);
+            mi.Free();
+        }
+        var merged = new MeshInstance3D { Name = "Merged", Mesh = mesh };
+        pivot.AddChild(merged);
+        return merged;
+    }
+
     // ---------------------------------------------------------------- helpers
 
     static Node3D Pivot(Node3D parent, float x, float y, float z)
@@ -424,7 +571,7 @@ public partial class WorkerModel : Node3D
     }
 
     /// <summary>Fewer segments for the crowd bake.</summary>
-    static void Reduce(PrimitiveMesh mesh)
+    internal static void Reduce(PrimitiveMesh mesh)
     {
         switch (mesh)
         {
@@ -446,19 +593,35 @@ public partial class WorkerModel : Node3D
     /// The gnome in its rest pose as two low-poly meshes with vertex colours for MultiMesh crowds
     /// (UnitView): the body, and the cap in white (tinted by the instance colour).
     /// </summary>
-    public static (ArrayMesh Body, ArrayMesh Cap) BakeCrowd()
+    public static (ArrayMesh Body, ArrayMesh Cap) BakeCrowd() => BakeCrowd(null, null);
+
+    /// <summary>
+    /// 0.33: the crowd bake of a dressed gnome: <paramref name="tool"/> in the hand (rest pose), and
+    /// <paramref name="dress"/> adds gear (SoldierLook) and returns its team-coloured parts (baked white
+    /// into the cap mesh, tinted by the instance colour).
+    /// </summary>
+    public static (ArrayMesh Body, ArrayMesh Cap) BakeCrowd(string tool, Func<WorkerModel, IEnumerable<MeshInstance3D>> dress)
     {
         var model = new WorkerModel();
+        var team = new List<MeshInstance3D>();
         _lowPoly = true;
         try
         {
             model.Build();
+            if (tool != null)
+            {
+                model._tool = tool;
+                model.ApplyTool();
+                model._hand.Rotation = new Vector3(1.0f, 0f, 0f); // the rest pose of Animate
+            }
+            if (dress != null) team.AddRange(dress(model));
         }
         finally
         {
             _lowPoly = false;
         }
-        var caps = new HashSet<MeshInstance3D>(model._capParts);
+        var caps = new HashSet<MeshInstance3D>(model._capParts.Where(c => c.Visible));
+        caps.UnionWith(team);
         var body = new SurfaceTool();
         var cap = new SurfaceTool();
         body.Begin(Mesh.PrimitiveType.Triangles);
@@ -483,16 +646,17 @@ public partial class WorkerModel : Node3D
         return (body.Commit(), cap.Commit());
     }
 
-    static void Append(SurfaceTool st, Mesh mesh, Transform3D xf, Color color)
+    internal static void Append(SurfaceTool st, Mesh mesh, Transform3D xf, Color color)
     {
         var arrays = mesh.SurfaceGetArrays(0);
         var verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
         var normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
         var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+        var colors = arrays[(int)Mesh.ArrayType.Color].VariantType == Variant.Type.Nil ? null : arrays[(int)Mesh.ArrayType.Color].AsColorArray(); // 0.33: merged and gear meshes
         var nb = xf.Basis.Inverse().Transposed();
         void Vertex(int i)
         {
-            st.SetColor(color);
+            st.SetColor(colors != null && i < colors.Length ? colors[i] * color : color);
             if (normals != null && i < normals.Length) st.SetNormal((nb * normals[i]).Normalized());
             st.AddVertex(xf * verts[i]);
         }

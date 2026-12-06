@@ -322,13 +322,17 @@ public sealed partial class GameAuthority
         double dx = site.X - f.CenterX, dz = site.Z - f.CenterZ, d = Math.Max(1e-3, Math.Sqrt(dx * dx + dz * dz));
         double dist = Math.Min(data.Raid.Distance, d);
         var (x, z) = FreeSpot(f.CenterX + dx / d * dist, f.CenterZ + dz / d * dist);
-        int n = FactionRules.RaidSize(s, data);
+        // 0.33 (stage 54): an organised troop (warriors, archers, a ram against walls) that grows with the raided colony,
+        // at least the faction's raid size (WarbandRules.Plan, GameAuthority.Warbands.cs).
+        var plan = WarbandPlanFor(team, FactionRules.RaidSize(s, data));
+        var kinds = plan.Kinds();
+        int n = kinds.Count;
         double after = EnemyDatabase.Mode(EnemyMode).RaidAfterSeconds;
         int came = 0;
         for (int i = 0; i < n; i++)
         {
             var (ox, oz) = UnitRules.FormationOffset(i, n);
-            var u = Units.Get(SpawnEnemy(CombatRules.Bandit, x + ox * 1.6, z + oz * 1.6, x, z));
+            var u = Units.Get(SpawnEnemy(kinds[i], x + ox * 1.6, z + oz * 1.6, x, z));
             if (u == null) continue;
             u.Source = (long)Math.Floor(Changes.Now - after - 1); // raids at once (GameAuthority.Combat.cs Raiding)
             _raiders[u.Id] = (s.Id, Changes.Now, x, z);
@@ -339,9 +343,12 @@ public sealed partial class GameAuthority
         s.Raids++;
         s.Goal = "defend";
         var a = FactionDatabase.Archetype(s.Archetype);
-        Sink?.Broadcast(new NoticeEvent($"Überfall! Der {a?.Name ?? "Clan"} aus {site.Name} greift dein Dorf an", true));
+        // 0.33: only the raided team hears it (every clan is raided on its own).
+        var raidNotice = new NoticeEvent($"Überfall! Der {a?.Name ?? "Clan"} aus {site.Name} greift dein Dorf an: {WarbandRules.Text(plan)}", true);
+        foreach (var id in _players.Keys)
+            if (TeamOf(id) == team) Sink?.Send(id, raidNotice);
         SyncRaiders(); // 0.18
-        FactionChanged?.Invoke(s.Id, "raid", FormattableString.Invariant($"team {team} bandits {came} at ({x:0}, {z:0}) town centre #{tc.Id}"));
+        FactionChanged?.Invoke(s.Id, "raid", FormattableString.Invariant($"team {team} bandits {came} at ({x:0}, {z:0}) town centre #{tc.Id} warriors={plan.Warriors} archers={plan.Archers} rams={plan.Rams}"));
         return came;
     }
 
@@ -409,7 +416,7 @@ public sealed partial class GameAuthority
         int n = 0;
         foreach (var r in FactionStates.Raiders)
         {
-            if (_raiders.ContainsKey(r.Unit) || Units.Get(r.Unit) is not { Kind: CombatRules.Bandit }) continue;
+            if (_raiders.ContainsKey(r.Unit) || Units.Get(r.Unit) is not { } ru || !CombatRules.IsBanditKind(ru.Kind)) continue; // 0.33: every bandit kind
             _raiders[r.Unit] = (r.Faction, Math.Min(r.Start, Changes.Now), r.X, r.Z);
             n++;
         }

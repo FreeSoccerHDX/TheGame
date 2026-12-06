@@ -23,7 +23,7 @@ public static class BuildingWindowTests
     {
         add("buildingwindow: the mill's storage is one entry per item with count / most (no doubled slots)", StockEntries);
         add("buildingwindow: the sawmill is a recipe building (1 wood -> 4 planks, batch bar); carriers fill it from the stockpile", SawmillRecipe);
-        add("buildingwindow: watchtowers upgrade (archer place, range, damage, health); the crew limit sends archers away", TowerCrew);
+        add("buildingwindow: watchtowers upgrade (archer place, range, damage, health); the crew limit sends archers away; 0.33 Hinauswerfen swaps", TowerCrew);
         add("buildingwindow: soldiers are counted apart from workers (store, event, snapshot)", Soldiers);
         add("buildingwindow: stockpile categories (Nahrung, Baustoffe, ...) and the tooltip word wrap", CategoriesAndWrap);
     }
@@ -165,20 +165,37 @@ public static class BuildingWindowTests
         Assert.Equal((int?)1, TowerRules.Normalize(1, t2, def), "crew 1 of 2");
         Assert.Equal((int?)0, TowerRules.Normalize(-3, t2, def), "clamped to 0");
 
-        // Two archers in a level-2 tower; "Hinauswerfen" of one: the limit drops to 1, he leaves, nobody replaces him.
+        // Two archers in a level-2 tower; 0.33 "Hinauswerfen" of one is a swap: the limit stays, an idle worker
+        // takes the place at once, the kicked one may not climb this tower again during the cooldown.
         a.SetJobPriorities(Team, new Dictionary<string, int> { ["build"] = JobRules.VeryHigh });
         var tower = a.Buildings.Add(new Building { Def = def.Id, X = 10, Z = 10, Team = Team, Tier = 1 });
         var ids = Enumerable.Range(0, 4).Select(i => a.SpawnWorker(Team, 8 + i, 6)).ToList();
         Run(a, 40, () => a.GarrisonOf(tower.Id) == 2);
         Assert.Equal(2, a.GarrisonOf(tower.Id), "two archers up");
         long kicked = ids.First(id => a.Units.Get(id).Order == UnitOrder.Work && a.Units.Get(id).Target == tower.Id);
-        a.Handle(Other, new SetCrewCommand(tower.Id, 1, kicked)); // a co-op player of the same team may
-        Assert.Equal((int?)1, tower.Crew, "crew limit 1");
+        long swappedIn = -1;
+        a.CrewSwapped += (b, k, sub) => { if (b.Id == tower.Id && k == kicked) swappedIn = sub; };
+        a.Handle(Other, new SetCrewCommand(tower.Id, 2, kicked)); // a co-op player of the same team may
+        Assert.Equal((int?)null, tower.Crew, "the limit stays (every place)");
         Assert.True(a.Units.Get(kicked).Order != UnitOrder.Work || a.Units.Get(kicked).Target != tower.Id, "the kicked archer left");
+        Assert.True(swappedIn > 0 && swappedIn != kicked, "an idle worker took the place at once: " + swappedIn);
+        Assert.True(a.Units.Get(swappedIn).Order == UnitOrder.Work && a.Units.Get(swappedIn).Target == tower.Id, "the substitute works at the tower");
+        Assert.Equal(2, a.Units.All.Count(u => u.Order == UnitOrder.Work && u.Target == tower.Id), "two places taken again");
+        Assert.True(a.KickCooldownLeft(kicked, tower.Id) > TowerRules.KickCooldownSeconds - 1, "cooldown runs");
+        // Both go away (crew 0, then every place): the kicked one is still on his cooldown and stays away.
+        a.Handle(Me, new SetCrewCommand(tower.Id, 0));
+        a.Handle(Me, new SetCrewCommand(tower.Id, 2));
+        Run(a, 20);
+        Assert.True(a.Units.Get(kicked).Order != UnitOrder.Work || a.Units.Get(kicked).Target != tower.Id, "he did not come back during the cooldown");
+        a.JobTime += TowerRules.KickCooldownSeconds + 1;
+        Assert.Equal(0.0, a.KickCooldownLeft(kicked, tower.Id), "cooldown over");
+        // "−": the limit is the separate control (one place less, one archer leaves, nobody replaces him).
+        Run(a, 40, () => a.GarrisonOf(tower.Id) == 2);
+        a.Handle(Me, new SetCrewCommand(tower.Id, 1));
+        Assert.Equal((int?)1, tower.Crew, "crew limit 1");
         Assert.True(s.Events.OfType<BuildingUpsertEvent>().Any(e => e.Building.Id == tower.Id && e.Building.Crew == 1), "the limit goes out with the building");
         Run(a, 20);
         Assert.Equal(1, a.Units.All.Count(u => u.Order == UnitOrder.Work && u.Target == tower.Id), "the job board keeps one place free");
-        Assert.True(a.Units.Get(kicked).Order != UnitOrder.Work || a.Units.Get(kicked).Target != tower.Id, "he did not come back");
         // "+": every place again (stored as null).
         a.Handle(Me, new SetCrewCommand(tower.Id, 2));
         Assert.Equal((int?)null, tower.Crew, "every place again");

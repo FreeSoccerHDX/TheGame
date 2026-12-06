@@ -27,6 +27,65 @@ public partial class WaypointLabels : Node3D
     /// <summary>Labels shown now (tests).</summary>
     public int ShownCount { get; private set; }
 
+    // 0.33: the pennants of the marker posts: the waypoint colour when this player may see the waypoint, else neutral
+    // cloth (a private post shows neither name nor colour to others).
+    readonly Dictionary<long, (MeshInstance3D Mesh, int Color)> _flags = new();
+    readonly Dictionary<long, Waypoint> _byBuilding = new();
+    readonly HashSet<long> _flagSeen = new();
+    readonly List<long> _flagGone = new();
+    static StandardMaterial3D[] _flagMats;
+    static StandardMaterial3D _neutralFlag;
+    static readonly Color NeutralCloth = new(0.80f, 0.76f, 0.66f);
+
+    /// <summary>Colour index the pennant of a post shows (<see cref="WaypointListRules.NeutralFlag"/> = neutral), int.MinValue = no pennant (tests).</summary>
+    public int FlagColorOf(long buildingId) =>
+        _flags.TryGetValue(buildingId, out var f) && f.Mesh != null && IsInstanceValid(f.Mesh) ? f.Color : int.MinValue;
+
+    static StandardMaterial3D FlagMaterial(int color)
+    {
+        if (color < 0) return _neutralFlag ??= new StandardMaterial3D { AlbedoColor = NeutralCloth, Roughness = 0.95f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+        _flagMats ??= new StandardMaterial3D[WaypointRules.Colors.Count];
+        int i = WaypointRules.CleanColor(color);
+        return _flagMats[i] ??= new StandardMaterial3D { AlbedoColor = UI.WaypointIcons.ColorOf(i).Darkened(0.12f), Roughness = 0.95f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+    }
+
+    /// <summary>Tints the pennants of the marker posts the building view shows (4 times a second; only changes touch a material).</summary>
+    void UpdateFlags()
+    {
+        var view = _world.Buildings;
+        var buildings = _world.Session?.Buildings;
+        if (view == null || buildings == null) return;
+        _flagSeen.Clear();
+        foreach (var b in buildings.All)
+        {
+            if (!WaypointRules.IsMarker(b.Def)) continue;
+            _flagSeen.Add(b.Id);
+            _flags.TryGetValue(b.Id, out var f);
+            if (f.Mesh == null || !IsInstanceValid(f.Mesh) || f.Mesh.IsQueuedForDeletion())
+            {
+                var node = view.NodeOf(b.Id);
+                f = (node?.FindChild(WaypointModels.PennantName, true, false) as MeshInstance3D, int.MinValue);
+                if (f.Mesh == null)
+                {
+                    _flags.Remove(b.Id); // a construction site: no pennant yet
+                    continue;
+                }
+            }
+            int color = WaypointListRules.FlagColor(_byBuilding.TryGetValue(b.Id, out var w) ? w : null);
+            if (color != f.Color)
+            {
+                f.Mesh.MaterialOverride = FlagMaterial(color);
+                f.Color = color;
+            }
+            _flags[b.Id] = f;
+        }
+        if (_flags.Count == _flagSeen.Count) return;
+        _flagGone.Clear();
+        foreach (var id in _flags.Keys)
+            if (!_flagSeen.Contains(id)) _flagGone.Add(id);
+        foreach (var id in _flagGone) _flags.Remove(id);
+    }
+
     public static WaypointLabels Ensure(WorldView world, WaypointStore store)
     {
         if (world == null) return null;
@@ -47,6 +106,7 @@ public partial class WaypointLabels : Node3D
         _store = store;
         if (_store != null) _store.Changed += MarkDirty;
         _dirty = true;
+        _flags.Clear(); // 0.33
     }
 
     void MarkDirty() => _dirty = true;
@@ -65,6 +125,7 @@ public partial class WaypointLabels : Node3D
         Refreshed?.Invoke();
         if (_world == null || _store == null || !IsInstanceValid(_world) || _world.Rig == null) return;
         if (_dirty) Rebuild();
+        UpdateFlags(); // 0.33
         bool on = Enabled?.Invoke() ?? true;
         double fx = _world.FocusWorldX, fz = _world.FocusWorldZ;
         int shown = 0;
@@ -92,9 +153,11 @@ public partial class WaypointLabels : Node3D
     {
         _dirty = false;
         var keep = new HashSet<long>();
+        _byBuilding.Clear(); // 0.33: pennant colours
         foreach (var w in _store.All)
         {
             keep.Add(w.Id);
+            if (w.Building != 0) _byBuilding[w.Building] = w;
             if (!_labels.TryGetValue(w.Id, out var label))
             {
                 label = new Label3D

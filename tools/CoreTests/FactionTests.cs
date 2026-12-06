@@ -370,7 +370,8 @@ public static class FactionTests
         w.A.Handle(Me, new DebugFactionCommand(w.Site.Id, "raid"));
         var raiders = w.A.FactionRaiders.ToList();
         Assert.True(raiders.Count >= FactionDatabase.Data.Raid.Min, $"raiders came ({raiders.Count})");
-        Assert.True(raiders.All(u => u.Kind == CombatRules.Bandit), "as bandits");
+        Assert.True(raiders.All(u => CombatRules.IsBanditKind(u.Kind)), "as bandits (0.33: an organised troop of the bandit kinds)");
+        Assert.True(raiders.Any(u => u.Kind == WarbandRules.BanditWarrior), "0.33: warriors lead the raid");
         var tf = w.Tc.GetFootprint();
         foreach (var u in raiders)
             Assert.True(Math.Sqrt((u.X - tf.CenterX) * (u.X - tf.CenterX) + (u.Z - tf.CenterZ) * (u.Z - tf.CenterZ)) <= FactionDatabase.Data.Raid.Distance + 6, "near the town centre");

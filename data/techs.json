@@ -256,6 +256,68 @@
       "seconds": 40,
       "effects": [ { "modifier": "troop.range", "value": 15 } ],
     },
+    // 0.33 (roadmap stage 54): troop kinds are unlocked by research at the building that trains them ("unlocks" names the
+    // troop id; the Krieger needs nothing). Saves from before 0.33 keep what they could train (WarbandRules.OldSaveGrants).
+    {
+      "id": "tech.troop_spearman",
+      "name": "Speerträger",
+      "description": "Lange Speere und das Üben in der Reihe: die Kaserne bildet Speerträger aus – stark gegen Wölfe und Reiter.",
+      "area": "combat",
+      "age": "age.village",
+      "building": "building.barracks",
+      "icon": "item.spear",
+      "cost": [
+        { "item": "village.food", "amount": 60 },
+        { "item": "item.wood", "amount": 60 },
+      ],
+      "seconds": 40,
+      "unlocks": [ "troop.spearman" ],
+    },
+    {
+      "id": "tech.troop_archer",
+      "name": "Bogenschützen",
+      "description": "Bögen aus Eibe und eine Schießbahn mit Strohscheiben: der Schießstand bildet Bogenschützen aus.",
+      "area": "combat",
+      "age": "age.village",
+      "building": "building.archery_range",
+      "icon": "item.sticks",
+      "cost": [
+        { "item": "village.food", "amount": 40 },
+        { "item": "item.wood", "amount": 80 },
+      ],
+      "seconds": 40,
+      "unlocks": [ "troop.archer" ],
+    },
+    {
+      "id": "tech.troop_ram",
+      "name": "Belagerungsbau",
+      "description": "Ein überdachter Baumstamm auf Rädern: die Kaserne baut Rammböcke, die Mauern, Tore und Türme feindlicher Clans brechen.",
+      "area": "combat",
+      "age": "age.craft",
+      "building": "building.barracks",
+      "icon": "item.wood",
+      "cost": [
+        { "item": "item.wood", "amount": 150 },
+        { "item": "item.stone", "amount": 50 },
+      ],
+      "seconds": 50,
+      "unlocks": [ "troop.ram" ],
+    },
+    {
+      "id": "tech.troop_cavalry",
+      "name": "Reiterei",
+      "description": "Gezähmte Pferde, Sättel und Zaumzeug: der Stall bildet Reiter aus.",
+      "area": "combat",
+      "age": "age.craft",
+      "building": "building.stable",
+      "icon": "item.hide",
+      "cost": [
+        { "item": "village.food", "amount": 120 },
+        { "item": "item.wood", "amount": 60 },
+      ],
+      "seconds": 45,
+      "unlocks": [ "troop.cavalry" ],
+    },
     // ================================================================ Handwerk (age III)
     // ---- Dorfzentrum
     {
@@ -492,6 +554,24 @@
       ],
       "seconds": 120,
       "effects": [ { "modifier": "production.speed", "value": 30 } ],
+    },
+    // 0.33 (agent U): unlocks the Hochspannungsmast (building.power_pylon, 20 m between poles).
+    {
+      "id": "tech.high_voltage",
+      "name": "Hochspannung",
+      "description": "Isolatoren aus Porzellan und Gittermasten aus Metall: Strom fließt über weite Strecken. Schaltet den Hochspannungsmast frei (20 m zwischen Masten).",
+      "area": "automation",
+      "age": "age.industry",
+      "building": "building.laboratory",
+      "icon": "item.iron_ore",
+      "requires": [ "tech.steam_power" ],
+      "cost": [
+        { "item": "item.wood", "amount": 200 },
+        { "item": "item.stone", "amount": 200 },
+        { "item": "item.iron_ore", "amount": 20 },
+      ],
+      "seconds": 90,
+      "unlocks": [ "building.power_pylon" ],
     },
     {
       "id": "tech.steel_tools",

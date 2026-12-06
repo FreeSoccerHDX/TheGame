@@ -60,6 +60,7 @@ public partial class Main
             double sx = tf.CenterX, sz = tf.Z0 + tf.D + 3;
             bool FindTree()
             {
+                EnsureTreesNear(team, 6); // 0.33: plants its own trees when earlier steps felled those in reach
                 foreach (var drop in _session.Buildings.All.Where(b => b.Construction == null && VillageRules.TeamOf(b) == team && VillageRules.IsDropOff(BuildingDatabase.Get(b.Def))))
                 {
                     var df = drop.GetFootprint();
@@ -221,7 +222,7 @@ public partial class Main
             rules?.SetAmount(0, store.Count(team, VillageRules.Food) + 1000);
             MakeRoom();
             int Members() => _session.Units.All.Count(u => u.Team == team && u.Squad == 1);
-            bool recruited = await WaitFor(() => Members() == 2 && _session.Units.All.Where(u => u.Team == team && u.Squad == 1).All(u => u.Order == UnitOrder.Gather), 40);
+            bool recruited = await WaitFor(() => Members() == 2 && _session.Units.All.Where(u => u.Team == team && u.Squad == 1).All(u => u.Order == UnitOrder.Gather || JobRules.CategoryOf(u, id => BuildingDatabase.Get(_session.Buildings.Get(id)?.Def)) == JobCategory.Wood), 40); // 0.33: a sawmill (category Holz) of an earlier step counts too
             await Frames(3);
             if (!recruited)
                 foreach (var m in _session.Units.All.Where(u => u.Team == team && u.Squad == 1))

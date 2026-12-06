@@ -53,6 +53,8 @@ public sealed class BuildingDef
     public float PowerOutput { get; set; }
     /// <summary>Power pole reach in metres (stage 24): connects to poles, generators and consumers this close; 0 = no pole.</summary>
     public float PowerRange { get; set; }
+    /// <summary>0.33: reach of a pole to generators and consumers when it is shorter than <see cref="PowerRange"/> (Hochspannungsmast: 20 m to poles, 8 m to buildings); 0 = PowerRange.</summary>
+    public float PowerLocalRange { get; set; }
     /// <summary>Level role (stage 11): "platform" (walkable floor on level ≥ 1), "connector" (stairs between levels) or null.</summary>
     public string Role { get; set; }
     /// <summary>Levels this type may be placed on (null = every level of LevelRules.Min..Max).</summary>

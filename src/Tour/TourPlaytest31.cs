@@ -259,6 +259,7 @@ public partial class Main
             _session.Actions.Send(new DebugSeasonCommand("weather-ramp", Weather: WeatherKind.Storm));
             await Frames(2);
             var mixes = new System.Collections.Generic.List<WeatherMix>();
+            var huds = new System.Collections.Generic.List<string>(); // 0.33: the clock text at each step
             for (int s = 0; s <= 90; s += 30)
             {
                 if (s > 0) clock.Advance(30);
@@ -268,8 +269,13 @@ public partial class Main
                 var m = clock.Weather.Mix;
                 mixes.Add(m);
                 await Shot(dir, $"storm_ramp_{s:000}s");
-                GD.Print(Inv($"[auto] stormramp: {s,2} s clouds {m.Clouds:0.00} rain {m.Rain:0.00} storm {m.Storm:0.00} weather {WeatherSchedule.Name(clock.Weather.Current)}"));
+                huds.Add(_hud.Clock.Text);
+                GD.Print(Inv($"[auto] stormramp: {s,2} s clouds {m.Clouds:0.00} rain {m.Rain:0.00} storm {m.Storm:0.00} weather {WeatherSchedule.Name(clock.Weather.Current)} hud '{_hud.Clock.Text}'"));
             }
+            // 0.33: the clock shows what is seen and the coming storm ("Bewölkt – Gewitter zieht auf"), "Gewitter" only at the end.
+            bool hudOk = huds.Count == 4 && huds[0].Contains("Gewitter zieht auf") && huds[1].Contains("Bewölkt – Gewitter zieht auf")
+                         && huds[2].Contains("– Gewitter zieht auf") && !huds[2].Contains("· Gewitter") && huds[3].EndsWith("· Gewitter");
+            GD.Print($"[auto] stormramp: clock shows the weather as it looks: '{string.Join("' → '", huds)}' ok={hudOk}");
             bool staged = mixes[0].Storm == 0f && mixes[0].Clouds < 0.05f
                           && mixes[1].Clouds > 0.2f && mixes[1].Rain < 0.05f && mixes[1].Storm == 0f
                           && mixes[2].Rain > 0.3f && mixes[2].Storm < 0.35f
@@ -296,6 +302,8 @@ public partial class Main
             await Wait(0.5);
             await Shot(dir, "storm_ramp_going_45s");
             GD.Print(Inv($"[auto] stormramp: 45 s after the end: storm {gone.Storm:0.00}, clouds {gone.Clouds:0.00} ok={gone.Storm < 0.2f && gone.Clouds > 0.5f}"));
+            string goingHud = _hud.Clock.Text;
+            GD.Print($"[auto] stormramp: clock while it goes: '{goingHud}' ok={goingHud.Contains("klart auf") && !goingHud.Contains("· Gewitter")}");
         }
         catch (Exception e)
         {

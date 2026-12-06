@@ -21,6 +21,7 @@ public static class IndustryTests
         add("industry: grid-bucketed networks equal the brute-force components for 400 random nodes", GridMatchesBruteForce);
         add("industry: the topology is rebuilt only when power buildings change (add, remove, finish), not every tick", CachedTopology);
         add("industry: the steam engine runs with a stoker and logs, burns 1 log / 30 s only while power is drawn", SteamEngine);
+        add("industry 0.33: Hochspannungsmast - research, 20 m to poles, 8 m to buildings, carries power over long lines", Pylon);
         add("industry: a sawmill on a pole to a steam engine saws twice as fast; unpowered at base speed; no supply = 0 %", PoweredSawmill);
     }
 
@@ -140,11 +141,47 @@ public static class IndustryTests
         Assert.Equal(2, PowerRules.Networks(chain).Count, "a gap splits it");
     }
 
+    static void Pylon()
+    {
+        Load();
+        var def = BuildingDatabase.Get(PowerRules.Pylon);
+        Assert.True(def != null && def.PowerRange == 20 && PowerRules.LocalRange(def) == 8, "pylon: 20 m to poles, 8 m to buildings");
+        Assert.True(def.Requires.Contains("tech.high_voltage") && def.Age == "age.industry", "pylon needs Hochspannung (Industrie)");
+        Assert.True(def.Cost.Any(c => c.Item == "item.iron_ore") && def.Cost.Any(c => c.Item == "item.stone_brick"), "pylon costs metal and stone");
+        var tech = TechDatabase.Get("tech.high_voltage");
+        Assert.True(tech != null && tech.Requires.Contains("tech.steam_power") && tech.Building == "building.laboratory", "research Hochspannung in the laboratory after Dampfkraft");
+        Assert.Equal(8f, PowerRules.LocalRange(BuildingDatabase.Get(Pole)), "wooden pole: one range");
+        bool Linked(params Building[] bs) => PowerRules.Networks(bs).Count == 1;
+        var a = B(PowerRules.Pylon, 0, 0, 1);
+        Assert.True(Linked(a, B(PowerRules.Pylon, 20, 0, 2)), "pylons 20 m apart link");
+        Assert.False(Linked(a, B(PowerRules.Pylon, 21, 0, 2)), "21 m: too far");
+        Assert.True(Linked(a, B(Pole, 18, 0, 2)), "a wooden pole 18 m from a pylon links (the longer reach counts)");
+        Assert.False(Linked(B(Pole, 0, 0, 1), B(Pole, 18, 0, 2)), "two wooden poles 18 m apart do not");
+        Assert.True(Linked(a, B(Lamp, 8, 0, 2)), "lamp 7.5 m from a pylon connects");
+        Assert.False(Linked(a, B(Lamp, 12, 0, 2)), "lamp 11.5 m from a pylon does not (8 m to buildings)");
+        // A long line: engine – pylon … pylon – lamp, 60 m with 4 pylons (wooden poles would need 9).
+        var w = Setup();
+        var engine = Add(w, Steam, -4, 0);
+        for (int i = 0; i < 4; i++) Add(w, PowerRules.Pylon, i * 19, 0);
+        var lamp = Add(w, Lamp, 62, 0);
+        var f = engine.GetFootprint();
+        w.A.SpawnWorker(Team, f.CenterX, f.Z0 - 1.0);
+        w.A.InsertInto(engine, Wood, 4);
+        Priorities(w, JobRules.MaxPriority);
+        Run(w, 30, () => engine.Power > 0.5f);
+        Run(w, 1);
+        Assert.Near(1, w.A.PowerSatisfaction(lamp), 1e-6, "the lamp 66 m away is lit through four pylons");
+        Assert.Near(50, w.A.PowerNetwork(lamp).Supply, 1e-4, "50 kW over the line");
+        // Saved like every building (nothing extra).
+        var back = System.Text.Json.JsonSerializer.Deserialize<Building>(System.Text.Json.JsonSerializer.Serialize(B(PowerRules.Pylon, 3, 4, 9).Clone()));
+        Assert.True(back.Def == PowerRules.Pylon && back.X == 3, "pylon saved and loaded");
+    }
+
     static void GridMatchesBruteForce()
     {
         Load();
         var rng = new Random(16);
-        var defs = new[] { Pole, Pole, Lamp, Steam, SawmillRules.Sawmill, FoodRules.Mill };
+        var defs = new[] { Pole, Pole, Lamp, Steam, SawmillRules.Sawmill, FoodRules.Mill, PowerRules.Pylon }; // 0.33: mixed ranges
         var list = new List<Building>();
         for (int i = 0; i < 400; i++) list.Add(new Building { Id = i + 1, Def = defs[rng.Next(defs.Length)], X = rng.Next(-120, 120), Z = rng.Next(-120, 120), Rotation = rng.Next(4) });
         var nodes = PowerRules.Nodes(list);
@@ -226,6 +263,14 @@ public static class IndustryTests
         Run(w, 1);
         Assert.Near(0, engine.Power, 1e-6, "0.32: switched off: stands still");
         Assert.True(engine.BurnLeft > 0, "0.32: the log waits while off");
+        // 0.33: an upgraded engine (level 3) delivers 90 kW to the network with its one stoker.
+        w.A.SetGenerator(0, engine.Id, true);
+        engine.Tier = 2;
+        Add(w, Lamp, 5, 2);
+        w.A.InsertInto(engine, Wood, 2);
+        Run(w, 3);
+        Assert.Near(90, w.A.PowerNetwork(engine).Supply, 1e-4, "0.33: level 3 steam engine: 90 kW");
+        Assert.Equal(1, UpgradeRules.WorkerSlots(engine, BuildingDatabase.Get(Steam)), "0.33: still one stoker");
     }
 
     static int SawFor(bool powered, out float power)

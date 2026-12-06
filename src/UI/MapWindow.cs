@@ -233,9 +233,16 @@ public partial class MapWindow : Control
 
     public static bool IsLayerOn(string id) => LayerState.TryGetValue(id, out var on) ? on : MapLayers.Get(id)?.DefaultOn ?? false;
 
+    /// <summary>0.33: a layer switch changed (Main keeps "Wegpunkte" in the settings).</summary>
+    public static event Action<string, bool> LayerChanged;
+    /// <summary>0.33: the button "Wegpunkte-Liste" in the header.</summary>
+    public event Action ListRequested;
+
     public void SetLayer(string id, bool on)
     {
+        bool changed = IsLayerOn(id) != on;
         LayerState[id] = on;
+        if (changed) LayerChanged?.Invoke(id, on);
         if (_layerButtons.TryGetValue(id, out var b)) b.SetPressedNoSignal(on);
         View.QueueRedraw();
     }
@@ -265,6 +272,13 @@ public partial class MapWindow : Control
         _layerRow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _layerRow.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         header.AddChild(_layerRow);
+        var list = UiTheme.Button("Wegpunkte-Liste", 0, 34, 15); // 0.33 (WaypointListWindow)
+        list.Name = "WaypointList";
+        list.FocusMode = FocusModeEnum.None;
+        list.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        list.TooltipText = "Wegpunkte-Liste (L)\nAlle Wegpunkte, die du sehen darfst, nach Entfernung sortiert:\nals Ziel für den Kompass setzen, bearbeiten, eigene löschen.";
+        list.Pressed += () => ListRequested?.Invoke();
+        header.AddChild(list);
         var hero = UiTheme.Button("Zum Helden", 0, 34, 15);
         hero.Name = "ToHero";
         hero.FocusMode = FocusModeEnum.None;

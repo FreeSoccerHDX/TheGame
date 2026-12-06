@@ -60,6 +60,18 @@ public partial class PickupFeed : Control
     /// <summary>Number of rows currently drawn.</summary>
     public int VisibleRowCount { get; private set; }
 
+    /// <summary>0.33 (N2): screen rectangle of the rows drawn now (empty when none; tests of the right HUD column).</summary>
+    public Rect2 ShownRect
+    {
+        get
+        {
+            Rect2? r = null;
+            foreach (var row in _rows)
+                if (row.Panel.Visible && row.Panel.Modulate.A > 0.05f) r = r?.Merge(row.Panel.GetGlobalRect()) ?? row.Panel.GetGlobalRect();
+            return r ?? new Rect2();
+        }
+    }
+
     public void Add(string itemId, int count)
     {
         if (string.IsNullOrEmpty(itemId) || count == 0) return;

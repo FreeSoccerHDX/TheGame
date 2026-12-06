@@ -55,6 +55,9 @@ public static class InputSetup
         new("toggle_debug", "Debug-Fenster", GroupInterface, new[] { "key:F2" }),
         // 0.13: the map window with layers (MapWindow).
         new("toggle_map", "Karte", GroupInterface, new[] { "key:M" }),
+        // 0.33: corner minimap on/off (Minimap.cs) and the list of visible waypoints (WaypointListWindow.cs).
+        new("toggle_minimap", "Minikarte ein/aus", GroupInterface, new[] { "key:N" }),
+        new("toggle_waypoint_list", "Wegpunkte-Liste", GroupInterface, new[] { "key:L" }),
         // 0.16: the character window with attributes and rune slots (CharacterWindow).
         new("toggle_character", "Held: Werte und Runen", GroupInterface, new[] { "key:K" }),
         // 0.16: the hero's active abilities (unlocked in the skill trees; HeroBar).

@@ -90,6 +90,8 @@ public sealed class GameSettings
     public bool ProfilerFrame { get; set; }
     /// <summary>0.15: tick profiler overlay (F2 + T): what each system of the authority tick costs.</summary>
     public bool ProfilerTick { get; set; }
+    /// <summary>0.33: tab the town centre window opens on ("Dorf" or "Lager"; UI.VillageWindow), kept across starts.</summary>
+    public string TownCentreTab { get; set; } = "Dorf";
     /// <summary>Weather effects (stage 29): clouds, fog, rain particles and sound; off = always clear sky.</summary>
     public bool WeatherEffects { get; set; } = true;
     /// <summary>UI size: 0 = Auto, 1 = 75 %, 2 = 100 %, 3 = 125 % (see UI.UiScale.ChoiceNames).</summary>
@@ -100,6 +102,14 @@ public sealed class GameSettings
     public bool ShowWaypoints { get; set; } = true;
     /// <summary>0.31: caves and dungeons in first person (mouse look, crosshair); "cave_view" (X) switches inside a cave.</summary>
     public bool CaveFirstPerson { get; set; }
+    /// <summary>0.33: the corner minimap below the compass ("toggle_minimap", N).</summary>
+    public bool ShowMinimap { get; set; } = true;
+    /// <summary>0.33: minimap north up (true) or turned with the camera.</summary>
+    public bool MinimapNorthUp { get; set; } = true;
+    /// <summary>0.33: minimap zoom (metres per pixel, snapped to Game.MinimapRules.ZoomSteps).</summary>
+    public float MinimapMetresPerPixel { get; set; } = Game.MinimapRules.DefaultMetresPerPixel;
+    /// <summary>0.33: map waypoints shown on map, minimap, compass and in the world (the map switch "Wegpunkte"; saved).</summary>
+    public bool ShowMapWaypoints { get; set; } = true;
 
     /// <summary>Autosave interval in minutes (0 = off).</summary>
     public int AutosaveMinutes { get; set; } = 5;
@@ -355,6 +365,7 @@ public sealed class GameSettings
         SfxVolume = Volume(SfxVolume, DefaultSfxVolume);
         UiVolume = Volume(UiVolume, 1f); // 0.19
         DetailRange = Math.Clamp(DetailRange, 0, TerrainStreamer.DetailRangeNames.Length - 1);
+        MinimapMetresPerPixel = Game.MinimapRules.Clean(MinimapMetresPerPixel); // 0.33
         VSyncMode = Math.Clamp(VSyncMode, 0, VSyncNames.Length - 1);
         UiScale = Math.Clamp(UiScale, 0, UI.UiScale.ChoiceNames.Length - 1);
         FpsLimit = Math.Clamp(FpsLimit, MinFpsLimit, MaxFpsLimit);
@@ -362,6 +373,7 @@ public sealed class GameSettings
         AutosaveMinutes = AutosaveMinutes <= 0 ? 0 : AutosaveChoices.Where(c => c > 0).OrderBy(c => Math.Abs(c - AutosaveMinutes)).First();
         BackupMinutes = BackupMinutes <= 0 ? 0 : BackupChoices.Where(c => c > 0).OrderBy(c => Math.Abs(c - BackupMinutes)).First(); // 0.19
         BackupsKept = BackupsKeptChoices.OrderBy(c => Math.Abs(c - BackupsKept)).First();
+        if (TownCentreTab != "Lager") TownCentreTab = "Dorf"; // 0.33: VillageWindow.TabVillage / TabStock
 
         var clean = new Dictionary<string, List<string>>();
         if (KeyBindings != null)

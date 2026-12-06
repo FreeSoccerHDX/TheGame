@@ -22,7 +22,7 @@
 .PARAMETER SkipHost  Only scenario 1.
 .PARAMETER Strict    The "needs rules" checks also decide the exit code.
 .PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
-                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator). Only these feature
+                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator, pylon, clanevents; events also runs clanevents, minimap, troopstrike, cavalry, siege, raids). Only these feature
                      steps run (plus connection, sync and log checks), the clients leave early. Agents test their
                      own feature this way; the full run (no -Only) is for the release.
 
@@ -124,7 +124,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
-    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator') }
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -237,9 +237,11 @@ function Test-BuildStations([string]$group, [string]$name, [string]$label, [stri
 function Get-ClockSamples([string]$name) {
     $re = '^\[mp\] time: day=(\d+) (\d\d:\d\d) weather=(\S+) h=(\S+) now=(\S+) rate=(\S+) slot=(-?\d+)'
     return @(Read-Log $name | Where-Object { $_ -match $re } | ForEach-Object {
+        # 0.33: "forced=" (debug/event weather, '-' = schedule): weather is compared only between lines of the same source
+        $forced = if ($_ -match ' forced=(\S+)') { $Matches[1] } else { '-' }
         if ($_ -match $re) {
             [pscustomobject]@{ Line = $_; Weather = $Matches[3]; H = [double]::Parse($Matches[4], $Inv); Now = [double]::Parse($Matches[5], $Inv)
-                Rate = [double]::Parse($Matches[6], $Inv); Slot = [long]$Matches[7] }
+                Rate = [double]::Parse($Matches[6], $Inv); Slot = [long]$Matches[7]; Forced = $forced }
         } })
 }
 
@@ -256,9 +258,16 @@ function Test-Clock([string]$group, [string]$client, [string]$label, [string]$re
         if ($near.Count -gt 1) { $r = $near | Sort-Object { [Math]::Abs($c.H - ($_.H + ($c.Now - $_.Now) * $_.Rate)) } | Select-Object -First 1 }
         $expected = $r.H + ($c.Now - $r.Now) * $r.Rate
         $diffMin = [Math]::Abs($c.H - $expected) * 60
-        $sameSlot = $c.Slot -eq $r.Slot
-        $ok = ($diffMin -lt 5) -and ((-not $sameSlot) -or ($c.Weather -eq $r.Weather))
-        $note = if ($sameSlot) { '' } else { ' (other weather slot, not compared)' }
+        # 0.33: the weather target (schedule slot or forced weather) is compared only when both lines have the same
+        # source: same slot and the same forced weather (a debug/event weather set or cleared between the two lines
+        # made this flaky). The seen weather ("shown=", staged during a ramp) is not compared: it moves with real time.
+        # The weather may also change inside a slot: the client's weather must match one of the authority's lines of the
+        # same slot and forced weather within 20 s, not only the nearest.
+        $sameSlot = ($c.Slot -eq $r.Slot) -and ($c.Forced -eq $r.Forced)
+        $slotRefs = @($refs | Where-Object { $_.Slot -eq $c.Slot -and $_.Forced -eq $c.Forced -and [Math]::Abs($_.Now - $c.Now) -le 20 })
+        $weatherOk = (-not $sameSlot) -or ($c.Weather -eq $r.Weather) -or (@($slotRefs | Where-Object { $_.Weather -eq $c.Weather }).Count -gt 0)
+        $ok = ($diffMin -lt 5) -and $weatherOk
+        $note = if ($c.Slot -ne $r.Slot) { ' (other weather slot, not compared)' } elseif (-not $sameSlot) { " (forced weather $($c.Forced)/$($r.Forced), not compared)" } elseif ($c.Weather -ne $r.Weather -and $weatherOk) { ' (matches another authority line of the slot)' } else { '' }
         $detail = ("{0:0.0} game min apart, weather {1}/{2}{3} | client: {4} | authority: {5}" -f $diffMin, $c.Weather, $r.Weather, $note, $c.Line, $r.Line)
     }
     Add-Result $group "${label}: world time and weather match the authority" $ok $detail
@@ -723,6 +732,8 @@ function Test-Upgrades([string]$name, [string]$label, [string]$observer, [string
 function Test-BuildingWindows([string]$name, [string]$label, [string]$observer, [string]$observerLabel, [switch]$JoinedLater) {
     $u = Get-Line $name '^\[mp\] buildingwindows: '
     Add-Result 'buildingwindows' "$label sets a watchtower's crew limit and sees soldiers apart from workers" ([bool]("$u" -match 'ok=True')) "$u"
+    $sw = Get-Line $name '^\[mp\] towerswap: ' # 0.33: "Hinauswerfen" swaps the archer, the limit stays
+    Add-Result 'buildingwindows' "$label swaps a watchtower archer (another worker takes the place, the limit stays)" ([bool]("$sw" -match 'ok=True')) "$sw"
     if (-not $observer -or $JoinedLater) { return }
     if ("$u" -match 'tower #(\d+) ') {
         $tid = $Matches[1]
@@ -732,6 +743,13 @@ function Test-BuildingWindows([string]$name, [string]$label, [string]$observer, 
         $sold = Get-FirstLine $observer '^\[mp\] soldiers~ team=1 n=[2-9]'
         Add-Result 'buildingwindows' "$observerLabel counts ${label}'s soldiers apart from the workers" ([bool]$sold) "$sold"
     } else { Add-Result 'buildingwindows' "$observerLabel sees ${label}'s watchtower crew" $false "no tower: $u" }
+}
+
+# Soldiers' blows (0.33, Main.MpTroopStrike): a Krieger of the client fights a wolf; every blow starts with a UnitStrikeEvent
+# and its damage arrives one wind-up later, while the soldier's swing on the client is at its hit.
+function Test-TroopStrike([string]$name, [string]$label) {
+    $s = Get-Line $name '^\[mp\] troopstrike: '
+    Add-Result 'troopstrike' "$label's Krieger hits a wolf one wind-up after each blow starts, the swing is at its hit then (0.33)" ([bool]("$s" -match 'ok=True')) "$s"
 }
 
 # Stockpile (0.32, Main.MpStockTabs): the client takes apples out, puts one back with Ctrl+click and the rest with
@@ -927,9 +945,12 @@ function Test-Seasons([string]$name, [string]$label, [string]$observer, [string]
     $al = Get-Line $authority '^\[seasons\] lightning at \(\S+, \S+\) tree='
     Add-Result 'seasons' 'the authority lets lightning strike a tree' ([bool]$al) "$al"
     # 0.31: a storm comes gradually (debug "weather-ramp", like an event); a role that saw it live ($observer, $authority or
-    # $rampPeer: a dedicated server logs no ramp, a client joining later misses it) has the same mix after 5 s.
+    # $rampPeer: a client joining later misses it; 0.33: the dedicated server logs its own clock's ramp with --log-time,
+    # Main.ServerWatchWeatherRamp) has the same mix after 5 s.
     $sr = Get-Line $name '^\[mp\] seasons: storm ramp: '
     Add-Result 'seasons' "$label lets a storm come gradually: clouds first, hardly any storm after 6 s" ([bool]("$sr" -match 'ok=True')) "$sr"
+    $sh = Get-Line $name '^\[mp\] seasons: storm ramp hud: '
+    Add-Result 'seasons' "$label's clock shows the coming storm as it looks ('... - Gewitter zieht auf', not yet 'Gewitter')" ([bool]("$sh" -match 'ok=True')) "$sh"
     $mine = Get-Line $name '^\[mp\] weather-ramp@5 to=Storm '
     $other = @($observer, $authority, $rampPeer) | Where-Object { $_ } | ForEach-Object { Get-Line $_ '^\[mp\] weather-ramp@5 to=Storm ' } | Where-Object { $_ } | Select-Object -First 1
     $same = $false
@@ -938,6 +959,10 @@ function Test-Seasons([string]$name, [string]$label, [string]$observer, [string]
         if ("$other" -match 'clouds=(\S+) storm=(\S+)') {
             $c2 = [double]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture); $s2 = [double]::Parse($Matches[2], [Globalization.CultureInfo]::InvariantCulture)
             $same = ([Math]::Abs($c1 - $c2) -lt 0.06) -and ([Math]::Abs($s1 - $s2) -lt 0.06)
+            # 0.33: and the same seen weather (both still clouds, not yet the storm)
+            $sw1 = if ("$mine" -match 'shown=(\S+)') { $Matches[1] } else { '' }
+            $sw2 = if ("$other" -match 'shown=(\S+)') { $Matches[1] } else { $sw1 }
+            $same = $same -and ($sw1 -eq $sw2) -and ($sw1 -ne 'storm')
         }
     }
     if ($other) {
@@ -1090,7 +1115,7 @@ $join = "127.0.0.1:$port"
 $G = 'server'
 
 Start-Game 'server' @('--server', '--world=MpTest', '--seed=1', '--size=10000', "--port=$port", '--bind=127.0.0.1',
-    "--saves=$serverSaves", "--settings=$setS", "--stop-file=$stopFile", '--quit-after=900', '--log-time', '--debug-commands', '--village-sites-only') -Server | Out-Null
+    "--saves=$serverSaves", "--settings=$setS", "--stop-file=$stopFile", '--quit-after=1800', '--log-time', '--debug-commands', '--village-sites-only') -Server | Out-Null
 $ready = Wait-Line 'server' '^\[server\] ready' 60
 Add-Result $G 'dedicated server starts on 127.0.0.1' ([bool]$ready -and [bool](Get-Line 'server' "listening on 127\.0\.0\.1:$port")) "$ready"
 
@@ -1156,7 +1181,7 @@ if ($ready) {
         $againJoined = Get-Line 'ben_again' '^\[mp\] joined as'
         Add-Result $G 'rejoin after a crash replaces the stale connection' ([bool]$crashJoined -and [bool]$replaced -and [bool]$againJoined) "$replaced | $againJoined"
     }
-    if ($aJoined) { Wait-Exit 'anna' 1200 | Out-Null } # 0.32: more steps (generator, stock tabs, regrowth)
+    if ($aJoined) { Wait-Exit 'anna' 1700 | Out-Null } # 0.32: more steps (generator, stock tabs, regrowth); 0.33: more again (server --quit-after 1800)
     # Carl joins after Anna left: her chest and its content must come with the snapshot.
     if ($aJoined) {
         $setK = Write-Settings 'carl' 'Carl' 'c0000000000000000000000000000006'
@@ -1276,6 +1301,7 @@ if ($ready) {
     Test-TownCentre 'anna' 'Anna' $null $null
     Test-FoodStock 'anna' 'Anna' $null $null
     Test-StockTabs 'anna' 'Anna' $null $null # 0.32
+    Test-TroopStrike 'anna' 'Anna' # 0.33
     # Job board (0.12, Main.MpJobs): Anna raises "Bauen", idle workers build a storehouse site by themselves.
     $jA = Get-Line 'anna' '^\[mp\] jobs: '
     Add-Result 'jobs' 'Anna raises "Bauen": idle workers build a storehouse site by themselves, capacity +100' ([bool]("$jA" -match 'ok=True')) "$jA"
@@ -1650,6 +1676,56 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'military') {
     Test-Errors 'military' @('msrv', 'mila', 'milb')
 }
 
+# ---------------------------------------------------------------- 0.33 military: Reiter, warbands, Rammbock (groups cavalry, raids, siege)
+
+# A dedicated server with PvP on and two players of team 1. cavalry: Reni builds a Stall (debug, "Handwerk" age), training
+# a Reiter is refused until she researched "Reiterei" there; then two Reiter come out and Bodo sees them. raids: a
+# warband (2 bandit warriors, 1 bandit archer) comes; both see its kinds, Bodo sees the archer's arrows, the soldiers beat
+# it. siege: Bodo founds "Burgmark" and puts up a Kaserne; Reni's Rammbock order on it is refused while there is no war,
+# after Bodo's declaration of war the ram beats the Kaserne and Bodo sees its health drop.
+$sgKeys = @('cavalry', 'siege', 'raids')
+if ($script:OnlyKeys.Count -eq 0 -or ($sgKeys | Where-Object { $script:OnlyKeys -contains $_ })) {
+    $gport = Get-FreeUdpPort
+    $gjoin = "127.0.0.1:$gport"
+    $setGS = Write-Settings 'sgsrv' 'Server' 'f0000000000000000000000000000071'
+    $setGA = Write-Settings 'sga' 'Reni' 'a0000000000000000000000000000071'
+    $setGB = Write-Settings 'sgb' 'Bodo' 'b0000000000000000000000000000071'
+    $gStop = Join-Path $RunDir 'siege_stop.txt'
+    Start-Game 'sgsrv' @('--server', '--world=SiegeTest', '--seed=71', '--size=4000', "--port=$gport", '--bind=127.0.0.1', '--pvp=on',
+        "--saves=$RunDir\sgsrv_saves", "--settings=$setGS", "--stop-file=$gStop", '--quit-after=500', '--debug-commands', '--village-sites-only') -Server | Out-Null
+    $gReady = Wait-Line 'sgsrv' '^\[server\] ready' 90
+    foreach ($g in $sgKeys) { Add-Result $g "server for the $g test starts (PvP on)" ([bool]$gReady) "$gReady" }
+    if ($gReady) {
+        Start-Game 'sga' @("--join=$gjoin", '--name=Reni', '--mp-test=sga', '--mp-time=300', "--saves=$RunDir\sga_saves", "--settings=$setGA") | Out-Null
+        Start-Game 'sgb' @("--join=$gjoin", '--name=Bodo', '--mp-test=sgb', '--mp-time=300', "--saves=$RunDir\sgb_saves", "--settings=$setGB") | Out-Null
+        Wait-Exit 'sga' 400 | Out-Null
+        Wait-Exit 'sgb' 120 | Out-Null
+        $ca = Get-Line 'sga' '^\[mp\] cavalry: locked'
+        Add-Result 'cavalry' 'Reni: Reiter refused until "Reiterei" is researched at the Stall, then two are trained' ([bool]("$ca" -match 'ok=True')) "$ca"
+        $cb = Get-Line 'sgb' '^\[mp\] cavalry: other sees'
+        Add-Result 'cavalry' 'Bodo sees the two Reiter' ([bool]("$cb" -match 'ok=True')) "$cb"
+        $cs = Get-Line 'sgsrv' '^\[military\] #\d+ refused train troop\.cavalry'
+        $ct = @(Read-Log 'sgsrv' | Where-Object { $_ -match '^\[military\] team 1 trained troop\.cavalry' }).Count
+        Add-Result 'cavalry' 'the server refused the locked Reiter and trained two after the research' ([bool]$cs -and $ct -ge 2) "$cs | trained $ct"
+        $ra = Get-Line 'sga' '^\[mp\] raids: warband'
+        Add-Result 'raids' 'Reni sees the warband (bandit warriors and archer) and the soldiers beat it' ([bool]("$ra" -match 'ok=True')) "$ra"
+        $rb = Get-Line 'sgb' '^\[mp\] raids: other sees'
+        Add-Result 'raids' 'Bodo sees the warband and the archer''s arrows' ([bool]("$rb" -match 'ok=True')) "$rb"
+        $rs = Get-Line 'sgsrv' '^\[military\] warband \(debug\) against team 1: warriors=2 archers=1 rams=0 came=3'
+        Add-Result 'raids' 'the server sent the warband' ([bool]$rs) "$rs"
+        $sa = Get-Line 'sga' '^\[mp\] siege: refused'
+        Add-Result 'siege' 'Reni: the Rammbock order is refused without war and beats Bodo''s Kaserne after his declaration of war' ([bool]("$sa" -match 'ok=True')) "$sa"
+        $sb = Get-Line 'sgb' '^\[mp\] siege: other clan'
+        Add-Result 'siege' 'Bodo (own clan, war) sees his Kaserne lose health' ([bool]("$sb" -match 'ok=True')) "$sb"
+        $sr = Get-Line 'sgsrv' '^\[military\] #\d+ refused siege on #\d+'
+        $sh = Get-Line 'sgsrv' '^\[military\] ram #\d+ hit #\d+ building\.barracks for 50'
+        Add-Result 'siege' 'the server refused the siege without war and logged the ram''s blows' ([bool]$sr -and [bool]$sh) "$sr | $sh"
+    }
+    [IO.File]::WriteAllText($gStop, 'stop')
+    Wait-Exit 'sgsrv' 90 | Out-Null
+    foreach ($g in $sgKeys) { if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains $g) { Test-Errors $g @('sgsrv', 'sga', 'sgb'); break } }
+}
+
 # ---------------------------------------------------------------- 0.32 map waypoints (sharing decided by the server, not by distance)
 
 # A dedicated server: Wanda founds "Wegbund", builds a marker post and makes it "Lager Nord" (Alle), sets "Geheimversteck"
@@ -1703,6 +1779,102 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'waypoints') {
         Add-Result 'waypoints' 'server saves the waypoints (entities/waypoints.json)' ([bool]($wjson -match 'Lager Nord' -and $wjson -match 'Geheimversteck' -and $wjson -match '"share":\s*3')) "$wfile"
     }
     Test-Errors 'waypoints' @('wsrv', 'wpa', 'wpb')
+}
+
+# ---------------------------------------------------------------- 0.33 world events per clan
+
+# A dedicated server with two players: Frieda founds "Waldbund", Gustav "Seebund"; each fires the wolf chain for the own
+# clan. Each sees the own question on the card (and the other clan's only in the data), the answer to the other clan's
+# question is refused, the own answer counts and the own clan pays; the attack comes at the own village and the reward
+# goes to the own stockpile. The server logs every entry with its team and saves them (entities/worldevents.json).
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'events' -or $script:OnlyKeys -contains 'clanevents') {
+    $eport = Get-FreeUdpPort
+    $ejoin = "127.0.0.1:$eport"
+    $setES = Write-Settings 'esrv' 'Server' 'f0000000000000000000000000000033'
+    $setEA = Write-Settings 'eva' 'Frieda' 'a0000000000000000000000000000033'
+    $setEB = Write-Settings 'evb' 'Gustav' 'b0000000000000000000000000000033'
+    $eStop = Join-Path $RunDir 'clanevents_stop.txt'
+    Start-Game 'esrv' @('--server', '--world=ClanEvents', '--seed=33', '--size=4000', "--port=$eport", '--bind=127.0.0.1',
+        "--saves=$RunDir\esrv_saves", "--settings=$setES", "--stop-file=$eStop", '--quit-after=400', '--debug-commands', '--village-sites-only') -Server | Out-Null
+    $eReady = Wait-Line 'esrv' '^\[server\] ready' 90
+    Add-Result 'clanevents' 'server for the clan events test starts' ([bool]$eReady) "$eReady"
+    if ($eReady) {
+        Start-Game 'eva' @("--join=$ejoin", '--name=Frieda', '--mp-test=eva', '--mp-time=200', "--saves=$RunDir\eva_saves", "--settings=$setEA") | Out-Null
+        Start-Game 'evb' @("--join=$ejoin", '--name=Gustav', '--mp-test=evb', '--mp-time=200', "--saves=$RunDir\evb_saves", "--settings=$setEB") | Out-Null
+        Wait-Exit 'eva' 300 | Out-Null
+        Wait-Exit 'evb' 120 | Out-Null
+        foreach ($n in @(@('eva', 'Frieda'), @('evb', 'Gustav'))) {
+            $who = $n[1]
+            foreach ($c in @(
+                    @('^\[mp\] clanevents: team ', "$who's clan gets its own question on the card; the other clan's is not shown"),
+                    @('^\[mp\] clanevents: answer to the other clan', "$who's answer to the other clan's question is refused"),
+                    @('^\[mp\] clanevents: answered ', "$who answers the own question; the own clan pays"),
+                    @('^\[mp\] clanevents: follow-up ', "$who sees the attack at the own village"),
+                    @('^\[mp\] clanevents: reward ', "$who gets the reward in the own stockpile (3 steps)"))) {
+                $l = Get-Line $n[0] $c[0]
+                Add-Result 'clanevents' $c[1] ([bool]("$l" -match 'ok=True')) "$l"
+            }
+        }
+        $fired = @(Read-Log 'esrv' | Where-Object { $_ -match '^\[events\] fired #\d+ event\.wolf_tracks chain #\d+ .* team=([2-9]|\d\d+) ' })
+        $refusedE = Get-Line 'esrv' '^\[events\] answer of #\d+ to #\d+ event\.wolf_tracks of team \d+ refused: Dieses Ereignis betrifft einen anderen Clan'
+        $rewards = @(Read-Log 'esrv' | Where-Object { $_ -match '^\[events\] fired #\d+ event\.wolf_reward chain #\d+ .* team=([2-9]|\d\d+) ' })
+        Add-Result 'clanevents' 'the server runs a wolf chain per clan (2 questions, 2 rewards) and refuses the cross answers' ($fired.Count -ge 2 -and $rewards.Count -ge 2 -and [bool]$refusedE) "questions $($fired.Count), rewards $($rewards.Count) | $refusedE"
+    }
+    [IO.File]::WriteAllText($eStop, 'stop')
+    Wait-Exit 'esrv' 90 | Out-Null
+    if ($eReady) {
+        $eWorld = Get-ChildItem "$RunDir\esrv_saves" -Recurse -Directory -Filter 'World_*' -ErrorAction SilentlyContinue | Select-Object -First 1
+        $efile = if ($eWorld) { Join-Path $eWorld.FullName 'entities/worldevents.json' } else { '' }
+        $ejson = if ($efile -and (Test-Path $efile)) { [IO.File]::ReadAllText($efile) } else { '' }
+        Add-Result 'clanevents' 'server saves the events with their clan (entities/worldevents.json)' ([bool]($ejson -match '"team":\s*[2-9]' -and $ejson -match 'event\.wolf_reward')) "$efile"
+    }
+    Test-Errors 'clanevents' @('esrv', 'eva', 'evb')
+}
+
+# ---------------------------------------------------------------- 0.33 corner minimap and waypoint list (only what the client may know)
+
+# A dedicated server: Mira founds "Kartenbund", builds two posts - "Turm Offen" (Alle, Blau) and "Geheimposten" (Nur ich,
+# Rot) - and sets "Ferne Quelle" (Alle) and "Mein Versteck" (Nur ich). Bodo joins later and stands next to her posts:
+# the public pennant is blue, the private one neutral; his minimap shows Mira and only the shared waypoints; "/wegpunkt"
+# opens his list with exactly the shared ones (nearest first, nothing to change), "Ziel" works. Mira jumps 900 m away:
+# she is gone from his minimap. Nothing private ever reaches Bodo's game.
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'minimap') {
+    $mport = Get-FreeUdpPort
+    $mjoin = "127.0.0.1:$mport"
+    $setMS = Write-Settings 'mmsrv' 'Server' 'f0000000000000000000000000000062'
+    $setMA = Write-Settings 'mma' 'Mira' 'a0000000000000000000000000000062'
+    $setMB = Write-Settings 'mmb' 'Bodo' 'b0000000000000000000000000000062'
+    $mStop = Join-Path $RunDir 'minimap_stop.txt'
+    Start-Game 'mmsrv' @('--server', '--world=MmTest', '--seed=62', '--size=4000', "--port=$mport", '--bind=127.0.0.1',
+        "--saves=$RunDir\mmsrv_saves", "--settings=$setMS", "--stop-file=$mStop", '--quit-after=400', '--debug-commands', '--village-sites-only') -Server | Out-Null
+    $mReady = Wait-Line 'mmsrv' '^\[server\] ready' 90
+    Add-Result 'minimap' 'server for the minimap test starts' ([bool]$mReady) "$mReady"
+    if ($mReady) {
+        Start-Game 'mma' @("--join=$mjoin", '--name=Mira', '--mp-test=mma', '--mp-time=220', "--saves=$RunDir\mma_saves", "--settings=$setMA") | Out-Null
+        $mPlaced = Wait-Line 'mma' '^\[mp\] mm: placed ' 150
+        Start-Game 'mmb' @("--join=$mjoin", '--name=Bodo', '--mp-test=mmb', '--mp-time=200', "--saves=$RunDir\mmb_saves", "--settings=$setMB") | Out-Null
+        Wait-Exit 'mma' 320 | Out-Null
+        Wait-Exit 'mmb' 120 | Out-Null
+        $checks = @(
+            @('mma', '^\[mp\] mm: placed ', 'Mira builds a public and a private post; her own pennants show their colours'),
+            @('mmb', '^\[mp\] mm: pennants ', 'Bodo: the public pennant is blue, the private post neutral (its waypoint never reached him)'),
+            @('mmb', '^\[mp\] mm: minimap shows ', 'Bodo''s minimap shows Mira and only the waypoints shared with him'),
+            @('mmb', '^\[mp\] mm: foreign buildings ', 'Bodo''s minimap shows the buildings of Mira''s clan as foreign ones (0.33 N2)'),
+            @('mmb', '^\[mp\] mm: forest and rocks ', 'Bodo''s minimap bakes forest and rocks; a tree felled on the server leaves it and comes back on reset (0.33 N2)'),
+            @('mmb', '^\[mp\] mm: list ', '"/wegpunkt" opens the list: shared ones nearest first, nothing to change; "Ziel" sets the target line'),
+            @('mma', '^\[mp\] mm: Mira jumped ', 'Mira jumps 900 m away'),
+            @('mmb', '^\[mp\] mm: after Mira', 'Mira is gone from Bodo''s minimap')
+        )
+        foreach ($c in $checks) {
+            $l = Get-Line $c[0] $c[1]
+            Add-Result 'minimap' $c[2] ([bool]("$l" -match 'ok=True')) "$l"
+        }
+        $mLeak = @(Read-Log 'mmb' | Where-Object { $_ -match 'Geheimposten|Mein Versteck' }).Count
+        Add-Result 'minimap' 'nothing private reached Bodo''s game' ($mLeak -eq 0) "mentions in Bodo's log: $mLeak"
+    }
+    [IO.File]::WriteAllText($mStop, 'stop')
+    Wait-Exit 'mmsrv' 90 | Out-Null
+    Test-Errors 'minimap' @('mmsrv', 'mma', 'mmb')
 }
 
 # ---------------------------------------------------------------- scenario 2: host ("Fuer Mitspieler oeffnen")
@@ -1761,6 +1933,14 @@ if (-not $SkipHost) {
             $gOn = Get-Line 'hanna' "^\[mp\] seen-generator id=$gid off=False burn=item\.wood"
             Add-Result 'generator' "Hanna (host) sees Dora's generator burning, switched off (log kept) and on" ([bool]$gOff -and [bool]$gOn) "$gOff | $gOn"
         } else { Add-Result 'generator' "Hanna (host) sees Dora's generator burning, switched off (log kept) and on" $false 'no generator line' }
+        # Hochspannungsmast (0.33): Dora places two pylons 19 m apart, both mirrors link them in one network.
+        $pyD = Get-Line 'dora' '^\[mp\] pylon:'
+        Add-Result 'pylon' 'Dora places two Hochspannungsmasten 16-19 m apart and they link' ([bool]("$pyD" -match 'ok=True')) "$pyD"
+        if ("$pyD" -match 'pylon: #(\d+) #(\d+) ') {
+            $pa = $Matches[1]; $pb = $Matches[2]
+            $pSeen = Get-Line 'hanna' "^\[mp\] seen-pylon id=$pa linked=(.*,)?$pb(,|$)"
+            Add-Result 'pylon' "Hanna (host) sees Dora's pylons linked" ([bool]$pSeen) "$pSeen"
+        } else { Add-Result 'pylon' "Hanna (host) sees Dora's pylons linked" $false 'no pylon line' }
         # Worker units (0.11): Dora (client) commands workers, the host sees them walk and the tree fall.
         $wD = Get-Line 'dora' '^\[mp\] workers:'
         Add-Result 'workers' 'Dora (client of the host) spawns and commands workers to fell a tree' ([bool]("$wD" -match 'ok=True')) "$wD"

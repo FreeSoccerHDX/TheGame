@@ -92,6 +92,8 @@ public partial class PowerSection : PanelContainer, IBuildingWindowSection
     public static PowerSection Last { get; private set; }
     public string NetText => _net.Text;
     public string DetailText => _detail.Text;
+    /// <summary>0.33: the section's title ("Strom · Reichweite …"; tests).</summary>
+    public string TitleText => _title.Text;
     public long BuildingId => _buildingId;
 
     public void ShowFor(Building b, BuildingDef def, WorldSession session)
@@ -115,7 +117,8 @@ public partial class PowerSection : PanelContainer, IBuildingWindowSection
             ? def.PowerRange > 0 ? "Noch nichts in Reichweite" : "Nicht verbunden – kein Strommast in Reichweite"
             : "Netz: " + PowerInfo.NetworkLine(b, all);
         _detail.Text = Detail(b, def, links, alone, all);
-        _title.Text = def.PowerRange > 0 ? $"Strom · Reichweite {def.PowerRange:0} m" : "Strom";
+        _title.Text = def.PowerRange > 0 && PowerRules.LocalRange(def) < def.PowerRange ? $"Strom · Reichweite {def.PowerRange:0} m zu Masten, {PowerRules.LocalRange(def):0} m zu Gebäuden" // 0.33
+            : def.PowerRange > 0 ? $"Strom · Reichweite {def.PowerRange:0} m" : "Strom";
         ShowFuel(b, def, all);
     }
 
@@ -164,13 +167,15 @@ public partial class PowerSection : PanelContainer, IBuildingWindowSection
 
     static string Detail(Building b, BuildingDef def, int links, bool alone, System.Collections.Generic.IEnumerable<Building> all)
     {
+        if (def.PowerRange > 0 && PowerRules.LocalRange(def) < def.PowerRange) // 0.33: Hochspannungsmast
+            return $"Verbunden mit {links} {(links == 1 ? "Gebäude" : "Gebäuden")}. Andere Masten bis {def.PowerRange:0} m, Erzeuger und Verbraucher bis {PowerRules.LocalRange(def):0} m werden von selbst angeschlossen.";
         if (def.PowerRange > 0)
             return $"Verbunden mit {links} {(links == 1 ? "Gebäude" : "Gebäuden")}. Alles im Kreis wird von selbst angeschlossen – Leitungen verlegst du nicht.";
         if (def.Id == PowerRules.SteamEngine)
         {
             int logs = GameAuthority.StoredCount(b, PowerRules.SteamFuel);
             if (b.Off) return "Ausgeschaltet – der Heizer wartet";
-            if (b.Power > 0.5f) return $"Läuft · liefert {def.PowerOutput:0} kW · Holz: {logs} (1 je {PowerRules.SteamSecondsPerLog:0} s, nur bei Verbrauch)";
+            if (b.Power > 0.5f) return $"Läuft · liefert {GeneratorRules.Output(b, def):0} kW · Holz: {logs} (1 je {PowerRules.FuelSecondsOf(b, def, PowerRules.SteamFuel):0.#} s, nur bei Verbrauch)"; // 0.33: by level
             return logs <= 0 && b.BurnLeft <= 0 ? "Steht still – wartet auf Holz aus dem Dorflager" : "Steht still – wartet auf den Heizer";
         }
         if (def.PowerOutput > 0) return b.Power > 0.5f ? $"Läuft · liefert {GeneratorRules.Output(b, def):0} kW" : b.Off ? "Ausgeschaltet" : "Steht still";

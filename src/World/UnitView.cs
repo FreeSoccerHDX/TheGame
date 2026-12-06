@@ -65,9 +65,15 @@ public partial class UnitView : Node3D
     readonly Stack<Full> _pool = new();
     static StandardMaterial3D _ringMat;
     double _time;
-    MultiMeshInstance3D _bodyMm, _capMm;
-    float[] _bodyBuf = Array.Empty<float>(), _capBuf = Array.Empty<float>();
-    int _capacity;
+    /// <summary>0.33: one crowd (body + team-coloured parts, one draw call each) per look: workers and each soldier style.</summary>
+    sealed class Crowd
+    {
+        public MultiMeshInstance3D Body, Cap;
+        public float[] BodyBuf = Array.Empty<float>(), CapBuf = Array.Empty<float>();
+        public int Capacity, Count;
+    }
+
+    readonly Dictionary<SoldierLook.Style, Crowd> _crowds = new();
     int _full, _instanced;
 
     /// <summary>Team of the local player (co-op: everybody is team 1).</summary>
@@ -178,36 +184,48 @@ public partial class UnitView : Node3D
 
     // ---------------------------------------------------------------- crowd (instances)
 
-    void BuildCrowd()
+    void BuildCrowd() => CrowdFor(SoldierLook.Style.Worker, null);
+
+    /// <summary>The crowd of a look (built on first use: 0.33 soldiers look like soldiers far away too).</summary>
+    Crowd CrowdFor(SoldierLook.Style style, string tool)
     {
-        var (body, cap) = WorkerModel.BakeCrowd();
-        var mat = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.85f };
-        _bodyMm = new MultiMeshInstance3D
+        if (_crowds.TryGetValue(style, out var c)) return c;
+        var (body, cap) = SoldierLook.Crowd(style, tool);
+        var mat = WorkerModel.VertexColorMaterial();
+        string name = style == SoldierLook.Style.Worker ? "Crowd" : "Crowd" + style;
+        c = new Crowd
         {
-            Name = "Crowd",
-            Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = body },
-            MaterialOverride = mat,
+            Body = new MultiMeshInstance3D
+            {
+                Name = name,
+                Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = body },
+                MaterialOverride = mat,
+            },
+            Cap = new MultiMeshInstance3D
+            {
+                Name = style == SoldierLook.Style.Worker ? "CrowdCaps" : name + "Team",
+                Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = cap },
+                MaterialOverride = mat,
+            },
         };
-        _capMm = new MultiMeshInstance3D
-        {
-            Name = "CrowdCaps",
-            Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = cap },
-            MaterialOverride = mat,
-        };
-        AddChild(_bodyMm);
-        AddChild(_capMm);
+        AddChild(c.Body);
+        AddChild(c.Cap);
+        _crowds[style] = c;
+        return c;
     }
 
-    void EnsureCapacity(int n)
+    Crowd CrowdOf(Unit u) => MilitaryRules.IsSoldier(u) ? CrowdFor(SoldierLook.StyleOf(u.Kind), MilitaryRules.Get(u.Kind)?.Tool) : CrowdFor(SoldierLook.Style.Worker, null);
+
+    static void EnsureCapacity(Crowd c, int n)
     {
-        if (n <= _capacity) return;
-        int cap = Math.Max(256, _capacity);
+        if (n <= c.Capacity) return;
+        int cap = Math.Max(c.Body.Name == "Crowd" ? 256 : 32, c.Capacity);
         while (cap < n) cap *= 2;
-        _capacity = cap;
-        _bodyBuf = new float[cap * 12];
-        _capBuf = new float[cap * 16];
-        _bodyMm.Multimesh.InstanceCount = cap;
-        _capMm.Multimesh.InstanceCount = cap;
+        c.Capacity = cap;
+        Array.Resize(ref c.BodyBuf, cap * 12);
+        Array.Resize(ref c.CapBuf, cap * 16);
+        c.Body.Multimesh.InstanceCount = cap;
+        c.Cap.Multimesh.InstanceCount = cap;
     }
 
     static void PutTransform(float[] buf, int at, in Transform3D t)
@@ -256,7 +274,7 @@ public partial class UnitView : Node3D
             float ground = Surface(s);
             s.Pos = new Vector3((float)(s.X - _view.OriginX), Mathf.Max(ground, -0.5f), (float)(s.Z - _view.OriginZ));
             s.Visible = true;
-            if (CombatRules.IsHostile(u))
+            if (CombatRules.IsHostile(u) || TroopModels.OwnModel(u.Kind)) // 0.33: also the Reiter and the Rammbock (TroopModels.cs)
             {
                 DrawEnemy(s, dt); // 0.14: wolves and bandits have their own models (UnitViewCombat.cs)
                 continue;
@@ -268,7 +286,7 @@ public partial class UnitView : Node3D
         _order.Sort((a, b) => a.Dist2.CompareTo(b.Dist2));
         float full2 = FullRadius * FullRadius;
         int full = 0, inst = 0;
-        EnsureCapacity(_order.Count);
+        foreach (var c in _crowds.Values) c.Count = 0;
         foreach (var s in _order)
         {
             bool wantFull = full < MaxFullModels && s.Dist2 <= full2;
@@ -281,17 +299,21 @@ public partial class UnitView : Node3D
             else
             {
                 if (s.Full != null) Release(s);
-                DrawInstance(s, inst++, dt);
+                var crowd = CrowdOf(s.Unit);
+                EnsureCapacity(crowd, crowd.Count + 1);
+                DrawInstance(s, crowd, crowd.Count++, dt);
+                inst++;
             }
         }
         _full = full;
         _instanced = inst;
-        _bodyMm.Multimesh.VisibleInstanceCount = inst;
-        _capMm.Multimesh.VisibleInstanceCount = inst;
-        if (inst > 0)
+        foreach (var c in _crowds.Values)
         {
-            RenderingServer.MultimeshSetBuffer(_bodyMm.Multimesh.GetRid(), _bodyBuf);
-            RenderingServer.MultimeshSetBuffer(_capMm.Multimesh.GetRid(), _capBuf);
+            c.Body.Multimesh.VisibleInstanceCount = c.Count;
+            c.Cap.Multimesh.VisibleInstanceCount = c.Count;
+            if (c.Count == 0) continue;
+            RenderingServer.MultimeshSetBuffer(c.Body.Multimesh.GetRid(), c.BodyBuf);
+            RenderingServer.MultimeshSetBuffer(c.Cap.Multimesh.GetRid(), c.CapBuf);
         }
         ProcessControl(delta);
         ProcessCombat(delta); // 0.14: dying enemies, hover ring, health bars, hit feedback (UnitViewCombat.cs)
@@ -364,20 +386,22 @@ public partial class UnitView : Node3D
         f.Model.Rotation = new Vector3(0f, s.Facing, 0f);
         f.Model.SetTool(u.Tool);
         f.Model.SetLoad(u.CarryCount > 0 ? u.Carry : null);
+        SoldierLook.Apply(f.Model, u); // 0.33: helmet, armour, shield, rank marks (cached; workers: cap again)
         bool working = u.Activity == UnitActivity.Work;
-        f.Model.Animate(dt, working ? 0f : s.Speed, working, u.Order == UnitOrder.Work ? FieldCareRules.WorkCycle(u.Want) : 1f); // 0.13 field care
+        bool fighter = MilitaryRules.IsSoldier(u) || u.Order == UnitOrder.Attack; // 0.33: swings once per UnitStrikeEvent
+        f.Model.Animate(dt, working ? 0f : s.Speed, working, u.Order == UnitOrder.Work ? FieldCareRules.WorkCycle(u.Want) : 1f, strikeDriven: fighter); // 0.13 field care
         f.Model.ApplyRest(dt, u.Resting || u.Activity == UnitActivity.Rest); // 0.12: the store is full
         WorkSound(s.Pos, u, f.Model, working); // 0.13: hammer / chop / mine sounds (UnitViewSounds.cs)
 
         bool selected = _selected.Contains(u.Id);
         f.Ring.Visible = selected;
         if (selected) f.Ring.Rotation = new Vector3(0f, (float)_time * 0.8f, 0f);
-        f.Idle.Visible = UnitRules.CountsAsIdle(u) && u.Team == LocalTeam; // "Zz": idle or resting (0.12); 0.30: not soldiers on guard
+        f.Idle.Visible = UnitRules.CountsAsIdle(u) && u.Team == LocalTeam && !selected; // 0.33: selected ones have their activity label instead; "Zz": idle or resting (0.12); 0.30: not soldiers on guard
         if (f.Idle.Visible) f.Idle.Position = new Vector3(0.18f, WorkerModel.Height + 0.25f + 0.05f * Mathf.Sin((float)_time * 2.5f + u.Id), 0f);
     }
 
     /// <summary>One crowd instance: waddle while walking, a bob and lean while working.</summary>
-    void DrawInstance(Shown s, int i, float dt)
+    void DrawInstance(Shown s, Crowd c, int i, float dt)
     {
         var u = s.Unit;
         bool working = u.Activity == UnitActivity.Work;
@@ -391,13 +415,13 @@ public partial class UnitView : Node3D
         float pitch = -0.08f * s.Move - s.Work * (0.12f + 0.12f * sin);
         var basis = new Basis(Vector3.Up, s.Facing) * new Basis(Vector3.Back, roll) * new Basis(Vector3.Right, pitch);
         var t = new Transform3D(basis, s.Pos + new Vector3(0f, bob, 0f));
-        PutTransform(_bodyBuf, i * 12, t);
-        PutTransform(_capBuf, i * 16, t);
+        PutTransform(c.BodyBuf, i * 12, t);
+        PutTransform(c.CapBuf, i * 16, t);
         var (r, g, b) = PlayerPalette.Rgb(Math.Max(0, u.Team - 1));
-        _capBuf[i * 16 + 12] = r;
-        _capBuf[i * 16 + 13] = g;
-        _capBuf[i * 16 + 14] = b;
-        _capBuf[i * 16 + 15] = 1f;
+        c.CapBuf[i * 16 + 12] = r;
+        c.CapBuf[i * 16 + 13] = g;
+        c.CapBuf[i * 16 + 14] = b;
+        c.CapBuf[i * 16 + 15] = 1f;
     }
 
     /// <summary>Where unit <paramref name="id"/> is drawn (world coordinates), or null.</summary>

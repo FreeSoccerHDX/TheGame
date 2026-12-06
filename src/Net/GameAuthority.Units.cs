@@ -152,7 +152,7 @@ public sealed partial class GameAuthority
         if (c.Order is UnitOrder.Gather or UnitOrder.Build or UnitOrder.Haul) // 0.30: soldiers only walk there (GameAuthority.Military.cs)
         {
             int all = units.Count;
-            units = TroopsWalkInstead(units, c);
+            units = TroopsWalkInstead(units, c, netId); // 0.33: netId for the ram's refusal notice
             if (units.Count == 0)
             {
                 FlushUnits();

@@ -631,6 +631,7 @@ public partial class Main : Node
         AreaOverlay.Attach(_world, _session, _hud); // 0.13: work area circles (AreaOverlay.cs)
         BindChat(); // 0.19 chat and admin commands (MainAdmin.cs)
         BindWaypoints(); // 0.32 map waypoints: view, map layer, compass, labels, window (MainWaypoints.cs)
+        BindMinimap(); // 0.33 corner minimap, waypoint list, compass target, saved waypoint switch (MainMinimap.cs)
     }
 
     /// <summary>The player reached a clicked building: open its storage, its machine window or its own station window (centred, with the inventory).</summary>
@@ -1193,6 +1194,7 @@ public partial class Main : Node
         Console.CancelKeyPress -= OnCancelKey;
         GameData.ClearIconCache();
         ModAssets.Release(); // 0.18 asset packs: model templates, textures, sounds
+        Precipitation.Release(); // 0.33: the rain shader (leak warnings when quitting in the rain)
     }
 
     // ---------------------------------------------------------------- multiplayer test hooks (tools/mp_test.ps1)
@@ -1345,6 +1347,7 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("machines")) await MpMachines();
                 if ((role is "a" or "walk") && InGame && MpRuns("power")) await MpPower(); // stage 24
                 if ((role is "a" or "walk") && InGame && MpRuns("generator")) await MpGenerator(); // 0.32 generator: fuel lit at once, on/off (TourGenerator.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("pylon")) await MpPylon(); // 0.33 Hochspannungsmast (TourPylon.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("workers")) await MpWorkers(); // 0.11 (TourWorkers.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("village")) await MpVillage(); // 0.11 (TourVillage.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("controls")) await MpControls(); // 0.15 (TourControls.cs); before research: the next age (Dorf) can still be started
@@ -1383,14 +1386,18 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("factions")) await MpFactions(); // 0.17 NPC factions: visit and trade (TourFactions.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("scripts")) await MpScripts(); // 0.18 script mods: the server runs them (TourScripts.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("seasons")) await MpSeasons(); // 0.19 seasons, weather, forecast, lightning (TourSeasons.cs)
-                if (role == "a" && InGame && MpRuns("interest")) await MpInterest(); // 0.20 interest management (TourInterest.cs); last: the hero jumps far away and back
+                if (role == "a" && InGame && MpRuns("troopstrike")) await MpTroopStrike(); // 0.33 soldiers' blows land at the swing's hit (TourSoldiers.cs)
+        if (role == "a" && InGame && MpRuns("interest")) await MpInterest(); // 0.20 interest management (TourInterest.cs); last: the hero jumps far away and back
                 if (role == "a" && InGame && MpRuns("farsim")) await MpFarSim(); // 0.30 stage 28: far machines (TourFarSim.cs); the hero jumps far away and back
             }
             if (role is "admin" or "user" && InGame) await MpAdmin(role, dir, Left); // 0.19 admin commands (TourAdmin.cs)
             if (role is "dipa" or "dipb" && InGame) await MpDiplomacy(role, dir); // 0.19 player factions and diplomacy (TourDiplomacy.cs)
             if (role is "clana" or "clanb" && InGame) await MpClan(role, dir); // 0.30 clans: members control everything (TourClan.cs)
             if (role is "mila" or "milb" && InGame) await MpMilitary(role, dir); // 0.30 military (TourMilitary.cs)
+            if (role is "sga" or "sgb" && InGame) await MpSiege(role, dir); // 0.33 Reiter, raids, Rammbock (TourCavalry.cs)
             if (role is "wpa" or "wpb" && InGame) await MpWaypoints(role, dir); // 0.32 map waypoints (TourWaypoints.cs)
+            if (role is "eva" or "evb" && InGame) await MpClanEvents(role, dir); // 0.33 world events per clan (TourEvents33.cs)
+            if (role is "mma" or "mmb" && InGame) await MpMinimap(role, dir); // 0.33 minimap and waypoint list (TourMinimap.cs)
             // Leave once the steps are done (Anna stays long enough for Ben's rejoin checks, the host until
             // its guest has left); --mp-time is the upper limit. 0.13: also in the full run (the steps take long).
             bool otherSeen = false;
@@ -1404,7 +1411,10 @@ public partial class Main : Node
                 if (role is "dipa" or "dipb" && _dipDone) break; // 0.19
                 if (role is "clana" or "clanb" && _clanDone) break; // 0.30
                 if (role is "mila" or "milb" && _milDone) break; // 0.30 military
+                if (role is "sga" or "sgb" && _siegeDone) break; // 0.33 military
                 if (role is "wpa" or "wpb" && _wpDone) break; // 0.32 waypoints
+                if (role is "eva" or "evb" && _clanEventsDone) break; // 0.33 clan events
+                if (role is "mma" or "mmb" && _mmDone) break; // 0.33 minimap
                 if (role == "host" && otherSeen && dir.Players.Count < 2 && up > 30) break;
                 await Wait(0.25);
             }
@@ -1442,6 +1452,7 @@ public partial class Main : Node
                 GD.Print(Inv($"[mp] figure t={t} id={f.Info.NetId} x={f.X:0.00} z={f.Z:0.00} visible={f.Visible} name={f.Info.Name}"));
             LogSeenLamps(); // stage 24
             LogSeenGenerators(); // 0.32 (TourGenerator.cs)
+            LogSeenPylons(); // 0.33 (TourPylon.cs)
             await Wait(0.25);
         }
     }
@@ -1663,6 +1674,16 @@ public partial class Main : Node
         ("rainview", TourRainView), // 0.32 rain/snow in front of the camera, far trees follow the season, well plate (TourRainView.cs)
         ("stocktabs", TourStockTabs), // 0.32 caps per food item, Shift/Ctrl+click deposits, snapping amount steps, town centre tabs (TourStockTabs.cs)
         ("generator", TourGenerator), // 0.32 Holzgenerator: 10 kW, fuel lit at once, burn bar, on/off, upgrade (TourGenerator.cs)
+        ("pylon", TourPylon), // 0.33 Hochspannungsmast: 20 m between poles, 8 m to buildings (TourPylon.cs)
+        ("hudlists", TourHudLists), // 0.33 grouped "Mehr" list, profiler on screen below a tall event card, town centre tab saved (TourHudLists.cs)
+        ("clanevents", TourClanEvents), // 0.33 world events per clan (TourEvents33.cs)
+        ("foresterbags", TourForesterBags), // 0.33 worker levels 0-1: the forester fetches saplings from felling bags (TourEvents33.cs)
+        ("minimap", TourMinimap), // 0.33 corner minimap: terrain, hero, buildings, enemies, waypoints, turn, zoom, click, N, cave (TourMinimap.cs)
+        ("wplist", TourWaypointList), // 0.33 waypoint list (L, /wegpunkt, map), Ziel, saved switch, pennant colour (TourMinimap.cs)
+        ("soldiers", TourSoldiers), // 0.33 soldier looks per kind and rank, crowd labels, blows land at the swing's hit (TourSoldiers.cs)
+        ("cavalry", TourCavalry), // 0.33 Stall, locked Reiter, research unlock, charge (TourCavalry.cs)
+        ("siege", TourSiege), // 0.33 Rammbock against a clan at war, warband ram at the own palisade (TourCavalry.cs)
+        ("raids", TourRaids), // 0.33 a bandit camp's raid brings a Kriegstrupp (TourCavalry.cs)
     };
 
     HashSet<string> _tourOnly;
@@ -1679,6 +1700,7 @@ public partial class Main : Node
         {
             Directory.CreateDirectory(dir);
             GD.Print($"[auto] screenshots -> {dir}");
+            StartTourHealth(); // 0.33: "[auto] tour health" summary at the end (TourHealth.cs)
             ulong t0 = Time.GetTicksMsec();
             await WaitUntil(() => _world.Terrain.IsSettled, 40);
             GD.Print($"[auto] menu world settled after {(Time.GetTicksMsec() - t0) / 1000.0:0.00} s ({_world.Terrain.NodeCount} tiles)");
@@ -1704,7 +1726,9 @@ public partial class Main : Node
             {
                 // Focused run (--tour-only): only the steps a change touched; the full tour runs before a release.
                 foreach (var (key, step) in TourSteps())
-                    if (TourOnly().Contains(key)) { GD.Print($"[auto] step {key}"); await step(dir); }
+                    if (TourOnly().Contains(key)) { GD.Print($"[auto] step {key}"); TourHealthStep(key); await step(dir); }
+                TourHealthStep("end");
+                PrintTourHealth();
                 GD.Print("[auto] done");
                 GetTree().Quit();
                 return;
@@ -1787,7 +1811,8 @@ public partial class Main : Node
             await SwimTest(dir);
             var gathered = await GatherTest(dir);
             await DebugWindowTest(dir);
-            foreach (var (_, step) in TourSteps()) await step(dir); // all feature steps in order (TourSteps)
+            foreach (var (key, step) in TourSteps()) { TourHealthStep(key); await step(dir); } // all feature steps in order (TourSteps)
+            TourHealthStep("end");
 
             Pause();
             await Wait(0.3);
@@ -1843,6 +1868,7 @@ public partial class Main : Node
             foreach (var id in gathered)
                 GD.Print($"[auto] save/load {id}: depleted {_session.Changes.IsDepleted(id)}");
             await Shot(dir, "24_geladen");
+            PrintTourHealth();
             GD.Print("[auto] done");
             GetTree().Quit();
         }

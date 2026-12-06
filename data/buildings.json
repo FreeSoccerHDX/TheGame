@@ -213,6 +213,27 @@
       "icon": "power_pole.png",
       "powerRange": 8,
     },
+    // 0.33 (agent U): the long-distance pole. Links other poles (wooden or high-voltage) up to 20 m away, so long
+    // lines need fewer poles; generators and consumers only within the normal 8 m ("powerLocalRange").
+    {
+      "id": "building.power_pylon",
+      "name": "Hochspannungsmast",
+      "description": "Ein hoher Gittermast aus Metall auf einem Steinsockel. Verbindet andere Strommasten bis 20 m weit – lange Leitungen brauchen viel weniger Masten. Erzeuger und Verbraucher schließt er wie ein Holzmast nur im Umkreis von 8 m an.",
+      "category": "Energie",
+      "age": "age.industry",
+      "requires": [ "tech.high_voltage" ],
+      "sizeX": 1,
+      "sizeZ": 1,
+      "height": 5.4,
+      "cost": [
+        { "item": "item.stone_brick", "amount": 6 },
+        { "item": "item.stone", "amount": 10 },
+        { "item": "item.iron_ore", "amount": 4 },
+      ],
+      "icon": "power_pylon.png",
+      "powerRange": 20,
+      "powerLocalRange": 8,
+    },
     {
       "id": "building.lamp",
       "name": "Elektrische Lampe",
@@ -406,7 +427,7 @@
     {
       "id": "building.forester",
       "name": "Förster",
-      "description": "Das Haus des Försters. Träger bringen ihm Setzlinge aus dem Lager; er pflanzt sie im Umkreis von 16 m auf freien Boden, wo sie zu neuen Bäumen heranwachsen. Den Arbeitsbereich kannst du verschieben.",
+      "description": "Das Haus des Försters. Träger bringen ihm Setzlinge aus dem Lager (auf Arbeiter-Stufe 0–1 holt er sie selbst aus den Beuteln gefällter Bäume); er pflanzt sie im Umkreis von 16 m auf freien Boden, wo sie zu neuen Bäumen heranwachsen. Den Arbeitsbereich kannst du verschieben.",
       "category": "Dorf",
       "sizeX": 2,
       "sizeZ": 2,
@@ -666,7 +687,7 @@
     {
       "id": "building.barracks",
       "name": "Kaserne",
-      "description": "Bildet Krieger und Speerträger aus. Hier wird auch für Krieg und Verteidigung geforscht: Truppen, Wachtürme, Palisaden und die Waffen des Helden.",
+      "description": "Bildet Krieger, Speerträger und Rammböcke aus. Hier wird auch für Krieg und Verteidigung geforscht: Truppen, Wachtürme, Palisaden und die Waffen des Helden.",
       "category": "Dorf",
       "age": "age.village",
       "sizeX": 3,
@@ -697,6 +718,24 @@
       "icon": "archery_range.png",
       "buildSeconds": 25,
       "health": 400,
+    },
+    // 0.33 military (roadmap stage 54, src/Game/Military.cs): the Stall trains Reiter (after the research "Reiterei" there).
+    {
+      "id": "building.stable",
+      "name": "Stall",
+      "description": "Pferdestall mit Koppel: bildet Reiter aus – schnelle Kämpfer, deren erster Hieb nach einem Anritt doppelt trifft. Die Forschung „Reiterei“ läuft hier.",
+      "category": "Verteidigung",
+      "age": "age.craft",
+      "sizeX": 5,
+      "sizeZ": 4,
+      "height": 3.2,
+      "cost": [
+        { "item": "item.wood", "amount": 120 },
+        { "item": "item.stone", "amount": 40 },
+      ],
+      "icon": "stable.png",
+      "buildSeconds": 40,
+      "health": 600,
     },
     {
       "id": "building.laboratory",
@@ -764,7 +803,7 @@
     {
       "id": "building.steam_engine",
       "name": "Dampfmaschine",
-      "description": "Ein Kessel mit Schwungrad. Ein Heizer verfeuert Holz aus dem Dorflager (1 Holz je 30 s, nur solange Strom gebraucht wird) und liefert 50 kW an alle Strommasten in der Nähe.",
+      "description": "Ein Kessel mit Schwungrad. Ein Heizer verfeuert Holz aus dem Dorflager (1 Holz je 30 s, nur solange Strom gebraucht wird) und liefert 50 kW an alle Strommasten in der Nähe. Ausbau: 70 / 90 kW und längere Brenndauer je Holz.",
       "category": "Energie",
       "age": "age.industry",
       "requires": [ "tech.steam_power" ],

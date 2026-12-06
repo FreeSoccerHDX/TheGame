@@ -20,7 +20,7 @@ namespace ModularSandbox.Net;
 // on an enemy: chase it until it falls), Patrol (between two points, fighting what it meets). Enemies are hostile units
 // (wolves, bandits, raiders of NPC factions, cave monsters) and - only with PvP on and war between the factions - units
 // of other player factions. Enemies notice soldiers like workers (WorkersNear) and fight back. Archers shoot like a
-// watchtower (damage at once, TroopArrowEvent for the arrow to the players near). Far from every player (coarse
+// watchtower (TroopArrowEvent for the arrow to the players near; 0.33: arrow and damage when the bow is drawn, GameAuthority.Blows.cs). Far from every player (coarse
 // simulation) soldiers only walk, they do not fight (like workers and enemies there).
 //
 // Combat math (MilitaryRules): damage = kind × rank × research ("troop.damage") × beast bonus (spears vs wolves) × 0.75
@@ -53,6 +53,9 @@ public sealed partial class GameAuthority
         /// <summary>Patrol: where the soldier met its current enemy (the leash counts from there).</summary>
         public double PostX, PostZ;
         public bool HasPost;
+        /// <summary>0.33: where the Reiter dealt its last blow (a run of MilitaryRules.ChargeDistance from there charges).</summary>
+        public double BlowX, BlowZ;
+        public bool HasBlow;
     }
 
     readonly Dictionary<long, TroopState> _troops = new();
@@ -177,6 +180,12 @@ public sealed partial class GameAuthority
             MilitaryRefuse(netId, MilitaryRules.TextNotTroopBuilding, $"train {c.Kind} at #{b.Id}");
             return;
         }
+        EnsureTroopRules(); // 0.33: saves from before 0.33 keep what they could train (GameAuthority.Warbands.cs)
+        if (MilitaryRules.TroopLock(kind, Tech?.Of(team)) is { } locked) // 0.33: the kind needs its research
+        {
+            MilitaryRefuse(netId, locked, $"train {kind.Id} at #{b.Id} (locked)");
+            return;
+        }
         int added = 0;
         string problem = null;
         for (int i = 0; i < Math.Min(c.Count, MilitaryRules.MaxQueue); i++)
@@ -280,10 +289,11 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>Soldiers given a gather, build or haul order (mixed with workers) just walk to the spot.</summary>
-    List<Unit> TroopsWalkInstead(List<Unit> units, UnitOrderCommand c)
+    List<Unit> TroopsWalkInstead(List<Unit> units, UnitOrderCommand c, int netId = 0)
     {
         if (!units.Any(MilitaryRules.IsSoldier)) return units;
         var troops = units.Where(MilitaryRules.IsSoldier).ToList();
+        if (c.Order == UnitOrder.Build && OrderSiege(troops, c.Target, netId) is { Count: > 0 } sieging) troops = troops.Except(sieging).ToList(); // 0.33: rams attack the building (GameAuthority.Warbands.cs)
         if (double.IsFinite(c.X) && double.IsFinite(c.Z))
             for (int i = 0; i < troops.Count; i++)
             {
@@ -331,6 +341,9 @@ public sealed partial class GameAuthority
                 break;
             case "xp":
                 if (Units.Get(d.Building) is { } u && MilitaryRules.IsSoldier(u) && double.IsFinite(d.Value)) GainTroopXp(u, (int)d.Value);
+                break;
+            default:
+                DebugWarbands(netId, team, d); // 0.33: "research", "unlock", "warband", "camp-raid" (GameAuthority.Warbands.cs)
                 break;
         }
     }
@@ -557,6 +570,7 @@ public sealed partial class GameAuthority
             u.Activity = UnitActivity.Idle;
             return;
         }
+        if (def.Siege && RamStep(u, b, s, def, dt)) return; // 0.33: the Rammbock attacks only buildings (GameAuthority.Warbands.cs)
         if (_unitCoarseMode)
         {
             // Far from every player: walking only, no fights.
@@ -685,10 +699,10 @@ public sealed partial class GameAuthority
             if (u.Activity != UnitActivity.Work) _unitsDirty.Add(u.Id); // panel text "kämpft"
             u.Activity = UnitActivity.Work;
             Face(u, t.X - u.X, t.Z - u.Z);
-            if (s.Cooldown <= 0)
+            if (s.Cooldown <= 0 && !BlowPending(u.Id))
             {
                 s.Cooldown = def.AttackSeconds;
-                TroopStrike(u, def, t);
+                TroopStrike(u, def, t, reach);
             }
             return true;
         }
@@ -697,7 +711,7 @@ public sealed partial class GameAuthority
             s.Target = 0;
             return false;
         }
-        if (s.Cooldown < 0.3) s.Cooldown = 0.3; // a short wind-up after closing in
+        // 0.33: no extra pause after closing in any more - the blow's own wind-up (UnitStrikeRules) is the pause.
         var c = CombatOf(u);
         c.Returning = false;
         Chase(u, b, c, t.X, t.Z, reach, dt);
@@ -711,16 +725,20 @@ public sealed partial class GameAuthority
         return true;
     }
 
-    void TroopStrike(Unit u, TroopDef def, Unit t)
+    /// <summary>0.33: starts a soldier's blow (archers: draws the bow); damage, arrow and provocation follow at its hit (GameAuthority.Blows.cs).</summary>
+    void TroopStrike(Unit u, TroopDef def, Unit t, double reach)
     {
         float dmg = MilitaryRules.Blow(u, t, ModifierFactor(u.Team, MilitaryRules.KeyDamage), _troopHungry.GetValueOrDefault(u.Team));
-        if (def.Ranged)
+        if (def.ChargeBonus > 1f) // 0.33: the Reiter's charge (the first blow after a run)
         {
-            SendTroopArrow(u, t);
-            TroopShot?.Invoke(u, t);
+            var st = TroopOf(u);
+            double ran = st.HasBlow ? Dist(u.X, u.Z, st.BlowX, st.BlowZ) : double.MaxValue;
+            float charged = MilitaryRules.Charge(def, dmg, ran);
+            if (charged > dmg) TroopCharges++;
+            dmg = charged;
+            (st.BlowX, st.BlowZ, st.HasBlow) = (u.X, u.Z, true);
         }
-        if (CombatRules.IsHostile(t)) Provoke(t, u.Id, 0, u.X, u.Z);
-        HurtUnit(t, dmg, u.Id, 0);
+        StartBlow(u, t, dmg, reach, UnitStrikeRules.TroopWindup(def), soldier: true, ranged: def.Ranged); // arrow, provocation and damage at the hit (GameAuthority.Blows.cs)
     }
 
     /// <summary>The arrow to the players near the archer (within their interest area).</summary>

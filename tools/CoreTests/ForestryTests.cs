@@ -22,6 +22,7 @@ public static class ForestryTests
         add("forestry: carriers bring saplings from the stockpile to the forester (inputs), who plants them", SaplingsFromStore);
         add("forestry 0.32: carriers haul the saplings out of felling piles although the sticks are full (near and far)", SaplingsPastFullSticks);
         add("forestry 0.32: a cleared stump spot sprouts a wild sapling of its kind (chance, 4-10 min); foresters do not count it; saved", WildRegrowth);
+        add("forestry 0.33: on worker levels 0-1 the forester's worker fetches saplings from felling bags himself and plants them; level 2 leaves it to the carriers", ForesterFetchesAtLowLevels);
     }
 
     sealed class FakeNodes : INodeLookup
@@ -250,6 +251,41 @@ public static class ForestryTests
             var left = w.A.Piles.Get(pile.Id);
             Assert.True(left != null && left.Items.Count == 1 && left.Items[0].Item == "item.sticks" && left.Items[0].Count == 3, $"{where}: the sticks stay on the pile");
             Assert.True(w.A.Units.All.All(u => u.Carry == null || u.Carry != "item.sticks"), $"{where}: nobody carries sticks around that do not fit");
+        }
+    }
+
+    /// <summary>0.33: levels 0-1 have no job board, so nobody hauled the saplings of felled trees out of their bags.</summary>
+    static void ForesterFetchesAtLowLevels()
+    {
+        foreach (int level in new[] { 0, 1, 2 })
+        {
+            var w = Setup();
+            w.A.WorkerStart = level;
+            w.A.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = 0, ["stone"] = 0, ["food"] = JobRules.MaxPriority, ["build"] = 0, ["transport"] = 0 });
+            w.A.Buildings.Add(new Building { Def = VillageRules.TownCenter, X = -30, Z = 0, Team = Team });
+            var forester = w.A.Buildings.Add(new Building { Def = FoodRules.Forester, X = 0, Z = 0, Team = Team });
+            var bag = w.A.Piles.Drop(35, 10, new[] { new ItemStack("item.sticks", 3), new ItemStack(ForestryRules.SaplingConifer, 2) });
+            var far = w.A.Piles.Drop(400, 10, new[] { new ItemStack(ForestryRules.SaplingBroadleaf, 1) }); // out of range
+            long worker = w.A.SpawnWorker(Team, -3, 6);
+            w.A.Handle(Host, new UnitOrderCommand(new List<long> { worker }, UnitOrder.Build, 0, 0, null, forester.Id));
+            int fetched = 0;
+            w.A.SaplingsFetched += (b, p, n) => fetched += n;
+            Run(w, 150, () => Saplings(w).Count >= 2);
+            var u = w.A.Units.Get(worker);
+            if (level < 2)
+            {
+                Assert.True(u.Order == UnitOrder.Work && u.Target == forester.Id, $"level {level}: works at the forester");
+                Assert.Equal(2, fetched, $"level {level}: fetched both saplings from the bag");
+                Assert.True(Saplings(w).Count >= 2 && Saplings(w).All(p => p.P.Conifer), $"level {level}: planted them ({Saplings(w).Count})");
+                var left = w.A.Piles.Get(bag.Id);
+                Assert.True(left != null && left.Items.Count == 1 && left.Items[0].Item == "item.sticks", $"level {level}: the sticks stay in the bag");
+                Assert.True(w.A.Piles.Get(far.Id) != null, $"level {level}: a bag far away is left alone");
+            }
+            else
+            {
+                Assert.Equal(0, fetched, "level 2: the forester does not fetch (carriers haul the bags)");
+                Assert.Equal(0, Saplings(w).Count, "level 2 with transport off: nothing to plant");
+            }
         }
     }
 

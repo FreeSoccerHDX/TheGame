@@ -77,7 +77,22 @@ public static class GeneratorTests
         var def = BuildingDatabase.Get(Gen);
         Assert.Equal(10f, def.PowerOutput, "plain Holzgenerator gives 10 kW (was 30)");
         Assert.True(UpgradeRules.CanUpgrade(def) && GeneratorRules.UpgradesEfficiency(def), "the Holzgenerator can be upgraded");
-        Assert.False(GeneratorRules.UpgradesEfficiency(BuildingDatabase.Get(PowerRules.SteamEngine)), "the steam engine keeps its 50 kW");
+        // 0.33: the steam engine's upgrades raise output and burn time too (one stoker at every level).
+        var steam = BuildingDatabase.Get(PowerRules.SteamEngine);
+        Assert.True(GeneratorRules.UpgradesEfficiency(steam) && UpgradeRules.CanUpgrade(steam), "0.33: steam engine upgrades its output");
+        float[] steamKw = { 50, 70, 90 };
+        double[] steamLog = { 30, 37.5, 45 };
+        var se = new Building { Def = steam.Id };
+        for (int tier = 0; tier < 3; tier++)
+        {
+            se.Tier = tier;
+            Assert.Near(steamKw[tier], GeneratorRules.Output(se, steam), 1e-4, $"steam level {tier + 1} kW");
+            Assert.Near(steamLog[tier], PowerRules.FuelSecondsOf(se, steam, "item.wood"), 1e-6, $"steam level {tier + 1} seconds per log");
+            Assert.Equal(1, UpgradeRules.WorkerSlots(se, steam), $"steam level {tier + 1}: one stoker");
+        }
+        se.Tier = 0;
+        string steamText = UpgradeRules.EffectText(se, steam);
+        Assert.True(steamText.Contains("Leistung 50 → 70 kW") && !steamText.Contains("Arbeiter"), "steam upgrade text: " + steamText);
         Assert.True(GeneratorRules.IsFuelGenerator(BuildingDatabase.Get(PowerRules.SteamEngine)), "but it is a fuel generator (switch, bar)");
         var b = new Building { Def = Gen };
         float[] kw = { 10, 15, 20 };

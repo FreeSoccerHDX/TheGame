@@ -82,6 +82,7 @@ public static class MilitaryTests
         w.Barracks = w.A.Buildings.Add(new Building { Def = MilitaryRules.Barracks, X = 8, Z = 0, Team = Team });
         w.Range = w.A.Buildings.Add(new Building { Def = MilitaryRules.ArcheryRange, X = 0, Z = 8, Team = Team });
         w.A.AllowDebugCommands = true;
+        w.A.Tech.OldTroopRules = true; // 0.33: like a world from 0.30 – the Kaserne and the Schießstand keep Speerträger and Bogenschützen
         w.A.Village.Add(Team, Food, 400); // below the storage capacity (refunds are clamped to it)
         w.A.Village.Add(Team, Wood, 200);
         w.A.Village.Add(Team, Stone, 150);
@@ -106,18 +107,18 @@ public static class MilitaryTests
     static void Data()
     {
         LoadData();
-        Assert.Equal(3, MilitaryRules.Kinds.Count, "three troop kinds");
+        Assert.Equal(5, MilitaryRules.Kinds.Count, "five troop kinds (0.33: Reiter, Rammbock)");
         var barracks = BuildingDatabase.Get(MilitaryRules.Barracks);
         var range = BuildingDatabase.Get(MilitaryRules.ArcheryRange);
         Assert.True(barracks != null && range != null, "Kaserne and Schießstand exist");
         Assert.True(range.Name == "Schießstand" && range.Cost.Count > 0 && range.Health > 0, "Schießstand data");
         Assert.True(MilitaryRules.TrainsTroops(barracks) && MilitaryRules.TrainsTroops(range), "both train troops");
         Assert.False(MilitaryRules.TrainsTroops(BuildingDatabase.Get(VillageRules.TownCenter)), "town centre trains workers, not troops");
-        Assert.Equal("troop.warrior,troop.spearman", string.Join(",", MilitaryRules.TrainedAt(MilitaryRules.Barracks).Select(k => k.Id)), "Kaserne: Krieger, Speerträger");
+        Assert.Equal("troop.warrior,troop.spearman,troop.ram", string.Join(",", MilitaryRules.TrainedAt(MilitaryRules.Barracks).Select(k => k.Id)), "Kaserne: Krieger, Speerträger, Rammbock");
         Assert.Equal("troop.archer", string.Join(",", MilitaryRules.TrainedAt(MilitaryRules.ArcheryRange).Select(k => k.Id)), "Schießstand: Bogenschützen");
         foreach (var k in MilitaryRules.Kinds)
         {
-            Assert.True(k.Health > 0 && k.Damage > 0 && k.AttackSeconds > 0 && k.TrainSeconds > 0 && k.Upkeep > 0, $"{k.Id}: stats");
+            Assert.True(k.Health > 0 && (k.Damage > 0 || k.BuildingDamage > 0) && k.AttackSeconds > 0 && k.TrainSeconds > 0 && k.Upkeep > 0, $"{k.Id}: stats");
             Assert.True(k.Cost.Any(c => c.Item == Food) && k.Cost.All(c => c.Amount > 0), $"{k.Id}: costs Nahrung");
             Assert.True(!string.IsNullOrEmpty(k.Name) && !string.IsNullOrEmpty(k.Description) && MilitaryRules.StatsText(k).Length > 0, $"{k.Id}: texts");
             Assert.True(MilitaryRules.IsTroopKind(k.Id) && !CombatRules.IsHostile(new Unit { Kind = k.Id, Team = Team }), $"{k.Id}: not hostile");
@@ -132,7 +133,7 @@ public static class MilitaryTests
             Assert.True(troopTechs.Any(t => t.Effects.Any(e => e.Modifier == k)), $"a tech for {k}");
             Assert.False(TechRules.EffectText(new TechEffect { Modifier = k, Value = 10 }).Contains(k), $"{k}: German effect text");
         }
-        Assert.False(TechRules.IsResearchBuilding(MilitaryRules.ArcheryRange), "the Schießstand does not research");
+        Assert.True(TechRules.IsResearchBuilding(MilitaryRules.ArcheryRange), "0.33: the Schießstand researches its Bogenschützen");
     }
 
     static void Training()

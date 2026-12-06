@@ -14,6 +14,9 @@
 //   leash         gives up a chase this far from its home (raids: + 30 m around the town centre) and walks home to heal
 //   wanderRadius  wanders this far around its home; fleeDistance: "Friedlich" wolves run from anybody this close
 //   loot          dropped on a pile when it dies: item, min..max, chance
+//   range         0.33: shooting range in metres (0 = melee; bandit archers)
+//   siege         0.33: a siege engine (the bandits' ram): attacks only buildings, never heroes or units
+//   buildingDamage  0.33: damage of one blow on a building (0 = damage)
 // spawn: when and where enemies appear (rounds every intervalSeconds of play)
 // modes: the world option "Gegner" (peaceful = Friedlich, normal, strong = Stark; "Aus" spawns nothing)
 {
@@ -63,6 +66,66 @@
         { "item": "item.hide_cap", "min": 1, "max": 1, "chance": 0.08 }, // 0.16 equipment
         { "item": "item.wolf_tooth_amulet", "min": 1, "max": 1, "chance": 0.04 },
       ],
+    },
+    // 0.33 (roadmap stage 54): organised troops of bandit camps and hostile factions (WarbandRules in src/Game/Warbands.cs).
+    // Their ids start with "bandit_": they raid like bandits (walls, gates, towers).
+    {
+      "id": "bandit_warrior",
+      "name": "Banditenkrieger",
+      "plural": "Banditenkrieger",
+      "health": 75,
+      "damage": 8,
+      "attackSeconds": 1.5,
+      "reach": 0.9,
+      "radius": 0.32,
+      "speed": 1.0,
+      "aggroDay": 14,
+      "aggroNight": 14,
+      "leash": 45,
+      "wanderRadius": 6,
+      "loot": [
+        { "item": "item.flint", "min": 1, "max": 3 },
+        { "item": "item.dried_meat", "min": 1, "max": 2, "chance": 0.6 },
+        { "item": "item.stone_spear", "min": 1, "max": 1, "chance": 0.1 },
+      ],
+    },
+    {
+      "id": "bandit_archer",
+      "name": "Banditenschütze",
+      "plural": "Banditenschützen",
+      "health": 40,
+      "damage": 6,
+      "attackSeconds": 2.2,
+      "range": 14,
+      "reach": 0.8,
+      "radius": 0.3,
+      "speed": 1.0,
+      "aggroDay": 16,
+      "aggroNight": 16,
+      "leash": 45,
+      "wanderRadius": 6,
+      "loot": [
+        { "item": "item.sticks", "min": 2, "max": 4 },
+        { "item": "item.flint", "min": 1, "max": 2, "chance": 0.5 },
+      ],
+    },
+    {
+      "id": "bandit_ram",
+      "name": "Rammbock",
+      "plural": "Rammböcke",
+      "health": 260,
+      "damage": 0,
+      "buildingDamage": 50,
+      "attackSeconds": 3.0,
+      "reach": 0.4,
+      "radius": 0.8,
+      "speed": 0.55,
+      "aggroDay": 0,
+      "aggroNight": 0,
+      "leash": 60,
+      "wanderRadius": 4,
+      "siege": true,
+      "loot": [ { "item": "item.wood", "min": 6, "max": 12 } ],
     },
     // 0.16 cave creatures (data/caves.json places them; the boss is "cave_troll"). Caves are dangerous in every
     // world option except "Aus": these attack even in "Friedlich" (GameAuthority.Caves.cs).

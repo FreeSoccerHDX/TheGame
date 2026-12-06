@@ -21,6 +21,9 @@ public static class WaypointModels
     static StandardMaterial3D ClothEdge => Mat(ref _clothEdge, new Color(0.95f, 0.76f, 0.26f), 0.95f, true);
     static StandardMaterial3D Board => Mat(ref _board, new Color(0.72f, 0.56f, 0.36f));
 
+    /// <summary>0.33: name of the pennant mesh (its material shows the waypoint colour, or neutral cloth).</summary>
+    public const string PennantName = "Pennant";
+
     /// <summary>Model of the marker, or null for other ids.</summary>
     public static Node3D Create(string id, BuildingDef def) => id is WaypointRules.Marker or "waypoint" ? Marker() : null;
 
@@ -55,8 +58,8 @@ public static class WaypointModels
         arrays[(int)Mesh.ArrayType.Vertex] = verts;
         arrays[(int)Mesh.ArrayType.Normal] = new[] { Vector3.Back, Vector3.Back, Vector3.Back };
         flag.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        Add(root, flag, Cloth, Vector3.Zero);
-        Add(root, new BoxMesh { Size = new Vector3(0.03f, 0.52f, 0.025f) }, ClothEdge, new Vector3(0.065f, 1.87f, 0));
+        Add(root, flag, Cloth, Vector3.Zero).Name = PennantName; // 0.33: tinted in the waypoint colour (WaypointLabels)
+        Add(root, new BoxMesh { Size = new Vector3(0.03f, 0.52f, 0.025f) }, ClothEdge, new Vector3(0.065f, 1.87f, 0)).Name = "PennantEdge";
         // Sign board on the front (−Z) at eye height.
         Add(root, new BoxMesh { Size = new Vector3(0.5f, 0.26f, 0.04f) }, Board, new Vector3(0, 1.25f, -0.09f));
         Add(root, new BoxMesh { Size = new Vector3(0.54f, 0.04f, 0.05f) }, WoodDark, new Vector3(0, 1.39f, -0.09f));

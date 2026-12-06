@@ -100,6 +100,8 @@ public partial class Main
             menu.PointerOverride = ScreenAt(px + 0.5, pz + 0.5);
             await Frames(5);
             var power = GetTree().Root.FindChild("Power", true, false) as PowerView;
+            // 0.33: under load (full tour) the preview may need a few more frames for its lines.
+            await WaitFor(() => AreaOverlay.Current?.PreviewShown == true && (power?.HighlightCount ?? 0) >= 2, 3);
             bool circle = AreaOverlay.Current?.PreviewShown == true;
             int previewLines = power?.HighlightCount ?? -1;
             await Shot(dir, "industry_preview");
@@ -173,6 +175,30 @@ public partial class Main
             GD.Print($"[auto] industry: sawmill window '{(section?.BuildingId == saw.Id ? section.NetText : "")}' '{sawText}' ok={ok5}");
             _hud.Storage.Close();
             if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+
+            // 5b) 0.33: the steam engine's upgrade raises its output (50 → 70 → 90 kW), not the stokers.
+            {
+                _world.TeleportPlayer(ef.CenterX, ef.Z0 - 1.5);
+                await Frames(2);
+                OnBuildingUsed(engine);
+                await Wait(0.6);
+                string offer = _hud.Storage.Upgrade.DetailText;
+                await Shot(dir, "industry_engine_upgrade");
+                _hud.Storage.Close();
+                if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+                for (int level = 2; level <= 3; level++)
+                {
+                    foreach (var c in UpgradeRules.Cost(steamDef, level)) _authority.VillageDeposit(team, c.Item, c.Amount);
+                    _authority.StartUpgrade(0, engine.Id);
+                    _authority.AddUpgradeWork(engine, 1000);
+                    await Frames(3);
+                }
+                await WaitUntil(() => engine.Power > 0.5f && _authority.PowerNetwork(saw).Supply > 89, 20);
+                double up = _authority.PowerNetwork(saw).Supply;
+                int slots = UpgradeRules.WorkerSlots(engine, steamDef);
+                bool ok5b = offer.Contains("Leistung 50 → 70 kW") && UpgradeRules.Level(engine) == 3 && Math.Abs(up - 90) < 0.01 && slots == 1;
+                GD.Print(Inv($"[auto] industry: steam engine upgrade offer '{offer.Split('\n')[0]}', level {UpgradeRules.Level(engine)}, net supply {up:0} kW, stokers {slots} ok={ok5b}"));
+            }
 
             // 6) Without the pole the sawmill keeps working at base speed.
             _world.TeleportPlayer(pf.CenterX, pf.Z0 - 1.5);
@@ -321,6 +347,22 @@ public partial class Main
             string net = PowerInfo.NetworkLine(M(saw.Id), _session.Buildings.All);
             ok = running && M(engine.Id)?.Power > 0.5f && M(saw.Id)?.Power > 0.99f && net.Contains($"Erzeugung {steamDef.PowerOutput:0} kW");
             result = Inv($"engine #{engine.Id} power={M(engine.Id)?.Power ?? -1:0.00} sawmill #{saw.Id} power={M(saw.Id)?.Power ?? -1:0.00} working={M(saw.Id)?.Food?.Working == true} pole #{pole.Id} net='{net}'");
+            // 0.33: the upgraded engine (level 2) delivers 70 kW on the mirror too (UpgradeBuildingCommand + debug work).
+            foreach (var c in UpgradeRules.Cost(steamDef, 2)) _session.Actions.Send(new DebugGrantCommand(c.Item, c.Amount));
+            await Wait(0.5);
+            _session.Actions.Send(new UpgradeBuildingCommand(engine.Id));
+            await WaitFor(() => !InGame || M(engine.Id)?.Upgrade != null || UpgradeRules.Level(M(engine.Id)) >= 2, 5);
+            _session.Actions.Send(new DebugUpgradeCommand(engine.Id, 1000));
+            string upNet = "";
+            bool upgraded = await WaitFor(() =>
+            {
+                if (!InGame) return true;
+                upNet = PowerInfo.NetworkLine(M(saw.Id), _session.Buildings.All);
+                return UpgradeRules.Level(M(engine.Id)) == 2 && upNet.Contains($"Erzeugung {GeneratorRules.Output(M(engine.Id), steamDef):0} kW") && GeneratorRules.Output(M(engine.Id), steamDef) > 69;
+            }, 15);
+            if (!InGame) return;
+            ok &= upgraded;
+            result += $" | upgraded level {UpgradeRules.Level(M(engine.Id))} net='{upNet}' steamup {upgraded}";
         }
         finally
         {

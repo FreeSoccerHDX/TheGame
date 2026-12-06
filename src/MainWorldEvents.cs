@@ -29,18 +29,23 @@ public partial class Main
         authority.WorldEventFired += OnWorldEventFired;
         authority.WorldEventDecided -= OnWorldEventDecided;
         authority.WorldEventDecided += OnWorldEventDecided;
+        authority.WorldEventRefused -= OnWorldEventRefused;
+        authority.WorldEventRefused += OnWorldEventRefused;
         var s = session.WorldEvents.Data;
         GD.Print($"[events] {EventDatabase.All.Count} events ({EventDatabase.All.Count(e => e.Random)} random), state {(session.WorldEvents.FromFile ? "from save" : "new")}: "
             + $"log {s.Log.Count}, pending {s.Pending.Count}, cooldowns {s.Cooldowns.Count}, buffs {s.Buffs.Count}; random events {(authority.RandomEvents ? "on" : "off (test)")}");
     }
 
     static void OnWorldEventFired(EventEntry e) =>
-        GD.Print(FormattableString.Invariant($"[events] fired #{e.Id} {e.Event} chain #{e.Chain} '{e.Title}' choices={e.Choices?.Count ?? 0} effects: {string.Join(" | ", e.Effects)}"));
+        GD.Print(FormattableString.Invariant($"[events] fired #{e.Id} {e.Event} chain #{e.Chain} '{e.Title}' choices={e.Choices?.Count ?? 0} team={EventRules.TeamOf(e.Team)} effects: {string.Join(" | ", e.Effects)}"));
 
     static void OnWorldEventDecided(EventEntry e, int netId) =>
         GD.Print(netId < 0
             ? $"[events] answer of #{-netId} to #{e.Id} {e.Event} ignored (already decided by #{e.ChosenBy})"
-            : $"[events] decided #{e.Id} {e.Event} option {e.Chosen} by #{netId}: {e.Result}");
+            : $"[events] decided #{e.Id} {e.Event} option {e.Chosen} by #{netId} team={EventRules.TeamOf(e.Team)}: {e.Result}");
+
+    static void OnWorldEventRefused(EventEntry e, int netId, string why) => // 0.33
+        GD.Print($"[events] answer of #{netId} to #{e.Id} {e.Event} of team {EventRules.TeamOf(e.Team)} refused: {why}");
 
     /// <summary>A game started (BindVillage): event card, map layer, feed messages.</summary>
     void BindWorldEvents()
@@ -56,7 +61,7 @@ public partial class Main
 
     void OnWorldEventMessage(GameEvent e)
     {
-        if (e is not WorldEventEvent { Entry: { } entry } || _hud == null) return;
+        if (e is not WorldEventEvent { Entry: { } entry } || _hud == null || !EventRules.Of(entry, VillageRules.LocalTeam)) return; // 0.33: own team's
         if (entry.Chosen < 0) _hud.Feed.Message($"Ereignis: {entry.Title}", entry.Open);
     }
 
@@ -66,7 +71,7 @@ public partial class Main
         if (store == null) return;
         var font = ThemeDB.FallbackFont;
         double now = store.Data.Clock;
-        foreach (var e in store.Log.Where(e => e.HasPos).Reverse().Take(6))
+        foreach (var e in store.LogOf(VillageRules.LocalTeam).Where(e => e.HasPos).Reverse().Take(6)) // 0.33: own team's
         {
             var p = c.ToScreen(e.X, e.Z);
             if (!c.OnCanvas(p, 30f)) continue;

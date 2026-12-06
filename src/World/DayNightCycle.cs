@@ -132,6 +132,15 @@ public partial class DayNightCycle : Node
         AddChild(_rainSound);
     }
 
+    /// <summary>0.33: a rain loop still playing at quit kept its stream and playback alive past engine shutdown
+    /// ("ObjectDB instances leaked", "rain_loop.wav still in use").</summary>
+    public override void _ExitTree()
+    {
+        if (_rainSound == null) return;
+        _rainSound.Stop();
+        _rainSound.Stream = null;
+    }
+
     /// <summary>Applies the current time and weather right now (after a jump in time; tests).</summary>
     public void Refresh()
     {

@@ -16,7 +16,14 @@ namespace ModularSandbox.Net;
 // Firing an event applies its effects through the existing systems, writes a log entry and broadcasts it
 // (WorldEventEvent). A question is answered with EventChoiceCommand: the first answer counts, later ones get
 // "Darüber wurde bereits entschieden". Everything is saved (entities/worldevents.json) and the log and buffs go
-// out with the snapshot. Every effect works on the team VillageRules.DefaultTeam (co-op: everybody is team 1).
+// out with the snapshot.
+// 0.33: events per team (clan). Every entry, follow-up, cooldown and random roll belongs to a team (EventEntry.Team,
+// EventPending.Team, cooldown key "id@team", WorldEventsData.TeamRolls; 0 / the plain keys = team 1, so saves before
+// 0.33 and single player run exactly as before). Effects (enemies, stock, workers, buffs, the cave on the map) act on
+// that team's village; only its members may answer (TeamRules.CanControl: a free answer is "Benutzen", one with a
+// cost takes from the stockpile and needs "Verwalten"); random events are rolled for each team that has a player
+// online, one open question per team. Everybody gets every entry (WorldEventEvent; the UI shows the own team's only),
+// so a player who changes the clan sees the new clan's events at once. The event weather stays world-wide.
 public sealed partial class GameAuthority
 {
     /// <summary>The world's event state (the session's store; saved).</summary>
@@ -29,6 +36,8 @@ public sealed partial class GameAuthority
     public event Action<EventEntry> WorldEventFired;
     /// <summary>A question was answered (entry, net id; 0 = default after the deadline) or an answer refused (entry, -net id) (logs, tests).</summary>
     public event Action<EventEntry, int> WorldEventDecided;
+    /// <summary>0.33: an answer was refused because the player may not answer for that team (entry, net id, reason) (logs, tests).</summary>
+    public event Action<EventEntry, int, string> WorldEventRefused;
 
     double _eventTimer;
     bool _eventWeatherRestored;
@@ -51,14 +60,14 @@ public sealed partial class GameAuthority
                 DecideEvent(netId, c.Entry, c.Option);
                 return true;
             case DebugEventCommand d:
-                if (AllowDebugCommands) DebugEvent(d);
+                if (AllowDebugCommands) DebugEvent(d, TeamOf(netId)); // 0.33: fires for the sender's team
                 return true;
             default:
                 return false;
         }
     }
 
-    void DebugEvent(DebugEventCommand d)
+    void DebugEvent(DebugEventCommand d, int team)
     {
         switch (d.Op)
         {
@@ -75,7 +84,7 @@ public sealed partial class GameAuthority
                 RandomEvents = false;
                 break;
             case "due": // the scheduled follow-ups are due now (they still wait for their conditions)
-                foreach (var pe in EventState.Pending)
+                foreach (var pe in EventState.Pending) // every team's
                 {
                     pe.Expires = Math.Max(pe.Expires, EventNow + (pe.Expires - pe.Due));
                     pe.Due = Math.Min(pe.Due, EventNow);
@@ -83,7 +92,7 @@ public sealed partial class GameAuthority
                 _eventTimer = 1.0;
                 break;
             default:
-                FireEvent(d.Id);
+                FireEvent(d.Id, 0, team);
                 break;
         }
     }
@@ -114,7 +123,15 @@ public sealed partial class GameAuthority
         var def = EventDatabase.Get(e.Event);
         if (def == null || option < 0 || option >= def.Choices.Count) return false;
         var choice = def.Choices[option];
-        int team = VillageRules.DefaultTeam;
+        int team = EventRules.TeamOf(e.Team);
+        // 0.33: only the team's members answer; an answer that costs stock takes from the stockpile ("Verwalten").
+        if (netId != 0 && _players.ContainsKey(netId) && !CanControl(netId, team, choice.Cost.Count > 0 ? ClanRight.Manage : ClanRight.Use))
+        {
+            string why = TeamOf(netId) != team ? EventRules.TextOtherClan : TeamRules.TextLeaderOnly;
+            Sink?.Send(netId, new NoticeEvent(why, true));
+            WorldEventRefused?.Invoke(e, netId, why);
+            return false;
+        }
         if (!EventRules.Affordable(choice, k => VillageCount(team, k)))
         {
             Sink?.Send(netId, new NoticeEvent($"{EventRules.TextTooPoor}: {EventRules.CostText(choice)}", true));
@@ -127,7 +144,7 @@ public sealed partial class GameAuthority
     void Resolve(EventEntry e, EventDef def, int option, int netId)
     {
         var choice = def.Choices[option];
-        int team = VillageRules.DefaultTeam;
+        int team = EventRules.TeamOf(e.Team);
         if (choice.Cost.Count > 0 && Village != null)
         {
             foreach (var c in choice.Cost) Village.Take(team, c.Item, c.Amount);
@@ -139,26 +156,27 @@ public sealed partial class GameAuthority
         var vars = new Dictionary<string, string>();
         bool buffs = ApplyEffects(e, choice.Effects, vars);
         e.Result = EventRules.Fill(choice.Result ?? choice.Text, vars);
-        Schedule(choice.Next, e.Chain);
+        Schedule(choice.Next, e.Chain, team);
         PublishEntry(e, buffs);
         WorldEventDecided?.Invoke(e, netId);
     }
 
     // ---------------------------------------------------------------- firing
 
-    /// <summary>Fires an event now (debug, follow-ups, random rolls); returns its log entry or null (unknown id).</summary>
-    public EventEntry FireEvent(string id, long chain = 0)
+    /// <summary>Fires an event now for a team (debug, follow-ups, random rolls); returns its log entry or null (unknown id).</summary>
+    public EventEntry FireEvent(string id, long chain = 0, int team = VillageRules.DefaultTeam)
     {
+        team = EventRules.TeamOf(team);
         var def = EventDatabase.Get(id);
         if (def == null) return null;
         var s = EventState;
         double now = EventNow;
         var e = new EventEntry
         {
-            Id = s.NextId++, Event = def.Id, Time = now, Day = Clock?.Day ?? 1, Title = def.Title,
+            Id = s.NextId++, Event = def.Id, Team = team, Time = now, Day = Clock?.Day ?? 1, Title = def.Title,
         };
         e.Chain = chain != 0 ? chain : e.Id;
-        s.Cooldowns[def.Id] = now + def.CooldownSeconds;
+        s.Cooldowns[EventRules.CooldownKey(def.Id, team)] = now + def.CooldownSeconds;
         var vars = new Dictionary<string, string>();
         bool buffs = ApplyEffects(e, def.Effects, vars);
         e.Text = EventRules.Fill(def.Text, vars);
@@ -168,16 +186,16 @@ public sealed partial class GameAuthority
             e.Costs = def.Choices.Select(EventRules.CostText).ToList();
             e.Deadline = now + EventDatabase.Data.ChoiceSeconds;
         }
-        else Schedule(def.Next, e.Chain);
+        else Schedule(def.Next, e.Chain, team);
         s.Log.Add(e);
-        int size = EventDatabase.Data.LogSize;
-        while (s.Log.Count > size && s.Log.FindIndex(x => !x.Open) is >= 0 and var drop) s.Log.RemoveAt(drop);
+        int size = EventDatabase.Data.LogSize; // 0.33: per team (a busy clan does not push out the others' chronicle)
+        while (s.Log.Count(x => EventRules.Of(x, team)) > size && s.Log.FindIndex(x => !x.Open && EventRules.Of(x, team)) is >= 0 and var drop) s.Log.RemoveAt(drop);
         PublishEntry(e, buffs);
         WorldEventFired?.Invoke(e);
         return e;
     }
 
-    void Schedule(List<EventFollowUp> next, long chain)
+    void Schedule(List<EventFollowUp> next, long chain, int team)
     {
         if (next == null) return;
         double now = EventNow;
@@ -188,7 +206,7 @@ public sealed partial class GameAuthority
             double due = now + Math.Max(0, f.DelaySeconds);
             EventState.Pending.Add(new EventPending
             {
-                Event = f.Event, Chain = chain, Due = due,
+                Event = f.Event, Chain = chain, Due = due, Team = EventRules.TeamOf(team),
                 Expires = due + (f.ExpireSeconds > 0 ? f.ExpireSeconds : EventDatabase.Data.FollowUpExpireSeconds),
             });
         }
@@ -206,7 +224,7 @@ public sealed partial class GameAuthority
     bool ApplyEffects(EventEntry e, List<EventEffectDef> effects, Dictionary<string, string> vars)
     {
         bool buffs = false;
-        int team = VillageRules.DefaultTeam;
+        int team = EventRules.TeamOf(e.Team); // 0.33: the event's team (its village)
         var tc = TeamCentre(team);
         double cx = 0, cz = 0;
         if (tc != null)
@@ -310,7 +328,7 @@ public sealed partial class GameAuthority
             if (id == 0) continue;
             n++;
             chain.Units.Add(id);
-            if (kind.Id == CombatRules.Bandit && Units.Get(id) is { } u) // bandits raid at once
+            if (CombatRules.IsBanditKind(kind.Id) && Units.Get(id) is { } u) // bandits raid at once (0.33: every bandit kind)
                 u.Source = (long)Math.Floor(Changes.Now - EnemyDatabase.Mode(EnemyMode).RaidAfterSeconds);
         }
         e.HasPos = true;
@@ -358,7 +376,6 @@ public sealed partial class GameAuthority
         _eventTimer = 0;
         var s = EventState;
         double now = EventNow;
-        int team = VillageRules.DefaultTeam;
 
         // Weather of an event: restored after loading, released when it ran out.
         if (s.Weather is { } w)
@@ -396,6 +413,7 @@ public sealed partial class GameAuthority
                 continue;
             }
             int pick = EventRules.DefaultChoice(def);
+            int team = EventRules.TeamOf(e.Team);
             if (!EventRules.Affordable(def.Choices[pick], k => VillageCount(team, k)))
                 pick = Enumerable.Range(0, def.Choices.Count).LastOrDefault(i => def.Choices[i].Cost.Count == 0, pick);
             Resolve(e, def, pick, 0);
@@ -409,30 +427,60 @@ public sealed partial class GameAuthority
                 s.Pending.Remove(p);
                 continue;
             }
+            int team = EventRules.TeamOf(p.Team);
             if (!EventRules.Holds(def.Conditions, EventContextFor(team, p.Chain))) continue;
             s.Pending.Remove(p);
-            FireEvent(def.Id, p.Chain);
+            FireEvent(def.Id, p.Chain, team);
         }
         s.Chains.RemoveAll(c => !s.Pending.Any(p => p.Chain == c.Chain) && c.Units.All(id => Units.Get(id) == null));
 
         if (s.NextRoll <= 0) s.NextRoll = now + EventDatabase.Data.FirstRollSeconds;
-        if (!RandomEvents || now < s.NextRoll || _players.Count == 0) return;
-        s.NextRoll = now + EventDatabase.Data.CheckSeconds;
-        RollRandomEvent(team);
+        if (!RandomEvents || _players.Count == 0) return;
+        foreach (int team in EventTeams())
+        {
+            if (team == VillageRules.DefaultTeam)
+            {
+                if (now < s.NextRoll) continue;
+                s.NextRoll = now + EventDatabase.Data.CheckSeconds;
+            }
+            else
+            {
+                // 0.33: a clan's own roll clock; a new clan gets its first event no sooner than a new world.
+                s.TeamRolls ??= new Dictionary<int, double>();
+                if (!s.TeamRolls.TryGetValue(team, out double next) || next <= 0)
+                {
+                    s.TeamRolls[team] = now + EventDatabase.Data.FirstRollSeconds;
+                    continue;
+                }
+                if (now < next) continue;
+                s.TeamRolls[team] = now + EventDatabase.Data.CheckSeconds;
+            }
+            RollRandomEvent(team);
+        }
+    }
+
+    /// <summary>
+    /// 0.33: teams that get random events: without clans team 1 (as before); with clans every team with a player online
+    /// (team 1 first, then the clans by id).
+    /// </summary>
+    List<int> EventTeams()
+    {
+        if (Teams == null || Teams.Teams.Count == 0) return new List<int> { VillageRules.DefaultTeam };
+        return _players.Keys.Select(id => TeamOf(id)).Distinct().OrderBy(t => t).ToList();
     }
 
     /// <summary>One roll: with the base chance a weighted pick among the ready random events whose conditions hold.</summary>
     EventDef RollRandomEvent(int team)
     {
         var s = EventState;
-        if (s.Log.Any(e => e.Open)) return null; // one question at a time
+        if (s.Log.Any(e => e.Open && EventRules.Of(e, team))) return null; // one question at a time (0.33: per team)
         if (EventRng.NextDouble() >= EventDatabase.Data.BaseChance * Math.Max(0, EventIntensity)) return null;
         double now = EventNow;
         var ctx = EventContextFor(team);
-        var candidates = EventDatabase.All.Where(d => d.Random && EventRules.Ready(d.Id, now, s.Cooldowns) && EventRules.Holds(d.Conditions, ctx)).ToList();
+        var candidates = EventDatabase.All.Where(d => d.Random && EventRules.Ready(EventRules.CooldownKey(d.Id, team), now, s.Cooldowns) && EventRules.Holds(d.Conditions, ctx)).ToList();
         var pick = EventRules.Pick(candidates, EventRng.NextDouble());
         if (pick == null || EventRng.NextDouble() >= pick.Chance) return null;
-        FireEvent(pick.Id);
+        FireEvent(pick.Id, 0, team);
         return pick;
     }
 

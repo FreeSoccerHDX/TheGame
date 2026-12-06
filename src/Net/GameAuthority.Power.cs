@@ -11,6 +11,8 @@ public static class PowerRules
     public const string WaterWheel = "building.water_wheel";
     public const string BurnerGenerator = "building.burner_generator";
     public const string Pole = "building.power_pole";
+    /// <summary>0.33: the Hochspannungsmast: 20 m to other poles, 8 m to generators and consumers (BuildingDef.PowerLocalRange).</summary>
+    public const string Pylon = "building.power_pylon";
     public const string Lamp = "building.lamp";
     public const string TextNeedsWater = "Das Wasserrad muss ins Wasser ragen";
     /// <summary>Seconds one unit of fuel keeps a burner generator running.</summary>
@@ -123,6 +125,7 @@ public static class PowerRules
     /// <summary>
     /// 0.16: are two power nodes connected? A pole reaches every node whose footprint is within its range of the
     /// pole's centre; two poles use the larger range (either direction). Two non-poles never connect directly.
+    /// 0.33: a pole reaches generators and consumers only within its <see cref="LocalRange"/> (Hochspannungsmast 8 m).
     /// </summary>
     public static bool Connects(in Node a, in Node b)
     {
@@ -133,8 +136,11 @@ public static class PowerRules
             double r = Math.Max(ra, rb);
             return b.F.DistanceTo(a.F.CenterX, a.F.CenterZ) <= r || a.F.DistanceTo(b.F.CenterX, b.F.CenterZ) <= r;
         }
-        return ra > 0 ? b.F.DistanceTo(a.F.CenterX, a.F.CenterZ) <= ra : a.F.DistanceTo(b.F.CenterX, b.F.CenterZ) <= rb;
+        return ra > 0 ? b.F.DistanceTo(a.F.CenterX, a.F.CenterZ) <= LocalRange(a.D) : a.F.DistanceTo(b.F.CenterX, b.F.CenterZ) <= LocalRange(b.D);
     }
+
+    /// <summary>0.33: reach of a pole to generators and consumers (Hochspannungsmast: shorter than to other poles).</summary>
+    public static float LocalRange(BuildingDef def) => def == null ? 0 : def.PowerLocalRange > 0 ? Math.Min(def.PowerLocalRange, def.PowerRange) : def.PowerRange;
 
     /// <summary>
     /// 0.16: every connected pair (i &lt; j, indices into <paramref name="nodes"/>), found through a grid of cells as
@@ -304,7 +310,7 @@ public sealed partial class GameAuthority
     {
         var def = BuildingDatabase.Get(b?.Def);
         if (def == null || def.PowerOutput <= 0 || b.Construction != null || b.Off) return 0f; // 0.32: switched off
-        if (def.Id == PowerRules.SteamEngine) return SteamRunning(b) ? def.PowerOutput : 0f; // 0.16 (GameAuthority.Industry.cs)
+        if (def.Id == PowerRules.SteamEngine) return SteamRunning(b) ? GeneratorRules.Output(b, def) : 0f; // 0.16 (GameAuthority.Industry.cs); 0.33: by level
         if (PowerRules.NeedsWater(def)) return PowerRules.TouchesWater(b.GetFootprint(def), GroundAt) ? def.PowerOutput : 0f;
         if (def.StorageSlots > 0) return b.BurnLeft > 0 ? GeneratorRules.Output(b, def) : 0f; // 0.32: only while an item burns
         return def.PowerOutput;

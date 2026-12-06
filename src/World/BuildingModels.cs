@@ -40,6 +40,7 @@ public static class BuildingModels
         model ??= SawmillModels.Create(id, def); // sawmill (0.15)
         model ??= SteamModels.Create(id, def); // steam engine (0.16)
         model ??= MilitaryModels.Create(id, def); // Schießstand (0.30)
+        model ??= StableModels.Create(id, def); // Stall (0.33)
         model ??= WaypointModels.Create(id, def); // waypoint marker (0.32)
         if (model != null) model.Name = "Model";
         ModularSandbox.Core.ModAssets.ApplyBuildingTexture(def, model); // stage 45: a mod's texture over the model

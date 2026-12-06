@@ -199,9 +199,21 @@ public partial class Main
         }
         Building At(string def, int x, int z) => _session.Buildings.All.FirstOrDefault(b => b.Def == def && b.X == x && b.Z == z && b.Level == 0);
         int wz = hz + 2;
+        // 0.33: every one of the five cells must be free (OpenGround samples a 3 m grid; a wild sapling between its
+        // points refused one palisade cell in a long run): else try the rows in front and behind.
+        var palDef = BuildingDatabase.Get(DefenseRules.Palisade);
+        foreach (int dz in new[] { 2, -3, 4, -5, 6 })
+            if (Enumerable.Range(hx - 2, 5).All(x => _hud.Build.CheckPlacement(palDef, x, hz + dz, 0, true, 0) == null)) { wz = hz + dz; break; }
         _session.Actions.Send(new DebugSpawnEnemyCommand(null, hx, hz, 0));
-        _session.Actions.Send(new PlaceWallCommand(DefenseRules.Palisade, hx - 2, wz, hx + 2, wz));
-        await WaitFor(() => !InGame || Enumerable.Range(hx - 2, 5).All(x => At(DefenseRules.Palisade, x, wz) != null), 5);
+        // 0.33: a worker walking over a cell refuses that one; in a long run the village is busy, so try up to three times
+        // (cells already placed are skipped by the authority).
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            _session.Actions.Send(new PlaceWallCommand(DefenseRules.Palisade, hx - 2, wz, hx + 2, wz));
+            if (await WaitFor(() => !InGame || Enumerable.Range(hx - 2, 5).All(x => At(DefenseRules.Palisade, x, wz) != null), 5)) break;
+            _session.Actions.Send(new DebugSpawnEnemyCommand(null, hx, hz, 0));
+            await Wait(1.5);
+        }
         if (!InGame) return;
         int palisades = Enumerable.Range(hx - 2, 5).Count(x => At(DefenseRules.Palisade, x, wz) != null);
         var menu = _hud.Build;

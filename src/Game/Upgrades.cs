@@ -46,7 +46,7 @@ public static class UpgradeRules
     public static int WorkerSlots(Building b, BuildingDef def)
     {
         if (def == null || def.WorkerSlots <= 0) return 0;
-        return def.WorkerSlots + (CanUpgrade(def) ? Tier(b) * WorkersPerLevel : 0);
+        return def.WorkerSlots + (CanUpgrade(def) && !GeneratorRules.UpgradesEfficiency(def) ? Tier(b) * WorkersPerLevel : 0); // 0.33: the steam engine keeps one stoker
     }
 
     /// <summary>Storage slots of the building at its level (0 = no storage).</summary>
@@ -136,7 +136,8 @@ public static class UpgradeRules
     {
         if (b == null || def == null || Level(b) >= MaxLevel) return "";
         var next = new Building { Def = b.Def, Tier = Tier(b) + 1 };
-        string text = def.WorkerSlots > 0 ? $"{(DefenseRules.IsTower(def) ? "Schützen" : "Arbeiter")} {WorkerSlots(b, def)} → {WorkerSlots(next, def)}" : GeneratorRules.EffectText(b, def, next); // 0.31: tower archers; 0.32: generator
+        string text = GeneratorRules.UpgradesEfficiency(def) ? GeneratorRules.EffectText(b, def, next) // 0.33: steam engine too
+            : def.WorkerSlots > 0 ? $"{(DefenseRules.IsTower(def) ? "Schützen" : "Arbeiter")} {WorkerSlots(b, def)} → {WorkerSlots(next, def)}" : GeneratorRules.EffectText(b, def, next); // 0.31: tower archers; 0.32: generator
         if (def.StorageSlots > 0) text += $" · Lagerplätze {StorageSlots(b, def)} → {StorageSlots(next, def)}";
         if (DefenseRules.IsTower(def)) text += $" · {TowerRules.EffectText(b, def)}"; // 0.31
         return text;

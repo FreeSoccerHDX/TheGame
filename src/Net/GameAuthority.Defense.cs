@@ -561,7 +561,7 @@ public sealed partial class GameAuthority
     /// </summary>
     bool SiegeStep(Unit u, UnitBrain b, CombatState c, EnemyKindDef kind, double dt)
     {
-        if (u.Kind != CombatRules.Bandit) return false;
+        if (!CombatRules.IsBanditKind(u.Kind)) return false; // 0.33: warband warriors, archers and rams too
         if (!_siege.TryGetValue(u.Id, out var s)) _siege[u.Id] = s = new SiegeState();
         var target = s.Target != 0 ? Buildings.Get(s.Target) : null;
         if (target == null || _defenseClock >= s.NextPick || _defenseClock < s.NextPick - 10)

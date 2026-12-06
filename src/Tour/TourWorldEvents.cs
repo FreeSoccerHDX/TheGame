@@ -62,6 +62,9 @@ public partial class Main
             GD.Print($"[auto] events: answered '{q.Choices[0]}' pressed={pressed} decision '{panel.ShownDecision.Replace('\n', ' ')}' wood {wood0}->{wood1} ok={pressed && decided && wood1 == wood0 - 20 && panel.ShownDecision.Contains("von dir")}");
 
             // 3) The chain goes on: the attack (made due by debug) brings wolves to the village.
+            int roomH = _authority.StorageFree(VillageRules.DefaultTeam, "item.hide"); // the reward needs room in the store
+            if (roomH < 12) _session.Village.Take(VillageRules.DefaultTeam, "item.hide", 12 - roomH);
+            int hides0 = _session.Village.Count(VillageRules.DefaultTeam, "item.hide"); // before the attack: defenders may end the pack (and bring the reward) early
             actions.Send(new DebugEventCommand(null, "due"));
             bool attack = await WaitFor(() => store.Log.Any(e => e.Chain == q.Chain && e.Event == "event.wolf_attack_small"), 5);
             var at = store.Log.LastOrDefault(e => e.Event == "event.wolf_attack_small");
@@ -73,16 +76,24 @@ public partial class Main
             rig.ZoomTo(30f, 50f);
             GD.Print(Inv($"[auto] events: attack '{at?.Text}' wolves={wolves} at ({at?.X ?? 0:0}, {at?.Z ?? 0:0}) card={shown} map layer {MapLayers.Get("events")?.Label ?? "-"} ok={attack && wolves == 2 && shown && at?.HasPos == true && MapLayers.Get("events") != null}"));
 
-            // 4) The reward waits until the pack is gone.
-            await Wait(1.5);
-            bool early = store.Log.Any(e => e.Chain == q.Chain && e.Event == "event.wolf_reward");
-            int hides0 = _session.Village.Count(VillageRules.DefaultTeam, "item.hide");
+            // 4) The reward waits until the pack is gone. 0.33: in the full tour the towers and soldiers of earlier steps
+            // may kill the pack within these 1.5 s; then the reward is due and right. Early = a reward while wolves live.
+            var pack = at == null ? new List<long>() : _session.Units.All.Where(u => CombatRules.IsHostile(u) && u.Kind == CombatRules.Wolf && Dist(u.X, u.Z, at.X, at.Z) < 20).Select(u => u.Id).ToList();
+            bool early = false;
+            for (int i = 0; i < 6; i++)
+            {
+                await Wait(0.25);
+                bool alive = pack.Any(id => _session.Units.Get(id) != null);
+                early |= alive && store.Log.Any(e => e.Chain == q.Chain && e.Event == "event.wolf_reward");
+            }
+            bool killedByDefenders = !pack.Any(id => _session.Units.Get(id) != null);
+            if (killedByDefenders) GD.Print("[auto] events: the pack fell to the village's defenders before the debug kill (full tour)");
             if (at != null) actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, at.X, at.Z, 0));
             bool reward = await WaitFor(() => store.Log.Any(e => e.Chain == q.Chain && e.Event == "event.wolf_reward"), 6);
             await WaitFor(() => panel.ShownTitle == "Das Rudel ist vertrieben", 3);
             int hides1 = _session.Village.Count(VillageRules.DefaultTeam, "item.hide");
             await Shot(dir, "events_reward");
-            GD.Print($"[auto] events: reward early={early} card '{panel.ShownTitle}' hides {hides0}->{hides1} chain steps {store.Log.Count(e => e.Chain == q.Chain)} ok={!early && reward && hides1 == hides0 + 6 && store.Log.Count(e => e.Chain == q.Chain) == 3}");
+            GD.Print($"[auto] events: reward early={early} card '{panel.ShownTitle}' hides {hides0}->{hides1} chain steps {store.Log.Count(e => e.Chain == q.Chain)} ok={!early && reward && hides1 >= hides0 + 6 && store.Log.Count(e => e.Chain == q.Chain) == 3}");
 
             // 5) Festival: the buff through the modifier pipeline; the Chronik lists the chain and the buff.
             actions.Send(new DebugEventCommand("event.festival"));

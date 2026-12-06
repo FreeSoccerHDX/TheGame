@@ -240,6 +240,9 @@ public partial class ChatBox : Control
         InputToggled?.Invoke(false);
     }
 
+    /// <summary>0.33: a line the local game handles itself (true = not sent to the server).</summary>
+    public Func<string, bool> LocalCommand { get; set; }
+
     /// <summary>Sends a chat line or command as the local player (also tests and the admin buttons of the player list).</summary>
     public void Send(string text)
     {
@@ -247,6 +250,7 @@ public partial class ChatBox : Control
         if (text.Length == 0 || _actions == null) return;
         _sent.Add(text);
         if (_sent.Count > 30) _sent.RemoveAt(0);
+        if (LocalCommand?.Invoke(text) == true) return; // 0.33: handled in this game (e.g. "/wegpunkt" opens the list)
         _actions.Send(new ChatCommand(text));
     }
 

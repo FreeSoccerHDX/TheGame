@@ -318,9 +318,16 @@ public partial class OptionsMenu : Control
                 Commit();
             });
 
+        // 0.33: minimap and map waypoints (Minimap.cs, MainMinimap.cs).
+        box.AddChild(UiTheme.Spacer(4));
+        box.AddChild(Caption("Karte"));
+        AddToggle(box, "minimap", "Minikarte anzeigen", "Kleine Karte oben rechts unter dem Kompass: Gelände, dein Held, Mitspieler in der Nähe,\neigene Gebäude, Gegner und Wegpunkte. Klick darauf öffnet die große Karte.\nTaste N (Tastenbelegung) blendet sie jederzeit ein und aus. Unter Tage gibt es keine Minikarte.", (s, on) => s.ShowMinimap = on);
+        AddToggle(box, "minimapnorth", "Minikarte nach Norden ausrichten", "An: Norden ist auf der Minikarte immer oben.\nAus: die Minikarte dreht sich mit der Kamera – oben ist, wohin du schaust.", (s, on) => s.MinimapNorthUp = on);
+        AddToggle(box, "mapwaypoints", "Wegpunkte auf Karte und Kompass", "Zeigt deine und geteilte Wegpunkte auf Karte, Minikarte, Kompass und als Namen in der Welt.\nDasselbe wie der Schalter „Wegpunkte“ in der Karte (M); die Einstellung bleibt gespeichert.", (s, on) => s.ShowMapWaypoints = on);
+
         box.AddChild(UiTheme.Spacer(4));
         box.AddChild(Caption("Steuerung"));
-        AddToggle(box, "waypoints", "Wegpunkte anzeigen", "Beim Laufen per Klick zeigen kleine Punkte den gefundenen Weg um Bäume, Felsen und Gebäude.", (s, on) => s.ShowWaypoints = on);
+        AddToggle(box, "waypoints", "Laufweg-Punkte anzeigen", "Beim Laufen per Klick zeigen kleine Punkte den gefundenen Weg um Bäume, Felsen und Gebäude.", (s, on) => s.ShowWaypoints = on);
         AddToggle(box, "cavefp", "Höhlen in Ich-Perspektive", "In Höhlen siehst du durch die Augen des Helden:\nMaus = umsehen, WASD = laufen, Linksklick auf das Fadenkreuz = angreifen/benutzen.\nIn der Höhle schaltet X jederzeit um. Alt hält den Mauszeiger frei.", (s, on) => s.CaveFirstPerson = on); // 0.31
 
         box.AddChild(UiTheme.Spacer(4));
@@ -709,6 +716,9 @@ public partial class OptionsMenu : Control
         _toggles["fps"].SetPressedNoSignal(s.ShowFps);
         _toggles["weather"].SetPressedNoSignal(s.WeatherEffects);
         _toggles["waypoints"].SetPressedNoSignal(s.ShowWaypoints);
+        _toggles["minimap"].SetPressedNoSignal(s.ShowMinimap); // 0.33
+        _toggles["minimapnorth"].SetPressedNoSignal(s.MinimapNorthUp);
+        _toggles["mapwaypoints"].SetPressedNoSignal(s.ShowMapWaypoints);
         _toggles["cavefp"].SetPressedNoSignal(s.CaveFirstPerson); // 0.31
         Select(_detail, s.DetailRange);
         Select(_uiScale, s.UiScale);

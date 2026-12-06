@@ -65,13 +65,35 @@ public readonly record struct WeatherMix(float Clouds, float Fog, float Rain, fl
             Ch(a.Storm, b.Storm, t, 0.5f, 1f, 0f, 0.5f),
             Ch(a.Snow, b.Snow, t, 0.3f, 0.85f, 0.15f, 0.7f));
     }
+
+    /// <summary>
+    /// 0.33: the weather this mix looks like (HUD texts and icon during a change): a thunderstorm only from storm
+    /// strength <see cref="StormShownFrom"/> on (when lightning can strike), then snow, rain, fog, clouds. The pure
+    /// states give themselves.
+    /// </summary>
+    public WeatherKind Visible() => Storm >= StormShownFrom ? WeatherKind.Storm
+        : Snow >= 0.5f ? WeatherKind.Snow
+        : Rain >= 0.4f ? WeatherKind.Rain
+        : Fog >= 0.6f ? WeatherKind.Fog
+        : Clouds >= 0.35f ? WeatherKind.Cloudy
+        : WeatherKind.Clear;
+
+    /// <summary>0.33: storm strength from which the sky counts as a thunderstorm (= GameAuthority.LightningFromStorm).</summary>
+    public const float StormShownFrom = 0.7f;
 }
 
 /// <summary>Weather at one moment: blending from <see cref="From"/> to <see cref="To"/> (Blend 0..1, smoothed).</summary>
 public readonly record struct WeatherSample(WeatherKind From, WeatherKind To, float Blend)
 {
-    /// <summary>The state that dominates right now (for texts).</summary>
+    /// <summary>The state that dominates right now (gameplay modifiers; texts use <see cref="Shown"/>).</summary>
     public WeatherKind Current => Blend >= 0.5f ? To : From;
+    /// <summary>
+    /// 0.33: the weather the player sees right now: during a change what the staged mix looks like (a coming storm is
+    /// "Bewölkt", then "Regen", and "Gewitter" only when it is there), else the state itself.
+    /// </summary>
+    public WeatherKind Shown => InTransition ? Mix.Visible() : To;
+    /// <summary>0.33: the change still on its way (the target differs from what is seen), else null.</summary>
+    public WeatherKind? Coming => InTransition && Shown != To ? To : null;
     public bool InTransition => From != To && Blend < 1f;
     public WeatherMix Mix => From == To ? WeatherMix.Of(To) : WeatherMix.Ramp(WeatherMix.Of(From), WeatherMix.Of(To), Raw); // 0.31: staged ramp
     /// <summary>0.31: the transition's progress 0..1 before smoothing (the staged ramp smooths each effect itself).</summary>
@@ -215,6 +237,33 @@ public static class WeatherSchedule
         WeatherKind.Rain => "Regen",
         WeatherKind.Storm => "Gewitter",
         _ => "Klar",
+    };
+
+    /// <summary>
+    /// 0.33: German text of what is seen, with the change on its way: "Bewölkt – Gewitter zieht auf", "Regen – klart auf",
+    /// "Nebel – lichtet sich"; without a change just the name ("Gewitter").
+    /// </summary>
+    public static string Describe(WeatherSample sample)
+    {
+        var shown = sample.Shown;
+        return sample.Coming is { } to ? Name(shown) + " – " + Trend(shown, to) : Name(shown);
+    }
+
+    /// <summary>0.33: how the weather changes from what is seen to the target ("Gewitter zieht auf", "klart auf", "lässt nach").</summary>
+    public static string Trend(WeatherKind shown, WeatherKind to)
+    {
+        if (Severity(to) < Severity(shown))
+            return to == WeatherKind.Clear ? "klart auf" : shown == WeatherKind.Fog ? "lichtet sich" : "lässt nach";
+        return to == WeatherKind.Cloudy ? "Wolken ziehen auf" : Name(to) + " zieht auf";
+    }
+
+    static int Severity(WeatherKind k) => k switch
+    {
+        WeatherKind.Cloudy => 1,
+        WeatherKind.Fog => 2,
+        WeatherKind.Rain or WeatherKind.Snow => 3,
+        WeatherKind.Storm => 4,
+        _ => 0,
     };
 
     /// <summary>Parses an English or German state name ("rain", "Regen"); null if unknown.</summary>
@@ -411,7 +460,7 @@ public sealed class WorldClock
     }
 
     /// <summary>"Tag 2 · 14:30 · Regen".</summary>
-    public string Text => $"Tag {Day} · {ClockText} · {WeatherSchedule.Name(Weather.Current)}";
+    public string Text => $"Tag {Day} · {ClockText} · {WeatherSchedule.Describe(Weather)}"; // 0.33: what is seen, with a coming change
 
     /// <summary>Night factor 0 (day) .. 1 (deep night), from the sun height (see <see cref="SunElevation"/>).</summary>
     public double Night => Math.Clamp((0.05 - SunElevation(SolarHour)) / 0.25, 0.0, 1.0); // 0.19: short winter days

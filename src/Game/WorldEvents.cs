@@ -271,6 +271,21 @@ public static class EventRules
     public static readonly string[] SeasonNames = { "Frühling", "Sommer", "Herbst", "Winter" };
 
     public const string TextDecided = "Darüber wurde bereits entschieden";
+    /// <summary>0.33: an answer to another clan's event.</summary>
+    public const string TextOtherClan = "Dieses Ereignis betrifft einen anderen Clan";
+
+    /// <summary>
+    /// 0.33: team of an event entry, follow-up or roll (0 = saves before 0.33 and the co-op village: team 1). Every
+    /// clan has its own events (questions, answers, follow-ups, rewards, cooldowns); team 1 keeps the old keys.
+    /// </summary>
+    public static int TeamOf(int team) => team > 0 ? team : VillageRules.DefaultTeam;
+
+    /// <summary>0.33: cooldown key of an event for a team ("event.x" for team 1 as before, "event.x@3" for clan 3).</summary>
+    public static string CooldownKey(string id, int team) =>
+        TeamOf(team) == VillageRules.DefaultTeam ? id ?? "" : (id ?? "") + "@" + TeamOf(team).ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>0.33: does the entry belong to <paramref name="team"/>?</summary>
+    public static bool Of(EventEntry e, int team) => e != null && TeamOf(e.Team) == TeamOf(team);
     public const string TextTooPoor = "Nicht genug im Lager";
 
     /// <summary>Season index (0 = spring) of a world day.</summary>
@@ -395,6 +410,8 @@ public sealed class EventEntry
     /// <summary>Id of the first entry of the chain (its own id for a single event).</summary>
     public long Chain { get; set; }
     public string Event { get; set; }
+    /// <summary>0.33: the team (clan) the event happened to (0 = before 0.33: team 1). Only its members see and answer it.</summary>
+    public int Team { get; set; }
     /// <summary>World seconds when it happened.</summary>
     public double Time { get; set; }
     public int Day { get; set; }
@@ -421,7 +438,7 @@ public sealed class EventEntry
 
     public EventEntry Clone() => new()
     {
-        Id = Id, Chain = Chain, Event = Event, Time = Time, Day = Day, Title = Title, Text = Text,
+        Id = Id, Chain = Chain, Event = Event, Team = Team, Time = Time, Day = Day, Title = Title, Text = Text,
         Effects = new List<string>(Effects ?? new List<string>()),
         Choices = Choices == null ? null : new List<string>(Choices), Costs = Costs == null ? null : new List<string>(Costs),
         Chosen = Chosen, ChosenBy = ChosenBy, Deadline = Deadline, Result = Result, HasPos = HasPos, X = X, Z = Z,
@@ -448,8 +465,10 @@ public sealed class EventPending
     public long Chain { get; set; }
     public double Due { get; set; }
     public double Expires { get; set; }
+    /// <summary>0.33: team of the chain (0 = team 1).</summary>
+    public int Team { get; set; }
 
-    public EventPending Clone() => new() { Event = Event, Chain = Chain, Due = Due, Expires = Expires };
+    public EventPending Clone() => new() { Event = Event, Chain = Chain, Due = Due, Expires = Expires, Team = Team };
 }
 
 /// <summary>Enemies a chain spawned (the "enemiesCleared" condition of its follow-ups).</summary>
@@ -472,6 +491,9 @@ public sealed class WorldEventsData
     public long NextId { get; set; } = 1;
     /// <summary>World seconds of the next random roll (0 = not set yet: FirstRollSeconds from now).</summary>
     public double NextRoll { get; set; }
+    /// <summary>0.33: next random roll of each clan (team 1 uses <see cref="NextRoll"/>); a clan starts FirstRollSeconds after it is first seen.</summary>
+    public Dictionary<int, double> TeamRolls { get; set; } = new();
+    /// <summary>Event id → end of its cooldown; clans use "id@team" (<see cref="EventRules.CooldownKey"/>).</summary>
     public Dictionary<string, double> Cooldowns { get; set; } = new();
     public List<EventPending> Pending { get; set; } = new();
     public List<EventEntry> Log { get; set; } = new();
@@ -483,7 +505,7 @@ public sealed class WorldEventsData
 
     public WorldEventsData Clone() => new()
     {
-        Clock = Clock, NextId = NextId, NextRoll = NextRoll, Cooldowns = new Dictionary<string, double>(Cooldowns ?? new Dictionary<string, double>()),
+        Clock = Clock, NextId = NextId, NextRoll = NextRoll, TeamRolls = new Dictionary<int, double>(TeamRolls ?? new Dictionary<int, double>()), Cooldowns = new Dictionary<string, double>(Cooldowns ?? new Dictionary<string, double>()),
         Pending = (Pending ?? new List<EventPending>()).Select(p => p.Clone()).ToList(),
         Log = (Log ?? new List<EventEntry>()).Select(e => e.Clone()).ToList(),
         Buffs = (Buffs ?? new List<EventBuff>()).Select(b => b.Clone()).ToList(),
@@ -521,6 +543,13 @@ public sealed class WorldEventStore
 
     /// <summary>The open question of the team (oldest first), or null.</summary>
     public EventEntry OpenQuestion => Data.Log.FirstOrDefault(e => e.Open);
+
+    /// <summary>0.33: the open question of a team (clan), oldest first, or null.</summary>
+    public EventEntry OpenQuestionOf(int team) => Data.Log.FirstOrDefault(e => e.Open && EventRules.Of(e, team));
+    /// <summary>0.33: the log entries of a team (clan), oldest first.</summary>
+    public IEnumerable<EventEntry> LogOf(int team) => Data.Log.Where(e => EventRules.Of(e, team));
+    /// <summary>0.33: the buffs of a team (0 = everybody's).</summary>
+    public IEnumerable<EventBuff> BuffsOf(int team) => Data.Buffs.Where(b => b.Team == 0 || b.Team == EventRules.TeamOf(team));
 
     public void Raise(EventEntry e) => Changed?.Invoke(e);
 

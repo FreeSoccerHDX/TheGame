@@ -220,6 +220,7 @@ public sealed partial class GameAuthority
     bool HurtUnit(Unit u, float amount, long byUnit, int byNet)
     {
         if (u == null || amount <= 0 || Units.Get(u.Id) != u) return false;
+        amount = MilitaryRules.SiegeTaken(u, amount, IsRangedHit(byUnit, byNet)); // 0.33: arrows glance off a ram, blades cut it (GameAuthority.Warbands.cs)
         amount = TroopDamageTaken(u, amount); // 0.30: armour of soldiers (GameAuthority.Military.cs)
         var c = CombatOf(u);
         c.LastHurt = _combatClock;
@@ -433,11 +434,10 @@ public sealed partial class GameAuthority
             c.HasChase = false;
             u.Activity = UnitActivity.Work;
             Face(u, t.X - u.X, t.Z - u.Z);
-            if (c.Cooldown <= 0)
+            if (c.Cooldown <= 0 && !BlowPending(u.Id))
             {
                 c.Cooldown = CombatRules.WorkerAttackSeconds;
-                Provoke(t, u.Id, 0, u.X, u.Z);
-                HurtUnit(t, CombatRules.WorkerBlow(u), u.Id, 0);
+                StartBlow(u, t, CombatRules.WorkerBlow(u), reach, UnitStrikeRules.WorkerWindup, soldier: false, ranged: false); // 0.33: lands when the swing hits (GameAuthority.Blows.cs)
             }
             return;
         }
@@ -496,6 +496,15 @@ public sealed partial class GameAuthority
             WanderStep(u, b, c, kind, hx, hz, raiding ? 8 : kind.WanderRadius, dt);
             return;
         }
+        if (kind.Siege) // 0.33: a ram only breaks buildings of the raided village (never units or heroes)
+        {
+            c.TargetUnit = 0;
+            c.TargetNet = 0;
+            c.Running = raiding;
+            if (raiding && SiegeStep(u, b, c, kind, dt)) return;
+            WanderStep(u, b, c, kind, hx, hz, raiding ? 8 : kind.WanderRadius, dt);
+            return;
+        }
         bool aggressive = CombatRules.Aggressive(EnemyMode) || InCaveSpace(u.X, u.Z); // 0.16: cave monsters always fight
         c.Scan -= dt;
         if (!aggressive)
@@ -539,7 +548,7 @@ public sealed partial class GameAuthority
             }
             else
             {
-                double reach = kind.Reach + kind.Radius + tr;
+                double reach = EnemyReach(u, kind, tr); // 0.33: bandit archers shoot from afar (GameAuthority.Warbands.cs)
                 double d = Dist(u.X, u.Z, tx, tz);
                 c.Running = true;
                 if (d <= reach)
@@ -613,6 +622,8 @@ public sealed partial class GameAuthority
         {
             var bld = Buildings.Get(c.StrikeBuilding);
             if (bld == null || bld.GetFootprint().DistanceTo(u.X, u.Z) > kind.Reach + kind.Radius + 0.3 + CombatRules.StrikeSlack) { StrikesMissed++; return; }
+            if (kind.BuildingDamage > 0) dmg = kind.BuildingDamage * EnemyDatabase.Mode(EnemyMode).Damage; // 0.33: the ram
+            if (kind.Siege) RamBlows++;
             HurtBuilding(bld, dmg, u.Id);
             return;
         }
@@ -620,14 +631,16 @@ public sealed partial class GameAuthority
         {
             var t = Units.Get(c.StrikeUnit);
             if (t == null || t.Activity == UnitActivity.Inside
-                || Dist(u.X, u.Z, t.X, t.Z) > kind.Reach + kind.Radius + CombatRules.RadiusOf(t) + CombatRules.StrikeSlack) { StrikesMissed++; return; }
+                || Dist(u.X, u.Z, t.X, t.Z) > EnemyReach(u, kind, CombatRules.RadiusOf(t)) + CombatRules.StrikeSlack) { StrikesMissed++; return; }
+            if (kind.Range > 0) SendEnemyArrow(u, t.Id, t.X, t.Z); // 0.33: the bandit archer's arrow
             HurtUnit(t, dmg, u.Id, 0);
             return;
         }
         if (c.StrikeNet != 0)
         {
             if (!_players.TryGetValue(c.StrikeNet, out var p) || p.Swimming || p.Vitals.Health <= 0 || HeroIsDown(c.StrikeNet)
-                || Dist(u.X, u.Z, p.X, p.Z) > kind.Reach + kind.Radius + PlayerRadius + CombatRules.StrikeSlack) { StrikesMissed++; return; }
+                || Dist(u.X, u.Z, p.X, p.Z) > EnemyReach(u, kind, (float)PlayerRadius) + CombatRules.StrikeSlack) { StrikesMissed++; return; }
+            if (kind.Range > 0) SendEnemyArrow(u, 0, p.X, p.Z);
             HurtHero(c.StrikeNet, p, dmg, u);
         }
     }
@@ -856,10 +869,11 @@ public sealed partial class GameAuthority
     bool Raiding(Unit u, out double x, out double z)
     {
         x = z = 0;
-        if (u.Kind != CombatRules.Bandit || !CombatRules.Aggressive(EnemyMode)) return false;
+        if (!CombatRules.IsBanditKind(u.Kind) || !CombatRules.Aggressive(EnemyMode)) return false; // 0.33: every bandit kind
         double since = Changes.Now - u.Source, after = EnemyDatabase.Mode(EnemyMode).RaidAfterSeconds;
         if (since < after) return false;
-        if (since > after + RaidSeconds)
+        if (u.Want == WarbandRules.Want && since > after + WarbandRules.RaidSeconds) return false; // 0.33: a warband raids once, then goes home (GameAuthority.Warbands.cs)
+        if (u.Want != WarbandRules.Want && since > after + RaidSeconds)
         {
             u.Source = (long)Math.Floor(Changes.Now); // the next raid later (saved with the unit)
             return false;
@@ -903,12 +917,14 @@ public sealed partial class GameAuthority
     void TickCombat(double dt)
     {
         _combatClock += dt;
+        TickBlows(dt); // 0.33: blows of workers and soldiers land after their wind-up (GameAuthority.Blows.cs)
         _regenTimer += dt;
         if (_regenTimer >= 1.0)
         {
             _regenTimer = 0;
             Regenerate();
         }
+        TickWarbands(dt); // 0.33: bandit camps send warbands, raids over go home (GameAuthority.Warbands.cs)
         _spawnTimer += dt;
         if (_spawnTimer < EnemyDatabase.Spawn.IntervalSeconds) return;
         _spawnTimer = 0;

@@ -73,6 +73,15 @@ void fragment() {
     static readonly Color SnowColor = new(0.97f, 0.98f, 1f, 0.85f);
     static float _light = 1f;
 
+    /// <summary>0.33: drops the shared rain shader and materials at exit (Main._ExitTree); a static reference past engine
+    /// shutdown shows as "ObjectDB instances leaked" / "resources still in use".</summary>
+    public static void Release()
+    {
+        _rainMaterial = null;
+        _rainShader = null;
+        _snowMaterial = null;
+    }
+
     /// <summary>Daylight 0..1 for the unshaded streaks and flakes (night: dim grey instead of glowing white).</summary>
     public static void SetLight(float light)
     {

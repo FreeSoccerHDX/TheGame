@@ -12,7 +12,9 @@ namespace ModularSandbox.UI;
 /// stockpile resources (VillageRules.BarKeys: Holz, Stein, Nahrung, Bretter) and the population
 /// "Arbeiter x / y". "Mehr ▾" directly right of the bar resources (0.13) unfolds a panel attached below
 /// them with only the stockpile entries the bar does not show (Setzlinge, Werkzeuge, Brot, …); each bar
-/// entry names itself in its tooltip. Shows the session's VillageStore (the authority's on a host,
+/// entry names itself in its tooltip. 0.33: the list is grouped like the stockpile window (StockCategories:
+/// Nahrung with its sum, Wasser, Baustoffe, Rohstoffe, Werkzeuge & Ausrüstung, Sonstiges), every food item with its
+/// own cap (0.32), and scrolls when it would run off a small screen. Shows the session's VillageStore (the authority's on a host,
 /// the mirror's on a client); hidden while not bound.
 /// </summary>
 public partial class ResourceBar : Control
@@ -26,7 +28,8 @@ public partial class ResourceBar : Control
     readonly Label _age;
     readonly Button _more;
     readonly PanelContainer _listPanel;
-    readonly GridContainer _list;
+    readonly ScrollContainer _listScroll;
+    readonly VBoxContainer _list;
 
     VillageStore _store;
     int _team = VillageRules.DefaultTeam;
@@ -49,6 +52,12 @@ public partial class ResourceBar : Control
     /// <summary>Stockpile keys the expanded list shows (only those not in the bar; tests).</summary>
     public IReadOnlyList<string> ExtraKeys => _extraKeys;
     readonly List<string> _extraKeys = new();
+    /// <summary>0.33: category headers of the open list in display order, e.g. "Nahrung", "Baustoffe" (tests).</summary>
+    public IReadOnlyList<string> ListCategories => _listCategories;
+    readonly List<string> _listCategories = new();
+    /// <summary>0.33: shown text of a list entry ("12 / 40"; null when not listed; tests).</summary>
+    public string ListEntryText(string key) => _listTexts.TryGetValue(key, out var t) ? t : null;
+    readonly Dictionary<string, string> _listTexts = new();
     /// <summary>Plain text of the bar, e.g. "Holz 0 · Stein 0 · Nahrung 100 · Bretter 0 · Arbeiter 0 / 5" (tests).</summary>
     public string Text { get; private set; } = "";
     /// <summary>0.15: tooltip of the Nahrung entry (total and every food item; tests).</summary>
@@ -106,10 +115,12 @@ public partial class ResourceBar : Control
         var col = CraftingStyle.Quiet(UiTheme.VBox(6));
         _listPanel.AddChild(col);
         col.AddChild(CraftingStyle.Text("Weitere Vorräte", 15, UiTheme.AccentHover, bold: true));
-        _list = new GridContainer { Columns = 3, MouseFilter = MouseFilterEnum.Ignore };
-        _list.AddThemeConstantOverride("h_separation", 22);
-        _list.AddThemeConstantOverride("v_separation", 4);
-        col.AddChild(_list);
+        // 0.33: grouped by category; scrolls on small screens (height fitted in _Process).
+        _listScroll = new ScrollContainer { Name = "Scroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Pass };
+        col.AddChild(_listScroll);
+        _list = CraftingStyle.Quiet(UiTheme.VBox(8));
+        _list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _listScroll.AddChild(_list);
     }
 
     static Control Separator()
@@ -204,6 +215,22 @@ public partial class ResourceBar : Control
         // 0.13: attached below the bar, left-aligned with its resources.
         var bar = _panel.GetRect();
         _listPanel.Position = new Vector2(bar.Position.X, bar.End.Y + 4);
+        if (Expanded) FitList(bar.End.Y + 4);
+    }
+
+    /// <summary>0.33: the list is as high as its content, at most down to the screen's bottom edge (then it scrolls).</summary>
+    void FitList(float top)
+    {
+        var content = _list.GetCombinedMinimumSize();
+        float room = GetViewportRect().Size.Y - top - 70; // the title and the panel's margins
+        float h = Math.Max(80, Math.Min(content.Y, room));
+        float w = content.X + (content.Y > h ? 14 : 0); // room for the scroll bar
+        var want = new Vector2(w, h);
+        if (_listScroll.CustomMinimumSize.DistanceTo(want) > 0.5f)
+        {
+            _listScroll.CustomMinimumSize = want;
+            _listPanel.Size = Vector2.Zero; // shrink to the new content
+        }
     }
 
     /// <summary>0.31: "32 / 40", with soldiers "32 · Soldaten 8 / 40" (behind the label "Arbeiter"; the limit counts both).</summary>
@@ -248,13 +275,45 @@ public partial class ResourceBar : Control
             _list.RemoveChild(c);
             c.QueueFree();
         }
+        _listCategories.Clear();
+        _listTexts.Clear();
         if (all.Count == 0) _list.AddChild(CraftingStyle.Text("Sonst nichts im Lager.", 14, UiTheme.TextDim));
-        foreach (var (key, n) in all)
+        // 0.33: grouped like the stockpile window (StockCategories), names sorted inside a group.
+        var counts = all.ToDictionary(kv => kv.Key, kv => kv.Value);
+        foreach (var (category, keys) in StockCategories.Group(all.Select(kv => kv.Key)))
         {
-            var label = AddEntry(_list, key, 20, 15, withName: true);
-            label.Text = StorageRules.Text(n, CapacityOf?.Invoke(key) ?? int.MaxValue); // 0.32: every food item has its own cap
+            _listCategories.Add(category);
+            var head = CraftingStyle.Quiet(UiTheme.HBox(8));
+            head.Name = "Group_" + category;
+            head.AddChild(CraftingStyle.Text(category, 13, UiTheme.AccentHover, bold: true));
+            if (category == StockCategories.Food)
+            {
+                // The sum the bar shows; every food item below has its own cap (0.32).
+                var sum = CraftingStyle.Text($"zusammen {UiTheme.Number(_store.Count(_team, VillageRules.Food))}", 13, UiTheme.TextDim);
+                head.AddChild(sum);
+                head.TooltipText = "Nahrung oben in der Leiste ist die Summe aller Lebensmittel.\nJedes Lebensmittel hat ein eigenes Lagerlimit (Dorfzentrum, Reiter „Lager“).";
+                head.MouseFilter = MouseFilterEnum.Pass;
+            }
+            _list.AddChild(head);
+            var grid = new GridContainer { Columns = Math.Clamp(keys.Count, 1, 3), MouseFilter = MouseFilterEnum.Ignore };
+            grid.AddThemeConstantOverride("h_separation", 22);
+            grid.AddThemeConstantOverride("v_separation", 4);
+            _list.AddChild(grid);
+            foreach (var key in keys)
+            {
+                int n = counts[key], keyCap = CapacityOf?.Invoke(key) ?? int.MaxValue;
+                var label = AddEntry(grid, key, 20, 15, withName: true);
+                label.Text = _listTexts[key] = StorageRules.Text(n, keyCap); // 0.32: every food item has its own cap
+                double fill = StorageRules.Fill(n, keyCap);
+                if (fill >= 0.9) label.AddThemeColorOverride("font_color", fill >= 1 ? new Color(1f, 0.45f, 0.4f) : UiTheme.Warning);
+                if (label.GetParent() is Control box)
+                {
+                    box.TooltipText = keyCap == int.MaxValue ? $"{VillageRules.NameOf(key)}: {UiTheme.Number(n)}"
+                        : $"{VillageRules.NameOf(key)}: {UiTheme.Number(n)} von {UiTheme.Number(keyCap)}" + (fill >= 1 ? "\nDas Lager dafür ist voll." : "");
+                    box.MouseFilter = MouseFilterEnum.Pass;
+                }
+            }
         }
-        _list.Columns = Math.Clamp(all.Count, 1, 3);
         _listPanel.Size = Vector2.Zero; // shrink to the new content
     }
 }

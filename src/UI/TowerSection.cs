@@ -11,8 +11,8 @@ namespace ModularSandbox.UI;
 
 /// <summary>
 /// 0.31 (agent U): the watchtower part of the building window (StorageWindow): range and damage at its level,
-/// the crew (archers up / places, on the way), every archer with "Hinauswerfen" (SetCrewCommand: one place
-/// less, the archer goes back to work), the allowed crew with − / +, and the hit points with the repair state
+/// the crew (archers up / places, on the way), every archer with "Hinauswerfen" (SetCrewCommand with Release;
+/// 0.33: a swap – another worker takes the place, the limit stays), the allowed crew with − / +, and the hit points with the repair state
 /// ("Selbst reparieren" lets Main start the hero's repair work). The upgrade is the window's UpgradeSection.
 /// </summary>
 public partial class TowerSection : PanelContainer
@@ -194,7 +194,7 @@ public partial class TowerSection : PanelContainer
         text.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         line.AddChild(text);
         var kick = CraftingStyle.SmallButton("Hinauswerfen", 0, 28, 13);
-        kick.TooltipText = "Der Schütze steigt herab und sucht sich andere Arbeit;\nder Platz bleibt frei (mit + wieder freigeben).";
+        kick.TooltipText = "Tauscht den Schützen aus: Er steigt herab und sucht sich andere Arbeit,\nein freier Arbeiter übernimmt seinen Platz.\nEr selbst darf erst nach einer Minute wieder auf diesen Turm.\nDie erlaubte Besatzung bleibt gleich (dafür − / +).";
         int index = _rows.Count;
         kick.Pressed += () => Kick(_rows[index].Id);
         line.AddChild(kick);
@@ -206,8 +206,7 @@ public partial class TowerSection : PanelContainer
         var b = _session?.Buildings?.Get(_buildingId);
         var def = BuildingDatabase.Get(b?.Def);
         if (b == null || unitId == 0) return;
-        int employed = _session.Units?.All.Count(u => u.Order == UnitOrder.Work && u.Target == b.Id) ?? 1;
-        Send(new SetCrewCommand(b.Id, Math.Max(0, Math.Min(TowerRules.CrewSlots(b, def), employed) - 1), unitId));
+        Send(new SetCrewCommand(b.Id, TowerRules.CrewSlots(b, def), unitId)); // 0.33: a swap, the limit stays
     }
 
     void ChangeCrew(int delta)

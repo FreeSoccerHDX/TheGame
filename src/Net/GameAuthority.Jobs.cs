@@ -846,6 +846,7 @@ public sealed partial class GameAuthority
             // 0.15: idle workers help on a site beyond its slots (JobRules.SiteWorkersWhenIdle), with a lower score.
             int slots = job.Order == UnitOrder.Build ? JobRules.SiteWorkersWhenIdle(job.Slots) : job.Slots;
             if (pr <= 0 || job.Blocked || job.Taken >= slots) continue;
+            if (job.Order == UnitOrder.Work && _kickCooldown.Count > 0 && KickedFrom(u.Id, job.Target)) continue; // 0.33: kicked from this tower a moment ago
             double d;
             long source = 0;
             if (bringLoad) d = Dist(u.X, u.Z, job.X, job.Z);

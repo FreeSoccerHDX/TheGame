@@ -20,6 +20,9 @@ public partial class Compass : Control
     /// <summary>0.32: waypoint marks on the rim: direction from the hero (world dx, dz) and colour; null = none.</summary>
     public Func<System.Collections.Generic.IReadOnlyList<(double Dx, double Dz, Color Color)>> Markers { get; set; }
 
+    /// <summary>0.33: the compass target ("Ziel" in the waypoint list): direction from the hero and colour; null = none.</summary>
+    public Func<(double Dx, double Dz, Color Color)?> Target { get; set; }
+
     /// <summary>0.15: the last click (tests): +1 = step, 0 = north.</summary>
     public int Clicks { get; private set; }
 
@@ -82,8 +85,25 @@ public partial class Compass : Control
         DrawColoredPolygon(new[] { c + dir * (r - 16), c + side * 6, c - side * 6 }, new Color(0.86f, 0.3f, 0.27f));
         DrawColoredPolygon(new[] { c - dir * (r - 16), c - side * 6, c + side * 6 }, new Color(0.85f, 0.88f, 0.9f));
         DrawWaypointMarks(c, r, a); // 0.32
+        DrawTarget(c, r, a); // 0.33
         var labelPos = c + dir * (r - 8) + new Vector2(-4.5f, 5f);
         DrawString(ThemeDB.FallbackFont, labelPos, "N", HorizontalAlignment.Left, -1, 13, UiTheme.Text);
+    }
+
+    /// <summary>0.33: the target as a bright pointer on the rim (outlined in the warning colour), drawn over the dots.</summary>
+    void DrawTarget(Vector2 c, float r, float yaw)
+    {
+        if (Target?.Invoke() is not { } t) return;
+        double len = Math.Sqrt(t.Dx * t.Dx + t.Dz * t.Dz);
+        if (len < 1e-3) return;
+        float x = (float)(t.Dx / len), z = (float)(t.Dz / len);
+        float cos = Mathf.Cos(yaw), sin = Mathf.Sin(yaw);
+        var d = new Vector2(x * cos - z * sin, x * sin + z * cos);
+        var side = new Vector2(-d.Y, d.X);
+        var tip = c + d * (r + 1f);
+        var pts = new[] { tip, c + d * (r - 11f) + side * 6.5f, c + d * (r - 11f) - side * 6.5f };
+        DrawColoredPolygon(pts, t.Color);
+        DrawPolyline(new[] { pts[0], pts[1], pts[2], pts[0] }, UiTheme.Warning, 2f, true);
     }
 
     /// <summary>0.32: small coloured dots on the rim towards the nearest waypoints (world north = −Z, turned with the camera).</summary>

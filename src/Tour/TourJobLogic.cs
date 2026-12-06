@@ -54,6 +54,7 @@ public partial class Main
 
             // 2) Demand-driven: room for two loads -> only a few automatic gatherers, never over the cap.
             // A tree inside the gather area of a drop-off (town centre or storehouse; the village itself is cleared).
+            EnsureTreesNear(team, 6); // 0.33: earlier steps may have felled the trees around the town centre
             ResourceNode tree = null;
             foreach (var drop in _session.Buildings.All.Where(b => b.Construction == null && VillageRules.TeamOf(b) == team && VillageRules.IsDropOff(BuildingDatabase.Get(b.Def))))
             {
@@ -77,6 +78,10 @@ public partial class Main
             IEnumerable<Unit> TeamChoppers() => _session.Units.All.Where(u => u.Team == team && u.Order == UnitOrder.Gather && u.GatherKind == ResourceKind.Tree && u.Auto && !u.Resting);
             var prios = new Dictionary<string, int>(JobRules.OffPriorities) { ["wood"] = JobRules.Normal };
             _authority.SetJobPriorities(team, prios);
+            // 0.33: workers of earlier steps chopping on a player's order (not automatic) would fill the last room
+            // before an automatic gatherer goes out (full tour: "at most 0 gatherers, wood 1320/1320"): they stop.
+            var ordered = _session.Units.All.Where(u => u.Team == team && u.Kind == UnitRules.Worker && !u.Auto && u.Order is UnitOrder.Gather or UnitOrder.Haul).Select(u => u.Id).ToList();
+            if (ordered.Count > 0) _authority.Handle(NetConst.HostNetId, new UnitOrderCommand(ordered, UnitOrder.Idle, 0, 0));
             SetWood(capW - 20);
             int maxWood = 0, maxMine = 0;
             ulong t0 = Time.GetTicksMsec();

@@ -332,7 +332,7 @@ public sealed partial class GameAuthority
             string id = ScriptVm.StrArg(a, 0, "game.fire_event");
             var def = EventDatabase.Get(id) ?? EventDatabase.Get("event." + id);
             if (def == null) throw new ScriptError($"game.fire_event: unbekanntes Ereignis „{id}“ (data/events.json)");
-            bool ready = EventRules.Ready(def.Id, EventNow, EventState.Cooldowns) && !(def.Choices.Count > 0 && EventState.Log.Any(e => e.Open));
+            bool ready = EventRules.Ready(def.Id, EventNow, EventState.Cooldowns) && !(def.Choices.Count > 0 && EventState.Log.Any(e => e.Open && EventRules.Of(e, team))); // 0.33: team 1's question
             var e = ready ? FireEvent(def.Id) : null;
             Acted(unit, "fire_event", $"{def.Id} {(e != null ? $"fired #{e.Id}" : "refused (cooldown or open question)")}");
             return ScriptVm.One(e != null);

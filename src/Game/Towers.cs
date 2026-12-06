@@ -5,8 +5,8 @@ namespace ModularSandbox.Game;
 // 0.31 (agent U): the watchtower window (TowerSection) and its rules. A watchtower can be upgraded twice like a
 // work building (UpgradeRules): each level adds an archer place (more arrows), 4 m range, a quarter more damage
 // per arrow and a quarter more hit points. "Besatzung" (Building.Crew, null = every place) limits how many
-// places the job board fills; "Hinauswerfen" lowers it by one and sends that archer back to work
-// (SetCrewCommand, GameAuthority.Towers.cs). Godot-free (CoreTests).
+// places the job board fills; "Hinauswerfen" (0.33) swaps that archer for another worker and keeps the limit
+// (SetCrewCommand with Release, GameAuthority.Towers.cs). Godot-free (CoreTests).
 
 /// <summary>Watchtower levels and the crew limit of work buildings.</summary>
 public static class TowerRules
@@ -19,6 +19,11 @@ public static class TowerRules
     public const float HealthPerLevel = 0.25f;
 
     public const string TextNotOwnTower = "Das ist nicht euer Wachturm";
+
+    /// <summary>0.33: seconds a kicked archer may not climb the same tower again ("Hinauswerfen" swaps him).</summary>
+    public const double KickCooldownSeconds = 60;
+    /// <summary>0.33: how far (m) an idle worker may be to take a kicked archer's place at once.</summary>
+    public const double SubstituteRange = 80;
 
     /// <summary>Shooting range of a tower at its level (before research and fog).</summary>
     public static double Range(Building b, DefenseDef d) => (d?.Range ?? 0) + RangePerLevel * UpgradeRules.Tier(b);

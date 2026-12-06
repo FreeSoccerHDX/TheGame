@@ -40,8 +40,18 @@ public partial class VillageWindow : Control
     const float PageWidth = 830;
     /// <summary>Highest page area (smaller screens: less, see FitPageHeight).</summary>
     const float MaxPageHeight = 470, MinPageHeight = 240;
-    /// <summary>The tab shown last (kept while the game runs; a new window opens on it).</summary>
-    static string _lastTab = TabVillage;
+    /// <summary>The tab shown last (a new window opens on it); 0.33: kept in the settings across starts.</summary>
+    static string _lastTab
+    {
+        get => GameSettings.Current.TownCentreTab == TabStock ? TabStock : TabVillage;
+        set
+        {
+            var settings = GameSettings.Current;
+            if (settings.TownCentreTab == value) return;
+            settings.TownCentreTab = value;
+            settings.Save();
+        }
+    }
     string _tab = TabVillage;
     readonly HBoxContainer _tabs;
     readonly Button _tabVillage, _tabStock;

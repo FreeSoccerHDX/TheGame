@@ -40,6 +40,8 @@ public partial class UnitView
     public int HitsSeen { get; private set; }
     /// <summary>0.32: attack starts of enemies seen through UnitStrikeEvents (tests).</summary>
     public int StrikesSeen { get; private set; }
+    /// <summary>0.33: blows of workers and soldiers seen through UnitStrikeEvents (tests).</summary>
+    public int OwnStrikesSeen { get; private set; }
     /// <summary>Death animations started (tests).</summary>
     public int DeathsSeen { get; private set; }
 
@@ -60,7 +62,8 @@ public partial class UnitView
         m.Visible = true;
         m.Position = s.Pos;
         m.Rotation = new Vector3(0f, s.Facing, 0f);
-        m.Animate(dt, s.Speed, u.Activity == UnitActivity.Work, EnemyDatabase.Get(u.Kind)?.AttackSeconds ?? 1.3f);
+        TroopModels.Update(m, u, _selected.Contains(u.Id), dt, (float)_time); // 0.33: team colour, selection, own troops' swings
+        m.Animate(dt, s.Speed, u.Activity == UnitActivity.Work, EnemyDatabase.Get(u.Kind)?.AttackSeconds ?? MilitaryRules.Get(u.Kind)?.AttackSeconds ?? 1.3f);
         _enemiesThisFrame++;
     }
 
@@ -195,7 +198,7 @@ public partial class UnitView
                 double dx = u.X - cx, dz = u.Z - cz;
                 if (dx * dx + dz * dz > r2) continue;
                 bool hostile = CombatRules.IsHostile(u);
-                float h = hostile && _enemyModels.TryGetValue(u.Id, out var m) ? m.Height : WorkerModel.Height;
+                float h = _enemyModels.TryGetValue(u.Id, out var m) ? m.Height : WorkerModel.Height; // 0.33: also the Reiter and the Rammbock
                 var top = s.Pos + new Vector3(0f, h + 0.25f, 0f);
                 if (cam.IsPositionBehind(top)) continue;
                 _bars.Entries.Add((cam.UnprojectPosition(top), CombatRules.Fraction(u), hostile, 1f));
@@ -240,6 +243,11 @@ public partial class UnitView
             // 0.32: an enemy starts an attack; its swing hits when the damage comes (CombatHitEvent after st.Windup s).
             StrikesSeen++;
             if (_enemyModels.TryGetValue(st.Unit, out var sm)) sm.StartStrike(st.Windup);
+            else if (_shown.TryGetValue(st.Unit, out var ss)) // 0.33: a worker's or soldier's blow (GameAuthority.Blows.cs)
+            {
+                OwnStrikesSeen++;
+                ss.Full?.Model.StartStrike(st.Windup);
+            }
             return;
         }
         if (e is BossSlamEvent bs && IsInstanceValid(this))

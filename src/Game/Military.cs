@@ -47,6 +47,18 @@ public sealed class TroopDef
     public string Tool { get; init; } = "sword";
     /// <summary>A short German description for the troop window.</summary>
     public string Description { get; init; } = "";
+    /// <summary>0.33: tech that unlocks training this kind (null = available from the start, the Krieger).</summary>
+    public string Tech { get; init; }
+    /// <summary>0.33: a mounted unit (Reiter): fast, charges; spears hit it harder (<see cref="MountedBonus"/>).</summary>
+    public bool Mounted { get; init; }
+    /// <summary>0.33: damage factor against mounted units (spears).</summary>
+    public float MountedBonus { get; init; } = 1f;
+    /// <summary>0.33: damage factor of the first blow after a run of at least MilitaryRules.ChargeDistance (Reiter).</summary>
+    public float ChargeBonus { get; init; } = 1f;
+    /// <summary>0.33: a siege engine (Rammbock): attacks only buildings, never units; takes little from arrows, much from blades.</summary>
+    public bool Siege { get; init; }
+    /// <summary>0.33: damage of one blow on a building (siege engines).</summary>
+    public float BuildingDamage { get; init; }
 
     public bool Ranged => Range > 0f;
 }
@@ -90,6 +102,14 @@ public static class MilitaryRules
 {
     public const string Warrior = "troop.warrior", Spearman = "troop.spearman", Archer = "troop.archer";
     public const string Barracks = "building.barracks", ArcheryRange = "building.archery_range";
+    /// <summary>0.33 (roadmap stage 54): the Reiter (Stall) and the Rammbock (Kaserne).</summary>
+    public const string Cavalry = "troop.cavalry", Ram = "troop.ram", Stable = "building.stable";
+    /// <summary>0.33: techs that unlock the troop kinds (each researched at the building that trains the kind).</summary>
+    public const string TechSpearman = "tech.troop_spearman", TechArcher = "tech.troop_archer", TechCavalry = "tech.troop_cavalry", TechRam = "tech.troop_ram";
+    /// <summary>0.33: a Reiter that ran at least this far (m) since its last blow charges (ChargeBonus).</summary>
+    public const double ChargeDistance = 6;
+    /// <summary>0.33: damage factors of hits on a siege engine (Rammbock): arrows and tower bolts glance off, blades and axes cut it.</summary>
+    public const float SiegeRangedTaken = 0.35f, SiegeMeleeTaken = 1.5f;
 
     /// <summary>Most soldiers waiting in one building's queue.</summary>
     public const int MaxQueue = 10;
@@ -123,6 +143,7 @@ public static class MilitaryRules
     public const string TextNotYourTroops = "Diese Truppen gehören einer anderen Fraktion";
     public const string TextRallySet = "Sammelpunkt gesetzt";
     public const string TextPvpOff = "Diese Einheit ist kein Gegner";
+    public const string TextNoSiegeTarget = "Der Rammbock greift nur Gebäude von Gegnern an (Krieg und PvP)";
 
     static readonly TroopDef[] _kinds =
     {
@@ -136,16 +157,31 @@ public static class MilitaryRules
         new()
         {
             Id = Spearman, Name = "Speerträger", Plural = "Speerträger", Building = Barracks, Health = 70, Damage = 7, AttackSeconds = 1.3f, Reach = 1.5f,
-            Armour = 1, Speed = 1.0f, Aggro = 12, BeastBonus = 1.6f, TrainSeconds = 22, Upkeep = 1, Tool = "spear",
+            Armour = 1, Speed = 1.0f, Aggro = 12, BeastBonus = 1.6f, MountedBonus = 2f, TrainSeconds = 22, Upkeep = 1, Tool = "spear", Tech = TechSpearman,
             Cost = new List<BuildCost> { new() { Item = VillageRules.Food, Amount = 35 }, new() { Item = "item.wood", Amount = 25 }, new() { Item = "item.stone", Amount = 5 } },
-            Description = "Hält Gegner mit dem langen Speer auf Abstand, stark gegen Wölfe.",
+            Description = "Hält Gegner mit dem langen Speer auf Abstand, stark gegen Wölfe und Reiter.",
         },
         new()
         {
             Id = Archer, Name = "Bogenschütze", Plural = "Bogenschützen", Building = ArcheryRange, Health = 45, Damage = 6, AttackSeconds = 1.8f, Reach = 0.6f,
-            Range = 16, Armour = 0, Speed = 1.05f, Aggro = 18, TrainSeconds = 20, Upkeep = 1, Tool = "bow",
+            Range = 16, Armour = 0, Speed = 1.05f, Aggro = 18, TrainSeconds = 20, Upkeep = 1, Tool = "bow", Tech = TechArcher,
             Cost = new List<BuildCost> { new() { Item = VillageRules.Food, Amount = 30 }, new() { Item = "item.wood", Amount = 30 } },
             Description = "Schießt Pfeile aus der Ferne wie ein Wachturm, verträgt aber wenig.",
+        },
+        // 0.33 (stage 54): the Reiter of the Stall and the Rammbock of the Kaserne.
+        new()
+        {
+            Id = Cavalry, Name = "Reiter", Plural = "Reiter", Building = Stable, Health = 110, Damage = 9, AttackSeconds = 1.4f, Reach = 0.9f,
+            Armour = 1, Speed = 1.75f, Aggro = 16, ChargeBonus = 2f, Mounted = true, TrainSeconds = 30, Upkeep = 2, Tool = "sword", Tech = TechCavalry,
+            Cost = new List<BuildCost> { new() { Item = VillageRules.Food, Amount = 80 }, new() { Item = "item.wood", Amount = 40 }, new() { Item = "item.stone", Amount = 20 } },
+            Description = "Schnell zu Pferd, der erste Hieb nach einem Anritt trifft doppelt. Schwach gegen Speerträger, frisst mehr.",
+        },
+        new()
+        {
+            Id = Ram, Name = "Rammbock", Plural = "Rammböcke", Building = Barracks, Health = 300, Damage = 0, AttackSeconds = 3f, Reach = 0.4f,
+            Armour = 2, Speed = 0.55f, Aggro = 14, Siege = true, BuildingDamage = 50, TrainSeconds = 35, Upkeep = 1, Tool = "ram", Tech = TechRam,
+            Cost = new List<BuildCost> { new() { Item = VillageRules.Food, Amount = 20 }, new() { Item = "item.wood", Amount = 150 }, new() { Item = "item.stone", Amount = 20 } },
+            Description = "Ein überdachter Baumstamm, von Soldaten geschoben: bricht Mauern, Tore und Türme feindlicher Clans. Langsam; Pfeile prallen ab, Klingen nicht.",
         },
     };
 
@@ -185,8 +221,25 @@ public static class MilitaryRules
 
     public static string RankName(int rank) => RankNames[Math.Clamp(rank, 0, RankNames.Length - 1)];
 
-    /// <summary>Experience a kill gives (by the kind of the fallen unit).</summary>
-    public static int KillXp(Unit fallen) => fallen == null ? 0 : fallen.Kind == CombatRules.Bandit ? 2 : IsSoldier(fallen) ? 3 : 1;
+    /// <summary>Experience a kill gives (by the kind of the fallen unit; 0.33: every bandit kind, a ram 3).</summary>
+    public static int KillXp(Unit fallen) => fallen == null ? 0 : fallen.Kind == WarbandRules.BanditRam ? 3 : CombatRules.IsBanditKind(fallen.Kind) ? 2 : IsSoldier(fallen) ? 3 : 1;
+
+    /// <summary>
+    /// 0.33: "Benötigt: Forschung Speerträger (Kaserne)" while the team has not researched the kind's tech, else null.
+    /// The Krieger needs nothing.
+    /// </summary>
+    public static string TroopLock(TroopDef def, TechTeamData t)
+    {
+        if (def?.Tech == null || TechDatabase.Get(def.Tech) == null || t?.Has(def.Tech) == true) return null;
+        var tech = TechDatabase.Get(def.Tech);
+        return $"Benötigt: Forschung {tech.Name} ({BuildingDatabase.Get(TechRules.BuildingOf(tech.Id))?.Name ?? "Kaserne"})";
+    }
+
+    /// <summary>0.33: true for a unit of a mounted kind (Reiter).</summary>
+    public static bool IsMounted(Unit u) => Get(u?.Kind)?.Mounted == true;
+
+    /// <summary>0.33: true for a siege engine (the player's Rammbock or the bandits' ram).</summary>
+    public static bool IsSiege(Unit u) => u != null && (Get(u.Kind)?.Siege == true || EnemyDatabase.Get(u.Kind)?.Siege == true);
 
     /// <summary>Damage and health factor of a rank.</summary>
     public static float RankFactor(int rank) => 1f + RankBonus * Math.Clamp(rank, 0, RankXp.Length - 1);
@@ -218,9 +271,21 @@ public static class MilitaryRules
         if (def == null) return 0f;
         float dmg = def.Damage * RankFactor(RankOf(u.Xp)) * (float)Math.Max(0.1, researchFactor);
         if (target != null && target.Kind == CombatRules.Wolf) dmg *= def.BeastBonus;
+        if (IsMounted(target)) dmg *= def.MountedBonus; // 0.33: spears against Reiter
         if (hungry) dmg *= HungryDamage;
         return dmg;
     }
+
+    /// <summary>0.33: the Reiter's charge: <paramref name="blow"/> times ChargeBonus after a run of ChargeDistance since the last blow.</summary>
+    public static float Charge(TroopDef def, float blow, double ranSinceLastBlow) =>
+        def != null && def.ChargeBonus > 1f && ranSinceLastBlow >= ChargeDistance ? blow * def.ChargeBonus : blow;
+
+    /// <summary>
+    /// 0.33: damage a siege engine takes from a hit (<paramref name="ranged"/>: arrows and tower bolts glance off, blades
+    /// cut it); other units take the hit unchanged.
+    /// </summary>
+    public static float SiegeTaken(Unit target, float amount, bool ranged) =>
+        IsSiege(target) ? amount * (ranged ? SiegeRangedTaken : SiegeMeleeTaken) : amount;
 
     /// <summary>Armour of a soldier: its kind's plus the research bonus ("troop.armour", flat) plus 1 at Elite.</summary>
     public static float ArmourOf(Unit u, double researchArmour)
@@ -301,7 +366,7 @@ public static class MilitaryRules
         if (def == null) return "";
         string what = u.Order switch
         {
-            UnitOrder.Move => "marschiert",
+            UnitOrder.Build => "greift ein Gebäude an", // 0.33: the Rammbock
             UnitOrder.Attack => "greift an",
             UnitOrder.Patrol => u.Activity == UnitActivity.Work ? "kämpft auf Patrouille" : "patrouilliert",
             _ when u.Activity == UnitActivity.Work => "kämpft",
@@ -321,9 +386,14 @@ public static class MilitaryRules
     public static string StatsText(TroopDef def)
     {
         if (def == null) return "";
-        string s = $"{def.Health:0} Leben · {def.Damage:0} Schaden alle {def.AttackSeconds:0.0} s · Rüstung {def.Armour:0}";
+        string s = def.Siege
+            ? $"{def.Health:0} Leben · {def.BuildingDamage:0} Schaden an Gebäuden alle {def.AttackSeconds:0.0} s · Rüstung {def.Armour:0}"
+            : $"{def.Health:0} Leben · {def.Damage:0} Schaden alle {def.AttackSeconds:0.0} s · Rüstung {def.Armour:0}";
         if (def.Ranged) s += $" · Reichweite {def.Range:0} m";
         if (def.BeastBonus > 1f) s += $" · +{(def.BeastBonus - 1f) * 100:0} % gegen Wölfe";
+        if (def.MountedBonus > 1f) s += $" · +{(def.MountedBonus - 1f) * 100:0} % gegen Reiter"; // 0.33
+        if (def.ChargeBonus > 1f) s += $" · Anritt ×{def.ChargeBonus:0}";
+        if (def.Speed > 1.3f || def.Speed < 0.8f) s += $" · Tempo ×{def.Speed:0.0#}";
         return s.Replace('.', ',');
     }
 }

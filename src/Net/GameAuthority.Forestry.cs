@@ -15,6 +15,10 @@ namespace ModularSandbox.Net;
 // 0.32 natural regrowth: a cleared stump spot sprouts a wild sapling of the same kind with a chance, 4–10 minutes
 // later (ForestryRules.SproutAt; TreePlant.Wild, foresters do not count it). Runs in the same 2 s scan for every
 // region, near or far from the players, so felled forests come back without a forester (only more slowly and thinner).
+// 0.33 (worker levels 0-1): nobody takes jobs from the job board there, so no carrier hauls the saplings of felled trees
+// out of their bags (piles) and none brings them to the forester. A forester's own worker therefore picks up saplings
+// lying in bags within SaplingFetchRange of his work area when his storage has none: he walks to the bag, puts the
+// saplings into his basket (the forester's storage) and plants them as usual. Level 2 keeps the job board (carriers).
 public sealed partial class GameAuthority
 {
     /// <summary>A stump vanished (node) — tests, logs.</summary>
@@ -26,6 +30,14 @@ public sealed partial class GameAuthority
     /// <summary>0.32: wild saplings that sprouted on cleared stump spots (tests, logs).</summary>
     public event Action<ResourceId> WildSprouted;
     public int WildSprouts { get; private set; }
+
+    /// <summary>0.33: how far around his work area a forester on worker level 0-1 picks up saplings from bags (piles).</summary>
+    public const double SaplingFetchRange = 60;
+    /// <summary>0.33: real seconds between two looks for a bag with saplings (per forester worker; cheap with many piles).</summary>
+    const double SaplingLookSeconds = 4;
+    readonly Dictionary<long, double> _saplingLook = new();
+    /// <summary>0.33: saplings a forester picked up from a bag (forester building, pile, count) — tests, logs.</summary>
+    public event Action<long, long, int> SaplingsFetched;
 
     /// <summary>PlantSaplingCommand / SetWorkAreaCommand; true if the command was one of them.</summary>
     bool HandleForestry(int netId, Player p, GameCommand command)
@@ -139,12 +151,19 @@ public sealed partial class GameAuthority
             {
                 string item = Count(b, ForestryRules.SaplingBroadleaf) > 0 ? ForestryRules.SaplingBroadleaf
                     : Count(b, ForestryRules.SaplingConifer) > 0 ? ForestryRules.SaplingConifer : null;
+                if (item == null && FindSaplingPile(u, b, j)) return; // 0.33: levels 0-1 fetch saplings from bags themselves
                 if (item == null || GrowingSaplings(b) >= FoodRules.MaxSaplings || !FindForestSpot(u, b, j))
                 {
                     Rest(u, j, f);
                     return;
                 }
                 j.Item = item;
+            }
+            if (j.Node != null && j.Node.StartsWith(PileTag, StringComparison.Ordinal))
+            {
+                if (!GoTo(u, j, j.GoX, j.GoZ)) return;
+                FetchSaplings(b, j); // 0.33
+                return;
             }
             if (!GoTo(u, j, j.GoX, j.GoZ)) return;
             j.Phase = FoodPhase.Work;
@@ -161,6 +180,65 @@ public sealed partial class GameAuthority
         var (got, n) = ExtractFrom(b, it => it == j.Item, 1);
         if (got == null || n <= 0) return;
         PlantAt(id, j.TX, j.TZ, ForestryRules.ConiferOf(got), b.Id, 0);
+    }
+
+    const string PileTag = "pile:";
+
+    /// <summary>
+    /// 0.33: a forester's worker on level 0-1 with no sapling in store looks (every few seconds) for the nearest bag
+    /// (pile) with saplings within <see cref="SaplingFetchRange"/> of his work area and sets out for it.
+    /// </summary>
+    bool FindSaplingPile(Unit u, Building b, FoodJob j)
+    {
+        if (IntelligenceRules.UsesBoard(WorkerLevel(u)) || Piles == null) return false; // level 2+: carriers do it
+        if (Room(b, ForestryRules.SaplingBroadleaf) <= 0 && Room(b, ForestryRules.SaplingConifer) <= 0) return false;
+        if (_saplingLook.TryGetValue(u.Id, out double next) && JobTime < next) return false;
+        _saplingLook[u.Id] = JobTime + SaplingLookSeconds;
+        var (cx, cz) = ForestryRules.AreaCentre(b);
+        var busy = new HashSet<string>(_foodJobs.Where(kv => kv.Key != u.Id && kv.Value.Node != null).Select(kv => kv.Value.Node));
+        ItemPile best = null;
+        double bestD = double.MaxValue;
+        foreach (var pile in Piles.Near(cx, cz, SaplingFetchRange))
+        {
+            if (pile.Items == null || !pile.Items.Any(e => e != null && e.Count > 0 && ForestryRules.IsSapling(e.Item))) continue;
+            if (busy.Contains(PileTag + pile.Id)) continue;
+            double d = FoodDist(pile.X, pile.Z, u.X, u.Z);
+            if (d < bestD) (best, bestD) = (pile, d);
+        }
+        if (best == null) return false;
+        SetTarget(j, best.X, best.Z, best.X, best.Z);
+        j.Node = PileTag + best.Id;
+        return true;
+    }
+
+    /// <summary>0.33: at the bag: the saplings go into the forester's storage (his basket); the rest of the bag stays.</summary>
+    void FetchSaplings(Building b, FoodJob j)
+    {
+        j.HasTarget = false;
+        j.Moving = false;
+        long id = long.TryParse(j.Node.AsSpan(PileTag.Length), out long v) ? v : 0;
+        j.Node = null;
+        var pile = Piles.Get(id);
+        if (pile?.Items == null) return;
+        var rest = pile.Clone();
+        rest.Items = pile.Items.Where(e => e != null).Select(e => new SlotData { Slot = e.Slot, Item = e.Item, Count = e.Count, Wear = e.Wear }).ToList();
+        int taken = 0;
+        foreach (var e in rest.Items)
+        {
+            if (e.Count <= 0 || !ForestryRules.IsSapling(e.Item)) continue;
+            int put = InsertInto(b, e.Item, Math.Min(e.Count, Room(b, e.Item)));
+            e.Count -= put;
+            taken += put;
+        }
+        if (taken <= 0) return;
+        rest.Items.RemoveAll(e => e.Count <= 0);
+        if (rest.Items.Count == 0)
+        {
+            Piles.Remove(pile.Id);
+            Sink?.Broadcast(new PileRemovedEvent(pile.Id));
+        }
+        else if (Piles.Upsert(rest) is { } stored) Sink?.Broadcast(new PileUpsertEvent(stored.Clone(), 0));
+        SaplingsFetched?.Invoke(b.Id, id, taken);
     }
 
     bool FindForestSpot(Unit u, Building b, FoodJob j)

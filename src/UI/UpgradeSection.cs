@@ -82,7 +82,7 @@ public partial class UpgradeSection : PanelContainer
         }
         if (level >= UpgradeRules.MaxLevel)
         {
-            _detail.Text = $"{UpgradeRules.TextMaxLevel}.\n" + (def.WorkerSlots > 0 ? $"Arbeiter: {UpgradeRules.WorkerSlots(b, def)}" : $"Leistung: {GeneratorRules.Output(b, def):0} kW") // 0.32: generator
+            _detail.Text = $"{UpgradeRules.TextMaxLevel}.\n" + (def.WorkerSlots > 0 && !GeneratorRules.UpgradesEfficiency(def) ? $"Arbeiter: {UpgradeRules.WorkerSlots(b, def)}" : $"Leistung: {GeneratorRules.Output(b, def):0} kW") // 0.32: generator
                 + (def.StorageSlots > 0 ? $" · Lagerplätze: {UpgradeRules.StorageSlots(b, def)}" : "");
             _upgrade.Visible = false;
             return;

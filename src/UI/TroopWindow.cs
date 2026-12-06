@@ -28,6 +28,7 @@ public partial class TroopWindow : Control
     readonly ProgressBar _bar;
     readonly Button _cancel, _rallyButton, _research;
     readonly Dictionary<string, Button> _train = new();
+    readonly Dictionary<string, Label> _locks = new(); // 0.33: "Benötigt: Forschung …" per card
 
     WorldSession _session;
     long _building;
@@ -84,7 +85,7 @@ public partial class TroopWindow : Control
         _research = CraftingStyle.SmallButton("Forschung", 110, 30, 14);
         _research.Name = "Research";
         _research.FocusMode = FocusModeEnum.None;
-        _research.TooltipText = "Forschung für die Truppen: Waffen, Rüstung, Pfeile";
+        _research.TooltipText = "Forschung für die Truppen: Waffen, Rüstung, Pfeile\nund die Freischaltung neuer Truppenarten (0.33)";
         _research.Pressed += OpenResearch;
         header.AddChild(_research);
         var close = UiTheme.Button("×", 34, 34, 22);
@@ -223,6 +224,14 @@ public partial class TroopWindow : Control
             string problem = MilitaryRules.TrainProblem(k, queued, workers, allQueued, cap, item => _session.Village?.Count(Team, item) ?? 0);
             if (b.Construction != null) problem = "Noch im Bau";
             if (VillageRules.TeamOf(b) != Team) problem = DiplomacyRules.TextNotYours;
+            string locked = MilitaryRules.TroopLock(k, _session.Tech?.Of(Team));
+            if (locked != null && problem != DiplomacyRules.TextNotYours)
+                problem = $"{k.Name} ist noch nicht freigeschaltet.\n{locked}\n(Knopf „Forschung“ oben rechts)"; // 0.33 unlocks
+            if (_locks.TryGetValue(k.Id, out var lockLabel) && IsInstanceValid(lockLabel))
+            {
+                lockLabel.Visible = locked != null;
+                lockLabel.Text = locked ?? "";
+            }
             btn.Disabled = problem != null;
             btn.TooltipText = problem ?? $"{k.Name} ausbilden: {MilitaryRules.CostText(k)}, {k.TrainSeconds:0} s";
             if (_train.TryGetValue(k.Id + "#5", out var five) && IsInstanceValid(five))
@@ -248,12 +257,14 @@ public partial class TroopWindow : Control
         _cancel.Disabled = queued == 0;
         _rally.Text = q?.Rally == true ? $"Sammelpunkt: gesetzt ({q.RallyX:0}, {q.RallyZ:0})" : "Sammelpunkt: keiner – neue Truppen bleiben an der Kaserne";
         if (q?.Rally != true && def.Id == MilitaryRules.ArcheryRange) _rally.Text = "Sammelpunkt: keiner – neue Truppen bleiben am Schießstand";
+        if (q?.Rally != true && def.Id == MilitaryRules.Stable) _rally.Text = "Sammelpunkt: keiner – neue Truppen bleiben am Stall";
     }
 
     void BuildCards(List<TroopDef> kinds)
     {
         foreach (var c in _cards.GetChildren()) c.QueueFree();
         _train.Clear();
+        _locks.Clear();
         foreach (var k in kinds)
         {
             var box = new PanelContainer { MouseFilter = MouseFilterEnum.Pass, Name = k.Id };
@@ -270,6 +281,11 @@ public partial class TroopWindow : Control
             text.AddChild(desc);
             text.AddChild(CraftingStyle.Text(MilitaryRules.StatsText(k), 13, UiTheme.Text));
             text.AddChild(CraftingStyle.Text($"Kosten: {MilitaryRules.CostText(k)} · {k.TrainSeconds:0} s · Unterhalt {k.Upkeep} Nahrung/min", 13, UiTheme.AccentHover));
+            var lockText = CraftingStyle.Text("", 13, UiTheme.Danger, bold: true);
+            lockText.Name = "Lock";
+            lockText.Visible = false;
+            text.AddChild(lockText);
+            _locks[k.Id] = lockText;
             var buttons = CraftingStyle.Quiet(UiTheme.VBox(4));
             buttons.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             row.AddChild(buttons);
@@ -314,4 +330,8 @@ public partial class TroopWindow : Control
     public Rect2 RallyRect => IsOpen ? _rallyButton.GetGlobalRect() : new Rect2();
     public string QueueText => _queueText.Text;
     public string PopulationText => _population.Text;
+    /// <summary>0.33 (tests): the card's "Benötigt: Forschung …" line ("" when the kind is unlocked) and the train button state.</summary>
+    public string LockText(string kind) => _locks.TryGetValue(kind, out var l) && IsInstanceValid(l) && l.Visible ? l.Text : "";
+    public bool TrainDisabled(string kind) => !_train.TryGetValue(kind, out var b) || !IsInstanceValid(b) || b.Disabled;
+    public string TrainTooltip(string kind) => _train.TryGetValue(kind, out var b) && IsInstanceValid(b) ? b.TooltipText : "";
 }

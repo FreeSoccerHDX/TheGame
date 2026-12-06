@@ -4,6 +4,7 @@
 Usage:  python -I tools/generate_icons_military.py [output_dir] [preview.png]
 Default output: assets/icons next to this tools folder; a contact sheet only if a preview path is given.
   archery_range.png   a straw target with red and white rings on a wooden stand, an arrow in it, a bow beside
+  stable.png          (0.33) a timber stable with a sloped roof, a horse head over the half door, a horseshoe
 Fixed seed: the output is reproducible.
 """
 import sys
@@ -50,8 +51,39 @@ def icon_archery_range(ic, rng):
         L.line([(90, 114), (90, 426)], STRING, 4)
 
 
+ROOF = (122, 72, 50)
+COAT = (126, 80, 46)
+MANE = (40, 30, 24)
+IRON = (150, 156, 164)
+
+
+def icon_stable(ic, rng):
+    # 0.33 military: the Stall
+    with ic.piece() as L:
+        # walls and the dark opening
+        L.poly([(90, 250), (420, 250), (420, 450), (90, 450)], WOOD[1])
+        L.poly([(170, 290), (340, 290), (340, 450), (170, 450)], WOOD_DARK[2])
+    with ic.piece() as L:
+        # sloped roof
+        L.poly([(60, 262), (452, 262), (400, 140), (110, 140)], ROOF)
+    with ic.piece() as L:
+        # horse head looking out over the half door
+        L.poly([(220, 360), (300, 360), (300, 250), (262, 220), (210, 300)], COAT)
+        L.poly([(212, 300), (262, 220), (250, 210), (196, 296)], MANE)
+        L.poly([(262, 222), (276, 190), (288, 228)], COAT)
+        L.circle((272, 262), 9, MANE)
+    with ic.piece() as L:
+        # half door
+        L.poly([(170, 360), (340, 360), (340, 450), (170, 450)], WOOD[2])
+        L.line([(170, 405), (340, 405)], WOOD_DARK[1], 8)
+    with ic.piece() as L:
+        # horseshoe on the right
+        L.line([(380, 470), (370, 400), (400, 360), (440, 360), (470, 400), (460, 470)], IRON, 22)
+
+
 ICONS = [
     ("archery_range", icon_archery_range),
+    ("stable", icon_stable),
 ]
 
 

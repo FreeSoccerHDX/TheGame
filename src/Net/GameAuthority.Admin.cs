@@ -291,7 +291,7 @@ public sealed partial class GameAuthority
                 else if (WeatherSchedule.Parse(arg) is { } w) Clock.WeatherOverride = w;
                 else return ("Wetter: klar, bewölkt, nebel, regen, gewitter, schnee oder auto.", true);
                 BroadcastClock();
-                return ($"Wetter: {WeatherSchedule.Name(Clock.Weather.To)}{(Clock.WeatherOverride == null ? " (wechselt wieder von selbst)" : "")}.", false);
+                return ($"Wetter: {WeatherSchedule.Describe(Clock.Weather)}{(Clock.WeatherOverride == null ? " (wechselt wieder von selbst)" : "")}.", false);
             }
             case "say":
             {

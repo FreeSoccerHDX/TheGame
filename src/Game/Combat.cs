@@ -57,6 +57,12 @@ public sealed class EnemyKindDef
     public float FleeDistance { get; set; } = 8f;
     /// <summary>What it leaves behind (rolled once on death).</summary>
     public List<EnemyLoot> Loot { get; set; } = new();
+    /// <summary>0.33: shooting range in metres (0 = melee): bandit archers shoot arrows from afar.</summary>
+    public float Range { get; set; }
+    /// <summary>0.33: a siege engine (the bandits' Rammbock): only attacks buildings, never heroes or units.</summary>
+    public bool Siege { get; set; }
+    /// <summary>0.33: damage of one blow on a building (0 = its Damage).</summary>
+    public float BuildingDamage { get; set; }
 }
 
 /// <summary>A loot entry: <see cref="Min"/>..<see cref="Max"/> of an item with a chance.</summary>
@@ -193,6 +199,25 @@ public static class EnemyDatabase
                 Speed = 1.05f, AggroDay = 12, AggroNight = 12, Leash = 40, WanderRadius = 8,
                 Loot = new List<EnemyLoot> { new() { Item = "item.flint", Min = 1, Max = 3 }, new() { Item = "item.dried_meat", Min = 1, Max = 2, Chance = 0.6f } },
             },
+            // 0.33 (stage 54): the organised troops of bandits and hostile factions (WarbandRules).
+            new()
+            {
+                Id = WarbandRules.BanditWarrior, Name = "Banditenkrieger", Plural = "Banditenkrieger", Health = 75, Damage = 8, AttackSeconds = 1.5f, Reach = 0.9f,
+                Radius = 0.32f, Speed = 1.0f, AggroDay = 14, AggroNight = 14, Leash = 45, WanderRadius = 6,
+                Loot = new List<EnemyLoot> { new() { Item = "item.flint", Min = 1, Max = 3 }, new() { Item = "item.dried_meat", Min = 1, Max = 2, Chance = 0.6f } },
+            },
+            new()
+            {
+                Id = WarbandRules.BanditArcher, Name = "Banditenschütze", Plural = "Banditenschützen", Health = 40, Damage = 6, AttackSeconds = 2.2f, Reach = 0.8f,
+                Range = 14, Radius = 0.3f, Speed = 1.0f, AggroDay = 16, AggroNight = 16, Leash = 45, WanderRadius = 6,
+                Loot = new List<EnemyLoot> { new() { Item = "item.sticks", Min = 2, Max = 4 }, new() { Item = "item.flint", Min = 1, Max = 2, Chance = 0.5f } },
+            },
+            new()
+            {
+                Id = WarbandRules.BanditRam, Name = "Rammbock", Plural = "Rammböcke", Health = 260, Damage = 0, BuildingDamage = 50, AttackSeconds = 3f, Reach = 0.4f,
+                Radius = 0.8f, Speed = 0.55f, AggroDay = 0, AggroNight = 0, Leash = 60, WanderRadius = 4, Siege = true,
+                Loot = new List<EnemyLoot> { new() { Item = "item.wood", Min = 6, Max = 12 } },
+            },
         },
         Spawn = new EnemySpawnRules(),
         Modes = new Dictionary<string, EnemyModeDef>
@@ -302,7 +327,10 @@ public static class CombatRules
     public const string TextAlarmOff = "Entwarnung – die Arbeiter gehen wieder an die Arbeit";
 
     /// <summary>True for enemies (hostile team or an enemy kind).</summary>
-    public static bool IsHostile(Unit u) => u != null && (u.Team == HostileTeam || u.Kind == Wolf || u.Kind == Bandit);
+    public static bool IsHostile(Unit u) => u != null && (u.Team == HostileTeam || u.Kind == Wolf || IsBanditKind(u.Kind));
+
+    /// <summary>0.33: the bandit and every kind of its organised troops ("bandit_warrior", "bandit_archer", "bandit_ram"): they raid villages.</summary>
+    public static bool IsBanditKind(string kind) => kind != null && (kind == Bandit || kind.StartsWith("bandit_", StringComparison.Ordinal));
 
     /// <summary>Full health of a unit (worker, or the enemy kind times the mode's multiplier at spawn; stored per unit as damage taken).</summary>
     public static float MaxHealth(Unit u)
@@ -321,7 +349,8 @@ public static class CombatRules
     public static float Fraction(Unit u) => Math.Clamp(Health(u) / MaxHealth(u), 0f, 1f);
 
     /// <summary>Body radius of a unit (workers: UnitRules.Radius).</summary>
-    public static float RadiusOf(Unit u) => IsHostile(u) ? EnemyDatabase.Get(u.Kind)?.Radius ?? 0.35f : UnitRules.Radius;
+    public static float RadiusOf(Unit u) => IsHostile(u) ? EnemyDatabase.Get(u.Kind)?.Radius ?? 0.35f
+        : MilitaryRules.Get(u?.Kind) is { } t && (t.Siege || t.Mounted) ? (t.Siege ? 0.8f : 0.45f) : UnitRules.Radius; // 0.33: the Rammbock and the Reiter are bigger
 
     /// <summary>
     /// The hero's weapon from the inventory: the item with the highest Damage (weapons), else an axe,

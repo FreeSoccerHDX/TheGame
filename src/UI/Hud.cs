@@ -209,6 +209,7 @@ public partial class Hud : Control
         if (Inventory.IsOpen) lowest = Mathf.Max(lowest, Inventory.PanelRect.End.Y);
         if (Crafting.IsOpen) lowest = Mathf.Max(lowest, Crafting.PanelRect.End.Y);
         if (Storage.IsOpen) lowest = Mathf.Max(lowest, Storage.PanelRect.End.Y);
+        lowest = Mathf.Max(lowest, HudColumn.ColumnBottom); // 0.33 (N2): never over the right column (minimap, event card, profiler)
         Feed.MaxHeight = lowest > 0 ? Mathf.Max(0, Size.Y - FeedBottom - lowest - 10) : float.PositiveInfinity;
         var mouse = GetViewport().GetMousePosition();
         bool overMachine = GetNodeOrNull<MachineWindow>("Machine") is { IsOpen: true } mw && mw.PanelRect.HasPoint(mouse);

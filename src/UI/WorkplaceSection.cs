@@ -316,7 +316,7 @@ public partial class WorkplaceSection : PanelContainer
     /// <summary>A short hint of what is special about the building ("" = none; the description is the tooltip).</summary>
     static string DetailOf(BuildingDef def) => def.Id switch
     {
-        FoodRules.Forester => "Setzlinge kannst du selbst hineinlegen (Shift+Klick im Inventar) und wieder herausnehmen.",
+        FoodRules.Forester => "Setzlinge kannst du selbst hineinlegen (Shift+Klick im Inventar) und wieder herausnehmen. Auf Arbeiter-Stufe 0–1 holt der Förster Setzlinge aus Beuteln gefällter Bäume in der Nähe selbst.",
         FoodRules.Mill => "Der Müller mahlt drinnen und kommt zum Tragen heraus.",
         SawmillRules.Sawmill => "Träger holen das Holz selbst aus dem Dorflager und bringen die Bretter hin.",
         _ when MineRules.IsMine(def) => "Die Bergleute arbeiten drinnen und tragen jede Ladung ins Lager.",

@@ -45,6 +45,13 @@ public partial class Main
                 tech.Team(team).Age = "age.village";
                 tech.Raise(team);
             }
+            // 0.33: Speerträger and Bogenschützen need their research (TourCavalry shows the unlock itself).
+            foreach (var id in new[] { MilitaryRules.TechSpearman, MilitaryRules.TechArcher })
+                if (!tech.Team(team).Researched.Contains(id)) tech.Team(team).Researched.Add(id);
+            tech.Raise(team);
+            _authority.VillageDeposit(team, "item.wood", 300); // 0.33: before OpenGround (it checks the cost too)
+            _authority.VillageDeposit(team, "item.stone", 120);
+            _authority.VillageDeposit(team, "item.bread", 60);
             var bdef = BuildingDatabase.Get(MilitaryRules.Barracks);
             var tf = tc.GetFootprint();
             if (OpenGround(bdef, tf.CenterX - 20, tf.CenterZ + 20, 12, 160, noUnits: true) is not { } g)
@@ -62,9 +69,6 @@ public partial class Main
             int residents = _session.Units.All.Count(u => u.Team == team);
             for (int i = 0; VillageRules.Capacity(_session.Buildings.All, team) < residents + 12 && i < 60; i++)
                 _session.Buildings.Add(new Building { Def = "building.house", X = gx - 60 - (i % 10) * 5, Z = gz + 40 + (i / 10) * 5, Team = team, Owner = owner });
-            _authority.VillageDeposit(team, "item.wood", 300);
-            _authority.VillageDeposit(team, "item.stone", 120);
-            _authority.VillageDeposit(team, "item.bread", 60);
             _world.TeleportPlayer(gx - 3.5, gz - 5);
             rig.RotateTo(0f);
             rig.ZoomTo(16f, 52f);

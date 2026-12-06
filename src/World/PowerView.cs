@@ -130,12 +130,15 @@ public partial class PowerView : Node3D
             var pa = Anchor(a);
             var pb = Anchor(b);
             if (pa == null || pb == null) continue;
-            // slight sag: two segments through a lowered middle point
-            var mid = (pa.Value + pb.Value) * 0.5f + Vector3.Down * 0.25f;
-            _mesh.SurfaceAddVertex(pa.Value);
-            _mesh.SurfaceAddVertex(mid);
-            _mesh.SurfaceAddVertex(mid);
-            _mesh.SurfaceAddVertex(pb.Value);
+            // slight sag; 0.33: a curve that hangs deeper on long (pylon) spans
+            float sag = 0.25f + 0.02f * pa.Value.DistanceTo(pb.Value);
+            const int parts = 6;
+            for (int i = 0; i < parts; i++)
+            {
+                float t0 = (float)i / parts, t1 = (float)(i + 1) / parts;
+                _mesh.SurfaceAddVertex(pa.Value.Lerp(pb.Value, t0) + Vector3.Down * (sag * 4f * t0 * (1 - t0)));
+                _mesh.SurfaceAddVertex(pa.Value.Lerp(pb.Value, t1) + Vector3.Down * (sag * 4f * t1 * (1 - t1)));
+            }
             WireCount++;
         }
         if (WireCount == 0)
@@ -160,7 +163,7 @@ public partial class PowerView : Node3D
         var targets = new List<Vector3>();
         if (PowerRules.IsPowerNode(gdef) && _view?.Buildings?.GetNodeOrNull<Node3D>("Ghost") is { Visible: true } gnode)
         {
-            float gh = gdef.PowerRange > 0 ? PowerModels.PoleTop - 0.05f : gdef.Height * 0.7f;
+            float gh = PowerModels.WireHeight(gdef); // 0.33: the pylon is taller
             from = gnode.GlobalPosition + Vector3.Up * gh;
             var g = new PowerRules.Node(ghost, gdef, ghost.GetFootprint(gdef));
             foreach (var b in _store.All)
@@ -197,7 +200,7 @@ public partial class PowerView : Node3D
         var node = _view?.Buildings?.GetNodeOrNull<Node3D>($"Building{b.Id}");
         if (node == null) return null;
         var def = BuildingDatabase.Get(b.Def);
-        float h = def?.PowerRange > 0 ? PowerModels.PoleTop - 0.05f : (def?.Height ?? 1f) * 0.7f;
+        float h = PowerModels.WireHeight(def); // 0.33: the pylon is taller
         return node.GlobalPosition + Vector3.Up * h;
     }
 

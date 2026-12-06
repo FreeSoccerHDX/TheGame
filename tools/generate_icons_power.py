@@ -9,7 +9,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "assets" / "icons"
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+OUT = Path(ARGS[0]) if ARGS else ROOT / "assets" / "icons"
 S = 4  # supersampling
 WOOD, WOOD_D, STONE, IRON, GLOW, WATER, OUTLINE = (170, 120, 70), (96, 64, 38), (140, 138, 130), (80, 84, 92), (255, 222, 120), (70, 140, 200), (30, 22, 16)
 
@@ -73,6 +74,25 @@ def power_pole():
     finish(img, "power_pole.png")
 
 
+def power_pylon():
+    """0.33: Hochspannungsmast - stone base, tall metal lattice, two cross arms with insulators."""
+    img = canvas()
+    d = ImageDraw.Draw(img)
+    d.rectangle(p(40, 100, 88, 120), fill=STONE, outline=OUTLINE, width=3 * S)
+    d.polygon(p(48, 100, 80, 100, 70, 12, 58, 12), fill=(0, 0, 0, 0), outline=OUTLINE)
+    d.line(p(48, 100, 58, 12), fill=IRON, width=5 * S)
+    d.line(p(80, 100, 70, 12), fill=IRON, width=5 * S)
+    for y0, y1 in ((100, 78), (78, 56), (56, 34), (34, 14)):
+        w0, w1 = 16 - (100 - y0) * 0.11, 16 - (100 - y1) * 0.11
+        d.line(p(64 - w0, y0, 64 + w1, y1), fill=IRON, width=3 * S)
+        d.line(p(64 + w0, y0, 64 - w1, y1), fill=IRON, width=3 * S)
+    for y, half in ((26, 40), (46, 32)):
+        d.rectangle(p(64 - half, y, 64 + half, y + 6), fill=IRON, outline=OUTLINE, width=2 * S)
+        for x in (64 - half + 4, 64 + half - 4):
+            d.rectangle(p(x - 3, y + 6, x + 3, y + 16), fill=(230, 230, 236), outline=OUTLINE, width=2 * S)
+    finish(img, "power_pylon.png")
+
+
 def lamp():
     img = canvas()
     d = ImageDraw.Draw(img)
@@ -86,5 +106,9 @@ def lamp():
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    water_wheel(); burner_generator(); power_pole(); lamp()
-    print("wrote 4 icons to", OUT)
+    if "--pylon" in sys.argv:  # 0.33: only the new icon (the others stay byte-identical)
+        power_pylon()
+        print("wrote power_pylon.png to", OUT)
+    else:
+        water_wheel(); burner_generator(); power_pole(); power_pylon(); lamp()
+        print("wrote 5 icons to", OUT)

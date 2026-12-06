@@ -298,12 +298,12 @@ public sealed partial class GameAuthority
     {
         Name = "waypoint",
         Aliases = new[] { "wegpunkt", "wp" },
-        Usage = "/wegpunkt <liste|hier> [Name]",
+        Usage = "/wegpunkt <liste|hier|fenster> [Name]",
         Description = "Eigene und geteilte Wegpunkte auflisten oder hier einen setzen",
-        Details = "/wegpunkt liste – alle Wegpunkte, die du sehen darfst, mit Entfernung und Richtung.\n/wegpunkt hier [Name] – setzt an deinem Standort einen Wegpunkt (nur für dich; Teilen im Fenster auf der Karte).",
+        Details = "/wegpunkt fenster (oder /wegpunkt allein) – öffnet die Wegpunkte-Liste (auch Taste L).\n/wegpunkt liste – alle Wegpunkte, die du sehen darfst, mit Entfernung und Richtung.\n/wegpunkt hier [Name] – setzt an deinem Standort einen Wegpunkt (nur für dich; Teilen im Fenster auf der Karte).",
         Permission = "game.command.waypoint",
         Public = true,
-        Args = new[] { new CommandArg("liste|hier", Options: new List<string> { "liste", "hier" }), new CommandArg("Name", Optional: true, Rest: true) },
+        Args = new[] { new CommandArg("liste|hier", Options: new List<string> { "liste", "hier", "fenster" }), new CommandArg("Name", Optional: true, Rest: true) },
         Handler = RunWaypointChat,
     };
 
@@ -320,8 +320,10 @@ public sealed partial class GameAuthority
             WaypointAct(netId, p, new WaypointCommand("add", X: p.X, Z: p.Z, Name: name));
             return Waypoints.Count > before ? ("", false) : (WaypointRules.TextLimit, true);
         }
+        if (sub is "fenster" or "window") // 0.33: the game opens the list itself (Main.ChatLocalCommand); a console gets a hint
+            return ("Die Wegpunkte-Liste öffnet sich im Spiel: Taste L, „/wegpunkt“ allein oder „Wegpunkte-Liste“ in der Karte (M).", false);
         if (sub is not ("liste" or "list" or "l"))
-            return ("Benutzung: /wegpunkt liste oder /wegpunkt hier [Name]", true);
+            return ("Benutzung: /wegpunkt liste, /wegpunkt fenster oder /wegpunkt hier [Name]", true);
         var list = Waypoints.All.Where(w => CanSeeWaypoint(netId, w))
             .Select(w => (W: w, D: Math.Sqrt((w.X - p.X) * (w.X - p.X) + (w.Z - p.Z) * (w.Z - p.Z))))
             .OrderBy(x => x.D).ToList();

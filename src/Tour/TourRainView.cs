@@ -191,8 +191,11 @@ public partial class Main
                     rig.SnapToTarget();
                     await Wait(0.5);
                     var (n, of) = await PlatePainted(well);
-                    painted += n;
-                    total += of;
+                    if (dist <= 90f) // 0.33: at 140 m the plate is a few pixels wide; the sampling there is noise (info only)
+                    {
+                        painted += n;
+                        total += of;
+                    }
                     if (dist <= 60f) await Shot(dir, $"well_{dist:0}m");
                     GD.Print(Inv($"[auto] rainview: well at {dist:0} m: {n}/{of} points of the ground plate painted by the contact shadow"));
                 }
@@ -276,6 +279,10 @@ public partial class Main
         await Frames(2);
         var off = GetViewport().GetTexture().GetImage();
         BuildingView.GroundShadowStrength = strength0;
+        // 0.33: a third picture with the shadow on again: in the full tour workers, animals and smoke move between the
+        // pictures; a point only counts as painted when both "on" pictures agree and differ from "off".
+        await Frames(2);
+        var on2 = GetViewport().GetTexture().GetImage();
         int painted = 0, total = 0;
         foreach (var pt in pts)
         {
@@ -284,7 +291,9 @@ public partial class Main
             total++;
             var a = on.GetPixel(x, y);
             var b = off.GetPixel(x, y);
-            if (Mathf.Abs(a.R - b.R) + Mathf.Abs(a.G - b.G) + Mathf.Abs(a.B - b.B) > 0.06f) painted++;
+            var c = on2.GetPixel(x, y);
+            static float D(Color u, Color v) => Mathf.Abs(u.R - v.R) + Mathf.Abs(u.G - v.G) + Mathf.Abs(u.B - v.B);
+            if (D(a, b) > 0.06f && D(c, b) > 0.06f && D(a, c) < 0.03f) painted++;
         }
         return (painted, total);
     }

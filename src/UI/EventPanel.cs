@@ -25,6 +25,8 @@ public partial class EventPanel : Control
     const int LogLines = 8;
 
     readonly PanelContainer _card;
+    readonly ScrollContainer _cardScroll;
+    readonly VBoxContainer _cardCol;
     readonly Label _tag;
     readonly Label _title;
     readonly Label _text;
@@ -69,6 +71,7 @@ public partial class EventPanel : Control
     /// <summary>The decision line ("" while open; tests).</summary>
     public string ShownDecision => _card.Visible && _decision.Visible ? _decision.Text : "";
     /// <summary>Lines of the open "Chronik" list (tests).</summary>
+    public bool LogOpen => _logOpen; // 0.33 tour: open the chronicle only when it is closed
     public IReadOnlyList<string> ShownLog => _card.Visible && _log.Visible ? _log.GetChildren().OfType<Label>().Select(l => l.Text).ToList() : new();
     public bool BadgeShown => _badge.Visible;
     public Rect2 CardRect => _card.Visible ? _card.GetGlobalRect() : new Rect2();
@@ -84,8 +87,12 @@ public partial class EventPanel : Control
         _card.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(new Color(0.06f, 0.10f, 0.13f, 0.94f), 10, UiTheme.Warning with { A = 0.7f }, 2, 16, 12), 10, 0.35f));
         _card.CustomMinimumSize = new Vector2(Width, 0);
         AddChild(_card);
-        var col = UiTheme.VBox(6);
-        _card.AddChild(col);
+        // 0.33: the card's content scrolls when it would be higher than the room left (HudColumn.EventsMaxHeight).
+        _cardScroll = new ScrollContainer { Name = "Scroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        _card.AddChild(_cardScroll);
+        var col = _cardCol = UiTheme.VBox(6);
+        col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _cardScroll.AddChild(col);
 
         var head = UiTheme.HBox(8);
         col.AddChild(head);
@@ -130,9 +137,12 @@ public partial class EventPanel : Control
 
         _badge = UiTheme.Button("Ereignisse", 0, 34, 15);
         _badge.Visible = false;
-        _badge.Pressed += () => Open(_session?.WorldEvents?.OpenQuestion?.Id ?? _session?.WorldEvents?.Log.LastOrDefault()?.Id ?? 0);
+        _badge.Pressed += () => Open(_session?.WorldEvents?.OpenQuestionOf(Team)?.Id ?? _session?.WorldEvents?.LogOf(Team).LastOrDefault()?.Id ?? 0);
         AddChild(_badge);
     }
+
+    /// <summary>0.33: the local player's team: the card shows only its events (every clan has its own).</summary>
+    static int Team => VillageRules.LocalTeam;
 
     public void Bind(WorldSession session)
     {
@@ -154,9 +164,9 @@ public partial class EventPanel : Control
     /// <summary>The store changed: a new or changed entry opens the card (an open question is never pushed aside by an ordinary event).</summary>
     void OnChanged(EventEntry e)
     {
-        if (e == null) return;
+        if (e == null || !EventRules.Of(e, Team)) return; // 0.33: another clan's event
         var store = _session?.WorldEvents;
-        var open = store?.OpenQuestion;
+        var open = store?.OpenQuestionOf(Team);
         bool isNew = e.Id > _shown;
         if (open != null && open.Id != e.Id && _shown == open.Id && !_closed) return; // keep the question in front
         if (isNew)
@@ -194,12 +204,15 @@ public partial class EventPanel : Control
     public override void _Process(double delta)
     {
         var store = _session?.WorldEvents;
-        if (store == null || store.Log.Count == 0)
+        int count = store?.LogOf(Team).Count() ?? 0; // 0.33: the own team's events only
+        if (store == null || count == 0)
         {
             _card.Visible = _badge.Visible = false;
+            HudColumn.ReportEvents(0);
             return;
         }
         var e = store.Get(_shown);
+        if (e != null && !EventRules.Of(e, Team)) e = null; // the player changed the clan
         if (e == null || _closed)
         {
             _card.Visible = false;
@@ -218,18 +231,27 @@ public partial class EventPanel : Control
                 _card.Visible = true;
             }
         }
-        var question = store.OpenQuestion;
+        var question = store.OpenQuestionOf(Team);
         _badge.Visible = !_card.Visible;
-        _badge.Text = question != null ? "Ereignis: Entscheidung offen!" : $"Ereignisse ({store.Log.Count})";
+        _badge.Text = question != null ? "Ereignis: Entscheidung offen!" : $"Ereignisse ({count})";
         _badge.AddThemeColorOverride("font_color", question != null ? UiTheme.Warning : UiTheme.Text);
 
         var screen = GetViewportRect().Size;
         float top = HudColumn.EventsTop; // 0.31: below "Untätige Arbeiter", never over it (HudColumn.cs)
+        if (_card.Visible)
+        {
+            var content = _cardCol.GetCombinedMinimumSize();
+            float max = HudColumn.EventsMaxHeight(screen.Y) - 24; // the card's margins
+            float h = Math.Min(content.Y, max);
+            var want = new Vector2(Width - 32, h);
+            if (_cardScroll.CustomMinimumSize.DistanceTo(want) > 0.5f) _cardScroll.CustomMinimumSize = want;
+        }
         _card.Size = new Vector2(Width, 0);
         _card.Position = new Vector2(screen.X - Width - 20, top);
         _badge.Size = Vector2.Zero;
         _badge.Position = new Vector2(screen.X - _badge.Size.X - 20, top);
-        HudColumn.ReportEvents(_card.Visible ? _card.Position.Y + _card.Size.Y : _badge.Visible ? _badge.Position.Y + _badge.Size.Y : 0);
+        HudColumn.ReportEvents(_card.Visible ? _card.Position.Y + _card.Size.Y : _badge.Visible ? _badge.Position.Y + _badge.Size.Y : 0,
+            _card.Visible ? _card.Position.X : _badge.Visible ? _badge.Position.X : 0); // 0.33: the profiler may go beside it
     }
 
     void Fill(EventEntry e)
@@ -237,10 +259,12 @@ public partial class EventPanel : Control
         var store = _session.WorldEvents;
         double now = store.Data.Clock + (_actions?.IsAuthority == true ? 0 : Math.Min(60, (DateTime.UtcNow - store.ClockSynced).TotalSeconds));
         var def = EventDatabase.Get(e.Event);
-        int team = VillageRules.DefaultTeam;
+        int team = EventRules.TeamOf(e.Team); // 0.33: the event's team (= the local team)
         Func<string, int> stock = k => _session.Village?.Count(team, k) ?? 0;
+        var log = store.LogOf(team).ToList();
+        var buffs = store.BuffsOf(team).ToList();
         // Rebuild the rows only when something shown changed (not every frame).
-        string key = $"{e.Id}|{e.Chosen}|{e.Effects.Count}|{_logOpen}|{store.Log.Count}|{store.Buffs.Count}|"
+        string key = $"{e.Id}|{e.Chosen}|{e.Effects.Count}|{_logOpen}|{log.Count}|{buffs.Count}|{team}|"
                      + string.Join(",", def?.Choices.Select(c => EventRules.Affordable(c, stock)) ?? Enumerable.Empty<bool>());
         if (key != _builtKey)
         {
@@ -288,14 +312,14 @@ public partial class EventPanel : Control
                 string chosen = e.Chosen >= 0 && e.Chosen < e.Choices.Count ? e.Choices[e.Chosen] : "";
                 _decision.Text = $"Entschieden ({who}): {chosen}\n{e.Result}";
             }
-            _logToggle.Text = _logOpen ? "Chronik ▴" : $"Chronik ({store.Log.Count}) ▾";
+            _logToggle.Text = _logOpen ? "Chronik ▴" : $"Chronik ({log.Count}) ▾";
             foreach (var c in _log.GetChildren()) c.QueueFree();
             _log.Visible = _logOpen;
             if (_logOpen)
             {
-                foreach (var b in store.Buffs.Where(b => b.Until > now))
+                foreach (var b in buffs.Where(b => b.Until > now))
                     _log.AddChild(UiTheme.Label(EventRules.BuffText(b, now), 14, b.Percent >= 0 ? UiTheme.Positive : UiTheme.Danger.Lightened(0.25f)));
-                foreach (var x in store.Log.Reverse().Take(LogLines))
+                foreach (var x in Enumerable.Reverse(log).Take(LogLines))
                 {
                     string state = x.Open ? " – Entscheidung offen" : "";
                     var l = UiTheme.Label($"Tag {x.Day} · {x.Title}{state}", 14, x.Id == e.Id ? UiTheme.Text : UiTheme.TextDim);

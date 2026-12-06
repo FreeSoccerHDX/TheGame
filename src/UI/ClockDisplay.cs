@@ -37,7 +37,7 @@ public partial class ClockDisplay : PanelContainer
         _icon = new WeatherIcon { CustomMinimumSize = new Vector2(18, 18), MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         row.AddChild(_icon);
         _label = UiTheme.Label("", 14, UiTheme.Text);
-        _label.MouseFilter = MouseFilterEnum.Ignore;
+        _label.MouseFilter = MouseFilterEnum.Stop; // 0.33: tooltip of the coming weather
         row.AddChild(_label);
         _season = UiTheme.Label("", 14, new Color(0.62f, 0.86f, 0.55f));
         _season.Name = "Season";
@@ -72,9 +72,18 @@ public partial class ClockDisplay : PanelContainer
         _refresh = 0.25;
         // 0.19: the weather of the place the player looks at (regional), the season and tomorrow's forecast.
         var zone = Place?.Invoke() is { } at ? clock.ZoneAt(at.X, at.Z) : WeatherZone.Temperate;
-        var weather = clock.WeatherIn(zone).Current;
-        string text = $"Tag {clock.Day} · {clock.ClockText} · {WeatherSchedule.Name(weather)}";
+        // 0.33: what the sky shows now; during a change (event storm, schedule) also what is coming:
+        // "Bewölkt – Gewitter zieht auf", then "Gewitter" once the storm is there.
+        var sample = clock.WeatherIn(zone);
+        var weather = sample.Shown;
+        string text = $"Tag {clock.Day} · {clock.ClockText} · {WeatherSchedule.Describe(sample)}";
         if (_label.Text != text) _label.Text = text;
+        string tipNow = sample.Coming is { } coming
+            ? $"Gerade: {WeatherSchedule.Name(weather)}. Das Wetter wechselt zu {WeatherSchedule.Name(coming)}.\n"
+              + "Schlechtes Wetter kommt nach und nach: erst Wolken, dann Regen oder Schnee, ein Gewitter (mit Blitzen) zuletzt.\n"
+              + "Beim Aufklaren umgekehrt: erst legt sich das Gewitter, dann hört der Regen auf, die Wolken verziehen sich zuletzt."
+            : $"Gerade: {WeatherSchedule.Name(weather)}.";
+        if (_label.TooltipText != tipNow) _label.TooltipText = tipNow;
         _icon.Set(weather, clock.Night > 0.5);
         int season = clock.Season;
         string seasonText = "· " + SeasonRules.Name(season);

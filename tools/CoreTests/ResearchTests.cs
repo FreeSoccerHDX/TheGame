@@ -81,13 +81,14 @@ public static class ResearchTests
         LoadAll();
         Assert.Equal(0, TechDatabase.Warnings.Count, "warnings: " + string.Join("; ", TechDatabase.Warnings));
         var buildings = TechRules.ResearchBuildings();
-        Assert.Equal("building.town_center,building.school,building.barracks,building.laboratory", string.Join(",", buildings), "research buildings in window order");
+        Assert.Equal("building.town_center,building.school,building.barracks,building.archery_range,building.stable,building.laboratory", string.Join(",", buildings), "research buildings in window order (0.33: Schießstand and Stall unlock their troops)");
         Assert.True(TechDatabase.All.Count >= 20, $"at least 20 techs ({TechDatabase.All.Count})");
         foreach (var b in buildings)
         {
             var techs = TechRules.TechsOf(b);
-            Assert.True(techs.Count >= 3, $"{b}: several techs ({techs.Count})");
-            Assert.True(techs.Select(t => Math.Max(0, TechDatabase.AgeIndex(t.Age))).Distinct().Count() >= 2, $"{b}: techs in several ages");
+            int least = b is "building.archery_range" or "building.stable" ? 1 : 3; // 0.33: their troop unlock only
+            Assert.True(techs.Count >= least, $"{b}: several techs ({techs.Count})");
+            Assert.True(techs.Select(t => Math.Max(0, TechDatabase.AgeIndex(t.Age))).Distinct().Count() >= Math.Min(2, techs.Count), $"{b}: techs in several ages");
             Assert.True(TechRules.IsResearchBuilding(b), $"{b}: research building");
             Assert.True(BuildingDatabase.Get(b) != null, $"{b}: exists");
         }

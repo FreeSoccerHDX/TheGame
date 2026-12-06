@@ -30,13 +30,14 @@ public partial class UnitView
     /// <summary>A worker left the store (OnRemoved): killed and visible = he falls; else nothing.</summary>
     void WorkerRemoved(Unit u, Shown s)
     {
-        if (u == null || CombatRules.IsHostile(u) || !_killed.Remove(u.Id) || s == null || !s.Visible) return;
+        if (u == null || CombatRules.IsHostile(u) || TroopModels.OwnModel(u.Kind) || !_killed.Remove(u.Id) || s == null || !s.Visible) return; // 0.33: Reiter and Rammbock fall with their own model
         var root = new Node3D { Name = "DyingWorker", Position = s.Pos, Rotation = new Vector3(0f, s.Facing, 0f) };
         var model = new WorkerModel { Name = "Model" };
         root.AddChild(model);
         AddChild(root);
         if (s.Full != null) model.SetTool(s.Full.Model.Tool);
         TeamColour(model, u.Team);
+        SoldierLook.Apply(model, u); // 0.33: a fallen soldier keeps his gear
         _dyingWorkers.Add(new DyingWorker { Root = root, Model = model });
         WorkerDeathsSeen++;
     }

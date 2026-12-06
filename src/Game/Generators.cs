@@ -9,6 +9,9 @@ namespace ModularSandbox.Game;
 // power. Building.Off ("Deaktiviert", SetGeneratorCommand) stops a generator for good: it keeps its fuel and the
 // burning item, burns nothing and delivers nothing. The Holzgenerator delivers 10 kW; its upgrades
 // (UpgradeRules, levels 2 and 3) raise the output and the burn time per item (more power per log).
+// 0.33 (agent U): the Dampfmaschine's upgrades do the same instead of adding a second stoker: 50 → 70 → 90 kW and
+// ×1 → ×1,25 → ×1,5 burn time per log (one stoker at every level). Energy per log: 1500 → 2625 → 4050 kJ, i.e.
+// a level-3 engine powers six sawmills/mills (15 kW each) instead of three.
 // Godot-free (also compiled into CoreTests); the authority side is src/Net/GameAuthority.Power.cs.
 
 /// <summary>Numbers and texts of fuel generators (0.32).</summary>
@@ -18,6 +21,10 @@ public static class GeneratorRules
     public const double OutputPerLevel = 0.5;
     /// <summary>Extra burn time per upgrade level of the Holzgenerator (share of the base time): ×1 → ×1.5 → ×2.</summary>
     public const double BurnPerLevel = 0.5;
+    /// <summary>0.33: extra output per upgrade level of the Dampfmaschine (share of the base output): 50 → 70 → 90 kW.</summary>
+    public const double SteamOutputPerLevel = 0.4;
+    /// <summary>0.33: extra burn time per log per upgrade level of the Dampfmaschine: ×1 → ×1.25 → ×1.5 (30 → 37,5 → 45 s).</summary>
+    public const double SteamBurnPerLevel = 0.25;
 
     public const string TextOn = "Aktiviert";
     public const string TextOff = "Deaktiviert";
@@ -27,19 +34,22 @@ public static class GeneratorRules
     /// <summary>A generator that burns fuel from its storage (Holzgenerator, Dampfmaschine).</summary>
     public static bool IsFuelGenerator(BuildingDef def) => def != null && def.PowerOutput > 0 && def.StorageSlots > 0;
 
-    /// <summary>A fuel generator without workers (Holzgenerator): its upgrades raise output and burn time.</summary>
-    public static bool UpgradesEfficiency(BuildingDef def) => IsFuelGenerator(def) && def.WorkerSlots <= 0 && def.Role == null;
+    /// <summary>A fuel generator whose upgrades raise output and burn time (Holzgenerator; 0.33 also the Dampfmaschine, which keeps one stoker).</summary>
+    public static bool UpgradesEfficiency(BuildingDef def) => IsFuelGenerator(def) && def.Role == null;
+
+    /// <summary>0.33: a fuel generator with a stoker (Dampfmaschine): its own upgrade steps.</summary>
+    static bool Stoked(BuildingDef def) => def.WorkerSlots > 0;
 
     /// <summary>Output in kW while running, by upgrade level (base output for other generators).</summary>
     public static float Output(Building b, BuildingDef def)
     {
         if (def == null || def.PowerOutput <= 0) return 0f;
         if (!UpgradesEfficiency(def)) return def.PowerOutput;
-        return (float)(def.PowerOutput * (1 + OutputPerLevel * UpgradeRules.Tier(b)));
+        return (float)(def.PowerOutput * (1 + (Stoked(def) ? SteamOutputPerLevel : OutputPerLevel) * UpgradeRules.Tier(b)));
     }
 
     /// <summary>Burn time multiplier by upgrade level (1 for other generators).</summary>
-    public static double BurnFactor(Building b, BuildingDef def) => UpgradesEfficiency(def) ? 1 + BurnPerLevel * UpgradeRules.Tier(b) : 1;
+    public static double BurnFactor(Building b, BuildingDef def) => UpgradesEfficiency(def) ? 1 + (Stoked(def) ? SteamBurnPerLevel : BurnPerLevel) * UpgradeRules.Tier(b) : 1;
 
     /// <summary>"Leistung 10 → 15 kW · Brenndauer ×1 → ×1,5" for the upgrade window ("" for other buildings).</summary>
     public static string EffectText(Building b, BuildingDef def, Building next)
@@ -48,7 +58,7 @@ public static class GeneratorRules
         return $"Leistung {Output(b, def):0} → {Output(next, def):0} kW · Brenndauer je Holz ×{Factor(BurnFactor(b, def))} → ×{Factor(BurnFactor(next, def))}";
     }
 
-    static string Factor(double f) => f.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
+    static string Factor(double f) => f.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
 
     /// <summary>"1:05" / "45 s" for the window.</summary>
     public static string Duration(double seconds)

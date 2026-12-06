@@ -426,10 +426,13 @@ public partial class Main
                     stumpGone = await WaitFor(() => !InGame || (changes.TryGet(tree.Id, out var st) && st.Cleared), 8);
                 }
             }
-            // Grow everything.
+            // Grow everything. 0.33: step away first - a sapling does not grow while somebody stands on it, and after
+            // felling the stump the hero stands right next to the one he planted.
+            p.WalkTo(p.WorldX + 6, p.WorldZ + 6);
+            await Wait(2);
             _session.Actions.Send(new DebugForestCommand(FoodRules.SaplingGrowSeconds + 1));
             bool grown = await WaitFor(() => !InGame || byForester.Concat(hero is { } h ? new[] { h } : Array.Empty<ResourceId>())
-                .All(id => changes.TryGet(id, out var st) && st.Plant?.Grown == true), 10);
+                .All(id => changes.TryGet(id, out var st) && st.Plant?.Grown == true), 16);
             if (!InGame) return;
             // 0.32 natural regrowth: the cleared stump spot sprouts a wild sapling (at once with the debug command).
             bool wild = false;

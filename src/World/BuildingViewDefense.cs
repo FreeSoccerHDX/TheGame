@@ -295,7 +295,7 @@ public partial class BuildingView
             var pos = a.From.Lerp(a.To, t) + new Vector3(0f, 4f * arc * t * (1f - t), 0f);
             var ahead = a.From.Lerp(a.To, Mathf.Min(1f, t + 0.05f)) + new Vector3(0f, 4f * arc * (t + 0.05f) * (0.95f - t), 0f);
             a.Node.Position = pos;
-            if ((ahead - pos).LengthSquared() > 1e-6f) a.Node.LookAt(ahead + (ahead - pos) * 10f, Vector3.Up);
+            if ((ahead - pos).LengthSquared() > 1e-6f && Mathf.Abs((ahead - pos).Normalized().Y) < 0.999f) a.Node.LookAt(ahead + (ahead - pos) * 10f, Vector3.Up); // 0.33: no LookAt straight down (colinear warning)
             if (t >= 1f)
             {
                 AudioManager.PlayAt(Sfx.ArrowHit, a.To, -5f);

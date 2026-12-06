@@ -50,12 +50,13 @@ public partial class Main
         authority.Clock = clock;
         session.Clock = clock;
         if (_args.Has("log-time") || _args.Has("mp-test")) authority.ClockSynced += c => GD.Print(ClockLine(c, session.Changes.Now));
+        if (_args.Has("log-time") && !_args.Has("mp-test")) ServerWatchWeatherRamp(authority, clock); // 0.33: the dedicated server logs storm ramps too (TourHealth.cs)
         GD.Print($"[game] world time: {clock.Text} (day = {clock.DayMinutes:0.#} min)");
     }
 
     /// <summary>"[mp] time: day=1 08:30 weather=Klar h=8.5000 now=123.4 rate=0.016667" (tools/mp_test.ps1).</summary>
     static string ClockLine(WorldClock c, double now) => c == null ? "[mp] time: none"
-        : FormattableString.Invariant($"[mp] time: day={c.Day} {c.ClockText} weather={WeatherSchedule.Name(c.Weather.To)} h={c.TotalHours:0.0000} now={now:0.00} rate={c.HoursPerSecond:0.000000} slot={WeatherSchedule.SlotAt(c.TotalHours)} season={SeasonRules.Key(c.Season)} days={c.SeasonDays} forecast={Forecasts.Line(c.Forecast)}"); // 0.19: season, forecast
+        : FormattableString.Invariant($"[mp] time: day={c.Day} {c.ClockText} weather={WeatherSchedule.Name(c.Weather.To)} h={c.TotalHours:0.0000} now={now:0.00} rate={c.HoursPerSecond:0.000000} slot={WeatherSchedule.SlotAt(c.TotalHours)} season={SeasonRules.Key(c.Season)} days={c.SeasonDays} forecast={Forecasts.Line(c.Forecast)} forced={(c.WeatherOverride is { } f ? Forecasts.Line(f) : "-")} shown={Forecasts.Line(c.Weather.Shown)} ramp={c.RampProgress:0.00}"); // 0.19: season, forecast; 0.33: forced weather, what is seen, event ramp
 
     /// <summary>Tests: sets the time of day and a fixed weather, stops the clock and applies the look at once.</summary>
     void SetTourTime(double hour, WeatherKind weather = WeatherKind.Clear)

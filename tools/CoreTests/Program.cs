@@ -98,12 +98,17 @@ public static class Program
         WorkerLevelTests.Register(Add); // 0.30: worker intelligence levels 0-2 (stage 31)
         FarSimTests.Register(Add); // 0.30: stage 28, far machines, stations, power networks and millers (S1/S2)
         MilitaryTests.Register(Add); // 0.30: troops, Kaserne and Schießstand, commands, ranks
+        SiegeTests.Register(Add); // 0.33: Stall, Reiter, Rammbock, unlocks, warbands
         ChatCommandTests.Register(Add); // 0.31: permissions, command registry, completion, /hilfe pages, rich chat
         WallTests.Register(Add); // 0.31: wall joints, the hero's line building, stone defence, upgrade costs by age, ramp site
         WeatherRampTests.Register(Add); // 0.31: gradual weather (staged ramps, event storms, clients follow)
         BuildingWindowTests.Register(Add); // 0.31: building windows, watchtower crew, soldiers apart, stock categories, tooltip wrap
         WaypointTests.Register(Add); // 0.32: map waypoints (sharing, clans, rights, marker post, late join, chat, save)
+        MinimapTests.Register(Add); // 0.33: corner minimap and the waypoint list
         GeneratorTests.Register(Add); // 0.32: generators 10 kW, upgrades, fuel lit at once, on/off switch
+        WeatherTextTests.Register(Add); // 0.33: the clock shows the weather as it looks during a change
+        ClanEventTests.Register(Add); // 0.33: world events per team (clan)
+        UnitStrikeTests.Register(Add); // 0.33: workers' and soldiers' blows land after their wind-up
 
         int passed = 0, failed = 0;
         string only = Environment.GetEnvironmentVariable("CORETESTS_ONLY"); // 0.30: run only tests whose name contains this

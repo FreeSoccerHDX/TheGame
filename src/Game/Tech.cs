@@ -264,7 +264,7 @@ public static class TechDatabase
             foreach (var r in t.Requires)
                 if (Math.Max(0, AgeIndex(Get(r)?.Age)) > age) w.Add($"{t.Id}: prerequisite \"{r}\" belongs to a later age");
             foreach (var u in t.Unlocks)
-                if (checkBuildings && BuildingDatabase.Get(u) == null && RecipeDatabase.Get(u) == null) w.Add($"{t.Id}: unlocks unknown id \"{u}\"");
+                if (checkBuildings && BuildingDatabase.Get(u) == null && RecipeDatabase.Get(u) == null && MilitaryRules.Get(u) == null) w.Add($"{t.Id}: unlocks unknown id \"{u}\""); // 0.33: troop kinds
         }
         foreach (var a in _ages)
         {
@@ -369,7 +369,6 @@ public sealed class TechTeamData
     public string Age { get; set; }
     public List<string> Researched { get; set; } = new();
     public List<ResearchJob> Queue { get; set; } = new();
-
     public bool Has(string techId) => techId != null && Researched.Contains(techId);
 
     public TechTeamData Clone() => new()
@@ -465,7 +464,7 @@ public static class TechRules
 
     /// <summary>German name of a tech, age, building or recipe id.</summary>
     public static string NameOf(string id) =>
-        TechDatabase.Get(id)?.Name ?? TechDatabase.GetAge(id)?.Name ?? BuildingDatabase.Get(id)?.Name ?? RecipeDatabase.Get(id)?.Name ?? id ?? "";
+        TechDatabase.Get(id)?.Name ?? TechDatabase.GetAge(id)?.Name ?? BuildingDatabase.Get(id)?.Name ?? RecipeDatabase.Get(id)?.Name ?? MilitaryRules.Get(id)?.Plural ?? id ?? ""; // 0.33: troop kinds
 
     /// <summary>Building type that works on a tech or age advance (default: the town centre).</summary>
     public static string BuildingOf(string id) =>
@@ -749,6 +748,13 @@ public sealed class TechStore
     public bool FromFile { get; private set; }
     public string LastError { get; private set; }
 
+    /// <summary>
+    /// 0.33: true for research loaded from a save before 0.33 (tech.json without "troopRules", or none at all): the
+    /// authority then grants once what every team could already train (WarbandRules.OldSaveGrants) and clears it.
+    /// A new world (new store) follows the unlock rules at once. Saved as "troopRules": 1 once cleared.
+    /// </summary>
+    public bool OldTroopRules { get; set; }
+
     public IReadOnlyCollection<TechTeamData> Teams => _teams.Values;
 
     /// <summary>The team's state (read only use; an empty state if the team has none yet).</summary>
@@ -816,6 +822,9 @@ public sealed class TechStore
     {
         public int Version { get; set; }
         public List<TechTeamData> Teams { get; set; } = new();
+        /// <summary>0.33: WarbandRules.TroopRulesVersion once the world follows the troop unlock rules (missing in older saves).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? TroopRules { get; set; }
     }
 
     /// <summary>Loads entities/tech.json (missing file = nothing researched; unreadable = empty, LastError).</summary>
@@ -825,8 +834,10 @@ public sealed class TechStore
         _modifiers.Clear();
         FromFile = false;
         LastError = null;
+        OldTroopRules = false;
         if (string.IsNullOrEmpty(entitiesFolder)) return;
         string path = Path.Combine(entitiesFolder, FileName);
+        OldTroopRules = true; // 0.33: a world folder without tech.json is older (new worlds start with a new store)
         if (!File.Exists(path)) return;
         FromFile = true;
         try
@@ -835,6 +846,7 @@ public sealed class TechStore
                        ?? throw new InvalidDataException("empty document");
             if (file.Version > FileVersion) throw new InvalidDataException($"version {file.Version} is newer than {FileVersion}");
             ReplaceAll(file.Teams);
+            OldTroopRules = file.TroopRules == null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException)
         {
@@ -847,7 +859,7 @@ public sealed class TechStore
     public SaveFile CaptureSave(string entitiesFolder)
     {
         if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
-        var file = new FileDto { Version = FileVersion, Teams = ToData() };
+        var file = new FileDto { Version = FileVersion, Teams = ToData(), TroopRules = OldTroopRules ? null : WarbandRules.TroopRulesVersion };
         int count = file.Teams.Count;
         string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
         return new SaveFile(Path.Combine(entitiesFolder, FileName), GameJson.Utf8(json),

@@ -36,7 +36,7 @@ public partial class ProfilerOverlay : VBoxContainer
     {
         // frame
         ["main"] = "Hauptschleife", ["authority"] = "Server-Takt (lokal)", ["terrain"] = "Gelände/Kacheln",
-        ["unitview"] = "Gnome (Ansicht)", ["buildings"] = "Gebäude", ["ui"] = "Oberfläche", ["ui.map"] = "Karte",
+        ["unitview"] = "Gnome (Ansicht)", ["buildings"] = "Gebäude", ["ui"] = "Oberfläche", ["ui.map"] = "Karte", ["ui.minimap"] = "Minikarte",
         ["camera"] = "Kamera", ["hero"] = "Held", ["hero.path"] = "Held: Wegsuche", ["net.client"] = "Netz (Client)",
         ["net.apply"] = "Netz: empfangen", ["net.server"] = "Netz (Server)", ["net.send"] = "Netz: senden",
         ["audio"] = "Audio", ["world"] = "Welt", ["entities"] = "Objekte", ["fields"] = "Felder", ["effects"] = "Effekte",
@@ -190,6 +190,8 @@ public partial class ProfilerOverlay : VBoxContainer
         (tick ? _tickText : _frameText).EmitSignal(RichTextLabel.SignalName.MetaClicked, meta);
 
     public bool FrameOn => GameSettings.Current.ProfilerFrame;
+    /// <summary>0.33: screen rectangle of the overlay (tests: it stays on the screen).</summary>
+    public Rect2 OverlayRect => (FrameOn || TickOn) && Visible ? GetGlobalRect() : new Rect2();
     public bool TickOn => GameSettings.Current.ProfilerTick;
 
     /// <summary>Text of the frame table (tour log).</summary>
@@ -282,7 +284,13 @@ public partial class ProfilerOverlay : VBoxContainer
         if (Profiler.Enabled && _lastFrame != 0) Profiler.Frame.EndFrame(now - _lastFrame, now);
         _lastFrame = now;
         if (!Profiler.Enabled) return;
-        OffsetTop = HudColumn.ProfilerTop; // 0.31: stacked below the idle button and the event button/card
+        // 0.31: stacked below the idle button and the event button/card; 0.33: never off the bottom edge.
+        float height = GetCombinedMinimumSize().Y;
+        var screen = GetViewportRect().Size;
+        var (top, right) = HudColumn.ProfilerPlace(height, screen.X, screen.Y);
+        OffsetTop = top;
+        OffsetRight = -right;
+        HudColumn.ReportProfiler(right <= 20.5f ? top + height : 0); // 0.33 (N2): in the column the feed stays below it
         using var prof = Profiler.Scope("profiler");
         _refresh -= delta;
         if (_refresh > 0) return;

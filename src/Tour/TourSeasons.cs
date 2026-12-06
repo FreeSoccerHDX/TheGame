@@ -228,6 +228,10 @@ public partial class Main
         double s2 = clock.RampSeconds;
         bool gradual = ramp && m1.Storm < 0.05f && m2.Storm < 0.2f && m2.Clouds > m1.Clouds && s2 - s1 is > 4 and < 9;
         GD.Print(Inv($"[mp] seasons: storm ramp: from={clock.RampFrom} seconds={s1:0.0}->{s2:0.0}/{WorldClock.RampDuration:0} clouds {m1.Clouds:0.00}->{m2.Clouds:0.00} storm {m1.Storm:0.00}->{m2.Storm:0.00} ok={gradual}"));
+        // 0.33: the clock shows what is seen (no thunderstorm yet) and that one is coming.
+        string hud = _hud?.Clock?.Text ?? "";
+        bool hudOk = hud.Contains("Gewitter zieht auf") && !hud.EndsWith("· Gewitter") && clock.Weather.Shown != WeatherKind.Storm;
+        GD.Print(Inv($"[mp] seasons: storm ramp hud: '{hud}' shown={Forecasts.Line(clock.Weather.Shown)} target={Forecasts.Line(clock.Weather.To)} ok={hudOk}"));
         a.Send(new DebugSeasonCommand("weather", Weather: null));
         await WaitFor(() => !InGame || (clock.WeatherOverride == null && clock.RampFrom == null), 8);
     }
@@ -252,7 +256,7 @@ public partial class Main
                 if (!rampMid && clock.RampSeconds >= 5)
                 {
                     var m = clock.Weather.Mix;
-                    GD.Print(Inv($"[mp] weather-ramp@5 to={clock.WeatherOverride?.ToString() ?? "schedule"} seconds={clock.RampSeconds:0.00} clouds={m.Clouds:0.000} storm={m.Storm:0.000}"));
+                    GD.Print(Inv($"[mp] weather-ramp@5 to={clock.WeatherOverride?.ToString() ?? "schedule"} seconds={clock.RampSeconds:0.00} clouds={m.Clouds:0.000} storm={m.Storm:0.000} shown={Forecasts.Line(clock.Weather.Shown)}"));
                     rampMid = true;
                 }
             }

@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 50 / 52 Stufen erledigt** (Version 0.32.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Stall, Reiter, Rammbock und feindliche Trupps (Stufe 54), dann Stabilisierung und Release 1.0 (Stufe 50)**
+**Stand: 51 / 52 Stufen erledigt** (Version 0.33.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Stabilisierung und Release 1.0 (Stufe 50)**
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt · ✖ gestrichen
 
@@ -135,7 +135,7 @@ unverändert (alle Mitglieder dürfen alles).
 | 51 | Truppen ausbilden: Kaserne (Krieger, Speerträger), Schießstand (Bogenschützen), Kosten aus dem Dorflager, Wohnraum, Warteschlange, Sammelpunkt, Unterhalt | ✅ | 0.30 |
 | 52 | Soldaten mit Leben, Schaden, Reichweite und Rüstung, Kampf-KI gegen Banditen, Wölfe und Fraktionen im Krieg (nur mit PvP), Ränge durch Erfahrung, Truppenforschung an der Kaserne | ✅ | 0.30 |
 | 53 | Truppenbefehle: Auswahl, Bewegen, Angreifen, Patrouille, Stellung halten, Haltung, Gruppen Strg+1–9 – nur nach Team | ✅ | 0.30 |
-| 54 | Stall und Reiter, Rammbock gegen Gebäude, Soldatentrupps von Banditen und Fraktionen | ⬜ | – |
+| 54 | Stall und Reiter, Rammbock gegen Gebäude, Soldatentrupps von Banditen und Fraktionen | ✅ | 0.33: Stall mit Reitern (Anritt), Rammbock, Kriegstrupps der Banditen und Fraktionen, Freischaltung je Truppenart |
 
 **0.30 – Militär (Stufen 51–53).** Die **Kaserne** bildet Krieger (Schwert und Schild, viel Rüstung) und
 Speerträger (lange Reichweite, stark gegen Wölfe) aus, der neue **Schießstand** (Reiter Verteidigung)
@@ -152,8 +152,35 @@ allein das Team (Mitglieder derselben Fraktion befehlen dieselben Truppen; fremd
 abgewiesen). Kills geben Erfahrung: Rekrut → Soldat → Veteran → Elite (+10 % Schaden und Leben je Rang,
 Elite +1 Rüstung). Forschung an der Kaserne: Exerzieren, Lederpanzer, Befiederte Pfeile (Dorf),
 Geschmiedete Waffen, Kettenhemden (Handwerk). Weit entfernte Truppen (grobe Simulation) laufen nur,
-kämpfen erst in Spielernähe. Noch offen (Stufe 54): Reiter, Rammbock, Truppen der Gegner; Soldaten
-greifen keine Gebäude und keine Helden an.
+kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
+
+**0.33 – Stall, Reiter, Rammbock, feindliche Trupps (Stufe 54).**
+- **Freischaltung je Truppenart:** Krieger sind frei; Speerträger (Forschung „Speerträger“) und Rammbock
+  („Belagerungsbau“, Handwerk) werden an der Kaserne erforscht, Bogenschützen (Forschung „Bogenschützen“) am
+  Schießstand, Reiter („Reiterei“, Handwerk) am Stall. Gesperrte Karten im Truppenfenster zeigen rot
+  „Benötigt: Forschung …“, der Knopf ist aus; der Server lehnt die Ausbildung ebenso ab. Schießstand und
+  Stall haben dafür einen eigenen Reiter im Forschungsfenster. **Alte Spielstände** behalten, was sie
+  ausbilden konnten: Wer eine Kaserne hat, bekommt die Speerträger, wer einen Schießstand hat
+  die Bogenschützen (einmalig beim Laden; Soldaten bleiben immer). Neue Welten folgen den Regeln sofort.
+- **Stall** (Handwerk, 5×4, Holz und Stein) bildet **Reiter** aus: schnell (Tempo ×1,75), 110 Leben, der
+  erste Hieb nach einem Anritt von mindestens 6 m trifft doppelt; Speerträger richten gegen Reiter
+  doppelten Schaden an; Unterhalt 2 Nahrung pro Minute. Eigenes Modell (Pferd mit Reiter in Teamfarbe).
+- **Rammbock** (Kaserne): langsam (×0,55), 300 Leben, greift nur Gebäude an (50 Schaden alle 3 s, mit
+  Ausholen). Rechtsklick auf ein Gebäude einer Fraktion, mit der Krieg herrscht (nur mit PvP), setzt ihn
+  an; sonst lehnt der Server mit Hinweis ab. Von selbst greift er Gebäude von Kriegsgegnern in der Nähe an,
+  Mauern, Tore und Türme zuerst (nicht in „Stellung halten“). Pfeile und Turmbolzen prallen ab (×0,35),
+  Klingen treffen ihn hart (×1,5).
+- **Kriegstrupps:** Startet ein Banditenlager seinen Überfall und hat die Kolonie das Dorf-Zeitalter oder
+  12 Bewohner erreicht, kommt ein **Kriegstrupp** von der Seite des Lagers (Hinweis „Ein Kriegstrupp der
+  Banditen greift an …“): Banditenkrieger, ab dem Dorf Banditenschützen (schießen aus 14 m), gegen ummauerte
+  Dörfer ein Rammbock (ab dem 4. Zeitalter zwei). Die Größe wächst mit Zeitalter und Bewohnern
+  (höchstens 14; „Stark“ einer mehr). Feindliche Fraktionen überfallen ebenfalls mit so einem Trupp
+  (mindestens ihre bisherige Stärke; nur wenn sie feindlich gesinnt sind). Trupps greifen Mauern und
+  Tore an, Türme und Soldaten wehren sie ab; nach 4 Minuten ziehen sie heim und verschwinden.
+  Kleine Siedlungen erleben den Lagerüberfall wie bisher.
+- Fern aller Spieler (grobe Simulation) laufen Reiter, Rammböcke und Trupps nur; Pfeile und Hiebe gehen
+  wie bisher nur an Spieler in der Nähe (Interessenbereich). Gespeichert wird nur Bekanntes: die
+  Trupp-Markierung der Einheiten (`want`) und `troopRules` in `tech.json`; Spielstände 0.18–0.32 laden.
 
 ## Reihenfolge der nächsten Schritte
 

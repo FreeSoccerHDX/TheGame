@@ -147,6 +147,18 @@ public partial class Main
             await Shot(dir, "bw_sawmill");
             bool planks = await WaitFor(() => GameAuthority.StoredCount(saw, SawmillRules.Planks) > 0 || barMax > 0.9, 20);
             bool sawOk = sawOpen && carrierSeen && sawing && wp.RecipeShown && wp.FlowLines().Any(l => l.StartsWith(SawmillRules.Wood + "=")) && wp.FlowLines().Any(l => l.StartsWith(SawmillRules.Planks + "="));
+            if (!sawOk) // 0.33: diagnosis of the long-tour failure "carriers never fetch wood for a new sawmill"
+            {
+                int st = VillageRules.TeamOf(saw);
+                var mates = _authority.Units.All.Where(u => u.Team == st && u.Kind == UnitRules.Worker).ToList();
+                GD.Print($"[auto] buildingwindows: sawmill diagnosis: sawmill team {st} (workers' team {team}), level {_authority.IntelligenceOf(st)}, "
+                         + $"priorities {string.Join(",", JobRules.Keys.Select(k => $"{k}={_authority.JobPriority(st, JobRules.Parse(k).Value)}"))}, wood in store {_session.Village.Count(st, SawmillRules.Wood)}, "
+                         + $"workers {mates.Count} (idle {mates.Count(u => u.Order == UnitOrder.Idle)}, resting {mates.Count(u => u.Resting)}, auto {mates.Count(u => u.Auto)}, held {mates.Count(u => u.Mind != IntelligenceRules.MindTeam)}, squads {mates.Count(u => u.Squad != 0)}), "
+                         + $"orders {string.Join(",", mates.GroupBy(u => u.Order).Select(gr => $"{gr.Key}:{gr.Count()}"))}, alarm {_authority.AlarmActive(st)}, rules {_session.Village.RulesOf(st)?.Rules.Count ?? 0}");
+                foreach (long id in spawned)
+                    if (_authority.Units.Get(id) is { } u)
+                        GD.Print($"[auto] buildingwindows: sawmill diagnosis: spawned #{u.Id} order {u.Order} target {u.Target} auto {u.Auto} resting {u.Resting} level {_authority.WorkerLevel(u)} mind {u.Mind} squad {u.Squad} at ({u.X:0.0}, {u.Z:0.0}), sawmill at ({sf.CenterX:0.0}, {sf.CenterZ:0.0})");
+            }
             GD.Print($"[auto] buildingwindows: sawmill window {sawOpen}, carriers shown {carrierSeen} ('{carrierStatus}' / '{carrierWorkers}'), batch bar up to {barMax:0.00}, planks {planks}, entries '{string.Join(" ", wp.FlowLines())}', status '{wp.StatusText}' ok={sawOk}");
             _hud.Storage.Close();
             _hud.Inventory.Close();
@@ -179,15 +191,27 @@ public partial class Main
             var archers = ts.ArcherIds.ToList();
             bool upgradeShown = _hud.Storage.Upgrade.Visible && _hud.Storage.Upgrade.TitleText.Contains("Stufe 2");
             await Shot(dir, "bw_tower");
+            // 0.33: "Hinauswerfen" swaps: an idle worker of our own (spawned beside the tower) takes the place, the limit stays.
+            known = _session.Units.All.Select(u => u.Id).ToHashSet();
+            _authority.SpawnWorker(team, twf.CenterX, twf.Z0 - 3);
+            spawned.AddRange(_authority.Units.All.Where(u => !known.Contains(u.Id)).Select(u => u.Id));
             bool kicked = archers.Count > 0 && ts.PressKick(archers[0]);
             bool left = await WaitFor(() => archers.Count > 0 && !(_authority.Units.Get(archers[0]) is { Order: UnitOrder.Work } u && u.Target == tower.Id), 3);
+            bool swapped = await WaitFor(() => archers.Count > 0 && _authority.Units.All.Count(u => u.Order == UnitOrder.Work && u.Target == tower.Id && u.Id != archers[0]) == 2, 3);
+            bool cooldown = archers.Count > 0 && _authority.KickCooldownLeft(archers[0], tower.Id) > 0;
             await Wait(0.5);
             string crew1 = ts.CrewText, crewValue = ts.CrewValueText;
             await Shot(dir, "bw_tower_kicked");
             bool towerOk = towerOpen && archers.Count == 2 && crew0.Contains("2 / 2") && health.Contains("/") && ts.RepairButtonShown && repair.StartsWith("Beschädigt")
-                           && upgradeShown && kicked && left && _session.Buildings.Get(tower.Id)?.Crew == 1 && crewValue == "1 / 2";
-            GD.Print($"[auto] buildingwindows: tower window {towerOpen}, stats '{stats}', crew '{crew0}' archers {archers.Count}, health '{health}', repair '{repair.Split('\n')[0]}', upgrade shown {upgradeShown}, kicked {kicked} left {left}, crew now '{crew1}' allowed {crewValue} ok={towerOk}");
+                           && upgradeShown && kicked && left && swapped && cooldown && _session.Buildings.Get(tower.Id)?.Crew == null && crewValue == "2 / 2";
+            GD.Print($"[auto] buildingwindows: tower window {towerOpen}, stats '{stats}', crew '{crew0}' archers {archers.Count}, health '{health}', repair '{repair.Split('\n')[0]}', upgrade shown {upgradeShown}, kicked {kicked} left {left} swapped {swapped} cooldown {cooldown}, crew now '{crew1}' allowed {crewValue} ok={towerOk}");
+            // The − / + limit stays the separate control.
+            ts.PressCrew(-1);
+            bool less = await WaitFor(() => _session.Buildings.Get(tower.Id)?.Crew == 1, 3);
+            await Wait(0.4); // the window refreshes its buttons (+ was greyed out at every place)
             ts.PressCrew(+1);
+            bool more = await WaitFor(() => _session.Buildings.Get(tower.Id)?.Crew == null, 3);
+            GD.Print($"[auto] buildingwindows: tower crew limit less {less} more {more} ok={less && more}");
             _hud.Storage.Close();
             _hud.Inventory.Close();
 
@@ -364,6 +388,8 @@ public partial class Main
             bool zero = await WaitFor(() => !InGame || Mirror()?.Crew == 0, 6);
             _session.Actions.Send(new SetCrewCommand(tower.Id, 5));
             bool all = await WaitFor(() => !InGame || (Mirror() != null && Mirror().Crew == null), 6);
+            await MpTowerSwap(tower);
+            if (!InGame) return;
             int soldiers0 = _session.Village.Soldiers(team);
             _session.Actions.Send(new DebugTroopsCommand("spawn", MilitaryRules.Kinds.First().Id, p.WorldX + 3, p.WorldZ + 3, 2));
             bool soldiers = await WaitFor(() => !InGame || _session.Village.Soldiers(team) >= soldiers0 + 2, 6);
@@ -378,6 +404,44 @@ public partial class Main
         finally
         {
             if (InGame) GD.Print($"[mp] buildingwindows: {result} ok={ok}");
+        }
+    }
+
+    /// <summary>
+    /// 0.33 multiplayer check (part of "buildingwindows"): two debug workers beside the tower, one ordered up; then
+    /// "Hinauswerfen" (SetCrewCommand with the unchanged limit and Release): on the mirror he leaves, another worker
+    /// takes the place and the limit stays every place. Prints "[mp] towerswap: … ok=…".
+    /// </summary>
+    async Task MpTowerSwap(Building tower)
+    {
+        string result = "no archer";
+        bool ok = false;
+        try
+        {
+            var f = tower.GetFootprint();
+            var known = _session.Units.All.Select(u => u.Id).ToHashSet();
+            _session.Actions.Send(new DebugSpawnWorkersCommand(2, f.CenterX, f.Z0 - 2.5));
+            await WaitFor(() => !InGame || _session.Units.All.Count(u => !known.Contains(u.Id) && u.Kind == UnitRules.Worker) >= 2, 6);
+            if (!InGame) return;
+            var mine = _session.Units.All.Where(u => !known.Contains(u.Id) && u.Kind == UnitRules.Worker).Select(u => u.Id).ToList();
+            IEnumerable<Unit> Up() => _session.Units.All.Where(u => u.Order == UnitOrder.Work && u.Target == tower.Id);
+            if (!Up().Any() && mine.Count > 0) _session.Actions.Send(new UnitOrderCommand(new List<long> { mine[0] }, UnitOrder.Build, f.CenterX, f.CenterZ, null, tower.Id));
+            await WaitFor(() => !InGame || Up().Any(), 15);
+            if (!InGame) return;
+            long kicked = Up().Select(u => u.Id).FirstOrDefault();
+            if (kicked == 0) return;
+            var def = BuildingDatabase.Get(tower.Def);
+            _session.Actions.Send(new SetCrewCommand(tower.Id, TowerRules.CrewSlots(_session.Buildings.Get(tower.Id), def), kicked));
+            bool swapped = await WaitFor(() => !InGame || (Up().Any() && Up().All(u => u.Id != kicked)), 8);
+            if (!InGame) return;
+            long sub = Up().Select(u => u.Id).FirstOrDefault();
+            bool limit = _session.Buildings.Get(tower.Id)?.Crew == null;
+            ok = swapped && sub != 0 && sub != kicked && limit;
+            result = $"tower #{tower.Id} kicked #{kicked} -> #{sub} up, swapped {swapped}, limit kept {limit}";
+        }
+        finally
+        {
+            if (InGame) GD.Print($"[mp] towerswap: {result} ok={ok}");
         }
     }
 }

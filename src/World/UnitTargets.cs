@@ -13,6 +13,10 @@ namespace ModularSandbox.World;
 /// "In der Mine"; units on the same target share one label with a count; idle ones get "untätig" above their
 /// head). Local UI only, from the synced unit state (order, target, node, goal, carrying, activity): targets are
 /// worked out four times a second, the lines follow the units every frame (one ImmediateMesh).
+/// <para>0.33 (playtest: "the soldiers' labels overlap when they stand together"): units without a target point
+/// (soldiers "bewacht" / "kämpft" / "Patrouille", idle workers) standing within <see cref="LabelClusterRadius"/> m of
+/// each other share one label ("6× bewacht") over the group; every frame labels that would overlap on screen are
+/// stacked upwards (<see cref="PlaceLabels"/>), and labels fade out with the distance to the camera.</para>
 /// </summary>
 public partial class UnitView
 {
@@ -33,6 +37,22 @@ public partial class UnitView
     MeshInstance3D _targetLines;
     ImmediateMesh _targetMesh;
     readonly List<Label3D> _targetLabels = new();
+    readonly List<Vector3> _labelAnchors = new();
+    /// <summary>0.33: units without a target point within this distance (m) share one label.</summary>
+    public const float LabelClusterRadius = 4f;
+    /// <summary>0.33: labels fade out between these distances to the camera (m).</summary>
+    public const float LabelFadeFrom = 55f, LabelFadeTo = 85f;
+    /// <summary>0.33: screen rectangles of the labels placed in the last frame (tests) and how many pairs overlap.</summary>
+    public List<Rect2> TargetLabelRects { get; } = new();
+    public int TargetLabelOverlaps { get; private set; }
+
+    sealed class LabelGroup
+    {
+        public Vector3 At, Sum;
+        public int Count;
+        public string Text;
+        public bool Point;
+    }
     readonly Dictionary<long, TargetInfo> _targets = new();
     double _targetRefresh;
 
@@ -110,6 +130,60 @@ public partial class UnitView
         }
         if (begun) _targetMesh.SurfaceEnd();
         TargetLinesShown = n;
+        PlaceLabels();
+    }
+
+    /// <summary>
+    /// 0.33: places the shown labels at their anchors and pushes overlapping ones up on screen (along the camera's up
+    /// axis, so the shift is the same in pixels at any distance); fades them with the distance to the camera.
+    /// </summary>
+    void PlaceLabels()
+    {
+        TargetLabelRects.Clear();
+        TargetLabelOverlaps = 0;
+        var cam = _view.Rig?.Camera;
+        if (cam == null) return;
+        float vh = GetViewport().GetVisibleRect().Size.Y;
+        float tanHalf = Mathf.Tan(Mathf.DegToRad(cam.Fov) * 0.5f);
+        var camXf = cam.GlobalTransform;
+        var up = camXf.Basis.Y.Normalized();
+        var inv = camXf.AffineInverse();
+        var font = ThemeDB.FallbackFont;
+        var items = new List<(int I, Vector2 Screen, Vector2 Size, float Depth)>();
+        for (int i = 0; i < _labelAnchors.Count && i < _targetLabels.Count; i++)
+        {
+            var l = _targetLabels[i];
+            if (!l.Visible) continue;
+            var a = _labelAnchors[i];
+            float dist = a.DistanceTo(cam.GlobalPosition);
+            float alpha = Mathf.Clamp(1f - (dist - LabelFadeFrom) / (LabelFadeTo - LabelFadeFrom), 0f, 1f);
+            l.Modulate = new Color(1f, 0.97f, 0.85f, alpha);
+            l.OutlineModulate = new Color(0f, 0f, 0f, 0.85f * alpha);
+            l.Position = a;
+            float depth = -(inv * a).Z;
+            if (alpha <= 0.02f || depth <= 0.1f || cam.IsPositionBehind(a)) continue;
+            // FixedSize: label pixels × PixelSize × depth metres → on screen PixelSize × vh / (2 tan(fov/2)) pixels per label pixel.
+            float k = l.PixelSize * vh / (2f * tanHalf);
+            var size = (font.GetStringSize(l.Text, HorizontalAlignment.Left, -1, l.FontSize) + new Vector2(l.OutlineSize, l.OutlineSize)) * k;
+            items.Add((i, cam.UnprojectPosition(a), size, depth));
+        }
+        items.Sort((x, y) => y.Screen.Y.CompareTo(x.Screen.Y)); // lowest on screen keeps its place, the others move up
+        foreach (var it in items)
+        {
+            var rect = new Rect2(it.Screen - it.Size * 0.5f, it.Size);
+            for (int tries = 0; tries < 10; tries++)
+            {
+                int hit = TargetLabelRects.FindIndex(r => r.Intersects(rect));
+                if (hit < 0) break;
+                rect.Position = new Vector2(rect.Position.X, TargetLabelRects[hit].Position.Y - rect.Size.Y - 2f);
+            }
+            float shift = it.Screen.Y - it.Size.Y * 0.5f - rect.Position.Y;
+            if (shift > 0.5f) _targetLabels[it.I].Position = _labelAnchors[it.I] + up * (shift * it.Depth * 2f * tanHalf / vh);
+            TargetLabelRects.Add(rect);
+        }
+        for (int i = 0; i < TargetLabelRects.Count; i++)
+            for (int j = i + 1; j < TargetLabelRects.Count; j++)
+                if (TargetLabelRects[i].Intersects(TargetLabelRects[j])) TargetLabelOverlaps++;
     }
 
     void DashedLine(Vector3 a, Vector3 b, Color c)
@@ -149,7 +223,7 @@ public partial class UnitView
     {
         _targets.Clear();
         TargetLabelTexts.Clear();
-        var groups = new Dictionary<(int, int, string), (Vector3 At, int Count, string Text)>();
+        var groups = new List<LabelGroup>();
         int n = 0;
         foreach (long id in _selected)
         {
@@ -162,11 +236,29 @@ public partial class UnitView
             if (t.HasPoint) at = t.Point + new Vector3(0, 1.6f, 0);
             else if (_shown.TryGetValue(id, out var s) && s.Visible) at = s.Pos + new Vector3(0, 1.75f, 0);
             else continue;
-            var key = ((int)MathF.Round(at.X), (int)MathF.Round(at.Z), t.Text);
-            groups[key] = groups.TryGetValue(key, out var g) ? (g.At, g.Count + 1, g.Text) : (at, 1, t.Text);
+            // Same target: one label (as before); 0.33: no target point (over the heads): one label per group of neighbours.
+            LabelGroup g = null;
+            foreach (var o in groups)
+            {
+                if (o.Text != t.Text || o.Point != t.HasPoint) continue;
+                bool near = t.HasPoint
+                    ? MathF.Round(o.At.X) == MathF.Round(at.X) && MathF.Round(o.At.Z) == MathF.Round(at.Z)
+                    : new Vector2(o.At.X - at.X, o.At.Z - at.Z).Length() <= LabelClusterRadius;
+                if (!near) continue;
+                g = o;
+                break;
+            }
+            if (g == null) groups.Add(new LabelGroup { At = at, Sum = at, Count = 1, Text = t.Text, Point = t.HasPoint });
+            else
+            {
+                g.Count++;
+                g.Sum += at;
+                if (!g.Point) g.At = new Vector3(g.Sum.X / g.Count, Mathf.Max(g.At.Y, at.Y), g.Sum.Z / g.Count);
+            }
         }
         int i = 0;
-        foreach (var g in groups.Values)
+        _labelAnchors.Clear();
+        foreach (var g in groups)
         {
             if (i >= MaxTargetLabels) break;
             if (i >= _targetLabels.Count)
@@ -189,6 +281,7 @@ public partial class UnitView
             label.Text = g.Count > 1 ? $"{g.Count}× {g.Text}" : g.Text;
             label.Position = g.At;
             label.Visible = true;
+            _labelAnchors.Add(g.At);
             TargetLabelTexts.Add(label.Text);
         }
         HideLabels(i);
@@ -233,7 +326,8 @@ public partial class UnitView
                 else SetPoint(t, u.GoalX, u.GoalZ, what, col, 0.8f);
                 break;
             case UnitOrder.Build:
-                if (b != null) SetBuilding(t, b, "Bauen", ColBuild);
+                if (b != null && MilitaryRules.IsSoldier(u)) SetBuilding(t, b, "Greift an", new Color(0.9f, 0.2f, 0.15f)); // 0.33: the Rammbock
+                else if (b != null) SetBuilding(t, b, "Bauen", ColBuild);
                 break;
             case UnitOrder.Haul:
                 if (u.Delivering || u.CarryCount > 0) SetDropOff(t, u, "Tragen zum Lager");
