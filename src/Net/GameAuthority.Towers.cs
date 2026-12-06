@@ -70,7 +70,8 @@ public sealed partial class GameAuthority
             var u = Units.Get(id);
             if (u == null || u.Order != UnitOrder.Work || u.Target != b.Id) continue;
             _alarmGuards.Remove(id);
-            SetIdle(u);
+            if (MilitaryRules.IsSoldier(u)) TroopIdle(u); // 0.34: an archer climbs down and guards beside the tower
+            else SetIdle(u);
             _unitsDirty.Add(u.Id);
             if (id == release)
             {
@@ -81,9 +82,11 @@ public sealed partial class GameAuthority
         // 0.33: a swap – while the limit leaves the place open, the nearest idle worker takes it at once.
         if (kicked && employed.Count - leave.Count < limit)
         {
-            var sub = Substitute(b, def, release, Units.Get(release)?.Auto ?? true);
+            var sub = DefenseRules.IsTower(def) ? IdleArchersNear(b, def, TowerRules.SubstituteRange, release).FirstOrDefault() : Substitute(b, def, release, Units.Get(release)?.Auto ?? true); // 0.34: towers take archers
+            if (sub != null && DefenseRules.IsTower(def)) GarrisonUnits(b, def, new System.Collections.Generic.List<Unit> { sub }, netId, walkRest: false);
             CrewSwapped?.Invoke(b, release, sub?.Id ?? 0);
         }
+        else if (!kicked && DefenseRules.IsTower(def)) FillTowerWithArchers(b, def); // 0.34: "+" calls idle archers near the tower
         BroadcastBuilding(b, netId);
         FlushUnits();
         CrewChanged?.Invoke(b, limit);

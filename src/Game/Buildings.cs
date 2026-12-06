@@ -281,6 +281,10 @@ public sealed class Building
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool Off { get; set; }
 
+    /// <summary>0.34: seconds of tear-down work done (DemolishRules, src/Game/Demolish.cs); null = not being torn down.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public float? Demolish { get; set; }
+
     /// <summary>Footprint of this building (needs its definition; unknown definition = 1×1).</summary>
     public Footprint GetFootprint(BuildingDef def = null)
     {
@@ -314,6 +318,7 @@ public sealed class Building
         BurnItem = BurnItem, // 0.32 generators
         BurnLeft = BurnLeft,
         Off = Off,
+        Demolish = Demolish, // 0.34
     };
 }
 

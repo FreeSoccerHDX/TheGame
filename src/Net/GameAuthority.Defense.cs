@@ -25,6 +25,8 @@ namespace ModularSandbox.Net;
 // DefenseDef.Seconds (ArrowEvent to the players near it). Towers far from every player (> UnitLod.ActiveRadius)
 // are resolved roughly: once a second the damage of that second at once, no arrow events. "Alarm" also sends
 // workers into free tower slots; "Entwarnung" lets them go back to work.
+// 0.34: only Bogenschützen (soldiers) garrison towers – workers have no bow (GameAuthority.TroopControl.cs); the alarm
+// sends idle archers near the towers up.
 //
 // Raids: raiding bandits (GameAuthority.Combat.cs) check whether the raided town centre is walled in
 // (Enclosure flood fill, cached until the buildings change). If they stand outside a closed ring they break the
@@ -115,7 +117,8 @@ public sealed partial class GameAuthority
             BuildRejected(netId, locked);
             return;
         }
-        if (p.Swimming)
+        bool remote = NoReachLimit(team); // 0.34 "Gedankenlenkung" (GameAuthority.ResearchPerks.cs)
+        if (p.Swimming && !remote)
         {
             BuildRejected(netId, BuildRules.TextWater);
             return;
@@ -128,7 +131,7 @@ public sealed partial class GameAuthority
         foreach (var (cx, cz) in DefenseRules.LineCells(c.X0, c.Z0, c.X1, c.Z1))
         {
             var f = Footprint.Of(def, cx, cz, rotation);
-            if (!BuildRules.InReach(f, p.X, p.Z, DefenseRules.WallReach - BuildRules.Reach + ReachSlack))
+            if (!remote && !BuildRules.InReach(f, p.X, p.Z, DefenseRules.WallReach - BuildRules.Reach + ReachSlack))
             {
                 far = true;
                 continue;
@@ -263,7 +266,7 @@ public sealed partial class GameAuthority
     // ---------------------------------------------------------------- repair
 
     /// <summary>A damaged finished building gets repaired by the job board (not with the test hooks of the old worker tests).</summary>
-    bool SiteOrRepair(Building b) => SiteCheck(b) || (ConstructionSiteOverride == null && (DefenseRules.NeedsRepair(b) || UpgradeRunning(b))); // 0.15: or an upgrade
+    bool SiteOrRepair(Building b) => SiteCheck(b) || (ConstructionSiteOverride == null && (DefenseRules.NeedsRepair(b) || UpgradeRunning(b) || DemolishRules.Running(b))); // 0.15: or an upgrade; 0.34: or a tear-down
 
     /// <summary>Job board: a repair job is open while the building is damaged and the stockpile holds its materials.</summary>
     bool RepairJobOpen(Building b) => ConstructionSiteOverride == null && DefenseRules.NeedsRepair(b) && RepairAffordable(b);
@@ -349,6 +352,11 @@ public sealed partial class GameAuthority
     /// <summary>The WorkplaceTick of a tower: the worker that arrived climbs in.</summary>
     void TowerWork(Unit u, Building b, double dt)
     {
+        if (!MilitaryRules.IsSoldier(u))
+        {
+            SetIdle(u); // 0.34: only Bogenschützen garrison towers (a worker of an old save climbs down)
+            return;
+        }
         if (b.Construction != null || u.Activity == UnitActivity.Inside) return;
         var f = b.GetFootprint();
         Face(u, f.CenterX - u.X, f.CenterZ - u.Z);
@@ -361,6 +369,12 @@ public sealed partial class GameAuthority
         if (u.Order != UnitOrder.Work) return false;
         var t = Buildings.Get(u.Target);
         if (t == null || t.Construction != null || !DefenseRules.IsTower(BuildingDatabase.Get(t.Def))) return false;
+        if (!MilitaryRules.CanGarrison(u))
+        {
+            if (MilitaryRules.IsSoldier(u)) TroopIdle(u);
+            else SetIdle(u); // 0.34: a worker in a tower (saves up to 0.33) climbs down – only Bogenschützen garrison towers
+            return false;
+        }
         JobOf(u).AtWork = true; // also after loading a world with archers inside
         return true;
     }
@@ -444,7 +458,10 @@ public sealed partial class GameAuthority
             if (DefenseRules.IsTower(BuildingDatabase.Get(b.Def))) _towers.Add(b);
     }
 
-    /// <summary>Alarm on: idle and sheltering workers fill the free tower slots of the team (nearest first); off: they go back to work.</summary>
+    /// <summary>
+    /// Alarm on: idle Bogenschützen near the team's towers fill their free places (nearest first); off: they come down
+    /// again. 0.34: workers no longer climb towers (they have no bow) – they shelter in the town centre.
+    /// </summary>
     void AlarmTowers(int team, bool on)
     {
         if (!on)
@@ -452,7 +469,9 @@ public sealed partial class GameAuthority
             foreach (long id in _alarmGuards)
             {
                 var u = Units.Get(id);
-                if (u != null && u.Order == UnitOrder.Work && DefenseRules.IsTower(BuildingDefOf(u.Target))) SetIdle(u);
+                if (u == null || u.Order != UnitOrder.Work || !DefenseRules.IsTower(BuildingDefOf(u.Target))) continue;
+                if (MilitaryRules.IsSoldier(u)) TroopIdle(u);
+                else SetIdle(u);
             }
             _alarmGuards.Clear();
             return;
@@ -463,29 +482,18 @@ public sealed partial class GameAuthority
         {
             var def = BuildingDatabase.Get(t.Def);
             if (t.Construction != null || VillageRules.TeamOf(t) != team || def == null) continue;
-            int taken = _employed.TryGetValue(t.Id, out var set) ? set.Count : 0;
-            var f = t.GetFootprint(def);
-            for (int free = UpgradeRules.WorkerSlots(t, def) - taken; free > 0; free--) // 0.31: upgraded towers hold more
+            int free = UpgradeRules.WorkerSlots(t, def) - (_employed.TryGetValue(t.Id, out var set) ? set.Count : 0); // 0.31: upgraded towers hold more
+            if (free <= 0) continue;
+            var archers = IdleArchersNear(t, def, MilitaryRules.GarrisonCallRange).Take(free).ToList();
+            foreach (var u in archers)
             {
-                Unit best = null;
-                double bestD = 80;
-                foreach (var u in Units.All)
-                {
-                    if (u.Team != team || u.Kind != UnitRules.Worker || u.Order != UnitOrder.Flee || u.Want != "alarm") continue;
-                    if (CombatRules.Fraction(u) < CombatRules.WorkerFleeBelow) continue;
-                    double d = f.DistanceTo(u.X, u.Z);
-                    if (d < bestD)
-                    {
-                        bestD = d;
-                        best = u;
-                    }
-                }
-                if (best == null) break;
-                Reset(best, UnitOrder.Work);
-                best.Target = t.Id;
-                Employ(best, t.Id);
-                _alarmGuards.Add(best.Id);
-                _unitsDirty.Add(best.Id);
+                Reset(u, UnitOrder.Work);
+                u.Target = t.Id;
+                u.Activity = UnitActivity.Idle;
+                (u.Patrol, u.PatrolIndex) = (null, 0);
+                Employ(u, t.Id);
+                _alarmGuards.Add(u.Id);
+                _unitsDirty.Add(u.Id);
             }
         }
     }

@@ -78,7 +78,7 @@ public partial class Main
 
             // 2) The hero fights with a club: hits, health bar, death, loot pile.
             var inv = _session.Inventory;
-            if (inv.Count("item.wood_club") == 0) inv.Add("item.wood_club", 1);
+            TourEquipClub(); // 0.34: the club goes into the weapon slot (TourWeapons.cs)
             var weapon = CombatRules.HeroWeapon(inv);
             int hits0 = units.HitsSeen, deaths0 = units.DeathsSeen;
             int piles0 = _session.Piles.All.Count, hides0 = inv.Count("item.hide");
@@ -240,8 +240,10 @@ public partial class Main
         int r0 = p.Respawns;
         double fx = p.WorldX, fz = p.WorldZ;
         // 0.32 combat timing: every bite starts with a UnitStrikeEvent and its damage arrives one wind-up later.
-        var strikeAt = new Dictionary<long, double>();
-        var gaps = new List<double>();
+        // 0.34: events are seen once per client frame; under heavy load (parallel test shards) a frame can be long, so
+        // each gap carries the lengths of the frames that saw the bite start and its damage.
+        var strikeAt = new Dictionary<long, (double At, double Frame)>();
+        var gaps = new List<(double Gap, double StrikeFrame, double HitFrame)>();
         int strikes = 0;
         int meNet = _session.Actions.LocalNetId;
         void OnStrike(GameEvent e)
@@ -250,9 +252,9 @@ public partial class Main
             if (e is UnitStrikeEvent st)
             {
                 strikes++;
-                strikeAt[st.Unit] = now;
+                strikeAt[st.Unit] = (now, GetProcessDeltaTime());
             }
-            else if (e is CombatHitEvent h && h.TargetNet == meNet && strikeAt.Remove(h.By, out double t0)) gaps.Add(now - t0);
+            else if (e is CombatHitEvent h && h.TargetNet == meNet && strikeAt.Remove(h.By, out var t0)) gaps.Add((now - t0.At, t0.Frame, GetProcessDeltaTime()));
         }
         _session.Actions.EventReceived += OnStrike;
         _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, fx + awayX * 2.5, fz + awayZ * 2.5, 6));
@@ -260,8 +262,8 @@ public partial class Main
         _session.Actions.EventReceived -= OnStrike;
         {
             float windup = CombatRules.WindupSeconds(EnemyDatabase.Get(CombatRules.Wolf));
-            bool timed = gaps.Count > 0 && gaps.All(g => g > windup - 0.15 && g < windup + 0.3);
-            GD.Print(Inv($"[mp] combat: strike timing starts={strikes} bites={gaps.Count} wind-up={windup:0.00} gaps={(gaps.Count > 0 ? gaps.Min() : 0):0.00}..{(gaps.Count > 0 ? gaps.Max() : 0):0.00} ok={timed}"));
+            bool timed = gaps.Count > 0 && gaps.All(g => g.Gap > windup - 0.15 - g.StrikeFrame && g.Gap < windup + 0.3 + g.HitFrame);
+            GD.Print(Inv($"[mp] combat: strike timing starts={strikes} bites={gaps.Count} wind-up={windup:0.00} gaps={(gaps.Count > 0 ? gaps.Min(g => g.Gap) : 0):0.00}..{(gaps.Count > 0 ? gaps.Max(g => g.Gap) : 0):0.00} longest frame={(gaps.Count > 0 ? gaps.Max(g => Math.Max(g.StrikeFrame, g.HitFrame)) : 0):0.00} ok={timed}"));
         }
         _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, fx, fz, 0));
         if (!InGame) return;

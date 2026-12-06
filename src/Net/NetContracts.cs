@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 20;
+    public const int ProtocolVersion = 21;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -115,6 +115,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(PlantSaplingCommand), "plant")]
 [JsonDerivedType(typeof(SetWorkAreaCommand), "work-area")]
 [JsonDerivedType(typeof(DebugForestCommand), "forest-debug")]
+[JsonDerivedType(typeof(PullSaplingCommand), "sapling-pull")] // 0.34 pulling saplings (GameAuthority.Forestry.cs)
 [JsonDerivedType(typeof(HeroWorkCommand), "hero-work")]
 [JsonDerivedType(typeof(HerdCommand), "herd")]
 [JsonDerivedType(typeof(DebugHerdCommand), "herd-debug")]
@@ -159,6 +160,10 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(TroopCommand), "troop")]
 [JsonDerivedType(typeof(DebugTroopsCommand), "troop-debug")]
 [JsonDerivedType(typeof(WaypointCommand), "waypoint")] // 0.32 map waypoints (GameAuthority.Waypoints.cs)
+[JsonDerivedType(typeof(DebugTechCommand), "tech-debug")] // 0.34 research perks (tests; GameAuthority.ResearchPerks.cs)
+[JsonDerivedType(typeof(DebugConquestCommand), "conquest-debug")] // 0.34 camp and settlement sieges (GameAuthority.Conquest.cs)
+[JsonDerivedType(typeof(UnequipGearCommand), "gear-")] // 0.34 hero weapon and tool slots (GameAuthority.Gear.cs)
+[JsonDerivedType(typeof(DebugGearCommand), "gear-debug")]
 public abstract record GameCommand;
 
 /// <summary>One tool swing hit the node (sent at the strike moment of the animation).</summary>
@@ -190,8 +195,12 @@ public sealed record DrinkCommand(double X, double Z) : GameCommand;
 /// broadcasts BuildingUpsertEvent.
 /// </summary>
 public sealed record PlaceBuildingCommand(string Def, int X, int Z, int Rotation, int Level = 0) : GameCommand;
-/// <summary>Tear a building down (refund into the inventory, rest and storage content as a pile).</summary>
-public sealed record RemoveBuildingCommand(long Id) : GameCommand;
+/// <summary>
+/// Tear a building down (refund into the inventory, rest and storage content as a pile). 0.34: a finished building is torn
+/// down over time (Building.Demolish, DemolishRules): the command starts it, Cancel = true stops it; Timed = null uses the
+/// authority's default (GameAuthority.TimedDemolish: on in the game, off for the scripted cleanups of test runs).
+/// </summary>
+public sealed record RemoveBuildingCommand(long Id, bool Cancel = false, bool? Timed = null) : GameCommand;
 /// <summary>
 /// Move items between the own inventory and a storage building in reach (stage 22). IntoStorage:
 /// from inventory slot FromSlot to storage slot ToSlot (-1 = anywhere it fits); otherwise from storage
@@ -282,7 +291,9 @@ public sealed record PlantSaplingCommand(int Slot, double X, double Z) : GameCom
 /// <summary>Forestry (0.13): move the work area of an own forester, hunter or gatherer to centre (X, Z) (clamped to its radius around the house); Reset = back to the house.</summary>
 public sealed record SetWorkAreaCommand(long BuildingId, double X, double Z, bool Reset = false) : GameCommand;
 /// <summary>Test and debug only (0.13, accepted when AllowDebugCommands): saplings and stumps age Advance seconds; GiveCount saplings GiveItem go into the sender's inventory.</summary>
-public sealed record DebugForestCommand(double Advance, string GiveItem = null, int GiveCount = 0, bool Sprout = false) : GameCommand; // 0.32 Sprout: cleared stump spots near the sender sprout now (tests)
+public sealed record DebugForestCommand(double Advance, string GiveItem = null, int GiveCount = 0, bool Sprout = false) : GameCommand; // 0.34 Sprout: saplings lying on the ground near the sender take root now (tests)
+/// <summary>0.34: the hero pulls the growing sapling of tree cell Node out of the ground (in reach; a forester's sapling of another clan needs "Benutzen") and gets it as an item.</summary>
+public sealed record PullSaplingCommand(ResourceId Node) : GameCommand;
 /// <summary>
 /// 0.13: the hero works at a finished production building in reach (HeroWorkRules.CanWork: field, mill, fisher,
 /// hunter, gatherer, well) like one more worker while he stays next to it; Stop = stop working (GameAuthority.HeroWork.cs).
@@ -384,6 +395,8 @@ public sealed record DebugSeasonCommand(string Op, int Season = 0, WeatherKind? 
 /// 40 m of (X, Z) is used up; NoticeEvent "Testknoten &lt;id&gt;" to the sender), "reset" (node Node is untouched again).
 /// </summary>
 public sealed record DebugInterestCommand(string Op, double X, double Z, int Count = 0, ResourceId? Node = null) : GameCommand;
+/// <summary>0.34 tests (needs AllowDebugCommands; GameAuthority.ResearchPerks.cs): the sender's team gets (Researched) or loses tech Id at once.</summary>
+public sealed record DebugTechCommand(string Id, bool Researched = true) : GameCommand;
 
 // ---------------------------------------------------------------- events (authority to clients)
 
@@ -431,6 +444,7 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(HeroDownEvent), "hero-down")] // 0.14 hero death animation
 [JsonDerivedType(typeof(CaveStateEvent), "cave")] // 0.16 caves
 [JsonDerivedType(typeof(CaveTravelEvent), "cave-travel")]
+[JsonDerivedType(typeof(CaveMapEvent), "cave-map")] // 0.34 cave minimap (GameAuthority.CaveMaps.cs)
 [JsonDerivedType(typeof(BossSlamEvent), "boss-slam")]
 [JsonDerivedType(typeof(HeroRunesEvent), "hero-runes")] // 0.16 runes
 [JsonDerivedType(typeof(HeroProgressEvent), "hero-progress")] // 0.16 hero progression
@@ -448,6 +462,8 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(TroopArrowEvent), "troop-arrow")] // 0.30 military
 [JsonDerivedType(typeof(WaypointsEvent), "waypoints")] // 0.32 map waypoints
 [JsonDerivedType(typeof(UnitStrikeEvent), "unit-strike")] // 0.32 combat timing: an enemy starts an attack
+[JsonDerivedType(typeof(CampsEvent), "camps")] // 0.34 bandit camps (GameAuthority.Conquest.cs)
+[JsonDerivedType(typeof(SiegeHitEvent), "siege-hit")] // 0.34 blows on camps and settlement buildings
 public abstract record GameEvent;
 
 /// <summary>
@@ -461,7 +477,8 @@ public sealed record PileUpsertEvent(ItemPile Pile, int DroppedByNetId) : GameEv
 /// <summary>To everybody: a pile is gone.</summary>
 public sealed record PileRemovedEvent(long PileId) : GameEvent;
 /// <summary>To the owner: the complete inventory after a change.</summary>
-public sealed record InventorySyncEvent(List<SlotData> Slots) : GameEvent;
+/// <remarks>0.34: Gear = the hero's weapon and tool slots (GearRules; null from older servers = unchanged).</remarks>
+public sealed record InventorySyncEvent(List<SlotData> Slots, List<SlotData> Gear = null) : GameEvent;
 /// <summary>To the owner: items went into the inventory. <paramref name="From"/> = gathered node, null = picked up from a pile.</summary>
 public sealed record ItemsGainedEvent(string Item, int Count, ResourceId? From) : GameEvent;
 /// <summary>To the owner: a short message ("Inventar voll – liegt am Boden"); Warning = shown as warning.</summary>
@@ -545,6 +562,9 @@ public sealed record CaveStateEvent(CaveState State) : GameEvent;
 /// <summary>0.16: to the player: the authority moved the hero into a cave (Inside) or out to its entrance, now at (X, Z).</summary>
 public sealed record CaveTravelEvent(int Cave, bool Inside, double X, double Z) : GameEvent;
 
+/// <summary>0.34: the cells of a cave this player has explored (CaveMapRules bits, base64); only to that player.</summary>
+public sealed record CaveMapEvent(int Cave, string Cells) : GameEvent;
+
 /// <summary>0.16: to the players in the cave: the boss (unit) slams the ground at (X, Z) within Radius after Seconds (warning circle).</summary>
 public sealed record BossSlamEvent(long Unit, double X, double Z, float Radius, float Seconds) : GameEvent;
 /// <summary>
@@ -607,6 +627,16 @@ public sealed record DebugFactionCommand(int Faction, string Op, double Value = 
 public sealed record FactionStateEvent(FactionState State) : GameEvent;
 /// <summary>0.17 tests, to the owner: the authority moved the hero to (X, Z) (DebugFactionCommand "teleport").</summary>
 public sealed record FactionTravelEvent(double X, double Z) : GameEvent;
+/// <summary>0.34 tests (needs AllowDebugCommands; GameAuthority.Conquest.cs): Op "camp" (a bandit camp with Value bandits at
+/// (X, Z)), "camp-damage" (camp Id loses Value health), "weaken" (settlement Id: every building but the one nearest (X, Z)
+/// broken, that one at Value health), "reset" (settlement Id whole again and no longer subjugated by the sender's team),
+/// "clear-camps" (every camp and its bandits gone).</summary>
+public sealed record DebugConquestCommand(string Op, double X = 0, double Z = 0, int Id = -1, double Value = 0) : GameCommand;
+/// <summary>0.34, to everybody: bandit camps that appeared or changed state (destroyed, mended); Replace = the whole list.</summary>
+public sealed record CampsEvent(List<BanditCamp> Camps, bool Replace = false) : GameEvent;
+/// <summary>0.34, to the players whose interest area holds (X, Z): a blow on camp Id (Index -1) or on building Index of
+/// settlement Id; Left/Max = its health now, Broken = it fell (camp destroyed / building broken).</summary>
+public sealed record SiegeHitEvent(int Id, int Index, float Left, float Max, double X, double Z, bool Broken) : GameEvent;
 /// <summary>0.17, to everybody: an event happened or its question was answered (Entry; null = only the buffs changed), the active worker buffs (null = unchanged) and the event clock (times of entries and buffs).</summary>
 public sealed record WorldEventEvent(EventEntry Entry, List<EventBuff> Buffs, double Clock = 0) : GameEvent;
 /// <summary>0.19, to everybody: lightning struck at (X, Z) during a thunderstorm (flash and thunder; the hit tree comes as NodeChangedEvent).</summary>
@@ -669,6 +699,8 @@ public sealed class WorldSnapshot
     public List<HeroProgressEntry> HeroProgress { get; set; }
     /// <summary>0.17: NPC factions (relations, levels, trades); null from older servers.</summary>
     public List<FactionState> Factions { get; set; }
+    /// <summary>0.34: bandit camps (health, destroyed); null from older servers.</summary>
+    public List<BanditCamp> Camps { get; set; }
     /// <summary>0.17: event log and active event buffs; null from older servers.</summary>
     public WorldEventsData WorldEvents { get; set; }
     /// <summary>0.19: player factions, stances, trade offers, PvP setting; null from older servers = everybody team 1.</summary>
@@ -738,12 +770,15 @@ public sealed record JoinRequest(string Address, int Port, string PlayerName, st
 /// <summary>Queue <paramref name="Count"/> soldiers of <paramref name="Kind"/> at a Kaserne or Schießstand in reach (paid from the team's stockpile); a negative count cancels that many of the kind (null = any) from the end, with a refund.</summary>
 public sealed record TrainTroopsCommand(long BuildingId, string Kind, int Count) : GameCommand;
 /// <summary>
-/// An order for soldiers of the own team: Op "patrol" (between where each stands and (X, Z)), "hold" (stand ground here),
-/// "stance" (Value: TroopStance), "stop" (guard where they stand), "rally" (Target = a troop building: new soldiers walk to (X, Z);
-/// Units may be empty). Moving and attacking use UnitOrderCommand.
+/// An order for soldiers of the own team: Op "patrol" (0.34: a loop through Points = flat x,z pairs; without Points between
+/// where each stands and (X, Z)), "hold" (Value 0: hold the position here, 1: let go – 0.34 a flag apart from the stance),
+/// "stance" (Value: TroopStance 0 Angreifen, 1 Verteidigen, 3 Fliehen, 4 Standhaft), "stop" (guard where they stand),
+/// "rally" (Target = a troop building: new soldiers walk to (X, Z); Units may be empty), 0.34 "garrison" (Target = an own
+/// tower: the Bogenschützen among Units climb in; empty Units = the nearest idle archers fill its free places).
+/// Moving and attacking use UnitOrderCommand.
 /// </summary>
-public sealed record TroopCommand(List<long> Units, string Op, double X = 0, double Z = 0, long Target = 0, int Value = 0) : GameCommand;
-/// <summary>Tests only (AllowDebugCommands): Op "spawn" (Count soldiers of Kind at (X, Z) for the sender's team), "advance" (Value seconds of training at Building), "upkeep" (pay now), "xp" (Value experience to the unit Building), "clear" (remove the team's soldiers and queues), "building" (a finished troop building Kind at (X, Z)).</summary>
+public sealed record TroopCommand(List<long> Units, string Op, double X = 0, double Z = 0, long Target = 0, int Value = 0, List<double> Points = null) : GameCommand;
+/// <summary>Tests only (AllowDebugCommands): Op "spawn" (Count soldiers of Kind at (X, Z) for the sender's team), "advance" (Value seconds of training at Building), "upkeep" (pay now), "xp" (Value experience to the unit Building), "clear" (remove the team's soldiers and queues), "building" (a finished troop building Kind at (X, Z)), 0.34 "tower" (a finished watchtower, Kind = its def or null, at (X, Z)).</summary>
 public sealed record DebugTroopsCommand(string Op, string Kind = null, double X = 0, double Z = 0, int Count = 0, long Building = 0, double Value = 0) : GameCommand;
 /// <summary>An archer shot an arrow from (FromX, FromZ) at a unit (to the players near it; the damage is applied at once like a tower's).</summary>
 public sealed record TroopArrowEvent(long Unit, long Target, double FromX, double FromZ, double ToX, double ToZ) : GameEvent;
@@ -758,3 +793,10 @@ public sealed record TroopArrowEvent(long Unit, long Target, double FromX, doubl
 public sealed record WaypointCommand(string Op, long Id = 0, double X = 0, double Z = 0, string Name = null, string Icon = null, int Share = -1, int Color = -1) : GameCommand;
 /// <summary>The waypoints this player may see changed (only to that player): Full = replace everything (join).</summary>
 public sealed record WaypointsEvent(bool Full, List<Waypoint> Upserts, List<long> Removed) : GameEvent;
+/// <summary>
+/// 0.34 hero gear (GameAuthority.Gear.cs): take the item of gear slot Slot (GearRules: 0 Waffe, 1 Axt, 2 Spitzhacke,
+/// 3 Werkzeug) back into the bag. Putting an item in is EquipCommand with its bag slot (the gear slot follows from the item).
+/// </summary>
+public sealed record UnequipGearCommand(int Slot) : GameCommand;
+/// <summary>0.34 tests: puts Item (null = empty) with Wear into gear slot Slot of the sender; needs AllowDebugCommands.</summary>
+public sealed record DebugGearCommand(int Slot, string Item, int Wear = 0) : GameCommand;

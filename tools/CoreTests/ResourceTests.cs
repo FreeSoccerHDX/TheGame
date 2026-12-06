@@ -126,8 +126,8 @@ public static class ResourceTests
             Assert.Equal(0, Count(notFelled, "item.sticks"), "no sticks before the tree falls");
         }
         Assert.Near(0.12, flint / (double)n, 0.02, "flint chance");
-        Assert.Near(0.35, saplingB / (double)n, 0.03, "broadleaf sapling chance");
-        Assert.Near(0.35, saplingC / (double)n, 0.03, "conifer sapling chance");
+        Assert.Near(1.0, saplingB / (double)n, 0.03, "broadleaf sapling chance (0.34: always one)");
+        Assert.Near(1.0, saplingC / (double)n, 0.03, "conifer sapling chance (0.34: always one)");
         Assert.Near(0.5, resin / (double)n, 0.03, "resin chance");
         Assert.Near(1.5, wood / (double)n, 0.05, "average wood per unit");
     }

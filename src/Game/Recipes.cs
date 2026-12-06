@@ -297,6 +297,7 @@ public static class StationRules
     {
         "workbench" => "Werkbank",
         "campfire" => "Lagerfeuer",
+        WeaponRules.BenchStation => "Waffenwerkbank", // 0.34
         _ => station ?? "",
     };
 
@@ -305,6 +306,7 @@ public static class StationRules
     {
         "campfire" => "Dafür brauchst du ein Lagerfeuer in der Nähe",
         "workbench" => "Dafür brauchst du eine Werkbank in der Nähe",
+        WeaponRules.BenchStation => "Dafür brauchst du eine Waffenwerkbank in der Nähe (Forschung „Waffenhandwerk“ in der Kaserne)", // 0.34
         _ => $"Dafür brauchst du „{Name(station)}“ in der Nähe",
     };
 

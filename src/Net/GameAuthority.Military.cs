@@ -56,6 +56,11 @@ public sealed partial class GameAuthority
         /// <summary>0.33: where the Reiter dealt its last blow (a run of MilitaryRules.ChargeDistance from there charges).</summary>
         public double BlowX, BlowZ;
         public bool HasBlow;
+        /// <summary>0.34: a fleeing soldier (stance Fliehen): seconds of running left.</summary>
+        public bool Fleeing;
+        public double FleeLeft;
+        /// <summary>0.34: patrol points in a row it could not reach (all of them: it stops).</summary>
+        public int PatrolFails;
     }
 
     readonly Dictionary<long, TroopState> _troops = new();
@@ -235,6 +240,7 @@ public sealed partial class GameAuthority
             MilitaryChanged?.Invoke($"#{netId} team {team} rally #{b.Id} at ({c.X:0.0}, {c.Z:0.0})");
             return 1;
         }
+        if (c.Op == "garrison") return GarrisonCommand(netId, c); // 0.34: archers into a tower (GameAuthority.TroopControl.cs)
         if (c.Units == null || c.Units.Count == 0 || c.Units.Count > UnitRules.MaxOrderUnits) return 0;
         var all = c.Units.Distinct().Select(Units.Get).Where(MilitaryRules.IsSoldier).ToList();
         var units = all.Where(u => MayCommandTroops(team, u.Team)).ToList();
@@ -247,39 +253,76 @@ public sealed partial class GameAuthority
         {
             case "stance":
             {
-                var stance = (TroopStance)Math.Clamp(c.Value, 0, 2);
+                // 0.34: four stances; an old client's 2 ("Stellung halten") holds the position with Angreifen.
+                bool legacyHold = c.Value == (int)TroopStance.Hold;
+                int v = legacyHold ? (int)TroopStance.Attack : c.Value;
+                if (!MilitaryRules.IsStanceValue(v)) return 0;
                 foreach (var u in units)
                 {
-                    u.Stance = (byte)stance;
-                    if (stance == TroopStance.Hold && u.Order is UnitOrder.Idle or UnitOrder.Patrol) TroopIdle(u);
+                    MilitaryRules.Normalize(u);
+                    u.Stance = (byte)v;
+                    if (legacyHold)
+                    {
+                        u.Holding = true;
+                        if (u.Order is UnitOrder.Idle or UnitOrder.Patrol) TroopIdle(u);
+                    }
+                    if (v is (int)TroopStance.Flee or (int)TroopStance.StandFast) TroopOf(u).Target = 0; // no more fighting on its own
                     _unitsDirty.Add(u.Id);
                 }
                 break;
             }
             case "hold":
+                // 0.34: a flag apart from the stance (Value 1 lets go).
                 foreach (var u in units)
                 {
-                    u.Stance = (byte)TroopStance.Hold;
-                    TroopIdle(u);
+                    MilitaryRules.Normalize(u);
+                    if (c.Value == 1)
+                    {
+                        u.Holding = false;
+                        _unitsDirty.Add(u.Id);
+                        continue;
+                    }
+                    u.Holding = true;
+                    if (u.Order != UnitOrder.Work) TroopIdle(u); // a soldier in a tower stays there
+                    else _unitsDirty.Add(u.Id);
                 }
                 break;
             case "stop":
                 foreach (var u in units) TroopIdle(u);
                 break;
             case "patrol":
-                if (!double.IsFinite(c.X) || !double.IsFinite(c.Z)) return 0;
+            {
+                // 0.34: a loop through several points (Points); one point or (X, Z): between where it stands and there.
+                var route = MilitaryRules.CleanPatrol(c.Points ?? (double.IsFinite(c.X) && double.IsFinite(c.Z) ? new List<double> { c.X, c.Z } : null));
+                if (route == null) return 0;
+                bool withStart = route.Length == 2;
+                var taken = new List<Unit>();
                 for (int i = 0; i < units.Count; i++)
                 {
                     var u = units[i];
                     var (ox, oz) = UnitRules.FormationOffset(i, units.Count);
+                    var pts = new List<double>();
+                    if (withStart) pts.AddRange(new[] { u.X, u.Z });
+                    for (int k = 0; k + 1 < route.Length; k += 2) pts.AddRange(new[] { route[k] + ox, route[k + 1] + oz });
+                    bool tooFar = false;
+                    for (int k = 0; k + 1 < pts.Count; k += 2) tooFar |= Dist(pts[k], pts[k + 1], u.X, u.Z) > MilitaryRules.MaxPatrolReach;
+                    if (tooFar) continue;
+                    MilitaryRules.Normalize(u);
                     Reset(u, UnitOrder.Patrol);
                     (u.AnchorX, u.AnchorZ) = (u.X, u.Z);
-                    (u.GoalX, u.GoalZ) = (c.X + ox, c.Z + oz);
+                    (u.GoalX, u.GoalZ) = (pts[withStart ? 2 : 0], pts[withStart ? 3 : 1]);
+                    u.Patrol = pts.ToArray();
+                    u.PatrolIndex = withStart ? 1 : 0;
                     u.PatrolBack = false;
-                    if (u.Stance == (byte)TroopStance.Hold) u.Stance = (byte)TroopStance.Aggressive; // a patrol walks
-                    TroopOf(u).Target = 0;
+                    u.Holding = false; // a patrol walks
+                    var st = TroopOf(u);
+                    (st.Target, st.PatrolFails) = (0, 0);
+                    taken.Add(u);
                 }
+                if (taken.Count == 0) return 0; // every point out of reach
+                units = taken;
                 break;
+            }
             default:
                 return 0;
         }
@@ -293,7 +336,9 @@ public sealed partial class GameAuthority
     {
         if (!units.Any(MilitaryRules.IsSoldier)) return units;
         var troops = units.Where(MilitaryRules.IsSoldier).ToList();
-        if (c.Order == UnitOrder.Build && OrderSiege(troops, c.Target, netId) is { Count: > 0 } sieging) troops = troops.Except(sieging).ToList(); // 0.33: rams attack the building (GameAuthority.Warbands.cs)
+        if (c.Order == UnitOrder.Build && ConquestRules.IsSiegeTarget(c.Target)) troops = troops.Except(OrderConquest(troops, c.Target, netId)).ToList(); // 0.34: camps and settlements (GameAuthority.Conquest.cs)
+        else if (c.Order == UnitOrder.Build && OrderSiege(troops, c.Target, netId) is { Count: > 0 } sieging) troops = troops.Except(sieging).ToList(); // 0.33: rams attack the building (GameAuthority.Warbands.cs)
+        if (c.Order == UnitOrder.Build && GarrisonOrdered(troops, c.Target, netId) is { Count: > 0 } inTower) troops = troops.Except(inTower).ToList(); // 0.34: archers climb into an own tower (GameAuthority.TroopControl.cs)
         if (double.IsFinite(c.X) && double.IsFinite(c.Z))
             for (int i = 0; i < troops.Count; i++)
             {
@@ -334,6 +379,29 @@ public sealed partial class GameAuthority
                 var b = Buildings.Add(new Building { Def = bdef.Id, X = (int)Math.Floor(d.X), Z = (int)Math.Floor(d.Z), Team = team, Owner = $"net:{netId}" });
                 Sink?.Broadcast(new BuildingUpsertEvent(b.Clone(), netId));
                 MilitaryChanged?.Invoke($"#{netId} team {team} debug {bdef.Id} #{b.Id}");
+                break;
+            }
+            case "tower": // 0.34: a finished watchtower (Kind = its def id, default Wachturm) at (X, Z) for the sender's team
+            {
+                var tdef = BuildingDatabase.Get(d.Kind ?? DefenseRules.Watchtower);
+                if (!DefenseRules.IsTower(tdef) || !double.IsFinite(d.X) || !double.IsFinite(d.Z)) return;
+                var tb = Buildings.Add(new Building { Def = tdef.Id, X = (int)Math.Floor(d.X), Z = (int)Math.Floor(d.Z), Team = team, Owner = $"net:{netId}" });
+                Sink?.Broadcast(new BuildingUpsertEvent(tb.Clone(), netId));
+                MilitaryChanged?.Invoke($"#{netId} team {team} debug {tdef.Id} #{tb.Id}");
+                break;
+            }
+            case "room": // 0.34: finished houses in a row from (X, Z) (6 m apart) until Count more residents fit (tests: training needs housing)
+            {
+                if (!double.IsFinite(d.X) || !double.IsFinite(d.Z) || BuildingDatabase.Get("building.house") is not { Population: > 0 }) return;
+                int need = Math.Clamp(d.Count, 1, 20);
+                for (int i = 0; i < 40 && VillageRules.Capacity(Buildings.All, team) < Math.Min(VillageRules.MaxPopulation, WorkerCount(team)
+                    + VillageRules.Queued(Buildings.All, team) + MilitaryRules.Queued(Buildings.All, team) + need); i++)
+                {
+                    var hb = Buildings.Add(new Building { Def = "building.house", X = (int)Math.Floor(d.X) + 6 * i, Z = (int)Math.Floor(d.Z), Team = team, Owner = $"net:{netId}" });
+                    Sink?.Broadcast(new BuildingUpsertEvent(hb.Clone(), netId));
+                    MilitaryChanged?.Invoke($"#{netId} team {team} debug room house #{hb.Id}");
+                }
+                SyncPopulation(team, force: true);
                 break;
             }
             case "clear":
@@ -391,9 +459,11 @@ public sealed partial class GameAuthority
         u.Activity = UnitActivity.Idle;
         (u.AnchorX, u.AnchorZ) = (u.X, u.Z);
         u.PatrolBack = false;
+        (u.Patrol, u.PatrolIndex) = (null, 0); // 0.34
         var s = TroopOf(u);
         s.Target = 0;
         s.HasPost = false;
+        s.Fleeing = false;
     }
 
     // ---------------------------------------------------------------- tick: training, upkeep, research
@@ -542,12 +612,22 @@ public sealed partial class GameAuthority
     float TroopDamageTaken(Unit u, float amount) =>
         MilitaryRules.IsSoldier(u) ? MilitaryRules.DamageTaken(amount, MilitaryRules.ArmourOf(u, Modifier(u.Team, MilitaryRules.KeyArmour))) : amount;
 
-    /// <summary>HurtUnit hook: a hurt soldier turns on its attacker (unless it fights already).</summary>
+    /// <summary>HurtUnit hook: a hurt soldier turns on its attacker (unless it fights already); 0.34: by stance – Fliehen runs away, Standhaft does nothing.</summary>
     void OnTroopHurt(Unit u, Unit attacker)
     {
-        if (attacker == null || !IsTroopTarget(u, attacker)) return;
+        if (attacker == null || !IsTroopTarget(u, attacker) || u.Activity == UnitActivity.Inside) return;
         var s = TroopOf(u);
-        if (s.Target == 0 && u.Order is UnitOrder.Idle or UnitOrder.Patrol) s.Target = attacker.Id;
+        switch (MilitaryRules.StanceOf(u))
+        {
+            case TroopStance.StandFast:
+                return;
+            case TroopStance.Flee:
+                if (u.Order is UnitOrder.Idle or UnitOrder.Patrol or UnitOrder.Flee) TroopFlee(u, s, attacker);
+                return;
+            default:
+                if (s.Target == 0 && u.Order is UnitOrder.Idle or UnitOrder.Patrol) s.Target = attacker.Id;
+                return;
+        }
     }
 
     // ---------------------------------------------------------------- stepping (called by StepUnit)
@@ -570,7 +650,19 @@ public sealed partial class GameAuthority
             u.Activity = UnitActivity.Idle;
             return;
         }
+        if (u.Order == UnitOrder.Build && ConquestRules.IsSiegeTarget(u.Target) && ConquestStep(u, b, s, def, dt)) return; // 0.34: camps and settlements (GameAuthority.Conquest.cs)
+        if (MilitaryRules.Normalize(u)) _unitsDirty.Add(u.Id); // 0.34: the old stance "Stellung halten" of a save
         if (def.Siege && RamStep(u, b, s, def, dt)) return; // 0.33: the Rammbock attacks only buildings (GameAuthority.Warbands.cs)
+        if (u.Order == UnitOrder.Work)
+        {
+            GarrisonStep(u, b, dt); // 0.34: an archer on its way into a tower (GameAuthority.TroopControl.cs)
+            return;
+        }
+        if (u.Order == UnitOrder.Flee)
+        {
+            FleeStep(u, b, s, dt); // 0.34: stance Fliehen (GameAuthority.TroopControl.cs)
+            return;
+        }
         if (_unitCoarseMode)
         {
             // Far from every player: walking only, no fights.
@@ -592,7 +684,8 @@ public sealed partial class GameAuthority
             }
             return;
         }
-        var stance = (TroopStance)u.Stance;
+        var stance = MilitaryRules.StanceOf(u);
+        bool holding = MilitaryRules.Holds(u);
         switch (u.Order)
         {
             case UnitOrder.Move:
@@ -612,26 +705,28 @@ public sealed partial class GameAuthority
             }
             case UnitOrder.Patrol:
             {
+                // 0.34: a patrol fights by the stance too (Verteidigen: only who attacks it; Fliehen, Standhaft: never).
                 double px = s.HasPost ? s.PostX : u.X, pz = s.HasPost ? s.PostZ : u.Z;
-                if (EngageNearby(u, b, s, def, TroopStance.Aggressive, px, pz, dt))
+                if (EngageNearby(u, b, s, def, stance, false, px, pz, dt))
                 {
                     if (!s.HasPost) (s.PostX, s.PostZ, s.HasPost) = (u.X, u.Z, true);
                     return;
                 }
                 s.HasPost = false;
+                if (u.Activity == UnitActivity.Work) Mark(u, () => u.Activity = UnitActivity.Idle);
                 PatrolWalk(u, b, dt);
                 return;
             }
             case UnitOrder.Idle:
             {
-                if (EngageNearby(u, b, s, def, stance, u.AnchorX, u.AnchorZ, dt)) return;
-                if (stance != TroopStance.Hold && Dist(u.X, u.Z, u.AnchorX, u.AnchorZ) > 1.2)
+                if (EngageNearby(u, b, s, def, stance, holding, u.AnchorX, u.AnchorZ, dt)) return;
+                if (!holding && stance != TroopStance.StandFast && Dist(u.X, u.Z, u.AnchorX, u.AnchorZ) > 1.2)
                 {
                     if (Walk(u, b, u.AnchorX, u.AnchorZ, 0.8, dt) == WalkResult.Failed) Mark(u, () => (u.AnchorX, u.AnchorZ) = (u.X, u.Z));
                     return;
                 }
                 StopWalking(b);
-                u.Activity = UnitActivity.Idle;
+                if (u.Activity != UnitActivity.Idle) Mark(u, () => u.Activity = UnitActivity.Idle);
                 return;
             }
             default:
@@ -640,38 +735,62 @@ public sealed partial class GameAuthority
         }
     }
 
+    /// <summary>0.34: walks the patrol loop (Unit.Patrol; a route of a 0.30–0.33 save: start and goal back and forth).</summary>
     void PatrolWalk(Unit u, UnitBrain b, double dt)
     {
+        if (u.Patrol is { Length: >= 2 } p)
+        {
+            int n = p.Length / 2, i = ((u.PatrolIndex % n) + n) % n;
+            var r = Walk(u, b, p[i * 2], p[i * 2 + 1], 0.6, dt);
+            if (r == WalkResult.Walking || n == 1) return;
+            var s = TroopOf(u);
+            s.PatrolFails = r == WalkResult.Failed ? s.PatrolFails + 1 : 0;
+            if (s.PatrolFails >= n)
+            {
+                TroopIdle(u); // no point of the loop is reachable
+                return;
+            }
+            Mark(u, () => u.PatrolIndex = (i + 1) % n);
+            return;
+        }
         double tx = u.PatrolBack ? u.AnchorX : u.GoalX, tz = u.PatrolBack ? u.AnchorZ : u.GoalZ;
-        var r = Walk(u, b, tx, tz, 0.6, dt);
-        if (r == WalkResult.Arrived) Mark(u, () => u.PatrolBack = !u.PatrolBack);
-        else if (r == WalkResult.Failed) TroopIdle(u);
+        var r2 = Walk(u, b, tx, tz, 0.6, dt);
+        if (r2 == WalkResult.Arrived) Mark(u, () => u.PatrolBack = !u.PatrolBack);
+        else if (r2 == WalkResult.Failed) TroopIdle(u);
     }
 
-    /// <summary>Keeps or finds an enemy near the post (by stance) and fights it; false = nothing to fight.</summary>
-    bool EngageNearby(Unit u, UnitBrain b, TroopState s, TroopDef def, TroopStance stance, double postX, double postZ, double dt)
+    /// <summary>
+    /// Keeps or finds an enemy near the post (by stance) and fights it; false = nothing to fight. 0.34: Angreifen looks
+    /// for enemies, Verteidigen keeps only its attacker (OnTroopHurt), Fliehen and Standhaft never fight; holding = never moves.
+    /// </summary>
+    bool EngageNearby(Unit u, UnitBrain b, TroopState s, TroopDef def, TroopStance stance, bool holding, double postX, double postZ, double dt)
     {
+        if (stance is TroopStance.Flee or TroopStance.StandFast)
+        {
+            s.Target = 0;
+            return false;
+        }
         var t = s.Target != 0 ? Units.Get(s.Target) : null;
         double rf = TroopRangeFactor(u, def);
-        double notice = MilitaryRules.NoticeRadius(def, stance, rf);
-        if (t != null && (!IsTroopTarget(u, t) || !CombatRules.WithinLeash(postX, postZ, t.X, t.Z, MilitaryRules.Leash(stance) + notice))) t = null;
+        double notice = MilitaryRules.NoticeRadius(def, stance, rf, holding);
+        double keep = stance == TroopStance.Defend ? MilitaryRules.DefendRadius(def, rf, holding) + MilitaryRules.Leash(stance, holding) : MilitaryRules.Leash(stance, holding) + notice;
+        if (t != null && (!IsTroopTarget(u, t) || !CombatRules.WithinLeash(postX, postZ, t.X, t.Z, keep))) t = null;
         s.Scan -= dt;
-        if (t == null && s.Scan <= 0)
+        if (t == null && notice > 0 && s.Scan <= 0)
         {
             s.Scan = 0.4;
-            t = FindTroopTarget(u, def, stance, postX, postZ, notice);
+            t = FindTroopTarget(u, def, holding ? notice + MilitaryRules.Leash(stance, true) : MilitaryRules.Leash(stance), postX, postZ, notice);
         }
         s.Target = t?.Id ?? 0;
         if (t == null) return false;
-        return Fight(u, b, s, def, t, canMove: stance != TroopStance.Hold, dt);
+        return Fight(u, b, s, def, t, canMove: !holding, dt);
     }
 
     double TroopRangeFactor(Unit u, TroopDef def) => def.Ranged ? ModifierFactor(u.Team, MilitaryRules.KeyRange) * SightFactor(u.X, u.Z) : 1.0;
 
-    Unit FindTroopTarget(Unit u, TroopDef def, TroopStance stance, double postX, double postZ, double notice)
+    Unit FindTroopTarget(Unit u, TroopDef def, double leash, double postX, double postZ, double notice)
     {
         double radius = def.Ranged ? notice : notice * SightFactor(u.X, u.Z); // 0.19: fog shortens the sight (archers: in the range factor)
-        double leash = MilitaryRules.Leash(stance);
         Unit best = null;
         double bestD = radius;
         foreach (var t in TroopTargetsNear(u.X, u.Z, radius))
@@ -679,8 +798,7 @@ public sealed partial class GameAuthority
             if (!IsTroopTarget(u, t)) continue;
             double d = Dist(u.X, u.Z, t.X, t.Z);
             if (d > bestD) continue;
-            if (stance == TroopStance.Defensive && Dist(postX, postZ, t.X, t.Z) > leash) continue;
-            if (stance == TroopStance.Aggressive && !CombatRules.WithinLeash(postX, postZ, t.X, t.Z, leash)) continue;
+            if (!CombatRules.WithinLeash(postX, postZ, t.X, t.Z, leash)) continue;
             bestD = d;
             best = t;
         }

@@ -6,55 +6,43 @@ using ModularSandbox.Game;
 namespace ModularSandbox.World;
 
 /// <summary>
-/// 0.31: caves and dungeons in first person. While the hero is in a cave and the view is on (option "Höhlen in
-/// Ich-Perspektive", default off; the key "cave_view" (X) switches it inside a cave), the camera sits at the hero's
-/// eyes (CameraRig.FirstPerson), the hero's figure is hidden, the cave gets a ceiling (CaveView.Ceiling) and the mouse
-/// is captured for looking around. Every click then aims at the crosshair in the middle of the screen (attack an enemy,
+/// 0.31, mandatory since 0.34: caves and dungeons in first person. While the hero is in a cave (and not knocked down) the
+/// camera sits at the hero's eyes (CameraRig.FirstPerson), the hero's own figure is hidden (other players see it
+/// normally), the cave gets a ceiling (CaveView.Ceiling) and the mouse is captured for looking around
+/// (GameSettings.MouseSensitivity). Every click then aims at the crosshair in the middle of the screen (attack an enemy,
 /// use the exit or the chest, walk with a right click), WASD walks along the view. The mouse is freed while a window is
-/// open, the game is paused or Alt is held. Leaving the cave returns to the normal camera.
+/// open, the game is paused or Alt is held. Leaving the cave returns to the normal camera. No key and no option switch it
+/// (the 0.31 option "Höhlen in Ich-Perspektive" and key X are gone; old settings files just keep an ignored field).
 /// </summary>
 public partial class CaveFirstPerson : Node
 {
-    public const string TextOn = "Ich-Perspektive (X: zurück zur normalen Kamera, Alt: Mauszeiger)";
-    public const string TextOff = "Normale Kamera (X: Ich-Perspektive)";
-    public const string TextOnlyInCaves = "Die Ich-Perspektive gibt es nur in Höhlen";
+    public const string TextEnter = "Ich-Perspektive: Maus = umsehen, Linksklick = angreifen/benutzen, Alt = Mauszeiger frei";
+    /// <summary>Look speed in radians per pixel at MouseSensitivity 1.0 (0.34: 80 % of the 0.31 speed).</summary>
+    public const float BaseLookSensitivity = 0.0032f * 0.8f;
 
     WorldView _view;
     CaveView _caves;
-    bool _toggled, _captured, _aimSet;
+    bool _captured, _aimSet;
     int _lastCave = -1;
 
     /// <summary>Main: a window or menu needs the mouse (no capture then).</summary>
     public Func<bool> UiBlocking { get; set; }
     /// <summary>A short message for the player (feed).</summary>
     public Action<string, bool> Notice { get; set; }
-    /// <summary>True while the first-person view is on (tests, HUD).</summary>
+    /// <summary>True while the first-person view is on (tests, HUD, the hotbar).</summary>
     public bool Active { get; private set; }
-    /// <summary>Tests: no mouse capture (a headless or hidden window).</summary>
-    public bool NoCapture { get; set; }
+    /// <summary>Scripted runs (tour, MP tests): no mouse capture and the script aims itself (no crosshair aim override).</summary>
+    public bool Scripted { get; set; }
+    /// <summary>The mouse would be captured now (first person, no window, no Alt); tests check it in scripted runs.</summary>
+    public bool WantsCapture { get; private set; }
+    /// <summary>The mouse is captured now.</summary>
+    public bool Captured => _captured;
 
     public static CaveFirstPerson For(WorldView view, CaveView caves) => new() { Name = "CaveFirstPerson", _view = view, _caves = caves };
 
-    /// <summary>Switches the view inside a cave (the key; tests). False outside a cave.</summary>
-    public bool Toggle()
-    {
-        if (_caves == null || _caves.HeroCave < 0)
-        {
-            Notice?.Invoke(TextOnlyInCaves, true);
-            return false;
-        }
-        _toggled = !_toggled;
-        Update();
-        Notice?.Invoke(Active ? TextOn : TextOff, false);
-        return true;
-    }
-
-    public override void _UnhandledInput(InputEvent e)
-    {
-        if (_view?.InputEnabled != true || !e.IsActionPressed("cave_view") || e.IsEcho()) return;
-        Toggle();
-        GetViewport().SetInputAsHandled();
-    }
+    /// <summary>Mouse look speed for a sensitivity factor (GameSettings.MouseSensitivity; clamped to 0.1–5).</summary>
+    public static float LookSpeed(float factor) =>
+        BaseLookSensitivity * (float.IsFinite(factor) && factor > 0f ? Math.Clamp(factor, 0.1f, 5f) : 1f);
 
     public override void _Input(InputEvent e)
     {
@@ -85,10 +73,10 @@ public partial class CaveFirstPerson : Node
         int cave = _caves.HeroCave;
         if (cave != _lastCave)
         {
+            if (cave >= 0 && _lastCave < 0) Notice?.Invoke(TextEnter, false);
             _lastCave = cave;
-            _toggled = false; // every cave visit starts with the option's choice
         }
-        bool want = cave >= 0 && !p.Downed && (GameSettings.Current.CaveFirstPerson ^ _toggled);
+        bool want = cave >= 0 && !p.Downed;
         if (want != Active)
         {
             Active = want;
@@ -97,25 +85,27 @@ public partial class CaveFirstPerson : Node
             if (p.GetNodeOrNull<Node3D>("Model") is { } model) model.Visible = !want;
             if (want) rig.Look(p.Facing - rig.Yaw, 0f); // look where the hero looks
         }
-        bool capture = Active && !NoCapture && UiBlocking?.Invoke() != true && !Input.IsKeyPressed(Key.Alt) && _view.InputEnabled;
+        WantsCapture = Active && UiBlocking?.Invoke() != true && !Input.IsKeyPressed(Key.Alt) && _view.InputEnabled;
+        bool capture = WantsCapture && !Scripted;
         if (capture != _captured)
         {
             _captured = capture;
             Input.MouseMode = capture ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
         }
         rig.MouseLook = _captured;
+        rig.LookSensitivity = LookSpeed(GameSettings.Current.MouseSensitivity); // 0.34
         // The hover (what the crosshair points at) and clicks of the hero use the middle of the screen.
-        if (Active)
+        if (Active && !Scripted)
         {
             p.AimOverride = Centre();
             _aimSet = true;
-            if (p.GroundSpeed < 0.3f && !p.HasTarget) p.Facing = rig.Yaw; // the figure turns with the view (other players see it)
         }
         else if (_aimSet)
         {
             p.AimOverride = null;
             _aimSet = false;
         }
+        if (Active && p.GroundSpeed < 0.3f && !p.HasTarget && !p.IsAttacking) p.Facing = rig.Yaw; // the figure turns with the view (other players see it)
     }
 
     public override void _ExitTree()

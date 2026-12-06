@@ -80,20 +80,27 @@ public static class SawmillModels
             Box(root, new Vector3(2.86f, 0.16f, 0.18f), WoodDark, new Vector3(0, 0.16f + postH, z));
         foreach (float x in new[] { -1.35f, 1.35f })
             Box(root, new Vector3(0.18f, 0.16f, 2.86f), WoodDark, new Vector3(x, 0.16f + postH, 0));
-        // Gable roof, ridge along X (open at the gable ends).
-        float roofBase = 0.16f + postH + 0.08f;
-        const float slope = 35f, slab = 2.0f;
-        float run = slab * Mathf.Cos(Mathf.DegToRad(slope)), rise = slab * Mathf.Sin(Mathf.DegToRad(slope));
+        // Gable roof, ridge along X (open at the gable ends). 0.34: the slabs rest on the eave beams (their underside
+        // touches the beam tops at the posts' line) and the gable boards and ridge fit under/over them – before, the roof
+        // floated about 0.15 m above the frame.
+        float roofBase = 0.16f + postH + 0.08f; // top of the eave beams
+        const float slope = 35f, slab = 2.0f, thick = 0.08f, eave = 1.35f;
+        float tan = Mathf.Tan(Mathf.DegToRad(slope));
+        float run = slab * Mathf.Cos(Mathf.DegToRad(slope));
+        float halfT = thick / 2 / Mathf.Cos(Mathf.DegToRad(slope)); // vertical half thickness of a tilted slab
+        float centreY = roofBase + halfT + (eave - run / 2) * tan; // slab centre line at z = run / 2
+        float ridgeUnder = centreY + run / 2 * tan - halfT; // underside of the slabs at the ridge (z = 0)
         foreach (float s in new[] { -1f, 1f })
-            Box(root, new Vector3(3.3f, 0.08f, slab), Roof, new Vector3(0, roofBase + rise / 2 + 0.05f, s * run / 2), new Vector3(s * slope, 0, 0));
-        Box(root, new Vector3(3.4f, 0.14f, 0.14f), WoodDark, new Vector3(0, roofBase + rise + 0.07f, 0));
+            Box(root, new Vector3(3.3f, thick, slab), Roof, new Vector3(0, centreY, s * run / 2), new Vector3(s * slope, 0, 0));
+        Box(root, new Vector3(3.4f, 0.14f, 0.14f), WoodDark, new Vector3(0, ridgeUnder + 2 * halfT + 0.02f, 0));
         // Triangular gable boards under the roof at both ends, so the ridge reads from every side.
+        float gable = ridgeUnder - roofBase;
         foreach (float x in new[] { -1.36f, 1.36f })
             root.AddChild(new MeshInstance3D
             {
-                Mesh = new PrismMesh { Size = new Vector3(2.7f, rise - 0.1f, 0.06f) },
+                Mesh = new PrismMesh { Size = new Vector3(2 * eave, gable, 0.06f) },
                 MaterialOverride = Wood,
-                Position = new Vector3(x, roofBase + (rise - 0.1f) / 2, 0),
+                Position = new Vector3(x, roofBase + gable / 2, 0),
                 RotationDegrees = new Vector3(0, 90, 0),
             });
         // The saw bench along Z with a log on its rollers and the big blade.

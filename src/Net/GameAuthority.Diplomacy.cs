@@ -524,7 +524,8 @@ public sealed partial class GameAuthority
         double now = Changes.Now;
         if (_lastHit.TryGetValue(netId, out double last) && now >= last && now - last < CombatRules.MinHitInterval * w.Seconds / HeroFactor(netId, HeroStats.AttackSpeed)) return;
         _lastHit[netId] = now;
-        if (w.Slot >= 0 && WearHeroTool(netId, p, w.Slot)) SyncInventory(netId, p);
+        if (!UseArrow(netId, p, w, u.X, u.Z, u.Id)) return; // 0.34
+        if (w.Slot >= 0 && WearHeroGear(netId, p, w.Slot)) SyncInventory(netId, p);
         HurtUnit(u, HeroDamage(netId, w.Damage), 0, netId);
         DiplomacyChanged?.Invoke($"#{netId} hit unit #{u.Id} of team {u.Team} (war)");
     }
@@ -542,6 +543,7 @@ public sealed partial class GameAuthority
         double now = Changes.Now;
         if (_lastHit.TryGetValue(netId, out double last) && now >= last && now - last < CombatRules.MinHitInterval * w.Seconds / HeroFactor(netId, HeroStats.AttackSpeed)) return;
         _lastHit[netId] = now;
+        if (!UseArrow(netId, p, w, b.GetFootprint().CenterX, b.GetFootprint().CenterZ, 0)) return; // 0.34
         HurtBuilding(b, HeroDamage(netId, w.Damage), 0);
         DiplomacyChanged?.Invoke($"#{netId} hit building #{b.Id} of team {owner} (war)");
     }

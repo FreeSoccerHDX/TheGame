@@ -56,7 +56,7 @@ public sealed partial class GameAuthority
         if (c.IntoStorage && c.FromSlot >= 0 && c.FromSlot < p.Inventory.SlotCount && !p.Inventory[c.FromSlot].IsEmpty
             && !BuildingUseRules.AcceptsPlayerItem(def, p.Inventory[c.FromSlot].Item)) // 0.15: the forester takes saplings only
         {
-            Sink?.Send(netId, new NoticeEvent(BuildingUseRules.TextOnlySaplings, true));
+            Sink?.Send(netId, new NoticeEvent(BuildingUseRules.TextOnlyInputs(def), true)); // 0.34: inputs of production buildings too
             return;
         }
 

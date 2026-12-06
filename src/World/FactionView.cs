@@ -41,6 +41,10 @@ public partial class FactionView : Node3D
         public readonly List<Figure> Figures = new();
         /// <summary>0.18: footprints of the standing buildings (figures keep off them).</summary>
         public readonly List<Footprint> Blocks = new();
+        /// <summary>0.34: building holders by layout index, their look stage and health bars (sieges).</summary>
+        public readonly Dictionary<int, (Node3D Holder, Node3D Model, Vector3 Base)> Parts = new();
+        public readonly Dictionary<int, int> Stages = new();
+        public readonly Dictionary<int, SiegeBar> Bars = new();
     }
 
     /// <summary>Clearance of the NPC figures from the house walls (m).</summary>
@@ -86,11 +90,78 @@ public partial class FactionView : Node3D
     public override void _Ready()
     {
         if (_session?.Factions != null) _session.Factions.Changed += OnState;
+        if (_session?.Factions != null) _session.Factions.DamageChanged += OnDamage; // 0.34 sieges
     }
 
     public override void _ExitTree()
     {
         if (_session?.Factions != null) _session.Factions.Changed -= OnState;
+        if (_session?.Factions != null) _session.Factions.DamageChanged -= OnDamage;
+    }
+
+    /// <summary>0.34: look stage of a shown settlement building (0 whole … 3 broken; -1 = not shown) and its bar text (tests).</summary>
+    public int BuildingStage(int site, int index) => _shown.TryGetValue(site, out var s) && s.Stages.TryGetValue(index, out int st) ? st : -1;
+    public string BuildingBar(int site, int index) => _shown.TryGetValue(site, out var s) && s.Bars.TryGetValue(index, out var b) && b.Root.Visible ? b.Label.Text : null;
+
+    void OnDamage(int id)
+    {
+        if (!_shown.TryGetValue(id, out var shown) || _sites?.Get(id) is not { } site || _session?.Factions?.Get(id) is not { } s) return;
+        ApplyDamage(shown, site, s);
+        UpdateLabel(shown, site, s);
+    }
+
+    /// <summary>
+    /// 0.34: damage looks of the settlement's buildings (ConquestRules.BuildingStage): damaged ones lean and get rubble at
+    /// their walls, a broken one has collapsed into a heap; a health bar floats above every damaged, unbroken building.
+    /// </summary>
+    void ApplyDamage(Shown shown, SettlementSite site, FactionState s)
+    {
+        foreach (var (i, part) in shown.Parts)
+        {
+            int stage = ConquestRules.BuildingStage(s, site, i);
+            if (!shown.Stages.TryGetValue(i, out int was) || was != stage)
+            {
+                shown.Stages[i] = stage;
+                var b = site.Buildings[i];
+                float tilt = stage switch { 1 => 0.04f, 2 => 0.09f, 3 => 0.16f, _ => 0f };
+                part.Holder.Rotation = new Vector3(0f, -b.Rotation * Mathf.Pi * 0.5f, tilt);
+                part.Holder.Position = part.Base + new Vector3(0f, stage >= 2 ? -0.25f * (stage - 1) : 0f, 0f);
+                if (part.Model != null) part.Model.Scale = new Vector3(1f, stage >= 3 ? 0.32f : 1f, 1f);
+                part.Holder.GetNodeOrNull("Rubble")?.Free();
+                if (stage > 0) part.Holder.AddChild(Rubble(b.Footprint, stage, site.Id * 31 + i));
+            }
+            float left = ConquestRules.Left(s, site, i), max = ConquestRules.BuildingHealth(site.Buildings[i].Kind);
+            bool show = stage < 3 && left < max - 0.5f;
+            if (!shown.Bars.TryGetValue(i, out var bar))
+            {
+                if (!show) continue;
+                shown.Bars[i] = bar = SiegeBar.Create();
+                float h = BuildingDatabase.Get(site.Buildings[i].Def)?.Height ?? 3f;
+                bar.Root.Position = part.Base + new Vector3(0f, h + 1.2f, 0f);
+                shown.Root.AddChild(bar.Root);
+            }
+            bar.Root.Visible = show;
+            if (show) bar.Set(BuildingName(site.Buildings[i].Kind), left, max);
+        }
+    }
+
+    static string BuildingName(string kind) => kind switch { "hall" => "Halle", "store" => "Lagerhaus", _ => "Haus" };
+
+    static Node3D Rubble(Footprint f, int stage, int seed)
+    {
+        var root = new Node3D { Name = "Rubble" };
+        var rng = new Random(seed);
+        int n = stage * 4;
+        for (int k = 0; k < n; k++)
+        {
+            float x = (float)((rng.NextDouble() - 0.5) * (f.W + 0.6)), z = (float)((rng.NextDouble() - 0.5) * (f.D + 0.6));
+            float size = 0.25f + (float)rng.NextDouble() * (stage >= 3 ? 0.7f : 0.35f);
+            var col = rng.NextDouble() < 0.5 ? new Color(0.36f, 0.27f, 0.18f) : new Color(0.5f, 0.48f, 0.45f);
+            root.AddChild(Mesh(new BoxMesh { Size = new Vector3(size * 1.4f, size * 0.5f, size) }, Mat(col), new Vector3(x, size * 0.2f, z)));
+        }
+        if (stage >= 3)
+            root.AddChild(Mesh(new BoxMesh { Size = new Vector3(f.W * 0.8f, 0.6f, f.D * 0.8f) }, Mat(new Color(0.3f, 0.24f, 0.18f)), new Vector3(0f, 0.3f, 0f)));
+        return root;
     }
 
     Vector3 Local(double x, double z, float y) => new((float)(x - _view.OriginX), y, (float)(z - _view.OriginZ));
@@ -102,13 +173,17 @@ public partial class FactionView : Node3D
     {
         var a = FactionDatabase.Archetype(site.Archetype);
         double rel = FactionRules.Relation(s, team);
-        return $"{site.Name} – {a?.Name} · {FactionRules.LevelName(s?.Level ?? 0)}\n{FactionRules.StanceText(FactionRules.StanceOf(rel))} ({rel:0})";
+        string text = $"{site.Name} – {a?.Name} · {FactionRules.LevelName(s?.Level ?? 0)}\n{FactionRules.StanceText(FactionRules.Stance(s, team))} ({rel:0})"; // 0.34: "unterworfen"
+        var (left, max) = ConquestRules.SettlementHealth(site, s); // 0.34: while besieged
+        if (s != null && max > 0 && left < max - 0.5f && FactionRules.Stance(s, team) == FactionStance.Hostile) text += $" · Widerstand {left / max * 100f:0} %";
+        return text;
     }
 
     public static Color StanceColor(FactionStance st) => st switch
     {
         FactionStance.Hostile => new Color(1f, 0.45f, 0.38f),
         FactionStance.Friendly => new Color(0.6f, 0.95f, 0.55f),
+        FactionStance.Subjugated => new Color(0.95f, 0.8f, 0.4f), // 0.34
         _ => new Color(1f, 0.93f, 0.75f),
     };
 
@@ -128,6 +203,7 @@ public partial class FactionView : Node3D
             Remove(s.Id); // rebuilt next frame with the new level
             return;
         }
+        ApplyDamage(shown, site, s); // 0.34
         UpdateLabel(shown, site, s);
     }
 
@@ -176,6 +252,7 @@ public partial class FactionView : Node3D
         int n = 0;
         foreach (var b in site.Standing(lvl.Houses))
         {
+            int index = site.Buildings.IndexOf(b); // 0.34: the layout index (siege damage)
             shown.Blocks.Add(b.Footprint); // 0.18: the NPC figures keep off the buildings (they also block units, GameAuthority.Factions.cs)
             var def = BuildingDatabase.Get(b.Def);
             var model = BuildingModels.Create(def);
@@ -185,7 +262,9 @@ public partial class FactionView : Node3D
             var holder = new Node3D { Name = $"B_{b.Kind}{n++}", Position = new Vector3((float)(b.X - site.X), y, (float)(b.Z - site.Z)), Rotation = new Vector3(0f, -b.Rotation * Mathf.Pi * 0.5f, 0f) };
             holder.AddChild(model);
             root.AddChild(holder);
+            shown.Parts[index] = (holder, model, holder.Position);
         }
+        ApplyDamage(shown, site, state); // 0.34
         var hall = site.Hall;
         float hy = hall != null ? Ground(hall.X, hall.Z) : Ground(site.X, site.Z);
         var col = ColorOf(site.Archetype);

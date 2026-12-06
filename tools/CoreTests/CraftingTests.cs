@@ -65,6 +65,14 @@ public static class CraftingTests
         public CraftQueue Queue;
     }
 
+    /// <summary>0.34: a tool counts in the bag and in the hero's gear slots (crafted tools go into empty gear slots).</summary>
+    static int Owned(Inventory inv, string item)
+    {
+        int n = inv.Count(item);
+        for (int i = 0; i < GearRules.SlotCount; i++) n += inv.Gear(i).Item == item ? 1 : 0;
+        return n;
+    }
+
     static World Setup()
     {
         LoadRecipes();
@@ -258,7 +266,7 @@ public static class CraftingTests
         Assert.Equal(4, w.Inv.Count(Planks), "second unit");
         Assert.Equal("recipe.stone_axe", w.Queue.Current.RecipeId, "axe runs next");
         Run(w, R("recipe.stone_axe").HandcraftSeconds + 0.2);
-        Assert.Equal(2, w.Inv.Count("item.stone_axe"), "second stone axe made");
+        Assert.Equal(2, Owned(w.Inv, "item.stone_axe"), "second stone axe made");
         Assert.Equal(0, w.Inv.Count(Sticks) + w.Inv.Count(Stone), "axe ingredients used up");
         Run(w, planks.HandcraftSeconds * 2 + 0.4);
         Assert.Equal(0, w.Queue.Count, "queue done");
@@ -322,11 +330,11 @@ public static class CraftingTests
         w.Authority.Handle(Me, new CraftCommand("recipe.stone_axe", 2)); // enough for one
         w.Authority.Handle(Me, new CraftCommand("recipe.planks", 1));
         Run(w, R("recipe.stone_axe").HandcraftSeconds + 0.2);
-        Assert.Equal(2, w.Inv.Count("item.stone_axe"), "first axe made");
+        Assert.Equal(2, Owned(w.Inv, "item.stone_axe"), "first axe made");
         Assert.Equal(1, w.Queue.Current.Count, "one axe left");
         w.Sink.Clear();
         Run(w, R("recipe.stone_axe").HandcraftSeconds + 0.2);
-        Assert.Equal(2, w.Inv.Count("item.stone_axe"), "no second axe");
+        Assert.Equal(2, Owned(w.Inv, "item.stone_axe"), "no second axe");
         Assert.Equal("recipe.planks", w.Queue.Current?.RecipeId, "the queue moved on to the planks");
         var notice = w.Sink.Of<NoticeEvent>(Me).Single();
         Assert.True(notice.Warning && notice.Text.Contains("abgebrochen") && notice.Text.Contains("„Steinaxt“"), $"cancel notice ({notice.Text})");
@@ -405,7 +413,7 @@ public static class CraftingTests
         Assert.Equal(0, w.Sink.Of<CraftQueueEvent>(Me).Last().Jobs.Count, "empty queue sent");
         Run(w, 10);
         Assert.Equal(0, w.Inv.Count(Planks), "no planks after cancelling");
-        Assert.Equal(1, w.Inv.Count("item.stone_pickaxe"), "no new pickaxe after cancelling");
+        Assert.Equal(1, Owned(w.Inv, "item.stone_pickaxe"), "no new pickaxe after cancelling");
     }
 
     static void TwoPlayers()
@@ -428,10 +436,10 @@ public static class CraftingTests
         Assert.True(w.Sink.Events.Where(e => e.Event is CraftQueueEvent).All(e => e.To == Me || e.To == Other), "queue events go to the owner only");
 
         Run(w, R("recipe.stone_axe").HandcraftSeconds + 0.3);
-        Assert.Equal(1, inv2.Count("item.stone_axe"), "player 2 got the axe");
+        Assert.Equal(1, Owned(inv2, "item.stone_axe"), "player 2 got the axe");
         Assert.Equal(0, inv2.Count(Planks), "player 2 got no planks");
         Assert.True(w.Inv.Count(Planks) >= 2, "player 1 got planks");
-        Assert.Equal(1, w.Inv.Count("item.stone_axe"), "player 1 still has one axe");
+        Assert.Equal(1, Owned(w.Inv, "item.stone_axe"), "player 1 still has one axe");
         Assert.True(w.Sink.Events.Where(e => e.Event is ItemsGainedEvent g && g.Item == "item.stone_axe").All(e => e.To == Other), "axe gain to player 2 only");
 
         // Player 2 queues again and leaves: the queue is dropped, nothing taken.

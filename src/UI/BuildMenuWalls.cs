@@ -112,7 +112,7 @@ public partial class BuildMenu
             // CheckPlacement also reports missing material for one segment; the running count decides that here.
             string problem = CheckPlacement(def, cx, cz, rotation, true, 0);
             bool good = (problem == null || problem.StartsWith(BuildRules.TextMissing))
-                        && (p == null || BuildRules.InReach(f, p.WorldX, p.WorldZ, DefenseRules.WallReach - BuildRules.Reach));
+                        && (p == null || Remote || BuildRules.InReach(f, p.WorldX, p.WorldZ, DefenseRules.WallReach - BuildRules.Reach)); // 0.34
             if (good && ok >= afford) good = false;
             if (good) ok++;
             list.Add((cx, cz, good));

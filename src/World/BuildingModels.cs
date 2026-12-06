@@ -42,6 +42,8 @@ public static class BuildingModels
         model ??= MilitaryModels.Create(id, def); // Schießstand (0.30)
         model ??= StableModels.Create(id, def); // Stall (0.33)
         model ??= WaypointModels.Create(id, def); // waypoint marker (0.32)
+        model ??= DecoModels.Create(id, def); // decoration, build menu "Deko" (0.34)
+        model ??= WeaponModels.Create(id, def); // Waffenwerkbank, Waffenschmiede (0.34)
         if (model != null) model.Name = "Model";
         ModularSandbox.Core.ModAssets.ApplyBuildingTexture(def, model); // stage 45: a mod's texture over the model
         return model;

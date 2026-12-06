@@ -12,7 +12,7 @@ namespace ModularSandbox;
 
 // 0.15 (agent A): building windows. Tour step "buildingui" and multiplayer step "buildingui" (tools/mp_test.ps1):
 // a click on a village work building opens its window (no hero work), "Mitarbeiten" there starts and ends it,
-// the mill works like a recipe (8 grain → 1 bread, the miller inside, the batch bar), saplings go into the
+// the mill works like a recipe (6 grain → 1 bread, the miller inside, the batch bar), saplings go into the
 // forester and back out, the build menu tells player and village buildings apart, machine slots hover like
 // the inventory's and "½" of the amount selector is half of the maximum.
 public partial class Main
@@ -106,19 +106,16 @@ public partial class Main
             bool recipeShown = wp.RecipeShown;
             GD.Print($"[auto] buildingui: click on the mill opens window {window}, hero not working {noWork}, recipe shown {recipeShown}, role '{wp.RoleText}', status '{wp.StatusText}', workers '{wp.WorkersText}' ok={window && noWork && recipeShown}");
 
-            // 4) "Mitarbeiten" in the window starts the hero's work; "Mitarbeit beenden" ends it.
+            // 4) 0.34: no "Mitarbeiten" at the mill (only the field); a HeroWorkCommand is refused.
             _authority.InsertInto(mill, FoodRules.Grain, 17);
-            bool pressed = wp.PressWork();
-            bool works = await WaitFor(() => p.IsHeroWorking && p.HeroWorkId == mill.Id && _authority.HeroWorkOf(NetConst.HostNetId) == mill.Id, 5);
-            await Wait(0.5);
-            string stopText = wp.WorkButtonText;
-            bool heroLine = wp.WorkersText.Contains("du arbeitest mit");
+            bool noButton = !wp.WorkButtonShown;
+            _session.Actions.Send(new HeroWorkCommand(mill.Id));
+            await Wait(0.4);
+            bool heroRefused = !p.IsHeroWorking && _authority.HeroWorkOf(NetConst.HostNetId) == 0;
             await Shot(dir, "buildingui_mill_hero");
-            wp.PressWork();
-            bool stopped = await WaitFor(() => !p.IsHeroWorking && _authority.HeroWorkOf(NetConst.HostNetId) == 0, 5);
-            GD.Print($"[auto] buildingui: Mitarbeiten pressed {pressed} works {works} button '{stopText}' line {heroLine}, stopped by the button {stopped} ok={pressed && works && stopText == "Mitarbeit beenden" && heroLine && stopped}");
+            GD.Print($"[auto] buildingui: mill without Mitarbeiten button {noButton}, hero work refused {heroRefused} ok={noButton && heroRefused}");
 
-            // 5) The mill as a recipe: a miller goes inside, 8 grain per bread, the batch bar fills.
+            // 5) The mill as a recipe: a miller goes inside, 6 grain per bread, the batch bar fills.
             await WaitFor(() => mill.Food?.Working != true, 4);
             int grain0 = GameAuthority.StoredCount(mill, FoodRules.Grain), batches0 = _authority.MillBatches;
             var known = _session.Units.All.Select(u => u.Id).ToHashSet();
@@ -148,7 +145,7 @@ public partial class Main
             int grain1 = GameAuthority.StoredCount(mill, FoodRules.Grain);
             bool cameOut = await WaitFor(() => miller != null && _authority.Units.Get(miller.Id) is { } mu && mu.Activity != UnitActivity.Inside, 5);
             bool carries = await WaitFor(() => miller != null && _authority.Units.Get(miller.Id) is { } mu && mu.Carry == FoodRules.Bread, 3);
-            GD.Print($"[auto] buildingui: mill miller #{miller?.Id} inside {inside} hidden {hidden} line '{insideText}', bar up to {barMax:0.00}, batches {_authority.MillBatches - batches0}, grain {grain0} -> {grain1} (8 per bread), came out {cameOut} carries bread {carries} "
+            GD.Print($"[auto] buildingui: mill miller #{miller?.Id} inside {inside} hidden {hidden} line '{insideText}', bar up to {barMax:0.00}, batches {_authority.MillBatches - batches0}, grain {grain0} -> {grain1} (6 per bread), came out {cameOut} carries bread {carries} "
                      + $"ok={inside && insideText.Contains("1 drinnen") && barMax > 0.3 && twoBatches && grain0 - grain1 == 2 * FoodRules.GrainPerBread && cameOut && carries}");
             _hud.Storage.Close();
             _hud.Inventory.Close();
@@ -267,7 +264,7 @@ public partial class Main
                 if (had && last == (inside, grain, bread)) continue;
                 _mpMillSeen[b.Id] = (inside, grain, bread);
                 GD.Print($"[mp] mill{what} #{b.Id} inside={inside} grain={grain} bread={bread}");
-                // The miller takes the bread out right away when nothing more can be ground: 8 grain gone, bread not less.
+                // The miller takes the bread out right away when nothing more can be ground: 6 grain gone, bread not less.
                 if (had && bread >= last.Bread && last.Grain - grain == FoodRules.GrainPerBread)
                     GD.Print($"[mp] mill-batch #{b.Id} grain=-{FoodRules.GrainPerBread} bread=+1");
             }
@@ -281,7 +278,7 @@ public partial class Main
     /// <summary>
     /// Multiplayer step "buildingui" (roles "a" and "walk"): a click on a mill opens its window and does not start
     /// the hero's work, "Mitarbeiten" there does (others see "[mp] herowork …"), "Mitarbeit beenden" ends it; a miller
-    /// grinds inside the mill, 8 grain per bread (others see "[mp] mill~ … inside=1" and "[mp] mill-batch"); saplings
+    /// grinds inside the mill, 6 grain per bread (others see "[mp] mill~ … inside=1" and "[mp] mill-batch"); saplings
     /// go from the inventory into a forester and one comes back out (others see the forester's storage).
     /// Prints "[mp] buildingui-window: …", "[mp] buildingui-mill: …", "[mp] buildingui-forester: …".
     /// </summary>
@@ -322,7 +319,7 @@ public partial class Main
                 return FoundAt(def, spot);
             }
 
-            // 1) The window: a click opens it (no work), "Mitarbeiten" starts, "Mitarbeit beenden" ends the hero's work.
+            // 1) The window: a click opens it (no work); 0.34: no "Mitarbeiten" at the mill, the command is refused.
             var m = await Place(millDef, new[] { (5, -6), (-8, 4), (5, 5), (-8, -8), (9, 0) });
             if (m == null)
             {
@@ -335,14 +332,14 @@ public partial class Main
             bool noWork = !p.IsHeroWorking && !HeroWorkers.ContainsKey(net);
             var wp = _hud.Storage.Workplace;
             bool recipe = wp.RecipeShown;
-            bool pressed = wp.PressWork();
-            bool works = await WaitFor(() => !InGame || (p.IsHeroWorking && HeroWorkers.TryGetValue(net, out var hw) && hw.Building == m.Id), 6);
+            bool noButton = !wp.WorkButtonShown; // 0.34: no "Mitarbeiten" at the mill (only the field)
+            bool pressed = !wp.PressWork();
+            _session.Actions.Send(new HeroWorkCommand(m.Id));
             await Wait(1.0);
-            wp.PressWork();
-            bool stopped = await WaitFor(() => !InGame || (!p.IsHeroWorking && !HeroWorkers.ContainsKey(net)), 6);
+            bool refused = !p.IsHeroWorking && !HeroWorkers.ContainsKey(net);
             if (!InGame) return;
-            okWin = open && noWork && recipe && pressed && works && stopped;
-            win = $"mill #{m.Id} net={net} window {open} no work on click {noWork} recipe {recipe} Mitarbeiten {works} beenden {stopped}";
+            okWin = open && noWork && recipe && noButton && pressed && refused;
+            win = $"mill #{m.Id} net={net} window {open} no work on click {noWork} recipe {recipe} no Mitarbeiten button {noButton} hero work refused {refused}";
 
             // 2) The mill as a recipe: the ordered miller grinds inside, 8 grain per bread; a carrier brings the grain.
             var mf = m.GetFootprint();
@@ -367,13 +364,13 @@ public partial class Main
                 grain0 = grain;
             }
             _session.Buildings.Changed += OnMill;
-            _session.Actions.Send(new DebugGrantCommand(FoodRules.Grain, 16));
+            _session.Actions.Send(new DebugGrantCommand(FoodRules.Grain, FoodRules.GrainPerBread + 3)); // 0.34: one batch, then too little: the miller comes out
             _session.Actions.Send(new UnitOrderCommand(new List<long> { millerId }, UnitOrder.Build, mf.CenterX, mf.CenterZ, null, m.Id));
             _session.Actions.Send(new JobPriorityCommand("transport", JobRules.MaxPriority));
             bool inside = await WaitFor(() => !InGame || _session.Units.Get(millerId)?.Activity == UnitActivity.Inside, 90);
             bool baked = await WaitFor(() => !InGame || batch, FoodRules.MillSeconds + 20);
             int grainLeft = GameAuthority.StoredCount(_session.Buildings.Get(m.Id), FoodRules.Grain);
-            bool out_ = await WaitFor(() => !InGame || (_session.Units.Get(millerId) is { } mu && mu.Activity != UnitActivity.Inside), 30);
+            bool out_ = await WaitFor(() => !InGame || (_session.Units.Get(millerId) is { } mu && mu.Activity != UnitActivity.Inside), 45);
             _session.Buildings.Changed -= OnMill;
             _session.Actions.Send(new JobPriorityCommand("transport", 0));
             if (!InGame) return;

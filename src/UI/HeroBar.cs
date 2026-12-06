@@ -60,6 +60,7 @@ public partial class HeroBar : Control
         {
             b = new HeroBar { Name = "HeroBar" };
             hud.AddChild(b);
+            HudOrder.BelowWindows(hud, b); // 0.34: windows above the HUD bars
         }
         b.Bind(session);
         return b;

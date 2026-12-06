@@ -46,7 +46,8 @@ public sealed partial class GameAuthority
         var b = Buildings?.Get(buildingId);
         var def = BuildingDatabase.Get(b?.Def);
         int team = netId == 0 ? VillageRules.DefaultTeam : TeamOf(netId);
-        string problem = b == null ? UpgradeRules.TextCannot : VillageRules.TeamOf(b) != team ? UpgradeRules.TextNotOwn : UpgradeRules.Problem(b, def);
+        string problem = b == null ? UpgradeRules.TextCannot : VillageRules.TeamOf(b) != team ? UpgradeRules.TextNotOwn
+            : DemolishRules.Running(b) ? "Wird gerade abgerissen" : UpgradeRules.Problem(b, def); // 0.34
         if (problem != null)
         {
             if (netId != 0) Sink?.Send(netId, new NoticeEvent(problem, true));
@@ -124,42 +125,26 @@ public sealed partial class GameAuthority
 
     // ---------------------------------------------------------------- sawmill
 
-    void RegisterSawmillWorkplace() => RegisterWorkplace(SawmillRules.Sawmill, (a, u, b, dt) => a.SawmillWork(u, b, dt));
+    void RegisterSawmillWorkplace()
+    {
+        RegisterWorkplace(SawmillRules.Sawmill, (a, u, b, dt) => a.SawmillWork(u, b, dt));
+        RegisterInsideWork(SawmillRules.Sawmill, (a, u, b, dt) => a.SawmillInside(u, b, dt), (u, b) => SawmillEventIn(u, b)); // 0.34: the sawyers work inside (GameAuthority.Inside.cs)
+    }
 
-    /// <summary>The sawyer stands at the front, saws while there are logs and room for planks (like the miller).</summary>
+    /// <summary>The sawyer walks to the door and goes inside while there are logs and room for planks (0.34, like the miller).</summary>
     void SawmillWork(Unit u, Building b, double dt)
     {
         if (b == null || b.Construction != null) return;
         var j = FoodJobOf(u, b);
-        var s = b.Food ??= new FoodState();
         var f = b.GetFootprint();
         var (dx, dz) = FoodStandAt(u, f);
         if (!GoTo(u, j, dx, dz)) return;
-        bool can = Count(b, SawmillRules.Wood) >= SawmillRules.WoodPerUnit && Room(b, SawmillRules.Planks) >= SawmillRules.PlanksPerUnit;
-        if (!can)
+        if (!SawmillCanSaw(b))
         {
-            u.Activity = UnitActivity.Idle;
+            u.Activity = UnitActivity.Idle; // waits at the door for logs or for the carriers to take the planks
             return;
         }
-        _sawWorked[b.Id] = Changes.Now;
-        if (!s.Working)
-        {
-            s.Working = true;
-            MarkBuildingDirty(b);
-        }
-        u.Activity = UnitActivity.Work;
-        FoodFace(u, f.CenterX - u.X, f.CenterZ - u.Z);
-        s.Progress += dt * PowerSpeed(b); // 0.16: powered sawmill saws faster (GameAuthority.Industry.cs)
-        if (s.Progress < SawmillRules.SawSeconds) return;
-        s.Progress = Math.Clamp(s.Progress - SawmillRules.SawSeconds, 0, SawmillRules.SawSeconds * 0.5); // 0.30: the overshoot of a coarse (1 s) step counts for the next unit
-        var (item, taken) = ExtractFrom(b, it => it == SawmillRules.Wood, SawmillRules.WoodPerUnit);
-        if (item == null || taken < SawmillRules.WoodPerUnit)
-        {
-            if (taken > 0) InsertInto(b, SawmillRules.Wood, taken);
-            return;
-        }
-        int put = InsertInto(b, SawmillRules.Planks, SawmillRules.PlanksPerUnit);
-        if (put > 0) PlanksSawn?.Invoke(b, put);
+        EnterWorkplace(u, b); // 0.34: inside the shed (SawmillInside counts the batch)
     }
 
     /// <summary>Once a second: a sawmill nobody worked at for a while stops its blade (shown on every client).</summary>

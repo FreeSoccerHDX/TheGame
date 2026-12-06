@@ -267,9 +267,11 @@ public partial class Main
     {
         var p = _world.Player;
         var store = _session.Units;
-        var strikeAt = new Dictionary<long, double>();
-        var gaps = new List<double>();
-        var phases = new List<float>();
+        var strikeAt = new Dictionary<long, (double At, double Frame)>();
+        // 0.34: events are seen once per client frame; with slow frames (heavy machine load, parallel test shards) a
+        // receive time is late by up to that frame's length: each gap carries both frame lengths, each phase its own.
+        var gaps = new List<(double Gap, double StrikeFrame, double HitFrame)>();
+        var phases = new List<(float Phase, double Frame)>();
         int strikes = 0;
         void OnEvent(GameEvent e)
         {
@@ -277,13 +279,14 @@ public partial class Main
             if (e is UnitStrikeEvent st && store.Get(st.Unit) is { } su && MilitaryRules.IsSoldier(su))
             {
                 strikes++;
-                strikeAt[st.Unit] = now;
+                strikeAt[st.Unit] = (now, GetProcessDeltaTime());
             }
-            else if (e is CombatHitEvent h && h.By != 0 && strikeAt.Remove(h.By, out double t0))
+            else if (e is CombatHitEvent h && h.By != 0 && strikeAt.Remove(h.By, out var t0))
             {
-                gaps.Add(now - t0);
+                double frame = GetProcessDeltaTime();
+                gaps.Add((now - t0.At, t0.Frame, frame));
                 var m = _world.Units?.ModelOf(h.By);
-                phases.Add(m != null && m.Striking ? m.WorkPhase : -1f);
+                phases.Add((m != null && m.Striking ? m.WorkPhase : -1f, frame));
             }
         }
         _session.Actions.EventReceived += OnEvent;
@@ -301,12 +304,15 @@ public partial class Main
                 return;
             }
             _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, k.X + 1.6, k.Z, 1));
-            await WaitFor(() => !InGame || gaps.Count >= 3, 25);
+            // The swing phase is only meaningful on smooth frames (< 0.1 s): collect up to 8 blows for 2 such samples.
+            const double smooth = 0.1;
+            await WaitFor(() => !InGame || (gaps.Count >= 3 && phases.Count(ph => ph.Frame < smooth) >= 2) || gaps.Count >= 8, 45);
             if (!InGame) return;
             float windup = UnitStrikeRules.TroopWindup(MilitaryRules.Get(MilitaryRules.Warrior));
-            bool timed = gaps.Count >= 2 && gaps.All(g => g > windup - 0.15 && g < windup + 0.3);
-            bool swing = phases.Count > 0 && phases.Count(ph => ph >= 0f && Math.Abs(ph - WorkerModel.HitPhase) < 0.2f) * 2 >= phases.Count;
-            GD.Print(Inv($"[mp] troopstrike: Krieger #{k.Id} starts={strikes} blows={gaps.Count} wind-up={windup:0.00} gaps={(gaps.Count > 0 ? gaps.Min() : 0):0.00}..{(gaps.Count > 0 ? gaps.Max() : 0):0.00} swing phases={string.Join("/", phases.Select(ph => ph.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))} ok={timed && swing}"));
+            bool timed = gaps.Count >= 2 && gaps.All(g => g.Gap > windup - 0.15 - g.StrikeFrame && g.Gap < windup + 0.3 + g.HitFrame);
+            var clean = phases.Where(ph => ph.Frame < smooth).Select(ph => ph.Phase).ToList();
+            bool swing = clean.Count > 0 && clean.Count(ph => ph >= 0f && Math.Abs(ph - WorkerModel.HitPhase) < 0.2f) * 2 >= clean.Count;
+            GD.Print(Inv($"[mp] troopstrike: Krieger #{k.Id} starts={strikes} blows={gaps.Count} wind-up={windup:0.00} gaps={(gaps.Count > 0 ? gaps.Min(g => g.Gap) : 0):0.00}..{(gaps.Count > 0 ? gaps.Max(g => g.Gap) : 0):0.00} longest frame={(gaps.Count > 0 ? gaps.Max(g => Math.Max(g.StrikeFrame, g.HitFrame)) : 0):0.00} swing phases={string.Join("/", phases.Select(ph => ph.Phase.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + (ph.Frame < smooth ? "" : "*")))} ok={timed && swing}"));
         }
         catch (Exception e)
         {

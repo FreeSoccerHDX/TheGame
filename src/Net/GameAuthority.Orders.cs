@@ -21,6 +21,7 @@ public sealed partial class GameAuthority
         var hired = new List<Unit>();
         var def = BuildingDatabase.Get(b?.Def);
         if (def == null || def.WorkerSlots <= 0 || b.Construction != null || units.Count == 0) return hired;
+        if (DefenseRules.IsTower(def)) return hired; // 0.34: only Bogenschützen garrison towers (TroopsWalkInstead)
         if (VillageRules.TeamOf(b) != units[0].Team) return hired;
         if (!ReferenceEquals(_jobsPrimedFor, Units)) PrimeJobs();
         int taken = _employed.TryGetValue(b.Id, out var set) ? set.Count : 0;

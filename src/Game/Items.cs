@@ -235,7 +235,7 @@ public sealed class SlotData
 /// item's stack size; larger amounts use several slots. Raises Changed once after every public
 /// call that changed the content (never when nothing changed). Main thread only.
 /// </summary>
-public sealed class Inventory
+public sealed partial class Inventory
 {
     readonly ItemStack[] _slots;
 

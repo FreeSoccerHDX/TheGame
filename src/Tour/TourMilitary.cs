@@ -86,6 +86,7 @@ public partial class Main
             await Shot(dir, "military_buildings");
             GD.Print($"[auto] military: Kaserne #{barracks.Id}, Schießstand #{range.Id} at ({gx}, {gz}), models {models}, hover verb '{BuildingUseRules.Verb(BuildingDatabase.Get(MilitaryRules.ArcheryRange))}' ok={models && BuildingUseRules.Verb(bdef) == "ausbilden"}");
 
+            TourGrantWeapons(); // 0.34: every soldier costs a weapon from the stockpile (TourWeapons.cs)
             // 1) The Kaserne opens the troop window; "Ausbilden" queues two Krieger and a Speerträger (real clicks).
             p.RaiseBuildingUsed(barracks);
             await Wait(0.4); // the cards are laid out
@@ -178,11 +179,19 @@ public partial class Main
             bool moved = await WaitFor(() => soldiers.All(u => Dist(u.X, u.Z, mx, mz) < 4.5), 20);
             PressKey(Key.G);
             await Wait(0.4);
-            bool hold = soldiers.All(u => u.Stance == (byte)TroopStance.Hold);
+            bool hold = soldiers.All(u => u.Holding && u.Stance == (byte)TroopStance.Attack); // 0.34: a flag apart from the stance
             PressKey(Key.V);
             await Wait(0.4);
-            bool aggressive = soldiers.All(u => u.Stance == (byte)TroopStance.Aggressive);
-            GD.Print($"[auto] military: group 1 recalled {group}, move by right click {moveSent} arrived {moved}, G hold {hold}, V back to angriffslustig {aggressive} ok={group && moveSent && moved && hold && aggressive}");
+            bool defend = soldiers.All(u => u.Stance == (byte)TroopStance.Defend && u.Holding);
+            PressKey(Key.G);
+            for (int i = 0; i < 3; i++)
+            {
+                await Wait(0.3);
+                PressKey(Key.V); // Fliehen, Standhaft, Angreifen
+            }
+            await Wait(0.4);
+            bool aggressive = soldiers.All(u => u.Stance == (byte)TroopStance.Attack && !u.Holding);
+            GD.Print($"[auto] military: group 1 recalled {group}, move by right click {moveSent} arrived {moved}, G hold {hold}, V Verteidigen {defend}, G off and V round to Angreifen {aggressive} ok={group && moveSent && moved && hold && defend && aggressive}");
 
             // 6) Bandits come: the soldiers fight them (arrows fly), gain experience.
             int arrows0 = _world.Buildings.ArrowsSeen;
@@ -287,6 +296,7 @@ public partial class Main
                 _session.Actions.Send(new DebugGrantCommand(VillageRules.Food, 200));
                 _session.Actions.Send(new DebugGrantCommand("item.wood", 100));
                 _session.Actions.Send(new DebugGrantCommand("item.stone", 60));
+                TourGrantWeapons(); // 0.34: troops pay a weapon
                 await WaitFor(() => !InGame || _session.Village.Count(VillageRules.DefaultTeam, "item.stone") >= 20, 15);
                 int food0 = _session.Village.Count(VillageRules.DefaultTeam, VillageRules.Food);
                 _session.Actions.Send(new TrainTroopsCommand(barracks.Id, MilitaryRules.Warrior, 2));
@@ -310,15 +320,16 @@ public partial class Main
                 bool defensive = await WaitFor(() => !InGame || troops.All(u => u.Stance == (byte)TroopStance.Defensive), 15);
                 GD.Print(Inv($"[mp] military: commands moved={moved} defensive={defensive} at ({troops[0].X:0.0}, {troops[0].Z:0.0}) ok={moved && defensive}"));
                 // 3) milb (same team) holds and moves them.
-                bool held = await WaitFor(() => !InGame || troops.All(u => u.Stance == (byte)TroopStance.Hold), 40);
+                bool held = await WaitFor(() => !InGame || troops.All(u => u.Holding && u.Stance == (byte)TroopStance.Defend), 40); // 0.34: hold is a flag, the stance stays
                 bool movedByOther = await WaitFor(() => !InGame || troops.All(u => Dist(u.X, u.Z, mx, mz) > 4), 25);
                 GD.Print(Inv($"[mp] military: other member's orders seen hold={held} moved={movedByOther} ok={held && movedByOther}"));
                 // 4) milb founds an own faction: his orders must change nothing.
                 await WaitFor(() => !InGame || _session.Teams.Teams.Count >= 1, 30);
                 double sx = troops[0].X, sz = troops[0].Z;
                 await Wait(8);
-                bool kept = troops.All(u => u.Stance == (byte)TroopStance.Hold && u.Team == VillageRules.DefaultTeam) && Dist(troops[0].X, troops[0].Z, sx, sz) < 1.5;
-                GD.Print(Inv($"[mp] military: after the other faction's orders stance={string.Join(",", troops.Select(u => MilitaryRules.StanceText((TroopStance)u.Stance)))} still={Dist(troops[0].X, troops[0].Z, sx, sz) < 1.5} ok={kept}"));
+                bool kept = troops.All(u => u.Holding && u.Stance == (byte)TroopStance.Defend && u.Team == VillageRules.DefaultTeam) && Dist(troops[0].X, troops[0].Z, sx, sz) < 1.5;
+                GD.Print(Inv($"[mp] military: after the other faction's orders stance={string.Join(",", troops.Select(u => MilitaryRules.StanceText(u)))} still={Dist(troops[0].X, troops[0].Z, sx, sz) < 1.5} ok={kept}"));
+                await MpTroopControl(troops); // 0.34: stances, patrol points, archers in a tower (TourTroopControl.cs)
                 _session.Actions.Send(new DebugTroopsCommand("clear"));
                 await Wait(1);
             }
@@ -334,13 +345,13 @@ public partial class Main
                     return;
                 }
                 _session.Actions.Send(new TroopCommand(ids, "hold"));
-                bool held = await WaitFor(() => !InGame || troops.All(u => u.Stance == (byte)TroopStance.Hold), 15);
+                bool held = await WaitFor(() => !InGame || troops.All(u => u.Holding), 15); // 0.34
                 double tx = troops[0].X + 7, tz = troops[0].Z;
                 _session.Actions.Send(new UnitOrderCommand(ids, UnitOrder.Move, tx, tz));
                 bool moved = await WaitFor(() => !InGame || troops.All(u => Dist(u.X, u.Z, tx, tz) < 4), 25);
                 // Move resets to guarding with the hold stance kept.
                 await Wait(1);
-                GD.Print(Inv($"[mp] military: member (same team) hold={held} moved={moved} stance={MilitaryRules.StanceText((TroopStance)troops[0].Stance)} ok={held && moved}"));
+                GD.Print(Inv($"[mp] military: member (same team) hold={held} moved={moved} stance={MilitaryRules.StanceText(troops[0])} ok={held && moved}"));
                 // Own faction: refused.
                 _session.Actions.Send(new DiplomacyCommand("found", Name: "Grenzmark"));
                 await WaitFor(() => !InGame || VillageRules.LocalTeam != VillageRules.DefaultTeam, 15);
@@ -350,7 +361,7 @@ public partial class Main
                 _session.Actions.Send(new UnitOrderCommand(ids, UnitOrder.Move, sx - 10, sz));
                 bool notice = await WaitFor(() => !InGame || notices.Skip(n0).Contains(MilitaryRules.TextNotYourTroops), 10);
                 await Wait(3);
-                bool unchanged = troops.All(u => u.Stance == (byte)TroopStance.Hold) && Dist(troops[0].X, troops[0].Z, sx, sz) < 1.5;
+                bool unchanged = troops.All(u => u.Holding && u.Stance == (byte)TroopStance.Defend) && Dist(troops[0].X, troops[0].Z, sx, sz) < 1.5;
                 GD.Print(Inv($"[mp] military: other faction team={VillageRules.LocalTeam} refused notice={notice} unchanged={unchanged} ok={VillageRules.LocalTeam != VillageRules.DefaultTeam && notice && unchanged}"));
                 await Wait(8);
             }

@@ -282,7 +282,7 @@ public static class FarSimTests
         a.SpawnWorker(VillageRules.DefaultTeam, f.CenterX, f.Z0 - 1.0);
         int start = a.MillBatches;
         double next = 0, t = 0;
-        while (t < 240)
+        while (t < 32 * FoodRules.MillSeconds) // 0.34: 30 s per bread (was 240 s at 5 s)
         {
             if (t + 1e-9 >= next)
             {
@@ -302,7 +302,7 @@ public static class FarSimTests
     {
         var near = MillRun(false);
         var far = MillRun(true);
-        Console.WriteLine($"  farsim mill 240 s: batches near {near.Batches} far {far.Batches}, far inside coarse steps {far.Inside}");
+        Console.WriteLine($"  farsim mill {32 * FoodRules.MillSeconds:0} s: batches near {near.Batches} far {far.Batches}, far inside coarse steps {far.Inside}");
         Assert.True(near.Batches >= 20, $"the near miller ground ({near.Batches})");
         Assert.True(far.Inside > 20 && near.Inside == 0, "only the far miller steps coarsely inside");
         Assert.True(Close(near.Batches, far.Batches, 0.10, 2), $"batches S1 {near.Batches} vs S2 {far.Batches} within 10 %");

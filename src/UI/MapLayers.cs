@@ -56,6 +56,8 @@ public sealed record MapLayer(string Id, string Label, bool DefaultOn, int Order
 public static class MapLayers
 {
     public const string Biome = "biome", Resources = "resources", Buildings = "buildings", Workers = "workers", Players = "players";
+    /// <summary>0.34: ore deposits for mines (VeinRules: iron and coal, MapTerrain.Kind.Ore).</summary>
+    public const string Ore = "ore";
 
     static readonly List<MapLayer> _layers = new();
 
@@ -85,6 +87,8 @@ public static class MapLayers
     {
         _layers.Add(new MapLayer(Biome, "Biome", true, 0, c => c.Terrain?.Draw(c, MapTerrain.Kind.Biome), "Gelände, Biome, Wasser und Höhen"));
         _layers.Add(new MapLayer(Resources, "Ressourcen", false, 10, c => c.Terrain?.Draw(c, MapTerrain.Kind.Resources), "Wälder (grün) und Felsen (grau)"));
+        _layers.Add(new MapLayer(Ore, "Erz", false, 12, c => c.Terrain?.Draw(c, MapTerrain.Kind.Ore),
+            "Erz im Boden für Minen: rostrot = Eisenerz, fast schwarz = Kohle.\nJe kräftiger die Farbe, desto mehr Erz fördert eine Mine dort (bis 35 % der Ladungen).\nEin Ort hat Eisen oder Kohle, nie beides; beide liegen nie weiter als 50 m auseinander.\nBeim Platzieren einer Mine steht der Wert am Mauszeiger (z. B. „Eisen: 18 %“, „Kohle: 24 %“).")); // 0.34
         _layers.Add(new MapLayer(Buildings, "Gebäude", true, 20, DrawBuildings, "Gebäude und Baustellen in Teamfarbe"));
         _layers.Add(new MapLayer(Workers, "Arbeiter", true, 30, DrawWorkers, "Arbeiter in Teamfarbe (eigene hell umrandet)"));
         _layers.Add(new MapLayer(Players, "Spieler", true, 40, DrawPlayers, "Held und Mitspieler"));

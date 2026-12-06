@@ -203,6 +203,10 @@ public static class WallTests
             int age = UpgradeRules.AgeOf(def);
             var l2 = UpgradeRules.Cost(def, 2);
             var l3 = UpgradeRules.Cost(def, 3);
+            // 0.34: level 3 also takes iron bars (none at level 2); the sums below are the building materials.
+            Assert.True(Of(l2, IronRules.Bar) == 0 && Of(l3, IronRules.Bar) == UpgradeRules.IronBars(def, 3) && Of(l3, IronRules.Bar) >= 4, $"{def.Id}: iron bars only at level 3");
+            l2 = l2.Where(c => c.Item != IronRules.Bar).ToList();
+            l3 = l3.Where(c => c.Item != IronRules.Bar).ToList();
             Assert.True(l2.All(c => c.Item is "item.wood" or "item.planks" or "item.stone") && l3.All(c => c.Item is "item.wood" or "item.planks" or "item.stone"), $"{def.Id}: stockpile materials only");
             Assert.True(l3.Sum(c => c.Amount) > l2.Sum(c => c.Amount), $"{def.Id}: level 3 dearer");
             Assert.True(l2.Sum(c => c.Amount) is >= 25 and <= 40 && l3.Sum(c => c.Amount) is >= 55 and <= 80, $"{def.Id}: sane sums ({l2.Sum(c => c.Amount)}, {l3.Sum(c => c.Amount)})");

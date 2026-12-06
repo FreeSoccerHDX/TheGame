@@ -25,7 +25,7 @@ public partial class OptionsMenu : Control
     public event Action Closed;
 
     public const int SectionAudio = 0, SectionGraphics = 1, SectionGame = 2, SectionKeys = 3;
-    static readonly string[] SectionTitles = { "Audio", "Grafik & Leistung", "Spiel", "Tastenbelegung" };
+    static readonly string[] SectionTitles = { "Audio", "Grafik & Leistung", "Spiel", "Maus & Tasten" }; // 0.34: mouse sensitivity and sprint mode on the key page
 
     const string DefaultNote = "Änderungen wirken sofort und werden beim Schließen gespeichert.";
     const string CaptureText = "Taste drücken …";
@@ -64,6 +64,9 @@ public partial class OptionsMenu : Control
     readonly Dictionary<string, CheckButton> _toggles = new();
     readonly List<PanelContainer> _hoverRows = new();
     Button[] _detail;
+    Button[] _sprintMode; // 0.34: Halten / Umschalten
+    HSlider _mouseSens; // 0.34
+    Label _mouseSensText;
     Button[] _uiScale;
     Button[] _vsync;
     CheckButton _fpsLimitCheck;
@@ -321,14 +324,13 @@ public partial class OptionsMenu : Control
         // 0.33: minimap and map waypoints (Minimap.cs, MainMinimap.cs).
         box.AddChild(UiTheme.Spacer(4));
         box.AddChild(Caption("Karte"));
-        AddToggle(box, "minimap", "Minikarte anzeigen", "Kleine Karte oben rechts unter dem Kompass: Gelände, dein Held, Mitspieler in der Nähe,\neigene Gebäude, Gegner und Wegpunkte. Klick darauf öffnet die große Karte.\nTaste N (Tastenbelegung) blendet sie jederzeit ein und aus. Unter Tage gibt es keine Minikarte.", (s, on) => s.ShowMinimap = on);
+        AddToggle(box, "minimap", "Minikarte anzeigen", "Kleine Karte oben rechts unter dem Kompass: Gelände, dein Held, Mitspieler in der Nähe,\neigene Gebäude, Gegner und Wegpunkte. Klick darauf öffnet die große Karte.\nTaste N (Tastenbelegung) blendet sie jederzeit ein und aus.\nIn Höhlen zeigt sie als Höhlenkarte nur, was du schon erkundet hast, und den Ausgang.", (s, on) => s.ShowMinimap = on);
         AddToggle(box, "minimapnorth", "Minikarte nach Norden ausrichten", "An: Norden ist auf der Minikarte immer oben.\nAus: die Minikarte dreht sich mit der Kamera – oben ist, wohin du schaust.", (s, on) => s.MinimapNorthUp = on);
         AddToggle(box, "mapwaypoints", "Wegpunkte auf Karte und Kompass", "Zeigt deine und geteilte Wegpunkte auf Karte, Minikarte, Kompass und als Namen in der Welt.\nDasselbe wie der Schalter „Wegpunkte“ in der Karte (M); die Einstellung bleibt gespeichert.", (s, on) => s.ShowMapWaypoints = on);
 
         box.AddChild(UiTheme.Spacer(4));
         box.AddChild(Caption("Steuerung"));
         AddToggle(box, "waypoints", "Laufweg-Punkte anzeigen", "Beim Laufen per Klick zeigen kleine Punkte den gefundenen Weg um Bäume, Felsen und Gebäude.", (s, on) => s.ShowWaypoints = on);
-        AddToggle(box, "cavefp", "Höhlen in Ich-Perspektive", "In Höhlen siehst du durch die Augen des Helden:\nMaus = umsehen, WASD = laufen, Linksklick auf das Fadenkreuz = angreifen/benutzen.\nIn der Höhle schaltet X jederzeit um. Alt hält den Mauszeiger frei.", (s, on) => s.CaveFirstPerson = on); // 0.31
 
         box.AddChild(UiTheme.Spacer(4));
         box.AddChild(Caption("Mehrspieler"));
@@ -396,6 +398,7 @@ public partial class OptionsMenu : Control
         resetAll.Pressed += ResetAll;
         top.AddChild(resetAll);
         page.AddChild(top);
+        page.AddChild(BuildMouseRow()); // 0.34
 
         // Search: a key ("V", "Shift", "Linksklick") lists the actions on it; any other text
         // filters by action or group name ("Inventar", "Kamera").
@@ -462,6 +465,74 @@ public partial class OptionsMenu : Control
         }
         return page;
     }
+
+    /// <summary>
+    /// 0.34: "Mausempfindlichkeit" (camera turning with the middle mouse button and looking around in first person;
+    /// 100 % = the default, 80 % of the speed before 0.34) and "Sprinten" (hold the key, or press once to switch).
+    /// </summary>
+    PanelContainer BuildMouseRow()
+    {
+        var row = Row(RowStyle);
+        var h = UiTheme.HBox(14);
+        row.AddChild(h);
+        var sensLabel = UiTheme.Label("Mausempfindlichkeit", 17, UiTheme.Text);
+        sensLabel.VerticalAlignment = VerticalAlignment.Center;
+        sensLabel.TooltipText = "Wie schnell die Maus die Kamera dreht (mittlere Maustaste halten)\nund wie schnell du dich in der Ich-Perspektive umsiehst.\n100 % ist der Standard.";
+        sensLabel.MouseFilter = MouseFilterEnum.Stop;
+        h.AddChild(sensLabel);
+        _mouseSens = new HSlider
+        {
+            Name = "MouseSensitivity",
+            MinValue = GameSettings.MinMouseSensitivity * 100, MaxValue = GameSettings.MaxMouseSensitivity * 100, Step = 5,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            CustomMinimumSize = new Vector2(160, 0),
+            FocusMode = FocusModeEnum.All,
+            TooltipText = sensLabel.TooltipText,
+        };
+        _mouseSens.ValueChanged += v =>
+        {
+            GameSettings.Current.MouseSensitivity = (float)v / 100f;
+            _mouseSensText.Text = Percent(GameSettings.Current.MouseSensitivity);
+            Commit();
+        };
+        h.AddChild(_mouseSens);
+        _mouseSensText = UiTheme.Label("", 17, UiTheme.Text);
+        _mouseSensText.CustomMinimumSize = new Vector2(64, 0);
+        _mouseSensText.HorizontalAlignment = HorizontalAlignment.Right;
+        _mouseSensText.VerticalAlignment = VerticalAlignment.Center;
+        h.AddChild(_mouseSensText);
+        h.AddChild(UiTheme.Spacer(10));
+        var sprintLabel = UiTheme.Label("Sprinten", 17, UiTheme.Text);
+        sprintLabel.VerticalAlignment = VerticalAlignment.Center;
+        sprintLabel.TooltipText = "Halten: der Held sprintet, solange die Sprinttaste gedrückt ist.\nUmschalten: einmal drücken – der Held sprintet, wann immer es geht\n(auch nach zu wenig Nahrung oder Wasser wieder von selbst); nochmal drücken schaltet aus.";
+        sprintLabel.MouseFilter = MouseFilterEnum.Stop;
+        h.AddChild(sprintLabel);
+        var group = new ButtonGroup();
+        _sprintMode = new Button[2];
+        string[] labels = { "Halten", "Umschalten" };
+        for (int i = 0; i < labels.Length; i++)
+        {
+            bool toggle = i == 1;
+            var b = UiTheme.Button(labels[i], 130, 38, 16);
+            b.Name = toggle ? "SprintToggle" : "SprintHold";
+            b.ToggleMode = true;
+            b.ButtonGroup = group;
+            b.TooltipText = sprintLabel.TooltipText;
+            b.Pressed += () =>
+            {
+                GameSettings.Current.SprintToggle = toggle;
+                Commit();
+            };
+            h.AddChild(b);
+            _sprintMode[i] = b;
+        }
+        return row;
+    }
+
+    /// <summary>0.34: the mouse row's controls (tests).</summary>
+    internal HSlider MouseSensitivitySlider => _mouseSens;
+    internal Button SprintModeButton(bool toggle) => _sprintMode?[toggle ? 1 : 0];
 
     PanelContainer BuildBindingRow(InputActionInfo a)
     {
@@ -719,7 +790,6 @@ public partial class OptionsMenu : Control
         _toggles["minimap"].SetPressedNoSignal(s.ShowMinimap); // 0.33
         _toggles["minimapnorth"].SetPressedNoSignal(s.MinimapNorthUp);
         _toggles["mapwaypoints"].SetPressedNoSignal(s.ShowMapWaypoints);
-        _toggles["cavefp"].SetPressedNoSignal(s.CaveFirstPerson); // 0.31
         Select(_detail, s.DetailRange);
         Select(_uiScale, s.UiScale);
         Select(_autosave, Array.IndexOf(GameSettings.AutosaveChoices, s.AutosaveMinutes));
@@ -727,6 +797,9 @@ public partial class OptionsMenu : Control
         Select(_backupsKept, Array.IndexOf(GameSettings.BackupsKeptChoices, s.BackupsKept));
         _playerName.Text = s.PlayerName;
         _hostPort.SetValueNoSignal(s.HostPort);
+        _mouseSens.SetValueNoSignal(Mathf.Round(s.MouseSensitivity * 100f)); // 0.34
+        _mouseSensText.Text = Percent(s.MouseSensitivity);
+        Select(_sprintMode, s.SprintToggle ? 1 : 0);
         RefreshBindings();
     }
 

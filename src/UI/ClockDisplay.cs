@@ -16,6 +16,8 @@ public partial class ClockDisplay : PanelContainer
     readonly Label _forecast; // 0.19: "Vorhersage: morgen Regen"
     /// <summary>0.19: where the player looks (regional weather and forecast); null = the temperate home climate.</summary>
     public Func<(double X, double Z)?> Place { get; set; }
+    /// <summary>0.34: the local team researched "Wetterkunde" (null = always: menus, tests); without it no forecast line.</summary>
+    public Func<bool> ForecastKnown { get; set; }
     WorldClock _clock;
     double _refresh;
 
@@ -56,6 +58,10 @@ public partial class ClockDisplay : PanelContainer
     public string SeasonTooltip => _season.TooltipText;
     /// <summary>0.19: forecast line (tests).</summary>
     public string ForecastText => _forecast.Text;
+    /// <summary>0.34: the forecast line is shown ("Wetterkunde"; tests).</summary>
+    public bool ForecastShown => _forecast.Visible;
+    /// <summary>0.34: tooltip of the current weather (tests).</summary>
+    public string WeatherTooltip => _label.TooltipText;
 
     /// <summary>Text currently shown (tests).</summary>
     public string Text => _label.Text;
@@ -83,6 +89,8 @@ public partial class ClockDisplay : PanelContainer
               + "Schlechtes Wetter kommt nach und nach: erst Wolken, dann Regen oder Schnee, ein Gewitter (mit Blitzen) zuletzt.\n"
               + "Beim Aufklaren umgekehrt: erst legt sich das Gewitter, dann hört der Regen auf, die Wolken verziehen sich zuletzt."
             : $"Gerade: {WeatherSchedule.Name(weather)}.";
+        bool knows = ForecastKnown?.Invoke() != false; // 0.34: the forecast needs the research "Wetterkunde" (ResearchPerks)
+        if (!knows) tipNow += "\n" + ResearchPerks.TextNoForecast;
         if (_label.TooltipText != tipNow) _label.TooltipText = tipNow;
         _icon.Set(weather, clock.Night > 0.5);
         int season = clock.Season;
@@ -95,6 +103,12 @@ public partial class ClockDisplay : PanelContainer
         string tip = SeasonRules.Tooltip(season, clock.Day, clock.SeasonDays)
                      + FormattableString.Invariant($"\nTageslicht {clock.DaylightHours:0.#} h · Klima hier: {SeasonRules.ZoneName(zone)}");
         if (_season.TooltipText != tip) _season.TooltipText = tip;
+        if (_forecast.Visible != knows) _forecast.Visible = knows;
+        if (!knows)
+        {
+            if (_forecast.Text != "") _forecast.Text = "";
+            return;
+        }
         var tomorrow = clock.ForecastIn(zone);
         string forecast = Forecasts.Text(tomorrow);
         if (_forecast.Text != forecast)

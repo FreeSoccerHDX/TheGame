@@ -213,6 +213,22 @@
       "seconds": 35,
       "effects": [ { "modifier": "hero.damage", "value": 20 } ],
     },
+    // 0.34 (agent D): the hero's Waffenwerkbank (Schwert, Speer, Bogen, Pfeile; src/Game/Weapons.cs).
+    {
+      "id": "tech.weapon_craft",
+      "name": "Waffenhandwerk",
+      "description": "Schmiedekunst für den Helden: schaltet die Waffenwerkbank frei (Bau-Tab Spieler). Dort entstehen Schwert, Speer, Bogen und Pfeile.",
+      "area": "combat",
+      "age": "age.village",
+      "building": "building.barracks",
+      "icon": "item.sword",
+      "cost": [
+        { "item": "village.food", "amount": 40 },
+        { "item": "item.wood", "amount": 40 },
+      ],
+      "seconds": 30,
+      "unlocks": [ "building.weapon_bench" ],
+    },
     // 0.30 military (src/Game/Military.cs): the Kaserne researches for the troops.
     {
       "id": "tech.troop_drill",
@@ -502,6 +518,7 @@
       ],
     },
     // ================================================================ Industrie (age IV)
+    // 0.34 (agent E): every Industrie research costs iron bars (item.iron_bar, smelted in the furnace); done research stays.
     // ---- Dorfzentrum
     {
       "id": "tech.warehouses",
@@ -514,6 +531,7 @@
       "cost": [
         { "item": "item.wood", "amount": 300 },
         { "item": "item.stone", "amount": 200 },
+        { "item": "item.iron_bar", "amount": 10 }, // 0.34: Industrie research needs iron
       ],
       "seconds": 90,
       "effects": [ { "modifier": "storage.capacity", "value": 50 } ],
@@ -531,6 +549,7 @@
       "cost": [
         { "item": "item.wood", "amount": 300 },
         { "item": "item.stone", "amount": 200 },
+        { "item": "item.iron_bar", "amount": 10 }, // 0.34: Industrie research needs iron
       ],
       "seconds": 80,
       "effects": [
@@ -551,6 +570,7 @@
       "cost": [
         { "item": "item.wood", "amount": 300 },
         { "item": "item.stone", "amount": 250 },
+        { "item": "item.iron_bar", "amount": 15 }, // 0.34: Industrie research needs iron
       ],
       "seconds": 120,
       "effects": [ { "modifier": "production.speed", "value": 30 } ],
@@ -568,7 +588,7 @@
       "cost": [
         { "item": "item.wood", "amount": 200 },
         { "item": "item.stone", "amount": 200 },
-        { "item": "item.iron_ore", "amount": 20 },
+        { "item": "item.iron_bar", "amount": 10 }, // 0.34: smelted iron instead of raw ore
       ],
       "seconds": 90,
       "unlocks": [ "building.power_pylon" ],
@@ -585,6 +605,7 @@
       "cost": [
         { "item": "item.wood", "amount": 200 },
         { "item": "item.stone", "amount": 200 },
+        { "item": "item.iron_bar", "amount": 15 }, // 0.34: Industrie research needs iron
       ],
       "seconds": 100,
       "effects": [
@@ -605,12 +626,46 @@
       "cost": [
         { "item": "item.wood", "amount": 300 },
         { "item": "item.stone", "amount": 200 },
+        { "item": "item.iron_bar", "amount": 12 }, // 0.34: Industrie research needs iron
       ],
       "seconds": 100,
       "effects": [
         { "modifier": "tower.range", "value": 20 },
         { "modifier": "tower.damage", "value": 20 },
       ],
+    },
+    // ================================================================ 0.34 research perks (src/Game/ResearchPerks.cs)
+    // Rule switches without "effects": the game asks for the tech id.
+    // ---- Labor (age Handwerk, like the Labor itself; user decision 0.34)
+    {
+      "id": "tech.weather_lore",
+      "name": "Wetterkunde",
+      "description": "Wolken, Wind und Vogelflug deuten: die Uhr oben rechts zeigt zusätzlich die Wettervorhersage für morgen – für die Gegend, auf die du schaust. Ohne Wetterkunde siehst du nur das Wetter von jetzt.",
+      "area": "agriculture",
+      "age": "age.craft",
+      "building": "building.laboratory",
+      "icon": "item.grain",
+      "cost": [
+        { "item": "village.food", "amount": 60 },
+        { "item": "item.wood", "amount": 60 },
+      ],
+      "seconds": 40,
+    },
+    // ---- Dorfzentrum (highest age)
+    {
+      "id": "tech.mind_control",
+      "name": "Gedankenlenkung",
+      "description": "Der Held lenkt sein Volk aus der Ferne: Gebäude bauen, abreißen und ausbauen und Forschung starten geht überall auf der Welt, ohne hinzulaufen. Ferne Gebäude öffnen per Klick ihre Forschung oder ihren Ausbau. Arbeiter bauen weiterhin selbst.",
+      "area": "logistics",
+      "age": "age.industry",
+      "icon": "item.cave_crystal",
+      "cost": [
+        { "item": "village.food", "amount": 600 },
+        { "item": "item.wood", "amount": 400 },
+        { "item": "item.stone", "amount": 300 },
+        { "item": "item.iron_bar", "amount": 15 },
+      ],
+      "seconds": 180,
     },
   ],
 }

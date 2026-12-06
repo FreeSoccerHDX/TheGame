@@ -209,10 +209,11 @@ public sealed partial class GameAuthority
             {
                 var b = Buildings.Get(c.Target);
                 if (b == null) return 0;
-                if (!SiteCheck(b))
+                if (!SiteCheck(b) && !(ConstructionSiteOverride == null && DemolishRules.Running(b))) // 0.34: a tear-down takes builders like a site
                 {
                     // 0.13: a workplace employs the ordered workers at once, up to its free slots (GameAuthority.Orders.cs).
                     var hired = EmployOrdered(b, units);
+                    if (b.Construction == null && DefenseRules.IsTower(BuildingDatabase.Get(b.Def))) Sink?.Send(netId, new NoticeEvent(MilitaryRules.TextArchersOnly, true)); // 0.34: workers have no bow
                     var rest = hired.Count > 0 ? units.Where(u => !hired.Contains(u)).ToList() : units;
                     // A finished building: the (other) workers walk next to it.
                     var f = b.GetFootprint();
@@ -259,6 +260,7 @@ public sealed partial class GameAuthority
 
     void Reset(Unit u, UnitOrder order)
     {
+        SleepOnReset(u); // 0.34: a new order wakes a sleeping worker (GameAuthority.Sleep.cs)
         JobsOnReset(u); // 0.12: ends employment and rest, a new order is not automatic (GameAuthority.Jobs.cs)
         u.Order = order;
         u.Node = null;
@@ -360,10 +362,41 @@ public sealed partial class GameAuthority
         for (int i = 0; i < list.Length; i++)
         {
             var b = list[i];
+            if (b.Unit.Home != 0) // 0.34: asleep in a house or on the way there (GameAuthority.Sleep.cs)
+            {
+                var hu = b.Unit;
+                if (hu.Activity == UnitActivity.Inside)
+                {
+                    if (SleepInsideStep(hu))
+                    {
+                        hu.VX = hu.VZ = 0f;
+                        continue;
+                    }
+                }
+                else if (b.Coarse && FarSimEnabled)
+                {
+                    b.CoarseAcc += dt;
+                    if (b.CoarseAcc < UnitLod.CoarseInterval) continue;
+                    double hdt = b.CoarseAcc;
+                    b.CoarseAcc = 0;
+                    _unitCoarseMode = true;
+                    HomeStep(hu, b, hdt);
+                    _unitCoarseMode = false;
+                    UnitStats.CoarseSteps++;
+                    continue;
+                }
+                else
+                {
+                    HomeStep(hu, b, dt);
+                    UnitStats.ActiveSteps++;
+                    continue;
+                }
+            }
             if (b.Unit.Resting && RestStep(b.Unit))
             {
                 // 0.12: a resting worker only compares its rest time (no walking, no search, no sync).
                 b.Unit.VX = b.Unit.VZ = 0f;
+                SleepWhileResting(b.Unit); // 0.34: resting long → home to sleep
                 continue;
             }
             if (b.Coarse && FarSimEnabled && b.Unit.Activity == UnitActivity.Inside && !TowerInsideStep(b.Unit))
@@ -379,7 +412,7 @@ public sealed partial class GameAuthority
                 UnitStats.CoarseSteps++;
                 continue;
             }
-            if (b.Unit.Activity == UnitActivity.Inside && (TowerInsideStep(b.Unit) || MillInsideStep(b.Unit, dt) || MineInsideStep(b.Unit, dt))) // 0.14: archers in towers (GameAuthority.Defense.cs)
+            if (b.Unit.Activity == UnitActivity.Inside && (TowerInsideStep(b.Unit) || MillInsideStep(b.Unit, dt) || ClosedInsideStep(b.Unit, dt) || (b.Unit.Activity == UnitActivity.Inside && MineInsideStep(b.Unit, dt)))) // 0.14: archers in towers (GameAuthority.Defense.cs); 0.34: closed workplaces (GameAuthority.Inside.cs; before the mine: it puts every other inside worker out)
             {
                 // 0.13: a worker inside a mine only counts his progress (GameAuthority.Mine.cs).
                 b.Unit.VX = b.Unit.VZ = 0f;
@@ -745,7 +778,8 @@ public sealed partial class GameAuthority
             if (b.Timer >= 1.0)
             {
                 b.Timer -= 1.0;
-                bool done = !SiteCheck(site) ? (!DefenseRules.NeedsRepair(site) && UpgradeRunning(site) ? UpgradeStep(u, site) : RepairStep(u, site)) // 0.14 repair, 0.15 upgrade
+                bool done = !SiteCheck(site) ? (DemolishRules.Running(site) ? DemolishStep(u, site) // 0.34 tear-down (GameAuthority.Demolish.cs)
+                        : !DefenseRules.NeedsRepair(site) && UpgradeRunning(site) ? UpgradeStep(u, site) : RepairStep(u, site)) // 0.14 repair, 0.15 upgrade
                     : BuildWork(site.Id, UnitRules.BuildWorkPerSecond);
                 UnitBuilt?.Invoke(u, site.Id, done);
             }

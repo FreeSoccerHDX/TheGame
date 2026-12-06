@@ -68,11 +68,10 @@ public static class InputSetup
         // 0.19: player factions and diplomacy (DiplomacyWindow).
         new("toggle_diplomacy", "Clans und Diplomatie", GroupMultiplayer, new[] { "key:P" }),
         // 0.30 military: commands for selected soldiers (UnitControlTroops.cs); Strg+1–9 / 1–9 groups are fixed.
-        new("troop_patrol", "Truppen: Patrouille (dann Rechtsklick)", GroupTroops, new[] { "key:T" }),
-        new("troop_hold", "Truppen: Stellung halten", GroupTroops, new[] { "key:G" }),
+        new("troop_patrol", "Truppen: Patrouille (Linksklick: Wegpunkte, Rechtsklick oder Enter: fertig)", GroupTroops, new[] { "key:T" }),
+        new("troop_hold", "Truppen: Stellung halten an / aus", GroupTroops, new[] { "key:G" }),
         new("troop_stance", "Truppen: Haltung wechseln", GroupTroops, new[] { "key:V" }),
-        // 0.31: caves in first person (CaveFirstPerson.cs); the option "Höhlen in Ich-Perspektive" sets the default.
-        new("cave_view", "Höhle: Ich-Perspektive umschalten", GroupCamera, new[] { "key:X" }),
+        // 0.31 "cave_view" (X) is gone since 0.34: caves are always in first person (CaveFirstPerson.cs).
     };
 
     /// <summary>Bindings per action shown in the options (primary and one alternative).</summary>

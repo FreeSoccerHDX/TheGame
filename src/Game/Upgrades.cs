@@ -65,6 +65,8 @@ public static class UpgradeRules
     /// "Industrie" buildings only planks. The sum stays close to the old 30 / 65 (level 3 a little more).
     /// Bricks and tools are left out: bricks come only from the hero's furnace and tools are what the workers
     /// carry - neither has a supply chain into the stockpile yet.
+    /// 0.34: level 3 also takes iron bars (<see cref="IronBars"/>: 4 / 6 / 8 by age; smelted in the furnace from
+    /// mined iron ore). Upgrades finished in older saves stay; nothing is taken back.
     /// </summary>
     public static List<BuildCost> Cost(BuildingDef def, int toLevel)
     {
@@ -92,7 +94,16 @@ public static class UpgradeRules
             Add(Planks, step == 1 ? 20 : 35);
             Add(Stone, step == 1 ? 15 : 40);
         }
+        Add(IronRules.Bar, IronBars(def, step + 1)); // 0.34
         return list;
+    }
+
+    /// <summary>0.34: iron bars of the upgrade to <paramref name="toLevel"/>: none for level 2; level 3 takes 4 (first age), 6 ("Dorf") or 8 (later ages).</summary>
+    public static int IronBars(BuildingDef def, int toLevel)
+    {
+        if (toLevel < MaxLevel) return 0;
+        int age = AgeOf(def);
+        return age <= 0 ? 4 : age == 1 ? 6 : 8;
     }
 
     const string Wood = "item.wood", Planks = "item.planks", Stone = "item.stone";

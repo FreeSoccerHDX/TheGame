@@ -204,7 +204,7 @@ public partial class Minimap : Control
         if (Visible != show) Visible = show;
         if (!show)
         {
-            HudColumn.ReportMinimap(0);
+            if (!underground) HudColumn.ReportMinimap(0); // 0.34: underground the cave minimap (CaveMinimap.cs) reports the column
             return;
         }
         Layout(mapShown, lineShown);

@@ -18,11 +18,16 @@ public sealed class ItemPile
     public double X { get; set; }
     public double Z { get; set; }
     public List<SlotData> Items { get; set; } = new();
+    /// <summary>
+    /// 0.34 regrowth (GameAuthority.Forestry.cs): game time at which the saplings lying in this pile take root; 0 = not
+    /// rolled yet (no sapling, or a pile of an older save: rolled on the next look), -1 = never (the spot was blocked).
+    /// </summary>
+    public double SproutAt { get; set; }
 
     /// <summary>Deep copy (id, position and items), e.g. for events and snapshots that must not share the live object.</summary>
     public ItemPile Clone()
     {
-        var copy = new ItemPile { Id = Id, X = X, Z = Z };
+        var copy = new ItemPile { Id = Id, X = X, Z = Z, SproutAt = SproutAt };
         foreach (var e in Items ?? new List<SlotData>())
         {
             if (e != null) copy.Items.Add(new SlotData { Slot = e.Slot, Item = e.Item, Count = e.Count, Wear = e.Wear });
@@ -181,7 +186,7 @@ public sealed class PileStore
     public ItemPile Upsert(ItemPile pile)
     {
         if (pile == null || pile.Id <= 0 || !double.IsFinite(pile.X) || !double.IsFinite(pile.Z)) return null;
-        var clean = new ItemPile { Id = pile.Id, X = pile.X, Z = pile.Z };
+        var clean = new ItemPile { Id = pile.Id, X = pile.X, Z = pile.Z, SproutAt = double.IsFinite(pile.SproutAt) ? pile.SproutAt : 0 };
         foreach (var e in pile.Items ?? new List<SlotData>())
         {
             if (e != null && !string.IsNullOrEmpty(e.Item) && e.Count > 0) AddTo(clean, e.Item, e.Count);
@@ -199,6 +204,7 @@ public sealed class PileStore
             Unindex(existing);
             existing.X = clean.X;
             existing.Z = clean.Z;
+            existing.SproutAt = clean.SproutAt;
             Index(existing);
             existing.Items ??= new List<SlotData>();
             existing.Items.Clear();
@@ -293,7 +299,7 @@ public sealed class PileStore
             foreach (var p in file.Piles ?? new List<ItemPile>())
             {
                 if (p == null || !double.IsFinite(p.X) || !double.IsFinite(p.Z)) continue;
-                var clean = new ItemPile { Id = p.Id, X = p.X, Z = p.Z };
+                var clean = new ItemPile { Id = p.Id, X = p.X, Z = p.Z, SproutAt = double.IsFinite(p.SproutAt) ? p.SproutAt : 0 };
                 foreach (var e in p.Items ?? new List<SlotData>())
                 {
                     if (e != null && !string.IsNullOrEmpty(e.Item) && e.Count > 0) AddTo(clean, e.Item, e.Count);

@@ -41,7 +41,7 @@ public sealed record WorldInfo(string Name, int Seed, string SeedText, int Width
     float RegenMultiplier = 1f, bool Unlimited = false);
 
 /// <summary>Stored state of one player as the server sends it on join (position, facing, inventory, food and water).</summary>
-public sealed record NetPlayerState(double X, double Z, float Facing, List<SlotData> Inventory, PlayerVitals Vitals = null);
+public sealed record NetPlayerState(double X, double Z, float Facing, List<SlotData> Inventory, PlayerVitals Vitals = null, List<SlotData> Gear = null); // 0.34: Gear = weapon and tool slots
 
 /// <summary>Client → server, first message after connecting.</summary>
 /// <param name="Password">0.19: join password of the server (null = none given).</param>

@@ -21,7 +21,8 @@ public partial class FactionHud : Control
     WorldSession _session;
     PanelContainer _promptPanel, _window;
     Label _promptText, _title, _subtitle, _desc, _relation, _goal, _hint;
-    Button _promptButton;
+    Button _promptButton, _war;
+    Label _siege;
     VBoxContainer _rows;
     int _at = -1, _open = -1;
     double _refresh;
@@ -42,6 +43,10 @@ public partial class FactionHud : Control
     public bool OfferEnabled(int i) => i >= 0 && i < _offerRows.Count && !_offerRows[i].Button.Disabled;
     public string OfferTooltip(int i) => i >= 0 && i < _offerRows.Count ? _offerRows[i].Button.TooltipText : "";
     public Rect2 PanelRect => _window.Visible ? _window.GetGlobalRect() : new Rect2();
+    /// <summary>0.34: the "Krieg erklären" button (tests) and the siege line.</summary>
+    public bool WarEnabled => !_war.Disabled;
+    public string WarTooltip => _war.TooltipText;
+    public string SiegeText => _siege.Visible ? _siege.Text : "";
 
     public static FactionHud Ensure(Control hud)
     {
@@ -114,6 +119,18 @@ public partial class FactionHud : Control
         infoCol.AddChild(_relation);
         _goal = CraftingStyle.Text("", 14, UiTheme.TextDim);
         infoCol.AddChild(_goal);
+        // 0.34 sieges: resistance or tribute line and the declaration of war.
+        var warRow = CraftingStyle.Quiet(UiTheme.HBox(10));
+        infoCol.AddChild(warRow);
+        _siege = CraftingStyle.Text("", 14, UiTheme.Text);
+        _siege.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _siege.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _siege.VerticalAlignment = VerticalAlignment.Center;
+        warRow.AddChild(_siege);
+        _war = CraftingStyle.SmallButton(ConquestRules.TextWarButton, 140, 30, 14);
+        _war.Name = "DeclareWar";
+        _war.Pressed += DeclareWar;
+        warRow.AddChild(_war);
         col.AddChild(CraftingStyle.Text("Angebote – bezahlt wird aus dem Dorflager", 16, UiTheme.Text, bold: true));
         _rows = CraftingStyle.Quiet(UiTheme.VBox(6));
         col.AddChild(_rows);
@@ -166,6 +183,14 @@ public partial class FactionHud : Control
     {
         if (_open < 0) return;
         _session?.Actions?.Send(new FactionCommand(_open, FactionAction.Trade, offer));
+        CommandsSent++;
+    }
+
+    /// <summary>0.34: "Krieg erklären" (tests press it through here).</summary>
+    public void DeclareWar()
+    {
+        if (_open < 0) return;
+        _session?.Actions?.Send(new FactionCommand(_open, FactionAction.War));
         CommandsSent++;
     }
 
@@ -236,13 +261,24 @@ public partial class FactionHud : Control
         var a = FactionDatabase.Archetype(site.Archetype);
         int team = VillageRules.LocalTeam; // 0.19: relation of the local player faction
         double rel = FactionRules.Relation(s, team);
-        var stance = FactionRules.StanceOf(rel);
+        var stance = FactionRules.Stance(s, team); // 0.34: "unterworfen" too
         _title.Text = site.Name;
         _subtitle.Text = $"{a?.Name} · {FactionRules.LevelName(s.Level)} · bisher {s.Trades} Tauschgeschäft{(s.Trades == 1 ? "" : "e")}";
         _desc.Text = a?.Description ?? "";
         _relation.Text = $"Beziehung: {FactionRules.StanceText(stance)} ({rel:0})";
         _relation.AddThemeColorOverride("font_color", FactionView.StanceColor(stance));
         _goal.Text = $"Ziel: {FactionRules.GoalText(s.Goal)} · Stärke {s.Strength:0}" + (s.Raids > 0 ? $" · {s.Raids} Überfäll{(s.Raids == 1 ? "" : "e")}" : "");
+        // 0.34 sieges
+        var (left, max) = ConquestRules.SettlementHealth(site, s);
+        _siege.Text = stance == FactionStance.Subjugated
+            ? $"Euch unterworfen: kein Überfall, Handel wie mit Freunden, Tribut alle {ConquestRules.TributeEveryTicks} Minuten ({ConquestRules.Text(ConquestRules.TickTribute(s) is { } t ? new[] { t } : null)})"
+            : left < max - 0.5f ? $"Widerstand der Siedlung: {left:0} / {max:0}" + (stance == FactionStance.Hostile ? " – eure Rammböcke belagern sie" : "")
+            : stance == FactionStance.Hostile ? "Im Krieg: Rechtsklick mit einem Rammbock auf ein Gebäude belagert die Siedlung" : "";
+        _siege.Visible = _siege.Text.Length > 0;
+        _siege.AddThemeColorOverride("font_color", stance == FactionStance.Subjugated ? FactionView.StanceColor(stance) : UiTheme.TextDim);
+        bool atWar = stance == FactionStance.Hostile;
+        _war.Disabled = atWar || _session.Actions == null;
+        _war.TooltipText = atWar ? ConquestRules.TextAlreadyWar(site.Name) : ConquestRules.TextWarTooltip;
         if (a == null) return;
         for (int i = 0; i < _offerRows.Count && i < a.Offers.Count; i++)
         {

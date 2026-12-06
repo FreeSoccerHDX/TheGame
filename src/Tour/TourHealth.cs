@@ -29,7 +29,16 @@ public partial class Main
     void TourHealthStep(string key)
     {
         if (_tourHealth != null) _tourHealth.Step = key;
+        // 0.34 (agent T): seconds per step for tools/test_parallel.ps1, which balances its tour shards by them.
+        ulong now = Time.GetTicksMsec();
+        if (_tourStepKey != null) _tourStepSeconds[_tourStepKey] = (now - _tourStepStart) / 1000.0;
+        _tourStepKey = key == "end" ? null : key;
+        _tourStepStart = now;
     }
+
+    string _tourStepKey;
+    ulong _tourStepStart;
+    readonly Dictionary<string, double> _tourStepSeconds = new();
 
     /// <summary>Prints "[auto] tour health: …" (one summary line, then one line per step with failures).</summary>
     void PrintTourHealth()
@@ -43,7 +52,9 @@ public partial class Main
                  + $" | per step: {string.Join(" ", rows.Select(r => $"{r.Step}={r.Ok}/{r.Ok + r.Failed}"))}");
         foreach (var r in bad)
             foreach (var line in r.FailedLines)
-                GD.Print($"[auto] tour health: failed in {r.Step}: {(line.Length > 220 ? line[..220] + " …" : line)}");
+                GD.Print($"[auto] tour health: failed in {r.Step}: {line}"); // 0.34: in full (tools/test_parallel.ps1 lists these lines)
+        if (_tourStepSeconds.Count > 0) // 0.34: "[auto] tour time: key=seconds …" (tools/test_parallel.ps1 keeps them in tools/tour_times.json)
+            GD.Print("[auto] tour time: " + string.Join(" ", _tourStepSeconds.Select(kv => Inv($"{kv.Key}={kv.Value:0.0}"))));
     }
 
     /// <summary>

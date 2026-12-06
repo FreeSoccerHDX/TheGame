@@ -118,7 +118,7 @@ public static class UpgradeTests
         for (int to = 2; to <= UpgradeRules.MaxLevel; to++)
         {
             var cost = UpgradeRules.Cost(mill, to);
-            Assert.True(cost.All(c => c.Item == Wood || c.Item == Stone || c.Item == Planks) && cost.Sum(c => c.Amount) > 0, $"level {to}: stockpile materials only");
+            Assert.True(cost.All(c => c.Item == Wood || c.Item == Stone || c.Item == Planks || c.Item == IronRules.Bar) && cost.Sum(c => c.Amount) > 0, $"level {to}: stockpile materials only"); // 0.34: iron bars at level 3
             Assert.True(UpgradeRules.Seconds(mill, to) > 0, "work time");
         }
         Assert.True(UpgradeRules.Cost(mill, 3).Sum(c => c.Amount) > UpgradeRules.Cost(mill, 2).Sum(c => c.Amount), "level 3 costs more");
@@ -158,6 +158,7 @@ public static class UpgradeTests
         Assert.Equal(stack * (def.StorageSlots + UpgradeRules.SlotsPerLevel), put, "all slots hold items");
         // Debug command (tests) and the last level.
         w.A.AllowDebugCommands = true;
+        w.A.Village.Add(Team, IronRules.Bar, UpgradeRules.IronBars(def, 3)); // 0.34: level 3 takes iron bars
         Assert.True(w.A.StartUpgrade(NetConst.HostNetId, mill.Id), "upgrade to level 3");
         w.A.Handle(NetConst.HostNetId, new DebugUpgradeCommand(mill.Id, 999));
         Assert.Equal(3, UpgradeRules.Level(mill), "level 3");

@@ -253,10 +253,10 @@ public static class DefenseTests
     {
         var w = Setup(px: -150, pz: 0);
         var tower = Add(w, DefenseRules.Watchtower, 6, 6); // centre (7, 7)
-        long worker = w.A.SpawnWorker(Team, 3, 6);
-        w.A.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = 0, ["stone"] = 0, ["food"] = 0, ["build"] = 3, ["transport"] = 0 });
+        long worker = w.A.SpawnSoldier(Team, MilitaryRules.Archer, 3, 6).Id; // 0.34: only Bogenschützen garrison towers
+        w.A.CommandTroops(Me, new TroopCommand(new List<long> { worker }, "garrison", Target: tower.Id));
         Run(w, 30, () => w.A.GarrisonOf(tower.Id) == 1);
-        Assert.Equal(1, w.A.GarrisonOf(tower.Id), "the job board mans the tower");
+        Assert.Equal(1, w.A.GarrisonOf(tower.Id), "an archer mans the tower");
         Assert.Equal(UnitActivity.Inside, w.A.Units.Get(worker).Activity, "the archer is inside");
         Run(w, 0.5);
         Assert.Equal(1, w.A.Buildings.Get(tower.Id).Garrison, "garrison synced on the building");
@@ -280,8 +280,8 @@ public static class DefenseTests
         // Far from every player: no arrow events, the damage still comes.
         var w2 = Setup(px: -900, pz: 0);
         var t2 = Add(w2, DefenseRules.Watchtower, 6, 6);
-        w2.A.SpawnWorker(Team, 3, 6);
-        w2.A.SetJobPriorities(Team, new Dictionary<string, int> { ["build"] = 3 });
+        long a2 = w2.A.SpawnSoldier(Team, MilitaryRules.Archer, 3, 6).Id; // 0.34
+        w2.A.CommandTroops(Me, new TroopCommand(new List<long> { a2 }, "garrison", Target: t2.Id));
         Run(w2, 30, () => w2.A.GarrisonOf(t2.Id) == 1);
         long id2 = w2.A.SpawnEnemy(CombatRules.Wolf, 20, 7, 20, 7);
         Run(w2, 4);
@@ -302,12 +302,13 @@ public static class DefenseTests
         var w = Setup(px: -150, pz: 0);
         var tower = Add(w, DefenseRules.Watchtower, 6, 6);
         var ids = Enumerable.Range(0, 3).Select(i => w.A.SpawnWorker(Team, 10 + i, -5)).ToList();
+        var archers = Enumerable.Range(0, 2).Select(i => w.A.SpawnSoldier(Team, MilitaryRules.Archer, 12 + i, 0).Id).ToList(); // 0.34: only Bogenschützen garrison towers
         Run(w, 1);
         Assert.Equal(0, w.A.GarrisonOf(tower.Id), "jobs off: nobody in the tower");
         w.A.Handle(Me, new AlarmCommand(true));
-        var guards = ids.Where(i => w.A.Units.Get(i).Order == UnitOrder.Work && w.A.Units.Get(i).Target == tower.Id).ToList();
-        Assert.Equal(1, guards.Count, "one worker to the tower (one slot)");
-        Assert.Equal(2, ids.Count(i => w.A.Units.Get(i).Order == UnitOrder.Flee), "the others shelter");
+        var guards = archers.Where(i => w.A.Units.Get(i).Order == UnitOrder.Work && w.A.Units.Get(i).Target == tower.Id).ToList();
+        Assert.Equal(1, guards.Count, "one archer to the tower (one slot)");
+        Assert.Equal(3, ids.Count(i => w.A.Units.Get(i).Order == UnitOrder.Flee), "the workers shelter (0.34: none climbs a tower)");
         Run(w, 30, () => w.A.GarrisonOf(tower.Id) == 1);
         Assert.Equal(1, w.A.GarrisonOf(tower.Id), "the guard climbed in");
         w.A.Handle(Me, new AlarmCommand(false));

@@ -103,6 +103,8 @@ public sealed partial class GameAuthority
                 return InterestScope.Everybody;
             case UnitUpsertEvent { Unit: not null } uu: // spawns (state changes go through the unit watchers)
                 return InterestScope.At(NetInterest.RegionOf(uu.Unit.X, uu.Unit.Z));
+            case SiegeHitEvent sh: // 0.34: blows on camps and settlement buildings (GameAuthority.Conquest.cs)
+                return InterestScope.At(NetInterest.RegionOf(sh.X, sh.Z));
             default:
                 return InterestScope.Everybody;
         }
@@ -162,6 +164,7 @@ public sealed partial class GameAuthority
         SeedUnitWatcher(netId, units);
         InterestEventsSent++;
         Sink?.Send(netId, new InterestEvent(enter.ToList(), leave.ToList(), nodes, piles, buildings, units));
+        SendConquestArea(netId, enter); // 0.34: camps and besieged settlements of the regions fresh (GameAuthority.Conquest.cs)
     }
 
     /// <summary>Stored node states of the whole world (<paramref name="area"/> null) or of the area's regions (snapshot part).</summary>

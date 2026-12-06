@@ -286,7 +286,7 @@ public partial class NetClient : Node, IPlayerDirectory
     void OnConnected()
     {
         State = Phase.Handshake;
-        _peer.GetPeer(NetConst.HostNetId)?.SetTimeout(32, 5000, 12000);
+        _peer.GetPeer(NetConst.HostNetId)?.SetTimeout(NetTimeouts.Limit, NetTimeouts.MinMs, NetTimeouts.MaxMs);
         SendReliable(new HelloMsg(NetConst.ProtocolVersion, SaveSystem.GameVersion(), _playerId, _name, _password));
         GD.Print($"[net] connected to {Address}, hello sent");
     }
@@ -409,6 +409,7 @@ public partial class NetClient : Node, IPlayerDirectory
         var piles = new PileStore();
         var inventory = new Inventory(balancing.InventorySlots);
         if (w.Player.Inventory != null) inventory.LoadData(w.Player.Inventory);
+        inventory.LoadGear(w.Player.Gear); // 0.34
         var vitals = w.Player.Vitals?.Clone() ?? new PlayerVitals();
         var crafting = new CraftQueue();
         var buildings = new BuildingStore();
@@ -439,6 +440,7 @@ public partial class NetClient : Node, IPlayerDirectory
         var start = PlayerState.At(w.Player.X, w.Player.Z);
         start.Facing = w.Player.Facing;
         start.Inventory = w.Player.Inventory;
+        start.Gear = w.Player.Gear;
         start.Vitals = vitals.Clone();
 
         _players = w.Players?.ToList() ?? new List<PlayerInfo>();

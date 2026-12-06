@@ -104,6 +104,16 @@ public partial class ItemTooltip : PanelContainer
             _tool.Text = EquipmentRules.TooltipText(stack.Item);
             _eatHint.Text = "Rechtsklick: anlegen (Held: Taste K, Ausrüstung)";
         }
+        if (GearRules.SlotFor(stack.Item) is var gear and >= 0) // 0.34: weapon and tool slots
+        {
+            _eatHint.Visible = true;
+            _eatHint.Text = $"Rechtsklick: in den Platz „{GearRules.SlotName(gear)}“ legen (braucht dort keinen Inventarplatz)";
+        }
+        if (stack.Item == GearRules.Arrows)
+        {
+            _eatHint.Visible = true;
+            _eatHint.Text = "Munition für den Bogen im Waffenplatz – jeder Schuss braucht einen Pfeil";
+        }
         ResetSize();
     }
 }

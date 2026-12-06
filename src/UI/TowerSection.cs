@@ -20,7 +20,7 @@ public partial class TowerSection : PanelContainer
     readonly Label _stats, _crewLine, _health, _repair;
     readonly VBoxContainer _archers;
     readonly Label _crewValue;
-    readonly Button _less, _more, _repairButton;
+    readonly Button _less, _more, _repairButton, _call;
     readonly ProgressBar _healthBar;
     readonly List<(Label Text, Button Kick, long Id)> _rows = new();
     WorldSession _session;
@@ -51,6 +51,11 @@ public partial class TowerSection : PanelContainer
         _archers = CraftingStyle.Quiet(UiTheme.VBox(4));
         _archers.Name = "Archers";
         col.AddChild(_archers);
+        _call = CraftingStyle.SmallButton("Bogenschützen holen", 0, 28, 13); // 0.34: only archers garrison towers
+        _call.Name = "CallArchers";
+        _call.TooltipText = "Freie Bogenschützen in der Nähe (bis 80 m) steigen auf die freien Plätze.\nArbeiter haben keinen Bogen und besetzen keinen Turm.\nDu kannst auch Bogenschützen auswählen und mit Rechtsklick auf den Turm schicken.";
+        _call.Pressed += () => Send(new TroopCommand(null, "garrison", Target: _buildingId));
+        col.AddChild(_call);
         var crewRow = CraftingStyle.Quiet(UiTheme.HBox(6));
         col.AddChild(crewRow);
         var crewLabel = CraftingStyle.Text("Erlaubte Besatzung", 14, UiTheme.TextDim);
@@ -59,7 +64,7 @@ public partial class TowerSection : PanelContainer
         crewRow.AddChild(crewLabel);
         _less = CraftingStyle.SmallButton("−", 32, 28, 16);
         _less.Name = "CrewLess";
-        _less.TooltipText = "Ein Platz weniger – ein Schütze steigt herab\nund sucht sich andere Arbeit.";
+        _less.TooltipText = "Ein Platz weniger – ein Bogenschütze steigt herab\nund bewacht den Platz neben dem Turm.";
         _less.Pressed += () => ChangeCrew(-1);
         crewRow.AddChild(_less);
         _crewValue = CraftingStyle.Text("", 15, UiTheme.Text, bold: true);
@@ -69,7 +74,7 @@ public partial class TowerSection : PanelContainer
         crewRow.AddChild(_crewValue);
         _more = CraftingStyle.SmallButton("+", 32, 28, 16);
         _more.Name = "CrewMore";
-        _more.TooltipText = "Ein Platz mehr – ein freier Arbeiter\nkommt als Schütze.";
+        _more.TooltipText = "Ein Platz mehr – ein freier Bogenschütze\nin der Nähe steigt auf.";
         _more.Pressed += () => ChangeCrew(+1);
         crewRow.AddChild(_more);
 
@@ -133,7 +138,7 @@ public partial class TowerSection : PanelContainer
         var d = def.Defense;
         int slots = UpgradeRules.WorkerSlots(b, def), crew = TowerRules.CrewSlots(b, def);
         _stats.Text = $"Stufe {UpgradeRules.Level(b)}: Reichweite {TowerRules.Range(b, d):0} m · {TowerRules.Damage(b, d):0.#} Schaden je Pfeil · ein Pfeil je {d.Seconds:0.#} s und Schütze";
-        _stats.TooltipText = "Forschung (Kaserne) und Nebel ändern Reichweite und Schaden noch.\nBei Alarm steigen sofort Arbeiter auf alle Plätze.";
+        _stats.TooltipText = "Forschung (Kaserne) und Nebel ändern Reichweite und Schaden noch.\nBei Alarm steigen freie Bogenschützen in der Nähe auf alle Plätze.\nNur Bogenschützen besetzen Türme – Arbeiter haben keinen Bogen.";
 
         // Archers employed here (up or on the way).
         var archers = new List<Unit>();
@@ -151,7 +156,7 @@ public partial class TowerSection : PanelContainer
             if (i >= archers.Count) continue;
             var u = archers[i];
             _rows[i] = (row.Text, row.Kick, u.Id);
-            row.Text.Text = $"Arbeiter #{u.Id} · {(u.Activity == UnitActivity.Inside ? "oben, schießt" : "auf dem Weg")}";
+            row.Text.Text = $"{MilitaryRules.Get(u.Kind)?.Name ?? "Arbeiter"} #{u.Id} · {(u.Activity == UnitActivity.Inside ? "oben, schießt" : "auf dem Weg")}";
         }
         if (archers.Count == 0)
         {
@@ -159,13 +164,14 @@ public partial class TowerSection : PanelContainer
             var line = (Control)_rows[0].Text.GetParent();
             line.Visible = true;
             _rows[0] = (_rows[0].Text, _rows[0].Kick, 0);
-            _rows[0].Text.Text = crew > 0 ? "Noch kein Schütze – ein freier Arbeiter kommt („Bauen“)." : "Keine Besatzung erlaubt.";
+            _rows[0].Text.Text = crew > 0 ? "Noch kein Schütze – nur Bogenschützen besetzen den Turm.\nWähle welche aus und klicke mit Rechts auf den Turm\noder drücke „Bogenschützen holen“." : "Keine Besatzung erlaubt.";
             _rows[0].Kick.Visible = false;
         }
         else foreach (var r in _rows) r.Kick.Visible = r.Id != 0;
         _crewValue.Text = $"{crew} / {slots}";
         _less.Disabled = crew <= 0;
         _more.Disabled = crew >= slots;
+        _call.Disabled = archers.Count >= crew; // 0.34
 
         float hp = DefenseRules.Health(b), max = DefenseRules.MaxHealth(b);
         _health.Text = $"Zustand: {hp:0} / {max:0} Lebenspunkte";
@@ -194,7 +200,7 @@ public partial class TowerSection : PanelContainer
         text.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         line.AddChild(text);
         var kick = CraftingStyle.SmallButton("Hinauswerfen", 0, 28, 13);
-        kick.TooltipText = "Tauscht den Schützen aus: Er steigt herab und sucht sich andere Arbeit,\nein freier Arbeiter übernimmt seinen Platz.\nEr selbst darf erst nach einer Minute wieder auf diesen Turm.\nDie erlaubte Besatzung bleibt gleich (dafür − / +).";
+        kick.TooltipText = "Tauscht den Schützen aus: Er steigt herab und bewacht den Platz neben dem Turm,\nein freier Bogenschütze in der Nähe übernimmt seinen Platz.\nEr selbst darf erst nach einer Minute wieder auf diesen Turm.\nDie erlaubte Besatzung bleibt gleich (dafür − / +).";
         int index = _rows.Count;
         kick.Pressed += () => Kick(_rows[index].Id);
         line.AddChild(kick);

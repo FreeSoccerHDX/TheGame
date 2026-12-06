@@ -1,0 +1,21 @@
+using System;
+
+namespace ModularSandbox.Net;
+
+/// <summary>
+/// ENet peer timeouts of client and server. Normally a vanished peer is noticed after 5–12 s. 0.34 (agent T): test runs
+/// with many games at once (tools/test_parallel.ps1 → mp_test.ps1 -NetTimeoutMs) set the environment variable
+/// MS_NET_TIMEOUT_MS, so a client whose main thread stalls while it loads the world under heavy load is not dropped.
+/// </summary>
+public static class NetTimeouts
+{
+    public const int Limit = 32;
+    public static readonly int MaxMs = Read();
+    public static int MinMs => Math.Max(5000, MaxMs * 5 / 12);
+
+    static int Read()
+    {
+        string text = Environment.GetEnvironmentVariable("MS_NET_TIMEOUT_MS");
+        return int.TryParse(text, out int ms) ? Math.Clamp(ms, 12000, 300000) : 12000;
+    }
+}

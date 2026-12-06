@@ -19,7 +19,7 @@ public partial class Main
     IGameActions _caveActions;
     CaveFirstPerson _caveFirstPerson;
 
-    /// <summary>0.31: the hero (or the camera) is in a cave: no map, no compass.</summary>
+    /// <summary>0.31: the hero (or the camera) is in a cave: no map, no waypoint target (0.34: the compass stays; the cave minimap replaces the minimap).</summary>
     bool HeroUnderground => _caveView != null && IsInstanceValid(_caveView) && _caveView.HeroCave >= 0;
 
     /// <summary>0.31: a window, menu or the chat needs the mouse (first person frees it).</summary>
@@ -80,7 +80,12 @@ public partial class Main
         _caveFirstPerson = CaveFirstPerson.For(_world, _caveView); // 0.31: caves in first person
         _caveFirstPerson.UiBlocking = CaveUiBlocking;
         _caveFirstPerson.Notice = (text, warn) => _hud.Feed.Message(text, warn);
+        _caveFirstPerson.Scripted = _args.Has("shots") || _args.Has("mp-test"); // 0.34: scripts aim themselves, no mouse capture
         _world.AddChild(_caveFirstPerson);
+        var caveMap = CaveMinimap.Ensure(_hud, _world, _caveView); // 0.34: the cave minimap (explored cells, exit)
+        caveMap.Playing = () => _state == State.Playing && _session != null && !_overlay.IsOpen;
+        if (_hud.CompassView != null && caveMap.GetIndex() > _hud.CompassView.GetIndex() + 2)
+            _hud.MoveChild(caveMap, _hud.CompassView.GetIndex() + 1); // below every window in the draw order (like the minimap)
         CaveHud.Ensure(_hud).Bind(_world, _session, _caveView);
         _caveActions = _session.Actions;
         if (_caveActions != null) _caveActions.EventReceived += OnCaveEvent;

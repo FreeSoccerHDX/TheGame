@@ -305,8 +305,9 @@ public partial class CameraRig : Node3D
         }
         else if (e is InputEventMouseMotion mm && (mm.ButtonMask & MouseButtonMask.Middle) != 0)
         {
-            _targetYaw -= mm.Relative.X * 0.006f;
-            _targetPitch = Mathf.Clamp(_targetPitch + mm.Relative.Y * 0.25f, MinPitch, MaxPitch);
+            float k = Core.GameSettings.MouseLookFactor; // 0.34: "Mausempfindlichkeit" (1.0 = 80 % of the old speed)
+            _targetYaw -= mm.Relative.X * 0.006f * k;
+            _targetPitch = Mathf.Clamp(_targetPitch + mm.Relative.Y * 0.25f * k, MinPitch, MaxPitch);
         }
     }
 }

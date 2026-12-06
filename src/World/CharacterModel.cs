@@ -303,6 +303,8 @@ public partial class CharacterModel : Node3D
                 "hammer" => BuildHammer(), // 0.13: construction (PlayerBuilding.cs)
                 "club" => BuildClub(), // 0.14 combat (CharacterModelWeapons.cs)
                 "spear" => BuildSpear(),
+                "sword" => BuildSword(), // 0.34 weapons (CharacterModelWeapons.cs)
+                "bow" => BuildBow(),
                 _ => null,
             };
             if (next != null)
@@ -400,7 +402,7 @@ public partial class CharacterModel : Node3D
         float stroke = 0.5f + 0.5f * s; // 0..1 over a swim stroke
 
         Span<float> pose = stackalloc float[Channels];
-        if (_work > 0f) SamplePose(_toolClass == "pickaxe" ? PickaxeKeys : _toolClass == "hammer" ? HammerKeys : AxeKeys, _workPhase, pose);
+        if (_work > 0f) SamplePose(_toolClass == "pickaxe" ? PickaxeKeys : _toolClass == "hammer" ? HammerKeys : _toolClass == "pull" ? PullKeys : _toolClass == DrinkTool ? DrinkKeys : AxeKeys, _workPhase, pose); // 0.34: pulling saplings, drinking
         float w = _work;
         float bend = pose[Bend];
 
@@ -512,6 +514,21 @@ public partial class CharacterModel : Node3D
     static readonly float[] HammerHit = { -0.42f, 0.12f, 0.05f, 0.70f, 0.05f, 0.35f, 1.05f, 0.50f, -0.20f, 0.60f, 0.6f };
     static readonly float[] HammerFollow = { -0.44f, 0.12f, 0.06f, 0.62f, 0.04f, 0.40f, 0.95f, 0.50f, -0.20f, 0.60f, 0.6f };
     static readonly float[][] HammerKeys = { HammerReady, HammerReady, HammerWind, HammerHit, HammerFollow, HammerReady };
+
+    // 0.34 pulling a sapling (PlayerSaplingPull.cs): bend down, grip low with both hands, pull up and back, stand.
+    static readonly float[] PullReady = { -0.10f, 0.00f, -0.20f, 0.35f, 0.10f, 0.45f, 0.50f, 0.35f, -0.10f, 0.45f, 0.3f };
+    static readonly float[] PullDown = { -0.85f, 0.05f, 0.25f, 0.95f, 0.08f, 0.15f, 0.30f, 0.95f, -0.08f, 0.15f, 1f };
+    static readonly float[] PullGrip = { -0.95f, 0.00f, 0.30f, 0.80f, 0.05f, 0.30f, 0.20f, 0.80f, -0.05f, 0.30f, 1f };
+    static readonly float[] PullUp = { 0.12f, -0.05f, -0.15f, 0.55f, 0.12f, 1.55f, 0.60f, 0.55f, -0.12f, 1.55f, 0.35f };
+    static readonly float[][] PullKeys = { PullReady, PullReady, PullDown, PullGrip, PullUp, PullReady };
+    // 0.34 drinking at a well (PlayerWellDrink.cs): bent over the bucket, both hands scoop, come up to the mouth
+    // with the head tipped back for a sip, then down again – no swing, no hit.
+    /// <summary>Tool class of the drinking gesture (empty hands, DrinkKeys).</summary>
+    public const string DrinkTool = "drink";
+    static readonly float[] DrinkScoop = { -0.38f, 0.00f, -0.32f, 0.78f, -0.12f, 0.30f, 0.30f, 0.78f, 0.12f, 0.30f, 0.55f };
+    static readonly float[] DrinkLift = { -0.05f, 0.00f, 0.00f, 0.80f, -0.30f, 1.85f, 0.60f, 0.80f, 0.30f, 1.85f, 0.25f };
+    static readonly float[] DrinkSip = { 0.06f, 0.00f, 0.38f, 0.95f, -0.32f, 2.10f, 0.70f, 0.95f, 0.32f, 2.10f, 0.15f };
+    static readonly float[][] DrinkKeys = { DrinkScoop, DrinkScoop, DrinkLift, DrinkSip, DrinkSip, DrinkScoop };
 
     static void SamplePose(float[][] keys, float phase, Span<float> pose)
     {

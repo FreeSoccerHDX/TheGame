@@ -364,14 +364,25 @@ public partial class Main
             menu.Select(fieldDef.Id);
             await Frames(2);
             (int X, int Z)? fs = null;
-            foreach (var (dx, dz) in new[] { (-7, 2), (3, 4), (2, -8), (-7, -7) })
+            string fieldProblem = "no free cell";
+            notices.Clear();
+            // The server may refuse a cell the client saw free ("Hier ist kein Platz": the walking player stands there
+            // by now): try the next one.
+            foreach (var (dx, dz) in new[] { (-7, 2), (3, 4), (2, -8), (-7, -7), (6, -3) })
             {
-                fs = FreeCell(fieldDef, (int)Math.Floor(p.WorldX) + dx, (int)Math.Floor(p.WorldZ) + dz);
-                if (fs != null) break;
+                var cell = FreeCell(fieldDef, (int)Math.Floor(p.WorldX) + dx, (int)Math.Floor(p.WorldZ) + dz);
+                if (cell is not { } c0) continue;
+                int n0 = notices.Count;
+                fieldProblem = menu.PlaceAt(c0.X, c0.Z) ?? "sent";
+                if (fieldProblem != "sent") continue;
+                fs = cell;
+                await WaitFor(() => !InGame || Found(fieldDef, cell) != null || notices.Count > n0, 5);
+                if (Found(fieldDef, cell) != null) break;
+                menu.Select(fieldDef.Id);
+                await Frames(2);
             }
-            if (fs is { } f0) menu.PlaceAt(f0.X, f0.Z);
-            await WaitFor(() => !InGame || Found(fieldDef, fs) != null, 5);
             menu.Close();
+            string fieldNotices = string.Join(" / ", notices);
             var field = Found(fieldDef, fs);
             var slot = _session.Inventory.ToData().FirstOrDefault(s => s != null && s.Count > 0);
             if (field != null && slot != null)
@@ -388,7 +399,7 @@ public partial class Main
                 okRefuse = said && empty;
                 refuse = $"field #{field.Id} refused {slot.Item} notice {said} storage empty {empty}";
             }
-            else refuse = $"no field ({fs}) or empty inventory";
+            else refuse = $"no field ({fs}: {fieldProblem}, notices '{fieldNotices}') or empty inventory";
 
             // 3) Nearby idle workers start on a new site at once.
             int units0 = _session.Units.All.Count();

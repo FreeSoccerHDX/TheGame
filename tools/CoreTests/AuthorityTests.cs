@@ -87,6 +87,8 @@ public static class AuthorityTests
         var inv = new Inventory(24);
         inv.Add(Axe, 1);
         inv.Add(Pickaxe, 1);
+        inv.SetGear(GearRules.Axe, new ItemStack(Axe, 1)); // 0.34: the hero works with his gear slots; the bag tools are spares
+        inv.SetGear(GearRules.Pickaxe, new ItemStack(Pickaxe, 1));
         return inv;
     }
 
@@ -195,6 +197,8 @@ public static class AuthorityTests
         Assert.Equal("Benötigt eine Axt", w.Sink.Of<WorkStoppedEvent>(Other).Single().Reason, "a pickaxe is no axe");
         w.Authority.UpdatePosition(Other, 39, 20, false);
         w.Authority.InventoryOf(Other).Remove(Pickaxe, 1);
+        Assert.Equal(Pickaxe, w.Authority.InventoryOf(Other).Gear(GearRules.Pickaxe).Item, "0.34: the pickaxe went into its gear slot");
+        w.Authority.InventoryOf(Other).SetGear(GearRules.Pickaxe, ItemStack.Empty);
         w.Sink.Clear();
         Strike(w, Other, Rock);
         Assert.Equal("Benötigt eine Spitzhacke", w.Sink.Of<WorkStoppedEvent>(Other).Single().Reason, "no pickaxe");

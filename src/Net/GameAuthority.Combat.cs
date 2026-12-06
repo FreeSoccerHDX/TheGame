@@ -156,7 +156,8 @@ public sealed partial class GameAuthority
         double now = Changes.Now;
         if (_lastHit.TryGetValue(netId, out double last) && now >= last && now - last < CombatRules.MinHitInterval * w.Seconds / HeroFactor(netId, HeroStats.AttackSpeed)) return; // 0.16: "Angriffstempo"
         _lastHit[netId] = now;
-        if (w.Slot >= 0 && WearHeroTool(netId, p, w.Slot)) SyncInventory(netId, p);
+        if (!UseArrow(netId, p, w, u.X, u.Z, u.Id)) return; // 0.34: a bow shot uses an arrow (GameAuthority.Gear.cs)
+        if (w.Slot >= 0 && WearHeroGear(netId, p, w.Slot)) SyncInventory(netId, p);
         Provoke(u, 0, netId, p.X, p.Z);
         HurtUnit(u, HeroDamage(netId, w.Damage), 0, netId); // 0.15: "hero.damage"
     }
@@ -983,6 +984,8 @@ public sealed partial class GameAuthority
             }
             else if (u.Kind == CombatRules.Bandit && !camps.Any(cp => Dist(cp.X, cp.Z, u.AnchorX, u.AnchorZ) < 5)) camps.Add((u.AnchorX, u.AnchorZ));
         }
+        foreach (var lc in LivingCamps()) // 0.34: a camp whose bandits are gone still stands (GameAuthority.Conquest.cs)
+            if (!camps.Any(cp => Dist(cp.X, cp.Z, lc.X, lc.Z) < 5)) camps.Add((lc.X, lc.Z));
         foreach (long id in gone)
         {
             _combat.Remove(id);
@@ -1019,6 +1022,7 @@ public sealed partial class GameAuthority
                 break;
             }
         }
+        total += RefillCamps(rng, rules, total, mode.MaxEnemies); // 0.34: empty camps fill up again until destroyed
         // Bandit camps far from the villages.
         if (camps.Count < CombatRules.CampCap(EnemyMode) && total < mode.MaxEnemies && rng.NextDouble() < rules.CampChance)
         {
@@ -1033,12 +1037,14 @@ public sealed partial class GameAuthority
                     if (!CombatRules.SpawnAllowed(x, z, Changes.Now, buildings, Ground(x, z), WaterLevel, rules)) continue;
                     if (buildings.Any(bl => bl.Item3 && Dist(bl.Item1, bl.Item2, x, z) < rules.CampDistanceMin)) continue;
                     if (camps.Any(cp => Dist(cp.X, cp.Z, x, z) < 250) || _players.Values.Any(o => Dist(o.X, o.Z, x, z) < rules.MinDistance)) continue;
+                    if (!ConquestRules.CampAllowed(CampList, x, z, Changes.Now)) break; // 0.34: not at a ruin, none for a while after a destruction
                     int n = rules.CampMin + rng.Next(Math.Max(1, rules.CampMax - rules.CampMin + 1));
                     for (int i = 0; i < n; i++)
                     {
                         var (ox, oz) = UnitRules.FormationOffset(i, n);
                         SpawnEnemy(CombatRules.Bandit, x + ox * 2, z + oz * 2, x, z);
                     }
+                    RegisterCamp(x, z); // 0.34: the camp itself (tents, palisade; GameAuthority.Conquest.cs)
                     break;
                 }
             }

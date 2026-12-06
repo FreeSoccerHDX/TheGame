@@ -63,15 +63,28 @@ public sealed class TroopDef
     public bool Ranged => Range > 0f;
 }
 
-/// <summary>Stance of a soldier (Unit.Stance).</summary>
+/// <summary>
+/// Stance of a soldier (Unit.Stance). 0.34: four stances (V cycles Angreifen → Verteidigen → Fliehen → Standhaft);
+/// "Stellung halten" (G) is no stance any more but a separate flag (Unit.Holding). The value 2 is the stance
+/// "Stellung halten" of saves from 0.30–0.33: it reads as Angreifen + Stellung halten (MilitaryRules.Normalize).
+/// </summary>
 public enum TroopStance : byte
 {
-    /// <summary>Angriffslustig: attacks enemies within its aggro radius and chases them a while.</summary>
-    Aggressive = 0,
-    /// <summary>Defensiv: only fights enemies close to its post and goes back to it.</summary>
-    Defensive = 1,
-    /// <summary>Stellung halten: never leaves its spot; fights only what it can reach from there.</summary>
+    /// <summary>Angreifen (default): attacks enemies within its aggro radius and chases them a while.</summary>
+    Attack = 0,
+    /// <summary>Verteidigen: fights only who attacks it (and goes back to its post).</summary>
+    Defend = 1,
+    /// <summary>Saves 0.30–0.33 only: the old stance "Stellung halten" (= Angreifen + Unit.Holding). Never set any more.</summary>
     Hold = 2,
+    /// <summary>Fliehen: runs away from whoever attacks it, never fights on its own.</summary>
+    Flee = 3,
+    /// <summary>Standhaft: does nothing and stays – no fighting, no running away.</summary>
+    StandFast = 4,
+
+    /// <summary>0.30–0.33 name of <see cref="Attack"/>.</summary>
+    Aggressive = Attack,
+    /// <summary>0.30–0.33 name of <see cref="Defend"/>.</summary>
+    Defensive = Defend,
 }
 
 /// <summary>Training queue of a Kaserne or Schießstand (Building.Troops; saved, sent with the building).</summary>
@@ -151,21 +164,21 @@ public static class MilitaryRules
         {
             Id = Warrior, Name = "Krieger", Plural = "Krieger", Building = Barracks, Health = 80, Damage = 8, AttackSeconds = 1.2f, Reach = 0.7f,
             Armour = 2, Speed = 1.0f, Aggro = 12, TrainSeconds = 20, Upkeep = 1, Tool = "sword",
-            Cost = new List<BuildCost> { new() { Item = VillageRules.Food, Amount = 40 }, new() { Item = "item.wood", Amount = 15 }, new() { Item = "item.stone", Amount = 10 } },
+            Cost = new List<BuildCost> { new() { Item = VillageRules.Food, Amount = 40 }, new() { Item = "item.wood", Amount = 15 }, new() { Item = "item.stone", Amount = 10 }, new() { Item = GearRules.Sword, Amount = 1 } }, // 0.34: a sword from the Waffenschmiede
             Description = "Kämpft mit Schwert und Schild Mann gegen Mann, hält viel aus.",
         },
         new()
         {
             Id = Spearman, Name = "Speerträger", Plural = "Speerträger", Building = Barracks, Health = 70, Damage = 7, AttackSeconds = 1.3f, Reach = 1.5f,
             Armour = 1, Speed = 1.0f, Aggro = 12, BeastBonus = 1.6f, MountedBonus = 2f, TrainSeconds = 22, Upkeep = 1, Tool = "spear", Tech = TechSpearman,
-            Cost = new List<BuildCost> { new() { Item = VillageRules.Food, Amount = 35 }, new() { Item = "item.wood", Amount = 25 }, new() { Item = "item.stone", Amount = 5 } },
+            Cost = new List<BuildCost> { new() { Item = VillageRules.Food, Amount = 35 }, new() { Item = "item.wood", Amount = 25 }, new() { Item = "item.stone", Amount = 5 }, new() { Item = GearRules.Spear, Amount = 1 } },
             Description = "Hält Gegner mit dem langen Speer auf Abstand, stark gegen Wölfe und Reiter.",
         },
         new()
         {
             Id = Archer, Name = "Bogenschütze", Plural = "Bogenschützen", Building = ArcheryRange, Health = 45, Damage = 6, AttackSeconds = 1.8f, Reach = 0.6f,
             Range = 16, Armour = 0, Speed = 1.05f, Aggro = 18, TrainSeconds = 20, Upkeep = 1, Tool = "bow", Tech = TechArcher,
-            Cost = new List<BuildCost> { new() { Item = VillageRules.Food, Amount = 30 }, new() { Item = "item.wood", Amount = 30 } },
+            Cost = new List<BuildCost> { new() { Item = VillageRules.Food, Amount = 30 }, new() { Item = "item.wood", Amount = 30 }, new() { Item = GearRules.Bow, Amount = 1 } },
             Description = "Schießt Pfeile aus der Ferne wie ein Wachturm, verträgt aber wenig.",
         },
         // 0.33 (stage 54): the Reiter of the Stall and the Rammbock of the Kaserne.
@@ -173,7 +186,7 @@ public static class MilitaryRules
         {
             Id = Cavalry, Name = "Reiter", Plural = "Reiter", Building = Stable, Health = 110, Damage = 9, AttackSeconds = 1.4f, Reach = 0.9f,
             Armour = 1, Speed = 1.75f, Aggro = 16, ChargeBonus = 2f, Mounted = true, TrainSeconds = 30, Upkeep = 2, Tool = "sword", Tech = TechCavalry,
-            Cost = new List<BuildCost> { new() { Item = VillageRules.Food, Amount = 80 }, new() { Item = "item.wood", Amount = 40 }, new() { Item = "item.stone", Amount = 20 } },
+            Cost = new List<BuildCost> { new() { Item = VillageRules.Food, Amount = 80 }, new() { Item = "item.wood", Amount = 40 }, new() { Item = "item.stone", Amount = 20 }, new() { Item = GearRules.Sword, Amount = 1 } },
             Description = "Schnell zu Pferd, der erste Hieb nach einem Anritt trifft doppelt. Schwach gegen Speerträger, frisst mehr.",
         },
         new()
@@ -305,26 +318,148 @@ public static class MilitaryRules
         return def.Ranged ? def.Range * Math.Max(0.1, rangeFactor) : def.Reach + UnitRules.Radius + targetRadius;
     }
 
-    /// <summary>Radius in which a soldier notices enemies (by stance; Hold: only what it can reach).</summary>
-    public static double NoticeRadius(TroopDef def, TroopStance stance, double rangeFactor = 1)
+    /// <summary>
+    /// Radius in which a soldier notices enemies on its own (by stance; holding: only what it can reach). 0.34: Verteidigen,
+    /// Fliehen and Standhaft notice nobody on their own (0) – Verteidigen only turns on its attacker.
+    /// </summary>
+    public static double NoticeRadius(TroopDef def, TroopStance stance, double rangeFactor = 1, bool holding = false)
     {
         if (def == null) return 0;
         double reach = def.Ranged ? def.Range * rangeFactor : def.Reach + 1.0;
-        return stance switch
-        {
-            TroopStance.Hold => reach,
-            TroopStance.Defensive => Math.Max(reach, DefensiveRadius),
-            _ => Math.Max(reach, def.Aggro),
-        };
+        if (stance == TroopStance.Hold) (stance, holding) = (TroopStance.Attack, true); // a save from 0.30–0.33
+        if (stance != TroopStance.Attack) return 0;
+        return holding ? reach : Math.Max(reach, def.Aggro);
     }
 
-    /// <summary>How far from its post a soldier may chase (by stance).</summary>
-    public static double Leash(TroopStance stance) => stance switch
+    /// <summary>How far an attacker may be from the post before a Verteidigen soldier lets it go (holding: what it reaches).</summary>
+    public static double DefendRadius(TroopDef def, double rangeFactor = 1, bool holding = false)
     {
-        TroopStance.Hold => 0.5,
-        TroopStance.Defensive => DefensiveRadius + 2,
-        _ => AggressiveLeash,
+        if (def == null) return 0;
+        double reach = def.Ranged ? def.Range * rangeFactor : def.Reach + 1.0;
+        return holding ? reach : Math.Max(reach, DefensiveRadius);
+    }
+
+    /// <summary>How far from its post a soldier may chase (by stance; holding: not at all).</summary>
+    public static double Leash(TroopStance stance, bool holding = false) =>
+        holding || stance == TroopStance.Hold ? 0.5 : stance == TroopStance.Defend ? DefensiveRadius + 2 : AggressiveLeash;
+
+    // ---------------------------------------------------------------- 0.34 stances, hold, patrol, towers
+
+    /// <summary>0.34: the order V cycles through and the stance buttons of the unit panel show.</summary>
+    public static readonly TroopStance[] Stances = { TroopStance.Attack, TroopStance.Defend, TroopStance.Flee, TroopStance.StandFast };
+
+    /// <summary>0.34: how far a fleeing soldier runs from its attacker (m).</summary>
+    public const double FleeDistance = 14;
+    /// <summary>0.34: seconds a fleeing soldier runs at most before it stops (and looks again).</summary>
+    public const double FleeSeconds = 6;
+    /// <summary>0.34: most points of one patrol route.</summary>
+    public const int MaxPatrolPoints = 12;
+    /// <summary>0.34: patrol points closer than this to the previous one are dropped (m).</summary>
+    public const double MinPatrolSpacing = 1.5;
+    /// <summary>0.34: a patrol point may be at most this far from the soldier (m).</summary>
+    public const double MaxPatrolReach = 400;
+    /// <summary>0.34: idle archers this close (m) come when a tower calls for its crew.</summary>
+    public const double GarrisonCallRange = 80;
+
+    public const string TextArchersOnly = "Nur Bogenschützen können einen Turm besetzen";
+    public const string TextTowerFull = "Der Turm ist schon voll besetzt";
+    public const string TextNoArcherNear = "Kein freier Bogenschütze in der Nähe – bilde welche am Schießstand aus";
+
+    /// <summary>0.34: the stance of a soldier (the old stance 2 "Stellung halten" of a save reads as Angreifen; unknown values too).</summary>
+    public static TroopStance StanceOf(Unit u) => StanceOf(u?.Stance ?? 0);
+
+    public static TroopStance StanceOf(byte value) => value switch
+    {
+        (byte)TroopStance.Defend => TroopStance.Defend,
+        (byte)TroopStance.Flee => TroopStance.Flee,
+        (byte)TroopStance.StandFast => TroopStance.StandFast,
+        _ => TroopStance.Attack,
     };
+
+    /// <summary>0.34: true while the soldier holds its position ("Stellung halten", G; also the old stance 2 of a save).</summary>
+    public static bool Holds(Unit u) => u != null && (u.Holding || u.Stance == (byte)TroopStance.Hold);
+
+    /// <summary>0.34: turns the old stance 2 of a 0.30–0.33 save into Angreifen + Stellung halten; true = changed.</summary>
+    public static bool Normalize(Unit u)
+    {
+        if (u == null || u.Stance == 0) return false;
+        var s = StanceOf(u.Stance);
+        if (u.Stance == (byte)s) return false;
+        if (u.Stance == (byte)TroopStance.Hold) u.Holding = true;
+        u.Stance = (byte)s;
+        return true;
+    }
+
+    /// <summary>0.34: the stance after <paramref name="s"/> (V).</summary>
+    public static TroopStance NextStance(TroopStance s)
+    {
+        int i = Array.IndexOf(Stances, StanceOf((byte)s));
+        return Stances[(Math.Max(0, i) + 1) % Stances.Length];
+    }
+
+    /// <summary>0.34: true for a stance value a command may set (0, 1, 3, 4; the old 2 is mapped by the authority).</summary>
+    public static bool IsStanceValue(int value) => value is 0 or 1 or 3 or 4;
+
+    /// <summary>0.34: the stance name of the buttons ("Angreifen").</summary>
+    public static string StanceName(TroopStance s) => StanceOf((byte)s) switch
+    {
+        TroopStance.Defend => "Verteidigen",
+        TroopStance.Flee => "Fliehen",
+        TroopStance.StandFast => "Standhaft",
+        _ => "Angreifen",
+    };
+
+    /// <summary>0.34: the tooltip of a stance button (several lines).</summary>
+    public static string StanceTip(TroopStance s) => StanceOf((byte)s) switch
+    {
+        TroopStance.Defend => "Verteidigen\nGreift nur an, wer ihn selbst angreift,\nund kehrt danach auf seinen Posten zurück.\nTaste V wechselt die Haltung.",
+        TroopStance.Flee => "Fliehen\nKämpft nie: Wird er angegriffen, läuft er ein Stück weg\nund bleibt dort stehen (auf Patrouille läuft er danach weiter).\nGut für Späher und verletzte Truppen.\nTaste V wechselt die Haltung.",
+        TroopStance.StandFast => "Standhaft\nTut nichts und bleibt, wo er ist –\nkein Angriff, kein Weglaufen, auch nicht unter Beschuss.\nTaste V wechselt die Haltung.",
+        _ => "Angreifen (Standard)\nGreift Gegner in seiner Nähe von selbst an\nund verfolgt sie ein Stück.\nTaste V wechselt die Haltung.",
+    };
+
+    public const string HoldTip = "Stellung halten (Taste G)\nDer Soldat verlässt seinen Platz nicht mehr:\nEr kämpft nur mit dem, was er von dort erreicht\n(Bogenschützen schießen so weit wie immer).\nNochmal G oder ein Klick hebt es auf.";
+    /// <summary>0.34: "2 Bogenschützen oben" above a garrisoned tower (null for none).</summary>
+    public static string TowerInsideText(int n) => n <= 0 ? null : n == 1 ? "1 Bogenschütze oben" : $"{n} Bogenschützen oben";
+    public const string PatrolTip ="Patrouille (Taste T)\nDanach mit Linksklick die Wegpunkte setzen,\nRechtsklick oder Enter beendet die Eingabe.\nDie Soldaten laufen die Punkte im Kreis ab\nund kämpfen nach ihrer Haltung. Esc bricht ab.";
+
+    /// <summary>0.34: may this unit garrison a tower (only Bogenschützen – workers have no bow)?</summary>
+    public static bool CanGarrison(Unit u) => u != null && Get(u.Kind) is { Ranged: true, Siege: false, Mounted: false };
+
+    /// <summary>0.34: the patrol route of a soldier as points (null = none; a route of a 0.30–0.33 save: start and goal).</summary>
+    public static List<(double X, double Z)> PatrolRoute(Unit u)
+    {
+        if (u == null || u.Order != UnitOrder.Patrol) return null;
+        var list = new List<(double, double)>();
+        if (u.Patrol is { Length: >= 2 } p)
+        {
+            for (int i = 0; i + 1 < p.Length; i += 2) list.Add((p[i], p[i + 1]));
+            return list;
+        }
+        list.Add((u.AnchorX, u.AnchorZ));
+        list.Add((u.GoalX, u.GoalZ));
+        return list;
+    }
+
+    /// <summary>
+    /// 0.34: cleans the points of a patrol command (finite, at most <see cref="MaxPatrolPoints"/>, none closer than
+    /// <see cref="MinPatrolSpacing"/> to the one before) as a flat x,z array; null when fewer than one point is left.
+    /// </summary>
+    public static double[] CleanPatrol(IReadOnlyList<double> flat)
+    {
+        if (flat == null || flat.Count < 2) return null;
+        var outList = new List<double>();
+        for (int i = 0; i + 1 < flat.Count && outList.Count < MaxPatrolPoints * 2; i += 2)
+        {
+            double x = flat[i], z = flat[i + 1];
+            if (!double.IsFinite(x) || !double.IsFinite(z)) continue;
+            int n = outList.Count;
+            if (n >= 2 && Math.Abs(outList[n - 2] - x) < MinPatrolSpacing && Math.Abs(outList[n - 1] - z) < MinPatrolSpacing) continue;
+            outList.Add(x);
+            outList.Add(z);
+        }
+        return outList.Count >= 2 ? outList.ToArray() : null;
+    }
 
     /// <summary>Upkeep of soldiers per payment (Nahrung).</summary>
     public static int Upkeep(IEnumerable<Unit> soldiers) => (soldiers ?? Enumerable.Empty<Unit>()).Sum(u => Get(u.Kind)?.Upkeep ?? 0);
@@ -352,12 +487,11 @@ public static class MilitaryRules
 
     // ---------------------------------------------------------------- texts
 
-    public static string StanceText(TroopStance s) => s switch
-    {
-        TroopStance.Defensive => "defensiv",
-        TroopStance.Hold => "Stellung halten",
-        _ => "angriffslustig",
-    };
+    /// <summary>0.34: the stance name ("Angreifen"); the old stance 2 of a save reads "Angreifen" (it holds, see <see cref="Holds"/>).</summary>
+    public static string StanceText(TroopStance s) => StanceName(s);
+
+    /// <summary>0.34: "Angreifen" or "Angreifen, hält Stellung" for a soldier.</summary>
+    public static string StanceText(Unit u) => StanceName(StanceOf(u)) + (Holds(u) ? ", hält Stellung" : "");
 
     /// <summary>Status of a soldier for the unit panel ("Krieger (Veteran) – greift an").</summary>
     public static string StatusText(Unit u)
@@ -368,9 +502,12 @@ public static class MilitaryRules
         {
             UnitOrder.Build => "greift ein Gebäude an", // 0.33: the Rammbock
             UnitOrder.Attack => "greift an",
+            UnitOrder.Work => u.Activity == UnitActivity.Inside ? "besetzt einen Turm" : "geht in einen Turm", // 0.34
             UnitOrder.Patrol => u.Activity == UnitActivity.Work ? "kämpft auf Patrouille" : "patrouilliert",
+            UnitOrder.Flee => "flieht", // 0.34
             _ when u.Activity == UnitActivity.Work => "kämpft",
-            _ when (TroopStance)u.Stance == TroopStance.Hold => "hält Stellung",
+            _ when Holds(u) => "hält Stellung",
+            _ when StanceOf(u) == TroopStance.StandFast => "steht standhaft",
             _ => "bewacht",
         };
         return $"{def.Name} – {what}";

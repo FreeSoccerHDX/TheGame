@@ -42,12 +42,12 @@ public static class ControlRules
     /// <summary>
     /// Right click on the world: with selected workers it orders them (unless <paramref name="heroOverride"/>,
     /// Alt held, lets the hero walk anyway); without a selection the hero walks, except in the free camera
-    /// where the hero stands still.
+    /// where the hero stands still – 0.34: unless he was selected there (<paramref name="heroSelected"/>, a click on him).
     /// </summary>
-    public static RightClickRoute RouteRightClick(int selected, bool freeCamera, bool heroOverride)
+    public static RightClickRoute RouteRightClick(int selected, bool freeCamera, bool heroOverride, bool heroSelected = false)
     {
         if (selected > 0 && !heroOverride) return RightClickRoute.OrderWorkers;
-        return freeCamera ? RightClickRoute.None : RightClickRoute.HeroWalk;
+        return freeCamera && !heroSelected ? RightClickRoute.None : RightClickRoute.HeroWalk;
     }
 
     // ---------------------------------------------------------------- compass

@@ -165,19 +165,16 @@ public partial class Main
             p.AimOverride = CellScreen(def, mine.X, mine.Z, mine.Rotation, 1.0f);
             await Wait(0.35);
             string hover = $"{p.HoverTitle} | {p.HoverDetail}";
-            bool hoverOk = p.HoverBuilding?.Id == mine.Id && p.HoverDetail.Contains("mitarbeiten");
+            bool hoverOk = p.HoverBuilding?.Id == mine.Id && p.HoverDetail.Contains("Fenster öffnen") && !p.HoverDetail.Contains("mitarbeiten");
             p.AimOverride = null;
-            StartUsingToWork(mine); // 0.15: the window opens, "Mitarbeiten" there
-            bool works = await WaitFor(() => p.IsHeroWorking && p.HeroWorkId == mine.Id, 12);
-            double atPortal = Dist(p.WorldX, p.WorldZ, px, pz);
-            bool busy = await WaitFor(() => p.HeroWorkBusy && p.HeroWorkSwings > 0, 5);
-            await Wait(1.0);
+            StartUsingToWork(mine); // 0.34: the window opens without "Mitarbeiten" (the hero works only on the field)
+            await WaitFor(() => _hud.Storage.IsOpen && _hud.Storage.BuildingId == mine.Id, 10);
+            await Wait(0.8);
+            bool refused = !p.IsHeroWorking && _authority.HeroWorkOf(NetConst.HostNetId) == 0 && _authority.HeroMined == heroMined0;
+            bool noButton = _hud.Storage.IsOpen && !_hud.Storage.Workplace.WorkButtonShown;
             await Shot(dir, "mine_hero");
-            bool mined = await WaitFor(() => _authority.HeroMined > heroMined0, HeroWorkRules.MineItemSeconds(def) + 6);
-            GD.Print(Inv($"[auto] mine: hero hover '{hover}', works {works} at {atPortal:0.0} m from the portal, busy {busy}, swings {p.HeroWorkSwings}, activity '{p.WorkLabel}', hewed {_authority.HeroMined - heroMined0} stone into the stockpile ok={hoverOk && works && atPortal < 1.2 && busy && mined}"));
-            p.WalkTo(p.WorldX + 5, p.WorldZ - 5);
-            bool stopped = await WaitFor(() => !p.IsHeroWorking && _authority.HeroWorkOf(NetConst.HostNetId) == 0, 5);
-            GD.Print($"[auto] mine: walking away ends the hero's work {stopped} ok={stopped}");
+            if (_hud.Storage.IsOpen) _hud.Storage.Close();
+            GD.Print($"[auto] mine: hero hover '{hover}', hero work refused {refused}, window without Mitarbeiten {noButton} ok={hoverOk && refused && noButton}");
         }
         finally
         {

@@ -8,8 +8,8 @@ using ModularSandbox.Net;
 namespace ModularSandbox.UI;
 
 // 0.16 hero progression in the character window (roadmap stages 38-39): the level with the experience in the header
-// and three tabs: "Werte und Runen" (stages 35-36), "Ausrüstung" (worn items: Kopf, Körper, Amulett; the weapon is
-// the best one in the inventory) and "Skillbäume" (Kämpfer, Baumeister, Sammler: learn a node by click, reset for
+// and three tabs: "Werte und Runen" (stages 35-36), "Ausrüstung" (0.34: weapon and tool slots; worn items: Kopf, Körper,
+// Amulett) and "Skillbäume" (Kämpfer, Baumeister, Sammler: learn a node by click, reset for
 // a cost from the stockpile, the unlocked abilities). Every change is a command the server checks.
 public partial class CharacterWindow
 {
@@ -78,7 +78,7 @@ public partial class CharacterWindow
         _equipPanel.AddChild(right);
         right.AddChild(CraftingStyle.Text("Ausrüstung im Inventar", 17, UiTheme.Text, bold: true));
         var hint = CraftingStyle.Text("Anlegen hier oder per Rechtsklick im Inventar. Fellkappe, Fellwams und Glücksbringer entstehen an der Werkbank; " +
-                                      "das Wolfszahn-Amulett findest du selten bei Wölfen und Banditen.", 13, UiTheme.TextDim);
+                                      "das Wolfszahn-Amulett findest du selten bei Wölfen und Banditen. Schwert, Speer, Bogen und Pfeile macht die Waffenwerkbank.", 13, UiTheme.TextDim);
         hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         hint.CustomMinimumSize = new Vector2(440, 0);
         right.AddChild(hint);
@@ -215,29 +215,111 @@ public partial class CharacterWindow
 
     void FillEquipment(HeroProgress g)
     {
-        var weapon = CombatRules.HeroWeapon(_session?.Inventory);
-        _equipSlots.AddChild(EquipRow(EquipmentRules.TextWeapon, weapon.Item,
-            weapon.Item == null ? $"Fäuste · Schaden {AttributeFormat.Number(weapon.Damage, 1)}" : $"Schaden {AttributeFormat.Number(weapon.Damage, 1)} · {EquipmentRules.TextWeaponHint}",
-            null, -1));
+        // 0.34: weapon and tool slots first (they take no room in the inventory), then the worn equipment.
+        var inv = _session?.Inventory;
+        _equipSlots.AddChild(CraftingStyle.Text("Waffe und Werkzeuge", 15, UiTheme.Warning, bold: true));
+        for (int i = 0; i < GearRules.SlotCount; i++) _equipSlots.AddChild(GearRow(i, inv?.Gear(i) ?? ItemStack.Empty));
+        var weapon = CombatRules.HeroWeapon(inv);
+        string fight = weapon.Item == null ? $"Kampf: mit den Fäusten · Schaden {AttributeFormat.Number(weapon.Damage, 1)}"
+            : weapon.Slot == GearRules.Weapon ? $"Kampf: {ItemDatabase.NameOf(weapon.Item)} · Schaden {AttributeFormat.Number(weapon.Damage, 1)}"
+              + (GearRules.IsRanged(ItemDatabase.Get(weapon.Item)) ? $" · Reichweite {weapon.Reach:0} m · {inv?.Count(GearRules.Arrows) ?? 0} Pfeile" : "")
+            : $"Kampf ohne Waffe: {ItemDatabase.NameOf(weapon.Item)} (schwächer) · Schaden {AttributeFormat.Number(weapon.Damage, 1)}";
+        var fightLabel = CraftingStyle.Text(fight, 13, UiTheme.TextDim);
+        fightLabel.Name = "FightText";
+        fightLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        fightLabel.CustomMinimumSize = new Vector2(400, 0);
+        _equipSlots.AddChild(fightLabel);
+        _rowTexts["fight"] = fight;
+        _equipSlots.AddChild(UiTheme.Spacer(4));
+        _equipSlots.AddChild(CraftingStyle.Text("Kleidung und Schmuck", 15, UiTheme.Warning, bold: true));
         for (int i = 0; i < EquipmentRules.SlotCount; i++)
         {
             string item = g.EquippedIn(i);
             _equipSlots.AddChild(EquipRow(EquipmentRules.SlotName(i), item, item == null ? "leer" : string.Join(", ", EquipmentRules.EffectLines(item)),
                 item == null ? null : "Ablegen", i));
         }
-        var inv = _session?.Inventory;
         bool any = false;
         if (inv != null)
             for (int i = 0; i < inv.SlotCount; i++)
             {
                 var s = inv[i];
-                if (s.IsEmpty || !EquipmentRules.IsEquipment(s.Item)) continue;
+                if (s.IsEmpty) continue;
+                if (EquipmentRules.IsEquipment(s.Item)) _equipBag.AddChild(EquipBagRow(i, s.Item));
+                else if (GearRules.SlotFor(s.Item) >= 0) _equipBag.AddChild(GearBagRow(i, s, inv));
+                else continue;
                 any = true;
-                _equipBag.AddChild(EquipBagRow(i, s.Item));
             }
-        if (!any) _equipBag.AddChild(CraftingStyle.Text("Keine Ausrüstung im Inventar.", 14, UiTheme.TextDim));
+        if (!any) _equipBag.AddChild(CraftingStyle.Text("Keine Ausrüstung, Waffen oder Werkzeuge im Inventar.", 14, UiTheme.TextDim));
         foreach (var id in new[] { HeroStats.Health, HeroStats.Armor, HeroStats.Damage, HeroStats.WorkSpeed, HeroStats.GatherSpeed })
             if (AttributeDatabase.Get(id) is { } def) _equipStats.AddChild(StatRow(def, Value(id), selectable: false));
+    }
+
+    /// <summary>0.34: one gear slot (Waffe, Axt, Spitzhacke, Werkzeug) with its item, wear and "Ablegen".</summary>
+    Control GearRow(int slot, ItemStack s)
+    {
+        var row = new PanelContainer { Name = $"Gear{slot}", MouseFilter = MouseFilterEnum.Pass };
+        row.AddThemeStyleboxOverride("panel", CraftingStyle.Row);
+        var h = CraftingStyle.Quiet(UiTheme.HBox(8));
+        row.AddChild(h);
+        var slotLabel = CraftingStyle.Text(GearRules.SlotName(slot), 13, UiTheme.TextDim);
+        slotLabel.CustomMinimumSize = new Vector2(84, 0);
+        h.AddChild(slotLabel);
+        if (!s.IsEmpty) h.AddChild(CraftingStyle.Icon(s.Item, 38));
+        else h.AddChild(new Control { CustomMinimumSize = new Vector2(38, 38), MouseFilter = MouseFilterEnum.Ignore });
+        var v = CraftingStyle.Quiet(UiTheme.VBox(1));
+        v.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        h.AddChild(v);
+        v.AddChild(CraftingStyle.Text(s.IsEmpty ? "–" : ItemDatabase.NameOf(s.Item), 14, s.IsEmpty ? UiTheme.TextDim : UiTheme.Text, bold: !s.IsEmpty));
+        var def = ItemDatabase.Get(s.Item);
+        string detail = s.IsEmpty ? GearRules.SlotHint(slot)
+            : slot == GearRules.Weapon ? $"Schaden {AttributeFormat.Number(def?.Damage ?? 0, 1)}" + (GearRules.IsRanged(def) ? $" · {def?.Reach:0} m · braucht Pfeile" : "")
+            : $"Arbeitstempo ×{AttributeFormat.Number(def?.ToolPower ?? 1, 2)}";
+        string wear = s.IsEmpty ? "" : ToolWear.Text(s.Item, s.Wear);
+        if (wear.Length > 0) detail += " · " + wear;
+        var t = CraftingStyle.Text(detail, 12, s.IsEmpty ? UiTheme.TextDim : UiTheme.Positive);
+        t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        t.CustomMinimumSize = new Vector2(200, 0);
+        v.AddChild(t);
+        if (!s.IsEmpty)
+        {
+            var b = CraftingStyle.SmallButton("Ablegen", 92, 30, 14);
+            b.Name = $"UnequipGear{slot}";
+            b.TooltipText = "Zurück ins Inventar. Der Platz bleibt leer, bis du wieder etwas anlegst.";
+            _buttons[b.Name] = b;
+            int i = slot;
+            b.Pressed += () => _session?.Actions?.Send(new UnequipGearCommand(i));
+            h.AddChild(b);
+        }
+        row.TooltipText = $"{GearRules.SlotName(slot)}\n{GearRules.SlotHint(slot)}\n{GearRules.TextHint}";
+        _rowTexts[$"gear{slot}"] = s.IsEmpty ? "" : s.Item;
+        if (slot == GearRules.Weapon) _rowTexts["weapon"] = s.IsEmpty ? "" : s.Item;
+        return row;
+    }
+
+    /// <summary>0.34: a weapon or tool in the bag with "Anlegen" / "Tauschen".</summary>
+    Control GearBagRow(int invSlot, ItemStack s, Inventory inv)
+    {
+        var row = new PanelContainer { MouseFilter = MouseFilterEnum.Pass };
+        row.AddThemeStyleboxOverride("panel", CraftingStyle.Row);
+        var h = CraftingStyle.Quiet(UiTheme.HBox(8));
+        row.AddChild(h);
+        h.AddChild(CraftingStyle.Icon(s.Item, 38));
+        var v = CraftingStyle.Quiet(UiTheme.VBox(1));
+        v.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        h.AddChild(v);
+        int slot = GearRules.SlotFor(s.Item);
+        v.AddChild(CraftingStyle.Text($"{ItemDatabase.NameOf(s.Item)} · {GearRules.SlotName(slot)}", 14, UiTheme.Text, bold: true));
+        string wear = ToolWear.Text(s.Item, s.Wear);
+        v.AddChild(CraftingStyle.Text(wear.Length > 0 ? wear : GearRules.SlotHint(slot), 12, UiTheme.TextDim));
+        var worn = inv.Gear(slot);
+        var b = CraftingStyle.SmallButton(worn.IsEmpty ? "Anlegen" : "Tauschen", 92, 30, 14);
+        b.Name = "EquipGear";
+        _buttons.TryAdd("EquipGear_" + s.Item, b);
+        b.TooltipText = worn.IsEmpty ? $"In den Platz {GearRules.SlotName(slot)} legen" : $"Statt {ItemDatabase.NameOf(worn.Item)} nehmen";
+        int i = invSlot;
+        b.Pressed += () => _session?.Actions?.Send(new EquipCommand(i));
+        h.AddChild(b);
+        return row;
     }
 
     Control EquipRow(string slotName, string item, string text, string button, int slot)

@@ -57,6 +57,7 @@ public partial class UnitView
         _panel.IdleClicked += SelectNextIdle;
         _panel.Food.Requested += (id, dir) => SendWorkerFood(id, dir); // 0.15 (UnitFoodGroup)
         _panel.Mind.Requested += cap => SendWorkerMind(cap); // 0.30 (UnitMindGroup)
+        ReadyTroopControl(); // 0.34: stance row, patrol and rally markers, cursor hint (UnitControlTroops.cs)
         _panel.CanGiveFood = u => WorkerFoodRules.FoodToGive(_view.Session?.Inventory, u) is { } it && WorkerFoodRules.SlotCapacity(it) > (u.FoodItem == it ? u.FoodCount : 0);
         _layer.AddChild(_panel);
         AddChild(_layer);
@@ -74,6 +75,7 @@ public partial class UnitView
     {
         var player = _view.Player;
         if (player != null && player.UnitInput == null) player.UnitInput = HandleInput;
+        if (player != null && player.FreeCamSelected && _view.Rig?.FreeMode != true) player.FreeCamSelected = false; // 0.34
         _selected.RemoveWhere(id => _store.Get(id) == null);
         bool active = player != null && player.InputEnabled;
         if (_layer != null) _layer.Visible = active;
@@ -92,6 +94,7 @@ public partial class UnitView
             if (_orderMarkerTime <= 0) _orderMarker.Visible = false;
         }
         ProcessTargets(delta); // 0.13: target lines and activity labels of the selection (UnitTargets.cs)
+        ProcessTroopControl(delta); // 0.34: patrol and rally markers, the flag in the hero's hand, cursor hint (UnitControlTroops.cs)
     }
 
     // ---------------------------------------------------------------- input
@@ -109,15 +112,23 @@ public partial class UnitView
         }
         if (e.IsActionPressed("attack_nearest")) // 0.14: the hero attacks the nearest enemy (UnitViewCombat)
             return AttackNearest(p);
-        if (e.IsActionPressed("ui_cancel") && _selected.Count > 0)
+        if (e.IsActionPressed("ui_cancel") && (_selected.Count > 0 || p.FreeCamSelected))
         {
             _selected.Clear();
+            p.FreeCamSelected = false; // 0.34
             RefreshPanel();
             return true;
         }
         if (e is not InputEventMouseButton mb) return false;
         if (e.IsActionPressed("interact"))
         {
+            if (_view.Rig?.FreeMode == true && PicksHero(p, mb.Position)) // 0.34: select the hero in the free camera
+            {
+                _selected.Clear();
+                p.FreeCamSelected = true;
+                RefreshPanel();
+                return true;
+            }
             var unit = PickUnit(mb.Position);
             if (unit != null && CombatRules.IsHostile(unit)) // 0.14: the hero attacks the enemy
             {
@@ -127,6 +138,7 @@ public partial class UnitView
             if (unit != null)
             {
                 if (unit.Team != LocalTeam) return false;
+                p.FreeCamSelected = false; // 0.34
                 if (!mb.ShiftPressed) _selected.Clear();
                 if (mb.ShiftPressed && _selected.Contains(unit.Id)) _selected.Remove(unit.Id);
                 else _selected.Add(unit.Id);
@@ -144,7 +156,7 @@ public partial class UnitView
         {
             // 0.15: with a selection the workers get the order, also in the hero mode; Alt+right click lets the hero
             // walk anyway; without a selection the hero walks (ControlRules.RouteRightClick).
-            var route = ControlRules.RouteRightClick(_selected.Count, _view.Rig?.FreeMode == true, mb.AltPressed);
+            var route = ControlRules.RouteRightClick(_selected.Count, _view.Rig?.FreeMode == true, mb.AltPressed, p.FreeCamSelected); // 0.34
             LastRoute = route;
             if (route != RightClickRoute.OrderWorkers) return false;
             Order(mb.Position);
@@ -156,6 +168,7 @@ public partial class UnitView
     public override void _Input(InputEvent e)
     {
         if (HandleGroupKeys(e)) return; // 0.30 military: Ctrl+1–9 stores a group, 1–9 selects it (UnitControlTroops.cs)
+        if (HandlePatrolEnter(e)) return; // 0.34: Enter finishes the patrol points (before the chat opens)
         if (!_pressed) return;
         if (e is InputEventMouseMotion mm)
         {
@@ -178,14 +191,33 @@ public partial class UnitView
         _dragging = false;
         _panel?.ShowRect(null);
         if (!apply) return;
+        if (_view.Player is { } hero && (dragging || !_dragShift)) hero.FreeCamSelected = false; // 0.34: a box or a click into the open
         if (dragging) BoxSelect(new Rect2(_dragStart, _dragEnd - _dragStart).Abs(), _dragShift);
         else if (!_dragShift) _selected.Clear(); // a click on empty ground deselects
         RefreshPanel();
     }
 
+    /// <summary>Pixels around the hero's figure (feet to head on screen) a click selects him (0.34, free camera).</summary>
+    public const float HeroPickRadius = 26f;
+
+    /// <summary>0.34: the screen point lies on the local hero's figure (the line from his feet to his head, ± <see cref="HeroPickRadius"/>).</summary>
+    public bool PicksHero(PlayerCharacter p, Vector2 screen)
+    {
+        var cam = _view.Rig?.Camera;
+        if (cam == null || p == null || !p.IsInsideTree()) return false;
+        var feet = p.GlobalPosition;
+        var head = feet + new Vector3(0f, 1.8f, 0f);
+        if (cam.IsPositionBehind(feet) || cam.IsPositionBehind(head)) return false;
+        Vector2 a = cam.UnprojectPosition(feet), b = cam.UnprojectPosition(head);
+        var ab = b - a;
+        float t = ab.LengthSquared() < 1e-6f ? 0f : Mathf.Clamp((screen - a).Dot(ab) / ab.LengthSquared(), 0f, 1f);
+        return screen.DistanceTo(a + ab * t) <= HeroPickRadius;
+    }
+
     /// <summary>True if the hero's "interact" has something to do there (pile, building, tree, rock, water).</summary>
     public static bool HeroTarget(PlayerCharacter p, Vector2 screen) =>
-        p.PickPile(screen) != null || p.PickBuilding(screen) != null || p.PickNode(screen) != null || p.PickWater(screen, out _, out _);
+        p.PickPile(screen) != null || p.PickBuilding(screen) != null || p.PickNode(screen) != null || p.PickSapling(screen) != null // 0.34: hold to pull
+        || p.PickWater(screen, out _, out _);
 
     // ---------------------------------------------------------------- selection
 
@@ -289,6 +321,12 @@ public partial class UnitView
             cmd = new UnitOrderCommand(ids, UnitOrder.Build, f.CenterX, f.CenterZ, null, b.Id);
             (mx, mz) = (f.CenterX, f.CenterZ);
         }
+        else if (ConquestView.PickTarget(_view, _view.Session, screen, out double sx, out double sz) is { } siege && _selected.Any(id => _store.Get(id) is { } su && MilitaryRules.IsSoldier(su)))
+        {
+            // 0.34: soldiers besiege a bandit camp or a settlement building (the authority checks war and the ram; GameAuthority.Conquest.cs)
+            cmd = new UnitOrderCommand(ids, UnitOrder.Build, sx, sz, null, siege);
+            (mx, mz) = (sx, sz);
+        }
         else if (p.PickNode(screen) is { } node && !_view.Session.Changes.IsDepleted(node.Id))
         {
             cmd = new UnitOrderCommand(ids, UnitOrder.Gather, node.X, node.Z, node.Id);
@@ -332,7 +370,7 @@ public partial class UnitView
     public WorkerMindCommand SendWorkerMind(int cap)
     {
         var actions = _view.Session?.Actions;
-        var ids = _selected.Where(id => _store.Get(id) is { } u && u.Team == LocalTeam).ToList();
+        var ids = _selected.Where(id => _store.Get(id) is { } u && u.Team == LocalTeam && !MilitaryRules.IsSoldier(u)).ToList(); // 0.34: soldiers have stances instead
         if (actions == null || ids.Count == 0) return null;
         var cmd = new WorkerMindCommand(ids, cap);
         actions.Send(cmd);
@@ -369,11 +407,14 @@ public partial class UnitView
         // 0.30: a held worker shows its own level; a selection says how many are held.
         if (units.Count == 1) intel = IntelligenceRules.UnitText(level, units[0].Mind);
         else if (units.Count(u => u.Mind != IntelligenceRules.MindTeam) is var heldCount and > 0) intel += $" · {heldCount} gehalten";
-        var minds = units.Select(u => u.Mind).Distinct().ToList();
+        var workers = units.Where(u => !MilitaryRules.IsSoldier(u)).ToList(); // 0.34: "Selbstständigkeit" only for workers – soldiers get "Haltung"
+        var minds = workers.Select(u => u.Mind).Distinct().ToList();
+        _panel.Mind.Visible = workers.Count > 0;
         _panel.Mind.Set(minds.Count == 1 ? minds[0] : null, level);
+        RefreshStanceRow(units);
         var squads = units.Select(u => IntelligenceRules.SquadText(rules, u.Squad)).Where(t => t != null).Distinct().ToList();
         if (squads.Count > 0) intel += " · " + string.Join(", ", squads);
-        _panel.SetIntelligence(intel);
+        _panel.SetIntelligence(workers.Count > 0 ? intel : null); // 0.34: the worker intelligence means nothing to soldiers
         _panel.SetHint(TroopHint(units)); // 0.30 military
     }
 }

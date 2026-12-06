@@ -466,6 +466,7 @@ public partial class Main : Node
         if (player?.Inventory != null)
         {
             inventory.LoadData(player.Inventory);
+            inventory.LoadGear(player.Gear); // 0.34: weapon and tool slots (null = old save: AddPlayer moves the tools in)
         }
         else if (player != null)
         {
@@ -508,6 +509,7 @@ public partial class Main : Node
         authority.HostSharesUnits = true; // 0.12: the host's view reads the authority's units directly
         authority.AllowDebugCommands = OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--mp-test") || a.StartsWith("--shots") || a == "--debug-commands");
         authority.WorkerHungerScale = authority.AllowDebugCommands ? 0 : 1; // 0.15: scripted test runs keep the workers fed (steps set hunger by debug command)
+        authority.TimedDemolish = !authority.AllowDebugCommands; // 0.34: tear-down takes time; scripted runs keep the instant cleanups (tests opt in)
         authority.AddPlayer(NetConst.HostNetId, session.Inventory, player.PlayerX ?? player.FocusX, player.PlayerZ ?? player.FocusZ,
             session.Vitals, session.Crafting);
         authority.SetPlayerId(NetConst.HostNetId, GameSettings.Current.PlayerId);
@@ -835,6 +837,7 @@ public partial class Main : Node
                 Units = _session.Units,
                 AllowDebugCommands = _args.Has("debug-commands"),
                 WorkerHungerScale = _args.Has("debug-commands") ? 0 : 1, // 0.15: scripted test servers keep the workers fed
+                TimedDemolish = !_args.Has("debug-commands"), // 0.34: tear-down takes time; scripted test servers keep the instant cleanups
             };
             InitClock(_authority, _session, save);
             InitVillage(_authority, _session, save, gen); // 0.11 (MainVillage.cs)
@@ -1326,6 +1329,13 @@ public partial class Main : Node
             {
                 bool other = await WaitFor(() => dir.Players.Count >= 2 || !InGame, Math.Max(1, Left() - 5));
                 GD.Print($"[mp] players ({(other ? "ok" : "alone")}): {string.Join(", ", dir.Players.Select(pl => $"{pl.Name}#{pl.NetId}/c{pl.ColorIndex}"))}");
+                // 0.34: a player is listed (and even sends its position) while it still loads its world; under heavy load
+                // (parallel test shards) that takes many seconds and it would miss the walk below. The first player ("a",
+                // "host") waits until the newcomer walks (it does so once it is in game and logging); the newcomer only
+                // waits for the first player's position.
+                if (other)
+                    await WaitFor(() => !InGame || SeenRemotes(dir).Any(r => role is "a" or "host" ? r.Moved > 1.0 : r.State.Seq > 0 || r.Info.NetId == NetConst.HostNetId),
+                        Math.Min(60, Math.Max(1, Left() - 5)));
                 await Wait(1.5);
                 double sign = role is "b" or "walk" ? -1 : 1;
                 await WalkBy(10 * sign, 4, 7);
@@ -1360,6 +1370,7 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("tools")) await MpTools(); // 0.13 (TourTools.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("toolmaking")) await MpToolmaking(); // 0.15 (TourToolmaking.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("mine")) await MpMine(); // 0.13 (TourMine.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("iron")) await MpIron(); // 0.34 iron veins, upgrade costs, smelting (TourIron.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("towncentre")) await MpTownCentre(); // 0.13 (TourTownCentre.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("fieldcare")) await MpFieldCare(); // 0.13 (TourFieldCare.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("orders")) await MpOrders(); // 0.13 (TourOrders.cs)
@@ -1378,6 +1389,7 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("runes")) await MpRunes(); // 0.16 runes (TourRunes.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("intelligence")) await MpIntelligence(); // 0.17 worker intelligence (TourIntelligence.cs); before heroskills, whose progress must stay for the save check
                 if ((role is "a" or "walk") && InGame && MpRuns("workerlevels")) await MpWorkerLevels(); // 0.30 worker intelligence levels 0-2 (TourWorkerLevels.cs); before heroskills
+                if ((role is "a" or "walk") && InGame && MpRuns("ui34")) await MpUi34(); // 0.34 maximum health from "Leben" (TourUi34.cs); before heroskills, whose progress must stay for the save check
                 if ((role is "a" or "walk") && InGame && MpRuns("heroskills")) await MpHeroSkills(); // 0.16 hero progression (TourHeroSkills.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("joblogic")) await MpJobLogic(); // 0.15 job logic (TourJobLogic.cs); last: fills the wood store
                 if ((role is "a" or "walk") && InGame && MpRuns("events")) await MpWorldEvents(); // 0.17 events and chains (TourWorldEvents.cs)
@@ -1386,7 +1398,10 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("factions")) await MpFactions(); // 0.17 NPC factions: visit and trade (TourFactions.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("scripts")) await MpScripts(); // 0.18 script mods: the server runs them (TourScripts.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("seasons")) await MpSeasons(); // 0.19 seasons, weather, forecast, lightning (TourSeasons.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("weapons")) await MpWeapons(); // 0.34 gear slots, Waffenwerkbank, bow, troops pay weapons (TourWeapons.cs)
                 if (role == "a" && InGame && MpRuns("troopstrike")) await MpTroopStrike(); // 0.33 soldiers' blows land at the swing's hit (TourSoldiers.cs)
+                if (role == "a" && InGame && MpRuns("perks")) await MpResearchPerks(); // 0.34 Wetterkunde, Gedankenlenkung (TourResearchPerks.cs)
+                if (role == "a" && InGame && MpRuns("buildings34")) await MpBuildings34(); // 0.34 timed tear-down by the hero (TourBuildings34.cs)
         if (role == "a" && InGame && MpRuns("interest")) await MpInterest(); // 0.20 interest management (TourInterest.cs); last: the hero jumps far away and back
                 if (role == "a" && InGame && MpRuns("farsim")) await MpFarSim(); // 0.30 stage 28: far machines (TourFarSim.cs); the hero jumps far away and back
             }
@@ -1395,6 +1410,7 @@ public partial class Main : Node
             if (role is "clana" or "clanb" && InGame) await MpClan(role, dir); // 0.30 clans: members control everything (TourClan.cs)
             if (role is "mila" or "milb" && InGame) await MpMilitary(role, dir); // 0.30 military (TourMilitary.cs)
             if (role is "sga" or "sgb" && InGame) await MpSiege(role, dir); // 0.33 Reiter, raids, Rammbock (TourCavalry.cs)
+            if (role is "cqa" or "cqb" && InGame) await MpConquest(role, dir); // 0.34 camp and settlement sieges (TourConquest.cs)
             if (role is "wpa" or "wpb" && InGame) await MpWaypoints(role, dir); // 0.32 map waypoints (TourWaypoints.cs)
             if (role is "eva" or "evb" && InGame) await MpClanEvents(role, dir); // 0.33 world events per clan (TourEvents33.cs)
             if (role is "mma" or "mmb" && InGame) await MpMinimap(role, dir); // 0.33 minimap and waypoint list (TourMinimap.cs)
@@ -1412,6 +1428,7 @@ public partial class Main : Node
                 if (role is "clana" or "clanb" && _clanDone) break; // 0.30
                 if (role is "mila" or "milb" && _milDone) break; // 0.30 military
                 if (role is "sga" or "sgb" && _siegeDone) break; // 0.33 military
+                if (role is "cqa" or "cqb" && _conquestDone) break; // 0.34 conquest
                 if (role is "wpa" or "wpb" && _wpDone) break; // 0.32 waypoints
                 if (role is "eva" or "evb" && _clanEventsDone) break; // 0.33 clan events
                 if (role is "mma" or "mmb" && _mmDone) break; // 0.33 minimap
@@ -1453,6 +1470,7 @@ public partial class Main : Node
             LogSeenLamps(); // stage 24
             LogSeenGenerators(); // 0.32 (TourGenerator.cs)
             LogSeenPylons(); // 0.33 (TourPylon.cs)
+            LogSeenIron(); // 0.34 (TourIron.cs)
             await Wait(0.25);
         }
     }
@@ -1640,6 +1658,7 @@ public partial class Main : Node
         ("controls", TourControls), // 0.15: orders in the hero mode, orange far placement, compass, age banner (TourControls.cs)
         ("upgrades", TourUpgrades), // 0.15 building upgrades, sawmill, entrances, mine and storehouse models (TourUpgrades.cs)
         ("buildingui", TourBuildingUi), // 0.15 building windows, player/village buildings, mill recipe (TourBuildingUi.cs)
+        ("buildings34", TourBuildings34), // 0.34 hero only on the field, inside work, sleeping, timed tear-down, upgrade bar, drinking (TourBuildings34.cs)
         ("profiler", TourProfiler), // 0.15 performance overlays F2+F / F2+T (TourProfiler.cs)
         ("joblogic", TourJobLogic), // 0.15 demand-driven gathering, store-blocked workers, stockpile caps (TourJobLogic.cs)
         ("industry", TourIndustry), // 0.16 power poles with a fixed range, steam engine, powered industry (TourIndustry.cs)
@@ -1665,7 +1684,7 @@ public partial class Main : Node
         ("herowindow", TourHeroWindow), // 0.31 hero window: fixed size, click selects, hover only highlights (TourHeroWindow.cs)
         ("chatcmds", TourChatCommands), // 0.31 chat: completion, /hilfe pages, rich clickable lines (TourChat.cs)
         ("cavemouth", TourCaveMouth), // 0.31 cave mouths in the cliff, path free (TourPlaytest31.cs)
-        ("cavefp", TourCaveFirstPerson), // 0.31 no map underground, first person in caves (TourPlaytest31.cs)
+        ("cavefp", TourCaveFirstPerson), // 0.31/0.34 caves: always first person, no map, compass without target, cave minimap (TourCaves34.cs)
         ("stormramp", TourStormRamp), // 0.31 gradual weather, storms come slowly (TourPlaytest31.cs)
         ("welldrink", TourWellDrink), // 0.31 drinking at the well (TourPlaytest31.cs)
         ("perf", TourPerf), // 0.31 profiler drill-down, hero sub-sections, render statistics at near/mid/far zoom (TourPerf.cs)
@@ -1684,6 +1703,13 @@ public partial class Main : Node
         ("cavalry", TourCavalry), // 0.33 Stall, locked Reiter, research unlock, charge (TourCavalry.cs)
         ("siege", TourSiege), // 0.33 Rammbock against a clan at war, warband ram at the own palisade (TourCavalry.cs)
         ("raids", TourRaids), // 0.33 a bandit camp's raid brings a Kriegstrupp (TourCavalry.cs)
+        ("perks", TourResearchPerks), // 0.34 Wetterkunde (forecast), Gedankenlenkung (no reach limit) (TourResearchPerks.cs)
+        ("conquest", TourConquest), // 0.34 ram and Krieger destroy a bandit camp, a settlement at war surrenders (TourConquest.cs)
+        ("ui34", TourUi34), // 0.34 UI and comfort: hover lines, tab "Spieler", free camera, sprint toggle, mouse sensitivity, Leben max (TourUi34.cs)
+        ("deco", TourDeco), // 0.34 build menu "Deko": ten deco objects, low-poly models (TourDeco.cs)
+        ("iron", TourIron), // 0.34 iron veins at mines, Eisen map layer, smelting iron bars, iron in level-3 upgrades (TourIron.cs)
+        ("weapons", TourWeapons), // 0.34 weapon and tool slots, Waffenwerkbank, bow and arrows, Waffenschmiede, troops pay weapons, cave hotbar (TourWeapons.cs)
+        ("troopcontrol", TourTroopControl), // 0.34 stances, hold, patrol points, rally flag, archers in towers (TourTroopControl.cs)
     };
 
     HashSet<string> _tourOnly;
@@ -1722,7 +1748,9 @@ public partial class Main : Node
             var rig = _world.Rig;
             GD.Print($"[auto] player at ({p.WorldX:0.0}, {p.WorldZ:0.0}), feet {p.Elevation:0.00}, surface {p.GroundAt(p.WorldX, p.WorldZ):0.00}, swimming {p.Swimming}");
             await Shot(dir, "04_spiel");
-            if (TourOnly().Count > 0)
+            // 0.34: the pseudo key "intro" (tools/test_parallel.ps1) runs the walk/gather intro and the save/load end of the full tour
+            // around the listed steps.
+            if (TourOnly().Count > 0 && !TourOnly().Contains("intro"))
             {
                 // Focused run (--tour-only): only the steps a change touched; the full tour runs before a release.
                 foreach (var (key, step) in TourSteps())
@@ -1734,6 +1762,7 @@ public partial class Main : Node
                 return;
             }
 
+            TourHealthStep("intro");
             // Close-up, the figure turned towards the camera (it keeps its facing while idle).
             p.Facing = Mathf.Wrap(rig.Yaw + Mathf.Pi, -Mathf.Pi, Mathf.Pi);
             rig.ZoomTo(8f, 35f);
@@ -1811,8 +1840,9 @@ public partial class Main : Node
             await SwimTest(dir);
             var gathered = await GatherTest(dir);
             await DebugWindowTest(dir);
-            foreach (var (key, step) in TourSteps()) { TourHealthStep(key); await step(dir); } // all feature steps in order (TourSteps)
-            TourHealthStep("end");
+            foreach (var (key, step) in TourSteps()) // all feature steps in order (TourSteps); with "intro" in --tour-only the listed ones
+                if (TourOnly().Count == 0 || TourOnly().Contains(key)) { GD.Print($"[auto] step {key}"); TourHealthStep(key); await step(dir); }
+            TourHealthStep("outro");
 
             Pause();
             await Wait(0.3);
@@ -1868,6 +1898,7 @@ public partial class Main : Node
             foreach (var id in gathered)
                 GD.Print($"[auto] save/load {id}: depleted {_session.Changes.IsDepleted(id)}");
             await Shot(dir, "24_geladen");
+            TourHealthStep("end");
             PrintTourHealth();
             GD.Print("[auto] done");
             GetTree().Quit();

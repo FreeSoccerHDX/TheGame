@@ -297,7 +297,7 @@ public sealed partial class GameAuthority
                 return true;
             case UnitOrder.Idle:
             {
-                if (!_unitCoarseMode && (TroopStance)u.Stance != TroopStance.Hold && PvpEnabled)
+                if (!_unitCoarseMode && !MilitaryRules.Holds(u) && MilitaryRules.StanceOf(u) == TroopStance.Attack && PvpEnabled)
                 {
                     s.Scan -= dt;
                     if (s.Scan <= 0)
@@ -311,7 +311,7 @@ public sealed partial class GameAuthority
                         }
                     }
                 }
-                if ((TroopStance)u.Stance != TroopStance.Hold && Dist(u.X, u.Z, u.AnchorX, u.AnchorZ) > 1.2)
+                if (!MilitaryRules.Holds(u) && Dist(u.X, u.Z, u.AnchorX, u.AnchorZ) > 1.2)
                 {
                     if (Walk(u, b, u.AnchorX, u.AnchorZ, 0.8, dt) == WalkResult.Failed) Mark(u, () => (u.AnchorX, u.AnchorZ) = (u.X, u.Z));
                     return true;

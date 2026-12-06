@@ -142,6 +142,7 @@ public partial class WorldView : Node3D
         if (Session != null)
         {
             state.Inventory = Session.Inventory.ToData();
+            state.Gear = Session.Inventory.GearToData(); // 0.34
             state.Vitals = Session.Vitals?.Clone();
         }
         return state;

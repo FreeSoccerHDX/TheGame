@@ -29,7 +29,7 @@ public sealed partial class GameAuthority
                 PlaceBuilding(netId, p, c);
                 return true;
             case RemoveBuildingCommand c:
-                RemoveBuilding(netId, p, c.Id);
+                RemoveBuilding(netId, p, c.Id, c.Cancel, c.Timed ?? TimedDemolish); // 0.34: timed tear-down (GameAuthority.Demolish.cs)
                 return true;
             default:
                 return false;
@@ -120,12 +120,13 @@ public sealed partial class GameAuthority
             return;
         }
         var f = Footprint.Of(def, c.X, c.Z, c.Rotation);
-        if (p.Swimming)
+        bool remote = NoReachLimit(TeamOf(netId)); // 0.34 "Gedankenlenkung": anywhere, also while swimming (GameAuthority.ResearchPerks.cs)
+        if (p.Swimming && !remote)
         {
             BuildRejected(netId, BuildRules.TextWater);
             return;
         }
-        if (!BuildRules.InReach(f, p.X, p.Z, ReachSlack))
+        if (!remote && !BuildRules.InReach(f, p.X, p.Z, ReachSlack))
         {
             BuildRejected(netId, BuildRules.TextTooFar);
             return;
@@ -176,7 +177,7 @@ public sealed partial class GameAuthority
         if (building.Construction != null) OnSitePlaced(building); // 0.13: nearby idle workers start at once (GameAuthority.Construction.cs)
     }
 
-    void RemoveBuilding(int netId, Player p, long id)
+    void RemoveBuilding(int netId, Player p, long id, bool cancel = false, bool timed = false)
     {
         var building = Buildings.Get(id);
         if (building == null)
@@ -186,11 +187,29 @@ public sealed partial class GameAuthority
         }
         var def = BuildingDatabase.Get(building.Def);
         var f = building.GetFootprint(def);
-        if (!BuildRules.InReach(f, p.X, p.Z, ReachSlack))
+        if (cancel)
+        {
+            CancelDemolish(netId, building); // 0.34 (GameAuthority.Demolish.cs)
+            return;
+        }
+        if (!NoReachLimit(TeamOf(netId)) && !BuildRules.InReach(f, p.X, p.Z, ReachSlack)) // 0.34: "Gedankenlenkung"
         {
             BuildRejected(netId, BuildRules.TextTooFar);
             return;
         }
+        if (timed && building.Construction == null)
+        {
+            StartDemolish(netId, building); // 0.34: a finished building is torn down over time; refund at 100 %
+            return;
+        }
+        FinishRemoval(netId, p, building, def, f);
+    }
+
+    /// <summary>Removes the building and refunds it (0.34: at once for sites, at 100 % of a tear-down); p = who gets the refund (null = a pile).</summary>
+    void FinishRemoval(int netId, Player p, Building building, BuildingDef def, Footprint f)
+    {
+        long id = building.Id;
+        _demolishBy.Remove(id);
         Buildings.Remove(id);
         Sink?.Broadcast(new BuildingRemovedEvent(id, netId));
         Events?.Publish(new BuildingRemoved(netId, id, building.Def));
@@ -201,6 +220,11 @@ public sealed partial class GameAuthority
         bool toVillage = RefundToVillage(building, def); // 0.11: a site refunds into the stockpile
         foreach (var cost in (toVillage ? null : def?.Cost) ?? new List<BuildCost>())
         {
+            if (p == null) // 0.34: the player who started the tear-down is gone: the material lies there
+            {
+                rest.Add(new ItemStack(cost.Item, cost.Amount));
+                continue;
+            }
             int left = p.Inventory.Add(cost.Item, cost.Amount);
             if (cost.Amount - left > 0) gained.Add(new ItemStack(cost.Item, cost.Amount - left));
             if (left > 0)
@@ -214,7 +238,7 @@ public sealed partial class GameAuthority
             if (s != null && !string.IsNullOrEmpty(s.Item) && s.Count > 0) rest.Add(new ItemStack(s.Item, s.Count));
         }
         rest.AddRange(StationContents(building)); // crafting station: held ingredients and output (0.10)
-        if (gained.Count > 0)
+        if (gained.Count > 0 && p != null)
         {
             SyncInventory(netId, p);
             foreach (var g in gained) Sink?.Send(netId, new ItemsGainedEvent(g.Item, g.Count, null));

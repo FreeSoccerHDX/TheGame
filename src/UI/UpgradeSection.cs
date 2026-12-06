@@ -46,12 +46,19 @@ public partial class UpgradeSection : PanelContainer
         var row = CraftingStyle.Quiet(UiTheme.HBox(8));
         col.AddChild(row);
         _upgrade = CraftingStyle.SmallButton("Ausbauen", 0, 32, 15);
-        _upgrade.Pressed += () => Send(new UpgradeBuildingCommand(_buildingId));
+        _upgrade.Pressed += () =>
+        {
+            Send(new UpgradeBuildingCommand(_buildingId));
+            UpgradeRequested?.Invoke(_buildingId); // 0.34: the hero starts working on it (Main, MainConstruction.cs)
+        };
         row.AddChild(_upgrade);
         _cancel = CraftingStyle.SmallButton("Abbrechen", 0, 32, 14);
         _cancel.Pressed += () => Send(new UpgradeBuildingCommand(_buildingId, Cancel: true));
         row.AddChild(_cancel);
     }
+
+    /// <summary>0.34: "Ausbauen" was pressed for a building (any window): Main lets the hero work on the upgrade.</summary>
+    public static event System.Action<long> UpgradeRequested;
 
     /// <summary>Text of the title line (tests).</summary>
     public string TitleText => _title.Text;
@@ -97,7 +104,8 @@ public partial class UpgradeSection : PanelContainer
         _upgrade.Visible = true;
         _upgrade.Text = $"Auf Stufe {level + 1} ausbauen";
         _upgrade.Disabled = missing.Length > 0;
-        _upgrade.TooltipText = $"Arbeiter bauen den Ausbau wie eine kleine Baustelle ({UpgradeRules.Seconds(def, level + 1):0} s Arbeit); das Gebäude arbeitet weiter.";
+        _upgrade.TooltipText = $"Arbeiter bauen den Ausbau wie eine kleine Baustelle ({UpgradeRules.Seconds(def, level + 1):0} s Arbeit); das Gebäude arbeitet weiter."
+            + (UpgradeRules.IronBars(def, level + 1) > 0 ? "\nEisenbarren: Minen an eisenhaltigen Hängen fördern Eisenerz,\nder Ofen schmilzt 2 Eisenerz zu 1 Eisenbarren. Dann ins Dorflager bringen." : ""); // 0.34
     }
 
     public override void _Process(double delta)
@@ -133,6 +141,8 @@ public partial class UpgradeWindow : Control
     public long BuildingId { get; private set; }
     public bool IsOpen => Visible;
     public UpgradeSection Section => _section;
+    /// <summary>0.34 "Gedankenlenkung" (set by Main): the window stays open however far the hero is.</summary>
+    public System.Func<bool> NoReachLimit { get; set; }
     public Rect2 PanelRect => IsOpen ? _panel.GetGlobalRect() : new Rect2();
 
     public static UpgradeWindow OpenFor(Control hud, WorldSession session, long buildingId)
@@ -206,6 +216,7 @@ public partial class UpgradeWindow : Control
             Close();
             return;
         }
+        if (NoReachLimit?.Invoke() == true) return; // 0.34
         if (GetTree().GetFirstNodeInGroup(PlayerCharacter.LocalGroup) is PlayerCharacter p
             && b.GetFootprint().DistanceTo(p.WorldX, p.WorldZ) > GameAuthority.StationRange + 4.0) Close();
     }

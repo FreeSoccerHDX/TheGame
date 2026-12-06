@@ -13,6 +13,8 @@ namespace ModularSandbox.World;
 public partial class PlayerCharacter
 {
     public const string TextWellDrinking = "Trinkt am Brunnen";
+    /// <summary>0.34: seconds of one scoop-and-sip of the drinking gesture.</summary>
+    const float DrinkCycle = 2.4f;
 
     long _wellDrinkId;
     float _wellWater, _wellRate;
@@ -22,6 +24,8 @@ public partial class PlayerCharacter
     public long WellDrinkId => _wellDrinkId;
     /// <summary>Drinks at a well started so far (tests).</summary>
     public int WellDrinks { get; private set; }
+    /// <summary>0.34: the tool (or gesture) the model shows now (tests: CharacterModel.DrinkTool while drinking).</summary>
+    public string ShownTool => _model?.ToolClass;
 
     void OnWellDrink(TownDrinkEvent d)
     {
@@ -55,13 +59,13 @@ public partial class PlayerCharacter
             _working = false;
             return false;
         }
-        // Face the well and lift the hand now and then (the work gesture, slow).
+        // Face the well: scoop with both hands and drink (0.34: CharacterModel.DrinkKeys, no tool swing).
         var f = b.GetFootprint();
         double dx = f.CenterX - WorldX, dz = f.CenterZ - WorldZ;
         if (dx * dx + dz * dz > 1e-4) Facing = Mathf.Atan2((float)-dx, (float)-dz);
         _working = true;
-        ShowTool(HeroWorkRules.ToolOf(VillageRules.Well));
-        _phase += dt / 1.6f;
+        ShowTool(CharacterModel.DrinkTool);
+        _phase += dt / DrinkCycle;
         if (_phase >= 1f) _phase -= 1f;
         WorkLabel = TextWellDrinking;
         float water = Mathf.Min(PlayerVitals.Max, _wellWater + _wellRate * (float)(_clock - _wellSince));

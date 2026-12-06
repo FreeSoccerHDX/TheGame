@@ -613,6 +613,7 @@ public static class TechRules
     {
         var lines = (tech?.Effects ?? new List<TechEffect>()).Select(EffectText).ToList();
         if (tech?.Unlocks?.Count > 0) lines.Add("Schaltet frei: " + string.Join(", ", tech.Unlocks.Select(NameOf)));
+        if (tech != null) lines.AddRange(ResearchPerks.Lines(tech.Id)); // 0.34: rule switches (Wetterkunde, Gedankenlenkung)
         return lines;
     }
 

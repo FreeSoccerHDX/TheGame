@@ -176,8 +176,8 @@ public partial class Main
             // Two archers of our own (the village's workers may rest): ordered to the tower, they climb in.
             var twf = tower.GetFootprint();
             known = _session.Units.All.Select(u => u.Id).ToHashSet();
-            _authority.SpawnWorker(team, twf.CenterX + 2, twf.Z0 - 2);
-            _authority.SpawnWorker(team, twf.CenterX - 2, twf.Z0 - 2);
+            _authority.SpawnSoldier(team, MilitaryRules.Archer, twf.CenterX + 2, twf.Z0 - 2); // 0.34: only Bogenschützen garrison towers
+            _authority.SpawnSoldier(team, MilitaryRules.Archer, twf.CenterX - 2, twf.Z0 - 2);
             var guards = _authority.Units.All.Where(u => !known.Contains(u.Id)).Select(u => u.Id).ToList();
             spawned.AddRange(guards);
             _session.Actions.Send(new UnitOrderCommand(guards, UnitOrder.Build, twf.CenterX, twf.CenterZ, null, tower.Id));
@@ -193,7 +193,7 @@ public partial class Main
             await Shot(dir, "bw_tower");
             // 0.33: "Hinauswerfen" swaps: an idle worker of our own (spawned beside the tower) takes the place, the limit stays.
             known = _session.Units.All.Select(u => u.Id).ToHashSet();
-            _authority.SpawnWorker(team, twf.CenterX, twf.Z0 - 3);
+            _authority.SpawnSoldier(team, MilitaryRules.Archer, twf.CenterX, twf.Z0 - 3); // 0.34: an idle archer takes the place
             spawned.AddRange(_authority.Units.All.Where(u => !known.Contains(u.Id)).Select(u => u.Id));
             bool kicked = archers.Count > 0 && ts.PressKick(archers[0]);
             bool left = await WaitFor(() => archers.Count > 0 && !(_authority.Units.Get(archers[0]) is { Order: UnitOrder.Work } u && u.Target == tower.Id), 3);
@@ -420,10 +420,10 @@ public partial class Main
         {
             var f = tower.GetFootprint();
             var known = _session.Units.All.Select(u => u.Id).ToHashSet();
-            _session.Actions.Send(new DebugSpawnWorkersCommand(2, f.CenterX, f.Z0 - 2.5));
-            await WaitFor(() => !InGame || _session.Units.All.Count(u => !known.Contains(u.Id) && u.Kind == UnitRules.Worker) >= 2, 6);
+            _session.Actions.Send(new DebugTroopsCommand("spawn", MilitaryRules.Archer, f.CenterX, f.Z0 - 2.5, 2)); // 0.34: only Bogenschützen garrison towers
+            await WaitFor(() => !InGame || _session.Units.All.Count(u => !known.Contains(u.Id) && u.Kind == MilitaryRules.Archer) >= 2, 6);
             if (!InGame) return;
-            var mine = _session.Units.All.Where(u => !known.Contains(u.Id) && u.Kind == UnitRules.Worker).Select(u => u.Id).ToList();
+            var mine = _session.Units.All.Where(u => !known.Contains(u.Id) && u.Kind == MilitaryRules.Archer).Select(u => u.Id).ToList();
             IEnumerable<Unit> Up() => _session.Units.All.Where(u => u.Order == UnitOrder.Work && u.Target == tower.Id);
             if (!Up().Any() && mine.Count > 0) _session.Actions.Send(new UnitOrderCommand(new List<long> { mine[0] }, UnitOrder.Build, f.CenterX, f.CenterZ, null, tower.Id));
             await WaitFor(() => !InGame || Up().Any(), 15);

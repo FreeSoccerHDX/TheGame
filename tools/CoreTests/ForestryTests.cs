@@ -21,7 +21,8 @@ public static class ForestryTests
         add("forestry: plant and cleared states survive a region save/load; felling a planted tree keeps it planted", SaveLoad);
         add("forestry: carriers bring saplings from the stockpile to the forester (inputs), who plants them", SaplingsFromStore);
         add("forestry 0.32: carriers haul the saplings out of felling piles although the sticks are full (near and far)", SaplingsPastFullSticks);
-        add("forestry 0.32: a cleared stump spot sprouts a wild sapling of its kind (chance, 4-10 min); foresters do not count it; saved", WildRegrowth);
+        add("forestry 0.34: no automatic regrowth on cleared stumps; a sapling lying in a bag 5-10 min takes root there (wild); blocked spots keep the item; saved", PileRegrowth);
+        add("forestry 0.34: the hero pulls saplings out (reach, inventory, cell free again); a forester's sapling of another clan needs \"Benutzen\"", PullSaplings);
         add("forestry 0.33: on worker levels 0-1 the forester's worker fetches saplings from felling bags himself and plants them; level 2 leaves it to the carriers", ForesterFetchesAtLowLevels);
     }
 
@@ -289,67 +290,136 @@ public static class ForestryTests
         }
     }
 
-    static void WildRegrowth()
+    static void PileRegrowth()
     {
-        // About WildSproutChance of the spots sprout, 4-10 minutes after the stump went.
-        int seed = 7, yes = 0, total = 0;
-        for (int gx = 0; gx < 40; gx++)
-        for (int gz = 0; gz < 25; gz++)
+        // The time: 5-10 minutes after the sapling landed, different per bag.
+        var seen = new HashSet<int>();
+        for (long id = 1; id <= 400; id++)
         {
-            double at = ForestryRules.SproutAt(seed, new ResourceId(ResourceKind.Tree, gx, gz), 1000);
-            total++;
-            if (double.IsPositiveInfinity(at)) continue;
-            yes++;
-            double after = at - 1000 - ForestryRules.StumpSeconds(seed, new ResourceId(ResourceKind.Tree, gx, gz));
-            Assert.True(after >= ForestryRules.SproutMinSeconds - 1e-6 && after <= ForestryRules.SproutMaxSeconds + 1e-6, "4-10 min after the stump: " + after);
+            double at = ForestryRules.PileSproutAt(7, id, 1000);
+            Assert.True(at >= 1000 + ForestryRules.PileSproutMinSeconds - 1e-6 && at <= 1000 + ForestryRules.PileSproutMaxSeconds + 1e-6, "5-10 min: " + at);
+            seen.Add((int)((at - 1000) / 30));
         }
-        Assert.Near(ForestryRules.WildSproutChance, yes / (double)total, 0.06, "share of sprouting spots");
+        Assert.True(seen.Count >= 8, "spread over the 5 minutes: " + seen.Count);
 
+        // A felled tree whose stump went: its spot stays free (no more automatic wild regrowth, 0.34).
         var w = Setup();
-        // A conifer whose spot sprouts when felled now, and one that does not.
-        ResourceId tree = default, barren = default;
-        for (int i = 0; i < 200 && (tree.GX == 0 || barren.GX == 0); i++)
-        {
-            var id = ForestryRules.CellOf(20.5 + i * 4, 20.5);
-            bool sprouts = !double.IsPositiveInfinity(ForestryRules.SproutAt(w.Changes.Seed, id, w.Changes.Now));
-            if (sprouts && tree.GX == 0) tree = id;
-            if (!sprouts && barren.GX == 0) barren = id;
-        }
-        foreach (var id in new[] { tree, barren })
-        {
-            w.Nodes.Map[id] = new NodeFacts(ResourceDatabase.Get(ResourceDatabase.ConiferTree), id.GX * 4 + 1.5, 21.5, 2f, 5, 0f, 0.3f);
-            w.Changes.Harvest(id, 5, 0f, 5);
-        }
-        var forester = w.A.Buildings.Add(new Building { Def = FoodRules.Forester, X = (int)(tree.GX * 4) - 8, Z = 14, Team = Team });
+        var tree = AddTree(w, 20.5, 20.5);
+        w.Changes.Harvest(tree, 5, 0f, 5);
         var sprouted = new List<ResourceId>();
         w.A.WildSprouted += id => sprouted.Add(id);
-        double due = ForestryRules.SproutAt(w.Changes.Seed, tree, w.Changes.Now);
-        Run(w, due - w.Changes.Now - 3);
-        Assert.True(w.Changes.TryGet(tree, out var c0) && c0.Cleared && c0.Plant == null && sprouted.Count == 0, "cleared, nothing yet before its time");
-        Run(w, 6, () => sprouted.Count > 0);
-        Assert.True(sprouted.SequenceEqual(new[] { tree }), "sprouted on its spot: " + string.Join(",", sprouted));
-        Assert.True(w.Changes.TryGet(tree, out var s1) && ForestryRules.IsSapling(s1) && s1.Plant.Wild && s1.Plant.Conifer
-                    && Dist(s1.Plant.X, s1.Plant.Z, tree.GX * 4 + 1.5, 21.5) < 1e-6, "a wild conifer sapling where the tree stood");
-        Assert.True(w.Sink.Events.OfType<NodeChangedEvent>().Any(e => e.Node == tree && e.State?.Plant?.Wild == true), "clients are told");
-        Assert.Equal(0, w.A.GrowingSaplings(forester), "the forester does not count the wild sapling as his");
-        Assert.True(w.Changes.TryGet(barren, out var b1) && b1.Cleared && b1.Plant == null, "the other spot stays free");
-        // Grows into a tree; the wild flag survives save/load and the network.
-        Run(w, FoodRules.SaplingGrowSeconds + 3);
-        Assert.True(w.Changes.TryGet(tree, out var s2) && s2.Plant.Grown && s2.Plant.Wild && s2.Status == NodeStatus.Active, "grown into a tree");
-        string dir = Path.Combine(Program.TempRoot, "forestry_wild_" + Guid.NewGuid().ToString("N").Substring(0, 6));
-        w.Changes.Save(dir);
-        var back = new WorldChanges(7);
-        back.Load(dir);
-        Assert.True(back.TryGet(tree, out var l) && l.Plant == s2.Plant && l.Plant.Wild, "saved and loaded with the wild flag");
-        var json = System.Text.Json.JsonSerializer.Serialize<GameEvent>(new NodeChangedEvent(tree, s2, 0, NodeFx.None, 0, 0), GameJson.Write);
-        Assert.True(((NodeChangedEvent)System.Text.Json.JsonSerializer.Deserialize<GameEvent>(json, GameJson.Read)).State.Plant.Wild, "network round trip");
+        Run(w, ForestryRules.StumpMaxSeconds + ForestryRules.PileSproutMaxSeconds + 120);
+        Assert.True(w.Changes.TryGet(tree, out var c0) && c0.Cleared && c0.Plant == null && sprouted.Count == 0, "the cleared stump spot does not sprout by itself");
 
-        // A building over the cleared spot: no sprout.
+        // A bag with sticks and a conifer sapling: rolls its time on the next look, takes root when due.
+        var bag = w.A.Piles.Drop(40.25, 20.5, new[] { new ItemStack("item.sticks", 3), new ItemStack(ForestryRules.SaplingConifer, 1) });
+        Run(w, 2.5);
+        double due = w.A.Piles.Get(bag.Id).SproutAt;
+        Assert.True(due >= w.Changes.Now + ForestryRules.PileSproutMinSeconds - 3 && due <= w.Changes.Now + ForestryRules.PileSproutMaxSeconds, "time rolled: " + (due - w.Changes.Now));
+        // Saved with the pile (sync save and the async capture) and loaded again.
+        string dir = Path.Combine(Program.TempRoot, "forestry_bag_" + Guid.NewGuid().ToString("N").Substring(0, 6));
+        Directory.CreateDirectory(dir);
+        w.A.Piles.Save(dir);
+        var back = new PileStore();
+        back.Load(dir);
+        Assert.Near(due, back.Get(bag.Id)?.SproutAt ?? -9, 1e-6, "saved and loaded (sync)");
+        var cap = w.A.Piles.CaptureSave(dir);
+        cap.WriteNow();
+        back.Load(dir);
+        Assert.Near(due, back.Get(bag.Id)?.SproutAt ?? -9, 1e-6, "saved and loaded (async capture)");
+        Run(w, due - w.Changes.Now - 3);
+        Assert.True(sprouted.Count == 0 && w.A.Piles.Get(bag.Id).Items.Any(e => e.Item == ForestryRules.SaplingConifer), "still an item before its time");
+        Run(w, 6, () => sprouted.Count > 0);
+        var cell = ForestryRules.CellOf(40.25, 20.5);
+        Assert.True(sprouted.SequenceEqual(new[] { cell }), "took root at the bag: " + string.Join(",", sprouted));
+        Assert.True(w.Changes.TryGet(cell, out var s1) && ForestryRules.IsSapling(s1) && s1.Plant.Wild && s1.Plant.Conifer
+                    && Dist(s1.Plant.X, s1.Plant.Z, 40.25, 20.5) < 1e-6, "a wild conifer sapling where the bag lies");
+        var left = w.A.Piles.Get(bag.Id);
+        Assert.True(left != null && left.Items.Count == 1 && left.Items[0].Item == "item.sticks", "the sticks stay in the bag, the sapling is gone");
+        Assert.True(w.Sink.Events.OfType<NodeChangedEvent>().Any(e => e.Node == cell && e.State?.Plant?.Wild == true), "clients see the sapling");
+        Assert.True(w.Sink.Events.OfType<PileUpsertEvent>().Any(e => e.Pile.Id == bag.Id && e.Pile.Items.All(i => i.Item == "item.sticks")), "clients see the bag without it");
+        var forester = w.A.Buildings.Add(new Building { Def = FoodRules.Forester, X = 30, Z = 14, Team = Team });
+        Assert.Equal(0, w.A.GrowingSaplings(forester), "the forester does not count the wild sapling as his");
+
+        // A sapling lying next to a building: blocked, stays an item (also later).
         var w2 = Setup();
-        w2.Nodes.Map[tree] = new NodeFacts(ResourceDatabase.Get(ResourceDatabase.ConiferTree), tree.GX * 4 + 1.5, 21.5, 2f, 5, 0f, 0.3f);
-        w2.Changes.Harvest(tree, 5, 0f, 5);
-        w2.A.Buildings.Add(new Building { Def = FoodRules.Forester, X = (int)(tree.GX * 4) + 1, Z = 21, Team = Team });
-        Run(w2, ForestryRules.SproutAt(w2.Changes.Seed, tree, w2.Changes.Now) - w2.Changes.Now + 4);
-        Assert.True(w2.Changes.TryGet(tree, out var b2) && b2.Cleared && b2.Plant == null && w2.A.WildSprouts == 0, "no sapling under a building");
+        var hut = w2.A.Buildings.Add(new Building { Def = FoodRules.Forester, X = 10, Z = 10, Team = Team });
+        var f = hut.GetFootprint();
+        var near = w2.A.Piles.Drop(f.CenterX, f.CenterZ, new[] { new ItemStack(ForestryRules.SaplingBroadleaf, 2) }); // on the building: nothing free within 1.5 m
+        Run(w2, 2.5);
+        Run(w2, w2.A.Piles.Get(near.Id).SproutAt - w2.Changes.Now + 4);
+        Assert.True(w2.A.WildSprouts == 0 && w2.A.Piles.Get(near.Id)?.Items[0].Count == 2 && w2.A.Piles.Get(near.Id).SproutAt < 0, "blocked: stays an item (never)");
+        // A bag just across a cell border, in a cell holding a natural tree (felling bags lie beside the trunk): its own point
+        // is blocked, the sapling takes root at the nearest free point within PileSproutReach instead.
+        var natural = AddTree(w2, 61.5, 41.5); // cell 15,10 (x 60..64)
+        var border = w2.A.Piles.Drop(60.1, 40.5, new[] { new ItemStack(ForestryRules.SaplingConifer, 1) });
+        Assert.False(w2.A.PlantSpotOk(ForestryRules.CellOf(60.1, 40.5), 60.1, 40.5, null), "the bag's own point is blocked (cell of a natural tree)");
+        w2.A.UpdatePosition(Host, 58, 40, false);
+        w2.A.AllowDebugCommands = true;
+        w2.A.Handle(Host, new DebugForestCommand(0, Sprout: true));
+        var rooted = Saplings(w2).Where(t => t.P.Wild && t.P.Conifer).ToList();
+        Assert.True(rooted.Count == 1 && Dist(rooted[0].P.X, rooted[0].P.Z, 60.1, 40.5) <= ForestryRules.PileSproutReach + 1e-6 && rooted[0].Id != natural
+                    && w2.A.Piles.Get(border.Id) == null, "took root next to the bag: " + string.Join(",", rooted.Select(r => $"{r.Id} {r.P.X:0.0},{r.P.Z:0.0}")));
+        // The debug command makes saplings near the hero take root at once (tests).
+        var free = w2.A.Piles.Drop(-30.5, -30.5, new[] { new ItemStack(ForestryRules.SaplingBroadleaf, 1) });
+        w2.A.UpdatePosition(Host, -28, -28, false);
+        w2.A.AllowDebugCommands = true;
+        w2.A.Handle(Host, new DebugForestCommand(0, Sprout: true));
+        Assert.True(w2.A.WildSprouts == 2 && w2.A.Piles.Get(free.Id) == null && w2.Changes.TryGet(ForestryRules.CellOf(-30.5, -30.5), out var s3) && s3.Plant?.Wild == true && !s3.Plant.Conifer,
+            "debug: took root now, the empty bag is gone");
+    }
+
+    static void PullSaplings()
+    {
+        const int P2 = 2, P4 = 4;
+        var w = Setup();
+        var inv2 = new Inventory(24);
+        var inv4 = new Inventory(24);
+        w.A.AddPlayer(P2, inv2, 60, 60);
+        w.A.AddPlayer(P4, inv4, 60, 60);
+        w.A.SetPlayerId(Host, "host");
+        w.A.SetPlayerId(P2, "p2");
+        w.A.SetPlayerId(P4, "p4");
+        w.A.Handle(P2, new DiplomacyCommand("found", Name: "Waldbund"));
+        int clan = w.A.TeamOf(P2);
+        Assert.True(clan != Team, "P2 founded a clan");
+        var pulled = new List<ResourceId>();
+        w.A.SaplingPulled += (n, id) => pulled.Add(id);
+
+        // A wild sapling in the woods (no forester): anybody in reach pulls it.
+        var wild = ForestryRules.CellOf(20.5, 20.5);
+        w.Changes.ApplyState(wild, new ResourceState(0, 5, NodeStatus.Active, 1000) { Plant = new TreePlant(20.5, 20.5, true, 1f, 1000, false) { Wild = true } });
+        w.A.UpdatePosition(P4, 25, 20.5, false);
+        w.A.Handle(P4, new PullSaplingCommand(wild));
+        Assert.True(pulled.Count == 0 && w.Changes.TryGet(wild, out var s0) && ForestryRules.IsSapling(s0), "too far: stays");
+        w.A.UpdatePosition(P4, 21.5, 20.5, false);
+        w.A.Handle(P4, new PullSaplingCommand(wild));
+        Assert.True(pulled.SequenceEqual(new[] { wild }) && inv4.Count(ForestryRules.SaplingConifer) == 1, "pulled: a conifer sapling in the inventory");
+        Assert.True(w.Changes.TryGet(wild, out var s1) && s1.Plant == null && s1.Cleared && ForestryRules.ClearedSpot(s1) && w.A.PlantSpotOk(wild, 20.5, 20.5, null), "the cell is free ground again");
+        Assert.True(w.Sink.Events.OfType<NodeChangedEvent>().Any(e => e.Node == wild && e.State?.Cleared == true && e.State.Plant == null), "clients are told");
+        w.A.Handle(P4, new PullSaplingCommand(wild));
+        Assert.Equal(1, pulled.Count, "nothing left to pull");
+
+        // A sapling in the work area of P2's clan forester: members pull it, outsiders do not.
+        var fo = w.A.Buildings.Add(new Building { Def = FoodRules.Forester, X = 40, Z = 40, Team = clan });
+        var (cx, cz) = ForestryRules.AreaCentre(fo);
+        double sx = cx + 5.25, sz = cz + 0.5;
+        var own = ForestryRules.CellOf(sx, sz);
+        w.Changes.ApplyState(own, new ResourceState(0, 5, NodeStatus.Active, 1000) { Plant = new TreePlant(sx, sz, false, 1f, 1000, false) });
+        Assert.Equal(clan, w.A.SaplingOwnerTeam(sx, sz), "the sapling belongs to the forester's clan");
+        Assert.Equal(0, w.A.SaplingOwnerTeam(-200, -200), "far from every forester: free");
+        w.A.UpdatePosition(P4, sx + 1, sz, false);
+        w.A.Handle(P4, new PullSaplingCommand(own));
+        Assert.True(pulled.Count == 1 && w.Changes.TryGet(own, out var s2) && ForestryRules.IsSapling(s2), "outsider refused");
+        Assert.True(w.Sink.Events.OfType<NoticeEvent>().Any(n => n.Text == ForestryRules.TextPullNotYours), "with the German reason");
+        // A full inventory refuses too.
+        for (int i = 0; i < inv2.SlotCount; i++) inv2.Add("item.stone", inv2.SpaceFor("item.stone"));
+        w.A.UpdatePosition(P2, sx - 1, sz, false);
+        w.A.Handle(P2, new PullSaplingCommand(own));
+        Assert.True(pulled.Count == 1 && w.Sink.Events.OfType<NoticeEvent>().Any(n => n.Text == ForestryRules.TextPullFull), "inventory full: refused");
+        for (int i = 0; i < inv2.SlotCount; i++) inv2.TakeSlot(i);
+        w.A.Handle(P2, new PullSaplingCommand(own));
+        Assert.True(pulled.Count == 2 && inv2.Count(ForestryRules.SaplingBroadleaf) == 1 && w.Changes.TryGet(own, out var s3) && s3.Plant == null && s3.Cleared, "clan member pulls it");
+        Assert.True(w.A.GrowingSaplings(fo) == 0, "the forester counts it no more");
     }
 }

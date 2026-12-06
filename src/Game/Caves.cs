@@ -168,6 +168,8 @@ public sealed class CaveStore
     public event Action<CaveState> Changed;
     public string LastError { get; private set; }
     public bool FromFile { get; private set; }
+    /// <summary>0.34: the explored cells per player and cave (cave minimap; authority side, saved here as "maps").</summary>
+    public CaveMapStore Maps { get; } = new();
 
     public IEnumerable<CaveState> All => _caves.Values.OrderBy(c => c.Id);
 
@@ -207,6 +209,8 @@ public sealed class CaveStore
     {
         public int Version { get; set; }
         public List<CaveState> Caves { get; set; } = new();
+        /// <summary>0.34: explored cells per player and cave (null in older files).</summary>
+        public List<CaveMapData> Maps { get; set; }
     }
 
     /// <summary>Loads entities/caves.json (missing file = untouched caves: worlds before 0.16).</summary>
@@ -215,6 +219,7 @@ public sealed class CaveStore
         FromFile = false;
         LastError = null;
         _caves.Clear();
+        Maps.Clear();
         if (string.IsNullOrEmpty(entitiesFolder)) return;
         string path = Path.Combine(entitiesFolder, FileName);
         if (!File.Exists(path)) return;
@@ -225,10 +230,12 @@ public sealed class CaveStore
                        ?? throw new InvalidDataException("empty document");
             if (file.Version > FileVersion) throw new InvalidDataException($"version {file.Version} is newer than {FileVersion}");
             ReplaceAll(file.Caves);
+            Maps.LoadData(file.Maps); // 0.34
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException)
         {
             _caves.Clear();
+            Maps.Clear();
             LastError = $"{FileName}: unreadable, skipped ({e.Message})";
         }
     }
@@ -237,7 +244,8 @@ public sealed class CaveStore
     public SaveFile CaptureSave(string entitiesFolder)
     {
         if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
-        var file = new FileDto { Version = FileVersion, Caves = ToData() };
+        var maps = Maps.ToData();
+        var file = new FileDto { Version = FileVersion, Caves = ToData(), Maps = maps.Count > 0 ? maps : null };
         int count = file.Caves.Count;
         string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
         return new SaveFile(Path.Combine(entitiesFolder, FileName), GameJson.Utf8(json),

@@ -38,6 +38,7 @@ public static class UpgradeDecor
         if (node == null || b == null) return;
         var def = BuildingDatabase.Get(b.Def);
         SawmillModels.Refresh(node.GetNodeOrNull<Node3D>("Model"), b);
+        WeaponModels.Refresh(node.GetNodeOrNull<Node3D>("Model"), b); // 0.34: the forge glows
         int tier = b.Construction == null && UpgradeRules.CanUpgrade(def) ? UpgradeRules.Tier(b) : 0;
         var marks = node.GetNodeOrNull<Node3D>(MarksName);
         if (marks != null && (int)marks.GetMeta("tier", 0) != tier)

@@ -80,13 +80,19 @@ public partial class InteractionPanel : Control
     {
         _title.Text = title ?? "";
         _title.Visible = _title.Text != "";
-        _detail.Text = detail ?? "";
+        _detail.Text = Lines(detail);
         _detail.Visible = _detail.Text != "";
         _detail.AddThemeColorOverride("font_color", blocked ? UiTheme.Warning : UiTheme.TextDim);
         _hoverWanted = _title.Visible || _detail.Visible;
         _hover.ResetSize();
         UpdateHover();
     }
+
+    /// <summary>0.34: the hover detail is multi-line like an item tooltip: every " · " part gets its own line.</summary>
+    public static string Lines(string detail) => (detail ?? "").Replace(" · ", "\n");
+
+    /// <summary>The shown detail text (tests).</summary>
+    public string DetailText => _detail.Visible ? _detail.Text : "";
 
     public void HideHover()
     {
@@ -106,7 +112,8 @@ public partial class InteractionPanel : Control
         if (!p.IsInsideTree() || p.IsQueuedForDeletion() || !p.InputEnabled) return false;
         bool water = p.HoverWater && !p.IsDrinking;
         bool building = p.HoverBuilding != null && p.UseTarget != p.HoverBuilding;
-        if (!water && !building) return false;
+        bool sapling = p.HoverSapling != null && p.PullTarget != p.HoverSapling && !p.PullHolding; // 0.34: hold to pull
+        if (!water && !building && !sapling) return false;
         ShowHover(p.HoverTitle, p.HoverDetail, p.HoverBlocked);
         return true;
     }

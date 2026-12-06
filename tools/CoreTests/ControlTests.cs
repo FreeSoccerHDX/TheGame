@@ -14,6 +14,7 @@ public static class ControlTests
         add("controls: compass clicks turn to the next 90° (Shift 45°) step and back to north", CompassSteps);
         add("controls: too far alone is orange 'Zu weit weg – der Held läuft hin', too far and blocked is red with both lines", PlacementLookRules);
         add("controls: age advance time display (duration text, smooth progress between updates, pause)", AgeClock);
+        add("0.34: the hero selected in the free camera walks on a right click; the build tab 'Lager' (Spieler) holds the player stations", Ui34);
     }
 
     static void RightClick()
@@ -24,6 +25,22 @@ public static class ControlTests
         Assert.Equal(RightClickRoute.OrderWorkers, ControlRules.RouteRightClick(1, true, false), "free camera with selection");
         Assert.Equal(RightClickRoute.None, ControlRules.RouteRightClick(0, true, false), "free camera without selection");
         Assert.Equal(RightClickRoute.None, ControlRules.RouteRightClick(4, true, true), "free camera, Alt: hero stands still");
+    }
+
+    static void Ui34()
+    {
+        Assert.Equal(RightClickRoute.HeroWalk, ControlRules.RouteRightClick(0, true, false, heroSelected: true), "free camera, hero selected: he walks");
+        Assert.Equal(RightClickRoute.None, ControlRules.RouteRightClick(0, true, false, heroSelected: false), "free camera, nothing selected");
+        Assert.Equal(RightClickRoute.OrderWorkers, ControlRules.RouteRightClick(2, true, false, heroSelected: true), "workers selected: they get the order");
+        foreach (var id in new[] { "building.chest", "building.workbench", "building.campfire", "building.furnace", "building.saw" })
+        {
+            var def = BuildingDatabase.Get(id);
+            Assert.True(def != null && def.Category == "Lager", $"{id} is in the player tab (category Lager, shown as Spieler)");
+            Assert.Equal(BuildingRole.Player, BuildingRoleRules.RoleOf(def), $"{id} is a player building");
+        }
+        foreach (var def in BuildingDatabase.All)
+            if (def.Category == "Lager") Assert.Equal(BuildingRole.Player, BuildingRoleRules.RoleOf(def), $"{def.Id} in the player tab is a player building");
+        Assert.True(BuildingDatabase.Get("building.sawmill")?.Category == "Produktion", "village production stays under Produktion");
     }
 
     static void CompassSteps()

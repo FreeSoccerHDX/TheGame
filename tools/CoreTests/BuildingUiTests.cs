@@ -16,8 +16,8 @@ public static class BuildingUiTests
     public static void Register(Action<string, Action> add)
     {
         add("buildingui: player buildings (chest = Spielerlager, workbench, saw) and village buildings (mill, mine, storehouse) are told apart", Roles);
-        add("buildingui: the player puts saplings into a forester and takes them out; other items and other workplaces refuse", ForesterSaplings);
-        add("buildingui: the mill needs 8 grain per bread; the miller grinds inside and comes out to carry the bread to the stockpile", MillInside);
+        add("buildingui: the player puts saplings into a forester and takes them out; other items refuse; 0.34: grain into the mill", ForesterSaplings);
+        add("buildingui: the mill needs 6 grain per bread (30 s); the miller grinds inside and comes out to carry the bread to the stockpile", MillInside);
         add("buildingui: the amount selector's half is half of the maximum", HalfOfMax);
     }
 
@@ -104,24 +104,30 @@ public static class BuildingUiTests
         a.Handle(Me, new StorageTransferCommand(fo.Id, false, slot, -1, 1));
         Assert.Equal(1, inv.Count(ForestryRules.SaplingConifer), "one sapling taken back");
         Assert.Equal(2, GameAuthority.StoredCount(fo, ForestryRules.SaplingConifer), "2 left in the forester");
-        // The mill still takes nothing by hand.
+        // 0.34: the mill takes its input (grain) by hand, nothing else.
         var mf = mill.GetFootprint();
         a.UpdatePosition(Me, mf.CenterX, mf.Z0 - 1.0, false);
-        sink.Events.Clear();
+        int grain = inv.Count(FoodRules.Grain);
         a.Handle(Me, new StorageTransferCommand(mill.Id, true, Slot(FoodRules.Grain), -1, 0));
-        Assert.Equal(0, GameAuthority.StoredCount(mill, FoodRules.Grain), "grain into the mill refused");
-        Assert.True(sink.Events.OfType<NoticeEvent>().Any(n => n.Text == BuildingUseRules.TextNoPutIn), "notice: workers fill it");
+        Assert.Equal(grain, GameAuthority.StoredCount(mill, FoodRules.Grain), "grain into the mill by hand");
+        Assert.True(BuildingUseRules.AcceptsSomePlayerItems(BuildingDatabase.Get(FoodRules.Mill)) && !BuildingUseRules.AcceptsPlayerItem(BuildingDatabase.Get(FoodRules.Mill), "item.wood"), "rules: inputs only");
+        if (inv.Count("item.wood") == 0) inv.Add("item.wood", 2);
+        sink.Events.Clear();
+        a.Handle(Me, new StorageTransferCommand(mill.Id, true, Slot("item.wood"), -1, 0));
+        Assert.Equal(0, GameAuthority.StoredCount(mill, "item.wood"), "wood into the mill refused");
+        Assert.True(sink.Events.OfType<NoticeEvent>().Any(n => n.Text == BuildingUseRules.TextOnlyInputs(BuildingDatabase.Get(FoodRules.Mill))), "notice: only its inputs");
     }
 
     static void MillInside()
     {
         var (a, c, _, _) = Setup();
         var r = WorkRecipe.Of(FoodRules.Mill);
-        Assert.True(r != null && r.InputCount == 8 && r.OutputCount == 1 && r.Input == FoodRules.Grain && r.Output == FoodRules.Bread, "recipe 8 grain → 1 bread");
-        Assert.Equal(8, FoodRules.GrainPerBread, "8 grain per bread");
+        Assert.True(r != null && r.InputCount == 6 && r.OutputCount == 1 && r.Input == FoodRules.Grain && r.Output == FoodRules.Bread, "recipe 6 grain → 1 bread"); // 0.34
+        Assert.Equal(6, FoodRules.GrainPerBread, "6 grain per bread");
+        Assert.Equal(30.0, FoodRules.MillSeconds, "30 s per bread at level 1");
         a.Buildings.Add(new Building { Def = VillageRules.TownCenter, X = -14, Z = 0, Team = Team });
         var mill = a.Buildings.Add(new Building { Def = FoodRules.Mill, X = 4, Z = 4, Team = Team });
-        a.InsertInto(mill, FoodRules.Grain, 17);
+        a.InsertInto(mill, FoodRules.Grain, 2 * FoodRules.GrainPerBread + 1);
         var mf = mill.GetFootprint();
         long id = a.SpawnWorker(Team, mf.CenterX + 3, mf.Z0 - 3);
         a.Handle(Me, new UnitOrderCommand(new List<long> { id }, UnitOrder.Build, mf.CenterX, mf.CenterZ, null, mill.Id));
@@ -129,7 +135,7 @@ public static class BuildingUiTests
         int food0 = a.VillageCount(Team, VillageRules.Food);
         bool inside = false, carried = false, wentOut = false;
         a.MillEntered += (w, b, @in) => wentOut |= !@in && w.Id == id;
-        Run(a, c, 80, () =>
+        Run(a, c, 2 * FoodRules.MillSeconds + 40, () =>
         {
             inside |= u.Activity == UnitActivity.Inside;
             carried |= u.Carry == FoodRules.Bread && u.CarryCount > 0 && u.Activity != UnitActivity.Inside;
@@ -137,8 +143,8 @@ public static class BuildingUiTests
         });
         Assert.True(inside, "the miller went inside to grind");
         Assert.True(wentOut, "he came out");
-        Assert.Equal(2, a.MillBatches, "2 bread from 17 grain");
-        Assert.Equal(1, GameAuthority.StoredCount(mill, FoodRules.Grain), "1 grain left (8 per bread)");
+        Assert.Equal(2, a.MillBatches, "2 bread from 13 grain");
+        Assert.Equal(1, GameAuthority.StoredCount(mill, FoodRules.Grain), "1 grain left (6 per bread)");
         Assert.True(carried, "he carried the bread himself");
         Assert.True(a.VillageCount(Team, VillageRules.Food) > food0, "the bread arrived in the stockpile (Nahrung)");
         Assert.True(u.Activity != UnitActivity.Inside, "outside while there is nothing to grind");

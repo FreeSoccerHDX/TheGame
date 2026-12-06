@@ -46,10 +46,10 @@ public static class FoodRules
     public const int RipeStage = 4;
 
     // ---------------------------------------------------------------- mill
-    /// <summary>0.15: 8 grain per bread (was 2); the mill works like a recipe (WorkRecipe, GameAuthority.MillWork.cs).</summary>
-    public const int GrainPerBread = 8;
-    /// <summary>Seconds of milling and baking per bread.</summary>
-    public const double MillSeconds = 5;
+    /// <summary>0.15: 8 grain per bread (was 2); 0.34: 6; the mill works like a recipe (WorkRecipe, GameAuthority.MillWork.cs).</summary>
+    public const int GrainPerBread = 6;
+    /// <summary>Seconds of milling and baking per bread (0.34: 30 s at level 1; every level adds a miller, each adds his time to the batch).</summary>
+    public const double MillSeconds = 30;
 
     // ---------------------------------------------------------------- fisher, hunter, gatherer
     public const double FishSeconds = 8;

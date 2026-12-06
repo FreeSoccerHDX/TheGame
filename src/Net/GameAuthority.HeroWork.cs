@@ -73,6 +73,11 @@ public sealed partial class GameAuthority
             Sink?.Send(netId, new NoticeEvent(VillageRules.TextWellNoWork, true));
             return;
         }
+        if (HeroWorkRules.CanWork(def) && !HeroWorkRules.HeroMayWork(def)) // 0.34: only the field; elsewhere only workers produce
+        {
+            Sink?.Send(netId, new NoticeEvent(HeroWorkRules.TextOnlyWorkers, true));
+            return;
+        }
         if (!HeroWorkRules.CanWork(def) || b.Construction != null || VillageRules.TeamOf(b) != TeamOf(netId))
         {
             Sink?.Send(netId, new NoticeEvent(HeroWorkRules.TextCannot, true));
@@ -260,8 +265,9 @@ public sealed partial class GameAuthority
         int team = VillageRules.TeamOf(b);
         if (j.Item == null)
         {
-            (j.Item, j.Rate) = MineRules.Pick(def.Mine, -1 - team, j.Trip);
+            (j.Item, j.Rate) = MinePick(b, def, -1 - team, j.Trip); // 0.34: iron veins
             if (j.Item == null) return false;
+            MineLoadStarted(b);
         }
         if (Village == null || !Buildings.All.Any(o => VillageRules.TeamOf(o) == team && IsDropOff(o)) || FreeOf(team, j.Item, fresh: false) <= 0) return false;
         j.Timer += dt * j.Rate * GatherFactor(team, ResourceKind.Rock);

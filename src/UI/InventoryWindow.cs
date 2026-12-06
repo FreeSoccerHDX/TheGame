@@ -353,7 +353,7 @@ public partial class InventoryWindow : Control
             Actions.Send(new Net.SocketRuneCommand(index, -1));
             return true;
         }
-        if (!stack.IsEmpty && EquipmentRules.IsEquipment(stack.Item)) // 0.16: right click puts the item on (character window, tab Ausrüstung)
+        if (!stack.IsEmpty && (EquipmentRules.IsEquipment(stack.Item) || GearRules.SlotFor(stack.Item) >= 0)) // 0.16: right click puts the item on (character window, tab Ausrüstung); 0.34 weapons and tools into their gear slot
         {
             Actions.Send(new Net.EquipCommand(index));
             return true;

@@ -17,9 +17,9 @@ public static class OrderTests
     {
         add("orders: a far placement waits until the hero walked there (no site, no worker before), then is placed and built", PlacementAfterWalk);
         add("orders: workers sent to a field or mill are employed at once (no idle wait), extra ones walk next to it", OrderedWorkersStartAtOnce);
-        add("orders: the hero works at a field (sows, harvests) and a mill (grinds) like a worker; walking away stops it", HeroWorksAtFieldAndMill);
-        add("orders: the hero hews stone at a mine's portal like one miner (straight into the stockpile, waits when full)", HeroWorksAtMine);
-        add("orders: the hero plants saplings at a forester (store first, then stockpile) in the work area, one per cycle", HeroWorksAtForester);
+        add("orders: the hero works at a field (sows, harvests) like a worker; walking away stops it; 0.34: not at the mill (grain in by hand)", HeroWorksAtFieldAndMill);
+        add("orders: 0.34: the hero does not work at a mine (only workers; a notice says so)", HeroWorksAtMine);
+        add("orders: 0.34: the hero does not plant at a forester (only workers)", HeroWorksAtForester);
     }
 
     sealed class NoNodes : INodeLookup
@@ -146,69 +146,35 @@ public static class OrderTests
 
     static void HeroWorksAtMine()
     {
+        // 0.34: only workers work at a mine; the hero is refused with a notice (he opens the window to take things out).
         var (a, c, sink, inv) = Setup(sites: false);
         var mineDef = BuildingDatabase.Get(MineRules.Mine);
-        Assert.True(HeroWorkRules.CanWork(mineDef) && HeroWorkRules.CanWork(MineRules.Mine), "rules: the mine yes");
-        Assert.Equal("pickaxe", HeroWorkRules.ToolOf(MineRules.Mine), "pickaxe pose");
-        Assert.Equal("öffnen", BuildingUseRules.Verb(mineDef), "hover verb (0.15: the window; Mitarbeiten is a button there)");
+        Assert.True(HeroWorkRules.CanWork(mineDef) && !HeroWorkRules.HeroMayWork(mineDef), "rules: a work building, but no Mitarbeiten");
+        Assert.Equal("öffnen", BuildingUseRules.Verb(mineDef), "hover verb (the window)");
         var mine = a.Buildings.Add(new Building { Def = MineRules.Mine, X = 10, Z = 10, Team = Team });
         var (px, pz) = MineRules.Portal(mine, mineDef);
-        // No drop-off: nothing to put the stone in, he waits.
         a.UpdatePosition(Me, px, pz, false);
+        sink.Events.Clear();
         a.Handle(Me, new HeroWorkCommand(mine.Id));
-        Assert.Equal(mine.Id, a.HeroWorkOf(Me), "working at the mine (from the portal)");
-        Run(a, c, 1.0);
-        Assert.False(a.HeroWorkBusy(Me), "no store: waiting");
-        var tc = a.Buildings.Add(new Building { Def = VillageRules.TownCenter, X = -10, Z = -10, Team = Team });
-        a.Village.Take(Team, MineRules.Stone, a.VillageCount(Team, MineRules.Stone) - 190); // 10 below the town centre's room
-        int stone0 = a.VillageCount(Team, MineRules.Stone);
-        double perItem = HeroWorkRules.MineItemSeconds(mineDef);
-        Run(a, c, perItem * 3 + 1);
-        Assert.True(a.HeroWorkBusy(Me), $"hewing (working at #{a.HeroWorkOf(Me)}, stone {a.VillageCount(Team, MineRules.Stone) - stone0}, free {a.StorageCapacity(Team, MineRules.Stone)})");
-        int got = a.VillageCount(Team, MineRules.Stone) - stone0;
-        Assert.True(got >= 2 && got <= 4, $"one miner's rate straight into the stockpile: {got} stone in {perItem * 3 + 1:0} s");
-        Assert.Equal(got, a.HeroMined, "counted");
-        Assert.Equal(0, inv.Count(MineRules.Stone), "nothing in the hero's inventory");
-        Assert.Equal(0, a.InsideCount(mine.Id), "he stays outside (visible at the portal)");
-        Assert.True(mine.Food == null, "no food state on the mine");
-        // A full store: he waits.
-        a.VillageDeposit(Team, MineRules.Stone, 1000);
-        Run(a, c, perItem + 1);
-        Assert.False(a.HeroWorkBusy(Me), "store full: waiting");
-        // Walking away stops it.
-        a.UpdatePosition(Me, px + 20, pz, false);
-        Run(a, c, 0.2);
-        Assert.Equal(0L, a.HeroWorkOf(Me), "walking away stops the work");
-        Assert.True(sink.Events.OfType<HeroWorkEvent>().Any(e => e.NetId == Me && !e.Working && e.BuildingId == mine.Id), "stop broadcast");
+        Assert.Equal(0L, a.HeroWorkOf(Me), "not working at the mine");
+        Assert.True(sink.Events.OfType<NoticeEvent>().Any(n => n.Text == HeroWorkRules.TextOnlyWorkers), "notice: only workers");
+        Run(a, c, 2.0);
+        Assert.Equal(0, a.HeroMined, "nothing mined");
     }
 
     static void HeroWorksAtForester()
     {
+        // 0.34: the forester is the workers' job too.
         var (a, c, sink, inv) = Setup(sites: false);
-        Assert.True(HeroWorkRules.CanWork(FoodRules.Forester), "rules: the forester yes");
+        Assert.True(HeroWorkRules.CanWork(FoodRules.Forester) && !HeroWorkRules.HeroMayWork(FoodRules.Forester), "rules: no Mitarbeiten at the forester");
         var forester = a.Buildings.Add(new Building { Def = FoodRules.Forester, X = 0, Z = 0, Team = Team });
         var f = forester.GetFootprint();
         a.UpdatePosition(Me, f.CenterX, f.Z0 - 1.0, false);
-        a.Handle(Me, new HeroWorkCommand(forester.Id));
-        Assert.Equal(forester.Id, a.HeroWorkOf(Me), "working at the forester");
-        // No saplings anywhere: waiting.
-        Run(a, c, 1.0);
-        Assert.False(a.HeroWorkBusy(Me), "no saplings: waiting");
-        // One in the forester's store, two in the stockpile: the store goes first.
         a.InsertInto(forester, ForestryRules.SaplingBroadleaf, 1);
-        a.VillageDeposit(Team, ForestryRules.SaplingConifer, 2);
-        double cycle = HeroWorkRules.CycleSeconds(FoodRules.Forester);
-        Run(a, c, cycle + 0.5);
-        Assert.Equal(1, a.HeroPlanted, "one sapling per cycle");
-        Assert.Equal(0, GameAuthority.StoredCount(forester, ForestryRules.SaplingBroadleaf), "taken from the forester's store first");
-        Assert.Equal(2, a.VillageCount(Team, ForestryRules.SaplingConifer), "stockpile untouched so far");
-        Run(a, c, cycle * 2 + 0.5);
-        Assert.Equal(3, a.HeroPlanted, "then from the stockpile");
-        Assert.Equal(0, a.VillageCount(Team, ForestryRules.SaplingConifer), "stockpile used");
-        Assert.Equal(3, a.GrowingSaplings(forester), "three saplings grow in the work area");
-        Run(a, c, 1.0);
-        Assert.False(a.HeroWorkBusy(Me), "out of saplings: waiting");
-        Assert.Equal(0, inv.Count(ForestryRules.SaplingConifer), "nothing from or into the hero's inventory");
+        a.Handle(Me, new HeroWorkCommand(forester.Id));
+        Assert.Equal(0L, a.HeroWorkOf(Me), "not working at the forester");
+        Run(a, c, HeroWorkRules.CycleSeconds(FoodRules.Forester) + 0.5);
+        Assert.Equal(0, a.HeroPlanted, "nothing planted by the hero");
     }
 
     static void HeroWorksAtFieldAndMill()
@@ -247,18 +213,19 @@ public static class OrderTests
         Assert.Equal(0L, a.HeroWorkOf(Me), "walking away stops the work");
         Assert.True(sink.Events.OfType<HeroWorkEvent>().Any(e => e.NetId == Me && !e.Working), "stop broadcast");
 
-        // Mill: grinds bread from grain with nobody employed; Stop ends it.
+        // 0.34 mill: the hero is refused (only workers grind); he may put grain in by hand.
         var mill = a.Buildings.Add(new Building { Def = FoodRules.Mill, X = 20, Z = 2, Team = Team });
-        a.InsertInto(mill, FoodRules.Grain, FoodRules.GrainPerBread * 2);
         var mf = mill.GetFootprint();
         a.UpdatePosition(Me, mf.CenterX, mf.Z0 - 1.0, false);
+        sink.Events.Clear();
         a.Handle(Me, new HeroWorkCommand(mill.Id));
-        Run(a, c, FoodRules.MillSeconds + 0.5);
-        Assert.True(GameAuthority.StoredCount(mill, FoodRules.Bread) >= 1, "the hero ground bread");
-        Assert.True(mill.Food?.Working == true, "the mill's sail turns while he works");
-        a.Handle(Me, new HeroWorkCommand(mill.Id, true));
-        Assert.Equal(0L, a.HeroWorkOf(Me), "stop command ends it");
-        Run(a, c, 2.0);
-        Assert.False(mill.Food?.Working == true, "the sail stops without him");
+        Assert.Equal(0L, a.HeroWorkOf(Me), "no Mitarbeiten at the mill");
+        Assert.True(sink.Events.OfType<NoticeEvent>().Any(n => n.Text == HeroWorkRules.TextOnlyWorkers), "notice: only workers");
+        inv.Add(FoodRules.Grain, 7);
+        int slot = inv.ToData().First(s => s != null && s.Item == FoodRules.Grain).Slot;
+        a.Handle(Me, new StorageTransferCommand(mill.Id, true, slot, -1, 0));
+        Assert.Equal(7, GameAuthority.StoredCount(mill, FoodRules.Grain), "grain put into the mill by hand");
+        Run(a, c, FoodRules.MillSeconds + 1);
+        Assert.Equal(0, GameAuthority.StoredCount(mill, FoodRules.Bread), "no bread without a miller");
     }
 }

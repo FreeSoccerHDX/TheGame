@@ -102,7 +102,8 @@ public partial class Main
             _session.Actions.Send(new VillageDepositCommand(tc.Id, Wood));
             await Frames(2);
 
-            // 4) Drinking with a real click: water rises over several seconds until full, paid from the water stock.
+            // 4) Drinking at the town centre (0.34: no "Dorfbrunnen" part in the window any more; the command still works):
+            // water rises over several seconds until full, paid from the water stock.
             const string W = VillageRules.Water;
             store.Take(team, W, store.Count(team, W));
             _authority.Village.Add(team, W, 60);
@@ -111,27 +112,27 @@ public partial class Main
             await Frames(3);
             Click(w.TabRect(VillageWindow.TabVillage).GetCenter()); // 0.32: the well sits on the tab "Dorf"
             await Frames(3);
-            bool shown = w.DrinkShown;
+            bool shown = !w.DrinkShown; // 0.34: gone
             ulong t0 = Time.GetTicksMsec();
-            Click(w.DrinkRect.GetCenter());
+            _session.Actions.Send(new TownDrinkCommand(tc.Id));
             await Frames(3);
-            bool started = w.Drinking && _authority.IsDrinkingAtTownCentre(NetConst.HostNetId);
+            bool started = _authority.IsDrinkingAtTownCentre(NetConst.HostNetId);
             await Wait(1.5);
             float mid = vitals.Water;
-            double bar = w.DrinkBarValue;
+            double bar = mid / PlayerVitals.Max;
             await Shot(dir, "towncentre_drink");
             bool full = await WaitFor(() => !_authority.IsDrinkingAtTownCentre(NetConst.HostNetId), 12);
             double secs = (Time.GetTicksMsec() - t0) / 1000.0;
             await Frames(2);
-            bool rose = mid > 31f && mid < 80f && bar > 0.3 && full && vitals.Water >= PlayerVitals.Max - 0.01f && !w.Drinking && secs >= 3;
+            bool rose = mid > 31f && mid < 80f && bar > 0.3 && full && vitals.Water >= PlayerVitals.Max - 0.01f && secs >= 3;
             int stockAfter = store.Count(team, W), paid = 60 - stockAfter; // 70 points = 35 units
             bool fromStock = paid >= 34 && paid <= 36;
-            GD.Print(Inv($"[auto] towncentre: drink shown {shown}, started {started}, water 30 -> {mid:0.0} after 1.5 s (bar {bar:0.00}) -> {vitals.Water:0.0} in {secs:0.0} s, water stock 60 -> {stockAfter} ok={shown && started && rose && fromStock}"));
+            GD.Print(Inv($"[auto] towncentre: no drink part in the window {shown}, started {started}, water 30 -> {mid:0.0} after 1.5 s (bar {bar:0.00}) -> {vitals.Water:0.0} in {secs:0.0} s, water stock 60 -> {stockAfter} ok={shown && started && rose && fromStock}"));
 
             // 5) Walking away stops drinking.
             vitals.Set(vitals.Food, 30f);
             await Frames(2);
-            w.PressDrink();
+            _session.Actions.Send(new TownDrinkCommand(tc.Id));
             await Wait(1.0);
             bool before = _authority.IsDrinkingAtTownCentre(NetConst.HostNetId);
             _world.TeleportPlayer(f.CenterX + 25, f.Z0 + f.D + 12);
@@ -148,13 +149,13 @@ public partial class Main
             store.Raise(team);
             p.RaiseBuildingUsed(tc);
             await Frames(3);
-            bool buttonOff = w.IsOpen && w.DrinkShown && !w.PressDrink();
+            bool buttonOff = w.IsOpen && !w.DrinkShown; // 0.34: no button at all
             notices.Clear();
             _session.Actions.Send(new TownDrinkCommand(tc.Id));
             await Frames(2);
             bool emptyRefused = !_authority.IsDrinkingAtTownCentre(NetConst.HostNetId) && notices.Contains(VillageRules.TextNoWaterStock);
             await Shot(dir, "towncentre_nowater");
-            GD.Print($"[auto] towncentre: empty water stock: button disabled {buttonOff}, authority refused {emptyRefused} ok={buttonOff && emptyRefused}");
+            GD.Print($"[auto] towncentre: empty water stock: no button {buttonOff}, authority refused {emptyRefused} ok={buttonOff && emptyRefused}");
             w.Close();
             _hud.Inventory.Close();
 
@@ -310,8 +311,16 @@ public partial class Main
             }
             else
             {
-            bool drinkPressed = w.PressDrink();
-            bool started = await WaitFor(() => !InGame || w.Drinking, 5);
+            // 0.34: the window has no "Trinken" any more: the command still works (TownDrinkEvent tells when it runs).
+            bool tcDrinking = false;
+            void OnDrink(GameEvent e)
+            {
+                if (e is TownDrinkEvent d && d.BuildingId == tc.Id) tcDrinking = d.Active;
+            }
+            _session.Actions.EventReceived += OnDrink;
+            bool drinkPressed = !w.DrinkShown;
+            _session.Actions.Send(new TownDrinkCommand(tc.Id));
+            bool started = await WaitFor(() => !InGame || tcDrinking, 5);
             ulong t0 = Time.GetTicksMsec();
             var seen = new List<float>();
             void OnVitals()
@@ -319,8 +328,9 @@ public partial class Main
                 if (seen.Count == 0 || Math.Abs(seen[^1] - v.Water) > 0.01f) seen.Add(v.Water);
             }
             v.Changed += OnVitals;
-            bool full = await WaitFor(() => !InGame || (!w.Drinking && v.Water >= PlayerVitals.Max - 0.6f), 15);
+            bool full = await WaitFor(() => !InGame || (!tcDrinking && v.Water >= PlayerVitals.Max - 0.6f), 15);
             v.Changed -= OnVitals;
+            _session.Actions.EventReceived -= OnDrink;
             if (!InGame) return;
             double secs = (Time.GetTicksMsec() - t0) / 1000.0;
             int steps = seen.Count(x => x > 41f && x < PlayerVitals.Max - 1f);
@@ -418,7 +428,7 @@ public partial class Main
             if (e is NoticeEvent n && n.Text == VillageRules.TextUseWell) hint = true;
         }
         await Frames(3);
-        bool buttonOff = !w.PressDrink();
+        bool buttonOff = !w.DrinkShown; // 0.34: no button at all
         float water0 = _session.Vitals.Water;
         _session.Actions.EventReceived += OnNotice;
         try
@@ -431,7 +441,7 @@ public partial class Main
         {
             _session.Actions.EventReceived -= OnNotice;
         }
-        return (hint && !w.Drinking && _session.Vitals.Water <= water0 + 0.5f, buttonOff);
+        return (hint && _session.Vitals.Water <= water0 + 0.5f, buttonOff);
     }
 
     /// <summary>MP: places a well (stockpile pays, debug grant), employs a worker through the job board ("Nahrung" off, "Bauen" on: wells are always staffed) and waits until the water stock rises. Prints "[mp] towncentre well: …".</summary>

@@ -175,6 +175,19 @@
       "duration": 4.0,
       "station": "furnace",
     },
+    // 0.34 (agent E): smelting iron (fuel: wood or charcoal, the furnace's "fuel" list).
+    {
+      "id": "recipe.iron_bar",
+      "name": "Eisen schmelzen",
+      "inputs": [
+        { "item": "item.iron_ore", "count": 2 },
+      ],
+      "outputs": [
+        { "item": "item.iron_bar", "count": 1 },
+      ],
+      "duration": 6.0,
+      "station": "furnace",
+    },
     {
       "id": "recipe.saw_planks",
       "name": "Bretter sägen",
@@ -275,6 +288,71 @@
       ],
       "duration": 5.0,
       "station": "workbench",
+    },
+    // 0.34: bread by hand at the hero's workbench, slower and dearer than the mill (6 grain in 30 s).
+    {
+      "id": "recipe.bread_hand",
+      "name": "Brot backen",
+      "inputs": [
+        { "item": "item.grain", "count": 12 },
+      ],
+      "outputs": [
+        { "item": "item.bread", "count": 1 },
+      ],
+      "duration": 40.0,
+      "station": "workbench",
+    },
+    // 0.34 weapons (agent D): the hero's Waffenwerkbank (building.weapon_bench, research "Waffenhandwerk" in the Kaserne).
+    {
+      "id": "recipe.sword_bench",
+      "name": "Schwert",
+      "inputs": [
+        { "item": "item.iron_bar", "count": 2 },
+        { "item": "item.wood", "count": 1 },
+      ],
+      "outputs": [
+        { "item": "item.sword", "count": 1 },
+      ],
+      "duration": 8.0,
+      "station": "weapon_bench",
+    },
+    {
+      "id": "recipe.spear_bench",
+      "name": "Speer",
+      "inputs": [
+        { "item": "item.wood", "count": 3 },
+        { "item": "item.stone", "count": 2 },
+      ],
+      "outputs": [
+        { "item": "item.spear", "count": 1 },
+      ],
+      "duration": 5.0,
+      "station": "weapon_bench",
+    },
+    {
+      "id": "recipe.bow_bench",
+      "name": "Bogen",
+      "inputs": [
+        { "item": "item.wood", "count": 4 },
+      ],
+      "outputs": [
+        { "item": "item.bow", "count": 1 },
+      ],
+      "duration": 5.0,
+      "station": "weapon_bench",
+    },
+    {
+      "id": "recipe.arrows_bench",
+      "name": "Pfeile (10)",
+      "inputs": [
+        { "item": "item.sticks", "count": 2 },
+        { "item": "item.stone", "count": 1 },
+      ],
+      "outputs": [
+        { "item": "item.arrows", "count": 10 },
+      ],
+      "duration": 4.0,
+      "station": "weapon_bench",
     },
   ],
 }

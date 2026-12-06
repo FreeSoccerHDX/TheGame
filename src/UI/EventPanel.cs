@@ -23,10 +23,15 @@ public partial class EventPanel : Control
     const float Width = 400;
     const double AutoHideSeconds = 25;
     const int LogLines = 8;
+    /// <summary>0.34: room kept free right of the scrolling content for the scroll bar (the bar never covers text or buttons).</summary>
+    const float ScrollRoom = 14;
+    /// <summary>0.34: fixed width of the scrolling content (so the text wraps the same with or without the bar: no flicker).</summary>
+    const float ContentWidth = Width - 32 - ScrollRoom;
 
     readonly PanelContainer _card;
     readonly ScrollContainer _cardScroll;
     readonly VBoxContainer _cardCol;
+    readonly Button _closeButton;
     readonly Label _tag;
     readonly Label _title;
     readonly Label _text;
@@ -55,6 +60,7 @@ public partial class EventPanel : Control
         {
             p = new EventPanel { Name = "Events" };
             hud.AddChild(p);
+            HudOrder.BelowWindows(hud, p); // 0.34: the inventory and other windows cover the "Ereignisse" button and the card
         }
         p.Bind(session);
         return p;
@@ -77,6 +83,10 @@ public partial class EventPanel : Control
     public Rect2 CardRect => _card.Visible ? _card.GetGlobalRect() : new Rect2();
     /// <summary>0.31: the "Ereignisse" button (tests: it never overlaps "Untätige Arbeiter").</summary>
     public Rect2 BadgeRect => _badge.Visible ? _badge.GetGlobalRect() : new Rect2();
+    /// <summary>0.34 tests: the card's × button, its scroll bar (empty while hidden) and the scrolling content.</summary>
+    public Rect2 CloseRect => _card.Visible ? _closeButton.GetGlobalRect() : new Rect2();
+    public Rect2 ScrollBarRect => _card.Visible && _cardScroll.GetVScrollBar() is { Visible: true } bar ? bar.GetGlobalRect() : new Rect2();
+    public Rect2 ContentRect => _card.Visible ? _cardCol.GetGlobalRect() : new Rect2();
 
     public EventPanel()
     {
@@ -88,18 +98,23 @@ public partial class EventPanel : Control
         _card.CustomMinimumSize = new Vector2(Width, 0);
         AddChild(_card);
         // 0.33: the card's content scrolls when it would be higher than the room left (HudColumn.EventsMaxHeight).
+        // 0.34: the head (tag and ×) stays above the scrolling part, and the content has a fixed width with room for
+        // the scroll bar: the × no longer sits on the bar, and the bar no longer flickers on and off.
+        var outer = UiTheme.VBox(6);
+        _card.AddChild(outer);
+        var head = UiTheme.HBox(8);
+        outer.AddChild(head);
         _cardScroll = new ScrollContainer { Name = "Scroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        _card.AddChild(_cardScroll);
+        outer.AddChild(_cardScroll);
         var col = _cardCol = UiTheme.VBox(6);
-        col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        col.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        col.CustomMinimumSize = new Vector2(ContentWidth, 0);
         _cardScroll.AddChild(col);
 
-        var head = UiTheme.HBox(8);
-        col.AddChild(head);
         _tag = UiTheme.Label("", 13, UiTheme.TextDim, bold: true);
         _tag.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(_tag);
-        var close = UiTheme.Button("×", 30, 26, 16);
+        var close = _closeButton = UiTheme.Button("×", 30, 26, 16);
         close.TooltipText = "Schließen";
         close.Pressed += () =>
         {
@@ -113,7 +128,7 @@ public partial class EventPanel : Control
         col.AddChild(_title);
         _text = UiTheme.Label("", 16, UiTheme.Text);
         _text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _text.CustomMinimumSize = new Vector2(Width - 34, 0);
+        _text.CustomMinimumSize = new Vector2(ContentWidth, 0);
         col.AddChild(_text);
         _effects = UiTheme.VBox(2);
         col.AddChild(_effects);
@@ -124,7 +139,7 @@ public partial class EventPanel : Control
         col.AddChild(_deadline);
         _decision = UiTheme.Label("", 15, UiTheme.Positive);
         _decision.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _decision.CustomMinimumSize = new Vector2(Width - 34, 0);
+        _decision.CustomMinimumSize = new Vector2(ContentWidth, 0);
         col.AddChild(_decision);
 
         _logToggle = UiTheme.Button("Chronik ▾", 0, 30, 14);
@@ -241,7 +256,7 @@ public partial class EventPanel : Control
         if (_card.Visible)
         {
             var content = _cardCol.GetCombinedMinimumSize();
-            float max = HudColumn.EventsMaxHeight(screen.Y) - 24; // the card's margins
+            float max = HudColumn.EventsMaxHeight(screen.Y) - 24 - 6 - _closeButton.GetCombinedMinimumSize().Y; // the card's margins and the head (0.34)
             float h = Math.Min(content.Y, max);
             var want = new Vector2(Width - 32, h);
             if (_cardScroll.CustomMinimumSize.DistanceTo(want) > 0.5f) _cardScroll.CustomMinimumSize = want;
@@ -288,7 +303,7 @@ public partial class EventPanel : Control
                 for (int i = 0; i < e.Choices.Count; i++)
                 {
                     string cost = e.Costs != null && i < e.Costs.Count ? e.Costs[i] : "";
-                    var b = UiTheme.Button(e.Choices[i], Width - 34, 40, 16);
+                    var b = UiTheme.Button(e.Choices[i], ContentWidth, 40, 16);
                     b.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                     bool ok = def == null || i >= def.Choices.Count || EventRules.Affordable(def.Choices[i], stock);
                     b.Disabled = !ok;

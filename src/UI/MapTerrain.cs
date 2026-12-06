@@ -20,7 +20,7 @@ namespace ModularSandbox.UI;
 /// </summary>
 public sealed class MapTerrain : IDisposable
 {
-    public enum Kind { Biome, Resources }
+    public enum Kind { Biome, Resources, Ore } // 0.34: Ore = the ore deposits for mines (VeinRules: iron, coal)
 
     public const int ChunkPx = 128;
     public const int MaxJobs = 3;
@@ -31,14 +31,14 @@ public sealed class MapTerrain : IDisposable
 
     sealed class Chunk
     {
-        public ImageTexture Biome, Resources;
+        public ImageTexture Biome, Resources, Iron;
         public bool Pending;
         public ulong LastUsed;
     }
 
     readonly WorldGenerator _gen;
     readonly Dictionary<Key, Chunk> _chunks = new();
-    readonly ConcurrentQueue<(Key Key, byte[] Biome, byte[] Res, double Ms)> _done = new();
+    readonly ConcurrentQueue<(Key Key, byte[] Biome, byte[] Res, byte[] Iron, double Ms)> _done = new();
     readonly CancellationTokenSource _cts = new();
     readonly Dictionary<Key, float> _wanted = new();
     int _running;
@@ -148,7 +148,7 @@ public sealed class MapTerrain : IDisposable
         tex = null;
         if (!_chunks.TryGetValue(key, out var ch) || ch.Pending) return false;
         ch.LastUsed = _frame;
-        tex = kind == Kind.Biome ? ch.Biome : ch.Resources;
+        tex = kind == Kind.Biome ? ch.Biome : kind == Kind.Ore ? ch.Iron : ch.Resources;
         return tex != null;
     }
 
@@ -172,6 +172,7 @@ public sealed class MapTerrain : IDisposable
             }
             ch.Biome = ImageTexture.CreateFromImage(Image.CreateFromData(ChunkPx, ChunkPx, false, Image.Format.Rgb8, r.Biome));
             ch.Resources = ImageTexture.CreateFromImage(Image.CreateFromData(ChunkPx, ChunkPx, false, Image.Format.Rgba8, r.Res));
+            ch.Iron = r.Iron == null ? null : ImageTexture.CreateFromImage(Image.CreateFromData(ChunkPx, ChunkPx, false, Image.Format.Rgba8, r.Iron)); // 0.34
             ch.Pending = false;
             ch.LastUsed = Engine.GetProcessFrames();
             ReadyCount++;
@@ -207,17 +208,17 @@ public sealed class MapTerrain : IDisposable
         {
             if (token.IsCancellationRequested)
             {
-                _done.Enqueue((key, null, null, 0));
+                _done.Enqueue((key, null, null, null, 0));
                 return;
             }
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            var (biome, res) = Render(_gen, key.Lod, key.X, key.Z, token);
-            _done.Enqueue((key, biome, res, sw.Elapsed.TotalMilliseconds));
+            var (biome, res, iron) = Render(_gen, key.Lod, key.X, key.Z, token);
+            _done.Enqueue((key, biome, res, iron, sw.Elapsed.TotalMilliseconds));
         }
         catch (Exception e)
         {
             GD.PushWarning($"[map] chunk {key} failed: {e.Message}");
-            _done.Enqueue((key, null, null, 0));
+            _done.Enqueue((key, null, null, null, 0));
         }
     }
 
@@ -225,6 +226,8 @@ public sealed class MapTerrain : IDisposable
 
     static readonly Color DeepWater = new(0.07f, 0.17f, 0.33f), ShallowWater = new(0.24f, 0.47f, 0.62f);
     static readonly Color Forest = new(0.07f, 0.24f, 0.09f), RockColor = new(0.68f, 0.66f, 0.62f);
+    static readonly Color IronColor = new(0.90f, 0.50f, 0.22f), IronRich = new(0.78f, 0.14f, 0.04f); // 0.34
+    static readonly Color CoalColor = new(0.30f, 0.30f, 0.32f), CoalRich = new(0.05f, 0.05f, 0.06f); // 0.34
 
     /// <summary>Colour of a ground material of the generator (unknown materials: grey).</summary>
     static Color MaterialColor(int m) => m switch
@@ -244,7 +247,7 @@ public sealed class MapTerrain : IDisposable
     /// Biome (RGB8) and resource (RGBA8) pixels of one chunk. Heights on a grid with a one-pixel border
     /// give the slope and the hill shading (light from the north-west).
     /// </summary>
-    internal static (byte[] Biome, byte[] Res) Render(WorldGenerator gen, int lod, int cx, int cz, CancellationToken token)
+    internal static (byte[] Biome, byte[] Res, byte[] Iron) Render(WorldGenerator gen, int lod, int cx, int cz, CancellationToken token)
     {
         const int border = 2;
         int n = ChunkPx + 2 * border;
@@ -259,7 +262,7 @@ public sealed class MapTerrain : IDisposable
                 double x = x0 + (i - border + 0.5) * mpp;
                 h[j * n + i] = gen.InBounds(x, z) ? gen.HeightWithoutCaves(x, z) : -90f; // 0.16: cave instances stay off the map
             }
-            if (token.IsCancellationRequested) return (null, null);
+            if (token.IsCancellationRequested) return (null, null, null);
         }
 
         int mats = WorldGenerator.MaterialCount;
@@ -267,6 +270,7 @@ public sealed class MapTerrain : IDisposable
         for (int m = 0; m < mats; m++) palette[m] = MaterialColor(m);
         var biome = new byte[ChunkPx * ChunkPx * 3];
         var res = new byte[ChunkPx * ChunkPx * 4];
+        var iron = new byte[ChunkPx * ChunkPx * 4]; // 0.34: rust red, stronger the richer (IronRules.Share); faint off rock and slopes
         Span<float> w = stackalloc float[mats];
         // Coarse levels smooth the slopes: shade them a little more. Fine levels take the slope over ±2 pixels,
         // so the small bumps of the detail noise do not show as a blotchy pattern.
@@ -274,7 +278,7 @@ public sealed class MapTerrain : IDisposable
         int d = lod <= 2 ? 2 : 1;
         for (int py = 0; py < ChunkPx; py++)
         {
-            if (token.IsCancellationRequested) return (null, null);
+            if (token.IsCancellationRequested) return (null, null, null);
             double z = z0 + (py + 0.5) * mpp;
             for (int px = 0; px < ChunkPx; px++)
             {
@@ -285,7 +289,7 @@ public sealed class MapTerrain : IDisposable
                 float dz = (float)((h[gi + d * n] - h[gi - d * n]) / (2 * d * mpp));
                 float shade = Mathf.Clamp(1f + (dx + dz) * 0.5f * shadeGain, 0.55f, 1.35f);
                 Color col;
-                float tree = 0f, rock = 0f;
+                float tree = 0f, rock = 0f, steep = 0f;
                 if (hc < 0f || !gen.InBounds(x, z))
                 {
                     col = ShallowWater.Lerp(DeepWater, Mathf.Clamp(-hc / 45f, 0f, 1f));
@@ -294,6 +298,7 @@ public sealed class MapTerrain : IDisposable
                 else
                 {
                     float slope = 1f - 1f / Mathf.Sqrt(1f + dx * dx + dz * dz);
+                    steep = slope;
                     gen.Climate(x, z, hc, out float t, out float m);
                     gen.Materials(x, z, hc, slope, t, m, w);
                     float r = 0, g = 0, b = 0;
@@ -326,9 +331,24 @@ public sealed class MapTerrain : IDisposable
                     res[ri + 2] = ToByte(rc.B);
                     res[ri + 3] = ToByte(a);
                 }
+                // 0.34: ore deposits (VeinRules): iron rust red, coal near black; the richer, the stronger.
+                if (hc >= 0f && gen.InBounds(x, z))
+                {
+                    var (vk, vs) = ModularSandbox.Game.VeinRules.At(gen.Seed, x, z);
+                    float strength = ModularSandbox.Game.VeinRules.MapStrength(vs);
+                    if (vk != ModularSandbox.Game.VeinKind.None && strength > 0f)
+                    {
+                        float ia = 0.55f + 0.4f * strength;
+                        var ic = (vk == ModularSandbox.Game.VeinKind.Coal ? CoalColor.Lerp(CoalRich, strength) : IronColor.Lerp(IronRich, strength)) * Mathf.Clamp(shade, 0.9f, 1.1f);
+                        iron[ri] = ToByte(ic.R);
+                        iron[ri + 1] = ToByte(ic.G);
+                        iron[ri + 2] = ToByte(ic.B);
+                        iron[ri + 3] = ToByte(ia);
+                    }
+                }
             }
         }
-        return (biome, res);
+        return (biome, res, iron);
     }
 
     static byte ToByte(float v) => (byte)Math.Clamp((int)(v * 255f + 0.5f), 0, 255);

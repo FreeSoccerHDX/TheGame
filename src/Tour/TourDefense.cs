@@ -40,6 +40,7 @@ public partial class Main
         var pal = BuildingDatabase.Get(DefenseRules.Palisade);
         var gateDef = BuildingDatabase.Get(DefenseRules.Gate);
         var towerDef = BuildingDatabase.Get(DefenseRules.Watchtower);
+        var built0 = _session.Buildings.All.Select(b => b.Id).ToHashSet(); // 0.34: the ring is torn down again at the end
         try
         {
             var tf = tc.GetFootprint();
@@ -291,7 +292,7 @@ public partial class Main
             // Two fresh workers beside the tower: the alarm picks the nearest sheltering worker, and in the full tour the
             // others may be anywhere (outside the ring, in a mine, hurt) – the archer must not depend on them.
             var tfp = tower.GetFootprint();
-            for (int i = 0; i < 2; i++) workers.Add(_authority.SpawnWorker(team, tfp.CenterX - 0.8 + 1.6 * i, tfp.Z0 - 1.2));
+            for (int i = 0; i < 2; i++) _authority.SpawnSoldier(team, MilitaryRules.Archer, tfp.CenterX - 0.8 + 1.6 * i, tfp.Z0 - 1.2); // 0.34: only Bogenschützen garrison towers (the alarm calls idle archers near it)
             await Frames(2);
             _session.Actions.Send(new AlarmCommand(true));
             bool manned = await WaitFor(() => _authority.GarrisonOf(tower.Id) >= 1 && view.GuardShown(tower.Id), 40);
@@ -396,6 +397,16 @@ public partial class Main
             _authority.ClearEnemies();
             if (_authority.AlarmActive(team)) _authority.Alarm(team, false);
             _authority.EnemyMode = mode0;
+            // 0.34: tear the ring, gate and tower down again (instant in tour runs). The ring closes the stockpile off: its
+            // gate lies beyond the path search of workers outside (NavSearch.Margin), so a later step's worker spawned
+            // outside could not walk to the stockpile (foodstock's food trip after defense in the same run).
+            foreach (var b in _session.Buildings.All.Where(b => !built0.Contains(b.Id)).ToList())
+            {
+                var bf = b.GetFootprint();
+                _authority.UpdatePosition(NetConst.HostNetId, bf.CenterX, bf.Z0 - 0.8, false); // within reach for the authority
+                _authority.Handle(NetConst.HostNetId, new RemoveBuildingCommand(b.Id, Timed: false));
+            }
+            _authority.UpdatePosition(NetConst.HostNetId, p.WorldX, p.WorldZ, false);
             _authority.AllowDebugCommands = debug0;
         }
         GD.Print("[auto] defense: done");
@@ -514,7 +525,7 @@ public partial class Main
         if (tower != null)
         {
             var tf = tower.GetFootprint();
-            _session.Actions.Send(new DebugSpawnWorkersCommand(1, tf.CenterX, tf.Z0 - 1.5));
+            _session.Actions.Send(new DebugTroopsCommand("spawn", MilitaryRules.Archer, tf.CenterX, tf.Z0 - 1.5, 1)); // 0.34: only Bogenschützen garrison towers
             await Wait(0.5);
             _session.Actions.Send(new AlarmCommand(true));
             manned = await WaitFor(() => !InGame || (_session.Buildings.Get(tower.Id)?.Garrison ?? 0) > 0, 30);

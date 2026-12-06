@@ -80,7 +80,8 @@ public static class VillageRules
     public static bool CanDeposit(string item)
     {
         var def = ItemDatabase.Get(item);
-        return def != null && (def.Category == "resource" || def.Category == "seed" || FoodValue(item) > 0); // 0.13: saplings go into the store too
+        return def != null && (def.Category == "resource" || def.Category == "seed" || FoodValue(item) > 0 // 0.13: saplings go into the store too
+            || GearRules.IsVillageWeapon(item)); // 0.34: swords, spears and bows of the Waffenschmiede (troop training)
     }
 
     /// <summary>
@@ -92,7 +93,9 @@ public static class VillageRules
         var s = inv?[slot] ?? ItemStack.Empty;
         if (s.IsEmpty || s.Wear != 0) return false;
         var def = ItemDatabase.Get(s.Item);
-        return def != null && def.IsTool && inv.BestToolSlot(def.ToolClass) != slot;
+        if (def == null || !def.IsTool) return false;
+        if (inv.GearSlotOf(def.ToolClass) >= 0 || (GearRules.SlotFor(def) == GearRules.Weapon && !inv.Gear(GearRules.Weapon).IsEmpty)) return true; // 0.34: the hero works with his gear slots
+        return inv.BestToolSlot(def.ToolClass) != slot;
     }
 
     /// <summary>

@@ -183,17 +183,14 @@ public partial class Main
             int stock = _authority.VillageCount(team, HerdRules.Wool);
             GD.Print($"[auto] animals: wool in the stockpile {stock0} -> {stock} (a carrier took it from the pasture {carried}, pasture holds {GameAuthority.StoredCount(pasture, HerdRules.Wool)}) ok={stock > stock0}");
 
-            // 7) The hero works at the coop.
+            // 7) 0.34: the hero does not work at the coop (only on the field); the command is refused.
             _world.TeleportPlayer(cf.CenterX, cf.Z0 - 1.2);
             await Frames(2);
             int done0 = _authority.HeroWorkDone;
-            StartHeroWork(coop);
-            _authority.DebugHerd(coop.Id, 60);
-            await WaitUntil(() => _authority.HeroWorkDone > done0, 20);
-            bool heroWorked = _authority.HeroWorkDone > done0;
-            string label = p.WorkLabel;
-            p.EndHeroWork();
-            GD.Print($"[auto] animals: hero works at the coop ('{label}'), collected {_authority.HeroWorkDone - done0} times ok={heroWorked}");
+            _session.Actions.Send(new HeroWorkCommand(coop.Id));
+            await Wait(0.5);
+            bool refused = _authority.HeroWorkOf(NetConst.HostNetId) == 0 && !p.IsHeroWorking && _authority.HeroWorkDone == done0;
+            GD.Print($"[auto] animals: hero work at the coop refused (only on the field) {refused} ok={refused}");
         }
         finally
         {

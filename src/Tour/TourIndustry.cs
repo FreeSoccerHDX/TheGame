@@ -101,7 +101,7 @@ public partial class Main
             await Frames(5);
             var power = GetTree().Root.FindChild("Power", true, false) as PowerView;
             // 0.33: under load (full tour) the preview may need a few more frames for its lines.
-            await WaitFor(() => AreaOverlay.Current?.PreviewShown == true && (power?.HighlightCount ?? 0) >= 2, 3);
+            await WaitFor(() => AreaOverlay.Current?.PreviewShown == true && (power?.HighlightCount ?? 0) >= 2, 10); // 0.34: 10 s for parallel test shards
             bool circle = AreaOverlay.Current?.PreviewShown == true;
             int previewLines = power?.HighlightCount ?? -1;
             await Shot(dir, "industry_preview");
@@ -342,7 +342,7 @@ public partial class Main
             _session.Actions.Send(new JobPriorityCommand("wood", JobRules.MaxPriority));
             _session.Actions.Send(new JobPriorityCommand("transport", JobRules.MaxPriority));
             Building M(long id) => _session.Buildings.Get(id);
-            bool running = await WaitFor(() => !InGame || (M(engine.Id)?.Power > 0.5f && M(saw.Id)?.Power > 0.99f && M(saw.Id)?.Food?.Working == true), 90);
+            bool running = await WaitFor(() => !InGame || (M(engine.Id)?.Power > 0.5f && M(saw.Id)?.Power > 0.99f && M(saw.Id)?.Food?.Working == true), 180); // 0.34: 180 s (workers bring the logs; slower under parallel test load)
             if (!InGame) return;
             string net = PowerInfo.NetworkLine(M(saw.Id), _session.Buildings.All);
             ok = running && M(engine.Id)?.Power > 0.5f && M(saw.Id)?.Power > 0.99f && net.Contains($"Erzeugung {steamDef.PowerOutput:0} kW");

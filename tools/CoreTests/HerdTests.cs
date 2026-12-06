@@ -24,7 +24,7 @@ public static class HerdTests
         add("herds: the herder feeds grain from the storage when the grass runs low", FeedGrain);
         add("herds: far from every player (coarse simulation) the coop still lays eggs and carriers bring them to the stockpile as Nahrung", CoarseChain);
         add("herds: buying an animal costs Nahrung, not above the capacity, only for the own team", Buy);
-        add("herds: the hero works at a coop and collects the eggs (no worker)", HeroCollects);
+        add("herds: 0.34: the hero does not work at a coop (only workers collect the eggs)", HeroCollects);
         add("herds: herd state survives save/load and the network clone; older saves without it load", SaveLoad);
     }
 
@@ -321,18 +321,16 @@ public static class HerdTests
 
     static void HeroCollects()
     {
+        // 0.34: only the field keeps "Mitarbeiten"; at the coop the hero is refused (only workers collect the eggs).
         var w = Setup(food: 0);
         var b = w.A.Buildings.Add(new Building { Def = HerdRules.Coop, X = 2, Z = 2, Team = Team });
         var f = b.GetFootprint();
         w.A.UpdatePosition(Me, f.CenterX, f.Z0 - 1.0, false);
         w.A.DebugHerd(b.Id, 0, 6);
         w.A.Handle(Me, new HeroWorkCommand(b.Id));
-        Assert.Equal(b.Id, w.A.HeroWorkOf(Me), "the hero works at the coop");
-        Run(w, 60);
-        int eggs = Stored(b, HerdRules.Egg);
-        double expected = 6 * 60 / HerdRules.Chickens.ProductSeconds; // 9
-        Assert.True(eggs >= expected - 5 && eggs <= expected + 1, $"eggs collected by the hero: {eggs} (about {expected:0})");
-        Assert.True(w.A.HeroWorkDone > 0, "hero work counted");
+        Assert.Equal(0L, w.A.HeroWorkOf(Me), "the hero does not work at the coop");
+        Run(w, 20);
+        Assert.Equal(0, w.A.HeroWorkDone, "no hero work");
         Assert.Equal("Hühner versorgen", HeroWorkRules.ActivityText(HerdRules.Coop), "activity text");
     }
 

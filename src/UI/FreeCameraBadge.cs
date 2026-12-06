@@ -32,6 +32,7 @@ public partial class FreeCameraBadge : PanelContainer
         AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.08f, 0.145f, 0.19f, 0.88f), 8, UiTheme.Warning with { A = 0.7f }, 1, 14, 6));
         _label = UiTheme.Label("", 15, UiTheme.Text);
         _label.MouseFilter = MouseFilterEnum.Ignore;
+        _label.HorizontalAlignment = HorizontalAlignment.Center; // 0.34: two lines
         AddChild(_label);
     }
 
@@ -48,7 +49,10 @@ public partial class FreeCameraBadge : PanelContainer
         string free = InputSetup.DescribeAction("cam_free", 0, shortForm: true);
         string hero = InputSetup.DescribeAction("cam_to_hero", 0, shortForm: true);
         string back = string.Join("/", new[] { free, hero }.Where(k => k.Length > 0));
-        string text = $"Freie Kamera ({free}) · WASD bewegt die Kamera, der Held bleibt stehen · {back}: zurück zum Helden";
+        // 0.34: a click on the hero selects him; then right click lets him walk (the camera stays free).
+        bool selected = _world.Player is { } p && IsInstanceValid(p) && p.FreeCamSelected;
+        string hero2 = selected ? "Held ausgewählt – Rechtsklick: hinlaufen, Esc: abwählen" : "Klick auf den Helden: auswählen";
+        string text = $"Freie Kamera ({free}) · WASD bewegt die Kamera · {back}: zurück zum Helden\n{hero2}";
         if (_label.Text != text) _label.Text = text;
         var size = GetViewportRect().Size;
         Size = GetCombinedMinimumSize();

@@ -1351,15 +1351,33 @@ public sealed class Updater
         }
     }
 
-    static long DirectorySize(string dir)
+    internal static long DirectorySize(string dir)
     {
         try
         {
-            return new DirectoryInfo(dir).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length);
+            return new DirectoryInfo(dir).EnumerateFiles("*", SearchOption.AllDirectories).Sum(LiveLength);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return 0;
+        }
+    }
+
+    /// <summary>
+    /// 0.34: the real size of a file that another process is still writing. On NTFS the size in the directory
+    /// entry (what FileInfo.Length of an enumeration reports) is only updated now and then while the file is
+    /// open, so the gh download looked stuck at 0 % and then jumped; the size read through an own handle is current.
+    /// </summary>
+    internal static long LiveLength(FileInfo f)
+    {
+        try
+        {
+            using var s = new FileStream(f.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            return s.Length;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return f.Length;
         }
     }
 

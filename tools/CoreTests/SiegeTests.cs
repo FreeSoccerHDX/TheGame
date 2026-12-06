@@ -83,6 +83,7 @@ public static class SiegeTests
         w.A.Village.Add(Team, Food, 400);
         w.A.Village.Add(Team, Wood, 200);
         w.A.Village.Add(Team, Stone, 150);
+        foreach (var weapon in new[] { GearRules.Sword, GearRules.Spear, GearRules.Bow }) w.A.Village.Add(Team, weapon, 10); // 0.34: training costs a weapon
         w.A.MilitaryChanged += w.Log.Add;
         return w;
     }

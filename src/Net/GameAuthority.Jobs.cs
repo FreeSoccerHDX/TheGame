@@ -181,6 +181,8 @@ public sealed partial class GameAuthority
         public bool Blocked;
         /// <summary>0.15: a resting idle unit looks for construction work again from then on.</summary>
         public double NextBuildCheck;
+        /// <summary>0.34: game hour since the worker waits at work or rests (NaN = busy); GameAuthority.Sleep.cs.</summary>
+        public double WaitSince = double.NaN;
     }
 
     readonly Dictionary<long, JobState> _jobStates = new();
@@ -212,6 +214,7 @@ public sealed partial class GameAuthority
             if (set.Count == 0) _employed.Remove(u.Target);
         }
         st.WasAuto = u.Auto;
+        st.WaitSince = double.NaN; // 0.34
         st.AtWork = false;
         st.HasMove = false;
         u.Auto = false;
@@ -406,6 +409,7 @@ public sealed partial class GameAuthority
             if (f.DistanceTo(u.X, u.Z) <= UnitRules.BuildingReach + 0.5) Face(u, f.CenterX - u.X, f.CenterZ - u.Z);
         }
         if (_workplaceTicks.TryGetValue(def.Id, out var tick)) tick(this, u, wp, dt);
+        SleepAfterWork(u, st, def); // 0.34: waiting long (or at night) → home to sleep (GameAuthority.Sleep.cs)
     }
 
     /// <summary>Carry job: fetch Want from Source (or the stockpile at the nearest drop-off), bring it to Target (or the store).</summary>
@@ -672,9 +676,11 @@ public sealed partial class GameAuthority
                 board.DropOffs.Add(b);
                 board.DropFeet.Add(f);
             }
-            if (UpgradeJobOpen(b)) // 0.15: a running upgrade is built like a site ("Bauen"; GameAuthority.Upgrades.cs)
+            if (DemolishJobOpen(b)) // 0.34: a tear-down is worked like a site ("Bauen"; GameAuthority.Demolish.cs)
+                board.Jobs.Add(new OpenJob { Cat = JobCategory.Build, Order = UnitOrder.Build, Target = b.Id, Tag = "build", X = f.CenterX, Z = f.CenterZ, Slots = UpgradeRules.Builders, Urgency = 0.55 });
+            else if (UpgradeJobOpen(b)) // 0.15: a running upgrade is built like a site ("Bauen"; GameAuthority.Upgrades.cs)
                 board.Jobs.Add(new OpenJob { Cat = JobCategory.Build, Order = UnitOrder.Build, Target = b.Id, Tag = "build", X = f.CenterX, Z = f.CenterZ, Slots = UpgradeRules.Builders, Urgency = 0.6 });
-            if (def.WorkerSlots > 0)
+            if (def.WorkerSlots > 0 && !DefenseRules.IsTower(def)) // 0.34: only Bogenschützen garrison towers (GameAuthority.TroopControl.cs)
                 board.Jobs.Add(new OpenJob { Cat = JobRules.CategoryOf(def), Order = UnitOrder.Work, Target = b.Id, Tag = "work", X = f.CenterX, Z = f.CenterZ, Slots = TowerRules.CrewSlots(b, def), Urgency = 0.8, // 0.31: crew limit
                     MinPriority = JobRules.WorkPriority(def.Id, 0, true) }); // 0.13: wells always at least "Niedrig"
             if (def.Inputs != null)
@@ -701,7 +707,7 @@ public sealed partial class GameAuthority
                 {
                     if (!board.Outputs.TryGetValue(item, out var list)) board.Outputs[item] = list = new List<(Building, int)>();
                     list.Add((b, count));
-                    if (count < JobRules.OutputCarryMin || !VillageRules.CanDeposit(item)) continue;
+                    if (count < JobRules.OutputCarryMinOf(item) || !VillageRules.CanDeposit(item)) continue; // 0.34: weapons one by one
                     board.Jobs.Add(new OpenJob
                     {
                         Cat = JobCategory.Transport, Order = UnitOrder.Carry, Source = b.Id, Item = item, Tag = "out:" + item,

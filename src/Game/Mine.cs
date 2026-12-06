@@ -29,6 +29,8 @@ public sealed class MineDef
     /// <summary>… or ground rising by at least <see cref="MinRise"/> m within this distance (a slope or cliff).</summary>
     public double SlopeRange { get; set; } = 10;
     public double MinRise { get; set; } = 3;
+    /// <summary>0.34: the mine taps the ore vein under it (VeinRules.At at the mine: iron ore or coal); that share of the loads is ore.</summary>
+    public bool Veins { get; set; }
 }
 
 /// <summary>Ids, numbers and texts of the mine.</summary>
@@ -87,6 +89,17 @@ public static class MineRules
         var last = list.FindLast(y => y != null && !string.IsNullOrEmpty(y.Item) && y.PerMinute > 0);
         return (last.Item, last.PerMinute / 60.0);
     }
+
+    /// <summary>0.34: the vein (kind, share 0..VeinRules.MaxShare) of a mine def placed with this footprint in a world of <paramref name="seed"/>; (None, 0) for mines without veins.</summary>
+    public static (VeinKind Kind, double Share) Vein(MineDef mine, int seed, Footprint f) =>
+        mine?.Veins == true ? VeinRules.At(seed, f.CenterX, f.CenterZ) : (VeinKind.None, 0);
+
+    /// <summary>
+    /// 0.34: the item of a mine's load number <paramref name="load"/>: the vein's ore (iron ore or coal) for the evenly
+    /// spread share of loads (<see cref="VeinRules.IsVeinLoad"/>), else <paramref name="picked"/> (the table's pick).
+    /// </summary>
+    public static string WithVein(MineDef mine, (VeinKind Kind, double Share) vein, long load, string picked) =>
+        picked != null && mine?.Veins == true && VeinRules.ItemOf(vein.Kind) is { } ore && VeinRules.IsVeinLoad(vein.Share, load) ? ore : picked;
 
     /// <summary>
     /// The placement rule (data-driven, "mine" block): enough present rock nodes near the footprint, or the

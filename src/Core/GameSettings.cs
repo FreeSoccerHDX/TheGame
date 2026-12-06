@@ -100,8 +100,6 @@ public sealed class GameSettings
     public int DetailRange { get; set; } = 2;
     /// <summary>Small dots along the found path while walking to a clicked target (stage 30).</summary>
     public bool ShowWaypoints { get; set; } = true;
-    /// <summary>0.31: caves and dungeons in first person (mouse look, crosshair); "cave_view" (X) switches inside a cave.</summary>
-    public bool CaveFirstPerson { get; set; }
     /// <summary>0.33: the corner minimap below the compass ("toggle_minimap", N).</summary>
     public bool ShowMinimap { get; set; } = true;
     /// <summary>0.33: minimap north up (true) or turned with the camera.</summary>
@@ -110,6 +108,20 @@ public sealed class GameSettings
     public float MinimapMetresPerPixel { get; set; } = Game.MinimapRules.DefaultMetresPerPixel;
     /// <summary>0.33: map waypoints shown on map, minimap, compass and in the world (the map switch "Wegpunkte"; saved).</summary>
     public bool ShowMapWaypoints { get; set; } = true;
+
+    /// <summary>
+    /// 0.34: mouse sensitivity for turning the camera (middle mouse) and looking around in first person, as a factor:
+    /// 1.0 = the default, which is <see cref="MouseLookBase"/> (80 %) of the speed before 0.34.
+    /// </summary>
+    public float MouseSensitivity { get; set; } = 1f;
+    /// <summary>0.34: sprint key toggles (press once: the hero sprints whenever he can) instead of being held (false).</summary>
+    public bool SprintToggle { get; set; }
+    /// <summary>0.34: range of <see cref="MouseSensitivity"/>.</summary>
+    public const float MinMouseSensitivity = 0.25f, MaxMouseSensitivity = 2.5f;
+    /// <summary>0.34: the old mouse turning speed times this is sensitivity 1.0 (the new, slower default).</summary>
+    public const float MouseLookBase = 0.8f;
+    /// <summary>0.34: factor on the mouse turning speeds of before 0.34 (<see cref="MouseLookBase"/> × <see cref="MouseSensitivity"/>).</summary>
+    public static float MouseLookFactor => MouseLookBase * Current.MouseSensitivity;
 
     /// <summary>Autosave interval in minutes (0 = off).</summary>
     public int AutosaveMinutes { get; set; } = 5;
@@ -374,6 +386,7 @@ public sealed class GameSettings
         BackupMinutes = BackupMinutes <= 0 ? 0 : BackupChoices.Where(c => c > 0).OrderBy(c => Math.Abs(c - BackupMinutes)).First(); // 0.19
         BackupsKept = BackupsKeptChoices.OrderBy(c => Math.Abs(c - BackupsKept)).First();
         if (TownCentreTab != "Lager") TownCentreTab = "Dorf"; // 0.33: VillageWindow.TabVillage / TabStock
+        MouseSensitivity = float.IsFinite(MouseSensitivity) ? Math.Clamp(MouseSensitivity, MinMouseSensitivity, MaxMouseSensitivity) : 1f; // 0.34
 
         var clean = new Dictionary<string, List<string>>();
         if (KeyBindings != null)

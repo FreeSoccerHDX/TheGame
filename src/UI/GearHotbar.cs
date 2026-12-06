@@ -1,0 +1,208 @@
+using System;
+using Godot;
+using ModularSandbox.Game;
+using ModularSandbox.World;
+
+namespace ModularSandbox.UI;
+
+/// <summary>
+/// 0.34 first-person hotbar (agent D): whenever the first-person view is on (CaveFirstPerson.Active), the hero's four gear
+/// slots (Waffe, Axt, Spitzhacke, Werkzeug; GearRules) stay at the bottom of the screen. Keys 1–4 and the mouse wheel select
+/// a slot; the selected item is held in the hand of the first-person view (a model under the camera that swings while the
+/// hero works or fights). The hero's actions pick the fitting slot by themselves (an attack the weapon, chopping the axe,
+/// mining the pickaxe – the server always uses the matching gear), so the hand shows what is used. Client only: the
+/// selection is no shared state. Child "GearHotbar" of the HUD.
+/// </summary>
+public partial class GearHotbar : Control
+{
+    const float Slot = 66f, Gap = 8f;
+
+    WorldView _world;
+    WorldSession _session;
+    Node3D _hand;
+    string _handItem;
+    string _autoKey = "";
+    float _swing;
+    int _selected;
+
+    /// <summary>True while the hotbar takes the keys 1–4 (first person; UnitControlTroops leaves them alone).</summary>
+    public static bool TakesNumberKeys { get; private set; }
+    /// <summary>The selected gear slot (0..3).</summary>
+    public int Selected => _selected;
+    /// <summary>The item held in the first-person hand ("" = nothing) (tests).</summary>
+    public string HandItem => _hand != null && IsInstanceValid(_hand) && _hand.Visible ? _handItem ?? "" : "";
+    /// <summary>True while the hotbar is shown (first person) (tests).</summary>
+    public bool Shown => Visible;
+
+    public static GearHotbar Ensure(Control hud)
+    {
+        var h = hud.GetNodeOrNull<GearHotbar>("GearHotbar");
+        if (h == null)
+        {
+            h = new GearHotbar { Name = "GearHotbar" };
+            hud.AddChild(h);
+        }
+        return h;
+    }
+
+    public GearHotbar()
+    {
+        MouseFilter = MouseFilterEnum.Ignore;
+        Visible = false;
+        SetAnchorsPreset(LayoutPreset.CenterBottom);
+    }
+
+    public void Bind(WorldView world, WorldSession session)
+    {
+        _world = world;
+        _session = session;
+        _selected = 0;
+        _autoKey = "";
+        DropHand();
+    }
+
+    /// <summary>Selects a slot (keys, wheel, tests).</summary>
+    public void Select(int slot)
+    {
+        slot = ((slot % GearRules.SlotCount) + GearRules.SlotCount) % GearRules.SlotCount;
+        if (slot == _selected) return;
+        _selected = slot;
+        QueueRedraw();
+    }
+
+    CaveFirstPerson FirstPerson => _world != null && IsInstanceValid(_world) ? _world.GetNodeOrNull<CaveFirstPerson>("CaveFirstPerson") : null;
+
+    public override void _Process(double delta)
+    {
+        bool on = _session?.Inventory != null && FirstPerson?.Active == true && _world.Player != null && !_world.Player.Downed;
+        TakesNumberKeys = on;
+        if (on != Visible)
+        {
+            Visible = on;
+            if (!on) DropHand();
+        }
+        if (!on) return;
+        float w = GearRules.SlotCount * Slot + (GearRules.SlotCount - 1) * Gap;
+        Size = new Vector2(w, Slot + 22f);
+        Position = new Vector2((GetParentAreaSize().X - w) * 0.5f, GetParentAreaSize().Y - Slot - 150f); // above the cave prompt and the key hint line
+        AutoSelect();
+        UpdateHand((float)delta);
+        QueueRedraw();
+    }
+
+    /// <summary>A new action of the hero selects its slot once (afterwards the player may pick another one).</summary>
+    void AutoSelect()
+    {
+        var p = _world.Player;
+        var inv = _session.Inventory;
+        string key = "";
+        int slot = -1;
+        if (p.IsAttacking)
+        {
+            key = "attack";
+            slot = CombatRules.HeroWeapon(inv).Slot;
+        }
+        else if (p.IsGathering && p.GatherTarget?.Def?.ToolClass is { } cls)
+        {
+            key = "gather:" + cls;
+            slot = inv.GearSlotOf(cls);
+        }
+        if (key == _autoKey) return;
+        _autoKey = key;
+        if (slot >= 0) Select(slot);
+    }
+
+    void UpdateHand(float dt)
+    {
+        var cam = _world.Rig?.Camera;
+        if (cam == null) return;
+        var s = _session.Inventory.Gear(_selected);
+        string item = s.IsEmpty ? null : s.Item;
+        if (item != _handItem || _hand == null || !IsInstanceValid(_hand))
+        {
+            DropHand();
+            _handItem = item;
+            var def = ItemDatabase.Get(item);
+            if (def != null && _world.Player.GetNodeOrNull<CharacterModel>("Model") is { } model && model.BuildHeldModel(def.ToolClass) is { } held)
+            {
+                _hand = new Node3D { Name = "FirstPersonHand" };
+                held.RotationDegrees = new Vector3(-100f, 8f, 0f); // handle down to the hand, the striking end up and ahead
+                _hand.AddChild(held);
+                foreach (var m in held.FindChildren("*", "MeshInstance3D", true, false))
+                    if (m is MeshInstance3D mi) mi.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                cam.AddChild(_hand);
+            }
+        }
+        if (_hand == null) return;
+        bool working = _world.Player.IsWorking || _world.Player.IsAttacking;
+        _swing = working ? _swing + dt : 0f;
+        float phase = working ? _world.Player.WorkPhase : 0f;
+        float chop = working ? Mathf.Sin(Mathf.Clamp(phase, 0f, 1f) * Mathf.Pi) : 0f;
+        float bob = Mathf.Sin(_swing * 2f) * 0.01f;
+        _hand.Position = new Vector3(0.34f, -0.36f + bob, -0.62f);
+        _hand.RotationDegrees = new Vector3(-chop * 55f, 0f, -chop * 10f);
+    }
+
+    void DropHand()
+    {
+        if (_hand != null && IsInstanceValid(_hand)) _hand.QueueFree();
+        _hand = null;
+        _handItem = null;
+    }
+
+    public override void _Input(InputEvent e)
+    {
+        if (!Visible || _world?.Player?.InputEnabled != true) return;
+        if (GetViewport()?.GuiGetFocusOwner() is LineEdit or TextEdit) return;
+        if (e is InputEventKey { Pressed: true, Echo: false } k && !k.CtrlPressed && !k.AltPressed && !k.ShiftPressed)
+        {
+            var key = k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode;
+            if (key >= Key.Key1 && key <= Key.Key4)
+            {
+                Select((int)(key - Key.Key1));
+                GetViewport().SetInputAsHandled();
+            }
+            return;
+        }
+        if (e is InputEventMouseButton { Pressed: true } mb && mb.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown && Input.MouseMode == Input.MouseModeEnum.Captured)
+        {
+            Select(_selected + (mb.ButtonIndex == MouseButton.WheelDown ? 1 : -1));
+            GetViewport().SetInputAsHandled();
+        }
+    }
+
+    public override void _Draw()
+    {
+        var inv = _session?.Inventory;
+        if (inv == null) return;
+        var font = ThemeDB.FallbackFont;
+        for (int i = 0; i < GearRules.SlotCount; i++)
+        {
+            var origin = new Vector2(i * (Slot + Gap), 0f);
+            var rect = new Rect2(origin, new Vector2(Slot, Slot));
+            bool sel = i == _selected;
+            DrawRect(rect, sel ? new Color(0.16f, 0.22f, 0.27f, 0.92f) : new Color(0.06f, 0.08f, 0.1f, 0.78f));
+            DrawRect(rect, sel ? UiTheme.Warning : new Color(1f, 1f, 1f, 0.25f), false, sel ? 3f : 1.5f);
+            var s = inv.Gear(i);
+            if (!s.IsEmpty && GameData.Icon(s.Item) is { } tex)
+                DrawTextureRect(tex, new Rect2(origin + new Vector2(8f, 6f), new Vector2(Slot - 16f, Slot - 16f)), false);
+            if (!s.IsEmpty)
+            {
+                DrawSetTransform(origin, 0f, Vector2.One);
+                DurabilityBar.Draw(this, new Vector2(Slot, Slot), s.Item, s.Wear);
+                DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
+            }
+            DrawString(font, origin + new Vector2(5f, 15f), (i + 1).ToString(), HorizontalAlignment.Left, -1, 13, new Color(1f, 1f, 1f, 0.85f));
+            if (i == GearRules.Weapon && GearRules.IsRanged(ItemDatabase.Get(s.Item)))
+                DrawString(font, origin + new Vector2(0f, Slot - 8f), inv.Count(GearRules.Arrows).ToString(), HorizontalAlignment.Right, Slot - 5f, 13, UiTheme.Warning);
+            string label = s.IsEmpty ? GearRules.SlotName(i) : ItemDatabase.NameOf(s.Item);
+            DrawString(font, origin + new Vector2(0f, Slot + 16f), label, HorizontalAlignment.Center, Slot, 12, sel ? UiTheme.Text : UiTheme.TextDim);
+        }
+    }
+
+    public override void _ExitTree()
+    {
+        TakesNumberKeys = false;
+        DropHand();
+    }
+}

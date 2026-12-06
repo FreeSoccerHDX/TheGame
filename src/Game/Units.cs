@@ -164,6 +164,21 @@ public sealed class Unit
     /// <summary>0.30 military: a patrolling soldier walks back towards AnchorX/Z.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool PatrolBack { get; set; }
+    /// <summary>
+    /// 0.34 sleep (SleepRules, GameAuthority.Sleep.cs): the house the worker walks to or sleeps in (0 = awake). Asleep he is
+    /// inside it (UnitActivity.Inside: hidden, not selectable); his order and workplace stay.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long Home { get; set; }
+    /// <summary>0.34 military: "Stellung halten" (G) – the soldier never leaves its spot (independent of the stance).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Holding { get; set; }
+    /// <summary>0.34 military: the patrol route as flat x,z pairs (null = none, or the start/goal route of a 0.30–0.33 save). Never changed in place (replaced).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double[] Patrol { get; set; }
+    /// <summary>0.34 military: the patrol point the soldier walks to next.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int PatrolIndex { get; set; }
 
     /// <summary>
     /// 0.13 network and save form of the tool slots: null (left out) = the unused basic kit, otherwise
@@ -235,6 +250,8 @@ public sealed class Unit
         Squad = o.Squad; // 0.17
         Mind = o.Mind; // 0.30
         (Stance, Xp, PatrolBack) = (o.Stance, o.Xp, o.PatrolBack); // 0.30 military
+        Home = o.Home; // 0.34 sleep
+        (Holding, Patrol, PatrolIndex) = (o.Holding, o.Patrol, o.PatrolIndex); // 0.34 military control
     }
 
     /// <summary>Tool shown in the hand for the current order: "axe", "pickaxe", "hammer", "basket" or null.</summary>
@@ -293,7 +310,7 @@ public static class UnitRules
     /// <summary>German job name for the panel ("Holz fällen", "Bauen", …).</summary>
     public static string JobText(Unit u) => MilitaryRules.IsSoldier(u) ? MilitaryRules.StatusText(u) : WorkerFoodRules.Label(u, OrderText(u)); // 0.15: "hungrig", "Holt Essen"; 0.30: soldiers
 
-    static string OrderText(Unit u) => u.Resting ? JobRules.TextResting : u.Order switch
+    static string OrderText(Unit u) => u.Home != 0 ? SleepRules.Text(u) : u.Resting ? JobRules.TextResting : u.Order switch // 0.34: asleep or on the way home
     {
         UnitOrder.Gather or UnitOrder.Work when u.Fetching => ToolMakingRules.TripText(u), // 0.13 "Holt Werkzeug"; 0.15 making
         UnitOrder.Work when FieldCareRules.TaskText(u.Want) is { } care => care + (HasTool(u, ToolMakingRules.Rake) ? "" : $" ohne {GameToolName(ToolMakingRules.Rake)} (langsam)"), // 0.13 "Feld gießen", …; 0.15 rake

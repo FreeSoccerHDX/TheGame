@@ -27,11 +27,12 @@ public partial class CaveHud : Control
     public string PromptShown { get; private set; } = "";
     /// <summary>0.31: the crosshair is shown (first person) (tests).</summary>
     public bool CrosshairShown => _crosshair.Visible;
-    /// <summary>0.31: the compass is hidden underground (tests).</summary>
-    public bool CompassHidden { get; private set; }
+    /// <summary>0.31 hid the compass underground; since 0.34 it stays (only its waypoint target is hidden, MainMinimap.cs).</summary>
+    public bool CompassHidden => false;
 
     readonly Crosshair _crosshair;
-    Control _compass;
+    /// <summary>0.34: in first person the prompt sits higher (the hotbar of tools and weapon is at the bottom centre).</summary>
+    public const float PromptLiftFirstPerson = 170f;
 
     /// <summary>0.31: a small cross in the middle of the screen (first person: clicks aim there).</summary>
     sealed partial class Crosshair : Control
@@ -113,20 +114,6 @@ public partial class CaveHud : Control
         AddChild(_crosshair);
     }
 
-    /// <summary>0.31: no compass underground (the HUD's compass is found once among the siblings).</summary>
-    void HideCompass(bool underground)
-    {
-        if (_compass == null || !IsInstanceValid(_compass))
-        {
-            _compass = null;
-            foreach (var c in GetParent()?.GetChildren() ?? new Godot.Collections.Array<Node>())
-                if (c is Compass k) _compass = k;
-        }
-        if (_compass == null || CompassHidden == underground) return;
-        CompassHidden = underground;
-        _compass.Visible = !underground;
-    }
-
     public void Bind(WorldView world, WorldSession session, CaveView caves)
     {
         _world = world;
@@ -148,7 +135,6 @@ public partial class CaveHud : Control
         {
             _bossPanel.Visible = _promptPanel.Visible = false;
             _crosshair.Visible = false;
-            HideCompass(false);
             _caveName.Text = "";
             BossShown = -1f;
             PromptShown = "";
@@ -156,8 +142,8 @@ public partial class CaveHud : Control
         }
         var site = gen.Caves.SiteAt(p.WorldX, p.WorldZ);
         _caveName.Text = site != null ? CaveRules.Label(site.Id, _session?.Caves?.Get(site.Id)) : "";
-        HideCompass(site != null); // 0.31: no compass and no map underground
         _crosshair.Visible = site != null && _world.Rig?.FirstPerson == true;
+        _promptPanel.OffsetBottom = _crosshair.Visible ? -PromptLiftFirstPerson : -70; // 0.34: room for the first-person hotbar (bottom centre)
 
         // Boss bar: the living boss of this cave.
         Unit boss = null;

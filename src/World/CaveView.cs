@@ -45,6 +45,14 @@ public partial class CaveView : Node3D
     bool _ceilingOn;
     MeshInstance3D _ceiling;
 
+    /// <summary>0.34: the explored cells of the caves this player has been in (CaveMapEvent from the authority; cave minimap).</summary>
+    readonly Dictionary<int, byte[]> _explored = new();
+    /// <summary>0.34: CaveMapEvents received (tests).</summary>
+    public int MapEvents { get; private set; }
+
+    /// <summary>0.34: the explored cells of a cave as this player knows them (null = nothing yet).</summary>
+    public byte[] ExploredOf(int cave) => _explored.TryGetValue(cave, out var b) ? b : null;
+
     /// <summary>Commands sent by walking up to something (tests).</summary>
     public int CommandsSent { get; private set; }
 
@@ -278,6 +286,12 @@ public partial class CaveView : Node3D
 
     void OnEvent(GameEvent e)
     {
+        if (e is CaveMapEvent m && _caves?.Get(m.Cave) is { } ms) // 0.34 cave minimap
+        {
+            _explored[m.Cave] = CaveMapRules.Decode(m.Cells, ms.Layout);
+            MapEvents++;
+            return;
+        }
         if (e is BossSlamEvent b)
         {
             var disc = Mesh(new CylinderMesh { TopRadius = 1f, BottomRadius = 1f, Height = 0.04f, RadialSegments = 32, Rings = 1 }, SlamMat(), Vector3.Zero);

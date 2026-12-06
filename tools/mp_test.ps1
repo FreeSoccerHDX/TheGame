@@ -21,8 +21,14 @@
 .PARAMETER Windowed  Run the clients with a window instead of --headless.
 .PARAMETER SkipHost  Only scenario 1.
 .PARAMETER Strict    The "needs rules" checks also decide the exit code.
+.PARAMETER PortBase  0 (default): every server gets a free UDP port from Windows. Above 0 (tools/test_parallel.ps1, 0.34):
+                     the servers take the next free ports from this number on (about 12 per run), so parallel runs
+                     never pick the same port. Port 8765 is always skipped.
+.PARAMETER NetTimeoutMs  Above 0 (tools/test_parallel.ps1, 0.34): ENet peer timeout of every started game (environment
+                     MS_NET_TIMEOUT_MS, src/Net/Transport/NetTimeouts.cs) instead of 12 s, so a game that stalls while it
+                     loads under heavy machine load is not dropped.
 .PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
-                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator, pylon, clanevents; events also runs clanevents, minimap, troopstrike, cavalry, siege, raids). Only these feature
+                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator, pylon, clanevents; events also runs clanevents, minimap, troopstrike, cavalry, siege, raids, perks, conquest, ui34, iron, buildings34, weapons). Only these feature
                      steps run (plus connection, sync and log checks), the clients leave early. Agents test their
                      own feature this way; the full run (no -Only) is for the release.
 
@@ -35,7 +41,9 @@ param(
     [switch]$Windowed,
     [switch]$SkipHost,
     [switch]$Strict,
-    [string]$Only = ''
+    [string]$Only = '',
+    [int]$PortBase = 0,
+    [int]$NetTimeoutMs = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -52,7 +60,14 @@ $Inv = [Globalization.CultureInfo]::InvariantCulture
 
 # ---------------------------------------------------------------- helpers
 
+$script:NextPort = $PortBase
+if ($NetTimeoutMs -gt 0) { $env:MS_NET_TIMEOUT_MS = "$NetTimeoutMs" } # inherited by every Godot process started below
 function Get-FreeUdpPort {
+    while ($script:NextPort -gt 0 -and $script:NextPort -lt 65000) {
+        $try = $script:NextPort; $script:NextPort++
+        if ($try -eq 8765) { continue }
+        try { $u = New-Object Net.Sockets.UdpClient (New-Object Net.IPEndPoint ([Net.IPAddress]::Loopback, $try)); $u.Close(); return $try } catch { }
+    }
     $u = New-Object Net.Sockets.UdpClient (New-Object Net.IPEndPoint ([Net.IPAddress]::Loopback, 0))
     $port = $u.Client.LocalEndPoint.Port
     $u.Close()
@@ -124,7 +139,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
-    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids') }
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'weapons' = @('weapons') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -516,19 +531,59 @@ function Test-Mine([string]$name, [string]$label, [string]$observer, [string]$ob
     } else { Add-Result 'mine' "$observerLabel sees ${label}'s mine" $false "no mine: $m" }
 }
 
+# Iron (0.34, Main.MpIron / LogSeenIron in TourIron.cs): a mine on an iron vein brings its share of the loads as iron ore
+# (the build menu shows the share); the upgrade to level 3 needs iron bars; the furnace smelts 2 ore into 1 bar. The
+# observer (the host, which runs the authority) logs its own share and loads of that mine and the bars in the furnace.
+function Test-Iron([string]$name, [string]$label, [string]$observer, [string]$observerLabel) {
+    $m = Get-Line $name '^\[mp\] iron: '
+    Add-Result 'iron' "$label builds a mine on an iron vein; its share of the loads is iron ore (the build menu shows the share)" ([bool]("$m" -match 'ok=True')) "$m"
+    $c = Get-Line $name '^\[mp\] iron-coal: '
+    Add-Result 'iron' "$label builds a mine on a coal vein; its share of the loads is coal, never iron ore (the build menu shows 'Kohle: N %')" ([bool]("$c" -match 'ok=True')) "$c"
+    $u = Get-Line $name '^\[mp\] iron-upgrade: '
+    Add-Result 'iron' "${label}: the upgrade to level 3 is refused without iron bars and starts with them (cancel refunds)" ([bool]("$u" -match 'ok=True')) "$u"
+    $f = Get-Line $name '^\[mp\] iron-furnace: '
+    Add-Result 'iron' "${label}: the furnace smelts 4 iron ore with mined coal into 2 iron bars, she takes them out" ([bool]("$f" -match 'ok=True')) "$f"
+    if (-not $observer) { return }
+    if ("$m" -match 'mine #(\d+) share=(\d+) ') {
+        $mid = $Matches[1]; $sh = [int]$Matches[2]
+        $seen = Get-Line $observer "^\[mp\] seen-iron id=$mid kind=iron share=$sh loads=\d+ ore=\d+ authority=1"
+        $okL = $false
+        if ("$seen" -match 'loads=(\d+) ore=(\d+)') {
+            $n = [int]$Matches[1]; $o = [int]$Matches[2]
+            $okL = $n -ge 8 -and [math]::Abs($o - [math]::Floor($n * $sh / 100.0)) -le 1
+        }
+        Add-Result 'iron' "$observerLabel's authority has the same iron share ($sh %) for ${label}'s mine and mined that share of its loads as ore" $okL "$seen"
+    } else { Add-Result 'iron' "$observerLabel sees ${label}'s iron mine" $false "no mine: $m" }
+    if ("$c" -match 'mine #(\d+) share=(\d+) ') {
+        $cid = $Matches[1]; $csh = [int]$Matches[2]
+        $cseen = Get-Line $observer "^\[mp\] seen-iron id=$cid kind=coal share=$csh loads=\d+ ore=\d+ authority=1"
+        $okC = $false
+        if ("$cseen" -match 'loads=(\d+) ore=(\d+)') {
+            $n = [int]$Matches[1]; $o = [int]$Matches[2]
+            $okC = $n -ge 8 -and [math]::Abs($o - [math]::Floor($n * $csh / 100.0)) -le 1
+        }
+        Add-Result 'iron' "$observerLabel's authority has the same coal share ($csh %) for ${label}'s coal mine and mined that share of its loads as coal" $okC "$cseen"
+    } else { Add-Result 'iron' "$observerLabel sees ${label}'s coal mine" $false "no mine: $c" }
+    if ("$f" -match 'iron-furnace: #(\d+) bars=') {
+        $fid = $Matches[1]
+        $fs = Get-FirstLine $observer "^\[mp\] seen-iron-furnace id=$fid bars=[12]"
+        Add-Result 'iron' "$observerLabel sees the iron bars in ${label}'s furnace" ([bool]$fs) "$fs"
+    } else { Add-Result 'iron' "$observerLabel sees the iron bars in ${label}'s furnace" $false "no furnace: $f" }
+}
+
 # Building windows (0.15, Main.MpBuildingUi / MpWatchMill): a click on a mill opens its window and does not start the
 # hero's work, "Mitarbeiten" there does and "Mitarbeit beenden" ends it (observers: "[mp] herowork ..."); a miller grinds
 # inside the mill, 8 grain per bread (observers: "[mp] mill~ #id inside=1", "[mp] mill-batch #id"); saplings go from
 # the inventory into a forester and one comes back (observers: the forester's storage in "[mp] building~/=" lines).
 function Test-BuildingUi([string]$name, [string]$label, [string]$observer, [string]$observerLabel, [switch]$JoinedLater) {
     $w = Get-Line $name '^\[mp\] buildingui-window: '
-    Add-Result 'buildingui' "$label clicks a mill: its window opens, the hero does not work; Mitarbeiten in the window starts and ends his work" ([bool]("$w" -match 'ok=True')) "$w"
+    Add-Result 'buildingui' "$label clicks a mill: its window opens, the hero does not work; no Mitarbeiten there (0.34), the command is refused" ([bool]("$w" -match 'ok=True')) "$w"
     $m = Get-Line $name '^\[mp\] buildingui-mill: '
-    Add-Result 'buildingui' "$label's miller grinds inside the mill (hidden), 8 grain per bread, and comes out" ([bool]("$m" -match 'ok=True')) "$m"
+    Add-Result 'buildingui' "$label's miller grinds inside the mill (hidden), 6 grain per bread, and comes out" ([bool]("$m" -match 'ok=True')) "$m"
     $f = Get-Line $name '^\[mp\] buildingui-forester: '
     Add-Result 'buildingui' "$label puts saplings into a forester and takes one back out" ([bool]("$f" -match 'ok=True')) "$f"
     $batch = Get-Line $name '^\[mp\] mill-batch #'
-    Add-Result 'buildingui' "${label}: one mill update shows 8 grain taken and 1 bread made" ([bool]$batch) "$batch"
+    Add-Result 'buildingui' "${label}: one mill update shows 6 grain taken and 1 bread made" ([bool]$batch) "$batch"
     if (-not $observer) { return }
     if ("$w" -match 'mill #(\d+) net=(\d+) ') {
         $mid = $Matches[1]; $nid = $Matches[2]
@@ -536,13 +591,13 @@ function Test-BuildingUi([string]$name, [string]$label, [string]$observer, [stri
             $seen = Get-FirstLine $observer "^\[mp\] mill= #$mid "
             Add-Result 'buildingui' "$observerLabel sees ${label}'s mill (snapshot)" ([bool]$seen) "$seen"
         } else {
+            # 0.34: the hero works only on the field: no "Mitarbeiten" at the mill, the observer never sees him work there.
             $on = Get-Line $observer "^\[mp\] herowork net=$nid building=#$mid working=True"
-            $off = Get-Line $observer "^\[mp\] herowork net=$nid building=#$mid working=False"
-            Add-Result 'buildingui' "$observerLabel sees ${label}'s hero start and stop working at the mill (Mitarbeiten button)" ([bool]$on -and [bool]$off) "$on | $off"
+            Add-Result 'buildingui' "$observerLabel never sees ${label}'s hero work at the mill (0.34: no Mitarbeiten there)" (-not $on) "$on"
             $in = Get-FirstLine $observer "^\[mp\] mill[=~] #$mid inside=1 "
             Add-Result 'buildingui' "$observerLabel sees ${label}'s miller vanish into the mill" ([bool]$in) "$in"
             $ob = Get-FirstLine $observer "^\[mp\] mill-batch #$mid "
-            Add-Result 'buildingui' "$observerLabel sees a batch of ${label}'s mill (8 grain -> 1 bread)" ([bool]$ob) "$ob"
+            Add-Result 'buildingui' "$observerLabel sees a batch of ${label}'s mill (6 grain -> 1 bread)" ([bool]$ob) "$ob"
         }
     } else { Add-Result 'buildingui' "$observerLabel sees ${label}'s mill" $false "no window line: $w" }
     if ("$f" -match 'forester #(\d+) ') {
@@ -625,12 +680,17 @@ function Test-Forestry([string]$name, [string]$label, [string]$observer, [string
         # 0.15: in the full run a forester may replant the cleared spot before a late joiner arrives (sapling = stump gone too).
         $cl = Get-Line $observer "^\[mp\] forest[=~] $([regex]::Escape($stump)) (cleared|sapling )"
         Add-Result 'forestry' "$observerLabel sees the stump vanish" ([bool]$cl) "$cl"
-        # 0.32 natural regrowth: the cleared spot sprouts a wild sapling (a late joiner may already see it grown or felled).
+        # 0.34 regrowth: a sapling dropped on the cleared spot takes root (wild); then the hero pulls it out again (cleared).
         if ("$f" -match ' wild=(\S+):') {
             $wildId = $Matches[1]
-            $wl = Get-Line $observer "^\[mp\] forest[=~] $([regex]::Escape($wildId)) (sapling|tree|stump) .* wild"
-            Add-Result 'forestry' "$observerLabel sees a wild sapling sprout on the cleared stump spot (0.32 natural regrowth)" ([bool]$wl) "$wl"
-        } else { Add-Result 'forestry' "$observerLabel sees a wild sapling sprout on the cleared stump spot (0.32 natural regrowth)" $false "no wild id: $f" }
+            $wl = Get-FirstLine $observer "^\[mp\] forest[=~] $([regex]::Escape($wildId)) sapling .* wild"
+            # A late joiner may arrive after the pull: its first look (snapshot "forest=") already shows the cleared spot.
+            $first = Get-FirstLine $observer "^\[mp\] forest[=~] $([regex]::Escape($wildId)) "
+            $late = (-not $wl) -and ("$first" -match '^\[mp\] forest= .* cleared')
+            Add-Result 'forestry' "$observerLabel sees a dropped sapling take root on the cleared stump spot (0.34)" ([bool]$wl -or $late) $(if ($wl) { "$wl" } else { "joined after the pull: $first" })
+            $last = Get-Line $observer "^\[mp\] forest[=~] $([regex]::Escape($wildId)) "
+            Add-Result 'forestry' "$observerLabel sees ${label}'s hero pull it out (0.34: the spot is cleared again)" (([bool]$wl -or $late) -and "$last" -match ' cleared') "$last"
+        } else { Add-Result 'forestry' "$observerLabel sees a dropped sapling take root on the cleared stump spot (0.34)" $false "no wild id: $f" }
         $area = Get-Line $observer "^\[mp\] forest-area #$fid "
         Add-Result 'forestry' "$observerLabel sees the moved work area" ([bool]$area) "$area"
     } else { Add-Result 'forestry' "$observerLabel sees ${label}'s planted saplings and trees (forester and hero)" $false "no forestry line: $f" }
@@ -733,7 +793,7 @@ function Test-BuildingWindows([string]$name, [string]$label, [string]$observer, 
     $u = Get-Line $name '^\[mp\] buildingwindows: '
     Add-Result 'buildingwindows' "$label sets a watchtower's crew limit and sees soldiers apart from workers" ([bool]("$u" -match 'ok=True')) "$u"
     $sw = Get-Line $name '^\[mp\] towerswap: ' # 0.33: "Hinauswerfen" swaps the archer, the limit stays
-    Add-Result 'buildingwindows' "$label swaps a watchtower archer (another worker takes the place, the limit stays)" ([bool]("$sw" -match 'ok=True')) "$sw"
+    Add-Result 'buildingwindows' "$label swaps a watchtower archer (an idle archer takes the place, the limit stays)" ([bool]("$sw" -match 'ok=True')) "$sw"
     if (-not $observer -or $JoinedLater) { return }
     if ("$u" -match 'tower #(\d+) ') {
         $tid = $Matches[1]
@@ -750,6 +810,29 @@ function Test-BuildingWindows([string]$name, [string]$label, [string]$observer, 
 function Test-TroopStrike([string]$name, [string]$label) {
     $s = Get-Line $name '^\[mp\] troopstrike: '
     Add-Result 'troopstrike' "$label's Krieger hits a wolf one wind-up after each blow starts, the swing is at its hit then (0.33)" ([bool]("$s" -match 'ok=True')) "$s"
+}
+
+# Buildings and workers (0.34, Main.MpBuildings34): the client's chest is torn down over time (RemoveBuildingCommand with
+# Timed): Building.Demolish arrives, the hero hammers it, the chest goes at 100 % and the planks come back.
+function Test-Buildings34([string]$name, [string]$label) {
+    $s = Get-Line $name '^\[mp\] buildings34: '
+    Add-Result 'buildings34' "$label tears her chest down over time: bar running, the hero hammers, removed and refunded only at 100 % (0.34)" ([bool]("$s" -match 'ok=True')) "$s"
+}
+
+# Weapons and hero gear (0.34, Main.MpWeapons): the client researches "Waffenhandwerk", places a Waffenwerkbank, crafts a
+# sword, a bow and arrows there and takes them out; equips and unequips through the server (the gear comes back with the
+# inventory sync); every bow shot at a wolf takes one arrow; a Krieger pays a sword from the stockpile, cancelling refunds it.
+function Test-Weapons([string]$name, [string]$label) {
+    foreach ($pair in @(@('research unlocked', "$label researches Waffenhandwerk and places a Waffenwerkbank"),
+                        @('bench #', "$label crafts a sword, a bow and arrows at the bench and takes them out"),
+                        @('equip sword', "$label equips and unequips through the server; the gear comes back with the sync"),
+                        @('bow against wolf', "$label shoots a wolf with the bow, one arrow per shot"),
+                        @('Krieger at', "$label trains a Krieger for a sword from the stockpile; cancelling refunds it"))) {
+        $s = Get-Line $name ('^\[mp\] weapons: ' + [regex]::Escape($pair[0]))
+        Add-Result 'weapons' "$($pair[1]) (0.34)" ([bool]("$s" -match 'ok=True')) "$s"
+    }
+    $f = Get-Line $name '^\[mp\] weapons: failed'
+    if ($f) { Add-Result 'weapons' "$label's weapons step did not fail" $false "$f" }
 }
 
 # Stockpile (0.32, Main.MpStockTabs): the client takes apples out, puts one back with Ctrl+click and the rest with
@@ -801,6 +884,11 @@ function Test-Caves([string]$name, [string]$label, [string]$observer, [string]$o
     Add-Result 'caves' "$label opens the chest into the inventory" ([bool]("$ch" -match 'ok=True')) "$ch"
     $lf = Get-Line $name '^\[mp\] cave: left'
     Add-Result 'caves' "$label leaves through the exit and stands at the entrance again (no corrections, level 0)" ([bool]("$lf" -match 'ok=True')) "$lf"
+    # 0.34: first person is mandatory in caves; the cave minimap shows only what this player explored (CaveMapEvent).
+    $vw = Get-Line $name '^\[mp\] cave: view'
+    Add-Result 'caves' "$label is in first person inside (own figure hidden only for himself) and gets his cave map from the authority" ([bool]("$vw" -match 'ok=True')) "$vw"
+    $xp = Get-Line $name '^\[mp\] cave: explored'
+    Add-Result 'caves' "$label explores more of the cave while walking; outside the normal camera is back" ([bool]("$xp" -match 'ok=True')) "$xp"
     if ("$at" -match 'entrance #(\d+) ') {
         $cid = $Matches[1]
         if ($observer) {
@@ -808,11 +896,14 @@ function Test-Caves([string]$name, [string]$label, [string]$observer, [string]$o
             $seen = Get-Line $observer $pat
             $how = if ($JoinedLater) { 'with the snapshot' } else { 'live' }
             Add-Result 'caves' "$observerLabel gets ${label}'s cleared and looted cave $how" ([bool]$seen) "$seen"
+            $leak = Get-Line $observer "^\[mp\] cavemap~ #$cid "
+            Add-Result 'caves' "$observerLabel never gets ${label}'s cave map (explored cells are per player)" (-not $leak) "$leak"
         }
         if ($World) {
             $cfile = Join-Path $World.FullName 'entities/caves.json'
             $cjson = if (Test-Path $cfile) { Get-Content $cfile -Raw } else { '' }
             Add-Result 'caves' 'server saves the cave states (entities/caves.json)' ([bool]($cjson -match '"cleared":\s*true')) "$cfile"
+            Add-Result 'caves' 'server saves the explored cave cells per player (entities/caves.json "maps")' ([bool]($cjson -match '"maps":\s*\[' -and $cjson -match ('"cave":\s*' + $cid + '\b'))) "$cfile"
         }
     } else { Add-Result 'caves' "$observerLabel sees ${label}'s cave" $false "no entrance line: $at" }
 }
@@ -885,6 +976,13 @@ function Test-HeroSkills([string]$name, [string]$label, [string]$authority, [str
         $file = Join-Path $World.FullName 'entities/heroes.json'
         Add-Result 'heroskills' 'server saves experience, skills and equipment per player (entities/heroes.json)' ([bool]((Test-Path $file) -and ((Get-Content $file -Raw) -match 'gatherer\.lumber') -and ((Get-Content $file -Raw) -match 'item\.hide_cap'))) "$file"
     }
+}
+
+# 0.34 UI (Main.MpUi34): the client learns Zaehigkeit (toughness); the maximum health its vitals show is the server's "Leben" total (120),
+# 100 again after the reset.
+function Test-Ui34([string]$name, [string]$label) {
+    $r = Get-Line $name '^\[mp\] ui34: '
+    Add-Result 'ui34' "${label}'s vitals show the server's maximum health (Leben 120 with Zaehigkeit (toughness), 100 after the reset)" ([bool]("$r" -match 'ok=True')) "$r"
 }
 
 # World events (0.17, Main.MpWorldEvents / MpEventsHost / MpWatchWorldEvents): $name fires "Wolfsspuren" (debug), sees the
@@ -990,6 +1088,22 @@ function Test-Seasons([string]$name, [string]$label, [string]$observer, [string]
         $file = Join-Path $World.FullName 'metadata.json'
         Add-Result 'seasons' 'the world saves its season (metadata.json "Season")' ([bool]((Test-Path $file) -and ((Get-Content $file -Raw) -match '"Season"\s*:\s*"(spring|summer|autumn|winter)"'))) "$file"
     }
+}
+
+# Research perks (0.34, Main.MpResearchPerks, GameAuthority.ResearchPerks.cs): $name's clock has no forecast without "Wetterkunde"
+# and one with it; without "Gedankenlenkung" the authority refuses a building ~40 m away, with it the authority places it and
+# lets her tear it down from there; both techs are granted and taken on the authority for her team (debug) and restored.
+function Test-ResearchPerks([string]$name, [string]$label, [string]$authority) {
+    $fc = Get-Line $name '^\[mp\] perks: forecast '
+    Add-Result 'perks' "$label's clock shows the forecast only with Wetterkunde" ([bool]("$fc" -match 'ok=True')) "$fc"
+    $fb = Get-Line $name '^\[mp\] perks: far build '
+    Add-Result 'perks' "the authority refuses $label's far building without Gedankenlenkung, places and tears it down with it" ([bool]("$fb" -match 'ok=True')) "$fb"
+    $rs = Get-Line $name '^\[mp\] perks: restored '
+    Add-Result 'perks' "$label's research perks are restored" ([bool]("$rs" -match 'ok=True')) "$rs"
+    $team = if ("$fb" -match 'team=(\d+)') { $Matches[1] } else { '\d+' }
+    $on = Get-Line $authority "^\[perks\] debug #\d+ team $team tech\.mind_control=True"
+    $off = Get-Line $authority "^\[perks\] debug #\d+ team $team tech\.weather_lore=True"
+    Add-Result 'perks' "the authority grants the techs to $label's team" ([bool]$on -and [bool]$off) "$on | $off"
 }
 
 # Interest management (0.20, Main.MpInterest, NetInterest.cs): the dedicated server drops a pile and fells a tree ~3 km from
@@ -1141,7 +1255,7 @@ if ($ready) {
         $srvList = if ($srvMods -match 'active \((.*)\), \d+ disabled') { $Matches[1] } else { '?' }
         $annaList = if ($annaMods -match '^\[mp\] mods: (.*?) \|') { $Matches[1] } else { '!' }
         Add-Result 'mods' 'client and server report the same mods' ($srvList -eq $annaList -and $srvList -match 'example') "server: $srvList | Anna: $annaList"
-        Add-Result 'mods' 'the spawn signpost comes with the snapshot' ($annaMods -match 'entity\.signpost') "$annaMods"
+        Add-Result 'mods' 'the spawn signpost comes with the snapshot' ([bool]("$annaMods" -match 'entity\.signpost')) "$annaMods"
         $extra = Join-Path $RunDir 'extra_mods\zz_extra'
         New-Item -ItemType Directory -Force (Join-Path $extra 'data') | Out-Null
         [IO.File]::WriteAllText((Join-Path $extra 'mod.json'), '{"id": "zz.extra", "name": "Extra-Mod", "version": "0.1"}')
@@ -1152,7 +1266,7 @@ if ($ready) {
         $mrej = Get-Line 'mona' '^\[mp\] join failed'
         Add-Result 'mods' 'a client with an extra mod is refused' ([bool]$mrej -and $mrej -match 'Mods passen nicht zum Server' -and $script:Procs['mona'].ExitCode -eq 0) "$mrej"
         # 0.18 (stage 44): the refusal names the exact mod and both versions.
-        Add-Result 'mods' 'the refusal names the extra mod and its version' ($mrej -match 'Extra-Mod. \(zz\.extra\) 0\.1: der Server nutzt diese Mod nicht') "$mrej"
+        Add-Result 'mods' 'the refusal names the extra mod and its version' ([bool]("$mrej" -match 'Extra-Mod. \(zz\.extra\) 0\.1: der Server nutzt diese Mod nicht')) "$mrej"
         $oldEx = Join-Path $RunDir 'old_mods\example'
         New-Item -ItemType Directory -Force $oldEx | Out-Null
         [IO.File]::WriteAllText((Join-Path $oldEx 'mod.json'), '{"id": "example", "name": "Beispiel-Mod", "version": "0.9"}')
@@ -1162,7 +1276,7 @@ if ($ready) {
         $orej = Get-Line 'otto' '^\[mp\] join failed'
         Add-Result 'mods' 'another version of a server mod is refused with mod, needed and present version' ([bool]$orej -and $orej -match 'Beispiel-Mod. \(example\): Server braucht Version 1\.0, bei dir ist Version 0\.9 aktiv' -and $script:Procs['otto'].ExitCode -eq 0) "$orej"
         $srvOrder = Get-Line 'server' '^\[mods\] \d+ active'
-        Add-Result 'mods' 'the server lists its active mods with versions' ($srvOrder -match 'example 1\.0 \[[0-9a-f]{12}\]') "$srvOrder"
+        Add-Result 'mods' 'the server lists its active mods with versions' ([bool]("$srvOrder" -match 'example 1\.0 \[[0-9a-f]{12}\]')) "$srvOrder"
     }
 
     if ($bJoined) {
@@ -1213,7 +1327,7 @@ if ($ready) {
     Test-Clock $G 'ben' 'Ben (client of the server)' 'server'
 
     $left = Get-FirstLine 'anna' "^\[net\] 'Ben' #\d+ left"
-    Add-Result $G 'leaving is announced to the others (quit)' ($left -match '\(quit\)') "$left"
+    Add-Result $G 'leaving is announced to the others (quit)' ([bool]("$left" -match '\(quit\)')) "$left"
 
     $final = Get-Line 'ben' '^\[mp\] final self'
     $again = Get-Line 'ben_rejoin' '^\[mp\] joined as'
@@ -1265,6 +1379,7 @@ if ($ready) {
     Test-Orders 'anna' 'Anna' @('carl') 'Carl (joining later)' -JoinedLater
     Test-Controls 'anna' 'Anna'
     Test-Mine 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
+    Test-Iron 'anna' 'Anna' # 0.34
     Test-Forestry 'anna' 'Anna' 'carl' 'Carl (joining later)'
     Test-BuildingUi 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-FieldCare 'anna' 'Anna' $null $null
@@ -1302,6 +1417,8 @@ if ($ready) {
     Test-FoodStock 'anna' 'Anna' $null $null
     Test-StockTabs 'anna' 'Anna' $null $null # 0.32
     Test-TroopStrike 'anna' 'Anna' # 0.33
+    Test-Buildings34 'anna' 'Anna' # 0.34
+    Test-Weapons 'anna' 'Anna' # 0.34
     # Job board (0.12, Main.MpJobs): Anna raises "Bauen", idle workers build a storehouse site by themselves.
     $jA = Get-Line 'anna' '^\[mp\] jobs: '
     Add-Result 'jobs' 'Anna raises "Bauen": idle workers build a storehouse site by themselves, capacity +100' ([bool]("$jA" -match 'ok=True')) "$jA"
@@ -1353,12 +1470,14 @@ if ($ready) {
     Test-Factions 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater -World $world -authority 'server'
     Test-Runes 'anna' 'Anna' 'server' 'the dedicated server' -World $world
     Test-HeroSkills 'anna' 'Anna' 'server' 'the dedicated server' -World $world
+    Test-Ui34 'anna' 'Anna' # 0.34
     Test-WorldEvents 'anna' 'Anna' 'carl' 'Carl (joining later)' 'server' -JoinedLater -World $world # 0.17
     Test-Intelligence 'anna' 'Anna' 'server' 'the dedicated server' -World $world
     Test-WorkerLevels 'anna' 'Anna' 'server' 'the dedicated server' # 0.30
     Test-Scripts 'anna' 'Anna' 'server' 'the dedicated server' # 0.18
     Test-Seasons 'anna' 'Anna' 'carl' 'Carl (joining later)' 'server' -JoinedLater -World $world -rampPeer 'ben' # 0.19 (0.31: Ben sees the storm ramp live)
     Test-Interest 'anna' 'Anna' 'server' # 0.20
+    Test-ResearchPerks 'anna' 'Anna' 'server' # 0.34
     Test-FarSim 'anna' 'Anna' # 0.30 stage 28
     $ufile = if ($world) { Join-Path $world.FullName 'entities/units.json' } else { '' }
     Add-Result 'workers' 'server saves the units (entities/units.json)' ([bool]($ufile -and (Test-Path $ufile) -and ((Get-Content $ufile -Raw) -match '"worker"'))) "$ufile"
@@ -1502,7 +1621,8 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'admin') {
     $uLost = Get-Line 'usr' '^\[net\] connection lost: '
     $srvLeft = Get-Line 'adsrv' "^\[server\] 'Udo' #\d+ left \(kicked\)"
     Add-Result 'admin' 'the admin kicks Udo; he sees the German reason' ([bool]("$aKick" -match 'ok=True') -and "$uLost" -match 'Du wurdest vom Server geworfen\. Grund: Testgrund' -and [bool]$srvLeft) "$aKick | $uLost | $srvLeft"
-    $u2Joined = Get-Line 'usr2' '^\[mp\] joined as'
+    # 0.34: the server's welcome proves the rejoin; under heavy load the ban may come before Udo's world has loaded.
+    $u2Joined = Get-Line 'usr2' '^\[mp\] joined as|^\[net\] welcome: '
     $aBan = Get-Line 'adm' '^\[mp\] admin-ban: '
     $u2Lost = Get-Line 'usr2' '^\[net\] connection lost: '
     Add-Result 'admin' 'after a kick Udo may rejoin; the ban removes him with a German reason' ([bool]$u2Joined -and [bool]("$aBan" -match 'ok=True') -and "$u2Lost" -match 'Du wurdest auf diesem Server gesperrt\. Grund: Spam im Chat') "$u2Joined | $aBan | $u2Lost"
@@ -1646,13 +1766,13 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'military') {
     $setMB = Write-Settings 'milb' 'Ole' 'b0000000000000000000000000000051'
     $mStop = Join-Path $RunDir 'military_stop.txt'
     Start-Game 'msrv' @('--server', '--world=MilTest', '--seed=51', '--size=4000', "--port=$mport", '--bind=127.0.0.1',
-        "--saves=$RunDir\msrv_saves", "--settings=$setMS", "--stop-file=$mStop", '--quit-after=400', '--debug-commands', '--village-sites-only') -Server | Out-Null
+        "--saves=$RunDir\msrv_saves", "--settings=$setMS", "--stop-file=$mStop", '--quit-after=520', '--debug-commands', '--village-sites-only') -Server | Out-Null
     $mReady = Wait-Line 'msrv' '^\[server\] ready' 90
     Add-Result 'military' 'server for the military test starts' ([bool]$mReady) "$mReady"
     if ($mReady) {
-        Start-Game 'mila' @("--join=$mjoin", '--name=Mia', '--mp-test=mila', '--mp-time=200', "--saves=$RunDir\mila_saves", "--settings=$setMA") | Out-Null
+        Start-Game 'mila' @("--join=$mjoin", '--name=Mia', '--mp-test=mila', '--mp-time=300', "--saves=$RunDir\mila_saves", "--settings=$setMA") | Out-Null
         Start-Game 'milb' @("--join=$mjoin", '--name=Ole', '--mp-test=milb', '--mp-time=200', "--saves=$RunDir\milb_saves", "--settings=$setMB") | Out-Null
-        Wait-Exit 'mila' 300 | Out-Null
+        Wait-Exit 'mila' 400 | Out-Null
         Wait-Exit 'milb' 120 | Out-Null
         $tr = Get-Line 'mila' '^\[mp\] military: train '
         Add-Result 'military' 'Mia trains two Krieger at the Kaserne (paid from the stockpile)' ([bool]("$tr" -match 'ok=True')) "$tr"
@@ -1670,6 +1790,15 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'military') {
         $srvT = @(Read-Log 'msrv' | Where-Object { $_ -match '^\[military\] team 1 trained troop\.warrior' }).Count
         $srvR = Get-Line 'msrv' '^\[military\] #\d+ refused stance for 2 soldiers of team 1'
         Add-Result 'military' 'the server trained both and refused the foreign faction''s order' ([bool]$srvQ -and $srvT -ge 2 -and [bool]$srvR) "$srvQ | trained $srvT | $srvR"
+        # 0.34 military control: four stances, patrol through several points, only archers garrison towers.
+        $st = Get-Line 'mila' '^\[mp\] military: stances '
+        Add-Result 'military' 'Mia switches the 0.34 stances (Fliehen, Standhaft, Angreifen) and the hold flag; the mirror sees them' ([bool]("$st" -match 'ok=True')) "$st"
+        $pp = Get-Line 'mila' '^\[mp\] military: patrol points '
+        Add-Result 'military' 'a patrol through three points arrives with its route and walks on to the next point' ([bool]("$pp" -match 'ok=True')) "$pp"
+        $tw = Get-Line 'mila' '^\[mp\] military: tower '
+        Add-Result 'military' 'an archer climbs into a watchtower (garrison synced), the Krieger does not, a worker is refused' ([bool]("$tw" -match 'ok=True')) "$tw"
+        $srvG = Get-Line 'msrv' '^\[military\] #\d+ team 1 garrison #\d+ building\.watchtower archers=1'
+        Add-Result 'military' 'the server garrisoned the tower with the archer' ([bool]$srvG) "$srvG"
     }
     [IO.File]::WriteAllText($mStop, 'stop')
     Wait-Exit 'msrv' 90 | Out-Null
@@ -1724,6 +1853,46 @@ if ($script:OnlyKeys.Count -eq 0 -or ($sgKeys | Where-Object { $script:OnlyKeys 
     [IO.File]::WriteAllText($gStop, 'stop')
     Wait-Exit 'sgsrv' 90 | Out-Null
     foreach ($g in $sgKeys) { if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains $g) { Test-Errors $g @('sgsrv', 'sga', 'sgb'); break } }
+}
+
+# ---------------------------------------------------------------- 0.34 conquest: bandit camps and NPC settlements besieged (group conquest)
+
+# A dedicated server with PvP on and two players of team 1. Reni calls a bandit camp and sends a Rammbock and three
+# Krieger at it: the camp loses health and falls (loot), Bodo sees the hits and the ruin. At the nearest settlement
+# Reni's ram order is refused without war; she declares war, the ram besieges a house, the rest is broken by debug and
+# the settlement surrenders (tribute into Reni's stockpile); Bodo sees "unterworfen".
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'conquest') {
+    $qport = Get-FreeUdpPort
+    $qjoin = "127.0.0.1:$qport"
+    $setQS = Write-Settings 'cqsrv' 'Server' 'f0000000000000000000000000000072'
+    $setQA = Write-Settings 'cqa' 'Reni' 'a0000000000000000000000000000072'
+    $setQB = Write-Settings 'cqb' 'Bodo' 'b0000000000000000000000000000072'
+    $qStop = Join-Path $RunDir 'conquest_stop.txt'
+    Start-Game 'cqsrv' @('--server', '--world=ConquestTest', '--seed=72', '--size=4000', "--port=$qport", '--bind=127.0.0.1', '--pvp=on',
+        "--saves=$RunDir\cqsrv_saves", "--settings=$setQS", "--stop-file=$qStop", '--quit-after=400', '--debug-commands', '--village-sites-only') -Server | Out-Null
+    $qReady = Wait-Line 'cqsrv' '^\[server\] ready' 90
+    Add-Result 'conquest' 'server for the conquest test starts (PvP on)' ([bool]$qReady) "$qReady"
+    if ($qReady) {
+        Start-Game 'cqa' @("--join=$qjoin", '--name=Reni', '--mp-test=cqa', '--mp-time=260', "--saves=$RunDir\cqa_saves", "--settings=$setQA") | Out-Null
+        Start-Game 'cqb' @("--join=$qjoin", '--name=Bodo', '--mp-test=cqb', '--mp-time=260', "--saves=$RunDir\cqb_saves", "--settings=$setQB") | Out-Null
+        Wait-Exit 'cqa' 330 | Out-Null
+        Wait-Exit 'cqb' 120 | Out-Null
+        $qa = Get-Line 'cqa' '^\[mp\] conquest: camp '
+        Add-Result 'conquest' 'Reni: ram and Krieger take the camp order, the camp loses health and falls, loot and notice' ([bool]("$qa" -match 'ok=True')) "$qa"
+        $qb = Get-Line 'cqb' '^\[mp\] conquest: other sees camp'
+        Add-Result 'conquest' 'Bodo sees the camp, the blows on it and the ruin' ([bool]("$qb" -match 'ok=True')) "$qb"
+        $qs = Get-Line 'cqa' '^\[mp\] conquest: settlement '
+        Add-Result 'conquest' 'Reni: the siege of a settlement is refused without war; after the declaration the ram besieges it, it surrenders and pays tribute' ([bool]("$qs" -match 'ok=True')) "$qs"
+        $qo = Get-Line 'cqb' '^\[mp\] conquest: other sees settlement'
+        Add-Result 'conquest' 'Bodo sees the settlement "unterworfen"' ([bool]("$qo" -match 'ok=True')) "$qo"
+        $qr = Get-Line 'cqsrv' '^\[military\] #\d+ refused siege on settlement #\d+'
+        $qd = Get-Line 'cqsrv' '^\[conquest\] camp #\d+ destroyed by team 1'
+        $qu = Get-Line 'cqsrv' '^\[conquest\] settlement #\d+ surrendered to team 1'
+        Add-Result 'conquest' 'the server refused the siege without war, logged the destroyed camp and the surrender' ([bool]$qr -and [bool]$qd -and [bool]$qu) "$qr | $qd | $qu"
+    }
+    [IO.File]::WriteAllText($qStop, 'stop')
+    Wait-Exit 'cqsrv' 90 | Out-Null
+    Test-Errors 'conquest' @('cqsrv', 'cqa', 'cqb')
 }
 
 # ---------------------------------------------------------------- 0.32 map waypoints (sharing decided by the server, not by distance)
@@ -1890,7 +2059,7 @@ if (-not $SkipHost) {
     Start-Game 'hanna' (@("--host=$port2", '--bind=127.0.0.1', '--world=HostTest', '--seed=777', '--mp-test=host', '--mp-time=1160',
         "--saves=$hostSaves", "--settings=$setH") + $script:MpOnlyArg) | Out-Null
     $open = Wait-Line 'hanna' '^\[mp\] host open' 120
-    Add-Result $H 'host opens its world on 127.0.0.1' ($open -match ': True') "$open"
+    Add-Result $H 'host opens its world on 127.0.0.1' ([bool]("$open" -match ': True')) "$open"
     if ($open -match ': True') {
         Start-Game 'dora' (@("--join=127.0.0.1:$port2", '--name=Dora', '--mp-test=walk', '--mp-time=1100', "--saves=$RunDir\dora_saves", "--settings=$setD") + $script:MpOnlyArg) | Out-Null
         $dJoined = Wait-Line 'dora' '^\[mp\] joined as' 120
@@ -1968,6 +2137,7 @@ if (-not $SkipHost) {
         Test-Orders 'dora' 'Dora' @('hanna') 'Hanna (host)' -SeesStop
         Test-Controls 'dora' 'Dora'
         Test-Mine 'dora' 'Dora' 'hanna' 'Hanna (host)'
+        Test-Iron 'dora' 'Dora' 'hanna' 'Hanna (host)' # 0.34
         Test-Forestry 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-BuildingUi 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-FieldCare 'dora' 'Dora' 'hanna' 'Hanna (host)'
@@ -1984,6 +2154,7 @@ if (-not $SkipHost) {
         Test-Factions 'dora' 'Dora' 'hanna' 'Hanna (host)' -authority 'hanna'
         Test-Runes 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-HeroSkills 'dora' 'Dora' 'hanna' 'Hanna (host)'
+        Test-Ui34 'dora' 'Dora' # 0.34
         Test-WorldEvents 'dora' 'Dora' 'hanna' 'Hanna (host)' 'hanna' -HostLate # 0.17
         Test-Intelligence 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-WorkerLevels 'dora' 'Dora' 'hanna' 'Hanna (host)' # 0.30
@@ -2010,6 +2181,7 @@ if (-not $SkipHost) {
         Test-TownCentre 'dora' 'Dora' @('hanna') 'Hanna (host)'
         Test-FoodStock 'dora' 'Dora' @('hanna') 'Hanna (host)'
         Test-StockTabs 'dora' 'Dora' @('hanna') 'Hanna (host)' # 0.32
+        Test-Weapons 'dora' 'Dora' # 0.34 (client of the host)
         # Job board (0.12): Dora raises "Bauen" (JobPriorityCommand), idle workers build her site; the host sees the priority.
         $jD = Get-Line 'dora' '^\[mp\] jobs: '
         Add-Result 'jobs' 'Dora (client of the host) raises "Bauen": idle workers build a storehouse site by themselves' ([bool]("$jD" -match 'ok=True')) "$jD"

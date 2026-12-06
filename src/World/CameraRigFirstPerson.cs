@@ -2,7 +2,7 @@ using Godot;
 
 namespace ModularSandbox.World;
 
-// 0.31: the camera in first person (caves and dungeons, option "Höhlen in Ich-Perspektive", key "cave_view").
+// 0.31: the camera in first person (caves and dungeons; mandatory since 0.34, CaveFirstPerson.cs).
 // The camera sits at the hero's eyes and looks along Yaw (the same yaw WASD walks by) and LookPitch; the mouse turns
 // it while captured (CaveFirstPerson.cs captures it). Zoom, tilt keys and the free camera do nothing meanwhile.
 public partial class CameraRig
@@ -16,7 +16,7 @@ public partial class CameraRig
     public bool FirstPerson { get; private set; }
     /// <summary>0.31: up/down look angle in first person (degrees; negative = down).</summary>
     public float LookPitch { get; private set; } = -8f;
-    /// <summary>0.31: mouse sensitivity in first person (radians per pixel).</summary>
+    /// <summary>0.31: mouse sensitivity in first person (radians per pixel; 0.34: set from GameSettings.MouseSensitivity by CaveFirstPerson).</summary>
     public float LookSensitivity = 0.0032f;
     /// <summary>0.31: the mouse turns the view only while true (CaveFirstPerson: captured, no window open).</summary>
     public bool MouseLook { get; set; }

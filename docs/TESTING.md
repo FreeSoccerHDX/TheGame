@@ -1,0 +1,47 @@
+# Tests
+
+| Was | Befehl | Dauer |
+|---|---|---|
+| Core-Tests | `dotnet run --project tools/CoreTests` | ~1 min |
+| Rundgang gezielt | `<godot> --path . -- --shots=run\shots --saves=run\saves --settings=run\settings.json --tour-only=workers,village,<key>` | 2–5 min |
+| Mehrspieler gezielt | `powershell -File tools\mp_test.ps1 -RunDir <neuer Ordner> -Strict -Only <keys>` | 4–6 min |
+| **Volltest parallel** (vor einem Release) | `powershell -ExecutionPolicy Bypass -File tools\test_parallel.ps1 -Project <Staging-Kopie> -Tag <name>` | ~15 min (0.34 gemessen: 15,3 min) |
+| Gezielt, parallel | `powershell -ExecutionPolicy Bypass -File tools\test_parallel.ps1 -Only <tour keys> -MpOnly <mp keys>` | wie der längste Teil |
+
+`<godot>` = `%LOCALAPPDATA%\Programs\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe`.
+Tour-Schlüssel: `Main.TourSteps()` (src/Main.cs) plus `intro` (Laufen/Abbauen am Anfang und Speichern/Laden am Ende
+des Volltests). Mehrspieler-Schlüssel: `$script:GroupKeys` in tools/mp_test.ps1.
+
+## tools/test_parallel.ps1 (0.34)
+
+Ersetzt den sequenziellen Volltest (ein Rundgang-Prozess mit ~90 Schritten + `mp_test.ps1` ohne `-Only`, 1,5–2 h).
+
+1. Baut das Projekt einmal (`dotnet build`, `--import`) und kopiert es pro Teil nach `<WorkRoot>\<Tag>\w01…w10`.
+2. **Rundgang:** die Schritte werden in Rundgang-Reihenfolge in zusammenhängende Blöcke geteilt, ausgeglichen nach den
+   Sekunden je Schritt in `tools/test_times.json`. T1 ist genau der Anfang des Volltests (`intro`, alle Schritte vor
+   `workers`, `workers`, `village`, …); jeder andere Teil beginnt mit `workers,village` und läuft dann seinen Block.
+   Ein Schritt läuft also immer nach den Schritten, die im Volltest direkt vor ihm kamen (außer denen anderer Blöcke).
+3. **Mehrspieler:** die `-Only`-Schlüssel werden auf die Teile verteilt (längste zuerst); Schlüssel einer Prüfgruppe
+   oder eines eigenen Servers bleiben zusammen (crafting+vitals, building+stations, events+clanevents,
+   cavalry+siege+raids). Jeder Teil hat einen eigenen Laufordner und eigene Ports (`-PortBase`, 20 je Teil; 8765 nie).
+4. Alle Teile laufen gleichzeitig; am Ende eine Zusammenfassung (auch in `<WorkDir>\summary.txt`): je Teil Prüfungen,
+   Fehler, Minuten, dann jede `ok=False`- und `FAIL`-Zeile und Ausnahmen, Gesamtzeit. Exit-Code 0 nur ohne Fehler.
+
+Parameter: `-TourShards 5 -MpShards 5` (0 = Teil weglassen), `-WorkRoot` (Standard `%TEMP%\ms_ptest`; nicht im
+Projektordner, sonst übersetzt `dotnet build` die Kopien mit), `-NetTimeoutMs 60000` (ENet-Zeitlimit der
+Mehrspieler-Spiele statt 12 s, Umgebungsvariable `MS_NET_TIMEOUT_MS`), `-SkipBuild` (Kopien desselben `-Tag` wieder
+verwenden, z. B. um einen Teil zu wiederholen), `-SaveTimes` (gemessene Schrittzeiten nach `tools/test_times.json`;
+nach jedem Lauf stehen sie in `<WorkDir>\tour_times.json`), `-TimeoutMinutes 45`, `-DryRun` (nur die Einteilung zeigen).
+
+Einen fehlgeschlagenen Teil wiederholen: die Schlüssel aus der Zusammenfassung nehmen, z. B.
+`test_parallel.ps1 -Tag rc1 -SkipBuild -Only <keys von T3> -MpShards 0`.
+
+## Regeln für neue Schritte
+
+- Ein Tour-Schritt muss mit `--tour-only=workers,village,<key>` allein laufen **und** nach allen anderen Schritten.
+  Braucht er doch einen früheren Schritt, trägt man das in `$TourNeeds` in tools/test_parallel.ps1 ein
+  (`'<key>' = 'tech,jobs'`); der Teil führt die Schritte dann mit aus.
+- Neue Schritte erscheinen automatisch in der Einteilung (geschätzt mit 20 s, bis `-SaveTimes` echte Zeiten speichert).
+- Ein Mehrspieler-Schritt muss mit `-Only <key>` allein laufen (Verbindungs-/Sync-Prüfungen laufen in jedem Teil mit,
+  die Summe der Prüfungen ist deshalb größer als im sequenziellen Lauf).
+- Wartezeiten in Prüfungen großzügig wählen: im Volltest laufen ~25 Godot-Prozesse gleichzeitig.

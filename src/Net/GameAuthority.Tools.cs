@@ -138,19 +138,7 @@ public sealed partial class GameAuthority
         if (!u.Fetching) b.HasGoal = false;
     }
 
-    /// <summary>The hero's tool in a slot wears by one strike; a broken tool is announced. True when the inventory changed.</summary>
-    bool WearHeroTool(int netId, Player p, int slot)
-    {
-        if (slot < 0 || ToolStrikes(TeamOf(netId), 1) <= 0 || !p.Inventory.WearSlot(slot, 1, out string broken)) return false; // 0.15: "tool.durability"
-        if (broken != null)
-        {
-            Sink?.Send(netId, new NoticeEvent(ToolWear.BrokenText(broken), true));
-            HeroToolBroke?.Invoke(netId, broken);
-        }
-        return true;
-    }
-
-    /// <summary>DebugWearCommand (tests): sets a worker's tool slot or the wear of the hero's best tool.</summary>
+    /// <summary>DebugWearCommand (tests): sets a worker's tool slot or the wear of the hero's tool (0.34: in his gear slot).</summary>
     void DebugWear(int netId, DebugWearCommand c)
     {
         if (!AllowDebugCommands || c == null) return;
@@ -165,17 +153,12 @@ public sealed partial class GameAuthority
             return;
         }
         if (!_players.TryGetValue(netId, out var p) || ItemDatabase.Get(c.Item) is not { IsTool: true } def) return;
-        int slot = p.Inventory.BestToolSlot(def.ToolClass);
-        if (slot < 0)
-        {
-            p.Inventory.Add(def.Id, 1);
-            slot = p.Inventory.BestToolSlot(def.ToolClass);
-        }
+        // 0.34: the hero's tools are in his gear slots: the tool of that class there gets the wear (a missing one is put in).
+        int slot = GearRules.SlotFor(def);
         if (slot < 0) return;
-        var data = p.Inventory.ToData();
-        foreach (var s in data)
-            if (s.Slot == slot) s.Wear = Math.Clamp(c.Wear, 0, Math.Max(0, ToolWear.Max(s.Item) - 1));
-        p.Inventory.LoadData(data);
+        var cur = p.Inventory.Gear(slot);
+        if (cur.IsEmpty || !string.Equals(ItemDatabase.Get(cur.Item)?.ToolClass, def.ToolClass, StringComparison.OrdinalIgnoreCase)) cur = new ItemStack(def.Id, 1);
+        p.Inventory.SetGear(slot, cur with { Wear = Math.Clamp(c.Wear, 0, Math.Max(0, ToolWear.Max(cur.Item) - 1)) });
         SyncInventory(netId, p);
     }
 

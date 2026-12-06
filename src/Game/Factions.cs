@@ -204,6 +204,8 @@ public enum FactionStance : byte
     Neutral = 0,
     Hostile = 1,
     Friendly = 2,
+    /// <summary>0.34: the settlement surrendered to the team after a siege ("unterworfen"): no raids, trade, tribute.</summary>
+    Subjugated = 3,
 }
 
 /// <summary>What a player does at a settlement (FactionCommand).</summary>
@@ -213,6 +215,8 @@ public enum FactionAction : byte
     Visit = 0,
     /// <summary>One trade of an offer (FactionCommand.Offer).</summary>
     Trade = 1,
+    /// <summary>0.34: the team declares war on the faction (relation feindlich; its rams may besiege the settlement).</summary>
+    War = 2,
 }
 
 /// <summary>Saved state of one faction and its settlement (entities/factions.json; snapshot and FactionStateEvent).</summary>
@@ -243,6 +247,12 @@ public sealed class FactionState
     public bool Abandoned { get; set; }
     /// <summary>S3 ticks run so far.</summary>
     public long Ticks { get; set; }
+    /// <summary>0.34: lost health of the settlement's buildings by index of SettlementSite.Buildings (sieges); null/missing = whole.</summary>
+    public Dictionary<int, float> Damage { get; set; }
+    /// <summary>0.34: teams the settlement surrendered to ("unterworfen") and the world seconds of the surrender; null = none.</summary>
+    public Dictionary<int, double> Subjugated { get; set; }
+    /// <summary>0.34: world seconds of the last siege blow (the buildings mend only after a quiet while).</summary>
+    public double LastHitAt { get; set; } = -1e9;
 
     public FactionState Clone() => new()
     {
@@ -250,6 +260,8 @@ public sealed class FactionState
         Relations = new Dictionary<int, double>(Relations ?? new Dictionary<int, double>()),
         Contacted = new List<int>(Contacted ?? new List<int>()), Stock = new List<int>(Stock ?? new List<int>()),
         Trades = Trades, Raids = Raids, LastRaidAt = LastRaidAt, Goal = Goal, Abandoned = Abandoned, Ticks = Ticks,
+        Damage = Damage == null ? null : new Dictionary<int, float>(Damage), // 0.34
+        Subjugated = Subjugated == null ? null : new Dictionary<int, double>(Subjugated), LastHitAt = LastHitAt,
     };
 }
 
@@ -329,12 +341,57 @@ public sealed class FactionStore
         lock (_raidersLock) _raiders = list;
     }
 
+    List<BanditCamp> _camps = new();
+
+    /// <summary>0.34: a bandit camp was added or changed (mirror and authority; null = several or all).</summary>
+    public event Action<BanditCamp> CampChanged;
+    /// <summary>0.34: the health of a settlement's buildings changed (a siege blow; lighter than <see cref="Changed"/>).</summary>
+    public event Action<int> DamageChanged;
+
+    /// <summary>0.34: the bandit camps of the world (the store's own objects; authority side changes them in place).</summary>
+    public IReadOnlyList<BanditCamp> Camps => _camps;
+
+    public BanditCamp Camp(int id) => _camps.FirstOrDefault(c => c.Id == id);
+
+    /// <summary>0.34: adds or replaces a camp (a copy) and raises <see cref="CampChanged"/>.</summary>
+    public void UpsertCamp(BanditCamp camp)
+    {
+        if (camp == null) return;
+        var copy = camp.Clone();
+        int i = _camps.FindIndex(c => c.Id == camp.Id);
+        if (i >= 0) _camps[i] = copy;
+        else _camps.Add(copy);
+        CampChanged?.Invoke(copy);
+    }
+
+    /// <summary>0.34: puts the camp object itself in (authority side).</summary>
+    public void PutCamp(BanditCamp camp)
+    {
+        if (camp == null || _camps.Contains(camp)) return;
+        _camps.RemoveAll(c => c.Id == camp.Id);
+        _camps.Add(camp);
+        CampChanged?.Invoke(camp);
+    }
+
+    public void ReplaceCamps(IEnumerable<BanditCamp> camps)
+    {
+        _camps = (camps ?? Enumerable.Empty<BanditCamp>()).Where(c => c != null).Select(c => c.Clone()).ToList();
+        CampChanged?.Invoke(null);
+    }
+
+    public void RaiseCamp(BanditCamp camp) => CampChanged?.Invoke(camp);
+    public void RaiseDamage(int id) => DamageChanged?.Invoke(id);
+
+    public int NextCampId() => _camps.Count == 0 ? 1 : _camps.Max(c => c.Id) + 1;
+
     sealed class FileDto
     {
         public int Version { get; set; }
         public List<FactionState> Factions { get; set; } = new();
         /// <summary>0.18 (optional; missing in 0.17 files = none).</summary>
         public List<FactionRaider> Raiders { get; set; }
+        /// <summary>0.34 bandit camps (optional; missing in older files = none yet, made from the bandits).</summary>
+        public List<BanditCamp> Camps { get; set; }
     }
 
     /// <summary>Loads entities/factions.json (missing file = no factions yet: worlds before 0.17 get them generated).</summary>
@@ -344,6 +401,7 @@ public sealed class FactionStore
         LastError = null;
         _factions.Clear();
         SetRaiders(null);
+        _camps = new List<BanditCamp>(); // 0.34
         if (string.IsNullOrEmpty(entitiesFolder)) return;
         string path = Path.Combine(entitiesFolder, FileName);
         if (!File.Exists(path)) return;
@@ -355,6 +413,7 @@ public sealed class FactionStore
             foreach (var s in file.Factions ?? new List<FactionState>())
                 if (s != null) _factions[s.Id] = s.Clone();
             SetRaiders(file.Raiders); // 0.18
+            _camps = (file.Camps ?? new List<BanditCamp>()).Where(c => c != null).Select(c => c.Clone()).ToList(); // 0.34
             FromFile = true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException)
@@ -368,7 +427,7 @@ public sealed class FactionStore
     public SaveFile CaptureSave(string entitiesFolder)
     {
         if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
-        var file = new FileDto { Version = FileVersion, Factions = ToData(), Raiders = Raiders };
+        var file = new FileDto { Version = FileVersion, Factions = ToData(), Raiders = Raiders, Camps = _camps.Count == 0 ? null : _camps.Select(c => c.Clone()).ToList() }; // 0.34: camps
         int count = file.Factions.Count;
         string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
         return new SaveFile(Path.Combine(entitiesFolder, FileName), GameJson.Utf8(json),
@@ -420,6 +479,7 @@ public static class FactionRules
     {
         FactionStance.Hostile => "feindlich",
         FactionStance.Friendly => "freundlich",
+        FactionStance.Subjugated => "unterworfen", // 0.34
         _ => "neutral",
     };
 
@@ -429,6 +489,7 @@ public static class FactionRules
         "trade" => "Handel treiben",
         "raid" => "Überfall planen",
         "defend" => "Kräfte sammeln",
+        "tribute" => "Tribut zahlen", // 0.34: subjugated
         _ => "Siedlung ausbauen",
     };
 
@@ -440,7 +501,9 @@ public static class FactionRules
         return FactionDatabase.Archetype(s.Archetype)?.BaseRelation ?? 0;
     }
 
-    public static FactionStance Stance(FactionState s, int team, FactionData data = null) => StanceOf(Relation(s, team), data);
+    /// <summary>Stance of a faction to a team: "unterworfen" after a surrender (0.34), else by the relation.</summary>
+    public static FactionStance Stance(FactionState s, int team, FactionData data = null) =>
+        s?.Subjugated != null && s.Subjugated.ContainsKey(team) ? FactionStance.Subjugated : StanceOf(Relation(s, team), data);
 
     /// <summary>Changes the relation to a team (clamped to -100..100).</summary>
     public static void ChangeRelation(FactionState s, int team, double delta)
@@ -471,7 +534,7 @@ public static class FactionRules
     {
         data ??= FactionDatabase.Data;
         if (o == null) return 0;
-        return stance == FactionStance.Friendly ? (int)Math.Ceiling(o.GetCount * (1 + Math.Max(0, data.FriendlyBonus))) : o.GetCount;
+        return stance is FactionStance.Friendly or FactionStance.Subjugated ? (int)Math.Ceiling(o.GetCount * (1 + Math.Max(0, data.FriendlyBonus))) : o.GetCount;
     }
 
     /// <summary>A new faction for a settlement: archetype, a level from the seed, full stock, base strength.</summary>
@@ -540,6 +603,7 @@ public static class FactionRules
         bool anyHostile = (teams ?? Enumerable.Empty<int>()).Any(t => Stance(s, t, data) == FactionStance.Hostile);
         s.Goal = anyHostile && a.Aggression > 0
             ? (s.Strength >= data.Raid.MinStrength ? "raid" : "defend")
+            : s.Subjugated is { Count: > 0 } ? "tribute" // 0.34
             : lvl.Grow > 0 && s.Level < data.Levels.Count - 1 ? (s.Resources >= lvl.Grow * 0.5 && a.Offers.Count > 0 ? "trade" : "grow") : "trade";
         return grew;
     }

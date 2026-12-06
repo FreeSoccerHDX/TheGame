@@ -17,6 +17,7 @@ namespace ModularSandbox;
 public partial class Main
 {
     FactionView _factionView;
+    ConquestView _conquestView; // 0.34 bandit camps (src/World/ConquestView.cs)
     IGameActions _factionActions;
 
     /// <summary>Authority side (single player, host, dedicated server; from InitVillage).</summary>
@@ -31,6 +32,8 @@ public partial class Main
         int made = authority.EnsureFactionStates();
         authority.FactionChanged -= OnFactionChanged;
         authority.FactionChanged += OnFactionChanged;
+        authority.ConquestChanged -= OnConquestChanged; // 0.34 camp and settlement sieges
+        authority.ConquestChanged += OnConquestChanged;
         var (spx, spz) = gen.FindSpawn();
         GD.Print(FormattableString.Invariant(
             $"[faction] {gen.Factions.Sites.Count} settlements ({made} new{(fromFile ? "" : ", no factions.json: generated")}), raids {(authority.FactionRaids ? "on" : "off (test)")}, search {Time.GetTicksMsec() - t0} ms"));
@@ -41,6 +44,8 @@ public partial class Main
                 $"[faction] #{s.Id} '{s.Name}' {s.Archetype} at ({s.X:0}, {s.Z:0}) {Math.Sqrt((s.X - spx) * (s.X - spx) + (s.Z - spz) * (s.Z - spz)):0} m from the spawn level {st?.Level} relation {FactionRules.Relation(st, VillageRules.DefaultTeam):0}{(st?.Abandoned == true ? " abandoned" : "")}"));
         }
     }
+
+    static void OnConquestChanged(string text) => GD.Print($"[conquest] {text}");
 
     static void OnFactionChanged(int faction, string what, string detail)
     {
@@ -53,12 +58,16 @@ public partial class Main
     {
         if (_factionView != null && IsInstanceValid(_factionView)) _factionView.QueueFree();
         _factionView = null;
+        if (_conquestView != null && IsInstanceValid(_conquestView)) _conquestView.QueueFree();
+        _conquestView = null;
         if (_factionActions != null) _factionActions.EventReceived -= OnFactionEvent;
         _factionActions = null;
         if (_world == null || _session == null) return;
         _ = _world.Generator?.Factions?.Sites; // search the settlements now (clients: before the terrain threads ask)
         _factionView = FactionView.For(_world, _session);
         _world.AddChild(_factionView);
+        _conquestView = ConquestView.For(_world, _session); // 0.34
+        _world.AddChild(_conquestView);
         FactionHud.Ensure(_hud).Bind(_world, _session);
         _factionActions = _session.Actions;
         if (_factionActions != null) _factionActions.EventReceived += OnFactionEvent;
@@ -70,6 +79,7 @@ public partial class Main
         if (store != null) store.Changed += _ => ObstacleField.ExtraVersion++; // a settlement grew: its new houses block the hero
         ObstacleField.ExtraVersion++;
         MapLayers.Register(new MapLayer("factions", "Siedlungen", true, 26, DrawFactions, "NPC-Siedlungen (Farbe der Fraktion, Ring: Beziehung)"));
+        MapLayers.Register(new MapLayer("camps", "Banditenlager", true, 27, DrawCamps, "Banditenlager (rot) und zerstörte Lager (grau)")); // 0.34
     }
 
     void OnFactionEvent(GameEvent e)
@@ -77,6 +87,30 @@ public partial class Main
         if (e is not FactionTravelEvent t || _world?.Player == null) return;
         _world.Player.StopAttack();
         _world.TeleportPlayer(t.X, t.Z);
+    }
+
+    /// <summary>0.34: bandit camps on the map: a red tent, a grey cross for a ruin.</summary>
+    static void DrawCamps(MapDrawContext c)
+    {
+        var camps = c.Session?.Factions?.Camps;
+        if (camps == null) return;
+        var font = ThemeDB.FallbackFont;
+        foreach (var camp in camps)
+        {
+            var p = c.ToScreen(camp.X, camp.Z);
+            if (!c.OnCanvas(p, 20f)) continue;
+            float k = c.Compact ? 4f : 6f;
+            c.Canvas.DrawCircle(p, k + 2f, new Color(0f, 0f, 0f, 0.75f));
+            if (camp.Destroyed)
+            {
+                var grey = new Color(0.6f, 0.58f, 0.55f);
+                c.Canvas.DrawLine(p + new Vector2(-k, -k), p + new Vector2(k, k), grey, 2f);
+                c.Canvas.DrawLine(p + new Vector2(-k, k), p + new Vector2(k, -k), grey, 2f);
+            }
+            else c.Canvas.DrawColoredPolygon(new[] { p + new Vector2(-k, k * 0.7f), p + new Vector2(0, -k), p + new Vector2(k, k * 0.7f) }, new Color(0.85f, 0.25f, 0.2f));
+            if (!c.Compact && font != null)
+                c.Canvas.DrawString(font, p + new Vector2(k + 5f, 5f), camp.Destroyed ? "zerstörtes Lager" : "Banditenlager", HorizontalAlignment.Left, -1, 12, camp.Destroyed ? new Color(0.7f, 0.68f, 0.65f) : new Color(1f, 0.55f, 0.45f));
+        }
     }
 
     static void DrawFactions(MapDrawContext c)

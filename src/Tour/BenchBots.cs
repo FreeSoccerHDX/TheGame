@@ -96,7 +96,7 @@ public partial class BenchBots : Node
     void OnConnected(Bot b)
     {
         b.Connected = true;
-        b.Peer.GetPeer(NetConst.HostNetId)?.SetTimeout(32, 5000, 12000);
+        b.Peer.GetPeer(NetConst.HostNetId)?.SetTimeout(NetTimeouts.Limit, NetTimeouts.MinMs, NetTimeouts.MaxMs);
         Send(b, new HelloMsg(NetConst.ProtocolVersion, SaveSystem.GameVersion(), $"bench-bot-{b.Index}", $"Bot {b.Index}"), reliable: true);
     }
 

@@ -73,7 +73,7 @@ public partial class MineView : Node3D
         _seen.Clear();
         foreach (var u in _units.All)
         {
-            bool inside = u.Activity == UnitActivity.Inside && u.Order == UnitOrder.Work;
+            bool inside = u.Activity == UnitActivity.Inside && u.Order == UnitOrder.Work && u.Home == 0; // 0.34: not the sleepers
             _seen.Add(u.Id);
             bool was = _inside.TryGetValue(u.Id, out long at);
             if (inside)
@@ -116,7 +116,7 @@ public partial class MineView : Node3D
                 _shown[id] = s;
             }
             s.Count = n;
-            s.Label.Text = MineRules.InsideText(n);
+            s.Label.Text = DefenseRules.IsTower(BuildingDatabase.Get(b.Def)) ? MilitaryRules.TowerInsideText(n) : MineRules.InsideText(n); // 0.34: archers in a tower
             s.Label.Visible = true;
             s.Label.Position = Top(b);
             if (b.Damage >= 1f) s.Label.Position += new Vector3(0f, 0.7f, 0f); // 0.31: above the health bar of a damaged building (watchtower)

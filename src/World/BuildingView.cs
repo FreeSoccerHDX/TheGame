@@ -189,7 +189,13 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         };
         if (_ghost == null || _ghostDef != def.Id)
         {
-            _ghost?.QueueFree();
+            if (_ghost != null)
+            {
+                // 0.34: out of the tree at once: a node still named "Ghost" until the end of the frame made Godot rename the
+                // new one, and PowerView (wire preview) and SeasonLook find the ghost by that name.
+                _ghost.GetParent()?.RemoveChild(_ghost);
+                _ghost.QueueFree();
+            }
             _ghost = new Node3D { Name = "Ghost" };
             var model = CreateModel(def);
             ApplyGhostMaterial(model);

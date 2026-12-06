@@ -167,7 +167,7 @@ public static class ToolTests
         Assert.True(chest.Storage.Any(s => s.Item == Axe && s.Wear == 42), "the chest holds the used axe with its wear");
         Assert.True(chest.Clone().Storage.Any(s => s.Wear == 42), "building clone keeps the wear");
         w.A.Handle(Me, new StorageTransferCommand(chest.Id, false, chest.Storage.First(s => s.Item == Axe).Slot, 3, 0));
-        Assert.True(w.Inv[3].Item == Axe && w.Inv[3].Wear == 42, "back in the inventory with its wear");
+        Assert.True(w.Inv[3].Item == Axe && w.Inv[3].Wear == 42 || w.Inv.Gear(GearRules.Axe) is { Item: Axe, Wear: 42 }, "back with the hero with its wear (0.34: into the empty axe slot)");
     }
 
     static void HeroToolBreaks()
@@ -182,19 +182,20 @@ public static class ToolTests
             w.Changes.Now += 2;
             w.A.Handle(Me, new StrikeNodeCommand(tree));
         }
-        int slot = w.Inv.BestToolSlot("axe");
-        Assert.Equal(10, w.Inv[slot].Wear, "one wear per strike");
+        Assert.True(w.Inv.Gear(GearRules.Axe).Item == Axe && w.Inv.Count(Axe) == 0, "0.34: the axe went into its gear slot");
+        Assert.Equal(10, w.Inv.Gear(GearRules.Axe).Wear, "one wear per strike");
         var sync = w.Sink.Events.OfType<InventorySyncEvent>().Last();
-        Assert.True(sync.Slots.Any(s => s.Item == Axe && s.Wear == 10), "the client hears the wear");
+        Assert.True(sync.Gear != null && sync.Gear.Any(s => s.Item == Axe && s.Wear == 10), "the client hears the wear");
         for (int i = 0; i < 140; i++)
         {
             w.Changes.Now += 2;
             w.A.Handle(Me, new StrikeNodeCommand(tree));
         }
         Assert.Equal(Axe, brokeItem, "the axe broke after 150 strikes");
-        Assert.Equal(0, w.Inv.Count(Axe), "axe gone");
+        Assert.True(w.Inv.Count(Axe) == 0 && w.Inv.Gear(GearRules.Axe).IsEmpty, "axe gone");
         Assert.True(w.Sink.Events.OfType<NoticeEvent>().Any(n => n.Text == "Steinaxt ist zerbrochen"), "notice sent");
-        Assert.False(w.Sink.Events.OfType<InventorySyncEvent>().Last().Slots.Any(s => s.Item == Axe), "client inventory without the axe");
+        var last = w.Sink.Events.OfType<InventorySyncEvent>().Last();
+        Assert.False(last.Slots.Any(s => s.Item == Axe) || (last.Gear?.Any(s => s.Item == Axe) ?? false), "client inventory without the axe");
         w.Sink.Events.Clear();
         w.Changes.Now += 2;
         w.A.Handle(Me, new StrikeNodeCommand(tree));
@@ -344,13 +345,17 @@ public static class ToolTests
         Assert.True(Enumerable.Range(0, w.Inv.SlotCount).Count(i => VillageRules.IsSpareTool(w.Inv, i)) == 2, "two spare stone axes");
         w.A.Handle(Me, new VillageDepositCommand(tc.Id));
         Assert.Equal(2, w.A.Village.Count(1, Axe), "spare stone axes stored");
-        Assert.Equal(1, w.Inv.Count(FlintAxe), "the hero keeps his best axe");
-        Assert.Equal(1, w.Inv.Count(Pick), "the hero keeps his (used) pickaxe");
+        Assert.Equal(FlintAxe, w.Inv.Gear(GearRules.Axe).Item, "the hero keeps his best axe (0.34: in the axe slot)");
+        Assert.Equal(Pick, w.Inv.Gear(GearRules.Pickaxe).Item, "the hero keeps his (used) pickaxe (pickaxe slot)");
         Assert.Equal(4, w.A.Village.Count(1, "item.wood"), "wood stored as before");
         Assert.True(w.Sink.Events.OfType<VillageEvent>().Any(e => e.Items != null && e.Items.ContainsKey(Axe)), "stockpile change sent");
-        // A deposit of exactly one tool item stores it even if it is the only one (unused only).
+        // A deposit of exactly one tool item stores it (unused only); 0.34: gear slots are never stored.
+        w.Inv.Add(FlintAxe, 1);
         w.A.Handle(Me, new VillageDepositCommand(tc.Id, FlintAxe));
+        Assert.Equal(FlintAxe, w.Inv.Gear(GearRules.Axe).Item, "the equipped flint axe stays");
         Assert.Equal(1, w.A.Village.Count(1, FlintAxe), "flint axe stored on request");
+        w.Inv.Add(Pick, 1);
+        w.Inv.WearSlot(Enumerable.Range(0, w.Inv.SlotCount).First(i => w.Inv[i].Item == Pick), 5, out _);
         w.A.Handle(Me, new VillageDepositCommand(tc.Id, Pick));
         Assert.Equal(0, w.A.Village.Count(1, Pick), "a used tool is not stored");
     }

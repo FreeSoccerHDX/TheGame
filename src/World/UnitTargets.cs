@@ -304,6 +304,11 @@ public partial class UnitView
         }
         var buildings = _view.Session?.Buildings;
         Building b = u.Target != 0 ? buildings?.Get(u.Target) : null;
+        if (u.Home != 0 && buildings?.Get(u.Home) is { } home) // 0.34: on the way home or asleep (GameAuthority.Sleep.cs)
+        {
+            SetBuilding(t, home, SleepRules.Text(u), ColMove);
+            return t;
+        }
         if (u.Activity == UnitActivity.Inside && b != null)
         {
             SetBuilding(t, b, "In der Mine", ColStone);
@@ -328,6 +333,8 @@ public partial class UnitView
             case UnitOrder.Build:
                 if (b != null && MilitaryRules.IsSoldier(u)) SetBuilding(t, b, "Greift an", new Color(0.9f, 0.2f, 0.15f)); // 0.33: the Rammbock
                 else if (b != null) SetBuilding(t, b, "Bauen", ColBuild);
+                else if (ConquestRules.IsSiegeTarget(u.Target) && ConquestView.TargetInfo(_view, _view.Session, u.Target, out double sx, out double sz, out float ring, out string st))
+                    SetPoint(t, sx, sz, st, new Color(0.9f, 0.2f, 0.15f), ring); // 0.34: camps and settlements
                 break;
             case UnitOrder.Haul:
                 if (u.Delivering || u.CarryCount > 0) SetDropOff(t, u, "Tragen zum Lager");

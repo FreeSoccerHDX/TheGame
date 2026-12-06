@@ -196,6 +196,8 @@ public partial class BuildMenu : Control
                 far = fb.Look == PlacementLook.Far;
             }
         }
+        if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null) && VeinHere() is { } vein)
+            text = text == null ? VeinRules.Text(vein.Kind, vein.Share) : $"{text}\n{VeinRules.Text(vein.Kind, vein.Share)}"; // 0.34: the ore (iron or coal) of a mine at this spot, at the cursor
         if (text == null)
         {
             _hintPanel.Visible = false;
@@ -224,6 +226,9 @@ public partial class BuildMenu : Control
 
     /// <summary>Why a building is still locked for the local team ("Benötigt: Zeitalter Dorf"; 0.12, set by Main), null = no locks.</summary>
     public Func<BuildingDef, string> LockOf { get; set; }
+    /// <summary>0.34 "Gedankenlenkung" researched (set by Main): placing and tearing down without the hero's reach.</summary>
+    public Func<bool> NoReachLimit { get; set; }
+    bool Remote => NoReachLimit?.Invoke() == true;
 
     /// <summary>
     /// 0.13: buildings of a later age than the local team's (set by Main): their cards are not shown at all
@@ -303,6 +308,8 @@ public partial class BuildMenu : Control
 
     /// <summary>The categories of the tabs in menu order.</summary>
     public IReadOnlyList<string> Categories => _tabList.Select(t => t.Category).ToList();
+    /// <summary>0.34: the text on a category tab ("" if unknown; tests).</summary>
+    public string TabText(string category) => _tabList.FirstOrDefault(t => t.Category == category).Button?.Text ?? "";
 
     /// <summary>The building types whose cards the chosen tab shows.</summary>
     public IEnumerable<string> VisibleCards => _cardList.Where(c => c.Visible).Select(c => c.Def.Id);
@@ -472,15 +479,23 @@ public partial class BuildMenu : Control
     {
         if (building == null || _session?.Actions == null) return false;
         var p = _world?.Player;
-        if (p != null && !BuildRules.InReach(building.GetFootprint(), p.WorldX, p.WorldZ))
+        if (p != null && !Remote && !BuildRules.InReach(building.GetFootprint(), p.WorldX, p.WorldZ)) // 0.34: "Gedankenlenkung"
         {
-            AudioManager.Play(Sfx.Denied);
-            ShowProblem(BuildRules.TextTooFar);
+            AudioManager.Play(Sfx.Denied); // 0.34: the orange "Zu weit weg" shows at the mouse (hover tooltip), not down here
             return false;
         }
+        if (building.Demolish != null && building.Construction == null)
+        {
+            _session.Actions.Send(new RemoveBuildingCommand(building.Id, Cancel: true)); // 0.34: a second click stops the tear-down
+            return true;
+        }
         _session.Actions.Send(new RemoveBuildingCommand(building.Id));
+        if (building.Construction == null) DemolishRequested?.Invoke(building); // 0.34: the hero starts tearing it down (Main)
         return true;
     }
+
+    /// <summary>0.34: a tear-down of a finished building was sent (Main lets the hero work on it once it runs).</summary>
+    public event Action<Building> DemolishRequested;
 
     /// <summary>
     /// The local pre-check of a spot (same rules as the authority with the mirrored state): reach of
@@ -500,8 +515,9 @@ public partial class BuildMenu : Control
         var f = Footprint.Of(def, x, z, rotation);
         if (p != null)
         {
-            if (p.Swimming) return BuildRules.TextWater;
-            if (!ignoreReach && !BuildRules.InReach(f, p.WorldX, p.WorldZ)) return BuildRules.TextTooFar;
+            bool remote = Remote; // 0.34: the authority skips both checks too (GameAuthority.ResearchPerks.cs)
+            if (p.Swimming && !remote) return BuildRules.TextWater;
+            if (!ignoreReach && !remote && !BuildRules.InReach(f, p.WorldX, p.WorldZ)) return BuildRules.TextTooFar;
         }
         var gen = _world.Generator;
         if (_lookup == null || _lookupField != _world.Resources)
@@ -683,6 +699,15 @@ public partial class BuildMenu : Control
     public static string CategoryOf(BuildingDef def) =>
         string.IsNullOrWhiteSpace(def?.Category) ? OtherCategory : def.Category.Trim();
 
+    /// <summary>
+    /// 0.34: the category key "Lager" (data/buildings.json) holds the player's own buildings – Spielerlager, Werkbank,
+    /// Lagerfeuer, Ofen, Säge and every other player-only station – and its tab reads „Spieler“.
+    /// </summary>
+    public const string PlayerCategory = "Lager", PlayerTabLabel = "Spieler";
+
+    /// <summary>The text of a category tab (0.34: "Lager" → „Spieler“).</summary>
+    public static string TabLabel(string category) => category == PlayerCategory ? PlayerTabLabel : category;
+
     void BuildTabs()
     {
         foreach (var (_, b) in _tabList) b.QueueFree();
@@ -693,7 +718,7 @@ public partial class BuildMenu : Control
             .Concat(found.Contains(OtherCategory) ? new[] { OtherCategory } : Array.Empty<string>());
         foreach (var category in ordered)
         {
-            var tab = BuildCard.Tab(category);
+            var tab = BuildCard.Tab(TabLabel(category)); // 0.34
             string c = category;
             tab.Pressed += () => ShowCategory(c);
             _tabs.AddChild(tab);
@@ -779,6 +804,7 @@ public partial class BuildMenu : Control
                 }
                 else if (_hasCell && _farSpot) text = $"{_selected?.Name} · zu weit weg: Linksklick – der Held läuft hin und baut dort · Umschalt halten: mehrere"; // 0.13
                 else text = $"{_selected?.Name}{(_level != 0 ? " · " + LevelText(_level) : "")} · Linksklick: bauen · Umschalt halten: mehrere · {KeyLabel("build_rotate")}: drehen · Rechtsklick: fertig";
+                if (_hasCell && VeinHere() is { } vein) text = $"{VeinRules.Text(vein.Kind, vein.Share)} · {text}"; // 0.34: the ore of a mine at this spot
                 break;
             case Mode.Remove:
                 text = "Abreißen · Linksklick auf ein Gebäude · Rechtsklick: fertig";
@@ -789,6 +815,13 @@ public partial class BuildMenu : Control
         }
         _status.Text = text;
         _status.AddThemeColorOverride("font_color", warn ? UiTheme.Warning : UiTheme.TextDim);
+    }
+
+    /// <summary>0.34: the vein (iron or coal, share) of the selected mine at the current cell (null = no mine with veins selected).</summary>
+    public (VeinKind Kind, double Share)? VeinHere()
+    {
+        if (!_hasCell || _selected?.Mine?.Veins != true || _session?.Changes == null) return null;
+        return MineRules.Vein(_selected.Mine, _session.Changes.Seed, Footprint.Of(_selected, _cellX, _cellZ, _rotation));
     }
 
     static string LevelText(int level) => level == 0 ? "Ebene 0" : level > 0 ? $"Ebene +{level}" : $"Ebene −{-level}";

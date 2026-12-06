@@ -32,4 +32,68 @@ public partial class CharacterModel
         Part(root, new CylinderMesh { TopRadius = 0.024f, BottomRadius = 0.024f, Height = 0.05f, RadialSegments = 6, Rings = 1 }, Cord, 0f, -1.13f, 0f);
         return root;
     }
+
+    // 0.34 weapons (agent D): the sword, the bow and a rake for the gear slots; also built for the first-person hand.
+    static readonly Color Steel = new(0.72f, 0.75f, 0.8f);
+
+    /// <summary>Schwert: leather grip, brass cross guard, a long steel blade to the striking end.</summary>
+    Node3D BuildSword()
+    {
+        var root = new Node3D { Name = "Sword" };
+        Part(root, new CylinderMesh { TopRadius = 0.02f, BottomRadius = 0.022f, Height = 0.16f, RadialSegments = 6, Rings = 1 }, LeatherDark, 0f, 0f, 0f);
+        Part(root, new SphereMesh { Radius = 0.03f, Height = 0.06f, RadialSegments = 6, Rings = 3 }, Brass, 0f, 0.09f, 0f);
+        Part(root, new BoxMesh { Size = new Vector3(0.05f, 0.035f, 0.2f) }, Brass, 0f, -0.09f, 0f);
+        Part(root, new BoxMesh { Size = new Vector3(0.012f, 0.62f, 0.055f) }, Steel, 0f, -0.42f, 0f);
+        Part(root, new CylinderMesh { TopRadius = 0.0f, BottomRadius = 0.028f, Height = 0.08f, RadialSegments = 4, Rings = 1 }, Steel, 0f, -0.77f, 0f,
+            rotation: new Vector3(Mathf.Pi, 0f, 0f), scale: new Vector3(0.45f, 1f, 1f));
+        return root;
+    }
+
+    /// <summary>Bogen: an upright curved stave held in the middle, with its string.</summary>
+    Node3D BuildBow()
+    {
+        var root = new Node3D { Name = "Bow" };
+        const int n = 8;
+        for (int k = 0; k < n; k++)
+        {
+            float t0 = (float)k / n, t1 = (float)(k + 1) / n;
+            float y0 = 0.6f - 1.2f * t0, y1 = 0.6f - 1.2f * t1;
+            float z0 = 0.16f * Mathf.Sin(Mathf.Pi * t0), z1 = 0.16f * Mathf.Sin(Mathf.Pi * t1);
+            var a = new Vector3(0f, y0, z0);
+            var b = new Vector3(0f, y1, z1);
+            var mid = (a + b) * 0.5f;
+            float len = a.DistanceTo(b);
+            float tilt = Mathf.Atan2(z1 - z0, y0 - y1);
+            Part(root, new CylinderMesh { TopRadius = 0.016f, BottomRadius = 0.016f, Height = len + 0.01f, RadialSegments = 5, Rings = 1 }, Wood,
+                0f, mid.Y, mid.Z, rotation: new Vector3(-tilt, 0f, 0f));
+        }
+        Part(root, new CylinderMesh { TopRadius = 0.004f, BottomRadius = 0.004f, Height = 1.2f, RadialSegments = 4, Rings = 1 }, new Color(0.9f, 0.86f, 0.76f), 0f, 0f, 0f);
+        Part(root, new CylinderMesh { TopRadius = 0.022f, BottomRadius = 0.022f, Height = 0.12f, RadialSegments = 6, Rings = 1 }, LeatherDark, 0f, 0f, 0.16f);
+        return root;
+    }
+
+    /// <summary>Harke: a long handle with a cross bar and tines.</summary>
+    Node3D BuildRake()
+    {
+        var root = new Node3D { Name = "Rake" };
+        Part(root, new CylinderMesh { TopRadius = 0.018f, BottomRadius = 0.02f, Height = 1.1f, RadialSegments = 6, Rings = 1 }, Wood, 0f, -0.4f, 0f);
+        Part(root, new BoxMesh { Size = new Vector3(0.3f, 0.03f, 0.04f) }, WoodDark, 0f, -0.95f, 0f);
+        for (int k = 0; k < 5; k++)
+            Part(root, new BoxMesh { Size = new Vector3(0.015f, 0.08f, 0.015f) }, WoodDark, -0.12f + 0.06f * k, -1.0f, 0.02f);
+        return root;
+    }
+
+    /// <summary>0.34: a separate model of a held item for the first-person hand (null for an unknown class).</summary>
+    public Node3D BuildHeldModel(string toolClass) => toolClass switch
+    {
+        "axe" => BuildAxe(),
+        "pickaxe" => BuildPickaxe(),
+        "hammer" => BuildHammer(),
+        "club" => BuildClub(),
+        "spear" => BuildSpear(),
+        "sword" => BuildSword(),
+        "bow" => BuildBow(),
+        "rake" => BuildRake(),
+        _ => null,
+    };
 }

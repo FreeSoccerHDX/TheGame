@@ -100,6 +100,7 @@ public sealed class ClientMirror : IGameActions
         Terrain?.ReplaceAll(snapshot.Terrain); // 0.14
         Caves?.ReplaceAll(snapshot.Caves); // 0.16
         Factions?.ReplaceAll(snapshot.Factions); // 0.17
+        if (snapshot.Camps != null) Factions?.ReplaceCamps(snapshot.Camps); // 0.34 bandit camps
         Runes?.Set(snapshot.Heroes?.Find(h => h.NetId == LocalNetId)?.Runes); // 0.16
         Progress?.Set(snapshot.HeroProgress?.Find(h => h.NetId == LocalNetId)?.Progress); // 0.16 hero progression
         WorldEvents?.ReplaceAll(snapshot.WorldEvents); // 0.17 events
@@ -185,6 +186,7 @@ public sealed class ClientMirror : IGameActions
                 break;
             case InventorySyncEvent s:
                 Inventory?.LoadData(s.Slots ?? new List<SlotData>());
+                Inventory?.LoadGear(s.Gear); // 0.34: weapon and tool slots (null from older servers = unchanged)
                 break;
             case VitalsEvent v:
                 Vitals?.Set(v.Food, v.Water, v.Health);
@@ -232,6 +234,13 @@ public sealed class ClientMirror : IGameActions
             case FactionStateEvent fe when fe.State != null: // 0.17
                 Factions?.Upsert(fe.State);
                 break;
+            case CampsEvent ce when ce.Camps != null: // 0.34 bandit camps
+                if (ce.Replace) Factions?.ReplaceCamps(ce.Camps);
+                else foreach (var c in ce.Camps) Factions?.UpsertCamp(c);
+                break;
+            case SiegeHitEvent sh: // 0.34 a blow on a camp or a settlement building: its health now
+                ApplySiegeHit(sh);
+                break;
             case HeroRunesEvent hr when hr.NetId == LocalNetId: // 0.16
                 Runes?.Set(hr.Runes);
                 HeroTotals = hr.Totals;
@@ -257,5 +266,24 @@ public sealed class ClientMirror : IGameActions
                 break;
         }
         EventReceived?.Invoke(e);
+    }
+
+    /// <summary>0.34: the health a SiegeHitEvent reports goes into the mirrored camp or faction (no rule of its own).</summary>
+    void ApplySiegeHit(SiegeHitEvent sh)
+    {
+        if (Factions == null) return;
+        if (sh.Index < 0)
+        {
+            if (Factions.Camp(sh.Id) is not { } c) return;
+            var copy = c.Clone();
+            copy.Damage = Math.Max(0f, sh.Max - sh.Left);
+            if (sh.Broken) copy.Destroyed = true;
+            Factions.UpsertCamp(copy);
+            return;
+        }
+        if (Factions.Get(sh.Id) is not { } s) return;
+        s.Damage ??= new Dictionary<int, float>();
+        s.Damage[sh.Index] = Math.Max(0f, sh.Max - sh.Left);
+        Factions.RaiseDamage(sh.Id);
     }
 }

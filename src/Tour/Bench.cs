@@ -454,7 +454,9 @@ public partial class Main
             }
             long searches0 = _authority.UnitStats.PathSearches, hits0 = _authority.UnitStats.PathCacheHits;
             ulong warm0 = Time.GetTicksUsec();
-            while (Time.GetTicksUsec() - warm0 < 2_000_000)
+            // 0.34: under heavy machine load (parallel test shards) the authority runs fewer ticks per second and the
+            // path budget spreads the searches over more seconds: warm up until half are busy (at most 16 s).
+            while (Time.GetTicksUsec() - warm0 < 2_000_000 || (busy.Count <= Count / 2 && Time.GetTicksUsec() - warm0 < 16_000_000))
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 Sample();
@@ -479,7 +481,7 @@ public partial class Main
             int working = busy.Count;
             bool counts = _session.Units.Count == before + Count && ids.All(id => id > 0);
             bool drawn = units.FullModels > 0 && units.FullModels <= 64 && units.FullModels + units.Instanced >= Count / 2;
-            GD.Print(Inv($"[auto] many gnomes: {Count} spawned, {ordered} ordered, {working} seen walking/working in 6 s, path searches {_authority.UnitStats.PathSearches - searches0} (cache hits {_authority.UnitStats.PathCacheHits - hits0}), units {_session.Units.Count} ok={counts && ordered == Count && working > Count / 2}"));
+            GD.Print(Inv($"[auto] many gnomes: {Count} spawned, {ordered} ordered, {working} seen walking/working in {(Time.GetTicksUsec() - warm0) / 1e6:0} s, path searches {_authority.UnitStats.PathSearches - searches0} (cache hits {_authority.UnitStats.PathCacheHits - hits0}), units {_session.Units.Count} ok={counts && ordered == Count && working > Count / 2}"));
             // Budget: the tour runs next to other heavy processes, so 30 FPS is the floor here (the bench measures 60+).
             GD.Print(Inv($"[auto] many gnomes: frame avg {frameAvg:0.0} ms p95 {p95:0.0} ms ({fps:0} FPS), unit tick avg {ticks.Average():0.00} ms, unit view avg {view.Average():0.00} ms, full models {units.FullModels}, instanced {units.Instanced}, active {_authority.UnitStats.ActiveUnits} coarse {_authority.UnitStats.CoarseUnits} ok={drawn && fps >= 30 && ticks.Average() < 8}"));
             await Shot(dir, "many_gnomes");

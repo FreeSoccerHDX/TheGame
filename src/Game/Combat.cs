@@ -353,21 +353,24 @@ public static class CombatRules
         : MilitaryRules.Get(u?.Kind) is { } t && (t.Siege || t.Mounted) ? (t.Siege ? 0.8f : 0.45f) : UnitRules.Radius; // 0.33: the Rammbock and the Reiter are bigger
 
     /// <summary>
-    /// The hero's weapon from the inventory: the item with the highest Damage (weapons), else an axe,
-    /// else a pickaxe, else fists. Ties: the first slot.
+    /// The hero's weapon (0.34: from the gear slots, GearRules): the weapon slot (a bow only while arrows are in the bag),
+    /// else the axe, pickaxe or other tool slot at GearRules.ToolAsWeaponFactor (the strongest), else fists.
+    /// HeroWeapon.Slot is the gear slot (-1 = fists).
     /// </summary>
     public static HeroWeapon HeroWeapon(Inventory inv)
     {
         var best = new HeroWeapon(-1, null, FistDamage, FistSeconds, DefaultReach, null);
         if (inv == null) return best;
-        for (int i = 0; i < inv.SlotCount; i++)
+        var w = inv.Gear(GearRules.Weapon);
+        if (!w.IsEmpty && ItemDatabase.Get(w.Item) is { } wd && WeaponOf(wd, GearRules.Weapon) is { } weapon
+            && (!GearRules.IsRanged(wd) || inv.Count(GearRules.Arrows) > 0))
+            return weapon;
+        for (int slot = GearRules.Axe; slot < GearRules.SlotCount; slot++)
         {
-            var s = inv[i];
-            if (s.IsEmpty) continue;
-            var def = ItemDatabase.Get(s.Item);
-            if (def == null) continue;
-            var w = WeaponOf(def, i);
-            if (w is { } ww && ww.Damage > best.Damage) best = ww;
+            var s = inv.Gear(slot);
+            if (s.IsEmpty || ItemDatabase.Get(s.Item) is not { } def || WeaponOf(def, slot) is not { } tw) continue;
+            var weak = tw with { Damage = tw.Damage * GearRules.ToolAsWeaponFactor };
+            if (weak.Damage > best.Damage || best.Item == null) best = weak;
         }
         return best;
     }

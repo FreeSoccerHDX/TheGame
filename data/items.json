@@ -384,10 +384,28 @@
     {
       "id": "item.iron_ore",
       "name": "Eisenerz",
-      "description": "Rostrotes Gestein mit Eisenadern, aus der Tiefe einer Höhle. Später lässt sich daraus Eisen schmelzen.",
+      "description": "Rostrotes Gestein mit Eisenadern. Minen an eisenhaltigen Orten fördern es neben Stein (Karte: Ebene „Erz“), auch Höhlen und Händler haben es. Im Ofen werden 2 Eisenerz zu 1 Eisenbarren.",
       "category": "resource",
       "stackSize": 30,
       "icon": "iron_ore.png",
+    },
+    // 0.34 (agent E): mined coal (VeinRules: a place has iron OR coal); the longest-burning furnace fuel.
+    {
+      "id": "item.coal",
+      "name": "Kohle",
+      "description": "Schwarze Steinkohle aus Minen an kohlehaltigen Orten (Karte: Ebene „Erz“). Brennt im Ofen länger als Holzkohle.",
+      "category": "resource",
+      "stackSize": 30,
+      "icon": "coal.png",
+    },
+    // 0.34 (agent E): smelted in the furnace (recipe.iron_bar: 2 iron ore + fuel); Industrie research and level-3 upgrades need it.
+    {
+      "id": "item.iron_bar",
+      "name": "Eisenbarren",
+      "description": "Geschmolzenes Eisen in Barrenform, im Ofen aus 2 Eisenerz gebrannt (mit Holz, Holzkohle oder Kohle). Gebraucht für Schwerter, die Forschungen der Industrie und den Ausbau von Gebäuden auf Stufe 3.",
+      "category": "resource",
+      "stackSize": 30,
+      "icon": "iron_bar.png",
     },
     {
       "id": "item.gold_nugget",
@@ -502,6 +520,43 @@
       "category": "equipment",
       "stackSize": 1,
       "icon": "lucky_charm.png",
+    },
+    // 0.34 weapons (agent D, src/Game/HeroGear.cs, src/Game/Weapons.cs): made at the Waffenwerkbank (hero) or the
+    // Waffenschmiede (village stock: troops need them). The hero carries one weapon in his weapon slot; a bow shoots
+    // only with arrows ("item.arrows") in the bag, one per shot. "reach" of the bow = its shooting range.
+    {
+      "id": "item.sword",
+      "name": "Schwert",
+      "description": "Eine geschmiedete Klinge aus Eisen mit Parierstange. Trifft hart und schnell.",
+      "category": "tool",
+      "stackSize": 1,
+      "icon": "sword.png",
+      "toolClass": "sword",
+      "durability": 400,
+      "damage": 22,
+      "attackSeconds": 0.95,
+      "reach": 1.5
+    },
+    {
+      "id": "item.bow",
+      "name": "Bogen",
+      "description": "Ein Langbogen aus Holz. Schießt Pfeile auf Gegner in bis zu 14 m Entfernung – jeder Schuss braucht einen Pfeil.",
+      "category": "tool",
+      "stackSize": 1,
+      "icon": "bow.png",
+      "toolClass": "bow",
+      "durability": 300,
+      "damage": 13,
+      "attackSeconds": 1.4,
+      "reach": 14
+    },
+    {
+      "id": "item.arrows",
+      "name": "Pfeile",
+      "description": "Gefiederte Pfeile mit Steinspitze für den Bogen. Jeder Schuss verbraucht einen.",
+      "category": "tool",
+      "stackSize": 50,
+      "icon": "arrows.png"
     },
   ],
 }

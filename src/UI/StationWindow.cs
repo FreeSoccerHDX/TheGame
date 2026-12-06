@@ -58,6 +58,11 @@ public partial class StationWindow : Control
     string _queueKey = "";
     double _stateTime;
     int _lastProduced = -1;
+    // 0.34: progress of the running unit when the last state arrived and the value shown. On the host the building
+    // object is the authority's own and its Progress is live, so adding the elapsed time to it counted the time twice
+    // and the bar jumped back at every flush (jitter); now it extrapolates only from the remembered value, never backwards.
+    double _baseProgress, _shownProgress;
+    int _baseProduced = -1;
 
     public long BuildingId { get; private set; }
     public bool IsOpen => Visible;
@@ -259,7 +264,17 @@ public partial class StationWindow : Control
     {
         if (b.Id != BuildingId) return;
         _dirty = true;
+        RememberProgress(b.Crafting);
+    }
+
+    /// <summary>0.34: remembers the running unit's progress at this moment (base of the local extrapolation).</summary>
+    void RememberProgress(StationState s)
+    {
         _stateTime = Time.GetTicksMsec() / 1000.0;
+        _baseProgress = s?.Progress ?? 0;
+        int produced = s?.Produced ?? 0;
+        if (produced != _baseProduced || _baseProgress <= 1e-6) _shownProgress = 0; // a new unit: the bar may start over
+        _baseProduced = produced;
     }
 
     void OnInventoryChanged() => _dirty = true;
@@ -283,7 +298,8 @@ public partial class StationWindow : Control
         Visible = true;
         _dirty = true;
         _rangeCheck = 0.25;
-        _stateTime = Time.GetTicksMsec() / 1000.0;
+        _baseProduced = -1;
+        RememberProgress(b.Crafting);
         Refresh();
         Place();
         if (!same) AudioManager.Play(Sfx.InventoryOpen);
@@ -506,8 +522,13 @@ public partial class StationWindow : Control
     {
         var r = RecipeDatabase.Get(o.RecipeId);
         double duration = index == 0 && s.ProgressMax > 0 ? s.ProgressMax : r?.CraftSeconds ?? 1;
-        double shown = s.Progress + (s.Working ? Math.Max(0, LocalNow - _stateTime) : 0);
+        double shown = index == 0 ? _baseProgress + (s.Working ? Math.Max(0, LocalNow - _stateTime) : 0) : 0;
         shown = Math.Clamp(shown, 0, duration);
+        if (index == 0)
+        {
+            shown = Math.Max(shown, Math.Min(_shownProgress, duration)); // never backwards within one unit
+            _shownProgress = shown;
+        }
         return new CraftJob(o.RecipeId, Math.Max(1, o.Count), index == 0 ? LocalNow - shown : 0, duration);
     }
 

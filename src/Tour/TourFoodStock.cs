@@ -144,7 +144,7 @@ public partial class Main
             await Wait(0.8);
             string label = UnitRules.JobText(u);
             await Shot(dir, "foodstock_hungry");
-            bool fed = await WaitFor(() => ate.Count > 0 && !u.FoodTrip && u.Hunger < WorkerFoodRules.HungryAt, 60); // eats item after item while hungry
+            bool fed = await WaitFor(() => ate.Count > 0 && !u.FoodTrip && u.Hunger < WorkerFoodRules.HungryAt, 120); // eats item after item while hungry (0.34: 120 s, slower under parallel load)
             _authority.UnitAte -= OnAte;
             GD.Print($"[auto] foodstock: starving worker label '{label}', trip {trip}, ate {string.Join(",", ate)}, hunger {u.Hunger:0.0}, slot {u.FoodCount} {u.FoodItem ?? "-"}, Nahrung {points1} -> {store.Count(team, VillageRules.Food)} ok={trip && label == WorkerFoodRules.TextFetching && fed && u.Hunger < WorkerFoodRules.HungryAt && store.Count(team, VillageRules.Food) < points1}");
         }

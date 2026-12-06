@@ -114,7 +114,7 @@ public partial class Main
             GD.Print(Inv($"[auto] caves: entered {inside} (commands {_caveView.CommandsSent - sent0}), hero cave {_caveView.HeroCave}, floor {floor:0.0} m, dim {dim:0.0}, torches {_caveView.TorchesShown}, awake {awake} with {monsters} monsters (layout {site.Layout.Spawns.Count}), visited {visited}, exit prompt {exitPrompt} ok={inside && _caveView.HeroCave == id && Math.Abs(floor - site.Floor) < 0.2 && dim > 0.9f && _caveView.TorchesShown > 0 && awake && monsters == site.Layout.Spawns.Count && visited && exitPrompt}"));
 
             // 3) A monster: the hero fights it with a club.
-            if (inv.Count("item.wood_club") == 0) inv.Add("item.wood_club", 1);
+            TourEquipClub(); // 0.34: weapon slot (TourWeapons.cs)
             var boss = _authority.CaveBoss(id);
             var foe = _authority.CaveUnits(id).Where(u => u.Id != boss?.Id).OrderBy(u => Dist(u.X, u.Z, ex, ez)).FirstOrDefault();
             if (foe != null)
@@ -289,6 +289,14 @@ public partial class Main
         bool visited = _session.Caves.Get(id)?.Visited == true;
         GD.Print($"[mp] cave: entered #{id} inside={inside} monsters={Monsters().Count()}/{want} visited={visited} dim={_dayNight?.CaveDim ?? -1f:0.0} ok={inside && monsters && visited}");
         if (!inside) return;
+        // 0.34: always first person inside (own figure hidden locally only); the cave map comes from the authority.
+        bool mapGot = await WaitFor(() => !InGame || CaveMapRules.Count(_caveView.ExploredOf(id)) > 0, 5);
+        if (!InGame) return;
+        int cellsIn = CaveMapRules.Count(_caveView.ExploredOf(id));
+        bool fp = _caveFirstPerson?.Active == true && _world.Rig.FirstPerson;
+        bool ownHidden = p.GetNodeOrNull<Node3D>("Model")?.Visible == false;
+        var cmap = CaveMinimap.Find(_hud);
+        GD.Print($"[mp] cave: view #{id} firstperson={fp} ownfigure hidden={ownHidden} cavemap cells={cellsIn} events={_caveView.MapEvents} minimap={cmap?.Shown == true} ok={fp && ownHidden && mapGot && cellsIn > 0}");
 
         // The boss: the others are killed (debug), the hero walks there, slam telegraph, the boss falls.
         _session.Actions.Send(new DebugCaveCommand(id, "kill"));
@@ -342,6 +350,8 @@ public partial class Main
         if (!InGame) return;
         await Wait(1.5);
         int corr = (_client?.Corrections ?? 0) - corr0;
+        int cellsOut = CaveMapRules.Count(_caveView.ExploredOf(id));
+        GD.Print($"[mp] cave: explored #{id} cells {cellsIn}->{cellsOut} firstperson after leaving={_caveFirstPerson?.Active == true} ok={cellsOut > cellsIn && _caveFirstPerson?.Active != true && !_world.Rig.FirstPerson}");
         string label = CaveRules.Label(id, _session.Caves.Get(id));
         GD.Print(Inv($"[mp] cave: left #{id} exit={atExit} outside={outside} at ({p.WorldX:0}, {p.WorldZ:0}) label='{label}' corrections={corr} level={p.Level} ok={atExit && outside && label.Contains("geräumt") && corr == 0 && p.Level == 0}"));
     }
@@ -394,6 +404,17 @@ public partial class Main
         if (store == null) return;
         string Text(CaveState s) => $"#{s.Id} visited={s.Visited} cleared={s.Cleared} killed={s.Killed.Count} chest={s.Chest.Count} looted={s.Looted}";
         foreach (var s in store.All.OrderBy(s => s.Id)) GD.Print($"[mp] cave= {Text(s)}");
+        // 0.34: cave maps reach only the player who explores (an observer must never print one for someone else's cave).
+        var lastCells = new Dictionary<int, int>();
+        if (_session.Actions != null)
+            _session.Actions.EventReceived += e =>
+            {
+                if (e is not CaveMapEvent m || _world?.Generator?.Caves?.Get(m.Cave) is not { } site) return;
+                int n = CaveMapRules.Count(CaveMapRules.Decode(m.Cells, site.Layout));
+                if (lastCells.TryGetValue(m.Cave, out int old) && old == n) return;
+                lastCells[m.Cave] = n;
+                GD.Print($"[mp] cavemap~ #{m.Cave} cells={n}");
+            };
         var last = new Dictionary<int, string>();
         store.Changed += s =>
         {

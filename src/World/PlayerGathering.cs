@@ -101,7 +101,7 @@ public partial class PlayerCharacter
     /// <summary>A node is being approached or worked on.</summary>
     public bool IsGathering => _job != null;
     /// <summary>Standing at the node and swinging the tool.</summary>
-    public bool IsWorking => _working;
+    public bool IsWorking => _working || _pullHold != null; // 0.34: the hold on a sapling shows the work bar too (PlayerSaplingPull.cs)
     public ResourceNode GatherTarget => _job;
     /// <summary>Item pile the player walks to for pickup, or null.</summary>
     public ItemPile PickupTarget => _pileJob;
@@ -183,6 +183,11 @@ public partial class PlayerCharacter
 
     // ---------------------------------------------------------------- public control
 
+    /// <summary>0.34: set by Main; true = the building was used from afar (no walk). Null = always walk.</summary>
+    public Func<Building, bool> RemoteUse { get; set; }
+    /// <summary>0.34 "Gedankenlenkung": true = no build reach (tear-down hover is never blocked by distance).</summary>
+    public Func<bool> NoReachLimit { get; set; }
+
     /// <summary>"interact" at a screen position: an item pile is picked up, a building used, a tree or rock gathered, water drunk.</summary>
     public bool Interact(Vector2 screen)
     {
@@ -190,6 +195,7 @@ public partial class PlayerCharacter
         var pile = PickPile(screen);
         if (pile != null) return StartPickup(pile);
         var building = PickBuilding(screen);
+        if (building != null && RemoteUse?.Invoke(building) == true) return true; // 0.34 "Gedankenlenkung": a far building opens its research or upgrade at once
         if (building != null) return CanUse(building) && StartUsing(building); // 0.13: nothing to use: no walk
         var node = PickNode(screen);
         if (node != null) return StartGathering(node);
@@ -331,7 +337,7 @@ public partial class PlayerCharacter
     public static string UseVerb(BuildingDef def) => BuildingUseRules.Verb(def);
 
     /// <summary>0.13: a click on the building does something (a site to build, a window to open).</summary>
-    public static bool CanUse(Building b) => b != null && (b.Construction != null || DefenseRules.HeroRepairs(b) || b.Upgrade != null || BuildingUseRules.UseOf(BuildingDatabase.Get(b.Def)) != BuildingUse.None
+    public static bool CanUse(Building b) => b != null && (b.Construction != null || DefenseRules.HeroRepairs(b) || b.Upgrade != null || DemolishRules.Running(b) || BuildingUseRules.UseOf(BuildingDatabase.Get(b.Def)) != BuildingUse.None // 0.34: tear-down
         || HeroWorkRules.CanWork(b.Def) // 0.13: the hero works there
         || DefenseRules.IsTower(b.Def)); // 0.31: the watchtower window
 
@@ -341,10 +347,29 @@ public partial class PlayerCharacter
         string name = def?.Name ?? b.Def;
         if (BuildRemoveMode)
         {
+            if (DemolishRules.Running(b)) // 0.34: a second click stops the tear-down
+            {
+                HoverTitle = $"{name} – wird abgerissen ({(int)(DemolishRules.Progress(b, def) * 100)} %)";
+                HoverDetail = $"{BindingLabel("interact")}: Abriss abbrechen (nichts geht verloren)";
+                HoverBlocked = false;
+                return;
+            }
             HoverTitle = $"{name} – abreißen";
-            HoverBlocked = false;
+            // 0.34: beyond the reach the warning sits right here at the mouse (orange), not in the build menu.
+            HoverBlocked = NoReachLimit?.Invoke() != true && !BuildRules.InReach(b.GetFootprint(def), WorldX, WorldZ);
             string refund = def == null ? "" : string.Join(", ", def.Cost.Select(c => $"{c.Amount} {ItemDatabase.NameOf(c.Item)}"));
-            HoverDetail = $"{BindingLabel("interact")} zum Abreißen" + (refund.Length > 0 ? $" · zurück: {refund}" : "");
+            HoverDetail = HoverBlocked ? $"{BuildRules.TextTooFar} – geh näher heran"
+                : $"{BindingLabel("interact")} zum Abreißen" + (b.Construction == null ? $" · dauert {DemolishRules.Seconds(def):0} s Arbeit" : "")
+                + (refund.Length > 0 ? $" · zurück{(b.Construction == null ? " bei 100 %" : "")}: {refund}" : ""); // 0.34: tear-down takes time
+            return;
+        }
+        if (DemolishRules.Running(b)) // 0.34: torn down: the hero helps
+        {
+            HoverBlocked = Swimming;
+            HoverTitle = $"{name} – {DemolishRules.TextBar} {(int)(DemolishRules.Progress(b, def) * 100)} %";
+            HoverDetail = Swimming ? GameAuthority.TextInWater
+                : _buildSite == b.Id ? "Du reißt hier mit ab · Arbeiter mit „Bauen“ helfen"
+                : $"{BindingLabel("interact")} zum Mithelfen beim Abriss";
             return;
         }
         HoverBlocked = Swimming;
@@ -388,7 +413,7 @@ public partial class PlayerCharacter
             HoverTitle = $"{name} – {BuildingUseRules.Verb(def)}";
             HoverDetail = _heroWorkId == b.Id
                 ? $"Du arbeitest hier mit ({HeroWorkRules.ActivityText(def.Id)}) · {BindingLabel("interact")}: Fenster öffnen"
-                : $"{BindingLabel("interact")}: Fenster öffnen (Vorrat, Arbeiter, mitarbeiten) · {BuildingRoleRules.VillageLabel}"; // 0.15
+                : $"{BindingLabel("interact")}: Fenster öffnen (Vorrat, Arbeiter{(HeroWorkRules.HeroMayWork(def) ? ", mitarbeiten" : ", Waren hineinlegen")}) · {BuildingRoleRules.VillageLabel}"; // 0.15; 0.34: the hero works only on the field
             if (b.Def == FoodRules.Field && _session != null) // 0.13 field care: growth and "wird gepflegt"
                 HoverDetail += $" · {FieldCareRules.StatusText(b, _session.Changes.Now, _session.Units?.All)}";
         }
@@ -510,6 +535,7 @@ public partial class PlayerCharacter
             working |= UpdateHeroWork(dt, moveInput); // 0.13: working at a field, mill … (PlayerHeroWork.cs)
             working |= UpdateCombat(dt, moveInput); // 0.14: attacking an enemy (PlayerCombat.cs)
             working |= UpdateWellDrink(dt, moveInput); // 0.31: drinking at a well (PlayerWellDrink.cs)
+            working |= UpdateSaplingPull(dt, moveInput); // 0.34: pulling a sapling (PlayerSaplingPull.cs)
         }
         using (Profiler.Scope("hero.highlight")) SyncHighlight();
         return working;
@@ -527,7 +553,7 @@ public partial class PlayerCharacter
             StopGathering();
             return false;
         }
-        var tool = _session.Inventory.BestTool(_job.Def.ToolClass);
+        var tool = _session.Inventory.GearTool(_job.Def.ToolClass) ?? _session.Inventory.BestTool(_job.Def.ToolClass); // 0.34: the gear slot (the server fills an empty one from the bag)
         if (tool == null)
         {
             Warn(BlockReason(_job));
@@ -780,6 +806,7 @@ public partial class PlayerCharacter
             _hover = null;
             _hoverPile = null;
             _hoverBuilding = null;
+            _hoverSapling = null;
             HoverWater = false;
             return;
         }
@@ -791,6 +818,7 @@ public partial class PlayerCharacter
         bool overUi = AimOverride == null && vp.GuiGetHoveredControl() != null;
         bool valid = !overUi && vp.GetVisibleRect().HasPoint(screen);
         HoverWater = false;
+        _hoverSapling = null;
         if (InBuildMode)
         {
             // Build mode: only buildings, and only for tearing down (the ghost shows the rest).
@@ -807,11 +835,17 @@ public partial class PlayerCharacter
         if (_hoverPile != null)
         {
             DescribePile(_hoverPile);
+            if ((_hoverSapling = PickSapling(screen)) != null) HoverDetail += $" · {BindingLabel("interact")} 1 s halten: Setzling herausziehen"; // 0.34: a bag lying at a sapling
             return;
         }
         if (_hoverBuilding != null)
         {
             DescribeBuilding(_hoverBuilding);
+            return;
+        }
+        if (_hover == null && valid && (_hoverSapling = PickSapling(screen)) is { } sapling) // 0.34: hold to pull it (PlayerSaplingPull.cs)
+        {
+            DescribeSapling(sapling);
             return;
         }
         if (_hover == null)
@@ -1077,7 +1111,7 @@ public partial class PlayerCharacter
     string BlockReason(ResourceNode node)
     {
         if (Swimming) return GameAuthority.TextInWater;
-        if (_session.Inventory.BestTool(node.Def.ToolClass) == null) return GameAuthority.NeedsToolText(node.Def.ToolClass);
+        if (_session.Inventory.GearTool(node.Def.ToolClass) == null && _session.Inventory.BestTool(node.Def.ToolClass) == null) return GameAuthority.NeedsToolText(node.Def.ToolClass);
         return null;
     }
 

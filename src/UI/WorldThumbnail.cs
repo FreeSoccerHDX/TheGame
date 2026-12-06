@@ -65,7 +65,7 @@ public static class WorldThumbnail
         for (int j = 0; j < Chunks; j++)
             for (int i = 0; i < Chunks; i++)
             {
-                var (biome, res) = MapTerrain.Render(gen, Lod, cx0 + i, cz0 + j, token);
+                var (biome, res, _) = MapTerrain.Render(gen, Lod, cx0 + i, cz0 + j, token);
                 if (biome == null) return (null, 0, 0);
                 int n = MapTerrain.ChunkPx;
                 for (int py = 0; py < n; py++)

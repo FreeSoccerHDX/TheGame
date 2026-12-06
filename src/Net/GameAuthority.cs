@@ -74,6 +74,7 @@ public sealed partial class GameAuthority
         RegisterWorkplace(DefenseRules.StoneTower, (a, u, b, dt) => a.TowerWork(u, b, dt)); // 0.31: stone tower
         RegisterSawmillWorkplace(); // 0.15: sawmill (GameAuthority.Upgrades.cs)
         RegisterIndustryWorkplaces(); // 0.16: steam engine (GameAuthority.Industry.cs)
+        RegisterWorkplace(WeaponRules.Smith, (a, u, b, dt) => a.WeaponSmithWork(u, b, dt)); // 0.34: Waffenschmiede (GameAuthority.Weapons.cs)
     }
 
     // ---------------------------------------------------------------- players
@@ -95,6 +96,7 @@ public sealed partial class GameAuthority
             Z = z,
         };
         _players[netId] = p;
+        if (!p.Inventory.GearKnown) p.Inventory.AutoEquip(); // 0.34: saves from before 0.34 and new heroes: axe and pickaxe go into the gear slots
         PlayerAddedCrafting(netId, p);
         PlayerAddedVitals(netId, p);
     }
@@ -148,6 +150,7 @@ public sealed partial class GameAuthority
         if (HandleDiplomacy(netId, p, command)) return; // 0.19 player factions, ownership, trade, PvP (GameAuthority.Diplomacy.cs)
         if (HandleWaypoints(netId, p, command)) return; // 0.32 map waypoints (GameAuthority.Waypoints.cs)
         if (HandleFactions(netId, p, command)) return; // 0.17 NPC factions; no building inside settlements (GameAuthority.Factions.cs)
+        if (HandleConquest(netId, p, command)) return; // 0.34 camp and settlement sieges: test commands (GameAuthority.Conquest.cs)
         if (HandleForestry(netId, p, command)) return; // 0.13 planting, work areas (GameAuthority.Forestry.cs)
         if (HandleHerds(netId, p, command)) return; // 0.14 animal husbandry (GameAuthority.Herds.cs)
         if (HandleTerrain(netId, p, command)) return; // 0.14 ramps (GameAuthority.Terrain.cs)
@@ -160,11 +163,13 @@ public sealed partial class GameAuthority
         if (HandleTowers(netId, p, command)) return; // 0.31 crew limit, "Hinauswerfen" (GameAuthority.Towers.cs)
         if (HandleCaves(netId, p, command)) return; // 0.16 caves (GameAuthority.Caves.cs)
         if (HandleRunes(netId, p, command)) return; // 0.16 runes (GameAuthority.Runes.cs)
+        if (HandleGear(netId, p, command)) return; // 0.34 weapon and tool slots (GameAuthority.Gear.cs); before the equipment
         if (HandleHeroSkills(netId, p, command)) return; // 0.16 skills, equipment, abilities (GameAuthority.HeroSkills.cs)
         if (HandleWorldEvents(netId, p, command)) return; // 0.17 events and chains (GameAuthority.WorldEvents.cs)
         if (HandleScripts(command)) return; // 0.18 script mods: test commands (GameAuthority.Scripts.cs)
         if (HandleSeasons(netId, p, command)) return; // 0.19 seasons and weather: test commands (GameAuthority.Seasons.cs)
         if (HandleInterestDebug(netId, p, command)) return; // 0.20 interest management: test commands (GameAuthority.Interest.cs)
+        if (HandleResearchPerks(netId, command)) return; // 0.34 research perks: test command (GameAuthority.ResearchPerks.cs)
         switch (command)
         {
             case DebugFoodCommand c: // 0.12 tests (GameAuthority.Food.cs)
@@ -232,9 +237,11 @@ public sealed partial class GameAuthority
         TickHeroDown(dt); prof.Lap("hero_down"); // 0.14: defeated heroes lie down, then stand again (GameAuthority.HeroDown.cs)
         TickPlayerHealth(dt); prof.Lap("player_health"); // 0.14: heroes' health to everybody (GameAuthority.PlayerHealth.cs)
         TickUpgrades(dt); prof.Lap("upgrades"); // 0.15: sawmill blade state (GameAuthority.Upgrades.cs)
+        TickWeapons(dt); prof.Lap("weapons"); // 0.34: Waffenschmiede fire state (GameAuthority.Weapons.cs)
         TickCaves(dt); prof.Lap("caves"); // 0.16: cave instances wake and sleep, boss slams (GameAuthority.Caves.cs)
         TickHeroSkills(dt); prof.Lap("hero_skills"); // 0.16: hero progress, work auras (GameAuthority.HeroSkills.cs)
         TickFactions(dt); prof.Lap("factions"); // 0.17: NPC factions, S3 strategy tick, raids (GameAuthority.Factions.cs)
+        TickConquest(dt); prof.Lap("conquest"); // 0.34: camps of old worlds, camps and settlements mend (GameAuthority.Conquest.cs)
         TickWorldEvents(dt); prof.Lap("world_events"); // 0.17: events, chains, questions, buffs (GameAuthority.WorldEvents.cs)
         TickIntelligence(dt); prof.Lap("intelligence"); // 0.17: worker intelligence level and rules (GameAuthority.Intelligence.cs)
         TickScripts(dt); prof.Lap("scripts"); // 0.18: script mods, queued hooks, on_tick, on_day_start (GameAuthority.Scripts.cs)
@@ -268,6 +275,7 @@ public sealed partial class GameAuthority
         AddHeroes(snapshot); // 0.16: rune slots (GameAuthority.Runes.cs)
         AddHeroProgress(snapshot); // 0.16: experience, skills, equipment (GameAuthority.HeroSkills.cs)
         snapshot.Factions = FactionStates?.ToData(); // 0.17: NPC factions (GameAuthority.Factions.cs)
+        snapshot.Camps = FactionStates?.Camps.Select(c => c.Clone()).ToList(); // 0.34: bandit camps (GameAuthority.Conquest.cs)
         AddWorldEvents(snapshot); // 0.17: event log and buffs (GameAuthority.WorldEvents.cs)
         AddDiplomacy(snapshot); // 0.19: player factions (GameAuthority.Diplomacy.cs)
         return snapshot;
@@ -325,7 +333,7 @@ public sealed partial class GameAuthority
             Stop(netId, id, TextTooFar);
             return;
         }
-        var tool = p.Inventory.BestTool(node.Def.ToolClass);
+        var tool = HeroGearTool(netId, p, node.Def.ToolClass); // 0.34: only the tool in the gear slot works (GameAuthority.Gear.cs)
         if (tool == null)
         {
             Stop(netId, id, NeedsToolText(node.Def.ToolClass));
@@ -349,7 +357,7 @@ public sealed partial class GameAuthority
         var fx = !depleted ? NodeFx.Strike : id.Kind == ResourceKind.Tree ? NodeFx.Felled : NodeFx.Depleted;
         Sink?.Broadcast(new NodeChangedEvent(id, state, netId, fx, p.X, p.Z));
         if (depleted) Events?.Publish(new NodeDepleted(netId, id, node.Def.Id, id.Kind == ResourceKind.Tree));
-        bool worn = WearHeroTool(netId, p, p.Inventory.BestToolSlot(node.Def.ToolClass)); // 0.13 (GameAuthority.Tools.cs)
+        bool worn = WearHeroGear(netId, p, p.Inventory.GearSlotOf(node.Def.ToolClass)); // 0.13 wear; 0.34 the gear slot (GameAuthority.Gear.cs)
         if (!Give(netId, p, drops, id, node) && worn) SyncInventory(netId, p);
     }
 
@@ -431,7 +439,11 @@ public sealed partial class GameAuthority
 
     // ---------------------------------------------------------------- helpers
 
-    void SyncInventory(int netId, Player p) => Sink?.Send(netId, new InventorySyncEvent(p.Inventory.ToData()));
+    void SyncInventory(int netId, Player p)
+    {
+        AutoEquipGear(netId, p); // 0.34: a new tool or weapon fills an empty gear slot (GameAuthority.Gear.cs)
+        Sink?.Send(netId, new InventorySyncEvent(p.Inventory.ToData(), p.Inventory.GearToData()));
+    }
 
     static double Distance(Player p, double x, double z)
     {

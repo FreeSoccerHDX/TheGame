@@ -86,6 +86,7 @@ public static class MilitaryTests
         w.A.Village.Add(Team, Food, 400); // below the storage capacity (refunds are clamped to it)
         w.A.Village.Add(Team, Wood, 200);
         w.A.Village.Add(Team, Stone, 150);
+        foreach (var weapon in new[] { GearRules.Sword, GearRules.Spear, GearRules.Bow }) w.A.Village.Add(Team, weapon, 10); // 0.34: training costs a weapon
         return w;
     }
 
@@ -240,7 +241,8 @@ public static class MilitaryTests
         Assert.True(MilitaryRules.AttackReach(MilitaryRules.Get(MilitaryRules.Archer), 0.4, 1.15) > 18, "archer range with research");
         var archer = MilitaryRules.Get(MilitaryRules.Archer);
         Assert.True(MilitaryRules.NoticeRadius(archer, TroopStance.Hold) >= archer.Range, "hold: notices what it can shoot");
-        Assert.True(MilitaryRules.NoticeRadius(MilitaryRules.Get(MilitaryRules.Warrior), TroopStance.Hold) < MilitaryRules.NoticeRadius(MilitaryRules.Get(MilitaryRules.Warrior), TroopStance.Defensive), "hold < defensive");
+        Assert.True(MilitaryRules.NoticeRadius(MilitaryRules.Get(MilitaryRules.Warrior), TroopStance.Attack, holding: true) < MilitaryRules.NoticeRadius(MilitaryRules.Get(MilitaryRules.Warrior), TroopStance.Attack), "holding < free"); // 0.34
+        Assert.Equal(0.0, MilitaryRules.NoticeRadius(MilitaryRules.Get(MilitaryRules.Warrior), TroopStance.Defend), "0.34: Verteidigen looks for nobody");
         Assert.Equal(2, MilitaryRules.KillXp(bandit), "bandit xp");
         Assert.Equal(1, MilitaryRules.KillXp(wolf), "wolf xp");
     }
@@ -308,10 +310,11 @@ public static class MilitaryTests
         Run(w, 6);
         a.CommandTroops(Me, new TroopCommand(new List<long> { s1.Id }, "patrol", 40, 30));
         Assert.Equal(UnitOrder.Patrol, s1.Order, "patrols");
-        Run(w, 30, () => s1.PatrolBack);
-        Assert.True(s1.PatrolBack, "turned at the far end");
-        Run(w, 30, () => !s1.PatrolBack);
-        Assert.False(s1.PatrolBack, "turned at the start");
+        Assert.True(s1.Patrol?.Length == 4 && s1.PatrolIndex == 1, "0.34: one point = a route from here to there");
+        Run(w, 30, () => s1.PatrolIndex == 0);
+        Assert.Equal(0, s1.PatrolIndex, "turned at the far end");
+        Run(w, 30, () => s1.PatrolIndex == 1);
+        Assert.Equal(1, s1.PatrolIndex, "turned at the start");
         // Attack order on a bandit.
         long bandit = a.SpawnEnemy(CombatRules.Bandit, s2.X + 15, s2.Z, s2.X + 15, s2.Z);
         a.Units.Get(bandit).Order = UnitOrder.Idle;
@@ -382,7 +385,7 @@ public static class MilitaryTests
         clone.Troops.Queue.Add(MilitaryRules.Archer);
         Assert.Equal(2, b.Troops.Queue.Count, "clone is deep");
         string json = JsonSerializer.Serialize(new Unit { Kind = UnitRules.Worker }, GameJson.Write) + JsonSerializer.Serialize(plain, GameJson.Write);
-        Assert.False(json.Contains("stance") || json.Contains("xp") || json.Contains("patrolBack") || json.Contains("troops"), "workers and other buildings cost nothing: " + json);
+        Assert.False(json.Contains("stance") || json.Contains("xp") || json.Contains("patrolBack") || json.Contains("troops") || json.Contains("holding") || json.Contains("patrol"), "workers and other buildings cost nothing: " + json);
         var old = JsonSerializer.Deserialize<Unit>("{\"id\":5,\"team\":1,\"kind\":\"unit.worker\",\"x\":1,\"z\":2}", GameJson.Read);
         Assert.True(old.Stance == 0 && old.Xp == 0 && !old.PatrolBack && !MilitaryRules.IsSoldier(old), "old units load");
         // Snapshot carries the queue to clients.

@@ -46,6 +46,19 @@ public partial class PlayerCharacter : Node3D
     public Func<InputEvent, bool> UnitInput { get; set; }
     /// <summary>True while the build menu places or removes buildings (no gathering hover or clicks).</summary>
     public bool InBuildMode => BuildInput != null;
+
+    /// <summary>
+    /// 0.34: the hero is selected in the free camera (a left click on him, UnitControl): right click lets him walk and left
+    /// click on a tree, pile or building lets him act there, while WASD still moves the camera. Cleared when the free camera ends.
+    /// </summary>
+    public bool FreeCamSelected { get; set; }
+    /// <summary>0.34: "Sprinten: Umschalten" is on and the sprint key was pressed (sprints whenever he can).</summary>
+    public bool SprintLatched { get; private set; }
+    /// <summary>0.34: the hero runs at sprint speed this frame (tests).</summary>
+    public bool Sprinting { get; private set; }
+
+    /// <summary>0.34: own hero orders (walk, act) are allowed: not in the free camera unless the hero is selected there.</summary>
+    bool HeroOrders => _view.Rig?.FreeMode != true || FreeCamSelected;
     /// <summary>0.16: "interact" on world objects of other parts (cave entrances) before the worker selection (true = consumed).</summary>
     public Func<Vector2, bool> WorldInteract { get; set; }
 
@@ -228,7 +241,8 @@ public partial class PlayerCharacter : Node3D
             float ground = GroundAt(WorldX, WorldZ);
             float depth = WaterLevel - ground;
             // Hunger and thirst (stage 19): no sprinting when low, slower at 0 (from the local or mirrored values).
-            if (sprint && !CanSprint) sprint = false;
+            if (sprint && !CanSprint) sprint = false; // 0.34: a toggled sprint stays latched and resumes by itself
+            Sprinting = sprint && wish != Vector2.Zero;
             float max = Swimming ? (sprint ? SwimFastSpeed : SwimSpeed) : (sprint ? RunSpeed : WalkSpeed);
             max *= VitalsSpeedFactor * HeroMoveFactor; // 0.16: "Laufgeschwindigkeit" (PlayerRunes.cs)
             if (!Swimming && depth > 0f) max *= Mathf.Lerp(1f, 0.5f, Mathf.Clamp(depth / SwimEnterDepth, 0f, 1f));
@@ -281,17 +295,13 @@ public partial class PlayerCharacter : Node3D
             return Vector2.Zero;
         }
 
-        if (_view.Rig?.FreeMode == true)
-        {
-            // Free camera (0.13): WASD pans the camera, the hero stands still.
-            _clickHeld = false;
-            if (HasTarget) ClearTarget();
-            return Vector2.Zero;
-        }
-
-        sprint = Input.IsActionPressed("move_sprint");
+        sprint = ReadSprint();
         Vector2 wish = Vector2.Zero;
-        Vector2 move = Input.GetVector("move_left", "move_right", "move_forward", "move_back");
+        // Free camera (0.13): WASD pans the camera, the hero does not follow the keys. 0.34: a walk he already has (or
+        // one given with the hero selected in the free camera) goes on, also after the free camera ends.
+        bool free = _view.Rig?.FreeMode == true;
+        if (free && !FreeCamSelected) _clickHeld = false;
+        Vector2 move = free ? Vector2.Zero : Input.GetVector("move_left", "move_right", "move_forward", "move_back");
         if (move != Vector2.Zero)
         {
             moveInput = true;
@@ -421,9 +431,29 @@ public partial class PlayerCharacter : Node3D
         }
     }
 
+    /// <summary>0.34: held sprint key, or the latched toggle ("Sprinten: Umschalten").</summary>
+    bool ReadSprint()
+    {
+        if (!Core.GameSettings.Current.SprintToggle)
+        {
+            SprintLatched = false;
+            return Input.IsActionPressed("move_sprint");
+        }
+        return SprintLatched;
+    }
+
+    /// <summary>0.34: toggles the latched sprint (the sprint key with "Sprinten: Umschalten"; tests call it too).</summary>
+    public void ToggleSprint()
+    {
+        if (!Core.GameSettings.Current.SprintToggle) return;
+        SprintLatched = !SprintLatched;
+    }
+
     public override void _UnhandledInput(InputEvent e)
     {
         if (!InputEnabled || Downed) return; // 0.14
+        if (e.IsActionPressed("move_sprint") && !e.IsEcho() && Core.GameSettings.Current.SprintToggle && _view.Rig?.FreeMode != true)
+            ToggleSprint(); // 0.34: not consumed (other users of the key still see it)
         if (BuildInput != null && BuildInput(e))
         {
             GetViewport().SetInputAsHandled();
@@ -439,7 +469,7 @@ public partial class PlayerCharacter : Node3D
             GetViewport().SetInputAsHandled();
             return;
         }
-        if (_view.Rig?.FreeMode == true) return; // free camera (0.13): no own orders for the hero (worker orders above still work)
+        if (!HeroOrders) return; // free camera (0.13): no own orders for the hero (worker orders above still work); 0.34: unless he is selected
         if (e.IsActionPressed("move_to"))
         {
             // Walk there (holding keeps following the cursor); cancels gathering and pickup.
@@ -447,6 +477,7 @@ public partial class PlayerCharacter : Node3D
             StopPickup();
             StopDrinking();
             StopUsing();
+            StopPullSapling(); // 0.34 (PlayerSaplingPull.cs)
             PickTarget(ScreenOf(e), true);
             _clickHeld = true;
             _repick = 0.15;
@@ -462,7 +493,7 @@ public partial class PlayerCharacter : Node3D
             // Item pile: go there and pick it up; tree or rock: go there and gather it; water: go there
             // and drink; building: go there and use it.
             _hoverTimer = 0;
-            Interact(ScreenOf(e));
+            if (!BeginPullHold(ScreenOf(e))) Interact(ScreenOf(e)); // 0.34: held on a sapling: pull it (PlayerSaplingPull.cs)
             GetViewport().SetInputAsHandled();
         }
     }

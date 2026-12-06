@@ -303,7 +303,7 @@ public partial class Hud : Control
         }
 
         Add(walk, "laufen");
-        Add(Bind("move_sprint"), "rennen");
+        Add(Bind("move_sprint"), GameSettings.Current.SprintToggle ? "rennen an/aus" : "rennen"); // 0.34: "Sprinten: Umschalten"
         Add(Bind("jump"), "springen");
         Add(Bind("move_to"), "laufen (halten folgt)");
         Add(Bind("interact"), "abbauen/aufheben/trinken/Arbeiter wählen"); // 0.15: selecting works in the hero mode too

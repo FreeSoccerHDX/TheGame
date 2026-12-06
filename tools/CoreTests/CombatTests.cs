@@ -142,8 +142,13 @@ public static class CombatTests
         var w = Setup(px: 50, pz: 0);
         Assert.Equal(CombatRules.FistDamage, CombatRules.HeroWeapon(w.Inv).Damage, "fists");
         w.Inv.Add("item.stone_axe", 1);
-        Assert.Equal("axe", CombatRules.HeroWeapon(w.Inv).Tool, "axe beats fists");
+        Assert.Equal(CombatRules.FistDamage, CombatRules.HeroWeapon(w.Inv).Damage, "0.34: a tool in the bag does not count");
+        w.Inv.AutoEquip();
+        var axe = CombatRules.HeroWeapon(w.Inv);
+        Assert.True(axe.Tool == "axe" && axe.Slot == GearRules.Axe, "axe slot beats fists");
+        Assert.Near(CombatRules.AxeDamage * GearRules.ToolAsWeaponFactor, axe.Damage, 1e-3, "a tool hits weaker");
         w.Inv.Add("item.wood_club", 1);
+        w.Inv.AutoEquip();
         var club = CombatRules.HeroWeapon(w.Inv);
         Assert.True(club.Item == "item.wood_club" && club.Tool == "club" && club.Damage == ItemDatabase.Get("item.wood_club").Damage, "club beats the axe");
         long id = w.A.SpawnEnemy(CombatRules.Wolf, 52, 0, 52, 0);
@@ -161,7 +166,7 @@ public static class CombatTests
         // Rate: a second hit at once is ignored.
         w.A.Handle(Me, new HitEnemyCommand(id));
         Assert.Equal(1, Hits(w).Count, "too fast: ignored");
-        int wear0 = w.Inv[1].Wear;
+        int wear0 = w.Inv.Gear(GearRules.Weapon).Wear;
         int killed = 0;
         w.A.UnitKilled += (u, byU, byN) => killed += u.Id == id && byN == Me ? 1 : 0;
         for (int i = 0; i < 10 && w.A.Units.Get(id) != null; i++)
@@ -173,7 +178,7 @@ public static class CombatTests
         int needed = (int)Math.Ceiling(CombatRules.MaxHealth(wolf) / club.Damage);
         Assert.Equal(needed, Hits(w).Count, "hits until death");
         Assert.True(Hits(w).Last().Killed && Hits(w).Last().ByNet == Me, "last hit kills");
-        Assert.True(w.Inv[1].Wear > wear0 || w.Inv[1].IsEmpty, "the club wears");
+        Assert.True(w.Inv.Gear(GearRules.Weapon).Wear > wear0 || w.Inv.Gear(GearRules.Weapon).IsEmpty, "the club wears");
         Assert.True(w.Sink.Events.OfType<UnitRemovedEvent>().Any(e => e.Id == id), "removal sent");
         var pile = w.Piles.All.FirstOrDefault(p => Dist(p.X, p.Z, 52, 0) < 2);
         Assert.True(pile != null && pile.Items.Any(s => s.Item == "item.hide") && pile.Items.Any(s => s.Item == "item.venison"), "loot pile with hide and meat");
@@ -350,7 +355,7 @@ public static class CombatTests
         Assert.True(!up.Down && Math.Abs(up.X - ev.X) < 1e-9, "stand-up event to everybody");
         Assert.True(w.Tc.GetFootprint().DistanceTo(ev.X, ev.Z) < 4, $"next to the town centre ({ev.X:0.0}, {ev.Z:0.0})");
         Assert.Equal(CombatRules.RespawnHealth, (double)w.A.VitalsOf(Me).Health, "health after respawn");
-        Assert.Equal(1, w.Inv.Count("item.stone_axe"), "keeps the axe");
+        Assert.Equal(1, w.Inv.Count("item.stone_axe") + (w.Inv.Gear(GearRules.Axe).Item == "item.stone_axe" ? 1 : 0), "keeps the axe");
         Assert.Equal(0, w.Inv.Count("item.wood"), "the wood is gone");
         Assert.True(w.Piles.All.Any(p => Dist(p.X, p.Z, 40, 0) < 3 && p.Items.Any(s => s.Item == "item.wood" && s.Count == 5)), "the wood lies where he fell");
         Assert.True(w.Sink.Events.OfType<NoticeEvent>().Any(n => n.Text == CombatRules.TextDefeated), "notice");

@@ -29,6 +29,16 @@ public static class HeroWorkRules
         or HerdRules.Pasture or HerdRules.Coop || IsMine(defId); // 0.14
 
     /// <summary>True for a mine def (building.mine or any def with a "mine" block).</summary>
+    /// <summary>
+    /// 0.34: the hero himself works ("Mitarbeiten") only on the field; at every other production building (quarry, forester,
+    /// gatherer, mill …) only workers produce – the hero opens the window there to put inputs in and take products out.
+    /// </summary>
+    public static bool HeroMayWork(BuildingDef def) => def != null && HeroMayWork(def.Id);
+
+    public static bool HeroMayWork(string defId) => defId == FoodRules.Field;
+
+    public const string TextOnlyWorkers = "Hier arbeiten nur Arbeiter – du kannst Waren hineinlegen und herausnehmen";
+
     public static bool IsMine(string defId) => defId == MineRules.Mine || (defId != null && MineRules.IsMine(BuildingDatabase.Get(defId)));
 
     /// <summary>The tool (animation) of the hero while he works there: "pickaxe" (hoe swing, hewing), "hammer" or "hand".</summary>

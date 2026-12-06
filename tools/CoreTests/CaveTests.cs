@@ -27,6 +27,8 @@ public static class CaveTests
         add("caves: the boss slams the ground: warning first, damage only inside the circle", BossSlam);
         add("caves: caves.json state round trip, snapshot; workers are never ordered into a cave", SavesAndWorkers);
         add("caves 0.31: mouths at a cliff face, open ground in front, terrain shaped, nothing grows there, settlements stay", CliffMouths);
+        add("caves 0.34: cave minimap bits: reveal around the hero, not through walls, encode/decode, store round trip", MapRules);
+        add("caves 0.34: the authority reveals per player and cave, sends only to that player, keeps it after leaving; saved (sync = capture), old files load", MapAuthority);
     }
 
     sealed class NoNodes : INodeLookup
@@ -419,5 +421,117 @@ public static class CaveTests
             // The settlements keep the 0.16 entrance places for their distance check: same sites as without the new mouths.
             Assert.True(gen.Caves.LegacyEntrances.Count >= 1, "the 0.16 places are known");
         }
+    }
+
+    // ---------------------------------------------------------------- 0.34 cave minimap
+
+    static void MapRules()
+    {
+        LoadData();
+        var lay = CaveGenerator.Generate(42);
+        var bits = CaveMapRules.New(lay);
+        Assert.Equal((lay.Width * lay.Depth + 7) / 8, bits.Length, "one bit per cell");
+        var start = lay.Rooms[lay.StartRoom];
+        int cx = (int)start.CenterX, cz = (int)start.CenterZ;
+        Assert.True(lay.IsFloor(cx, cz), "start room centre is floor");
+        int added = CaveMapRules.Reveal(lay, bits, cx, cz);
+        int r = CaveMapRules.RevealRadius;
+        Assert.True(added > 0 && added == CaveMapRules.Count(bits) && added <= (2 * r + 1) * (2 * r + 1), $"revealed around the hero ({added})");
+        Assert.True(CaveMapRules.Explored(lay, bits, cx, cz), "own cell explored");
+        Assert.Equal(0, CaveMapRules.Reveal(lay, bits, cx, cz), "nothing new from the same cell");
+        for (int z = 0; z < lay.Depth; z++)
+        for (int x = 0; x < lay.Width; x++)
+            if (CaveMapRules.Explored(lay, bits, x, z))
+            {
+                Assert.True((x - cx) * (x - cx) + (z - cz) * (z - cz) <= r * r, $"cell {x},{z} within the radius");
+                Assert.True(CaveMapRules.Visible(lay, cx, cz, x, z), $"cell {x},{z} in sight");
+            }
+        // A wall hides what lies behind it: a line through rock is not visible.
+        bool blockedSeen = false;
+        for (int z = 0; z < lay.Depth && !blockedSeen; z++)
+        for (int x = 0; x < lay.Width && !blockedSeen; x++)
+            if (lay.IsFloor(x, z) && Math.Abs(x - cx) + Math.Abs(z - cz) <= r && !CaveMapRules.Visible(lay, cx, cz, x, z))
+            {
+                blockedSeen = true;
+                Assert.False(CaveMapRules.Explored(lay, bits, x, z), $"floor {x},{z} behind rock stays dark");
+            }
+        Assert.Equal(0, CaveMapRules.Reveal(lay, CaveMapRules.New(lay), -3, 5), "outside the layout: nothing");
+        Assert.True(CaveMapRules.FloorCount(lay, bits) > 0 && CaveMapRules.FloorCount(lay, bits) <= CaveMapRules.Count(bits), "floor count");
+        // Encode / decode.
+        var back = CaveMapRules.Decode(CaveMapRules.Encode(bits), lay);
+        Assert.True(back.SequenceEqual(bits), "round trip");
+        Assert.Equal(0, CaveMapRules.Count(CaveMapRules.Decode("not base64 !!", lay)), "broken text = nothing explored");
+        Assert.Equal(bits.Length, CaveMapRules.Decode("", lay).Length, "empty text fits the layout");
+        // Store: per player and cave.
+        var store = new CaveMapStore();
+        Array.Copy(bits, store.Of("anna", 2, lay), bits.Length);
+        Assert.True(store.Get("bert", 2) == null && store.Get("anna", 3) == null, "other players and caves have nothing");
+        var data = store.ToData();
+        Assert.True(data.Count == 1 && data[0].Player == "anna" && data[0].Cave == 2, "only explored maps are saved");
+        var loaded = new CaveMapStore();
+        loaded.LoadData(data.Append(new CaveMapData { Player = "x", Cave = 1, Cells = "%%%" }).Append(null));
+        Assert.True(loaded.Of("anna", 2, lay).SequenceEqual(bits) && loaded.Get("x", 1) == null, "store round trip; broken entries skipped");
+    }
+
+    static void MapAuthority()
+    {
+        var w = Setup();
+        var s = w.Site;
+        const int Other = 2;
+        w.A.SetPlayerId(Me, "anna");
+        w.A.AddPlayer(Other, new Inventory(8), s.OutsidePos.X + 3, s.OutsidePos.Z);
+        w.A.SetPlayerId(Other, "bert");
+        Run(w, 0.6);
+        Assert.False(w.Sink.Of<CaveMapEvent>().Any(), "outside: no cave map");
+        var (ox, oz) = s.OutsidePos;
+        w.A.UpdatePosition(Me, ox, oz, false);
+        w.A.Handle(Me, new CaveCommand(s.Id, CaveAction.Enter));
+        Run(w, 0.6);
+        var mine = w.Sink.Sent.Where(e => e.E is CaveMapEvent).ToList();
+        Assert.True(mine.Count >= 1 && mine.All(e => e.To == Me), "the map goes to the explorer only");
+        int first = CaveMapRules.Count(w.A.CaveMapOf(Me, s.Id));
+        Assert.True(first > 0, "cells around the exit revealed");
+        var ev = (CaveMapEvent)mine.Last().E;
+        Assert.True(ev.Cave == s.Id && CaveMapRules.Decode(ev.Cells, s.Layout).SequenceEqual(w.A.CaveMapOf(Me, s.Id)), "event carries the authority's bits");
+        Assert.True(w.A.CaveMapOf(Other, s.Id) == null, "the other player has explored nothing");
+        int sent = mine.Count;
+        Run(w, 1.0);
+        Assert.Equal(sent, w.Sink.Of<CaveMapEvent>().Count(), "standing still: nothing new is sent");
+        // Walk into another room: more cells.
+        var lay = s.Layout;
+        var far = lay.Rooms.OrderByDescending(r => Math.Abs(r.CenterX - lay.Rooms[lay.StartRoom].CenterX) + Math.Abs(r.CenterZ - lay.Rooms[lay.StartRoom].CenterZ)).First();
+        var (fx, fz) = s.World(far.CenterX, far.CenterZ);
+        w.A.UpdatePosition(Me, fx, fz, false);
+        Run(w, 0.6, () => false);
+        int second = CaveMapRules.Count(w.A.CaveMapOf(Me, s.Id));
+        Assert.True(second > first && w.Sink.Of<CaveMapEvent>().Count() > sent, $"walking explores more ({first} -> {second}) and is sent");
+        // Leave and enter again: kept, and sent again in full at once.
+        var (ex, ez) = s.ExitPos;
+        w.A.UpdatePosition(Me, ex, ez, false);
+        w.A.Handle(Me, new CaveCommand(s.Id, CaveAction.Leave));
+        Run(w, 0.6);
+        int beforeEnter = w.Sink.Of<CaveMapEvent>().Count();
+        w.A.UpdatePosition(Me, ox, oz, false);
+        w.A.Handle(Me, new CaveCommand(s.Id, CaveAction.Enter));
+        Run(w, 0.3);
+        var again = w.Sink.Of<CaveMapEvent>().Skip(beforeEnter).ToList();
+        Assert.True(again.Count >= 1 && CaveMapRules.Count(CaveMapRules.Decode(again[0].Cells, lay)) >= second, "entering again: the explored part is still there");
+
+        // Saved with the cave states: sync = capture, load, old files without maps.
+        string sa = Program.NewTempFolder("cavemaps_sync"), sb = Program.NewTempFolder("cavemaps_capture");
+        w.A.CaveStates.Save(sa);
+        var cap = w.A.CaveStates.CaptureSave(sb);
+        Assert.True(cap.Bytes != null && cap.Bytes.SequenceEqual(File.ReadAllBytes(Path.Combine(sa, CaveStore.FileName))), "capture = sync save");
+        var back = new CaveStore();
+        back.Load(sa);
+        Assert.True(back.LastError == null && back.Maps.Get("anna", s.Id)?.SequenceEqual(w.A.CaveMapOf(Me, s.Id)) == true, "maps load by player id");
+        Assert.True(back.Maps.Get("bert", s.Id) == null, "nothing for the other player");
+        string old = Program.NewTempFolder("cavemaps_old");
+        File.WriteAllText(Path.Combine(old, CaveStore.FileName), "{ \"version\": 1, \"caves\": [ { \"id\": 0, \"visited\": true } ] }");
+        var oldStore = new CaveStore();
+        oldStore.Load(old);
+        Assert.True(oldStore.LastError == null && oldStore.Get(0)?.Visited == true && oldStore.Maps.Count == 0, "0.16-0.33 caves.json loads without maps");
+        // The snapshot does not carry anybody's map.
+        Assert.False(System.Text.Json.JsonSerializer.Serialize(w.A.Snapshot().Caves).Contains("cells"), "maps stay out of the snapshot");
     }
 }

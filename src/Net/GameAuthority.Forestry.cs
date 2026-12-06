@@ -12,9 +12,12 @@ namespace ModularSandbox.Net;
 // the snapshot); TickForestry lets it grow into a tree and clears the stumps of felled trees after
 // 3–5 minutes. Work areas of forester, hunter and gatherer can be moved (SetWorkAreaCommand,
 // Building.Food.AreaX/Z, synced with the building).
-// 0.32 natural regrowth: a cleared stump spot sprouts a wild sapling of the same kind with a chance, 4–10 minutes
-// later (ForestryRules.SproutAt; TreePlant.Wild, foresters do not count it). Runs in the same 2 s scan for every
-// region, near or far from the players, so felled forests come back without a forester (only more slowly and thinner).
+// 0.32 natural regrowth (cleared stump spots sprouting by themselves) is gone in 0.34: wild saplings standing in old
+// worlds stay. 0.34 regrowth from fallen saplings: a sapling item lying on the ground (in a bag/pile, e.g. the one a
+// felled tree leaves; ItemPile.SproutAt) that nobody picks up for 5–10 minutes takes root at the bag's spot and becomes a
+// wild sapling (TreePlant.Wild, foresters do not count it); a blocked spot leaves it an item. Runs in the same 2 s scan,
+// near or far from the players. 0.34 pulling: the hero pulls any growing sapling out (PullSaplingCommand, in reach; one in
+// the work area of another clan's forester needs the clan right "Benutzen") and gets it as an item; the cell is free again.
 // 0.33 (worker levels 0-1): nobody takes jobs from the job board there, so no carrier hauls the saplings of felled trees
 // out of their bags (piles) and none brings them to the forester. A forester's own worker therefore picks up saplings
 // lying in bags within SaplingFetchRange of his work area when his storage has none: he walks to the bag, puts the
@@ -25,11 +28,12 @@ public sealed partial class GameAuthority
     public event Action<ResourceId> StumpCleared;
 
     double _forestTimer;
-    /// <summary>0.32: cleared spots that cannot sprout (a building, a sapling next door, water): not looked at again this session.</summary>
-    readonly HashSet<ResourceId> _noSprout = new();
-    /// <summary>0.32: wild saplings that sprouted on cleared stump spots (tests, logs).</summary>
+    /// <summary>0.34: wild saplings that took root from saplings lying on the ground (tests, logs).</summary>
     public event Action<ResourceId> WildSprouted;
     public int WildSprouts { get; private set; }
+    /// <summary>0.34: saplings pulled out by a hero (player, cell) — tests, logs.</summary>
+    public event Action<int, ResourceId> SaplingPulled;
+    public int SaplingsPulled { get; private set; }
 
     /// <summary>0.33: how far around his work area a forester on worker level 0-1 picks up saplings from bags (piles).</summary>
     public const double SaplingFetchRange = 60;
@@ -49,6 +53,9 @@ public sealed partial class GameAuthority
                 return true;
             case SetWorkAreaCommand c:
                 SetWorkArea(netId, c);
+                return true;
+            case PullSaplingCommand c:
+                PullSapling(netId, p, c.Node);
                 return true;
             case DebugForestCommand c:
                 if (!AllowDebugCommands) return true;
@@ -90,6 +97,67 @@ public sealed partial class GameAuthority
         if (!p.Inventory.TakeOne(c.Slot)) return;
         SyncInventory(netId, p);
         PlantAt(id, px, pz, ForestryRules.ConiferOf(item), 0, netId);
+    }
+
+    // ---------------------------------------------------------------- 0.34 pulling saplings
+
+    /// <summary>
+    /// 0.34: the hero pulls the growing sapling of cell <paramref name="id"/> out of the ground: in reach, not swimming,
+    /// room in the inventory; a sapling in the work area of another clan's forester needs the clan right "Benutzen".
+    /// The cell becomes free ground (cleared), the sapling item goes into the inventory.
+    /// </summary>
+    void PullSapling(int netId, Player p, ResourceId id)
+    {
+        if (HeroIsDown(netId)) return;
+        if (id.Kind != ResourceKind.Tree || !Changes.TryGet(id, out var s) || !ForestryRules.IsSapling(s))
+        {
+            if (Changes.TryGet(id, out var now)) Sink?.Send(netId, new NodeChangedEvent(id, now, 0, NodeFx.None, 0, 0)); // the sender's view is out of date
+            return;
+        }
+        var plant = s.Plant;
+        if (p.Swimming || FoodDist(p.X, p.Z, plant.X, plant.Z) > ForestryRules.PullReach + ForestryRules.PullReachSlack)
+        {
+            Sink?.Send(netId, new NoticeEvent(ForestryRules.TextPullFar, true));
+            return;
+        }
+        int owner = SaplingOwnerTeam(plant.X, plant.Z);
+        if (owner != 0 && !CanControl(netId, owner))
+        {
+            Sink?.Send(netId, new NoticeEvent(ForestryRules.TextPullNotYours, true));
+            return;
+        }
+        string item = ForestryRules.SaplingItem(plant.Conifer);
+        if (p.Inventory.SpaceFor(item) <= 0)
+        {
+            Sink?.Send(netId, new NoticeEvent(ForestryRules.TextPullFull, true));
+            return;
+        }
+        var cleared = new ResourceState(0, s.MaxUnits, NodeStatus.Depleted, Changes.Now) { Cleared = true };
+        Changes.ApplyState(id, cleared);
+        Sink?.Broadcast(new NodeChangedEvent(id, cleared, netId, NodeFx.None, plant.X, plant.Z));
+        p.Inventory.Add(item, 1);
+        SyncInventory(netId, p);
+        Sink?.Send(netId, new ItemsGainedEvent(item, 1, id));
+        PublishGained(netId, new List<ItemStack> { new(item, 1) }, "gather");
+        SaplingsPulled++;
+        SaplingPulled?.Invoke(netId, id);
+    }
+
+    /// <summary>
+    /// 0.34: the team a sapling at (x, z) belongs to: the team of a finished or unfinished forester whose work area holds
+    /// it (the first found), else 0 (free: wild saplings in the woods, saplings planted by a hero outside every area).
+    /// </summary>
+    public int SaplingOwnerTeam(double x, double z)
+    {
+        if (Buildings == null) return 0;
+        double r = FoodRules.ForestRange + 1;
+        foreach (var b in Buildings.All)
+        {
+            if (b.Def != FoodRules.Forester) continue;
+            var (cx, cz) = ForestryRules.AreaCentre(b);
+            if (FoodDist(cx, cz, x, z) <= r) return VillageRules.TeamOf(b);
+        }
+        return 0;
     }
 
     // ---------------------------------------------------------------- work areas
@@ -363,16 +431,10 @@ public sealed partial class GameAuthority
         int seed = Changes.Seed;
         var due = Changes.Find((id, s) => id.Kind == ResourceKind.Tree
             && ((ForestryRules.IsSapling(s) && ForestryRules.SaplingGrown(s.Plant, now))
-                || (s.Status == NodeStatus.Depleted && !s.Cleared && now - s.LastTime >= ForestryRules.StumpSeconds(seed, id))
-                || (s.Status == NodeStatus.Depleted && s.Cleared && now >= ForestryRules.SproutAt(seed, id, s.LastTime) && !_noSprout.Contains(id))));
+                || (s.Status == NodeStatus.Depleted && !s.Cleared && now - s.LastTime >= ForestryRules.StumpSeconds(seed, id))));
         bool grew = false;
         foreach (var (id, s) in due)
         {
-            if (s.Cleared)
-            {
-                Sprout(id, s);
-                continue;
-            }
             if (ForestryRules.IsSapling(s))
             {
                 var p = s.Plant;
@@ -392,59 +454,86 @@ public sealed partial class GameAuthority
             StumpCleared?.Invoke(id);
         }
         if (grew) _areaNodes.Clear(); // cached work area node lists (GameAuthority.UnitSim.cs) must see the new trees
+        TickPileSaplings(now, seed, null);
     }
 
-    /// <summary>0.32: a wild sapling of the felled tree's kind sprouts on its cleared spot (if the spot is still free).</summary>
-    void Sprout(ResourceId id, ResourceState s)
+    /// <summary>
+    /// 0.34: saplings lying in bags (piles) take root. A pile that holds a sapling gets its time (5–10 min from now) on the
+    /// first look; when it is due — or at once for <paramref name="force"/> — one sapling becomes a wild sapling at the
+    /// pile's spot if that spot is free (else the pile is marked "never": it stays an item). A pile without saplings
+    /// forgets its time (picked up: the next sapling dropped there starts anew).
+    /// </summary>
+    int TickPileSaplings(double now, int seed, Func<ItemPile, bool> force)
     {
-        double x, z;
-        bool conifer;
-        if (s.Plant != null)
+        if (Piles == null) return 0;
+        int n = 0;
+        foreach (var pile in Piles.All)
         {
-            x = s.Plant.X;
-            z = s.Plant.Z;
-            conifer = s.Plant.Conifer;
+            string sapling = null;
+            if (pile.Items != null)
+                foreach (var e in pile.Items)
+                    if (e != null && e.Count > 0 && ForestryRules.IsSapling(e.Item))
+                    {
+                        sapling = e.Item;
+                        break;
+                    }
+            if (sapling == null)
+            {
+                if (pile.SproutAt != 0) pile.SproutAt = 0;
+                continue;
+            }
+            bool forced = force != null && force(pile);
+            if (!forced)
+            {
+                if (pile.SproutAt < 0) continue; // blocked before: stays an item
+                if (pile.SproutAt == 0)
+                {
+                    pile.SproutAt = ForestryRules.PileSproutAt(seed, pile.Id, now);
+                    continue;
+                }
+                if (now < pile.SproutAt) continue;
+            }
+            if (SproutFromPile(pile, sapling)) n++;
         }
-        else if (Nodes != null && Nodes.TryGet(id, out var f) && f.Def != null)
+        return n;
+    }
+
+    /// <summary>0.34: one sapling of the pile takes root at the pile's spot (true), or the spot is blocked: the pile stays (never again).</summary>
+    bool SproutFromPile(ItemPile pile, string sapling)
+    {
+        // The bag's own point first, else the nearest free point within PileSproutReach: a bag lies next to the trunk it
+        // came from, often just across the border of a 4 m tree cell that holds another (natural) tree, so its exact
+        // point alone would almost never be free in a forest.
+        if (!FindSpotNear(pile.X, pile.Z, ForestryRules.PileSproutReach, null, null, out var id, out double px, out double pz))
         {
-            x = f.X;
-            z = f.Z;
-            conifer = f.Def.Id == ResourceDatabase.ConiferTree;
+            pile.SproutAt = -1;
+            return false;
         }
-        else
+        var rest = pile.Clone();
+        var e = rest.Items.First(x => x != null && x.Item == sapling && x.Count > 0);
+        e.Count--;
+        rest.Items.RemoveAll(x => x == null || x.Count <= 0);
+        rest.SproutAt = -1; // more saplings in the same bag: their spot is taken now, they stay items
+        if (rest.Items.Count == 0)
         {
-            _noSprout.Add(id);
-            return;
+            Piles.Remove(pile.Id);
+            Sink?.Broadcast(new PileRemovedEvent(pile.Id));
         }
-        if (!PlantSpotOk(id, x, z, null))
-        {
-            _noSprout.Add(id); // built over, a sapling or tree too close, water: this spot stays free
-            return;
-        }
-        PlantAt(id, x, z, conifer, 0, 0, wild: true);
+        else if (Piles.Upsert(rest) is { } stored) Sink?.Broadcast(new PileUpsertEvent(stored.Clone(), 0));
+        PlantAt(id, px, pz, ForestryRules.ConiferOf(sapling), 0, 0, wild: true);
         WildSprouts++;
         WildSprouted?.Invoke(id);
+        return true;
     }
 
     // ---------------------------------------------------------------- tests
 
-    /// <summary>0.32 tests: DebugForestCommand.Sprout acts on cleared stump spots within this distance of the sender's hero.</summary>
+    /// <summary>0.32/0.34 tests: DebugForestCommand.Sprout acts on saplings lying on the ground within this distance of the sender's hero.</summary>
     public const double DebugSproutRadius = 30;
 
-    /// <summary>0.32 tests: every cleared stump spot within <paramref name="radius"/> of (x, z) sprouts a wild sapling now (whatever its roll). Returns how many.</summary>
-    public int DebugSprout(double x, double z, double radius)
-    {
-        int n0 = WildSprouts;
-        foreach (var (id, s) in Changes.Find((id, s) => id.Kind == ResourceKind.Tree && s.Status == NodeStatus.Depleted && s.Cleared))
-        {
-            double px, pz;
-            if (s.Plant != null) (px, pz) = (s.Plant.X, s.Plant.Z);
-            else if (Nodes != null && Nodes.TryGet(id, out var f)) (px, pz) = (f.X, f.Z);
-            else continue;
-            if (FoodDist(px, pz, x, z) <= radius) Sprout(id, s);
-        }
-        return WildSprouts - n0;
-    }
+    /// <summary>0.34 tests: saplings lying in piles within <paramref name="radius"/> of (x, z) take root now (whatever their time; blocked spots stay items). Returns how many.</summary>
+    public int DebugSprout(double x, double z, double radius) =>
+        TickPileSaplings(Changes.Now, Changes.Seed, pile => FoodDist(pile.X, pile.Z, x, z) <= radius);
 
     /// <summary>Tests: moves every sapling's time of planting and every stump's time of felling <paramref name="seconds"/> into the past.</summary>
     public void DebugForestAdvance(double seconds)
@@ -456,6 +545,9 @@ public sealed partial class GameAuthority
             Changes.ApplyState(id, moved);
             Sink?.Broadcast(new NodeChangedEvent(id, moved, 0, NodeFx.None, 0, 0));
         }
+        if (Piles != null) // 0.34: saplings lying on the ground come closer to taking root too
+            foreach (var pile in Piles.All)
+                if (pile.SproutAt > 0) pile.SproutAt -= seconds;
         _forestTimer = 2.0; // on the next tick
     }
 }

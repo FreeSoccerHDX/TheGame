@@ -141,7 +141,7 @@ public partial class Main
     IReadOnlyList<(double Dx, double Dz, Color Color)> CompassWaypoints()
     {
         var p = _world?.Player;
-        if (p == null || _wpView.Count == 0 || !MapWindow.IsLayerOn(WaypointLayer)) return Array.Empty<(double, double, Color)>();
+        if (p == null || _wpView.Count == 0 || !MapWindow.IsLayerOn(WaypointLayer) || HeroUnderground) return Array.Empty<(double, double, Color)>(); // 0.34: none in caves
         return _wpView.All
             .Select(w => (Dx: w.X - p.WorldX, Dz: w.Z - p.WorldZ, Color: WaypointIcons.ColorOf(w.Color)))
             .Select(x => (x.Dx, x.Dz, x.Color, D: Math.Sqrt(x.Dx * x.Dx + x.Dz * x.Dz)))

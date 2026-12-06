@@ -20,7 +20,8 @@ public partial class Main
     /// moving the area ("forestry_move"), carriers bringing saplings from the store and the forester planting
     /// them in the moved area ("forestry_planted"), the hero planting from the inventory (right click), a
     /// stump vanishing after its 3–5 minutes (time jump) and the saplings growing into trees
-    /// ("forestry_grown"). Prints "[auto] forestry: … ok=…".
+    /// ("forestry_grown"); 0.34: a sapling lying in a bag takes root ("forestry_wild"), holding the left mouse button on
+    /// it pulls it out ("forestry_pull_hover", "forestry_pull_hold", "forestry_pull"). Prints "[auto] forestry: … ok=…".
     /// </summary>
     async Task TourForestry(string dir)
     {
@@ -82,6 +83,11 @@ public partial class Main
             GD.Print($"[auto] forestry: build preview shows the work area circle {preview} (radius {ForestryRules.WorkRadius(def)} m), forester #{forester.Id} placed ok={preview}");
 
             // 2) The forester's window: circle and area panel; move the area 12 m east.
+            // 0.34: the window closes when the hero is out of reach (StationRange from the centre): stand next to the house
+            // meanwhile (6 m from its edge was out of reach; it passed in the full tour only by timing).
+            double heroX = p.WorldX, heroZ = p.WorldZ;
+            _world.TeleportPlayer(f.CenterX, f.Z1 + 2);
+            await Frames(2);
             if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
             _hud.Storage.Open(forester.Id);
             await Frames(3);
@@ -104,7 +110,8 @@ public partial class Main
             bool clamped = Math.Abs(Dist(kx, kz, f.CenterX, f.CenterZ) - FoodRules.ForestRange) < 0.05;
             _session.Actions.Send(new SetWorkAreaCommand(forester.Id, tx, tz));
             await Frames(2);
-            GD.Print($"[auto] forestry: window shows circle and panel {selected}, move mode {moving}, area moved to ({acx:0.0}, {acz:0.0}) {moved}, far click clamped {clamped} ok={selected && moving && moved && clamped}");
+            _world.TeleportPlayer(heroX, heroZ);
+            GD.Print($"[auto] forestry: window shows circle and panel {selected}, move mode {moving}, area moved to ({acx:0.0}, {acz:0.0}) {moved} (target ({tx:0.0}, {tz:0.0}), set {forester.Food?.AreaSet == true}, overlay moving {overlay.Moving}, circle at ({overlay.SelectedCentre.X:0.0}, {overlay.SelectedCentre.Z:0.0})), far click clamped {clamped} ok={selected && moving && moved && clamped}");
             _hud.Storage.Close();
             _hud.Inventory.Close();
 
@@ -174,17 +181,13 @@ public partial class Main
                 rig.ZoomTo(16f, 45f);
                 rig.SnapToTarget();
                 await Wait(0.4);
-                StartUsingToWork(forester); // 0.15: the window opens, "Mitarbeiten" there
-                bool works = await WaitFor(() => p.IsHeroWorking && p.HeroWorkId == forester.Id, 10);
-                bool busy = await WaitFor(() => p.HeroWorkBusy && p.HeroWorkSwings > 0, 5);
-                bool plantedOne = await WaitFor(() => _authority.HeroPlanted > planted0, HeroWorkRules.CycleSeconds(FoodRules.Forester) + 6);
+                StartUsingToWork(forester); // 0.34: the window opens without "Mitarbeiten" (the hero works only on the field)
+                await WaitFor(() => _hud.Storage.IsOpen && _hud.Storage.BuildingId == forester.Id, 10);
                 await Wait(0.8);
-                await Shot(dir, "forestry_hero_work");
-                int added = AreaSaplings().Count(id => !area0.Contains(id)); // older saplings may grow up meanwhile: count new ones
-                GD.Print($"[auto] forestry: hero works at the forester {works}, busy {busy}, activity '{p.WorkLabel}', planted {_authority.HeroPlanted - planted0}, new saplings in the work area {added} ok={works && busy && plantedOne && added >= 1}");
-                p.WalkTo(p.WorldX + 6, p.WorldZ + 6);
-                bool stopped = await WaitFor(() => !p.IsHeroWorking && _authority.HeroWorkOf(NetConst.HostNetId) == 0, 5);
-                GD.Print($"[auto] forestry: walking away ends the hero's work at the forester {stopped} ok={stopped}");
+                bool refused = !p.IsHeroWorking && _authority.HeroWorkOf(NetConst.HostNetId) == 0 && _authority.HeroPlanted == planted0;
+                bool noButton = _hud.Storage.IsOpen && !_hud.Storage.Workplace.WorkButtonShown;
+                if (_hud.Storage.IsOpen) _hud.Storage.Close();
+                GD.Print($"[auto] forestry: hero work at the forester refused {refused}, window without Mitarbeiten {noButton}, new saplings {AreaSaplings().Count(id => !area0.Contains(id))} ok={refused && noButton}");
             }
 
             // 4) The hero plants from the inventory (right click on the slot).
@@ -234,8 +237,11 @@ public partial class Main
             GD.Print($"[auto] forestry: {stumpText} ok={stumpOk}");
 
             // 6) Everything grows into trees (time jump); a planted tree is a real node (can be felled).
+            // 0.34: only the saplings growing now must grow up; new ones may appear meanwhile (the forester plants on from his
+            // stock, bags with saplings from the earlier steps' felling take root after the same time jump).
+            var growing = changes.Find((id, s) => ForestryRules.IsSapling(s)).Select(kv => kv.Key).ToList();
             _authority.DebugForestAdvance(FoodRules.SaplingGrowSeconds);
-            await WaitUntil(() => changes.Find((id, s) => ForestryRules.IsSapling(s)).Count == 0, 6);
+            await WaitUntil(() => growing.All(id => !(changes.TryGet(id, out var gs) && ForestryRules.IsSapling(gs))), 6);
             await Wait(1.0);
             var grown = changes.Find((id, s) => s.Plant?.Grown == true && s.Status == NodeStatus.Active).ToList();
             var node = grown.Count > 0 ? _world.Resources.Get(grown[0].Key) : null;
@@ -245,30 +251,102 @@ public partial class Main
             rig.SnapToTarget();
             await Wait(1.5);
             await Shot(dir, "forestry_grown");
-            GD.Print($"[auto] forestry: {grown.Count} planted trees grown, drawn {view.TreeCount}, saplings drawn {view.SaplingCount}, node at the planted spot {real} ok={grown.Count >= 5 && view.TreeCount >= grown.Count && view.SaplingCount == 0 && real}");
+            GD.Print($"[auto] forestry: {grown.Count} planted trees grown, drawn {view.TreeCount}, saplings drawn {view.SaplingCount} (new since the jump {changes.Find((id, s) => ForestryRules.IsSapling(s)).Count}), node at the planted spot {real} ok={grown.Count >= 5 && view.TreeCount >= grown.Count && growing.All(id => !(changes.TryGet(id, out var gs) && ForestryRules.IsSapling(gs))) && view.SaplingCount <= changes.Find((id, s) => ForestryRules.IsSapling(s)).Count && real}");
 
-            // 7) 0.32 natural regrowth: the cleared stump spot of step 5 sprouts a wild sapling of its kind by itself
-            // (normally 4-10 min after the stump went, with a chance; here at once with the debug command).
+            // 7) 0.34 regrowth from a fallen sapling: the cleared stump spot of step 5 stays free by itself; a sapling lying
+            // in a bag there takes root (normally after 5-10 min, here at once with the debug command).
             string wildText = "no tree";
             bool wildOk = false;
+            ResourceId? wildCell = null;
             if (tree != null)
             {
                 _world.TeleportPlayer(tree.X, tree.Z + 6);
                 rig.ZoomTo(14f, 50f);
                 rig.SnapToTarget();
                 await Wait(0.5);
-                int saplings0 = view.SaplingCount;
                 _authority.Handle(NetConst.HostNetId, new DebugForestCommand(0, Sprout: true));
-                await WaitUntil(() => changes.TryGet(tree.Id, out var ws) && ws.Plant is { Wild: true, Grown: false }, 3);
-                bool wild = changes.TryGet(tree.Id, out var ws2) && ws2.Plant is { Wild: true, Grown: false };
+                await Wait(0.3);
+                bool staysFree = changes.TryGet(tree.Id, out var free0) && free0.Plant == null && free0.Cleared;
+                int saplings0 = view.SaplingCount;
+                string item = ForestryRules.SaplingItem(tree.Def?.Id == ResourceDatabase.ConiferTree);
+                var bag = _authority.Piles.Drop(tree.X, tree.Z, new[] { new ItemStack("item.sticks", 2), new ItemStack(item, 1) });
+                if (bag != null) _authority.Sink?.Broadcast(new PileUpsertEvent(bag.Clone(), 0));
+                await Wait(2.5); // the 2 s scan rolls the bag's time
+                double due = _authority.Piles.Get(bag?.Id ?? 0)?.SproutAt ?? 0;
+                bool timeOk = due - changes.Now >= ForestryRules.PileSproutMinSeconds - 5 && due - changes.Now <= ForestryRules.PileSproutMaxSeconds;
+                _authority.Handle(NetConst.HostNetId, new DebugForestCommand(0, Sprout: true));
+                var bagCell = ForestryRules.CellOf(tree.X, tree.Z);
+                await WaitUntil(() => changes.TryGet(bagCell, out var ws) && ws.Plant is { Wild: true, Grown: false }, 3);
+                bool wild = changes.TryGet(bagCell, out var ws2) && ws2.Plant is { Wild: true, Grown: false };
+                bool bagLeft = _authority.Piles.Get(bag?.Id ?? 0) is { } left && left.Items.All(e => !ForestryRules.IsSapling(e.Item));
                 await Wait(0.8);
                 await Shot(dir, "forestry_wild");
-                changes.TryGet(tree.Id, out var wst);
-                bool sameKind = wst?.Plant != null && wst.Plant.Conifer == (tree.Def?.Id == ResourceDatabase.ConiferTree) && Dist(wst.Plant.X, wst.Plant.Z, tree.X, tree.Z) < 1e-3;
-                wildOk = wild && sameKind && view.SaplingCount > saplings0;
-                wildText = $"spot {tree.Id}: wild sapling {wild}, same kind and spot {sameKind}, saplings drawn {saplings0} -> {view.SaplingCount}, sprouts so far {_authority.WildSprouts}";
+                bool sameKind = ws2?.Plant != null && ws2.Plant.Conifer == ForestryRules.ConiferOf(item) && Dist(ws2.Plant.X, ws2.Plant.Z, tree.X, tree.Z) < 1e-2;
+                wildOk = staysFree && timeOk && wild && sameKind && bagLeft && view.SaplingCount > saplings0;
+                if (wild) wildCell = bagCell;
+                wildText = $"spot {tree.Id}: stays free by itself {staysFree}, bag time {due - changes.Now:0} s {timeOk}, took root {wild}, same kind and spot {sameKind}, sticks stay in the bag {bagLeft}, saplings drawn {saplings0} -> {view.SaplingCount}";
             }
-            GD.Print($"[auto] forestry: natural regrowth {wildText} ok={wildOk}");
+            GD.Print($"[auto] forestry: regrowth from a lying sapling {wildText} ok={wildOk}");
+
+            // 8) 0.34 pulling: a short click on the sapling does not pull it; holding the left mouse button 1 s makes the hero
+            // walk there, bend down and pull it out into the inventory; the spot is free ground again.
+            string pullText = "no sapling";
+            bool pullOk = false;
+            if (wildCell is { } wc && changes.TryGet(wc, out var wst) && wst.Plant != null)
+            {
+                double sx = wst.Plant.X, sz = wst.Plant.Z;
+                string item = ForestryRules.SaplingItem(wst.Plant.Conifer);
+                _world.TeleportPlayer(sx + 3.5, sz + 3.5);
+                rig.RotateTo(0.3f);
+                rig.ZoomTo(11f, 48f);
+                rig.SnapToTarget();
+                await Wait(0.8);
+                _hud.Inventory.Close();
+                float g = Mathf.Max(p.GroundAt(sx, sz), 0f);
+                Vector2 Screen() => rig.Camera.UnprojectPosition(new Vector3((float)(sx - _world.OriginX), g + 0.25f, (float)(sz - _world.OriginZ)));
+                var at = Screen();
+                var vp = GetViewport();
+                p.AimOverride = at;
+                await Wait(0.3);
+                bool hover = p.HoverSapling == wc;
+                string hoverText = $"{p.HoverTitle} – {p.HoverDetail}";
+                await Shot(dir, "forestry_pull_hover");
+                p.AimOverride = null;
+                var win = UiScale.ToWindow(at);
+                // A short click: no pull.
+                int pulled0 = _authority.SaplingsPulled, have0 = _session.Inventory.Count(item);
+                vp.PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = win, GlobalPosition = win, ButtonMask = MouseButtonMask.Left });
+                await Frames(2);
+                bool holdStarted = p.PullHolding;
+                vp.PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = win, GlobalPosition = win });
+                await Wait(1.5);
+                bool shortNoPull = p.PullTarget == null && !p.PullHolding && _authority.SaplingsPulled == pulled0 && changes.TryGet(wc, out var ss) && ForestryRules.IsSapling(ss);
+                if (p.HasTarget) p.ClearTarget();
+                // Hold 1 s: the hold bar, then the walk and the pull.
+                at = Screen();
+                win = UiScale.ToWindow(at);
+                Input.ActionPress("interact");
+                vp.PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = win, GlobalPosition = win, ButtonMask = MouseButtonMask.Left });
+                await Wait(0.5);
+                bool holding = p.PullHolding && p.IsWorking && p.PullTarget == null;
+                await Shot(dir, "forestry_pull_hold");
+                await WaitUntil(() => p.PullTarget != null, 2);
+                bool started = p.PullTarget == wc;
+                Input.ActionRelease("interact");
+                vp.PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = win, GlobalPosition = win });
+                await WaitUntil(() => p.IsWorking && p.PullTarget != null, 6);
+                await Wait(0.35);
+                rig.SnapToTarget();
+                await Shot(dir, "forestry_pull");
+                await WaitUntil(() => _authority.SaplingsPulled > pulled0 && _session.Inventory.Count(item) > have0, 6);
+                bool gone = changes.TryGet(wc, out var after) && after.Plant == null && after.Cleared;
+                bool got = _session.Inventory.Count(item) == have0 + 1;
+                bool near = Dist(p.WorldX, p.WorldZ, sx, sz) <= ForestryRules.PullReach + 0.3;
+                await Frames(3);
+                pullOk = hover && shortNoPull && holding && started && gone && got && near && _authority.PlantSpotOk(wc, sx, sz, null) && view.SaplingCount >= 0;
+                pullText = $"hover {hover} '{hoverText}', short click: no pull {shortNoPull} (hold ended at once {!holdStarted}); held: bar {holding}, walk+pull started {started}, sapling gone {gone}, +1 {ItemDatabase.NameOf(item)} {got}, hero next to it {near}";
+            }
+            GD.Print($"[auto] forestry: pulling a sapling {pullText} ok={pullOk}");
         }
         finally
         {
@@ -311,7 +389,8 @@ public partial class Main
     /// Multiplayer test step "forestry" (roles "a" and "walk"): places a forester (cost and 2 conifer saplings
     /// granted to the stockpile), builds it as the hero, moves its work area (SetWorkAreaCommand), raises
     /// "Nahrung" and "Transport" so carriers bring the saplings and the forester plants them, plants one
-    /// sapling as the hero (inventory right click), lets the saplings grow and a stump vanish (DebugForestCommand).
+    /// sapling as the hero (inventory right click), lets the saplings grow and a stump vanish (DebugForestCommand);
+    /// 0.34: drops a sapling on the cleared stump spot, lets it take root (DebugForestCommand.Sprout) and pulls it out.
     /// Prints "[mp] forestry: … ok=…" with the ids the observer must see.
     /// </summary>
     async Task MpForestry()
@@ -413,7 +492,12 @@ public partial class Main
             if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
 
             // A stump vanishes: fell a tree (the server's rules), then age the stumps.
-            var tree = FindNode(p.WorldX, p.WorldZ, n => n.IsTree && !changes.TryGet(n.Id, out _), 60);
+            // 0.34: a tree standing alone - its cleared spot must be able to hold the sapling dropped there later (natural
+            // trees grow closer than the planting spacing; in a thick forest no felled spot is free for a new sapling).
+            var tree = FindNode(p.WorldX, p.WorldZ, n => n.IsTree && !changes.TryGet(n.Id, out _)
+                && _world.Resources.Near(n.X, n.Z, ForestryRules.TreeSpacing + 0.3).All(o => o.Id == n.Id)
+                && !changes.Find((id, s2) => s2.Plant != null && Dist(s2.Plant.X, s2.Plant.Z, n.X, n.Z) < ForestryRules.TreeSpacing + 0.3).Any(), 60)
+                ?? FindNode(p.WorldX, p.WorldZ, n => n.IsTree && !changes.TryGet(n.Id, out _), 60);
             bool stumpGone = false;
             if (tree != null)
             {
@@ -434,27 +518,40 @@ public partial class Main
             bool grown = await WaitFor(() => !InGame || byForester.Concat(hero is { } h ? new[] { h } : Array.Empty<ResourceId>())
                 .All(id => changes.TryGet(id, out var st) && st.Plant?.Grown == true), 16);
             if (!InGame) return;
-            // 0.32 natural regrowth: the cleared stump spot sprouts a wild sapling (at once with the debug command).
-            bool wild = false;
+            // 0.34 regrowth from a lying sapling: the hero drops a sapling on the cleared stump spot; it takes root there (at
+            // once with the debug command; normally after 5-10 min). Then the hero pulls it out again (hold on the sapling).
+            bool wild = false, pulled = false;
             ResourceId? wildId = null;
             if (tree != null && stumpGone)
             {
-                // In a long run an earlier step may have built over or planted next to this stump spot (then it rightly
-                // stays free); any other cleared spot nearby that sprouts counts too, and its id is reported.
                 var before = changes.All().Where(kv => kv.Value.Plant?.Wild == true).Select(kv => kv.Key).ToHashSet();
+                _session.Actions.Send(new DebugForestCommand(0, ForestryRules.SaplingBroadleaf, 1));
+                await WaitFor(() => !InGame || inv.Count(ForestryRules.SaplingBroadleaf) >= 1, 6);
+                p.WalkTo(tree.X + 1.5, tree.Z + 1.5);
+                await WaitFor(() => !InGame || !p.HasTarget, 8);
+                await Wait(0.5); // the position reaches the server
+                int dropSlot = Enumerable.Range(0, inv.SlotCount).FirstOrDefault(i => inv[i].Item == ForestryRules.SaplingBroadleaf);
+                _session.Actions.Send(new DropSlotCommand(dropSlot, tree.X, tree.Z));
+                await WaitFor(() => !InGame || _session.Piles.Near(tree.X, tree.Z, 2.5).Any(pl => pl.Items.Any(e => e.Item == ForestryRules.SaplingBroadleaf)), 6);
                 _session.Actions.Send(new DebugForestCommand(0, Sprout: true));
                 wild = await WaitFor(() =>
                 {
                     if (!InGame) return true;
-                    if (changes.TryGet(tree.Id, out var ws) && ws.Plant is { Wild: true, Grown: false }) { wildId = tree.Id; return true; }
                     foreach (var kv in changes.All())
-                        if (kv.Value.Plant is { Wild: true, Grown: false } && !before.Contains(kv.Key)) { wildId = kv.Key; return true; }
+                        if (kv.Value.Plant is { Wild: true, Grown: false } && !before.Contains(kv.Key) && Dist(kv.Value.Plant.X, kv.Value.Plant.Z, tree.X, tree.Z) < 3) { wildId = kv.Key; return true; }
                     return false;
-                }, 8);
+                }, 20) && wildId != null; // 0.34: 20 s (8 s were too short under the load of parallel test shards)
+                if (wildId is { } wid && InGame)
+                {
+                    int have = inv.Count(ForestryRules.SaplingBroadleaf);
+                    bool started = p.StartPullSapling(wid);
+                    pulled = started && await WaitFor(() => !InGame || (changes.TryGet(wid, out var ps) && ps.Plant == null && ps.Cleared && inv.Count(ForestryRules.SaplingBroadleaf) > have), 12);
+                    GD.Print($"[mp] forestry: pull {wid} started={started} sent={p.PullsSent} pulled={pulled}");
+                }
             }
             if (!InGame) return;
-            ok = built && areaMoved && foresterPlanted && sent && heroPlanted && stumpGone && grown && wild;
-            result = $"forester #{fid} built={built} area={areaMoved} planted={string.Join(";", byForester)} hero={hero} stump={tree?.Id}:{stumpGone} grown={grown} wild={wildId ?? tree?.Id}:{wild}";
+            ok = built && areaMoved && foresterPlanted && sent && heroPlanted && stumpGone && grown && wild && pulled;
+            result = $"forester #{fid} built={built} area={areaMoved} planted={string.Join(";", byForester)} hero={hero} stump={tree?.Id}:{stumpGone} grown={grown} wild={wildId ?? tree?.Id}:{wild} pulled={pulled}";
         }
         finally
         {

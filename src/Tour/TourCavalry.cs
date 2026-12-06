@@ -80,6 +80,7 @@ public partial class Main
             await Shot(dir, "cavalry_stable");
             GD.Print($"[auto] cavalry: Stall #{stable.Id} at ({gx}, {gz}), model {model}, research building {TechRules.IsResearchBuilding(MilitaryRules.Stable)} ok={model && TechRules.IsResearchBuilding(MilitaryRules.Stable)}");
 
+            TourGrantWeapons(); // 0.34: Reiter pay a sword (TourWeapons.cs)
             // 1) The troop window shows the Reiter locked (also at 1280×720).
             p.RaiseBuildingUsed(stable);
             await Wait(0.5);
@@ -485,6 +486,7 @@ public partial class Main
                 _session.Actions.Send(new DebugGrantCommand(VillageRules.Food, 400));
                 _session.Actions.Send(new DebugGrantCommand("item.wood", 400));
                 _session.Actions.Send(new DebugGrantCommand("item.stone", 120));
+                TourGrantWeapons(); // 0.34: Reiter pay a sword
                 await WaitFor(() => !InGame || _session.Village.Count(team, "item.stone") >= 100 && _session.Buildings.All.Any(b => b.Def == MilitaryRules.Stable && b.X == sx && b.Z == sz), 15);
                 var stable = _session.Buildings.All.FirstOrDefault(b => b.Def == MilitaryRules.Stable && b.X == sx && b.Z == sz);
                 var barracks = _session.Buildings.All.FirstOrDefault(b => b.Def == MilitaryRules.Barracks && b.X == sx - 9 && b.Z == sz);

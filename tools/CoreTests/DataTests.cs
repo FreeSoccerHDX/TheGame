@@ -73,7 +73,7 @@ public static class DataTests
         Drop(bl.PerUnit, 0, "item.wood", 1, 2, 1f);
         Assert.Equal(3, bl.OnDepleted.Count, "broadleaf onDepleted count");
         Drop(bl.OnDepleted, 0, "item.sticks", 2, 4, 1f);
-        Drop(bl.OnDepleted, 1, "item.sapling_broadleaf", 1, 1, 0.35f);
+        Drop(bl.OnDepleted, 1, "item.sapling_broadleaf", 1, 1, 1f); // 0.34: always (regrowth from the bag)
         Assert.Equal(0f, bl.RegenPerHourMax, "broadleaf never regrows (K18)");
 
         var co = ResourceDatabase.Get(ResourceDatabase.ConiferTree);
@@ -85,7 +85,7 @@ public static class DataTests
         Assert.Equal(3, co.OnDepleted.Count, "conifer onDepleted count (0.12: no pine nuts)");
         Drop(co.OnDepleted, 0, "item.sticks", 1, 3, 1f);
         Drop(co.OnDepleted, 1, "item.resin", 1, 2, 0.5f);
-        Drop(co.OnDepleted, 2, "item.sapling_conifer", 1, 1, 0.35f);
+        Drop(co.OnDepleted, 2, "item.sapling_conifer", 1, 1, 1f); // 0.34: always
         Assert.Equal(0f, co.RegenPerHourMax, "conifer never regrows (K18)");
 
         var rock = ResourceDatabase.Get(ResourceDatabase.Rock);

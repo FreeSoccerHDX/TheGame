@@ -120,6 +120,8 @@ public partial class StorageWindow : Control
     public UpgradeSection Upgrade => _upgrade;
     /// <summary>0.15: the village part of a work building's window (tests, Main hooks "Mitarbeiten").</summary>
     public WorkplaceSection Workplace => _workplace;
+    /// <summary>0.34: the hint below the slots ("" while hidden; tests).</summary>
+    public string HintText => _hint.Visible ? _hint.Text : "";
     /// <summary>0.31: the watchtower part of the window (tests, Main hooks "Selbst reparieren").</summary>
     public TowerSection Tower => _tower;
     /// <summary>True while the pointer is over the open panel or a chest slot is dragged.</summary>
@@ -374,8 +376,8 @@ public partial class StorageWindow : Control
 
     /// <summary>0.13: the open building takes items from the player (chests, fuel slots); workplaces do not (BuildingUseRules).</summary>
     const string HintPut = "Klick: nehmen\nRechtsklick: Hälfte\nShift+Klick im\nInventar: hineinlegen";
-    const string HintTake = "Klick: nehmen\nRechtsklick: Hälfte\nArbeiter füllen\nund leeren den Vorrat";
-    const string HintSaplings = "Klick: nehmen\nRechtsklick: Hälfte\nShift+Klick im Inventar:\nSetzlinge hineinlegen"; // 0.15: forester
+    const string HintTake = "Arbeiter füllen\nund leeren den Vorrat"; // 0.34: the click hint only in player storage
+    const string HintSaplings = "Shift+Klick im Inventar:\nSetzlinge hineinlegen"; // 0.15: forester
     Label _hint;
 
     public bool AcceptsItems => BuildingUseRules.AcceptsSomePlayerItems(BuildingDatabase.Get(_store?.Get(BuildingId)?.Def)); // 0.15: or saplings (forester)

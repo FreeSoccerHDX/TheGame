@@ -12,7 +12,7 @@ public sealed class WorldMetadata
     public DateTime LastPlayedUtc { get; set; }
     public double PlayTimeSeconds { get; set; }
     public int SchemaVersion { get; set; } = SaveSystem.SchemaVersion;
-    public string GameVersion { get; set; } = "0.33.0";
+    public string GameVersion { get; set; } = "0.34.0";
     public int GeneratorVersion { get; set; } = World.WorldGenerator.Version;
     public int ModifierContractVersion { get; set; } = 1;
     /// <summary>World clock: in-game hours since day 1, 00:00 (stage 29); null in older saves = a new day at 08:00.</summary>
@@ -78,6 +78,9 @@ public sealed class PlayerState
 
     /// <summary>Inventory slots (concept 6.7); null in saves before 0.3, which then get the start kit.</summary>
     public List<Game.SlotData> Inventory { get; set; }
+
+    /// <summary>0.34: the hero's weapon and tool slots (GearRules); null in older saves = axe and pickaxe move in from the inventory.</summary>
+    public List<Game.SlotData> Gear { get; set; }
 
     /// <summary>Food and water (stage 19); null in saves before 0.6 = full.</summary>
     public Game.PlayerVitals Vitals { get; set; }

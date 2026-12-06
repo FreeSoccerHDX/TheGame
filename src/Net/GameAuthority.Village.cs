@@ -304,7 +304,7 @@ public sealed partial class GameAuthority
             Sink?.Send(netId, new BuildingRemovedEvent(id, 0));
             return;
         }
-        if (b.Construction == null && !DefenseRules.NeedsRepair(b) && !UpgradeRunning(b)) return; // finished meanwhile (0.14: or repaired, 0.15: or upgraded)
+        if (b.Construction == null && !DefenseRules.NeedsRepair(b) && !UpgradeRunning(b) && !DemolishRules.Running(b)) return; // finished meanwhile (0.14: or repaired, 0.15: or upgraded, 0.34: torn down)
         if (p.Swimming || b.GetFootprint().DistanceTo(p.X, p.Z) > HeroBuildReach + ReachSlack)
         {
             Sink?.Send(netId, new NoticeEvent(TextTooFar, true));
@@ -315,6 +315,11 @@ public sealed partial class GameAuthority
         _heroBuildAt[netId] = now;
         double work = VillageRules.HeroWorkPerCycle * HeroWorkFactor(netId); // 0.16: "Arbeitstempo" (GameAuthority.HeroSkills.cs)
         GainXp(netId, SkillDatabase.Data.Xp.BuildStrike);
+        if (DemolishRules.Running(b)) // 0.34: the hero tears it down (GameAuthority.Demolish.cs)
+        {
+            AddDemolishWork(b, work);
+            return;
+        }
         if (b.Construction == null && !DefenseRules.NeedsRepair(b)) // 0.15: the hero builds on an upgrade (GameAuthority.Upgrades.cs)
         {
             if (AddUpgradeWork(b, work))

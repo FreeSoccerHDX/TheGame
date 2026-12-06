@@ -30,8 +30,10 @@ public partial class Main
         var weather0 = clock.WeatherOverride;
         Building field = null;
         var a = _session.Actions;
+        bool lore0 = LocalKnowsForecast; // 0.34: the forecast line needs "Wetterkunde" (TourResearchPerks.cs)
         try
         {
+            await SetPerkForTest(ResearchPerks.WeatherLore, true);
             var p = _world.Player;
             // A field without a worker next to the hero: it grows by time only (sown 10 s ago).
             var fieldDef = BuildingDatabase.Get(FoodRules.Field);
@@ -132,6 +134,7 @@ public partial class Main
         {
             if (field != null) _authority.Handle(NetConst.HostNetId, new RemoveBuildingCommand(field.Id));
             if (field != null && _session.Buildings.Get(field.Id) != null) _session.Buildings.Remove(field.Id);
+            if (!lore0) a.Send(new DebugTechCommand(ResearchPerks.WeatherLore, false)); // 0.34
             a.Send(new DebugSeasonCommand("hours", Hours: h0));
             a.Send(new DebugSeasonCommand("weather", Weather: weather0));
             clock.Frozen = frozen0;
@@ -177,6 +180,9 @@ public partial class Main
         int season0 = clock.Season;
         ulong t0 = Time.GetTicksMsec();
         GD.Print(SeasonLine("[mp] seasons: before", clock));
+        bool lore0 = LocalKnowsForecast; // 0.34: the forecast line needs "Wetterkunde" (TourResearchPerks.cs)
+        await SetPerkForTest(ResearchPerks.WeatherLore, true);
+        if (!InGame) return;
         a.Send(new DebugSeasonCommand("season", Season: SeasonRules.Winter));
         a.Send(new DebugSeasonCommand("weather", Weather: WeatherKind.Snow));
         bool winter = await WaitFor(() => !InGame || (clock.Season == SeasonRules.Winter && clock.WeatherOverride == WeatherKind.Snow), 10);
@@ -184,6 +190,7 @@ public partial class Main
         await Wait(1.0); // the HUD follows a few times a second
         bool hud = _hud.Clock.SeasonText.Contains("Winter") && _hud.Clock.ForecastText.StartsWith("Vorhersage: morgen ");
         GD.Print($"{SeasonLine("[mp] seasons: winter", clock)} hud='{_hud.Clock.SeasonText}' '{_hud.Clock.ForecastText}' ok={winter && hud}");
+        if (!lore0) a.Send(new DebugTechCommand(ResearchPerks.WeatherLore, false)); // 0.34
 
         LightningEvent seen = null;
         void OnSeen(LightningEvent e) => seen = e;

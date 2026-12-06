@@ -10,7 +10,7 @@ namespace ModularSandbox.Game;
 // modifiers in data/equipment.json. Equipped items are part of the hero's progress (HeroProgress, saved per
 // player in entities/heroes.json) and feed the modifier pipeline as sources of kind Equipment. The weapon is
 // not a slot: the hero always fights with the best weapon of his inventory (CombatRules.HeroWeapon) – the
-// character window shows it next to the slots. Godot-free, used by the authority, the client and the tests.
+// character window shows it next to the slots. 0.34: the weapon is in the hero's weapon slot (GearRules, HeroGear.cs). Godot-free, used by the authority, the client and the tests.
 
 /// <summary>One equipment slot ("head" = Kopf …).</summary>
 public sealed class EquipSlotDef
@@ -103,7 +103,7 @@ public static class EquipmentRules
     public const string TextNotEquipment = "Das kann der Held nicht anlegen";
     public const string TextInventoryFull = "Inventar voll – der Gegenstand bleibt angelegt";
     public const string TextWeapon = "Waffe";
-    public const string TextWeaponHint = "Der Held kämpft immer mit der besten Waffe im Inventar.";
+    public const string TextWeaponHint = "Der Held kämpft mit der Waffe in seinem Waffenplatz.";
 
     public static int SlotCount => EquipmentDatabase.Slots.Count;
 

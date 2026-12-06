@@ -156,7 +156,7 @@ public static class VillageTests
         Assert.Equal(4, w.A.VillageCount(Team, Stone), "stone stored");
         Assert.Equal(24, w.A.VillageCount(Team, Food), "apples became Nahrung");
         Assert.Equal(0, w.Inv.Count(Wood) + w.Inv.Count(Apple) + w.Inv.Count(Stone), "inventory emptied of resources");
-        Assert.Equal(1, w.Inv.Count(Axe), "the axe stays");
+        Assert.Equal(1, w.Inv.Count(Axe) + (w.Inv.Gear(GearRules.Axe).Item == Axe ? 1 : 0), "the axe stays (0.34: in its gear slot)");
         w.A.Handle(Me, new VillageDepositCommand(lager.Id));
         Assert.Equal(VillageRules.TextNothingToStore, w.Sink.LastNotice, "nothing left");
         w.A.UpdatePosition(Me, 80, 80, false);

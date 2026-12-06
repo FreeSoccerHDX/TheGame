@@ -177,6 +177,12 @@ public sealed partial class GameAuthority
         int stage = FoodRules.FieldStage(s, now);
         bool sow = stage == 0, harvest = stage == FoodRules.RipeStage;
         var f = b.GetFootprint();
+        if (!sow && !harvest && SleepInsteadOfCare(u, b))
+        {
+            EndFieldCare(u, j);
+            Rest(u, j, f); // 0.34: at night the grain grows alone, the farmer goes to sleep (GameAuthority.Sleep.cs)
+            return;
+        }
         if (!sow && !harvest)
         {
             TendField(u, b, j, s, f, dt); // 0.13: tend the growing grain (GameAuthority.FieldCare.cs)

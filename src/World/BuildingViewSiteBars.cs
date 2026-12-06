@@ -9,7 +9,8 @@ namespace ModularSandbox.World;
 // local figure (or the camera focus) shows a bar above it, facing the camera: dark frame, a fill that
 // grows with VillageRules.Progress and "Name 45 %" above. All players see it (the progress comes with
 // the building upserts). When a known site turns into a finished building the "finished" sound plays
-// at the site (on every client that is near).
+// at the site (on every client that is near). 0.34: a running upgrade ("Lager – Ausbau Stufe 2: 45 %") and a tear-down
+// ("Abreißen 45 %", red to dark) show the same bar.
 public partial class BuildingView
 {
     /// <summary>Bars are shown for sites within this distance (m) of the local figure.</summary>
@@ -25,6 +26,8 @@ public partial class BuildingView
         public ImageTexture Texture;
         public int Percent = -1;
         public string Name;
+        /// <summary>0.34: a tear-down bar (red fill).</summary>
+        public bool Demolish;
     }
 
     readonly Dictionary<long, SiteBar> _bars = new();
@@ -74,9 +77,11 @@ public partial class BuildingView
         foreach (var (b, node) in _nodes.Values)
         {
             bool site = b.Construction != null;
-            if (site)
+            bool demolish = !site && DemolishRules.Running(b), upgrade = !site && !demolish && b.Upgrade != null; // 0.34
+            if (site || demolish || upgrade)
             {
-                _knownSites.Add(b.Id);
+                if (site) _knownSites.Add(b.Id);
+                else if (_knownSites.Remove(b.Id) && _sitesPrimed) WorkSounds.BuildDone(b.Id, node.Position + new Vector3(0f, 1f, 0f));
                 var def = BuildingDatabase.Get(b.Def);
                 var f = b.GetFootprint(def);
                 double dx = f.CenterX - fx, dz = f.CenterZ - fz;
@@ -86,15 +91,27 @@ public partial class BuildingView
                     if (_bars.TryGetValue(b.Id, out var far)) far.Root.Visible = false;
                     continue;
                 }
+                string name = demolish ? DemolishRules.TextBar
+                    : upgrade ? $"{def?.Name ?? b.Def} – Ausbau Stufe {UpgradeRules.Level(b) + 1}:" : def?.Name ?? b.Def;
                 if (!_bars.TryGetValue(b.Id, out var bar))
                 {
-                    bar = CreateBar(def?.Name ?? b.Def);
+                    bar = CreateBar(name);
                     _bars[b.Id] = bar;
                     AddChild(bar.Root);
                 }
+                if (bar.Name != name || bar.Demolish != demolish)
+                {
+                    bar.Name = name;
+                    bar.Demolish = demolish;
+                    bar.Percent = -1; // redraw with the new text and colour
+                }
                 bar.Root.Visible = true;
                 bar.Root.Position = node.Position + new Vector3(0f, Math.Max(1.2f, (def?.Height ?? 2f) * node.Scale.Y) + 0.9f, 0f);
-                SetBar(bar, VillageRules.Progress(b, def));
+                SetBar(bar, demolish ? DemolishRules.Progress(b, def) : upgrade ? (float)UpgradeRules.Progress(b, def) : VillageRules.Progress(b, def));
+            }
+            else if (_bars.ContainsKey(b.Id) && !_knownSites.Contains(b.Id))
+            {
+                RemoveBar(b.Id); // 0.34: the upgrade is done or the tear-down was cancelled
             }
             else if (_knownSites.Remove(b.Id))
             {
@@ -165,7 +182,8 @@ public partial class BuildingView
         bar.Percent = percent;
         var frame = new Color(0.08f, 0.06f, 0.04f, 0.92f);
         var empty = new Color(0.22f, 0.19f, 0.15f, 0.85f);
-        var fill = new Color(0.95f, 0.72f, 0.22f).Lerp(new Color(0.45f, 0.85f, 0.35f), progress);
+        var fill = bar.Demolish ? new Color(0.85f, 0.32f, 0.22f).Lerp(new Color(0.55f, 0.2f, 0.16f), progress) // 0.34: tear-down
+            : new Color(0.95f, 0.72f, 0.22f).Lerp(new Color(0.45f, 0.85f, 0.35f), progress);
         var top = fill.Lightened(0.25f);
         int inner = BarW - 4, filled = (int)Math.Round(inner * progress);
         bar.Image.Fill(frame);

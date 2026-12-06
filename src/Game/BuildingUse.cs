@@ -1,3 +1,5 @@
+using System.Linq;
+
 namespace ModularSandbox.Game;
 
 /// <summary>What a click on a finished building does (0.13): which window opens and whether the player may put items in.</summary>
@@ -40,12 +42,22 @@ public static class BuildingUseRules
     public const string TextOnlySaplings = "In den Förster kannst du nur Setzlinge legen";
 
     /// <summary>0.15: the player may put at least some items in by hand (chests, fuel slots; the forester: saplings).</summary>
-    public static bool AcceptsSomePlayerItems(BuildingDef def) => AcceptsPlayerItems(def) || (def?.Id == FoodRules.Forester && def.StorageSlots > 0);
+    public static bool AcceptsSomePlayerItems(BuildingDef def) => AcceptsPlayerItems(def) || (def?.Id == FoodRules.Forester && def.StorageSlots > 0)
+        || TakesInputs(def); // 0.34: production buildings take their inputs (grain into the mill …)
+
+    /// <summary>0.34: a production building with "inputs" and a storage: the player may put those items in by hand.</summary>
+    public static bool TakesInputs(BuildingDef def) => def != null && def.StorageSlots > 0 && def.Inputs != null && def.Inputs.Exists(i => i != null && !string.IsNullOrEmpty(i.Item));
+
+    /// <summary>0.34: the refusal of an item that is not one of the building's inputs.</summary>
+    public static string TextOnlyInputs(BuildingDef def) =>
+        def?.Id == FoodRules.Forester ? TextOnlySaplings
+        : $"In {def?.Name ?? "dieses Gebäude"} kannst du nur {string.Join(", ", (def?.Inputs ?? new()).Where(i => i != null && !string.IsNullOrEmpty(i.Item)).Select(i => ItemDatabase.NameOf(i.Item)))} legen";
 
     /// <summary>0.15: the player may put this item into the building by hand.</summary>
     public static bool AcceptsPlayerItem(BuildingDef def, string item)
     {
         if (AcceptsPlayerItems(def)) return true;
+        if (TakesInputs(def) && def.Inputs.Exists(i => i != null && i.Item == item)) return true; // 0.34
         return def?.Id == FoodRules.Forester && def.StorageSlots > 0 && ForestryRules.IsSapling(item);
     }
 

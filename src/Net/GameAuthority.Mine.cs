@@ -32,6 +32,29 @@ public sealed partial class GameAuthority
     }
 
     readonly Dictionary<long, MineJob> _mineJobs = new();
+    /// <summary>0.34: loads started per mine (building id; not saved): the ore loads are spread evenly over them (VeinRules.IsVeinLoad).</summary>
+    readonly Dictionary<long, long> _mineLoads = new();
+
+    /// <summary>0.34: the vein of a mine (VeinRules.At at its footprint centre, world seed: iron or coal and its share); (None, 0) for other buildings.</summary>
+    public (VeinKind Kind, double Share) MineVein(Building b)
+    {
+        var def = BuildingDatabase.Get(b?.Def);
+        return def?.Mine == null ? (VeinKind.None, 0) : MineRules.Vein(def.Mine, Changes?.Seed ?? 0, b.GetFootprint(def));
+    }
+
+    /// <summary>0.34: the ore share of a mine's vein (0..VeinRules.MaxShare).</summary>
+    public double MineVeinShare(Building b) => MineVein(b).Share;
+
+    /// <summary>0.34: the item and rate of the next load at a mine (table pick per worker and trip; the vein's share of loads is iron ore).</summary>
+    (string Item, double Rate) MinePick(Building b, BuildingDef def, long unitId, int trip, bool vein = true)
+    {
+        var (item, rate) = MineRules.Pick(def?.Mine, unitId, trip);
+        if (!vein || item == null || !def.Mine.Veins) return (item, rate);
+        return (MineRules.WithVein(def.Mine, MineVein(b), _mineLoads.GetValueOrDefault(b.Id), item), rate);
+    }
+
+    /// <summary>0.34: a worker load was started at the mine (the hero does not hew there since 0.34): the next one is the next in the vein's spread.</summary>
+    void MineLoadStarted(Building b) => _mineLoads[b.Id] = _mineLoads.GetValueOrDefault(b.Id) + 1;
 
     /// <summary>Registers the worker behaviour of every mine def (called from the constructor; data loaded before).</summary>
     void RegisterMineWorkplaces()
@@ -47,7 +70,7 @@ public sealed partial class GameAuthority
         int n = 0;
         if (Units == null) return 0;
         foreach (var u in Units.All)
-            if (u.Activity == UnitActivity.Inside && u.Order == UnitOrder.Work && u.Target == mineId) n++;
+            if (u.Activity == UnitActivity.Inside && u.Order == UnitOrder.Work && u.Target == mineId && u.Home == 0) n++; // 0.34: not the sleepers
         return n;
     }
 
@@ -87,6 +110,10 @@ public sealed partial class GameAuthority
         foreach (long id in _mineJobs.Keys)
             if (Units.Get(id) == null) gone.Add(id);
         foreach (long id in gone) _mineJobs.Remove(id);
+        var goneMines = new List<long>();
+        foreach (long id in _mineLoads.Keys)
+            if (Buildings.Get(id) == null) goneMines.Add(id);
+        foreach (long id in goneMines) _mineLoads.Remove(id);
     }
 
     /// <summary>
@@ -107,12 +134,13 @@ public sealed partial class GameAuthority
         JobOf(u).AtWork = true; // also after loading a world with workers inside
         if (j.Item == null)
         {
-            (j.Item, j.Rate) = MineRules.Pick(def.Mine, u.Id, j.Trip);
+            (j.Item, j.Rate) = MinePick(b, def, u.Id, j.Trip); // 0.34: iron veins
             if (j.Item == null)
             {
                 Mark(u, () => u.Activity = UnitActivity.Idle);
                 return false;
             }
+            MineLoadStarted(b);
         }
         j.Progress += dt * j.Rate * GatherSpeedOf(u, ResourceKind.Rock);
         int cap = WorkerCarryCapacity(u.Team);
@@ -159,17 +187,17 @@ public sealed partial class GameAuthority
         }
         var (px, pz) = MineRules.Portal(b, def);
         if (!MineGoTo(u, j, px, pz)) return;
-        var (item, rate) = MineRules.Pick(def.Mine, u.Id, j.Trip);
+        var (item, rate) = MinePick(b, def, u.Id, j.Trip); // 0.34: the vein's share of loads is iron ore
         if (item == null)
         {
             u.Activity = UnitActivity.Idle;
             return;
         }
-        // 0.15: a full yield is skipped for one with room (the next trips' picks).
+        // 0.15: a full yield is skipped for one with room (the next trips' picks; 0.34: without the vein then).
         for (int k = 0; k < 8 && FreeOf(u.Team, item, fresh: false) <= 0; k++)
         {
             j.Trip++;
-            (item, rate) = MineRules.Pick(def.Mine, u.Id, j.Trip);
+            (item, rate) = MinePick(b, def, u.Id, j.Trip, vein: false);
             if (item == null) break;
         }
         if (item == null || FreeOf(u.Team, item, fresh: false) <= 0)
@@ -181,6 +209,7 @@ public sealed partial class GameAuthority
         j.Rate = rate;
         j.Progress = 0;
         j.Trip++;
+        MineLoadStarted(b); // 0.34
         j.Moving = false;
         j.Tries = 0;
         var (fx, fz) = MineRules.Front(b.Rotation);

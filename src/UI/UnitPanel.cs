@@ -31,6 +31,8 @@ public partial class UnitPanel : Control
     public UnitFoodGroup Food { get; } = new() { Name = "Food" };
     /// <summary>0.30: the row "Selbstständigkeit" (worker intelligence levels 0-2; UnitControl sends the command).</summary>
     public UnitMindGroup Mind { get; } = new() { Name = "Mind" };
+    /// <summary>0.34: the row "Haltung" of selected soldiers (stances, hold, patrol; UnitView sends the commands).</summary>
+    public UnitStanceGroup Stance { get; } = new() { Name = "Stance", Visible = false };
     /// <summary>0.15: true if the hero has food to give to this worker (enables "Geben").</summary>
     public Func<Unit, bool> CanGiveFood { get; set; }
 
@@ -43,7 +45,7 @@ public partial class UnitPanel : Control
     public PanelContainer SelectionPanel => _panel;
     /// <summary>Text of the selection panel (tests).</summary>
     public string PanelText => _panel.Visible ? $"{_title.Text} | {_jobs.Text}" + (_inventory.Visible ? " | " + _inventoryText : "") + (_intel.Visible ? " | " + _intel.Text : "")
-                                                + (Mind.Visible ? " | " + Mind.StateText : "") : ""; // 0.30
+                                                + (Mind.Visible ? " | " + Mind.StateText : "") + (Stance.Visible ? " | " + Stance.StateText : "") : ""; // 0.30; 0.34 stance
     /// <summary>0.17: the intelligence line ("Intelligenz Stufe 3 – Regeln · Trupp Holz (Regel 1)"; tests).</summary>
     public string IntelligenceText => _panel.Visible && _intel.Visible ? _intel.Text : "";
     /// <summary>0.13: the worker's tool slots and carry slots (tests, screenshots).</summary>
@@ -89,6 +91,7 @@ public partial class UnitPanel : Control
             v.AddChild(l);
         }
         v.AddChild(Mind); // 0.30
+        v.AddChild(Stance); // 0.34
         _inventory = UiTheme.HBox(6);
         _inventory.Alignment = BoxContainer.AlignmentMode.Center;
         _inventory.MouseFilter = MouseFilterEnum.Ignore;

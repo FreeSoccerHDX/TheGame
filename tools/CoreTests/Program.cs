@@ -64,6 +64,7 @@ public static class Program
         ToolTests.Register(Add); // 0.13: tool durability, worker tool slots
         ToolMakingTests.Register(Add); // 0.15: workers make their own tools, rake slot
         MineTests.Register(Add); // 0.13: mine
+        IronTests.Register(Add); // 0.34: iron veins, smelting, iron in research and upgrades
         TownCentreTests.Register(Add); // 0.13: water stock, well, drinking, withdraw
         CombatTests.Register(Add); // 0.14: enemies and combat
         DefenseTests.Register(Add); // 0.14: walls, gates, towers, building hit points
@@ -98,7 +99,9 @@ public static class Program
         WorkerLevelTests.Register(Add); // 0.30: worker intelligence levels 0-2 (stage 31)
         FarSimTests.Register(Add); // 0.30: stage 28, far machines, stations, power networks and millers (S1/S2)
         MilitaryTests.Register(Add); // 0.30: troops, Kaserne and Schießstand, commands, ranks
+        MilitaryControlTests.Register(Add); // 0.34: stances, hold, patrol points, archers in towers
         SiegeTests.Register(Add); // 0.33: Stall, Reiter, Rammbock, unlocks, warbands
+        ConquestTests.Register(Add); // 0.34: camp and settlement sieges, surrender, tribute
         ChatCommandTests.Register(Add); // 0.31: permissions, command registry, completion, /hilfe pages, rich chat
         WallTests.Register(Add); // 0.31: wall joints, the hero's line building, stone defence, upgrade costs by age, ramp site
         WeatherRampTests.Register(Add); // 0.31: gradual weather (staged ramps, event storms, clients follow)
@@ -109,6 +112,9 @@ public static class Program
         WeatherTextTests.Register(Add); // 0.33: the clock shows the weather as it looks during a change
         ClanEventTests.Register(Add); // 0.33: world events per team (clan)
         UnitStrikeTests.Register(Add); // 0.33: workers' and soldiers' blows land after their wind-up
+        ResearchPerkTests.Register(Add); // 0.34: Wetterkunde (forecast), Gedankenlenkung (no reach limit)
+        Buildings34Tests.Register(Add); // 0.34: buildings and workers (hero only on the field, inside work, sleeping, timed tear-down)
+        WeaponTests.Register(Add); // 0.34: hero gear slots, bow and arrows, Waffenwerkbank, Waffenschmiede, troops pay weapons
 
         int passed = 0, failed = 0;
         string only = Environment.GetEnvironmentVariable("CORETESTS_ONLY"); // 0.30: run only tests whose name contains this

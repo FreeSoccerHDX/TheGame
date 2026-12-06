@@ -1,0 +1,92 @@
+using System;
+using Godot;
+using ModularSandbox.Core;
+using ModularSandbox.Game;
+
+namespace ModularSandbox.UI;
+
+/// <summary>
+/// 0.34 military control: the row "Haltung" of the unit panel when soldiers are selected (instead of the workers'
+/// "Selbstständigkeit"). Four toggle buttons for the stances (Angreifen, Verteidigen, Fliehen, Standhaft – V cycles),
+/// then "Stellung halten" (G, a flag of its own) and "Patrouille" (T, starts placing the patrol points). UnitView sends
+/// the TroopCommands; the authority checks the team.
+/// </summary>
+public partial class UnitStanceGroup : HBoxContainer
+{
+    readonly Button[] _stances = new Button[MilitaryRules.Stances.Length];
+    readonly Button _hold, _patrol;
+
+    /// <summary>A stance button was pressed.</summary>
+    public event Action<TroopStance> StanceRequested;
+    /// <summary>"Stellung halten" was toggled (true = hold).</summary>
+    public event Action<bool> HoldRequested;
+    /// <summary>"Patrouille" was pressed.</summary>
+    public event Action PatrolRequested;
+
+    /// <summary>"Haltung: Angreifen · Stellung halten" (tests).</summary>
+    public string StateText { get; private set; } = "";
+
+    /// <summary>The button of a stance (tests).</summary>
+    public Button ButtonOf(TroopStance s) => _stances[Math.Max(0, Array.IndexOf(MilitaryRules.Stances, s))];
+    public Button HoldButton => _hold;
+    public Button PatrolButton => _patrol;
+
+    public UnitStanceGroup()
+    {
+        AddThemeConstantOverride("separation", 4);
+        Alignment = AlignmentMode.Center;
+        MouseFilter = MouseFilterEnum.Ignore;
+        var title = UiTheme.Label("Haltung:", 12, UiTheme.AccentHover, bold: true);
+        title.MouseFilter = MouseFilterEnum.Pass;
+        title.TooltipText = "Wie die ausgewählten Soldaten von selbst handeln,\nwenn sie keinen Befehl ausführen. Taste V wechselt reihum.";
+        AddChild(title);
+        for (int i = 0; i < _stances.Length; i++)
+        {
+            var s = MilitaryRules.Stances[i];
+            var b = Make(MilitaryRules.StanceName(s), "Stance_" + s, MilitaryRules.StanceTip(s));
+            b.Pressed += () =>
+            {
+                StanceRequested?.Invoke(s);
+                AudioManager.Play(Sfx.UiClick);
+            };
+            _stances[i] = b;
+        }
+        AddChild(new VSeparator { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(8, 0) });
+        _hold = Make("Stellung halten (G)", "Hold", MilitaryRules.HoldTip);
+        _hold.Pressed += () =>
+        {
+            HoldRequested?.Invoke(_hold.ButtonPressed);
+            AudioManager.Play(Sfx.UiClick);
+        };
+        _patrol = Make("Patrouille (T)", "Patrol", MilitaryRules.PatrolTip);
+        _patrol.ToggleMode = false;
+        _patrol.Pressed += () =>
+        {
+            PatrolRequested?.Invoke();
+            AudioManager.Play(Sfx.UiClick);
+        };
+    }
+
+    Button Make(string text, string name, string tip)
+    {
+        var b = UiTheme.Button(text, 0, 22, 12);
+        b.Name = name;
+        b.FocusMode = FocusModeEnum.None;
+        b.ToggleMode = true;
+        b.TooltipText = tip;
+        b.MouseFilter = MouseFilterEnum.Stop;
+        AddChild(b);
+        return b;
+    }
+
+    /// <summary>Shows the selection's stance (null = mixed) and hold flag (null = mixed); <paramref name="placing"/> = patrol points are being set.</summary>
+    public void Set(TroopStance? stance, bool? holding, bool placing)
+    {
+        for (int i = 0; i < _stances.Length; i++)
+            _stances[i].SetPressedNoSignal(stance == MilitaryRules.Stances[i]);
+        _hold.SetPressedNoSignal(holding == true);
+        _patrol.Disabled = placing;
+        StateText = "Haltung: " + (stance is { } s ? MilitaryRules.StanceName(s) : "gemischt")
+                    + (holding == true ? " · Stellung halten" : holding == null ? " · Stellung teils gehalten" : "");
+    }
+}

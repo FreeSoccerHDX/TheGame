@@ -107,7 +107,7 @@ public static class TechTests
         {
             Assert.True(TechRules.Areas.ContainsKey(t.Area), $"{t.Id}: known area");
             Assert.True(BuildingDatabase.Get(TechRules.BuildingOf(t.Id)) != null, $"{t.Id}: research building exists");
-            Assert.True(t.Effects.Count > 0 || t.Unlocks.Count > 0, $"{t.Id}: has an effect");
+            Assert.True(t.Effects.Count > 0 || t.Unlocks.Count > 0 || ResearchPerks.Lines(t.Id).Any(), $"{t.Id}: has an effect"); // 0.34: or a rule switch (ResearchPerks)
             Assert.True(TechRules.EffectLines(t).All(l => !l.Contains("worker.") && !l.Contains("build.")), $"{t.Id}: effects have German texts");
         }
         Assert.Equal(-1, TechDatabase.AgeIndex(BuildingDatabase.Get(VillageRules.TownCenter).Age), "town centre: first age (no age field)");

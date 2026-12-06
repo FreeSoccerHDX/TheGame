@@ -326,7 +326,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         _guests[netId] = new Guest { NetId = netId, ConnectedMsec = Time.GetTicksMsec() };
         var p = _peer.GetPeer(netId);
         // Notice a vanished client after 5–12 s instead of ENet's default of up to 30 s.
-        p?.SetTimeout(32, 5000, 12000);
+        p?.SetTimeout(NetTimeouts.Limit, NetTimeouts.MinMs, NetTimeouts.MaxMs);
         GD.Print($"[server] #{netId} connected from {p?.GetRemoteAddress()}:{p?.GetRemotePort()}");
     }
 
@@ -482,6 +482,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         }
         if (stored?.Inventory != null) inventory.LoadData(stored.Inventory);
         else foreach (var item in Balancing.Current.StartKit) inventory.Add(item.Item, item.Count);
+        inventory.LoadGear(stored?.Gear); // 0.34: weapon and tool slots (null: AddPlayer moves the tools in)
         var vitals = stored?.Vitals?.Clone() ?? new PlayerVitals();
 
         int color = NetRules.FreeColor(_players.Select(p => p.ColorIndex));
@@ -502,7 +503,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         var world = new WorldInfo(_save.Meta.Name, _save.Config.Seed, _save.Config.SeedText, _save.Config.Width, _save.Config.Height,
             WorldGenerator.Version, changes.RegenMultiplier, changes.Unlimited);
         var welcome = new WelcomeMsg(g.NetId, SaveSystem.GameVersion(), world, _authority.JoinSnapshot(g.NetId), // 0.20: global data + the interest area
-            new NetPlayerState(x, z, facing, inventory.ToData(), vitals.Clone()), _players.ToList(), _authority.Changes.Now);
+            new NetPlayerState(x, z, facing, inventory.ToData(), vitals.Clone(), inventory.GearToData()), _players.ToList(), _authority.Changes.Now);
         LastWelcomeBytes = SendTo(g.NetId, welcome);
         GD.Print(FormattableString.Invariant($"[server] welcome '{name}' #{g.NetId}: {LastWelcomeBytes} bytes, {welcome.Snapshot.Interest?.Count ?? 0} regions, {welcome.Snapshot.Nodes.Count} nodes, {welcome.Snapshot.Piles.Count} piles, {welcome.Snapshot.Buildings.Count} buildings, {welcome.Snapshot.Units.Count} units")); // 0.20
         foreach (var other in Active)
@@ -571,6 +572,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         var state = PlayerState.At(Math.Round(g.GoodX, 3), Math.Round(g.GoodZ, 3));
         state.Facing = g.Facing;
         state.Inventory = inventory?.ToData();
+        state.Gear = inventory?.GearToData(); // 0.34
         state.Vitals = (_authority.VitalsOf(g.NetId) ?? g.Vitals)?.Clone();
         try
         {

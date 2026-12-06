@@ -27,6 +27,8 @@ public partial class Main
         public bool Walking;
         public double WalkX, WalkZ;
         public ulong SentAt;
+        /// <summary>0.34: an upgrade or tear-down was asked for: wait until this time (ms) for the authority to start it.</summary>
+        public ulong Await;
     }
 
     readonly List<AutoEntry> _autoQueue = new();
@@ -51,6 +53,21 @@ public partial class Main
         _constructionBound = true;
         _hud.Build.PlacedByClick += OnPlacedByClick;
         _hud.Build.PlacementDeferred += OnPlacementDeferred; // 0.13: beyond the reach: walk there first
+        _hud.Build.DemolishRequested += b => QueueHammer(b?.Id ?? 0); // 0.34: the hero tears it down himself
+        UpgradeSection.UpgradeRequested += QueueHammer; // 0.34: the hero works on the upgrade like on a site
+    }
+
+    /// <summary>
+    /// 0.34: an upgrade or a tear-down was asked for: like a new site, the hero walks there and hammers on it once the
+    /// authority has started it (the queue waits a few seconds for that; a refusal or the instant tear-down of test runs
+    /// simply drops it).
+    /// </summary>
+    void QueueHammer(long buildingId)
+    {
+        if (buildingId == 0 || _state != State.Playing || _session == null) return;
+        StartSeries(-1000 - (int)(buildingId % 100000)); // a series of its own: the hero leaves what he did
+        _autoQueue.RemoveAll(e => e.Site == buildingId);
+        _autoQueue.Add(new AutoEntry { Site = buildingId, Await = Time.GetTicksMsec() + 4000 });
     }
 
     /// <summary>A building of a later age than the team's (same filter as the tech gating): its card is hidden.</summary>
@@ -80,6 +97,7 @@ public partial class Main
     void OnPlacedByClick(Building b, int series)
     {
         if (b?.Construction == null || _state != State.Playing) return;
+        if (LocalNoReachLimit && _world?.Player is { } hp && !BuildRules.InReach(b.GetFootprint(), hp.WorldX, hp.WorldZ)) return; // 0.34 "Gedankenlenkung": a far site is left to the workers
         StartSeries(series);
         // A deferred placement of this series became this site: it keeps its place in the queue.
         var waiting = _autoQueue.FirstOrDefault(e => e.Place != null && e.Place.Def == b.Def && e.Place.X == b.X && e.Place.Z == b.Z);
@@ -169,6 +187,8 @@ public partial class Main
             if (head.Place != null) break;
             next = _session.Buildings.Get(head.Site);
             if (next != null && next.Construction != null) break;
+            if (next != null && head.Await != 0 && (next.Upgrade != null || DemolishRules.Running(next))) break; // 0.34: upgrade or tear-down runs
+            if (next != null && head.Await != 0 && Time.GetTicksMsec() < head.Await) return; // 0.34: not confirmed yet
             _autoQueue.RemoveAt(0);
             head = null;
             next = null;

@@ -43,6 +43,15 @@ public partial class VitalsDisplay : Control
     readonly Row _health;
     double _time;
     bool _debugAdded;
+    double _maxCheck;
+
+    /// <summary>
+    /// 0.34: the hero's maximum health ("Leben" through research, runes, skills such as Zähigkeit and equipment). The
+    /// authority keeps health as 0..100 and lets "Leben" above the base scale the damage taken (HeroStats.DamageTaken),
+    /// so 100 % health is worth this many points; the bar and the number show those points. A client takes the total
+    /// the server sent (HeroTotals), the host and single player compute the same with the same data.
+    /// </summary>
+    public float HealthMax { get; private set; } = PlayerVitals.Max;
 
     /// <summary>The panel (for tests and screenshots).</summary>
     internal Control Panel => _panel;
@@ -148,19 +157,41 @@ public partial class VitalsDisplay : Control
         Update(_food, v.Food, b, delta);
         Update(_water, v.Water, b, delta);
         // Health: no flash for the slow regeneration (only for jumps of more than a point).
-        Update(_health, v.Health, b, delta);
+        _maxCheck -= delta;
+        if (_maxCheck <= 0)
+        {
+            _maxCheck = 0.5;
+            HealthMax = ReadHealthMax();
+        }
+        Update(_health, v.Health, b, delta, HealthMax / PlayerVitals.Max);
     }
 
-    void Update(Row row, float value, Balancing b, float delta)
+    /// <summary>0.34: the server's "Leben" total on a client, else the same pipeline the hero window uses.</summary>
+    float ReadHealthMax()
+    {
+        if (_session == null) return PlayerVitals.Max;
+        if (_session.Actions is Net.ClientMirror m && m.HeroTotals != null && m.HeroTotals.TryGetValue(HeroStats.Health, out double server))
+            return Clean(server);
+        var total = HeroStats.Evaluate(HeroStats.Health, _session.Tech?.Of(VillageRules.LocalTeam), _session.Runes?.Slots ?? new System.Collections.Generic.List<string>(),
+            null, SkillRules.Sources(_session.Progress)).Total;
+        return Clean(total);
+    }
+
+    static float Clean(double max) => double.IsFinite(max) && max >= 1 ? (float)max : PlayerVitals.Max;
+
+    void Update(Row row, float value, Balancing b, float delta, float scale = 1f)
     {
         // An increase of more than a point is eating or drinking: brighten briefly.
         if (row.Shown >= 0f && value > row.Shown + 1f) row.Flash = 1f;
         row.Flash = Mathf.Max(0f, row.Flash - delta * 1.6f);
-        if (row.Shown < 0f || Mathf.Abs(value - row.Shown) > 0.004f)
+        float max = PlayerVitals.Max * scale;
+        if (row.Shown < 0f || Mathf.Abs(value - row.Shown) > 0.004f || !Mathf.IsEqualApprox((float)row.Bar.MaxValue, max))
         {
             row.Shown = value;
-            row.Bar.Value = value;
-            row.Value.Text = (value > 0f && value < 1f ? 1 : Mathf.RoundToInt(value)).ToString(German); // never "0" while something is left
+            float points = value * scale; // 0.34: health in points of the hero's maximum
+            row.Bar.MaxValue = max;
+            row.Bar.Value = points;
+            row.Value.Text = (points > 0f && points < 1f ? 1 : Mathf.RoundToInt(points)).ToString(German); // never "0" while something is left
         }
 
         var level = row == _health && VitalsRules.IsWeakened(_session.Vitals, b) ? VitalsLevel.Empty : VitalsRules.Level(value, b);

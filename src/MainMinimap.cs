@@ -129,7 +129,7 @@ public partial class Main
 
     (double Dx, double Dz, Color Color)? CompassTarget()
     {
-        if (_wpTarget == 0 || !MapWindow.IsLayerOn(WaypointLayer)) return null;
+        if (_wpTarget == 0 || !MapWindow.IsLayerOn(WaypointLayer) || HeroUnderground) return null; // 0.34: the compass stays in caves, without the target
         var w = _wpView.Get(_wpTarget);
         var p = _world?.Player;
         if (w == null || p == null) return null;

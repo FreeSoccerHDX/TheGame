@@ -147,6 +147,11 @@ public sealed partial class GameAuthority
         var s = FactionStates?.Get(c.Faction);
         if (site == null || s == null || s.Abandoned) return;
         var data = FactionDatabase.Data;
+        if (c.Action == FactionAction.War) // 0.34: declared from anywhere (GameAuthority.Conquest.cs)
+        {
+            DeclareFactionWar(netId, s, site);
+            return;
+        }
         if (Distance(p, site.X, site.Z) > data.VisitReach + ReachSlack + PlayerRadius)
         {
             Sink?.Send(netId, new NoticeEvent(FactionRules.TextTooFar, true));
@@ -296,6 +301,7 @@ public sealed partial class GameAuthority
                 Sink?.Broadcast(new NoticeEvent($"{site.Name} ist gewachsen: jetzt {FactionRules.LevelName(s.Level, data)}", false));
                 FactionChanged?.Invoke(s.Id, "grow", FactionRules.LevelName(s.Level, data));
             }
+            PayTribute(s, site); // 0.34: subjugated settlements (GameAuthority.Conquest.cs)
             if (raids)
                 foreach (int team in teams)
                     if (FactionRules.WantsRaid(s, team, Changes.Now, FactionRng.NextDouble(), data))

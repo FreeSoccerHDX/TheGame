@@ -31,7 +31,7 @@ public partial class PlayerCharacter
     /// <summary>Starts hammering on a construction site next to the figure.</summary>
     public void BeginBuildWork(Building site)
     {
-        if (site == null || (site.Construction == null && !DefenseRules.NeedsRepair(site) && site.Upgrade == null)) return; // 0.14: repairs too, 0.15: upgrades
+        if (!DemolishRules.HeroHammers(site)) return; // 0.14: repairs too, 0.15: upgrades, 0.34: tear-downs
         StopGathering();
         StopPickup();
         StopDrinking();
@@ -59,7 +59,7 @@ public partial class PlayerCharacter
     {
         if (_buildSite == 0) return false;
         var b = _session?.Buildings.Get(_buildSite);
-        if (!InputEnabled || moveInput || Swimming || _job != null || HasTarget || b == null || (b.Construction == null && !DefenseRules.NeedsRepair(b) && b.Upgrade == null) // 0.14: repairs too, 0.15: upgrades
+        if (!InputEnabled || moveInput || Swimming || _job != null || HasTarget || b == null || !DemolishRules.HeroHammers(b) // 0.14: repairs too, 0.15: upgrades, 0.34: tear-downs
             || b.GetFootprint().DistanceTo(WorldX, WorldZ) > GameAuthority.HeroBuildReach)
         {
             EndBuildWork();
@@ -67,7 +67,7 @@ public partial class PlayerCharacter
         }
         _working = true;
         ShowTool("hammer");
-        WorkLabel = b.Construction == null ? (DefenseRules.NeedsRepair(b) ? DefenseRules.TextRepair : "Ausbauen") : "Bauen"; // 0.14, 0.15 upgrade
+        WorkLabel = DemolishRules.Running(b) ? DemolishRules.TextBar : b.Construction == null ? (DefenseRules.NeedsRepair(b) ? DefenseRules.TextRepair : "Ausbauen") : "Bauen"; // 0.14, 0.15 upgrade, 0.34 tear-down
         float cycle = (float)VillageRules.HeroCycle;
         _phase += dt / cycle;
         if (!_buildStruck && _phase >= CharacterModel.StrikePhase)

@@ -225,6 +225,7 @@ public partial class GameCursor : Node
             return ordering || PlayerCharacter.CanUse(b) ? "grab" : "arrow";
         }
         if (p.HoverNode is { } node) return node.IsTree ? "axe" : "pickaxe";
+        if (p.HoverSapling != null) return "grab"; // 0.34: hold to pull the sapling
         if (ordering) return units.Dragging ? "arrow" : "movehere";
         return p.HoverWater ? "grab" : "arrow";
     }

@@ -82,6 +82,7 @@ public partial class Main
         BindConstruction(); // 0.13 (MainConstruction.cs)
         BindTerrain(); // 0.14 ramps (MainTerrain.cs)
         BindCaves(); // 0.16 caves (MainCaves.cs)
+        BindGear(); // 0.34 first-person hotbar of the gear slots (MainWeapons.cs)
         BindFactions(); // 0.17 NPC settlements (MainFactions.cs)
         BindDiplomacy(); // 0.19 player factions, local team (MainDiplomacy.cs)
         BindWorldEvents(); // 0.17 events (MainWorldEvents.cs)
@@ -92,7 +93,7 @@ public partial class Main
     bool VillageBuildingUsed(Building building, BuildingDef def)
     {
         bool towerWindow = DefenseRules.IsTower(def) && building.Construction == null && building.Upgrade == null; // 0.31: a watchtower opens its window (repair there)
-        if (building.Construction != null || (DefenseRules.HeroRepairs(building) && !towerWindow) || building.Upgrade != null) // 0.14: the hero repairs damaged buildings, 0.15: builds upgrades
+        if (building.Construction != null || (DefenseRules.HeroRepairs(building) && !towerWindow) || building.Upgrade != null || DemolishRules.Running(building)) // 0.14: the hero repairs damaged buildings, 0.15: builds upgrades, 0.34: tears down
         {
             StartHeroBuild(building);
             return true;
@@ -152,10 +153,10 @@ public partial class Main
         if (_heroSite == 0) return;
         var p = _world?.Player;
         var b = _session?.Buildings.Get(_heroSite);
-        if (p == null || b == null || (b.Construction == null && !DefenseRules.NeedsRepair(b) && b.Upgrade == null) || _state != State.Playing || _session.Actions == null)
+        if (p == null || b == null || !DemolishRules.HeroHammers(b) || _state != State.Playing || _session.Actions == null) // 0.34: tear-down too
         {
             // Finished (the "finished" sound plays at the site, BuildingViewSiteBars.cs): on to the next own site.
-            bool done = b != null && b.Construction == null && !DefenseRules.NeedsRepair(b) && b.Upgrade == null;
+            bool done = b != null && !DemolishRules.HeroHammers(b);
             StopHeroBuild();
             if (!done) CancelAutoBuild();
             else if (_heroSiteWasSite) ContinueWallLine(b); // 0.31: on to the next own site of the wall line (MainWalls.cs)

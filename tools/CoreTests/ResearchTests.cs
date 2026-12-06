@@ -81,7 +81,7 @@ public static class ResearchTests
         LoadAll();
         Assert.Equal(0, TechDatabase.Warnings.Count, "warnings: " + string.Join("; ", TechDatabase.Warnings));
         var buildings = TechRules.ResearchBuildings();
-        Assert.Equal("building.town_center,building.school,building.barracks,building.archery_range,building.stable,building.laboratory", string.Join(",", buildings), "research buildings in window order (0.33: Schießstand and Stall unlock their troops)");
+        Assert.Equal("building.town_center,building.school,building.barracks,building.archery_range,building.stable,building.laboratory", string.Join(",", buildings), "research buildings in window order (0.33: Schießstand and Stall unlock their troops; 0.34: Wetterkunde in the Labor is age Handwerk like the Labor)");
         Assert.True(TechDatabase.All.Count >= 20, $"at least 20 techs ({TechDatabase.All.Count})");
         foreach (var b in buildings)
         {

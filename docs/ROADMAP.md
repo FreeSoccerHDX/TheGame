@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 51 / 52 Stufen erledigt** (Version 0.33.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Stabilisierung und Release 1.0 (Stufe 50)**
+**Stand: 52 / 52 Stufen erledigt** (Version 0.34.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt · ✖ gestrichen
 
@@ -112,7 +112,7 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt 
 | 47 | Lasttests, Profiling, Welt 100 000 × 100 000 | ✅ | 0.19 |
 | 48 | Admin-Werkzeuge, Backups, Plattformtests | ✅ | 0.19 |
 | 49 | Fraktionen und Diplomatie im Multiplayer, Audio-Ausbau (0.30: Clans – alle Mitglieder steuern alles wie der Gründer) | ✅ | 0.19 |
-| 50 | Wetter Stufe 2, Jahreszeiten, Stabilisierung, Release (0.19: Wetter und Jahreszeiten; 0.20: Speichern im Hintergrund, Mehrspieler nur mit Nähe-Updates und kleinem Beitritt; Release 1.0 offen) | 🔨 | 0.19 |
+| 50 | Wetter, Jahreszeiten, Stabilisierung (0.19: Wetter und Jahreszeiten; 0.20: Speichern im Hintergrund, Mehrspieler nur mit Nähe-Updates und kleinem Beitritt; 0.34: Wettervorhersage erst mit der Forschung „Wetterkunde“) | ✅ | 0.34 |
 
 *Stand 0.30 (Stufe 49, Clans):* Spieler-Fraktionen heißen im Spiel **Clans**. Wer in einem Clan ist, steuert alles
 des Clans genau wie der Gründer: Gebäude und ihre Fenster, Dorffenster, Berufe-Vorrang, Arbeiterregeln, Forschung,

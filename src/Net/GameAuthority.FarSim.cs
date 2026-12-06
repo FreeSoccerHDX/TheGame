@@ -319,7 +319,7 @@ public sealed partial class GameAuthority
         {
             double eventIn = InsideEventIn(u);
             double step = Math.Min(span, Math.Max(1e-6, eventIn + 1e-7)); // a hair past the event (the rules compare with <)
-            if (MillInsideStep(u, step) || MineInsideStep(u, step))
+            if (MillInsideStep(u, step) || ClosedInsideStep(u, step) || (u.Activity == UnitActivity.Inside && MineInsideStep(u, step))) // 0.34: closed workplaces (before the mine)
             {
                 span -= step;
                 continue;
@@ -342,6 +342,7 @@ public sealed partial class GameAuthority
             double rate = ProductionFactor(b) * PowerSpeed(b);
             return rate > 1e-9 ? (FoodRules.MillSeconds - (b.Food?.Progress ?? 0)) / rate : BuildingLod.Interval;
         }
+        if (ClosedEventIn(u, b) is var closed && !double.IsNaN(closed)) return closed; // 0.34 (GameAuthority.Inside.cs)
         var def = BuildingDatabase.Get(b.Def);
         if (!MineRules.IsMine(def)) return BuildingLod.Probe;
         var j = MineJobOf(u, b);

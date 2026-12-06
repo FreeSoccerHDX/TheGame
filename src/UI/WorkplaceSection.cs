@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using ModularSandbox.Core;
 using ModularSandbox.Game;
@@ -131,9 +132,13 @@ public partial class WorkplaceSection : PanelContainer
     // ---------------------------------------------------------------- tests
 
     public string RoleText => _role.Text;
+    /// <summary>0.34: the "Klick: Stapel nehmen" line is shown (only the player's own storage shows it now).</summary>
+    public bool FlowHintShown => Visible && _flowHint.Visible;
     public string StatusText => _status.Text;
     public string WorkersText => _workers.Text;
     public string WorkButtonText => _work.Text;
+    /// <summary>0.34: the "Mitarbeiten" button is shown (only at the field).</summary>
+    public bool WorkButtonShown => _work.Visible;
     /// <summary>The input → product display is shown (0.31: every production building with a storage).</summary>
     public bool RecipeShown => Visible && _recipe.Visible;
     /// <summary>The batch bar (0..1, -1 hidden).</summary>
@@ -172,12 +177,16 @@ public partial class WorkplaceSection : PanelContainer
             _buildingId = 0;
             return;
         }
-        if (_buildingId != b.Id) _baseProgress = -1;
+        if (_buildingId != b.Id)
+        {
+            _baseProgress = -1;
+            _shown = 0; // 0.34: the guard below must not hold another building's value
+        }
         _buildingId = b.Id;
         _def = def;
         bool heroCan = BuildingRoleRules.IsWorkBuilding(def);
         double now = session?.Changes?.Now ?? 0;
-        _role.Text = heroCan ? $"{BuildingRoleRules.VillageHint} · du kannst mitarbeiten" : BuildingRoleRules.VillageHint;
+        _role.Text = HeroWorkRules.HeroMayWork(def) ? $"{BuildingRoleRules.VillageHint} · du kannst mitarbeiten" : BuildingRoleRules.VillageHint; // 0.34: the hero works only on the field
         var (employed, inside) = Workers(b.Id);
         var carriers = Carriers(b.Id);
         _status.Text = StatusOf(b, def, now, carriers);
@@ -194,7 +203,8 @@ public partial class WorkplaceSection : PanelContainer
         // 0.31: the storage as input → product entries (no slot grid any more).
         bool flow = BuildingStock.ShowsAsFlow(def);
         var recipe = WorkRecipe.Of(def.Id);
-        _recipe.Visible = _flowHint.Visible = flow;
+        _recipe.Visible = flow;
+        _flowHint.Visible = false; // 0.34: the click hint is only in the player's own storage; the entries' tooltips say it
         if (flow) ShowFlow(b, def, recipe);
         _mid.Visible = flow && (recipe != null || _inputs.Visible); // a field shows only its produce, no arrow
         _bar.Visible = recipe != null;
@@ -208,7 +218,7 @@ public partial class WorkplaceSection : PanelContainer
         _detail.Text = DetailOf(def);
         _detail.Visible = _detail.Text != "";
         _role.TooltipText = _status.TooltipText = def.Description ?? ""; // the long text stays a tooltip (the window must fit 720 p)
-        _work.Visible = heroCan && !VillageRules.IsWell(def); // 0.31: at the well the hero drinks (left click), only workers draw water
+        _work.Visible = heroCan && !VillageRules.IsWell(def) && HeroWorkRules.HeroMayWork(def); // 0.31: at the well the hero drinks (left click), only workers draw water; 0.34: only the field
         _work.Text = heroHere ? "Mitarbeit beenden" : $"Mitarbeiten ({HeroWorkRules.ActivityText(def.Id)})";
         _work.TooltipText = heroHere ? "Du hörst auf, hier mitzuarbeiten." : "Dein Held arbeitet hier wie ein Arbeiter mit,\nsolange er in der Nähe bleibt.";
     }
@@ -253,7 +263,8 @@ public partial class WorkplaceSection : PanelContainer
         {
             _baseProgress = progress;
             _baseAt = t;
-            _shown = recipe.Share(progress);
+            // 0.34: no reset of the shown value here: a sync that is a little behind the local estimate made the bar
+            // jump back at every update (jitter); the guard below keeps it, a new batch still starts over.
         }
         double share = recipe.Share(progress);
         if (s?.Working == true && rate > 0) share = Math.Min(1, recipe.Share(progress + (t - _baseAt) / 1000.0 * rate)); // between the syncs
@@ -273,7 +284,7 @@ public partial class WorkplaceSection : PanelContainer
         {
             if (u.Order != UnitOrder.Work || u.Target != buildingId) continue;
             employed++;
-            if (u.Activity == UnitActivity.Inside) inside++;
+            if (u.Activity == UnitActivity.Inside && u.Home == 0) inside++; // 0.34: sleepers are at home
         }
         return (employed, inside);
     }
@@ -291,8 +302,12 @@ public partial class WorkplaceSection : PanelContainer
 
     string StatusOf(Building b, BuildingDef def, double now, Dictionary<string, int> carriers)
     {
-        if (MineRules.IsMine(def)) return "Bergwerk – Arbeiter hauen drinnen Stein und bringen ihn ins Lager";
+        if (MineRules.IsMine(def))
+            return !def.Mine.Veins || _session?.Changes == null
+                ? "Bergwerk – Arbeiter hauen drinnen Stein und bringen ihn ins Lager"
+                : "Bergwerk – Arbeiter hauen drinnen Stein und bringen ihn ins Lager\n" + VeinRules.MineText(MineRules.Vein(def.Mine, _session.Changes.Seed, b.GetFootprint(def))); // 0.34: iron or coal
         if (def.Id == VillageRules.Well) return "Schöpft Wasser für das Dorf (direkt ins Wasserlager).\nDurst? Linksklick auf den Brunnen: dein Held trinkt hier."; // 0.31
+        if (def.Id == WeaponRules.Smith) return SmithStatus(b); // 0.34
         var recipe = WorkRecipe.Of(def.Id);
         if (recipe != null && b.Food?.Working == true)
             return def.Id == FoodRules.Mill ? "Mahlt Getreide und backt Brot" : SawmillRules.StatusText(b);
@@ -313,12 +328,25 @@ public partial class WorkplaceSection : PanelContainer
         return string.IsNullOrEmpty(text) ? HeroWorkRules.ActivityText(def.Id) : text;
     }
 
+    /// <summary>0.34: what the Waffenschmiede does or waits for.</summary>
+    string SmithStatus(Building b)
+    {
+        if (b.Food?.Working == true) return WeaponRules.StatusText(b);
+        int team = VillageRules.TeamOf(b);
+        int stock(string item) => _session?.Village?.Count(team, item) ?? 0;
+        if (WeaponRules.Products.All(p => stock(p.Item) + FoodStoredCount(b, p.Item) >= WeaponRules.StockCap)) return WeaponRules.TextFull;
+        if (WeaponRules.Choose(item => FoodStoredCount(b, item), stock) >= 0) return WeaponRules.TextIdle;
+        var missing = BuildingStock.Inputs(BuildingDatabase.Get(b.Def)).Where(i => FoodStoredCount(b, i) == 0).Select(ItemDatabase.NameOf).ToList();
+        return missing.Count == 0 ? WeaponRules.TextIdle : $"Wartet auf Material ({string.Join(", ", missing)}) – Träger holen es aus dem Dorflager";
+    }
+
     /// <summary>A short hint of what is special about the building ("" = none; the description is the tooltip).</summary>
     static string DetailOf(BuildingDef def) => def.Id switch
     {
         FoodRules.Forester => "Setzlinge kannst du selbst hineinlegen (Shift+Klick im Inventar) und wieder herausnehmen. Auf Arbeiter-Stufe 0–1 holt der Förster Setzlinge aus Beuteln gefällter Bäume in der Nähe selbst.",
         FoodRules.Mill => "Der Müller mahlt drinnen und kommt zum Tragen heraus.",
         SawmillRules.Sawmill => "Träger holen das Holz selbst aus dem Dorflager und bringen die Bretter hin.",
+        WeaponRules.Smith => "Schmiedet immer die Waffe, von der im Dorflager am wenigsten liegt (bis " + WeaponRules.StockCap + " je Sorte):\n" + string.Join("\n", WeaponRules.RecipeLines()), // 0.34
         _ when MineRules.IsMine(def) => "Die Bergleute arbeiten drinnen und tragen jede Ladung ins Lager.",
         _ => "",
     };

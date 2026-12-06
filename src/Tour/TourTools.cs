@@ -99,37 +99,39 @@ public partial class Main
             _world.TeleportPlayer(tree.X + 1.5, tree.Z + 6);
             _authority.Handle(me, new DebugWearCommand(0, 0, TourStoneAxe, 110));
             var inv = _session.Inventory;
-            int slot = inv.BestToolSlot("axe");
-            string axeItem = slot >= 0 ? inv[slot].Item : null;
-            int left = slot >= 0 ? ToolWear.Left(axeItem, inv[slot].Wear) : -1;
+            await WaitFor(() => inv.Gear(GearRules.Axe).Wear > 0, 3); // 0.34: the hero's axe is in his gear slot
+            var gearAxe = inv.Gear(GearRules.Axe);
+            string axeItem = gearAxe.IsEmpty ? null : gearAxe.Item;
+            int left = axeItem != null ? ToolWear.Left(axeItem, gearAxe.Wear) : -1;
             _hud.Inventory.Open(inv);
             await Wait(0.6);
             await Shot(dir, "tools_inventory");
             _hud.Inventory.Close();
-            GD.Print(Inv($"[auto] tools: hero's {axeItem} has {left}/{ToolWear.Max(axeItem)} left, '{ToolWear.Text(axeItem, slot >= 0 ? inv[slot].Wear : 0)}' ok={slot >= 0 && left > 0 && left < ToolWear.Max(axeItem)}"));
+            GD.Print(Inv($"[auto] tools: hero's {axeItem} has {left}/{ToolWear.Max(axeItem)} left, '{ToolWear.Text(axeItem, gearAxe.Wear)}' ok={axeItem != null && left > 0 && left < ToolWear.Max(axeItem)}"));
 
             _authority.Handle(me, new DebugWearCommand(0, 0, TourStoneAxe, int.MaxValue)); // one strike left
-            int axes0 = inv.Count(axeItem);
+            int axes0 = inv.CountWithGear(axeItem);
             var other = FindNode(p.WorldX, p.WorldZ, n => n.IsTree && !_session.Changes.IsDepleted(n.Id) && n.Id != tree.Id, 60) ?? tree;
             bool started = p.StartGathering(other);
             bool heroOk = await WaitFor(() => heroBroke != null, 30);
             if (p.IsGathering) p.StopGathering();
             await Wait(0.3);
-            GD.Print(Inv($"[auto] tools: hero chops {other.Id}: started {started}, broke {heroBroke ?? "-"}, {axeItem} {axes0} -> {inv.Count(axeItem)} ok={heroOk && heroBroke == axeItem && inv.Count(axeItem) == axes0 - 1}"));
+            GD.Print(Inv($"[auto] tools: hero chops {other.Id}: started {started}, broke {heroBroke ?? "-"}, {axeItem} {axes0} -> {inv.CountWithGear(axeItem)} ok={heroOk && heroBroke == axeItem && inv.CountWithGear(axeItem) == axes0 - 1}"));
 
             // 4) "Alles einlagern" with two new stone axes: one goes into the stockpile, the hero keeps the other.
-            if (inv.Count(TourStoneAxe) == 0) inv.Add(TourStoneAxe, 1);
-            inv.Add(TourStoneAxe, 1);
+            // 0.34: the kept axe sits in the hero's axe slot; every unused axe in the bag is a spare.
+            if (inv.Gear(GearRules.Axe).IsEmpty) _authority.Handle(me, new DebugGearCommand(GearRules.Axe, TourStoneAxe));
+            inv.Add(TourStoneAxe, 2);
             int stock0 = _session.Village.Count(team, TourStoneAxe);
-            int have0 = inv.Count(TourStoneAxe);
-            int spare = Enumerable.Range(0, inv.SlotCount).Count(i => inv[i].Item == TourStoneAxe && VillageRules.IsSpareTool(inv, i));
+            int have0 = inv.CountWithGear(TourStoneAxe);
+            int spare = Enumerable.Range(0, inv.SlotCount).Where(i => inv[i].Item == TourStoneAxe && VillageRules.IsSpareTool(inv, i)).Sum(i => inv[i].Count);
             var f = tc.GetFootprint();
             _world.TeleportPlayer(f.CenterX, f.Z0 + f.D + 1.2);
             await Wait(0.5);
             _session.Actions.Send(new VillageDepositCommand(tc.Id));
             await Wait(0.3);
-            bool depOk = spare >= 1 && _session.Village.Count(team, TourStoneAxe) == stock0 + spare && inv.Count(TourStoneAxe) == have0 - spare;
-            GD.Print(Inv($"[auto] tools: 'Alles einlagern' with {have0} stone axes: stockpile {stock0} -> {_session.Village.Count(team, TourStoneAxe)}, hero keeps {inv.Count(TourStoneAxe)} ok={depOk}"));
+            bool depOk = spare >= 1 && _session.Village.Count(team, TourStoneAxe) == stock0 + spare && inv.CountWithGear(TourStoneAxe) == have0 - spare && !inv.Gear(GearRules.Axe).IsEmpty;
+            GD.Print(Inv($"[auto] tools: 'Alles einlagern' with {have0} stone axes: stockpile {stock0} -> {_session.Village.Count(team, TourStoneAxe)}, hero keeps {inv.CountWithGear(TourStoneAxe)} (axe slot {inv.Gear(GearRules.Axe).Item ?? "-"}) ok={depOk}"));
         }
         catch (Exception e)
         {
@@ -196,18 +198,17 @@ public partial class Main
         // The hero's own axe: one strike left, then real strikes break it.
         var inv = _session.Inventory;
         _session.Actions.Send(new DebugWearCommand(0, 0, TourStoneAxe, int.MaxValue));
-        await WaitFor(() => !InGame || (inv.BestToolSlot("axe") is >= 0 and var s && inv[s].Wear > 0), 10);
-        int slot = inv.BestToolSlot("axe");
-        string axe = slot >= 0 ? inv[slot].Item : null;
-        int axes0 = axe == null ? 0 : inv.Count(axe);
+        await WaitFor(() => !InGame || inv.Gear(GearRules.Axe).Wear > 0, 10); // 0.34: the axe is in the hero's gear slot
+        string axe = inv.Gear(GearRules.Axe).IsEmpty ? null : inv.Gear(GearRules.Axe).Item;
+        int axes0 = axe == null ? 0 : inv.CountWithGear(axe);
         var other = FindNode(p.WorldX, p.WorldZ, n => n.IsTree && !_session.Changes.IsDepleted(n.Id) && n.Id != tree.Id, 60) ?? tree;
         bool started = p.StartGathering(other);
-        bool broke = await WaitFor(() => !InGame || (axe != null && inv.Count(axe) < axes0), 30);
+        bool broke = await WaitFor(() => !InGame || (axe != null && inv.CountWithGear(axe) < axes0), 30);
         if (p.IsGathering) p.StopGathering();
         if (!InGame) return;
-        GD.Print(Inv($"[mp] tools: hero axe {axe ?? "-"} started={started} broke={broke && axe != null && inv.Count(axe) < axes0} count {axes0}->{(axe == null ? 0 : inv.Count(axe))} ok={broke && axe != null && inv.Count(axe) < axes0}"));
-        if (inv.BestToolSlot("axe") < 0) _session.Actions.Send(new DebugWearCommand(0, 0, TourStoneAxe, 0)); // a new axe for the later steps
-        await WaitFor(() => !InGame || inv.BestToolSlot("axe") >= 0, 5);
+        GD.Print(Inv($"[mp] tools: hero axe {axe ?? "-"} started={started} broke={broke && axe != null && inv.CountWithGear(axe) < axes0} count {axes0}->{(axe == null ? 0 : inv.CountWithGear(axe))} ok={broke && axe != null && inv.CountWithGear(axe) < axes0}"));
+        if (inv.Gear(GearRules.Axe).IsEmpty) _session.Actions.Send(new DebugWearCommand(0, 0, TourStoneAxe, 0)); // a new axe for the later steps
+        await WaitFor(() => !InGame || !inv.Gear(GearRules.Axe).IsEmpty, 5);
     }
 
     /// <summary>Observer side: logs the tool slots of every unit when they change ("[mp] unit-tools …").</summary>

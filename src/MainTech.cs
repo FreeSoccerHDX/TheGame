@@ -34,6 +34,7 @@ public partial class Main
         authority.AgeTimeScale = testGating ? TestAgeTimeScale : 1.0; // 0.15: 5-minute ages take 25 s in the tours and MP tests
         authority.ResearchRefused -= OnResearchRefused; // 0.31: wrong research building (server log, tools/mp_test.ps1)
         authority.ResearchRefused += OnResearchRefused;
+        InitResearchPerks(authority); // 0.34 (MainResearchPerks.cs)
         GD.Print($"[tech] {TechText(session.Tech)}; {TechDatabase.All.Count} techs, {TechDatabase.Ages.Count} ages; gating "
             + (testGating ? "village buildings only (test)" : "all buildings"));
     }
@@ -63,6 +64,7 @@ public partial class Main
         w.Close();
         w.CanToggle = () => _state == State.Playing && _session != null && !_overlay.IsOpen;
         _hud.Build.LockOf = LocalBuildingLock;
+        BindResearchPerks(); // 0.34 Wetterkunde, Gedankenlenkung (MainResearchPerks.cs)
         // 0.15: a running age advance big below the resource bar (drawn below the bar's "Mehr" list).
         var banner = AgeProgressBanner.Ensure(_hud, _session, () => _hud.Resources.PanelRect);
         _hud.MoveChild(banner, _hud.Resources.GetIndex());

@@ -37,6 +37,8 @@ public partial class TroopWindow : Control
 
     /// <summary>Building whose next right click on the ground becomes its rally point (0 = none; UnitView reads it).</summary>
     public static long PendingRally { get; set; }
+    /// <summary>0.34: the troop building whose window is open (0 = none): UnitView draws its rally point (dotted line and flag).</summary>
+    public static long OpenBuilding { get; private set; }
 
     public bool IsOpen => Visible;
     public long BuildingId => _building;
@@ -134,7 +136,7 @@ public partial class TroopWindow : Control
         _rallyButton = CraftingStyle.SmallButton("Sammelpunkt setzen", 170, 28, 13);
         _rallyButton.Name = "Rally";
         _rallyButton.FocusMode = FocusModeEnum.None;
-        _rallyButton.TooltipText = "Danach Rechtsklick auf den Boden: neue Truppen laufen dorthin";
+        _rallyButton.TooltipText = "Dein Held nimmt die Sammelfahne in die Hand.\nDanach Links- oder Rechtsklick auf den Boden: Dort steckt die Fahne,\nneue Truppen laufen dorthin. Esc bricht ab.\nSolange dieses Fenster offen ist, zeigt eine gepunktete Linie den Sammelpunkt.";
         _rallyButton.Pressed += () =>
         {
             PendingRally = _building;
@@ -148,6 +150,7 @@ public partial class TroopWindow : Control
         bool was = Visible;
         _building = buildingId;
         Visible = true;
+        OpenBuilding = buildingId; // 0.34
         _shownKey = "";
         Refresh();
         WindowPlacement.CenterAvoiding(_panel, GetViewportRect().Size, new Rect2());
@@ -158,6 +161,7 @@ public partial class TroopWindow : Control
     {
         if (!Visible) return;
         Visible = false;
+        OpenBuilding = 0; // 0.34
         AudioManager.Play(Sfx.InventoryClose);
     }
 
@@ -255,9 +259,10 @@ public partial class TroopWindow : Control
             _bar.Value = first == null ? 0 : Math.Clamp(q.Progress / Math.Max(0.1, first.TrainSeconds), 0, 1);
         }
         _cancel.Disabled = queued == 0;
-        _rally.Text = q?.Rally == true ? $"Sammelpunkt: gesetzt ({q.RallyX:0}, {q.RallyZ:0})" : "Sammelpunkt: keiner – neue Truppen bleiben an der Kaserne";
+        _rally.Text = q?.Rally == true ? $"Sammelpunkt: gesetzt ({q.RallyX:0}, {q.RallyZ:0}) – Fahne in der Welt" : "Sammelpunkt: keiner – neue Truppen bleiben an der Kaserne";
         if (q?.Rally != true && def.Id == MilitaryRules.ArcheryRange) _rally.Text = "Sammelpunkt: keiner – neue Truppen bleiben am Schießstand";
         if (q?.Rally != true && def.Id == MilitaryRules.Stable) _rally.Text = "Sammelpunkt: keiner – neue Truppen bleiben am Stall";
+        _rallyButton.Text = q?.Rally == true ? "Sammelpunkt versetzen" : "Sammelpunkt setzen"; // 0.34
     }
 
     void BuildCards(List<TroopDef> kinds)
@@ -281,6 +286,13 @@ public partial class TroopWindow : Control
             text.AddChild(desc);
             text.AddChild(CraftingStyle.Text(MilitaryRules.StatsText(k), 13, UiTheme.Text));
             text.AddChild(CraftingStyle.Text($"Kosten: {MilitaryRules.CostText(k)} · {k.TrainSeconds:0} s · Unterhalt {k.Upkeep} Nahrung/min", 13, UiTheme.AccentHover));
+            if (k.Cost.FirstOrDefault(c => GearRules.IsVillageWeapon(c.Item)) is { } weapon) // 0.34: troops need a weapon from the stockpile
+            {
+                var wl = CraftingStyle.Text($"Braucht {weapon.Amount} {ItemDatabase.NameOf(weapon.Item)} aus dem Dorflager – die Waffenschmiede fertigt Waffen", 12, UiTheme.TextDim);
+                wl.Name = "WeaponNeed";
+                wl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                text.AddChild(wl);
+            }
             var lockText = CraftingStyle.Text("", 13, UiTheme.Danger, bold: true);
             lockText.Name = "Lock";
             lockText.Visible = false;
