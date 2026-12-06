@@ -215,6 +215,10 @@ public partial class BuildingView
                 ArrowsSeen++;
                 ShootArrow(a);
                 break;
+            case TroopArrowEvent ta: // 0.30 military: an archer's arrow (from the archer's hands)
+                ArrowsSeen++;
+                ShootTroopArrow(ta);
+                break;
             case BuildingHitEvent h:
                 BuildingHitsSeen++;
                 var at = new Vector3((float)(h.X - _view.OriginX), Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, h.X, h.Z), 0f) + 1.0f, (float)(h.Z - _view.OriginZ));
@@ -242,6 +246,22 @@ public partial class BuildingView
             tz = target.Z;
         }
         var to = new Vector3((float)(tx - _view.OriginX), Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, tx, tz), -0.5f) + 0.9f, (float)(tz - _view.OriginZ));
+        LaunchArrow(from, to);
+    }
+
+    void ShootTroopArrow(TroopArrowEvent a)
+    {
+        var units = _view.Session?.Units;
+        double fx = a.FromX, fz = a.FromZ, tx = a.ToX, tz = a.ToZ;
+        if (units?.Get(a.Unit) is { } archer) (fx, fz) = (archer.X, archer.Z);
+        if (units?.Get(a.Target) is { } target) (tx, tz) = (target.X, target.Z);
+        var from = new Vector3((float)(fx - _view.OriginX), Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, fx, fz), -0.5f) + 0.75f, (float)(fz - _view.OriginZ));
+        var to = new Vector3((float)(tx - _view.OriginX), Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, tx, tz), -0.5f) + 0.7f, (float)(tz - _view.OriginZ));
+        LaunchArrow(from, to);
+    }
+
+    void LaunchArrow(Vector3 from, Vector3 to)
+    {
         _arrowMaterial ??= new StandardMaterial3D { AlbedoColor = new Color(0.35f, 0.24f, 0.14f), Roughness = 0.8f };
         var node = new MeshInstance3D
         {

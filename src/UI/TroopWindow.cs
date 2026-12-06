@@ -1,0 +1,317 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using ModularSandbox.Core;
+using ModularSandbox.Game;
+using ModularSandbox.Net;
+using ModularSandbox.World;
+
+namespace ModularSandbox.UI;
+
+/// <summary>
+/// 0.30 military: window of a troop building (Kaserne: Krieger and Speerträger; Schießstand: Bogenschützen).
+/// One card per troop kind (description, values, cost, "Ausbilden" ×1 / ×5 with the reason when not
+/// possible), the queue with the progress of the first soldier and "Letzten abbrechen" (refund), the
+/// population line (housing, soldiers, upkeep, hungry warning), the rally point ("Sammelpunkt setzen":
+/// the next right click on the ground sets it, see UnitView) and at the Kaserne "Forschung" (its research
+/// page). Shows session.Buildings / Village / Units, so every member of the team sees the same; sends
+/// TrainTroopsCommand / TroopCommand("rally"). Child "Troops" of the HUD.
+/// </summary>
+public partial class TroopWindow : Control
+{
+    static int Team => VillageRules.LocalTeam;
+
+    readonly PanelContainer _panel;
+    readonly Label _title, _subtitle, _population, _queueText, _rally;
+    readonly VBoxContainer _cards;
+    readonly ProgressBar _bar;
+    readonly Button _cancel, _rallyButton, _research;
+    readonly Dictionary<string, Button> _train = new();
+
+    WorldSession _session;
+    long _building;
+    string _shownKey = "";
+    double _refresh;
+
+    /// <summary>Building whose next right click on the ground becomes its rally point (0 = none; UnitView reads it).</summary>
+    public static long PendingRally { get; set; }
+
+    public bool IsOpen => Visible;
+    public long BuildingId => _building;
+    public Rect2 PanelRect => IsOpen ? _panel.GetGlobalRect() : new Rect2();
+
+    public static TroopWindow Find(Control hud) => hud?.GetNodeOrNull<TroopWindow>("Troops");
+
+    /// <summary>Opens the window for a building (creates it under the HUD on first use).</summary>
+    public static TroopWindow OpenFor(Control hud, WorldSession session, long buildingId)
+    {
+        var w = Find(hud);
+        if (w == null)
+        {
+            w = new TroopWindow { Name = "Troops", Visible = false };
+            hud.AddChild(w);
+        }
+        w._session = session;
+        w.Open(buildingId);
+        return w;
+    }
+
+    public TroopWindow()
+    {
+        SetAnchorsPreset(LayoutPreset.FullRect);
+        MouseFilter = MouseFilterEnum.Ignore;
+        _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop };
+        _panel.AddThemeStyleboxOverride("panel",
+            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+        _panel.AnchorLeft = _panel.AnchorRight = _panel.AnchorTop = _panel.AnchorBottom = 0.5f;
+        _panel.GrowHorizontal = _panel.GrowVertical = GrowDirection.Both;
+        AddChild(_panel);
+        var margin = CraftingStyle.Quiet(UiTheme.Margin(18, 12, 16, 16));
+        _panel.AddChild(margin);
+        var col = CraftingStyle.Quiet(UiTheme.VBox(8));
+        col.CustomMinimumSize = new Vector2(560, 0);
+        margin.AddChild(col);
+
+        var header = CraftingStyle.Quiet(UiTheme.HBox(12));
+        col.AddChild(header);
+        _title = CraftingStyle.Text("Kaserne", 24, UiTheme.Text, bold: true);
+        header.AddChild(_title);
+        _subtitle = CraftingStyle.Text("Truppen ausbilden", 15, UiTheme.AccentHover);
+        _subtitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _subtitle.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        header.AddChild(_subtitle);
+        _research = CraftingStyle.SmallButton("Forschung", 110, 30, 14);
+        _research.Name = "Research";
+        _research.FocusMode = FocusModeEnum.None;
+        _research.TooltipText = "Forschung für die Truppen: Waffen, Rüstung, Pfeile";
+        _research.Pressed += OpenResearch;
+        header.AddChild(_research);
+        var close = UiTheme.Button("×", 34, 34, 22);
+        close.FocusMode = FocusModeEnum.None;
+        close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
+        close.AddThemeColorOverride("font_color", UiTheme.TextDim);
+        close.Pressed += Close;
+        header.AddChild(close);
+
+        _population = CraftingStyle.Text("", 14, UiTheme.TextDim);
+        _population.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        col.AddChild(_population);
+
+        _cards = CraftingStyle.Quiet(UiTheme.VBox(8));
+        col.AddChild(_cards);
+
+        var qbox = new PanelContainer { MouseFilter = MouseFilterEnum.Pass };
+        qbox.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
+        col.AddChild(qbox);
+        var qcol = CraftingStyle.Quiet(UiTheme.VBox(6));
+        qbox.AddChild(qcol);
+        var qrow = CraftingStyle.Quiet(UiTheme.HBox(10));
+        qcol.AddChild(qrow);
+        var qtitle = CraftingStyle.Text("Warteschlange", 15, UiTheme.AccentHover, bold: true);
+        qrow.AddChild(qtitle);
+        _queueText = CraftingStyle.Text("", 14, UiTheme.Text);
+        _queueText.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _queueText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        qrow.AddChild(_queueText);
+        _cancel = CraftingStyle.SmallButton("Letzten abbrechen", 150, 28, 13);
+        _cancel.Name = "Cancel";
+        _cancel.FocusMode = FocusModeEnum.None;
+        _cancel.TooltipText = "Der zuletzt eingereihte Soldat wird gestrichen – die Kosten kommen ins Dorflager zurück";
+        _cancel.Pressed += () => Send(new TrainTroopsCommand(_building, null, -1));
+        qrow.AddChild(_cancel);
+        _bar = new ProgressBar { Name = "Progress", MinValue = 0, MaxValue = 1, ShowPercentage = false, CustomMinimumSize = new Vector2(0, 10) };
+        qcol.AddChild(_bar);
+        var rrow = CraftingStyle.Quiet(UiTheme.HBox(10));
+        qcol.AddChild(rrow);
+        _rally = CraftingStyle.Text("", 14, UiTheme.TextDim);
+        _rally.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _rally.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        rrow.AddChild(_rally);
+        _rallyButton = CraftingStyle.SmallButton("Sammelpunkt setzen", 170, 28, 13);
+        _rallyButton.Name = "Rally";
+        _rallyButton.FocusMode = FocusModeEnum.None;
+        _rallyButton.TooltipText = "Danach Rechtsklick auf den Boden: neue Truppen laufen dorthin";
+        _rallyButton.Pressed += () =>
+        {
+            PendingRally = _building;
+            Close();
+        };
+        rrow.AddChild(_rallyButton);
+    }
+
+    void Open(long buildingId)
+    {
+        bool was = Visible;
+        _building = buildingId;
+        Visible = true;
+        _shownKey = "";
+        Refresh();
+        WindowPlacement.CenterAvoiding(_panel, GetViewportRect().Size, new Rect2());
+        if (!was) AudioManager.Play(Sfx.InventoryOpen);
+    }
+
+    public void Close()
+    {
+        if (!Visible) return;
+        Visible = false;
+        AudioManager.Play(Sfx.InventoryClose);
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (IsOpen && e.IsActionPressed("ui_cancel"))
+        {
+            Close();
+            GetViewport().SetInputAsHandled();
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!Visible) return;
+        if (_session?.Actions == null || Building == null)
+        {
+            Close();
+            return;
+        }
+        _refresh -= delta;
+        if (_refresh <= 0)
+        {
+            _refresh = 0.2;
+            Refresh();
+        }
+        WindowPlacement.CenterAvoiding(_panel, GetViewportRect().Size, new Rect2());
+    }
+
+    Building Building => _session?.Buildings?.Get(_building);
+
+    void Refresh()
+    {
+        var b = Building;
+        var def = BuildingDatabase.Get(b?.Def);
+        if (b == null || def == null) return;
+        var kinds = MilitaryRules.TrainedAt(def.Id).ToList();
+        string key = def.Id + "|" + string.Join(",", kinds.Select(k => k.Id));
+        if (key != _shownKey)
+        {
+            _shownKey = key;
+            BuildCards(kinds);
+        }
+        _title.Text = def.Name;
+        _subtitle.Text = string.Join(", ", kinds.Select(k => k.Plural)) + " ausbilden";
+        _research.Visible = TechRules.IsResearchBuilding(def.Id);
+
+        var buildings = _session.Buildings.All;
+        var (workers, cap) = _session.Village?.Population(Team) ?? (0, 0);
+        int soldiers = _session.Units?.All.Count(u => u.Team == Team && MilitaryRules.IsSoldier(u)) ?? 0;
+        int allQueued = VillageRules.Queued(buildings, Team) + MilitaryRules.Queued(buildings, Team);
+        int upkeep = _session.Units == null ? 0 : MilitaryRules.Upkeep(_session.Units.All.Where(u => u.Team == Team && MilitaryRules.IsSoldier(u)));
+        int food = _session.Village?.Count(Team, VillageRules.Food) ?? 0;
+        string pop = $"Bewohner {workers} / {cap} (davon {soldiers} Soldaten) · Unterhalt {upkeep} Nahrung pro Minute · Nahrung im Lager {food}";
+        if (upkeep > food) pop += " · Achtung: die Nahrung reicht nicht für den Unterhalt";
+        _population.Text = pop;
+        _population.AddThemeColorOverride("font_color", upkeep > food ? UiTheme.Danger : UiTheme.TextDim);
+
+        var q = b.Troops;
+        int queued = q?.Queue?.Count ?? 0;
+        foreach (var k in kinds)
+        {
+            if (!_train.TryGetValue(k.Id, out var btn) || !IsInstanceValid(btn)) continue;
+            string problem = MilitaryRules.TrainProblem(k, queued, workers, allQueued, cap, item => _session.Village?.Count(Team, item) ?? 0);
+            if (b.Construction != null) problem = "Noch im Bau";
+            if (VillageRules.TeamOf(b) != Team) problem = DiplomacyRules.TextNotYours;
+            btn.Disabled = problem != null;
+            btn.TooltipText = problem ?? $"{k.Name} ausbilden: {MilitaryRules.CostText(k)}, {k.TrainSeconds:0} s";
+            if (_train.TryGetValue(k.Id + "#5", out var five) && IsInstanceValid(five))
+            {
+                five.Disabled = problem != null;
+                five.TooltipText = problem ?? "Bis zu fünf auf einmal einreihen (so viele Lager und Wohnraum erlauben)";
+            }
+        }
+
+        if (queued == 0)
+        {
+            _queueText.Text = "Niemand in Ausbildung.";
+            _bar.Value = 0;
+        }
+        else
+        {
+            var first = MilitaryRules.Get(q.Queue[0]);
+            var names = q.Queue.GroupBy(id => id).Select(g => $"{g.Count()}× {MilitaryRules.Get(g.Key)?.Name ?? g.Key}");
+            string status = string.IsNullOrEmpty(q.Status) ? "" : $" – {q.Status}";
+            _queueText.Text = string.Join(", ", names) + status;
+            _bar.Value = first == null ? 0 : Math.Clamp(q.Progress / Math.Max(0.1, first.TrainSeconds), 0, 1);
+        }
+        _cancel.Disabled = queued == 0;
+        _rally.Text = q?.Rally == true ? $"Sammelpunkt: gesetzt ({q.RallyX:0}, {q.RallyZ:0})" : "Sammelpunkt: keiner – neue Truppen bleiben an der Kaserne";
+        if (q?.Rally != true && def.Id == MilitaryRules.ArcheryRange) _rally.Text = "Sammelpunkt: keiner – neue Truppen bleiben am Schießstand";
+    }
+
+    void BuildCards(List<TroopDef> kinds)
+    {
+        foreach (var c in _cards.GetChildren()) c.QueueFree();
+        _train.Clear();
+        foreach (var k in kinds)
+        {
+            var box = new PanelContainer { MouseFilter = MouseFilterEnum.Pass, Name = k.Id };
+            box.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
+            _cards.AddChild(box);
+            var row = CraftingStyle.Quiet(UiTheme.HBox(12));
+            box.AddChild(row);
+            var text = CraftingStyle.Quiet(UiTheme.VBox(2));
+            text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.AddChild(text);
+            text.AddChild(CraftingStyle.Text(k.Name, 17, UiTheme.Text, bold: true));
+            var desc = CraftingStyle.Text(k.Description, 13, UiTheme.TextDim);
+            desc.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            text.AddChild(desc);
+            text.AddChild(CraftingStyle.Text(MilitaryRules.StatsText(k), 13, UiTheme.Text));
+            text.AddChild(CraftingStyle.Text($"Kosten: {MilitaryRules.CostText(k)} · {k.TrainSeconds:0} s · Unterhalt {k.Upkeep} Nahrung/min", 13, UiTheme.AccentHover));
+            var buttons = CraftingStyle.Quiet(UiTheme.VBox(4));
+            buttons.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            row.AddChild(buttons);
+            var one = CraftingStyle.SmallButton("Ausbilden", 110, 30, 14);
+            one.Name = "Train";
+            one.FocusMode = FocusModeEnum.None;
+            one.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.Accent.Darkened(0.2f), 6, UiTheme.AccentHover with { A = 0.6f }, 1, 12, 3));
+            one.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Accent, 6, UiTheme.AccentHover, 1, 12, 3));
+            string id = k.Id;
+            one.Pressed += () => Send(new TrainTroopsCommand(_building, id, 1));
+            buttons.AddChild(one);
+            var five = CraftingStyle.SmallButton("×5", 110, 26, 13);
+            five.Name = "Train5";
+            five.FocusMode = FocusModeEnum.None;
+            five.Pressed += () => Send(new TrainTroopsCommand(_building, id, 5));
+            buttons.AddChild(five);
+            _train[k.Id] = one;
+            _train[k.Id + "#5"] = five;
+        }
+    }
+
+    void OpenResearch()
+    {
+        var def = BuildingDatabase.Get(Building?.Def);
+        if (def == null || GetParent() is not Control hud) return;
+        Close();
+        var w = ResearchWindow.Ensure(hud, _session);
+        w.OpenFor(def.Id);
+    }
+
+    void Send(GameCommand command)
+    {
+        _session?.Actions?.Send(command);
+        _refresh = 0.05;
+    }
+
+    // ---------------------------------------------------------------- test hooks
+
+    /// <summary>Screen rectangle of the "Ausbilden" button of a troop kind (empty if none).</summary>
+    public Rect2 TrainRect(string kind) => IsOpen && _train.TryGetValue(kind, out var b) && IsInstanceValid(b) && b.IsVisibleInTree() ? b.GetGlobalRect() : new Rect2();
+    public Rect2 ResearchRect => IsOpen && _research.IsVisibleInTree() ? _research.GetGlobalRect() : new Rect2();
+    public Rect2 RallyRect => IsOpen ? _rallyButton.GetGlobalRect() : new Rect2();
+    public string QueueText => _queueText.Text;
+    public string PopulationText => _population.Text;
+}

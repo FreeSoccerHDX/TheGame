@@ -107,7 +107,7 @@ public static class IntelligenceTests
         Assert.Equal(2, IntelligenceRules.LevelOf(Array.Empty<string>()), "base level 2 (job board)");
         Assert.Equal(3, IntelligenceRules.LevelOf(new[] { "builder.hands", "leader.planning" }), "Vorausschauende Arbeiter: 3");
         Assert.Equal(4, IntelligenceRules.LevelOf(new[] { "leader.planning", "leader.coordination" }), "Koordination: 4");
-        Assert.True(SkillDatabase.Trees.Any(t => t.Name == "Führung" && t.Nodes.All(n => n.Intelligence >= 3)), "tree Führung (K8)");
+        Assert.True(SkillDatabase.Trees.Any(t => t.Name == "Führung" && t.Nodes.All(n => n.Intelligence >= 1)), "tree Führung (K8; 0.30: levels 1-4)");
         Assert.True(SkillRules.EffectLines(SkillDatabase.Node("leader.coordination")).Contains("Arbeiter-Intelligenz Stufe 4 – Koordination"), "effect line");
         Assert.Near(0.5, IntelligenceRules.InputShare(2), 1e-9, "level 2: inputs from 50 %");
         Assert.Near(0.9, IntelligenceRules.InputShare(3), 1e-9, "level 3: from 90 %");

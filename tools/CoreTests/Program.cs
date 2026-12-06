@@ -92,12 +92,18 @@ public static class Program
         LoadBenchTests.Register(Add); // 0.19: load test, building index, separation, job board backlog (stage 47)
         AdminTests.Register(Add); // 0.19: backups, damaged saves, server config, admin commands
         DiplomacyTests.Register(Add); // 0.19: player factions, ownership, stances, trade, PvP setting
+        ClanTests.Register(Add); // 0.30: clans - members control everything like the leader, invitations, requests, ranks
         AudioTests.Register(Add); // 0.19: situation audio (music state, ambience layers, loop bundling)
         SaveWriterTests.Register(Add); // 0.20: asynchronous saving (capture on the main thread, background writer)
+        WorkerLevelTests.Register(Add); // 0.30: worker intelligence levels 0-2 (stage 31)
+        FarSimTests.Register(Add); // 0.30: stage 28, far machines, stations, power networks and millers (S1/S2)
+        MilitaryTests.Register(Add); // 0.30: troops, Kaserne and Schießstand, commands, ranks
 
         int passed = 0, failed = 0;
+        string only = Environment.GetEnvironmentVariable("CORETESTS_ONLY"); // 0.30: run only tests whose name contains this
         foreach (var (name, body) in Tests)
         {
+            if (!string.IsNullOrEmpty(only) && !name.Contains(only, StringComparison.OrdinalIgnoreCase)) continue;
             try
             {
                 LoadRealData();

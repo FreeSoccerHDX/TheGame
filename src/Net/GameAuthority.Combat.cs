@@ -182,10 +182,13 @@ public sealed partial class GameAuthority
     bool OrderAttack(List<Unit> units, long target)
     {
         var t = Units.Get(target);
-        if (t == null || !CombatRules.IsHostile(t)) return false;
+        if (t == null) return false;
+        bool hostile = CombatRules.IsHostile(t);
+        if (!hostile && !units.Any(u => MilitaryRules.IsSoldier(u) && IsTroopTarget(u, t))) return false; // 0.30: soldiers attack units of factions at war (PvP on)
         foreach (var u in units)
         {
             if (CombatRules.IsHostile(u)) continue;
+            if (!hostile && !(MilitaryRules.IsSoldier(u) && IsTroopTarget(u, t))) continue;
             Reset(u, UnitOrder.Attack);
             u.Target = t.Id;
             u.GoalX = t.X;
@@ -207,6 +210,7 @@ public sealed partial class GameAuthority
     bool HurtUnit(Unit u, float amount, long byUnit, int byNet)
     {
         if (u == null || amount <= 0 || Units.Get(u.Id) != u) return false;
+        amount = TroopDamageTaken(u, amount); // 0.30: armour of soldiers (GameAuthority.Military.cs)
         var c = CombatOf(u);
         c.LastHurt = _combatClock;
         c.Regen = 0;
@@ -220,7 +224,8 @@ public sealed partial class GameAuthority
             KillUnit(u, byUnit, byNet);
             return true;
         }
-        if (!CombatRules.IsHostile(u)) OnWorkerHurt(u, Units.Get(byUnit));
+        if (MilitaryRules.IsSoldier(u)) OnTroopHurt(u, Units.Get(byUnit)); // 0.30 (GameAuthority.Military.cs)
+        else if (!CombatRules.IsHostile(u)) OnWorkerHurt(u, Units.Get(byUnit));
         return false;
     }
 
@@ -260,8 +265,9 @@ public sealed partial class GameAuthority
         {
             if (u.CarryCount > 0 && u.Carry != null) drops.Add(new ItemStack(u.Carry, u.CarryCount));
             JobsOnReset(u);
-            Sink?.Broadcast(new NoticeEvent(CombatRules.TextWorkerKilled, true));
+            Sink?.Broadcast(new NoticeEvent(MilitaryRules.IsSoldier(u) ? $"{MilitaryRules.Get(u.Kind).Name} ist gefallen" : CombatRules.TextWorkerKilled, true)); // 0.30
         }
+        TroopKill(u, byUnit); // 0.30: experience for the soldier that slew it (GameAuthority.Military.cs)
         if (drops.Count > 0)
         {
             var pile = Piles.Drop(u.X, u.Z, drops);
@@ -370,6 +376,7 @@ public sealed partial class GameAuthority
     /// <summary>Walking speed factor of the combat orders (enemies run at their kind's speed, wander slower).</summary>
     double CombatSpeed(Unit u)
     {
+        if (MilitaryRules.IsSoldier(u)) return MilitaryRules.Get(u.Kind).Speed; // 0.30 military
         if (u.Order == UnitOrder.Flee) return 1.15;
         if (u.Order != UnitOrder.Roam) return 1.0;
         var k = EnemyDatabase.Get(u.Kind);
@@ -750,7 +757,7 @@ public sealed partial class GameAuthority
             foreach (var b in SimList())
             {
                 var w = b.Unit;
-                if (b.Coarse || w.Kind != UnitRules.Worker || CombatRules.IsHostile(w) || w.Activity == UnitActivity.Inside) continue;
+                if (b.Coarse || !(w.Kind == UnitRules.Worker || MilitaryRules.IsSoldier(w)) || CombatRules.IsHostile(w) || w.Activity == UnitActivity.Inside) continue; // 0.30: enemies notice soldiers too
                 var key = ((int)Math.Floor(w.X / WorkerCell), (int)Math.Floor(w.Z / WorkerCell));
                 if (!_workerGrid.TryGetValue(key, out var list)) _workerGrid[key] = list = new List<Unit>();
                 list.Add(w);

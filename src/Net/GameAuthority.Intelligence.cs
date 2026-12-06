@@ -47,7 +47,7 @@ public sealed partial class GameAuthority
     /// <summary>Squad members recruited so far (tests, logs).</summary>
     public int SquadRecruits { get; private set; }
 
-    /// <summary>Worker intelligence level of a team (2..4).</summary>
+    /// <summary>Worker intelligence level of a team (0..4; 0.30: from the world's start level up).</summary>
     public int IntelligenceOf(int team) => IntelOf(team).Level;
 
     /// <summary>Rules, active rules and level of a team (null = none yet).</summary>
@@ -87,13 +87,14 @@ public sealed partial class GameAuthority
         return st;
     }
 
-    /// <summary>The level the skills of the team's heroes give (every hero plays in the default team).</summary>
+    /// <summary>The level the skills of the team's heroes give (every hero plays in the default team); 0.30: from the world's start level up.</summary>
     int HeroTeamLevel(int team)
     {
-        int level = IntelligenceRules.BaseLevel;
+        int start = StartLevelOf(team);
+        int level = start;
         if (Heroes == null || team != VillageRules.DefaultTeam) return level;
         foreach (var g in Heroes.AllProgress)
-            if (g.Skills.Count > 0) level = Math.Max(level, IntelligenceRules.LevelOf(g.Skills));
+            if (g.Skills.Count > 0) level = Math.Max(level, IntelligenceRules.LevelOf(g.Skills, start));
         return level;
     }
 
@@ -116,6 +117,9 @@ public sealed partial class GameAuthority
         {
             case SetWorkerRulesCommand c:
                 SetWorkerRules(netId, c.Rules);
+                return true;
+            case WorkerMindCommand m: // 0.30 levels 0-2 (GameAuthority.WorkerMind.cs)
+                SetWorkerMind(netId, m.Units, m.Cap);
                 return true;
             case AlarmCommand { On: false }:
                 // The player's all-clear also ends a rule's alarm (the rule waits until it lets go); Combat handles the command.
@@ -178,6 +182,7 @@ public sealed partial class GameAuthority
     /// <summary>Saves the team's rules in the village and tells everybody.</summary>
     void Commit(int team, WorkerRulesData d)
     {
+        d.Start = team == VillageRules.DefaultTeam ? WorkerStart : null; // 0.30: the clients show the ladder from the world's start
         Village.SetRules(team, d);
         Sink?.Broadcast(new WorkerRulesEvent(team, d.Clone()));
         WorkerRulesChanged?.Invoke(team, d);
@@ -210,8 +215,12 @@ public sealed partial class GameAuthority
         var st = IntelOf(team);
         int level = HeroTeamLevel(team);
         var d = Village.RulesOf(team);
-        if (level == st.Level && (d == null || d.Level == level)) return;
+        int? start = team == VillageRules.DefaultTeam ? WorkerStart : null;
+        // 0.30: a world that starts below level 2 tells its clients once (no rules data yet) and whenever the start differs.
+        bool startDiffers = (d?.Start ?? IntelligenceRules.BaseLevel) != (start ?? IntelligenceRules.BaseLevel) || (d == null && level != IntelligenceRules.BaseLevel);
+        if (level == st.Level && !startDiffers && (d == null || d.Level == level)) return;
         bool changed = level != st.Level;
+        int before = st.Level;
         st.Level = level;
         var nd = (d ?? new WorkerRulesData()).Clone();
         nd.Level = level;
@@ -219,6 +228,7 @@ public sealed partial class GameAuthority
         if (changed)
         {
             Sink?.Broadcast(new NoticeEvent($"Arbeiter-Intelligenz {IntelligenceRules.LevelText(level)}" + (level >= IntelligenceRules.RulesLevel ? " – Regeln im Dorfzentrum („Arbeiterregeln“)" : ""), false));
+            OnTeamLevelChanged(team, before, level); // 0.30: the job board and levels 0-1 (GameAuthority.WorkerMind.cs)
             EvaluateRules(team, 0);
         }
     }
@@ -358,7 +368,7 @@ public sealed partial class GameAuthority
         {
             if (u.Team != team || u.Squad == 0) continue;
             int k = u.Squad - 1;
-            if (k >= n || have[k] >= need[k] || u.Kind != UnitRules.Worker)
+            if (k >= n || have[k] >= need[k] || u.Kind != UnitRules.Worker || WorkerLevel(u) < IntelligenceRules.CoordinationLevel) // 0.30: held workers leave
             {
                 u.Squad = 0;
                 _unitsDirty.Add(u.Id);
@@ -376,7 +386,7 @@ public sealed partial class GameAuthority
                 if (!missing) break;
                 foreach (var u in Units.All)
                 {
-                    if (u.Team != team || u.Squad != 0 || !Recruitable(u, idleOnly: pass == 0)) continue;
+                    if (u.Team != team || u.Squad != 0 || !Recruitable(u, idleOnly: pass == 0) || WorkerLevel(u) < IntelligenceRules.CoordinationLevel) continue; // 0.30: not held ones
                     int k = -1;
                     for (int i = 0; i < n && k < 0; i++)
                         if (have[i] < need[i]) k = i;
@@ -421,7 +431,7 @@ public sealed partial class GameAuthority
         if (u == null || Village == null) return false;
         int slot = UnitRules.ToolSlotOf(toolClass);
         string item = slot >= 0 ? u.ToolIn(slot) : null;
-        if (!IntelligenceRules.SwapsTool(IntelligenceOf(u.Team), item, u.WearIn(slot))) return false;
+        if (!IntelligenceRules.SwapsTool(WorkerLevel(u), item, u.WearIn(slot))) return false; // 0.30: the worker's own level
         string fresh = StockTool(u.Team, toolClass);
         if (fresh == null || Village.Take(u.Team, fresh, 1) <= 0) return false;
         SyncVillage(u.Team, fresh);

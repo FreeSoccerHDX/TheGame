@@ -39,6 +39,7 @@ public sealed partial class GameAuthority
             var u = Units.Get(id);
             if (u == null || u.Team != team || u.Order != UnitOrder.Idle) continue;
             if (_jobStates.TryGetValue(id, out var st) && st.PinnedUntil > JobTime) continue;
+            if (!IntelligenceRules.UsesBoard(WorkerLevel(u))) continue; // 0.30: levels 0-1 are not called (GameAuthority.WorkerMind.cs)
             double d = f.DistanceTo(u.X, u.Z);
             if (d <= SiteCallRadius) near.Add((d, u));
         }

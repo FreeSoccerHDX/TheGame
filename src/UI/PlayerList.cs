@@ -33,7 +33,18 @@ public partial class PlayerList : Control
         public Control AdminBadge;
         public Button Kick, Ban;
         public ulong BanArmedMsec;
+        // 0.30 clans: clan tag and "Einladen".
+        public Label Clan;
+        public Button Invite;
+        public PlayerInfo Info;
     }
+
+    /// <summary>0.30: clan name of a player (null = no own clan).</summary>
+    public Func<PlayerInfo, string> ClanOf { get; set; }
+    /// <summary>0.30: may the local player invite this player into its clan now?</summary>
+    public Func<PlayerInfo, bool> CanInvite { get; set; }
+    /// <summary>0.30: sends the invitation (DiplomacyCommand "invite").</summary>
+    public Action<PlayerInfo> Invite { get; set; }
 
     /// <summary>0.19: who has admin rights (ChatBox keeps the authority's AdminStateEvent); null = nobody.</summary>
     public Func<int, bool> IsAdmin { get; set; }
@@ -191,6 +202,11 @@ public partial class PlayerList : Control
             row.Kick.Visible = row.Ban.Visible = canAct;
             row.Ban.Text = "Sperren";
             row.BanArmedMsec = 0;
+            row.Info = p;
+            string clan = ClanOf?.Invoke(p);
+            row.Clan.Text = clan == null ? "" : $"[{clan}]";
+            row.Clan.Visible = clan != null;
+            row.Invite.Visible = !me && Invite != null && CanInvite?.Invoke(p) == true;
         }
         _count.Text = $"{players.Count} / {NetConst.MaxPlayers}";
         _empty.Visible = players.Count == 0;
@@ -231,6 +247,21 @@ public partial class PlayerList : Control
         row.Name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         row.Name.VerticalAlignment = VerticalAlignment.Center;
         h.AddChild(row.Name);
+
+        row.Clan = UiTheme.Label("", 14, UiTheme.AccentHover);
+        row.Clan.VerticalAlignment = VerticalAlignment.Center;
+        row.Clan.Visible = false;
+        h.AddChild(row.Clan);
+        row.Invite = UiTheme.Button("In Clan einladen", 0, 28, 14);
+        row.Invite.Visible = false;
+        row.Invite.FocusMode = FocusModeEnum.None;
+        row.Invite.TooltipText = "Lädt den Spieler in deinen Clan ein; er kann annehmen oder ablehnen.";
+        row.Invite.Pressed += () =>
+        {
+            if (row.Info != null) Invite?.Invoke(row.Info);
+            row.Invite.Visible = false;
+        };
+        h.AddChild(row.Invite);
 
         var badge = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter, Visible = false };
         badge.AddThemeStyleboxOverride("panel", UiTheme.Box(UiTheme.Accent.Darkened(0.35f), 4, new Color(UiTheme.AccentHover, 0.5f), 1, 7, 1));

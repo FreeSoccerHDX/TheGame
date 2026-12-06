@@ -1,0 +1,329 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace ModularSandbox.Game;
+
+// 0.30 military (roadmap stages 51-54, "Phase 11 – Militär"). Godot-free rules shared by the authority
+// (GameAuthority.Military.cs), the views, the troop window and the core tests.
+//
+// Soldiers are units of a player team (same UnitStore as the workers, Unit.Kind = a troop id) trained in a
+// Kaserne (Krieger, Speerträger) or a Schießstand (Bogenschützen). A soldier takes a population slot (housing),
+// its training costs Nahrung plus wood/stone from the team's stockpile and takes TrainSeconds; it fights
+// enemies (bandits, wolves, raiders of NPC factions; units of player factions at war only with PvP on), gains
+// experience per kill (ranks give small bonuses) and eats Nahrung from the stockpile as upkeep. Who may command
+// a soldier is decided by the team only (every member of a faction commands its troops like the founder).
+
+/// <summary>Numbers of one troop kind (built in; see <see cref="MilitaryRules.Kinds"/>).</summary>
+public sealed class TroopDef
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Plural { get; init; } = "";
+    /// <summary>Building type that trains it.</summary>
+    public string Building { get; init; } = "";
+    public float Health { get; init; } = 60f;
+    /// <summary>Damage of one blow or arrow (before rank, research and target bonuses).</summary>
+    public float Damage { get; init; } = 6f;
+    public float AttackSeconds { get; init; } = 1.3f;
+    /// <summary>Melee reach between the bodies (m).</summary>
+    public float Reach { get; init; } = 0.7f;
+    /// <summary>Ranged troops: shooting range in metres (0 = melee).</summary>
+    public float Range { get; init; }
+    /// <summary>Damage taken per hit is reduced by this (at least <see cref="MilitaryRules.MinDamage"/> stays).</summary>
+    public float Armour { get; init; }
+    /// <summary>Walking speed factor (1 = a worker).</summary>
+    public float Speed { get; init; } = 1f;
+    /// <summary>Notices enemies within this distance (stance "angriffslustig").</summary>
+    public float Aggro { get; init; } = 12f;
+    /// <summary>Damage factor against wolves and other beasts (spears).</summary>
+    public float BeastBonus { get; init; } = 1f;
+    public float TrainSeconds { get; init; } = 20f;
+    /// <summary>Cost of one soldier from the team's stockpile (keys like VillageRules.Food).</summary>
+    public List<BuildCost> Cost { get; init; } = new();
+    /// <summary>Nahrung eaten per minute of play from the team's stockpile.</summary>
+    public int Upkeep { get; init; } = 1;
+    /// <summary>Weapon shown in the hand (WorkerModel: "sword", "spear", "bow").</summary>
+    public string Tool { get; init; } = "sword";
+    /// <summary>A short German description for the troop window.</summary>
+    public string Description { get; init; } = "";
+
+    public bool Ranged => Range > 0f;
+}
+
+/// <summary>Stance of a soldier (Unit.Stance).</summary>
+public enum TroopStance : byte
+{
+    /// <summary>Angriffslustig: attacks enemies within its aggro radius and chases them a while.</summary>
+    Aggressive = 0,
+    /// <summary>Defensiv: only fights enemies close to its post and goes back to it.</summary>
+    Defensive = 1,
+    /// <summary>Stellung halten: never leaves its spot; fights only what it can reach from there.</summary>
+    Hold = 2,
+}
+
+/// <summary>Training queue of a Kaserne or Schießstand (Building.Troops; saved, sent with the building).</summary>
+public sealed class TroopQueue
+{
+    /// <summary>Troop ids ordered and paid, in order (the first is in training).</summary>
+    public List<string> Queue { get; set; } = new();
+    /// <summary>Seconds of training done on the first one.</summary>
+    public double Progress { get; set; }
+    /// <summary>Soldiers finished so far (counter).</summary>
+    public int Trained { get; set; }
+    /// <summary>"" or MilitaryRules.TextWaitingRoom while the housing limit holds the queue.</summary>
+    public string Status { get; set; } = "";
+    /// <summary>Rally point: new soldiers walk there (false = they stay in front of the building).</summary>
+    public bool Rally { get; set; }
+    public double RallyX { get; set; }
+    public double RallyZ { get; set; }
+
+    public TroopQueue Clone() => new()
+    {
+        Queue = new List<string>(Queue ?? new List<string>()), Progress = Progress, Trained = Trained, Status = Status,
+        Rally = Rally, RallyX = RallyX, RallyZ = RallyZ,
+    };
+}
+
+/// <summary>Rules, numbers and German texts of the military.</summary>
+public static class MilitaryRules
+{
+    public const string Warrior = "troop.warrior", Spearman = "troop.spearman", Archer = "troop.archer";
+    public const string Barracks = "building.barracks", ArcheryRange = "building.archery_range";
+
+    /// <summary>Most soldiers waiting in one building's queue.</summary>
+    public const int MaxQueue = 10;
+    /// <summary>Damage a hit on a soldier does at least (armour never makes it immune).</summary>
+    public const float MinDamage = 1f;
+    /// <summary>Defensive stance: fights enemies within this distance of its post.</summary>
+    public const double DefensiveRadius = 8;
+    /// <summary>Aggressive stance: gives up a chase this far from its post (and walks back).</summary>
+    public const double AggressiveLeash = 30;
+    /// <summary>An ordered attack is given up when the target is farther than this.</summary>
+    public const double OrderedChaseLimit = 60;
+    /// <summary>Seconds of play between two upkeep payments.</summary>
+    public const double UpkeepSeconds = 60;
+    /// <summary>Damage factor of soldiers whose team could not pay the upkeep (hungry).</summary>
+    public const float HungryDamage = 0.75f;
+    /// <summary>Experience per rank (index = rank): Rekrut, Soldat, Veteran, Elite.</summary>
+    public static readonly int[] RankXp = { 0, 3, 8, 15 };
+    public static readonly string[] RankNames = { "Rekrut", "Soldat", "Veteran", "Elite" };
+    /// <summary>Damage and health bonus per rank (share).</summary>
+    public const float RankBonus = 0.1f;
+
+    /// <summary>Research modifier keys (data/techs.json): percent damage, flat armour, percent health, percent range.</summary>
+    public const string KeyDamage = "troop.damage", KeyArmour = "troop.armour", KeyHealth = "troop.health", KeyRange = "troop.range";
+
+    public const string TextNotTroopBuilding = "Hier werden keine Truppen ausgebildet";
+    public const string TextWaitingRoom = "Wartet auf Wohnraum";
+    public const string TextQueueFull = "Die Ausbildungs-Warteschlange ist voll";
+    public const string TextNoRoom = "Kein Wohnraum mehr – baue ein Haus";
+    public const string TextHungry = "Die Truppen hungern – im Lager fehlt Nahrung für den Unterhalt";
+    public const string TextFed = "Die Truppen sind wieder versorgt";
+    public const string TextNotYourTroops = "Diese Truppen gehören einer anderen Fraktion";
+    public const string TextRallySet = "Sammelpunkt gesetzt";
+    public const string TextPvpOff = "Diese Einheit ist kein Gegner";
+
+    static readonly TroopDef[] _kinds =
+    {
+        new()
+        {
+            Id = Warrior, Name = "Krieger", Plural = "Krieger", Building = Barracks, Health = 80, Damage = 8, AttackSeconds = 1.2f, Reach = 0.7f,
+            Armour = 2, Speed = 1.0f, Aggro = 12, TrainSeconds = 20, Upkeep = 1, Tool = "sword",
+            Cost = new List<BuildCost> { new() { Item = VillageRules.Food, Amount = 40 }, new() { Item = "item.wood", Amount = 15 }, new() { Item = "item.stone", Amount = 10 } },
+            Description = "Kämpft mit Schwert und Schild Mann gegen Mann, hält viel aus.",
+        },
+        new()
+        {
+            Id = Spearman, Name = "Speerträger", Plural = "Speerträger", Building = Barracks, Health = 70, Damage = 7, AttackSeconds = 1.3f, Reach = 1.5f,
+            Armour = 1, Speed = 1.0f, Aggro = 12, BeastBonus = 1.6f, TrainSeconds = 22, Upkeep = 1, Tool = "spear",
+            Cost = new List<BuildCost> { new() { Item = VillageRules.Food, Amount = 35 }, new() { Item = "item.wood", Amount = 25 }, new() { Item = "item.stone", Amount = 5 } },
+            Description = "Hält Gegner mit dem langen Speer auf Abstand, stark gegen Wölfe.",
+        },
+        new()
+        {
+            Id = Archer, Name = "Bogenschütze", Plural = "Bogenschützen", Building = ArcheryRange, Health = 45, Damage = 6, AttackSeconds = 1.8f, Reach = 0.6f,
+            Range = 16, Armour = 0, Speed = 1.05f, Aggro = 18, TrainSeconds = 20, Upkeep = 1, Tool = "bow",
+            Cost = new List<BuildCost> { new() { Item = VillageRules.Food, Amount = 30 }, new() { Item = "item.wood", Amount = 30 } },
+            Description = "Schießt Pfeile aus der Ferne wie ein Wachturm, verträgt aber wenig.",
+        },
+    };
+
+    /// <summary>Every troop kind in window order.</summary>
+    public static IReadOnlyList<TroopDef> Kinds => _kinds;
+
+    /// <summary>The troop kind with this id, or null.</summary>
+    public static TroopDef Get(string id)
+    {
+        if (id == null) return null;
+        foreach (var k in _kinds)
+            if (k.Id == id) return k;
+        return null;
+    }
+
+    /// <summary>True for a soldier (a unit of a troop kind).</summary>
+    public static bool IsSoldier(Unit u) => u != null && IsTroopKind(u.Kind);
+
+    public static bool IsTroopKind(string kind) => kind != null && kind.StartsWith("troop.", StringComparison.Ordinal) && Get(kind) != null;
+
+    /// <summary>Troop kinds a building type trains (empty = none).</summary>
+    public static IEnumerable<TroopDef> TrainedAt(string buildingDef) => _kinds.Where(k => k.Building == buildingDef);
+
+    /// <summary>True if the building type trains troops (Kaserne, Schießstand).</summary>
+    public static bool TrainsTroops(BuildingDef def) => def != null && _kinds.Any(k => k.Building == def.Id);
+
+    // ---------------------------------------------------------------- ranks
+
+    /// <summary>Rank (0..3) for an amount of experience.</summary>
+    public static int RankOf(int xp)
+    {
+        int r = 0;
+        for (int i = 0; i < RankXp.Length; i++)
+            if (xp >= RankXp[i]) r = i;
+        return r;
+    }
+
+    public static string RankName(int rank) => RankNames[Math.Clamp(rank, 0, RankNames.Length - 1)];
+
+    /// <summary>Experience a kill gives (by the kind of the fallen unit).</summary>
+    public static int KillXp(Unit fallen) => fallen == null ? 0 : fallen.Kind == CombatRules.Bandit ? 2 : IsSoldier(fallen) ? 3 : 1;
+
+    /// <summary>Damage and health factor of a rank.</summary>
+    public static float RankFactor(int rank) => 1f + RankBonus * Math.Clamp(rank, 0, RankXp.Length - 1);
+
+    // ---------------------------------------------------------------- combat math
+
+    /// <summary>Health multiplier stored in Unit.HealthScale: rank times the research factor (1 = none, stored as 0).</summary>
+    public static float HealthScale(int xp, double researchFactor)
+    {
+        float s = RankFactor(RankOf(xp)) * (float)Math.Max(0.1, researchFactor);
+        return Math.Abs(s - 1f) < 1e-3f ? 0f : s;
+    }
+
+    /// <summary>Full health of a soldier (its kind's health times Unit.HealthScale).</summary>
+    public static float MaxHealth(Unit u)
+    {
+        var def = Get(u?.Kind);
+        float baseHp = def?.Health ?? CombatRules.WorkerHealth;
+        return Math.Max(1f, baseHp * (u != null && u.HealthScale > 0 ? u.HealthScale : 1f));
+    }
+
+    /// <summary>
+    /// Damage of one blow or arrow of <paramref name="u"/> on <paramref name="target"/>: the kind's damage times the
+    /// rank, the research factor ("troop.damage") and the beast bonus (spears against wolves); hungry troops hit weaker.
+    /// </summary>
+    public static float Blow(Unit u, Unit target, double researchFactor, bool hungry)
+    {
+        var def = Get(u?.Kind);
+        if (def == null) return 0f;
+        float dmg = def.Damage * RankFactor(RankOf(u.Xp)) * (float)Math.Max(0.1, researchFactor);
+        if (target != null && target.Kind == CombatRules.Wolf) dmg *= def.BeastBonus;
+        if (hungry) dmg *= HungryDamage;
+        return dmg;
+    }
+
+    /// <summary>Armour of a soldier: its kind's plus the research bonus ("troop.armour", flat) plus 1 at Elite.</summary>
+    public static float ArmourOf(Unit u, double researchArmour)
+    {
+        var def = Get(u?.Kind);
+        if (def == null) return 0f;
+        return Math.Max(0f, def.Armour + (float)researchArmour + (RankOf(u.Xp) >= RankXp.Length - 1 ? 1f : 0f));
+    }
+
+    /// <summary>Damage a soldier takes from a hit of <paramref name="amount"/> with this armour.</summary>
+    public static float DamageTaken(float amount, float armour) => amount <= 0 ? 0f : Math.Max(Math.Min(amount, MinDamage), amount - Math.Max(0f, armour));
+
+    /// <summary>Range or reach of an attack of <paramref name="u"/> on a target with body radius <paramref name="targetRadius"/>.</summary>
+    public static double AttackReach(TroopDef def, double targetRadius, double rangeFactor = 1)
+    {
+        if (def == null) return 0;
+        return def.Ranged ? def.Range * Math.Max(0.1, rangeFactor) : def.Reach + UnitRules.Radius + targetRadius;
+    }
+
+    /// <summary>Radius in which a soldier notices enemies (by stance; Hold: only what it can reach).</summary>
+    public static double NoticeRadius(TroopDef def, TroopStance stance, double rangeFactor = 1)
+    {
+        if (def == null) return 0;
+        double reach = def.Ranged ? def.Range * rangeFactor : def.Reach + 1.0;
+        return stance switch
+        {
+            TroopStance.Hold => reach,
+            TroopStance.Defensive => Math.Max(reach, DefensiveRadius),
+            _ => Math.Max(reach, def.Aggro),
+        };
+    }
+
+    /// <summary>How far from its post a soldier may chase (by stance).</summary>
+    public static double Leash(TroopStance stance) => stance switch
+    {
+        TroopStance.Hold => 0.5,
+        TroopStance.Defensive => DefensiveRadius + 2,
+        _ => AggressiveLeash,
+    };
+
+    /// <summary>Upkeep of soldiers per payment (Nahrung).</summary>
+    public static int Upkeep(IEnumerable<Unit> soldiers) => (soldiers ?? Enumerable.Empty<Unit>()).Sum(u => Get(u.Kind)?.Upkeep ?? 0);
+
+    // ---------------------------------------------------------------- training
+
+    /// <summary>Soldiers waiting in the queues of a team's buildings.</summary>
+    public static int Queued(IEnumerable<Building> buildings, int team) =>
+        (buildings ?? Enumerable.Empty<Building>()).Where(b => VillageRules.TeamOf(b) == team).Sum(b => b.Troops?.Queue?.Count ?? 0);
+
+    /// <summary>
+    /// Null if one more soldier of <paramref name="def"/> may be queued at a building with <paramref name="queued"/> in its queue,
+    /// else the German reason: queue full, no room (population + all queues reach the housing limit), stock short.
+    /// </summary>
+    public static string TrainProblem(TroopDef def, int queued, int population, int allQueued, int capacity, Func<string, int> stock)
+    {
+        if (def == null) return TextNotTroopBuilding;
+        if (queued >= MaxQueue) return TextQueueFull;
+        if (population + allQueued >= capacity) return TextNoRoom;
+        var missing = def.Cost.Where(c => c.Amount > 0 && (stock?.Invoke(c.Item) ?? 0) < c.Amount).ToList();
+        if (missing.Count > 0)
+            return "Dem Dorf fehlen: " + string.Join(", ", missing.Select(c => $"{c.Amount - (stock?.Invoke(c.Item) ?? 0)} {VillageRules.NameOf(c.Item)}"));
+        return null;
+    }
+
+    // ---------------------------------------------------------------- texts
+
+    public static string StanceText(TroopStance s) => s switch
+    {
+        TroopStance.Defensive => "defensiv",
+        TroopStance.Hold => "Stellung halten",
+        _ => "angriffslustig",
+    };
+
+    /// <summary>Status of a soldier for the unit panel ("Krieger (Veteran) – greift an").</summary>
+    public static string StatusText(Unit u)
+    {
+        var def = Get(u?.Kind);
+        if (def == null) return "";
+        string what = u.Order switch
+        {
+            UnitOrder.Move => "marschiert",
+            UnitOrder.Attack => "greift an",
+            UnitOrder.Patrol => u.Activity == UnitActivity.Work ? "kämpft auf Patrouille" : "patrouilliert",
+            _ when u.Activity == UnitActivity.Work => "kämpft",
+            _ when (TroopStance)u.Stance == TroopStance.Hold => "hält Stellung",
+            _ => "bewacht",
+        };
+        return $"{def.Name} – {what}";
+    }
+
+    /// <summary>"Krieger · Veteran (9 EP)" for the panel.</summary>
+    public static string RankText(Unit u) => $"{RankName(RankOf(u?.Xp ?? 0))} ({u?.Xp ?? 0} EP)";
+
+    /// <summary>"40 Nahrung, 15 Holz, 10 Stein".</summary>
+    public static string CostText(TroopDef def) => VillageRules.CostText(def?.Cost);
+
+    /// <summary>One line of numbers for the troop window ("80 Leben · 8 Schaden · Rüstung 2 · Reichweite 16 m").</summary>
+    public static string StatsText(TroopDef def)
+    {
+        if (def == null) return "";
+        string s = $"{def.Health:0} Leben · {def.Damage:0} Schaden alle {def.AttackSeconds:0.0} s · Rüstung {def.Armour:0}";
+        if (def.Ranged) s += $" · Reichweite {def.Range:0} m";
+        if (def.BeastBonus > 1f) s += $" · +{(def.BeastBonus - 1f) * 100:0} % gegen Wölfe";
+        return s.Replace('.', ',');
+    }
+}

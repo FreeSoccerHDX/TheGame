@@ -361,6 +361,7 @@ public partial class Main : Node
             Enemies = request.Enemies, // 0.14
             Events = request.Events, // 0.18
             SeasonDays = request.SeasonDays, // 0.19
+            WorkerStart = request.WorkerStart, // 0.30
         };
         SaveInfo save;
         try
@@ -918,6 +919,7 @@ public partial class Main : Node
             _session.Changes.Now = _save.Meta.PlayTimeSeconds + _unsavedPlay;
             var save = _save;
             int nodes = _session.Changes.Count, piles = _session.Piles.All.Count;
+            _authority?.FlushFarBuildings(); // 0.30 stage 28: far machines saved as of now (no pending second)
             SaveSystem.Save(save, null, _unsavedPlay, _session, r =>
             {
                 if (r.Ok) GD.Print($"[server] saved world '{save.Meta.Name}' ({why}): {nodes} changed nodes, {piles} piles, play time {save.Meta.PlayTimeSeconds:0} s");
@@ -1026,6 +1028,7 @@ public partial class Main : Node
         {
             if (_session != null) _session.Changes.Now = _save.Meta.PlayTimeSeconds + _unsavedPlay;
             var hud = _hud;
+            _authority?.FlushFarBuildings(); // 0.30 stage 28: far machines saved as of now (no pending second)
             SaveSystem.Save(_save, _world.CaptureState(), _unsavedPlay, _session, r =>
             {
                 if (r.Ok && hud != null && IsInstanceValid(hud) && hud.IsInsideTree()) hud.Toast(quiet ? "Automatisch gespeichert" : "Gespeichert");
@@ -1362,6 +1365,7 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("industry")) await MpIndustry(); // 0.16 power poles, steam engine (TourIndustry.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("runes")) await MpRunes(); // 0.16 runes (TourRunes.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("intelligence")) await MpIntelligence(); // 0.17 worker intelligence (TourIntelligence.cs); before heroskills, whose progress must stay for the save check
+                if ((role is "a" or "walk") && InGame && MpRuns("workerlevels")) await MpWorkerLevels(); // 0.30 worker intelligence levels 0-2 (TourWorkerLevels.cs); before heroskills
                 if ((role is "a" or "walk") && InGame && MpRuns("heroskills")) await MpHeroSkills(); // 0.16 hero progression (TourHeroSkills.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("joblogic")) await MpJobLogic(); // 0.15 job logic (TourJobLogic.cs); last: fills the wood store
                 if ((role is "a" or "walk") && InGame && MpRuns("events")) await MpWorldEvents(); // 0.17 events and chains (TourWorldEvents.cs)
@@ -1371,9 +1375,12 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("scripts")) await MpScripts(); // 0.18 script mods: the server runs them (TourScripts.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("seasons")) await MpSeasons(); // 0.19 seasons, weather, forecast, lightning (TourSeasons.cs)
                 if (role == "a" && InGame && MpRuns("interest")) await MpInterest(); // 0.20 interest management (TourInterest.cs); last: the hero jumps far away and back
+                if (role == "a" && InGame && MpRuns("farsim")) await MpFarSim(); // 0.30 stage 28: far machines (TourFarSim.cs); the hero jumps far away and back
             }
             if (role is "admin" or "user" && InGame) await MpAdmin(role, dir, Left); // 0.19 admin commands (TourAdmin.cs)
             if (role is "dipa" or "dipb" && InGame) await MpDiplomacy(role, dir); // 0.19 player factions and diplomacy (TourDiplomacy.cs)
+            if (role is "clana" or "clanb" && InGame) await MpClan(role, dir); // 0.30 clans: members control everything (TourClan.cs)
+            if (role is "mila" or "milb" && InGame) await MpMilitary(role, dir); // 0.30 military (TourMilitary.cs)
             // Leave once the steps are done (Anna stays long enough for Ben's rejoin checks, the host until
             // its guest has left); --mp-time is the upper limit. 0.13: also in the full run (the steps take long).
             bool otherSeen = false;
@@ -1385,6 +1392,8 @@ public partial class Main : Node
                 if (role == "walk" && up > 30) break;
                 if (role is "admin" or "user") break; // 0.19: done after MpAdmin
                 if (role is "dipa" or "dipb" && _dipDone) break; // 0.19
+                if (role is "clana" or "clanb" && _clanDone) break; // 0.30
+                if (role is "mila" or "milb" && _milDone) break; // 0.30 military
                 if (role == "host" && otherSeen && dir.Players.Count < 2 && up > 30) break;
                 await Wait(0.25);
             }
@@ -1616,6 +1625,7 @@ public partial class Main : Node
         ("factions", TourFactions), // 0.17 NPC factions and settlements: visit, trade, S3 tick, raid (TourFactions.cs)
         ("events", TourWorldEvents), // 0.17 events and chains (TourWorldEvents.cs)
         ("intelligence", TourIntelligence), // 0.17 worker intelligence levels 3-4: rules, squads, rule alarm (TourIntelligence.cs)
+        ("workerlevels", TourWorkerLevels), // 0.30 worker intelligence levels 0-2: start level, ladder, held workers (TourWorkerLevels.cs)
         ("modmanager", TourModManager), // 0.18 mod manager, dependencies, data check, mods per world (TourModManager.cs)
         ("assetpacks", TourAssetPacks), // 0.18 asset packs: icon, sound and glb model from a mod (TourAssetPacks.cs)
         ("scripts", TourScripts), // 0.18 script mods: example dawn script, endless loop switched off (TourScripts.cs)
@@ -1624,6 +1634,9 @@ public partial class Main : Node
         ("seasons", TourSeasons), // 0.19 four seasons, snow, crop growth, forecast, lightning (TourSeasons.cs)
         ("audio", TourAudio), // 0.19 situation audio: buses and sliders, positional sounds, loops, ambience, music states (TourAudio.cs)
         ("diplomacy", TourDiplomacy), // 0.19 player factions: window, alliance, trade, ownership, PvP off (TourDiplomacy.cs)
+        ("clan", TourClan), // 0.30 clans: invitation prompt, join with travel, members control like the leader, ranks, leave (TourClan.cs)
+        ("farsim", TourFarSim), // 0.30 stage 28: a far furnace runs coarsely and is reconstructed when the hero comes (TourFarSim.cs)
+        ("military", TourMilitary), // 0.30 troops: Kaserne, Schießstand, selection, commands, fights (TourMilitary.cs)
     };
 
     HashSet<string> _tourOnly;

@@ -6,7 +6,7 @@ using ModularSandbox.Game;
 namespace ModularSandbox.Net;
 
 // Machines: furnace, saw (roadmap stage 23). Owner: machines agent.
-// TickMachines runs every machine building every tick (also with no player near): see Machines.cs.
+// TickMachines runs every machine building: every tick near a player, once a second far away (0.30, GameAuthority.FarSim.cs).
 // Changes are broadcast batched via MarkBuildingDirty (GameAuthority.Logistics.cs).
 public sealed partial class GameAuthority
 {
@@ -62,6 +62,7 @@ public sealed partial class GameAuthority
             Sink?.Send(netId, new NoticeEvent(TextTooFar, true));
             return null;
         }
+        CatchUpFar(b); // 0.30 (stage 28): a far one (just teleported there) is brought up to date first
         return b;
     }
 
@@ -107,16 +108,15 @@ public sealed partial class GameAuthority
         _ => false,
     };
 
-    /// <summary>Runs every machine (progress, fuel, power via PowerSatisfaction).</summary>
+    /// <summary>
+    /// Runs every machine (progress, fuel, power via PowerSatisfaction). 0.30 (stage 28): near ones every tick,
+    /// far ones once a second in exact sub-steps (GameAuthority.FarSim.cs).
+    /// </summary>
     void TickMachines(double dt)
     {
         if (Buildings == null || dt <= 0) return;
-        foreach (var b in Buildings.All)
-        {
-            var def = BuildingDatabase.Get(b.Def);
-            if (!MachineRules.IsMachine(def) || b.Construction != null) continue; // 0.11: sites do not work
-            if (RunMachine(b, def, dt)) MarkBuildingDirty(b);
-        }
+        RefreshSimBuildings();
+        StepSimBuildings(_simMachines, true, dt);
     }
 
     /// <summary>One machine step; true = the state changed visibly (broadcast).</summary>

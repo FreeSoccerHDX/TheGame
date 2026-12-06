@@ -25,6 +25,7 @@ public sealed partial class GameAuthority
     public int InsertInto(Building b, string item, int count)
     {
         if (b == null || string.IsNullOrEmpty(item) || count <= 0) return 0;
+        CatchUpFar(b); // 0.30 (stage 28): a far machine or station is brought up to date first (GameAuthority.FarSim.cs)
         int machine = MachineInsert(b, item, count);
         if (machine >= 0)
         {
@@ -51,6 +52,7 @@ public sealed partial class GameAuthority
     public (string Item, int Count) ExtractFrom(Building b, Func<string, bool> accept, int max)
     {
         if (b == null || max <= 0) return (null, 0);
+        CatchUpFar(b); // 0.30 (stage 28)
         var machine = MachineExtract(b, accept, max);
         if (machine.Count >= 0)
         {

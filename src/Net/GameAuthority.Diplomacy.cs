@@ -18,6 +18,12 @@ namespace ModularSandbox.Net;
 //   between the teams AND PvpEnabled (server setting, default off); otherwise it is refused with a notice.
 // - TradeCommand: offer (to a player of another team, not at war), accept (the receiver; validated and applied in one
 //   step: either all goods move or none), decline, cancel. Open offers are part of TeamsData but not saved.
+// - 0.30 clans (co-control): every permission goes through TeamRules.CanControl (src/Game/Diplomacy.cs) — team
+//   membership only, never the founder or the building's Owner. Members are equal; the optional clan setting
+//   "Mitglieder dürfen alles" (off) reserves ClanRight.Manage for the leader. Invite (also from the player list), accept
+//   or decline, join request that any member accepts, leave, kick, hand over the leadership. Joining moves the hero to
+//   the clan's town centre (unless "hier bleiben"); when the joiner was the last member of an own clan, that clan
+//   merges into the new one (buildings, workers and the whole stockpile move over; its research is dropped).
 public sealed partial class GameAuthority
 {
     /// <summary>Player factions and stances (the session's store on a host; saved as entities/teams.json).</summary>
@@ -41,11 +47,37 @@ public sealed partial class GameAuthority
     /// <summary>Stance between two teams (same team = alliance).</summary>
     public DiplomacyStance StanceOf(int a, int b) => Teams?.Stance(a, b) ?? (a == b ? DiplomacyStance.Alliance : DiplomacyStance.Neutral);
 
-    void AddDiplomacy(WorldSnapshot snapshot) => snapshot.Teams = Teams?.ToData();
+    void AddDiplomacy(WorldSnapshot snapshot)
+    {
+        if (Teams != null) RefreshNetTeams();
+        snapshot.Teams = Teams?.ToData();
+    }
+
+    /// <summary>0.30: connected clan members by net id (the clients cannot always map net ids to player ids).</summary>
+    void RefreshNetTeams()
+    {
+        var map = Teams.Data.NetTeams ??= new Dictionary<int, int>();
+        map.Clear();
+        if (Teams.Teams.Count == 0) return;
+        foreach (var id in _players.Keys)
+        {
+            int t = TeamOf(id);
+            if (t != VillageRules.DefaultTeam) map[id] = t;
+        }
+    }
+
+    /// <summary>0.30: a player got its stable id (joined): its clan tag shows for everybody.</summary>
+    void PlayerIdSetDiplomacy(int netId)
+    {
+        if (Teams == null || Teams.Teams.Count == 0 || !_players.ContainsKey(netId)) return;
+        if (Teams.Get(TeamOf(netId)) is { } t) t.Names[HeroKey(netId)] = NameOfNet(netId);
+        if (TeamOf(netId) != VillageRules.DefaultTeam || Teams.Data.NetTeams?.ContainsKey(netId) == true) PublishTeams(null);
+    }
 
     void PublishTeams(string log)
     {
         Teams.Reindex();
+        RefreshNetTeams();
         Sink?.Broadcast(new TeamsEvent(Teams.ToData()));
         Teams.Raise();
         if (log != null) DiplomacyChanged?.Invoke(log);
@@ -69,6 +101,7 @@ public sealed partial class GameAuthority
                 return true;
             case TradeCommand t:
                 Teams ??= new TeamStore();
+                if (!ClanManages(netId, "trade")) return true;
                 TradeAct(netId, t);
                 return true;
             case HitBuildingCommand h:
@@ -79,12 +112,42 @@ public sealed partial class GameAuthority
                 return true;
         }
         long building = OwnedBuildingOf(command);
-        if (building == 0 || Buildings?.Get(building) is not { } b) return false;
-        int mine = TeamOf(netId), owner = VillageRules.TeamOf(b);
-        if (DiplomacyRules.MayUse(mine, owner)) return false;
-        DiplomacyRefuse(netId, DiplomacyRules.TextNotYours, $"{command.GetType().Name} on #{b.Id} of team {owner}");
-        return true;
+        if (building != 0 && Buildings?.Get(building) is { } b)
+        {
+            int mine = TeamOf(netId), owner = VillageRules.TeamOf(b);
+            if (!TeamRules.CanControl(mine, owner))
+            {
+                DiplomacyRefuse(netId, DiplomacyRules.TextNotYours, $"{command.GetType().Name} on #{b.Id} of team {owner}");
+                return true;
+            }
+        }
+        // 0.30 ranks: managing the clan needs ClanRight.Manage (every member while "Mitglieder dürfen alles" is on).
+        if (RightOf(command) == ClanRight.Manage && !ClanManages(netId, command.GetType().Name)) return true;
+        return false;
     }
+
+    /// <summary>
+    /// 0.30: may the player <paramref name="netId"/> do <paramref name="right"/> on something of team
+    /// <paramref name="ownerTeam"/>? Team membership only (TeamRules.CanControl); for troops, buildings, stock.
+    /// </summary>
+    public bool CanControl(int netId, int ownerTeam, ClanRight right = ClanRight.Use) =>
+        TeamRules.CanControl(Teams, HeroKey(netId), TeamOf(netId), ownerTeam, right);
+
+    /// <summary>The player may manage its own clan; otherwise refused with the German reason (true = allowed).</summary>
+    bool ClanManages(int netId, string what)
+    {
+        if (CanControl(netId, TeamOf(netId), ClanRight.Manage)) return true;
+        DiplomacyRefuse(netId, TeamRules.TextLeaderOnly, what);
+        return false;
+    }
+
+    /// <summary>The right a player command needs: managing the clan, or just playing with its things.</summary>
+    static ClanRight RightOf(GameCommand command) => command switch
+    {
+        RemoveBuildingCommand or UpgradeBuildingCommand or VillageWithdrawCommand or ResearchCommand or CancelResearchCommand
+            or JobPriorityCommand or SetWorkerRulesCommand or TradeCommand or FactionCommand => ClanRight.Manage,
+        _ => ClanRight.Use,
+    };
 
     /// <summary>The building a player command acts on (0 = none). Debug commands are left alone.</summary>
     static long OwnedBuildingOf(GameCommand command) => command switch
@@ -120,28 +183,35 @@ public sealed partial class GameAuthority
             {
                 string name = DiplomacyRules.CleanName(d.Name);
                 if (own != null) { DiplomacyRefuse(netId, DiplomacyRules.TextAlreadyMember, "found"); return; }
+                foreach (var t in Teams.Teams) t.Requests.Remove(key);
                 if (name.Length == 0) { DiplomacyRefuse(netId, DiplomacyRules.TextNoName, "found"); return; }
                 if (name.Equals(DiplomacyRules.DefaultTeamName, StringComparison.OrdinalIgnoreCase)
                     || Teams.Teams.Any(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
                 { DiplomacyRefuse(netId, DiplomacyRules.TextNameTaken, "found"); return; }
                 var team = new PlayerTeam { Id = Teams.NextId(), Name = name, Founder = key, Members = { key } };
+                team.Names[key] = NameOfNet(netId);
                 foreach (var t in Teams.Teams) t.Invites.Remove(key);
                 Teams.Data.Teams.Add(team);
                 Teams.Reindex();
                 SetUpTeam(team.Id, p.X, p.Z);
-                Sink?.Send(netId, new NoticeEvent($"Fraktion „{name}“ gegründet", false));
+                Sink?.Send(netId, new NoticeEvent($"Clan „{name}“ gegründet – du bist Anführer", false));
                 PublishTeams($"#{netId} founded team {team.Id} '{name}'");
                 return;
             }
             case "invite":
             {
                 if (own == null) { DiplomacyRefuse(netId, DiplomacyRules.TextNotMember, "invite"); return; }
-                if (!_players.ContainsKey(d.Player) || d.Player == netId) return;
-                string other = HeroKey(d.Player);
-                if (own.Members.Contains(other)) return;
+                if (!ClanManages(netId, "invite")) return;
+                string other = d.Target ?? (_players.ContainsKey(d.Player) && d.Player != netId ? HeroKey(d.Player) : null);
+                if (string.IsNullOrEmpty(other) || other == key || own.Members.Contains(other)) return;
+                if (own.Requests.Contains(other) && NetOfKey(other) is int asked && _players.TryGetValue(asked, out var ap))
+                {
+                    JoinClan(asked, ap, own, travel: true, $"#{netId} accepted the request of #{asked} (invite)");
+                    return;
+                }
                 if (!own.Invites.Contains(other)) own.Invites.Add(other);
-                Sink?.Send(d.Player, new NoticeEvent($"Einladung in die Fraktion „{own.Name}“", false));
-                PublishTeams($"#{netId} invited #{d.Player} to team {own.Id}");
+                if (NetOfKey(other) is int to) Sink?.Send(to, new NoticeEvent($"Einladung in den Clan „{own.Name}“ – annehmen oder ablehnen (Taste P)", false));
+                PublishTeams($"#{netId} invited {(NetOfKey(other) is int n ? $"#{n}" : other)} to team {own.Id}");
                 return;
             }
             case "join":
@@ -149,17 +219,52 @@ public sealed partial class GameAuthority
                 var team = Teams.Get(d.Team);
                 if (team == null || team.Id == mine) return;
                 if (!team.Invites.Contains(key) && team.Members.Count > 0) { DiplomacyRefuse(netId, DiplomacyRules.TextNoInvite, "join"); return; }
-                LeaveTeam(key);
-                team.Invites.Remove(key);
-                team.Members.Add(key);
-                if (string.IsNullOrEmpty(team.Founder)) team.Founder = key;
-                CancelTradesOf(netId);
-                PublishTeams($"#{netId} joined team {team.Id}");
+                JoinClan(netId, p, team, d.Travel, $"#{netId} joined team {team.Id}");
                 return;
             }
             case "decline-invite":
             {
-                if (Teams.Get(d.Team) is { } team && team.Invites.Remove(key)) PublishTeams($"#{netId} declined the invitation of team {team.Id}");
+                if (Teams.Get(d.Team) is { } team && team.Invites.Remove(key))
+                {
+                    NoticeTeam(team.Id, $"{NameOfNet(netId)} hat die Einladung abgelehnt");
+                    PublishTeams($"#{netId} declined the invitation of team {team.Id}");
+                }
+                return;
+            }
+            case "request":
+            {
+                var team = Teams.Get(d.Team);
+                if (team == null || team.Id == mine || team.Requests.Contains(key)) return;
+                if (team.Invites.Contains(key) || team.Members.Count == 0) { JoinClan(netId, p, team, d.Travel, $"#{netId} joined team {team.Id}"); return; }
+                team.Requests.Add(key);
+                Sink?.Send(netId, new NoticeEvent($"Beitrittsanfrage an „{team.Name}“ gesendet", false));
+                NoticeTeam(team.Id, $"{NameOfNet(netId)} möchte eurem Clan beitreten (Taste P)");
+                PublishTeams($"#{netId} asked to join team {team.Id}");
+                return;
+            }
+            case "accept-request":
+            case "decline-request":
+            {
+                if (own == null) { DiplomacyRefuse(netId, DiplomacyRules.TextNotMember, d.Op); return; }
+                if (!ClanManages(netId, d.Op)) return;
+                string who = d.Target;
+                if (string.IsNullOrEmpty(who) || !own.Requests.Contains(who)) { DiplomacyRefuse(netId, TeamRules.TextNoRequest, d.Op); return; }
+                if (d.Op == "decline-request")
+                {
+                    own.Requests.Remove(who);
+                    if (NetOfKey(who) is int to) Sink?.Send(to, new NoticeEvent($"„{own.Name}“ hat deine Beitrittsanfrage abgelehnt", true));
+                    PublishTeams($"#{netId} declined the request of {who} to team {own.Id}");
+                    return;
+                }
+                if (NetOfKey(who) is int asker && _players.TryGetValue(asker, out var ap))
+                    JoinClan(asker, ap, own, travel: true, $"#{netId} accepted the request of #{asker} to team {own.Id}");
+                else
+                {
+                    // Offline: the request turns into an invitation (accepted with one click on the next visit).
+                    own.Requests.Remove(who);
+                    if (!own.Invites.Contains(who)) own.Invites.Add(who);
+                    PublishTeams($"#{netId} accepted the request of {who} (offline: invited) to team {own.Id}");
+                }
                 return;
             }
             case "leave":
@@ -167,11 +272,57 @@ public sealed partial class GameAuthority
                 if (own == null) { DiplomacyRefuse(netId, DiplomacyRules.TextNotMember, "leave"); return; }
                 LeaveTeam(key);
                 CancelTradesOf(netId);
-                PublishTeams($"#{netId} left team {own.Id}");
+                NoticeTeam(own.Id, $"{NameOfNet(netId)} hat den Clan verlassen{(own.Members.Count > 0 && Teams.Get(own.Id)?.Founder is { Length: > 0 } l ? $" – Anführer ist jetzt {NameOfKey(l)}" : "")}");
+                PublishTeams($"#{netId} left team {own.Id} leader={own.Founder}");
+                return;
+            }
+            case "kick":
+            {
+                if (own == null) { DiplomacyRefuse(netId, DiplomacyRules.TextNotMember, "kick"); return; }
+                if (!ClanManages(netId, "kick")) return;
+                string who = d.Target;
+                if (string.IsNullOrEmpty(who) || !own.Members.Contains(who) || who == key) { DiplomacyRefuse(netId, TeamRules.TextNotInClan, "kick"); return; }
+                if (TeamRules.IsLeader(own, who)) { DiplomacyRefuse(netId, TeamRules.TextKickLeader, "kick"); return; }
+                LeaveTeam(who);
+                if (NetOfKey(who) is int gone)
+                {
+                    CancelTradesOf(gone);
+                    Sink?.Send(gone, new NoticeEvent($"Du wurdest aus dem Clan „{own.Name}“ entfernt", true));
+                }
+                NoticeTeam(own.Id, $"{NameOfKey(who)} wurde aus dem Clan entfernt");
+                PublishTeams($"#{netId} kicked {(NetOfKey(who) is int k ? $"#{k}" : who)} from team {own.Id}");
+                return;
+            }
+            case "leader":
+            {
+                if (own == null) { DiplomacyRefuse(netId, DiplomacyRules.TextNotMember, "leader"); return; }
+                if (!TeamRules.IsLeader(own, key)) { DiplomacyRefuse(netId, TeamRules.TextOnlyLeader, "leader"); return; }
+                if (!TeamRules.HandOver(own, d.Target)) { DiplomacyRefuse(netId, TeamRules.TextNotInClan, "leader"); return; }
+                NoticeTeam(own.Id, $"{NameOfKey(d.Target)} ist jetzt Anführer von „{own.Name}“");
+                PublishTeams($"#{netId} handed the leadership of team {own.Id} to {(NetOfKey(d.Target) is int l2 ? $"#{l2}" : d.Target)}");
+                return;
+            }
+            case "setting":
+            {
+                if (own == null) { DiplomacyRefuse(netId, DiplomacyRules.TextNotMember, "setting"); return; }
+                if (!TeamRules.IsLeader(own, key)) { DiplomacyRefuse(netId, TeamRules.TextOnlyLeader, "setting"); return; }
+                bool on = d.Name != "all-off";
+                if (own.MembersMayAll == on) return;
+                own.MembersMayAll = on;
+                NoticeTeam(own.Id, on ? "Clan-Einstellung: Mitglieder dürfen alles" : "Clan-Einstellung: nur der Anführer verwaltet den Clan");
+                PublishTeams($"#{netId} set team {own.Id} members-may-all={(on ? "on" : "off")}");
+                return;
+            }
+            case "travel":
+            {
+                if (!TravelToClan(netId, p, mine)) DiplomacyRefuse(netId, TeamRules.TextNoCentre, "travel");
+                else DiplomacyChanged?.Invoke($"#{netId} travelled to the town centre of team {mine}");
                 return;
             }
         }
 
+        // 0.30 ranks: stances belong to managing the clan.
+        if (d.Op is "alliance" or "peace" or "war" or "accept" or "decline" && !ClanManages(netId, d.Op)) return;
         // Stances: between the sender's team and d.Team.
         int other2 = d.Team;
         if (other2 <= 0 || !Teams.AllTeams().Contains(other2)) return;
@@ -228,15 +379,115 @@ public sealed partial class GameAuthority
         r.ProposedBy = 0;
     }
 
-    /// <summary>Removes a player id from every faction (founder passes to the next member).</summary>
+    /// <summary>Removes a player id from every faction (the leadership passes to the next member).</summary>
     void LeaveTeam(string key)
     {
+        foreach (var t in Teams.Teams) TeamRules.RemoveMember(t, key);
+        Teams.Reindex();
+    }
+
+    /// <summary>Net id of a connected player by its stable id (null = not connected).</summary>
+    int? NetOfKey(string key)
+    {
+        if (string.IsNullOrEmpty(key)) return null;
+        foreach (var id in _players.Keys)
+            if (HeroKey(id) == key) return id;
+        return null;
+    }
+
+    string NameOfKey(string key) => NetOfKey(key) is int n ? NameOfNet(n) : "Ein Mitglied";
+
+    /// <summary>
+    /// 0.30: the player joins <paramref name="team"/> (invitation accepted, request accepted, empty clan). Its own clan,
+    /// when it was the last member there, merges into the new one; the hero travels to the clan's town centre on request.
+    /// </summary>
+    void JoinClan(int netId, Player p, PlayerTeam team, bool travel, string log)
+    {
+        string key = HeroKey(netId);
+        int old = TeamOf(netId);
+        var oldTeam = Teams.Get(old);
+        LeaveTeam(key);
         foreach (var t in Teams.Teams)
         {
-            if (!t.Members.Remove(key)) continue;
-            if (t.Founder == key) t.Founder = t.Members.FirstOrDefault() ?? "";
+            t.Invites.Remove(key);
+            t.Requests.Remove(key);
         }
+        team.Members.Add(key);
+        team.Names[key] = NameOfNet(netId);
+        if (string.IsNullOrEmpty(team.Founder)) team.Founder = key;
+        CancelTradesOf(netId);
         Teams.Reindex();
+        string merged = "";
+        if (oldTeam != null && oldTeam.Members.Count == 0 && old != team.Id) merged = " " + MergeTeam(old, team.Id);
+        if (travel && TravelToClan(netId, p, team.Id)) merged += " travelled";
+        Sink?.Send(netId, new NoticeEvent($"Du bist jetzt im Clan „{team.Name}“ – alles im Clan steuerst du wie der Anführer", false));
+        foreach (var id in _players.Keys)
+            if (id != netId && TeamOf(id) == team.Id) Sink?.Send(id, new NoticeEvent($"{NameOfNet(netId)} ist dem Clan beigetreten", false));
+        PublishTeams(log + merged);
+    }
+
+    /// <summary>
+    /// 0.30: an abandoned clan (its last member joined another) hands everything over: buildings, workers and the whole
+    /// stockpile go to <paramref name="to"/>; its research is dropped (the clan keeps its own), relations and offers end.
+    /// </summary>
+    string MergeTeam(int from, int to)
+    {
+        int buildings = 0, workers = 0;
+        if (Buildings != null)
+            foreach (var b in Buildings.All.Where(b => VillageRules.TeamOf(b) == from).ToList())
+            {
+                b.Team = to;
+                BroadcastBuilding(b, 0);
+                buildings++;
+            }
+        if (Units != null)
+            foreach (var u in Units.All.Where(u => u.Team == from && !CombatRules.IsHostile(u)).ToList())
+            {
+                Mark(u, () => u.Team = to);
+                SetIdle(u); // the new clan's job board picks it up
+                workers++;
+            }
+        var keys = new List<string>();
+        int goods = 0;
+        if (Village?.Of(from) is { } stock)
+            foreach (var (item, count) in stock.ToList())
+            {
+                if (count <= 0) continue;
+                Village.Take(from, item, count);
+                Village.Add(to, item, count);
+                keys.Add(item);
+                goods += count;
+            }
+        if (keys.Count > 0)
+        {
+            SyncVillage(from, keys.ToArray());
+            SyncVillage(to, keys.ToArray());
+        }
+        SyncPopulation(from, true);
+        SyncPopulation(to, true);
+        Teams.Data.Teams.RemoveAll(t => t.Id == from);
+        Teams.Data.Relations.RemoveAll(r => r.A == from || r.B == from);
+        Teams.Data.Trades.RemoveAll(t => t.FromTeam == from || t.ToTeam == from);
+        Teams.Reindex();
+        return $"merged team {from} into {to}: buildings={buildings} workers={workers} goods={goods}";
+    }
+
+    /// <summary>0.30: the hero jumps next to the clan's town centre (the one nearest to the hero); false = none.</summary>
+    bool TravelToClan(int netId, Player p, int team)
+    {
+        if (HeroIsDown(netId)) return false;
+        var tc = NearestTownCentre(team, p.X, p.Z);
+        if (tc == null) return false;
+        var f = tc.GetFootprint();
+        var (x, z) = FreeSpot(f.CenterX, f.Z1 + 5.0);
+        p.X = x;
+        p.Z = z;
+        p.Swimming = false;
+        foreach (var cs in _combat.Values)
+            if (cs.TargetNet == netId) cs.TargetNet = 0;
+        Sink?.Send(netId, new FactionTravelEvent(x, z));
+        PlayerRespawned?.Invoke(netId, x, z); // NetServer: the jump is no implausible move; 0.20 interest follows
+        return true;
     }
 
     void NoticeTeam(int team, string text)
@@ -322,8 +573,9 @@ public sealed partial class GameAuthority
             case "accept":
             {
                 var o = Teams.Data.Trades.FirstOrDefault(t => t.Id == c.Id);
-                if (o == null || o.ToNet != netId) { DiplomacyRefuse(netId, DiplomacyRules.TextTradeGone, "trade accept"); return; }
-                if (TeamOf(o.FromNet) != o.FromTeam || TeamOf(o.ToNet) != o.ToTeam || Village == null)
+                // 0.30: any member of the receiving clan accepts (team membership, not the addressed player).
+                if (o == null || !TeamRules.CanControl(TeamOf(netId), o.ToTeam)) { DiplomacyRefuse(netId, DiplomacyRules.TextTradeGone, "trade accept"); return; }
+                if (TeamOf(o.FromNet) != o.FromTeam || Village == null)
                 {
                     Teams.Data.Trades.Remove(o);
                     DiplomacyRefuse(netId, DiplomacyRules.TextTradeGone, "trade accept");
@@ -337,7 +589,7 @@ public sealed partial class GameAuthority
                 SyncVillage(o.FromTeam, keys);
                 SyncVillage(o.ToTeam, keys);
                 Sink?.Send(o.FromNet, new NoticeEvent($"{DiplomacyRules.TextTradeDone}: {DiplomacyRules.LinesText(o.Give)} gegen {DiplomacyRules.LinesText(o.Want)}", false));
-                Sink?.Send(o.ToNet, new NoticeEvent($"{DiplomacyRules.TextTradeDone}: {DiplomacyRules.LinesText(o.Want)} gegen {DiplomacyRules.LinesText(o.Give)}", false));
+                Sink?.Send(netId, new NoticeEvent($"{DiplomacyRules.TextTradeDone}: {DiplomacyRules.LinesText(o.Want)} gegen {DiplomacyRules.LinesText(o.Give)}", false));
                 PublishTeams($"#{netId} accepted trade {o.Id}: team {o.FromTeam} gave {LinesKey(o.Give)}, team {o.ToTeam} gave {LinesKey(o.Want)}");
                 return;
             }
@@ -345,10 +597,12 @@ public sealed partial class GameAuthority
             case "cancel":
             {
                 var o = Teams.Data.Trades.FirstOrDefault(t => t.Id == c.Id);
-                if (o == null || (o.ToNet != netId && o.FromNet != netId)) return;
+                int team = TeamOf(netId);
+                bool sender = TeamRules.CanControl(team, o?.FromTeam ?? -1), receiver = TeamRules.CanControl(team, o?.ToTeam ?? -1);
+                if (o == null || (!sender && !receiver)) return; // 0.30: any member of either clan
                 Teams.Data.Trades.Remove(o);
-                if (o.FromNet != netId) Sink?.Send(o.FromNet, new NoticeEvent("Handelsangebot abgelehnt", true));
-                PublishTeams($"#{netId} {(o.FromNet == netId ? "cancelled" : "declined")} trade {o.Id}");
+                if (!sender) Sink?.Send(o.FromNet, new NoticeEvent("Handelsangebot abgelehnt", true));
+                PublishTeams($"#{netId} {(sender ? "cancelled" : "declined")} trade {o.Id}");
                 return;
             }
         }
@@ -368,7 +622,9 @@ public sealed partial class GameAuthority
     /// <summary>A player left: its open trade offers end.</summary>
     void PlayerRemovedDiplomacy(int netId)
     {
-        if (Teams == null || !Teams.Data.Trades.Any(t => t.FromNet == netId || t.ToNet == netId)) return;
+        if (Teams == null) return;
+        bool tagged = Teams.Data.NetTeams?.ContainsKey(netId) == true; // 0.30: the clan tag of a gone player goes too
+        if (!tagged && !Teams.Data.Trades.Any(t => t.FromNet == netId || t.ToNet == netId)) return;
         CancelTradesOf(netId);
         PublishTeams(null);
     }

@@ -173,7 +173,7 @@ Sammelpunkt bleiben und danach untätig werden; das Messwerkzeug gibt ihnen nur 
 - Grobe Arbeiter laufen geradeaus (durch Hindernisse); erst die Rekonstruktion setzt sie auf
   freien Platz. Ein ferner Spieler-Client sieht sie nie dort.
 - Neues Ereignis `UnitPosesEvent` → Protokollversion sollte beim Zusammenführen erhöht werden.
-- Maschinen und Netze (Stufen 26/27) haben noch keine Hintergrundsimulation.
+- Maschinen und Netze (Stufen 26/27) haben noch keine Hintergrundsimulation. (0.30: erledigt, siehe „0.30 – Simulationsstufen S1/S2“.)
 
 ### Stand 0.13 (Werkzeuge, Mine, Brunnen, Feldpflege, Förster, Heldenarbeit)
 
@@ -348,3 +348,61 @@ large 650 KB → 28 KB (124 of 10 200 units, all 1 000 buildings = 17 KB), huge 
 
 Open: the Welcome near a big camp is still units (3 000 workers at home in huge ≈ 220 KB); sending it in parts over a
 few frames was not needed (join ~1.1 s). Buildings stay global (17–55 KB in the Welcome).
+
+## 0.30 – Simulationsstufen S1/S2 für Maschinen und Netze (Stufe 28 abgeschlossen)
+
+Code: `src/Net/GameAuthority.FarSim.cs` (BuildingLod, BuildingSimStats), Aufrufe in GameAuthority.Machines.cs,
+.StationCrafting.cs, .Power.cs, .Units.cs, .Logistics.cs, .Interest.cs.
+
+**Wie es vorher war.** Arbeiter fern aller Spieler liefen seit 0.12 grob (S2). Dorfbetriebe (Sägewerk, Dampfmaschine,
+Felder, Herden, Förster) hängen an Arbeitern oder an 1–2-s-Zeitgebern und liefen damit schon grob. Aber: Maschinen
+(Ofen, Säge) und Fertigungsstationen (Werkbank, Lagerfeuer) liefen in jedem Takt für jedes Gebäude der Welt (TickMachines
+ging jeden Takt über *alle* Gebäude, je Maschine LINQ-Rezeptsuche), Stromnetze wurden überall viermal je Sekunde
+ausgeglichen, und Arbeiter *in* einer Mühle oder Mine zählten ihren Fortschritt auch weit weg mit 30 Hz.
+
+**S1 (Spieler innerhalb 200 m):** unverändert, jeder Takt. **S2 (weiter als 230 m von allen Spielern, auch ganz ohne
+Spieler auf einem Dedicated Server):**
+- Maschinen und Stationen sammeln die Zeit und laufen einmal je Sekunde (nach Id versetzt, ohne erfundene Zeit). Die
+  Spanne wird in *genauen Teilschritten* abgearbeitet, die am nächsten Ereignis enden (Stück fertig, Brennstoff
+  verbraucht; eine stehende Maschine erst 1 ms, damit sie mit ihrer wahren Rate anläuft). Verbrauch, Ausstoß und
+  Brennstoff stimmen daher mit S1 überein (S1 verliert sogar den Überhang des letzten Takts je Stück, S2 nicht).
+- Gebäudeliste zwischengespeichert (neu bei Hinzufügen/Entfernen), Einteilung nah/fern zweimal je Sekunde.
+- **Rekonstruktion:** Maschinenzustand ist reine Daten (Fortschritt, Fächer, Brennstoff). Kommt ein Spieler näher, wird
+  die offene Spanne sofort abgearbeitet; ebenso bevor jemand etwas hineinlegt oder herausnimmt (Träger, `InsertInto`/
+  `ExtractFrom`), bevor ein Spieler das Fenster nutzt (`MachineInReach`/`StationInReach`), vor dem Speichern und für
+  jede 512-m-Region, die in den Interessenbereich eines Gastes kommt (Beitritt und `InterestEvent`) – Gäste bekommen
+  also immer den genauen Stand. Fern laufende Maschinen schicken höchstens einmal je Sekunde ein Update (nur an Gäste,
+  deren Bereich sie enthält).
+- **Stromnetze** ohne Mitglied in Spielernähe werden einmal je Sekunde statt viermal ausgeglichen; Generatoren
+  verbrennen dabei genau die seit dem letzten Ausgleich vergangene Zeit.
+- **Arbeiter in Mühle/Mine** fern aller Spieler: ein Schritt je Sekunde mit genauen Teilschritten (Mahlgang fertig,
+  Last voll); kommt er heraus, geht der Rest der Spanne in seinen groben Schritt. Das Sägewerk nimmt den Überhang
+  eines groben Schritts in das nächste Stück mit.
+- `FarSimEnabled = false` (Bench: `--no-farsim`) schaltet alles auf S1 (A/B-Vergleich).
+
+**Messung** (`tools/load_bench.ps1 -Presets large,huge -Runs 2`, je Lauf mit und ohne `--no-farsim`; die Bench hat
+jetzt Maschinenplätze: Ofen mit Stein und Holzkohle, Säge mit Holz, Holzgenerator + Mast + Lampe, je Lager im Wechsel,
+large 40, huge 120 Plätze; `--bench-machines=N`). Medians von 2 Läufen, Rechner mit vielen parallelen Godot-Prozessen:
+
+| Preset | | Abschnitt „machines“ Ø / p99 | „power“ Ø | Maschinenschritte/s | Stück in 20 s | Generator-Brennstoff |
+|---|---|---|---|---|---|---|
+| large | S1 überall | 0,166 / 0,32 ms | 0,009 ms | 4 800 | 280 | 40 |
+| large | S1/S2 | 0,016 / 0,21 ms | 0,006 ms | 276 (2 nah, 78 fern) | 280 | 40 |
+| huge | S1 überall | 0,369 / 1,27 ms | 0,019 ms | 14 400 | 840 | 120 |
+| huge | S1/S2 | 0,035 / 0,39 ms | 0,017 ms | 712 (4 nah, 236 fern) | 840 | 120 |
+
+Ferne Maschinen kosten damit etwa ein Zehntel, das wirtschaftliche Ergebnis ist gleich (Stück und Brennstoff exakt).
+Der ganze Takt schwankte zwischen den Läufen stärker als dieser Gewinn (andere Prozesse; large Median 1,27 → 1,17 ms,
+huge 4,14 → 4,41 ms bei Einheiten 3,7 → 4,8 ms, die von S2 nicht berührt werden). „S1 überall“ ist schon schneller als
+vor 0.30 (Gebäudeliste statt Durchlauf über alle Gebäude je Takt).
+
+**Tests.** CoreTests `farsim:` (tools/CoreTests/FarSimTests.cs): Ofen und Säge 10 min nah gegen fern mit Trägern alle
+30 s (150/150 Ziegel, 360/360 Bretter, 36 000 gegen ~2 500 Schritte), Werkbank-Aufträge, Stromnetz (gleich viel
+Brennstoff, Ausgleiche fern übersprungen), Rekonstruktion beim Näherkommen (gleiche Stückzahl, Fortschritt, Brennstoff),
+Region kommt in den Interessenbereich eines Gastes (gesendeter Ofen genau), Müller drinnen (46/46 Mahlgänge in 240 s),
+Schalter aus. `load 0.30: bench machines` vergleicht die kleine Bench mit und ohne S2 (gleiche Stück und Brennstoff,
+fern höchstens 6 statt 60 Schritte je Sekunde). Rundgang `--tour-only=farsim`, Mehrspieler `-Only farsim`.
+
+**Grenzen.** Die offene Spanne (unter 1 s) wird beim Speichern abgearbeitet, aber nicht beim automatischen Beenden
+durch einen Absturz. Ausbildung (Dorfzentrum), Forschung und Feld/Herden-Zeitgeber laufen fern wie nah (sie sind schon
+billig oder zeitgesteuert). Die Stromnetz-Topologie wird weiter alle 0,25 s über alle Gebäude gehasht (billig).

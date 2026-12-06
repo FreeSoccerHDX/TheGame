@@ -143,16 +143,28 @@ public sealed partial class GameAuthority
     {
         if (c?.Units == null || c.Units.Count == 0 || c.Units.Count > UnitRules.MaxOrderUnits) return 0;
         int team = TeamOf(netId);
-        var units = c.Units.Distinct().Select(Units.Get).Where(u => u != null && u.Team == team).ToList();
+        var units = c.Units.Distinct().Select(Units.Get).Where(u => u != null && TeamRules.CanControl(team, u.Team)).ToList(); // 0.30: team membership only
         if (units.Count == 0)
         {
             if (c.Units.Any(id => Units.Get(id) != null)) Sink?.Send(netId, new NoticeEvent(TextNotYourUnit, true));
             return 0;
         }
+        if (c.Order is UnitOrder.Gather or UnitOrder.Build or UnitOrder.Haul) // 0.30: soldiers only walk there (GameAuthority.Military.cs)
+        {
+            int all = units.Count;
+            units = TroopsWalkInstead(units, c);
+            if (units.Count == 0)
+            {
+                FlushUnits();
+                return all;
+            }
+        }
         switch (c.Order)
         {
             case UnitOrder.Idle:
-                foreach (var u in units) SetIdle(u);
+                foreach (var u in units)
+                    if (MilitaryRules.IsSoldier(u)) TroopIdle(u); // 0.30: a soldier guards where it stands
+                    else SetIdle(u);
                 break;
             case UnitOrder.Move:
                 if (!double.IsFinite(c.X) || !double.IsFinite(c.Z)) return 0;
@@ -354,6 +366,19 @@ public sealed partial class GameAuthority
                 b.Unit.VX = b.Unit.VZ = 0f;
                 continue;
             }
+            if (b.Coarse && FarSimEnabled && b.Unit.Activity == UnitActivity.Inside && !TowerInsideStep(b.Unit))
+            {
+                // 0.30 (stage 28): a far worker inside a mill or a mine works once a second in exact sub-steps (GameAuthority.FarSim.cs).
+                b.CoarseAcc += dt;
+                if (b.CoarseAcc < UnitLod.CoarseInterval) continue;
+                double idt = b.CoarseAcc;
+                b.CoarseAcc = 0;
+                _unitCoarseMode = true;
+                CoarseInsideStep(b.Unit, b, idt);
+                _unitCoarseMode = false;
+                UnitStats.CoarseSteps++;
+                continue;
+            }
             if (b.Unit.Activity == UnitActivity.Inside && (TowerInsideStep(b.Unit) || MillInsideStep(b.Unit, dt) || MineInsideStep(b.Unit, dt))) // 0.14: archers in towers (GameAuthority.Defense.cs)
             {
                 // 0.13: a worker inside a mine only counts his progress (GameAuthority.Mine.cs).
@@ -408,6 +433,12 @@ public sealed partial class GameAuthority
         double stepDt = dt; // 0.15: a hungry worker gets a shorter dt (slower); the velocity uses the real step
         if (WorkerFoodStep(u, b, ref dt)) // 0.15: eat, fetch food, hungry = slower, starving = no work (GameAuthority.WorkerFood.cs)
         {
+            if (stepDt > 0) (u.VX, u.VZ) = ((float)((u.X - x0) / stepDt), (float)((u.Z - z0) / stepDt));
+            return;
+        }
+        if (MilitaryRules.IsSoldier(u)) // 0.30 military: soldiers have their own state machine (GameAuthority.Military.cs)
+        {
+            TroopStep(u, b, dt);
             if (stepDt > 0) (u.VX, u.VZ) = ((float)((u.X - x0) / stepDt), (float)((u.Z - z0) / stepDt));
             return;
         }
@@ -661,6 +692,11 @@ public sealed partial class GameAuthority
             });
             if (u.CarryCount > 0 && DepositOverride == null && FreeOf(u.Team, item, fresh: true) <= 0) StoreBlocked(u); // 0.12: full, rest; 0.15: other work
             else if (u.CarryCount > 0) b.Wait = 2.0; // the stockpile took less: try again later
+            else if (accepted > 0 && EndsAfterLoad(u))
+            {
+                EndOrderAfterLoad(u); // 0.30 level 0: one load, then wait for the next order (GameAuthority.WorkerMind.cs)
+                return false;
+            }
             else if (accepted > 0 && !KeepGatheringAfterDeposit(u, item))
             {
                 SetIdle(u); // 0.15: demand-driven, the store is nearly full of this item: the board finds other work
@@ -685,8 +721,12 @@ public sealed partial class GameAuthority
         var site = Buildings.Get(u.Target);
         if (site == null || !SiteOrRepair(site)) // 0.14: or a damaged building to repair (GameAuthority.Defense.cs)
         {
-            var next = NearestBuilding(u, SiteOrRepair, UnitRules.NextSiteRadius);
-            if (next == null) SetIdle(u);
+            var next = site != null && WorkerLevel(u) <= IntelligenceRules.OrdersLevel ? null : NearestBuilding(u, SiteOrRepair, UnitRules.NextSiteRadius); // 0.30 level 0: only the ordered site
+            if (next == null)
+            {
+                if (site != null && WorkerLevel(u) <= IntelligenceRules.OrdersLevel) OrdersEndedAtLevel0++;
+                SetIdle(u);
+            }
             else
             {
                 Mark(u, () => u.Target = next.Id);

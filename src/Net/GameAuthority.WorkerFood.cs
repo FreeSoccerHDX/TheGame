@@ -177,7 +177,7 @@ public sealed partial class GameAuthority
     {
         var u = Units.Get(c.UnitId);
         if (u == null || c.Count == 0) return;
-        if (u.Team != TeamOf(netId) || u.Kind != UnitRules.Worker)
+        if (!TeamRules.CanControl(TeamOf(netId), u.Team) || u.Kind != UnitRules.Worker) // 0.30: team membership only
         {
             Sink?.Send(netId, new NoticeEvent(TextNotYourUnit, true));
             return;

@@ -33,6 +33,8 @@ public enum UnitOrder : byte
     Flee = 8,
     /// <summary>0.14 combat: an enemy's own behaviour (wander, chase, attack, raid; AnchorX/Z = home).</summary>
     Roam = 9,
+    /// <summary>0.30 military: a soldier walks between AnchorX/Z and GoalX/Z and fights what it meets (GameAuthority.Military.cs).</summary>
+    Patrol = 10,
 }
 
 /// <summary>What the unit is doing right now (drives the animation).</summary>
@@ -150,6 +152,18 @@ public sealed class Unit
     /// <summary>0.17 worker intelligence level 4: member of the squad of rule Squad - 1 of the team (0 = none; Intelligence.cs).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public byte Squad { get; set; }
+    /// <summary>0.30 worker intelligence levels 0-2: 0 = acts on the team's level, 1..3 = held by the player at level 0..2 (IntelligenceRules.Effective).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public byte Mind { get; set; }
+    /// <summary>0.30 military: stance of a soldier (TroopStance: 0 aggressive, 1 defensive, 2 hold position).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public byte Stance { get; set; }
+    /// <summary>0.30 military: experience of a soldier (kills; MilitaryRules.RankOf).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Xp { get; set; }
+    /// <summary>0.30 military: a patrolling soldier walks back towards AnchorX/Z.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PatrolBack { get; set; }
 
     /// <summary>
     /// 0.13 network and save form of the tool slots: null (left out) = the unused basic kit, otherwise
@@ -219,6 +233,8 @@ public sealed class Unit
         HealthScale = o.HealthScale;
         (Hunger, FoodItem, FoodCount, FoodTrip) = (o.Hunger, o.FoodItem, o.FoodCount, o.FoodTrip); // 0.15 worker food
         Squad = o.Squad; // 0.17
+        Mind = o.Mind; // 0.30
+        (Stance, Xp, PatrolBack) = (o.Stance, o.Xp, o.PatrolBack); // 0.30 military
     }
 
     /// <summary>Tool shown in the hand for the current order: "axe", "pickaxe", "hammer", "basket" or null.</summary>
@@ -250,7 +266,7 @@ public static class UnitRules
     /// <summary>Most units in one order.</summary>
     public const int MaxOrderUnits = 200;
 
-    public static string ToolFor(Unit u) => u?.Order switch
+    public static string ToolFor(Unit u) => MilitaryRules.IsSoldier(u) ? MilitaryRules.Get(u.Kind).Tool : u?.Order switch // 0.30: a soldier's weapon
     {
         UnitOrder.Gather or UnitOrder.Work when u.Fetching && u.Making != null && u.MakeStage == ToolMakingRules.StageCraft => "hammer", // 0.15: making a tool
         UnitOrder.Work when u.Fetching => "basket", // 0.15: a field worker on its tool trip
@@ -272,10 +288,10 @@ public static class UnitRules
     /// lets it check again after 3–8 minutes). The idle counter and "." (select the next idle worker) use it;
     /// a player order or a new job (a site nearby) still wakes it.
     /// </summary>
-    public static bool CountsAsIdle(Unit u) => u != null && (u.IsIdle || u.Resting);
+    public static bool CountsAsIdle(Unit u) => u != null && !MilitaryRules.IsSoldier(u) && (u.IsIdle || u.Resting); // 0.30: soldiers on guard are not idle workers
 
     /// <summary>German job name for the panel ("Holz fällen", "Bauen", …).</summary>
-    public static string JobText(Unit u) => WorkerFoodRules.Label(u, OrderText(u)); // 0.15: "hungrig", "Holt Essen"
+    public static string JobText(Unit u) => MilitaryRules.IsSoldier(u) ? MilitaryRules.StatusText(u) : WorkerFoodRules.Label(u, OrderText(u)); // 0.15: "hungrig", "Holt Essen"; 0.30: soldiers
 
     static string OrderText(Unit u) => u.Resting ? JobRules.TextResting : u.Order switch
     {

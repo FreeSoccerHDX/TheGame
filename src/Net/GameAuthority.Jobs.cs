@@ -223,6 +223,7 @@ public sealed partial class GameAuthority
     /// <summary>Hook of SetIdle and SpawnWorker: the unit waits for the job board (shortly after an automatic job, longer after a player's order).</summary>
     void JobsOnIdle(Unit u)
     {
+        if (MilitaryRules.IsSoldier(u)) return; // 0.30: soldiers take no jobs
         var st = JobOf(u);
         st.NextCheck = JobTime + (st.WasAuto ? JobRules.ScanInterval : JobRules.IdleGrace);
         st.WasAuto = false;

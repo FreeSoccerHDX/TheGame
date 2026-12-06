@@ -30,14 +30,29 @@ public sealed class PlayerTeam
 {
     public int Id { get; set; }
     public string Name { get; set; } = "";
-    /// <summary>Player id of the founder.</summary>
+    /// <summary>Player id of the leader ("Anführer"; the founder until leadership is handed over or the leader leaves).
+    /// The JSON name stays "founder" so 0.19/0.20 teams.json files load unchanged.</summary>
     public string Founder { get; set; } = "";
-    /// <summary>Player ids of the members (the founder included).</summary>
+    /// <summary>Player ids of the members (the leader included).</summary>
     public List<string> Members { get; set; } = new();
     /// <summary>Player ids invited and not yet joined.</summary>
     public List<string> Invites { get; set; } = new();
+    /// <summary>0.30: player ids that asked to join ("Beitritt anfragen"); any member with the right accepts.</summary>
+    public List<string> Requests { get; set; } = new();
+    /// <summary>0.30 clan setting "Mitglieder dürfen alles" (default on: every member controls everything like the
+    /// leader). Off: ordinary members still play (build, use buildings, order workers), but managing the clan
+    /// (demolish, upgrades, research, job priorities, worker rules, stock withdrawals, trade, diplomacy, invitations)
+    /// is the leader's.</summary>
+    public bool MembersMayAll { get; set; } = true;
+    /// <summary>0.30: display names of the members by player id (last seen; for offline members and the host).</summary>
+    public Dictionary<string, string> Names { get; set; } = new();
 
-    public PlayerTeam Clone() => new() { Id = Id, Name = Name, Founder = Founder, Members = Members.ToList(), Invites = Invites.ToList() };
+    public PlayerTeam Clone() => new()
+    {
+        Id = Id, Name = Name, Founder = Founder, Members = Members.ToList(), Invites = Invites.ToList(),
+        Requests = (Requests ?? new List<string>()).ToList(), MembersMayAll = MembersMayAll,
+        Names = new Dictionary<string, string>(Names ?? new Dictionary<string, string>()),
+    };
 }
 
 /// <summary>Stance between two teams (A &lt; B) and an open proposal ("alliance" or "peace") of team <see cref="ProposedBy"/>.</summary>
@@ -75,6 +90,8 @@ public sealed class TeamsData
     public List<TradeOffer> Trades { get; set; } = new();
     /// <summary>The server allows damage between teams at war.</summary>
     public bool Pvp { get; set; }
+    /// <summary>0.30: team of every connected clan member by net id (not saved; guests do not see the host's player id).</summary>
+    public Dictionary<int, int> NetTeams { get; set; } = new();
 
     public TeamsData Clone() => new()
     {
@@ -82,6 +99,7 @@ public sealed class TeamsData
         Relations = Relations.Select(r => r.Clone()).ToList(),
         Trades = Trades.Select(t => t.Clone()).ToList(),
         Pvp = Pvp,
+        NetTeams = new Dictionary<int, int>(NetTeams ?? new Dictionary<int, int>()),
     };
 }
 
@@ -107,10 +125,18 @@ public sealed class TeamStore
     public int TeamOfPlayer(string playerId) =>
         !string.IsNullOrEmpty(playerId) && _byPlayer.TryGetValue(playerId, out int t) ? t : VillageRules.DefaultTeam;
 
+    /// <summary>0.30: team of a connected player: by net id when the server told it, else by the player id.</summary>
+    public int TeamOfNet(int netId, string playerId) =>
+        _data.NetTeams != null && _data.NetTeams.TryGetValue(netId, out int t) ? t : TeamOfPlayer(playerId);
+
+    /// <summary>0.30: display name of a member by player id (null = unknown).</summary>
+    public string MemberName(string playerId) =>
+        string.IsNullOrEmpty(playerId) ? null : _data.Teams.Select(t => t.Names != null && t.Names.TryGetValue(playerId, out var n) ? n : null).FirstOrDefault(n => n != null);
+
     public PlayerTeam Get(int team) => _data.Teams.FirstOrDefault(t => t.Id == team);
 
     /// <summary>"Siedlergemeinschaft" for team 1, else the faction's name (or "Fraktion N").</summary>
-    public string NameOf(int team) => team == VillageRules.DefaultTeam ? DiplomacyRules.DefaultTeamName : Get(team)?.Name is { Length: > 0 } n ? n : $"Fraktion {team}";
+    public string NameOf(int team) => team == VillageRules.DefaultTeam ? DiplomacyRules.DefaultTeamName : Get(team)?.Name is { Length: > 0 } n ? n : $"Clan {team}";
 
     public DiplomacyStance Stance(int a, int b) => a == b ? DiplomacyStance.Alliance : RelationOf(a, b)?.Stance ?? DiplomacyStance.Neutral;
 
@@ -240,18 +266,18 @@ public static class DiplomacyRules
     public const int MaxTradeCount = 10000;
     public const int MaxOpenTrades = 4;
 
-    public const string TextNotYours = "Das gehört einer anderen Fraktion";
+    public const string TextNotYours = "Das gehört einem anderen Clan";
     public const string TextPvpOff = "PvP ist auf diesem Server ausgeschaltet";
     public const string TextNotAtWar = "Ihr seid nicht im Krieg mit dieser Fraktion";
     public const string TextWarFirst = "Erst Frieden schließen, dann ein Bündnis";
-    public const string TextAtWar ="Mit Kriegsgegnern wird nicht gehandelt";
-    public const string TextNoName = "Bitte einen Namen für die Fraktion eingeben";
-    public const string TextNameTaken = "Diesen Namen trägt schon eine Fraktion";
-    public const string TextAlreadyMember = "Du bist schon in einer Fraktion – verlasse sie zuerst";
-    public const string TextNotMember = "Du bist in keiner eigenen Fraktion";
-    public const string TextNoInvite = "Keine Einladung dieser Fraktion";
-    public const string TextNoProposal = "Kein Vorschlag dieser Fraktion offen";
-    public const string TextSameTeam = "Das ist deine eigene Fraktion";
+    public const string TextAtWar = "Mit Kriegsgegnern wird nicht gehandelt";
+    public const string TextNoName = "Bitte einen Namen für den Clan eingeben";
+    public const string TextNameTaken = "Diesen Namen trägt schon ein Clan";
+    public const string TextAlreadyMember = "Du bist schon in einem Clan – verlasse ihn zuerst";
+    public const string TextNotMember = "Du bist in keinem Clan";
+    public const string TextNoInvite = "Keine Einladung dieses Clans";
+    public const string TextNoProposal = "Kein Vorschlag dieses Clans offen";
+    public const string TextSameTeam = "Das ist dein eigener Clan";
     public const string TextTradeGone = "Dieses Angebot gilt nicht mehr";
     public const string TextTradeEmpty = "Das Angebot ist leer";
     public const string TextTradeMissing = "Im Lager fehlt";
@@ -284,8 +310,9 @@ public static class DiplomacyRules
         return s.Length > MaxNameLength ? s[..MaxNameLength].TrimEnd() : s;
     }
 
-    /// <summary>Teams of buildings and units: may <paramref name="actor"/> use or tear down what <paramref name="owner"/> owns?</summary>
-    public static bool MayUse(int actor, int owner) => actor == owner;
+    /// <summary>Teams of buildings and units: may <paramref name="actor"/> use or tear down what <paramref name="owner"/> owns?
+    /// (0.30: same as <see cref="TeamRules.CanControl(int, int)"/>.)</summary>
+    public static bool MayUse(int actor, int owner) => TeamRules.CanControl(actor, owner);
 
     /// <summary>Null when <paramref name="attacker"/> may damage what <paramref name="target"/> owns, else the German reason.</summary>
     public static string DamageProblem(bool pvp, DiplomacyStance stance, int attacker, int target)
@@ -348,4 +375,76 @@ public static class DiplomacyRules
     }
 
     public static string ItemName(string item) => ItemDatabase.Get(item)?.Name is { Length: > 0 } n ? n : item;
+}
+
+/// <summary>What a clan member wants to do: play with the clan's things, or manage the clan (0.30 ranks).</summary>
+public enum ClanRight
+{
+    /// <summary>Use buildings and their windows, build, order workers, train, deposit, chests, stations, hero work.</summary>
+    Use = 0,
+    /// <summary>Demolish, upgrade, research, job priorities, worker rules, stock withdrawals, trade, diplomacy, members.</summary>
+    Manage = 1,
+}
+
+/// <summary>
+/// 0.30 clan co-control (stage 49): who may command or use a thing is decided ONLY by team membership. Every member
+/// of a clan controls everything of the clan exactly like the leader (buildings, village window, job priorities,
+/// worker rules, research, stock, building/demolishing/upgrades, trade, diplomacy, later troops). The building
+/// field <c>Owner</c> is information only. The one exception is the optional clan setting "Mitglieder dürfen alles"
+/// (<see cref="PlayerTeam.MembersMayAll"/>, default on): switched off, <see cref="ClanRight.Manage"/> is the leader's.
+/// Team 1 (Siedlergemeinschaft) has no ranks: everybody in it is equal. Server admin rights (backups, kick, ban)
+/// are separate and not part of this.
+/// </summary>
+public static class TeamRules
+{
+    public const string TextLeaderOnly = "Nur der Anführer darf das (Clan-Einstellung „Mitglieder dürfen alles“ ist aus)";
+    public const string TextOnlyLeader = "Nur der Anführer darf das";
+    public const string TextNoRequest = "Keine Beitrittsanfrage dieses Spielers";
+    public const string TextNotInClan = "Dieser Spieler ist nicht in deinem Clan";
+    public const string TextKickLeader = "Den Anführer kann man nicht hinauswerfen";
+    public const string TextNoCentre = "Dein Clan hat kein Dorfzentrum";
+    public const string LeaderTitle = "Anführer";
+    public const string MemberTitle = "Mitglied";
+
+    /// <summary>Teams of a player and a thing (building, unit, troop): same team = full control.</summary>
+    public static bool CanControl(int actorTeam, int ownerTeam) => actorTeam == ownerTeam;
+
+    /// <summary>
+    /// May the player <paramref name="playerId"/> (in team <paramref name="actorTeam"/>) do <paramref name="right"/>
+    /// on something of team <paramref name="ownerTeam"/>? Same team, and for <see cref="ClanRight.Manage"/> in a clan
+    /// with "Mitglieder dürfen alles" off: only the leader.
+    /// </summary>
+    public static bool CanControl(TeamStore teams, string playerId, int actorTeam, int ownerTeam, ClanRight right = ClanRight.Use)
+    {
+        if (!CanControl(actorTeam, ownerTeam)) return false;
+        if (right == ClanRight.Use) return true;
+        var team = teams?.Get(actorTeam);
+        return team == null || team.MembersMayAll || IsLeader(team, playerId);
+    }
+
+    /// <summary>Same as above with the player's team looked up in <paramref name="teams"/>.</summary>
+    public static bool CanControl(TeamStore teams, string playerId, int ownerTeam, ClanRight right = ClanRight.Use) =>
+        CanControl(teams, playerId, teams?.TeamOfPlayer(playerId) ?? VillageRules.DefaultTeam, ownerTeam, right);
+
+    public static bool IsLeader(PlayerTeam team, string playerId) =>
+        team != null && !string.IsNullOrEmpty(playerId) && team.Founder == playerId;
+
+    /// <summary>"Anführer" or "Mitglied".</summary>
+    public static string RankOf(PlayerTeam team, string playerId) => IsLeader(team, playerId) ? LeaderTitle : MemberTitle;
+
+    /// <summary>Removes a player id from a clan; the leadership passes to the next member (in joining order).</summary>
+    public static bool RemoveMember(PlayerTeam team, string playerId)
+    {
+        if (team == null || !team.Members.Remove(playerId)) return false;
+        if (team.Founder == playerId) team.Founder = team.Members.FirstOrDefault() ?? "";
+        return true;
+    }
+
+    /// <summary>Hands the leadership to another member; false when <paramref name="to"/> is no member.</summary>
+    public static bool HandOver(PlayerTeam team, string to)
+    {
+        if (team == null || string.IsNullOrEmpty(to) || !team.Members.Contains(to)) return false;
+        team.Founder = to;
+        return true;
+    }
 }

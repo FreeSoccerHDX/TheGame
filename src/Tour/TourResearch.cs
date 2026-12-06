@@ -143,6 +143,9 @@ public partial class Main
 
             // 5) A click on the barracks opens its page; Langbögen runs in the barracks' queue, cancel refunds.
             p.RaiseBuildingUsed(barracks);
+            await Wait(0.4);
+            var troops = TroopWindow.Find(_hud); // 0.30 military: the barracks opens the troop window, its "Forschung" button the page
+            if (troops != null && troops.IsOpen) Click(troops.ResearchRect.GetCenter());
             await Frames(4);
             bool openedBarracks = w.IsOpen && w.Building == Barracks;
             _authority.VillageDeposit(team, "item.wood", 100);

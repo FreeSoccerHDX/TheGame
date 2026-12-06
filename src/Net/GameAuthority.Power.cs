@@ -190,8 +190,17 @@ public sealed partial class GameAuthority
         if (_powerTimer < PowerInterval) return;
         double step = _powerTimer;
         _powerTimer = 0;
-        RecomputePower(step);
+        _powerClock += step;
+        _powerRound++;
+        RecomputePowerCore(step, all: !FarSimEnabled);
     }
+
+    // 0.30 (stage 28): far networks (no member near a player) are balanced every BuildingLod.PowerFarEvery intervals;
+    // generators then burn the exact time since the network's last balance (GameAuthority.FarSim.cs).
+    double _powerClock;
+    long _powerRound;
+    readonly List<bool> _powerNetFar = new();
+    readonly List<double> _powerNetLast = new();
 
     /// <summary>Generator output right now in kW (water wheel needs water, burner generator fuel, 0.16 steam engine logs and a stoker).</summary>
     public float GeneratorOutput(Building b)
@@ -215,10 +224,36 @@ public sealed partial class GameAuthority
     /// <summary>Recomputes all networks now (also used by tests); <paramref name="dt"/> burns fuel.</summary>
     public void RecomputePower(double dt = 0)
     {
+        _powerClock += Math.Max(0, dt);
+        RecomputePowerCore(dt, all: true);
+    }
+
+    void RecomputePowerCore(double dt, bool all)
+    {
         bool rebuilt = _powerGraph.Update(Buildings.All); // 0.11: sites do not work (finished buildings only)
         if (rebuilt) _powerNet.Clear();
-        foreach (var net in _powerGraph.Networks)
+        var nets = _powerGraph.Networks;
+        if (rebuilt || _powerNetFar.Count != nets.Count)
         {
+            _powerNetFar.Clear();
+            _powerNetLast.Clear();
+            for (int n = 0; n < nets.Count; n++)
+            {
+                _powerNetFar.Add(false);
+                _powerNetLast.Add(_powerClock - Math.Max(0, dt));
+            }
+        }
+        for (int n = 0; n < nets.Count; n++)
+        {
+            var net = nets[n];
+            if (!all && _powerNetFar[n] && (_powerRound + n) % BuildingLod.PowerFarEvery != 0)
+            {
+                FarStats.PowerFarSkips++;
+                continue; // 0.30: far network, balanced once a second (staggered)
+            }
+            double netDt = dt > 0 ? Math.Max(0, _powerClock - _powerNetLast[n]) : 0; // the time since this network's last balance
+            _powerNetLast[n] = _powerClock;
+            bool near = all;
             float supply = 0f, demand = 0f;
             foreach (long id in net)
             {
@@ -226,6 +261,7 @@ public sealed partial class GameAuthority
                 if (b == null) continue;
                 var def = BuildingDatabase.Get(b.Def);
                 supply += GeneratorOutput(b);
+                if (!near && NearAnyPlayer(b.X, b.Z, BuildingLod.CoarseRadius)) near = true;
                 if (def.PowerUse > 0 && (IsConsumerActive?.Invoke(b) ?? PowerRules.ConsumerActive(b, def))) demand += def.PowerUse;
             }
             float sat = supply <= 0f ? 0f : PowerRules.Satisfaction(supply, demand); // 0.16: no supply = no power, also while idle
@@ -243,8 +279,9 @@ public sealed partial class GameAuthority
                     b.Power = value;
                     MarkBuildingDirty(b);
                 }
-                if (dt > 0 && def.StorageSlots > 0 && def.PowerOutput > 0 && demand > 0 && output > 0) BurnFuel(b, def, dt);
+                if (netDt > 0 && def.StorageSlots > 0 && def.PowerOutput > 0 && demand > 0 && output > 0) BurnFuel(b, def, netDt);
             }
+            _powerNetFar[n] = !near;
         }
         if (!rebuilt) return;
         foreach (var id in _satisfaction.Keys.Where(id => _powerGraph.NetworkOf(id) < 0).ToList()) _satisfaction.Remove(id);

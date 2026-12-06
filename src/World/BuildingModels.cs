@@ -39,6 +39,7 @@ public static class BuildingModels
         model ??= ToolmakerModels.Create(id, def); // Werkzeugmacher (0.15)
         model ??= SawmillModels.Create(id, def); // sawmill (0.15)
         model ??= SteamModels.Create(id, def); // steam engine (0.16)
+        model ??= MilitaryModels.Create(id, def); // Schießstand (0.30)
         if (model != null) model.Name = "Model";
         ModularSandbox.Core.ModAssets.ApplyBuildingTexture(def, model); // stage 45: a mod's texture over the model
         return model;

@@ -34,6 +34,10 @@ public partial class RemotePlayer : Node3D
     float _tagLift;   // current stacking lift in screen pixels
 
     public PlayerInfo Info { get; private set; }
+    /// <summary>0.30: clan name and colour of a player (null = no own clan); set by Main. Shown as "[Clan]" under the name.</summary>
+    public static Func<PlayerInfo, (string Name, Color Color)?> ClanOf { get; set; }
+    /// <summary>0.30: the clan shown in the tag (tests).</summary>
+    public string ClanShown { get; private set; }
     public RemoteMotion Motion { get; } = new();
     /// <summary>World position currently drawn (valid once a state arrived).</summary>
     public double WorldX => _pose.X;
@@ -96,10 +100,21 @@ public partial class RemotePlayer : Node3D
         _tagColor = c.Lerp(Colors.White, 0.62f);
         _tagOutline = c.Darkened(0.72f) with { A = 0.9f };
         _tag.Text = Info.Name ?? "";
+        // 0.30 clans: "[Clan]" on a second line; the tag takes the clan's colour.
+        var clan = ClanOf?.Invoke(Info);
+        ClanShown = clan?.Name;
+        if (clan is { } cl)
+        {
+            _tag.Text += $"\n[{cl.Name}]";
+            _tagColor = cl.Color.Lerp(Colors.White, 0.45f);
+            _tagOutline = cl.Color.Darkened(0.75f) with { A = 0.9f };
+        }
+        _tag.HorizontalAlignment = HorizontalAlignment.Center;
         var font = _tag.Font ?? ThemeDB.FallbackFont;
+        int lines = _tag.Text.Split('\n').Length;
         _tagSize = font == null
-            ? new Vector2(_tag.Text.Length * TagFontSize * 0.55f, TagFontSize * 1.2f)
-            : font.GetStringSize(_tag.Text, HorizontalAlignment.Left, -1f, TagFontSize);
+            ? new Vector2(_tag.Text.Length * TagFontSize * 0.55f, TagFontSize * 1.2f * lines)
+            : font.GetMultilineStringSize(_tag.Text, HorizontalAlignment.Center, -1f, TagFontSize);
         _tagSize += new Vector2(_tag.OutlineSize, _tag.OutlineSize * 0.5f);
         UpdateTag();
     }

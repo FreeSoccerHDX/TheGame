@@ -151,7 +151,7 @@ public sealed partial class GameAuthority
         FoodFace(u, f.CenterX - u.X, f.CenterZ - u.Z);
         s.Progress += dt * PowerSpeed(b); // 0.16: powered sawmill saws faster (GameAuthority.Industry.cs)
         if (s.Progress < SawmillRules.SawSeconds) return;
-        s.Progress = 0;
+        s.Progress = Math.Clamp(s.Progress - SawmillRules.SawSeconds, 0, SawmillRules.SawSeconds * 0.5); // 0.30: the overshoot of a coarse (1 s) step counts for the next unit
         var (item, taken) = ExtractFrom(b, it => it == SawmillRules.Wood, SawmillRules.WoodPerUnit);
         if (item == null || taken < SawmillRules.WoodPerUnit)
         {

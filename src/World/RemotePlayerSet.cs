@@ -44,6 +44,12 @@ public partial class RemotePlayerSet : Node3D
         AddChild(player);
     }
 
+    /// <summary>0.30: clans changed: every name tag shows the current clan.</summary>
+    public void RefreshInfo()
+    {
+        foreach (var player in _players.Values) player.SetInfo(player.Info);
+    }
+
     public void Remove(int netId)
     {
         if (!_players.Remove(netId, out var player)) return;

@@ -115,7 +115,7 @@ public sealed partial class GameAuthority
             _teamWorkers.Clear();
             foreach (var u in Units.All)
             {
-                if (u.Kind != UnitRules.Worker) continue;
+                if (u.Kind != UnitRules.Worker && !MilitaryRules.IsSoldier(u)) continue; // 0.30: soldiers take a population slot too
                 _teamWorkers[u.Team] = _teamWorkers.GetValueOrDefault(u.Team) + 1;
             }
         }

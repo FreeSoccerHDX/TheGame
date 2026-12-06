@@ -18,7 +18,7 @@ public sealed record InputActionInfo(string Name, string Label, string Group, st
 public static class InputSetup
 {
     public const string GroupMove = "Bewegung", GroupActions = "Aktionen", GroupCamera = "Kamera", GroupMultiplayer = "Mehrspieler",
-        GroupInterface = "Oberfläche";
+        GroupInterface = "Oberfläche", GroupTroops = "Truppen";
 
     /// <summary>All rebindable actions in menu order.</summary>
     public static readonly IReadOnlyList<InputActionInfo> Actions = new InputActionInfo[]
@@ -63,7 +63,11 @@ public static class InputSetup
         // 0.19: chat and admin commands (ChatBox): Enter opens the input line.
         new("chat", "Chat / Befehle", GroupMultiplayer, new[] { "key:Enter" }),
         // 0.19: player factions and diplomacy (DiplomacyWindow).
-        new("toggle_diplomacy", "Fraktionen und Diplomatie", GroupMultiplayer, new[] { "key:P" }),
+        new("toggle_diplomacy", "Clans und Diplomatie", GroupMultiplayer, new[] { "key:P" }),
+        // 0.30 military: commands for selected soldiers (UnitControlTroops.cs); Strg+1–9 / 1–9 groups are fixed.
+        new("troop_patrol", "Truppen: Patrouille (dann Rechtsklick)", GroupTroops, new[] { "key:T" }),
+        new("troop_hold", "Truppen: Stellung halten", GroupTroops, new[] { "key:G" }),
+        new("troop_stance", "Truppen: Haltung wechseln", GroupTroops, new[] { "key:V" }),
     };
 
     /// <summary>Bindings per action shown in the options (primary and one alternative).</summary>

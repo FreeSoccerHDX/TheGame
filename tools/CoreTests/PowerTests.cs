@@ -42,6 +42,7 @@ public static class PowerTests
         return new GameAuthority(new WorldChanges(77), new PileStore(), new NoNodes())
         {
             Sink = new NullSink(), GroundAt = ground ?? ((x, z) => 5f),
+            FarSimEnabled = false, // 0.30: no player here; these are rule tests at 0.25 s resolution (far networks: FarSimTests)
         };
     }
 

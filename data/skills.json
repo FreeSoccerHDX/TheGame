@@ -12,7 +12,9 @@
 //            nodes: id (stable, saved), name, description, row (0 = top), cost (skill points), requires (node
 //            ids of the same or another tree), minLevel, modifiers (like runes: attribute, op, value) and
 //            optional ability (id of an ability the node unlocks); 0.17: optional intelligence (3 or 4: the worker
-//            intelligence level the node gives every worker of the team, src/Game/Intelligence.cs)
+//            intelligence level the node gives every worker of the team, src/Game/Intelligence.cs); 0.30: also 1 and 2
+//            (worlds that start below level 2); a node with intelligence n needs the workers at level n - 1 and is not
+//            needed when the world starts at n or higher (SkillRules.CannotLearn)
 // abilities  active hero abilities: id, name, description, key (1 or 2: the hotkey "ability_1"/"ability_2"),
 //            icon (assets/icons), cooldown and duration (s), radius (m), value:
 //              warcry  workers of the team within radius of the hero work value % faster for duration s
@@ -103,10 +105,16 @@
       "description": "Klügere Arbeiter: Die Arbeiter-Intelligenz gilt für alle Arbeiter des Dorfes.",
       "color": "#8fb4f0",
       "nodes": [
-        { "id": "leader.planning", "name": "Vorausschauende Arbeiter", "row": 0, "cost": 1, "minLevel": 2,
+        { "id": "leader.repeat", "name": "Gewohnheit", "row": 0, "cost": 1,
+          "description": "Arbeiter wiederholen eine befohlene Aufgabe in ihrem Arbeitsbereich: weiter sammeln, die nächste Baustelle in der Nähe bauen, am Arbeitsplatz bleiben.",
+          "intelligence": 1, "modifiers": [] },
+        { "id": "leader.choice", "name": "Selbstständige Arbeiter", "row": 1, "cost": 1,
+          "description": "Arbeiter suchen sich offene Arbeit selbst aus – nach deinem Vorrang im Dorfzentrum („Arbeitsverteilung“).",
+          "intelligence": 2, "modifiers": [] },
+        { "id": "leader.planning", "name": "Vorausschauende Arbeiter", "row": 2, "cost": 1, "minLevel": 2,
           "description": "Arbeiter holen Nachschub, bevor ein Vorrat ausgeht, tauschen abgenutzte Werkzeuge rechtzeitig und befolgen deine Wenn-Dann-Regeln (Dorfzentrum: „Regeln“).",
           "intelligence": 3, "modifiers": [] },
-        { "id": "leader.coordination", "name": "Koordination", "row": 1, "cost": 2, "requires": [ "leader.planning" ], "minLevel": 4,
+        { "id": "leader.coordination", "name": "Koordination", "row": 3, "cost": 2, "requires": [ "leader.planning" ], "minLevel": 4,
           "description": "Arbeiter stimmen sich ab: Regeln können Trupps für knappe Arbeit bilden und bei Feinden im Dorf selbst Alarm schlagen.",
           "intelligence": 4, "modifiers": [] },
       ],

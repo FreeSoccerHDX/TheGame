@@ -150,6 +150,23 @@ public partial class WorkerModel : Node3D
                 Part(root, new CylinderMesh { TopRadius = 0.016f, BottomRadius = 0.018f, Height = 0.56f, RadialSegments = 6, Rings = 1 }, Wood, 0f, -0.2f, 0f);
                 Part(root, new BoxMesh { Size = new Vector3(0.12f, 0.02f, 0.09f) }, Metal, 0f, -0.47f, 0.05f);
                 break;
+            case "sword": // 0.30 military: Krieger (blade pointing forward-down, cross guard, small round shield on the arm)
+                Part(root, new CylinderMesh { TopRadius = 0.016f, BottomRadius = 0.018f, Height = 0.1f, RadialSegments = 6, Rings = 1 }, Wood, 0f, -0.03f, 0f);
+                Part(root, new BoxMesh { Size = new Vector3(0.12f, 0.025f, 0.03f) }, Metal, 0f, -0.09f, 0f);
+                Part(root, new BoxMesh { Size = new Vector3(0.045f, 0.36f, 0.012f) }, Metal, 0f, -0.28f, 0f);
+                Part(root, new CylinderMesh { TopRadius = 0.14f, BottomRadius = 0.14f, Height = 0.025f, RadialSegments = 14, Rings = 1 }, Wood, -0.1f, 0.05f, -0.02f, rotation: new Vector3(0f, 0f, Mathf.Pi / 2f));
+                Part(root, new SphereMesh { Radius = 0.035f, Height = 0.05f, RadialSegments = 8, Rings = 3 }, Metal, -0.12f, 0.05f, -0.02f);
+                break;
+            case "spear": // 0.30 military: Speerträger (long shaft, iron tip up front)
+                Part(root, new CylinderMesh { TopRadius = 0.015f, BottomRadius = 0.017f, Height = 1.1f, RadialSegments = 6, Rings = 1 }, Wood, 0f, -0.1f, 0.1f, rotation: new Vector3(1.25f, 0f, 0f));
+                Part(root, new CylinderMesh { TopRadius = 0.0f, BottomRadius = 0.035f, Height = 0.14f, RadialSegments = 6, Rings = 1 }, Metal, 0f, 0.07f, 0.64f, rotation: new Vector3(1.25f, 0f, 0f));
+                break;
+            case "bow": // 0.30 military: Bogenschütze (upright bow with its string, quiver on the back is the load)
+                Part(root, new CylinderMesh { TopRadius = 0.018f, BottomRadius = 0.018f, Height = 0.12f, RadialSegments = 6, Rings = 1 }, Wood, 0f, -0.05f, 0.08f);
+                Part(root, new CylinderMesh { TopRadius = 0.01f, BottomRadius = 0.016f, Height = 0.3f, RadialSegments = 6, Rings = 1 }, Wood, 0f, 0.13f, 0.05f, rotation: new Vector3(-0.35f, 0f, 0f));
+                Part(root, new CylinderMesh { TopRadius = 0.016f, BottomRadius = 0.01f, Height = 0.3f, RadialSegments = 6, Rings = 1 }, Wood, 0f, -0.23f, 0.05f, rotation: new Vector3(0.35f, 0f, 0f));
+                Part(root, new CylinderMesh { TopRadius = 0.004f, BottomRadius = 0.004f, Height = 0.62f, RadialSegments = 4, Rings = 1 }, Rope, 0f, -0.05f, -0.0f);
+                break;
             default:
                 return null;
         }
@@ -199,7 +216,7 @@ public partial class WorkerModel : Node3D
         foreach (var part in _capParts) part.MaterialOverride = mat; // the meshes are shared (0.12)
     }
 
-    /// <summary>Tool in the hand: "axe", "pickaxe", "hammer", "basket" or null.</summary>
+    /// <summary>Tool in the hand: "axe", "pickaxe", "hammer", "basket" … or a soldier's "sword", "spear", "bow" (0.30); null = nothing.</summary>
     public void SetTool(string tool)
     {
         if (tool == _tool) return;

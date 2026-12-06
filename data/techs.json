@@ -210,6 +210,49 @@
       "seconds": 35,
       "effects": [ { "modifier": "hero.damage", "value": 20 } ],
     },
+    // 0.30 military (src/Game/Military.cs): the Kaserne researches for the troops.
+    {
+      "id": "tech.troop_drill",
+      "name": "Exerzieren",
+      "description": "Tägliches Exerzieren auf dem Hof der Kaserne: Krieger, Speerträger und Bogenschützen treffen härter.",
+      "area": "combat",
+      "age": "age.village",
+      "building": "building.barracks",
+      "icon": "item.wood_club",
+      "cost": [
+        { "item": "village.food", "amount": 100 },
+        { "item": "item.wood", "amount": 40 },
+      ],
+      "seconds": 45,
+      "effects": [ { "modifier": "troop.damage", "value": 15 } ],
+    },
+    {
+      "id": "tech.leather_armour",
+      "name": "Lederpanzer",
+      "description": "Gehärtetes Leder über der Brust: jeder Treffer auf die Truppen richtet weniger Schaden an.",
+      "area": "combat",
+      "age": "age.village",
+      "building": "building.barracks",
+      "icon": "item.hide",
+      "cost": [
+        { "item": "village.food", "amount": 60 },
+        { "item": "item.wood", "amount": 60 },
+      ],
+      "seconds": 45,
+      "effects": [ { "modifier": "troop.armour", "value": 1 } ],
+    },
+    {
+      "id": "tech.fletching",
+      "name": "Befiederte Pfeile",
+      "description": "Gerade Schäfte mit Federn: die Bogenschützen schießen weiter.",
+      "area": "combat",
+      "age": "age.village",
+      "building": "building.barracks",
+      "icon": "item.sticks",
+      "cost": [ { "item": "item.wood", "amount": 100 } ],
+      "seconds": 40,
+      "effects": [ { "modifier": "troop.range", "value": 15 } ],
+    },
     // ================================================================ Handwerk (age III)
     // ---- Dorfzentrum
     {
@@ -357,6 +400,41 @@
       ],
       "seconds": 50,
       "effects": [ { "modifier": "hero.damage", "value": 25 } ],
+    },
+    {
+      "id": "tech.forged_weapons",
+      "name": "Geschmiedete Waffen",
+      "description": "Klingen und Speerspitzen aus gehärtetem Stahl statt Feuerstein: die Truppen treffen noch härter.",
+      "area": "combat",
+      "age": "age.craft",
+      "building": "building.barracks",
+      "icon": "item.spear",
+      "requires": [ "tech.troop_drill" ],
+      "cost": [
+        { "item": "village.food", "amount": 150 },
+        { "item": "item.stone", "amount": 100 },
+      ],
+      "seconds": 60,
+      "effects": [ { "modifier": "troop.damage", "value": 20 } ],
+    },
+    {
+      "id": "tech.chain_mail",
+      "name": "Kettenhemden",
+      "description": "Geflochtene Ringe unter dem Waffenrock: die Truppen halten mehr aus.",
+      "area": "combat",
+      "age": "age.craft",
+      "building": "building.barracks",
+      "icon": "item.stone",
+      "requires": [ "tech.leather_armour" ],
+      "cost": [
+        { "item": "item.stone", "amount": 150 },
+        { "item": "item.wood", "amount": 50 },
+      ],
+      "seconds": 60,
+      "effects": [
+        { "modifier": "troop.armour", "value": 2 },
+        { "modifier": "troop.health", "value": 15 },
+      ],
     },
     // ================================================================ Industrie (age IV)
     // ---- Dorfzentrum

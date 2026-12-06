@@ -587,7 +587,7 @@
     {
       "id": "building.barracks",
       "name": "Kaserne",
-      "description": "Hier wird für Krieg und Verteidigung geforscht: Wachtürme, Palisaden und die Waffen des Helden.",
+      "description": "Bildet Krieger und Speerträger aus. Hier wird auch für Krieg und Verteidigung geforscht: Truppen, Wachtürme, Palisaden und die Waffen des Helden.",
       "category": "Dorf",
       "age": "age.village",
       "sizeX": 3,
@@ -600,6 +600,24 @@
       "icon": "barracks.png",
       "buildSeconds": 30,
       "health": 500,
+    },
+    // 0.30 military (src/Game/Military.cs): the Schießstand trains archers (the Kaserne trains warriors and spearmen).
+    {
+      "id": "building.archery_range",
+      "name": "Schießstand",
+      "description": "Bildet Bogenschützen aus, die Gegner aus der Ferne mit Pfeilen beschießen.",
+      "category": "Verteidigung",
+      "age": "age.village",
+      "sizeX": 4,
+      "sizeZ": 3,
+      "height": 2.4,
+      "cost": [
+        { "item": "item.wood", "amount": 50 },
+        { "item": "item.stone", "amount": 10 },
+      ],
+      "icon": "archery_range.png",
+      "buildSeconds": 25,
+      "health": 400,
     },
     {
       "id": "building.laboratory",

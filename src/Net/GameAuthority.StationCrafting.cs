@@ -62,6 +62,7 @@ public sealed partial class GameAuthority
             Sink?.Send(netId, new NoticeEvent(TextTooFar, true));
             return null;
         }
+        CatchUpFar(b); // 0.30 (stage 28): a far one (just teleported there) is brought up to date first
         return b;
     }
 
@@ -208,13 +209,8 @@ public sealed partial class GameAuthority
     void TickStationCrafting(double dt)
     {
         if (Buildings == null || dt <= 0) return;
-        foreach (var b in Buildings.All)
-        {
-            var s = b.Crafting;
-            if (s == null || (s.Orders == null || s.Orders.Count == 0) && !s.Working) continue;
-            if (!StationCraftRules.IsCraftStation(BuildingDatabase.Get(b.Def)) || b.Construction != null) continue;
-            if (RunStation(b, s, dt)) MarkBuildingDirty(b);
-        }
+        ClassifySimBuildings(dt); // 0.30 (stage 28): near stations every tick, far ones once a second (GameAuthority.FarSim.cs)
+        StepSimBuildings(_simStations, false, dt);
     }
 
     /// <summary>One station step; true = the state changed (broadcast).</summary>

@@ -224,12 +224,22 @@ public static class SkillRules
     public static int FreePoints(int xp, IEnumerable<string> skills) => PointsAt(LevelOf(xp)) - Spent(skills);
 
     /// <summary>Why the node cannot be learned now (German), or null.</summary>
-    public static string CannotLearn(int xp, IReadOnlyCollection<string> skills, string nodeId)
+    public static string CannotLearn(int xp, IReadOnlyCollection<string> skills, string nodeId) =>
+        CannotLearn(xp, skills, nodeId, IntelligenceRules.BaseLevel, IntelligenceRules.MaxLevel);
+
+    /// <summary>
+    /// 0.30: why the node cannot be learned now, with the worker intelligence ladder: a node with intelligence n is not
+    /// needed when the world starts at n or higher (<paramref name="workerStart"/>) and needs the workers at level n - 1
+    /// (<paramref name="workerLevel"/>, the team's level now).
+    /// </summary>
+    public static string CannotLearn(int xp, IReadOnlyCollection<string> skills, string nodeId, int workerStart, int workerLevel)
     {
         var n = SkillDatabase.Node(nodeId);
         skills ??= Array.Empty<string>();
         if (n == null) return TextUnknown;
         if (skills.Contains(n.Id)) return TextKnown;
+        if (n.Intelligence > 0 && n.Intelligence <= workerStart) return $"Nicht nötig: Die Arbeiter dieser Welt beginnen mit {IntelligenceRules.LevelText(workerStart)}";
+        if (n.Intelligence > 1 && workerLevel < n.Intelligence - 1) return $"Benötigt Arbeiter-Intelligenz {IntelligenceRules.LevelText(n.Intelligence - 1)}";
         if (n.MinLevel > 0 && LevelOf(xp) < n.MinLevel) return $"Benötigt Stufe {n.MinLevel}";
         var missing = n.Requires.Where(r => !skills.Contains(r)).Select(r => SkillDatabase.Node(r)?.Name ?? r).ToList();
         if (missing.Count > 0) return "Benötigt: " + string.Join(", ", missing);

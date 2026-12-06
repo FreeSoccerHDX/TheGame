@@ -6,8 +6,17 @@ namespace ModularSandbox.Game;
 
 // 0.17 worker intelligence (roadmap stage 39, concept 8.4). The intelligence level of a team's workers comes from the
 // hero skill tree "Führung" (data/skills.json: nodes with "intelligence": 3 or 4; K8). It applies to every unit of the
-// team (K16); the level of the team that owns the units counts (K47). Levels 0-2 are the job board of 0.11/0.12
-// (direct orders, repeated work, own choice of open jobs by priority): every team starts at level 2.
+// team (K16); the level of the team that owns the units counts (K47). 0.30 (stage 31) makes levels 0-2 real:
+//   0 Befehlsempfänger: a player's order is done once (one load gathered or hauled, the ordered site built), then the
+//                       worker waits; the job board never gives it work.
+//   1 Wiederholung:     the ordered task is repeated in its work area (gathering around the gather point, the next site
+//                       nearby, staying at a workplace); still no job board.
+//   2 Aufgabenwahl:     idle workers take open jobs from the job board by the team's priorities (0.12 behaviour).
+// A world starts at the level of its option "Arbeiter-Intelligenz" ("Neue Welt", WorldConfig.WorkerStart; default and
+// every older save: 2); the skill tree "Führung" climbs the ladder one level at a time (nodes with "intelligence" 1..4,
+// a node needs the level below it, SkillRules.CannotLearn). Each worker may also be held below the team's level by the
+// player (Unit.Mind, unit panel "Selbstständigkeit": Nur Befehle / Wiederholen / Selbst wählen); its effective level is
+// the lower of both (Effective).
 //   3 Regeln:       workers plan ahead (inputs of production buildings are brought from 90 % down instead of 50 %;
 //                   a nearly worn tool is swapped for a fresh one from the stockpile at the drop-off) and follow the
 //                   player's if-then rules with thresholds ("Holz < 50 → Holz: Sehr hoch").
@@ -48,6 +57,8 @@ public sealed class WorkerRulesData
     public List<int> Active { get; set; } = new();
     /// <summary>True while a rule's alarm keeps the workers in the town centre.</summary>
     public bool RuleAlarm { get; set; }
+    /// <summary>0.30: the level the world started with (world option "Arbeiter-Intelligenz"; null = 2, older saves).</summary>
+    public int? Start { get; set; }
 
     public WorkerRulesData Clone() => new()
     {
@@ -55,6 +66,7 @@ public sealed class WorkerRulesData
         Rules = (Rules ?? new List<WorkerRule>()).Where(r => r != null).Select(r => r.Clone()).ToList(),
         Active = new List<int>(Active ?? new List<int>()),
         RuleAlarm = RuleAlarm,
+        Start = Start,
     };
 
     public bool IsActive(int index) => Active != null && Active.Contains(index);
@@ -63,8 +75,13 @@ public sealed class WorkerRulesData
 /// <summary>Numbers, texts and the pure rule logic of worker intelligence (authority, client windows and tests).</summary>
 public static class IntelligenceRules
 {
+    /// <summary>Default start level of a world (and the level of every save before 0.30).</summary>
     public const int BaseLevel = 2, MaxLevel = 4;
     public const int RulesLevel = 3, CoordinationLevel = 4;
+    /// <summary>0.30 levels 0-2: orders once, repeat in the work area, own choice on the job board.</summary>
+    public const int OrdersLevel = 0, RepeatLevel = 1, ChoiceLevel = 2;
+    /// <summary>0.30: Unit.Mind values: 0 = the team's level, 1..3 = held at level 0..2.</summary>
+    public const byte MindTeam = 0;
     public const string ActionPriority = "priority", ActionSquad = "squad", ActionAlarm = "alarm";
     /// <summary>Subject "Feinde im Dorf": hostile units within <see cref="VillageRadius"/> of a drop-off of the team.</summary>
     public const string Enemies = "enemies";
@@ -99,9 +116,9 @@ public static class IntelligenceRules
     /// <summary>What the workers do at a level (tooltips, character window).</summary>
     public static string Description(int level) => level switch
     {
-        <= 0 => "Führen nur direkte Befehle aus und warten danach.",
-        1 => "Wiederholen eine zugewiesene Aufgabe.",
-        2 => "Suchen sich offene Arbeit nach deinem Vorrang selbst aus.",
+        <= 0 => "Führen nur direkte Befehle aus und warten danach: eine Ladung sammeln oder tragen, die befohlene Baustelle bauen.",
+        1 => "Wiederholen eine zugewiesene Aufgabe in ihrem Arbeitsbereich (weiter sammeln, nächste Baustelle in der Nähe, am Arbeitsplatz bleiben), suchen sich aber keine neue Arbeit.",
+        2 => "Suchen sich offene Arbeit nach deinem Vorrang selbst aus (Auftragsbörse, „Arbeitsverteilung“).",
         3 => "Planen voraus: holen Nachschub, bevor ein Vorrat ausgeht, tauschen abgenutzte Werkzeuge rechtzeitig und befolgen deine Wenn-Dann-Regeln.",
         _ => "Stimmen sich ab: bilden Trupps für knappe Arbeit und schlagen bei Feinden im Dorf selbst Alarm.",
     };
@@ -110,12 +127,88 @@ public static class IntelligenceRules
     public static string LevelText(int level) => $"Stufe {Math.Clamp(level, 0, MaxLevel)} – {Name(level)}";
 
     /// <summary>The level the learned skill nodes give (at least <see cref="BaseLevel"/>).</summary>
-    public static int LevelOf(IEnumerable<string> skills)
+    public static int LevelOf(IEnumerable<string> skills) => LevelOf(skills, BaseLevel);
+
+    /// <summary>0.30: the level the learned skill nodes give in a world that started at <paramref name="start"/> (at least the start).</summary>
+    public static int LevelOf(IEnumerable<string> skills, int start)
     {
-        int level = BaseLevel;
+        int level = ClampStart(start);
         foreach (var id in skills ?? Enumerable.Empty<string>())
             if (SkillDatabase.Node(id) is { } n && n.Intelligence > level) level = n.Intelligence;
-        return Math.Clamp(level, BaseLevel, MaxLevel);
+        return Math.Clamp(level, 0, MaxLevel);
+    }
+
+    /// <summary>0.30: a world's start level (0..2; null or nonsense = <see cref="BaseLevel"/>).</summary>
+    public static int ClampStart(int? start) => start is { } s and >= 0 and <= ChoiceLevel ? s : BaseLevel;
+
+    /// <summary>0.30: the start level stored with a team's rules (null data = <see cref="BaseLevel"/>).</summary>
+    public static int StartOf(WorkerRulesData d) => ClampStart(d?.Start);
+
+    /// <summary>0.30: the level a worker is held at (Unit.Mind 1..3 = 0..2), or -1 = the team's level.</summary>
+    public static int CapOf(byte mind) => mind is >= 1 and <= 3 ? mind - 1 : -1;
+
+    /// <summary>0.30: Unit.Mind for a cap (-1 = the team's level, 0..2 = held there).</summary>
+    public static byte MindOf(int cap) => cap is >= 0 and <= ChoiceLevel ? (byte)(cap + 1) : MindTeam;
+
+    /// <summary>0.30: the level a worker acts on: the team's level, or lower if the player holds it there.</summary>
+    public static int Effective(int teamLevel, byte mind)
+    {
+        int cap = CapOf(mind);
+        int level = Math.Clamp(teamLevel, 0, MaxLevel);
+        return cap >= 0 ? Math.Min(level, cap) : level;
+    }
+
+    /// <summary>0.30: true when the job board may give the worker work (level 2 and up).</summary>
+    public static bool UsesBoard(int level) => level >= ChoiceLevel;
+
+    /// <summary>0.30: true when a finished order is repeated in its work area (level 1 and up).</summary>
+    public static bool Repeats(int level) => level >= RepeatLevel;
+
+    /// <summary>0.30 unit panel: the choices of "Selbstständigkeit" (cap, label, tooltip).</summary>
+    public static readonly (int Cap, string Label, string Tooltip)[] MindChoices =
+    {
+        (-1, "Wie das Dorf", "Der Arbeiter nutzt die volle Arbeiter-Intelligenz des Dorfes."),
+        (OrdersLevel, "Nur Befehle", "Stufe 0: führt nur deine Befehle aus und wartet danach – eine Reserve, die nie von der Auftragsbörse geholt wird."),
+        (RepeatLevel, "Wiederholen", "Stufe 1: bleibt bei der zugewiesenen Aufgabe und wiederholt sie in ihrem Arbeitsbereich."),
+        (ChoiceLevel, "Selbst wählen", "Stufe 2: sucht sich offene Arbeit selbst, aber ohne Regeln und Trupps."),
+    };
+
+    /// <summary>0.30: "Wie das Dorf" / "Nur Befehle" … for a Unit.Mind value.</summary>
+    public static string MindText(byte mind)
+    {
+        int cap = CapOf(mind);
+        foreach (var c in MindChoices)
+            if (c.Cap == cap) return c.Label;
+        return MindChoices[0].Label;
+    }
+
+    /// <summary>0.30: the next level and how to get it ("Nächste Stufe: … – Skillbaum „Führung“"), or null at the top.</summary>
+    public static string NextText(int level)
+    {
+        if (level >= MaxLevel) return null;
+        var node = SkillDatabase.Nodes?.FirstOrDefault(n => n.Intelligence == level + 1);
+        return $"Nächste Stufe: {LevelText(level + 1)} – Skillbaum „Führung“ (Taste K){(node != null ? $": {node.Name}" : "")}";
+    }
+
+    /// <summary>0.30: tooltip of the level line: what the level means and how to reach the next one.</summary>
+    public static string Tooltip(WorkerRulesData d)
+    {
+        int level = d?.Level ?? BaseLevel;
+        string s = $"{LevelText(level)}: {Description(level)}";
+        int start = StartOf(d);
+        s += $"\nStart der Welt: {LevelText(start)}";
+        if (NextText(level) is { } next) s += "\n" + next;
+        s += "\nEinzelne Arbeiter kannst du in ihrer Leiste bei „Selbstständigkeit“ niedriger halten.";
+        return s;
+    }
+
+    /// <summary>0.30: "Intelligenz Stufe 2 – Aufgabenwahl" for a worker (with "(gehalten: Nur Befehle)" when held below the team).</summary>
+    public static string UnitText(int teamLevel, byte mind)
+    {
+        int eff = Effective(teamLevel, mind);
+        string s = $"Intelligenz {LevelText(eff)}";
+        if (CapOf(mind) >= 0) s += $" (gehalten: {MindText(mind)})";
+        return s;
     }
 
     /// <summary>Share of an input's wanted amount below which carriers bring more (level 3 plans ahead).</summary>
@@ -227,6 +320,7 @@ public static class IntelligenceRules
         int level = d?.Level ?? BaseLevel;
         int rules = d?.Rules?.Count ?? 0, active = d?.Active?.Count ?? 0;
         string s = $"Arbeiter-Intelligenz {LevelText(level)}";
+        if (level < ChoiceLevel) return s + (level <= OrdersLevel ? " · nur direkte Befehle" : " · wiederholen Befehle") + ", keine Auftragsbörse"; // 0.30
         if (level < RulesLevel) return s;
         s += rules == 0 ? " · keine Regeln" : $" · {rules} Regel{(rules == 1 ? "" : "n")}, {active} aktiv";
         if (d?.RuleAlarm == true) s += " · Alarm durch Regel";

@@ -9,8 +9,9 @@ namespace ModularSandbox.UI;
 /// <param name="Mods">0.18: the mods of the new world (null = the default profile).</param>
 /// <param name="Events">0.18 world option "Ereignisse" as an EventIntensities key ("off", "rare", "normal", "often").</param>
 /// <param name="SeasonDays">0.19 world option "Jahreszeiten": game days per season.</param>
+/// <param name="WorkerStart">0.30 world option "Arbeiter-Intelligenz": the workers' level at the start (0..2, default 2).</param>
 public sealed record NewWorldRequest(string Name, string SeedText, int Width, int Height, bool Needs = false, string Enemies = "normal", ModularSandbox.Game.ModSelection Mods = null,
-    string Events = "normal", int SeasonDays = ModularSandbox.Game.SeasonRules.DefaultSeasonDays);
+    string Events = "normal", int SeasonDays = ModularSandbox.Game.SeasonRules.DefaultSeasonDays, int WorkerStart = ModularSandbox.Game.IntelligenceRules.BaseLevel);
 
 /// <summary>Create-world form: name, seed, size presets or separate width/height (K36).</summary>
 public partial class NewWorldDialog : Control
@@ -46,6 +47,8 @@ public partial class NewWorldDialog : Control
     static readonly (int Days, string Label)[] SeasonLengths = { (2, "Kurz – 2 Tage je Jahreszeit"), (3, "Normal – 3 Tage je Jahreszeit"), (6, "Lang – 6 Tage je Jahreszeit") };
     readonly Label _mods; // 0.18
     readonly OptionButton _events; // 0.18
+    readonly OptionButton _workerStart; // 0.30: start level of worker intelligence, items in the order 2, 1, 0
+    static readonly int[] WorkerStarts = { 2, 1, 0 };
 
     public NewWorldDialog()
     {
@@ -133,6 +136,14 @@ public partial class NewWorldDialog : Control
         _events.Select(Array.IndexOf(ModularSandbox.Game.EventIntensities.All, ModularSandbox.Game.EventIntensities.Normal));
         _events.TooltipText = "Wie oft zufällige Ereignisse geschehen · Aus: keine zufälligen Ereignisse (Folgen schon begonnener Ereignisketten laufen weiter)";
         AddRow(grid, "Ereignisse", _events);
+        // 0.30: worker intelligence at the start; default level 2 (the job board) as in every earlier world.
+        _workerStart = new OptionButton { Name = "WorkerStart", SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.None };
+        _workerStart.AddThemeFontSizeOverride("font_size", 17);
+        foreach (int l in WorkerStarts) _workerStart.AddItem(ModularSandbox.Game.IntelligenceRules.LevelText(l) + (l == ModularSandbox.Game.IntelligenceRules.BaseLevel ? " (Standard)" : ""));
+        _workerStart.Select(0);
+        _workerStart.TooltipText = "Wie selbstständig die Arbeiter am Anfang sind. Stufe 2: suchen sich Arbeit selbst · Stufe 1: wiederholen nur Befehle · "
+            + "Stufe 0: führen nur einzelne Befehle aus. Höhere Stufen lernt der Held im Skillbaum „Führung“.";
+        AddRow(grid, "Arbeiter", _workerStart);
 
         _info = UiTheme.Label("", 14, UiTheme.TextDim);
         _info.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -201,6 +212,7 @@ public partial class NewWorldDialog : Control
         _seasons.Select(1);
         SetMods(null);
         _events.Select(Array.IndexOf(ModularSandbox.Game.EventIntensities.All, ModularSandbox.Game.EventIntensities.Normal)); // 0.18
+        _workerStart.Select(0); // 0.30
         _error.Visible = false;
         Visible = true;
         _name.GrabFocus();
@@ -233,7 +245,8 @@ public partial class NewWorldDialog : Control
             ModularSandbox.Game.EnemyModes.Key(ModularSandbox.Game.EnemyModes.All[Math.Max(0, _enemies.Selected)]), Mods?.Clone(),
             _events.Selected >= 0 && _events.Selected < ModularSandbox.Game.EventIntensities.All.Length
                 ? ModularSandbox.Game.EventIntensities.All[_events.Selected] : ModularSandbox.Game.EventIntensities.Normal, // 0.18
-            SeasonLengths[Math.Clamp(_seasons.Selected, 0, SeasonLengths.Length - 1)].Days)); // 0.19
+            SeasonLengths[Math.Clamp(_seasons.Selected, 0, SeasonLengths.Length - 1)].Days, // 0.19
+            WorkerStarts[Math.Clamp(_workerStart.Selected, 0, WorkerStarts.Length - 1)])); // 0.30
     }
 
     void ApplyPreset(int index)

@@ -9,7 +9,7 @@ using ModularSandbox.World;
 namespace ModularSandbox.UI;
 
 /// <summary>
-/// 0.19 window "Fraktionen und Diplomatie" (toggled with "toggle_diplomacy", P): found, join and leave a player faction,
+/// 0.19 window "Clans und Diplomatie" (0.30; was "Fraktionen und Diplomatie"; toggled with "toggle_diplomacy", P): found, join and leave a clan,
 /// invite players, the stance towards every other faction (Bündnis vorschlagen/annehmen, Krieg erklären, Frieden
 /// anbieten), the stockpile of allies, and trade offers between players (one ware against another, from the stockpile).
 /// Every button sends a DiplomacyCommand / TradeCommand; the window only shows the mirrored TeamStore.
@@ -67,7 +67,7 @@ public partial class DiplomacyWindow : Control
         margin.AddChild(col);
         var header = CraftingStyle.Quiet(UiTheme.HBox(12));
         col.AddChild(header);
-        header.AddChild(CraftingStyle.Text("Fraktionen und Diplomatie", 24, UiTheme.Text, bold: true));
+        header.AddChild(CraftingStyle.Text("Clans und Diplomatie", 24, UiTheme.Text, bold: true));
         var sub = CraftingStyle.Text("Taste " + Core.InputSetup.DescribeAction("toggle_diplomacy", 0, shortForm: true), 15, UiTheme.AccentHover);
         sub.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         header.AddChild(sub);
@@ -177,12 +177,15 @@ public partial class DiplomacyWindow : Control
     string NameOfPlayer(string playerId)
     {
         var p = PlayerList.FirstOrDefault(x => x.PlayerId == playerId || (x.NetId == Me && playerId == LocalPlayerId));
-        return p?.Name ?? "(nicht verbunden)";
+        if (p != null) return p.Name;
+        string known = _teams?.MemberName(playerId); // 0.30: names of offline members (and of the host, whose id guests do not see)
+        return known != null ? $"{known} (nicht verbunden)" : "(nicht verbunden)";
     }
 
     string NameOfNet(int netId) => PlayerList.FirstOrDefault(x => x.NetId == netId)?.Name ?? $"#{netId}";
 
-    int TeamOfInfo(PlayerInfo p) => _teams?.TeamOfPlayer(p.NetId == Me ? LocalPlayerId : p.PlayerId) ?? VillageRules.DefaultTeam;
+    int TeamOfInfo(PlayerInfo p) => p.NetId == Me ? _teams?.TeamOfPlayer(LocalPlayerId) ?? VillageRules.DefaultTeam
+        : _teams?.TeamOfNet(p.NetId, p.PlayerId) ?? VillageRules.DefaultTeam;
 
     readonly List<string> _shown = new();
 
@@ -196,41 +199,67 @@ public partial class DiplomacyWindow : Control
         var own = _teams.Get(mine);
         bool multi = PlayerList.Count > 0;
 
-        // Own faction.
-        Section("Deine Fraktion");
-        string members = own == null ? "alle ohne eigene Fraktion" : string.Join(", ", own.Members.Select(NameOfPlayer));
+        // Own clan (0.30: members are equal; ranks Anführer / Mitglied; invitations, requests, kick, leadership).
+        Section("Dein Clan");
+        string members = own == null ? "alle ohne eigenen Clan" : string.Join(", ", own.Members.Select(m => $"{NameOfPlayer(m)} ({TeamRules.RankOf(own, m)})"));
         Line($"{_teams.NameOf(mine)} – Mitglieder: {members}", UiTheme.Text, 16);
-        Line($"PvP auf diesem Server: {(_teams.Pvp ? "an (nur im Krieg)" : "aus – kein Schaden zwischen Fraktionen")}", UiTheme.TextDim, 14);
-        if (!multi) Line("Eigene Fraktionen gibt es im Mehrspieler.", UiTheme.TextDim, 14);
+        Line($"PvP auf diesem Server: {(_teams.Pvp ? "an (nur im Krieg)" : "aus – kein Schaden zwischen Clans")}", UiTheme.TextDim, 14);
+        if (!multi) Line("Eigene Clans gibt es im Mehrspieler.", UiTheme.TextDim, 14);
+        foreach (var t in _teams.Teams.Where(t => t.Id != mine && t.Invites.Contains(LocalPlayerId)))
+        {
+            var r = Row();
+            r.AddChild(Text($"Einladung in den Clan „{t.Name}“", 15, UiTheme.AccentHover));
+            Btn(r, "Annehmen und hinreisen", () => Send(new DiplomacyCommand("join", t.Id, Travel: true)));
+            Btn(r, "Annehmen, hier bleiben", () => Send(new DiplomacyCommand("join", t.Id)));
+            Btn(r, "Ablehnen", () => Send(new DiplomacyCommand("decline-invite", t.Id)));
+        }
         if (own == null && multi)
         {
             var row = Row();
-            var edit = new LineEdit { PlaceholderText = "Name der Fraktion", Text = _newName, CustomMinimumSize = new Vector2(280, 34), MaxLength = DiplomacyRules.MaxNameLength };
+            var edit = new LineEdit { PlaceholderText = "Name des Clans", Text = _newName, CustomMinimumSize = new Vector2(280, 34), MaxLength = DiplomacyRules.MaxNameLength };
             edit.TextChanged += t => _newName = t;
             row.AddChild(edit);
-            Btn(row, "Fraktion gründen", () => Send(new DiplomacyCommand("found", Name: _newName)));
-            foreach (var t in _teams.Teams.Where(t => t.Invites.Contains(LocalPlayerId)))
-            {
-                var r = Row();
-                r.AddChild(Text($"Einladung von „{t.Name}“", 15, UiTheme.AccentHover));
-                Btn(r, "Annehmen", () => Send(new DiplomacyCommand("join", t.Id)));
-                Btn(r, "Ablehnen", () => Send(new DiplomacyCommand("decline-invite", t.Id)));
-            }
+            Btn(row, "Clan gründen", () => Send(new DiplomacyCommand("found", Name: _newName)));
         }
         else if (own != null)
         {
+            bool leader = TeamRules.IsLeader(own, LocalPlayerId);
+            bool manage = TeamRules.CanControl(_teams, LocalPlayerId, mine, mine, ClanRight.Manage);
+            Line(own.MembersMayAll
+                    ? "Alle Mitglieder steuern alles im Clan wie der Anführer (Gebäude, Dorf, Berufe, Forschung, Lager, Handel)."
+                    : "Nur der Anführer verwaltet den Clan (Abriss, Forschung, Berufe, Lager, Handel); Mitglieder bauen und spielen mit.",
+                UiTheme.TextDim, 14);
+            foreach (string m in own.Members.Where(m => m != LocalPlayerId))
+            {
+                var r = Row();
+                r.AddChild(Text($"{NameOfPlayer(m)} – {TeamRules.RankOf(own, m)}", 15, UiTheme.Text));
+                if (leader) Btn(r, "Zum Anführer machen", () => Send(new DiplomacyCommand("leader", Target: m)));
+                if (manage && !TeamRules.IsLeader(own, m)) Btn(r, "Aus dem Clan entfernen", () => Send(new DiplomacyCommand("kick", Target: m)));
+            }
+            foreach (string q in own.Requests)
+            {
+                var r = Row();
+                r.AddChild(Text($"{NameOfPlayer(q)} möchte beitreten", 15, UiTheme.AccentHover));
+                Btn(r, "Aufnehmen", () => Send(new DiplomacyCommand("accept-request", Target: q)), manage);
+                Btn(r, "Ablehnen", () => Send(new DiplomacyCommand("decline-request", Target: q)), manage);
+            }
             var row = Row();
-            Btn(row, "Fraktion verlassen", () => Send(new DiplomacyCommand("leave")));
+            Btn(row, "Zum Clan reisen", () => Send(new DiplomacyCommand("travel")));
+            Btn(row, "Clan verlassen", () => Send(new DiplomacyCommand("leave")));
+            if (leader)
+                Btn(row, own.MembersMayAll ? "Mitglieder dürfen alles: an" : "Mitglieder dürfen alles: aus",
+                    () => Send(new DiplomacyCommand("setting", Name: own.MembersMayAll ? "all-off" : "all-on")));
+            var inv = Row();
             foreach (var p in PlayerList.Where(p => p.NetId != Me && TeamOfInfo(p) != mine))
             {
                 bool invited = own.Invites.Contains(p.PlayerId);
-                Btn(row, invited ? $"{p.Name} eingeladen" : $"{p.Name} einladen", () => Send(new DiplomacyCommand("invite", Player: p.NetId)), !invited);
+                Btn(inv, invited ? $"{p.Name} eingeladen" : $"{p.Name} einladen", () => Send(new DiplomacyCommand("invite", Player: p.NetId)), !invited && manage);
             }
         }
 
         // Other factions.
         var others = _teams.AllTeams().Where(t => t != mine && (t != VillageRules.DefaultTeam || PlayerList.Any(p => TeamOfInfo(p) == t))).ToList();
-        if (others.Count > 0) Section("Andere Fraktionen");
+        if (others.Count > 0) Section("Andere Clans");
         foreach (int t in others)
         {
             var rel = _teams.RelationOf(mine, t);
@@ -243,6 +272,11 @@ public partial class DiplomacyWindow : Control
             bool theyPropose = rel?.ProposedBy == t && rel.Proposal != null;
             bool iPropose = rel?.ProposedBy == mine && rel.Proposal != null;
             var acts = Row();
+            if (team != null && multi && !team.Members.Contains(LocalPlayerId) && !team.Invites.Contains(LocalPlayerId))
+            {
+                bool asked = team.Requests.Contains(LocalPlayerId);
+                Btn(row, asked ? "Anfrage gesendet" : "Beitritt anfragen", () => Send(new DiplomacyCommand("request", t, Travel: true)), !asked);
+            }
             if (stance == DiplomacyStance.Neutral)
             {
                 if (theyPropose) { Btn(acts, "Bündnis annehmen", () => Send(new DiplomacyCommand("accept", t))); Btn(acts, "Ablehnen", () => Send(new DiplomacyCommand("decline", t))); }
@@ -263,12 +297,12 @@ public partial class DiplomacyWindow : Control
 
         // Trade.
         var partners = PlayerList.Where(p => p.NetId != Me && TeamOfInfo(p) != mine && _teams.Stance(mine, TeamOfInfo(p)) != DiplomacyStance.War).ToList();
-        var trades = _teams.Data.Trades.Where(o => o.FromNet == Me || o.ToNet == Me).ToList();
+        var trades = _teams.Data.Trades.Where(o => o.FromTeam == mine || o.ToTeam == mine).ToList(); // 0.30: the whole clan's offers
         if (partners.Count > 0 || trades.Count > 0) Section("Handel");
         foreach (var o in trades)
         {
             var row = Row();
-            if (o.ToNet == Me)
+            if (o.ToTeam == mine)
             {
                 row.AddChild(Text($"{NameOfNet(o.FromNet)} bietet {DiplomacyRules.LinesText(o.Give)} für {DiplomacyRules.LinesText(o.Want)}", 15, UiTheme.AccentHover));
                 Btn(row, "Annehmen", () => Send(new TradeCommand("accept", o.Id)));
@@ -276,7 +310,7 @@ public partial class DiplomacyWindow : Control
             }
             else
             {
-                row.AddChild(Text($"An {NameOfNet(o.ToNet)}: {DiplomacyRules.LinesText(o.Give)} für {DiplomacyRules.LinesText(o.Want)} (wartet)", 15, UiTheme.TextDim));
+                row.AddChild(Text($"{(o.FromNet == Me ? "" : NameOfNet(o.FromNet) + " ")}an {NameOfNet(o.ToNet)}: {DiplomacyRules.LinesText(o.Give)} für {DiplomacyRules.LinesText(o.Want)} (wartet)", 15, UiTheme.TextDim));
                 Btn(row, "Zurückziehen", () => Send(new TradeCommand("cancel", o.Id)));
             }
         }

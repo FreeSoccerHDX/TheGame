@@ -55,6 +55,7 @@ public sealed partial class GameAuthority
         foreach (var r in NetInterest.Around(p.X, p.Z, NetInterest.EnterRadius)) area.Regions.Add(r);
         _areas[netId] = area;
         _watchers.Remove(netId); // a new connection knows nothing yet
+        FlushFarBuildings(area.Regions); // 0.30 (stage 28): far machines are brought up to date before they are sent
         var snapshot = Snapshot(area.Regions);
         SeedUnitWatcher(netId, snapshot.Units);
         return snapshot;
@@ -147,6 +148,7 @@ public sealed partial class GameAuthority
         {
             var set = new HashSet<RegionKey>(enter);
             AddAreaNodes(nodes, enter);
+            FlushFarBuildings(set); // 0.30 (stage 28): far machines of the regions are brought up to date before they are sent
             foreach (var pile in Piles.All)
                 if (set.Contains(NetInterest.RegionOf(pile.X, pile.Z))) piles.Add(pile.Clone());
             foreach (var b in Buildings.All)
@@ -219,6 +221,7 @@ public sealed partial class GameAuthority
     {
         if (command is not DebugInterestCommand d) return false;
         if (!AllowDebugCommands || !double.IsFinite(d.X) || !double.IsFinite(d.Z)) return true;
+        if (HandleFarSimDebug(netId, d)) return true; // 0.30 (stage 28) test ops (GameAuthority.FarSim.cs)
         switch (d.Op)
         {
             case "teleport":

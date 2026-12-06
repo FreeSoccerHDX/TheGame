@@ -359,6 +359,7 @@ public partial class VillageWindow : Control
         _jobsColumn.AddChild(intelRow);
         _intelLine = CraftingStyle.Text("", 13, new Color(0.56f, 0.71f, 0.94f));
         _intelLine.Name = "Intelligence";
+        _intelLine.MouseFilter = MouseFilterEnum.Pass; // 0.30: tooltip
         _intelLine.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _intelLine.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _intelLine.CustomMinimumSize = new Vector2(ColumnWidth, 0);
@@ -621,7 +622,9 @@ public partial class VillageWindow : Control
         var ov = IntelligenceRules.Overrides(rules, rules?.Level ?? IntelligenceRules.BaseLevel);
         for (int i = 0; i < JobRules.CategoryCount; i++)
             if (ov[i] >= 0) summary[i] = $"{JobRules.NameOf((JobCategory)i)} {JobRules.PriorityText(ov[i])} (Regel)";
-        _intelLine.Text = IntelligenceRules.Summary(rules);
+        int intelLevel = rules?.Level ?? IntelligenceRules.BaseLevel;
+        _intelLine.Text = IntelligenceRules.Summary(rules) + "\n" + IntelligenceRules.Description(intelLevel); // 0.30: what the level means
+        _intelLine.TooltipText = IntelligenceRules.Tooltip(rules); // 0.30: start of the world and the next level
         _rulesPopup.ShowState(rules, _session?.Actions != null);
         _jobsSummary.Text = "Arbeitsverteilung: " + string.Join(" · ", summary);
         JobsText = string.Join(" | ", parts);

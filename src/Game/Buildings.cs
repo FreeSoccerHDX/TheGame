@@ -256,6 +256,9 @@ public sealed class Building
     /// <summary>0.15: seconds of work done on the running upgrade to the next level; null = no upgrade running.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public float? Upgrade { get; set; }
+    /// <summary>0.30 military: training queue and rally point of a Kaserne or Schießstand (MilitaryRules); null for other buildings.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public TroopQueue Troops { get; set; }
 
     /// <summary>Footprint of this building (needs its definition; unknown definition = 1×1).</summary>
     public Footprint GetFootprint(BuildingDef def = null)
@@ -285,6 +288,7 @@ public sealed class Building
         Garrison = Garrison,
         Tier = Tier, // 0.15
         Upgrade = Upgrade,
+        Troops = Troops?.Clone(), // 0.30
     };
 }
 

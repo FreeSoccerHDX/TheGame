@@ -372,7 +372,7 @@ public partial class UnitView : Node3D
         bool selected = _selected.Contains(u.Id);
         f.Ring.Visible = selected;
         if (selected) f.Ring.Rotation = new Vector3(0f, (float)_time * 0.8f, 0f);
-        f.Idle.Visible = (u.IsIdle || u.Resting) && u.Team == LocalTeam; // "Zz": idle or resting (0.12)
+        f.Idle.Visible = UnitRules.CountsAsIdle(u) && u.Team == LocalTeam; // "Zz": idle or resting (0.12); 0.30: not soldiers on guard
         if (f.Idle.Visible) f.Idle.Position = new Vector3(0.18f, WorkerModel.Height + 0.25f + 0.05f * Mathf.Sin((float)_time * 2.5f + u.Id), 0f);
     }
 

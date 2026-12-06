@@ -56,6 +56,7 @@ public partial class UnitView
         _panel = new UnitPanel { Name = "UnitPanel" };
         _panel.IdleClicked += SelectNextIdle;
         _panel.Food.Requested += (id, dir) => SendWorkerFood(id, dir); // 0.15 (UnitFoodGroup)
+        _panel.Mind.Requested += cap => SendWorkerMind(cap); // 0.30 (UnitMindGroup)
         _panel.CanGiveFood = u => WorkerFoodRules.FoodToGive(_view.Session?.Inventory, u) is { } it && WorkerFoodRules.SlotCapacity(it) > (u.FoodItem == it ? u.FoodCount : 0);
         _layer.AddChild(_panel);
         AddChild(_layer);
@@ -100,6 +101,7 @@ public partial class UnitView
     {
         var p = _view.Player;
         if (p == null || p.InBuildMode) return false;
+        if (HandleTroopInput(e)) return true; // 0.30 military: rally point, patrol, hold, stance (UnitControlTroops.cs)
         if (e.IsActionPressed("select_idle_workers"))
         {
             SelectNextIdle();
@@ -153,6 +155,7 @@ public partial class UnitView
 
     public override void _Input(InputEvent e)
     {
+        if (HandleGroupKeys(e)) return; // 0.30 military: Ctrl+1–9 stores a group, 1–9 selects it (UnitControlTroops.cs)
         if (!_pressed) return;
         if (e is InputEventMouseMotion mm)
         {
@@ -270,7 +273,7 @@ public partial class UnitView
         var ids = _selected.OrderBy(id => id).ToList();
         UnitOrderCommand cmd = null;
         double mx, mz;
-        if (PickUnit(screen) is { } enemy && CombatRules.IsHostile(enemy)) // 0.14: attack the enemy
+        if (PickUnit(screen) is { } enemy && (CombatRules.IsHostile(enemy) || IsTroopOrderTarget(enemy))) // 0.14: attack the enemy; 0.30: soldiers also units of other factions (the authority checks war and PvP)
         {
             cmd = new UnitOrderCommand(ids, UnitOrder.Attack, enemy.X, enemy.Z, null, enemy.Id);
             (mx, mz) = (enemy.X, enemy.Z);
@@ -325,6 +328,18 @@ public partial class UnitView
         return cmd;
     }
 
+    /// <summary>0.30: holds the selected workers at a level (cap 0..2) or lets them use the village's level (-1).</summary>
+    public WorkerMindCommand SendWorkerMind(int cap)
+    {
+        var actions = _view.Session?.Actions;
+        var ids = _selected.Where(id => _store.Get(id) is { } u && u.Team == LocalTeam).ToList();
+        if (actions == null || ids.Count == 0) return null;
+        var cmd = new WorkerMindCommand(ids, cap);
+        actions.Send(cmd);
+        _panelRefresh = 0.2;
+        return cmd;
+    }
+
     // ---------------------------------------------------------------- panel
 
     void RefreshPanel()
@@ -339,8 +354,8 @@ public partial class UnitView
             return;
         }
         // 0.13: one worker selected: its tool and carry slots.
-        _panel.SetUnit(units.Count == 1 ? units[0] : null, UnitRules.CarryCapacityWith(_view.Session?.Tech?.Modifier(LocalTeam, TechRules.KeyCarry) ?? 0));
-        string title = units.Count == 1 ? "1 Arbeiter ausgewählt" : $"{units.Count} Arbeiter ausgewählt";
+        _panel.SetUnit(units.Count == 1 && !MilitaryRules.IsSoldier(units[0]) ? units[0] : null, UnitRules.CarryCapacityWith(_view.Session?.Tech?.Modifier(LocalTeam, TechRules.KeyCarry) ?? 0));
+        string title = TroopSelectionTitle(units) ?? (units.Count == 1 ? "1 Arbeiter ausgewählt" : $"{units.Count} Arbeiter ausgewählt"); // 0.30 military
         var jobs = units.GroupBy(UnitRules.JobText).OrderByDescending(g => g.Count()).Select(g => $"{g.Count()}× {g.Key}");
         var loads = units.Where(u => u.CarryCount > 0).GroupBy(u => u.Carry).Select(g => $"{g.Sum(u => u.CarryCount)} {ItemDatabase.NameOf(g.Key)}");
         string line = string.Join(" · ", jobs);
@@ -351,8 +366,14 @@ public partial class UnitView
         var rules = _view.Session?.Village?.RulesOf(LocalTeam);
         int level = rules?.Level ?? IntelligenceRules.BaseLevel;
         string intel = $"Intelligenz {IntelligenceRules.LevelText(level)}";
+        // 0.30: a held worker shows its own level; a selection says how many are held.
+        if (units.Count == 1) intel = IntelligenceRules.UnitText(level, units[0].Mind);
+        else if (units.Count(u => u.Mind != IntelligenceRules.MindTeam) is var heldCount and > 0) intel += $" · {heldCount} gehalten";
+        var minds = units.Select(u => u.Mind).Distinct().ToList();
+        _panel.Mind.Set(minds.Count == 1 ? minds[0] : null, level);
         var squads = units.Select(u => IntelligenceRules.SquadText(rules, u.Squad)).Where(t => t != null).Distinct().ToList();
         if (squads.Count > 0) intel += " · " + string.Join(", ", squads);
         _panel.SetIntelligence(intel);
+        _panel.SetHint(TroopHint(units)); // 0.30 military
     }
 }

@@ -22,7 +22,7 @@
 .PARAMETER SkipHost  Only scenario 1.
 .PARAMETER Strict    The "needs rules" checks also decide the exit code.
 .PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
-                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, assets, scripts, admin, seasons, diplomacy, interest). Only these feature
+                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, seasons, diplomacy, interest, clan, farsim, military). Only these feature
                      steps run (plus connection, sync and log checks), the clients leave early. Agents test their
                      own feature this way; the full run (no -Only) is for the release.
 
@@ -124,7 +124,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
-    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest') }
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -161,11 +161,19 @@ function Test-Seen([string]$group, [string]$viewer, [string]$mover, [string]$mov
     $range = [Math]::Max((($xs | Measure-Object -Maximum).Maximum - ($xs | Measure-Object -Minimum).Minimum),
                          (($zs | Measure-Object -Maximum).Maximum - ($zs | Measure-Object -Minimum).Minimum))
     $matched = 0; $close = 0; $worst = 0.0
-    $j = 0
+    $j = 0; $k = 0
+    # 0.20 interest management: players outside the viewer's area (beyond ~1 km) are sent once a second only (map),
+    # so only samples while the mover is near the viewer count.
+    $vself = @(Get-Samples $viewer 'self')
     foreach ($s in $seen) {
         while ($j -lt $self.Count - 1 -and [Math]::Abs($self[$j + 1].T - $s.T) -le [Math]::Abs($self[$j].T - $s.T)) { $j++ }
         $o = $self[$j]
         if ([Math]::Abs($o.T - $s.T) -gt 200) { continue }
+        if ($vself.Count -gt 0) {
+            while ($k -lt $vself.Count - 1 -and [Math]::Abs($vself[$k + 1].T - $s.T) -le [Math]::Abs($vself[$k].T - $s.T)) { $k++ }
+            $v = $vself[$k]
+            if ([Math]::Sqrt(($v.X - $o.X) * ($v.X - $o.X) + ($v.Z - $o.Z) * ($v.Z - $o.Z)) -gt 900) { continue }
+        }
         $matched++
         $d = [Math]::Sqrt(($o.X - $s.X) * ($o.X - $s.X) + ($o.Z - $s.Z) * ($o.Z - $s.Z))
         if ($d -le 2.5) { $close++ }
@@ -900,6 +908,22 @@ function Test-Interest([string]$name, [string]$label, [string]$authority) {
     Add-Result 'interest' "the server sends $label's area changes (InterestEvent)" ($sv.Count -ge 3) "$($sv.Count) area changes; last: $($sv | Select-Object -Last 1)"
 }
 
+# Far simulation of machines (0.30, stage 28, Main.MpFarSim, GameAuthority.FarSim.cs): the dedicated server places a furnace
+# ~2.5 km from Anna (outside her interest area, far from every player): it keeps working coarsely and its progress is not sent;
+# when she jumps there the region arrives with the furnace up to date, the server runs it fully again and bricks arrive live.
+function Test-FarSim([string]$name, [string]$label) {
+    $placed = Get-Line $name '^\[mp\] farsim: placed '
+    Add-Result 'farsim' "the server places a far furnace that runs coarsely (S2), $label knows the building" ([bool]("$placed" -match 'ok=True')) "$placed"
+    $away = Get-Line $name '^\[mp\] farsim: away '
+    Add-Result 'farsim' "far away the furnace keeps producing on the server, its progress is not sent to $label" ([bool]("$away" -match 'ok=True')) "$away"
+    $there = Get-Line $name '^\[mp\] farsim: there '
+    Add-Result 'farsim' "coming near, $label gets the furnace up to date (units as the time allows) and the server runs it fully" ([bool]("$there" -match 'ok=True')) "$there"
+    $live = Get-Line $name '^\[mp\] farsim: live '
+    Add-Result 'farsim' "near it, further bricks reach $label live" ([bool]("$live" -match 'ok=True')) "$live"
+    $done = Get-Line $name '^\[mp\] farsim: done '
+    Add-Result 'farsim' "the test furnace is removed, $label is back home" ([bool]("$done" -match 'removed=True')) "$done"
+}
+
 # Worker intelligence (0.17, Main.MpIntelligence): the server refuses a rule at level 2; the client learns "Vorausschauende
 # Arbeiter" (team level 3, seen in her mirror) and her priority rule holds; a harmless rule stays and the hero goes back to
 # level 1 (team level 2). The authority logs the same rules state; the dedicated server saves the rules in village.json.
@@ -915,6 +939,26 @@ function Test-Intelligence([string]$name, [string]$label, [string]$authority, [s
         $file = Join-Path $World.FullName 'entities/village.json'
         Add-Result 'intelligence' 'server saves the worker rules with the village (entities/village.json)' ([bool]((Test-Path $file) -and ((Get-Content $file -Raw) -match '"amount":\s*99999'))) "$file"
     }
+}
+
+# Worker intelligence levels 0-2 (0.30, Main.MpWorkerLevels): in the level-2 test world "Gewohnheit" is refused (not
+# needed); $label holds a new worker at "Nur Befehle" (WorkerMindCommand), sees it held at level 0 and idle in her mirror
+# and lets it go. The authority logs the same unit's mind changes and the world's start level 2.
+function Test-WorkerLevels([string]$name, [string]$label, [string]$authority, [string]$authorityLabel) {
+    $r = Get-Line $name '^\[mp\] workerlevels: '
+    Add-Result 'workerlevels' "$label holds a worker at level 0 (Nur Befehle) and lets it go; Gewohnheit refused in a level-2 world" ([bool]("$r" -match 'ok=True')) "$r"
+    if ("$r" -match 'unit #(\d+) held') {
+        $id = $Matches[1]
+        $h = Get-Line $authority "^\[intel\] unit #$id mind=1 \(Nur Befehle\) level=0"
+        Add-Result 'workerlevels' "$authorityLabel holds the same worker at level 0" ([bool]$h) "$h"
+        $f = Get-Line $authority "^\[intel\] unit #$id mind=0 "
+        Add-Result 'workerlevels' "$authorityLabel lets the worker use the village level again" ([bool]$f) "$f"
+    } else {
+        Add-Result 'workerlevels' "$authorityLabel holds the same worker at level 0" $false "no unit in: $r"
+        Add-Result 'workerlevels' "$authorityLabel lets the worker use the village level again" $false "no unit in: $r"
+    }
+    $st = Get-Line $authority '^\[intel\] world start level '
+    Add-Result 'workerlevels' "$authorityLabel runs the test world at start level 2 (default and older worlds)" ([bool]("$st" -match 'level 2$')) "$st"
 }
 
 # Script mods (0.18, Main.MpScripts / MpWatchScripts): $name asks the authority (debug command) to load the example mod
@@ -1198,9 +1242,11 @@ if ($ready) {
     Test-HeroSkills 'anna' 'Anna' 'server' 'the dedicated server' -World $world
     Test-WorldEvents 'anna' 'Anna' 'carl' 'Carl (joining later)' 'server' -JoinedLater -World $world # 0.17
     Test-Intelligence 'anna' 'Anna' 'server' 'the dedicated server' -World $world
+    Test-WorkerLevels 'anna' 'Anna' 'server' 'the dedicated server' # 0.30
     Test-Scripts 'anna' 'Anna' 'server' 'the dedicated server' # 0.18
     Test-Seasons 'anna' 'Anna' 'carl' 'Carl (joining later)' 'server' -JoinedLater -World $world # 0.19
     Test-Interest 'anna' 'Anna' 'server' # 0.20
+    Test-FarSim 'anna' 'Anna' # 0.30 stage 28
     $ufile = if ($world) { Join-Path $world.FullName 'entities/units.json' } else { '' }
     Add-Result 'workers' 'server saves the units (entities/units.json)' ([bool]($ufile -and (Test-Path $ufile) -and ((Get-Content $ufile -Raw) -match '"worker"'))) "$ufile"
     $bfile = if ($world) { Join-Path $world.FullName 'entities/buildings.json' } else { '' }
@@ -1411,6 +1457,105 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'diplomacy') {
     Test-Errors 'diplomacy' @('dsrv', 'dipa', 'dipb')
 }
 
+# ---------------------------------------------------------------- 0.30 clans: members control everything (stage 49)
+
+# A dedicated server with two players: Clara founds "Eichenbund", places a chest with stone and invites Bruno from the
+# player list; Bruno sees the prompt, joins and travels to the clan. Bruno changes the clan's job priorities, starts
+# research, takes the stone out of Clara's chest and builds - all accepted, Clara sees it (and "[Eichenbund]" over
+# Bruno). Clara kicks Bruno; as a non-member his attempts on the clan's chest and his former building are refused.
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'clan') {
+    $cport = Get-FreeUdpPort
+    $cjoin = "127.0.0.1:$cport"
+    $setCS = Write-Settings 'csrv' 'Server' 'f0000000000000000000000000000021'
+    $setCA = Write-Settings 'clana' 'Clara' 'a0000000000000000000000000000021'
+    $setCB = Write-Settings 'clanb' 'Bruno' 'b0000000000000000000000000000021'
+    $cStop = Join-Path $RunDir 'clan_stop.txt'
+    Start-Game 'csrv' @('--server', '--world=ClanTest', '--seed=21', '--size=4000', "--port=$cport", '--bind=127.0.0.1',
+        "--saves=$RunDir\csrv_saves", "--settings=$setCS", "--stop-file=$cStop", '--quit-after=400', '--debug-commands', '--village-sites-only') -Server | Out-Null
+    $cReady = Wait-Line 'csrv' '^\[server\] ready' 90
+    Add-Result 'clan' 'server for the clan test starts' ([bool]$cReady) "$cReady"
+    if ($cReady) {
+        Start-Game 'clana' @("--join=$cjoin", '--name=Clara', '--mp-test=clana', '--mp-time=220', "--saves=$RunDir\clana_saves", "--settings=$setCA") | Out-Null
+        Start-Game 'clanb' @("--join=$cjoin", '--name=Bruno', '--mp-test=clanb', '--mp-time=220', "--saves=$RunDir\clanb_saves", "--settings=$setCB") | Out-Null
+        Wait-Exit 'clana' 320 | Out-Null
+        Wait-Exit 'clanb' 120 | Out-Null
+        $checks = @(
+            @('clana', '^\[mp\] clan: founded ', 'Clara founds the clan and places a chest with stone'),
+            @('clana', '^\[mp\] clan: member joined=', 'Clara sees Bruno join and "[Eichenbund]" over his head'),
+            @('clanb', '^\[mp\] clan: invitation seen=', 'Bruno gets the invitation prompt'),
+            @('clanb', '^\[mp\] clan: joined=', 'Bruno joins and travels to the clan''s town centre'),
+            @('clanb', '^\[mp\] clan: member changed job priority', 'Bruno changes the clan''s job priorities (accepted)'),
+            @('clanb', '^\[mp\] clan: member started research', 'Bruno starts research for the clan (accepted)'),
+            @('clanb', '^\[mp\] clan: member took from the leader''s chest', 'Bruno opens Clara''s chest and takes the stone (accepted)'),
+            @('clanb', '^\[mp\] clan: member built ', 'Bruno builds for the clan (accepted)'),
+            @('clana', '^\[mp\] clan: leader sees the member''s work', 'Clara sees priorities, research, chest and building change'),
+            @('clana', '^\[mp\] clan: kicked=', 'Clara kicks Bruno'),
+            @('clanb', '^\[mp\] clan: after the kick ', 'after the kick Bruno (non-member) is refused on the clan''s things'),
+            @('clana', '^\[mp\] clan: window shows ', 'Clara''s clan window shows clan, rank and setting')
+        )
+        foreach ($c in $checks) {
+            $l = Get-Line $c[0] $c[1]
+            Add-Result 'clan' $c[2] ([bool]("$l" -match 'ok=True')) "$l"
+        }
+        $srvJoin = Get-Line 'csrv' '^\[diplomacy\] #\d+ joined team \d+.*travelled'
+        $srvKick = Get-Line 'csrv' '^\[diplomacy\] #\d+ kicked #\d+ from team \d+'
+        $srvRefused = @(Read-Log 'csrv' | Where-Object { $_ -match '^\[diplomacy\] #\d+ refused \w+Command on #\d+ of team \d+: Das geh' }).Count
+        Add-Result 'clan' 'the server applied join (with travel) and kick and refused the non-member' ([bool]$srvJoin -and [bool]$srvKick -and $srvRefused -ge 1) "$srvJoin | $srvKick | refused $srvRefused"
+    }
+    [IO.File]::WriteAllText($cStop, 'stop')
+    Wait-Exit 'csrv' 90 | Out-Null
+    if ($cReady) {
+        $cWorld = Get-ChildItem "$RunDir\csrv_saves" -Recurse -Directory -Filter 'World_*' -ErrorAction SilentlyContinue | Select-Object -First 1
+        $cfile = if ($cWorld) { Join-Path $cWorld.FullName 'entities/teams.json' } else { '' }
+        $cjson = if ($cfile -and (Test-Path $cfile)) { [IO.File]::ReadAllText($cfile) } else { '' }
+        Add-Result 'clan' 'server saves the clan with leader and setting (entities/teams.json)' ([bool]($cjson -match 'Eichenbund' -and $cjson -match '"membersMayAll":\s*true')) "$cfile"
+    }
+    Test-Errors 'clan' @('csrv', 'clana', 'clanb')
+}
+
+# ---------------------------------------------------------------- 0.30 military (troops, Kaserne, commands by team)
+
+# A dedicated server with two players of team 1: Mia puts up a Kaserne (debug), trains two Krieger from the stockpile,
+# moves them and sets them defensive; Ole (same team) holds and moves the same soldiers and Mia sees it; then Ole founds
+# an own faction and his orders for those soldiers are refused (notice) and change nothing.
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'military') {
+    $mport = Get-FreeUdpPort
+    $mjoin = "127.0.0.1:$mport"
+    $setMS = Write-Settings 'msrv' 'Server' 'f0000000000000000000000000000051'
+    $setMA = Write-Settings 'mila' 'Mia' 'a0000000000000000000000000000051'
+    $setMB = Write-Settings 'milb' 'Ole' 'b0000000000000000000000000000051'
+    $mStop = Join-Path $RunDir 'military_stop.txt'
+    Start-Game 'msrv' @('--server', '--world=MilTest', '--seed=51', '--size=4000', "--port=$mport", '--bind=127.0.0.1',
+        "--saves=$RunDir\msrv_saves", "--settings=$setMS", "--stop-file=$mStop", '--quit-after=400', '--debug-commands', '--village-sites-only') -Server | Out-Null
+    $mReady = Wait-Line 'msrv' '^\[server\] ready' 90
+    Add-Result 'military' 'server for the military test starts' ([bool]$mReady) "$mReady"
+    if ($mReady) {
+        Start-Game 'mila' @("--join=$mjoin", '--name=Mia', '--mp-test=mila', '--mp-time=200', "--saves=$RunDir\mila_saves", "--settings=$setMA") | Out-Null
+        Start-Game 'milb' @("--join=$mjoin", '--name=Ole', '--mp-test=milb', '--mp-time=200', "--saves=$RunDir\milb_saves", "--settings=$setMB") | Out-Null
+        Wait-Exit 'mila' 300 | Out-Null
+        Wait-Exit 'milb' 120 | Out-Null
+        $tr = Get-Line 'mila' '^\[mp\] military: train '
+        Add-Result 'military' 'Mia trains two Krieger at the Kaserne (paid from the stockpile)' ([bool]("$tr" -match 'ok=True')) "$tr"
+        $cm = Get-Line 'mila' '^\[mp\] military: commands '
+        Add-Result 'military' 'Mia moves them and sets them defensive' ([bool]("$cm" -match 'ok=True')) "$cm"
+        $mb = Get-Line 'milb' '^\[mp\] military: member '
+        Add-Result 'military' 'Ole (same team) holds and moves the same soldiers' ([bool]("$mb" -match 'ok=True')) "$mb"
+        $os = Get-Line 'mila' '^\[mp\] military: other member'
+        Add-Result 'military' 'Mia sees the orders of her team mate' ([bool]("$os" -match 'ok=True')) "$os"
+        $rf = Get-Line 'milb' '^\[mp\] military: other faction '
+        Add-Result 'military' 'after founding an own faction Ole''s orders are refused (notice, soldiers unchanged)' ([bool]("$rf" -match 'ok=True')) "$rf"
+        $kp = Get-Line 'mila' '^\[mp\] military: after the other faction'
+        Add-Result 'military' 'Mia''s soldiers kept her team''s orders' ([bool]("$kp" -match 'ok=True')) "$kp"
+        $srvQ = Get-Line 'msrv' '^\[military\] #\d+ team 1 queued 2 troop\.warrior'
+        $srvT = @(Read-Log 'msrv' | Where-Object { $_ -match '^\[military\] team 1 trained troop\.warrior' }).Count
+        $srvR = Get-Line 'msrv' '^\[military\] #\d+ refused stance for 2 soldiers of team 1'
+        Add-Result 'military' 'the server trained both and refused the foreign faction''s order' ([bool]$srvQ -and $srvT -ge 2 -and [bool]$srvR) "$srvQ | trained $srvT | $srvR"
+    }
+    [IO.File]::WriteAllText($mStop, 'stop')
+    Wait-Exit 'msrv' 90 | Out-Null
+    Test-Errors 'military' @('msrv', 'mila', 'milb')
+}
+
 # ---------------------------------------------------------------- scenario 2: host ("Fuer Mitspieler oeffnen")
 
 if (-not $SkipHost) {
@@ -1501,6 +1646,7 @@ if (-not $SkipHost) {
         Test-HeroSkills 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-WorldEvents 'dora' 'Dora' 'hanna' 'Hanna (host)' 'hanna' -HostLate # 0.17
         Test-Intelligence 'dora' 'Dora' 'hanna' 'Hanna (host)'
+        Test-WorkerLevels 'dora' 'Dora' 'hanna' 'Hanna (host)' # 0.30
         Test-Scripts 'dora' 'Dora' 'hanna' 'Hanna (host)' 'hanna' 'Hanna (host)' # 0.18
         Test-Seasons 'dora' 'Dora' 'hanna' 'Hanna (host)' 'hanna' # 0.19
         # The host keeps running after Dora left (her well worker still fills the water stock): one of the states

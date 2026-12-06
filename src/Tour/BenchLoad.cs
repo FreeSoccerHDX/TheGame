@@ -15,6 +15,7 @@ namespace ModularSandbox;
 //   <godot> --headless --path . -- --bench-load=small|large|huge [--bench-workers=N] [--bench-world=METRES]
 //       [--bench-buildings=N] [--bench-enemies=N] [--bench-seconds=S] [--bench-warmup=S] [--bench-seed=TEXT]
 //       [--bench-out=FILE.json] [--no-events] [--no-factions] [--bench-keep-save=DIR]
+//       [--bench-machines=N] [--no-farsim]   (0.30: machine sites, far simulation of machines off)
 //
 // Real terrain and resource nodes (WorldGenerator, ResourceField), the authority alone in a tight loop
 // (LoadBench, src/Net/LoadBench.cs). Writes FILE.json and FILE.csv (default: user://bench/), prints
@@ -47,6 +48,8 @@ public partial class Main
             o.Warmup = Math.Max(0, D("bench-warmup", o.Warmup));
             o.Events = !_args.Has("no-events");
             o.Factions = !_args.Has("no-factions");
+            o.FarSim = !_args.Has("no-farsim"); // 0.30 (stage 28): S1 everywhere (A/B)
+            o.MachineSites = Math.Max(-1, I("bench-machines", o.MachineSites));
             if (_args.Get("bench-keep-save") is { Length: > 0 } keep)
             {
                 o.SaveFolder = keep;
@@ -94,6 +97,7 @@ public partial class Main
                 if (s.Depth == 0 || s.AvgMs >= 0.01)
                     GD.Print(FormattableString.Invariant($"[bench-load]   {new string(' ', s.Depth * 2)}{s.Name,-18} median {s.MedianMs,7:0.000}  p95 {s.P95Ms,7:0.000}  p99 {s.P99Ms,7:0.000}  avg {s.AvgMs,7:0.000}  max {s.MaxMs,7:0.00} ms"));
             GD.Print(FormattableString.Invariant($"[bench-load] units: active {r.Units.Active} coarse {r.Units.Coarse}, path searches {r.Units.PathSearchesPerSecond}/s, ms/s search {r.Units.SearchMsPerSecond} active {r.Units.ActiveMsPerSecond} coarse {r.Units.CoarseMsPerSecond} separate {r.Units.SeparateMsPerSecond} net {r.Units.NetMsPerSecond} jobs {r.Units.JobsMsPerSecond} (board {r.Units.BoardMsPerSecond}, {r.Units.BoardChecksPerSecond} checks/s); orders {string.Join(" ", r.Units.Orders)}, resting {r.Units.Resting}, auto {r.Units.Auto}"));
+            GD.Print(FormattableString.Invariant($"[bench-load] machines: {r.MachineSites} sites, far simulation {(r.FarSim ? "on" : "off")}, near {r.NearBuildings} far {r.FarBuildings}, {r.MachineStepsPerSecond} machine steps/s, units {r.MachineUnits}, generator fuel {r.GeneratorFuelBurned}"));
             GD.Print("[bench-load] slowest ticks: " + string.Join(", ", r.SlowestTicks ?? new()));
             GD.Print(FormattableString.Invariant($"[bench-load] save {r.SaveMs:0} ms (capture {r.SaveCaptureMs:0.0} ms main thread, write {r.SaveWriteMs:0} ms background, {r.SaveTicksDuringWrite} ticks meanwhile, max {r.SaveMaxTickMs:0.0} ms) {r.SaveBytes / 1048576.0:0.00} MB in {r.SaveFiles} files (largest: {string.Join(", ", r.SaveLargest ?? new())}), load {r.LoadMs:0} ms verified {r.LoadVerified}{(r.SaveError != null ? " error: " + r.SaveError : "")}; GC {r.Gc}; wall {r.WallSeconds} s; events fired {r.EventsFired}"));
             GD.Print($"[bench-load] result -> {outFile}");

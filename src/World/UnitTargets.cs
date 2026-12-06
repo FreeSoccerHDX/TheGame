@@ -204,6 +204,11 @@ public partial class UnitView
     TargetInfo TargetOf(Unit u)
     {
         var t = new TargetInfo { Text = "untätig", Color = ColIdle, Ring = 0.6f };
+        if (MilitaryRules.IsSoldier(u) && u.Order is UnitOrder.Idle or UnitOrder.Patrol) // 0.30 military: guarding, fighting or patrolling, never "untätig"
+        {
+            t.Text = u.Activity == UnitActivity.Work ? "kämpft" : u.Order == UnitOrder.Patrol ? "Patrouille" : "bewacht";
+            return t;
+        }
         var buildings = _view.Session?.Buildings;
         Building b = u.Target != 0 ? buildings?.Get(u.Target) : null;
         if (u.Activity == UnitActivity.Inside && b != null)

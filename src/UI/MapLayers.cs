@@ -176,12 +176,30 @@ public static class MapLayers
                 var p = c.ToScreen(rp.WorldX, rp.WorldZ);
                 if (!c.OnCanvas(p, 30f)) continue;
                 DrawArrow(c.Canvas, p, rp.Facing, color, 7f);
+                // 0.30 clans: "Name [Clan]" in the clan's colour.
+                int team = rp.Info == null ? VillageRules.DefaultTeam : c.Session?.Teams?.TeamOfNet(rp.Info.NetId, rp.Info.PlayerId) ?? VillageRules.DefaultTeam;
+                string label = (rp.Info?.Name ?? "") + (team != VillageRules.DefaultTeam ? $" [{c.Session.Teams.NameOf(team)}]" : "");
+                var labelColor = team != VillageRules.DefaultTeam ? MapDrawContext.TeamColor(team).Lightened(0.45f) : color.Lightened(0.5f);
                 if (!c.Compact && font != null)
-                    c.Canvas.DrawStringOutline(font, p + new Vector2(9f, 4f), rp.Info?.Name ?? "", HorizontalAlignment.Left, -1, 13, 4, Colors.Black);
+                    c.Canvas.DrawStringOutline(font, p + new Vector2(9f, 4f), label, HorizontalAlignment.Left, -1, 13, 4, Colors.Black);
                 if (!c.Compact && font != null)
-                    c.Canvas.DrawString(font, p + new Vector2(9f, 4f), rp.Info?.Name ?? "", HorizontalAlignment.Left, -1, 13, color.Lightened(0.5f));
+                    c.Canvas.DrawString(font, p + new Vector2(9f, 4f), label, HorizontalAlignment.Left, -1, 13, labelColor);
             }
         }
+        // 0.30 clans: the clan's name at each of its town centres.
+        var teams = c.Session?.Teams;
+        if (!c.Compact && font != null && teams != null && teams.Teams.Count > 0 && c.Session.Buildings != null)
+            foreach (var b in c.Session.Buildings.All)
+            {
+                if (b.Def != VillageRules.TownCenter || VillageRules.TeamOf(b) == VillageRules.DefaultTeam || teams.Get(b.Team) == null) continue;
+                var p = c.ToScreen(b.X, b.Z) + new Vector2(0f, 18f);
+                if (!c.OnCanvas(p, 60f)) continue;
+                string name = teams.NameOf(b.Team);
+                var size = font.GetStringSize(name, HorizontalAlignment.Left, -1, 14);
+                var at = p - new Vector2(size.X * 0.5f, 0f);
+                c.Canvas.DrawStringOutline(font, at, name, HorizontalAlignment.Left, -1, 14, 4, Colors.Black);
+                c.Canvas.DrawString(font, at, name, HorizontalAlignment.Left, -1, 14, MapDrawContext.TeamColor(b.Team).Lightened(0.45f));
+            }
         var hero = c.World?.Player;
         if (hero != null)
         {

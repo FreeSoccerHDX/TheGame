@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 16;
+    public const int ProtocolVersion = 17;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -151,6 +151,10 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(TradeCommand), "team-trade")]
 [JsonDerivedType(typeof(HitBuildingCommand), "hit-building")]
 [JsonDerivedType(typeof(DebugInterestCommand), "interest-debug")] // 0.20 interest management (tests)
+[JsonDerivedType(typeof(WorkerMindCommand), "worker-mind")] // 0.30 worker intelligence levels 0-2
+[JsonDerivedType(typeof(TrainTroopsCommand), "troop-train")] // 0.30 military (GameAuthority.Military.cs)
+[JsonDerivedType(typeof(TroopCommand), "troop")]
+[JsonDerivedType(typeof(DebugTroopsCommand), "troop-debug")]
 public abstract record GameCommand;
 
 /// <summary>One tool swing hit the node (sent at the strike moment of the animation).</summary>
@@ -350,6 +354,8 @@ public sealed record EventChoiceCommand(long Entry, int Option) : GameCommand;
 public sealed record DebugEventCommand(string Id, string Op = "fire") : GameCommand;
 /// <summary>0.17: replaces the if-then rules of the own team (GameAuthority.Intelligence.cs; adding rules needs intelligence level 3).</summary>
 public sealed record SetWorkerRulesCommand(List<WorkerRule> Rules) : GameCommand;
+/// <summary>0.30: holds own workers at a level (Cap 0..2) or lets them act on the team's level (Cap -1); Unit.Mind (GameAuthority.WorkerMind.cs).</summary>
+public sealed record WorkerMindCommand(List<long> Units, int Cap) : GameCommand;
 /// <summary>0.18 tests: "load" the scripts of Mod (GameAuthority.ScriptCatalogue, also switched-off mods), "unload" them, or queue "hook" Hook now (needs debug commands).</summary>
 public sealed record DebugScriptCommand(string Op, string Mod = null, string Hook = null) : GameCommand;
 /// <summary>0.19: a chat line; text starting with '/' is an admin command (checked by the authority, GameAuthority.Admin.cs).</summary>
@@ -427,6 +433,7 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(AdminStateEvent), "admins")]
 [JsonDerivedType(typeof(TeamsEvent), "teams")] // 0.19 player factions and diplomacy
 [JsonDerivedType(typeof(InterestEvent), "interest")] // 0.20 interest management (NetInterest.cs)
+[JsonDerivedType(typeof(TroopArrowEvent), "troop-arrow")] // 0.30 military
 public abstract record GameEvent;
 
 /// <summary>
@@ -575,10 +582,14 @@ public sealed record WorldEventEvent(EventEntry Entry, List<EventBuff> Buffs, do
 public sealed record LightningEvent(double X, double Z) : GameEvent;
 
 /// <summary>0.19 player factions (GameAuthority.Diplomacy.cs): Op "found" (Name), "invite" (Player = net id), "join" / "decline-invite"
-/// (Team), "leave", and towards Team: "alliance" (propose or accept), "peace", "war", "accept", "decline".</summary>
-public sealed record DiplomacyCommand(string Op, int Team = 0, int Player = 0, string Name = null) : GameCommand;
+/// (Team), "leave", and towards Team: "alliance" (propose or accept), "peace", "war", "accept", "decline".
+/// 0.30 clans: "join" with Travel = the hero moves to the clan's town centre; "request" (Team: ask to join), "accept-request" /
+/// "decline-request" (Target = player id), "kick" (Target), "leader" (Target: hand over), "setting" (Name "all-on"/"all-off"),
+/// "travel" (to the own clan's town centre). Target = stable player id (also for members who are offline).</summary>
+public sealed record DiplomacyCommand(string Op, int Team = 0, int Player = 0, string Name = null, string Target = null, bool Travel = false) : GameCommand;
 /// <summary>0.19 trade between players of different teams: Op "offer" (To = net id, Give from the own stockpile, Want from
-/// the other's), "accept" / "decline" (receiver, Id), "cancel" (sender, Id). Accepting moves all goods or none.</summary>
+/// the other's), "accept" / "decline" (receiver, Id), "cancel" (sender, Id). Accepting moves all goods or none.
+/// 0.30: any member of the receiving clan may accept/decline, any member of the sending clan may cancel.</summary>
 public sealed record TradeCommand(string Op, long Id = 0, int To = 0, List<ItemStack> Give = null, List<ItemStack> Want = null) : GameCommand;
 /// <summary>0.19 PvP: one hero blow on a building of another team (needs war and the server setting PvP).</summary>
 public sealed record HitBuildingCommand(long BuildingId) : GameCommand;
@@ -690,3 +701,18 @@ public interface IPlayerDirectory
 
 /// <summary>"Beitreten" in the multiplayer dialog.</summary>
 public sealed record JoinRequest(string Address, int Port, string PlayerName, string Password = null);
+
+// ---------------------------------------------------------------- 0.30 military (src/Game/Military.cs, GameAuthority.Military.cs)
+
+/// <summary>Queue <paramref name="Count"/> soldiers of <paramref name="Kind"/> at a Kaserne or Schießstand in reach (paid from the team's stockpile); a negative count cancels that many of the kind (null = any) from the end, with a refund.</summary>
+public sealed record TrainTroopsCommand(long BuildingId, string Kind, int Count) : GameCommand;
+/// <summary>
+/// An order for soldiers of the own team: Op "patrol" (between where each stands and (X, Z)), "hold" (stand ground here),
+/// "stance" (Value: TroopStance), "stop" (guard where they stand), "rally" (Target = a troop building: new soldiers walk to (X, Z);
+/// Units may be empty). Moving and attacking use UnitOrderCommand.
+/// </summary>
+public sealed record TroopCommand(List<long> Units, string Op, double X = 0, double Z = 0, long Target = 0, int Value = 0) : GameCommand;
+/// <summary>Tests only (AllowDebugCommands): Op "spawn" (Count soldiers of Kind at (X, Z) for the sender's team), "advance" (Value seconds of training at Building), "upkeep" (pay now), "xp" (Value experience to the unit Building), "clear" (remove the team's soldiers and queues), "building" (a finished troop building Kind at (X, Z)).</summary>
+public sealed record DebugTroopsCommand(string Op, string Kind = null, double X = 0, double Z = 0, int Count = 0, long Building = 0, double Value = 0) : GameCommand;
+/// <summary>An archer shot an arrow from (FromX, FromZ) at a unit (to the players near it; the damage is applied at once like a tower's).</summary>
+public sealed record TroopArrowEvent(long Unit, long Target, double FromX, double FromZ, double ToX, double ToZ) : GameEvent;

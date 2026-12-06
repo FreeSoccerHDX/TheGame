@@ -12,7 +12,7 @@ public sealed class WorldMetadata
     public DateTime LastPlayedUtc { get; set; }
     public double PlayTimeSeconds { get; set; }
     public int SchemaVersion { get; set; } = SaveSystem.SchemaVersion;
-    public string GameVersion { get; set; } = "0.20.0";
+    public string GameVersion { get; set; } = "0.30.0";
     public int GeneratorVersion { get; set; } = World.WorldGenerator.Version;
     public int ModifierContractVersion { get; set; } = 1;
     /// <summary>World clock: in-game hours since day 1, 00:00 (stage 29); null in older saves = a new day at 08:00.</summary>
@@ -44,6 +44,8 @@ public sealed class WorldConfig
     public string Events { get; set; }
     /// <summary>0.19 world option "Jahreszeiten": world days of one season; missing in older saves = null = 3 (SeasonRules.DefaultSeasonDays).</summary>
     public int? SeasonDays { get; set; }
+    /// <summary>0.30 world option "Arbeiter-Intelligenz": the workers' level at the start (0..2); missing in older saves = null = 2.</summary>
+    public int? WorkerStart { get; set; }
     /// <summary>0.19 server setting: damage between player factions at war (null/false = off; --pvp=on overrides).</summary>
     public bool? Pvp { get; set; }
 }

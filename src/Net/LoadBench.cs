@@ -177,6 +177,27 @@ public static class LoadBench
             ring++;
         }
 
+        // 0.30 (stage 28): machine sites round robin over the camps (the home camp first: near the host, S1; the rest far, S2):
+        // a furnace with stone and charcoal, a saw with wood, and a wood generator, a pole and a lamp (a small power network).
+        int sites = o.MachineSitesOrDefault;
+        for (int k = 0; k < sites && camps.Count > 0; k++)
+        {
+            var c = camps[k % camps.Count];
+            int ring2 = k / camps.Count;
+            int mx = (int)Math.Floor(c.X) - 30 - ring2 * 12, mz = (int)Math.Floor(c.Z) + 20;
+            var furnace = a.Buildings.Add(new Building { Def = "building.furnace", X = mx, Z = mz, Team = team });
+            var saw = a.Buildings.Add(new Building { Def = "building.saw", X = mx + 4, Z = mz, Team = team });
+            var gen = a.Buildings.Add(new Building { Def = PowerRules.BurnerGenerator, X = mx, Z = mz + 4, Team = team, Storage = new List<SlotData>() });
+            a.Buildings.Add(new Building { Def = PowerRules.Pole, X = mx + 2, Z = mz + 4, Team = team });
+            a.Buildings.Add(new Building { Def = PowerRules.Lamp, X = mx + 3, Z = mz + 4, Team = team });
+            buildings += 5;
+            if (BuildingDatabase.Get("building.furnace") == null) continue; // data without machines (smoke tests)
+            a.InsertInto(furnace, "item.stone", 200);
+            a.InsertInto(furnace, "item.charcoal", 50);
+            a.InsertInto(saw, "item.wood", 100);
+            a.InsertInto(gen, "item.sticks", 50); // 15 s each: several burn in a run
+        }
+
         // Workers (spread a little around each camp).
         int workers = 0;
         foreach (var c in camps)
@@ -237,6 +258,7 @@ public static class LoadBench
     {
         var sink = new CountingSink { Inner = a.Sink, ClientId = ClientNetId };
         a.Sink = sink;
+        a.FarSimEnabled = o.FarSim; // 0.30 (stage 28)
         layout ??= Populate(a, o, height, spawn, log);
         // 0.20: the simulated client is a guest with an interest area (what a network server would send it).
         if (a.TryGetPosition(ClientNetId, out _, out _))
@@ -266,6 +288,12 @@ public static class LoadBench
             for (int i = 0; i < warm; i++) Step(a, dt, i, eventIds, o, ref fired);
             a.UnitStats.ResetTotals();
             sink.Reset();
+            // 0.30 (stage 28): machine units and generator fuel of the measured run (far ones brought up to date at both ends).
+            a.FlushFarBuildings();
+            int units0 = MachineUnits(a), fuel = 0;
+            Action<Building, string> burnt = (b, item) => fuel++;
+            a.FuelBurned += burnt;
+            long steps0 = a.FarStats.NearSteps + a.FarStats.CoarseSteps + a.FarStats.SubSteps;
 
             int n = Math.Max(1, (int)Math.Round(o.Seconds / dt));
             var total = new double[n];
@@ -306,6 +334,15 @@ public static class LoadBench
                 Auto = a.Units.All.Count(u => u.Auto),
                 Orders = a.Units.All.GroupBy(u => u.Order.ToString()).OrderBy(g => g.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count()),
             };
+            a.FlushFarBuildings();
+            a.FuelBurned -= burnt;
+            result.FarSim = o.FarSim;
+            result.MachineSites = o.MachineSitesOrDefault;
+            result.MachineUnits = MachineUnits(a) - units0;
+            result.GeneratorFuelBurned = fuel;
+            result.FarBuildings = a.FarStats.Far;
+            result.NearBuildings = a.FarStats.Near;
+            result.MachineStepsPerSecond = Math.Round((a.FarStats.NearSteps + a.FarStats.CoarseSteps + a.FarStats.SubSteps - steps0) / sec, 1);
             result.NetBytesPerSecond = Math.Round(sink.Bytes / sec);
             result.NetEventsPerSecond = Math.Round(sink.Events / sec, 1);
             result.NetBroadcastsPerSecond = Math.Round(sink.Broadcasts / sec, 1);
@@ -357,6 +394,14 @@ public static class LoadBench
         }
         result.Summary = Summary(result);
         return result;
+    }
+
+    /// <summary>0.30: units finished by all machines so far (MachineState.Produced).</summary>
+    static int MachineUnits(GameAuthority a)
+    {
+        int n = 0;
+        foreach (var b in a.Buildings.All) n += b.Machine?.Produced ?? 0;
+        return n;
     }
 
     static string TopSection(Dictionary<string, double[]> sections, int i)
@@ -493,7 +538,7 @@ public static class LoadBench
         return Inv($"Last/load {r.Preset}: {r.Workers} Arbeiter/workers, {r.Buildings} Gebäude/buildings, {r.Enemies} Gegner/enemies, {r.Settlements} Siedlungen/settlements, Welt/world {r.WorldSize}² | ")
                + Inv($"Takt/tick Median/median {r.Tick?.MedianMs:0.000} ms, p95 {r.Tick?.P95Ms:0.000}, p99 {r.Tick?.P99Ms:0.000}, max {r.Tick?.MaxMs:0.00} | teuerste/top (Ø ms): {string.Join(", ", top)} | ")
                + Inv($"Speicher/memory {r.ManagedMb:0} MB verwaltet/managed, {r.WorkingSetMb:0} MB gesamt/working set | ")
-               + Inv($"Speichern/save {r.SaveMs:0} ms {r.SaveBytes / 1048576.0:0.00} MB (Hauptthread/main thread {r.SaveCaptureMs:0.0} ms, Hintergrund/background {r.SaveWriteMs:0} ms), Laden/load {r.LoadMs:0} ms {(r.LoadVerified ? "ok" : "FEHLER/ERROR")} | Snapshot {r.SnapshotBytes / 1024.0:0} KB (Gast/guest {r.AreaSnapshotBytes / 1024.0:0} KB) | Netz/net {r.NetBytesPerSecond / 1024.0:0.0} KB/s");
+               + Inv($"Speichern/save {r.SaveMs:0} ms {r.SaveBytes / 1048576.0:0.00} MB (Hauptthread/main thread {r.SaveCaptureMs:0.0} ms, Hintergrund/background {r.SaveWriteMs:0} ms), Laden/load {r.LoadMs:0} ms {(r.LoadVerified ? "ok" : "FEHLER/ERROR")} | Snapshot {r.SnapshotBytes / 1024.0:0} KB (Gast/guest {r.AreaSnapshotBytes / 1024.0:0} KB) | Netz/net {r.NetBytesPerSecond / 1024.0:0.0} KB/s | Maschinen/machines {r.MachineSites}×5 S2={(r.FarSim ? "an/on" : "aus/off")} fern/far {r.FarBuildings} Stück/units {r.MachineUnits} Brennstoff/fuel {r.GeneratorFuelBurned}");
     }
 
     /// <summary>0.20: compressed size of the big parts of a snapshot ("[bench-load] snapshot parts: nodes=.. KB ...").</summary>
@@ -567,6 +612,10 @@ public sealed class LoadBenchOptions
     public int Seed = 4242;
     public bool Factions = true;
     public bool Events = true;
+    /// <summary>0.30 (stage 28): machine sites (furnace, saw, wood generator, pole, lamp; filled for the whole run), -1 = preset default.</summary>
+    public int MachineSites = -1;
+    /// <summary>0.30: far machines, stations, power networks and millers run coarsely (S2); false = S1 everywhere (--no-farsim).</summary>
+    public bool FarSim = true;
     /// <summary>Folder for the save test (default: a temporary folder, deleted afterwards unless <see cref="KeepSave"/>).</summary>
     public string SaveFolder;
     public bool KeepSave;
@@ -576,6 +625,9 @@ public sealed class LoadBenchOptions
         Name = p.Name, WorldSize = p.WorldSize, Workers = p.Workers, Buildings = p.Buildings, Enemies = p.Enemies,
         Seconds = p.Seconds, Warmup = p.Warmup,
     };
+
+    /// <summary>0.30: machine sites of this run (MachineSites, or one per 25 planned buildings, at least 2).</summary>
+    public int MachineSitesOrDefault => MachineSites >= 0 ? MachineSites : Math.Max(2, Buildings / 25);
 }
 
 public sealed record LoadBenchCamp(double X, double Z, int Workers);
@@ -665,5 +717,14 @@ public sealed class LoadBenchResult
     public string SaveError { get; set; }
     public string Machine { get; set; }
     public string StartedUtc { get; set; }
+    /// <summary>0.30 (stage 28): far simulation on, machine sites, units the machines finished and generator fuel burnt in the measured run.</summary>
+    public bool FarSim { get; set; }
+    public int MachineSites { get; set; }
+    public int MachineUnits { get; set; }
+    public int GeneratorFuelBurned { get; set; }
+    /// <summary>0.30: machines and stations running coarsely / fully at the end, and their (sub-)steps per second.</summary>
+    public int FarBuildings { get; set; }
+    public int NearBuildings { get; set; }
+    public double MachineStepsPerSecond { get; set; }
     public string Summary { get; set; }
 }

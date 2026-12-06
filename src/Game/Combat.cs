@@ -286,6 +286,7 @@ public static class CombatRules
     public static float MaxHealth(Unit u)
     {
         if (u == null) return 1f;
+        if (MilitaryRules.IsSoldier(u)) return MilitaryRules.MaxHealth(u); // 0.30 military
         if (!IsHostile(u)) return WorkerHealth;
         float baseHp = EnemyDatabase.Get(u.Kind)?.Health ?? 30f;
         return Math.Max(1f, baseHp * (u.HealthScale > 0 ? u.HealthScale : 1f));

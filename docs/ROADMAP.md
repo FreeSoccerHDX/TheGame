@@ -1,11 +1,11 @@
-# Roadmap – 50 Stufen
+# Roadmap – 54 Stufen
 
 Feinplanung der Entwicklungs-Roadmap aus dem technischen Spielkonzept (Kapitel 18, Phasen 0–10,
 siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzept_v2.0.md)).
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 45 / 48 Stufen erledigt** (Version 0.20.0; Stufen 26 und 27 gestrichen) · als Nächstes: **Stufen 28 und 31 abschließen, dann Stabilisierung und Release 1.0 (Stufe 50)**
+**Stand: 50 / 52 Stufen erledigt** (Version 0.30.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Stall, Reiter, Rammbock und feindliche Trupps (Stufe 54), dann Stabilisierung und Release 1.0 (Stufe 50)**
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt · ✖ gestrichen
 
@@ -60,7 +60,7 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt 
 | 25 | Förderbänder, Greifer, Mischbänder mit Sortierern (kam mit 0.9, in 0.12 bewusst wieder entfernt: zu viel Einzelarbeit für ein Spiel im Stil von Age of Empires) | ✅ | 0.9 |
 | 26 | ~~Rohre, Pumpen, Tanks~~ – gestrichen (0.20): passt nicht zum Spiel | ✖ | |
 | 27 | ~~Gemeinsame Netzwerkgrundlage, Netze über Chunk-Grenzen~~ – gestrichen (0.20): passt nicht zum Spiel; Strom über Masten bleibt | ✖ | |
-| 28 | Simulationsstufen S1/S2: Hintergrundsimulation und Rekonstruktion (0.12: Arbeiter fern aller Spieler laufen grob nach Zeitgebern, Rekonstruktion beim Näherkommen, siehe docs/PERFORMANCE.md; Maschinen und Netze offen) | 🔨 | 0.12 |
+| 28 | Simulationsstufen S1/S2: Hintergrundsimulation und Rekonstruktion (0.12: Arbeiter fern aller Spieler laufen grob nach Zeitgebern, Rekonstruktion beim Näherkommen, siehe docs/PERFORMANCE.md; 0.30: Maschinen, Fertigungsstationen, Stromnetze und Arbeiter in Mühle/Mine fern aller Spieler einmal je Sekunde in genauen Teilschritten, gleiches Ergebnis wie nah, genauer Stand beim Näherkommen, beim Befüllen und für Gäste) | ✅ | 0.12, 0.30 |
 
 ## Phase 5 – Agenten & Kampf
 
@@ -68,7 +68,7 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt 
 |---|---|---|---|
 | 29 | Tag-Nacht-Zyklus, Wetter Stufe 1 (optisch) | ✅ | 0.8 |
 | 30 | Navigation und Pfadfindung | ✅ | 0.11 |
-| 31 | Arbeiter, Auftragsbörse, Intelligenzstufen 0–2 (0.11: Dorfwirtschaft mit Dorflager, Dorfzentrum, Lager, Haus, Baustellen, Arbeiter-Ausbildung; 0.12: Auftragsbörse, Lagerplatz je Rohstoff, Ausruhen bei vollem Lager, Arbeitsplätze, Tragen zwischen Betrieben) | 🔨 | 0.11 |
+| 31 | Arbeiter, Auftragsbörse, Intelligenzstufen 0–2 (0.11: Dorfwirtschaft mit Dorflager, Dorfzentrum, Lager, Haus, Baustellen, Arbeiter-Ausbildung; 0.12: Auftragsbörse, Lagerplatz je Rohstoff, Ausruhen bei vollem Lager, Arbeitsplätze, Tragen zwischen Betrieben; 0.30: Intelligenzstufen 0–2 mit Weltoption, Leiter im Skillbaum „Führung“ und „Selbstständigkeit“ je Arbeiter) | ✅ | 0.30 |
 | 32 | Landwirtschaft, Tierhaltung, Forst (0.12: Nahrungskette Feld → Mühle → Brot, Fischer, Jäger, Sammler, Förster; 0.14: Weide mit Schafen, Hühnerstall) | ✅ | 0.12, 0.14 |
 | 33 | Gegner und Kampf (beide Steuerungen) | ✅ | 0.14 |
 | 34 | Verteidigung: Mauern, Türme | ✅ | 0.14 |
@@ -111,8 +111,49 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt 
 |---|---|---|---|
 | 47 | Lasttests, Profiling, Welt 100 000 × 100 000 | ✅ | 0.19 |
 | 48 | Admin-Werkzeuge, Backups, Plattformtests | ✅ | 0.19 |
-| 49 | Fraktionen und Diplomatie im Multiplayer, Audio-Ausbau | ✅ | 0.19 |
+| 49 | Fraktionen und Diplomatie im Multiplayer, Audio-Ausbau (0.30: Clans – alle Mitglieder steuern alles wie der Gründer) | ✅ | 0.19 |
 | 50 | Wetter Stufe 2, Jahreszeiten, Stabilisierung, Release (0.19: Wetter und Jahreszeiten; 0.20: Speichern im Hintergrund, Mehrspieler nur mit Nähe-Updates und kleinem Beitritt; Release 1.0 offen) | 🔨 | 0.19 |
+
+*Stand 0.30 (Stufe 49, Clans):* Spieler-Fraktionen heißen im Spiel **Clans**. Wer in einem Clan ist, steuert alles
+des Clans genau wie der Gründer: Gebäude und ihre Fenster, Dorffenster, Berufe-Vorrang, Arbeiterregeln, Forschung,
+Lager, Bauen, Abreißen und Ausbauen, Handel und Diplomatie (später auch Truppen). Entschieden wird nur über die
+Clan-Zugehörigkeit (`TeamRules.CanControl` in `src/Game/Diplomacy.cs`); der Besitzer eines Gebäudes ist nur noch
+Information. Einladen aus der Spielerliste (Tab) und dem Clan-Fenster (P), Einladung mit Annehmen/Ablehnen als
+Hinweisfenster, **Beitritt anfragen** (jedes Mitglied kann aufnehmen), Verlassen, Entfernen. Ränge Anführer/Mitglied
+mit der Clan-Einstellung „Mitglieder dürfen alles“ (Standard an); aus: Mitglieder spielen und bauen weiter, verwalten
+(Abriss, Forschung, Berufe, Lager, Handel, Diplomatie, Einladungen) darf nur der Anführer. Der Anführer kann die
+Führung übergeben; verlässt er den Clan, geht sie an das nächste Mitglied. Beim Beitritt reist der Held zum
+Dorfzentrum des Clans (oder bleibt auf Wunsch stehen; später „Zum Clan reisen“). War der Beitretende das letzte
+Mitglied eines eigenen Clans, geht dessen ganzer Besitz (Gebäude, Arbeiter, Lager) im neuen Clan auf; seine Forschung
+verfällt. Clan-Name und -Farbe stehen über den Helden und auf der Karte (auch an jedem Clan-Dorfzentrum).
+Serverrechte (Sicherungen, Kicken, Sperren) bleiben getrennt beim Admin. Alte `teams.json` (0.19/0.20) laden
+unverändert (alle Mitglieder dürfen alles).
+## Phase 11 – Militär
+
+| # | Stufe | Status | Version |
+|---|---|---|---|
+| 51 | Truppen ausbilden: Kaserne (Krieger, Speerträger), Schießstand (Bogenschützen), Kosten aus dem Dorflager, Wohnraum, Warteschlange, Sammelpunkt, Unterhalt | ✅ | 0.30 |
+| 52 | Soldaten mit Leben, Schaden, Reichweite und Rüstung, Kampf-KI gegen Banditen, Wölfe und Fraktionen im Krieg (nur mit PvP), Ränge durch Erfahrung, Truppenforschung an der Kaserne | ✅ | 0.30 |
+| 53 | Truppenbefehle: Auswahl, Bewegen, Angreifen, Patrouille, Stellung halten, Haltung, Gruppen Strg+1–9 – nur nach Team | ✅ | 0.30 |
+| 54 | Stall und Reiter, Rammbock gegen Gebäude, Soldatentrupps von Banditen und Fraktionen | ⬜ | – |
+
+**0.30 – Militär (Stufen 51–53).** Die **Kaserne** bildet Krieger (Schwert und Schild, viel Rüstung) und
+Speerträger (lange Reichweite, stark gegen Wölfe) aus, der neue **Schießstand** (Reiter Verteidigung)
+Bogenschützen, die wie ein Wachturm Pfeile verschießen. Ein Klick auf das Gebäude öffnet das
+Truppenfenster: Karten je Truppenart mit Werten und Kosten (Nahrung, Holz, Stein aus dem Dorflager),
+„Ausbilden“ ×1/×5, Warteschlange mit Fortschritt und „Letzten abbrechen“ (Erstattung), „Sammelpunkt
+setzen“ (dann Rechtsklick auf den Boden), an der Kaserne „Forschung“. Soldaten zählen zur Bevölkerung
+(Wohnraum der Häuser), kosten 1 Nahrung pro Minute Unterhalt; fehlt Nahrung, schlagen sie schwächer zu.
+Soldaten wählt man wie Arbeiter (Klick, Umschalt-Klick, Rahmen); Rechtsklick bewegt oder greift an,
+**T** + Rechtsklick lässt patrouillieren, **G** hält die Stellung, **V** wechselt die Haltung
+(angriffslustig: verfolgt bis 30 m; defensiv: nur 8 m um den Posten; Stellung halten: nur was in
+Reichweite ist), **Strg+1–9** speichert eine Gruppe, **1–9** wählt sie. Wer befehlen darf, entscheidet
+allein das Team (Mitglieder derselben Fraktion befehlen dieselben Truppen; fremde Fraktionen werden
+abgewiesen). Kills geben Erfahrung: Rekrut → Soldat → Veteran → Elite (+10 % Schaden und Leben je Rang,
+Elite +1 Rüstung). Forschung an der Kaserne: Exerzieren, Lederpanzer, Befiederte Pfeile (Dorf),
+Geschmiedete Waffen, Kettenhemden (Handwerk). Weit entfernte Truppen (grobe Simulation) laufen nur,
+kämpfen erst in Spielernähe. Noch offen (Stufe 54): Reiter, Rammbock, Truppen der Gegner; Soldaten
+greifen keine Gebäude und keine Helden an.
 
 ## Reihenfolge der nächsten Schritte
 
@@ -162,7 +203,22 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt 
      des Spielers gehen vor (bis der Auftrag endet). Lagerplatz je Rohstoff (Dorfzentrum 200, Lager +100,
      Nahrung 1000/+500, Daten in `buildings.json`); bei vollem Lager ruhen Sammler, Träger und Betriebe und
      prüfen erst nach zufälligen 3–8 Minuten Spielzeit wieder. Sammler bleiben 14 m um ihren Sammelpunkt.
-     Noch offen: Intelligenzstufen.
+   - **Stufe 31, Stand 0.30 (Intelligenzstufen 0–2, Konzept 8.4):** Die Stufen 0–2 sind jetzt echt und bilden mit
+     den Stufen 3–4 aus 0.17 eine Leiter 0–4. **Stufe 0 – Befehlsempfänger:** ein Befehl wird einmal ausgeführt (eine
+     Ladung sammeln oder vom Haufen tragen, die befohlene Baustelle bauen), danach wartet der Arbeiter; die
+     Auftragsbörse holt ihn nie. **Stufe 1 – Wiederholung:** Befehle werden im Arbeitsbereich wiederholt (weiter
+     sammeln um den Sammelpunkt, nächste Baustelle in der Nähe, am Arbeitsplatz bleiben), aber keine Auftragsbörse.
+     **Stufe 2 – Aufgabenwahl:** die Auftragsbörse von 0.12. Neue Weltoption „Arbeiter“ in „Neue Welt“ (Stufe 2
+     Standard, Stufe 1 oder 0 als Herausforderung; `WorldConfig.WorkerStart`, ältere Welten = Stufe 2, nichts wird
+     schlechter). Im Skillbaum „Führung“ zwei neue Knoten **Gewohnheit** (Stufe 1) und **Selbstständige Arbeiter**
+     (Stufe 2); jeder Intelligenz-Knoten braucht die Stufe darunter und ist „nicht nötig“, wenn die Welt schon so hoch
+     beginnt. Fällt das Dorf unter Stufe 2 (Skills zurückgesetzt), behalten Arbeiter ihre automatische Arbeit als
+     eigenen Auftrag. **„Selbstständigkeit“** in der Arbeiterleiste hält ausgewählte Arbeiter niedriger („Nur Befehle“,
+     „Wiederholen“, „Selbst wählen“) oder gibt sie frei („Wie das Dorf“), z. B. als Reserve, die die Auftragsbörse nie
+     wegholt; gehaltene Arbeiter kommen nicht in Trupps. Das Dorfzentrum zeigt Stufe, Bedeutung und (Tooltip) Start der
+     Welt und den Weg zur nächsten Stufe; die Arbeiterleiste zeigt die Stufe des Arbeiters. Gespeichert (`Unit.Mind`
+     in `units.json`, Start und Stufe mit den Regeln in `village.json`), im Mehrspieler über `WorkerMindCommand`,
+     `UnitUpsertEvent` und `WorkerRulesEvent` abgeglichen, der Server prüft Team und Leiter.
    - **0.12 – Forschung und Zeitalter** (Stufe 37, vorgezogen): Technologiebaum, Zeitalter schalten Gebäude
      und Einheiten frei, Forschung läuft in Gebäuden.
      *Stand 0.12 (Stufe 37):* Zeitalter Siedlung → Dorf → Handwerk → Industrie als Meilensteine
@@ -208,7 +264,9 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt 
    - **Danach:** Gegner und Kampf (33), Verteidigung (34), Tierhaltung (32),
      Höhlen/Dungeons mit Bossen und Runen (40–41, 35–36).
    - **Später:** Netze über Chunk-Grenzen, Hintergrundsimulation (27–28); Rohre, Pumpen, Tanks (26)
-     höchstens als Gebäude ohne von Hand verlegte Leitungen.
+     höchstens als Gebäude ohne von Hand verlegte Leitungen. (0.20: 26 und 27 gestrichen; 0.30: Stufe 28 abgeschlossen –
+     ferne Maschinen, Stationen, Stromnetze und Arbeiter in Mühle/Mine laufen grob mit gleichem Ergebnis, siehe
+     docs/PERFORMANCE.md „0.30 – Simulationsstufen S1/S2“.)
 
 ## Versionen
 

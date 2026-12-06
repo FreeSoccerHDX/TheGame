@@ -14,7 +14,9 @@ public partial class Main
     {
         authority.WorkerRulesChanged += (team, d) => GD.Print($"[intel] {RulesText(team, d)}");
         authority.UnitToolSwapped += (u, old, fresh) => GD.Print($"[intel] unit #{u.Id} swapped worn {old} for {fresh}");
+        authority.WorkerMindChanged += (u, mind) => GD.Print($"[intel] unit #{u.Id} mind={mind} ({IntelligenceRules.MindText(mind)}) level={authority.WorkerLevel(u)}"); // 0.30
         var d0 = authority.WorkerRulesOf(VillageRules.DefaultTeam);
+        GD.Print($"[intel] world start level {authority.WorkerStart}"); // 0.30
         GD.Print($"[intel] start {RulesText(VillageRules.DefaultTeam, d0 ?? new WorkerRulesData { Level = authority.IntelligenceOf(VillageRules.DefaultTeam) })}");
     }
 

@@ -29,6 +29,8 @@ public partial class UnitPanel : Control
 
     /// <summary>0.15: the worker's food slot (UnitFoodGroup; UnitControl sends the commands).</summary>
     public UnitFoodGroup Food { get; } = new() { Name = "Food" };
+    /// <summary>0.30: the row "Selbstständigkeit" (worker intelligence levels 0-2; UnitControl sends the command).</summary>
+    public UnitMindGroup Mind { get; } = new() { Name = "Mind" };
     /// <summary>0.15: true if the hero has food to give to this worker (enables "Geben").</summary>
     public Func<Unit, bool> CanGiveFood { get; set; }
 
@@ -40,7 +42,8 @@ public partial class UnitPanel : Control
     /// <summary>The selection panel (tests, screenshots).</summary>
     public PanelContainer SelectionPanel => _panel;
     /// <summary>Text of the selection panel (tests).</summary>
-    public string PanelText => _panel.Visible ? $"{_title.Text} | {_jobs.Text}" + (_inventory.Visible ? " | " + _inventoryText : "") + (_intel.Visible ? " | " + _intel.Text : "") : "";
+    public string PanelText => _panel.Visible ? $"{_title.Text} | {_jobs.Text}" + (_inventory.Visible ? " | " + _inventoryText : "") + (_intel.Visible ? " | " + _intel.Text : "")
+                                                + (Mind.Visible ? " | " + Mind.StateText : "") : ""; // 0.30
     /// <summary>0.17: the intelligence line ("Intelligenz Stufe 3 – Regeln · Trupp Holz (Regel 1)"; tests).</summary>
     public string IntelligenceText => _panel.Visible && _intel.Visible ? _intel.Text : "";
     /// <summary>0.13: the worker's tool slots and carry slots (tests, screenshots).</summary>
@@ -85,6 +88,7 @@ public partial class UnitPanel : Control
             l.HorizontalAlignment = HorizontalAlignment.Center;
             v.AddChild(l);
         }
+        v.AddChild(Mind); // 0.30
         _inventory = UiTheme.HBox(6);
         _inventory.Alignment = BoxContainer.AlignmentMode.Center;
         _inventory.MouseFilter = MouseFilterEnum.Ignore;
@@ -132,6 +136,9 @@ public partial class UnitPanel : Control
         _title.Text = title ?? "";
         _jobs.Text = jobs ?? "";
     }
+
+    /// <summary>0.30 military: the hint line (null = the workers' <see cref="HintText"/>).</summary>
+    public void SetHint(string text) => _hint.Text = string.IsNullOrEmpty(text) ? HintText : text;
 
     /// <summary>0.17: the intelligence line under the jobs (null or empty hides it).</summary>
     public void SetIntelligence(string text)

@@ -17,6 +17,7 @@ public sealed partial class GameAuthority
     {
         if (string.IsNullOrEmpty(playerId)) _buildOwnerIds.Remove(netId);
         else _buildOwnerIds[netId] = playerId;
+        PlayerIdSetDiplomacy(netId); // 0.30: clan tag of a (re)joining member (GameAuthority.Diplomacy.cs)
     }
 
     /// <summary>PlaceBuildingCommand / RemoveBuildingCommand; false = not a building command.</summary>

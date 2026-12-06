@@ -118,6 +118,7 @@ public sealed partial class GameAuthority
     /// <summary>Tries to give an idle unit a job from the (scan's) board of its team.</summary>
     bool TryBoard(Unit u)
     {
+        if (u.Kind == UnitRules.Worker && !IntelligenceRules.UsesBoard(WorkerLevel(u))) return false; // 0.30: levels 0-1 wait for orders (GameAuthority.WorkerMind.cs)
         if (_scanBoards == null || JobTime - _scanBoardsAt > JobRules.ScanInterval * 1.5 || JobTime < _scanBoardsAt)
         {
             _scanBoards = new Dictionary<int, JobBoard>(); // a board lives for one scan (the fast lane may run between scans)

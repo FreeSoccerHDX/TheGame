@@ -20,6 +20,7 @@ public static class LoadBenchTests
         add("load 0.19: spawning next to many buildings – free spot outside footprints, fast with 3 000 buildings", FreeSpotFast);
         add("load 0.19: job board – a long idle queue is looked at faster (share of the queue, time box per tick)", JobBacklog);
         add("load 0.19: saving many changed regions (parallel writes) – every region on disk, all states load back", ParallelRegionSave);
+        add("load 0.30: bench machines – far simulation (S2) gives the same machine units and generator fuel as S1, with far fewer steps", MachinesS1S2); // stage 28
     }
 
     /// <summary>A forest on the tree grid (every few cells), rocks on their grid; enumerated by cell (fast for big radii).</summary>
@@ -143,6 +144,41 @@ public static class LoadBenchTests
         var csv = LoadBench.ToCsv(r).Split('\n', StringSplitOptions.RemoveEmptyEntries);
         Assert.True(csv[0].StartsWith("preset,workers,world,section") && csv.Length == r.Sections.Count + 2 && csv[1].Contains(",tick,"), "CSV: header, tick, one row per section");
         Assert.True(r.Summary.StartsWith("Last/load small: 200 Arbeiter/workers") && r.Summary.Contains("p99"), "summary line: " + r.Summary);
+    }
+
+    /// <summary>0.30 (stage 28): the same small bench with and without the far simulation of machines.</summary>
+    static void MachinesS1S2()
+    {
+        LoadBenchResult RunOnce(bool farSim)
+        {
+            LoadBench.LoadData(Program.DataFolder);
+            var gen = new WorldGenerator(4242, 4096, 4096);
+            var a = NewAuthority(gen, new GridForest());
+            var o = LoadBenchOptions.From(LoadBench.Preset("small"));
+            o.WorldSize = 4096;
+            o.WorldMin = gen.MinX;
+            o.Workers = 400; // the home camp and seven far ones (the client stands at one of them)
+            o.Buildings = 10;
+            o.Enemies = 0;
+            o.Events = false;
+            o.Factions = false;
+            o.MachineSites = 16;
+            o.FarSim = farSim;
+            o.Seconds = 40;
+            o.Warmup = 2;
+            o.SaveFolder = Program.NewTempFolder("loadbench_farsim");
+            return LoadBench.Run(a, o, (x, z) => gen.Height(x, z), gen.FindSpawn());
+        }
+        var s1 = RunOnce(false);
+        var s2 = RunOnce(true);
+        Console.WriteLine($"  bench machines S1: units {s1.MachineUnits} fuel {s1.GeneratorFuelBurned} steps/s {s1.MachineStepsPerSecond} | S2: units {s2.MachineUnits} fuel {s2.GeneratorFuelBurned} steps/s {s2.MachineStepsPerSecond} far {s2.FarBuildings} near {s2.NearBuildings}");
+        Assert.True(s1.MachineSites == 16 && s1.MachineUnits >= 16 * 10, $"the machines worked ({s1.MachineUnits} units)");
+        Assert.True(s2.FarBuildings > 0 && s1.FarBuildings == 0, "S2 has far machines, S1 none");
+        Assert.True(Math.Abs(s1.MachineUnits - s2.MachineUnits) <= Math.Max(2, s1.MachineUnits * 0.02), $"machine units S1 {s1.MachineUnits} vs S2 {s2.MachineUnits} within 2 %");
+        Assert.True(Math.Abs(s1.GeneratorFuelBurned - s2.GeneratorFuelBurned) <= Math.Max(2, s1.GeneratorFuelBurned * 0.05), $"generator fuel S1 {s1.GeneratorFuelBurned} vs S2 {s2.GeneratorFuelBurned}");
+        double farSteps = s2.MachineStepsPerSecond - s2.NearBuildings * 60.0; // near machines: one step per tick (60 Hz)
+        Assert.True(s2.MachineStepsPerSecond < s1.MachineStepsPerSecond && farSteps < s2.FarBuildings * 6.0,
+            $"a far machine needs at most 6 (sub-)steps a second instead of 60 ({s2.MachineStepsPerSecond}/s vs {s1.MachineStepsPerSecond}/s, far part {farSteps:0}/s for {s2.FarBuildings})");
     }
 
     static void BuildingIndex()

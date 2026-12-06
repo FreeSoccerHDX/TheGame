@@ -601,6 +601,10 @@ public static class TechRules
             KeyTowerDamage => $"{v} % Schaden der Wachtürme",
             KeyWallHealth => $"{v} % Haltbarkeit von Palisaden, Toren und Türmen",
             KeyHeroDamage => $"{v} % Waffenschaden des Helden",
+            MilitaryRules.KeyDamage => $"{v} % Schaden der Truppen", // 0.30 military
+            MilitaryRules.KeyArmour => $"{v} Rüstung der Truppen",
+            MilitaryRules.KeyHealth => $"{v} % Leben der Truppen",
+            MilitaryRules.KeyRange => $"{v} % Reichweite der Bogenschützen",
             _ => $"{e.Modifier} {v}",
         };
     }

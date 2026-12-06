@@ -384,6 +384,7 @@ public sealed partial class GameAuthority
                 StockAdd(team, k.Item, k.Amount * b.Training.Queued); // 0.15: never above the capacity
                 keys.Add(k.Item);
             }
+        RefundTroops(b, team, keys); // 0.30: queued soldiers (GameAuthority.Military.cs)
         bool site = b.Construction != null;
         if (site)
             foreach (var c in def?.Cost ?? new List<BuildCost>())

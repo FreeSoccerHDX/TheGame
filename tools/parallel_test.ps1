@@ -50,6 +50,7 @@ $tourParts = [ordered]@{
     'tour-modding'   = "crafting,vitals,building,stations,mods,menus,$village,modmanager,assetpacks,scripts"
     'tour-server'    = "$village,jobs,manygnomes,joblogic,scaling,backups,menus"
     'tour-seasons'   = "daynight,$village,jobs,food,fieldcare,events,seasons,diplomacy,audio"
+    'tour-army'      = "$village,tech,techtree,military,workerlevels,intelligence,diplomacy,clan,machines,power,farsim"
 }
 # Multiplayer parts: groups of tools/mp_test.ps1 ($script:GroupKeys); every part also runs the connection checks.
 $mpParts = [ordered]@{
@@ -63,7 +64,8 @@ $mpParts = [ordered]@{
     'mp-industry'  = 'power,upgrades,industry'
     'mp-living'    = 'factions,events,heroskills,intelligence'
     'mp-modding'   = 'mods,assets,scripts'
-    'mp-server'    = 'admin,diplomacy,seasons,interest'
+    'mp-server'    = 'admin,diplomacy,seasons,interest,clan'
+    'mp-army'      = 'military,workerlevels,intelligence,farsim,industry'
 }
 
 $jobs = New-Object System.Collections.Generic.List[object]
