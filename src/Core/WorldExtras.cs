@@ -21,6 +21,7 @@ public static class WorldExtras
     /// <summary>Loads entities and statistics into the session and attaches the statistics to the bus (detaching those of an earlier world).</summary>
     public static void Load(SaveInfo save, WorldSession session, WorldGenerator gen)
     {
+        SaveSystem.WaitForWrites("load"); // 0.20
         session.Entities = new EntityStore();
         session.Entities.Load(SaveSystem.EntitiesFolder(save));
         if (session.Entities.LastError != null) GD.PushWarning($"[save] {session.Entities.LastError}");
@@ -57,34 +58,23 @@ public static class WorldExtras
         GD.Print($"[save] entities: {session.Entities.All.Count}; stats: {session.Stats.Summary()}");
     }
 
-    /// <summary>Called by SaveSystem.Save with the session.</summary>
-    public static void Save(SaveInfo save, WorldSession session)
+    /// <summary>
+    /// 0.20: the entities/stats part of an asynchronous save (<see cref="SaveSystem.Save"/>): every store is serialised
+    /// now (main thread; these files are small) and written by the background writer with the rest of the save.
+    /// </summary>
+    public static void Capture(SaveInfo save, WorldSession session, SaveBatch batch)
     {
-        try
-        {
-            session.Entities?.Save(SaveSystem.EntitiesFolder(save));
-            session.Stats?.Save(StatsFolder(save));
-            session.Village?.Save(SaveSystem.EntitiesFolder(save));
-            if (session.Village?.LastError != null) GD.PushWarning($"[save] {session.Village.LastError}");
-            session.Tech?.Save(SaveSystem.EntitiesFolder(save)); // 0.12: research state (entities/tech.json)
-            if (session.Tech?.LastError != null) GD.PushWarning($"[save] {session.Tech.LastError}");
-            session.Terrain?.Save(SaveSystem.EntitiesFolder(save)); // 0.14: ramps (entities/terrain.json)
-            if (session.Terrain?.LastError != null) GD.PushWarning($"[save] {session.Terrain.LastError}");
-            session.Caves?.Save(SaveSystem.EntitiesFolder(save)); // 0.16: caves (entities/caves.json)
-            if (session.Caves?.LastError != null) GD.PushWarning($"[save] {session.Caves.LastError}");
-            session.Factions?.Save(SaveSystem.EntitiesFolder(save)); // 0.17: NPC factions (entities/factions.json)
-            if (session.Factions?.LastError != null) GD.PushWarning($"[save] {session.Factions.LastError}");
-            session.Heroes?.Save(SaveSystem.EntitiesFolder(save)); // 0.16: rune slots per player (entities/heroes.json)
-            if (session.Heroes?.LastError != null) GD.PushWarning($"[save] {session.Heroes.LastError}");
-            session.WorldEvents?.Save(SaveSystem.EntitiesFolder(save)); // 0.17: events (entities/worldevents.json)
-            session.Teams?.Save(SaveSystem.EntitiesFolder(save)); // 0.19: player factions (entities/teams.json, only once there are any)
-            if (session.Teams?.LastError != null) GD.PushWarning($"[save] {session.Teams.LastError}");
-            if (session.WorldEvents?.LastError != null) GD.PushWarning($"[save] {session.WorldEvents.LastError}");
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            GD.PushWarning($"[save] entities/stats not saved: {e.Message}");
-        }
+        string entities = SaveSystem.EntitiesFolder(save);
+        if (session.Entities != null) SaveSystem.Capture(batch, "entities.json", () => batch.Add(session.Entities.CaptureSave(entities)));
+        if (session.Stats != null) SaveSystem.Capture(batch, "stats.json", () => batch.Add(session.Stats.CaptureSave(StatsFolder(save))));
+        if (session.Village != null) SaveSystem.Capture(batch, "village.json", () => batch.Add(session.Village.CaptureSave(entities)));
+        if (session.Tech != null) SaveSystem.Capture(batch, "tech.json", () => batch.Add(session.Tech.CaptureSave(entities))); // 0.12
+        if (session.Terrain != null) SaveSystem.Capture(batch, "terrain.json", () => batch.Add(session.Terrain.CaptureSave(entities))); // 0.14
+        if (session.Caves != null) SaveSystem.Capture(batch, "caves.json", () => batch.Add(session.Caves.CaptureSave(entities))); // 0.16
+        if (session.Factions != null) SaveSystem.Capture(batch, "factions.json", () => batch.Add(session.Factions.CaptureSave(entities))); // 0.17
+        if (session.Heroes != null) SaveSystem.Capture(batch, "heroes.json", () => batch.Add(session.Heroes.CaptureSave(entities))); // 0.16
+        if (session.WorldEvents != null) SaveSystem.Capture(batch, "worldevents.json", () => batch.Add(session.WorldEvents.CaptureSave(entities))); // 0.17
+        if (session.Teams != null) SaveSystem.Capture(batch, "teams.json", () => { var f = session.Teams.CaptureSave(entities); if (f != null) batch.Add(f); }); // 0.19: player factions
     }
 
     /// <summary>Leaving a world: the statistics stop counting.</summary>

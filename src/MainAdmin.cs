@@ -127,21 +127,32 @@ public partial class Main
         MakeBackup(WorldBackups.Shutdown);
     }
 
-    /// <summary>Backs up the saved files of the running world; returns the German result.</summary>
-    string MakeBackup(string reason)
+    /// <summary>
+    /// Backs up the saved files of the running world. 0.20: the zip is made in the background after a pending save
+    /// (SaveSystem.Writer); <paramref name="done"/> gets the German result on the main thread.
+    /// </summary>
+    void MakeBackup(string reason, Action<string, bool> done = null)
     {
-        if (_save == null) return "Keine Welt geladen.";
-        try
+        if (_save == null)
         {
-            var (b, removed) = WorldBackups.Create(_save.FolderPath, reason, BackupsKept);
-            GD.Print($"[backup] {reason}: {b.FileName} ({b.Bytes} bytes), {removed} old removed, {WorldBackups.List(_save.FolderPath, false).Count} kept");
-            return $"Sicherung angelegt: {b.FileName} ({WorldNames.FormatBytes(b.Bytes)}).";
+            done?.Invoke("Keine Welt geladen.", true);
+            return;
         }
-        catch (Exception e)
+        string folder = _save.FolderPath;
+        int keep = BackupsKept;
+        string text = null;
+        SaveSystem.Writer.EnqueueJob(folder, "backup " + reason, () =>
         {
-            GD.PushWarning($"[backup] {reason} failed: {e.Message}");
-            return "Sicherung fehlgeschlagen: " + e.Message;
-        }
+            // Writer thread: files only (no Godot); the log line is printed on the main thread below.
+            var (b, removed) = WorldBackups.Create(folder, reason, keep);
+            text = $"Sicherung angelegt: {b.FileName} ({WorldNames.FormatBytes(b.Bytes)}).";
+            return $"{b.FileName} ({b.Bytes} bytes), {removed} old removed, {WorldBackups.List(folder, false).Count} kept";
+        }, r =>
+        {
+            if (r.Ok) GD.Print($"[backup] {reason}: {r.JobText}");
+            else GD.PushWarning($"[backup] {reason} failed: {r.Error}");
+            done?.Invoke(r.Ok ? text : "Sicherung fehlgeschlagen: " + r.Error, !r.Ok);
+        });
     }
 
     /// <summary>
@@ -151,6 +162,7 @@ public partial class Main
     bool CheckBeforeLoad(SaveInfo save)
     {
         if (save == null) return false;
+        SaveSystem.WaitForWrites("load"); // 0.20: check and back up only finished files
         if (_healthSkipFolder != null && string.Equals(_healthSkipFolder, save.FolderPath, StringComparison.OrdinalIgnoreCase))
         {
             _healthSkipFolder = null;
@@ -190,6 +202,7 @@ public partial class Main
     {
         try
         {
+            SaveSystem.WaitForWrites("restore"); // 0.20
             WorldBackups.Restore(save.FolderPath, backup.Path, GameSettings.Current.BackupsKept);
             GD.Print($"[backup] restored {save.FolderName} from {backup.FileName} (damaged save)");
         }
@@ -232,6 +245,7 @@ public partial class Main
     /// <summary>Health check (restores the newest healthy backup when allowed) and the backup before an update. Null = cannot start.</summary>
     SaveInfo PrepareServerWorld(SaveInfo save)
     {
+        SaveSystem.WaitForWrites("load"); // 0.20: a new world's first save may still be written
         var problems = WorldBackups.CheckWorld(save.FolderPath);
         if (problems.Count > 0)
         {
@@ -361,24 +375,39 @@ public partial class Main
             + FormattableString.Invariant($"uptime={_serverTime:0}s backups={backups} fps={Engine.GetFramesPerSecond():0}");
     }
 
-    /// <summary>Save, then back up (dedicated server); returns the German result.</summary>
-    string ServerBackup(string reason)
+    /// <summary>
+    /// Save, then back up (dedicated server). 0.20: both run in the background, the zip after the save;
+    /// <paramref name="done"/> gets the German result on the main thread.
+    /// </summary>
+    void ServerBackup(string reason, Action<string, bool> done = null)
     {
-        if (_save == null) return "Keine Welt geladen.";
+        if (_save == null)
+        {
+            done?.Invoke("Keine Welt geladen.", true);
+            return;
+        }
         SaveServer("backup");
-        try
+        string folder = _save.FolderPath;
+        int keep = BackupsKept;
+        SaveSystem.Writer.EnqueueJob(folder, "backup " + reason, () =>
         {
-            var (b, removed) = WorldBackups.Create(_save.FolderPath, reason, BackupsKept);
+            var (b, removed) = WorldBackups.Create(folder, reason, keep);
+            int kept = WorldBackups.List(folder, false).Count(x => WorldBackups.IsRotating(x.Reason));
+            return FormattableString.Invariant($"{b.FileName}|{b.Bytes}|{removed}|{kept}");
+        }, r =>
+        {
+            if (!r.Ok)
+            {
+                GD.PushError($"[backup] {reason} failed: {r.Error}");
+                done?.Invoke("Sicherung fehlgeschlagen: " + r.Error, true);
+                return;
+            }
+            var p = r.JobText.Split('|');
+            long bytes = long.Parse(p[1], CultureInfo.InvariantCulture);
             _serverBackups++;
-            int kept = WorldBackups.List(_save.FolderPath, false).Count(x => WorldBackups.IsRotating(x.Reason));
-            GD.Print($"[backup] {reason} #{_serverBackups}: {b.FileName} ({b.Bytes} bytes), removed {removed}, rotating kept {kept}/{BackupsKept}");
-            return $"Sicherung angelegt: {b.FileName} ({WorldNames.FormatBytes(b.Bytes)}).";
-        }
-        catch (Exception e)
-        {
-            GD.PushError($"[backup] {reason} failed: {e.Message}");
-            return "Sicherung fehlgeschlagen: " + e.Message;
-        }
+            GD.Print($"[backup] {reason} #{_serverBackups}: {p[0]} ({bytes} bytes), removed {p[2]}, rotating kept {p[3]}/{keep}");
+            done?.Invoke($"Sicherung angelegt: {p[0]} ({WorldNames.FormatBytes(bytes)}).", false);
+        });
     }
 
     /// <summary>/restore: save and back up the current state, close the port, copy the backup back, start again.</summary>
@@ -389,6 +418,7 @@ public partial class Main
         Console.CancelKeyPress -= OnCancelKey;
         SaveServer("before restore");
         _server?.Shutdown("Der Server startet neu: Eine Sicherung wird wiederhergestellt.");
+        SaveSystem.WaitForWrites("restore"); // 0.20: the save is on disk before the backup is copied back
         _state = State.Menu;
         try
         {
@@ -415,15 +445,18 @@ public partial class Main
     void ServerShutdownBackup()
     {
         if (_save == null || _serverConfig == null) return;
-        try
+        string folder = _save.FolderPath;
+        int keep = BackupsKept;
+        // 0.20: queued behind the shutdown save; StopServer waits for both.
+        SaveSystem.Writer.EnqueueJob(folder, "backup shutdown", () =>
         {
-            var (b, removed) = WorldBackups.Create(_save.FolderPath, WorldBackups.Shutdown, BackupsKept);
-            GD.Print($"[backup] shutdown: {b.FileName} ({b.Bytes} bytes), removed {removed}");
-        }
-        catch (Exception e)
+            var (b, removed) = WorldBackups.Create(folder, WorldBackups.Shutdown, keep);
+            return $"{b.FileName} ({b.Bytes} bytes), removed {removed}";
+        }, r =>
         {
-            GD.PushError($"[backup] shutdown backup failed: {e.Message}");
-        }
+            if (r.Ok) GD.Print($"[backup] shutdown: {r.JobText}");
+            else GD.PushError($"[backup] shutdown backup failed: {r.Error}");
+        });
     }
 
     /// <summary>What the admin commands may do in this process (host, dedicated server, single player).</summary>
@@ -446,22 +479,49 @@ public partial class Main
 
         public bool Kick(int netId, string text) => _main._server?.Kick(netId, text) == true;
 
+        /// <summary>Blocking form (waits for the background write).</summary>
         public string Save()
+        {
+            string text = null;
+            if (Save((t, _) => text = t) is { Length: > 0 } now) return now;
+            SaveSystem.WaitForWrites("/save");
+            return text ?? "";
+        }
+
+        /// <summary>0.20: the reply comes when the files are on disk.</summary>
+        public string Save(Action<string, bool> done)
+        {
+            string name = _main._save?.Meta.Name;
+            Action<ModularSandbox.Game.SaveResult> reply = r => done(r.Ok ? $"Welt „{name}“ gespeichert." : "Speichern fehlgeschlagen: " + r.Error, !r.Ok);
+            if (IsDedicated)
+            {
+                if (_main._save == null) return "Keine Welt geladen.";
+                _main.SaveServer("command", reply);
+                return "";
+            }
+            return _main.SaveNow(quiet: true, reply) ? "" : "Speichern ist hier nicht möglich.";
+        }
+
+        /// <summary>Blocking form (waits for the background save and zip).</summary>
+        public string Backup()
+        {
+            string text = null;
+            if (Backup((t, _) => text = t) is { Length: > 0 } now) return now;
+            SaveSystem.WaitForWrites("/backup");
+            return text ?? "";
+        }
+
+        /// <summary>0.20: save and zip in the background; the reply comes when the backup is checked and in place.</summary>
+        public string Backup(Action<string, bool> done)
         {
             if (IsDedicated)
             {
-                _main.SaveServer("command");
-                return $"Welt „{_main._save?.Meta.Name}“ gespeichert.";
+                _main.ServerBackup(WorldBackups.Manual, done);
+                return "";
             }
             _main.SaveNow(quiet: true);
-            return $"Welt „{_main._save?.Meta.Name}“ gespeichert.";
-        }
-
-        public string Backup()
-        {
-            if (IsDedicated) return _main.ServerBackup(WorldBackups.Manual);
-            _main.SaveNow(quiet: true);
-            return _main.MakeBackup(WorldBackups.Manual);
+            _main.MakeBackup(WorldBackups.Manual, done);
+            return "";
         }
 
         public string Restore(string which)

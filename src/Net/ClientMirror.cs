@@ -48,6 +48,14 @@ public sealed class ClientMirror : IGameActions
     public HeroProgress Progress { get; init; } = new();
     /// <summary>Event log and active event buffs as the server reports them (snapshot, WorldEventEvent; 0.17).</summary>
     public WorldEventStore WorldEvents { get; init; } = new();
+    /// <summary>
+    /// 0.20: regions of the local player's interest area as the server reports them (snapshot, InterestEvent);
+    /// null = the server sends everything (older servers). Outside it piles and units are not known and node
+    /// states and building details may be old; a region coming in is replaced as a whole.
+    /// </summary>
+    public HashSet<RegionKey> InterestArea { get; private set; }
+    /// <summary>0.20: InterestEvents applied so far (tests).</summary>
+    public int InterestUpdates { get; private set; }
     /// <summary>Hunger and thirst are on in the server's world (snapshot; 0.11).</summary>
     public bool NeedsEnabled { get; private set; } = true;
 
@@ -97,6 +105,67 @@ public sealed class ClientMirror : IGameActions
         WorldEvents?.ReplaceAll(snapshot.WorldEvents); // 0.17 events
         Teams?.ReplaceAll(snapshot.Teams); // 0.19 player factions
         NeedsEnabled = snapshot.NeedsEnabled ?? true;
+        InterestArea = snapshot.Interest == null ? null : new HashSet<RegionKey>(snapshot.Interest); // 0.20
+    }
+
+    /// <summary>
+    /// 0.20: regions that left the interest area lose their piles and units; regions that came in are replaced
+    /// with the server's content (node states, piles, buildings, units; what is missing there is gone).
+    /// </summary>
+    void ApplyInterest(InterestEvent e)
+    {
+        InterestUpdates++;
+        var enter = new HashSet<RegionKey>(e.Enter ?? new List<RegionKey>());
+        var leave = new HashSet<RegionKey>(e.Leave ?? new List<RegionKey>());
+        leave.ExceptWith(enter);
+        if (InterestArea != null)
+        {
+            InterestArea.ExceptWith(leave);
+            InterestArea.UnionWith(enter);
+        }
+        if (leave.Count > 0)
+        {
+            if (Piles != null)
+                foreach (var p in Piles.All.Where(p => leave.Contains(NetInterest.RegionOf(p.X, p.Z))).Select(p => p.Id).ToList()) Piles.Remove(p);
+            if (Units != null)
+                foreach (var u in Units.All.Where(u => leave.Contains(NetInterest.RegionOf(u.X, u.Z))).Select(u => u.Id).ToList()) Units.Remove(u);
+        }
+        if (enter.Count == 0) return;
+        if (Changes != null)
+        {
+            var incoming = new Dictionary<ResourceId, ResourceState>();
+            foreach (var n in e.Nodes ?? new List<NodeStateEntry>())
+                if (n?.State != null && enter.Contains(NetInterest.RegionOf(n.Node))) incoming[n.Node] = n.State;
+            foreach (var r in enter)
+            {
+                double x0 = (double)r.X * NetInterest.RegionSize, z0 = (double)r.Z * NetInterest.RegionSize;
+                foreach (var (id, _) in Changes.InArea(x0, z0, x0 + NetInterest.RegionSize, z0 + NetInterest.RegionSize))
+                    if (!incoming.ContainsKey(id)) Changes.ApplyState(id, null);
+            }
+            foreach (var (id, state) in incoming)
+                if (!Changes.TryGet(id, out var old) || !Equals(old, state)) Changes.ApplyState(id, state);
+        }
+        if (Piles != null)
+        {
+            var piles = (e.Piles ?? new List<ItemPile>()).Where(p => p != null).ToList();
+            var keep = new HashSet<long>(piles.Select(p => p.Id));
+            foreach (var p in Piles.All.Where(p => !keep.Contains(p.Id) && enter.Contains(NetInterest.RegionOf(p.X, p.Z))).Select(p => p.Id).ToList()) Piles.Remove(p);
+            foreach (var p in piles) Piles.Upsert(p);
+        }
+        if (Buildings != null)
+        {
+            var list = (e.Buildings ?? new List<Building>()).Where(b => b != null).ToList();
+            var keep = new HashSet<long>(list.Select(b => b.Id));
+            foreach (var b in Buildings.All.Where(b => !keep.Contains(b.Id) && enter.Contains(NetInterest.RegionOf(b.X, b.Z))).Select(b => b.Id).ToList()) Buildings.Remove(b);
+            foreach (var b in list) Buildings.Upsert(b);
+        }
+        if (Units != null)
+        {
+            var list = (e.Units ?? new List<Unit>()).Where(u => u != null).ToList();
+            var keep = new HashSet<long>(list.Select(u => u.Id));
+            foreach (var u in Units.All.Where(u => !keep.Contains(u.Id) && enter.Contains(NetInterest.RegionOf(u.X, u.Z))).Select(u => u.Id).ToList()) Units.Remove(u);
+            foreach (var u in list) Units.Upsert(u);
+        }
     }
 
     /// <summary>An event from the server: apply it to the mirror, then raise EventReceived.</summary>
@@ -181,6 +250,9 @@ public sealed class ClientMirror : IGameActions
                 break;
             case TeamsEvent te: // 0.19 player factions
                 Teams?.ReplaceAll(te.Data);
+                break;
+            case InterestEvent ie: // 0.20 interest management
+                ApplyInterest(ie);
                 break;
         }
         EventReceived?.Invoke(e);

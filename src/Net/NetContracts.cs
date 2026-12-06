@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 15;
+    public const int ProtocolVersion = 16;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -150,6 +150,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(DiplomacyCommand), "diplomacy")] // 0.19 player factions and diplomacy
 [JsonDerivedType(typeof(TradeCommand), "team-trade")]
 [JsonDerivedType(typeof(HitBuildingCommand), "hit-building")]
+[JsonDerivedType(typeof(DebugInterestCommand), "interest-debug")] // 0.20 interest management (tests)
 public abstract record GameCommand;
 
 /// <summary>One tool swing hit the node (sent at the strike moment of the animation).</summary>
@@ -360,6 +361,12 @@ public sealed record ChatCommand(string Text) : GameCommand;
 /// The clock goes to everybody at once (TimeEvent).
 /// </summary>
 public sealed record DebugSeasonCommand(string Op, int Season = 0, WeatherKind? Weather = null, double Hours = 0, double Value = 0) : GameCommand;
+/// <summary>
+/// 0.20 tests (needs AllowDebugCommands; GameAuthority.Interest.cs): Op "teleport" (the sender's hero to (X, Z), FactionTravelEvent),
+/// "pile" (Count stone on a new pile at (X, Z)), "take" (piles within 3 m of (X, Z) vanish), "fell" (the nearest standing node within
+/// 40 m of (X, Z) is used up; NoticeEvent "Testknoten &lt;id&gt;" to the sender), "reset" (node Node is untouched again).
+/// </summary>
+public sealed record DebugInterestCommand(string Op, double X, double Z, int Count = 0, ResourceId? Node = null) : GameCommand;
 
 // ---------------------------------------------------------------- events (authority to clients)
 
@@ -419,6 +426,7 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(ChatEvent), "chat")] // 0.19 chat and admin replies
 [JsonDerivedType(typeof(AdminStateEvent), "admins")]
 [JsonDerivedType(typeof(TeamsEvent), "teams")] // 0.19 player factions and diplomacy
+[JsonDerivedType(typeof(InterestEvent), "interest")] // 0.20 interest management (NetInterest.cs)
 public abstract record GameEvent;
 
 /// <summary>
@@ -576,6 +584,14 @@ public sealed record TradeCommand(string Op, long Id = 0, int To = 0, List<ItemS
 public sealed record HitBuildingCommand(long BuildingId) : GameCommand;
 /// <summary>0.19, to everybody: the player factions, stances, open proposals and trade offers changed.</summary>
 public sealed record TeamsEvent(TeamsData Data) : GameEvent;
+/// <summary>
+/// 0.20, to one guest: regions that came into its interest area (<paramref name="Enter"/>) with everything in them
+/// (stored node states, piles, buildings, units; what the client had there and is missing here is gone) and
+/// regions that left it (<paramref name="Leave"/>: the client forgets piles and units there; node states and
+/// buildings stay). See NetInterest.cs.
+/// </summary>
+public sealed record InterestEvent(List<RegionKey> Enter, List<RegionKey> Leave, List<NodeStateEntry> Nodes, List<ItemPile> Piles,
+    List<Building> Buildings, List<Unit> Units) : GameEvent;
 
 /// <summary>Shared world state a joining client needs (resource changes, piles, game time).</summary>
 public sealed class WorldSnapshot
@@ -615,6 +631,11 @@ public sealed class WorldSnapshot
     public WorldEventsData WorldEvents { get; set; }
     /// <summary>0.19: player factions, stances, trade offers, PvP setting; null from older servers = everybody team 1.</summary>
     public TeamsData Teams { get; set; }
+    /// <summary>
+    /// 0.20: the guest's interest area when the snapshot was taken (NetInterest.cs): Nodes, Piles and Units hold only
+    /// what lies in these regions, the rest comes with InterestEvents. Null = everything (host-local, older servers).
+    /// </summary>
+    public List<RegionKey> Interest { get; set; }
 }
 
 // ---------------------------------------------------------------- seams

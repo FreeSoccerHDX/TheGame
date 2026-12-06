@@ -5,9 +5,9 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 49 / 50 Stufen erledigt** (Version 0.19.0) · als Nächstes: **Stabilisierung und Release 1.0 (Stufe 50)**
+**Stand: 45 / 48 Stufen erledigt** (Version 0.20.0; Stufen 26 und 27 gestrichen) · als Nächstes: **Stufen 28 und 31 abschließen, dann Stabilisierung und Release 1.0 (Stufe 50)**
 
-Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
+Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt · ✖ gestrichen
 
 ## Phase 0 – Architektur-Prototyp
 
@@ -58,8 +58,8 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 | 23 | Rezepte und erste Maschinen (Ofen, Säge) | ✅ | 0.9 |
 | 24 | Energie: Erzeuger, Leitungen, Verbraucher (0.16: Strommasten mit fester Reichweite statt Leitungen, Dampfmaschine, Industrie mit Strom) | ✅ | 0.9, 0.16 |
 | 25 | Förderbänder, Greifer, Mischbänder mit Sortierern (kam mit 0.9, in 0.12 bewusst wieder entfernt: zu viel Einzelarbeit für ein Spiel im Stil von Age of Empires) | ✅ | 0.9 |
-| 26 | Rohre, Pumpen, Tanks (nicht als von Hand verlegte Netze; Entscheidung 0.12) | ⬜ | |
-| 27 | Gemeinsame Netzwerkgrundlage, Netze über Chunk-Grenzen | ⬜ | |
+| 26 | ~~Rohre, Pumpen, Tanks~~ – gestrichen (0.20): passt nicht zum Spiel | ✖ | |
+| 27 | ~~Gemeinsame Netzwerkgrundlage, Netze über Chunk-Grenzen~~ – gestrichen (0.20): passt nicht zum Spiel; Strom über Masten bleibt | ✖ | |
 | 28 | Simulationsstufen S1/S2: Hintergrundsimulation und Rekonstruktion (0.12: Arbeiter fern aller Spieler laufen grob nach Zeitgebern, Rekonstruktion beim Näherkommen, siehe docs/PERFORMANCE.md; Maschinen und Netze offen) | 🔨 | 0.12 |
 
 ## Phase 5 – Agenten & Kampf
@@ -112,7 +112,7 @@ Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt
 | 47 | Lasttests, Profiling, Welt 100 000 × 100 000 | ✅ | 0.19 |
 | 48 | Admin-Werkzeuge, Backups, Plattformtests | ✅ | 0.19 |
 | 49 | Fraktionen und Diplomatie im Multiplayer, Audio-Ausbau | ✅ | 0.19 |
-| 50 | Wetter Stufe 2, Jahreszeiten, Stabilisierung, Release (0.19: Wetter und Jahreszeiten; Stabilisierung und Release offen) | 🔨 | 0.19 |
+| 50 | Wetter Stufe 2, Jahreszeiten, Stabilisierung, Release (0.19: Wetter und Jahreszeiten; 0.20: Speichern im Hintergrund, Mehrspieler nur mit Nähe-Updates und kleinem Beitritt; Release 1.0 offen) | 🔨 | 0.19 |
 
 ## Reihenfolge der nächsten Schritte
 

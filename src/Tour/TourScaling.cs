@@ -172,6 +172,7 @@ public partial class Main
             // 7) Save size of the big world (generated terrain is not stored, only changes).
             _authority.RemoveUnit(wid);
             SaveNow(quiet: true);
+            await WaitSaved(); // 0.20: written in the background
             long bytes = bigFolder != null && Directory.Exists(bigFolder)
                 ? new DirectoryInfo(bigFolder).EnumerateFiles("*", SearchOption.AllDirectories).Where(f => !f.FullName.Contains("backups")).Sum(f => f.Length) : -1;
             GD.Print(Inv($"[auto] scaling: save of the 100 000² world {bytes / 1024.0:0} KB ok={bytes > 0 && bytes < 2 * 1024 * 1024}"));

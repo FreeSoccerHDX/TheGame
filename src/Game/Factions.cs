@@ -364,23 +364,31 @@ public sealed class FactionStore
         }
     }
 
-    /// <summary>Writes entities/factions.json atomically; problems go to LastError.</summary>
+    /// <summary>0.20 async save: entities/factions.json serialised now (main thread; small), written by the <see cref="SaveWriter"/>.</summary>
+    public SaveFile CaptureSave(string entitiesFolder)
+    {
+        if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
+        var file = new FileDto { Version = FileVersion, Factions = ToData(), Raiders = Raiders };
+        int count = file.Factions.Count;
+        string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
+        return new SaveFile(Path.Combine(entitiesFolder, FileName), GameJson.Utf8(json),
+            tmp =>
+            {
+                var back = JsonSerializer.Deserialize<FileDto>(File.ReadAllText(tmp), GameJson.Read);
+                if (back == null || back.Version != FileVersion || (back.Factions?.Count ?? 0) != count)
+                    throw new InvalidDataException("validation of the written factions file failed");
+            });
+    }
+
+    /// <summary>Writes entities/factions.json now (temp file → validate → replace); problems go to LastError.</summary>
     public void Save(string entitiesFolder)
     {
         LastError = null;
         try
         {
-            if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
-            Directory.CreateDirectory(entitiesFolder);
-            string path = Path.Combine(entitiesFolder, FileName);
-            var file = new FileDto { Version = FileVersion, Factions = ToData(), Raiders = Raiders };
-            string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
-            GameJson.WriteAtomic(path, GameJson.Utf8(json), tmp =>
-            {
-                var back = JsonSerializer.Deserialize<FileDto>(File.ReadAllText(tmp), GameJson.Read);
-                if (back == null || back.Version != FileVersion || (back.Factions?.Count ?? 0) != file.Factions.Count)
-                    throw new InvalidDataException("validation of the written factions file failed");
-            });
+            var f = CaptureSave(entitiesFolder);
+            f.WriteNow();
+            f.Written?.Invoke();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException or ArgumentException)
         {

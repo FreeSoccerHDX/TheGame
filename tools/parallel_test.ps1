@@ -63,7 +63,7 @@ $mpParts = [ordered]@{
     'mp-industry'  = 'power,upgrades,industry'
     'mp-living'    = 'factions,events,heroskills,intelligence'
     'mp-modding'   = 'mods,assets,scripts'
-    'mp-server'    = 'admin,diplomacy,seasons'
+    'mp-server'    = 'admin,diplomacy,seasons,interest'
 }
 
 $jobs = New-Object System.Collections.Generic.List[object]

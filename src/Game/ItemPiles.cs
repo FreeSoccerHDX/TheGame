@@ -318,33 +318,43 @@ public sealed class PileStore
     }
 
     /// <summary>
-    /// Writes entities/item_piles.json atomically (temp file → validate → replace).
-    /// Problems are reported in <see cref="LastError"/> (no exception).
+    /// 0.20 async save: entities/item_piles.json. Deep copies are taken now (main thread); sorting, JSON and the write run on the
+    /// writer thread (<see cref="SaveWriter"/>) on the copies only.
     /// </summary>
+    public SaveFile CaptureSave(string entitiesFolder)
+    {
+        if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
+        var copies = new List<ItemPile>(_piles.Count);
+        foreach (var x in _piles) copies.Add(x.Clone());
+        long nextId = _nextId;
+        int count = copies.Count;
+        return new SaveFile(Path.Combine(entitiesFolder, FileName), () =>
+            {
+                copies.Sort((a, b) => a.Id.CompareTo(b.Id));
+                var file = new PileFileDto { Version = FileVersion, NextId = nextId, Piles = copies };
+                return GameJson.Utf8(JsonSerializer.Serialize(file, GameJson.WriteIndented));
+            },
+            tmp =>
+            {
+                var back = JsonSerializer.Deserialize<PileFileDto>(File.ReadAllText(tmp), GameJson.Read);
+                if (back == null || back.Version != FileVersion || back.NextId != nextId || (back.Piles?.Count ?? 0) != count)
+                    throw new InvalidDataException("validation of the written pile file failed");
+            })
+        {
+            KeepUnreadable = _fileUnreadable,
+            Written = () => _fileUnreadable = false,
+        };
+    }
+
+    /// <summary>Writes entities/item_piles.json now (temp file → validate → replace); problems go to LastError.</summary>
     public void Save(string entitiesFolder)
     {
         LastError = null;
         try
         {
-            if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
-            Directory.CreateDirectory(entitiesFolder);
-            string path = Path.Combine(entitiesFolder, FileName);
-            if (_fileUnreadable && File.Exists(path)) File.Copy(path, path + ".unreadable", overwrite: true);
-
-            var file = new PileFileDto
-            {
-                Version = FileVersion,
-                NextId = _nextId,
-                Piles = _piles.OrderBy(p => p.Id).ToList(),
-            };
-            string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
-            GameJson.WriteAtomic(path, GameJson.Utf8(json), tmp =>
-            {
-                var back = JsonSerializer.Deserialize<PileFileDto>(File.ReadAllText(tmp), GameJson.Read);
-                if (back == null || back.Version != FileVersion || back.NextId != file.NextId || (back.Piles?.Count ?? 0) != file.Piles.Count)
-                    throw new InvalidDataException("validation of the written pile file failed");
-            });
-            _fileUnreadable = false;
+            var f = CaptureSave(entitiesFolder);
+            f.WriteNow();
+            f.Written?.Invoke();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException or ArgumentException)
         {

@@ -193,24 +193,36 @@ public sealed class TeamStore
         }
     }
 
-    /// <summary>Writes entities/teams.json atomically (only when there is something to keep); problems go to LastError.</summary>
+    /// <summary>0.20 async save: entities/teams.json serialised now (main thread; small), written by the <see cref="SaveWriter"/>.
+    /// Null when there is nothing to keep (co-op worlds without a teams file stay as they were).</summary>
+    public SaveFile CaptureSave(string entitiesFolder)
+    {
+        if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
+        string path = Path.Combine(entitiesFolder, FileName);
+        if (_data.Teams.Count == 0 && _data.Relations.Count == 0 && !File.Exists(path)) return null;
+        var file = new FileDto { Version = FileVersion, Teams = _data.Teams.Select(t => t.Clone()).ToList(), Relations = _data.Relations.Select(r => r.Clone()).ToList() };
+        int count = file.Teams.Count;
+        string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
+        return new SaveFile(path, GameJson.Utf8(json), tmp =>
+        {
+            var back = JsonSerializer.Deserialize<FileDto>(File.ReadAllText(tmp), GameJson.Read);
+            if (back == null || back.Version != FileVersion || (back.Teams?.Count ?? 0) != count)
+                throw new InvalidDataException("validation of the written teams file failed");
+        });
+    }
+
+    /// <summary>Writes entities/teams.json now (only when there is something to keep); problems go to LastError.</summary>
     public void Save(string entitiesFolder)
     {
         LastError = null;
         if (string.IsNullOrEmpty(entitiesFolder)) return;
-        string path = Path.Combine(entitiesFolder, FileName);
-        if (_data.Teams.Count == 0 && _data.Relations.Count == 0 && !File.Exists(path)) return; // co-op worlds stay as they were
         try
         {
+            var f = CaptureSave(entitiesFolder);
+            if (f == null) return;
             Directory.CreateDirectory(entitiesFolder);
-            var file = new FileDto { Version = FileVersion, Teams = _data.Teams.Select(t => t.Clone()).ToList(), Relations = _data.Relations.Select(r => r.Clone()).ToList() };
-            string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
-            GameJson.WriteAtomic(path, GameJson.Utf8(json), tmp =>
-            {
-                var back = JsonSerializer.Deserialize<FileDto>(File.ReadAllText(tmp), GameJson.Read);
-                if (back == null || back.Version != FileVersion || (back.Teams?.Count ?? 0) != file.Teams.Count)
-                    throw new InvalidDataException("validation of the written teams file failed");
-            });
+            f.WriteNow();
+            f.Written?.Invoke();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException or ArgumentException)
         {

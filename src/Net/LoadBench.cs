@@ -238,6 +238,12 @@ public static class LoadBench
         var sink = new CountingSink { Inner = a.Sink, ClientId = ClientNetId };
         a.Sink = sink;
         layout ??= Populate(a, o, height, spawn, log);
+        // 0.20: the simulated client is a guest with an interest area (what a network server would send it).
+        if (a.TryGetPosition(ClientNetId, out _, out _))
+        {
+            a.JoinSnapshot(ClientNetId);
+            sink.Authority = a;
+        }
         var result = new LoadBenchResult
         {
             Preset = o.Name, WorldSize = o.WorldSize, Seed = o.Seed, Seconds = o.Seconds, WarmupSeconds = o.Warmup,
@@ -316,6 +322,13 @@ public static class LoadBench
         int snapBytes = NetCodec.Encode(new WelcomeMsg(ClientNetId, "bench", null, snap, null, null, 0)).Length;
         result.SnapshotMs = R2(Ms(Stopwatch.GetTimestamp() - s0));
         result.SnapshotBytes = snapBytes;
+        log?.Invoke(SnapshotParts(snap)); // 0.20 interest: what the Welcome is made of
+        if (sink.Authority != null) // 0.20: the Welcome of the simulated client (its interest area only)
+        {
+            var areaSnap = a.JoinSnapshot(ClientNetId);
+            result.AreaSnapshotBytes = NetCodec.Encode(new WelcomeMsg(ClientNetId, "bench", null, areaSnap, null, null, 0)).Length;
+            log?.Invoke(SnapshotParts(areaSnap).Replace("snapshot parts:", "area snapshot parts:"));
+        }
 
         // Memory.
         GC.Collect();
@@ -327,7 +340,11 @@ public static class LoadBench
         string folder = o.SaveFolder ?? Path.Combine(Path.GetTempPath(), "ms_loadbench_" + Guid.NewGuid().ToString("N").Substring(0, 8));
         try
         {
-            SaveLoad(a, folder, result);
+            SaveLoad(a, folder, result, () =>
+            {
+                a.Changes.Now += 1.0 / 60.0;
+                a.Tick(1.0 / 60.0);
+            });
         }
         catch (Exception e)
         {
@@ -362,21 +379,45 @@ public static class LoadBench
         a.Tick(dt);
     }
 
-    static void SaveLoad(GameAuthority a, string folder, LoadBenchResult r)
+    /// <summary>
+    /// 0.20: saves like the game does — capture on this ("main") thread, write on the background <see cref="SaveWriter"/>
+    /// while <paramref name="tick"/> keeps the simulation running — then loads and checks the counts of the capture moment.
+    /// </summary>
+    static void SaveLoad(GameAuthority a, string folder, LoadBenchResult r, Action tick)
     {
         string chunks = Path.Combine(folder, "chunks"), entities = Path.Combine(folder, "entities");
         Directory.CreateDirectory(chunks);
         Directory.CreateDirectory(entities);
         long t0 = Stopwatch.GetTimestamp();
-        a.Changes.Save(chunks);
-        a.Piles.Save(entities);
-        a.Buildings.Save(entities);
-        a.Units.Save(entities);
-        a.Village?.Save(entities);
-        a.Tech?.Save(entities);
-        a.FactionStates?.Save(entities);
-        a.WorldEvents?.Save(entities);
+        var batch = new SaveBatch(folder, "bench");
+        batch.AddRange(a.Changes.CaptureSave(chunks));
+        batch.Add(a.Piles.CaptureSave(entities));
+        batch.Add(a.Buildings.CaptureSave(entities));
+        batch.Add(a.Units.CaptureSave(entities));
+        batch.Add(a.Village?.CaptureSave(entities));
+        batch.Add(a.Tech?.CaptureSave(entities));
+        batch.Add(a.FactionStates?.CaptureSave(entities));
+        batch.Add(a.WorldEvents?.CaptureSave(entities));
+        r.SaveCaptureMs = R2(Ms(Stopwatch.GetTimestamp() - t0));
+        int nodes0 = a.Changes.Count, piles0 = a.Piles.All.Count, buildings0 = a.Buildings.All.Count, units0 = a.Units.Count, factions0 = a.FactionStates?.Count ?? 0;
+
+        var writer = new SaveWriter();
+        writer.Enqueue(batch);
+        int ticks = 0;
+        double maxTick = 0;
+        while (writer.Busy) // the game goes on while the files are written
+        {
+            long k = Stopwatch.GetTimestamp();
+            tick?.Invoke();
+            maxTick = Math.Max(maxTick, Ms(Stopwatch.GetTimestamp() - k));
+            ticks++;
+        }
+        writer.WaitIdle();
         r.SaveMs = R2(Ms(Stopwatch.GetTimestamp() - t0));
+        r.SaveWriteMs = R2(writer.Last?.WriteMs ?? 0);
+        r.SaveTicksDuringWrite = ticks;
+        r.SaveMaxTickMs = R2(maxTick);
+        if (writer.Last?.Ok != true) r.SaveError = writer.Last?.Error ?? "not written";
         var files = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Select(f => new FileInfo(f)).ToList();
         r.SaveBytes = files.Sum(f => f.Length);
         r.SaveFiles = files.Count;
@@ -400,10 +441,12 @@ public static class LoadBench
         var events = new WorldEventStore();
         events.Load(entities);
         r.LoadMs = R2(Ms(Stopwatch.GetTimestamp() - l0));
-        r.LoadVerified = changes.Count == a.Changes.Count && piles.All.Count == a.Piles.All.Count && buildings.All.Count == a.Buildings.All.Count
-                         && units.Count == a.Units.Count && factions.Count == (a.FactionStates?.Count ?? 0);
+        // Counts of the capture moment (the simulation ran on during the write). Nodes: the region files hold the
+        // nodes of the regions changed so far; all regions were dirty since the start, so every node is in them.
+        r.LoadVerified = changes.Count == nodes0 && piles.All.Count == piles0 && buildings.All.Count == buildings0
+                         && units.Count == units0 && factions.Count == factions0 && r.SaveError == null;
         if (!r.LoadVerified)
-            r.SaveError = Inv($"loaded counts differ: nodes {changes.Count}/{a.Changes.Count}, piles {piles.All.Count}/{a.Piles.All.Count}, buildings {buildings.All.Count}/{a.Buildings.All.Count}, units {units.Count}/{a.Units.Count}, factions {factions.Count}/{a.FactionStates?.Count ?? 0}");
+            r.SaveError ??= Inv($"loaded counts differ: nodes {changes.Count}/{nodes0}, piles {piles.All.Count}/{piles0}, buildings {buildings.All.Count}/{buildings0}, units {units.Count}/{units0}, factions {factions.Count}/{factions0}");
     }
 
     // ---------------------------------------------------------------- statistics and output
@@ -450,7 +493,21 @@ public static class LoadBench
         return Inv($"Last/load {r.Preset}: {r.Workers} Arbeiter/workers, {r.Buildings} Gebäude/buildings, {r.Enemies} Gegner/enemies, {r.Settlements} Siedlungen/settlements, Welt/world {r.WorldSize}² | ")
                + Inv($"Takt/tick Median/median {r.Tick?.MedianMs:0.000} ms, p95 {r.Tick?.P95Ms:0.000}, p99 {r.Tick?.P99Ms:0.000}, max {r.Tick?.MaxMs:0.00} | teuerste/top (Ø ms): {string.Join(", ", top)} | ")
                + Inv($"Speicher/memory {r.ManagedMb:0} MB verwaltet/managed, {r.WorkingSetMb:0} MB gesamt/working set | ")
-               + Inv($"Speichern/save {r.SaveMs:0} ms {r.SaveBytes / 1048576.0:0.00} MB, Laden/load {r.LoadMs:0} ms {(r.LoadVerified ? "ok" : "FEHLER/ERROR")} | Snapshot {r.SnapshotBytes / 1024.0:0} KB | Netz/net {r.NetBytesPerSecond / 1024.0:0.0} KB/s");
+               + Inv($"Speichern/save {r.SaveMs:0} ms {r.SaveBytes / 1048576.0:0.00} MB (Hauptthread/main thread {r.SaveCaptureMs:0.0} ms, Hintergrund/background {r.SaveWriteMs:0} ms), Laden/load {r.LoadMs:0} ms {(r.LoadVerified ? "ok" : "FEHLER/ERROR")} | Snapshot {r.SnapshotBytes / 1024.0:0} KB (Gast/guest {r.AreaSnapshotBytes / 1024.0:0} KB) | Netz/net {r.NetBytesPerSecond / 1024.0:0.0} KB/s");
+    }
+
+    /// <summary>0.20: compressed size of the big parts of a snapshot ("[bench-load] snapshot parts: nodes=.. KB ...").</summary>
+    public static string SnapshotParts(WorldSnapshot s)
+    {
+        int Size(Action<WorldSnapshot> keep)
+        {
+            var part = new WorldSnapshot();
+            keep(part);
+            return NetCodec.Encode(new WelcomeMsg(0, "", null, part, null, null, 0)).Length;
+        }
+        int empty = Size(_ => { });
+        double Kb(Action<WorldSnapshot> keep) => Math.Round(Math.Max(0, Size(keep) - empty) / 1024.0, 1);
+        return Inv($"[bench-load] snapshot parts: nodes={Kb(p => p.Nodes = s.Nodes)} KB ({s.Nodes.Count}) piles={Kb(p => p.Piles = s.Piles)} KB ({s.Piles.Count}) buildings={Kb(p => p.Buildings = s.Buildings)} KB ({s.Buildings.Count}) units={Kb(p => p.Units = s.Units)} KB ({s.Units.Count}) terrain={Kb(p => p.Terrain = s.Terrain)} KB factions={Kb(p => p.Factions = s.Factions)} KB events={Kb(p => p.WorldEvents = s.WorldEvents)} KB village={Kb(p => p.Village = s.Village)} KB tech={Kb(p => p.Tech = s.Tech)} KB caves={Kb(p => p.Caves = s.Caves)} KB");
     }
 
     static double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
@@ -463,6 +520,8 @@ public static class LoadBench
     {
         public IEventSink Inner;
         public int ClientId;
+        /// <summary>0.20: counts broadcasts only when the client's interest area wants them (null = all).</summary>
+        public GameAuthority Authority;
         public bool Count;
         public long Bytes, Events, Broadcasts;
 
@@ -485,7 +544,7 @@ public static class LoadBench
         {
             Inner?.Broadcast(e);
             if (Count) Broadcasts++;
-            Measure(e);
+            if (Authority == null || Authority.Wants(ClientId, Authority.ScopeOf(e))) Measure(e);
         }
     }
 }
@@ -584,10 +643,20 @@ public sealed class LoadBenchResult
     public double NetEventsPerSecond { get; set; }
     public double NetBroadcastsPerSecond { get; set; }
     public int SnapshotBytes { get; set; }
+    /// <summary>0.20: Welcome of the simulated client with its interest area (bytes).</summary>
+    public int AreaSnapshotBytes { get; set; }
     public double SnapshotMs { get; set; }
     public double ManagedMb { get; set; }
     public double WorkingSetMb { get; set; }
+    /// <summary>Capture plus background write (wall time until the files are on disk).</summary>
     public double SaveMs { get; set; }
+    /// <summary>0.20: main-thread part of the save (capture), the only stall the game sees.</summary>
+    public double SaveCaptureMs { get; set; }
+    /// <summary>0.20: background write (temp files, validation, replace).</summary>
+    public double SaveWriteMs { get; set; }
+    /// <summary>0.20: simulation ticks that ran on the main thread during the background write, and the longest.</summary>
+    public int SaveTicksDuringWrite { get; set; }
+    public double SaveMaxTickMs { get; set; }
     public long SaveBytes { get; set; }
     public int SaveFiles { get; set; }
     public List<string> SaveLargest { get; set; }

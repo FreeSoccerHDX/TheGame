@@ -83,6 +83,7 @@ public partial class Main
 
             // ---- saved with the world
             SaveNow(quiet: true);
+            await WaitSaved(); // 0.20: written in the background
             string statsFile = System.IO.Path.Combine(WorldExtras.StatsFolder(_save), WorldStats.FileName);
             string entFile = System.IO.Path.Combine(SaveSystem.EntitiesFolder(_save), EntityStore.FileName);
             var reread = WorldStats.Load(WorldExtras.StatsFolder(_save));

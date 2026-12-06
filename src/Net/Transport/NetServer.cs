@@ -205,7 +205,12 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
             _hostLocal?.Deliver(e);
             return;
         }
-        if (_guests.TryGetValue(netId, out var g) && g.Welcomed && !g.Gone) SendTo(netId, new EventMsg(e));
+        if (_guests.TryGetValue(netId, out var g) && g.Welcomed && !g.Gone)
+        {
+            int bytes = SendTo(netId, new EventMsg(e));
+            if (e is InterestEvent ie) // 0.20
+                GD.Print(FormattableString.Invariant($"[server] interest '{g.Info.Name}' #{netId}: +{ie.Enter?.Count ?? 0} -{ie.Leave?.Count ?? 0} regions, {ie.Nodes?.Count ?? 0} nodes, {ie.Piles?.Count ?? 0} piles, {ie.Buildings?.Count ?? 0} buildings, {ie.Units?.Count ?? 0} units, {bytes} bytes"));
+        }
     }
 
     public void Broadcast(GameEvent e)
@@ -213,9 +218,11 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         using var prof = Profiler.Scope("net.send"); // 0.15 profiler: encode and send
         _hostLocal?.Deliver(e);
         if (_mp == null) return;
+        var scope = _authority.ScopeOf(e); // 0.20 interest: spatial events only to guests whose area holds them
         byte[] bytes = null;
         foreach (var g in Active)
         {
+            if (!_authority.Wants(g.NetId, scope)) continue;
             bytes ??= NetCodec.Encode(new EventMsg(e));
             _mp.SendBytes(bytes, g.NetId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
             Count(g, bytes.Length);
@@ -287,9 +294,25 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
             g.StateDirty = false;
         }
         if (!anyGuest) return;
-        byte[] bytes = NetCodec.Encode(new MovesMsg(_authority.Changes.Now, moves));
+        // 0.20 interest: every guest gets the players in its area at the full rate, the others once a second
+        // (map, player list), never its own state; guests with the same list share the encoded bytes.
+        bool farBeat = _tick % Math.Max(1, NetConst.StateRate / NetInterest.FarMoveRate) == 0;
+        var encoded = new Dictionary<string, byte[]>();
+        var list = new List<NetMove>();
+        var key = new System.Text.StringBuilder();
         foreach (var g in Active)
         {
+            list.Clear();
+            key.Clear();
+            foreach (var m in moves)
+            {
+                if (m.NetId == g.NetId) continue;
+                if (!farBeat && !_authority.InInterest(g.NetId, m.State.X, m.State.Z)) continue;
+                list.Add(m);
+                key.Append(m.NetId).Append(',');
+            }
+            string k = key.ToString();
+            if (!encoded.TryGetValue(k, out var bytes)) encoded[k] = bytes = NetCodec.Encode(new MovesMsg(_authority.Changes.Now, list.ToList()));
             _mp.SendBytes(bytes, g.NetId, MultiplayerPeer.TransferModeEnum.UnreliableOrdered, 1);
             Count(g, bytes.Length);
         }
@@ -478,9 +501,10 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         var changes = _authority.Changes;
         var world = new WorldInfo(_save.Meta.Name, _save.Config.Seed, _save.Config.SeedText, _save.Config.Width, _save.Config.Height,
             WorldGenerator.Version, changes.RegenMultiplier, changes.Unlimited);
-        var welcome = new WelcomeMsg(g.NetId, SaveSystem.GameVersion(), world, _authority.Snapshot(),
+        var welcome = new WelcomeMsg(g.NetId, SaveSystem.GameVersion(), world, _authority.JoinSnapshot(g.NetId), // 0.20: global data + the interest area
             new NetPlayerState(x, z, facing, inventory.ToData(), vitals.Clone()), _players.ToList(), _authority.Changes.Now);
         LastWelcomeBytes = SendTo(g.NetId, welcome);
+        GD.Print(FormattableString.Invariant($"[server] welcome '{name}' #{g.NetId}: {LastWelcomeBytes} bytes, {welcome.Snapshot.Interest?.Count ?? 0} regions, {welcome.Snapshot.Nodes.Count} nodes, {welcome.Snapshot.Piles.Count} piles, {welcome.Snapshot.Buildings.Count} buildings, {welcome.Snapshot.Units.Count} units")); // 0.20
         foreach (var other in Active)
         {
             if (other.NetId != g.NetId) SendTo(other.NetId, new PlayerJoinedMsg(g.Info));
@@ -535,6 +559,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         g.GoodAtMsec = now;
         g.CorrectedAtMsec = now;
         g.StateDirty = true;
+        _authority.RefreshInterest(netId); // 0.20: the area jumps with the hero (cave, settlement, town centre)
     }
 
     // ---------------------------------------------------------------- helpers

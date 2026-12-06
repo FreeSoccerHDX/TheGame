@@ -46,7 +46,7 @@ technisch dasselbe wie ein Host ohne Mitspieler.
   (`UpgradeBuildingCommand`), Nahrung entnehmen und Nahrungsplatz der Arbeiter (`WorkerFoodCommand`), Forschung pro Gebäude,
   Werkzeugmacher und Kosten aus dem Inventar des Helden; ab 0.16 (Protokoll 12) Runen einsetzen/herausnehmen
   (`SocketRuneCommand`, `UnsocketRuneCommand`), Skills, Ausrüstung und Fähigkeiten (`LearnSkillCommand`, `EquipCommand`,
-  `UseAbilityCommand` …), Höhlen betreten und verlassen (`CaveCommand`) mit `CaveStateEvent`, `CaveTravelEvent`, `BossSlamEvent`; ab 0.17 (Protokoll 13) NPC-Fraktionen (`FactionCommand`, `FactionStateEvent`, `FactionTravelEvent`), Ereignisse mit Antworten (`EventChoiceCommand`, `WorldEventEvent`) und Intelligenzstufen der Arbeiter; ab 0.18 (Protokoll 14) Asset-Pakete im Snapshot (Beitritt nur mit gleichen Paketen und Prüfsummen), genaue Ablehnung bei abweichenden Mods und Skript-Mods, die nur auf dem Server laufen. Ab 0.19 (Protokoll 15) Chat und Admin-Befehle (`ChatCommand`, `ChatEvent`, `AdminStateEvent`, Passwort im Hello), Spieler-Fraktionen und Diplomatie (`DiplomacyCommand`, `TradeCommand`, `HitBuildingCommand`, `TeamsEvent`), Jahreszeiten und Vorhersage im Uhr-Abgleich sowie Blitze (`LightningEvent`). Die Authority prüft jeden Befehl (Reichweite zur zuletzt
+  `UseAbilityCommand` …), Höhlen betreten und verlassen (`CaveCommand`) mit `CaveStateEvent`, `CaveTravelEvent`, `BossSlamEvent`; ab 0.17 (Protokoll 13) NPC-Fraktionen (`FactionCommand`, `FactionStateEvent`, `FactionTravelEvent`), Ereignisse mit Antworten (`EventChoiceCommand`, `WorldEventEvent`) und Intelligenzstufen der Arbeiter; ab 0.18 (Protokoll 14) Asset-Pakete im Snapshot (Beitritt nur mit gleichen Paketen und Prüfsummen), genaue Ablehnung bei abweichenden Mods und Skript-Mods, die nur auf dem Server laufen. Ab 0.19 (Protokoll 15) Chat und Admin-Befehle (`ChatCommand`, `ChatEvent`, `AdminStateEvent`, Passwort im Hello), Spieler-Fraktionen und Diplomatie (`DiplomacyCommand`, `TradeCommand`, `HitBuildingCommand`, `TeamsEvent`), Jahreszeiten und Vorhersage im Uhr-Abgleich sowie Blitze (`LightningEvent`). Ab 0.20 (Protokoll 16) Interesse-Bereiche (`InterestEvent`): Gäste bekommen Bäume, Haufen, Einheiten und Gebäudedetails nur aus ihrer Umgebung, der Beitritts-Snapshot enthält nur diese Regionen. Die Authority prüft jeden Befehl (Reichweite zur zuletzt
   bekannten Position, Werkzeug im Inventar, Schlagrate, Platz, Rezept und Zutaten, Station in der Nähe, Wasser, Bauplatz und Baukosten).
 * **Ereignisse** (`GameEvent`): Knoten geändert (an alle, mit Effekt Schlag/Fällen/Zerbröseln),
   Beutel neu/geändert/weg (an alle), Gebäude neu/geändert/weg samt Kisteninhalt (an alle), Inventar, Gewinn, Hinweis, Arbeit beendet, Herstell-Warteschlange,
@@ -174,3 +174,40 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
   (fehlt bei älteren Servern = alle Team 1). Speichern: `entities/teams.json` (nur sobald es Fraktionen gibt;
   ohne Datei = alle Team 1). Offene Handelsangebote werden nicht gespeichert.
 * Test: `mp_test.ps1 -Only diplomacy` (eigener Server, Rollen `dipa`/`dipb`).
+
+## Interesse: Mitspieler bekommen nur, was in ihrer Nähe passiert (0.20)
+
+`src/Net/NetInterest.cs`, `GameAuthority.Interest.cs`, `NetServer.Broadcast/SendMoves`, `ClientMirror.ApplyInterest`.
+
+* **Gebiet:** Jeder Gast hat ein Interessengebiet aus den 512-m-Regionen der Welt (dieselben Quadrate wie die
+  Regionsdateien von `WorldChanges` und die Wurzelkacheln des Terrains). Eine Region kommt hinzu, wenn ihr
+  Rechteck näher als 1024 m am Helden liegt, und fällt erst jenseits von 1280 m heraus (keine Flackerei an
+  Grenzen); geprüft wird 4-mal pro Sekunde und sofort nach Sprüngen (Höhle, Siedlung, Wiederbeleben).
+* **Räumliche Ereignisse** gehen nur an Gäste, deren Gebiet die Position enthält: `NodeChangedEvent`,
+  `PileUpsertEvent`/`PileRemovedEvent`, `UnitUpsertEvent` beim Erscheinen (Zustandsänderungen und Positionen
+  laufen wie seit 0.12 nur im Umkreis von 190 m), Detailänderungen von Gebäuden. `MovesMsg`: Spieler im
+  Gebiet mit voller Rate, andere einmal pro Sekunde (Karte, Spielerliste); der eigene Zustand geht nicht
+  mehr an den Absender zurück.
+* **Global bleiben** (klein): Lager und Bevölkerung, Forschung, Uhr/Wetter/Jahreszeit, Fraktionen,
+  Ereignisse, Chat, Admin, Spielerliste, Geländeänderungen (Rampen ändern das bis 2,4 km sichtbare Gelände),
+  Entfernen von Einheiten und Gebäuden.
+* **Gebäude:** Alle Gebäude sind jedem Client bekannt (Karte M, Forschungsbedingungen, Navigation, Strom).
+  Ein `BuildingUpsertEvent` geht an alle, wenn sich der grobe Schlüssel ändert (Typ, Ort, Drehung, Team,
+  Stufe, Baustelle/fertig, Ausbau läuft; `NetInterest.CoarseKey`), sonst (Lager, Maschine, Werkbank,
+  Feld, Schaden, Besatzung) nur ins Gebiet. Außerhalb können diese Details alt sein; die Fenster öffnet man
+  ohnehin nur in der Nähe, und eine eintretende Region bringt ihre Gebäude frisch mit.
+* **Beitritt:** `WorldSnapshot` enthält Knotenzustände, Haufen und Einheiten nur im Gebiet
+  (`WorldSnapshot.Interest` = Liste der Regionen), alles Globale und alle Gebäude ganz.
+* **Gebietswechsel:** `InterestEvent(Enter, Leave, Nodes, Piles, Buildings, Units)` an den Gast. Für jede
+  eintretende Region ersetzt der Client alles, was er dort hatte (auch Entfernungen: ein in der Abwesenheit
+  aufgehobener Haufen verschwindet, ein nachgewachsener Baum steht wieder). Für austretende Regionen vergisst
+  er Haufen und Einheiten; Knotenzustände (gefällte Bäume) und Gebäude bleiben stehen.
+* **Unverändert:** Einheitensimulation, Regeln und Authority; Einzelspieler und der eigene Spieler des Hosts
+  (ihr Spiegel ist die Authority selbst) bekommen alles wie bisher.
+* **Protokoll (0.20, neu):** Ereignis `InterestEvent` (`"interest"`), Befehl `DebugInterestCommand`
+  (`"interest-debug"`, nur Tests), Feld `WorldSnapshot.Interest`. Die Bedeutung von `WelcomeMsg.Snapshot`
+  ändert sich (Teilmenge), daher neue Protokollnummer.
+* **Test:** Core-Tests `interest: …` (`tools/CoreTests/InterestTests.cs`); `mp_test.ps1 -Only interest`
+  (Anna: ferner Haufen und Baum werden nicht geschickt, Hinsprung bringt beides richtig, zurück vergessen,
+  Änderungen in der Abwesenheit kommen beim zweiten Besuch frisch an); Messungen in
+  [PERFORMANCE.md](PERFORMANCE.md) „0.20“.

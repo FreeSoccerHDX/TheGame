@@ -137,6 +137,7 @@ public partial class Main
 
             // The save keeps the ramp (entities/terrain.json).
             SaveNow(quiet: true);
+            await WaitSaved(); // 0.20: written in the background
             string file = Path.Combine(SaveSystem.EntitiesFolder(_save), TerrainEditStore.FileName);
             var back = new TerrainEditStore();
             back.Load(SaveSystem.EntitiesFolder(_save));

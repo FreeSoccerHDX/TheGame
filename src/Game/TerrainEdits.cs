@@ -424,23 +424,31 @@ public sealed class TerrainEditStore
         }
     }
 
-    /// <summary>Writes entities/terrain.json atomically; problems go to LastError.</summary>
+    /// <summary>0.20 async save: entities/terrain.json serialised now (main thread; small), written by the <see cref="SaveWriter"/>.</summary>
+    public SaveFile CaptureSave(string entitiesFolder)
+    {
+        if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
+        var file = new FileDto { Version = FileVersion, Edits = ToData() };
+        int count = file.Edits.Count;
+        string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
+        return new SaveFile(Path.Combine(entitiesFolder, FileName), GameJson.Utf8(json),
+            tmp =>
+            {
+                var back = JsonSerializer.Deserialize<FileDto>(File.ReadAllText(tmp), GameJson.Read);
+                if (back == null || back.Version != FileVersion || (back.Edits?.Count ?? 0) != count)
+                    throw new InvalidDataException("validation of the written terrain file failed");
+            });
+    }
+
+    /// <summary>Writes entities/terrain.json now (temp file → validate → replace); problems go to LastError.</summary>
     public void Save(string entitiesFolder)
     {
         LastError = null;
         try
         {
-            if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
-            Directory.CreateDirectory(entitiesFolder);
-            string path = Path.Combine(entitiesFolder, FileName);
-            var file = new FileDto { Version = FileVersion, Edits = ToData() };
-            string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
-            GameJson.WriteAtomic(path, GameJson.Utf8(json), tmp =>
-            {
-                var back = JsonSerializer.Deserialize<FileDto>(File.ReadAllText(tmp), GameJson.Read);
-                if (back == null || back.Version != FileVersion || (back.Edits?.Count ?? 0) != file.Edits.Count)
-                    throw new InvalidDataException("validation of the written terrain file failed");
-            });
+            var f = CaptureSave(entitiesFolder);
+            f.WriteNow();
+            f.Written?.Invoke();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException or ArgumentException)
         {

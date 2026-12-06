@@ -184,11 +184,13 @@ public sealed class EntityStore
     }
 
     /// <summary>Writes entities/entities.json atomically.</summary>
-    public void Save(string entitiesFolder)
+    public void Save(string entitiesFolder) => CaptureSave(entitiesFolder).WriteNow();
+
+    /// <summary>0.20 async save: entities/entities.json serialised now (main thread), written by the <see cref="SaveWriter"/>.</summary>
+    public SaveFile CaptureSave(string entitiesFolder)
     {
-        Directory.CreateDirectory(entitiesFolder);
         var dto = new FileDto { Version = FileVersion, NextId = _nextId, Entities = _byId.Values.OrderBy(e => e.Id).ToList() };
         string json = JsonSerializer.Serialize(dto, GameJson.WriteIndented);
-        GameJson.WriteAtomic(Path.Combine(entitiesFolder, FileName), GameJson.Utf8(json), null);
+        return new SaveFile(Path.Combine(entitiesFolder, FileName), GameJson.Utf8(json));
     }
 }

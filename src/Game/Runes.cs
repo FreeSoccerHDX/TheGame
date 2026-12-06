@@ -326,16 +326,17 @@ public sealed class HeroStore
         LastError = null;
         try
         {
-            Directory.CreateDirectory(folder);
-            string path = Path.Combine(folder, FileName), tmp = path + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(ToData(), GameJson.WriteIndented));
-            File.Move(tmp, path, overwrite: true);
+            CaptureSave(folder).WriteNow();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             LastError = $"{FileName} not saved: {e.Message}";
         }
     }
+
+    /// <summary>0.20 async save: heroes.json serialised now (main thread), written by the <see cref="SaveWriter"/>.</summary>
+    public SaveFile CaptureSave(string folder) =>
+        new(Path.Combine(folder, FileName), GameJson.Utf8(JsonSerializer.Serialize(ToData(), GameJson.WriteIndented)));
 }
 
 /// <summary>

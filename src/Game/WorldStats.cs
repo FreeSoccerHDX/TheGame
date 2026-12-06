@@ -84,10 +84,12 @@ public sealed class WorldStats : IDisposable
     }
 
     /// <summary>Writes folder/stats.json atomically.</summary>
-    public void Save(string folder)
+    public void Save(string folder) => CaptureSave(folder).WriteNow();
+
+    /// <summary>0.20 async save: stats.json serialised now (main thread), written by the <see cref="SaveWriter"/>.</summary>
+    public SaveFile CaptureSave(string folder)
     {
-        Directory.CreateDirectory(folder);
         string json = JsonSerializer.Serialize(new FileDto { Version = FileVersion, Stats = this }, GameJson.WriteIndented);
-        GameJson.WriteAtomic(Path.Combine(folder, FileName), GameJson.Utf8(json), null);
+        return new SaveFile(Path.Combine(folder, FileName), GameJson.Utf8(json));
     }
 }

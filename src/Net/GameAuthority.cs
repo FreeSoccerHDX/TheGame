@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ModularSandbox.Game;
 
 namespace ModularSandbox.Net;
@@ -100,6 +101,7 @@ public sealed partial class GameAuthority
     public void RemovePlayer(int netId)
     {
         if (!_players.TryGetValue(netId, out var p)) return;
+        EndInterest(netId); // 0.20 (GameAuthority.Interest.cs)
         PlayerRemovedCrafting(netId, p);
         PlayerRemovedVitals(netId, p);
         _players.Remove(netId);
@@ -158,6 +160,7 @@ public sealed partial class GameAuthority
         if (HandleWorldEvents(netId, p, command)) return; // 0.17 events and chains (GameAuthority.WorldEvents.cs)
         if (HandleScripts(command)) return; // 0.18 script mods: test commands (GameAuthority.Scripts.cs)
         if (HandleSeasons(netId, p, command)) return; // 0.19 seasons and weather: test commands (GameAuthority.Seasons.cs)
+        if (HandleInterestDebug(netId, p, command)) return; // 0.20 interest management: test commands (GameAuthority.Interest.cs)
         switch (command)
         {
             case DebugFoodCommand c: // 0.12 tests (GameAuthority.Food.cs)
@@ -231,20 +234,27 @@ public sealed partial class GameAuthority
         TickIntelligence(dt); prof.Lap("intelligence"); // 0.17: worker intelligence level and rules (GameAuthority.Intelligence.cs)
         TickScripts(dt); prof.Lap("scripts"); // 0.18: script mods, queued hooks, on_tick, on_day_start (GameAuthority.Scripts.cs)
         TickSeasons(dt); prof.Lap("seasons"); // 0.19: crops by season, lightning (GameAuthority.Seasons.cs)
+        TickInterest(dt); prof.Lap("interest"); // 0.20: interest areas of the guests follow their heroes (GameAuthority.Interest.cs)
         prof.End();
     }
 
-    /// <summary>Everything a joining client needs to mirror the shared world state (copies, safe to serialise later).</summary>
-    public WorldSnapshot Snapshot()
+    /// <summary>
+    /// Everything a joining client needs to mirror the shared world state (copies, safe to serialise later).
+    /// 0.20: with an interest <paramref name="area"/> (GameAuthority.Interest.cs) node states, piles and units only
+    /// from those regions; buildings and all global data always whole.
+    /// </summary>
+    public WorldSnapshot Snapshot(HashSet<RegionKey> area = null)
     {
         using var prof = Profiler.Scope("snapshot"); // 0.15 profiler
         var snapshot = new WorldSnapshot { Now = Changes.Now };
-        foreach (var (id, state) in Changes.All()) snapshot.Nodes.Add(new NodeStateEntry(id, state));
-        foreach (var pile in Piles.All) snapshot.Piles.Add(pile.Clone());
+        AddAreaNodes(snapshot.Nodes, area); // 0.20: all, or the interest area (GameAuthority.Interest.cs)
+        foreach (var pile in Piles.All)
+            if (area == null || area.Contains(NetInterest.RegionOf(pile.X, pile.Z))) snapshot.Piles.Add(pile.Clone());
         foreach (var b in Buildings.All) snapshot.Buildings.Add(b.Clone());
         AddEntitiesAndMods(snapshot);
         snapshot.Clock = Clock.ToSync();
-        AddUnits(snapshot); // 0.11
+        AddUnits(snapshot, area); // 0.11; 0.20: only the interest area
+        snapshot.Interest = area?.OrderBy(r => r.Z).ThenBy(r => r.X).ToList(); // 0.20
         AddVillage(snapshot); // 0.11: stockpiles, needs setting
         snapshot.Tech = Tech?.ToData(); // 0.12: research state
         snapshot.Terrain = Terrain?.ToData(); // 0.14: ramps

@@ -287,7 +287,64 @@ PileUpsertEvent 7 KB/s, UnitPosesEvent 5 KB/s (interest-filtered), VillageEvent 
 
 ### Open
 
-- Node/pile/village events and MovesMsg are broadcast to every guest without interest filtering (~45 KB/s per guest in "large").
-- Welcome snapshot is 0.65 MB (large) to 2 MB (huge); joining a huge server takes several seconds.
+- Node/pile/village events and MovesMsg are broadcast to every guest without interest filtering (~45 KB/s per guest in "large"). Done in 0.20 (see below).
+- Welcome snapshot is 0.65 MB (large) to 2 MB (huge); joining a huge server takes several seconds. Done in 0.20 (92 KB / 275 KB, ~1.1 s).
 - Dense crowds (50 workers in one camp) dominate unit simulation time (separation ~90 ms/s in huge).
+- ~~Save still runs on the main thread~~ – 0.20: asynchronous save, see below.
+
+## 0.20 – asynchronous save
+
+Saving no longer blocks the game. `SaveSystem.Save` only **captures** on the main thread: small files are serialised
+to bytes, units and item piles are cloned (`Unit.Clone`, `ItemPile.Clone`), changed regions are copied under the
+`WorldChanges` lock (immutable `ResourceState` records; the region is marked saved, a failed write marks it again).
+`SaveWriter` (src/Game/SaveWriter.cs, Godot-free) then writes on one background task: sorting/JSON/gzip of the copies,
+all temp files written, flushed and validated, and only if every file is good they replace the old files
+(metadata.json last). A failed batch replaces nothing (`Speichern fehlgeschlagen: …`, old files intact).
+One writer, batches in order; a request that arrives while an earlier one for the same world still waits is merged
+into it (newest file wins). Backup zips are queued jobs behind the save. Loading, deleting, restoring, the world list
+and quitting wait for the writer (quit: "Speichern …" badge until done; `_ExitTree` waits as a safety net);
+`/save` and `/backup` answer when the files are on disk. Guest player files waiting in the writer are read from there.
+
+`--bench-load` measures it like the game: capture, then the authority keeps ticking while the writer works.
+Medians of 3 runs (busy machine):
+
+| Preset | Before: save on the main thread | After: main thread (capture) | After: background write | Ticks during the write (max tick) |
+|---|---|---|---|---|
+| small | 183 ms | 13.9 ms | 100 ms | ~700 (1.9 ms) |
+| large | 721 ms | 24.8 ms | 572 ms | ~340 (10.9 ms) |
+| huge | 1 117 ms | 28.2 ms | 1 051 ms | ~215 (19.5 ms) |
+
+The rest of the capture is mostly buildings.json (serialised on the main thread, since the nested states' `Clone()`
+do not carry every field) and the unit clones. In-game the log prints every save:
+`[save] World_001: 14 files, … ; capture X ms (main thread), write Y ms (background)`.
 - Save still runs on the main thread (parallel, but the autosave of a huge world blocks ~1.2 s).
+
+## 0.20 – interest management (players get only what is near them)
+
+Design and protocol: [MULTIPLAYER.md](MULTIPLAYER.md), "Interesse". Guests have an interest area of 512 m regions
+(enter within 1024 m of the hero, leave beyond 1280 m); node/pile/spawn events and building detail changes go only
+to guests whose area holds them, a region coming in is sent whole (`InterestEvent`), the Welcome holds only the area.
+
+`tools/mp_load.ps1` (bots all stand at the home camp, so units near them still arrive), same machine with other
+agents' Godot processes running:
+
+| Run | | Out per guest | Client recv | Welcome | Join (connect → Welcome) | Server tick median |
+|---|---|---|---|---|---|---|
+| large, 16 clients | before (2 runs) | 67.1 / 67.5 KB/s | 59.7 / 62.6 KB/s | 647 KB | 2186 / 2150 ms | 1.53 / 1.58 ms |
+| large, 16 clients | after (2 runs) | 35.5 / 36.6 KB/s | 34.6 / 35.1 KB/s | 92 KB | 1144 / 1081 ms | 2.17 / 1.71 ms |
+| huge, 8 clients | before | 97.2 KB/s | 134 KB/s | 1741 KB | 2975 ms | 4.35 ms |
+| huge, 8 clients | after | 73.8 KB/s | 74.9 KB/s | 275 KB | 1110 ms | 4.63 ms |
+
+Per client by type, large before → after: NodeChangedEvent 13.5 → 0.28 KB/s, PileUpsertEvent 6.8 → 0.03 KB/s,
+BuildingUpsertEvent 1.0 → 0.27 KB/s, MovesMsg 20.3 → 18.4 KB/s (no own echo; all 16 bots stand together),
+UnitUpsertEvent 9.6–13.0 → 8.3 KB/s, UnitPosesEvent ~5 KB/s and VillageEvent ~2.2 KB/s unchanged (near / global).
+Huge: NodeChangedEvent 22.6 → 0.14, PileUpsertEvent 13.0 → 0.02, UnitUpsertEvent 23.7 → 4.8 KB/s (far spawns no longer
+broadcast); what is left is UnitPosesEvent (~57 KB/s, the 3 000 workers of the home camp around the bots).
+Server tick: no measurable cost (within the noise of the busy machine).
+
+Headless `--bench-load` (simulated client at the farthest camp) prints the Welcome parts now
+(`[bench-load] snapshot parts` / `area snapshot parts`): units were 97 % of it. Full snapshot vs. the guest's:
+large 650 KB → 28 KB (124 of 10 200 units, all 1 000 buildings = 17 KB), huge 1 894 KB → 59 KB (55 KB of it buildings).
+
+Open: the Welcome near a big camp is still units (3 000 workers at home in huge ≈ 220 KB); sending it in parts over a
+few frames was not needed (join ~1.1 s). Buildings stay global (17–55 KB in the Welcome).

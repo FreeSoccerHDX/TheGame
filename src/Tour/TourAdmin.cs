@@ -40,6 +40,7 @@ public partial class Main
             _chat.Send("Hallo Welt");
             _chat.Send("/kick Niemand");
             await Wait(0.4);
+            await WaitFor(() => _chat.LineTexts.Any(l => l.Contains("Sicherung angelegt") || l.Contains("Sicherung fehlgeschlagen")), 20); // 0.20: zipped in the background
             var lines = _chat.LineTexts.ToList();
             bool backedUp = WorldBackups.List(folder, false).Count == before + 1 && lines.Any(l => l.StartsWith("System:") && l.Contains("Sicherung angelegt"));
             bool timeSet = Math.Abs((_session.Clock?.HourOfDay ?? 0) - 12.5) < 0.05;
@@ -52,6 +53,7 @@ public partial class Main
             // 2. Rotation: keep 3 automatic backups.
             GameSettings.Current.BackupsKept = 3;
             for (int i = 0; i < 5; i++) MakeBackup(WorldBackups.Auto);
+            await WaitSaved(); // 0.20: the zips are made in the background
             var list = WorldBackups.List(folder, false);
             int rotating = list.Count(b => WorldBackups.IsRotating(b.Reason));
             bool manualKept = list.Any(b => b.Reason == WorldBackups.Manual);
@@ -108,6 +110,7 @@ public partial class Main
             // 5. A damaged save offers its newest backup instead of crashing.
             broken = SaveSystem.CreateWorld("Kaputte Testwelt " + DateTime.Now.ToString("HHmmss"), new WorldConfig { Seed = 32, SeedText = "32", Width = 4000, Height = 4000 });
             SaveSystem.Save(broken, PlayerState.At(2000, 2000), 0);
+            SaveSystem.WaitForWrites("tour"); // 0.20
             WorldBackups.Create(broken.FolderPath, WorldBackups.Auto, 3);
             string bpath = Path.Combine(broken.FolderPath, "players", "local.json");
             string text = File.ReadAllText(bpath);

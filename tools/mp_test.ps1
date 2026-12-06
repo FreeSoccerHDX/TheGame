@@ -22,7 +22,7 @@
 .PARAMETER SkipHost  Only scenario 1.
 .PARAMETER Strict    The "needs rules" checks also decide the exit code.
 .PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
-                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, assets, scripts, admin, seasons, diplomacy). Only these feature
+                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, assets, scripts, admin, seasons, diplomacy, interest). Only these feature
                      steps run (plus connection, sync and log checks), the clients leave early. Agents test their
                      own feature this way; the full run (no -Only) is for the release.
 
@@ -124,7 +124,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
-    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy') }
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -242,6 +242,10 @@ function Test-Clock([string]$group, [string]$client, [string]$label, [string]$re
     $detail = "client: $($c.Line) | $($refs.Count) reference lines"
     if ($c -and $refs.Count -gt 0) {
         $r = $refs | Sort-Object { [Math]::Abs($_.Now - $c.Now) } | Select-Object -First 1
+        # 0.20: the seasons step jumps the clock for a few seconds (winter, then back); an authority line taken inside
+        # that window cannot be compared. Of the reference lines within 15 s use the one that fits best.
+        $near = @($refs | Where-Object { [Math]::Abs($_.Now - $c.Now) -le 15 })
+        if ($near.Count -gt 1) { $r = $near | Sort-Object { [Math]::Abs($c.H - ($_.H + ($c.Now - $_.Now) * $_.Rate)) } | Select-Object -First 1 }
         $expected = $r.H + ($c.Now - $r.Now) * $r.Rate
         $diffMin = [Math]::Abs($c.H - $expected) * 60
         $sameSlot = $c.Slot -eq $r.Slot
@@ -574,7 +578,7 @@ function Test-Forestry([string]$name, [string]$label, [string]$observer, [string
     if (-not $observer) { return }
     if ("$f" -match 'forester #(\d+) .*planted=(\S+) hero=(\S+) stump=(\S+):') {
         $fid = $Matches[1]; $ids = @($Matches[2] -split ';') + @($Matches[3]); $stump = $Matches[4]
-        $seen = @($ids | Where-Object { $_ } | ForEach-Object { Get-Line $observer "^\[mp\] forest[=~] $([regex]::Escape($_)) (sapling|tree) " })
+        $seen = @($ids | Where-Object { $_ } | ForEach-Object { Get-Line $observer "^\[mp\] forest[=~] $([regex]::Escape($_)) (sapling|tree|stump) " }) # 0.20: a worker may fell a grown tree before the late joiner arrives; a stump is the true state
         $allSeen = ($seen.Count -eq @($ids | Where-Object { $_ }).Count) -and -not ($seen | Where-Object { -not $_ })
         Add-Result 'forestry' "$observerLabel sees ${label}'s planted saplings and trees (forester and hero)" $allSeen "$($seen -join ' | ')"
         $grown = @($ids | Where-Object { $_ } | ForEach-Object { Get-Line $observer "^\[mp\] forest[=~] $([regex]::Escape($_)) tree " })
@@ -874,6 +878,26 @@ function Test-Seasons([string]$name, [string]$label, [string]$observer, [string]
         $file = Join-Path $World.FullName 'metadata.json'
         Add-Result 'seasons' 'the world saves its season (metadata.json "Season")' ([bool]((Test-Path $file) -and ((Get-Content $file -Raw) -match '"Season"\s*:\s*"(spring|summer|autumn|winter)"'))) "$file"
     }
+}
+
+# Interest management (0.20, Main.MpInterest, NetInterest.cs): the dedicated server drops a pile and fells a tree ~3 km from
+# Anna (outside her interest area): she must not get them; jumping there brings the area with both; back home it is
+# forgotten; the changes made meanwhile (pile taken, new pile, tree standing again) arrive fresh on the second visit.
+function Test-Interest([string]$name, [string]$label, [string]$authority) {
+    $wl = Get-Line $authority "^\[server\] welcome '$label' #\d+: \d+ bytes, \d+ regions"
+    Add-Result 'interest' "$label's Welcome holds only her interest area" ([bool]("$wl" -match ', ([1-9]\d*) regions')) "$wl"
+    $far = Get-Line $name '^\[mp\] interest: far '
+    Add-Result 'interest' "a far pile and a far felled tree are not sent to $label" ([bool]("$far" -match 'ok=True')) "$far"
+    $there = Get-Line $name '^\[mp\] interest: there '
+    Add-Result 'interest' "going there, $label gets the area with the pile and the felled tree, correct" ([bool]("$there" -match 'ok=True')) "$there"
+    $back = Get-Line $name '^\[mp\] interest: home '
+    Add-Result 'interest' "back home, $label forgets the far piles (felled trees stay felled)" ([bool]("$back" -match 'ok=True' -and "$back" -match 'felledKept=True')) "$back"
+    $away = Get-Line $name '^\[mp\] interest: away '
+    Add-Result 'interest' "changes far away are not sent to $label" ([bool]("$away" -match 'not sent=True')) "$away"
+    $again = Get-Line $name '^\[mp\] interest: again '
+    Add-Result 'interest' "coming back refreshes the area: taken pile gone, new pile there, tree standing again" ([bool]("$again" -match 'ok=True')) "$again"
+    $sv = @(Read-Log $authority | Where-Object { $_ -match "^\[server\] interest '$label' #\d+: \+\d+ -\d+ regions" })
+    Add-Result 'interest' "the server sends $label's area changes (InterestEvent)" ($sv.Count -ge 3) "$($sv.Count) area changes; last: $($sv | Select-Object -Last 1)"
 }
 
 # Worker intelligence (0.17, Main.MpIntelligence): the server refuses a rule at level 2; the client learns "Vorausschauende
@@ -1176,6 +1200,7 @@ if ($ready) {
     Test-Intelligence 'anna' 'Anna' 'server' 'the dedicated server' -World $world
     Test-Scripts 'anna' 'Anna' 'server' 'the dedicated server' # 0.18
     Test-Seasons 'anna' 'Anna' 'carl' 'Carl (joining later)' 'server' -JoinedLater -World $world # 0.19
+    Test-Interest 'anna' 'Anna' 'server' # 0.20
     $ufile = if ($world) { Join-Path $world.FullName 'entities/units.json' } else { '' }
     Add-Result 'workers' 'server saves the units (entities/units.json)' ([bool]($ufile -and (Test-Path $ufile) -and ((Get-Content $ufile -Raw) -match '"worker"'))) "$ufile"
     $bfile = if ($world) { Join-Path $world.FullName 'entities/buildings.json' } else { '' }

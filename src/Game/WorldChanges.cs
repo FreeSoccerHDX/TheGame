@@ -390,6 +390,39 @@ public sealed class WorldChanges
         LastError = errors.Count > 0 ? string.Join("\n", errors) : null;
     }
 
+    /// <summary>
+    /// 0.20 async save: captures the regions changed since the last capture as files for a <see cref="SaveBatch"/>
+    /// (main thread, under the lock: only a copy of each region's immutable node states is taken; sorting, JSON and
+    /// gzip run on the writer thread). The regions count as saved from now on; a failed write marks them again
+    /// (on the main thread, via <see cref="SaveFile.Failed"/>).
+    /// </summary>
+    public List<SaveFile> CaptureSave(string chunksFolder)
+    {
+        if (string.IsNullOrEmpty(chunksFolder)) throw new ArgumentException("no chunks folder given");
+        var files = new List<SaveFile>();
+        lock (_lock)
+        {
+            foreach (var key in _dirty)
+            {
+                var nodes = _regions.TryGetValue(key, out var d) ? d.ToArray() : Array.Empty<KeyValuePair<ResourceId, ResourceState>>();
+                bool unreadable = _unreadable.Contains(key);
+                var k = key;
+                RegionFileDto dto = null;
+                files.Add(new SaveFile(Path.Combine(chunksFolder, RegionFile(k.X, k.Z)),
+                    () => Encode(dto = ToDto(k, nodes)),
+                    tmp => Validate(tmp, dto))
+                {
+                    KeepUnreadable = unreadable,
+                    Written = () => { lock (_lock) _unreadable.Remove(k); },
+                    Failed = () => { lock (_lock) _dirty.Add(k); },
+                });
+            }
+            _dirty.Clear();
+        }
+        LastError = null;
+        return files;
+    }
+
     /// <summary>Last load/save problem, or null.</summary>
     public string LastError { get; private set; }
 
@@ -471,7 +504,7 @@ public sealed class WorldChanges
         public bool Grown { get; set; }
     }
 
-    static RegionFileDto ToDto((long X, long Z) key, Dictionary<ResourceId, ResourceState> nodes)
+    static RegionFileDto ToDto((long X, long Z) key, IEnumerable<KeyValuePair<ResourceId, ResourceState>> nodes)
     {
         var list = new List<NodeDto>();
         if (nodes != null)

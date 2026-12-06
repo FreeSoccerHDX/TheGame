@@ -112,6 +112,7 @@ public partial class Main : Node
             return;
         }
         SaveSystem.Init(_args.Get("saves"));
+        GetTree().AutoAcceptQuit = false; // 0.20: closing the window waits for a background save (MainSave.cs)
         GameSettings.Load(_args.Get("settings"));
         if (_args.Get("player-id") is { Length: > 0 } pid) GameSettings.Current.PlayerId = pid;
         InputSetup.Register();
@@ -204,6 +205,7 @@ public partial class Main : Node
         ModsUi.AttachManager(root, _menu, _newWorld); // 0.18: mod manager (ModManagerWindow.cs)
         _menu.AttachBrowsers(_loadWorld, _mp); // 0.13: world list and server list are part of the menu pages
         SetupAdminUi(root); // 0.19: chat, admin buttons, "Sicherungen" (MainAdmin.cs)
+        SetupSaveIndicator(); // 0.20: "Speichern …" while the background writer works (MainSave.cs)
 
         _menu.UpdateRequested += () =>
         {
@@ -237,7 +239,7 @@ public partial class Main : Node
         _menu.QuitRequested += () =>
         {
             StopNetwork();
-            GetTree().Quit();
+            QuitWhenSaved(); // 0.20 (MainSave.cs)
         };
 
         _newWorld.BackRequested += ShowMenuPanel;
@@ -281,7 +283,7 @@ public partial class Main : Node
             SaveNow(); // nothing to save as a client
             BackupOnLeave(); // 0.19
             StopNetwork();
-            GetTree().Quit();
+            QuitWhenSaved(); // 0.20: waits for the background write with "Speichern …" (MainSave.cs)
         };
         _pause.OpenToNetworkRequested += () => OpenToNetwork(GameSettings.Current.HostPort, null);
     }
@@ -905,19 +907,30 @@ public partial class Main : Node
             StopServer(_stopRequested ? "Ctrl+C" : stopFile ? "stop file" : "time limit");
     }
 
-    void SaveServer(string why)
+    /// <summary>
+    /// Dedicated server save. 0.20: captured now, written in the background; "[server] saved world …" is printed
+    /// (and <paramref name="done"/> called) on the main thread once the files are on disk.
+    /// </summary>
+    void SaveServer(string why, Action<ModularSandbox.Game.SaveResult> done = null)
     {
         try
         {
             _session.Changes.Now = _save.Meta.PlayTimeSeconds + _unsavedPlay;
-            SaveSystem.Save(_save, null, _unsavedPlay, _session);
+            var save = _save;
+            int nodes = _session.Changes.Count, piles = _session.Piles.All.Count;
+            SaveSystem.Save(save, null, _unsavedPlay, _session, r =>
+            {
+                if (r.Ok) GD.Print($"[server] saved world '{save.Meta.Name}' ({why}): {nodes} changed nodes, {piles} piles, play time {save.Meta.PlayTimeSeconds:0} s");
+                else GD.PushError($"[server] save failed ({why}), the previous files stay: {r.Error}");
+                done?.Invoke(r);
+            });
             _unsavedPlay = 0;
             _server?.SaveGuests();
-            GD.Print($"[server] saved world '{_save.Meta.Name}' ({why}): {_session.Changes.Count} changed nodes, {_session.Piles.All.Count} piles, play time {_save.Meta.PlayTimeSeconds:0} s");
         }
         catch (Exception e)
         {
             GD.PushError($"[server] save failed: {e}");
+            done?.Invoke(new ModularSandbox.Game.SaveResult { Ok = false, Error = e.Message });
         }
         _autosave = _autosaveInterval;
     }
@@ -931,6 +944,7 @@ public partial class Main : Node
         SaveServer("shutdown");
         ServerShutdownBackup(); // 0.19 (MainAdmin.cs)
         _server?.Shutdown("Der Server wurde beendet.");
+        SaveSystem.WaitForWrites("shutdown"); // 0.20: world, backup zip and guest files are on disk before the process ends
         _state = State.Menu;
         GetTree().Quit();
     }
@@ -1000,22 +1014,34 @@ public partial class Main : Node
         _world.InputEnabled = !_overlay.IsOpen;
     }
 
-    void SaveNow(bool quiet = false)
+    /// <summary>
+    /// Saves the running world (single player, host). 0.20: captures the state now and writes it in the background;
+    /// the toast comes when the files are on disk, a failure shows "Speichern fehlgeschlagen: …" (old files stay).
+    /// <paramref name="done"/> runs on the main thread with the result. False when there is nothing to save here.
+    /// </summary>
+    bool SaveNow(bool quiet = false, Action<ModularSandbox.Game.SaveResult> done = null)
     {
-        if (_save == null || _world == null || _state is State.Menu or State.Loading or State.Server) return;
+        if (_save == null || _world == null || _state is State.Menu or State.Loading or State.Server) return false;
         try
         {
             if (_session != null) _session.Changes.Now = _save.Meta.PlayTimeSeconds + _unsavedPlay;
-            SaveSystem.Save(_save, _world.CaptureState(), _unsavedPlay, _session);
+            var hud = _hud;
+            SaveSystem.Save(_save, _world.CaptureState(), _unsavedPlay, _session, r =>
+            {
+                if (r.Ok && hud != null && IsInstanceValid(hud) && hud.IsInsideTree()) hud.Toast(quiet ? "Automatisch gespeichert" : "Gespeichert");
+                else SaveFailed(r.Error);
+                done?.Invoke(r);
+            });
+            _unsavedPlay = 0; // already counted in the captured metadata
             _server?.SaveGuests();
-            _unsavedPlay = 0;
             _autosave = _autosaveInterval;
-            _hud.Toast(quiet ? "Automatisch gespeichert" : "Gespeichert");
+            return true;
         }
         catch (Exception e)
         {
             GD.PushError($"[save] failed: {e}");
-            _hud.Toast("Speichern fehlgeschlagen – Details im Log");
+            SaveFailed(e.Message);
+            return false;
         }
     }
 
@@ -1026,6 +1052,7 @@ public partial class Main : Node
     public override void _Process(double delta)
     {
         using var prof = ModularSandbox.Game.Profiler.Scope("main"); // 0.15 profiler
+        TickSaves(); // 0.20: completions of background saves, a quit waiting for them (MainSave.cs)
         switch (_state)
         {
             case State.Server:
@@ -1150,11 +1177,13 @@ public partial class Main : Node
         SaveNow(quiet: true);
         BackupOnLeave(); // 0.19
         StopNetwork();
+        QuitWhenSaved(); // 0.20: AutoAcceptQuit is off; quits once the background write is done (MainSave.cs)
     }
 
     // Static caches would otherwise hold textures past engine shutdown (leak warnings at exit).
     public override void _ExitTree()
     {
+        SaveSystem.WaitForWrites("exit"); // 0.20: a quit path that did not wait never loses the save
         Console.CancelKeyPress -= OnCancelKey;
         GameData.ClearIconCache();
         ModAssets.Release(); // 0.18 asset packs: model templates, textures, sounds
@@ -1341,6 +1370,7 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("factions")) await MpFactions(); // 0.17 NPC factions: visit and trade (TourFactions.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("scripts")) await MpScripts(); // 0.18 script mods: the server runs them (TourScripts.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("seasons")) await MpSeasons(); // 0.19 seasons, weather, forecast, lightning (TourSeasons.cs)
+                if (role == "a" && InGame && MpRuns("interest")) await MpInterest(); // 0.20 interest management (TourInterest.cs); last: the hero jumps far away and back
             }
             if (role is "admin" or "user" && InGame) await MpAdmin(role, dir, Left); // 0.19 admin commands (TourAdmin.cs)
             if (role is "dipa" or "dipb" && InGame) await MpDiplomacy(role, dir); // 0.19 player factions and diplomacy (TourDiplomacy.cs)

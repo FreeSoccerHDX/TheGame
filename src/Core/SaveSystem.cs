@@ -1,10 +1,15 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
 using Godot;
+using SaveBatch = ModularSandbox.Game.SaveBatch;
+using SaveFile = ModularSandbox.Game.SaveFile;
+using SaveResult = ModularSandbox.Game.SaveResult;
+using SaveWriter = ModularSandbox.Game.SaveWriter;
 
 namespace ModularSandbox.Core;
 
@@ -32,6 +37,28 @@ public static class SaveSystem
 
     public static string Root { get; private set; } = "";
 
+    /// <summary>
+    /// 0.20: writes every save in the background (one writer, one batch after the other). Main pumps its completions
+    /// every frame; loading, deleting, restoring and quitting wait for it (<see cref="WaitForWrites"/>).
+    /// </summary>
+    public static SaveWriter Writer { get; } = new();
+
+    /// <summary>A save or backup is being written in the background (the "Speichern …" indicator).</summary>
+    public static bool Writing => Writer.Busy;
+
+    /// <summary>Blocks until every pending background write is on disk and runs its completions. Main thread.</summary>
+    public static void WaitForWrites(string why = null)
+    {
+        if (!Writer.Busy)
+        {
+            Writer.Pump();
+            return;
+        }
+        long t0 = Stopwatch.GetTimestamp();
+        Writer.WaitIdle();
+        GD.Print($"[save] waited {Stopwatch.GetElapsedTime(t0).TotalMilliseconds:0} ms for the background write{(why != null ? " (" + why + ")" : "")}");
+    }
+
     public static void Init(string overrideRoot = null)
     {
         Root = string.IsNullOrWhiteSpace(overrideRoot)
@@ -43,6 +70,7 @@ public static class SaveSystem
 
     public static List<SaveInfo> ListWorlds()
     {
+        WaitForWrites("world list"); // 0.20: no half-replaced metadata, no temp file of the writer removed below
         var list = new List<SaveInfo>();
         if (!Directory.Exists(Root)) return list;
         foreach (var dir in Directory.GetDirectories(Root))
@@ -95,6 +123,8 @@ public static class SaveSystem
         string path = PlayerPath(save, playerId);
         try
         {
+            // 0.20: a player file still waiting in the background writer is read from there (newest state, no stall).
+            if (Writer.TryGetPending(path, out var pending)) return JsonSerializer.Deserialize<PlayerState>(pending, Json);
             if (File.Exists(path)) return JsonSerializer.Deserialize<PlayerState>(File.ReadAllText(path), Json);
         }
         catch (Exception e)
@@ -104,30 +134,42 @@ public static class SaveSystem
         return null;
     }
 
-    /// <summary>Writes one player file (atomic). <paramref name="playerId"/> null = players/local.json.</summary>
+    /// <summary>
+    /// Writes one player file (atomic) in the background (0.20); a world save waiting in the writer takes it along.
+    /// <paramref name="playerId"/> null = players/local.json.
+    /// </summary>
     public static void SavePlayer(SaveInfo save, string playerId, PlayerState player)
     {
-        string path = PlayerPath(save, playerId);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        WriteJsonAtomic(path, player);
+        var batch = new SaveBatch(save.FolderPath, "player");
+        batch.Add(JsonFile(PlayerPath(save, playerId), player));
+        batch.Done = r =>
+        {
+            if (!r.Ok) GD.PushWarning($"[save] player file {playerId ?? "local"} not saved: {r.Error}");
+        };
+        Writer.Enqueue(batch);
     }
 
     /// <summary>
-    /// Writes the world state (resource changes per region, item piles), then player state and
-    /// updated metadata. <paramref name="addPlaySeconds"/> is added to the play time.
+    /// Saves the world: resource changes per region, item piles, buildings, units, the entities files, the player
+    /// and the updated metadata. <paramref name="addPlaySeconds"/> is added to the play time.
     /// <paramref name="player"/> null (dedicated server) keeps players/local.json as it is.
+    /// 0.20: only the capture runs here (main thread, one point in time: small files as bytes, big ones as private
+    /// copies); the files are written in the background by <see cref="Writer"/> (all temp files validated before any
+    /// old file is replaced). <paramref name="done"/> runs on the main thread when they are on disk (or failed: then
+    /// every old file is still there). Returns the queued batch.
     /// </summary>
-    public static void Save(SaveInfo save, PlayerState player, double addPlaySeconds, World.WorldSession session = null)
+    public static SaveBatch Save(SaveInfo save, PlayerState player, double addPlaySeconds, World.WorldSession session = null, Action<SaveResult> done = null)
     {
-        RotateBackup(save.FolderPath);
+        long t0 = Stopwatch.GetTimestamp();
+        string folder = save.FolderPath;
+        var batch = new SaveBatch(folder, session != null ? "world" : "metadata") { Prepare = () => RotateBackup(folder) };
         if (session != null)
         {
-            session.Changes.Save(ChunksFolder(save));
-            if (session.Changes.LastError != null) GD.PushWarning($"[save] chunks: {session.Changes.LastError}");
-            session.Piles.Save(EntitiesFolder(save));
-            session.Buildings?.Save(EntitiesFolder(save));
-            session.Units?.Save(EntitiesFolder(save)); // 0.11: worker units
-            WorldExtras.Save(save, session);
+            Capture(batch, "chunks", () => batch.AddRange(session.Changes.CaptureSave(ChunksFolder(save))));
+            Capture(batch, "item_piles.json", () => batch.Add(session.Piles.CaptureSave(EntitiesFolder(save))));
+            if (session.Buildings != null) Capture(batch, "buildings.json", () => batch.Add(session.Buildings.CaptureSave(EntitiesFolder(save))));
+            if (session.Units != null) Capture(batch, "units.json", () => batch.Add(session.Units.CaptureSave(EntitiesFolder(save)))); // 0.11: worker units
+            WorldExtras.Capture(save, session, batch);
             if (session.Clock != null) save.Meta.WorldHours = Math.Round(session.Clock.TotalHours, 5);
             if (session.Clock != null) save.Meta.Season = Game.SeasonRules.Key(session.Clock.Season); // 0.19
         }
@@ -135,13 +177,46 @@ public static class SaveSystem
         save.Meta.PlayTimeSeconds += addPlaySeconds;
         save.Meta.GameVersion = GameVersion();
         save.Meta.ModifierContractVersion = Game.ModifierPipeline.ContractVersion; // 0.16: Regelvertrag 2.0
-        if (player != null) SavePlayer(save, null, player);
-        WriteJsonAtomic(Path.Combine(save.FolderPath, "metadata.json"), save.Meta);
+        if (player != null) batch.Add(JsonFile(PlayerPath(save, null), player));
+        batch.Add(JsonFile(Path.Combine(folder, "metadata.json"), save.Meta)); // replaced last
+        batch.CaptureMs = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
+        string name = save.FolderName;
+        batch.Done = r =>
+        {
+            foreach (var w in r.Warnings) GD.PushWarning($"[save] {w}");
+            if (r.Ok)
+                GD.Print(FormattableString.Invariant($"[save] {name}: {r.Files} files, {r.Bytes / 1048576.0:0.00} MB written; capture {r.CaptureMs:0.0} ms (main thread), write {r.WriteMs:0} ms (background){(r.Requests > 1 ? $", {r.Requests} requests coalesced" : "")}"));
+            else GD.PushWarning($"[save] {name}: not saved, the previous files stay: {r.Error}");
+            done?.Invoke(r);
+        };
+        Writer.Enqueue(batch);
+        return batch;
     }
+
+    /// <summary>One store's part of a capture; a store that cannot be serialised is reported and keeps its old file.</summary>
+    internal static void Capture(SaveBatch batch, string what, Action capture)
+    {
+        try
+        {
+            capture();
+        }
+        catch (Exception e)
+        {
+            batch.Warnings.Add($"{what}: not saved ({e.Message})");
+        }
+    }
+
+    /// <summary>A JSON file of the save (indented, camelCase) with the parse check of <see cref="WriteJsonAtomic"/>.</summary>
+    static SaveFile JsonFile<T>(string path, T value) =>
+        new(path, new UTF8Encoding(false).GetBytes(JsonSerializer.Serialize(value, Json)), tmp =>
+        {
+            using (JsonDocument.Parse(File.ReadAllText(tmp))) { }
+        });
 
     /// <summary>Loads resource changes and item piles of a save (missing files = untouched world).</summary>
     public static void LoadWorldState(SaveInfo save, Game.WorldChanges changes, Game.PileStore piles)
     {
+        WaitForWrites("load"); // 0.20: never read a save while it is being written
         changes.Load(ChunksFolder(save));
         if (changes.LastError != null) GD.PushWarning($"[save] chunks: {changes.LastError}");
         try
@@ -158,6 +233,7 @@ public static class SaveSystem
     /// <summary>Loads the placed buildings of a save (missing file = none).</summary>
     public static void LoadBuildings(SaveInfo save, Game.BuildingStore buildings)
     {
+        WaitForWrites("load");
         try
         {
             buildings.Load(EntitiesFolder(save));
@@ -176,6 +252,7 @@ public static class SaveSystem
     {
         if (!WorldNames.IsInside(Root, save.FolderPath)) // 0.13: strict check (not the root, not a sibling folder)
             throw new InvalidOperationException("Refusing to delete a folder outside the save root.");
+        WaitForWrites("delete");
         Directory.Delete(save.FolderPath, recursive: true);
         GD.Print($"[save] deleted {save.FolderPath}");
     }
@@ -186,6 +263,7 @@ public static class SaveSystem
     /// </summary>
     public static string RenameWorld(SaveInfo save, string newName)
     {
+        WaitForWrites("rename");
         var others = ListWorlds().Select(s => (s.FolderPath, s.Meta.Name));
         string problem = WorldNames.Problem(others, newName, save.FolderPath);
         if (problem.Length > 0) return problem;

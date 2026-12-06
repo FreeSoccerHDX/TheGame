@@ -54,6 +54,7 @@ public static class Program
         NavigationTests.Register(Add);
         UnitTests.Register(Add); // 0.11: worker units
         UnitSimTests.Register(Add); // 0.12: many units
+        InterestTests.Register(Add); // 0.20: network interest management
         VillageTests.Register(Add); // 0.11
         TechTests.Register(Add); // 0.12: research and ages
         ResearchTests.Register(Add); // 0.15: research buildings, costs from the hero, storage fix, effect hooks
@@ -92,6 +93,7 @@ public static class Program
         AdminTests.Register(Add); // 0.19: backups, damaged saves, server config, admin commands
         DiplomacyTests.Register(Add); // 0.19: player factions, ownership, stances, trade, PvP setting
         AudioTests.Register(Add); // 0.19: situation audio (music state, ambience layers, loop bundling)
+        SaveWriterTests.Register(Add); // 0.20: asynchronous saving (capture on the main thread, background writer)
 
         int passed = 0, failed = 0;
         foreach (var (name, body) in Tests)

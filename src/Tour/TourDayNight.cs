@@ -91,6 +91,7 @@ public partial class Main
             // Saved with the world.
             SetTourTime(15.25);
             SaveNow(quiet: true);
+            await WaitSaved(); // 0.20: written in the background
             double? saved = null;
             if (_save != null)
             {

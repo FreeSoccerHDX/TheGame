@@ -825,23 +825,31 @@ public sealed class TechStore
         }
     }
 
-    /// <summary>Writes entities/tech.json atomically; problems go to LastError.</summary>
+    /// <summary>0.20 async save: entities/tech.json serialised now (main thread; small), written by the <see cref="SaveWriter"/>.</summary>
+    public SaveFile CaptureSave(string entitiesFolder)
+    {
+        if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
+        var file = new FileDto { Version = FileVersion, Teams = ToData() };
+        int count = file.Teams.Count;
+        string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
+        return new SaveFile(Path.Combine(entitiesFolder, FileName), GameJson.Utf8(json),
+            tmp =>
+            {
+                var back = JsonSerializer.Deserialize<FileDto>(File.ReadAllText(tmp), GameJson.Read);
+                if (back == null || back.Version != FileVersion || (back.Teams?.Count ?? 0) != count)
+                    throw new InvalidDataException("validation of the written tech file failed");
+            });
+    }
+
+    /// <summary>Writes entities/tech.json now (temp file → validate → replace); problems go to LastError.</summary>
     public void Save(string entitiesFolder)
     {
         LastError = null;
         try
         {
-            if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
-            Directory.CreateDirectory(entitiesFolder);
-            string path = Path.Combine(entitiesFolder, FileName);
-            var file = new FileDto { Version = FileVersion, Teams = ToData() };
-            string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
-            GameJson.WriteAtomic(path, GameJson.Utf8(json), tmp =>
-            {
-                var back = JsonSerializer.Deserialize<FileDto>(File.ReadAllText(tmp), GameJson.Read);
-                if (back == null || back.Version != FileVersion || (back.Teams?.Count ?? 0) != file.Teams.Count)
-                    throw new InvalidDataException("validation of the written tech file failed");
-            });
+            var f = CaptureSave(entitiesFolder);
+            f.WriteNow();
+            f.Written?.Invoke();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException or ArgumentException)
         {

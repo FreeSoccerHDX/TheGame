@@ -66,23 +66,25 @@ foreach ($preset in ($Presets -split ',' | ForEach-Object { $_.Trim() } | Where-
         $r = Get-Content $json -Raw | ConvertFrom-Json
         $results += $r
         $top = ($r.sections | Where-Object { $_.depth -eq 0 } | Select-Object -First 3 | ForEach-Object { [string]::Format($Inv, '{0} {1:0.000}', $_.name, $_.avgMs) }) -join ', '
-        Write-Host ([string]::Format($Inv, "{0} run {1}: tick median {2:0.000} p95 {3:0.000} p99 {4:0.000} ms | {5} | save {6:0} ms {7:0.00} MB, load {8:0} ms ok={9} | {10:0} s",
-            $preset, $i, $r.tick.medianMs, $r.tick.p95Ms, $r.tick.p99Ms, $top, $r.saveMs, ($r.saveBytes / 1MB), $r.loadMs, $r.loadVerified, $wall))
+        Write-Host ([string]::Format($Inv, "{0} run {1}: tick median {2:0.000} p95 {3:0.000} p99 {4:0.000} ms | {5} | save {6:0} ms {7:0.00} MB (main thread {11:0.0} ms, background {12:0} ms, {13} ticks meanwhile, max {14:0.0} ms), load {8:0} ms ok={9} | {10:0} s",
+            $preset, $i, $r.tick.medianMs, $r.tick.p95Ms, $r.tick.p99Ms, $top, $r.saveMs, ($r.saveBytes / 1MB), $r.loadMs, $r.loadVerified, $wall,
+            $r.saveCaptureMs, $r.saveWriteMs, $r.saveTicksDuringWrite, $r.saveMaxTickMs))
         if (-not $r.loadVerified) { $failed++ }
         $rows.Add([pscustomobject]@{
             preset = $preset; run = $i; workers = $r.workers; world = $r.worldSize; buildings = $r.buildings; enemies = $r.enemies
             tick_median_ms = $r.tick.medianMs; tick_p95_ms = $r.tick.p95Ms; tick_p99_ms = $r.tick.p99Ms; tick_max_ms = $r.tick.maxMs
             units_avg_ms = (($r.sections | Where-Object { $_.name -eq 'units' }).avgMs)
-            managed_mb = $r.managedMb; working_set_mb = $r.workingSetMb; save_ms = $r.saveMs; save_bytes = $r.saveBytes
+            managed_mb = $r.managedMb; working_set_mb = $r.workingSetMb; save_ms = $r.saveMs; save_capture_ms = $r.saveCaptureMs; save_write_ms = $r.saveWriteMs; save_bytes = $r.saveBytes
             load_ms = $r.loadMs; load_ok = $r.loadVerified; snapshot_bytes = $r.snapshotBytes; net_bytes_s = $r.netBytesPerSecond; populate_ms = $r.populateMs
         })
     }
     if ($results.Count -gt 0) {
         $m = { param($sel) Median ([double[]]@($results | ForEach-Object $sel)) }
-        Write-Host ([string]::Format($Inv, "== {0} (median of {1}): tick median {2:0.000} p95 {3:0.000} p99 {4:0.000} ms, units {5:0.000} ms avg, memory {6:0} MB managed / {7:0} MB, save {8:0} ms {9:0.00} MB, load {10:0} ms, snapshot {11:0} KB, populate {12:0} ms",
+        Write-Host ([string]::Format($Inv, "== {0} (median of {1}): tick median {2:0.000} p95 {3:0.000} p99 {4:0.000} ms, units {5:0.000} ms avg, memory {6:0} MB managed / {7:0} MB, save {8:0} ms {9:0.00} MB (main thread {13:0.0} ms, background {14:0} ms), load {10:0} ms, snapshot {11:0} KB, populate {12:0} ms",
             $preset, $results.Count, (& $m { $_.tick.medianMs }), (& $m { $_.tick.p95Ms }), (& $m { $_.tick.p99Ms }),
             (& $m { ($_.sections | Where-Object { $_.name -eq 'units' }).avgMs }), (& $m { $_.managedMb }), (& $m { $_.workingSetMb }),
-            (& $m { $_.saveMs }), ((& $m { $_.saveBytes }) / 1MB), (& $m { $_.loadMs }), ((& $m { $_.snapshotBytes }) / 1KB), (& $m { $_.populateMs })))
+            (& $m { $_.saveMs }), ((& $m { $_.saveBytes }) / 1MB), (& $m { $_.loadMs }), ((& $m { $_.snapshotBytes }) / 1KB), (& $m { $_.populateMs }),
+            (& $m { $_.saveCaptureMs }), (& $m { $_.saveWriteMs })))
         Write-Host ("   " + $results[-1].summary)
     }
 }

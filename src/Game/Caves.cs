@@ -233,23 +233,31 @@ public sealed class CaveStore
         }
     }
 
-    /// <summary>Writes entities/caves.json atomically; problems go to LastError.</summary>
+    /// <summary>0.20 async save: entities/caves.json serialised now (main thread; small), written by the <see cref="SaveWriter"/>.</summary>
+    public SaveFile CaptureSave(string entitiesFolder)
+    {
+        if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
+        var file = new FileDto { Version = FileVersion, Caves = ToData() };
+        int count = file.Caves.Count;
+        string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
+        return new SaveFile(Path.Combine(entitiesFolder, FileName), GameJson.Utf8(json),
+            tmp =>
+            {
+                var back = JsonSerializer.Deserialize<FileDto>(File.ReadAllText(tmp), GameJson.Read);
+                if (back == null || back.Version != FileVersion || (back.Caves?.Count ?? 0) != count)
+                    throw new InvalidDataException("validation of the written caves file failed");
+            });
+    }
+
+    /// <summary>Writes entities/caves.json now (temp file → validate → replace); problems go to LastError.</summary>
     public void Save(string entitiesFolder)
     {
         LastError = null;
         try
         {
-            if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
-            Directory.CreateDirectory(entitiesFolder);
-            string path = Path.Combine(entitiesFolder, FileName);
-            var file = new FileDto { Version = FileVersion, Caves = ToData() };
-            string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
-            GameJson.WriteAtomic(path, GameJson.Utf8(json), tmp =>
-            {
-                var back = JsonSerializer.Deserialize<FileDto>(File.ReadAllText(tmp), GameJson.Read);
-                if (back == null || back.Version != FileVersion || (back.Caves?.Count ?? 0) != file.Caves.Count)
-                    throw new InvalidDataException("validation of the written caves file failed");
-            });
+            var f = CaptureSave(entitiesFolder);
+            f.WriteNow();
+            f.Written?.Invoke();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException or ArgumentException)
         {

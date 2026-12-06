@@ -25,6 +25,13 @@ public interface IServerControl
     string Restore(string which);
     /// <summary>One line about the server (players, paused, time, backups).</summary>
     string Status();
+    /// <summary>
+    /// 0.20: saves in the background; <paramref name="done"/> (German text, error) runs on the main thread when the
+    /// files are written. Returns the immediate reply, or "" when only <paramref name="done"/> answers.
+    /// </summary>
+    string Save(Action<string, bool> done) => Save();
+    /// <summary>0.20: backs up in the background (after a pending save); like <see cref="Save(Action{string, bool})"/>.</summary>
+    string Backup(Action<string, bool> done) => Backup();
 }
 
 // 0.19 (roadmap stage 48): chat and admin commands. Every command is checked here, on the authority:
@@ -134,6 +141,14 @@ public sealed partial class GameAuthority
         return reply;
     }
 
+    /// <summary>0.20: the reply of a command that finishes later (background save/backup), logged and sent like an immediate one.</summary>
+    Action<string, bool> Later(int netId, string name, string text) => (reply, error) =>
+    {
+        AdminLog?.Invoke($"[admin] {name} (#{netId}): {text} -> {(error ? "error: " : "")}{reply}");
+        if (netId == ConsoleNetId) AdminLog?.Invoke($"[console] {reply}");
+        Reply(netId, reply, error);
+    };
+
     void Reply(int netId, string text, bool error)
     {
         if (netId == ConsoleNetId || string.IsNullOrEmpty(text)) return; // the console prints the returned text
@@ -222,9 +237,9 @@ public sealed partial class GameAuthority
                 return (cmd == "op" ? $"{who} ist jetzt Admin." : $"{who} ist kein Admin mehr.", false);
             }
             case "save":
-                return Control == null ? ("Speichern ist hier nicht möglich.", true) : (Control.Save(), false);
+                return Control == null ? ("Speichern ist hier nicht möglich.", true) : (Control.Save(Later(netId, name, "/save")), false);
             case "backup":
-                return Control == null ? ("Sicherungen sind hier nicht möglich.", true) : (Control.Backup(), false);
+                return Control == null ? ("Sicherungen sind hier nicht möglich.", true) : (Control.Backup(Later(netId, name, "/backup")), false);
             case "restore":
                 if (Control?.IsDedicated != true) return ("Wiederherstellen geht nur auf einem dedizierten Server. Im Spiel: Hauptmenü → Einzelspieler → Welt → Sicherungen.", true);
                 return (Control.Restore(AdminCommands.Rest(t, 1)), false);

@@ -992,8 +992,9 @@ public sealed partial class GameAuthority
         return Math.Sqrt(dx * dx + dz * dz);
     }
 
-    void AddUnits(WorldSnapshot snapshot)
+    void AddUnits(WorldSnapshot snapshot, HashSet<RegionKey> area = null)
     {
-        foreach (var u in Units.All.OrderBy(u => u.Id)) snapshot.Units.Add(u.Clone());
+        foreach (var u in Units.All.OrderBy(u => u.Id))
+            if (area == null || area.Contains(NetInterest.RegionOf(u.X, u.Z))) snapshot.Units.Add(u.Clone()); // 0.20 interest area
     }
 }

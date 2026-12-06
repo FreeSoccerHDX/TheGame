@@ -479,30 +479,39 @@ public sealed class BuildingStore
         }
     }
 
-    /// <summary>Writes entities/buildings.json atomically (temp file → validate → replace); problems go to LastError.</summary>
+    /// <summary>
+    /// 0.20 async save: entities/buildings.json, serialised now on the main thread (no copy: the nested states'
+    /// Clone() methods do not carry every field, e.g. slot wear in machines); the write runs on the <see cref="SaveWriter"/>.
+    /// </summary>
+    public SaveFile CaptureSave(string entitiesFolder)
+    {
+        if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
+        var file = new FileDto { Version = FileVersion, NextId = _nextId, Buildings = _byId.Values.OrderBy(b => b.Id).ToList() };
+        long nextId = file.NextId;
+        int count = file.Buildings.Count;
+        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(file, GameJson.WriteIndented);
+        return new SaveFile(Path.Combine(entitiesFolder, FileName), bytes,
+            tmp =>
+            {
+                var back = JsonSerializer.Deserialize<FileDto>(File.ReadAllText(tmp), GameJson.Read);
+                if (back == null || back.Version != FileVersion || back.NextId != nextId || (back.Buildings?.Count ?? 0) != count)
+                    throw new InvalidDataException("validation of the written building file failed");
+            })
+        {
+            KeepUnreadable = _fileUnreadable,
+            Written = () => _fileUnreadable = false,
+        };
+    }
+
+    /// <summary>Writes entities/buildings.json now (temp file → validate → replace); problems go to LastError.</summary>
     public void Save(string entitiesFolder)
     {
         LastError = null;
         try
         {
-            if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
-            Directory.CreateDirectory(entitiesFolder);
-            string path = Path.Combine(entitiesFolder, FileName);
-            if (_fileUnreadable && File.Exists(path)) File.Copy(path, path + ".unreadable", overwrite: true);
-            var file = new FileDto
-            {
-                Version = FileVersion,
-                NextId = _nextId,
-                Buildings = _byId.Values.OrderBy(b => b.Id).ToList(),
-            };
-            string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
-            GameJson.WriteAtomic(path, GameJson.Utf8(json), tmp =>
-            {
-                var back = JsonSerializer.Deserialize<FileDto>(File.ReadAllText(tmp), GameJson.Read);
-                if (back == null || back.Version != FileVersion || back.NextId != file.NextId || (back.Buildings?.Count ?? 0) != file.Buildings.Count)
-                    throw new InvalidDataException("validation of the written building file failed");
-            });
-            _fileUnreadable = false;
+            var f = CaptureSave(entitiesFolder);
+            f.WriteNow();
+            f.Written?.Invoke();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException or ArgumentException)
         {

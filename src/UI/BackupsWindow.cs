@@ -292,6 +292,7 @@ public partial class BackupsWindow : Control
         _pending = -1;
         try
         {
+            SaveSystem.WaitForWrites("restore"); // 0.20: a save or backup of the world may still be written
             WorldBackups.Restore(_save.FolderPath, b.Path, GameSettings.Current.BackupsKept);
             GD.Print($"[backup] restored {_save.FolderName} from {b.FileName}");
             ShowMessage($"Wiederhergestellt: Sicherung {WhenExact(b.CreatedUtc)}. Der vorherige Stand liegt als Sicherung „Vor Wiederherstellung“ bereit.", false);
@@ -311,6 +312,7 @@ public partial class BackupsWindow : Control
         if (_save == null) return;
         try
         {
+            SaveSystem.WaitForWrites("backup"); // 0.20
             var (b, _) = WorldBackups.Create(_save.FolderPath, WorldBackups.Manual, GameSettings.Current.BackupsKept);
             GD.Print($"[backup] manual {b.FileName} ({b.Bytes} bytes)");
             ShowMessage($"Sicherung angelegt ({WorldNames.FormatBytes(b.Bytes)}).", false);
