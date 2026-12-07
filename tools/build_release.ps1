@@ -1,0 +1,246 @@
+<#
+.SYNOPSIS
+    0.35: builds the player releases of Modulare Sandbox (Godot .NET export) and the source zip.
+
+.DESCRIPTION
+    Output (OutDir), <version> from project.godot:
+      ModularSandbox-<version>-windows.zip   ModularSandbox.exe (+ .console.exe for the server script), ModularSandbox.pck,
+                                             data_ModularSandbox_windows_x86_64\ (.NET runtime + game code), mods\,
+                                             "Server starten.cmd", build_info.txt, release_manifest.txt
+      ModularSandbox-<version>-linux.zip     ModularSandbox.x86_64, ModularSandbox.pck, data_ModularSandbox_linuxbsd_x86_64/,
+                                             mods/, start.sh, start-server.sh, modsandbox.service, build_info.txt, ...
+                                             (Unix permissions in the zip: binaries and scripts 0755)
+      ModularSandbox-<version>.zip           source package for modders (tools\make_release.ps1, unchanged)
+      start-server.sh                        the Linux server script as a separate asset (wget it onto a bare server)
+    Every zip has one top-level folder "ModularSandbox/". Nothing is uploaded. Upload (by the lead):
+      gh release create v<version> <OutDir>\ModularSandbox-<version>-windows.zip <OutDir>\ModularSandbox-<version>-linux.zip
+         <OutDir>\ModularSandbox-<version>.zip <OutDir>\start-server.sh --repo FreeSoccerHDX/TheGame --title "Modulare Sandbox <version>" --notes-file notes.md
+
+    Export: Godot (console exe) --headless --export-release "<preset>" (export_presets.cfg: "Windows Desktop", "Linux").
+    The .NET part is published self-contained, so it needs the runtime pack Microsoft.NETCore.App.Runtime.<rid>
+    (win-x64, linux-x64). nuget.config builds offline: the pack must be in the NuGet cache (~\.nuget\packages). The
+    script pins the export to the newest cached runtime version (environment MS_EXPORT_RUNTIME_VERSION, read by
+    ModularSandbox.csproj) and stops with a clear message if a pack is missing. -AllowNuGetDownload lets the export
+    fetch missing packs from nuget.org (about 35 MB per platform, once).
+
+.PARAMETER Platforms   windows, linux or both (default both).
+.PARAMETER OutDir      Default: %TEMP%\ModularSandbox-release.
+.PARAMETER Godot       Godot 4.7.2 .NET console executable (export templates 4.7.2.stable.mono installed).
+.PARAMETER AllowNuGetDownload  Allow the export to download missing .NET runtime packs from nuget.org.
+.PARAMETER SkipSource  Do not build the source zip.
+
+.EXAMPLE
+    powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_release.ps1
+    powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_release.ps1 -Platforms windows -OutDir D:\out
+#>
+param(
+    [string]$ProjectDir = (Split-Path -Parent $PSScriptRoot),
+    [string]$OutDir = (Join-Path ([System.IO.Path]::GetTempPath()) 'ModularSandbox-release'),
+    [string[]]$Platforms = @('windows', 'linux'),
+    [string]$Godot = "$env:LOCALAPPDATA\Programs\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe",
+    [switch]$AllowNuGetDownload,
+    [switch]$SkipSource
+)
+
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+$Platforms = @($Platforms | ForEach-Object { "$_".Split(',') } | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
+foreach ($p in $Platforms) { if ($p -notin @('windows', 'linux')) { throw "Unknown platform '$p' (windows, linux)" } }
+if (-not (Test-Path -LiteralPath $Godot -PathType Leaf)) { throw "Godot not found: $Godot" }
+$ProjectDir = (Resolve-Path -LiteralPath $ProjectDir).ProviderPath.TrimEnd('\')
+if (-not (Test-Path -LiteralPath (Join-Path $ProjectDir 'export_presets.cfg'))) { throw "No export_presets.cfg in $ProjectDir" }
+New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+$OutDir = (Resolve-Path -LiteralPath $OutDir).ProviderPath.TrimEnd('\')
+if ($OutDir.StartsWith($ProjectDir + '\', [StringComparison]::OrdinalIgnoreCase)) { throw "OutDir must be outside the project folder (Godot would import the build)." }
+
+# ---------------------------------------------------------------- version
+$version = $null
+$section = ''
+foreach ($line in [System.IO.File]::ReadAllLines((Join-Path $ProjectDir 'project.godot'), [System.Text.Encoding]::UTF8)) {
+    $t = $line.Trim()
+    if ($t -match '^\[(.+)\]$') { $section = $Matches[1]; continue }
+    if ($section -eq 'application' -and $t -match '^config/version\s*=\s*"([^"]*)"') { $version = $Matches[1].Trim() }
+}
+if (-not $version -or $version -notmatch '^\d+(\.\d+)*([-+][0-9A-Za-z.-]+)?$') { throw "No valid application/config/version in project.godot" }
+Write-Host "Modulare Sandbox $version -> $OutDir"
+
+# ---------------------------------------------------------------- .NET runtime packs (offline export)
+$rids = @{ windows = 'win-x64'; linux = 'linux-x64' }
+$nugetRoot = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $env:USERPROFILE '.nuget\packages' }
+$installed = @(& dotnet --list-runtimes | Where-Object { $_ -match '^Microsoft\.NETCore\.App (10\.\d+\.\d+) ' } | ForEach-Object { [version]($_ -replace '^Microsoft\.NETCore\.App (\S+) .*$', '$1') } | Sort-Object -Descending)
+$wanted = if ($installed.Count -gt 0) { $installed[0] } else { $null }
+$common = $null
+foreach ($p in $Platforms) {
+    $dir = Join-Path $nugetRoot ("microsoft.netcore.app.runtime." + $rids[$p])
+    $have = @(if (Test-Path -LiteralPath $dir) { Get-ChildItem -LiteralPath $dir -Directory | Where-Object { $_.Name -match '^10\.\d+\.\d+$' } | ForEach-Object { [version]$_.Name } })
+    if ($have.Count -eq 0) {
+        if (-not $AllowNuGetDownload) {
+            throw ("The .NET runtime pack Microsoft.NETCore.App.Runtime.$($rids[$p]) is not in the NuGet cache ($nugetRoot). " +
+                   "The export of '$p' needs it once: run again with -AllowNuGetDownload (downloads it from nuget.org, about 35 MB), " +
+                   "or leave the platform out (-Platforms windows).")
+        }
+        $common = @()
+        continue
+    }
+    if ($null -eq $common) { $common = $have } elseif ($common.Count -gt 0) { $common = @($common | Where-Object { $have -contains $_ }) }
+}
+$pin = $null
+if ($common -and $common.Count -gt 0) {
+    $best = ($common | Sort-Object -Descending)[0]
+    if (-not $wanted -or $best -ne $wanted) { $pin = $best.ToString() }
+}
+if ($pin) { $env:MS_EXPORT_RUNTIME_VERSION = $pin; Write-Host ".NET runtime of the builds: $pin (newest in the NuGet cache; installed: $wanted)" }
+else { Remove-Item Env:MS_EXPORT_RUNTIME_VERSION -ErrorAction SilentlyContinue; Write-Host ".NET runtime of the builds: $wanted" }
+# No lingering MSBuild nodes or compiler servers (they would inherit and hold Godot's output pipes).
+$env:MSBUILDDISABLENODEREUSE = '1'
+$env:DOTNET_CLI_USE_MSBUILD_SERVER = '0'
+$env:UseSharedCompilation = 'false'
+if ($AllowNuGetDownload) { $env:RestoreAdditionalProjectSources = 'https://api.nuget.org/v3/index.json' }
+
+# ---------------------------------------------------------------- import once
+if (-not (Test-Path -LiteralPath (Join-Path $ProjectDir '.godot\imported'))) {
+    Write-Host 'Importing assets (first run) ...'
+    & $Godot --headless --path $ProjectDir --import *> (Join-Path $OutDir 'import.log')
+}
+
+# ---------------------------------------------------------------- helpers
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+
+function Get-RelFiles([string]$Root) {
+    Get-ChildItem -LiteralPath $Root -Recurse -File -Force | Sort-Object FullName | ForEach-Object {
+        [pscustomobject]@{ Full = $_.FullName; Rel = $_.FullName.Substring($Root.Length + 1).Replace('\', '/') }
+    }
+}
+
+# Writes a zip with the top folder "ModularSandbox/". $ExecNames: relative paths that get Unix mode 0755 (others 0644);
+# with -Unix the central directory says "made by Unix", so unzip/bsdtar/python apply the modes.
+function New-ReleaseZip([string]$StageRoot, [string]$ZipPath, [string[]]$ExecNames, [switch]$Unix) {
+    if (Test-Path -LiteralPath $ZipPath) { Remove-Item -LiteralPath $ZipPath -Force }
+    $files = @(Get-RelFiles $StageRoot)
+    $stream = [System.IO.File]::Open($ZipPath, [System.IO.FileMode]::CreateNew)
+    $zip = New-Object System.IO.Compression.ZipArchive($stream, [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($f in $files) {
+            $entry = [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $f.Full, 'ModularSandbox/' + $f.Rel, [System.IO.Compression.CompressionLevel]::Optimal)
+            if ($Unix) {
+                $mode = if ($ExecNames -contains $f.Rel) { 0x81ED } else { 0x81A4 } # regular file 0755 / 0644
+                $entry.ExternalAttributes = [int]($mode -shl 16)
+            }
+        }
+    } finally {
+        $zip.Dispose()
+        $stream.Dispose()
+    }
+    if ($Unix) { Set-ZipMadeByUnix $ZipPath }
+    return $files.Count
+}
+
+# Sets the host byte of "version made by" in every central directory record to 3 (Unix).
+function Set-ZipMadeByUnix([string]$ZipPath) {
+    $bytes = [System.IO.File]::ReadAllBytes($ZipPath)
+    $eocd = -1
+    for ($i = $bytes.Length - 22; $i -ge [Math]::Max(0, $bytes.Length - 65557); $i--) {
+        if ($bytes[$i] -eq 0x50 -and $bytes[$i + 1] -eq 0x4B -and $bytes[$i + 2] -eq 0x05 -and $bytes[$i + 3] -eq 0x06) { $eocd = $i; break }
+    }
+    if ($eocd -lt 0) { throw "No end of central directory in $ZipPath" }
+    $count = [BitConverter]::ToUInt16($bytes, $eocd + 10)
+    $offset = [BitConverter]::ToUInt32($bytes, $eocd + 16)
+    if ($count -eq 0xFFFF -or $offset -eq 0xFFFFFFFF) { throw "Zip64 archive not supported: $ZipPath" }
+    $pos = [int]$offset
+    for ($n = 0; $n -lt $count; $n++) {
+        if ([BitConverter]::ToUInt32($bytes, $pos) -ne 0x02014B50) { throw "Broken central directory in $ZipPath at $pos" }
+        $bytes[$pos + 5] = 3
+        $nameLen = [BitConverter]::ToUInt16($bytes, $pos + 28)
+        $extraLen = [BitConverter]::ToUInt16($bytes, $pos + 30)
+        $commentLen = [BitConverter]::ToUInt16($bytes, $pos + 32)
+        $pos += 46 + $nameLen + $extraLen + $commentLen
+    }
+    [System.IO.File]::WriteAllBytes($ZipPath, $bytes)
+}
+
+function Copy-Text([string]$Source, [string]$Dest, [switch]$Crlf) {
+    $text = [System.IO.File]::ReadAllText($Source, $utf8).Replace("`r`n", "`n")
+    if ($Crlf) { $text = $text.Replace("`n", "`r`n") }
+    [System.IO.File]::WriteAllText($Dest, $text, $utf8)
+}
+
+# ---------------------------------------------------------------- export per platform
+$presets = @{ windows = 'Windows Desktop'; linux = 'Linux' }
+$binaries = @{ windows = @('ModularSandbox.exe', 'ModularSandbox.console.exe'); linux = @('ModularSandbox.x86_64') }
+$dist = Join-Path $ProjectDir 'tools\dist'
+$results = @()
+foreach ($p in $Platforms) {
+    $stage = Join-Path $OutDir "stage_$p"
+    if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+    $root = Join-Path $stage 'ModularSandbox'
+    New-Item -ItemType Directory -Force -Path $root | Out-Null
+    $log = Join-Path $OutDir "export_$p.log"
+    $target = Join-Path $root $binaries[$p][0]
+    Write-Host "Exporting $p ($($presets[$p])) ..."
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    $proc = Start-Process -FilePath $Godot -ArgumentList @('--headless', '--path', "`"$ProjectDir`"", '--export-release', "`"$($presets[$p])`"", "`"$target`"") `
+        -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow
+    $null = $proc.Handle
+    # The console wrapper can outlive the export while a .NET build server still holds its output pipe: once the pck
+    # is written ("savepack" done) give it 60 s, then end it (also a hard limit of 20 min).
+    $doneAt = $null
+    while (-not $proc.HasExited) {
+        Start-Sleep -Seconds 2
+        if (-not $doneAt -and (Select-String -LiteralPath $log -Pattern 'DONE.*savepack' -Quiet -ErrorAction SilentlyContinue)) { $doneAt = Get-Date }
+        if (($doneAt -and ((Get-Date) - $doneAt).TotalSeconds -gt 60) -or $sw.Elapsed.TotalMinutes -gt 20) {
+            Write-Host '  Godot did not exit after the export: ending it'
+            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+            break
+        }
+    }
+    $text = (Get-Content -LiteralPath $log -Raw -ErrorAction SilentlyContinue) + (Get-Content -LiteralPath "$log.err" -Raw -ErrorAction SilentlyContinue)
+    # Godot ends with exit code 0 even when the .NET part failed: check the log and the files.
+    $failed = $text -match 'Export \.NET Project: Failed|Project export for preset .* failed|Cannot export project'
+    $dotnetDir = if ($p -eq 'linux') { 'data_ModularSandbox_linuxbsd_x86_64' } else { "data_ModularSandbox_${p}_x86_64" } # Godot's platform name
+    $missing = @($binaries[$p] + @('ModularSandbox.pck', $dotnetDir) | Where-Object { -not (Test-Path -LiteralPath (Join-Path $root $_)) })
+    if ($failed -or $missing.Count -gt 0) {
+        $buildLog = Get-ChildItem (Join-Path (Split-Path -Parent $Godot) 'editor_data\mono\build_logs') -Recurse -Filter msbuild_log.txt -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        $hint = if ($buildLog) { (Select-String -LiteralPath $buildLog.FullName -Pattern 'error' | Select-Object -First 3 | ForEach-Object { $_.Line.Trim() }) -join "`n" } else { '' }
+        throw "Export of $p failed (exit $($proc.ExitCode), missing: $($missing -join ', ')). Log: $log`n$hint"
+    }
+    Write-Host ("  exported in {0:N0} s" -f $sw.Elapsed.TotalSeconds)
+
+    # Bundled mods are read with System.IO from the folder next to the binary (ModLoader: res://mods = program folder).
+    Copy-Item -LiteralPath (Join-Path $ProjectDir 'mods') -Destination (Join-Path $root 'mods') -Recurse
+    $exec = @($binaries[$p])
+    if ($p -eq 'windows') {
+        Copy-Text (Join-Path $dist 'Server starten.cmd') (Join-Path $root 'Server starten.cmd') -Crlf
+    } else {
+        foreach ($s in @('start.sh', 'start-server.sh')) { Copy-Text (Join-Path $dist $s) (Join-Path $root $s); $exec += $s }
+        Copy-Text (Join-Path $dist 'modsandbox.service') (Join-Path $root 'modsandbox.service')
+    }
+    [System.IO.File]::WriteAllText((Join-Path $root 'build_info.txt'), "# Modulare Sandbox player build (read by the in-game updater)`nname=ModularSandbox`nversion=$version`nplatform=$p`n", $utf8)
+    $manifest = New-Object System.Text.StringBuilder
+    [void]$manifest.Append("# ModularSandbox $version ($p) - files of this build`n")
+    foreach ($f in (Get-RelFiles $root)) { [void]$manifest.Append($f.Rel + "`n") }
+    [void]$manifest.Append("release_manifest.txt`n")
+    [System.IO.File]::WriteAllText((Join-Path $root 'release_manifest.txt'), $manifest.ToString(), $utf8)
+
+    $zipPath = Join-Path $OutDir "ModularSandbox-$version-$p.zip"
+    $n = New-ReleaseZip $root $zipPath $exec -Unix:($p -eq 'linux')
+    $results += [pscustomobject]@{ Asset = Split-Path -Leaf $zipPath; Files = $n; MB = [Math]::Round((Get-Item -LiteralPath $zipPath).Length / 1MB, 1); Path = $zipPath }
+}
+
+if ($Platforms -contains 'linux') {
+    Copy-Text (Join-Path $dist 'start-server.sh') (Join-Path $OutDir 'start-server.sh')
+    $results += [pscustomobject]@{ Asset = 'start-server.sh'; Files = 1; MB = [Math]::Round((Get-Item -LiteralPath (Join-Path $OutDir 'start-server.sh')).Length / 1MB, 3); Path = (Join-Path $OutDir 'start-server.sh') }
+}
+
+if (-not $SkipSource) {
+    Write-Host 'Packing the source zip (tools\make_release.ps1) ...'
+    $src = & (Join-Path $PSScriptRoot 'make_release.ps1') -ProjectDir $ProjectDir -OutDir $OutDir | Select-Object -Last 1
+    $results += [pscustomobject]@{ Asset = Split-Path -Leaf $src; Files = 0; MB = [Math]::Round((Get-Item -LiteralPath $src).Length / 1MB, 1); Path = $src }
+}
+
+Write-Host ''
+$results | Format-Table Asset, MB, Files -AutoSize | Out-String | Write-Host
+$assets = ($results | ForEach-Object { '"' + $_.Path + '"' }) -join ' '
+Write-Host "Upload: gh release create v$version $assets --repo FreeSoccerHDX/TheGame --title `"Modulare Sandbox $version`" --notes-file notes.md"
+$results | ForEach-Object { $_.Path }

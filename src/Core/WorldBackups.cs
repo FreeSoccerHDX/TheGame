@@ -46,6 +46,7 @@ public static class WorldBackups
         Manual => "Von Hand",
         BeforeUpdate => "Vor Versions-Update",
         BeforeRestore => "Vor Wiederherstellung",
+        "vor-gelaende-035" => "Vor Gelände-Umbau 0.35", // 0.35: TerrainMigrationRules.BackupReason
         _ => string.IsNullOrEmpty(reason) ? "Sicherung" : reason,
     };
 

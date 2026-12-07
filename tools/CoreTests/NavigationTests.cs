@@ -184,8 +184,8 @@ public static class NavigationTests
         var s = NavSearch.Run(World(ground: Lake), 4, 5, Flat, 0, false, 16, 5);
         Assert.Equal(NavStatus.Found, s.Status, "status");
         Along(4, 5, s.Path, (x, z) => Lake(x, z) > -1.35f, "stays out of deep water");
-        // Starting in the water it may swim.
-        float Shore(double x, double z) => (float)Math.Clamp(-3 + (x - 10) * 0.9, -3, Flat);
+        // Starting in the water it may swim (0.35: up a shore below the 40° walking limit).
+        float Shore(double x, double z) => (float)Math.Clamp(-3 + (x - 10) * 0.7, -3, Flat);
         var swim = NavSearch.Run(World(ground: Shore), 10, 5, -3f, 0, false, 16, 5);
         Assert.True(swim.Status == NavStatus.Found && swim.Length < 7, $"swims straight out, {swim.Status} length {swim.Length:0.0} " + string.Join(" ", swim.Path.Select(p => $"({p.X:0.0},{p.Z:0.0})")));
 

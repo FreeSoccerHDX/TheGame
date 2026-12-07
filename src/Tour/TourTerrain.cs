@@ -34,7 +34,7 @@ public partial class Main
             double hx = p.WorldX, hz = p.WorldZ;
 
             // Lowland around the start.
-            double low = BuildableShare(gen, hx, hz, 150, 0f, 30f, out int lowN);
+            double low = BuildableShare(gen, hx, hz, 150, 0f, 60f, out int lowN); // 0.35: the start flat may sit on a higher level
             await TerrainShot(dir, "terrain_tiefland", hx, hz, 140f, 38f, 0.7f);
             GD.Print(Inv($"[auto] terrain: lowland around ({hx:0}, {hz:0}): {low:P0} of {lowN} spots take a 4×4 building ok={low >= 0.8}"));
 
@@ -201,7 +201,8 @@ public partial class Main
         }
         var (lo, hi) = Foundations.GroundSpan(built.GetFootprint(def), p.GroundAt);
         float floor = view.FloorShown(built.Id), depth = view.FoundationDepth(built.Id);
-        bool ok = Mathf.Abs(floor - hi) < 0.01f && hi - lo <= BuildRules.MaxSlope && floor - depth <= lo + 0.001f;
+        // 0.35: plateaus are flat to a few cm, where no foundation is drawn at all.
+        bool ok = Mathf.Abs(floor - hi) < 0.01f && hi - lo <= BuildRules.MaxSlope && floor - depth <= lo + 0.05f;
         _world.Rig.ZoomTo(14f, 35f);
         await Wait(1.0);
         await Shot(dir, "terrain_plateau_bau");

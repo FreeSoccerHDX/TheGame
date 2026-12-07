@@ -274,6 +274,7 @@ public partial class Main
                     if (b.Id == smith.Id) forged ??= item;
                 }
                 _authority.WeaponForged += OnForged;
+                _authority.ClearEnemies(); // 0.35: wolves left from earlier steps scared the smith away (he flees enemies)
                 _authority.InsertInto(smith, "item.wood", 6);
                 _authority.InsertInto(smith, "item.stone", 2);
                 _authority.SpawnWorker(team, sf.CenterX, sf.Z0 - 1.2);

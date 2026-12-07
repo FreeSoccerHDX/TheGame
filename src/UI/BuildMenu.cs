@@ -595,6 +595,7 @@ public partial class BuildMenu : Control
         }
         if (_level >= 1) (wx, wz) = PickOnLevel(screen, wx, wz);
         var (x, z) = Footprint.OriginFor(_selected, _rotation, wx, wz);
+        if (_level == 0) (x, z) = SnapMine(x, z); // 0.35: a mine snaps to a cliff face nearby (BuildMenuMine.cs)
         _cellX = x;
         _cellZ = z;
         _hasCell = true;

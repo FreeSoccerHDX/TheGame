@@ -288,7 +288,7 @@ public partial class Main
             float bestDev = -1;
             var refused = new System.Collections.Generic.Dictionary<string, int>();
             for (int ai = 0; ai < 12; ai++)
-            for (double r = 4; r <= 40; r += 6)
+            for (double r = 4; r <= 64; r += 6) // 0.35: the levels are flat; the nearest cliff may be further away
             for (int bi = 0; bi < 8; bi++)
             for (double len = 12; len <= 24; len += 6)
             {
@@ -331,7 +331,9 @@ public partial class Main
                 result = $"not placed: {problem}";
                 return;
             }
-            bool heroWorks = await WaitFor(() => !InGame || p.IsBuilding, 15);
+            // 0.35: on flat ground a ramp needs almost no work and may be done with the hero's first blows (only he builds:
+            // the build priority is off), so a finished ramp counts as built by him.
+            bool heroWorks = await WaitFor(() => !InGame || p.IsBuilding || store.Get(planned.Id)?.Done == true, 60); // 0.35: the hero first walks to the site (up to ~70 m)
             bool finished = await WaitFor(() => !InGame || store.Get(planned.Id)?.Done == true, 120);
             if (!InGame) return;
             var done = store.Get(planned.Id);

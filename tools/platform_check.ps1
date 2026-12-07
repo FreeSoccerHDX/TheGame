@@ -25,7 +25,7 @@
       * Godot 4.7.2 .NET for Linux (x86_64) and the .NET 8 SDK; `dotnet build ModularSandbox.csproj`.
       * `godot --headless --path . --import` once, then
         `godot --headless --path . -- --server --world=Test --port=7777 --quit-after=30`.
-      * user:// is ~/.local/share/godot/app_userdata/ModularSandbox (or $XDG_DATA_HOME/...); saves,
+      * user:// is ~/.local/share/ModularSandbox (custom user dir; or $XDG_DATA_HOME/ModularSandbox); saves,
         mods, settings.json and server.json live there. Paths are case-sensitive: mod ids and data file
         names must match exactly. Run as a service: see docs/SERVER.md (systemd unit, stdin console).
 

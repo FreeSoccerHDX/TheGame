@@ -351,6 +351,7 @@ public sealed partial class GameAuthority
     {
         _unitSearches = 0;
         _unitSearchTicks = 0;
+        _longSearchTicks = 0; // 0.35
         PruneSearches();
         PlanSearchBudget();
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();

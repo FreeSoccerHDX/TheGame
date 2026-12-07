@@ -237,11 +237,16 @@ public partial class Main
             await WaitFor(() => !p.HasTarget, 5);
 
             // 7) Sprint "Umschalten": one press, he sprints whenever he can (also again after too little food).
+            // 0.35: full health first (no sprint while health is low; earlier steps of a long run leave the hero hurt,
+            // e.g. Leben 8 in the full run r35b).
+            _authority.VitalsOf(NetConst.HostNetId)?.Set(100f, 100f, 100f);
+            await Wait(0.2);
             GameSettings.Current.SprintToggle = true;
             PressKey(Key.Shift);
             await Frames(2);
             bool latched = p.SprintLatched;
-            p.WalkTo(fx + 16, fz - 10);
+            var (s1x, s1z) = FlatWalkTarget(p.WorldX, p.WorldZ, 18, 0.0); // 0.35: on the same level (cliffs block)
+            p.WalkTo(s1x, s1z);
             await Wait(0.5);
             bool sprints = p.Sprinting;
             _session.Actions.Send(new DebugVitalsCommand(5f, 5f));
@@ -249,7 +254,7 @@ public partial class Main
             bool pausedLow = !p.Sprinting && p.SprintLatched;
             _session.Actions.Send(new DebugVitalsCommand(100f, 100f));
             await Wait(0.4);
-            if (!p.HasTarget) p.WalkTo(fx - 10, fz - 12);
+            if (!p.HasTarget) p.WalkTo(FlatWalkTarget(p.WorldX, p.WorldZ, 14, Math.PI).X, FlatWalkTarget(p.WorldX, p.WorldZ, 14, Math.PI).Z);
             await Wait(0.3);
             bool resumed = p.Sprinting;
             PressKey(Key.Shift);

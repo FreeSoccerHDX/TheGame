@@ -420,6 +420,7 @@ public partial class Main
         try
         {
             var place = FindPlace(h => h > 2f && h < 12f, biome: "Wald") ?? (p.WorldX, p.WorldZ);
+            place = OneLevelPlace(place, 64) ?? place; // 0.35: not at a cliff edge (the workers spawn within 60 m)
             _world.TeleportPlayer(place.X, place.Z);
             _world.Rig.RotateTo(0.6f);
             _world.Rig.ZoomTo(38f, 50f);
@@ -429,10 +430,21 @@ public partial class Main
             int team = _authority.TeamOf(NetConst.HostNetId);
             int before = _session.Units.Count;
             var rng = new Random(7);
+            // 0.35: on the hero's level (the terrain has cliffs between flat levels; a worker below a cliff walks a long
+            // detour through a passage, which is not what this step measures).
+            float h0 = p.GroundAt(p.WorldX, p.WorldZ);
+            bool SameLevel(double x, double z) => Math.Abs(p.GroundAt(x, z) - h0) < 1.0f;
             for (int i = 0; i < Count; i++)
             {
-                double a = rng.NextDouble() * Math.Tau, r = 4 + Math.Sqrt(rng.NextDouble()) * 60;
-                ids.Add(_authority.SpawnWorker(team, p.WorldX + Math.Cos(a) * r, p.WorldZ + Math.Sin(a) * r));
+                double sx = p.WorldX, sz = p.WorldZ;
+                for (int t = 0; t < 12; t++)
+                {
+                    double a = rng.NextDouble() * Math.Tau, r = 4 + Math.Sqrt(rng.NextDouble()) * 60;
+                    sx = p.WorldX + Math.Cos(a) * r;
+                    sz = p.WorldZ + Math.Sin(a) * r;
+                    if (SameLevel(sx, sz)) break;
+                }
+                ids.Add(_authority.SpawnWorker(team, sx, sz));
             }
             // Gather orders in groups: the tree nearest to each group's first worker.
             int ordered = 0;
@@ -440,7 +452,7 @@ public partial class Main
             {
                 var group = ids.Skip(i).Take(25).ToList();
                 var first = _session.Units.Get(group[0]);
-                var tree = first == null ? null : FindNode(first.X, first.Z, n => n.IsTree && !_session.Changes.IsDepleted(n.Id), 40);
+                var tree = first == null ? null : FindNode(first.X, first.Z, n => n.IsTree && !_session.Changes.IsDepleted(n.Id) && SameLevel(n.X, n.Z), 40);
                 ordered += tree != null
                     ? _authority.OrderUnits(NetConst.HostNetId, new UnitOrderCommand(group, UnitOrder.Gather, tree.X, tree.Z, tree.Id))
                     : _authority.OrderUnits(NetConst.HostNetId, new UnitOrderCommand(group, UnitOrder.Move, p.WorldX, p.WorldZ));

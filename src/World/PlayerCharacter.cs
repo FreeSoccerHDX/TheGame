@@ -16,8 +16,8 @@ public partial class PlayerCharacter : Node3D
 {
     public const float Radius = 0.3f;
     public const float WalkSpeed = 4.2f, RunSpeed = 7.6f, SwimSpeed = 2.0f, SwimFastSpeed = 3.0f;
-    /// <summary>Steepest climbable slope as rise per metre (about 48°).</summary>
-    public const float MaxGrade = 1.1f;
+    /// <summary>Steepest climbable slope as rise per metre (0.35: 40°, WalkRules.MaxGrade; before 48°).</summary>
+    public const float MaxGrade = ModularSandbox.Game.WalkRules.MaxGrade;
     const float SwimEnterDepth = 1.35f, SwimLeaveDepth = 1.15f;
     const float EdgeMargin = 24f;
     const float WaterLevel = 0f;

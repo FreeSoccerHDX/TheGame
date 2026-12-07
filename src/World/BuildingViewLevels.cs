@@ -56,6 +56,9 @@ public partial class BuildingView
         node.Rotation = new Vector3(0f, -b.Rotation * Mathf.Pi * 0.5f, 0f);
         node.Scale = new Vector3(1f, sy, 1f);
         UpdateSupports(node, b, def, y, sy);
+        // 0.35: a finished mine at a cliff is set into the face (MineModels.SetIntoCliff); not the preview.
+        if (MineRules.IsMine(def) && node != _ghost && b.Construction == null && _view?.Generator is { } gen)
+            MineModels.SetIntoCliff(node, MineRules.FaceRise(b, def, (gx, gz) => gen.Height(gx, gz)) - (y - gen.Height(f.CenterX, f.CenterZ)));
     }
 
     /// <summary>Lower end of the pick and highlight box (platforms: just below the deck).</summary>

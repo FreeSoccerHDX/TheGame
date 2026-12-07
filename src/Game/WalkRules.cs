@@ -7,6 +7,12 @@ namespace ModularSandbox.Game;
 /// </summary>
 public static class WalkRules
 {
+    /// <summary>
+    /// 0.35: steepest walkable ground as rise per metre (tan 40° ≈ 0.84) for heroes, workers, troops and enemies
+    /// (movement and path search). The generator draws everything steeper as bare rock (WorldGenerator.RockSlope).
+    /// Before 0.35: 1.1 (48°).
+    /// </summary>
+    public const float MaxGrade = 0.84f;
     /// <summary>Largest rise (m) the figure steps up without jumping.</summary>
     public const float StepUp = 0.35f;
     /// <summary>Peak height (m) of a jump.</summary>

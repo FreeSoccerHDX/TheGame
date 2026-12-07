@@ -83,6 +83,8 @@ public sealed class CaveWorld
     readonly List<CaveSite> _sites;
     readonly double _minX, _minZ, _maxX, _maxZ;
     readonly Func<double, double, float> _baseHeight;
+    /// <summary>0.35: the old terrain heights (WorldGenerator.LegacyBaseHeight): the 0.16 places and the spawn are searched on them.</summary>
+    readonly Func<double, double, float> _legacyHeight;
     readonly double _worldMinX, _worldMaxX, _worldMinZ, _worldMaxZ, _halfMin, _edgeWidth;
     readonly int _seed;
     readonly CaveData _data;
@@ -123,11 +125,12 @@ public sealed class CaveWorld
     /// Entrances are searched on first use of <see cref="Sites"/>.
     /// </summary>
     public CaveWorld(int seed, double minX, double maxX, double minZ, double maxZ, double halfMin, double edgeWidth,
-        Func<double, double, float> baseHeight, CaveData data = null)
+        Func<double, double, float> baseHeight, CaveData data = null, Func<double, double, float> legacyHeight = null)
     {
         _data = data ?? CaveDatabase.Data;
         _seed = seed;
         _baseHeight = baseHeight;
+        _legacyHeight = legacyHeight ?? baseHeight;
         (_worldMinX, _worldMaxX, _worldMinZ, _worldMaxZ, _halfMin, _edgeWidth) = (minX, maxX, minZ, maxZ, halfMin, edgeWidth);
         _sites = new List<CaveSite>();
         int count = Math.Max(0, _data.Count);
@@ -231,6 +234,7 @@ public sealed class CaveWorld
     }
 
     float H(double x, double z) => _baseHeight(x, z);
+    float HL(double x, double z) => _legacyHeight(x, z);
 
     void FindEntrances()
     {
@@ -332,16 +336,16 @@ public sealed class CaveWorld
         ex = x;
         ez = z;
         facing = 0f;
-        float h = H(x, z);
+        float h = HL(x, z);
         if (h < 10f || h > 105f) return false;
         const double e = 2.0;
-        if (Math.Abs(H(x + e, z) - h) > 0.5f || Math.Abs(H(x - e, z) - h) > 0.5f || Math.Abs(H(x, z + e) - h) > 0.5f || Math.Abs(H(x, z - e) - h) > 0.5f) return false;
+        if (Math.Abs(HL(x + e, z) - h) > 0.5f || Math.Abs(HL(x - e, z) - h) > 0.5f || Math.Abs(HL(x, z + e) - h) > 0.5f || Math.Abs(HL(x, z - e) - h) > 0.5f) return false;
         float best = 0f;
         double bestA = 0;
         for (int k = 0; k < 8; k++)
         {
             double a = k * Math.PI / 4;
-            float rise = H(x + Math.Sin(a) * 9, z + Math.Cos(a) * 9) - h;
+            float rise = HL(x + Math.Sin(a) * 9, z + Math.Cos(a) * 9) - h;
             if (rise > best)
             {
                 best = rise;
@@ -351,7 +355,7 @@ public sealed class CaveWorld
         if (best < 3.5f) return false;
         double fx = -Math.Sin(bestA), fz = -Math.Cos(bestA);
         facing = (float)Math.Atan2(-fx, -fz);
-        float front = H(x + fx * 3, z + fz * 3);
+        float front = HL(x + fx * 3, z + fz * 3);
         return Math.Abs(front - h) < 1.2f && front > 0.6f;
     }
 
@@ -517,7 +521,7 @@ public sealed class CaveWorld
         return t * t * (3 - 2 * t);
     }
 
-    /// <summary>Same search as WorldGenerator.FindSpawn, on the generated heights.</summary>
+    /// <summary>Same search as WorldGenerator.FindSpawn, on the generated heights (0.35: the old ones, like the spawn itself).</summary>
     (double X, double Z) SpawnOf()
     {
         double limit = _halfMin - _edgeWidth;
@@ -529,7 +533,7 @@ public sealed class CaveWorld
             {
                 double a = phase + i * Math.PI * 2.0 / samples;
                 double x = Math.Round(Math.Cos(a) * r), z = Math.Round(Math.Sin(a) * r);
-                float h = H(x, z);
+                float h = HL(x, z);
                 if (h < 4f || h > 32f) continue;
                 if (Slope(x, z, 4.0) > 0.06f) continue;
                 return (x, z);
@@ -540,7 +544,7 @@ public sealed class CaveWorld
 
     float Slope(double x, double z, double step)
     {
-        float hl = H(x - step, z), hr = H(x + step, z), hd = H(x, z - step), hu = H(x, z + step);
+        float hl = HL(x - step, z), hr = HL(x + step, z), hd = HL(x, z - step), hu = HL(x, z + step);
         double nx = hl - hr, ny = 2.0 * step, nz = hd - hu;
         return (float)(1.0 - ny / Math.Sqrt(nx * nx + ny * ny + nz * nz));
     }

@@ -22,5 +22,7 @@
     <Compile Include="..\..\src\Core\WorldNames.cs" Link="Core\WorldNames.cs" />
     <!-- 0.19: world backups and the save health check (Godot-free). -->
     <Compile Include="..\..\src\Core\WorldBackups.cs" Link="Core\WorldBackups.cs" />
+    <!-- 0.35: release asset names and build_info.txt of the player builds (Godot-free). -->
+    <Compile Include="..\..\src\Core\ReleaseAssets.cs" Link="Core\ReleaseAssets.cs" />
   </ItemGroup>
 </Project>

@@ -72,6 +72,7 @@ public static class Program
         FieldCareTests.Register(Add); // 0.13: field care
         OrderTests.Register(Add); // 0.13: far placement, ordered workers, hero work
         TerrainTests.Register(Add); // 0.13: terrain shape for building
+        TerrainLevelTests.Register(Add); // 0.35: terrain levels, cliffs, conversion, mine snap
         CursorTests.Register(Add); // 0.13: cursor hotspots match the generator
         WorldNamesTests.Register(Add); // 0.13: world list in the main menu (rename, delete guard)
         HerdTests.Register(Add); // 0.14: animal husbandry
@@ -115,6 +116,7 @@ public static class Program
         ResearchPerkTests.Register(Add); // 0.34: Wetterkunde (forecast), Gedankenlenkung (no reach limit)
         Buildings34Tests.Register(Add); // 0.34: buildings and workers (hero only on the field, inside work, sleeping, timed tear-down)
         WeaponTests.Register(Add); // 0.34: hero gear slots, bow and arrows, Waffenwerkbank, Waffenschmiede, troops pay weapons
+        ReleaseAssetTests.Register(Add); // 0.35: player builds (asset names, build_info.txt)
 
         int passed = 0, failed = 0;
         string only = Environment.GetEnvironmentVariable("CORETESTS_ONLY"); // 0.30: run only tests whose name contains this

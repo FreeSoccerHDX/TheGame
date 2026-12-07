@@ -346,6 +346,9 @@ public partial class Main
             if (!InGame) return;
             string net = PowerInfo.NetworkLine(M(saw.Id), _session.Buildings.All);
             ok = running && M(engine.Id)?.Power > 0.5f && M(saw.Id)?.Power > 0.99f && net.Contains($"Erzeugung {steamDef.PowerOutput:0} kW");
+            if (!ok) // diagnostics: what the workers do (mirror)
+                foreach (var u in _session.Units.All.Where(u => u.Team == team))
+                    GD.Print(Inv($"[mp] industry-unit #{u.Id} at ({u.X:0.0}, {u.Z:0.0}) order={u.Order} act={u.Activity} target={u.Target} home={u.Home} auto={u.Auto} carry={u.Carry}x{u.CarryCount}"));
             result = Inv($"engine #{engine.Id} power={M(engine.Id)?.Power ?? -1:0.00} sawmill #{saw.Id} power={M(saw.Id)?.Power ?? -1:0.00} working={M(saw.Id)?.Food?.Working == true} pole #{pole.Id} net='{net}'");
             // 0.33: the upgraded engine (level 2) delivers 70 kW on the mirror too (UpgradeBuildingCommand + debug work).
             foreach (var c in UpgradeRules.Cost(steamDef, 2)) _session.Actions.Send(new DebugGrantCommand(c.Item, c.Amount));

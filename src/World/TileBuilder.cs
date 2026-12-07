@@ -61,6 +61,8 @@ public static class TileBuilder
     public const int TreeMaxLevel = 2, RockMaxLevel = 1, StumpMaxLevel = 1;
     /// <summary>Decoration kinds (<see cref="Decorations.Get"/>). Stumps are not part of <see cref="TileData.Decor"/>: they appear where trees were felled.</summary>
     public const int ConiferKind = 0, BroadleafKind = 1, RockKind = 2, StumpKind = 3;
+    /// <summary>0.35: vertices between two climate samples of a tile (32 / 4 + 1 = 9 × 9 samples).</summary>
+    const int ClimateGrid = 4;
 
     public static TileData Build(WorldGenerator gen, TileKey key)
     {
@@ -88,6 +90,13 @@ public static class TileBuilder
             MaxHeight = float.MinValue,
         };
         Span<float> w = stackalloc float[WorldGenerator.MaterialCount];
+        // 0.35: the climate fields vary over kilometres: sampled every ClimateGrid vertices and interpolated
+        // (saves about a fifth of the terrain time; only the vertex colours use it, decorations ask the generator).
+        const int cg = n / ClimateGrid + 1;
+        Span<double> ct = stackalloc double[cg * cg], cm = stackalloc double[cg * cg];
+        for (int j = 0; j < cg; j++)
+        for (int i = 0; i < cg; i++)
+            gen.ClimateRaw(x0 + i * ClimateGrid * step, z0 + j * ClimateGrid * step, out ct[j * cg + i], out cm[j * cg + i]);
 
         for (int j = 0; j < v; j++)
         for (int i = 0; i < v; i++)
@@ -97,7 +106,12 @@ public static class TileBuilder
             float hd = hs[j * g + i + 1], hu = hs[(j + 2) * g + i + 1];
             var normal = new Vector3(hl - hr, 2f * step, hd - hu).Normalized();
             double wx = x0 + i * step, wz = z0 + j * step;
-            gen.Climate(wx, wz, h, out float t, out float m);
+            int ci = Math.Min(i / ClimateGrid, cg - 2), cj = Math.Min(j / ClimateGrid, cg - 2);
+            double fi = (i - ci * ClimateGrid) / (double)ClimateGrid, fj = (j - cj * ClimateGrid) / (double)ClimateGrid;
+            int c00 = cj * cg + ci;
+            double rt = (ct[c00] * (1 - fi) + ct[c00 + 1] * fi) * (1 - fj) + (ct[c00 + cg] * (1 - fi) + ct[c00 + cg + 1] * fi) * fj;
+            double rm = (cm[c00] * (1 - fi) + cm[c00 + 1] * fi) * (1 - fj) + (cm[c00 + cg] * (1 - fi) + cm[c00 + cg + 1] * fi) * fj;
+            WorldGenerator.ClimateAt(rt, rm, h, out float t, out float m);
             gen.Materials(wx, wz, h, 1f - normal.Y, t, m, w);
             int idx = j * v + i;
             data.Vertices[idx] = new Vector3(i * step, h, j * step);
@@ -265,6 +279,8 @@ public struct RockSpot
 public static class DecorRules
 {
     public const int TreeGrid = 4, RockGrid = 8;
+    /// <summary>0.35: extra rock chance per 8 m cell at the foot of a cliff (mines and stone stay near the levels' edges).</summary>
+    public const float CliffFootRocks = 0.22f;
 
     public static bool TryTree(WorldGenerator gen, long gx, long gz, Span<float> w, out TreeSpot tree)
     {
@@ -318,8 +334,8 @@ public static class DecorRules
         rock = default;
         ulong h1 = SplitMix64.Hash(gen.Seed, gx, gz, 21);
         double roll = SplitMix64.Unit(h1, 2);
-        // Early out with the same result: the weights sum to 1, so RockDensity ≤ 0.012 + 0.3.
-        if (roll >= 0.3121) return false;
+        // Early out with the same result: the weights sum to 1, so RockDensity ≤ 0.012 + 0.3, plus CliffFootRocks (0.35).
+        if (roll >= 0.3121 + CliffFootRocks) return false;
         double px = (gx + SplitMix64.Unit(h1, 0)) * RockGrid;
         double pz = (gz + SplitMix64.Unit(h1, 1)) * RockGrid;
         if (!gen.InBounds(px, pz) || gen.InCave(px, pz) || gen.InSettlement(px, pz) || gen.AtCaveMouth(px, pz)) return false; // 0.16: nothing grows in caves; 0.17: nor in NPC settlements
@@ -327,7 +343,11 @@ public static class DecorRules
         float slope = gen.SlopeAt(px, pz, 1.5);
         gen.Climate(px, pz, h, out float t, out float m);
         gen.Materials(px, pz, h, slope, t, m, w);
-        if (roll >= WorldGenerator.RockDensity(w, h, slope)) return false;
+        float density = WorldGenerator.RockDensity(w, h, slope);
+        // 0.35: boulders at the foot of the level cliffs (a steep face within a few metres, the spot itself walkable).
+        if (roll >= density && roll < density + CliffFootRocks && h > 1.8f && slope < 0.12f)
+            density += CliffFootRocks * (float)WorldGenerator.SmoothStep(0.06, 0.16, gen.SlopeAt(px, pz, 3.5));
+        if (roll >= density) return false;
 
         ulong h2 = SplitMix64.Hash(gen.Seed, gx, gz, 22);
         rock = new RockSpot

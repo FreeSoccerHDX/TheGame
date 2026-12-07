@@ -45,3 +45,21 @@ Einen fehlgeschlagenen Teil wiederholen: die Schlüssel aus der Zusammenfassung 
 - Ein Mehrspieler-Schritt muss mit `-Only <key>` allein laufen (Verbindungs-/Sync-Prüfungen laufen in jedem Teil mit,
   die Summe der Prüfungen ist deshalb größer als im sequenziellen Lauf).
 - Wartezeiten in Prüfungen großzügig wählen: im Volltest laufen ~25 Godot-Prozesse gleichzeitig.
+
+## Fertige Versionen prüfen (0.35)
+
+1. `powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_release.ps1 -OutDir <Ordner außerhalb des Projekts>`
+   (bricht ab, wenn der Godot-Export scheitert oder Dateien fehlen; Godot selbst endet dann trotzdem mit Code 0).
+2. Windows-Zip in einen Ordner mit Leerzeichen und Umlaut entpacken und dort
+   `ModularSandbox.console.exe -- --shots=<o> --saves=<o> --settings=<datei> --tour-only=workers,village` laufen lassen
+   (alle `[auto]`-Zeilen `ok=True`, Screenshots ansehen).
+3. Server: `"Server starten.cmd" --world=T --port=<frei> --bind=127.0.0.1 --saves=<o> --settings=<datei> --quit-after=60`,
+   dazu ein Client `ModularSandbox.console.exe --headless -- --join=127.0.0.1:<port> --name=Anna --mp-test=walk --mp-time=15`.
+   `/restore` über die Konsole (Standardeingabe `restore neueste`) muss „Sicherung wiederhergestellt – starte den Server neu“ zeigen.
+4. Updater: Zip kopieren, in `build_info.txt` eine höhere Version eintragen, dann
+   `ModularSandbox.console.exe -- --update-auto --update-test-zip=<zip> --update-no-restart --update-dir=<o> --update-shots=<o>`
+   (optional `--update-test-mbps=25` oder `--update-test-url=http://127.0.0.1:<port>/<zip>`); `update.log` zeigt den
+   Download in 10-%-Schritten und den Helfer, der Spielordner danach die neue `build_info.txt`.
+5. Linux (ohne WSL hier nicht automatisch): auf einem Ubuntu-Rechner `./start-server.sh --world=T` und ein Client vom
+   Windows-PC; `start-server.sh` lässt sich unter Git Bash mit einem Platzhalter-Zip (`MS_ZIP=…`) auf Entpacken,
+   Konsole und den Neustart nach Code 75 prüfen.

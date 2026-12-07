@@ -400,17 +400,33 @@ public sealed partial class GameAuthority
 
     bool SearchBudgetLeft()
     {
-        bool left = _unitSearches < UnitSearchesPerTick && _searching.Count < UnitSearchesRunning && _unitSearchTicks * 1000.0 / Stopwatch.Frequency < _searchMsBudget;
+        // 0.35: on the terrain levels a few searches go round a cliff through a passage (thousands of expansions, many
+        // steps). They no longer hold the running slots of the short ones: only searches below LongSearch count against
+        // UnitSearchesRunning (long ones have their own cap), and long ones get at most half of the step's search time.
+        int shortRunning = 0, longRunning = 0;
+        foreach (var r in _searching)
+            if (r.Search != null && r.Search.Expanded > LongSearch) longRunning++;
+            else shortRunning++;
+        bool left = _unitSearches < UnitSearchesPerTick && shortRunning < UnitSearchesRunning && longRunning < 2 * UnitSearchesRunning
+            && _unitSearchTicks * 1000.0 / Stopwatch.Frequency < _searchMsBudget;
         if (!left) _searchWanted = true;
         return left;
     }
+
+    /// <summary>0.35: a search past this many expansions is a long one (a detour round a cliff, see SearchBudgetLeft).</summary>
+    const int LongSearch = 1000;
+    /// <summary>Search time of long searches in this step (at most half of the step's search budget).</summary>
+    long _longSearchTicks;
 
     /// <summary>Runs a search in slices while the step's search budget lasts; true when it is finished.</summary>
     bool RunSearch(UnitBrain b)
     {
         var search = b.Search;
         bool done = search.Status != NavStatus.Searching;
-        if (!done && _unitSearchTicks * 1000.0 / Stopwatch.Frequency >= _searchMsBudget)
+        bool isLong = search.Expanded > LongSearch;
+        double longMs = _searchMsBudget * 0.5;
+        if (!done && (_unitSearchTicks * 1000.0 / Stopwatch.Frequency >= _searchMsBudget
+            || isLong && _longSearchTicks * 1000.0 / Stopwatch.Frequency >= longMs))
         {
             _searchWanted = true;
             return false;
@@ -421,8 +437,11 @@ public sealed partial class GameAuthority
             done = search.Step(128);
             long now = Stopwatch.GetTimestamp();
             if ((_unitSearchTicks + now - t0) * 1000.0 / Stopwatch.Frequency >= _searchMsBudget) break;
+            if (search.Expanded > LongSearch && (_longSearchTicks + now - t0) * 1000.0 / Stopwatch.Frequency >= longMs) break; // 0.35
         }
-        _unitSearchTicks += Stopwatch.GetTimestamp() - t0;
+        long spent = Stopwatch.GetTimestamp() - t0;
+        _unitSearchTicks += spent;
+        if (search.Expanded > LongSearch) _longSearchTicks += spent;
         if (done) _searching.Remove(b);
         else _searching.Add(b);
         return done;

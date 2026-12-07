@@ -51,8 +51,8 @@ public sealed class NavWorld
     public float WaterLevel { get; init; } = 0f;
     /// <summary>Water deeper than this is swum (blocked unless start or goal lie in it).</summary>
     public float WadeDepth { get; init; } = 1.35f;
-    /// <summary>Steepest climbable rise per metre.</summary>
-    public float MaxGrade { get; init; } = 1.1f;
+    /// <summary>Steepest climbable rise per metre (0.35: WalkRules.MaxGrade, 40°).</summary>
+    public float MaxGrade { get; init; } = WalkRules.MaxGrade;
     /// <summary>0.14: buildings this walker passes through (gates for the own side); null = none.</summary>
     public Func<Building, bool> Passable { get; init; }
 }

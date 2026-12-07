@@ -435,6 +435,7 @@ public partial class Main : Node
         WorldExtras.Load(save, _session, gen); _authority.Entities = _session.Entities; // stage 5: entities + statistics
         InitClock(_authority, _session, save);
         InitVillage(_authority, _session, save, gen); // 0.11 (MainVillage.cs)
+        MoveHeroAfterConversion(player, _authority); // 0.35 (MainTerrainMigration.cs)
         _session.Actions.EventReceived += OnGameEvent;
         _pendingDrop = null;
         _hud.Inventory.Actions = _session.Actions;
@@ -1002,6 +1003,7 @@ public partial class Main : Node
         _loading.FadeOut();
         _hud.Visible = true;
         _world.InputEnabled = !_overlay.IsOpen;
+        ShowTerrainNotice(); // 0.35: once after the terrain conversion (MainTerrainMigration.cs)
         GD.Print($"[game] '{_worldName}' ready after {_loadingTime:0.00} s, {_world.Terrain.NodeCount} tiles{(_net == NetMode.Client ? $" (client of {_client?.Address})" : "")}");
     }
 
@@ -1303,6 +1305,7 @@ public partial class Main : Node
             MpWatchTools(); // 0.13: worker tool slots (TourTools.cs)
             MpWatchToolmaking(); // 0.15: workers making tools (TourToolmaking.cs)
             MpWatchMine(); // 0.13: workers inside mines (TourMine.cs)
+            MpWatchTerrain35(); // 0.35: ground near the spawn, mines set into cliffs (TourTerrain35Mp.cs)
             MpWatchForestry(); // 0.13: planted trees, stumps, work areas (TourForestry.cs)
             MpWatchFieldCare(); // 0.13: field care (TourFieldCare.cs)
             MpWatchHerds(); // 0.14: pastures and coops (TourAnimals.cs)
@@ -1371,6 +1374,7 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("toolmaking")) await MpToolmaking(); // 0.15 (TourToolmaking.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("mine")) await MpMine(); // 0.13 (TourMine.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("iron")) await MpIron(); // 0.34 iron veins, upgrade costs, smelting (TourIron.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("terrain35")) await MpTerrain35(); // 0.35 mine snapped into a cliff, walking limit (TourTerrain35Mp.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("towncentre")) await MpTownCentre(); // 0.13 (TourTownCentre.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("fieldcare")) await MpFieldCare(); // 0.13 (TourFieldCare.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("orders")) await MpOrders(); // 0.13 (TourOrders.cs)
@@ -1445,6 +1449,7 @@ public partial class Main : Node
             exitCode = 1;
         }
         _mpDone = true;
+        if (InGame) MpLogGround35(); // 0.35: ground checksum again (a later joiner sees the edits made since)
         GD.Print("[mp] leaving");
         SaveNow(quiet: true);
         StopNetwork();
@@ -1644,6 +1649,7 @@ public partial class Main : Node
         ("cursor", TourCursor), // 0.13 game cursors (TourCursor.cs)
         ("orders", TourOrders), // 0.13 far placement, ordered workers, target lines, hero work (TourOrders.cs)
         ("terrain", TourTerrain), // 0.13: terraced mountains, flat lowland
+        ("terrain35", TourTerrain35), // 0.35: levels and cliffs, mine snapping into a cliff, conversion of older worlds (TourTerrain35.cs)
         ("buildhint", TourBuildHint), // 0.13: placement hint at the mouse, "Mehr ▾" resource list (TourBuildHint.cs)
         ("menus", TourMenus), // 0.13: world list and server list in the main menu (TourMenus.cs)
         ("animals", TourAnimals), // 0.14 animal husbandry (TourAnimals.cs)

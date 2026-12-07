@@ -6,7 +6,7 @@ sammelt, daraus Werkzeuge herstellt, isst und trinkt, Kisten, Werkbank und Lager
 
 ## Kurzabriss
 
-**Stand: 52 / 52 Stufen** (26 und 27 gestrichen, 51–54 Militär neu) · Version 0.34.0 · ausführlich in [docs/ROADMAP.md](docs/ROADMAP.md), Konzept in
+**Stand: 52 / 52 Stufen** (26 und 27 gestrichen, 51–54 Militär neu) · Version 0.35.0 · ausführlich in [docs/ROADMAP.md](docs/ROADMAP.md), Konzept in
 [docs/konzept/](docs/konzept/Technisches_Spielkonzept_v2.0.md)
 
 | | |
@@ -68,13 +68,14 @@ Bilder: `docs/spielfigur.png` (Figur und Welt), `docs/abbauen.png` (Abbauen und 
 | Spieltest-Runde (0.32) | **Wegpunkte** (Pfosten oder Umschalt+Klick auf der Karte) mit Name, Symbol, Farbe und „Teilen mit: Nur ich / Clan / Verbündete / Alle“, auf Karte und Kompass, `/wegpunkt`. **Nahrung** mit Grenze je Lebensmittel (Summe ohne eigenes Limit). **Dorfzentrum** mit Reitern Dorf und Lager; Umschalt/Strg+Klick lagert Stapel oder Stück ein; Mengenauswahl rastet ein (1 → 10 → 20). **Holzgenerator** 10 kW (Ausbau 15/20 kW), Brennbalken, Holz brennt sofort, Schalter an/aus. **Regen und Schnee** vor der Kamera, auch bei weitem Zoom. Ferne Wälder mit Jahreszeit, Brunnen ohne Flackern. **Treffer** erst beim Aufschlag. **Setzlinge** werden wieder eingesammelt (ab 0.34 wächst Wald nur aus liegen gebliebenen Setzlingen nach). |
 | Spieltest-Runde (0.33) | **Militär komplett (Stufe 54):** **Stall** und **Reiter** (Anritt trifft doppelt), **Rammbock** gegen Gebäude von Kriegsgegnern (nur mit PvP), **feindliche Kriegstrupps** aus Banditenlagern und feindlichen Fraktionen (Krieger, Schützen, Rammböcke), jede Truppenart außer Krieger wird am eigenen Gebäude erforscht. **Soldaten** sehen je Art und Rang anders aus, gleiche Statusschilder einer Gruppe werden zusammengefasst, Schläge treffen beim Niederfahren der Waffe. **Minikarte** in der Ecke (Taste N) mit Wald, Felsen, eigenen und fremden Gebäuden, Wegpunkte-Liste (L). **Hochspannungsmast** aus Stein und Metall (20 m Spannweite), Dampfmaschine 50/70/90 kW, „Mehr“-Liste gruppiert. **Wetter** zeigt beim Aufziehen „… zieht auf“. **Ereignisse je Clan**. Förster holt auf Arbeiter-Stufe 0–1 Setzlinge selbst. |
 | Spieltest-Runde (0.34) | **Stufe 50 fertig**, Stand 52 / 52. **Höhlen** nur noch in der Ich-Perspektive mit eigener Höhlen-Minikarte (nur Erkundetes, Ausgang markiert) und Kompass. **Waffen:** Held mit 1 Waffen- und 3 Werkzeugplätzen, **Waffenwerkbank** (Forschung „Waffenhandwerk“) für Schwert, Speer, Bogen und Pfeile, **Waffenschmiede** fürs Dorf; jede Ausbildung kostet eine Waffe aus dem Dorflager; Schnellleiste 1–4 in der Höhle. **Soldaten-Haltungen** Angreifen, Verteidigen, Fliehen, Standhaft plus „Stellung halten“; **Patrouille** über bis zu 12 Punkte mit Fahnen; **Sammelpunkt** mit Linie und Fahne in der Hand; Türme nur für Bogenschützen. **Rammbock und Krieger** zerstören Banditenlager und besiegen NPC-Siedlungen im Krieg. **Eisen und Kohle:** jede Stelle hat Eisen oder Kohle (0–35 %, Ebene „Erz“), innerhalb von 50 m beides; der Ofen macht aus 2 Eisenerz 1 **Eisenbarren**; Industrie-Forschungen und Ausbau auf Stufe 3 kosten Barren. **Gebäude:** Abreißen dauert mit Balken, Ausbau mit Balken und Held hämmert sofort; der Held arbeitet nur noch auf dem Feld mit; Mühle 6 Getreide → 1 Brot (Werkbank 12 → 1 von Hand); Arbeiter verschwinden in Mühle und Sägewerk und **schlafen** nachts oder beim Warten zu Hause; Trinken am Brunnen mit Animation. **Wald** wächst nicht mehr von selbst nach: liegen gebliebene Setzlinge wurzeln nach 5–10 min; Setzlinge 1 s halten zum Herausziehen; Reiter **„Deko“** mit 10 Objekten. **Forschung** „Wetterkunde“ (Labor, Handwerk) für die Vorhersage und „Gedankenlenkung“ (Industrie) für Bauen und Forschen aus der Ferne. **Bedienung:** Baumenü-Reiter „Spieler“, Sprinten Halten/Umschalten, Mausempfindlichkeit, mehrzeilige Gebäude-Hinweise, Warnungen an der Maus, freie Kamera mit Heldensteuerung, Leben mit Zähigkeit korrekt. |
+| Gelände-Ebenen und fertige Versionen (0.35) | **Neues Gelände:** breite, fast ebene Hochflächen mit kurzen, steilen Felskanten (7–15 m); Hänge über 40° sind nicht begehbar, natürliche Durchgänge verbinden die Ebenen, Rampen gehen weiter. **Minen** rasten an der Felswand ein (nur auf gleich gutem Erz derselben Art) und sitzen mit Felsplatten in der Wand. Alte Welten werden einmal umgestellt (Sicherung als Zip). **Fertige Versionen** für Windows (`ModularSandbox.exe`) und Linux, Serverskripte laden das Spiel selbst, der Updater tauscht fertige Versionen mit Fortschrittsanzeige aus. |
 | Minikarte und Wegpunkte-Liste (0.33) | **Minikarte** oben rechts unter dem Kompass: Gelände wie auf der Karte, eigener Held, Mitspieler in der Nähe, eigene Gebäude, Gegner und Wegpunkte (nur was dein Spiel wissen darf). Nach Norden oder mit der Kamera gedreht (N-Knopf, Optionen), Mausrad oder +/− zoomt, Klick öffnet die große Karte dort. Taste **N** blendet sie aus; unter Tage gibt es keine. **Wegpunkte-Liste** (Taste **L**, `/wegpunkt`, Knopf in der Karte): alle sichtbaren Wegpunkte nach Entfernung, **Ziel** für Kompass und Minikarte, bearbeiten, eigene löschen. Die Fahne eines Pfostens zeigt die Wegpunkt-Farbe; private Pfosten anderer bleiben neutral. Der Schalter „Wegpunkte“ bleibt gespeichert. |
 | Jahreszeiten und Wetter (50, 0.19) | Vier **Jahreszeiten** (Länge pro Welt einstellbar) mit Schnee, Herbstlaub, Tageslänge und Wachstum je Jahreszeit; regionales **Wetter** mit Vorhersage (ab 0.34 erst nach der Forschung „Wetterkunde“ im Labor), Nebel, Schnee und Gewittern mit Blitzeinschlag. |
 | Debug-Fenster | **F2**: Position, Biom, Seed, Spielzeit, FPS, Draw Calls, Speicher, Netz (Ping), Leben/Sättigung/Wasser. **Leistungs-Profiler (0.15)**: F2 halten + **F** zeigt, was ein Bild kostet (FPS, Bildzeit Ø/p95/max, Logik/Physik, Draw Calls und je Bereich – Gelände, Gnome, Gebäude, Oberfläche, Kamera, Held, Netz, Audio … – letzter Wert, Ø, Maximum der letzten 2 s, ms/s, Aufrufe und Anteil in %); F2 halten + **T** dasselbe für den Server-Takt (Takte/s, 30-Hz-Einheitenschritte, Takt Ø/p95/max, aktive/grobe Einheiten, je System bis zu Pfadsuche, Abstoßung, Auftragsbörse). Als Client zeigt die Takt-Tabelle Ping, Pakete, Ereignisse und Empfangszeit (der Takt läuft auf dem Server). Teuerste 15 Zeilen, farbig nach Anteil, „Spitzen“ = Bilder/Takte über dem doppelten Durchschnitt mit ihrem teuersten Bereich. Einschalten setzt die Maxima zurück; der Zustand wird gespeichert. |
 | Eventbus, Objekte, Mods (5) | Die Regeln melden Ereignisse (Baum gefällt, Gegenstand hergestellt, Gebäude gebaut …) über einen Eventbus; daraus entsteht die **Weltstatistik** (F2, gespeichert in `world_state/stats.json`). Am Startpunkt jeder neuen Welt steht ein **Wegweiser** (erstes Objekt aus `data/entities.json`, gespeichert in `entities/entities.json`, für alle Mitspieler sichtbar). **Daten-Mods** aus einem Mod-Ordner, siehe [Mods](#mods). |
 | Optionen | Audio (Gesamt 60 %, Musik 10 %, Umgebung 60 %, Effekte 30 % als Startwerte) · Grafik & Leistung (Vollbild, VSync Aus/An/Adaptiv/Mailbox, Bildrate frei begrenzbar 5–1000 FPS, Schatten, Sichtweite Bäume & Felsen Niedrig ≈430 m bis Sehr hoch ≈2,4 km, Kronen ausblenden, kleine FPS-Anzeige oben rechts, Standard aus) · Spiel (Autosave aus/2/5/10/15 min) · Tastenbelegung (jede Aktion mit zwei Belegungen, Tasten oder Maustasten, Konflikte werden umgehängt, Zurücksetzen, Suche nach Taste wie „E“ oder Aktion wie „Inventar“). Gespeichert in `%APPDATA%\ModularSandbox\settings.json`. |
 | Musik und Sounds | Selbst erzeugt (`tools/generate_audio.py`): ruhige Musikschleife, Naturkulisse, Axt- und Spitzhackenschläge, Baumfall, Felsbröckeln, Aufheben, Ablegen, Klicks. Geräusche in der Welt sind räumlich. |
-| Updates | „Nach Updates suchen“ prüft die Releases dieses Repos, lädt die neue Version, sichert die alte als Zip und installiert über die Kopie. Solange das Repo privat ist, nur mit angemeldeter GitHub CLI (`gh auth login`). |
+| Updates | „Nach Updates suchen“ prüft die Releases dieses Repos, lädt die neue Version, sichert die alte als Zip und installiert über die Kopie. 0.35: Fertige Versionen (`ModularSandbox.exe`, Linux `ModularSandbox.x86_64`) laden das Paket ihres Systems mit echter Fortschrittsanzeige (MB/s, Restzeit), tauschen die Programmdateien nach dem Beenden aus und starten neu; Spielstände und Einstellungen bleiben. Solange das Repo privat ist, nur mit angemeldeter GitHub CLI (`gh auth login`). |
 | Daten (K50) | Gegenstände, Rohstoffe, Rezepte und Balancing in `data/*.json`, Icons in `assets/icons/` (selbst erzeugt). |
 | Spielstände | `Saves/World_###/` mit Ordnerstruktur aus Kapitel 17, atomares Schreiben, Rotations-Backups (3), Autosave. Abgebaute Knoten als Deltas je 512-m-Region in `chunks/r_X_Z.json.gz`, Beutel in `entities/item_piles.json`, Gebäude in `entities/buildings.json`, Dorflager in `entities/village.json`, Forschung in `entities/tech.json`. Spielstände aus 0.1–0.3 laden weiter. |
 
@@ -124,6 +125,22 @@ Standardbelegung, änderbar unter Optionen → Tastenbelegung.
 | Mittlere Maustaste ziehen | Kamera drehen und neigen |
 | Esc | Pausemenü (Speichern, Optionen, Hauptmenü, Beenden) |
 
+## Herunterladen und starten
+
+Fertige Versionen brauchen weder Godot noch .NET. Unter [Releases](https://github.com/FreeSoccerHDX/TheGame/releases)
+das Paket für das eigene System laden und entpacken:
+
+| Paket | Starten |
+|---|---|
+| `ModularSandbox-<Version>-windows.zip` | `ModularSandbox.exe` (Windows 10/11, 64 Bit) |
+| `ModularSandbox-<Version>-linux.zip` | `./start.sh` oder `./ModularSandbox.x86_64` (Linux x86_64) |
+| `ModularSandbox-<Version>.zip` | Quellcode für Modder (siehe „Bauen und starten“) |
+
+Eigener Server: `Server starten.cmd` (Windows) bzw. `./start-server.sh` (Linux) im Spielordner. Fehlt dort das
+Spiel, lädt das Skript es selbst von GitHub. Einzelheiten, Ubuntu und systemd: [docs/SERVER.md](docs/SERVER.md).
+Spielstände, Einstellungen und eigene Mods liegen außerhalb des Spielordners (`%APPDATA%\ModularSandbox`, Linux
+`~/.local/share/ModularSandbox`) und bleiben bei Updates erhalten.
+
 ## Bauen und starten
 
 Voraussetzungen: Godot 4.7.2 .NET (mono) unter `%LOCALAPPDATA%\Programs\Godot\Godot_v4.7.2-stable_mono_win64\`
@@ -154,7 +171,8 @@ Optionen nach `--`:
   Schwimmen → Baum per Klick fällen (Hover, Ziel) → Fels per Klick abbauen, mit WASD abbrechen, fertig abbauen →
   Inventar → volles Inventar (Beutel) → Beutel anklicken und aufheben → Stapel ablegen und wieder aufheben →
   Pause und Optionen → Updates → Speichern → Laden mit Vergleich. Messwerte im Log (Zeilen mit `[auto]`).
-- Updater-Tests: `--update-test-zip=<zip>`, `--update-dry-run`, `--update-no-restart`, `--update-dir=<Ordner>`, `--update-no-gh`
+- Updater-Tests: `--update-test-zip=<zip>`, `--update-dry-run`, `--update-no-restart`, `--update-dir=<Ordner>`, `--update-no-gh`;
+  0.35: `--update-auto` (prüft beim Start und installiert ohne Klick), `--update-test-mbps=<MB/s>`, `--update-shots=<Ordner>`
 - Dedicated Server: `& $godot --headless --path . -- --server --world=<Name> [--seed=<Seed>] [--port=7777] [--bind=<IP>] [--max-players=8]`
   (legt die Welt an, wenn es sie noch nicht gibt; speichert automatisch und beim Beenden)
 - Mehrspieler-Test: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\mp_test.ps1 -Strict` startet einen Server
@@ -168,8 +186,11 @@ Optionen nach `--`:
 
 Spielstände liegen standardmäßig unter `%APPDATA%\ModularSandbox\Saves`.
 
-Release bauen: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\make_release.ps1` erzeugt
-`ModularSandbox-<version>.zip` (Version aus `project.godot`); hochladen als Release `v<version>`.
+Release bauen (0.35): `powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_release.ps1` exportiert mit Godot
+(`--export-release`, Vorlagen 4.7.2 .NET nötig) `ModularSandbox-<version>-windows.zip` und `-linux.zip`, legt
+`start-server.sh` daneben und packt mit `tools\make_release.ps1` das Quell-Zip `ModularSandbox-<version>.zip`
+(Version aus `project.godot`); alles hochladen als Release `v<version>`. Der Export braucht die .NET-Laufzeitpakete
+im NuGet-Cache; fehlt eins, nennt das Skript es (`-AllowNuGetDownload` lädt es einmal von nuget.org).
 
 ## Projektaufbau
 
@@ -196,7 +217,7 @@ src/UI/                      Menüs, Optionen, Update-Dialog, Ladebildschirm, HU
 data/                        items.json, resources.json, balancing.json (K50)
 shaders/                     Gelände, Wasser, Silhouette, Kronen, Hervorhebung
 assets/                      Prozedural erzeugte Texturen, Icons, Musik und Sounds
-tools/                       Generatoren (Texturen, Icons, Audio), make_release.ps1, CoreTests, MapPreview
+tools/                       Generatoren (Texturen, Icons, Audio), make_release.ps1, build_release.ps1 (0.35), dist/ (Start- und Serverskripte der fertigen Versionen), CoreTests, MapPreview
 docs/                        Roadmap, Konzept, Bilder
 ```
 

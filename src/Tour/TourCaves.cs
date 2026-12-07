@@ -368,14 +368,28 @@ public partial class Main
         bool Done() => !InGame || Dist(p.WorldX, p.WorldZ, x, z) <= reach || (until?.Invoke() ?? false);
         var (tx, tz) = site.CellOf(x, z);
         var dist = lay.Distances(tx + 0.5, tz + 0.5);
+        int stuck = 0;
         while (!Done() && Time.GetTicksMsec() / 1000.0 < end)
         {
-            // From the hero's cell, follow falling distances for up to 5 cells.
+            // From the hero's cell, follow falling distances for up to 5 cells. 0.35: after a hop without progress
+            // (the figure stopped where the straight line clips the foot of a wall corner: the ground rises steeper
+            // than the 40° limit there) it first goes back to the middle of its cell and then hops one cell at a
+            // time (cell middle to cell middle along the corridor, like a player steering around the corner).
             var (cx, cz) = site.CellOf(p.WorldX, p.WorldZ);
             (double X, double Z) goal = (x, z);
-            if (lay.IsFloor(cx, cz) && dist[cz * lay.Width + cx] > 3)
+            if (stuck > 0 && lay.IsFloor(cx, cz))
             {
-                for (int i = 0; i < 5; i++)
+                var mid = site.World(cx + 0.5, cz + 0.5);
+                if (Dist(p.WorldX, p.WorldZ, mid.X, mid.Z) > 0.3)
+                {
+                    p.WalkTo(mid.X, mid.Z);
+                    await WaitFor(() => Done() || !p.HasTarget || Dist(p.WorldX, p.WorldZ, mid.X, mid.Z) < 0.3, 4);
+                    if (Done()) break;
+                }
+            }
+            if (lay.IsFloor(cx, cz) && dist[cz * lay.Width + cx] > (stuck > 0 ? 0 : 3))
+            {
+                for (int i = 0; i < (stuck > 0 ? 1 : 5); i++)
                 {
                     int d = dist[cz * lay.Width + cx];
                     (int, int) next = (cx, cz);
@@ -390,11 +404,27 @@ public partial class Main
                 }
                 goal = site.World(cx + 0.5, cz + 0.5);
             }
+            double bx = p.WorldX, bz = p.WorldZ;
             p.WalkTo(goal.X, goal.Z);
             await WaitFor(() => Done() || !p.HasTarget || Dist(p.WorldX, p.WorldZ, goal.X, goal.Z) < 1.0, 4);
+            if (!Done() && Dist(p.WorldX, p.WorldZ, bx, bz) < 0.05 && ++stuck <= 3)
+                GD.Print(Inv($"[mp] cave-walk: no progress at ({p.WorldX:0.00}, {p.WorldZ:0.00}) cell ({cx}, {cz}) goal ({goal.X:0.0}, {goal.Z:0.0}) target={p.HasTarget} path={p.LastPathStatus} attacking={p.IsAttacking} input={p.InputEnabled} downed={p.Downed} work='{p.WorkLabel}' floor={lay.IsFloor(site.CellOf(p.WorldX, p.WorldZ).X, site.CellOf(p.WorldX, p.WorldZ).Z)} {CaveWalkProbe(p, goal.X, goal.Z)}"));
         }
         if (InGame && p.HasTarget) p.ClearTarget();
         return InGame && Done();
+    }
+
+    /// <summary>Diagnostics of a stuck cave walk: ground ahead, obstacle clearance and push-back of a step toward the goal.</summary>
+    static string CaveWalkProbe(PlayerCharacter p, double gx, double gz)
+    {
+        double len = Math.Max(1e-6, Math.Sqrt((gx - p.WorldX) * (gx - p.WorldX) + (gz - p.WorldZ) * (gz - p.WorldZ)));
+        double dx = (gx - p.WorldX) / len, dz = (gz - p.WorldZ) / len;
+        float g0 = p.GroundAt(p.WorldX, p.WorldZ), g1 = p.GroundAt(p.WorldX + dx * 0.5, p.WorldZ + dz * 0.5);
+        var obs = typeof(PlayerCharacter).GetField("_obstacles", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.GetValue(p) as ObstacleField;
+        if (obs == null) return Inv($"ground {g0:0.00}->{g1:0.00}");
+        double sx = p.WorldX + dx * 0.1, sz = p.WorldZ + dz * 0.1;
+        var (rx, rz) = obs.Resolve(sx, sz, PlayerCharacter.Radius);
+        return Inv($"ground {g0:0.00}->{g1:0.00} clearance={obs.Clearance(p.WorldX, p.WorldZ):0.00} natural={obs.NaturalBlocks(sx, sz, PlayerCharacter.Radius)} step->({rx:0.00}, {rz:0.00})");
     }
 
     /// <summary>Every multiplayer role: the cave states with the snapshot ("[mp] cave= …") and changes ("[mp] cave~ …").</summary>

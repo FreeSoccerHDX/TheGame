@@ -1,18 +1,32 @@
-# Server betreiben – Admin, Sicherungen, Plattformen (Version 0.19, Roadmap-Stufe 48)
+# Server betreiben – Admin, Sicherungen, Plattformen (Version 0.19, Roadmap-Stufe 48; fertige Versionen 0.35)
 
 Für Leute, die einen dedizierten Server oder eine Host-Welt betreuen. Technik des Netzes:
 [MULTIPLAYER.md](MULTIPLAYER.md). Konzept: Kapitel 5.6 (Server ohne Spieler), 16 und 17.
 
 ## Start
 
+0.35: Mit der fertigen Version (Release-Paket `ModularSandbox-<Version>-windows.zip` bzw. `-linux.zip`) braucht der
+Server weder Godot noch .NET:
+
 ```
-Godot_v4.7.2-stable_mono_win64_console.exe --headless --path <Spielordner> -- --server [--config=<server.json>]
+Server starten.cmd [--config=<server.json>] [--world=<Name>] [--port=7777] ...     (Windows, im Spielordner)
+./start-server.sh  [--config=<server.json>] [--world=<Name>] [--port=7777] ...     (Linux, im Spielordner)
+```
+
+Beide Skripte starten das Spiel ohne Fenster als Server (`ModularSandbox.console.exe` bzw. `ModularSandbox.x86_64`
+mit `--headless -- --server --no-restart` und den übergebenen Schaltern), starten es nach `/restore` (Exit-Code 75)
+neu und laden das Spiel von GitHub, wenn es neben dem Skript fehlt (siehe „Linux / Ubuntu“). Direkt aufgerufen:
+
+```
+ModularSandbox.console.exe --headless -- --server [--config=<server.json>]                     (Windows)
+./ModularSandbox.x86_64 --headless -- --server [--config=<server.json>]                        (Linux)
+Godot_v4.7.2-stable_mono_win64_console.exe --headless --path <Quellordner> -- --server ...     (Quellcode)
 ```
 
 * Ohne `--config` liegt `server.json` neben dem Ordner `Saves`, also unter Windows in
-  `%APPDATA%\ModularSandbox\server.json`, unter Linux in
-  `~/.local/share/godot/app_userdata/ModularSandbox/server.json`. Fehlt die Datei, schreibt der Server
-  sie beim ersten Start mit den Standardwerten.
+  `%APPDATA%\ModularSandbox\server.json`, unter Linux in `~/.local/share/ModularSandbox/server.json`
+  (bzw. `$XDG_DATA_HOME/ModularSandbox`). Fehlt die Datei, schreibt der Server sie beim ersten Start mit den
+  Standardwerten. Ein Update des Spielordners lässt diese Dateien unberührt.
 * Schalter auf der Kommandozeile gehen vor (`--world=`, `--port=`, `--bind=`, `--max-players=`), sonst
   gilt die Datei.
 * `--no-console`: kein Lesen von der Standardeingabe (z. B. wenn sie nicht angeschlossen ist).
@@ -164,22 +178,47 @@ In der Pause fallen die Zeitplan-Sicherungen weg (der Stand ändert sich nicht).
   Sicherung beim Beenden und Selbstreparatur einer beschädigten Welt; mit `-Release` zusätzlich das
   Release-Zip, entpackt in einen Ordner mit Umlauten.
 
-### Linux
+### Linux / Ubuntu (0.35: fertige Version)
 
-* Godot 4.7.2 .NET (x86_64) und das .NET-8-SDK; einmal `dotnet build ModularSandbox.csproj` und
-  `godot --headless --path . --import`.
+Das Linux-Paket ist für x86_64 (64-Bit-PC/Server). Godot und die .NET-Laufzeit stecken im Paket; das Spiel
+braucht nur glibc ab 2.28 (Ubuntu 20.04 und neuer, Debian 10 und neuer) und die ICU-Bibliothek für .NET:
+
+```sh
+sudo apt install libicu74 curl unzip        # Ubuntu 24.04; 22.04: libicu70, 20.04: libicu66
+sudo useradd -m -s /bin/bash sandbox        # eigener Benutzer für den Server (empfohlen)
+sudo -u sandbox mkdir -p /home/sandbox/server && cd /home/sandbox/server
+sudo -u sandbox wget https://github.com/FreeSoccerHDX/TheGame/releases/latest/download/start-server.sh
+sudo -u sandbox chmod +x start-server.sh
+sudo -u sandbox ./start-server.sh --world=Server --port=7777
+```
+
+* `start-server.sh` lädt beim ersten Start `ModularSandbox-<Version>-linux.zip` der neuesten Version (curl oder
+  wget), entpackt sie (unzip, python3 oder bsdtar) neben sich und startet den Server. Eine bestimmte Version:
+  `MS_VERSION=0.35.0 ./start-server.sh`; ein Paket von der Platte oder einem Spiegel: `MS_ZIP=/pfad/zum.zip`.
+  Solange das Repository privat ist, braucht der Download `GITHUB_TOKEN=<Token> ./start-server.sh` (mit curl).
+* Update des Servers: Server beenden, die Programmdateien löschen (`ModularSandbox.x86_64`, `ModularSandbox.pck`,
+  `data_ModularSandbox_linuxbsd_x86_64/`) und `start-server.sh` wieder starten – oder das neue Zip darüber entpacken.
+  Welt, `server.json` und Sicherungen liegen in `~/.local/share/ModularSandbox` und bleiben.
+* Konsole: Befehle über die Standardeingabe (`players`, `say Hallo`, `stop`). Im Hintergrund mit Konsole:
+  `tmux new -s sandbox ./start-server.sh`, später `tmux attach -t sandbox`. **Strg+C** speichert und beendet.
 * Pfade unterscheiden Groß- und Kleinschreibung: Mod-Ids und Dateinamen in `data/` müssen genau passen.
-* Beispiel-Unit für systemd (`/etc/systemd/system/modsandbox.service`):
+* Ohne Bildschirm und Grafikkarte: `--headless` braucht weder X11 noch Wayland noch Vulkan.
+* Firewall: den UDP-Port freigeben, z. B. `sudo ufw allow 7777/udp` (bei einem Cloud-Server auch in dessen
+  Firewall/Sicherheitsgruppe), und am Router UDP 7777 an den Server weiterleiten.
+
+**systemd** (Neustart nach Absturz und nach `/restore`, Start beim Hochfahren). Das Paket enthält die Vorlage
+`modsandbox.service`:
 
 ```
 [Unit]
 Description=Modulare Sandbox Server
 After=network-online.target
+Wants=network-online.target
 
 [Service]
 User=sandbox
-WorkingDirectory=/opt/modsandbox
-ExecStart=/opt/godot/godot --headless --path /opt/modsandbox -- --server --no-console --no-restart
+WorkingDirectory=/home/sandbox/server
+ExecStart=/home/sandbox/server/ModularSandbox.x86_64 --headless -- --server --no-console --no-restart
 Restart=on-failure
 RestartForceExitStatus=75
 KillSignal=SIGINT
@@ -189,6 +228,32 @@ TimeoutStopSec=60
 WantedBy=multi-user.target
 ```
 
-  `SIGINT` (wie Strg+C) speichert und legt die Sicherung `beenden` an. Wer die Konsole braucht, startet
-  den Server stattdessen in `tmux`/`screen` ohne `--no-console`. Firewall: UDP-Port freigeben
-  (`ufw allow 7777/udp`).
+```sh
+sudo cp modsandbox.service /etc/systemd/system/      # Pfade und Benutzer darin anpassen
+sudo systemctl daemon-reload && sudo systemctl enable --now modsandbox
+journalctl -u modsandbox -f                          # Log
+```
+
+`SIGINT` (wie Strg+C) speichert und legt die Sicherung `beenden` an; Exit-Code 75 nach `/restore` startet den
+Dienst mit der zurückgespielten Welt neu. Unter systemd gibt es keine Konsole (`--no-console`); Befehle dann im
+Spiel als Admin.
+
+### Linux aus dem Quellcode
+
+* Godot 4.7.2 .NET (x86_64) und das .NET-10-SDK; einmal `dotnet build ModularSandbox.csproj` und
+  `godot --headless --path . --import`, dann `godot --headless --path . -- --server ...`; der systemd-Dienst
+  startet dann `ExecStart=/opt/godot/godot --headless --path /opt/modsandbox -- --server --no-console --no-restart`.
+
+### Windows
+
+* `Server starten.cmd` im entpackten Windows-Paket (oder allein in einem leeren Ordner: es lädt das Spiel dann
+  selbst, mit PowerShell). Schalter wie oben, z. B. `"Server starten.cmd" --world=Server --port=7777`.
+* Windows fragt beim ersten Start nach der Firewall: „Private Netzwerke“ erlauben (bzw. UDP 7777 freigeben).
+
+### Release-Pakete bauen (für Entwickler)
+
+`powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_release.ps1 [-Platforms windows,linux]` exportiert
+beide Versionen mit Godot (`--export-release`, Exportvorlagen 4.7.2 .NET), packt sie und das Quell-Zip und nennt
+den Befehl zum Hochladen. Der .NET-Teil wird eigenständig veröffentlicht und braucht die Laufzeitpakete
+`Microsoft.NETCore.App.Runtime.win-x64` bzw. `.linux-x64` im NuGet-Cache; `-AllowNuGetDownload` lädt fehlende
+einmal von nuget.org.

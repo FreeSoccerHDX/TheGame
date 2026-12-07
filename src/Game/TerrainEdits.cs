@@ -13,14 +13,15 @@ namespace ModularSandbox.Game;
 // it (tile meshes, collision, navigation, building placement, units, the map); planned edits (the
 // construction site is still being worked on) only show as an outline. The store keeps the list,
 // persists it (entities/terrain.json) and is mirrored to clients (snapshot + TerrainEditEvent).
-// Later features (flattening the ground under a building) add more kinds to the same list.
+// 0.35: kind "pad" (PadRules) flattens the ground under a building to one height with a soft edge; the terrain
+// conversion of older worlds (TerrainMigration) puts one under every building that stood before the levels.
 
 /// <summary>One change of the ground height (see the file header). Treated as immutable once stored: change a <see cref="Clone"/>.</summary>
 public sealed class TerrainEdit
 {
     /// <summary>Unique id (a ramp uses the id of its construction site building).</summary>
     public long Id { get; set; }
-    /// <summary>Shape: "ramp" (<see cref="RampRules.Kind"/>).</summary>
+    /// <summary>Shape: "ramp" (<see cref="RampRules.Kind"/>) or 0.35 "pad" (<see cref="PadRules.Kind"/>: X0/Z0–X1/Z1 = the rectangle, H0 its height, Width the soft edge).</summary>
     public string Kind { get; set; } = RampRules.Kind;
     /// <summary>Bottom end (world metres) and the ground height there.</summary>
     public double X0 { get; set; }
@@ -67,7 +68,7 @@ public static class RampRules
     /// <summary>Beyond the ends the ground blends back over this many metres.</summary>
     public const double EndBlend = 2.0;
     /// <summary>
-    /// Steepest ramp (rise per metre). Well below the walking limit (PlayerCharacter.MaxGrade 1.1, the
+    /// Steepest ramp (rise per metre). Well below the walking limit (0.35: WalkRules.MaxGrade 0.84, the
     /// path search takes 92 % of it), so heroes and workers walk it with margin.
     /// </summary>
     public const double MaxGrade = 0.5;
@@ -119,6 +120,7 @@ public static class RampRules
     /// </summary>
     public static double Weight(TerrainEdit e, double x, double z, out float profile)
     {
+        if (e.Kind == PadRules.Kind) return PadRules.Weight(e, x, z, out profile); // 0.35
         profile = 0f;
         double dx = e.X1 - e.X0, dz = e.Z1 - e.Z0, len = Math.Sqrt(dx * dx + dz * dz);
         if (len < 1e-6) return 0;
@@ -143,6 +145,7 @@ public static class RampRules
     /// <summary>World rectangle the edit can change (corridor plus blend zones).</summary>
     public static (double X0, double Z0, double X1, double Z1) Bounds(TerrainEdit e)
     {
+        if (e.Kind == PadRules.Kind) return PadRules.Bounds(e); // 0.35
         double m = e.Width * 0.5 + SideBlend + EndBlend;
         return (Math.Min(e.X0, e.X1) - m, Math.Min(e.Z0, e.Z1) - m, Math.Max(e.X0, e.X1) + m, Math.Max(e.Z0, e.Z1) + m);
     }
@@ -253,6 +256,42 @@ public static class RampRules
     {
         double t = Math.Clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0);
         return t * t * (3.0 - 2.0 * t);
+    }
+}
+
+/// <summary>
+/// 0.35: a flat pad under a building (kind "pad"): the rectangle X0/Z0–X1/Z1 at height H0, blended back into the
+/// terrain over <see cref="TerrainEdit.Width"/> metres around it. RampRules.Weight/Apply/Bounds dispatch here.
+/// </summary>
+public static class PadRules
+{
+    public const string Kind = "pad";
+    /// <summary>Default soft edge (m) around the footprint.</summary>
+    public const float Blend = 4f;
+
+    public static bool IsPad(TerrainEdit e) => e?.Kind == Kind;
+
+    /// <summary>A finished pad under footprint <paramref name="f"/> at height <paramref name="h"/>.</summary>
+    public static TerrainEdit Make(long id, Footprint f, float h, int team = 0, float blend = Blend) => new()
+    {
+        Id = id, Kind = Kind, X0 = f.X0, Z0 = f.Z0, X1 = f.X1, Z1 = f.Z1, H0 = h, H1 = h, Width = blend, Done = true, Team = team,
+    };
+
+    /// <summary>1 on the rectangle, smoothly 0 at <see cref="TerrainEdit.Width"/> metres from it.</summary>
+    public static double Weight(TerrainEdit e, double x, double z, out float profile)
+    {
+        profile = e.H0;
+        double dx = Math.Max(Math.Max(e.X0 - x, x - e.X1), 0), dz = Math.Max(Math.Max(e.Z0 - z, z - e.Z1), 0);
+        double d = Math.Sqrt(dx * dx + dz * dz), b = Math.Max(0.5, e.Width);
+        if (d >= b) return 0;
+        double t = d / b;
+        return 1 - t * t * (3 - 2 * t);
+    }
+
+    public static (double X0, double Z0, double X1, double Z1) Bounds(TerrainEdit e)
+    {
+        double m = Math.Max(0.5, e.Width);
+        return (Math.Min(e.X0, e.X1) - m, Math.Min(e.Z0, e.Z1) - m, Math.Max(e.X0, e.X1) + m, Math.Max(e.Z0, e.Z1) + m);
     }
 }
 

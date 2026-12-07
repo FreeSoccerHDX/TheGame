@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 52 / 52 Stufen erledigt** (Version 0.34.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
+**Stand: 52 / 52 Stufen erledigt** (Version 0.35.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt · ✖ gestrichen
 
@@ -181,6 +181,19 @@ kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
 - Fern aller Spieler (grobe Simulation) laufen Reiter, Rammböcke und Trupps nur; Pfeile und Hiebe gehen
   wie bisher nur an Spieler in der Nähe (Interessenbereich). Gespeichert wird nur Bekanntes: die
   Trupp-Markierung der Einheiten (`want`) und `troopRules` in `tech.json`; Spielstände 0.18–0.32 laden.
+
+**0.35 – Gelände-Ebenen.**
+- **Neues Gelände** (Generator 3): breite, fast ebene Hochflächen, dazwischen kurze, steile Felskanten
+  (Stufen 7–15 m). Hänge über 40° sind für Held, Arbeiter, Truppen und Gegner nicht begehbar (Bewegung,
+  Wegsuche, Platzieren); Fels liegt genau dort. Zwischen zwei Ebenen gibt es immer natürliche Durchgänge
+  (Hohlwege); Rampen der Spieler gehen weiter. Start und Siedlungen stehen auf eingeebneten Flächen, ihre
+  Orte (und alte Höhleneingänge) kommen weiter aus dem alten Gelände.
+- **Minen an der Felswand:** Die Vorschau rastet an einer Felskante in der Nähe ein (Eingang von der Wand weg),
+  die fertige Mine sitzt mit Felsplatten und Stützbalken in der Wand.
+- **Alte Welten** werden beim ersten Laden einmal umgestellt: Sicherung „…_vor-gelaende-035.zip“ und Hinweis;
+  Bäume und Felsen wachsen nach; Boden unter jedem Gebäude eingeebnet; Rampen entfernt (Kosten zurück);
+  gepflanzte Bäume bleiben, wo es passt (sonst Setzlinge ins Lager); Einheiten und Haufen von Kanten und aus
+  dem Wasser gesetzt. `metadata.json` speichert `generatorVersion` 3, `terrain.json` die Flächen als `"pad"`.
 
 ## Reihenfolge der nächsten Schritte
 

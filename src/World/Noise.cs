@@ -99,6 +99,94 @@ public sealed class Perlin2D
         _ => -z * 1.41421356,
     };
 
+    static readonly double[] GradX = { 1, -1, 1, -1, 1.41421356, -1.41421356, 0, 0 };
+    static readonly double[] GradZ = { 1, 1, -1, -1, 0, 0, 1.41421356, -1.41421356 };
+
+    /// <summary>0.35: <see cref="Noise"/> with its partial derivatives (d/dx, d/dz) for the terrain levels.</summary>
+    public double NoiseD(double x, double z, out double dx, out double dz)
+    {
+        x += _ox;
+        z += _oz;
+        double fx = Math.Floor(x);
+        double fz = Math.Floor(z);
+        int xi = (int)((long)fx & 255);
+        int zi = (int)((long)fz & 255);
+        double xf = x - fx;
+        double zf = z - fz;
+        double u = xf * xf * xf * (xf * (xf * 6 - 15) + 10);
+        double v = zf * zf * zf * (zf * (zf * 6 - 15) + 10);
+        double du = 30 * xf * xf * (xf - 1) * (xf - 1);
+        double dv = 30 * zf * zf * (zf - 1) * (zf - 1);
+        int a = _p[xi] + zi;
+        int b = _p[xi + 1] + zi;
+        int h00 = _p[a] & 7, h10 = _p[b] & 7, h01 = _p[a + 1] & 7, h11 = _p[b + 1] & 7;
+        double n00 = GradX[h00] * xf + GradZ[h00] * zf;
+        double n10 = GradX[h10] * (xf - 1) + GradZ[h10] * zf;
+        double n01 = GradX[h01] * xf + GradZ[h01] * (zf - 1);
+        double n11 = GradX[h11] * (xf - 1) + GradZ[h11] * (zf - 1);
+        double nx0 = n00 + u * (n10 - n00);
+        double nx1 = n01 + u * (n11 - n01);
+        double ax0 = GradX[h00] + u * (GradX[h10] - GradX[h00]) + du * (n10 - n00);
+        double ax1 = GradX[h01] + u * (GradX[h11] - GradX[h01]) + du * (n11 - n01);
+        double az0 = GradZ[h00] + u * (GradZ[h10] - GradZ[h00]);
+        double az1 = GradZ[h01] + u * (GradZ[h11] - GradZ[h01]);
+        dx = ax0 + v * (ax1 - ax0);
+        dz = az0 + v * (az1 - az0) + dv * (nx1 - nx0);
+        return nx0 + v * (nx1 - nx0);
+    }
+
+    /// <summary>0.35: <see cref="Fbm"/> with its partial derivatives (with respect to x and z as passed in).</summary>
+    public double FbmD(double x, double z, int octaves, out double dx, out double dz)
+    {
+        double sum = 0, amp = 1, norm = 0, freq = 1, sx = 0, sz = 0;
+        for (int i = 0; i < octaves; i++)
+        {
+            sum += NoiseD(x * freq + i * 31.7, z * freq - i * 17.3, out double nx, out double nz) * amp;
+            sx += nx * amp * freq;
+            sz += nz * amp * freq;
+            norm += amp;
+            amp *= 0.5;
+            freq *= 2.0;
+        }
+        dx = sx / norm;
+        dz = sz / norm;
+        return sum / norm;
+    }
+
+    /// <summary>
+    /// 0.35: ridged multifractal like <see cref="Ridged"/>, with its partial derivatives; the octave weight saturates
+    /// smoothly instead of being clamped, so the gradient has no jumps (the terrain levels measure distances with it).
+    /// </summary>
+    public double RidgedD(double x, double z, int octaves, out double dx, out double dz)
+    {
+        double sum = 0, amp = 0.5, norm = 0, freq = 1, weight = 1, wx = 0, wz = 0, sx = 0, sz = 0;
+        for (int i = 0; i < octaves; i++)
+        {
+            double raw = NoiseD(x * freq + i * 19.1, z * freq + i * 7.7, out double nx, out double nz);
+            double sign = raw < 0 ? -1 : 1;
+            double n = 1.0 - Math.Abs(raw);
+            double ndx = -sign * nx * freq, ndz = -sign * nz * freq;
+            double n2 = n * n, n2x = 2 * n * ndx, n2z = 2 * n * ndz;
+            double n3 = n2 * weight, n3x = n2x * weight + n2 * wx, n3z = n2z * weight + n2 * wz;
+            sum += n3 * amp;
+            sx += n3x * amp;
+            sz += n3z * amp;
+            norm += amp;
+            // Soft saturation of 2·n at 1 (C1): linear below 0.75, a quadratic shoulder up to 1.25, then 1.
+            double y = n3 * 2.0, k;
+            if (y < 0.75) { weight = y; k = 1; }
+            else if (y < 1.25) { weight = y - (y - 0.75) * (y - 0.75); k = 1 - 2 * (y - 0.75); }
+            else { weight = 1; k = 0; }
+            wx = 2.0 * n3x * k;
+            wz = 2.0 * n3z * k;
+            amp *= 0.5;
+            freq *= 2.0;
+        }
+        dx = sx / norm;
+        dz = sz / norm;
+        return sum / norm;
+    }
+
     /// <summary>Fractal Brownian motion, normalised by the amplitude sum.</summary>
     public double Fbm(double x, double z, int octaves, double lacunarity = 2.0, double gain = 0.5)
     {

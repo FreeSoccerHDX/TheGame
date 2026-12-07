@@ -19,7 +19,7 @@ public static class TerrainTests
     }
 
     static readonly int[] Seeds = { 777, 4242, 123456 };
-    const float Blocked = 1.1f; // PlayerCharacter.MaxGrade / NavWorld.MaxGrade
+    const float Blocked = ModularSandbox.Game.WalkRules.MaxGrade; // 0.35: 40° (was 1.1)
 
     /// <summary>Ground height difference (m) over the grid points of an n×n footprint at (x, z) (as BuildRules.MaxSlope checks it).</summary>
     static float Span(WorldGenerator g, double x, double z, int n)
@@ -85,12 +85,12 @@ public static class TerrainTests
                 min = Math.Min(min, g.Height(g.MinX + r.NextDouble() * 10000, g.MinZ + r.NextDouble() * 10000));
             double share = (double)lowOk / low;
             Assert.True(low > 1000, $"seed {seed}: enough lowland samples ({low})");
-            Assert.True(share >= 0.93, $"seed {seed}: 4×4 buildable share of the lowland {share:P1} (want ≥ 93 %)");
+            Assert.True(share >= 0.88, $"seed {seed}: 4×4 buildable share of the lowland {share:P1} (want ≥ 88 %; 0.35: low cliffs between the lowland levels)");
             Assert.True(max < 240f && max > 90f, $"seed {seed}: highest point {max:0} m within the old range");
             Assert.True(min >= -90f, $"seed {seed}: deepest point {min:0} m");
             var spawn = g.FindSpawn();
             float sh = g.Height(spawn.X, spawn.Z);
-            Assert.True(sh >= 4f && sh <= 32f, $"seed {seed}: spawn height {sh:0.0}");
+            Assert.True(sh >= 2.5f && sh <= 45f, $"seed {seed}: spawn height {sh:0.0}"); // 0.35: spawn flat sits on its level
         }
     }
 

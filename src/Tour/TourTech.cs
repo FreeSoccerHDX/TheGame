@@ -112,7 +112,14 @@ public partial class Main
             bool second = tech.Of(team).Queue.Any(j => j.Id == TechStoneTools) && store.Count(team, VillageRules.Food) < food1;
             await Wait(2.0);
             await Shot(dir, "research");
-            if (w != null) Click(w.ButtonRect(TechStoneTools).GetCenter()); // now "Abbrechen"
+            if (w != null)
+            {
+                // Like a player, move onto "Abbrechen" first: the card tooltip that opened during the wait (mouse still
+                // on the old "Erforschen" spot) lies over the button and would take a click pushed without motion (0.35).
+                MoveMouse(w.ButtonRect(TechStoneTools).GetCenter());
+                await Frames(2);
+                Click(w.ButtonRect(TechStoneTools).GetCenter()); // now "Abbrechen"
+            }
             await Frames(4);
             bool cancelled = !tech.Of(team).Queue.Any(j => j.Id == TechStoneTools) && store.Count(team, VillageRules.Food) == food1;
             // The mouse wheel over the window scrolls the window only, over the world it zooms (user report 0.12).

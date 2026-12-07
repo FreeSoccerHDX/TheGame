@@ -57,18 +57,18 @@ public partial class Main
             rig.ZoomTo(42f, 55f);
             rig.SnapToTarget();
             await Wait(1.0);
+            await WaitUntil(() => _world.Terrain.IsSettled, 20); // 0.35: the forest spot may be far from the start; the pointer needs the ground
             menu.Open();
             menu.Select(def.Id);
             await Frames(2);
-            // Point the mouse at the spot: the build menu shows its preview there (and the overlay its circle).
-            var cam = GetViewport().GetCamera3D();
-            float gy = _world.Generator.Height(f.CenterX, f.CenterZ);
-            if (cam != null) Input.WarpMouse(cam.UnprojectPosition(new Vector3((float)(f.CenterX - _world.OriginX), gy, (float)(f.CenterZ - _world.OriginZ))));
+            // Point at the spot: the build menu shows its preview there (and the overlay its circle).
+            menu.PointerOverride = CellScreen(def, c.X, c.Z, 0); // 0.35: instead of warping the real mouse
             await Frames(4);
             if (PowerView.Ghost == null) _world.Buildings.ShowGhost(def, c.X, c.Z, 0, true);
             await Frames(1);
             bool preview = overlay.PreviewShown && PowerView.Ghost?.Def == def.Id;
             await Shot(dir, "forestry_preview");
+            menu.PointerOverride = null;
             string problem = menu.PlaceAt(c.X, c.Z);
             await Frames(3);
             menu.Close();

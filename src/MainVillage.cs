@@ -40,6 +40,7 @@ public partial class Main
         if (authority.EnsureStartWater(team) is > 0 and var water) GD.Print($"[village] old village without water: start water {water} given once"); // 0.13
         InitTech(authority, session, testSites); // 0.12 (MainTech.cs)
         InitTerrain(authority, session, gen); // 0.14 ramps (MainTerrain.cs)
+        ConvertOldTerrain(authority, save); // 0.35: worlds from before the terrain levels, once (MainTerrainMigration.cs)
         InitCaves(authority, session, gen); // 0.16 caves (MainCaves.cs)
         InitFactions(authority, session, gen); // 0.17 NPC factions and settlements (MainFactions.cs)
         InitSeasons(authority, session, save, gen); // 0.19 seasons and weather level 2 (MainSeasons.cs)

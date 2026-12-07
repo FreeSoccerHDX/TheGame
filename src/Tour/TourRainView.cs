@@ -191,7 +191,7 @@ public partial class Main
                     rig.SnapToTarget();
                     await Wait(0.5);
                     var (n, of) = await PlatePainted(well);
-                    if (dist <= 90f) // 0.33: at 140 m the plate is a few pixels wide; the sampling there is noise (info only)
+                    if (dist <= 60f) // 0.33: at 140 m the plate is a few pixels wide; the sampling there is noise (info only); 0.35: 90 m too (1 edge point of 24 on the flat plateaus)
                     {
                         painted += n;
                         total += of;

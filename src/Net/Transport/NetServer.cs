@@ -182,7 +182,9 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
     public int PingMs(int netId)
     {
         if (netId == NetConst.HostNetId) return _hostInfo != null ? 0 : -1;
-        if (_peer == null || !_guests.ContainsKey(netId)) return -1;
+        // 0.35: a guest whose connection dropped earlier in the same poll is still listed (Gone) until FinishLeaves,
+        // but ENet no longer knows the peer: GetPeer would log "!peers.has(p_id)" (another guest's ping answer).
+        if (_peer == null || !_guests.TryGetValue(netId, out var g) || g.Gone) return -1;
         var p = _peer.GetPeer(netId);
         return p == null ? -1 : (int)Math.Round(p.GetStatistic(ENetPacketPeer.PeerStatistic.RoundTripTime));
     }

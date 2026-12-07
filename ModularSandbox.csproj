@@ -11,4 +11,13 @@
     <Compile Remove="tools/**" />
     <None Remove="tools/**" />
   </ItemGroup>
+  <!-- 0.35 player builds (tools/build_release.ps1, Godot's .NET export publishes self-contained): only the plain .NET
+       runtime pack is needed, and the build script may pin its version (MS_EXPORT_RUNTIME_VERSION) to one in the
+       local NuGet cache, because nuget.config builds offline. -->
+  <PropertyGroup>
+    <DisableTransitiveFrameworkReferenceDownloads>true</DisableTransitiveFrameworkReferenceDownloads>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MS_EXPORT_RUNTIME_VERSION)' != ''">
+    <RuntimeFrameworkVersion>$(MS_EXPORT_RUNTIME_VERSION)</RuntimeFrameworkVersion>
+  </PropertyGroup>
 </Project>

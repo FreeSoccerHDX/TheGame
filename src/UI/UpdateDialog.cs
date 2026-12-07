@@ -13,7 +13,9 @@ namespace ModularSandbox.UI;
 /// of the game's GitHub repository, and on request downloads it, installs it over this copy
 /// and restarts the game. The work itself is done by <see cref="Updater"/> off the main thread.
 /// Test hooks (after "--"): --update-test-zip=PATH, --update-dry-run, --update-no-restart,
-/// --update-dir=DIR, --update-no-gh.
+/// --update-dir=DIR, --update-no-gh; 0.35: --update-auto (opens the dialog at the start and installs a newer
+/// version without a click), --update-test-mbps=N (slow local copy), --update-shots=DIR (screenshots of the steps),
+/// --update-test-url=URL (download the test package over HTTP).
 /// </summary>
 public partial class UpdateDialog : Control
 {
@@ -49,6 +51,11 @@ public partial class UpdateDialog : Control
     int _generation;                // bumped whenever a running operation becomes obsolete
     double _time;
     (long Done, long Total, string Step)? _previewProgress;
+    double _rateTime, _rateBytesPerSec;  // 0.35: download speed (smoothed)
+    long _rateDone;
+    bool _auto;                          // 0.35: --update-auto test run
+    string _shotDir;                     // 0.35: --update-shots
+    bool _shotMid;
 
     public UpdateDialog()
     {
@@ -141,12 +148,44 @@ public partial class UpdateDialog : Control
 
     public override void _ExitTree() => CancelRunning();
 
+    public override void _Ready()
+    {
+        // 0.35 test hook: check and install right after the start (exported builds have no other automation).
+        var args = new CmdArgs(OS.GetCmdlineUserArgs());
+        if (OS.HasFeature("template")) Updater.RemoveOldBinaries(System.IO.Path.GetDirectoryName(OS.GetExecutablePath()));
+        _auto = args.Has("update-auto");
+        _shotDir = args.Get("update-shots");
+        if (_auto) GetTree().CreateTimer(1.5).Timeout += () =>
+        {
+            if (!IsInstanceValid(this)) return;
+            GD.Print("[update] auto: opening the update dialog");
+            Open();
+        };
+    }
+
+    async void AutoShot(string name)
+    {
+        if (string.IsNullOrEmpty(_shotDir)) return;
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        if (!IsInstanceValid(this)) return;
+        System.IO.Directory.CreateDirectory(_shotDir);
+        string path = System.IO.Path.Combine(_shotDir, name + ".png");
+        GetViewport().GetTexture().GetImage().SavePng(path);
+        GD.Print($"[update] auto: screenshot {path}");
+    }
+
     public override void _Process(double delta)
     {
         if (!Visible) return;
         _time += delta;
         if (_phase == Phase.Checking) _state.Text = CheckingText();
         else if (_phase is Phase.Downloading or Phase.Installing) ShowProgress();
+        if (_auto && !_shotMid && _phase == Phase.Downloading && _updater != null && _updater.ProgressTotal > 0
+            && _updater.ProgressDone * 2 > _updater.ProgressTotal)
+        {
+            _shotMid = true;
+            AutoShot("update_2_download");
+        }
     }
 
     // ---------------------------------------------------------------- flow
@@ -223,6 +262,12 @@ public partial class UpdateDialog : Control
                 _info = null;
                 SetPhase(Phase.Available);
                 if (_install.Visible && !_install.Disabled) _install.GrabFocus();
+                if (_auto)
+                {
+                    GD.Print($"[update] auto: {result.Release.Version} available, asset {result.Release.AssetName ?? "-"}, blocker {_blocker ?? "-"}");
+                    AutoShot("update_1_available");
+                    if (_blocker == null && result.Release.AssetName != null) GetTree().CreateTimer(1.0).Timeout += StartInstall;
+                }
                 break;
             default:
                 SetPhase(Phase.Error);
@@ -270,6 +315,8 @@ public partial class UpdateDialog : Control
         _message = null;
         _info = null;
         _previewProgress = null;
+        _rateTime = 0;
+        _rateDone = 0;
         SetPhase(Phase.Downloading);
         try
         {
@@ -280,6 +327,7 @@ public partial class UpdateDialog : Control
             if (!IsCurrent(generation)) return;
             updater.LaunchHelper(prepared);
             SetPhase(Phase.Restarting);
+            if (_auto) AutoShot("update_3_restarting");
             await ToSignal(GetTree().CreateTimer(1.5), SceneTreeTimer.SignalName.Timeout);
             if (!IsInstanceValid(this)) return;
             updater.Log("Spiel wird für das Update beendet.");
@@ -359,8 +407,11 @@ public partial class UpdateDialog : Control
                 state = "Update wird installiert – das Spiel startet neu";
                 detail = _updater is { DryRun: true }
                     ? "Probelauf: Das Spiel wird beendet, der Update-Helfer schreibt nur ins Protokoll, was er tun würde."
-                    : "Das Spiel wird gleich beendet. Ein Konsolenfenster kopiert die neue Version in den Spielordner " +
-                      "(die alte ist gesichert), importiert die Assets neu und startet das Spiel wieder.";
+                    : _updater is { IsExportedBuild: true }
+                        ? "Das Spiel wird gleich beendet. Die neue Version wird in den Programmordner kopiert (die alte ist " +
+                          "gesichert), danach startet das Spiel von selbst wieder. Spielstände, Einstellungen und eigene Mods bleiben erhalten."
+                        : "Das Spiel wird gleich beendet. Ein Konsolenfenster kopiert die neue Version in den Spielordner " +
+                          "(die alte ist gesichert), importiert die Assets neu und startet das Spiel wieder.";
                 color = UiTheme.Positive;
                 break;
             case Phase.Error:
@@ -423,13 +474,39 @@ public partial class UpdateDialog : Control
         {
             _state.Text = total > 0 ? $"Lade herunter … {fraction * 100:0} %" : "Lade herunter …";
             string size = total > 0 ? $"{Updater.UiSize(done)} von {Updater.UiSize(total)}" : Updater.UiSize(done);
-            _detail.Text = $"{size} · {_release?.AssetName}";
+            _detail.Text = $"{size}{RateText(done, total)} · {_release?.AssetName}";
         }
         else if (_phase == Phase.Installing)
         {
             _state.Text = $"Installiere Version {_release?.Version} …";
             _detail.Text = string.IsNullOrEmpty(step) ? "Bitte warten." : total > 0 ? $"{step} ({done} von {total})" : step;
         }
+    }
+
+    /// <summary>0.35: " · 4,2 MB/s · noch 12 s" from the bytes of the last frames (smoothed), "" at the start.</summary>
+    string RateText(long done, long total)
+    {
+        if (_previewProgress != null) return "";
+        if (done < _rateDone || _rateTime <= 0)
+        {
+            _rateTime = _time;
+            _rateDone = done;
+            _rateBytesPerSec = 0;
+            return "";
+        }
+        double dt = _time - _rateTime;
+        if (dt >= 0.25)
+        {
+            double now = (done - _rateDone) / dt;
+            _rateBytesPerSec = _rateBytesPerSec <= 0 ? now : _rateBytesPerSec * 0.7 + now * 0.3;
+            _rateTime = _time;
+            _rateDone = done;
+        }
+        if (_rateBytesPerSec < 1024) return "";
+        var de = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+        string rate = " · " + (_rateBytesPerSec / (1024 * 1024)).ToString("0.0", de) + " MB/s";
+        if (total > done) rate += $" · noch {Math.Ceiling((total - done) / _rateBytesPerSec):0} s";
+        return rate;
     }
 
     string CheckingText() => "Suche nach Updates" + new string('.', 1 + (int)(_time * 2.5) % 3);

@@ -28,7 +28,7 @@
                      MS_NET_TIMEOUT_MS, src/Net/Transport/NetTimeouts.cs) instead of 12 s, so a game that stalls while it
                      loads under heavy machine load is not dropped.
 .PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
-                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator, pylon, clanevents; events also runs clanevents, minimap, troopstrike, cavalry, siege, raids, perks, conquest, ui34, iron, buildings34, weapons). Only these feature
+                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator, pylon, clanevents; events also runs clanevents, minimap, troopstrike, cavalry, siege, raids, perks, conquest, ui34, iron, buildings34, weapons, terrain35). Only these feature
                      steps run (plus connection, sync and log checks), the clients leave early. Agents test their
                      own feature this way; the full run (no -Only) is for the release.
 
@@ -139,7 +139,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
-    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'weapons' = @('weapons') }
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -569,6 +569,28 @@ function Test-Iron([string]$name, [string]$label, [string]$observer, [string]$ob
         $fs = Get-FirstLine $observer "^\[mp\] seen-iron-furnace id=$fid bars=[12]"
         Add-Result 'iron' "$observerLabel sees the iron bars in ${label}'s furnace" ([bool]$fs) "$fs"
     } else { Add-Result 'iron' "$observerLabel sees the iron bars in ${label}'s furnace" $false "no furnace: $f" }
+}
+
+# Terrain levels (0.35, Main.MpTerrain35 / MpWatchTerrain35): every client logs the ground around the world spawn
+# (generator 3 plus synced edits) - all must match; Anna walks to a cliff (never climbing steeper than 40 degrees), the
+# build menu snaps a mine into it; the late joiner sees the mine with the same turn, set into the rock by its own view.
+function Test-Terrain35([string]$name, [string]$label, [string[]]$peers, [string]$observer, [string]$observerLabel) {
+    $t = Get-Line $name '^\[mp\] terrain35: '
+    Add-Result 'terrain35' "$label snaps a mine into a cliff; the hero never climbs a face steeper than 40 degrees" ([bool]("$t" -match 'ok=True')) "$t"
+    $first = Get-FirstLine $name '^\[mp\] terrain35 ground: '
+    $last = Get-Line $name '^\[mp\] terrain35 ground: '
+    foreach ($peer in $peers) {
+        # Points under player edits are left out; a peer is compared with Anna's line from the same edit state
+        # (her join line, or the one when she left - a later joiner already has her ramps).
+        $g = Get-FirstLine $peer '^\[mp\] terrain35 ground: '
+        $g0 = if ("$g" -eq "$first") { $first } else { $last }
+        Add-Result 'terrain35' "$peer has the same ground near the spawn as $label (cliffs included)" ([bool]$g0 -and "$g" -eq "$g0" -and "$g0" -notmatch 'steep=0 ') "$g0 | $g"
+    }
+    if (-not $observer) { return }
+    if ("$t" -match 'mine #(\d+) at (-?\d+),(-?\d+) turn (\d)') {
+        $seen = Get-FirstLine $observer "^\[mp\] terrain35[=~] #$($Matches[1]) at $($Matches[2]),$($Matches[3]) turn $($Matches[4]) cliffset=True"
+        Add-Result 'terrain35' "$observerLabel sees ${label}'s mine set into the cliff (same turn)" ([bool]$seen) "$seen"
+    } else { Add-Result 'terrain35' "$observerLabel sees ${label}'s mine in the cliff" $false "no mine: $t" }
 }
 
 # Building windows (0.15, Main.MpBuildingUi / MpWatchMill): a click on a mill opens its window and does not start the
@@ -1380,6 +1402,7 @@ if ($ready) {
     Test-Controls 'anna' 'Anna'
     Test-Mine 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-Iron 'anna' 'Anna' # 0.34
+    Test-Terrain35 'anna' 'Anna' @('ben', 'carl') 'carl' 'Carl (joining later)' # 0.35
     Test-Forestry 'anna' 'Anna' 'carl' 'Carl (joining later)'
     Test-BuildingUi 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-FieldCare 'anna' 'Anna' $null $null

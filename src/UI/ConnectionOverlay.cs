@@ -120,6 +120,20 @@ public partial class ConnectionOverlay : Control
         Present(_ok);
     }
 
+    /// <summary>0.35: an information (normal frame) with a title, a multi-line text and "OK" (e.g. the terrain conversion notice).</summary>
+    public void ShowInfo(string title, string detail)
+    {
+        _mode = Mode.Error; // acknowledged with "OK" like an error
+        _panel.AddThemeStyleboxOverride("panel", _panelNormal);
+        _title.Text = title ?? "";
+        _title.AddThemeColorOverride("font_color", UiTheme.Text);
+        _bar.Visible = false;
+        _detail.Text = detail?.Trim() ?? "";
+        _cancel.Visible = false;
+        _ok.Visible = true;
+        Present(_ok);
+    }
+
     public void Close()
     {
         _mode = Mode.Closed;

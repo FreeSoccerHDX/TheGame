@@ -121,6 +121,130 @@ public static class MineRules
         return TextNeedsRock;
     }
 
+    // ---------------------------------------------------------------- 0.35: mines at the cliff
+
+    /// <summary>A mine snapped to a cliff: origin cell, rotation (portal away from the face) and the rise of the face behind it.</summary>
+    public readonly record struct CliffSpot(int X, int Z, int Rotation, float Rise);
+
+    /// <summary>Cells around the pointer searched for a cliff (0.35).</summary>
+    public const int SnapRadius = 5;
+    /// <summary>The face must rise at least this much (m) within <see cref="FaceDepth"/> behind the back edge.</summary>
+    public const float MinFaceRise = 2.5f;
+    /// <summary>How far behind the back edge the rise is looked for (m): the foot of a smooth cliff and oblique faces.</summary>
+    public const int FaceDepth = 5;
+
+    /// <summary>
+    /// 0.35 hook for the vein rule (0.34: every spot is an iron OR a coal vein, a pure function of seed and position;
+    /// VeinRules/IronRules of agent E). Kind-agnostic on purpose: return the vein strength 0..1 at (x, z) whatever the kind
+    /// is (the one place to wire at the merge, e.g. <c>(x, z) =&gt; VeinRules.At(seed, x, z).Share</c>); null = none.
+    /// <see cref="SnapToCliff"/> prefers stronger veins when it is set. Must be thread-safe and cheap.
+    /// </summary>
+    public static Func<double, double, double> SiteRichness { get; set; }
+
+    /// <summary>
+    /// 0.35: the best spot for a mine near origin cell (<paramref name="x"/>, <paramref name="z"/>): the footprint flat
+    /// (BuildRules.MaxSlope) with a steep face rising right behind its back edge, the portal facing away from it. Searches
+    /// <see cref="SnapRadius"/> cells around and all four turns (prefers the given one), scored by how high the face rises
+    /// (capped), the distance to the pointer and <paramref name="richness"/> (default <see cref="SiteRichness"/>).
+    /// <paramref name="free"/> (optional; origin x, z, rotation) rejects spots taken by buildings or nodes. Null = no cliff near:
+    /// place as usual.
+    /// </summary>
+    public static CliffSpot? SnapToCliff(BuildingDef def, int x, int z, int rotation, Func<double, double, float> groundAt,
+        Func<int, int, int, bool> free = null, Func<double, double, double> richness = null, int radius = SnapRadius,
+        double minRichness = double.NegativeInfinity)
+    {
+        if (def == null || groundAt == null) return null;
+        richness ??= SiteRichness;
+        int size = Math.Max(def.SizeX, def.SizeZ);
+        int pad = FaceDepth + 2;
+        int ox = x - radius - pad, oz = z - radius - pad, n = 2 * (radius + pad) + size + 1;
+        // Heights of the window once (the search reads each many times).
+        var hs = new float[n * n];
+        for (int j = 0; j < n; j++)
+        for (int i = 0; i < n; i++)
+            hs[j * n + i] = groundAt(ox + i, oz + j);
+        float H(int gx, int gz)
+        {
+            int i = gx - ox, j = gz - oz;
+            return i >= 0 && j >= 0 && i < n && j < n ? hs[j * n + i] : groundAt(gx, gz);
+        }
+        CliffSpot? best = null;
+        double bestScore = double.MinValue;
+        for (int rot = 0; rot < 4; rot++)
+        {
+            var (fx, fz) = Front(rot);
+            int bx = -(int)fx, bz = -(int)fz; // towards the face
+            for (int dz = -radius; dz <= radius; dz++)
+            for (int dx = -radius; dx <= radius; dx++)
+            {
+                int cx = x + dx, cz = z + dz;
+                var f = Footprint.Of(def, cx, cz, rot);
+                float lo = float.MaxValue, hi = float.MinValue;
+                for (int gz = f.Z0; gz <= f.Z1; gz++)
+                for (int gx = f.X0; gx <= f.X1; gx++)
+                {
+                    float h = H(gx, gz);
+                    lo = Math.Min(lo, h);
+                    hi = Math.Max(hi, h);
+                }
+                if (hi - lo > BuildRules.MaxSlope || !(lo > 0.3f)) continue;
+                // The face: along the back edge, the ground within FaceDepth behind it rises by MinFaceRise or more
+                // (at most samples: an oblique face is reached later at one end of the edge than at the other).
+                int edgeN = bx != 0 ? f.D : f.W, good = 0;
+                float rise = 0f, gap = 0f;
+                for (int k = 0; k <= edgeN; k++)
+                {
+                    int ex = bx > 0 ? f.X1 : bx < 0 ? f.X0 : f.X0 + k;
+                    int ez = bz > 0 ? f.Z1 : bz < 0 ? f.Z0 : f.Z0 + k;
+                    float r = float.MinValue;
+                    int at = FaceDepth + 1;
+                    for (int d = 1; d <= FaceDepth; d++)
+                    {
+                        float q = H(ex + bx * d, ez + bz * d) - hi;
+                        if (q >= MinFaceRise && at > FaceDepth) at = d;
+                        r = Math.Max(r, q);
+                    }
+                    rise += r;
+                    gap += at;
+                    if (r >= MinFaceRise) good++;
+                }
+                if (good * 3 < (edgeN + 1) * 2) continue; // two thirds of the edge at least
+                rise /= edgeN + 1;
+                gap /= edgeN + 1; // how far behind the edge the face gets steep: the mine goes right against it
+                // Not in front of the portal: the ground ahead stays walkable (no second face right there).
+                float ahead = H(f.X0 + f.W / 2 + (int)fx * (f.W / 2 + 2), f.Z0 + f.D / 2 + (int)fz * (f.D / 2 + 2)) - lo;
+                if (ahead > 1.2f) continue;
+                if (free != null && !free(cx, cz, rot)) continue;
+                double score = Math.Min(rise, 6f) - gap * 1.5 - Math.Sqrt(dx * dx + dz * dz) * 0.35 + (rot == ((rotation % 4) + 4) % 4 ? 0.2 : 0);
+                if (richness != null)
+                {
+                    // 0.35 fix: never snap from a vein onto a weaker one (minRichness = the pointer spot's vein).
+                    double rich = richness(f.CenterX, f.CenterZ);
+                    if (rich < minRichness) continue;
+                    score += Math.Clamp(rich, 0, 1) * 2.0;
+                }
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = new CliffSpot(cx, cz, rot, rise);
+                }
+            }
+        }
+        return best;
+    }
+
+    /// <summary>0.35: how high the ground rises (m) <see cref="FaceDepth"/> behind the back edge of a mine (0 on open ground; the view sets the model into the face).</summary>
+    public static float FaceRise(Building b, BuildingDef def, Func<double, double, float> groundAt)
+    {
+        if (b == null || groundAt == null) return 0f;
+        var f = b.GetFootprint(def);
+        var (fx, fz) = Front(b.Rotation);
+        double half = fx != 0 ? f.W * 0.5 : f.D * 0.5;
+        float centre = groundAt(f.CenterX, f.CenterZ), best = 0f;
+        for (int d = 1; d <= FaceDepth; d++) best = Math.Max(best, groundAt(f.CenterX - fx * (half + d), f.CenterZ - fz * (half + d)) - centre);
+        return best;
+    }
+
     /// <summary>How far the ground rises above the footprint centre within <paramref name="range"/> m of the footprint (rings of 2 m).</summary>
     public static double Rise(Footprint f, Func<double, double, float> groundAt, double range)
     {

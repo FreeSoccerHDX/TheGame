@@ -27,10 +27,15 @@ public sealed class ReleaseInfo
     /// <summary>Release notes (Markdown as written on GitHub).</summary>
     public string Notes { get; init; }
     public DateTimeOffset? PublishedAt { get; init; }
-    /// <summary>"ModularSandbox-&lt;version&gt;.zip", or null if the release has no such asset.</summary>
+    /// <summary>
+    /// The asset this copy installs, or null if the release has no such asset: "ModularSandbox-&lt;version&gt;.zip"
+    /// for a source install, "ModularSandbox-&lt;version&gt;-windows.zip" / "-linux.zip" for a player build (0.35).
+    /// </summary>
     public string AssetName { get; init; }
     /// <summary>Browser download URL of the asset (GitHub sources only).</summary>
     public string AssetUrl { get; init; }
+    /// <summary>0.35: REST API URL of the asset (download with a token and "Accept: application/octet-stream"), or null.</summary>
+    public string AssetApiUrl { get; init; }
     /// <summary>Size in bytes, 0 if unknown.</summary>
     public long AssetSize { get; init; }
     public ReleaseSource Source { get; init; }
@@ -92,6 +97,10 @@ public sealed class UpdaterException : Exception
 /// source folder without deleting other files, removes stale source files listed by the
 /// release manifests, re-imports the assets and starts "Spiel starten.cmd" again.
 /// Everything is logged to update.log in the update folder.
+/// 0.35: an exported player build (ModularSandbox.exe / ModularSandbox.x86_64) installs
+/// "ModularSandbox-&lt;version&gt;-&lt;platform&gt;.zip" instead: the helper (PowerShell on Windows, sh on Linux)
+/// waits for the game to quit, copies the new build over the program folder and starts the new binary.
+/// Saves, settings and user mods live in user:// and are never touched.
 /// Only <see cref="FromEngine"/> touches Godot; all work runs off the main thread.
 /// </summary>
 public sealed class Updater
@@ -103,7 +112,7 @@ public sealed class Updater
     public const string LauncherFile = "Spiel starten.cmd";
     public const string ProjectFile = "project.godot";
 
-    public static string AssetNameFor(string version) => $"ModularSandbox-{version}.zip";
+    public static string AssetNameFor(string version) => ReleaseAssets.SourceZip(version);
     public static string ReleasesUrl => $"https://github.com/{Repo}/releases";
 
     // Folders of the install that are backed up (plus every top-level folder the new version brings).
@@ -128,6 +137,10 @@ public sealed class Updater
     public int GameProcessId { get; }
     public string GameProcessName { get; }
     public bool IsExportedBuild { get; }
+    /// <summary>0.35: "windows"/"linux" for an exported player build, null for a source install (or an unknown OS).</summary>
+    public string BuildPlatform => IsExportedBuild ? ReleaseAssets.CurrentPlatform : null;
+    /// <summary>0.35: the release asset this copy installs.</summary>
+    public string WantedAssetName(string version) => ReleaseAssets.WantedAsset(version, BuildPlatform);
 
     /// <summary>Test hook --update-test-zip: use this local zip as the "latest release".</summary>
     public string TestZip { get; init; }
@@ -135,6 +148,10 @@ public sealed class Updater
     public bool DryRun { get; init; }
     /// <summary>Test hook --update-no-restart: the helper installs but does not start the game.</summary>
     public bool NoRestart { get; init; }
+    /// <summary>0.35 test hook --update-test-url=URL (with --update-test-zip): fetch the package over HTTP from this URL.</summary>
+    public string TestUrl { get; init; }
+    /// <summary>0.35 test hook --update-test-mbps=N: the local test package is copied at about N MB/s (visible progress).</summary>
+    public double TestMbps { get; init; }
     /// <summary>Test hook --update-no-gh: skip the GitHub CLI and ask the REST API directly.</summary>
     public bool SkipGitHubCli { get; set; }
 
@@ -169,19 +186,23 @@ public sealed class Updater
     public static Updater FromEngine(CmdArgs args)
     {
         string version = Godot.ProjectSettings.GetSetting("application/config/version", "0.0.0").AsString();
-        string install = Godot.ProjectSettings.GlobalizePath("res://");
+        bool exported = Godot.OS.HasFeature("template");
+        // 0.35: an exported build lives next to its binary (res:// is inside the pck there).
+        string install = exported ? Path.GetDirectoryName(Godot.OS.GetExecutablePath()) : Godot.ProjectSettings.GlobalizePath("res://");
         string updateDir = args?.Get("update-dir");
         if (string.IsNullOrWhiteSpace(updateDir)) updateDir = Godot.ProjectSettings.GlobalizePath("user://update");
         string testZip = args?.Get("update-test-zip");
         string processName;
         using (var self = Process.GetCurrentProcess()) processName = self.ProcessName;
         return new Updater(version, install, updateDir, Godot.OS.GetExecutablePath(), Godot.OS.GetProcessId(),
-                           processName, Godot.OS.HasFeature("template"))
+                           processName, exported)
         {
             TestZip = string.IsNullOrWhiteSpace(testZip) ? null : Path.GetFullPath(testZip),
             DryRun = args?.Has("update-dry-run") ?? false,
             NoRestart = args?.Has("update-no-restart") ?? false,
             SkipGitHubCli = args?.Has("update-no-gh") ?? false,
+            TestUrl = args?.Get("update-test-url"),
+            TestMbps = double.TryParse(args?.Get("update-test-mbps"), NumberStyles.Float, CultureInfo.InvariantCulture, out var mbps) ? mbps : 0,
         };
     }
 
@@ -298,6 +319,17 @@ public sealed class Updater
     /// <summary>Null if this copy can update itself; otherwise a German explanation why not.</summary>
     public string InstallBlocker()
     {
+        if (IsExportedBuild)
+        {
+            // 0.35: player builds update themselves on Windows and Linux.
+            if (BuildPlatform == null)
+                return $"Für dieses Betriebssystem gibt es keine fertige Version. Bitte manuell aktualisieren: {ReleasesUrl}";
+            if (IsInside(UpdateDir, InstallDir) || IsInside(InstallDir, UpdateDir))
+                return "Der Update-Ordner liegt im Spielordner (oder umgekehrt) – Installation nicht möglich.";
+            if (!File.Exists(Path.Combine(InstallDir, ReleaseAssets.Binary(BuildPlatform))))
+                return $"Im Spielordner fehlt „{ReleaseAssets.Binary(BuildPlatform)}“ – hier kann nicht automatisch installiert werden. Bitte manuell aktualisieren: {ReleasesUrl}";
+            return null;
+        }
         if (!OperatingSystem.IsWindows())
             return "Automatisches Installieren gibt es nur unter Windows. Bitte die neue Version manuell von der Release-Seite herunterladen.";
         if (IsExportedBuild || !IsSourceFolder(InstallDir))
@@ -378,7 +410,7 @@ public sealed class Updater
             return new CheckResult(CheckStatus.UpToDate, release, null, detail);
         }
         string missing = release.AssetName == null
-            ? $"Das Release {release.Tag} enthält kein Paket „{AssetNameFor(release.Version)}“ – bitte manuell aktualisieren: {release.PageUrl}"
+            ? $"Das Release {release.Tag} enthält kein Paket „{WantedAssetName(release.Version)}“ – bitte manuell aktualisieren: {release.PageUrl}"
             : null;
         return new CheckResult(CheckStatus.UpdateAvailable, release, null, missing);
     }
@@ -390,10 +422,13 @@ public sealed class Updater
         try
         {
             using var zip = ZipFile.OpenRead(path);
-            string root = FindPackageRoot(zip);
-            var entry = zip.Entries.First(e => NormalizeEntry(e.FullName).Equals(root + ProjectFile, StringComparison.OrdinalIgnoreCase));
+            // 0.35: a player build carries build_info.txt, a source package project.godot.
+            string marker = IsExportedBuild ? ReleaseAssets.BuildInfoFile : ProjectFile;
+            string root = FindPackageRoot(zip, marker);
+            var entry = zip.Entries.First(e => NormalizeEntry(e.FullName).Equals(root + marker, StringComparison.OrdinalIgnoreCase));
             using var reader = new StreamReader(entry.Open(), Encoding.UTF8);
-            version = ReadProjectVersion(reader.ReadToEnd());
+            string text = reader.ReadToEnd();
+            version = IsExportedBuild ? ReleaseAssets.ParseBuildInfo(text).Version : ReadProjectVersion(text);
         }
         catch (InvalidDataException e)
         {
@@ -410,7 +445,8 @@ public sealed class Updater
             PublishedAt = File.GetLastWriteTime(path),
             AssetName = Path.GetFileName(path),
             AssetSize = new FileInfo(path).Length,
-            Source = ReleaseSource.LocalZip,
+            Source = string.IsNullOrEmpty(TestUrl) ? ReleaseSource.LocalZip : ReleaseSource.GitHubApi,
+            AssetUrl = string.IsNullOrEmpty(TestUrl) ? null : TestUrl,
             LocalZip = path,
         };
     }
@@ -444,7 +480,7 @@ public sealed class Updater
         {
             try
             {
-                return new CliOutcome { Release = ParseRelease(view.StdOut, ReleaseSource.GitHubCli) };
+                return new CliOutcome { Release = ParseRelease(view.StdOut, ReleaseSource.GitHubCli, WantedAssetName) };
             }
             catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException)
             {
@@ -499,7 +535,7 @@ public sealed class Updater
             if (response.IsSuccessStatusCode)
             {
                 string json = await response.Content.ReadAsStringAsync(timeout.Token);
-                return new ApiOutcome { Release = ParseRelease(json, ReleaseSource.GitHubApi) };
+                return new ApiOutcome { Release = ParseRelease(json, ReleaseSource.GitHubApi, WantedAssetName) };
             }
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
@@ -538,19 +574,22 @@ public sealed class Updater
         }
     }
 
-    /// <summary>Parses "gh release view --json" output or a REST release object.</summary>
-    public static ReleaseInfo ParseRelease(string json, ReleaseSource source)
+    /// <summary>
+    /// Parses "gh release view --json" output or a REST release object. <paramref name="assetNameFor"/> names the
+    /// asset to install for a version (default: the source package).
+    /// </summary>
+    public static ReleaseInfo ParseRelease(string json, ReleaseSource source, Func<string, string> assetNameFor = null)
     {
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
         string tag = Str(root, "tagName") ?? Str(root, "tag_name") ?? throw new InvalidOperationException("Release ohne Tag.");
         string version = StripV(tag);
-        string wanted = AssetNameFor(version);
+        string wanted = (assetNameFor ?? AssetNameFor)(version);
         DateTimeOffset? published = null;
         string date = Str(root, "publishedAt") ?? Str(root, "published_at");
         if (DateTimeOffset.TryParse(date, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var d)) published = d;
 
-        string assetName = null, assetUrl = null;
+        string assetName = null, assetUrl = null, apiUrl = null;
         long assetSize = 0;
         if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
         {
@@ -560,6 +599,8 @@ public sealed class Updater
                 if (!string.Equals(name, wanted, StringComparison.OrdinalIgnoreCase)) continue;
                 assetName = name;
                 assetUrl = Str(a, "browser_download_url") ?? Str(a, "url");
+                // gh: "apiUrl"; REST: "url" is the API address (browser_download_url the public one).
+                apiUrl = Str(a, "apiUrl") ?? (Str(a, "browser_download_url") != null ? Str(a, "url") : null);
                 if (a.TryGetProperty("size", out var size) && size.ValueKind == JsonValueKind.Number) assetSize = size.GetInt64();
                 break;
             }
@@ -573,6 +614,7 @@ public sealed class Updater
             PublishedAt = published,
             AssetName = assetName,
             AssetUrl = assetUrl,
+            AssetApiUrl = apiUrl,
             AssetSize = assetSize,
             Source = source,
         };
@@ -609,7 +651,8 @@ public sealed class Updater
                     await DownloadWithCli(release, target, ct);
                     break;
                 default:
-                    await DownloadWithHttp(release, target, ct);
+                    if (string.IsNullOrEmpty(release.AssetUrl)) throw new UpdaterException("Keine Download-Adresse für das Paket.");
+                    await DownloadWithHttp(release.AssetUrl, null, release.AssetSize, target, ct);
                     break;
             }
         }
@@ -631,6 +674,7 @@ public sealed class Updater
         if (!File.Exists(source)) throw new UpdaterException($"Paket nicht gefunden: {source}");
         long total = new FileInfo(source).Length, done = 0;
         var buffer = new byte[1 << 16];
+        var clock = Stopwatch.StartNew();
         await using (var src = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read))
         await using (var dst = new FileStream(target + ".part", FileMode.Create, FileAccess.Write))
         {
@@ -639,15 +683,69 @@ public sealed class Updater
             {
                 await dst.WriteAsync(buffer.AsMemory(0, n), ct);
                 done += n;
-                SetProgress(done, total);
+                ReportDownload(done, total);
+                if (TestMbps > 0)
+                {
+                    double ahead = done / (TestMbps * 1024 * 1024) - clock.Elapsed.TotalSeconds;
+                    if (ahead > 0.005) await Task.Delay(TimeSpan.FromSeconds(ahead), ct);
+                }
             }
         }
         File.Move(target + ".part", target, true);
     }
 
+    int _loggedDecile = -1;
+
+    /// <summary>0.35: download progress in bytes; every further 10 % also goes into update.log (proof of a smooth bar).</summary>
+    void ReportDownload(long done, long total)
+    {
+        SetProgress(done, total);
+        if (total <= 0) return;
+        int decile = (int)Math.Clamp(done * 10 / total, 0, 10);
+        if (done == 0) _loggedDecile = 0;
+        if (decile <= _loggedDecile) return;
+        _loggedDecile = decile;
+        Log($"Download {decile * 10} % ({UiSize(done)} von {UiSize(total)})");
+    }
+
+    /// <summary>The token the GitHub CLI is signed in with (never logged), or null.</summary>
+    async Task<string> GitHubCliToken(string gh, CancellationToken ct)
+    {
+        try
+        {
+            var r = await RunProcess(gh, new[] { "auth", "token", "--hostname", "github.com" }, CheckTimeout, ct);
+            string token = r.ExitCode == 0 ? r.StdOut.Trim() : null;
+            return string.IsNullOrEmpty(token) || token.Contains(' ') || token.Contains('\n') ? null : token;
+        }
+        catch (Exception e) when (e is TimeoutException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return null;
+        }
+    }
+
     async Task DownloadWithCli(ReleaseInfo release, string target, CancellationToken ct)
     {
         string gh = FindGitHubCli() ?? throw new UpdaterException("Die GitHub CLI (gh) wurde nicht gefunden.");
+        // 0.35: real byte progress – fetch the asset through the REST API with the CLI's token (works for a private
+        // repository too); "gh release download" only as the fallback (its progress is the growing file).
+        if (!string.IsNullOrEmpty(release.AssetApiUrl))
+        {
+            string token = await GitHubCliToken(gh, ct);
+            if (token != null)
+            {
+                try
+                {
+                    Log("Download über die GitHub-API mit der Anmeldung der GitHub CLI …");
+                    await DownloadWithHttp(release.AssetApiUrl, token, release.AssetSize, target, ct);
+                    return;
+                }
+                catch (UpdaterException e)
+                {
+                    Log("Download über die API fehlgeschlagen: " + e.Message + " – versuche „gh release download“.");
+                    SetProgress(0, release.AssetSize);
+                }
+            }
+        }
         string tmp = Path.Combine(DownloadDir, "gh");
         Directory.CreateDirectory(tmp);
         using var run = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -661,7 +759,7 @@ public sealed class Updater
         {
             await Task.WhenAny(task, Task.Delay(250, CancellationToken.None));
             long size = DirectorySize(tmp);
-            SetProgress(size, release.AssetSize);
+            ReportDownload(size, release.AssetSize);
             if (size != last)
             {
                 last = size;
@@ -693,20 +791,28 @@ public sealed class Updater
         TryDeleteDir(tmp);
     }
 
-    async Task DownloadWithHttp(ReleaseInfo release, string target, CancellationToken ct)
+    /// <summary>
+    /// Streams <paramref name="url"/> into <paramref name="target"/> with byte progress. With a token (API asset URL)
+    /// the request is authorized; .NET drops the header on the redirect to GitHub's storage host.
+    /// </summary>
+    async Task DownloadWithHttp(string url, string token, long expectedSize, string target, CancellationToken ct)
     {
-        if (string.IsNullOrEmpty(release.AssetUrl)) throw new UpdaterException("Keine Download-Adresse für das Paket.");
         using var http = CreateHttp();
         using var watchdog = CancellationTokenSource.CreateLinkedTokenSource(ct);
         watchdog.CancelAfter(StallTimeout);
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, release.AssetUrl);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.Accept.ParseAdd("application/octet-stream");
+            if (token != null)
+            {
+                request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+                request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
+            }
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, watchdog.Token);
             if (!response.IsSuccessStatusCode) throw new UpdaterException($"Download fehlgeschlagen: HTTP {(int)response.StatusCode}.");
-            long total = response.Content.Headers.ContentLength ?? release.AssetSize, done = 0;
-            SetProgress(0, total);
+            long total = response.Content.Headers.ContentLength ?? expectedSize, done = 0;
+            ReportDownload(0, total);
             var buffer = new byte[1 << 16];
             await using (var src = await response.Content.ReadAsStreamAsync(watchdog.Token))
             await using (var dst = new FileStream(target + ".part", FileMode.Create, FileAccess.Write))
@@ -718,7 +824,7 @@ public sealed class Updater
                     if (n == 0) break;
                     await dst.WriteAsync(buffer.AsMemory(0, n), ct);
                     done += n;
-                    SetProgress(done, total);
+                    ReportDownload(done, total);
                 }
             }
             File.Move(target + ".part", target, true);
@@ -752,6 +858,7 @@ public sealed class Updater
         if (blocker != null) throw new UpdaterException(blocker);
         Log($"Installation vorbereiten: {InstalledVersion} -> {release.Version}{(DryRun ? " (Probelauf)" : "")}{(NoRestart ? " (ohne Neustart)" : "")}");
         EnsureWritable(InstallDir);
+        if (IsExportedBuild) return PrepareBuild(release, zipPath, ct);
 
         SetStep("Entpacke das Paket …");
         ResetOwnDir(StagingDir);
@@ -791,6 +898,87 @@ public sealed class Updater
         };
     }
 
+    /// <summary>
+    /// 0.35: player build. Extracts the platform zip, checks build_info.txt (version and platform) and the binary,
+    /// backs up the installed program files (not user data: that lives in user://) and writes the helper.
+    /// </summary>
+    PreparedUpdate PrepareBuild(ReleaseInfo release, string zipPath, CancellationToken ct)
+    {
+        string platform = BuildPlatform ?? throw new UpdaterException("Für dieses Betriebssystem gibt es keine fertige Version.");
+        SetStep("Entpacke das Paket …");
+        ResetOwnDir(StagingDir);
+        int files = ExtractPackage(zipPath, StagingDir, ct, SetProgress, ReleaseAssets.BuildInfoFile);
+        Log($"{files} Dateien nach {StagingDir} entpackt");
+
+        SetStep("Prüfe das Paket …");
+        var (packaged, packagedPlatform) = ReleaseAssets.ParseBuildInfo(File.ReadAllText(Path.Combine(StagingDir, ReleaseAssets.BuildInfoFile), Encoding.UTF8));
+        if (ParseVersion(packaged) == null || CompareVersions(packaged, release.Version) != 0)
+            throw new UpdaterException($"Versionskonflikt: Das Paket enthält Version {packaged ?? "?"}, das Release heißt {release.Tag}.");
+        if (packagedPlatform != platform)
+            throw new UpdaterException($"Das Paket ist für „{packagedPlatform ?? "?"}“, dieses Spiel läuft unter „{platform}“.");
+        foreach (var required in ReleaseAssets.Binaries(platform).Append(ReleaseAssets.PackFile))
+            if (!File.Exists(Path.Combine(StagingDir, required))) throw new UpdaterException($"Das Paket enthält kein „{required}“.");
+        if (!Directory.Exists(Path.Combine(StagingDir, ReleaseAssets.DotnetFolder(platform))))
+            throw new UpdaterException($"Das Paket enthält keinen Ordner „{ReleaseAssets.DotnetFolder(platform)}“.");
+        if (!OperatingSystem.IsWindows())
+        {
+            // Zip extraction keeps no executable bit on every system: set it on the staged binaries and scripts.
+            foreach (var f in ReleaseAssets.Binaries(platform).Concat(new[] { "start.sh", "start-server.sh" }))
+            {
+                string path = Path.Combine(StagingDir, f);
+                if (File.Exists(path))
+                    File.SetUnixFileMode(path, File.GetUnixFileMode(path) | UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute);
+            }
+        }
+
+        SetStep("Sichere die installierte Version …");
+        string backup = CreateBuildBackup(Directory.GetDirectories(StagingDir).Select(Path.GetFileName), ct);
+
+        SetStep("Bereite die Installation vor …");
+        string helper = OperatingSystem.IsWindows() ? WriteHelperScript(packaged, backup, "", platform) : WriteLinuxHelper(packaged, backup, platform);
+        Log($"Hilfsskript geschrieben: {helper}");
+        return new PreparedUpdate
+        {
+            OldVersion = InstalledVersion,
+            NewVersion = packaged,
+            StagingDir = StagingDir,
+            BackupZip = backup,
+            StaleFiles = Array.Empty<string>(),
+            HelperScript = helper,
+        };
+    }
+
+    /// <summary>
+    /// 0.35: zips the program files of a player build (top-level files, the .NET folder, mods and every folder the new
+    /// build brings) into backup_&lt;version&gt;.zip; only folders that exist next to the binary.
+    /// </summary>
+    string CreateBuildBackup(IEnumerable<string> newDirs, CancellationToken ct)
+    {
+        var files = new List<(string Full, string Rel)>();
+        foreach (var file in Directory.GetFiles(InstallDir))
+        {
+            string name = Path.GetFileName(file);
+            if (!name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) files.Add((file, name));
+        }
+        foreach (var dir in newDirs.Append("mods").Distinct(StringComparer.OrdinalIgnoreCase))
+            files.AddRange(EnumerateFiles(Path.Combine(InstallDir, dir), dir + "/"));
+        string path = Path.Combine(UpdateDir, $"backup_{SafeFileName(InstalledVersion)}.zip");
+        string tmp = path + ".tmp";
+        using (var stream = new FileStream(tmp, FileMode.Create, FileAccess.Write))
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
+        {
+            for (int i = 0; i < files.Count; i++)
+            {
+                ct.ThrowIfCancellationRequested();
+                zip.CreateEntryFromFile(files[i].Full, "ModularSandbox/" + files[i].Rel, CompressionLevel.Fastest);
+                SetProgress(i + 1, files.Count);
+            }
+        }
+        File.Move(tmp, path, true);
+        Log($"Sicherung: {files.Count} Dateien in {path} ({UiSize(new FileInfo(path).Length)})");
+        return path;
+    }
+
     void EnsureWritable(string dir)
     {
         string probe = Path.Combine(dir, ".update_write_test.tmp");
@@ -811,13 +999,14 @@ public sealed class Updater
     /// and anything that would end up outside the destination (zip slip); skips .godot/bin/obj.
     /// Returns the number of extracted files.
     /// </summary>
-    public static int ExtractPackage(string zipPath, string destDir, CancellationToken ct, Action<long, long> progress = null)
+    public static int ExtractPackage(string zipPath, string destDir, CancellationToken ct, Action<long, long> progress = null,
+                                     string marker = ProjectFile)
     {
         string root = Path.GetFullPath(destDir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         try
         {
             using var zip = ZipFile.OpenRead(zipPath);
-            string prefix = FindPackageRoot(zip);
+            string prefix = FindPackageRoot(zip, marker);
             var entries = zip.Entries.Where(e => NormalizeEntry(e.FullName).StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToList();
             if (entries.Count > MaxZipEntries) throw new UpdaterException($"Das Paket enthält zu viele Einträge ({entries.Count}).");
             long totalBytes = entries.Sum(e => e.Length);
@@ -855,19 +1044,24 @@ public sealed class Updater
         }
     }
 
-    /// <summary>"" if project.godot is at the zip root, "Folder/" if it is inside one top-level folder.</summary>
-    static string FindPackageRoot(ZipArchive zip)
+    /// <summary>
+    /// "" if the marker (project.godot, or build_info.txt of a player build) is at the zip root, "Folder/" if it is
+    /// inside one top-level folder.
+    /// </summary>
+    static string FindPackageRoot(ZipArchive zip, string marker = ProjectFile)
     {
         string nested = null;
         foreach (var entry in zip.Entries)
         {
             string name = NormalizeEntry(entry.FullName);
-            if (name.Equals(ProjectFile, StringComparison.OrdinalIgnoreCase)) return "";
+            if (name.Equals(marker, StringComparison.OrdinalIgnoreCase)) return "";
             var parts = name.Split('/');
-            if (parts.Length == 2 && parts[1].Equals(ProjectFile, StringComparison.OrdinalIgnoreCase) && IsSafeRelative(parts[0]))
+            if (parts.Length == 2 && parts[1].Equals(marker, StringComparison.OrdinalIgnoreCase) && IsSafeRelative(parts[0]))
                 nested ??= parts[0] + "/";
         }
-        return nested ?? throw new UpdaterException("Das Paket enthält keine project.godot – kein Spielpaket.");
+        return nested ?? throw new UpdaterException(marker == ProjectFile
+            ? "Das Paket enthält keine project.godot – kein Spielpaket."
+            : $"Das Paket enthält keine {marker} – keine fertige Spielversion.");
     }
 
     static string NormalizeEntry(string name) => name.Replace('\\', '/');
@@ -982,7 +1176,8 @@ public sealed class Updater
 
     // ---------------------------------------------------------------- helper script
 
-    string WriteHelperScript(string newVersion, string backupZip, string staleList)
+    /// <summary>Writes apply_update.ps1; <paramref name="buildPlatform"/> set (0.35) = player build: no import, restarts the binary.</summary>
+    string WriteHelperScript(string newVersion, string backupZip, string staleList, string buildPlatform = null)
     {
         var sb = new StringBuilder();
         sb.AppendLine("# Modulare Sandbox – Update-Helfer. Vom Spiel erzeugt und bei jedem Update neu geschrieben.");
@@ -1003,12 +1198,91 @@ public sealed class Updater
         sb.AppendLine($"$DryRun          = {PsBool(DryRun)}");
         sb.AppendLine($"$NoRestart       = {PsBool(NoRestart)}");
         sb.AppendLine($"$Unattended      = {PsBool(Unattended)}");
+        sb.AppendLine($"$IsBuild         = {PsBool(buildPlatform != null)}");
+        sb.AppendLine($"$BuildBinary     = {Ps(buildPlatform != null ? ReleaseAssets.Binary(buildPlatform) : "")}");
         sb.Append(HelperBody);
         string path = Path.Combine(UpdateDir, "apply_update.ps1");
         // BOM: Windows PowerShell 5.1 reads BOM-less scripts as ANSI (umlauts in paths and texts).
         File.WriteAllText(path, sb.ToString().Replace("\r\n", "\n").Replace("\n", "\r\n"), new UTF8Encoding(true));
         return path;
     }
+
+    /// <summary>0.35: apply_update.sh for a Linux player build (waits for the game, copies, sets +x, restarts).</summary>
+    string WriteLinuxHelper(string newVersion, string backupZip, string platform)
+    {
+        var sb = new StringBuilder();
+        sb.Append("#!/bin/sh\n");
+        sb.Append("# Modulare Sandbox – Update-Helfer (Linux). Vom Spiel erzeugt und bei jedem Update neu geschrieben.\n");
+        sb.Append($"GAME_PID={GameProcessId}\n");
+        sb.Append($"INSTALL_DIR={Sh(InstallDir)}\n");
+        sb.Append($"STAGING_DIR={Sh(StagingDir)}\n");
+        sb.Append($"UPDATE_DIR={Sh(UpdateDir)}\n");
+        sb.Append($"LOG_FILE={Sh(LogPath)}\n");
+        sb.Append($"BACKUP_ZIP={Sh(backupZip)}\n");
+        sb.Append($"BINARY={Sh(ReleaseAssets.Binary(platform))}\n");
+        sb.Append($"OLD_VERSION={Sh(InstalledVersion)}\n");
+        sb.Append($"NEW_VERSION={Sh(newVersion)}\n");
+        sb.Append($"DRY_RUN={(DryRun ? 1 : 0)}\n");
+        sb.Append($"NO_RESTART={(NoRestart ? 1 : 0)}\n");
+        sb.Append(LinuxHelperBody.Replace("\r\n", "\n"));
+        string path = Path.Combine(UpdateDir, "apply_update.sh");
+        File.WriteAllText(path, sb.ToString(), Utf8NoBom);
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        return path;
+    }
+
+    /// <summary>Single-quoted POSIX shell literal.</summary>
+    static string Sh(string value) => "'" + (value ?? "").Replace("'", "'\\''") + "'";
+
+    const string LinuxHelperBody = """
+
+        log() { printf '[%s] [helper] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" >> "$LOG_FILE"; echo "$1"; }
+        fail() { log "FEHLER: $1"; log "Sicherung der alten Version: $BACKUP_ZIP"; exit 1; }
+
+        log "Modulare Sandbox: Update $OLD_VERSION -> $NEW_VERSION (Linux)"
+        log "Spielordner: $INSTALL_DIR"
+
+        # 1) Wait until the game has quit (only while the PID still belongs to the game).
+        i=0
+        while kill -0 "$GAME_PID" 2>/dev/null; do
+            comm=$(cat "/proc/$GAME_PID/comm" 2>/dev/null)
+            case "$comm" in ModularSandbox*) ;; *) log "PID $GAME_PID gehört zu '$comm', nicht zum Spiel – wird nicht abgewartet."; break ;; esac
+            i=$((i + 1))
+            [ "$i" -gt 120 ] && fail "Das Spiel (PID $GAME_PID) wurde nach 2 Minuten nicht beendet. Es wurde nichts verändert."
+            sleep 1
+        done
+        log 'Spiel ist beendet.'
+        sleep 1
+
+        # 2) Sanity checks before anything is touched.
+        for f in "$BINARY" ModularSandbox.pck; do
+            [ -f "$STAGING_DIR/$f" ] || fail "Neue Version unvollständig: $f fehlt in $STAGING_DIR. Es wurde nichts verändert."
+        done
+        [ -f "$INSTALL_DIR/$BINARY" ] || fail "$INSTALL_DIR ist kein Spielordner ($BINARY fehlt). Es wurde nichts verändert."
+        [ -f "$BACKUP_ZIP" ] || fail "Sicherung fehlt: $BACKUP_ZIP. Es wurde nichts verändert."
+
+        # 3) Copy the new build over the program folder (adds and replaces, deletes nothing).
+        if [ "$DRY_RUN" = 1 ]; then
+            log 'Probelauf: diese Dateien würden kopiert …'
+            (cd "$STAGING_DIR" && find . -type f) | while read -r f; do log "  $f"; done
+        else
+            log 'Kopiere die neue Version …'
+            cp -R "$STAGING_DIR/." "$INSTALL_DIR/" || fail "Kopieren fehlgeschlagen. Der Spielordner kann teilweise aktualisiert sein; die alte Version liegt in $BACKUP_ZIP."
+            for f in "$BINARY" start.sh start-server.sh; do [ -f "$INSTALL_DIR/$f" ] && chmod +x "$INSTALL_DIR/$f"; done
+            # 4) Clean up the unpacked files (only our own staging folder).
+            [ "$STAGING_DIR" = "$UPDATE_DIR/staging" ] && rm -rf "$STAGING_DIR" && log 'Entpackte Dateien aufgeräumt.'
+        fi
+
+        # 5) Start the game again.
+        if [ "$DRY_RUN" = 1 ] || [ "$NO_RESTART" = 1 ]; then
+            log "Testmodus: Das Spiel wird nicht gestartet (würde starten: $INSTALL_DIR/$BINARY)."
+        else
+            log 'Starte das Spiel …'
+            cd "$INSTALL_DIR" && nohup "./$BINARY" >/dev/null 2>&1 &
+        fi
+        if [ "$DRY_RUN" = 1 ]; then log 'Probelauf abgeschlossen.'; else log "Update auf $NEW_VERSION abgeschlossen."; fi
+        exit 0
+        """;
 
     /// <summary>Single-quoted PowerShell literal (PowerShell also treats typographic single quotes as quotes).</summary>
     static string Ps(string value)
@@ -1066,12 +1340,31 @@ public sealed class Updater
             Write-Log 'Spiel ist beendet.'
             Start-Sleep -Milliseconds 500
 
-            # 2) Sanity checks before anything is touched.
-            foreach ($required in @('project.godot', $Launcher)) {
+            # 2) Sanity checks before anything is touched (0.35: a player build needs its binary and pck instead).
+            $requiredFiles = if ($IsBuild) { @($BuildBinary, 'ModularSandbox.pck') } else { @('project.godot', $Launcher) }
+            foreach ($required in $requiredFiles) {
                 if (-not (Test-Path -LiteralPath (Join-Path $StagingDir $required) -PathType Leaf)) { Stop-Update "Neue Version unvollständig: $required fehlt in $StagingDir. Es wurde nichts verändert." }
                 if (-not (Test-Path -LiteralPath (Join-Path $InstallDir $required) -PathType Leaf)) { Stop-Update "$InstallDir ist kein Spielordner ($required fehlt). Es wurde nichts verändert." }
             }
             if (-not (Test-Path -LiteralPath $BackupZip -PathType Leaf)) { Stop-Update "Sicherung fehlt: $BackupZip. Es wurde nichts verändert." }
+
+            # 2b) Player build (0.35): a program file that is still locked (e.g. ModularSandbox.console.exe, whose console
+            #     wrapper lives as long as this helper holds its output) is renamed to *.old - Windows allows renaming
+            #     a running exe - so that the copy below can put the new one in place.
+            $renamed = @()
+            if ($IsBuild -and -not $DryRun) {
+                foreach ($f in @(Get-ChildItem -LiteralPath $StagingDir -File | Where-Object { $_.Extension -in @('.exe', '.dll', '.pck') })) {
+                    $dest = Join-Path $InstallDir $f.Name
+                    $old = $dest + '.old'
+                    if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue }
+                    if (-not (Test-Path -LiteralPath $dest -PathType Leaf)) { continue }
+                    $locked = $false
+                    try { $h = [System.IO.File]::Open($dest, 'Open', 'ReadWrite', 'None'); $h.Dispose() } catch { $locked = $true }
+                    if (-not $locked) { continue }
+                    try { [System.IO.File]::Move($dest, $old); $renamed += $f.Name; Write-Log "$($f.Name) ist noch in Benutzung: umbenannt in $($f.Name).old" }
+                    catch { Write-Log ("konnte $($f.Name) nicht umbenennen: " + $_.Exception.Message) }
+                }
+            }
 
             # 3) Copy the new version over the install. Adds and replaces files, deletes nothing.
             $rcArgs = @($StagingDir, $InstallDir, '/E', '/XD', '.godot', 'bin', 'obj', '/XJ', '/R:3', '/W:2', '/NP', '/NDL', '/FP', '/NJH')
@@ -1080,11 +1373,18 @@ public sealed class Updater
             $rcCode = $LASTEXITCODE
             foreach ($l in $rcOut) { $t = "$l".Trim(); if ($t) { Write-Log ('  ' + $t) } }
             Write-Log "robocopy beendet mit Code $rcCode (0-7 = in Ordnung)"
-            if ($rcCode -ge 8) { Stop-Update "Kopieren fehlgeschlagen (robocopy-Code $rcCode). Der Spielordner kann teilweise aktualisiert sein; die alte Version liegt in $BackupZip." }
+            if ($rcCode -ge 8) {
+                foreach ($n in $renamed) {
+                    $dest = Join-Path $InstallDir $n
+                    if (-not (Test-Path -LiteralPath $dest)) { try { [System.IO.File]::Move($dest + '.old', $dest) } catch { } }
+                }
+                Stop-Update "Kopieren fehlgeschlagen (robocopy-Code $rcCode). Der Spielordner kann teilweise aktualisiert sein; die alte Version liegt in $BackupZip."
+            }
+            foreach ($n in $renamed) { Remove-Item -LiteralPath (Join-Path $InstallDir ($n + '.old')) -Force -ErrorAction SilentlyContinue }
 
             # 4) Remove source files the old release shipped but the new one does not (only under src\).
             $srcRoot = [System.IO.Path]::GetFullPath((Join-Path $InstallDir 'src')) + '\'
-            if (Test-Path -LiteralPath $StaleList) {
+            if ($StaleList -and (Test-Path -LiteralPath $StaleList)) {
                 foreach ($entry in (Get-Content -LiteralPath $StaleList -Encoding UTF8)) {
                     $rel = "$entry".Trim()
                     if (-not $rel -or $rel.StartsWith('#')) { continue }
@@ -1107,7 +1407,9 @@ public sealed class Updater
             $consoleExe = Join-Path (Split-Path -Parent $GodotExe) ([System.IO.Path]::GetFileNameWithoutExtension($GodotExe) + '_console.exe')
             $importExe = if (Test-Path -LiteralPath $consoleExe -PathType Leaf) { $consoleExe } else { $GodotExe }
             $importArgs = '--headless --path "' + $InstallDir + '" --import'
-            if ($DryRun) {
+            if ($IsBuild) {
+                Write-Log 'Fertige Version: kein Import nötig.'
+            } elseif ($DryRun) {
                 Write-Log "Probelauf: würde Assets importieren: `"$importExe`" $importArgs"
             } elseif (-not (Test-Path -LiteralPath $importExe -PathType Leaf)) {
                 Write-Log "Godot nicht gefunden ($importExe) – Import übersprungen."
@@ -1141,12 +1443,13 @@ public sealed class Updater
                 }
             }
 
-            # 7) Start the game again (builds the C# code first).
+            # 7) Start the game again (source install: the launcher builds the C# code first; player build: the binary).
+            $startFile = if ($IsBuild) { Join-Path $InstallDir $BuildBinary } else { Join-Path $InstallDir $Launcher }
             if ($DryRun -or $NoRestart) {
-                Say "Testmodus: Das Spiel wird nicht gestartet (würde starten: $(Join-Path $InstallDir $Launcher))."
+                Say "Testmodus: Das Spiel wird nicht gestartet (würde starten: $startFile)."
             } else {
                 Say 'Starte das Spiel …'
-                Start-Process -FilePath (Join-Path $InstallDir $Launcher) -WorkingDirectory $InstallDir
+                Start-Process -FilePath $startFile -WorkingDirectory $InstallDir
             }
             if ($DryRun) { Say 'Probelauf abgeschlossen.' } else { Say "Update auf $NewVersion abgeschlossen." }
             if (-not $Unattended) { Start-Sleep -Seconds 3 }
@@ -1159,7 +1462,11 @@ public sealed class Updater
     /// <summary>Starts the helper script; the game must quit right afterwards.</summary>
     public void LaunchHelper(PreparedUpdate prepared)
     {
-        if (!OperatingSystem.IsWindows()) throw new UpdaterException("Der Update-Helfer läuft nur unter Windows.");
+        if (!OperatingSystem.IsWindows())
+        {
+            LaunchLinuxHelper(prepared);
+            return;
+        }
         string powershell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
         if (!File.Exists(powershell)) powershell = "powershell.exe";
         var psi = new ProcessStartInfo(powershell)
@@ -1179,6 +1486,44 @@ public sealed class Updater
         {
             throw new UpdaterException("Der Update-Helfer ließ sich nicht starten: " + e.Message, e);
         }
+    }
+
+    /// <summary>0.35: runs apply_update.sh detached from the game (setsid when available), so it survives the quit.</summary>
+    void LaunchLinuxHelper(PreparedUpdate prepared)
+    {
+        if (!prepared.HelperScript.EndsWith(".sh", StringComparison.Ordinal)) throw new UpdaterException("Der Update-Helfer läuft hier nur für fertige Versionen.");
+        string setsid = new[] { "/usr/bin/setsid", "/bin/setsid" }.FirstOrDefault(File.Exists);
+        var psi = new ProcessStartInfo(setsid ?? "/bin/sh") { UseShellExecute = false, WorkingDirectory = UpdateDir };
+        if (setsid != null) psi.ArgumentList.Add("/bin/sh");
+        psi.ArgumentList.Add(prepared.HelperScript);
+        Log($"Starte Update-Helfer: {psi.FileName} {string.Join(' ', psi.ArgumentList)}");
+        try
+        {
+            using var process = Process.Start(psi) ?? throw new UpdaterException("Der Update-Helfer ließ sich nicht starten.");
+            Log($"Update-Helfer läuft (PID {process.Id}); das Spiel (PID {GameProcessId}) wird beendet.");
+        }
+        catch (System.ComponentModel.Win32Exception e)
+        {
+            throw new UpdaterException("Der Update-Helfer ließ sich nicht starten: " + e.Message, e);
+        }
+    }
+
+    /// <summary>
+    /// 0.35: removes "*.old" program files the update helper renamed because they were still in use (player builds);
+    /// files that are still locked stay for the next start.
+    /// </summary>
+    public static void RemoveOldBinaries(string installDir)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(installDir) || !Directory.Exists(installDir)) return;
+            foreach (var file in Directory.GetFiles(installDir, "ModularSandbox*.old"))
+            {
+                try { File.Delete(file); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* still in use */ }
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* not readable: nothing to clean */ }
     }
 
     /// <summary>
