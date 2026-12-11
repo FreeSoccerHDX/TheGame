@@ -28,7 +28,7 @@
                      MS_NET_TIMEOUT_MS, src/Net/Transport/NetTimeouts.cs) instead of 12 s, so a game that stalls while it
                      loads under heavy machine load is not dropped.
 .PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
-                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator, pylon, clanevents; events also runs clanevents, minimap, troopstrike, cavalry, siege, raids, perks, conquest, ui34, iron, buildings34, buildings36, weapons, terrain35, windows36, projectiles, playtesth, syncfix, economy, workerai36). Only these feature
+                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator, pylon, clanevents; events also runs clanevents, minimap, troopstrike, cavalry, siege, raids, perks, conquest, ui34, iron, buildings34, buildings36, weapons, terrain35, windows36, projectiles, playtesth, syncfix, economy, workerai36, academy, portals, camview, sizes37, ways). Only these feature
                      steps run (plus connection, sync and log checks), the clients leave early. Agents test their
                      own feature this way; the full run (no -Only) is for the release.
 
@@ -139,7 +139,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
-    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36') }
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -150,11 +150,12 @@ function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
 function Get-Samples([string]$name, [string]$kind) {
     $list = New-Object System.Collections.Generic.List[object]
     foreach ($line in Read-Log $name) {
-        if ($kind -eq 'self' -and $line -match '^\[mp\] self t=(\d+) x=(\S+) z=(\S+)') {
+        # 0.37: T = the server's simulation tick the process last saw (tick=), not the wall clock (t=)
+        if ($kind -eq 'self' -and $line -match '^\[mp\] self t=\d+ tick=(\d+) x=(\S+) z=(\S+)') {
             $list.Add([pscustomobject]@{ T = [long]$Matches[1]; X = [double]::Parse($Matches[2], $Inv); Z = [double]::Parse($Matches[3], $Inv); Name = '' })
-        } elseif ($kind -eq 'seen' -and $line -match '^\[mp\] seen t=(\d+) id=(\d+) x=(\S+) z=(\S+) n=(\d+) name=(.+)$') {
+        } elseif ($kind -eq 'seen' -and $line -match '^\[mp\] seen t=\d+ tick=(\d+) id=(\d+) x=(\S+) z=(\S+) n=(\d+) name=(.+)$') {
             $list.Add([pscustomobject]@{ T = [long]$Matches[1]; X = [double]::Parse($Matches[3], $Inv); Z = [double]::Parse($Matches[4], $Inv); Name = $Matches[6].Trim() })
-        } elseif ($kind -eq 'figure' -and $line -match '^\[mp\] figure t=(\d+) id=(\d+) x=(\S+) z=(\S+) visible=True name=(.+)$') {
+        } elseif ($kind -eq 'figure' -and $line -match '^\[mp\] figure t=\d+ tick=(\d+) id=(\d+) x=(\S+) z=(\S+) visible=True name=(.+)$') {
             $list.Add([pscustomobject]@{ T = [long]$Matches[1]; X = [double]::Parse($Matches[3], $Inv); Z = [double]::Parse($Matches[4], $Inv); Name = $Matches[5].Trim() })
         }
     }
@@ -163,7 +164,8 @@ function Get-Samples([string]$name, [string]$kind) {
 
 # Did $viewer see $mover where $mover really was? Compares the viewer's last received state ('seen')
 # or the drawn figure ('figure', WorldView.Remotes) with the mover's own position at the same
-# wall-clock time (both log 4 times a second).
+# server simulation tick (0.37: tick= of both lines, the tick each process last received; both log 4 times a second).
+# A sample pairs with the mover's sample nearest in ticks, at most 6 ticks apart (200 ms of game time).
 function Test-Seen([string]$group, [string]$viewer, [string]$mover, [string]$moverName, [string]$kind = 'seen') {
     $what = if ($kind -eq 'figure') { "$viewer shows the figure of $moverName where it is" } else { "$viewer receives where $moverName moves" }
     $seen = @(Get-Samples $viewer $kind | Where-Object { $_.Name -eq $moverName })
@@ -183,7 +185,7 @@ function Test-Seen([string]$group, [string]$viewer, [string]$mover, [string]$mov
     foreach ($s in $seen) {
         while ($j -lt $self.Count - 1 -and [Math]::Abs($self[$j + 1].T - $s.T) -le [Math]::Abs($self[$j].T - $s.T)) { $j++ }
         $o = $self[$j]
-        if ([Math]::Abs($o.T - $s.T) -gt 200) { continue }
+        if ([Math]::Abs($o.T - $s.T) -gt 6) { continue } # 0.37: ticks (30 a second), was 200 ms of wall time
         if ($vself.Count -gt 0) {
             while ($k -lt $vself.Count - 1 -and [Math]::Abs($vself[$k + 1].T - $s.T) -le [Math]::Abs($vself[$k].T - $s.T)) { $k++ }
             $v = $vself[$k]
@@ -324,6 +326,8 @@ function Test-Food([string]$name, [string]$label, [string]$observer, [string]$ob
             # then his snapshot shows the field and the grain stored in another building (mill, coop).
             $fl = Get-FirstLine $observer "^\[mp\] food= #$fid building\.field stage=\d"
             $moved = Get-FirstLine $observer '^\[mp\] building= #\d+ building\.(mill|coop|storehouse) .* storage=.*grain'
+            # fix 0.37: or the carriers (transport, step orders) already brought it to the stockpile (the snapshot's village line).
+            if (-not $moved) { $moved = Get-FirstLine $observer '^\[mp\] village= team=1 .*item\.grain=[1-9]' }
             if ($fl -and $moved) { $grain = "$fl (grain carried on: $moved)" }
         }
         Add-Result 'food' "$observerLabel sees ${label}'s field grow and its grain" (($GrainOnly -or [bool]$grown) -and [bool]$grain) "$grown | $grain"
@@ -463,6 +467,27 @@ function Test-Sync36([string]$name, [string]$label) {
     Add-Result 'syncfix' "$label sees a far bandit's position about five times a second" ([bool]("$e" -match 'ok=True')) "$e"
 }
 
+# 0.37 ways (Main.MpWays / MpWatchWays): the client draws a wall walk ("Steinmauer mit Wehrgang") with the build menu,
+# the hero builds it, wooden stairs up to it and a gravel path, then walks up onto the deck; a levelling is ordered
+# (LevelGroundCommand) and cancelled. The observer sees the three wall walk segments finished (one joining later gets
+# them with the snapshot) and, when connected, the planned levelling.
+function Test-Ways([string]$name, [string]$label, [string]$observer, [string]$observerLabel, [switch]$JoinedLater) {
+    $w = Get-Line $name '^\[mp\] ways: '
+    $l = Get-Line $name '^\[mp\] ways-level: '
+    Add-Result 'ways' "$label draws a wall walk, the hero builds it with stairs and a path and walks up onto the deck" ([bool]("$w" -match 'ok=True')) "$w"
+    Add-Result 'ways' "$label orders a levelling (planned pad) and cancels it" ([bool]("$l" -match 'ok=True')) "$l"
+    $ids = @()
+    if ("$w" -match 'ids=([\d,]+)') { $ids = @($Matches[1] -split ',' | Where-Object { $_ -and $_ -ne '0' }) }
+    $seen = @($ids | Where-Object { (Get-Line $observer "^\[mp\] wallwalk #$_ .*done=True") -or ($JoinedLater -and (Get-Line $observer "^\[mp\] building= #$_ building\.wall_walk ")) })
+    $what = if ($JoinedLater) { "gets ${label}'s finished wall walk with the snapshot" } else { "sees ${label}'s three wall walk segments finished" }
+    Add-Result 'ways' "$observerLabel $what" ($ids.Count -eq 3 -and $seen.Count -eq 3) ("{0}/{1}" -f $seen.Count, $ids.Count)
+    if (-not $JoinedLater -and "$l" -match 'pad=(\d+)' -and $Matches[1] -ne '0') {
+        $pad = $Matches[1]
+        $o = Get-Line $observer "^\[mp\] waylevel #$pad "
+        Add-Result 'ways' "$observerLabel sees ${label}'s planned levelling" ([bool]$o) "$o"
+    }
+}
+
 # 0.31 walls (Main.MpWalls / MpWatchWalls): the client drags a stone wall over a palisade line (replaced in place; the
 # stone defence is built as sites in the test modes) and the hero builds the drawn line to the end, then he starts a
 # placed stone line by hand and goes on along it by himself. The observer sees the six stone walls finished; one
@@ -511,12 +536,15 @@ function Test-Defense([string]$name, [string]$label, [string]$observer, [string]
     $hp = if ($did) { Get-Line $observer "^\[mp\] bld-hp #$did building\.palisade hp=150/200" } else { $null }
     $rm = if ($xid) { Get-Line $observer "^\[mp\] building- #$xid$" } else { $null }
     Add-Result 'defense' "$observerLabel sees the damaged segment's hit points and the destroyed one vanish" ([bool]$hp -and [bool]$rm) "$hp | $rm"
-    $d1 = if ($net) { Get-Line $observer "^\[mp\] hero-down #$net down=True ms=" } else { $null }
-    $d2 = if ($net) { Get-Line $observer "^\[mp\] hero-down #$net down=False ms=" } else { $null }
+    # the first fall and the first stand-up after it (a second fall later must not pair with an older stand-up)
+    $d1 = if ($net) { Get-FirstLine $observer "^\[mp\] hero-down #$net down=True tick=" } else { $null }
+    $t1x = if ("$d1" -match 'tick=(\d+)') { [long]$Matches[1] } else { -1 }
+    $d2 = if ($net -and $t1x -ge 0) { Read-Log $observer | Where-Object { $_ -match "^\[mp\] hero-down #$net down=False tick=(\d+)" -and [long]$Matches[1] -gt $t1x } | Select-Object -First 1 } else { $null }
     $snd = if ($net) { Get-Line $observer "^\[death\] player $net down at .* sound player_death" } else { $null }
-    $delay = if ("$d1" -match 'ms=(\d+)' ) { [double]$Matches[1] } else { -1 }
-    $delay = if ($delay -ge 0 -and "$d2" -match 'ms=(\d+)') { ([double]$Matches[1] - $delay) / 1000 } else { -1 }
-    Add-Result 'defense' "$observerLabel sees ${label}'s hero fall (death sound), lie ~4 s and stand again" ([bool]$snd -and $delay -ge 3.0 -and $delay -le 8.0) ("$snd | delay {0:0.0} s" -f $delay)
+    # 0.37: the lying time in the server's simulation ticks (the events' tick=), 4 s = 120 ticks at 30 a second, ±1
+    $t1 = if ("$d1" -match 'tick=(\d+)') { [long]$Matches[1] } else { -1 }
+    $lay = if ($t1 -ge 0 -and "$d2" -match 'tick=(\d+)') { [long]$Matches[1] - $t1 } else { -1 }
+    Add-Result 'defense' "$observerLabel sees ${label}'s hero fall (death sound), lie 4 s (120 ticks) and stand again" ([bool]$snd -and $lay -ge 119 -and $lay -le 121) ("$snd | lay $lay ticks")
 }
 
 # inside (hidden); mining is sped up and they carry stone to the store. The observer sees them inside (count) and the stone arrive;
@@ -867,6 +895,15 @@ function Test-Buildings36([string]$name, [string]$label) {
     }
 }
 
+# Kriegsakademie (0.37, Main.MpWarAcademy): the client places a Kriegsakademie through the build menu, a military tech
+# sent to a Kaserne is refused by the server (German notice, server log), in the academy it is queued and researched.
+function Test-WarAcademy([string]$name, [string]$label) {
+    $s = Get-Line $name '^\[mp\] academy: '
+    Add-Result 'academy' "$label places a Kriegsakademie; Befiederte Pfeile is refused in the Kaserne and researched in the academy (0.37)" ([bool]("$s" -match 'ok=True')) "$s"
+    $r = Get-Line 'server' '^\[tech\] #\d+ refused research tech\.fletching: .*Kriegsakademie'
+    Add-Result 'academy' 'the server logs the military research refused in the Kaserne (0.37)' ([bool]$r) "$r"
+}
+
 # Windows and selection (0.36, Main.MpWindows36): the client gives bread and stone to its own worker (WorkerGiveCommand:
 # only what fits arrives in the food slot, the stone stays) and takes a worker out of a building (KickOutCommand).
 function Test-Windows36([string]$name, [string]$label) {
@@ -878,9 +915,28 @@ function Test-Windows36([string]$name, [string]$label) {
 
 # Worker AI (0.36, Main.MpWorkerAi36): the client places a Holzfällerhütte and moves its work area; a worker of hers is
 # bitten by a wolf and she sees it fleeing with the wait reason "Flieht vor Gefahr" (Unit.WaitReason with the unit).
+# Portals (0.37, Main.MpPortals): the client's portal (placed, finished by a test command) and a second one ~120 m away:
+# "Reisen" in the portal window moves her there through the server and the store pays the fee; she binds the first as
+# Heimportal, two workers sent onto the second step through to it, "Zum Heimportal" brings her back.
+function Test-Portals([string]$name, [string]$label) {
+    foreach ($pair in @(@('trip window', "$label travels through her portal to the second one; the store pays the fee (0.37)"),
+                        @('Heimportal bound', "$label binds a Heimportal and sends two workers through to it (0.37)"),
+                        @('back through', "$label comes back through the Heimportal (0.37)"))) {
+        $s = Get-Line $name ('^\[mp\] portals: ' + [regex]::Escape($pair[0]))
+        Add-Result 'portals' $pair[1] ([bool]("$s" -match 'ok=True')) "$s"
+    }
+}
+
 function Test-WorkerAi36([string]$name, [string]$label) {
     $s = Get-Line $name '^\[mp\] workerai36: '
     Add-Result 'workerai36' "$label's woodcutter hut area moves; her bitten worker flees and she sees why (0.36)" ([bool]("$s" -match 'ok=True')) "$s"
+}
+
+# Bigger buildings (0.37, Main.MpSizes37): the client places a house: the server and her mirror take the 4×4 footprint,
+# a chest sent into its far corner is refused, the town centre is 6×6 with its model scaled ×1.5 on her side.
+function Test-Sizes37([string]$name, [string]$label) {
+    $s = Get-Line $name '^\[mp\] sizes37: '
+    Add-Result 'sizes37' "$label sees the 0.37 sizes: her house is 4x4 on server and mirror, the town centre 6x6 with a scaled model (0.37)" ([bool]("$s" -match 'ok=True')) "$s"
 }
 
 # Weapons and hero gear (0.34, Main.MpWeapons): the client researches "Waffenhandwerk", places a Waffenwerkbank, crafts a
@@ -1215,6 +1271,15 @@ function Test-Interest([string]$name, [string]$label, [string]$authority) {
 # Far simulation of machines (0.30, stage 28, Main.MpFarSim, GameAuthority.FarSim.cs): the dedicated server places a furnace
 # ~2.5 km from Anna (outside her interest area, far from every player): it keeps working coarsely and its progress is not sent;
 # when she jumps there the region arrives with the furnace up to date, the server runs it fully again and bricks arrive live.
+# 0.37 camera points (Main.MpCameraView37, agent N): units around the guest's free camera (185 m from the hero) are
+# synced five times a second; a forged camera point far from everything own is pulled back and shows nothing.
+function Test-CamView([string]$name, [string]$label) {
+    $see = Get-Line $name '^\[mp\] camview-see: '
+    $spy = Get-Line $name '^\[mp\] camview-spy: '
+    Add-Result 'camview' "$label moves the free camera 185 m from her hero and gets the workers there about five times a second" ([bool]("$see" -match 'ok=True')) "$see"
+    Add-Result 'camview' "a forged far camera point of $label is pulled back by the server and shows no units there" ([bool]("$spy" -match 'ok=True')) "$spy"
+}
+
 function Test-FarSim([string]$name, [string]$label) {
     $placed = Get-Line $name '^\[mp\] farsim: placed '
     Add-Result 'farsim' "the server places a far furnace that runs coarsely (S2), $label knows the building" ([bool]("$placed" -match 'ok=True')) "$placed"
@@ -1328,10 +1393,18 @@ if ($ready) {
     Add-Result $G 'Ben connects' ([bool]$bJoined) "$bJoined"
 
     if ($aJoined) {
-        Start-Game 'anna2' @("--join=$join", '--name=Anna', '--mp-test=reject', '--mp-time=10', "--saves=$RunDir\anna2_saves", "--settings=$setC") | Out-Null
-        Wait-Exit 'anna2' 120 | Out-Null
-        $rej = Get-Line 'anna2' '^\[mp\] join failed'
-        Add-Result $G 'second "Anna" is rejected (name taken)' ([bool]$rej -and $rej -match 'vergeben' -and $script:Procs['anna2'].ExitCode -eq 0) "$rej"
+        # 0.37 fix: one retry when the process died before it even tried to join (r37c: a native start-up crash, exit
+        # 0xC06D007F after 15 s with only the engine banner in the log, under the load of ten parallel shards).
+        for ($try = 1; $try -le 2; $try++) {
+            Start-Game 'anna2' @("--join=$join", '--name=Anna', '--mp-test=reject', '--mp-time=10', "--saves=$RunDir\anna2_saves", "--settings=$setC") | Out-Null
+            Wait-Exit 'anna2' 120 | Out-Null
+            $rej = Get-Line 'anna2' '^\[mp\] join failed'
+            if ($rej -or $try -eq 2 -or (Get-Line 'anna2' '^\[mp\] ')) { break }
+            Write-Host "anna2 ended without any [mp] line (exit $($script:Procs['anna2'].ExitCode)): trying once more"
+            Move-Item -Force (Join-Path $RunDir 'anna2.out') (Join-Path $RunDir 'anna2_try1.out') -ErrorAction SilentlyContinue
+            Move-Item -Force (Join-Path $RunDir 'anna2.err') (Join-Path $RunDir 'anna2_try1.err') -ErrorAction SilentlyContinue
+        }
+        Add-Result $G 'second "Anna" is rejected (name taken)' ([bool]$rej -and $rej -match 'vergeben' -and $script:Procs['anna2'].ExitCode -eq 0) "$rej (exit $($script:Procs['anna2'].ExitCode))"
     }
 
     # Data mods (stage 5): server and client load the same mods; a client with an extra mod is refused.
@@ -1509,6 +1582,9 @@ if ($ready) {
     Test-Buildings36 'anna' 'Anna' # 0.36
     Test-Windows36 'anna' 'Anna' # 0.36
     Test-WorkerAi36 'anna' 'Anna' # 0.36
+    Test-WarAcademy 'anna' 'Anna' # 0.37
+    Test-Portals 'anna' 'Anna' # 0.37
+    Test-Sizes37 'anna' 'Anna' # 0.37
     Test-Weapons 'anna' 'Anna' # 0.34
     Test-Economy36 'anna' 'Anna' # 0.36
     # Job board (0.12, Main.MpJobs): Anna raises "Bauen", idle workers build a storehouse site by themselves.
@@ -1555,6 +1631,7 @@ if ($ready) {
     Test-Combat 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-Defense 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-Walls 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater # 0.31
+    Test-Ways 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater # 0.37
     Test-Sync36 'anna' 'Anna' # 0.36
     Test-Upgrades 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-BuildingWindows 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
@@ -1573,6 +1650,7 @@ if ($ready) {
     Test-ResearchPerks 'anna' 'Anna' 'server' # 0.34
     Test-Playtest36H 'anna' 'Anna' 'server' # 0.36
     Test-FarSim 'anna' 'Anna' # 0.30 stage 28
+    Test-CamView 'anna' 'Anna' # 0.37
     $ufile = if ($world) { Join-Path $world.FullName 'entities/units.json' } else { '' }
     Add-Result 'workers' 'server saves the units (entities/units.json)' ([bool]($ufile -and (Test-Path $ufile) -and ((Get-Content $ufile -Raw) -match '"worker"'))) "$ufile"
     $bfile = if ($world) { Join-Path $world.FullName 'entities/buildings.json' } else { '' }
@@ -2241,6 +2319,7 @@ if (-not $SkipHost) {
         Test-Combat 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Defense 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Walls 'dora' 'Dora' 'hanna' 'Hanna (host)' # 0.31
+        Test-Ways 'dora' 'Dora' 'hanna' 'Hanna (host)' # 0.37
         Test-Sync36 'dora' 'Dora' # 0.36
         Test-Upgrades 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-BuildingWindows 'dora' 'Dora' 'hanna' 'Hanna (host)'

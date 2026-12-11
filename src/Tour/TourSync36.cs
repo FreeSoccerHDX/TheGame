@@ -73,8 +73,8 @@ public partial class Main
             if (!InGame) return;
             var changes = new List<double>();
             double lx = double.NaN, lz = double.NaN, minD = double.MaxValue, maxD = 0;
-            double t0 = Time.GetTicksMsec() / 1000.0;
-            while (InGame && bandit != null && Time.GetTicksMsec() / 1000.0 - t0 < 4.0)
+            double t0 = SimMsec() / 1000.0;
+            while (InGame && bandit != null && SimMsec() / 1000.0 - t0 < 4.0)
             {
                 await Frames(1);
                 var u = _session.Units.Get(bandit.Id);
@@ -85,7 +85,7 @@ public partial class Main
                 maxD = Math.Max(maxD, d);
                 if (u.X != lx || u.Z != lz)
                 {
-                    if (!double.IsNaN(lx)) changes.Add(Time.GetTicksMsec() / 1000.0);
+                    if (!double.IsNaN(lx)) changes.Add(SimMsec() / 1000.0);
                     lx = u.X;
                     lz = u.Z;
                 }

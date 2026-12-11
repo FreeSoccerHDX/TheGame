@@ -131,8 +131,8 @@ public partial class Main
             await WaitFor(() => st != null && st.RunningProgress >= 0, 3);
             int back = 0, resets = 0, samples = 0;
             double last = -1, worst = 0;
-            ulong t0 = Time.GetTicksMsec();
-            while (Time.GetTicksMsec() - t0 < 3500 && st != null && st.IsOpen)
+            ulong t0 = SimMsec();
+            while (SimMsec() - t0 < 3500 && st != null && st.IsOpen)
             {
                 await Frames(1);
                 double v = st.RunningProgress;

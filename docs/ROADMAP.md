@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 52 / 52 Stufen erledigt** (Version 0.36.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
+**Stand: 52 / 52 Stufen erledigt** (Version 0.37.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt · ✖ gestrichen
 
@@ -226,6 +226,21 @@ kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
 - **Ausbau mit reservierten Materialien:** beim Start werden sie im Lager reserviert (für nichts anderes
   nutzbar), Träger bringen sie zum Gebäude (oder der Held im Inventar); „Fehlt: …“ bis alles da ist.
 - *Offen (TODO):* höchstens N Arbeiter gleichzeitig an einem Lager beim Ein-/Auslagern (Warteschlange).
+**0.37 – Portale, Größe und Wege.**
+- **Portale:** Gebäude „Portal“ (Dorf, 3×3); Reise zu eigenen und verbündeten Portalen bis 400 m für 100 Nahrung,
+  10 Stein, 50 Holz aus dem Dorflager; Heimportal ohne Reichweitengrenze; drei Forschungen senken die Gebühr und
+  erhöhen die Reichweite; Arbeiter und Soldaten reisen per Rechtsklick zum Heimportal (je ein Viertel der Gebühr);
+  nicht näher als 75 m an fremden Dörfern und Banditenlagern, Banditen greifen Portale an.
+- **Größere Gebäude:** Häuser und Lager 4×4, übrige Dorfgebäude 3×3 bis 7×6; Mauern, Tore, Zäune, Türme und Felder
+  bleiben. Alte Welten werden beim ersten Laden umgestellt (Sicherung „vor-groesse-037“), Gebäude rücken bei
+  Platzmangel zum nächsten freien Platz derselben Ebene. Kosten, Lagerplatz und Arbeitsplätze bleiben gleich.
+- **Wege und Ebenen:** eigener Bau-Reiter mit Plattform, Holz- und Steintreppe, Erd- und Steinrampe, Wegen
+  (+25 % Tempo) und Planieren; Vorschauen mit Höhen und Steigung. Steinmauer mit Wehrgang: begehbar, Bogenschützen
+  schießen von oben über Mauern.
+- **Kriegsakademie** (Verteidigung, Dorf): alle Kriegsforschung als Baum; Kaserne, Schießstand und Stall bilden nur
+  noch aus. Laufende Kriegsforschung alter Spielstände zieht um oder läuft zu Ende.
+- **Kamera:** genaue Simulation auch um den Kamerapunkt (auch freie Kamera); im Mehrspieler nimmt der Server den
+  Kamerapunkt nur nahe am eigenen Helden, an eigenen Gebäuden oder Einheiten an. Protokoll 24.
 
 ## Reihenfolge der nächsten Schritte
 

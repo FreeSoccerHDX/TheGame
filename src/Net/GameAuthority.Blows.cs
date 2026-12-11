@@ -42,12 +42,8 @@ public sealed partial class GameAuthority
         BlowsStarted++;
         if (Sink == null) return;
         var e = new UnitStrikeEvent(u.Id, windup);
-        double r2 = CombatRules.HitEventRadius * CombatRules.HitEventRadius;
         foreach (var (netId, p) in _players)
-        {
-            double dx = p.X - u.X, dz = p.Z - u.Z;
-            if (dx * dx + dz * dz <= r2) Sink.Send(netId, e);
-        }
+            if (PlayerSees(netId, p, u.X, u.Z, CombatRules.HitEventRadius)) Sink.Send(netId, e); // 0.37: or near the camera point
     }
 
     void TickBlows(double dt)

@@ -80,6 +80,7 @@ public partial class BuildingView
         }
         UpdateFoundation(node, b, def, floor);
         UpdateGroundShadow(node, b, def); // 0.16 grounding: soft contact shadow (BuildingViewGround.cs)
+        if (WayRules.IsPath(def) && b.Level == 0) UpdatePathSurface(node, b, def, floor); // 0.37 (BuildingViewWays.cs)
     }
 
     /// <summary>Lowest ground on the grid points of the front edge of stairs.</summary>

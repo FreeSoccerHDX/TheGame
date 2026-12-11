@@ -178,7 +178,7 @@ public partial class Main
         var a = _session.Actions;
         double h0 = clock.TotalHours, rate = clock.HoursPerSecond;
         int season0 = clock.Season;
-        ulong t0 = Time.GetTicksMsec();
+        ulong t0 = SimMsec();
         GD.Print(SeasonLine("[mp] seasons: before", clock));
         bool lore0 = LocalKnowsForecast; // 0.34: the forecast line needs "Wetterkunde" (TourResearchPerks.cs)
         await SetPerkForTest(ResearchPerks.WeatherLore, true);
@@ -201,7 +201,7 @@ public partial class Main
         if (!InGame) return;
         GD.Print(Inv($"[mp] seasons: lightning at ({seen?.X ?? 0:0.0}, {seen?.Z ?? 0:0.0}) ok={flash && seen != null}"));
 
-        double back = h0 + (Time.GetTicksMsec() - t0) / 1000.0 * rate;
+        double back = h0 + (SimMsec() - t0) / 1000.0 * rate;
         a.Send(new DebugSeasonCommand("weather", Weather: null));
         a.Send(new DebugSeasonCommand("hours", Hours: back));
         bool restored = await WaitFor(() => !InGame || (clock.Season == season0 && clock.WeatherOverride == null && Math.Abs(clock.TotalHours - back) < 1), 10);

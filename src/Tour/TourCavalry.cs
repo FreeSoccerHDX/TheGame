@@ -67,6 +67,8 @@ public partial class Main
             string owner = ModularSandbox.Core.GameSettings.Current.PlayerId;
             var stable = _session.Buildings.Add(new Building { Def = MilitaryRules.Stable, X = gx - 2, Z = gz - 2, Team = team, Owner = owner });
             placed.Add(stable.Id);
+            var academy = _session.Buildings.Add(new Building { Def = WarAcademyRules.WarAcademy, X = gx + 5, Z = gz - 2, Team = team, Owner = owner }); // 0.37: Reiterei is researched there
+            placed.Add(academy.Id);
             int residents = _session.Units.All.Count(u => u.Team == team);
             for (int i = 0; VillageRules.Capacity(_session.Buildings.All, team) < residents + 4 && i < 60; i++)
                 placed.Add(_session.Buildings.Add(new Building { Def = "building.house", X = gx + 60 + (i % 10) * 5, Z = gz - 40 - (i / 10) * 5, Team = team, Owner = owner }).Id);
@@ -79,7 +81,7 @@ public partial class Main
             await Frames(3);
             bool model = _world.Buildings.NodeOf(stable.Id)?.GetNodeOrNull("Model") != null;
             await Shot(dir, "cavalry_stable");
-            GD.Print($"[auto] cavalry: Stall #{stable.Id} at ({gx}, {gz}), model {model}, research building {TechRules.IsResearchBuilding(MilitaryRules.Stable)} ok={model && TechRules.IsResearchBuilding(MilitaryRules.Stable)}");
+            GD.Print($"[auto] cavalry: Stall #{stable.Id} at ({gx}, {gz}), model {model}, only trains (0.37) {!TechRules.IsResearchBuilding(MilitaryRules.Stable)} ok={model && !TechRules.IsResearchBuilding(MilitaryRules.Stable)}");
 
             TourGrantWeapons(); // 0.34: Reiter pay a sword (TourWeapons.cs)
             // 1) The troop window shows the Reiter locked (also at 1280×720).
@@ -103,14 +105,14 @@ public partial class Main
             await Wait(0.4);
             GD.Print($"[auto] cavalry: window {open}, Reiter locked '{lockText}', button off {disabled}, tooltip '{tip.Replace("\n", " | ")}', 720p fits {fits} ({pr.Size.X:0}×{pr.Size.Y:0}) ok={open && lockText.Contains("Reiterei") && disabled && tip.Contains("Benötigt: Forschung") && fits}");
 
-            // 2) "Forschung" opens the Stall's research; "Reiterei" is researched there (real clicks, time skipped).
+            // 2) "Forschung" opens the Kriegsakademie's research (0.37); "Reiterei" is researched there (real clicks, time skipped).
             if (open) Click(w.ResearchRect.GetCenter());
             await Wait(0.5);
             var rw = ResearchWindow.Find(_hud);
-            bool rOpen = rw != null && rw.IsOpen && rw.Building == MilitaryRules.Stable;
+            bool rOpen = rw != null && rw.IsOpen && rw.Building == WarAcademyRules.WarAcademy;
             if (rOpen)
             {
-                if (rw.ButtonRect(MilitaryRules.TechCavalry).Size == Vector2.Zero) rw.ShowAge(TechDatabase.AgeIndex("age.craft"));
+                rw.ShowEntry(MilitaryRules.TechCavalry); // 0.37: the tree scrolls
                 await Frames(3);
                 Click(rw.ButtonRect(MilitaryRules.TechCavalry).GetCenter());
                 await Frames(6);
@@ -297,10 +299,13 @@ public partial class Main
             // 2) A palisade of a clan at war (PvP on): right click with the ram selected, it beats the wall.
             _authority.PvpEnabled = true;
             _authority.Teams.Relation(team, foe).Stance = DiplomacyStance.War;
-            double wx = ram.X + 1, wz = ram.Z - 9;
+            // 0.37: away from the (now bigger) Kaserne, so its box does not catch the right click aimed at the wall.
+            var bfp = barracks.GetFootprint();
+            double ax = ram.X - bfp.CenterX, az = ram.Z - bfp.CenterZ, al = Math.Max(0.1, Math.Sqrt(ax * ax + az * az));
+            double wx = ram.X + ax / al * 9, wz = ram.Z + az / al * 9;
             var wall = _session.Buildings.Add(new Building { Def = DefenseRules.Palisade, X = (int)Math.Floor(wx), Z = (int)Math.Floor(wz), Team = foe, Owner = "tour:foe" });
             placed.Add(wall.Id);
-            _world.TeleportPlayer(ram.X + 5, ram.Z - 3);
+            _world.TeleportPlayer(wx + 4, wz + 3);
             rig.SnapToTarget();
             await Wait(0.6);
             units.Select(new[] { ram.Id });
@@ -315,7 +320,7 @@ public partial class Main
             await Shot(dir, "siege_ram_wall");
             float hp1 = _session.Buildings.Get(wall.Id) is { } ww ? DefenseRules.Health(ww) : 0f;
             units.Select(Array.Empty<long>());
-            GD.Print($"[auto] siege: right click order {order} ({units.LastOrder?.Order}), ram blows {_authority.RamBlows - blows0}, enemy palisade {hp0:0} -> {hp1:0} ok={order && hit && hp1 < hp0}");
+            GD.Print($"[auto] siege: right click order {order} ({units.LastOrder?.Order} -> #{units.LastOrder?.Target}; ram {ram.Order} -> #{ram.Target}, wall #{wall.Id}), ram blows {_authority.RamBlows - blows0}, enemy palisade {hp0:0} -> {hp1:0} ok={order && hit && hp1 < hp0}");
             _authority.PvpEnabled = pvp0;
             _authority.Teams.Relation(team, foe).Stance = DiplomacyStance.Neutral;
 
@@ -484,6 +489,7 @@ public partial class Main
                 int sx = (int)Math.Floor(p.WorldX) + 3, sz = (int)Math.Floor(p.WorldZ) - 2;
                 _session.Actions.Send(new DebugTroopsCommand("building", MilitaryRules.Stable, sx, sz));
                 _session.Actions.Send(new DebugTroopsCommand("building", MilitaryRules.Barracks, sx - 9, sz));
+                _session.Actions.Send(new DebugTroopsCommand("building", WarAcademyRules.WarAcademy, sx - 9, sz - 5)); // 0.37: Reiterei is researched there
                 _session.Actions.Send(new DebugGrantCommand(VillageRules.Food, 400));
                 _session.Actions.Send(new DebugGrantCommand("item.wood", 400));
                 _session.Actions.Send(new DebugGrantCommand("item.stone", 120));
@@ -492,16 +498,18 @@ public partial class Main
                 await WaitFor(() => !InGame || _session.Village.Count(team, "item.stone") >= 100 && _session.Buildings.All.Any(b => b.Def == MilitaryRules.Stable && b.X == sx && b.Z == sz), 15);
                 var stable = _session.Buildings.All.FirstOrDefault(b => b.Def == MilitaryRules.Stable && b.X == sx && b.Z == sz);
                 var barracks = _session.Buildings.All.FirstOrDefault(b => b.Def == MilitaryRules.Barracks && b.X == sx - 9 && b.Z == sz);
-                if (stable == null || barracks == null)
+                Building academy = null;
+                await WaitFor(() => !InGame || (academy = _session.Buildings.All.FirstOrDefault(b => b.Def == WarAcademyRules.WarAcademy && b.X == sx - 9 && b.Z == sz - 5)) != null, 10);
+                if (stable == null || barracks == null || academy == null)
                 {
-                    GD.Print("[mp] cavalry: Stall missing ok=False");
+                    GD.Print("[mp] cavalry: Stall, Kaserne or Kriegsakademie missing ok=False");
                     return;
                 }
                 int n0 = notices.Count;
                 _session.Actions.Send(new TrainTroopsCommand(stable.Id, MilitaryRules.Cavalry, 1));
                 bool refused = await WaitFor(() => !InGame || notices.Skip(n0).Any(n => n.Contains("Benötigt: Forschung")), 10);
                 bool empty = (_session.Buildings.Get(stable.Id)?.Troops?.Queue?.Count ?? 0) == 0;
-                _session.Actions.Send(new ResearchCommand(MilitaryRules.TechCavalry, stable.Id));
+                _session.Actions.Send(new ResearchCommand(MilitaryRules.TechCavalry, academy.Id)); // 0.37
                 bool queuedTech = await WaitFor(() => !InGame || _session.Tech.Of(team).Queue.Any(j => j.Id == MilitaryRules.TechCavalry), 10);
                 for (int i = 0; i < 4 && !_session.Tech.Of(team).Has(MilitaryRules.TechCavalry); i++)
                 {

@@ -69,6 +69,17 @@ public partial class NetClient : Node, IPlayerDirectory
     double _serverTimeAt;
     int _rtt = -1;
 
+    /// <summary>
+    /// 0.37: the server's game time and simulation tick as last received (MovesMsg, NetConst.StateRate a second; the
+    /// welcome before), without any extrapolation, and the wall second it arrived (Time.GetTicksMsec). Tests on a client
+    /// measure in this clock (Main.TestClock), so a lagging server or client does not change a measured duration.
+    /// </summary>
+    public double LastServerTime { get; private set; } = double.NaN;
+    public long LastServerTick { get; private set; } = -1;
+    public double LastServerTimeAt { get; private set; }
+    /// <summary>0.37: the clock extrapolation runs at most this far past the last server time (a lagging server is not overtaken).</summary>
+    const double MaxExtrapolation = 0.5;
+
     public Phase State { get; private set; } = Phase.Idle;
     public ClientGame Game { get; private set; }
     /// <summary>"host:port" of the current or last attempt.</summary>
@@ -214,10 +225,13 @@ public partial class NetClient : Node, IPlayerDirectory
 
         // World clock: last server time plus the time since it arrived.
         double now = Time.GetTicksMsec() / 1000.0;
-        double estimate = _serverTime + (now - _serverTimeAt);
+        double estimate = _serverTime + Math.Clamp(now - _serverTimeAt, 0, MaxExtrapolation); // 0.37: bounded
         var changes = Game.Session.Changes;
+        double before = changes.Now;
         changes.Now = Math.Abs(estimate - changes.Now) > 2.0 ? estimate : Math.Max(changes.Now, estimate);
-        Game.Session.Clock?.Advance(delta); // world time between TimeEvents (stage 29)
+        // World time between TimeEvents (stage 29). 0.37: by the server's game time, not the frame time (a lagging server
+        // runs slower than the wall clock; at most a second per frame, a resync jump is left to the next TimeEvent).
+        Game.Session.Clock?.Advance(Math.Clamp(changes.Now - before, 0, 1));
 
         _sendTime += delta;
         _sinceSent += delta;
@@ -448,6 +462,9 @@ public partial class NetClient : Node, IPlayerDirectory
         if (!_players.Contains(_self)) _players.Add(_self);
         _serverTime = w.ServerTime;
         _serverTimeAt = Time.GetTicksMsec() / 1000.0;
+        LastServerTime = w.Snapshot?.Now ?? w.ServerTime; // 0.37
+        LastServerTick = w.Snapshot?.Tick ?? -1;
+        LastServerTimeAt = _serverTimeAt;
         _seq = 0;
         _lastSent = null;
         Game = new ClientGame
@@ -474,6 +491,12 @@ public partial class NetClient : Node, IPlayerDirectory
         double now = Time.GetTicksMsec() / 1000.0;
         _serverTime = m.ServerTime + Math.Max(0, _rtt) / 2000.0;
         _serverTimeAt = now;
+        if (m.ServerTick >= LastServerTick) // 0.37 (unreliable channel: an older packet does not move the clock back)
+        {
+            LastServerTime = m.ServerTime;
+            LastServerTick = m.ServerTick;
+            LastServerTimeAt = now;
+        }
         foreach (var move in m.Moves)
         {
             if (move.NetId == LocalNetId) continue;

@@ -103,8 +103,8 @@ public partial class Main
             double lx = p.WorldX, lz = p.WorldZ;
             float ly = p.Elevation;
             p.WalkTo(c.X + c.DX * 7, c.Z + c.DZ * 7);
-            double until = Time.GetTicksMsec() + 12000;
-            while (InGame && p.HasTarget && Time.GetTicksMsec() < until)
+            double until = SimMsec() + 12000;
+            while (InGame && p.HasTarget && SimMsec() < until)
             {
                 await Frames(1);
                 double step = Dist(p.WorldX, p.WorldZ, lx, lz);
@@ -114,9 +114,14 @@ public partial class Main
                 lz = p.WorldZ;
                 ly = p.Elevation;
             }
-            p.WalkTo(sx, sz);
-            await WaitFor(() => !InGame || Dist(p.WorldX, p.WorldZ, sx, sz) < 1.5, 60);
+            // 0.37 fix: the hero waits 10 m from the foot (the flat ground FindCliff checked), not 7 m: the bigger 0.37 mine
+            // (5 deep) reaches out to about 6 m, and its cliff spot under a hero is refused (r37a/r37c: the only spot of this
+            // cliff was (68, -24) with the hero at (72.3, -23.3) inside it, so nothing snapped).
+            double bx = c.X - c.DX * 10, bz = c.Z - c.DZ * 10;
+            p.WalkTo(bx, bz);
+            await WaitFor(() => !InGame || Dist(p.WorldX, p.WorldZ, bx, bz) < 1.5, 60);
             if (!InGame) return;
+            await Frames(2);
             menu.Open();
             menu.Select(def.Id);
             while (menu.BuildRotation != 0) menu.Rotate();
@@ -124,6 +129,15 @@ public partial class Main
             await Frames(4);
             var snap = menu.MineSnap;
             var cell = menu.Cell;
+            string why = "";
+            if (snap == null && cell is { } dc)
+            {
+                // Diagnostics: the cliff spot without the free/vein filters and why the menu refused it.
+                var raw = MineRules.SnapToCliff(def, dc.X, dc.Z, 0, (gx, gz) => gen.Height(gx, gz));
+                why = raw is { } r
+                    ? Invariant($"; raw spot ({r.X}, {r.Z}) turn {r.Rotation}: {menu.CheckPlacement(def, r.X, r.Z, r.Rotation, true, 0) ?? "free"}, hero ({p.WorldX:0.0}, {p.WorldZ:0.0}), others {string.Join(" ", _world.Remotes?.Positions.Select(q => Invariant($"({q.X:0.0}, {q.Z:0.0})")) ?? Array.Empty<string>())}")
+                    : Invariant($"; no raw spot near cell ({dc.X}, {dc.Z})");
+            }
             string problem = cell is { } pc ? menu.PlaceAt(pc.X, pc.Z) : "no cell";
             menu.PointerOverride = null;
             Building Found() => cell is { } fc ? _session.Buildings.All.FirstOrDefault(b => b.Def == def.Id && b.X == fc.X && b.Z == fc.Z) : null;
@@ -133,7 +147,7 @@ public partial class Main
             var mine = Found();
             bool set = await WaitFor(() => !InGame || mine != null && _world.Buildings.NodeOf(mine.Id)?.FindChild("CliffSet", true, false) != null, 5);
             ok = snap != null && mine != null && mine.Rotation == snap.Value.Rotation && set && steepest <= WalkRules.MaxGrade * 1.15f;
-            result = Invariant($"mine #{mine?.Id.ToString() ?? "-"} at {mine?.X},{mine?.Z} turn {mine?.Rotation} snapped {snap != null} ({problem ?? "ok"}), set into the rock {set}, hero steepest climb {steepest:0.00}");
+            result = Invariant($"mine #{mine?.Id.ToString() ?? "-"} at {mine?.X},{mine?.Z} turn {mine?.Rotation} snapped {snap != null} ({problem ?? "ok"}), set into the rock {set}, hero steepest climb {steepest:0.00}{why}");
         }
         finally
         {

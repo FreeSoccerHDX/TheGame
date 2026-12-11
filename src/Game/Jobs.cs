@@ -85,11 +85,14 @@ public static class JobRules
     public const int ScanBudget = 64;
     /// <summary>
     /// 0.19 many workers: with a long queue a scan looks at a share of it (1/16, at most 4 096) instead of 64, so
-    /// 30 000 idle workers are not checked only every four minutes; <see cref="ScanTickMs"/> keeps each tick cheap.
+    /// 30 000 idle workers are not checked only every four minutes; <see cref="ScanTickChecks"/> keeps each tick cheap.
     /// </summary>
     public const int ScanQueueShare = 16, ScanBudgetMax = 4096;
-    /// <summary>0.19: the board stops for this tick after this many milliseconds of job searches (the rest follows next tick).</summary>
-    public const double ScanTickMs = 0.6;
+    /// <summary>
+    /// 0.19: the board stops for this tick after this many idle workers (the rest follows next tick). 0.37: a count
+    /// instead of 0.6 ms of a stopwatch, so the job outcome does not depend on the machine's load.
+    /// </summary>
+    public const int ScanTickChecks = 160;
 
     /// <summary>Idle workers looked at in one scan of a queue of <paramref name="queued"/> (0.19; 64 up to 1 024 queued, as before).</summary>
     public static int ScanBudgetFor(int queued) => Math.Clamp(queued / ScanQueueShare, ScanBudget, ScanBudgetMax);
@@ -201,7 +204,7 @@ public static class JobRules
     public static JobCategory CategoryOf(BuildingDef def) => Parse(def?.JobCategory) ?? JobCategory.Food;
 
     /// <summary>Workers that may build on one site at once (bigger sites take more).</summary>
-    public static int SiteWorkers(BuildingDef def) => def == null ? 1 : Math.Clamp((def.SizeX * def.SizeZ + 2) / 3, 2, 6);
+    public static int SiteWorkers(BuildingDef def) => def == null ? 1 : Math.Clamp((BuildingSizeRules.BalanceCells(def) + 2) / 3, 2, 6); // 0.37: from the 0.36 footprint
 
     /// <summary>
     /// Job category of a unit's current order (null = idle or moving). <paramref name="building"/> resolves

@@ -26,7 +26,7 @@ public partial class BuildMenu
     public int WallPreviewJoints { get; private set; }
 
     /// <summary>A wall type is chosen: clicks draw lines.</summary>
-    bool WallMode => Current == Mode.Place && DefenseRules.IsWall(_selected);
+    bool WallMode => Current == Mode.Place && WayRules.IsLine(_selected); // 0.37: paths too
     /// <summary>The left button is held: a wall line is being dragged (tests).</summary>
     public bool WallLineActive => _lineActive;
     /// <summary>Segments of the dragged line that will be built (green previews; tests).</summary>
@@ -181,7 +181,7 @@ public partial class BuildMenu
         string costText = string.Join(", ", _selected.Cost.Where(c => c != null && c.Amount > 0).Select(c => $"{ok * c.Amount} {ItemDatabase.NameOf(c.Item)}"));
         _status.Text = _lineActive
             ? $"{_selected.Name}: {ok} von {cells.Count} Abschnitten · {costText} · loslassen: bauen"
-            : $"{_selected.Name} · Linksklick halten und ziehen: Mauerlinie · Umschalt halten: mehrere · Rechtsklick: fertig";
+            : $"{_selected.Name} · Linksklick halten und ziehen: {(WayRules.IsPath(_selected) ? "Weglinie" : "Mauerlinie")} · Umschalt halten: mehrere · Rechtsklick: fertig";
         _status.AddThemeColorOverride("font_color", ok == 0 && _lineActive ? UiTheme.Warning : UiTheme.TextDim);
     }
 

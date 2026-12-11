@@ -206,14 +206,14 @@ public partial class Main
             await Frames(2);
             var s4 = FreeCell(lagerDef, (int)Math.Floor(p.WorldX) + 1, (int)Math.Floor(p.WorldZ) + 7);
             if (s4 is { } a4) menu.PlaceAt(a4.X, a4.Z);
-            ulong t0 = Time.GetTicksMsec();
+            ulong t0 = SimMsec();
             await WaitFor(() => Found(lagerDef, s4) != null, 3);
             menu.Close();
             var site4 = Found(lagerDef, s4);
             // 0.15: resting idle workers wake for open construction work within JobRules.BuildWakeSeconds, and in a full run other
             // idle village workers may take the slots first: any idle worker of the team on the site counts.
             bool dispatched = site4 != null && await WaitFor(() => _session.Units.All.Any(u => u.Team == team && u.Order == UnitOrder.Build && u.Target == site4.Id), 20);
-            double secs = (Time.GetTicksMsec() - t0) / 1000.0;
+            double secs = (SimMsec() - t0) / 1000.0;
             bool farIdle = true; // 0.15: idle workers may help anywhere (JobLogic: up to twice the build slots); only reported
             bool farBuilds = _session.Units.Get(far)?.Order == UnitOrder.Build;
             int hitsW0 = WorkSounds.BuildHits;
@@ -291,8 +291,8 @@ public partial class Main
                 {
                     // The view drops the bar a frame after the finished upsert: give it up to 2 s before logging.
                     bool gone = _world.Buildings.SiteBarValue(b.Id) == null;
-                    _mpBarDoneAt.TryAdd(b.Id, Time.GetTicksMsec());
-                    if (gone || Time.GetTicksMsec() - _mpBarDoneAt[b.Id] > 2000)
+                    _mpBarDoneAt.TryAdd(b.Id, SimMsec());
+                    if (gone || SimMsec() - _mpBarDoneAt[b.Id] > 2000)
                     {
                         _mpBars.Remove(b.Id);
                         _mpBarDoneAt.Remove(b.Id);
@@ -418,12 +418,12 @@ public partial class Main
                 if (s2 != null) break;
             }
             if (s2 is { } a2) menu.PlaceAt(a2.X, a2.Z);
-            ulong t0 = Time.GetTicksMsec();
+            ulong t0 = SimMsec();
             await WaitFor(() => !InGame || Found(lagerDef, s2) != null, 5);
             menu.Close();
             var site2 = Found(lagerDef, s2);
             bool dispatched = site2 != null && await WaitFor(() => !InGame || _session.Units.All.Any(u => u.Order == UnitOrder.Build && u.Target == site2.Id), 2.5);
-            double secs = (Time.GetTicksMsec() - t0) / 1000.0;
+            double secs = (SimMsec() - t0) / 1000.0;
             okWorkers = idle.Count > 0 && dispatched;
             workers = Inv($"site #{site2?.Id} {idle.Count} idle workers near, building after {secs:0.0} s {dispatched}");
             _session.Actions.Send(new JobPriorityCommand("build", 0));

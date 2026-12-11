@@ -24,6 +24,9 @@ public partial class BuildMenu
     MeshInstance3D _rampNode;
     TerrainEdit _rampNodeEdit;
     bool _rampNodeOk;
+    Color _rampNodeColor;
+    /// <summary>0.37: above this share of the steepest grade the preview turns yellow (steep but allowed).</summary>
+    const double RampSteepShare = 0.8;
     /// <summary>Series of the last ramp sent (the hero builds the confirmed site).</summary>
     int _rampSeries = -1;
 
@@ -43,12 +46,15 @@ public partial class BuildMenu
     /// <summary>The local check of a ramp between two points: lock, figure, reach, shape, obstacles, cost. Null = allowed.</summary>
     public string RampCheck(double ax, double az, double bx, double bz) => RampCheck(MakeRamp(ax, az, bx, bz));
 
+    /// <summary>0.37: the chosen ramp type (earth or stone ramp).</summary>
+    BuildingDef RampDef => RampRules.IsRamp(_selected) ? _selected : BuildingDatabase.Get(RampRules.SiteDef);
+
     TerrainEdit MakeRamp(double ax, double az, double bx, double bz) =>
-        _world?.Generator == null ? null : RampRules.Make(ax, az, bx, bz, (x, z) => _world.Generator.Height(x, z));
+        _world?.Generator == null ? null : RampRules.Make(ax, az, bx, bz, (x, z) => _world.Generator.Height(x, z), RampDef);
 
     string RampCheck(TerrainEdit e)
     {
-        var def = BuildingDatabase.Get(RampRules.SiteDef);
+        var def = RampDef;
         if (e == null || def == null || _session == null || _world == null) return BuildRules.TextNoRoom;
         if (LockOf?.Invoke(def) is { } locked) return locked;
         var p = _world.Player;
@@ -86,7 +92,8 @@ public partial class BuildMenu
             _seriesOpen = true;
         }
         _rampSeries = _series;
-        _session.Actions.Send(new PlaceRampCommand(ax, az, bx, bz));
+        var def = RampDef;
+        _session.Actions.Send(new PlaceRampCommand(ax, az, bx, bz, def?.Id == RampRules.SiteDef ? null : def?.Id)); // 0.37: stone ramp
         RampsSent++;
         return null;
     }
@@ -110,6 +117,7 @@ public partial class BuildMenu
             _rampEdit = null;
             _rampProblem = null;
             ShowRampNode(null, true);
+            HideWayLabels(); // 0.37
             return;
         }
         if (!_rampHasStart)
@@ -117,11 +125,13 @@ public partial class BuildMenu
             _rampEdit = MakeRamp(wx, wz, wx, wz);
             _rampProblem = null;
             ShowRampNode(_rampEdit, true);
+            ShowRampLabels(_rampEdit); // 0.37
             return;
         }
         _rampEdit = MakeRamp(_rampSX, _rampSZ, wx, wz);
         _rampProblem = RampCheck(_rampEdit);
         ShowRampNode(_rampEdit, _rampProblem == null);
+        ShowRampLabels(_rampEdit); // 0.37: heights at both ends and the rise (BuildMenuWays.cs)
     }
 
     /// <summary>A left click in ramp mode: first the start point, then the ramp is sent (Shift: the tool stays chosen).</summary>
@@ -160,6 +170,7 @@ public partial class BuildMenu
         _rampEdit = null;
         _rampProblem = null;
         ShowRampNode(null, true);
+        HideWayLabels(); // 0.37
     }
 
     void ShowRampNode(TerrainEdit e, bool ok)
@@ -175,13 +186,15 @@ public partial class BuildMenu
             _world.AddChild(_rampNode);
             _rampNodeEdit = null;
         }
-        bool same = _rampNodeEdit != null && ok == _rampNodeOk && Math.Abs(_rampNodeEdit.X0 - e.X0) < 0.05 && Math.Abs(_rampNodeEdit.Z0 - e.Z0) < 0.05
+        var color = !ok ? RampView.InvalidColor : e.Grade > RampRules.MaxGradeOf(e) * RampSteepShare ? RampView.SteepColor : RampView.ValidColor; // 0.37: yellow when steep
+        bool same = _rampNodeEdit != null && ok == _rampNodeOk && _rampNodeColor == color && Math.Abs(_rampNodeEdit.X0 - e.X0) < 0.05 && Math.Abs(_rampNodeEdit.Z0 - e.Z0) < 0.05
                     && Math.Abs(_rampNodeEdit.X1 - e.X1) < 0.05 && Math.Abs(_rampNodeEdit.Z1 - e.Z1) < 0.05;
         if (!same)
         {
-            _rampNode.Mesh = RampView.Ribbon(e, ok ? RampView.ValidColor : RampView.InvalidColor);
+            _rampNode.Mesh = RampView.Ribbon(e, color);
             _rampNodeEdit = e;
             _rampNodeOk = ok;
+            _rampNodeColor = color;
         }
         _rampNode.Position = new Vector3((float)(e.X0 - _world.OriginX), 0f, (float)(e.Z0 - _world.OriginZ));
         _rampNode.Visible = true;
@@ -200,14 +213,15 @@ public partial class BuildMenu
             return $"{name}: {_rampProblem}";
         }
         var e = _rampEdit;
-        return string.Format(German, "{0} · {1:0} m lang, {2:0.0} m hoch, Steigung {3:0} % · Linksklick: graben · Rechtsklick: zurück",
-            name, e.Length, e.H1 - e.H0, e.Grade * 100);
+        // 0.37: the heights at both ends too (also shown at the ends in the world).
+        return string.Format(German, "{0} · unten {4:0.0} m → oben {5:0.0} m · {1:0} m lang, {2:0.0} m hoch, Steigung {3:0} % (höchstens {6:0} %) · Linksklick: graben · Rechtsklick: zurück",
+            name, e.Length, e.H1 - e.H0, e.Grade * 100, e.H0, e.H1, RampRules.MaxGradeOf(e) * 100);
     }
 
     /// <summary>The authority confirmed a ramp of the local player: its site counts as placed by a click (the hero builds it).</summary>
     void OnRampEvent(TerrainEditEvent te)
     {
-        if (te.Removed || te.Edit == null || te.Edit.Done || te.ByNetId != _actions?.LocalNetId || te.ByNetId == 0) return;
+        if (te.Removed || te.Edit == null || te.Edit.Done || PadRules.IsPad(te.Edit) || te.ByNetId != _actions?.LocalNetId || te.ByNetId == 0) return; // 0.37: levelling: OnLevelEvent
         var site = _session?.Buildings.Get(te.Edit.Site);
         if (site == null || _rampSeries < 0) return;
         PlacedByClick?.Invoke(site, _rampSeries);

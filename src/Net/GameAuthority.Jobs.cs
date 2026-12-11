@@ -550,12 +550,11 @@ public sealed partial class GameAuthority
         // board per scan as before), so a big backlog of idle workers gives no spikes.
         int n = Math.Min(_scanLeft, Math.Max(perTick, (int)Math.Ceiling(Math.Max(_scanBudget, JobRules.ScanBudget) * dt / JobRules.ScanInterval)));
         _scanLeft -= n;
-        long boxStart = System.Diagnostics.Stopwatch.GetTimestamp();
-        long box = (long)(JobRules.ScanTickMs * System.Diagnostics.Stopwatch.Frequency / 1000.0);
         for (int i = 0; i < n && _jobQueue.Count > 0; i++)
         {
-            // 0.19: time box for big scans (never below the old 64-per-scan pace); the rest goes on next tick.
-            if (i >= perTick && System.Diagnostics.Stopwatch.GetTimestamp() - boxStart > box)
+            // 0.19: box for big scans (never below the old 64-per-scan pace); the rest goes on next tick.
+            // 0.37: a count of workers per tick (JobRules.ScanTickChecks), not milliseconds: deterministic under load.
+            if (i >= Math.Max(perTick, JobRules.ScanTickChecks))
             {
                 _scanLeft += n - i;
                 break;

@@ -41,6 +41,7 @@ public partial class Main
         InitTech(authority, session, testSites); // 0.12 (MainTech.cs)
         InitTerrain(authority, session, gen); // 0.14 ramps (MainTerrain.cs)
         ConvertOldTerrain(authority, save); // 0.35: worlds from before the terrain levels, once (MainTerrainMigration.cs)
+        ConvertOldBuildingSizes(authority, save); // 0.37: bigger buildings in worlds from before 0.37, once (MainBuildingSizes.cs)
         if (authority.KeepOldMineVeins() is > 0 and var oldMines) GD.Print($"[village] {oldMines} mines of an older save keep their ore share"); // 0.36 (GameAuthority.Mine.cs)
         InitCaves(authority, session, gen); // 0.16 caves (MainCaves.cs)
         InitFactions(authority, session, gen); // 0.17 NPC factions and settlements (MainFactions.cs)

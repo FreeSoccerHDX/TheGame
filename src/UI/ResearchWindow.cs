@@ -382,8 +382,10 @@ public partial class ResearchWindow : Control
 
     /// <summary>Short line about what a research building is for (town centre fixed, others: its description).</summary>
     static string BuildingInfo(string def) => def == VillageRules.TownCenter
-        ? "Aufstieg in die nächste Stufe und allgemeine Forschung (Verwaltung, Lager, Grundlagen). Arbeiter-, Kriegs- und Werkstattforschung gibt es in Schule, Kaserne und Labor."
-        : (BuildingDatabase.Get(def)?.Description ?? "") + " Nur hier: die Forschung dieses Gebäudes.";
+        ? "Aufstieg in die nächste Stufe und allgemeine Forschung (Verwaltung, Lager, Grundlagen). Arbeiter-, Kriegs- und Werkstattforschung gibt es in Schule, Kriegsakademie und Labor."
+        : def == WarAcademyRules.WarAcademy // 0.37
+            ? "Alle Kriegsforschung: neue Truppenarten, Waffen und Rüstung der Truppen, Wachtürme, Mauern und der Held. Kaserne, Schießstand und Stall bilden nur noch aus."
+            : (BuildingDatabase.Get(def)?.Description ?? "") + " Nur hier: die Forschung dieses Gebäudes.";
 
     void Refresh()
     {
@@ -418,7 +420,9 @@ public partial class ResearchWindow : Control
         _info.Text = info;
         bool town = _building == VillageRules.TownCenter;
         var a = TechDatabase.Ages.FirstOrDefault(x => x.Index == _ageTab);
-        if (a != null)
+        _tabs.Visible = !IsTree; // 0.37: the Kriegsakademie shows all its ages at once as a tree
+        if (IsTree) _rows.AddChild(Tree(t, current));
+        else if (a != null)
         {
             var techs = TechRules.TechsOf(_building).Where(x => Math.Max(0, TechDatabase.AgeIndex(x.Age)) == a.Index).ToList();
             // Each age is a band of its own colour (0.12 user feedback: the ages must be easy to tell apart).
@@ -442,6 +446,82 @@ public partial class ResearchWindow : Control
             foreach (var tech in techs) cards.AddChild(TechCard(tech, t));
         }
         RefreshQueue(t);
+    }
+
+    // ---------------------------------------------------------------- 0.37: Kriegsakademie as a tree
+
+    /// <summary>0.37: the page of the Kriegsakademie is a tree (rows = branches, columns = ages) instead of age tabs.</summary>
+    public bool IsTree => _building == WarAcademyRules.WarAcademy;
+
+    /// <summary>0.37 (tests): the branch rows of the tree shown ("" when the page is no tree).</summary>
+    public List<string> TreeRows { get; } = new();
+
+    const float BranchWidth = 132, ArrowWidth = 26;
+
+    /// <summary>
+    /// 0.37: one row per branch (Truppenarten, Waffen der Truppen, Rüstung, Fernkampf, Wachtürme, Mauern, Held), one column per
+    /// age with techs here; "→" between two columns where a tech needs one of the column before. The cards are the usual
+    /// tech cards (state, effects table, cost table, "Erforschen"/"Abbrechen").
+    /// </summary>
+    Control Tree(TechTeamData t, int current)
+    {
+        TreeRows.Clear();
+        var ages = TabAges();
+        var techs = WarAcademyRules.Techs();
+        var grid = new GridContainer { Name = "Tree", Columns = 1 + ages.Count * 2 - 1, MouseFilter = MouseFilterEnum.Ignore };
+        grid.AddThemeConstantOverride("h_separation", 6);
+        grid.AddThemeConstantOverride("v_separation", 8);
+        // header: the ages
+        grid.AddChild(TreeLabel("Zweig", "Zweige der Kriegsforschung; jede Spalte ist ein Zeitalter.\nEin Pfeil heißt: die Forschung rechts braucht die links.", UiTheme.TextDim));
+        for (int i = 0; i < ages.Count; i++)
+        {
+            if (i > 0) grid.AddChild(CraftingStyle.Quiet(new Control { CustomMinimumSize = new Vector2(ArrowWidth, 0) }));
+            var head = new PanelContainer { Name = "TreeAge_" + ages[i].Id, CustomMinimumSize = new Vector2(CardWidth, 0), MouseFilter = MouseFilterEnum.Pass };
+            var c = AgeColor(ages[i].Index);
+            head.AddThemeStyleboxOverride("panel", UiTheme.Box(c with { A = ages[i].Index <= current ? 0.25f : 0.12f }, 6, c with { A = 0.7f }, 1, 10, 4));
+            string state = ages[i].Index == current ? "aktuell" : ages[i].Index < current ? "erreicht" : "noch nicht erreicht";
+            head.TooltipText = $"{ages[i].Name}: {state}";
+            head.AddChild(CraftingStyle.Text($"Stufe {ages[i].Index + 1} · {ages[i].Name}", 14, c.Lightened(0.25f), bold: true));
+            grid.AddChild(head);
+        }
+        foreach (string branch in WarAcademyRules.UsedBranches())
+        {
+            var inRow = techs.Where(x => WarAcademyRules.BranchOf(x) == branch).ToList();
+            if (inRow.Count == 0) continue;
+            TreeRows.Add(branch);
+            grid.AddChild(TreeLabel(branch, WarAcademyRules.BranchInfo(branch), UiTheme.Text));
+            for (int i = 0; i < ages.Count; i++)
+            {
+                var here = inRow.Where(x => Math.Max(0, TechDatabase.AgeIndex(x.Age)) == ages[i].Index).ToList();
+                if (i > 0)
+                {
+                    var before = inRow.Where(x => Math.Max(0, TechDatabase.AgeIndex(x.Age)) == ages[i - 1].Index).Select(x => x.Id).ToHashSet();
+                    bool link = here.Any(x => x.Requires.Any(before.Contains));
+                    var arrow = CraftingStyle.Text(link ? "→" : "", 26, UiTheme.AccentHover, bold: true);
+                    arrow.Name = "Arrow";
+                    arrow.CustomMinimumSize = new Vector2(ArrowWidth, 0);
+                    arrow.HorizontalAlignment = HorizontalAlignment.Center;
+                    arrow.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+                    grid.AddChild(arrow);
+                }
+                var cell = CraftingStyle.Quiet(UiTheme.VBox(8));
+                cell.CustomMinimumSize = new Vector2(CardWidth, 0);
+                foreach (var tech in here) cell.AddChild(TechCard(tech, t));
+                grid.AddChild(cell);
+            }
+        }
+        return grid;
+    }
+
+    static Control TreeLabel(string text, string tooltip, Color color)
+    {
+        var box = new PanelContainer { CustomMinimumSize = new Vector2(BranchWidth, 0), MouseFilter = MouseFilterEnum.Pass, TooltipText = tooltip };
+        box.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.06f, 0.10f, 0.13f, 0.85f), 8, new Color(1, 1, 1, 0.05f), 1, 10, 6));
+        var l = CraftingStyle.Text(text, 15, color, bold: true);
+        l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        l.CustomMinimumSize = new Vector2(BranchWidth - 20, 0);
+        box.AddChild(l);
+        return box;
     }
 
     void RefreshTabs(TechTeamData t, List<AgeDef> ages, int current)

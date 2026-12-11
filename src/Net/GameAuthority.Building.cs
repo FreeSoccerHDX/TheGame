@@ -50,7 +50,7 @@ public sealed partial class GameAuthority
         var f = Footprint.Of(def, x, z, rotation);
         // Levels (stage 11): range, allowed levels, platform support, stairs landing; buildings on
         // platforms skip the ground, node and player checks, overlap counts per level.
-        string levelProblem = LevelRules.Problem(def, x, z, rotation, level, buildings);
+        string levelProblem = LevelRules.Problem(def, x, z, rotation, level, buildings, groundAt); // 0.37: stone stairs check the ground at the top
         if (levelProblem != null) return levelProblem;
         bool elevated = LevelRules.Elevated(def, level);
 
@@ -73,7 +73,7 @@ public sealed partial class GameAuthority
                 lo = Math.Min(lo, h);
                 hi = Math.Max(hi, h);
             }
-            if (hi - lo > DefenseRules.MaxSlope(def) && !PowerRules.NeedsWater(def)) return BuildRules.TextTooSteep; // 0.14: walls steeper
+            if (hi - lo > DefenseRules.MaxSlope(def) && !PowerRules.NeedsWater(def) && !WayRules.IsFreeStairs(def)) return BuildRules.TextTooSteep; // 0.14: walls steeper; 0.37: stone stairs follow the slope
         }
 
         if (buildings != null)
@@ -99,7 +99,7 @@ public sealed partial class GameAuthority
         string mineProblem = elevated ? null : MinePlacementProblem(def, f, rotation, groundAt); // 0.13; 0.36: a mine with its back against a rock wall (GameAuthority.Mine.cs)
         if (mineProblem != null) return mineProblem;
 
-        if (players != null && !elevated && !LevelRules.IsPlatform(def))
+        if (players != null && !elevated && !LevelRules.IsPlatform(def) && !WayRules.IsPath(def)) // 0.37: a path may go under a figure
         {
             foreach (var (px, pz) in players)
             {
@@ -172,6 +172,7 @@ public sealed partial class GameAuthority
         }
         FixMineVein(building, def); // 0.36: a mine keeps the vein it was placed on (GameAuthority.Mine.cs)
         Buildings.Add(building);
+        StepUnitsOutOf(building); // fix 0.37: workers standing where the site goes step aside (GameAuthority.Village.cs)
         Sink?.Broadcast(new BuildingUpsertEvent(building.Clone(), netId));
         Events?.Publish(new BuildingPlaced(netId, building.Id, building.Def));
         SyncInventory(netId, p);

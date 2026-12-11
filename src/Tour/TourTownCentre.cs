@@ -113,7 +113,7 @@ public partial class Main
             Click(w.TabRect(VillageWindow.TabVillage).GetCenter()); // 0.32: the well sits on the tab "Dorf"
             await Frames(3);
             bool shown = !w.DrinkShown; // 0.34: gone
-            ulong t0 = Time.GetTicksMsec();
+            ulong t0 = SimMsec();
             _session.Actions.Send(new TownDrinkCommand(tc.Id));
             await Frames(3);
             bool started = _authority.IsDrinkingAtTownCentre(NetConst.HostNetId);
@@ -122,7 +122,7 @@ public partial class Main
             double bar = mid / PlayerVitals.Max;
             await Shot(dir, "towncentre_drink");
             bool full = await WaitFor(() => !_authority.IsDrinkingAtTownCentre(NetConst.HostNetId), 12);
-            double secs = (Time.GetTicksMsec() - t0) / 1000.0;
+            double secs = (SimMsec() - t0) / 1000.0;
             await Frames(2);
             bool rose = mid > 31f && mid < 80f && bar > 0.3 && full && vitals.Water >= PlayerVitals.Max - 0.01f && secs >= 3;
             int stockAfter = store.Count(team, W), paid = 60 - stockAfter; // 70 points = 35 units
@@ -253,7 +253,7 @@ public partial class Main
     /// </summary>
     async Task MpTownCentre()
     {
-        ulong start = Time.GetTicksMsec();
+        ulong start = SimMsec();
         var p = _world.Player;
         var inv = _session.Inventory;
         var store = _session.Village;
@@ -321,7 +321,7 @@ public partial class Main
             bool drinkPressed = !w.DrinkShown;
             _session.Actions.Send(new TownDrinkCommand(tc.Id));
             bool started = await WaitFor(() => !InGame || tcDrinking, 5);
-            ulong t0 = Time.GetTicksMsec();
+            ulong t0 = SimMsec();
             var seen = new List<float>();
             void OnVitals()
             {
@@ -332,7 +332,7 @@ public partial class Main
             v.Changed -= OnVitals;
             _session.Actions.EventReceived -= OnDrink;
             if (!InGame) return;
-            double secs = (Time.GetTicksMsec() - t0) / 1000.0;
+            double secs = (SimMsec() - t0) / 1000.0;
             int steps = seen.Count(x => x > 41f && x < PlayerVitals.Max - 1f);
             await WaitFor(() => !InGame || store.Count(team, W) <= stockBefore - 29, 3);
             int stockAfter = store.Count(team, W);
@@ -348,7 +348,7 @@ public partial class Main
             // 0.31: the hero drinks at the well (free), the town centre then refers to the well.
             bool wellDrink = InGame && await MpWellDrink(tc);
             ok = granted && pressed && took && drank && wellOk && wellDrink;
-            result = Inv($"town centre #{tc.Id}, withdrew 5 stone {took}, drank to full {drank}, well fills {wellOk}, drinks at the well {wellDrink} in {(Time.GetTicksMsec() - start) / 1000.0:0.0} s");
+            result = Inv($"town centre #{tc.Id}, withdrew 5 stone {took}, drank to full {drank}, well fills {wellOk}, drinks at the well {wellDrink} in {(SimMsec() - start) / 1000.0:0.0} s");
         }
         finally
         {
@@ -395,15 +395,15 @@ public partial class Main
             var sipAt = new List<double>();
             var sipPhase = new List<float>();
             bool gesture = false;
-            double s0 = Time.GetTicksMsec() / 1000.0;
+            double s0 = SimMsec() / 1000.0;
             float lastW = v.Water;
-            while (InGame && Time.GetTicksMsec() / 1000.0 - s0 < 20 && !(p.WellDrinkId == 0 && v.Water >= PlayerVitals.Max - 0.6f))
+            while (InGame && SimMsec() / 1000.0 - s0 < 20 && !(p.WellDrinkId == 0 && v.Water >= PlayerVitals.Max - 0.6f))
             {
                 await Frames(1);
                 if (p.WellDrinkId == well.Id && p.IsWorking && p.WorkLabel == World.PlayerCharacter.TextWellDrinking) gesture = true;
                 if (v.Water > lastW + 1f)
                 {
-                    sipAt.Add(Time.GetTicksMsec() / 1000.0 - s0);
+                    sipAt.Add(SimMsec() / 1000.0 - s0);
                     sipPhase.Add(p.WorkPhase);
                 }
                 lastW = v.Water;

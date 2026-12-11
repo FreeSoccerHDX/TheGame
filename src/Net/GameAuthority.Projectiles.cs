@@ -166,6 +166,7 @@ public sealed partial class GameAuthority
     {
         RefreshLosWalls();
         if (_losWalls.Count == 0) return false;
+        if (OverWalls(ax, az, bx, bz)) return false; // 0.37: from (or at) a wall walk the arrow flies over walls (GameAuthority.Ways.cs)
         double minX = Math.Min(ax, bx) - 1, maxX = Math.Max(ax, bx) + 1, minZ = Math.Min(az, bz) - 1, maxZ = Math.Max(az, bz) + 1;
         foreach (var f in _losWalls)
         {

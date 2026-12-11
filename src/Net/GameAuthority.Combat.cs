@@ -354,12 +354,8 @@ public sealed partial class GameAuthority
     void SendHit(CombatHitEvent e, double x, double z)
     {
         if (Sink == null) return;
-        double r2 = CombatRules.HitEventRadius * CombatRules.HitEventRadius;
         foreach (var (netId, p) in _players)
-        {
-            double dx = p.X - x, dz = p.Z - z;
-            if (dx * dx + dz * dz <= r2 || netId == e.TargetNet || netId == e.ByNet) Sink.Send(netId, e);
-        }
+            if (PlayerSees(netId, p, x, z, CombatRules.HitEventRadius) || netId == e.TargetNet || netId == e.ByNet) Sink.Send(netId, e); // 0.37: or near the camera point
     }
 
     /// <summary>An enemy was hit: it turns on the attacker (aggressive modes) or runs away (peaceful).</summary>
@@ -495,6 +491,7 @@ public sealed partial class GameAuthority
             c.TargetNet = 0;
             c.Running = raiding;
             if (raiding && SiegeStep(u, b, c, kind, dt)) return; // 0.14: walls and buildings, roughly (GameAuthority.Defense.cs)
+            if (!raiding && PortalSiegeStep(u, b, c, kind, hx, hz, leash, dt)) return; // 0.37: portals near bandits (GameAuthority.Portals.cs)
             WanderStep(u, b, c, kind, hx, hz, raiding ? 8 : kind.WanderRadius, dt);
             return;
         }
@@ -555,7 +552,7 @@ public sealed partial class GameAuthority
                 c.Running = true;
                 bool blocked = kind.Range > 0 && d <= reach && ShotBlockedFor(u.Id, u.X, u.Z, tx, tz); // 0.36: a wall in the way: close in instead
                 if (blocked) reach = kind.Reach + kind.Radius + tr;
-                if (d <= reach && !blocked)
+                if (d <= reach && !blocked && !(kind.Range <= 0 && HeightGap(u.X, u.Z, tx, tz))) // 0.37: no melee up onto a wall walk
                 {
                     StopWalking(b);
                     c.HasChase = false;
@@ -578,6 +575,7 @@ public sealed partial class GameAuthority
             c.Returning = false;
             return;
         }
+        if (!raiding && !c.Returning && PortalSiegeStep(u, b, c, kind, hx, hz, leash, dt)) return; // 0.37: portals near bandits (GameAuthority.Portals.cs)
         if (c.Returning)
         {
             c.Running = false;
@@ -610,12 +608,8 @@ public sealed partial class GameAuthority
         }
         if (Sink == null) return;
         var e = new UnitStrikeEvent(u.Id, windup);
-        double r2 = CombatRules.HitEventRadius * CombatRules.HitEventRadius;
         foreach (var (netId, p) in _players)
-        {
-            double dx = p.X - u.X, dz = p.Z - u.Z;
-            if (dx * dx + dz * dz <= r2 || netId == net) Sink.Send(netId, e);
-        }
+            if (PlayerSees(netId, p, u.X, u.Z, CombatRules.HitEventRadius) || netId == net) Sink.Send(netId, e); // 0.37: or near the camera point
     }
 
     /// <summary>0.32: the swing comes down: damage if the target is still there and within reach (plus a little slack).</summary>

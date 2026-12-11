@@ -181,6 +181,7 @@ den Faktor `ModifierFactor(team, key)` = 1 + Summe / 100 ab. Eigene Schlüssel s
 | `tower.range`, `tower.damage` | + % | Reichweite bzw. Pfeilschaden der Wachtürme (0.15) |
 | `wall.health` | + % | Haltbarkeit von Palisaden, Toren und Türmen (Schaden ÷ Faktor) (0.15) |
 | `hero.damage` | + % | Waffenschaden des Helden (0.15) |
+| `portal.fee`, `portal.range` | ± % | 0.37: Reisekosten der Portale (negativ = billiger, höchstens bis 20 %) bzw. ihre Reichweite (Grund 400 m) |
 
 ### Attribute, Modifikatoren und Runen (0.16)
 

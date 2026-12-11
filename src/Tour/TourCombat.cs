@@ -247,21 +247,20 @@ public partial class Main
         int r0 = p.Respawns;
         double fx = p.WorldX, fz = p.WorldZ;
         // 0.32 combat timing: every bite starts with a UnitStrikeEvent and its damage arrives one wind-up later.
-        // 0.34: events are seen once per client frame; under heavy load (parallel test shards) a frame can be long, so
-        // each gap carries the lengths of the frames that saw the bite start and its damage.
-        var strikeAt = new Dictionary<long, (double At, double Frame)>();
-        var gaps = new List<(double Gap, double StrikeFrame, double HitFrame)>();
+        // 0.37: measured in the server's simulation ticks (GameEvent.Tick of both events), so a slow frame of this
+        // client or of the server changes nothing: the gap is the wind-up in ticks (±1).
+        var strikeAt = new Dictionary<long, long>();
+        var gaps = new List<long>();
         int strikes = 0;
         int meNet = _session.Actions.LocalNetId;
         void OnStrike(GameEvent e)
         {
-            double now = Time.GetTicksMsec() / 1000.0;
             if (e is UnitStrikeEvent st)
             {
                 strikes++;
-                strikeAt[st.Unit] = (now, GetProcessDeltaTime());
+                strikeAt[st.Unit] = st.Tick;
             }
-            else if (e is CombatHitEvent h && h.TargetNet == meNet && strikeAt.Remove(h.By, out var t0)) gaps.Add((now - t0.At, t0.Frame, GetProcessDeltaTime()));
+            else if (e is CombatHitEvent h && h.TargetNet == meNet && strikeAt.Remove(h.By, out long t0)) gaps.Add(h.Tick - t0);
         }
         _session.Actions.EventReceived += OnStrike;
         _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, fx + awayX * 2.5, fz + awayZ * 2.5, 6));
@@ -269,8 +268,8 @@ public partial class Main
         _session.Actions.EventReceived -= OnStrike;
         {
             float windup = CombatRules.WindupSeconds(EnemyDatabase.Get(CombatRules.Wolf));
-            bool timed = gaps.Count > 0 && gaps.All(g => g.Gap > windup - 0.15 - g.StrikeFrame && g.Gap < windup + 0.3 + g.HitFrame);
-            GD.Print(Inv($"[mp] combat: strike timing starts={strikes} bites={gaps.Count} wind-up={windup:0.00} gaps={(gaps.Count > 0 ? gaps.Min(g => g.Gap) : 0):0.00}..{(gaps.Count > 0 ? gaps.Max(g => g.Gap) : 0):0.00} longest frame={(gaps.Count > 0 ? gaps.Max(g => Math.Max(g.StrikeFrame, g.HitFrame)) : 0):0.00} ok={timed}"));
+            bool timed = gaps.Count > 0 && gaps.All(g => TicksMatch(g, windup));
+            GD.Print(Inv($"[mp] combat: strike timing starts={strikes} bites={gaps.Count} wind-up={windup:0.00} s = {Math.Ceiling(windup / GameAuthority.TickSeconds - 1e-6):0} ticks, gaps={(gaps.Count > 0 ? gaps.Min() : 0)}..{(gaps.Count > 0 ? gaps.Max() : 0)} ticks ok={timed}"));
         }
         _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, fx, fz, 0));
         if (!InGame) return;

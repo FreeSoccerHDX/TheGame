@@ -175,8 +175,8 @@ public partial class Main
     async Task MpEventsHost(double timeout)
     {
         var store = _session.WorldEvents;
-        ulong start = Time.GetTicksMsec();
-        double Left() => timeout - (Time.GetTicksMsec() - start) / 1000.0;
+        ulong start = SimMsec();
+        double Left() => timeout - (SimMsec() - start) / 1000.0;
         bool seen = await WaitFor(() => !InGame || store.OpenQuestion?.Event == "event.wolf_tracks", Math.Max(1, Left()));
         if (!InGame || !seen) return;
         var q = store.OpenQuestion;

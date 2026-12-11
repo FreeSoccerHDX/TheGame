@@ -42,16 +42,28 @@ public partial class Main
         var workers = new List<long>();
         var window = GetWindow();
         var size0 = window.Size;
-        var strikeAt = new Dictionary<long, double>();
-        var samples = new List<(long By, double Gap, float Phase, bool Swinging)>();
-        double Clock() => Time.GetTicksMsec() / 1000.0;
+        // 0.37: blow timing in simulation ticks (GameEvent.Tick of the UnitStrikeEvent and of the damage), the swing phase
+        // from the model's blow anchored at its strike tick (WorkerModel.PhaseAtTick) - no frame or wall time.
+        // An archer's blow is the release: the arrow (TroopArrowEvent) leaves at the wind-up, its damage lands one flight
+        // later; the gap and the phase are taken at the release, the flight is checked on its own.
+        var strikeAt = new Dictionary<long, long>();
+        var arrowAt = new Dictionary<long, (long Tick, double Dist)>();
+        var samples = new List<(long By, long Gap, float Phase, bool Swinging, bool FlightOk)>();
         void OnEvent(GameEvent e)
         {
-            if (e is UnitStrikeEvent s && _session.Units.Get(s.Unit) is { } su && !CombatRules.IsHostile(su)) strikeAt[s.Unit] = Clock();
-            else if (e is CombatHitEvent h && h.By != 0 && strikeAt.Remove(h.By, out double t0))
+            if (e is UnitStrikeEvent s && _session.Units.Get(s.Unit) is { } su && !CombatRules.IsHostile(su))
+            {
+                strikeAt[s.Unit] = s.Tick;
+                arrowAt.Remove(s.Unit);
+            }
+            else if (e is TroopArrowEvent ta && ta.Unit != 0 && strikeAt.ContainsKey(ta.Unit)) arrowAt[ta.Unit] = (ta.Tick, Dist(ta.FromX, ta.FromZ, ta.ToX, ta.ToZ));
+            else if (e is CombatHitEvent h && h.By != 0 && strikeAt.Remove(h.By, out long t0))
             {
                 var m = units.ModelOf(h.By);
-                samples.Add((h.By, Clock() - t0, m?.WorkPhase ?? -1f, m?.Striking ?? false));
+                bool shot = arrowAt.Remove(h.By, out var ar);
+                long at = shot ? ar.Tick : h.Tick;
+                bool flightOk = !shot || TicksMatch(h.Tick - ar.Tick, ProjectileRules.FlightSeconds(ar.Dist));
+                samples.Add((h.By, at - t0, m?.PhaseAtTick(at) ?? -1f, m != null && m.StrikeTick == t0, flightOk));
             }
         }
         _session.Actions.EventReceived += OnEvent;
@@ -218,11 +230,11 @@ public partial class Main
                     return samples.Skip(before).Count(s => s.By == a.Id) >= 2 || wolf == null || _session.Units.Get(wolf.Id) == null;
                 }, 20);
                 var mine = samples.Skip(before).Where(s => s.By == a.Id).ToList();
-                bool timed = mine.Count >= 2 && mine.All(s => Math.Abs(s.Gap - windup) < 0.2);
-                bool inSwing = mine.Count >= 2 && mine.All(s => s.Swinging && Math.Abs(s.Phase - WorkerModel.HitPhase) < 0.15f);
+                bool timed = mine.Count >= 2 && mine.All(s => TicksMatch(s.Gap, windup) && s.FlightOk);
+                bool inSwing = mine.Count >= 2 && mine.All(s => s.Swinging && SwingAtHit(s.Phase, windup));
                 bool arrows = name != "Bogenschütze" || _world.Buildings.ArrowsSeen > arrows0;
                 if (name == "Krieger") await Shot(dir, "soldiers_strike");
-                GD.Print(Inv($"[auto] soldiers: strike {name} blows {mine.Count}, wind-up {windup:0.00} s, damage after {string.Join("/", mine.Select(s => s.Gap.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))} s, swing phase at the hit {string.Join("/", mine.Select(s => s.Phase.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))} (hit {WorkerModel.HitPhase:0.00}), arrows {arrows} ok={timed && inSwing && arrows}"));
+                GD.Print(Inv($"[auto] soldiers: strike {name} blows {mine.Count}, wind-up {windup:0.00} s = {Math.Ceiling(windup / GameAuthority.TickSeconds - 1e-6):0} ticks, damage (archer: release) after {string.Join("/", mine.Select(s => s.Gap + (s.FlightOk ? "" : "!flight")))} ticks, swing phase at the hit {string.Join("/", mine.Select(s => s.Phase.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))} (hit {WorkerModel.HitPhase:0.00}), arrows {arrows} ok={timed && inSwing && arrows}"));
                 _authority.ClearEnemies(g.X, g.Z, 60);
                 _authority.ClearTroops(team);
                 foreach (long id in workers) _authority.RemoveUnit(id);
@@ -267,26 +279,25 @@ public partial class Main
     {
         var p = _world.Player;
         var store = _session.Units;
-        var strikeAt = new Dictionary<long, (double At, double Frame)>();
-        // 0.34: events are seen once per client frame; with slow frames (heavy machine load, parallel test shards) a
-        // receive time is late by up to that frame's length: each gap carries both frame lengths, each phase its own.
-        var gaps = new List<(double Gap, double StrikeFrame, double HitFrame)>();
-        var phases = new List<(float Phase, double Frame)>();
+        // 0.37: the blow's wind-up in the server's simulation ticks (GameEvent.Tick of the UnitStrikeEvent and of the
+        // CombatHitEvent) and the swing phase of the client's model at the damage tick (WorkerModel.PhaseAtTick, anchored
+        // at the strike tick): no frame lengths or wall time, a loaded machine changes nothing.
+        var strikeAt = new Dictionary<long, long>();
+        var gaps = new List<long>();
+        var phases = new List<float>();
         int strikes = 0;
         void OnEvent(GameEvent e)
         {
-            double now = Time.GetTicksMsec() / 1000.0;
             if (e is UnitStrikeEvent st && store.Get(st.Unit) is { } su && MilitaryRules.IsSoldier(su))
             {
                 strikes++;
-                strikeAt[st.Unit] = (now, GetProcessDeltaTime());
+                strikeAt[st.Unit] = st.Tick;
             }
-            else if (e is CombatHitEvent h && h.By != 0 && strikeAt.Remove(h.By, out var t0))
+            else if (e is CombatHitEvent h && h.By != 0 && strikeAt.Remove(h.By, out long t0))
             {
-                double frame = GetProcessDeltaTime();
-                gaps.Add((now - t0.At, t0.Frame, frame));
+                gaps.Add(h.Tick - t0);
                 var m = _world.Units?.ModelOf(h.By);
-                phases.Add((m != null && m.Striking ? m.WorkPhase : -1f, frame));
+                phases.Add(m != null && m.StrikeTick == t0 ? m.PhaseAtTick(h.Tick) : -1f);
             }
         }
         _session.Actions.EventReceived += OnEvent;
@@ -304,15 +315,12 @@ public partial class Main
                 return;
             }
             _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, k.X + 1.6, k.Z, 1));
-            // The swing phase is only meaningful on smooth frames (< 0.1 s): collect up to 8 blows for 2 such samples.
-            const double smooth = 0.1;
-            await WaitFor(() => !InGame || (gaps.Count >= 3 && phases.Count(ph => ph.Frame < smooth) >= 2) || gaps.Count >= 8, 45);
+            await WaitFor(() => !InGame || gaps.Count >= 3, 45);
             if (!InGame) return;
             float windup = UnitStrikeRules.TroopWindup(MilitaryRules.Get(MilitaryRules.Warrior));
-            bool timed = gaps.Count >= 2 && gaps.All(g => g.Gap > windup - 0.15 - g.StrikeFrame && g.Gap < windup + 0.3 + g.HitFrame);
-            var clean = phases.Where(ph => ph.Frame < smooth).Select(ph => ph.Phase).ToList();
-            bool swing = clean.Count > 0 && clean.Count(ph => ph >= 0f && Math.Abs(ph - WorkerModel.HitPhase) < 0.2f) * 2 >= clean.Count;
-            GD.Print(Inv($"[mp] troopstrike: Krieger #{k.Id} starts={strikes} blows={gaps.Count} wind-up={windup:0.00} gaps={(gaps.Count > 0 ? gaps.Min(g => g.Gap) : 0):0.00}..{(gaps.Count > 0 ? gaps.Max(g => g.Gap) : 0):0.00} longest frame={(gaps.Count > 0 ? gaps.Max(g => Math.Max(g.StrikeFrame, g.HitFrame)) : 0):0.00} swing phases={string.Join("/", phases.Select(ph => ph.Phase.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + (ph.Frame < smooth ? "" : "*")))} ok={timed && swing}"));
+            bool timed = gaps.Count >= 2 && gaps.All(g => TicksMatch(g, windup));
+            bool swing = phases.Count >= 2 && phases.All(ph => SwingAtHit(ph, windup));
+            GD.Print(Inv($"[mp] troopstrike: Krieger #{k.Id} starts={strikes} blows={gaps.Count} wind-up={windup:0.00} s = {Math.Ceiling(windup / GameAuthority.TickSeconds - 1e-6):0} ticks, gaps={string.Join("/", gaps)} ticks, swing phases at the damage tick={string.Join("/", phases.Select(ph => ph.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))} (hit {WorkerModel.HitPhase:0.00}) ok={timed && swing}"));
         }
         catch (Exception e)
         {

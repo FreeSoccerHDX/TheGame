@@ -38,14 +38,26 @@ public abstract partial class EnemyModel : Node3D
     /// 0.32: starts one attack animation that reaches its hit (<see cref="ImpactPhase"/>) after <paramref name="windup"/>
     /// seconds, when the authority applies the damage (UnitStrikeEvent; the boss slam: BossSlamEvent).
     /// </summary>
-    public void StartStrike(float windup, bool slam = false)
+    /// <param name="tick">0.37: simulation tick of the event that started it (GameEvent.Tick; -1 = unknown).</param>
+    public void StartStrike(float windup, bool slam = false, long tick = -1)
     {
         _strikeLen = Mathf.Max(0.15f, windup) / Mathf.Clamp(ImpactPhase, 0.2f, 0.9f);
         _strikeT = 0f;
         AttackPhase = 0f;
         Slamming = slam;
+        StrikeTick = tick;
         StrikesShown++;
     }
+
+    /// <summary>0.37: simulation tick at which the last swing started (-1 = unknown).</summary>
+    public long StrikeTick { get; private set; } = -1;
+
+    /// <summary>
+    /// 0.37: phase (0..1) of the last swing at simulation tick <paramref name="tick"/>, from its start tick and length; -1
+    /// without a known start. The animation runs on the frame time; tests check the swing in ticks with this.
+    /// </summary>
+    public float PhaseAtTick(long tick) => StrikeTick < 0 ? -1f
+        : Mathf.Clamp((float)((tick - StrikeTick) * ModularSandbox.Net.GameAuthority.TickSeconds / _strikeLen), 0f, 1f);
 
     /// <summary>Model of a kind ("wolf", "bandit"; unknown kinds get the wolf).</summary>
     public static EnemyModel For(string kind) => TroopModels.For(kind) ?? CaveEnemyModels.For(kind) ?? (kind is Game.CombatRules.Bandit or Game.WarbandRules.BanditScout ? new BanditModel() : new WolfModel()); // 0.16: cave creatures; 0.33: Reiter, Rammbock, warband (TroopModels.cs)

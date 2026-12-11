@@ -10,7 +10,7 @@ namespace ModularSandbox.World;
 // view swings open, BuildingViewDefense.cs) and the watchtower (2×2, four log legs, braces, a platform with a
 // parapet, a pointed roof, a ladder at the front and an archer "Guard" that the view shows while the tower is
 // manned). Same conventions as BuildingModels: origin at the footprint centre on the ground, front towards −Z.
-public static class DefenseModels
+public static partial class DefenseModels
 {
     static StandardMaterial3D _stake, _stakeDark, _tip, _beam, _roof, _cloth, _skin, _bow, _stoneLight, _stoneMid, _stoneDarkM, _iron;
 
@@ -37,6 +37,7 @@ public static class DefenseModels
         DefenseRules.Palisade or "palisade" => Joined(id, WallJoin.E | WallJoin.W),
         DefenseRules.StoneWall or "stone_wall" => Joined(id, WallJoin.E | WallJoin.W), // 0.31
         DefenseRules.WattleFence or "wattle_fence" => Joined(id, WallJoin.E | WallJoin.W), // 0.36
+        WayRules.WallWalk or "wall_walk" => Joined(id, WallJoin.E | WallJoin.W), // 0.37 (DefenseModelsWays.cs)
         DefenseRules.StoneGate or "stone_gate" => Baked("stone_gate", StoneGate(), "DoorL", "DoorR"),
         DefenseRules.StoneTower or "stone_tower" => Baked($"stone_tower:{def?.Height ?? 7.2f}", StoneTower(def?.Height ?? 7.2f), "Guard"),
         DefenseRules.Gate or "gate" => Baked("gate", Gate(), "DoorL", "DoorR"),
@@ -72,7 +73,8 @@ public static class DefenseModels
     }
 
     /// <summary>True for the wall types whose model joins its neighbours (<see cref="Joined"/>).</summary>
-    public static bool Joins(string id) => id is DefenseRules.Palisade or "palisade" or DefenseRules.StoneWall or "stone_wall" or DefenseRules.WattleFence or "wattle_fence";
+    public static bool Joins(string id) => id is DefenseRules.Palisade or "palisade" or DefenseRules.StoneWall or "stone_wall" or DefenseRules.WattleFence or "wattle_fence"
+        or WayRules.WallWalk or "wall_walk"; // 0.37
 
     /// <summary>
     /// 0.31: a wall segment that reaches out to its neighbours: <paramref name="mask"/> = WallJoin arms in the
@@ -84,6 +86,7 @@ public static class DefenseModels
     {
         bool stone = id is DefenseRules.StoneWall or "stone_wall";
         if (id is DefenseRules.WattleFence or "wattle_fence") return Baked($"wattle:{mask}", Wattle(mask)); // 0.36
+        if (id is WayRules.WallWalk or "wall_walk") return Baked($"wallwalk:{mask}", WallWalk(mask, WayRules.Deck(BuildingDatabase.Get(WayRules.WallWalk)))); // 0.37
         string key = $"{(stone ? "stonewall" : "palisade")}:{mask}";
         return Baked(key, stone ? StoneWall(mask) : Palisade(mask));
     }

@@ -190,6 +190,7 @@ public static class TechDatabase
             if (string.IsNullOrWhiteSpace(t.Area)) t.Area = null;
             if (string.IsNullOrWhiteSpace(t.Age)) t.Age = null;
             if (string.IsNullOrWhiteSpace(t.Building)) t.Building = null;
+            t.Building = WarAcademyRules.Redirect(t.Building); // 0.37: military research only in the Kriegsakademie
             t.WorkerLevel = Math.Clamp(t.WorkerLevel, 0, IntelligenceRules.MaxLevel); // 0.36
             result.Add(t);
         }
@@ -657,6 +658,8 @@ public static class TechRules
             MilitaryRules.KeyArmour => $"{v} Rüstung der Truppen",
             MilitaryRules.KeyHealth => $"{v} % Leben der Truppen",
             MilitaryRules.KeyRange => $"{v} % Reichweite der Bogenschützen",
+            PortalRules.KeyFee => $"{v} % Portal-Reisekosten", // 0.37 portals
+            PortalRules.KeyRange => $"{v} % Reichweite der Portale",
             _ => $"{e.Modifier} {v}",
         };
     }

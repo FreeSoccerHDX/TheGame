@@ -159,6 +159,11 @@ public sealed partial class GameAuthority
             if (c.Units.Any(id => Units.Get(id) != null)) Sink?.Send(netId, new NoticeEvent(TextNotYourUnit, true));
             return 0;
         }
+        if (c.Order == UnitOrder.Build && PortalOrder(netId, units, c.Target) is int through) // 0.37: units onto an own portal step through to its Heimportal (GameAuthority.Portals.cs)
+        {
+            FlushUnits();
+            return through;
+        }
         if (c.Order is UnitOrder.Gather or UnitOrder.Build or UnitOrder.Haul) // 0.30: soldiers only walk there (GameAuthority.Military.cs)
         {
             int all = units.Count;
@@ -318,11 +323,13 @@ public sealed partial class GameAuthority
         public long CoarseSteps, ActiveSteps;
         /// <summary>0.19: idle workers the job board looked for a job for (due checks).</summary>
         public long BoardChecks;
+        /// <summary>0.37: path search states expanded (the search budget per tick counts these, not milliseconds).</summary>
+        public long SearchExpanded;
 
         public void ResetTotals()
         {
             SearchMs = ActiveMs = CoarseMs = SeparateMs = NetMs = ClassifyMs = JobsMs = BoardMs = 0;
-            CoarseSteps = ActiveSteps = PathCacheHits = PathSearches = BoardChecks = 0;
+            CoarseSteps = ActiveSteps = PathCacheHits = PathSearches = BoardChecks = SearchExpanded = 0;
         }
     }
 
@@ -950,7 +957,8 @@ public sealed partial class GameAuthority
                     _unitSearches++;
                     UnitStats.PathSearches++;
                     var nav = hostile ? HostileNav() : UnitNav(u.X, u.Z, x, z);
-                    b.Search = new NavSearch(nav, u.X, u.Z, nav.Ground(u.X, u.Z), 0, false, x, z, 0, UnitSearchBudget) { HeuristicWeight = UnitSearchWeight };
+                    var (sh, sl, son) = UnitStand(u.X, u.Z, nav.Ground); // 0.37: on a wall walk or stairs (GameAuthority.Ways.cs)
+                    b.Search = new NavSearch(nav, u.X, u.Z, sh, sl, son, x, z, UnitGoalLevel(x, z), UnitSearchBudget) { HeuristicWeight = UnitSearchWeight };
                     _unitSearchTicks += System.Diagnostics.Stopwatch.GetTimestamp() - t0;
                 }
             }

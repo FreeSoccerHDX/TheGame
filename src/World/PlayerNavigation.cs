@@ -151,9 +151,12 @@ public partial class PlayerCharacter
         LastPathMs = _searchMs;
         LastPathExpanded = s.Expanded;
         if (s.Status == NavStatus.Partial && _pathNotify) Warn(NavSearch.TextNoPath, false);
+        var (kept, keptIndex) = (_keptPath, _keptIndex);
+        _keptPath = null;
         if (s.Path.Count == 0)
         {
-            ClearTarget();
+            if (kept != null) RestoreKept(kept, keptIndex); // 0.37 (see the repath check)
+            else ClearTarget();
             return;
         }
         _path = s.Path;
@@ -183,7 +186,12 @@ public partial class PlayerCharacter
             if (PathBlocked())
             {
                 Repaths++;
+                var (keep, keepIndex) = (_path, _pathIndex);
                 StartSearch();
+                // 0.37: a new search that finds nothing (e.g. started halfway up stairs) keeps the old walk
+                // instead of dropping the target; the stuck check still ends a walk that really is blocked.
+                if (_search != null) (_keptPath, _keptIndex) = (keep, keepIndex);
+                else if (!HasTarget && keep != null) RestoreKept(keep, keepIndex);
             }
             if (_search != null || !HasTarget) return null;
         }
@@ -208,6 +216,7 @@ public partial class PlayerCharacter
         {
             var def = BuildingDatabase.Get(b.Def);
             if (LevelRules.IsWalkable(def) || WalkRules.Passes(WalkRules.TopOf(def), 0f)) continue;
+            if (WayRules.IsWalkway(def) && _path.Exists(w => w.Level >= 1 && b.GetFootprint(def).DistanceTo(w.X, w.Z) < 0.5)) continue; // 0.37: the path runs on the wall walk
             boxes.Add(b.GetFootprint(def));
         }
         double px = WorldX, pz = WorldZ;
@@ -252,8 +261,9 @@ public partial class PlayerCharacter
         foreach (var b in store.All)
         {
             var def = BuildingDatabase.Get(b.Def);
-            if (!LevelRules.IsPlatform(def) || b.Level != 1) continue;
-            float floor = LevelRules.FloorOf(b, def, GroundAt);
+            bool walk = WalkwayRules.Carries(b, def); // 0.37: wall walk decks too
+            if (!walk && (!LevelRules.IsPlatform(def) || b.Level != 1)) continue;
+            float floor = walk ? WalkwayRules.Top(b, def, GroundAt) : LevelRules.FloorOf(b, def, GroundAt);
             float t = (floor - o.Y) / d.Y;
             if (t <= 0f || t >= best) continue;
             var hit = o + d * t;
@@ -332,5 +342,27 @@ public partial class PlayerCharacter
         }
         mm.VisibleInstanceCount = n;
         _dots.Visible = n > 0;
+    }
+
+    /// <summary>0.37: the path point on a structure the figure has just reached or heads for, within 0.35 m (PlayerLevels.MoveOnLevels).</summary>
+    NavPoint? WaypointToBoard()
+    {
+        if (_path == null) return null;
+        for (int i = Math.Max(0, _pathIndex - 1); i <= Math.Min(_path.Count - 1, _pathIndex); i++)
+        {
+            var w = _path[i];
+            if (w.OnStructure && (w.X - WorldX) * (w.X - WorldX) + (w.Z - WorldZ) * (w.Z - WorldZ) < 0.35 * 0.35) return w;
+        }
+        return null;
+    }
+
+    List<NavPoint> _keptPath;
+    int _keptIndex;
+
+    void RestoreKept(List<NavPoint> path, int index)
+    {
+        _path = path;
+        _pathIndex = Math.Min(index, path.Count - 1);
+        HasTarget = true;
     }
 }

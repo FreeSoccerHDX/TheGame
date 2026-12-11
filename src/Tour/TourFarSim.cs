@@ -53,14 +53,14 @@ public partial class Main
             _authority.InsertInto(furnace, "item.stone", 20);
             _authority.InsertInto(furnace, "item.charcoal", 3);
             _authority.Sink?.Broadcast(new BuildingUpsertEvent(furnace.Clone(), 0));
-            ulong t0 = Time.GetTicksMsec();
+            ulong t0 = SimMsec();
             long coarse0 = _authority.FarStats.CoarseSteps, rec0 = _authority.FarStats.Reconstructed;
             await Wait(1.2);
             bool far = _authority.IsFarSimulated(furnace.Id);
             await WaitFor(() => furnace.Machine?.Produced >= 2, 14);
             int awayUnits = furnace.Machine?.Produced ?? 0;
             long coarse = _authority.FarStats.CoarseSteps - coarse0;
-            double away = (Time.GetTicksMsec() - t0) / 1000.0;
+            double away = (SimMsec() - t0) / 1000.0;
             GD.Print(Inv($"[auto] farsim: furnace {Dist(hx, hz, f.X, f.Z):0} m away runs coarsely far={far} units={awayUnits} after {away:0.0} s, coarse steps {coarse} ok={far && awayUnits >= 2 && coarse >= 3}"));
 
             // The hero comes: reconstruction (the pending second worked off), then the full simulation.
@@ -68,7 +68,7 @@ public partial class Main
             _world.Rig.ZoomTo(14f, 48f);
             _world.Rig.SnapToTarget();
             await WaitFor(() => !_authority.IsFarSimulated(furnace.Id), 5);
-            double t = (Time.GetTicksMsec() - t0) / 1000.0;
+            double t = (SimMsec() - t0) / 1000.0;
             var m = furnace.Machine;
             int expected = Math.Min(10, (int)Math.Floor(t / 4.0)); // 4 s a brick, 20 stone = 10 bricks, 3 charcoal = 60 s
             bool exact = m != null && Math.Abs(m.Produced - expected) <= 1 && m.Produced * 2 + m.Input.Sum(s => s.Count) == 20;
@@ -143,7 +143,7 @@ public partial class Main
             if (!InGame) return;
             var placed = Parse(last);
             id = placed.Id;
-            ulong t0 = Time.GetTicksMsec();
+            ulong t0 = SimMsec();
             bool known = await WaitFor(() => !InGame || _session.Buildings.Get(id) != null, 5);
             GD.Print(Inv($"[mp] farsim: placed id={id} at ({f.X:0}, {f.Z:0}) {Dist(hx, hz, f.X, f.Z):0} m away far={placed.Far} known={known} ok={told && id > 0 && placed.Far && known}"));
             if (id <= 0) return;
@@ -163,7 +163,7 @@ public partial class Main
             a.Send(new DebugInterestCommand("teleport", f.X + 3, f.Z + 4));
             bool arrived = await WaitFor(() => !InGame || (_session.Buildings.Get(id)?.Machine?.Produced ?? 0) > 0, 10);
             if (!InGame) return;
-            double t = (Time.GetTicksMsec() - t0) / 1000.0;
+            double t = (SimMsec() - t0) / 1000.0;
             var mb = _session.Buildings.Get(id)?.Machine;
             int expected = Math.Min(10, (int)Math.Floor(t / 4.0));
             int stone = mb?.Input?.Sum(s => s.Count) ?? -1;

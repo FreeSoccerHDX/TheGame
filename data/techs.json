@@ -10,6 +10,9 @@
 //                time, up to 5 wait in its queue. 0.15 split: Dorfzentrum = ages, administration, storage;
 //                Schule = workers (carrying, walking, gathering, building, tools); Labor = production;
 //                Kaserne = war and defence (towers, walls, the hero's weapons)
+//                0.37: every military tech (troop kinds, weapons, armour, towers, walls, hero) moved to the
+//                Kriegsakademie ("building.war_academy"); Kaserne, Schießstand and Stall only train troops.
+//                A tech that still names one of those three is researched in the Kriegsakademie.
 //                0.31: a tech is shown and researched ONLY in its building's window (the town centre: the
 //                ages and the general techs; school, Kaserne, laboratory: their own); the server refuses a
 //                research command naming another building type. Mods set "building" the same way.
@@ -177,14 +180,14 @@
       "seconds": 40,
       "effects": [ { "modifier": "worker.gatherSpeed.rock", "value": 25 } ],
     },
-    // ---- Kaserne
+    // ---- Kriegsakademie (0.37; was Kaserne)
     {
       "id": "tech.longbows",
       "name": "Langbögen",
       "description": "Lange Eibenbögen für die Wachtürme: sie treffen Gegner schon von weiter weg.",
       "area": "combat",
       "age": "age.village",
-      "building": "building.barracks",
+      "building": "building.war_academy",
       "icon": "item.sticks",
       "cost": [
         { "item": "item.wood", "amount": 65 },
@@ -199,7 +202,7 @@
       "description": "Angespitzte Pfähle und Querbalken: Palisaden, Tore und Türme halten mehr aus.",
       "area": "combat",
       "age": "age.village",
-      "building": "building.barracks",
+      "building": "building.war_academy",
       "icon": "item.wood",
       "cost": [ { "item": "item.wood", "amount": 95 }, { "item": "item.stone", "amount": 35 } ],
       "seconds": 40,
@@ -211,7 +214,7 @@
       "description": "Tägliches Üben mit Speer und Axt: der Held trifft härter.",
       "area": "combat",
       "age": "age.village",
-      "building": "building.barracks",
+      "building": "building.war_academy",
       "icon": "item.spear",
       "cost": [
         { "item": "village.food", "amount": 80 },
@@ -228,7 +231,7 @@
       "description": "Schmiedekunst für den Helden: schaltet die Waffenwerkbank frei (Bau-Tab Spieler). Dort entstehen Schwert, Speer, Bogen und Pfeile.",
       "area": "combat",
       "age": "age.village",
-      "building": "building.barracks",
+      "building": "building.war_academy",
       "icon": "item.sword",
       "cost": [
         { "item": "village.food", "amount": 40 },
@@ -245,7 +248,7 @@
       "description": "Tägliches Exerzieren auf dem Hof der Kaserne: Krieger, Speerträger und Bogenschützen treffen härter.",
       "area": "combat",
       "age": "age.village",
-      "building": "building.barracks",
+      "building": "building.war_academy",
       "icon": "item.wood_club",
       "cost": [
         { "item": "village.food", "amount": 100 },
@@ -261,7 +264,7 @@
       "description": "Gehärtetes Leder über der Brust: jeder Treffer auf die Truppen richtet weniger Schaden an.",
       "area": "combat",
       "age": "age.village",
-      "building": "building.barracks",
+      "building": "building.war_academy",
       "icon": "item.hide",
       "cost": [
         { "item": "village.food", "amount": 60 },
@@ -277,7 +280,7 @@
       "description": "Gerade Schäfte mit Federn: die Bogenschützen schießen weiter.",
       "area": "combat",
       "age": "age.village",
-      "building": "building.barracks",
+      "building": "building.war_academy",
       "icon": "item.sticks",
       "cost": [ { "item": "item.wood", "amount": 80 }, { "item": "item.stone", "amount": 30 } ],
       "seconds": 40,
@@ -291,7 +294,7 @@
       "description": "Lange Speere und das Üben in der Reihe: die Kaserne bildet Speerträger aus – stark gegen Wölfe und Reiter.",
       "area": "combat",
       "age": "age.village",
-      "building": "building.barracks",
+      "building": "building.war_academy",
       "icon": "item.spear",
       "cost": [
         { "item": "village.food", "amount": 60 },
@@ -307,7 +310,7 @@
       "description": "Bögen aus Eibe und eine Schießbahn mit Strohscheiben: der Schießstand bildet Bogenschützen aus.",
       "area": "combat",
       "age": "age.village",
-      "building": "building.archery_range",
+      "building": "building.war_academy",
       "icon": "item.sticks",
       "cost": [
         { "item": "village.food", "amount": 40 },
@@ -323,7 +326,7 @@
       "description": "Ein überdachter Baumstamm auf Rädern: die Kaserne baut Rammböcke, die Mauern, Tore und Türme feindlicher Clans brechen.",
       "area": "combat",
       "age": "age.craft",
-      "building": "building.barracks",
+      "building": "building.war_academy",
       "icon": "item.wood",
       "cost": [
         { "item": "item.wood", "amount": 70 },
@@ -340,7 +343,7 @@
       "description": "Gezähmte Pferde, Sättel und Zaumzeug: der Stall bildet Reiter aus.",
       "area": "combat",
       "age": "age.craft",
-      "building": "building.stable",
+      "building": "building.war_academy",
       "icon": "item.hide",
       "cost": [
         { "item": "village.food", "amount": 120 },
@@ -458,14 +461,14 @@
       "seconds": 60,
       "effects": [ { "modifier": "production.speed", "value": 25 } ],
     },
-    // ---- Kaserne
+    // ---- Kriegsakademie (0.37; was Kaserne)
     {
       "id": "tech.crossbows",
       "name": "Armbrüste",
       "description": "Gespannte Armbrüste auf den Wachtürmen: jeder Treffer richtet mehr Schaden an.",
       "area": "combat",
       "age": "age.craft",
-      "building": "building.barracks",
+      "building": "building.war_academy",
       "icon": "item.stone_spear",
       "requires": [ "tech.longbows" ],
       "cost": [
@@ -483,7 +486,7 @@
       "description": "Gemauerte Sockel unter Palisaden, Toren und Türmen: sie halten noch mehr aus.",
       "area": "combat",
       "age": "age.craft",
-      "building": "building.barracks",
+      "building": "building.war_academy",
       "icon": "item.stone_brick",
       "requires": [ "tech.sharpened_stakes" ],
       "cost": [
@@ -500,7 +503,7 @@
       "description": "Ein alter Söldner zeigt Finten und Paraden: der Held trifft noch härter.",
       "area": "combat",
       "age": "age.craft",
-      "building": "building.barracks",
+      "building": "building.war_academy",
       "icon": "item.stone_spear",
       "requires": [ "tech.weapon_drill" ],
       "cost": [
@@ -518,7 +521,7 @@
       "description": "Klingen und Speerspitzen aus gehärtetem Stahl statt Feuerstein: die Truppen treffen noch härter.",
       "area": "combat",
       "age": "age.craft",
-      "building": "building.barracks",
+      "building": "building.war_academy",
       "icon": "item.spear",
       "requires": [ "tech.troop_drill" ],
       "cost": [
@@ -536,7 +539,7 @@
       "description": "Geflochtene Ringe unter dem Waffenrock: die Truppen halten mehr aus.",
       "area": "combat",
       "age": "age.craft",
-      "building": "building.barracks",
+      "building": "building.war_academy",
       "icon": "item.stone",
       "requires": [ "tech.leather_armour" ],
       "cost": [
@@ -652,14 +655,14 @@
         { "modifier": "worker.gatherSpeed", "value": 15 },
       ],
     },
-    // ---- Kaserne
+    // ---- Kriegsakademie (0.37; was Kaserne)
     {
       "id": "tech.ballistics",
       "name": "Ballistik",
       "description": "Berechnete Flugbahnen: Wachtürme schießen weiter und treffen härter.",
       "area": "combat",
       "age": "age.industry",
-      "building": "building.barracks",
+      "building": "building.war_academy",
       "icon": "item.spear",
       "requires": [ "tech.crossbows" ],
       "cost": [
@@ -784,6 +787,58 @@
         { "item": "item.iron_bar", "amount": 15 },
       ],
       "seconds": 180,
+    },
+    // ---- 0.37 portals (src/Game/Portals.cs): cheaper and farther trips
+    {
+      "id": "tech.portal_stones",
+      "name": "Geschliffene Torsteine",
+      "description": "Sauber geschliffene Runensteine halten das Tor mit weniger Kraft offen: jede Reise durch ein Portal kostet ein Viertel weniger.",
+      "area": "logistics",
+      "age": "age.village",
+      "icon": "item.cave_crystal",
+      "cost": [
+        { "item": "village.food", "amount": 150 },
+        { "item": "item.wood", "amount": 60 },
+        { "item": "item.stone", "amount": 120 },
+      ],
+      "seconds": 45,
+      "effects": [ { "modifier": "portal.fee", "value": -25 } ],
+    },
+    {
+      "id": "tech.portal_range",
+      "name": "Weite Tore",
+      "description": "Die Tüftler bündeln das Leuchten der Tore: Portale erreichen andere Portale anderthalbmal so weit.",
+      "area": "magic",
+      "age": "age.craft",
+      "building": "building.laboratory",
+      "icon": "item.cave_crystal",
+      "cost": [
+        { "item": "village.food", "amount": 200 },
+        { "item": "item.wood", "amount": 60 },
+        { "item": "item.stone", "amount": 180 },
+        { "item": "item.planks", "amount": 40 },
+      ],
+      "seconds": 60,
+      "effects": [ { "modifier": "portal.range", "value": 50 } ],
+    },
+    {
+      "id": "tech.portal_mastery",
+      "name": "Portalmeisterschaft",
+      "description": "Gelehrte stimmen alle Tore des Reiches aufeinander ab: Reisen kosten noch ein Viertel weniger und die Reichweite wächst noch einmal um die Hälfte.",
+      "area": "magic",
+      "age": "age.industry",
+      "building": "building.laboratory",
+      "icon": "item.cave_crystal",
+      "requires": [ "tech.portal_stones", "tech.portal_range" ],
+      "cost": [
+        { "item": "village.food", "amount": 400 },
+        { "item": "item.wood", "amount": 100 },
+        { "item": "item.stone", "amount": 300 },
+        { "item": "item.planks", "amount": 80 },
+        { "item": "item.iron_bar", "amount": 10 },
+      ],
+      "seconds": 90,
+      "effects": [ { "modifier": "portal.fee", "value": -25 }, { "modifier": "portal.range", "value": 50 } ],
     },
   ],
 }

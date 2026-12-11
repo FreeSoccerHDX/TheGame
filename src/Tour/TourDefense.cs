@@ -164,22 +164,33 @@ public partial class Main
                 await HeroAwayFromWorkers();
                 vit.Set(vit.Food, vit.Water, 4);
                 int downs0 = p.DownsSeen, respawns0 = p.Respawns;
+                // 0.37: the lying time in simulation ticks, from the HeroDownEvents (down, up) the authority stamped.
+                long downTick = -1, upTick = -1;
+                void OnDown(GameEvent e)
+                {
+                    if (e is HeroDownEvent hd && hd.NetId == NetConst.HostNetId)
+                        if (hd.Down) { if (downTick < 0) downTick = hd.Tick; }
+                        else if (downTick >= 0) upTick = hd.Tick;
+                }
+                _session.Actions.EventReceived += OnDown;
                 _authority.Handle(NetConst.HostNetId, new DebugSpawnEnemyCommand(CombatRules.Wolf, p.WorldX + 2, p.WorldZ + 1.5, 1));
                 bool down = await WaitFor(() => p.DownsSeen > downs0, 15);
-                ulong downAt = Time.GetTicksMsec();
                 _authority.ClearEnemies();
                 await Wait(1.6);
                 bool blocked = p.Downed && p.DeathTextShown && p.DeathDim > 0.6f;
                 await Shot(dir, "defense_hero_down");
                 bool up = await WaitFor(() => p.Respawns > respawns0, 10);
-                double lay = (Time.GetTicksMsec() - downAt) / 1000.0;
+                await WaitFor(() => upTick >= 0, 3);
+                _session.Actions.EventReceived -= OnDown;
+                long layTicks = downTick >= 0 && upTick >= 0 ? upTick - downTick : -1;
+                double lay = layTicks * GameAuthority.TickSeconds;
                 await Wait(0.3);
                 bool fading = p.DeathDim > 0.05f && !p.Downed;
                 await Wait(1.0);
                 rig.SnapToTarget();
                 await Shot(dir, "defense_hero_up");
                 double dTc = tf.DistanceTo(p.WorldX, p.WorldZ);
-                GD.Print($"[auto] defense: hero defeated {down}, lies with dim screen and text {blocked}, stands again after {lay:0.0} s {up}, fades in {fading} -> {p.DeathDim:0.00}, {dTc:0.0} m from the town centre ok={down && blocked && up && lay > GameAuthority.HeroDownSeconds - 0.8 && fading && p.DeathDim < 0.05f && dTc < 6}");
+                GD.Print($"[auto] defense: hero defeated {down}, lies with dim screen and text {blocked}, stands again after {layTicks} ticks ({lay:0.00} s, want {TicksOf(GameAuthority.HeroDownSeconds)}) {up}, fades in {fading} -> {p.DeathDim:0.00}, {dTc:0.0} m from the town centre ok={down && blocked && up && TicksMatch(layTicks, GameAuthority.HeroDownSeconds) && fading && p.DeathDim < 0.05f && dTc < 6}");
                 vit.Set(vit.Food, vit.Water, PlayerVitals.Max);
                 _world.TeleportPlayer(tf.CenterX, tf.CenterZ - 6);
                 rig.ZoomTo(46f, 58f);
@@ -552,17 +563,28 @@ public partial class Main
         _session.Actions.Send(new DebugSpawnWorkersCommand(1, p.WorldX + 1.5, p.WorldZ - 1.5));
         await Wait(0.8);
         int downs0 = p.DownsSeen, r0 = p.Respawns;
+        // 0.37: the lying time in simulation ticks of the server (HeroDownEvent.Tick of the fall and of the stand-up).
+        long downTick = -1, upTick = -1;
+        void OnDown(GameEvent e)
+        {
+            if (e is HeroDownEvent hd && hd.NetId == me)
+                if (hd.Down) { if (downTick < 0) downTick = hd.Tick; } // the first fall
+                else if (downTick >= 0) upTick = hd.Tick;
+        }
+        _session.Actions.EventReceived += OnDown;
         _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, p.WorldX + 2.5, p.WorldZ + 2, 6));
         bool down = await WaitFor(() => !InGame || p.DownsSeen > downs0, 45);
-        ulong t0 = Time.GetTicksMsec();
         await Wait(1.2);
         bool lying = p.Downed && p.DeathTextShown;
         bool up = await WaitFor(() => !InGame || p.Respawns > r0, 12);
-        double lay = (Time.GetTicksMsec() - t0) / 1000.0;
+        // the respawn (to him) and the stand-up event (to all) are two messages: the second may come a frame later
+        await WaitFor(() => !InGame || upTick >= 0, 3);
+        _session.Actions.EventReceived -= OnDown;
+        long layTicks = downTick >= 0 && upTick >= 0 ? upTick - downTick : -1;
         ClearWolves();
         await Wait(1.5);
         if (!InGame) return;
-        GD.Print(Inv($"[mp] defense: hero down net=#{me} lay={lay:0.0}s text={lying} stands={up} dim={p.DeathDim:0.00} ok={down && lying && up && lay > GameAuthority.HeroDownSeconds - 1 && !p.Downed}"));
+        GD.Print(Inv($"[mp] defense: hero down net=#{me} lay={layTicks} ticks ({layTicks * GameAuthority.TickSeconds:0.00}s, want {TicksOf(GameAuthority.HeroDownSeconds)}) text={lying} stands={up} dim={p.DeathDim:0.00} ok={down && lying && up && TicksMatch(layTicks, GameAuthority.HeroDownSeconds) && !p.Downed}"));
     }
 
     /// <summary>Observer side: heroes' health and falls, arrows, building hit points ("[mp] p-health", "[mp] hero-down", "[mp] arrow", "[mp] bld-hp").</summary>
@@ -589,7 +611,7 @@ public partial class Main
                     GD.Print(Inv($"[mp] p-health #{ph.NetId} health={ph.Health:0} bar={f ?? -1:0.00}"));
                     break;
                 case HeroDownEvent hd:
-                    GD.Print(Inv($"[mp] hero-down #{hd.NetId} down={hd.Down} ms={Time.GetTicksMsec()}"));
+                    GD.Print(Inv($"[mp] hero-down #{hd.NetId} down={hd.Down} tick={hd.Tick}")); // 0.37: the server's tick (mp_test: lying time in ticks)
                     break;
                 case ArrowEvent a:
                     GD.Print($"[mp] arrow tower=#{a.Tower} target=#{a.Target}");

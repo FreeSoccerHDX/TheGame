@@ -147,7 +147,7 @@ public partial class Main
             GD.Print($"[auto] military: Schießstand window {rangeOpen}, archers queued {archersQueued}, trained {soldiers.Count} ({string.Join(", ", soldiers.Select(u => MilitaryRules.Get(u.Kind).Name))}), Kaserne troops at the rally point {atRally} ok={rangeOpen && archersQueued == 2 && trained && atRally}");
 
             // 4) Box selection: rings, the panel and the hint.
-            _world.TeleportPlayer(rx + 1, rz + 9);
+            _world.TeleportPlayer(rx + 1, rz + 4); // 0.37: north of the bigger Kaserne, so its model does not cover the view
             rig.SnapToTarget();
             await Wait(0.6);
             var archers = soldiers.Where(u => u.Kind == MilitaryRules.Archer).ToList();
@@ -172,7 +172,7 @@ public partial class Main
             PressKey(Key.Key1);
             await Frames(3);
             bool group = soldiers.All(u => units.Selected.Contains(u.Id));
-            double mx = rx + 2, mz = rz + 8;
+            double mx = rx + 2, mz = rz + 6; // 0.37: further from the bigger (5 m high) Kaserne, whose model covered the old spot
             Click(Screen(mx, mz), MouseButton.Right);
             await Frames(3);
             bool moveSent = units.LastOrder?.Order == UnitOrder.Move;

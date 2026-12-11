@@ -15,6 +15,8 @@ public partial class RampView : Node3D
     public static readonly Color PlannedColor = new(0.95f, 0.72f, 0.3f);
     public static readonly Color ValidColor = new(0.35f, 0.9f, 0.45f);
     public static readonly Color InvalidColor = new(0.95f, 0.3f, 0.25f);
+    /// <summary>0.37: allowed but steep (preview).</summary>
+    public static readonly Color SteepColor = new(0.98f, 0.82f, 0.25f);
 
     WorldView _view;
     TerrainEditStore _store;
@@ -45,6 +47,7 @@ public partial class RampView : Node3D
     void OnChanged(TerrainEdit edit, bool heights)
     {
         if (!IsInstanceValid(this) || _view == null || !IsInstanceValid(_view)) return;
+        if (heights) _pavingStale = true; // 0.37
         if (heights && edit != null && _view.Terrain != null)
         {
             var (x0, z0, x1, z1) = RampRules.Bounds(edit);
@@ -70,6 +73,13 @@ public partial class RampView : Node3D
         foreach (var (id, e) in planned)
         {
             if (_shown.ContainsKey(id)) continue;
+            if (PadRules.IsPad(e)) // 0.37: a planned levelling shows its target plate (RampViewWays.cs)
+            {
+                var plate = new MeshInstance3D { Name = $"Level_{id}", Mesh = Plate(e, PlannedColor), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+                AddChild(plate);
+                _shown[id] = (plate, e);
+                continue;
+            }
             var node = new MeshInstance3D { Name = $"Ramp_{id}", Mesh = Ribbon(e, PlannedColor), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             // 0.31: the dig site along the whole corridor: pegs with a cord on both edges and the dug strip that grows
             // from the bottom with the site's progress (the 2×2 site itself stands on the corridor's foot).
@@ -88,6 +98,7 @@ public partial class RampView : Node3D
     public override void _Process(double delta)
     {
         Place();
+        PlacePaving(); // 0.37: finished stone ramps (RampViewWays.cs)
         _worksTimer -= delta;
         if (_worksTimer > 0) return;
         _worksTimer = 0.25;
@@ -135,6 +146,13 @@ public partial class RampView : Node3D
             _dugShown[id] = progress;
             dug.Mesh = progress <= 0.005f ? null : DugStrip(e, progress, (x, z) => gen.Height(x, z));
         }
+    }
+
+    /// <summary>0.37: drops the static materials (Main._ExitTree; otherwise leak warnings at exit).</summary>
+    public static void Release()
+    {
+        _worksMaterial = null;
+        _material = null;
     }
 
     static StandardMaterial3D _worksMaterial;

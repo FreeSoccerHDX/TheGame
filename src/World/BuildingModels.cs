@@ -45,9 +45,29 @@ public static class BuildingModels
         model ??= WaypointModels.Create(id, def); // waypoint marker (0.32)
         model ??= DecoModels.Create(id, def); // decoration, build menu "Deko" (0.34)
         model ??= WeaponModels.Create(id, def); // Waffenwerkbank, Waffenschmiede (0.34)
+        model ??= WarAcademyModels.Create(id, def); // Kriegsakademie (0.37)
+        model ??= PortalModels.Create(id, def); // Portal (0.37)
         if (model != null) model.Name = "Model";
+        if (model != null)
+        {
+            model.Name = "Model";
+            // 0.37: the models were drawn for the 0.36 footprints; scaled uniformly to the bigger one (BuildingSizes.cs).
+            model.SetMeta(SizeMeta, id);
+            FitToFootprint(model, def);
+        }
         ModularSandbox.Core.ModAssets.ApplyBuildingTexture(def, model); // stage 45: a mod's texture over the model
         return model;
+    }
+
+    /// <summary>0.37: meta on a procedural model: its model id (for <see cref="FitToFootprint"/>; mod models have none).</summary>
+    public const string SizeMeta = "sizeModel";
+
+    /// <summary>0.37: scales a procedural model (made by <see cref="Create"/>) to the footprint of <paramref name="def"/> (BuildingSizeRules.ModelScale).</summary>
+    public static void FitToFootprint(Node3D model, BuildingDef def)
+    {
+        if (model == null || def == null || !model.HasMeta(SizeMeta)) return;
+        float s = BuildingSizeRules.ModelScale(def, (string)model.GetMeta(SizeMeta));
+        model.Scale = new Vector3(s, s, s);
     }
 
     // ---------------------------------------------------------------- materials

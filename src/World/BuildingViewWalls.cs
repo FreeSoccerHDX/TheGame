@@ -24,7 +24,7 @@ public partial class BuildingView
     /// <summary>A building came, went or changed: walls look at their neighbours again (next frame).</summary>
     void WallsTouched(Building b)
     {
-        if (b != null && BuildingDatabase.Get(b.Def)?.Defense != null) _wallsStale = true;
+        if (b != null && (BuildingDatabase.Get(b.Def)?.Defense != null || LevelRules.IsConnector(BuildingDatabase.Get(b.Def)))) _wallsStale = true; // 0.37: stairs open a wall walk's parapet
     }
 
     void UpdateWallJoints()
@@ -47,6 +47,7 @@ public partial class BuildingView
             string id = string.IsNullOrEmpty(def?.Model) ? def?.Id : def.Model;
             if (!DefenseRules.IsWall(def) || !DefenseModels.Joins(id)) continue;
             int mask = WallJoin.Mask(b.X, b.Z, b.Rotation, (x, z) => _defenseCells.Contains((x, z)));
+            if (WayRules.IsWalkway(def)) mask |= WalkwayOpenSides(b.X, b.Z); // 0.37: no parapet where stairs arrive
             if (!WallJoin.Straight(mask)) joints++;
             var old = node.GetNodeOrNull<Node3D>("Model");
             if (old != null && old.HasMeta("joinMask") && (int)old.GetMeta("joinMask") == mask) continue;
@@ -64,5 +65,25 @@ public partial class BuildingView
             node.AddChild(model);
         }
         WallJointsShown = joints;
+    }
+
+    /// <summary>0.37: sides of the wall walk cell (x, z) that stairs lead onto (DefenseModels.WalkOpen* bits).</summary>
+    int WalkwayOpenSides(int x, int z)
+    {
+        int open = 0;
+        foreach (var (s, _) in _nodes.Values)
+        {
+            var sd = BuildingDatabase.Get(s.Def);
+            if (!LevelRules.IsConnector(sd) || s.Level != 0) continue;
+            var f = s.GetFootprint(sd);
+            if (f.DistanceTo(x + 0.5, z + 0.5) > 1.5) continue;
+            foreach (var (cx, cz) in LevelRules.CellsBeyondFront(f, s.Rotation))
+            {
+                if (cx != x || cz != z) continue;
+                var (fx, fz) = LevelRules.Front(s.Rotation); // the stairs rise towards the wall: it is open on the side facing them
+                open |= fx > 0 ? DefenseModels.WalkOpenW : fx < 0 ? DefenseModels.WalkOpenE : fz > 0 ? DefenseModels.WalkOpenN : DefenseModels.WalkOpenS;
+            }
+        }
+        return open;
     }
 }

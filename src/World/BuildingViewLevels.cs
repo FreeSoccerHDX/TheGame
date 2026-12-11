@@ -56,10 +56,12 @@ public partial class BuildingView
         node.Rotation = new Vector3(0f, -Mathf.DegToRad(BuildAngle.Degrees(b.Rotation)), 0f); // 0.36: gates also at 45°
         UpdateDiagonalGate(node, b, def); // 0.36 (BuildingViewDiagonal.cs)
         node.Scale = new Vector3(1f, sy, 1f);
+        BuildingModels.FitToFootprint(node.GetNodeOrNull<Node3D>("Model"), def); // 0.37: a size change (conversion) rescales the model
         UpdateSupports(node, b, def, y, sy);
         // 0.35: a finished mine at a cliff is set into the face (MineModels.SetIntoCliff); not the preview.
         if (MineRules.IsMine(def) && node != _ghost && b.Construction == null && _view?.Generator is { } gen)
-            MineModels.SetIntoCliff(node, MineRules.FaceRise(b, def, (gx, gz) => gen.Height(gx, gz)) - (y - gen.Height(f.CenterX, f.CenterZ)));
+            MineModels.SetIntoCliff(node, MineRules.FaceRise(b, def, (gx, gz) => gen.Height(gx, gz)) - (y - gen.Height(f.CenterX, f.CenterZ)),
+                BuildingSizeRules.ModelScale(def, string.IsNullOrEmpty(def.Model) ? def.Id : def.Model)); // 0.37: the bigger mine (5×4: the model keeps its 0.36 size, scale 1)
     }
 
     /// <summary>Lower end of the pick and highlight box (platforms: just below the deck).</summary>

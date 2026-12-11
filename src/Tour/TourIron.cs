@@ -152,8 +152,8 @@ public partial class Main
             int stoneTaken = await RoomForStone();
             int ore0 = store.Count(team, IronRules.Ore);
             int Loads() => loads.Count(x => x.Mine == mine.Id);
-            ulong t0 = Time.GetTicksMsec();
-            while (InGame && Loads() < 9 && Time.GetTicksMsec() - t0 < 120000)
+            ulong t0 = SimMsec();
+            while (InGame && Loads() < 9 && SimMsec() - t0 < 120000)
             {
                 _authority.DebugMineAdvance(mine.Id, 1000);
                 await Wait(0.5);
@@ -203,8 +203,8 @@ public partial class Main
                     int coalStoneTaken = await RoomForStone();
                     int coal0 = store.Count(team, VeinRules.Coal);
                     int CoalLoads() => loads.Count(x => x.Mine == coalMine.Id);
-                    ulong tc0 = Time.GetTicksMsec();
-                    while (InGame && CoalLoads() < 10 && Time.GetTicksMsec() - tc0 < 300000) // the coal mine may lie 80 m from the store
+                    ulong tc0 = SimMsec();
+                    while (InGame && CoalLoads() < 10 && SimMsec() - tc0 < 300000) // the coal mine may lie 80 m from the store
                     {
                         _authority.DebugMineAdvance(coalMine.Id, 1000);
                         await Wait(0.5);
@@ -401,15 +401,15 @@ public partial class Main
             // Loads as they come out (the mirror's units carry the item).
             var carrying = new HashSet<long>();
             int n = 0, ore = 0;
-            ulong t0 = Time.GetTicksMsec(), lastPush = 0;
+            ulong t0 = SimMsec(), lastPush = 0;
             await WaitFor(() => !InGame || _session.Buildings.Get(mine.Id)?.Construction == null, 60);
             // 0.36: at 12–19 % share 8 loads may bring no ore by chance: go on (up to 20 loads) until one came out.
-            while (InGame && (n < 8 || (ore == 0 && n < 20)) && Time.GetTicksMsec() - t0 < 300000)
+            while (InGame && (n < 8 || (ore == 0 && n < 20)) && SimMsec() - t0 < 300000)
             {
-                if (Time.GetTicksMsec() - lastPush > 1000)
+                if (SimMsec() - lastPush > 1000)
                 {
                     _session.Actions.Send(new DebugMineCommand(mine.Id, 1000));
-                    lastPush = Time.GetTicksMsec();
+                    lastPush = SimMsec();
                 }
                 foreach (var u in _session.Units.All)
                 {
@@ -500,14 +500,14 @@ public partial class Main
             _session.Actions.Send(new JobPriorityCommand("stone", JobRules.MaxPriority));
             var carrying = new HashSet<long>();
             int n = 0, coal = 0, iron = 0;
-            ulong t0 = Time.GetTicksMsec(), lastPush = 0;
+            ulong t0 = SimMsec(), lastPush = 0;
             await WaitFor(() => !InGame || _session.Buildings.Get(mine.Id)?.Construction == null, 60);
-            while (InGame && (n < 8 || (coal == 0 && n < 20)) && Time.GetTicksMsec() - t0 < 300000) // 0.36: until one coal load (see MpIron)
+            while (InGame && (n < 8 || (coal == 0 && n < 20)) && SimMsec() - t0 < 300000) // 0.36: until one coal load (see MpIron)
             {
-                if (Time.GetTicksMsec() - lastPush > 1000)
+                if (SimMsec() - lastPush > 1000)
                 {
                     _session.Actions.Send(new DebugMineCommand(mine.Id, 1000));
-                    lastPush = Time.GetTicksMsec();
+                    lastPush = SimMsec();
                 }
                 foreach (var u in _session.Units.All)
                 {

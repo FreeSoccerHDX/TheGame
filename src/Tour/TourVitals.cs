@@ -161,19 +161,19 @@ public partial class Main
     /// </summary>
     async Task MpVitals()
     {
-        ulong start = Time.GetTicksMsec();
+        ulong start = SimMsec();
         // 0.13: 50 s (was 40): with the flatter terrain the host world's nearest pond lies ~117 m away (was 90 m).
-        double Budget() => 50.0 - (Time.GetTicksMsec() - start) / 1000.0;
+        double Budget() => 50.0 - (SimMsec() - start) / 1000.0;
         var p = _world.Player;
         var v = _session.Vitals;
         var home = (X: p.WorldX, Z: p.WorldZ);
 
         // Decay: both values must fall through VitalsEvents of the server.
         float a = v.Food, c = v.Water;
-        ulong t0 = Time.GetTicksMsec();
+        ulong t0 = SimMsec();
         await WaitFor(() => !InGame || (v.Food < a && v.Water < c), 12);
         if (!InGame) return;
-        GD.Print(Inv($"[mp] vitals decay: food {a:0.00} -> {v.Food:0.00}, water {c:0.00} -> {v.Water:0.00} in {(Time.GetTicksMsec() - t0) / 1000.0:0.0} s"));
+        GD.Print(Inv($"[mp] vitals decay: food {a:0.00} -> {v.Food:0.00}, water {c:0.00} -> {v.Water:0.00} in {(SimMsec() - t0) / 1000.0:0.0} s"));
         GD.Print(Inv($"[mp] vitals health={v.Health:0.00}"));
 
         // Drink, part 1: walk to the nearest water (a sip needs a little thirst: wait for it first).

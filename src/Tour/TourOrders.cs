@@ -221,17 +221,31 @@ public partial class Main
             // A spot with no other building close by: a building in front of the field (seen from the low camera)
             // would take the hover.
             (int X, int Z)? fs2 = null;
-            foreach (var (dx, dz) in new[] { (-5, -3), (-7, -9), (4, -9), (-10, 2), (7, 3), (-12, -12), (12, -12) })
+            // 0.37: the bigger buildings (4×4 Lager, 3.4 m high) leave less open ground: if no spot near the hero is clear
+            // of other buildings, the hero moves to open ground first and the search runs again.
+            for (int attempt = 0; attempt < 2; attempt++)
             {
-                var c = FreeCell(fieldDef, (int)Math.Floor(p.WorldX) + dx, (int)Math.Floor(p.WorldZ) + dz);
-                if (c is not { } cc) continue;
-                fs2 ??= c;
-                var cf = Footprint.Of(fieldDef, cc.X, cc.Z, 0);
-                if (_session.Buildings.All.All(o => o.GetFootprint().DistanceTo(cf.CenterX, cf.CenterZ) > 6.0))
+                bool clear = false;
+                foreach (var (dx, dz) in new[] { (-5, -3), (-7, -9), (4, -9), (-10, 2), (7, 3), (-12, -12), (12, -12) })
                 {
-                    fs2 = c;
-                    break;
+                    var c = FreeCell(fieldDef, (int)Math.Floor(p.WorldX) + dx, (int)Math.Floor(p.WorldZ) + dz);
+                    if (c is not { } cc) continue;
+                    fs2 ??= c;
+                    var cf = Footprint.Of(fieldDef, cc.X, cc.Z, 0);
+                    if (_session.Buildings.All.All(o => o.GetFootprint().DistanceTo(cf.CenterX, cf.CenterZ) > 7.0))
+                    {
+                        fs2 = c;
+                        clear = true;
+                        break;
+                    }
                 }
+                if (clear || attempt > 0) break;
+                if (OpenGround(fieldDef, p.WorldX, p.WorldZ, 10, 120, noUnits: true) is not { } og) break;
+                fs2 = null;
+                _world.TeleportPlayer(og.X, og.Z);
+                rig.SnapToTarget();
+                await Wait(0.5);
+                await WaitUntil(() => _world.Terrain.IsSettled, 10);
             }
             if (fs2 is { } af2) menu.PlaceAt(af2.X, af2.Z);
             await WaitFor(() => FoundAt(fieldDef, fs2) != null, 3);
@@ -253,13 +267,21 @@ public partial class Main
             if (!hoverOk)
             {
                 // A taller building of the long tour (a Lager) can stand between the low camera and the field: look from above.
+                // 0.37: the camera centred on the field (behind the hero it stood right above the 4×4 Lager, whose box the ray crossed).
+                var f2 = field2.GetFootprint();
+                var follow0 = rig.FollowTarget;
+                var fieldMid = new Vector3((float)(f2.CenterX - _world.OriginX), Mathf.Max(_world.Generator.Height(f2.CenterX, f2.CenterZ), 0f), (float)(f2.CenterZ - _world.OriginZ));
+                rig.FollowTarget = () => fieldMid;
                 rig.ZoomTo(9f, 75f);
+                rig.SnapToTarget();
                 await Wait(0.6);
                 p.AimOverride = CellScreen(fieldDef, field2.X, field2.Z, field2.Rotation, 0.2f);
                 await Wait(0.35);
                 hover += $" / from above: {p.HoverTitle} | {p.HoverDetail}";
                 hoverOk = p.HoverDetail.Contains("mitarbeiten");
+                rig.FollowTarget = follow0;
                 rig.ZoomTo(9f, 40f);
+                rig.SnapToTarget();
             }
             p.AimOverride = null;
             StartUsingToWork(field2); // 0.15: the window opens, "Mitarbeiten" there
@@ -402,10 +424,10 @@ public partial class Main
             if (w != null)
             {
                 await Wait(0.3);
-                ulong t0 = Time.GetTicksMsec();
+                ulong t0 = SimMsec();
                 _session.Actions.Send(new UnitOrderCommand(new List<long> { w.Id }, UnitOrder.Build, ff.CenterX, ff.CenterZ, null, field.Id));
                 bool employed = await WaitFor(() => !InGame || (_session.Units.Get(w.Id) is { Order: UnitOrder.Work } u && u.Target == field.Id), 3);
-                double secs = (Time.GetTicksMsec() - t0) / 1000.0;
+                double secs = (SimMsec() - t0) / 1000.0;
                 okWorker = employed;
                 worker = Inv($"worker #{w.Id} employed at field #{field.Id} after {secs:0.0} s {employed}");
             }

@@ -407,8 +407,8 @@ public static class IronTests
     {
         var w = Setup(10, -6);
         // A rock wall to the north (+Z beyond z = 4): a mine at (8, 0) with its back to it (rotation 0, portal to −Z).
-        w.A.GroundAt = (x, z) => z <= 4 ? 2f : 2f + (float)Math.Min(6, (z - 4) * 3);
         var def = BuildingDatabase.Get(MineRules.Mine);
+        w.A.GroundAt = (x, z) => z <= def.SizeZ ? 2f : 2f + (float)Math.Min(6, (z - def.SizeZ) * 3); // 0.37: the wall right behind the 5×4 mine
         var inv = new Inventory(24);
         foreach (var c in def.Cost) inv.Add(c.Item, c.Amount * 3);
         w.A.AddPlayer(7, inv, 10, -4);

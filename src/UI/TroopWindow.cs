@@ -14,8 +14,8 @@ namespace ModularSandbox.UI;
 /// One card per troop kind (description, values, cost, "Ausbilden" ×1 / ×5 with the reason when not
 /// possible), the queue with the progress of the first soldier and "Letzten abbrechen" (refund), the
 /// population line (housing, soldiers, upkeep, hungry warning), the rally point ("Sammelpunkt setzen":
-/// the next right click on the ground sets it, see UnitView) and at the Kaserne "Forschung" (its research
-/// page). Shows session.Buildings / Village / Units, so every member of the team sees the same; sends
+/// the next right click on the ground sets it, see UnitView) and "Forschung" (0.37: the research page of the
+/// Kriegsakademie; troop buildings no longer research themselves). Shows session.Buildings / Village / Units, so every member of the team sees the same; sends
 /// TrainTroopsCommand / TroopCommand("rally"). Child "Troops" of the HUD.
 /// </summary>
 public partial class TroopWindow : Control
@@ -88,7 +88,7 @@ public partial class TroopWindow : Control
         _research = CraftingStyle.SmallButton("Forschung", 110, 30, 14);
         _research.Name = "Research";
         _research.FocusMode = FocusModeEnum.None;
-        _research.TooltipText = "Forschung für die Truppen: Waffen, Rüstung, Pfeile\nund die Freischaltung neuer Truppenarten (0.33)";
+        _research.TooltipText = "Kriegsforschung in der Kriegsakademie:\nneue Truppenarten, Waffen, Rüstung, Pfeile,\nWachtürme, Mauern und der Held."; // 0.37
         _research.Pressed += OpenResearch;
         header.AddChild(_research);
         var close = UiTheme.Button("×", 34, 34, 22);
@@ -208,7 +208,7 @@ public partial class TroopWindow : Control
         }
         _title.Text = def.Name;
         _subtitle.Text = string.Join(", ", kinds.Select(k => k.Plural)) + " ausbilden";
-        _research.Visible = TechRules.IsResearchBuilding(def.Id);
+        _research.Visible = WarAcademyRules.Techs().Count > 0; // 0.37: always the Kriegsakademie's page
 
         var buildings = _session.Buildings.All;
         var (workers, cap) = _session.Village?.Population(Team) ?? (0, 0);
@@ -231,7 +231,7 @@ public partial class TroopWindow : Control
             if (VillageRules.TeamOf(b) != Team) problem = DiplomacyRules.TextNotYours;
             string locked = MilitaryRules.TroopLock(k, _session.Tech?.Of(Team));
             if (locked != null && problem != DiplomacyRules.TextNotYours)
-                problem = $"{k.Name} ist noch nicht freigeschaltet.\n{locked}\n(Knopf „Forschung“ oben rechts)"; // 0.33 unlocks
+                problem = $"{k.Name} ist noch nicht freigeschaltet.\n{locked}\n(Knopf „Forschung“ oben rechts: Kriegsakademie)"; // 0.33 unlocks, 0.37 academy
             if (_locks.TryGetValue(k.Id, out var lockLabel) && IsInstanceValid(lockLabel))
             {
                 lockLabel.Visible = locked != null;
@@ -331,11 +331,10 @@ public partial class TroopWindow : Control
 
     void OpenResearch()
     {
-        var def = BuildingDatabase.Get(Building?.Def);
-        if (def == null || GetParent() is not Control hud) return;
+        if (Building == null || GetParent() is not Control hud) return;
         Close();
         var w = ResearchWindow.Ensure(hud, _session);
-        w.OpenFor(def.Id, Building.Id); // 0.31: the research of this Kaserne only
+        w.OpenFor(WarAcademyRules.WarAcademy); // 0.37: military research only in the Kriegsakademie (the team's first one)
     }
 
     void Send(GameCommand command)

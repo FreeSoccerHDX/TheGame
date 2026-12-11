@@ -357,7 +357,7 @@ public static class TerrainLevelTests
         Assert.True(free != null && (free.Value.X != s.X || free.Value.Z != s.Z), "a taken spot is skipped");
         // The richness hook (agent E's ore rule) pulls the choice towards richer ground.
         var rich = MineRules.SnapToCliff(mine, 10, 23, 0, Ground, richness: (x, z) => x > 12 ? 1 : 0);
-        Assert.True(rich != null && rich.Value.X + 2 > 12, $"richer side preferred ({rich?.X})");
+        Assert.True(rich != null && rich.Value.X + mine.SizeX * 0.5 > 12, $"richer side preferred ({rich?.X})");
 
         // Real cliffs of the generator (straight and oblique): the pointer 3 m in front of the foot snaps.
         var g = new WorldGenerator(4242, 10000, 10000);

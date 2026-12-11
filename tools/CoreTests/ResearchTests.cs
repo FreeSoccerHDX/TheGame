@@ -15,7 +15,7 @@ public static class ResearchTests
 
     public static void Register(Action<string, Action> add)
     {
-        add("research 0.15: techs are split over town centre, school, barracks and laboratory, raw wood only, long ages", Split);
+        add("research 0.15/0.37: techs are split over town centre, school, Kriegsakademie and laboratory, raw wood only, long ages", Split);
         add("research 0.15: costs come from the stockpile first, then the researching player's inventory", HeroPays);
         add("research 0.15/0.36: storage research unlocks store levels; a store level raises the capacity, not the contents", StorageBonus);
         add("research 0.15: production, tools, towers, walls, hero damage and training follow their modifiers", EffectHooks);
@@ -81,23 +81,25 @@ public static class ResearchTests
         LoadAll();
         Assert.Equal(0, TechDatabase.Warnings.Count, "warnings: " + string.Join("; ", TechDatabase.Warnings));
         var buildings = TechRules.ResearchBuildings();
-        Assert.Equal("building.town_center,building.school,building.barracks,building.archery_range,building.stable,building.laboratory", string.Join(",", buildings), "research buildings in window order (0.33: Schießstand and Stall unlock their troops; 0.34: Wetterkunde in the Labor is age Handwerk like the Labor)");
+        Assert.Equal("building.town_center,building.school,building.war_academy,building.laboratory", string.Join(",", buildings), "research buildings in window order (0.37: all military research in the Kriegsakademie; 0.34: Wetterkunde in the Labor is age Handwerk like the Labor)");
         Assert.True(TechDatabase.All.Count >= 20, $"at least 20 techs ({TechDatabase.All.Count})");
         foreach (var b in buildings)
         {
             var techs = TechRules.TechsOf(b);
-            int least = b is "building.archery_range" or "building.stable" ? 1 : 3; // 0.33: their troop unlock only
+            int least = 3;
             Assert.True(techs.Count >= least, $"{b}: several techs ({techs.Count})");
             Assert.True(techs.Select(t => Math.Max(0, TechDatabase.AgeIndex(t.Age))).Distinct().Count() >= Math.Min(2, techs.Count), $"{b}: techs in several ages");
             Assert.True(TechRules.IsResearchBuilding(b), $"{b}: research building");
             Assert.True(BuildingDatabase.Get(b) != null, $"{b}: exists");
         }
         Assert.True(TechRules.TechsOf(VillageRules.TownCenter).Count < TechDatabase.All.Count / 2, "most techs are not in the town centre");
-        Assert.Equal(BuildingUse.Research, BuildingUseRules.UseOf(BuildingDatabase.Get("building.barracks")), "barracks opens research");
+        Assert.Equal(BuildingUse.Research, BuildingUseRules.UseOf(BuildingDatabase.Get("building.war_academy")), "0.37: the Kriegsakademie opens research");
+        Assert.Equal(BuildingUse.Troops, BuildingUseRules.UseOf(BuildingDatabase.Get("building.barracks")), "0.37: the barracks only trains");
         Assert.Equal(BuildingUse.Research, BuildingUseRules.UseOf(BuildingDatabase.Get("building.laboratory")), "laboratory opens research");
         Assert.Equal(BuildingUse.Village, BuildingUseRules.UseOf(BuildingDatabase.Get(VillageRules.TownCenter)), "town centre keeps its window (research button)");
         Assert.False(TechRules.IsResearchBuilding(VillageRules.House), "house researches nothing");
         Assert.Equal("age.village", BuildingDatabase.Get("building.barracks").Age, "barracks: Dorf");
+        Assert.Equal("age.village", BuildingDatabase.Get("building.war_academy").Age, "0.37 Kriegsakademie: Dorf");
         Assert.Equal("age.craft", BuildingDatabase.Get("building.laboratory").Age, "laboratory: Handwerk");
         foreach (var t in TechDatabase.All) // 0.36 (playtest): planks from the 3rd age on, stone from the 2nd
         {
@@ -242,7 +244,7 @@ public static class ResearchTests
         a.Tech.Team(Team).Age = "age.village";
         Research(a, "tech.baskets", "tech.stone_tools");
         var school = a.Buildings.Add(new Building { Def = "building.school", X = 30, Z = 10, Team = Team });
-        var barracks = a.Buildings.Add(new Building { Def = "building.barracks", X = 40, Z = 10, Team = Team });
+        var barracks = a.Buildings.Add(new Building { Def = "building.war_academy", X = 40, Z = 10, Team = Team }); // 0.37: the Kriegsakademie
         // Every tech belongs to exactly one building; the town centre keeps only general techs (storage, administration, basics).
         foreach (var t in TechDatabase.All) Assert.True(TechRules.IsResearchBuilding(TechRules.BuildingOf(t.Id)), $"{t.Id}: one research building");
         Assert.True(TechRules.TechsOf(VillageRules.TownCenter).All(t => t.Area is "logistics" or "exploration" || t.WorkerLevel > 0), "town centre: general techs only (0.36: and the worker ladder)");
@@ -254,7 +256,7 @@ public static class ResearchTests
         a.Handle(Me, new ResearchCommand("tech.felling", barracks.Id));
         Assert.True(a.Tech.Of(Team).Queue.Count == 0, "school tech at the barracks refused");
         a.Handle(Me, new ResearchCommand("tech.longbows", school.Id));
-        Assert.True(a.Tech.Of(Team).Queue.Count == 0 && sink.LastNotice.Contains("Kaserne"), "barracks tech at the school refused");
+        Assert.True(a.Tech.Of(Team).Queue.Count == 0 && sink.LastNotice.Contains("Kriegsakademie"), "academy tech at the school refused");
         a.Handle(Me, new ResearchCommand("age.craft", school.Id));
         Assert.True(a.Tech.Of(Team).Queue.Count == 0 && sink.LastNotice.StartsWith("Den Aufstieg"), "age advance only in the town centre");
         a.Handle(Me, new ResearchCommand("tech.felling", 999999));

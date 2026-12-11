@@ -76,7 +76,7 @@ public partial class Main
             long w1 = _authority.SpawnWorker(team, sx + uz * 3, sz - ux * 3), w2 = _authority.SpawnWorker(team, sx - uz * 3, sz + ux * 3);
             await Wait(0.3);
             int stone0 = _session.Village.Count(team, "item.stone");
-            ulong t0 = Time.GetTicksMsec();
+            ulong t0 = SimMsec();
             string problem = menu.PlaceRamp(plan.X0, plan.Z0, plan.X1, plan.Z1);
             menu.SetMode(ModularSandbox.UI.BuildMenu.Mode.None);
             menu.Close();
@@ -102,7 +102,7 @@ public partial class Main
             GD.Print(Inv($"[auto] ramp: site #{site?.Id} at ({site?.X}, {site?.Z}) on the ramp's foot {onFoot}, pegs {pegs}, dug {dug:0.00}; ribbon shown {_rampView?.ShownCount > 0}; hero builds {heroWorks}, workers build {workersCame} ok={site != null && onFoot && pegs && dug > 0 && heroWorks && workersCame && _rampView?.ShownCount > 0}"));
             int shadowRebuilds0 = _world.Buildings?.GroundShadowTerrainRebuilds ?? 0; // 0.18
             bool finished = await WaitFor(() => store.Get(planned.Id)?.Done == true, 90);
-            double secs = (Time.GetTicksMsec() - t0) / 1000.0;
+            double secs = (SimMsec() - t0) / 1000.0;
             var done = store.Get(planned.Id);
             await WaitUntil(() => _world.Terrain.RebuildsPending == 0 && _world.Terrain.IsSettled, 20);
             await Wait(0.5);
@@ -301,6 +301,14 @@ public partial class Main
                     continue;
                 }
                 var e = RampRules.Make(ax, az, bx, bz, gen.Height);
+                // 0.37 fix: the foot must be on the hero's level, or he may not reach the site at all (r37d: after the
+                // terrain35 step left him 10 m from a cliff foot, the best ramp lay on the plateau 6.6 m above him; he
+                // stood below it for three minutes).
+                if (Math.Abs(e.H0 - p.Elevation) > 1.5f)
+                {
+                    refused["foot off the hero's level"] = refused.GetValueOrDefault("foot off the hero's level") + 1;
+                    continue;
+                }
                 float dev = 0;
                 for (double t = 1; t < e.Length - 1; t += 1)
                 {

@@ -27,13 +27,16 @@ namespace ModularSandbox.Net;
 public sealed partial class GameAuthority
 {
     /// <summary>Fixed steps of the unit simulation per second.</summary>
-    public const double UnitStepRate = 30;
-    const double UnitStep = 1.0 / UnitStepRate;
+    public const double UnitStepRate = TickRate; // 0.37: one unit step per simulation tick
+    const double UnitStep = TickSeconds;
     const int MaxUnitSteps = 6;
-    /// <summary>Most milliseconds of path searching per step (at least one search always runs).</summary>
-    const double UnitSearchMsPerStep = 1.0;
-    /// <summary>Most search time per step while units wait for paths; target for all unit work of a step.</summary>
-    const double UnitSearchMsMax = 2.5, UnitStepBudgetMs = 3.0;
+    /// <summary>
+    /// 0.37: most path search states expanded per step (about 1 ms at ~185 expansions per ms, bench 0.37). A work budget,
+    /// not a stopwatch: the same world gives the same paths at the same tick however loaded the machine is.
+    /// </summary>
+    const int UnitSearchExpandPerStep = 192;
+    /// <summary>0.37: expansions per step while units wait for a search (about 2.5 ms, the old upper time budget).</summary>
+    const int UnitSearchExpandMax = 480;
     /// <summary>Searches in progress at the same time (long ones must not block short ones).</summary>
     const int UnitSearchesRunning = 6;
     const double PathCell = 2.0;
@@ -57,7 +60,7 @@ public sealed partial class GameAuthority
     long _unitSearchTicks;
 
     /// <summary>Walking speed factor: research ("worker.moveSpeed") times the optional hook.</summary>
-    double SpeedOf(Unit u) => ModifierFactor(u.Team, TechRules.KeyMove) * (UnitSpeedFactor == null ? 1.0 : Math.Clamp(UnitSpeedFactor(u), 0.05, 10)) * CombatSpeed(u) * WeatherMoveFactor(u); // 0.14: enemies run at their own speed; 0.19: snow and mud (GameAuthority.Seasons.cs)
+    double SpeedOf(Unit u) => ModifierFactor(u.Team, TechRules.KeyMove) * (UnitSpeedFactor == null ? 1.0 : Math.Clamp(UnitSpeedFactor(u), 0.05, 10)) * CombatSpeed(u) * WeatherMoveFactor(u) * PathFactor(u); // 0.37: paths (GameAuthority.Ways.cs); 0.14: enemies run at their own speed; 0.19: snow and mud (GameAuthority.Seasons.cs)
     /// <summary>Gather speed factor: research ("worker.gatherSpeed") times the optional hook.</summary>
     double GatherSpeedOf(Unit u, ResourceKind kind) => GatherFactor(u.Team, kind) * JobRules.WorkerGatherFactor(kind) // 0.15: workers chop at a quarter of the speed
         * (UnitGatherFactor == null ? 1.0 : Math.Clamp(UnitGatherFactor(u), 0.05, 10))
@@ -149,7 +152,8 @@ public sealed partial class GameAuthority
 
     /// <summary>
     /// The ONE near test of the simulation levels (units, buildings, power, despawn): a point within
-    /// <paramref name="radius"/> of any player. 0.36: kept as the single place so 0.37 can add the players' camera points here.
+    /// <paramref name="radius"/> of any player's hero, or (0.37) within radius − CameraFocusRules.NearMargin of any
+    /// player's camera point (free camera included; none while zoomed far out; GameAuthority.CameraFocus.cs).
     /// </summary>
     bool NearAnyPlayer(double x, double z, double radius)
     {
@@ -158,6 +162,13 @@ public sealed partial class GameAuthority
         {
             double dx = p.X - x, dz = p.Z - z;
             if (dx * dx + dz * dz <= r2) return true;
+        }
+        if (_cameraList.Count == 0) return false;
+        double cr = CameraFocusRules.NearRadius(radius), c2 = cr * cr;
+        foreach (var c in _cameraList)
+        {
+            double dx = c.X - x, dz = c.Z - z;
+            if (dx * dx + dz * dz <= c2) return true;
         }
         return false;
     }
@@ -168,6 +179,7 @@ public sealed partial class GameAuthority
         _lodTimer -= dt;
         if (_lodTimer > 0) return;
         _lodTimer = 0.5;
+        RefreshCameraList(); // 0.37: camera points of players that left or walked away from them drop out
         int active = 0;
         foreach (var b in list)
         {
@@ -391,61 +403,71 @@ public sealed partial class GameAuthority
     int _pathCacheBuildings = -1;
     long _pathCacheBuildingIds;
 
-    // Search time per step: UnitSearchMsPerStep, more while units wait for a search and the rest of
-    // the step leaves room (all unit work of a step stays near UnitStepBudgetMs).
-    double _searchMsBudget = UnitSearchMsPerStep;
+    // 0.37: search work per step in expanded states: UnitSearchExpandPerStep, UnitSearchExpandMax in the step after units
+    // had to wait for a search (deterministic; the old millisecond budget made paths depend on the machine's load).
+    int _searchBudget = UnitSearchExpandPerStep;
     bool _searchWanted;
     double _lastOtherMs;
+    /// <summary>0.37: states expanded in this step (all searches; long ones also in _longExpanded).</summary>
+    int _stepExpanded, _longExpanded;
 
     void PlanSearchBudget()
     {
-        _searchMsBudget = _searchWanted ? Math.Clamp(UnitStepBudgetMs - _lastOtherMs, UnitSearchMsPerStep, UnitSearchMsMax) : UnitSearchMsPerStep;
+        _searchBudget = _searchWanted ? UnitSearchExpandMax : UnitSearchExpandPerStep;
         _searchWanted = false;
+        _stepExpanded = _longExpanded = 0;
     }
 
     bool SearchBudgetLeft()
     {
         // 0.35: on the terrain levels a few searches go round a cliff through a passage (thousands of expansions, many
         // steps). They no longer hold the running slots of the short ones: only searches below LongSearch count against
-        // UnitSearchesRunning (long ones have their own cap), and long ones get at most half of the step's search time.
+        // UnitSearchesRunning (long ones have their own cap), and long ones get at most half of the step's search work.
         int shortRunning = 0, longRunning = 0;
         foreach (var r in _searching)
             if (r.Search != null && r.Search.Expanded > LongSearch) longRunning++;
             else shortRunning++;
         bool left = _unitSearches < UnitSearchesPerTick && shortRunning < UnitSearchesRunning && longRunning < 2 * UnitSearchesRunning
-            && _unitSearchTicks * 1000.0 / Stopwatch.Frequency < _searchMsBudget;
+            && _stepExpanded < _searchBudget;
         if (!left) _searchWanted = true;
         return left;
     }
 
     /// <summary>0.35: a search past this many expansions is a long one (a detour round a cliff, see SearchBudgetLeft).</summary>
     const int LongSearch = 1000;
-    /// <summary>Search time of long searches in this step (at most half of the step's search budget).</summary>
+    /// <summary>Search time of long searches in this step (statistics).</summary>
     long _longSearchTicks;
+    /// <summary>0.37: states one call of NavSearch.Step expands at most (the budget is checked between slices).</summary>
+    const int SearchSlice = 64;
 
-    /// <summary>Runs a search in slices while the step's search budget lasts; true when it is finished.</summary>
+    /// <summary>Runs a search in slices while the step's search work lasts; true when it is finished.</summary>
     bool RunSearch(UnitBrain b)
     {
         var search = b.Search;
         bool done = search.Status != NavStatus.Searching;
-        bool isLong = search.Expanded > LongSearch;
-        double longMs = _searchMsBudget * 0.5;
-        if (!done && (_unitSearchTicks * 1000.0 / Stopwatch.Frequency >= _searchMsBudget
-            || isLong && _longSearchTicks * 1000.0 / Stopwatch.Frequency >= longMs))
+        int longBudget = _searchBudget / 2;
+        if (!done && (_stepExpanded >= _searchBudget || search.Expanded > LongSearch && _longExpanded >= longBudget))
         {
             _searchWanted = true;
             return false;
         }
         long t0 = Stopwatch.GetTimestamp();
+        int ex0 = search.Expanded;
         while (!done)
         {
-            done = search.Step(128);
-            long now = Stopwatch.GetTimestamp();
-            if ((_unitSearchTicks + now - t0) * 1000.0 / Stopwatch.Frequency >= _searchMsBudget) break;
-            if (search.Expanded > LongSearch && (_longSearchTicks + now - t0) * 1000.0 / Stopwatch.Frequency >= longMs) break; // 0.35
+            int before = search.Expanded;
+            bool isLong = before > LongSearch;
+            int room = isLong ? Math.Min(_searchBudget - _stepExpanded, longBudget - _longExpanded) : _searchBudget - _stepExpanded;
+            done = search.Step(Math.Max(1, Math.Min(SearchSlice, room)));
+            int n = search.Expanded - before;
+            _stepExpanded += n;
+            if (isLong) _longExpanded += n;
+            if (_stepExpanded >= _searchBudget) break;
+            if (search.Expanded > LongSearch && _longExpanded >= longBudget) break; // 0.35
         }
         long spent = Stopwatch.GetTimestamp() - t0;
-        _unitSearchTicks += spent;
+        UnitStats.SearchExpanded += search.Expanded - ex0;
+        _unitSearchTicks += spent; // statistics only (benchmark, profiler)
         if (search.Expanded > LongSearch) _longSearchTicks += spent;
         if (done) _searching.Remove(b);
         else _searching.Add(b);
@@ -777,9 +799,16 @@ public sealed partial class GameAuthority
                 }
             }
         }
+        var ways = Ways; // 0.37: nobody is shoved onto or off a wall walk
+        bool decks = ways.AnyDeck;
         for (int i = 0; i < active; i++)
         {
             var u = _sepUnit[i];
+            if (decks && (u.X != sx[i] || u.Z != sz[i]) && ways.OnWalkway(u.X, u.Z) != ways.OnWalkway(sx[i], sz[i]))
+            {
+                _sepUnit[i] = null;
+                continue;
+            }
             if (u.X != sx[i]) u.X = sx[i];
             if (u.Z != sz[i]) u.Z = sz[i];
             _sepUnit[i] = null;
@@ -812,7 +841,6 @@ public sealed partial class GameAuthority
         _dirtyList.Clear();
         _dirtyList.AddRange(_unitsDirty);
         _unitsDirty.Clear();
-        double r2 = UnitLod.InterestRadius * UnitLod.InterestRadius;
         foreach (long id in _dirtyList)
         {
             var u = Units.Get(id);
@@ -824,8 +852,7 @@ public sealed partial class GameAuthority
             foreach (var (netId, p) in _players)
             {
                 if (!Watches(netId)) continue;
-                double dx = p.X - u.X, dz = p.Z - u.Z;
-                if (dx * dx + dz * dz > r2) continue; // told when the unit enters the player's area
+                if (!InUnitInterest(p, ValidCamera(netId), u.X, u.Z, out _)) continue; // told when the unit enters the player's area (0.37: or camera area)
                 WatcherOf(netId).KnownRev[id] = b.Rev;
                 Sink.Send(netId, new UnitUpsertEvent(u.Clone()));
             }
@@ -852,24 +879,23 @@ public sealed partial class GameAuthority
         foreach (int id in _gone) _watchers.Remove(id);
         if (Sink == null) return;
         var list = SimList();
-        double r2 = UnitLod.InterestRadius * UnitLod.InterestRadius, fast2 = UnitLod.FastSyncRadius * UnitLod.FastSyncRadius;
         foreach (var (netId, p) in _players)
         {
             if (!Watches(netId)) continue;
             var w = WatcherOf(netId);
+            var cam = ValidCamera(netId); // 0.37: units around the camera point too, every sync (GameAuthority.CameraFocus.cs)
             _poseBuf.Clear();
             foreach (var b in list)
             {
                 var u = b.Unit;
-                double dx = p.X - u.X, dz = p.Z - u.Z, d2 = dx * dx + dz * dz;
-                if (d2 > r2) continue;
+                if (!InUnitInterest(p, cam, u.X, u.Z, out bool fastSync)) continue;
                 if (!w.KnownRev.TryGetValue(u.Id, out int rev) || rev != b.Rev)
                 {
                     w.KnownRev[u.Id] = b.Rev;
                     Sink.Send(netId, new UnitUpsertEvent(u.Clone()));
                 }
                 // Farther units once a second (staggered by id).
-                if (d2 > fast2 && !FastSyncAlways(u) && (_syncCount + u.Id) % 5 != 0) continue;
+                if (!fastSync && !FastSyncAlways(u) && (_syncCount + u.Id) % 5 != 0) continue;
                 var pose = new UnitPose(u.Id, Math.Round(u.X, 2), Math.Round(u.Z, 2), u.Facing, u.VX, u.VZ, u.Activity);
                 if (w.Sent.TryGetValue(u.Id, out var s) && Math.Abs(s.X - pose.X) < 0.01 && Math.Abs(s.Z - pose.Z) < 0.01 && s.Activity == pose.Activity
                     && Math.Abs(s.Facing - pose.Facing) < 0.05f && (s.VX != 0 || s.VZ != 0) == (pose.VX != 0 || pose.VZ != 0)) continue;

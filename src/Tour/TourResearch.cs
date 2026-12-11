@@ -16,7 +16,7 @@ namespace ModularSandbox;
 // "techtree" and the multiplayer step MpResearch (group "research", tools/mp_test.ps1).
 public partial class Main
 {
-    const string TechStoragePits = "tech.storage_pits", TechLongbows = "tech.longbows", Barracks = "building.barracks", Laboratory = "building.laboratory";
+    const string TechStoragePits = "tech.storage_pits", TechLongbows = "tech.longbows", Barracks = WarAcademyRules.WarAcademy /* 0.37: military research moved from the Kaserne */, Laboratory = "building.laboratory";
 
     /// <summary>
     /// Tour step "techtree" (after workers, village, tech): a finished school and barracks stand on free
@@ -175,25 +175,27 @@ public partial class Main
             // 5) A click on the barracks opens its page; Langbögen runs in the barracks' queue, cancel refunds.
             p.RaiseBuildingUsed(barracks);
             await Wait(0.4);
-            var troops = TroopWindow.Find(_hud); // 0.30 military: the barracks opens the troop window, its "Forschung" button the page
-            if (troops != null && troops.IsOpen) Click(troops.ResearchRect.GetCenter());
-            await Frames(4);
+            await Frames(4); // 0.37: the Kriegsakademie opens its research page (a tree) directly
             bool openedBarracks = w.IsOpen && w.Building == Barracks && w.BuildingId == barracks.Id && w.PanelSize == sizeTown;
             await Shot(dir, "techtree_barracks");
             _authority.VillageDeposit(team, "item.wood", 100);
             _authority.VillageDeposit(team, "item.stone", 40);
             await Frames(3);
             int stone0 = store.Count(team, "item.stone");
+            w.ShowEntry(TechLongbows); // 0.37: the tree scrolls; bring the card into view first
+            await Frames(3);
             if (openedBarracks) Click(w.ButtonRect(TechLongbows).GetCenter());
             await Frames(4);
             var job = tech.Of(team).Queue.FirstOrDefault(j => j.Id == TechLongbows);
             bool atBarracks = job != null && job.BuildingId == barracks.Id;
             await Wait(1.0);
             await Shot(dir, "techtree_barracks_queue");
+            w.ShowEntry(TechLongbows);
+            await Frames(3);
             if (atBarracks) Click(w.ButtonRect(TechLongbows).GetCenter());
             await Frames(4);
             bool refunded = !tech.Of(team).Queue.Any(j => j.Id == TechLongbows) && store.Count(team, "item.stone") >= stone0;
-            GD.Print($"[auto] techtree: barracks click opens its page {openedBarracks}, Langbögen queued at the barracks {atBarracks}, cancelled with refund {refunded} ok={openedBarracks && atBarracks && refunded}");
+            GD.Print($"[auto] techtree: Kriegsakademie click opens its page {openedBarracks}, Langbögen queued at the barracks {atBarracks}, cancelled with refund {refunded} ok={openedBarracks && atBarracks && refunded}");
         }
         finally
         {
@@ -262,7 +264,7 @@ public partial class Main
     /// </summary>
     async Task MpResearch()
     {
-        ulong start = Time.GetTicksMsec();
+        ulong start = SimMsec();
         var tech = _session.Tech;
         var store = _session.Village;
         const int team = VillageRules.DefaultTeam;
@@ -326,7 +328,7 @@ public partial class Main
             _session.Actions.Send(new VillageDepositCommand(tc.Id, "item.wood"));
             await WaitFor(() => !InGame || _session.Inventory.Count("item.wood") == 0, 5);
             ok = pressed && queued && researched && heroPaid > 0 && heroPaid <= needWood && shown == expected && shown == raw; // 0.36: research only unlocks store levels
-            result = Inv($"stockpile wood {stockWood} (parked {parked}), hero paid {heroPaid} of {needWood} wood, researched {TechStoragePits} {researched}, capacity buildings {raw} shown {shown} expected {expected}, in {(Time.GetTicksMsec() - start) / 1000.0:0.0} s");
+            result = Inv($"stockpile wood {stockWood} (parked {parked}), hero paid {heroPaid} of {needWood} wood, researched {TechStoragePits} {researched}, capacity buildings {raw} shown {shown} expected {expected}, in {(SimMsec() - start) / 1000.0:0.0} s");
             await MpResearchWrongBuilding(tc);
         }
         finally

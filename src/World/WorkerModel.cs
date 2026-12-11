@@ -440,13 +440,28 @@ public partial class WorkerModel : Node3D
     /// 0.33: one blow (bow: one draw and loose) that reaches its hit (<see cref="HitPhase"/>) after
     /// <paramref name="windup"/> seconds, when the authority applies the damage (UnitStrikeEvent).
     /// </summary>
-    public void StartStrike(float windup)
+    public void StartStrike(float windup) => StartStrike(windup, 0f);
+
+    /// <summary>0.37: a blow that started <paramref name="elapsed"/> s ago (the model came later).</summary>
+    /// <param name="tick">0.37: simulation tick of the blow's UnitStrikeEvent (GameEvent.Tick; -1 = unknown).</param>
+    public void StartStrike(float windup, float elapsed, long tick = -1)
     {
         _strikeLen = Mathf.Max(0.15f, windup) / HitPhase;
-        _strikeT = 0f;
-        _workPhase = 0f;
+        _strikeT = Mathf.Clamp(elapsed, 0f, _strikeLen);
+        _workPhase = _strikeT / _strikeLen;
+        StrikeTick = tick;
         StrikesShown++;
     }
+
+    /// <summary>0.37: simulation tick at which the last blow started (its UnitStrikeEvent; -1 = unknown).</summary>
+    public long StrikeTick { get; private set; } = -1;
+
+    /// <summary>
+    /// 0.37: phase (0..1) of the last blow at simulation tick <paramref name="tick"/>, from its start tick and length;
+    /// -1 without a known start. The animation itself runs on the frame time; tests check the swing in ticks with this.
+    /// </summary>
+    public float PhaseAtTick(long tick) => StrikeTick < 0 ? -1f
+        : Mathf.Clamp((float)((tick - StrikeTick) * ModularSandbox.Net.GameAuthority.TickSeconds / _strikeLen), 0f, 1f);
 
     // Bow keys (arm X: + = forward/up): both arms up front, the left hand draws the string back to the chin until
     // the release at HitPhase, then lets go and comes back.

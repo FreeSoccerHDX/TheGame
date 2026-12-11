@@ -314,7 +314,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
                 key.Append(m.NetId).Append(',');
             }
             string k = key.ToString();
-            if (!encoded.TryGetValue(k, out var bytes)) encoded[k] = bytes = NetCodec.Encode(new MovesMsg(_authority.Changes.Now, list.ToList()));
+            if (!encoded.TryGetValue(k, out var bytes)) encoded[k] = bytes = NetCodec.Encode(new MovesMsg(_authority.Changes.Now, list.ToList(), _authority.SimTick));
             _mp.SendBytes(bytes, g.NetId, MultiplayerPeer.TransferModeEnum.UnreliableOrdered, 1);
             Count(g, bytes.Length);
         }
@@ -527,7 +527,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         ulong now = Time.GetTicksMsec();
         double seconds = (now - g.GoodAtMsec) / 1000.0;
         bool ok = double.IsFinite(s.X) && double.IsFinite(s.Z) && _gen.InBounds(s.X, s.Z)
-            && NetRules.MovePlausible(g.GoodX, g.GoodZ, s.X, s.Z, seconds, PlayerCharacter.RunSpeed * Math.Max(1.0, _authority.HeroFactor(g.NetId, HeroStats.MoveSpeed))); // 0.16: "Laufgeschwindigkeit"
+            && NetRules.MovePlausible(g.GoodX, g.GoodZ, s.X, s.Z, seconds, PlayerCharacter.RunSpeed * Math.Max(1.0, _authority.HeroFactor(g.NetId, HeroStats.MoveSpeed)) * WayRules.MaxPathSpeed); // 0.16: "Laufgeschwindigkeit"; 0.37: paths
         if (!ok)
         {
             // Packets already on their way after a correction are dropped quietly for a second.

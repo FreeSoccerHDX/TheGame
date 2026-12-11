@@ -17,6 +17,7 @@ public static class ConstructionTests
         add("construction: a new site calls idle workers within 40 m at once (not far ones, not with Bauen=Aus, not pinned)", SiteCallsWorkers);
         add("construction: items cannot be put into workplaces by hand (chests still take them)", NoItemsIntoWorkplaces);
         add("construction: early buildings cost only wood/stone, later ones need planks that are obtainable", Costs);
+        add("construction: workers where a site is placed step out of its footprint and are not walled in when it is finished (fix 0.37)", SiteOnWorkers);
     }
 
     sealed class NoNodes : INodeLookup
@@ -137,5 +138,40 @@ public static class ConstructionTests
             Assert.True(BuildingDatabase.Get(id).Cost.Any(c => c.Item == planks), $"{id} needs planks");
         var recipe = RecipeDatabase.Get("recipe.planks");
         Assert.True(recipe != null && recipe.Handcraft && recipe.Outputs.Any(o => o.Item == planks), "planks can be made by hand");
+    }
+
+    static void SiteOnWorkers()
+    {
+        var (a, c, _, _) = Setup(build: 5);
+        long w1 = a.SpawnWorker(Team, 1.5, 1.5), w2 = a.SpawnWorker(Team, 2.6, 2.4); // where the 4×4 storehouse goes
+        a.Handle(Me, new PlaceBuildingCommand(VillageRules.Storehouse, 0, 0, 0));
+        var site = a.Buildings.All.FirstOrDefault(b => b.Def == VillageRules.Storehouse);
+        Assert.True(site != null && site.Construction != null, "storehouse placed as a site on the workers");
+        var f = site.GetFootprint();
+        foreach (long id in new[] { w1, w2 })
+            Assert.True(f.DistanceTo(a.Units.Get(id).X, a.Units.Get(id).Z) >= UnitRules.Radius, $"worker #{id} stepped out of the site ({a.Units.Get(id).X:0.00}, {a.Units.Get(id).Z:0.00})");
+        for (int i = 0; i < 1200 && a.Buildings.Get(site.Id).Construction != null; i++) Run(a, c, 0.5);
+        Assert.True(a.Buildings.Get(site.Id).Construction == null, "the workers built the storehouse");
+        a.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = 0, ["stone"] = 0, ["food"] = 0, ["build"] = 0, ["transport"] = 0 });
+        var start = new[] { w1, w2 }.ToDictionary(id => id, id => (a.Units.Get(id).X, a.Units.Get(id).Z));
+        a.Handle(Me, new UnitOrderCommand(new List<long> { w1, w2 }, UnitOrder.Move, 12, 12));
+        Run(a, c, 12.0);
+        foreach (long id in new[] { w1, w2 })
+        {
+            var u = a.Units.Get(id);
+            Assert.True(f.DistanceTo(u.X, u.Z) > 2 && Math.Sqrt((u.X - start[id].X) * (u.X - start[id].X) + (u.Z - start[id].Z) * (u.Z - start[id].Z)) > 3,
+                $"worker #{id} walks away from the finished storehouse (at {u.X:0.0}, {u.Z:0.0})");
+        }
+
+        // A builder who still ends up inside (e.g. coarse walking) is put beside the building when it is finished.
+        var (b2, c2, _, _) = Setup(build: 0);
+        b2.Handle(Me, new PlaceBuildingCommand(VillageRules.Storehouse, 0, 0, 0));
+        var s2 = b2.Buildings.All.First(b => b.Def == VillageRules.Storehouse);
+        long w3 = b2.SpawnWorker(Team, 2, 2);
+        var u3 = b2.Units.Get(w3);
+        (u3.X, u3.Z) = (2.0, 2.0);
+        b2.AddBuildWork(s2.Id, 1e6);
+        Assert.True(b2.Buildings.Get(s2.Id).Construction == null, "finished");
+        Assert.True(s2.GetFootprint().DistanceTo(u3.X, u3.Z) >= UnitRules.Radius, $"the worker inside stands beside it after finishing ({u3.X:0.00}, {u3.Z:0.00})");
     }
 }

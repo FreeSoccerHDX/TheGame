@@ -79,6 +79,9 @@ public partial class Main
             var gen = await Place(genDef, ox, oz);
             var pole = await Place(poleDef, ox + 2, oz);
             var lamp = await Place(lampDef, ox + 4, oz);
+            // 0.37: the spot was checked for the generator only; a lamp cell taken (a worker passing, a sapling) tries beside it
+            foreach (var (lx, lz) in new[] { (ox + 4, oz + 1), (ox + 4, oz - 1), (ox + 5, oz), (ox + 3, oz + 2) })
+                if (lamp == null && _hud.Build.CheckPlacement(lampDef, lx, lz, 0, true, 0) == null) lamp = await Place(lampDef, lx, lz);
             foreach (var b in new[] { gen, pole, lamp }) if (b != null) placed.Add(b);
             if (gen == null || pole == null || lamp == null)
             {

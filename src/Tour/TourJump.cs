@@ -166,7 +166,7 @@ public partial class Main
                 var figure = remotes.Get(info.NetId);
                 if (figure == null || !remotes.TryGetPosition(info.NetId, out double x, out double z)) continue;
                 float rise = figure.Elevation - _world.Player.GroundAt(x, z);
-                ulong now = Time.GetTicksMsec();
+                ulong now = SimMsec();
                 if (rise < 0.1f && !up.ContainsKey(info.NetId)) low[info.NetId] = now;
                 if (up.TryGetValue(info.NetId, out var u))
                 {

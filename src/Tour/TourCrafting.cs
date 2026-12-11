@@ -68,13 +68,13 @@ public partial class Main
             double progress = win.RunningProgress;
             await Shot(dir, "21f_herstellen_fortschritt");
             GD.Print($"[auto] craft progress: bar {progress:0.00} visible {progress > 0.2 && progress < 1.0}, queue rows {win.QueueRowCount}");
-            ulong start = Time.GetTicksMsec();
+            ulong start = SimMsec();
             await WaitUntil(() => queue.Count == 0, recipe.HandcraftSeconds * units + 5);
             await Frames(2);
             var after = ItemCounts(inv);
             bool inputsTaken = recipe.Inputs.All(i => before.GetValueOrDefault(i.Item) - after.GetValueOrDefault(i.Item) == i.Count * units);
             bool outputsGiven = recipe.Outputs.All(o => after.GetValueOrDefault(o.Item) - before.GetValueOrDefault(o.Item) == o.Count * units);
-            GD.Print($"[auto] craft done: {queue.Count == 0 && inputsTaken && outputsGiven} recipe={recipe.Id} units={units} inputs taken {inputsTaken}, outputs given {outputsGiven}, sound/units {win.CraftedUnits - crafted0}, waited {(Time.GetTicksMsec() - start) / 1000.0:0.0} s, gained {Gained(before, after)}");
+            GD.Print($"[auto] craft done: {queue.Count == 0 && inputsTaken && outputsGiven} recipe={recipe.Id} units={units} inputs taken {inputsTaken}, outputs given {outputsGiven}, sound/units {win.CraftedUnits - crafted0}, waited {(SimMsec() - start) / 1000.0:0.0} s, gained {Gained(before, after)}");
             await Shot(dir, "21g_hergestellt");
 
             // 2) Cancel: queue something, cancel the running job, nothing is taken.
@@ -163,7 +163,7 @@ public partial class Main
             if (e is NoticeEvent n) notices.Add(n.Text);
         }
         _session.Actions.EventReceived += OnEvent;
-        ulong start = Time.GetTicksMsec();
+        ulong start = SimMsec();
         try
         {
             _hud.Crafting.Open();
@@ -178,7 +178,7 @@ public partial class Main
             var after = ItemCounts(inv);
             bool inputsTaken = recipe.Inputs.All(i => before.GetValueOrDefault(i.Item) - after.GetValueOrDefault(i.Item) == i.Count);
             bool ok = done && Produced(recipe, before, after) && inputsTaken && _session.Crafting.Count == 0;
-            double took = (Time.GetTicksMsec() - start) / 1000.0;
+            double took = (SimMsec() - start) / 1000.0;
             if (notices.Count > 0) GD.Print($"[mp] craft notices: {string.Join(" | ", notices)}");
             GD.Print(Inv($"[mp] craft done: recipe={recipe.Id} ok={ok} took={took:0.0} inv={InventoryText(_session.Inventory.ToData())}"));
         }

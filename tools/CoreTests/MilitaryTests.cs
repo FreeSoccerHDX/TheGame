@@ -19,7 +19,7 @@ public static class MilitaryTests
 
     public static void Register(Action<string, Action> add)
     {
-        add("military: troop kinds, Kaserne and Schießstand train, troop research at the Kaserne", Data);
+        add("military: troop kinds, Kaserne and Schießstand train, troop research in the Kriegsakademie (0.37)", Data);
         add("military: training pays from the stockpile, needs housing, queue, cancel refunds, rally point", Training);
         add("military: only the own team trains; the hero must stand at the building", TrainingRules);
         add("military: combat math (ranks, armour, research, spears vs wolves, hunger)", CombatMath);
@@ -128,13 +128,13 @@ public static class MilitaryTests
         var keys = new[] { MilitaryRules.KeyDamage, MilitaryRules.KeyArmour, MilitaryRules.KeyHealth, MilitaryRules.KeyRange };
         var troopTechs = TechDatabase.All.Where(t => t.Effects.Any(e => keys.Contains(e.Modifier))).ToList();
         Assert.True(troopTechs.Count >= 5, $"troop research ({troopTechs.Count})");
-        Assert.True(troopTechs.All(t => t.Building == MilitaryRules.Barracks), "troop research at the Kaserne");
+        Assert.True(troopTechs.All(t => t.Building == WarAcademyRules.WarAcademy), "troop research in the Kriegsakademie (0.37)");
         foreach (var k in keys)
         {
             Assert.True(troopTechs.Any(t => t.Effects.Any(e => e.Modifier == k)), $"a tech for {k}");
             Assert.False(TechRules.EffectText(new TechEffect { Modifier = k, Value = 10 }).Contains(k), $"{k}: German effect text");
         }
-        Assert.True(TechRules.IsResearchBuilding(MilitaryRules.ArcheryRange), "0.33: the Schießstand researches its Bogenschützen");
+        Assert.False(TechRules.IsResearchBuilding(MilitaryRules.ArcheryRange), "0.37: the Schießstand only trains (its Bogenschützen are researched in the Kriegsakademie)");
     }
 
     static void Training()

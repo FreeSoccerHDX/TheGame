@@ -82,10 +82,38 @@ public sealed partial class GameAuthority
         }
         b.Construction = null;
         Buildings.Upsert(b);
+        StepUnitsOutOf(b); // fix 0.37: builders who worked from inside the footprint are not walled in
         Sink?.Broadcast(new BuildingUpsertEvent(b.Clone(), 0));
         SyncPopulation(VillageRules.TeamOf(b), force: false);
         ScriptBuildingFinished(b); // 0.18 script hook on_building_finished (GameAuthority.Scripts.cs)
         return true;
+    }
+
+    /// <summary>
+    /// Fix 0.37 (bigger buildings): a site placed on top of workers left them inside its footprint (they built from there,
+    /// BuildingReach 0) and the finished building walled them in: every path search from inside failed, so they never
+    /// took a job again. Units standing in a footprint that blocks walking (not platforms, stairs, fields, open gates,
+    /// not on a raised level, not occupants inside a building) step out beside its nearest side.
+    /// </summary>
+    void StepUnitsOutOf(Building b)
+    {
+        if (b == null || Units == null || b.Level != 0) return;
+        var def = BuildingDatabase.Get(b.Def);
+        if (def == null || LevelRules.IsWalkable(def) || WalkRules.Passes(WalkRules.TopOf(def), 0f) || FriendlyPasses(b)) return;
+        var f = b.GetFootprint(def);
+        double r = UnitRules.Radius;
+        foreach (var u in Units.All)
+        {
+            if (u.Activity == UnitActivity.Inside || !f.Contains(u.X, u.Z)) continue;
+            // The nearest side, just beyond the unit's radius; FreeSpot keeps it off trees, rocks and other buildings.
+            double west = u.X - f.X0, east = f.X1 - u.X, south = u.Z - f.Z0, north = f.Z1 - u.Z;
+            double m = Math.Min(Math.Min(west, east), Math.Min(south, north)), out_ = r + 0.15;
+            var (px, pz) = m == west ? (f.X0 - out_, u.Z) : m == east ? (f.X1 + out_, u.Z) : m == south ? (u.X, f.Z0 - out_) : (u.X, f.Z1 + out_);
+            (u.X, u.Z) = FreeSpot(px, pz);
+            if (_brains.TryGetValue(u.Id, out var brain)) StopWalking(brain);
+            _unitsDirty.Add(u.Id);
+            Units.Touch(u);
+        }
     }
 
     // ---------------------------------------------------------------- setup (owner of the world)

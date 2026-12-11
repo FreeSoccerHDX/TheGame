@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 23;
+    public const int ProtocolVersion = 24;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -120,6 +120,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(HerdCommand), "herd")]
 [JsonDerivedType(typeof(DebugHerdCommand), "herd-debug")]
 [JsonDerivedType(typeof(PlaceRampCommand), "ramp")]
+[JsonDerivedType(typeof(LevelGroundCommand), "level-ground")] // 0.37 "Planieren" (GameAuthority.Terrain.cs)
 [JsonDerivedType(typeof(HitEnemyCommand), "hit")] // 0.14 combat
 [JsonDerivedType(typeof(AlarmCommand), "alarm")]
 [JsonDerivedType(typeof(DebugSpawnEnemyCommand), "enemy-debug")]
@@ -169,7 +170,14 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(WorkerGiveCommand), "worker-give")] // 0.36 items into a worker's slots (GameAuthority.Occupants.cs)
 [JsonDerivedType(typeof(KickOutCommand), "kick-out")] // 0.36 "Rausholen": a worker out of a building (GameAuthority.Occupants.cs)
 [JsonDerivedType(typeof(DebugOccupantCommand), "occupant-debug")] // 0.36 tests: a worker asleep inside a building
+[JsonDerivedType(typeof(PortalCommand), "portal")] // 0.37 portals: travel, bind the Heimportal (GameAuthority.Portals.cs)
+[JsonDerivedType(typeof(CameraFocusCommand), "camera")] // 0.37 camera point: near simulation and unit interest around the camera (GameAuthority.CameraFocus.cs)
 public abstract record GameCommand;
+/// <summary>
+/// 0.37: where the player's camera looks (ground point of the rig focus, free camera included; GameAuthority.CameraFocus.cs).
+/// Far = zoomed out beyond CameraFocusRules.MaxZoomDistance (no camera point). Sent at most twice a second when it moved.
+/// </summary>
+public sealed record CameraFocusCommand(double X, double Z, bool Far = false) : GameCommand;
 
 /// <summary>One tool swing hit the node (sent at the strike moment of the animation).</summary>
 public sealed record StrikeNodeCommand(ResourceId Node) : GameCommand;
@@ -314,7 +322,13 @@ public sealed record DebugHerdCommand(long BuildingId, double Advance, int SetCo
 /// 0.14: dig a ramp between two points (either order; the lower one becomes the bottom). Becomes a construction
 /// site; when it is finished the ground in the corridor follows the ramp (GameAuthority.Terrain.cs).
 /// </summary>
-public sealed record PlaceRampCommand(double X0, double Z0, double X1, double Z1) : GameCommand;
+public sealed record PlaceRampCommand(double X0, double Z0, double X1, double Z1, string Def = null) : GameCommand; // 0.37: Def = the ramp type (null = earth ramp, "building.stone_ramp")
+
+/// <summary>
+/// 0.37 "Planieren": the cell rectangle spanned by two points becomes one height (Mode: LevelToolRules.Mode 0 flatten,
+/// 1 raise, 2 lower) once its construction site is worked off (GameAuthority.Terrain.cs).
+/// </summary>
+public sealed record LevelGroundCommand(double X0, double Z0, double X1, double Z1, int Mode) : GameCommand;
 
 /// <summary>0.14: one swing of the hero hit the enemy unit (sent at the strike of the swing; the authority checks reach and rate).</summary>
 public sealed record HitEnemyCommand(long UnitId) : GameCommand;
@@ -478,7 +492,18 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(CampsEvent), "camps")] // 0.34 bandit camps (GameAuthority.Conquest.cs)
 [JsonDerivedType(typeof(SiegeHitEvent), "siege-hit")] // 0.34 blows on camps and settlement buildings
 [JsonDerivedType(typeof(BuildingsPlacedEvent), "bld-line")] // 0.36 a whole drawn wall/fence line in one event
-public abstract record GameEvent;
+[JsonDerivedType(typeof(PortalTravelEvent), "portal-travel")] // 0.37 someone stepped through a portal (GameAuthority.Portals.cs)
+public abstract record GameEvent
+{
+    /// <summary>
+    /// 0.37: simulation tick of the authority while it made this event (GameAuthority.SimTick; set when the event is
+    /// made, sent along). Tests measure timings (wind-up, flight, lying down) in ticks, never in frames or wall time.
+    /// </summary>
+    public long Tick { get; init; } = CurrentTick;
+
+    /// <summary>0.37: the tick new events get (GameAuthority.Tick sets it; one simulation per process thread).</summary>
+    [ThreadStatic] public static long CurrentTick;
+}
 
 /// <summary>
 /// To everybody: the stored state of a node changed. <paramref name="State"/> null = no stored
@@ -692,6 +717,8 @@ public sealed class WorldSnapshot
 {
     /// <summary>Game time of the world (WorldChanges.Now) when the snapshot was taken.</summary>
     public double Now { get; set; }
+    /// <summary>0.37: simulation tick of the authority when the snapshot was taken (GameAuthority.SimTick).</summary>
+    public long Tick { get; set; }
     public List<NodeStateEntry> Nodes { get; set; } = new();
     public List<ItemPile> Piles { get; set; } = new();
     public List<Building> Buildings { get; set; } = new();
@@ -834,3 +861,15 @@ public sealed record KickOutCommand(long BuildingId, long UnitId) : GameCommand;
 public sealed record DebugOccupantCommand(long UnitId, long BuildingId) : GameCommand;
 /// <summary>0.36 store history: asks for the samples of Item (stock key) over the last Minutes (5, 10 or 60); needs the research "Lagerbuch".</summary>
 public sealed record StockHistoryCommand(string Item, int Minutes) : GameCommand;
+/// <summary>
+/// 0.37 portals (GameAuthority.Portals.cs): Op "travel" = the sender's hero steps through portal BuildingId to portal Target
+/// (in reach, own or clan portals, Target within range or the bound Heimportal; the fee comes from the portal team's store);
+/// Op "bind" = Target becomes the Heimportal of BuildingId (0 = none). Tests (AllowDebugCommands): "debug-finish" finishes the
+/// portal site BuildingId, "debug-place" puts a finished portal of the sender's team at cell (X, Z) if it may stand there.
+/// </summary>
+public sealed record PortalCommand(string Op, long BuildingId, long Target = 0, int X = 0, int Z = 0) : GameCommand;
+/// <summary>
+/// 0.37 to everybody: hero NetId (0 = a unit) or unit UnitId went through portal From to portal To and stands at (X, Z) now.
+/// The traveller's own client moves its figure there; every client shows the flash at both portals.
+/// </summary>
+public sealed record PortalTravelEvent(int NetId, long UnitId, long From, long To, double X, double Z) : GameEvent;

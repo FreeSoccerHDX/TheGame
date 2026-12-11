@@ -281,10 +281,13 @@ public partial class Main
             sawCells.Sort((c1, c2) => ((c1.X - bx) * (c1.X - bx) + (c1.Z - bz) * (c1.Z - bz)).CompareTo((c2.X - bx) * (c2.X - bx) + (c2.Z - bz) * (c2.Z - bz)));
             foreach (var (sx, sz) in sawCells)
             {
-                if (menu.CheckPlacement(sawDef, sx, sz, 0) != null) continue;
+                // 0.37: not right next to the hero (the 5×5 sawmill's nearest spot touched him; the server, with his position a
+                // moment older, then found him inside the footprint: "Hier ist kein Platz").
+                bool ClearOfHero(BuildingDef d, int x, int z) => Footprint.Of(d, x, z, 0).DistanceTo(p.WorldX, p.WorldZ) >= 1.5;
+                if (!ClearOfHero(sawDef, sx, sz) || menu.CheckPlacement(sawDef, sx, sz, 0) != null) continue;
                 foreach (var (ex, ez) in new[] { (sx + 8, sz), (sx - 8, sz), (sx, sz + 7) })
                 {
-                    if (menu.CheckPlacement(steamDef, ex, ez, 0) != null) continue;
+                    if (!ClearOfHero(steamDef, ex, ez) || menu.CheckPlacement(steamDef, ex, ez, 0) != null) continue;
                     var saw0 = new Building { Id = 1, Def = sawDef.Id, X = sx, Z = sz };
                     var eng0 = new Building { Id = 2, Def = steamDef.Id, X = ex, Z = ez };
                     int mx = (sx + 1 + ex + 1) / 2, mz = (sz + 1 + ez + 1) / 2;
@@ -339,7 +342,9 @@ public partial class Main
             }
             var sf = saw.GetFootprint();
             _session.Actions.Send(new DebugSpawnWorkersCommand(4, sf.CenterX, sf.Z0 - 2.5));
-            _session.Actions.Send(new JobPriorityCommand("wood", JobRules.MaxPriority));
+            // 0.37: wood one below transport (it also staffs the sawmill, so not 0): on "Hoch" for both every free worker went
+            // felling and no one carried the logs from the stockpile to the engine and the sawmill.
+            _session.Actions.Send(new JobPriorityCommand("wood", JobRules.MaxPriority - 1));
             _session.Actions.Send(new JobPriorityCommand("transport", JobRules.MaxPriority));
             Building M(long id) => _session.Buildings.Get(id);
             bool running = await WaitFor(() => !InGame || (M(engine.Id)?.Power > 0.5f && M(saw.Id)?.Power > 0.99f && M(saw.Id)?.Food?.Working == true), 180); // 0.34: 180 s (workers bring the logs; slower under parallel test load)

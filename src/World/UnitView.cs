@@ -22,6 +22,11 @@ public partial class UnitView : Node3D
 {
     /// <summary>Snap instead of sliding when the shown position is farther off than this (m).</summary>
     const double SnapDistance = 8.0;
+    /// <summary>
+    /// 0.37: a correction larger than this (m; a far unit coming near is put on a free spot, a late report) is not slid in
+    /// quickly but blended away: the figure keeps the offset and loses it at BlendRate (1/s), at most BlendSpeed m/s.
+    /// </summary>
+    const double BlendDistance = 0.75, BlendRate = 2.5, BlendSpeed = 5.0;
     /// <summary>Longest extrapolation along the reported velocity (s).</summary>
     const double MaxExtrapolation = 0.3;
     /// <summary>0.36: longest report interval the extrapolation follows (s; far workers are reported once a second).</summary>
@@ -36,6 +41,8 @@ public partial class UnitView : Node3D
         public Unit Unit;
         public Full Full;
         public double X, Z;
+        /// <summary>0.37: tracked position (X, Z without the blend offset) and the offset still to blend away.</summary>
+        public double BX = double.NaN, BZ, OffX, OffZ;
         public float Facing;
         public double LastX = double.NaN, LastZ = double.NaN;
         public double Age;
@@ -60,6 +67,33 @@ public partial class UnitView : Node3D
         public MeshInstance3D Ring;
         public Label3D Idle;
         public int Team = -1;
+    }
+
+    /// <summary>0.37: jumps blended away so far (tour check).</summary>
+    public int Blends { get; private set; }
+    /// <summary>
+    /// 0.37 tour check: the largest step (m) a drawn figure made in one frame beyond its own walking (reported speed × frame
+    /// time), and on which unit; reset with <see cref="ResetShownSteps"/>. A teleport-like jump shows up here.
+    /// </summary>
+    public double MaxShownExcess { get; private set; }
+    public long MaxShownExcessUnit { get; private set; }
+    public System.Collections.Generic.HashSet<long> WatchSteps;
+
+    public void ResetShownSteps()
+    {
+        MaxShownExcess = 0;
+        MaxShownExcessUnit = 0;
+    }
+
+    void TrackShownStep(Shown s, double ox, double oz, double delta)
+    {
+        if (WatchSteps == null || !WatchSteps.Contains(s.Unit.Id)) return;
+        double step = Math.Sqrt((s.X - ox) * (s.X - ox) + (s.Z - oz) * (s.Z - oz));
+        double own = Math.Sqrt(s.Unit.VX * s.Unit.VX + s.Unit.VZ * s.Unit.VZ) * delta;
+        double excess = step - own;
+        if (excess <= MaxShownExcess) return;
+        MaxShownExcess = excess;
+        MaxShownExcessUnit = s.Unit.Id;
     }
 
     WorldView _view;
@@ -260,6 +294,7 @@ public partial class UnitView : Node3D
         }
         float draw2 = UnitLod.DrawRadius * UnitLod.DrawRadius;
         _order.Clear();
+        var ways = _view.Ways; // 0.37
         foreach (var s in _shown.Values)
         {
             var u = s.Unit;
@@ -275,7 +310,7 @@ public partial class UnitView : Node3D
                 continue;
             }
             Smooth(s, delta, dt);
-            float ground = Surface(s);
+            float ground = ways.Any && ways.Elevated(s.X, s.Z) is { } up ? up : Surface(s); // 0.37: on a wall walk or stairs (WayIndex)
             s.Pos = new Vector3((float)(s.X - _view.OriginX), Mathf.Max(ground, -0.5f), (float)(s.Z - _view.OriginZ));
             s.Visible = true;
             if (CombatRules.IsHostile(u) || TroopModels.OwnModel(u.Kind)) // 0.33: also the Reiter and the Rammbock (TroopModels.cs)
@@ -297,7 +332,11 @@ public partial class UnitView : Node3D
             if (wantFull)
             {
                 full++;
-                s.Full ??= Acquire();
+                if (s.Full == null)
+                {
+                    s.Full = Acquire();
+                    ResumeStrike(s); // 0.37: a blow that started before the figure had its full model (UnitViewCombat.cs)
+                }
                 DrawFull(s, dt);
             }
             else
@@ -361,20 +400,45 @@ public partial class UnitView : Node3D
         double ahead = Math.Min(s.Age, Math.Max(MaxExtrapolation, s.Interval * 1.1));
         double tx = u.X + u.VX * ahead, tz = u.Z + u.VZ * ahead;
         double ox = s.X, oz = s.Z;
-        double dx = tx - s.X, dz = tz - s.Z;
-        if (s.Fresh || dx * dx + dz * dz > SnapDistance * SnapDistance)
+        bool wasFresh = s.Fresh;
+        if (double.IsNaN(s.BX)) (s.BX, s.BZ) = (s.X, s.Z);
+        double dx = tx - s.BX, dz = tz - s.BZ, d2 = dx * dx + dz * dz;
+        if (s.Fresh || d2 > SnapDistance * SnapDistance)
         {
-            s.X = tx;
-            s.Z = tz;
+            s.BX = tx;
+            s.BZ = tz;
+            s.OffX = s.OffZ = 0;
             s.Facing = u.Facing;
             s.Fresh = false;
+        }
+        else if (d2 > BlendDistance * BlendDistance)
+        {
+            // 0.37: a jump of the reported position (far → near switch, late report): the figure stays where it is and
+            // blends over to the new place instead of sliding there within a few frames.
+            s.OffX += s.BX - tx;
+            s.OffZ += s.BZ - tz;
+            s.BX = tx;
+            s.BZ = tz;
+            Blends++;
         }
         else
         {
             double k = 1.0 - Math.Exp(-delta * 12.0);
-            s.X += dx * k;
-            s.Z += dz * k;
+            s.BX += dx * k;
+            s.BZ += dz * k;
         }
+        double off = Math.Sqrt(s.OffX * s.OffX + s.OffZ * s.OffZ);
+        if (off > 1e-4)
+        {
+            double keep = Math.Max(off * Math.Exp(-delta * BlendRate), off - BlendSpeed * delta);
+            keep = keep < 0.01 ? 0 : keep;
+            s.OffX *= keep / off;
+            s.OffZ *= keep / off;
+        }
+        else s.OffX = s.OffZ = 0;
+        s.X = s.BX + s.OffX;
+        s.Z = s.BZ + s.OffZ;
+        if (!wasFresh && delta > 0) TrackShownStep(s, ox, oz, delta); // 0.37 tour check
         float moved = delta > 0 ? (float)(Math.Sqrt((s.X - ox) * (s.X - ox) + (s.Z - oz) * (s.Z - oz)) / delta) : 0f;
         s.Speed = Mathf.Lerp(s.Speed, moved, 1f - Mathf.Exp(-dt * 10f));
         s.Facing = Mathf.LerpAngle(s.Facing, u.Facing, 1f - Mathf.Exp(-dt * 12f));

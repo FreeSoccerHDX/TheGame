@@ -85,12 +85,12 @@ public static class VillageTests
         Setup();
         Assert.Equal(0, BuildingDatabase.Warnings.Count, "warnings: " + string.Join("; ", BuildingDatabase.Warnings));
         var tc = BuildingDatabase.Get(VillageRules.TownCenter);
-        Assert.True(tc != null && tc.SizeX == 4 && tc.SizeZ == 4 && tc.Category == "Dorf", "town centre 4×4 in Dorf");
+        Assert.True(tc != null && tc.SizeX == 6 && tc.SizeZ == 6 && tc.Category == "Dorf", "town centre 6×6 in Dorf (0.37)");
         Assert.True(tc.DropOff && tc.Population == 5 && tc.Trains == VillageRules.UnitWorker, "town centre: drop-off, population, trains");
         Assert.Equal(50, tc.TrainCost.Single(c => c.Item == Food).Amount, "worker cost");
         Assert.Near(12, tc.TrainSeconds, 1e-6, "train seconds");
         var lager = BuildingDatabase.Get(VillageRules.Storehouse);
-        Assert.True(lager.DropOff && lager.SizeX == 2 && lager.Cost.Single().Item == Wood, "storehouse");
+        Assert.True(lager.DropOff && lager.SizeX == 4 && lager.Cost.Single().Item == Wood, "storehouse");
         Assert.Near(15, VillageRules.BuildSeconds(lager), 1e-6, "storehouse build seconds");
         var house = BuildingDatabase.Get(VillageRules.House);
         Assert.True(house.Population == 5 && !house.DropOff, "house");

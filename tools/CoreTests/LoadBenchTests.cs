@@ -300,7 +300,7 @@ public static class LoadBenchTests
         // The board's pace: per scan 64 (short queue) or a 16th of a long queue, spread over the ticks of a scan.
         Assert.Equal(64, JobRules.ScanBudgetFor(500), "500 idle");
         Assert.Equal(625, JobRules.ScanBudgetFor(10000), "10 000 idle");
-        Assert.True(JobRules.ScanTickMs > 0 && JobRules.ScanTickMs <= 1.0, "time box per tick");
+        Assert.True(JobRules.ScanTickChecks >= JobRules.ScanBudget && JobRules.ScanTickChecks <= 512, "work box per tick (0.37: a count, not milliseconds)");
         // 30 000 idle workers: each looked at about every 8 s instead of every 4 minutes.
         double old = 30000 / (JobRules.ScanBudget / JobRules.ScanInterval);
         double now = 30000 / (JobRules.ScanBudgetFor(30000) / JobRules.ScanInterval);

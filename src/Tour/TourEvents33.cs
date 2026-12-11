@@ -75,7 +75,9 @@ public partial class Main
             _authority.ClearEnemies(bf.CenterX, bf.CenterZ, 90, CombatRules.Wolf);
             bool reward = await WaitFor(() => store.LogOf(bt).Any(e => e.Chain == q.Chain && e.Event == "event.wolf_reward"), 6);
             GD.Print($"[auto] clanevents: clan answered={answered} wood {clanWood}->{village.Count(bt, "item.wood")} (home {homeWood}->{village.Count(home, "item.wood")}), attack at the clan's village wolves={wolvesThere} marker {(at == null ? "-" : Inv($"{Dist(at.X, at.Z, bf.CenterX, bf.CenterZ):0} m"))} from its town centre, local card quiet {cardQuiet}, reward hides clan {village.Count(bt, "item.hide")} home {homeHides}->{village.Count(home, "item.hide")} "
-                     + $"ok={answered && village.Count(bt, "item.wood") == clanWood - 20 && village.Count(home, "item.wood") == homeWood && attack && wolvesThere == 2 && cardQuiet && reward && village.Count(bt, "item.hide") >= 6 && village.Count(home, "item.hide") == homeHides}");
+                     // 0.37 fix: the home village's workers keep delivering wood meanwhile (r37d: 263->270); the clan's cost
+                     // must not come from there, so the home stock may only grow.
+                     + $"ok={answered && village.Count(bt, "item.wood") == clanWood - 20 && village.Count(home, "item.wood") >= homeWood && attack && wolvesThere == 2 && cardQuiet && reward && village.Count(bt, "item.hide") >= 6 && village.Count(home, "item.hide") == homeHides}");
 
             // 3) The local village's own question: the card opens as always (single player unchanged).
             actions.Send(new DebugEventCommand("event.festival"));

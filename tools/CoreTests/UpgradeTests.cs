@@ -114,7 +114,7 @@ public static class UpgradeTests
         var mine = BuildingDatabase.Get(MineRules.Mine);
         Assert.Equal(0, UpgradeRules.StorageSlots(new Building { Def = mine.Id, Tier = 1 }, mine), "the mine has no storage");
         Assert.Equal(mine.WorkerSlots + 1, UpgradeRules.WorkerSlots(new Building { Def = mine.Id, Tier = 1 }, mine), "the mine takes one more miner");
-        Assert.True(mine.SizeX == 4 && mine.SizeZ == 4, "0.15: the mine is 4×4");
+        Assert.True(mine.SizeX == 5 && mine.SizeZ == 4, "0.37: the mine is 5×4 (5 along the wall)");
         for (int to = 2; to <= UpgradeRules.MaxLevel; to++)
         {
             var cost = UpgradeRules.Cost(mill, to);
@@ -264,27 +264,28 @@ public static class UpgradeTests
         var palisade = BuildingDatabase.Get("building.palisade");
         Assert.True(EntranceRules.HasEntrance(house) && EntranceRules.HasEntrance(BuildingDatabase.Get(FoodRules.Mill)) && EntranceRules.HasEntrance(BuildingDatabase.Get(MineRules.Mine)), "houses, mills and mines have a door");
         Assert.False(EntranceRules.HasEntrance(palisade) || EntranceRules.HasEntrance(BuildingDatabase.Get(FoodRules.Field)) || EntranceRules.HasEntrance(BuildingDatabase.Get("building.chest")), "walls, fields and chests have none");
-        // A 2×2 house at (0, 0), rotation 0: door cells (0, −1) and (1, −1); turned: the side.
+        // 0.37: a 4×4 house at (0, 0), rotation 0: door cells (1, −1) and (2, −1); turned: the side.
         var hf = Footprint.Of(house, 0, 0, 0);
-        Assert.True(EntranceRules.Cells(hf, 0).SequenceEqual(new[] { (0, -1), (1, -1) }), "front cells at rotation 0");
-        Assert.True(EntranceRules.Cells(hf, 1).SequenceEqual(new[] { (2, 0), (2, 1) }), "rotation 1: east side");
-        Assert.True(EntranceRules.Cells(Footprint.Of(BuildingDatabase.Get(FoodRules.Mill), 0, 0, 2), 2).SequenceEqual(new[] { (1, 3) }), "3×3 at rotation 2: one cell south");
+        Assert.True(EntranceRules.Cells(hf, 0).SequenceEqual(new[] { (1, -1), (2, -1) }), "front cells at rotation 0");
+        Assert.True(EntranceRules.Cells(hf, 1).SequenceEqual(new[] { (4, 1), (4, 2) }), "rotation 1: east side");
+        Assert.True(EntranceRules.Cells(Footprint.Of(BuildingDatabase.Get(FoodRules.Mill), 0, 0, 2), 2).SequenceEqual(new[] { (1, 4), (2, 4) }), "4×4 mill at rotation 2: two cells south");
+        Assert.True(EntranceRules.Cells(Footprint.Of(BuildingDatabase.Get(FoodRules.Hunter), 0, 0, 2), 2).SequenceEqual(new[] { (1, 3) }), "3×3 at rotation 2: one cell south");
         var store = new BuildingStore();
         store.Add(new Building { Def = house.Id, X = 0, Z = 0, Rotation = 0 });
         Func<double, double, float> flat = (x, z) => 2f;
         string Problem(BuildingDef d, int x, int z, int rot = 0) => GameAuthority.PlacementProblem(d, x, z, rot, flat, null, null, store);
-        Assert.True(Problem(palisade, 0, -1)?.StartsWith("Versperrt den Eingang") == true, "a wall on the door cell");
-        Assert.True(Problem(palisade, 1, -1) != null, "the other door cell");
-        Assert.Equal(null, Problem(palisade, 2, -1), "next to the door is fine");
+        Assert.True(Problem(palisade, 1, -1)?.StartsWith("Versperrt den Eingang") == true, "a wall on the door cell");
+        Assert.True(Problem(palisade, 2, -1) != null, "the other door cell");
+        Assert.Equal(null, Problem(palisade, 3, -1), "next to the door is fine");
         Assert.Equal(null, Problem(palisade, -1, 0), "beside the house is fine");
-        Assert.True(Problem(house, 0, -2) != null, "a house covering the door cells");
-        Assert.Equal(null, Problem(house, 0, -3, 2), "a house just before the door cells, door to door");
-        Assert.Equal(EntranceRules.TextEntranceBlocked, Problem(house, 0, 2, 0), "a new house whose door faces the old house");
-        Assert.Equal(null, Problem(house, 0, 3, 0), "one cell farther its door is free");
+        Assert.True(Problem(house, 0, -4) != null, "a house covering the door cells");
+        Assert.Equal(null, Problem(house, 0, -5, 2), "a house just before the door cells, door to door");
+        Assert.Equal(EntranceRules.TextEntranceBlocked, Problem(house, 0, 4, 0), "a new house whose door faces the old house");
+        Assert.Equal(null, Problem(house, 0, 5, 0), "one cell farther its door is free");
         // Walls drawn across a door skip the door cells (the line places only the free segments).
         var w = Setup();
         w.A.Buildings = store;
-        Assert.True(Problem(palisade, 0, -1) != null, "same rule for the authority's wall line");
+        Assert.True(Problem(palisade, 1, -1) != null, "same rule for the authority's wall line");
     }
 
     static void SawSpeed()

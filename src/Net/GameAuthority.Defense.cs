@@ -111,7 +111,7 @@ public sealed partial class GameAuthority
     void PlaceWall(int netId, Player p, PlaceWallCommand c)
     {
         var def = BuildingDatabase.Get(c.Def);
-        if (!DefenseRules.IsWall(def)) return;
+        if (!WayRules.IsLine(def)) return; // 0.37: paths are drawn as lines too (src/Game/Ways.cs)
         int team = TeamOf(netId);
         string locked = BuildingLocked(team, def);
         if (locked != null)
@@ -264,12 +264,8 @@ public sealed partial class GameAuthority
     void SendNear(GameEvent e, double x, double z)
     {
         if (Sink == null) return;
-        double r2 = DefenseRules.EventRadius * DefenseRules.EventRadius;
         foreach (var (netId, p) in _players)
-        {
-            double dx = p.X - x, dz = p.Z - z;
-            if (dx * dx + dz * dz <= r2) Sink.Send(netId, e);
-        }
+            if (PlayerSees(netId, p, x, z, DefenseRules.EventRadius)) Sink.Send(netId, e); // 0.37: or near the camera point
     }
 
     // ---------------------------------------------------------------- repair
@@ -690,7 +686,7 @@ public sealed partial class GameAuthority
             double fromTc = f.DistanceTo(tf.CenterX, tf.CenterZ);
             if (fromTc > (walled ? DefenseRules.EnclosureRadius : DefenseRules.RaidBuildingRadius)) continue;
             double d = f.DistanceTo(u.X, u.Z);
-            if (DefenseRules.Destructible(def) && d < bestD)
+            if (def?.Defense != null && d < bestD) // walls, gates, towers (0.37: not portals, which are destructible too)
             {
                 bestD = d;
                 best = b;

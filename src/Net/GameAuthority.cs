@@ -145,11 +145,13 @@ public sealed partial class GameAuthority
     {
         if (command == null || !_players.TryGetValue(netId, out var p)) return;
         if (HandleAdmin(netId, command)) return; // 0.19 chat and admin commands (GameAuthority.Admin.cs)
+        if (HandleCameraFocus(netId, p, command)) return; // 0.37 camera point (GameAuthority.CameraFocus.cs)
         if (HeroIsDown(netId) && command is TakePileCommand or StrikeNodeCommand or HeroBuildCommand or HitEnemyCommand
                 or PlaceBuildingCommand or PlaceWallCommand) return; // 0.14: a defeated hero lies still (GameAuthority.HeroDown.cs)
         if (WreckedRefused(netId, command)) return; // 0.36: buildings below 20 % cannot be used (GameAuthority.Wrecked.cs)
         if (HandleDiplomacy(netId, p, command)) return; // 0.19 player factions, ownership, trade, PvP (GameAuthority.Diplomacy.cs)
         if (HandleWaypoints(netId, p, command)) return; // 0.32 map waypoints (GameAuthority.Waypoints.cs)
+        if (HandlePortals(netId, p, command)) return; // 0.37 portals: travel, Heimportal, no portal near enemies (GameAuthority.Portals.cs)
         if (HandleFactions(netId, p, command)) return; // 0.17 NPC factions; no building inside settlements (GameAuthority.Factions.cs)
         if (HandleConquest(netId, p, command)) return; // 0.34 camp and settlement sieges: test commands (GameAuthority.Conquest.cs)
         if (HandleForestry(netId, p, command)) return; // 0.13 planting, work areas (GameAuthority.Forestry.cs)
@@ -212,6 +214,19 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>
+    /// 0.37: length of one simulation tick. The owner of the world (Main: single player, host, dedicated server) calls
+    /// <see cref="Tick"/> with exactly this step from an accumulator (at most a few ticks per frame), so the rules never
+    /// see the frame rate and lag only slows the game down instead of changing its outcome. Same as the unit step.
+    /// </summary>
+    public const double TickSeconds = 1.0 / TickRate;
+    /// <summary>0.37: simulation ticks per second (the unit simulation's fixed rate).</summary>
+    public const int TickRate = 30;
+    /// <summary>0.37: ticks run since this authority was made (monotonic; events carry it in GameEvent.Tick).</summary>
+    public long SimTick { get; private set; }
+    /// <summary>0.37: simulated seconds since this authority was made (sum of the ticks' steps).</summary>
+    public double SimSeconds { get; private set; }
+
+    /// <summary>
     /// Advances the time-driven rules (crafting progress, hunger and thirst) by <paramref name="dt"/>
     /// seconds. Called every frame by the owner of the world while the game runs (not while a
     /// single-player game is paused).
@@ -219,6 +234,9 @@ public sealed partial class GameAuthority
     public void Tick(double dt)
     {
         if (!(dt > 0) || !double.IsFinite(dt)) return;
+        SimTick++; // 0.37: fixed-step simulation (Main calls Tick with TickSeconds); events of this tick carry it
+        SimSeconds += dt;
+        GameEvent.CurrentTick = SimTick;
         var prof = Profiler.BeginTick(); // 0.15 profiler: one lap per system (src/Game/Profiler.cs)
         TickCrafting(dt); prof.Lap("crafting");
         TickVitals(dt); prof.Lap("vitals");
@@ -251,6 +269,7 @@ public sealed partial class GameAuthority
         TickStockHistory(dt); prof.Lap("stock_history"); // 0.36: store history samples (GameAuthority.StockHistory.cs)
         TickScripts(dt); prof.Lap("scripts"); // 0.18: script mods, queued hooks, on_tick, on_day_start (GameAuthority.Scripts.cs)
         TickSeasons(dt); prof.Lap("seasons"); // 0.19: crops by season, lightning (GameAuthority.Seasons.cs)
+        TickPortals(dt); prof.Lap("portals"); // 0.37: units step through portals (GameAuthority.Portals.cs)
         TickWaypoints(dt); prof.Lap("waypoints"); // 0.32: built waypoints, per-player sending by sharing rule (GameAuthority.Waypoints.cs)
         TickInterest(dt); prof.Lap("interest"); // 0.20: interest areas of the guests follow their heroes (GameAuthority.Interest.cs)
         prof.End();
@@ -264,7 +283,7 @@ public sealed partial class GameAuthority
     public WorldSnapshot Snapshot(HashSet<RegionKey> area = null)
     {
         using var prof = Profiler.Scope("snapshot"); // 0.15 profiler
-        var snapshot = new WorldSnapshot { Now = Changes.Now };
+        var snapshot = new WorldSnapshot { Now = Changes.Now, Tick = SimTick }; // 0.37: and the simulation tick
         AddAreaNodes(snapshot.Nodes, area); // 0.20: all, or the interest area (GameAuthority.Interest.cs)
         foreach (var pile in Piles.All)
             if (area == null || area.Contains(NetInterest.RegionOf(pile.X, pile.Z))) snapshot.Piles.Add(pile.Clone());

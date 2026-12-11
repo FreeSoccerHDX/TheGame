@@ -242,8 +242,8 @@ public partial class Main
     /// </summary>
     async Task MpBuilding()
     {
-        ulong start = Time.GetTicksMsec();
-        double Budget() => 40.0 - (Time.GetTicksMsec() - start) / 1000.0;
+        ulong start = SimMsec();
+        double Budget() => 40.0 - (SimMsec() - start) / 1000.0;
         var inv = _session.Inventory;
         var menu = _hud.Build;
         var chestDef = BuildingDatabase.Get("building.chest");
@@ -324,7 +324,7 @@ public partial class Main
                 GD.Print($"[mp] build placed: #{placedId} building.chest ok={placedOk}");
                 GD.Print($"[mp] build blocked: {blockedReason} ok={blockedOk}");
                 if (removedId == 0) GD.Print("[mp] build removed: #0 none ok=False");
-                GD.Print($"[mp] build done in {(Time.GetTicksMsec() - start) / 1000.0:0.0} s inv={InventoryText(inv.ToData())}");
+                GD.Print($"[mp] build done in {(SimMsec() - start) / 1000.0:0.0} s inv={InventoryText(inv.ToData())}");
             }
         }
     }

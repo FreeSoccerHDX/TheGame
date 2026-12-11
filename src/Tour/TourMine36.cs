@@ -274,8 +274,8 @@ public partial class Main
             menu.Close();
             built = Found();
             // The hero hammers it up (HeroBuildCommand once a second, like a click on the site).
-            ulong until = Time.GetTicksMsec() + 60000;
-            while (built != null && InGame && _session.Buildings.Get(built.Id)?.Construction != null && Time.GetTicksMsec() < until)
+            ulong until = SimMsec() + 60000;
+            while (built != null && InGame && _session.Buildings.Get(built.Id)?.Construction != null && SimMsec() < until)
             {
                 _session.Actions.Send(new HeroBuildCommand(built.Id));
                 await Wait(1.1);

@@ -1,0 +1,176 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace ModularSandbox.Game;
+
+// 0.37 portals ("Portal", building.portal, 3×3, build menu "Dorf", age "Dorf"; authority: src/Net/GameAuthority.Portals.cs).
+//
+// Travel: the hero clicks an own (or clan) portal; the window lists every other finished portal of the clan within the
+// range (default 400 m, research raises it) sorted by distance, plus the portal's bound home portal ("Heimportal",
+// reachable at ANY distance - that is what binding is for). A trip costs the fee from the village store of the portal's
+// team (default 100 Nahrung by food value, 10 Stein, 50 Holz; research lowers it). The server checks everything
+// (PortalCommand "travel") and moves the hero (PortalTravelEvent, also for guests: PlayerRespawned).
+// Binding: "Als Heimportal binden" stores the target in Building.PortalHome (saved with the building; 0 = none), changeable
+// any time ("bind" with Target 0 removes it).
+// Other units: only by a manual order - selected workers or soldiers right-clicked onto the portal walk to it and step
+// through to its Heimportal; each pays a quarter of the fee (UnitShare). Without a Heimportal the order is refused.
+// Placement: never within EnemyRadius of an NPC settlement, a living bandit camp or a building of a clan at war with the
+// builder. Portals can be destroyed (DefenseRules.Destructible); bandits within AttackRadius attack them.
+public static class PortalRules
+{
+    public const string Portal = "building.portal";
+
+    /// <summary>Range in metres without research (portals farther away cannot be chosen; the Heimportal always can).</summary>
+    public const double BaseRange = 400;
+    /// <summary>Research modifier: + % range ("portal.range").</summary>
+    public const string KeyRange = "portal.range";
+    /// <summary>Research modifier: % change of the fee ("portal.fee", negative = cheaper).</summary>
+    public const string KeyFee = "portal.fee";
+    /// <summary>The fee never drops below this share of the base fee.</summary>
+    public const double MinFeeShare = 0.2;
+    /// <summary>A worker or soldier sent through pays this share of the hero's fee (rounded up).</summary>
+    public const double UnitShare = 0.25;
+    /// <summary>No portal within this distance (m) of an NPC settlement, a bandit camp or a hostile clan's building.</summary>
+    public const double EnemyRadius = 75;
+    /// <summary>Bandits within this distance (m) of a portal attack it.</summary>
+    public const double AttackRadius = 35;
+    /// <summary>The hero may use a portal from this far from its footprint (m).</summary>
+    public const double UseReach = 6;
+    /// <summary>A unit sent through steps in when it is this close to the footprint (m).</summary>
+    public const double UnitStepIn = 2.5;
+
+    public const string TextNear = "Zu nah an einem fremden Dorf oder Lager – Portale brauchen {0} m Abstand ({1})";
+    public const string TextNoHome = "Dieses Portal hat kein Heimportal – im Portalfenster „Als Heimportal binden“ wählen";
+    public const string TextTooFar = "Das Ziel liegt außerhalb der Reichweite ({0} m)";
+    public const string TextNotReady = "Das Portal ist noch nicht fertig";
+    public const string TextGone = "Dieses Portal gibt es nicht mehr";
+    public const string TextNotOwn = "Nur Portale deines Dorfes oder Clans";
+    public const string TextMissing = "Dem Dorf fehlt für die Reise: {0}";
+    public const string TextWalkCloser = "Geh näher an das Portal";
+
+    /// <summary>The base fee of one trip (Nahrung counts every food item by its food value).</summary>
+    public static readonly IReadOnlyList<BuildCost> BaseFee = new List<BuildCost>
+    {
+        new() { Item = VillageRules.Food, Amount = 100 },
+        new() { Item = "item.stone", Amount = 10 },
+        new() { Item = "item.wood", Amount = 50 },
+    };
+
+    public static bool IsPortal(BuildingDef def) => def?.Id == Portal;
+    public static bool IsPortal(Building b) => b != null && b.Def == Portal;
+
+    /// <summary>A finished portal that works (not a site, not below 20 %).</summary>
+    public static bool Ready(Building b) => IsPortal(b) && b.Construction == null && !DefenseRules.Wrecked(b);
+
+    /// <summary>Range in metres with the team's "portal.range" bonus (+ %).</summary>
+    public static double Range(double rangeBonus) => BaseRange * Math.Max(0.1, 1 + rangeBonus / 100.0);
+
+    /// <summary>Factor of the fee with the team's "portal.fee" change (% , negative = cheaper), at least <see cref="MinFeeShare"/>.</summary>
+    public static double FeeFactor(double feeChange) => Math.Max(MinFeeShare, 1 + feeChange / 100.0);
+
+    /// <summary>The fee of one trip: the hero's (unit = false) or one worker's or soldier's (unit = true).</summary>
+    public static List<BuildCost> Fee(double feeChange, bool unit = false)
+    {
+        double f = FeeFactor(feeChange) * (unit ? UnitShare : 1.0);
+        return BaseFee.Select(c => new BuildCost { Item = c.Item, Amount = Math.Max(1, (int)Math.Ceiling(c.Amount * f - 1e-9)) }).ToList();
+    }
+
+    /// <summary>"100 Nahrung, 10 Stein, 50 Holz".</summary>
+    public static string FeeText(IEnumerable<BuildCost> fee) => string.Join(", ", fee.Select(c => $"{c.Amount} {VillageRules.NameOf(c.Item)}"));
+
+    /// <summary>What the store lacks of a fee ("40 Nahrung, 5 Stein"; empty = enough). <paramref name="count"/>(key) = the store.</summary>
+    public static string Missing(IEnumerable<BuildCost> fee, Func<string, int> count) =>
+        string.Join(", ", fee.Where(c => count(c.Item) < c.Amount).Select(c => $"{c.Amount - count(c.Item)} {VillageRules.NameOf(c.Item)}"));
+
+    public static double Distance(Building a, Building b)
+    {
+        var fa = a.GetFootprint();
+        var fb = b.GetFootprint();
+        double dx = fa.CenterX - fb.CenterX, dz = fa.CenterZ - fb.CenterZ;
+        return Math.Sqrt(dx * dx + dz * dz);
+    }
+
+    /// <summary>
+    /// Why the portal <paramref name="from"/> cannot take the traveller to <paramref name="to"/> (null = it can).
+    /// <paramref name="mayUse"/>(team) = the traveller may use things of that team. The bound Heimportal ignores the range.
+    /// </summary>
+    public static string TargetProblem(Building from, Building to, double range, Func<int, bool> mayUse)
+    {
+        if (from == null || to == null || !IsPortal(to) || !IsPortal(from)) return TextGone;
+        if (to.Id == from.Id) return TextGone;
+        if (!mayUse(VillageRules.TeamOf(to))) return TextNotOwn;
+        if (!Ready(to)) return TextNotReady;
+        if (from.PortalHome != to.Id && Distance(from, to) > range + 1e-6) return string.Format(TextTooFar, Math.Round(range));
+        return null;
+    }
+
+    /// <summary>
+    /// The choosable targets of a portal, nearest first: every other working portal the traveller may use within
+    /// <paramref name="range"/>, and the bound Heimportal at any distance.
+    /// </summary>
+    public static List<(Building Portal, double Distance, bool Home)> Targets(Building from, IEnumerable<Building> all, double range, Func<int, bool> mayUse)
+    {
+        var list = new List<(Building, double, bool)>();
+        if (from == null) return list;
+        foreach (var b in all)
+        {
+            if (!IsPortal(b) || b.Id == from.Id) continue;
+            if (TargetProblem(from, b, range, mayUse) != null) continue;
+            list.Add((b, Distance(from, b), from.PortalHome == b.Id));
+        }
+        return list.OrderBy(t => t.Item2).ThenBy(t => t.Item1.Id).ToList();
+    }
+
+    /// <summary>The bound Heimportal if it still exists and works for the traveller, else null.</summary>
+    public static Building Home(Building from, Func<long, Building> get, Func<int, bool> mayUse)
+    {
+        if (from == null || from.PortalHome == 0) return null;
+        var home = get(from.PortalHome);
+        return TargetProblem(from, home, double.MaxValue, mayUse) == null ? home : null;
+    }
+
+    /// <summary>Where a traveller arrives: in front (south) of the portal, spread by <paramref name="slot"/>.</summary>
+    public static (double X, double Z) Arrival(Building to, int slot = 0)
+    {
+        var f = to.GetFootprint();
+        int i = Math.Max(0, slot);
+        double side = (i % 5 - 2) * 0.9;
+        double back = 1.4 + (i / 5) * 0.9;
+        return (f.CenterX + side, f.Z1 + back);
+    }
+
+    /// <summary>
+    /// Why a portal of <paramref name="team"/> may not stand on footprint <paramref name="f"/> (null = it may): an NPC
+    /// settlement (not abandoned), a living bandit camp or a building of a clan at war with the team within
+    /// <see cref="EnemyRadius"/>. Shared by the authority and the build preview.
+    /// </summary>
+    public static string NearProblem(Footprint f, int team, IEnumerable<SettlementSite> sites, Func<int, bool> abandoned,
+        IEnumerable<BanditCamp> camps, IEnumerable<Building> buildings, Func<int, int, bool> atWar, Func<int, string> teamName)
+    {
+        double r = EnemyRadius;
+        string Near(string what) => string.Format(TextNear, Math.Round(r), what);
+        foreach (var site in sites ?? Enumerable.Empty<SettlementSite>())
+        {
+            if (abandoned != null && abandoned(site.Id)) continue;
+            if (f.DistanceTo(site.X, site.Z) < site.Radius + r) return Near(site.Name);
+        }
+        foreach (var camp in camps ?? Enumerable.Empty<BanditCamp>())
+            if (!camp.Destroyed && f.DistanceTo(camp.X, camp.Z) < r) return Near("Banditenlager");
+        if (atWar != null)
+            foreach (var b in buildings ?? Enumerable.Empty<Building>())
+            {
+                int other = VillageRules.TeamOf(b);
+                if (other == team || !atWar(team, other)) continue;
+                if (b.GetFootprint().DistanceTo(f.CenterX, f.CenterZ) < r) return Near($"Clan „{teamName?.Invoke(other) ?? other.ToString()}“");
+            }
+        return null;
+    }
+
+    /// <summary>Short name of a portal for lists: "Portal bei 120 / -40".</summary>
+    public static string Label(Building b)
+    {
+        var f = b.GetFootprint();
+        return $"Portal bei {Math.Round(f.CenterX):0} / {Math.Round(f.CenterZ):0}";
+    }
+}

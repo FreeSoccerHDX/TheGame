@@ -245,6 +245,7 @@ public partial class PlayerCharacter : Node3D
             Sprinting = sprint && wish != Vector2.Zero;
             float max = Swimming ? (sprint ? SwimFastSpeed : SwimSpeed) : (sprint ? RunSpeed : WalkSpeed);
             max *= VitalsSpeedFactor * HeroMoveFactor; // 0.16: "Laufgeschwindigkeit" (PlayerRunes.cs)
+            if (!Swimming && _view != null) max *= _view.Ways.PathFactor(WorldX, WorldZ); // 0.37: faster on paths (Ways.cs)
             if (!Swimming && depth > 0f) max *= Mathf.Lerp(1f, 0.5f, Mathf.Clamp(depth / SwimEnterDepth, 0f, 1f));
             var desired = wish * max;
             _velocity = _velocity.Lerp(desired, 1f - Mathf.Exp(-dt * (desired == Vector2.Zero ? 14f : 9f)));

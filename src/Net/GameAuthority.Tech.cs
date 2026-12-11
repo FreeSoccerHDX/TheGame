@@ -210,15 +210,21 @@ public sealed partial class GameAuthority
                 {
                     var other = Buildings.All.Where(x => x.Def == defId && VillageRules.TeamOf(x) == team && x.Construction == null)
                         .OrderBy(x => t.Queue.Count(j => j.BuildingId == x.Id)).ThenBy(x => x.Id).FirstOrDefault();
-                    changed = true;
-                    if (other == null)
+                    // 0.37 (old saves): a military job still in a Kaserne/Schießstand/Stall moves to a finished Kriegsakademie
+                    // of the team (progress kept); without one it keeps running where it is until done.
+                    bool legacy = other == null && b != null && VillageRules.TeamOf(b) == team && WarAcademyRules.LegacyHost(job.Id, b.Def, false);
+                    if (!legacy)
                     {
-                        t.Queue.Remove(job);
-                        VillageRefund(team, TechRules.CostOf(job.Id));
-                        continue;
+                        changed = true;
+                        if (other == null)
+                        {
+                            t.Queue.Remove(job);
+                            VillageRefund(team, TechRules.CostOf(job.Id));
+                            continue;
+                        }
+                        job.BuildingId = other.Id;
+                        b = other;
                     }
-                    job.BuildingId = other.Id;
-                    b = other;
                 }
                 if (!busy.Add(job.BuildingId) || b.Construction != null || DefenseRules.Wrecked(b)) // 0.36: research pauses below 20 %
                 {

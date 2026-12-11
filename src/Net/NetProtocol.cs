@@ -86,7 +86,8 @@ public sealed record MoveMsg(MoveState State) : NetMessage;
 public sealed record NetMove(int NetId, MoveState State);
 
 /// <summary>Server → clients: latest movement states and the world's game time (channel 1, NetConst.StateRate per second).</summary>
-public sealed record MovesMsg(double ServerTime, List<NetMove> Moves) : NetMessage;
+/// <remarks>0.37: <paramref name="ServerTick"/> = the authority's simulation tick (GameAuthority.SimTick; tests measure on clients in it).</remarks>
+public sealed record MovesMsg(double ServerTime, List<NetMove> Moves, long ServerTick = 0) : NetMessage;
 
 /// <summary>Server → client: the last movement was implausible; go back to (X, Z).</summary>
 public sealed record CorrectionMsg(double X, double Z) : NetMessage;

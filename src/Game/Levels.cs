@@ -30,6 +30,15 @@ public static class LevelRules
     public static float Height { get; set; } = 2.6f;
     /// <summary>Largest height change (m) the figure takes in one step between surfaces (ground, stairs, platforms).</summary>
     public const float MaxStep = 0.7f;
+    /// <summary>
+    /// 0.37: the outermost strip (m) along both sides of stairs does not carry: paths then never run exactly on the
+    /// side edge, where a figure a hair outside it drops back to the ground and walks along the side for ever.
+    /// </summary>
+    public const double StairSide = 0.08;
+
+    /// <summary>0.37: (x, z) lies within <see cref="StairSide"/> of a long side of the stairs (not of their ends).</summary>
+    public static bool OnStairSide(Footprint f, int rotation, double x, double z) =>
+        (((rotation % 4) + 4) % 4) % 2 == 0 ? x < f.X0 + StairSide || x > f.X1 - StairSide : z < f.Z0 + StairSide || z > f.Z1 - StairSide;
 
     public const string TextNoLevel = "Diese Ebene gibt es hier nicht";
     public const string TextWrongLevel = "Nicht auf dieser Ebene";
@@ -165,7 +174,7 @@ public static class LevelRules
     /// The level part of the placement rules (range, allowed levels, support by platforms, stairs
     /// landing); null = fine. Ground, overlap, nodes and players are checked by GameAuthority.PlacementProblem.
     /// </summary>
-    public static string Problem(BuildingDef def, int x, int z, int rotation, int level, BuildingStore buildings)
+    public static string Problem(BuildingDef def, int x, int z, int rotation, int level, BuildingStore buildings, Func<double, double, float> groundAt = null)
     {
         if (level < Min || level > Max) return TextNoLevel;
         if (!AllowedLevels(def).Contains(level)) return TextWrongLevel;
@@ -182,8 +191,11 @@ public static class LevelRules
         }
         if (IsConnector(def) && def.ConnectsTo is { } to)
         {
+            // 0.37: a wall walk is a landing too, and stone stairs may also end on higher ground (StairsRules).
+            bool platforms = true;
             foreach (var (cx, cz) in CellsBeyondFront(f, rotation))
-                if (PlatformAt(buildings, to, cx, cz) == null) return TextNoLanding;
+                if (PlatformAt(buildings, to, cx, cz) == null) platforms = false;
+            if (!platforms) return StairsRules.LandingProblem(def, f, rotation, level, buildings, groundAt);
         }
         return null;
     }
@@ -221,22 +233,26 @@ public static class LevelRules
     /// <summary>Bottom and top height of stairs: the ground at the middle of the back edge, the floor of the landing platform (or bottom + Height).</summary>
     public static (float Bottom, float Top) StairEnds(BuildingStore store, Building stairs, BuildingDef def, Func<double, double, float> groundAt)
     {
-        var f = stairs.GetFootprint(def);
-        var (fx, fz) = Front(stairs.Rotation);
-        double bx = f.CenterX - fx * f.W * 0.5, bz = f.CenterZ - fz * f.D * 0.5;
-        float bottom = Math.Max(groundAt(bx, bz), 0f) + stairs.Level * Height;
-        float top = bottom + Height;
-        int to = def?.ConnectsTo ?? stairs.Level + 1;
-        foreach (var (cx, cz) in CellsBeyondFront(f, stairs.Rotation))
-        {
-            var pf = PlatformAt(store, to, cx, cz);
-            if (pf != null)
-            {
-                top = FloorOf(pf, BuildingDatabase.Get(pf.Def), groundAt);
-                break;
-            }
-        }
-        return (bottom, top);
+        var (bottom, landing) = StairLanding(store, stairs, def, groundAt);
+        return (bottom, landing.Top);
+    }
+
+    /// <summary>0.37: bottom of stairs and their landing (platform, wall walk, higher ground; StairsRules.LandingOf).</summary>
+    public static (float Bottom, StairsRules.Landing Landing) StairLanding(BuildingStore store, Building stairs, BuildingDef def, Func<double, double, float> groundAt)
+    {
+        float bottom = StairsRules.BottomOf(stairs, def, groundAt);
+        return (bottom, StairsRules.LandingOf(store, stairs, def, groundAt, bottom));
+    }
+
+    [ThreadStatic] static List<Building> _near;
+
+    /// <summary>0.37: buildings that may come within <paramref name="r"/> of (x, z) (BuildingStore.Near into a reused per-thread list).</summary>
+    public static List<Building> NearList(BuildingStore store, double x, double z, double r)
+    {
+        var list = _near ??= new List<Building>();
+        if (store == null) list.Clear();
+        else store.Near(x, z, r, list);
+        return list;
     }
 
     /// <summary>Progress 0 (back edge) .. 1 (front edge) of (x, z) along stairs.</summary>
@@ -257,10 +273,11 @@ public static class LevelRules
     public static bool InWalkable(BuildingStore store, double x, double z)
     {
         if (store == null) return false;
-        foreach (var b in store.All)
+        foreach (var b in NearList(store, x, z, 1)) // 0.37: only the buildings around (was every building per step)
         {
             var def = BuildingDatabase.Get(b.Def);
             if (IsWalkable(def) && b.GetFootprint(def).Contains(x, z)) return true;
+            if (WalkwayRules.Carries(b, def) && b.GetFootprint(def).DistanceTo(x, z) <= WalkwayRules.Margin) return true; // 0.37 wall walk
         }
         return false;
     }
@@ -277,20 +294,34 @@ public static class LevelRules
         bool inStairs = false;
         if (store != null)
         {
-            foreach (var b in store.All)
+            // 0.37: the buildings around only (BuildingStore.Near), not every building per step.
+            var near = NearList(store, x, z, 1);
+            for (int i = 0; i < near.Count; i++)
             {
+                var b = near[i];
                 var def = BuildingDatabase.Get(b.Def);
+                if (WalkwayRules.Carries(b, def))
+                {
+                    // 0.37: the deck of a wall walk (level +1); inside the wall there is no ground to stand on.
+                    var wf = b.GetFootprint(def);
+                    double d = wf.DistanceTo(x, z);
+                    if (d > WalkwayRules.Margin) continue;
+                    if (d <= 0) inStairs = true;
+                    candidates.Add(new Surface(1, WalkwayRules.Top(b, def, groundAt), true));
+                    continue;
+                }
                 if (!IsWalkable(def)) continue;
                 var f = b.GetFootprint(def);
                 if (!f.Contains(x, z)) continue;
                 if (IsPlatform(def)) candidates.Add(new Surface(b.Level, FloorOf(b, def, groundAt), true));
+                else if (OnStairSide(f, b.Rotation, x, z)) continue; // 0.37: the outer few cm of the sides are not stood on
                 else
                 {
                     inStairs = true;
-                    var (bottom, top) = StairEnds(store, b, def, groundAt);
+                    var (bottom, landing) = StairLanding(store, b, def, groundAt);
                     double t = StairProgress(f, b.Rotation, x, z);
-                    int level = t < 0.5 ? b.Level : def.ConnectsTo ?? b.Level + 1;
-                    candidates.Add(new Surface(level, (float)(bottom + (top - bottom) * t), true));
+                    int level = t < 0.5 ? b.Level : landing.Kind == StairsRules.LandingKind.None ? def.ConnectsTo ?? b.Level + 1 : landing.Level;
+                    candidates.Add(new Surface(level, (float)(bottom + (landing.Top - bottom) * t), true));
                 }
             }
         }

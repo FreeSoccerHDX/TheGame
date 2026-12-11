@@ -126,11 +126,12 @@ public static class MineTests
         nodes.Map[rock] = new NodeFacts(ResourceDatabase.Get(ResourceDatabase.Rock), 12, 1.5, 2f, 5, 0f, 0.8f);
         Assert.Equal(MineRules.TextNeedsRock, GameAuthority.PlacementProblem(def, 0, 0, 0, flat, nodes, null, null), "a rock 9 m away is not enough");
         // A gentle slope 2 m behind the footprint: refused (no wall).
-        Func<double, double, float> hill = (x, z) => z > 6 ? 2f + (float)Math.Min(4, (z - 6) * 0.8) : 2f;
+        int s = def.SizeZ; // 0.37: 5×4
+        Func<double, double, float> hill = (x, z) => z > s + 2 ? 2f + (float)Math.Min(4, (z - s - 2) * 0.8) : 2f;
         for (int r = 0; r < 4; r++)
             Assert.Equal(MineRules.TextNeedsRock, GameAuthority.PlacementProblem(def, 0, 2, r, hill, null, null, null), $"gentle slope, turn {r}");
-        // A wall 6 m high right behind the back edge (z = 4 for a mine at 0..4 turned with its back to +Z, rotation 0).
-        Func<double, double, float> wall = (x, z) => z <= 4 ? 2f : 2f + (float)Math.Min(6, (z - 4) * 3);
+        // A wall 6 m high right behind the back edge (z = s for a mine at 0..s turned with its back to +Z, rotation 0).
+        Func<double, double, float> wall = (x, z) => z <= s ? 2f : 2f + (float)Math.Min(6, (z - s) * 3);
         Assert.Equal(null, GameAuthority.PlacementProblem(def, 0, 0, 0, wall, null, null, null), "back against the wall");
         Assert.Equal(MineRules.TextNeedsRock, GameAuthority.PlacementProblem(def, 0, 0, 2, wall, null, null, null), "portal towards the wall: refused");
         Assert.Equal(MineRules.TextNeedsRock, GameAuthority.PlacementProblem(def, 0, -4, 0, wall, null, null, null), "4 m in front of the wall: refused");

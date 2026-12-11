@@ -84,8 +84,8 @@ public partial class Main
             if (ordered.Count > 0) _authority.Handle(NetConst.HostNetId, new UnitOrderCommand(ordered, UnitOrder.Idle, 0, 0));
             SetWood(capW - 20);
             int maxWood = 0, maxMine = 0;
-            ulong t0 = Time.GetTicksMsec();
-            while (Time.GetTicksMsec() - t0 < 25000)
+            ulong t0 = SimMsec();
+            while (SimMsec() - t0 < 25000)
             {
                 await Wait(0.25);
                 maxWood = Math.Max(maxWood, store.Count(team, Wood));
@@ -138,8 +138,8 @@ public partial class Main
             var builders = new HashSet<long>();
             var chopperJobs = new HashSet<string>();
             bool switched = false, shot = false;
-            ulong t1 = Time.GetTicksMsec();
-            while (Time.GetTicksMsec() - t1 < 30000)
+            ulong t1 = SimMsec();
+            while (SimMsec() - t1 < 30000)
             {
                 await Wait(0.2);
                 foreach (var u in _session.Units.All)
@@ -157,7 +157,7 @@ public partial class Main
                     await Wait(1.0);
                     await Shot(dir, "joblogic_build");
                 }
-                if (switched && shot && Time.GetTicksMsec() - t1 > 8000) break;
+                if (switched && shot && SimMsec() - t1 > 8000) break;
             }
             _authority.JobAssigned -= onJob;
             _authority.UnitStoreBlocked -= onBlock;
@@ -219,9 +219,9 @@ public partial class Main
             _session.Actions.Send(new JobPriorityCommand("wood", JobRules.Normal));
             _session.Actions.Send(new JobPriorityCommand("build", 0));
             int maxWood = 0, chopped = 0;
-            ulong t0 = Time.GetTicksMsec();
+            ulong t0 = SimMsec();
             bool overCap = false;
-            while (InGame && Time.GetTicksMsec() - t0 < 12000)
+            while (InGame && SimMsec() - t0 < 12000)
             {
                 await Wait(0.25);
                 maxWood = Math.Max(maxWood, store.Count(team, Wood));
@@ -250,8 +250,8 @@ public partial class Main
                 return;
             }
             var builders = new HashSet<long>();
-            t0 = Time.GetTicksMsec();
-            while (InGame && Time.GetTicksMsec() - t0 < 90000 && _session.Buildings.Get(site.Id)?.Construction != null)
+            t0 = SimMsec();
+            while (InGame && SimMsec() - t0 < 90000 && _session.Buildings.Get(site.Id)?.Construction != null)
             {
                 await Wait(0.2);
                 overCap |= store.Count(team, Wood) > Cap();
@@ -264,7 +264,7 @@ public partial class Main
             await Wait(0.5);
             overCap |= store.Count(team, Wood) > Cap();
             ok = chopped == 0 && !overCap && built && builders.Count >= 1;
-            result = Inv($"full wood store {maxWood}/{cap}: my gatherers {chopped}, over the cap {overCap}; site #{site.Id} built {built} by idle workers {string.Join(",", builders.Select(b => "#" + b))} in {(Time.GetTicksMsec() - t0) / 1000.0:0.0} s, capacity now {Cap()}");
+            result = Inv($"full wood store {maxWood}/{cap}: my gatherers {chopped}, over the cap {overCap}; site #{site.Id} built {built} by idle workers {string.Join(",", builders.Select(b => "#" + b))} in {(SimMsec() - t0) / 1000.0:0.0} s, capacity now {Cap()}");
         }
         finally
         {

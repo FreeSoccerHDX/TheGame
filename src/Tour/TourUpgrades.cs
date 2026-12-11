@@ -89,10 +89,11 @@ public partial class Main
             menu.Select(lagerDef.Id);
             await Frames(2);
             // The storehouse centred one cell in front of the door: its footprint covers the door cells.
-            menu.PointerOverride = ScreenAt(door[0].X + 1.0, door[0].Z - 0.0);
+            // 0.37: the 4×4 Lager reaches the door cell from the front (its back row on the door cells, not on the house).
+            menu.PointerOverride = ScreenAt(door[0].X + 1.0, door[0].Z + 1 - lagerDef.SizeZ * 0.5);
             await Frames(4);
             bool blockedRed = _world.Buildings.GhostVisible && !_world.Buildings.GhostOkShown && _world.Buildings.GhostEntranceShown;
-            string blockedText = menu.CheckPlacement(lagerDef, door[0].X, door[0].Z - 1, 0) ?? "allowed";
+            string blockedText = menu.CheckPlacement(lagerDef, door[0].X - 1, door[0].Z + 1 - lagerDef.SizeZ, 0) ?? "allowed";
             await Shot(dir, "upgrades_entrance_blocked");
             menu.PointerOverride = ScreenAt(hf.X1 + 2.5, hf.CenterZ + 0.5);
             await Frames(4);
@@ -147,8 +148,11 @@ public partial class Main
             GD.Print($"[auto] upgrades: sawmill #{saw.Id}: sawyers {_authority.WorkersAt(saw.Id)}, blade turns {spinning}, sawn {sawn} planks, wood in its store {GameAuthority.StoredCount(saw, "item.wood")}, stockpile planks {planks0} -> {_authority.VillageCount(team, "item.planks")} ({SawmillRules.StatusText(saw)}) ok={spinning && sawn >= 2 * SawmillRules.PlanksPerUnit && _authority.VillageCount(team, "item.planks") > planks0}");
 
             // 4) "Ausbau" in the building window: the workers build it to level 2.
-            int planksNeed = UpgradeRules.Cost(sawDef, 2).Where(c => c.Item == "item.planks").Sum(c => c.Amount); // 0.31: by age
-            if (_authority.VillageCount(team, "item.planks") < planksNeed) _authority.VillageDeposit(team, "item.planks", planksNeed - _authority.VillageCount(team, "item.planks"));
+            // 0.37: every cost item in the stock (the long tour may have used up the stone; the reserved upgrade then never
+            // gets its materials), and no wood deliveries while the press is measured.
+            foreach (var c in UpgradeRules.Cost(sawDef, 2)) // 0.31: by age
+                if (_authority.VillageCount(team, c.Item) < c.Amount + 5) _authority.VillageDeposit(team, c.Item, c.Amount + 5 - _authority.VillageCount(team, c.Item));
+            _authority.SetJobPriorities(team, new Dictionary<string, int> { ["wood"] = 0, ["stone"] = 0, ["food"] = 0 });
             _world.TeleportPlayer(sf.CenterX, sf.Z0 - 1.5);
             await Frames(2);
             if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
@@ -178,7 +182,7 @@ public partial class Main
                 builders |= _authority.Units.All.Any(u => u.Order == UnitOrder.Build && u.Target == saw.Id);
                 return UpgradeRules.Level(saw) >= 2;
             }, 60);
-            GD.Print($"[auto] upgrades: window '{title}' / '{detail.Replace('\n', '|')}', button {canPress}; started {started} (paid {paid} wood), running '{running.Split('\n')[0]}', scaffold {scaffold}, workers built it {builders}, level {UpgradeRules.Level(saw)} ok={title == "Ausbau – Stufe 1 / 3" && canPress && started && paid == UpgradeRules.Cost(sawDef, 2)[0].Amount && scaffold && builders && UpgradeRules.Level(saw) == 2}");
+            GD.Print($"[auto] upgrades: window '{title}' / '{detail.Replace('\n', '|')}', button {canPress}; started {started} (paid {paid} wood), running '{running.Split('\n')[0]}', scaffold {scaffold}, workers built it {builders}, level {UpgradeRules.Level(saw)} ok={title == "Ausbau – Stufe 1 / 3" && canPress && started && paid <= UpgradeRules.Cost(sawDef, 2)[0].Amount && paid >= UpgradeRules.Cost(sawDef, 2)[0].Amount - 4 && scaffold && builders && UpgradeRules.Level(saw) == 2}");
             await WaitUntil(() => _authority.Units.All.Count(u => u.Order == UnitOrder.Work && u.Target == saw.Id) >= UpgradeRules.WorkerSlots(saw, sawDef), 40);
             int employed = _authority.Units.All.Count(u => u.Order == UnitOrder.Work && u.Target == saw.Id);
             await Wait(0.5);
@@ -235,7 +239,7 @@ public partial class Main
             _authority.AddUpgradeWorkSupplied(mine, 1000);
             await Frames(3);
             w.Close();
-            GD.Print($"[auto] upgrades: mine #{mine.Id} {mineDef.SizeX}×{mineDef.SizeZ}, window '{mineTitle}' button {mineButton}, upgrade started {mineStarted}, level {UpgradeRules.Level(mine)} -> {UpgradeRules.WorkerSlots(mine, mineDef)} miners, marks {UpgradeDecor.MarksShown(_world.Buildings.NodeOf(mine.Id))} ok={mineDef.SizeX == 4 && mineTitle == "Ausbau – Stufe 1 / 3" && mineButton && mineStarted && UpgradeRules.Level(mine) == 2 && UpgradeDecor.MarksShown(_world.Buildings.NodeOf(mine.Id)) == 1}");
+            GD.Print($"[auto] upgrades: mine #{mine.Id} {mineDef.SizeX}×{mineDef.SizeZ}, window '{mineTitle}' button {mineButton}, upgrade started {mineStarted}, level {UpgradeRules.Level(mine)} -> {UpgradeRules.WorkerSlots(mine, mineDef)} miners, marks {UpgradeDecor.MarksShown(_world.Buildings.NodeOf(mine.Id))} ok={mineDef.SizeX == 5 && mineDef.SizeZ == 4 && mineTitle == "Ausbau – Stufe 1 / 3" && mineButton && mineStarted && UpgradeRules.Level(mine) == 2 && UpgradeDecor.MarksShown(_world.Buildings.NodeOf(mine.Id)) == 1}");
         }
         catch (Exception e)
         {

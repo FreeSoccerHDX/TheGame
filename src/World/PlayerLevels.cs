@@ -41,7 +41,10 @@ public partial class PlayerCharacter
         (nx, nz) = ClampWorld(nx, nz);
         float h = OnStructure ? _surface : GroundAt(WorldX, WorldZ);
         // Blocked at an edge: slide along it (one axis at a time).
-        if (!TryStep(store, nx, nz, h) && !TryStep(store, nx, WorldZ, h)) TryStep(store, WorldX, nz, h);
+        if (TryStep(store, nx, nz, h) || TryStep(store, nx, WorldZ, h) || TryStep(store, WorldX, nz, h)) return true;
+        // 0.37: the path steps onto stairs from their side where they are still low; arriving next to that waypoint
+        // (a few cm off, where the stairs are just too high) the figure would slide along the side for ever: onto it.
+        if (!OnStructure && WaypointToBoard() is { } w && System.Math.Abs(w.Height - h) <= LevelRules.MaxStep) TryStep(store, w.X, w.Z, h);
         return true;
     }
 

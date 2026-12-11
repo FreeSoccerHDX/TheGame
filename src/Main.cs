@@ -438,6 +438,7 @@ public partial class Main : Node
         InitClock(_authority, _session, save);
         InitVillage(_authority, _session, save, gen); // 0.11 (MainVillage.cs)
         MoveHeroAfterConversion(player, _authority); // 0.35 (MainTerrainMigration.cs)
+        MoveHeroOutOfBuildings(player, _authority); // 0.37 (MainBuildingSizes.cs)
         _session.Actions.EventReceived += OnGameEvent;
         _pendingDrop = null;
         _hud.Inventory.Actions = _session.Actions;
@@ -638,6 +639,7 @@ public partial class Main : Node
         BindWaypoints(); // 0.32 map waypoints: view, map layer, compass, labels, window (MainWaypoints.cs)
         BindMinimap(); // 0.33 corner minimap, waypoint list, compass target, saved waypoint switch (MainMinimap.cs)
         BindWindows36(); // 0.36 items to the selected worker from the inventory (MainWindows36.cs)
+        BindPortals(); // 0.37 portal window, preview check, trips (MainPortals.cs)
     }
 
     /// <summary>The player reached a clicked building: open its storage, its machine window or its own station window (centred, with the inventory).</summary>
@@ -646,6 +648,7 @@ public partial class Main : Node
         var def = BuildingDatabase.Get(building?.Def);
         if (def == null || _state != State.Playing || _session == null) return;
         if (VillageBuildingUsed(building, def)) return; // 0.11: sites, town centre, storehouse (MainVillage.cs)
+        if (PortalUsed(building, def)) return; // 0.37 portal window (MainPortals.cs)
         if (def.StorageSlots > 0 || DefenseRules.IsTower(def) || def.Population > 0) // 0.31: the watchtower window (TowerSection); 0.36: houses (who sleeps inside, OccupantsSection)
         {
             if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
@@ -900,8 +903,16 @@ public partial class Main : Node
             CheckServerStop(delta);
             return;
         }
-        _unsavedPlay += delta;
-        _authority?.Tick(delta);
+        // 0.37: fixed ticks (MainSimClock.cs); the play time and the world's game time advance with them.
+        int ticks = SimSteps(delta, _authority != null);
+        for (int i = 0; i < ticks; i++)
+        {
+            _unsavedPlay += SimStep;
+            _session.Changes.Now = _save.Meta.PlayTimeSeconds + _unsavedPlay;
+            _authority.Tick(SimStep);
+        }
+        if (_authority == null) _unsavedPlay += delta;
+        AdvanceTestClock(delta, ticks, _authority != null);
         ServerStats(delta, tick0); // 0.19: --server-stats=SECONDS (MainServerStats.cs)
         _session.Changes.Now = _save.Meta.PlayTimeSeconds + _unsavedPlay;
         _autosave -= delta;
@@ -1007,6 +1018,7 @@ public partial class Main : Node
         _hud.Visible = true;
         _world.InputEnabled = !_overlay.IsOpen;
         ShowTerrainNotice(); // 0.35: once after the terrain conversion (MainTerrainMigration.cs)
+        ShowSizeNotice(); // 0.37: once after the building size conversion (MainBuildingSizes.cs)
         GD.Print($"[game] '{_worldName}' ready after {_loadingTime:0.00} s, {_world.Terrain.NodeCount} tiles{(_net == NetMode.Client ? $" (client of {_client?.Address})" : "")}");
     }
 
@@ -1043,8 +1055,9 @@ public partial class Main : Node
             _authority?.FlushFarBuildings(); // 0.30 stage 28: far machines saved as of now (no pending second)
             SaveSystem.Save(_save, _world.CaptureState(), _unsavedPlay, _session, r =>
             {
-                if (r.Ok && hud != null && IsInstanceValid(hud) && hud.IsInsideTree()) hud.Toast(quiet ? "Automatisch gespeichert" : "Gespeichert");
-                else SaveFailed(r.Error);
+                // 0.37 fix: a save that succeeded while quitting (the HUD already gone) is no failure ("[save] failed: " at exit)
+                if (!r.Ok) SaveFailed(r.Error);
+                else if (hud != null && IsInstanceValid(hud) && hud.IsInsideTree()) hud.Toast(quiet ? "Automatisch gespeichert" : "Gespeichert");
                 done?.Invoke(r);
             });
             _unsavedPlay = 0; // already counted in the captured metadata
@@ -1080,14 +1093,19 @@ public partial class Main : Node
                 float progress = t.DesiredCount == 0 ? 0f : (float)t.ReadyCount / t.DesiredCount;
                 _loading.SetProgress(progress, $"Gelände: {t.ReadyCount} / {t.DesiredCount} Kacheln");
                 if (t.IsSettled && _loadingTime > 0.4) FinishLoading();
+                AdvanceTestClock(delta, 0, false); // 0.37
                 break;
             }
             case State.Playing:
             case State.Paused:
+            {
+                // 0.37: the authority runs in fixed ticks (MainSimClock.cs); paused single player runs none.
+                bool simRuns = _authority != null && (_state == State.Playing || _net == NetMode.Host);
+                int ticks = SimSteps(delta, simRuns);
                 // As a client the world clock follows the server (NetClient) and nothing is saved.
                 if (_save != null)
                 {
-                    _unsavedPlay += delta;
+                    if (!simRuns) _unsavedPlay += delta; // paused: the play time counts on as before (the ticks add theirs below)
                     if (_session != null) _session.Changes.Now = _save.Meta.PlayTimeSeconds + _unsavedPlay;
                     _autosave -= delta;
                     if (_autosave <= 0) SaveNow(quiet: true);
@@ -1095,11 +1113,25 @@ public partial class Main : Node
                 }
                 var me = _world.Player;
                 if (_authority != null && me != null) _authority.UpdatePosition(NetConst.HostNetId, me.WorldX, me.WorldZ, me.Swimming);
-                if (_authority != null && (_state == State.Playing || _net == NetMode.Host)) _authority.Tick(delta);
+                TickCameraFocus(delta); // 0.37: camera point for the near simulation and the unit interest (MainCameraFocus.cs)
+                for (int i = 0; i < ticks; i++)
+                {
+                    if (_save != null)
+                    {
+                        _unsavedPlay += SimStep;
+                        if (_session != null) _session.Changes.Now = _save.Meta.PlayTimeSeconds + _unsavedPlay;
+                    }
+                    _authority.Tick(SimStep);
+                }
+                AdvanceTestClock(delta, ticks, simRuns);
                 if (_overlay.IsOpen && _state == State.Playing) _world.InputEnabled = false;
                 using (ModularSandbox.Game.Profiler.Scope("main.hud")) _hud.UpdateFrom(_world, _worldName, _worldSeed, delta); // 0.31 profiler
                 using (ModularSandbox.Game.Profiler.Scope("main.interaction")) UpdateInteraction();
                 using (ModularSandbox.Game.Profiler.Scope("main.village")) TickVillage(delta); // 0.11: hero building work (MainVillage.cs)
+                break;
+            }
+            default:
+                AdvanceTestClock(delta, 0, false); // 0.37: menu and loading: the test clock follows the wall clock
                 break;
         }
     }
@@ -1204,6 +1236,7 @@ public partial class Main : Node
         GameData.ClearIconCache();
         ModAssets.Release(); // 0.18 asset packs: model templates, textures, sounds
         Precipitation.Release(); // 0.33: the rain shader (leak warnings when quitting in the rain)
+        ModularSandbox.World.RampView.Release(); // 0.37: ramp materials (leak warnings at exit)
     }
 
     // ---------------------------------------------------------------- multiplayer test hooks (tools/mp_test.ps1)
@@ -1318,6 +1351,7 @@ public partial class Main : Node
             MpWatchCombat(); // 0.14: enemies (TourCombat.cs)
             MpWatchDefense(); // 0.14: walls, towers, heroes' health and falls (TourDefense.cs)
             MpWatchWalls(); // 0.31: stone walls finished (TourWalls.cs)
+            MpWatchWays(); // 0.37: wall walks finished, levellings planned (TourWays.cs)
             MpWatchFoodStock(); // 0.15: worker food slots (TourFoodStock.cs)
             MpWatchUpgrades(); // 0.15: building levels (TourUpgrades.cs)
             MpWatchBuildingWindows(); // 0.31: crew limits, soldiers (TourBuildingWindows.cs)
@@ -1389,6 +1423,7 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("buildingui")) await MpBuildingUi(); // 0.15 building windows (TourBuildingUi.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("defense")) await MpDefense(); // 0.14 (TourDefense.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("walls")) await MpWalls(); // 0.31 stone walls, the hero builds lines (TourWalls.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("ways")) await MpWays(); // 0.37 wall walk, stairs, path, levelling (TourWays.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("syncfix")) await MpSync36(); // 0.36 one event per wall line, far enemies synced 5x/s (TourSync36.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("foodstock")) await MpFoodStock(); // 0.15 (TourFoodStock.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("upgrades")) await MpUpgrades(); // 0.15 (TourUpgrades.cs)
@@ -1418,6 +1453,10 @@ public partial class Main : Node
                 if (role == "a" && InGame && MpRuns("buildings36")) await MpBuildings36(); // 0.36 wrecked chest repaired, Flechtzaun line, 45° gate (TourBuildings36.cs)
                 if (role == "a" && InGame && MpRuns("windows36")) await MpWindows36(); // 0.36 items into a worker, "Rausholen" (TourWindows36.cs)
                 if (role == "a" && InGame && MpRuns("workerai36")) await MpWorkerAi36(); // 0.36 woodcutter hut area, fleeing worker with its wait reason (TourWorkerAi36.cs)
+                if (role == "a" && InGame && MpRuns("academy")) await MpWarAcademy(); // 0.37 Kriegsakademie: military research only there (TourWarAcademy.cs)
+                if (role == "a" && InGame && MpRuns("portals")) await MpPortals(); // 0.37 portal trip and fee, Heimportal, workers through, back home (TourPortals.cs)
+                if (role == "a" && InGame && MpRuns("camview")) await MpCameraView37(); // 0.37 free camera: units around it synced, spying point clamped (TourCamera37.cs)
+                if (role == "a" && InGame && MpRuns("sizes37")) await MpSizes37(); // 0.37 the guest sees the bigger buildings (TourSizes37.cs)
         if (role == "a" && InGame && MpRuns("interest")) await MpInterest(); // 0.20 interest management (TourInterest.cs); last: the hero jumps far away and back
                 if (role == "a" && InGame && MpRuns("farsim")) await MpFarSim(); // 0.30 stage 28: far machines (TourFarSim.cs); the hero jumps far away and back
             }
@@ -1477,13 +1516,14 @@ public partial class Main : Node
         {
             var p = _world.Player;
             long t = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            GD.Print(Inv($"[mp] self t={t} x={p.WorldX:0.00} z={p.WorldZ:0.00}"));
+            long tk = TestTick; // 0.37: the server's simulation tick this process last saw (mp_test pairs the samples by it)
+            GD.Print(Inv($"[mp] self t={t} tick={tk} x={p.WorldX:0.00} z={p.WorldZ:0.00}"));
             foreach (var r in SeenRemotes(dir))
-                GD.Print(Inv($"[mp] seen t={t} id={r.Info.NetId} x={r.State.X:0.00} z={r.State.Z:0.00} n={r.Updates} name={r.Info.Name}"));
+                GD.Print(Inv($"[mp] seen t={t} tick={tk} id={r.Info.NetId} x={r.State.X:0.00} z={r.State.Z:0.00} n={r.Updates} name={r.Info.Name}"));
             foreach (var r in SeenRemotes(dir).Where(r => r.State.Level != 0)) // levels (stage 11)
                 GD.Print(Inv($"[mp] seen-level t={t} id={r.Info.NetId} level={r.State.Level} y={r.State.Elevation:0.00} figure-y={_world.Remotes?.Get(r.Info.NetId)?.Elevation ?? float.NaN:0.00} name={r.Info.Name}"));
             foreach (var f in Figures(dir))
-                GD.Print(Inv($"[mp] figure t={t} id={f.Info.NetId} x={f.X:0.00} z={f.Z:0.00} visible={f.Visible} name={f.Info.Name}"));
+                GD.Print(Inv($"[mp] figure t={t} tick={tk} id={f.Info.NetId} x={f.X:0.00} z={f.Z:0.00} visible={f.Visible} name={f.Info.Name}"));
             LogSeenLamps(); // stage 24
             LogSeenGenerators(); // 0.32 (TourGenerator.cs)
             LogSeenPylons(); // 0.33 (TourPylon.cs)
@@ -1626,18 +1666,6 @@ public partial class Main : Node
         GD.Print($"[mp] pickup done: started={started} gone={gone && _session.Piles.Get(pile.Id) == null} inv={InventoryText(_session.Inventory.ToData())}");
     }
 
-    /// <summary>Like WaitUntil, but quiet; false on timeout.</summary>
-    async Task<bool> WaitFor(Func<bool> condition, double timeoutSeconds)
-    {
-        ulong start = Time.GetTicksMsec();
-        while (!condition())
-        {
-            if ((Time.GetTicksMsec() - start) / 1000.0 > timeoutSeconds) return false;
-            await Frames(1);
-        }
-        return true;
-    }
-
     static string Inv(FormattableString text) => FormattableString.Invariant(text);
 
     // ---------------------------------------------------------------- automated test tour
@@ -1670,6 +1698,7 @@ public partial class Main : Node
         ("strike", TourStrike), // 0.32 combat timing: enemy blows land when the swing hits (TourStrike.cs)
         ("defense", TourDefense), // 0.14 walls, gates, towers (TourDefense.cs)
         ("walls", TourWalls), // 0.31 wall joints, stone defence, the hero builds wall lines (TourWalls.cs)
+        ("ways", TourWays), // 0.37 "Wege und Ebenen": wall walk with stairs, paths, levelling, stone ramp preview (TourWays.cs)
         ("techtree", TourResearchTree), // 0.15 research buildings, costs from the hero, storage fix (TourResearch.cs)
         ("foodstock", TourFoodStock), // 0.15 food as items, worker hunger (TourFoodStock.cs)
         ("toolmaking", TourToolmaking), // 0.15 workers make their own tools, Werkzeugmacher, rake (TourToolmaking.cs)
@@ -1721,6 +1750,7 @@ public partial class Main : Node
         ("wplist", TourWaypointList), // 0.33 waypoint list (L, /wegpunkt, map), Ziel, saved switch, pennant colour (TourMinimap.cs)
         ("soldiers", TourSoldiers), // 0.33 soldier looks per kind and rank, crowd labels, blows land at the swing's hit (TourSoldiers.cs)
         ("cavalry", TourCavalry), // 0.33 Stall, locked Reiter, research unlock, charge (TourCavalry.cs)
+        ("academy", TourWarAcademy), // 0.37 Kriegsakademie: build menu, research tree, Kaserne only trains, old jobs move (TourWarAcademy.cs)
         ("siege", TourSiege), // 0.33 Rammbock against a clan at war, warband ram at the own palisade (TourCavalry.cs)
         ("raids", TourRaids), // 0.33 a bandit camp's raid brings a Kriegstrupp (TourCavalry.cs)
         ("perks", TourResearchPerks), // 0.34 Wetterkunde (forecast), Gedankenlenkung (no reach limit) (TourResearchPerks.cs)
@@ -1736,6 +1766,9 @@ public partial class Main : Node
         ("combat36", TourCombat36), // 0.36 arrows hurt on arrival, walls block archers, safe respawn, spear thrust and reach, rams out of walls (TourCombat36.cs)
         ("display36", TourDisplay36), // 0.36 display feedback: tables in colour, real research totals, progress bars, missing material, Nahrung pro Stück, idle counter, key bar with F2, health rate, sapling pull bar (TourDisplay36.cs)
         ("economy36", TourEconomy36), // 0.36 building priority, switched-off saplings, store levels, reserved upgrade materials, handling time, craft ingredients (TourEconomy36.cs)
+        ("portals", TourPortals), // 0.37 portals: build menu, window, trip and fee, Heimportal, workers sent through, no portal near settlements, bandits attack (TourPortals.cs)
+        ("camview", TourCameraView37), // 0.37 free camera far from the hero: units there run exactly, move smoothly, no jump on the switch (TourCamera37.cs)
+        ("sizes37", TourSizes37), // 0.37 bigger buildings: a 0.36 village converted to the new sizes, 4×4 house close up (TourSizes37.cs)
     };
 
     HashSet<string> _tourOnly;
@@ -2315,25 +2348,9 @@ public partial class Main : Node
 
     static double Dist(double ax, double az, double bx, double bz) => Math.Sqrt((ax - bx) * (ax - bx) + (az - bz) * (az - bz));
 
-    async Task Wait(double seconds) => await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
-
     async Task Frames(int count)
     {
         for (int i = 0; i < count; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-    }
-
-    async Task WaitUntil(Func<bool> condition, double timeoutSeconds)
-    {
-        ulong start = Time.GetTicksMsec();
-        while (!condition())
-        {
-            if ((Time.GetTicksMsec() - start) / 1000.0 > timeoutSeconds)
-            {
-                GD.PushWarning("[auto] wait timed out");
-                return;
-            }
-            await Frames(1);
-        }
     }
 
     async Task Shot(string dir, string name)

@@ -31,6 +31,9 @@ public sealed partial class GameAuthority
         public bool Moving;
         public double TX, TZ, GoX, GoZ, MX, MZ;
         public bool HasTarget;
+        /// <summary>0.37: the walk to (MX, MZ) ended at (RX, RZ) without getting within reach (a spot he can not get closer to).</summary>
+        public bool Reached;
+        public double RX, RZ;
         public string Node;
         public int Load;
         public string Item;
@@ -392,16 +395,27 @@ public sealed partial class GameAuthority
             j.Moving = false;
             return true;
         }
+        // 0.37 fix: the walk to this spot already ended (the unit can not get closer, e.g. a work spot right at the wall of a
+        // bigger 0.37 building that the path search counts as blocked) and he still stands where it ended: he works from
+        // there. Before, the same walk was ordered again on the next tick, which reset the task timer every second tick -
+        // a herder at the 4x4 coop alternated Walk/Work on the spot and never finished slaughtering or collecting eggs.
+        if (j.Reached && FoodDist(j.MX, j.MZ, x, z) <= 0.05 && FoodDist(u.X, u.Z, j.RX, j.RZ) <= 0.3)
+            return true;
         if (!j.Moving || FoodDist(j.MX, j.MZ, x, z) > 0.05)
         {
             j.MX = x;
             j.MZ = z;
             j.Moving = true;
+            j.Reached = false;
             MoveUnitTo(u, x, z);
             return false;
         }
         bool arrived = UnitArrived(u);
-        if (arrived) j.Moving = false;
+        if (arrived)
+        {
+            j.Moving = false;
+            (j.Reached, j.RX, j.RZ) = (true, u.X, u.Z);
+        }
         return arrived;
     }
 

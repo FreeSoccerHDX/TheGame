@@ -62,21 +62,23 @@ public static class MineModels
     /// hill's back up to the face's height and a grass cap at the top edge, so the portal reads as driven into the level
     /// above. 0.36: deeper into the wall (MineRules.IntoWall), wider, bigger plates and a heavy portal frame. Removed again when the face is lower (open ground at rocks). Local +Z = behind the portal.
     /// </summary>
-    public static void SetIntoCliff(Node3D node, float rise)
+    public static void SetIntoCliff(Node3D node, float rise, float scale = 1f)
     {
         var old = node.GetNodeOrNull<Node3D>("CliffSet");
         bool want = rise >= MineRules.MinFaceRise;
         if (old != null)
         {
-            if (want && old.HasMeta("rise") && Mathf.Abs((float)old.GetMeta("rise") - rise) < 0.3f) return;
+            if (want && old.HasMeta("rise") && Mathf.Abs((float)old.GetMeta("rise") - rise) < 0.3f && Mathf.Abs(old.Scale.X - scale) < 1e-3f) return;
             node.RemoveChild(old);
             old.QueueFree();
         }
         if (!want) return;
-        var set = new Node3D { Name = "CliffSet" };
+        // 0.37: drawn for the 4×4 mine; a bigger one scales the whole set uniformly (the face height stays: top / scale).
+        scale = Mathf.Max(0.25f, scale);
+        var set = new Node3D { Name = "CliffSet", Scale = new Vector3(scale, scale, scale) };
         set.SetMeta("rise", rise);
         var face = Mat(ref _face, new Color(0.44f, 0.45f, 0.5f));
-        float top = Mathf.Min(rise, 16f);
+        float top = Mathf.Min(rise, 16f) / scale;
         // 0.36 (playtest: "sehr schlecht an den Berg angepasst"): the rock mass reaches MineRules.IntoWall m and more into
         // the face (a cliff leans back as it rises, so the upper plates sit deeper), wider than the footprint, so no gap
         // shows between the hill and the wall from any side. Everything inside the terrain is simply hidden by it.

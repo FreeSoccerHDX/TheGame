@@ -364,12 +364,12 @@ public partial class Main
     {
         var p = _world.Player;
         var lay = site.Layout;
-        double end = Time.GetTicksMsec() / 1000.0 + timeout;
+        double end = SimMsec() / 1000.0 + timeout;
         bool Done() => !InGame || Dist(p.WorldX, p.WorldZ, x, z) <= reach || (until?.Invoke() ?? false);
         var (tx, tz) = site.CellOf(x, z);
         var dist = lay.Distances(tx + 0.5, tz + 0.5);
         int stuck = 0;
-        while (!Done() && Time.GetTicksMsec() / 1000.0 < end)
+        while (!Done() && SimMsec() / 1000.0 < end)
         {
             // From the hero's cell, follow falling distances for up to 5 cells. 0.35: after a hop without progress
             // (the figure stopped where the straight line clips the foot of a wall corner: the ground rises steeper

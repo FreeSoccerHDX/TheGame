@@ -80,16 +80,26 @@ public static class NetInterest
     /// <paramref name="area"/> are added (and listed in <paramref name="entered"/>), regions farther than
     /// <see cref="LeaveRadius"/> are removed (listed in <paramref name="left"/>). True if anything changed.
     /// </summary>
-    public static bool Update(HashSet<RegionKey> area, double x, double z, List<RegionKey> entered, List<RegionKey> left)
+    public static bool Update(HashSet<RegionKey> area, double x, double z, List<RegionKey> entered, List<RegionKey> left) =>
+        Update(area, x, z, entered, left, false, 0, 0);
+
+    /// <summary>
+    /// 0.37: as above, plus the camera point (<paramref name="camX"/>, <paramref name="camZ"/>) when <paramref name="hasCam"/>:
+    /// regions within CameraFocusRules.RegionRadius of it enter as well and stay until they are farther than that plus
+    /// CameraFocusRules.RegionLeaveSlack from it (and farther than LeaveRadius from the hero).
+    /// </summary>
+    public static bool Update(HashSet<RegionKey> area, double x, double z, List<RegionKey> entered, List<RegionKey> left, bool hasCam, double camX, double camZ)
     {
         entered?.Clear();
         left?.Clear();
         if (area == null || !double.IsFinite(x) || !double.IsFinite(z)) return false;
+        hasCam = hasCam && double.IsFinite(camX) && double.IsFinite(camZ);
         bool changed = false;
         List<RegionKey> drop = null;
         foreach (var r in area)
         {
             if (Distance(r, x, z) <= LeaveRadius) continue;
+            if (hasCam && Distance(r, camX, camZ) <= CameraFocusRules.RegionRadius + CameraFocusRules.RegionLeaveSlack) continue;
             (drop ??= new List<RegionKey>()).Add(r);
         }
         if (drop != null)
@@ -107,6 +117,13 @@ public static class NetInterest
             entered?.Add(r);
             changed = true;
         }
+        if (hasCam)
+            foreach (var r in Around(camX, camZ, CameraFocusRules.RegionRadius))
+            {
+                if (!area.Add(r)) continue;
+                entered?.Add(r);
+                changed = true;
+            }
         return changed;
     }
 
@@ -116,5 +133,5 @@ public static class NetInterest
     /// key goes to everybody; other changes (storage, machine, crafting, food, damage) only to the area.
     /// </summary>
     public static string CoarseKey(Building b) => b == null ? "" :
-        FormattableString.Invariant($"{b.Def}|{b.X}|{b.Z}|{b.Rotation}|{b.Level}|{b.Team}|{b.Owner}|{b.Construction.HasValue}|{b.Tier}|{b.Upgrade.HasValue}");
+        FormattableString.Invariant($"{b.Def}|{b.X}|{b.Z}|{b.Rotation}|{b.Level}|{b.Team}|{b.Owner}|{b.Construction.HasValue}|{b.Tier}|{b.Upgrade.HasValue}|{b.PortalHome}"); // 0.37: a portal's Heimportal goes to everybody
 }

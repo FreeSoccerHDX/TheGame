@@ -109,6 +109,8 @@ public sealed class NavSearch
     readonly int _goalLevel;
     readonly List<(Footprint F, int A, int B)> _boxes = new();
     readonly List<Footprint> _walk = new();
+    /// <summary>0.37: wall walk decks (footprint grown by WalkwayRules.Margin): the level rules apply there too.</summary>
+    readonly List<(double X0, double Z0, double X1, double Z1)> _decks = new();
 
     // Per lattice cell.
     float[] _ground;
@@ -372,7 +374,7 @@ public sealed class NavSearch
     bool TryEnter(Stand from, double x, double z, double dist, int cell, bool checkObstacles, out Stand to)
     {
         to = default;
-        if (_walk.Count > 0 && (from.On || from.Level != 0 || InWalk(x, z)))
+        if ((_walk.Count > 0 || _decks.Count > 0) && (from.On || from.Level != 0 || InWalk(x, z)))
         {
             if (LevelRules.StepTo(_w.Buildings, _w.Ground, from.H, x, z) is not { } t) return false;
             to = new Stand(t.Height, t.Level, t.OnStructure);
@@ -487,6 +489,8 @@ public sealed class NavSearch
     {
         foreach (var f in _walk)
             if (f.Contains(x, z)) return true;
+        foreach (var (x0, z0, x1, z1) in _decks) // 0.37
+            if (x >= x0 && x <= x1 && z >= z0 && z <= z1) return true;
         return false;
     }
 
@@ -508,6 +512,11 @@ public sealed class NavSearch
                 continue;
             }
             if (WalkRules.Passes(WalkRules.TopOf(def), 0f)) continue; // walked over (low buildings with a stepHeight)
+            if (WalkwayRules.Carries(b, def)) // 0.37: a wall walk blocks the ground and carries walkers on level +1
+            {
+                double m = WalkwayRules.Margin;
+                _decks.Add((f.X0 - m, f.Z0 - m, f.X1 + m, f.Z1 + m));
+            }
             var (a, c) = LevelRules.Occupied(def, b.Level);
             _boxes.Add((f, a, c));
         }

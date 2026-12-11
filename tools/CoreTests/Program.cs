@@ -55,6 +55,7 @@ public static class Program
         UnitTests.Register(Add); // 0.11: worker units
         UnitSimTests.Register(Add); // 0.12: many units
         InterestTests.Register(Add); // 0.20: network interest management
+        CameraFocusTests.Register(Add); // 0.37: camera points (near test, anti-spying limit, interest)
         VillageTests.Register(Add); // 0.11
         TechTests.Register(Add); // 0.12: research and ages
         ResearchTests.Register(Add); // 0.15: research buildings, costs from the hero, storage fix, effect hooks
@@ -121,10 +122,15 @@ public static class Program
         UiTableTests.Register(Add); // 0.36: cost/effect tables, real research totals, food per piece, display texts
         ReleaseAssetTests.Register(Add); // 0.35: player builds (asset names, build_info.txt)
         Buildings36Tests.Register(Add); // 0.36: gates at 45°, wrecked buildings below 20 %, Flechtzaun, Reisigbündel
+        PortalTests.Register(Add); // 0.37: portals (travel, Heimportal, fee, range, placement, units, bandits)
         Windows36Tests.Register(Add); // 0.36: items into a worker, "Rausholen" from buildings
         Combat36Tests.Register(Add); // 0.36: arrows hurt on arrival, walls block archers, safe respawn, spear reach, rams out of walls
         Economy36Tests.Register(Add); // 0.36: building priority, switched-off products, store handling time and levels, reserved upgrade materials
         WorkerAi36Tests.Register(Add); // 0.36: worker AI (felling bags, fleeing, slopes, forest areas, wait reasons)
+        WarAcademyTests.Register(Add); // 0.37: Kriegsakademie (all military research), troop buildings only train, old jobs
+        BuildingSizes37Tests.Register(Add); // 0.37: bigger buildings, one-time conversion of older worlds
+        WaysTests.Register(Add); // 0.37: "Wege und Ebenen" (wall walks, stone stairs and ramps, paths, levelling)
+        FixedTickTests.Register(Add); // 0.37: fixed-step simulation, ticks on events, timings in ticks
 
         int passed = 0, failed = 0;
         string only = Environment.GetEnvironmentVariable("CORETESTS_ONLY"); // 0.30: run only tests whose name contains this

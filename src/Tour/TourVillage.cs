@@ -240,7 +240,7 @@ public partial class Main
     /// </summary>
     async Task MpVillage()
     {
-        ulong start = Time.GetTicksMsec();
+        ulong start = SimMsec();
         var p = _world.Player;
         var inv = _session.Inventory;
         var store = _session.Village;
@@ -332,7 +332,7 @@ public partial class Main
             bool finished = await WaitFor(() => !InGame || _session.Buildings.Get(site.Id)?.Construction == null, VillageRules.BuildSeconds(lagerDef) + 30);
             if (!InGame) return;
             ok = deposited && kinds > 0 && wasSite && paid && finished;
-            result = Inv($"deposited {deposited}, storehouse site #{site.Id} site={wasSite} paid-from-stockpile={paid} finished={finished} by {HeroBuildCycles} hero cycles in {(Time.GetTicksMsec() - start) / 1000.0:0.0} s");
+            result = Inv($"deposited {deposited}, storehouse site #{site.Id} site={wasSite} paid-from-stockpile={paid} finished={finished} by {HeroBuildCycles} hero cycles in {(SimMsec() - start) / 1000.0:0.0} s");
         }
         finally
         {

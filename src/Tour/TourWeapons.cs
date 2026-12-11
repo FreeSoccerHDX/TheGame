@@ -503,7 +503,7 @@ public partial class Main
                 fell = await WaitFor(() =>
                 {
                     if (!InGame || _session.Units.Get(wid) == null) return true;
-                    double now = Time.GetTicksMsec() / 1000.0;
+                    double now = SimMsec() / 1000.0;
                     if (now >= next)
                     {
                         _session.Actions.Send(new HitEnemyCommand(wid));

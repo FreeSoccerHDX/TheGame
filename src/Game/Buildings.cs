@@ -112,6 +112,8 @@ public sealed class BuildingDef
     public float Health { get; set; }
     /// <summary>0.14: wall, gate or tower (src/Game/Defense.cs); null = no defence building.</summary>
     public DefenseDef Defense { get; set; }
+    /// <summary>0.37: path, wall walk, stone stairs, ramp or levelling tool (src/Game/Ways.cs); null = none.</summary>
+    public WayDef Way { get; set; }
 }
 
 /// <summary>All building types (loaded by GameData from data/buildings.json).</summary>
@@ -215,6 +217,11 @@ public static class BuildingDatabase
             def.Role = null;
         }
         if (def.Role == LevelRules.RoleConnector && def.ConnectsTo == null) def.ConnectsTo = 1;
+        if (def.Way != null && def.Way.Kind is not (WayRules.KindPath or WayRules.KindWalkway or WayRules.KindStairs or WayRules.KindRamp or WayRules.KindLevel))
+        {
+            warnings.Add($"{def.Id}: unknown way kind \"{def.Way.Kind}\" ignored"); // 0.37 (src/Game/Ways.cs)
+            def.Way = null;
+        }
         return true;
     }
 
@@ -318,6 +325,10 @@ public sealed class Building
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public double OreShare { get; set; }
 
+    /// <summary>0.37: the bound "Heimportal" of a portal (building id; 0 = none, also older saves); PortalRules.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public long PortalHome { get; set; }
+
     /// <summary>Footprint of this building (needs its definition; unknown definition = 1×1).</summary>
     public Footprint GetFootprint(BuildingDef def = null)
     {
@@ -361,6 +372,7 @@ public sealed class Building
         UpgradeWait = UpgradeWait == null ? null : new Dictionary<string, int>(UpgradeWait, StringComparer.Ordinal),
         Ore = Ore, // 0.36
         OreShare = OreShare,
+        PortalHome = PortalHome, // 0.37
     };
 }
 
@@ -387,6 +399,8 @@ public sealed class BuildingStore
 
     public IReadOnlyCollection<Building> All => _byId.Values;
     public long NextId => _nextId;
+    /// <summary>0.37: counts adds, replacements and removals (caches such as WayIndex compare it).</summary>
+    public long Version => _version;
 
     public Building Get(long id) => _byId.TryGetValue(id, out var b) ? b : null;
 

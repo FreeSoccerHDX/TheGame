@@ -43,7 +43,10 @@ public partial class BuildMenu
                 var (kind, share) = VeinRules.At(ch.Seed, pf.CenterX, pf.CenterZ);
                 int seed = ch.Seed;
                 rich = (rx, rz) => VeinRules.At(seed, rx, rz) is var v && (v.Kind == kind || share <= 0) ? v.Share : 0;
-                if (share > 0) min = share - 0.01;
+                // 0.37 fix: with the bigger 0.37 mine and the fine ore noise (0.36, ~4 m) the share under the pointer cell is
+                // itself a chance value: 2 m off the wall the vein was often a few points stronger than at every wall
+                // spot, so the preview never snapped. Now the snap may lose up to 40 % of the pointer's share (same kind).
+                if (share > 0) min = share * 0.6 - 0.01;
             }
             _snap = MineRules.SnapToCliff(def, x, z, _rotation, (gx, gz) => gen.Height(gx, gz),
                 (cx, cz, rot) => CheckPlacement(def, cx, cz, rot, true, 0) is not { } p || p.StartsWith(BuildRules.TextMissing),

@@ -117,19 +117,26 @@ public partial class Main
             await Wait(0.3);
             long w3 = _authority.SpawnEnemy(CombatRules.Wolf, p.WorldX + 12, p.WorldZ, p.WorldX + 12, p.WorldZ);
             spawned.Add(w3);
-            double arrowAt = -1, hitAt = -1, arrowDist = 0;
+            // 0.37: the flight in simulation ticks (GameEvent.Tick of the arrow and of the damage), ±1 tick.
+            long arrowAt = -1, hitAt = -1;
+            double arrowDist = 0;
             void OnArrow(GameEvent e)
             {
-                double now = Time.GetTicksMsec() / 1000.0;
-                if (e is TroopArrowEvent { Unit: 0 } a && arrowAt < 0) (arrowAt, arrowDist) = (now, Dist(a.FromX, a.FromZ, a.ToX, a.ToZ));
-                else if (e is CombatHitEvent h && h.Target == w3 && hitAt < 0) hitAt = now;
+                if (e is TroopArrowEvent { Unit: 0 } a && a.Target == w3 && arrowAt < 0) (arrowAt, arrowDist) = (a.Tick, Dist(a.FromX, a.FromZ, a.ToX, a.ToZ));
+                else if (e is CombatHitEvent h && h.Target == w3 && arrowAt >= 0 && hitAt < 0) hitAt = h.Tick;
             }
+            // 0.37: the hero must not still be fighting (the spear test's attack walked him onto the new wolf: a 0 m shot)
+            p.StopAttack();
+            // ... and his last spear blow must lie one bow cycle back (the authority ignores faster hits silently: no arrow)
+            await Wait(CombatRules.MinHitInterval * CombatRules.HeroWeapon(inv).Seconds + 0.2);
+            _authority.UpdatePosition(me, p.WorldX, p.WorldZ, false); // the shot starts where the hero stands now
             _session.Actions.EventReceived += OnArrow;
+            string shotAt = _authority.Units.Get(w3) is { } w3u ? Inv($"hero ({p.WorldX:0.0}, {p.WorldZ:0.0}) wolf ({w3u.X:0.0}, {w3u.Z:0.0})") : "no wolf";
             _session.Actions.Send(new HitEnemyCommand(w3));
-            await WaitFor(() => hitAt > 0, 3);
+            await WaitFor(() => hitAt >= 0, 3);
             _session.Actions.EventReceived -= OnArrow;
             double flight = ProjectileRules.FlightSeconds(arrowDist);
-            bool timed = arrowAt > 0 && hitAt > 0 && Math.Abs(hitAt - arrowAt - flight) < 0.15;
+            bool timed = arrowAt >= 0 && hitAt >= 0 && TicksMatch(hitAt - arrowAt, flight);
             await Wait(1.5);
             int missed = _authority.ProjectilesMissed;
             if (_authority.Units.Get(w3) is { } wolf3)
@@ -142,7 +149,7 @@ public partial class Main
             }
             await WaitFor(() => _authority.ProjectilesMissed > missed, 2);
             bool dodged = _authority.ProjectilesMissed > missed;
-            GD.Print(Inv($"[auto] combat36: hero arrow {arrowDist:0.0} m, damage after {hitAt - arrowAt:0.00} s (flight {flight:0.00} s), moved wolf missed {dodged} ok={timed && dodged}"));
+            GD.Print(Inv($"[auto] combat36: hero arrow {arrowDist:0.0} m, damage after {hitAt - arrowAt} ticks (flight {flight:0.00} s = {Math.Ceiling(flight / GameAuthority.TickSeconds - 1e-6):0} ticks), moved wolf missed {dodged}, shot from {shotAt} ok={timed && dodged}"));
             foreach (long id in spawned) if (_authority.Units.Get(id) != null) _authority.RemoveUnit(id);
             spawned.Clear();
 
@@ -312,13 +319,15 @@ public partial class Main
         var store = _session.Units;
         var inv = _session.Inventory;
         string weapon0 = inv.Gear(GearRules.Weapon).Item;
-        double arrowAt = -1, hitAt = -1, arrowDist = 0;
+        // 0.37: the flight in the server's simulation ticks (GameEvent.Tick of the arrow and of the damage), ±1 tick:
+        // no frame or wall time, so a loaded machine changes nothing.
+        long arrowAt = -1, hitAt = -1;
+        double arrowDist = 0;
         long wolfId = 0;
         void OnEvent(GameEvent e)
         {
-            double now = Time.GetTicksMsec() / 1000.0;
-            if (e is TroopArrowEvent { Unit: 0 } a && arrowAt < 0) (arrowAt, arrowDist) = (now, Dist(a.FromX, a.FromZ, a.ToX, a.ToZ));
-            else if (e is CombatHitEvent h && h.Target == wolfId && wolfId != 0 && hitAt < 0) hitAt = now;
+            if (e is TroopArrowEvent { Unit: 0 } a && arrowAt < 0) (arrowAt, arrowDist) = (a.Tick, Dist(a.FromX, a.FromZ, a.ToX, a.ToZ));
+            else if (e is CombatHitEvent h && h.Target == wolfId && wolfId != 0 && hitAt < 0) hitAt = h.Tick;
         }
         _session.Actions.EventReceived += OnEvent;
         try
@@ -340,12 +349,12 @@ public partial class Main
             }
             wolfId = wolf.Id;
             _session.Actions.Send(new HitEnemyCommand(wolfId));
-            await WaitFor(() => !InGame || hitAt > 0, 4);
+            await WaitFor(() => !InGame || hitAt >= 0, 4);
             if (!InGame) return;
             double flight = ProjectileRules.FlightSeconds(arrowDist);
-            double gap = hitAt - arrowAt;
-            bool timed = arrowAt > 0 && hitAt > 0 && gap > flight - 0.12 && gap < flight + 0.35;
-            GD.Print(Inv($"[mp] combat36: arrow {arrowDist:0.0} m, flight {flight:0.00} s, damage seen after {gap:0.00} s ok={timed}"));
+            long gap = arrowAt >= 0 && hitAt >= 0 ? hitAt - arrowAt : -1;
+            bool timed = gap >= 0 && TicksMatch(gap, flight);
+            GD.Print(Inv($"[mp] combat36: arrow {arrowDist:0.0} m, flight {flight:0.00} s = {Math.Ceiling(flight / GameAuthority.TickSeconds - 1e-6):0} ticks, damage after {gap} ticks (server ticks {arrowAt} -> {hitAt}) ok={timed}"));
         }
         catch (Exception e)
         {

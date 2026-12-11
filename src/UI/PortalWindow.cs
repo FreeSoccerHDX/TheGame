@@ -1,0 +1,274 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using ModularSandbox.Game;
+using ModularSandbox.Net;
+using ModularSandbox.World;
+
+namespace ModularSandbox.UI;
+
+/// <summary>
+/// 0.37 window "Portal": opened by using a finished portal (click). Shows the trip fee (green what the village store
+/// has, red what lacks), the bound Heimportal and every other portal of the village or clan, nearest first: those in
+/// range (and the Heimportal at any distance) have "Reisen", every one can be bound as Heimportal ("Lösen" unbinds).
+/// Sends PortalCommand; the server checks everything. Closes on Esc, when the hero walks away or after the trip.
+/// Created by Main.BindPortals as child "Portal" of the HUD.
+/// </summary>
+public partial class PortalWindow : Control
+{
+    const int ListHeight = 300;
+
+    readonly PanelContainer _panel;
+    readonly Label _title, _info, _homeLine, _hint, _empty;
+    readonly GridContainer _fee;
+    readonly VBoxContainer _rows;
+    readonly Button _homeTravel;
+    WorldSession _session;
+    double _refresh;
+    string _rowsKey = "";
+
+    public long PortalId { get; private set; }
+    public bool IsOpen => Visible;
+    /// <summary>Main: where the local hero stands (null = unknown).</summary>
+    public Func<(double X, double Z)?> HeroPosition { get; set; }
+    /// <summary>Everything the window shows as text (tests, screenshots).</summary>
+    public string ShownText { get; private set; } = "";
+    public Rect2 PanelRect => IsOpen ? _panel.GetGlobalRect() : new Rect2();
+    /// <summary>The last command the window sent (tests).</summary>
+    public PortalCommand LastSent { get; private set; }
+
+    public static PortalWindow Find(Control hud) => hud?.GetNodeOrNull<PortalWindow>("Portal");
+
+    public static PortalWindow Ensure(Control hud, WorldSession session)
+    {
+        var w = Find(hud);
+        if (w == null)
+        {
+            w = new PortalWindow { Name = "Portal", Visible = false };
+            hud.AddChild(w);
+        }
+        w._session = session;
+        w.Close();
+        return w;
+    }
+
+    public PortalWindow()
+    {
+        SetAnchorsPreset(LayoutPreset.FullRect);
+        MouseFilter = MouseFilterEnum.Ignore;
+        _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop };
+        _panel.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
+        AddChild(_panel);
+        var margin = CraftingStyle.Quiet(UiTheme.Margin(18, 12, 16, 16));
+        _panel.AddChild(margin);
+        var col = CraftingStyle.Quiet(UiTheme.VBox(8));
+        col.CustomMinimumSize = new Vector2(560, 0);
+        margin.AddChild(col);
+
+        var header = CraftingStyle.Quiet(UiTheme.HBox(12));
+        col.AddChild(header);
+        _title = CraftingStyle.Text("Portal", 24, UiTheme.Text, bold: true);
+        _title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        header.AddChild(_title);
+        var close = UiTheme.Button("×", 34, 34, 22);
+        close.FocusMode = FocusModeEnum.None;
+        close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
+        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
+        close.AddThemeColorOverride("font_color", UiTheme.TextDim);
+        close.TooltipText = "Schließen (Esc)";
+        close.Pressed += Close;
+        header.AddChild(close);
+
+        _info = CraftingStyle.Text("", 14, UiTheme.TextDim);
+        col.AddChild(_info);
+
+        col.AddChild(Caption("Kosten je Reise (aus dem Dorflager)"));
+        _fee = UiTables.CostRows(Array.Empty<BuildCost>(), null, 14);
+        _fee.TooltipText = "Kosten einer Reise des Helden\nNahrung zählt jedes Essen nach seinem Nahrungswert.\nGrün: genug im Dorflager, rot: fehlt (vorhanden/nötig).\nForschung im Dorfzentrum und im Labor macht Reisen billiger.";
+        _fee.MouseFilter = MouseFilterEnum.Pass;
+        col.AddChild(_fee);
+
+        col.AddChild(Caption("Heimportal"));
+        var homeRow = CraftingStyle.Quiet(UiTheme.HBox(8));
+        col.AddChild(homeRow);
+        _homeLine = CraftingStyle.Text("", 15, UiTheme.Text);
+        _homeLine.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _homeLine.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        homeRow.AddChild(_homeLine);
+        _homeTravel = UiTheme.Button("Zum Heimportal", 0, 34, 15);
+        _homeTravel.Name = "HomeTravel";
+        _homeTravel.FocusMode = FocusModeEnum.None;
+        _homeTravel.TooltipText = "Zum Heimportal reisen\nDas gebundene Heimportal ist immer erreichbar, egal wie weit.\nKostet die Gebühr oben.";
+        _homeTravel.Pressed += () => { if (_session?.Buildings?.Get(PortalId) is { PortalHome: > 0 } b) Travel(b.PortalHome); };
+        homeRow.AddChild(_homeTravel);
+
+        col.AddChild(Caption("Ziele (nächste zuerst)"));
+        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, ListHeight), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        col.AddChild(scroll);
+        _rows = CraftingStyle.Quiet(UiTheme.VBox(4));
+        _rows.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        scroll.AddChild(_rows);
+        _empty = CraftingStyle.Text("", 14, UiTheme.TextDim);
+        _empty.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _empty.CustomMinimumSize = new Vector2(520, 0);
+        _rows.AddChild(_empty);
+
+        _hint = CraftingStyle.Text("Arbeiter und Soldaten: auswählen und mit Rechtsklick auf dieses Portal schicken – sie reisen zum Heimportal (je ein Viertel der Gebühr).", 13, UiTheme.TextDim);
+        _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _hint.CustomMinimumSize = new Vector2(540, 0);
+        col.AddChild(_hint);
+    }
+
+    static Label Caption(string text) => CraftingStyle.Text(text, 14, UiTheme.AccentHover, bold: true);
+
+    int Team => _session?.Buildings?.Get(PortalId) is { } b ? VillageRules.TeamOf(b) : VillageRules.LocalTeam;
+    bool MayUse(int team) => team == VillageRules.LocalTeam;
+    double Range => PortalRules.Range(_session?.Tech?.Modifier(Team, PortalRules.KeyRange) ?? 0);
+    List<BuildCost> Fee => PortalRules.Fee(_session?.Tech?.Modifier(Team, PortalRules.KeyFee) ?? 0);
+    int Stock(string key) => _session?.Village?.Count(Team, key) ?? 0;
+
+    /// <summary>Shows the portal (a finished portal of the session).</summary>
+    public void OpenFor(long portalId)
+    {
+        var b = _session?.Buildings?.Get(portalId);
+        if (!PortalRules.IsPortal(b)) return;
+        PortalId = portalId;
+        _rowsKey = "";
+        Visible = true;
+        Refresh();
+        Core.AudioManager.Play(Core.Sfx.InventoryOpen);
+    }
+
+    public void Close()
+    {
+        if (!Visible) return;
+        Visible = false;
+        PortalId = 0;
+        Core.AudioManager.Play(Core.Sfx.InventoryClose);
+    }
+
+    /// <summary>Sends "travel" to the target portal (tests use it like the button).</summary>
+    public void Travel(long target)
+    {
+        if (!Visible || PortalId == 0 || _session?.Actions == null) return;
+        LastSent = new PortalCommand("travel", PortalId, target);
+        _session.Actions.Send(LastSent);
+    }
+
+    /// <summary>Sends "bind" (target 0 = unbind).</summary>
+    public void Bind(long target)
+    {
+        if (!Visible || PortalId == 0 || _session?.Actions == null) return;
+        LastSent = new PortalCommand("bind", PortalId, target);
+        _session.Actions.Send(LastSent);
+    }
+
+    void Refresh()
+    {
+        var from = _session?.Buildings?.Get(PortalId);
+        if (!PortalRules.IsPortal(from))
+        {
+            Close();
+            return;
+        }
+        var ff = from.GetFootprint();
+        double range = Range;
+        _title.Text = PortalRules.Label(from);
+        _info.Text = $"Reichweite {UiTheme.Number(range)} m · das Heimportal ist immer erreichbar";
+        var fee = Fee;
+        UiTables.Fill(_fee, TableRules.CostRows(fee, Stock));
+        bool affordable = PortalRules.Missing(fee, Stock).Length == 0;
+
+        var home = PortalRules.Home(from, id => _session.Buildings.Get(id), MayUse);
+        if (home != null)
+        {
+            _homeLine.Text = $"{PortalRules.Label(home)} · {UiTheme.Number(PortalRules.Distance(from, home))} m";
+            _homeTravel.Disabled = !affordable;
+            _homeTravel.Visible = true;
+        }
+        else
+        {
+            _homeLine.Text = from.PortalHome != 0 ? "Das gebundene Heimportal gibt es nicht mehr – binde ein anderes." : "Kein Heimportal gebunden – unten „Als Heimportal binden“ wählen.";
+            _homeTravel.Visible = false;
+        }
+
+        var all = _session.Buildings.All.Where(b => PortalRules.IsPortal(b) && b.Id != from.Id && MayUse(VillageRules.TeamOf(b)))
+            .Select(b => (B: b, D: PortalRules.Distance(from, b))).OrderBy(t => t.D).ThenBy(t => t.B.Id).ToList();
+        string key = $"{from.Id}|{from.PortalHome}|{affordable}|{Math.Round(range)}|" + string.Join(",", all.Select(t => $"{t.B.Id}:{PortalRules.TargetProblem(from, t.B, range, MayUse) ?? ""}"));
+        if (key == _rowsKey) return; // unchanged: keep the buttons (hover, tooltips)
+        _rowsKey = key;
+        foreach (var child in _rows.GetChildren())
+            if (child != _empty) { _rows.RemoveChild(child); child.QueueFree(); }
+        var lines = new List<string>();
+        foreach (var (b, d) in all)
+        {
+            bool isHome = from.PortalHome == b.Id;
+            string problem = PortalRules.TargetProblem(from, b, range, MayUse);
+            var row = CraftingStyle.Quiet(UiTheme.HBox(8));
+            row.Name = "Target_" + b.Id;
+            var name = CraftingStyle.Text($"{(isHome ? "⌂ " : "")}{PortalRules.Label(b)}", 15, problem == null ? UiTheme.Text : UiTheme.TextDim);
+            name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            name.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            row.AddChild(name);
+            string state = problem == null ? $"{UiTheme.Number(d)} m" : !PortalRules.Ready(b) ? "noch nicht fertig" : $"{UiTheme.Number(d)} m – zu weit";
+            var dist = CraftingStyle.Text(state, 14, problem == null ? UiTheme.Positive : UiTheme.TextDim);
+            dist.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            row.AddChild(dist);
+            var go = UiTheme.Button("Reisen", 96, 32, 14);
+            go.Name = "Travel";
+            go.FocusMode = FocusModeEnum.None;
+            go.Disabled = problem != null || !affordable;
+            go.TooltipText = problem != null ? $"Reisen nicht möglich\n{problem}" : !affordable ? $"Reisen nicht möglich\n{string.Format(PortalRules.TextMissing, PortalRules.Missing(fee, Stock))}" : $"Reisen\nZu {PortalRules.Label(b)} ({UiTheme.Number(d)} m).\nKostet {PortalRules.FeeText(fee)} aus dem Dorflager.";
+            long target = b.Id;
+            go.Pressed += () => Travel(target);
+            row.AddChild(go);
+            var bind = UiTheme.Button(isHome ? "Lösen" : "Als Heimportal binden", 190, 32, 14);
+            bind.Name = isHome ? "Unbind" : "Bind";
+            bind.FocusMode = FocusModeEnum.None;
+            bind.TooltipText = isHome ? "Heimportal lösen\nDieses Portal ist dann nicht mehr fest verbunden." : "Als Heimportal binden\nDas Heimportal ist immer erreichbar, egal wie weit.\nArbeiter und Soldaten, die du auf dieses Portal schickst, reisen dorthin.\nJederzeit änderbar.";
+            bind.Pressed += () => Bind(isHome ? 0 : target);
+            row.AddChild(bind);
+            _rows.AddChild(row);
+            lines.Add($"{(isHome ? "Heim " : "")}{PortalRules.Label(b)} {state}{(go.Disabled ? "" : " [Reisen]")}");
+        }
+        _empty.Visible = all.Count == 0;
+        _empty.Text = $"Noch kein anderes Portal. Baue ein zweites Portal (bis {UiTheme.Number(range)} m entfernt) oder ein Heimportal an einem beliebigen Ort.";
+        ShownText = string.Join(" | ", new[] { _title.Text, _info.Text, "Kosten: " + PortalRules.FeeText(fee) + (affordable ? "" : " (fehlt)"), "Heimportal: " + _homeLine.Text }
+            .Concat(all.Count == 0 ? new[] { _empty.Text } : lines));
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (IsOpen && e.IsActionPressed("ui_cancel"))
+        {
+            Close();
+            GetViewport().SetInputAsHandled();
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!Visible) return;
+        if (_session?.Actions == null)
+        {
+            Close();
+            return;
+        }
+        _refresh -= delta;
+        if (_refresh <= 0)
+        {
+            _refresh = 0.5;
+            var b = _session.Buildings?.Get(PortalId);
+            if (HeroPosition?.Invoke() is { } h && b != null && b.GetFootprint().DistanceTo(h.X, h.Z) > PortalRules.UseReach + 4)
+            {
+                Close();
+                return;
+            }
+            Refresh();
+        }
+        var size = GetViewportRect().Size;
+        _panel.Size = _panel.GetCombinedMinimumSize();
+        _panel.Position = new Vector2(Mathf.Round((size.X - _panel.Size.X) * 0.5f), Mathf.Max(60f, Mathf.Round((size.Y - _panel.Size.Y) * 0.4f)));
+    }
+}

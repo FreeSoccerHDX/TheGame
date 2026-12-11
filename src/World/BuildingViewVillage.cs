@@ -13,7 +13,7 @@ public partial class BuildingView
     /// <summary>The site scaffold for a construction site, otherwise the building's model.</summary>
     static Node3D CreateModelFor(Building b, BuildingDef def)
     {
-        if (b?.Construction != null && RampRules.IsRamp(def))
+        if (b?.Construction != null && (RampRules.IsRamp(def) || WayRules.IsLevelSite(def))) // 0.37: levelling sites too
             return RampView.SiteModel(def, VillageRules.Progress(b, def)); // 0.31: a ramp's dig site (RampView.cs), grows with progress
         var model = b?.Construction != null ? VillageModels.Site(def, VillageRules.Progress(b, def)) : CreateModel(def);
         StaticBatch.Bake(model); // 0.31: the plain parts as one mesh per look (StaticBatch.cs)

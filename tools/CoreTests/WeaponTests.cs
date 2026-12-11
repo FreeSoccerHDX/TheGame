@@ -130,7 +130,7 @@ public static class WeaponTests
         Assert.True(bench != null && bench.Name == "Waffenwerkbank" && bench.Category == "Lager" && bench.Station == WeaponRules.BenchStation, "bench: tab Lager (Spieler), station");
         Assert.True(bench.Requires?.Contains(WeaponRules.Tech) == true, "bench needs research");
         var tech = TechDatabase.Get(WeaponRules.Tech);
-        Assert.True(tech != null && tech.Name == "Waffenhandwerk" && tech.Building == MilitaryRules.Barracks && tech.Unlocks.Contains(WeaponRules.Bench), "research at the Kaserne unlocks the bench");
+        Assert.True(tech != null && tech.Name == "Waffenhandwerk" && tech.Building == WarAcademyRules.WarAcademy && tech.Unlocks.Contains(WeaponRules.Bench), "research in the Kriegsakademie (0.37) unlocks the bench");
         foreach (var item in new[] { GearRules.Sword, GearRules.Spear, GearRules.Bow, GearRules.Arrows })
             Assert.True(RecipeDatabase.All.Any(r => r.Station == WeaponRules.BenchStation && r.MainOutput == item), $"bench recipe for {item}");
         Assert.True(RecipeDatabase.All.Where(r => r.Station == WeaponRules.BenchStation && r.MainOutput == GearRules.Sword).All(r => r.Inputs.Any(c => c.Item == GearRules.IronBar)), "a sword needs iron");

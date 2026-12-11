@@ -79,9 +79,9 @@ public partial class Main
             double outside = 0;
             bool idleAtEdge = false, shot = false;
             string panel = "";
-            ulong t0 = Time.GetTicksMsec();
+            ulong t0 = SimMsec();
             int sounds0 = World.WorkSounds.TendSounds;
-            while ((Time.GetTicksMsec() - t0) / 1000.0 < 30 && FoodRules.FieldStage(field.Food, _session.Changes.Now) < FoodRules.RipeStage)
+            while ((SimMsec() - t0) / 1000.0 < 30 && FoodRules.FieldStage(field.Food, _session.Changes.Now) < FoodRules.RipeStage)
             {
                 if (FieldCareRules.IsTask(farmer.Want))
                 {
@@ -89,7 +89,7 @@ public partial class Main
                     if (farmer.Activity == UnitActivity.Work && Math.Abs(farmer.VX) + Math.Abs(farmer.VZ) < 0.05)
                     {
                         tools.Add(units.ModelOf(farmer.Id)?.Tool ?? "hands");
-                        if (!shot && farmer.Want == FieldCareRules.Water && (Time.GetTicksMsec() - t0) > 3000)
+                        if (!shot && farmer.Want == FieldCareRules.Water && (SimMsec() - t0) > 3000)
                         {
                             await Wait(0.8);
                             panel = units.Panel.PanelText;
@@ -129,7 +129,7 @@ public partial class Main
                 p.AimOverride = null;
             }
             string status = _authority.FoodStatus(field);
-            GD.Print(Inv($"[auto] fieldcare: care sounds played {sounds} in {(Time.GetTicksMsec() - t0) / 1000.0:0} s, hover '{hover}', status '{status}' ok={sounds >= 2 && sounds <= 30 && hover.Contains("gepflegt") && status.Contains("gepflegt")}"));
+            GD.Print(Inv($"[auto] fieldcare: care sounds played {sounds} in {(SimMsec() - t0) / 1000.0:0} s, hover '{hover}', status '{status}' ok={sounds >= 2 && sounds <= 30 && hover.Contains("gepflegt") && status.Contains("gepflegt")}"));
 
             // 5) The panel close-up from above: the job line under the selection title.
             rig.ZoomTo(14f, 50f);

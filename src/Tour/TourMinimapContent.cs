@@ -40,9 +40,9 @@ public partial class Main
             var id = t.Id;
             _session.Actions.Send(new DebugInterestCommand("fell", t.X, t.Z));
             bool felled = await WaitFor(() => _session.Changes.IsDepleted(id), 5);
-            double t0 = Time.GetTicksMsec() / 1000.0;
+            double t0 = SimMsec() / 1000.0;
             bool gone = await WaitFor(() => nodes.CountAt(t.X, t.Z, mpp).Trees is >= 0 and var n && n < before && nodes.Rebakes > rebakes0, 8);
-            double took = Time.GetTicksMsec() / 1000.0 - t0;
+            double took = SimMsec() / 1000.0 - t0;
             int after = nodes.CountAt(t.X, t.Z, mpp).Trees;
             await Shot(dir, "minimap_felled");
             int rebakes1 = nodes.Rebakes;

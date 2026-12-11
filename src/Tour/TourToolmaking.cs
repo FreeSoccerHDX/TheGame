@@ -198,10 +198,17 @@ public partial class Main
         long uid = 0;
         try
         {
-            var rock = FindNode(p.WorldX, p.WorldZ, n => !n.IsTree && !_session.Changes.IsDepleted(n.Id), 90);
+            // 0.37: earlier groups of the shard (pylon) can leave the hero where no rock is near: then a rock near the own
+            // town centre (the later groups build next to the hero, so not too far from the stockpile), last a wider search.
+            bool Rock(ResourceNode n) => !n.IsTree && !_session.Changes.IsDepleted(n.Id);
+            var tc = _session.Buildings.All.FirstOrDefault(b => b.Def == VillageRules.TownCenter && b.Construction == null && VillageRules.TeamOf(b) == team);
+            var tcf = tc?.GetFootprint();
+            var rock = FindNode(p.WorldX, p.WorldZ, Rock, 90)
+                       ?? (tcf is { } c0 ? FindNode(c0.CenterX, c0.CenterZ, Rock, 90) : null)
+                       ?? FindNode(p.WorldX, p.WorldZ, Rock, 180);
             if (rock == null)
             {
-                result = "no rock within 90 m";
+                result = "no rock within 180 m";
                 return;
             }
             var ready = ItemDatabase.All.Where(d => d.ToolClass == "pickaxe" && stock.Count(team, d.Id) > 0).Select(d => d.Id).ToList();
@@ -218,7 +225,7 @@ public partial class Main
                     await WaitFor(() => !InGame || stock.Count(team, item) >= need, 5);
                 }
             p.WalkTo(rock.X + 4, rock.Z + 4.5);
-            await WaitFor(() => !InGame || Dist(p.WorldX, p.WorldZ, rock.X + 4, rock.Z + 4.5) < 1.5, 25);
+            await WaitFor(() => !InGame || Dist(p.WorldX, p.WorldZ, rock.X + 4, rock.Z + 4.5) < 1.5, Math.Max(25, Dist(p.WorldX, p.WorldZ, rock.X, rock.Z) / 3 + 10));
             if (!InGame) return;
             var ws = await PlaceToolmakerNear(rock.X + 4, rock.Z + 2);
             if (ws == null)

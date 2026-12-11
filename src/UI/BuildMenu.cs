@@ -226,6 +226,8 @@ public partial class BuildMenu : Control
 
     /// <summary>Why a building is still locked for the local team ("Benötigt: Zeitalter Dorf"; 0.12, set by Main), null = no locks.</summary>
     public Func<BuildingDef, string> LockOf { get; set; }
+    /// <summary>0.37: another reason the building may not stand on this footprint (null = none; Main sets it).</summary>
+    public Func<BuildingDef, Footprint, string> ExtraProblem { get; set; }
     /// <summary>0.34 "Gedankenlenkung" researched (set by Main): placing and tearing down without the hero's reach.</summary>
     public Func<bool> NoReachLimit { get; set; }
     bool Remote => NoReachLimit?.Invoke() == true;
@@ -337,6 +339,11 @@ public partial class BuildMenu : Control
     /// <summary>Turns the preview a quarter turn clockwise (0.36: gates by 45°, so they fit into diagonal walls).</summary>
     public void Rotate()
     {
+        if (LevelSelected) // 0.37: R switches flatten / raise / lower (BuildMenuWays.cs)
+        {
+            NextLevelMode();
+            return;
+        }
         _rotation = BuildAngle.Next(_rotation, BuildAngle.AllowsDiagonal(_selected));
         _hasCell = false;
         UpdatePreview();
@@ -348,7 +355,7 @@ public partial class BuildMenu : Control
         if (mode != Mode.Place) _seriesOpen = false; // 0.13: the next placement starts a new series
         Current = mode;
         if (mode != Mode.Place) _hasCell = false;
-        if (mode != Mode.Place || !DefenseRules.IsWall(_selected))
+        if (mode != Mode.Place || !WayRules.IsLine(_selected)) // 0.37: paths are drawn as lines too
         {
             _lineActive = false; // 0.14
             HideWallPreview();
@@ -370,6 +377,8 @@ public partial class BuildMenu : Control
         foreach (var card in _cardList) card.SetActive(mode == Mode.Place && card.Def == _selected);
         BuildCard.SetToggleActive(_removeButton, mode == Mode.Remove);
         if (mode != Mode.Place || !RampRules.IsRamp(_selected)) ClearRamp(); // 0.14 (BuildMenuRamp.cs)
+        if (mode != Mode.Place || !WayRules.IsLevelSite(_selected)) ClearLevel(); // 0.37 (BuildMenuWays.cs)
+        if (mode != Mode.Place) HideWayLabels();
         UpdateStatus();
     }
 
@@ -529,11 +538,14 @@ public partial class BuildMenu : Control
         // 0.18: no building inside an NPC settlement (the authority refuses it the same way, GameAuthority.Factions.cs).
         if (gen?.Factions?.Touching(f, id => _session.Factions?.Get(id) is { Abandoned: true }) is { } site)
             return $"{FactionRules.TextNoBuild} ({site.Name})";
+        if (ExtraProblem?.Invoke(def, f) is { } extra) return extra; // 0.37: e.g. no portal near enemy villages (MainPortals.cs)
         // 0.36: the way into a cave stays free (the authority refuses it the same way, GameAuthority.Caves.cs); before, the
         // preview showed such a spot as free and the placement was refused only by the server.
         int lvl = level ?? (def == _selected ? _level : LevelRules.DefaultLevel(def, PlayerLevel));
         if (lvl == 0 && gen?.Caves != null && gen.Caves.BlocksMouth(f.X0, f.Z0, f.X1, f.Z1)) return CaveRules.TextMouthBlocked;
-        var players = p != null ? new[] { (p.WorldX, p.WorldZ) } : null;
+        // 0.37: the other heroes too (the server refuses a footprint on any player; with the bigger buildings that happens more often).
+        var players = p != null ? new List<(double, double)> { (p.WorldX, p.WorldZ) } : null;
+        if (players != null && _world.Remotes is { } remotes) players.AddRange(remotes.Positions);
         string problem = GameAuthority.PlacementProblem(def, x, z, rotation, (gx, gz) => gen.Height(gx, gz), _lookup,
             _session.Changes, _session.Buildings, players, lvl);
         if (problem != null) return problem;
@@ -587,6 +599,13 @@ public partial class BuildMenu : Control
             UpdateStatus();
             return;
         }
+        if (WayRules.IsLevelSite(_selected)) // 0.37: levelling with two clicks (BuildMenuWays.cs)
+        {
+            view.HideGhost();
+            UpdateLevelPreview(screen);
+            UpdateStatus();
+            return;
+        }
         int level = LevelRules.DefaultLevel(_selected, PlayerLevel); // follows the figure (up or down the stairs)
         if (level != _level)
         {
@@ -596,6 +615,7 @@ public partial class BuildMenu : Control
         if (IsPointerOver || !_world.PickGround(screen, out double wx, out double wz))
         {
             view.HideGhost();
+            HideWayLabels(); // 0.37
             return;
         }
         if (_level >= 1) (wx, wz) = PickOnLevel(screen, wx, wz);
@@ -609,6 +629,7 @@ public partial class BuildMenu : Control
         _farSpot = _problem == BuildRules.TextTooFar && PlacementDeferred != null && _farOther == null; // 0.13
         if (_farSpot) _problem = null;
         view.ShowGhost(_selected, x, z, _rotation, _problem == null, _level, _farSpot); // 0.15: orange while the hero must walk there
+        UpdateStairsInfo(x, z); // 0.37: heights of stairs (BuildMenuWays.cs)
         UpdateStatus();
     }
 
@@ -625,6 +646,7 @@ public partial class BuildMenu : Control
         if (e.IsActionPressed("move_to"))
         {
             if (RampSelected && CancelRampStart()) return true; // 0.14: first drop the ramp's start point
+            if (LevelSelected && CancelLevelStart()) return true; // 0.37
             SetMode(Mode.None);
             return true;
         }
@@ -633,6 +655,10 @@ public partial class BuildMenu : Control
         if (Current == Mode.Place && RampSelected) // 0.14 (BuildMenuRamp.cs)
         {
             RampClick(e is InputEventWithModifiers rm ? rm.ShiftPressed : Input.IsKeyPressed(Key.Shift));
+        }
+        else if (Current == Mode.Place && LevelSelected) // 0.37 (BuildMenuWays.cs)
+        {
+            LevelClick(e is InputEventWithModifiers lm ? lm.ShiftPressed : Input.IsKeyPressed(Key.Shift));
         }
         else if (Current == Mode.Place)
         {
@@ -702,6 +728,7 @@ public partial class BuildMenu : Control
             }
             case TerrainEditEvent te: // 0.14: the hero builds the confirmed ramp site (BuildMenuRamp.cs)
                 OnRampEvent(te);
+                OnLevelEvent(te); // 0.37: levelling site (BuildMenuWays.cs)
                 break;
             case BuildingRemovedEvent r when r.ByNetId == _actions.LocalNetId && r.ByNetId != 0:
                 RemovedCount++;
@@ -717,7 +744,7 @@ public partial class BuildMenu : Control
     // ---------------------------------------------------------------- content
 
     /// <summary>Preferred order of the known tabs; other categories follow in data order, „Sonstiges“ last.</summary>
-    static readonly string[] CategoryOrder = { "Lager", "Handwerk", "Produktion", "Logistik", "Energie", "Ebenen" };
+    static readonly string[] CategoryOrder = { "Lager", "Handwerk", "Produktion", "Logistik", "Energie", WayRules.Category }; // 0.37: "Wege und Ebenen" replaces "Ebenen"
     public const string OtherCategory = "Sonstiges";
 
     /// <summary>The tab of a building type: its category, or „Sonstiges“ without one.</summary>
@@ -731,7 +758,7 @@ public partial class BuildMenu : Control
     public const string PlayerCategory = "Lager", PlayerTabLabel = "Spieler";
 
     /// <summary>The text of a category tab (0.34: "Lager" → „Spieler“).</summary>
-    public static string TabLabel(string category) => category == PlayerCategory ? PlayerTabLabel : category;
+    public static string TabLabel(string category) => category == PlayerCategory ? PlayerTabLabel : category == WayRules.Category ? WayRules.TabLabel : category; // 0.37
 
     void BuildTabs()
     {
@@ -821,6 +848,9 @@ public partial class BuildMenu : Control
             case Mode.Place when RampRules.IsRamp(_selected): // 0.14 (BuildMenuRamp.cs)
                 text = RampStatus(out warn);
                 break;
+            case Mode.Place when WayRules.IsLevelSite(_selected): // 0.37 (BuildMenuWays.cs)
+                text = LevelStatus(out warn);
+                break;
             case Mode.Place:
                 if (_hasCell && _problem != null)
                 {
@@ -828,7 +858,7 @@ public partial class BuildMenu : Control
                     warn = true;
                 }
                 else if (_hasCell && _farSpot) text = $"{_selected?.Name} · zu weit weg: Linksklick – der Held läuft hin und baut dort · Umschalt halten: mehrere"; // 0.13
-                else text = $"{_selected?.Name}{(_level != 0 ? " · " + LevelText(_level) : "")} · Linksklick: bauen · Umschalt halten: mehrere · {KeyLabel("build_rotate")}: drehen{(BuildAngle.AllowsDiagonal(_selected) ? $" (45°, jetzt {BuildAngle.Degrees(_rotation)}°)" : "")} · Rechtsklick: fertig";
+                else text = $"{_selected?.Name}{(_level != 0 ? " · " + LevelText(_level) : "")}{StairsStatus()} · Linksklick: bauen · Umschalt halten: mehrere · {KeyLabel("build_rotate")}: drehen{(BuildAngle.AllowsDiagonal(_selected) ? $" (45°, jetzt {BuildAngle.Degrees(_rotation)}°)" : "")} · Rechtsklick: fertig";
                 if (_hasCell && VeinHere() is { } vein) text = $"{VeinRules.Text(vein.Kind, vein.Share)} · {text}"; // 0.34: the ore of a mine at this spot
                 break;
             case Mode.Remove:
@@ -840,6 +870,7 @@ public partial class BuildMenu : Control
         }
         _status.Text = text;
         _status.AddThemeColorOverride("font_color", warn ? UiTheme.Warning : UiTheme.TextDim);
+        UpdateWayHelp(); // 0.37: help text of the tools of "Wege und Ebenen" (BuildMenuWays.cs)
     }
 
     /// <summary>0.34: the vein (iron or coal, share) of the selected mine at the current cell (null = no mine with veins selected).</summary>

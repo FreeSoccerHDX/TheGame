@@ -364,11 +364,11 @@ public partial class Main
     /// </summary>
     async Task MpStations()
     {
-        ulong start = Time.GetTicksMsec();
+        ulong start = SimMsec();
         try
         {
             await MpStationCraft();
-            if (InGame) await MpStorage(Math.Max(15, 70 - (Time.GetTicksMsec() - start) / 1000.0));
+            if (InGame) await MpStorage(Math.Max(15, 70 - (SimMsec() - start) / 1000.0));
         }
         catch (Exception e)
         {
@@ -580,7 +580,9 @@ public partial class Main
         _hud.Inventory.Open(inv);
         _hud.Storage.Open(chestId);
         _session.Actions.Send(new StorageTransferCommand(chestId, true, slot, -1, 0));
-        bool put = await WaitFor(() => !InGame || Stored() >= stored0 + n, 5);
+        // 0.37 fix: a client gets the chest's storage and its own inventory in separate messages; wait for both (r37d: the
+        // chest showed 4 wood while the inventory still had them, so the take-back was never tried).
+        bool put = await WaitFor(() => !InGame || (Stored() >= stored0 + n && inv.Count(item) <= invBefore - n), 5);
         if (!InGame) return;
         put = Stored() == stored0 + n && inv.Count(item) == invBefore - n;
 

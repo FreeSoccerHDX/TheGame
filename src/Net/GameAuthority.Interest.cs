@@ -62,7 +62,12 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>Ends the interest area of a player (it left); called by RemovePlayer.</summary>
-    public void EndInterest(int netId) => _areas.Remove(netId);
+    public void EndInterest(int netId)
+    {
+        _areas.Remove(netId);
+        _cameras.Remove(netId); // 0.37 (GameAuthority.CameraFocus.cs)
+        RefreshCameraList();
+    }
 
     /// <summary>
     /// Where a broadcast event matters. Called once per broadcast (keeps the pile → region and building
@@ -132,7 +137,8 @@ public sealed partial class GameAuthority
         foreach (var (netId, area) in _areas)
         {
             if (!_players.TryGetValue(netId, out var p)) continue;
-            if (!NetInterest.Update(area.Regions, p.X, p.Z, _enterBuf, _leaveBuf)) continue;
+            var cam = ValidCamera(netId); // 0.37: the regions around the camera point join the area
+            if (!NetInterest.Update(area.Regions, p.X, p.Z, _enterBuf, _leaveBuf, cam != null, cam?.X ?? 0, cam?.Z ?? 0)) continue;
             SendAreaChange(netId, p, _enterBuf, _leaveBuf);
         }
     }
@@ -141,7 +147,8 @@ public sealed partial class GameAuthority
     public void RefreshInterest(int netId)
     {
         if (!_areas.TryGetValue(netId, out var area) || !_players.TryGetValue(netId, out var p)) return;
-        if (NetInterest.Update(area.Regions, p.X, p.Z, _enterBuf, _leaveBuf)) SendAreaChange(netId, p, _enterBuf, _leaveBuf);
+        var cam = ValidCamera(netId); // 0.37
+        if (NetInterest.Update(area.Regions, p.X, p.Z, _enterBuf, _leaveBuf, cam != null, cam?.X ?? 0, cam?.Z ?? 0)) SendAreaChange(netId, p, _enterBuf, _leaveBuf);
     }
 
     void SendAreaChange(int netId, Player p, List<RegionKey> enter, List<RegionKey> leave)
@@ -203,14 +210,13 @@ public sealed partial class GameAuthority
     void ForgetFarUnits(int netId, Player p)
     {
         if (!_watchers.TryGetValue(netId, out var w)) return;
-        double r2 = UnitLod.InterestRadius * UnitLod.InterestRadius;
+        var cam = ValidCamera(netId); // 0.37: units around the camera point stay known
         var drop = new List<long>();
         foreach (long id in w.KnownRev.Keys)
         {
             var u = Units.Get(id);
             if (u == null) { drop.Add(id); continue; }
-            double dx = u.X - p.X, dz = u.Z - p.Z;
-            if (dx * dx + dz * dz > r2) drop.Add(id);
+            if (!InUnitInterest(p, cam, u.X, u.Z, out _)) drop.Add(id);
         }
         foreach (long id in drop)
         {
@@ -229,6 +235,7 @@ public sealed partial class GameAuthority
         if (command is not DebugInterestCommand d) return false;
         if (!AllowDebugCommands || !double.IsFinite(d.X) || !double.IsFinite(d.Z)) return true;
         if (HandleFarSimDebug(netId, d)) return true; // 0.30 (stage 28) test ops (GameAuthority.FarSim.cs)
+        if (HandleCameraDebug(netId, d)) return true; // 0.37 camera point (GameAuthority.CameraFocus.cs)
         switch (d.Op)
         {
             case "teleport":

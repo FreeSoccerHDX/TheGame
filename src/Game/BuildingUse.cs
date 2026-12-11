@@ -25,6 +25,8 @@ public enum BuildingUse
     Troops,
     /// <summary>0.32: the marker "Wegpunkt": the waypoint window (name, icon, sharing).</summary>
     Waypoint,
+    /// <summary>0.37: a portal: the portal window (travel, Heimportal).</summary>
+    Portal,
 }
 
 /// <summary>Rules of using buildings by hand (0.13; shared by the hover hint, Main.OnBuildingUsed and the authority).</summary>
@@ -66,6 +68,7 @@ public static class BuildingUseRules
     {
         if (def == null) return BuildingUse.None;
         if (WaypointRules.IsMarker(def)) return BuildingUse.Waypoint; // 0.32
+        if (PortalRules.IsPortal(def)) return BuildingUse.Portal; // 0.37
         if (VillageRules.IsDropOff(def) || VillageRules.Trains(def)) return BuildingUse.Village;
         if (def.StorageSlots > 0) return IsWorkplace(def) ? BuildingUse.Produce : BuildingUse.Storage;
         if (MachineRules.IsMachine(def)) return BuildingUse.Machine;
@@ -87,6 +90,7 @@ public static class BuildingUseRules
         BuildingUse.Research => "forschen",
         BuildingUse.Power => "ansehen", // 0.16
         BuildingUse.Waypoint => "bearbeiten", // 0.32
+        BuildingUse.Portal => "benutzen", // 0.37
         _ => null,
     };
 
@@ -101,6 +105,7 @@ public static class BuildingUseRules
         BuildingUse.Research => "Forschen",
         BuildingUse.Power => "Ansehen", // 0.16
         BuildingUse.Waypoint => "Bearbeiten", // 0.32
+        BuildingUse.Portal => "Reisen", // 0.37
         _ => null,
     };
 }

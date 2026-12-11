@@ -43,6 +43,10 @@ public sealed class TerrainEdit
     public float Fill { get; set; }
     /// <summary>Stone the finished work puts into the team's stockpile.</summary>
     public int Stone { get; set; }
+    /// <summary>0.37: look and limits of a ramp: "stone" (stone ramp: steeper, narrower) or null (earth). Older saves: null.</summary>
+    public string Style { get; set; }
+    /// <summary>0.37: levelling mode of a planned pad (LevelToolRules.Mode; 0 for everything else).</summary>
+    public int Mode { get; set; }
 
     public TerrainEdit Clone() => (TerrainEdit)MemberwiseClone();
 
@@ -94,9 +98,28 @@ public static class RampRules
     public const string TextPlanned = "Hier ist schon eine Rampe geplant";
     public const string TextTooFar = "Zu weit weg";
     public const string TextUseTool = "Rampen werden mit zwei Klicks gezogen";
+    /// <summary>0.37 stone ramp: steeper (still below the walking limit with the path search's margin) and narrower.</summary>
+    public const double StoneMaxGrade = 0.7;
+    public const float StoneWidth = 3f;
+    public const string TextTooSteepStone = "Zu steil (höchstens 70 % Steigung) – länger ziehen";
 
-    public static bool IsRamp(BuildingDef def) => def?.Id == SiteDef;
-    public static bool IsRamp(string defId) => defId == SiteDef;
+    /// <summary>0.37: steepest grade of this ramp (stone ramps are steeper).</summary>
+    public static double MaxGradeOf(TerrainEdit e) => e?.Style == WayRules.StyleStone ? StoneMaxGrade : MaxGrade;
+    /// <summary>0.37: steepest grade and corridor width of a ramp type (data "way": {"style": "stone"}).</summary>
+    public static double MaxGradeOf(BuildingDef def) => def?.Way?.Style == WayRules.StyleStone ? StoneMaxGrade : MaxGrade;
+    public static float WidthOf(BuildingDef def) => def?.Way?.Style == WayRules.StyleStone ? StoneWidth : Width;
+
+    public static bool IsRamp(BuildingDef def) => def?.Id == SiteDef || def?.Way?.Kind == WayRules.KindRamp; // 0.37: the stone ramp too
+    public static bool IsRamp(string defId) => defId == SiteDef || IsRamp(BuildingDatabase.Get(defId));
+
+    /// <summary>0.37: a ramp of the given type (its style and width) between two points, oriented bottom → top.</summary>
+    public static TerrainEdit Make(double ax, double az, double bx, double bz, Func<double, double, float> ground, BuildingDef def)
+    {
+        var e = Make(ax, az, bx, bz, ground);
+        e.Style = def?.Way?.Style == WayRules.StyleStone ? WayRules.StyleStone : null;
+        e.Width = WidthOf(def);
+        return e;
+    }
 
     /// <summary>A ramp from (ax, az) to (bx, bz) with the heights there, oriented bottom → top.</summary>
     public static TerrainEdit Make(double ax, double az, double bx, double bz, Func<double, double, float> ground)
@@ -211,7 +234,7 @@ public static class RampRules
         double len = e.Length;
         if (len < MinLength) return TextTooShort;
         if (len > MaxLength + 1e-6) return TextTooLong;
-        if (e.Grade > MaxGrade + 1e-6) return TextTooSteep;
+        if (e.Grade > MaxGradeOf(e) + 1e-6) return e.Style == WayRules.StyleStone ? TextTooSteepStone : TextTooSteep; // 0.37: stone ramps steeper
         foreach (var (x, z, _, _) in Corridor(e, 1.0))
             if (!(ground(x, z) > waterLevel + BuildRules.LandMargin)) return TextWater;
         if (edits != null)

@@ -89,8 +89,8 @@ public partial class Main
             bool middleSeen = false;
             float maxStep = 0f, last = p.Elevation;
             p.SetMoveTarget(cx + 2.5, cz - 1.5);
-            ulong t0 = Time.GetTicksMsec();
-            while (p.HasTarget && Time.GetTicksMsec() - t0 < 8000)
+            ulong t0 = SimMsec();
+            while (p.HasTarget && SimMsec() - t0 < 8000)
             {
                 await Frames(1);
                 maxStep = Mathf.Max(maxStep, Mathf.Abs(p.Elevation - last));
@@ -185,8 +185,8 @@ public partial class Main
     /// </summary>
     async Task MpLevels()
     {
-        ulong start = Time.GetTicksMsec();
-        double Elapsed() => (Time.GetTicksMsec() - start) / 1000.0;
+        ulong start = SimMsec();
+        double Elapsed() => (SimMsec() - start) / 1000.0;
         string detail = "";
         bool up = false;
         try

@@ -29,6 +29,16 @@ public partial class RemotePlayerSet : Node3D
     /// <summary>Net ids of all remote players.</summary>
     public IEnumerable<int> NetIds => _players.Keys;
 
+    /// <summary>0.37: positions of the remote players that have a state (the build preview keeps buildings off them, like the server).</summary>
+    public IEnumerable<(double X, double Z)> Positions
+    {
+        get
+        {
+            foreach (var p in _players.Values)
+                if (p.HasState) yield return (p.WorldX, p.WorldZ);
+        }
+    }
+
     /// <summary>A player joined (or is already there when we join). Shown once the first state arrives. Adding a known net id updates name and colour.</summary>
     public void Add(PlayerInfo info)
     {

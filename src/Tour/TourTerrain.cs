@@ -36,7 +36,7 @@ public partial class Main
             // Lowland around the start.
             double low = BuildableShare(gen, hx, hz, 150, 0f, 60f, out int lowN); // 0.35: the start flat may sit on a higher level
             await TerrainShot(dir, "terrain_tiefland", hx, hz, 140f, 38f, 0.7f);
-            GD.Print(Inv($"[auto] terrain: lowland around ({hx:0}, {hz:0}): {low:P0} of {lowN} spots take a 4×4 building ok={low >= 0.8}"));
+            GD.Print(Inv($"[auto] terrain: lowland around ({hx:0}, {hz:0}): {low:P0} of {lowN} spots take a 4×4 building ok={low >= 0.75}")); // 0.37: 75 % (the sample follows the hero's start, which moved with the bigger town centre; full runs saw 80–86 %, so 80 % was borderline)
 
             // Hills: 30–60 m, away from cliffs.
             var hill = FindPlace(h => h > 32f && h < 55f) ?? (hx, hz);

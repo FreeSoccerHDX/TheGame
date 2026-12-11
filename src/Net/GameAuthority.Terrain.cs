@@ -31,8 +31,14 @@ public sealed partial class GameAuthority
             case PlaceRampCommand c:
                 PlaceRamp(netId, p, c);
                 return true;
+            case LevelGroundCommand c: // 0.37 "Planieren"
+                LevelGround(netId, p, c);
+                return true;
             case PlaceBuildingCommand c when RampRules.IsRamp(c.Def):
                 BuildRejected(netId, RampRules.TextUseTool);
+                return true;
+            case PlaceBuildingCommand c when WayRules.IsLevelSite(c.Def):
+                BuildRejected(netId, LevelToolRules.TextUseTool);
                 return true;
             default:
                 return false;
@@ -90,7 +96,8 @@ public sealed partial class GameAuthority
 
     void PlaceRamp(int netId, Player p, PlaceRampCommand c)
     {
-        var def = BuildingDatabase.Get(RampRules.SiteDef);
+        var def = BuildingDatabase.Get(c.Def ?? RampRules.SiteDef); // 0.37: earth or stone ramp
+        if (!RampRules.IsRamp(def)) return;
         if (Terrain == null || def == null || GroundAt == null) return;
         if (!double.IsFinite(c.X0) || !double.IsFinite(c.Z0) || !double.IsFinite(c.X1) || !double.IsFinite(c.Z1)) return;
         int team = TeamOf(netId);
@@ -105,7 +112,7 @@ public sealed partial class GameAuthority
             BuildRejected(netId, BuildRules.TextWater);
             return;
         }
-        var edit = RampRules.Make(c.X0, c.Z0, c.X1, c.Z1, GroundAt);
+        var edit = RampRules.Make(c.X0, c.Z0, c.X1, c.Z1, GroundAt, def);
         if (RampRules.DistanceToAxis(edit, p.X, p.Z) > RampRules.Reach + ReachSlack)
         {
             BuildRejected(netId, RampRules.TextTooFar);
@@ -161,7 +168,7 @@ public sealed partial class GameAuthority
         {
             if (e.Done) continue;
             var site = Buildings?.Get(e.Site);
-            if (site == null || !RampRules.IsRamp(site.Def))
+            if (site == null || !(RampRules.IsRamp(site.Def) || WayRules.IsLevelSite(site.Def))) // 0.37: levelling sites too
             {
                 Terrain.Remove(e.Id);
                 Sink?.Broadcast(new TerrainEditEvent(e.Clone(), true, 0));
@@ -182,9 +189,107 @@ public sealed partial class GameAuthority
         InvalidateTerrainCaches();
         if (site != null && Buildings.Remove(site.Id)) Sink?.Broadcast(new BuildingRemovedEvent(site.Id, 0));
         int stone = done.Stone > 0 ? VillageDeposit(done.Team, "item.stone", done.Stone) : 0;
-        RampsFinished++;
+        if (PadRules.IsPad(done)) LevelsFinished++; // 0.37
+        else RampsFinished++;
         Sink?.Broadcast(new TerrainEditEvent(done.Clone(), false, 0));
         RampFinished?.Invoke(done, stone);
+    }
+
+    /// <summary>0.37: levelled areas finished so far (tests, logs).</summary>
+    public int LevelsFinished { get; private set; }
+
+    /// <summary>
+    /// 0.37: why the ground cannot be levelled there (size, height change, water, planned edits, buildings at the area or
+    /// its soft edge, trees and rocks in it), or null. Shared by the authority and the build preview.
+    /// </summary>
+    public static string LevelProblem(TerrainEdit e, Func<double, double, float> groundAt, INodeLookup nodes, WorldChanges changes,
+        BuildingStore buildings, TerrainEditStore edits)
+    {
+        if (e == null || groundAt == null) return BuildRules.TextNoRoom;
+        string shape = LevelToolRules.ShapeProblem(e, groundAt, edits, WaterLevel);
+        if (shape != null) return shape;
+        var (bx0, bz0, bx1, bz1) = RampRules.Bounds(e);
+        if (buildings != null)
+        {
+            foreach (var b in buildings.Near((bx0 + bx1) * 0.5, (bz0 + bz1) * 0.5, Math.Max(bx1 - bx0, bz1 - bz0)))
+            {
+                var f = b.GetFootprint();
+                if (f.X1 > bx0 && f.X0 < bx1 && f.Z1 > bz0 && f.Z0 < bz1) return LevelToolRules.TextBuildings;
+            }
+        }
+        if (nodes != null)
+        {
+            double cx = (e.X0 + e.X1) * 0.5, cz = (e.Z0 + e.Z1) * 0.5, r = Math.Sqrt((e.X1 - e.X0) * (e.X1 - e.X0) + (e.Z1 - e.Z0) * (e.Z1 - e.Z0)) * 0.5 + 1;
+            foreach (var (id, facts) in nodes.Near(cx, cz, r))
+            {
+                if (facts.Def == null || (changes != null && changes.IsDepleted(id))) continue;
+                if (facts.X > e.X0 - 0.5 && facts.X < e.X1 + 0.5 && facts.Z > e.Z0 - 0.5 && facts.Z < e.Z1 + 0.5) return LevelToolRules.TextNature;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>0.37 "Planieren": a levelling site (paid like a building) plus the planned pad.</summary>
+    void LevelGround(int netId, Player p, LevelGroundCommand c)
+    {
+        var def = BuildingDatabase.Get(WayRules.LevelSite);
+        if (Terrain == null || def == null || GroundAt == null) return;
+        if (!double.IsFinite(c.X0) || !double.IsFinite(c.Z0) || !double.IsFinite(c.X1) || !double.IsFinite(c.Z1) || c.Mode < 0 || c.Mode > 2) return;
+        int team = TeamOf(netId);
+        string locked = BuildingLocked(team, def);
+        if (locked != null)
+        {
+            BuildRejected(netId, locked);
+            return;
+        }
+        if (p.Swimming)
+        {
+            BuildRejected(netId, BuildRules.TextWater);
+            return;
+        }
+        var edit = LevelToolRules.Make(c.X0, c.Z0, c.X1, c.Z1, (LevelToolRules.Mode)c.Mode, GroundAt);
+        double cx = (edit.X0 + edit.X1) * 0.5, cz = (edit.Z0 + edit.Z1) * 0.5;
+        if (Dist(cx, cz, p.X, p.Z) > RampRules.Reach + ReachSlack)
+        {
+            BuildRejected(netId, RampRules.TextTooFar);
+            return;
+        }
+        string problem = LevelProblem(edit, GroundAt, Nodes, Changes, Buildings, Terrain);
+        if (problem != null)
+        {
+            BuildRejected(netId, problem);
+            return;
+        }
+        var stock = Village?.Of(team);
+        if (!BuildRules.CanAfford(def, p.Inventory, stock))
+        {
+            BuildRejected(netId, $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, p.Inventory, stock)}");
+            return;
+        }
+        PayBuildCost(team, def, p.Inventory);
+        var (sx, sz) = LevelToolRules.SiteOrigin(edit, def);
+        var site = new Building
+        {
+            Def = def.Id, X = sx, Z = sz,
+            Owner = _buildOwnerIds.TryGetValue(netId, out var pid) ? pid : $"net:{netId}",
+            Team = team,
+            Construction = 0f, // always a site
+        };
+        Buildings.Add(site);
+        var (cut, fill, stone) = RampRules.Volume(edit, GroundAt);
+        edit.Id = site.Id;
+        edit.Site = site.Id;
+        edit.Team = team;
+        edit.Cut = cut;
+        edit.Fill = fill;
+        edit.Stone = stone;
+        edit.Mode = c.Mode;
+        Terrain.Upsert(edit);
+        Sink?.Broadcast(new BuildingUpsertEvent(site.Clone(), netId));
+        Sink?.Broadcast(new TerrainEditEvent(edit.Clone(), false, netId));
+        Events?.Publish(new BuildingPlaced(netId, site.Id, site.Def));
+        SyncInventory(netId, p);
+        OnSitePlaced(site);
     }
 
     /// <summary>The ground changed: the units' height cache, their path cache and path world start over.</summary>

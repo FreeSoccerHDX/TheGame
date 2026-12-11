@@ -269,16 +269,16 @@ public partial class Main
             // 0.36: sips in a fixed rhythm, the gesture sips when the water rises.
             var sipAt = new System.Collections.Generic.List<double>();
             var sipPhase = new System.Collections.Generic.List<float>();
-            double t0 = Time.GetTicksMsec() / 1000.0;
+            double t0 = SimMsec() / 1000.0;
             float lastWater = _session.Vitals.Water, mid = lastWater;
             bool gesture = false, shot = false;
-            while (InGame && _authority.DrinkingAt(me) == well.Id && Time.GetTicksMsec() / 1000.0 - t0 < 12)
+            while (InGame && _authority.DrinkingAt(me) == well.Id && SimMsec() / 1000.0 - t0 < 12)
             {
                 await Frames(1);
                 float wtr = _session.Vitals.Water;
                 if (wtr > lastWater + 1f)
                 {
-                    sipAt.Add(Time.GetTicksMsec() / 1000.0 - t0);
+                    sipAt.Add(SimMsec() / 1000.0 - t0);
                     sipPhase.Add(p.WellDrinkId == well.Id ? p.WorkPhase : VillageRules.WellSipPhase); // the last sip fills up and ends the gesture
                     if (sipAt.Count == 1)
                     {

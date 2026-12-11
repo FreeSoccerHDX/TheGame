@@ -359,6 +359,9 @@ public partial class Main
             Unit Farmer() => _session.Units.All.FirstOrDefault(u => u.Order == UnitOrder.Work && u.Target == field.Id);
             bool employed = await WaitFor(() => !InGame || Farmer()?.Auto == true, 30);
             long farmer = Farmer()?.Id ?? 0;
+            if (!employed)
+                foreach (var w in _session.Units.All.Where(u => u.Team == team && u.Kind == UnitRules.Worker))
+                    GD.Print(Inv($"[mp] food-worker #{w.Id} order={w.Order} target={w.Target} auto={w.Auto} activity={w.Activity} resting={w.Resting} wait='{w.WaitReason}' hunger={w.Hunger:0} food={w.FoodTrip} home={w.Home} mind={w.Mind} at ({w.X:0.0}, {w.Z:0.0})"));
             bool sown = await WaitFor(() => !InGame || (_session.Buildings.Get(field.Id)?.Food?.Stage ?? 0) >= 1, 60);
             if (!InGame) return;
             _session.Actions.Send(new DebugFoodCommand(field.Id, FoodRules.GrowSeconds));

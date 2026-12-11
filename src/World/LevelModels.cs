@@ -27,6 +27,7 @@ public static class LevelModels
     {
         "building.platform" or "platform" => Platform(def.SizeX, def.SizeZ),
         "building.stairs" or "stairs" => Stairs(def.SizeX, def.SizeZ),
+        "building.stone_stairs" or "stone_stairs" => StoneStairs(def.SizeX, def.SizeZ), // 0.37
         _ => null,
     };
 
@@ -66,6 +67,38 @@ public static class LevelModels
         // Low edge boards (visual only) along the long sides.
         foreach (float z in new[] { -d / 2f + 0.03f, d / 2f - 0.03f })
             Box(root, new Vector3(w, 0.1f, 0.05f), Beam, new Vector3(0, 0.05f, z));
+        return root;
+    }
+
+    static StandardMaterial3D _stone, _stoneDark;
+    static StandardMaterial3D Stone => Mat(ref _stone, new Color(0.63f, 0.61f, 0.57f));
+    static StandardMaterial3D StoneDark => Mat(ref _stoneDark, new Color(0.47f, 0.46f, 0.43f));
+
+    /// <summary>
+    /// 0.37 stone stairs: solid blocks from y = 0 at the back edge (+Z) to <see cref="LevelRules.Height"/> at the front
+    /// (−Z; scaled by the view to the real rise), each reaching down below the ground, with low side walls.
+    /// </summary>
+    static Node3D StoneStairs(int w, int d)
+    {
+        var root = new Node3D();
+        float h = LevelRules.Height;
+        int steps = Math.Max(4, (int)Math.Round(d / 0.4f));
+        float run = d / (float)steps;
+        for (int i = 1; i <= steps; i++)
+        {
+            float top = h * i / steps, bottom = -1.2f;
+            Box(root, new Vector3(w - 0.3f, top - bottom, run + 0.01f), i % 2 == 0 ? Stone : StoneDark,
+                new Vector3(0, (top + bottom) * 0.5f, d / 2f - run * (i - 0.5f)));
+            Box(root, new Vector3(w - 0.28f, 0.05f, 0.08f), StoneDark, new Vector3(0, top + 0.005f, d / 2f - run * (i - 1) - 0.04f));
+        }
+        foreach (float x in new[] { -w / 2f + 0.09f, w / 2f - 0.09f })
+        {
+            for (int i = 1; i <= steps; i++)
+            {
+                float top = h * i / steps + 0.35f, bottom = -1.2f;
+                Box(root, new Vector3(0.18f, top - bottom, run + 0.02f), Stone, new Vector3(x, (top + bottom) * 0.5f, d / 2f - run * (i - 0.5f)));
+            }
+        }
         return root;
     }
 

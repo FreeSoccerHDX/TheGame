@@ -55,8 +55,8 @@ public partial class Main
             double lx = p.WorldX, lz = p.WorldZ;
             float ly = p.Elevation;
             p.WalkTo(c.X + c.DX * 7, c.Z + c.DZ * 7);
-            double until = Time.GetTicksMsec() + 20000;
-            while (p.HasTarget && Time.GetTicksMsec() < until)
+            double until = SimMsec() + 20000;
+            while (p.HasTarget && SimMsec() < until)
             {
                 await Frames(1);
                 double step = Math.Sqrt((p.WorldX - lx) * (p.WorldX - lx) + (p.WorldZ - lz) * (p.WorldZ - lz));

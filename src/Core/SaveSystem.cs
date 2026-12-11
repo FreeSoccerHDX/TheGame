@@ -102,6 +102,7 @@ public static class SaveSystem
             CreatedUtc = now,
             LastPlayedUtc = now,
             GameVersion = GameVersion(),
+            BuildingSizes = Game.BuildingSizeRules.Version, // 0.37: a new world has the new sizes
         };
         WriteJsonAtomic(Path.Combine(folder, "metadata.json"), meta);
         WriteJsonAtomic(Path.Combine(folder, "world_config.json"), config);

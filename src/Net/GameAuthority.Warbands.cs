@@ -337,7 +337,7 @@ public sealed partial class GameAuthority
             var def = BuildingDatabase.Get(b.Def);
             double d = b.GetFootprint(def).DistanceTo(x, z);
             if (d > radius) continue;
-            if (!DefenseRules.Destructible(def)) d += radius; // defences first
+            if (def?.Defense == null) d += radius; // defences first (0.37: portals count as other buildings)
             if (d >= bestD || SiegeProblem(u.Team, b) != null) continue;
             bestD = d;
             best = b;

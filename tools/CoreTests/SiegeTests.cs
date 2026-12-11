@@ -17,7 +17,7 @@ public static class SiegeTests
 
     public static void Register(Action<string, Action> add)
     {
-        add("military 0.33: Stall, Reiter and Rammbock data; every kind but the Krieger needs its research at its building", Unlocks);
+        add("military 0.33: Stall, Reiter and Rammbock data; every kind but the Krieger needs its research (0.37: in the Kriegsakademie)", Unlocks);
         add("military 0.33: research at the Kaserne unlocks the Speerträger; a locked kind is refused with a notice", UnlockByResearch);
         add("military 0.33: old saves keep what they could train (Kaserne, Schießstand), new worlds do not; tech.json round trip", OldSaves);
         add("military 0.33: combat values: Reiter charge ×2, spears ×2 against Reiter, rams: arrows ×0.35, blades ×1.5", CombatValues);
@@ -107,7 +107,7 @@ public static class SiegeTests
         LoadData();
         var stable = BuildingDatabase.Get(MilitaryRules.Stable);
         Assert.True(stable != null && stable.Name == "Stall" && stable.Age == "age.craft" && stable.Health > 0 && stable.Cost.Count > 0, "Stall: Handwerk age, costs, health");
-        Assert.True(MilitaryRules.TrainsTroops(stable) && TechRules.IsResearchBuilding(MilitaryRules.Stable), "the Stall trains and researches");
+        Assert.True(MilitaryRules.TrainsTroops(stable) && !TechRules.IsResearchBuilding(MilitaryRules.Stable), "the Stall trains (0.37: Reiterei in the Kriegsakademie)");
         Assert.Equal("troop.cavalry", string.Join(",", MilitaryRules.TrainedAt(MilitaryRules.Stable).Select(k => k.Id)), "Stall: Reiter");
         var expect = new Dictionary<string, (string Tech, string Building)>
         {
@@ -121,7 +121,7 @@ public static class SiegeTests
         {
             var def = MilitaryRules.Get(kind);
             Assert.Equal(tech, def.Tech, $"{kind}: its tech");
-            Assert.Equal(building, TechRules.BuildingOf(tech), $"{tech}: researched where {kind} is trained");
+            Assert.Equal(WarAcademyRules.WarAcademy, TechRules.BuildingOf(tech), $"{tech}: researched in the Kriegsakademie (0.37), {kind} trained at {building}");
             Assert.Equal(def.Building, building, $"{kind}: trained at {building}");
             Assert.True(TechDatabase.Get(tech).Unlocks.Contains(kind), $"{tech}: lists {kind} in unlocks");
             string locked = MilitaryRules.TroopLock(def, new TechTeamData());
@@ -147,8 +147,9 @@ public static class SiegeTests
         Assert.True(w.Log.Any(l => l.Contains("refused train troop.spearman") && l.Contains("(locked)")), "server log");
         a.Handle(Me, new TrainTroopsCommand(w.Barracks.Id, MilitaryRules.Warrior, 1));
         Assert.Equal(1, w.Barracks.Troops?.Queue?.Count ?? 0, "the Krieger trains at once");
-        a.Handle(Me, new ResearchCommand(MilitaryRules.TechSpearman, w.Barracks.Id));
-        Assert.True(a.Tech.Of(Team).Queue.Any(j => j.Id == MilitaryRules.TechSpearman), "research queued at the Kaserne");
+        var academy = a.Buildings.Add(new Building { Def = WarAcademyRules.WarAcademy, X = w.Barracks.X + 8, Z = w.Barracks.Z, Team = Team }); // 0.37
+        a.Handle(Me, new ResearchCommand(MilitaryRules.TechSpearman, academy.Id));
+        Assert.True(a.Tech.Of(Team).Queue.Any(j => j.Id == MilitaryRules.TechSpearman), "research queued at the Kriegsakademie");
         Run(w, TechDatabase.Get(MilitaryRules.TechSpearman).Seconds + 30, () => a.Tech.Of(Team).Has(MilitaryRules.TechSpearman));
         Assert.True(a.Tech.Of(Team).Has(MilitaryRules.TechSpearman), "researched");
         a.Handle(Me, new TrainTroopsCommand(w.Barracks.Id, MilitaryRules.Spearman, 1));

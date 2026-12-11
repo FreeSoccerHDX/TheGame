@@ -372,10 +372,10 @@ public sealed partial class GameAuthority
             case "upkeep":
                 PayUpkeep();
                 break;
-            case "building": // a finished troop building (Kind = its def id) at (X, Z) for the sender's team
+            case "building": // a finished troop building or (0.37) Kriegsakademie (Kind = its def id) at (X, Z) for the sender's team
             {
                 var bdef = BuildingDatabase.Get(d.Kind);
-                if (!MilitaryRules.TrainsTroops(bdef) || !double.IsFinite(d.X) || !double.IsFinite(d.Z)) return;
+                if (!(MilitaryRules.TrainsTroops(bdef) || bdef?.Id == WarAcademyRules.WarAcademy) || !double.IsFinite(d.X) || !double.IsFinite(d.Z)) return;
                 var b = Buildings.Add(new Building { Def = bdef.Id, X = (int)Math.Floor(d.X), Z = (int)Math.Floor(d.Z), Team = team, Owner = $"net:{netId}" });
                 Sink?.Broadcast(new BuildingUpsertEvent(b.Clone(), netId));
                 MilitaryChanged?.Invoke($"#{netId} team {team} debug {bdef.Id} #{b.Id}");
@@ -812,6 +812,15 @@ public sealed partial class GameAuthority
         double reach = MilitaryRules.AttackReach(def, CombatRules.RadiusOf(t), TroopRangeFactor(u, def));
         double d = Dist(u.X, u.Z, t.X, t.Z);
         bool blocked = def.Ranged && d <= reach && ShotBlockedFor(u.Id, u.X, u.Z, t.X, t.Z);
+        bool gap = !def.Ranged && HeightGap(u.X, u.Z, t.X, t.Z); // 0.37: no strike between a wall walk and the ground below
+        if (gap && (!canMove || u.Order != UnitOrder.Attack))
+        {
+            if (u.Activity == UnitActivity.Work) Mark(u, () => u.Activity = UnitActivity.Idle);
+            s.Target = 0;
+            s.Scan = 1.0;
+            return false;
+        }
+        if (gap) blocked = true; // ordered: walk round (down the stairs) and strike there
         if (blocked)
         {
             // 0.36: a wall or gate in the way (only towers shoot over walls). Ordered: walk round it; else let it be.
@@ -878,12 +887,8 @@ public sealed partial class GameAuthority
     {
         if (Sink == null) return;
         var e = new TroopArrowEvent(u.Id, t.Id, Math.Round(u.X, 2), Math.Round(u.Z, 2), Math.Round(aimX, 2), Math.Round(aimZ, 2)); // 0.36: to the aim point
-        double r2 = DefenseRules.EventRadius * DefenseRules.EventRadius;
         foreach (var (netId, p) in _players)
-        {
-            double dx = p.X - u.X, dz = p.Z - u.Z;
-            if (dx * dx + dz * dz <= r2 && InInterest(netId, u.X, u.Z)) Sink.Send(netId, e);
-        }
+            if (PlayerSees(netId, p, u.X, u.Z, DefenseRules.EventRadius) && InInterest(netId, u.X, u.Z)) Sink.Send(netId, e); // 0.37: or near the camera point
     }
 
     /// <summary>Units soldiers may fight (hostile ones; with PvP on all player units) in 16 m cells, rebuilt at most twice a second.</summary>

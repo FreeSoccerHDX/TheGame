@@ -38,6 +38,19 @@ public partial class UnitView
     public int HealthBarsShown => _bars?.Count ?? 0;
     /// <summary>Hits seen through CombatHitEvents (tests) and the floating numbers shown.</summary>
     public int HitsSeen { get; private set; }
+    /// <summary>
+    /// 0.37: blows of own units that started while the figure had no full model (just spawned, or a crowd instance): the
+    /// swing is picked up where it should be when the full model comes, so the blow still lands at the hit phase.
+    /// </summary>
+    readonly System.Collections.Generic.Dictionary<long, (ulong AtMsec, float Windup, long Tick)> _pendingStrikes = new();
+
+    void ResumeStrike(Shown s)
+    {
+        if (_pendingStrikes.Count == 0 || !_pendingStrikes.Remove(s.Unit.Id, out var pend) || s.Full == null) return;
+        float elapsed = (Time.GetTicksMsec() - pend.AtMsec) / 1000f; // rendering: frame/wall time since it arrived
+        if (elapsed < pend.Windup) s.Full.Model.StartStrike(pend.Windup, elapsed, pend.Tick);
+    }
+
     /// <summary>0.32: attack starts of enemies seen through UnitStrikeEvents (tests).</summary>
     public int StrikesSeen { get; private set; }
     /// <summary>0.33: blows of workers and soldiers seen through UnitStrikeEvents (tests).</summary>
@@ -242,18 +255,20 @@ public partial class UnitView
         {
             // 0.32: an enemy starts an attack; its swing hits when the damage comes (CombatHitEvent after st.Windup s).
             StrikesSeen++;
-            if (_enemyModels.TryGetValue(st.Unit, out var sm)) sm.StartStrike(st.Windup);
+            if (_enemyModels.TryGetValue(st.Unit, out var sm)) sm.StartStrike(st.Windup, tick: st.Tick);
             else if (_shown.TryGetValue(st.Unit, out var ss)) // 0.33: a worker's or soldier's blow (GameAuthority.Blows.cs)
             {
                 OwnStrikesSeen++;
-                ss.Full?.Model.StartStrike(st.Windup);
+                if (ss.Full != null) ss.Full.Model.StartStrike(st.Windup, 0f, st.Tick);
+                else { if (_pendingStrikes.Count > 256) _pendingStrikes.Clear(); _pendingStrikes[st.Unit] = (Time.GetTicksMsec(), st.Windup, st.Tick); } // 0.37: shown as a crowd figure or not drawn yet
             }
+            else _pendingStrikes[st.Unit] = (Time.GetTicksMsec(), st.Windup, st.Tick); // 0.37: a just spawned unit not in the view yet
             return;
         }
         if (e is BossSlamEvent bs && IsInstanceValid(this))
         {
             // 0.32: the boss raises its club with both arms and slams the ground when the warning circle closes.
-            if (_enemyModels.TryGetValue(bs.Unit, out var bm)) bm.StartStrike(bs.Seconds, slam: true);
+            if (_enemyModels.TryGetValue(bs.Unit, out var bm)) bm.StartStrike(bs.Seconds, slam: true, tick: bs.Tick);
             return;
         }
         if (e is not CombatHitEvent h || !IsInstanceValid(this)) return;

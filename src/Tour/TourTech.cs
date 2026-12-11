@@ -225,7 +225,7 @@ public partial class Main
     /// </summary>
     async Task MpTech()
     {
-        ulong start = Time.GetTicksMsec();
+        ulong start = SimMsec();
         var tech = _session.Tech;
         var store = _session.Village;
         const int team = VillageRules.DefaultTeam;
@@ -277,7 +277,7 @@ public partial class Main
             string schoolLock = LocalBuildingLock(BuildingDatabase.Get(TechSchool));
             bool restored = await WaitFor(() => !InGame || expect.All(kv => store.Count(team, kv.Key) == kv.Value - need[kv.Key]), 5);
             ok = granted && pressed && researched && pressedAge && reached && schoolLock == null; // restored: info only (workers may deliver meanwhile)
-            result = Inv($"granted {granted}, opened by the town centre button, researched {TechBaskets} {researched}, reached {AgeVillage} {reached}, school {(schoolLock == null ? "open" : schoolLock)}, stockpile restored {restored}, in {(Time.GetTicksMsec() - start) / 1000.0:0.0} s");
+            result = Inv($"granted {granted}, opened by the town centre button, researched {TechBaskets} {researched}, reached {AgeVillage} {reached}, school {(schoolLock == null ? "open" : schoolLock)}, stockpile restored {restored}, in {(SimMsec() - start) / 1000.0:0.0} s");
         }
         finally
         {

@@ -120,9 +120,9 @@ public partial class Main
             var cView = HerdModels.ViewOf(_world.Buildings.GetNodeOrNull<Node3D>($"Building{coop.Id}"));
             var tasks = new HashSet<string>();
             bool countMatch = true, someWalk = false, someStand = false;
-            ulong t0 = Time.GetTicksMsec();
+            ulong t0 = SimMsec();
             bool shot = false;
-            while ((Time.GetTicksMsec() - t0) / 1000.0 < 28)
+            while ((SimMsec() - t0) / 1000.0 < 28)
             {
                 foreach (var u in new[] { shepherd, henwife })
                     if (HerdRules.TaskText(u.Want) is { } text) tasks.Add(text);
@@ -131,7 +131,7 @@ public partial class Main
                     someWalk |= pView.Walking > 0;
                     someStand |= pView.Walking < pView.AnimalCount;
                 }
-                if (!shot && (Time.GetTicksMsec() - t0) > 6000 && shepherd.Want is HerdRules.Shear && shepherd.Activity == UnitActivity.Work)
+                if (!shot && (SimMsec() - t0) > 6000 && shepherd.Want is HerdRules.Shear && shepherd.Activity == UnitActivity.Work)
                 {
                     _world.Units?.Select(new[] { shepherd.Id });
                     await Shot(dir, "animals");
@@ -290,6 +290,8 @@ public partial class Main
             _session.Actions.Send(new DebugHerdCommand(coop.Id, 40));
             bool laid = await WaitFor(() => !InGame || Stored(HerdRules.Egg) >= 2, 40);
             string seenTask = HerdRules.TaskText(Herder()?.Want) ?? "-";
+            if (!laid && Herder() is { } hu) // diagnostics: where the herder is and what he does
+                seenTask += FormattableString.Invariant($" (herder at ({hu.X:0.0}, {hu.Z:0.0}) {hu.Activity}, coop {cf.X0},{cf.Z0}..{cf.X1},{cf.Z1}, product {Herd()?.Product:0.0})");
             if (!InGame) return;
             // The switch and buying one hen for Nahrung.
             _session.Actions.Send(new HerdCommand(coop.Id, Slaughter: false));

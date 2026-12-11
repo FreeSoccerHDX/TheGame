@@ -32,16 +32,17 @@ public partial class Main
         var mode0 = _authority.EnemyMode;
         _authority.EnemyMode = EnemyMode.Normal;
         var rig = _world.Rig;
-        var strikeAt = new Dictionary<long, double>();
-        var samples = new List<(string Kind, double Gap, float Phase, float Impact, bool Swinging)>();
-        double Clock() => Time.GetTicksMsec() / 1000.0; // the clock of the events (wall time, like the player sees them)
+        // 0.37: in simulation ticks (GameEvent.Tick of the strike and of the damage); the swing phase of the model at the
+        // damage tick from its swing anchored at the strike tick (EnemyModel.PhaseAtTick) - no frame or wall time.
+        var strikeAt = new Dictionary<long, long>();
+        var samples = new List<(string Kind, long Gap, float Phase, float Impact, bool Swinging)>();
         void OnEvent(GameEvent e)
         {
-            if (e is UnitStrikeEvent s) strikeAt[s.Unit] = Clock();
-            else if (e is CombatHitEvent h && h.TargetNet == me && h.By != 0 && strikeAt.TryGetValue(h.By, out double t0))
+            if (e is UnitStrikeEvent s) strikeAt[s.Unit] = s.Tick;
+            else if (e is CombatHitEvent h && h.TargetNet == me && h.By != 0 && strikeAt.TryGetValue(h.By, out long t0))
             {
                 var m = units.EnemyModelOf(h.By);
-                samples.Add((_session.Units.Get(h.By)?.Kind ?? "?", Clock() - t0, m?.SwingPhase ?? -1f, m?.ImpactPhase ?? 0f, m?.Striking ?? false));
+                samples.Add((_session.Units.Get(h.By)?.Kind ?? "?", h.Tick - t0, m?.PhaseAtTick(h.Tick) ?? -1f, m?.ImpactPhase ?? 0f, m != null && m.StrikeTick == t0));
             }
         }
         _session.Actions.EventReceived += OnEvent;
@@ -88,9 +89,10 @@ public partial class Main
                 if (kind != CombatRules.Wolf) await Shot(dir, "strike_troll_swing");
                 var mine = samples.Skip(before).ToList();
                 float windup = CombatRules.WindupSeconds(EnemyDatabase.Get(kind));
-                bool timed = mine.Count >= 2 && mine.All(s => Math.Abs(s.Gap - windup) < 0.2);
-                bool inSwing = mine.Count >= 2 && mine.All(s => s.Swinging && Math.Abs(s.Phase - s.Impact) < 0.15f);
-                GD.Print(Inv($"[auto] strike: {kind} blows {mine.Count}, wind-up {windup:0.00} s, damage after {string.Join("/", mine.Select(s => s.Gap.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))} s, swing phase at the hit {string.Join("/", mine.Select(s => s.Phase.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))} (hit {mine.FirstOrDefault().Impact:0.00}) ok={timed && inSwing}"));
+                bool timed = mine.Count >= 2 && mine.All(s => TicksMatch(s.Gap, windup));
+                // within the phase of two ticks (TicksMatch lets the damage tick lie up to two ticks past the exact wind-up)
+                bool inSwing = mine.Count >= 2 && mine.All(s => s.Swinging && s.Phase >= 0f && Math.Abs(s.Phase - s.Impact) <= s.Impact * 2 * GameAuthority.TickSeconds / Math.Max(0.15, windup) + 1e-3);
+                GD.Print(Inv($"[auto] strike: {kind} blows {mine.Count}, wind-up {windup:0.00} s = {Math.Ceiling(windup / GameAuthority.TickSeconds - 1e-6):0} ticks, damage after {string.Join("/", mine.Select(s => s.Gap))} ticks, swing phase at the hit {string.Join("/", mine.Select(s => s.Phase.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))} (hit {mine.FirstOrDefault().Impact:0.00}) ok={timed && inSwing}"));
                 _authority.ClearEnemies();
                 await Wait(0.3);
             }
@@ -104,8 +106,9 @@ public partial class Main
             float slamSeconds = 1.4f;
             if (troll != null) _authority.Sink?.Send(me, new BossSlamEvent(troll.Id, troll.X, troll.Z, 3.6f, slamSeconds)); // the event alone (no cave here)
             await Wait(slamSeconds * 0.5f);
-            float mid = tm?.SwingPhase ?? -1f;
-            bool slamOk = tm != null && tm.StrikesShown > shown0 && tm.Striking && mid > 0.15f && mid < 0.5f;
+            // 0.37: the phase half-way through the slam in ticks (from the slam event's tick), not after a frame-timed wait
+            float mid = tm != null ? tm.PhaseAtTick(tm.StrikeTick + TicksOf(slamSeconds * 0.5)) : -1f;
+            bool slamOk = tm != null && tm.StrikesShown > shown0 && tm.StrikeTick >= 0 && mid > 0.15f && mid < 0.5f;
             GD.Print(Inv($"[auto] strike: boss slam swing started {tm?.StrikesShown - shown0}, phase half-way {mid:0.00} ok={slamOk}"));
         }
         catch (Exception e)

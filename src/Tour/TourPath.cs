@@ -78,8 +78,8 @@ public partial class Main
             double sx = p.WorldX, sz = p.WorldZ, walked = 0;
             bool inside = false, shot = false;
             int maxDots = 0;
-            ulong t0 = Time.GetTicksMsec();
-            while (p.HasTarget && Time.GetTicksMsec() - t0 < 10000)
+            ulong t0 = SimMsec();
+            while (p.HasTarget && SimMsec() - t0 < 10000)
             {
                 await Frames(1);
                 walked += Dist(sx, sz, p.WorldX, p.WorldZ);

@@ -364,7 +364,19 @@ public partial class Main
                 grain0 = grain;
             }
             _session.Buildings.Changed += OnMill;
-            _session.Actions.Send(new DebugGrantCommand(FoodRules.Grain, FoodRules.GrainPerBread + 3)); // 0.34: one batch, then too little: the miller comes out
+            // 0.34: one batch, then too little: the miller comes out. 0.37: the hero puts the grain into the mill himself (from
+            // the stockpile no carrier brought it in time, or the coop of an earlier group fed on it).
+            var heroInv = _session.Inventory;
+            int grainHave = heroInv.Count(FoodRules.Grain);
+            _session.Actions.Send(new DebugHeroItemsCommand(FoodRules.Grain, FoodRules.GrainPerBread + 3));
+            await WaitFor(() => !InGame || heroInv.Count(FoodRules.Grain) >= grainHave + FoodRules.GrainPerBread + 3, 6);
+            if (!InGame) return;
+            _hud.Storage.Open(m.Id);
+            await Wait(0.3);
+            int grainSlot = Enumerable.Range(0, heroInv.SlotCount).FirstOrDefault(i => heroInv[i].Item == FoodRules.Grain);
+            _hud.Storage.PutFromInventory(grainSlot);
+            await WaitFor(() => !InGame || GameAuthority.StoredCount(_session.Buildings.Get(m.Id), FoodRules.Grain) >= FoodRules.GrainPerBread, 6);
+            _hud.Storage.Close();
             _session.Actions.Send(new UnitOrderCommand(new List<long> { millerId }, UnitOrder.Build, mf.CenterX, mf.CenterZ, null, m.Id));
             _session.Actions.Send(new JobPriorityCommand("transport", JobRules.MaxPriority));
             bool inside = await WaitFor(() => !InGame || _session.Units.Get(millerId)?.Activity == UnitActivity.Inside, 90);
@@ -405,7 +417,10 @@ public partial class Main
             _session.Actions.Send(new DebugForestCommand(0, ForestryRules.SaplingBroadleaf, 2));
             bool got = await WaitFor(() => !InGame || inv.Count(ForestryRules.SaplingBroadleaf) >= have0 + 2, 6);
             p.StartUsing(forester);
-            bool foOpen = await WaitFor(() => !InGame || (_hud.Storage.IsOpen && _hud.Storage.BuildingId == fid), 20);
+            // 0.37: the forester of the forestry group can be far (the hero comes from the mill by the mine): time for the walk.
+            var ff = forester.GetFootprint();
+            double walk = Math.Max(20, Dist(p.WorldX, p.WorldZ, ff.CenterX, ff.CenterZ) / 3 + 10);
+            bool foOpen = await WaitFor(() => !InGame || (_hud.Storage.IsOpen && _hud.Storage.BuildingId == fid), walk);
             await Wait(0.3);
             int slot = Enumerable.Range(0, inv.SlotCount).FirstOrDefault(i => inv[i].Item == ForestryRules.SaplingBroadleaf);
             bool sent = _hud.Storage.PutFromInventory(slot);
@@ -421,7 +436,7 @@ public partial class Main
             _hud.Inventory.Close();
             if (!InGame) return;
             okFo = got && foOpen && sent && put && took;
-            fo = $"forester #{fid} saplings {stored0} -> {stored0 + 2} put {put} -> {storedNow} took one back {took}";
+            fo = $"forester #{fid} saplings {stored0} -> {stored0 + 2} (given {got}, window {foOpen}, sent {sent}) put {put} -> {storedNow} took one back {took}";
         }
         finally
         {

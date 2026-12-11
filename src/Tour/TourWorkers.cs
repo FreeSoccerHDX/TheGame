@@ -149,13 +149,13 @@ public partial class Main
             var worked = order?.Node is { } on && _world.Resources.Get(on) is { } picked ? picked : tree;
             double units0 = _session.Changes.UnitsLeft(worked.Id, worked.MaxUnits, worked.RegenPerHour);
             bool shotWork = false;
-            ulong t0 = Time.GetTicksMsec();
-            while (Time.GetTicksMsec() - t0 < 60000 && deposits.Count(d => d.Accepted > 0) == 0)
+            ulong t0 = SimMsec();
+            while (SimMsec() - t0 < 60000 && deposits.Count(d => d.Accepted > 0) == 0)
             {
                 await Frames(2);
                 walked |= close.Any(u => Dist(u.X, u.Z, start[u.Id].X, start[u.Id].Z) > 2.0);
                 chopped |= close.Any(u => u.Activity == UnitActivity.Work);
-                if (!shotWork && Time.GetTicksMsec() - t0 > 2500 && close.Any(u => u.Activity == UnitActivity.Work))
+                if (!shotWork && SimMsec() - t0 > 2500 && close.Any(u => u.Activity == UnitActivity.Work))
                 {
                     shotWork = true;
                     _world.Rig.ZoomTo(7f, 30f);
@@ -175,7 +175,7 @@ public partial class Main
             }
             double units1 = _session.Changes.UnitsLeft(worked.Id, worked.MaxUnits, worked.RegenPerHour);
             var dep = deposits.FirstOrDefault(d => d.Accepted > 0);
-            GD.Print(Inv($"[auto] workers: walked={walked} chopped={chopped} (tree {worked.Id} {units0:0.0} -> {units1:0.0} units, depleted {_session.Changes.IsDepleted(worked.Id)}) carried={carried} drop-off {Dist(p.WorldX, p.WorldZ, _session.Buildings.Get(chestId)?.X ?? 0, _session.Buildings.Get(chestId)?.Z ?? 0):0.0} m from the hero, deposit {dep.Item}×{dep.Accepted} by #{dep.Unit} after {(Time.GetTicksMsec() - t0) / 1000.0:0.0} s ok={walked && chopped && carried && dep.Accepted > 0}"));
+            GD.Print(Inv($"[auto] workers: walked={walked} chopped={chopped} (tree {worked.Id} {units0:0.0} -> {units1:0.0} units, depleted {_session.Changes.IsDepleted(worked.Id)}) carried={carried} drop-off {Dist(p.WorldX, p.WorldZ, _session.Buildings.Get(chestId)?.X ?? 0, _session.Buildings.Get(chestId)?.Z ?? 0):0.0} m from the hero, deposit {dep.Item}×{dep.Accepted} by #{dep.Unit} after {(SimMsec() - t0) / 1000.0:0.0} s ok={walked && chopped && carried && dep.Accepted > 0}"));
             await Shot(dir, "workers_after");
 
             // Esc deselects, "." selects an idle worker, a move order makes them walk there.
@@ -299,8 +299,8 @@ public partial class Main
         var start = mine.ToDictionary(u => u.Id, u => (u.X, u.Z));
         _session.Actions.Send(new UnitOrderCommand(mine.Select(u => u.Id).ToList(), UnitOrder.Gather, tree.X, tree.Z, tree.Id));
         bool moved = false, carried = false, worked = false;
-        ulong t0 = Time.GetTicksMsec();
-        while (InGame && Time.GetTicksMsec() - t0 < 45000 && !_session.Changes.IsDepleted(tree.Id))
+        ulong t0 = SimMsec();
+        while (InGame && SimMsec() - t0 < 45000 && !_session.Changes.IsDepleted(tree.Id))
         {
             await Wait(0.2);
             moved |= mine.Any(u => Dist(u.X, u.Z, start[u.Id].X, start[u.Id].Z) > 2);
@@ -308,7 +308,7 @@ public partial class Main
             worked |= mine.Any(u => u.Activity == UnitActivity.Work);
         }
         bool depleted = _session.Changes.IsDepleted(tree.Id);
-        GD.Print(Inv($"[mp] workers: spawned={string.Join(",", mine.Select(u => "#" + u.Id))} tree={tree.Id} moved={moved} worked={worked} carried={carried} depleted={depleted} after {(Time.GetTicksMsec() - t0) / 1000.0:0.0} s ok={moved && carried && depleted}"));
+        GD.Print(Inv($"[mp] workers: spawned={string.Join(",", mine.Select(u => "#" + u.Id))} tree={tree.Id} moved={moved} worked={worked} carried={carried} depleted={depleted} after {(SimMsec() - t0) / 1000.0:0.0} s ok={moved && carried && depleted}"));
         // 0.15: workers chop at a quarter of the speed, so the order would run on through the trees around the town centre
         // during the later steps (and fell the forestry step's planted trees): the order ends here.
         if (InGame) _session.Actions.Send(new UnitOrderCommand(mine.Select(u => u.Id).ToList(), UnitOrder.Idle, p.WorldX, p.WorldZ));

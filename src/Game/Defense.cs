@@ -71,13 +71,13 @@ public static class DefenseRules
     public static bool IsTower(string defId) => IsTower(BuildingDatabase.Get(defId));
 
     /// <summary>Walls, gates and towers: they fall when their health is gone (everything else only gets damaged).</summary>
-    public static bool Destructible(BuildingDef def) => def?.Defense != null;
+    public static bool Destructible(BuildingDef def) => def?.Defense != null || PortalRules.IsPortal(def); // 0.37: portals can be destroyed too
 
     /// <summary>
     /// Height difference allowed across a footprint: palisade segments (1×1, stakes dug in) stand on any slope a
     /// walker can climb (1.6 m over a cell, NavWorld.MaxGrade 1.1 along the diagonal), else BuildRules.MaxSlope.
     /// </summary>
-    public static float MaxSlope(BuildingDef def) => IsWall(def) ? 1.6f : BuildRules.MaxSlope;
+    public static float MaxSlope(BuildingDef def) => WayRules.IsWalkway(def) ? WalkwayRules.MaxSlope : IsWall(def) || WayRules.IsPath(def) ? 1.6f : BuildRules.MaxSlope; // 0.37: wall walks stay level, paths go over slopes
 
     /// <summary>Material tier of a defence building (0 = wood, 1 = stone; other buildings 0).</summary>
     public static int TierOf(BuildingDef def) => def?.Defense?.Tier ?? 0;
@@ -103,7 +103,7 @@ public static class DefenseRules
     {
         if (def == null) return BaseHealth;
         if (def.Health > 0f && float.IsFinite(def.Health)) return def.Health;
-        return BaseHealth + HealthPerCell * Math.Max(1, def.SizeX) * Math.Max(1, def.SizeZ);
+        return BaseHealth + HealthPerCell * BuildingSizeRules.BalanceCells(def); // 0.37: the 0.36 footprint (bigger buildings, same balance)
     }
 
     public static float MaxHealth(Building b)
@@ -145,7 +145,8 @@ public static class DefenseRules
     {
         if (!NeedsRepair(b)) return false;
         var def = BuildingDatabase.Get(b.Def);
-        return Destructible(def) || Wrecked(b) || ((BuildingUseRules.UseOf(def) is BuildingUse.None or BuildingUse.Power or BuildingUse.Waypoint) && !HeroWorkRules.CanWork(def)); // 0.16: power buildings too
+        return (Destructible(def) && !PortalRules.IsPortal(def)) || Wrecked(b) || // 0.37: a scratched portal opens its window (workers repair it; below 20 % the click repairs)
+             ((BuildingUseRules.UseOf(def) is BuildingUse.None or BuildingUse.Power or BuildingUse.Waypoint) && !HeroWorkRules.CanWork(def)); // 0.16: power buildings too
     }
 
     /// <summary>Health a second of repair work gives back: the whole building in about its build time (at least 5).</summary>

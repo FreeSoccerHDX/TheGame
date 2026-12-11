@@ -163,9 +163,9 @@ public partial class Main
             int heroCycles = HeroBuildCycles;
             var builders = new HashSet<long>();
             bool shot = false;
-            ulong t0 = Time.GetTicksMsec();
+            ulong t0 = SimMsec();
             var sf = site.GetFootprint();
-            while (Time.GetTicksMsec() - t0 < 90000 && _session.Buildings.Get(site.Id)?.Construction != null)
+            while (SimMsec() - t0 < 90000 && _session.Buildings.Get(site.Id)?.Construction != null)
             {
                 await Frames(3);
                 foreach (var u in _session.Units.All)
@@ -185,7 +185,7 @@ public partial class Main
             if (!shot) await Shot(dir, "jobs");
             await Wait(1.5);
             int cap1 = _authority.StorageCapacity(team, Wood);
-            GD.Print(Inv($"[auto] jobs: site #{site.Id} built by idle workers {built} after {(Time.GetTicksMsec() - t0) / 1000.0:0.0} s, automatic builders {builders.Count}, hero cycles {HeroBuildCycles - heroCycles}, capacity {cap0} -> {cap1}, bar '{_hud.Resources.Text}' ok={built && builders.Count >= 2 && HeroBuildCycles == heroCycles && cap1 == cap0 + 100}"));
+            GD.Print(Inv($"[auto] jobs: site #{site.Id} built by idle workers {built} after {(SimMsec() - t0) / 1000.0:0.0} s, automatic builders {builders.Count}, hero cycles {HeroBuildCycles - heroCycles}, capacity {cap0} -> {cap1}, bar '{_hud.Resources.Text}' ok={built && builders.Count >= 2 && HeroBuildCycles == heroCycles && cap1 == cap0 + 100}"));
         }
         catch (Exception e)
         {
@@ -278,8 +278,8 @@ public partial class Main
             }
             int hero = HeroBuildCycles;
             var builders = new HashSet<long>();
-            ulong t0 = Time.GetTicksMsec();
-            while (InGame && Time.GetTicksMsec() - t0 < 90000 && _session.Buildings.Get(site.Id)?.Construction != null)
+            ulong t0 = SimMsec();
+            while (InGame && SimMsec() - t0 < 90000 && _session.Buildings.Get(site.Id)?.Construction != null)
             {
                 await Wait(0.2);
                 foreach (var u in _session.Units.All)
@@ -290,7 +290,7 @@ public partial class Main
             await Wait(0.5);
             int cap1 = StorageRules.Capacity(_session.Buildings.All, team, "item.wood");
             ok = config && built && builders.Count >= 1 && HeroBuildCycles == hero && cap1 == cap0 + 100;
-            result = Inv($"config build=Sehr hoch food=Sehr niedrig {config}, site #{site.Id} built by workers {built} (automatic builders {string.Join(",", builders.Select(b => "#" + b))}, hero cycles {HeroBuildCycles - hero}) in {(Time.GetTicksMsec() - t0) / 1000.0:0.0} s, capacity {cap0} -> {cap1}");
+            result = Inv($"config build=Sehr hoch food=Sehr niedrig {config}, site #{site.Id} built by workers {built} (automatic builders {string.Join(",", builders.Select(b => "#" + b))}, hero cycles {HeroBuildCycles - hero}) in {(SimMsec() - t0) / 1000.0:0.0} s, capacity {cap0} -> {cap1}");
         }
         finally
         {
