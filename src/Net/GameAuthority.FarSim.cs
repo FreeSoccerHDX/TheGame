@@ -225,14 +225,14 @@ public sealed partial class GameAuthority
                 e.Acc = 0;
                 e.Due = BuildingLod.Interval;
                 var fb = Buildings.Get(e.Id);
-                if (fb == null || fb.Construction != null) continue; // 0.11: sites do not work
+                if (fb == null || fb.Construction != null || DefenseRules.Wrecked(fb)) continue; // 0.11: sites do not work, 0.36: nor wrecked buildings
                 FarStats.CoarseSteps++;
                 bool changed = machines ? RunMachineSpan(fb, BuildingDatabase.Get(fb.Def), span) : RunStationSpan(fb, span);
                 if (changed) MarkBuildingDirty(fb);
                 continue;
             }
             var b = Buildings.Get(e.Id);
-            if (b == null || b.Construction != null) continue;
+            if (b == null || b.Construction != null || DefenseRules.Wrecked(b)) continue; // 0.36: below 20 % nothing is made
             if (machines)
             {
                 FarStats.NearSteps++;

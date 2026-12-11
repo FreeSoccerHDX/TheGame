@@ -30,10 +30,17 @@ public sealed partial class GameAuthority
         {
             case UpgradeBuildingCommand c:
                 if (c.Cancel) CancelUpgrade(netId, c.BuildingId);
-                else StartUpgrade(netId, c.BuildingId);
+                else StartUpgrade(netId, c.BuildingId, c.Kind);
+                return true;
+            case BuildingSettingsCommand c: // 0.36 (GameAuthority.Economy36.cs)
+                ApplyBuildingSettings(netId, c);
                 return true;
             case DebugUpgradeCommand c:
-                if (AllowDebugCommands && Buildings?.Get(c.BuildingId) is { } b && double.IsFinite(c.Work) && c.Work > 0) AddUpgradeWork(b, c.Work);
+                if (AllowDebugCommands && Buildings?.Get(c.BuildingId) is { } b && double.IsFinite(c.Work) && c.Work > 0)
+                {
+                    SupplyUpgradeNow(b); // 0.36: debug work brings the reserved materials too
+                    AddUpgradeWork(b, c.Work);
+                }
                 return true;
             default:
                 return false;
@@ -41,20 +48,22 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>Starts the upgrade of a building for the team of <paramref name="netId"/> (0 = the default team, tests); true = started.</summary>
-    public bool StartUpgrade(int netId, long buildingId)
+    public bool StartUpgrade(int netId, long buildingId, string kind = null)
     {
         var b = Buildings?.Get(buildingId);
         var def = BuildingDatabase.Get(b?.Def);
         int team = netId == 0 ? VillageRules.DefaultTeam : TeamOf(netId);
+        if (kind != StoreRules.KindCapacity && kind != StoreRules.KindSpeed) kind = null; // 0.36: store upgrades
         string problem = b == null ? UpgradeRules.TextCannot : VillageRules.TeamOf(b) != team ? UpgradeRules.TextNotOwn
-            : DemolishRules.Running(b) ? "Wird gerade abgerissen" : UpgradeRules.Problem(b, def); // 0.34
+            : DemolishRules.Running(b) ? "Wird gerade abgerissen"
+            : kind != null ? StoreRules.Problem(b, def, kind, StoreMaxLevel(team)) : UpgradeRules.Problem(b, def); // 0.34
         if (problem != null)
         {
             if (netId != 0) Sink?.Send(netId, new NoticeEvent(problem, true));
             return false;
         }
-        int to = UpgradeRules.Level(b) + 1;
-        var cost = UpgradeRules.Cost(def, to);
+        int to = kind != null ? StoreRules.LevelOf(b, kind) + 1 : UpgradeRules.Level(b) + 1;
+        var cost = UpgradeCost(b, def, kind);
         if (Village != null && cost.Any(c => Village.Count(team, c.Item) < c.Amount))
         {
             string missing = string.Join(", ", cost.Where(c => Village.Count(team, c.Item) < c.Amount)
@@ -66,7 +75,13 @@ public sealed partial class GameAuthority
         {
             foreach (var c in cost) Village.Take(team, c.Item, c.Amount);
             SyncVillage(team, cost.Select(c => c.Item).ToArray());
+            // 0.36: the materials are reserved (gone from the free stock) and still have to be carried to the building.
+            var need = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var c in cost) need[c.Item] = need.GetValueOrDefault(c.Item) + c.Amount;
+            b.UpgradeMissing = UpgradeSupplyRules.Clean(need);
+            b.UpgradeWait = UpgradeSupplyRules.Clean(new Dictionary<string, int>(need, StringComparer.Ordinal));
         }
+        b.UpgradeKind = kind;
         b.Upgrade = 0f;
         BroadcastBuilding(b, netId);
         UpgradeStarted?.Invoke(b, to);
@@ -79,13 +94,16 @@ public sealed partial class GameAuthority
         var def = BuildingDatabase.Get(b?.Def);
         if (b?.Upgrade == null || def == null || VillageRules.TeamOf(b) != TeamOf(netId)) return;
         int team = VillageRules.TeamOf(b);
-        var cost = UpgradeRules.Cost(def, UpgradeRules.Level(b) + 1);
+        var cost = UpgradeCost(b, def, b.UpgradeKind);
         if (Village != null)
         {
-            foreach (var c in cost) Village.Add(team, c.Item, c.Amount);
+            // 0.36: everything back but what carriers hold right now (they bring that to the store themselves)
+            foreach (var c in cost) Village.Add(team, c.Item, c.Amount - UpgradeSupplyRules.InTransit(b, c.Item));
             SyncVillage(team, cost.Select(c => c.Item).ToArray());
         }
         b.Upgrade = null;
+        b.UpgradeKind = null;
+        b.UpgradeMissing = b.UpgradeWait = null;
         BroadcastBuilding(b, netId);
     }
 
@@ -93,7 +111,7 @@ public sealed partial class GameAuthority
     public static bool UpgradeRunning(Building b) => b != null && b.Construction == null && b.Upgrade != null;
 
     /// <summary>Job board: the upgrade wants builders.</summary>
-    bool UpgradeJobOpen(Building b) => ConstructionSiteOverride == null && UpgradeRunning(b);
+    bool UpgradeJobOpen(Building b) => ConstructionSiteOverride == null && UpgradeRunning(b) && !UpgradeSupplyRules.AnyMissing(b); // 0.36: builders once the materials are there
 
     /// <summary>
     /// Adds work to a running upgrade (workers, the hero, tests); true when it got finished by this call:
@@ -102,9 +120,11 @@ public sealed partial class GameAuthority
     public bool AddUpgradeWork(Building b, double workSeconds)
     {
         if (!UpgradeRunning(b) || !(workSeconds > 0) || !double.IsFinite(workSeconds)) return false;
+        if (UpgradeSupplyRules.AnyMissing(b)) return false; // 0.36: materials still on the way
         var def = BuildingDatabase.Get(b.Def);
-        int to = UpgradeRules.Level(b) + 1;
-        float total = UpgradeRules.Seconds(def, to);
+        string kind = b.UpgradeKind;
+        int to = kind != null ? StoreRules.LevelOf(b, kind) + 1 : UpgradeRules.Level(b) + 1;
+        float total = kind != null ? StoreRules.Seconds(kind, to) : UpgradeRules.Seconds(def, to);
         workSeconds *= ModifierFactor(VillageRules.TeamOf(b), TechRules.KeyBuild);
         b.Upgrade = (float)Math.Min(total, b.Upgrade.Value + workSeconds);
         if (b.Upgrade.Value < total - 1e-4f)
@@ -113,10 +133,18 @@ public sealed partial class GameAuthority
             return false;
         }
         b.Upgrade = null;
-        b.Tier = Math.Min(UpgradeRules.MaxLevel - 1, UpgradeRules.Tier(b) + 1);
-        UpgradeRules.GrowStorage(b, def);
+        b.UpgradeKind = null;
+        b.UpgradeMissing = b.UpgradeWait = null;
+        if (kind == StoreRules.KindCapacity) b.StoreLevel = Math.Min(StoreRules.MaxCapacityLevel, StoreRules.CapacityLevel(b) + 1); // 0.36
+        else if (kind == StoreRules.KindSpeed) b.SpeedLevel = Math.Min(StoreRules.MaxSpeedLevel, StoreRules.SpeedLevel(b) + 1);
+        else
+        {
+            b.Tier = Math.Min(UpgradeRules.MaxLevel - 1, UpgradeRules.Tier(b) + 1);
+            UpgradeRules.GrowStorage(b, def);
+        }
+        _capCache.Clear(); // 0.36: a store holds more now
         BroadcastBuilding(b, 0);
-        UpgradeFinished?.Invoke(b, UpgradeRules.Level(b));
+        UpgradeFinished?.Invoke(b, kind != null ? StoreRules.LevelOf(b, kind) : UpgradeRules.Level(b));
         return true;
     }
 

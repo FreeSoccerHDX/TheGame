@@ -71,8 +71,8 @@ public static class HeroSkillTests
         LoadAll();
         Assert.True(SkillDatabase.Warnings.Count == 0, "skills.json warnings: " + string.Join("; ", SkillDatabase.Warnings));
         Assert.True(EquipmentDatabase.Warnings.Count == 0, "equipment.json warnings: " + string.Join("; ", EquipmentDatabase.Warnings));
-        Assert.Equal(4, SkillDatabase.Trees.Count, "four skill trees (0.17: Führung)");
-        Assert.True(SkillDatabase.Trees.Select(t => t.Name).SequenceEqual(new[] { "Kämpfer", "Baumeister", "Sammler", "Führung" }), "German tree names");
+        Assert.Equal(3, SkillDatabase.Trees.Count, "three skill trees (0.36: Führung moved into village research)");
+        Assert.True(SkillDatabase.Trees.Select(t => t.Name).SequenceEqual(new[] { "Kämpfer", "Baumeister", "Sammler" }), "German tree names");
         foreach (var n in SkillDatabase.Nodes)
         {
             Assert.True(n.Cost >= 1 && n.Description.Length > 0, $"{n.Id}: cost and description");

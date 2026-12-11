@@ -36,6 +36,16 @@ public static class TooltipStyler
         var font = label.GetThemeFont("font");
         int size = label.GetThemeFontSize("font_size");
         if (font == null) return;
+        if (UiTables.IsRich(text)) // 0.36 (agent D): coloured cost/effect lines; lines without colour still wrap
+        {
+            var lines = text.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+                if (!UiTables.IsRich(lines[i])) lines[i] = Wrap(lines[i], font, size);
+            string rich = string.Join("\n", lines);
+            UiTables.MakeRich(label, rich, font, size);
+            LastWrapped = label.Text;
+            return;
+        }
         string wrapped = Wrap(text, font, size);
         LastWrapped = wrapped;
         if (wrapped != text) label.Text = wrapped;

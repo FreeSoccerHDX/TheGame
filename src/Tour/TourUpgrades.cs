@@ -193,26 +193,31 @@ public partial class Main
             _authority.SetJobPriorities(team, JobRules.OffPriorities);
 
             // 5) The mine: a 4×4 hill with the tunnel going in, and its upgrade window.
-            (int X, int Z)? mineCell = null;
-            var tried = new HashSet<ResourceId>();
-            for (int tries = 0; tries < 10 && mineCell == null; tries++)
+            // 0.36: at a rock wall (TourMine36.cs).
+            Building mine = null;
+            if (MineWallSpot(p.WorldX, p.WorldZ, 400, (x, z, r) => MineCheckNoReach(mineDef, x, z, r)) is { } ws)
             {
-                var rock = FindNode(p.WorldX, p.WorldZ, n => !n.IsTree && !tried.Contains(n.Id) && !_session.Changes.IsDepleted(n.Id), 400);
-                if (rock == null) break;
-                tried.Add(rock.Id);
-                _world.TeleportPlayer(rock.X, rock.Z + 5);
-                await Wait(0.2);
-                mineCell = FoodCell(mineDef, rock.X, rock.Z + 6, 10);
+                var (sx, sz) = MineFront(mineDef, ws.X, ws.Z, ws.Rotation, 3.0);
+                _world.TeleportPlayer(sx, sz);
+                await Frames(2);
+                menu.Open();
+                menu.Select(mineDef.Id);
+                await Frames(2);
+                MenuRotation(ws.Rotation);
+                menu.PlaceAt(ws.X, ws.Z);
+                await Frames(3);
+                menu.Close();
+                mine = _session.Buildings.All.FirstOrDefault(o => o.Def == mineDef.Id && o.X == ws.X && o.Z == ws.Z);
+                if (mine != null && mine.Construction != null) _authority.AddBuildWork(mine.Id, 1000);
             }
-            var mine = mineCell is { } mc ? await Place(mineDef, mc.X, mc.Z) : null;
             if (mine == null)
             {
-                GD.Print($"[auto] upgrades: mine not placed ({tried.Count} rocks tried) ok=False");
+                GD.Print("[auto] upgrades: mine not placed (no spot at a rock wall) ok=False");
                 return;
             }
-            var (px, pz) = MineRules.Portal(mine, mineDef);
-            _world.TeleportPlayer(px + 3.2, pz - 2.0);
-            rig.RotateTo(Mathf.Pi + 0.45f);
+            var (vx, vz) = MineFront(mine, mineDef, 2.0, 3.2);
+            _world.TeleportPlayer(vx, vz);
+            rig.RotateTo(MineYaw(mine.Rotation) + 0.45f);
             rig.ZoomTo(11f, 26f);
             rig.SnapToTarget();
             await Wait(1.0);
@@ -227,7 +232,7 @@ public partial class Main
             w.Section.UpgradeButton.EmitSignal(BaseButton.SignalName.Pressed);
             await Frames(3);
             bool mineStarted = mine.Upgrade != null;
-            _authority.AddUpgradeWork(mine, 1000);
+            _authority.AddUpgradeWorkSupplied(mine, 1000);
             await Frames(3);
             w.Close();
             GD.Print($"[auto] upgrades: mine #{mine.Id} {mineDef.SizeX}×{mineDef.SizeZ}, window '{mineTitle}' button {mineButton}, upgrade started {mineStarted}, level {UpgradeRules.Level(mine)} -> {UpgradeRules.WorkerSlots(mine, mineDef)} miners, marks {UpgradeDecor.MarksShown(_world.Buildings.NodeOf(mine.Id))} ok={mineDef.SizeX == 4 && mineTitle == "Ausbau – Stufe 1 / 3" && mineButton && mineStarted && UpgradeRules.Level(mine) == 2 && UpgradeDecor.MarksShown(_world.Buildings.NodeOf(mine.Id)) == 1}");

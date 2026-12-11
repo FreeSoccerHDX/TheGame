@@ -81,7 +81,7 @@ public partial class Main
             int chosen = w.TakeCount;
             Click(w.TakeRect.GetCenter());
             await Frames(4);
-            bool took = store.Count(team, Wood) == stock0 - 5 && inv.Count(Wood) == inv0 + 5;
+            bool took = store.Count(team, Wood) < stock0 && inv.Count(Wood) == inv0 + 5; // workers may hand in wood meanwhile (r36b: 454 -> 451)
             await Shot(dir, "towncentre_take");
             GD.Print($"[auto] towncentre: research button {researchShown}, wood selected {selected}, amount {chosen}, stockpile {stock0} -> {store.Count(team, Wood)}, inventory {inv0} -> {inv.Count(Wood)} ok={researchShown && selected && chosen == 5 && took && w.Tab == VillageWindow.TabStock}");
 
@@ -391,9 +391,29 @@ public partial class Main
             float water0 = v.Water;
             p.StartUsing(well);
             bool started = await WaitFor(() => !InGame || p.WellDrinkId == well.Id, 30);
-            await Wait(1.0);
-            bool gesture = p.WellDrinkId == well.Id && p.IsWorking && p.WorkLabel == World.PlayerCharacter.TextWellDrinking;
-            bool full = await WaitFor(() => !InGame || (p.WellDrinkId == 0 && v.Water >= PlayerVitals.Max - 0.6f), 20);
+            // 0.36: the water comes in sips of a fixed rhythm, and the figure sips when it rises (guest view).
+            var sipAt = new List<double>();
+            var sipPhase = new List<float>();
+            bool gesture = false;
+            double s0 = Time.GetTicksMsec() / 1000.0;
+            float lastW = v.Water;
+            while (InGame && Time.GetTicksMsec() / 1000.0 - s0 < 20 && !(p.WellDrinkId == 0 && v.Water >= PlayerVitals.Max - 0.6f))
+            {
+                await Frames(1);
+                if (p.WellDrinkId == well.Id && p.IsWorking && p.WorkLabel == World.PlayerCharacter.TextWellDrinking) gesture = true;
+                if (v.Water > lastW + 1f)
+                {
+                    sipAt.Add(Time.GetTicksMsec() / 1000.0 - s0);
+                    sipPhase.Add(p.WorkPhase);
+                }
+                lastW = v.Water;
+            }
+            bool full = !InGame || (p.WellDrinkId == 0 && v.Water >= PlayerVitals.Max - 0.6f);
+            // Rhythm between the sips the guest saw (network jitter allowed); the last one may end early when full.
+            bool rhythm = sipAt.Count >= 2;
+            for (int i = 1; i < sipAt.Count; i++) rhythm &= Math.Abs(sipAt[i] - sipAt[i - 1] - VillageRules.WellSipSeconds) < 0.4;
+            bool coupled = sipPhase.Count > 0 && sipPhase.Count(ph => ph >= VillageRules.WellSipPhase - 0.15f && ph <= VillageRules.WellSipPhase + 0.3f) >= sipPhase.Count - 1;
+            string sips = string.Join(" ", sipAt.Select(x => x.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))) + " / phases " + string.Join(" ", sipPhase.Select(x => x.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)));
             if (!InGame) return false;
             int stock1 = store.Count(team, W);
             bool free = stock1 >= stock0; // the worker may still add water meanwhile
@@ -409,8 +429,8 @@ public partial class Main
             await WaitFor(() => !InGame || v.Water < 55f, 6);
             var (refused, buttonOff) = await MpTownCentreRefers(w, tc);
             w.Close();
-            ok = started && gesture && full && free && refused && buttonOff;
-            result = Inv($"well #{well.Id}: started {started}, gesture {gesture}, water {water0:0} -> full {full}, free: village.water={stock0} -> village.water={stock1}; town centre: button disabled {buttonOff}, refused with the hint {refused}");
+            ok = started && gesture && full && free && refused && buttonOff && rhythm && coupled;
+            result = Inv($"well #{well.Id}: started {started}, gesture {gesture}, water {water0:0} -> full {full}, 0.36 sips at {sips} (rhythm {rhythm}, coupled {coupled}), free: village.water={stock0} -> village.water={stock1}; town centre: button disabled {buttonOff}, refused with the hint {refused}");
             return ok;
         }
         finally

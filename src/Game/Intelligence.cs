@@ -5,7 +5,7 @@ using System.Linq;
 namespace ModularSandbox.Game;
 
 // 0.17 worker intelligence (roadmap stage 39, concept 8.4). The intelligence level of a team's workers comes from the
-// hero skill tree "Führung" (data/skills.json: nodes with "intelligence": 3 or 4; K8). It applies to every unit of the
+// hero skill tree "Führung" (data/skills.json: nodes with "intelligence": 3 or 4; K8; 0.36: village research, see below). It applies to every unit of the
 // team (K16); the level of the team that owns the units counts (K47). 0.30 (stage 31) makes levels 0-2 real:
 //   0 Befehlsempfänger: a player's order is done once (one load gathered or hauled, the ordered site built), then the
 //                       worker waits; the job board never gives it work.
@@ -23,6 +23,10 @@ namespace ModularSandbox.Game;
 //   4 Koordination: rules may also form squads ("Nahrung < 40 → Trupp von 3 Arbeitern: Nahrung") and sound the alarm
 //                   ("Feinde im Dorf > 0 → Alarm": everybody shelters in the town centre and mans the towers,
 //                   automatic all-clear once the village was calm for a while).
+// 0.36 (playtest): the ladder moved from the hero skill tree "Führung" into village research (town centre, data/techs.json
+// "workerLevel" 1..4: Gewohnheit, Selbstständige Arbeiter, Vorausschauende Arbeiter, Koordination) with a fixed order
+// (TechRules.WorkerTechProblem): it is for every worker of the village, not a hero's choice. Saves with learned "leader.*"
+// skills get those levels as researched techs; the skill points come back (HeroStore.LegacyWorkerLevel).
 // The rules are saved with the village (VillageTeamData.Rules) and synced with WorkerRulesEvent; the authority side is
 // src/Net/GameAuthority.Intelligence.cs. Godot-free (also compiled into CoreTests).
 
@@ -99,7 +103,24 @@ public static class IntelligenceRules
     /// <summary>Level 3: a tool with less durability left than this share is swapped at the drop-off (ToolMakingRules.LowShare).</summary>
     public const float ToolSwapShare = ToolMakingRules.LowShare;
 
-    public const string TextNeedsRules = "Regeln brauchen Arbeiter-Intelligenz Stufe 3 (Skillbaum „Führung“, Taste K)";
+    public const string TextNeedsRules = "Regeln brauchen Arbeiter-Intelligenz Stufe 3 (Forschung „Vorausschauende Arbeiter“ im Dorfzentrum)";
+    /// <summary>0.36: notice after old "Führung" skills became village research.</summary>
+    public const string TextLegacyMoved = "Die Führung-Skills sind jetzt Forschung im Dorfzentrum: Gelernte Stufen gelten als erforscht, die Skillpunkte sind zurück.";
+
+    /// <summary>0.36: the former hero skills of the tree "Führung" (saves 0.17–0.35) and the level each gave.</summary>
+    public static readonly IReadOnlyDictionary<string, int> LegacySkills = new Dictionary<string, int>
+    {
+        ["leader.repeat"] = 1, ["leader.choice"] = 2, ["leader.planning"] = 3, ["leader.coordination"] = 4,
+    };
+
+    /// <summary>0.36: the highest level the old "Führung" skills in a list gave (0 = none).</summary>
+    public static int LegacyLevel(IEnumerable<string> skills)
+    {
+        int level = 0;
+        foreach (var id in skills ?? Enumerable.Empty<string>())
+            if (id != null && LegacySkills.TryGetValue(id, out int l) && l > level) level = l;
+        return level;
+    }
     public const string TextSaved = "Regeln übernommen";
     public const string TextToolSwapped = "Abgenutztes Werkzeug rechtzeitig getauscht";
 
@@ -135,6 +156,9 @@ public static class IntelligenceRules
         int level = ClampStart(start);
         foreach (var id in skills ?? Enumerable.Empty<string>())
             if (SkillDatabase.Node(id) is { } n && n.Intelligence > level) level = n.Intelligence;
+        level = Math.Max(level, LegacyLevel(skills)); // 0.36: old skill ids and worker techs ("workerLevel")
+        foreach (var id in skills ?? Enumerable.Empty<string>())
+            if (TechDatabase.Get(id) is { WorkerLevel: > 0 } t && t.WorkerLevel > level) level = t.WorkerLevel;
         return Math.Clamp(level, 0, MaxLevel);
     }
 
@@ -182,12 +206,12 @@ public static class IntelligenceRules
         return MindChoices[0].Label;
     }
 
-    /// <summary>0.30: the next level and how to get it ("Nächste Stufe: … – Skillbaum „Führung“"), or null at the top.</summary>
+    /// <summary>0.30: the next level and how to get it (0.36: "Nächste Stufe: … – Forschung im Dorfzentrum: …"), or null at the top.</summary>
     public static string NextText(int level)
     {
         if (level >= MaxLevel) return null;
-        var node = SkillDatabase.Nodes?.FirstOrDefault(n => n.Intelligence == level + 1);
-        return $"Nächste Stufe: {LevelText(level + 1)} – Skillbaum „Führung“ (Taste K){(node != null ? $": {node.Name}" : "")}";
+        var tech = TechRules.WorkerTech(level + 1);
+        return $"Nächste Stufe: {LevelText(level + 1)} – Forschung im Dorfzentrum{(tech != null ? $": „{tech.Name}“" : "")}";
     }
 
     /// <summary>0.30: tooltip of the level line: what the level means and how to reach the next one.</summary>

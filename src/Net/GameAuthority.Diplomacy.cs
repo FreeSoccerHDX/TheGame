@@ -147,7 +147,7 @@ public sealed partial class GameAuthority
     static ClanRight RightOf(GameCommand command) => command switch
     {
         RemoveBuildingCommand or UpgradeBuildingCommand or VillageWithdrawCommand or ResearchCommand or CancelResearchCommand
-            or JobPriorityCommand or SetWorkerRulesCommand or TradeCommand or FactionCommand => ClanRight.Manage,
+            or JobPriorityCommand or SetWorkerRulesCommand or TradeCommand or FactionCommand or BuildingSettingsCommand => ClanRight.Manage, // 0.36: building settings
         _ => ClanRight.Use,
     };
 
@@ -164,6 +164,7 @@ public sealed partial class GameAuthority
         VillageDepositCommand c => c.BuildingId,
         TrainUnitCommand c => c.BuildingId,
         HeroBuildCommand c => c.BuildingId,
+        BuildingSettingsCommand c => c.BuildingId, // 0.36
         ResearchCommand c => c.BuildingId,
         VillageWithdrawCommand c => c.BuildingId,
         TownDrinkCommand c => c.BuildingId,
@@ -523,10 +524,15 @@ public sealed partial class GameAuthority
         if (Distance(p, u.X, u.Z) > PlayerRadius + w.Reach + CombatRules.RadiusOf(u) + ReachSlack) return;
         double now = Changes.Now;
         if (_lastHit.TryGetValue(netId, out double last) && now >= last && now - last < CombatRules.MinHitInterval * w.Seconds / HeroFactor(netId, HeroStats.AttackSpeed)) return;
+        bool ranged = HeroRanged(w);
+        if (ranged && ShotBlocked(p.X, p.Z, u.X, u.Z)) { CountBlocked(netId); return; } // 0.36
         _lastHit[netId] = now;
-        if (!UseArrow(netId, p, w, u.X, u.Z, u.Id)) return; // 0.34
+        var (ax, az, flight) = ranged ? AimAtUnit(p.X, p.Z, u) : (u.X, u.Z, 0.0);
+        if (!UseArrow(netId, p, w, ax, az, u.Id)) return; // 0.34
         if (w.Slot >= 0 && WearHeroGear(netId, p, w.Slot)) SyncInventory(netId, p);
-        HurtUnit(u, HeroDamage(netId, w.Damage), 0, netId);
+        float dmg = HeroDamage(netId, w.Damage);
+        if (ranged) LaunchAtUnit(u, ax, az, flight, hit => HurtUnit(hit, dmg, 0, netId)); // 0.36: hurts when the arrow arrives
+        else HurtUnit(u, dmg, 0, netId);
         DiplomacyChanged?.Invoke($"#{netId} hit unit #{u.Id} of team {u.Team} (war)");
     }
 
@@ -544,7 +550,9 @@ public sealed partial class GameAuthority
         if (_lastHit.TryGetValue(netId, out double last) && now >= last && now - last < CombatRules.MinHitInterval * w.Seconds / HeroFactor(netId, HeroStats.AttackSpeed)) return;
         _lastHit[netId] = now;
         if (!UseArrow(netId, p, w, b.GetFootprint().CenterX, b.GetFootprint().CenterZ, 0)) return; // 0.34
-        HurtBuilding(b, HeroDamage(netId, w.Damage), 0);
+        float dmg = HeroDamage(netId, w.Damage);
+        if (HeroRanged(w)) LaunchAtBuilding(b, ProjectileRules.FlightSeconds(Dist(p.X, p.Z, b.GetFootprint().CenterX, b.GetFootprint().CenterZ)), hit => HurtBuilding(hit, dmg, 0)); // 0.36
+        else HurtBuilding(b, dmg, 0);
         DiplomacyChanged?.Invoke($"#{netId} hit building #{b.Id} of team {owner} (war)");
     }
 

@@ -15,7 +15,9 @@
 //                night, minPopulation, maxPopulation, stock [{ item, min, max }], enemiesCleared (follow-ups: the chain's enemies are gone) },
 //   effects [ { type: spawn (enemy, count, distance from the town centre; bandits raid at once)
 //                     | weather (weather, seconds) | stock (item, amount ± or percent of the stock, e.g. -0.2)
-//                     | buff (keys of the modifier pipeline, percent, seconds, label) | workers (count) | revealCave } ],
+//                     | buff (keys of the modifier pipeline, percent, seconds, label) | workers (count) | revealCave
+//                     | harvest (0.36: amount = Nahrung worth, items = foods the workers produce; one of them in the stockpile
+//                       is picked and added as whole items, text placeholders {amount} {item}) } ],
 //   choices [ 2–3 × { text, cost [{ item, amount }], effects, next, result } ], defaultChoice (-1 = the last one),
 //   next [ { event, delaySeconds, chance, expireSeconds } ] (follow-ups of an event without choices).
 {
@@ -193,7 +195,7 @@
       "random": true,
       "weight": 1,
       "cooldownSeconds": 6000,
-      "conditions": { "minDay": 3, "minPopulation": 6 },
+      "conditions": { "minDay": 6, "minPopulation": 6 }, // 0.36: three bandits only after the first days (before: a lone scout)
       "effects": [{ "type": "spawn", "enemy": "bandit", "count": 3, "distance": 70 }],
       "next": [{ "event": "event.bandit_loot", "delaySeconds": 5, "expireSeconds": 1800 }],
     },
@@ -206,6 +208,17 @@
         { "type": "stock", "item": "item.iron_ore", "amount": 6 },
         { "type": "stock", "item": "item.gold_nugget", "amount": 3 },
       ],
+    },
+    // 0.36 (playtest): the first attack is one scout, not three fighters
+    {
+      "id": "event.bandit_lone_scout",
+      "title": "Ein Späher",
+      "text": "Ein einzelner Banditenspäher schleicht {where} um das Dorf. Er sucht Schwachstellen – vertreibe ihn, dann bleibt es vorerst ruhig.",
+      "random": true,
+      "weight": 1,
+      "cooldownSeconds": 6000,
+      "conditions": { "minDay": 2, "maxDay": 5, "minPopulation": 3 },
+      "effects": [{ "type": "spawn", "enemy": "bandit_scout", "count": 1, "distance": 60 }],
     },
     // ---------------------------------------------------------------- single events
     {
@@ -234,12 +247,14 @@
     {
       "id": "event.good_harvest",
       "title": "Reiche Ernte",
-      "text": "Die Felder tragen dieses Jahr besonders gut: {amount} Nahrung kommen ins Lager.",
+      "text": "Die Arbeiter haben dieses Jahr besonders gut geerntet: {amount} {item} kommen zusätzlich ins Lager.",
       "random": true,
       "weight": 2,
       "cooldownSeconds": 4800,
       "conditions": { "seasons": ["autumn"] },
-      "effects": [{ "type": "stock", "item": "village.food", "amount": 50 }],
+      // 0.36: "harvest" picks a food the workers produce that is in the stockpile (else the first one) and adds about
+      // "amount" Nahrung of it, as whole items: e.g. 8 Brot or 20 Äpfel
+      "effects": [{ "type": "harvest", "amount": 240, "items": ["item.bread", "item.apple", "item.fish", "item.egg", "item.meat", "item.venison"] }],
     },
   ],
 }

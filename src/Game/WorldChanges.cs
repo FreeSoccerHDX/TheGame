@@ -120,7 +120,7 @@ public sealed class WorldChanges
         lock (_lock)
         {
             bool known = TryFind(id, out var s);
-            if (known && s.Status == NodeStatus.Depleted) return 0;
+            if (known && (s.Status == NodeStatus.Depleted || (s.Plant != null && !s.Plant.Grown))) return 0; // 0.36: a growing sapling is no tree yet
             int max = Math.Max(1, maxUnits > 0 ? maxUnits : known ? s.MaxUnits : 1);
             double current = known ? Current(s, max, regenPerHour) : max;
             taken = (int)Math.Min(units, Math.Floor(current + Epsilon));

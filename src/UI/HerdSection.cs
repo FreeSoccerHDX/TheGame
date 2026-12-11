@@ -73,12 +73,13 @@ public partial class HerdSection : PanelContainer
             : h.Count < 2 ? "Zu wenige Tiere für Nachwuchs"
             : double.IsNaN(birth) ? "Kein Nachwuchs (hungrig)"
             : $"Nachwuchs in {CraftingStyle.Seconds(birth)}";
-        string product = $"{ItemDatabase.NameOf(k.Product)}: 1 je {k.Animal} alle {k.ProductSeconds:0} s (mit Hirte)";
+        string product = $"{ItemDatabase.NameOf(k.Product)}: 1 je {k.Animal} alle {k.ProductSeconds:0} s (mit Hirte)"
+            + (VillageRules.IsFood(k.Product) ? $" · {VillageRules.FoodValue(k.Product)} Nahrung pro Stück" : ""); // 0.36
         _detail.Text = $"{ground}\n{growth}\n{product}";
         _setting = true;
         _slaughter.ButtonPressed = h.Slaughter;
         _setting = false;
-        _slaughter.TooltipText = $"Wächst die Herde über {k.Capacity}, schlachtet der Hirte das überzählige Tier ({k.MeatPerAnimal} Fleisch).";
+        _slaughter.TooltipText = $"Wächst die Herde über {k.Capacity}, schlachtet der Hirte das überzählige Tier ({k.MeatPerAnimal} Fleisch, {DisplayTexts.FoodPerPiece(HerdRules.Meat)}).";
         _buy.Text = $"{k.Animal} kaufen ({k.BuyCost} Nahrung)";
         _buy.Disabled = h.Count >= k.Capacity;
     }

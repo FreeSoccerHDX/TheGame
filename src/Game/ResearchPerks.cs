@@ -40,6 +40,13 @@ public static class ResearchPerks
                 yield return "Bauen, Abreißen und Ausbauen ohne Reichweite – überall auf der Welt";
                 yield return "Forschung in fernen Gebäuden starten (Klick auf das Gebäude)";
                 break;
+            case StockHistoryRules.Tech: // 0.36
+                yield return "Dorfzentrum: „Lager-Verlauf“ zeigt jede Ware über 5, 10 oder 60 Minuten";
+                break;
+            default:
+                if (TechDatabase.Get(techId) is { WorkerLevel: > 0 } w) // 0.36: the worker intelligence ladder
+                    yield return $"Arbeiter-Intelligenz {IntelligenceRules.LevelText(w.WorkerLevel)} für alle Arbeiter des Dorfes";
+                break;
         }
     }
 }

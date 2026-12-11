@@ -330,7 +330,7 @@ public static class TechTests
         Assert.True(T(w).Has("tech.stone_tools"), "20 s / 1.25 = 16 s");
         w.A.Tech.Team(Team).Researched.Add("tech.granary");
         w.A.Tech.Raise(Team);
-        Assert.Near(25, w.A.Modifier(Team, TechRules.KeyStorage), 1e-9, "storage capacity bonus for the storage limits");
+        Assert.Near(1, w.A.Modifier(Team, StoreRules.KeyLevels), 1e-9, "0.36: storage research unlocks a store level");
     }
 
     static void RecipeUnlock()

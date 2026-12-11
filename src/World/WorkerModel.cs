@@ -318,8 +318,10 @@ public partial class WorkerModel : Node3D
 
         // Swing keys of the right arm (X: + = forward/up) and the wrist: ready, wind-up, hit, back.
         float armR, wrist, lean, armL = 0f, armLz = 0f;
-        bool bow = _tool == "bow";
+        bool bow = _tool == "bow", spear = _tool == "spear";
+        float push = 0f;
         if (bow) BowDraw(_workPhase, out armR, out armL, out armLz, out wrist, out lean); // 0.33: archers draw and loose
+        else if (spear) Thrust(_workPhase, out armR, out wrist, out lean, out push); // 0.36: Speerträger thrust
         else Swing(_workPhase, out armR, out wrist, out lean);
         bool basket = _tool == "basket";
 
@@ -344,7 +346,7 @@ public partial class WorkerModel : Node3D
         }
 
         float bob = Mathf.Abs(c) * 0.045f * _move + 0.008f * breath * still;
-        _body.Position = new Vector3(0f, HipHeight + bob - 0.02f * _work, 0f);
+        _body.Position = new Vector3(0f, HipHeight + bob - 0.02f * _work, -push * _work); // 0.36: the thrust carries the body forward (-Z)
         float roll = s * 0.1f * _move; // waddle
         var torso = new Vector3(-0.08f * _move - 0.12f * _carry * (1f - _work), 0f, roll);
         if (_work > 0f) torso = torso.Lerp(new Vector3(lean, 0.1f, 0f), _work);
@@ -401,6 +403,29 @@ public partial class WorkerModel : Node3D
         wrist = Mathf.Lerp(KeyWrist[seg], KeyWrist[seg + 1], u);
         lean = Mathf.Lerp(KeyLean[seg], KeyLean[seg + 1], u);
     }
+
+    // 0.36 (playtest: "the spear looks odd, they strike with it like with a club"): a level thrust. arm + wrist ≈ 3.4 rad
+    // keeps the shaft (built at 1.25 rad in the hand) pointing forward; the hand draws back low, then shoots forward
+    // at HitPhase with the body leaning in.
+    static readonly float[] ThrustArm = { 1.0f, 0.55f, 1.6f, 1.0f };
+    static readonly float[] ThrustWrist = { 2.35f, 2.85f, 1.85f, 2.35f };
+    static readonly float[] ThrustLean = { -0.05f, 0.12f, -0.32f, -0.05f };
+    static readonly float[] ThrustPush = { 0f, -0.04f, 0.12f, 0f };
+
+    static void Thrust(float phase, out float arm, out float wrist, out float lean, out float push)
+    {
+        int seg = 0;
+        while (seg < KeyPhase.Length - 2 && phase >= KeyPhase[seg + 1]) seg++;
+        float u = Mathf.Clamp((phase - KeyPhase[seg]) / (KeyPhase[seg + 1] - KeyPhase[seg]), 0f, 1f);
+        u = seg == 1 ? u * u : u * u * (3f - 2f * u); // the thrust accelerates
+        arm = Mathf.Lerp(ThrustArm[seg], ThrustArm[seg + 1], u);
+        wrist = Mathf.Lerp(ThrustWrist[seg], ThrustWrist[seg + 1], u);
+        lean = Mathf.Lerp(ThrustLean[seg], ThrustLean[seg + 1], u);
+        push = Mathf.Lerp(ThrustPush[seg], ThrustPush[seg + 1], u);
+    }
+
+    /// <summary>0.36: true when this gnome's blow is a thrust (spear; tests).</summary>
+    public bool Thrusts => _tool == "spear";
 
     // ---------------------------------------------------------------- 0.33: strikes synced with the authority
 

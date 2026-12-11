@@ -190,7 +190,7 @@ public partial class Main
                 {
                     foreach (var c in UpgradeRules.Cost(steamDef, level)) _authority.VillageDeposit(team, c.Item, c.Amount);
                     _authority.StartUpgrade(0, engine.Id);
-                    _authority.AddUpgradeWork(engine, 1000);
+                    _authority.AddUpgradeWorkSupplied(engine, 1000);
                     await Frames(3);
                 }
                 await WaitUntil(() => engine.Power > 0.5f && _authority.PowerNetwork(saw).Supply > 89, 20);

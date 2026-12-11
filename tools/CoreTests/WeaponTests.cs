@@ -280,6 +280,8 @@ public static class WeaponTests
         w.A.HeroShot += (n, t, l) => { shots++; left = l; };
         w.S.Events.Clear();
         w.A.Handle(Me, new HitEnemyCommand(id));
+        Assert.True(wolf.Damage == 0 && w.A.ProjectilesInFlight == 1, "0.36: no damage before the arrow arrives");
+        for (int i = 0; i < 16; i++) w.A.Tick(0.05);
         Assert.True(wolf.Damage > 0 && shots == 1 && left == 1 && w.Inv.Count(GearRules.Arrows) == 1, $"hit from afar, one arrow used (damage {wolf.Damage}, arrows {w.Inv.Count(GearRules.Arrows)})");
         var arrow = w.S.Of<TroopArrowEvent>(Me).SingleOrDefault();
         Assert.True(arrow != null && arrow.Unit == 0 && arrow.Target == id && Math.Abs(arrow.FromX - 9.5) < 0.01, "arrow event from the hero");

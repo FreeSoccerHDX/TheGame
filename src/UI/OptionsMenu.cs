@@ -331,6 +331,7 @@ public partial class OptionsMenu : Control
         box.AddChild(UiTheme.Spacer(4));
         box.AddChild(Caption("Steuerung"));
         AddToggle(box, "waypoints", "Laufweg-Punkte anzeigen", "Beim Laufen per Klick zeigen kleine Punkte den gefundenen Weg um Bäume, Felsen und Gebäude.", (s, on) => s.ShowWaypoints = on);
+        AddToggle(box, "heroautobuild", "Held baut von selbst", "Steht dein Held ein paar Sekunden ohne Aufgabe da, baut er an Baustellen\nin seiner Nähe (bis 8 m) von selbst weiter.\nJede eigene Eingabe (Laufen, Klick) bricht das ab.", (s, on) => s.HeroAutoBuild = on); // 0.36
 
         box.AddChild(UiTheme.Spacer(4));
         box.AddChild(Caption("Mehrspieler"));
@@ -787,6 +788,7 @@ public partial class OptionsMenu : Control
         _toggles["fps"].SetPressedNoSignal(s.ShowFps);
         _toggles["weather"].SetPressedNoSignal(s.WeatherEffects);
         _toggles["waypoints"].SetPressedNoSignal(s.ShowWaypoints);
+        _toggles["heroautobuild"].SetPressedNoSignal(s.HeroAutoBuild); // 0.36
         _toggles["minimap"].SetPressedNoSignal(s.ShowMinimap); // 0.33
         _toggles["minimapnorth"].SetPressedNoSignal(s.MinimapNorthUp);
         _toggles["mapwaypoints"].SetPressedNoSignal(s.ShowMapWaypoints);

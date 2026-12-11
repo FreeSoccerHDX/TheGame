@@ -19,6 +19,8 @@ public sealed partial class GameAuthority
     readonly Dictionary<int, long> _townDrinkers = new();
     /// <summary>Water units already taken from the stock but not drunk yet, per drinking player.</summary>
     readonly Dictionary<int, double> _drinkCredit = new();
+    /// <summary>0.36: seconds since a player started drinking at a well, and the sips taken so far (VillageRules.WellSipsDue).</summary>
+    readonly Dictionary<int, (double Seconds, int Sips)> _wellSips = new();
 
     /// <summary>The well's worker: draws VillageRules.WellWaterPerSecond into the team's water stock while it has room.</summary>
     void WellWork(Unit u, Building b, double dt)
@@ -155,6 +157,7 @@ public sealed partial class GameAuthority
         {
             _townDrinkers[netId] = b.Id;
             _drinkCredit[netId] = 0;
+            _wellSips[netId] = (0, 0); // 0.36: sips in a fixed rhythm from now on
             Sink?.Send(netId, new TownDrinkEvent(b.Id, true, p.Vitals.Water, VillageRules.DrinkPerSecond));
             return;
         }
@@ -171,6 +174,7 @@ public sealed partial class GameAuthority
     void StopTownDrink(int netId, string notice, bool warning = false)
     {
         if (!_townDrinkers.Remove(netId, out long id)) return;
+        _wellSips.Remove(netId); // 0.36
         if (_drinkCredit.Remove(netId, out double credit) && credit >= 1 && Village != null)
         {
             int team = TeamOf(netId); // whole units taken but not drunk go back into the stock
@@ -195,6 +199,7 @@ public sealed partial class GameAuthority
             {
                 _townDrinkers.Remove(netId);
                 _drinkCredit.Remove(netId);
+                _wellSips.Remove(netId); // 0.36
                 continue;
             }
             var b = Buildings?.Get(id);
@@ -207,7 +212,15 @@ public sealed partial class GameAuthority
             }
             if (VillageRules.IsWell(def)) // 0.31: at the well the hero draws his own water (free, not from the stock)
             {
-                p.Vitals.Set(p.Vitals.Food, p.Vitals.Water + (float)(VillageRules.DrinkPerSecond * dt));
+                // 0.36: sips in a fixed rhythm (VillageRules.WellSipSeconds), each reported at once, so the water
+                // rises exactly when the figure sips (it counts the same sips from the start event).
+                var (seconds, sips) = _wellSips.GetValueOrDefault(netId);
+                seconds += dt;
+                int due = VillageRules.WellSipsDue(seconds);
+                _wellSips[netId] = (seconds, Math.Max(sips, due));
+                if (due <= sips) continue;
+                p.Vitals.Set(p.Vitals.Food, Math.Min(PlayerVitals.Max, p.Vitals.Water + VillageRules.WellSipWater * (due - sips)));
+                if (VitalsRules.HasRoom(p.Vitals.Water)) AfterIntake(netId, p);
                 if (!VitalsRules.HasRoom(p.Vitals.Water))
                 {
                     p.Vitals.Set(p.Vitals.Food, PlayerVitals.Max);

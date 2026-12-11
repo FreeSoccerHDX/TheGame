@@ -121,15 +121,23 @@ public static class MineTests
         var nodes = new FakeNodes();
         Func<double, double, float> flat = (x, z) => 2f;
         Assert.Equal(MineRules.TextNeedsRock, GameAuthority.PlacementProblem(def, 0, 0, 0, flat, nodes, null, null), "flat land without rocks");
+        // 0.36: rocks nearby no longer count (playtest: a mine on flat ground beside the town centre).
         var rock = new ResourceId(ResourceKind.Rock, 3, 0);
         nodes.Map[rock] = new NodeFacts(ResourceDatabase.Get(ResourceDatabase.Rock), 12, 1.5, 2f, 5, 0f, 0.8f);
-        Assert.Equal(null, GameAuthority.PlacementProblem(def, 0, 0, 0, flat, nodes, null, null), "a rock 9 m away");
-        nodes.Map[rock] = new NodeFacts(ResourceDatabase.Get(ResourceDatabase.Rock), 40, 1.5, 2f, 5, 0f, 0.8f);
-        Assert.Equal(MineRules.TextNeedsRock, GameAuthority.PlacementProblem(def, 0, 0, 0, flat, nodes, null, null), "the rock is too far");
-        // A slope: the ground rises 4 m towards +Z beyond the footprint (the footprint itself is flat).
+        Assert.Equal(MineRules.TextNeedsRock, GameAuthority.PlacementProblem(def, 0, 0, 0, flat, nodes, null, null), "a rock 9 m away is not enough");
+        // A gentle slope 2 m behind the footprint: refused (no wall).
         Func<double, double, float> hill = (x, z) => z > 6 ? 2f + (float)Math.Min(4, (z - 6) * 0.8) : 2f;
-        Assert.Equal(null, GameAuthority.PlacementProblem(def, 0, 0, 0, hill, nodes, null, null), "at the foot of a slope");
-        Assert.True(MineRules.Rise(Footprint.Of(def, 0, 0, 0), hill, 10) >= 3.9, "rise measured");
+        for (int r = 0; r < 4; r++)
+            Assert.Equal(MineRules.TextNeedsRock, GameAuthority.PlacementProblem(def, 0, 2, r, hill, null, null, null), $"gentle slope, turn {r}");
+        // A wall 6 m high right behind the back edge (z = 4 for a mine at 0..4 turned with its back to +Z, rotation 0).
+        Func<double, double, float> wall = (x, z) => z <= 4 ? 2f : 2f + (float)Math.Min(6, (z - 4) * 3);
+        Assert.Equal(null, GameAuthority.PlacementProblem(def, 0, 0, 0, wall, null, null, null), "back against the wall");
+        Assert.Equal(MineRules.TextNeedsRock, GameAuthority.PlacementProblem(def, 0, 0, 2, wall, null, null, null), "portal towards the wall: refused");
+        Assert.Equal(MineRules.TextNeedsRock, GameAuthority.PlacementProblem(def, 0, -4, 0, wall, null, null, null), "4 m in front of the wall: refused");
+        Assert.Equal(MineRules.TextNeedsRock, GameAuthority.PlacementProblem(def, 0, -8, 0, wall, null, null, null), "8 m in front: refused");
+        // The build menu snaps only from close by: 2 m off the spot yes, 9 m off no.
+        Assert.True(MineRules.SnapToCliff(def, 0, -2, 0, wall) is { } near && near.Z == 0 && near.Rotation == 0, "snaps from 2 m");
+        Assert.True(MineRules.SnapToCliff(def, 0, -9, 0, wall) == null, "no snap from 9 m on flat ground");
         // Other buildings ignore the rule.
         Assert.Equal(null, GameAuthority.PlacementProblem(BuildingDatabase.Get(VillageRules.Storehouse), 0, 0, 0, flat, nodes, null, null), "storehouse anywhere");
         // The portal is in front of the footprint for every rotation.
@@ -226,7 +234,7 @@ public static class MineTests
         Assert.Equal(50, w.A.Village.Take(Team, MineRules.Stone, 50), "room again");
         w.A.JobTime = until + 0.01;
         int stone0 = w.A.VillageCount(Team, MineRules.Stone);
-        Run(w, 5, () => w.A.VillageCount(Team, MineRules.Stone) > stone0);
+        Run(w, 12, () => w.A.VillageCount(Team, MineRules.Stone) > stone0); // 0.36: + handing in at the store
         Assert.True(w.A.VillageCount(Team, MineRules.Stone) > stone0, "delivered after the rest");
         Run(w, 30, () => u.Activity == UnitActivity.Inside);
         Assert.Equal(UnitActivity.Inside, u.Activity, "back inside");

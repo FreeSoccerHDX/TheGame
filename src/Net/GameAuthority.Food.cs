@@ -168,6 +168,7 @@ public sealed partial class GameAuthority
         {
             var wj = FoodJobOf(u, b);
             EndFieldCare(u, wj);
+            SetWaitReason(u, WaitReasons.Storm); // 0.36 worker status
             Rest(u, wj, b.GetFootprint());
             return;
         }
@@ -236,6 +237,7 @@ public sealed partial class GameAuthority
             {
                 if (!j.HasTarget && !FindTripTarget(u, b, s, f, j, now))
                 {
+                    SetWaitReason(u, WaitReasons.NothingThere); // 0.36 worker status
                     Rest(u, j, f); // nothing left out there (fish, game, ripe trees): wait at home
                     return;
                 }

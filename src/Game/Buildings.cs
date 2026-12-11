@@ -285,6 +285,39 @@ public sealed class Building
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public float? Demolish { get; set; }
 
+    /// <summary>0.36: job board priority of this building (0 niedrig, 1 normal = default, 2 hoch); BuildingPriorityRules (src/Game/Economy36.cs).</summary>
+    public int Priority { get; set; } = 1;
+
+    /// <summary>0.36: item/recipe ids switched off in this building (forester sapling kinds, smith weapons); null = none.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public HashSet<string> Disabled { get; set; }
+
+    /// <summary>0.36: capacity level of a store (town centre, Lager; +30 % each); null = world from before 0.36 (converted on load).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? StoreLevel { get; set; }
+
+    /// <summary>0.36: "Lade-/Entladezeit" level of a Lager (0..2).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int SpeedLevel { get; set; }
+
+    /// <summary>0.36: kind of the running upgrade: null = level (0.15), "store" = Lagerplatz, "speed" = Lade-/Entladezeit (StoreRules).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string UpgradeKind { get; set; }
+
+    /// <summary>0.36: materials of the running upgrade not yet on site (null = all there).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, int> UpgradeMissing { get; set; }
+
+    /// <summary>0.36: of <see cref="UpgradeMissing"/>, the part still reserved in the store (carriers fetch it).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, int> UpgradeWait { get; set; }
+    /// <summary>0.36: the ore vein a mine taps, fixed when it was placed (VeinRules.At); null = not fixed (older saves: set on load to the 0.34 rule, GameAuthority.KeepOldMineVeins).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public VeinKind? Ore { get; set; }
+    /// <summary>0.36: the share (0..VeinRules.MaxShare) of <see cref="Ore"/>.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public double OreShare { get; set; }
+
     /// <summary>Footprint of this building (needs its definition; unknown definition = 1×1).</summary>
     public Footprint GetFootprint(BuildingDef def = null)
     {
@@ -319,6 +352,15 @@ public sealed class Building
         BurnLeft = BurnLeft,
         Off = Off,
         Demolish = Demolish, // 0.34
+        Priority = Priority, // 0.36
+        Disabled = Disabled == null ? null : new HashSet<string>(Disabled, StringComparer.Ordinal),
+        StoreLevel = StoreLevel,
+        SpeedLevel = SpeedLevel,
+        UpgradeKind = UpgradeKind,
+        UpgradeMissing = UpgradeMissing == null ? null : new Dictionary<string, int>(UpgradeMissing, StringComparer.Ordinal),
+        UpgradeWait = UpgradeWait == null ? null : new Dictionary<string, int>(UpgradeWait, StringComparer.Ordinal),
+        Ore = Ore, // 0.36
+        OreShare = OreShare,
     };
 }
 
@@ -409,6 +451,7 @@ public sealed class BuildingStore
     /// <summary>Adds a new building with the next id (authority side) and raises Added.</summary>
     public Building Add(Building building)
     {
+        if (building.StoreLevel == null && StoreRules.IsStore(BuildingDatabase.Get(building.Def))) building.StoreLevel = 0; // 0.36: new stores start at level 0 (null = old world, converted)
         building.Id = _nextId++;
         _byId[building.Id] = building;
         _version++; // 0.19: spatial index (Near)
@@ -488,7 +531,7 @@ public sealed class BuildingStore
             {
                 if (b == null || string.IsNullOrEmpty(b.Def) || RemovedDefs.Contains(b.Def)) continue;
                 if (b.Level < 0) b.Level = 0; // cellars (level −1) were removed in 0.10: their contents come up to the ground
-                b.Rotation = ((b.Rotation % 4) + 4) % 4;
+                b.Rotation = BuildAngle.Normalize(b.Rotation, BuildingDatabase.Get(b.Def)); // 0.36: gates keep their 45° turns (4..7)
                 b.Storage = b.Storage?.Where(e => e != null).ToList();
                 if (b.Id <= 0 || _byId.ContainsKey(b.Id)) needId.Add(b);
                 else
@@ -562,6 +605,12 @@ public readonly record struct Footprint(int X0, int Z0, int W, int D)
 {
     public static Footprint Of(int sizeX, int sizeZ, int x, int z, int rotation)
     {
+        if (BuildAngle.Diagonal(rotation))
+        {
+            // 0.36: a building turned by 45° (gates) covers the square around its diagonal.
+            int n = Math.Max(1, sizeX + sizeZ - 1);
+            return new Footprint(x, z, n, n);
+        }
         bool swap = (((rotation % 4) + 4) % 4) % 2 == 1;
         return new Footprint(x, z, swap ? sizeZ : sizeX, swap ? sizeX : sizeZ);
     }
@@ -645,4 +694,42 @@ public static class BuildRules
     /// <summary>Inventory plus stockpile count of an item (0.11: costs are paid from the stockpile first).</summary>
     public static int Have(string item, Inventory inv, IReadOnlyDictionary<string, int> stock = null) =>
         (inv?.Count(item) ?? 0) + VillageRules.CountIn(stock, item); // 0.15: Nahrung = the points of the food items
+}
+
+/// <summary>
+/// 0.36 building angles. Rotation 0..3 = quarter turns clockwise seen from above (as before); gates may also stand
+/// at 45°: rotation 4..7 = 45°, 135°, 225°, 315°. A diagonal gate covers the square around its diagonal
+/// (<see cref="Footprint.Of(int, int, int, int, int)"/>), its model runs corner to corner and joins diagonal walls.
+/// </summary>
+public static class BuildAngle
+{
+    /// <summary>True for the 45° turns (rotation 4..7).</summary>
+    public static bool Diagonal(int rotation) => rotation >= 4 && rotation <= 7;
+
+    /// <summary>Building types that may stand at 45°: gates (they go into diagonal wall lines).</summary>
+    public static bool AllowsDiagonal(BuildingDef def) => DefenseRules.IsGate(def);
+
+    /// <summary>A rotation the building type may have.</summary>
+    public static bool Valid(BuildingDef def, int rotation) => rotation is >= 0 and <= 3 || (Diagonal(rotation) && AllowsDiagonal(def));
+
+    /// <summary>Angle in degrees clockwise from above (0, 45, 90, … 315).</summary>
+    public static int Degrees(int rotation) => Diagonal(rotation) ? (rotation - 4) * 90 + 45 : ((rotation % 4) + 4) % 4 * 90;
+
+    /// <summary>The rotation for an angle (multiples of 45°).</summary>
+    public static int FromDegrees(int degrees)
+    {
+        int d = ((degrees % 360) + 360) % 360 / 45 * 45;
+        return d % 90 == 0 ? d / 90 : 4 + (d - 45) / 90;
+    }
+
+    /// <summary>The next turn of the build preview: 45° steps where allowed, else quarter turns.</summary>
+    public static int Next(int rotation, bool diagonal) =>
+        diagonal ? FromDegrees(Degrees(rotation) + 45) : (Diagonal(rotation) ? rotation - 4 : (((rotation % 4) + 4) % 4 + 1) % 4);
+
+    /// <summary>A saved or sent rotation made valid for the building type (other types lose a 45° turn).</summary>
+    public static int Normalize(int rotation, BuildingDef def)
+    {
+        if (Diagonal(rotation)) return def == null || AllowsDiagonal(def) ? rotation : rotation - 4;
+        return ((rotation % 4) + 4) % 4;
+    }
 }

@@ -220,8 +220,14 @@ public sealed partial class GameAuthority
                     job.BuildingId = other.Id;
                     b = other;
                 }
-                if (!busy.Add(job.BuildingId) || b.Construction != null) continue;
-                job.Progress += dt * speed * (TechRules.IsAge(job.Id) ? AgeTimeScale : 1.0); // 0.15: tests shorten the long age advances
+                if (!busy.Add(job.BuildingId) || b.Construction != null || DefenseRules.Wrecked(b)) // 0.36: research pauses below 20 %
+                {
+                    if (job.Rate != 0) { job.Rate = 0; changed = true; } // 0.36: a waiting job says so at once
+                    continue;
+                }
+                double rate = speed * (TechRules.IsAge(job.Id) ? AgeTimeScale : 1.0); // 0.15: tests shorten the long age advances
+                if (Math.Abs(job.Rate - rate) > 1e-9) { job.Rate = rate; changed = true; } // 0.36: the displays move on at this speed
+                job.Progress += dt * rate;
                 if (job.Progress < TechRules.SecondsOf(job.Id))
                 {
                     _techProgressed.Add(team);

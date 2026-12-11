@@ -276,6 +276,7 @@ function on_tick(s) ticks = ticks + 1 end
         long wolf2 = w.A.SpawnEnemy(CombatRules.Wolf, 3, 0, 3, 0);
         var wu = w.A.Units.Get(wolf2);
         Assert.True(wu != null, "second wolf");
+        w.A.Handle(Me, new UnitOrderCommand(new List<long> { worker }, UnitOrder.Attack, wu.X, wu.Z, null, wolf2)); // 0.36: workers fight only on an order
         for (int i = 0; i < 200 && w.A.Units.Get(wolf2) != null; i++)
         {
             w.A.UpdatePosition(Me, wu.X - 1, wu.Z, false);
@@ -283,7 +284,7 @@ function on_tick(s) ticks = ticks + 1 end
             w.A.Tick(1.0);
         }
         w.A.Tick(0.1);
-        Assert.True(w.A.Units.Get(wolf2) == null, "wolf killed by the hero");
+        Assert.True(w.A.Units.Get(wolf2) == null, "wolf killed by the hero (and the ordered worker)");
         Assert.True(Seen(u).Contains("killed:wolf"), $"on_enemy_killed: {string.Join(" ", Seen(u))}");
         Assert.False(u.Disabled, "the recorder never failed");
     }

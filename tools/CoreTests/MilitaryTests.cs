@@ -281,6 +281,7 @@ public static class MilitaryTests
         var arrow = w.S.Events.Select(e => e.Event).OfType<TroopArrowEvent>().FirstOrDefault();
         Assert.True(arrow != null && arrow.Unit == archer.Id && arrow.Target == wolf, "arrow shot");
         Assert.True(w.S.Events.Any(e => e.To == Me && e.Event is TroopArrowEvent), "the player nearby sees it");
+        Run(w, ProjectileRules.MaxFlight + 0.1); // 0.36: the damage comes when the arrow arrives
         Assert.True(a.Units.Get(wolf) == null || a.Units.Get(wolf).Damage > 0, "the wolf is hurt");
         Assert.True(Math.Abs(archer.X - ax) < 1.5, "shoots from where it stands");
     }

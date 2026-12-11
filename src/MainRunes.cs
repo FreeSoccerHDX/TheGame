@@ -51,6 +51,7 @@ public partial class Main
         w.Close();
         w.CanToggle = () => _state == State.Playing && _session != null && !_overlay.IsOpen;
         w.Player = _world?.Player;
+        HeroInventoryDock.Ensure(_hud, _session, w); // 0.36: hero half of the combined window on E (HeroInventoryDock.cs)
     }
 
     /// <summary>Totals of the local hero as this game computes them (client window) – compared with the server's in the MP step.</summary>

@@ -258,7 +258,12 @@ public sealed partial class GameAuthority
                 break;
             case "raid" when s != null:
                 s.Strength = Math.Max(s.Strength, FactionDatabase.Data.Raid.MinStrength);
-                StartRaid(s, site, team);
+                StartRaid(s, site, team, scout: false); // a full raid (tests); 0.36: "scout" forces the early scout
+                PublishFaction(s);
+                break;
+            case "scout" when s != null: // 0.36 tests: the scout of an early raid
+                s.Strength = Math.Max(s.Strength, FactionDatabase.Data.Raid.MinStrength);
+                StartRaid(s, site, team, scout: true);
                 PublishFaction(s);
                 break;
             case "reset":
@@ -318,7 +323,7 @@ public sealed partial class GameAuthority
     /// Materialises a raid of a faction on a team: RaidSize bandits Raid.Distance metres from the team's town centre
     /// (towards the settlement) that raid at once. Returns how many came (0 = no town centre).
     /// </summary>
-    int StartRaid(FactionState s, SettlementSite site, int team)
+    int StartRaid(FactionState s, SettlementSite site, int team, bool? scout = null)
     {
         if (!_raidersRestored) RestoreRaiders(); // 0.18
         var data = FactionDatabase.Data;
@@ -330,18 +335,22 @@ public sealed partial class GameAuthority
         var (x, z) = FreeSpot(f.CenterX + dx / d * dist, f.CenterZ + dz / d * dist);
         // 0.33 (stage 54): an organised troop (warriors, archers, a ram against walls) that grows with the raided colony,
         // at least the faction's raid size (WarbandRules.Plan, GameAuthority.Warbands.cs).
-        var plan = WarbandPlanFor(team, FactionRules.RaidSize(s, data));
-        var kinds = plan.Kinds();
+        // 0.36 (playtest): early raids (first age, first days) send one scout that looks around and runs home soon.
+        bool isScout = scout ?? WarbandRules.ScoutRaid(TechRules.AgeIndex(Tech?.Of(team)), Clock?.Day ?? 1);
+        var plan = isScout ? new WarbandPlan(0, 0, 0) : WarbandPlanFor(team, FactionRules.RaidSize(s, data));
+        var kinds = isScout ? new List<string> { WarbandRules.BanditScout } : plan.Kinds();
         int n = kinds.Count;
         double after = EnemyDatabase.Mode(EnemyMode).RaidAfterSeconds;
+        // A scout's raid is short: its clock starts as if most of the raid were already over.
+        double shorten = isScout ? Math.Max(0, RaidSeconds - WarbandRules.ScoutSeconds) : 0;
         int came = 0;
         for (int i = 0; i < n; i++)
         {
             var (ox, oz) = UnitRules.FormationOffset(i, n);
             var u = Units.Get(SpawnEnemy(kinds[i], x + ox * 1.6, z + oz * 1.6, x, z));
             if (u == null) continue;
-            u.Source = (long)Math.Floor(Changes.Now - after - 1); // raids at once (GameAuthority.Combat.cs Raiding)
-            _raiders[u.Id] = (s.Id, Changes.Now, x, z);
+            u.Source = (long)Math.Floor(Changes.Now - after - 1 - shorten); // raids at once (GameAuthority.Combat.cs Raiding)
+            _raiders[u.Id] = (s.Id, Changes.Now - shorten, x, z);
             came++;
         }
         s.Strength = Math.Max(0, s.Strength - data.Raid.MinStrength);
@@ -350,11 +359,12 @@ public sealed partial class GameAuthority
         s.Goal = "defend";
         var a = FactionDatabase.Archetype(s.Archetype);
         // 0.33: only the raided team hears it (every clan is raided on its own).
-        var raidNotice = new NoticeEvent($"Überfall! Der {a?.Name ?? "Clan"} aus {site.Name} greift dein Dorf an: {WarbandRules.Text(plan)}", true);
+        var raidNotice = isScout ? new NoticeEvent(WarbandRules.TextScout(a?.Name ?? "Clans", site.Name), true)
+            : new NoticeEvent($"Überfall! Der {a?.Name ?? "Clan"} aus {site.Name} greift dein Dorf an: {WarbandRules.Text(plan)}", true);
         foreach (var id in _players.Keys)
             if (TeamOf(id) == team) Sink?.Send(id, raidNotice);
         SyncRaiders(); // 0.18
-        FactionChanged?.Invoke(s.Id, "raid", FormattableString.Invariant($"team {team} bandits {came} at ({x:0}, {z:0}) town centre #{tc.Id} warriors={plan.Warriors} archers={plan.Archers} rams={plan.Rams}"));
+        FactionChanged?.Invoke(s.Id, "raid", FormattableString.Invariant($"team {team} bandits {came} at ({x:0}, {z:0}) town centre #{tc.Id} warriors={plan.Warriors} archers={plan.Archers} rams={plan.Rams} scout={isScout}"));
         return came;
     }
 

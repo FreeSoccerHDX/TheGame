@@ -9,7 +9,8 @@ namespace ModularSandbox.UI;
 /// 0.15: a running age advance shown big below the resource bar (ages are big steps): "Aufstieg ins Zeitalter Dorf",
 /// a wide progress bar with the percentage and "noch 4:32 · Dorfzentrum" (or why it waits). Fed only from the
 /// session's research state (the authority's in single player, the mirror's on a client, synced every half second):
-/// between updates the bar moves on smoothly at the observed speed (<see cref="ProgressClock"/>), so it works for any
+/// between updates the bar moves on smoothly at the server's speed (0.36: <see cref="ResearchJob.Rate"/>, never backwards;
+/// <see cref="ProgressClock"/>), so it works for any
 /// duration and research speed. Created by Main.BindTech as child "AgeProgress" of the HUD.
 /// </summary>
 public partial class AgeProgressBanner : PanelContainer
@@ -104,9 +105,9 @@ public partial class AgeProgressBanner : PanelContainer
         bool running = TechRules.IsRunning(job, t);
         var building = _session.Buildings?.Get(job.BuildingId);
         bool site = building?.Construction != null;
-        double rate = running && !site ? TechRules.Factor(tech.Modifier(_team, TechRules.KeyResearch)) : 0;
+        // 0.36: the speed comes from the authority with the job (ResearchJob.Rate), the clock never moves backwards.
+        double rate = running && !site ? job.Rate : 0;
         double shown = Math.Clamp(_clock.Observe(job.Id, job.Progress, _now, rate), 0, total);
-        if (!running || site) shown = Math.Min(job.Progress, total);
         double frac = total > 0 ? shown / total : 0;
 
         AgeId = job.Id;

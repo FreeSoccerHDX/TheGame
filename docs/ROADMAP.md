@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 52 / 52 Stufen erledigt** (Version 0.35.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
+**Stand: 52 / 52 Stufen erledigt** (Version 0.36.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt · ✖ gestrichen
 
@@ -195,6 +195,38 @@ kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
   gepflanzte Bäume bleiben, wo es passt (sonst Setzlinge ins Lager); Einheiten und Haufen von Kanten und aus
   dem Wasser gesetzt. `metadata.json` speichert `generatorVersion` 3, `terrain.json` die Flächen als `"pad"`.
 
+**0.36 – Spieltest-Runde.**
+- **Kampf:** Pfeile treffen erst beim Aufschlag, Bodenschützen schießen nicht durch Mauern (Türme schon), Speer stößt
+  (Angriffsreichweite 2,5 m), sicherer Wiedereinstieg mit 5 s Schutz, Banditen-Rammböcke bleiben nicht in Mauern stecken.
+- **Gebäude:** Tore in 45°-Schritten, diagonale Mauern mit Verbindungen in der Vorschau; unter 20 % Leben arbeitet ein
+  Gebäude nicht mehr, Linksklick repariert; Kaserne unter „Verteidigung“; Flechtzaun und Reisigbündel aus Ästen.
+- **Mehrspieler:** Zeitalter-Fortschritt mit Server-Geschwindigkeit, flüssige Gegner (5 Updates/s), keine Geisterbäume,
+  Brunnen im festen Takt, eine Mauerlinie = ein Paket und ein Sound.
+- **Anzeige:** Kosten/Boni als farbige Tabellen, echte Forschungswerte, Fortschritt in jeder Werkstatt, fehlendes Material
+  rot, Nahrung pro Stück (Fleisch 10), Lebensregeneration, Tastenleiste nur mit F2.
+- **Fenster:** Inventar und Held gemeinsam auf E (K frei), Items an Arbeiter geben, „,“ springt durch alle Bewohner,
+  Bewohnerliste mit „Rausholen“, Arbeitsbereich im Gebäudefenster und von oben festlegen.
+- **Arbeiter:** bringen Gefälltes zuerst weg, fliehen bei Gefahr, meiden steile Hänge, Wartegründe sichtbar,
+  Holzfällerhütte mit Bereich, geschützter Sammlerbereich; der Held baut von selbst in der Nähe.
+- **Forschung und Ereignisse:** Arbeiter-Intelligenz als Dorfforschung in fester Reihenfolge (statt Skillbaum
+  „Führung“, alte Punkte zurück), Kosten je Zeitalter mit mehr Stein/Brettern, erster Überfall nur ein Späher,
+  Ereignis-Töne, „Reiche Ernte“ mit echtem Essen, Lagerbuch mit Verlauf je Ware.
+- **Erz:** zusammenhängende Flecken statt Punktraster; Minen nur direkt an der Felswand, 2 m tief im Fels.
+
+**0.36 – Wirtschaft (Einzelheiten).**
+- **Priorität je Gebäude** (Niedrig/Normal/Hoch) im Gebäudefenster: die Auftragsbörse bedient „Hoch“ zuerst
+  (Arbeiter und Lieferungen, z. B. Setzlinge zum Förster; „Hoch“ wird immer voll gehalten), „Niedrig“ zuletzt.
+- **Erzeugnisse sperren:** Förster je Setzlingsart, Waffenschmiede je Rezept (`Building.Disabled`).
+- **Herstellen von Hand:** die Zutaten verlassen das Inventar, wenn die Einheit startet; Abbrechen gibt sie zurück.
+- **Ein-/Auslagern kostet Zeit:** 0,5 s je Stück am Lager; Lager-Ausbau „Lade-/Entladezeit“ (0,3 / 0,15 s),
+  das Dorfzentrum wird mit jedem Zeitalter schneller.
+- **Lagerplatz je Lager:** jedes Lager (auch das Dorfzentrum) wird einzeln ausgebaut (+30 % je Stufe, bis 4);
+  die Lagerforschungen schalten nur noch die Stufen frei (`storage.levels`). Alte Welten bekommen beim Laden
+  die Stufe, die mindestens ihren alten Forschungsbonus hält.
+- **Ausbau mit reservierten Materialien:** beim Start werden sie im Lager reserviert (für nichts anderes
+  nutzbar), Träger bringen sie zum Gebäude (oder der Held im Inventar); „Fehlt: …“ bis alles da ist.
+- *Offen (TODO):* höchstens N Arbeiter gleichzeitig an einem Lager beim Ein-/Auslagern (Warteschlange).
+
 ## Reihenfolge der nächsten Schritte
 
 1. **0.4 abschließen** (Stufe 10): Optionen, Sounds, Hervorhebung, Kronen ausblenden, ferne Bäume, Updater.
@@ -250,7 +282,7 @@ kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
      sammeln um den Sammelpunkt, nächste Baustelle in der Nähe, am Arbeitsplatz bleiben), aber keine Auftragsbörse.
      **Stufe 2 – Aufgabenwahl:** die Auftragsbörse von 0.12. Neue Weltoption „Arbeiter“ in „Neue Welt“ (Stufe 2
      Standard, Stufe 1 oder 0 als Herausforderung; `WorldConfig.WorkerStart`, ältere Welten = Stufe 2, nichts wird
-     schlechter). Im Skillbaum „Führung“ zwei neue Knoten **Gewohnheit** (Stufe 1) und **Selbstständige Arbeiter**
+     schlechter). Im Skillbaum „Führung“ (ab 0.36 Dorfforschung im Dorfzentrum) zwei neue Knoten **Gewohnheit** (Stufe 1) und **Selbstständige Arbeiter**
      (Stufe 2); jeder Intelligenz-Knoten braucht die Stufe darunter und ist „nicht nötig“, wenn die Welt schon so hoch
      beginnt. Fällt das Dorf unter Stufe 2 (Skills zurückgesetzt), behalten Arbeiter ihre automatische Arbeit als
      eigenen Auftrag. **„Selbstständigkeit“** in der Arbeiterleiste hält ausgewählte Arbeiter niedriger („Nur Befehle“,

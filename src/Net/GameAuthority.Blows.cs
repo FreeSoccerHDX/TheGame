@@ -77,12 +77,30 @@ public sealed partial class GameAuthority
             BlowsMissed++;
             return;
         }
-        BlowsLanded++;
         if (b.Ranged)
         {
-            SendTroopArrow(u, t);
+            // 0.36: the arrow flies to where the target will be; its damage lands when it arrives (GameAuthority.Projectiles.cs).
+            if (ShotBlocked(u.X, u.Z, t.X, t.Z))
+            {
+                BlowsMissed++;
+                CountBlocked();
+                return;
+            }
+            BlowsLanded++;
+            var (ax, az, flight) = AimAtUnit(u.X, u.Z, t);
+            SendTroopArrow(u, t, ax, az);
             TroopShot?.Invoke(u, t);
+            long by = u.Id;
+            float dmg = b.Damage;
+            double fx = u.X, fz = u.Z;
+            LaunchAtUnit(t, ax, az, flight, hit =>
+            {
+                if (CombatRules.IsHostile(hit)) Provoke(hit, by, 0, fx, fz);
+                HurtUnit(hit, dmg, by, 0);
+            });
+            return;
         }
+        BlowsLanded++;
         if (CombatRules.IsHostile(t)) Provoke(t, u.Id, 0, u.X, u.Z);
         HurtUnit(t, b.Damage, u.Id, 0);
     }

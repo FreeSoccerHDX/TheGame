@@ -60,7 +60,7 @@ public static class MineModels
     /// <summary>
     /// 0.35: sets a placed mine into the cliff behind it (MineRules.FaceRise ≥ MineRules.MinFaceRise): rock slabs from the
     /// hill's back up to the face's height and a grass cap at the top edge, so the portal reads as driven into the level
-    /// above. Removed again when the face is lower (open ground at rocks). Local +Z = behind the portal.
+    /// above. 0.36: deeper into the wall (MineRules.IntoWall), wider, bigger plates and a heavy portal frame. Removed again when the face is lower (open ground at rocks). Local +Z = behind the portal.
     /// </summary>
     public static void SetIntoCliff(Node3D node, float rise)
     {
@@ -77,18 +77,38 @@ public static class MineModels
         set.SetMeta("rise", rise);
         var face = Mat(ref _face, new Color(0.44f, 0.45f, 0.5f));
         float top = Mathf.Min(rise, 16f);
-        // A rock mass between the hill and the face, as high as the face (slightly turned slabs, not a box).
-        Box(set, new Vector3(4.6f, top + 0.6f, 1.7f), face, new Vector3(0f, (top + 0.6f) / 2 - 0.5f, 2.55f), new Vector3(-4, 0, 0));
-        Box(set, new Vector3(2.0f, top * 0.8f, 1.5f), RockDark, new Vector3(-1.5f, top * 0.4f - 0.3f, 2.0f), new Vector3(0, 12, 3));
-        Box(set, new Vector3(2.0f, top * 0.7f, 1.5f), face, new Vector3(1.6f, top * 0.35f - 0.3f, 2.05f), new Vector3(0, -10, -3));
-        Boulder(set, 1.3f, new Vector3(1.0f, Mathf.Max(1f, top / 2.6f), 0.9f), RockDark, new Vector3(-2.15f, top * 0.35f, 1.6f), 20);
-        Boulder(set, 1.2f, new Vector3(1.0f, Mathf.Max(1f, top / 2.8f), 0.9f), face, new Vector3(2.2f, top * 0.32f, 1.65f), -30);
-        // Timber props leaning against the face above the portal (the gallery is shored into the rock).
-        Box(set, new Vector3(0.22f, top * 0.75f, 0.22f), Wood, new Vector3(-0.75f, top * 0.36f, 1.65f), new Vector3(-14, 0, 4));
-        Box(set, new Vector3(0.22f, top * 0.75f, 0.22f), Wood, new Vector3(0.75f, top * 0.36f, 1.65f), new Vector3(-14, 0, -4));
+        // 0.36 (playtest: "sehr schlecht an den Berg angepasst"): the rock mass reaches MineRules.IntoWall m and more into
+        // the face (a cliff leans back as it rises, so the upper plates sit deeper), wider than the footprint, so no gap
+        // shows between the hill and the wall from any side. Everything inside the terrain is simply hidden by it.
+        const float back = 2f; // the back edge of the 4×4 footprint
+        float into = MineRules.IntoWall;
+        // Lower block: from inside the hill to IntoWall behind the back edge, 5.6 m wide.
+        Box(set, new Vector3(5.6f, top * 0.6f + 0.6f, into + 1.6f), face, new Vector3(0f, (top * 0.6f + 0.6f) / 2 - 0.6f, back + into / 2 - 0.6f), new Vector3(-3, 0, 0));
+        // Upper block, set back with the face, up to the top edge.
+        // (Its top stays 0.3 m below the plateau edge, so the cliff's own rim stays on top and nothing sticks out above it.)
+        Box(set, new Vector3(5.0f, top * 0.5f, into + 2.2f), face, new Vector3(0f, top * 0.75f - 0.3f, back + into / 2 + 1.0f), new Vector3(-4, 2, 0));
+        // Big leaning plates on the face above the portal and at both sides (turned, so it reads as broken rock).
+        Box(set, new Vector3(2.6f, top * 0.85f + 0.4f, 0.9f), face, new Vector3(-1.55f, top * 0.42f, back + 0.25f), new Vector3(-9, 14, 4));
+        Box(set, new Vector3(2.5f, top * 0.8f + 0.4f, 0.9f), RockDark, new Vector3(1.6f, top * 0.4f, back + 0.3f), new Vector3(-8, -12, -3));
+        Box(set, new Vector3(3.2f, 1.1f, 1.4f), RockLight, new Vector3(0.1f, Mathf.Max(3.3f, top * 0.55f), back + 0.4f), new Vector3(-12, 4, 2));
+        // Side wings: from beside the portal back into the wall, so the hill grows out of the face.
+        foreach (float side in new[] { -1f, 1f })
+        {
+            Box(set, new Vector3(1.4f, top * 0.5f + 0.8f, into + 3.6f), side < 0 ? RockDark : face,
+                new Vector3(side * 2.55f, (top * 0.5f + 0.8f) / 2 - 0.5f, back + into / 2 - 1.4f), new Vector3(-4, side * 7, side * -5));
+            Boulder(set, 1.25f, new Vector3(1.0f, Mathf.Max(1f, top / 3.2f), 1.1f), side < 0 ? face : RockDark,
+                new Vector3(side * 2.55f, top * 0.25f, back - 0.9f), side * 25);
+            Boulder(set, 0.8f, new Vector3(1.2f, 0.9f, 1.0f), RockLight, new Vector3(side * 2.5f, 0.35f, -1.2f), side * 40);
+        }
+        // A heavy timber frame in front of the portal and props shoring the face above it (the gallery goes into the rock).
+        foreach (float x in new[] { -0.92f, 0.92f })
+            Box(set, new Vector3(0.3f, 2.35f, 0.3f), WoodDark, new Vector3(x, 1.17f, -1.62f), new Vector3(0, 0, x < 0 ? 2 : -2));
+        Box(set, new Vector3(2.35f, 0.32f, 0.38f), WoodDark, new Vector3(0f, 2.38f, -1.62f));
+        Box(set, new Vector3(0.24f, top * 0.7f, 0.24f), Wood, new Vector3(-0.8f, 2.4f + top * 0.3f, back - 0.9f), new Vector3(-22, 0, 4));
+        Box(set, new Vector3(0.24f, top * 0.7f, 0.24f), Wood, new Vector3(0.8f, 2.4f + top * 0.3f, back - 0.9f), new Vector3(-22, 0, -4));
         // Grass on the top edge, like the plateau above.
         var grass = Mat(ref _grassTop, new Color(0.33f, 0.48f, 0.22f), 1f);
-        Boulder(set, 1.0f, new Vector3(2.4f, 0.3f, 1.1f), grass, new Vector3(0f, top + 0.05f, 2.7f), 0);
+        Boulder(set, 1.0f, new Vector3(3.0f, 0.3f, 1.4f), grass, new Vector3(0f, top + 0.1f, back + into + 1.6f), 0);
         node.AddChild(set);
     }
 

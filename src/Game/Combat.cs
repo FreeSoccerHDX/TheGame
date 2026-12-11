@@ -214,6 +214,12 @@ public static class EnemyDatabase
             },
             new()
             {
+                Id = WarbandRules.BanditScout, Name = "Banditenspäher", Plural = "Banditenspäher", Health = 30, Damage = 3, AttackSeconds = 1.8f, Reach = 0.9f,
+                Radius = 0.3f, Speed = 1.25f, AggroDay = 8, AggroNight = 8, Leash = 30, WanderRadius = 6,
+                Loot = new List<EnemyLoot> { new() { Item = "item.flint", Min = 1, Max = 2 } },
+            },
+            new()
+            {
                 Id = WarbandRules.BanditRam, Name = "Rammbock", Plural = "Rammböcke", Health = 260, Damage = 0, BuildingDamage = 50, AttackSeconds = 3f, Reach = 0.4f,
                 Radius = 0.8f, Speed = 0.55f, AggroDay = 0, AggroNight = 0, Leash = 60, WanderRadius = 4, Siege = true,
                 Loot = new List<EnemyLoot> { new() { Item = "item.wood", Min = 6, Max = 12 } },

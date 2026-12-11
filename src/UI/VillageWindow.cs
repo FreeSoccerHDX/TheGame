@@ -116,6 +116,7 @@ public partial class VillageWindow : Control
     readonly Button _deposit;
     readonly VBoxContainer _trainColumn;
     readonly Label _trainCost, _population, _queueText, _reason;
+    readonly GridContainer _trainCosts; // 0.36: cost table (missing in red)
     readonly AmountSelector _amount;
     readonly Button _train, _cancel;
     readonly Button _research;
@@ -140,8 +141,17 @@ public partial class VillageWindow : Control
     readonly Label _intelLine;
     readonly Button _rulesButton;
     readonly WorkerRulesPopup _rulesPopup;
+    readonly Button _historyButton; // 0.36 store history
+    readonly StockHistoryPopup _historyPopup;
+    /// <summary>0.36: the store history window (tests).</summary>
+    public StockHistoryPopup History => _historyPopup;
+    /// <summary>0.36: screen rectangle of the button "Lager-Verlauf" (tests).</summary>
+    public Rect2 HistoryButtonRect => _historyButton.IsVisibleInTree() ? _historyButton.GetGlobalRect() : new Rect2();
 
     WorldSession _session;
+    readonly StoreUpgradeSection _storeUpgrade = new(); // 0.36: capacity / handling levels of this store (StoreUpgradeSection.cs)
+    /// <summary>0.36: the store upgrade part (tests).</summary>
+    public StoreUpgradeSection StoreUpgrade => _storeUpgrade;
     BuildingStore _store;
     VillageStore _village;
     Inventory _inventory;
@@ -349,6 +359,7 @@ public partial class VillageWindow : Control
         _take.TooltipText = "Die gewählte Menge aus dem Dorflager ins Inventar nehmen";
         _take.Pressed += TakePressed;
         takeCol.AddChild(_take);
+        stockRight.AddChild(_storeUpgrade); // 0.36
         stockRight.AddChild(CraftingStyle.Quiet(new Control { SizeFlagsVertical = SizeFlags.ExpandFill }));
         _depositInfo = CraftingStyle.Text("", 13, UiTheme.TextDim);
         _depositInfo.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -397,6 +408,9 @@ public partial class VillageWindow : Control
         _trainCost.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _trainCost.CustomMinimumSize = new Vector2(ColumnWidth - 90, 0);
         htext.AddChild(_trainCost);
+        _trainCosts = UiTables.Table(null, 13);
+        _trainCosts.Name = "TrainCosts";
+        htext.AddChild(_trainCosts);
         _population = CraftingStyle.Text("", 14, UiTheme.Text);
         tcol.AddChild(_population);
         _amount = new AmountSelector { Name = "Amount" };
@@ -459,15 +473,31 @@ public partial class VillageWindow : Control
         jcol.AddChild(_intelLine);
         _rulesButton = CraftingStyle.SmallButton("Arbeiterregeln", 150, 30, 14);
         _rulesButton.Name = "RulesButton";
-        _rulesButton.TooltipText = "Wenn-Dann-Regeln für die Arbeiter (ab Arbeiter-Intelligenz Stufe 3, Skillbaum „Führung“)";
+        _rulesButton.TooltipText = "Wenn-Dann-Regeln für die Arbeiter (ab Arbeiter-Intelligenz Stufe 3: Forschung „Vorausschauende Arbeiter“ im Dorfzentrum)";
         _rulesButton.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         _rulesButton.Pressed += () =>
         {
             _jobsPopup.Close();
+            _historyPopup.Close(); // 0.36
             _rulesPopup.Toggle();
             _dirty = true;
         };
         jcol.AddChild(_rulesButton);
+        // 0.36: store history (research "Lagerbuch", StockHistoryPopup.cs)
+        _historyButton = CraftingStyle.SmallButton("Lager-Verlauf", 150, 30, 14);
+        _historyButton.Name = "HistoryButton";
+        _historyButton.TooltipText = "Verlauf jeder Ware im Lager über die letzten 5, 10 oder 60 Minuten (Forschung „Lagerbuch“, Zeitalter Handwerk)";
+        _historyButton.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        _historyButton.Pressed += () =>
+        {
+            _jobsPopup.Close();
+            _rulesPopup.Close();
+            _historyPopup.Bind(_session);
+            _historyPopup.Toggle();
+        };
+        jcol.AddChild(_historyButton);
+        _historyPopup = new StockHistoryPopup();
+        AddChild(_historyPopup);
         _rulesPopup = new WorkerRulesPopup();
         _rulesPopup.Changed += rules => Send(new SetWorkerRulesCommand(rules));
         AddChild(_rulesPopup);
@@ -542,6 +572,7 @@ public partial class VillageWindow : Control
         _jobsColumn.Visible = _jobsButton.Visible = VillageRules.Trains(def);
         if (!VillageRules.Trains(def)) _jobsPopup.Close();
         if (!VillageRules.Trains(def)) _rulesPopup.Close(); // 0.17
+        if (!VillageRules.Trains(def)) _historyPopup.Close(); // 0.36
         _deposit.Visible = _depositInfo.Visible = _quickHint.Visible = VillageRules.IsDropOff(def);
         _tabs.Visible = VillageRules.Trains(def); // 0.32: a storehouse has only the stockpile
         _tab = VillageRules.Trains(def) ? _lastTab : TabStock;
@@ -570,6 +601,7 @@ public partial class VillageWindow : Control
         Visible = false;
         _jobsPopup.Visible = false; // 0.13: closes with the window
         _rulesPopup.Visible = false; // 0.17
+        _historyPopup.Visible = false; // 0.36
         BuildingId = 0;
         UnhookInventoryWindow();
         AudioManager.Play(Sfx.InventoryClose);
@@ -636,6 +668,7 @@ public partial class VillageWindow : Control
         WindowPlacement.CenterAvoiding(_panel, GetViewportRect().Size, inv);
         if (_jobsPopup.Visible) _jobsPopup.PlaceOver(_panel.GetRect(), GetViewportRect().Size); // 0.13
         if (_rulesPopup.Visible) _rulesPopup.PlaceOver(_panel.GetRect(), GetViewportRect().Size); // 0.17
+        if (_historyPopup.Visible) _historyPopup.PlaceOver(_panel.GetRect(), GetViewportRect().Size); // 0.36
     }
 
     // ---------------------------------------------------------------- content
@@ -651,6 +684,7 @@ public partial class VillageWindow : Control
         RefreshStock();
         RefreshTake();
         RefreshDeposit();
+        _storeUpgrade.Show(b, _session); // 0.36
         if (VillageRules.Trains(def))
         {
             RefreshTraining(b, def);
@@ -717,6 +751,7 @@ public partial class VillageWindow : Control
     void JobsPressed()
     {
         _rulesPopup.Close(); // 0.17: one window at a time
+        _historyPopup.Close(); // 0.36
         _jobsPopup.Toggle();
         AudioManager.Play(Sfx.UiClick);
         _dirty = true;
@@ -831,7 +866,7 @@ public partial class VillageWindow : Control
         row.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
         row.Disabled = !takeable && key != VillageRules.Food; // 0.31: the Nahrung row folds and unfolds
         row.MouseDefaultCursorShape = takeable || key == VillageRules.Food ? CursorShape.PointingHand : CursorShape.Arrow;
-        row.TooltipText = takeable ? $"{VillageRules.NameOf(key)} auswählen, um es ins Inventar zu nehmen"
+        row.TooltipText = takeable ? DisplayTexts.WithFoodPerPiece($"{VillageRules.NameOf(key)} auswählen, um es ins Inventar zu nehmen", key) // 0.36
             : key == VillageRules.Water ? "Wasser trinkst du am Brunnen (Linksklick) oder an Gewässern; Brunnen füllen den Vorrat auf"
             : "Summe aller Lebensmittel in Nahrungspunkten – die einzelnen Lebensmittel kannst du entnehmen";
         row.Pressed += () => SelectTake(key);
@@ -925,10 +960,12 @@ public partial class VillageWindow : Control
     {
         var t = b.Training ?? new TrainingState();
         var cost = def.TrainCost ?? new List<BuildCost>();
-        _trainCost.Text = $"Kosten: {VillageRules.CostText(cost)} · {CraftingStyle.Seconds(def.TrainSeconds)} je Arbeiter";
+        _trainCost.Text = $"{CraftingStyle.Seconds(def.TrainSeconds)} je Arbeiter · Kosten:";
+        var costRows = TableRules.CostRows(cost, item => _village.Count(Team, item)); // 0.36
+        UiTables.Fill(_trainCosts, costRows);
         var (workers, cap) = _village.Population(Team);
         int queued = VillageRules.Queued(_store.All, Team);
-        _population.Text = $"Arbeiter {workers} / {cap}" + (queued > 0 ? $" · {queued} in Ausbildung" : "");
+        _population.Text = DisplayTexts.Population(workers, _village.Soldiers(Team), cap) + (queued > 0 ? $" · {queued} in Ausbildung" : ""); // 0.36: clear wording
         int max = Math.Min(VillageRules.MaxQueue - t.Queued, cap - workers - queued);
         foreach (var k in cost)
             if (k.Amount > 0) max = Math.Min(max, _village.Count(Team, k.Item) / k.Amount);
@@ -945,6 +982,7 @@ public partial class VillageWindow : Control
                 .Select(k => $"{k.Amount - _village.Count(Team, k.Item)} {VillageRules.NameOf(k.Item)}"));
         _train.Disabled = max <= 0 || _session?.Actions == null;
         _train.Text = max > 0 && _count > 1 ? $"{_count} ausbilden" : "Ausbilden";
+        _train.TooltipText = (reason.Length > 0 ? reason + "\n" : "") + "Kosten je Arbeiter:\n" + UiTables.Rich(costRows); // 0.36
         _reason.Text = reason;
         _reason.Visible = reason.Length > 0;
         _queueText.Text = t.Queued > 0 ? $"In Ausbildung: {t.Queued}" + (t.Status.Length > 0 ? $" · {t.Status}" : "") : "Niemand in Ausbildung";

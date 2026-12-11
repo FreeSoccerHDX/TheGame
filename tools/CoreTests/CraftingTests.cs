@@ -20,9 +20,9 @@ public static class CraftingTests
         add("craft: recipes.json loads, references known items, at least one recipe needs only one tree", RecipesFile);
         add("craft: recipe loader skips bad entries, keeps old data on broken JSON", RecipeLoaderRobustness);
         add("craft: max units, free after queue, missing text", IngredientMath);
-        add("craft: queue – ingredients taken only when a unit is finished, next unit starts then", QueueAndCompletion);
+        add("craft: queue – 0.36: ingredients taken when a unit starts, next unit starts at completion", QueueAndCompletion);
         add("craft: refused without ingredients, unknown recipe, count ≤ 0; count clamped; queue limit", Refusals);
-        add("craft: missing ingredients at completion cancel the job, the queue moves on", MissingAtCompletion);
+        add("craft: missing ingredients at a unit start cancel the job, the queue moves on; held ingredients come back on cancel and are saved (0.36)", MissingAtCompletion);
         add("craft: full inventory drops the result as a pile at the player", FullInventoryPile);
         add("craft: cancel running, waiting and all jobs", Cancel);
         add("craft: two players craft independently; leaving drops the queue", TwoPlayers);
@@ -227,11 +227,11 @@ public static class CraftingTests
         Assert.Equal(500.0, job.StartedAt, "starts now");
         Assert.Near(planks.HandcraftSeconds, job.Duration, 1e-6, "handcraft duration");
         Assert.True(changed > 0, "Changed raised");
-        Assert.Equal(4, w.Inv.Count(Wood), "nothing taken when queued");
+        Assert.Equal(3, w.Inv.Count(Wood), "0.36: the running unit took its wood at the start");
         var q = w.Sink.Of<CraftQueueEvent>(Me);
         Assert.Equal(1, q.Count, "queue event sent");
         Assert.Equal(1, q[0].Jobs.Count, "with the job");
-        Assert.Equal(0, w.Sink.Of<InventorySyncEvent>(Me).Count, "no inventory change yet");
+        Assert.Equal(1, w.Sink.Of<InventorySyncEvent>(Me).Count, "0.36: inventory synced at the start");
         w.Sink.Clear();
 
         // A second command for a waiting recipe; same recipe merges into the last job.
@@ -247,13 +247,13 @@ public static class CraftingTests
         w.Sink.Clear();
 
         Run(w, planks.HandcraftSeconds - 0.25);
-        Assert.Equal(4, w.Inv.Count(Wood), "not finished before the duration");
+        Assert.Equal(3, w.Inv.Count(Wood), "not finished before the duration");
         Run(w, 0.5);
-        Assert.Equal(3, w.Inv.Count(Wood), "one wood taken at completion");
+        Assert.Equal(2, w.Inv.Count(Wood), "0.36: the next unit took its wood when it started");
         Assert.Equal(2, w.Inv.Count(Planks), "two planks made");
         Assert.Equal(1, w.Queue.Current.Count, "one unit left");
         Assert.True(w.Queue.Current.StartedAt > 500 + planks.HandcraftSeconds - 0.2, "next unit started at completion");
-        Assert.Equal(1, w.Sink.Of<InventorySyncEvent>(Me).Count, "inventory synced");
+        Assert.True(w.Sink.Of<InventorySyncEvent>(Me).Count >= 1, "inventory synced");
         var gain = w.Sink.Of<ItemsGainedEvent>(Me).Single();
         Assert.Equal(Planks, gain.Item, "gain item");
         Assert.Equal(2, gain.Count, "gain count");
@@ -329,24 +329,28 @@ public static class CraftingTests
         w.Inv.Add(Stone, 3);
         w.Authority.Handle(Me, new CraftCommand("recipe.stone_axe", 2)); // enough for one
         w.Authority.Handle(Me, new CraftCommand("recipe.planks", 1));
+        w.Sink.Clear();
         Run(w, R("recipe.stone_axe").HandcraftSeconds + 0.2);
         Assert.Equal(2, Owned(w.Inv, "item.stone_axe"), "first axe made");
-        Assert.Equal(1, w.Queue.Current.Count, "one axe left");
-        w.Sink.Clear();
-        Run(w, R("recipe.stone_axe").HandcraftSeconds + 0.2);
-        Assert.Equal(2, Owned(w.Inv, "item.stone_axe"), "no second axe");
+        // 0.36: the second axe can not start (its ingredients are taken at the start): cancelled, the queue moves on.
         Assert.Equal("recipe.planks", w.Queue.Current?.RecipeId, "the queue moved on to the planks");
+        Assert.Equal(0, w.Inv.Count(Wood), "0.36: the planks took their wood when they started");
         var notice = w.Sink.Of<NoticeEvent>(Me).Single();
         Assert.True(notice.Warning && notice.Text.Contains("abgebrochen") && notice.Text.Contains("„Steinaxt“"), $"cancel notice ({notice.Text})");
-        Assert.Equal(0, w.Sink.Of<ItemsGainedEvent>(Me).Count, "nothing gained");
-
-        // Ingredients disappear while queued (e.g. dropped): the job is cancelled at completion.
-        w.Inv.Remove(Wood, 1);
-        w.Sink.Clear();
+        Assert.Equal(1, w.Sink.Of<ItemsGainedEvent>(Me).Count, "only the first axe gained");
         Run(w, R("recipe.planks").HandcraftSeconds + 0.2);
-        Assert.Equal(0, w.Queue.Count, "planks cancelled");
-        Assert.Equal(0, w.Inv.Count(Planks), "no planks");
-        Assert.Equal(1, w.Sink.Of<NoticeEvent>(Me).Count, "notice");
+        Assert.Equal(0, w.Queue.Count, "planks done");
+        Assert.Equal(2, w.Inv.Count(Planks), "planks made from the held wood");
+
+        // 0.36: a running unit's ingredients can not be thrown away; cancelling gives them back.
+        w.Inv.Add(Wood, 1);
+        w.Authority.Handle(Me, new CraftCommand("recipe.planks", 1));
+        Assert.Equal(0, w.Inv.Count(Wood), "taken when the unit starts");
+        Assert.Equal(1, w.Inv.CraftHeld.Count, "held");
+        Assert.True(w.Inv.ToSaveData().Any(d => d.Item == Wood && d.Count == 1), "a save keeps the held wood");
+        w.Authority.Handle(Me, new CancelCraftCommand(0));
+        Assert.Equal(1, w.Inv.Count(Wood), "cancel gives it back");
+        Assert.Equal(0, w.Inv.CraftHeld.Count, "nothing held any more");
     }
 
     static void FullInventoryPile()

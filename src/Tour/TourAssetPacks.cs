@@ -101,7 +101,8 @@ public partial class Main
             }
             await Wait(1.0);
             await Shot(dir, "assetpacks_model");
-            GD.Print($"[auto] assetpacks: no new warnings ok={!ModLoader.Warnings.Any(w => w.Contains("asset_example") || w.Contains("Asset-Beispiel"))} ({ModLoader.Warnings.Count} mod warnings)");
+            var packWarnings = ModLoader.Warnings.Where(w => w.Contains("asset_example") || w.Contains("Asset-Beispiel")).ToList();
+            GD.Print($"[auto] assetpacks: no new warnings ok={packWarnings.Count == 0} ({ModLoader.Warnings.Count} mod warnings{(packWarnings.Count > 0 ? ": " + string.Join(" / ", packWarnings) : "")})");
         }
         catch (Exception e)
         {

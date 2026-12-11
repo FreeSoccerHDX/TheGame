@@ -99,35 +99,35 @@ public partial class Main
             await Shot(dir, "combat_wolf_dead");
             GD.Print($"[auto] combat: wolf died {died}, death seen {units.DeathsSeen - deaths0}, loot {loot} (hides {hides0} -> {inv.Count("item.hide")}), hero health {_session.Vitals?.Health:0}, attacking {p.IsAttacking} ok={died && units.DeathsSeen > deaths0 && loot && !p.IsAttacking}");
 
-            // 3) Workers defend themselves against a wolf.
+            // 3) 0.36: a worker bitten by a wolf runs to a shelter (no longer fights back; GameAuthority.WorkerSafety.cs).
             for (int i = 0; i < 3; i++) workers.Add(_authority.SpawnWorker(team, p.WorldX - 1.5 + i * 1.3, p.WorldZ - 4));
             await Wait(0.5);
             _authority.Handle(me, new DebugSpawnEnemyCommand(CombatRules.Wolf, p.WorldX + 1, p.WorldZ - 10, 1));
             var wolf2 = _session.Units.All.Where(CombatRules.IsHostile).OrderByDescending(u => u.Id).FirstOrDefault(); // the one just spawned
             // In the full tour 50+ village workers stand around: the wolf bites the nearest one, which need not be one of
-            // ours, and any worker it bites (and the idle ones close by) fights back. Count every worker of the team.
-            var defenders = new HashSet<long>();
-            void NoteDefenders()
+            // ours. Count every worker of the team that it bit.
+            var bitten = new HashSet<long>();
+            var fled = new HashSet<long>();
+            bool workerFought = false;
+            void NoteWorkers()
             {
-                if (wolf2 == null) return;
                 foreach (var u in _session.Units.All)
-                    if (u.Team == team && u.Kind == UnitRules.Worker && u.Order == UnitOrder.Attack && u.Target == wolf2.Id) defenders.Add(u.Id);
+                {
+                    if (u.Team != team || u.Kind != UnitRules.Worker) continue;
+                    if (u.Damage > 0) bitten.Add(u.Id);
+                    if (u.Order == UnitOrder.Flee) fled.Add(u.Id);
+                    if (wolf2 != null && u.Order == UnitOrder.Attack && u.Target == wolf2.Id) workerFought = true;
+                }
             }
-            bool defended = await WaitFor(() =>
+            bool ran = await WaitFor(() =>
             {
-                NoteDefenders();
-                return defenders.Count > 0;
+                NoteWorkers();
+                return fled.Count > 0;
             }, 20);
             await Wait(1.0);
+            NoteWorkers();
             await Shot(dir, "combat_workers_defend");
-            int killed0 = units.DeathsSeen;
-            bool won = await WaitFor(() =>
-            {
-                NoteDefenders();
-                return wolf2 == null || _session.Units.Get(wolf2.Id) == null
-                       || defenders.All(id => _session.Units.Get(id) is not { Order: UnitOrder.Attack });
-            }, 40);
-            GD.Print($"[auto] combat: workers fight wolf #{wolf2?.Id}: defended {defended} by {defenders.Count} worker(s) (#{string.Join(", #", defenders.Take(6))}), wolf gone {wolf2 != null && _session.Units.Get(wolf2.Id) == null}, worker jobs '{string.Join("', '", workers.Select(id => _session.Units.Get(id) is { } u ? UnitRules.JobText(u) : "tot"))}' ok={wolf2 != null && defended && won}");
+            GD.Print($"[auto] combat: wolf #{wolf2?.Id} bites workers: {bitten.Count} bitten, {fled.Count} ran to a shelter (#{string.Join(", #", fled.Take(6))}), fought back {workerFought}, worker jobs '{string.Join("', '", workers.Select(id => _session.Units.Get(id) is { } u ? UnitRules.StatusText(u) : "tot"))}' ok={wolf2 != null && ran && !workerFought}");
             _authority.ClearEnemies();
 
             // 4) Alarm: every worker runs to the town centre; all-clear sends them back.
@@ -151,14 +151,21 @@ public partial class Main
             v.Set(v.Food, v.Water, 12);
             inv.Add("item.wood", 3);
             int respawns0 = p.Respawns;
+            // 0.36: the hero stands up on the first spot around the town centre with no enemy within 30 m
+            // (RespawnRules); the pack near the old spot can push him out to a farther ring.
+            bool? safeSpot = null;
+            void OnSafe(int net, double rx, double rz, bool safe) { if (net == me) safeSpot = safe; }
+            _authority.HeroRespawnedSafe += OnSafe;
             _authority.Handle(me, new DebugSpawnEnemyCommand(CombatRules.Wolf, p.WorldX + 2.5, p.WorldZ + 2, 2));
             bool defeated = await WaitFor(() => p.Respawns > respawns0, 30);
+            _authority.HeroRespawnedSafe -= OnSafe;
             await Wait(0.8);
             rig.SnapToTarget();
             await Wait(0.5);
             await Shot(dir, "combat_respawn");
             double dTc = tf.DistanceTo(p.WorldX, p.WorldZ);
-            GD.Print($"[auto] combat: hero defeated {defeated}, stands {dTc:0.0} m from the town centre, health {_session.Vitals?.Health:0}, wood {inv.Count("item.wood")} ok={defeated && dTc < 5 && inv.Count("item.wood") == 0}");
+            bool spotOk = dTc < 5 || (safeSpot == true && dTc < RespawnRules.Rings[^1] + 3);
+            GD.Print($"[auto] combat: hero defeated {defeated}, stands {dTc:0.0} m from the town centre (safe spot {safeSpot?.ToString() ?? "-"}), health {_session.Vitals?.Health:0}, wood {inv.Count("item.wood")} ok={defeated && spotOk && inv.Count("item.wood") == 0}");
         }
         catch (Exception e)
         {
@@ -277,7 +284,7 @@ public partial class Main
         int left = store.All.Count(u => CombatRules.IsHostile(u) && u.Kind == CombatRules.Wolf && Dist(u.X, u.Z, fx, fz) < 60);
         int alive = own.Count(u => store.Get(u.Id) != null);
         GD.Print(Inv($"[mp] combat: own workers nearby {own.Count}, alive {alive}"));
-        GD.Print(Inv($"[mp] combat: hero defeated={fell} fell at ({fx:0.0}, {fz:0.0}) stands at ({p.WorldX:0.0}, {p.WorldZ:0.0}) {dTc:0.0} m from the town centre stayed={stayed} health={_session.Vitals.Health:0} pack-left={left} ok={fell && dTc < 6 && stayed && left == 0}"));
+        GD.Print(Inv($"[mp] combat: hero defeated={fell} fell at ({fx:0.0}, {fz:0.0}) stands at ({p.WorldX:0.0}, {p.WorldZ:0.0}) {dTc:0.0} m from the town centre stayed={stayed} health={_session.Vitals.Health:0} pack-left={left} ok={fell && dTc < RespawnRules.Rings[^1] + 10 && stayed && left == 0}"));
     }
 
     /// <summary>Observer side: logs enemies (join, arrival, health changes, removal) and hits ("[mp] enemy…", "[mp] hit …").</summary>

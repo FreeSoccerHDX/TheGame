@@ -96,7 +96,7 @@ public partial class WorkerRulesPopup : PanelContainer
         foreach (var b in new[] { _addStock, _addSquad, _addAlarm }) add.AddChild(b);
 
         var hint = CraftingStyle.Text("Regeln werden jede Sekunde geprüft. Eine Vorratsregel gibt nach, wenn der Vorrat 10 % über der Schwelle liegt. "
-            + "Spätere Regeln gehen vor. Die Stufe kommt aus dem Skillbaum „Führung“ (Taste K) und gilt für alle Arbeiter des Dorfes.", 12, UiTheme.TextDim);
+            + "Spätere Regeln gehen vor. Die Stufe kommt aus der Forschung im Dorfzentrum und gilt für alle Arbeiter des Dorfes.", 12, UiTheme.TextDim);
         hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         hint.CustomMinimumSize = new Vector2(760, 0);
         col.AddChild(hint);
@@ -160,8 +160,8 @@ public partial class WorkerRulesPopup : PanelContainer
         _enabled = enabled;
         _rules = (data.Rules ?? new List<WorkerRule>()).Where(r => r != null).Select(r => r.Clone()).ToList();
         _level.Text = $"Arbeiter-Intelligenz {IntelligenceRules.LevelText(level)}" + (data.RuleAlarm ? " · Alarm durch Regel" : "");
-        string next = level < IntelligenceRules.RulesLevel ? "Regeln ab Stufe 3: Skillbaum „Führung“, „Vorausschauende Arbeiter“ (Taste K)."
-            : level < IntelligenceRules.CoordinationLevel ? "Trupps und Alarm bei Feinden ab Stufe 4: „Koordination“ im Skillbaum „Führung“." : "";
+        string next = level < IntelligenceRules.RulesLevel ? "Regeln ab Stufe 3: Forschung „Vorausschauende Arbeiter“ im Dorfzentrum."
+            : level < IntelligenceRules.CoordinationLevel ? "Trupps und Alarm bei Feinden ab Stufe 4: Forschung „Koordination“ im Dorfzentrum." : "";
         _levelInfo.Text = $"{IntelligenceRules.Description(level)} {next}".Trim();
         foreach (var c in _rows.GetChildren())
         {

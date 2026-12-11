@@ -257,6 +257,17 @@ public sealed partial class GameAuthority
                     e.Effects.Add(done >= 0 ? $"+{done} {EventRules.ItemName(x.Item)}" : $"−{-done} {EventRules.ItemName(x.Item)}");
                     break;
                 }
+                case "harvest" when Village != null: // 0.36: a food the workers produce, as whole items ("+8 Brot")
+                {
+                    string item = EventRules.HarvestItem(x.Items, it => Village.Count(team, it), EventRng.NextDouble());
+                    if (item == null) break;
+                    int done = StockAdd(team, item, EventRules.HarvestCount(item, x.Amount));
+                    if (done != 0) SyncVillage(team, item);
+                    vars["amount"] = done.ToString(CultureInfo.InvariantCulture);
+                    vars["item"] = EventRules.ItemName(item);
+                    e.Effects.Add($"+{done} {EventRules.ItemName(item)}");
+                    break;
+                }
                 case "buff" when x.Keys is { Count: > 0 } && x.Seconds > 0:
                     EventState.Buffs.RemoveAll(b => b.Label == x.Label && b.Team == team);
                     EventState.Buffs.Add(new EventBuff { Keys = new List<string>(x.Keys), Percent = x.Percent, Until = now + x.Seconds, Label = x.Label ?? e.Title, Event = e.Event, Team = team });

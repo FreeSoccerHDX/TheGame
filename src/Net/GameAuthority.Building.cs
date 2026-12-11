@@ -46,7 +46,7 @@ public sealed partial class GameAuthority
         Func<double, double, float> groundAt, INodeLookup nodes, WorldChanges changes, BuildingStore buildings,
         IEnumerable<(double X, double Z)> players = null, int level = 0)
     {
-        if (def == null || rotation < 0 || rotation > 3) return BuildRules.TextNoRoom;
+        if (def == null || !BuildAngle.Valid(def, rotation)) return BuildRules.TextNoRoom; // 0.36: gates also at 45°
         var f = Footprint.Of(def, x, z, rotation);
         // Levels (stage 11): range, allowed levels, platform support, stairs landing; buildings on
         // platforms skip the ground, node and player checks, overlap counts per level.
@@ -96,7 +96,7 @@ public sealed partial class GameAuthority
             }
         }
 
-        string mineProblem = elevated ? null : MinePlacementProblem(def, f, groundAt, nodes); // 0.13: a mine at rocks or a slope (GameAuthority.Mine.cs)
+        string mineProblem = elevated ? null : MinePlacementProblem(def, f, rotation, groundAt); // 0.13; 0.36: a mine with its back against a rock wall (GameAuthority.Mine.cs)
         if (mineProblem != null) return mineProblem;
 
         if (players != null && !elevated && !LevelRules.IsPlatform(def))
@@ -112,7 +112,7 @@ public sealed partial class GameAuthority
     void PlaceBuilding(int netId, Player p, PlaceBuildingCommand c)
     {
         var def = BuildingDatabase.Get(c.Def);
-        if (def == null || c.Rotation < 0 || c.Rotation > 3) return;
+        if (def == null || !BuildAngle.Valid(def, c.Rotation)) return; // 0.36: gates also at 45°
         string locked = BuildingLocked(TeamOf(netId), def); // 0.12: age and tech requirements (GameAuthority.Tech.cs)
         if (locked != null)
         {
@@ -170,6 +170,7 @@ public sealed partial class GameAuthority
             building.Storage = new List<SlotData>();
             for (int i = 0; i < def.StorageSlots; i++) building.Storage.Add(new SlotData { Slot = i, Item = "", Count = 0 });
         }
+        FixMineVein(building, def); // 0.36: a mine keeps the vein it was placed on (GameAuthority.Mine.cs)
         Buildings.Add(building);
         Sink?.Broadcast(new BuildingUpsertEvent(building.Clone(), netId));
         Events?.Publish(new BuildingPlaced(netId, building.Id, building.Def));

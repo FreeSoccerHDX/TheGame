@@ -13,6 +13,13 @@ public partial class BuildMenu
     /// <summary>The last snap of the mine preview (tests), or null.</summary>
     public MineRules.CliffSpot? MineSnap => _snap;
 
+    /// <summary>0.36 (tests): sets the turn without a preview update (Rotate() lets a mine preview snap again, which may turn it).</summary>
+    public void SetRotation(int rotation)
+    {
+        _rotation = ((rotation % 4) + 4) % 4;
+        _hasCell = false;
+    }
+
     /// <summary>The origin cell for the preview: snapped to a cliff for mines (also sets the rotation), else unchanged.</summary>
     (int X, int Z) SnapMine(int x, int z)
     {

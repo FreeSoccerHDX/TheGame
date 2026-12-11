@@ -99,7 +99,8 @@ public static class BuildingStock
         string name = ItemDatabase.NameOf(e.Item);
         string text = $"{name}: {e.Count} / {e.Capacity}" + (e.Stacks > 1 ? $" ({e.Stacks} Stapel)" : "");
         text += e.Input ? "\nRohstoff – Träger bringen ihn aus dem Dorflager." : "\nErzeugnis – Träger bringen es ins Dorflager.";
-        if (canTake && e.Count > 0) text += "\nKlick: einen Stapel nehmen · Rechtsklick: die Hälfte";
+        // 0.36: no take/put hint in village buildings (only the player inventory and the store explain it)
+        text = DisplayTexts.WithFoodPerPiece(text, e.Item);
         return text;
     }
 }

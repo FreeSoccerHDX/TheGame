@@ -573,7 +573,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         var inventory = _authority.InventoryOf(g.NetId) ?? g.Inventory;
         var state = PlayerState.At(Math.Round(g.GoodX, 3), Math.Round(g.GoodZ, 3));
         state.Facing = g.Facing;
-        state.Inventory = inventory?.ToData();
+        state.Inventory = inventory?.ToSaveData(); // 0.36: with held craft ingredients
         state.Gear = inventory?.GearToData(); // 0.34
         state.Vitals = (_authority.VitalsOf(g.NetId) ?? g.Vitals)?.Clone();
         try

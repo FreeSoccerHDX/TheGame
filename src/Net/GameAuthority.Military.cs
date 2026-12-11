@@ -508,7 +508,7 @@ public sealed partial class GameAuthority
                 _troopBuildings.Remove(id);
                 continue;
             }
-            if (b.Construction != null) continue;
+            if (b.Construction != null || DefenseRules.Wrecked(b)) continue; // 0.36: training pauses below 20 %
             var def = MilitaryRules.Get(q.Queue[0]);
             if (def == null)
             {
@@ -799,6 +799,7 @@ public sealed partial class GameAuthority
             double d = Dist(u.X, u.Z, t.X, t.Z);
             if (d > bestD) continue;
             if (!CombatRules.WithinLeash(postX, postZ, t.X, t.Z, leash)) continue;
+            if (def.Ranged && ShotBlocked(u.X, u.Z, t.X, t.Z)) continue; // 0.36: no archer picks a target behind a wall
             bestD = d;
             best = t;
         }
@@ -810,7 +811,20 @@ public sealed partial class GameAuthority
     {
         double reach = MilitaryRules.AttackReach(def, CombatRules.RadiusOf(t), TroopRangeFactor(u, def));
         double d = Dist(u.X, u.Z, t.X, t.Z);
-        if (d <= reach)
+        bool blocked = def.Ranged && d <= reach && ShotBlockedFor(u.Id, u.X, u.Z, t.X, t.Z);
+        if (blocked)
+        {
+            // 0.36: a wall or gate in the way (only towers shoot over walls). Ordered: walk round it; else let it be.
+            if (!canMove || u.Order != UnitOrder.Attack)
+            {
+                if (u.Activity == UnitActivity.Work) Mark(u, () => u.Activity = UnitActivity.Idle);
+                s.Target = 0;
+                s.Scan = 1.0;
+                return false;
+            }
+            reach = def.Reach + CombatRules.RadiusOf(u) + CombatRules.RadiusOf(t);
+        }
+        if (d <= reach && !blocked)
         {
             StopWalking(b);
             CombatOf(u).HasChase = false;
@@ -860,10 +874,10 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>The arrow to the players near the archer (within their interest area).</summary>
-    void SendTroopArrow(Unit u, Unit t)
+    void SendTroopArrow(Unit u, Unit t, double aimX, double aimZ)
     {
         if (Sink == null) return;
-        var e = new TroopArrowEvent(u.Id, t.Id, Math.Round(u.X, 2), Math.Round(u.Z, 2), Math.Round(t.X, 2), Math.Round(t.Z, 2));
+        var e = new TroopArrowEvent(u.Id, t.Id, Math.Round(u.X, 2), Math.Round(u.Z, 2), Math.Round(aimX, 2), Math.Round(aimZ, 2)); // 0.36: to the aim point
         double r2 = DefenseRules.EventRadius * DefenseRules.EventRadius;
         foreach (var (netId, p) in _players)
         {

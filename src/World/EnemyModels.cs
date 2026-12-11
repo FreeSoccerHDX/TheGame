@@ -48,7 +48,7 @@ public abstract partial class EnemyModel : Node3D
     }
 
     /// <summary>Model of a kind ("wolf", "bandit"; unknown kinds get the wolf).</summary>
-    public static EnemyModel For(string kind) => TroopModels.For(kind) ?? CaveEnemyModels.For(kind) ?? (kind == Game.CombatRules.Bandit ? new BanditModel() : new WolfModel()); // 0.16: cave creatures; 0.33: Reiter, Rammbock, warband (TroopModels.cs)
+    public static EnemyModel For(string kind) => TroopModels.For(kind) ?? CaveEnemyModels.For(kind) ?? (kind is Game.CombatRules.Bandit or Game.WarbandRules.BanditScout ? new BanditModel() : new WolfModel()); // 0.16: cave creatures; 0.33: Reiter, Rammbock, warband (TroopModels.cs)
 
     /// <summary>Height of the top of the model (health bar above it).</summary>
     public abstract float Height { get; }

@@ -64,7 +64,7 @@ public partial class Main
             GD.Print($"[auto] runes: right click in the inventory sets {runes[0] ?? "-"} into slot 1 ok={first}");
 
             // 2) K opens the character window; "Einsetzen" sets the second Rune der Stärke (diminishing).
-            PressKey(Key.K);
+            PressHeroKey(); // 0.36: K is unbound, the hero is the right half of the window on E
             await Frames(4);
             bool opened = w.IsOpen;
             var rect = w.ButtonRect("Socket_" + RuneStrength);

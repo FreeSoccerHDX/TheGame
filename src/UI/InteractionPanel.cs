@@ -125,6 +125,45 @@ public partial class InteractionPanel : Control
         _workBar.Value = Mathf.Clamp(progress, 0f, 1f);
         // Size follows the minimum size (zero-size offsets + grow both), so it stays centred.
         _work.Visible = true;
+        PlaceWork();
+    }
+
+    bool _workAtPlace;
+
+    /// <summary>0.36: the work bar stands above the sapling while the hero pulls one (else centred above the hotbar).</summary>
+    public bool WorkAtPlace => _work.Visible && _workAtPlace;
+    /// <summary>0.36: the work bar's screen rectangle (tests).</summary>
+    public Rect2 WorkRect => _work.Visible ? _work.GetGlobalRect() : new Rect2();
+
+    void PlaceWork()
+    {
+        Vector2 at = default;
+        bool place = IsInsideTree() && GetTree().GetFirstNodeInGroup(PlayerCharacter.LocalGroup) is PlayerCharacter p
+                     && p.IsInsideTree() && p.PullBarScreen(out at);
+        _workBar.CustomMinimumSize = new Vector2(place ? 150 : 300, _workBar.CustomMinimumSize.Y); // a small bar at the sapling
+        _workLabel.AddThemeFontSizeOverride("font_size", place ? 14 : 16);
+        if (place)
+        {
+            _work.Size = Vector2.Zero;
+            var size = _work.GetCombinedMinimumSize();
+            var screen = GetViewportRect().Size;
+            var pos = at / Mathf.Max(0.01f, GetGlobalTransform().Scale.X) - new Vector2(size.X * 0.5f, size.Y);
+            pos.X = Mathf.Clamp(pos.X, EdgeMargin, Mathf.Max(EdgeMargin, screen.X - size.X - EdgeMargin));
+            pos.Y = Mathf.Clamp(pos.Y, EdgeMargin, Mathf.Max(EdgeMargin, screen.Y - size.Y - EdgeMargin));
+            _work.SetAnchorsPreset(LayoutPreset.TopLeft);
+            _work.Size = size;
+            _work.Position = pos.Round();
+            _workAtPlace = true;
+        }
+        else if (_workAtPlace)
+        {
+            _workAtPlace = false;
+            _work.SetAnchorsPreset(LayoutPreset.CenterBottom);
+            _work.GrowHorizontal = GrowDirection.Both;
+            _work.GrowVertical = GrowDirection.Begin;
+            _work.OffsetLeft = _work.OffsetRight = 0;
+            _work.OffsetTop = _work.OffsetBottom = -WorkBarBottom;
+        }
     }
 
     public void HideWork() => _work.Visible = false;

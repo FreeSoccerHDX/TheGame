@@ -472,7 +472,7 @@ public partial class CraftingWindow : Control
         _queueDirty = false;
         if (_rows.Count == 0 && HandRecipes().Count > 0) BuildRecipeRows();
         var jobs = _queue?.Jobs ?? (IReadOnlyList<CraftJob>)Array.Empty<CraftJob>();
-        var free = RecipeRules.FreeAfterQueue(_inventory, jobs);
+        var free = RecipeRules.FreeAfterQueue(_inventory, jobs, firstHeld: jobs.Count > 0); // 0.36: the running unit already took its ingredients
         var have = RecipeRules.Counts(_inventory);
 
         // List: how many of each recipe the free ingredients are enough for.

@@ -153,6 +153,8 @@ public static class UnitStrikeTests
         var arrow = w.Sink.Sent.FirstOrDefault(s => s.E is TroopArrowEvent e && e.Unit == a.Id);
         Assert.True(strikes.Count >= 1 && hits.Count >= 1 && arrow.E != null, $"draw {strikes.Count}, hits {hits.Count}, arrow {arrow.E != null}");
         Assert.Near(wu, arrow.At - strikes[0].At, 0.08, "the arrow leaves at the end of the draw");
-        Assert.Near(wu, hits[0] - strikes[0].At, 0.08, "and hits then");
+        var ta = (TroopArrowEvent)arrow.E;
+        double flight = ProjectileRules.FlightSeconds(Math.Sqrt((ta.ToX - ta.FromX) * (ta.ToX - ta.FromX) + (ta.ToZ - ta.FromZ) * (ta.ToZ - ta.FromZ)));
+        Assert.Near(wu + flight, hits[0] - strikes[0].At, 0.1, "0.36: and hits when the arrow arrives (draw + flight)");
     }
 }

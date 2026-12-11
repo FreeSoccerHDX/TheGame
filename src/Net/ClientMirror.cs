@@ -194,6 +194,10 @@ public sealed class ClientMirror : IGameActions
             case BuildingUpsertEvent bu:
                 if (bu.Building != null) Buildings?.Upsert(bu.Building);
                 break;
+            case BuildingsPlacedEvent bl when bl.Buildings != null: // 0.36: a drawn wall/fence line in one event
+                foreach (var b in bl.Buildings)
+                    if (b != null) Buildings?.Upsert(b);
+                break;
             case BuildingRemovedEvent br:
                 Buildings?.Remove(br.Id);
                 break;

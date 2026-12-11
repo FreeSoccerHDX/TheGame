@@ -75,6 +75,8 @@ public sealed class TechDef
     public List<TechEffect> Effects { get; set; } = new();
     /// <summary>Building or recipe ids that stay locked until this tech is researched.</summary>
     public List<string> Unlocks { get; set; } = new();
+    /// <summary>0.36: worker intelligence level 1..4 this tech gives the team (0 = none; the former "Führung" skills, Intelligence.cs).</summary>
+    public int WorkerLevel { get; set; }
 }
 
 /// <summary>All ages and techs (loaded by GameData from data/ages.json and data/techs.json).</summary>
@@ -188,6 +190,7 @@ public static class TechDatabase
             if (string.IsNullOrWhiteSpace(t.Area)) t.Area = null;
             if (string.IsNullOrWhiteSpace(t.Age)) t.Age = null;
             if (string.IsNullOrWhiteSpace(t.Building)) t.Building = null;
+            t.WorkerLevel = Math.Clamp(t.WorkerLevel, 0, IntelligenceRules.MaxLevel); // 0.36
             result.Add(t);
         }
         _techs = result;
@@ -357,8 +360,15 @@ public sealed class ResearchJob
     public long BuildingId { get; set; }
     /// <summary>Seconds of research done (at speed 1).</summary>
     public double Progress { get; set; }
+    /// <summary>
+    /// 0.36: progress seconds per real second the authority currently gives this job (research speed and the tests'
+    /// age scale; 0 = waiting). Set by the authority's tick and sent with every TechEvent, so the displays move on at the
+    /// server's speed between the half-second updates instead of guessing it. Not needed in saves (0 = unknown).
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public double Rate { get; set; }
 
-    public ResearchJob Clone() => new() { Id = Id, BuildingId = BuildingId, Progress = Progress };
+    public ResearchJob Clone() => new() { Id = Id, BuildingId = BuildingId, Progress = Progress, Rate = Rate };
 }
 
 /// <summary>Research state of one team (save file and network form).</summary>
@@ -369,12 +379,15 @@ public sealed class TechTeamData
     public string Age { get; set; }
     public List<string> Researched { get; set; } = new();
     public List<ResearchJob> Queue { get; set; } = new();
+    /// <summary>0.36: the team's worker intelligence level as the authority last saw it (null = 2; research window: the ladder of the worker techs).</summary>
+    public int? WorkerLevel { get; set; }
     public bool Has(string techId) => techId != null && Researched.Contains(techId);
 
     public TechTeamData Clone() => new()
     {
         Team = Team,
         Age = Age,
+        WorkerLevel = WorkerLevel,
         Researched = new List<string>(Researched ?? new List<string>()),
         Queue = (Queue ?? new List<ResearchJob>()).Where(j => j != null).Select(j => j.Clone()).ToList(),
     };
@@ -530,6 +543,7 @@ public static class TechRules
         if (t?.Has(tech.Id) == true) return TextAlreadyDone;
         if (t?.Queue?.Any(j => j.Id == tech.Id) == true) return TextAlreadyQueued;
         if (Math.Max(0, TechDatabase.AgeIndex(tech.Age)) > AgeIndex(t)) return $"Benötigt: Zeitalter {AgeName(tech.Age)}";
+        if (WorkerTechProblem(tech, t) is { } worker) return worker; // 0.36: the worker intelligence ladder
         var missing = tech.Requires.Where(r => t?.Has(r) != true).ToList();
         if (missing.Count > 0) return $"Benötigt: {string.Join(", ", missing.Select(NameOf))}";
         return null;
@@ -568,10 +582,48 @@ public static class TechRules
         reason = null;
         if (tech == null) return TechStatus.Locked;
         if (t?.Has(tech.Id) == true) return TechStatus.Done;
+        if (GivenWorkerLevel(tech, t)) return TechStatus.Done; // 0.36: a level the workers already have (world start)
         var job = t?.Queue?.FirstOrDefault(j => j.Id == tech.Id);
         if (job != null) return IsRunning(job, t) ? TechStatus.Researching : TechStatus.Queued;
         reason = TechProblem(tech, t);
         return reason == null ? TechStatus.Available : TechStatus.Locked;
+    }
+
+    // ---------------------------------------------------------------- 0.36: worker intelligence as research
+
+    /// <summary>"Nicht nötig: …" when the workers already have the tech's level (the world started there).</summary>
+    public const string TextWorkerLevelGiven = "Nicht nötig: Die Arbeiter haben diese Stufe schon";
+
+    /// <summary>The team's worker intelligence level as its tech data knows it (null = <see cref="IntelligenceRules.BaseLevel"/>).</summary>
+    public static int WorkerLevelOf(TechTeamData t) => Math.Clamp(t?.WorkerLevel ?? IntelligenceRules.BaseLevel, 0, IntelligenceRules.MaxLevel);
+
+    /// <summary>The highest worker level the team's researched techs give (0 = none).</summary>
+    public static int ResearchedWorkerLevel(TechTeamData t)
+    {
+        int level = 0;
+        foreach (var id in t?.Researched ?? new List<string>())
+            if (TechDatabase.Get(id) is { WorkerLevel: > 0 } d && d.WorkerLevel > level) level = d.WorkerLevel;
+        return level;
+    }
+
+    /// <summary>The worker tech of a level (null = none loaded).</summary>
+    public static TechDef WorkerTech(int level) => level <= 0 ? null : TechDatabase.All.FirstOrDefault(d => d.WorkerLevel == level);
+
+    /// <summary>True when a worker tech's level is already reached without it (not researched: the world started there).</summary>
+    public static bool GivenWorkerLevel(TechDef tech, TechTeamData t) =>
+        tech is { WorkerLevel: > 0 } && t?.Has(tech.Id) != true && WorkerLevelOf(t) >= tech.WorkerLevel;
+
+    /// <summary>
+    /// Fixed order of the worker techs: a level already reached is not needed, a level needs the one below it
+    /// (researched or given by the world start); null = fine or not a worker tech.
+    /// </summary>
+    public static string WorkerTechProblem(TechDef tech, TechTeamData t)
+    {
+        if (tech is not { WorkerLevel: > 0 }) return null;
+        int level = WorkerLevelOf(t);
+        if (level >= tech.WorkerLevel) return TextWorkerLevelGiven;
+        if (level < tech.WorkerLevel - 1) return $"Benötigt: {WorkerTech(tech.WorkerLevel - 1)?.Name ?? IntelligenceRules.LevelText(tech.WorkerLevel - 1)}";
+        return null;
     }
 
     /// <summary>True for the first job of its building (the one being worked on).</summary>
@@ -592,6 +644,7 @@ public static class TechRules
             KeyMove => $"{v} % Laufgeschwindigkeit der Arbeiter",
             KeyBuild => $"{v} % Baugeschwindigkeit",
             KeyStorage => $"{v} % Lagerkapazität (Dorfzentrum und alle Lager)",
+            StoreRules.KeyLevels => "Schaltet eine Ausbaustufe „Lagerplatz“ frei (jedes Lager einzeln ausbauen, +30 % Platz)", // 0.36
             KeyResearch => $"{v} % Forschungsgeschwindigkeit",
             KeyTrain => $"{v} % Ausbildungstempo neuer Arbeiter",
             KeyProduction => $"{v} % Arbeitstempo von Mühle, Säge und Ofen",
@@ -814,7 +867,10 @@ public sealed class TechStore
         t.Researched = (t.Researched ?? new List<string>()).Where(s => !string.IsNullOrEmpty(s)).Distinct().ToList();
         t.Queue = (t.Queue ?? new List<ResearchJob>()).Where(j => j != null && !string.IsNullOrEmpty(j.Id)).ToList();
         foreach (var j in t.Queue)
+        {
             if (!double.IsFinite(j.Progress) || j.Progress < 0) j.Progress = 0;
+            if (!double.IsFinite(j.Rate) || j.Rate < 0) j.Rate = 0; // 0.36
+        }
         if (string.IsNullOrWhiteSpace(t.Age)) t.Age = null;
         return t;
     }

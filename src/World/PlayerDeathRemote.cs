@@ -47,6 +47,7 @@ public partial class RemotePlayer
             _model.Rotation = new Vector3(0f, _pose.Facing, 0f);
         }
         GD.Print($"[death] player {Info?.NetId} stands again at ({x:0.0}, {z:0.0})");
+        SpawnShield.Attach(this); // 0.36: the others see his protection too
     }
 
     /// <summary>Per frame: true = the death handles this frame (no movement).</summary>

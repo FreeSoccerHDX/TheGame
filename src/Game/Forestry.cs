@@ -27,6 +27,10 @@ public static class ForestryRules
 {
     public const string SaplingBroadleaf = "item.sapling_broadleaf";
     public const string SaplingConifer = "item.sapling_conifer";
+    /// <summary>0.36: the Holzfällerhütte – no workers, a movable work area: with one, automatic woodcutters fell only in such areas.</summary>
+    public const string WoodcutterHut = "building.woodcutter_hut";
+    /// <summary>0.36: radius of a woodcutter hut's work area (m).</summary>
+    public const double WoodcutterRange = 20;
 
     /// <summary>Game seconds a stump stays visible after the tree fell (random per node in this range).</summary>
     public const double StumpMinSeconds = 180, StumpMaxSeconds = 300;
@@ -130,6 +134,7 @@ public static class ForestryRules
             case FoodRules.Hunter: return FoodRules.HuntMax;
             case FoodRules.Gatherer: return FoodRules.GatherRange;
             case FoodRules.Fisher: return FoodRules.FishRange + Math.Max(def.SizeX, def.SizeZ) * 0.5;
+            case WoodcutterHut: return WoodcutterRange; // 0.36
         }
         if (DefenseRules.IsTower(def)) return def.Defense.Range; // 0.14: the watchtower's range
         if (def.PowerRange > 0) return def.PowerRange; // 0.16: a power pole's fixed reach (preview, window, hover)
@@ -137,7 +142,7 @@ public static class ForestryRules
     }
 
     /// <summary>The work area of this building type can be moved (forester, hunter, gatherer).</summary>
-    public static bool AreaMovable(string def) => def is FoodRules.Forester or FoodRules.Hunter or FoodRules.Gatherer;
+    public static bool AreaMovable(string def) => def is FoodRules.Forester or FoodRules.Hunter or FoodRules.Gatherer or WoodcutterHut; // 0.36: Holzfällerhütte
 
     /// <summary>Centre of a building's work area: the moved centre, else the middle of the footprint.</summary>
     public static (double X, double Z) AreaCentre(Building b)

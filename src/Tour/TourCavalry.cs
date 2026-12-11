@@ -53,6 +53,7 @@ public partial class Main
             var sdef = BuildingDatabase.Get(MilitaryRules.Stable);
             _authority.VillageDeposit(team, "item.wood", 300);
             _authority.VillageDeposit(team, "item.stone", 100);
+            _authority.VillageDeposit(team, "item.planks", 60); // 0.36: Handwerk research costs planks
             _authority.VillageDeposit(team, "item.bread", 120);
             _authority.VillageDeposit(team, "item.apple", 120);
             _authority.VillageDeposit(team, "item.dried_meat", 120);
@@ -486,6 +487,7 @@ public partial class Main
                 _session.Actions.Send(new DebugGrantCommand(VillageRules.Food, 400));
                 _session.Actions.Send(new DebugGrantCommand("item.wood", 400));
                 _session.Actions.Send(new DebugGrantCommand("item.stone", 120));
+                _session.Actions.Send(new DebugGrantCommand("item.planks", 60)); // 0.36: Handwerk research costs planks
                 TourGrantWeapons(); // 0.34: Reiter pay a sword
                 await WaitFor(() => !InGame || _session.Village.Count(team, "item.stone") >= 100 && _session.Buildings.All.Any(b => b.Def == MilitaryRules.Stable && b.X == sx && b.Z == sz), 15);
                 var stable = _session.Buildings.All.FirstOrDefault(b => b.Def == MilitaryRules.Stable && b.X == sx && b.Z == sz);
@@ -540,6 +542,10 @@ public partial class Main
                 await WaitFor(() => !InGame || !_session.Units.All.Any(u => u.Team == team && MilitaryRules.IsSoldier(u)), 10);
                 _session.Actions.Send(new DebugTroopsCommand("unlock", MilitaryRules.TechRam));
                 await WaitFor(() => !InGame || _session.Tech.Of(team).Has(MilitaryRules.TechRam), 10);
+                // 0.36: the ram costs stone and wood from the stockpile; the steps before may have used it up ("Dem Dorf fehlen: 20 Stein")
+                foreach (var item in new[] { "item.stone", "item.wood" })
+                    if (_session.Village.Count(team, item) < 60) _session.Actions.Send(new DebugGrantCommand(item, 60 - _session.Village.Count(team, item)));
+                await WaitFor(() => !InGame || (_session.Village.Count(team, "item.stone") >= 60 && _session.Village.Count(team, "item.wood") >= 60), 5);
                 _session.Actions.Send(new TrainTroopsCommand(barracks.Id, MilitaryRules.Ram, 1));
                 await WaitFor(() => !InGame || _session.Buildings.Get(barracks.Id)?.Troops?.Queue?.Count == 1, 10);
                 for (int i = 0; i < 4 && Mine(MilitaryRules.Ram).Count < 1; i++)

@@ -202,8 +202,7 @@ public partial class StationWindow : Control
         _output = CraftingStyle.Quiet(UiTheme.HBox(6));
         right.AddChild(_output);
         for (int i = 0; i < StationCraftRules.OutputSlots; i++) _output.AddChild(MakeSlot(i));
-        var hint = CraftingStyle.Text("Klick: ins Inventar · Rechtsklick: Hälfte", 13, UiTheme.TextDim);
-        right.AddChild(hint);
+        // 0.36: no "Klick: ins Inventar" hint in buildings (only the player inventory and the store explain it); the slots' tooltips say it
     }
 
     Button MakeSlot(int index)
@@ -422,6 +421,7 @@ public partial class StationWindow : Control
         RefreshOrders(s);
         RefreshOutput(s);
         _status.Text = s.Orders?.Count > 0 || s.Status == StationCraftRules.StatusOutputFull ? s.Status : "";
+        if (DefenseRules.Wrecked(b)) _status.Text = DefenseRules.TextWrecked; // 0.36: below 20 % it does not work
         _status.AddThemeColorOverride("font_color", s.Status == StationCraftRules.StatusOutputFull ? UiTheme.Warning : s.Working ? UiTheme.Positive : UiTheme.TextDim);
         if (s.Produced > _lastProduced && _lastProduced >= 0) AudioManager.Play(Sfx.CraftDone);
         _lastProduced = s.Produced;

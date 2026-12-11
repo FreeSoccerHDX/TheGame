@@ -151,7 +151,7 @@ public partial class Main
             var cost = UpgradeRules.Cost(genDef, 2);
             foreach (var c in cost) _authority.Village.Add(team, c.Item, c.Amount);
             bool started = _authority.StartUpgrade(0, gen.Id);
-            if (started) _authority.AddUpgradeWork(gen, 1000);
+            if (started) _authority.AddUpgradeWorkSupplied(gen, 1000);
             _authority.RecomputePower();
             await Wait(1.0);
             float supply = _authority.PowerNetwork(lamp).Supply;

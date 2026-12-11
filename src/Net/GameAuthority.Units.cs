@@ -33,6 +33,8 @@ public sealed partial class GameAuthority
     /// <summary>Weighted A* for workers: in a forest about 7x fewer states for an equally long path (docs/PERFORMANCE.md).</summary>
     const float UnitSearchWeight = 1.3f;
     const double UnitWaypointReach = 0.3;
+    /// <summary>0.36: extra path cost of steep walkable ground for units (NavWorld.SlopeCost; at the walking limit a metre costs 4).</summary>
+    const float UnitSlopeCost = 3f;
 
     public const string TextNotYourUnit = "Diese Einheit gehört dir nicht";
 
@@ -91,6 +93,14 @@ public sealed partial class GameAuthority
         public ItemDef ToolDef;
         /// <summary>0.15: JobTime at which a hungry worker without food looks into the stockpile again (GameAuthority.WorkerFood.cs).</summary>
         public double NextFoodCheck;
+        /// <summary>0.36: the store handling time of the current hand-in/take-out has been waited (StoreHandlingWait).</summary>
+        public bool Handled;
+        // 0.36 (agent F, GameAuthority.WaitReasons.cs / WorkerSafety.cs): wait reason renewal, the felling bag to carry
+        // away, the length of the path just found (targets behind long detours are skipped).
+        public double WaitStamp;
+        public string WaitSeen;
+        public long HaulPile;
+        public double PathLength = -1, PathStraight;
     }
 
     readonly Dictionary<long, UnitBrain> _brains = new();
@@ -179,14 +189,14 @@ public sealed partial class GameAuthority
                 break;
             case UnitOrder.Gather:
             {
-                if (c.Node is not { } id || !Nodes.TryGet(id, out var facts) || Changes.IsDepleted(id)) return 0;
+                if (c.Node is not { } id || !Nodes.TryGet(id, out var facts) || NodeGone(id)) return 0;
                 // Two workers per node: the clicked one first, then the nearest of the same kind around it.
                 var nodes = new List<(ResourceId Id, NodeFacts Facts)> { (id, facts) };
                 int want = (units.Count + 1) / 2;
                 if (want > 1)
                 {
                     nodes.AddRange(Nodes.Near(facts.X, facts.Z, UnitRules.NextNodeRadius)
-                        .Where(n => n.Id != id && n.Id.Kind == id.Kind && n.Facts.Def != null && !Changes.IsDepleted(n.Id))
+                        .Where(n => n.Id != id && n.Id.Kind == id.Kind && n.Facts.Def != null && !NodeGone(n.Id))
                         .OrderBy(n => Dist(n.Facts.X, n.Facts.Z, facts.X, facts.Z))
                         .Take(want - 1));
                 }
@@ -356,6 +366,8 @@ public sealed partial class GameAuthority
         PlanSearchBudget();
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         var list = SimList();
+        SweepWaitReasons(dt, list); // 0.36: clears worker wait reasons nobody renewed (GameAuthority.WaitReasons.cs)
+        TickDanger(dt); // 0.36: danger spots of fled workers (GameAuthority.WorkerSafety.cs)
         ClassifyUnits(dt, list);
         long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
         long coarse = 0;
@@ -366,6 +378,7 @@ public sealed partial class GameAuthority
             if (b.Unit.Home != 0) // 0.34: asleep in a house or on the way there (GameAuthority.Sleep.cs)
             {
                 var hu = b.Unit;
+                SetWaitReason(hu, hu.Activity == UnitActivity.Inside ? WaitReasons.Sleeping : WaitReasons.GoingToSleep); // 0.36
                 if (hu.Activity == UnitActivity.Inside)
                 {
                     if (SleepInsideStep(hu))
@@ -397,6 +410,7 @@ public sealed partial class GameAuthority
             {
                 // 0.12: a resting worker only compares its rest time (no walking, no search, no sync).
                 b.Unit.VX = b.Unit.VZ = 0f;
+                SetWaitReason(b.Unit, RestReason(b.Unit)); // 0.36 worker status
                 SleepWhileResting(b.Unit); // 0.34: resting long → home to sleep
                 continue;
             }
@@ -502,6 +516,7 @@ public sealed partial class GameAuthority
                 break;
             default:
                 u.Activity = UnitActivity.Idle;
+                if (u.Order == UnitOrder.Idle && !MilitaryRules.IsSoldier(u) && JobOf(u).IdleReason is { } idleWhy) SetWaitReason(u, idleWhy); // 0.36 worker status
                 UnitIdle?.Invoke(u, dt); // 0.12 hook: job decisions for idle units (job system)
                 break;
         }
@@ -526,7 +541,8 @@ public sealed partial class GameAuthority
             FetchToolStep(u, b, dt); // 0.13: to the stockpile for a tool (GameAuthority.Tools.cs)
             return;
         }
-        if (u.Node is not { } id || !NodeFactsOf(b, id, out var facts) || facts.Def == null || Changes.IsDepleted(id))
+        if (b.HaulPile != 0 && HaulFellingStep(u, b, dt)) return; // 0.36: what the felled tree dropped goes to the store first
+        if (u.Node is not { } id || !NodeFactsOf(b, id, out var facts) || facts.Def == null || NodeGone(id))
         {
             if (!NextNode(u, b))
             {
@@ -575,7 +591,7 @@ public sealed partial class GameAuthority
             return;
         }
         var (sx, sz) = StandNear(u, facts.X, facts.Z, facts.ReachRadius + UnitRules.Radius + 0.3);
-        if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed)
+        if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed || (u.Auto && LongDetour(b))) // 0.36: not up and down a slope for a tree
         {
             b.Skip.Add(id); // unreachable: the next one
             Mark(u, () => u.Node = null);
@@ -626,6 +642,19 @@ public sealed partial class GameAuthority
             double off = node.ReachRadius + 0.35;
             var pile = Piles.Drop(node.X + dx / len * off, node.Z + dz / len * off, overflow);
             if (pile != null) Sink?.Broadcast(new PileUpsertEvent(pile.Clone(), 0));
+            if (pile != null && depleted && u.Order == UnitOrder.Gather) (brain ?? Brain(u)).HaulPile = pile.Id; // 0.36: carry the felling bag away first (GameAuthority.WorkerSafety.cs)
+        }
+        else if (depleted && u.Order == UnitOrder.Gather && id.Kind == ResourceKind.Tree)
+        {
+            // 0.36: the last strike dropped nothing, earlier ones did: that bag lies next to the stump.
+            ItemPile near = null;
+            double best = node.ReachRadius + 1.5;
+            foreach (var p in Piles.All)
+            {
+                double d = Dist(p.X, p.Z, node.X, node.Z);
+                if (d <= best) { best = d; near = p; }
+            }
+            if (near != null) (brain ?? Brain(u)).HaulPile = near.Id;
         }
         _unitsDirty.Add(u.Id);
     }
@@ -651,7 +680,7 @@ public sealed partial class GameAuthority
             {
                 if (!NodeCandidate(u, b, id, f)) continue;
                 // Prefer nodes nobody works on yet (a little), then the closest.
-                double d = Dist(u.X, u.Z, f.X, f.Z) + NodeClaims(id, u) * 6.0;
+                double d = Dist(u.X, u.Z, f.X, f.Z) + NodeClaims(id, u) * 6.0 + RiseTo(u, f.X, f.Z) * TargetLevelPenalty; // 0.36: prefers its own level
                 if (d < best)
                 {
                     best = d;
@@ -690,12 +719,13 @@ public sealed partial class GameAuthority
         if (!u.Delivering) Mark(u, () => u.Delivering = true);
         if (b.Wait > 0)
         {
-            u.Activity = UnitActivity.Idle;
+            u.Activity = b.Handled ? UnitActivity.Work : UnitActivity.Idle; // 0.36: handing in at the store
             return false;
         }
         var drop = CachedDropOff(u, b, out var f);
         if (drop == null)
         {
+            SetWaitReason(u, WaitReasons.NoDropOff); // 0.36
             if (!u.NoDropOff) Mark(u, () => u.NoDropOff = true);
             u.Activity = UnitActivity.Idle;
             StopWalking(b);
@@ -708,6 +738,7 @@ public sealed partial class GameAuthority
             StopWalking(b);
             u.Activity = UnitActivity.Idle;
             Face(u, f.CenterX - u.X, f.CenterZ - u.Z);
+            if (DepositOverride == null && StoreHandlingWait(u, b, drop, u.CarryCount, true)) return false; // 0.36: handing in takes time per item
             string item = u.Carry;
             int offered = u.CarryCount;
             int accepted = Math.Clamp(Deposit(u.Team, item, offered), 0, offered);
@@ -726,7 +757,7 @@ public sealed partial class GameAuthority
             });
             if (u.CarryCount > 0 && DepositOverride == null && FreeOf(u.Team, item, fresh: true) <= 0) StoreBlocked(u); // 0.12: full, rest; 0.15: other work
             else if (u.CarryCount > 0) b.Wait = 2.0; // the stockpile took less: try again later
-            else if (accepted > 0 && EndsAfterLoad(u))
+            else if (accepted > 0 && b.HaulPile == 0 && EndsAfterLoad(u)) // 0.36: the felling bag still belongs to this load
             {
                 EndOrderAfterLoad(u); // 0.30 level 0: one load, then wait for the next order (GameAuthority.WorkerMind.cs)
                 return false;
@@ -741,6 +772,7 @@ public sealed partial class GameAuthority
             }
             return u.CarryCount == 0;
         }
+        b.Handled = false;
         var (sx, sz) = StandAt(u, f);
         if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed)
         {
@@ -907,7 +939,11 @@ public sealed partial class GameAuthority
                     return WalkResult.Walking; // next tick
                 }
                 if (++b.Tries > 3) return Fail(u, b);
-                if (cached != null) b.Path = cached;
+                if (cached != null)
+                {
+                    b.Path = cached;
+                    NotePath(b, u.X, u.Z, x, z, cached); // 0.36
+                }
                 else
                 {
                     long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -929,6 +965,7 @@ public sealed partial class GameAuthority
                 b.Search = null;
                 if (s.Path.Count == 0) return Fail(u, b);
                 b.Path = s.Path;
+                NotePath(b, u.X, u.Z, x, z, s.Path); // 0.36: long detours are skipped by automatic gatherers
                 if (!b.NoCache && !hostile) StorePath(u.X, u.Z, x, z, s);
                 b.NoCache = false;
             }
@@ -988,6 +1025,7 @@ public sealed partial class GameAuthority
     static void StopWalking(UnitBrain b)
     {
         b.HasGoal = false;
+        b.PathLength = -1; // 0.36
         b.Path = null;
         b.Search = null;
     }
@@ -1006,6 +1044,7 @@ public sealed partial class GameAuthority
             Radius = UnitRules.Radius,
             WaterLevel = WaterLevel,
             Passable = FriendlyPasses, // 0.14: gates are open for workers (GameAuthority.Defense.cs)
+            SlopeCost = UnitSlopeCost, // 0.36: workers avoid steep slopes (Navigation.cs)
         };
     }
 

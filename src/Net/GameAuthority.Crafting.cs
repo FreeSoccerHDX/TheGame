@@ -33,6 +33,7 @@ public sealed partial class GameAuthority
     void PlayerRemovedCrafting(int netId, Player p)
     {
         p.Crafting.Clear();
+        ReturnHeld(netId, p, sync: false); // 0.36: the running unit's ingredients go back (the inventory is saved after this)
     }
 
     /// <summary>CraftCommand / CancelCraftCommand; true if the command was one of them.</summary>
@@ -81,7 +82,7 @@ public sealed partial class GameAuthority
         var queue = p.Crafting;
 
         // Ingredients for at least one unit, after what the jobs already queued will use.
-        var free = RecipeRules.FreeAfterQueue(p.Inventory, queue.Jobs);
+        var free = RecipeRules.FreeAfterQueue(p.Inventory, queue.Jobs, firstHeld: p.Inventory.CraftHeld.Count > 0); // 0.36: the running unit's ingredients are already out
         if (RecipeRules.MaxUnits(recipe, free) < 1)
         {
             Sink?.Send(netId, new NoticeEvent(CraftMissingText(recipe, RecipeRules.MissingText(recipe, free)), true));
@@ -103,6 +104,7 @@ public sealed partial class GameAuthority
         {
             double started = queue.Count == 0 ? Changes.Now : 0;
             queue.Add(new CraftJob(recipe.Id, count, started, recipe.CraftSeconds));
+            if (queue.Count == 1) HoldFirst(netId, p); // 0.36: the ingredients leave the inventory when the unit starts
         }
         SendQueue(netId, p);
     }
@@ -114,11 +116,17 @@ public sealed partial class GameAuthority
         {
             if (queue.Count == 0) return;
             queue.Clear();
+            ReturnHeld(netId, p); // 0.36: cancelled = ingredients back
         }
         else
         {
             if (!queue.RemoveAt(index)) return;
-            if (index == 0) StartFirst(p);
+            if (index == 0)
+            {
+                ReturnHeld(netId, p); // 0.36
+                StartFirst(p);
+                HoldFirst(netId, p);
+            }
         }
         SendQueue(netId, p);
     }
@@ -135,7 +143,9 @@ public sealed partial class GameAuthority
         {
             // Recipe vanished (data reloaded): drop the job.
             queue.RemoveAt(0);
+            ReturnHeld(netId, p); // 0.36
             StartFirst(p);
+            HoldFirst(netId, p);
             SendQueue(netId, p);
             return;
         }
@@ -148,10 +158,12 @@ public sealed partial class GameAuthority
         }
         if (now - job.StartedAt < job.Duration) return;
 
-        if (!RecipeRules.TakeIngredients(recipe, p.Inventory))
+        if (p.Inventory.CraftHeld.Count > 0) p.Inventory.CraftHeld.Clear(); // 0.36: taken when the unit started
+        else if (!RecipeRules.TakeIngredients(recipe, p.Inventory))
         {
             queue.RemoveAt(0);
             StartFirst(p);
+            HoldFirst(netId, p);
             Sink?.Send(netId, new NoticeEvent(CraftCancelledText(recipe), true));
             SendQueue(netId, p);
             return;
@@ -181,7 +193,48 @@ public sealed partial class GameAuthority
             queue.RemoveAt(0);
             StartFirst(p);
         }
+        HoldFirst(netId, p); // 0.36: the next unit takes its ingredients now
         SendQueue(netId, p);
+    }
+
+    /// <summary>
+    /// 0.36: the first job's unit takes its ingredients out of the inventory (Inventory.CraftHeld) when it starts; jobs
+    /// whose ingredients are gone meanwhile are dropped with a notice. Nothing happens while a unit already holds some.
+    /// </summary>
+    void HoldFirst(int netId, Player p)
+    {
+        var queue = p.Crafting;
+        bool synced = false;
+        while (queue.Current is { } first && p.Inventory.CraftHeld.Count == 0)
+        {
+            var recipe = RecipeDatabase.Get(first.RecipeId);
+            if (recipe != null && RecipeRules.TakeIngredients(recipe, p.Inventory))
+            {
+                foreach (var i in recipe.Inputs) p.Inventory.CraftHeld.Add(new ItemStack(i.Item, i.Count));
+                synced = true;
+                break;
+            }
+            queue.RemoveAt(0);
+            StartFirst(p);
+            if (recipe != null) Sink?.Send(netId, new NoticeEvent(CraftCancelledText(recipe), true));
+        }
+        if (synced) SyncInventory(netId, p);
+    }
+
+    /// <summary>0.36: the held ingredients of the running unit go back into the inventory (the rest to the ground).</summary>
+    void ReturnHeld(int netId, Player p, bool sync = true)
+    {
+        var held = p.Inventory.CraftHeld;
+        if (held.Count == 0) return;
+        var overflow = new List<ItemStack>();
+        foreach (var s in held)
+        {
+            int rest = p.Inventory.Add(s.Item, s.Count);
+            if (rest > 0) overflow.Add(new ItemStack(s.Item, rest));
+        }
+        held.Clear();
+        if (overflow.Count > 0 && Piles.Drop(p.X, p.Z, overflow) is { } pile) Sink?.Broadcast(new PileUpsertEvent(pile.Clone(), 0));
+        if (sync) SyncInventory(netId, p);
     }
 
     /// <summary>The (new) first job starts its unit now.</summary>

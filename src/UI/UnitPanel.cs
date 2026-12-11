@@ -53,6 +53,8 @@ public partial class UnitPanel : Control
     public UnitSlotView[] CarrySlots => _carrySlots;
     /// <summary>0.13: the inventory row is shown (exactly one worker selected).</summary>
     public bool InventoryVisible => _panel.Visible && _inventory.Visible;
+    /// <summary>0.36: screen rectangle of the selection panel while one worker's slots are shown (drop target for inventory items), else empty.</summary>
+    public Rect2 WorkerDropRect => InventoryVisible && IsVisibleInTree() ? _panel.GetGlobalTransformWithCanvas() * new Rect2(Vector2.Zero, _panel.Size) : new Rect2();
 
     /// <summary>0.15: the controls of a selection, also in the hero mode (right click orders the selection, Alt+right click lets the hero walk).</summary>
     public const string HintText = "Rechtsklick: Befehl (Baum, Stein, Baustelle, Haufen, Boden) · Alt+Rechtsklick: Held läuft · Esc oder Klick ins Leere: abwählen";
@@ -141,6 +143,16 @@ public partial class UnitPanel : Control
         _jobs.Text = jobs ?? "";
     }
 
+    /// <summary>0.36: tooltip of the job line (why the selected workers wait; empty = none).</summary>
+    public void SetJobsTooltip(string text)
+    {
+        _jobs.TooltipText = text ?? "";
+        _jobs.MouseFilter = string.IsNullOrEmpty(text) ? MouseFilterEnum.Ignore : MouseFilterEnum.Stop;
+    }
+
+    /// <summary>0.36: the job line as shown (tests).</summary>
+    public string JobsText => _jobs.Text;
+
     /// <summary>0.30 military: the hint line (null = the workers' <see cref="HintText"/>).</summary>
     public void SetHint(string text) => _hint.Text = string.IsNullOrEmpty(text) ? HintText : text;
 
@@ -212,8 +224,11 @@ public partial class UnitPanel : Control
     /// <summary>Number of idle workers of the own team (0 hides the button); 0.13: <paramref name="waiting"/> of them rest at a full store.</summary>
     public void SetIdleCount(int count, int waiting = 0)
     {
-        _idle.Visible = count > 0;
-        _idle.Text = waiting > 0 ? $"Untätige Arbeiter ({count}, {waiting} warten)" : $"Untätige Arbeiter ({count})";
+        // 0.36: always shown ("Untätige Arbeiter: 0" dimmed) so the right column does not jump.
+        _idle.Visible = true;
+        _idle.Text = DisplayTexts.IdleText(count, waiting);
+        _idle.Modulate = count > 0 ? Colors.White : new Color(1, 1, 1, 0.6f);
+        _idle.CustomMinimumSize = new Vector2(Mathf.Max(_idle.CustomMinimumSize.X, 190), _idle.CustomMinimumSize.Y);
         IdleCount = count;
     }
 

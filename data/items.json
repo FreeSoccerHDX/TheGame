@@ -70,6 +70,16 @@
       "stackSize": 50,
       "icon": "sticks.png"
     },
+    // 0.36 (agent B): Reisigbündel – 5 Äste tied together at the workbench; burns in the furnace (20 s) and the
+    // Holzgenerator (90 s), longer than the loose branches.
+    {
+      "id": "item.brushwood",
+      "name": "Reisigbündel",
+      "description": "Fünf Äste, fest zusammengebunden. Ein guter Brennstoff für Ofen und Holzgenerator – brennt länger als lose Äste.",
+      "category": "resource",
+      "stackSize": 30,
+      "icon": "brushwood.png"
+    },
     {
       "id": "item.resin",
       "name": "Harz",
@@ -248,7 +258,8 @@
       "category": "food",
       "stackSize": 30,
       "icon": "egg.png",
-      "food": 6
+      // 0.36: 4 (was 6) – a full coop gave 54 Nahrung per minute, almost twice a fisher (30)
+      "food": 4
     },
     {
       "id": "item.meat",
@@ -257,7 +268,8 @@
       "category": "food",
       "stackSize": 20,
       "icon": "meat.png",
-      "food": 20
+      // 0.36: 10 (was 20, playtest "Fleisch bringt viel zu viel Nahrung"): a slaughtered sheep (3) is now worth what it costs (30), a hen (1) 10
+      "food": 10
     },
     {
       "id": "item.wool",
@@ -293,7 +305,7 @@
       "durability": 150,
       "damage": 12,
       "attackSeconds": 1.1,
-      "reach": 2.0
+      "reach": 2.3
     },
     {
       "id": "item.spear",
@@ -306,7 +318,7 @@
       "durability": 260,
       "damage": 16,
       "attackSeconds": 1.0,
-      "reach": 2.1
+      "reach": 2.5
     },
     {
       "id": "item.hide",

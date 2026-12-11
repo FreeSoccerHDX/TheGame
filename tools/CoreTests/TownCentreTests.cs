@@ -328,8 +328,27 @@ public static class TownCentreTests
         // At the well: the water rises over a few seconds, free (the stock stays).
         w.A.Handle(Me, new TownDrinkCommand(site.Id));
         Assert.True(w.A.IsDrinkingAtTownCentre(Me) && w.A.DrinkingAt(Me) == site.Id, "drinking at the well");
+        // 0.36: sips in a fixed rhythm: nothing before the first sip of the gesture, then one sip every WellSipSeconds.
         Run(w, 1.0);
-        Assert.True(v.Water > 31f && v.Water < 60f, $"water rises gradually ({v.Water:0.0})");
+        Assert.True(v.Water < 30.5f, $"no water before the first sip ({v.Water:0.0})");
+        var sipTimes = new List<double>();
+        float last = v.Water;
+        double clock = 1.0;
+        while (clock < 12 && w.A.IsDrinkingAtTownCentre(Me))
+        {
+            Run(w, 0.1);
+            clock += 0.1;
+            if (v.Water > last + 1f) sipTimes.Add(clock);
+            last = v.Water;
+        }
+        Assert.True(sipTimes.Count >= 2, $"several sips ({sipTimes.Count})");
+        Assert.Near(VillageRules.WellSipPhase * VillageRules.WellSipSeconds, sipTimes[0], 0.11, "first sip at the sip of the gesture");
+        for (int i = 1; i < sipTimes.Count; i++)
+            Assert.Near(VillageRules.WellSipSeconds, sipTimes[i] - sipTimes[i - 1], 0.11, $"sip {i} in the fixed rhythm");
+        Assert.True(w.Sink.Of<VitalsEvent>().Count() >= sipTimes.Count, "every sip is reported at once");
+        Assert.Equal(0, VillageRules.WellSipsDue(1.0), "rule: no sip before the phase");
+        Assert.Equal(1, VillageRules.WellSipsDue(1.5), "rule: first sip");
+        Assert.Equal(2, VillageRules.WellSipsDue(1.44 + 2.4), "rule: second sip exactly one rhythm later");
         Run(w, 12, until: () => !w.A.IsDrinkingAtTownCentre(Me));
         Assert.Near(PlayerVitals.Max, v.Water, 0.01, "full after a few seconds");
         Assert.Equal(stock0, Stock(w, Water), "the well's water is free (stock unchanged)");

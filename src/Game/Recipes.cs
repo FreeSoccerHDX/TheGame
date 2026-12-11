@@ -243,15 +243,18 @@ public static class RecipeRules
     /// order: each job reserves the ingredients of as many of its units as the rest is still enough
     /// for (a job that cannot be finished completely does not block more than it can use).
     /// </summary>
-    public static Dictionary<string, int> FreeAfterQueue(Inventory inventory, IEnumerable<CraftJob> jobs)
+    public static Dictionary<string, int> FreeAfterQueue(Inventory inventory, IEnumerable<CraftJob> jobs, bool firstHeld = false)
     {
         var pool = Counts(inventory);
         if (jobs == null) return pool;
+        bool first = true;
         foreach (var job in jobs)
         {
             var recipe = RecipeDatabase.Get(job?.RecipeId);
-            if (recipe == null || job.Count <= 0) continue;
-            int units = Math.Min(job.Count, MaxUnits(recipe, pool));
+            int held = first && firstHeld ? 1 : 0; // 0.36: the running unit's ingredients are already out of the inventory
+            first = false;
+            if (recipe == null || job.Count - held <= 0) continue;
+            int units = Math.Min(job.Count - held, MaxUnits(recipe, pool));
             if (units <= 0) continue;
             foreach (var i in recipe.Inputs)
                 pool[i.Item] = pool.GetValueOrDefault(i.Item) - i.Count * units;

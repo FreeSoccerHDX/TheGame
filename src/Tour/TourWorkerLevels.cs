@@ -28,9 +28,9 @@ public partial class Main
         var store = _session?.Village;
         var tc = _session?.Buildings.All.FirstOrDefault(b => b.Def == VillageRules.TownCenter && b.Construction == null);
         var cw = CharacterWindow.Find(_hud);
-        if (p == null || units == null || store == null || _authority == null || tc == null || cw == null || SkillDatabase.Node("leader.repeat") == null)
+        if (p == null || units == null || store == null || _authority == null || tc == null || cw == null || TechDatabase.Get(TechWorkersRepeat) == null)
         {
-            GD.Print("[auto] workerlevels: setup ok=False (no player, units, village, town centre, character window or Führung skills)");
+            GD.Print("[auto] workerlevels: setup ok=False (no player, units, village, town centre, character window or worker techs)");
             return;
         }
         const int team = VillageRules.DefaultTeam;
@@ -46,6 +46,7 @@ public partial class Main
         try
         {
             await ResetHeroProgress();
+            await SetWorkerTechs(0); // 0.36: the ladder is research
             int free = _authority.StorageFree(team, Wood);
             if (free < 100) store.Take(team, Wood, 100 - free);
 
@@ -63,15 +64,9 @@ public partial class Main
             bool ok0 = choices == 3 && first.Contains("Stufe 2 – Aufgabenwahl") && req?.WorkerStart == 0;
             GD.Print($"[auto] workerlevels: new world option '{first}', {choices} choices, request start {req?.WorkerStart.ToString() ?? "-"} ok={ok0}");
 
-            // 1) Level-2 world: Gewohnheit is not needed.
-            _session.Actions.Send(new DebugHeroXpCommand(SkillRules.XpToReach(4)));
-            await WaitFor(() => g.Level == 4, 3);
-            cw.Open();
-            cw.ShowTab(CharacterWindow.TabSkills);
-            await Frames(4);
-            string repeatRow = cw.RowText("node:leader.repeat");
-            cw.Close();
-            bool ok1 = repeatRow.Contains("Nicht nötig") && _authority.IntelligenceOf(team) == 2;
+            // 1) Level-2 world: Gewohnheit is not needed (0.36: research card "Vorhanden (Start der Welt)").
+            string repeatRow = string.Join(" ", await WorkerTechCard(TechWorkersRepeat));
+            bool ok1 = repeatRow.Contains("Vorhanden") && _authority.IntelligenceOf(team) == 2;
             GD.Print($"[auto] workerlevels: level-2 world, Gewohnheit '{repeatRow}' ok={ok1}");
 
             // 2) A worker held at "Nur Befehle" by click: one load from a pile, then it waits.
@@ -138,6 +133,7 @@ public partial class Main
             // 4) A world that starts at level 0: the town centre shows it; Gewohnheit and Selbstständige Arbeiter by click.
             _authority.WorkerStart = 0;
             await ResetHeroProgress();
+            await SetWorkerTechs(0);
             bool level0 = await WaitFor(() => _authority.IntelligenceOf(team) == 0 && store.RulesOf(team) is { Level: 0, Start: 0 }, 4);
             _world.TeleportPlayer(tf.CenterX, tf.Z0 + tf.D + 1.2);
             await Wait(0.3);
@@ -149,29 +145,15 @@ public partial class Main
             await Shot(dir, "workerlevels_level0");
             window?.Close();
             _hud.Inventory.Close();
-            _session.Actions.Send(new DebugHeroXpCommand(SkillRules.XpToReach(4)));
-            await WaitFor(() => g.Level == 4, 3);
-            cw.Open();
-            cw.ShowTab(CharacterWindow.TabSkills);
-            await Frames(4);
-            string choiceBefore = cw.RowText("node:leader.choice");
-            cw.ButtonRect("Learn_leader.repeat"); // 0.31: scrolls it into view
-            await Frames(2);
-            var learn1 = cw.ButtonRect("Learn_leader.repeat");
-            if (learn1.Size.X > 0) Click(learn1.GetCenter());
-            bool level1 = await WaitFor(() => _authority.IntelligenceOf(team) == 1 && store.RulesOf(team)?.Level == 1, 3);
-            await Frames(4);
-            cw.ButtonRect("Learn_leader.choice"); // 0.31: scrolls it into view
-            await Frames(2);
-            var learn2 = cw.ButtonRect("Learn_leader.choice");
-            if (learn2.Size.X > 0) Click(learn2.GetCenter());
-            bool level2 = await WaitFor(() => _authority.IntelligenceOf(team) == 2 && store.RulesOf(team)?.Level == 2, 3);
-            await Frames(4);
-            string choiceRow = cw.RowText("node:leader.choice");
-            await Shot(dir, "workerlevels_tree");
-            cw.Close();
-            bool ok4 = level0 && line0.Contains("Stufe 0 – Befehlsempfänger") && line0.Contains("nur direkte Befehle") && choiceBefore.Contains("Benötigt Arbeiter-Intelligenz Stufe 1")
-                       && level1 && level2 && choiceRow.Contains("Gelernt");
+            // 0.36: the research cards in the town centre: Selbstständige Arbeiter needs Gewohnheit first (fixed order).
+            await WaitFor(() => TechRules.WorkerLevelOf(_session.Tech.Of(team)) == 0, 3);
+            string choiceBefore = string.Join(" ", await WorkerTechCard(TechWorkersChoice));
+            var (r1, _) = await ResearchWorkerTechByClick(TechWorkersRepeat, null, null);
+            bool level1 = r1 && await WaitFor(() => _authority.IntelligenceOf(team) == 1 && store.RulesOf(team)?.Level == 1, 3);
+            var (r2, choiceRow) = await ResearchWorkerTechByClick(TechWorkersChoice, dir, "workerlevels_tree");
+            bool level2 = r2 && await WaitFor(() => _authority.IntelligenceOf(team) == 2 && store.RulesOf(team)?.Level == 2, 3);
+            bool ok4 = level0 && line0.Contains("Stufe 0 – Befehlsempfänger") && line0.Contains("nur direkte Befehle") && choiceBefore.Contains("Benötigt: Gewohnheit")
+                       && level1 && level2 && choiceRow.Contains("Erforscht");
             GD.Print($"[auto] workerlevels: start 0 {level0}, town centre '{line0.Replace('\n', ' ')}', Selbstständige Arbeiter before '{choiceBefore}', Gewohnheit by click -> 1 {level1}, Selbstständige Arbeiter by click -> 2 {level2} ok={ok4}");
         }
         finally
@@ -182,6 +164,7 @@ public partial class Main
             units.Select(null);
             _authority.WorkerStart = start0;
             await ResetHeroProgress(); // later steps run with a fresh hero (level 2)
+            await SetWorkerTechs(0); // 0.36
             await WaitFor(() => _authority.IntelligenceOf(team) == IntelligenceRules.BaseLevel, 3);
             // Workers of earlier steps whose automatic job became their own at level 0 get it back as automatic.
             foreach (var (id, order) in autoBefore)
@@ -206,21 +189,24 @@ public partial class Main
     /// </summary>
     async Task MpWorkerLevels()
     {
-        string result = "no Führung skills";
+        string result = "no worker techs";
         bool ok = false;
         var g = _session.Progress;
         var store = _session.Village;
         const int team = VillageRules.DefaultTeam;
         try
         {
-            if (SkillDatabase.Node("leader.repeat") == null || store == null || _world?.Player == null) return;
+            if (TechDatabase.Get(TechWorkersRepeat) == null || store == null || _world?.Player == null) return;
             await ResetHeroProgress();
             if (!InGame) return;
-            _session.Actions.Send(new DebugHeroXpCommand(SkillRules.XpToReach(3)));
-            await WaitFor(() => !InGame || g.Level == 3, 5);
-            _session.Actions.Send(new LearnSkillCommand("leader.repeat"));
+            // 0.36: research "Gewohnheit" in a level-2 world is refused (not needed).
+            foreach (var c in TechRules.CostOf(TechWorkersRepeat)) _session.Actions.Send(new DebugGrantCommand(c.Item, c.Amount + 5));
+            await Wait(0.5);
+            _session.Actions.Send(new ResearchCommand(TechWorkersRepeat));
             await Wait(1.0);
-            bool refused = !g.Has("leader.repeat") && (store.RulesOf(team)?.Level ?? IntelligenceRules.BaseLevel) == IntelligenceRules.BaseLevel;
+            var tr = _session.Tech.Of(team);
+            bool refused = tr?.Has(TechWorkersRepeat) != true && tr?.Queue?.Any(j => j.Id == TechWorkersRepeat) != true
+                           && (store.RulesOf(team)?.Level ?? IntelligenceRules.BaseLevel) == IntelligenceRules.BaseLevel;
             await ResetHeroProgress();
             if (!InGame) return;
             var pl = _world.Player;

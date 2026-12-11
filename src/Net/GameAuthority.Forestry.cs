@@ -217,11 +217,12 @@ public sealed partial class GameAuthority
         {
             if (!j.HasTarget)
             {
-                string item = Count(b, ForestryRules.SaplingBroadleaf) > 0 ? ForestryRules.SaplingBroadleaf
-                    : Count(b, ForestryRules.SaplingConifer) > 0 ? ForestryRules.SaplingConifer : null;
+                string item = Count(b, ForestryRules.SaplingBroadleaf) > 0 && InputWanted(b, ForestryRules.SaplingBroadleaf) ? ForestryRules.SaplingBroadleaf
+                    : Count(b, ForestryRules.SaplingConifer) > 0 && InputWanted(b, ForestryRules.SaplingConifer) ? ForestryRules.SaplingConifer : null; // 0.36: kinds switched off are not planted
                 if (item == null && FindSaplingPile(u, b, j)) return; // 0.33: levels 0-1 fetch saplings from bags themselves
                 if (item == null || GrowingSaplings(b) >= FoodRules.MaxSaplings || !FindForestSpot(u, b, j))
                 {
+                    SetWaitReason(u, item == null ? WaitReasons.Saplings : j.HasTarget ? null : GrowingSaplings(b) >= FoodRules.MaxSaplings ? WaitReasons.EnoughSaplings : WaitReasons.NoSpot); // 0.36 worker status
                     Rest(u, j, f);
                     return;
                 }
@@ -268,7 +269,7 @@ public sealed partial class GameAuthority
         double bestD = double.MaxValue;
         foreach (var pile in Piles.Near(cx, cz, SaplingFetchRange))
         {
-            if (pile.Items == null || !pile.Items.Any(e => e != null && e.Count > 0 && ForestryRules.IsSapling(e.Item))) continue;
+            if (pile.Items == null || !pile.Items.Any(e => e != null && e.Count > 0 && ForestryRules.IsSapling(e.Item) && InputWanted(b, e.Item))) continue; // 0.36: only kinds switched on
             if (busy.Contains(PileTag + pile.Id)) continue;
             double d = FoodDist(pile.X, pile.Z, u.X, u.Z);
             if (d < bestD) (best, bestD) = (pile, d);
@@ -293,7 +294,7 @@ public sealed partial class GameAuthority
         int taken = 0;
         foreach (var e in rest.Items)
         {
-            if (e.Count <= 0 || !ForestryRules.IsSapling(e.Item)) continue;
+            if (e.Count <= 0 || !ForestryRules.IsSapling(e.Item) || !InputWanted(b, e.Item)) continue; // 0.36
             int put = InsertInto(b, e.Item, Math.Min(e.Count, Room(b, e.Item)));
             e.Count -= put;
             taken += put;

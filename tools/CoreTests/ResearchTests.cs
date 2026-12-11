@@ -17,7 +17,7 @@ public static class ResearchTests
     {
         add("research 0.15: techs are split over town centre, school, barracks and laboratory, raw wood only, long ages", Split);
         add("research 0.15: costs come from the stockpile first, then the researching player's inventory", HeroPays);
-        add("research 0.15: storage research raises the capacity (town centre and every storehouse), not the contents", StorageBonus);
+        add("research 0.15/0.36: storage research unlocks store levels; a store level raises the capacity, not the contents", StorageBonus);
         add("research 0.15: production, tools, towers, walls, hero damage and training follow their modifiers", EffectHooks);
         add("research 0.15: old saves keep their techs; a job at a building type that no longer researches it moves or refunds", OldSaves);
         add("research 0.31: a tech is researched only in its own building type; the command naming another building is refused", OwnBuildingOnly);
@@ -99,8 +99,14 @@ public static class ResearchTests
         Assert.False(TechRules.IsResearchBuilding(VillageRules.House), "house researches nothing");
         Assert.Equal("age.village", BuildingDatabase.Get("building.barracks").Age, "barracks: Dorf");
         Assert.Equal("age.craft", BuildingDatabase.Get("building.laboratory").Age, "laboratory: Handwerk");
-        foreach (var t in TechDatabase.All)
-            Assert.True(t.Cost.All(c => c.Item != "item.planks"), $"{t.Id}: costs raw wood, not planks");
+        foreach (var t in TechDatabase.All) // 0.36 (playtest): planks from the 3rd age on, stone from the 2nd
+        {
+            int age = Math.Max(0, TechDatabase.AgeIndex(t.Age));
+            if (age < 2) Assert.True(t.Cost.All(c => c.Item != "item.planks"), $"{t.Id}: costs raw wood, not planks (before Handwerk)");
+            if (age >= 1) Assert.True(t.Cost.Any(c => c.Item == "item.stone" && c.Amount > 0), $"{t.Id}: costs stone from the 2nd age");
+            if (age >= 2) Assert.True(t.Cost.Any(c => c.Item == "item.planks" && c.Amount > 0), $"{t.Id}: costs planks from the 3rd age");
+            if (age >= 2) Assert.True(t.Cost.Where(c => c.Item == "item.stone").Sum(c => c.Amount) > t.Cost.Where(c => c.Item == "item.wood").Sum(c => c.Amount), $"{t.Id}: more stone than wood from the 3rd age");
+        }
         foreach (var a in TechDatabase.Ages)
             Assert.True(a.Cost.All(c => c.Item != "item.planks"), $"{a.Id}: costs raw wood, not planks");
         Assert.Near(300, TechDatabase.GetAge("age.village").Seconds, 1e-6, "Dorf: 5 min");
@@ -172,14 +178,17 @@ public static class ResearchTests
         a.VillageDeposit(Team, Wood, 300);
         Assert.Equal(300, a.VillageCount(Team, Wood), "full at 300");
         Assert.Equal(300, TechRules.StorageCapacity(store.All, a.Tech, Team, Wood), "no research: 300");
-        Research(a, "tech.storage_pits", "tech.granary"); // +20 % +25 %
+        Research(a, "tech.storage_pits", "tech.granary"); // 0.36: unlock store levels 1 and 2
         Assert.Equal(300, a.VillageCount(Team, Wood), "research does not change the contents");
-        Assert.Equal(435, TechRules.StorageCapacity(store.All, a.Tech, Team, Wood), "capacity 300 × 1.45 (what the displays show)");
+        Assert.Equal(300, TechRules.StorageCapacity(store.All, a.Tech, Team, Wood), "0.36: research alone adds no capacity");
+        Assert.Equal(2, a.StoreMaxLevel(Team), "0.36: two store levels unlocked");
+        tc.StoreLevel = 1; // the town centre built one level: 200 × 1.3 + 100
+        Assert.Equal(360, TechRules.StorageCapacity(store.All, a.Tech, Team, Wood), "capacity with one town centre level (what the displays show)");
         int took = a.VillageDeposit(Team, Wood, 500);
-        Assert.Equal(135, took, "the authority takes exactly up to the shown capacity");
-        Assert.Equal(435, a.VillageCount(Team, Wood), "full at 435");
+        Assert.Equal(60, took, "the authority takes exactly up to the shown capacity");
+        Assert.Equal(360, a.VillageCount(Team, Wood), "full at 360");
         int food = StorageRules.Capacity(store.All, Team, "item.bread"); // 0.32: per food item
-        Assert.Equal(TechRules.ScaledCapacity(food, 45), TechRules.StorageCapacity(store.All, a.Tech, Team, "item.bread"), "food items scaled too");
+        Assert.Equal(food, TechRules.StorageCapacity(store.All, a.Tech, Team, "item.bread"), "food items: the store levels are in the building capacity");
         Assert.Equal(int.MaxValue, TechRules.StorageCapacity(store.All, a.Tech, Team, Food), "0.32: Nahrung (the sum) has no cap");
         string tip = TechRules.StorageBeforeAfter(300, 90, 20, 25);
         Assert.True(tip.Contains("Dorfzentrum und jedes Lager") && tip.Contains("je Rohstoff: 360 → 435") && tip.Contains("je Lebensmittel: 108 → 130"), "before/after: " + tip);
@@ -236,7 +245,7 @@ public static class ResearchTests
         var barracks = a.Buildings.Add(new Building { Def = "building.barracks", X = 40, Z = 10, Team = Team });
         // Every tech belongs to exactly one building; the town centre keeps only general techs (storage, administration, basics).
         foreach (var t in TechDatabase.All) Assert.True(TechRules.IsResearchBuilding(TechRules.BuildingOf(t.Id)), $"{t.Id}: one research building");
-        Assert.True(TechRules.TechsOf(VillageRules.TownCenter).All(t => t.Area is "logistics" or "exploration"), "town centre: general techs only");
+        Assert.True(TechRules.TechsOf(VillageRules.TownCenter).All(t => t.Area is "logistics" or "exploration" || t.WorkerLevel > 0), "town centre: general techs only (0.36: and the worker ladder)");
         Assert.True(TechRules.TechsOf(VillageRules.TownCenter).All(t => t.Effects.All(e => !e.Modifier.StartsWith("tower.") && !e.Modifier.StartsWith("hero.") && !e.Modifier.StartsWith("troop"))), "no war techs in the town centre");
         // A school tech sent to the town centre or the barracks: refused with a German notice, nothing taken.
         int wood0 = a.VillageCount(Team, Wood);
@@ -269,17 +278,17 @@ public static class ResearchTests
         var old = new TechTeamData { Team = Team, Age = "age.industry", Researched = { "tech.baskets", "tech.metallurgy", "tech.granary" } };
         a.Tech.ReplaceAll(new[] { old });
         Assert.True(a.Tech.Of(Team).Has("tech.metallurgy") && a.Tech.Of(Team).Has("tech.granary"), "researched techs kept");
-        Assert.Near(25, a.Modifier(Team, TechRules.KeyStorage), 1e-9, "their effects apply");
+        Assert.Near(1, a.Modifier(Team, StoreRules.KeyLevels), 1e-9, "their effects apply (0.36: a store level)");
         // A queued job at the furnace (0.14 metallurgy building): no laboratory → refunded on the next tick.
         var furnace = a.Buildings.Add(new Building { Def = "building.furnace", X = 30, Z = 10, Team = Team });
         var t = a.Tech.Team(Team);
         t.Researched.Remove("tech.metallurgy");
         t.Queue.Add(new ResearchJob { Id = "tech.metallurgy", BuildingId = furnace.Id, Progress = 5 });
         a.Tech.Raise(Team);
-        int stone = a.VillageCount(Team, Stone);
+        int stone = a.VillageCount(Team, Stone), stoneFree = a.StorageFree(Team, Stone);
         a.Tick(0.1);
         Assert.Equal(0, a.Tech.Of(Team).Queue.Count, "job at the wrong building type dropped");
-        Assert.Equal(stone + 200, a.VillageCount(Team, Stone), "refunded");
+        Assert.Equal(stone + Math.Min(stoneFree, TechRules.CostOf("tech.metallurgy").Where(c => c.Item == Stone).Sum(c => c.Amount)), a.VillageCount(Team, Stone), "refunded (0.36: up to the storage room)");
         // With a laboratory it moves there.
         var lab = a.Buildings.Add(new Building { Def = "building.laboratory", X = 40, Z = 10, Team = Team });
         t.Queue.Add(new ResearchJob { Id = "tech.metallurgy", BuildingId = furnace.Id, Progress = 5 });

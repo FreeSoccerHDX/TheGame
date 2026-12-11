@@ -40,6 +40,8 @@ public partial class ResearchWindow : Control
     readonly Dictionary<string, Button> _buttons = new();
     readonly Dictionary<string, Button> _tabButtons = new();
     readonly Dictionary<string, ProgressBar> _bars = new();
+    readonly Dictionary<string, ProgressClock> _clocks = new(); // 0.36
+    double _clockNow;
     readonly Dictionary<string, Control> _cards = new();
 
     WorldSession _session;
@@ -270,6 +272,7 @@ public partial class ResearchWindow : Control
             return;
         }
         if (_dirty) Refresh();
+        _clockNow += delta; // 0.36: smooth bars between the half-second updates
         UpdateProgress();
         Place();
     }
@@ -542,7 +545,9 @@ public partial class ResearchWindow : Control
         if (!reached)
         {
             if (a.Seconds > 0) col.AddChild(CraftingStyle.Text($"Dauer: {CraftingStyle.Seconds(a.Seconds)}", 12, UiTheme.Text));
-            foreach (var c in a.Cost) col.AddChild(Wrapped(TechRules.CostLine(c, StockOf(c.Item), HeroOf(c.Item)), 12, CostColor(c), AgeWidth - 24));
+            var costs = UiTables.CostRows(a.Cost, item => StockOf(item) + HeroOf(item)); // 0.36: cost table
+            costs.Name = "Costs";
+            col.AddChild(costs);
             var needs = a.Requires.Select(TechRules.NameOf).Concat(a.Buildings.Select(TechRules.NameOf)).ToList();
             if (needs.Count > 0) col.AddChild(Wrapped($"Voraussetzung: {string.Join(", ", needs)}", 12, UiTheme.TextDim, AgeWidth - 24));
         }
@@ -582,7 +587,14 @@ public partial class ResearchWindow : Control
                 int itemBase = StorageRules.Capacity(_store?.All, Team, "item.wood"), foodBase = StorageRules.Capacity(_store?.All, Team, "item.bread"); // 0.32: per food item
                 lines.Add(TechRules.StorageBeforeAfter(itemBase, foodBase, before, after - before));
             }
-            else lines.Add($"{TechRules.EffectText(e)}: gesamt {Signed(before)} → {Signed(after)}{(e.Modifier == TechRules.KeyCarry ? "" : " %")}");
+            else if (e.Modifier == StoreRules.KeyLevels) // 0.36: research unlocks store levels
+                lines.Add($"Lagerausbau „Lagerplatz“ (Dorfzentrum und jedes Lager einzeln, +{StoreRules.PercentPerLevel} % je Stufe): bis Stufe {StoreRules.MaxLevelFor(before)} → {StoreRules.MaxLevelFor(after)}\nAusbauen im Lager-Fenster (Reiter „Lager“).");
+            else lines.Add(UiTables.Rich(new[] { TableRules.TechChange(e, before, after) })); // 0.36: real totals ("Tragekraft der Arbeiter: 10 → 15")
+        }
+        if (tech.WorkerLevel > 0) // 0.36: worker intelligence ladder (fixed order, for every worker of the village)
+        {
+            lines.Add($"Jetzt: {IntelligenceRules.LevelText(TechRules.WorkerLevelOf(t))}");
+            if (tech.WorkerLevel > 1 && TechRules.WorkerTech(tech.WorkerLevel - 1) is { } prev) lines.Add($"Feste Reihenfolge: braucht zuerst „{prev.Name}“");
         }
         if (!done && tech.Cost.Count > 0) lines.Add("Kosten kommen zuerst aus dem Dorflager, der Rest aus deinem Rucksack.");
         return string.Join("\n", lines.Where(l => !string.IsNullOrEmpty(l)));
@@ -617,17 +629,23 @@ public partial class ResearchWindow : Control
         name.CustomMinimumSize = new Vector2(CardWidth - 70, 0);
         htext.AddChild(name);
         htext.AddChild(CraftingStyle.Text(TechRules.AreaName(tech.Area), 12, UiTheme.TextDim));
-        foreach (var line in TechRules.EffectLines(tech)) col.AddChild(Wrapped(line, 12, UiTheme.AccentHover, CardWidth - 20));
+        // 0.36: bonuses and costs as small tables (name | value, green good, red missing)
+        var effects = UiTables.EffectRows(TableRules.TechRows(tech));
+        effects.Name = "Effects";
+        foreach (var l in effects.GetChildren()) if (l is Label el && el.HorizontalAlignment != HorizontalAlignment.Right) { el.AutowrapMode = TextServer.AutowrapMode.WordSmart; el.CustomMinimumSize = new Vector2(CardWidth - 80, 0); }
+        col.AddChild(effects);
         if (status != TechStatus.Done)
         {
             col.AddChild(CraftingStyle.Text($"Dauer: {CraftingStyle.Seconds(tech.Seconds)}", 12, UiTheme.TextDim));
-            foreach (var c in tech.Cost) col.AddChild(Wrapped(TechRules.CostLine(c, StockOf(c.Item), HeroOf(c.Item)), 12, CostColor(c), CardWidth - 20));
+            var costs = UiTables.CostRows(tech.Cost, item => StockOf(item) + HeroOf(item));
+            costs.Name = "Costs";
+            col.AddChild(costs);
         }
         col.AddChild(CraftingStyle.Quiet(new Control { SizeFlagsVertical = SizeFlags.ExpandFill }));
         switch (status)
         {
             case TechStatus.Done:
-                col.AddChild(CraftingStyle.Text("✓ Erforscht", 14, UiTheme.Positive, bold: true));
+                col.AddChild(CraftingStyle.Text(TechRules.GivenWorkerLevel(tech, t) ? "✓ Vorhanden (Start der Welt)" : "✓ Erforscht", 14, UiTheme.Positive, bold: true)); // 0.36: worker ladder
                 break;
             case TechStatus.Researching:
             case TechStatus.Queued:
@@ -687,7 +705,11 @@ public partial class ResearchWindow : Control
             if (!IsInstanceValid(bar)) continue;
             string id = key.StartsWith("queue:") ? key[6..] : key;
             var job = t.Queue.FirstOrDefault(j => j.Id == id);
-            bar.Value = job == null ? 0 : Math.Clamp(job.Progress / TechRules.SecondsOf(id), 0, 1);
+            if (job == null) { bar.Value = 0; continue; }
+            // 0.36: moves on at the server's speed between updates, never backwards (ProgressClock).
+            if (!_clocks.TryGetValue(key, out var clock)) _clocks[key] = clock = new ProgressClock();
+            double rate = TechRules.IsRunning(job, t) && _session.Buildings?.Get(job.BuildingId)?.Construction == null ? job.Rate : 0;
+            bar.Value = Math.Clamp(clock.Observe(job.Id, job.Progress, _clockNow, rate) / TechRules.SecondsOf(id), 0, 1);
         }
     }
 

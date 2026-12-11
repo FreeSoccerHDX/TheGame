@@ -69,7 +69,7 @@ public static class IntelligenceTests
         w.A.Buildings.Add(new Building { Def = VillageRules.TownCenter, X = 0, Z = 0, Team = Team });
         Priorities(w);
         if (heroLevel > 1) w.A.GainXp(Me, SkillRules.XpToReach(heroLevel));
-        foreach (var s in skills) w.A.Handle(Me, new LearnSkillCommand(s));
+        foreach (var s in skills) WorkerResearchTests.Grant(w.A, s); // 0.36: research instead of skills
         Run(w, 0.5);
         return w;
     }
@@ -107,8 +107,8 @@ public static class IntelligenceTests
         Assert.Equal(2, IntelligenceRules.LevelOf(Array.Empty<string>()), "base level 2 (job board)");
         Assert.Equal(3, IntelligenceRules.LevelOf(new[] { "builder.hands", "leader.planning" }), "Vorausschauende Arbeiter: 3");
         Assert.Equal(4, IntelligenceRules.LevelOf(new[] { "leader.planning", "leader.coordination" }), "Koordination: 4");
-        Assert.True(SkillDatabase.Trees.Any(t => t.Name == "Führung" && t.Nodes.All(n => n.Intelligence >= 1)), "tree Führung (K8; 0.30: levels 1-4)");
-        Assert.True(SkillRules.EffectLines(SkillDatabase.Node("leader.coordination")).Contains("Arbeiter-Intelligenz Stufe 4 – Koordination"), "effect line");
+        WorkerResearchTests.LoadTechs(); // 0.36: the ladder is research (WorkerResearchTests)
+        Assert.Equal(4, IntelligenceRules.LevelOf(new[] { "tech.workers_planning", "tech.workers_coordination" }), "0.36: worker techs: 4");
         Assert.Near(0.5, IntelligenceRules.InputShare(2), 1e-9, "level 2: inputs from 50 %");
         Assert.Near(0.9, IntelligenceRules.InputShare(3), 1e-9, "level 3: from 90 %");
         int max = ToolWear.Max(Axe);
@@ -162,7 +162,7 @@ public static class IntelligenceTests
         Assert.True(w.Sink.Events.OfType<NoticeEvent>().Any(n => n.Text == IntelligenceRules.TextNeedsRules), "rules refused at level 2");
         Assert.True((w.A.WorkerRulesOf(Team)?.Rules.Count ?? 0) == 0, "nothing stored");
         w.A.GainXp(Me, SkillRules.XpToReach(4));
-        w.A.Handle(Me, new LearnSkillCommand("leader.planning"));
+        WorkerResearchTests.Grant(w.A, "leader.planning");
         Run(w, 0.5);
         Assert.Equal(3, w.A.IntelligenceOf(Team), "Vorausschauende Arbeiter: level 3");
         Assert.Equal(3, w.A.WorkerRulesOf(Team)?.Level ?? 0, "level stored with the village");
@@ -170,11 +170,11 @@ public static class IntelligenceTests
         Assert.True(w.Sink.Events.OfType<NoticeEvent>().Any(n => n.Text.StartsWith("Arbeiter-Intelligenz Stufe 3 – Regeln")), "level notice");
         w.A.Handle(Me, new SetWorkerRulesCommand(new List<WorkerRule> { Rule(Wood, true, 50, IntelligenceRules.ActionPriority, "wood", 5) }));
         Assert.Equal(1, w.A.WorkerRulesOf(Team).Rules.Count, "accepted at level 3");
-        w.A.Handle(Me, new LearnSkillCommand("leader.coordination"));
+        WorkerResearchTests.Grant(w.A, "leader.coordination");
         Run(w, 0.5);
         Assert.Equal(4, w.A.IntelligenceOf(Team), "Koordination: level 4");
         w.A.Village.Add(Team, VillageRules.Food, 100);
-        w.A.Handle(Me, new ResetSkillsCommand());
+        WorkerResearchTests.ResetWorkerTechs(w.A); // 0.36: research instead of a skill reset
         Run(w, 0.5);
         Assert.Equal(2, w.A.IntelligenceOf(Team), "reset: back to 2");
         Assert.Equal(1, w.A.WorkerRulesOf(Team).Rules.Count, "rules stay (inactive)");
@@ -221,7 +221,7 @@ public static class IntelligenceTests
         w.A.Village.Add(Team, Axe, 1);
         Assert.False(w.A.SwapWornTool(u, "axe"), "level 2 does not swap");
         w.A.GainXp(Me, SkillRules.XpToReach(4));
-        w.A.Handle(Me, new LearnSkillCommand("leader.planning"));
+        WorkerResearchTests.Grant(w.A, "leader.planning");
         Run(w, 0.5);
         Assert.True(w.A.InputJobOpen(mill, Grain), "level 3: carriers bring grain from 90 % down");
         string swapped = null;

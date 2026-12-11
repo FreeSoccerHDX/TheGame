@@ -17,6 +17,9 @@ public partial class Hud : Control
     readonly Label _fps;
     readonly Label _toast;
     readonly RichTextLabel _hint;
+    readonly PanelContainer _hintBar; // 0.36: shown only while the debug window (F2) is open
+    /// <summary>0.36: the key bar at the bottom is shown (only with F2).</summary>
+    public bool KeyBarShown => _hintBar.Visible;
 
     // CONTRACT (stub). Owner: UI agent: create, place and style these in the constructor.
     public InventoryWindow Inventory { get; } = new() { Name = "Inventory", Visible = false };
@@ -93,6 +96,8 @@ public partial class Hud : Control
         hint.GrowHorizontal = GrowDirection.Both;
         hint.GrowVertical = GrowDirection.Begin;
         hint.OffsetBottom = -16;
+        hint.Visible = false; // 0.36: the key bar only with the debug window (F2) open
+        _hintBar = hint;
         AddChild(hint);
         // Keys in bright text, actions dimmed (see FormatHint).
         _hint = new RichTextLabel
@@ -246,6 +251,7 @@ public partial class Hud : Control
 
         Debug.Title = _worldName;
         if (Debug.IsOpen) Debug.Refresh();
+        _hintBar.Visible = Debug.IsOpen;
         _fps.Visible = GameSettings.Current.ShowFps && !Debug.IsOpen;
         if (_fps.Visible) _fps.Text = $"{Engine.GetFramesPerSecond():0} FPS";
     }
@@ -255,6 +261,7 @@ public partial class Hud : Control
     {
         Debug.Title = _worldName;
         Debug.Toggle();
+        _hintBar.Visible = Debug.IsOpen;
         _fps.Visible = GameSettings.Current.ShowFps && !Debug.IsOpen;
     }
 
@@ -307,7 +314,7 @@ public partial class Hud : Control
         Add(Bind("jump"), "springen");
         Add(Bind("move_to"), "laufen (halten folgt)");
         Add(Bind("interact"), "abbauen/aufheben/trinken/Arbeiter wählen"); // 0.15: selecting works in the hero mode too
-        Add(Bind("toggle_inventory"), "Inventar");
+        Add(Bind("toggle_inventory"), "Inventar und Held"); // 0.36: one window
         Add(Bind("toggle_crafting"), "Herstellen");
         Add(Bind("toggle_build"), "Bauen");
         Add(Bind("toggle_map"), "Karte"); // 0.13

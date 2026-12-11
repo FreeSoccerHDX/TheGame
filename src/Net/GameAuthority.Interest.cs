@@ -98,6 +98,10 @@ public sealed partial class GameAuthority
                 _buildingKeys[b.Id] = key;
                 return changed ? InterestScope.Everybody : InterestScope.At(NetInterest.RegionOf(b.X, b.Z));
             }
+            case BuildingsPlacedEvent { Buildings: not null } bl: // 0.36: a drawn line (new buildings: everybody)
+                foreach (var b in bl.Buildings)
+                    if (b != null) _buildingKeys[b.Id] = NetInterest.CoarseKey(b);
+                return InterestScope.Everybody;
             case BuildingRemovedEvent br:
                 _buildingKeys.Remove(br.Id);
                 return InterestScope.Everybody;

@@ -50,12 +50,13 @@ public static class WeaponRules
     /// which the village holds fewer than StockCap (<paramref name="stock"/>, the building's finished ones count too),
     /// the one with the fewest; ties in list order (Schwert, Speer, Bogen). -1 = nothing.
     /// </summary>
-    public static int Choose(Func<string, int> stored, Func<string, int> stock)
+    public static int Choose(Func<string, int> stored, Func<string, int> stock, Func<string, bool> enabled = null)
     {
         int best = -1, fewest = int.MaxValue;
         for (int i = 0; i < Products.Count; i++)
         {
             var p = Products[i];
+            if (enabled != null && !enabled(p.Item)) continue; // 0.36: recipe switched off in the building (Building.Disabled)
             int have = (stock?.Invoke(p.Item) ?? 0) + (stored?.Invoke(p.Item) ?? 0);
             if (have >= StockCap) continue;
             if (!p.Inputs.All(c => (stored?.Invoke(c.Item) ?? 0) >= c.Amount)) continue;

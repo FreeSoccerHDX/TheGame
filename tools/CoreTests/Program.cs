@@ -98,6 +98,8 @@ public static class Program
         AudioTests.Register(Add); // 0.19: situation audio (music state, ambience layers, loop bundling)
         SaveWriterTests.Register(Add); // 0.20: asynchronous saving (capture on the main thread, background writer)
         WorkerLevelTests.Register(Add); // 0.30: worker intelligence levels 0-2 (stage 31)
+        WorkerResearchTests.Register(Add); // 0.36: worker intelligence as village research
+        Playtest36HTests.Register(Add); // 0.36: research costs, scout raid, harvest, event sounds, store history
         FarSimTests.Register(Add); // 0.30: stage 28, far machines, stations, power networks and millers (S1/S2)
         MilitaryTests.Register(Add); // 0.30: troops, Kaserne and Schießstand, commands, ranks
         MilitaryControlTests.Register(Add); // 0.34: stances, hold, patrol points, archers in towers
@@ -116,7 +118,13 @@ public static class Program
         ResearchPerkTests.Register(Add); // 0.34: Wetterkunde (forecast), Gedankenlenkung (no reach limit)
         Buildings34Tests.Register(Add); // 0.34: buildings and workers (hero only on the field, inside work, sleeping, timed tear-down)
         WeaponTests.Register(Add); // 0.34: hero gear slots, bow and arrows, Waffenwerkbank, Waffenschmiede, troops pay weapons
+        UiTableTests.Register(Add); // 0.36: cost/effect tables, real research totals, food per piece, display texts
         ReleaseAssetTests.Register(Add); // 0.35: player builds (asset names, build_info.txt)
+        Buildings36Tests.Register(Add); // 0.36: gates at 45°, wrecked buildings below 20 %, Flechtzaun, Reisigbündel
+        Windows36Tests.Register(Add); // 0.36: items into a worker, "Rausholen" from buildings
+        Combat36Tests.Register(Add); // 0.36: arrows hurt on arrival, walls block archers, safe respawn, spear reach, rams out of walls
+        Economy36Tests.Register(Add); // 0.36: building priority, switched-off products, store handling time and levels, reserved upgrade materials
+        WorkerAi36Tests.Register(Add); // 0.36: worker AI (felling bags, fleeing, slopes, forest areas, wait reasons)
 
         int passed = 0, failed = 0;
         string only = Environment.GetEnvironmentVariable("CORETESTS_ONLY"); // 0.30: run only tests whose name contains this

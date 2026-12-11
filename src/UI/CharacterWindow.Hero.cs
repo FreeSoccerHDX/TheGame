@@ -19,7 +19,7 @@ public partial class CharacterWindow
     Label _levelLabel;
     readonly List<Button> _tabButtons = new();
     Control _runeBody;
-    HBoxContainer _equipPanel;
+    HFlowContainer _equipPanel; // 0.36: wraps in the narrow hero half
     VBoxContainer _equipSlots, _equipBag, _equipStats;
     VBoxContainer _skillPanel;
     HeroProgress _progress;
@@ -63,7 +63,7 @@ public partial class CharacterWindow
             _tabButtons.Add(b);
         }
 
-        _equipPanel = CraftingStyle.Quiet(UiTheme.HBox(16));
+        _equipPanel = Flow(16);
         _equipPanel.Name = "Equipment";
         _equipPanel.Visible = false;
         col.AddChild(_equipPanel);
@@ -220,10 +220,11 @@ public partial class CharacterWindow
         _equipSlots.AddChild(CraftingStyle.Text("Waffe und Werkzeuge", 15, UiTheme.Warning, bold: true));
         for (int i = 0; i < GearRules.SlotCount; i++) _equipSlots.AddChild(GearRow(i, inv?.Gear(i) ?? ItemStack.Empty));
         var weapon = CombatRules.HeroWeapon(inv);
-        string fight = weapon.Item == null ? $"Kampf: mit den Fäusten · Schaden {AttributeFormat.Number(weapon.Damage, 1)}"
+        bool ranged = weapon.Item != null && GearRules.IsRanged(ItemDatabase.Get(weapon.Item));
+        string fight = (weapon.Item == null ? $"Kampf: mit den Fäusten · Schaden {AttributeFormat.Number(weapon.Damage, 1)}"
             : weapon.Slot == GearRules.Weapon ? $"Kampf: {ItemDatabase.NameOf(weapon.Item)} · Schaden {AttributeFormat.Number(weapon.Damage, 1)}"
-              + (GearRules.IsRanged(ItemDatabase.Get(weapon.Item)) ? $" · Reichweite {weapon.Reach:0} m · {inv?.Count(GearRules.Arrows) ?? 0} Pfeile" : "")
-            : $"Kampf ohne Waffe: {ItemDatabase.NameOf(weapon.Item)} (schwächer) · Schaden {AttributeFormat.Number(weapon.Damage, 1)}";
+            : $"Kampf ohne Waffe: {ItemDatabase.NameOf(weapon.Item)} (schwächer) · Schaden {AttributeFormat.Number(weapon.Damage, 1)}")
+            + " · " + WeaponReachText.Of(weapon.Reach, ranged) + (ranged ? $" · {inv?.Count(GearRules.Arrows) ?? 0} Pfeile" : ""); // 0.36: the attack range of every weapon
         var fightLabel = CraftingStyle.Text(fight, 13, UiTheme.TextDim);
         fightLabel.Name = "FightText";
         fightLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -257,8 +258,9 @@ public partial class CharacterWindow
     /// <summary>0.34: one gear slot (Waffe, Axt, Spitzhacke, Werkzeug) with its item, wear and "Ablegen".</summary>
     Control GearRow(int slot, ItemStack s)
     {
-        var row = new PanelContainer { Name = $"Gear{slot}", MouseFilter = MouseFilterEnum.Pass };
+        var row = new InventoryDropCard { Name = $"Gear{slot}", MouseFilter = MouseFilterEnum.Pass };
         row.AddThemeStyleboxOverride("panel", CraftingStyle.Row);
+        RegisterDrop(row, "gear" + slot, it => GearRules.SlotFor(it) == slot, i => _session?.Actions?.Send(new EquipCommand(i))); // 0.36
         var h = CraftingStyle.Quiet(UiTheme.HBox(8));
         row.AddChild(h);
         var slotLabel = CraftingStyle.Text(GearRules.SlotName(slot), 13, UiTheme.TextDim);
@@ -270,9 +272,10 @@ public partial class CharacterWindow
         v.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         h.AddChild(v);
         v.AddChild(CraftingStyle.Text(s.IsEmpty ? "–" : ItemDatabase.NameOf(s.Item), 14, s.IsEmpty ? UiTheme.TextDim : UiTheme.Text, bold: !s.IsEmpty));
+        AddFlashLabel(v, "gear" + slot, "Angelegt");
         var def = ItemDatabase.Get(s.Item);
         string detail = s.IsEmpty ? GearRules.SlotHint(slot)
-            : slot == GearRules.Weapon ? $"Schaden {AttributeFormat.Number(def?.Damage ?? 0, 1)}" + (GearRules.IsRanged(def) ? $" · {def?.Reach:0} m · braucht Pfeile" : "")
+            : slot == GearRules.Weapon ? $"Schaden {AttributeFormat.Number(def?.Damage ?? 0, 1)} · {WeaponReachText.OfItem(def)}" + (GearRules.IsRanged(def) ? " · braucht Pfeile" : "") // 0.36: Angriffsreichweite
             : $"Arbeitstempo ×{AttributeFormat.Number(def?.ToolPower ?? 1, 2)}";
         string wear = s.IsEmpty ? "" : ToolWear.Text(s.Item, s.Wear);
         if (wear.Length > 0) detail += " · " + wear;
@@ -324,8 +327,9 @@ public partial class CharacterWindow
 
     Control EquipRow(string slotName, string item, string text, string button, int slot)
     {
-        var row = new PanelContainer { Name = slot < 0 ? "Weapon" : $"Equip{slot}", MouseFilter = MouseFilterEnum.Pass };
+        var row = new InventoryDropCard { Name = slot < 0 ? "Weapon" : $"Equip{slot}", MouseFilter = MouseFilterEnum.Pass };
         row.AddThemeStyleboxOverride("panel", CraftingStyle.Row);
+        if (slot >= 0) RegisterDrop(row, "equip" + slot, it => EquipmentRules.IsEquipment(it) && EquipmentRules.SlotOf(it) == slot, i => _session?.Actions?.Send(new EquipCommand(i))); // 0.36
         var h = CraftingStyle.Quiet(UiTheme.HBox(8));
         row.AddChild(h);
         var slotLabel = CraftingStyle.Text(slotName, 13, UiTheme.TextDim);
@@ -337,6 +341,7 @@ public partial class CharacterWindow
         v.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         h.AddChild(v);
         v.AddChild(CraftingStyle.Text(item == null ? (slot < 0 ? "Keine Waffe" : "–") : ItemDatabase.NameOf(item), 14, item == null ? UiTheme.TextDim : UiTheme.Text, bold: item != null));
+        if (slot >= 0) AddFlashLabel(v, "equip" + slot, "Angelegt");
         var t = CraftingStyle.Text(text, 12, slot >= 0 && item != null ? UiTheme.Positive : UiTheme.TextDim);
         t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         t.CustomMinimumSize = new Vector2(220, 0);
@@ -400,7 +405,7 @@ public partial class CharacterWindow
         _buttons[reset.Name] = reset;
         top.AddChild(reset);
 
-        var trees = CraftingStyle.Quiet(UiTheme.HBox(12));
+        var trees = Flow(12); // 0.36: the trees wrap in the narrow hero half
         _skillPanel.AddChild(trees);
         var skills = g.Skills.ToList();
         foreach (var t in SkillDatabase.Trees)

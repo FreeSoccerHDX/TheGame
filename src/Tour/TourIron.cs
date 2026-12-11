@@ -53,30 +53,14 @@ public partial class Main
         return $"mine at {mf.CenterX:0},{mf.CenterZ:0}; drop-off {near?.Def} #{near?.Id} at {near?.X},{near?.Z} {dd:0} m; others {string.Join(",", _session.Buildings.All.Where(o => o.Id != mineId && o.GetFootprint().DistanceTo(mf.CenterX, mf.CenterZ) < 60).Select(o => $"{o.Def.Replace("building.", "")}@{o.X},{o.Z}"))}; crew [{string.Join("; ", crew)}]";
     }
 
-    (int X, int Z, double Share)? VeinSpot(BuildingDef def, VeinKind kind, double x, double z, double maxR, double minShare, Func<int, int, string> check)
-    {
-        int seed = _session.Changes.Seed;
-        var cands = new List<(int X, int Z, double Share, double D)>();
-        int r = (int)Math.Ceiling(maxR);
-        for (int dz = -r; dz <= r; dz += 2)
-        for (int dx = -r; dx <= r; dx += 2)
+    /// <summary>0.36: a mine spot at a rock wall on a vein of <paramref name="kind"/> with <paramref name="minShare"/> or more (TourMine36.cs).</summary>
+    WallSpot? VeinSpot(BuildingDef def, VeinKind kind, double x, double z, double maxR, double minShare, Func<int, int, int, string> check, bool besideTownCentre = false) =>
+        MineWallSpot(x, z, maxR, (cx, cz, r) =>
         {
-            double d = Math.Sqrt(dx * dx + dz * dz);
-            if (d > maxR) continue;
-            int cx = (int)Math.Floor(x) + dx, cz = (int)Math.Floor(z) + dz;
-            var (k, share) = MineRules.Vein(def.Mine, seed, Footprint.Of(def, cx, cz, 0));
-            if (k == kind && share >= minShare) cands.Add((cx, cz, share, d));
-        }
-        int tried = 0;
-        foreach (var c in cands.OrderBy(c => c.D))
-        {
-            var f = Footprint.Of(def, c.X, c.Z, 0);
-            if (_session.Buildings.All.Any(o => o.GetFootprint().Overlaps(new Footprint(f.X0 - 1, f.Z0 - 1, f.W + 2, f.D + 2)))) continue;
-            if (++tried > 4000) break; // placement checks sample the ground: enough
-            if (check(c.X, c.Z) == null) return (c.X, c.Z, c.Share);
-        }
-        return null;
-    }
+            var f = Footprint.Of(def, cx, cz, r);
+            if (_session.Buildings.All.Any(o => o.GetFootprint().Overlaps(new Footprint(f.X0 - 1, f.Z0 - 1, f.W + 2, f.D + 2)))) return BuildRules.TextNoRoom;
+            return check(cx, cz, r);
+        }, kind, minShare, besideTownCentre);
 
     /// <summary>
     /// Single-player tour step (--shots, key "iron"; after workers, village): a mine on an iron vein: the build menu
@@ -109,20 +93,21 @@ public partial class Main
             foreach (var c in def.Cost) _authority.VillageDeposit(team, c.Item, c.Amount * 2);
 
             // 1) A mine spot on a vein (20 % or more) near the hero, the cursor hint and the status line.
-            var spot = VeinSpot(def, VeinKind.Iron, p.WorldX, p.WorldZ, 120, 0.2, (x, z) => CheckPlacementNoReach(def, x, z))
-                ?? VeinSpot(def, VeinKind.Iron, p.WorldX, p.WorldZ, 260, 0.12, (x, z) => CheckPlacementNoReach(def, x, z)); // 0.34: late in a long tour the hero may stand in lowland far from rocks
+            var spot = VeinSpot(def, VeinKind.Iron, p.WorldX, p.WorldZ, 120, 0.2, (x, z, r) => MineCheckNoReach(def, x, z, r))
+                ?? VeinSpot(def, VeinKind.Iron, p.WorldX, p.WorldZ, 400, 0.12, (x, z, r) => MineCheckNoReach(def, x, z, r)); // 0.34: late in a long tour the hero may stand in lowland far from rocks
             if (spot is not { } s)
             {
-                GD.Print("[auto] iron: no mine spot on an iron vein within 120 m ok=False");
+                GD.Print("[auto] iron: no mine spot at a rock wall on an iron vein within 400 m ok=False");
                 return;
             }
-            var f = Footprint.Of(def, s.X, s.Z, 0);
-            _world.TeleportPlayer(f.CenterX + 2.5, f.Z1 + 3.0); // south of the cell: the ghost shows above the hero, clear of the build menu
+            var f = Footprint.Of(def, s.X, s.Z, s.Rotation);
+            var (tx, tz) = MineFront(def, s.X, s.Z, s.Rotation, 4.0, 2.5); // 0.36: in front of the portal (the wall behind)
+            _world.TeleportPlayer(tx, tz);
             _world.Rig.SnapToTarget();
             await Wait(0.3);
             menu.Open();
             menu.Select(def.Id);
-            menu.PointerOverride = CellScreen(def, s.X, s.Z, 0);
+            menu.PointerOverride = CellScreen(def, s.X, s.Z, s.Rotation);
             await Wait(0.3);
             await Frames(2);
             string want = IronRules.ShareText(s.Share);
@@ -130,6 +115,7 @@ public partial class Main
             bool atCell = menu.Cell == (s.X, s.Z);
             await Shot(dir, "iron_place");
             menu.PointerOverride = null;
+            MenuRotation(s.Rotation);
             string problem = menu.PlaceAt(s.X, s.Z);
             await Frames(3);
             menu.Close();
@@ -143,7 +129,7 @@ public partial class Main
             // 2) A storehouse in front (short trips), three miners, sped up: the vein's share of loads is iron ore.
             var lagerDef = BuildingDatabase.Get(VillageRules.Storehouse);
             foreach (var c in lagerDef.Cost) _authority.VillageDeposit(team, c.Item, c.Amount);
-            if (FoodCell(lagerDef, mf.CenterX, mf.Z0 - 9, 18) is { } l)
+            if (MineFront(mine, def, 7.0) is var (lx0, lz0) && FoodCell(lagerDef, lx0, lz0, 18) is { } l)
             {
                 var lf = Footprint.Of(lagerDef, l.X, l.Z, 0);
                 _world.TeleportPlayer(lf.CenterX, lf.Z0 - 2.0);
@@ -158,11 +144,11 @@ public partial class Main
                 if (lager != null && lager.Construction != null) _authority.AddBuildWork(lager.Id, 1000);
             }
             var (px, pz) = MineRules.Portal(mine, def);
-            for (int i = 0; i < def.WorkerSlots; i++) _authority.SpawnWorker(team, px - 1.5 + i * 1.5, pz - 1.5);
+            for (int i = 0; i < def.WorkerSlots; i++) { var (wx, wz) = MineFront(mine, def, 1.5, -1.5 + i * 1.5); _authority.SpawnWorker(team, wx, wz); }
             var prio = new Dictionary<string, int>(prio0 ?? new Dictionary<string, int>()) { ["stone"] = JobRules.MaxPriority };
             foreach (var k in new[] { "wood", "food", "build", "transport" }) prio[k] = 0;
             _authority.SetJobPriorities(team, prio);
-            _world.TeleportPlayer(px + 3.0, pz - 2.0);
+            _world.TeleportPlayer(MineFront(mine, def, 2.0, 3.0).X, MineFront(mine, def, 2.0, 3.0).Z);
             int stoneTaken = await RoomForStone();
             int ore0 = store.Count(team, IronRules.Ore);
             int Loads() => loads.Count(x => x.Mine == mine.Id);
@@ -184,16 +170,17 @@ public partial class Main
             // 2b) Coal: a mine on a coal vein near the iron mine (both kinds lie within 50 m); the cursor shows "Kohle: N %"
             // and its loads bring that share as coal.
             foreach (var c in def.Cost) _authority.VillageDeposit(team, c.Item, c.Amount);
-            var coalSpot = VeinSpot(def, VeinKind.Coal, mf.CenterX, mf.CenterZ, 80, 0.12, (x, z) => CheckPlacementNoReach(def, x, z));
+            var coalSpot = VeinSpot(def, VeinKind.Coal, mf.CenterX, mf.CenterZ, 250, 0.12, (x, z, r) => MineCheckNoReach(def, x, z, r));
             if (coalSpot is { } cs)
             {
-                var cf = Footprint.Of(def, cs.X, cs.Z, 0);
-                _world.TeleportPlayer(cf.CenterX + 2.5, cf.Z1 + 3.0);
+                var cf = Footprint.Of(def, cs.X, cs.Z, cs.Rotation);
+                var (ctx, ctz) = MineFront(def, cs.X, cs.Z, cs.Rotation, 4.0, 2.5);
+                _world.TeleportPlayer(ctx, ctz);
                 _world.Rig.SnapToTarget();
                 await Wait(0.3);
                 menu.Open();
                 menu.Select(def.Id);
-                menu.PointerOverride = CellScreen(def, cs.X, cs.Z, 0);
+                menu.PointerOverride = CellScreen(def, cs.X, cs.Z, cs.Rotation);
                 await Wait(0.3);
                 await Frames(2);
                 string coalWant = VeinRules.Text(VeinKind.Coal, cs.Share);
@@ -201,6 +188,7 @@ public partial class Main
                 bool coalAt = menu.Cell == (cs.X, cs.Z);
                 await Shot(dir, "coal_place");
                 menu.PointerOverride = null;
+                MenuRotation(cs.Rotation);
                 menu.PlaceAt(cs.X, cs.Z);
                 await Frames(3);
                 menu.Close();
@@ -210,7 +198,7 @@ public partial class Main
                 if (coalMine != null)
                 {
                     var (cpx, cpz) = MineRules.Portal(coalMine, def);
-                    for (int i = 0; i < def.WorkerSlots; i++) _authority.SpawnWorker(team, cpx - 1.5 + i * 1.5, cpz - 1.5);
+                    for (int i = 0; i < def.WorkerSlots; i++) { var (wx, wz) = MineFront(coalMine, def, 1.5, -1.5 + i * 1.5); _authority.SpawnWorker(team, wx, wz); }
                     _authority.SetJobPriorities(team, prio);
                     int coalStoneTaken = await RoomForStone();
                     int coal0 = store.Count(team, VeinRules.Coal);
@@ -237,7 +225,7 @@ public partial class Main
             else GD.Print("[auto] iron: no coal vein (12 % or more) within 80 m of the iron mine ok=False");
 
             // 3) The mine's window repeats the share.
-            _world.TeleportPlayer(px + 3.0, pz - 2.0);
+            _world.TeleportPlayer(MineFront(mine, def, 2.0, 3.0).X, MineFront(mine, def, 2.0, 3.0).Z);
             await Frames(2);
             OnBuildingUsed(mine);
             await Wait(0.6);
@@ -247,7 +235,7 @@ public partial class Main
 
             // 4) Level 2, then level 3: listed with iron bars, refused without, paid with them.
             foreach (var c in UpgradeRules.Cost(def, 2)) _authority.VillageDeposit(team, c.Item, c.Amount);
-            bool l2 = _authority.StartUpgrade(0, mine.Id) && _authority.AddUpgradeWork(_authority.Buildings.Get(mine.Id), 1000);
+            bool l2 = _authority.StartUpgrade(0, mine.Id) && _authority.AddUpgradeWorkSupplied(_authority.Buildings.Get(mine.Id), 1000);
             int bars0 = store.Count(team, IronRules.Bar);
             if (bars0 > 0) _authority.Village.Take(team, IronRules.Bar, bars0);
             foreach (var c in UpgradeRules.Cost(def, 3).Where(c => c.Item != IronRules.Bar)) _authority.VillageDeposit(team, c.Item, c.Amount);
@@ -259,7 +247,7 @@ public partial class Main
             _authority.VillageDeposit(team, IronRules.Bar, need);
             bool started = _authority.StartUpgrade(0, mine.Id);
             int barsLeft = store.Count(team, IronRules.Bar);
-            bool l3 = started && _authority.AddUpgradeWork(_authority.Buildings.Get(mine.Id), 1000);
+            bool l3 = started && _authority.AddUpgradeWorkSupplied(_authority.Buildings.Get(mine.Id), 1000);
             await Frames(3);
             if (bars0 > 0) _authority.VillageDeposit(team, IronRules.Bar, bars0);
             _hud.Storage.Close();
@@ -270,7 +258,7 @@ public partial class Main
             var invBefore = furnaceDef.Cost.ToDictionary(c => c.Item, c => _session.Inventory.Count(c.Item));
             foreach (var c in furnaceDef.Cost) _session.Inventory.Add(c.Item, c.Amount);
             Building furnace = null;
-            if (FoodCell(furnaceDef, mf.CenterX + 8, mf.Z0 - 6, 18) is { } fc)
+            if (MineFront(mine, def, 6.0, 8.0) is var (fx0, fz0) && FoodCell(furnaceDef, fx0, fz0, 18) is { } fc)
             {
                 var ff = Footprint.Of(furnaceDef, fc.X, fc.Z, 0);
                 _world.TeleportPlayer(ff.CenterX, ff.Z0 - 2.0);
@@ -379,20 +367,18 @@ public partial class Main
             }
             await WaitFor(() => !InGame || def.Cost.All(c => store.Count(team, c.Item) >= c.Amount), 5);
             if (!InGame) return;
-            var spot = VeinSpot(def, VeinKind.Iron, p.WorldX, p.WorldZ, 120, 0.15, (x, z) => menu.CheckPlacement(def, x, z, 0, true, null));
+            var spot = await MpWalkToWallSpot((x, z, r) => menu.CheckPlacement(def, x, z, r, true, null), VeinKind.Iron, 0.12); // 0.36: at a wall near the town centre, reached on foot (TourMine36.cs)
             if (spot is not { } s)
             {
-                result = "no mine spot on an iron vein within 120 m";
+                result = "no reachable mine spot at a rock wall on an iron vein (12 % or more) within 160 m of the town centre";
                 return;
             }
-            var f = Footprint.Of(def, s.X, s.Z, 0);
-            double sx = f.CenterX + 3.5, sz = f.Z0 - 3.5;
-            p.WalkTo(sx, sz);
-            await WaitFor(() => !InGame || Dist(p.WorldX, p.WorldZ, sx, sz) < 1.5, 90);
+            var f = Footprint.Of(def, s.X, s.Z, s.Rotation);
             if (!InGame) return;
             menu.Open();
             menu.Select(def.Id);
             await Frames(2);
+            MenuRotation(s.Rotation);
             string problem = menu.PlaceAt(s.X, s.Z);
             string shown = VeinRules.Text(MineRules.Vein(def.Mine, _session.Changes.Seed, f)); // what the build menu shows at this cell (BuildMenu.VeinShareHere)
             Building Found() => _session.Buildings.All.FirstOrDefault(b => b.Def == def.Id && b.X == s.X && b.Z == s.Z);
@@ -404,9 +390,11 @@ public partial class Main
                 result = $"mine not placed at {s.X},{s.Z}: {problem}";
                 return;
             }
+            await MpStoreBeside(mine); // 0.36: short trips (TourMine36.cs)
+            if (!InGame) return;
             var (px, pz) = MineRules.Portal(mine, def);
             var known = _session.Units.All.Select(u => u.Id).ToHashSet();
-            _session.Actions.Send(new DebugSpawnWorkersCommand(def.WorkerSlots, px, pz - 2.0));
+            _session.Actions.Send(new DebugSpawnWorkersCommand(def.WorkerSlots, MineFront(mine, def, 2.0).X, MineFront(mine, def, 2.0).Z));
             await WaitFor(() => !InGame || _session.Units.All.Count(u => !known.Contains(u.Id)) >= def.WorkerSlots, 10);
             int stoneTaken = await RoomForStone();
             _session.Actions.Send(new JobPriorityCommand("stone", JobRules.MaxPriority));
@@ -415,7 +403,8 @@ public partial class Main
             int n = 0, ore = 0;
             ulong t0 = Time.GetTicksMsec(), lastPush = 0;
             await WaitFor(() => !InGame || _session.Buildings.Get(mine.Id)?.Construction == null, 60);
-            while (InGame && n < 8 && Time.GetTicksMsec() - t0 < 300000)
+            // 0.36: at 12–19 % share 8 loads may bring no ore by chance: go on (up to 20 loads) until one came out.
+            while (InGame && (n < 8 || (ore == 0 && n < 20)) && Time.GetTicksMsec() - t0 < 300000)
             {
                 if (Time.GetTicksMsec() - lastPush > 1000)
                 {
@@ -458,6 +447,8 @@ public partial class Main
         await MpIronFurnace();
         // The miners still carrying finish their trip; then the stockpile stays as the observers compare it.
         await WaitFor(() => !InGame || !_session.Units.All.Any(u => u.Order == UnitOrder.Work && u.CarryCount > 0), 30);
+        // 0.36: the mines stand at rock walls up to ~130 m away (MineRules.CliffFit) and the hero stays there: Main runs this
+        // step after the village steps (just before the caves), which expect him on the open ground near the town centre.
     }
 
     /// <summary>MP: a mine on a coal vein (15 % or more within 120 m); its loads bring that share as coal, never iron. "[mp] iron-coal: …".</summary>
@@ -476,20 +467,18 @@ public partial class Main
                 if (store.Count(team, c.Item) < c.Amount) _session.Actions.Send(new DebugGrantCommand(c.Item, c.Amount - store.Count(team, c.Item)));
             await WaitFor(() => !InGame || def.Cost.All(c => store.Count(team, c.Item) >= c.Amount), 5);
             if (!InGame) return;
-            var spot = VeinSpot(def, VeinKind.Coal, p.WorldX, p.WorldZ, 120, 0.15, (x, z) => menu.CheckPlacement(def, x, z, 0, true, null));
+            var spot = await MpWalkToWallSpot((x, z, r) => menu.CheckPlacement(def, x, z, r, true, null), VeinKind.Coal, 0.12); // 0.36: at a wall near the town centre, reached on foot (TourMine36.cs)
             if (spot is not { } s)
             {
-                result = "no mine spot on a coal vein within 120 m";
+                result = "no reachable mine spot at a rock wall on a coal vein (12 % or more) within 160 m of the town centre";
                 return;
             }
-            var f = Footprint.Of(def, s.X, s.Z, 0);
-            double sx = f.CenterX + 3.5, sz = f.Z0 - 3.5;
-            p.WalkTo(sx, sz);
-            await WaitFor(() => !InGame || Dist(p.WorldX, p.WorldZ, sx, sz) < 1.5, 90);
+            var f = Footprint.Of(def, s.X, s.Z, s.Rotation);
             if (!InGame) return;
             menu.Open();
             menu.Select(def.Id);
             await Frames(2);
+            MenuRotation(s.Rotation);
             string problem = menu.PlaceAt(s.X, s.Z);
             string shown = VeinRules.Text(MineRules.Vein(def.Mine, _session.Changes.Seed, f));
             Building Found() => _session.Buildings.All.FirstOrDefault(b => b.Def == def.Id && b.X == s.X && b.Z == s.Z);
@@ -501,9 +490,11 @@ public partial class Main
                 result = $"coal mine not placed at {s.X},{s.Z}: {problem}";
                 return;
             }
+            await MpStoreBeside(mine); // 0.36: short trips (TourMine36.cs)
+            if (!InGame) return;
             var (px, pz) = MineRules.Portal(mine, def);
             var known = _session.Units.All.Select(u => u.Id).ToHashSet();
-            _session.Actions.Send(new DebugSpawnWorkersCommand(def.WorkerSlots, px, pz - 2.0));
+            _session.Actions.Send(new DebugSpawnWorkersCommand(def.WorkerSlots, MineFront(mine, def, 2.0).X, MineFront(mine, def, 2.0).Z));
             await WaitFor(() => !InGame || _session.Units.All.Count(u => !known.Contains(u.Id)) >= def.WorkerSlots, 10);
             int stoneTaken = await RoomForStone();
             _session.Actions.Send(new JobPriorityCommand("stone", JobRules.MaxPriority));
@@ -511,7 +502,7 @@ public partial class Main
             int n = 0, coal = 0, iron = 0;
             ulong t0 = Time.GetTicksMsec(), lastPush = 0;
             await WaitFor(() => !InGame || _session.Buildings.Get(mine.Id)?.Construction == null, 60);
-            while (InGame && n < 8 && Time.GetTicksMsec() - t0 < 300000)
+            while (InGame && (n < 8 || (coal == 0 && n < 20)) && Time.GetTicksMsec() - t0 < 300000) // 0.36: until one coal load (see MpIron)
             {
                 if (Time.GetTicksMsec() - lastPush > 1000)
                 {
@@ -682,7 +673,7 @@ public partial class Main
             var def = BuildingDatabase.Get(b.Def);
             if (def?.Mine?.Veins == true)
             {
-                var (kind, share) = _authority != null ? _authority.MineVein(b) : MineRules.Vein(def.Mine, _session.Changes.Seed, b.GetFootprint(def));
+                var (kind, share) = _authority != null ? _authority.MineVein(b) : MineRules.Vein(def.Mine, _session.Changes.Seed, b, def);
                 line = $"[mp] seen-iron id={b.Id} kind={kind.ToString().ToLowerInvariant()} share={VeinRules.Percent(share)}";
                 if (_authority != null && _ironLoads.TryGetValue(b.Id, out var l)) line += $" loads={l.Stone + l.Ore} ore={l.Ore} authority=1";
             }

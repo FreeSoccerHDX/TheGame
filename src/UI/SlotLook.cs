@@ -70,7 +70,7 @@ public static class SlotLook
             label.Visible = label.Text != "";
         }
         btn.AddThemeStyleboxOverride("normal", empty ? Empty : Filled);
-        btn.TooltipText = empty ? "" : tooltip ?? $"{ItemDatabase.NameOf(item)} ×{count}";
+        btn.TooltipText = empty ? "" : DisplayTexts.WithFoodPerPiece(tooltip ?? $"{ItemDatabase.NameOf(item)} ×{count}", item); // 0.36: Nahrung pro Stück
     }
 
     /// <summary>The count shown in the slot ("" when hidden; tests).</summary>

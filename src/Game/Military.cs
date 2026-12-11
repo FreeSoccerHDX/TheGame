@@ -169,7 +169,8 @@ public static class MilitaryRules
         },
         new()
         {
-            Id = Spearman, Name = "Speerträger", Plural = "Speerträger", Building = Barracks, Health = 70, Damage = 7, AttackSeconds = 1.3f, Reach = 1.5f,
+            Id = Spearman, Name = "Speerträger", Plural = "Speerträger", Building = Barracks, Health = 70, Damage = 7, AttackSeconds = 1.3f, Reach = 2.0f, // 0.36: the long spear (was 1.5)
+           
             Armour = 1, Speed = 1.0f, Aggro = 12, BeastBonus = 1.6f, MountedBonus = 2f, TrainSeconds = 22, Upkeep = 1, Tool = "spear", Tech = TechSpearman,
             Cost = new List<BuildCost> { new() { Item = VillageRules.Food, Amount = 35 }, new() { Item = "item.wood", Amount = 25 }, new() { Item = "item.stone", Amount = 5 }, new() { Item = GearRules.Spear, Amount = 1 } },
             Description = "Hält Gegner mit dem langen Speer auf Abstand, stark gegen Wölfe und Reiter.",
@@ -527,6 +528,7 @@ public static class MilitaryRules
             ? $"{def.Health:0} Leben · {def.BuildingDamage:0} Schaden an Gebäuden alle {def.AttackSeconds:0.0} s · Rüstung {def.Armour:0}"
             : $"{def.Health:0} Leben · {def.Damage:0} Schaden alle {def.AttackSeconds:0.0} s · Rüstung {def.Armour:0}";
         if (def.Ranged) s += $" · Reichweite {def.Range:0} m";
+        else if (!def.Siege) s += $" · Angriffsreichweite {def.Reach:0.0#} m"; // 0.36: Speerträger reach farther
         if (def.BeastBonus > 1f) s += $" · +{(def.BeastBonus - 1f) * 100:0} % gegen Wölfe";
         if (def.MountedBonus > 1f) s += $" · +{(def.MountedBonus - 1f) * 100:0} % gegen Reiter"; // 0.33
         if (def.ChargeBonus > 1f) s += $" · Anritt ×{def.ChargeBonus:0}";

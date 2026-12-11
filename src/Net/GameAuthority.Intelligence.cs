@@ -6,7 +6,8 @@ namespace ModularSandbox.Net;
 
 // 0.17 worker intelligence (roadmap stage 39, concept 8.4; rules in src/Game/Intelligence.cs).
 // The level of a team's workers is the highest level the "Führung" skills of the team's heroes give (K8, K16; all heroes
-// play in VillageRules.DefaultTeam, which owns the workers, so the owner's level counts, K47). It is checked four times a
+// play in VillageRules.DefaultTeam, which owns the workers, so the owner's level counts, K47). 0.36: the team's research
+// gives it (worker techs in the town centre, fixed order); old saves' skills are migrated once (MigrateLegacyWorkerSkills). It is checked four times a
 // second (a handful of heroes, no per-worker work). Level 3: BuildBoard asks for inputs below 90 % instead of 50 %
 // (InputShareOf), ToolsAtDropOff swaps a nearly worn tool for a fresh one from the stockpile (SwapWornTool), and the
 // team's if-then rules are evaluated once a second (EvaluateRules: one stockpile lookup per rule, one pass over the units
@@ -87,15 +88,51 @@ public sealed partial class GameAuthority
         return st;
     }
 
-    /// <summary>The level the skills of the team's heroes give (every hero plays in the default team); 0.30: from the world's start level up.</summary>
-    int HeroTeamLevel(int team)
+    /// <summary>
+    /// 0.36: the level the team's research gives (worker techs, data/techs.json "workerLevel"; before 0.36 the heroes'
+    /// "Führung" skills); 0.30: from the world's start level up.
+    /// </summary>
+    int HeroTeamLevel(int team) => Math.Clamp(Math.Max(StartLevelOf(team), TechRules.ResearchedWorkerLevel(Tech?.Of(team))), 0, IntelligenceRules.MaxLevel);
+
+    /// <summary>
+    /// 0.36: once after loading a save from before 0.36: the levels the heroes had learned as "Führung" skills become
+    /// researched worker techs of the default team (the skills themselves are gone and their points are free again).
+    /// </summary>
+    void MigrateLegacyWorkerSkills()
     {
-        int start = StartLevelOf(team);
-        int level = start;
-        if (Heroes == null || team != VillageRules.DefaultTeam) return level;
-        foreach (var g in Heroes.AllProgress)
-            if (g.Skills.Count > 0) level = Math.Max(level, IntelligenceRules.LevelOf(g.Skills, start));
-        return level;
+        int legacy = Heroes?.LegacyWorkerLevel ?? 0;
+        if (legacy <= 0 || Tech == null) return;
+        Heroes.LegacyWorkerLevel = 0;
+        const int team = VillageRules.DefaultTeam;
+        var t = Tech.Team(team);
+        bool changed = false;
+        for (int level = StartLevelOf(team) + 1; level <= legacy; level++)
+            if (TechRules.WorkerTech(level) is { } tech && !t.Researched.Contains(tech.Id))
+            {
+                t.Researched.Add(tech.Id);
+                changed = true;
+            }
+        if (changed)
+        {
+            Tech.Raise(team);
+            BroadcastTech(team);
+        }
+        Sink?.Broadcast(new NoticeEvent(IntelligenceRules.TextLegacyMoved, false));
+        foreach (int netId in _players.Keys) SendProgress(netId); // the freed skill points
+        LegacyWorkerSkillsMigrated?.Invoke(legacy);
+    }
+
+    /// <summary>0.36: old "Führung" skills up to this level became research (tests, logs).</summary>
+    public event Action<int> LegacyWorkerSkillsMigrated;
+
+    /// <summary>0.36: the research window shows the worker ladder from the team's level (TechTeamData.WorkerLevel).</summary>
+    void SyncTechWorkerLevel(int team, int level)
+    {
+        if (Tech == null) return;
+        var t = Tech.Team(team);
+        if (t.WorkerLevel == level) return;
+        t.WorkerLevel = level;
+        BroadcastTech(team);
     }
 
     /// <summary>Priority a holding rule gives a category of the team (-1 = none; JobPriority).</summary>
@@ -212,8 +249,10 @@ public sealed partial class GameAuthority
 
     void CheckLevel(int team)
     {
+        if (team == VillageRules.DefaultTeam) MigrateLegacyWorkerSkills(); // 0.36
         var st = IntelOf(team);
         int level = HeroTeamLevel(team);
+        SyncTechWorkerLevel(team, level); // 0.36
         var d = Village.RulesOf(team);
         int? start = team == VillageRules.DefaultTeam ? WorkerStart : null;
         // 0.30: a world that starts below level 2 tells its clients once (no rules data yet) and whenever the start differs.

@@ -147,6 +147,7 @@ public sealed partial class GameAuthority
         if (HandleAdmin(netId, command)) return; // 0.19 chat and admin commands (GameAuthority.Admin.cs)
         if (HeroIsDown(netId) && command is TakePileCommand or StrikeNodeCommand or HeroBuildCommand or HitEnemyCommand
                 or PlaceBuildingCommand or PlaceWallCommand) return; // 0.14: a defeated hero lies still (GameAuthority.HeroDown.cs)
+        if (WreckedRefused(netId, command)) return; // 0.36: buildings below 20 % cannot be used (GameAuthority.Wrecked.cs)
         if (HandleDiplomacy(netId, p, command)) return; // 0.19 player factions, ownership, trade, PvP (GameAuthority.Diplomacy.cs)
         if (HandleWaypoints(netId, p, command)) return; // 0.32 map waypoints (GameAuthority.Waypoints.cs)
         if (HandleFactions(netId, p, command)) return; // 0.17 NPC factions; no building inside settlements (GameAuthority.Factions.cs)
@@ -159,6 +160,7 @@ public sealed partial class GameAuthority
         if (HandleDefense(netId, p, command)) return; // 0.14 defence (GameAuthority.Defense.cs)
         if (HandleMilitary(netId, p, command)) return; // 0.30 military: training, troop orders (GameAuthority.Military.cs)
         if (HandleWorkerFood(netId, p, command)) return; // 0.15 worker food slot (GameAuthority.WorkerFood.cs)
+        if (HandleOccupants(netId, p, command)) return; // 0.36 items into a worker, "Rausholen" (GameAuthority.Occupants.cs)
         if (HandleUpgrades(netId, p, command)) return; // 0.15 building upgrades (GameAuthority.Upgrades.cs)
         if (HandleTowers(netId, p, command)) return; // 0.31 crew limit, "Hinauswerfen" (GameAuthority.Towers.cs)
         if (HandleCaves(netId, p, command)) return; // 0.16 caves (GameAuthority.Caves.cs)
@@ -170,6 +172,7 @@ public sealed partial class GameAuthority
         if (HandleSeasons(netId, p, command)) return; // 0.19 seasons and weather: test commands (GameAuthority.Seasons.cs)
         if (HandleInterestDebug(netId, p, command)) return; // 0.20 interest management: test commands (GameAuthority.Interest.cs)
         if (HandleResearchPerks(netId, command)) return; // 0.34 research perks: test command (GameAuthority.ResearchPerks.cs)
+        if (HandleStockHistory(netId, command)) return; // 0.36 store history (GameAuthority.StockHistory.cs)
         switch (command)
         {
             case DebugFoodCommand c: // 0.12 tests (GameAuthority.Food.cs)
@@ -228,6 +231,7 @@ public sealed partial class GameAuthority
         FlushDirtyBuildings(dt); prof.Lap("dirty_buildings");
         TickUnits(dt); prof.Lap("units"); // 0.11: worker units
         TickFood(dt); prof.Lap("food"); // 0.12: field growth, saplings, mill (GameAuthority.Food.cs)
+        TickEconomy36(dt); prof.Lap("economy"); // 0.36: old store levels, lost upgrade materials (GameAuthority.Economy36.cs)
         TickForestry(dt); prof.Lap("forestry"); // 0.13: planted saplings grow, stumps vanish (GameAuthority.Forestry.cs)
         TickHerds(dt); prof.Lap("herds"); // 0.14: herds grow, wool and eggs (GameAuthority.Herds.cs)
         TickTerrain(dt); prof.Lap("terrain"); // 0.14: finished ramp sites change the ground (GameAuthority.Terrain.cs)
@@ -244,6 +248,7 @@ public sealed partial class GameAuthority
         TickConquest(dt); prof.Lap("conquest"); // 0.34: camps of old worlds, camps and settlements mend (GameAuthority.Conquest.cs)
         TickWorldEvents(dt); prof.Lap("world_events"); // 0.17: events, chains, questions, buffs (GameAuthority.WorldEvents.cs)
         TickIntelligence(dt); prof.Lap("intelligence"); // 0.17: worker intelligence level and rules (GameAuthority.Intelligence.cs)
+        TickStockHistory(dt); prof.Lap("stock_history"); // 0.36: store history samples (GameAuthority.StockHistory.cs)
         TickScripts(dt); prof.Lap("scripts"); // 0.18: script mods, queued hooks, on_tick, on_day_start (GameAuthority.Scripts.cs)
         TickSeasons(dt); prof.Lap("seasons"); // 0.19: crops by season, lightning (GameAuthority.Seasons.cs)
         TickWaypoints(dt); prof.Lap("waypoints"); // 0.32: built waypoints, per-player sending by sharing rule (GameAuthority.Waypoints.cs)

@@ -29,6 +29,7 @@ public partial class TroopWindow : Control
     readonly Button _cancel, _rallyButton, _research;
     readonly Dictionary<string, Button> _train = new();
     readonly Dictionary<string, Label> _locks = new(); // 0.33: "Benötigt: Forschung …" per card
+    readonly Dictionary<string, GridContainer> _costs = new(); // 0.36: cost table per card (missing in red, "Bogen 0/1")
 
     WorldSession _session;
     long _building;
@@ -236,8 +237,12 @@ public partial class TroopWindow : Control
                 lockLabel.Visible = locked != null;
                 lockLabel.Text = locked ?? "";
             }
+            var costRows = TableRules.CostRows(k.Cost, item => _session.Village?.Count(Team, item) ?? 0); // 0.36: what the village has / needs
+            if (_costs.TryGetValue(k.Id, out var grid) && IsInstanceValid(grid)) UiTables.Fill(grid, costRows);
             btn.Disabled = problem != null;
-            btn.TooltipText = problem ?? $"{k.Name} ausbilden: {MilitaryRules.CostText(k)}, {k.TrainSeconds:0} s";
+            string table = UiTables.Rich(costRows);
+            btn.TooltipText = problem == null ? $"{k.Name} ausbilden ({k.TrainSeconds:0} s):\n{table}"
+                : TableRules.AllThere(costRows) ? problem : $"{problem}\n{table}";
             if (_train.TryGetValue(k.Id + "#5", out var five) && IsInstanceValid(five))
             {
                 five.Disabled = problem != null;
@@ -270,6 +275,7 @@ public partial class TroopWindow : Control
         foreach (var c in _cards.GetChildren()) c.QueueFree();
         _train.Clear();
         _locks.Clear();
+        _costs.Clear();
         foreach (var k in kinds)
         {
             var box = new PanelContainer { MouseFilter = MouseFilterEnum.Pass, Name = k.Id };
@@ -285,7 +291,11 @@ public partial class TroopWindow : Control
             desc.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             text.AddChild(desc);
             text.AddChild(CraftingStyle.Text(MilitaryRules.StatsText(k), 13, UiTheme.Text));
-            text.AddChild(CraftingStyle.Text($"Kosten: {MilitaryRules.CostText(k)} · {k.TrainSeconds:0} s · Unterhalt {k.Upkeep} Nahrung/min", 13, UiTheme.AccentHover));
+            text.AddChild(CraftingStyle.Text($"Dauer {k.TrainSeconds:0} s · Unterhalt {k.Upkeep} Nahrung/min · Kosten:", 13, UiTheme.AccentHover));
+            var costs = UiTables.CostRows(k.Cost, null, 13);
+            costs.Name = "Costs";
+            text.AddChild(costs);
+            _costs[k.Id] = costs;
             if (k.Cost.FirstOrDefault(c => GearRules.IsVillageWeapon(c.Item)) is { } weapon) // 0.34: troops need a weapon from the stockpile
             {
                 var wl = CraftingStyle.Text($"Braucht {weapon.Amount} {ItemDatabase.NameOf(weapon.Item)} aus dem Dorflager – die Waffenschmiede fertigt Waffen", 12, UiTheme.TextDim);

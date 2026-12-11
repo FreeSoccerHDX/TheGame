@@ -30,7 +30,7 @@ public partial class Main
     {
         session.Tech ??= new TechStore();
         authority.Tech = session.Tech;
-        authority.TechGating = testGating ? def => def.Category == VillageRules.Category : _ => true;
+        authority.TechGating = testGating ? def => VillageRules.TestVillageBuilding(def) : _ => true; // 0.36: barracks moved to "Verteidigung", tests keep gating it
         authority.AgeTimeScale = testGating ? TestAgeTimeScale : 1.0; // 0.15: 5-minute ages take 25 s in the tours and MP tests
         authority.ResearchRefused -= OnResearchRefused; // 0.31: wrong research building (server log, tools/mp_test.ps1)
         authority.ResearchRefused += OnResearchRefused;
@@ -46,14 +46,14 @@ public partial class Main
     {
         var t = store?.Of(team) ?? new TechTeamData();
         string school = TechRules.BuildingLock(BuildingDatabase.Get("building.school"), t) == null ? "open" : "locked";
-        return $"team={team} age={TechRules.CurrentAge(t)?.Id ?? "-"} researched={(t.Researched.Count == 0 ? "-" : string.Join(",", t.Researched))} queue={t.Queue.Count} school={school} storage={store?.Modifier(team, TechRules.KeyStorage) ?? 0:0}"; // 0.15: storage bonus (MpResearch)
+        return $"team={team} age={TechRules.CurrentAge(t)?.Id ?? "-"} researched={(t.Researched.Count == 0 ? "-" : string.Join(",", t.Researched))} queue={t.Queue.Count} school={school} storage={store?.Modifier(team, StoreRules.KeyLevels) ?? 0:0}"; // 0.15: storage bonus (MpResearch); 0.36: unlocked store levels
     }
 
     /// <summary>The lock of a building for the local team as the build menu shows it (same filter as the authority's TechGating).</summary>
     string LocalBuildingLock(BuildingDef def)
     {
         if (def == null || _session?.Tech == null) return null;
-        if (TechTestGating && def.Category != VillageRules.Category) return null;
+        if (TechTestGating && !VillageRules.TestVillageBuilding(def)) return null;
         return TechRules.BuildingLock(def, _session.Tech.Of(VillageRules.LocalTeam));
     }
 

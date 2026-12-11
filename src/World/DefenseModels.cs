@@ -36,6 +36,7 @@ public static class DefenseModels
     {
         DefenseRules.Palisade or "palisade" => Joined(id, WallJoin.E | WallJoin.W),
         DefenseRules.StoneWall or "stone_wall" => Joined(id, WallJoin.E | WallJoin.W), // 0.31
+        DefenseRules.WattleFence or "wattle_fence" => Joined(id, WallJoin.E | WallJoin.W), // 0.36
         DefenseRules.StoneGate or "stone_gate" => Baked("stone_gate", StoneGate(), "DoorL", "DoorR"),
         DefenseRules.StoneTower or "stone_tower" => Baked($"stone_tower:{def?.Height ?? 7.2f}", StoneTower(def?.Height ?? 7.2f), "Guard"),
         DefenseRules.Gate or "gate" => Baked("gate", Gate(), "DoorL", "DoorR"),
@@ -43,8 +44,35 @@ public static class DefenseModels
         _ => null,
     };
 
+    /// <summary>
+    /// 0.36: the wall pieces that carry a 45° gate out to the corners of its square: along the model's ±X from
+    /// <paramref name="from"/> to <paramref name="to"/> (palisade stakes, or masonry for a stone gate).
+    /// </summary>
+    public static Node3D DiagonalWings(bool stone, float from, float to)
+    {
+        string key = $"wings:{(stone ? 1 : 0)}:{from:0.00}:{to:0.00}";
+        var root = new Node3D();
+        float len = Mathf.Max(0.1f, to - from + 0.1f);
+        foreach (float side in new[] { 1f, -1f })
+        {
+            var arm = new Node3D { Rotation = new Vector3(0f, side > 0 ? 0f : Mathf.Pi, 0f) };
+            root.AddChild(arm);
+            if (stone) StoneRun(arm, from - 0.1f, len, new[] { from + len * 0.5f });
+            else
+            {
+                int k = 0;
+                for (float t = from + 0.12f; t < to; t += 0.2f, k++)
+                    StakeAt(arm, t, (k % 2) * 0.03f - 0.015f, 1.88f + (k * 37 % 5) * 0.035f, 0.125f, k % 2 == 1);
+                Box(arm, new Vector3(len, 0.1f, 0.08f), Beam, new Vector3(from + len * 0.5f - 0.05f, 1.35f, 0.13f));
+                Box(arm, new Vector3(len, 0.1f, 0.08f), Beam, new Vector3(from + len * 0.5f - 0.05f, 0.45f, 0.13f));
+                Box(arm, new Vector3(len, 0.12f, 0.5f), StakeDark, new Vector3(from + len * 0.5f - 0.05f, 0.04f, 0));
+            }
+        }
+        return Baked(key, root);
+    }
+
     /// <summary>True for the wall types whose model joins its neighbours (<see cref="Joined"/>).</summary>
-    public static bool Joins(string id) => id is DefenseRules.Palisade or "palisade" or DefenseRules.StoneWall or "stone_wall";
+    public static bool Joins(string id) => id is DefenseRules.Palisade or "palisade" or DefenseRules.StoneWall or "stone_wall" or DefenseRules.WattleFence or "wattle_fence";
 
     /// <summary>
     /// 0.31: a wall segment that reaches out to its neighbours: <paramref name="mask"/> = WallJoin arms in the
@@ -55,6 +83,7 @@ public static class DefenseModels
     public static Node3D Joined(string id, int mask)
     {
         bool stone = id is DefenseRules.StoneWall or "stone_wall";
+        if (id is DefenseRules.WattleFence or "wattle_fence") return Baked($"wattle:{mask}", Wattle(mask)); // 0.36
         string key = $"{(stone ? "stonewall" : "palisade")}:{mask}";
         return Baked(key, stone ? StoneWall(mask) : Palisade(mask));
     }
@@ -193,6 +222,29 @@ public static class DefenseModels
             Box(arm, new Vector3(len + 0.04f, 0.1f, 0.08f), Beam, new Vector3(len * 0.5f, 1.35f, 0.13f));
             Box(arm, new Vector3(len + 0.04f, 0.1f, 0.08f), Beam, new Vector3(len * 0.5f, 0.45f, 0.13f));
             Box(arm, new Vector3(len, 0.12f, 0.5f), StakeDark, new Vector3(len * 0.5f, 0.04f, 0));
+        }
+        return root;
+    }
+
+    // 0.36 Flechtzaun: a post in the middle, per arm thin stakes and woven branch bands (1.2 m high).
+    static Node3D Wattle(int mask)
+    {
+        var root = new Node3D();
+        Cyl(root, 0.06f, 0.07f, 1.7f, StakeDark, new Vector3(0, 0.45f, 0));
+        int k = 0;
+        for (int d = 0; d < 8; d++)
+        {
+            if ((mask & 1 << d) == 0) continue;
+            float len = ArmLength(d);
+            var arm = new Node3D { Rotation = new Vector3(0f, ArmYaw(d), 0f) };
+            root.AddChild(arm);
+            for (float t = 0.25f; t < len - 0.05f; t += 0.25f, k++)
+                Cyl(arm, 0.035f, 0.04f, 1.6f, k % 2 == 0 ? Stake : StakeDark, new Vector3(t, 0.4f, 0));
+            for (int row = 0; row < 5; row++)
+            {
+                float z = (row % 2 == 0 ? 0.03f : -0.03f);
+                Box(arm, new Vector3(len + 0.04f, 0.09f, 0.05f), row % 2 == 0 ? Tip : Stake, new Vector3(len * 0.5f, 0.25f + row * 0.2f, z));
+            }
         }
         return root;
     }

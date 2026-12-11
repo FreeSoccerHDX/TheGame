@@ -462,20 +462,24 @@ public partial class Main
         if (!InGame) return (false, "left the game");
         await Wait(0.6);
         double f0 = banner?.Fraction ?? 0;
-        int moves = 0;
-        double last = f0;
-        for (int i = 0; i < 36 && InGame; i++)
+        int moves = 0, backs = 0, ups = 0;
+        double last = f0, lastLeft = banner?.Remaining ?? double.MaxValue;
+        for (int i = 0; i < 90 && InGame; i++) // 0.36: ~1.5 s = three network updates: never backwards, time only counts down
         {
             await Frames(1);
             double f = banner?.Fraction ?? 0;
             if (f > last + 1e-6) moves++;
+            if (f < last - 1e-9) backs++;
+            double l = banner?.Remaining ?? double.MaxValue;
+            if (l > lastLeft + 0.05) ups++;
             last = f;
+            lastLeft = l;
         }
         double f1 = banner?.Fraction ?? 0;
         string info = banner?.Info ?? "";
         double? left = banner?.Remaining;
-        bool ok = shown && f1 > f0 && moves >= 10 && left > 0 && info.StartsWith("noch ");
-        return (ok, Inv($"banner '{banner?.Title}' shown {shown}, {f0:0.0000} -> {f1:0.0000}, moved in {moves}/36 frames, info '{info}', left {left:0} s"));
+        bool ok = shown && f1 > f0 && moves >= 25 && backs == 0 && ups == 0 && left > 0 && info.StartsWith("noch ");
+        return (ok, Inv($"banner '{banner?.Title}' shown {shown}, {f0:0.0000} -> {f1:0.0000}, moved in {moves}/90 frames, backwards {backs}, time up {ups}, info '{info}', left {left:0} s"));
     }
 
     /// <summary>Full run: samples the banner during the research step's own advance into <paramref name="ageId"/>; prints "[mp] controls-age: …".</summary>

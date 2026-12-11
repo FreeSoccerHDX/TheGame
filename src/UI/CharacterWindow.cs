@@ -78,9 +78,10 @@ public partial class CharacterWindow : Control
         var header = CraftingStyle.Quiet(UiTheme.HBox(12));
         col.AddChild(header);
         header.AddChild(CraftingStyle.Text("Held", 24, UiTheme.Text, bold: true));
-        var sub = CraftingStyle.Text("Taste " + Core.InputSetup.DescribeAction("toggle_character", 0, shortForm: true), 15, UiTheme.AccentHover);
+        var sub = CraftingStyle.Text(KeyText(), 15, UiTheme.AccentHover);
         sub.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         header.AddChild(sub);
+        _keyLabel = sub;
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
         close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
@@ -89,7 +90,7 @@ public partial class CharacterWindow : Control
         close.Pressed += Close;
         header.AddChild(close);
 
-        var body = CraftingStyle.Quiet(UiTheme.HBox(16));
+        var body = Flow(16); // 0.36: the columns wrap when the window is narrow (hero half of the combined window)
         col.AddChild(body);
 
         // Left: rune slots and runes in the inventory.
@@ -222,6 +223,8 @@ public partial class CharacterWindow : Control
         _dirty = true;
         Refresh();
         if (!was) Core.AudioManager.Play(Core.Sfx.InventoryOpen);
+        _keyLabel.Text = KeyText(); // 0.36: K may be unbound
+        if (!was) ArmFlash(); // 0.36: changes from now on light up
     }
 
     public void Close()
@@ -229,13 +232,15 @@ public partial class CharacterWindow : Control
         if (!Visible) return;
         Visible = false;
         Core.AudioManager.Play(Core.Sfx.InventoryClose);
+        Closed?.Invoke(); // 0.36: the combined window closes its item half too
     }
 
     public override void _UnhandledInput(InputEvent e)
     {
         if (e.IsActionPressed("toggle_character") && !e.IsEcho() && (IsOpen || CanToggle?.Invoke() == true))
         {
-            Toggle();
+            if (KeyToggle != null) KeyToggle(); // 0.36: the combined window (HeroInventoryDock)
+            else Toggle();
             GetViewport().SetInputAsHandled();
         }
         else if (IsOpen && e.IsActionPressed("ui_cancel"))
@@ -257,6 +262,14 @@ public partial class CharacterWindow : Control
         Subscribe();
         if (_dirty) Refresh();
         // 0.31: one fixed size (the content scrolls inside); hover or another selection never resizes the window.
+        ProcessDock(); // 0.36: drop targets while dragging, end of the highlight (CharacterWindow.Dock.cs)
+        if (Dock is { } dock) // 0.36: the hero half of the combined window (HeroInventoryDock)
+        {
+            _panel.CustomMinimumSize = dock.Size;
+            _panel.Size = dock.Size;
+            _panel.Position = dock.Position;
+            return;
+        }
         var size = GetViewportRect().Size;
         var fixedSize = new Vector2(Mathf.Min(PanelWidth, size.X - 40), Mathf.Min(PanelHeight, size.Y - 40));
         _panel.CustomMinimumSize = fixedSize;
@@ -278,6 +291,7 @@ public partial class CharacterWindow : Control
     {
         _dirty = false;
         Subscribe();
+        TrackChanges(); // 0.36: what just went into a slot lights up (CharacterWindow.Dock.cs)
         _rowTexts.Clear();
         _buttons.Clear();
         _statRows.Clear();
@@ -320,13 +334,16 @@ public partial class CharacterWindow : Control
 
     Control SlotCard(int index, string item)
     {
-        var card = new PanelContainer { Name = $"Slot{index}", MouseFilter = MouseFilterEnum.Pass, CustomMinimumSize = new Vector2(138, 150) };
+        var card = new InventoryDropCard { Name = $"Slot{index}", MouseFilter = MouseFilterEnum.Pass, CustomMinimumSize = new Vector2(138, 150) };
         var rarity = item != null ? RuneDatabase.Rarity(RuneDatabase.Get(item)?.Rarity) : null;
         var border = rarity != null ? new Color(rarity.Color) : new Color(1, 1, 1, 0.08f);
         card.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.055f, 0.10f, 0.135f, 0.95f), 8, border, item != null ? 2 : 1, 8, 8));
+        int runeSlot = index;
+        RegisterDrop(card, "rune" + index, s => RuneRules.IsRune(s), slot => _session?.Actions?.Send(new SocketRuneCommand(slot, runeSlot))); // 0.36: drag a rune here
         var v = CraftingStyle.Quiet(UiTheme.VBox(4));
         card.AddChild(v);
         v.AddChild(CraftingStyle.Text($"Platz {index + 1}", 13, UiTheme.TextDim));
+        AddFlashLabel(v, "rune" + index, "Eingesetzt");
         if (item == null)
         {
             var empty = CraftingStyle.Text("leer", 15, UiTheme.TextDim);

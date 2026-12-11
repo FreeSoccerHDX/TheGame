@@ -12,6 +12,7 @@ public partial class BuildCard : Button
     public const float CardWidth = Width;
 
     readonly VBoxContainer _cost;
+    string _costTip = ""; // 0.36: coloured cost lines of the tooltip
     bool _active;
 
     public BuildingDef Def { get; }
@@ -95,16 +96,12 @@ public partial class BuildCard : Button
     public void Refresh(Inventory inv, IReadOnlyDictionary<string, int> stock = null)
     {
         foreach (var c in _cost.GetChildren()) c.QueueFree();
-        bool all = true;
-        foreach (var cost in Def.Cost)
-        {
-            int have = BuildRules.Have(cost.Item, inv, stock);
-            bool ok = have >= cost.Amount;
-            all &= ok;
-            var l = CraftingStyle.Text($"{cost.Amount} {ItemDatabase.NameOf(cost.Item)}" + (ok || inv == null ? "" : $" ({have})"), 11,
-                ok ? UiTheme.TextDim : CraftingStyle.Missing);
-            _cost.AddChild(l);
-        }
+        // 0.36: the cost as a small table (name | amount), green when there, red "have/need" when missing.
+        var rows = TableRules.CostRows(Def.Cost, inv == null ? null : item => BuildRules.Have(item, inv, stock));
+        bool all = TableRules.AllThere(rows);
+        _cost.AddChild(UiTables.Table(rows, 11));
+        _costTip = rows.Count > 0 ? "\nKosten:\n" + UiTables.Rich(rows) : "";
+        TooltipText = BaseTooltip(Def) + _costTip;
         Modulate = all || inv == null ? Colors.White : new Color(1, 1, 1, 0.85f);
     }
 
@@ -113,7 +110,7 @@ public partial class BuildCard : Button
     {
         LockText = text;
         Disabled = text != null;
-        TooltipText = BaseTooltip(Def) + (text != null ? $"\n{text}" : "");
+        TooltipText = BaseTooltip(Def) + (text != null ? $"\n{text}" : _costTip); // 0.36: the cost table in colour
         if (text == null) return;
         foreach (var c in _cost.GetChildren()) c.QueueFree();
         var l = CraftingStyle.Text(text, 11, UiTheme.Warning);

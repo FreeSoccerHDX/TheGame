@@ -146,6 +146,8 @@ public static class UpgradeTests
         w.A.Handle(NetConst.HostNetId, new UpgradeBuildingCommand(mill.Id, Cancel: true));
         Assert.True(mill.Upgrade == null && w.A.VillageCount(Team, Wood) == 100 && w.A.VillageCount(Team, Stone) == 100 && w.A.VillageCount(Team, Planks) == 100, "cancel refunds");
         Assert.True(w.A.StartUpgrade(NetConst.HostNetId, mill.Id), "start again");
+        Assert.False(w.A.AddUpgradeWork(mill, 5), "0.36: no work while the reserved materials are not on site");
+        w.A.SupplyUpgradeNow(mill);
         Assert.False(w.A.AddUpgradeWork(mill, UpgradeRules.Seconds(def, 2) * 0.5), "half way");
         Assert.Near(0.5, UpgradeRules.Progress(mill, def), 0.01, "progress");
         Assert.Equal(1, UpgradeRules.Level(mill), "still level 1");
@@ -184,7 +186,7 @@ public static class UpgradeTests
         var ids = new List<long>();
         for (int i = 0; i < 3; i++) ids.Add(w.A.SpawnWorker(Team, -2 + i, -3));
         Assert.True(w.A.StartUpgrade(NetConst.HostNetId, mill.Id), "upgrade started");
-        Priorities(w, build: JobRules.MaxPriority);
+        Priorities(w, build: JobRules.MaxPriority, transport: JobRules.MaxPriority); // 0.36: carriers bring the reserved materials first
         bool building = false;
         Run(w, 120, () =>
         {

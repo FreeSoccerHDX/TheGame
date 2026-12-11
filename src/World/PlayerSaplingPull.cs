@@ -9,7 +9,7 @@ namespace ModularSandbox.World;
 // planted, in a forester's area) lets the hero walk there, bend down for a short pull and send a PullSaplingCommand; the
 // authority checks reach and the clan right "Benutzen" (GameAuthority.Forestry.cs) and puts the sapling into the
 // inventory. A short click does what it did before (pile, building, tree … under the cursor) or explains the hold.
-// The HUD work bar shows the hold and the pull ("Setzling herausziehen"); the figure uses the "pull" work pose.
+// The work bar shows the hold and the pull ("Setzling herausziehen") above the sapling (0.36); the figure uses the "pull" work pose.
 public partial class PlayerCharacter
 {
     /// <summary>Tool class of the pull gesture (CharacterModel: PullKeys, no tool in the hand).</summary>
@@ -32,6 +32,23 @@ public partial class PlayerCharacter
     public bool PullHolding => _pullHold != null;
     /// <summary>Pull commands sent so far (tests).</summary>
     public int PullsSent { get; private set; }
+
+    /// <summary>
+    /// 0.36: the screen point above the sapling being held or pulled (the work bar stands there instead of at the
+    /// hotbar: "direkt am Ort des Geschehens"); false when there is none or it is behind the camera.
+    /// </summary>
+    public bool PullBarScreen(out Vector2 screen)
+    {
+        screen = default;
+        var id = _pullHold ?? _pullId;
+        var cam = _view?.Rig?.Camera;
+        if (id == null || cam == null || SaplingAt(id.Value) is not { } sp) return false;
+        float ground = Mathf.Max(GroundAt(sp.X, sp.Z), WaterLevel);
+        var top = new Vector3((float)(sp.X - _view.OriginX), ground + sp.H + 0.5f, (float)(sp.Z - _view.OriginZ));
+        if (cam.IsPositionBehind(top)) return false;
+        screen = cam.UnprojectPosition(top);
+        return true;
+    }
 
     /// <summary>Position of the growing sapling in cell <paramref name="id"/>, or null.</summary>
     (double X, double Z, float H)? SaplingAt(ResourceId id)

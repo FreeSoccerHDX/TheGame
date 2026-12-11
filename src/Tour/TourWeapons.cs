@@ -56,7 +56,7 @@ public partial class Main
             if (_session.Actions is LocalActions) _world.TeleportPlayer(f.CenterX, f.Z1 + 1.5);
             else
             {
-                p.SetMoveTarget(f.CenterX, f.Z1 + 1.5);
+                p.WalkTo(f.CenterX, f.Z1 + 1.5); // 0.36: along a path (cliff faces)
                 await WaitFor(() => !InGame || Dist(p.WorldX, p.WorldZ, f.CenterX, f.Z1 + 1.5) < 1.5, 20);
                 p.ClearTarget();
             }
@@ -521,6 +521,9 @@ public partial class Main
             int bx = (int)Math.Floor(p.WorldX) - 10, bz = (int)Math.Floor(p.WorldZ) + 6;
             var bdef = BuildingDatabase.Get(MilitaryRules.Barracks);
             if (FreeCell(bdef, bx, bz) is { } cell) (bx, bz) = (cell.X, cell.Z);
+            // 0.36: after the cave step the hero stands among cliffs and may find no way to a spot 10 m off; the debug
+            // building (placed without checks) goes right beside him, within his reach, so no walk is needed.
+            else (bx, bz) = ((int)Math.Floor(p.WorldX) + 2, (int)Math.Floor(p.WorldZ) - bdef.SizeZ / 2);
             _session.Actions.Send(new DebugTroopsCommand("building", MilitaryRules.Barracks, bx, bz));
             _session.Actions.Send(new DebugGrantCommand(VillageRules.Food, 200));
             _session.Actions.Send(new DebugGrantCommand("item.wood", 100));
@@ -538,8 +541,8 @@ public partial class Main
                 return;
             }
             var bf = barracks.GetFootprint();
-            p.SetMoveTarget(bf.CenterX, bf.Z1 + 1.2); // walk there: the server checks the hero's reach
-            await WaitFor(() => !InGame || Dist(p.WorldX, p.WorldZ, bf.CenterX, bf.Z1 + 1.2) < 1.5, 15);
+            p.WalkTo(bf.CenterX, bf.Z1 + 1.2); // walk there: the server checks the hero's reach (0.36: along a path, a straight line may hit a cliff face)
+            await WaitFor(() => !InGame || Dist(p.WorldX, p.WorldZ, bf.CenterX, bf.Z1 + 1.2) < 1.5, 30);
             p.ClearTarget();
             await Wait(0.8);
             int n0 = notices.Count;

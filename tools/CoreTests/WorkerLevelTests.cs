@@ -108,18 +108,8 @@ public static class WorkerLevelTests
         Assert.Equal(2, IntelligenceRules.LevelOf(new[] { "leader.repeat", "leader.choice" }, 0), "Selbstständige Arbeiter: 2");
         Assert.Equal(2, IntelligenceRules.LevelOf(new[] { "leader.repeat" }, 2), "start 2 stays 2");
         Assert.Equal(3, IntelligenceRules.LevelOf(new[] { "leader.planning" }), "0.17 call: unchanged");
-        Assert.Equal(4, SkillDatabase.Nodes.Count(n => n.Intelligence > 0), "four Führung levels");
-        foreach (int l in new[] { 1, 2, 3, 4 }) Assert.Equal(1, SkillDatabase.Nodes.Count(n => n.Intelligence == l), $"one node for level {l}");
-        int xp = SkillRules.XpToReach(6);
-        var none = new List<string>();
-        Assert.True(SkillRules.CannotLearn(xp, none, "leader.repeat", 2, 2)?.StartsWith("Nicht nötig") == true, "start 2: Gewohnheit not needed");
-        Assert.True(SkillRules.CannotLearn(xp, none, "leader.choice", 2, 2)?.StartsWith("Nicht nötig") == true, "start 2: Selbstständige Arbeiter not needed");
-        Assert.True(SkillRules.CannotLearn(xp, none, "leader.planning", 2, 2) == null, "start 2: planning at once (as in 0.17)");
-        Assert.True(SkillRules.CannotLearn(xp, none, "leader.repeat", 0, 0) == null, "start 0: Gewohnheit");
-        Assert.Equal("Benötigt Arbeiter-Intelligenz Stufe 1 – Wiederholung", SkillRules.CannotLearn(xp, none, "leader.choice", 0, 0), "start 0: level 2 needs level 1");
-        Assert.Equal("Benötigt Arbeiter-Intelligenz Stufe 2 – Aufgabenwahl", SkillRules.CannotLearn(xp, none, "leader.planning", 0, 1), "start 0: level 3 needs level 2");
-        Assert.True(SkillRules.CannotLearn(xp, none, "leader.planning", 0, 2) == null, "level 2 reached: planning");
-        Assert.True(SkillRules.CannotLearn(xp, none, "leader.planning") == null, "0.17 overload: no ladder check");
+        // 0.36: the ladder (fixed order, start level counts) is research now: WorkerResearchTests.Ladder.
+        WorkerResearchTests.LoadTechs();
         Assert.True(IntelligenceRules.Summary(new WorkerRulesData { Level = 0 }).Contains("nur direkte Befehle"), "summary 0");
         Assert.True(IntelligenceRules.Summary(new WorkerRulesData { Level = 1 }).Contains("keine Auftragsbörse"), "summary 1");
         Assert.Equal("Arbeiter-Intelligenz Stufe 2 – Aufgabenwahl", IntelligenceRules.Summary(new WorkerRulesData { Level = 2 }), "summary 2 as in 0.17");
@@ -140,26 +130,23 @@ public static class WorkerLevelTests
         Run(w, 15);
         Assert.Equal(UnitOrder.Idle, u.Order, "level 0: the board gives no work (Holz Sehr hoch)");
         w.A.GainXp(Me, SkillRules.XpToReach(4));
-        w.A.Handle(Me, new LearnSkillCommand("leader.choice"));
-        Assert.False(w.A.ProgressOf(Me).Skills.Contains("leader.choice"), "level 2 refused before level 1");
-        w.A.Handle(Me, new LearnSkillCommand("leader.planning"));
-        Assert.False(w.A.ProgressOf(Me).Skills.Contains("leader.planning"), "level 3 refused before level 2");
-        w.A.Handle(Me, new LearnSkillCommand("leader.repeat"));
+        // 0.36: the fixed order (level 2 before 1 refused) is checked by TechRules.WorkerTechProblem (WorkerResearchTests.Ladder).
+        WorkerResearchTests.Grant(w.A, "leader.repeat");
         Run(w, 0.5);
         Assert.Equal(1, w.A.IntelligenceOf(Team), "Gewohnheit: level 1");
         Run(w, 10);
         Assert.Equal(UnitOrder.Idle, u.Order, "level 1: still no board");
-        w.A.Handle(Me, new LearnSkillCommand("leader.choice"));
+        WorkerResearchTests.Grant(w.A, "leader.choice");
         Run(w, 0.5);
         Assert.Equal(2, w.A.IntelligenceOf(Team), "Selbstständige Arbeiter: level 2");
         Run(w, 5, () => u.Order == UnitOrder.Gather);
         Assert.True(u.Order == UnitOrder.Gather && u.Auto, "level 2: the board sends it chopping at once");
-        w.A.Handle(Me, new LearnSkillCommand("leader.planning"));
+        WorkerResearchTests.Grant(w.A, "leader.planning");
         Run(w, 0.5);
         Assert.Equal(3, w.A.IntelligenceOf(Team), "then level 3");
         // A reset goes back to the world's start; the chopper keeps its job as its own (not stopped).
         w.A.Village.Add(Team, VillageRules.Food, 100);
-        w.A.Handle(Me, new ResetSkillsCommand());
+        WorkerResearchTests.ResetWorkerTechs(w.A); // 0.36: research instead of a skill reset
         Run(w, 0.5);
         Assert.Equal(0, w.A.IntelligenceOf(Team), "reset: back to the start 0");
         Assert.True(u.Order == UnitOrder.Gather && !u.Auto, "the automatic job became its own");
@@ -242,8 +229,8 @@ public static class WorkerLevelTests
         // Squads take only workers on level 4: a held worker is not recruited (Recruitable / ManageSquads).
         var w4 = Setup(wood: 0);
         w4.A.GainXp(Me, SkillRules.XpToReach(5));
-        w4.A.Handle(Me, new LearnSkillCommand("leader.planning"));
-        w4.A.Handle(Me, new LearnSkillCommand("leader.coordination"));
+        WorkerResearchTests.Grant(w4.A, "leader.planning");
+        WorkerResearchTests.Grant(w4.A, "leader.coordination");
         Run(w4, 0.5);
         AddTrees(w4, 12);
         var ids = Enumerable.Range(0, 3).Select(i => w4.A.SpawnWorker(Team, 4, -4 + i * 3)).ToList();

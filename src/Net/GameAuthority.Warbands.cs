@@ -285,7 +285,7 @@ public sealed partial class GameAuthority
                     return true;
                 }
                 if (u.Activity == UnitActivity.Work) _unitsDirty.Add(u.Id);
-                var (sx, sz) = StandAt(u, f);
+                var (sx, sz) = RamRules.PushOut(f, u.X, u.Z, CombatRules.RadiusOf(u)); // 0.36: the ram's body stays outside the wall
                 if (Walk(u, b, sx, sz, 0.3, dt) == WalkResult.Failed) TroopIdle(u);
                 return true;
             }

@@ -24,6 +24,8 @@ public partial class UnitView : Node3D
     const double SnapDistance = 8.0;
     /// <summary>Longest extrapolation along the reported velocity (s).</summary>
     const double MaxExtrapolation = 0.3;
+    /// <summary>0.36: longest report interval the extrapolation follows (s; far workers are reported once a second).</summary>
+    const double MaxReportInterval = 1.2;
     /// <summary>Full models only within this distance of the camera's ground point (m).</summary>
     public const float FullRadius = 45f;
     /// <summary>Most full models at a time.</summary>
@@ -37,6 +39,8 @@ public partial class UnitView : Node3D
         public float Facing;
         public double LastX = double.NaN, LastZ = double.NaN;
         public double Age;
+        /// <summary>0.36: seconds between two position reports of this unit (smoothed; 1 s for far workers on a client).</summary>
+        public double Interval = 0.2;
         public float Speed;
         public float Phase, Move, Work;
         public bool Visible, Fresh = true;
@@ -345,12 +349,16 @@ public partial class UnitView : Node3D
         // A new report (position changed): extrapolation starts again from there.
         if (u.X != s.LastX || u.Z != s.LastZ)
         {
+            // 0.36: learn how often this unit is reported (5 a second near, once a second farther away on a client),
+            // so the figure walks on until the next report instead of stopping after 0.3 s and jumping (playtest).
+            if (!s.Fresh && !double.IsNaN(s.LastX) && s.Age > 0)
+                s.Interval = Math.Clamp(s.Interval + (s.Age + delta - s.Interval) * 0.35, 0.05, MaxReportInterval);
             s.LastX = u.X;
             s.LastZ = u.Z;
             s.Age = 0;
         }
         else s.Age += delta;
-        double ahead = Math.Min(s.Age, MaxExtrapolation);
+        double ahead = Math.Min(s.Age, Math.Max(MaxExtrapolation, s.Interval * 1.1));
         double tx = u.X + u.VX * ahead, tz = u.Z + u.VZ * ahead;
         double ox = s.X, oz = s.Z;
         double dx = tx - s.X, dz = tz - s.Z;

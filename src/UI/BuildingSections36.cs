@@ -1,0 +1,180 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using ModularSandbox.Game;
+using ModularSandbox.Net;
+using ModularSandbox.World;
+
+namespace ModularSandbox.UI;
+
+/// <summary>
+/// 0.36 (agent E, playtest feedback): the work area part of the building window for every building whose work area can
+/// be moved (ForestryRules.AreaMovable: forester, hunter, gatherer – and every new one added there, e.g. the
+/// Holzfällerhütte): radius, what grows, "Arbeitsbereich verschieben" (AreaOverlay.BeginMove: top-down view, the other
+/// windows close until the click) and "Zurücksetzen". Replaces the big separate panel at the top of the screen.
+/// </summary>
+public partial class WorkAreaSection : PanelContainer, IBuildingWindowSection
+{
+    readonly Label _info;
+    readonly Button _move, _reset;
+    WorldSession _session;
+    long _buildingId;
+
+    public static void Register() => BuildingWindowSections.Register(() => new WorkAreaSection());
+
+    /// <summary>The section shown last (tests).</summary>
+    public static WorkAreaSection Last { get; private set; }
+    public long BuildingId => _buildingId;
+    public Button MoveButton => _move;
+    public string InfoText => _info.Text;
+
+    public WorkAreaSection()
+    {
+        Name = "WorkArea";
+        Visible = false;
+        MouseFilter = MouseFilterEnum.Ignore;
+        AddThemeStyleboxOverride("panel", CraftingStyle.Section);
+        var col = UiTheme.VBox(4);
+        col.MouseFilter = MouseFilterEnum.Ignore;
+        AddChild(col);
+        col.AddChild(CraftingStyle.Text("Arbeitsbereich", 13, UiTheme.AccentHover, bold: true));
+        _info = CraftingStyle.Text("", 14, UiTheme.Text);
+        _info.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _info.CustomMinimumSize = new Vector2(230, 0);
+        col.AddChild(_info);
+        var row = CraftingStyle.Quiet(UiTheme.HBox(6));
+        col.AddChild(row);
+        _move = CraftingStyle.SmallButton(ForestryRules.TextMoveArea, 0, 30, 14);
+        _move.Name = "MoveArea";
+        _move.TooltipText = "Zeigt das Gelände von oben; die anderen Fenster gehen so lange zu.\nKlicke dann auf den Boden: dort liegt die Mitte des Bereichs.\nWASD oder Mausrand schiebt die Kamera, Rechtsklick oder Esc bricht ab.";
+        _move.Pressed += () =>
+        {
+            Core.AudioManager.Play(Core.Sfx.UiClick);
+            AreaOverlay.Current?.BeginMove(_buildingId);
+        };
+        row.AddChild(_move);
+        _reset = CraftingStyle.SmallButton("Zurücksetzen", 0, 30, 14);
+        _reset.Name = "ResetArea";
+        _reset.TooltipText = "Der Bereich liegt wieder um das Gebäude.";
+        _reset.Pressed += () =>
+        {
+            if (_buildingId != 0) _session?.Actions?.Send(new SetWorkAreaCommand(_buildingId, 0, 0, true));
+        };
+        row.AddChild(_reset);
+    }
+
+    public void ShowFor(Building b, BuildingDef def, WorldSession session)
+    {
+        _session = session;
+        Visible = b != null && def != null && b.Construction == null && ForestryRules.AreaMovable(def.Id);
+        if (!Visible)
+        {
+            _buildingId = 0;
+            return;
+        }
+        _buildingId = b.Id;
+        Last = this;
+        _info.Text = AreaOverlay.AreaInfo(b, session);
+        _reset.Visible = b.Food?.AreaSet == true;
+    }
+}
+
+/// <summary>
+/// 0.36 (agent E, playtest feedback "Innenansicht"): the workers inside the building (asleep in a house, working in a
+/// mine, the mill or a closed workplace) with "Rausholen" each (KickOutCommand): he comes out, is selected and waits
+/// for the player's order. Shown for houses and buildings whose workers work inside, and whenever someone is inside.
+/// </summary>
+public partial class OccupantsSection : PanelContainer, IBuildingWindowSection
+{
+    readonly Label _title, _empty;
+    readonly VBoxContainer _rows;
+    readonly List<(long Id, Label Text, Button Kick)> _shown = new();
+    WorldSession _session;
+    long _buildingId;
+
+    /// <summary>"Rausholen" was pressed for this unit (Main selects him).</summary>
+    public static event Action<long> KickPressed;
+    public static void Register() => BuildingWindowSections.Register(() => new OccupantsSection());
+    /// <summary>The section shown last (tests).</summary>
+    public static OccupantsSection Last { get; private set; }
+    public long BuildingId => _buildingId;
+    /// <summary>Unit ids listed (tests).</summary>
+    public IReadOnlyList<long> Listed => _shown.Select(r => r.Id).ToList();
+    /// <summary>The "Rausholen" button of a listed unit (tests).</summary>
+    public Button KickButton(long unitId) => _shown.FirstOrDefault(r => r.Id == unitId).Kick;
+
+    public OccupantsSection()
+    {
+        Name = "Occupants";
+        Visible = false;
+        MouseFilter = MouseFilterEnum.Ignore;
+        AddThemeStyleboxOverride("panel", CraftingStyle.Section);
+        var col = UiTheme.VBox(4);
+        col.MouseFilter = MouseFilterEnum.Ignore;
+        AddChild(col);
+        _title = CraftingStyle.Text(OccupantRules.TextTitle, 13, UiTheme.AccentHover, bold: true);
+        col.AddChild(_title);
+        _rows = CraftingStyle.Quiet(UiTheme.VBox(4));
+        col.AddChild(_rows);
+        _empty = CraftingStyle.Text(OccupantRules.TextNone, 13, UiTheme.TextDim);
+        col.AddChild(_empty);
+    }
+
+    static bool MayHaveOccupants(BuildingDef def) =>
+        def != null && (def.Population > 0 || HeroWorkRules.IsMine(def.Id) || def.Id == FoodRules.Mill || def.Id == SawmillRules.Sawmill);
+
+    public void ShowFor(Building b, BuildingDef def, WorldSession session)
+    {
+        _session = session;
+        var inside = b == null || session?.Units == null ? new List<Unit>() : OccupantRules.Inside(session.Units.All, b.Id);
+        Visible = b != null && b.Construction == null && (inside.Count > 0 || MayHaveOccupants(def));
+        if (!Visible)
+        {
+            _buildingId = 0;
+            return;
+        }
+        Last = this;
+        bool same = _buildingId == b.Id && _shown.Count == inside.Count && _shown.Select(r => r.Id).SequenceEqual(inside.Select(u => u.Id));
+        _buildingId = b.Id;
+        _title.Text = $"{OccupantRules.TextTitle} ({inside.Count})";
+        _empty.Visible = inside.Count == 0;
+        if (!same)
+        {
+            foreach (var c in _rows.GetChildren())
+            {
+                _rows.RemoveChild(c);
+                c.QueueFree();
+            }
+            _shown.Clear();
+            foreach (var u in inside)
+            {
+                var row = CraftingStyle.Quiet(UiTheme.HBox(8));
+                var text = CraftingStyle.Text("", 14, UiTheme.Text);
+                text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                text.CustomMinimumSize = new Vector2(150, 0);
+                row.AddChild(text);
+                var kick = CraftingStyle.SmallButton(OccupantRules.TextButton, 104, 28, 13);
+                kick.Name = $"Kick{u.Id}";
+                kick.TooltipText = OccupantRules.TextTooltip;
+                long id = u.Id, building = b.Id;
+                kick.Pressed += () =>
+                {
+                    _session?.Actions?.Send(new KickOutCommand(building, id));
+                    Core.AudioManager.Play(Core.Sfx.UiClick);
+                    KickPressed?.Invoke(id);
+                };
+                row.AddChild(kick);
+                _rows.AddChild(row);
+                _shown.Add((u.Id, text, kick));
+            }
+        }
+        for (int i = 0; i < _shown.Count && i < inside.Count; i++)
+        {
+            var u = inside[i];
+            string kind = MilitaryRules.IsSoldier(u) ? MilitaryRules.Get(u.Kind)?.Name ?? "Soldat" : "Arbeiter";
+            string t = $"{kind} {u.Id} · {OccupantRules.StateText(u)}";
+            if (_shown[i].Text.Text != t) _shown[i].Text.Text = t;
+        }
+    }
+}

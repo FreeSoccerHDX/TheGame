@@ -348,7 +348,7 @@ public static class TerrainLevelTests
         Assert.Equal(2, s.Rotation, "portal faces away from the face (south)");
         Assert.True(f.Z0 >= 20 && f.Z0 <= 21, $"back edge at the foot of the face (z0 {f.Z0})");
         Assert.True(s.Rise >= MineRules.MinFaceRise, $"face rises {s.Rise:0.0} m");
-        Assert.Equal(null, GameAuthorityPlacement(mine, f, Ground), "the authority's mine rule accepts the spot");
+        Assert.Equal(null, MineRules.PlacementProblem(mine, f, s.Rotation, Ground), "the authority's mine rule accepts the spot");
         Assert.True(MineRules.FaceRise(new Building { Def = mine.Id, X = s.X, Z = s.Z, Rotation = s.Rotation }, mine, Ground) >= MineRules.MinFaceRise, "the view sets it into the face");
         // Flat ground: no snap.
         Assert.True(MineRules.SnapToCliff(mine, 10, 23, 0, (x, z) => 5f) == null, "no face, no snap");
@@ -380,6 +380,4 @@ public static class TerrainLevelTests
         Assert.True(tried >= 20 && snapped >= tried * 0.8, $"snapped at {snapped} of {tried} generated cliffs");
     }
 
-    static string GameAuthorityPlacement(BuildingDef def, Footprint f, Func<double, double, float> ground) =>
-        MineRules.PlacementProblem(def, f, ground, null);
 }

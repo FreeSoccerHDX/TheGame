@@ -19,7 +19,11 @@ public partial class BuildMenu
     int _lineX0, _lineZ0;
     readonly List<MeshInstance3D> _linePreview = new();
     StandardMaterial3D _lineOk, _lineBad;
-    BoxMesh _lineMesh;
+    BoxMesh _lineMesh, _armMesh, _armDiagMesh;
+    HashSet<(int X, int Z)> _standingCells;
+    ulong _standingAt;
+    /// <summary>0.36: cells of the drawn line whose preview is a joint (corner, diagonal step; tests).</summary>
+    public int WallPreviewJoints { get; private set; }
 
     /// <summary>A wall type is chosen: clicks draw lines.</summary>
     bool WallMode => Current == Mode.Place && DefenseRules.IsWall(_selected);
@@ -140,29 +144,37 @@ public partial class BuildMenu
         int rotation = Math.Abs(x - x0) >= Math.Abs(z - z0) ? 0 : 1;
         _lineOk ??= new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, AlbedoColor = new Color(0.35f, 0.95f, 0.45f, 0.45f) };
         _lineBad ??= new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, AlbedoColor = new Color(1f, 0.3f, 0.25f, 0.45f) };
-        _lineMesh ??= new BoxMesh { Size = new Vector3(0.96f, 2.0f, 0.34f) };
-        while (_linePreview.Count < cells.Count)
+        // 0.36: every cell shows a post and an arm towards each neighbour of the line or of walls, gates and towers
+        // standing there (WallJoin.Mask, as the built segments): diagonal lines and corners join without gaps.
+        _lineMesh ??= new BoxMesh { Size = new Vector3(0.36f, 2.0f, 0.36f) };
+        _armMesh ??= new BoxMesh { Size = new Vector3(0.52f, 2.0f, 0.34f) };
+        _armDiagMesh ??= new BoxMesh { Size = new Vector3(0.7272f, 2.0f, 0.34f) };
+        var lineSet = new HashSet<(int, int)>();
+        foreach (var (cx, cz, _) in cells) lineSet.Add((cx, cz));
+        var standing = StandingDefenseCells();
+        bool Connects(int cx, int cz) => lineSet.Contains((cx, cz)) || standing.Contains((cx, cz));
+        int used = 0, joints = 0;
+        foreach (var (cx, cz, good) in cells)
         {
-            var mi = new MeshInstance3D { Name = "WallPreview", Mesh = _lineMesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-            view.AddChild(mi);
-            _linePreview.Add(mi);
-        }
-        for (int i = 0; i < _linePreview.Count; i++)
-        {
-            var mi = _linePreview[i];
-            if (!IsInstanceValid(mi)) continue;
-            if (i >= cells.Count)
-            {
-                mi.Visible = false;
-                continue;
-            }
-            var (cx, cz, good) = cells[i];
+            int mask = WallJoin.Mask(cx, cz, rotation, Connects);
+            if (!WallJoin.Straight(mask)) joints++;
             float g = Mathf.Max(TileBuilder.SurfaceHeight(_world.Generator, cx + 0.5, cz + 0.5), 0f);
-            mi.Position = new Vector3((float)(cx + 0.5 - _world.OriginX), g + 1.0f, (float)(cz + 0.5 - _world.OriginZ));
-            mi.Rotation = new Vector3(0f, rotation == 1 ? Mathf.Pi * 0.5f : 0f, 0f);
-            mi.MaterialOverride = good ? _lineOk : _lineBad;
-            mi.Visible = true;
+            var centre = new Vector3((float)(cx + 0.5 - _world.OriginX), g + 1.0f, (float)(cz + 0.5 - _world.OriginZ));
+            var mat = good ? _lineOk : _lineBad;
+            LinePiece(view, used++, _lineMesh, centre, 0f, mat);
+            for (int d = 0; d < 8; d++)
+            {
+                if ((mask & 1 << d) == 0) continue;
+                var (dx, dz) = WallJoin.Dirs[d];
+                bool diag = WallJoin.Diagonal(d);
+                float len = diag ? 0.7072f : 0.5f;
+                var dir = new Vector3(dx, 0f, dz).Normalized();
+                LinePiece(view, used++, diag ? _armDiagMesh : _armMesh, centre + dir * (len * 0.5f), Mathf.Atan2(-dz, dx), mat);
+            }
         }
+        for (int i = used; i < _linePreview.Count; i++)
+            if (IsInstanceValid(_linePreview[i])) _linePreview[i].Visible = false;
+        WallPreviewJoints = joints;
         WallPreviewOk = ok;
         WallPreviewCount = cells.Count;
         // 0.31: every material of the line (stone walls cost stone and planks).
@@ -173,10 +185,40 @@ public partial class BuildMenu
         _status.AddThemeColorOverride("font_color", ok == 0 && _lineActive ? UiTheme.Warning : UiTheme.TextDim);
     }
 
+    /// <summary>One box of the line preview (pooled).</summary>
+    void LinePiece(Node parent, int index, Mesh mesh, Vector3 position, float yaw, Material mat)
+    {
+        while (_linePreview.Count <= index)
+        {
+            var created = new MeshInstance3D { Name = "WallPreview", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            parent.AddChild(created);
+            _linePreview.Add(created);
+        }
+        var mi = _linePreview[index];
+        if (!IsInstanceValid(mi)) return;
+        mi.Mesh = mesh;
+        mi.Position = position;
+        mi.Rotation = new Vector3(0f, yaw, 0f);
+        mi.MaterialOverride = mat;
+        mi.Visible = true;
+    }
+
+    /// <summary>Cells of the walls, gates and towers standing on level 0 (cached for half a second while drawing).</summary>
+    HashSet<(int X, int Z)> StandingDefenseCells()
+    {
+        ulong now = Time.GetTicksMsec();
+        if (_standingCells == null || now - _standingAt > 500)
+        {
+            _standingCells = WallJoin.Cells(_session?.Buildings?.All);
+            _standingAt = now;
+        }
+        return _standingCells;
+    }
+
     void HideWallPreview()
     {
         foreach (var mi in _linePreview)
             if (IsInstanceValid(mi)) mi.Visible = false;
-        WallPreviewOk = WallPreviewCount = 0;
+        WallPreviewOk = WallPreviewCount = WallPreviewJoints = 0;
     }
 }

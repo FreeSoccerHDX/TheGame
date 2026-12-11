@@ -328,15 +328,16 @@ public partial class BuildMenu : Control
         }
         if (_selected != def) _seriesOpen = false; // 0.13: another building type starts a new series
         _selected = def;
+        _rotation = BuildAngle.Normalize(_rotation, def); // 0.36: only gates keep a 45° turn
         _level = LevelRules.DefaultLevel(def, PlayerLevel);
         if (_cardList.Any(c => c.Def == def)) ShowCategory(CategoryOf(def));
         SetMode(Mode.Place);
     }
 
-    /// <summary>Turns the preview a quarter turn clockwise.</summary>
+    /// <summary>Turns the preview a quarter turn clockwise (0.36: gates by 45°, so they fit into diagonal walls).</summary>
     public void Rotate()
     {
-        _rotation = (_rotation + 1) % 4;
+        _rotation = BuildAngle.Next(_rotation, BuildAngle.AllowsDiagonal(_selected));
         _hasCell = false;
         UpdatePreview();
     }
@@ -528,9 +529,13 @@ public partial class BuildMenu : Control
         // 0.18: no building inside an NPC settlement (the authority refuses it the same way, GameAuthority.Factions.cs).
         if (gen?.Factions?.Touching(f, id => _session.Factions?.Get(id) is { Abandoned: true }) is { } site)
             return $"{FactionRules.TextNoBuild} ({site.Name})";
+        // 0.36: the way into a cave stays free (the authority refuses it the same way, GameAuthority.Caves.cs); before, the
+        // preview showed such a spot as free and the placement was refused only by the server.
+        int lvl = level ?? (def == _selected ? _level : LevelRules.DefaultLevel(def, PlayerLevel));
+        if (lvl == 0 && gen?.Caves != null && gen.Caves.BlocksMouth(f.X0, f.Z0, f.X1, f.Z1)) return CaveRules.TextMouthBlocked;
         var players = p != null ? new[] { (p.WorldX, p.WorldZ) } : null;
         string problem = GameAuthority.PlacementProblem(def, x, z, rotation, (gx, gz) => gen.Height(gx, gz), _lookup,
-            _session.Changes, _session.Buildings, players, level ?? (def == _selected ? _level : LevelRules.DefaultLevel(def, PlayerLevel)));
+            _session.Changes, _session.Buildings, players, lvl);
         if (problem != null) return problem;
         if (!BuildRules.CanAfford(def, _session.Inventory, Stock)) return $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, _session.Inventory, Stock)}";
         return null;
@@ -678,6 +683,23 @@ public partial class BuildMenu : Control
                     if (Current == Mode.Place && _selected != null && !BuildRules.CanAfford(_selected, _session.Inventory, Stock)) SetMode(Mode.None);
                 }
                 break;
+            case BuildingsPlacedEvent l when l.ByNetId == _actions.LocalNetId && l.ByNetId != 0 && l.Buildings != null:
+            {
+                // 0.36: a drawn wall/fence line: one sound for the whole line (was one per segment).
+                int fresh = 0;
+                foreach (var b in l.Buildings)
+                    if (b != null && _session?.Buildings.Get(b.Id) is { } placed && _placedSeen.Add(b.Id))
+                    {
+                        fresh++;
+                        MatchClicked(placed); // the hero builds the line's sites as before
+                    }
+                if (fresh == 0) break;
+                PlacedCount += fresh;
+                LineSounds++;
+                AudioManager.Play(Sfx.BuildPlace);
+                if (Current == Mode.Place && _selected != null && !BuildRules.CanAfford(_selected, _session.Inventory, Stock)) SetMode(Mode.None);
+                break;
+            }
             case TerrainEditEvent te: // 0.14: the hero builds the confirmed ramp site (BuildMenuRamp.cs)
                 OnRampEvent(te);
                 break;
@@ -689,6 +711,8 @@ public partial class BuildMenu : Control
     }
 
     readonly HashSet<long> _placedSeen = new();
+    /// <summary>0.36: place sounds played for whole drawn lines (one per line; tests).</summary>
+    public int LineSounds { get; private set; }
 
     // ---------------------------------------------------------------- content
 
@@ -804,7 +828,7 @@ public partial class BuildMenu : Control
                     warn = true;
                 }
                 else if (_hasCell && _farSpot) text = $"{_selected?.Name} · zu weit weg: Linksklick – der Held läuft hin und baut dort · Umschalt halten: mehrere"; // 0.13
-                else text = $"{_selected?.Name}{(_level != 0 ? " · " + LevelText(_level) : "")} · Linksklick: bauen · Umschalt halten: mehrere · {KeyLabel("build_rotate")}: drehen · Rechtsklick: fertig";
+                else text = $"{_selected?.Name}{(_level != 0 ? " · " + LevelText(_level) : "")} · Linksklick: bauen · Umschalt halten: mehrere · {KeyLabel("build_rotate")}: drehen{(BuildAngle.AllowsDiagonal(_selected) ? $" (45°, jetzt {BuildAngle.Degrees(_rotation)}°)" : "")} · Rechtsklick: fertig";
                 if (_hasCell && VeinHere() is { } vein) text = $"{VeinRules.Text(vein.Kind, vein.Share)} · {text}"; // 0.34: the ore of a mine at this spot
                 break;
             case Mode.Remove:

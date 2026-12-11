@@ -230,6 +230,6 @@ public static class LevelTests
         var missing = BuildingDatabase.All.Where(d => string.IsNullOrWhiteSpace(d.Category)).Select(d => d.Id).ToList();
         Assert.True(missing.Count == 0, "buildings without category: " + string.Join(", ", missing));
         var tabs = BuildingDatabase.All.GroupBy(d => d.Category).ToDictionary(g => g.Key, g => g.Count());
-        Assert.True(tabs.Count >= 5 && tabs.All(t => t.Value <= (t.Key == "Deko" ? 16 : 8)), "5+ tabs with at most 8 cards each (one row; 0.34: the \"Deko\" tab may fill two rows): " + string.Join(", ", tabs.Select(t => $"{t.Key} {t.Value}")));
+        Assert.True(tabs.Count >= 5 && tabs.All(t => t.Value <= (t.Key is "Deko" or "Verteidigung" ? 16 : 8)), "5+ tabs with at most 8 cards each (one row; 0.34: the \"Deko\" tab, 0.36: \"Verteidigung\" with the military buildings may fill two rows): " + string.Join(", ", tabs.Select(t => $"{t.Key} {t.Value}")));
     }
 }

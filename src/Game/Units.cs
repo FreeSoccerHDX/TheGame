@@ -179,6 +179,13 @@ public sealed class Unit
     /// <summary>0.34 military: the patrol point the soldier walks to next.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int PatrolIndex { get; set; }
+    /// <summary>
+    /// 0.36 worker status (agent F): why the worker waits right now, German text ("Wartet auf Setzlinge", "Lager voll",
+    /// "Flieht", …); empty/null = not waiting. Set by the authority while the state lasts (GameAuthority.WaitReasons.cs:
+    /// SetWaitReason every step; a step that sets none clears it) and sent with the unit like Activity.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string WaitReason { get; set; }
 
     /// <summary>
     /// 0.13 network and save form of the tool slots: null (left out) = the unused basic kit, otherwise
@@ -252,6 +259,7 @@ public sealed class Unit
         (Stance, Xp, PatrolBack) = (o.Stance, o.Xp, o.PatrolBack); // 0.30 military
         Home = o.Home; // 0.34 sleep
         (Holding, Patrol, PatrolIndex) = (o.Holding, o.Patrol, o.PatrolIndex); // 0.34 military control
+        WaitReason = o.WaitReason; // 0.36 worker status
     }
 
     /// <summary>Tool shown in the hand for the current order: "axe", "pickaxe", "hammer", "basket" or null.</summary>
@@ -308,6 +316,9 @@ public static class UnitRules
     public static bool CountsAsIdle(Unit u) => u != null && !MilitaryRules.IsSoldier(u) && (u.IsIdle || u.Resting); // 0.30: soldiers on guard are not idle workers
 
     /// <summary>German job name for the panel ("Holz fällen", "Bauen", …).</summary>
+    /// <summary>0.36: job text plus the reason the worker waits ("Arbeitet – Wartet auf Setzlinge"); the panel shows it.</summary>
+    public static string StatusText(Unit u) => string.IsNullOrEmpty(u?.WaitReason) || MilitaryRules.IsSoldier(u) ? JobText(u) : $"{JobText(u)} – {u.WaitReason}";
+
     public static string JobText(Unit u) => MilitaryRules.IsSoldier(u) ? MilitaryRules.StatusText(u) : WorkerFoodRules.Label(u, OrderText(u)); // 0.15: "hungrig", "Holt Essen"; 0.30: soldiers
 
     static string OrderText(Unit u) => u.Home != 0 ? SleepRules.Text(u) : u.Resting ? JobRules.TextResting : u.Order switch // 0.34: asleep or on the way home
@@ -327,7 +338,7 @@ public static class UnitRules
         UnitOrder.Haul => "Trägt Gegenstände",
         UnitOrder.Attack => "Kämpft", // 0.14
         UnitOrder.Flee when u.Want == "alarm" => "Alarm: im Dorfzentrum",
-        UnitOrder.Flee => "Flieht zum Dorfzentrum",
+        UnitOrder.Flee => "Flieht in Sicherheit", // 0.36: to a store or house away from the danger
         _ => "Untätig",
     };
 

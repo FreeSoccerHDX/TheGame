@@ -142,6 +142,7 @@
       "fuel": [
         { "item": "item.wood", "seconds": 8 },
         { "item": "item.sticks", "seconds": 3 },
+        { "item": "item.brushwood", "seconds": 20 }, // 0.36: Reisigbündel (5 Äste)
         { "item": "item.planks", "seconds": 4 },
         { "item": "item.charcoal", "seconds": 20 },
         { "item": "item.coal", "seconds": 30 }, // 0.34: mined coal burns longest
@@ -185,7 +186,7 @@
     {
       "id": "building.burner_generator",
       "name": "Holzgenerator",
-      "description": "Verbrennt Holz, Bretter oder Stöcke aus seinem Brennstofffach und liefert dabei 10 kW Strom (ausgebaut 15 / 20 kW, jedes Holz brennt länger). Eingelegter Brennstoff wird sofort angezündet; im Fenster lässt er sich ein- und ausschalten.",
+      "description": "Verbrennt Holz, Bretter, Äste oder Reisigbündel aus seinem Brennstofffach und liefert dabei 10 kW Strom (ausgebaut 15 / 20 kW, jedes Holz brennt länger). Eingelegter Brennstoff wird sofort angezündet; im Fenster lässt er sich ein- und ausschalten.",
       "category": "Energie",
       "age": "age.industry",
       "sizeX": 1,
@@ -286,7 +287,7 @@
     {
       "id": "building.storehouse",
       "name": "Lager",
-      "description": "Ein offener Holzschuppen. Arbeiter liefern hier Holz, Stein und Nahrung ins Dorflager ab – baue ihn nah an Wald und Felsen. Jedes Lager fasst 100 mehr von jedem Rohstoff.",
+      "description": "Ein offener Holzschuppen. Arbeiter liefern hier Holz, Stein und Nahrung ins Dorflager ab – baue ihn nah an Wald und Felsen. Jedes Lager fasst 100 mehr von jedem Rohstoff; im Lager-Fenster einzeln ausbaubar (Lagerplatz, Lade-/Entladezeit).",
       "category": "Dorf",
       "sizeX": 2,
       "sizeZ": 2,
@@ -412,7 +413,7 @@
     {
       "id": "building.gatherer",
       "name": "Sammlerhütte",
-      "description": "Der Sammler pflückt Äpfel von den Laubbäumen im Umkreis, ohne sie zu fällen. Ein Baum trägt erst nach einer Weile wieder.",
+      "description": "Der Sammler pflückt Äpfel von den Laubbäumen im Umkreis, ohne sie zu fällen. Ein Baum trägt erst nach einer Weile wieder. Sein Arbeitsbereich ist geschützt: Arbeiter fällen darin keine Bäume.",
       "category": "Nahrung",
       "sizeX": 2,
       "sizeZ": 2,
@@ -448,12 +449,29 @@
       ],
     },
     {
+      // 0.36 Holzfällerhütte (agent F, GameAuthority.WoodcutterAreas.cs): employs nobody; a movable work area of 20 m.
+      // Once a team has a finished one, its automatic woodcutters fell trees only inside the areas of its huts.
+      "id": "building.woodcutter_hut",
+      "name": "Holzfällerhütte",
+      "description": "Legt fest, wo deine Holzfäller Bäume fällen: Sobald eine Holzfällerhütte steht, fällen automatische Holzfäller nur noch in den Arbeitsbereichen (20 m) deiner Holzfällerhütten. Sie beschäftigt niemanden – wie viele Arbeiter Holz fällen, bestimmen die Aufgaben. Den Arbeitsbereich kannst du verschieben. Der Bereich einer Sammlerhütte bleibt immer geschützt.",
+      "category": "Produktion",
+      "sizeX": 2,
+      "sizeZ": 2,
+      "height": 2.4,
+      "cost": [
+        { "item": "item.wood", "amount": 12 },
+        { "item": "item.stone", "amount": 4 },
+      ],
+      "icon": "stone_axe.png",
+      "buildSeconds": 15,
+    },
+    {
       // 0.13 mine (src/Game/Mine.cs): workers go inside (hidden), mine slowly and carry their load to the
       // nearest store. "mine": produces = [{item, perMinute}] per worker (one item per trip, weighted);
       // placement: minRocks rock nodes within rockRange m, or the ground rises minRise m within slopeRange m.
       "id": "building.mine",
       "name": "Mine",
-      "description": "Ein Stollen tief in den Berg. Bis zu drei Arbeiter verschwinden darin, bauen langsam Stein ab und tragen ihn zum nächsten Lager. Muss an Felsen oder an einem Berghang stehen. Je nach Ort fördern sie auch Eisenerz oder Kohle (0–35 % der Ladungen; beim Bauen angezeigt, Karte: Ebene „Erz“).",
+      "description": "Ein Stollen tief in den Berg. Bis zu drei Arbeiter verschwinden darin, bauen langsam Stein ab und tragen ihn zum nächsten Lager. Muss mit der Rückseite direkt an einer Felswand stehen (der Stollen geht in den Berg). Je nach Ort fördern sie auch Eisenerz oder Kohle (0–35 % der Ladungen; beim Bauen angezeigt, Karte: Ebene „Erz“).",
       "category": "Produktion",
       "age": "age.village",
       "sizeX": 4,
@@ -591,6 +609,24 @@
       "health": 200,
       "defense": { "kind": "wall" },
     },
+    // 0.36 (agent B): the Flechtzaun – a cheap, weak fence of woven branches for the start (first age). Drawn as a
+    // line like the palisade; tier −1, so a palisade (or a stone wall) drawn over it replaces it.
+    {
+      "id": "building.wattle_fence",
+      "name": "Flechtzaun",
+      "description": "Ein niedriger Zaun aus geflochtenen Ästen – billig, aber schwach. Hält Wölfe und Banditen eine Weile auf.\nLinksklick halten und eine Linie ziehen: jeder Meter ist ein Abschnitt (3 Äste).\nEine Palisade oder Steinmauer darüber gezogen ersetzt ihn.",
+      "category": "Verteidigung",
+      "sizeX": 1,
+      "sizeZ": 1,
+      "height": 1.3,
+      "cost": [
+        { "item": "item.sticks", "amount": 3 },
+      ],
+      "icon": "wattle_fence.png",
+      "buildSeconds": 2,
+      "health": 60,
+      "defense": { "kind": "wall", "tier": -1 },
+    },
     {
       "id": "building.gate",
       "name": "Tor",
@@ -691,7 +727,7 @@
       "id": "building.barracks",
       "name": "Kaserne",
       "description": "Bildet Krieger, Speerträger und Rammböcke aus. Hier wird auch für Krieg und Verteidigung geforscht: Truppen, Wachtürme, Palisaden und die Waffen des Helden.",
-      "category": "Dorf",
+      "category": "Verteidigung", // 0.36: military buildings in the "Verteidigung" tab (agent B)
       "age": "age.village",
       "sizeX": 3,
       "sizeZ": 3,

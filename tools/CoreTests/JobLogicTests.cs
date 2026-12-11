@@ -115,7 +115,7 @@ public static class JobLogicTests
 
         var w = Setup();
         Add(w, VillageRules.TownCenter, 0, 0);
-        w.A.Tech.Team(Team).Researched.Add(TechDatabase.All.First(t => t.Effects.Any(e => e.Modifier == TechRules.KeyStorage)).Id);
+        w.A.Tech.Team(Team).Researched.Add(TechDatabase.All.First(t => t.Effects.Any(e => e.Modifier == StoreRules.KeyLevels)).Id); // 0.36: storage research unlocks store levels
         w.A.Tech.Raise(Team); // clears the modifier cache
         Assert.Equal(StorageRules.Capacity(w.A.Buildings.All, Team, Wood, w.A.Tech.Modifier(Team, TechRules.KeyStorage)), w.A.StorageCapacity(Team, Wood), "client formula = authority capacity");
     }
@@ -240,6 +240,7 @@ public static class JobLogicTests
         Add(w, VillageRules.TownCenter, 0, 0);
         var tree = AddTree(w, 300, 0, 8, 2, units: 200);
         if (factorHook > 0) w.A.UnitGatherFactor = _ => factorHook;
+        w.A.StoreHandlingScale = 0; // 0.36: chop speed only, without the time at the store
         long id = w.A.SpawnWorker(Team, 7, 2);
         w.A.OrderUnits(Me, new UnitOrderCommand(new List<long> { id }, UnitOrder.Gather, 8, 2, tree));
         Run(w, seconds);

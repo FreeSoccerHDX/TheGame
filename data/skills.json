@@ -99,26 +99,7 @@
           "modifiers": [ { "attribute": "hero.moveSpeed", "op": "percent", "value": 8 } ] },
       ],
     },
-    {
-      "id": "leader",
-      "name": "Führung",
-      "description": "Klügere Arbeiter: Die Arbeiter-Intelligenz gilt für alle Arbeiter des Dorfes.",
-      "color": "#8fb4f0",
-      "nodes": [
-        { "id": "leader.repeat", "name": "Gewohnheit", "row": 0, "cost": 1,
-          "description": "Arbeiter wiederholen eine befohlene Aufgabe in ihrem Arbeitsbereich: weiter sammeln, die nächste Baustelle in der Nähe bauen, am Arbeitsplatz bleiben.",
-          "intelligence": 1, "modifiers": [] },
-        { "id": "leader.choice", "name": "Selbstständige Arbeiter", "row": 1, "cost": 1,
-          "description": "Arbeiter suchen sich offene Arbeit selbst aus – nach deinem Vorrang im Dorfzentrum („Arbeitsverteilung“).",
-          "intelligence": 2, "modifiers": [] },
-        { "id": "leader.planning", "name": "Vorausschauende Arbeiter", "row": 2, "cost": 1, "minLevel": 2,
-          "description": "Arbeiter holen Nachschub, bevor ein Vorrat ausgeht, tauschen abgenutzte Werkzeuge rechtzeitig und befolgen deine Wenn-Dann-Regeln (Dorfzentrum: „Regeln“).",
-          "intelligence": 3, "modifiers": [] },
-        { "id": "leader.coordination", "name": "Koordination", "row": 3, "cost": 2, "requires": [ "leader.planning" ], "minLevel": 4,
-          "description": "Arbeiter stimmen sich ab: Regeln können Trupps für knappe Arbeit bilden und bei Feinden im Dorf selbst Alarm schlagen.",
-          "intelligence": 4, "modifiers": [] },
-      ],
-    },
+    // 0.36: the tree "Führung" (leader.*) moved into village research (data/techs.json "workerLevel"; Intelligence.cs).
   ],
   "abilities": [
     { "id": "warcry", "name": "Kampfschrei", "key": 1, "icon": "ability_warcry.png", "cooldown": 90, "duration": 30, "radius": 15, "value": 30,

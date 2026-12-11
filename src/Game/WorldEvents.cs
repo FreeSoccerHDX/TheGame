@@ -70,6 +70,8 @@ public sealed class EventEffectDef
     public double Percent { get; set; }
     public List<string> Keys { get; set; }
     public string Label { get; set; }
+    /// <summary>0.36 "harvest": the foods the workers produce, one of them in the stockpile is picked.</summary>
+    public List<string> Items { get; set; }
 }
 
 /// <summary>A follow-up event: after DelaySeconds (with Chance) Event fires once its conditions hold; dropped after ExpireSeconds more (0 = EventData.FollowUpExpireSeconds).</summary>
@@ -144,7 +146,7 @@ public sealed class EventData
 /// <summary>data/events.json; built-in defaults (no events) until a file is loaded.</summary>
 public static class EventDatabase
 {
-    public static readonly string[] EffectTypes = { "spawn", "weather", "stock", "buff", "workers", "revealCave" };
+    public static readonly string[] EffectTypes = { "spawn", "weather", "stock", "buff", "workers", "revealCave", "harvest" }; // 0.36: harvest
 
     static EventData _data = new();
     static Dictionary<string, EventDef> _byId = new(StringComparer.Ordinal);
@@ -231,6 +233,9 @@ public static class EventDatabase
             {
                 if (x.Type == "stock" && !Known(x.Item)) w.Add($"{e.Id}: item \"{x.Item}\" unknown");
                 if (x.Type == "spawn" && EnemyDatabase.Get(x.Enemy) == null) w.Add($"{e.Id}: enemy \"{x.Enemy}\" unknown");
+                if (x.Type == "harvest") // 0.36
+                    foreach (var it in x.Items ?? new List<string>())
+                        if (!VillageRules.IsFood(it)) w.Add($"{e.Id}: harvest item \"{it}\" is no food");
             }
             foreach (var c in e.Choices.SelectMany(c => c.Cost))
                 if (!Known(c.Item)) w.Add($"{e.Id}: cost item \"{c.Item}\" unknown");
@@ -352,6 +357,33 @@ public static class EventRules
         def == null || def.Choices.Count == 0 ? -1 : def.DefaultChoice >= 0 && def.DefaultChoice < def.Choices.Count ? def.DefaultChoice : def.Choices.Count - 1;
 
     /// <summary>German name of a stock key ("Holz", "Nahrung").</summary>
+    /// <summary>
+    /// 0.36 "harvest" (Reiche Ernte): the food to add: one of <paramref name="items"/> (foods the workers produce) that is in
+    /// the stockpile, picked with <paramref name="roll"/> (0..1); none in stock = the first known one; null = no food at all.
+    /// </summary>
+    public static string HarvestItem(IEnumerable<string> items, Func<string, int> stock, double roll)
+    {
+        var foods = (items ?? Enumerable.Empty<string>()).Where(VillageRules.IsFood).Distinct().ToList();
+        if (foods.Count == 0) return null;
+        var have = foods.Where(f => (stock?.Invoke(f) ?? 0) > 0).ToList();
+        var pool = have.Count > 0 ? have : foods.Take(1).ToList();
+        return pool[Math.Clamp((int)(roll * pool.Count), 0, pool.Count - 1)];
+    }
+
+    /// <summary>0.36: whole items of <paramref name="item"/> worth about <paramref name="points"/> Nahrung (at least 1): 240 → 8 Brot, 20 Äpfel.</summary>
+    public static int HarvestCount(string item, int points) => Math.Max(1, (int)Math.Round(Math.Max(0, points) / (double)Math.Max(1, VillageRules.FoodValue(item))));
+
+    /// <summary>
+    /// 0.36 (playtest "Ereignisse haben keinen Sound"): true for an important event that gets the louder signal: a question
+    /// to answer or enemies coming (a "spawn" effect); everything else gets the soft one.
+    /// </summary>
+    public static bool Important(EventEntry e)
+    {
+        if (e == null) return false;
+        if (e.Open || e.Choices is { Count: > 0 }) return true;
+        return EventDatabase.Get(e.Event)?.Effects?.Any(x => x.Type == "spawn") == true;
+    }
+
     public static string ItemName(string item) =>
         item == VillageRules.Food ? "Nahrung" : item == VillageRules.Water ? "Wasser" : ItemDatabase.Get(item)?.Name ?? item ?? "";
 

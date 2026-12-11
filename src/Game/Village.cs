@@ -33,6 +33,9 @@ public static class VillageRules
     public const string House = "building.house";
     /// <summary>Build menu tab of the village buildings.</summary>
     public const string Category = "Dorf";
+    /// <summary>0.36: the buildings the tours and MP tests gate and build as sites ("Dorf" tab plus the barracks,
+    /// which moved to "Verteidigung" in 0.36 but keeps its old test behaviour).</summary>
+    public static bool TestVillageBuilding(BuildingDef def) => def != null && (def.Category == Category || def.Id == "building.barracks");
     /// <summary>Trainable unit of a town centre ("trains" in buildings.json).</summary>
     public const string UnitWorker = "worker";
 
@@ -157,6 +160,25 @@ public static class VillageRules
 
     /// <summary>Water points per second while the hero drinks at a town centre (0 → full in about 8 s).</summary>
     public const float DrinkPerSecond = 12f;
+    /// <summary>
+    /// 0.36 (playtest: "am Brunnen trinkt der Held sehr unregelmäßig schnell"): at a well the hero drinks in sips of a
+    /// fixed rhythm, one every <see cref="WellSipSeconds"/> (one scoop-and-sip of the drinking gesture), each worth
+    /// <see cref="WellSipWater"/>; the sip lands at <see cref="WellSipPhase"/> of the gesture. Authority and figure
+    /// count the sips from the start of the drink, so the water rises exactly when the figure sips (SP and MP).
+    /// </summary>
+    public const float WellSipSeconds = 2.4f;
+    /// <summary>Share of the gesture (0..1) at which the sip lands (CharacterModel.DrinkKeys: the sip key).</summary>
+    public const float WellSipPhase = 0.6f;
+    /// <summary>Water points of one sip (same average speed as before: DrinkPerSecond).</summary>
+    public const float WellSipWater = DrinkPerSecond * WellSipSeconds;
+
+    /// <summary>Sips taken <paramref name="seconds"/> after the drink started (0 before the first sip).</summary>
+    public static int WellSipsDue(double seconds)
+    {
+        double first = WellSipPhase * WellSipSeconds;
+        if (!(seconds >= first - 1e-5)) return 0;
+        return (int)Math.Floor((seconds - first) / WellSipSeconds + 1e-5) + 1;
+    }
     /// <summary>Water vital points one unit of the water stock gives (a full drink from 0 takes 50 units).</summary>
     public const int DrinkPointsPerWater = 2;
     /// <summary>Building id of the well (fills the water stock with an employed worker).</summary>
@@ -242,7 +264,7 @@ public static class VillageRules
     {
         var lines = new List<string>();
         foreach (var kv in (items ?? new Dictionary<string, int>()).Where(kv => kv.Value > 0 && IsFood(kv.Key)).OrderByDescending(kv => kv.Value * FoodValue(kv.Key)))
-            lines.Add($"{kv.Value} {ItemDatabase.NameOf(kv.Key)} (je {FoodValue(kv.Key)} Nahrung)");
+            lines.Add($"{kv.Value} {ItemDatabase.NameOf(kv.Key)} ({FoodValue(kv.Key)} Nahrung pro Stück)");
         if (items != null && items.TryGetValue(Food, out int rest) && rest > 0) lines.Add($"{rest} Nahrung als Rest");
         return lines.Count == 0 ? "keine Lebensmittel" : string.Join("\n", lines);
     }

@@ -28,9 +28,9 @@ public partial class Main
         var store = _session?.Village;
         var tc = _session?.Buildings.All.FirstOrDefault(b => b.Def == VillageRules.TownCenter && b.Construction == null);
         var cw = CharacterWindow.Find(_hud);
-        if (p == null || units == null || store == null || _authority == null || tc == null || cw == null || SkillDatabase.Node("leader.planning") == null)
+        if (p == null || units == null || store == null || _authority == null || tc == null || cw == null || TechDatabase.Get(TechWorkersPlanning) == null)
         {
-            GD.Print("[auto] intelligence: setup ok=False (no player, units, village, town centre, character window or Führung skills)");
+            GD.Print("[auto] intelligence: setup ok=False (no player, units, village, town centre, character window or worker techs)");
             return;
         }
         const int team = VillageRules.DefaultTeam;
@@ -45,6 +45,7 @@ public partial class Main
         try
         {
             await ResetHeroProgress();
+            await SetWorkerTechs(0); // 0.36: the ladder is research
             _session.Actions.Send(new SetWorkerRulesCommand(new List<WorkerRule>()));
             _authority.SetJobPriorities(team, JobRules.OffPriorities);
             // Room for wood: earlier steps may have filled the store and left many idle workers that take the few free jobs.
@@ -106,24 +107,10 @@ public partial class Main
             window?.Close();
             _hud.Inventory.Close();
 
-            // 1) Skill tree "Führung": Vorausschauende Arbeiter by click -> level 3.
-            _session.Actions.Send(new DebugHeroXpCommand(SkillRules.XpToReach(5)));
-            await WaitFor(() => g.Level == 5, 3);
-            PressKey(Key.K);
-            await Frames(4);
-            var tabRect = cw.ButtonRect("Tab" + CharacterWindow.TabSkills);
-            if (tabRect.Size.X > 0) Click(tabRect.GetCenter());
-            await Frames(4);
-            cw.ButtonRect("Learn_leader.planning"); // 0.31: scrolls it into view
-            await Frames(2);
-            var learn = cw.ButtonRect("Learn_leader.planning");
-            if (learn.Size.X > 0) Click(learn.GetCenter());
-            bool learned = await WaitFor(() => g.Has("leader.planning"), 3);
+            // 1) 0.36: research "Vorausschauende Arbeiter" in the town centre (by click; the age "Dorf" and the cost are
+            //    granted, the time is skipped) -> level 3; the card shows "Erforscht".
+            var (learned, row) = await ResearchWorkerTechByClick(TechWorkersPlanning, dir, "intelligence_tree");
             bool level3 = await WaitFor(() => _authority.IntelligenceOf(team) == 3 && store.RulesOf(team)?.Level == 3, 3);
-            await Frames(3);
-            string row = cw.RowText("node:leader.planning");
-            await Shot(dir, "intelligence_tree");
-            cw.Close();
             bool input3 = _authority.InputJobOpen(mill, "item.grain");
             AddId(ids, _authority.SpawnWorker(team, sx - 1.5, sz));
             var w0 = _session.Units.Get(ids[0]);
@@ -132,8 +119,8 @@ public partial class Main
             int axes = store.Count(team, Axe);
             bool swapped = _authority.SwapWornTool(w0, "axe");
             bool swapOk = swapped && w0.ToolIn(0) == Axe && w0.WearIn(0) == 0 && store.Count(team, Axe) == axes - 1;
-            bool ok1 = learned && level3 && row.Contains("Gelernt") && input3 && swapOk;
-            GD.Print($"[auto] intelligence: learned by click {learned}, team level {_authority.IntelligenceOf(team)}, row '{row}', mill wants grain from 90 % {input3}, worn axe swapped at the drop-off {swapOk} ok={ok1}");
+            bool ok1 = learned && level3 && row.Contains("Erforscht") && input3 && swapOk;
+            GD.Print($"[auto] intelligence: researched by click {learned}, team level {_authority.IntelligenceOf(team)}, row '{row}', mill wants grain from 90 % {input3}, worn axe swapped at the drop-off {swapOk} ok={ok1}");
 
             // 2) "+ Vorratsregel" by click: Holz below stock + 30 -> Holz: Sehr hoch; idle workers chop with every priority off.
             AddId(ids, _authority.SpawnWorker(team, sx + 1.5, sz));
@@ -176,15 +163,8 @@ public partial class Main
             // 3) Koordination (level 4): "+ Trupp" for wood recruits exactly two workers.
             window?.Close();
             _hud.Inventory.Close();
-            cw.Open();
-            cw.ShowTab(CharacterWindow.TabSkills);
-            await Frames(4);
-            cw.ButtonRect("Learn_leader.coordination"); // 0.31: scrolls it into view
-            await Frames(2);
-            var learn4 = cw.ButtonRect("Learn_leader.coordination");
-            if (learn4.Size.X > 0) Click(learn4.GetCenter());
-            bool level4 = await WaitFor(() => g.Has("leader.coordination") && _authority.IntelligenceOf(team) == 4, 3);
-            cw.Close();
+            await SetWorkerTechs(4); // 0.36: "Koordination" (research, granted here; the click is tested above)
+            bool level4 = await WaitFor(() => _authority.IntelligenceOf(team) == 4, 3);
             // Step 2 (and earlier steps) may have felled every tree in reach of a drop-off: then a storehouse goes up next
             // to the nearest live tree, finished at once.
             bool inReach = FindTree();
@@ -278,6 +258,7 @@ public partial class Main
             _authority.ClearEnemies();
             _session.Actions.Send(new SetWorkerRulesCommand(new List<WorkerRule>()));
             await ResetHeroProgress(); // later steps run with a fresh hero (level 2)
+            await SetWorkerTechs(0); // 0.36: and without the worker techs
             await WaitFor(() => _authority.IntelligenceOf(team) == IntelligenceRules.BaseLevel, 3);
             if (_authority.AlarmActive(team)) _authority.Alarm(team, false);
             _authority.SetJobPriorities(team, prios0);
@@ -299,15 +280,16 @@ public partial class Main
     /// </summary>
     async Task MpIntelligence()
     {
-        string result = "no Führung skills";
+        string result = "no worker techs";
         bool ok = false;
         var g = _session.Progress;
         var store = _session.Village;
         const int team = VillageRules.DefaultTeam;
         try
         {
-            if (SkillDatabase.Node("leader.planning") == null || store == null) return;
+            if (TechDatabase.Get(TechWorkersPlanning) == null || store == null) return;
             await ResetHeroProgress();
+            await SetWorkerTechs(0); // 0.36
             if (!InGame) return;
             await WaitFor(() => !InGame || (store.RulesOf(team)?.Level ?? IntelligenceRules.BaseLevel) == IntelligenceRules.BaseLevel, 5);
             // Holds at once but changes nothing for the other steps' workers: "Stein" is already off in the test world.
@@ -315,9 +297,7 @@ public partial class Main
             _session.Actions.Send(new SetWorkerRulesCommand(new List<WorkerRule> { rule }));
             await Wait(1.0);
             bool refused = (store.RulesOf(team)?.Rules.Count ?? 0) == 0;
-            _session.Actions.Send(new DebugHeroXpCommand(SkillRules.XpToReach(3)));
-            await WaitFor(() => !InGame || g.Level == 3, 5);
-            _session.Actions.Send(new LearnSkillCommand("leader.planning"));
+            _session.Actions.Send(new DebugTechCommand(TechWorkersPlanning)); // 0.36: research instead of the skill
             bool level = await WaitFor(() => !InGame || store.RulesOf(team)?.Level == 3, 5);
             if (!InGame) return;
             _session.Actions.Send(new SetWorkerRulesCommand(new List<WorkerRule> { rule }));
@@ -328,6 +308,7 @@ public partial class Main
             _session.Actions.Send(new SetWorkerRulesCommand(new List<WorkerRule> { keep }));
             bool kept = await WaitFor(() => !InGame || (store.RulesOf(team)?.Rules.Count == 1 && store.RulesOf(team).Rules[0].Amount == 99999 && store.RulesOf(team).Active.Count == 0), 5);
             await ResetHeroProgress();
+            await SetWorkerTechs(0); // 0.36
             bool back = await WaitFor(() => !InGame || store.RulesOf(team)?.Level == IntelligenceRules.BaseLevel, 5);
             ok = refused && level && active && kept && back;
             result = $"netid=#{_session.Actions.LocalNetId} refused at level 2 {refused}, level 3 {level}, rule active {active}, kept rule {kept}, back to level 2 {back} seen {seen}";

@@ -104,6 +104,19 @@
       "duration": 1.5,
       "station": "workbench",
     },
+    // 0.36 (agent B): branches lying around become fuel (furnace, Holzgenerator).
+    {
+      "id": "recipe.brushwood",
+      "name": "Reisigbündel binden",
+      "inputs": [
+        { "item": "item.sticks", "count": 5 },
+      ],
+      "outputs": [
+        { "item": "item.brushwood", "count": 1 },
+      ],
+      "duration": 2.0,
+      "station": "workbench",
+    },
     {
       "id": "recipe.stone_axe_workbench",
       "name": "Steinaxt (Werkbank)",

@@ -297,7 +297,7 @@ public static class StorageRules
             if (def == null || (def.StorageCap <= 0 && def.FoodStorageCap <= 0 && def.WaterStorageCap <= 0 && def.EffectiveFoodItemCap <= 0)) continue;
             any = true;
             if (b.Construction != null) continue;
-            cap += Math.Max(0, food ? def.EffectiveFoodItemCap : water ? def.WaterStorageCap : def.StorageCap);
+            cap += Math.Max(0, StoreRules.Scale(food ? def.EffectiveFoodItemCap : water ? def.WaterStorageCap : def.StorageCap, b)); // 0.36: +30 % per store level
         }
         return any ? (int)Math.Min(cap, int.MaxValue - 1) : int.MaxValue;
     }

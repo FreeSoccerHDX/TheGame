@@ -77,7 +77,19 @@ public partial class VitalsDisplay : Control
         _health = AddRow(col, VitalsIcon.Kind.Health, HealthColor, "Leben");
         _food = AddRow(col, VitalsIcon.Kind.Food, FoodColor, "Sättigung");
         _water = AddRow(col, VitalsIcon.Kind.Water, WaterColor, "Wasser");
+        // 0.36: the health change per second behind the "Leben" number ("+0,1/s"; hidden while it does not change).
+        _healthRate = UiTheme.Label("", 12, UiTheme.Positive);
+        _healthRate.Name = "HealthRate";
+        _healthRate.MouseFilter = MouseFilterEnum.Ignore;
+        _healthRate.CustomMinimumSize = new Vector2(44, 0);
+        _healthRate.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _health.Value.GetParent().AddChild(_healthRate);
     }
+
+    readonly Label _healthRate;
+
+    /// <summary>0.36: the shown health rate ("+0,1/s", "" = hidden; tests).</summary>
+    public string HealthRateText => _healthRate.Text; // empty keeps its place: the panel does not change width
 
     /// <summary>A game started: shows session.Vitals (same object the authority or the client mirror changes).</summary>
     public void Bind(WorldSession session)
@@ -164,6 +176,10 @@ public partial class VitalsDisplay : Control
             HealthMax = ReadHealthMax();
         }
         Update(_health, v.Health, b, delta, HealthMax / PlayerVitals.Max);
+        float rate = DisplayTexts.HealthPerSecond(v, b);
+        string rateText = DisplayTexts.RateText(rate, HealthMax / PlayerVitals.Max);
+        if (_healthRate.Text != rateText) _healthRate.Text = rateText;
+        _healthRate.AddThemeColorOverride("font_color", rate < 0 ? UiTheme.Danger.Lightened(0.2f) : UiTheme.Positive);
     }
 
     /// <summary>0.34: the server's "Leben" total on a client, else the same pipeline the hero window uses.</summary>

@@ -18,7 +18,7 @@ public static class PowerRules
     /// <summary>Seconds one unit of fuel keeps a burner generator running.</summary>
     public static readonly Dictionary<string, double> FuelSeconds = new()
     {
-        ["item.wood"] = 60, ["item.planks"] = 30, ["item.sticks"] = 15,
+        ["item.wood"] = 60, ["item.planks"] = 30, ["item.sticks"] = 15, ["item.brushwood"] = 90, // 0.36: Reisigbündel (5 Äste)
     };
 
     public static bool IsFuel(string item) => item != null && FuelSeconds.ContainsKey(item);
@@ -309,7 +309,7 @@ public sealed partial class GameAuthority
     public float GeneratorOutput(Building b)
     {
         var def = BuildingDatabase.Get(b?.Def);
-        if (def == null || def.PowerOutput <= 0 || b.Construction != null || b.Off) return 0f; // 0.32: switched off
+        if (def == null || def.PowerOutput <= 0 || b.Construction != null || b.Off || DefenseRules.Wrecked(b)) return 0f; // 0.32: switched off, 0.36: below 20 %
         if (def.Id == PowerRules.SteamEngine) return SteamRunning(b) ? GeneratorRules.Output(b, def) : 0f; // 0.16 (GameAuthority.Industry.cs); 0.33: by level
         if (PowerRules.NeedsWater(def)) return PowerRules.TouchesWater(b.GetFootprint(def), GroundAt) ? def.PowerOutput : 0f;
         if (def.StorageSlots > 0) return b.BurnLeft > 0 ? GeneratorRules.Output(b, def) : 0f; // 0.32: only while an item burns

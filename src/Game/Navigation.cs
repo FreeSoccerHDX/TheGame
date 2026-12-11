@@ -55,6 +55,13 @@ public sealed class NavWorld
     public float MaxGrade { get; init; } = WalkRules.MaxGrade;
     /// <summary>0.14: buildings this walker passes through (gates for the own side); null = none.</summary>
     public Func<Building, bool> Passable { get; init; }
+    /// <summary>
+    /// 0.36 (workers): extra cost of steep but walkable ground. A step rising or falling more than <see cref="SlopeFree"/>
+    /// per metre costs up to 1 + SlopeCost times its length (at the walking limit); straight shortcuts (no grid search,
+    /// string pulling) are not taken over ground steeper than SlopeFree (measured over about a metre). 0 = off (hero).
+    /// </summary>
+    public float SlopeCost { get; init; }
+    public float SlopeFree { get; init; } = 0.35f;
 }
 
 /// <summary>One path search (see the file header). Not thread-safe; create one per request.</summary>
@@ -172,8 +179,8 @@ public sealed class NavSearch
             return;
         }
         CollectBuildings();
-        // Straight line: no grid needed.
-        if (LineOk(sx, sz, _start, gx, gz, out var end, lenient: true) && (goalLevel < 0 || end.Level == goalLevel))
+        // Straight line: no grid needed (0.36: for walkers that avoid slopes only over gentle ground).
+        if (LineOk(sx, sz, _start, gx, gz, out var end, lenient: true, gentle: true) && (goalLevel < 0 || end.Level == goalLevel))
         {
             Status = NavStatus.Found;
             Path.Add(new NavPoint(gx, gz, end.Level, end.H, end.On));
@@ -252,7 +259,7 @@ public sealed class NavSearch
             if (to.Level < _minLevel || to.Level >= _minLevel + _levels) continue;
             int ns = n * _levels + (to.Level - _minLevel);
             if ((_flags[ns] & 1) != 0) continue;
-            float g = _g[s] + (float)(step * (to.Deep ? 2.0 : 1.0));
+            float g = _g[s] + (float)(step * (to.Deep ? 2.0 : 1.0) * SlopeFactor(from, to, step));
             if (g >= _g[ns]) continue;
             _g[ns] = g;
             _parent[ns] = s;
@@ -260,6 +267,16 @@ public sealed class NavSearch
             _flags[ns] = (byte)((to.On ? 2 : 0) | (to.Deep ? 4 : 0));
             _open.Enqueue(ns, g + HeuristicWeight * Heuristic(n));
         }
+    }
+
+    /// <summary>0.36: cost factor of a step over steep ground (1 on gentle ground, on structures or without SlopeCost).</summary>
+    double SlopeFactor(Stand from, Stand to, double step)
+    {
+        if (_w.SlopeCost <= 0 || from.On || to.On || to.Deep) return 1;
+        double grade = Math.Abs(to.H - from.H) / step;
+        if (grade <= _w.SlopeFree) return 1;
+        double span = Math.Max(0.05, _w.MaxGrade - _w.SlopeFree);
+        return 1 + _w.SlopeCost * Math.Min(1.5, (grade - _w.SlopeFree) / span);
     }
 
     float Heuristic(int cell)
@@ -309,7 +326,7 @@ public sealed class NavSearch
         while (k < runs.Count - 1)
         {
             int j = k + 1;
-            while (j + 1 < runs.Count && LineOk(runs[k].X, runs[k].Z, runs[k].S, runs[j + 1].X, runs[j + 1].Z, out var e, k == 0) && Same(e, runs[j + 1].S)) j++;
+            while (j + 1 < runs.Count && LineOk(runs[k].X, runs[k].Z, runs[k].S, runs[j + 1].X, runs[j + 1].Z, out var e, k == 0, gentle: true) && Same(e, runs[j + 1].S)) j++;
             var p = runs[j];
             Path.Add(new NavPoint(p.X, p.Z, p.S.Level, p.S.H, p.S.On));
             length += Dist(runs[k].X, runs[k].Z, p.X, p.Z);
@@ -380,8 +397,11 @@ public sealed class NavSearch
     /// Lenient: obstacles are ignored within the first half metre if the start itself touches one
     /// (the figure stands right next to a trunk).
     /// </summary>
-    bool LineOk(double ax, double az, Stand a, double bx, double bz, out Stand end, bool lenient)
+    bool LineOk(double ax, double az, Stand a, double bx, double bz, out Stand end, bool lenient, bool gentle = false)
     {
+        gentle &= _w.SlopeCost > 0; // 0.36
+        double winLen = 0;
+        float winH = a.H;
         end = a;
         double len = Dist(ax, az, bx, bz);
         if (len < 1e-6) return true;
@@ -395,6 +415,22 @@ public sealed class NavSearch
             double x = ax + (bx - ax) * t, z = az + (bz - az) * t;
             bool check = !(skipNear && len * t < 0.5);
             if (!TryEnter(s, x, z, seg, -1, check, out var n)) return false;
+            if (gentle && !n.On && !s.On && !n.Deep)
+            {
+                // 0.36: grade over windows of about a metre (small bumps of the ground do not count).
+                winLen += seg;
+                if (winLen >= 1.0 || i == steps)
+                {
+                    if (winLen >= 0.5 && Math.Abs(n.H - winH) / winLen > _w.SlopeFree) return false;
+                    winLen = 0;
+                    winH = n.H;
+                }
+            }
+            else
+            {
+                winLen = 0;
+                winH = n.H;
+            }
             s = n;
         }
         end = s;

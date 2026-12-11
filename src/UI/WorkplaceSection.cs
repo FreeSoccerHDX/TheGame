@@ -189,7 +189,7 @@ public partial class WorkplaceSection : PanelContainer
         _role.Text = HeroWorkRules.HeroMayWork(def) ? $"{BuildingRoleRules.VillageHint} · du kannst mitarbeiten" : BuildingRoleRules.VillageHint; // 0.34: the hero works only on the field
         var (employed, inside) = Workers(b.Id);
         var carriers = Carriers(b.Id);
-        _status.Text = StatusOf(b, def, now, carriers);
+        _status.Text = DefenseRules.Wrecked(b) ? DefenseRules.TextWrecked : StatusOf(b, def, now, carriers); // 0.36: below 20 % it does not work
         int slots = UpgradeRules.WorkerSlots(b, def);
         string workers = slots > 0 ? $"Arbeiter: {employed} / {slots}" : "Keine Arbeiterplätze";
         if (inside > 0) workers += $" · {inside} drinnen";
@@ -207,7 +207,15 @@ public partial class WorkplaceSection : PanelContainer
         _flowHint.Visible = false; // 0.34: the click hint is only in the player's own storage; the entries' tooltips say it
         if (flow) ShowFlow(b, def, recipe);
         _mid.Visible = flow && (recipe != null || _inputs.Visible); // a field shows only its produce, no arrow
-        _bar.Visible = recipe != null;
+        bool smith = def.Id == WeaponRules.Smith; // 0.36: the Waffenschmiede shows its progress like the workbench
+        _bar.Visible = recipe != null || smith;
+        if (smith && flow)
+        {
+            _mid.Visible = true;
+            var product = WeaponRules.Current(b);
+            UpdateBar(b, product?.Seconds ?? 1, employed, product != null);
+            if (product != null && b.Food?.Working == true) _status.Text = $"{WeaponRules.StatusText(b)} – {(int)(_shown * 100)} %";
+        }
         _recipeText.Visible = flow && recipe != null;
         if (recipe != null && flow)
         {
@@ -254,9 +262,20 @@ public partial class WorkplaceSection : PanelContainer
         _inputs.Visible = entries.Exists(e => e.Input);
     }
 
-    void UpdateBar(Building b, WorkRecipe recipe, int rate)
+    void UpdateBar(Building b, WorkRecipe recipe, int rate) => UpdateBar(b, recipe.Seconds, rate, true);
+
+    /// <summary>The batch bar from the building's progress seconds of a job of <paramref name="seconds"/> (0.36: also the smith).</summary>
+    void UpdateBar(Building b, double seconds, int rate, bool active)
     {
         var s = b.Food;
+        if (!active || seconds <= 0)
+        {
+            _shown = 0;
+            _bar.Value = 0;
+            _bar.TooltipText = "Wartet";
+            return;
+        }
+        double Share(double p) => Math.Clamp(p / seconds, 0, 1);
         double progress = s?.Progress ?? 0;
         ulong t = Time.GetTicksMsec();
         if (Math.Abs(progress - _baseProgress) > 1e-6)
@@ -266,8 +285,8 @@ public partial class WorkplaceSection : PanelContainer
             // 0.34: no reset of the shown value here: a sync that is a little behind the local estimate made the bar
             // jump back at every update (jitter); the guard below keeps it, a new batch still starts over.
         }
-        double share = recipe.Share(progress);
-        if (s?.Working == true && rate > 0) share = Math.Min(1, recipe.Share(progress + (t - _baseAt) / 1000.0 * rate)); // between the syncs
+        double share = Share(progress);
+        if (s?.Working == true && rate > 0) share = Math.Min(1, Share(progress + (t - _baseAt) / 1000.0 * rate)); // between the syncs
         if (share < _shown && share > 0.02 && _shown - share < 0.5) share = _shown; // never backwards within one batch
         _shown = share;
         _bar.Value = share;
@@ -305,7 +324,7 @@ public partial class WorkplaceSection : PanelContainer
         if (MineRules.IsMine(def))
             return !def.Mine.Veins || _session?.Changes == null
                 ? "Bergwerk – Arbeiter hauen drinnen Stein und bringen ihn ins Lager"
-                : "Bergwerk – Arbeiter hauen drinnen Stein und bringen ihn ins Lager\n" + VeinRules.MineText(MineRules.Vein(def.Mine, _session.Changes.Seed, b.GetFootprint(def))); // 0.34: iron or coal
+                : "Bergwerk – Arbeiter hauen drinnen Stein und bringen ihn ins Lager\n" + VeinRules.MineText(MineRules.Vein(def.Mine, _session.Changes.Seed, b, def)); // 0.34: iron or coal
         if (def.Id == VillageRules.Well) return "Schöpft Wasser für das Dorf (direkt ins Wasserlager).\nDurst? Linksklick auf den Brunnen: dein Held trinkt hier."; // 0.31
         if (def.Id == WeaponRules.Smith) return SmithStatus(b); // 0.34
         var recipe = WorkRecipe.Of(def.Id);
@@ -343,7 +362,7 @@ public partial class WorkplaceSection : PanelContainer
     /// <summary>A short hint of what is special about the building ("" = none; the description is the tooltip).</summary>
     static string DetailOf(BuildingDef def) => def.Id switch
     {
-        FoodRules.Forester => "Setzlinge kannst du selbst hineinlegen (Shift+Klick im Inventar) und wieder herausnehmen. Auf Arbeiter-Stufe 0–1 holt der Förster Setzlinge aus Beuteln gefällter Bäume in der Nähe selbst.",
+        FoodRules.Forester => "Auf Arbeiter-Stufe 0–1 holt der Förster Setzlinge aus Beuteln gefällter Bäume in der Nähe selbst.",
         FoodRules.Mill => "Der Müller mahlt drinnen und kommt zum Tragen heraus.",
         SawmillRules.Sawmill => "Träger holen das Holz selbst aus dem Dorflager und bringen die Bretter hin.",
         WeaponRules.Smith => "Schmiedet immer die Waffe, von der im Dorflager am wenigsten liegt (bis " + WeaponRules.StockCap + " je Sorte):\n" + string.Join("\n", WeaponRules.RecipeLines()), // 0.34

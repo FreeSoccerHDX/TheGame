@@ -10,14 +10,16 @@ namespace ModularSandbox.World;
 // (GameAuthority.TownCentre.cs). Meanwhile the figure stands at the well with a short drinking gesture and the HUD
 // shows "Trinkt am Brunnen" with the water as the bar. Moving ends it (stop command); the authority ends it when full,
 // when the hero walks away or the well is gone. Workers keep drawing water for the stock as before.
+// 0.36: the water comes in sips of a fixed rhythm (VillageRules.WellSipSeconds); the gesture and the bar count the same
+// sips from the start event, so the figure sips exactly when the water rises.
 public partial class PlayerCharacter
 {
     public const string TextWellDrinking = "Trinkt am Brunnen";
     /// <summary>0.34: seconds of one scoop-and-sip of the drinking gesture.</summary>
-    const float DrinkCycle = 2.4f;
+    const float DrinkCycle = VillageRules.WellSipSeconds; // 0.36: the authority's sip rhythm
 
     long _wellDrinkId;
-    float _wellWater, _wellRate;
+    float _wellWater;
     double _wellSince;
 
     /// <summary>The well the hero drinks at (0 = none).</summary>
@@ -36,7 +38,6 @@ public partial class PlayerCharacter
             if (_wellDrinkId != d.BuildingId) WellDrinks++;
             _wellDrinkId = d.BuildingId;
             _wellWater = d.Water;
-            _wellRate = d.PerSecond;
             _wellSince = _clock;
             _phase = 0f;
         }
@@ -65,10 +66,12 @@ public partial class PlayerCharacter
         if (dx * dx + dz * dz > 1e-4) Facing = Mathf.Atan2((float)-dx, (float)-dz);
         _working = true;
         ShowTool(CharacterModel.DrinkTool);
-        _phase += dt / DrinkCycle;
-        if (_phase >= 1f) _phase -= 1f;
+        // 0.36: the gesture runs off the time since the drink started, like the authority's sips: each sip of the
+        // figure (WellSipPhase) is when the water rises (fixed rhythm, no restart on frame hitches).
+        double drank = Math.Max(0, _clock - _wellSince);
+        _phase = (float)(drank / DrinkCycle - Math.Floor(drank / DrinkCycle));
         WorkLabel = TextWellDrinking;
-        float water = Mathf.Min(PlayerVitals.Max, _wellWater + _wellRate * (float)(_clock - _wellSince));
+        float water = Mathf.Min(PlayerVitals.Max, _wellWater + VillageRules.WellSipWater * VillageRules.WellSipsDue(drank)); // 0.36: in sips
         _shownProgress = Mathf.Clamp(water / PlayerVitals.Max, 0f, 1f);
         return true;
     }

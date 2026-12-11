@@ -216,10 +216,26 @@ public partial class Main
             var def = PerkSiteDef;
             a.Send(new DebugGrantCommand("item.wood", 60));
             a.Send(new DebugGrantCommand("item.stone", 30));
-            await WaitFor(() => !InGame || _session.Village.Count(team, "item.stone") >= 30, 4);
+            foreach (var c in def.Cost) // 0.36: earlier steps (mines, reserved upgrades) may have used the stock up
+                if (_session.Village.Count(team, c.Item) + _session.Inventory.Count(c.Item) < c.Amount + 5) a.Send(new DebugGrantCommand(c.Item, c.Amount + 5));
+            await WaitFor(() => !InGame || (_session.Village.Count(team, "item.stone") >= 30 && def.Cost.All(c => _session.Village.Count(team, c.Item) + _session.Inventory.Count(c.Item) >= c.Amount)), 4);
             if (!InGame) return;
             double hx = p.WorldX, hz = p.WorldZ;
             var spot = OpenGround(def, hx + 40, hz + 10, 6, 100, noUnits: true);
+            // 0.36: the hero may stand among the cliffs at the mines (iron step): other directions too.
+            foreach (var (ox, oz) in new[] { (-40.0, -10.0), (10.0, 40.0), (-10.0, -40.0), (60.0, 60.0), (-60.0, -60.0) })
+            {
+                if (spot is { } sp0 && Dist(sp0.X, sp0.Z, hx, hz) >= BuildRules.Reach + 12) break;
+                spot = OpenGround(def, hx + ox, hz + oz, 6, 100, noUnits: true);
+            }
+            if ((spot is not { } sp1 || Dist(sp1.X, sp1.Z, hx, hz) < BuildRules.Reach + 12)
+                && _session.Buildings.All.FirstOrDefault(b => b.Def == VillageRules.TownCenter && VillageRules.TeamOf(b) == team) is { } tcb)
+            {
+                var tf = tcb.GetFootprint(); // the open ground around the own town centre, far from the hero at the mines
+                spot = OpenGround(def, tf.CenterX + 20, tf.CenterZ + 20, 6, 100, noUnits: true);
+            }
+            if (spot is null)
+                GD.Print($"[mp] perks-diag: no open ground near ({hx:0}, {hz:0}): '{_hud.Build.CheckPlacement(def, (int)hx + 40, (int)hz + 10, 0, true, 0)}'");
             if (spot is not { } g || Dist(g.X, g.Z, hx, hz) < BuildRules.Reach + 12)
             {
                 GD.Print($"[mp] perks: far place no ground ok=False");

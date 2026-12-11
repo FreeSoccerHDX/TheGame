@@ -80,6 +80,9 @@ public static class Sfx
     public const string LoopMill = "loop_mill";
     public const string LoopSawmill = "loop_sawmill";
     public const string LoopSteam = "loop_steam";
+    /// <summary>0.36: signal of a new event / a louder one for an important event (tools/generate_audio_events.py; bus "UI").</summary>
+    public const string EventNotice = "event_notice";
+    public const string EventAlert = "event_alert";
 
     internal static readonly string[] All =
     {
@@ -94,6 +97,7 @@ public static class Sfx
         ArrowShot, ArrowHit, WallHit, WallBreak, // 0.14 defence
         WorkerDeath, PlayerDeath, // 0.14 death animations
         AmbBirds, AmbCrickets, AmbWind, AmbCave, LoopMill, LoopSawmill, LoopSteam, // 0.19 ambience layers, building loops
+        EventNotice, EventAlert, // 0.36 event signals
     };
 }
 
@@ -158,6 +162,8 @@ public partial class AudioManager : Node
         [Sfx.LoopMill] = (-6f, 1), // 0.19 building loops (base level of the bundled emitter)
         [Sfx.LoopSawmill] = (-8f, 1),
         [Sfx.LoopSteam] = (-7f, 1),
+        [Sfx.EventNotice] = (-14f, 1), // 0.36 event signals on "UI": a soft chime, the important one clearly louder
+        [Sfx.EventAlert] = (-6f, 1),
     };
 
     sealed class SoundSet

@@ -43,45 +43,37 @@ public partial class Main
             _authority.VillageDeposit(team, "item.wood", 300);
             _authority.VillageDeposit(team, "item.stone", 60);
 
-            // 1) The rule: flat open land is refused, rocks or a slope are needed.
-            string flat = MineRules.PlacementProblem(def, Footprint.Of(def, 0, 0, 0), (x, z) => 2f, new List<(double, double)>()) ?? "allowed";
+            // 1) The rule: flat open land is refused (0.36: rocks nearby no longer count, only a rock wall behind it).
+            string flat = MineRules.PlacementProblem(def, Footprint.Of(def, 0, 0, 0), 0, (x, z) => 2f) ?? "allowed";
 
-            // 2) Rocks near the spawn, then the nearest allowed mine cell next to them.
-            (int X, int Z)? cell = null;
-            var tried = new HashSet<ResourceId>();
-            for (int tries = 0; tries < 8 && cell == null; tries++)
+            // 2) 0.36: a spot with its back against a rock wall near the hero (TourMine36.cs).
+            if (MineWallSpot(p.WorldX, p.WorldZ, 400, (x, z, r) => MineCheckNoReach(def, x, z, r)) is not { } c)
             {
-                var rock = FindNode(p.WorldX, p.WorldZ, n => !n.IsTree && !tried.Contains(n.Id) && !_session.Changes.IsDepleted(n.Id), 400);
-                if (rock == null) break;
-                tried.Add(rock.Id);
-                _world.TeleportPlayer(rock.X, rock.Z + 4);
-                await Wait(0.2);
-                cell = FoodCell(def, rock.X, rock.Z + 5, 9);
-            }
-            if (cell is not { } c)
-            {
-                GD.Print($"[auto] mine: no spot near rocks ({tried.Count} rocks tried) ok=False");
+                GD.Print("[auto] mine: no spot at a rock wall within 400 m ok=False");
                 return;
             }
-            var f = Footprint.Of(def, c.X, c.Z, 0);
-            _world.TeleportPlayer(f.CenterX, f.Z0 - 3.0);
+            var f = Footprint.Of(def, c.X, c.Z, c.Rotation);
+            var (sx0, sz0) = MineFront(def, c.X, c.Z, c.Rotation, 3.0);
+            _world.TeleportPlayer(sx0, sz0);
             await Frames(2);
             menu.Open();
             menu.Select(def.Id);
             await Frames(2);
             bool tab = menu.Category == def.Category;
             await Shot(dir, "mine_menu");
+            MenuRotation(c.Rotation);
             string problem = menu.PlaceAt(c.X, c.Z);
             await Frames(3);
             menu.Close();
             var mine = _session.Buildings.All.FirstOrDefault(o => o.Def == def.Id && o.X == c.X && o.Z == c.Z);
             if (mine != null && mine.Construction != null) _authority.AddBuildWork(mine.Id, 1000);
-            GD.Print($"[auto] mine: placed #{mine?.Id.ToString() ?? "-"} at {c.X},{c.Z} ({problem ?? "ok"}), tab '{menu.Category}', flat open land '{flat}' ok={mine != null && tab && flat == MineRules.TextNeedsRock}");
+            GD.Print($"[auto] mine: placed #{mine?.Id.ToString() ?? "-"} at {c.X},{c.Z} turn {c.Rotation} ({problem ?? "ok"}), tab '{menu.Category}', flat open land '{flat}' ok={mine != null && tab && flat == MineRules.TextNeedsRock}");
             if (mine == null) return;
 
             // 3) A storehouse in front of it (the nearest drop-off for the miners).
             var lagerDef = BuildingDatabase.Get(VillageRules.Storehouse);
-            var lc = FoodCell(lagerDef, f.CenterX + 3, f.Z0 - 8, 16);
+            var (lx0, lz0) = MineFront(mine, def, 7.0, 3.0);
+            var lc = FoodCell(lagerDef, lx0, lz0, 16);
             Building lager = null;
             if (lc is { } l)
             {
@@ -111,14 +103,19 @@ public partial class Main
                 _authority.OrderUnits(NetConst.HostNetId, order);
             }
             var fresh = new List<long>();
-            for (int i = 0; i < 4; i++) fresh.Add(_authority.SpawnWorker(team, f.CenterX - 2.5 + i * 1.6, f.Z0 - 4.0));
+            for (int i = 0; i < 4; i++)
+            {
+                var (wx, wz) = MineFront(mine, def, 2.0, -2.5 + i * 1.6);
+                fresh.Add(_authority.SpawnWorker(team, wx, wz));
+            }
             _authority.SetJobPriorities(team, new Dictionary<string, int>
             {
                 ["wood"] = 0, ["stone"] = JobRules.MaxPriority, ["food"] = 0, ["build"] = 0, ["transport"] = 0,
             });
             var (px, pz) = MineRules.Portal(mine, def);
-            _world.TeleportPlayer(px + 2.5, pz - 1.0); // beside the portal: the mine in the middle of the picture
-            rig.RotateTo(Mathf.Pi + 0.5f); // looking at the portal
+            var (hx, hz) = MineFront(mine, def, 1.0, 2.5);
+            _world.TeleportPlayer(hx, hz); // beside the portal: the mine in the middle of the picture
+            rig.RotateTo(MineYaw(mine.Rotation) + 0.5f); // looking at the portal
             rig.ZoomTo(18f, 40f);
             rig.SnapToTarget();
             await WaitUntil(() => _authority.InsideCount(mine.Id) >= def.WorkerSlots, 45);
@@ -159,7 +156,8 @@ public partial class Main
             // (visible, counts as one miner) and every stone goes straight into the stockpile.
             if (_authority.StorageCapacity(team, "item.stone") - store.Count(team, "item.stone") < 20) store.Take(team, "item.stone", 40);
             int heroMined0 = _authority.HeroMined;
-            _world.TeleportPlayer(px + 4.0, pz - 3.0);
+            var (h2x, h2z) = MineFront(mine, def, 3.0, 4.0);
+            _world.TeleportPlayer(h2x, h2z);
             rig.SnapToTarget();
             await Wait(0.4);
             p.AimOverride = CellScreen(def, mine.X, mine.Z, mine.Rotation, 1.0f);
@@ -232,36 +230,19 @@ public partial class Main
                 }
             if (!InGame) return;
             var menu = _hud.Build;
-            (int X, int Z)? spot = null;
-            var tried = new HashSet<ResourceId>();
-            for (int tries = 0; tries < 4 && spot == null && InGame; tries++)
-            {
-                var rock = FindNode(p.WorldX, p.WorldZ, n => !n.IsTree && !tried.Contains(n.Id), 200); // the full run's earlier steps mine the near rocks
-                if (rock == null) break;
-                tried.Add(rock.Id);
-                p.WalkTo(rock.X, rock.Z + 4.5);
-                await WaitFor(() => !InGame || Dist(p.WorldX, p.WorldZ, rock.X, rock.Z + 4.5) < 1.5, 60);
-                double best = double.MaxValue;
-                for (int dz = -9; dz <= 9; dz++)
-                for (int dx = -9; dx <= 9; dx++)
-                {
-                    int x = (int)Math.Floor(rock.X) + dx, z = (int)Math.Floor(rock.Z) + dz;
-                    var f = Footprint.Of(def, x, z, 0);
-                    double d = Dist(f.CenterX, f.CenterZ, p.WorldX, p.WorldZ);
-                    if (d >= best || f.DistanceTo(p.WorldX, p.WorldZ) < 1.5 || menu.CheckPlacement(def, x, z, 0) != null) continue; // not on the figure
-                    best = d;
-                    spot = (x, z);
-                }
-            }
+            // 0.36: a spot with its back against a rock wall (TourMine36.cs); the hero walks in front of it.
+            // 0.36: a spot with its back against a rock wall near the town centre that the hero reaches on foot (TourMine36.cs).
+            var wall = await MpWalkToWallSpot((x, z, r) => menu.CheckPlacement(def, x, z, r, true, null));
             if (!InGame) return;
-            if (spot is not { } sp)
+            if (wall is not { } sp)
             {
-                result = $"no mine spot near rocks ({tried.Count} tried)";
+                result = "no reachable mine spot at a rock wall within 160 m of the town centre";
                 return;
             }
             menu.Open();
             menu.Select(def.Id);
             await Frames(2);
+            MenuRotation(sp.Rotation);
             string problem = menu.PlaceAt(sp.X, sp.Z);
             Building Found() => _session.Buildings.All.FirstOrDefault(b => b.Def == def.Id && b.X == sp.X && b.Z == sp.Z);
             await WaitFor(() => !InGame || Found() != null, 5);
@@ -274,7 +255,8 @@ public partial class Main
             }
             var mf = mine.GetFootprint();
             var known = _session.Units.All.Select(u => u.Id).ToHashSet();
-            _session.Actions.Send(new DebugSpawnWorkersCommand(def.WorkerSlots, mf.CenterX, mf.Z0 - 3.0));
+            var (ax, az) = MineFront(mine, def, 2.5);
+            _session.Actions.Send(new DebugSpawnWorkersCommand(def.WorkerSlots, ax, az));
             await WaitFor(() => !InGame || _session.Units.All.Count(u => !known.Contains(u.Id)) >= def.WorkerSlots, 10);
             _session.Actions.Send(new JobPriorityCommand("stone", JobRules.MaxPriority));
             int Inside() => _session.Units.All.Count(u => u.Activity == UnitActivity.Inside && u.Order == UnitOrder.Work && u.Target == mine.Id);

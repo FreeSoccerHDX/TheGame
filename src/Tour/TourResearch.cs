@@ -117,7 +117,10 @@ public partial class Main
             w.ShowEntry(TechStoragePits);
             await Frames(2);
             var lines = w.CardTexts(TechStoragePits);
-            string woodLine = lines.FirstOrDefault(l => l.Contains("Holz")) ?? "";
+            // 0.36: costs are a table ("Holz" | amount, green when stockpile + backpack cover it); the order
+            // stockpile first, then the hero's backpack is told in the tooltip.
+            int woodAt = lines.LastIndexOf("Holz");
+            string woodLine = woodAt >= 0 && woodAt + 1 < lines.Count ? $"{lines[woodAt]} | {lines[woodAt + 1]}" : "";
             string tooltip = w.CardTooltip(TechStoragePits);
             await Shot(dir, "techtree_town");
             int inv0 = _session.Inventory.Count("item.wood"), food0 = store.Count(team, VillageRules.Food);
@@ -127,11 +130,11 @@ public partial class Main
             bool queued = tech.Of(team).Queue.Any(j => j.Id == TechStoragePits);
             store.Add(team, "item.wood", parked);
             bool heroPaid = queued && inv0 - inv1 > 0 && inv0 - inv1 <= needWood && store.Count(team, VillageRules.Food) <= food0 - needFood + 5;
-            bool lineOk = woodLine.Contains("Held") && woodLine.Contains("Lager");
+            bool lineOk = woodLine == $"Holz | {needWood}" && tooltip.Contains("zuerst aus dem Dorflager") && tooltip.Contains("Rucksack");
             bool tipOk = tooltip.Contains("Dorfzentrum und jedes Lager") && tooltip.Contains("→");
             GD.Print($"[auto] techtree: cost line '{woodLine}', tooltip '{tooltip.Replace('\n', '|')}', queued {queued}, hero paid {inv0 - inv1} wood ok={queued && heroPaid && lineOk && tipOk}");
 
-            // 3) It finishes: the shown capacity rises by 20 %, the contents do not jump, the authority fills exactly to it.
+            // 3) It finishes: 0.36: a store level is unlocked, the shown capacity stays, the contents do not jump, the authority fills exactly to it.
             int count0 = store.Count(team, "item.resin");
             bool done = await WaitFor(() => tech.Of(team).Has(TechStoragePits), TechDatabase.Get(TechStoragePits).Seconds + 10);
             await Wait(1.2); // the resource bar re-reads capacities every second
@@ -141,7 +144,7 @@ public partial class Main
             int took = _authority.VillageDeposit(team, "item.resin", 1_000_000); // fill one key to the brim for a moment
             int resinFull = store.Count(team, "item.resin");
             store.Take(team, "item.resin", took); // back to what it was in the same frame (no worker sees a full store)
-            bool capOk = done && cap1 == expected && cap1 > cap0 && resinFull == cap1 && resinBefore == count0;
+            bool capOk = done && cap1 == expected && cap1 == cap0 && _authority.StoreMaxLevel(team) >= 1 && resinFull == cap1 && resinBefore == count0; // 0.36: research unlocks a store level, no capacity by itself
             GD.Print($"[auto] techtree: {TechStoragePits} done {done}, shown capacity {cap0} -> {cap1} (buildings {raw}, expected {expected}), stock filled to {resinFull}, contents unchanged {resinBefore == count0} ok={capOk}");
 
             // 4) 0.31: the school's techs only in the school (a click on the school opens its page, nothing else);
@@ -322,7 +325,7 @@ public partial class Main
             await WaitFor(() => !InGame || VillageWindow.Find(_hud) is { IsOpen: true }, 30);
             _session.Actions.Send(new VillageDepositCommand(tc.Id, "item.wood"));
             await WaitFor(() => !InGame || _session.Inventory.Count("item.wood") == 0, 5);
-            ok = pressed && queued && researched && heroPaid > 0 && heroPaid <= needWood && shown == expected && shown > raw;
+            ok = pressed && queued && researched && heroPaid > 0 && heroPaid <= needWood && shown == expected && shown == raw; // 0.36: research only unlocks store levels
             result = Inv($"stockpile wood {stockWood} (parked {parked}), hero paid {heroPaid} of {needWood} wood, researched {TechStoragePits} {researched}, capacity buildings {raw} shown {shown} expected {expected}, in {(Time.GetTicksMsec() - start) / 1000.0:0.0} s");
             await MpResearchWrongBuilding(tc);
         }

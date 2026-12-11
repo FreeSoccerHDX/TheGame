@@ -143,74 +143,78 @@ public static class ControlRules
 }
 
 /// <summary>
-/// Smooth progress of a research job seen through occasional updates (0.15): a client gets the progress only every
-/// half second, the authority's speed may change (research speed, workers in the building). Between updates the
-/// shown value moves on at the observed rate (at most <see cref="MaxAhead"/> seconds ahead of the last update), a job
-/// that did not move for <see cref="StallSeconds"/> counts as paused. Pure: the caller passes the clock.
+/// Smooth progress of a research job seen through occasional updates. 0.15 guessed the speed from the arrival times
+/// of the half-second updates, so the bar and the time left jumped up and down with network jitter (playtest 0.36).
+/// 0.36: the authority sends its real speed with every job (<see cref="ResearchJob.Rate"/>): the shown value moves on
+/// at that speed, eases towards the server's value (at most <see cref="MaxAhead"/> seconds of extrapolation past the
+/// last update) and NEVER goes backwards; the time left is (total − shown) / speed, so it only counts down.
+/// Pure: the caller passes the clock.
 /// </summary>
 public sealed class ProgressClock
 {
-    /// <summary>Seconds of extrapolation past the last update.</summary>
-    public const double MaxAhead = 1.5;
-    /// <summary>Seconds without any change after which the job counts as paused.</summary>
-    public const double StallSeconds = 2.5;
+    /// <summary>Seconds of extrapolation past the last update (a stalled connection does not run away).</summary>
+    public const double MaxAhead = 2.0;
+    /// <summary>Seconds over which the shown value eases onto the server's estimate.</summary>
+    public const double Converge = 0.6;
+    /// <summary>Further behind than this many seconds of progress: jump forward at once (join, big catch-up).</summary>
+    public const double SnapSeconds = 3.0;
 
     string _id;
-    double _lastValue = double.NaN, _lastAt, _changedAt;
-    double _rate;
+    double _server = double.NaN, _serverAt, _shown, _shownAt, _rate;
 
-    /// <summary>Progress units per second last observed (0 = paused or unknown).</summary>
+    /// <summary>Progress units per second the authority reported last (0 = waiting).</summary>
     public double Rate => _rate;
-    /// <summary>The job did not move for a while.</summary>
-    public bool Paused { get; private set; }
+    /// <summary>The authority does not advance the job right now.</summary>
+    public bool Paused => _rate <= 1e-9;
 
     /// <summary>
-    /// Feeds the current state: job id, progress (seconds of research), the clock; <paramref name="defaultRate"/>
-    /// is used until two updates showed the real rate. Returns the progress to show.
+    /// Feeds the current state: job id, the server's progress (seconds of research), the clock and the server's
+    /// speed (<see cref="ResearchJob.Rate"/>). Returns the progress to show (never less than the last returned value
+    /// of the same job; a new job or a restarted one starts over).
     /// </summary>
-    public double Observe(string id, double progress, double now, double defaultRate)
+    public double Observe(string id, double progress, double now, double serverRate)
     {
-        if (id != _id || double.IsNaN(_lastValue) || progress < _lastValue - 1e-9)
+        if (!double.IsFinite(progress)) progress = 0;
+        double rate = double.IsFinite(serverRate) ? Math.Max(0, serverRate) : 0;
+        if (id != _id || double.IsNaN(_server) || progress < _server - 1e-9)
         {
             _id = id;
-            _lastValue = progress;
-            _lastAt = _changedAt = now;
-            _rate = Math.Max(0, defaultRate);
-            Paused = false;
-            return progress;
+            _server = _shown = progress;
+            _serverAt = _shownAt = now;
+            _rate = rate;
+            return _shown;
         }
-        if (progress > _lastValue + 1e-9)
+        if (progress > _server + 1e-12)
         {
-            double dt = now - _changedAt;
-            if (dt > 1e-3)
-            {
-                double seen = (progress - _lastValue) / dt;
-                _rate = _rate <= 0 ? seen : _rate * 0.5 + seen * 0.5;
-            }
-            _lastValue = progress;
-            _changedAt = now;
-            Paused = false;
+            _server = progress;
+            _serverAt = now;
         }
-        else if (now - _changedAt > StallSeconds)
+        else if (Math.Abs(rate - _rate) > 1e-9)
         {
-            Paused = true;
+            // Speed changed without new progress: re-anchor the estimate where it stands now.
+            _server = Target(now);
+            _serverAt = now;
         }
-        _lastAt = now;
-        return Shown(now);
+        _rate = rate;
+        double dt = Math.Max(0, now - _shownAt);
+        _shownAt = now;
+        double target = Target(now);
+        double next = _shown + _rate * dt;
+        if (target - next > Math.Max(_rate * SnapSeconds, 1e-9) && _rate > 0) next = target;
+        else next += (target - next) * Math.Min(1, dt / Converge);
+        _shown = Math.Max(_shown, next);
+        return _shown;
     }
 
-    /// <summary>The progress to show at <paramref name="now"/>: the last update moved on at the rate (not while paused).</summary>
-    public double Shown(double now)
-    {
-        if (double.IsNaN(_lastValue)) return 0;
-        if (Paused) return _lastValue;
-        return _lastValue + _rate * Math.Clamp(now - _changedAt, 0, MaxAhead);
-    }
+    double Target(double now) => _server + _rate * Math.Clamp(now - _serverAt, 0, MaxAhead);
 
-    /// <summary>Seconds left to <paramref name="total"/> at the observed rate, or null while paused or unknown.</summary>
+    /// <summary>The progress shown at the last <see cref="Observe"/> (0 before the first).</summary>
+    public double Shown(double now) => double.IsNaN(_server) ? 0 : _shown;
+
+    /// <summary>Seconds left to <paramref name="total"/> at the server's speed, or null while waiting.</summary>
     public double? Remaining(double total, double now)
     {
-        if (Paused || _rate <= 1e-6) return null;
-        return Math.Max(0, total - Shown(now)) / _rate;
+        if (Paused || double.IsNaN(_server)) return null;
+        return Math.Max(0, total - _shown) / _rate;
     }
 }

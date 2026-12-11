@@ -141,7 +141,7 @@ public partial class WorldView : Node3D
         }
         if (Session != null)
         {
-            state.Inventory = Session.Inventory.ToData();
+            state.Inventory = Session.Inventory.ToSaveData(); // 0.36: with held craft ingredients
             state.Gear = Session.Inventory.GearToData(); // 0.34
             state.Vitals = Session.Vitals?.Clone();
         }

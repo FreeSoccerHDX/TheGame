@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 22;
+    public const int ProtocolVersion = 23;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -129,6 +129,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(DebugHeroItemsCommand), "hero-items-debug")] // 0.15 research costs
 [JsonDerivedType(typeof(UpgradeBuildingCommand), "upgrade")] // 0.15 building upgrades
 [JsonDerivedType(typeof(DebugUpgradeCommand), "upgrade-debug")]
+[JsonDerivedType(typeof(BuildingSettingsCommand), "bld-settings")] // 0.36 priority, switched-off products (GameAuthority.Economy36.cs)
 [JsonDerivedType(typeof(SetCrewCommand), "crew")] // 0.31 watchtower window: crew limit, "Hinauswerfen"
 [JsonDerivedType(typeof(SetGeneratorCommand), "generator")] // 0.32 generator window: "Aktiviert" / "Deaktiviert"
 [JsonDerivedType(typeof(CaveCommand), "cave")] // 0.16 caves
@@ -161,9 +162,13 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(DebugTroopsCommand), "troop-debug")]
 [JsonDerivedType(typeof(WaypointCommand), "waypoint")] // 0.32 map waypoints (GameAuthority.Waypoints.cs)
 [JsonDerivedType(typeof(DebugTechCommand), "tech-debug")] // 0.34 research perks (tests; GameAuthority.ResearchPerks.cs)
+[JsonDerivedType(typeof(StockHistoryCommand), "stock-history")] // 0.36 store history (GameAuthority.StockHistory.cs)
 [JsonDerivedType(typeof(DebugConquestCommand), "conquest-debug")] // 0.34 camp and settlement sieges (GameAuthority.Conquest.cs)
 [JsonDerivedType(typeof(UnequipGearCommand), "gear-")] // 0.34 hero weapon and tool slots (GameAuthority.Gear.cs)
 [JsonDerivedType(typeof(DebugGearCommand), "gear-debug")]
+[JsonDerivedType(typeof(WorkerGiveCommand), "worker-give")] // 0.36 items into a worker's slots (GameAuthority.Occupants.cs)
+[JsonDerivedType(typeof(KickOutCommand), "kick-out")] // 0.36 "Rausholen": a worker out of a building (GameAuthority.Occupants.cs)
+[JsonDerivedType(typeof(DebugOccupantCommand), "occupant-debug")] // 0.36 tests: a worker asleep inside a building
 public abstract record GameCommand;
 
 /// <summary>One tool swing hit the node (sent at the strike moment of the animation).</summary>
@@ -334,8 +339,15 @@ public sealed record DebugHeroItemsCommand(string Item, int Count) : GameCommand
 /// <summary>
 /// 0.15 building upgrades (GameAuthority.Upgrades.cs): start the upgrade of an own finished work building to the
 /// next level (raw wood and stone from the team's stockpile; workers or the hero then build it), or Cancel a running one (refund).
+/// 0.36: the materials are reserved (taken from the free stock) and carried to the building; Kind = StoreRules.KindCapacity /
+/// KindSpeed upgrades a store's "Lagerplatz" / "Lade-/Entladezeit" instead of its level (null = level).
 /// </summary>
-public sealed record UpgradeBuildingCommand(long BuildingId, bool Cancel = false) : GameCommand;
+public sealed record UpgradeBuildingCommand(long BuildingId, bool Cancel = false, string Kind = null) : GameCommand;
+/// <summary>
+/// 0.36 (GameAuthority.Economy36.cs): settings of an own building: Priority (0 niedrig, 1 normal, 2 hoch; null = unchanged)
+/// and switching one product/input off or on (Toggle = item id from BuildingToggleRules.Toggles, Off = switched off).
+/// </summary>
+public sealed record BuildingSettingsCommand(long BuildingId, int? Priority = null, string Toggle = null, bool Off = false) : GameCommand;
 /// <summary>0.31 (GameAuthority.Towers.cs): crew limit of an own work building or watchtower (places the job board fills, clamped to its places); Release = a worker employed there that leaves at once (0 = none; extras beyond the limit leave too).</summary>
 public sealed record SetCrewCommand(long BuildingId, int Crew, long Release = 0) : GameCommand;
 /// <summary>0.32 (GameAuthority.Power.cs): switches a fuel generator of the sender's team on or off (off keeps its fuel, burns nothing, delivers nothing).</summary>
@@ -454,6 +466,7 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(WorldEventEvent), "world-event")] // 0.17 events
 [JsonDerivedType(typeof(LightningEvent), "lightning")] // 0.19 weather level 2
 [JsonDerivedType(typeof(WorkerRulesEvent), "worker-rules")] // 0.17 worker intelligence
+[JsonDerivedType(typeof(StockHistoryEvent), "stock-history")] // 0.36 store history (GameAuthority.StockHistory.cs)
 [JsonDerivedType(typeof(ChatEvent), "chat")] // 0.19 chat and admin replies
 [JsonDerivedType(typeof(AdminStateEvent), "admins")]
 [JsonDerivedType(typeof(CommandListEvent), "commands")] // 0.31 command registry and permissions (GameAuthority.Commands.cs)
@@ -464,6 +477,7 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(UnitStrikeEvent), "unit-strike")] // 0.32 combat timing: an enemy starts an attack
 [JsonDerivedType(typeof(CampsEvent), "camps")] // 0.34 bandit camps (GameAuthority.Conquest.cs)
 [JsonDerivedType(typeof(SiegeHitEvent), "siege-hit")] // 0.34 blows on camps and settlement buildings
+[JsonDerivedType(typeof(BuildingsPlacedEvent), "bld-line")] // 0.36 a whole drawn wall/fence line in one event
 public abstract record GameEvent;
 
 /// <summary>
@@ -491,6 +505,12 @@ public sealed record CraftQueueEvent(List<CraftJob> Jobs) : GameEvent;
 public sealed record VitalsEvent(float Food, float Water, float Health) : GameEvent;
 /// <summary>To everybody: a building was placed or its content changed (copy, includes Storage). <paramref name="ByNetId"/> = player who caused it (0 = none).</summary>
 public sealed record BuildingUpsertEvent(Building Building, int ByNetId) : GameEvent;
+/// <summary>
+/// 0.36 (playtest: "ein Holzzaun spielt für jeden Block Sound ab und laggt, so viele einzelne Pakete"): every segment a
+/// drawn wall or fence line (PlaceWallCommand) placed, in ONE event instead of one BuildingUpsertEvent per segment;
+/// the placing client plays one sound for the line. Mirrors apply it like that many upserts.
+/// </summary>
+public sealed record BuildingsPlacedEvent(List<Building> Buildings, int ByNetId) : GameEvent;
 /// <summary>To everybody: a building is gone (torn down by <paramref name="ByNetId"/>).</summary>
 public sealed record BuildingRemovedEvent(long Id, int ByNetId) : GameEvent;
 /// <summary>To everybody, every GameAuthority.TimeSyncInterval seconds: world time and weather (stage 29).</summary>
@@ -598,6 +618,8 @@ public sealed record HeroProgressEntry(int NetId, HeroProgressData Progress);
 public sealed record HeroAbilityEvent(int NetId, string Ability, double X, double Z, int Hits) : GameEvent;
 /// <summary>0.17: intelligence level, rules and active rules of a team (after a change; the snapshot has them in VillageTeamData.Rules).</summary>
 public sealed record WorkerRulesEvent(int Team, WorkerRulesData Rules) : GameEvent;
+/// <summary>0.36: the samples of one ware of the team's stockpile in a window (oldest first, every Interval seconds; to the asking player only).</summary>
+public sealed record StockHistoryEvent(int Team, string Item, int Minutes, int Interval, List<int> Values) : GameEvent;
 
 /// <summary>0.19 kinds of chat lines: a player's message, a reply to the sender, a refusal, a server message (/say, console), the message of the day.</summary>
 public enum ChatKind : byte { Player = 0, System = 1, Error = 2, Server = 3, Motd = 4 }
@@ -800,3 +822,15 @@ public sealed record WaypointsEvent(bool Full, List<Waypoint> Upserts, List<long
 public sealed record UnequipGearCommand(int Slot) : GameCommand;
 /// <summary>0.34 tests: puts Item (null = empty) with Wear into gear slot Slot of the sender; needs AllowDebugCommands.</summary>
 public sealed record DebugGearCommand(int Slot, string Item, int Wear = 0) : GameCommand;
+/// <summary>
+/// 0.36 (GameAuthority.Occupants.cs): puts items of inventory slot Slot into an own worker in hand reach – food into his
+/// food slot (same kind, up to its room), a tool into the tool slot of its class (his old tool comes back). Count ≤ 0 = as
+/// many as fit. Only what fits moves; the rest stays.
+/// </summary>
+public sealed record WorkerGiveCommand(long UnitId, int Slot, int Count = 0) : GameCommand;
+/// <summary>0.36 "Rausholen" (GameAuthority.Occupants.cs): an own worker inside building BuildingId comes out and waits for the player's order.</summary>
+public sealed record KickOutCommand(long BuildingId, long UnitId) : GameCommand;
+/// <summary>Test and debug only (0.36, accepted when AllowDebugCommands): an own worker lies asleep inside building BuildingId (Unit.Home, hidden).</summary>
+public sealed record DebugOccupantCommand(long UnitId, long BuildingId) : GameCommand;
+/// <summary>0.36 store history: asks for the samples of Item (stock key) over the last Minutes (5, 10 or 60); needs the research "Lagerbuch".</summary>
+public sealed record StockHistoryCommand(string Item, int Minutes) : GameCommand;

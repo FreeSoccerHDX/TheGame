@@ -18,8 +18,8 @@ namespace ModularSandbox.Net;
 // nearest town centre RaidAfterSeconds after the camp appeared (Unit.Source = world seconds of the last
 // raid start; saved), then walk home again. In the world option "Friedlich" wolves flee instead.
 //
-// Workers (orders Attack, Flee): an attacked worker fights back (Attack on the attacker); below
-// CombatRules.WorkerFleeBelow it runs to the town centre (Flee) and goes back to work when healed.
+// Workers (orders Attack, Flee): 0.36 an attacked worker runs to a shelter away from the danger and comes back after
+// 30 quiet seconds (GameAuthority.WorkerSafety.cs); it attacks only on the player's order.
 // "Alarm" (AlarmCommand) sends every worker to the town centre (Flee with Want = "alarm") until "Entwarnung".
 // Health is Unit.Damage (sent with the unit only when it changes). Heroes keep their health in PlayerVitals:
 // at 0 the hero drops his non-tool items on a pile and stands again next to the town centre with
@@ -155,11 +155,25 @@ public sealed partial class GameAuthority
         if (Distance(p, u.X, u.Z) > reach) return; // out of reach (latency): ignored, the next swing tries again
         double now = Changes.Now;
         if (_lastHit.TryGetValue(netId, out double last) && now >= last && now - last < CombatRules.MinHitInterval * w.Seconds / HeroFactor(netId, HeroStats.AttackSpeed)) return; // 0.16: "Angriffstempo"
+        bool ranged = HeroRanged(w);
+        if (ranged && ShotBlocked(p.X, p.Z, u.X, u.Z)) { CountBlocked(netId); return; } // 0.36: no shot through walls (no arrow used)
         _lastHit[netId] = now;
-        if (!UseArrow(netId, p, w, u.X, u.Z, u.Id)) return; // 0.34: a bow shot uses an arrow (GameAuthority.Gear.cs)
+        var (ax, az, flight) = ranged ? AimAtUnit(p.X, p.Z, u) : (u.X, u.Z, 0.0);
+        if (!UseArrow(netId, p, w, ax, az, u.Id)) return; // 0.34: a bow shot uses an arrow (GameAuthority.Gear.cs)
         if (w.Slot >= 0 && WearHeroGear(netId, p, w.Slot)) SyncInventory(netId, p);
+        float dmg = HeroDamage(netId, w.Damage); // 0.15: "hero.damage"
+        if (ranged) // 0.36: the arrow hurts when it arrives
+        {
+            double fx = p.X, fz = p.Z;
+            LaunchAtUnit(u, ax, az, flight, hit =>
+            {
+                Provoke(hit, 0, netId, fx, fz);
+                HurtUnit(hit, dmg, 0, netId);
+            });
+            return;
+        }
         Provoke(u, 0, netId, p.X, p.Z);
-        HurtUnit(u, HeroDamage(netId, w.Damage), 0, netId); // 0.15: "hero.damage"
+        HurtUnit(u, dmg, 0, netId);
     }
 
     /// <summary>"Alarm": every worker of the team runs to the town centre and stays there; off: back to work.</summary>
@@ -243,25 +257,7 @@ public sealed partial class GameAuthority
 
     void OnWorkerHurt(Unit w, Unit attacker)
     {
-        if (CombatRules.Fraction(w) < CombatRules.WorkerFleeBelow)
-        {
-            if (w.Order != UnitOrder.Flee) StartFlee(w, alarm: false);
-            return;
-        }
-        if (attacker == null || !CombatRules.IsHostile(attacker)) return;
-        if (!(w.Order is UnitOrder.Flee or UnitOrder.Attack) && w.Activity != UnitActivity.Inside)
-        {
-            Reset(w, UnitOrder.Attack); // defends itself
-            w.Target = attacker.Id;
-        }
-        // Idle workers of the team close by come to help (busy ones keep working).
-        foreach (var o in Units.All)
-        {
-            if (o == w || o.Team != w.Team || o.Kind != UnitRules.Worker || o.Order != UnitOrder.Idle || o.Activity == UnitActivity.Inside) continue;
-            if (Dist(o.X, o.Z, w.X, w.Z) > CombatRules.HelpRadius || CombatRules.Fraction(o) < CombatRules.WorkerFleeBelow) continue;
-            Reset(o, UnitOrder.Attack);
-            o.Target = attacker.Id;
-        }
+        WorkerHurt36(w, attacker); // 0.36: hurt workers run out of the danger instead of fighting (GameAuthority.WorkerSafety.cs)
     }
 
     void KillUnit(Unit u, long byUnit, int byNet)
@@ -286,6 +282,7 @@ public sealed partial class GameAuthority
             if (pile != null) Sink?.Broadcast(new PileUpsertEvent(pile.Clone(), 0));
         }
         _combat.Remove(u.Id);
+        _fleeInfo.Remove(u.Id); // 0.36
         _hurt.Remove(u.Id);
         _unitsDirty.Remove(u.Id);
         RemoveUnit(u.Id);
@@ -296,6 +293,7 @@ public sealed partial class GameAuthority
     void HurtHero(int netId, Player p, float amount, Unit by)
     {
         if (amount <= 0 || p.Vitals.Health <= 0 || HeroIsDown(netId)) return; // 0.14: lying down
+        if (HeroProtected(netId)) { HitsWarded++; return; } // 0.36: spawn protection (GameAuthority.Respawn.cs)
         amount = HeroDamageTaken(netId, amount); // 0.16: "Leben" and "Rüstung" (GameAuthority.Runes.cs)
         p.Vitals.Set(p.Vitals.Food, p.Vitals.Water, Math.Max(0f, p.Vitals.Health - amount));
         bool dead = p.Vitals.Health <= 1e-3f;
@@ -337,11 +335,8 @@ public sealed partial class GameAuthority
         p.Vitals.Set(p.Vitals.Food, p.Vitals.Water, CombatRules.RespawnHealth);
         double x = p.X, z = p.Z;
         var tc = NearestTownCentre(TeamOf(netId), p.X, p.Z);
-        if (tc != null)
-        {
-            var f = tc.GetFootprint();
-            (x, z) = FreeSpot(f.CenterX, f.Z1 + 1.6);
-        }
+        bool safe = true;
+        if (tc != null) (x, z, safe) = SafeRespawnSpot(tc); // 0.36: no enemies within 30 m (GameAuthority.Respawn.cs)
         p.X = x;
         p.Z = z;
         p.Swimming = false;
@@ -350,6 +345,7 @@ public sealed partial class GameAuthority
         if (_vitalsTrack.TryGetValue(netId, out var track)) SendVitals(netId, p, track, force: true);
         else Sink?.Send(netId, new VitalsEvent(p.Vitals.Food, p.Vitals.Water, p.Vitals.Health));
         Sink?.Send(netId, new HeroRespawnEvent(x, z));
+        ProtectHero(netId, x, z, safe); // 0.36: 5 s without damage, shown on the hero
         Sink?.Broadcast(new HeroDownEvent(netId, false, x, z)); // 0.14: the others see him again there
         PlayerRespawned?.Invoke(netId, x, z);
     }
@@ -447,6 +443,11 @@ public sealed partial class GameAuthority
 
     void FleeStep(Unit u, UnitBrain b, CombatState c, double dt)
     {
+        if (u.Want != "alarm")
+        {
+            SafeFleeStep(u, b, c, dt); // 0.36: to a shelter away from the danger, back after 30 quiet seconds (GameAuthority.WorkerSafety.cs)
+            return;
+        }
         var tc = NearestTownCentre(u.Team, u.X, u.Z);
         if (tc == null)
         {
@@ -552,7 +553,9 @@ public sealed partial class GameAuthority
                 double reach = EnemyReach(u, kind, tr); // 0.33: bandit archers shoot from afar (GameAuthority.Warbands.cs)
                 double d = Dist(u.X, u.Z, tx, tz);
                 c.Running = true;
-                if (d <= reach)
+                bool blocked = kind.Range > 0 && d <= reach && ShotBlockedFor(u.Id, u.X, u.Z, tx, tz); // 0.36: a wall in the way: close in instead
+                if (blocked) reach = kind.Reach + kind.Radius + tr;
+                if (d <= reach && !blocked)
                 {
                     StopWalking(b);
                     c.HasChase = false;
@@ -633,7 +636,15 @@ public sealed partial class GameAuthority
             var t = Units.Get(c.StrikeUnit);
             if (t == null || t.Activity == UnitActivity.Inside
                 || Dist(u.X, u.Z, t.X, t.Z) > EnemyReach(u, kind, CombatRules.RadiusOf(t)) + CombatRules.StrikeSlack) { StrikesMissed++; return; }
-            if (kind.Range > 0) SendEnemyArrow(u, t.Id, t.X, t.Z); // 0.33: the bandit archer's arrow
+            if (kind.Range > 0) // 0.33: the bandit archer's arrow; 0.36: no shot through walls, the damage lands when it arrives
+            {
+                if (ShotBlocked(u.X, u.Z, t.X, t.Z)) { StrikesMissed++; CountBlocked(); return; }
+                var (ax, az, flight) = AimAtUnit(u.X, u.Z, t);
+                SendEnemyArrow(u, t.Id, ax, az);
+                long by = u.Id;
+                LaunchAtUnit(t, ax, az, flight, hit => HurtUnit(hit, dmg, by, 0));
+                return;
+            }
             HurtUnit(t, dmg, u.Id, 0);
             return;
         }
@@ -641,7 +652,15 @@ public sealed partial class GameAuthority
         {
             if (!_players.TryGetValue(c.StrikeNet, out var p) || p.Swimming || p.Vitals.Health <= 0 || HeroIsDown(c.StrikeNet)
                 || Dist(u.X, u.Z, p.X, p.Z) > EnemyReach(u, kind, (float)PlayerRadius) + CombatRules.StrikeSlack) { StrikesMissed++; return; }
-            if (kind.Range > 0) SendEnemyArrow(u, 0, p.X, p.Z);
+            if (kind.Range > 0) // 0.36: aimed where the hero walks to; turning away dodges it
+            {
+                if (ShotBlocked(u.X, u.Z, p.X, p.Z)) { StrikesMissed++; CountBlocked(); return; }
+                var (ax, az, flight) = AimAtHero(u.X, u.Z, c.StrikeNet, p);
+                SendEnemyArrow(u, 0, ax, az);
+                int net = c.StrikeNet;
+                LaunchAtHero(net, ax, az, flight, hit => HurtHero(net, hit, dmg, u));
+                return;
+            }
             HurtHero(c.StrikeNet, p, dmg, u);
         }
     }
@@ -754,7 +773,7 @@ public sealed partial class GameAuthority
         }
         if (c.TargetNet != 0)
         {
-            if (!_players.TryGetValue(c.TargetNet, out var p) || p.Swimming || p.Vitals.Health <= 0 || HeroIsDown(c.TargetNet))
+            if (!_players.TryGetValue(c.TargetNet, out var p) || p.Swimming || p.Vitals.Health <= 0 || HeroIsDown(c.TargetNet) || HeroProtected(c.TargetNet))
             {
                 c.TargetNet = 0;
                 return false;
@@ -775,7 +794,7 @@ public sealed partial class GameAuthority
         Unit bestUnit = null;
         foreach (var (netId, p) in _players)
         {
-            if (p.Swimming || p.Vitals.Health <= 0 || HeroIsDown(netId)) continue;
+            if (p.Swimming || p.Vitals.Health <= 0 || HeroIsDown(netId) || HeroProtected(netId)) continue; // 0.36: protected heroes are left alone
             double d = Dist(u.X, u.Z, p.X, p.Z);
             if (d < best && CombatRules.WithinLeash(hx, hz, p.X, p.Z, leash) && !BehindWalls(u, p.X, p.Z)) // 0.14
             {
@@ -919,6 +938,7 @@ public sealed partial class GameAuthority
     {
         _combatClock += dt;
         TickBlows(dt); // 0.33: blows of workers and soldiers land after their wind-up (GameAuthority.Blows.cs)
+        TickProjectiles(dt); // 0.36: arrows hurt when they arrive (GameAuthority.Projectiles.cs)
         _regenTimer += dt;
         if (_regenTimer >= 1.0)
         {

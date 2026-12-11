@@ -38,7 +38,7 @@ public partial class UnitMindGroup : HBoxContainer
         _title = UiTheme.Label("Selbstständigkeit:", 12, UiTheme.AccentHover, bold: true);
         _title.MouseFilter = MouseFilterEnum.Pass;
         _title.TooltipText = "Wie selbstständig die ausgewählten Arbeiter arbeiten. Niedriger halten geht immer, höher als die "
-                             + "Arbeiter-Intelligenz des Dorfes (Skillbaum „Führung“) nicht.";
+                             + "Arbeiter-Intelligenz des Dorfes (Forschung im Dorfzentrum) nicht.";
         AddChild(_title);
         for (int i = 0; i < _buttons.Length; i++)
         {

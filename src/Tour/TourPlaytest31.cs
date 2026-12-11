@@ -266,10 +266,33 @@ public partial class Main
             Click(screen);
             p.AimOverride = null;
             bool drinking = await WaitFor(() => _authority.DrinkingAt(me) == well.Id, 10);
-            await Wait(1.2);
-            float mid = _session.Vitals.Water;
-            bool gesture = p.WellDrinkId == well.Id && p.IsWorking && p.WorkLabel == PlayerCharacter.TextWellDrinking;
-            await Shot(dir, "well_drink");
+            // 0.36: sips in a fixed rhythm, the gesture sips when the water rises.
+            var sipAt = new System.Collections.Generic.List<double>();
+            var sipPhase = new System.Collections.Generic.List<float>();
+            double t0 = Time.GetTicksMsec() / 1000.0;
+            float lastWater = _session.Vitals.Water, mid = lastWater;
+            bool gesture = false, shot = false;
+            while (InGame && _authority.DrinkingAt(me) == well.Id && Time.GetTicksMsec() / 1000.0 - t0 < 12)
+            {
+                await Frames(1);
+                float wtr = _session.Vitals.Water;
+                if (wtr > lastWater + 1f)
+                {
+                    sipAt.Add(Time.GetTicksMsec() / 1000.0 - t0);
+                    sipPhase.Add(p.WellDrinkId == well.Id ? p.WorkPhase : VillageRules.WellSipPhase); // the last sip fills up and ends the gesture
+                    if (sipAt.Count == 1)
+                    {
+                        mid = wtr;
+                        gesture = p.WellDrinkId == well.Id && p.IsWorking && p.WorkLabel == PlayerCharacter.TextWellDrinking;
+                    }
+                }
+                lastWater = wtr;
+                if (!shot && sipAt.Count == 2 && p.WorkPhase > 0.85f) { shot = true; await Shot(dir, "well_drink"); } // after the second sip: the shot stalls the clock (rhythm measured over sips 1-2 before it)
+            }
+            bool rhythm = sipAt.Count >= 2;
+            rhythm &= Math.Abs(sipAt[1] - sipAt[0] - VillageRules.WellSipSeconds) < 0.25; // real time; later sips come after the screenshot stall
+            bool coupled = sipPhase.Count > 0 && sipPhase.All(ph => ph >= VillageRules.WellSipPhase - 0.12f && ph <= VillageRules.WellSipPhase + 0.2f);
+            GD.Print(Inv($"[auto] welldrink: sips at {string.Join(" ", sipAt.Select(s => s.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))} s, gesture phase at the sips {string.Join(" ", sipPhase.Select(s => s.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))} (0.36: fixed rhythm {VillageRules.WellSipSeconds} s, sip at {VillageRules.WellSipPhase}) ok={rhythm && coupled}"));
             bool full = await WaitFor(() => _authority.DrinkingAt(me) == 0, 12);
             await Frames(3);
             float end = _session.Vitals.Water;

@@ -347,6 +347,17 @@ public partial class Main
             return null;
         }
         var before = ItemCounts(_session.Inventory);
+        var notes = new List<string>();
+        void OnNotice(GameEvent e) { if (e is NoticeEvent n) notes.Add(n.Text); }
+        _session.Actions.EventReceived += OnNotice;
+        try { return await MpPlaceSent(def, s, before, notes); }
+        finally { _session.Actions.EventReceived -= OnNotice; }
+    }
+
+    async Task<Building> MpPlaceSent(BuildingDef def, (int X, int Z) s, Dictionary<string, int> before, List<string> notes)
+    {
+        var p = _world.Player;
+        var menu = _hud.Build;
         menu.Select(def.Id);
         string problem = menu.PlaceAt(s.X, s.Z);
         if (problem != null)
@@ -356,9 +367,17 @@ public partial class Main
         }
         Building Found() => _session.Buildings.All.FirstOrDefault(b => b.Def == def.Id && b.X == s.X && b.Z == s.Z);
         bool CostTaken() => def.Cost.All(c => before.GetValueOrDefault(c.Item) - _session.Inventory.Count(c.Item) == c.Amount);
-        await WaitFor(() => !InGame || (Found() != null && CostTaken()), 5);
+        // 0.11 rule: the cost comes from the village stockpile first, the rest from the inventory (0.36: the stockpile often
+        // holds planks by now), so the inventory may lose less than the cost or nothing at all.
+        bool PaidWithStock() => def.Cost.All(c => before.GetValueOrDefault(c.Item) - _session.Inventory.Count(c.Item) is var d && d >= 0 && d <= c.Amount);
+        await WaitFor(() => !InGame || Found() != null, 5);
+        if (Found() != null) await WaitFor(() => !InGame || CostTaken(), 1.5); // the inventory sync follows the building
         menu.SetMode(BuildMenu.Mode.None);
         var b = Found();
+        if (b != null && !CostTaken() && PaidWithStock()) return b;
+        if (InGame && (b == null || !CostTaken()))
+            GD.Print($"[mp] build: {def.Id} at ({s.X}, {s.Z}) r{menu.BuildRotation} found={b != null} cost taken={CostTaken()} "
+                + $"before={string.Join(",", def.Cost.Select(c => $"{c.Item}:{before.GetValueOrDefault(c.Item)}->{_session.Inventory.Count(c.Item)}"))} hero=({p.WorldX:0.0}, {p.WorldZ:0.0}) notices='{string.Join(" | ", notes)}'");
         return b != null && CostTaken() ? b : null;
     }
 }

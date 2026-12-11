@@ -34,6 +34,22 @@ public readonly record struct WarbandPlan(int Warriors, int Archers, int Rams)
 public static class WarbandRules
 {
     public const string BanditWarrior = "bandit_warrior", BanditArcher = "bandit_archer", BanditRam = "bandit_ram";
+    /// <summary>0.36 (playtest): a lone scout of an early faction raid: looks at the village, fights weakly, goes home soon.</summary>
+    public const string BanditScout = "bandit_scout";
+    /// <summary>0.36: raids of a faction on a colony still in the first age and younger than this many days send one scout.</summary>
+    public const int ScoutUntilDay = 5;
+    /// <summary>0.36: seconds a scout stays at the village before it runs home (a full raid: GameAuthority.RaidSeconds).</summary>
+    public const double ScoutSeconds = 45;
+
+    /// <summary>
+    /// 0.36 (playtest "the first attack is too hard"): a faction raid on a colony in the first age (index 0) before day
+    /// <see cref="ScoutUntilDay"/> is a single scout; warriors come from the 2nd age or after those days.
+    /// </summary>
+    public static bool ScoutRaid(int ageIndex, int day) => ageIndex <= 0 && day < ScoutUntilDay;
+
+    /// <summary>0.36: notice of a scout raid.</summary>
+    public static string TextScout(string faction, string place) =>
+        $"Ein Späher des {faction} aus {place} schleicht um dein Dorf. Er erkundet es und zieht bald wieder ab – ein echter Überfall kommt später.";
     /// <summary>Unit.Want of a warband member (saved): it raids, then goes home and vanishes.</summary>
     public const string Want = "warband";
     /// <summary>Seconds a warband raids before it turns back (it starts close to the village).</summary>

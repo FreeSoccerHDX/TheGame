@@ -23,6 +23,8 @@ public static class IronTests
         add("iron: the furnace smelts 2 iron ore into 1 iron bar with wood, charcoal or coal", Smelting);
         add("iron: every Industrie research costs iron bars (no other age's); level 3 upgrades need them, level 2 not", Costs);
         add("iron: the upgrade to level 3 is refused without iron bars and takes them from the stockpile", UpgradeNeedsBars);
+        add("iron 0.36: the veins are noise patches (smooth, large, irregular), repairs for the 50 m promise are rare", Patches);
+        add("iron 0.36: a placed mine keeps the vein it was placed on (saved, mirrored); older mines keep the 0.34 share", StoredVein);
     }
 
     // ---------------------------------------------------------------- fixtures
@@ -292,7 +294,7 @@ public static class IronTests
                 industry++;
                 Assert.True(iron, $"{t.Id} (Industrie) costs iron bars");
             }
-            else Assert.False(iron, $"{t.Id} ({t.Age}) costs no iron bars");
+            else if (t.Age != "age.craft") Assert.False(iron, $"{t.Id} ({t.Age}) costs no iron bars"); // 0.36: a few big Handwerk techs too
         }
         Assert.True(industry >= 6, $"{industry} Industrie research");
         foreach (var def in BuildingDatabase.All.Where(UpgradeRules.CanUpgrade))
@@ -317,7 +319,130 @@ public static class IronTests
         w.A.Village.Add(Team, IronRules.Bar, bars + 2);
         Assert.True(w.A.StartUpgrade(NetConst.HostNetId, mine.Id), "started with iron bars");
         Assert.Equal(2, w.A.VillageCount(Team, IronRules.Bar), "bars taken from the stockpile");
+        w.A.SupplyUpgradeNow(mine); // 0.36: reserved materials carried to the mine
         w.A.AddUpgradeWork(mine, 1000);
         Assert.Equal(3, UpgradeRules.Level(mine), "level 3");
+    }
+
+    // ---------------------------------------------------------------- 0.36
+
+    static void Patches()
+    {
+        const int n = 400;
+        var kinds = new VeinKind[n * n];
+        int deposits = 0, sameRight = 0, pairs = 0, touch = 0;
+        for (int j = 0; j < n; j++)
+        for (int i = 0; i < n; i++)
+        {
+            var v = VeinRules.At(Seed, 3000 + i, -7000 + j);
+            kinds[j * n + i] = v.Kind;
+        }
+        for (int j = 0; j < n; j++)
+        for (int i = 0; i < n - 1; i++)
+        {
+            var k = kinds[j * n + i];
+            if (k == VeinKind.None) continue;
+            deposits++;
+            pairs++;
+            if (kinds[j * n + i + 1] == k) sameRight++;
+            if (kinds[j * n + i + 1] != k && kinds[j * n + i + 1] != VeinKind.None) touch++;
+        }
+        // Connected patches (4-neighbours): their mean size; the 0.34 dots were at most ~110 m².
+        var seen = new bool[n * n];
+        int patches = 0, cells = 0, big = 0;
+        var stack = new Stack<int>();
+        for (int c = 0; c < n * n; c++)
+        {
+            if (seen[c] || kinds[c] == VeinKind.None) continue;
+            patches++;
+            int size = 0;
+            stack.Push(c);
+            seen[c] = true;
+            while (stack.Count > 0)
+            {
+                int q = stack.Pop();
+                size++;
+                int qi = q % n, qj = q / n;
+                foreach (var (di, dj) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                {
+                    int ni = qi + di, nj = qj + dj;
+                    if (ni < 0 || nj < 0 || ni >= n || nj >= n) continue;
+                    int m = nj * n + ni;
+                    if (seen[m] || kinds[m] != kinds[c]) continue;
+                    seen[m] = true;
+                    stack.Push(m);
+                }
+            }
+            cells += size;
+            if (size >= 400) big++;
+        }
+        double mean = (double)cells / Math.Max(1, patches);
+        Console.WriteLine($"  {patches} patches on 400 × 400 m, mean {mean:0} m², {big} of 400 m² or more, smooth {sameRight * 100 / Math.Max(1, pairs)} %");
+        Assert.True(sameRight > pairs * 0.85, "smooth: neighbouring metres mostly the same kind");
+        Assert.True(touch * 200 < pairs, $"iron and coal patches hardly ever touch (a seam of bare rock between; {touch} of {pairs})");
+        Assert.True(big >= 20, $"large patches ({big})");
+        Assert.True(deposits > n * n / 4 && deposits < n * n * 6 / 10, $"a third to a half of the ground holds ore ({deposits * 100 / (n * n)} %)");
+        // Repairs: rare (the noise itself keeps the promise almost everywhere).
+        var rnd = new Random(7);
+        int repaired = 0, groups = 0;
+        for (int i = 0; i < 4000; i++)
+        {
+            groups++;
+            if (VeinRules.RepairCount(rnd.Next(), rnd.Next(-30000, 30000), rnd.Next(-30000, 30000)) > 0) repaired++;
+        }
+        Console.WriteLine($"  repaired groups: {repaired} of {groups}");
+        Assert.True(repaired < groups / 15, $"repairs rare ({repaired} of {groups})");
+        // The old rule (kept for old mines) is still the 0.34 dots: deterministic, different from the patches.
+        int differ = 0;
+        for (int i = 0; i < 200; i++)
+        {
+            var o = VeinRules.Legacy034(Seed, i * 3.7, i * 1.3);
+            Assert.True(o == VeinRules.Legacy034(Seed, i * 3.7, i * 1.3) && o.Share <= VeinRules.MaxShare, "legacy deterministic");
+            if (o != VeinRules.At(Seed, i * 3.7, i * 1.3)) differ++;
+        }
+        Assert.True(differ > 20, "legacy differs from the patches");
+    }
+
+    static void StoredVein()
+    {
+        var w = Setup(10, -6);
+        // A rock wall to the north (+Z beyond z = 4): a mine at (8, 0) with its back to it (rotation 0, portal to −Z).
+        w.A.GroundAt = (x, z) => z <= 4 ? 2f : 2f + (float)Math.Min(6, (z - 4) * 3);
+        var def = BuildingDatabase.Get(MineRules.Mine);
+        var inv = new Inventory(24);
+        foreach (var c in def.Cost) inv.Add(c.Item, c.Amount * 3);
+        w.A.AddPlayer(7, inv, 10, -4);
+        w.A.Handle(7, new PlaceBuildingCommand(def.Id, 8, 0, 0));
+        var mine = w.A.Buildings.All.FirstOrDefault(b => b.Def == def.Id);
+        Assert.True(mine != null, "placed at the wall");
+        var want = VeinRules.At(Seed, mine.GetFootprint().CenterX, mine.GetFootprint().CenterZ);
+        Assert.True(mine.Ore == want.Kind && mine.OreShare == want.Share, $"vein fixed at placement ({mine.Ore} {mine.OreShare})");
+        Assert.True(w.Sink.Events.OfType<BuildingUpsertEvent>().Any(e => e.Building.Id == mine.Id && e.Building.Ore == want.Kind && e.Building.OreShare == want.Share), "mirrored to clients");
+        // A changed rule would not change it: the stored value counts.
+        mine.Ore = VeinKind.Coal;
+        mine.OreShare = 0.27;
+        Assert.True(w.A.MineVein(mine) == (VeinKind.Coal, 0.27), "the stored vein counts");
+        Assert.True(MineRules.Vein(def.Mine, Seed, mine, def) == (VeinKind.Coal, 0.27), "client side too");
+        // On flat ground the placement is refused.
+        w.A.Handle(7, new PlaceBuildingCommand(def.Id, 20, -20, 0));
+        Assert.Equal(1, w.A.Buildings.All.Count(b => b.Def == def.Id), "flat ground: refused");
+        // An older mine (no stored vein) keeps the 0.34 share once the world is loaded.
+        var old = w.A.Buildings.Add(new Building { Def = def.Id, X = 40, Z = 0, Team = Team });
+        var house = w.A.Buildings.Add(new Building { Def = VillageRules.House, X = 60, Z = 0, Team = Team });
+        Assert.Equal(1, w.A.KeepOldMineVeins(), "one older mine");
+        var of = old.GetFootprint();
+        Assert.True((old.Ore.Value, old.OreShare) == VeinRules.Legacy034(Seed, of.CenterX, of.CenterZ), "the 0.34 share kept");
+        Assert.True(house.Ore == null && mine.Ore == VeinKind.Coal, "others untouched");
+        Assert.Equal(0, w.A.KeepOldMineVeins(), "only once");
+        // Saved (sync = capture), loaded back, not written for other buildings.
+        string dir = Program.NewTempFolder("vein_save"), cap = Program.NewTempFolder("vein_cap");
+        w.A.Buildings.Save(dir);
+        Assert.True(w.A.Buildings.CaptureSave(cap).Bytes.SequenceEqual(File.ReadAllBytes(Path.Combine(dir, BuildingStore.FileName))), "sync save = capture");
+        var store = new BuildingStore();
+        store.Load(dir);
+        Assert.True(store.Get(mine.Id)?.Ore == VeinKind.Coal && store.Get(mine.Id)?.OreShare == 0.27, "saved and loaded");
+        Assert.True(store.Get(old.Id)?.Ore == old.Ore && store.Get(old.Id)?.OreShare == old.OreShare, "old mine saved");
+        Assert.False(System.Text.Json.JsonSerializer.Serialize(new Building { Def = VillageRules.House }).Contains("ore", StringComparison.OrdinalIgnoreCase), "not written for other buildings");
+        Assert.True(mine.Clone().Ore == VeinKind.Coal && mine.Clone().OreShare == 0.27, "cloned");
     }
 }

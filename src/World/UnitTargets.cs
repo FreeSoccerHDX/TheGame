@@ -311,7 +311,7 @@ public partial class UnitView
         }
         if (u.Activity == UnitActivity.Inside && b != null)
         {
-            SetBuilding(t, b, "In der Mine", ColStone);
+            SetBuilding(t, b, DisplayTexts.InsideText(BuildingDatabase.Get(b.Def)), ColStone); // 0.36: "Im Turm", "In der Mühle" … by building type
             return t;
         }
         switch (u.Order)

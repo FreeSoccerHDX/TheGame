@@ -27,7 +27,7 @@ public sealed partial class GameAuthority
         var (dx, dz) = FoodStandAt(u, f);
         if (!GoTo(u, j, dx, dz)) return;
         int team = VillageRules.TeamOf(b);
-        int pick = WeaponRules.Choose(item => StoredCount(b, item), item => Village?.Count(team, item) ?? 0);
+        int pick = WeaponRules.Choose(item => StoredCount(b, item), item => Village?.Count(team, item) ?? 0, item => BuildingToggleRules.Enabled(b, item)); // 0.36: locked recipes
         if (pick < 0 || Room(b, WeaponRules.Products[pick].Item) < 1)
         {
             u.Activity = UnitActivity.Idle;

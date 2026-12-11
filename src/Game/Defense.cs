@@ -28,6 +28,8 @@ public static class DefenseRules
 {
     public const string Palisade = "building.palisade", Gate = "building.gate", Watchtower = "building.watchtower";
     /// <summary>0.31 stone defence (age "Handwerk"): stone wall, stone gate, stone tower.</summary>
+    /// <summary>0.36: the Flechtzaun (woven branches, tier −1: a palisade replaces it).</summary>
+    public const string WattleFence = "building.wattle_fence";
     public const string StoneWall = "building.stone_wall", StoneGate = "building.stone_gate", StoneTower = "building.stone_tower";
     public const string KindWall = "wall", KindGate = "gate", KindTower = "tower";
 
@@ -56,6 +58,10 @@ public static class DefenseRules
     public const string TextNoWall = "Keine Palisade gebaut – hier ist kein Platz";
     public const string TextWallShort = "Material reicht nur für {0} Abschnitte";
     public const string TextRepair = "Reparieren";
+    /// <summary>0.36: below this share of its health a building stops working until it is repaired.</summary>
+    public const float WreckedShare = 0.2f;
+    public const string TextWrecked = "Beschädigt – reparieren";
+    public const string TextWreckedRefused = "{0} ist beschädigt (unter 20 %) – erst reparieren";
 
     public static bool IsWall(BuildingDef def) => def?.Defense?.Kind == KindWall;
     public static bool IsGate(BuildingDef def) => def?.Defense?.Kind == KindGate;
@@ -119,14 +125,27 @@ public static class DefenseRules
     public static bool NeedsRepair(Building b) => b != null && b.Construction == null && b.Damage >= 1f;
 
     /// <summary>
+    /// 0.36: a finished building below <see cref="WreckedShare"/> of its health does not work (no production, no
+    /// storage access, no training or research, towers do not shoot) until it is repaired. Walls and gates keep
+    /// blocking and opening: they have nothing else to do.
+    /// </summary>
+    public static bool Wrecked(Building b)
+    {
+        if (b == null || b.Construction != null || !(b.Damage >= 1f)) return false;
+        var def = BuildingDatabase.Get(b.Def);
+        if (def == null || IsWall(def) || IsGate(def)) return false;
+        return Fraction(b) < WreckedShare;
+    }
+
+    /// <summary>
     /// A click of the hero on this building repairs it (instead of using it): damaged walls, gates and towers, and
-    /// damaged buildings that have nothing else to do by hand.
+    /// damaged buildings that have nothing else to do by hand; 0.36: every building below 20 % (Wrecked).
     /// </summary>
     public static bool HeroRepairs(Building b)
     {
         if (!NeedsRepair(b)) return false;
         var def = BuildingDatabase.Get(b.Def);
-        return Destructible(def) || ((BuildingUseRules.UseOf(def) is BuildingUse.None or BuildingUse.Power or BuildingUse.Waypoint) && !HeroWorkRules.CanWork(def)); // 0.16: power buildings too
+        return Destructible(def) || Wrecked(b) || ((BuildingUseRules.UseOf(def) is BuildingUse.None or BuildingUse.Power or BuildingUse.Waypoint) && !HeroWorkRules.CanWork(def)); // 0.16: power buildings too
     }
 
     /// <summary>Health a second of repair work gives back: the whole building in about its build time (at least 5).</summary>

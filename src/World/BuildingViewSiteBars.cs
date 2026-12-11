@@ -92,7 +92,7 @@ public partial class BuildingView
                     continue;
                 }
                 string name = demolish ? DemolishRules.TextBar
-                    : upgrade ? $"{def?.Name ?? b.Def} – Ausbau Stufe {UpgradeRules.Level(b) + 1}:" : def?.Name ?? b.Def;
+                    : upgrade ? StoreRules.SiteBarText(b, def) : def?.Name ?? b.Def; // 0.36: store levels, missing materials
                 if (!_bars.TryGetValue(b.Id, out var bar))
                 {
                     bar = CreateBar(name);

@@ -150,7 +150,7 @@ public partial class StorageWindow : Control
         }
         var b = _store?.Get(buildingId);
         var def = BuildingDatabase.Get(b?.Def);
-        if (def == null || (def.StorageSlots <= 0 && !BuildingRoleRules.IsWorkBuilding(def) && BuildingUseRules.UseOf(def) != BuildingUse.Power && !DefenseRules.IsTower(def))) return; // 0.15: mine and well have no storage but a window; 0.16: power poles neither; 0.31: watchtowers
+        if (def == null || (def.StorageSlots <= 0 && !BuildingRoleRules.IsWorkBuilding(def) && BuildingUseRules.UseOf(def) != BuildingUse.Power && !DefenseRules.IsTower(def) && def.Population <= 0)) return; // 0.15: mine and well have no storage but a window; 0.16: power poles neither; 0.31: watchtowers
         bool wasOpen = Visible && BuildingId == buildingId;
         BuildingId = buildingId;
         _title.Text = (string.IsNullOrWhiteSpace(def.Name) ? "Kiste" : def.Name)
@@ -377,7 +377,7 @@ public partial class StorageWindow : Control
     /// <summary>0.13: the open building takes items from the player (chests, fuel slots); workplaces do not (BuildingUseRules).</summary>
     const string HintPut = "Klick: nehmen\nRechtsklick: Hälfte\nShift+Klick im\nInventar: hineinlegen";
     const string HintTake = "Arbeiter füllen\nund leeren den Vorrat"; // 0.34: the click hint only in player storage
-    const string HintSaplings = "Shift+Klick im Inventar:\nSetzlinge hineinlegen"; // 0.15: forester
+    const string HintSaplings = "Der Förster pflanzt\nseine Setzlinge selbst"; // 0.15: forester; 0.36: no put-in hint outside the store
     Label _hint;
 
     public bool AcceptsItems => BuildingUseRules.AcceptsSomePlayerItems(BuildingDatabase.Get(_store?.Get(BuildingId)?.Def)); // 0.15: or saplings (forester)

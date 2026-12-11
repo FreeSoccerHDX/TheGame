@@ -16,7 +16,8 @@
 //   icon         item id whose icon stands for the tech
 //   cost         [{"item", "amount"}] taken when queued: first from the village stockpile, the rest from
 //                the inventory of the player who starts it ("village.food" = Nahrung, stockpile only);
-//                refunded into the stockpile when cancelled. 0.15: raw wood ("item.wood"), never planks
+//                refunded into the stockpile when cancelled. 0.15: raw wood ("item.wood"); 0.36: from the 2nd age
+//                more stone and less wood, from the 3rd age planks ("item.planks") and iron bars for the big ones
 //   seconds      research time (research.speed makes it faster)
 //   requires     prerequisite tech ids (researched first; cycles are refused when loading)
 //   effects      [{"modifier": key, "value": number}] summed per team, see docs/MODDING.md:
@@ -27,6 +28,8 @@
 //                tower.range (+%), tower.damage (+%), wall.health (+% effective hit points of walls,
 //                gates and towers), hero.damage (+% the hero's weapon damage)
 //   unlocks      building or recipe ids that stay locked until this tech is researched
+//   workerLevel  0.36: worker intelligence level 1..4 the tech gives the team (the former hero skills "Führung");
+//                fixed order: a tech needs the level below it, levels the world starts with count as done
 {
   "techs": [
     // ================================================================ Siedlung (age I)
@@ -62,7 +65,7 @@
     {
       "id": "tech.storage_pits",
       "name": "Vorratsgruben",
-      "description": "Ausgekleidete Gruben unter dem Boden: jedes Lager fasst mehr – das Dorfzentrum und jedes Lagerhaus.",
+      "description": "Ausgekleidete Gruben unter dem Boden: Lager und Dorfzentrum können eine Stufe „Lagerplatz“ ausgebaut werden (jedes einzeln, im Lager-Fenster).",
       "area": "logistics",
       "age": "age.settlement",
       "icon": "item.apple",
@@ -71,23 +74,23 @@
         { "item": "item.wood", "amount": 60 },
       ],
       "seconds": 25,
-      "effects": [ { "modifier": "storage.capacity", "value": 20 } ],
+      "effects": [ { "modifier": "storage.levels", "value": 1 } ], // 0.36: unlocks a store level (was +20 % capacity)
     },
     // ================================================================ Dorf (age II)
     // ---- Dorfzentrum
     {
       "id": "tech.granary",
       "name": "Vorratskammern",
-      "description": "Trockene Kammern und Regale: das Dorfzentrum und jedes Lagerhaus fassen mehr.",
+      "description": "Trockene Kammern und Regale: eine weitere Ausbaustufe „Lagerplatz“ für Lager und Dorfzentrum.",
       "area": "logistics",
       "age": "age.village",
       "icon": "item.grain",
       "cost": [
-        { "item": "item.wood", "amount": 100 },
-        { "item": "item.stone", "amount": 50 },
+        { "item": "item.wood", "amount": 80 },
+        { "item": "item.stone", "amount": 80 },
       ],
       "seconds": 35,
-      "effects": [ { "modifier": "storage.capacity", "value": 25 } ],
+      "effects": [ { "modifier": "storage.levels", "value": 1 } ], // 0.36: unlocks a store level (was +25 % capacity)
     },
     {
       "id": "tech.administration",
@@ -98,7 +101,8 @@
       "icon": "item.resin",
       "cost": [
         { "item": "village.food", "amount": 120 },
-        { "item": "item.wood", "amount": 60 },
+        { "item": "item.wood", "amount": 50 },
+        { "item": "item.stone", "amount": 40 },
       ],
       "seconds": 40,
       "effects": [ { "modifier": "worker.trainSpeed", "value": 30 } ],
@@ -113,8 +117,8 @@
       "building": "building.school",
       "icon": "item.planks",
       "cost": [
-        { "item": "item.wood", "amount": 100 },
-        { "item": "item.stone", "amount": 40 },
+        { "item": "item.wood", "amount": 80 },
+        { "item": "item.stone", "amount": 70 },
       ],
       "seconds": 40,
       "effects": [ { "modifier": "build.speed", "value": 25 } ],
@@ -130,7 +134,8 @@
       "requires": [ "tech.baskets" ],
       "cost": [
         { "item": "village.food", "amount": 80 },
-        { "item": "item.wood", "amount": 120 },
+        { "item": "item.wood", "amount": 90 },
+        { "item": "item.stone", "amount": 40 },
       ],
       "seconds": 45,
       "effects": [
@@ -149,7 +154,8 @@
       "requires": [ "tech.stone_tools" ],
       "cost": [
         { "item": "village.food", "amount": 80 },
-        { "item": "item.wood", "amount": 60 },
+        { "item": "item.wood", "amount": 50 },
+        { "item": "item.stone", "amount": 30 },
       ],
       "seconds": 40,
       "effects": [ { "modifier": "worker.gatherSpeed.tree", "value": 25 } ],
@@ -165,7 +171,8 @@
       "requires": [ "tech.stone_tools" ],
       "cost": [
         { "item": "village.food", "amount": 80 },
-        { "item": "item.wood", "amount": 80 },
+        { "item": "item.wood", "amount": 60 },
+        { "item": "item.stone", "amount": 40 },
       ],
       "seconds": 40,
       "effects": [ { "modifier": "worker.gatherSpeed.rock", "value": 25 } ],
@@ -180,8 +187,8 @@
       "building": "building.barracks",
       "icon": "item.sticks",
       "cost": [
-        { "item": "item.wood", "amount": 80 },
-        { "item": "item.stone", "amount": 30 },
+        { "item": "item.wood", "amount": 65 },
+        { "item": "item.stone", "amount": 50 },
       ],
       "seconds": 40,
       "effects": [ { "modifier": "tower.range", "value": 20 } ],
@@ -194,7 +201,7 @@
       "age": "age.village",
       "building": "building.barracks",
       "icon": "item.wood",
-      "cost": [ { "item": "item.wood", "amount": 120 } ],
+      "cost": [ { "item": "item.wood", "amount": 95 }, { "item": "item.stone", "amount": 35 } ],
       "seconds": 40,
       "effects": [ { "modifier": "wall.health", "value": 30 } ],
     },
@@ -208,7 +215,8 @@
       "icon": "item.spear",
       "cost": [
         { "item": "village.food", "amount": 80 },
-        { "item": "item.wood", "amount": 40 },
+        { "item": "item.wood", "amount": 35 },
+        { "item": "item.stone", "amount": 30 },
       ],
       "seconds": 35,
       "effects": [ { "modifier": "hero.damage", "value": 20 } ],
@@ -224,7 +232,8 @@
       "icon": "item.sword",
       "cost": [
         { "item": "village.food", "amount": 40 },
-        { "item": "item.wood", "amount": 40 },
+        { "item": "item.wood", "amount": 35 },
+        { "item": "item.stone", "amount": 25 },
       ],
       "seconds": 30,
       "unlocks": [ "building.weapon_bench" ],
@@ -240,7 +249,8 @@
       "icon": "item.wood_club",
       "cost": [
         { "item": "village.food", "amount": 100 },
-        { "item": "item.wood", "amount": 40 },
+        { "item": "item.wood", "amount": 35 },
+        { "item": "item.stone", "amount": 35 },
       ],
       "seconds": 45,
       "effects": [ { "modifier": "troop.damage", "value": 15 } ],
@@ -255,7 +265,8 @@
       "icon": "item.hide",
       "cost": [
         { "item": "village.food", "amount": 60 },
-        { "item": "item.wood", "amount": 60 },
+        { "item": "item.wood", "amount": 50 },
+        { "item": "item.stone", "amount": 30 },
       ],
       "seconds": 45,
       "effects": [ { "modifier": "troop.armour", "value": 1 } ],
@@ -268,7 +279,7 @@
       "age": "age.village",
       "building": "building.barracks",
       "icon": "item.sticks",
-      "cost": [ { "item": "item.wood", "amount": 100 } ],
+      "cost": [ { "item": "item.wood", "amount": 80 }, { "item": "item.stone", "amount": 30 } ],
       "seconds": 40,
       "effects": [ { "modifier": "troop.range", "value": 15 } ],
     },
@@ -284,7 +295,8 @@
       "icon": "item.spear",
       "cost": [
         { "item": "village.food", "amount": 60 },
-        { "item": "item.wood", "amount": 60 },
+        { "item": "item.wood", "amount": 50 },
+        { "item": "item.stone", "amount": 35 },
       ],
       "seconds": 40,
       "unlocks": [ "troop.spearman" ],
@@ -299,7 +311,8 @@
       "icon": "item.sticks",
       "cost": [
         { "item": "village.food", "amount": 40 },
-        { "item": "item.wood", "amount": 80 },
+        { "item": "item.wood", "amount": 65 },
+        { "item": "item.stone", "amount": 30 },
       ],
       "seconds": 40,
       "unlocks": [ "troop.archer" ],
@@ -313,8 +326,10 @@
       "building": "building.barracks",
       "icon": "item.wood",
       "cost": [
-        { "item": "item.wood", "amount": 150 },
-        { "item": "item.stone", "amount": 50 },
+        { "item": "item.wood", "amount": 70 },
+        { "item": "item.stone", "amount": 120 },
+        { "item": "item.planks", "amount": 60 },
+        { "item": "item.iron_bar", "amount": 4 },
       ],
       "seconds": 50,
       "unlocks": [ "troop.ram" ],
@@ -329,7 +344,9 @@
       "icon": "item.hide",
       "cost": [
         { "item": "village.food", "amount": 120 },
-        { "item": "item.wood", "amount": 60 },
+        { "item": "item.wood", "amount": 30 },
+        { "item": "item.stone", "amount": 80 },
+        { "item": "item.planks", "amount": 40 },
       ],
       "seconds": 45,
       "unlocks": [ "troop.cavalry" ],
@@ -339,17 +356,18 @@
     {
       "id": "tech.bookkeeping",
       "name": "Buchführung",
-      "description": "Jeder Sack und jedes Brett wird gezählt und ordentlich gestapelt: noch mehr Lagerplatz.",
+      "description": "Jeder Sack und jedes Brett wird gezählt und ordentlich gestapelt: eine weitere Ausbaustufe „Lagerplatz“.",
       "area": "logistics",
       "age": "age.craft",
       "icon": "item.resin",
       "requires": [ "tech.granary" ],
       "cost": [
-        { "item": "item.wood", "amount": 150 },
-        { "item": "item.stone", "amount": 100 },
+        { "item": "item.wood", "amount": 60 },
+        { "item": "item.stone", "amount": 180 },
+        { "item": "item.planks", "amount": 50 },
       ],
       "seconds": 60,
-      "effects": [ { "modifier": "storage.capacity", "value": 25 } ],
+      "effects": [ { "modifier": "storage.levels", "value": 1 } ], // 0.36: unlocks a store level (was +25 % capacity)
     },
     // ---- Schule
     {
@@ -362,8 +380,9 @@
       "icon": "item.stone_brick",
       "requires": [ "tech.carpentry" ],
       "cost": [
-        { "item": "item.wood", "amount": 100 },
-        { "item": "item.stone", "amount": 150 },
+        { "item": "item.wood", "amount": 40 },
+        { "item": "item.stone", "amount": 250 },
+        { "item": "item.planks", "amount": 40 },
       ],
       "seconds": 60,
       "effects": [ { "modifier": "build.speed", "value": 25 } ],
@@ -378,7 +397,9 @@
       "icon": "item.resin",
       "cost": [
         { "item": "village.food", "amount": 200 },
-        { "item": "item.wood", "amount": 100 },
+        { "item": "item.wood", "amount": 50 },
+        { "item": "item.stone", "amount": 120 },
+        { "item": "item.planks", "amount": 40 },
       ],
       "seconds": 50,
       "effects": [ { "modifier": "research.speed", "value": 25 } ],
@@ -393,7 +414,9 @@
       "icon": "item.stone_pickaxe",
       "cost": [
         { "item": "village.food", "amount": 100 },
-        { "item": "item.wood", "amount": 80 },
+        { "item": "item.wood", "amount": 40 },
+        { "item": "item.stone", "amount": 120 },
+        { "item": "item.planks", "amount": 30 },
       ],
       "seconds": 60,
       "effects": [ { "modifier": "tool.durability", "value": 50 } ],
@@ -409,8 +432,9 @@
       "icon": "item.charcoal",
       "requires": [ "tech.masonry" ],
       "cost": [
-        { "item": "item.stone", "amount": 200 },
-        { "item": "item.wood", "amount": 150 },
+        { "item": "item.wood", "amount": 60 },
+        { "item": "item.stone", "amount": 300 },
+        { "item": "item.planks", "amount": 60 },
       ],
       "seconds": 60,
       "effects": [
@@ -427,8 +451,9 @@
       "building": "building.laboratory",
       "icon": "item.bread",
       "cost": [
-        { "item": "item.wood", "amount": 150 },
-        { "item": "item.stone", "amount": 80 },
+        { "item": "item.wood", "amount": 60 },
+        { "item": "item.stone", "amount": 160 },
+        { "item": "item.planks", "amount": 60 },
       ],
       "seconds": 60,
       "effects": [ { "modifier": "production.speed", "value": 25 } ],
@@ -444,8 +469,10 @@
       "icon": "item.stone_spear",
       "requires": [ "tech.longbows" ],
       "cost": [
-        { "item": "item.wood", "amount": 150 },
-        { "item": "item.stone", "amount": 60 },
+        { "item": "item.wood", "amount": 60 },
+        { "item": "item.stone", "amount": 140 },
+        { "item": "item.planks", "amount": 50 },
+        { "item": "item.iron_bar", "amount": 4 },
       ],
       "seconds": 60,
       "effects": [ { "modifier": "tower.damage", "value": 30 } ],
@@ -460,8 +487,9 @@
       "icon": "item.stone_brick",
       "requires": [ "tech.sharpened_stakes" ],
       "cost": [
-        { "item": "item.stone", "amount": 250 },
-        { "item": "item.wood", "amount": 50 },
+        { "item": "item.wood", "amount": 20 },
+        { "item": "item.stone", "amount": 350 },
+        { "item": "item.planks", "amount": 40 },
       ],
       "seconds": 60,
       "effects": [ { "modifier": "wall.health", "value": 40 } ],
@@ -477,7 +505,9 @@
       "requires": [ "tech.weapon_drill" ],
       "cost": [
         { "item": "village.food", "amount": 120 },
-        { "item": "item.stone", "amount": 80 },
+        { "item": "item.stone", "amount": 160 },
+        { "item": "item.planks", "amount": 30 },
+        { "item": "item.iron_bar", "amount": 4 },
       ],
       "seconds": 50,
       "effects": [ { "modifier": "hero.damage", "value": 25 } ],
@@ -493,7 +523,9 @@
       "requires": [ "tech.troop_drill" ],
       "cost": [
         { "item": "village.food", "amount": 150 },
-        { "item": "item.stone", "amount": 100 },
+        { "item": "item.stone", "amount": 180 },
+        { "item": "item.planks", "amount": 30 },
+        { "item": "item.iron_bar", "amount": 6 },
       ],
       "seconds": 60,
       "effects": [ { "modifier": "troop.damage", "value": 20 } ],
@@ -508,8 +540,10 @@
       "icon": "item.stone",
       "requires": [ "tech.leather_armour" ],
       "cost": [
-        { "item": "item.stone", "amount": 150 },
-        { "item": "item.wood", "amount": 50 },
+        { "item": "item.wood", "amount": 20 },
+        { "item": "item.stone", "amount": 220 },
+        { "item": "item.planks", "amount": 30 },
+        { "item": "item.iron_bar", "amount": 8 },
       ],
       "seconds": 60,
       "effects": [
@@ -523,18 +557,19 @@
     {
       "id": "tech.warehouses",
       "name": "Lagerhallen",
-      "description": "Hohe Hallen mit Flaschenzügen: das Dorfzentrum und jedes Lagerhaus fassen viel mehr.",
+      "description": "Hohe Hallen mit Flaschenzügen: die höchste Ausbaustufe „Lagerplatz“ für Lager und Dorfzentrum.",
       "area": "logistics",
       "age": "age.industry",
       "icon": "item.planks",
       "requires": [ "tech.bookkeeping" ],
       "cost": [
-        { "item": "item.wood", "amount": 300 },
-        { "item": "item.stone", "amount": 200 },
-        { "item": "item.iron_bar", "amount": 10 }, // 0.34: Industrie research needs iron
+        { "item": "item.wood", "amount": 150 },
+        { "item": "item.stone", "amount": 300 },
+        { "item": "item.planks", "amount": 120 },
+        { "item": "item.iron_bar", "amount": 10 },
       ],
       "seconds": 90,
-      "effects": [ { "modifier": "storage.capacity", "value": 50 } ],
+      "effects": [ { "modifier": "storage.levels", "value": 1 } ], // 0.36: unlocks a store level (was +50 % capacity)
     },
     // ---- Schule
     {
@@ -547,9 +582,10 @@
       "icon": "item.planks",
       "requires": [ "tech.metallurgy" ],
       "cost": [
-        { "item": "item.wood", "amount": 300 },
-        { "item": "item.stone", "amount": 200 },
-        { "item": "item.iron_bar", "amount": 10 }, // 0.34: Industrie research needs iron
+        { "item": "item.wood", "amount": 150 },
+        { "item": "item.stone", "amount": 300 },
+        { "item": "item.planks", "amount": 120 },
+        { "item": "item.iron_bar", "amount": 10 },
       ],
       "seconds": 80,
       "effects": [
@@ -568,9 +604,10 @@
       "icon": "item.charcoal",
       "requires": [ "tech.millwright" ],
       "cost": [
-        { "item": "item.wood", "amount": 300 },
-        { "item": "item.stone", "amount": 250 },
-        { "item": "item.iron_bar", "amount": 15 }, // 0.34: Industrie research needs iron
+        { "item": "item.wood", "amount": 150 },
+        { "item": "item.stone", "amount": 350 },
+        { "item": "item.planks", "amount": 120 },
+        { "item": "item.iron_bar", "amount": 15 },
       ],
       "seconds": 120,
       "effects": [ { "modifier": "production.speed", "value": 30 } ],
@@ -586,9 +623,10 @@
       "icon": "item.iron_ore",
       "requires": [ "tech.steam_power" ],
       "cost": [
-        { "item": "item.wood", "amount": 200 },
-        { "item": "item.stone", "amount": 200 },
-        { "item": "item.iron_bar", "amount": 10 }, // 0.34: smelted iron instead of raw ore
+        { "item": "item.wood", "amount": 100 },
+        { "item": "item.stone", "amount": 300 },
+        { "item": "item.planks", "amount": 80 },
+        { "item": "item.iron_bar", "amount": 10 },
       ],
       "seconds": 90,
       "unlocks": [ "building.power_pylon" ],
@@ -603,9 +641,10 @@
       "icon": "item.stone_pickaxe",
       "requires": [ "tech.tool_care", "tech.metallurgy" ],
       "cost": [
-        { "item": "item.wood", "amount": 200 },
-        { "item": "item.stone", "amount": 200 },
-        { "item": "item.iron_bar", "amount": 15 }, // 0.34: Industrie research needs iron
+        { "item": "item.wood", "amount": 100 },
+        { "item": "item.stone", "amount": 300 },
+        { "item": "item.planks", "amount": 80 },
+        { "item": "item.iron_bar", "amount": 15 },
       ],
       "seconds": 100,
       "effects": [
@@ -624,9 +663,10 @@
       "icon": "item.spear",
       "requires": [ "tech.crossbows" ],
       "cost": [
-        { "item": "item.wood", "amount": 300 },
-        { "item": "item.stone", "amount": 200 },
-        { "item": "item.iron_bar", "amount": 12 }, // 0.34: Industrie research needs iron
+        { "item": "item.wood", "amount": 150 },
+        { "item": "item.stone", "amount": 300 },
+        { "item": "item.planks", "amount": 120 },
+        { "item": "item.iron_bar", "amount": 12 },
       ],
       "seconds": 100,
       "effects": [
@@ -647,9 +687,86 @@
       "icon": "item.grain",
       "cost": [
         { "item": "village.food", "amount": 60 },
-        { "item": "item.wood", "amount": 60 },
+        { "item": "item.wood", "amount": 30 },
+        { "item": "item.stone", "amount": 100 },
+        { "item": "item.planks", "amount": 30 },
       ],
       "seconds": 40,
+    },
+    // ---- 0.36: worker intelligence (formerly the hero skill tree "Führung"); fixed order, each needs the level below
+    {
+      "id": "tech.workers_repeat",
+      "name": "Gewohnheit",
+      "description": "Arbeiter wiederholen eine befohlene Aufgabe in ihrem Arbeitsbereich: weiter sammeln, die nächste Baustelle in der Nähe bauen, am Arbeitsplatz bleiben. Gilt für alle Arbeiter des Dorfes.",
+      "area": "automation",
+      "age": "age.settlement",
+      "icon": "item.stone_axe",
+      "cost": [
+        { "item": "village.food", "amount": 40 },
+        { "item": "item.wood", "amount": 30 },
+      ],
+      "seconds": 20,
+      "workerLevel": 1,
+    },
+    {
+      "id": "tech.workers_choice",
+      "name": "Selbstständige Arbeiter",
+      "description": "Arbeiter suchen sich offene Arbeit selbst aus – nach deinem Vorrang im Dorfzentrum („Arbeitsverteilung“). Gilt für alle Arbeiter des Dorfes.",
+      "area": "automation",
+      "age": "age.settlement",
+      "icon": "item.sticks",
+      "cost": [
+        { "item": "village.food", "amount": 60 },
+        { "item": "item.wood", "amount": 50 },
+      ],
+      "seconds": 30,
+      "workerLevel": 2,
+    },
+    {
+      "id": "tech.workers_planning",
+      "name": "Vorausschauende Arbeiter",
+      "description": "Arbeiter holen Nachschub, bevor ein Vorrat ausgeht, tauschen abgenutzte Werkzeuge rechtzeitig und befolgen deine Wenn-Dann-Regeln (Dorfzentrum: „Regeln“). Gilt für alle Arbeiter des Dorfes.",
+      "area": "automation",
+      "age": "age.village",
+      "icon": "item.resin",
+      "cost": [
+        { "item": "village.food", "amount": 100 },
+        { "item": "item.wood", "amount": 60 },
+        { "item": "item.stone", "amount": 60 },
+      ],
+      "seconds": 45,
+      "workerLevel": 3,
+    },
+    {
+      "id": "tech.workers_coordination",
+      "name": "Koordination",
+      "description": "Arbeiter stimmen sich ab: Regeln können Trupps für knappe Arbeit bilden und bei Feinden im Dorf selbst Alarm schlagen. Gilt für alle Arbeiter des Dorfes.",
+      "area": "automation",
+      "age": "age.craft",
+      "icon": "item.stone_brick",
+      "cost": [
+        { "item": "village.food", "amount": 150 },
+        { "item": "item.wood", "amount": 50 },
+        { "item": "item.stone", "amount": 200 },
+        { "item": "item.planks", "amount": 50 },
+      ],
+      "seconds": 60,
+      "workerLevel": 4,
+    },
+    // ---- 0.36: store history (town centre window "Lager-Verlauf")
+    {
+      "id": "tech.stock_history",
+      "name": "Lagerbuch",
+      "description": "Ein Schreiber notiert alle zehn Sekunden, was im Lager liegt: Das Dorfzentrum zeigt für jede Ware den Verlauf der letzten 5, 10 oder 60 Minuten als Kurve („Lager-Verlauf“).",
+      "area": "logistics",
+      "age": "age.craft",
+      "icon": "item.planks",
+      "cost": [
+        { "item": "item.wood", "amount": 40 },
+        { "item": "item.stone", "amount": 150 },
+        { "item": "item.planks", "amount": 40 },
+      ],
+      "seconds": 45,
     },
     // ---- Dorfzentrum (highest age)
     {
@@ -661,8 +778,9 @@
       "icon": "item.cave_crystal",
       "cost": [
         { "item": "village.food", "amount": 600 },
-        { "item": "item.wood", "amount": 400 },
-        { "item": "item.stone", "amount": 300 },
+        { "item": "item.wood", "amount": 200 },
+        { "item": "item.stone", "amount": 450 },
+        { "item": "item.planks", "amount": 160 },
         { "item": "item.iron_bar", "amount": 15 },
       ],
       "seconds": 180,

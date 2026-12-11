@@ -238,13 +238,7 @@ public partial class BuildingView
         if (!_nodes.TryGetValue(a.Tower, out var tower)) return;
         var def = BuildingDatabase.Get(tower.Building.Def);
         var from = tower.Node.Position + new Vector3(0f, (def?.Height ?? 5f) * 0.64f + 1.0f, 0f);
-        double tx = a.ToX, tz = a.ToZ;
-        var target = _view.Session?.Units.Get(a.Target);
-        if (target != null)
-        {
-            tx = target.X;
-            tz = target.Z;
-        }
+        double tx = a.ToX, tz = a.ToZ; // 0.36: the aim point (where the target will be when the arrow arrives)
         var to = new Vector3((float)(tx - _view.OriginX), Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, tx, tz), -0.5f) + 0.9f, (float)(tz - _view.OriginZ));
         LaunchArrow(from, to);
     }
@@ -254,7 +248,7 @@ public partial class BuildingView
         var units = _view.Session?.Units;
         double fx = a.FromX, fz = a.FromZ, tx = a.ToX, tz = a.ToZ;
         if (units?.Get(a.Unit) is { } archer) (fx, fz) = (archer.X, archer.Z);
-        if (units?.Get(a.Target) is { } target) (tx, tz) = (target.X, target.Z);
+        // 0.36: the arrow flies to the aim point of the authority (its damage comes when it arrives there).
         var from = new Vector3((float)(fx - _view.OriginX), Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, fx, fz), -0.5f) + 0.75f, (float)(fz - _view.OriginZ));
         var to = new Vector3((float)(tx - _view.OriginX), Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, tx, tz), -0.5f) + 0.7f, (float)(tz - _view.OriginZ));
         LaunchArrow(from, to);
@@ -274,8 +268,8 @@ public partial class BuildingView
         // White fletching at the back.
         node.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.14f, 0.02f, 0.16f) }, MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.92f, 0.9f, 0.85f) }, Position = new Vector3(0, 0, 0.34f) });
         AddChild(node);
-        float dist = from.DistanceTo(to);
-        _arrows.Add(new Arrow { Node = node, From = from, To = to, Duration = Mathf.Clamp(dist / 38f, 0.15f, 0.7f) });
+        var flat = new Vector2(to.X - from.X, to.Z - from.Z).Length();
+        _arrows.Add(new Arrow { Node = node, From = from, To = to, Duration = (float)ProjectileRules.FlightSeconds(flat, from.Y - to.Y) }); // 0.36: same flight as the authority
         AudioManager.PlayAt(Sfx.ArrowShot, from, -4f);
     }
 

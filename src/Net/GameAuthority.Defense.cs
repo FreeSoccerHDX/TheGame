@@ -47,6 +47,8 @@ public sealed partial class GameAuthority
         public long Target;
         public double NextPick;
         public HashSet<long> Skip;
+        /// <summary>0.36: when the skipped buildings are tried again (a ram must not give up a wall for good).</summary>
+        public double SkipUntil;
     }
 
     sealed class TowerState
@@ -127,6 +129,7 @@ public sealed partial class GameAuthority
         foreach (var other in _players.Values) positions.Add((other.X, other.Z));
         int rotation = Math.Abs(c.X1 - c.X0) >= Math.Abs(c.Z1 - c.Z0) ? 0 : 1;
         int placed = 0, replaced = 0;
+        var line = new List<Building>(); // 0.36: the whole line goes out in one event (BuildingsPlacedEvent)
         bool shortOf = false, far = false;
         foreach (var (cx, cz) in DefenseRules.LineCells(c.X0, c.Z0, c.X1, c.Z1))
         {
@@ -152,10 +155,16 @@ public sealed partial class GameAuthority
                 Construction = SiteFor(def) ? 0f : null,
             };
             Buildings.Add(building);
-            Sink?.Broadcast(new BuildingUpsertEvent(building.Clone(), netId));
+            line.Add(building);
             Events?.Publish(new BuildingPlaced(netId, building.Id, building.Def));
             placed++;
-            if (building.Construction != null) OnSitePlaced(building);
+        }
+        if (line.Count > 0)
+        {
+            // 0.36: one event for the whole line (one packet, one sound on the placing client), then the sites call workers.
+            Sink?.Broadcast(new BuildingsPlacedEvent(line.Select(b => b.Clone()).ToList(), netId));
+            foreach (var b in line)
+                if (b.Construction != null) OnSitePlaced(b);
         }
         if (placed > 0) SyncInventory(netId, p);
         if (placed == 0)
@@ -402,7 +411,7 @@ public sealed partial class GameAuthority
                 MarkBuildingDirty(t);
             }
             if (!_towerStates.TryGetValue(t.Id, out var st)) _towerStates[t.Id] = st = new TowerState();
-            if (garrison <= 0)
+            if (garrison <= 0 || DefenseRules.Wrecked(t)) // 0.36: a tower below 20 % does not shoot
             {
                 st.Cooldown = 0;
                 continue;
@@ -435,14 +444,17 @@ public sealed partial class GameAuthority
             if (NearAnyPlayer(f.CenterX, f.CenterZ, UnitLod.ActiveRadius))
             {
                 st.Cooldown = interval;
-                SendNear(new ArrowEvent(t.Id, target.Id, target.X, target.Z), f.CenterX, f.CenterZ);
+                // 0.36: the arrow flies from the top of the tower (over walls) to where the target will be; it hurts when it arrives.
+                var (ax, az, flight) = AimAtUnit(f.CenterX, f.CenterZ, target, (def.Height > 0 ? def.Height : 5f) * 0.64 + 0.1);
+                SendNear(new ArrowEvent(t.Id, target.Id, Math.Round(ax, 2), Math.Round(az, 2)), f.CenterX, f.CenterZ);
+                ArrowShot?.Invoke(t, target);
+                float dmg = damage;
+                LaunchAtUnit(target, ax, az, flight, hit => HurtUnit(hit, dmg, guard, 0));
+                continue;
             }
-            else
-            {
-                // Far from every player: the damage of a second at once, no arrow (coarse simulation).
-                st.Cooldown = FarTowerStep;
-                damage = (float)(damage * FarTowerStep / interval);
-            }
+            // Far from every player: the damage of a second at once, no arrow (coarse simulation).
+            st.Cooldown = FarTowerStep;
+            damage = (float)(damage * FarTowerStep / interval);
             ArrowShot?.Invoke(t, target);
             if (HurtUnit(target, damage, guard, 0)) _hostileScratch.Remove(target);
         }
@@ -571,6 +583,8 @@ public sealed partial class GameAuthority
     {
         if (!CombatRules.IsBanditKind(u.Kind)) return false; // 0.33: warband warriors, archers and rams too
         if (!_siege.TryGetValue(u.Id, out var s)) _siege[u.Id] = s = new SiegeState();
+        if (s.Skip is { Count: > 0 } && _defenseClock >= s.SkipUntil) s.Skip.Clear(); // 0.36
+        if (kind.Siege && UnstickRam(u, b, s, kind)) return true; // 0.36: a ram inside a wall gets out and rams it
         var target = s.Target != 0 ? Buildings.Get(s.Target) : null;
         if (target == null || _defenseClock >= s.NextPick || _defenseClock < s.NextPick - 10)
         {
@@ -596,13 +610,63 @@ public sealed partial class GameAuthority
             }
             return true;
         }
-        var (sx, sz) = StandAt(u, f);
+        var (sx, sz) = kind.Siege ? RamRules.PushOut(f, u.X, u.Z, kind.Radius) : StandAt(u, f); // 0.36: the ram's body stays outside the wall
         if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed)
         {
+            if (s.Skip is not { Count: > 0 }) s.SkipUntil = _defenseClock + 20;
             (s.Skip ??= new HashSet<long>()).Add(target.Id);
             s.Target = 0;
             s.NextPick = _defenseClock + 1;
         }
+        return true;
+    }
+
+    readonly List<Building> _ramNear = new();
+
+    /// <summary>0.36: rams pushed out of a wall (tests, logs).</summary>
+    public int RamsUnstuck { get; private set; }
+
+    /// <summary>
+    /// 0.36 (playtest: "the bandits' ram got stuck in the middle of the wall and did not attack it"): a ram whose body
+    /// sits inside a wall, gate or other blocking building is put beside its nearest outside face (away from the town
+    /// centre) and takes that building as its target (it rams it from there). True = moved this step.
+    /// </summary>
+    bool UnstickRam(Unit u, UnitBrain b, SiegeState s, EnemyKindDef kind)
+    {
+        Buildings.Near(u.X, u.Z, 4 + kind.Radius, _ramNear);
+        Building stuck = null;
+        Footprint sf = default;
+        foreach (var bl in _ramNear)
+        {
+            if (bl.Level != 0) continue;
+            var def = BuildingDatabase.Get(bl.Def);
+            if (!DefenseRules.Blocks(def, friendly: false)) continue;
+            var f = bl.GetFootprint(def);
+            if (!RamRules.Stuck(f, u.X, u.Z, kind.Radius)) continue;
+            stuck = bl;
+            sf = f;
+            break;
+        }
+        if (stuck == null) return false;
+        var tc = NearestTownCentre(VillageRules.DefaultTeam, u.AnchorX, u.AnchorZ, anyTeam: true);
+        bool side = tc != null;
+        double away = 0, awayZ = 0;
+        if (side)
+        {
+            var tf = tc.GetFootprint();
+            (away, awayZ) = (sf.CenterX + (sf.CenterX - tf.CenterX), sf.CenterZ + (sf.CenterZ - tf.CenterZ));
+        }
+        var (x, z) = RamRules.PushOut(sf, u.X, u.Z, kind.Radius, side, away, awayZ);
+        StopWalking(b);
+        Mark(u, () => (u.X, u.Z) = (x, z));
+        RamsUnstuck++;
+        if (DefenseRules.Destructible(BuildingDatabase.Get(stuck.Def)))
+        {
+            s.Target = stuck.Id;
+            s.Skip?.Remove(stuck.Id);
+            s.NextPick = _defenseClock + 3;
+        }
+        MilitaryChanged?.Invoke(FormattableString.Invariant($"ram #{u.Id} was inside #{stuck.Id} {stuck.Def}: out to ({x:0.0}, {z:0.0})"));
         return true;
     }
 

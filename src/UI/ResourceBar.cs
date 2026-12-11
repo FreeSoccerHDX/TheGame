@@ -98,8 +98,7 @@ public partial class ResourceBar : Control
         _row.AddChild(Separator());
         var popBox = CraftingStyle.Quiet(UiTheme.HBox(5));
         popBox.MouseFilter = MouseFilterEnum.Pass; // 0.31: tooltip with workers and soldiers
-        popBox.AddChild(CraftingStyle.Text("Arbeiter", 15, UiTheme.TextDim));
-        _pop = CraftingStyle.Text("0 / 0", 16, UiTheme.Text, bold: true);
+        _pop = CraftingStyle.Text("Arbeiter 0 (Plätze 0)", 16, UiTheme.Text, bold: true); // 0.36: one line in one colour
         _pop.Name = "Population";
         popBox.AddChild(_pop);
         _row.AddChild(popBox);
@@ -257,11 +256,11 @@ public partial class ResourceBar : Control
         }
         var (workers, cap) = _store.Population(_team);
         int soldiers = _store.Soldiers(_team); // 0.31: soldiers take a place too, but are no workers
-        _pop.Text = PopulationText(workers, soldiers, cap);
+        _pop.Text = DisplayTexts.Population(workers, soldiers, cap); // 0.36: "Arbeiter 15 · Soldaten 1 (Plätze 20)"
         _pop.AddThemeColorOverride("font_color", cap > 0 && workers >= cap ? UiTheme.Warning : UiTheme.Text);
         if (_pop.GetParent() is Control popBox)
             popBox.TooltipText = $"{workers - soldiers} Arbeiter" + (soldiers > 0 ? $" und {soldiers} Soldaten" : "") + $" – {workers} von {cap} Plätzen belegt.\nHäuser und Dorfzentren geben mehr Platz.";
-        Text = string.Join(" · ", parts) + $" · Arbeiter {_pop.Text}";
+        Text = string.Join(" · ", parts) + $" · {_pop.Text}";
 
         // 0.13: only what the bar does not show already (no tooltip repeating the bar).
         var all = items.Where(kv => kv.Value > 0 && Array.IndexOf(VillageRules.BarKeys, kv.Key) < 0)

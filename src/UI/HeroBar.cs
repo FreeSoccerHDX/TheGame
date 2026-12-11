@@ -208,6 +208,13 @@ public partial class HeroBar : Control
         _panel.Position = new Vector2(Left, Mathf.Round(bottom - _panel.Size.Y));
     }
 
+    /// <summary>0.36: the key that shows the hero (K if bound, else the inventory key E: the combined window).</summary>
+    static string HeroKey()
+    {
+        string k = Core.InputSetup.DescribeAction("toggle_character", 0, shortForm: true);
+        return !string.IsNullOrEmpty(k) ? k : Core.InputSetup.DescribeAction("toggle_inventory", 0, shortForm: true);
+    }
+
     void ShowProgress(HeroProgress g)
     {
         int level = g.Level, need = SkillRules.XpForNext(level), from = SkillRules.XpToReach(level);
@@ -217,7 +224,7 @@ public partial class HeroBar : Control
         _xp.Value = need <= 0 ? 1 : Math.Clamp((g.Xp - from) / (double)need, 0, 1);
         _xpText.Text = need <= 0 ? "Höchste Stufe" : $"{g.Xp - from} / {need} EP";
         int points = g.Points;
-        _points.Text = points > 0 ? $"{points} Skillpunkt{(points == 1 ? "" : "e")} (K)" : "";
+        _points.Text = points > 0 ? $"{points} Skillpunkt{(points == 1 ? "" : "e")} ({HeroKey()})" : "";
         var unlocked = SkillRules.UnlockedAbilities(g.Skills);
         string key = string.Join(",", unlocked.Select(a => a.Id));
         if (key == _shownAbilities) return;

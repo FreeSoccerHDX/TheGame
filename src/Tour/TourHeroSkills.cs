@@ -66,7 +66,7 @@ public partial class Main
             GD.Print($"[auto] heroskills: level {g.Level}, points {g.Points}, HUD '{hud}' ok={level && hud.StartsWith("Stufe 8") && hud.Contains("7 Skillpunkte")}");
 
             // 2) K, tab "Skillbäume", five nodes by click.
-            PressKey(Key.K);
+            PressHeroKey(); // 0.36: K is unbound, the hero is the right half of the window on E
             await Frames(4);
             var tabRect = w.ButtonRect("Tab" + CharacterWindow.TabSkills);
             if (tabRect.Size.X > 0) Click(tabRect.GetCenter());

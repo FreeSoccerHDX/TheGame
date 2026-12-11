@@ -249,8 +249,19 @@ public partial class Main
             p.AimOverride = CellScreen(fieldDef, field2.X, field2.Z, field2.Rotation, 0.2f);
             await Wait(0.35);
             string hover = $"{p.HoverTitle} | {p.HoverDetail}";
-            p.AimOverride = null;
             bool hoverOk = p.HoverDetail.Contains("mitarbeiten");
+            if (!hoverOk)
+            {
+                // A taller building of the long tour (a Lager) can stand between the low camera and the field: look from above.
+                rig.ZoomTo(9f, 75f);
+                await Wait(0.6);
+                p.AimOverride = CellScreen(fieldDef, field2.X, field2.Z, field2.Rotation, 0.2f);
+                await Wait(0.35);
+                hover += $" / from above: {p.HoverTitle} | {p.HoverDetail}";
+                hoverOk = p.HoverDetail.Contains("mitarbeiten");
+                rig.ZoomTo(9f, 40f);
+            }
+            p.AimOverride = null;
             StartUsingToWork(field2); // 0.15: the window opens, "Mitarbeiten" there
             bool started = await WaitFor(() => p.IsHeroWorking && p.HeroWorkId == field2.Id, 10);
             bool busy = await WaitFor(() => p.HeroWorkBusy && p.HeroWorkSwings > 0, 5);

@@ -38,6 +38,8 @@ public static class InputSetup
         new("build_rotate", "Gebäude drehen", GroupActions, new[] { "key:R" }),
         // 0.11: selects the next idle worker (also the HUD button "Untätige Arbeiter").
         new("select_idle_workers", "Untätige Arbeiter", GroupActions, new[] { "key:Period" }),
+        // 0.36: cycles through all own villagers (also those inside buildings); the camera jumps to each (UnitControl.SelectNextVillager).
+        new("select_next_villager", "Nächster Bewohner", GroupActions, new[] { "key:Comma" }),
         // 0.14: the hero attacks the nearest enemy (a click on an enemy does that too).
         new("attack_nearest", "Nächsten Gegner angreifen", GroupActions, new[] { "key:F" }),
         // Turning and tilting the camera are unbound by default (Q/E and R/F stay free); they can be bound in the options.
@@ -59,7 +61,8 @@ public static class InputSetup
         new("toggle_minimap", "Minikarte ein/aus", GroupInterface, new[] { "key:N" }),
         new("toggle_waypoint_list", "Wegpunkte-Liste", GroupInterface, new[] { "key:L" }),
         // 0.16: the character window with attributes and rune slots (CharacterWindow).
-        new("toggle_character", "Held: Werte und Runen", GroupInterface, new[] { "key:K" }),
+        // 0.36: unbound by default – the hero is the right half of the inventory window (E, HeroInventoryDock); can still be bound.
+        new("toggle_character", "Held (Inventar mit Heldenteil)", GroupInterface, Array.Empty<string>()),
         // 0.16: the hero's active abilities (unlocked in the skill trees; HeroBar).
         new("ability_1", "Fähigkeit 1 (Kampfschrei)", GroupActions, new[] { "key:1" }),
         new("ability_2", "Fähigkeit 2 (Wirbelschlag)", GroupActions, new[] { "key:2" }),

@@ -18,6 +18,8 @@ public partial class UpgradeSection : PanelContainer
 {
     readonly Label _title;
     readonly Label _detail;
+    readonly GridContainer _effects, _costs; // 0.36: what the next level brings and costs, as tables
+    string _detailPlain = "";
     readonly ProgressBar _bar;
     readonly Button _upgrade;
     readonly Button _cancel;
@@ -40,6 +42,12 @@ public partial class UpgradeSection : PanelContainer
         _detail.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _detail.CustomMinimumSize = new Vector2(230, 0);
         col.AddChild(_detail);
+        _effects = UiTables.Table(null, 13);
+        _effects.Name = "Effects";
+        col.AddChild(_effects);
+        _costs = UiTables.Table(null, 13);
+        _costs.Name = "Costs";
+        col.AddChild(_costs);
         _bar = UiTheme.WorkBar(230, 10);
         _bar.Visible = false;
         col.AddChild(_bar);
@@ -60,10 +68,13 @@ public partial class UpgradeSection : PanelContainer
     /// <summary>0.34: "Ausbauen" was pressed for a building (any window): Main lets the hero work on the upgrade.</summary>
     public static event System.Action<long> UpgradeRequested;
 
+    /// <summary>0.36: other windows (store upgrades) start an upgrade the hero should work on.</summary>
+    public static void RaiseRequested(long buildingId) => UpgradeRequested?.Invoke(buildingId);
+
     /// <summary>Text of the title line (tests).</summary>
     public string TitleText => _title.Text;
     /// <summary>Text of the detail lines (tests).</summary>
-    public string DetailText => _detail.Text;
+    public string DetailText => _detailPlain;
     /// <summary>The "Ausbauen" button (tests).</summary>
     public Button UpgradeButton => _upgrade;
 
@@ -78,18 +89,25 @@ public partial class UpgradeSection : PanelContainer
         int level = UpgradeRules.Level(b);
         _title.Text = $"Ausbau – Stufe {level} / {UpgradeRules.MaxLevel}";
         _bar.Visible = b.Upgrade != null;
+        UiTables.Fill(_costs, null);
+        UiTables.Fill(_effects, TableRules.UpgradeRows(b, def));
         _cancel.Visible = b.Upgrade != null;
         if (b.Upgrade != null)
         {
             double p = UpgradeRules.Progress(b, def);
             _bar.Value = p; // 0.31: the work bar runs 0..1
-            _detail.Text = $"Wird auf Stufe {level + 1} ausgebaut: {(int)(p * 100)} %\nArbeiter („Bauen“) oder du selbst bauen daran.\n{UpgradeRules.EffectText(b, def)}";
+            _detailPlain = $"Wird auf Stufe {level + 1} ausgebaut: {(int)(p * 100)} %\nArbeiter („Bauen“) oder du selbst bauen daran.\n{UpgradeRules.EffectText(b, def)}";
+            string onWay = UpgradeSupplyRules.MissingText(b); // 0.36: reserved materials on the way
+            _detail.Text = onWay.Length > 0
+                ? $"Wird auf Stufe {level + 1} ausgebaut – {UpgradeSupplyRules.TextMissing}: {onWay}\nReserviert im Lager; Träger („Transport“) bringen es, oder du bringst es selbst mit.\n{UpgradeRules.EffectText(b, def)}"
+                : $"Wird auf Stufe {level + 1} ausgebaut: {(int)(p * 100)} %\nArbeiter („Bauen“) oder du selbst bauen daran.\n{UpgradeRules.EffectText(b, def)}";
+            _detail.TooltipText = UpgradeSupplyRules.Tooltip;
             _upgrade.Visible = false;
             return;
         }
         if (level >= UpgradeRules.MaxLevel)
         {
-            _detail.Text = $"{UpgradeRules.TextMaxLevel}.\n" + (def.WorkerSlots > 0 && !GeneratorRules.UpgradesEfficiency(def) ? $"Arbeiter: {UpgradeRules.WorkerSlots(b, def)}" : $"Leistung: {GeneratorRules.Output(b, def):0} kW") // 0.32: generator
+            _detail.Text = _detailPlain = $"{UpgradeRules.TextMaxLevel}.\n" + (def.WorkerSlots > 0 && !GeneratorRules.UpgradesEfficiency(def) ? $"Arbeiter: {UpgradeRules.WorkerSlots(b, def)}" : $"Leistung: {GeneratorRules.Output(b, def):0} kW") // 0.32: generator
                 + (def.StorageSlots > 0 ? $" · Lagerplätze: {UpgradeRules.StorageSlots(b, def)}" : "");
             _upgrade.Visible = false;
             return;
@@ -99,12 +117,17 @@ public partial class UpgradeSection : PanelContainer
         var village = session?.Village;
         string missing = village == null ? "" : string.Join(", ", cost.Where(c => village.Count(team, c.Item) < c.Amount)
             .Select(c => $"{c.Amount - village.Count(team, c.Item)} {VillageRules.NameOf(c.Item)}"));
-        _detail.Text = $"Stufe {level + 1}: {UpgradeRules.EffectText(b, def)}\nKosten aus dem Dorflager: {UpgradeRules.CostText(cost)}"
+        _detail.TooltipText = "";
+        _detailPlain = $"Stufe {level + 1}: {UpgradeRules.EffectText(b, def)}\nKosten aus dem Dorflager (werden reserviert): {UpgradeRules.CostText(cost)}"
             + (missing.Length > 0 ? $"\nEs fehlen: {missing}" : "");
+        _detail.Text = $"Stufe {level + 1} bringt:";
+        var costRows = TableRules.CostRows(cost, village == null ? null : item => village.Count(team, item));
+        UiTables.Fill(_costs, new[] { new TableRow("Kosten aus dem Dorflager", "") }.Concat(costRows));
         _upgrade.Visible = true;
         _upgrade.Text = $"Auf Stufe {level + 1} ausbauen";
         _upgrade.Disabled = missing.Length > 0;
-        _upgrade.TooltipText = $"Arbeiter bauen den Ausbau wie eine kleine Baustelle ({UpgradeRules.Seconds(def, level + 1):0} s Arbeit); das Gebäude arbeitet weiter."
+        _upgrade.TooltipText = (missing.Length > 0 ? "Es fehlt Material:\n" + UiTables.Rich(costRows.Where(r => r.Tone == RowTone.Bad)) + "\n" : "") // 0.36: what is missing, in red
+            + "Die Materialien werden im Lager reserviert, Träger bringen sie zum Gebäude.\n" + $"Arbeiter bauen den Ausbau wie eine kleine Baustelle ({UpgradeRules.Seconds(def, level + 1):0} s Arbeit); das Gebäude arbeitet weiter."
             + (UpgradeRules.IronBars(def, level + 1) > 0 ? "\nEisenbarren: Minen an eisenhaltigen Hängen fördern Eisenerz,\nder Ofen schmilzt 2 Eisenerz zu 1 Eisenbarren. Dann ins Dorflager bringen." : ""); // 0.34
     }
 

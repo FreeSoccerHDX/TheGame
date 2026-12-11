@@ -10,9 +10,11 @@ namespace ModularSandbox.World;
 /// drop-offs with their gathering area). Shown for the build preview (PowerView.Ghost, set by
 /// BuildingView.ShowGhost — no build menu hook needed), for the building whose window is open
 /// (storage, village) and, fainter, for the building under the mouse. For a forester, hunter or
-/// gatherer whose window is open a small panel offers "Arbeitsbereich verschieben": the circle then
-/// follows the mouse (clamped so the house stays inside, at most on the edge), a left click sends
-/// SetWorkAreaCommand, right click or Esc cancels. Child of the WorldView (Attach from Main).
+/// gatherer whose window is open the window itself offers "Arbeitsbereich verschieben" (0.36: WorkAreaSection; the big
+/// panel at the top is gone): the circle then follows the mouse (clamped so the house stays inside, at most on the edge),
+/// a left click sends SetWorkAreaCommand, right click or Esc cancels. 0.36: while choosing, the camera looks down from
+/// above (free camera: WASD pans) and every window is closed; afterwards camera and windows come back. A small hint
+/// panel at the top says what to do. Child of the WorldView (Attach from Main).
 /// </summary>
 public partial class AreaOverlay : Node3D
 {
@@ -51,7 +53,10 @@ public partial class AreaOverlay : Node3D
     public bool SelectedShown => _rings[1]?.Node.Visible == true;
     public double SelectedRadius => _rings[1]?.R ?? 0;
     public (double X, double Z) SelectedCentre => _rings[1] == null ? (0, 0) : (_rings[1].X, _rings[1].Z);
-    public bool PanelShown => _panel != null && _panel.Visible;
+    /// <summary>The window of the shown building offers "Arbeitsbereich verschieben" (0.36: in the window, WorkAreaSection).</summary>
+    public bool PanelShown => _panelBuilding != 0;
+    /// <summary>0.36: the hint panel while choosing the area (tests).</summary>
+    public bool HintShown => _panel != null && _panel.Visible;
     /// <summary>Waiting for the click that places the work area of this building (0 = no).</summary>
     public long Moving => _moveBuilding;
 
@@ -87,6 +92,7 @@ public partial class AreaOverlay : Node3D
 
     public override void _ExitTree()
     {
+        if (_view?.Rig != null && IsInstanceValid(_view.Rig)) _view.Rig.PitchLimit = CameraRig.MaxPitch; // 0.36
         if (Current == this) Current = null;
         if (_panel != null && IsInstanceValid(_panel)) _panel.QueueFree();
     }
@@ -97,7 +103,7 @@ public partial class AreaOverlay : Node3D
         _panel = new PanelContainer { Name = "WorkArea", Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
         _panel.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
         _panel.GrowHorizontal = Control.GrowDirection.Both;
-        _panel.OffsetTop = 64;
+        _panel.OffsetTop = 136; // 0.36: below the "Freie Kamera" badge (the choice uses the free camera)
         var margin = new MarginContainer();
         foreach (var side in new[] { "left", "right" }) margin.AddThemeConstantOverride("margin_" + side, 12);
         foreach (var side in new[] { "top", "bottom" }) margin.AddThemeConstantOverride("margin_" + side, 6);
@@ -122,6 +128,7 @@ public partial class AreaOverlay : Node3D
             if (_panelBuilding != 0) _session?.Actions?.Send(new Net.SetWorkAreaCommand(_panelBuilding, 0, 0, true));
             CancelMove();
         };
+        _reset.Visible = false; // 0.36: "Zurücksetzen" is in the building window (WorkAreaSection)
         row.AddChild(_move);
         row.AddChild(_reset);
         box.AddChild(_title);
@@ -135,10 +142,16 @@ public partial class AreaOverlay : Node3D
     {
         var b = _session?.Buildings.Get(buildingId);
         if (b == null || !ForestryRules.AreaMovable(b.Def)) return;
+        if (_moveBuilding == 0) EnterChoosing(b); // 0.36: top-down view, windows closed
         _moveBuilding = buildingId;
     }
 
-    public void CancelMove() => _moveBuilding = 0;
+    public void CancelMove()
+    {
+        if (_moveBuilding == 0) return;
+        _moveBuilding = 0;
+        LeaveChoosing();
+    }
 
     /// <summary>Places the moved area at world (x, z) (the click; tests).</summary>
     public void CommitMove(double x, double z)
@@ -147,6 +160,72 @@ public partial class AreaOverlay : Node3D
         _session?.Actions?.Send(new Net.SetWorkAreaCommand(_moveBuilding, x, z));
         Core.AudioManager.Play(Core.Sfx.UiClick);
         _moveBuilding = 0;
+        LeaveChoosing();
+    }
+
+    // ---------------------------------------------------------------- 0.36: top-down view while choosing
+
+    bool _choosing, _savedFree, _savedInventory, _savedCombined;
+    float _savedPitch, _savedDistance;
+    long _savedStorage;
+
+    /// <summary>0.36: the top-down view of the area choice is on (tests).</summary>
+    public bool Choosing => _choosing;
+    /// <summary>0.36: highest camera pitch while choosing (degrees).</summary>
+    public const float TopDownPitch = 88f;
+
+    void EnterChoosing(Building b)
+    {
+        if (_choosing) return;
+        _choosing = true;
+        var rig = _view?.Rig;
+        if (rig != null)
+        {
+            _savedFree = rig.FreeMode;
+            _savedPitch = rig.TargetPitch;
+            _savedDistance = rig.TargetDistance;
+        }
+        _savedInventory = _hud?.Inventory.IsOpen == true;
+        _savedCombined = _hud != null && HeroInventoryDock.Find(_hud) is { Combined: true };
+        _savedStorage = _hud?.Storage.IsOpen == true ? _hud.Storage.BuildingId : 0;
+        if (_hud != null)
+        {
+            _hud.Build.Close();
+            _hud.Crafting.Close();
+            _hud.Storage.Close();
+            if (HeroInventoryDock.Find(_hud) is { } dock) dock.CloseAll();
+            _hud.Inventory.Close();
+            CharacterWindow.Find(_hud)?.Close();
+            VillageWindow.Find(_hud)?.Close();
+            StationWindow.Find(_hud)?.Close();
+            foreach (var c in _hud.GetChildren())
+                if (c is MachineWindow { IsOpen: true } m) m.Close();
+        }
+        if (rig == null) return;
+        var (cx, cz) = ForestryRules.AreaCentre(b);
+        double r = ForestryRules.WorkRadius(BuildingDatabase.Get(b.Def));
+        rig.SetFreeMode(true); // WASD and the window edge pan the camera, the hero stands
+        rig.PitchLimit = TopDownPitch;
+        rig.ZoomTo(Mathf.Clamp((float)(r * 3.2), 30f, 200f), TopDownPitch);
+        var view = _view;
+        rig.LookAway(() => new Vector3((float)(cx - view.OriginX), Mathf.Max(TileBuilder.SurfaceHeight(view.Generator, cx, cz), 0f), (float)(cz - view.OriginZ)));
+    }
+
+    void LeaveChoosing()
+    {
+        if (!_choosing) return;
+        _choosing = false;
+        var rig = _view?.Rig;
+        if (rig != null && IsInstanceValid(rig))
+        {
+            rig.PitchLimit = CameraRig.MaxPitch;
+            rig.ZoomTo(_savedDistance, _savedPitch);
+            rig.SetFreeMode(_savedFree);
+        }
+        if (_hud == null || _session?.Inventory == null || !_savedInventory) return;
+        if (_savedCombined && _savedStorage == 0 && HeroInventoryDock.Find(_hud) is { } dock) dock.Toggle();
+        else _hud.Inventory.Open(_session.Inventory);
+        if (_savedStorage != 0 && _session.Buildings.Get(_savedStorage) != null) _hud.Storage.Open(_savedStorage);
     }
 
     public override void _Input(InputEvent e)
@@ -190,7 +269,7 @@ public partial class AreaOverlay : Node3D
             if (_hud.Storage.IsOpen) selected = buildings.Get(_hud.Storage.BuildingId);
             if (selected == null && VillageWindow.Find(_hud) is { IsOpen: true } vw) selected = buildings.Get(vw.BuildingId);
         }
-        if (_moveBuilding != 0 && selected == null) _moveBuilding = 0;
+        if (_moveBuilding != 0 && selected == null) CancelMove(); // the building is gone (0.36: camera and windows come back)
         (double, double)? moveCentre = null;
         if (_moveBuilding != 0)
         {
@@ -210,27 +289,30 @@ public partial class AreaOverlay : Node3D
     {
         if (_panel == null) return;
         bool show = b != null && ForestryRules.AreaMovable(b.Def) && b.Construction == null;
-        _panel.Visible = show;
-        if (!show)
-        {
-            _panelBuilding = 0;
-            return;
-        }
-        _panelBuilding = b.Id;
+        _panelBuilding = show ? b.Id : 0;
+        _panel.Visible = show && _moveBuilding != 0; // 0.36: only the hint while choosing; the button is in the building window
+        if (!_panel.Visible) return;
         var def = BuildingDatabase.Get(b.Def);
-        _title.Text = $"Arbeitsbereich · {def?.Name ?? b.Def}";
-        string text = $"Radius {ForestryRules.WorkRadius(def):0} m";
-        if (b.Def == FoodRules.Forester)
+        _title.Text = $"Arbeitsbereich festlegen · {def?.Name ?? b.Def}";
+        _info.Text = "Klicke auf den Boden: dort liegt die Mitte · WASD oder Mausrand: Kamera schieben · Rechtsklick oder Esc: abbrechen";
+        _move.Text = "Abbrechen";
+    }
+
+    /// <summary>0.36: "Radius 16 m · 3 Setzlinge wachsen · 2 auf Lager" of a building's work area (building window).</summary>
+    public static string AreaInfo(Building b, WorldSession session)
+    {
+        var def = BuildingDatabase.Get(b?.Def);
+        if (def == null) return "";
+        string text = $"Radius {ForestryRules.WorkRadius(def):0} m" + (b.Food?.AreaSet == true ? " · verschoben" : " · um das Gebäude");
+        if (b.Def == FoodRules.Forester && session?.Changes != null)
         {
             var (cx, cz) = ForestryRules.AreaCentre(b);
             double r = FoodRules.ForestRange + 1;
-            int growing = _session.Changes.Find((id, s) => ForestryRules.IsSapling(s) && Math.Sqrt((s.Plant.X - cx) * (s.Plant.X - cx) + (s.Plant.Z - cz) * (s.Plant.Z - cz)) <= r).Count;
+            int growing = session.Changes.Find((id, s) => ForestryRules.IsSapling(s) && Math.Sqrt((s.Plant.X - cx) * (s.Plant.X - cx) + (s.Plant.Z - cz) * (s.Plant.Z - cz)) <= r).Count;
             int stock = Net.GameAuthority.StoredCount(b, ForestryRules.SaplingBroadleaf) + Net.GameAuthority.StoredCount(b, ForestryRules.SaplingConifer);
             text += $" · {growing} Setzlinge wachsen · {stock} auf Lager";
         }
-        _info.Text = _moveBuilding != 0 ? "Klicke auf den Boden, um die Mitte festzulegen" : text;
-        _move.Text = _moveBuilding != 0 ? "Abbrechen" : ForestryRules.TextMoveArea;
-        _reset.Visible = b.Food?.AreaSet == true && _moveBuilding == 0;
+        return text;
     }
 
     void Show(Ring ring, Building b, Color color, (double X, double Z)? centre)

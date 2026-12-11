@@ -23,6 +23,7 @@ public static class ForestryTests
         add("forestry 0.32: carriers haul the saplings out of felling piles although the sticks are full (near and far)", SaplingsPastFullSticks);
         add("forestry 0.34: no automatic regrowth on cleared stumps; a sapling lying in a bag 5-10 min takes root there (wild); blocked spots keep the item; saved", PileRegrowth);
         add("forestry 0.34: the hero pulls saplings out (reach, inventory, cell free again); a forester's sapling of another clan needs \"Benutzen\"", PullSaplings);
+        add("forestry 0.36: a replanted cell (sapling) is no tree: workers never chop the old natural tree there, harvest gives nothing, they pick a standing tree at once", PhantomTree);
         add("forestry 0.33: on worker levels 0-1 the forester's worker fetches saplings from felling bags himself and plants them; level 2 leaves it to the carriers", ForesterFetchesAtLowLevels);
     }
 
@@ -159,6 +160,36 @@ public static class ForestryTests
         Assert.False(forester.Food.AreaSet, "reset");
         Assert.True(w.Sink.Events.OfType<BuildingUpsertEvent>().Any(), "building synced");
         _ = uid;
+    }
+
+    static void PhantomTree()
+    {
+        // The node lookup still knows the natural tree of the cell (like the authority's cached work-area lists),
+        // but the stump was cleared and a sapling grows there now.
+        var w = Setup();
+        var phantom = AddTree(w, 10.5, 2.5);
+        var real = AddTree(w, 14.5, 2.5);
+        var next = AddTree(w, 22.5, 2.5);
+        w.Changes.ApplyState(phantom, new ResourceState(0, 5, NodeStatus.Active, 1000) { Plant = new TreePlant(10.2, 2.2, false, 1f, 1000, false) });
+        Assert.Equal(0, w.Changes.Harvest(phantom, 5, 0f, 1), "a growing sapling yields nothing");
+        Assert.True(w.Changes.TryGet(phantom, out var ps) && ForestryRules.IsSapling(ps), "the sapling stays a sapling");
+        long id = w.A.SpawnWorker(Team, 9, 2.5);
+        Assert.Equal(0, w.A.OrderUnits(Host, new UnitOrderCommand(new List<long> { id }, UnitOrder.Gather, 10.5, 2.5, phantom)), "a gather order on the sapling cell is refused");
+        // The real tree has one unit left: when it falls the worker looks for the next one around it.
+        w.Changes.Harvest(real, 5, 0f, 4);
+        Assert.Equal(1, w.A.OrderUnits(Host, new UnitOrderCommand(new List<long> { id }, UnitOrder.Gather, 14.5, 2.5, real)), "order on the standing tree");
+        var u = w.A.Units.Get(id);
+        bool workedPhantom = false, wentNext = false;
+        for (int i = 0; i < 400 && !wentNext; i++)
+        {
+            w.Changes.Now += 0.1;
+            w.A.Tick(0.1);
+            if (u.Node == phantom) workedPhantom = true;
+            if (u.Node == next) wentNext = true;
+        }
+        Assert.True(w.Changes.IsDepleted(real), "the real tree fell");
+        Assert.False(workedPhantom, "never picks the sapling cell's old tree");
+        Assert.True(wentNext, $"picks the next standing tree (node {u.Node}, order {u.Order}, carry {u.CarryCount})");
     }
 
     static void Stumps()

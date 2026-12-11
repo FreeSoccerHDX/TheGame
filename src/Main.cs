@@ -119,6 +119,8 @@ public partial class Main : Node
         InputSetup.Register();
         GameData.LoadAll();
         PowerSection.Register(); // 0.16: network part of the building window (PowerSection.cs)
+        RegisterWindows36(); // 0.36: work area and occupants parts of the building window (MainWindows36.cs)
+        BuildingSettingsSection.Register(); // 0.36: priority and switched-off products (BuildingSettingsSection.cs)
         AddChild(new AudioManager { Name = "Audio" });
         BuildEnvironment();
         BuildUi();
@@ -635,6 +637,7 @@ public partial class Main : Node
         BindChat(); // 0.19 chat and admin commands (MainAdmin.cs)
         BindWaypoints(); // 0.32 map waypoints: view, map layer, compass, labels, window (MainWaypoints.cs)
         BindMinimap(); // 0.33 corner minimap, waypoint list, compass target, saved waypoint switch (MainMinimap.cs)
+        BindWindows36(); // 0.36 items to the selected worker from the inventory (MainWindows36.cs)
     }
 
     /// <summary>The player reached a clicked building: open its storage, its machine window or its own station window (centred, with the inventory).</summary>
@@ -643,7 +646,7 @@ public partial class Main : Node
         var def = BuildingDatabase.Get(building?.Def);
         if (def == null || _state != State.Playing || _session == null) return;
         if (VillageBuildingUsed(building, def)) return; // 0.11: sites, town centre, storehouse (MainVillage.cs)
-        if (def.StorageSlots > 0 || DefenseRules.IsTower(def)) // 0.31: the watchtower window (TowerSection)
+        if (def.StorageSlots > 0 || DefenseRules.IsTower(def) || def.Population > 0) // 0.31: the watchtower window (TowerSection); 0.36: houses (who sleeps inside, OccupantsSection)
         {
             if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
             StationWindow.Find(_hud)?.Close();
@@ -1146,7 +1149,8 @@ public partial class Main : Node
         }
         if (_state == State.Playing && e.IsActionPressed("toggle_inventory") && _session != null && !_overlay.IsOpen)
         {
-            _hud.Inventory.Toggle(_session.Inventory);
+            if (HeroInventoryDock.Find(_hud) is { } dock) dock.Toggle(); // 0.36: inventory and hero in one window
+            else _hud.Inventory.Toggle(_session.Inventory);
             AudioManager.Play(_hud.Inventory.IsOpen ? Sfx.InventoryOpen : Sfx.InventoryClose);
             GetViewport().SetInputAsHandled();
             return;
@@ -1295,6 +1299,7 @@ public partial class Main : Node
             _session.Buildings.Added += b => GD.Print($"[mp] building+ #{b.Id} {b.Def} at ({b.X}, {b.Z}) r{b.Rotation}");
             _session.Buildings.Removed += b => GD.Print($"[mp] building- #{b.Id}");
             _session.Buildings.Changed += b => GD.Print($"[mp] building~ #{b.Id} storage={InventoryText(b.Storage ?? new List<SlotData>())}");
+            _session.Actions.EventReceived += e => { if (e is NoticeEvent n) GD.Print($"[mp] notice: {n.Text}"); }; // 0.36: refusals in the client log
             MpWatchStations(); // crafting station orders and output (TourStations.cs)
             MpWatchUnits(); // 0.11: worker units (TourWorkers.cs)
             MpWatchVillage(); // 0.11: stockpile and construction sites (TourVillage.cs)
@@ -1373,7 +1378,6 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("tools")) await MpTools(); // 0.13 (TourTools.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("toolmaking")) await MpToolmaking(); // 0.15 (TourToolmaking.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("mine")) await MpMine(); // 0.13 (TourMine.cs)
-                if ((role is "a" or "walk") && InGame && MpRuns("iron")) await MpIron(); // 0.34 iron veins, upgrade costs, smelting (TourIron.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("terrain35")) await MpTerrain35(); // 0.35 mine snapped into a cliff, walking limit (TourTerrain35Mp.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("towncentre")) await MpTownCentre(); // 0.13 (TourTownCentre.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("fieldcare")) await MpFieldCare(); // 0.13 (TourFieldCare.cs)
@@ -1385,27 +1389,35 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("buildingui")) await MpBuildingUi(); // 0.15 building windows (TourBuildingUi.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("defense")) await MpDefense(); // 0.14 (TourDefense.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("walls")) await MpWalls(); // 0.31 stone walls, the hero builds lines (TourWalls.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("syncfix")) await MpSync36(); // 0.36 one event per wall line, far enemies synced 5x/s (TourSync36.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("foodstock")) await MpFoodStock(); // 0.15 (TourFoodStock.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("upgrades")) await MpUpgrades(); // 0.15 (TourUpgrades.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("economy")) await MpEconomy36(); // 0.36 priority, store levels, reserved materials (TourEconomy36.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("buildingwindows")) await MpBuildingWindows(); // 0.31 (TourBuildingWindows.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("stocktabs")) await MpStockTabs(); // 0.32 food caps per item, slot deposits (TourStockTabs.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("industry")) await MpIndustry(); // 0.16 power poles, steam engine (TourIndustry.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("runes")) await MpRunes(); // 0.16 runes (TourRunes.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("intelligence")) await MpIntelligence(); // 0.17 worker intelligence (TourIntelligence.cs); before heroskills, whose progress must stay for the save check
                 if ((role is "a" or "walk") && InGame && MpRuns("workerlevels")) await MpWorkerLevels(); // 0.30 worker intelligence levels 0-2 (TourWorkerLevels.cs); before heroskills
+                if (role == "a" && InGame && MpRuns("playtesth")) await MpPlaytest36H(); // 0.36 store history, worker ladder, scout raid (TourPlaytest36H.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("ui34")) await MpUi34(); // 0.34 maximum health from "Leben" (TourUi34.cs); before heroskills, whose progress must stay for the save check
                 if ((role is "a" or "walk") && InGame && MpRuns("heroskills")) await MpHeroSkills(); // 0.16 hero progression (TourHeroSkills.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("joblogic")) await MpJobLogic(); // 0.15 job logic (TourJobLogic.cs); last: fills the wood store
                 if ((role is "a" or "walk") && InGame && MpRuns("events")) await MpWorldEvents(); // 0.17 events and chains (TourWorldEvents.cs)
                 if (role == "host" && InGame && MpRuns("events")) await MpEventsHost(Left() - 20); // 0.17: the host answers too late
+                if ((role is "a" or "walk") && InGame && MpRuns("iron")) await MpIron(); // 0.34 iron veins, upgrade costs, smelting (TourIron.cs); 0.36: after the village steps, the mines stand at rock walls up to ~130 m away and the hero cannot always walk back
                 if ((role is "a" or "walk") && InGame && MpRuns("caves")) await MpCaves(); // 0.16 caves and bosses (TourCaves.cs); after the village steps: the hero ends at a cave entrance
                 if ((role is "a" or "walk") && InGame && MpRuns("factions")) await MpFactions(); // 0.17 NPC factions: visit and trade (TourFactions.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("scripts")) await MpScripts(); // 0.18 script mods: the server runs them (TourScripts.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("seasons")) await MpSeasons(); // 0.19 seasons, weather, forecast, lightning (TourSeasons.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("weapons")) await MpWeapons(); // 0.34 gear slots, Waffenwerkbank, bow, troops pay weapons (TourWeapons.cs)
                 if (role == "a" && InGame && MpRuns("troopstrike")) await MpTroopStrike(); // 0.33 soldiers' blows land at the swing's hit (TourSoldiers.cs)
+                if (role == "a" && InGame && MpRuns("projectiles")) await MpCombat36(); // 0.36 the hero's arrow hurts when it arrives (TourCombat36.cs)
                 if (role == "a" && InGame && MpRuns("perks")) await MpResearchPerks(); // 0.34 Wetterkunde, Gedankenlenkung (TourResearchPerks.cs)
                 if (role == "a" && InGame && MpRuns("buildings34")) await MpBuildings34(); // 0.34 timed tear-down by the hero (TourBuildings34.cs)
+                if (role == "a" && InGame && MpRuns("buildings36")) await MpBuildings36(); // 0.36 wrecked chest repaired, Flechtzaun line, 45° gate (TourBuildings36.cs)
+                if (role == "a" && InGame && MpRuns("windows36")) await MpWindows36(); // 0.36 items into a worker, "Rausholen" (TourWindows36.cs)
+                if (role == "a" && InGame && MpRuns("workerai36")) await MpWorkerAi36(); // 0.36 woodcutter hut area, fleeing worker with its wait reason (TourWorkerAi36.cs)
         if (role == "a" && InGame && MpRuns("interest")) await MpInterest(); // 0.20 interest management (TourInterest.cs); last: the hero jumps far away and back
                 if (role == "a" && InGame && MpRuns("farsim")) await MpFarSim(); // 0.30 stage 28: far machines (TourFarSim.cs); the hero jumps far away and back
             }
@@ -1665,6 +1677,7 @@ public partial class Main : Node
         ("upgrades", TourUpgrades), // 0.15 building upgrades, sawmill, entrances, mine and storehouse models (TourUpgrades.cs)
         ("buildingui", TourBuildingUi), // 0.15 building windows, player/village buildings, mill recipe (TourBuildingUi.cs)
         ("buildings34", TourBuildings34), // 0.34 hero only on the field, inside work, sleeping, timed tear-down, upgrade bar, drinking (TourBuildings34.cs)
+        ("workerai36", TourWorkerAi36), // 0.36 worker AI: woodcutter hut, wait reasons, felling bags, fleeing, hero auto-build (TourWorkerAi36.cs)
         ("profiler", TourProfiler), // 0.15 performance overlays F2+F / F2+T (TourProfiler.cs)
         ("joblogic", TourJobLogic), // 0.15 demand-driven gathering, store-blocked workers, stockpile caps (TourJobLogic.cs)
         ("industry", TourIndustry), // 0.16 power poles with a fixed range, steam engine, powered industry (TourIndustry.cs)
@@ -1676,6 +1689,7 @@ public partial class Main : Node
         ("events", TourWorldEvents), // 0.17 events and chains (TourWorldEvents.cs)
         ("intelligence", TourIntelligence), // 0.17 worker intelligence levels 3-4: rules, squads, rule alarm (TourIntelligence.cs)
         ("workerlevels", TourWorkerLevels), // 0.30 worker intelligence levels 0-2: start level, ladder, held workers (TourWorkerLevels.cs)
+        ("playtest36h", TourPlaytest36H), // 0.36 playtest H: research costs, scout raid, harvest, event signals, store history (TourPlaytest36H.cs)
         ("modmanager", TourModManager), // 0.18 mod manager, dependencies, data check, mods per world (TourModManager.cs)
         ("assetpacks", TourAssetPacks), // 0.18 asset packs: icon, sound and glb model from a mod (TourAssetPacks.cs)
         ("scripts", TourScripts), // 0.18 script mods: example dawn script, endless loop switched off (TourScripts.cs)
@@ -1714,8 +1728,14 @@ public partial class Main : Node
         ("ui34", TourUi34), // 0.34 UI and comfort: hover lines, tab "Spieler", free camera, sprint toggle, mouse sensitivity, Leben max (TourUi34.cs)
         ("deco", TourDeco), // 0.34 build menu "Deko": ten deco objects, low-poly models (TourDeco.cs)
         ("iron", TourIron), // 0.34 iron veins at mines, Eisen map layer, smelting iron bars, iron in level-3 upgrades (TourIron.cs)
+        ("mine36", TourMine36), // 0.36 mines only with their back against a rock wall, set ~2 m into it (TourMine36.cs)
         ("weapons", TourWeapons), // 0.34 weapon and tool slots, Waffenwerkbank, bow and arrows, Waffenschmiede, troops pay weapons, cave hotbar (TourWeapons.cs)
         ("troopcontrol", TourTroopControl), // 0.34 stances, hold, patrol points, rally flag, archers in towers (TourTroopControl.cs)
+        ("buildings36", TourBuildings36), // 0.36 gates at 45°, diagonal wall preview, buildings below 20 % repair first, Flechtzaun (TourBuildings36.cs)
+        ("windows36", TourWindows36), // 0.36 inventory+hero window on E, items to workers, "," villagers, "Rausholen", work area in the window (TourWindows36.cs)
+        ("combat36", TourCombat36), // 0.36 arrows hurt on arrival, walls block archers, safe respawn, spear thrust and reach, rams out of walls (TourCombat36.cs)
+        ("display36", TourDisplay36), // 0.36 display feedback: tables in colour, real research totals, progress bars, missing material, Nahrung pro Stück, idle counter, key bar with F2, health rate, sapling pull bar (TourDisplay36.cs)
+        ("economy36", TourEconomy36), // 0.36 building priority, switched-off saplings, store levels, reserved upgrade materials, handling time, craft ingredients (TourEconomy36.cs)
     };
 
     HashSet<string> _tourOnly;

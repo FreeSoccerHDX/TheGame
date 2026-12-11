@@ -110,6 +110,23 @@
       ],
     },
     {
+      // 0.36 (playtest): the lone scout of an early faction raid (first age, before day 5): looks, fights weakly, goes home
+      "id": "bandit_scout",
+      "name": "Banditenspäher",
+      "plural": "Banditenspäher",
+      "health": 30,
+      "damage": 3,
+      "attackSeconds": 1.8,
+      "reach": 0.9,
+      "radius": 0.3,
+      "speed": 1.25,
+      "aggroDay": 8,
+      "aggroNight": 8,
+      "leash": 30,
+      "wanderRadius": 6,
+      "loot": [ { "item": "item.flint", "min": 1, "max": 2 } ],
+    },
+    {
       "id": "bandit_ram",
       "name": "Rammbock",
       "plural": "Rammböcke",

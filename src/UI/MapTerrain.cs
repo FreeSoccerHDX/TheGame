@@ -338,7 +338,7 @@ public sealed class MapTerrain : IDisposable
                     float strength = ModularSandbox.Game.VeinRules.MapStrength(vs);
                     if (vk != ModularSandbox.Game.VeinKind.None && strength > 0f)
                     {
-                        float ia = 0.55f + 0.4f * strength;
+                        float ia = 0.3f + 0.62f * Mathf.Sqrt(strength); // 0.36: patches fade out towards their rims
                         var ic = (vk == ModularSandbox.Game.VeinKind.Coal ? CoalColor.Lerp(CoalRich, strength) : IronColor.Lerp(IronRich, strength)) * Mathf.Clamp(shade, 0.9f, 1.1f);
                         iron[ri] = ToByte(ic.R);
                         iron[ri + 1] = ToByte(ic.G);

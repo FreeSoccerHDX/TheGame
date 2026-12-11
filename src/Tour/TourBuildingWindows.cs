@@ -172,7 +172,7 @@ public partial class Main
                 return;
             }
             _authority.StartUpgrade(0, tower.Id); // level 2: two places
-            _authority.AddUpgradeWork(tower, 1000);
+            _authority.AddUpgradeWorkSupplied(tower, 1000);
             // Two archers of our own (the village's workers may rest): ordered to the tower, they climb in.
             var twf = tower.GetFootprint();
             known = _session.Units.All.Select(u => u.Id).ToHashSet();

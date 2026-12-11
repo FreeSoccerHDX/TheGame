@@ -74,7 +74,7 @@ public partial class Main
     bool LocalAgeHidden(BuildingDef def)
     {
         if (def == null || _session?.Tech == null) return false;
-        if (TechTestGating && def.Category != VillageRules.Category) return false;
+        if (TechTestGating && !VillageRules.TestVillageBuilding(def)) return false;
         return TechDatabase.AgeIndex(def.Age) > TechRules.AgeIndex(_session.Tech.Of(VillageRules.LocalTeam));
     }
 

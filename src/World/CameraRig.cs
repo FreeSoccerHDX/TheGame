@@ -100,8 +100,13 @@ public partial class CameraRig : Node3D
     public void ZoomTo(float distance, float pitch)
     {
         _targetDistance = Mathf.Clamp(distance, MinDistance, MaxDistance);
-        _targetPitch = Mathf.Clamp(pitch, MinPitch, MaxPitch);
+        _targetPitch = Mathf.Clamp(pitch, MinPitch, PitchLimit);
     }
+
+    /// <summary>0.36: highest pitch ZoomTo may ask for (88° for the top-down view while a work area is placed; MaxPitch otherwise).</summary>
+    public float PitchLimit = MaxPitch;
+    /// <summary>0.36: the pitch and distance the camera eases to (to restore a view later).</summary>
+    public float TargetPitch => _targetPitch;
 
     public void RotateTo(float yaw) => _targetYaw = yaw;
 

@@ -147,6 +147,10 @@ public sealed partial class GameAuthority
 
     double _lodTimer;
 
+    /// <summary>
+    /// The ONE near test of the simulation levels (units, buildings, power, despawn): a point within
+    /// <paramref name="radius"/> of any player. 0.36: kept as the single place so 0.37 can add the players' camera points here.
+    /// </summary>
     bool NearAnyPlayer(double x, double z, double radius)
     {
         double r2 = radius * radius;
@@ -254,8 +258,9 @@ public sealed partial class GameAuthority
     }
 
     bool NodeCandidate(Unit u, UnitBrain b, ResourceId id, NodeFacts f) =>
-        id.Kind == u.GatherKind && f.Def != null && !Changes.IsDepleted(id) && !(b.HasSkip && b.Skip.Contains(id))
-        && (u.Carry == null || CarriesYieldOf(u, f.Def));
+        id.Kind == u.GatherKind && f.Def != null && !NodeGone(id) && !(b.HasSkip && b.Skip.Contains(id))
+        && (u.Carry == null || CarriesYieldOf(u, f.Def))
+        && ForestAllows(u, id, f) && !(u.Auto && RiseTo(u, f.X, f.Z) > MaxTargetRise) && !DangerAt(u.Team, f.X, f.Z); // 0.36: protected forest, woodcutter huts, slopes, danger
 
     /// <summary>Coarse units look for the next node within this radius of the last one (full simulation: UnitRules.NextNodeRadius).</summary>
     const double CoarseNextNodeRadius = 16;
@@ -609,7 +614,7 @@ public sealed partial class GameAuthority
         double x0 = tx * ObstacleTile, z0 = tz * ObstacleTile;
         foreach (var (id, f) in Nodes.Near(x0 + ObstacleTile / 2, z0 + ObstacleTile / 2, ObstacleTile * 0.71))
         {
-            if (f.X < x0 || f.X >= x0 + ObstacleTile || f.Z < z0 || f.Z >= z0 + ObstacleTile || Changes.IsDepleted(id)) continue;
+            if (f.X < x0 || f.X >= x0 + ObstacleTile || f.Z < z0 || f.Z >= z0 + ObstacleTile || NodeGone(id)) continue;
             int cx = Math.Clamp((int)Math.Floor((f.X - x0) / ObstacleCell), 0, ObstacleTileCells - 1);
             int cz = Math.Clamp((int)Math.Floor((f.Z - z0) / ObstacleCell), 0, ObstacleTileCells - 1);
             (t.Cells[cz * ObstacleTileCells + cx] ??= new List<(double, double, double)>(1)).Add((f.X, f.Z, f.ReachRadius));
@@ -700,7 +705,7 @@ public sealed partial class GameAuthority
             _sepUnit[active] = u;
             _sepX[active] = u.X;
             _sepZ[active] = u.Z;
-            _sepW[active] = u.Activity == UnitActivity.Work ? 0.2 : 1; // working units stand their ground; walking ones step aside
+            _sepW[active] = u.Kind == WarbandRules.BanditRam || u.Kind == MilitaryRules.Ram ? 0.02 : u.Activity == UnitActivity.Work ? 0.2 : 1; // working units stand their ground; walking ones step aside; 0.36: rams are not shoved (into walls)
             _sepId[active] = u.Id;
             active++;
             int cx = (int)Math.Floor(u.X), cz = (int)Math.Floor(u.Z);
@@ -830,6 +835,13 @@ public sealed partial class GameAuthority
     readonly List<UnitPose> _poseBuf = new();
     readonly List<int> _gone = new();
 
+    /// <summary>
+    /// 0.36 (playtest: "nahe Wölfe und Banditen teleportieren sich"): enemies and soldiers run fast and turn often, so
+    /// they go out with every sync (5 a second) in the whole interest area, not only within FastSyncRadius. They are few
+    /// compared with workers, so the traffic stays small.
+    /// </summary>
+    static bool FastSyncAlways(Unit u) => CombatRules.IsHostile(u) || MilitaryRules.IsSoldier(u);
+
     /// <summary>Every UnitSyncInterval: per player the units in its interest area — catch-up state and moved positions.</summary>
     void SendUnitMoves()
     {
@@ -857,7 +869,7 @@ public sealed partial class GameAuthority
                     Sink.Send(netId, new UnitUpsertEvent(u.Clone()));
                 }
                 // Farther units once a second (staggered by id).
-                if (d2 > fast2 && (_syncCount + u.Id) % 5 != 0) continue;
+                if (d2 > fast2 && !FastSyncAlways(u) && (_syncCount + u.Id) % 5 != 0) continue;
                 var pose = new UnitPose(u.Id, Math.Round(u.X, 2), Math.Round(u.Z, 2), u.Facing, u.VX, u.VZ, u.Activity);
                 if (w.Sent.TryGetValue(u.Id, out var s) && Math.Abs(s.X - pose.X) < 0.01 && Math.Abs(s.Z - pose.Z) < 0.01 && s.Activity == pose.Activity
                     && Math.Abs(s.Facing - pose.Facing) < 0.05f && (s.VX != 0 || s.VZ != 0) == (pose.VX != 0 || pose.VZ != 0)) continue;

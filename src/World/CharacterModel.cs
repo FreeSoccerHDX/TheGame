@@ -402,7 +402,7 @@ public partial class CharacterModel : Node3D
         float stroke = 0.5f + 0.5f * s; // 0..1 over a swim stroke
 
         Span<float> pose = stackalloc float[Channels];
-        if (_work > 0f) SamplePose(_toolClass == "pickaxe" ? PickaxeKeys : _toolClass == "hammer" ? HammerKeys : _toolClass == "pull" ? PullKeys : _toolClass == DrinkTool ? DrinkKeys : AxeKeys, _workPhase, pose); // 0.34: pulling saplings, drinking
+        if (_work > 0f) SamplePose(KeysOf(_toolClass), _workPhase, pose); // 0.34: pulling saplings, drinking; 0.36: the spear thrusts
         float w = _work;
         float bend = pose[Bend];
 
@@ -529,6 +529,29 @@ public partial class CharacterModel : Node3D
     static readonly float[] DrinkLift = { -0.05f, 0.00f, 0.00f, 0.80f, -0.30f, 1.85f, 0.60f, 0.80f, 0.30f, 1.85f, 0.25f };
     static readonly float[] DrinkSip = { 0.06f, 0.00f, 0.38f, 0.95f, -0.32f, 2.10f, 0.70f, 0.95f, 0.32f, 2.10f, 0.15f };
     static readonly float[][] DrinkKeys = { DrinkScoop, DrinkScoop, DrinkLift, DrinkSip, DrinkSip, DrinkScoop };
+
+    // 0.36 (playtest: "attacking with the spear looks odd, he strikes like with a club"): a thrust. The spear stays level
+    // (arm + elbow + wrist ≈ 1.55 rad points the shaft's tip forward), the hand draws back to the hip, then the arm
+    // shoots straight forward with the body leaning in; the left hand guides the shaft in front.
+    static readonly float[] SpearReady = { -0.08f, 0.15f, -0.10f, 0.35f, 0.12f, 0.90f, 0.30f, 0.55f, -0.15f, 0.90f, 0.25f };
+    static readonly float[] SpearDraw = { 0.06f, -0.35f, -0.15f, -0.15f, 0.20f, 1.45f, 0.25f, 0.70f, -0.20f, 1.00f, 0.20f };
+    static readonly float[] SpearThrust = { -0.32f, 0.30f, 0.05f, 1.30f, 0.02f, 0.05f, 0.20f, 1.20f, -0.10f, 0.30f, 1.00f };
+    static readonly float[] SpearHold = { -0.30f, 0.28f, 0.04f, 1.20f, 0.02f, 0.12f, 0.23f, 1.10f, -0.10f, 0.35f, 0.90f };
+    static readonly float[][] SpearKeys = { SpearReady, SpearReady, SpearDraw, SpearThrust, SpearHold, SpearReady };
+
+    /// <summary>0.36: the keys of a tool's work swing (the spear thrusts).</summary>
+    static float[][] KeysOf(string toolClass) => toolClass switch
+    {
+        "pickaxe" => PickaxeKeys,
+        "hammer" => HammerKeys,
+        "pull" => PullKeys,
+        DrinkTool => DrinkKeys,
+        "spear" => SpearKeys,
+        _ => AxeKeys,
+    };
+
+    /// <summary>0.36: true when the figure's swing is a thrust (tests).</summary>
+    public bool Thrusts => _toolClass == "spear";
 
     static void SamplePose(float[][] keys, float phase, Span<float> pose)
     {

@@ -108,6 +108,8 @@ public sealed class GameSettings
     public float MinimapMetresPerPixel { get; set; } = Game.MinimapRules.DefaultMetresPerPixel;
     /// <summary>0.33: map waypoints shown on map, minimap, compass and in the world (the map switch "Wegpunkte"; saved).</summary>
     public bool ShowMapWaypoints { get; set; } = true;
+    /// <summary>0.36: an idle hero starts building construction sites within a few metres by himself (MainHeroAutoBuild.cs).</summary>
+    public bool HeroAutoBuild { get; set; } = true;
 
     /// <summary>
     /// 0.34: mouse sensitivity for turning the camera (middle mouse) and looking around in first person, as a factor:

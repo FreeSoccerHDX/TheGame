@@ -144,6 +144,7 @@ public sealed partial class GameAuthority
     bool KeepGatheringAfterDeposit(Unit u, string item)
     {
         if (!u.Auto || u.Order != UnitOrder.Gather || DepositOverride != null || string.IsNullOrEmpty(item)) return true;
+        if (_brains.TryGetValue(u.Id, out var hb) && hb.HaulPile != 0) return true; // 0.36: the felling bag is carried away first
         int free = FreeOf(u.Team, item, fresh: false);
         return JobRules.KeepGathering(free, Math.Max(1, GatherersOf(u.Team, u.GatherKind)), WorkerCarryCapacity(u.Team));
     }

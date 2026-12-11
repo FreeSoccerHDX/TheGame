@@ -164,8 +164,8 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
     void Place(Node3D node, Footprint f, int rotation)
     {
         node.Position = new Vector3((float)(f.CenterX - _view.OriginX), GroundOf(f), (float)(f.CenterZ - _view.OriginZ));
-        // Quarter turns clockwise seen from above = negative yaw.
-        node.Rotation = new Vector3(0f, -rotation * Mathf.Pi * 0.5f, 0f);
+        // Quarter turns clockwise seen from above = negative yaw (0.36: 45° turns too).
+        node.Rotation = new Vector3(0f, -Mathf.DegToRad(BuildAngle.Degrees(rotation)), 0f);
     }
 
     // ---------------------------------------------------------------- ghost
@@ -187,7 +187,9 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             CullMode = BaseMaterial3D.CullModeEnum.Back,
         };
-        if (_ghost == null || _ghostDef != def.Id)
+        bool diagonal = BuildAngle.Diagonal(rotation) && BuildAngle.AllowsDiagonal(def); // 0.36: a gate at 45°
+        string ghostKey = diagonal ? def.Id + "@45" : def.Id;
+        if (_ghost == null || _ghostDef != ghostKey)
         {
             if (_ghost != null)
             {
@@ -200,7 +202,9 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
             var model = CreateModel(def);
             ApplyGhostMaterial(model);
             _ghost.AddChild(model);
-            // Footprint plate: one flat tile per cell, so the grid snapping is visible.
+            // Footprint plate: one flat tile per cell, so the grid snapping is visible (0.36: a 45° gate: the cells
+            // along its diagonal, √2 apart in the turned node and turned back onto the grid).
+            float step = diagonal ? Mathf.Sqrt2 : 1f;
             for (int cz = 0; cz < def.SizeZ; cz++)
             for (int cx = 0; cx < def.SizeX; cx++)
             {
@@ -209,12 +213,13 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
                     Mesh = new BoxMesh { Size = new Vector3(0.94f, 0.04f, 0.94f) },
                     MaterialOverride = _ghostMaterial,
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                    Position = new Vector3(cx - def.SizeX * 0.5f + 0.5f, 0.03f, cz - def.SizeZ * 0.5f + 0.5f),
+                    Position = new Vector3((cx - def.SizeX * 0.5f + 0.5f) * step, 0.03f, (cz - def.SizeZ * 0.5f + 0.5f) * step),
+                    Rotation = new Vector3(0f, diagonal ? Mathf.Pi * 0.25f : 0f, 0f),
                 });
             }
             if (EntranceMarker.Create(def) is { } door) _ghost.AddChild(door); // 0.15: the entrance with an arrow (UpgradeDecor.cs)
             AddChild(_ghost);
-            _ghostDef = def.Id;
+            _ghostDef = ghostKey;
         }
         _ghostMaterial.AlbedoColor = ok ? (far ? GhostFar : GhostOk) : GhostBlocked;
         GhostOkShown = ok;

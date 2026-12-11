@@ -110,6 +110,11 @@ public partial class UnitView
             SelectNextIdle();
             return true;
         }
+        if (e.IsActionPressed("select_next_villager")) // 0.36: all own villagers, also inside buildings (UnitControlVillagers.cs)
+        {
+            SelectNextVillager();
+            return true;
+        }
         if (e.IsActionPressed("attack_nearest")) // 0.14: the hero attacks the nearest enemy (UnitViewCombat)
             return AttackNearest(p);
         if (e.IsActionPressed("ui_cancel") && (_selected.Count > 0 || p.FreeCamSelected))
@@ -394,11 +399,15 @@ public partial class UnitView
         // 0.13: one worker selected: its tool and carry slots.
         _panel.SetUnit(units.Count == 1 && !MilitaryRules.IsSoldier(units[0]) ? units[0] : null, UnitRules.CarryCapacityWith(_view.Session?.Tech?.Modifier(LocalTeam, TechRules.KeyCarry) ?? 0));
         string title = TroopSelectionTitle(units) ?? (units.Count == 1 ? "1 Arbeiter ausgewählt" : $"{units.Count} Arbeiter ausgewählt"); // 0.30 military
-        var jobs = units.GroupBy(UnitRules.JobText).OrderByDescending(g => g.Count()).Select(g => $"{g.Count()}× {g.Key}");
+        var jobs = units.GroupBy(UnitRules.StatusText).OrderByDescending(g => g.Count()).Select(g => $"{g.Count()}× {g.Key}"); // 0.36: with the wait reason
+        var reasons = units.Select(u => u.WaitReason).Where(r => !string.IsNullOrEmpty(r)).Distinct().Take(3)
+            .Select(r => WaitReasons.Hint(r) is { } h ? $"{r}:\n{h}" : r);
+        _panel.SetJobsTooltip(string.Join("\n\n", reasons));
         var loads = units.Where(u => u.CarryCount > 0).GroupBy(u => u.Carry).Select(g => $"{g.Sum(u => u.CarryCount)} {ItemDatabase.NameOf(g.Key)}");
         string line = string.Join(" · ", jobs);
         string carry = string.Join(", ", loads);
         if (carry.Length > 0) line += $" · trägt {carry}";
+        if (units.Count == 1 && InsideText(units[0]) is { } inside) title += " · " + inside; // 0.36 (UnitControlVillagers.cs)
         _panel.SetSelection(title, line);
         // 0.17: the team's worker intelligence (skill tree "Führung") and the squads of the selection.
         var rules = _view.Session?.Village?.RulesOf(LocalTeam);

@@ -156,5 +156,6 @@ public partial class PlayerCharacter
         EndDown(); // 0.14: stands up, the screen fades in again (PlayerDeath.cs)
         if (_view != null && _view.Player == this) _view.TeleportPlayer(r.X, r.Z);
         else Teleport(r.X, r.Z);
+        SpawnShield.Attach(this); // 0.36: protected for a few seconds (RespawnRules.ProtectSeconds)
     }
 }

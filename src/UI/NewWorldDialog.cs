@@ -142,7 +142,7 @@ public partial class NewWorldDialog : Control
         foreach (int l in WorkerStarts) _workerStart.AddItem(ModularSandbox.Game.IntelligenceRules.LevelText(l) + (l == ModularSandbox.Game.IntelligenceRules.BaseLevel ? " (Standard)" : ""));
         _workerStart.Select(0);
         _workerStart.TooltipText = "Wie selbstständig die Arbeiter am Anfang sind. Stufe 2: suchen sich Arbeit selbst · Stufe 1: wiederholen nur Befehle · "
-            + "Stufe 0: führen nur einzelne Befehle aus. Höhere Stufen lernt der Held im Skillbaum „Führung“.";
+            + "Stufe 0: führen nur einzelne Befehle aus. Höhere Stufen erforscht das Dorf im Dorfzentrum.";
         AddRow(grid, "Arbeiter", _workerStart);
 
         _info = UiTheme.Label("", 14, UiTheme.TextDim);

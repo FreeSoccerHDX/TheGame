@@ -258,6 +258,11 @@ public sealed class HeroStore
 
     public string LastError { get; private set; }
     public bool FromFile { get; private set; }
+    /// <summary>
+    /// 0.36: the highest worker intelligence level the loaded heroes had learned as "Führung" skills (0 = none). Those skills
+    /// are gone (their points come back by themselves); the authority makes the levels village research once and clears this.
+    /// </summary>
+    public int LegacyWorkerLevel { get; set; }
     public IEnumerable<string> Players => _runes.Keys.Union(_progress.Keys).Distinct();
     /// <summary>0.17: the progress of every hero of the world (worker intelligence of the team, GameAuthority.Intelligence.cs).</summary>
     public IEnumerable<HeroProgress> AllProgress => _progress.Values;
@@ -299,6 +304,7 @@ public sealed class HeroStore
         {
             if (h == null || h.PlayerId == null) continue;
             RunesOf(h.PlayerId).Set(h.Runes);
+            LegacyWorkerLevel = Math.Max(LegacyWorkerLevel, IntelligenceRules.LegacyLevel(h.Skills)); // 0.36: before Set drops the unknown nodes
             if (h.Xp > 0 || h.Skills is { Count: > 0 } || h.Equipment?.Any(e => e != null) == true)
                 ProgressOf(h.PlayerId).Set(new HeroProgressData { Xp = h.Xp, Skills = h.Skills, Equipment = h.Equipment });
         }

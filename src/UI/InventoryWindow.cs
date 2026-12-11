@@ -41,6 +41,20 @@ public partial class InventoryWindow : Control
     public Func<Variant, bool> ForeignCanDrop { get; set; }
     /// <summary>A foreign drag was dropped on inventory slot (int); set by the StorageWindow.</summary>
     public Action<Variant, int> ForeignDrop { get; set; }
+    /// <summary>0.36: Shift+left click when no chest/stockpile is open (QuickMove null): give the slot to the selected worker. True if handled.</summary>
+    public Func<int, bool> QuickGive { get; set; }
+    /// <summary>0.36: hint line while <see cref="QuickGive"/> would act (null = no hint).</summary>
+    public Func<string> QuickGiveHint { get; set; }
+    /// <summary>0.36: a slot dropped outside the panel at a screen point: true = taken by something else (a worker, the hero half) instead of the ground.</summary>
+    public Func<int, Vector2, bool> ExternalDrop { get; set; }
+    /// <summary>0.36: text of the drag pill at a screen point outside the panel (null = "Ablegen"; "" = no pill).</summary>
+    public Func<Vector2, string> ExternalDropHint { get; set; }
+    /// <summary>0.36: a drag of this item started (the hero half shows the matching tab).</summary>
+    public event Action<string> DragStarted;
+    /// <summary>0.36: a rune or a piece of equipment was used by right click (the hero half shows where it went).</summary>
+    public event Action<string> SlotUsed;
+    /// <summary>0.36: the "Held" button in the header (combined window) was pressed.</summary>
+    public event Action HeroToggleRequested;
 
     public const int Columns = 6;
     public const float SlotSize = 72;
@@ -55,6 +69,8 @@ public partial class InventoryWindow : Control
     readonly Label _usage;
     readonly Label _storageHint;
     readonly Button _sort;
+    readonly Button _heroButton; // 0.36 combined window: show / hide the hero half
+    readonly Label _title;
     readonly ItemTooltip _tooltip;
     readonly InventoryDropZone _dropZone;
     readonly List<InventorySlot> _slots = new();
@@ -104,6 +120,7 @@ public partial class InventoryWindow : Control
         var title = UiTheme.Label("Inventar", 24, UiTheme.Text, bold: true);
         title.VerticalAlignment = VerticalAlignment.Center;
         header.AddChild(title);
+        _title = title;
         _usage = UiTheme.Label("", 14, UiTheme.TextDim);
         _usage.VerticalAlignment = VerticalAlignment.Center;
         _usage.SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -118,6 +135,15 @@ public partial class InventoryWindow : Control
         _sort.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Accent.Darkened(0.15f), 6, UiTheme.AccentHover, 1, 14, 4));
         _sort.Pressed += SortPressed;
         header.AddChild(_sort);
+
+        // 0.36: the combined window (key E): the hero half right of the items can be hidden while walking.
+        _heroButton = UiTheme.Button("Held ▸", 0, 34, 15);
+        _heroButton.Name = "HeroToggle";
+        _heroButton.FocusMode = FocusModeEnum.None;
+        _heroButton.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _heroButton.Visible = false;
+        _heroButton.Pressed += () => HeroToggleRequested?.Invoke();
+        header.AddChild(_heroButton);
 
         var close = UiTheme.Button("×", 34, 34, 22);
         close.FocusMode = FocusModeEnum.None;
@@ -142,7 +168,7 @@ public partial class InventoryWindow : Control
         _storageHint.Visible = false;
         col.AddChild(_storageHint);
 
-        _tooltip = new ItemTooltip { Name = "Tooltip" };
+        _tooltip = new ItemTooltip { Name = "Tooltip", ZIndex = 50 }; // 0.36: above the hero half of the combined window
         AddChild(_tooltip);
 
         EnsureSlots(24);
@@ -193,6 +219,69 @@ public partial class InventoryWindow : Control
 
     public Inventory Bound => _inventory;
 
+    /// <summary>0.36: the panel's place in the combined window (left half, fixed height); null = its own place at the right edge.</summary>
+    public void SetDock(Rect2? rect)
+    {
+        if (rect is { } r)
+        {
+            _panel.SetAnchorsPreset(LayoutPreset.TopLeft);
+            _panel.GrowHorizontal = GrowDirection.End;
+            _panel.GrowVertical = GrowDirection.End;
+            _panel.CustomMinimumSize = new Vector2(0, r.Size.Y);
+            _panel.Position = r.Position;
+            _panel.Size = new Vector2(_panel.GetCombinedMinimumSize().X, r.Size.Y);
+            Docked = true;
+            return;
+        }
+        if (!Docked) return;
+        Docked = false;
+        _panel.CustomMinimumSize = Vector2.Zero;
+        _panel.SetAnchorsPreset(LayoutPreset.CenterRight);
+        _panel.GrowHorizontal = GrowDirection.Begin;
+        _panel.GrowVertical = GrowDirection.Both;
+        _panel.OffsetLeft = _panel.OffsetRight = -ScreenMargin;
+        _panel.OffsetTop = _panel.OffsetBottom = 0;
+        _panel.ResetSize();
+    }
+
+    /// <summary>0.36: the panel sits in the combined window (<see cref="SetDock"/>).</summary>
+    public bool Docked { get; private set; }
+
+    /// <summary>0.36: width of the panel as laid out (for the combined window).</summary>
+    public float PanelWidth => _panel.GetCombinedMinimumSize().X;
+
+    /// <summary>0.36: the "Held" button of the combined window: hidden (null) or showing whether the hero half is open.</summary>
+    public void SetHeroButton(bool? heroShown)
+    {
+        _heroButton.Visible = heroShown != null;
+        if (heroShown == null)
+        {
+            _title.Text = "Inventar";
+            return;
+        }
+        _heroButton.Text = heroShown == true ? "Held ◂" : "Held ▸";
+        _heroButton.TooltipText = heroShown == true
+            ? "Heldenteil zuklappen: nur die Gegenstände sehen (zum Laufen und Verteilen)"
+            : "Heldenteil aufklappen: Werte, Ausrüstung, Runen und Skillbäume";
+        _title.Text = heroShown == true ? "Inventar und Held" : "Inventar";
+    }
+
+    /// <summary>0.36: text of the "Held" button ("" while hidden; tests).</summary>
+    public string HeroButtonText => _heroButton.Visible ? _heroButton.Text : "";
+    internal Button HeroButton => _heroButton;
+
+    /// <summary>0.36: the slot of an inventory drag (any inventory window); false for other drags.</summary>
+    public static bool TryGetDrag(Variant data, out int slot)
+    {
+        slot = -1;
+        if (data.VariantType != Variant.Type.Dictionary) return false;
+        var d = data.AsGodotDictionary();
+        if (!d.ContainsKey(DragOwnerKey) || !d.ContainsKey(DragSlotKey)) return false;
+        if (d[DragOwnerKey].AsGodotObject() is not InventoryWindow w || w._inventory == null) return false;
+        slot = d[DragSlotKey].AsInt32();
+        return slot >= 0 && slot < w._inventory.SlotCount;
+    }
+
     /// <summary>True while a slot of this window is being dragged.</summary>
     public bool IsDragging => _dragFrom >= 0;
 
@@ -233,8 +322,10 @@ public partial class InventoryWindow : Control
         // Safety net in case the drag-end notification was missed (e.g. window hidden mid-drag).
         if (_dragFrom >= 0 && !GetViewport().GuiIsDragging()) EndDrag();
         if (!Visible) return;
-        if (_storageHint.Visible != (QuickMove != null)) _storageHint.Visible = QuickMove != null;
-        string quickHint = QuickMoveHint ?? "Shift+Klick: hineinlegen"; // 0.32: the village window explains Shift/Ctrl+click
+        string giveHint = QuickMove == null ? QuickGiveHint?.Invoke() : null; // 0.36: a selected worker
+        bool hintShown = QuickMove != null || !string.IsNullOrEmpty(giveHint);
+        if (_storageHint.Visible != hintShown) _storageHint.Visible = hintShown;
+        string quickHint = giveHint ?? QuickMoveHint ?? "Shift+Klick: hineinlegen"; // 0.32: the village window explains Shift/Ctrl+click
         if (_storageHint.Text != quickHint) _storageHint.Text = quickHint;
         if (_dirty) Refresh();
         if (_dragFrom >= 0) UpdateDragFeedback();
@@ -313,7 +404,8 @@ public partial class InventoryWindow : Control
     /// <summary>Shift+left click on a slot: hands it to <see cref="QuickMove"/> (chest open). True if handled.</summary>
     internal bool QuickMoveSlot(int index)
     {
-        if (QuickMove == null || _inventory == null || index < 0 || index >= _inventory.SlotCount || _inventory[index].IsEmpty) return false;
+        if (_inventory == null || index < 0 || index >= _inventory.SlotCount || _inventory[index].IsEmpty) return false;
+        if (QuickMove == null) return QuickGive?.Invoke(index) == true; // 0.36: into the selected worker
         return QuickMove(index);
     }
 
@@ -351,11 +443,13 @@ public partial class InventoryWindow : Control
         if (!stack.IsEmpty && RuneRules.IsRune(stack.Item)) // 0.16: right click puts a rune into the first free rune slot
         {
             Actions.Send(new Net.SocketRuneCommand(index, -1));
+            SlotUsed?.Invoke(stack.Item); // 0.36
             return true;
         }
         if (!stack.IsEmpty && (EquipmentRules.IsEquipment(stack.Item) || GearRules.SlotFor(stack.Item) >= 0)) // 0.16: right click puts the item on (character window, tab Ausrüstung); 0.34 weapons and tools into their gear slot
         {
             Actions.Send(new Net.EquipCommand(index));
+            SlotUsed?.Invoke(stack.Item); // 0.36
             return true;
         }
         if (stack.IsEmpty || ItemDatabase.Get(stack.Item)?.IsConsumable != true) return false;
@@ -429,6 +523,7 @@ public partial class InventoryWindow : Control
         _dragPreview = MakeDragPreview(stack, out _dragDropHint);
         slot.SetDragPreview(_dragPreview);
         _slots[slot.Index].SetDragState(true, false);
+        DragStarted?.Invoke(stack.Item); // 0.36: the hero half shows the matching tab
         return new Godot.Collections.Dictionary { [DragSlotKey] = slot.Index, [DragOwnerKey] = this };
     }
 
@@ -458,6 +553,7 @@ public partial class InventoryWindow : Control
     internal void DropOutside(int from)
     {
         if (_inventory == null || from < 0 || from >= _inventory.SlotCount || _inventory[from].IsEmpty) return;
+        if (ExternalDrop?.Invoke(from, _pointer) == true) return; // 0.36: onto the selected worker
         RaiseDrop(from);
     }
 
@@ -485,7 +581,16 @@ public partial class InventoryWindow : Control
             if (target >= 0) _slots[target].SetDragState(false, true);
         }
         if (_dragDropHint != null && IsInstanceValid(_dragDropHint))
-            _dragDropHint.Visible = !_panel.GetGlobalRect().HasPoint(mouse);
+        {
+            bool outside = !_panel.GetGlobalRect().HasPoint(mouse);
+            string text = outside ? ExternalDropHint?.Invoke(mouse) : null; // 0.36: "Dem Arbeiter geben", nothing over the hero half
+            _dragDropHint.Visible = outside && text != "";
+            if (_dragDropHint.GetChildOrNull<Label>(0) is { } pillLabel)
+            {
+                string want = string.IsNullOrEmpty(text) ? "Ablegen" : text;
+                if (pillLabel.Text != want) pillLabel.Text = want;
+            }
+        }
     }
 
     static Control MakeDragPreview(ItemStack stack, out Control dropHint)

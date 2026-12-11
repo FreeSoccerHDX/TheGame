@@ -23,7 +23,7 @@ public static class CombatTests
         add("combat: the hero's weapon (club > axe > fists), reach and rate checked by the authority, loot pile at death", HeroHits);
         add("combat: wolves notice by the aggro radius, chase, bite, and give up at the leash (home, healed)", AggroLeash);
         add("combat: peaceful wolves run away and never bite", Peaceful);
-        add("combat: an attacked worker defends itself; right-click orders attack", WorkerDefends);
+        add("combat: an attacked worker runs away (0.36: no longer fights back); right-click orders attack", WorkerDefends);
         add("combat: a hurt worker flees to the town centre, heals there faster and goes back to work", WorkerFlees);
         add("combat: alarm gathers all workers at the town centre, all-clear sends them back", Alarm);
         add("combat: a dead worker drops its load and lowers the population", WorkerDies);
@@ -246,9 +246,8 @@ public static class CombatTests
             return w.A.Units.Get(id) == null || u.Order == UnitOrder.Flee || w.A.Units.Get(worker) == null;
         });
         Assert.True(Hits(w).Any(h => h.Target == worker && h.By == id), "the wolf bites the worker");
-        Assert.True(defended, "the worker fights back");
-        Assert.True(Hits(w).Any(h => h.Target == id && h.By == worker), "the worker hits the wolf");
-        Assert.True(w.A.Units.Get(id) == null || u.Order == UnitOrder.Flee, "the fight ends: wolf dead or worker fleeing");
+        Assert.False(defended, "0.36: the worker does not fight back");
+        Assert.True(u.Order == UnitOrder.Flee, "0.36: it runs away after the first bite");
         // Right-click: attack order for the selection.
         var w2 = Setup(px: -60, pz: 0);
         long a = w2.A.SpawnWorker(Team, 10, 10), b = w2.A.SpawnWorker(Team, 11, 10);
@@ -271,7 +270,7 @@ public static class CombatTests
         long id = w.A.SpawnEnemy(CombatRules.Wolf, 32, 0, 32, 0);
         Run(w, 10, () => u.Order == UnitOrder.Flee);
         Assert.Equal(UnitOrder.Flee, u.Order, "below 35 %: flees");
-        Assert.Equal("Flieht zum Dorfzentrum", UnitRules.JobText(u), "panel text");
+        Assert.Equal("Flieht in Sicherheit", UnitRules.JobText(u), "panel text");
         // The wolf turns shy (as if driven off) so the worker gets home.
         w.A.EnemyMode = EnemyMode.Peaceful;
         var f = w.Tc.GetFootprint();

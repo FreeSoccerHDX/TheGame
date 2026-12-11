@@ -62,6 +62,7 @@ public sealed partial class GameAuthority
         if (!WorkerFoodRules.IsHungry(u)) return false;
         if (WorkerFoodRules.IsStarving(u) && mayLeave && !AtFoodWork(u))
         {
+            SetWaitReason(u, WaitReasons.Starving); // 0.36 worker status
             StopWalking(b);
             u.Activity = UnitActivity.Idle;
             return true;

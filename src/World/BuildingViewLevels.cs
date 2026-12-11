@@ -53,7 +53,8 @@ public partial class BuildingView
         _baseCache[b.Id] = (b, y); // 0.31: picking reuses the placed height
         node.Position = new Vector3((float)(f.CenterX - _view.OriginX), y, (float)(f.CenterZ - _view.OriginZ));
         // Quarter turns clockwise seen from above = negative yaw.
-        node.Rotation = new Vector3(0f, -b.Rotation * Mathf.Pi * 0.5f, 0f);
+        node.Rotation = new Vector3(0f, -Mathf.DegToRad(BuildAngle.Degrees(b.Rotation)), 0f); // 0.36: gates also at 45°
+        UpdateDiagonalGate(node, b, def); // 0.36 (BuildingViewDiagonal.cs)
         node.Scale = new Vector3(1f, sy, 1f);
         UpdateSupports(node, b, def, y, sy);
         // 0.35: a finished mine at a cliff is set into the face (MineModels.SetIntoCliff); not the preview.

@@ -143,7 +143,23 @@ public partial class PlayerCharacter
     internal void RaiseBuildingUsed(Building building)
     {
         BuildingUseCount++;
+        // 0.36: Shift + click on a damaged building repairs it instead of using it (Main.VillageBuildingUsed).
+        RepairClick = _repairUseId != 0 && building != null && _repairUseId == building.Id && DefenseRules.NeedsRepair(building);
+        _repairUseId = 0;
         BuildingUsed?.Invoke(building);
+        RepairClick = false;
+    }
+
+    long _repairUseId;
+    /// <summary>0.36: true while BuildingUsed runs for a Shift-click on a damaged building: the hero repairs it.</summary>
+    public bool RepairClick { get; private set; }
+
+    /// <summary>0.36: walks to a damaged building and repairs it (Shift + click; tests). False = nothing to repair.</summary>
+    public bool StartRepair(Building building)
+    {
+        if (!DefenseRules.NeedsRepair(building) || !StartUsing(building)) return false;
+        _repairUseId = building.Id;
+        return true;
     }
 
     void InitGathering(WorldView view)
@@ -195,7 +211,8 @@ public partial class PlayerCharacter
         var pile = PickPile(screen);
         if (pile != null) return StartPickup(pile);
         var building = PickBuilding(screen);
-        if (building != null && RemoteUse?.Invoke(building) == true) return true; // 0.34 "Gedankenlenkung": a far building opens its research or upgrade at once
+        if (building != null && Input.IsKeyPressed(Key.Shift) && DefenseRules.NeedsRepair(building)) return StartRepair(building); // 0.36: Shift + click repairs
+        if (building != null && !DefenseRules.Wrecked(building) && RemoteUse?.Invoke(building) == true) return true; // 0.34 "Gedankenlenkung": a far building opens its research or upgrade at once
         if (building != null) return CanUse(building) && StartUsing(building); // 0.13: nothing to use: no walk
         var node = PickNode(screen);
         if (node != null) return StartGathering(node);
@@ -387,6 +404,13 @@ public partial class PlayerCharacter
                 : _buildSite == b.Id ? "Du baust hier mit · Arbeiter helfen, wenn „Bauen“ an ist"
                 : $"{BindingLabel("interact")} zum Mitbauen";
         }
+        else if (DefenseRules.Wrecked(b)) // 0.36: below 20 % the building does not work: a click repairs it
+        {
+            HoverTitle = $"{name} – {DefenseRules.TextWrecked} ({(int)(DefenseRules.Fraction(b) * 100)} %)";
+            HoverDetail = Swimming ? GameAuthority.TextInWater
+                : _buildSite == b.Id ? "Du reparierst · Arbeiter helfen, wenn „Bauen“ an ist"
+                : $"{BindingLabel("interact")} zum {DefenseRules.TextRepair} · unter 20 % arbeitet es nicht";
+        }
         else if (DefenseRules.IsTower(def)) // 0.31: a watchtower opens its window (crew, repair, upgrade)
         {
             HoverTitle = $"{name} – {(int)DefenseRules.Health(b)} / {(int)DefenseRules.MaxHealth(b)}";
@@ -413,7 +437,7 @@ public partial class PlayerCharacter
             HoverTitle = $"{name} – {BuildingUseRules.Verb(def)}";
             HoverDetail = _heroWorkId == b.Id
                 ? $"Du arbeitest hier mit ({HeroWorkRules.ActivityText(def.Id)}) · {BindingLabel("interact")}: Fenster öffnen"
-                : $"{BindingLabel("interact")}: Fenster öffnen (Vorrat, Arbeiter{(HeroWorkRules.HeroMayWork(def) ? ", mitarbeiten" : ", Waren hineinlegen")}) · {BuildingRoleRules.VillageLabel}"; // 0.15; 0.34: the hero works only on the field
+                : $"{BindingLabel("interact")}: Fenster öffnen (Vorrat, Arbeiter{(HeroWorkRules.HeroMayWork(def) ? ", mitarbeiten" : "")}) · {BuildingRoleRules.VillageLabel}"; // 0.15; 0.34: the hero works only on the field
             if (b.Def == FoodRules.Field && _session != null) // 0.13 field care: growth and "wird gepflegt"
                 HoverDetail += $" · {FieldCareRules.StatusText(b, _session.Changes.Now, _session.Units?.All)}";
         }
@@ -430,6 +454,9 @@ public partial class PlayerCharacter
         }
         string power = PowerInfo.Text(b, PowerView.Store?.All); // stage 24
         if (power.Length > 0) HoverDetail += (HoverDetail.Length > 0 ? " · " : "") + power;
+        // 0.36: a damaged building that does something else on a click: the repair stays reachable.
+        if (b.Construction == null && DefenseRules.NeedsRepair(b) && !DefenseRules.HeroRepairs(b) && _buildSite != b.Id && !Swimming)
+            HoverDetail += (HoverDetail.Length > 0 ? "\n" : "") + $"Umschalt + {BindingLabel("interact")}: {DefenseRules.TextRepair} ({(int)(DefenseRules.Fraction(b) * 100)} %)";
     }
 
     /// <summary>Stops walking to the water (no sip).</summary>

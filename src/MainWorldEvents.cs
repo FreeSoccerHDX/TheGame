@@ -52,6 +52,7 @@ public partial class Main
     {
         if (_eventActions != null) _eventActions.EventReceived -= OnWorldEventMessage;
         _eventActions = null;
+        _eventSounded.Clear(); // 0.36: entry ids start again in another world
         if (_session == null) return;
         EventPanel.Ensure(_hud, _session);
         _eventActions = _session.Actions;
@@ -63,7 +64,18 @@ public partial class Main
     {
         if (e is not WorldEventEvent { Entry: { } entry } || _hud == null || !EventRules.Of(entry, VillageRules.LocalTeam)) return; // 0.33: own team's
         if (entry.Chosen < 0) _hud.Feed.Message($"Ereignis: {entry.Title}", entry.Open);
+        // 0.36: a short signal for each new event, louder for important ones (bus "UI", volume slider "Oberfläche").
+        if (entry.Chosen < 0 && _eventSounded.Add((entry.Id, entry.Time))) // id + time: a reset log reuses ids
+        {
+            bool important = EventRules.Important(entry);
+            AudioManager.Play(important ? Sfx.EventAlert : Sfx.EventNotice);
+            EventSounds.Add((entry.Id, important));
+        }
     }
+
+    readonly System.Collections.Generic.HashSet<(long, double)> _eventSounded = new();
+    /// <summary>0.36 tests: the event signals played (entry id, important).</summary>
+    internal readonly System.Collections.Generic.List<(long Id, bool Important)> EventSounds = new();
 
     static void DrawWorldEvents(MapDrawContext c)
     {

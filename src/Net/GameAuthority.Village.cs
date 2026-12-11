@@ -62,7 +62,7 @@ public sealed partial class GameAuthority
     public int VillageCount(int team, string item) => Village?.Count(team, item) ?? 0;
 
     /// <summary>True for buildings where workers drop off what they carry (town centre, storehouse).</summary>
-    public bool IsDropOff(Building b) => b != null && b.Construction == null && VillageRules.IsDropOff(BuildingDatabase.Get(b.Def));
+    public bool IsDropOff(Building b) => b != null && b.Construction == null && VillageRules.IsDropOff(BuildingDatabase.Get(b.Def)) && !DefenseRules.Wrecked(b); // 0.36: not below 20 %
 
     /// <summary>True while a placed building is still a construction site.</summary>
     public bool IsConstructionSite(Building b) => b?.Construction != null;
@@ -322,8 +322,11 @@ public sealed partial class GameAuthority
         }
         if (b.Construction == null && !DefenseRules.NeedsRepair(b)) // 0.15: the hero builds on an upgrade (GameAuthority.Upgrades.cs)
         {
+            HeroSupplyUpgrade(netId, p, b); // 0.36: reserved materials; the hero's own ones count (GameAuthority.Economy36.cs)
+            string kind = b.UpgradeKind;
             if (AddUpgradeWork(b, work))
-                Sink?.Send(netId, new NoticeEvent($"{BuildingDatabase.Get(b.Def)?.Name ?? b.Def} ist jetzt Stufe {UpgradeRules.Level(b)}", false));
+                Sink?.Send(netId, new NoticeEvent(kind != null ? $"{StoreRules.KindName(kind)}: {BuildingDatabase.Get(b.Def)?.Name ?? b.Def} ist jetzt Stufe {StoreRules.LevelOf(b, kind)}"
+                    : $"{BuildingDatabase.Get(b.Def)?.Name ?? b.Def} ist jetzt Stufe {UpgradeRules.Level(b)}", false));
             return;
         }
         if (b.Construction == null) // 0.14: the hero repairs a damaged building (GameAuthority.Defense.cs)
@@ -350,7 +353,7 @@ public sealed partial class GameAuthority
         foreach (var b in Buildings.All.ToList())
         {
             var t = b.Training;
-            if (t == null || t.Queued <= 0 || b.Construction != null) continue;
+            if (t == null || t.Queued <= 0 || b.Construction != null || DefenseRules.Wrecked(b)) continue; // 0.36: training pauses below 20 %
             var def = BuildingDatabase.Get(b.Def);
             if (!VillageRules.Trains(def)) continue;
             int team = VillageRules.TeamOf(b);

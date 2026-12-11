@@ -85,30 +85,49 @@ public static class ControlTests
         Assert.Equal("noch 4:05", ControlRules.RemainingText(245), "short remaining");
         Assert.Equal("noch ca. 10 min", ControlRules.RemainingText(600), "long remaining in minutes");
 
-        // Updates every 0.5 s at 1 unit/s; shown value moves on smoothly between them.
+        // 0.36: updates every ~0.5 s with jitter, the server sends its speed (1 unit/s): the shown value moves on every
+        // frame, never goes backwards, and the time left only counts down (no "up and down" from network jitter).
         var c = new ProgressClock();
         Assert.Near(10, c.Observe("age.village", 10, 0, 1), 1e-9, "first update");
-        Assert.Near(10.25, c.Observe("age.village", 10, 0.25, 1), 1e-9, "extrapolated with the default rate");
-        Assert.Near(10.5, c.Observe("age.village", 10.5, 0.5, 1), 1e-9, "next update");
-        // The authority runs at half speed now (e.g. fewer workers): the rate follows.
-        c.Observe("age.village", 10.75, 1.0, 1);
-        c.Observe("age.village", 11.0, 1.5, 1);
-        c.Observe("age.village", 11.25, 2.0, 1);
-        Assert.True(c.Rate < 0.6 && c.Rate > 0.45, $"rate follows the authority (got {c.Rate})");
-        var left = c.Remaining(300, 2.0);
-        Assert.True(left is > 500 and < 650, $"remaining at half speed (got {left})");
-        // Extrapolation is capped.
-        Assert.True(c.Shown(10) <= 11.25 + c.Rate * ProgressClock.MaxAhead + 1e-9, "capped extrapolation");
-        // No change for a while: paused, no time left shown.
-        c.Observe("age.village", 11.25, 2.0 + ProgressClock.StallSeconds + 0.1, 1);
+        Assert.Near(10.25, c.Observe("age.village", 10, 0.25, 1), 0.02, "extrapolated with the server's speed");
+        double shownPrev = 0, leftPrev = double.MaxValue;
+        bool monotonic = true, countsDown = true;
+        var rnd = new Random(7);
+        double server = 10, nextUpdate = 0.5, sent = 0;
+        for (double now = 0.25; now < 20; now += 1.0 / 60)
+        {
+            server = 10 + now; // the authority's real progress
+            if (now >= nextUpdate) { sent = server; nextUpdate = now + 0.3 + rnd.NextDouble() * 0.5; } // jittery arrivals
+            else if (sent == 0) sent = 10;
+            double shownNow = c.Observe("age.village", sent, now, 1);
+            double leftNow = c.Remaining(300, now) ?? -1;
+            if (shownNow < shownPrev - 1e-12) monotonic = false;
+            if (leftNow > leftPrev + 1e-9) countsDown = false;
+            shownPrev = shownNow;
+            leftPrev = leftNow;
+            Assert.True(Math.Abs(shownNow - server) < 1.2, $"shown stays near the server ({shownNow:0.00} vs {server:0.00})");
+        }
+        Assert.True(monotonic, "never backwards with jittery updates");
+        Assert.True(countsDown, "time left only counts down");
+        Assert.Near(1, c.Rate, 1e-9, "rate is the server's");
+        // An update behind the shown value does not pull it back.
+        double before = c.Shown(20);
+        Assert.True(c.Observe("age.village", before - 0.4 > sent ? before - 0.4 : sent, 20.01, 1) >= before, "no jump back on a late update");
+        // Waiting (rate 0): paused, no time left, the value stays.
+        double held = c.Observe("age.village", c.Shown(20), 20.5, 0);
         Assert.True(c.Paused, "paused");
-        Assert.Equal<double?>(null, c.Remaining(300, 5), "no remaining time while paused");
-        Assert.Near(11.25, c.Shown(6), 1e-9, "paused value stays");
-        // Moving again ends the pause; another job restarts the clock.
-        c.Observe("age.village", 11.5, 5.0, 1);
-        Assert.False(c.Paused, "moving again");
-        Assert.Near(0, c.Observe("age.craft", 0, 6, 2), 1e-9, "new job");
-        Assert.Near(2, c.Rate, 1e-9, "new job starts with the default rate");
+        Assert.Equal<double?>(null, c.Remaining(300, 21), "no remaining time while paused");
+        Assert.Near(held, c.Observe("age.village", held - 0.1 > 0 ? c.Shown(21) : held, 22, 0), 1e-9, "paused value stays");
+        // Half speed from the server: the time left doubles at once, no guessing.
+        c.Observe("age.village", c.Shown(22) + 0.01, 22.1, 0.5);
+        var left = c.Remaining(300, 22.1);
+        Assert.True(left is > 500 and < 600, $"remaining at half speed (got {left})");
+        // A far-behind display (join) snaps forward; another job or a restart starts over.
+        var j = new ProgressClock();
+        j.Observe("age.town", 5, 0, 2);
+        Assert.Near(50, j.Observe("age.town", 50, 0.1, 2), 0.5, "big catch-up snaps");
+        Assert.Near(0, c.Observe("age.craft", 0, 23, 2), 1e-9, "new job");
+        Assert.Near(2, c.Rate, 1e-9, "new job uses its server speed");
 
         // The age job of a queue: the running one.
         var t = new TechTeamData { Team = 1 };

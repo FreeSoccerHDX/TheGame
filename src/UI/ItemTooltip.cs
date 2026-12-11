@@ -20,6 +20,11 @@ public partial class ItemTooltip : PanelContainer
     readonly Label _tool;
     readonly Label _food;
     readonly Label _eatHint;
+    readonly GridContainer _effects; // 0.36: food values and rune/equipment effects as a table (green good, red bad)
+    readonly Label _perPiece; // 0.36: "Nahrung pro Stück: 10"
+
+    /// <summary>0.36 (tests): the effect table and the food-per-piece line as plain text.</summary>
+    public string EffectsText => UiTables.PlainOf(_effects) + (_perPiece.Visible ? "\n" + _perPiece.Text : "");
 
     public ItemTooltip()
     {
@@ -42,6 +47,9 @@ public partial class ItemTooltip : PanelContainer
         _tool = UiTheme.Label("", 13, UiTheme.Text);
         _food = UiTheme.Label("", 13, UiTheme.Text);
         _eatHint = UiTheme.Label("", 13, UiTheme.AccentHover);
+        _effects = UiTables.Table(null, 13);
+        _effects.Name = "Effects";
+        _perPiece = UiTheme.Label("", 13, UiTheme.TextDim);
 
         foreach (var c in new Control[] { _name, _category, _description })
         {
@@ -51,7 +59,7 @@ public partial class ItemTooltip : PanelContainer
         v.AddChild(UiTheme.Spacer(3));
         v.AddChild(_rule);
         v.AddChild(UiTheme.Spacer(2));
-        foreach (var c in new Control[] { _stack, _tool, _food, _eatHint })
+        foreach (var c in new Control[] { _stack, _tool, _food, _effects, _perPiece, _eatHint })
         {
             c.MouseFilter = MouseFilterEnum.Ignore;
             v.AddChild(c);
@@ -78,6 +86,9 @@ public partial class ItemTooltip : PanelContainer
         if (tool) _tool.Text = $"Werkzeug: {ItemText.ToolClass(def.ToolClass)} · Tempo ×{ItemText.Decimal(def.ToolPower)}"
             + (def.Wears ? "\n" + ToolWear.Text(stack.Item, stack.Wear) : "") // 0.13
             + (ToolMakingRules.TooltipText(def) is { Length: > 0 } make ? "\n" + make : ""); // 0.15 toolmaking
+        if (tool && CombatRules.WeaponOf(def) is { } fights) // 0.36: damage, tempo and attack range of every weapon and tool
+            _tool.Text += $"\nKampf: Schaden {ItemText.Decimal(fights.Damage)} · {ItemText.Decimal(fights.Seconds)} s je Schlag · {WeaponReachText.OfItem(def)}"
+                + (GearRules.ToolAsWeaponFactor < 1f && def.Damage <= 0 ? $" – ohne Waffe im Waffenplatz ×{ItemText.Decimal(GearRules.ToolAsWeaponFactor)}" : "");
 
         bool food = def != null && def.IsConsumable;
         _food.Visible = _eatHint.Visible = food;
@@ -86,22 +97,29 @@ public partial class ItemTooltip : PanelContainer
             _eatHint.Visible = true;
             _eatHint.Text = "Rechtsklick: neben dir pflanzen";
         }
+        var effectRows = new System.Collections.Generic.List<TableRow>();
+        _food.Visible = false; // 0.36: the food values are rows of the table now
+        _perPiece.Text = DisplayTexts.FoodPerPiece(stack.Item);
+        _perPiece.Visible = _perPiece.Text != "";
         if (food)
         {
             _food.Text = ItemText.Nutrition(def.Food, def.Water);
+            effectRows.AddRange(TableRules.FoodRows(def));
             _eatHint.Text = def.Food > 0f ? "Rechtsklick: essen" : "Rechtsklick: trinken";
         }
         if (RuneRules.IsRune(stack.Item)) // 0.16 runes: rarity, effects, stacking
         {
             _tool.Visible = _eatHint.Visible = true;
-            _tool.Text = RuneRules.TooltipText(stack.Item);
+            _tool.Text = RuneDatabase.Rarity(RuneDatabase.Get(stack.Item)?.Rarity).Name + " · Runenplatz des Helden\nStapelung: " + RuneDatabase.Get(stack.Item)?.Stacking.Text(); // 0.36: effects in the table
+            effectRows.AddRange(TableRules.FromLines(RuneRules.EffectLines(stack.Item)));
             _eatHint.Text = "Rechtsklick: in einen freien Runenplatz setzen (Held: Taste K)";
             _category.AddThemeColorOverride("font_color", new Color(RuneDatabase.Rarity(RuneDatabase.Get(stack.Item)?.Rarity).Color));
         }
         if (EquipmentRules.IsEquipment(stack.Item)) // 0.16 equipment: slot and effects
         {
             _tool.Visible = _eatHint.Visible = true;
-            _tool.Text = EquipmentRules.TooltipText(stack.Item);
+            _tool.Text = "Ausrüstung · " + EquipmentRules.SlotName(EquipmentRules.SlotOf(stack.Item)); // 0.36: effects in the table
+            effectRows.AddRange(TableRules.FromLines(EquipmentRules.EffectLines(stack.Item)));
             _eatHint.Text = "Rechtsklick: anlegen (Held: Taste K, Ausrüstung)";
         }
         if (GearRules.SlotFor(stack.Item) is var gear and >= 0) // 0.34: weapon and tool slots
@@ -114,6 +132,7 @@ public partial class ItemTooltip : PanelContainer
             _eatHint.Visible = true;
             _eatHint.Text = "Munition für den Bogen im Waffenplatz – jeder Schuss braucht einen Pfeil";
         }
+        UiTables.Fill(_effects, effectRows);
         ResetSize();
     }
 }

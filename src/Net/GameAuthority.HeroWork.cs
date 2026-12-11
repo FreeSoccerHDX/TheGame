@@ -212,7 +212,7 @@ public sealed partial class GameAuthority
             {
                 if (Room(b, FoodRules.Apple) < 1) return false;
                 var f = b.GetFootprint(def);
-                if (j.Node == null || !ResourceId.TryParse(j.Node, out var nid) || Changes.IsDepleted(nid))
+                if (j.Node == null || !ResourceId.TryParse(j.Node, out var nid) || NodeGone(nid))
                 {
                     j.Node = HeroAppleTree(b, s, f, now);
                     if (j.Node == null) return false; // no tree with apples near
@@ -359,7 +359,7 @@ public sealed partial class GameAuthority
         double bestD = double.MaxValue;
         foreach (var (id, facts) in Nodes.Near(f.CenterX, f.CenterZ, FoodRules.GatherRange))
         {
-            if (id.Kind != ResourceKind.Tree || facts.Def?.Id != ResourceDatabase.BroadleafTree || Changes.IsDepleted(id)) continue;
+            if (id.Kind != ResourceKind.Tree || facts.Def?.Id != ResourceDatabase.BroadleafTree || NodeGone(id)) continue;
             string key = id.ToString();
             if (picked.Contains(key)) continue;
             double d = FoodDist(facts.X, facts.Z, f.CenterX, f.CenterZ);

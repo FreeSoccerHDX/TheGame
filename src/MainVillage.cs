@@ -34,13 +34,14 @@ public partial class Main
         bool testSites = _args.Has("shots") || _args.Has("mp-test") || _args.Has("village-sites-only");
         InitCombat(authority, save, testSites); // 0.14 (MainCombat.cs)
         // 0.31: in the test modes the stone defence is built as sites too (the hero builds a wall line, TourWalls.cs).
-        authority.ConstructionSites = testSites ? def => def.Category == VillageRules.Category || DefenseRules.TierOf(def) >= 1 : _ => true;
+        authority.ConstructionSites = testSites ? def => VillageRules.TestVillageBuilding(def) || DefenseRules.TierOf(def) >= 1 : _ => true; // 0.36: barracks now in "Verteidigung"
         int team = VillageRules.DefaultTeam;
         if (!session.Village.FromFile) authority.SeedStartStock(team);
         if (authority.EnsureStartWater(team) is > 0 and var water) GD.Print($"[village] old village without water: start water {water} given once"); // 0.13
         InitTech(authority, session, testSites); // 0.12 (MainTech.cs)
         InitTerrain(authority, session, gen); // 0.14 ramps (MainTerrain.cs)
         ConvertOldTerrain(authority, save); // 0.35: worlds from before the terrain levels, once (MainTerrainMigration.cs)
+        if (authority.KeepOldMineVeins() is > 0 and var oldMines) GD.Print($"[village] {oldMines} mines of an older save keep their ore share"); // 0.36 (GameAuthority.Mine.cs)
         InitCaves(authority, session, gen); // 0.16 caves (MainCaves.cs)
         InitFactions(authority, session, gen); // 0.17 NPC factions and settlements (MainFactions.cs)
         InitSeasons(authority, session, save, gen); // 0.19 seasons and weather level 2 (MainSeasons.cs)
@@ -93,8 +94,9 @@ public partial class Main
     /// <summary>Main.OnBuildingUsed: a construction site is built by the hero, a town centre or storehouse opens its window.</summary>
     bool VillageBuildingUsed(Building building, BuildingDef def)
     {
-        bool towerWindow = DefenseRules.IsTower(def) && building.Construction == null && building.Upgrade == null; // 0.31: a watchtower opens its window (repair there)
-        if (building.Construction != null || (DefenseRules.HeroRepairs(building) && !towerWindow) || building.Upgrade != null || DemolishRules.Running(building)) // 0.14: the hero repairs damaged buildings, 0.15: builds upgrades, 0.34: tears down
+        bool towerWindow = DefenseRules.IsTower(def) && building.Construction == null && building.Upgrade == null && !DefenseRules.Wrecked(building); // 0.31: a watchtower opens its window (repair there); 0.36: not below 20 %
+        bool repairClick = _world?.Player?.RepairClick == true; // 0.36: Shift + click on a damaged building
+        if (building.Construction != null || (DefenseRules.HeroRepairs(building) && !towerWindow) || repairClick || building.Upgrade != null || DemolishRules.Running(building)) // 0.14: the hero repairs damaged buildings, 0.15: builds upgrades, 0.34: tears down
         {
             StartHeroBuild(building);
             return true;
@@ -150,6 +152,7 @@ public partial class Main
     void TickVillage(double delta)
     {
         TickAutoBuild(); // 0.13: walk to the next own new site and start (MainConstruction.cs)
+        TickHeroAutoBuild(delta); // 0.36: an idle hero builds sites close by (MainHeroAutoBuild.cs)
         HookHeroWork(); // 0.13: the hero's work at a field, mill ... (MainHeroWork.cs)
         if (_heroSite == 0) return;
         var p = _world?.Player;

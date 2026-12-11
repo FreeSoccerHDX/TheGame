@@ -130,8 +130,8 @@ public partial class Main
 
                 // Research in the clan's town centre.
                 var t0 = tech.Of(team);
-                var def = TechDatabase.All.FirstOrDefault(d => TechRules.TechProblem(d, t0) == null && TechRules.BuildingOf(d.Id) == VillageRules.TownCenter)
-                          ?? TechDatabase.All.FirstOrDefault(d => TechRules.TechProblem(d, t0) == null);
+                var def = TechDatabase.All.FirstOrDefault(d => d.WorkerLevel == 0 && TechRules.TechProblem(d, t0) == null && TechRules.BuildingOf(d.Id) == VillageRules.TownCenter) // 0.36: not the worker ladder
+                          ?? TechDatabase.All.FirstOrDefault(d => d.WorkerLevel == 0 && TechRules.TechProblem(d, t0) == null);
                 bool research = false;
                 if (def != null)
                 {

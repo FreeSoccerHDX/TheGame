@@ -96,7 +96,6 @@ public partial class MachineWindow : Control
         col.AddChild(CraftingStyle.Text("Rezepte", 14, UiTheme.TextDim));
         _recipes = CraftingStyle.Quiet(UiTheme.VBox(4));
         col.AddChild(_recipes);
-        col.AddChild(CraftingStyle.Text("Klick: nehmen · Shift+Klick im\nInventar: hineinlegen", 13, UiTheme.TextDim));
     }
 
     public void Open(long buildingId)
@@ -222,6 +221,7 @@ public partial class MachineWindow : Control
         string status = m.Status ?? MachineRules.StatusIdle; // the authority sets "Kein Strom" when PowerSatisfaction < 1
         var active = m.ActiveRecipe != null ? RecipeDatabase.Get(m.ActiveRecipe) : null;
         _status.Text = active != null && m.Working ? $"{status}: {active.DisplayName}" : status;
+        if (DefenseRules.Wrecked(b)) _status.Text = DefenseRules.TextWrecked; // 0.36: below 20 % it does not work
         _status.AddThemeColorOverride("font_color", m.Working ? new Color(0.55f, 0.85f, 0.45f) : UiTheme.TextDim);
         _progress.Value = m.ProgressMax > 0 ? Math.Clamp(m.Progress / m.ProgressMax, 0, 1) : 0;
         _fuelBar.Value = m.FuelMax > 0 ? Math.Clamp(m.FuelLeft / m.FuelMax, 0, 1) : 0;
