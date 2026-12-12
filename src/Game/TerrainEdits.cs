@@ -348,6 +348,9 @@ public sealed class TerrainEditStore
 
     /// <summary>Counts changes of the heights (caches compare it).</summary>
     public int Revision { get; private set; }
+    /// <summary>0.38: bumped on every change of any store (MineBodyRules drops its cached fill boxes).</summary>
+    public static int AnyRevision => _anyRevision;
+    static int _anyRevision;
     /// <summary>A file was found by <see cref="Load"/>.</summary>
     public bool FromFile { get; private set; }
     public string LastError { get; private set; }
@@ -376,6 +379,17 @@ public sealed class TerrainEditStore
         if (!index.Cells.TryGetValue(((int)Math.Floor(x / Bucket), (int)Math.Floor(z / Bucket)), out var list)) return h;
         foreach (var e in list) h = RampRules.Apply(e, x, z, h);
         return h;
+    }
+
+    /// <summary>0.38: (x, z) lies on a finished edit (ramp, path, stairs pad, levelling): the edit sets the ground there.</summary>
+    public bool Covers(double x, double z)
+    {
+        var index = _index;
+        if (index == null || x < index.X0 || x > index.X1 || z < index.Z0 || z > index.Z1) return false;
+        if (!index.Cells.TryGetValue(((int)Math.Floor(x / Bucket), (int)Math.Floor(z / Bucket)), out var list)) return false;
+        foreach (var e in list)
+            if (RampRules.Apply(e, x, z, 0f) != 0f || RampRules.Apply(e, x, z, 1000f) != 1000f) return true;
+        return false;
     }
 
     /// <summary>Adds or replaces an edit (stored as a copy).</summary>
@@ -434,6 +448,7 @@ public sealed class TerrainEditStore
     void Rebuild()
     {
         Revision++;
+        System.Threading.Interlocked.Increment(ref _anyRevision); // 0.38
         var done = _edits.Values.Where(e => e.Done && e.Length > 1e-6).ToList();
         if (done.Count == 0)
         {

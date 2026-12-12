@@ -6,7 +6,7 @@ using ModularSandbox.Game;
 namespace ModularSandbox.UI;
 
 // 0.36 (agent E, playtest feedback): the character window is the hero half of the combined window on E
-// (HeroInventoryDock): placed right of the inventory (Dock), its columns wrap when narrow, items of the inventory
+// (HeroInventoryDock): placed left of the inventory (Dock; 0.38: the inventory keeps its place at the right edge), its columns wrap when narrow, items of the inventory
 // can be dragged straight onto a rune slot, a gear slot or an equipment slot (only the fitting ones light up while
 // dragging), and whatever just went into a slot is outlined green with "Eingesetzt"/"Angelegt" for a moment.
 public partial class CharacterWindow

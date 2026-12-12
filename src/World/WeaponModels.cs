@@ -142,6 +142,25 @@ public static class WeaponModels
         Box(root, new Vector3(3.3f, 0.1f, 3.4f), Roof, new Vector3(0, 2.75f, 0), new Vector3(-10, 0, 0));
         // Back wall of planks.
         Box(root, new Vector3(2.7f, 2.2f, 0.08f), Wood, new Vector3(0, 1.15f, 1.38f));
+        // 0.38 (playtest "Arbeiter sollen in die Waffenschmiede gehen"): the smith works inside – plank side walls and a
+        // front wall (−Z) with a door, the door half open so the forge glow shows through it.
+        Box(root, new Vector3(0.08f, 2.2f, 2.7f), Wood, new Vector3(-1.38f, 1.15f, 0));
+        Box(root, new Vector3(0.08f, 2.2f, 2.7f), Wood, new Vector3(1.38f, 1.15f, 0));
+        Box(root, new Vector3(0.9f, 2.2f, 0.08f), Wood, new Vector3(-0.9f, 1.15f, -1.38f));
+        Box(root, new Vector3(0.9f, 2.2f, 0.08f), Wood, new Vector3(0.9f, 1.15f, -1.38f));
+        Box(root, new Vector3(0.9f, 0.45f, 0.08f), Wood, new Vector3(0, 2.02f, -1.38f));
+        Box(root, new Vector3(0.1f, 1.85f, 0.14f), WoodDark, new Vector3(-0.47f, 0.92f, -1.4f));
+        Box(root, new Vector3(0.1f, 1.85f, 0.14f), WoodDark, new Vector3(0.47f, 0.92f, -1.4f));
+        Box(root, new Vector3(1.1f, 0.1f, 0.16f), WoodDark, new Vector3(0, 1.82f, -1.4f));
+        var door = new Node3D { Name = "Door", Position = new Vector3(0.42f, 0, -1.44f), RotationDegrees = new Vector3(0, -60, 0) };
+        root.AddChild(door);
+        Box(door, new Vector3(0.8f, 1.72f, 0.05f), Wood, new Vector3(-0.41f, 0.88f, 0));
+        foreach (float y in new[] { 0.3f, 1.45f }) Box(door, new Vector3(0.78f, 0.08f, 0.04f), Iron, new Vector3(-0.41f, y, -0.04f));
+        Box(root, new Vector3(1.0f, 0.08f, 0.35f), Stone, new Vector3(0, 0.04f, -1.62f)); // step
+        // A small sign over the door with an anvil on it.
+        Box(root, new Vector3(0.7f, 0.32f, 0.04f), WoodDark, new Vector3(0, 2.08f, -1.45f));
+        Box(root, new Vector3(0.3f, 0.07f, 0.02f), Iron, new Vector3(0, 2.13f, -1.48f));
+        Box(root, new Vector3(0.12f, 0.1f, 0.02f), Iron, new Vector3(0, 2.04f, -1.48f));
         // Forge: stone block with a glowing hearth, a hood and a chimney through the roof.
         Box(root, new Vector3(1.2f, 0.9f, 0.9f), Stone, new Vector3(0.75f, 0.45f, 0.85f));
         var fire = Box(root, new Vector3(0.7f, 0.08f, 0.5f), EmberOff, new Vector3(0.75f, 0.92f, 0.8f));
@@ -150,7 +169,7 @@ public static class WeaponModels
         Box(root, new Vector3(0.45f, 1.6f, 0.45f), Stone, new Vector3(0.75f, 2.7f, 1.05f));
         root.AddChild(new OmniLight3D { Name = "ForgeLight", Position = new Vector3(0.75f, 1.2f, 0.6f), LightColor = new Color(1f, 0.55f, 0.2f), OmniRange = 4f, LightEnergy = 1.4f, Visible = false });
         // Bellows next to the forge.
-        Box(root, new Vector3(0.4f, 0.12f, 0.6f), Leather, new Vector3(1.55f, 0.6f, 0.7f), new Vector3(0, 0, 12));
+        Box(root, new Vector3(0.4f, 0.12f, 0.6f), Leather, new Vector3(1.1f, 0.6f, 0.0f), new Vector3(0, 0, 12)); // 0.38: inside the walls
         // Anvil on a log in front, a sword on it.
         Cyl(root, 0.24f, 0.26f, 0.5f, WoodDark, new Vector3(-0.35f, 0.25f, -0.3f));
         Anvil(root, new Vector3(-0.35f, 0.66f, -0.3f), 1.3f);
@@ -162,8 +181,8 @@ public static class WeaponModels
         Cyl(root, 0.0f, 0.04f, 0.16f, Steel, new Vector3(-1.29f, 1.87f, 0.65f), null, 4);
         Bow(root, new Vector3(-1.2f, 1.1f, 0.95f));
         // Iron bars and a coal heap by the forge.
-        for (int i = 0; i < 3; i++) Box(root, new Vector3(0.3f, 0.07f, 0.1f), Iron, new Vector3(1.4f, 0.1f + 0.07f * i, -0.6f + (i % 2) * 0.05f));
-        Cyl(root, 0.05f, 0.35f, 0.25f, Mat(ref _emberOff, new Color(0.16f, 0.12f, 0.1f), 1f), new Vector3(1.3f, 0.15f, 0.05f), null, 7);
+        for (int i = 0; i < 3; i++) Box(root, new Vector3(0.3f, 0.07f, 0.1f), Iron, new Vector3(1.0f, 0.1f + 0.07f * i, -0.75f + (i % 2) * 0.05f));
+        Cyl(root, 0.05f, 0.35f, 0.25f, Mat(ref _emberOff, new Color(0.16f, 0.12f, 0.1f), 1f), new Vector3(0.95f, 0.15f, -0.35f), null, 7);
         return root;
     }
 }

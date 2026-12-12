@@ -392,28 +392,16 @@ public partial class Main
             p.StartUsing(well);
             bool started = await WaitFor(() => !InGame || p.WellDrinkId == well.Id, 30);
             // 0.36: the water comes in sips of a fixed rhythm, and the figure sips when it rises (guest view).
-            var sipAt = new List<double>();
-            var sipPhase = new List<float>();
+            // 0.38: measured in simulation ticks (GameEvent.Tick of the start and the sip events), never frame or wall time.
             bool gesture = false;
             double s0 = SimMsec() / 1000.0;
-            float lastW = v.Water;
             while (InGame && SimMsec() / 1000.0 - s0 < 20 && !(p.WellDrinkId == 0 && v.Water >= PlayerVitals.Max - 0.6f))
             {
                 await Frames(1);
                 if (p.WellDrinkId == well.Id && p.IsWorking && p.WorkLabel == World.PlayerCharacter.TextWellDrinking) gesture = true;
-                if (v.Water > lastW + 1f)
-                {
-                    sipAt.Add(SimMsec() / 1000.0 - s0);
-                    sipPhase.Add(p.WorkPhase);
-                }
-                lastW = v.Water;
             }
             bool full = !InGame || (p.WellDrinkId == 0 && v.Water >= PlayerVitals.Max - 0.6f);
-            // Rhythm between the sips the guest saw (network jitter allowed); the last one may end early when full.
-            bool rhythm = sipAt.Count >= 2;
-            for (int i = 1; i < sipAt.Count; i++) rhythm &= Math.Abs(sipAt[i] - sipAt[i - 1] - VillageRules.WellSipSeconds) < 0.4;
-            bool coupled = sipPhase.Count > 0 && sipPhase.Count(ph => ph >= VillageRules.WellSipPhase - 0.15f && ph <= VillageRules.WellSipPhase + 0.3f) >= sipPhase.Count - 1;
-            string sips = string.Join(" ", sipAt.Select(x => x.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))) + " / phases " + string.Join(" ", sipPhase.Select(x => x.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)));
+            var (rhythm, coupled, sips) = WellSipsInTicks(p);
             if (!InGame) return false;
             int stock1 = store.Count(team, W);
             bool free = stock1 >= stock0; // the worker may still add water meanwhile
@@ -437,6 +425,27 @@ public partial class Main
         {
             if (InGame) GD.Print($"[mp] towncentre welldrink: {result} ok={ok}");
         }
+    }
+
+    /// <summary>
+    /// 0.38: the sips of the last well drink in simulation ticks: the gaps between the sip events' ticks are the fixed
+    /// rhythm (VillageRules.WellSipSeconds, TicksMatch), and the figure's gesture phase at each sip tick
+    /// (PlayerCharacter.WellPhaseAtTick, counted from the start event's tick) is the sip (VillageRules.WellSipPhase,
+    /// within two ticks). Deterministic: no frame or wall time.
+    /// </summary>
+    static (bool Rhythm, bool Coupled, string Text) WellSipsInTicks(World.PlayerCharacter p)
+    {
+        var ticks = p.WellSipTicks.ToList();
+        long start = p.WellDrinkStartTick;
+        bool rhythm = start >= 0 && ticks.Count >= 2;
+        for (int i = 1; i < ticks.Count; i++) rhythm &= TicksMatch(ticks[i] - ticks[i - 1], VillageRules.WellSipSeconds);
+        rhythm &= ticks.Count > 0 && TicksMatch(ticks[0] - start, VillageRules.WellSipPhase * VillageRules.WellSipSeconds, 2);
+        var phases = ticks.Select(t => p.WellPhaseAtTick(t)).ToList();
+        double slack = 2 * SimStep / VillageRules.WellSipSeconds + 1e-3;
+        bool coupled = phases.Count > 0 && phases.All(ph => ph >= 0f && Math.Abs(ph - VillageRules.WellSipPhase) <= slack);
+        var ic = System.Globalization.CultureInfo.InvariantCulture;
+        string text = $"ticks {string.Join(" ", ticks.Select(t => (t - start).ToString(ic)))} after start #{start} (want {TicksOf(VillageRules.WellSipSeconds)} apart) / phases {string.Join(" ", phases.Select(x => x.ToString("0.00", ic)))}";
+        return (rhythm, coupled, text);
     }
 
     /// <summary>0.31: with a finished well the town centre's drink button is disabled and the authority refuses its drink command with the hint to the well.</summary>

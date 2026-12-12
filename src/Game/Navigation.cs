@@ -505,8 +505,9 @@ public sealed class NavSearch
             if (_w.Passable != null && _w.Passable(b)) continue; // 0.14: an open gate
             var def = BuildingDatabase.Get(b.Def);
             var f = b.GetFootprint(def);
-            if (f.X1 < x0 || f.X0 > x1 || f.Z1 < z0 || f.Z0 > z1) continue;
-            if (LevelRules.IsWalkable(def))
+            int mm = def?.Mine != null ? MineBodyRules.MaxFill + MineBodyRules.Shoulder : 0; // 0.38: a mine's rock fill reaches beyond its footprint
+            if (f.X1 + mm < x0 || f.X0 - mm > x1 || f.Z1 + mm < z0 || f.Z0 - mm > z1) continue;
+            if (LevelRules.IsWalkable(b, def)) // 0.38: a site of stairs or a platform blocks
             {
                 _walk.Add(f);
                 continue;
@@ -519,6 +520,7 @@ public sealed class NavSearch
             }
             var (a, c) = LevelRules.Occupied(def, b.Level);
             _boxes.Add((f, a, c));
+            foreach (var mb in MineBodyRules.BoxesOf(b, def, _w.Ground)) _boxes.Add((mb, a, c)); // 0.38: the rock between a mine and its wall is solid
         }
     }
 

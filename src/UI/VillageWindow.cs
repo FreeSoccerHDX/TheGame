@@ -331,9 +331,16 @@ public partial class VillageWindow : Control
         _capText.CustomMinimumSize = new Vector2(StockWidth - 24, 0);
         stockCol.AddChild(_capText);
 
+        // 0.38: the right column scrolls inside the fixed page, so a long "Aus dem Inventar: …" line or the store upgrade
+        // part never makes the "Lager" tab higher than "Dorf" (0.32: one size on both tabs).
+        var stockRightScroll = new ScrollContainer { Name = "StockRight", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Pass };
+        stockRightScroll.SizeFlagsVertical = SizeFlags.ExpandFill;
+        _pageStock.AddChild(stockRightScroll);
         var stockRight = CraftingStyle.Quiet(UiTheme.VBox(8));
         stockRight.CustomMinimumSize = new Vector2(ColumnWidth, 0);
-        _pageStock.AddChild(stockRight);
+        stockRight.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        stockRight.SizeFlagsVertical = SizeFlags.ExpandFill;
+        stockRightScroll.AddChild(stockRight);
         // 0.13: "Entnehmen" of the selected stockpile entry.
         stockRight.AddChild(CraftingStyle.Text("Entnehmen und einlagern", 15, UiTheme.AccentHover, bold: true));
         var takeBox = new PanelContainer { Name = "Take", MouseFilter = MouseFilterEnum.Pass };

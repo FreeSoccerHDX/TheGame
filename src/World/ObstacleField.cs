@@ -26,9 +26,13 @@ public sealed class ObstacleField
     readonly List<(Footprint F, float Top)> _boxes = new();
     bool _boxesDirty = true;
 
+    /// <summary>0.38: ground of the mine body fill (one delegate: MineBodyRules caches per delegate).</summary>
+    readonly Func<double, double, float> _ground;
+
     public ObstacleField(WorldGenerator gen, WorldChanges changes = null, BuildingStore buildings = null)
     {
         _gen = gen;
+        _ground = gen == null ? null : (x, z) => TileBuilder.SurfaceHeight(gen, x, z);
         _changes = changes;
         if (_changes != null) _changes.Changed += id => _cache.Remove(id);
         _buildings = buildings;
@@ -105,9 +109,10 @@ public sealed class ObstacleField
             foreach (var b in _buildings.All)
             {
                 var def = BuildingDatabase.Get(b.Def);
-                if (LevelRules.IsWalkable(def) || !LevelRules.SharesLevel((_level, _level), LevelRules.Occupied(def, b.Level))) continue;
+                if (LevelRules.IsWalkable(b, def) || !LevelRules.SharesLevel((_level, _level), LevelRules.Occupied(def, b.Level))) continue;
                 if (DefenseRules.IsGate(def)) continue; // 0.14: gates open for heroes
                 _boxes.Add((b.GetFootprint(def), WalkRules.TopOf(def)));
+                foreach (var mb in MineBodyRules.BoxesOf(b, def, _ground)) _boxes.Add((mb, WalkRules.TopOf(def))); // 0.38: the rock fill behind a mine
             }
         if (_level == 0 && ExtraBoxes?.Invoke() is { } extra)
             foreach (var f in extra) _boxes.Add((f, 6f)); // 0.17: settlement buildings
@@ -154,6 +159,7 @@ public sealed class ObstacleField
             moved |= PushOut(ref x, ref z, radius, ResourceKind.Tree);
             moved |= PushOut(ref x, ref z, radius, ResourceKind.Rock);
             moved |= PushOutOfBuildings(ref x, ref z, radius);
+            moved |= _gen?.Caves != null && _gen.Caves.PushOut(ref x, ref z, radius); // 0.38: cave walls and big stalagmites
             if (!moved) break;
         }
         return (x, z);
@@ -196,6 +202,12 @@ public sealed class ObstacleField
     }
 
     static readonly ResourceKind[] NaturalKinds = { ResourceKind.Tree, ResourceKind.Rock };
+
+    /// <summary>0.38: clearance the hero's paths keep from cave walls on top of his radius (corners never brush the rock).</summary>
+    public const float CaveWallClear = 0.28f;
+
+    /// <summary>0.38: true if a circle (plus <see cref="CaveWallClear"/>) touches a cave wall or big stalagmite (the hero's pathfinding).</summary>
+    public bool CaveBlocks(double x, double z, float radius) => _gen?.Caves != null && _gen.Caves.WallAt(x, z, radius + CaveWallClear);
 
     List<Footprint> _extraList;
     int _extraListSeen = -1;

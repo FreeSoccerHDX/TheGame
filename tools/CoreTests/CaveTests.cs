@@ -29,6 +29,7 @@ public static class CaveTests
         add("caves 0.31: mouths at a cliff face, open ground in front, terrain shaped, nothing grows there, settlements stay", CliffMouths);
         add("caves 0.34: cave minimap bits: reveal around the hero, not through walls, encode/decode, store round trip", MapRules);
         add("caves 0.34: the authority reveals per player and cave, sends only to that player, keeps it after leaving; saved (sync = capture), old files load", MapAuthority);
+        Cave38Tests.Register(add); // 0.38: real caves (walls, ceiling, decoration; Cave38Tests.cs)
     }
 
     sealed class NoNodes : INodeLookup
@@ -192,7 +193,7 @@ public static class CaveTests
             Assert.True(gen.HeightWithoutCaves(s.OriginX + s.SizeX / 2, s.OriginZ + s.SizeZ / 2) < -6f, $"cave {s.Id} lies in the deep sea");
             Assert.True(gen.InBounds(s.OriginX, s.OriginZ) && gen.InBounds(s.MaxX, s.MaxZ), $"cave {s.Id} inside the world");
             var (ex, ez) = s.ExitPos;
-            Assert.Near(s.Floor, gen.Height(ex, ez), 1e-4, "exit on the floor");
+            Assert.Near(s.Floor, gen.Height(ex, ez), CaveShape.BumpHeight + 0.01, "exit on the floor"); // 0.38: gentle floor bumps
             Assert.Near(s.WallTop, gen.Height(s.OriginX + 1, s.OriginZ + 1), 1e-4, "rock at the margin");
             Assert.True(!caves.WallAt(ex, ez, 0.3) && caves.WallAt(s.OriginX + 1, s.OriginZ + 1, 0.3), "walls");
             Assert.True(caves.SiteAt(ex, ez) == s, "site lookup");

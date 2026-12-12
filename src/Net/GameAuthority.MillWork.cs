@@ -39,7 +39,7 @@ public sealed partial class GameAuthority
                 u.NoDropOff = false;
             });
         var f = b.GetFootprint();
-        var (dx, dz) = FoodStandAt(u, f);
+        var (dx, dz) = DoorStand(b, f); // 0.38: the door of the model, also for a turned mill
         if (!GoTo(u, j, dx, dz)) return;
         bool can = MillCanGrind(b);
         int bread = Count(b, FoodRules.Bread);

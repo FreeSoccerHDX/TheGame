@@ -6,7 +6,8 @@
 //                within firstNear metres of the world spawn if the terrain allows, none closer than spawnClear)
 // width/depth    grid of the room generator in cells; cell = metres per cell; margin = rock cells around it
 // roomsMin/Max   rooms per cave (start room with the exit and the boss room included); roomMin/Max = side in cells
-// floor          height of the cave floor; wallHeight = rock walls above the floor (m)
+// floor          height of the cave floor; wallHeight = rock walls above the floor (m; 0.38: 8, the rock above the
+//                uneven walls and ceiling of CaveShape)
 // perRoomMin/Max monsters per ordinary room, picked from "enemies" (kind of data/enemies.json, weight, and
 //                minDepth: 0 = from the first room, 1 = only in the deepest rooms)
 // boss           kind, ground slam every slamEvery seconds when a hero is within slamRange: a warning circle of
@@ -30,7 +31,7 @@
   "roomMin": 4,
   "roomMax": 8,
   "floor": 3,
-  "wallHeight": 5,
+  "wallHeight": 8,
   "perRoomMin": 1,
   "perRoomMax": 3,
   "enemies": [

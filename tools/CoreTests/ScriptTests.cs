@@ -399,7 +399,10 @@ end");
         Assert.True(w.Sink.Of<NoticeEvent>().Any(n => n.Text.Contains("Brot") && n.Text.Contains("5 Äpfel")), "notice: " + string.Join(" | ", w.Sink.Of<NoticeEvent>().Select(n => n.Text)));
         Assert.True(bad.Disabled && bad.Error.Contains("Rechenbudget") && bad.Error.Contains("on_day_start"), "endless loop switched off: " + bad.Error);
         Assert.True(w.Messages.Any(m => m.Contains("Endlosschleife")), "German message names the reason");
-        Assert.True(watch.ElapsedMilliseconds < 2000, $"the game goes on quickly ({watch.ElapsedMilliseconds} ms)");
+        // 0.38: "the game goes on quickly" as a step count (load-independent); the time is info only.
+        Console.WriteLine($"  5 ticks with the runaway script: {watch.ElapsedMilliseconds} ms (info only)");
+        long budget = ScriptLimits.Default.Instructions;
+        Assert.True(bad.Vm.Steps > budget && bad.Vm.Steps <= budget + 16, $"the endless loop stopped right at its step budget ({bad.Vm.Steps} steps, budget {budget})");
         Assert.False(good.Disabled, "the good script runs on");
         // Next dawn: bread is enough now → nothing.
         w.A.Village.Add(Team, "item.bread", 20);

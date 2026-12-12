@@ -186,6 +186,13 @@ public sealed class Unit
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string WaitReason { get; set; }
+    /// <summary>
+    /// 0.38 portals (GameAuthority.Portals.cs): the portal this unit walks to after a manual order; there it steps through
+    /// to the portal's Heimportal and pays its share of the fee (nothing is paid before). 0 = none. Saved and synced, so a
+    /// trip survives saving and loading (old saves: 0).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long PortalTrip { get; set; }
 
     /// <summary>
     /// 0.13 network and save form of the tool slots: null (left out) = the unused basic kit, otherwise
@@ -260,6 +267,7 @@ public sealed class Unit
         Home = o.Home; // 0.34 sleep
         (Holding, Patrol, PatrolIndex) = (o.Holding, o.Patrol, o.PatrolIndex); // 0.34 military control
         WaitReason = o.WaitReason; // 0.36 worker status
+        PortalTrip = o.PortalTrip; // 0.38 portals
     }
 
     /// <summary>Tool shown in the hand for the current order: "axe", "pickaxe", "hammer", "basket" or null.</summary>
@@ -328,6 +336,7 @@ public static class UnitRules
         UnitOrder.Work when HerdRules.TaskText(u.Want) is { } herd => herd, // 0.14 "Schafe scheren", …
         UnitOrder.Work => JobRules.TextWorking,
         UnitOrder.Carry => JobRules.TextCarrying,
+        UnitOrder.Move when u.PortalTrip != 0 => PortalRules.TextUnitTrip, // 0.38
         UnitOrder.Move => "Unterwegs",
         UnitOrder.Gather when u.NoDropOff => "Kein Lager erreichbar",
         UnitOrder.Gather when u.Delivering => "Bringt Ladung zum Lager",

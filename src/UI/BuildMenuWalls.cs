@@ -40,6 +40,7 @@ public partial class BuildMenu
     bool WallInput(InputEvent e)
     {
         if (!WallMode) return false;
+        if (PathWidthInput(e)) return true; // 0.38: path width (BuildMenuPaths.cs)
         if (e.IsActionPressed("interact"))
         {
             if (e is InputEventMouse m) _pointer = m.Position;
@@ -93,8 +94,8 @@ public partial class BuildMenu
             _seriesOpen = true;
         }
         ulong at = Time.GetTicksMsec();
-        foreach (var (cx, cz) in DefenseRules.LineCells(_lineX0, _lineZ0, x, z)) _clicked.Add((def.Id, cx, cz, 0, _series, at));
-        _session.Actions.Send(new PlaceWallCommand(def.Id, _lineX0, _lineZ0, x, z));
+        foreach (var (cx, cz) in LineCellsOf(def, _lineX0, _lineZ0, x, z)) _clicked.Add((def.Id, cx, cz, 0, _series, at));
+        _session.Actions.Send(WayRules.IsPath(def) ? new PlaceWallCommand(def.Id, _lineX0, _lineZ0, x, z, PathWidth) : new PlaceWallCommand(def.Id, _lineX0, _lineZ0, x, z));
         WallLinesSent++;
         if (!repeat) SetMode(Mode.None);
         return null;
@@ -110,7 +111,7 @@ public partial class BuildMenu
         int rotation = Math.Abs(x1 - x0) >= Math.Abs(z1 - z0) ? 0 : 1;
         var p = _world?.Player;
         int ok = 0;
-        foreach (var (cx, cz) in DefenseRules.LineCells(x0, z0, x1, z1))
+        foreach (var (cx, cz) in LineCellsOf(def, x0, z0, x1, z1))
         {
             var f = Footprint.Of(def, cx, cz, rotation);
             // CheckPlacement also reports missing material for one segment; the running count decides that here.
@@ -141,6 +142,11 @@ public partial class BuildMenu
         _hasCell = true;
         int x0 = _lineActive ? _lineX0 : x, z0 = _lineActive ? _lineZ0 : z;
         var (ok, cells) = CheckWallLine(_selected, x0, z0, x, z);
+        if (WayRules.IsPath(_selected))
+        {
+            UpdatePathPreview(view, ok, cells); // 0.38: paths are marked on the ground (BuildMenuPaths.cs)
+            return;
+        }
         int rotation = Math.Abs(x - x0) >= Math.Abs(z - z0) ? 0 : 1;
         _lineOk ??= new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, AlbedoColor = new Color(0.35f, 0.95f, 0.45f, 0.45f) };
         _lineBad ??= new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, AlbedoColor = new Color(1f, 0.3f, 0.25f, 0.45f) };
@@ -217,6 +223,7 @@ public partial class BuildMenu
 
     void HideWallPreview()
     {
+        HidePathPreview(); // 0.38
         foreach (var mi in _linePreview)
             if (IsInstanceValid(mi)) mi.Visible = false;
         WallPreviewOk = WallPreviewCount = WallPreviewJoints = 0;

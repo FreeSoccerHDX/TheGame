@@ -146,7 +146,7 @@ public static class DefenseRules
         if (!NeedsRepair(b)) return false;
         var def = BuildingDatabase.Get(b.Def);
         return (Destructible(def) && !PortalRules.IsPortal(def)) || Wrecked(b) || // 0.37: a scratched portal opens its window (workers repair it; below 20 % the click repairs)
-             ((BuildingUseRules.UseOf(def) is BuildingUse.None or BuildingUse.Power or BuildingUse.Waypoint) && !HeroWorkRules.CanWork(def)); // 0.16: power buildings too
+             ((BuildingUseRules.UseOf(def) is BuildingUse.None or BuildingUse.Power or BuildingUse.Waypoint) && !HeroWorkRules.CanWork(def) && !BuildingUseRules.InfoWindow(def)); // 0.16: power buildings too; 0.38: a house or Holzfällerhütte opens its window (Shift + click repairs)
     }
 
     /// <summary>Health a second of repair work gives back: the whole building in about its build time (at least 5).</summary>

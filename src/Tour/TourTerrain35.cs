@@ -141,7 +141,9 @@ public partial class Main
             await Wait(1.0);
             var report = TerrainConversion;
             var w2 = _authority?.Units.Get(wid);
-            bool moved = w2 != null && TerrainMigrationRules.Standable(_authority.GroundAt, w2.X, w2.Z);
+            var mineNow = mine != null ? _session.Buildings.Get(mine.Id) : null;
+            bool inFill = w2 != null && mineNow != null && MineBodyRules.InBody(mineNow, BuildingDatabase.Get(mineNow.Def), _authority.GroundAt, w2.X, w2.Z, UnitRules.Radius); // 0.38: never left in the rock fill
+            bool moved = w2 != null && TerrainMigrationRules.Standable(_authority.GroundAt, w2.X, w2.Z) && !inFill;
             var backup = WorldBackups.List(folder, false).Where(b => b.Reason == TerrainMigrationRules.BackupReason).ToList();
             var mine2 = mine != null ? _session.Buildings.Get(mine.Id) : null;
             bool padFlat = false;
@@ -150,10 +152,10 @@ public partial class Main
                 var f = mine2.GetFootprint();
                 padFlat = Mathf.Abs(_authority.GroundAt(f.X0 + 0.5, f.Z0 + 0.5) - _authority.GroundAt(f.X1 - 0.5, f.Z1 - 0.5)) < 0.05f;
             }
-            GD.Print(Invariant($"[auto] terrain35: older world (generator 2: {wasOld}) converted: {report?.ToString() ?? "no"}; backup {backup.LastOrDefault()?.FileName ?? "-"}; worker off the face {moved} ({w2?.X:0.0}, {w2?.Z:0.0}); mine on a flat pad {padFlat}; save now generator {_save?.Meta.GeneratorVersion} ok={wasOld && report != null && report.Pads >= 1 && backup.Count > backupsBefore && moved && padFlat && _save?.Meta.GeneratorVersion == WorldGenerator.Version}"));
+            GD.Print(Invariant($"[auto] terrain35: older world (generator 2: {wasOld}) converted: {report?.ToString() ?? "no"}; backup {backup.LastOrDefault()?.FileName ?? "-"}; worker off the face {moved} ({w2?.X:0.0}, {w2?.Z:0.0}, in the mine's rock fill {inFill}); mine on a flat pad {padFlat}; save now generator {_save?.Meta.GeneratorVersion} ok={wasOld && report != null && report.Pads >= 1 && backup.Count > backupsBefore && moved && padFlat && _save?.Meta.GeneratorVersion == WorldGenerator.Version}"));
             if (report != null)
             {
-                _overlay.ShowInfo(TerrainMigrationRules.NoticeTitle, TerrainMigrationRules.NoticeText(report, backup.LastOrDefault()?.FileName));
+                ShowUpgradeNotice(new[] { TerrainMigrationRules.Section(report, backup.LastOrDefault()?.FileName) }); // 0.38 combined notice
                 await Wait(0.4);
                 await Shot(dir, "gelaende35_hinweis");
                 OnOverlayAcknowledged();

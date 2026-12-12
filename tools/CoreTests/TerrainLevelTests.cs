@@ -219,22 +219,37 @@ public static class TerrainLevelTests
 
     static void Cost()
     {
+        // 0.38: pass/fail on noise evaluations per sample (deterministic, independent of machine load);
+        // the Stopwatch ratio is only printed. NoiseD (value + derivatives) counts as 1.5 plain evaluations (its
+        // measured time per call); work outside the noise (caves, flats) is not counted.
         var g = new WorldGenerator(4242, 10000, 10000);
         var (sx, sz) = g.FindSpawn();
+        g.Height(sx, sz); // warm up caches (cave layout, flats) outside the counted samples
+        g.LegacyBaseHeight(sx, sz);
         double best = double.MaxValue;
         float acc = 0;
+        double legacyOps = 0, nowOps = 0, nowD = 0;
+        const int Samples = 7 * 120 * 120;
         for (int round = 0; round < 7; round++)
         {
+            long n0 = Perlin2D.Evaluations, d0 = Perlin2D.EvaluationsD;
             long t0 = Stopwatch.GetTimestamp();
             for (int j = 0; j < 120; j++) for (int i = 0; i < 120; i++) acc += g.LegacyBaseHeight(sx + i * 3 - 900 + round * 400, sz + j * 3 - 300);
             double legacy = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
+            long n1 = Perlin2D.Evaluations, d1 = Perlin2D.EvaluationsD;
+            legacyOps += (n1 - n0) + 1.5 * (d1 - d0);
             t0 = Stopwatch.GetTimestamp();
             for (int j = 0; j < 120; j++) for (int i = 0; i < 120; i++) acc += g.Height(sx + i * 3 - 900 + round * 400, sz + j * 3 - 300);
             double now = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
+            nowOps += (Perlin2D.Evaluations - n1) + 1.5 * (Perlin2D.EvaluationsD - d1);
+            nowD += Perlin2D.EvaluationsD - d1;
             best = Math.Min(best, now / legacy);
         }
-        Console.WriteLine($"  height sample: {best:0.00}x the old cost (best of 7; checksum {acc:0})");
-        Assert.True(best < 1.5, $"height cost {best:0.00}x the old one");
+        double ratio = nowOps / legacyOps;
+        Console.WriteLine($"  height sample: {nowOps / Samples:0.0} weighted noise evaluations ({nowD / Samples:0.0} with derivatives) vs {legacyOps / Samples:0.0} before = {ratio:0.00}x");
+        Console.WriteLine($"  height sample (info only, load-dependent): {best:0.00}x the old time (best of 7; checksum {acc:0})");
+        Assert.True(legacyOps > 0, "the old height evaluates noise");
+        Assert.True(ratio < 1.5, $"height cost {ratio:0.00}x the old one in noise evaluations");
     }
 
     static void Pads()

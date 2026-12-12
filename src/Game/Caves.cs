@@ -61,7 +61,7 @@ public sealed class CaveData
     public int RoomMax { get; set; } = 8;
     /// <summary>Height of the cave floor (m above sea level) and of the rock walls above the floor.</summary>
     public float Floor { get; set; } = 3f;
-    public float WallHeight { get; set; } = 5f;
+    public float WallHeight { get; set; } = 8f; // 0.38: 8 (was 5)
     /// <summary>Enemies per ordinary room.</summary>
     public int PerRoomMin { get; set; } = 1;
     public int PerRoomMax { get; set; } = 3;

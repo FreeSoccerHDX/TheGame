@@ -334,7 +334,8 @@ public sealed partial class GameAuthority
                 for (int i = 0; i < 12; i++)
                 {
                     double a = rng.NextDouble() * Math.PI * 2;
-                    double r = moved ? Math.Sqrt(rng.NextDouble()) * FoodRules.HuntMax : FoodRules.HuntMin + rng.NextDouble() * (FoodRules.HuntMax - FoodRules.HuntMin);
+                    double rmax = ForestryRules.AreaRadius(b); // 0.38: the radius set in the window
+                    double r = moved || rmax <= FoodRules.HuntMin + 1 ? Math.Sqrt(rng.NextDouble()) * rmax : FoodRules.HuntMin + rng.NextDouble() * (rmax - FoodRules.HuntMin);
                     double x = acx + Math.Cos(a) * r, z = acz + Math.Sin(a) * r;
                     if (GroundAt != null && !(GroundAt(x, z) > WaterLevel + 0.2f)) continue;
                     if (Buildings.All.Any(o => o.GetFootprint().DistanceTo(x, z) < 1.0)) continue;
@@ -348,7 +349,7 @@ public sealed partial class GameAuthority
                 var picked = new HashSet<string>((s.Picked ?? new List<PickedTree>()).Where(p => now - p.At < FoodRules.TreeRegrowSeconds).Select(p => p.Node));
                 var busy = new HashSet<string>(_foodJobs.Where(kv => kv.Key != u.Id && kv.Value.Node != null).Select(kv => kv.Value.Node));
                 var (gcx, gcz) = ForestryRules.AreaCentre(b); // 0.13: movable gathering area
-                var tree = Nodes.Near(gcx, gcz, FoodRules.GatherRange)
+                var tree = Nodes.Near(gcx, gcz, ForestryRules.AreaRadius(b)) // 0.38: the radius set in the window
                     .Where(n => n.Id.Kind == ResourceKind.Tree && n.Facts.Def?.Id == ResourceDatabase.BroadleafTree && !Changes.IsDepleted(n.Id)
                                 && !picked.Contains(n.Id.ToString()) && !busy.Contains(n.Id.ToString()))
                     .OrderBy(n => FoodDist(n.Facts.X, n.Facts.Z, gcx, gcz))

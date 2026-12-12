@@ -236,6 +236,8 @@ public sealed class FoodState
     public bool AreaSet { get; set; }
     public double AreaX { get; set; }
     public double AreaZ { get; set; }
+    /// <summary>0.38: radius (m) of a movable work area chosen in the window (ForestryRules.AreaRadius); 0 = the level's maximum (older saves).</summary>
+    public double AreaRadius { get; set; }
     /// <summary>0.14 animal husbandry (Herds.cs): the herd of a pasture or chicken coop.</summary>
     public HerdState Herd { get; set; }
 
@@ -252,6 +254,7 @@ public sealed class FoodState
         AreaSet = AreaSet,
         AreaX = AreaX,
         AreaZ = AreaZ,
+        AreaRadius = AreaRadius, // 0.38
         Herd = Herd?.Clone(), // 0.14
     };
 }

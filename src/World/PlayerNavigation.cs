@@ -63,7 +63,8 @@ public partial class PlayerCharacter
         _nav = new NavWorld
         {
             Ground = (x, z) => TileBuilder.SurfaceHeight(_gen, x, z),
-            Natural = (x, z, r) => _obstacles.NaturalBlocks(x, z, r) || _obstacles.ExtraBlocks(x, z, r), // 0.18: NPC settlement buildings too
+            Natural = (x, z, r) => _obstacles.NaturalBlocks(x, z, r) || _obstacles.ExtraBlocks(x, z, r) // 0.18: NPC settlement buildings too
+                                   || _obstacles.CaveBlocks(x, z, r), // 0.38: cave walls with clearance (the ground no longer rises at the cell edge)
             Buildings = view.Session?.Buildings,
             Radius = Radius,
             WaterLevel = WaterLevel,
@@ -108,6 +109,7 @@ public partial class PlayerCharacter
         TargetZ = cz;
         HasTarget = true;
         _stuckTime = 0f;
+        _sidestepsLeft = MaxSidesteps; // 0.38 (PlayerSidestep.cs)
         if (same) return;
         _goalLevel = goalLevel;
         _pathNotify = notify;
@@ -121,11 +123,32 @@ public partial class PlayerCharacter
         _pathIndex = 0;
         _repathCheck = false;
         float h = OnStructure ? _surface : GroundAt(WorldX, WorldZ);
+        if (StartCaveRoute()) return; // 0.38: inside a cave the way comes from its layout
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         _search = new NavSearch(_nav, WorldX, WorldZ, h, Level, OnStructure, TargetX, TargetZ, _goalLevel);
         _searchMs = System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
         PathSearches++;
         AdvanceSearch();
+    }
+
+    /// <summary>
+    /// 0.38: a click walk from and to the floor of the same cave takes the cave's route (CaveRoute: layout cells, string
+    /// pulled with a clearance from the walls), not the local lattice search, which ended short in winding caves.
+    /// </summary>
+    bool StartCaveRoute()
+    {
+        if (OnStructure || Level != 0 || _gen?.Caves == null) return false;
+        var route = CaveRoute.Find(_gen.Caves, WorldX, WorldZ, TargetX, TargetZ, Radius + ObstacleField.CaveWallClear);
+        if (route == null || route.Count == 0) return false;
+        _path = new List<NavPoint>(route.Count);
+        foreach (var (x, z) in route) _path.Add(new NavPoint(x, z, 0, GroundAt(x, z), false));
+        _pathIndex = 0;
+        _search = null;
+        PathSearches++;
+        LastPathStatus = NavStatus.Found;
+        LastPathExpanded = route.Count;
+        LastPathMs = 0;
+        return true;
     }
 
     /// <summary>Runs a slice of the pending search; on its end takes the path (or gives up).</summary>
@@ -215,7 +238,7 @@ public partial class PlayerCharacter
         foreach (var b in _navStore.All)
         {
             var def = BuildingDatabase.Get(b.Def);
-            if (LevelRules.IsWalkable(def) || WalkRules.Passes(WalkRules.TopOf(def), 0f)) continue;
+            if (LevelRules.IsWalkable(b, def) || WalkRules.Passes(WalkRules.TopOf(def), 0f)) continue;
             if (WayRules.IsWalkway(def) && _path.Exists(w => w.Level >= 1 && b.GetFootprint(def).DistanceTo(w.X, w.Z) < 0.5)) continue; // 0.37: the path runs on the wall walk
             boxes.Add(b.GetFootprint(def));
         }

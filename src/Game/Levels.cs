@@ -89,6 +89,11 @@ public static class LevelRules
     public static bool IsConnector(BuildingDef def) => def?.Role == RoleConnector;
     /// <summary>Platforms and stairs are walked on, not walked around.</summary>
     public static bool IsWalkable(BuildingDef def) => IsPlatform(def) || IsConnector(def);
+    /// <summary>
+    /// 0.38: a finished platform or stairs. Their construction site is not walked on: it blocks like any other
+    /// site (the hero and workers building it stand beside it).
+    /// </summary>
+    public static bool IsWalkable(Building b, BuildingDef def) => IsWalkable(def) && (b == null || b.Construction == null);
 
     /// <summary>The level a new building of this type gets by default (preferred = the player's level).</summary>
     public static int DefaultLevel(BuildingDef def, int preferred)
@@ -276,7 +281,7 @@ public static class LevelRules
         foreach (var b in NearList(store, x, z, 1)) // 0.37: only the buildings around (was every building per step)
         {
             var def = BuildingDatabase.Get(b.Def);
-            if (IsWalkable(def) && b.GetFootprint(def).Contains(x, z)) return true;
+            if (IsWalkable(b, def) && b.GetFootprint(def).Contains(x, z)) return true;
             if (WalkwayRules.Carries(b, def) && b.GetFootprint(def).DistanceTo(x, z) <= WalkwayRules.Margin) return true; // 0.37 wall walk
         }
         return false;
@@ -310,7 +315,7 @@ public static class LevelRules
                     candidates.Add(new Surface(1, WalkwayRules.Top(b, def, groundAt), true));
                     continue;
                 }
-                if (!IsWalkable(def)) continue;
+                if (!IsWalkable(b, def)) continue; // 0.38: not a site
                 var f = b.GetFootprint(def);
                 if (!f.Contains(x, z)) continue;
                 if (IsPlatform(def)) candidates.Add(new Surface(b.Level, FloorOf(b, def, groundAt), true));

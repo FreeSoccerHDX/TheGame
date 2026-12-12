@@ -14,14 +14,24 @@ namespace ModularSandbox.Net;
 //   war with the builder is refused (PortalNearProblem, also used by the build preview).
 // - Units: a manual order (UnitOrderCommand Build on a portal, i.e. right click with workers/soldiers selected) walks them
 //   to it; at the portal each pays its share and steps through to the Heimportal (TickPortals). Without a Heimportal the
-//   order is refused. The list of walking units is not saved (after loading they just stand at the portal).
-// - Bandits near a portal attack it (PortalSiegeStep from EnemyStep, after their fights with units and heroes).
+//   order is refused. 0.38: the trip is Unit.PortalTrip (saved and synced; the walker list is rebuilt from it after
+//   loading, RestorePortalWalkers); nothing is paid before the unit steps in. A walk that ends at the portal waits there
+//   for the step-in (PortalWalkEnded, also in the coarse far simulation); a blocked way, a source portal that is gone,
+//   a site or below 20 %, or a Heimportal that is gone/unbound/wrecked stops the walkers at once with one notice per team;
+//   a missing fee stops the unit at the portal. An order on an own portal site or a wrecked own portal is a normal build
+//   or repair order; on a portal of another team it is no portal order (rams attack it).
+// - Bandits near a portal attack it (PortalSiegeStep from EnemyStep, after their fights with units and heroes). 0.38:
+//   also raiders of an NPC faction hostile to the portal's team (during and after their raid, when the raid's own
+//   targets leave them free) and wild animals (wolves) within PortalRules.AnimalAttackRadius; never a faction that is
+//   not hostile. Always within the attacker's leash (no magnet).
 public sealed partial class GameAuthority
 {
     sealed class PortalWalker
     {
         public long Portal;
         public double GoalX, GoalZ;
+        /// <summary>0.38: the walk ended (arrived, or no way): the next portal tick decides.</summary>
+        public bool Ended;
     }
 
     readonly Dictionary<long, PortalWalker> _portalWalkers = new();
@@ -29,6 +39,9 @@ public sealed partial class GameAuthority
     readonly List<Building> _portals = new();
     readonly List<long> _portalDone = new();
     double _portalClock, _portalScan = double.NegativeInfinity, _portalTick;
+    bool _portalWalkersRestored;
+    readonly Dictionary<(int Team, string Text), int> _portalNotices = new();
+    int _portalSlot;
 
     /// <summary>0.37: someone went through a portal: hero net id (0 = a unit), unit id, from, to (tests, logs).</summary>
     public event Action<int, long, long, long> PortalUsed;
@@ -126,7 +139,7 @@ public sealed partial class GameAuthority
         {
             var to = Buildings.Get(c.Target);
             string problem = PortalRules.TargetProblem(from, to, double.MaxValue, t => netId == 0 || MayUsePortalTeam(netId, t));
-            if (problem == PortalRules.TextNotReady && PortalRules.IsPortal(to)) problem = null; // a site may be bound already
+            if (problem != null && PortalRules.IsPortal(to) && to.Id != from.Id && !PortalRules.Ready(to) && (netId == 0 || MayUsePortalTeam(netId, VillageRules.TeamOf(to)))) problem = null; // a site (0.38: or a wrecked portal) may be bound already
             if (problem != null) { PortalRefuse(netId, problem); return; }
         }
         if (from.PortalHome == c.Target) return;
@@ -143,11 +156,14 @@ public sealed partial class GameAuthority
         var portal = Buildings?.Get(target);
         if (!PortalRules.IsPortal(portal) || units.Count == 0) return null;
         int team = VillageRules.TeamOf(portal);
-        if ((netId != 0 && !CanControl(netId, team)) || units.Any(u => u.Team != team)) { PortalRefuse(netId, PortalRules.TextNotOwn); return 0; }
-        if (!PortalRules.Ready(portal)) { PortalRefuse(netId, PortalRules.TextNotReady); return 0; }
-        var home = PortalRules.Home(portal, Buildings.Get, t => t == team);
-        if (home == null) { PortalRefuse(netId, PortalRules.TextNoHome); return 0; }
+        if (netId != 0 && !CanControl(netId, team)) return null; // 0.38: another team's portal is a building like any other (rams attack it)
+        if (portal.Construction != null || DefenseRules.Wrecked(portal)) return null; // 0.38: an own site is built, a wrecked portal repaired
+        if (units.Any(u => u.Team != team)) { PortalRefuse(netId, PortalRules.TextNotOwn); return 0; }
+        string why = PortalRules.HomeProblem(portal, Buildings.Get, t => t == team);
+        if (why != null) { PortalRefuse(netId, why); return 0; }
+        if (!_portalWalkersRestored) RestorePortalWalkers();
         var f = portal.GetFootprint();
+        int sent = 0;
         for (int i = 0; i < units.Count; i++)
         {
             var u = units[i];
@@ -157,10 +173,12 @@ public sealed partial class GameAuthority
             Reset(u, UnitOrder.Move);
             u.GoalX = gx;
             u.GoalZ = gz;
+            u.PortalTrip = portal.Id; // 0.38: saved and synced
             _portalWalkers[u.Id] = new PortalWalker { Portal = portal.Id, GoalX = gx, GoalZ = gz };
+            sent++;
         }
-        Sink?.Send(netId, new NoticeEvent($"Zum Portal: {units.Count} → Heimportal ({PortalRules.FeeText(PortalFee(team, unit: true))} je Einheit)", false));
-        return units.Count;
+        Sink?.Send(netId, new NoticeEvent($"Zum Portal: {sent} → Heimportal ({PortalRules.FeeText(PortalFee(team, unit: true))} je Einheit)", false));
+        return sent;
     }
 
     void TickPortals(double dt)
@@ -176,48 +194,127 @@ public sealed partial class GameAuthority
             if (_portalSiege.Count > 0 && _portals.Count == 0) _portalSiege.Clear();
             foreach (var id in _portalSiege.Keys.Where(id => Units.Get(id) == null).ToList()) _portalSiege.Remove(id);
         }
+        if (!_portalWalkersRestored) RestorePortalWalkers();
         _portalTick += dt;
         if (_portalTick < 0.2 || _portalWalkers.Count == 0) return;
         _portalTick = 0;
         _portalDone.Clear();
-        int slot = 0;
+        _portalNotices.Clear();
+        _portalSlot = 0;
         foreach (var (id, w) in _portalWalkers)
         {
             var u = Units.Get(id);
-            var portal = Buildings.Get(w.Portal);
-            if (u == null || portal == null || u.Order != UnitOrder.Move || Math.Abs(u.GoalX - w.GoalX) > 0.01 || Math.Abs(u.GoalZ - w.GoalZ) > 0.01)
+            if (u == null)
             {
-                _portalDone.Add(id); // gone, or the player gave another order
+                _portalDone.Add(id);
                 continue;
             }
-            if (portal.GetFootprint().DistanceTo(u.X, u.Z) > PortalRules.UnitStepIn) continue;
+            if (u.PortalTrip != w.Portal || u.Order != UnitOrder.Move || Math.Abs(u.GoalX - w.GoalX) > 0.01 || Math.Abs(u.GoalZ - w.GoalZ) > 0.01)
+            {
+                _portalDone.Add(id); // the player (or a rule: flight, sleep) gave another order
+                EndPortalTrip(u);
+                continue;
+            }
+            var portal = Buildings.Get(w.Portal);
+            int team = VillageRules.TeamOf(portal ?? new Building { Team = u.Team });
+            string why = PortalRules.UnitTripProblem(portal, Buildings.Get, t => t == team);
+            if (why != null)
+            {
+                _portalDone.Add(id); // 0.38: the portal or its Heimportal broke while they walked: they stop now, not at the portal
+                StopPortalTrip(u, why);
+                continue;
+            }
+            bool there = portal.GetFootprint().DistanceTo(u.X, u.Z) <= PortalRules.UnitStepIn
+                         || (w.Ended && Dist(u.X, u.Z, w.GoalX, w.GoalZ) <= 1.0); // 0.38: big groups stand a bit farther out
+            if (!there)
+            {
+                if (!w.Ended) continue;
+                _portalDone.Add(id); // the walk ended elsewhere: no way to the portal
+                StopPortalTrip(u, PortalRules.TextNoWay);
+                continue;
+            }
             _portalDone.Add(id);
-            UnitThroughPortal(u, portal, slot++);
+            UnitThroughPortal(u, portal);
         }
         foreach (var id in _portalDone) _portalWalkers.Remove(id);
-        if (slot > 0) FlushUnits();
+        foreach (var ((team, text), n) in _portalNotices) TeamNotice(team, n > 1 ? $"{text} ({n} Einheiten)" : text);
+        if (_portalDone.Count > 0) FlushUnits();
     }
 
-    void UnitThroughPortal(Unit u, Building portal, int slot)
+    /// <summary>
+    /// 0.38: rebuilds the walker list from Unit.PortalTrip (after loading a save, or a fresh authority); trips whose unit
+    /// no longer walks or whose portal is gone are cleared.
+    /// </summary>
+    void RestorePortalWalkers()
+    {
+        if (Units == null || Buildings == null) return;
+        _portalWalkersRestored = true;
+        int n = 0;
+        foreach (var u in Units.All)
+        {
+            if (u.PortalTrip == 0 || _portalWalkers.ContainsKey(u.Id)) continue;
+            if (u.Order != UnitOrder.Move || !PortalRules.IsPortal(Buildings.Get(u.PortalTrip)))
+            {
+                EndPortalTrip(u);
+                continue;
+            }
+            _portalWalkers[u.Id] = new PortalWalker { Portal = u.PortalTrip, GoalX = u.GoalX, GoalZ = u.GoalZ };
+            n++;
+        }
+        if (n > 0) PortalTripsRestored?.Invoke(n);
+    }
+
+    /// <summary>0.38: walker trips taken over from a loaded save (count; tests, logs).</summary>
+    public event Action<int> PortalTripsRestored;
+
+    /// <summary>
+    /// 0.38: the Move step of a unit ended (arrived, or the way failed). A unit on a portal trip waits there for the next
+    /// portal tick (true: do not idle it); everything else idles as before (false).
+    /// </summary>
+    bool PortalWalkEnded(Unit u)
+    {
+        if (u.PortalTrip == 0) return false;
+        if (!_portalWalkersRestored) RestorePortalWalkers();
+        if (!_portalWalkers.TryGetValue(u.Id, out var w) || w.Portal != u.PortalTrip)
+        {
+            EndPortalTrip(u);
+            return false;
+        }
+        w.Ended = true;
+        u.Activity = UnitActivity.Idle;
+        return true;
+    }
+
+    void EndPortalTrip(Unit u)
+    {
+        if (u == null || u.PortalTrip == 0) return;
+        u.PortalTrip = 0;
+        _unitsDirty.Add(u.Id);
+    }
+
+    /// <summary>0.38: the trip ends where the unit is (idle; a soldier guards there); one notice per team and reason this tick.</summary>
+    void StopPortalTrip(Unit u, string why)
+    {
+        EndPortalTrip(u);
+        if (MilitaryRules.IsSoldier(u)) TroopIdle(u);
+        else SetIdle(u);
+        var key = (u.Team, why);
+        _portalNotices[key] = _portalNotices.TryGetValue(key, out int n) ? n + 1 : 1;
+    }
+
+    void UnitThroughPortal(Unit u, Building portal)
     {
         int team = VillageRules.TeamOf(portal);
-        var home = PortalRules.Home(portal, Buildings.Get, t => t == team);
-        if (!PortalRules.Ready(portal) || home == null)
-        {
-            TeamNotice(u.Team, home == null ? PortalRules.TextNoHome : PortalRules.TextNotReady);
-            SetIdle(u);
-            return;
-        }
+        var home = Buildings.Get(portal.PortalHome);
         if (!PayPortalFee(team, PortalFee(team, unit: true), out string missing))
         {
-            TeamNotice(u.Team, string.Format(PortalRules.TextMissing, missing));
-            if (MilitaryRules.IsSoldier(u)) TroopIdle(u);
-            else SetIdle(u);
+            StopPortalTrip(u, string.Format(PortalRules.TextMissing, missing));
             return;
         }
-        var (ax, az) = PortalRules.Arrival(home, slot + 1);
+        var (ax, az) = PortalRules.Arrival(home, ++_portalSlot);
         var (x, z) = FreeSpot(ax, az);
         Reset(u, UnitOrder.Move);
+        u.PortalTrip = 0;
         u.X = x;
         u.Z = z;
         u.GoalX = x;
@@ -237,20 +334,29 @@ public sealed partial class GameAuthority
 
     /// <summary>
     /// 0.37: a bandit with nobody to fight attacks a portal within PortalRules.AttackRadius (and within its leash of home).
+    /// 0.38: also raiders of an NPC faction hostile to the portal's team (only such portals; during a raid when its own
+    /// targets leave the raider free) and wild animals (wolves; aggressive enemy modes, PortalRules.AnimalAttackRadius).
     /// True = this step is handled.
     /// </summary>
     bool PortalSiegeStep(Unit u, UnitBrain b, CombatState c, EnemyKindDef kind, double hx, double hz, double leash, double dt)
     {
-        if (_portals.Count == 0 || !CombatRules.IsBanditKind(u.Kind)) return false;
+        if (_portals.Count == 0 || kind.Siege) return false;
+        bool bandit = CombatRules.IsBanditKind(u.Kind);
+        FactionState faction = null;
+        if (bandit && _raiders.TryGetValue(u.Id, out var raid)) faction = FactionStates?.Get(raid.Faction);
+        if (!bandit && (!CombatRules.Aggressive(EnemyMode) || InCaveSpace(u.X, u.Z))) return false; // 0.38: animals; Friedlich wolves never
+        double radius = bandit ? PortalRules.AttackRadius : PortalRules.AnimalAttackRadius;
         _portalSiege.TryGetValue(u.Id, out var s);
         var target = s.Target != 0 ? Buildings.Get(s.Target) : null;
-        if (_portalClock >= s.NextPick || _portalClock < s.NextPick - 10 || (target != null && !PortalRules.IsPortal(target)))
+        if (_portalClock >= s.NextPick || _portalClock < s.NextPick - 10 || (target != null && !PortalRules.IsPortal(target))
+            || (target != null && faction != null && !FactionHostileTo(faction, VillageRules.TeamOf(target))))
         {
             target = null;
-            double best = PortalRules.AttackRadius;
+            double best = radius;
             foreach (var pb in _portals)
             {
                 if (Buildings.Get(pb.Id) != pb) continue;
+                if (faction != null && !FactionHostileTo(faction, VillageRules.TeamOf(pb))) continue; // 0.38: never a friendly or neutral faction
                 var pf = pb.GetFootprint();
                 double d = pf.DistanceTo(u.X, u.Z);
                 if (d >= best || !CombatRules.WithinLeash(hx, hz, pf.CenterX, pf.CenterZ, leash)) continue;
@@ -283,6 +389,8 @@ public sealed partial class GameAuthority
         return true;
     }
 
+    static bool FactionHostileTo(FactionState f, int team) => FactionRules.Stance(f, team) == FactionStance.Hostile;
+
     // ---------------------------------------------------------------- tests
 
     void PortalDebug(int netId, PortalCommand c)
@@ -296,6 +404,48 @@ public sealed partial class GameAuthority
             if (problem != null) { PortalRefuse(netId, problem); return; }
             var b = Buildings.Add(new Building { Def = def.Id, X = c.X, Z = c.Z, Team = team, Owner = _buildOwnerIds.TryGetValue(netId, out var pid) ? pid : $"net:{netId}" });
             Sink?.Broadcast(new BuildingUpsertEvent(b.Clone(), netId));
+        }
+        else if (c.Op == "debug-raider" && Buildings?.Get(c.BuildingId) is { } pb && FactionStates?.Get((int)c.Target) is { } fs)
+        {
+            // 0.38 tests: a raider of faction Target (a bandit whose raid has not started) 5 m east of portal BuildingId.
+            if (!_raidersRestored) RestoreRaiders();
+            var f = pb.GetFootprint();
+            double x = f.X1 + 5, z = f.CenterZ;
+            long id = SpawnEnemy(CombatRules.Bandit, x, z, x, z);
+            if (id != 0)
+            {
+                _raiders[id] = (fs.Id, Changes.Now, x, z);
+                SyncRaiders();
+            }
+        }
+        else if (c.Op == "debug-reload" && Units != null)
+        {
+            // 0.38 tests: the units go through a save and a load (units.json written and read back), and the authority
+            // forgets every walker, path and brain of them, like a fresh authority after loading the world.
+            string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "msb_portal_reload_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                System.IO.Directory.CreateDirectory(dir);
+                Units.Save(dir);
+                var back = new UnitStore();
+                back.Load(dir);
+                foreach (var u in Units.All)
+                    if (back.Get(u.Id) is { } l && (u.Kind == UnitRules.Worker || MilitaryRules.IsSoldier(u)))
+                    {
+                        (u.Order, u.GoalX, u.GoalZ, u.PortalTrip) = (l.Order, l.GoalX, l.GoalZ, l.PortalTrip);
+                        if (_brains.TryGetValue(u.Id, out var br))
+                        {
+                            br.HasGoal = false;
+                            br.Path = null;
+                        }
+                    }
+                _portalWalkers.Clear();
+                _portalWalkersRestored = false;
+            }
+            finally
+            {
+                try { System.IO.Directory.Delete(dir, true); } catch (System.IO.IOException) { }
+            }
         }
     }
 

@@ -632,13 +632,27 @@ internal static class WindowPlacement
     public static void CenterAvoiding(Control panel, Vector2 screen, Rect2 avoid)
     {
         var size = panel.GetCombinedMinimumSize();
-        float x = (screen.X - size.X) / 2;
-        if (avoid.Size.X > 0 && x + size.X > avoid.Position.X - Gap && x < avoid.End.X)
-            x = avoid.Position.X - Gap - size.X;
-        x = Mathf.Clamp(x, Edge, Mathf.Max(Edge, screen.X - size.X - Edge));
-        float y = Mathf.Clamp((screen.Y - size.Y) / 2, Edge, Mathf.Max(Edge, screen.Y - size.Y - Edge));
-        float dx = Mathf.Round(x - (screen.X - size.X) / 2), dy = Mathf.Round(y - (screen.Y - size.Y) / 2);
-        float left = Mathf.Round(-size.X / 2) + dx, top = Mathf.Round(-size.Y / 2) + dy;
+        // 0.38: the inventory keeps its place at the right edge (InventoryAnchor) and is never covered: a window too wide
+        // for the room left of it (the town centre at 1280×720 UI units) is drawn a little smaller instead.
+        float scale = 1f;
+        if (avoid.Size.X > 0)
+        {
+            float room = avoid.Position.X - Gap - Edge;
+            if (size.X > room && room > 0) scale = Mathf.Max(MinScale, room / size.X);
+        }
+        if (!Mathf.IsEqualApprox(panel.Scale.X, scale))
+        {
+            panel.PivotOffset = Vector2.Zero;
+            panel.Scale = new Vector2(scale, scale);
+        }
+        var eff = size * scale;
+        float x = (screen.X - eff.X) / 2;
+        if (avoid.Size.X > 0 && x + eff.X > avoid.Position.X - Gap && x < avoid.End.X)
+            x = avoid.Position.X - Gap - eff.X;
+        x = Mathf.Clamp(x, Edge, Mathf.Max(Edge, screen.X - eff.X - Edge));
+        float y = Mathf.Clamp((screen.Y - eff.Y) / 2, Edge, Mathf.Max(Edge, screen.Y - eff.Y - Edge));
+        // Anchored at the screen centre: offsets from it (the panel draws scaled from its top-left corner).
+        float left = Mathf.Round(x - screen.X / 2), top = Mathf.Round(y - screen.Y / 2);
         if (panel.OffsetLeft != left || panel.OffsetTop != top || panel.OffsetRight != left + size.X || panel.OffsetBottom != top + size.Y)
         {
             panel.OffsetLeft = left;
@@ -647,4 +661,7 @@ internal static class WindowPlacement
             panel.OffsetBottom = top + size.Y;
         }
     }
+
+    /// <summary>0.38: smallest drawing scale of a window squeezed beside the inventory.</summary>
+    const float MinScale = 0.75f;
 }

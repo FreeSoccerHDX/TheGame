@@ -318,8 +318,9 @@ public static class LevelToolRules
 
 /// <summary>
 /// 0.37: quick answers about walkways, stairs and paths of a building store (units: height on walls and stairs, path
-/// speed; shots from wall walks). Rebuilt when the store changes (Version) and at least every second (sites finished
-/// in place, terrain edits). Main thread only.
+/// speed; shots from wall walks). Rebuilt when the store changes (Version: adds, upserts, finished sites, removals) or
+/// the terrain does (the caller's terrain revision: decks and stair ends follow the ground). 0.38: no wall clock (was
+/// "at least every second" by TickCount64); game logic depends on the simulation's own state only. Main thread only.
 /// </summary>
 public sealed class WayIndex
 {
@@ -328,7 +329,7 @@ public sealed class WayIndex
     readonly List<(Footprint F, int Rotation, float Bottom, float Top)> _stairs = new();
     BuildingStore _store;
     long _version = -1;
-    long _builtAt;
+    long _terrain = long.MinValue;
 
     /// <summary>Walkway decks, stairs or paths exist (quick exit for callers).</summary>
     public bool Any => _deck.Count > 0 || _path.Count > 0 || _stairs.Count > 0;
@@ -338,14 +339,19 @@ public sealed class WayIndex
     /// <summary>Rebuilds so far (tests).</summary>
     public int Rebuilds { get; private set; }
 
-    /// <summary>Rebuilds if the store changed or a second passed (<paramref name="force"/>: now).</summary>
-    public void Refresh(BuildingStore store, Func<double, double, float> ground, bool force = false)
+    /// <summary>Rebuilds if the store changed (<paramref name="force"/>: now).</summary>
+    public void Refresh(BuildingStore store, Func<double, double, float> ground, bool force = false) => Refresh(store, ground, 0, force);
+
+    /// <summary>
+    /// 0.38: rebuilds if the store's <see cref="BuildingStore.Version"/> or <paramref name="terrainRevision"/>
+    /// (TerrainEditStore.Revision of the ground used) changed (<paramref name="force"/>: now).
+    /// </summary>
+    public void Refresh(BuildingStore store, Func<double, double, float> ground, long terrainRevision, bool force = false)
     {
-        long now = Environment.TickCount64;
-        if (!force && ReferenceEquals(store, _store) && store != null && store.Version == _version && now - _builtAt < 1000) return;
+        if (!force && ReferenceEquals(store, _store) && store != null && store.Version == _version && terrainRevision == _terrain) return;
         _store = store;
         _version = store?.Version ?? -1;
-        _builtAt = now;
+        _terrain = terrainRevision;
         Rebuilds++;
         _deck.Clear();
         _path.Clear();

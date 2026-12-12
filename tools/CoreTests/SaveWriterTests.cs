@@ -20,6 +20,24 @@ public static class SaveWriterTests
         add("async save: the sync Save of each store writes the same bytes as its capture", SyncSameAsCapture);
     }
 
+    /// <summary>
+    /// 0.38: holds a batch on the writer thread (in its Prepare, before any file is written) until the test
+    /// releases it, so "busy", "not on disk yet" and coalescing do not depend on how fast the writer runs under
+    /// machine load. The wall-clock limit only catches a hang.
+    /// </summary>
+    sealed class WriteGate
+    {
+        const int HangMs = 120000;
+        readonly System.Threading.ManualResetEventSlim _started = new(), _release = new();
+        public void Hold()
+        {
+            _started.Set();
+            if (!_release.Wait(HangMs)) throw new TimeoutException("timeout (wall): batch never released");
+        }
+        public void WaitStarted() => Assert.True(_started.Wait(HangMs), "timeout (wall): the writer did not start the batch");
+        public void Release() => _release.Set();
+    }
+
     static string NewFolder(string name)
     {
         string dir = Path.Combine(Program.TempRoot, "async_" + name + "_" + Guid.NewGuid().ToString("N")[..6]);
@@ -40,13 +58,15 @@ public static class SaveWriterTests
         var piles = new PileStore();
         var pile = piles.Drop(10, 10, new[] { new ItemStack("item.stone", 4) });
 
-        var writer = new SaveWriter { TestDelayMs = 150 };
-        var batch = new SaveBatch(folder);
+        var writer = new SaveWriter();
+        var gate = new WriteGate();
+        var batch = new SaveBatch(folder) { Prepare = gate.Hold };
         batch.Add(units.CaptureSave(entities));
         batch.Add(piles.CaptureSave(entities));
         batch.AddRange(wc.CaptureSave(chunks));
         Assert.False(wc.HasUnsavedChanges, "captured regions count as saved");
         writer.Enqueue(batch);
+        gate.WaitStarted();
 
         // The game goes on while the writer works: units move and change, a third unit, more harvesting, the pile grows.
         Assert.True(writer.Busy, "writer busy during the write");
@@ -56,6 +76,7 @@ public static class SaveWriterTests
         units.Add(new Unit { Team = 2, X = 7, Z = 8 });
         wc.Harvest(tree, 6, 0f, 2); // 3 left
         pile.Items[0].Count = 40;
+        gate.Release();
         writer.WaitIdle();
         Assert.True(writer.Last.Ok, "written: " + writer.Last.Error);
 
@@ -85,29 +106,32 @@ public static class SaveWriterTests
     static void Coalescing()
     {
         string folder = NewFolder("coalesce");
-        var writer = new SaveWriter { TestDelayMs = 250 };
+        var writer = new SaveWriter();
         var done = new List<string>();
         int running = 0, maxRunning = 0;
-        SaveBatch Tracked(string text)
+        var gate = new WriteGate();
+        SaveBatch Tracked(string text, WriteGate hold = null)
         {
             var b = TextBatch(folder, text, r => done.Add(text + (r.Ok ? "" : "!")));
             b.Prepare = () =>
             {
                 int now = System.Threading.Interlocked.Increment(ref running);
                 lock (done) maxRunning = Math.Max(maxRunning, now);
-                System.Threading.Thread.Sleep(30);
+                hold?.Hold(); // 0.38: batch 1 stays in the writer until 2, 3 and the extra file are queued
+                System.Threading.Thread.Sleep(5);
                 System.Threading.Interlocked.Decrement(ref running);
             };
             return b;
         }
-        writer.Enqueue(Tracked("1")); // starts at once
-        System.Threading.Thread.Sleep(50);
+        writer.Enqueue(Tracked("1", gate)); // starts at once
+        gate.WaitStarted(); // (was: sleep 50 ms and hope the writer took it)
         writer.Enqueue(Tracked("2")); // waits
         writer.Enqueue(Tracked("3")); // merged into 2
         var extra = new SaveBatch(folder);
         extra.Add(new SaveFile(Path.Combine(folder, "players", "guest.json"), Encoding.UTF8.GetBytes("{}")));
         writer.Enqueue(extra); // merged too (another file of the same folder)
         Assert.True(writer.Busy, "busy");
+        gate.Release();
         writer.WaitIdle();
         Assert.Equal(2, writer.Coalesced, "two requests merged into the waiting one");
         Assert.Equal(2, writer.Completed, "two writes for four requests");
@@ -171,15 +195,19 @@ public static class SaveWriterTests
         string entities = Path.Combine(folder, "entities");
         var units = new UnitStore();
         for (int i = 0; i < 50; i++) units.Add(new Unit { X = i, Z = -i });
-        var writer = new SaveWriter { TestDelayMs = 200 };
-        var batch = new SaveBatch(folder);
+        var writer = new SaveWriter();
+        var gate = new WriteGate();
+        var batch = new SaveBatch(folder) { Prepare = gate.Hold };
         batch.Add(units.CaptureSave(entities));
         string player = Path.Combine(folder, "players", "local.json");
         batch.Add(new SaveFile(player, Encoding.UTF8.GetBytes("{\"x\":5}")));
         writer.Enqueue(batch);
         Assert.False(File.Exists(Path.Combine(entities, UnitStore.FileName)), "not on disk yet");
         Assert.True(writer.TryGetPending(player, out var pending) && Encoding.UTF8.GetString(pending) == "{\"x\":5}", "pending player file readable from the writer");
-        Assert.True(writer.WaitIdle(10000), "writer done");
+        gate.WaitStarted();
+        Assert.False(File.Exists(Path.Combine(entities, UnitStore.FileName)), "not on disk while the writer holds the batch");
+        gate.Release();
+        Assert.True(writer.WaitIdle(120000), "timeout (wall): writer done");
         var back = new UnitStore();
         back.Load(entities);
         Assert.Equal(50, back.Count, "load after the wait sees the finished file");

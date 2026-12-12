@@ -33,6 +33,7 @@ public partial class UpdateDialog : Control
     readonly ProgressBar _bar;
     readonly Label _notesTitle;
     readonly RichTextLabel _notes;
+    readonly BoundedScroll _texts;
     readonly Button _recheck;
     readonly Button _help;
     readonly Button _abort;
@@ -68,10 +69,16 @@ public partial class UpdateDialog : Control
 
         _state = Wrapped(UiTheme.Label("", 22, UiTheme.Text, bold: true));
         box.AddChild(_state);
+        // 0.38: a long error or hint scrolls in a bounded area; the notes shrink on small screens (FitNotes), so the
+        // buttons below never leave the screen.
+        var texts = UiTheme.VBox(8);
         _detail = Wrapped(UiTheme.Label("", 15, UiTheme.TextDim));
-        box.AddChild(_detail);
+        texts.AddChild(_detail);
         _warning = Wrapped(UiTheme.Label("", 15, UiTheme.Warning));
-        box.AddChild(_warning);
+        texts.AddChild(_warning);
+        _texts = UiDialogs.Scroll(texts, 0.22f);
+        _texts.Name = "TextScroll";
+        box.AddChild(_texts);
         _bar = new ProgressBar { MinValue = 0, MaxValue = 1, Step = 0.001, ShowPercentage = false, CustomMinimumSize = new Vector2(0, 16) };
         box.AddChild(_bar);
 
@@ -121,6 +128,27 @@ public partial class UpdateDialog : Control
     {
         label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         return label;
+    }
+
+    /// <summary>0.38: the notes box is 250 high, less when the rest of the dialog needs the room (small screen, long error).</summary>
+    void FitNotes()
+    {
+        if (_notes.GetParent()?.GetParent()?.GetParent() is not PanelContainer panel) return;
+        float rest = panel.GetCombinedMinimumSize().Y - _notes.CustomMinimumSize.Y;
+        float h = Mathf.Round(Mathf.Clamp(GetViewportRect().Size.Y - 2 * UiDialogs.ScreenRoom - rest, 90, 250));
+        if (Mathf.Abs(_notes.CustomMinimumSize.Y - h) > 0.5f) _notes.CustomMinimumSize = new Vector2(0, h);
+    }
+
+    /// <summary>0.38 tests: the scrolling hint/error area and the "Schließen" button.</summary>
+    internal BoundedScroll TextScroll => _texts;
+    internal Button CloseButton => _close;
+    internal void ShowTestError(string state, string detail)
+    {
+        _phase = Phase.Idle;
+        _state.Text = state;
+        _detail.Text = detail;
+        _detail.Visible = true;
+        _warning.Visible = false;
     }
 
     /// <summary>Opens the dialog and starts the check right away.</summary>
@@ -177,6 +205,7 @@ public partial class UpdateDialog : Control
     public override void _Process(double delta)
     {
         if (!Visible) return;
+        FitNotes();
         _time += delta;
         if (_phase == Phase.Checking) _state.Text = CheckingText();
         else if (_phase is Phase.Downloading or Phase.Installing) ShowProgress();

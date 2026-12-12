@@ -649,7 +649,7 @@ public partial class Main : Node
         if (def == null || _state != State.Playing || _session == null) return;
         if (VillageBuildingUsed(building, def)) return; // 0.11: sites, town centre, storehouse (MainVillage.cs)
         if (PortalUsed(building, def)) return; // 0.37 portal window (MainPortals.cs)
-        if (def.StorageSlots > 0 || DefenseRules.IsTower(def) || def.Population > 0) // 0.31: the watchtower window (TowerSection); 0.36: houses (who sleeps inside, OccupantsSection)
+        if (def.StorageSlots > 0 || DefenseRules.IsTower(def) || def.Population > 0 || BuildingUseRules.InfoWindow(def)) // 0.38: Holzfällerhütte (work area); 0.31: the watchtower window (TowerSection); 0.36: houses (who sleeps inside, OccupantsSection)
         {
             if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
             StationWindow.Find(_hud)?.Close();
@@ -1366,6 +1366,7 @@ public partial class Main : Node
             double Left() => limit - (Time.GetTicksMsec() - joined) / 1000.0;
             _ = SampleLoop(dir);
             if (role == "a") _ = WatchRemoteJumps(dir); // 0.10 (TourJump.cs)
+            if (InGame && MpRuns("caves38")) MpCaveHash38(); // 0.38: the same cave mesh in every process (TourCaves38.cs)
 
             if (role is "a" or "b" or "host" or "walk")
             {
@@ -1424,6 +1425,7 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("defense")) await MpDefense(); // 0.14 (TourDefense.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("walls")) await MpWalls(); // 0.31 stone walls, the hero builds lines (TourWalls.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("ways")) await MpWays(); // 0.37 wall walk, stairs, path, levelling (TourWays.cs)
+                if (role == "host" && InGame && MpRuns("ways")) await MpWaysHost(Left() - 20); // 0.38: the host climbs the guest's stone stairs (TourWays38.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("syncfix")) await MpSync36(); // 0.36 one event per wall line, far enemies synced 5x/s (TourSync36.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("foodstock")) await MpFoodStock(); // 0.15 (TourFoodStock.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("upgrades")) await MpUpgrades(); // 0.15 (TourUpgrades.cs)
@@ -1457,6 +1459,9 @@ public partial class Main : Node
                 if (role == "a" && InGame && MpRuns("portals")) await MpPortals(); // 0.37 portal trip and fee, Heimportal, workers through, back home (TourPortals.cs)
                 if (role == "a" && InGame && MpRuns("camview")) await MpCameraView37(); // 0.37 free camera: units around it synced, spying point clamped (TourCamera37.cs)
                 if (role == "a" && InGame && MpRuns("sizes37")) await MpSizes37(); // 0.37 the guest sees the bigger buildings (TourSizes37.cs)
+                if (role == "a" && InGame && MpRuns("hut38")) await MpHut38(); // 0.38 clickable Holzfällerhütte, work area radius (TourF38.cs)
+                if (role == "a" && InGame && MpRuns("smith38")) await MpSmith38(); // 0.38 the smith fetches, works inside, carries out (TourF38.cs)
+                if (role == "a" && InGame && MpRuns("mine38")) await MpMine38(); // 0.38 the mine body (rock fill up to the wall) blocks workers and the hero (TourMine38.cs)
         if (role == "a" && InGame && MpRuns("interest")) await MpInterest(); // 0.20 interest management (TourInterest.cs); last: the hero jumps far away and back
                 if (role == "a" && InGame && MpRuns("farsim")) await MpFarSim(); // 0.30 stage 28: far machines (TourFarSim.cs); the hero jumps far away and back
             }
@@ -1699,6 +1704,9 @@ public partial class Main : Node
         ("defense", TourDefense), // 0.14 walls, gates, towers (TourDefense.cs)
         ("walls", TourWalls), // 0.31 wall joints, stone defence, the hero builds wall lines (TourWalls.cs)
         ("ways", TourWays), // 0.37 "Wege und Ebenen": wall walk with stairs, paths, levelling, stone ramp preview (TourWays.cs)
+        ("hut38", TourHut38), // 0.38 clickable Holzfällerhütte with a door, work area radius, picks over every building body, save/load (TourF38.cs)
+        ("smith38", TourSmith38), // 0.38 the smith works inside the Waffenschmiede and carries weapons out (TourF38.cs)
+        ("sapling38", TourSapling38), // 0.38 saplings only on even ground (TourF38.cs)
         ("techtree", TourResearchTree), // 0.15 research buildings, costs from the hero, storage fix (TourResearch.cs)
         ("foodstock", TourFoodStock), // 0.15 food as items, worker hunger (TourFoodStock.cs)
         ("toolmaking", TourToolmaking), // 0.15 workers make their own tools, Werkzeugmacher, rake (TourToolmaking.cs)
@@ -1734,6 +1742,7 @@ public partial class Main : Node
         ("chatcmds", TourChatCommands), // 0.31 chat: completion, /hilfe pages, rich clickable lines (TourChat.cs)
         ("cavemouth", TourCaveMouth), // 0.31 cave mouths in the cliff, path free (TourPlaytest31.cs)
         ("cavefp", TourCaveFirstPerson), // 0.31/0.34 caves: always first person, no map, compass without target, cave minimap (TourCaves34.cs)
+        ("caves38", TourCaves38), // 0.38 real caves: ceiling, uneven walls, flat floor, decoration, walk to the boss without sticking (TourCaves38.cs)
         ("stormramp", TourStormRamp), // 0.31 gradual weather, storms come slowly (TourPlaytest31.cs)
         ("welldrink", TourWellDrink), // 0.31 drinking at the well (TourPlaytest31.cs)
         ("perf", TourPerf), // 0.31 profiler drill-down, hero sub-sections, render statistics at near/mid/far zoom (TourPerf.cs)
@@ -1769,6 +1778,9 @@ public partial class Main : Node
         ("portals", TourPortals), // 0.37 portals: build menu, window, trip and fee, Heimportal, workers sent through, no portal near settlements, bandits attack (TourPortals.cs)
         ("camview", TourCameraView37), // 0.37 free camera far from the hero: units there run exactly, move smoothly, no jump on the switch (TourCamera37.cs)
         ("sizes37", TourSizes37), // 0.37 bigger buildings: a 0.36 village converted to the new sizes, 4×4 house close up (TourSizes37.cs)
+        ("dialogs38", TourDialogs38), // 0.38 long dialogs scroll, their button stays on screen: world upgrade notice, error, damaged save, update (TourDialogs38.cs)
+        ("invplace38", TourInventoryPlace38), // 0.38 the inventory stands at the same place for every menu that opens it (TourDialogs38.cs)
+        ("mine38", TourMine38), // 0.38 mine exterior set into the wall, solid rock fill, gap check, workers still mine (TourMine38.cs)
     };
 
     HashSet<string> _tourOnly;

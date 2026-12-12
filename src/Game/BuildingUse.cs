@@ -79,8 +79,20 @@ public static class BuildingUseRules
         return BuildingUse.None;
     }
 
+    /// <summary>
+    /// 0.38: a building without another use whose window still shows something (Main.OnBuildingUsed opens the building
+    /// window): the Holzfällerhütte (work area: radius, "Arbeitsbereich verschieben") and houses (who sleeps inside).
+    /// Before 0.38 a click on them did nothing (playtest: "Holzfällerhütte nicht anklickbar").
+    /// </summary>
+    public static bool InfoWindow(BuildingDef def) => def != null && UseOf(def) == BuildingUse.None && !HeroWorkRules.CanWork(def)
+        && (ForestryRules.AreaMovable(def.Id) || def.Population > 0);
+
+    /// <summary>0.38: a click on the finished building opens a window (any use, a work building, a tower, a house, a work area).</summary>
+    public static bool OpensWindow(BuildingDef def) => def != null && (UseOf(def) != BuildingUse.None || HeroWorkRules.CanWork(def)
+        || DefenseRules.IsTower(def) || InfoWindow(def));
+
     /// <summary>Verb of the hover title ("Kiste – öffnen"), null = nothing to use.</summary>
-    public static string Verb(BuildingDef def) => HeroWorkRules.CanWork(def) ? "öffnen" : MilitaryRules.TrainsTroops(def) ? "ausbilden" : UseOf(def) switch // 0.30: troop buildings "ausbilden"; 0.15: a work building opens its window ("Mitarbeiten" is a button there)
+    public static string Verb(BuildingDef def) => InfoWindow(def) ? "ansehen" : HeroWorkRules.CanWork(def) ? "öffnen" : MilitaryRules.TrainsTroops(def) ? "ausbilden" : UseOf(def) switch // 0.30: troop buildings "ausbilden"; 0.15: a work building opens its window ("Mitarbeiten" is a button there)
     {
         BuildingUse.Village => "verwalten",
         BuildingUse.Storage => "öffnen",
@@ -95,7 +107,7 @@ public static class BuildingUseRules
     };
 
     /// <summary>Noun for "Linksklick zum …" ("Öffnen", "Herstellen" …), null = nothing to use.</summary>
-    public static string Noun(BuildingDef def) => HeroWorkRules.CanWork(def) ? "Öffnen" : MilitaryRules.TrainsTroops(def) ? "Ausbilden" : UseOf(def) switch // 0.30: "Ausbilden"; 0.15: the window of the work building
+    public static string Noun(BuildingDef def) => InfoWindow(def) ? "Ansehen" : HeroWorkRules.CanWork(def) ? "Öffnen" : MilitaryRules.TrainsTroops(def) ? "Ausbilden" : UseOf(def) switch // 0.30: "Ausbilden"; 0.15: the window of the work building
     {
         BuildingUse.Village => "Verwalten",
         BuildingUse.Storage => "Öffnen",

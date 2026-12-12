@@ -146,41 +146,49 @@ public partial class Main
     }
 
     /// <summary>
-    /// Watches the other players' figures (WorldView.Remotes) every frame: a figure on level 0 whose
-    /// feet rise more than 0.5 m above the ground and come back down within 2 s is a seen jump, printed
-    /// as "[mp] seen-jump id=… peak=… landed=True name=…" (at most a few lines).
+    /// Watches the movement states of the other players' figures as they arrive (WorldView.Remotes.StateApplied): a run
+    /// of states the sender marked Airborne on level 0, followed by a grounded one, is a seen jump, printed as
+    /// "[mp] seen-jump id=… peak=… samples=… landed=True name=…" (at most a few lines; peak = highest received state above the ground).
+    /// 0.38 fix: before, the drawn (interpolated) figure was sampled once per frame and a jump started only above 0.5 m:
+    /// a loaded client drew a few frames per jump and saw a peak of 0.57 of a 0.99 m jump. The received states and the
+    /// sender's Airborne flag do not depend on the watcher's frame rate; mp_test compares the peak with the sender's rise.
     /// </summary>
     async Task WatchRemoteJumps(IPlayerDirectory dir)
     {
-        var up = new Dictionary<int, (ulong Since, float Peak)>();
-        var low = new Dictionary<int, ulong>(); // last time the feet were on the ground
+        var air = new Dictionary<int, (float Peak, int Samples)>();
         int printed = 0;
-        while (!_mpDone && InGame && printed < 4)
+        void OnState(int netId, MoveState s)
         {
-            await Frames(1);
-            var remotes = _world?.Remotes;
-            if (remotes == null || _world.Player == null) continue;
-            foreach (var info in dir.Players)
+            if (netId == dir.LocalNetId || printed >= 4 || _world?.Player == null) return;
+            if (s.Airborne && s.Level == 0)
             {
-                if (info.NetId == dir.LocalNetId) continue;
-                var figure = remotes.Get(info.NetId);
-                if (figure == null || !remotes.TryGetPosition(info.NetId, out double x, out double z)) continue;
-                float rise = figure.Elevation - _world.Player.GroundAt(x, z);
-                ulong now = SimMsec();
-                if (rise < 0.1f && !up.ContainsKey(info.NetId)) low[info.NetId] = now;
-                if (up.TryGetValue(info.NetId, out var u))
-                {
-                    if (now - u.Since > 2000) up.Remove(info.NetId); // too long up there: not a jump (stairs, platform)
-                    else if (rise < 0.1f)
-                    {
-                        up.Remove(info.NetId);
-                        printed++;
-                        GD.Print(Inv($"[mp] seen-jump id={info.NetId} peak={u.Peak:0.00} landed=True name={info.Name}"));
-                    }
-                    else up[info.NetId] = (u.Since, Mathf.Max(u.Peak, rise));
-                }
-                else if (rise > 0.5f && rise < 2f && low.TryGetValue(info.NetId, out ulong l) && now - l < 400) up[info.NetId] = (now, rise);
+                float rise = s.Elevation - _world.Player.GroundAt(s.X, s.Z);
+                var j = air.GetValueOrDefault(netId);
+                air[netId] = (Math.Max(j.Peak, rise), j.Samples + 1);
             }
+            else if (air.Remove(netId, out var j) && !s.Airborne && j.Peak > 0.3f && j.Peak < 2f)
+            {
+                printed++;
+                string name = dir.Players.FirstOrDefault(pi => pi.NetId == netId)?.Name ?? "?";
+                GD.Print(Inv($"[mp] seen-jump id={netId} peak={j.Peak:0.00} samples={j.Samples} landed=True name={name}"));
+            }
+        }
+        RemotePlayerSet hooked = null;
+        try
+        {
+            while (!_mpDone && InGame && printed < 4)
+            {
+                await Frames(1);
+                var remotes = _world?.Remotes;
+                if (remotes == hooked) continue;
+                if (hooked != null) hooked.StateApplied -= OnState;
+                hooked = remotes;
+                if (hooked != null) hooked.StateApplied += OnState;
+            }
+        }
+        finally
+        {
+            if (hooked != null) hooked.StateApplied -= OnState;
         }
     }
 }

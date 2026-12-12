@@ -67,7 +67,7 @@ public partial class Main
         var parked = new Dictionary<string, int>();
         foreach (var d in ItemDatabase.All.Where(d => d.ToolClass == "axe"))
             if (stock.Count(team, d.Id) > 0) parked[d.Id] = stock.Take(team, d.Id, stock.Count(team, d.Id));
-        int stoneParked = 0;
+        int stoneParked = 0, woodParked = 0;
         string made = null, material = null;
         void OnMade(Unit u, string item) => made = item;
         void OnMaterial(Unit u, string item) => material = item;
@@ -78,6 +78,12 @@ public partial class Main
         {
             _authority.VillageDeposit(team, "item.wood", 60);
             _authority.VillageDeposit(team, "item.stone", 30);
+            // 0.38 fix: earlier steps (hut38's woodcutters, the village gatherers) fill the wood store up to its cap; the
+            // test worker then rests "Lager voll" with its first log and never wears the axe out (joblogic, intended).
+            // Park the wood above (capacity - 150) for this step and give it back at the end.
+            woodParked = Math.Max(0, stock.Count(team, "item.wood") + 150 - _authority.StorageCapacity(team, "item.wood"));
+            woodParked = Math.Min(woodParked, Math.Max(0, stock.Count(team, "item.wood") - 20));
+            if (woodParked > 0) woodParked = stock.Take(team, "item.wood", woodParked);
             var tf = tc.GetFootprint();
             var def = BuildingDatabase.Get(ToolMakingRules.Toolmaker);
             var open = OpenGround(def, tf.CenterX - 14, tf.CenterZ + 10, 6, 120, noUnits: true);
@@ -177,6 +183,7 @@ public partial class Main
             units?.Select(null);
             foreach (var (item, n) in parked) _authority.Handle(me, new DebugGrantCommand(item, n));
             if (stoneParked > 0) _authority.Handle(me, new DebugGrantCommand("item.stone", stoneParked));
+            if (woodParked > 0) stock.Add(team, "item.wood", woodParked);
             if (id > 0 && _session.Units.Get(id) is { } w) _authority.OrderUnits(me, new UnitOrderCommand(new List<long> { id }, UnitOrder.Idle, w.X, w.Z));
         }
     }

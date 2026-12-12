@@ -46,7 +46,7 @@ public sealed partial class GameAuthority
                 int t = VillageRules.TeamOf(b);
                 if (!_forest.TryGetValue(t, out var tf)) _forest[t] = tf = new TeamForest();
                 var (cx, cz) = ForestryRules.AreaCentre(b);
-                double r = ForestryRules.WorkRadius(BuildingDatabase.Get(b.Def));
+                double r = ForestryRules.AreaRadius(b); // 0.38: the radius set in the window
                 (gatherer ? tf.Protected : tf.Huts).Add((cx, cz, r));
             }
         }

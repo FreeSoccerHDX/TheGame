@@ -334,12 +334,18 @@ public static class WorldChangesTests
 
     static void ConcurrentReads()
     {
+        // 0.38: deterministic under machine load. The readers signal that they run before the first write, and
+        // after every batch of writes the main thread waits until each reader has read again, so reads provably
+        // overlap the writes however the threads are scheduled. Only a hang is caught by a wall-clock limit.
+        const int Readers = 4, Batches = 10, PerBatch = 300;
         var wc = new WorldChanges(9);
         using var stop = new CancellationTokenSource();
-        long reads = 0;
-        var readers = Enumerable.Range(0, 4).Select(k => Task.Run(() =>
+        using var started = new CountdownEvent(Readers);
+        var reads = new long[Readers];
+        var readers = Enumerable.Range(0, Readers).Select(k => Task.Factory.StartNew(() =>
         {
             var rnd = new Random(k);
+            started.Signal();
             while (!stop.IsCancellationRequested)
             {
                 var id = new ResourceId(ResourceKind.Tree, rnd.Next(0, 300), rnd.Next(0, 300));
@@ -349,19 +355,41 @@ public static class WorldChangesTests
                 var area = wc.InArea(0, 0, 600, 600);
                 _ = wc.Count;
                 if (area.Any(kv => kv.Value == null)) throw new InvalidOperationException("null state in snapshot");
-                Interlocked.Increment(ref reads);
+                Interlocked.Increment(ref reads[k]);
             }
-        })).ToArray();
+        }, TaskCreationOptions.LongRunning)).ToArray(); // own threads: no wait for the thread pool
 
-        for (int i = 0; i < 3000; i++)
+        var wall = System.Diagnostics.Stopwatch.StartNew(); // hang guard only, never a pass condition
+        bool timedOut = false;
+        void WaitFor(Func<bool> done)
         {
-            wc.Now = i;
-            wc.Harvest(new ResourceId(ResourceKind.Tree, i % 150, i / 150 * 7), 5, 0f, 1 + i % 3);
+            while (!done() && !timedOut)
+            {
+                if (readers.Any(t => t.IsCompleted)) break; // a reader failed: reported by WaitAll below
+                if (wall.Elapsed.TotalSeconds > 120) timedOut = true;
+                else Thread.Sleep(1);
+            }
+        }
+
+        WaitFor(() => started.CurrentCount == 0);
+        int overlapped = 0;
+        for (int b = 0; b < Batches && !timedOut; b++)
+        {
+            var before = reads.Select(r => Interlocked.Read(ref r)).ToArray();
+            for (int n = 0; n < PerBatch; n++)
+            {
+                int i = b * PerBatch + n;
+                wc.Now = i;
+                wc.Harvest(new ResourceId(ResourceKind.Tree, i % 150, i / 150 * 7), 5, 0f, 1 + i % 3);
+            }
+            WaitFor(() => Enumerable.Range(0, Readers).All(k => Interlocked.Read(ref reads[k]) > before[k]));
+            if (Enumerable.Range(0, Readers).All(k => Interlocked.Read(ref reads[k]) > before[k])) overlapped++;
         }
         stop.Cancel();
-        Task.WaitAll(readers);
+        Task.WaitAll(readers); // rethrows any reader exception (inconsistent read)
+        Assert.True(!timedOut, "timeout (wall): readers did not run within 120 s");
         Assert.Equal(150 * 20, wc.Count, "all nodes stored");
-        Assert.True(Interlocked.Read(ref reads) > 0, "readers ran");
+        Assert.Equal(Batches, overlapped, "every reader read after every batch of writes");
     }
 
     static void MirrorStates()

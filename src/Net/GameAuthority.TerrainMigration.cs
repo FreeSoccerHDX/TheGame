@@ -100,7 +100,7 @@ public sealed partial class GameAuthority
         foreach (var u in Units?.All.ToList() ?? new List<Unit>())
         {
             if (u.Activity == UnitActivity.Inside) continue;
-            if (TerrainMigrationRules.SafeSpot(GroundAt, u.X, u.Z, InBuilding, 40, WaterLevel) is not { } spot) continue;
+            if (TerrainMigrationRules.SafeSpot(GroundAt, u.X, u.Z, InBuilding, 40, WaterLevel, (x, z) => InMineFill(x, z, UnitRules.Radius)) is not { } spot) continue;
             u.X = spot.X;
             u.Z = spot.Z;
             u.GoalX = spot.X;
@@ -112,7 +112,7 @@ public sealed partial class GameAuthority
         {
             foreach (var p in Piles.All.ToList())
             {
-                if (TerrainMigrationRules.SafeSpot(GroundAt, p.X, p.Z, InBuilding, 40, WaterLevel) is not { } spot) continue;
+                if (TerrainMigrationRules.SafeSpot(GroundAt, p.X, p.Z, InBuilding, 40, WaterLevel, (x, z) => InMineFill(x, z, 0.3)) is not { } spot) continue;
                 var stacks = p.Items.Where(e => e != null && e.Count > 0).Select(e => new ItemStack(e.Item, e.Count) { Wear = e.Wear }).ToList();
                 Piles.Remove(p.Id);
                 Piles.Drop(spot.X, spot.Z, stacks);
@@ -124,6 +124,26 @@ public sealed partial class GameAuthority
     }
 
     readonly List<Building> _migrationNear = new();
+    readonly List<Building> _mineFillNear = new();
+
+    /// <summary>
+    /// 0.38: true if a figure of <paramref name="radius"/> at (x, z) would stand in the solid rock fill of a mine (MineBodyRules
+    /// boxes behind it). Nobody may be put there: the conversion, the 0.37 move out of grown footprints and a mine placed or
+    /// finished over standing units (StepUnitsOutOf) check it.
+    /// </summary>
+    public bool InMineFill(double x, double z, double radius)
+    {
+        if (Buildings == null || GroundAt == null) return false;
+        Buildings.Near(x, z, MineBodyRules.MaxFill + MineBodyRules.Shoulder + radius + 1, _mineFillNear);
+        foreach (var b in _mineFillNear)
+        {
+            var def = BuildingDatabase.Get(b.Def);
+            if (def?.Mine == null) continue;
+            foreach (var box in MineBodyRules.BoxesOf(b, def, GroundAt))
+                if (box.Contains(x, z) || box.DistanceTo(x, z) < radius) return true;
+        }
+        return false;
+    }
 
     /// <summary>The forestry spot test on the new ground (land, not steep).</summary>
     bool PlantStillFits(double x, double z)

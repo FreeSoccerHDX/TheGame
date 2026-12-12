@@ -281,18 +281,26 @@ public static class LoadBenchTests
             a.Buildings.Add(new Building { Def = VillageRules.House, X = (i % 60) * 20 - 600, Z = (i / 60) * 20 - 500, Team = VillageRules.DefaultTeam });
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var feet = a.Buildings.All.Select(b => b.GetFootprint()).ToList();
-        int inside = 0;
+        int inside = 0, mostNear = 0;
+        long version = a.Buildings.Version;
+        var near = new List<Building>();
         for (int i = 0; i < 2000; i++)
         {
             var f = feet[i % feet.Count];
             long id = a.SpawnWorker(VillageRules.DefaultTeam, f.CenterX, f.CenterZ); // right in the middle of a house
             var u = a.Units.Get(id);
             if (f.DistanceTo(u.X, u.Z) < UnitRules.Radius - 1e-6) inside++;
+            a.Buildings.Near(f.CenterX, f.CenterZ, 8 * 0.6 + UnitRules.Radius, near); // what FreeSpot looks at (GameAuthority.Units.cs)
+            mostNear = Math.Max(mostNear, near.Count);
         }
         sw.Stop();
         Assert.Equal(0, inside, "no worker spawned inside a house");
-        // Before 0.19 every candidate spot looked at all 3 000 buildings (several seconds here).
-        Assert.True(sw.ElapsedMilliseconds < 3000, $"2 000 spawns next to 3 000 buildings took {sw.ElapsedMilliseconds} ms");
+        // Before 0.19 every candidate spot looked at all 3 000 buildings (several seconds here). 0.38: checked as a
+        // count (load-independent): the spatial index hands FreeSpot only the buildings around, and spawning does not
+        // invalidate it. The time is info only.
+        Console.WriteLine($"  2 000 spawns next to 3 000 buildings: {sw.ElapsedMilliseconds} ms (info only), at most {mostNear} buildings looked at");
+        Assert.True(mostNear > 0 && mostNear <= 64, $"FreeSpot looks at {mostNear} buildings around a spawn (of 3 000)");
+        Assert.Equal(version, a.Buildings.Version, "spawning workers keeps the building index");
     }
 
     static void JobBacklog()

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Godot;
 
 namespace ModularSandbox.UI;
@@ -19,6 +20,9 @@ public partial class ConnectionOverlay : Control
 
     readonly Label _title;
     readonly Label _detail;
+    readonly VBoxContainer _body;
+    readonly VBoxContainer _blocks; // 0.38: headings and lists of ShowNotice
+    readonly BoundedScroll _scroll;
     readonly ProgressBar _bar;
     readonly Button _cancel;
     readonly Button _ok;
@@ -45,7 +49,7 @@ public partial class ConnectionOverlay : Control
 
         _panelNormal = UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 18, 0.45f);
         _panelError = UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(UiTheme.Danger, 0.75f), 2, 0, 0), 18, 0.45f);
-        _panel = new PanelContainer { CustomMinimumSize = new Vector2(520, 0), MouseFilter = MouseFilterEnum.Stop };
+        _panel = new PanelContainer { CustomMinimumSize = new Vector2(NormalWidth, 0), MouseFilter = MouseFilterEnum.Stop };
         _panel.AddThemeStyleboxOverride("panel", _panelNormal);
         center.AddChild(_panel);
         var margin = UiTheme.Margin(32, 28, 32, 26);
@@ -68,10 +72,18 @@ public partial class ConnectionOverlay : Control
         };
         box.AddChild(_bar);
 
+        // 0.38: the text (an error, a long notice) scrolls inside a bounded area: the button below always stays on screen.
+        _body = UiTheme.VBox(10);
         _detail = UiTheme.Label("", 16, UiTheme.TextDim);
         _detail.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _detail.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        box.AddChild(_detail);
+        _body.AddChild(_detail);
+        _blocks = UiTheme.VBox(12);
+        _blocks.Visible = false;
+        _body.AddChild(_blocks);
+        _scroll = UiDialogs.Scroll(_body);
+        _scroll.Name = "TextScroll";
+        box.AddChild(_scroll);
 
         box.AddChild(UiTheme.Spacer(2));
         var buttons = UiTheme.HBox(12);
@@ -93,6 +105,7 @@ public partial class ConnectionOverlay : Control
     /// <summary>"Verbinde mit &lt;address&gt; …" with animated dots and "Abbrechen".</summary>
     public void ShowConnecting(string address)
     {
+        ClearBlocks();
         _mode = Mode.Connecting;
         _time = 0;
         _panel.AddThemeStyleboxOverride("panel", _panelNormal);
@@ -109,6 +122,7 @@ public partial class ConnectionOverlay : Control
     /// <summary>An error with a title ("Verbindung verloren"), a detail line and "OK".</summary>
     public void ShowError(string title, string detail)
     {
+        ClearBlocks();
         _mode = Mode.Error;
         _panel.AddThemeStyleboxOverride("panel", _panelError);
         _title.Text = string.IsNullOrWhiteSpace(title) ? "Verbindung fehlgeschlagen" : title;
@@ -123,6 +137,7 @@ public partial class ConnectionOverlay : Control
     /// <summary>0.35: an information (normal frame) with a title, a multi-line text and "OK" (e.g. the terrain conversion notice).</summary>
     public void ShowInfo(string title, string detail)
     {
+        ClearBlocks();
         _mode = Mode.Error; // acknowledged with "OK" like an error
         _panel.AddThemeStyleboxOverride("panel", _panelNormal);
         _title.Text = title ?? "";
@@ -133,6 +148,54 @@ public partial class ConnectionOverlay : Control
         _ok.Visible = true;
         Present(_ok);
     }
+
+    /// <summary>
+    /// 0.38: a notice with a short summary on top and detail blocks (bold heading, lines) below, all in the scrolling
+    /// area; "OK" stays below it (e.g. the combined notice after converting an older world, WorldUpgradeNotice).
+    /// </summary>
+    public void ShowNotice(string title, string summary, System.Collections.Generic.IEnumerable<(string Heading, System.Collections.Generic.IReadOnlyList<string> Lines)> details)
+    {
+        ShowInfo(title, summary);
+        _panel.CustomMinimumSize = new Vector2(NoticeWidth, 0);
+        _detail.AddThemeColorOverride("font_color", UiTheme.Text);
+        foreach (var (heading, lines) in details)
+        {
+            var block = UiTheme.VBox(4);
+            block.AddChild(UiTheme.Label(heading, 17, UiTheme.Text, bold: true));
+            foreach (var line in lines)
+            {
+                var l = UiTheme.Label(line, 15, UiTheme.TextDim);
+                l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                l.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                block.AddChild(l);
+            }
+            _blocks.AddChild(block);
+        }
+        _blocks.Visible = _blocks.GetChildCount() > 0;
+        _scroll.ScrollVertical = 0;
+        _scroll.Fit();
+    }
+
+    const float NormalWidth = 520, NoticeWidth = 660;
+
+    void ClearBlocks()
+    {
+        foreach (var c in _blocks.GetChildren())
+        {
+            _blocks.RemoveChild(c);
+            c.QueueFree();
+        }
+        _blocks.Visible = false;
+        _panel.CustomMinimumSize = new Vector2(NormalWidth, 0);
+        _detail.AddThemeColorOverride("font_color", UiTheme.TextDim);
+        _scroll.ScrollVertical = 0;
+    }
+
+    /// <summary>0.38 tests: the scrolling text area, the "OK" button and the whole text shown (summary and blocks).</summary>
+    public BoundedScroll TextScroll => _scroll;
+    public Button OkButton => _ok;
+    public string ShownText => !Visible ? "" : _detail.Text + string.Concat(_blocks.GetChildren()
+        .SelectMany(b => b.GetChildren()).OfType<Label>().Select(l => "\n" + l.Text));
 
     public void Close()
     {
@@ -152,6 +215,7 @@ public partial class ConnectionOverlay : Control
     void Present(Button focus)
     {
         _detail.Visible = _detail.Text.Length > 0;
+        _body.Visible = _scroll.Visible = _detail.Visible || _blocks.Visible;
         // Last child of the parent = drawn on top and first to get mouse input.
         if (GetParent() is { } parent && GetIndex() != parent.GetChildCount() - 1) parent.MoveChild(this, -1);
         Visible = true;

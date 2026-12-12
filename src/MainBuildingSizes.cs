@@ -12,16 +12,12 @@ namespace ModularSandbox;
 // then a notice once the game runs. metadata.json stores "buildingSizes": 37 afterwards.
 public partial class Main
 {
-    /// <summary>Notice of the last size conversion, shown when the game is ready (null = none).</summary>
-    string _sizeNotice;
-
     /// <summary>The report of the size conversion of the world loaded last (tests), or null.</summary>
     public BuildingSizeReport SizeConversion { get; private set; }
 
     /// <summary>Authority side (from InitVillage, after the 0.35 terrain conversion): gives the buildings of an older world their 0.37 size once.</summary>
     void ConvertOldBuildingSizes(GameAuthority authority, SaveInfo save)
     {
-        _sizeNotice = null;
         SizeConversion = null;
         if (save?.Meta == null || save.Meta.BuildingSizes >= BuildingSizeRules.Version) return;
         bool any = authority.Buildings?.All.Any(b => BuildingSizeRules.Grew(b, BuildingDatabase.Get(b.Def), out _)) == true;
@@ -44,10 +40,7 @@ public partial class Main
         var report = authority.ConvertBuildingSizes037();
         save.Meta.BuildingSizes = BuildingSizeRules.Version;
         SizeConversion = report;
-        string text = BuildingSizeRules.NoticeText(report, backup);
-        // One dialog: after a 0.35 terrain conversion of the same load the size text follows the terrain text.
-        if (_terrainNotice != null) _terrainNotice += "\n\n" + BuildingSizeRules.NoticeTitle + ":\n" + text;
-        else _sizeNotice = text;
+        _upgradeNotice.Add(BuildingSizeRules.Section(report, backup)); // 0.38: one dialog with the terrain part (MainTerrainMigration.cs)
         GD.Print($"[sizes] world '{save.Meta.Name}' converted to the 0.37 building sizes: {report}; backup {backup ?? "none"}");
     }
 
@@ -61,12 +54,6 @@ public partial class Main
         GD.Print(FormattableString.Invariant($"[sizes] hero moved out of a grown building: ({x:0.0}, {z:0.0}) -> ({spot.X:0.0}, {spot.Z:0.0})"));
     }
 
-    /// <summary>The game is ready: the size notice, once.</summary>
-    void ShowSizeNotice()
-    {
-        if (_sizeNotice == null || _args.Has("shots") && !_args.Has("terrain-notice")) return;
-        _overlay.ShowInfo(BuildingSizeRules.NoticeTitle, _sizeNotice);
-        if (_world != null) _world.InputEnabled = false;
-        _sizeNotice = null;
-    }
+    /// <summary>The game is ready: 0.38 the size part is in the one combined notice (ShowUpgradeNotice).</summary>
+    void ShowSizeNotice() => ShowUpgradeNotice();
 }

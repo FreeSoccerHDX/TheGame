@@ -37,6 +37,49 @@ public sealed class CaveSite
     public int Margin { get; init; }
     public float Floor { get; init; }
     public float WallTop { get; init; }
+    /// <summary>0.38: seed of the cave's shape (walls, ceiling, floor bumps, decoration; CaveShape.cs). Same in every process.</summary>
+    public int Seed { get; init; }
+
+    CaveShape _shape;
+    readonly object _shapeLock = new();
+
+    /// <summary>
+    /// 0.38: the cave's 3D shape (uneven walls, ceiling, floor bumps, decoration, stalagmite pillars), built on first use
+    /// from the layout and <see cref="Seed"/> (nothing of it is saved or sent). Thread-safe.
+    /// </summary>
+    public CaveShape Shape
+    {
+        get
+        {
+            if (_shape != null) return _shape;
+            lock (_shapeLock) return _shape ??= new CaveShape(this);
+        }
+    }
+
+    /// <summary>0.38: the shape if it was built already (no build; the authority's wall test before anybody entered).</summary>
+    public CaveShape ShapeIfBuilt => _shape;
+
+    /// <summary>0.38: height of the (gently bumpy) floor at a world position (CaveShape.Bump).</summary>
+    public float FloorHeight(double x, double z) => Floor + CaveShape.Bump(Seed, (float)(x - OriginX), (float)(z - OriginZ));
+
+    /// <summary>0.38: distance (m) from a world position to the nearest floor cell (0 on the floor), searched up to <paramref name="max"/> m.</summary>
+    public double FloorDistance(double x, double z, double max)
+    {
+        var (cx, cz) = CellOf(x, z);
+        if (Layout.IsFloor(cx, cz)) return 0;
+        int r = (int)Math.Ceiling(max / Cell);
+        double best = max;
+        for (int dz = -r; dz <= r; dz++)
+        for (int dx = -r; dx <= r; dx++)
+        {
+            if (!Layout.IsFloor(cx + dx, cz + dz)) continue;
+            double x0 = OriginX + (cx + dx + Margin) * Cell, z0 = OriginZ + (cz + dz + Margin) * Cell;
+            double ox = Math.Max(Math.Max(x0 - x, 0), x - (x0 + Cell)), oz = Math.Max(Math.Max(z0 - z, 0), z - (z0 + Cell));
+            double d = Math.Sqrt(ox * ox + oz * oz);
+            if (d < best) best = d;
+        }
+        return best;
+    }
 
     public double SizeX => (Layout.Width + 2 * Margin) * Cell;
     public double SizeZ => (Layout.Depth + 2 * Margin) * Cell;
@@ -167,6 +210,7 @@ public sealed class CaveWorld
             {
                 Id = id, OriginX = x, OriginZ = z, Layout = layout, Cell = cell, Margin = margin,
                 Floor = _data.Floor, WallTop = _data.Floor + Math.Max(1.5f, _data.WallHeight),
+                Seed = unchecked(seed * 31 + id * 977 + 5),
             };
             _sites.Add(site);
             _minX = Math.Min(_minX, x);
@@ -197,17 +241,35 @@ public sealed class CaveWorld
     /// <summary>True inside any cave region (floor or rock).</summary>
     public bool InCave(double x, double z) => SiteAt(x, z) != null;
 
-    /// <summary>Height inside a cave region: the floor on floor cells, the wall top on rock; false outside.</summary>
+    /// <summary>
+    /// Height inside a cave region; false outside. 0.38: the (gently bumpy) floor on floor cells and up to
+    /// <see cref="CaveShape.GroundFlat"/> m into the rock (under the uneven rock walls of CaveShape, which stand there),
+    /// then rising to the wall top until <see cref="CaveShape.GroundRock"/> m. Before 0.38 the rock rose right at the cell
+    /// edge (on one side inside the floor cell), so the hero stopped up to 1.4 m short of a wall and stuck at corners; now
+    /// the walls are round obstacles for everybody (<see cref="WallAt"/>, <see cref="PushOut"/>).
+    /// </summary>
     public bool TryHeight(double x, double z, out float height)
     {
         height = 0f;
         var s = SiteAt(x, z);
         if (s == null) return false;
-        height = s.FloorAt(x, z) ? s.Floor : s.WallTop;
+        if (s.FloorAt(x, z))
+        {
+            height = s.FloorHeight(x, z);
+            return true;
+        }
+        double d = s.FloorDistance(x, z, CaveShape.GroundRock);
+        if (d >= CaveShape.GroundRock) height = s.WallTop;
+        else
+        {
+            float f = s.FloorHeight(x, z);
+            double t = Math.Clamp((d - CaveShape.GroundFlat) / (CaveShape.GroundRock - CaveShape.GroundFlat), 0, 1);
+            height = (float)(f + (s.WallTop - f) * t);
+        }
         return true;
     }
 
-    /// <summary>True if a circle inside a cave region touches rock (units: walls are obstacles).</summary>
+    /// <summary>True if a circle inside a cave region touches rock (units: walls are obstacles). 0.38: or a big stalagmite.</summary>
     public bool WallAt(double x, double z, double radius)
     {
         var s = SiteAt(x, z);
@@ -217,7 +279,77 @@ public sealed class CaveWorld
         for (int cz = c0z; cz <= c1z; cz++)
         for (int cx = c0x; cx <= c1x; cx++)
             if (!s.Layout.IsFloor(cx, cz)) return true;
+        foreach (var (px, pz, pr) in s.Shape.Pillars)
+        {
+            double dx = x - (s.OriginX + px), dz = z - (s.OriginZ + pz), m = radius + pr;
+            if (dx * dx + dz * dz < m * m) return true;
+        }
         return false;
+    }
+
+    /// <summary>
+    /// 0.38: pushes a circle out of the rock cells and stalagmite pillars of a cave (the hero's collision: he slides along
+    /// the walls, also round corners). False if nothing moved or (x, z) lies in no cave.
+    /// </summary>
+    public bool PushOut(ref double x, ref double z, double radius)
+    {
+        var s = SiteAt(x, z);
+        if (s == null) return false;
+        bool moved = false;
+        for (int pass = 0; pass < 3; pass++)
+        {
+            bool any = false;
+            var (c0x, c0z) = s.CellOf(x - radius, z - radius);
+            var (c1x, c1z) = s.CellOf(x + radius, z + radius);
+            for (int cz = c0z; cz <= c1z; cz++)
+            for (int cx = c0x; cx <= c1x; cx++)
+            {
+                if (s.Layout.IsFloor(cx, cz)) continue;
+                double bx0 = s.OriginX + (cx + s.Margin) * s.Cell, bz0 = s.OriginZ + (cz + s.Margin) * s.Cell;
+                double bx1 = bx0 + s.Cell, bz1 = bz0 + s.Cell;
+                double px = Math.Clamp(x, bx0, bx1), pz = Math.Clamp(z, bz0, bz1);
+                double dx = x - px, dz = z - pz, d = Math.Sqrt(dx * dx + dz * dz);
+                if (d >= radius) continue;
+                if (d > 1e-6)
+                {
+                    x = px + dx / d * radius;
+                    z = pz + dz / d * radius;
+                }
+                else
+                {
+                    // Inside the rock cell: out through the edge that leads to the floor (or the nearest one).
+                    double l = x - bx0, r = bx1 - x, t = z - bz0, b = bz1 - z;
+                    if (!s.Layout.IsFloor(cx - 1, cz)) l += 100;
+                    if (!s.Layout.IsFloor(cx + 1, cz)) r += 100;
+                    if (!s.Layout.IsFloor(cx, cz - 1)) t += 100;
+                    if (!s.Layout.IsFloor(cx, cz + 1)) b += 100;
+                    double m = Math.Min(Math.Min(l, r), Math.Min(t, b));
+                    if (m == l) x = bx0 - radius;
+                    else if (m == r) x = bx1 + radius;
+                    else if (m == t) z = bz0 - radius;
+                    else z = bz1 + radius;
+                }
+                any = true;
+            }
+            foreach (var (qx, qz, qr) in s.Shape.Pillars)
+            {
+                double dx = x - (s.OriginX + qx), dz = z - (s.OriginZ + qz), m = radius + qr, d2 = dx * dx + dz * dz;
+                if (d2 >= m * m) continue;
+                double d = Math.Sqrt(d2);
+                if (d < 1e-6)
+                {
+                    dx = 1;
+                    dz = 0;
+                    d = 1;
+                }
+                x = s.OriginX + qx + dx / d * m;
+                z = s.OriginZ + qz + dz / d * m;
+                any = true;
+            }
+            if (!any) break;
+            moved = true;
+        }
+        return moved;
     }
 
     // ---------------------------------------------------------------- entrances

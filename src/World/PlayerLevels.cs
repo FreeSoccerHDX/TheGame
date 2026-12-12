@@ -29,22 +29,59 @@ public partial class PlayerCharacter
         if (_obstacles != null) _obstacles.Level = 0;
     }
 
+    /// <summary>
+    /// 0.38: longest part (m) of one frame's step taken at once on and around structures. A slow frame (a loaded client:
+    /// 5–10 fps) moved the figure up to a metre at once; on steep stairs (stone stairs up to 125 %) that rise is more than
+    /// <see cref="LevelRules.MaxStep"/>, so every step was refused and the figure stood still at the stairs for good.
+    /// In parts of this length the walking rules hold at any frame rate (NavSearch checks paths every 0.2 m as well).
+    /// </summary>
+    public const float LevelSubStep = 0.2f;
+
     /// <summary>Moves by <paramref name="step"/> under the level rules; false = not near platforms or stairs (normal walking).</summary>
     bool MoveOnLevels(Vector2 step)
     {
         var store = LevelStore;
         if (store == null) return false;
+        int n = System.Math.Max(1, Mathf.CeilToInt(step.Length() / LevelSubStep));
+        if (!OnStructure && Level == 0)
+        {
+            bool near = false;
+            for (int i = 1; i <= n && !near; i++) near = LevelRules.InWalkable(store, WorldX + step.X * i / n, WorldZ + step.Y * i / n);
+            if (!near) return false;
+        }
+        var part = step / n;
+        for (int i = 0; i < n; i++) MoveOnLevelsPart(store, part);
+        return true;
+    }
+
+    /// <summary>One part (at most <see cref="LevelSubStep"/>) of a step under the level rules.</summary>
+    void MoveOnLevelsPart(BuildingStore store, Vector2 step)
+    {
         double tx = WorldX + step.X, tz = WorldZ + step.Y;
-        if (!OnStructure && Level == 0 && !LevelRules.InWalkable(store, tx, tz)) return false;
         _obstacles.Level = Level;
         var (nx, nz) = _obstacles.Resolve(tx, tz, Radius);
         (nx, nz) = ClampWorld(nx, nz);
         float h = OnStructure ? _surface : GroundAt(WorldX, WorldZ);
         // Blocked at an edge: slide along it (one axis at a time).
-        if (TryStep(store, nx, nz, h) || TryStep(store, nx, WorldZ, h) || TryStep(store, WorldX, nz, h)) return true;
+        if (TryStep(store, nx, nz, h) || TryStep(store, nx, WorldZ, h) || TryStep(store, WorldX, nz, h)) return;
         // 0.37: the path steps onto stairs from their side where they are still low; arriving next to that waypoint
         // (a few cm off, where the stairs are just too high) the figure would slide along the side for ever: onto it.
         if (!OnStructure && WaypointToBoard() is { } w && System.Math.Abs(w.Height - h) <= LevelRules.MaxStep) TryStep(store, w.X, w.Z, h);
+    }
+
+    /// <summary>
+    /// 0.38: after a server correction (the figure was on the ground level until now): stands it on the structure at
+    /// (x, z) whose surface lies within a step of <paramref name="height"/> (its height before). False = the ground.
+    /// </summary>
+    bool KeepStructure(double x, double z, float height)
+    {
+        var store = LevelStore;
+        if (store == null || !LevelRules.InWalkable(store, x, z)) return false;
+        if (LevelRules.StepTo(store, GroundAt, height, x, z) is not { OnStructure: true } s) return false;
+        Level = s.Level;
+        OnStructure = true;
+        _surface = s.Height;
+        _obstacles.Level = Level;
         return true;
     }
 

@@ -336,7 +336,7 @@ public sealed partial class GameAuthority
         j.Trip++;
         for (int i = 0; i < 40; i++)
         {
-            double a = rng.NextDouble() * Math.PI * 2, r = Math.Sqrt(rng.NextDouble()) * (FoodRules.ForestRange - 0.5);
+            double a = rng.NextDouble() * Math.PI * 2, r = Math.Sqrt(rng.NextDouble()) * (ForestryRules.AreaRadius(b) - 0.5); // 0.38: the set radius
             x = cx + Math.Cos(a) * r;
             z = cz + Math.Sin(a) * r;
             id = ForestryRules.CellOf(x, z);

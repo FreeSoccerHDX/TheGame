@@ -16,7 +16,9 @@ namespace ModularSandbox.Game;
 // Other units: only by a manual order - selected workers or soldiers right-clicked onto the portal walk to it and step
 // through to its Heimportal; each pays a quarter of the fee (UnitShare). Without a Heimportal the order is refused.
 // Placement: never within EnemyRadius of an NPC settlement, a living bandit camp or a building of a clan at war with the
-// builder. Portals can be destroyed (DefenseRules.Destructible); bandits within AttackRadius attack them.
+// builder. Portals can be destroyed (DefenseRules.Destructible); bandits within AttackRadius attack them, 0.38 also raiders
+// of NPC factions hostile to the portal's team and wolves within AnimalAttackRadius (never neutral or friendly factions).
+// 0.38: a unit's trip (Unit.PortalTrip) is saved; HomeProblem/UnitTripProblem name why units cannot travel.
 public static class PortalRules
 {
     public const string Portal = "building.portal";
@@ -48,6 +50,16 @@ public static class PortalRules
     public const string TextNotOwn = "Nur Portale deines Dorfes oder Clans";
     public const string TextMissing = "Dem Dorf fehlt für die Reise: {0}";
     public const string TextWalkCloser = "Geh näher an das Portal";
+    /// <summary>0.38: the bound Heimportal was destroyed or removed.</summary>
+    public const string TextHomeGone = "Das Heimportal gibt es nicht mehr – im Portalfenster ein anderes binden";
+    /// <summary>0.38: the bound Heimportal is still a construction site.</summary>
+    public const string TextHomeNotReady = "Das Heimportal ist noch nicht fertig";
+    /// <summary>0.38: the units' way to the portal is blocked.</summary>
+    public const string TextNoWay = "Kein Weg zum Portal – die Einheiten bleiben stehen";
+    /// <summary>0.38: what the unit panel shows while a unit walks to a portal.</summary>
+    public const string TextUnitTrip = "Geht durchs Portal";
+    /// <summary>0.38: wild animals (wolves) attack a portal only this close (m; bandits: AttackRadius).</summary>
+    public const double AnimalAttackRadius = 18;
 
     /// <summary>The base fee of one trip (Nahrung counts every food item by its food value).</summary>
     public static readonly IReadOnlyList<BuildCost> BaseFee = new List<BuildCost>
@@ -100,7 +112,7 @@ public static class PortalRules
         if (from == null || to == null || !IsPortal(to) || !IsPortal(from)) return TextGone;
         if (to.Id == from.Id) return TextGone;
         if (!mayUse(VillageRules.TeamOf(to))) return TextNotOwn;
-        if (!Ready(to)) return TextNotReady;
+        if (!Ready(to)) return to.Construction == null && DefenseRules.Wrecked(to) ? string.Format(DefenseRules.TextWreckedRefused, "Das Zielportal") : TextNotReady; // 0.38
         if (from.PortalHome != to.Id && Distance(from, to) > range + 1e-6) return string.Format(TextTooFar, Math.Round(range));
         return null;
     }
@@ -128,6 +140,33 @@ public static class PortalRules
         if (from == null || from.PortalHome == 0) return null;
         var home = get(from.PortalHome);
         return TargetProblem(from, home, double.MaxValue, mayUse) == null ? home : null;
+    }
+
+    /// <summary>
+    /// 0.38: why units sent onto <paramref name="from"/> cannot travel to its Heimportal (null = they can): none bound, gone,
+    /// not usable for the team, a site, below 20 %.
+    /// </summary>
+    public static string HomeProblem(Building from, Func<long, Building> get, Func<int, bool> mayUse)
+    {
+        if (from == null || from.PortalHome == 0) return TextNoHome;
+        var home = get(from.PortalHome);
+        if (!IsPortal(home) || home.Id == from.Id) return TextHomeGone;
+        if (!mayUse(VillageRules.TeamOf(home))) return TextNotOwn;
+        if (home.Construction != null) return TextHomeNotReady;
+        if (DefenseRules.Wrecked(home)) return string.Format(DefenseRules.TextWreckedRefused, "Das Heimportal");
+        return null;
+    }
+
+    /// <summary>
+    /// 0.38: why units cannot step through <paramref name="portal"/> right now (null = they can): the portal is gone, a
+    /// site or below 20 %, or its Heimportal does not work (<see cref="HomeProblem"/>).
+    /// </summary>
+    public static string UnitTripProblem(Building portal, Func<long, Building> get, Func<int, bool> mayUse)
+    {
+        if (!IsPortal(portal)) return TextGone;
+        if (portal.Construction != null) return TextNotReady;
+        if (DefenseRules.Wrecked(portal)) return string.Format(DefenseRules.TextWreckedRefused, "Das Portal");
+        return HomeProblem(portal, get, mayUse);
     }
 
     /// <summary>Where a traveller arrives: in front (south) of the portal, spread by <paramref name="slot"/>.</summary>

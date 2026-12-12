@@ -11,12 +11,12 @@ public sealed partial class GameAuthority
 {
     readonly WayIndex _ways = new();
 
-    /// <summary>0.37: wall walks, stairs and paths of the world (refreshed when the buildings change, at least every second).</summary>
+    /// <summary>0.37: wall walks, stairs and paths of the world (0.38: refreshed when the buildings or the terrain edits change).</summary>
     public WayIndex Ways
     {
         get
         {
-            _ways.Refresh(Buildings, GroundAt);
+            _ways.Refresh(Buildings, GroundAt, Terrain?.Revision ?? 0);
             return _ways;
         }
     }

@@ -152,7 +152,7 @@ public partial class LoadWorldDialog : Control
         cbox.AddChild(UiTheme.Label("Welt löschen?", 26, UiTheme.Text, bold: true));
         _confirmText = UiTheme.Label("", 16, UiTheme.TextDim);
         _confirmText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        cbox.AddChild(_confirmText);
+        cbox.AddChild(UiDialogs.ScrollText(_confirmText)); // 0.38: long text scrolls, the buttons stay on screen
         var crow = UiTheme.HBox(12);
         crow.Alignment = BoxContainer.AlignmentMode.End;
         _confirmCancel = UiTheme.Button("Abbrechen", 150);

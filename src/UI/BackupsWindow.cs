@@ -106,7 +106,7 @@ public partial class BackupsWindow : Control
         cbox.AddChild(UiTheme.Label("Sicherung wiederherstellen?", 24, UiTheme.Text, bold: true));
         _confirmText = UiTheme.Label("", 16, UiTheme.TextDim);
         _confirmText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        cbox.AddChild(_confirmText);
+        cbox.AddChild(UiDialogs.ScrollText(_confirmText)); // 0.38: long text scrolls, the buttons stay on screen
         var crow = UiTheme.HBox(12);
         crow.Alignment = BoxContainer.AlignmentMode.End;
         _confirmCancel = UiTheme.Button("Abbrechen", 150);
@@ -125,7 +125,7 @@ public partial class BackupsWindow : Control
         kbox.AddChild(UiTheme.Label("Spielstand beschädigt", 26, UiTheme.Warning, bold: true));
         _corruptText = UiTheme.Label("", 16, UiTheme.TextDim);
         _corruptText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        kbox.AddChild(_corruptText);
+        kbox.AddChild(UiDialogs.ScrollText(_corruptText)); // 0.38
         var krow = UiTheme.HBox(10);
         krow.Alignment = BoxContainer.AlignmentMode.End;
         _corruptCancel = UiTheme.Button("Abbrechen", 140);
@@ -158,6 +158,9 @@ public partial class BackupsWindow : Control
     internal string RowText(int i) => i >= 0 && i < _backups.Count ? Describe(_backups[i]) : "";
     internal string Message => _message.Visible ? _message.Text : "";
     internal string CorruptText => _corruptText.Text;
+    /// <summary>0.38 tests: the scrolling text of the damaged-save dialog and its "Abbrechen" button.</summary>
+    internal BoundedScroll CorruptScroll => _corruptText.GetParent() as BoundedScroll;
+    internal Button CorruptCancelButton => _corruptCancel;
     internal void AskRestoreIndex(int i) => AskRestore(i);
     internal void ChooseNewestBackup() => _corruptBackup.EmitSignal(BaseButton.SignalName.Pressed);
 

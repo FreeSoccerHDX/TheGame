@@ -113,6 +113,11 @@ public static class RespawnRules
 {
     /// <summary>No enemy within this distance (m) of the spot.</summary>
     public const double SafeRadius = 30;
+    /// <summary>
+    /// 0.38: extra clearance when picking a spot: FreeSpot may move the spot up to ~4 m aside (trees, buildings) and the
+    /// enemies keep moving, so a spot picked just beyond SafeRadius ended up at 29.9 m. Picked spots have SafeRadius + this.
+    /// </summary>
+    public const double PickMargin = 5;
     /// <summary>Seconds without damage after standing up (shown on the hero).</summary>
     public const double ProtectSeconds = 5;
     /// <summary>Rings of candidate spots around the town centre: distance beyond its footprint (m).</summary>
@@ -137,7 +142,7 @@ public static class RespawnRules
     }
 
     /// <summary>
-    /// Index of the first candidate without a threat within <see cref="SafeRadius"/>; if none is safe, the one farthest
+    /// Index of the first candidate without a threat within <see cref="SafeRadius"/> + <see cref="PickMargin"/>; if none is safe, the one farthest
     /// from every threat (-1 = no candidates). <paramref name="safe"/> says whether the spot is safe.
     /// </summary>
     public static int Pick(IReadOnlyList<(double X, double Z)> candidates, IReadOnlyList<(double X, double Z)> threats, out bool safe)
@@ -150,7 +155,7 @@ public static class RespawnRules
             return 0;
         }
         int best = 0;
-        double bestD = -1, r2 = SafeRadius * SafeRadius;
+        double bestD = -1, r2 = SafeRadius * SafeRadius, pick2 = (SafeRadius + PickMargin) * (SafeRadius + PickMargin);
         for (int i = 0; i < candidates.Count; i++)
         {
             double near = double.MaxValue;
@@ -159,7 +164,7 @@ public static class RespawnRules
                 double dx = t.X - candidates[i].X, dz = t.Z - candidates[i].Z;
                 near = Math.Min(near, dx * dx + dz * dz);
             }
-            if (near > r2)
+            if (near > pick2)
             {
                 safe = true;
                 return i;
@@ -170,6 +175,7 @@ public static class RespawnRules
                 best = i;
             }
         }
+        safe = bestD > r2; // 0.38: no spot with the margin, but the farthest is still beyond SafeRadius
         return best;
     }
 }

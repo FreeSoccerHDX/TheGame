@@ -145,19 +145,28 @@ public static class BuildingSizeRules
         return result;
     }
 
-    /// <summary>The notice shown once after the conversion (German, multi-line).</summary>
-    public static string NoticeText(BuildingSizeReport r, string backupFile) =>
-        "In Version 0.37 sind die Gebäude größer geworden:\n"
-        + "Häuser und Lager sind doppelt so groß, die übrigen Dorfgebäude etwa anderthalbmal.\n"
-        + "Felder, Weiden, Mauern, Tore, Zäune und Türme behalten ihre Größe.\n\n"
-        + $"• {Count(r.Grown, "Gebäude ist", "Gebäude sind")} in dieser Welt mitgewachsen.\n"
-        + (r.Moved > 0 ? $"• {Count(r.Moved, "Gebäude hatte", "Gebäude hatten")} keinen Platz mehr und {(r.Moved == 1 ? "steht" : "stehen")} jetzt ein Stück daneben (gleiche Ausrichtung).\n" : "• Kein Gebäude musste verschoben werden.\n")
-        + (r.Unplaced > 0 ? $"• {Count(r.Unplaced, "Gebäude fand", "Gebäude fanden")} keinen freien Platz in der Nähe und {(r.Unplaced == 1 ? "steht" : "stehen")} beengt – bitte prüfen.\n" : "")
-        + (r.UnitsMoved + r.PilesMoved > 0 ? $"• {Count(r.UnitsMoved, "Einheit", "Einheiten")} und {Count(r.PilesMoved, "Haufen", "Haufen")} standen im neuen Grundriss und wurden daneben abgesetzt.\n" : "")
-        + (r.NodesCleared > 0 ? $"• {Count(r.NodesCleared, "Baum oder Felsen", "Bäume oder Felsen")} im neuen Grundriss {(r.NodesCleared == 1 ? "wurde" : "wurden")} entfernt.\n" : "")
-        + "\n" + (string.IsNullOrEmpty(backupFile)
-            ? "Eine Sicherung konnte nicht angelegt werden."
-            : $"Der alte Stand liegt als Sicherung „{backupFile}“ bereit (Pausenmenü → Sicherungen).");
+    /// <summary>0.38: this conversion's part of the combined notice (WorldUpgradeNotice): short summary, details as a list.</summary>
+    public static UpgradeNoticeSection Section(BuildingSizeReport r, string backupFile)
+    {
+        var d = new List<string>
+        {
+            "Häuser und Lager sind doppelt so groß, die übrigen Dorfgebäude etwa anderthalbmal. Felder, Weiden, Mauern, Tore, Zäune und Türme behalten ihre Größe.",
+            $"{Count(r.Grown, "Gebäude ist", "Gebäude sind")} in dieser Welt mitgewachsen.",
+            r.Moved > 0
+                ? $"{Count(r.Moved, "Gebäude hatte", "Gebäude hatten")} keinen Platz mehr und {(r.Moved == 1 ? "steht" : "stehen")} jetzt ein Stück daneben (gleiche Ausrichtung)."
+                : "Kein Gebäude musste verschoben werden.",
+        };
+        if (r.Unplaced > 0) d.Add($"{Count(r.Unplaced, "Gebäude fand", "Gebäude fanden")} keinen freien Platz in der Nähe und {(r.Unplaced == 1 ? "steht" : "stehen")} beengt – bitte prüfen.");
+        if (r.UnitsMoved + r.PilesMoved > 0) d.Add($"{Count(r.UnitsMoved, "Einheit", "Einheiten")} und {Count(r.PilesMoved, "Haufen", "Haufen")} standen im neuen Grundriss und wurden daneben abgesetzt.");
+        if (r.NodesCleared > 0) d.Add($"{Count(r.NodesCleared, "Baum oder Felsen", "Bäume oder Felsen")} im neuen Grundriss {(r.NodesCleared == 1 ? "wurde" : "wurden")} entfernt.");
+        string summary = $"{Count(r.Grown, "Gebäude ist", "Gebäude sind")} größer geworden"
+            + (r.Moved > 0 ? $", {r.Moved} davon {(r.Moved == 1 ? "steht" : "stehen")} jetzt ein Stück daneben" : "")
+            + (r.Unplaced > 0 ? $", {r.Unplaced} bitte prüfen" : "") + ".";
+        return new UpgradeNoticeSection(NoticeTitle, summary, d, backupFile);
+    }
+
+    /// <summary>The notice of this conversion alone as plain text (log, tests).</summary>
+    public static string NoticeText(BuildingSizeReport r, string backupFile) => WorldUpgradeNotice.PlainText(new[] { Section(r, backupFile) });
 
     static string Count(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
 }

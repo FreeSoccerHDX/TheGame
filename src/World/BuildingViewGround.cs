@@ -216,6 +216,14 @@ public partial class BuildingView
         }
         foreach (var (b, node) in _nodes.Values.ToList())
         {
+            if (MineModels.Fitted(node) && _view?.Generator is { } gen) // 0.38: a mine's exterior and fill follow the new ground
+            {
+                var mdef = BuildingDatabase.Get(b.Def);
+                var mf = b.GetFootprint(mdef);
+                int m = MineBodyRules.MaxFill + MineBodyRules.Shoulder + 3;
+                if (dirty.Any(r => r.X0 <= mf.X1 + m && r.X1 >= mf.X0 - m && r.Z0 <= mf.Z1 + m && r.Z1 >= mf.Z0 - m))
+                    MineModels.Fit(node, b, mdef, gen, node.Position.Y); // the set lives in the node frame
+            }
             var old = node.GetNodeOrNull<MeshInstance3D>(GroundShadowName);
             if (old == null) continue;
             var def = BuildingDatabase.Get(b.Def);

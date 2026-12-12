@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using ModularSandbox.Core;
 using ModularSandbox.Game;
 using ModularSandbox.Net;
 using ModularSandbox.UI;
@@ -182,6 +183,7 @@ public partial class Main
             bool hit = await WaitFor(() => pb.Damage > dmg0 || _session.Buildings.Get(pb.Id) == null, 25);
             GD.Print(Invariant($"[auto] portals: a bandit next to the portal attacks it: damage {pb.Damage:0}/{DefenseRules.MaxHealth(pb):0} ok={hit}"));
             _authority.ClearEnemies(pbf.CenterX, pbf.CenterZ, 60);
+            await Tour38Portals(dir, pa.Id, pb.Id, pc.Id);
         }
         catch (Exception e)
         {
@@ -189,6 +191,8 @@ public partial class Main
         }
         finally
         {
+            window = PortalWindow.Find(_hud) ?? window; // 0.38: the step reloads the world (new HUD objects)
+            menu = _hud?.Build ?? menu;
             window.Close();
             menu.PointerOverride = null;
             if (menu.IsOpen) menu.Close();
@@ -201,7 +205,194 @@ public partial class Main
         }
     }
 
+    /// <summary>
+    /// 0.38 part of the tour step "portals" (after the bandit; the hero stands at C): a wolf and the raider of a hostile
+    /// NPC faction attack portal B, the raider of a neutral one doesn't; two workers sent onto C (Heimportal B) stop where
+    /// they are when B is destroyed on their way (one notice); two more sent onto C (Heimportal A) are on their way when
+    /// the world is saved and loaded again, and after loading they finish the trip to A. Sim-time waits only.
+    /// </summary>
+    async Task Tour38Portals(string dir, long aId, long bId, long cId)
+    {
+        const int team = VillageRules.DefaultTeam;
+        const int me = NetConst.HostNetId;
+        var pb = _session.Buildings.Get(bId);
+        var pc = _session.Buildings.Get(cId);
+        if (pb == null || pc == null)
+        {
+            GD.Print($"[auto] portals: 0.38 portals missing B {pb != null} C {pc != null} ok=False");
+            return;
+        }
+        var pbf = pb.GetFootprint();
+        var pcf = pc.GetFootprint();
+        var mode0 = _authority.EnemyMode;
+        if (!CombatRules.Aggressive(mode0)) _authority.EnemyMode = EnemyMode.Normal; // wolves attack only in aggressive modes
+
+        // 1) A wolf next to B attacks it.
+        float d0 = pb.Damage;
+        _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, pbf.X1 + 5, pbf.CenterZ, 1));
+        bool wolf = await WaitFor(() => pb.Damage > d0, 40);
+        GD.Print(Invariant($"[auto] portals: a wolf next to the portal attacks it: damage {d0:0} -> {pb.Damage:0} ok={wolf}"));
+        _authority.ClearEnemies(pbf.CenterX, pbf.CenterZ, 60);
+
+        // 2) Raiders of an NPC faction: neutral leave B alone, hostile attack it.
+        var faction = _session.Factions?.All.FirstOrDefault(f => !f.Abandoned);
+        if (faction == null) GD.Print("[auto] portals: no NPC faction in this world, raider check skipped ok=True");
+        else
+        {
+            double rel0 = FactionRules.Relation(faction, team);
+            _authority.Handle(me, new DebugFactionCommand(faction.Id, "relation", 0));
+            float n0 = pb.Damage;
+            _authority.Handle(me, new PortalCommand("debug-raider", bId, faction.Id));
+            await Wait(12);
+            bool calm = pb.Damage <= n0;
+            _authority.Handle(me, new DebugFactionCommand(faction.Id, "relation", -80));
+            bool hostile = await WaitFor(() => pb.Damage > n0, 40);
+            GD.Print(Invariant($"[auto] portals: raider of faction {faction.Id}: neutral leaves the portal alone {calm}, hostile attacks it {hostile} (damage {n0:0} -> {pb.Damage:0}) ok={calm && hostile}"));
+            _authority.Handle(me, new DebugFactionCommand(faction.Id, "clear-raiders"));
+            _authority.Handle(me, new DebugFactionCommand(faction.Id, "relation", rel0));
+            _authority.ClearEnemies(pbf.CenterX, pbf.CenterZ, 60);
+        }
+        _authority.EnemyMode = mode0;
+
+        // 3) Heimportal B destroyed while two workers walk to C: they stop where they are, one notice.
+        var notices = new List<string>();
+        void OnNotice(GameEvent e) { if (e is NoticeEvent n) notices.Add(n.Text); }
+        _session.Actions.EventReceived += OnNotice;
+        List<long> Spawn()
+        {
+            var (wx, wz) = FlatWalkTarget(pcf.CenterX, pcf.Z1 + 2, 18, Math.PI / 2);
+            var before = _session.Units.All.Select(u => u.Id).ToHashSet();
+            _authority.Handle(me, new DebugSpawnWorkersCommand(2, wx, wz));
+            return _session.Units.All.Where(u => !before.Contains(u.Id) && u.Team == team).Select(u => u.Id).Take(2).ToList();
+        }
+        _authority.VillageDeposit(team, "item.stone", 50);
+        _session.Actions.Send(new DebugGrantCommand(VillageRules.Food, 200));
+        _authority.VillageDeposit(team, "item.wood", 100);
+        _session.Actions.Send(new PortalCommand("bind", cId, bId));
+        var ids = Spawn();
+        _session.Actions.Send(new UnitOrderCommand(ids, UnitOrder.Build, pcf.CenterX, pcf.CenterZ, null, cId));
+        bool walking = await WaitFor(() => ids.Count == 2 && ids.All(id => _session.Units.Get(id) is { PortalTrip: var t } && t == cId), 3);
+        string status = ids.Count > 0 && _session.Units.Get(ids[0]) is { } su ? UnitRules.StatusText(su) : "-";
+        _session.Actions.Send(new DebugDamageBuildingCommand(bId, 1e6f));
+        bool stopped = await WaitFor(() => ids.All(id => _session.Units.Get(id) is { PortalTrip: 0, Order: not UnitOrder.Move }), 3);
+        bool notAtB = ids.All(id => _session.Units.Get(id) is { } u && pbf.DistanceTo(u.X, u.Z) > 50);
+        int told = notices.Count(n => n.StartsWith(PortalRules.TextHomeGone));
+        _session.Actions.EventReceived -= OnNotice;
+        GD.Print($"[auto] portals: workers on the way ({status}) {walking}; Heimportal destroyed: B gone {_session.Buildings.Get(bId) == null}, they stop {stopped} (not through {notAtB}), notices {told} ok={walking && status.Contains(PortalRules.TextUnitTrip) && _session.Buildings.Get(bId) == null && stopped && notAtB && told == 1}");
+
+        // 4) Two workers on their way to C (Heimportal A) when the world is saved and loaded again.
+        _session.Actions.Send(new PortalCommand("bind", cId, aId));
+        await WaitFor(() => pc.PortalHome == aId, 3);
+        ids = Spawn();
+        _session.Actions.Send(new UnitOrderCommand(ids, UnitOrder.Build, pcf.CenterX, pcf.CenterZ, null, cId));
+        bool sent = await WaitFor(() => ids.Count == 2 && ids.All(id => _session.Units.Get(id) is { PortalTrip: var t } && t == cId), 3);
+        await Wait(0.5);
+        bool midway = ids.All(id => _session.Units.Get(id) is { } u && pcf.DistanceTo(u.X, u.Z) > PortalRules.UnitStepIn + 2);
+        string folder = _save.FolderPath;
+        SaveNow(quiet: true);
+        SaveSystem.WaitForWrites("tour");
+        EnterMenu();
+        await Wait(0.3);
+        LoadWorld(SaveSystem.ListWorlds().First(sv => sv.FolderPath == folder));
+        await WaitUntil(() => _state == State.Playing, 60);
+        bool kept = ids.All(id => _session.Units.Get(id) is { PortalTrip: var t, Order: UnitOrder.Move } && t == cId);
+        var pa = _session.Buildings.Get(aId);
+        var paf = pa?.GetFootprint();
+        bool arrived = paf != null && await WaitFor(() => ids.All(id => _session.Units.Get(id) is { PortalTrip: 0 } u && paf.Value.DistanceTo(u.X, u.Z) < 8), 40);
+        GD.Print($"[auto] portals: trip under way when saved (sent {sent}, midway {midway}); after loading kept {kept}, stepped through to the Heimportal {arrived} ok={sent && midway && kept && arrived}");
+        await Shot(dir, "portals_reload");
+    }
+
     // ---------------------------------------------------------------- multiplayer
+
+    /// <summary>
+    /// 0.38 part of the multiplayer step "portals" (the guest stands at A, B ~120 m away): two workers sent onto A
+    /// (Heimportal B) are seen on their trip by the client, the server puts its units through a save and a load
+    /// ("debug-reload") and they still step through; a wolf and a hostile faction's raider attack B, a neutral one's
+    /// doesn't; B destroyed while two more walk to A stops them (notice, no trip left).
+    /// </summary>
+    async Task MpPortals38(long aId, long bId)
+    {
+        int myTeam = VillageRules.LocalTeam;
+        var notices = new List<string>();
+        void OnNotice(GameEvent e) { if (e is NoticeEvent n) notices.Add(n.Text); }
+        _session.Actions.EventReceived += OnNotice;
+        try
+        {
+            var a = _session.Buildings.Get(aId);
+            var b = _session.Buildings.Get(bId);
+            if (a == null || b == null) return;
+            var af = a.GetFootprint();
+            var bf = b.GetFootprint();
+            foreach (var (item, n) in new[] { (VillageRules.Food, 200), ("item.stone", 40), ("item.wood", 100) })
+                _session.Actions.Send(new DebugGrantCommand(item, n));
+            _session.Actions.Send(new PortalCommand("bind", aId, bId));
+            await WaitFor(() => !InGame || _session.Buildings.Get(aId)?.PortalHome == bId, 5);
+            async Task<List<long>> Spawn()
+            {
+                var (wx, wz) = FlatWalkTarget(af.CenterX, af.Z1 + 2, 20, Math.PI / 2);
+                var before = _session.Units.All.Select(u => u.Id).ToHashSet();
+                _session.Actions.Send(new DebugSpawnWorkersCommand(2, wx, wz));
+                await WaitFor(() => !InGame || _session.Units.All.Count(u => !before.Contains(u.Id) && u.Team == myTeam) >= 2, 5);
+                return _session.Units.All.Where(u => !before.Contains(u.Id) && u.Team == myTeam).Select(u => u.Id).Take(2).ToList();
+            }
+            bool OnTrip(List<long> ids) => ids.Count == 2 && ids.All(id => _session.Units.Get(id) is { PortalTrip: var t } && t == aId);
+
+            // 1) Before any worker stands at B: a wolf attacks B; a neutral faction's raider doesn't, a hostile one does.
+            float d0 = _session.Buildings.Get(bId)?.Damage ?? 0;
+            _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, bf.X1 + 5, bf.CenterZ, 1));
+            bool wolf = await WaitFor(() => !InGame || (_session.Buildings.Get(bId)?.Damage ?? 0) > d0, 40);
+            _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, bf.CenterX, bf.CenterZ, 0));
+            if (!InGame) return;
+            GD.Print(Invariant($"[mp] portals: a wolf attacks the portal {wolf} (damage {d0:0} -> {_session.Buildings.Get(bId)?.Damage ?? -1:0}) ok={wolf}"));
+            var faction = _session.Factions?.All.FirstOrDefault(f => !f.Abandoned);
+            if (faction == null) GD.Print("[mp] portals: raider check skipped (no NPC faction) ok=True");
+            else
+            {
+                double rel0 = FactionRules.Relation(faction, myTeam);
+                _session.Actions.Send(new DebugFactionCommand(faction.Id, "relation", 0));
+                await Wait(0.5);
+                float n0 = _session.Buildings.Get(bId)?.Damage ?? 0;
+                _session.Actions.Send(new PortalCommand("debug-raider", bId, faction.Id));
+                await Wait(12);
+                bool calm = (_session.Buildings.Get(bId)?.Damage ?? 0) <= n0;
+                _session.Actions.Send(new DebugFactionCommand(faction.Id, "relation", -80));
+                bool hostile = await WaitFor(() => !InGame || (_session.Buildings.Get(bId)?.Damage ?? 0) > n0, 40);
+                _session.Actions.Send(new DebugFactionCommand(faction.Id, "clear-raiders"));
+                _session.Actions.Send(new DebugFactionCommand(faction.Id, "relation", rel0));
+                if (!InGame) return;
+                GD.Print(Invariant($"[mp] portals: raider of faction {faction.Id}: neutral leaves the portal alone {calm}, hostile attacks it {hostile} (damage {n0:0} -> {_session.Buildings.Get(bId)?.Damage ?? -1:0}) ok={calm && hostile}"));
+            }
+
+            // 2) The trip is synced; a save and load on the server keeps it.
+            var ids = await Spawn();
+            _session.Actions.Send(new UnitOrderCommand(ids, UnitOrder.Build, af.CenterX, af.CenterZ, null, aId));
+            bool seen = await WaitFor(() => !InGame || OnTrip(ids), 5);
+            string status = ids.Count > 0 && _session.Units.Get(ids[0]) is { } su ? UnitRules.StatusText(su) : "-";
+            bool midway = ids.All(id => _session.Units.Get(id) is { } u && af.DistanceTo(u.X, u.Z) > PortalRules.UnitStepIn + 2);
+            _session.Actions.Send(new PortalCommand("debug-reload", 0));
+            bool through = await WaitFor(() => !InGame || ids.All(id => _session.Units.Get(id) is { PortalTrip: 0 } u && bf.DistanceTo(u.X, u.Z) < 10), 45);
+            if (!InGame) return;
+            GD.Print($"[mp] portals: trip seen by the client {seen} ({status}), midway {midway}; after a save and load on the server stepped through {through} ok={seen && status.Contains(PortalRules.TextUnitTrip) && midway && through}");
+
+            // 3) B destroyed while two more walk to A: they stop, no trip left, the client is told.
+            ids = await Spawn();
+            _session.Actions.Send(new UnitOrderCommand(ids, UnitOrder.Build, af.CenterX, af.CenterZ, null, aId));
+            bool walking = await WaitFor(() => !InGame || OnTrip(ids), 5);
+            _session.Actions.Send(new DebugDamageBuildingCommand(bId, 1e6f));
+            bool gone = await WaitFor(() => !InGame || _session.Buildings.Get(bId) == null, 5);
+            bool stopped = await WaitFor(() => !InGame || ids.All(id => _session.Units.Get(id) is { PortalTrip: 0, Order: not UnitOrder.Move }), 5);
+            bool told = await WaitFor(() => !InGame || notices.Any(n => n.StartsWith(PortalRules.TextHomeGone)), 5);
+            await Wait(1);
+            bool stayed = ids.All(id => _session.Units.Get(id) is { } u && bf.DistanceTo(u.X, u.Z) > 50);
+            if (!InGame) return;
+            GD.Print($"[mp] portals: destination destroyed while walking: on the way {walking}, gone {gone}, stopped {stopped}, told {told}, not through {stayed} ok={walking && gone && stopped && told && stayed}");
+        }
+        finally
+        {
+            _session.Actions.EventReceived -= OnNotice;
+        }
+    }
 
     /// <summary>
     /// Multiplayer step "portals" (role a, a guest): a portal placed near the hero (finished by a test command), a second
@@ -302,6 +493,7 @@ public partial class Main
             if (!InGame) return;
             GD.Print($"[mp] portals: back through the Heimportal {back} ok={back}");
             _ = team;
+            await MpPortals38(a.Id, b.Id);
         }
         catch (Exception e)
         {

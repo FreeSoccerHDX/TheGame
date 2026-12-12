@@ -169,6 +169,7 @@ public sealed partial class GameAuthority
         VillageWithdrawCommand c => c.BuildingId,
         TownDrinkCommand c => c.BuildingId,
         SetWorkAreaCommand c => c.BuildingId,
+        SetWorkRadiusCommand c => c.BuildingId, // 0.38
         HeroWorkCommand c => c.BuildingId,
         HerdCommand c => c.BuildingId,
         UpgradeBuildingCommand c => c.BuildingId,

@@ -26,6 +26,7 @@ public static class WaysTests
         add("ways 0.37: levelling tool – rules (size, height change, modes) and the authority (site, pad, flat ground, stone)", Levelling);
         add("ways 0.37: authority – stone ramp by command, melee needs the same height, archers on the wall walk shoot over walls", Authority);
         add("ways 0.37: terrain edits keep style and mode in entities/terrain.json", SaveRoundTrip);
+        Ways38Tests.Register(add); // 0.38: path width, corner fill, soft look; levelling cancel; walking on stairs
     }
 
     static void Load() => BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));

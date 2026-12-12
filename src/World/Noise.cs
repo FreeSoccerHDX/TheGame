@@ -50,6 +50,12 @@ public sealed class Perlin2D
     readonly double _ox;
     readonly double _oz;
 
+#if CORE_TESTS
+    /// <summary>0.38: evaluations of <see cref="Noise"/> / <see cref="NoiseD"/> on this thread (CoreTests build only):
+    /// a load-independent cost measure for the terrain cost test.</summary>
+    [ThreadStatic] public static long Evaluations, EvaluationsD;
+#endif
+
     public Perlin2D(ulong seed)
     {
         var rng = new SplitMix64(seed);
@@ -66,6 +72,9 @@ public sealed class Perlin2D
 
     public double Noise(double x, double z)
     {
+#if CORE_TESTS
+        Evaluations++;
+#endif
         x += _ox;
         z += _oz;
         double fx = Math.Floor(x);
@@ -105,6 +114,9 @@ public sealed class Perlin2D
     /// <summary>0.35: <see cref="Noise"/> with its partial derivatives (d/dx, d/dz) for the terrain levels.</summary>
     public double NoiseD(double x, double z, out double dx, out double dz)
     {
+#if CORE_TESTS
+        EvaluationsD++;
+#endif
         x += _ox;
         z += _oz;
         double fx = Math.Floor(x);

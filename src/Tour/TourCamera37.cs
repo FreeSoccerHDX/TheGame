@@ -68,7 +68,7 @@ public partial class Main
 
             // Unit costs with the camera at the hero (the group coarse).
             string partsFar = "", partsNear = "";
-            var (msFar, activeFar) = await UnitCost(3.0, t => partsFar = t);
+            var far = await UnitCost(3.0, t => partsFar = t);
 
             // The coarse worker ended up in a building (coarse walking goes straight through): the switch puts it on a free spot.
             var stuckUnit = _authority.Units.Get(stuck);
@@ -114,16 +114,23 @@ public partial class Main
 
             // Cost with the camera point (the group near), then zoomed out far: no camera point, the group coarse again.
             await Wait(1.0); // after the switch's path searches
-            var (msNear, activeNear) = await UnitCost(3.0, t => partsNear = t);
+            var near = await UnitCost(3.0, t => partsNear = t);
             rig.ZoomTo((float)CameraFocusRules.MaxZoomDistance + 40f, 55f);
             bool coarseAgain = await WaitFor(() => !InGame || workers.Concat(wolves).All(_authority.IsUnitCoarse), 5);
             bool camGone = !_authority.TryGetCameraPoint(NetConst.HostNetId, out _, out _);
             // Bounded: the camera adds at most one disc of 150 m per player (overlapping the hero's 200 m with the free
             // camera's 190 m limit); per extra active unit the cost must stay that of a unit near the hero.
-            int extra = Math.Max(1, activeNear - activeFar);
-            double perUnit = (msNear - msFar) / extra;
-            bool okCost = perUnit < 1.0 && msNear - msFar < 10.0;
-            GD.Print(Inv($"[auto] camview-cost: unit simulation {msFar:0.00} ms/s with the camera at the hero ({activeFar} active units), {msNear:0.00} ms/s with the free camera at the group ({activeNear} active): {perUnit:0.00} ms/s per extra active unit (median of half-second windows; near: {partsNear} | hero: {partsFar}) ok={okCost}"));
+            // 0.38: counted in simulation work, not milliseconds (wall time failed under load): every active unit takes at
+            // most one full step per tick (no extra steps for the camera's units), and the path searches stay inside the
+            // per-tick expansion budget (GameAuthority.UnitSearchExpandMax) in every tick. The ms are printed as information.
+            int extra = Math.Max(1, near.Active - far.Active);
+            double stepsPerUnit = (near.StepsPerTick - far.StepsPerTick) / extra;
+            double expPerUnit = (near.ExpandedPerTick - far.ExpandedPerTick) / extra;
+            int expandCap = GameAuthority.UnitSearchExpandMax + GameAuthority.SearchSlice;
+            bool StepsOk(UnitWork w) => w.Ticks > 0 && w.StepsPerTick <= w.AvgActive * 1.02 + 0.5;
+            bool okCost = StepsOk(near) && StepsOk(far) && near.AvgActive > far.AvgActive
+                          && near.MaxExpandedPerTick <= expandCap && far.MaxExpandedPerTick <= expandCap;
+            GD.Print(Inv($"[auto] camview-cost: unit work with the camera at the hero ({far.Active} active units) {far.StepsPerTick:0.00} steps/tick, {far.ExpandedPerTick:0.0} search expansions/tick; with the free camera at the group ({near.Active} active) {near.StepsPerTick:0.00} steps/tick, {near.ExpandedPerTick:0.0} expansions/tick (most {near.MaxExpandedPerTick}, budget {expandCap}): per extra active unit {stepsPerUnit:0.00} steps/tick, {expPerUnit:0.0} expansions/tick; info {far.Ms:0.00} -> {near.Ms:0.00} ms/s (near: {partsNear} | hero: {partsFar}) ok={okCost}"));
             GD.Print(Inv($"[auto] camview-zoom: zoomed out to {CameraFocusRules.MaxZoomDistance + 40:0} m: camera point dropped={camGone}, group coarse again={coarseAgain} ok={camGone && coarseAgain}"));
         }
         catch (Exception e)
@@ -158,32 +165,53 @@ public partial class Main
         }
     }
 
+    /// <summary>Deterministic unit work over a measurement: simulation ticks, full unit steps, coarse steps and path
+    /// search states expanded (0.38: the check counts these, never milliseconds), the most expansions in one tick.</summary>
+    readonly record struct UnitWork(long Ticks, long Steps, long Coarse, long Expanded, long MaxExpandedPerTick, double Ms, int Active, double AvgActive)
+    {
+        public double StepsPerTick => Ticks > 0 ? (double)Steps / Ticks : 0;
+        public double ExpandedPerTick => Ticks > 0 ? (double)Expanded / Ticks : 0;
+    }
+
     /// <summary>
-    /// Milliseconds of unit simulation per second of play over <paramref name="seconds"/> and the active units at the end.
-    /// Measured in half-second windows; the median window counts (fix 0.37: a single garbage collection or JIT pause in a
-    /// long tour shard landed in one window and doubled the mean). <paramref name="parts"/>: per-second breakdown of the median window.
+    /// Unit work over <paramref name="seconds"/> of simulation time: counted per simulation tick (full steps, coarse steps,
+    /// path search expansions; sampled every tick, so the busiest tick is known) and, as information only, milliseconds of
+    /// unit simulation per second of play (median of half-second windows). <paramref name="parts"/>: the breakdown.
+    /// 0.38: no pass/fail on wall time (a loaded machine measured 1.2 ms per unit); the tick-based counts are the same on any machine.
     /// </summary>
-    async Task<(double Ms, int Active)> UnitCost(double seconds, Action<string> parts = null)
+    async Task<UnitWork> UnitCost(double seconds, Action<string> parts = null)
     {
         var s = _authority.UnitStats;
         double[] Read() => new[] { s.ActiveMs, s.CoarseMs, s.SearchMs, s.SeparateMs, s.NetMs, s.ClassifyMs };
         var windows = new List<(double Ms, double[] Part)>();
+        long tick0 = _authority.SimTick, steps0 = s.ActiveSteps, coarse0 = s.CoarseSteps, exp0 = s.SearchExpanded;
+        long lastTick = tick0, lastExp = exp0, maxPerTick = 0;
+        double activeTicks = 0;
         int n = Math.Max(1, (int)Math.Round(seconds / 0.5));
         for (int i = 0; i < n && InGame; i++)
         {
             var m0 = Read();
-            ulong t0 = SimMsec();
-            await Wait(seconds / n);
+            ulong t0 = SimMsec(), end = t0 + (ulong)Math.Round(seconds / n * 1000.0);
+            while (InGame && SimMsec() < end)
+            {
+                await Frames(1);
+                long tk = _authority.SimTick, ex = s.SearchExpanded;
+                if (tk > lastTick) activeTicks += (double)s.ActiveUnits * (tk - lastTick);
+                if (tk > lastTick) maxPerTick = Math.Max(maxPerTick, (ex - lastExp + (tk - lastTick) - 1) / (tk - lastTick)); // per tick (ceil when a frame ran several)
+                (lastTick, lastExp) = (tk, ex);
+            }
             double t = Math.Max(0.05, (SimMsec() - t0) / 1000.0);
             var m1 = Read();
             var part = m1.Select((v, k) => (v - m0[k]) / t).ToArray();
             windows.Add((part.Sum(), part));
         }
-        if (windows.Count == 0) return (0, s.ActiveUnits);
+        var work = new UnitWork(_authority.SimTick - tick0, s.ActiveSteps - steps0, s.CoarseSteps - coarse0, s.SearchExpanded - exp0, maxPerTick, 0, s.ActiveUnits,
+            _authority.SimTick > tick0 ? activeTicks / (_authority.SimTick - tick0) : s.ActiveUnits);
+        if (windows.Count == 0) return work;
         windows.Sort((a, b) => a.Ms.CompareTo(b.Ms));
         var mid = windows[(windows.Count - 1) / 2]; // lower median
-        parts?.Invoke(Inv($"active {mid.Part[0]:0.00} coarse {mid.Part[1]:0.00} search {mid.Part[2]:0.00} separate {mid.Part[3]:0.00} net {mid.Part[4]:0.00} classify {mid.Part[5]:0.00}; windows {string.Join("/", windows.Select(w => Inv($"{w.Ms:0.0}")))}"));
-        return (mid.Ms, s.ActiveUnits);
+        parts?.Invoke(Inv($"{work.Ticks} ticks, active {work.AvgActive:0.0}, steps/tick {work.StepsPerTick:0.00}, coarse {work.Coarse}, expanded/tick {work.ExpandedPerTick:0.0} (most {work.MaxExpandedPerTick}); info ms/s: active {mid.Part[0]:0.00} coarse {mid.Part[1]:0.00} search {mid.Part[2]:0.00} separate {mid.Part[3]:0.00} net {mid.Part[4]:0.00} classify {mid.Part[5]:0.00}; windows {string.Join("/", windows.Select(w => Inv($"{w.Ms:0.0}")))}"));
+        return work with { Ms = mid.Ms };
     }
 
     /// <summary>
@@ -268,7 +296,9 @@ public partial class Main
             }
             var known2 = _session.Units.All.Select(u => u.Id).ToHashSet();
             _session.Actions.Send(new DebugSpawnEnemyCommand(CombatRules.Bandit, sx, sz, 2));
-            await Wait(1.0);
+            // 0.38 fix: wait for the server's answer (their unit+ arrives once; a busy server answered after the old fixed 1 s).
+            await WaitFor(() => !InGame || _session.Units.All.Count(u => !known2.Contains(u.Id) && CombatRules.IsHostile(u)) >= 2, 10);
+            await Wait(0.3);
             _session.Actions.Send(new CameraFocusCommand(sx, sz));
             var bandits = _session.Units.All.Where(u => !known2.Contains(u.Id) && CombatRules.IsHostile(u)).Select(u => u.Id).ToList();
             var seen0 = bandits.ToDictionary(id => id, id => _session.Units.Get(id) is { } u ? (u.X, u.Z) : (0.0, 0.0));

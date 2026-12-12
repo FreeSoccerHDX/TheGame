@@ -150,7 +150,7 @@ public partial class StorageWindow : Control
         }
         var b = _store?.Get(buildingId);
         var def = BuildingDatabase.Get(b?.Def);
-        if (def == null || (def.StorageSlots <= 0 && !BuildingRoleRules.IsWorkBuilding(def) && BuildingUseRules.UseOf(def) != BuildingUse.Power && !DefenseRules.IsTower(def) && def.Population <= 0)) return; // 0.15: mine and well have no storage but a window; 0.16: power poles neither; 0.31: watchtowers
+        if (def == null || (def.StorageSlots <= 0 && !BuildingRoleRules.IsWorkBuilding(def) && BuildingUseRules.UseOf(def) != BuildingUse.Power && !DefenseRules.IsTower(def) && def.Population <= 0 && !BuildingUseRules.InfoWindow(def))) return; // 0.38: Holzfällerhütte // 0.15: mine and well have no storage but a window; 0.16: power poles neither; 0.31: watchtowers
         bool wasOpen = Visible && BuildingId == buildingId;
         BuildingId = buildingId;
         _title.Text = (string.IsNullOrWhiteSpace(def.Name) ? "Kiste" : def.Name)
@@ -437,7 +437,7 @@ public partial class StorageWindow : Control
     {
         var screen = GetViewportRect().Size;
         var inv = _inventoryWindow?.PanelRect ?? new Rect2();
-        float right = inv.Size.X > 0 ? inv.Position.X - Gap : screen.X - ScreenMargin - 520 - Gap;
+        float right = inv.Size.X > 0 ? inv.Position.X - Gap : screen.X - InventoryAnchor.RightMargin - InventoryAnchor.Width - Gap; // 0.38: the inventory's one place
         // Two columns when three do not fit between an open crafting window and the inventory (1280×720).
         var crafting = GetParent()?.GetNodeOrNull<CraftingWindow>("Crafting");
         float left = crafting != null && crafting.IsOpen ? crafting.PanelRect.End.X + Gap : 8;

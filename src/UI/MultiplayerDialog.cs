@@ -113,7 +113,7 @@ public partial class MultiplayerDialog : Control
         _error = UiTheme.Label("", 15, UiTheme.Danger.Lightened(0.15f));
         _error.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _error.Visible = false;
-        content.AddChild(_error);
+        content.AddChild(UiDialogs.Scroll(_error, 0.2f)); // 0.38: a long error scrolls instead of pushing the buttons off
 
         _statusRow = UiTheme.HBox(10);
         _statusRow.Visible = false;
@@ -216,7 +216,7 @@ public partial class MultiplayerDialog : Control
         fgrid.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore });
         fgrid.AddChild(AddressHint());
         _formError = ErrorLabel();
-        fbox.AddChild(_formError);
+        fbox.AddChild(UiDialogs.Scroll(_formError, 0.25f)); // 0.38
         fbox.AddChild(DialogButtons("Abbrechen", CloseOverlays, "Speichern", SubmitForm, out _, out _));
 
         // ---- confirmation: remove
@@ -224,7 +224,7 @@ public partial class MultiplayerDialog : Control
         cbox.AddChild(UiTheme.Label("Server entfernen?", 26, UiTheme.Text, bold: true));
         _confirmText = UiTheme.Label("", 16, UiTheme.TextDim);
         _confirmText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        cbox.AddChild(_confirmText);
+        cbox.AddChild(UiDialogs.ScrollText(_confirmText)); // 0.38
         cbox.AddChild(DialogButtons("Abbrechen", CloseOverlays, "Entfernen", ConfirmRemove, out var yes, out _confirmCancel));
         yes.AddThemeStyleboxOverride("normal", UiTheme.Box(UiTheme.Danger.Darkened(0.25f), 6));
         yes.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Danger, 6));
@@ -246,7 +246,7 @@ public partial class MultiplayerDialog : Control
         dgrid.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore });
         dgrid.AddChild(AddressHint());
         _directError = ErrorLabel();
-        dbox.AddChild(_directError);
+        dbox.AddChild(UiDialogs.Scroll(_directError, 0.25f)); // 0.38
         dbox.AddChild(DialogButtons("Abbrechen", CloseOverlays, "Verbinden", SubmitDirect, out _, out _));
     }
 

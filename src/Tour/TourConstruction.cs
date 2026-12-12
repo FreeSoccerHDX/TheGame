@@ -145,21 +145,26 @@ public partial class Main
             GD.Print($"[auto] construction: walking away ends the work: started {started3}, stopped {stopped}, stays stopped {stays} ok={site3 != null && started3 && stopped && stays}");
             if (site3 != null) cleanup.Add(site3.Id);
 
-            // 5) Hover of a finished house: only the name, no "Linksklick zum Benutzen"; a click does not walk there.
+            // 5) Hover of a finished house: "<name> – ansehen | Linksklick zum Ansehen"; 0.38: a click opens its info window
+            //    (who sleeps inside) instead of doing nothing.
             string hover = "-";
-            bool noUse = false;
+            bool houseOk = false, opened = false;
             if (house1 != null && _session.Buildings.Get(house1.Id) is { } hb)
             {
                 var screen = CellScreen(houseDef, hb.X, hb.Z, hb.Rotation, 1.2f);
                 p.AimOverride = screen;
                 await Wait(0.3);
                 hover = $"{p.HoverTitle} | {p.HoverDetail}";
-                bool hoverOk = p.HoverBuilding?.Id == hb.Id && p.HoverTitle == houseDef.Name && !p.HoverDetail.Contains("Linksklick");
+                bool hoverOk = p.HoverBuilding?.Id == hb.Id && p.HoverTitle.StartsWith(houseDef.Name) && p.HoverDetail.Contains("Ansehen");
                 await Shot(dir, "construction_hover_house");
                 p.AimOverride = null;
-                noUse = hoverOk && !p.Interact(screen) && p.UseTarget == null;
+                if (_hud.Storage.IsOpen) _hud.Storage.Close();
+                bool clicked = p.Interact(screen);
+                opened = clicked && await WaitFor(() => _hud.Storage.IsOpen && _hud.Storage.BuildingId == hb.Id, 15);
+                if (_hud.Storage.IsOpen) _hud.Storage.Close();
+                houseOk = hoverOk && opened;
             }
-            GD.Print($"[auto] construction: house hover '{hover}', click does nothing {noUse} ok={noUse}");
+            GD.Print($"[auto] construction: house hover '{hover}', click opens its window {opened} ok={houseOk}");
 
             // 6) A workplace refuses items from the player (authority), its window says so.
             menu.Open();

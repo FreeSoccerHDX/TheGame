@@ -217,6 +217,7 @@ public partial class Main
             // this generator stops (the lamp may still get power from the power step's generator nearby)
             bool off = await WaitFor(() => !InGame || (G()?.Off == true && G()?.Power < 0.01f), 5);
             bool keeps = G()?.BurnItem == "item.wood";
+            await Wait(1.5); // 0.38: stay off for several observer samples so the host's log sees the off state
             _session.Actions.Send(new SetGeneratorCommand(gen.Id, true));
             bool on = await WaitFor(() => !InGame || (G()?.Off == false && G()?.Power > 0.99f && Lamp() > 0.99f), 5);
             bool ok = lit && exploit && off && keeps && on;
@@ -235,13 +236,23 @@ public partial class Main
     {
         var store = _session?.Buildings;
         if (store == null) return;
-        foreach (var b in store.All)
+        if (!ReferenceEquals(_seenGeneratorStore, store))
         {
-            if (b.Def != PowerRules.BurnerGenerator) continue;
-            var now = (b.Off, b.BurnItem);
-            if (_seenGenerators.TryGetValue(b.Id, out var old) && old == now) continue;
-            _seenGenerators[b.Id] = now;
-            GD.Print(Inv($"[mp] seen-generator id={b.Id} off={b.Off} burn={b.BurnItem ?? "-"} owner={b.Owner}"));
+            // 0.38: also log on every change event, so a short off phase between two samples is not missed
+            _seenGeneratorStore = store;
+            store.Changed += b => { if (b?.Def == PowerRules.BurnerGenerator) LogSeenGenerator(b); };
         }
+        foreach (var b in store.All)
+            if (b.Def == PowerRules.BurnerGenerator) LogSeenGenerator(b);
+    }
+
+    object _seenGeneratorStore;
+
+    void LogSeenGenerator(Building b)
+    {
+        var now = (b.Off, b.BurnItem);
+        if (_seenGenerators.TryGetValue(b.Id, out var old) && old == now) return;
+        _seenGenerators[b.Id] = now;
+        GD.Print(Inv($"[mp] seen-generator id={b.Id} off={b.Off} burn={b.BurnItem ?? "-"} owner={b.Owner}"));
     }
 }

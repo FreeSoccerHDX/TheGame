@@ -22,7 +22,7 @@ public partial class WorldView
                     _waysGen = gen;
                     _waysGround = (x, z) => gen.Height(x, z);
                 }
-                _ways.Refresh(Session?.Buildings, _waysGround);
+                _ways.Refresh(Session?.Buildings, _waysGround, gen.Edits?.Revision ?? 0); // 0.38: no wall clock
             }
             return _ways;
         }

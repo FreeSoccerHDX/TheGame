@@ -18,6 +18,9 @@ public partial class WorkAreaSection : PanelContainer, IBuildingWindowSection
 {
     readonly Label _info;
     readonly Button _move, _reset;
+    readonly Label _radiusLabel; // 0.38
+    readonly HSlider _radius;
+    bool _dragging;
     WorldSession _session;
     long _buildingId;
 
@@ -28,6 +31,8 @@ public partial class WorkAreaSection : PanelContainer, IBuildingWindowSection
     public long BuildingId => _buildingId;
     public Button MoveButton => _move;
     public string InfoText => _info.Text;
+    /// <summary>0.38: the radius slider (tests).</summary>
+    public HSlider RadiusSlider => _radius;
 
     public WorkAreaSection()
     {
@@ -43,6 +48,32 @@ public partial class WorkAreaSection : PanelContainer, IBuildingWindowSection
         _info.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _info.CustomMinimumSize = new Vector2(230, 0);
         col.AddChild(_info);
+        // 0.38: the radius of the area (6 m to the level's maximum), the circle follows the slider at once.
+        var radiusRow = CraftingStyle.Quiet(UiTheme.HBox(6));
+        col.AddChild(radiusRow);
+        _radiusLabel = CraftingStyle.Text("Radius", 14, UiTheme.Text);
+        _radiusLabel.CustomMinimumSize = new Vector2(92, 0);
+        radiusRow.AddChild(_radiusLabel);
+        _radius = new HSlider
+        {
+            Name = "Radius", Step = 1, MinValue = ForestryRules.MinAreaRadius, MaxValue = 20, CustomMinimumSize = new Vector2(150, 24),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            TooltipText = "Wie weit die Arbeiter um die Mitte des Bereichs arbeiten.\nKleiner: sie bleiben näher beisammen. Der größte Radius wächst mit jeder Ausbaustufe (+25 %).\nDie Mitte darf höchstens so weit vom Gebäude weg liegen wie der größte Radius.",
+        };
+        _radius.DragStarted += () => _dragging = true;
+        _radius.DragEnded += changed =>
+        {
+            _dragging = false;
+            SendRadius();
+        };
+        _radius.ValueChanged += v =>
+        {
+            AreaOverlay.PreviewBuilding = _buildingId;
+            AreaOverlay.PreviewRadius = v;
+            _radiusLabel.Text = $"Radius {v:0} m";
+            if (!_dragging) SendRadius();
+        };
+        radiusRow.AddChild(_radius);
         var row = CraftingStyle.Quiet(UiTheme.HBox(6));
         col.AddChild(row);
         _move = CraftingStyle.SmallButton(ForestryRules.TextMoveArea, 0, 30, 14);
@@ -77,6 +108,22 @@ public partial class WorkAreaSection : PanelContainer, IBuildingWindowSection
         Last = this;
         _info.Text = AreaOverlay.AreaInfo(b, session);
         _reset.Visible = b.Food?.AreaSet == true;
+        // 0.38: the slider shows the authority's radius (unless the player is dragging it).
+        double max = ForestryRules.MaxAreaRadius(b, def), set = ForestryRules.AreaRadius(b);
+        if (AreaOverlay.PreviewBuilding == b.Id && Math.Abs(AreaOverlay.PreviewRadius - set) < 0.01) AreaOverlay.PreviewBuilding = 0; // confirmed
+        if (!_dragging && AreaOverlay.PreviewBuilding != b.Id)
+        {
+            _radius.MaxValue = max;
+            _radius.SetValueNoSignal(set);
+            _radiusLabel.Text = $"Radius {set:0} m";
+        }
+    }
+
+    /// <summary>0.38: sends the slider's radius to the authority (SetWorkRadiusCommand).</summary>
+    void SendRadius()
+    {
+        if (_buildingId == 0 || _session?.Actions == null) return;
+        _session.Actions.Send(new SetWorkRadiusCommand(_buildingId, _radius.Value));
     }
 }
 
@@ -122,7 +169,7 @@ public partial class OccupantsSection : PanelContainer, IBuildingWindowSection
     }
 
     static bool MayHaveOccupants(BuildingDef def) =>
-        def != null && (def.Population > 0 || HeroWorkRules.IsMine(def.Id) || def.Id == FoodRules.Mill || def.Id == SawmillRules.Sawmill);
+        def != null && (def.Population > 0 || HeroWorkRules.IsMine(def.Id) || def.Id == FoodRules.Mill || def.Id == SawmillRules.Sawmill || def.Id == WeaponRules.Smith); // 0.38: the smith works inside
 
     public void ShowFor(Building b, BuildingDef def, WorldSession session)
     {

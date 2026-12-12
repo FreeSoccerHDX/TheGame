@@ -48,6 +48,9 @@ public partial class AreaOverlay : Node3D
 
     /// <summary>The overlay of the running world (tests).</summary>
     public static AreaOverlay Current { get; private set; }
+    /// <summary>0.38: the radius slider of this building's window is being dragged: the circle shows <see cref="PreviewRadius"/> until the authority confirms.</summary>
+    public static long PreviewBuilding;
+    public static double PreviewRadius;
     /// <summary>Circles drawn this frame: preview, selected/moving, hover (tests).</summary>
     public bool PreviewShown => _rings[0]?.Node.Visible == true;
     public bool SelectedShown => _rings[1]?.Node.Visible == true;
@@ -203,7 +206,7 @@ public partial class AreaOverlay : Node3D
         }
         if (rig == null) return;
         var (cx, cz) = ForestryRules.AreaCentre(b);
-        double r = ForestryRules.WorkRadius(BuildingDatabase.Get(b.Def));
+        double r = ForestryRules.MaxAreaRadius(b); // 0.38: the whole reach of the centre
         rig.SetFreeMode(true); // WASD and the window edge pan the camera, the hero stands
         rig.PitchLimit = TopDownPitch;
         rig.ZoomTo(Mathf.Clamp((float)(r * 3.2), 30f, 200f), TopDownPitch);
@@ -303,11 +306,11 @@ public partial class AreaOverlay : Node3D
     {
         var def = BuildingDatabase.Get(b?.Def);
         if (def == null) return "";
-        string text = $"Radius {ForestryRules.WorkRadius(def):0} m" + (b.Food?.AreaSet == true ? " · verschoben" : " · um das Gebäude");
+        string text = $"Radius {ForestryRules.AreaRadius(b):0} m (höchstens {ForestryRules.MaxAreaRadius(b, def):0} m)" + (b.Food?.AreaSet == true ? " · verschoben" : " · um das Gebäude"); // 0.38: radius set in the window
         if (b.Def == FoodRules.Forester && session?.Changes != null)
         {
             var (cx, cz) = ForestryRules.AreaCentre(b);
-            double r = FoodRules.ForestRange + 1;
+            double r = ForestryRules.AreaRadius(b) + 1; // 0.38
             int growing = session.Changes.Find((id, s) => ForestryRules.IsSapling(s) && Math.Sqrt((s.Plant.X - cx) * (s.Plant.X - cx) + (s.Plant.Z - cz) * (s.Plant.Z - cz)) <= r).Count;
             int stock = Net.GameAuthority.StoredCount(b, ForestryRules.SaplingBroadleaf) + Net.GameAuthority.StoredCount(b, ForestryRules.SaplingConifer);
             text += $" · {growing} Setzlinge wachsen · {stock} auf Lager";
@@ -317,7 +320,7 @@ public partial class AreaOverlay : Node3D
 
     void Show(Ring ring, Building b, Color color, (double X, double Z)? centre)
     {
-        double r = b == null ? 0 : ForestryRules.WorkRadius(BuildingDatabase.Get(b.Def));
+        double r = b == null ? 0 : b.Id != 0 && b.Id == PreviewBuilding && PreviewRadius > 0 ? PreviewRadius : ForestryRules.AreaRadius(b); // 0.38: the set radius, the slider's while it is dragged
         if (r <= 0)
         {
             ring.Node.Visible = false;

@@ -201,7 +201,7 @@ public sealed partial class GameAuthority
                     double a = i * Math.Tau / n;
                     double px = x + Math.Cos(a) * r, pz = z + Math.Sin(a) * r;
                     if (InAny(px, pz)) continue;
-                    if (GroundAt != null && !TerrainMigrationRules.Standable(GroundAt, px, pz, WaterLevel)) continue;
+                    if (GroundAt != null && !TerrainMigrationRules.Standable(GroundAt, px, pz, WaterLevel, (sx, sz) => InMineFill(sx, sz, UnitRules.Radius))) continue; // 0.38: not into a mine's rock fill
                     return (px, pz);
                 }
             }
@@ -250,7 +250,7 @@ public sealed partial class GameAuthority
                 double a = i * Math.Tau / n;
                 double px = x + Math.Cos(a) * r, pz = z + Math.Sin(a) * r;
                 if (InAny(px, pz)) continue;
-                if (GroundAt != null && !TerrainMigrationRules.Standable(GroundAt, px, pz, WaterLevel)) continue;
+                if (GroundAt != null && !TerrainMigrationRules.Standable(GroundAt, px, pz, WaterLevel, (sx, sz) => InMineFill(sx, sz, UnitRules.Radius))) continue; // 0.38: not into a mine's rock fill
                 return (px, pz);
             }
         }

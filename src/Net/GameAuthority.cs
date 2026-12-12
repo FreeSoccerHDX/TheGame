@@ -74,7 +74,7 @@ public sealed partial class GameAuthority
         RegisterWorkplace(DefenseRules.StoneTower, (a, u, b, dt) => a.TowerWork(u, b, dt)); // 0.31: stone tower
         RegisterSawmillWorkplace(); // 0.15: sawmill (GameAuthority.Upgrades.cs)
         RegisterIndustryWorkplaces(); // 0.16: steam engine (GameAuthority.Industry.cs)
-        RegisterWorkplace(WeaponRules.Smith, (a, u, b, dt) => a.WeaponSmithWork(u, b, dt)); // 0.34: Waffenschmiede (GameAuthority.Weapons.cs)
+        RegisterWeaponSmith(); // 0.34: Waffenschmiede; 0.38: the smith works inside (GameAuthority.Weapons.cs)
     }
 
     // ---------------------------------------------------------------- players

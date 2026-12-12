@@ -34,9 +34,9 @@ public sealed partial class GameAuthority
     /// 0.37: most path search states expanded per step (about 1 ms at ~185 expansions per ms, bench 0.37). A work budget,
     /// not a stopwatch: the same world gives the same paths at the same tick however loaded the machine is.
     /// </summary>
-    const int UnitSearchExpandPerStep = 192;
+    public const int UnitSearchExpandPerStep = 192;
     /// <summary>0.37: expansions per step while units wait for a search (about 2.5 ms, the old upper time budget).</summary>
-    const int UnitSearchExpandMax = 480;
+    public const int UnitSearchExpandMax = 480;
     /// <summary>Searches in progress at the same time (long ones must not block short ones).</summary>
     const int UnitSearchesRunning = 6;
     const double PathCell = 2.0;
@@ -438,7 +438,7 @@ public sealed partial class GameAuthority
     /// <summary>Search time of long searches in this step (statistics).</summary>
     long _longSearchTicks;
     /// <summary>0.37: states one call of NavSearch.Step expands at most (the budget is checked between slices).</summary>
-    const int SearchSlice = 64;
+    public const int SearchSlice = 64;
 
     /// <summary>Runs a search in slices while the step's search work lasts; true when it is finished.</summary>
     bool RunSearch(UnitBrain b)

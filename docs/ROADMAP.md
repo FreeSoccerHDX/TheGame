@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 52 / 52 Stufen erledigt** (Version 0.37.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
+**Stand: 52 / 52 Stufen erledigt** (Version 0.38.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt · ✖ gestrichen
 
@@ -241,6 +241,15 @@ kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
   noch aus. Laufende Kriegsforschung alter Spielstände zieht um oder läuft zu Ende.
 - **Kamera:** genaue Simulation auch um den Kamerapunkt (auch freie Kamera); im Mehrspieler nimmt der Server den
   Kamerapunkt nur nahe am eigenen Helden, an eigenen Gebäuden oder Einheiten an. Protokoll 24.
+
+**0.38 – Höhlen, Minen und Feinschliff.**
+- **Höhlen:** geschlossene Decke (4–7 m), unebene Wände mit Überhängen, fast ebener Boden; 14 Deko-Arten nach Seed; eigene Wegsuche mit Wandabstand und Ausweichschritt.
+- **Minen:** neues Äußeres (Holzportal im Fels, Stollen, Schienen, Lore, Halden), Felsübergang aus dem Gelände; der Fels hinter der Mine ist fest und nicht bebaubar.
+- **Wege und Ebenen:** Wegbreite 1–4, Bodenfeld-Vorschau, abgeschrägte Ecken, weiche Ränder; Treppen im Mehrspieler zuverlässig, unfertige Treppen nicht begehbar, Planieren-Abbruch bei allen.
+- **Arbeitsbereiche:** Radius-Regler (ab 6 m) für Förster, Jäger, Sammler, Holzfällerhütte; Stufe 2/3 +25 %/+50 %; Setzlinge nur auf ebenem Boden.
+- **Gebäude:** alle am ganzen Modell anklickbar, Holzfällerhütte mit Tür und Ausbaustufen, Schmied arbeitet in der Waffenschmiede.
+- **Portale:** Reisen werden gespeichert, feindliche Fraktionen und Wölfe greifen an, klare Meldungen.
+- **Oberfläche:** Inventar immer an derselben Stelle rechts, lange Dialoge scrollen, ein gemeinsamer Hinweis nach Welt-Umstellungen.
 
 ## Reihenfolge der nächsten Schritte
 

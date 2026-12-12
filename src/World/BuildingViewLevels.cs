@@ -51,6 +51,7 @@ public partial class BuildingView
         var f = b.GetFootprint(def);
         float y = BaseHeight(b, def, out float sy);
         _baseCache[b.Id] = (b, y); // 0.31: picking reuses the placed height
+        _bodyCache.Remove(b.Id); // 0.38: the model's bounds are measured again (BuildingViewPick38.cs)
         node.Position = new Vector3((float)(f.CenterX - _view.OriginX), y, (float)(f.CenterZ - _view.OriginZ));
         // Quarter turns clockwise seen from above = negative yaw.
         node.Rotation = new Vector3(0f, -Mathf.DegToRad(BuildAngle.Degrees(b.Rotation)), 0f); // 0.36: gates also at 45°
@@ -58,10 +59,8 @@ public partial class BuildingView
         node.Scale = new Vector3(1f, sy, 1f);
         BuildingModels.FitToFootprint(node.GetNodeOrNull<Node3D>("Model"), def); // 0.37: a size change (conversion) rescales the model
         UpdateSupports(node, b, def, y, sy);
-        // 0.35: a finished mine at a cliff is set into the face (MineModels.SetIntoCliff); not the preview.
-        if (MineRules.IsMine(def) && node != _ghost && b.Construction == null && _view?.Generator is { } gen)
-            MineModels.SetIntoCliff(node, MineRules.FaceRise(b, def, (gx, gz) => gen.Height(gx, gz)) - (y - gen.Height(f.CenterX, f.CenterZ)),
-                BuildingSizeRules.ModelScale(def, string.IsNullOrEmpty(def.Model) ? def.Id : def.Model)); // 0.37: the bigger mine (5×4: the model keeps its 0.36 size, scale 1)
+        // 0.35: a mine at a cliff is set into the face; 0.38: the whole exterior fitted to the terrain, also while it is built (MineModels.Fit); not the preview.
+        if (MineRules.IsMine(def) && node != _ghost && _view?.Generator is { } gen) MineModels.Fit(node, b, def, gen, y);
     }
 
     /// <summary>Lower end of the pick and highlight box (platforms: just below the deck).</summary>

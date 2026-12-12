@@ -34,7 +34,7 @@ public partial class Main
         bool testSites = _args.Has("shots") || _args.Has("mp-test") || _args.Has("village-sites-only");
         InitCombat(authority, save, testSites); // 0.14 (MainCombat.cs)
         // 0.31: in the test modes the stone defence is built as sites too (the hero builds a wall line, TourWalls.cs).
-        authority.ConstructionSites = testSites ? def => VillageRules.TestVillageBuilding(def) || DefenseRules.TierOf(def) >= 1 : _ => true; // 0.36: barracks now in "Verteidigung"
+        authority.ConstructionSites = testSites ? def => VillageRules.TestVillageBuilding(def) || DefenseRules.TierOf(def) >= 1 || def.Id == WayRules.StoneStairs : _ => true; // 0.36: barracks now in "Verteidigung"; 0.38: stone stairs (their site is not walked on, TourWays38.cs)
         int team = VillageRules.DefaultTeam;
         if (!session.Village.FromFile) authority.SeedStartStock(team);
         if (authority.EnsureStartWater(team) is > 0 and var water) GD.Print($"[village] old village without water: start water {water} given once"); // 0.13

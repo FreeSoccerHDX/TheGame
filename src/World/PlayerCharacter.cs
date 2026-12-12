@@ -177,6 +177,7 @@ public partial class PlayerCharacter : Node3D
     {
         if (_gen == null) return;
         var (cx, cz) = ClampWorld(x, z);
+        float before = OnStructure ? _surface : Elevation;
         ResetAir();
         (cx, cz) = _obstacles.Resolve(cx, cz, Radius);
         double shownX = WorldX + _corr.X, shownZ = WorldZ + _corr.Y;
@@ -187,6 +188,11 @@ public partial class PlayerCharacter : Node3D
             _corrY = 0f;
             if (_view != null && _view.Player == this && IsInsideTree()) _view.TeleportPlayer(cx, cz); // also rebases and snaps the camera
             else Teleport(cx, cz);
+            if (!Swimming && KeepStructure(WorldX, WorldZ, before)) // 0.38: back onto the wall walk or stairs it stood on
+            {
+                Elevation = _surface;
+                UpdateTransform();
+            }
             return;
         }
         float shownY = Elevation + _corrY;
@@ -198,8 +204,11 @@ public partial class PlayerCharacter : Node3D
         if (!Swimming && WaterLevel - ground > SwimEnterDepth) Swimming = true;
         else if (Swimming && WaterLevel - ground < SwimLeaveDepth) Swimming = false;
         _yOffset = 0f;
-        ResetLevel(); // a correction puts the figure on the ground (stage 11)
-        Elevation = TargetElevation(ground);
+        ResetLevel(); // a correction puts the figure on the ground (stage 11) ...
+        // 0.38: ... unless it stands on a structure there (wall walk, stairs, platform) within a step of its height: a
+        // correction on the Wehrgang dropped the hero into the wall below, where the ground pushed him out to its foot.
+        if (!Swimming && KeepStructure(cx, cz, before)) Elevation = _surface;
+        else Elevation = TargetElevation(ground);
         _corrY = shownY - Elevation;
         UpdateTransform();
     }
@@ -260,6 +269,7 @@ public partial class PlayerCharacter : Node3D
             {
                 // Click target that cannot be reached (cliff, obstacle): give up after a moment.
                 _stuckTime = moved < 0.25f * max * dt ? _stuckTime + dt : 0f;
+                if (_stuckTime > 0.3f && TrySidestep()) _stuckTime = 0f; // 0.38: a small step aside first (PlayerSidestep.cs)
                 if (_stuckTime > 0.7f && !RepathWhenStuck()) ClearTarget();
             }
         }
@@ -326,6 +336,7 @@ public partial class PlayerCharacter : Node3D
             }
         }
 
+        if (HasTarget && SidestepWish(delta) is { } side) return side; // 0.38: stuck at a wall corner (PlayerSidestep.cs)
         if (HasTarget && SteerPoint() is { } aim)
         {
             // Along the path (PlayerNavigation.cs): full speed to waypoints, slowing down at the end.

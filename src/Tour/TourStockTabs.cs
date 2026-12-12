@@ -57,7 +57,16 @@ public partial class Main
             GD.Print($"[auto] stocktabs: caps bread {capBread}, apple {capApple}, wood {capWood}, Nahrung without cap {noSum}; full bread takes {breadMore} more, apples {appleIn}, Nahrung {sum} ok={capBread > 0 && capBread < capWood && capApple == capBread && noSum && breadMore == 0 && appleIn == 5 && sum >= capBread * 30}");
             store.Take(team, Bread, capBread - 10); // leave room for the later checks
 
-            // 2) Tabs: one size on both, the last one is remembered.
+            // 2) Tabs: one size on both, the last one is remembered. 0.38: with many kinds in the inventory (a long
+            //    "Aus dem Inventar: …" line, as after the earlier steps of the full run) the "Lager" page stays as high.
+            var extra = new (string Item, int N)[] { ("item.iron_ore", 6), ("item.gold_nugget", 2), ("item.stone", 25), ("item.flint", 2), ("item.dried_meat", 1), ("item.resin", 1), ("item.hide", 1), ("item.planks", 3) };
+            var extraIn = new List<(string Item, int N)>();
+            foreach (var (item, n) in extra)
+            {
+                int c0 = inv.Count(item);
+                inv.Add(item, n);
+                extraIn.Add((item, inv.Count(item) - c0));
+            }
             var f = tc.GetFootprint();
             _world.TeleportPlayer(f.CenterX, f.Z0 + f.D + 1.2);
             p.Facing = 0f;
@@ -92,6 +101,7 @@ public partial class Main
             await Frames(3);
             bool remembered = w.IsOpen && w.Tab == VillageWindow.TabStock;
             bool sameSize = Math.Abs(rVillage.Size.Y - rStock.Size.Y) < 1.5f && Math.Abs(rVillage.Size.X - rStock.Size.X) < 1.5f;
+            foreach (var (item, n) in extraIn) inv.Remove(item, Math.Min(n, inv.Count(item)));
             GD.Print(Inv($"[auto] stocktabs: tab Dorf {villageTab} {rVillage.Size.X:0}x{rVillage.Size.Y:0}, tab Lager {stockTab} {rStock.Size.X:0}x{rStock.Size.Y:0}, same size {sameSize}, hint {hint}, capacity line '{w.CapacityText}', remembered {remembered} ok={villageTab && stockTab && sameSize && hint && capLine && remembered}"));
 
             // 3) Shift+click: the whole stack; Ctrl+click: one item (real clicks on the inventory slot).

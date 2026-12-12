@@ -375,7 +375,7 @@ public sealed partial class GameAuthority
             case "building": // a finished troop building or (0.37) Kriegsakademie (Kind = its def id) at (X, Z) for the sender's team
             {
                 var bdef = BuildingDatabase.Get(d.Kind);
-                if (!(MilitaryRules.TrainsTroops(bdef) || bdef?.Id == WarAcademyRules.WarAcademy) || !double.IsFinite(d.X) || !double.IsFinite(d.Z)) return;
+                if (!(MilitaryRules.TrainsTroops(bdef) || bdef?.Id == WarAcademyRules.WarAcademy || bdef?.Id is WeaponRules.Smith or ForestryRules.WoodcutterHut) || !double.IsFinite(d.X) || !double.IsFinite(d.Z)) return; // 0.38 tests: Waffenschmiede, Holzfällerhütte
                 var b = Buildings.Add(new Building { Def = bdef.Id, X = (int)Math.Floor(d.X), Z = (int)Math.Floor(d.Z), Team = team, Owner = $"net:{netId}" });
                 Sink?.Broadcast(new BuildingUpsertEvent(b.Clone(), netId));
                 MilitaryChanged?.Invoke($"#{netId} team {team} debug {bdef.Id} #{b.Id}");
@@ -670,7 +670,7 @@ public sealed partial class GameAuthority
             switch (u.Order)
             {
                 case UnitOrder.Move:
-                    if (Walk(u, b, u.GoalX, u.GoalZ, 0.25, dt) != WalkResult.Walking) TroopIdle(u);
+                    if (Walk(u, b, u.GoalX, u.GoalZ, 0.25, dt) != WalkResult.Walking && !PortalWalkEnded(u)) TroopIdle(u); // 0.38: a portal trip waits for the step-in
                     break;
                 case UnitOrder.Patrol:
                     PatrolWalk(u, b, dt);
@@ -689,7 +689,7 @@ public sealed partial class GameAuthority
         switch (u.Order)
         {
             case UnitOrder.Move:
-                if (Walk(u, b, u.GoalX, u.GoalZ, 0.25, dt) != WalkResult.Walking) TroopIdle(u);
+                if (Walk(u, b, u.GoalX, u.GoalZ, 0.25, dt) != WalkResult.Walking && !PortalWalkEnded(u)) TroopIdle(u); // 0.38: a portal trip waits for the step-in
                 return;
             case UnitOrder.Attack:
             {

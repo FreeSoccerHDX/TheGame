@@ -5,7 +5,8 @@ namespace ModularSandbox.UI;
 
 /// <summary>
 /// 0.36 (agent E, playtest feedback "K für Held sollte raus und bei E landen"): the combined window on E. The inventory
-/// panel sits left, the hero (CharacterWindow: values, runes, equipment and gear slots, skill trees) right of it, both
+/// panel sits right (0.38: always at its one place, InventoryAnchor), the hero (CharacterWindow: values, runes, equipment
+/// and gear slots, skill trees) left of it, both
 /// with the same top and height, so they read as one window. "Held ◂" in the inventory header folds the hero half away
 /// (only the items, e.g. while walking or handing out things; remembered for the session), "Held ▸" opens it again.
 /// While a building, station, machine, village or crafting window uses the inventory, the inventory is shown alone at
@@ -157,14 +158,12 @@ public partial class HeroInventoryDock : Node
             }
             return;
         }
-        var screen = inv.GetViewportRect().Size; // like the character window on its own
-        float invW = inv.PanelWidth;
-        float heroW = Mathf.Min(CharacterWindow.PanelWidth, screen.X - 2 * Margin - invW - Gap);
-        float h = Mathf.Min(CharacterWindow.PanelHeight, screen.Y - 40);
-        float left = Mathf.Round((screen.X - (invW + Gap + heroW)) * 0.5f);
-        float top = Mathf.Max(20f, Mathf.Round((screen.Y - h) * 0.45f));
-        inv.SetDock(new Rect2(left, top, invW, h));
-        _hero.Dock = new Rect2(left + invW + Gap, top, heroW, h);
+        // 0.38: the inventory keeps its one place at the right edge (InventoryAnchor); the hero half stands left of it
+        // with the same top and height.
+        inv.SetDock(new Rect2());
+        var home = inv.HomeRect;
+        float heroW = Mathf.Min(CharacterWindow.PanelWidth, home.Position.X - Gap - Margin);
+        _hero.Dock = new Rect2(home.Position.X - Gap - heroW, home.Position.Y, heroW, home.Size.Y);
         if (!_hero.IsOpen) _hero.Open();
     }
 }

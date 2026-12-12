@@ -1,0 +1,117 @@
+using Godot;
+
+namespace ModularSandbox.UI;
+
+/// <summary>
+/// 0.38 (user: a long notice could not be scrolled and its button was off screen): text in a dialog that can grow
+/// (notices, errors, lists of problems) goes into a <see cref="BoundedScroll"/>. It is as high as its content but never
+/// higher than a share of the visible height, and never so high that the dialog's buttons below it leave the screen;
+/// beyond that it scrolls (mouse wheel, scroll bar, keys while focused). Works in UI units, so at every UI scale.
+/// </summary>
+public static class UiDialogs
+{
+    /// <summary>Default share of the visible height a dialog's text area may take.</summary>
+    public const float TextShare = 0.55f;
+    /// <summary>Room (UI units) kept free above and below a dialog panel.</summary>
+    public const float ScreenRoom = 24;
+
+    /// <summary>Wraps <paramref name="content"/> (e.g. an autowrapped label or a column of them) in a bounded scroll area.</summary>
+    public static BoundedScroll Scroll(Control content, float share = TextShare)
+    {
+        var s = new BoundedScroll { Share = share };
+        s.SetContent(content);
+        return s;
+    }
+
+    /// <summary>An autowrapped label for growing text, already inside a bounded scroll area; returns the area.</summary>
+    public static BoundedScroll ScrollText(Label label, float share = TextShare)
+    {
+        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        return Scroll(label, share);
+    }
+
+    /// <summary>True if <paramref name="c"/> is visible and lies fully inside the visible rect (tests).</summary>
+    public static bool InView(Control c)
+    {
+        if (c == null || !c.IsVisibleInTree()) return false;
+        var view = c.GetViewportRect().Grow(0.5f);
+        return view.Encloses(c.GetGlobalRect());
+    }
+}
+
+/// <summary>
+/// 0.38: vertical scroll area that is as high as its content, at most <see cref="Share"/> of the visible height and
+/// at most what is left after the rest of its dialog panel (the first PanelContainer above it) and a screen margin.
+/// </summary>
+public partial class BoundedScroll : ScrollContainer
+{
+    /// <summary>Share of the visible height the area may take.</summary>
+    public float Share { get; set; } = UiDialogs.TextShare;
+    /// <summary>Smallest height when content is present (two lines stay readable even on tiny screens).</summary>
+    public float MinHeight { get; set; } = 48;
+
+    Control _content;
+
+    public BoundedScroll()
+    {
+        HorizontalScrollMode = ScrollMode.Disabled;
+        SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        FollowFocus = true;
+        MouseFilter = MouseFilterEnum.Stop;
+    }
+
+    public Control Content => _content;
+
+    public void SetContent(Control content)
+    {
+        if (_content != null) RemoveChild(_content);
+        _content = content;
+        if (content == null) return;
+        content.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        AddChild(content);
+        Visible = content.Visible;
+        Fit();
+    }
+
+    /// <summary>True if the content is higher than the area (a scroll bar is shown).</summary>
+    public bool Scrolls => _content != null && _content.GetCombinedMinimumSize().Y > Size.Y + 1;
+
+    /// <summary>True if the end of the content is visible.</summary>
+    public bool AtEnd => _content == null || ScrollVertical + Size.Y >= _content.GetCombinedMinimumSize().Y - 2;
+
+    /// <summary>Scrolls to the end (tests, "Weiter").</summary>
+    public void ScrollToEnd() => ScrollVertical = (int)Mathf.Ceil(GetVScrollBar().MaxValue);
+
+    public override void _Process(double delta)
+    {
+        // Hidden content (an error label that is off) hides the area too, so it takes no room in its column.
+        bool show = _content != null && _content.Visible;
+        if (Visible != show) Visible = show;
+        if (show && IsVisibleInTree()) Fit();
+    }
+
+    /// <summary>Sets the height for the current content, screen and panel.</summary>
+    public void Fit()
+    {
+        if (_content == null || !IsInsideTree()) return;
+        float want = _content.GetCombinedMinimumSize().Y;
+        float screenH = GetViewportRect().Size.Y;
+        float max = screenH * Share;
+        // The rest of the dialog (title, buttons, margins) must stay on screen below and above the area.
+        if (FindPanel() is { } panel)
+        {
+            float rest = Mathf.Max(0, panel.GetCombinedMinimumSize().Y - CustomMinimumSize.Y);
+            max = Mathf.Min(max, screenH - 2 * UiDialogs.ScreenRoom - rest);
+        }
+        float h = Mathf.Max(Mathf.Min(want, MinHeight), Mathf.Min(want, max));
+        h = Mathf.Round(h);
+        if (Mathf.Abs(CustomMinimumSize.Y - h) > 0.5f) CustomMinimumSize = new Vector2(CustomMinimumSize.X, h);
+    }
+
+    PanelContainer FindPanel()
+    {
+        for (Node n = GetParent(); n != null; n = n.GetParent())
+            if (n is PanelContainer p) return p;
+        return null;
+    }
+}

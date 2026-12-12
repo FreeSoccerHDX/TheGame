@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 24;
+    public const int ProtocolVersion = 25;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -114,6 +114,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(DebugVitalsCommand), "vitals-debug")]
 [JsonDerivedType(typeof(PlantSaplingCommand), "plant")]
 [JsonDerivedType(typeof(SetWorkAreaCommand), "work-area")]
+[JsonDerivedType(typeof(SetWorkRadiusCommand), "work-radius")] // 0.38 work area radius (GameAuthority.Forestry.cs)
 [JsonDerivedType(typeof(DebugForestCommand), "forest-debug")]
 [JsonDerivedType(typeof(PullSaplingCommand), "sapling-pull")] // 0.34 pulling saplings (GameAuthority.Forestry.cs)
 [JsonDerivedType(typeof(HeroWorkCommand), "hero-work")]
@@ -303,6 +304,8 @@ public sealed record DebugVitalsCommand(float Food, float Water) : GameCommand;
 public sealed record PlantSaplingCommand(int Slot, double X, double Z) : GameCommand;
 /// <summary>Forestry (0.13): move the work area of an own forester, hunter or gatherer to centre (X, Z) (clamped to its radius around the house); Reset = back to the house.</summary>
 public sealed record SetWorkAreaCommand(long BuildingId, double X, double Z, bool Reset = false) : GameCommand;
+/// <summary>0.38: the radius (m) of the work area of an own forester, hunter, gatherer or Holzfällerhütte (whole metres, ForestryRules.MinAreaRadius to the level's maximum).</summary>
+public sealed record SetWorkRadiusCommand(long BuildingId, double Radius) : GameCommand;
 /// <summary>Test and debug only (0.13, accepted when AllowDebugCommands): saplings and stumps age Advance seconds; GiveCount saplings GiveItem go into the sender's inventory.</summary>
 public sealed record DebugForestCommand(double Advance, string GiveItem = null, int GiveCount = 0, bool Sprout = false) : GameCommand; // 0.34 Sprout: saplings lying on the ground near the sender take root now (tests)
 /// <summary>0.34: the hero pulls the growing sapling of tree cell Node out of the ground (in reach; a forester's sapling of another clan needs "Benutzen") and gets it as an item.</summary>
@@ -341,7 +344,8 @@ public sealed record AlarmCommand(bool On) : GameCommand;
 public sealed record DebugSpawnEnemyCommand(string Kind, double X, double Z, int Count) : GameCommand;
 
 /// <summary>0.14: a wall line (palisade) dragged from cell (X0, Z0) to (X1, Z1): one segment per cell, each paid and placed on its own (GameAuthority.Defense.cs).</summary>
-public sealed record PlaceWallCommand(string Def, int X0, int Z0, int X1, int Z1) : GameCommand;
+/// <remarks>0.38: Width (paths only, 1–4 cells; PathLines.Cells): optional, so 0.37 clients and servers still talk (missing = 1).</remarks>
+public sealed record PlaceWallCommand(string Def, int X0, int Z0, int X1, int Z1, int Width = 1) : GameCommand;
 
 /// <summary>0.14 tests: takes Amount hit points from a building (negative = repairs for free; only with AllowDebugCommands).</summary>
 public sealed record DebugDamageBuildingCommand(long BuildingId, float Amount) : GameCommand;
@@ -865,7 +869,9 @@ public sealed record StockHistoryCommand(string Item, int Minutes) : GameCommand
 /// 0.37 portals (GameAuthority.Portals.cs): Op "travel" = the sender's hero steps through portal BuildingId to portal Target
 /// (in reach, own or clan portals, Target within range or the bound Heimportal; the fee comes from the portal team's store);
 /// Op "bind" = Target becomes the Heimportal of BuildingId (0 = none). Tests (AllowDebugCommands): "debug-finish" finishes the
-/// portal site BuildingId, "debug-place" puts a finished portal of the sender's team at cell (X, Z) if it may stand there.
+/// portal site BuildingId, "debug-place" puts a finished portal of the sender's team at cell (X, Z) if it may stand there;
+/// 0.38: "debug-raider" spawns a raider of NPC faction Target next to portal BuildingId, "debug-reload" puts the units
+/// through a save and a load (walkers forgotten, rebuilt from Unit.PortalTrip).
 /// </summary>
 public sealed record PortalCommand(string Op, long BuildingId, long Target = 0, int X = 0, int Z = 0) : GameCommand;
 /// <summary>

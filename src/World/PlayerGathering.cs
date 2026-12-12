@@ -354,9 +354,7 @@ public partial class PlayerCharacter
     public static string UseVerb(BuildingDef def) => BuildingUseRules.Verb(def);
 
     /// <summary>0.13: a click on the building does something (a site to build, a window to open).</summary>
-    public static bool CanUse(Building b) => b != null && (b.Construction != null || DefenseRules.HeroRepairs(b) || b.Upgrade != null || DemolishRules.Running(b) || BuildingUseRules.UseOf(BuildingDatabase.Get(b.Def)) != BuildingUse.None // 0.34: tear-down
-        || HeroWorkRules.CanWork(b.Def) // 0.13: the hero works there
-        || DefenseRules.IsTower(b.Def)); // 0.31: the watchtower window
+    public static bool CanUse(Building b) => b != null && (b.Construction != null || DefenseRules.HeroRepairs(b) || b.Upgrade != null || DemolishRules.Running(b) || BuildingUseRules.OpensWindow(BuildingDatabase.Get(b.Def))); // 0.34: tear-down; 0.13: work buildings; 0.31: towers; 0.38: houses, Holzfällerhütte (BuildingUseRules.InfoWindow)
 
     void DescribeBuilding(Building b)
     {
@@ -737,6 +735,7 @@ public partial class PlayerCharacter
         float food = v.Food - _lastFood, water = v.Water - _lastWater;
         _lastFood = v.Food;
         _lastWater = v.Water;
+        if (known && water > 0.5f) OnWellSip(v); // 0.38: the gesture follows the sip's tick (PlayerWellDrink.cs)
         if (!known || (food <= 0.5f && water <= 0.5f)) return;
         AudioManager.Play(food > 0.5f ? Sfx.Eat : Sfx.Drink);
         float y = Elevation + 2.1f;

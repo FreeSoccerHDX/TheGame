@@ -70,8 +70,11 @@ public partial class RemotePlayerSet : Node3D
     /// <summary>Latest movement state of a remote player (states older than the last one are ignored; unknown net ids too).</summary>
     public void Apply(int netId, MoveState state)
     {
-        if (_players.TryGetValue(netId, out var player)) player.Push(state);
+        if (_players.TryGetValue(netId, out var player) && player.Push(state)) StateApplied?.Invoke(netId, state);
     }
+
+    /// <summary>0.38 (tests): every movement state a remote figure accepted, as received (not frame-sampled).</summary>
+    public event System.Action<int, MoveState> StateApplied;
 
     public void Clear()
     {

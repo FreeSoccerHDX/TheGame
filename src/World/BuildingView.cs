@@ -68,6 +68,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
     {
         UnhookDefenseEvents(); // 0.14
         UnhookTerrainShadows(); // 0.18 (BuildingViewGround.cs)
+        UnhookPathLayer(); // 0.38
         if (_store == null) return;
         _store.Added -= Add;
         _store.Removed -= Remove;
@@ -83,6 +84,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         UpdateTerrainShadows(); // 0.18: contact shadows follow ramps dug next to buildings (BuildingViewGround.cs)
         UpdateDefense(delta); // 0.14: health bars, arrows, gates, archers (BuildingViewDefense.cs)
         UpdateWallJoints(); // 0.31: wall segments join their neighbours (BuildingViewWalls.cs)
+        UpdatePathLayer(); // 0.38: path chunks with soft edges (BuildingViewPaths.cs)
         if (_view == null || (_view.OriginX == _originX && _view.OriginZ == _originZ && !_replaceAll)) return;
         _originX = _view.OriginX;
         _originZ = _view.OriginZ;
@@ -110,14 +112,17 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         UpgradeDecor.Refresh(node, b); // 0.15: level marks, upgrade scaffold, sawmill blade (UpgradeDecor.cs)
         _replaceAll = true; // stairs and buildings on platforms depend on other buildings' heights
         WallsTouched(b); // 0.31 (BuildingViewWalls.cs)
+        PathsTouched(b); // 0.38 path chunks look again (BuildingViewPaths.cs)
     }
 
     void Remove(Building b)
     {
         if (!_nodes.Remove(b.Id, out var entry)) return;
         _baseCache.Remove(b.Id); // 0.31
+        _bodyCache.Remove(b.Id); // 0.38
         entry.Node.QueueFree();
         WallsTouched(entry.Building); // 0.31
+        PathsTouched(entry.Building); // 0.38
         _replaceAll = true;
         _levelState.Remove(b.Id);
         if (_highlighted != null && _highlighted.Id == b.Id) SetHighlight(null, false);
@@ -136,6 +141,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         UpgradeDecor.Refresh(entry.Node, b); // 0.15
         PlaceBuilding(entry.Node, b);
         WallsTouched(b); // 0.31: a finished site gets its joined model (BuildingViewWalls.cs)
+        PathsTouched(b); // 0.38
     }
 
     /// <summary>The model of a building type, or a plain box of its footprint and height.</summary>
@@ -277,11 +283,12 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
             AddChild(_highlight);
         }
         var def = BuildingDatabase.Get(building.Def);
-        var f = building.GetFootprint(def);
-        float h = (def?.Height ?? 1f) + 0.15f;
         _highlightMaterial.AlbedoColor = remove ? HighlightRemove : HighlightUse;
-        _highlight.Scale = new Vector3(f.W + 0.12f, h, f.D + 0.12f);
-        _highlight.Position = new Vector3((float)(f.CenterX - _view.OriginX), PickBase(building, def) + h * 0.5f - 0.05f, (float)(f.CenterZ - _view.OriginZ));
+        PickBox(building, def, PickBase(building, def) + 0.15f, out var lo, out var hi); // 0.38: the whole drawn body (BuildingViewPick38.cs)
+        lo.Y -= 0.15f - 0.2f; // the box starts at the ground (PickBox reaches 0.2 below it)
+        hi.Y -= 0.15f;
+        _highlight.Scale = new Vector3(hi.X - lo.X + 0.12f, hi.Y - lo.Y, hi.Z - lo.Z + 0.12f);
+        _highlight.Position = (lo + hi) * 0.5f;
         _highlight.Visible = true;
     }
 
@@ -290,24 +297,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
     {
         if (_view?.Rig?.Camera == null || _nodes.Count == 0) return null;
         var cam = _view.Rig.Camera;
-        Vector3 o = cam.ProjectRayOrigin(screen), d = cam.ProjectRayNormal(screen);
-        Building best = null;
-        float bestT = float.MaxValue;
-        foreach (var (b, _) in _nodes.Values)
-        {
-            if (!Pickable(b)) continue; // hidden or faded levels are not clickable
-            var def = BuildingDatabase.Get(b.Def);
-            var f = b.GetFootprint(def);
-            float ground = PickBase(b, def);
-            var min = new Vector3((float)(f.X0 - _view.OriginX), ground - 0.2f, (float)(f.Z0 - _view.OriginZ));
-            var max = new Vector3((float)(f.X1 - _view.OriginX), ground + (def?.Height ?? 1f) + 0.15f, (float)(f.Z1 - _view.OriginZ));
-            if (RayBox(o, d, min, max, out float t) && t < bestT)
-            {
-                bestT = t;
-                best = b;
-            }
-        }
-        return best;
+        return PickRay(cam.ProjectRayOrigin(screen), cam.ProjectRayNormal(screen)); // 0.38: footprint box joined with the model's bounds (BuildingViewPick38.cs)
     }
 
     static bool RayBox(Vector3 o, Vector3 d, Vector3 min, Vector3 max, out float t)

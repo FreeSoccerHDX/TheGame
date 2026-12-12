@@ -44,6 +44,28 @@ public static class ForestryRules
     public const float LandMargin = 0.3f;
     /// <summary>A player plants within this distance of where they stand.</summary>
     public const double PlayerPlantRange = 4.0;
+    /// <summary>0.38 (playtest "auf nicht geraden Flächen sollen keine Setzlinge platziert werden"): largest ground difference (m) under a sapling's trunk.</summary>
+    public const float MaxSaplingRise = 0.3f;
+    /// <summary>0.38: radius (m) of the ground checked around a sapling's trunk.</summary>
+    public const double SaplingFootRadius = 0.5;
+    public const string TextUneven = "Boden zu uneben – Setzlinge brauchen ebenen Boden";
+
+    /// <summary>0.38: the ground under a sapling at (x, z) is even: centre and 8 points around differ at most MaxSaplingRise.</summary>
+    public static bool EvenGround(Func<double, double, float> ground, double x, double z)
+    {
+        if (ground == null) return true;
+        float g = ground(x, z), lo = g, hi = g;
+        for (int i = 0; i < 8; i++)
+        {
+            double a = i * Math.PI / 4;
+            float h = ground(x + Math.Cos(a) * SaplingFootRadius, z + Math.Sin(a) * SaplingFootRadius);
+            if (!float.IsFinite(h)) return false;
+            lo = Math.Min(lo, h);
+            hi = Math.Max(hi, h);
+        }
+        return hi - lo <= MaxSaplingRise + 1e-4f;
+    }
+
     /// <summary>The work area centre may be moved this far from the building (times its radius): the house can stand on the edge.</summary>
     public const double AreaShift = 1.0;
 
@@ -153,11 +175,50 @@ public static class ForestryRules
         return (f.CenterX, f.CenterZ);
     }
 
-    /// <summary>Clamps a wanted area centre to at most AreaShift × radius from the building's middle.</summary>
+    // ---------------------------------------------------------------- 0.38: work area radius
+
+    /// <summary>0.38: smallest radius (m) the player can set for a movable work area.</summary>
+    public const double MinAreaRadius = 6;
+    /// <summary>0.38: the maximum radius grows by this share of the base radius per upgrade level (level 2 +25 %, level 3 +50 %).</summary>
+    public const double RadiusPerLevel = 0.25;
+
+    /// <summary>0.38: the largest work area radius of a movable-area building at its level (base × 1, 1.25, 1.5); other buildings: WorkRadius.</summary>
+    public static double MaxAreaRadius(Building b, BuildingDef def = null)
+    {
+        def ??= BuildingDatabase.Get(b?.Def);
+        double r = WorkRadius(def);
+        if (b == null || def == null || !AreaMovable(def.Id)) return r;
+        return r * (1 + RadiusPerLevel * UpgradeRules.Tier(b));
+    }
+
+    /// <summary>0.38: a wanted radius made valid: whole metres from MinAreaRadius to the level's maximum.</summary>
+    public static double ClampRadius(Building b, double radius)
+    {
+        double max = MaxAreaRadius(b);
+        return Math.Clamp(Math.Round(radius), Math.Min(MinAreaRadius, max), max);
+    }
+
+    /// <summary>
+    /// 0.38: the radius workers use for this building's work area: the radius set in the window (FoodState.AreaRadius,
+    /// clamped to the level's maximum), else the maximum. Buildings without a movable area: WorkRadius.
+    /// </summary>
+    public static double AreaRadius(Building b)
+    {
+        var def = BuildingDatabase.Get(b?.Def);
+        double max = MaxAreaRadius(b, def);
+        if (b == null || def == null || !AreaMovable(def.Id)) return max;
+        double set = b.Food?.AreaRadius ?? 0;
+        return set > 0 && double.IsFinite(set) ? Math.Clamp(set, Math.Min(MinAreaRadius, max), max) : max;
+    }
+
+    /// <summary>
+    /// Clamps a wanted area centre. 0.38: at most the level's MAXIMUM radius from the building's middle, whatever radius is
+    /// set (a small area may lie away from the building); before 0.38 AreaShift × radius.
+    /// </summary>
     public static (double X, double Z) ClampCentre(Building b, double x, double z)
     {
         var f = b.GetFootprint();
-        double r = WorkRadius(BuildingDatabase.Get(b.Def)) * AreaShift;
+        double r = MaxAreaRadius(b) * AreaShift;
         double dx = x - f.CenterX, dz = z - f.CenterZ, d = Math.Sqrt(dx * dx + dz * dz);
         if (d <= r || d < 1e-9) return (x, z);
         return (f.CenterX + dx / d * r, f.CenterZ + dz / d * r);

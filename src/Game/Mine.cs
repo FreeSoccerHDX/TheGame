@@ -133,7 +133,7 @@ public static class MineRules
     public const int FaceDepth = 4;
     /// <summary>0.36: a wall, not a hill: somewhere behind the edge the ground climbs at least this much (m) within one metre (~50°).</summary>
     public const float MinStep = 1.2f;
-    /// <summary>0.36: how far (m) the model reaches into the wall behind its back edge (MineModels.SetIntoCliff).</summary>
+    /// <summary>0.36: how far (m) the model reaches into the wall behind its back edge (0.36 MineModels.SetIntoCliff; 0.38: MineExterior fills up to MineBodyRules.MaxFill instead).</summary>
     public const float IntoWall = 2.2f;
 
     /// <summary>

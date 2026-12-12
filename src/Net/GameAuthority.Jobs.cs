@@ -393,7 +393,14 @@ public sealed partial class GameAuthority
             else
             {
                 var (sx, sz) = StandAt(u, f);
-                if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed) SetIdle(u);
+                if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed)
+                {
+                    // 0.38: no way there (e.g. a worker shut in by a mine's rock fill): the board offers this workplace to the
+                    // others for a while. Before, the unreachable worker took the place again on every scan (always first in
+                    // the queue) and failed at once, so a reachable worker standing next to it never got it.
+                    _kickCooldown[u.Id] = (wp.Id, JobTime + JobRules.UnreachableCooldown);
+                    SetIdle(u);
+                }
                 return;
             }
         }

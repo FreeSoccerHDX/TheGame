@@ -51,6 +51,9 @@ public sealed partial class GameAuthority
             case PlantSaplingCommand c:
                 HeroPlant(netId, p, c);
                 return true;
+            case SetWorkRadiusCommand c: // 0.38
+                SetWorkRadius(netId, c);
+                return true;
             case SetWorkAreaCommand c:
                 SetWorkArea(netId, c);
                 return true;
@@ -90,7 +93,8 @@ public sealed partial class GameAuthority
         }
         if (!FindSpotNear(tx, tz, ForestryRules.PlayerPlantRange, (x, z) => FoodDist(p.X, p.Z, x, z) <= ForestryRules.PlayerPlantRange && FoodDist(p.X, p.Z, x, z) >= 0.6, null, out var id, out double px, out double pz))
         {
-            Sink?.Send(netId, new NoticeEvent(ForestryRules.TextNoSpot, true));
+            bool uneven = GroundAt != null && !ForestryRules.EvenGround((gx, gz) => GroundAt(gx, gz), tx, tz);
+            Sink?.Send(netId, new NoticeEvent(uneven ? ForestryRules.TextUneven : ForestryRules.TextNoSpot, true)); // 0.38: say why
             return;
         }
         string item = stack.Item;
@@ -150,17 +154,34 @@ public sealed partial class GameAuthority
     public int SaplingOwnerTeam(double x, double z)
     {
         if (Buildings == null) return 0;
-        double r = FoodRules.ForestRange + 1;
         foreach (var b in Buildings.All)
         {
             if (b.Def != FoodRules.Forester) continue;
             var (cx, cz) = ForestryRules.AreaCentre(b);
-            if (FoodDist(cx, cz, x, z) <= r) return VillageRules.TeamOf(b);
+            if (FoodDist(cx, cz, x, z) <= ForestryRules.AreaRadius(b) + 1) return VillageRules.TeamOf(b); // 0.38: the set radius
         }
         return 0;
     }
 
     // ---------------------------------------------------------------- work areas
+
+    /// <summary>0.38: the radius of a movable work area (whole metres, MinAreaRadius..level maximum; FoodState.AreaRadius).</summary>
+    void SetWorkRadius(int netId, SetWorkRadiusCommand c)
+    {
+        var b = Buildings?.Get(c.BuildingId);
+        if (b == null || !ForestryRules.AreaMovable(b.Def) || !double.IsFinite(c.Radius)) return;
+        if (VillageRules.TeamOf(b) != TeamOf(netId)) return;
+        var s = b.Food ??= new FoodState();
+        double r = ForestryRules.ClampRadius(b, c.Radius);
+        s.AreaRadius = r >= ForestryRules.MaxAreaRadius(b) - 1e-6 ? 0 : r; // the maximum is stored as 0: it grows with the next level
+        _forestAt = double.NegativeInfinity; // the woodcutter hut areas are measured again (GameAuthority.WoodcutterAreas.cs)
+        foreach (var j in _foodJobs.Values.Where(j => j.Building == b.Id))
+        {
+            j.HasTarget = false; // look again in the new area
+            j.Phase = FoodPhase.Out;
+        }
+        MarkBuildingDirty(b);
+    }
 
     void SetWorkArea(int netId, SetWorkAreaCommand c)
     {
@@ -195,7 +216,7 @@ public sealed partial class GameAuthority
     public int GrowingSaplings(Building b)
     {
         var (cx, cz) = ForestryRules.AreaCentre(b);
-        double r = FoodRules.ForestRange + 1;
+        double r = ForestryRules.AreaRadius(b) + 1; // 0.38: the set radius
         int n = Changes.Find((id, s) => ForestryRules.IsSapling(s) && !s.Plant.Wild && FoodDist(s.Plant.X, s.Plant.Z, cx, cz) <= r).Count;
         return n + (b.Food?.Saplings?.Count ?? 0);
     }
@@ -317,7 +338,7 @@ public sealed partial class GameAuthority
         var rng = new Random(unchecked((int)(u.Id * 7919 + (long)(Changes.Now * 10))));
         for (int i = 0; i < 40; i++)
         {
-            double a = rng.NextDouble() * Math.PI * 2, r = Math.Sqrt(rng.NextDouble()) * (FoodRules.ForestRange - 0.5);
+            double a = rng.NextDouble() * Math.PI * 2, r = Math.Sqrt(rng.NextDouble()) * (ForestryRules.AreaRadius(b) - 0.5); // 0.38: the set radius
             double x = cx + Math.Cos(a) * r, z = cz + Math.Sin(a) * r;
             var id = ForestryRules.CellOf(x, z);
             if (busy.Contains(id.ToString()) || !PlantSpotOk(id, x, z, busy)) continue;
@@ -370,7 +391,9 @@ public sealed partial class GameAuthority
                 lo = Math.Min(lo, h);
             }
             if (hi - lo > ForestryRules.MaxSlope * 2) return false;
+            if (!ForestryRules.EvenGround((gx, gz) => GroundAt(gx, gz), x, z)) return false; // 0.38: no saplings on uneven ground
         }
+        if (Terrain?.Covers(x, z) == true) return false; // 0.38: not on ramps, paths, stairs or levelled ground
         if (Buildings.All.Any(o => o.GetFootprint().DistanceTo(x, z) < ForestryRules.BuildingSpacing)) return false;
         // Trunks of the cells around (standing trees, stumps, saplings).
         for (long gz = id.GZ - 1; gz <= id.GZ + 1; gz++)

@@ -11,7 +11,8 @@ namespace ModularSandbox.World;
 /// 0.16 caves in the 3D world: the mouths of the entrances (rock arch, dark hole, two torches, name label with
 /// "geräumt"), and for the cave the camera is in: torches with light, the exit (a shaft of daylight), the chest in
 /// the boss room, a dark rock frame hiding the sea around the instance, and the boss's warning circles
-/// (BossSlamEvent). The cave floor and walls themselves are terrain (WorldGenerator.Height).
+/// (BossSlamEvent). The cave floor is terrain (WorldGenerator.Height); 0.38: the uneven rock walls, the ceiling and the
+/// decoration are the shell of CaveViewShell.cs (CaveShape, CaveMesher, CaveDecor).
 /// "interact" on a mouth, the exit or the chest walks the hero there and sends the <see cref="CaveCommand"/>.
 /// </summary>
 public partial class CaveView : Node3D
@@ -32,18 +33,20 @@ public partial class CaveView : Node3D
     public Action<float> Dim { get; set; }
     /// <summary>Cave the local hero is in (-1 = outside).</summary>
     public int HeroCave { get; private set; } = -1;
-    /// <summary>0.31: a dark rock ceiling over the cave the hero is in (first person; the strategy camera looks in from above).</summary>
+    /// <summary>
+    /// 0.31: a dark rock ceiling over the cave the hero is in (first person; the strategy camera looks in from above).
+    /// 0.38: the ceiling parts of the uneven rock shell (CaveViewShell.cs).
+    /// </summary>
     public bool Ceiling
     {
         get => _ceilingOn;
         set
         {
             _ceilingOn = value;
-            if (_ceiling != null && IsInstanceValid(_ceiling)) _ceiling.Visible = value;
+            ApplyCeiling();
         }
     }
     bool _ceilingOn;
-    MeshInstance3D _ceiling;
 
     /// <summary>0.34: the explored cells of the caves this player has been in (CaveMapEvent from the authority; cave minimap).</summary>
     readonly Dictionary<int, byte[]> _explored = new();
@@ -99,7 +102,11 @@ public partial class CaveView : Node3D
         // 0.31: the mouth is set into the rock face the terrain forms behind it (CaveWorld.ShapeHeight): a dark hole
         // reaching back into the cliff, framed by big boulders in the terrain's rock colour that sink into the ground
         // and the face; a lintel of flat stones over the opening (no free-standing box), scree at the foot.
-        arch.AddChild(Mesh(new BoxMesh { Size = new Vector3(2.4f, 2.5f, 3.4f) }, Hole(), new Vector3(0f, 1.1f, 1.55f)));
+        // 0.38: the hole is arched (a rounded top instead of a box edge) and sinks a little into the ground, so it reads as
+        // the dark way into the rock rather than a black slab.
+        arch.AddChild(Mesh(new BoxMesh { Size = new Vector3(2.3f, 1.75f, 3.4f) }, Hole(), new Vector3(0f, 0.62f, 1.55f)));
+        arch.AddChild(Mesh(new CylinderMesh { TopRadius = 1.15f, BottomRadius = 1.15f, Height = 3.4f, RadialSegments = 16, Rings = 1 }, Hole(),
+            new Vector3(0f, 1.5f, 1.55f), new Vector3(Mathf.Pi * 0.5f, 0f, 0f)));
         var rnd = new Random(s.Id * 31 + 7);
         for (int i = 0; i < 9; i++)
         {
@@ -173,13 +180,8 @@ public partial class CaveView : Node3D
         Frame(s.OriginX - far, s.MaxZ, s.MaxX + far, s.MaxZ + far);
         Frame(s.OriginX - far, s.OriginZ, s.OriginX, s.MaxZ);
         Frame(s.MaxX, s.OriginZ, s.MaxX + far, s.MaxZ);
-        // 0.31: the ceiling for first person (hidden for the strategy camera).
-        _ceiling = Mesh(new PlaneMesh { Size = new Vector2((float)w, (float)d), FlipFaces = true }, FrameMat(), new Vector3(0f, top + 0.6f, 0f));
-        _ceiling.SetMeta("wx", s.OriginX + w * 0.5);
-        _ceiling.SetMeta("wz", s.OriginZ + d * 0.5);
-        _ceiling.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        _ceiling.Visible = _ceilingOn;
-        _inside.AddChild(_ceiling);
+        // 0.38: the ceiling is part of the rock shell (CaveViewShell.cs, built on a worker thread; UpdateShell adds it).
+        ClearShell();
         TorchesShown = s.Layout.Torches.Count;
         foreach (var (tx, tz) in s.Layout.Torches)
         {
@@ -187,7 +189,7 @@ public partial class CaveView : Node3D
             var t = Torch(Vector3.Zero, 11f);
             t.SetMeta("wx", x);
             t.SetMeta("wz", z);
-            t.SetMeta("wy", s.Floor);
+            t.SetMeta("wy", s.FloorHeight(x, z)); // 0.38: gentle floor bumps
             _inside.AddChild(t);
         }
         // The exit: a shaft of daylight and a rope ladder.
@@ -195,7 +197,7 @@ public partial class CaveView : Node3D
         var exit = new Node3D();
         exit.SetMeta("wx", ex);
         exit.SetMeta("wz", ez);
-        exit.SetMeta("wy", s.Floor);
+        exit.SetMeta("wy", s.FloorHeight(ex, ez));
         exit.AddChild(Mesh(new CylinderMesh { TopRadius = 1.6f, BottomRadius = 1.1f, Height = 9f, RadialSegments = 16, Rings = 1 }, ShaftMat(), new Vector3(0f, 4.5f, 0f)));
         exit.AddChild(new OmniLight3D { LightColor = new Color(0.85f, 0.92f, 1f), LightEnergy = 1.6f, OmniRange = 8f, Position = new Vector3(0f, 3f, 0f) });
         for (int i = 0; i < 2; i++)
@@ -213,7 +215,7 @@ public partial class CaveView : Node3D
         _chest = new Node3D();
         _chest.SetMeta("wx", cx);
         _chest.SetMeta("wz", cz);
-        _chest.SetMeta("wy", s.Floor);
+        _chest.SetMeta("wy", s.FloorHeight(cx, cz));
         _chest.AddChild(Mesh(new BoxMesh { Size = new Vector3(1.3f, 0.7f, 0.8f) }, ChestWood(), new Vector3(0f, 0.35f, 0f)));
         _chest.AddChild(Mesh(new BoxMesh { Size = new Vector3(1.34f, 0.08f, 0.84f) }, ChestIron(), new Vector3(0f, 0.5f, 0f)));
         _chestLid = new Node3D { Position = new Vector3(0f, 0.7f, -0.4f) };
@@ -271,12 +273,14 @@ public partial class CaveView : Node3D
             _chest = null;
             _insideSite = -1;
             TorchesShown = 0;
+            ClearShell();
         }
         foreach (var (id, m) in _mouths)
         {
             var s = _caves.Get(id);
             m.Node.Position = Local(s.EntranceX, s.EntranceZ, Ground(s.EntranceX, s.EntranceZ));
         }
+        UpdateShell(delta); // 0.38: rock shell, decoration, lantern (CaveViewShell.cs)
         PlaceInside();
         UpdateSlams((float)delta);
         UpdatePending(delta);

@@ -68,6 +68,9 @@ public partial class DayNightCycle : Node
     static readonly Color SunLow = new(1f, 0.58f, 0.32f);
     static readonly Color Moon = new(0.6f, 0.7f, 1f);
     static readonly Color NightAmbient = new(0.36f, 0.45f, 0.68f);
+    /// <summary>0.38: ambient light and haze in caves.</summary>
+    static readonly Color CaveAmbient = new(0.56f, 0.53f, 0.5f), CaveFog = new(0.1f, 0.09f, 0.08f);
+    const float CaveAmbientEnergy = 0.42f;
     static readonly Color CloudGrey = new(0.55f, 0.58f, 0.62f);
     const float DayFogBegin = 1100f, DayFogEnd = 2350f;
     const float DayYaw = -38f; // sun yaw at 10:00 (0.7 look)
@@ -212,11 +215,15 @@ public partial class DayNightCycle : Node
             // Cloud cover hides the sun disc.
             _sky.SunAngleMax = 25f * (1f - 0.9f * clouds);
         }
-        _env.AmbientLightSkyContribution = Mathf.Lerp(0.3f, 1f, dayF);
-        _env.AmbientLightEnergy = Mathf.Lerp(LegacyLook ? 0.85f : 0.72f, 1f, dayF) * (1f + 0.2f * overcast * dayF) * (1f - 0.7f * Mathf.Clamp(CaveDim, 0f, 1f))
+        // 0.38: in a cave the ambient light is a dim warm grey of its own (no blue sky light through the rock), the same by
+        // day and night; the torches and the hero's lantern (CaveViewShell.cs) do the rest.
+        float cave = Mathf.Clamp(CaveDim, 0f, 1f);
+        _env.AmbientLightSkyContribution = Mathf.Lerp(Mathf.Lerp(0.3f, 1f, dayF), 0f, cave);
+        _env.AmbientLightColor = NightAmbient.Lerp(CaveAmbient, cave);
+        _env.AmbientLightEnergy = Mathf.Lerp(Mathf.Lerp(LegacyLook ? 0.85f : 0.72f, 1f, dayF) * (1f + 0.2f * overcast * dayF), CaveAmbientEnergy, cave)
             * (1f + 4f * Flash); // 0.19: lightning
         Flash = Mathf.Max(0f, Flash - (float)dt * 4f);
-        _env.FogLightColor = horizon.Lerp(CloudGrey * Mathf.Lerp(0.18f, 1f, dayF), fog * 0.6f);
+        _env.FogLightColor = horizon.Lerp(CloudGrey * Mathf.Lerp(0.18f, 1f, dayF), fog * 0.6f).Lerp(CaveFog, cave); // 0.38: dark haze in caves
         // 0.32: at far zoom rain and snowfall also thicken the haze a little, so the land beyond the drawn
         // rain volume looks wet and grey too (the streaks only fall in front of the camera).
         float far = CameraDistance == null || LegacyLook ? 0f : Smooth(60f, 220f, CameraDistance());

@@ -491,7 +491,7 @@ public sealed partial class GameAuthority
             c.TargetNet = 0;
             c.Running = raiding;
             if (raiding && SiegeStep(u, b, c, kind, dt)) return; // 0.14: walls and buildings, roughly (GameAuthority.Defense.cs)
-            if (!raiding && PortalSiegeStep(u, b, c, kind, hx, hz, leash, dt)) return; // 0.37: portals near bandits (GameAuthority.Portals.cs)
+            if (PortalSiegeStep(u, b, c, kind, hx, hz, leash, dt)) return; // 0.37: portals near bandits; 0.38: hostile raiders, wolves (GameAuthority.Portals.cs)
             WanderStep(u, b, c, kind, hx, hz, raiding ? 8 : kind.WanderRadius, dt);
             return;
         }
@@ -575,7 +575,7 @@ public sealed partial class GameAuthority
             c.Returning = false;
             return;
         }
-        if (!raiding && !c.Returning && PortalSiegeStep(u, b, c, kind, hx, hz, leash, dt)) return; // 0.37: portals near bandits (GameAuthority.Portals.cs)
+        if (!c.Returning && PortalSiegeStep(u, b, c, kind, hx, hz, leash, dt)) return; // 0.37: portals near bandits; 0.38: hostile raiders, wolves (GameAuthority.Portals.cs)
         if (c.Returning)
         {
             c.Running = false;

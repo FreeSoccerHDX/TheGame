@@ -179,6 +179,7 @@ public partial class Main
             menu.PointerOverride = null;
             menu.SetMode(UI.BuildMenu.Mode.None);
             menu.Close();
+            await TourWays38(dir, ox, oz, placed); // 0.38: stone stairs climbed, path width, corners, soft edges (TourWays38.cs)
         }
         finally
         {
@@ -216,7 +217,7 @@ public partial class Main
         var jobs0 = _session.Village?.JobsOf(VillageRules.LocalTeam) is { } j ? new Dictionary<string, int>(j) : null;
         _session.Actions.Send(new JobPriorityCommand("build", 0));
         _session.Actions.Send(new DebugGrantCommand("item.wood", 30));
-        _session.Actions.Send(new DebugGrantCommand("item.stone", 80));
+        _session.Actions.Send(new DebugGrantCommand("item.stone", 120)); // 0.38: stone stairs too
         _session.Actions.Send(new DebugGrantCommand("item.planks", 30));
         _session.Actions.Send(new DebugSpawnEnemyCommand(null, p.WorldX, p.WorldZ, 0));
         await Wait(0.5);
@@ -236,9 +237,12 @@ public partial class Main
         // Free cells only: the wall walk replaces stone walls and palisades of earlier steps, which must stay.
         bool Free(int x, int z) => !_session.Buildings.All.Any(b => b.GetFootprint().Contains(x + 0.5, z + 0.5));
         bool RowOk(int z) => Enumerable.Range(hx - 1, 3).All(x => Free(x, z) && _hud.Build.CheckPlacement(walkDef, x, z, 0, true, 0) == null)
-            && Enumerable.Range(z + 1, 4).All(sz => Free(hx, sz)) && Enumerable.Range(hx + 2, 3).All(x => Free(x, z + 3))
-            // no tree or rock beside the stairs or in front of their foot (they block the way up even above the ground)
-            && Enumerable.Range(z + 1, 9).All(cz => Enumerable.Range(hx - 2, 5).All(cx => (cx == hx && cz <= z + 4) || _hud.Build.CheckPlacement(pathDef, cx, cz, 0, true, 0) == null));
+            && Enumerable.Range(z + 1, 4).All(sz => Free(hx, sz)) && Enumerable.Range(hx + 2, 3).All(x => Free(x, z + 3) && _hud.Build.CheckPlacement(pathDef, x, z + 3, 0, true, 0) == null)
+            // no tree or rock under or beside the stairs or in front of their foot (they block the way up even above the ground;
+            // 0.38: the stairs' own cells too - a node there refused the stairs with "Hier ist kein Platz")
+            && Enumerable.Range(z + 1, 9).All(cz => Enumerable.Range(hx - 2, 5).All(cx => _hud.Build.CheckPlacement(pathDef, cx, cz, 0, true, 0) == null))
+            // 0.38: room for stone stairs on the other side (x hx-1..hx, rising towards +Z onto the wall) and their foot
+            && Enumerable.Range(z - 9, 9).All(cz => Enumerable.Range(hx - 2, 4).All(cx => Free(cx, cz) && _hud.Build.CheckPlacement(pathDef, cx, cz, 0, true, 0) == null));
         int wz = hz;
         int baseX = hx;
         bool rowFound = false;
@@ -249,11 +253,24 @@ public partial class Main
                 if (RowOk(hz + dz)) { wz = hz + dz; rowFound = true; break; }
             if (rowFound) break;
         }
+        // 0.38: no free row near the open ground (or OpenGround found none, e.g. after many earlier steps of a shard in a
+        // forest): search rings around the hero for a row with every cell checked, instead of using an unchecked spot.
+        for (int r = 6; r <= 72 && !rowFound; r += 3)
+        {
+            int n = Math.Max(8, (int)(2 * Math.PI * r / 4));
+            for (int i = 0; i < n && !rowFound; i++)
+            {
+                double a = 2 * Math.PI * i / n;
+                hx = (int)Math.Floor(p.WorldX + r * Math.Cos(a));
+                int cz = (int)Math.Floor(p.WorldZ + r * Math.Sin(a));
+                if (RowOk(cz)) { wz = cz; rowFound = true; }
+            }
+        }
         if (!rowFound) hx = baseX;
-        if (hx != baseX) // the free row lies to the side: the hero walks over first (reach)
+        if (Dist(p.WorldX, p.WorldZ, hx - 3.5, wz + 7.5) > 1.5) // the free row lies elsewhere: the hero walks over first (reach, 0.38: and off the line)
         {
             p.WalkTo(hx - 3.5, wz + 7.5);
-            await WaitFor(() => !InGame || !p.HasTarget, 20);
+            await WaitFor(() => !InGame || !p.HasTarget, 40);
             if (!InGame) return;
         }
         var menu = _hud.Build;
@@ -309,6 +326,11 @@ public partial class Main
         p.WalkTo(hx - 3.5, wz + 8.5, 0);
         await WaitFor(() => !InGame || !p.HasTarget, 25);
         if (!InGame) return;
+        await MpWaysStoneStairs(p, hx, wz); // 0.38
+        if (!InGame) return;
+        p.WalkTo(hx - 3.5, wz + 8.5, 0);
+        await WaitFor(() => !InGame || !p.HasTarget, 40);
+        if (!InGame) return;
         int lx = hx - 6, lz = wz + 6;
         string levelWhy = null;
         foreach (var (dx, dz) in new[] { (0, 0), (-4, 0), (0, 4), (-4, 4), (4, 6), (-8, -4), (6, 8), (-10, 6), (0, 10), (-10, 0), (8, 12), (-6, 12) })
@@ -321,11 +343,14 @@ public partial class Main
                 break;
             }
         }
+        int wood0 = _session.Village?.Count(VillageRules.LocalTeam, "item.wood") ?? 0;
         _session.Actions.Send(new LevelGroundCommand(lx + 0.5, lz + 0.5, lx + 3.5, lz + 2.5, (int)LevelToolRules.Mode.Flatten));
         TerrainEdit pad = null;
         bool planned = await WaitFor(() => !InGame || (pad = _world.Generator.Edits.All.FirstOrDefault(e => !e.Done && PadRules.IsPad(e) && Math.Abs(e.X0 - lx) < 0.5 && Math.Abs(e.Z0 - lz) < 0.5)) != null, 5);
         if (!InGame) return;
-        bool dropped = false;
+        bool dropped = false, siteGone = false, refunded = false;
+        int paid = wood0 - (_session.Village?.Count(VillageRules.LocalTeam, "item.wood") ?? 0);
+        string cancelAt = "-";
         if (pad != null)
         {
             // Within reach of the site, then tear it down (a site goes at once; Cancel would only stop a timed tear-down).
@@ -336,10 +361,14 @@ public partial class Main
                 await WaitFor(() => !InGame || !p.HasTarget, 15);
                 if (!InGame) return;
             }
+            if (_session.Buildings.Get(pad.Site) is { } cs) cancelAt = Inv($"{cs.GetFootprint().DistanceTo(p.WorldX, p.WorldZ):0.0}m");
             _session.Actions.Send(new RemoveBuildingCommand(pad.Site)); // cancel the site: gone at once, its plan dropped
-            dropped = await WaitFor(() => !InGame || _world.Generator.Edits.Get(pad.Id) == null, 5);
+            dropped = await WaitFor(() => !InGame || _world.Generator.Edits.Get(pad.Id) == null, 8);
+            siteGone = _session.Buildings.Get(pad.Site) == null;
+            // 0.38: the cost comes back into the store (other workers may add wood meanwhile: at least as much as before).
+            refunded = await WaitFor(() => !InGame || (_session.Village?.Count(VillageRules.LocalTeam, "item.wood") ?? 0) >= wood0, 5);
         }
-        GD.Print(Inv($"[mp] ways-level: pad={pad?.Id ?? 0} planned={planned && pad != null} h={pad?.H0 ?? 0:0.0} dropped={dropped} why='{levelWhy}' ok={pad != null && dropped}"));
+        GD.Print(Inv($"[mp] ways-level: pad={pad?.Id ?? 0} planned={planned && pad != null} h={pad?.H0 ?? 0:0.0} dropped={dropped} site-gone={siteGone} paid={paid} refunded={refunded} at={cancelAt} why='{levelWhy}' ok={pad != null && dropped && siteGone && refunded}"));
         _session.Actions.Send(new JobPriorityCommand("build", jobs0 != null && jobs0.TryGetValue("build", out int b0) ? b0 : 0));
     }
 
@@ -359,7 +388,8 @@ public partial class Main
         if (_world?.Generator?.Edits is { } edits)
             edits.Changed += (e, _) =>
             {
-                if (e != null && !e.Done && PadRules.IsPad(e) && e.Site != 0) GD.Print(Inv($"[mp] waylevel #{e.Id} planned h={e.H0:0.0}"));
+                if (e == null || e.Done || !PadRules.IsPad(e) || e.Site == 0) return;
+                GD.Print(edits.Get(e.Id) == null ? $"[mp] waylevel #{e.Id} dropped" : Inv($"[mp] waylevel #{e.Id} planned h={e.H0:0.0}")); // 0.38: the cancel too
             };
     }
 }

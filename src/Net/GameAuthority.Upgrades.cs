@@ -165,7 +165,7 @@ public sealed partial class GameAuthority
         if (b == null || b.Construction != null) return;
         var j = FoodJobOf(u, b);
         var f = b.GetFootprint();
-        var (dx, dz) = FoodStandAt(u, f);
+        var (dx, dz) = DoorStand(b, f); // 0.38: the door of the model, also for a turned sawmill
         if (!GoTo(u, j, dx, dz)) return;
         if (!SawmillCanSaw(b))
         {

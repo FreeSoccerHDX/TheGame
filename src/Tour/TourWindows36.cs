@@ -61,9 +61,10 @@ public partial class Main
             var inv = _hud.Inventory;
             var invRect = inv.PanelRect;
             var heroRect = hero.PanelRect;
-            bool docked = inv.IsOpen && inv.Docked && dock.HeroShown && invRect.End.X <= heroRect.Position.X + 0.5f
+            // 0.38: the inventory keeps its place at the right edge (InventoryAnchor), the hero half stands left of it.
+            bool docked = inv.IsOpen && inv.Docked && dock.HeroShown && heroRect.End.X <= invRect.Position.X + 0.5f
                           && Math.Abs(invRect.Position.Y - heroRect.Position.Y) < 1 && Math.Abs(invRect.Size.Y - heroRect.Size.Y) < 2
-                          && heroRect.End.X <= GetViewport().GetVisibleRect().Size.X + 0.5f;
+                          && heroRect.Position.X >= -0.5f && invRect.End.X <= GetViewport().GetVisibleRect().Size.X + 0.5f;
             string button = inv.HeroButtonText;
             await Shot(dir, "windows36_combined");
             var window = GetWindow();
@@ -72,7 +73,7 @@ public partial class Main
             await Wait(0.6);
             invRect = inv.PanelRect;
             heroRect = hero.PanelRect;
-            bool fits720 = invRect.End.X <= heroRect.Position.X + 0.5f && heroRect.End.X <= GetViewport().GetVisibleRect().Size.X + 0.5f && invRect.Position.X >= 0;
+            bool fits720 = heroRect.End.X <= invRect.Position.X + 0.5f && invRect.End.X <= GetViewport().GetVisibleRect().Size.X + 0.5f && heroRect.Position.X >= 0;
             await Shot(dir, "windows36_combined_720p");
             window.Size = oldSize;
             await Wait(0.4);

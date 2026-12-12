@@ -59,7 +59,6 @@ public partial class InventoryWindow : Control
     public const int Columns = 6;
     public const float SlotSize = 72;
     const int SlotGap = 6;
-    const float ScreenMargin = 24;
 
     const string DragSlotKey = "inventory_slot";
     const string DragOwnerKey = "inventory_window";
@@ -100,10 +99,7 @@ public partial class InventoryWindow : Control
         _panel = new PanelContainer { Name = "Panel", MouseFilter = MouseFilterEnum.Stop, MouseForcePassScrollEvents = false };
         _panel.AddThemeStyleboxOverride("panel",
             UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, new Color(1, 1, 1, 0.08f), 1, 0, 0), 16, 0.4f));
-        _panel.SetAnchorsPreset(LayoutPreset.CenterRight);
-        _panel.GrowHorizontal = GrowDirection.Begin;
-        _panel.GrowVertical = GrowDirection.Both;
-        _panel.OffsetLeft = _panel.OffsetRight = -ScreenMargin;
+        _panel.SetAnchorsPreset(LayoutPreset.TopLeft); // 0.38: placed at InventoryAnchor (PlaceHome), whatever opened it
         AddChild(_panel);
 
         var margin = UiTheme.Margin(20, 14, 16, 16);
@@ -182,6 +178,7 @@ public partial class InventoryWindow : Control
         if (_pointer.X < 0 && IsInsideTree()) _pointer = GetGlobalMousePosition();
         Visible = true;
         Refresh();
+        PlaceHome(); // 0.38: before other windows read PanelRect to stand left of it
     }
 
     public void Close()
@@ -219,36 +216,33 @@ public partial class InventoryWindow : Control
 
     public Inventory Bound => _inventory;
 
-    /// <summary>0.36: the panel's place in the combined window (left half, fixed height); null = its own place at the right edge.</summary>
+    /// <summary>
+    /// 0.36: the panel is part of the combined window (E). 0.38: only a flag – the panel keeps its one place at the right
+    /// edge (<see cref="InventoryAnchor"/>) and the hero half goes left of it; the rect is ignored.
+    /// </summary>
     public void SetDock(Rect2? rect)
     {
-        if (rect is { } r)
-        {
-            _panel.SetAnchorsPreset(LayoutPreset.TopLeft);
-            _panel.GrowHorizontal = GrowDirection.End;
-            _panel.GrowVertical = GrowDirection.End;
-            _panel.CustomMinimumSize = new Vector2(0, r.Size.Y);
-            _panel.Position = r.Position;
-            _panel.Size = new Vector2(_panel.GetCombinedMinimumSize().X, r.Size.Y);
-            Docked = true;
-            return;
-        }
-        if (!Docked) return;
-        Docked = false;
-        _panel.CustomMinimumSize = Vector2.Zero;
-        _panel.SetAnchorsPreset(LayoutPreset.CenterRight);
-        _panel.GrowHorizontal = GrowDirection.Begin;
-        _panel.GrowVertical = GrowDirection.Both;
-        _panel.OffsetLeft = _panel.OffsetRight = -ScreenMargin;
-        _panel.OffsetTop = _panel.OffsetBottom = 0;
-        _panel.ResetSize();
+        Docked = rect != null;
+        PlaceHome();
     }
+
+    /// <summary>0.38: the panel at its fixed place (right edge, same top, width and height for every menu that opens it).</summary>
+    void PlaceHome()
+    {
+        if (!IsInsideTree()) return;
+        var r = InventoryAnchor.For(GetViewportRect().Size, _panel.GetCombinedMinimumSize());
+        if (_panel.Position != r.Position) _panel.Position = r.Position;
+        if (_panel.Size != r.Size) _panel.Size = r.Size;
+    }
+
+    /// <summary>0.38: where the panel stands while open (also before the first frame; empty while closed).</summary>
+    public Rect2 HomeRect => IsOpen && IsInsideTree() ? InventoryAnchor.For(GetViewportRect().Size, _panel.GetCombinedMinimumSize()) : new Rect2();
 
     /// <summary>0.36: the panel sits in the combined window (<see cref="SetDock"/>).</summary>
     public bool Docked { get; private set; }
 
     /// <summary>0.36: width of the panel as laid out (for the combined window).</summary>
-    public float PanelWidth => _panel.GetCombinedMinimumSize().X;
+    public float PanelWidth => IsInsideTree() ? InventoryAnchor.For(GetViewportRect().Size, _panel.GetCombinedMinimumSize()).Size.X : InventoryAnchor.Width;
 
     /// <summary>0.36: the "Held" button of the combined window: hidden (null) or showing whether the hero half is open.</summary>
     public void SetHeroButton(bool? heroShown)
@@ -263,7 +257,7 @@ public partial class InventoryWindow : Control
         _heroButton.TooltipText = heroShown == true
             ? "Heldenteil zuklappen: nur die Gegenstände sehen (zum Laufen und Verteilen)"
             : "Heldenteil aufklappen: Werte, Ausrüstung, Runen und Skillbäume";
-        _title.Text = heroShown == true ? "Inventar und Held" : "Inventar";
+        _title.Text = "Inventar"; // 0.38: one width in every mode (InventoryAnchor); the "Held ◂/▸" button says the rest
     }
 
     /// <summary>0.36: text of the "Held" button ("" while hidden; tests).</summary>
@@ -328,6 +322,7 @@ public partial class InventoryWindow : Control
         string quickHint = giveHint ?? QuickMoveHint ?? "Shift+Klick: hineinlegen"; // 0.32: the village window explains Shift/Ctrl+click
         if (_storageHint.Text != quickHint) _storageHint.Text = quickHint;
         if (_dirty) Refresh();
+        PlaceHome();
         if (_dragFrom >= 0) UpdateDragFeedback();
         else if (_tooltip.Visible) PlaceTooltip();
     }

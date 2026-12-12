@@ -30,7 +30,13 @@ public sealed class ScriptLimits
     /// <summary>Bytes (estimated) the script's globals may hold after a call.</summary>
     public long StateBytes { get; set; } = 1L << 20;
     /// <summary>Safety net only: real milliseconds of one call (the step budget normally ends a runaway script long before).</summary>
+#if CORE_TESTS
+    // 0.38: CoreTests must not depend on machine load: under load this net could stop a script before its step
+    // budget does (and a test expecting the budget message would fail). The step budget alone is deterministic.
+    public int WallMilliseconds { get; set; } = 600_000;
+#else
     public int WallMilliseconds { get; set; } = 500;
+#endif
     /// <summary>Largest script file (characters).</summary>
     public int MaxSourceChars { get; set; } = 64 * 1024;
 

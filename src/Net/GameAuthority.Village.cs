@@ -99,21 +99,53 @@ public sealed partial class GameAuthority
     {
         if (b == null || Units == null || b.Level != 0) return;
         var def = BuildingDatabase.Get(b.Def);
-        if (def == null || LevelRules.IsWalkable(def) || WalkRules.Passes(WalkRules.TopOf(def), 0f) || FriendlyPasses(b)) return;
-        var f = b.GetFootprint(def);
+        if (def == null || LevelRules.IsWalkable(b, def) || WalkRules.Passes(WalkRules.TopOf(def), 0f) || FriendlyPasses(b)) return;
+        var foot = b.GetFootprint(def);
         double r = UnitRules.Radius;
+        // 0.38: a mine's rock fill (MineBodyRules boxes between the mine and its wall) is solid as well.
+        IReadOnlyList<Footprint> boxes = def.Mine != null ? MineBodyRules.BoxesOf(b, def, GroundAt) : Array.Empty<Footprint>();
         foreach (var u in Units.All)
         {
-            if (u.Activity == UnitActivity.Inside || !f.Contains(u.X, u.Z)) continue;
+            if (u.Activity == UnitActivity.Inside) continue;
+            Footprint? hit = foot.Contains(u.X, u.Z) ? foot : null;
+            if (hit == null)
+                foreach (var box in boxes)
+                    if (box.Contains(u.X, u.Z) || box.DistanceTo(u.X, u.Z) < r)
+                    {
+                        hit = box;
+                        break;
+                    }
+            if (hit is not { } f) continue;
             // The nearest side, just beyond the unit's radius; FreeSpot keeps it off trees, rocks and other buildings.
             double west = u.X - f.X0, east = f.X1 - u.X, south = u.Z - f.Z0, north = f.Z1 - u.Z;
             double m = Math.Min(Math.Min(west, east), Math.Min(south, north)), out_ = r + 0.15;
             var (px, pz) = m == west ? (f.X0 - out_, u.Z) : m == east ? (f.X1 + out_, u.Z) : m == south ? (u.X, f.Z0 - out_) : (u.X, f.Z1 + out_);
             (u.X, u.Z) = FreeSpot(px, pz);
+            if (boxes.Count > 0 && (InMineFill(u.X, u.Z, r) || foot.DistanceTo(u.X, u.Z) < r)) (u.X, u.Z) = OutOfMine(u.X, u.Z, foot); // the side led into the fill or the mine
             if (_brains.TryGetValue(u.Id, out var brain)) StopWalking(brain);
             _unitsDirty.Add(u.Id);
             Units.Touch(u);
         }
+    }
+
+    /// <summary>0.38: the nearest free spot (rings of 0.75 m) outside every mine footprint and rock fill, on standable ground.</summary>
+    (double X, double Z) OutOfMine(double x, double z, Footprint mine)
+    {
+        double r = UnitRules.Radius;
+        for (double d = 0.75; d <= 30; d += 0.75)
+        {
+            int n = Math.Max(8, (int)(d * 8));
+            for (int i = 0; i < n; i++)
+            {
+                double a = i * Math.Tau / n, px = x + Math.Cos(a) * d, pz = z + Math.Sin(a) * d;
+                if (mine.DistanceTo(px, pz) < r + 0.1 || InMineFill(px, pz, r)) continue;
+                if (GroundAt != null && !TerrainMigrationRules.Standable(GroundAt, px, pz, WaterLevel)) continue;
+                var (fx, fz) = FreeSpot(px, pz);
+                if (mine.DistanceTo(fx, fz) < r + 0.1 || InMineFill(fx, fz, r)) continue;
+                return (fx, fz);
+            }
+        }
+        return (x, z);
     }
 
     // ---------------------------------------------------------------- setup (owner of the world)

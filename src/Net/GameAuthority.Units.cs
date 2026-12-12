@@ -501,7 +501,7 @@ public sealed partial class GameAuthority
         {
             case UnitOrder.Move:
                 var r = Walk(u, b, u.GoalX, u.GoalZ, 0.25, dt);
-                if (r != WalkResult.Walking) SetIdle(u);
+                if (r != WalkResult.Walking && !PortalWalkEnded(u)) SetIdle(u); // 0.38: a portal trip waits for the step-in
                 break;
             case UnitOrder.Gather:
                 GatherStep(u, b, dt);
@@ -1071,7 +1071,7 @@ public sealed partial class GameAuthority
                 double a = i * Math.Tau / n, d = ring * 0.6;
                 double px = x + Math.Cos(a) * d, pz = z + Math.Sin(a) * d;
                 if (nav.Natural(px, pz, UnitRules.Radius)) continue;
-                if (_freeSpotNear.Any(b => b.GetFootprint().DistanceTo(px, pz) < UnitRules.Radius && !LevelRules.IsWalkable(BuildingDatabase.Get(b.Def)))) continue;
+                if (_freeSpotNear.Any(b => b.GetFootprint().DistanceTo(px, pz) < UnitRules.Radius && !LevelRules.IsWalkable(b, BuildingDatabase.Get(b.Def)))) continue;
                 return (px, pz);
             }
         }

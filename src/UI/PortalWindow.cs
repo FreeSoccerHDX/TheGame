@@ -189,7 +189,7 @@ public partial class PortalWindow : Control
         }
         else
         {
-            _homeLine.Text = from.PortalHome != 0 ? "Das gebundene Heimportal gibt es nicht mehr – binde ein anderes." : "Kein Heimportal gebunden – unten „Als Heimportal binden“ wählen.";
+            _homeLine.Text = from.PortalHome != 0 ? PortalRules.HomeProblem(from, id => _session.Buildings.Get(id), MayUse) + "." : "Kein Heimportal gebunden – unten „Als Heimportal binden“ wählen."; // 0.38: gone, site or wrecked
             _homeTravel.Visible = false;
         }
 
@@ -211,7 +211,7 @@ public partial class PortalWindow : Control
             name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             name.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             row.AddChild(name);
-            string state = problem == null ? $"{UiTheme.Number(d)} m" : !PortalRules.Ready(b) ? "noch nicht fertig" : $"{UiTheme.Number(d)} m – zu weit";
+            string state = problem == null ? $"{UiTheme.Number(d)} m" : !PortalRules.Ready(b) ? (DefenseRules.Wrecked(b) ? "beschädigt" : "noch nicht fertig") : $"{UiTheme.Number(d)} m – zu weit";
             var dist = CraftingStyle.Text(state, 14, problem == null ? UiTheme.Positive : UiTheme.TextDim);
             dist.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             row.AddChild(dist);

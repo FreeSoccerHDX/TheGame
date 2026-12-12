@@ -131,7 +131,9 @@ public sealed partial class GameAuthority
         int placed = 0, replaced = 0;
         var line = new List<Building>(); // 0.36: the whole line goes out in one event (BuildingsPlacedEvent)
         bool shortOf = false, far = false;
-        foreach (var (cx, cz) in DefenseRules.LineCells(c.X0, c.Z0, c.X1, c.Z1))
+        // 0.38: a path line may be wider and fills its diagonal steps (PathLines.Cells); walls stay one cell.
+        var cells = WayRules.IsPath(def) ? PathLines.Cells(c.X0, c.Z0, c.X1, c.Z1, c.Width) : DefenseRules.LineCells(c.X0, c.Z0, c.X1, c.Z1);
+        foreach (var (cx, cz) in cells)
         {
             var f = Footprint.Of(def, cx, cz, rotation);
             if (!remote && !BuildRules.InReach(f, p.X, p.Z, DefenseRules.WallReach - BuildRules.Reach + ReachSlack))

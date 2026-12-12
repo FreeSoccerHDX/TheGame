@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace ModularSandbox.Game;
 
@@ -27,28 +28,36 @@ public static class TerrainMigrationRules
     public const string BackupReason = "vor-gelaende-035";
     public const string NoticeTitle = "Neues Gelände (0.35)";
 
-    /// <summary>The notice shown once after the conversion (German, multi-line).</summary>
-    public static string NoticeText(TerrainMigrationReport r, string backupFile) =>
-        "Diese Welt wurde auf das neue Gelände von Version 0.35 umgestellt:\n"
-        + "flache Ebenen mit kurzen, steilen Felskanten dazwischen. Felswände über 40° sind nicht begehbar;\n"
-        + "zwischen zwei Ebenen gibt es immer natürliche Durchgänge (Hohlwege).\n\n"
-        + $"• Unter {r.Pads} Gebäuden wurde der Boden eingeebnet.\n"
-        + "• Gefällte Bäume und abgebaute Felsen sind nachgewachsen (der Wald ist wieder voll).\n"
-        + (r.SaplingsKept + r.SaplingsRefunded > 0 ? $"• Gepflanzte Bäume: {r.SaplingsKept} stehen weiter, {r.SaplingsRefunded} liegen als Setzlinge im Dorflager.\n" : "")
-        + (r.RampsRemoved > 0 ? $"• {r.RampsRemoved} Rampen wurden entfernt, ihre Kosten erstattet.\n" : "")
-        + (r.UnitsMoved + r.PilesMoved > 0 ? $"• {Count(r.UnitsMoved, "Einheit", "Einheiten")} und {r.PilesMoved} Haufen standen an einer Felskante oder im Wasser und wurden daneben abgesetzt.\n" : "")
-        + "\n" + (string.IsNullOrEmpty(backupFile)
-            ? "Eine Sicherung konnte nicht angelegt werden."
-            : $"Der alte Stand liegt als Sicherung „{backupFile}“ bereit (Pausenmenü → Sicherungen).");
+    /// <summary>0.38: this conversion's part of the combined notice (WorldUpgradeNotice): short summary, details as a list.</summary>
+    public static UpgradeNoticeSection Section(TerrainMigrationReport r, string backupFile)
+    {
+        var d = new List<string>
+        {
+            "Flache Ebenen mit kurzen, steilen Felskanten. Felswände über 40° sind nicht begehbar; zwischen zwei Ebenen gibt es immer Durchgänge (Hohlwege).",
+            $"Unter {Count(r.Pads, "Gebäude", "Gebäuden")} wurde der Boden eingeebnet.",
+            "Gefällte Bäume und abgebaute Felsen sind nachgewachsen (der Wald ist wieder voll).",
+        };
+        if (r.SaplingsKept + r.SaplingsRefunded > 0) d.Add($"Gepflanzte Bäume: {r.SaplingsKept} stehen weiter, {r.SaplingsRefunded} liegen als Setzlinge im Dorflager.");
+        if (r.RampsRemoved > 0) d.Add($"{Count(r.RampsRemoved, "Rampe wurde", "Rampen wurden")} entfernt, die Kosten erstattet.");
+        if (r.UnitsMoved + r.PilesMoved > 0) d.Add($"{Count(r.UnitsMoved, "Einheit", "Einheiten")} und {r.PilesMoved} Haufen standen an einer Felskante oder im Wasser und wurden daneben abgesetzt.");
+        return new UpgradeNoticeSection(NoticeTitle, "flache Ebenen mit Felskanten, der Wald ist nachgewachsen.", d, backupFile);
+    }
+
+    /// <summary>The notice of this conversion alone as plain text (log, tests).</summary>
+    public static string NoticeText(TerrainMigrationReport r, string backupFile) => WorldUpgradeNotice.PlainText(new[] { Section(r, backupFile) });
 
     static string Count(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
 
     /// <summary>Soft edge (m) of the pad under a footprint: small for wall segments, wider for big buildings.</summary>
     public static float PadBlend(Footprint f) => (float)Math.Clamp(Math.Max(f.W, f.D) * 0.6, 2.5, 5.0);
 
-    /// <summary>True if a figure can stand at (x, z): dry enough and not on a face steeper than the walking limit.</summary>
-    public static bool Standable(Func<double, double, float> ground, double x, double z, float water = 0f)
+    /// <summary>
+    /// True if a figure can stand at (x, z): dry enough, not on a face steeper than the walking limit and (0.38) not inside
+    /// solid rock (<paramref name="solid"/>: a mine's rock fill, MineBodyRules; null = none).
+    /// </summary>
+    public static bool Standable(Func<double, double, float> ground, double x, double z, float water = 0f, Func<double, double, bool> solid = null)
     {
+        if (solid?.Invoke(x, z) == true) return false;
         float h = ground(x, z);
         if (!(h > water + 0.2f)) return false;
         float gx = (ground(x + 0.5, z) - ground(x - 0.5, z)), gz = (ground(x, z + 0.5) - ground(x, z - 0.5));
@@ -57,12 +66,13 @@ public static class TerrainMigrationRules
 
     /// <summary>
     /// The nearest standable spot to (x, z) (rings of 0.75 m up to <paramref name="maxRadius"/>), skipping candidates where
-    /// <paramref name="blocked"/> says no (buildings); null if (x, z) is fine or nothing was found.
+    /// <paramref name="blocked"/> says no (buildings); null if (x, z) is fine or nothing was found. <paramref name="solid"/>
+    /// (0.38: a mine's rock fill) is never standable, also not where the figure stands now.
     /// </summary>
     public static (double X, double Z)? SafeSpot(Func<double, double, float> ground, double x, double z, Func<double, double, bool> blocked = null,
-        double maxRadius = 30, float water = 0f)
+        double maxRadius = 30, float water = 0f, Func<double, double, bool> solid = null)
     {
-        if (Standable(ground, x, z, water)) return null; // fine where it is (also inside a field or at a work site)
+        if (Standable(ground, x, z, water, solid)) return null; // fine where it is (also inside a field or at a work site)
         for (double r = 0.75; r <= maxRadius; r += 0.75)
         {
             int n = Math.Max(8, (int)(r * 8));
@@ -70,7 +80,7 @@ public static class TerrainMigrationRules
             {
                 double a = i * Math.Tau / n;
                 double px = x + Math.Cos(a) * r, pz = z + Math.Sin(a) * r;
-                if (Standable(ground, px, pz, water) && blocked?.Invoke(px, pz) != true) return (px, pz);
+                if (Standable(ground, px, pz, water, solid) && blocked?.Invoke(px, pz) != true) return (px, pz);
             }
         }
         return null;

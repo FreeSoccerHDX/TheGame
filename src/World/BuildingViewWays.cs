@@ -15,6 +15,12 @@ public partial class BuildingView
     {
         foreach (var child in node.GetChildren())
             if (child is Node3D n && n.Name != PathSurfaceName) n.Visible = false;
+        if (node != _ghost && ChunkPath(b)) // 0.38: finished paths are drawn by the chunk layer (BuildingViewPaths.cs)
+        {
+            node.GetNodeOrNull<MeshInstance3D>(PathSurfaceName)?.QueueFree();
+            PathsTouched(b);
+            return;
+        }
         var f = b.GetFootprint(def);
         if (node.GetNodeOrNull<MeshInstance3D>(PathSurfaceName) is not { } mi)
         {

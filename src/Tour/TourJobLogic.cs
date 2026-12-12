@@ -239,7 +239,16 @@ public partial class Main
             await Frames(2);
             var spot = FreeCell(lagerDef, (int)Math.Floor(p.WorldX) - 3, (int)Math.Floor(p.WorldZ) + 3)
                        ?? FreeCell(lagerDef, (int)Math.Floor(p.WorldX) + 3, (int)Math.Floor(p.WorldZ) + 2);
-            string problem = spot is { } sp ? menu.PlaceAt(sp.X, sp.Z) : "no free spot";
+            // 0.38 fix: Anna stands where earlier steps of her shard built (walls, forester, toolmaker, ...): with the
+            // bigger buildings no 4x4 spot within 4 m may be left. Search on (rings up to 30 m; the idle workers walk there).
+            int px = (int)Math.Floor(p.WorldX), pz = (int)Math.Floor(p.WorldZ);
+            string firstProblem = _hud.Build.CheckPlacement(lagerDef, px - 3, pz + 3, 0, true, 0);
+            for (int r = 5; spot == null && r <= 30; r += 2)
+                for (int dz = -r; dz <= r && spot == null; dz++)
+                for (int dx = -r; dx <= r && spot == null; dx++)
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dz)) == r && _hud.Build.CheckPlacement(lagerDef, px + dx, pz + dz, 0, true, 0) == null)
+                        spot = (px + dx, pz + dz);
+            string problem = spot is { } sp ? menu.PlaceAt(sp.X, sp.Z) : $"no free spot within 30 m (near: {firstProblem})";
             Building Found() => spot is { } s2 ? _session.Buildings.All.FirstOrDefault(b => b.Def == lagerDef.Id && b.X == s2.X && b.Z == s2.Z) : null;
             await WaitFor(() => !InGame || Found() != null, 5);
             menu.Close();

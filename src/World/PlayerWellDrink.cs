@@ -21,6 +21,36 @@ public partial class PlayerCharacter
     long _wellDrinkId;
     float _wellWater;
     double _wellSince;
+    long _wellStartTick = -1;
+    readonly System.Collections.Generic.List<long> _wellSipTicks = new();
+
+    /// <summary>0.38: simulation tick of the drink's start event (GameEvent.Tick; -1 = unknown).</summary>
+    public long WellDrinkStartTick => _wellStartTick;
+    /// <summary>0.38: simulation ticks of the sips of the current (or last) drink, from their VitalsEvents (tests).</summary>
+    public System.Collections.Generic.IReadOnlyList<long> WellSipTicks => _wellSipTicks;
+
+    /// <summary>
+    /// 0.38: phase (0..1) of the drinking gesture at simulation tick <paramref name="tick"/>, counted from the start
+    /// event's tick like the authority's sips (-1 without a known start). Tests check the sips in ticks with this.
+    /// </summary>
+    public float WellPhaseAtTick(long tick)
+    {
+        if (_wellStartTick < 0 || tick < _wellStartTick) return -1f;
+        double s = (tick - _wellStartTick) * GameAuthority.TickSeconds / DrinkCycle;
+        return (float)(s - Math.Floor(s));
+    }
+
+    /// <summary>
+    /// 0.38: a sip arrived (the water rose while drinking at a well): the gesture is re-anchored to the simulated time
+    /// of the sip's tick, so the figure sips with the water even when the frame clock and the simulation drift apart
+    /// (a slow host, a guest under load).
+    /// </summary>
+    void OnWellSip(VitalsEvent v)
+    {
+        if (_wellDrinkId == 0 || _wellStartTick < 0 || v.Tick < _wellStartTick) return;
+        _wellSipTicks.Add(v.Tick);
+        _wellSince = _clock - (v.Tick - _wellStartTick) * GameAuthority.TickSeconds;
+    }
 
     /// <summary>The well the hero drinks at (0 = none).</summary>
     public long WellDrinkId => _wellDrinkId;
@@ -37,6 +67,8 @@ public partial class PlayerCharacter
         {
             if (_wellDrinkId != d.BuildingId) WellDrinks++;
             _wellDrinkId = d.BuildingId;
+            _wellStartTick = d.Tick; // 0.38: the sips count from this tick (GameAuthority.TownCentre.cs)
+            _wellSipTicks.Clear();
             _wellWater = d.Water;
             _wellSince = _clock;
             _phase = 0f;

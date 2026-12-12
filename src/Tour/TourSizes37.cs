@@ -140,7 +140,7 @@ public partial class Main
             GD.Print(Inv($"[auto] sizes37: village of {grown.Count} grown + {fixedOnes.Count} fixed (ground spread {spread:0.00} m): grown {report.Grown}, moved {report.Moved}, unplaced {report.Unplaced}, overlaps {overlaps}, walls/gate/field kept {wallsKept}, model scale before {oldScale:0.00} after: town centre {tcScale:0.00} house {houseScale:0.00} ok={ok}"));
 
             // The notice an older world shows once after the conversion (here with this village's numbers), also at 1280×720.
-            _overlay.ShowInfo(BuildingSizeRules.NoticeTitle, BuildingSizeRules.NoticeText(report, "2026-12-11_10-00_vor-groesse-037.zip"));
+            ShowUpgradeNotice(new[] { BuildingSizeRules.Section(report, "2026-12-11_10-00_vor-groesse-037.zip") }); // 0.38 combined notice
             await Frames(3);
             await Shot(dir, "sizes37_notice");
             var window = GetWindow();
