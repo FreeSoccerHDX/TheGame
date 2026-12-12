@@ -88,12 +88,15 @@ public static class UiScale
         return Mathf.Floor(f * 20f + 0.001f) / 20f;
     }
 
+    /// <summary>Test hook (0.38.1): a fixed factor instead of the one from window and setting (call <see cref="Refresh"/>).</summary>
+    public static float? TestFactor { get; set; }
+
     /// <summary>Recomputes the factor from the window size and the setting.</summary>
     public static void Refresh()
     {
         if (_window == null || !GodotObject.IsInstanceValid(_window)) return;
         var size = _window.Size;
-        float f = FactorFor(size.X, size.Y, GameSettings.Current.UiScale);
+        float f = TestFactor ?? FactorFor(size.X, size.Y, GameSettings.Current.UiScale);
         if (Mathf.IsEqualApprox(f, _window.ContentScaleFactor)) return;
         _window.ContentScaleFactor = f;
         Factor = f;

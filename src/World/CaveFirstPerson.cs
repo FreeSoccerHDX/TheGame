@@ -47,15 +47,33 @@ public partial class CaveFirstPerson : Node
     public override void _Input(InputEvent e)
     {
         // Captured mouse: every click aims at the crosshair (the middle of the screen), for the hero, the units and the caves.
-        if (!_captured || e is not InputEventMouseButton mb) return;
+        if (_forwarding || !(_captured || AimTest) || e is not InputEventMouseButton mb) return;
         var centre = Centre();
         if (mb.Position.DistanceSquaredTo(centre) < 1f) return;
         var copy = (InputEventMouseButton)mb.Duplicate();
         copy.Position = centre;
         copy.GlobalPosition = centre;
         GetViewport().SetInputAsHandled();
-        GetViewport().PushInput(copy);
+        // 0.38.1: the position is already in UI units (local). Without inLocalCoords the viewport divides it by the UI
+        // scale again, so with a scale other than 1 the copy never hit the centre, was pushed again and again and the
+        // game died of a stack overflow. _forwarding makes a loop impossible whatever the coordinates are.
+        _forwarding = true;
+        try
+        {
+            GetViewport().PushInput(copy, true);
+        }
+        finally
+        {
+            _forwarding = false;
+        }
+        ClicksForwarded++;
     }
+
+    bool _forwarding;
+    /// <summary>Test hook (0.38.1): aim clicks at the crosshair as with a captured mouse, also in scripted runs.</summary>
+    public bool AimTest { get; set; }
+    /// <summary>Clicks sent on to the crosshair so far (tests).</summary>
+    public int ClicksForwarded { get; private set; }
 
     Vector2 Centre() => GetViewport().GetVisibleRect().Size * 0.5f;
 

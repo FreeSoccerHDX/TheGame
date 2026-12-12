@@ -328,7 +328,7 @@ public partial class PlayerCharacter : Node3D
         if (_clickHeld)
         {
             // Holding "move_to" keeps following the cursor.
-            if (!Input.IsActionPressed("move_to")) _clickHeld = false;
+            if (!Input.IsActionPressed("move_to") || InCave) _clickHeld = false; // 0.38.1: not on into a cave
             else if ((_repick -= delta) <= 0)
             {
                 _repick = 0.1;
@@ -432,6 +432,11 @@ public partial class PlayerCharacter : Node3D
 
     // ---------------------------------------------------------------- click target
 
+    public const string TextCaveWalk = "In Höhlen läufst du nur mit den Bewegungstasten";
+
+    /// <summary>0.38.1: the hero stands in a cave (no click walking there).</summary>
+    public bool InCave => _gen?.Caves?.InCave(WorldX, WorldZ) == true;
+
     void PickTarget(Vector2 screen, bool notify)
     {
         // A platform floor under the cursor: up there over the stairs (stage 30).
@@ -482,7 +487,13 @@ public partial class PlayerCharacter : Node3D
             return;
         }
         if (!HeroOrders) return; // free camera (0.13): no own orders for the hero (worker orders above still work); 0.34: unless he is selected
-        if (e.IsActionPressed("move_to"))
+        if (e.IsActionPressed("move_to") && InCave)
+        {
+            // 0.38.1 (user decision): in a cave (first person) the hero walks with the movement keys only.
+            Warn(TextCaveWalk, false);
+            GetViewport().SetInputAsHandled();
+        }
+        else if (e.IsActionPressed("move_to"))
         {
             // Walk there (holding keeps following the cursor); cancels gathering and pickup.
             StopGathering();

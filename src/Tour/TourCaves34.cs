@@ -141,6 +141,8 @@ public partial class Main
             float normal = rig.LookSensitivity;
             GD.Print(Inv($"[auto] cavefp: mouse captured in first person {wants}, freed while the inventory is open {freed}, captured again {back}; look speed {normal:0.00000} x2 = {fast:0.00000} ok={wants && freed && back && Math.Abs(normal - CaveFirstPerson.BaseLookSensitivity) < 1e-6f && Math.Abs(fast - 2 * normal) < 1e-6f}"));
 
+            await TourCaveClicks(p);
+
             // Combat through the crosshair (the script aims at the middle of the screen itself).
             bool awake = await WaitFor(() => _authority.CaveActive(id) && _authority.CaveUnits(id).Any(), 5);
             var boss = _authority.CaveBoss(id);

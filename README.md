@@ -6,7 +6,7 @@ sammelt, daraus Werkzeuge herstellt, isst und trinkt, Kisten, Werkbank und Lager
 
 ## Kurzabriss
 
-**Stand: 52 / 52 Stufen** (26 und 27 gestrichen, 51–54 Militär neu) · Version 0.38.0 · ausführlich in [docs/ROADMAP.md](docs/ROADMAP.md), Konzept in
+**Stand: 52 / 52 Stufen** (26 und 27 gestrichen, 51–54 Militär neu) · Version 0.38.1 · ausführlich in [docs/ROADMAP.md](docs/ROADMAP.md), Konzept in
 [docs/konzept/](docs/konzept/Technisches_Spielkonzept_v2.0.md)
 
 | | |
