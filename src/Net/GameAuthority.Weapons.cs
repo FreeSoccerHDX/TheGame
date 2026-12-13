@@ -22,6 +22,9 @@ namespace ModularSandbox.Net;
 //      the store and fetches the missing input himself (WeaponRules.FetchNeed), then goes back.
 // Works with the coarse 1 s step of far workers (registered EventIn). Nothing new is saved: a load in hand is the
 // saved Unit.Carry; the fetch target and the wait timer live in the authority's FoodJob and start over after loading.
+//
+// 0.39 (agent C): the Werkzeugmacher (building.toolmaker) runs the same code; what differs is in GameAuthority.Toolmaker.cs:
+// what it makes (WeaponRules.ProductsOf), how many the village wants (ShopOver), when a load goes out and when it rests.
 public sealed partial class GameAuthority
 {
     readonly Dictionary<long, double> _smithWorked = new();
@@ -37,29 +40,22 @@ public sealed partial class GameAuthority
     {
         RegisterWorkplace(WeaponRules.Smith, (a, u, b, dt) => a.WeaponSmithWork(u, b, dt));
         RegisterInsideWork(WeaponRules.Smith, (a, u, b, dt) => a.SmithInside(u, b, dt), (u, b) => SmithEventIn(u, b)); // 0.38: the smith works inside
-    }
-
-    /// <summary>0.38: where workers enter and leave a building: in front of the middle of the model front (−Z at rotation 0, turned with the building).</summary>
-    static (double X, double Z) DoorStand(Building b, Footprint f)
-    {
-        var (dx, dz) = MineRules.Front(b.Rotation);
-        double half = dx != 0 ? f.W * 0.5 : f.D * 0.5, gap = UnitRules.Radius + 0.45;
-        return (f.CenterX + dx * (half + gap), f.CenterZ + dz * (half + gap));
+        RegisterWorkplace(ToolMakingRules.Toolmaker, (a, u, b, dt) => a.WeaponSmithWork(u, b, dt)); // 0.39: the toolmaker works the same way
+        RegisterInsideWork(ToolMakingRules.Toolmaker, (a, u, b, dt) => a.SmithInside(u, b, dt), (u, b) => SmithEventIn(u, b));
     }
 
     /// <summary>The weapon the smith forges now (index into WeaponRules.Products), -1 = nothing (no material, no room, enough in stock).</summary>
     int SmithPick(Building b)
     {
-        int team = VillageRules.TeamOf(b);
-        int pick = WeaponRules.Choose(item => StoredCount(b, item), item => Village?.Count(team, item) ?? 0, item => BuildingToggleRules.Enabled(b, item)); // 0.36: locked recipes
-        return pick >= 0 && Room(b, WeaponRules.Products[pick].Item) >= 1 ? pick : -1;
+        int pick = WeaponRules.Pick(WeaponRules.ProductsOf(b.Def), item => StoredCount(b, item), p => ShopOver(b, p), item => BuildingToggleRules.Enabled(b, item)); // 0.36: locked recipes
+        return pick >= 0 && Room(b, WeaponRules.ProductsOf(b.Def)[pick].Item) >= 1 ? pick : -1;
     }
 
     /// <summary>Finished weapons in the smithy.</summary>
     static int SmithWeapons(Building b)
     {
         int n = 0;
-        foreach (var p in WeaponRules.Products) n += StoredCount(b, p.Item);
+        foreach (var p in WeaponRules.ProductsOf(b.Def)) n += StoredCount(b, p.Item);
         return n;
     }
 
@@ -96,19 +92,21 @@ public sealed partial class GameAuthority
             return;
         }
         var f = b.GetFootprint();
-        var (dx, dz) = DoorStand(b, f);
-        if (!GoTo(u, j, dx, dz)) return;
+        if (!GoToDoor(u, j, b, f)) return;
         int team = VillageRules.TeamOf(b);
         int weapons = SmithWeapons(b);
-        if (WeaponRules.CarriesOut(weapons, FreeSlots(b)) && !CarriersOn(b).Out && NearestDropOff(u, out _) != null)
+        if (ShopCarriesOut(b, weapons) && !CarriersOn(b).Out && NearestDropOff(u, out _) != null)
         {
             // Out with a load: the weapon the smithy holds most of (a carrier on the way fetches them instead).
             string item = null;
             int most = 0;
-            foreach (var p in WeaponRules.Products)
+            bool ordered = false;
+            foreach (var p in WeaponRules.ProductsOf(b.Def))
             {
                 int n = StoredCount(b, p.Item);
-                if (n > most && FreeOf(team, p.Item, fresh: false) > 0) (item, most) = (p.Item, n);
+                if (n <= 0 || FreeOf(team, p.Item, fresh: false) <= 0) continue;
+                bool want = ToolOrdered(b, p.Item); // 0.39: a tool somebody waits for goes first
+                if (want && !ordered || want == ordered && n > most) (item, most, ordered) = (p.Item, n, want);
             }
             if (item != null)
             {
@@ -142,12 +140,13 @@ public sealed partial class GameAuthority
             (s.Working, s.Stage) = (false, 0);
             MarkBuildingDirty(b);
         }
+        if (ToolmakerRests(u, b)) return; // 0.39: no tool is needed or none can be made: other work (GameAuthority.Toolmaker.cs)
         j.Timer += dt;
-        if (j.Timer < WeaponRules.FetchWait) return;
+        if (j.Timer < ShopFetchWait(b)) return;
         j.Timer = 0;
         if (CarriersOn(b).In || Village == null) return; // the carriers bring it
-        string need = WeaponRules.FetchNeed(item => StoredCount(b, item), item => Village.Count(team, item), item => BuildingToggleRules.Enabled(b, item),
-            WorkerCarryCapacity(u.Team), out int count);
+        string need = WeaponRules.FetchNeed(WeaponRules.ProductsOf(b.Def), item => StoredCount(b, item), item => Village.Count(team, item), p => ShopOver(b, p),
+            item => BuildingToggleRules.Enabled(b, item), WorkerCarryCapacity(u.Team), out int count);
         if (need == null || NearestDropOff(u, out _) == null) return;
         count = Math.Min(count, Room(b, need));
         if (count <= 0) return;
@@ -182,10 +181,11 @@ public sealed partial class GameAuthority
             j.Item = null;
             return;
         }
-        if (f.DistanceTo(u.X, u.Z) > UnitRules.BuildingReach)
+        if (!GoToDoor(u, j, drop, f)) return; // 0.39: at the entrance side
+        if (f.DistanceTo(u.X, u.Z) > UnitRules.BuildingReach + 1.2)
         {
-            var (sx, sz) = StandAt(u, f);
-            if (GoTo(u, j, sx, sz) && f.DistanceTo(u.X, u.Z) > UnitRules.BuildingReach && ++j.Spot > 3)
+            j.Reached = false;
+            if (++j.Spot > 3)
             {
                 j.Spot = 0;
                 j.Item = null; // cannot get there: back to the door, try again later
@@ -196,7 +196,7 @@ public sealed partial class GameAuthority
         j.Spot = 0;
         string item = j.Item;
         j.Item = null;
-        int n = Math.Min(j.Load, Village.Count(u.Team, item));
+        int n = Math.Min(j.Load, StockFor(b, item)); // 0.39: also used by the Schmelze and the Köhlerei (wood reserve)
         if (n <= 0) return;
         int took = Village.Take(u.Team, item, n);
         if (took <= 0) return;
@@ -215,8 +215,7 @@ public sealed partial class GameAuthority
     void SmithBringIn(Unit u, FoodJob j, Building b)
     {
         var f = b.GetFootprint();
-        var (dx, dz) = DoorStand(b, f);
-        if (!GoTo(u, j, dx, dz)) return;
+        if (!GoToDoor(u, j, b, f)) return;
         string item = u.Carry;
         int put = InsertInto(b, item, u.CarryCount);
         int left = u.CarryCount - Math.Max(0, put);
@@ -241,12 +240,22 @@ public sealed partial class GameAuthority
             (s.Working, s.Stage) = (true, pick + 1);
             MarkBuildingDirty(b);
         }
-        var product = WeaponRules.Products[pick];
+        var product = WeaponRules.ProductsOf(b.Def)[pick];
         s.Progress += dt * WorkAuraFactor(u);
         if (s.Progress < product.Seconds) return true;
         s.Progress = Math.Clamp(s.Progress - product.Seconds, 0, product.Seconds * 0.5); // the overshoot of a coarse step counts for the next one
+        if (!FinishBatch(b, product.Inputs, product.Item, 1)) return false;
+        if (b.Def == WeaponRules.Smith) WeaponForged?.Invoke(b, product.Item);
+        else ToolForged?.Invoke(b, product.Item);
+        if (ShopCarriesOut(b, SmithWeapons(b)) && !CarriersOn(b).Out) return false; // a load is ready: out to carry
+        return SmithPick(b) >= 0;
+    }
+
+    /// <summary>A batch is done: its material leaves the building's store, the product goes in; false = nothing changed (material or room gone meanwhile).</summary>
+    bool FinishBatch(Building b, IReadOnlyList<BuildCost> inputs, string product, int amount)
+    {
         var taken = new List<(string Item, int Count)>();
-        foreach (var c in product.Inputs)
+        foreach (var c in inputs)
         {
             var (item, n) = ExtractFrom(b, it => it == c.Item, c.Amount);
             if (n > 0) taken.Add((item, n));
@@ -254,20 +263,18 @@ public sealed partial class GameAuthority
             foreach (var (back, count) in taken) InsertInto(b, back, count); // somebody took it meanwhile: nothing is lost
             return false;
         }
-        if (InsertInto(b, product.Item, 1) <= 0)
+        if (Room(b, product) < amount || InsertInto(b, product, amount) <= 0)
         {
             foreach (var (back, count) in taken) InsertInto(b, back, count);
             return false;
         }
         MarkBuildingDirty(b);
-        WeaponForged?.Invoke(b, product.Item);
-        if (WeaponRules.CarriesOut(SmithWeapons(b), FreeSlots(b)) && !CarriersOn(b).Out) return false; // a load is ready: out to carry
-        return SmithPick(b) >= 0;
+        return true;
     }
 
     double SmithEventIn(Unit u, Building b)
     {
-        var p = WeaponRules.Current(b) ?? (SmithPick(b) is int i and >= 0 ? WeaponRules.Products[i] : null);
+        var p = WeaponRules.Current(b) ?? (SmithPick(b) is int i and >= 0 ? WeaponRules.ProductsOf(b.Def)[i] : null);
         double rate = WorkAuraFactor(u);
         return p != null && rate > 1e-9 ? Math.Max(0, p.Seconds - (b.Food?.Progress ?? 0)) / rate : BuildingLod.Interval;
     }
@@ -283,7 +290,7 @@ public sealed partial class GameAuthority
         foreach (long id in new List<long>(_smithWorked.Keys))
         {
             var b = Buildings.Get(id);
-            if (b == null || b.Def != WeaponRules.Smith)
+            if (b == null || (!WeaponRules.IsWorkshop(b.Def) && !SmeltRules.Is(b.Def)))
             {
                 _smithWorked.Remove(id);
                 _smithCarriers.Remove(id);

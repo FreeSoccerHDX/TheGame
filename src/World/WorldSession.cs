@@ -51,6 +51,8 @@ public sealed class WorldSession
     public TeamStore Teams { get; set; } = new();
     /// <summary>0.32: all waypoints of the world (authority side only: host, dedicated server; entities/waypoints.json). Null on a client.</summary>
     public WaypointStore Waypoints { get; set; }
+    /// <summary>0.39: marked trees and rocks of every clan (authority side only; entities/clearmarks.json). Null on a client.</summary>
+    public ClearMarkStore ClearMarks { get; set; }
     /// <summary>Hunger and thirst are on in this world (0.11 world setting; old worlds: on).</summary>
     public bool NeedsEnabled { get; set; } = true;
 

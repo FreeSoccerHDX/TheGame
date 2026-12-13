@@ -90,6 +90,7 @@ public sealed partial class GameAuthority
         if (!IntelligenceRules.UsesBoard(level) && u.Auto && u.Order != UnitOrder.Idle)
         {
             u.Auto = false;
+            u.Clearing = false; // 0.39: marked nodes are work of the job board
             _unitsDirty.Add(u.Id);
         }
         if (level < IntelligenceRules.CoordinationLevel && u.Squad != 0)

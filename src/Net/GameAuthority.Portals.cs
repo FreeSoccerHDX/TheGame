@@ -104,8 +104,8 @@ public sealed partial class GameAuthority
         string problem = PortalRules.TargetProblem(from, to, PortalRange(team), t => MayUsePortalTeam(netId, t));
         if (problem != null) { PortalRefuse(netId, problem); return; }
         var fee = PortalFee(team);
-        if (!PayPortalFee(team, fee, out string missing)) { PortalRefuse(netId, string.Format(PortalRules.TextMissing, missing)); return; }
-        var (ax, az) = PortalRules.Arrival(to);
+        if (!PayPortalFee(team, fee, out string missing, netId, p)) { PortalRefuse(netId, string.Format(PortalRules.TextMissing, missing)); return; }
+        var (ax, az) = PortalRules.Arrival(to, 0, DoorOf(to)?.Rotation ?? -1);
         var (x, z) = FreeSpot(ax, az);
         p.X = x;
         p.Z = z;
@@ -119,15 +119,12 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>Takes the fee from the team's store if all of it is there (true), else nothing (missing = what lacks).</summary>
-    bool PayPortalFee(int team, List<BuildCost> fee, out string missing)
+    bool PayPortalFee(int team, List<BuildCost> fee, out string missing, int netId = 0, Player p = null)
     {
         missing = "";
         if (Village == null) return true;
-        missing = PortalRules.Missing(fee, k => Village.Count(team, k));
-        if (missing.Length > 0) return false;
-        foreach (var k in fee) Village.Take(team, k.Item, k.Amount);
-        SyncVillage(team, fee.Select(k => k.Item).ToArray());
-        return true;
+        missing = PayRules.MissingList(fee, PayFrom(team, p)); // 0.39: a hero's trip may use his backpack too
+        return TryPay(netId, p, team, fee, out _, out _);
     }
 
     void PortalBind(int netId, PortalCommand c)
@@ -163,12 +160,14 @@ public sealed partial class GameAuthority
         if (why != null) { PortalRefuse(netId, why); return 0; }
         if (!_portalWalkersRestored) RestorePortalWalkers();
         var f = portal.GetFootprint();
+        var (fx, fz) = MineRules.Front(DoorOf(portal)?.Rotation ?? portal.Rotation); // 0.39: in at the front side
         int sent = 0;
         for (int i = 0; i < units.Count; i++)
         {
             var u = units[i];
             var (ox, oz) = UnitRules.FormationOffset(i, units.Count);
-            double gx = f.CenterX + ox * 0.6, gz = f.Z1 + 1.2 + Math.Abs(oz) * 0.6;
+            double far = (fx != 0 ? f.W : f.D) * 0.5 + 1.2 + Math.Abs(oz) * 0.6, aside = ox * 0.6;
+            double gx = f.CenterX + fx * far - fz * aside, gz = f.CenterZ + fz * far + fx * aside;
             if (u.Activity == UnitActivity.Inside) continue;
             Reset(u, UnitOrder.Move);
             u.GoalX = gx;
@@ -224,7 +223,8 @@ public sealed partial class GameAuthority
                 StopPortalTrip(u, why);
                 continue;
             }
-            bool there = portal.GetFootprint().DistanceTo(u.X, u.Z) <= PortalRules.UnitStepIn
+            var pf = portal.GetFootprint();
+            bool there = (pf.DistanceTo(u.X, u.Z) <= PortalRules.UnitStepIn && (w.Ended || EntranceRules.InFront(pf, DoorOf(portal)?.Rotation ?? portal.Rotation, u.X, u.Z, PortalRules.UnitStepIn))) // 0.39: not from behind in passing
                          || (w.Ended && Dist(u.X, u.Z, w.GoalX, w.GoalZ) <= 1.0); // 0.38: big groups stand a bit farther out
             if (!there)
             {
@@ -311,7 +311,7 @@ public sealed partial class GameAuthority
             StopPortalTrip(u, string.Format(PortalRules.TextMissing, missing));
             return;
         }
-        var (ax, az) = PortalRules.Arrival(home, ++_portalSlot);
+        var (ax, az) = PortalRules.Arrival(home, ++_portalSlot, DoorOf(home)?.Rotation ?? -1);
         var (x, z) = FreeSpot(ax, az);
         Reset(u, UnitOrder.Move);
         u.PortalTrip = 0;

@@ -169,7 +169,7 @@ public partial class OccupantsSection : PanelContainer, IBuildingWindowSection
     }
 
     static bool MayHaveOccupants(BuildingDef def) =>
-        def != null && (def.Population > 0 || HeroWorkRules.IsMine(def.Id) || def.Id == FoodRules.Mill || def.Id == SawmillRules.Sawmill || def.Id == WeaponRules.Smith); // 0.38: the smith works inside
+        def != null && (def.Population > 0 || HeroWorkRules.IsMine(def.Id) || def.Id == FoodRules.Mill || def.Id == SawmillRules.Sawmill || WeaponRules.IsWorkshop(def.Id) || SmeltRules.Is(def.Id)); // 0.39: and the toolmaker; 0.38: the smith works inside
 
     public void ShowFor(Building b, BuildingDef def, WorldSession session)
     {

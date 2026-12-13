@@ -568,13 +568,10 @@ public static class TechRules
         return missing.Count > 0 ? $"Benötigt: {string.Join(", ", missing)}" : null;
     }
 
-    /// <summary>"Dem Dorf fehlen: 20 Holz" when the stockpile cannot pay, else null.</summary>
+    /// <summary>"Es fehlt: 20 Holz (5 im Lager)" when the stockpile cannot pay, else null.</summary>
     public static string MissingCost(IEnumerable<BuildCost> cost, IReadOnlyDictionary<string, int> stock)
     {
-        var missing = (cost ?? Enumerable.Empty<BuildCost>())
-            .Where(c => VillageRules.CountIn(stock, c.Item) < c.Amount) // 0.15: Nahrung = the points of the food items
-            .Select(c => $"{c.Amount - VillageRules.CountIn(stock, c.Item)} {VillageRules.NameOf(c.Item)}").ToList();
-        return missing.Count > 0 ? "Dem Dorf fehlen: " + string.Join(", ", missing) : null;
+        return PayRules.Missing(cost, new PaySource(item => VillageRules.CountIn(stock, item), null)); // 0.39: names the place
     }
 
     /// <summary>Status of a tech for a team; <paramref name="reason"/> explains Locked.</summary>
@@ -720,7 +717,7 @@ public static class TechRules
         foreach (var c in cost ?? Enumerable.Empty<BuildCost>())
         {
             int s = Math.Max(0, stock?.Invoke(c.Item) ?? 0);
-            int h = c.Item == VillageRules.Food ? 0 : Math.Max(0, hero?.Invoke(c.Item) ?? 0);
+            int h = Math.Max(0, hero?.Invoke(c.Item) ?? 0); // 0.39: food too (PayRules.PackCount)
             int fromStock = Math.Min(s, c.Amount), fromHero = c.Amount - fromStock;
             if (fromHero > h) return null;
             plan.Add((c.Item, fromStock, fromHero));
@@ -728,23 +725,16 @@ public static class TechRules
         return plan;
     }
 
-    /// <summary>"Dem Dorf fehlen: 20 Holz" when stockpile and hero inventory together cannot pay, else null.</summary>
+    /// <summary>"Es fehlt: 20 Holz (5 im Lager, 0 im Rucksack)" when stockpile and hero inventory together cannot pay, else null.</summary>
     public static string MissingCost(IEnumerable<BuildCost> cost, Func<string, int> stock, Func<string, int> hero)
     {
-        var missing = new List<string>();
-        foreach (var c in cost ?? Enumerable.Empty<BuildCost>())
-        {
-            int have = Math.Max(0, stock?.Invoke(c.Item) ?? 0) + (c.Item == VillageRules.Food ? 0 : Math.Max(0, hero?.Invoke(c.Item) ?? 0));
-            if (have < c.Amount) missing.Add($"{c.Amount - have} {VillageRules.NameOf(c.Item)}");
-        }
-        return missing.Count > 0 ? "Dem Dorf fehlen: " + string.Join(", ", missing) : null;
+        return PayRules.Missing(cost, new PaySource(stock, hero ?? (_ => 0))); // 0.39: names the places
     }
 
     /// <summary>One cost line with where it comes from: "100 Holz – Lager 80 + Held 20", "50 Nahrung – Lager 50", "… (fehlen 10)".</summary>
     public static string CostLine(BuildCost c, int stock, int hero)
     {
         if (c == null) return "";
-        if (c.Item == VillageRules.Food) hero = 0;
         stock = Math.Max(0, stock);
         hero = Math.Max(0, hero);
         int fromStock = Math.Min(stock, c.Amount), fromHero = Math.Min(hero, c.Amount - fromStock);

@@ -141,7 +141,7 @@ public sealed partial class GameAuthority
         if (!ResearchTrySpend(netId, team, cost)) // 0.15: stockpile first, then the hero's inventory (GameAuthority.Research.cs)
         {
             _players.TryGetValue(netId, out var payer);
-            Sink?.Send(netId, new NoticeEvent(TechRules.MissingCost(cost, item => Village?.Count(team, item) ?? 0, item => payer?.Inventory.Count(item) ?? 0)
+            Sink?.Send(netId, new NoticeEvent(TechRules.MissingCost(cost, item => Village?.Count(team, item) ?? 0, item => PayRules.PackCount(payer?.Inventory, item))
                 ?? "Dem Dorf fehlen Rohstoffe", true));
             return;
         }

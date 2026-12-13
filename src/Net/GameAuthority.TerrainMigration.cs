@@ -182,7 +182,7 @@ public sealed partial class GameAuthority
     int RefundCost(int team, BuildingDef def, double x, double z)
     {
         int n = 0;
-        foreach (var c in def?.Cost ?? new List<BuildCost>()) n += Refund(team, c.Item, c.Amount, x, z);
+        foreach (var c in BuildPriceRules.OldCost(def)) /* 0.39: paid before the prices doubled */ n += Refund(team, c.Item, c.Amount, x, z);
         return n;
     }
 

@@ -156,6 +156,7 @@ public sealed partial class GameAuthority
         var def = BuildingDatabase.Get(b?.Def);
         if (b == null || b.Construction != null || !MineRules.IsMine(def))
         {
+            PlaceAtDoor(u, b); // 0.39
             Mark(u, () => u.Activity = UnitActivity.Idle); // visible again where he went in
             if (b != null) MineEntered?.Invoke(u, b, false);
             return false;
@@ -179,6 +180,7 @@ public sealed partial class GameAuthority
         j.Item = null;
         j.Progress = 0;
         j.Moving = false;
+        PlaceAtDoor(u, b); // 0.39
         Mark(u, () =>
         {
             u.Activity = UnitActivity.Idle;
@@ -260,16 +262,22 @@ public sealed partial class GameAuthority
             return;
         }
         if (u.NoDropOff) Mark(u, () => u.NoDropOff = false);
-        if (f.DistanceTo(u.X, u.Z) > UnitRules.BuildingReach)
+        if (!AtDoor(u, drop, f)) // 0.39: at the entrance side (GameAuthority.Entrances.cs)
         {
-            var (sx, sz) = StandAt(u, f);
-            if (MineGoTo(u, j, sx, sz) && f.DistanceTo(u.X, u.Z) > UnitRules.BuildingReach && ++j.Tries > 3)
+            var (sx, sz) = DoorFor(u, drop, f);
+            if (!MineGoTo(u, j, sx, sz)) return;
+            if (!AtDoor(u, drop, f) && !DoorFailed(u, drop, f)) return; // the nearest side next
+            if (f.DistanceTo(u.X, u.Z) > UnitRules.BuildingReach + 1.2)
             {
-                j.Tries = 0;
-                RestUnit(u); // cannot get there: try again later
+                if (++j.Tries > 3)
+                {
+                    j.Tries = 0;
+                    RestUnit(u); // cannot get there: try again later
+                }
+                return;
             }
-            return;
         }
+        NoteSideDoor(u, drop);
         j.Moving = false;
         j.Tries = 0;
         u.Activity = UnitActivity.Idle;

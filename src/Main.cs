@@ -131,6 +131,7 @@ public partial class Main : Node
         AudioManager.Instance?.StartMusic();
         EnterMenu();
         if (_args.Has("shots")) _ = RunAutomation(_args.Get("shots"));
+        else if (_args.Has("load-probe")) _ = RunLoadProbe(_args.Get("load-probe")); // 0.39 (Tour/TourLoading39.cs)
         else if (_args.Has("join")) _ = AutoJoin(_args.Get("join"));
         else if (_args.Has("host")) _ = AutoHost();
         else if (_args.Has("bench-units")) _ = RunBenchRender(); // 0.12 (Tour/Bench.cs)
@@ -209,6 +210,7 @@ public partial class Main : Node
         _menu.AttachBrowsers(_loadWorld, _mp); // 0.13: world list and server list are part of the menu pages
         SetupAdminUi(root); // 0.19: chat, admin buttons, "Sicherungen" (MainAdmin.cs)
         SetupSaveIndicator(); // 0.20: "Speichern …" while the background writer works (MainSave.cs)
+        SetupCrashLog(root); // 0.39: session marker, dialog about an earlier crash (MainCrash.cs)
 
         _menu.UpdateRequested += () =>
         {
@@ -305,6 +307,8 @@ public partial class Main : Node
 
     void EnterMenu()
     {
+        CancelLoading(); // 0.39 (MainLoading.cs)
+        _preparing = false;
         StopNetwork();
         _state = State.Menu;
         _net = NetMode.Offline;
@@ -352,59 +356,6 @@ public partial class Main : Node
         AddChild(next);
     }
 
-    void CreateWorld(NewWorldRequest request)
-    {
-        var config = new WorldConfig
-        {
-            Seed = SaveSystem.SeedFromText(request.SeedText),
-            SeedText = request.SeedText,
-            Width = request.Width,
-            Height = request.Height,
-            NeedsEnabled = request.Needs, // 0.11
-            Enemies = request.Enemies, // 0.14
-            Events = request.Events, // 0.18
-            SeasonDays = request.SeasonDays, // 0.19
-            WorkerStart = request.WorkerStart, // 0.30
-        };
-        SaveInfo save;
-        try
-        {
-            save = SaveSystem.CreateWorld(request.Name, config);
-        }
-        catch (Exception e)
-        {
-            GD.PushError($"[save] create failed: {e}");
-            return;
-        }
-        ModLoader.SaveWorldSelection(save, request.Mods ?? ModLoader.Profile); // 0.18: the world keeps its mod set (ModLoader.Manager.cs)
-        var gen = new WorldGenerator(config.Seed, config.Width, config.Height);
-        var (x, z) = gen.FindSpawn();
-        var player = PlayerState.At(x, z);
-        SaveSystem.Save(save, player, 0);
-        StartGame(save, gen, player);
-    }
-
-    void LoadWorld(SaveInfo save)
-    {
-        if (!CheckBeforeLoad(save)) return; // 0.19: damaged save → backup question; older version → backup (MainAdmin.cs)
-        var gen = new WorldGenerator(save.Config.Seed, save.Config.Width, save.Config.Height);
-        if (save.Meta.GeneratorVersion != WorldGenerator.Version)
-            GD.PushWarning($"[save] generator version {save.Meta.GeneratorVersion} differs from {WorldGenerator.Version}; terrain may differ.");
-        var player = SaveSystem.LoadPlayer(save);
-        if (player == null)
-        {
-            var (x, z) = gen.FindSpawn();
-            player = PlayerState.At(x, z);
-        }
-        StartGame(save, gen, player);
-    }
-
-    void ContinueLatest()
-    {
-        var latest = SaveSystem.ListWorlds().FirstOrDefault();
-        if (latest != null) LoadWorld(latest);
-    }
-
     void DeleteSave(SaveInfo save)
     {
         try
@@ -417,42 +368,7 @@ public partial class Main : Node
         }
     }
 
-    void StartGame(SaveInfo save, WorldGenerator gen, PlayerState player)
-    {
-        StopNetwork();
-        ModLoader.ApplyForWorld(save); // 0.18: the world's mods (reloads the game data when they differ)
-        _state = State.Loading;
-        _net = NetMode.Offline;
-        _loadingTime = 0;
-        _save = save;
-        _worldName = save.Meta.Name;
-        _worldSeed = save.Config.Seed;
-        _unsavedPlay = 0;
-        _autosave = _autosaveInterval;
-        HideMenuDialogs();
-        _loading.Begin(save.Meta.Name, $"Seed {save.Config.SeedText} · {UiTheme.Number(save.Config.Width)} × {UiTheme.Number(save.Config.Height)}");
-
-        _session = CreateSession(save, player);
-        _authority = CreateLocalAuthority(gen, _session, player);
-        WorldExtras.Load(save, _session, gen); _authority.Entities = _session.Entities; // stage 5: entities + statistics
-        InitClock(_authority, _session, save);
-        InitVillage(_authority, _session, save, gen); // 0.11 (MainVillage.cs)
-        MoveHeroAfterConversion(player, _authority); // 0.35 (MainTerrainMigration.cs)
-        MoveHeroOutOfBuildings(player, _authority); // 0.37 (MainBuildingSizes.cs)
-        _session.Actions.EventReceived += OnGameEvent;
-        _pendingDrop = null;
-        _hud.Inventory.Actions = _session.Actions;
-        var view = new WorldView { Name = "World" };
-        view.Setup(gen, player, withPlayer: true, _session);
-        SwapWorld(view);
-        view.Player.ItemsGained += (item, count) => _hud.Feed.Add(item, count);
-        view.Player.Notice += (text, warning) => _hud.Feed.Message(text, warning);
-        _hud.Inventory.Close();
-        BindGameWindows();
-        _hud.Reset();
-        _hud.Players.Unbind();
-        _pause.SetMode(PauseMode.Single);
-    }
+    // 0.39: CreateWorld, LoadWorld, ContinueLatest and StartGame run in steps behind the loading screen (MainLoading.cs).
 
     void HideMenuDialogs()
     {
@@ -636,6 +552,7 @@ public partial class Main : Node
         BindHeroSkills(); // 0.16 level bar and abilities in the HUD (MainHeroSkills.cs)
         AreaOverlay.Attach(_world, _session, _hud); // 0.13: work area circles (AreaOverlay.cs)
         BindChat(); // 0.19 chat and admin commands (MainAdmin.cs)
+        BindClearMarks(); // 0.39 marked trees and rocks of the demolish tool (MainDemolish.cs)
         BindWaypoints(); // 0.32 map waypoints: view, map layer, compass, labels, window (MainWaypoints.cs)
         BindMinimap(); // 0.33 corner minimap, waypoint list, compass target, saved waypoint switch (MainMinimap.cs)
         BindWindows36(); // 0.36 items to the selected worker from the inventory (MainWindows36.cs)
@@ -1080,6 +997,8 @@ public partial class Main : Node
     public override void _Process(double delta)
     {
         using var prof = ModularSandbox.Game.Profiler.Scope("main"); // 0.15 profiler
+        _stall.Frame(); // 0.39: measurement (Tour/TourLoading39.cs)
+        TickCrashLog(delta); // 0.39 (MainCrash.cs)
         TickSaves(); // 0.20: completions of background saves, a quit waiting for them (MainSave.cs)
         switch (_state)
         {
@@ -1089,10 +1008,19 @@ public partial class Main : Node
             case State.Loading:
             {
                 _loadingTime += delta;
+                if (PreparingWorld) // 0.39: the steps before the new world exists (MainLoading.cs)
+                {
+                    ShowLoadingStep();
+                    AdvanceTestClock(delta, 0, false);
+                    break;
+                }
                 var t = _world.Terrain;
                 float progress = t.DesiredCount == 0 ? 0f : (float)t.ReadyCount / t.DesiredCount;
-                _loading.SetProgress(progress, $"Gelände: {t.ReadyCount} / {t.DesiredCount} Kacheln");
-                if (t.IsSettled && _loadingTime > 0.4) FinishLoading();
+                if (_net != NetMode.Client) progress = LoadPrepareShare + (1f - LoadPrepareShare) * progress; // 0.39
+                bool shown = _world.Buildings?.Settled != false; // 0.39: the buildings appear in portions
+                if (!shown) progress *= _world.Buildings.ShownShare;
+                _loading.SetProgress(progress, shown ? $"Gelände: {t.ReadyCount} / {t.DesiredCount} Kacheln" : "Stelle Gebäude auf …");
+                if (t.IsSettled && shown && _loadingTime > 0.4) FinishLoading();
                 AdvanceTestClock(delta, 0, false); // 0.37
                 break;
             }
@@ -1171,6 +1099,11 @@ public partial class Main : Node
             GetViewport().SetInputAsHandled();
             return;
         }
+        if (_state == State.Playing && e.IsActionPressed("toggle_demolish") && _session != null && !_overlay.IsOpen && ToggleDemolishTool()) // 0.39 (MainDemolish.cs)
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (_state == State.Playing && e.IsActionPressed("toggle_crafting") && _session != null && !_overlay.IsOpen)
         {
             _hud.Crafting.Toggle();
@@ -1206,7 +1139,7 @@ public partial class Main : Node
                 if (!_options.HandleCancel()) Resume();
                 break;
             case State.Menu:
-                if (_options.HandleCancel() || _update.HandleCancel()) break;
+                if (_crashDialog.HandleCancel() || _options.HandleCancel() || _update.HandleCancel()) break; // 0.39: crash dialog
                 if (_newWorld.Visible) ShowMenuPanel();
                 else _menu.HandleCancel(); // 0.13: also the server list and the world list (delete question first)
                 break;
@@ -1232,6 +1165,7 @@ public partial class Main : Node
     public override void _ExitTree()
     {
         SaveSystem.WaitForWrites("exit"); // 0.20: a quit path that did not wait never loses the save
+        CrashLog.End(); // 0.39: a normal end
         Console.CancelKeyPress -= OnCancelKey;
         GameData.ClearIconCache();
         ModAssets.Release(); // 0.18 asset packs: model templates, textures, sounds
@@ -1334,6 +1268,7 @@ public partial class Main : Node
             _session.Buildings.Changed += b => GD.Print($"[mp] building~ #{b.Id} storage={InventoryText(b.Storage ?? new List<SlotData>())}");
             _session.Actions.EventReceived += e => { if (e is NoticeEvent n) GD.Print($"[mp] notice: {n.Text}"); }; // 0.36: refusals in the client log
             MpWatchStations(); // crafting station orders and output (TourStations.cs)
+            MpWatchMaterials39(); // 0.39: payments from backpacks (TourMaterials39.cs)
             MpWatchUnits(); // 0.11: worker units (TourWorkers.cs)
             MpWatchVillage(); // 0.11: stockpile and construction sites (TourVillage.cs)
             MpWatchTech(); // 0.12: research state (TourTech.cs)
@@ -1353,6 +1288,7 @@ public partial class Main : Node
             MpWatchWalls(); // 0.31: stone walls finished (TourWalls.cs)
             MpWatchWays(); // 0.37: wall walks finished, levellings planned (TourWays.cs)
             MpWatchFoodStock(); // 0.15: worker food slots (TourFoodStock.cs)
+            MpWatchSmelt39(); // 0.39: fuel order and reserve of smelters (TourSmelt39.cs)
             MpWatchUpgrades(); // 0.15: building levels (TourUpgrades.cs)
             MpWatchBuildingWindows(); // 0.31: crew limits, soldiers (TourBuildingWindows.cs)
             MpWatchMill(); // 0.15: millers inside, finished batches (TourBuildingUi.cs)
@@ -1430,6 +1366,7 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("foodstock")) await MpFoodStock(); // 0.15 (TourFoodStock.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("upgrades")) await MpUpgrades(); // 0.15 (TourUpgrades.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("economy")) await MpEconomy36(); // 0.36 priority, store levels, reserved materials (TourEconomy36.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("materials39")) await MpMaterials39(); // 0.39 an archer paid from the backpack, a loaded builder (TourMaterials39.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("buildingwindows")) await MpBuildingWindows(); // 0.31 (TourBuildingWindows.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("stocktabs")) await MpStockTabs(); // 0.32 food caps per item, slot deposits (TourStockTabs.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("industry")) await MpIndustry(); // 0.16 power poles, steam engine (TourIndustry.cs)
@@ -1459,8 +1396,11 @@ public partial class Main : Node
                 if (role == "a" && InGame && MpRuns("portals")) await MpPortals(); // 0.37 portal trip and fee, Heimportal, workers through, back home (TourPortals.cs)
                 if (role == "a" && InGame && MpRuns("camview")) await MpCameraView37(); // 0.37 free camera: units around it synced, spying point clamped (TourCamera37.cs)
                 if (role == "a" && InGame && MpRuns("sizes37")) await MpSizes37(); // 0.37 the guest sees the bigger buildings (TourSizes37.cs)
+                if (role == "a" && InGame && MpRuns("sizes39")) await MpSizes39(); // 0.39 sizes and prices on the guest (TourSizes39.cs)
                 if (role == "a" && InGame && MpRuns("hut38")) await MpHut38(); // 0.38 clickable Holzfällerhütte, work area radius (TourF38.cs)
                 if (role == "a" && InGame && MpRuns("smith38")) await MpSmith38(); // 0.38 the smith fetches, works inside, carries out (TourF38.cs)
+                if (role == "a" && InGame && MpRuns("smelt39")) await MpSmelt39(); // 0.39 Schmelze: fuel order, reserve, iron bars (TourSmelt39.cs)
+                if (role == "a" && InGame && MpRuns("entrances39")) await MpEntrances39(); // 0.39 turned buildings: archer at the gate, the toolmaker fetches, works inside, carries out (TourEntrances39.cs)
                 if (role == "a" && InGame && MpRuns("mine38")) await MpMine38(); // 0.38 the mine body (rock fill up to the wall) blocks workers and the hero (TourMine38.cs)
         if (role == "a" && InGame && MpRuns("interest")) await MpInterest(); // 0.20 interest management (TourInterest.cs); last: the hero jumps far away and back
                 if (role == "a" && InGame && MpRuns("farsim")) await MpFarSim(); // 0.30 stage 28: far machines (TourFarSim.cs); the hero jumps far away and back
@@ -1472,6 +1412,7 @@ public partial class Main : Node
             if (role is "sga" or "sgb" && InGame) await MpSiege(role, dir); // 0.33 Reiter, raids, Rammbock (TourCavalry.cs)
             if (role is "cqa" or "cqb" && InGame) await MpConquest(role, dir); // 0.34 camp and settlement sieges (TourConquest.cs)
             if (role is "wpa" or "wpb" && InGame) await MpWaypoints(role, dir); // 0.32 map waypoints (TourWaypoints.cs)
+            if (role is "mka" or "mkb" && InGame) await MpMarks39(role, dir); // 0.39 demolish tool: marks of the clan, walk to a far building (TourDemolish39.cs)
             if (role is "eva" or "evb" && InGame) await MpClanEvents(role, dir); // 0.33 world events per clan (TourEvents33.cs)
             if (role is "mma" or "mmb" && InGame) await MpMinimap(role, dir); // 0.33 minimap and waypoint list (TourMinimap.cs)
             // Leave once the steps are done (Anna stays long enough for Ben's rejoin checks, the host until
@@ -1490,6 +1431,7 @@ public partial class Main : Node
                 if (role is "sga" or "sgb" && _siegeDone) break; // 0.33 military
                 if (role is "cqa" or "cqb" && _conquestDone) break; // 0.34 conquest
                 if (role is "wpa" or "wpb" && _wpDone) break; // 0.32 waypoints
+                if (role is "mka" or "mkb" && _marksDone && (role == "mkb" || dir.Players.Count < 2 || up > 400)) break; // 0.39: the host waits for its guest
                 if (role is "eva" or "evb" && _clanEventsDone) break; // 0.33 clan events
                 if (role is "mma" or "mmb" && _mmDone) break; // 0.33 minimap
                 if (role == "host" && otherSeen && dir.Players.Count < 2 && up > 30) break;
@@ -1706,6 +1648,9 @@ public partial class Main : Node
         ("ways", TourWays), // 0.37 "Wege und Ebenen": wall walk with stairs, paths, levelling, stone ramp preview (TourWays.cs)
         ("hut38", TourHut38), // 0.38 clickable Holzfällerhütte with a door, work area radius, picks over every building body, save/load (TourF38.cs)
         ("smith38", TourSmith38), // 0.38 the smith works inside the Waffenschmiede and carries weapons out (TourF38.cs)
+        ("smelt39", TourSmelt39), // 0.39 Schmelze and Köhlerei: fuel order, wood reserve, production, save/load (TourSmelt39.cs)
+        ("entrances39", TourEntrances39), // 0.39 units use the entrance side of turned buildings, gate of the Schießstand (TourEntrances39.cs)
+        ("toolmaker39", TourToolmaker39), // 0.39 the toolmaker works inside, on demand (TourEntrances39.cs)
         ("sapling38", TourSapling38), // 0.38 saplings only on even ground (TourF38.cs)
         ("techtree", TourResearchTree), // 0.15 research buildings, costs from the hero, storage fix (TourResearch.cs)
         ("foodstock", TourFoodStock), // 0.15 food as items, worker hunger (TourFoodStock.cs)
@@ -1778,9 +1723,14 @@ public partial class Main : Node
         ("portals", TourPortals), // 0.37 portals: build menu, window, trip and fee, Heimportal, workers sent through, no portal near settlements, bandits attack (TourPortals.cs)
         ("camview", TourCameraView37), // 0.37 free camera far from the hero: units there run exactly, move smoothly, no jump on the switch (TourCamera37.cs)
         ("sizes37", TourSizes37), // 0.37 bigger buildings: a 0.36 village converted to the new sizes, 4×4 house close up (TourSizes37.cs)
+        ("sizes39", TourSizes39), // 0.39 Kriegsakademie 6×6, Holzfällerhütte 4×4: a 0.38 world converted on load, models, tab Produktion (TourSizes39.cs)
         ("dialogs38", TourDialogs38), // 0.38 long dialogs scroll, their button stays on screen: world upgrade notice, error, damaged save, update (TourDialogs38.cs)
         ("invplace38", TourInventoryPlace38), // 0.38 the inventory stands at the same place for every menu that opens it (TourDialogs38.cs)
+        ("materials39", TourMaterials39), // 0.39 payments from store + backpack, builders with full hands (TourMaterials39.cs)
+        ("demolish39", TourDemolish39), // 0.39 demolish tool: Entf, the hero walks to far buildings, marked trees and rocks, workers clear them (TourDemolish39.cs)
         ("mine38", TourMine38), // 0.38 mine exterior set into the wall, solid rock fill, gap check, workers still mine (TourMine38.cs)
+        ("loading39", TourLoading39), // 0.39 loading screen at once, steps off the main thread, double click, Esc, cancel, new world (TourLoading39.cs)
+        ("crash39", TourCrash39), // 0.39 report and dialog after a crash; a running second instance is none (TourCrash39.cs)
     };
 
     HashSet<string> _tourOnly;

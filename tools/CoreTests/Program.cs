@@ -94,6 +94,7 @@ public static class Program
         ScriptTests.Register(Add); // 0.18: script mods (sandbox, hooks, API)
         LoadBenchTests.Register(Add); // 0.19: load test, building index, separation, job board backlog (stage 47)
         AdminTests.Register(Add); // 0.19: backups, damaged saves, server config, admin commands
+        Crash39Tests.Register(Add); // 0.39: crash log
         DiplomacyTests.Register(Add); // 0.19: player factions, ownership, stances, trade, PvP setting
         ClanTests.Register(Add); // 0.30: clans - members control everything like the leader, invitations, requests, ranks
         AudioTests.Register(Add); // 0.19: situation audio (music state, ambience layers, loop bundling)
@@ -111,6 +112,7 @@ public static class Program
         WeatherRampTests.Register(Add); // 0.31: gradual weather (staged ramps, event storms, clients follow)
         BuildingWindowTests.Register(Add); // 0.31: building windows, watchtower crew, soldiers apart, stock categories, tooltip wrap
         WaypointTests.Register(Add); // 0.32: map waypoints (sharing, clans, rights, marker post, late join, chat, save)
+        ClearMarkTests.Register(Add); // 0.39: trees and rocks marked with the demolish tool
         MinimapTests.Register(Add); // 0.33: corner minimap and the waypoint list
         GeneratorTests.Register(Add); // 0.32: generators 10 kW, upgrades, fuel lit at once, on/off switch
         WeatherTextTests.Register(Add); // 0.33: the clock shows the weather as it looks during a change
@@ -126,15 +128,19 @@ public static class Program
         PortalTests38.Register(Add); // 0.38: portal trips saved, edge cases, raiders and wolves attack portals
         Windows36Tests.Register(Add); // 0.36: items into a worker, "Rausholen" from buildings
         Combat36Tests.Register(Add); // 0.36: arrows hurt on arrival, walls block archers, safe respawn, spear reach, rams out of walls
+        Payments39Tests.Register(Add); // 0.39: payments from stockpile + backpack, builders with full hands
         Economy36Tests.Register(Add); // 0.36: building priority, switched-off products, store handling time and levels, reserved upgrade materials
         WorkerAi36Tests.Register(Add); // 0.36: worker AI (felling bags, fleeing, slopes, forest areas, wait reasons)
         WarAcademyTests.Register(Add); // 0.37: Kriegsakademie (all military research), troop buildings only train, old jobs
+        BuildingSizes39Tests.Register(Add); // 0.39: Kriegsakademie 6×6, Holzfällerhütte 4×4, doubled wood prices, refunds of what was paid
         BuildingSizes37Tests.Register(Add); // 0.37: bigger buildings, one-time conversion of older worlds
         Dialogs38Tests.Register(Add); // 0.38: one combined, short-first notice after converting an older world
         WaysTests.Register(Add); // 0.37: "Wege und Ebenen" (wall walks, stone stairs and ramps, paths, levelling)
         FixedTickTests.Register(Add); // 0.37: fixed-step simulation, ticks on events, timings in ticks
         Area38Tests.Register(Add); // 0.38: work area radius (levels, centre clamp, saved), saplings only on even ground
         Smith38Tests.Register(Add); // 0.38: clickable Holzfällerhütte (door), the smith works inside the Waffenschmiede
+        Smelt39Tests.Register(Add); // 0.39: Schmelze and Köhlerei (fuel order, wood reserve)
+        Entrances39Tests.Register(Add); // 0.39: units use the entrance side of every building; the toolmaker works inside
         MineBody38Tests.Register(Add); // 0.38: mine body (rock fill behind a mine is solid; paths go around)
 
         int passed = 0, failed = 0;

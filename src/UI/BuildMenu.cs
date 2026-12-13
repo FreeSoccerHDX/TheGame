@@ -123,24 +123,26 @@ public partial class BuildMenu : Control
         close.AddThemeStyleboxOverride("pressed", UiTheme.Box(new Color(1, 1, 1, 0.14f), 6, null, 0, 0, 0));
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
-        _removeButton = BuildCard.Toggle("Abreißen", "Gebäude zurückbauen,\nMaterial zurück");
+        _removeButton = BuildCard.Toggle("Abreißen", "Gebäude zurückbauen, Material zurück.\nBäume und Felsen für die Arbeiter markieren:\nanklicken oder einen Rahmen ziehen.");
         _removeButton.Pressed += () => SetMode(Current == Mode.Remove ? Mode.None : Mode.Remove);
         _removeButton.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         header.AddChild(_removeButton);
         header.AddChild(close);
 
         // Category tabs, then the compact cards of the chosen tab (one row; up to 8 per row).
+        col.AddChild(_placeBox = CraftingStyle.Quiet(UiTheme.VBox(6))); // 0.39: hidden in the demolish tool (a small panel, free view)
         _tabs = CraftingStyle.Quiet(new HFlowContainer { Name = "Tabs" });
         _tabs.AddThemeConstantOverride("h_separation", 4);
         _tabs.AddThemeConstantOverride("v_separation", 4);
-        col.AddChild(_tabs);
+        _placeBox.AddChild(_tabs);
         _cards = CraftingStyle.Quiet(new GridContainer { Columns = 8 });
         _cards.AddThemeConstantOverride("h_separation", 6);
         _cards.AddThemeConstantOverride("v_separation", 6);
-        col.AddChild(_cards);
+        _placeBox.AddChild(_cards);
         _ageHint = CraftingStyle.Text("Weitere Gebäude im nächsten Zeitalter", 13, UiTheme.TextDim);
         _ageHint.Visible = false;
-        col.AddChild(_ageHint);
+        _placeBox.AddChild(_ageHint);
+        BuildMarkRow(col); // 0.39: help and count of the demolish tool (BuildMenuMarks.cs)
         UpdateStatus();
 
         // 0.13: the placement problem right beside the mouse (where the player looks), not only in the status line.
@@ -198,6 +200,7 @@ public partial class BuildMenu : Control
         }
         if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null) && VeinHere() is { } vein)
             text = text == null ? VeinRules.Text(vein.Kind, vein.Share) : $"{text}\n{VeinRules.Text(vein.Kind, vein.Share)}"; // 0.34: the ore (iron or coal) of a mine at this spot, at the cursor
+        text ??= MarkHint(); // 0.39: what the dragged rectangle marks (BuildMenuMarks.cs)
         if (text == null)
         {
             _hintPanel.Visible = false;
@@ -281,6 +284,7 @@ public partial class BuildMenu : Control
         Visible = true;
         if (_selected != null) _level = LevelRules.DefaultLevel(_selected, PlayerLevel);
         RefreshCosts();
+        UpdateMarkRow(); // 0.39: the key on the button
         AudioManager.Play(Sfx.InventoryOpen);
     }
 
@@ -354,6 +358,7 @@ public partial class BuildMenu : Control
         if (mode == Mode.Place && _selected == null) mode = Mode.None;
         if (mode != Mode.Place) _seriesOpen = false; // 0.13: the next placement starts a new series
         Current = mode;
+        CancelMark(); // 0.39
         if (mode != Mode.Place) _hasCell = false;
         if (mode != Mode.Place || !WayRules.IsLine(_selected)) // 0.37: paths are drawn as lines too
         {
@@ -365,7 +370,7 @@ public partial class BuildMenu : Control
         {
             player.BuildInput = mode == Mode.None ? null : HandleWorldInput;
             player.BuildRemoveMode = mode == Mode.Remove;
-            if (mode != Mode.None)
+            if (mode == Mode.Place) // 0.39: marking trees does not stop the hero; a tear-down does (MainDemolish.cs)
             {
                 player.StopGathering();
                 player.StopPickup();
@@ -484,7 +489,7 @@ public partial class BuildMenu : Control
         PlacedByClick?.Invoke(b, series);
     }
 
-    /// <summary>Sends the tear-down of a building (the path of a left click in tear-down mode).</summary>
+    /// <summary>Sends the tear-down of a building in reach (a click beyond the reach: <see cref="RemoveClick"/>).</summary>
     public bool RemoveBuilding(Building building)
     {
         if (building == null || _session?.Actions == null) return false;
@@ -580,6 +585,7 @@ public partial class BuildMenu : Control
             UpdatePreview();
             UpdateCursorHint();
         }
+        else if (Current == Mode.Remove) TickMarks(delta); // 0.39 (BuildMenuMarks.cs)
     }
 
     void UpdatePreview()
@@ -638,6 +644,7 @@ public partial class BuildMenu : Control
     {
         if (!Visible || Current == Mode.None) return false;
         if (WallInput(e)) return true; // 0.14: wall lines (BuildMenuWalls.cs)
+        if (MarkInput(e)) return true; // 0.39: demolish tool: click or rectangle (BuildMenuMarks.cs)
         if (e.IsActionPressed("build_rotate") && Current == Mode.Place)
         {
             Rotate();
@@ -666,13 +673,6 @@ public partial class BuildMenu : Control
             bool repeat = e is InputEventWithModifiers mod ? mod.ShiftPressed : Input.IsKeyPressed(Key.Shift);
             if (_hasCell) PlaceClick(_cellX, _cellZ, repeat);
         }
-        else if (Current == Mode.Remove)
-        {
-            var screen = e is InputEventMouse mm ? mm.Position : PointerOverride ?? GetViewport().GetMousePosition();
-            var b = _world?.Buildings?.Pick(screen);
-            if (b != null) RemoveBuilding(b);
-            else AudioManager.Play(Sfx.Denied);
-        }
         return true;
     }
 
@@ -693,6 +693,7 @@ public partial class BuildMenu : Control
         _actions = null;
         if (_inventory != null) _inventory.Changed -= RefreshCosts;
         _inventory = null;
+        Marks = null; // 0.39
     }
 
     void OnGameEvent(GameEvent e)
@@ -862,7 +863,7 @@ public partial class BuildMenu : Control
                 if (_hasCell && VeinHere() is { } vein) text = $"{VeinRules.Text(vein.Kind, vein.Share)} · {text}"; // 0.34: the ore of a mine at this spot
                 break;
             case Mode.Remove:
-                text = "Abreißen · Linksklick auf ein Gebäude · Rechtsklick: fertig";
+                text = DemolishKey is { Length: > 0 } dk ? $"Abreißen und Markieren · Rechtsklick oder {dk}: fertig" : "Abreißen und Markieren · Rechtsklick: fertig"; // 0.39
                 break;
             default:
                 text = "Wähle ein Gebäude";
@@ -870,6 +871,7 @@ public partial class BuildMenu : Control
         }
         _status.Text = text;
         _status.AddThemeColorOverride("font_color", warn ? UiTheme.Warning : UiTheme.TextDim);
+        UpdateMarkRow(); // 0.39 (BuildMenuMarks.cs)
         UpdateWayHelp(); // 0.37: help text of the tools of "Wege und Ebenen" (BuildMenuWays.cs)
     }
 

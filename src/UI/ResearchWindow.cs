@@ -356,7 +356,7 @@ public partial class ResearchWindow : Control
     TechTeamData State => _tech?.Of(Team) ?? new TechTeamData();
 
     int StockOf(string item) => _village?.Count(Team, item) ?? 0;
-    int HeroOf(string item) => item == VillageRules.Food ? 0 : _inventory?.Count(item) ?? 0;
+    int HeroOf(string item) => PayRules.PackCount(_inventory, item); // 0.39: food too
 
     /// <summary>What decides the layout (rebuilt only when it changes, so clicks never hit a freed button).</summary>
     string Key()

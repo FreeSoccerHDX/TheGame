@@ -41,24 +41,35 @@ public static class WeaponRules
     /// <summary>The product with this item, or null.</summary>
     public static SmithProduct Product(string item) => Products.FirstOrDefault(p => p.Item == item);
 
+    /// <summary>0.39: what a workshop of the smith pattern makes: the Waffenschmiede its weapons, the Werkzeugmacher the workers' tools (ToolMakingRules.Products); empty = not one.</summary>
+    public static IReadOnlyList<SmithProduct> ProductsOf(string defId) =>
+        defId == Smith ? Products : defId == ToolMakingRules.Toolmaker ? ToolMakingRules.Products : Array.Empty<SmithProduct>();
+
+    /// <summary>0.39: a workshop whose one worker makes things inside, fetches material and carries them out (Waffenschmiede, Werkzeugmacher).</summary>
+    public static bool IsWorkshop(string defId) => defId == Smith || defId == ToolMakingRules.Toolmaker;
+
     /// <summary>The product being forged (FoodState.Stage = index + 1), or null.</summary>
     public static SmithProduct Current(Building b) =>
-        b?.Food is { Stage: > 0 } s && s.Stage <= Products.Count ? Products[s.Stage - 1] : null;
+        b?.Food is { Stage: > 0 } s && ProductsOf(b.Def) is var list && s.Stage <= list.Count ? list[s.Stage - 1] : null;
 
     /// <summary>
     /// What the smith forges next: among the weapons whose material is in the building (<paramref name="stored"/>) and of
     /// which the village holds fewer than StockCap (<paramref name="stock"/>, the building's finished ones count too),
     /// the one with the fewest; ties in list order (Schwert, Speer, Bogen). -1 = nothing.
     /// </summary>
-    public static int Choose(Func<string, int> stored, Func<string, int> stock, Func<string, bool> enabled = null)
+    public static int Choose(Func<string, int> stored, Func<string, int> stock, Func<string, bool> enabled = null) =>
+        Pick(Products, stored, p => (stock?.Invoke(p.Item) ?? 0) + (stored?.Invoke(p.Item) ?? 0) - StockCap, enabled);
+
+    /// <summary>0.39: the same for any workshop: <paramref name="over"/> = how many the village has of a product above what it wants (negative = it lacks some; the most lacking first).</summary>
+    public static int Pick(IReadOnlyList<SmithProduct> products, Func<string, int> stored, Func<SmithProduct, int> over, Func<string, bool> enabled = null)
     {
         int best = -1, fewest = int.MaxValue;
-        for (int i = 0; i < Products.Count; i++)
+        for (int i = 0; i < products.Count; i++)
         {
-            var p = Products[i];
+            var p = products[i];
             if (enabled != null && !enabled(p.Item)) continue; // 0.36: recipe switched off in the building (Building.Disabled)
-            int have = (stock?.Invoke(p.Item) ?? 0) + (stored?.Invoke(p.Item) ?? 0);
-            if (have >= StockCap) continue;
+            int have = over(p);
+            if (have >= 0) continue;
             if (!p.Inputs.All(c => (stored?.Invoke(c.Item) ?? 0) >= c.Amount)) continue;
             if (have < fewest)
             {
@@ -92,16 +103,21 @@ public static class WeaponRules
     /// first missing input and how many (what the building lacks for <paramref name="batches"/> weapons, at most
     /// <paramref name="carry"/>). Null = nothing to fetch.
     /// </summary>
-    public static string FetchNeed(Func<string, int> stored, Func<string, int> village, Func<string, bool> enabled, int carry, out int count, int batches = 2)
+    public static string FetchNeed(Func<string, int> stored, Func<string, int> village, Func<string, bool> enabled, int carry, out int count, int batches = 2) =>
+        FetchNeed(Products, stored, village, p => village(p.Item) + stored(p.Item) - StockCap, enabled, carry, out count, batches);
+
+    /// <summary>0.39: the same for any workshop (see <see cref="Pick"/> for <paramref name="over"/>).</summary>
+    public static string FetchNeed(IReadOnlyList<SmithProduct> products, Func<string, int> stored, Func<string, int> village, Func<SmithProduct, int> over,
+        Func<string, bool> enabled, int carry, out int count, int batches = 2)
     {
         count = 0;
         SmithProduct best = null;
         int fewest = int.MaxValue;
-        foreach (var p in Products)
+        foreach (var p in products)
         {
             if (enabled != null && !enabled(p.Item)) continue;
-            int have = village(p.Item) + stored(p.Item);
-            if (have >= StockCap || have >= fewest) continue;
+            int have = over(p);
+            if (have >= 0 || have >= fewest) continue;
             bool missing = false, obtainable = true;
             foreach (var c in p.Inputs)
             {
@@ -127,10 +143,10 @@ public static class WeaponRules
 
     /// <summary>"Schmiedet ein Schwert" while working.</summary>
     public static string StatusText(Building b) => Current(b) is { } p && b.Food?.Working == true
-        ? $"Schmiedet: {ItemDatabase.NameOf(p.Item)}"
-        : TextIdle;
+        ? $"{(b.Def == ToolMakingRules.Toolmaker ? "Fertigt" : "Schmiedet")}: {ItemDatabase.NameOf(p.Item)}"
+        : b?.Def == ToolMakingRules.Toolmaker ? ToolMakingRules.TextIdle : TextIdle;
 
     /// <summary>"Schwert: 1 Eisenbarren, 1 Holz · 30 s" lines for the building window.</summary>
-    public static IEnumerable<string> RecipeLines() =>
-        Products.Select(p => $"{ItemDatabase.NameOf(p.Item)}: {VillageRules.CostText(p.Inputs)} · {p.Seconds:0} s");
+    public static IEnumerable<string> RecipeLines(string defId = Smith) =>
+        ProductsOf(defId).Select(p => $"{ItemDatabase.NameOf(p.Item)}: {VillageRules.CostText(p.Inputs)} · {p.Seconds:0} s");
 }

@@ -78,7 +78,7 @@ public static class WarAcademyTests
         Assert.Equal(0, TechDatabase.Warnings.Count, "tech warnings: " + string.Join("; ", TechDatabase.Warnings));
         var def = BuildingDatabase.Get(Academy);
         Assert.True(def != null && def.Name == "Kriegsakademie" && def.Category == "Verteidigung", "Kriegsakademie in Verteidigung");
-        Assert.True(def.SizeX == 3 && def.SizeZ == 3 && def.Cost.Count > 0 && def.Health > 0, "3×3, costs, health");
+        Assert.True(def.SizeX == 6 && def.SizeZ == 6 && def.Cost.Count > 0 && def.Health > 0, "6×6 (0.39), costs, health");
         Assert.Equal("age.village", def.Age, "age Dorf like the Kaserne");
         Assert.True(File.Exists(Path.Combine(Program.DataFolder, "..", "assets", "icons", def.Icon)), "icon " + def.Icon);
         Assert.True(TechRules.IsResearchBuilding(Academy) && BuildingUseRules.UseOf(def) == BuildingUse.Research, "the academy opens research");

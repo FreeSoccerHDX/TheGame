@@ -43,7 +43,7 @@ public partial class Main
     }
 
     /// <summary>
-    /// Tour step "toolmaking" (after workers, village): the build menu offers the Werkzeugmacher in "Dorf"; it is
+    /// Tour step "toolmaking" (after workers, village): the build menu offers the Werkzeugmacher in "Produktion"; it is
     /// placed next to a tree. A worker's stone axe breaks while no ready axe is in the stockpile: it takes 2 wood
     /// and 3 stone from the stockpile, carries them to the Werkzeugmacher, hammers a new stone axe there (panel:
     /// "Fertigt Steinaxt", slot "Axt: in Arbeit") and chops on. Then, without stone, the next broken axe is
@@ -76,7 +76,7 @@ public partial class Main
         long id = 0;
         try
         {
-            _authority.VillageDeposit(team, "item.wood", 60);
+            _authority.VillageDeposit(team, "item.wood", 100);
             _authority.VillageDeposit(team, "item.stone", 30);
             // 0.38 fix: earlier steps (hut38's woodcutters, the village gatherers) fill the wood store up to its cap; the
             // test worker then rests "Lager voll" with its first log and never wears the axe out (joblogic, intended).
@@ -95,7 +95,7 @@ public partial class Main
                 GD.Print("[auto] toolmaking: no tree ok=False");
                 return;
             }
-            // 1) Build menu "Dorf": the Werkzeugmacher; placed a few metres from the tree, finished at once.
+            // 1) Build menu "Produktion" (0.39): the Werkzeugmacher; placed a few metres from the tree, finished at once.
             _world.TeleportPlayer(tree.X + 4, tree.Z + 6);
             _world.Rig.RotateTo(0f);
             _world.Rig.ZoomTo(16f, 50f);
@@ -104,7 +104,7 @@ public partial class Main
             await WaitUntil(() => _world.Terrain.IsSettled, 20);
             var menu = _hud.Build;
             menu.Open();
-            menu.ShowCategory(VillageRules.Category);
+            menu.ShowCategory("Produktion");
             await Frames(3);
             await Shot(dir, "toolmaking_menu");
             menu.Close();

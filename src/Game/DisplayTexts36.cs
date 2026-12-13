@@ -56,6 +56,8 @@ public static class DisplayTexts
         ["building.steam_engine"] = "An der Dampfmaschine",
         ["building.weapon_smith"] = "In der Waffenschmiede",
         ["building.woodcutter_hut"] = "In der Holzfällerhütte",
+        ["building.smelter"] = "In der Schmelze", // 0.39
+        ["building.charcoal_kiln"] = "In der Köhlerei",
     };
 
     /// <summary>

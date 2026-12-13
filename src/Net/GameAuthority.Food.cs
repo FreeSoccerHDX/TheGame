@@ -283,8 +283,7 @@ public sealed partial class GameAuthority
             }
             default:
             {
-                var (hx, hz) = FoodStandAt(u, f);
-                if (!GoTo(u, j, hx, hz)) return;
+                if (!GoHomeDoor(u, j, f)) return; // 0.39: the entrance, also of a turned hut
                 if (j.Load > 0)
                 {
                     int put = InsertInto(b, j.Item, j.Load);
@@ -434,10 +433,27 @@ public sealed partial class GameAuthority
     /// <summary>Waits next to the building.</summary>
     void Rest(Unit u, FoodJob j, Footprint f)
     {
-        var (x, z) = FoodStandAt(u, f);
-        if (FoodDist(u.X, u.Z, x, z) > 1.5 && !GoTo(u, j, x, z)) return;
+        var wp = Buildings.Get(u.Target);
+        if (EntranceRules.HasEntrance(BuildingDatabase.Get(wp?.Def)))
+        {
+            if (!GoToDoor(u, j, wp, f)) return; // 0.39
+        }
+        else
+        {
+            var (x, z) = FoodStandAt(u, f);
+            if (FoodDist(u.X, u.Z, x, z) > 1.5 && !GoTo(u, j, x, z)) return;
+        }
         j.Moving = false;
         u.Activity = UnitActivity.Idle;
+    }
+
+    /// <summary>0.39: back to the workplace: its entrance (a field: its front side).</summary>
+    bool GoHomeDoor(Unit u, FoodJob j, Footprint f)
+    {
+        var wp = Buildings.Get(u.Target);
+        if (EntranceRules.HasEntrance(BuildingDatabase.Get(wp?.Def))) return GoToDoor(u, j, wp, f);
+        var (x, z) = FoodStandAt(u, f);
+        return GoTo(u, j, x, z);
     }
 
     /// <summary>How many of an item a building's storage still takes.</summary>

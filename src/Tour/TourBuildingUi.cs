@@ -382,7 +382,7 @@ public partial class Main
             bool inside = await WaitFor(() => !InGame || _session.Units.Get(millerId)?.Activity == UnitActivity.Inside, 90);
             bool baked = await WaitFor(() => !InGame || batch, FoodRules.MillSeconds + 20);
             int grainLeft = GameAuthority.StoredCount(_session.Buildings.Get(m.Id), FoodRules.Grain);
-            bool out_ = await WaitFor(() => !InGame || (_session.Units.Get(millerId) is { } mu && mu.Activity != UnitActivity.Inside), 45);
+            bool out_ = await WaitFor(() => !InGame || (_session.Units.Get(millerId) is { } mu && mu.Activity != UnitActivity.Inside), 45 + grainLeft / FoodRules.GrainPerBread * FoodRules.MillSeconds);
             _session.Buildings.Changed -= OnMill;
             _session.Actions.Send(new JobPriorityCommand("transport", 0));
             if (!InGame) return;

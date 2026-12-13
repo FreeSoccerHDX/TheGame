@@ -104,7 +104,7 @@ public static class Smith38Tests
         // The hut's door: the cell in front of the model front stays free like every entrance.
         Assert.True(EntranceRules.HasEntrance(hut), "the Holzfällerhütte has an entrance");
         var f = Footprint.Of(hut, 10, 10, 0);
-        Assert.True(EntranceRules.Cells(f, 0).SequenceEqual(new[] { (11, 9) }), "door cell in front of the middle of the −Z side (3×3)");
+        Assert.True(EntranceRules.Cells(f, 0).SequenceEqual(new[] { (11, 9), (12, 9) }), "door cells in front of the middle of the −Z side (4×4, 0.39)");
     }
 
     static void Rules()

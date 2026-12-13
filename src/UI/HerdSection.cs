@@ -81,7 +81,9 @@ public partial class HerdSection : PanelContainer
         _setting = false;
         _slaughter.TooltipText = $"Wächst die Herde über {k.Capacity}, schlachtet der Hirte das überzählige Tier ({k.MeatPerAnimal} Fleisch, {DisplayTexts.FoodPerPiece(HerdRules.Meat)}).";
         _buy.Text = $"{k.Animal} kaufen ({k.BuyCost} Nahrung)";
-        _buy.Disabled = h.Count >= k.Capacity;
+        string missing = PayRules.Missing(HerdRules.BuyPrice(k), PaySource.Of(session?.Village, VillageRules.TeamOf(b), session?.Inventory)); // 0.39
+        _buy.Disabled = h.Count >= k.Capacity || missing != null;
+        _buy.TooltipText = h.Count >= k.Capacity ? $"Kein Platz für weitere {k.Animals}" : missing ?? $"Bezahlt wird {PayRules.TextSources}.";
     }
 
     public override void _Process(double delta)

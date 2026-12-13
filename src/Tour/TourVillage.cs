@@ -178,6 +178,7 @@ public partial class Main
             GD.Print(Inv($"[auto] village: hover '{hover}', hero works {working} (progress {mid:0.00} after 4 s), cycles {HeroBuildCycles - cycles0}, finished {finished} ok={finished && working && mid > 0f && hover.StartsWith("Baustelle")}"));
 
             // 6) Tear a house site down: the cost goes back into the stockpile.
+            if (store.Count(team, Wood) < 40) _authority.Village.Add(team, Wood, 40 - store.Count(team, Wood)); // 0.39: a house costs 30
             int woodA = store.Count(team, Wood);
             menu.Open();
             menu.Select(houseDef.Id);
@@ -298,6 +299,11 @@ public partial class Main
             menu.Open();
             menu.Select(lagerDef.Id);
             await Frames(2);
+            if (store.Count(team, "item.wood") < 30) // 0.39: the storehouse costs 20 wood
+            {
+                _session.Actions.Send(new DebugGrantCommand("item.wood", 30 - store.Count(team, "item.wood")));
+                await WaitFor(() => !InGame || store.Count(team, "item.wood") >= 30, 5);
+            }
             int wood0 = store.Count(team, "item.wood");
             // Own workers of the workers step may still bring wood meanwhile: watch for the drop by the price.
             int woodLast = wood0;

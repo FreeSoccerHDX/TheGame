@@ -125,7 +125,7 @@ public static class JobRules
     /// <summary>Outputs are taken to a store from this many items on.</summary>
     public const int OutputCarryMin = 5;
     /// <summary>0.34: outputs of this item are taken from this many on (weapons one by one: troops wait for them).</summary>
-    public static int OutputCarryMinOf(string item) => GearRules.IsVillageWeapon(item) ? 1 : OutputCarryMin;
+    public static int OutputCarryMinOf(string item) => GearRules.IsVillageWeapon(item) || ToolMakingRules.IsWorkerTool(item) ? 1 : OutputCarryMin;
 
     public const string TextResting = "Ruht sich aus (Lager voll)";
     public const string TextWorking = "Arbeitet";
@@ -216,6 +216,8 @@ public static class JobRules
     {
         switch (u?.Order)
         {
+            case UnitOrder.Gather when u.Clearing: // 0.39: marked trees and rocks are torn down like a building
+                return JobCategory.Build;
             case UnitOrder.Gather:
                 return u.GatherKind == ResourceKind.Rock ? JobCategory.Stone : JobCategory.Wood;
             case UnitOrder.Build:

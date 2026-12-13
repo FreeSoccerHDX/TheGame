@@ -225,7 +225,7 @@ public static class WaysTests
         var site = a.Buildings.All.SingleOrDefault();
         Assert.True(plan != null && !plan.Done && PadRules.IsPad(plan) && site != null && site.Def == WayRules.LevelSite && plan.Site == site.Id && site.Construction == 0f,
             "a planned pad and its site");
-        Assert.Equal(16, a.VillageCount(Team, "item.wood"), "4 wood paid");
+        Assert.Equal(12, a.VillageCount(Team, "item.wood"), "8 wood paid");
         Assert.True(sink.Events.OfType<TerrainEditEvent>().Any(t => !t.Removed && t.ByNetId == Me), "plan broadcast");
         a.Handle(Me, new LevelGroundCommand(1, 1, 4, 3, 0));
         Assert.True(terrain.Count == 1 && sink.Events.OfType<NoticeEvent>().Any(n => n.Text == LevelToolRules.TextPlanned), "overlapping levelling refused");

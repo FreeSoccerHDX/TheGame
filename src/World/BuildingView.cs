@@ -59,7 +59,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         _store.Added += Add;
         _store.Removed += Remove;
         _store.Changed += Refresh;
-        foreach (var b in _store.All) Add(b);
+        foreach (var b in _store.All) _toShow.Enqueue(b.Id); // 0.39: in portions behind the loading screen (ShowQueued)
         AddChild(new SaplingView(_view, _store)); // 0.12: the forester's saplings (FoodModels.cs)
         AddChild(new PlantedTreeView(_view)); // 0.13: planted saplings and trees (PlantedTreeView.cs)
     }
@@ -78,6 +78,11 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
     public override void _Process(double delta)
     {
         using var prof = ModularSandbox.Game.Profiler.Scope("buildings"); // 0.15 profiler
+        if (_toShow.Count > 0) // 0.39: still loading; joints, paths and heights follow once when all are there
+        {
+            ShowQueued();
+            if (_toShow.Count > 0) return;
+        }
         UpdateLevelVisibility(delta);
         UpdateSiteBars(delta); // 0.13: progress bars above construction sites (BuildingViewSiteBars.cs)
         UpdateHeroBars(delta); // 0.13: the hero's work bar above the building (BuildingViewHeroBars.cs)
@@ -94,6 +99,33 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
     }
 
     // ---------------------------------------------------------------- placed buildings
+
+    readonly Queue<long> _toShow = new();
+    int _toShowAll = 1;
+
+    /// <summary>0.39: every building the world had when it was loaded has its model (the loading screen waits for it).</summary>
+    public bool Settled => _toShow.Count == 0;
+    /// <summary>0.39: share of these models, 0..1.</summary>
+    public float ShownShare => Settled ? 1f : 1f - (float)_toShow.Count / System.Math.Max(_toShowAll, _toShow.Count);
+
+    long _shownAt;
+
+    /// <summary>
+    /// 0.39: creates queued models for a part of a frame; hundreds at once froze the loading screen for seconds. As long as
+    /// the rest of the last frame took (100..200 ms: the bar still moves several times a second), so a big village does not wait for slow frames while tiles stream in.
+    /// </summary>
+    void ShowQueued()
+    {
+        _toShowAll = System.Math.Max(_toShowAll, _toShow.Count);
+        long now = System.Diagnostics.Stopwatch.GetTimestamp(), ms = System.Diagnostics.Stopwatch.Frequency / 1000;
+        long end = now + (_shownAt == 0 ? 30 * ms : System.Math.Clamp(now - _shownAt, 100 * ms, 200 * ms));
+        while (_toShow.TryDequeue(out long id))
+        {
+            if (!_nodes.ContainsKey(id) && _store.Get(id) is { } b) Add(b);
+            if (System.Diagnostics.Stopwatch.GetTimestamp() >= end) break;
+        }
+        _shownAt = System.Diagnostics.Stopwatch.GetTimestamp();
+    }
 
     void Add(Building b)
     {

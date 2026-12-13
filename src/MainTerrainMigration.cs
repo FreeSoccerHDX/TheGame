@@ -29,6 +29,7 @@ public partial class Main
         if (save?.Meta == null || save.Meta.GeneratorVersion >= WorldGenerator.Version) return;
         int old = save.Meta.GeneratorVersion;
         string backup = null;
+        LoadStep("Sicherung vor dem Gelände-Umbau …", 0.65f); // 0.39 (MainLoading.cs)
         try
         {
             SaveSystem.WaitForWrites("terrain");
@@ -39,6 +40,7 @@ public partial class Main
         {
             GD.PushWarning($"[terrain] backup before the 0.35 terrain failed: {e.Message}");
         }
+        LoadStep("Stelle altes Gelände um …", 0.7f); // 0.39
         var report = authority.ConvertTerrain035();
         save.Meta.GeneratorVersion = WorldGenerator.Version;
         TerrainConversion = report;

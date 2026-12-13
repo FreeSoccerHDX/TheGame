@@ -9,6 +9,11 @@ namespace ModularSandbox.Game;
 // takes the material of the best tool it can make (items.json "workerCost") from the stockpile — stone tools
 // need a finished Werkzeugmacher of its team ("workerStation") and are made there, wooden tools are carved on
 // the spot at the stockpile; with no material at all it works on with bare hands (slow) and looks again later.
+//
+// 0.39 (playtest "Werkzeugmacher soll wie die Waffenschmiede funktionieren"): the Werkzeugmacher is a workplace: one worker
+// makes the stone tools inside, on demand: for workers that miss a tool now, plus a small reserve in the stockpile of the
+// kinds the village uses (Wanted). He works like the smith (GameAuthority.Weapons.cs). A worker without a tool orders it
+// and works on with bare hands; only when nothing came for OrderWait seconds (nobody works there) he makes it himself as before.
 
 /// <summary>Numbers and texts of worker toolmaking (shared by authority, panel and tooltip).</summary>
 public static class ToolMakingRules
@@ -22,6 +27,49 @@ public static class ToolMakingRules
 
     /// <summary>Tool trip stages (Unit.MakeStage): to the stockpile, to the workshop with the material, making.</summary>
     public const byte StageStock = 0, StageStation = 1, StageCraft = 2;
+
+    // ---------------------------------------------------------------- 0.39: the toolmaker's workshop
+
+    static object _productsFor;
+    static IReadOnlyList<SmithProduct> _products = Array.Empty<SmithProduct>();
+
+    /// <summary>0.39: what the toolmaker makes: every tool whose "workerStation" is the Werkzeugmacher (best of a class first), from items.json.</summary>
+    public static IReadOnlyList<SmithProduct> Products
+    {
+        get
+        {
+            var all = ItemDatabase.All;
+            if (ReferenceEquals(all, _productsFor)) return _products;
+            _products = all.Where(d => Makeable(d) && d.WorkerStation == Toolmaker).OrderByDescending(d => d.ToolPower)
+                .Select(d => new SmithProduct(d.Id, d.WorkerCost.Where(c => c != null && c.Amount > 0).ToList(), Seconds(d))).ToList();
+            _productsFor = all;
+            return _products;
+        }
+    }
+
+    /// <summary>0.39: tools the toolmaker makes: carriers and the toolmaker bring them into the stockpile.</summary>
+    public static bool IsWorkerTool(string item)
+    {
+        foreach (var p in Products)
+            if (p.Item == item) return true;
+        return false;
+    }
+
+    /// <summary>Tools of a class kept ready in the stockpile (of the classes the village uses); below <see cref="ReserveLow"/> the workshop looks for a worker.</summary>
+    public const int Reserve = 2, ReserveLow = 1;
+    /// <summary>Most tools of a class the workshop makes ahead of the orders.</summary>
+    public const int MaxWanted = 12;
+    /// <summary>Seconds a worker waits for an ordered tool (working with bare hands) before he makes it himself.</summary>
+    public const double OrderWait = 60;
+    /// <summary>Sim seconds the toolmaker waits for the carriers when a worker waits for a tool (else WeaponRules.FetchWait).</summary>
+    public const double OrderFetchWait = 5;
+
+    /// <summary>How many tools of a class the village wants: the open orders plus the reserve if the class is in use.</summary>
+    public static int Wanted(int orders, bool used, int reserve) => Math.Min(MaxWanted, Math.Max(0, orders) + (used || orders > 0 ? reserve : 0));
+
+    public const string TextIdle = "Wartet auf einen Werkzeugmacher";
+    public const string TextFull = "Genug Werkzeug im Dorflager – neues wird gemacht, sobald es gebraucht wird";
+    public const string TextDetail = "Macht Werkzeug, wenn ein Arbeiter eins braucht, und hält wenige auf Vorrat:";
 
     /// <summary>True if workers can make this tool (it has a worker cost).</summary>
     public static bool Makeable(ItemDef def) => def != null && def.IsTool && def.WorkerCost is { Count: > 0 };

@@ -12,7 +12,7 @@ namespace ModularSandbox;
 
 // 0.36 economy (agent G): tour step "economy36" and MP step "economy36" (tools/mp_test.ps1 group economy36).
 // Priority and switched-off saplings in a forester's window, the store upgrade in the town centre's "Lager" page
-// (reserved materials, "Fehlt", level 1), the store handling time of a worker, handcraft ingredients taken at the start.
+// (0.39: paid, the material is already there, level 1), the store handling time of a worker, handcraft ingredients taken at the start.
 public partial class Main
 {
     async Task TourEconomy36(string dir)
@@ -80,7 +80,7 @@ public partial class Main
             GD.Print($"[auto] economy36: forester window {winOpen}, settings shown {shown}, priority {F()?.Priority}, switches '{toggles}' ok={winOpen && shown && toggled && applied && toggles.Contains("gesperrt")}");
             _hud.Storage.Close();
 
-            // 2) Town centre "Lager" page: the store upgrade reserves its materials, carriers bring them, then level 1.
+            // 2) Town centre "Lager" page: the store upgrade is paid; 0.39: nothing is "missing", builders can start at once; then level 1.
             _session.Actions.Send(new DebugTroopsCommand("unlock", "tech.storage_pits"));
             await WaitFor(() => _session.Tech.Modifier(team, StoreRules.KeyLevels) >= 1, 5);
             var tdef = BuildingDatabase.Get(tc.Def);
@@ -99,7 +99,7 @@ public partial class Main
             if (vw != null && level0 < StoreRules.MaxCapacityLevel && _authority.StoreMaxLevel(team) > level0)
             {
                 started = vw.StoreUpgrade.PressCapacity();
-                reserved = await WaitFor(() => _session.Buildings.Get(tc.Id)?.UpgradeMissing != null, 5);
+                reserved = await WaitFor(() => _session.Buildings.Get(tc.Id) is { Upgrade: not null, UpgradeMissing: null, UpgradeWait: null }, 5);
                 await Wait(0.5);
                 missing = vw.StoreUpgrade.DetailText.Replace('\n', '|');
                 await Shot(dir, "economy36_store");
@@ -107,7 +107,7 @@ public partial class Main
             }
             bool leveled = await WaitFor(() => StoreRules.CapacityLevel(_session.Buildings.Get(tc.Id)) > level0, 5);
             int capAfter = _authority.StorageCapacity(team, "item.wood");
-            GD.Print($"[auto] economy36: store upgrade started {started}, reserved {reserved} ('{missing}'), level {level0} -> {StoreRules.CapacityLevel(tc)}, wood capacity {capBefore} -> {capAfter} ok={started && reserved && missing.Contains("Fehlt") && leveled && capAfter > capBefore}");
+            GD.Print($"[auto] economy36: store upgrade started {started}, material on site {reserved} ('{missing}'), level {level0} -> {StoreRules.CapacityLevel(tc)}, wood capacity {capBefore} -> {capAfter} ok={started && reserved && missing.Length > 0 && !missing.Contains("ehlt") && leveled && capAfter > capBefore}");
             vw?.Close();
 
             // 3) A worker hands in 10 wood at the town centre: it takes the store handling time.
@@ -213,7 +213,7 @@ public partial class Main
             GD.Print($"[mp] economy36: settings forester #{forester.Id} priority {F()?.Priority} disabled {string.Join(",", F()?.Disabled ?? new HashSet<string>())} ok={set}");
             if (!InGame) return;
 
-            // Store upgrade of the own town centre: reserved (stock goes down, "Fehlt" on the mirror), then level 1.
+            // Store upgrade of the own town centre: paid (stock goes down); 0.39: the material is there already (no "Fehlt" on the mirror), then level 1.
             var tc = _session.Buildings.All.FirstOrDefault(b => b.Def == VillageRules.TownCenter && b.Construction == null && VillageRules.TeamOf(b) == team);
             if (tc == null)
             {
@@ -234,7 +234,7 @@ public partial class Main
             var all0 = cost.Select(cc => cc.Item).Distinct().ToDictionary(i => i, i => _session.Village.Count(team, i));
             _session.Actions.Send(new UpgradeBuildingCommand(tc.Id, Kind: StoreRules.KindCapacity));
             Building T() => _session.Buildings.Get(tc.Id);
-            bool reserved = await WaitFor(() => !InGame || (T()?.UpgradeKind == StoreRules.KindCapacity && T()?.UpgradeMissing != null), 8);
+            bool reserved = await WaitFor(() => !InGame || (T()?.UpgradeKind == StoreRules.KindCapacity && T()?.UpgradeMissing == null), 8);
             // 0.36: read at once (the stock sync comes with the reservation); miners or haulers of earlier steps may refill
             // the stock within seconds, so any cost item that went down counts.
             await WaitFor(() => !InGame || all0.Any(kv => _session.Village.Count(team, kv.Key) < kv.Value), 3);
@@ -248,7 +248,7 @@ public partial class Main
             string missing = UpgradeSupplyRules.MissingText(T());
             _session.Actions.Send(new DebugUpgradeCommand(tc.Id, 1000));
             bool leveled = await WaitFor(() => !InGame || StoreRules.CapacityLevel(T()) == level0 + 1 && T()?.Upgrade == null, 8);
-            GD.Print($"[mp] economy36: store #{tc.Id} reserved {reserved} (Fehlt: {missing}; {key} {stock0} -> {stock1}), level {level0} -> {StoreRules.CapacityLevel(T())} ok={reserved && missing.Length > 0 && stock1 < stock0 && leveled}");
+            GD.Print($"[mp] economy36: store #{tc.Id} paid, material on site {reserved} (Fehlt: '{missing}'; {key} {stock0} -> {stock1}), level {level0} -> {StoreRules.CapacityLevel(T())} ok={reserved && missing.Length == 0 && stock1 < stock0 && leveled}");
             if (!InGame) return;
 
             // Handcraft: the ingredients leave the inventory when the unit starts and come back on cancel.

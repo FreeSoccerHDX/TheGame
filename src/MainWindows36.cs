@@ -16,6 +16,7 @@ public partial class Main
         if (_windows36Registered) return;
         _windows36Registered = true;
         WorkAreaSection.Register();
+        FuelSection.Register(); // 0.39: fuel order, wood reserve (FuelSection.cs)
         OccupantsSection.Register();
         OccupantsSection.KickPressed += id => _world?.Units?.SelectOnly(id); // he comes out selected: the player gives the order
     }

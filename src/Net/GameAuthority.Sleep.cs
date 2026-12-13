@@ -139,7 +139,8 @@ public sealed partial class GameAuthority
             return;
         }
         var f = house.GetFootprint();
-        if (f.DistanceTo(u.X, u.Z) <= UnitRules.BuildingReach)
+        var way = WalkToDoor(u, b, house, f, dt); // 0.39: at the entrance (GameAuthority.Entrances.cs)
+        if (way == WalkResult.Arrived)
         {
             StopWalking(b);
             Face(u, f.CenterX - u.X, f.CenterZ - u.Z);
@@ -149,8 +150,7 @@ public sealed partial class GameAuthority
             WorkerSlept?.Invoke(u, house, true);
             return;
         }
-        var (sx, sz) = StandAt(u, f);
-        if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed) WakeUp(u); // no way there: wait at work as before
+        if (way == WalkResult.Failed) WakeUp(u); // no way there: wait at work as before
     }
 
     /// <summary>StepUnits: a sleeping worker; true = sleeps on (only a timer compare), false = woke (the normal step runs).</summary>
@@ -184,6 +184,7 @@ public sealed partial class GameAuthority
         if (b == null || b.Construction != null) return true; // the order ends when he is back
         if (b.Def == FoodRules.Mill) return MillCanGrind(b);
         if (b.Def == SawmillRules.Sawmill) return SawmillCanSaw(b);
+        if (SmeltRules.Is(b.Def)) return SmeltReady(b) || SmeltFetchable(b); // 0.39
         if (b.Def == PowerRules.SteamEngine) return !b.Off && (Count(b, PowerRules.SteamFuel) > 0 || b.BurnLeft > 0);
         return null;
     }
@@ -195,6 +196,7 @@ public sealed partial class GameAuthority
         long home = u.Home;
         var house = Buildings.Get(home);
         bool wasIn = u.Activity == UnitActivity.Inside;
+        if (wasIn) PlaceAtDoor(u, house); // 0.39
         Mark(u, () =>
         {
             u.Home = 0;

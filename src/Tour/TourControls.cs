@@ -173,7 +173,7 @@ public partial class Main
             // 3) Placement beyond the reach.
             rig.ZoomTo(30f, 58f);
             await Wait(0.6);
-            store.Add(team, "item.wood", 100);
+            store.Add(team, "item.wood", 200);
             store.Add(team, "item.stone", 40);
             store.Add(team, "item.planks", 20);
             menu.Open();

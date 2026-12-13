@@ -475,15 +475,16 @@ public static class MilitaryRules
     /// Null if one more soldier of <paramref name="def"/> may be queued at a building with <paramref name="queued"/> in its queue,
     /// else the German reason: queue full, no room (population + all queues reach the housing limit), stock short.
     /// </summary>
-    public static string TrainProblem(TroopDef def, int queued, int population, int allQueued, int capacity, Func<string, int> stock)
+    public static string TrainProblem(TroopDef def, int queued, int population, int allQueued, int capacity, Func<string, int> stock) =>
+        TrainProblem(def, queued, population, allQueued, capacity, new PaySource(stock, null));
+
+    /// <summary>0.39: the same with the stockpile and the player's backpack (null = free, rule tests without a village).</summary>
+    public static string TrainProblem(TroopDef def, int queued, int population, int allQueued, int capacity, PaySource from)
     {
         if (def == null) return TextNotTroopBuilding;
         if (queued >= MaxQueue) return TextQueueFull;
         if (population + allQueued >= capacity) return TextNoRoom;
-        var missing = def.Cost.Where(c => c.Amount > 0 && (stock?.Invoke(c.Item) ?? 0) < c.Amount).ToList();
-        if (missing.Count > 0)
-            return "Dem Dorf fehlen: " + string.Join(", ", missing.Select(c => $"{c.Amount - (stock?.Invoke(c.Item) ?? 0)} {VillageRules.NameOf(c.Item)}"));
-        return null;
+        return from == null ? null : PayRules.Missing(def.Cost, from);
     }
 
     // ---------------------------------------------------------------- texts

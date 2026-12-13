@@ -51,7 +51,7 @@ public partial class Main
             await RampShot(dir, "ramp_vorher", sx, sz, side);
 
             // The build menu's ramp tool: start at the bottom, the cursor on the top end.
-            _authority.VillageDeposit(team, "item.wood", 40);
+            _authority.VillageDeposit(team, "item.wood", 80);
             menu.Open();
             menu.Select(RampRules.SiteDef);
             await Frames(2);
@@ -279,8 +279,8 @@ public partial class Main
         try
         {
             _session.Actions.Send(new JobPriorityCommand("build", 0)); // the hero alone
-            if (_session.Village.Count(team, "item.wood") < 10) _session.Actions.Send(new DebugGrantCommand("item.wood", 12));
-            await WaitFor(() => !InGame || _session.Village.Count(team, "item.wood") >= 10, 5);
+            if (_session.Village.Count(team, "item.wood") < 20) _session.Actions.Send(new DebugGrantCommand("item.wood", 22));
+            await WaitFor(() => !InGame || _session.Village.Count(team, "item.wood") >= 20, 5);
             if (!InGame) return;
             // The allowed ramp near the figure that changes the ground most.
             // (Searched up to 40 m away: the spawn of the test world is nearly flat; refusals are counted for the log.)

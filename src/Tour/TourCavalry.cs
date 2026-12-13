@@ -52,7 +52,7 @@ public partial class Main
             tech.Raise(team);
             var sdef = BuildingDatabase.Get(MilitaryRules.Stable);
             _authority.VillageDeposit(team, "item.wood", 300);
-            _authority.VillageDeposit(team, "item.stone", 100);
+            _authority.VillageDeposit(team, "item.stone", 200);
             _authority.VillageDeposit(team, "item.planks", 60); // 0.36: Handwerk research costs planks
             _authority.VillageDeposit(team, "item.bread", 120);
             _authority.VillageDeposit(team, "item.apple", 120);
@@ -489,7 +489,7 @@ public partial class Main
                 int sx = (int)Math.Floor(p.WorldX) + 3, sz = (int)Math.Floor(p.WorldZ) - 2;
                 _session.Actions.Send(new DebugTroopsCommand("building", MilitaryRules.Stable, sx, sz));
                 _session.Actions.Send(new DebugTroopsCommand("building", MilitaryRules.Barracks, sx - 9, sz));
-                _session.Actions.Send(new DebugTroopsCommand("building", WarAcademyRules.WarAcademy, sx - 9, sz - 5)); // 0.37: Reiterei is researched there
+                _session.Actions.Send(new DebugTroopsCommand("building", WarAcademyRules.WarAcademy, sx - 9, sz - 7)); // 0.37: Reiterei is researched there; 0.39: 6×6
                 _session.Actions.Send(new DebugGrantCommand(VillageRules.Food, 400));
                 _session.Actions.Send(new DebugGrantCommand("item.wood", 400));
                 _session.Actions.Send(new DebugGrantCommand("item.stone", 120));
@@ -499,7 +499,7 @@ public partial class Main
                 var stable = _session.Buildings.All.FirstOrDefault(b => b.Def == MilitaryRules.Stable && b.X == sx && b.Z == sz);
                 var barracks = _session.Buildings.All.FirstOrDefault(b => b.Def == MilitaryRules.Barracks && b.X == sx - 9 && b.Z == sz);
                 Building academy = null;
-                await WaitFor(() => !InGame || (academy = _session.Buildings.All.FirstOrDefault(b => b.Def == WarAcademyRules.WarAcademy && b.X == sx - 9 && b.Z == sz - 5)) != null, 10);
+                await WaitFor(() => !InGame || (academy = _session.Buildings.All.FirstOrDefault(b => b.Def == WarAcademyRules.WarAcademy && b.X == sx - 9 && b.Z == sz - 7)) != null, 10);
                 if (stable == null || barracks == null || academy == null)
                 {
                     GD.Print("[mp] cavalry: Stall, Kaserne or Kriegsakademie missing ok=False");

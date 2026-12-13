@@ -291,7 +291,7 @@ public static class EventRules
 
     /// <summary>0.33: does the entry belong to <paramref name="team"/>?</summary>
     public static bool Of(EventEntry e, int team) => e != null && TeamOf(e.Team) == TeamOf(team);
-    public const string TextTooPoor = "Nicht genug im Lager";
+    public const string TextTooPoor = "Das könnt ihr nicht bezahlen";
 
     /// <summary>Season index (0 = spring) of a world day.</summary>
     public static int SeasonOf(int day, int seasonDays) => ((Math.Max(1, day) - 1) / Math.Max(1, seasonDays)) % 4;
@@ -347,6 +347,10 @@ public static class EventRules
         }
         return candidates.LastOrDefault(e => e.Weight > 0);
     }
+
+    /// <summary>0.39: the cost of a choice for the shared payment rules (PayRules).</summary>
+    public static List<BuildCost> Price(EventChoiceDef choice) =>
+        (choice?.Cost ?? new()).Select(c => new BuildCost { Item = c.Item, Amount = c.Amount }).ToList();
 
     /// <summary>True when the stock covers the choice's cost.</summary>
     public static bool Affordable(EventChoiceDef choice, Func<string, int> stock) =>

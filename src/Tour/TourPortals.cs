@@ -267,7 +267,7 @@ public partial class Main
         }
         _authority.VillageDeposit(team, "item.stone", 50);
         _session.Actions.Send(new DebugGrantCommand(VillageRules.Food, 200));
-        _authority.VillageDeposit(team, "item.wood", 100);
+        _authority.VillageDeposit(team, "item.wood", 200);
         _session.Actions.Send(new PortalCommand("bind", cId, bId));
         var ids = Spawn();
         _session.Actions.Send(new UnitOrderCommand(ids, UnitOrder.Build, pcf.CenterX, pcf.CenterZ, null, cId));

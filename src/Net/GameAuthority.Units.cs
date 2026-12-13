@@ -95,12 +95,22 @@ public sealed partial class GameAuthority
         public double NextFoodCheck;
         /// <summary>0.36: the store handling time of the current hand-in/take-out has been waited (StoreHandlingWait).</summary>
         public bool Handled;
+        // 0.39 (GameAuthority.Builders39.cs): a builder's load (decision, chosen store) and the site he carries upgrade material to.
+        public int LoadPlan;
+        public Building LoadStore;
+        public long SiteLoad;
         // 0.36 (agent F, GameAuthority.WaitReasons.cs / WorkerSafety.cs): wait reason renewal, the felling bag to carry
         // away, the length of the path just found (targets behind long detours are skipped).
         public double WaitStamp;
         public string WaitSeen;
         public long HaulPile;
         public double PathLength = -1, PathStraight;
+        // 0.39 (GameAuthority.Entrances.cs): building whose entrance the unit could not reach: it uses the nearest side until then.
+        public long SideDoor;
+        /// <summary>0.39: JobTime of the worker's open order at the toolmaker (NaN = none).</summary>
+        public double ToolOrderAt = double.NaN;
+        public double SideUntil;
+        public int SideTurn;
     }
 
     readonly Dictionary<long, UnitBrain> _brains = new();
@@ -224,7 +234,7 @@ public sealed partial class GameAuthority
             {
                 var b = Buildings.Get(c.Target);
                 if (b == null) return 0;
-                if (!SiteCheck(b) && !(ConstructionSiteOverride == null && DemolishRules.Running(b))) // 0.34: a tear-down takes builders like a site
+                if (!SiteCheck(b) && !WorkForBuilders(b, team)) // 0.34: a tear-down takes builders like a site; 0.39: an upgrade or a repair too (GameAuthority.Builders39.cs)
                 {
                     // 0.13: a workplace employs the ordered workers at once, up to its free slots (GameAuthority.Orders.cs).
                     var hired = EmployOrdered(b, units);
@@ -235,7 +245,7 @@ public sealed partial class GameAuthority
                     for (int i = 0; i < rest.Count; i++)
                     {
                         var (ox, oz) = UnitRules.FormationOffset(i, rest.Count);
-                        var (sx, sz) = StandAt(rest[i], f);
+                        var (sx, sz) = DoorFor(rest[i], b, f); // 0.39: in front of the entrance
                         Reset(rest[i], UnitOrder.Move);
                         rest[i].GoalX = sx + ox * 0.5;
                         rest[i].GoalZ = sz + oz * 0.5;
@@ -275,6 +285,7 @@ public sealed partial class GameAuthority
 
     void Reset(Unit u, UnitOrder order)
     {
+        DoorOnReset(u); // 0.39: out of a building at its entrance (GameAuthority.Entrances.cs)
         SleepOnReset(u); // 0.34: a new order wakes a sleeping worker (GameAuthority.Sleep.cs)
         JobsOnReset(u); // 0.12: ends employment and rest, a new order is not automatic (GameAuthority.Jobs.cs)
         u.Order = order;
@@ -285,6 +296,7 @@ public sealed partial class GameAuthority
         ToolsOnReset(u); // 0.15: a tool trip ends, taken material goes back (GameAuthority.ToolMaking.cs)
         u.Fetching = false; // 0.13
         var b = Brain(u);
+        EndBuilderErrand(b); // 0.39 (GameAuthority.Builders39.cs)
         b.HasGoal = false;
         b.Path = null;
         b.Timer = 0;
@@ -549,9 +561,9 @@ public sealed partial class GameAuthority
             return;
         }
         if (b.HaulPile != 0 && HaulFellingStep(u, b, dt)) return; // 0.36: what the felled tree dropped goes to the store first
-        if (u.Node is not { } id || !NodeFactsOf(b, id, out var facts) || facts.Def == null || NodeGone(id))
+        if (u.Node is not { } id || !NodeFactsOf(b, id, out var facts) || facts.Def == null || NodeGone(id) || (Clears(u) && !StillMarked(u, id)))
         {
-            if (!NextNode(u, b))
+            if (!(Clears(u) ? NextClearNode(u) : NextNode(u, b))) // 0.39: marked nodes only (GameAuthority.ClearMarks.cs)
             {
                 if (u.CarryCount > 0) Mark(u, () => u.Delivering = true);
                 else SetIdle(u);
@@ -562,6 +574,7 @@ public sealed partial class GameAuthority
         if (Dist(u.X, u.Z, facts.X, facts.Z) <= reach)
         {
             StopWalking(b);
+            if (u.Clearing) JobOf(u).ClearFails = 0; // 0.39: not shut in
             u.Activity = UnitActivity.Work;
             Face(u, facts.X - u.X, facts.Z - u.Z);
             b.Timer += dt;
@@ -569,7 +582,7 @@ public sealed partial class GameAuthority
             if (u.Fetching) return; // 0.13: no tool, the stockpile has one
             int strikes = (int)Math.Floor(b.Timer / cycle);
             if (strikes <= 0) return;
-            if (DepositOverride == null && GatherFull(u, facts.Def, fresh: false))
+            if (DepositOverride == null && !Clears(u) && GatherFull(u, facts.Def, fresh: false))
             {
                 b.Timer = 0;
                 StoreBlocked(u); // 0.12: the store is full; 0.15: automatic gatherers look for other work (GameAuthority.JobLogic.cs)
@@ -592,14 +605,19 @@ public sealed partial class GameAuthority
             return;
         }
         b.Timer = 0;
-        if (u.Auto && u.CarryCount == 0 && DepositOverride == null && GatherFull(u, facts.Def, fresh: false))
+        if (u.Auto && !u.Clearing && u.CarryCount == 0 && DepositOverride == null && GatherFull(u, facts.Def, fresh: false))
         {
             StoreBlocked(u); // 0.15: the store filled while it walked to the node: no use going on
             return;
         }
         var (sx, sz) = StandNear(u, facts.X, facts.Z, facts.ReachRadius + UnitRules.Radius + 0.3);
-        if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed || (u.Auto && LongDetour(b))) // 0.36: not up and down a slope for a tree
+        if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed || (u.Auto && !u.Clearing && LongDetour(b))) // 0.36: not up and down a slope for a tree
         {
+            if (Clears(u))
+            {
+                ClearUnreachable(u, id); // 0.39: this mark again later
+                return;
+            }
             b.Skip.Add(id); // unreachable: the next one
             Mark(u, () => u.Node = null);
         }
@@ -627,10 +645,11 @@ public sealed partial class GameAuthority
         // The load: the main yield (the first per-unit drop); everything else lands on a pile at the node.
         string main = node.Def.PerUnit is { Count: > 0 } per ? per[0]?.Item : null;
         var overflow = new List<ItemStack>();
+        bool leave = ClearYieldToPile(u, main); // 0.39: store full: a marked node is cleared all the same
         foreach (var d in drops)
         {
             int put = 0;
-            if (d.Item == main && (u.Carry == null || u.Carry == d.Item))
+            if (d.Item == main && !leave && (u.Carry == null || u.Carry == d.Item))
             {
                 put = d.Count; // 0.15: all of the main yield goes into the hands (a load may end a little over the capacity), nothing chopped is left lying
                 if (put > 0)
@@ -724,9 +743,11 @@ public sealed partial class GameAuthority
             return true;
         }
         if (!u.Delivering) Mark(u, () => u.Delivering = true);
+        if (ClearLoadBlocked(u, b)) return true; // 0.39: no room: put down, the clearing goes on
         if (b.Wait > 0)
         {
             u.Activity = b.Handled ? UnitActivity.Work : UnitActivity.Idle; // 0.36: handing in at the store
+            if (b.Handled && b.Drop != null) KeepOutside(u, b.Drop, b.DropFoot); // 0.39: the crowd pushes
             return false;
         }
         var drop = CachedDropOff(u, b, out var f);
@@ -740,7 +761,8 @@ public sealed partial class GameAuthority
             return false;
         }
         if (u.NoDropOff) Mark(u, () => u.NoDropOff = false);
-        if (f.DistanceTo(u.X, u.Z) <= UnitRules.BuildingReach)
+        var way = WalkToDoor(u, b, drop, f, dt); // 0.39: at the entrance side
+        if (way == WalkResult.Arrived)
         {
             StopWalking(b);
             u.Activity = UnitActivity.Idle;
@@ -762,9 +784,13 @@ public sealed partial class GameAuthority
                     u.Delivering = false;
                 }
             });
-            if (u.CarryCount > 0 && DepositOverride == null && FreeOf(u.Team, item, fresh: true) <= 0) StoreBlocked(u); // 0.12: full, rest; 0.15: other work
+            if (u.CarryCount > 0 && DepositOverride == null && FreeOf(u.Team, item, fresh: true) <= 0)
+            {
+                if (Clears(u)) PutDownLoad(u, b); // 0.39
+                else StoreBlocked(u);
+            } // 0.12: full, rest; 0.15: other work
             else if (u.CarryCount > 0) b.Wait = 2.0; // the stockpile took less: try again later
-            else if (accepted > 0 && b.HaulPile == 0 && EndsAfterLoad(u)) // 0.36: the felling bag still belongs to this load
+            else if (accepted > 0 && b.HaulPile == 0 && !u.Clearing && EndsAfterLoad(u)) // 0.36: the felling bag still belongs to this load
             {
                 EndOrderAfterLoad(u); // 0.30 level 0: one load, then wait for the next order (GameAuthority.WorkerMind.cs)
                 return false;
@@ -780,9 +806,13 @@ public sealed partial class GameAuthority
             return u.CarryCount == 0;
         }
         b.Handled = false;
-        var (sx, sz) = StandAt(u, f);
-        if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed)
+        if (way == WalkResult.Failed)
         {
+            if (Clears(u)) // 0.39: no way to the store
+            {
+                PutDownLoad(u, b);
+                return true;
+            }
             Mark(u, () => u.NoDropOff = true);
             b.Wait = 3.0;
         }
@@ -809,6 +839,7 @@ public sealed partial class GameAuthority
             return;
         }
         var f = site.GetFootprint();
+        if (BuilderErrand(u, b, site, f, dt)) return; // 0.39: his load, upgrade material (GameAuthority.Builders39.cs)
         if (f.DistanceTo(u.X, u.Z) <= UnitRules.BuildingReach)
         {
             StopWalking(b);
@@ -819,7 +850,7 @@ public sealed partial class GameAuthority
             {
                 b.Timer -= 1.0;
                 bool done = !SiteCheck(site) ? (DemolishRules.Running(site) ? DemolishStep(u, site) // 0.34 tear-down (GameAuthority.Demolish.cs)
-                        : !DefenseRules.NeedsRepair(site) && UpgradeRunning(site) ? UpgradeStep(u, site) : RepairStep(u, site)) // 0.14 repair, 0.15 upgrade
+                        : UpgradeFirst(site) ? UpgradeStep(u, site) : RepairStep(u, site)) // 0.14 repair, 0.15 upgrade
                     : BuildWork(site.Id, UnitRules.BuildWorkPerSecond);
                 UnitBuilt?.Invoke(u, site.Id, done);
             }
@@ -889,7 +920,7 @@ public sealed partial class GameAuthority
 
     bool DropOffCheck(Building b) => DropOffOverride?.Invoke(b) ?? IsDropOff(b);
     bool SiteCheck(Building b) => ConstructionSiteOverride?.Invoke(b) ?? IsConstructionSite(b);
-    int Deposit(int team, string item, int count) => DepositOverride?.Invoke(team, item, count) ?? VillageDeposit(team, item, count);
+    int Deposit(int team, string item, int count) => DepositOverride?.Invoke(team, item, count) ?? StoreInVillage(team, item, count); // 0.39: also the toolmaker's tools
     bool BuildWork(long id, double seconds) => BuildWorkOverride?.Invoke(id, seconds) ?? AddBuildWork(id, seconds);
 
     Building NearestBuilding(Unit u, Func<Building, bool> test, double maxDistance)

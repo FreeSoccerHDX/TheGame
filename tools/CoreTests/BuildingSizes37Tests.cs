@@ -70,14 +70,14 @@ public static class BuildingSizes37Tests
             double fx = def.SizeX / (double)old.X, fz = def.SizeZ / (double)old.Z;
             if (id == MineRules.Mine) Assert.Equal((5, 4), (def.SizeX, def.SizeZ), "mine 5×4: wider along the rock wall only (a 6×6 mine rarely fit a wall, MineRules.CliffFit)");
             else Assert.True(fx >= 1.3 && fx <= 2.0 && fz >= 1.3 && fz <= 2.0, $"{id}: {old.X}×{old.Z} -> {def.SizeX}×{def.SizeZ} grows 1.3..2×");
-            if (old == (2, 2) && id != VillageRules.House && id != VillageRules.Storehouse) Assert.Equal((3, 3), (def.SizeX, def.SizeZ), $"{id}: former 2×2 -> 3×3");
+            if (old == (2, 2) && !BuildingSizeRules.OldSizes39.ContainsKey(id) && id != VillageRules.House && id != VillageRules.Storehouse) Assert.Equal((3, 3), (def.SizeX, def.SizeZ), $"{id}: former 2×2 -> 3×3");
             Assert.True(def.SizeX <= BuildRules.MaxSize && def.SizeZ <= BuildRules.MaxSize, $"{id} within MaxSize");
             // Balance: hit points and the construction crew from the 0.36 footprint.
             if (!(def.Health > 0)) Assert.Near(DefenseRules.BaseHealth + DefenseRules.HealthPerCell * old.X * old.Z, DefenseRules.MaxHealth(def), 1e-3, $"{id}: health as in 0.36");
             Assert.Equal(Math.Clamp((old.X * old.Z + 2) / 3, 2, 6), JobRules.SiteWorkers(def), $"{id}: site crew as in 0.36");
             // The model scales uniformly to the new footprint (house and Lager are drawn for 4×4).
             float s = BuildingSizeRules.ModelScale(def, def.Model ?? def.Id);
-            bool redrawn = id == VillageRules.House || id == VillageRules.Storehouse;
+            bool redrawn = id == VillageRules.House || id == VillageRules.Storehouse || id == ForestryRules.WoodcutterHut; // 0.39: the hut too
             Assert.Near(redrawn ? 1.0 : Math.Min(fx, fz), s, 1e-4, $"{id}: model scale");
             Assert.True(def.Height >= 2f, $"{id}: height grew with it ({def.Height})");
         }

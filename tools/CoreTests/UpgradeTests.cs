@@ -132,7 +132,7 @@ public static class UpgradeTests
         var def = BuildingDatabase.Get(mill.Def);
         w.A.Handle(NetConst.HostNetId, new UpgradeBuildingCommand(mill.Id));
         Assert.True(mill.Upgrade == null, "no upgrade without materials");
-        Assert.True(w.Sink.Events.OfType<NoticeEvent>().Any(n => n.Text.Contains("fehlen")), "notice about the missing materials");
+        Assert.True(w.Sink.Events.OfType<NoticeEvent>().Any(n => n.Text.StartsWith("Es fehlt: ")), "notice about the missing materials");
         var cost = UpgradeRules.Cost(def, 2);
         Grant(w, 100, 100);
         w.A.Handle(NetConst.HostNetId, new UpgradeBuildingCommand(mill.Id));

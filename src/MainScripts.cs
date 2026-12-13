@@ -28,7 +28,7 @@ public partial class Main
         var sources = ModLoader.ActiveScripts();
         if (sources.Count > 0) authority.LoadScripts(sources);
         GD.Print($"[scripts] {sources.Count} scripts of the active mods, {authority.Scripts?.Running ?? 0} running; scripts run only here (authority)");
-        BindScriptDebug();
+        // 0.39: no UI here (this runs on the loading thread); StartGame calls BindScriptDebug (MainLoading.cs).
     }
 
     static void OnScriptLog(string text) => GD.Print($"[scripts] {text}");

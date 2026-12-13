@@ -21,6 +21,7 @@ public partial class LoadingScreen : Control
         "Tipp: V wechselt zwischen Direktsteuerung (WASD, Blick zur Maus) und Zielklick.",
         "Tipp: Linksklick auf einen Baum, Felsen oder Beutel – die Figur läuft hin und baut ab bzw. hebt auf.",
         "Tipp: Rechtsklick lässt die Figur dorthin laufen. Halte die rechte Maustaste gedrückt, und sie folgt dem Zeiger.",
+        "Tipp: In Höhlen läufst du nur mit den Bewegungstasten. Beutel, Truhe und Ausgang benutzt du mit Linksklick, wenn du nah genug bist.",
         "Tipp: Bäume fällst du mit einer Axt, Felsen baust du mit einer Spitzhacke ab. Gefällte Bäume wachsen nur langsam von selbst nach – ein Förster pflanzt Setzlinge schneller nach.",
         "Tipp: Tastenbelegung, Lautstärke und Grafik stellst du unter „Optionen“ im Pausen- oder Hauptmenü ein.",
         "Tipp: I öffnet das Inventar. Ziehe einen Stapel aus dem Fenster, um ihn abzulegen; Rechtsklick teilt einen Stapel.",
@@ -54,14 +55,22 @@ public partial class LoadingScreen : Control
         box.AddChild(_tip);
     }
 
-    public void Begin(string worldName, string detail)
+    /// <summary>The text of the running step and the bar 0..1 (tests).</summary>
+    public string StatusText => _status.Text;
+    public double Progress => _bar.Value;
+
+    /// <summary>The world shown in the second line.</summary>
+    public void SetWorld(string worldName, string detail) => _world.Text = string.IsNullOrEmpty(detail) ? worldName : $"{worldName} · {detail}";
+
+    /// <summary>Shows the screen at once; 0.39: <paramref name="status"/> is the first step.</summary>
+    public void Begin(string worldName, string detail, string status = "Gelände wird erzeugt …")
     {
         _fade?.Kill();
         Modulate = Colors.White;
         Visible = true;
-        _world.Text = $"{worldName} · {detail}";
+        SetWorld(worldName, detail);
         _bar.Value = 0;
-        _status.Text = "Gelände wird erzeugt …";
+        _status.Text = status;
         _tip.Text = Tips[GD.Randi() % Tips.Length];
     }
 

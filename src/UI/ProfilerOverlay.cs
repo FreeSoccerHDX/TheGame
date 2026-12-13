@@ -62,7 +62,7 @@ public partial class ProfilerOverlay : VBoxContainer
         ["units.coarse"] = "ferne (grob)", ["units.search"] = "Pfadsuche", ["units.separate"] = "Abstoßung",
         ["units.net"] = "Netz-Abgleich", ["units.classify"] = "Einteilung", ["food"] = "Nahrung", ["forestry"] = "Forst", ["economy"] = "Lager & Ausbau",
         ["herds"] = "Herden", ["combat"] = "Kampf", ["defense"] = "Verteidigung", ["military"] = "Militär", ["hero_down"] = "Helden besiegt",
-        ["player_health"] = "Helden-Leben", ["upgrades"] = "Ausbau, Sägewerk", ["hero_skills"] = "Helden-Skills, Auren", ["other"] = "übrige Systeme", ["tick:terrain"] = "Rampen (Gelände)", ["caves"] = "Höhlen", ["factions"] = "NPC-Fraktionen", ["conquest"] = "Belagerungen (Lager, Siedlungen)", ["world_events"] = "Ereignisse", ["intelligence"] = "Arbeiter-Regeln", ["stock_history"] = "Lager-Verlauf", ["scripts"] = "Skript-Mods", ["seasons"] = "Jahreszeiten, Blitze", ["waypoints"] = "Wegpunkte", ["portals"] = "Portale", ["weapons"] = "Waffenschmiede", // 0.34: weapons
+        ["player_health"] = "Helden-Leben", ["upgrades"] = "Ausbau, Sägewerk", ["hero_skills"] = "Helden-Skills, Auren", ["other"] = "übrige Systeme", ["tick:terrain"] = "Rampen (Gelände)", ["caves"] = "Höhlen", ["factions"] = "NPC-Fraktionen", ["conquest"] = "Belagerungen (Lager, Siedlungen)", ["world_events"] = "Ereignisse", ["intelligence"] = "Arbeiter-Regeln", ["stock_history"] = "Lager-Verlauf", ["scripts"] = "Skript-Mods", ["seasons"] = "Jahreszeiten, Blitze", ["waypoints"] = "Wegpunkte", ["clearmarks"] = "Markierte Bäume und Felsen", ["portals"] = "Portale", ["weapons"] = "Waffenschmiede", // 0.34: weapons
     };
 
     readonly Hud _hud;

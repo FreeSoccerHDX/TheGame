@@ -428,7 +428,7 @@
     {
       "id": "tech.metallurgy",
       "name": "Metallurgie",
-      "description": "Holzkohle und heiße Öfen: Grundlage der Industrie. Stein wird schneller gebrochen, Betriebe arbeiten schneller.",
+      "description": "Holzkohle und heiße Öfen: Grundlage der Industrie. Arbeiter betreiben Köhlerei (Holz → Holzkohle) und Schmelze (Eisenerz → Eisenbarren). Stein wird schneller gebrochen, Betriebe arbeiten schneller.",
       "area": "automation",
       "age": "age.craft",
       "building": "building.laboratory",
@@ -444,6 +444,7 @@
         { "modifier": "worker.gatherSpeed.rock", "value": 15 },
         { "modifier": "production.speed", "value": 10 },
       ],
+      "unlocks": [ "building.charcoal_kiln", "building.smelter" ], // 0.39
     },
     {
       "id": "tech.millwright",
@@ -714,7 +715,7 @@
     {
       "id": "tech.workers_choice",
       "name": "Selbstständige Arbeiter",
-      "description": "Arbeiter suchen sich offene Arbeit selbst aus – nach deinem Vorrang im Dorfzentrum („Arbeitsverteilung“). Gilt für alle Arbeiter des Dorfes.",
+      "description": "Arbeiter suchen sich offene Arbeit selbst aus – nach deinem Vorrang im Dorfzentrum (Reiter „Arbeit“). Gilt für alle Arbeiter des Dorfes.",
       "area": "automation",
       "age": "age.settlement",
       "icon": "item.sticks",
@@ -760,7 +761,7 @@
     {
       "id": "tech.stock_history",
       "name": "Lagerbuch",
-      "description": "Ein Schreiber notiert alle zehn Sekunden, was im Lager liegt: Das Dorfzentrum zeigt für jede Ware den Verlauf der letzten 5, 10 oder 60 Minuten als Kurve („Lager-Verlauf“).",
+      "description": "Ein Schreiber notiert alle zehn Sekunden, was im Lager liegt: Das Dorfzentrum zeigt für jede Ware den Verlauf der letzten 5, 10 oder 60 Minuten als Kurve (Reiter „Lager“, „Lager-Verlauf“).",
       "area": "logistics",
       "age": "age.craft",
       "icon": "item.planks",

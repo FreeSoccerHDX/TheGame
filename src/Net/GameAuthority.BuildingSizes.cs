@@ -19,7 +19,10 @@ public sealed partial class GameAuthority
     /// footprints, flattens the ground under them (pads, like 0.35), and moves units and item piles out of them.
     /// <paramref name="only"/> (tests, tour): convert just these buildings; every other one stays as it is.
     /// </summary>
-    public BuildingSizeReport ConvertBuildingSizes037(Func<Building, bool> only = null)
+    public BuildingSizeReport ConvertBuildingSizes037(Func<Building, bool> only = null) => ConvertBuildingSizes(0, only);
+
+    /// <summary>0.39: the same for a world of size version <paramref name="from"/>: 37 (0.37/0.38) grows only the Kriegsakademie and the Holzfällerhütte.</summary>
+    public BuildingSizeReport ConvertBuildingSizes(int from, Func<Building, bool> only = null)
     {
         if (Buildings == null || Buildings.All.Count == 0) return BuildingSizeReport.None;
         var settled = new List<SizeSpot>();
@@ -27,7 +30,7 @@ public sealed partial class GameAuthority
         foreach (var b in Buildings.All)
         {
             var def = BuildingDatabase.Get(b.Def);
-            if ((only == null || only(b)) && BuildingSizeRules.Grew(b, def, out var old)) todo.Add((b, def, old));
+            if ((only == null || only(b)) && BuildingSizeRules.Grew(b, def, out var old, from)) todo.Add((b, def, old));
             else settled.Add(new SizeSpot(b, def, b.GetFootprint(def)));
         }
         if (todo.Count == 0) return BuildingSizeReport.None;
@@ -51,7 +54,7 @@ public sealed partial class GameAuthority
                 foreach (var (cx, cz) in candidates)
                 {
                     var f = new Footprint(cx, cz, g.W, g.D);
-                    if (!SizeSpotFree(def, b, f, h0, pass == 0, settled, pending.Values)) continue;
+                    if (!SizeSpotFree(def, b, f, h0, pass == 0, settled, pending.Values, inPlace: (cx, cz) == (g.X0, g.Z0))) continue;
                     spot = (cx, cz);
                     break;
                 }
@@ -69,6 +72,7 @@ public sealed partial class GameAuthority
             changed.Add((b, def, fo, wasMoved));
         }
 
+        RemovePathsUnder(changed.Where(c => !c.Moved).Select(c => (c.B, c.Def)));
         int nodes = ClearNodesUnder(changed.Select(c => (c.B, c.Def)));
         int pads = RepadGrown(changed);
         var (unitsMoved, pilesMoved) = MoveOutOfGrown(changed.Select(c => c.B.GetFootprint(c.Def)).ToList());
@@ -80,18 +84,24 @@ public sealed partial class GameAuthority
     /// Can <paramref name="b"/> stand on <paramref name="f"/>? No overlap with settled or pending footprints of its level, on dry
     /// land, the ground about as high as before (same level, no cliff in it). <paramref name="strict"/>: also flat as for a new
     /// building, entrances (its own and the neighbours') free, a mine's back at the rock, a fisher at the water.
+    /// 0.39: never in a mine's rock fill; paths do not block a door, and a building growing in place (<paramref name="inPlace"/>)
+    /// takes the paths around it (RemovePathsUnder).
     /// </summary>
-    bool SizeSpotFree(BuildingDef def, Building b, Footprint f, float h0, bool strict, List<SizeSpot> settled, IEnumerable<Footprint> pending)
+    bool SizeSpotFree(BuildingDef def, Building b, Footprint f, float h0, bool strict, List<SizeSpot> settled, IEnumerable<Footprint> pending, bool inPlace = false)
     {
         var mine = strict && EntranceRules.HasEntrance(def) ? EntranceRules.Cells(f, b.Rotation) : null;
         foreach (var s in settled)
         {
+            bool path = WayRules.IsPath(s.Def);
+            if (path && inPlace) continue;
+            if (s.Def?.Mine != null && def.Mine == null && Math.Abs(s.F.CenterX - f.CenterX) < 40 && Math.Abs(s.F.CenterZ - f.CenterZ) < 40
+                && MineBodyRules.BlocksPlacement(s.B, s.Def, def, f, b.Rotation, GroundAt)) return false;
             if (s.F.Overlaps(f) && (s.Def == null || LevelRules.Conflicts(def, b.Level, s.Def, s.B.Level))) return false;
             if (!strict || s.B.Level != b.Level) continue;
             if (EntranceRules.HasEntrance(s.Def))
                 foreach (var (ex, ez) in EntranceRules.Cells(s.F, s.B.Rotation))
                     if (ex >= f.X0 && ex < f.X1 && ez >= f.Z0 && ez < f.Z1) return false;
-            if (mine != null)
+            if (mine != null && !path)
                 foreach (var (ex, ez) in mine)
                     if (ex >= s.F.X0 && ex < s.F.X1 && ez >= s.F.Z0 && ez < s.F.Z1) return false;
         }
@@ -116,6 +126,22 @@ public sealed partial class GameAuthority
         if (strict && MinePlacementProblem(def, f, b.Rotation, GroundAt) != null) return false;
         if (strict && FoodRules.PlacementProblem(def, f, GroundAt, WaterLevel) != null) return false;
         return true;
+    }
+
+    /// <summary>0.39: paths under a building that grew in place go away; their material returns to the team's stockpile.</summary>
+    void RemovePathsUnder(IEnumerable<(Building B, BuildingDef Def)> grown)
+    {
+        foreach (var (b, def) in grown)
+        {
+            if (b.Level != 0) continue;
+            var f = b.GetFootprint(def);
+            foreach (var p in Buildings.All.Where(o => o.Level == 0 && WayRules.IsPath(o.Def) && o.GetFootprint().Overlaps(f)).ToList())
+            {
+                Buildings.Remove(p.Id);
+                if (Village == null) continue;
+                foreach (var c in BuildPriceRules.Refund(p, BuildingDatabase.Get(p.Def))) StockAdd(VillageRules.TeamOf(p), c.Item, c.Amount);
+            }
+        }
     }
 
     /// <summary>Trees and rocks standing in a new footprint are gone (felled, stump cleared; rocks used up).</summary>

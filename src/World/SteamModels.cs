@@ -10,7 +10,8 @@ namespace ModularSandbox.World;
 // engine runs (Building.Power) the flywheel turns, the fire glows and smoke puffs rise from the chimney.
 public static class SteamModels
 {
-    const string WheelName = "Flywheel", SmokeName = "Smoke", FireName = "Fire";
+    const string WheelName = "Flywheel", SmokeName = "Smoke";
+    public const string FireName = "Fire"; // 0.39: shared with SmeltModels
 
     static StandardMaterial3D _stone, _brick, _iron, _boiler, _brass, _wood, _bark, _smoke, _fireOn, _fireOff;
 
@@ -128,7 +129,14 @@ public static class SteamModels
         Cyl(root, 0.12f, 0.8f, Bark, new Vector3(-0.42f, 0.58f, -0.82f), new Vector3(0, 0, 90), 8);
         Box(root, new Vector3(0.3f, 0.04f, 0.3f), Wood, new Vector3(-1.2f, 0.27f, -0.8f));
         // Smoke puffs above the chimney (visible while running).
-        var smoke = new Node3D { Name = SmokeName, Position = new Vector3(1.05f, 4.0f, 0.55f), Visible = false };
+        AddSmoke(root, new Vector3(1.05f, 4.0f, 0.55f));
+        return root;
+    }
+
+    /// <summary>Smoke puffs at a chimney top, moved by <see cref="Animate"/> (0.39: also the Schmelze and the Köhlerei).</summary>
+    public static void AddSmoke(Node3D root, Vector3 at)
+    {
+        var smoke = new Node3D { Name = SmokeName, Position = at, Visible = false };
         root.AddChild(smoke);
         for (int i = 0; i < 4; i++)
         {
@@ -140,6 +148,5 @@ public static class SteamModels
             };
             smoke.AddChild(puff);
         }
-        return root;
     }
 }

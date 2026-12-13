@@ -204,7 +204,7 @@ public partial class GameCursor : Node
         {
             if (menu.Current == BuildMenu.Mode.Place)
                 return world.Buildings is { GhostVisible: true, GhostOkShown: false } ? "build_blocked" : "arrow";
-            return p.HoverBuilding != null ? "hammer" : "arrow"; // tear down
+            return p.HoverBuilding != null ? "hammer" : p.HoverNode is { } mark ? mark.IsTree ? "axe" : "pickaxe" : "arrow"; // tear down; 0.39: mark
         }
         var units = world.Units;
         bool ordering = units != null && units.Selected.Count > 0;

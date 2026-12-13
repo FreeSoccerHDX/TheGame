@@ -329,7 +329,7 @@ public static class TerrainLevelTests
         Assert.True(terrain.All.All(e => e.Kind == PadRules.Kind), "only pads left in the edits");
         Assert.True(a.Buildings.Get(site.Id) == null, "the ramp site is gone");
         int wood = a.Village.Count(1, "item.wood") - woodBefore + a.Piles.All.Sum(p => p.Items.Where(i => i.Item == "item.wood").Sum(i => i.Count));
-        int rampWood = BuildingDatabase.Get(RampRules.SiteDef).Cost.Where(c => c.Item == "item.wood").Sum(c => c.Amount);
+        int rampWood = BuildPriceRules.OldCost(BuildingDatabase.Get(RampRules.SiteDef)). /* 0.39: the old price */ Where(c => c.Item == "item.wood").Sum(c => c.Amount);
         Assert.Equal(2 * rampWood, wood, "ramp costs refunded (stock or a pile at the town centre)");
         Assert.False(a.Changes.TryGet(felled, out _), "the felled tree is back (state dropped)");
         Assert.True(a.Changes.TryGet(goodCell, out var kept) && kept.Plant != null, "the sapling on flat ground stays");

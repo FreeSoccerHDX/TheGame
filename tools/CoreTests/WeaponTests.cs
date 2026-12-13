@@ -375,7 +375,7 @@ public static class WeaponTests
         var a = w.A;
         a.Handle(Me, new TrainTroopsCommand(w.Barracks.Id, MilitaryRules.Warrior, 1));
         Assert.True(w.Barracks.Troops == null || w.Barracks.Troops.Queue.Count == 0, "no sword: refused");
-        Assert.True(w.S.LastNotice(Me)?.StartsWith("Dem Dorf fehlen") == true && w.S.LastNotice(Me).Contains("Schwert"), $"notice names the sword ({w.S.LastNotice(Me)})");
+        Assert.True(w.S.LastNotice(Me)?.StartsWith("Es fehlt: ") == true && w.S.LastNotice(Me).Contains("Schwert"), $"notice names the sword ({w.S.LastNotice(Me)})");
         a.Village.Add(Team, GearRules.Sword, 2);
         a.Village.Add(Team, GearRules.Spear, 1);
         a.Handle(Me, new TrainTroopsCommand(w.Barracks.Id, MilitaryRules.Warrior, 2));

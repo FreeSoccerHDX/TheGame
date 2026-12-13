@@ -71,8 +71,10 @@ public sealed partial class GameAuthority
         if (UnitRules.ToolSlotOf(toolClass) < 0 || UnitRules.HasTool(u, toolClass)) return false;
         string making = null;
         long station = 0;
-        if (StockTool(u.Team, toolClass) == null)
+        if (StockTool(u.Team, toolClass) != null) b.ToolOrderAt = double.NaN;
+        else
         {
+            if (OrderTool(u, b, toolClass)) return false; // 0.39: the toolmaker makes it (GameAuthority.Toolmaker.cs)
             var def = MakeableTool(u, toolClass, out var ws);
             if (def == null) return false;
             making = def.Id;
@@ -169,10 +171,10 @@ public sealed partial class GameAuthority
                 b.NextToolCheck = JobTime + UnitRules.ToolCheckSeconds;
                 return;
             }
-            if (f.DistanceTo(u.X, u.Z) > UnitRules.BuildingReach)
+            var way = WalkToDoor(u, b, drop, f, dt); // 0.39: at the entrance side
+            if (way != WalkResult.Arrived)
             {
-                var (sx, sz) = StandAt(u, f);
-                if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed)
+                if (way == WalkResult.Failed)
                 {
                     EndToolTrip(u, b, refund: false);
                     b.NextToolCheck = JobTime + UnitRules.ToolCheckSeconds;
@@ -234,10 +236,10 @@ public sealed partial class GameAuthority
                 return;
             }
             var wf = ws.GetFootprint();
-            if (wf.DistanceTo(u.X, u.Z) > UnitRules.BuildingReach)
+            var way = WalkToDoor(u, b, ws, wf, dt);
+            if (way != WalkResult.Arrived)
             {
-                var (sx, sz) = StandAt(u, wf);
-                if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed)
+                if (way == WalkResult.Failed)
                 {
                     EndToolTrip(u, b, refund: true);
                     b.NextToolCheck = JobTime + UnitRules.ToolCheckSeconds;
@@ -267,6 +269,7 @@ public sealed partial class GameAuthority
         });
         EndToolTrip(u, b, refund: false);
         b.NextToolCheck = JobTime + UnitRules.ToolCheckSeconds;
+        EndToolOrder(u); // 0.39
         UnitToolMade?.Invoke(u, item);
     }
 

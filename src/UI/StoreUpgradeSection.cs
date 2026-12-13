@@ -11,7 +11,7 @@ namespace ModularSandbox.UI;
 /// 0.36 (agent G): "Ausbau" of one store in the "Lager" page of the VillageWindow (town centre, Lager): its
 /// "Lagerplatz" level (+30 % each; research unlocks the levels) and, for a Lager, its "Lade-/Entladezeit" level
 /// (seconds per item a worker needs to hand in or take out; the town centre gets faster with each age). Starting one
-/// reserves the materials in the stock (UpgradeBuildingCommand with Kind); carriers bring them, then workers build.
+/// pays the materials (UpgradeBuildingCommand with Kind); 0.39: they lie in the store already, so workers build at once.
 /// </summary>
 public partial class StoreUpgradeSection : PanelContainer
 {
@@ -117,16 +117,15 @@ public partial class StoreUpgradeSection : PanelContainer
         int to = StoreRules.LevelOf(b, kind) + 1;
         var cost = StoreRules.Cost(kind, to, def);
         var village = _session?.Village;
-        string missing = village == null ? "" : string.Join(", ", cost.Where(c => village.Count(team, c.Item) < c.Amount)
-            .Select(c => $"{c.Amount - village.Count(team, c.Item)} {VillageRules.NameOf(c.Item)}"));
+        string missing = village == null ? "" : PayRules.Missing(cost, PaySource.Of(village, team, _session?.Inventory, b)) ?? ""; // 0.39
         button.Text = problem == UpgradeRules.TextMaxLevel ? $"{StoreRules.KindName(kind)}: max." : label;
         button.Disabled = problem != null || missing.Length > 0;
         string effect = kind == StoreRules.KindSpeed
             ? $"Stufe {to}: Arbeiter laden {StoreRules.SecondsPerItem(new Building { Def = b.Def, SpeedLevel = to }, def, 0):0.##} s je Stück statt {StoreRules.SecondsPerItem(b, def, 0):0.##} s."
             : $"Stufe {to}: dieses Lager fasst +{StoreRules.PercentPerLevel * to} % seiner Grundmenge.\nForschung schaltet die Stufen frei (jetzt bis Stufe {maxLevel}).";
-        button.TooltipText = $"{StoreRules.KindName(kind)} ausbauen\n{effect}\nKosten aus dem Dorflager (werden reserviert): {UpgradeRules.CostText(cost)}"
+        button.TooltipText = $"{StoreRules.KindName(kind)} ausbauen\n{effect}\nKosten ({PayRules.TextSources}): {UpgradeRules.CostText(cost)}\nDas Material im Lager liegt schon hier: Es wird sofort gebaut."
             + $"\n{StoreRules.Seconds(kind, to):0} s Arbeit („Bauen“)."
-            + (problem != null ? $"\n{problem}" : missing.Length > 0 ? $"\nEs fehlen: {missing}" : "");
+            + (problem != null ? $"\n{problem}" : missing.Length > 0 ? $"\n{missing}" : "");
     }
 
     public override void _Process(double delta)

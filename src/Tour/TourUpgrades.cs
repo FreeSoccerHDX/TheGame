@@ -162,11 +162,12 @@ public partial class Main
             string title = section.TitleText, detail = section.DetailText;
             bool canPress = section.Visible && section.UpgradeButton.Visible && !section.UpgradeButton.Disabled;
             await Shot(dir, "upgrades_window");
-            int wood0 = _authority.VillageCount(team, "item.wood");
+            int Wood() => _authority.VillageCount(team, "item.wood") + PayRules.OwnCount(saw, "item.wood"); // 0.39: the sawmill's own wood is used first
+            int wood0 = Wood();
             section.UpgradeButton.EmitSignal(BaseButton.SignalName.Pressed);
             await Frames(3);
             bool started = saw.Upgrade != null;
-            int paid = wood0 - _authority.VillageCount(team, "item.wood");
+            int paid = wood0 - Wood();
             await Wait(0.4);
             string running = section.DetailText;
             _hud.Storage.Close();

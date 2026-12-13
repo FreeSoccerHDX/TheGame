@@ -115,6 +115,7 @@ public sealed partial class GameAuthority
         SyncVillage(u.Team, item);
         u.SetTool(slot, item, 0);
         _unitsDirty.Add(u.Id);
+        EndToolOrder(u); // 0.39: a tool ordered at the toolmaker arrived
         UnitToolTaken?.Invoke(u, item);
         return true;
     }

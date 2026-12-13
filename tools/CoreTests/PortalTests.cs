@@ -128,7 +128,7 @@ public static class PortalTests
         a.Handle(Me, new PortalCommand("travel", from.Id, far.Id));
         Assert.True(s.Notices.Any(n => n.StartsWith("Das Ziel liegt außerhalb der Reichweite")), "600 m is out of range: " + string.Join("; ", s.Notices));
         a.Handle(Me, new PortalCommand("travel", from.Id, near.Id));
-        Assert.True(a.TryGetPosition(Me, out double x, out double z) && Math.Abs(x - 201.5) < 3 && z > 3 && z < 7, $"hero in front of the target ({x:0.0}, {z:0.0})");
+        Assert.True(a.TryGetPosition(Me, out double x, out double z) && Math.Abs(x - 201.5) < 3 && z < 0 && z > -4, /* 0.39: the front side (rotation 0: north) */ $"hero in front of the target ({x:0.0}, {z:0.0})");
         Assert.Equal(1, used, "one trip");
         Assert.True(s.Events.OfType<PortalTravelEvent>().Any(e => e.NetId == Me && e.From == from.Id && e.To == near.Id), "travel event");
         Assert.True(food0 - a.Village.Count(Team, VillageRules.Food) >= 100 && stone0 - a.Village.Count(Team, "item.stone") == 10 && wood0 - a.Village.Count(Team, "item.wood") == 50, "fee paid from the store");

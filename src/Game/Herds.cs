@@ -82,6 +82,9 @@ public sealed class HerdState
 /// <summary>Rules, numbers and texts of the herd buildings (see the header of this file).</summary>
 public static class HerdRules
 {
+    /// <summary>0.39: what one bought animal costs, for the shared payment rules (PayRules).</summary>
+    public static BuildCost[] BuyPrice(HerdKind k) => new[] { new BuildCost { Item = VillageRules.Food, Amount = k.BuyCost } };
+
     public const string Pasture = "building.pasture";
     public const string Coop = "building.coop";
     public const string Wool = "item.wool";

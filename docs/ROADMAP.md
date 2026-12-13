@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 52 / 52 Stufen erledigt** (Version 0.38.1; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
+**Stand: 52 / 52 Stufen erledigt** (Version 0.39.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt · ✖ gestrichen
 
@@ -250,6 +250,9 @@ kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
 - **Gebäude:** alle am ganzen Modell anklickbar, Holzfällerhütte mit Tür und Ausbaustufen, Schmied arbeitet in der Waffenschmiede.
 - **Portale:** Reisen werden gespeichert, feindliche Fraktionen und Wölfe greifen an, klare Meldungen.
 - **Oberfläche:** Inventar immer an derselben Stelle rechts, lange Dialoge scrollen, ein gemeinsamer Hinweis nach Welt-Umstellungen.
+
+**0.39 – Schmelze, Abreißen und Arbeit.** Schmelze und Köhlerei, Werkzeugmacher nach Bedarf, feste Eingänge, Bezahlen aus Lager und Rucksack, Abreißen mit Entf und Markierungen, sofortiger Ladebildschirm, Absturzbericht, Reiter „Arbeit“ im Dorfzentrum.
+- **Gebäude:** Kriegsakademie 6×6, Holzfällerhütte 4×4 (alte Welten werden einmal umgestellt, Sicherung „vor-groesse-039“); Rohholzkosten aller Gebäude verdoppelt, Altbauten geben den alten Preis zurück; Förster und Werkzeugmacher im Reiter „Produktion“.
 
 ## Reihenfolge der nächsten Schritte
 

@@ -80,6 +80,19 @@ public static class MilitaryModels
             Cyl(root, 0.18f, 0.18f, 0.2f, White, new Vector3(x, 0.95f, -1.1f), new Vector3(90 - 12, 0, 0), 14);
             Cyl(root, 0.07f, 0.07f, 0.21f, Red, new Vector3(x, 0.95f, -1.1f), new Vector3(90 - 12, 0, 0), 10);
         }
+        // 0.39: the way in: a gate in the middle of the front (−Z), where the archers come out – two posts with a beam, a
+        // target board on it, the leaf standing open, low fences to the corners.
+        foreach (var x in new[] { -0.42f, 0.42f }) Box(root, new Vector3(0.11f, 1.5f, 0.11f), WoodDark, new Vector3(x, 0.75f, -1.42f));
+        Box(root, new Vector3(1.1f, 0.12f, 0.13f), WoodDark, new Vector3(0, 1.52f, -1.42f));
+        Cyl(root, 0.19f, 0.19f, 0.05f, White, new Vector3(0, 1.72f, -1.44f), new Vector3(90, 0, 0), 14);
+        Cyl(root, 0.11f, 0.11f, 0.06f, Red, new Vector3(0, 1.72f, -1.44f), new Vector3(90, 0, 0), 12);
+        var gate = new Node3D { Name = "Door", Position = new Vector3(0.36f, 0, -1.4f), RotationDegrees = new Vector3(0, 70, 0) };
+        root.AddChild(gate);
+        foreach (var y in new[] { 0.25f, 0.65f }) Box(gate, new Vector3(0.68f, 0.07f, 0.04f), Wood, new Vector3(-0.34f, y, 0));
+        for (int i = 0; i < 4; i++) Box(gate, new Vector3(0.07f, 0.75f, 0.03f), Wood, new Vector3(-0.06f - i * 0.19f, 0.46f, -0.03f));
+        foreach (var x in new[] { -1.13f, 1.13f })
+        foreach (var y in new[] { 0.28f, 0.55f })
+            Box(root, new Vector3(1.4f, 0.05f, 0.05f), Wood, new Vector3(x, y, -1.4f));
         // Low fence along the sides.
         foreach (var x in new[] { -1.9f, 1.9f })
         {

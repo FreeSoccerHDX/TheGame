@@ -452,19 +452,22 @@ public sealed partial class GameAuthority
             return;
         }
         var f = tc.GetFootprint();
-        if (f.DistanceTo(u.X, u.Z) <= CombatRules.ShelterRadius)
+        // 0.39: in front of the entrance (before: any side, spread all around it); a unit that finds no way there stays where it is near.
+        int turn = DoorOf(tc)?.Rotation ?? tc.Rotation;
+        var (sx, sz) = EntranceRules.ShelterSpot(f, turn, u.Id);
+        if (f.DistanceTo(u.X, u.Z) <= CombatRules.ShelterRadius && (UsesSide(u, tc) || Dist(u.X, u.Z, sx, sz) <= 0.8))
         {
             StopWalking(b);
             u.Activity = UnitActivity.Idle;
             if (u.Want != "alarm" && CombatRules.Fraction(u) >= CombatRules.WorkerHealed) SetIdle(u);
             return;
         }
-        // A spot around the town centre by id (the crowd spreads around it).
-        double a = (u.Id * 2.399963) % Math.Tau;
-        double r = Math.Max(f.W, f.D) * 0.5 + 1.2 + (u.Id % 3) * 0.7;
-        double sx = f.CenterX + Math.Cos(a) * r, sz = f.CenterZ + Math.Sin(a) * r;
         c.Running = true;
-        if (Walk(u, b, sx, sz, 0.6, dt) == WalkResult.Failed) b.Wait = 1.0;
+        if (Walk(u, b, sx, sz, 0.6, dt) == WalkResult.Failed)
+        {
+            UseAnySide(b, tc);
+            b.Wait = 1.0;
+        }
     }
 
     void EnemyStep(Unit u, UnitBrain b, CombatState c, double dt)

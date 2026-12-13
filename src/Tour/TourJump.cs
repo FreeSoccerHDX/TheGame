@@ -33,7 +33,7 @@ public partial class Main
         try
         {
             inv.Add("item.planks", 20);
-            inv.Add("item.wood", 6);
+            inv.Add("item.wood", 12);
             var flat = FindFlat(p.WorldX - 70, p.WorldZ + 40) ?? (p.WorldX, p.WorldZ);
             _world.TeleportPlayer(Math.Floor(flat.X) + 0.5, Math.Floor(flat.Z) + 0.5);
             _world.Rig.ZoomTo(14f, 45f);

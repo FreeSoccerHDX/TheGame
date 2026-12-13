@@ -28,7 +28,7 @@ public partial class Main
         if (_state != State.Playing || _world?.InputEnabled != true || _overlay.IsOpen || _chat?.IsOpen == true) return true;
         foreach (var n in _hud.GetChildren())
             if (n is Control { Visible: true } and (InventoryWindow or StorageWindow or CraftingWindow or BuildMenu or CharacterWindow or DiplomacyWindow
-                or ResearchWindow or StationWindow or MachineWindow or TroopWindow or VillageWindow or JobsPopup or WorkerRulesPopup or DebugPanel or MapWindow))
+                or ResearchWindow or StationWindow or MachineWindow or TroopWindow or VillageWindow or WorkerRulesPopup or DebugPanel or MapWindow))
                 return true;
         return false;
     }

@@ -64,20 +64,17 @@ public sealed partial class GameAuthority
         }
         int to = kind != null ? StoreRules.LevelOf(b, kind) + 1 : UpgradeRules.Level(b) + 1;
         var cost = UpgradeCost(b, def, kind);
-        if (Village != null && cost.Any(c => Village.Count(team, c.Item) < c.Amount))
+        // 0.39: what lies in the building, then the stockpile, the rest from the backpack of the player (GameAuthority.Payments39.cs).
+        if (!TryPay(netId, PlayerOf(netId), team, cost, out var paid, out string missing, own: b))
         {
-            string missing = string.Join(", ", cost.Where(c => Village.Count(team, c.Item) < c.Amount)
-                .Select(c => $"{c.Amount - Village.Count(team, c.Item)} {VillageRules.NameOf(c.Item)}"));
-            if (netId != 0) Sink?.Send(netId, new NoticeEvent($"Dem Dorf fehlen: {missing}", true));
+            if (netId != 0) Sink?.Send(netId, new NoticeEvent(missing, true));
             return false;
         }
         if (Village != null)
         {
-            foreach (var c in cost) Village.Take(team, c.Item, c.Amount);
-            SyncVillage(team, cost.Select(c => c.Item).ToArray());
             // 0.36: the materials are reserved (gone from the free stock) and still have to be carried to the building.
-            var need = new Dictionary<string, int>(StringComparer.Ordinal);
-            foreach (var c in cost) need[c.Item] = need.GetValueOrDefault(c.Item) + c.Amount;
+            // 0.39: only those from the stockpile, and none for a store: its material is already there.
+            var need = ToCarry(b, paid);
             b.UpgradeMissing = UpgradeSupplyRules.Clean(need);
             b.UpgradeWait = UpgradeSupplyRules.Clean(new Dictionary<string, int>(need, StringComparer.Ordinal));
         }
@@ -165,8 +162,7 @@ public sealed partial class GameAuthority
         if (b == null || b.Construction != null) return;
         var j = FoodJobOf(u, b);
         var f = b.GetFootprint();
-        var (dx, dz) = DoorStand(b, f); // 0.38: the door of the model, also for a turned sawmill
-        if (!GoTo(u, j, dx, dz)) return;
+        if (!GoToDoor(u, j, b, f)) return; // 0.39: the entrance (GameAuthority.Entrances.cs)
         if (!SawmillCanSaw(b))
         {
             u.Activity = UnitActivity.Idle; // waits at the door for logs or for the carriers to take the planks

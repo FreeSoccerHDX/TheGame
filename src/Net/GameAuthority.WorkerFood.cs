@@ -106,7 +106,8 @@ public sealed partial class GameAuthority
             EndFoodTrip(u, b);
             return;
         }
-        if (f.DistanceTo(u.X, u.Z) <= UnitRules.BuildingReach)
+        var way = WalkToDoor(u, b, drop, f, dt); // 0.39: at the entrance side
+        if (way == WalkResult.Arrived)
         {
             StopWalking(b);
             u.Activity = UnitActivity.Idle;
@@ -115,8 +116,7 @@ public sealed partial class GameAuthority
             EndFoodTrip(u, b);
             return;
         }
-        var (sx, sz) = StandAt(u, f);
-        if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed) EndFoodTrip(u, b);
+        if (way == WalkResult.Failed) EndFoodTrip(u, b);
     }
 
     void EndFoodTrip(Unit u, UnitBrain b)

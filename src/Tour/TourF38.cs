@@ -594,7 +594,7 @@ public partial class Main
             _session.Actions.Send(new DebugSpawnWorkersCommand(1, f.CenterX, f.Z0 - 3));
             _session.Actions.Send(new DebugGrantCommand("item.wood", 30));
             Unit Smithy() => _session.Units.All.FirstOrDefault(u => u.Order == UnitOrder.Work && u.Target == sid);
-            bool fetched = await WaitFor(() => !InGame || Smithy() is { Carry: "item.wood" }, WeaponRules.FetchWait + 45);
+            bool fetched = await WaitFor(() => !InGame || Smithy() is { Carry: "item.wood" }, WeaponRules.FetchWait + 90); // 0.39 fix: 45 s were short when the worker that just fled (workerai36) takes the job
             bool inside = await WaitFor(() => !InGame || Smithy() is { Activity: UnitActivity.Inside } && _session.Buildings.Get(sid)?.Food?.Working == true, 60);
             long uid = Smithy()?.Id ?? 0;
             bool hidden = inside && _session.Units.Get(uid)?.Activity == UnitActivity.Inside;

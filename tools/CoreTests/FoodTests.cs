@@ -119,7 +119,7 @@ public static class FoodTests
         {
             var def = BuildingDatabase.Get(id);
             Assert.True(def != null, $"{id} defined");
-            Assert.True(def.Category == (id == FoodRules.Forester ? VillageRules.Category : FoodRules.Category), $"{id} category {def.Category}");
+            Assert.True(def.Category == (id == FoodRules.Forester ? "Produktion" /* 0.39 */ : FoodRules.Category), $"{id} category {def.Category}");
             Assert.True(def.Cost.Count > 0 && VillageRules.BuildSeconds(def) > 0, $"{id} has a cost and a build time");
             Assert.True(File.Exists(Path.Combine(Program.DataFolder, "..", "assets", "icons", def.Icon)), $"{id} icon {def.Icon}");
             if (id != FoodRules.Forester) Assert.True(def.StorageSlots > 0, $"{id} stores its produce");

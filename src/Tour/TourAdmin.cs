@@ -64,7 +64,8 @@ public partial class Main
             string metaPath = Path.Combine(old.FolderPath, "metadata.json");
             File.WriteAllText(metaPath, File.ReadAllText(metaPath).Replace($"\"{SaveSystem.GameVersion()}\"", "\"0.17.0\""));
             old = SaveSystem.ListWorlds().First(s => s.FolderPath == old.FolderPath);
-            bool checkedOk = CheckBeforeLoad(old);
+            bool checkedOk = FindProblems(old).Problems.Count == 0;
+            BackupBeforeUpdate(old); // 0.39: the two steps of CheckSave (MainLoading.cs)
             var upd = WorldBackups.List(old.FolderPath).FirstOrDefault(b => b.Reason == WorldBackups.BeforeUpdate);
             GD.Print($"[auto] backups: world of 0.17.0 -> backup before update {upd?.FileName ?? "none"} (version {upd?.GameVersion}) ok={checkedOk && upd?.GameVersion == "0.17.0"}");
 
@@ -117,7 +118,8 @@ public partial class Main
             File.WriteAllText(bpath, text[..(text.Length / 2)]); // truncated JSON
             broken = SaveSystem.ListWorlds().First(s => s.FolderPath == broken.FolderPath);
             LoadWorld(broken);
-            await Wait(0.4);
+            await WaitUntil(() => bw.CorruptOpen, 20); // 0.39: checked behind the loading screen
+            await Wait(0.2);
             bool offered = bw.CorruptOpen && bw.CorruptText.Contains("players/local.json") && _state == State.Menu;
             await Shot(dir, "backups_beschaedigt");
             bw.ChooseNewestBackup();

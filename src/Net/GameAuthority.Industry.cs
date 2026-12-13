@@ -23,8 +23,7 @@ public sealed partial class GameAuthority
         if (b == null || b.Construction != null) return;
         var j = FoodJobOf(u, b);
         var f = b.GetFootprint();
-        var (dx, dz) = FoodStandAt(u, f);
-        if (!GoTo(u, j, dx, dz)) return;
+        if (!GoToDoor(u, j, b, f)) return; // 0.39: the front of a turned engine too
         if (b.Off || (Count(b, PowerRules.SteamFuel) <= 0 && b.BurnLeft <= 0)) // 0.32: switched off, or no log burning or stored
         {
             u.Activity = UnitActivity.Idle; // waits for logs (carriers bring them from the stockpile)

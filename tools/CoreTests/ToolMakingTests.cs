@@ -113,7 +113,7 @@ public static class ToolMakingTests
         Assert.False(ToolMakingRules.Makeable(ItemDatabase.Get(FlintAxe)), "flint tools are not made by workers");
         BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));
         var ws = BuildingDatabase.Get(ToolMakingRules.Toolmaker);
-        Assert.True(ws != null && ws.Category == VillageRules.Category && string.IsNullOrEmpty(ws.Age) && ws.Cost.Sum(c => c.Amount) <= 20 && VillageRules.BuildSeconds(ws) > 0, "Werkzeugmacher: a cheap village building of the first age");
+        Assert.True(ws != null && ws.Category == "Produktion" /* 0.39 */ && string.IsNullOrEmpty(ws.Age) && ws.Cost.Sum(c => c.Amount) <= 30 && VillageRules.BuildSeconds(ws) > 0, "Werkzeugmacher: a cheap village building of the first age");
         Assert.True(File.Exists(Path.Combine(Program.DataFolder, "..", "assets", "icons", ws.Icon)), "its icon exists");
         Assert.Equal("Arbeiter fertigen: 2 Holz, 3 Stein (beim Werkzeugmacher)", ToolMakingRules.TooltipText(ItemDatabase.Get(Axe)), "tooltip line");
         Assert.True(ToolMakingRules.TooltipText(ItemDatabase.Get(WoodAxe)).Contains("am Lager geschnitzt"), "tooltip: carved");

@@ -14,6 +14,9 @@ namespace ModularSandbox.Game;
 //   footprint around its old centre (a mine keeps its back against the rock); where that overlaps another building, a
 //   wall, a cliff or the water it moves to the nearest free spot on the same level (spiral search, same rotation).
 //   Walls, gates and fences never move. Godot-free (also compiled into CoreTests).
+// 0.39: Kriegsakademie 3×3 -> 6×6 and Holzfällerhütte 3×3 -> 4×4 (OldSizes39), same conversion. The world's stored size
+// version decides what is converted: below 37 everything in one go (a 0.36 hut goes 2×2 -> 4×4), 37 (worlds of 0.37 and
+// 0.38) only the two new sizes, 39 nothing.
 
 /// <summary>What one conversion did (log line, notice, tests).</summary>
 public sealed record BuildingSizeReport(int Grown, int Moved, int Unplaced, int UnitsMoved, int PilesMoved, int NodesCleared, int Pads)
@@ -25,11 +28,15 @@ public sealed record BuildingSizeReport(int Grown, int Moved, int Unplaced, int 
 /// <summary>Old (0.36) footprints, model scaling and the texts of the 0.37 size conversion.</summary>
 public static class BuildingSizeRules
 {
-    /// <summary>Stored in metadata.json ("buildingSizes") once a world has the 0.37 sizes; missing/lower = convert on load.</summary>
-    public const int Version = 37;
+    /// <summary>Stored in metadata.json ("buildingSizes") once a world has today's sizes; missing/lower = convert on load.</summary>
+    public const int Version = 39;
+    /// <summary>Stored by 0.37 and 0.38: the 0.37 sizes are done, only the two 0.39 sizes are missing.</summary>
+    public const int Version037 = 37;
     /// <summary>Backup kind (file "&lt;stamp&gt;_vor-groesse-037.zip").</summary>
     public const string BackupReason = "vor-groesse-037";
     public const string NoticeTitle = "Größere Gebäude (0.37)";
+    /// <summary>0.39: the same for worlds that already have the 0.37 sizes.</summary>
+    public const string BackupReason039 = "vor-groesse-039", NoticeTitle039 = "Größere Gebäude (0.39)";
     /// <summary>How far (cells) a building may move to find room.</summary>
     public const int MaxShift = 24;
     /// <summary>Ground difference (m) over a new footprint still taken without a better spot (a pad flattens it).</summary>
@@ -63,11 +70,27 @@ public static class BuildingSizeRules
         ["building.steam_engine"] = (3, 2),
     };
 
+    /// <summary>The 0.37/0.38 footprint of the building types that grew in 0.39.</summary>
+    public static readonly IReadOnlyDictionary<string, (int X, int Z)> OldSizes39 = new Dictionary<string, (int, int)>(StringComparer.Ordinal)
+    {
+        ["building.war_academy"] = (3, 3),
+        ["building.woodcutter_hut"] = (3, 3),
+    };
+
+    /// <summary>Footprint a building type had in a world of size version <paramref name="from"/>; false = the same as today.</summary>
+    static bool OldSize(string id, int from, out (int X, int Z) old)
+    {
+        old = default;
+        return id != null && (from < Version037 && OldSizes.TryGetValue(id, out old) || from < Version && OldSizes39.TryGetValue(id, out old));
+    }
+
     /// <summary>Models drawn anew for 0.37 (footprint they are drawn for); the others keep their 0.36 drawing size.</summary>
     static readonly Dictionary<string, (int X, int Z)> Redrawn = new(StringComparer.Ordinal)
     {
         ["building.house"] = (4, 4),
         ["building.storehouse"] = (4, 4),
+        ["building.woodcutter_hut"] = (4, 4), // 0.39
+        ["building.war_academy"] = (6, 6), // 0.39
     };
 
     /// <summary>The footprint a procedural model id ("building.house" or "house") is drawn for, or null (drawn for any size).</summary>
@@ -90,23 +113,26 @@ public static class BuildingSizeRules
         return s > 0.05f && Math.Abs(s - 1f) > 1e-3f ? s : 1f;
     }
 
-    /// <summary>Footprint cells that count for balance (hit points, construction crew): the 0.36 footprint of grown types.</summary>
+    /// <summary>Footprint cells that count for balance (hit points, construction crew): the 0.36 footprint of grown types (0.39: the Kriegsakademie's 3×3).</summary>
     public static int BalanceCells(BuildingDef def)
     {
         if (def == null) return 1;
-        if (def.Id != null && OldSizes.TryGetValue(def.Id, out var o)) return o.X * o.Z;
+        if (OldSize(def.Id, 0, out var o)) return o.X * o.Z;
         return Math.Max(1, def.SizeX) * Math.Max(1, def.SizeZ);
     }
 
-    /// <summary>True if a building of this type must be converted (it grew in 0.37 and is not turned by 45°).</summary>
-    public static bool Grew(Building b, BuildingDef def, out (int X, int Z) old)
+    /// <summary>
+    /// True if a building of this type must be converted in a world of size version <paramref name="from"/> (it grew since
+    /// and is not turned by 45°).
+    /// </summary>
+    public static bool Grew(Building b, BuildingDef def, out (int X, int Z) old, int from = 0)
     {
         old = default;
         if (b == null || def?.Id == null || BuildAngle.Diagonal(b.Rotation)) return false;
-        return OldSizes.TryGetValue(def.Id, out old) && (old.X != def.SizeX || old.Z != def.SizeZ);
+        return OldSize(def.Id, from, out old) && (old.X != def.SizeX || old.Z != def.SizeZ);
     }
 
-    /// <summary>The 0.36 footprint of a building of a grown type (its origin cell was the same).</summary>
+    /// <summary>The old footprint of a building of a grown type (its origin cell was the same).</summary>
     public static Footprint OldFootprint(Building b, (int X, int Z) old) => Footprint.Of(old.X, old.Z, b.X, b.Z, b.Rotation);
 
     /// <summary>
@@ -146,11 +172,13 @@ public static class BuildingSizeRules
     }
 
     /// <summary>0.38: this conversion's part of the combined notice (WorldUpgradeNotice): short summary, details as a list.</summary>
-    public static UpgradeNoticeSection Section(BuildingSizeReport r, string backupFile)
+    public static UpgradeNoticeSection Section(BuildingSizeReport r, string backupFile, int from = 0)
     {
         var d = new List<string>
         {
-            "Häuser und Lager sind doppelt so groß, die übrigen Dorfgebäude etwa anderthalbmal. Felder, Weiden, Mauern, Tore, Zäune und Türme behalten ihre Größe.",
+            from >= Version037 // 0.39
+                ? "Die Kriegsakademie ist jetzt 6×6 Felder groß, die Holzfällerhütte 4×4. Alle anderen Gebäude bleiben, wie sie sind."
+                : "Häuser und Lager sind doppelt so groß, die übrigen Dorfgebäude etwa anderthalbmal. Felder, Weiden, Mauern, Tore, Zäune und Türme behalten ihre Größe.",
             $"{Count(r.Grown, "Gebäude ist", "Gebäude sind")} in dieser Welt mitgewachsen.",
             r.Moved > 0
                 ? $"{Count(r.Moved, "Gebäude hatte", "Gebäude hatten")} keinen Platz mehr und {(r.Moved == 1 ? "steht" : "stehen")} jetzt ein Stück daneben (gleiche Ausrichtung)."
@@ -162,7 +190,7 @@ public static class BuildingSizeRules
         string summary = $"{Count(r.Grown, "Gebäude ist", "Gebäude sind")} größer geworden"
             + (r.Moved > 0 ? $", {r.Moved} davon {(r.Moved == 1 ? "steht" : "stehen")} jetzt ein Stück daneben" : "")
             + (r.Unplaced > 0 ? $", {r.Unplaced} bitte prüfen" : "") + ".";
-        return new UpgradeNoticeSection(NoticeTitle, summary, d, backupFile);
+        return new UpgradeNoticeSection(from >= Version037 ? NoticeTitle039 : NoticeTitle, summary, d, backupFile);
     }
 
     /// <summary>The notice of this conversion alone as plain text (log, tests).</summary>

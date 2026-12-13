@@ -294,7 +294,7 @@ public partial class Main
                     return;
                 }
                 _session.Actions.Send(new DebugGrantCommand(VillageRules.Food, 200));
-                _session.Actions.Send(new DebugGrantCommand("item.wood", 100));
+                _session.Actions.Send(new DebugGrantCommand("item.wood", 200));
                 _session.Actions.Send(new DebugGrantCommand("item.stone", 60));
                 TourGrantWeapons(); // 0.34: troops pay a weapon
                 await WaitFor(() => !InGame || _session.Village.Count(VillageRules.DefaultTeam, "item.stone") >= 20, 15);

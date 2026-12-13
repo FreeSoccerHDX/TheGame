@@ -18,6 +18,10 @@ public static class WaitReasons
     public const string NoRock = "Kein Stein im Bereich";
     public const string NoTreeHut = "Kein Baum im Bereich der Holzfällerhütten";
     public const string Material = "Wartet auf Material";
+    /// <summary>0.39: a builder at an upgrade whose last materials are being carried by others.</summary>
+    public const string OnTheWay = "Material ist unterwegs";
+    /// <summary>0.39: the toolmaker has nothing to make (a worker sent there by the player; others take other work).</summary>
+    public const string EnoughTools = "Genug Werkzeug im Lager";
     public const string Sleeping = "Schläft";
     public const string GoingToSleep = "Geht schlafen";
     public const string Fleeing = "Flieht vor Gefahr";
@@ -41,17 +45,25 @@ public static class WaitReasons
         NoRock => "In seinem Arbeitsbereich liegt kein Stein mehr.",
         NoTreeHut => "Es gibt Holzfällerhütten: Holzfäller fällen nur in deren Bereichen.\nIn keinem Bereich steht noch ein Baum – verschiebe einen Bereich oder baue eine weitere Hütte.",
         Material => "Der Arbeitsplatz hat keine Rohstoffe.\nTräger bringen sie, sobald das Lager welche hat.",
+        OnTheWay => "Andere Arbeiter bringen gerade das letzte Material.\nSobald es da ist, baut er weiter.",
+        EnoughTools => "Jeder Arbeiter hat sein Werkzeug und im Lager liegt Vorrat.\nSobald eins gebraucht wird, macht er weiter.",
         Sleeping => "Er schläft in seinem Haus und kommt zur Arbeit, wenn es weitergeht.",
         GoingToSleep => "Er hatte lange nichts zu tun und geht in ein Haus schlafen.",
         Fleeing => "Er wurde angegriffen und läuft zum nächsten sicheren Gebäude.",
         Sheltering => "Er bleibt in Sicherheit, bis dort 30 Sekunden lang keine Gefahr mehr war.",
         NoWork => "Das Dorf hat gerade keine Aufgabe für ihn.\nNeue Baustellen, Arbeitsplätze oder freie Lagerplätze geben ihm Arbeit.",
-        AllOff => "Alle Aufgaben stehen im Aufgaben-Menü auf „Aus“.",
+        AllOff => "Alle Arbeiten stehen auf „Aus“ (Dorfzentrum, Reiter „Arbeit“).",
         WaitsOrder => "Auf dieser Intelligenz-Stufe sucht er sich keine Arbeit selbst.\nGib ihm einen Befehl (Rechtsklick).",
         NoDropOff => "Kein Lager ist zu Fuß erreichbar.\nBaue ein Lagerhaus in der Nähe.",
         Starving => "Er hat Hunger und im Lager ist nichts zu essen.\nSorge für Nahrung (Sammler, Jäger, Felder).",
         Storm => "Bei Unwetter arbeitet niemand auf dem Feld.",
         NothingThere => "Im Arbeitsbereich ist gerade nichts zu holen.\nEs wächst nach; du kannst den Bereich verschieben.",
+        SmeltRules.TextNoOre => "Im Lager liegt kein Eisenerz.\nEine Mine an einer Erzader liefert es.", // 0.39 Schmelze, Köhlerei
+        SmeltRules.TextNoWood => "Im Lager liegt kein Holz.",
+        SmeltRules.TextReserve => "Der Rest im Lager bleibt als Bauholz liegen.\nDen Mindestbestand stellst du im Fenster des Gebäudes ein.",
+        SmeltRules.TextNoFuelAllowed => "Alle Brennstoffe der Schmelze stehen auf „Aus“.\nErlaube im Fenster der Schmelze mindestens einen.",
+        SmeltRules.TextNoRoom => "Das Lager des Gebäudes ist mit Rohstoffen voll.\nNimm im Fenster etwas heraus.",
+        SmeltRules.TextNoFuel => "Von den erlaubten Brennstoffen liegt nichts im Lager.\nErlaube im Fenster der Schmelze weitere oder liefere Nachschub.",
         _ => null,
     };
 

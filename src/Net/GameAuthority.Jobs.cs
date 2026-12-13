@@ -148,6 +148,7 @@ public sealed partial class GameAuthority
             }
             if (!u.Auto || JobRules.CategoryOf(u, BuildingDefOf) is not { } cat || JobPriority(team, cat) > 0) continue; // 0.17: with the rules' priorities
             if (u.Order == UnitOrder.Work && JobRules.WorkPriority(BuildingDefOf(u.Target)?.Id, 0, anyOn) > 0) continue; // 0.13: the well stays staffed
+            if (u.Clearing && anyOn) continue; // 0.39: marked trees and rocks are an explicit wish
             if (u.CarryCount > 0) continue; // finishes the trip first
             SetIdle(u);
         }
@@ -185,6 +186,9 @@ public sealed partial class GameAuthority
         public double WaitSince = double.NaN;
         /// <summary>0.36: why the board found nothing for this idle worker (Unit.WaitReason while it stays idle).</summary>
         public string IdleReason;
+        /// <summary>0.39: ways to marked nodes not found in a row, and no marks for this worker until then (GameAuthority.ClearMarks.cs).</summary>
+        public int ClearFails;
+        public double ClearPause;
     }
 
     readonly Dictionary<long, JobState> _jobStates = new();
@@ -221,6 +225,7 @@ public sealed partial class GameAuthority
         st.AtWork = false;
         st.HasMove = false;
         u.Auto = false;
+        u.Clearing = false; // 0.39
         u.Resting = false;
         u.Source = 0;
         u.Want = null;
@@ -355,7 +360,7 @@ public sealed partial class GameAuthority
         switch (u.Order)
         {
             case UnitOrder.Gather:
-                return u.Node is { } id && Nodes.TryGet(id, out var f) && GatherFull(u, f.Def, fresh: true);
+                return !Clears(u) && u.Node is { } id && Nodes.TryGet(id, out var f) && GatherFull(u, f.Def, fresh: true);
             case UnitOrder.Work:
                 var b = Buildings.Get(u.Target);
                 return b != null && (WorkplaceBlocked(b, BuildingDatabase.Get(b.Def)) || WorkplaceStoreFull(b, BuildingDatabase.Get(b.Def)));
@@ -385,15 +390,15 @@ public sealed partial class GameAuthority
         var f = wp.GetFootprint(def);
         if (!st.AtWork)
         {
-            if (f.DistanceTo(u.X, u.Z) <= UnitRules.BuildingReach)
+            var way = WalkToDoor(u, b, wp, f, dt); // 0.39: to the entrance (GameAuthority.Entrances.cs)
+            if (way == WalkResult.Arrived)
             {
                 st.AtWork = true;
                 StopWalking(b);
             }
             else
             {
-                var (sx, sz) = StandAt(u, f);
-                if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed)
+                if (way == WalkResult.Failed)
                 {
                     // 0.38: no way there (e.g. a worker shut in by a mine's rock fill): the board offers this workplace to the
                     // others for a while. Before, the unreachable worker took the place again on every scan (always first in
@@ -450,11 +455,11 @@ public sealed partial class GameAuthority
                 return;
             }
             var f = src.GetFootprint();
-            if (f.DistanceTo(u.X, u.Z) > UnitRules.BuildingReach)
+            var way = WalkToDoor(u, b, src, f, dt); // 0.39: at the entrance side
+            if (way != WalkResult.Arrived)
             {
                 b.Handled = false;
-                var (sx, sz) = StandAt(u, f);
-                if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed) SetIdle(u);
+                if (way == WalkResult.Failed) SetIdle(u);
                 return;
             }
             StopWalking(b);
@@ -464,7 +469,8 @@ public sealed partial class GameAuthority
             else if (u.Source == 0)
             {
                 var (key, _) = StorageKey(u.Want);
-                got = key == u.Want ? Village?.Take(u.Team, key, want) ?? 0 : 0;
+                if (dst != null) want = Math.Min(want, StockFor(dst, u.Want)); // 0.39: the wood reserve of a Schmelze or Köhlerei stays
+                got = key == u.Want && want > 0 ? Village?.Take(u.Team, key, want) ?? 0 : 0;
                 if (got > 0) SyncVillage(u.Team, key);
             }
             else got = ExtractFrom(src, it => it == u.Want, want).Count;
@@ -493,10 +499,10 @@ public sealed partial class GameAuthority
             return;
         }
         var tf = target.GetFootprint();
-        if (tf.DistanceTo(u.X, u.Z) > UnitRules.BuildingReach)
+        var to = WalkToDoor(u, b, target, tf, dt); // 0.39: at the entrance side
+        if (to != WalkResult.Arrived)
         {
-            var (sx, sz) = StandAt(u, tf);
-            if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed) Mark(u, () => u.Target = 0);
+            if (to == WalkResult.Failed) Mark(u, () => u.Target = 0);
             return;
         }
         StopWalking(b);
@@ -650,6 +656,10 @@ public sealed partial class GameAuthority
         /// <summary>0.36: trees per woodcutter hut area (GameAuthority.WoodcutterAreas.cs) and "the huts have no tree left".</summary>
         public readonly Dictionary<(double, double), List<(ResourceId Id, NodeFacts F)>> HutTrees = new();
         public bool HutsNoTree;
+        /// <summary>0.39: open marked nodes with free places, their bounds, places left, workers that compared them (GameAuthority.ClearMarks.cs).</summary>
+        public readonly List<ClearTarget> Marks = new();
+        public double MarkX0 = double.MaxValue, MarkX1 = double.MinValue, MarkZ0 = double.MaxValue, MarkZ1 = double.MinValue;
+        public int MarkSlots, MarkChecks;
     }
 
     JobBoard BuildBoard(int team)
@@ -740,13 +750,13 @@ public sealed partial class GameAuthority
             {
                 var outputs = new Dictionary<string, int>();
                 foreach (var s in b.Storage)
-                    if (s != null && s.Count > 0 && !string.IsNullOrEmpty(s.Item) && !JobRules.IsInput(def, s.Item))
+                    if (s != null && s.Count > 0 && !string.IsNullOrEmpty(s.Item) && (!JobRules.IsInput(def, s.Item) || SmeltRules.Unwanted(b, s.Item))) // 0.39: switched-off fuel goes back
                         outputs[s.Item] = outputs.GetValueOrDefault(s.Item) + s.Count;
                 foreach (var (item, count) in outputs)
                 {
                     if (!board.Outputs.TryGetValue(item, out var list)) board.Outputs[item] = list = new List<(Building, int)>();
                     list.Add((b, count));
-                    if (count < JobRules.OutputCarryMinOf(item) || !VillageRules.CanDeposit(item)) continue; // 0.34: weapons one by one
+                    if (count < JobRules.OutputCarryMinOf(item) || !VillageRules.CanBringIn(item)) continue; // 0.34: weapons one by one
                     board.Jobs.Add(new OpenJob
                     {
                         Cat = JobCategory.Transport, Order = UnitOrder.Carry, Source = b.Id, Item = item, Tag = "out:" + item,
@@ -774,6 +784,7 @@ public sealed partial class GameAuthority
                     Urgency = item != null && ForestryRules.IsSapling(item) ? JobRules.SaplingHaulUrgency : 0.2 });
             }
         }
+        ClearBoard(board); // 0.39 marked trees and rocks
         Prepare(board);
         return board;
     }
@@ -961,6 +972,11 @@ public sealed partial class GameAuthority
                     nodeCat = cat;
                 }
             }
+        if (BestMark(board, u, squad, out double markScore) is { } marked && markScore > bestScore) // 0.39 marked trees and rocks
+        {
+            AssignMark(u, board, marked);
+            return true;
+        }
         if (bestNode is { } bn)
         {
             Reset(u, UnitOrder.Gather);

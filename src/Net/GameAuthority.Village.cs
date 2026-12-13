@@ -46,9 +46,12 @@ public sealed partial class GameAuthority
     public int TeamOf(long playerNetId) => TeamOfNet(playerNetId); // 0.19: player factions (GameAuthority.Diplomacy.cs)
 
     /// <summary>Puts items into the team's shared village stockpile; returns how many were accepted.</summary>
-    public int VillageDeposit(int team, string item, int count)
+    public int VillageDeposit(int team, string item, int count) => VillageRules.CanDeposit(item) ? StoreInVillage(team, item, count) : 0;
+
+    /// <summary>What a worker hands in: like VillageDeposit, also the toolmaker's tools (0.39).</summary>
+    int StoreInVillage(int team, string item, int count)
     {
-        if (count <= 0 || Village == null || !VillageRules.CanDeposit(item)) return 0;
+        if (count <= 0 || Village == null || !VillageRules.CanBringIn(item)) return 0;
         var (key, per) = VillageRules.KeyOf(item);
         int free = FreeOfKey(team, key); // 0.12: storage capacity (GameAuthority.Jobs.cs)
         if (free != int.MaxValue) count = Math.Min(count, free / Math.Max(1, per));
@@ -176,7 +179,7 @@ public sealed partial class GameAuthority
                 int cx = (int)Math.Floor(x + Math.Sin(a) * r - def.SizeX * 0.5);
                 int cz = (int)Math.Floor(z - Math.Cos(a) * r - def.SizeZ * 0.5);
                 if (PlacementProblem(def, cx, cz, 0, GroundAt, Nodes, Changes, Buildings) != null) continue;
-                var b = new Building { Def = def.Id, X = cx, Z = cz, Rotation = 0, Owner = "village", Team = team };
+                var b = new Building { Def = def.Id, X = cx, Z = cz, Rotation = 0, Owner = "village", Team = team, OldPrice = true }; // 0.39: given for free; a tear-down gives no more than before
                 Buildings.Add(b);
                 Sink?.Broadcast(new BuildingUpsertEvent(b.Clone(), 0));
                 SyncPopulation(team, force: true);
@@ -323,8 +326,9 @@ public sealed partial class GameAuthority
                 t.Progress = 0;
                 t.Status = "";
             }
-            foreach (var k in cost) StockAdd(team, k.Item, k.Amount * m); // 0.15: never above the capacity
-            SyncVillage(team, cost.Select(k => k.Item).ToArray());
+            var back = new List<string>();
+            RefundCost(b, team, cost, m, back); // 0.15: never above the capacity; 0.39: the rest as a pile
+            SyncVillage(team, back.ToArray());
             BroadcastBuilding(b, netId);
             return;
         }
@@ -341,18 +345,13 @@ public sealed partial class GameAuthority
             Sink?.Send(netId, new NoticeEvent(VillageRules.TextNoRoom, true));
             return;
         }
-        foreach (var k in cost)
-            if (k.Amount > 0) n = Math.Min(n, Village.Count(team, k.Item) / k.Amount);
-        if (n <= 0)
+        n = Math.Max(1, PayRules.Times(cost, PayFrom(team, p), n)); // 0.39: stockpile first, then the backpack
+        if (!TryPay(netId, p, team, cost.Select(k => new BuildCost { Item = k.Item, Amount = k.Amount * n }), out _, out string missing))
         {
-            string missing = string.Join(", ", cost.Where(k => Village.Count(team, k.Item) < k.Amount)
-                .Select(k => $"{k.Amount - Village.Count(team, k.Item)} {VillageRules.NameOf(k.Item)}"));
-            Sink?.Send(netId, new NoticeEvent($"Dem Dorf fehlen: {missing}", true));
+            Sink?.Send(netId, new NoticeEvent(missing, true));
             return;
         }
-        foreach (var k in cost) Village.Take(team, k.Item, k.Amount * n);
         t.Queued += n;
-        SyncVillage(team, cost.Select(k => k.Item).ToArray());
         BroadcastBuilding(b, netId);
     }
 
@@ -436,8 +435,8 @@ public sealed partial class GameAuthority
             t.Progress = 0;
             t.Queued--;
             t.Trained++;
-            var f = b.GetFootprint(def);
-            long unit = SpawnWorker(team, f.CenterX, f.Z0 + f.D + 1.0);
+            var (ex, ez) = DoorExit(b, t.Trained); // 0.39: out of the entrance, also of a turned building (GameAuthority.Entrances.cs)
+            long unit = SpawnWorker(team, ex, ez);
             BroadcastBuilding(b, 0);
             UnitTrained?.Invoke(b.Id, unit);
             SyncPopulation(team, force: false);
@@ -464,14 +463,7 @@ public sealed partial class GameAuthority
     /// <summary>Pays a building's cost: from the team's stockpile first, the rest from the inventory (checked before with BuildRules.CanAfford).</summary>
     void PayBuildCost(int team, BuildingDef def, Inventory inv)
     {
-        var changed = new List<string>();
-        foreach (var c in def.Cost)
-        {
-            int fromStock = Village?.Take(team, c.Item, c.Amount) ?? 0;
-            if (fromStock > 0) changed.Add(c.Item);
-            if (c.Amount - fromStock > 0) inv.Remove(c.Item, c.Amount - fromStock);
-        }
-        if (changed.Count > 0) SyncVillage(team, changed.ToArray());
+        if (PayRules.Plan(def.Cost, PaySource.Of(Village, team, inv)) is { } plan) TakePlan(0, team, inv, plan); // 0.39: the shared payment rules
     }
 
     /// <summary>
@@ -483,15 +475,11 @@ public sealed partial class GameAuthority
         int team = VillageRules.TeamOf(b);
         var keys = new List<string>();
         if (b.Training?.Queued > 0 && def?.TrainCost != null)
-            foreach (var k in def.TrainCost)
-            {
-                StockAdd(team, k.Item, k.Amount * b.Training.Queued); // 0.15: never above the capacity
-                keys.Add(k.Item);
-            }
+            RefundCost(b, team, def.TrainCost, b.Training.Queued, keys); // 0.15: never above the capacity; 0.39: the rest as a pile
         RefundTroops(b, team, keys); // 0.30: queued soldiers (GameAuthority.Military.cs)
         bool site = b.Construction != null;
         if (site)
-            foreach (var c in def?.Cost ?? new List<BuildCost>())
+            foreach (var c in BuildPriceRules.Refund(b, def)) // 0.39: what was paid
             {
                 StockAdd(team, c.Item, c.Amount); // 0.15: never above the capacity
                 keys.Add(c.Item);

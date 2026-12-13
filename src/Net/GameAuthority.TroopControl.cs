@@ -152,7 +152,8 @@ public sealed partial class GameAuthority
         }
         if (u.Activity == UnitActivity.Inside) return;
         var f = t.GetFootprint(def);
-        if (f.DistanceTo(u.X, u.Z) <= UnitRules.Radius + 0.9)
+        var way = WalkToDoor(u, b, t, f, dt); // 0.39: at the ladder or door of a free-standing tower (GameAuthority.Entrances.cs)
+        if (way == WalkResult.Arrived)
         {
             StopWalking(b);
             Face(u, f.CenterX - u.X, f.CenterZ - u.Z);
@@ -160,8 +161,7 @@ public sealed partial class GameAuthority
             Mark(u, () => u.Activity = UnitActivity.Inside);
             return;
         }
-        var (sx, sz) = StandAt(u, f);
-        if (Walk(u, b, sx, sz, 0.4, dt) == WalkResult.Failed) TroopIdle(u);
+        if (way == WalkResult.Failed) TroopIdle(u);
     }
 
     /// <summary>Crew "+" of a tower: idle archers near it fill the new place (the job board brings no workers any more).</summary>

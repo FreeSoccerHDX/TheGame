@@ -451,6 +451,7 @@ public sealed partial class GameAuthority
                 SetIdle(u); // the new clan's job board picks it up
                 workers++;
             }
+        MergeClearMarks(from, to); // 0.39
         var keys = new List<string>();
         int goods = 0;
         if (Village?.Of(from) is { } stock)

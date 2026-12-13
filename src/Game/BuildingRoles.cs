@@ -77,6 +77,7 @@ public sealed record WorkRecipe(string Input, int InputCount, string Output, int
     {
         FoodRules.Mill => new WorkRecipe(FoodRules.Grain, FoodRules.GrainPerBread, FoodRules.Bread, 1, FoodRules.MillSeconds),
         SawmillRules.Sawmill => new WorkRecipe(SawmillRules.Wood, SawmillRules.WoodPerUnit, SawmillRules.Planks, SawmillRules.PlanksPerUnit, SawmillRules.SawSeconds), // 0.31: its batch bar
+        _ when SmeltRules.Of(defId) is { } p => new WorkRecipe(p.Input, p.InputCount, p.Output, p.OutputCount, p.Seconds), // 0.39
         _ => null,
     };
 

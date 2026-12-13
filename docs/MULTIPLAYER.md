@@ -232,3 +232,15 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
   freien Platz; die Ansicht (`UnitView.Smooth`) blendet jeden Sprung über 0,75 m weich aus (höchstens 5 m/s).
 * **Protokoll:** neuer Befehl `CameraFocusCommand` (neue Protokollnummer nötig). Speicherstand unverändert.
 * **Test:** Core-Tests `camera 0.37: …`, Tour `camview`, `mp_test.ps1 -Only camview`.
+
+## 0.39 – Abreißen und Markieren (Entf)
+
+* **Markierungen gehören dem Clan:** `MarkNodesCommand(Op, Nodes)` (`"marks"`; mark, unmark, clear, sync), höchstens 200
+  Bäume und Felsen je Befehl und 600 je Clan. `ClearMarksEvent(Full, Added, Removed)` geht an alle Mitglieder des Clans
+  (nicht nach Entfernung): beim Beitritt und Clan-Wechsel alles, danach nur Unterschiede. Andere Clans sehen nichts davon.
+* **Arbeiter:** `Unit.Clearing` (im Abgleich und im Spielstand) kennzeichnet, wer Markiertes räumt.
+* **Abreißen aus der Ferne:** Der Server prüft die Reichweite wie bisher; der Client schickt den Befehl erst, wenn der
+  Held angekommen ist.
+* **Protokoll:** neue Nachrichten und ein neues Feld; 0.39 hat dafür und für die Brennstoff-Einstellungen der Schmelze (`BuildingSettingsCommand`: Fuel, FuelMove, WoodReserve) Protokoll 26. **Spielstand:** `entities/clearmarks.json`
+  (fehlt = keine Markierungen).
+* **Test:** Core-Tests `clearmarks: …`, Tour `demolish39`, `mp_test.ps1 -Only marks39`.

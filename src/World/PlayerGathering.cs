@@ -120,6 +120,9 @@ public partial class PlayerCharacter
     public Building UseTarget => _useId != 0 ? _session?.Buildings.Get(_useId) : null;
     /// <summary>Remove mode of the build menu: hovering a building describes tearing it down.</summary>
     public bool BuildRemoveMode { get; set; }
+    /// <summary>0.39: the clan marked this node for clearing; the building waits for the hero to tear it down (set by Main).</summary>
+    public Func<ResourceId, bool> NodeMarked { get; set; }
+    public Func<long, bool> DemolishWaits { get; set; }
     /// <summary>Number of BuildingUsed raised so far (for tests).</summary>
     public int BuildingUseCount { get; private set; }
     /// <summary>Walking to water to drink.</summary>
@@ -369,11 +372,18 @@ public partial class PlayerCharacter
                 HoverBlocked = false;
                 return;
             }
+            if (DemolishWaits?.Invoke(b.Id) == true) // 0.39: the hero is on his way
+            {
+                HoverTitle = $"{name} – der Held reißt es gleich ab";
+                HoverDetail = $"{BindingLabel("interact")}: doch nicht abreißen";
+                HoverBlocked = false;
+                return;
+            }
             HoverTitle = $"{name} – abreißen";
             // 0.34: beyond the reach the warning sits right here at the mouse (orange), not in the build menu.
             HoverBlocked = NoReachLimit?.Invoke() != true && !BuildRules.InReach(b.GetFootprint(def), WorldX, WorldZ);
-            string refund = def == null ? "" : string.Join(", ", def.Cost.Select(c => $"{c.Amount} {ItemDatabase.NameOf(c.Item)}"));
-            HoverDetail = HoverBlocked ? $"{BuildRules.TextTooFar} – geh näher heran"
+            string refund = def == null ? "" : string.Join(", ", BuildPriceRules.Refund(b, def).Select(c => $"{c.Amount} {ItemDatabase.NameOf(c.Item)}"));
+            HoverDetail = HoverBlocked ? $"{ControlRules.TextFarWalk} und reißt es ab" // 0.39
                 : $"{BindingLabel("interact")} zum Abreißen" + (b.Construction == null ? $" · dauert {DemolishRules.Seconds(def):0} s Arbeit" : "")
                 + (refund.Length > 0 ? $" · zurück{(b.Construction == null ? " bei 100 %" : "")}: {refund}" : ""); // 0.34: tear-down takes time
             return;
@@ -506,7 +516,17 @@ public partial class PlayerCharacter
         _shownProgress = 0f;
     }
 
-    /// <summary>Walks to the pile and picks it up (also one the player has just dropped).</summary>
+    /// <summary>0.39: how far a click in a cave picks up a pile (the authority allows PickupSlack more than the normal radius; a little less here for the movement latency).</summary>
+    public static double CavePickupReach => Balancing.Current.PickupRadius + GameAuthority.PickupSlack * 0.7;
+
+    /// <summary>0.39: a click in a cave on something out of reach: a short hint, no walk. Returns false.</summary>
+    public bool CaveTooFar()
+    {
+        Warn(TextCaveCloser, false);
+        return false;
+    }
+
+    /// <summary>Walks to the pile and picks it up (also one the player has just dropped). 0.39: in a cave only within reach, without a walk.</summary>
     public bool StartPickup(ItemPile pile)
     {
         if (pile == null || _session == null || _session.Piles.Get(pile.Id) != pile) return false;
@@ -516,6 +536,7 @@ public partial class PlayerCharacter
             AudioManager.Play(Sfx.Denied);
             return false;
         }
+        if (InCave && Distance(pile.X, pile.Z) > CavePickupReach) return CaveTooFar(); // 0.39: in a cave he never walks by a click
         StopGathering();
         StopDrinking();
         StopUsing();
@@ -852,6 +873,7 @@ public partial class PlayerCharacter
             _hoverPile = null;
             _hoverBuilding = valid && BuildRemoveMode ? PickBuilding(screen) : null;
             if (_hoverBuilding != null) DescribeBuilding(_hoverBuilding);
+            else if (valid && BuildRemoveMode) DescribeMark(_hover = PickNode(screen)); // 0.39
             return;
         }
         using (Profiler.Scope("hero.pick.pile")) _hoverPile = valid ? PickPile(screen) : null;
@@ -917,6 +939,17 @@ public partial class PlayerCharacter
             (s.Min == s.Max ? $"{s.Min}" : $"{s.Min}–{s.Max}") + " " + ItemDatabase.NameOf(s.Item)));
     }
 
+    /// <summary>0.39: a tree or rock under the mouse in the demolish tool: a click marks it for the workers.</summary>
+    void DescribeMark(ResourceNode node)
+    {
+        if (node == null) return;
+        bool marked = NodeMarked?.Invoke(node.Id) == true;
+        HoverBlocked = false;
+        HoverTitle = marked ? $"{node.Def.Name} – markiert" : $"{node.Def.Name} – markieren";
+        HoverDetail = marked ? $"Wird von den Arbeitern geräumt · {BindingLabel("interact")}: Markierung aufheben"
+            : $"{BindingLabel("interact")}: von den Arbeitern räumen lassen · ziehen: viele auf einmal";
+    }
+
     void DescribeWater(double x, double z)
     {
         HoverWater = true;
@@ -942,6 +975,11 @@ public partial class PlayerCharacter
         HoverTitle = parts.Count == 0 ? "Gegenstände" : string.Join(", ", parts.Take(3)) + (parts.Count > 3 ? " …" : "");
         HoverBlocked = !fits;
         HoverDetail = fits ? $"{BindingLabel("interact")} zum Aufheben" : "Inventar voll";
+        if (fits && InCave && Distance(pile.X, pile.Z) > CavePickupReach) // 0.39
+        {
+            HoverBlocked = true;
+            HoverDetail = TextCaveCloser;
+        }
     }
 
     /// <summary>Tree or rock under a screen position: a short ray segment above the ground hit is tested.</summary>
@@ -1027,7 +1065,8 @@ public partial class PlayerCharacter
             StopPickup();
             return;
         }
-        if (Distance(pile.X, pile.Z) <= Balancing.Current.PickupRadius + 0.05)
+        bool cave = InCave; // 0.39: from where he stands (StartPickup checked the reach)
+        if (Distance(pile.X, pile.Z) <= (cave ? CavePickupReach : Balancing.Current.PickupRadius + 0.05))
         {
             StopPickup();
             var (fits, total) = WhatFits(pile);
@@ -1038,6 +1077,12 @@ public partial class PlayerCharacter
                 return;
             }
             if (SendTake(pile) && fits < total) Warn("Inventar voll – Rest bleibt liegen");
+            return;
+        }
+        if (cave)
+        {
+            StopPickup();
+            CaveTooFar();
             return;
         }
         if (!HasTarget)

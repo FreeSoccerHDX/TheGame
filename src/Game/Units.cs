@@ -193,6 +193,9 @@ public sealed class Unit
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long PortalTrip { get; set; }
+    /// <summary>0.39: an automatic Gather order of the job board on nodes the clan marked for clearing (GameAuthority.ClearMarks.cs). Older saves: false.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Clearing { get; set; }
 
     /// <summary>
     /// 0.13 network and save form of the tool slots: null (left out) = the unused basic kit, otherwise
@@ -268,6 +271,7 @@ public sealed class Unit
         (Holding, Patrol, PatrolIndex) = (o.Holding, o.Patrol, o.PatrolIndex); // 0.34 military control
         WaitReason = o.WaitReason; // 0.36 worker status
         PortalTrip = o.PortalTrip; // 0.38 portals
+        Clearing = o.Clearing; // 0.39 marked nodes
     }
 
     /// <summary>Tool shown in the hand for the current order: "axe", "pickaxe", "hammer", "basket" or null.</summary>
@@ -340,8 +344,10 @@ public static class UnitRules
         UnitOrder.Move => "Unterwegs",
         UnitOrder.Gather when u.NoDropOff => "Kein Lager erreichbar",
         UnitOrder.Gather when u.Delivering => "Bringt Ladung zum Lager",
-        UnitOrder.Gather => (u.GatherKind == ResourceKind.Rock ? "Stein abbauen" : "Holz fällen")
+        UnitOrder.Gather => (u.Clearing ? "Räumt Markiertes: " : "") + (u.GatherKind == ResourceKind.Rock ? "Stein abbauen" : "Holz fällen")
             + (HasTool(u, ClassOf(u.GatherKind)) ? "" : $" ohne {GameToolName(ClassOf(u.GatherKind))} (langsam)"), // 0.13
+        UnitOrder.Build when u.Delivering => "Bringt erst seine Ladung weg", // 0.39
+        UnitOrder.Build when u.Want != null => "Holt Material für den Ausbau", // 0.39
         UnitOrder.Build => "Bauen",
         UnitOrder.Haul when u.NoDropOff => "Kein Lager erreichbar",
         UnitOrder.Haul => "Trägt Gegenstände",

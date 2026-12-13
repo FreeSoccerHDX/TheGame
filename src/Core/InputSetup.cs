@@ -35,6 +35,7 @@ public static class InputSetup
         new("toggle_inventory", "Inventar", GroupActions, new[] { "key:E" }),
         new("toggle_crafting", "Herstellen", GroupActions, new[] { "key:C" }),
         new("toggle_build", "Bauen", GroupActions, new[] { "key:B" }),
+        new("toggle_demolish", "Abreißen und Markieren", GroupActions, new[] { "key:Delete" }), // 0.39: demolish tool on/off (MainDemolish.cs)
         new("build_rotate", "Gebäude drehen", GroupActions, new[] { "key:R" }),
         // 0.11: selects the next idle worker (also the HUD button "Untätige Arbeiter").
         new("select_idle_workers", "Untätige Arbeiter", GroupActions, new[] { "key:Period" }),

@@ -143,14 +143,18 @@ public sealed partial class GameAuthority
         if (shelter != null)
         {
             var f = shelter.GetFootprint();
-            safe = f.DistanceTo(u.X, u.Z) <= CombatRules.ShelterRadius;
+            // 0.39: in front of the entrance (a unit that finds no way there: any side).
+            var (sx, sz) = EntranceRules.ShelterSpot(f, DoorOf(shelter)?.Rotation ?? shelter.Rotation, u.Id);
+            safe = f.DistanceTo(u.X, u.Z) <= CombatRules.ShelterRadius && (UsesSide(u, shelter) || Dist(u.X, u.Z, sx, sz) <= 0.8);
             if (!safe)
             {
-                double a = (u.Id * 2.399963) % Math.Tau;
-                double r = Math.Max(f.W, f.D) * 0.5 + 1.2 + (u.Id % 3) * 0.7;
                 c.Running = true;
                 SetWaitReason(u, WaitReasons.Fleeing);
-                if (Walk(u, b, f.CenterX + Math.Cos(a) * r, f.CenterZ + Math.Sin(a) * r, 0.6, dt) == WalkResult.Failed) fi.Shelter = 0;
+                if (Walk(u, b, sx, sz, 0.6, dt) == WalkResult.Failed)
+                {
+                    if (f.DistanceTo(u.X, u.Z) <= CombatRules.ShelterRadius) UseAnySide(b, shelter);
+                    else fi.Shelter = 0;
+                }
                 return;
             }
         }

@@ -91,7 +91,7 @@ public partial class Main
             // 3) Gedankenlenkung. Stock for the test building first (CheckPlacement checks the cost too).
             await SetPerkForTest(ResearchPerks.MindControl, false);
             var def = PerkSiteDef;
-            _authority.VillageDeposit(team, "item.wood", 60);
+            _authority.VillageDeposit(team, "item.wood", 120);
             _authority.VillageDeposit(team, "item.stone", 30);
             await Wait(0.3);
             var spot = OpenGround(def, hx + 40, hz + 10, 6, 120, noUnits: true);
@@ -115,7 +115,7 @@ public partial class Main
             // A far town centre opens its research page at once; a far upgradable building its upgrade window.
             var tc = _session.Buildings.All.Where(b => b.Def == VillageRules.TownCenter && VillageRules.TeamOf(b) == team && b.Construction == null)
                 .OrderBy(b => b.GetFootprint().DistanceTo(hx, hz)).FirstOrDefault();
-            var udef = BuildingDatabase.All.Where(d => UpgradeRules.CanUpgrade(d) && d.Category == VillageRules.Category && !TechRules.IsResearchBuilding(d.Id)
+            var udef = BuildingDatabase.All.Where(d => UpgradeRules.CanUpgrade(d) && VillageRules.TestVillageBuilding(d) && !TechRules.IsResearchBuilding(d.Id)
                     && d.SizeX <= 3 && d.SizeZ <= 3 && d.Defense == null).OrderBy(d => d.SizeX * d.SizeZ).FirstOrDefault();
             var pspot = udef == null ? null : OpenGround(udef, g.X + 14, g.Z, 6, 80, noUnits: true);
             if (pspot is { } q)
@@ -214,7 +214,7 @@ public partial class Main
 
             await SetPerkForTest(ResearchPerks.MindControl, false);
             var def = PerkSiteDef;
-            a.Send(new DebugGrantCommand("item.wood", 60));
+            a.Send(new DebugGrantCommand("item.wood", 120));
             a.Send(new DebugGrantCommand("item.stone", 30));
             foreach (var c in def.Cost) // 0.36: earlier steps (mines, reserved upgrades) may have used the stock up
                 if (_session.Village.Count(team, c.Item) + _session.Inventory.Count(c.Item) < c.Amount + 5) a.Send(new DebugGrantCommand(c.Item, c.Amount + 5));

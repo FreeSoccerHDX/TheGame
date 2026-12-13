@@ -199,7 +199,7 @@ public partial class Main
             }
 
             // 1) The south side dragged in the build menu: line preview (green segments), release places it.
-            TopUp(70);
+            TopUp(140);
             menu.Open();
             menu.Select(pal.Id);
             await Frames(2);
@@ -220,18 +220,18 @@ public partial class Main
             GD.Print($"[auto] defense: dragged line {previewOk}/{previewAll} green ('{dragStatus}'), sent {sent ?? "ok"}, {south} segments placed, {cleared} trees/rocks cleared ok={sent == null && previewAll == x1 - x0 + 1 && south >= previewAll - 4 && south > 0}");
 
             // 2) The other three sides as lines, the gate over the south side (replaces three segments).
-            TopUp(70);
+            TopUp(140);
             _session.Actions.Send(new PlaceWallCommand(pal.Id, x0, z1, x1, z1));
             await Frames(2);
-            TopUp(70);
+            TopUp(140);
             _session.Actions.Send(new PlaceWallCommand(pal.Id, x0, z0 + 1, x0, z1 - 1));
             await Frames(2);
-            TopUp(70);
+            TopUp(140);
             _session.Actions.Send(new PlaceWallCommand(pal.Id, x1, z0 + 1, x1, z1 - 1));
             await Frames(2);
             _world.TeleportPlayer(cx + 0.5, z0 + 3);
             await Frames(2);
-            TopUp(30);
+            TopUp(60);
             menu.Open();
             menu.Select(gateDef.Id);
             await Frames(2);
@@ -262,7 +262,7 @@ public partial class Main
             if (gate == null) return;
 
             // 3) The watchtower inside: build preview with the range circle.
-            TopUp(40, 15);
+            TopUp(80, 15);
             (int X, int Z)? spot = null;
             foreach (var (dx, dz) in new[] { (4, 5), (-6, 5), (6, 3), (-8, 3), (2, 8), (-4, 8), (8, 8), (-10, 10), (9, 2), (-10, 2) })
             {
@@ -364,7 +364,7 @@ public partial class Main
             _authority.SetJobPriorities(team, JobRules.OffPriorities);
             await WaitFor(() => !_session.Units.All.Any(u => u.Team == team && u.CarryCount > 0 && u.Carry == "item.wood"), 25);
             await Wait(0.5);
-            TopUp(40);
+            TopUp(80);
             int wood0 = _session.Village.Count(team, "item.wood");
             // Wood still delivered meanwhile (a worker that could not reach a store before, a workplace) is counted out.
             int delivered = 0;
@@ -490,7 +490,7 @@ public partial class Main
         GD.Print(Inv($"[mp] defense: hero hurt net=#{me} health={h0:0}->{_session.Vitals.Health:0} own-bar={bar ?? -1:0.00} ok={bitten && bar is < 1f}"));
 
         // 2) Walls, a manned tower shooting, damage and destruction.
-        _session.Actions.Send(new DebugGrantCommand("item.wood", 120));
+        _session.Actions.Send(new DebugGrantCommand("item.wood", 200));
         _session.Actions.Send(new DebugGrantCommand("item.stone", 30));
         await Wait(0.5);
         int hx = (int)Math.Floor(p.WorldX), hz = (int)Math.Floor(p.WorldZ);

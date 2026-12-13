@@ -221,7 +221,7 @@ public sealed partial class GameAuthority
         var rest = new List<ItemStack>();
         bool refundOverflow = false;
         bool toVillage = RefundToVillage(building, def); // 0.11: a site refunds into the stockpile
-        foreach (var cost in (toVillage ? null : def?.Cost) ?? new List<BuildCost>())
+        foreach (var cost in toVillage ? new List<BuildCost>() : BuildPriceRules.Refund(building, def) /* 0.39: what was paid */)
         {
             if (p == null) // 0.34: the player who started the tear-down is gone: the material lies there
             {

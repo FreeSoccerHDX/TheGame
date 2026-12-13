@@ -75,6 +75,7 @@ public sealed partial class GameAuthority
         RegisterSawmillWorkplace(); // 0.15: sawmill (GameAuthority.Upgrades.cs)
         RegisterIndustryWorkplaces(); // 0.16: steam engine (GameAuthority.Industry.cs)
         RegisterWeaponSmith(); // 0.34: Waffenschmiede; 0.38: the smith works inside (GameAuthority.Weapons.cs)
+        RegisterSmelting(); // 0.39: Schmelze, Köhlerei (GameAuthority.Smelting.cs)
     }
 
     // ---------------------------------------------------------------- players
@@ -151,6 +152,7 @@ public sealed partial class GameAuthority
         if (WreckedRefused(netId, command)) return; // 0.36: buildings below 20 % cannot be used (GameAuthority.Wrecked.cs)
         if (HandleDiplomacy(netId, p, command)) return; // 0.19 player factions, ownership, trade, PvP (GameAuthority.Diplomacy.cs)
         if (HandleWaypoints(netId, p, command)) return; // 0.32 map waypoints (GameAuthority.Waypoints.cs)
+        if (HandleClearMarks(netId, command)) return; // 0.39 marked trees and rocks (GameAuthority.ClearMarks.cs)
         if (HandlePortals(netId, p, command)) return; // 0.37 portals: travel, Heimportal, no portal near enemies (GameAuthority.Portals.cs)
         if (HandleFactions(netId, p, command)) return; // 0.17 NPC factions; no building inside settlements (GameAuthority.Factions.cs)
         if (HandleConquest(netId, p, command)) return; // 0.34 camp and settlement sieges: test commands (GameAuthority.Conquest.cs)
@@ -271,6 +273,7 @@ public sealed partial class GameAuthority
         TickSeasons(dt); prof.Lap("seasons"); // 0.19: crops by season, lightning (GameAuthority.Seasons.cs)
         TickPortals(dt); prof.Lap("portals"); // 0.37: units step through portals (GameAuthority.Portals.cs)
         TickWaypoints(dt); prof.Lap("waypoints"); // 0.32: built waypoints, per-player sending by sharing rule (GameAuthority.Waypoints.cs)
+        TickClearMarks(dt); prof.Lap("clearmarks"); // 0.39: marked trees and rocks (GameAuthority.ClearMarks.cs)
         TickInterest(dt); prof.Lap("interest"); // 0.20: interest areas of the guests follow their heroes (GameAuthority.Interest.cs)
         prof.End();
     }

@@ -36,6 +36,7 @@ public partial class AudioManager
     static readonly (string Def, string Id)[] LoopTypes =
     {
         (FoodRules.Mill, Sfx.LoopMill), (SawmillRules.Sawmill, Sfx.LoopSawmill), (PowerRules.SteamEngine, Sfx.LoopSteam),
+        (SmeltRules.Smelter, Sfx.LoopSteam), (SmeltRules.Kiln, Sfx.LoopSteam), // 0.39: the same fire
     };
     static readonly HashSet<string> UiSounds = new() { Sfx.UiClick, Sfx.InventoryOpen, Sfx.InventoryClose, Sfx.Denied, Sfx.EventNotice, Sfx.EventAlert }; // 0.36: event signals
 
@@ -47,9 +48,9 @@ public partial class AudioManager
     float _bed = 1f; // weight of the plain nature bed (menu)
     readonly AudioStreamPlayer[] _layers = new AudioStreamPlayer[4];
     readonly float[] _layerWeight = new float[4], _layerTarget = new float[4];
-    readonly AudioStreamPlayer3D[] _loops = new AudioStreamPlayer3D[3];
-    readonly float[] _loopWeight = new float[3], _loopTarget = new float[3], _loopGainDb = new float[3];
-    readonly int[] _loopCount = new int[3];
+    readonly AudioStreamPlayer3D[] _loops = new AudioStreamPlayer3D[LoopTypes.Length];
+    readonly float[] _loopWeight = new float[LoopTypes.Length], _loopTarget = new float[LoopTypes.Length], _loopGainDb = new float[LoopTypes.Length];
+    readonly int[] _loopCount = new int[LoopTypes.Length];
     float _situationAccum = float.MaxValue;
     bool _inGame;
 
@@ -103,7 +104,7 @@ public partial class AudioManager
         {
             _loops[i] = new AudioStreamPlayer3D
             {
-                Name = "Loop_" + LoopTypes[i].Id,
+                Name = $"Loop_{LoopTypes[i].Id}_{i}",
                 Bus = BusSfx,
                 AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.InverseDistance,
                 UnitSize = UnitSize,
@@ -235,9 +236,9 @@ public partial class AudioManager
 
         // ---- building loops near the listener focus
         double fx = world.FocusWorldX, fz = world.FocusWorldZ;
-        Span<double> best = stackalloc double[3];
-        Span<double> bx = stackalloc double[3];
-        Span<double> bz = stackalloc double[3];
+        Span<double> best = stackalloc double[LoopTypes.Length];
+        Span<double> bx = stackalloc double[LoopTypes.Length];
+        Span<double> bz = stackalloc double[LoopTypes.Length];
         best.Fill(AudioRules.LoopRange * AudioRules.LoopRange);
         Array.Clear(_loopCount);
         foreach (var b in LoopTestBuildings ?? session.Buildings.All)

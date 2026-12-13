@@ -132,9 +132,9 @@ public sealed partial class GameAuthority
             WorldEventRefused?.Invoke(e, netId, why);
             return false;
         }
-        if (!EventRules.Affordable(choice, k => VillageCount(team, k)))
+        if (PayRules.Missing(EventRules.Price(choice), PayFrom(team, PlayerOf(netId))) is { } missing) // 0.39: stockpile, then backpack
         {
-            Sink?.Send(netId, new NoticeEvent($"{EventRules.TextTooPoor}: {EventRules.CostText(choice)}", true));
+            Sink?.Send(netId, new NoticeEvent($"{EventRules.TextTooPoor}. {missing}", true));
             return false;
         }
         Resolve(e, def, option, netId);
@@ -147,8 +147,11 @@ public sealed partial class GameAuthority
         int team = EventRules.TeamOf(e.Team);
         if (choice.Cost.Count > 0 && Village != null)
         {
-            foreach (var c in choice.Cost) Village.Take(team, c.Item, c.Amount);
-            SyncVillage(team, choice.Cost.Select(c => c.Item).ToArray());
+            if (!TryPay(netId, PlayerOf(netId), team, EventRules.Price(choice), out _, out _)) // 0.39
+            {
+                foreach (var c in choice.Cost) Village.Take(team, c.Item, c.Amount); // time is up: what is there
+                SyncVillage(team, choice.Cost.Select(c => c.Item).ToArray());
+            }
             e.Effects.Add($"Bezahlt: {EventRules.CostText(choice)}");
         }
         e.Chosen = option;
@@ -276,10 +279,12 @@ public sealed partial class GameAuthority
                     break;
                 case "workers" when tc != null && x.Count > 0:
                 {
-                    var f = tc.GetFootprint();
                     int n = 0;
                     for (int i = 0; i < Math.Min(x.Count, 20); i++)
-                        if (SpawnWorker(team, f.CenterX + (i - x.Count * 0.5) * 1.2, f.Z0 + f.D + 2.0) != 0) n++;
+                    {
+                        var (ex, ez) = DoorExit(tc, i); // 0.39: in front of the entrance
+                        if (SpawnWorker(team, ex, ez) != 0) n++;
+                    }
                     SyncPopulation(team, force: true);
                     vars["count"] = n.ToString(CultureInfo.InvariantCulture);
                     e.Effects.Add(n == 1 ? "1 neuer Arbeiter" : $"{n} neue Arbeiter");

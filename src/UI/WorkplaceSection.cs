@@ -207,7 +207,7 @@ public partial class WorkplaceSection : PanelContainer
         _flowHint.Visible = false; // 0.34: the click hint is only in the player's own storage; the entries' tooltips say it
         if (flow) ShowFlow(b, def, recipe);
         _mid.Visible = flow && (recipe != null || _inputs.Visible); // a field shows only its produce, no arrow
-        bool smith = def.Id == WeaponRules.Smith; // 0.36: the Waffenschmiede shows its progress like the workbench
+        bool smith = WeaponRules.IsWorkshop(def.Id); // 0.39: and the Werkzeugmacher; 0.36: the Waffenschmiede shows its progress like the workbench
         _bar.Visible = recipe != null || smith;
         if (smith && flow)
         {
@@ -326,7 +326,9 @@ public partial class WorkplaceSection : PanelContainer
                 ? "Bergwerk – Arbeiter hauen drinnen Stein und bringen ihn ins Lager"
                 : "Bergwerk – Arbeiter hauen drinnen Stein und bringen ihn ins Lager\n" + VeinRules.MineText(MineRules.Vein(def.Mine, _session.Changes.Seed, b, def)); // 0.34: iron or coal
         if (def.Id == VillageRules.Well) return "Schöpft Wasser für das Dorf (direkt ins Wasserlager).\nDurst? Linksklick auf den Brunnen: dein Held trinkt hier."; // 0.31
+        if (def.Id == ToolMakingRules.Toolmaker) return ToolmakerStatus(b); // 0.39
         if (def.Id == WeaponRules.Smith) return SmithStatus(b); // 0.34
+        if (SmeltRules.Is(def.Id)) return SmeltStatus(b, carriers); // 0.39
         var recipe = WorkRecipe.Of(def.Id);
         if (recipe != null && b.Food?.Working == true)
             return def.Id == FoodRules.Mill ? "Mahlt Getreide und backt Brot" : SawmillRules.StatusText(b);
@@ -359,6 +361,38 @@ public partial class WorkplaceSection : PanelContainer
         return missing.Count == 0 ? WeaponRules.TextIdle : $"Wartet auf Material ({string.Join(", ", missing)}) – Träger holen es aus dem Dorflager";
     }
 
+    /// <summary>0.39: what the Schmelze or Köhlerei does or why it stands still.</summary>
+    string SmeltStatus(Building b, Dictionary<string, int> carriers)
+    {
+        if (b.Food?.Working == true) return SmeltRules.StatusText(b) + (b.BurnItem != null ? $" · Feuer: {ItemDatabase.NameOf(b.BurnItem)}" : "");
+        int team = VillageRules.TeamOf(b);
+        int Stock(string item) => _session?.Village?.Count(team, item) ?? 0;
+        var (product, batch) = (SmeltRules.Of(b.Def).Output, SmeltRules.Of(b.Def).OutputCount);
+        bool full = _session?.Buildings != null && Stock(product) + batch > TechRules.StorageCapacity(_session.Buildings.All, _session.Tech, team, product);
+        string problem = SmeltRules.Problem(b, i => FoodStoredCount(b, i), Stock, full);
+        if (problem == null) return "Wartet auf einen Arbeiter";
+        if (problem == WaitReasons.StoreFull) return $"{problem}: genug {ItemDatabase.NameOf(product)}";
+        return problem == WaitReasons.Material && carriers.Count > 0 ? "Träger holen Material aus dem Dorflager" : problem;
+    }
+
+    /// <summary>0.39: what the Werkzeugmacher does or waits for (the same order as the smith's).</summary>
+    string ToolmakerStatus(Building b)
+    {
+        if (b.Food?.Working == true) return WeaponRules.StatusText(b);
+        int team = VillageRules.TeamOf(b);
+        var open = WeaponRules.ProductsOf(b.Def).Where(p => BuildingToggleRules.Enabled(b, p.Item)).ToList();
+        if (open.Count == 0) return BuildingToggleRules.TextAllOff;
+        // A worker at the door says it best (the authority knows the open orders).
+        var here = _session?.Units?.All.FirstOrDefault(u => u.Order == UnitOrder.Work && u.Target == b.Id && u.Home == 0);
+        int Stock(string item) => (_session?.Village?.Count(team, item) ?? 0) + FoodStoredCount(b, item);
+        if (here?.WaitReason == WaitReasons.EnoughTools || here == null && open.All(p => Stock(p.Item) >= ToolMakingRules.ReserveLow)) return ToolMakingRules.TextFull;
+        var lack = open[0].Inputs.Where(c => FoodStoredCount(b, c.Item) < c.Amount).ToList();
+        if (lack.Count == 0) return here == null ? ToolMakingRules.TextIdle : ToolMakingRules.TextFull;
+        string names = string.Join(", ", lack.Select(c => ItemDatabase.NameOf(c.Item)));
+        return lack.Any(c => Stock(c.Item) < c.Amount) ? $"Wartet auf Material ({names}) – im Dorflager fehlt es"
+            : here != null ? $"Wartet auf Material ({names}) – Träger oder er selbst holen es aus dem Dorflager" : ToolMakingRules.TextIdle;
+    }
+
     /// <summary>A short hint of what is special about the building ("" = none; the description is the tooltip).</summary>
     static string DetailOf(BuildingDef def) => def.Id switch
     {
@@ -366,6 +400,8 @@ public partial class WorkplaceSection : PanelContainer
         FoodRules.Mill => "Der Müller mahlt drinnen und kommt zum Tragen heraus.",
         SawmillRules.Sawmill => "Träger holen das Holz selbst aus dem Dorflager und bringen die Bretter hin.",
         WeaponRules.Smith => "Schmiedet immer die Waffe, von der im Dorflager am wenigsten liegt (bis " + WeaponRules.StockCap + " je Sorte):\n" + string.Join("\n", WeaponRules.RecipeLines()), // 0.34
+        SmeltRules.Kiln => $"4 Holz brennen {4 * SmeltRules.BurnSeconds(SmeltRules.Wood):0} s, 3 Holzkohle {3 * SmeltRules.BurnSeconds(SmeltRules.Charcoal):0} s.", // 0.39
+        ToolMakingRules.Toolmaker => ToolMakingRules.TextDetail + "\n" + string.Join("\n", WeaponRules.RecipeLines(def.Id)), // 0.39
         _ when MineRules.IsMine(def) => "Die Bergleute arbeiten drinnen und tragen jede Ladung ins Lager.",
         _ => "",
     };

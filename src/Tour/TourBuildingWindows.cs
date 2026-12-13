@@ -358,9 +358,9 @@ public partial class Main
         try
         {
             var def = BuildingDatabase.Get(DefenseRules.Watchtower);
-            _session.Actions.Send(new DebugGrantCommand("item.wood", 40));
+            _session.Actions.Send(new DebugGrantCommand("item.wood", 60));
             _session.Actions.Send(new DebugGrantCommand("item.stone", 20));
-            await WaitFor(() => !InGame || (_session.Village.Count(team, "item.wood") >= 25 && _session.Village.Count(team, "item.stone") >= 10), 5);
+            await WaitFor(() => !InGame || (_session.Village.Count(team, "item.wood") >= 50 && _session.Village.Count(team, "item.stone") >= 10), 5);
             if (!InGame) return;
             var menu = _hud.Build;
             menu.Open();

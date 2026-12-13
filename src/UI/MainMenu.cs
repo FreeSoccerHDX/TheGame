@@ -139,9 +139,13 @@ public partial class MainMenu : Control
     /// <summary>Shows "Weiterspielen – name" when a save exists.</summary>
     public void SetContinueTarget(string worldName)
     {
+        ContinueTarget = worldName;
         _continue.Visible = !string.IsNullOrEmpty(worldName);
         _continue.Text = $"Weiterspielen – {worldName}";
     }
+
+    /// <summary>0.39: the world "Weiterspielen" loads (shown on the loading screen at once).</summary>
+    public string ContinueTarget { get; private set; }
 
     void RaiseOptions() => OptionsRequested?.Invoke();
     void RaiseUpdate() => UpdateRequested?.Invoke();

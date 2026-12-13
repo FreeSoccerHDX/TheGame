@@ -62,12 +62,14 @@ public static class Foundations
     {
         if (def == null) return Style.Wood;
         if (def.SizeX * def.SizeZ == 1 && def.Height < 0.8f) return Style.Small;
-        int stone = 0, other = 0;
+        int stone = 0, other = 0, wood = 0;
+        // 0.39: wood prices doubled; it counts half, so a well or the Kriegsakademie keeps its stone plinth.
         foreach (var c in def.Cost)
         {
             if (c.Item == "item.stone") stone += c.Amount;
+            else if (c.Item == "item.wood") wood += c.Amount;
             else other += c.Amount;
         }
-        return stone > other ? Style.Stone : Style.Wood;
+        return stone > other + wood / 2f ? Style.Stone : Style.Wood;
     }
 }

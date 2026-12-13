@@ -157,7 +157,7 @@ public static class MilitaryTests
         Assert.Equal(MilitaryRules.TextNoRoom, w.S.LastNoticeTo(Me), "no room");
         Assert.Equal(MilitaryRules.TextNoRoom, MilitaryRules.TrainProblem(def, 0, 4, 1, 5, _ => 999), "rule: population + queue");
         Assert.Equal(MilitaryRules.TextQueueFull, MilitaryRules.TrainProblem(def, MilitaryRules.MaxQueue, 0, 0, 200, _ => 999), "rule: queue full");
-        Assert.True(MilitaryRules.TrainProblem(def, 0, 0, 0, 200, i => i == Stone ? 3 : 999).StartsWith("Dem Dorf fehlen"), "rule: stock short");
+        Assert.True(MilitaryRules.TrainProblem(def, 0, 0, 0, 200, i => i == Stone ? 3 : 999).StartsWith("Es fehlt: "), "rule: stock short");
         // Cancel the last spearman: refund.
         int foodBefore = a.Village.Count(Team, Food);
         a.Handle(Me, new TrainTroopsCommand(w.Barracks.Id, MilitaryRules.Spearman, -1));

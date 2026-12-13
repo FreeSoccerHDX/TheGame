@@ -10,13 +10,13 @@ namespace ModularSandbox.World;
 /// camera sits at the hero's eyes (CameraRig.FirstPerson), the hero's own figure is hidden (other players see it
 /// normally), the cave gets a ceiling (CaveView.Ceiling) and the mouse is captured for looking around
 /// (GameSettings.MouseSensitivity). Every click then aims at the crosshair in the middle of the screen (attack an enemy,
-/// use the exit or the chest, walk with a right click), WASD walks along the view. The mouse is freed while a window is
+/// use the exit or the chest or a bag within reach; 0.39: farther away only a hint, no walk by a click), WASD walks along the view. The mouse is freed while a window is
 /// open, the game is paused or Alt is held. Leaving the cave returns to the normal camera. No key and no option switch it
 /// (the 0.31 option "Höhlen in Ich-Perspektive" and key X are gone; old settings files just keep an ignored field).
 /// </summary>
 public partial class CaveFirstPerson : Node
 {
-    public const string TextEnter = "Ich-Perspektive: Maus = umsehen, Linksklick = angreifen/benutzen, Alt = Mauszeiger frei";
+    public const string TextEnter = "Ich-Perspektive: Bewegungstasten = laufen, Maus = umsehen, Linksklick = angreifen, in Reichweite benutzen und aufheben, Alt = Mauszeiger frei";
     /// <summary>Look speed in radians per pixel at MouseSensitivity 1.0 (0.34: 80 % of the 0.31 speed).</summary>
     public const float BaseLookSensitivity = 0.0032f * 0.8f;
 

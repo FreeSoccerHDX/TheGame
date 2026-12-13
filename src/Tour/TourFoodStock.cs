@@ -101,7 +101,7 @@ public partial class Main
             bar.SetExpanded(false);
 
             // 3) A worker on open ground: "Geben" puts bread into its food slot, "Nehmen" takes it back.
-            _authority.VillageDeposit(team, "item.wood", 20); // OpenGround checks a storehouse placement (cost included)
+            _authority.VillageDeposit(team, "item.wood", 40); // OpenGround checks a storehouse placement (cost included)
             var open = OpenGround(BuildingDatabase.Get(VillageRules.Storehouse), f.CenterX + 12, f.CenterZ + 12, half: 6, noUnits: true);
             if (open is not { } spot)
             {

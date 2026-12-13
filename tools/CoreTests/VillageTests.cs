@@ -139,9 +139,9 @@ public static class VillageTests
     static void DepositAllCommand()
     {
         var w = Setup();
-        var lager = Place(w, VillageRules.Storehouse, 12, 12); // needs 10 wood
+        var lager = Place(w, VillageRules.Storehouse, 12, 12); // needs 20 wood (0.39)
         Assert.True(lager == null, "no wood: refused");
-        w.Inv.Add(Wood, 30);
+        w.Inv.Add(Wood, 40);
         lager = Place(w, VillageRules.Storehouse, 12, 12);
         Assert.True(lager != null && lager.Construction != null, "storehouse site");
         w.Inv.Add(Apple, 2);
@@ -174,8 +174,8 @@ public static class VillageTests
     {
         var w = Setup();
         w.A.Village.Add(Team, Wood, 4);
-        w.Inv.Add(Wood, 20);
-        var lager = Place(w, VillageRules.Storehouse, 12, 12); // 10 wood: 4 from the stockpile, 6 from the inventory
+        w.Inv.Add(Wood, 30);
+        var lager = Place(w, VillageRules.Storehouse, 12, 12); // 20 wood (0.39): 4 from the stockpile, 16 from the inventory
         Assert.True(lager != null, "placed");
         Assert.Equal(0, w.A.VillageCount(Team, Wood), "stockpile paid first");
         Assert.Equal(14, w.Inv.Count(Wood), "rest from the inventory");
@@ -198,14 +198,14 @@ public static class VillageTests
         Assert.Equal(VillageRules.TextSite, w.Sink.LastNotice, "storage refused while a site");
         // Without the site rule (older rule tests) buildings are finished at once.
         var instant = Setup(sites: false);
-        instant.Inv.Add(Wood, 10);
+        instant.Inv.Add(Wood, 20);
         var b = Place(instant, VillageRules.Storehouse, 12, 12);
         Assert.True(b != null && b.Construction == null, "instant without ConstructionSites");
         // Test helper of the tours: only "Dorf" buildings become sites.
         var tour = Setup();
         tour.A.ConstructionSites = def => def.Category == VillageRules.Category;
         tour.Inv.Add(Planks, 6);
-        tour.Inv.Add(Wood, 10);
+        tour.Inv.Add(Wood, 20);
         Assert.True(Place(tour, "building.chest", 12, 12)?.Construction == null, "chest instant in tours");
         Assert.True(Place(tour, VillageRules.Storehouse, 16, 12)?.Construction != null, "storehouse a site in tours");
     }
@@ -213,15 +213,15 @@ public static class VillageTests
     static void Refunds()
     {
         var w = Setup();
-        w.A.Village.Add(Team, Wood, 10);
-        w.Inv.Add(Wood, 15);
-        var house = Place(w, VillageRules.House, 12, 12); // 15 wood: 10 stockpile + 5 inventory
+        w.A.Village.Add(Team, Wood, 20);
+        w.Inv.Add(Wood, 30);
+        var house = Place(w, VillageRules.House, 12, 12); // 30 wood (0.39): 20 stockpile + 10 inventory
         Assert.True(house?.Construction != null, "house site");
-        Assert.Equal(10, w.Inv.Count(Wood), "inventory paid the rest");
+        Assert.Equal(20, w.Inv.Count(Wood), "inventory paid the rest");
         w.A.Handle(Me, new RemoveBuildingCommand(house.Id));
         Assert.True(w.A.Buildings.Get(house.Id) == null, "removed");
-        Assert.Equal(15, w.A.VillageCount(Team, Wood), "the whole cost goes into the stockpile");
-        Assert.Equal(10, w.Inv.Count(Wood), "inventory unchanged");
+        Assert.Equal(30, w.A.VillageCount(Team, Wood), "the whole cost goes into the stockpile");
+        Assert.Equal(20, w.Inv.Count(Wood), "inventory unchanged");
         Assert.Equal(0, w.A.Piles.All.Count, "no pile");
         // A finished building refunds into the inventory as before.
         var house2 = Place(w, VillageRules.House, 12, 12);
@@ -229,13 +229,13 @@ public static class VillageTests
         int stock = w.A.VillageCount(Team, Wood), inv = w.Inv.Count(Wood);
         w.A.Handle(Me, new RemoveBuildingCommand(house2.Id));
         Assert.Equal(stock, w.A.VillageCount(Team, Wood), "stockpile unchanged");
-        Assert.Equal(inv + 15, w.Inv.Count(Wood), "finished: refund into the inventory");
+        Assert.Equal(inv + 30, w.Inv.Count(Wood), "finished: refund into the inventory");
     }
 
     static void HeroWork()
     {
         var w = Setup();
-        w.Inv.Add(Wood, 10);
+        w.Inv.Add(Wood, 20);
         var lager = Place(w, VillageRules.Storehouse, 12, 12);
         // Too far: the player stands 1.5 m … beyond the reach.
         w.A.UpdatePosition(Me, 30, 30, false);
@@ -266,7 +266,7 @@ public static class VillageTests
         Assert.Equal(5, w.A.Village.Population(Team).Capacity, "population limit of one town centre");
 
         w.A.Handle(Me, new TrainUnitCommand(tc.Id, 1));
-        Assert.True(w.Sink.LastNotice.StartsWith("Dem Dorf fehlen"), "no food: " + w.Sink.LastNotice);
+        Assert.True(w.Sink.LastNotice.StartsWith("Es fehlt: "), "no food: " + w.Sink.LastNotice);
         w.A.Village.Add(Team, Food, 1000);
         w.A.Handle(Me, new TrainUnitCommand(tc.Id, 3));
         Assert.Equal(3, tc.Training.Queued, "3 queued");
@@ -290,7 +290,7 @@ public static class VillageTests
         Assert.True(workers <= 1, "worker count");
 
         // A house adds 5 more; queue limit per building.
-        w.Inv.Add(Wood, 15);
+        w.Inv.Add(Wood, 30);
         w.A.UpdatePosition(Me, 30, 30, false);
         var house = Place(w, VillageRules.House, 32, 32);
         w.A.Tick(0.6);
@@ -330,7 +330,7 @@ public static class VillageTests
         Assert.True(w.A.EnsureTownCenter(Team, 30, 30) == null, "only one town centre");
         Assert.Equal(1, store.All.Count(b => b.Def == VillageRules.TownCenter), "one");
         // Round trip keeps site state and team.
-        w.Inv.Add(Wood, 10);
+        w.Inv.Add(Wood, 20);
         var site = Place(w, VillageRules.Storehouse, 12, 12);
         w.A.AddBuildWork(site.Id, 4);
         store.Save(dir);

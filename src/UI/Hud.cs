@@ -317,6 +317,7 @@ public partial class Hud : Control
         Add(Bind("toggle_inventory"), "Inventar und Held"); // 0.36: one window
         Add(Bind("toggle_crafting"), "Herstellen");
         Add(Bind("toggle_build"), "Bauen");
+        Add(Bind("toggle_demolish"), "abreißen/Bäume markieren"); // 0.39
         Add(Bind("toggle_map"), "Karte"); // 0.13
         Add(Bind("toggle_character"), "Held"); // 0.16 attributes and runes
         Add(Bind("toggle_diplomacy"), "Clan"); // 0.19 player factions; 0.30 clans

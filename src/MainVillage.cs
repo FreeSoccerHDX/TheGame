@@ -48,6 +48,7 @@ public partial class Main
         InitSeasons(authority, session, save, gen); // 0.19 seasons and weather level 2 (MainSeasons.cs)
         InitDiplomacy(authority, session, save); // 0.19 player factions and diplomacy (MainDiplomacy.cs)
         InitWaypoints(authority, session); // 0.32 map waypoints (MainWaypoints.cs)
+        InitClearMarks(authority, session); // 0.39 marked trees and rocks (MainDemolish.cs)
         InitMilitary(authority); // 0.30 military: server log lines (TourMilitary.cs)
         InitRunes(authority, session, save); // 0.16 runes (MainRunes.cs)
         InitHeroSkills(authority); // 0.16 hero progression (MainHeroSkills.cs)
@@ -161,10 +162,10 @@ public partial class Main
         if (p == null || b == null || !DemolishRules.HeroHammers(b) || _state != State.Playing || _session.Actions == null) // 0.34: tear-down too
         {
             // Finished (the "finished" sound plays at the site, BuildingViewSiteBars.cs): on to the next own site.
-            bool done = b != null && !DemolishRules.HeroHammers(b);
+            bool done = b != null ? !DemolishRules.HeroHammers(b) : _autoSeries == DemolishSeries; // 0.39: torn down: on to the next one of the list (MainDemolish.cs)
             StopHeroBuild();
             if (!done) CancelAutoBuild();
-            else if (_heroSiteWasSite) ContinueWallLine(b); // 0.31: on to the next own site of the wall line (MainWalls.cs)
+            else if (_heroSiteWasSite && b != null) ContinueWallLine(b); // 0.31: on to the next own site of the wall line (MainWalls.cs)
             return;
         }
         // Walking away (a new target, WASD), gathering or swimming ends the work (PlayerBuilding.cs), and the

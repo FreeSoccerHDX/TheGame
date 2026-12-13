@@ -201,6 +201,9 @@ public sealed class SaveWriter
         return n;
     }
 
+    /// <summary>0.39: blocks until every queued write is done without running completions. Any thread.</summary>
+    public void WaitWritten() => _idle.Wait();
+
     /// <summary>Blocks until every queued write is done, then runs the completions. Main thread. False on timeout.</summary>
     public bool WaitIdle(int timeoutMs = Timeout.Infinite)
     {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using ModularSandbox.Core;
 using ModularSandbox.Game;
 using ModularSandbox.Net;
 using ModularSandbox.UI;
@@ -85,13 +86,27 @@ public partial class Main
             await Frames(4);
             await Wait(0.3);
             var rVillage = w.PanelRect;
-            bool villageTab = w.Tab == VillageWindow.TabVillage && w.TrainRect.Size.X > 0 && w.RulesButtonRect.Size.X > 0 && w.StockRowRect(Wood).Size.X == 0;
+            bool villageTab = w.Tab == VillageWindow.TabVillage && w.TrainRect.Size.X > 0 && w.RulesButtonRect.Size.X == 0 && w.StockRowRect(Wood).Size.X == 0 && w.OverviewText.Contains("Arbeiter") && w.OverviewText.Contains("Holz");
             await Shot(dir, "stocktabs_dorf");
+            // 0.39: the tab "Arbeit" holds everything about work: priorities, intelligence, rules.
+            Click(w.TabRect(VillageWindow.TabWork).GetCenter());
+            await Frames(4);
+            await Wait(0.3);
+            var rWork = w.PanelRect;
+            bool workTab = w.Tab == VillageWindow.TabWork && GameSettings.Current.TownCentreTab == VillageWindow.TabWork && w.Jobs.Shown && w.Jobs.OptionRect(JobCategory.Transport, JobRules.VeryHigh).Size.X > 0
+                           && w.RulesButtonRect.Size.X > 0 && w.IntelligenceText.Length > 0 && w.JobsSummaryText.Contains("Holz") && w.TrainRect.Size.X == 0 && w.HistoryButtonRect.Size.X == 0;
+            await Shot(dir, "stocktabs_arbeit");
+            Click(w.RulesButtonRect.GetCenter());
+            await Frames(4);
+            bool rulesOpen = w.Rules.IsOpen;
+            w.Rules.Close();
+            bool workSize = Math.Abs(rVillage.Size.Y - rWork.Size.Y) < 1.5f && Math.Abs(rVillage.Size.X - rWork.Size.X) < 1.5f;
+            GD.Print(Inv($"[auto] stocktabs: tab Arbeit {workTab} {rWork.Size.X:0}x{rWork.Size.Y:0}, same size {workSize}, rules button opens the rules {rulesOpen}, rules '{w.RuleLinesText}', overview '{w.OverviewText}' ok={workTab && workSize && rulesOpen}"));
             Click(w.TabRect(VillageWindow.TabStock).GetCenter());
             await Frames(4);
             await Wait(0.3);
             var rStock = w.PanelRect;
-            bool stockTab = w.Tab == VillageWindow.TabStock && w.StockRowRect(VillageRules.Food).Size.X > 0 && w.DepositRect.Size.X > 0 && w.TrainRect.Size.X == 0;
+            bool stockTab = w.Tab == VillageWindow.TabStock && w.StockRowRect(VillageRules.Food).Size.X > 0 && w.DepositRect.Size.X > 0 && w.TrainRect.Size.X == 0 && w.HistoryButtonRect.Size.X > 0;
             bool hint = w.QuickHintText.Contains("Shift+Klick") && w.QuickHintText.Contains("Strg+Klick");
             bool capLine = w.CapacityText.Contains("je Lebensmittel");
             await Shot(dir, "stocktabs_lager");
@@ -152,7 +167,7 @@ public partial class Main
                 window.Size = size;
                 await Wait(0.6);
                 var view = GetViewport().GetVisibleRect();
-                foreach (var tab in new[] { VillageWindow.TabStock, VillageWindow.TabVillage })
+                foreach (var tab in new[] { VillageWindow.TabStock, VillageWindow.TabWork, VillageWindow.TabVillage })
                 {
                     w.ShowTab(tab);
                     await Frames(4);
@@ -161,7 +176,7 @@ public partial class Main
                     bool ok = UiScale.Fits(r, view) && (ir.Size.X <= 0 || !ir.Intersects(r));
                     allFit &= ok;
                     fits.Add(Inv($"{size.X}x{size.Y} {tab} {r.Size.X:0}x{r.Size.Y:0} at {r.Position.Y:0} fits {ok}"));
-                    if (size.X == 1280 && tab == VillageWindow.TabStock) await Shot(dir, "stocktabs_full_1280");
+                    if (size.X == 1280) await Shot(dir, tab == VillageWindow.TabStock ? "stocktabs_full_1280" : tab == VillageWindow.TabWork ? "stocktabs_arbeit_1280" : "stocktabs_dorf_1280");
                 }
             }
             w.ShowTab(VillageWindow.TabVillage);
@@ -200,7 +215,7 @@ public partial class Main
                 await Wait(0.3);
                 var view = GetViewport().GetVisibleRect();
                 var r = w.PanelRect;
-                bool lagerOk = w.IsOpen && w.BuildingId == lager.Id && w.Tab == VillageWindow.TabStock && w.TabRect(VillageWindow.TabVillage).Size.X == 0 && UiScale.Fits(r, view);
+                bool lagerOk = w.IsOpen && w.BuildingId == lager.Id && w.Tab == VillageWindow.TabStock && w.TabRect(VillageWindow.TabVillage).Size.X == 0 && w.HistoryButtonRect.Size.X > 0 && UiScale.Fits(r, view);
                 await Shot(dir, "stocktabs_storehouse_1280");
                 GD.Print(Inv($"[auto] stocktabs: storehouse #{lager.Id} window {r.Size.X:0}x{r.Size.Y:0} on {view.Size.X:0}x{view.Size.Y:0}, only the stockpile {w.Tab == VillageWindow.TabStock} ok={lagerOk}"));
                 w.Close();

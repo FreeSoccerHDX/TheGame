@@ -360,6 +360,7 @@ public partial class UpdateDialog : Control
             await ToSignal(GetTree().CreateTimer(1.5), SceneTreeTimer.SignalName.Timeout);
             if (!IsInstanceValid(this)) return;
             updater.Log("Spiel wird für das Update beendet.");
+            CrashLog.End(); // 0.39: the updater ends the game, no crash
             GetTree().Quit();
         }
         catch (OperationCanceledException)

@@ -100,7 +100,7 @@ public partial class Main
             bool resumed = await WaitFor(() => mine.All(u => !u.Resting) && mine.Any(u => u.Activity == UnitActivity.Work || u.CarryCount > 0), 20);
             GD.Print($"[auto] jobs: 60 wood taken -> still resting {stayed}; after the rest time working again {resumed} ok={stayed && resumed}");
 
-            // 3) The town centre window: the button "Arbeitsverteilung" opens the JobsPopup (0.13); "Bauen" to "Sehr hoch" with real clicks.
+            // 3) The town centre window: the tab "Arbeit" shows the priorities in the page (0.39); "Bauen" to "Sehr hoch" with real clicks.
             _authority.OrderUnits(NetConst.HostNetId, new UnitOrderCommand(ids, UnitOrder.Idle, 0, 0));
             _world.TeleportPlayer(tf.CenterX, tf.Z0 + tf.D + 1.2);
             rig.ZoomTo(18f, 50f);
@@ -109,12 +109,14 @@ public partial class Main
             p.RaiseBuildingUsed(tc);
             await Frames(3);
             var window = VillageWindow.Find(_hud);
-            bool hiddenFirst = window != null && window.IsOpen && !window.Jobs.IsOpen;
+            window?.ShowTab(VillageWindow.TabVillage);
+            await Frames(3);
+            bool hiddenFirst = window != null && window.IsOpen && !window.Jobs.Shown && window.FindChild("JobsButton", true, false) == null;
             await Wait(0.3);
             await Shot(dir, "jobs_town_centre");
-            if (window != null) Click(window.JobsButtonRect.GetCenter());
+            if (window != null) Click(window.TabRect(VillageWindow.TabWork).GetCenter());
             await Frames(4);
-            bool popupOpen = window != null && window.Jobs.IsOpen;
+            bool popupOpen = window != null && window.Jobs.Shown;
             int options = window?.Jobs.OptionCount ?? 0;
             int clicks = 0;
             if (popupOpen)
@@ -137,10 +139,7 @@ public partial class Main
             await Shot(dir, "jobs_window");
             bool prioOk = hiddenFirst && popupOpen && options == 6 && lowSet && _authority.JobPriority(team, JobCategory.Build) == JobRules.VeryHigh
                 && jobsText.Contains("Bauen Sehr hoch") && capText.Contains(cap0.ToString());
-            GD.Print($"[auto] jobs: window '{jobsText}' | '{capText}', hidden at first {hiddenFirst}, opened by the button {popupOpen} with {options} choices, Niedrig {lowSet}, {clicks} clicks ok={prioOk}");
-            if (window != null && window.Jobs.IsOpen) Click(window.JobsButtonRect.GetCenter()); // the button closes it again
-            await Frames(3);
-            GD.Print($"[auto] jobs: the button closes the job window {window != null && !window.Jobs.IsOpen} ok={window != null && !window.Jobs.IsOpen}");
+            GD.Print($"[auto] jobs: window '{jobsText}' | '{capText}', not on Dorf and no header button {hiddenFirst}, shown on the tab Arbeit {popupOpen} with {options} choices, Niedrig {lowSet}, {clicks} clicks ok={prioOk}");
             window?.Close();
             _hud.Inventory.Close();
 

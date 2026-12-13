@@ -39,7 +39,7 @@ public partial class Main
         var view = _world.Buildings.GetNodeOrNull<PlantedTreeView>("PlantedTrees");
         try
         {
-            _authority.VillageDeposit(team, "item.wood", 100);
+            _authority.VillageDeposit(team, "item.wood", 200);
             _authority.VillageDeposit(team, "item.stone", 40);
 
             // 1) Build preview with the work area circle.

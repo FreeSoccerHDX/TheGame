@@ -131,14 +131,14 @@ public static class Ways38Tests
         var a = new GameAuthority(new WorldChanges(9) { Now = 100 }, new PileStore(), new NoNodes())
             { Sink = sink, GroundAt = ground, Events = new EventBus(), Terrain = terrain, TimedDemolish = true, ConstructionSites = _ => true }; // as in the game
         a.AddPlayer(Me, new Inventory(24), 3, -4);
-        a.VillageDeposit(Team, "item.wood", 40);
+        a.VillageDeposit(Team, "item.wood", 80);
         a.VillageDeposit(Team, "item.stone", 100);
         a.VillageDeposit(Team, "item.planks", 20);
         int wood0 = a.VillageCount(Team, "item.wood");
         a.Handle(Me, new LevelGroundCommand(0.2, 0.3, 5.5, 3.9, (int)LevelToolRules.Mode.Flatten));
         var plan = terrain.All.Single();
         var site = a.Buildings.Get(plan.Site);
-        Assert.True(site != null && wood0 - a.VillageCount(Team, "item.wood") == 4, "levelling ordered and paid");
+        Assert.True(site != null && wood0 - a.VillageCount(Team, "item.wood") == 8, "levelling ordered and paid");
         a.AddBuildWork(site.Id, 2.0); // some work done already
         sink.Events.Clear();
         a.Handle(Me, new RemoveBuildingCommand(site.Id));

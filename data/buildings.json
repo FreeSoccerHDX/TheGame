@@ -8,11 +8,13 @@
 //                 missing = "Sonstiges")
 //   sizeX, sizeZ  footprint in 1 m cells at rotation 0 (sizeX along east, sizeZ along south)
 //                 (0.37: houses and the Lager 4×4, the other former 2×2 village buildings 3×3, the big ones ~1.5×;
+//                 0.39: Kriegsakademie 6×6, Holzfällerhütte 4×4;
 //                 the 0.36 sizes and the one-time conversion of older worlds are in src/Game/BuildingSizes.cs)
 //   height        height in metres (selection, simple collision)
 //   cost          [{"item", "amount"}] taken from the inventory when placed, refunded when torn down
 //                 (0.13 balance: first-age buildings cost only wood/stone so a new game can start; later
 //                 ones also need planks "item.planks" – made by hand, at the workbench or the saw)
+//                 (0.39: "item.wood" doubled everywhere; the old amounts for refunds are in src/Game/BuildPrices39.cs)
 //   icon          file in assets/icons/ for the build menu
 //   model         model id for BuildingModels (default: the id)
 //   station       crafting station it provides ("workbench", "campfire"), optional
@@ -83,9 +85,10 @@
       "cost": [
         { "item": "item.stone", "amount": 6 },
         { "item": "item.sticks", "amount": 4 },
-        { "item": "item.wood", "amount": 2 },
+        { "item": "item.wood", "amount": 4 },
       ],
       "icon": "campfire.png",
+      "buildSeconds": 6, // 0.39: as before the wood price doubled
       "station": "campfire",
       "lightRadius": 6,
     },
@@ -100,7 +103,7 @@
       "height": 0.3,
       "cost": [
         { "item": "item.planks", "amount": 4 },
-        { "item": "item.wood", "amount": 1 },
+        { "item": "item.wood", "amount": 2 },
       ],
       "icon": "planks.png",
       "role": "platform",
@@ -117,7 +120,7 @@
       "height": 2.6,
       "cost": [
         { "item": "item.planks", "amount": 2 },
-        { "item": "item.wood", "amount": 1 },
+        { "item": "item.wood", "amount": 2 },
       ],
       "icon": "planks.png",
       "role": "connector",
@@ -263,7 +266,7 @@
       "sizeZ": 6,
       "height": 5.4,
       "cost": [
-        { "item": "item.wood", "amount": 60 },
+        { "item": "item.wood", "amount": 120 },
         { "item": "item.stone", "amount": 40 },
       ],
       "icon": "town_center.png",
@@ -295,7 +298,7 @@
       "sizeZ": 4,
       "height": 3.4,
       "cost": [
-        { "item": "item.wood", "amount": 10 },
+        { "item": "item.wood", "amount": 20 },
       ],
       "icon": "storehouse.png",
       "buildSeconds": 15,
@@ -314,7 +317,7 @@
       "sizeZ": 4,
       "height": 4.2,
       "cost": [
-        { "item": "item.wood", "amount": 15 },
+        { "item": "item.wood", "amount": 30 },
       ],
       "icon": "house.png",
       "buildSeconds": 20,
@@ -330,7 +333,7 @@
       "sizeZ": 5,
       "height": 5.3,
       "cost": [
-        { "item": "item.wood", "amount": 20 },
+        { "item": "item.wood", "amount": 40 },
         { "item": "item.planks", "amount": 20 },
         { "item": "item.stone", "amount": 20 },
       ],
@@ -350,7 +353,7 @@
       "height": 0.5,
       "stepHeight": 0.15,
       "cost": [
-        { "item": "item.wood", "amount": 10 },
+        { "item": "item.wood", "amount": 20 },
       ],
       "icon": "field.png",
       "buildSeconds": 15,
@@ -367,7 +370,7 @@
       "sizeZ": 4,
       "height": 7.3,
       "cost": [
-        { "item": "item.wood", "amount": 15 },
+        { "item": "item.wood", "amount": 30 },
         { "item": "item.planks", "amount": 15 },
         { "item": "item.stone", "amount": 20 },
       ],
@@ -389,7 +392,7 @@
       "sizeZ": 3,
       "height": 3.6,
       "cost": [
-        { "item": "item.wood", "amount": 15 },
+        { "item": "item.wood", "amount": 30 },
       ],
       "icon": "fisher.png",
       "buildSeconds": 20,
@@ -405,7 +408,7 @@
       "sizeZ": 3,
       "height": 3.6,
       "cost": [
-        { "item": "item.wood", "amount": 20 },
+        { "item": "item.wood", "amount": 40 },
       ],
       "icon": "hunter.png",
       "buildSeconds": 20,
@@ -421,7 +424,7 @@
       "sizeZ": 3,
       "height": 3.3,
       "cost": [
-        { "item": "item.wood", "amount": 12 },
+        { "item": "item.wood", "amount": 24 },
       ],
       "icon": "gatherer.png",
       "buildSeconds": 15,
@@ -432,12 +435,12 @@
       "id": "building.forester",
       "name": "Förster",
       "description": "Das Haus des Försters. Träger bringen ihm Setzlinge aus dem Lager (auf Arbeiter-Stufe 0–1 holt er sie selbst aus den Beuteln gefällter Bäume); er pflanzt sie im Umkreis von 16 m auf freien Boden, wo sie zu neuen Bäumen heranwachsen. Den Arbeitsbereich kannst du verschieben.",
-      "category": "Dorf",
+      "category": "Produktion",
       "sizeX": 3,
       "sizeZ": 3,
       "height": 3.9,
       "cost": [
-        { "item": "item.wood", "amount": 15 },
+        { "item": "item.wood", "amount": 30 },
         { "item": "item.stone", "amount": 5 },
       ],
       "icon": "forester.png",
@@ -457,11 +460,11 @@
       "name": "Holzfällerhütte",
       "description": "Legt fest, wo deine Holzfäller Bäume fällen: Sobald eine Holzfällerhütte steht, fällen automatische Holzfäller nur noch in den Arbeitsbereichen (20 m) deiner Holzfällerhütten. Sie beschäftigt niemanden – wie viele Arbeiter Holz fällen, bestimmen die Aufgaben. Den Arbeitsbereich kannst du verschieben. Der Bereich einer Sammlerhütte bleibt immer geschützt.",
       "category": "Produktion",
-      "sizeX": 3,
-      "sizeZ": 3,
-      "height": 3.6,
+      "sizeX": 4,
+      "sizeZ": 4,
+      "height": 3.9,
       "cost": [
-        { "item": "item.wood", "amount": 12 },
+        { "item": "item.wood", "amount": 24 },
         { "item": "item.stone", "amount": 4 },
       ],
       "icon": "stone_axe.png",
@@ -480,7 +483,7 @@
       "sizeZ": 4,
       "height": 5.4,
       "cost": [
-        { "item": "item.wood", "amount": 40 },
+        { "item": "item.wood", "amount": 80 },
         { "item": "item.stone", "amount": 10 },
       ],
       "icon": "mine.png",
@@ -508,7 +511,7 @@
       "sizeZ": 3,
       "height": 3.6,
       "cost": [
-        { "item": "item.wood", "amount": 8 },
+        { "item": "item.wood", "amount": 16 },
         { "item": "item.stone", "amount": 12 },
       ],
       "icon": "well.png",
@@ -529,7 +532,7 @@
       "height": 1.1,
       "stepHeight": 0.15,
       "cost": [
-        { "item": "item.wood", "amount": 30 },
+        { "item": "item.wood", "amount": 60 },
         { "item": "item.planks", "amount": 10 },
       ],
       "icon": "pasture.png",
@@ -550,7 +553,7 @@
       "sizeZ": 4,
       "height": 2.5,
       "cost": [
-        { "item": "item.wood", "amount": 15 },
+        { "item": "item.wood", "amount": 30 },
       ],
       "icon": "coop.png",
       "buildSeconds": 15,
@@ -573,7 +576,7 @@
       "sizeZ": 2,
       "height": 0.8,
       "cost": [
-        { "item": "item.wood", "amount": 10 },
+        { "item": "item.wood", "amount": 20 },
       ],
       "icon": "ramp.png",
       "buildSeconds": 30,
@@ -590,7 +593,7 @@
       "height": 0.8,
       "cost": [
         { "item": "item.stone", "amount": 30 },
-        { "item": "item.wood", "amount": 4 },
+        { "item": "item.wood", "amount": 8 },
       ],
       "icon": "stone_ramp.png",
       "buildSeconds": 40,
@@ -641,7 +644,7 @@
       "sizeZ": 2,
       "height": 0.8,
       "cost": [
-        { "item": "item.wood", "amount": 4 },
+        { "item": "item.wood", "amount": 8 },
       ],
       "icon": "level_tool.png",
       "buildSeconds": 30,
@@ -676,7 +679,7 @@
       "sizeZ": 1,
       "height": 2.2,
       "cost": [
-        { "item": "item.wood", "amount": 2 },
+        { "item": "item.wood", "amount": 4 },
       ],
       "icon": "waypoint.png",
       "buildSeconds": 3,
@@ -686,13 +689,13 @@
     {
       "id": "building.palisade",
       "name": "Holzpalisade",
-      "description": "Angespitzte Pfähle als Mauer gegen Banditen und Wölfe. Linksklick halten und eine Linie ziehen: jeder Meter ist ein Abschnitt (2 Holz).",
+      "description": "Angespitzte Pfähle als Mauer gegen Banditen und Wölfe. Linksklick halten und eine Linie ziehen: jeder Meter ist ein Abschnitt (4 Holz).",
       "category": "Verteidigung",
       "sizeX": 1,
       "sizeZ": 1,
       "height": 2.2,
       "cost": [
-        { "item": "item.wood", "amount": 2 },
+        { "item": "item.wood", "amount": 4 },
       ],
       "icon": "palisade.png",
       "buildSeconds": 4,
@@ -726,7 +729,7 @@
       "sizeZ": 1,
       "height": 2.6,
       "cost": [
-        { "item": "item.wood", "amount": 10 },
+        { "item": "item.wood", "amount": 20 },
       ],
       "icon": "gate.png",
       "buildSeconds": 12,
@@ -743,7 +746,7 @@
       "sizeZ": 2,
       "height": 5.4,
       "cost": [
-        { "item": "item.wood", "amount": 25 },
+        { "item": "item.wood", "amount": 50 },
         { "item": "item.stone", "amount": 10 },
       ],
       "icon": "watchtower.png",
@@ -823,7 +826,7 @@
       "sizeZ": 5,
       "height": 5.0,
       "cost": [
-        { "item": "item.wood", "amount": 40 },
+        { "item": "item.wood", "amount": 80 },
         { "item": "item.stone", "amount": 30 },
       ],
       "icon": "barracks.png",
@@ -841,7 +844,7 @@
       "sizeZ": 5,
       "height": 3.6,
       "cost": [
-        { "item": "item.wood", "amount": 50 },
+        { "item": "item.wood", "amount": 100 },
         { "item": "item.stone", "amount": 10 },
       ],
       "icon": "archery_range.png",
@@ -859,7 +862,7 @@
       "sizeZ": 6,
       "height": 4.5,
       "cost": [
-        { "item": "item.wood", "amount": 120 },
+        { "item": "item.wood", "amount": 240 },
         { "item": "item.stone", "amount": 40 },
       ],
       "icon": "stable.png",
@@ -874,11 +877,11 @@
       "description": "Hier forschen Offiziere für Krieg und Verteidigung: neue Truppenarten, Waffen und Rüstung der Truppen, Wachtürme, Mauern und die Kampfkunst des Helden.",
       "category": "Verteidigung",
       "age": "age.village",
-      "sizeX": 3,
-      "sizeZ": 3,
-      "height": 3.6,
+      "sizeX": 6,
+      "sizeZ": 6,
+      "height": 7.0,
       "cost": [
-        { "item": "item.wood", "amount": 50 },
+        { "item": "item.wood", "amount": 100 },
         { "item": "item.stone", "amount": 70 },
       ],
       "icon": "war_academy.png",
@@ -895,7 +898,7 @@
       "sizeZ": 5,
       "height": 5.7,
       "cost": [
-        { "item": "item.wood", "amount": 30 },
+        { "item": "item.wood", "amount": 60 },
         { "item": "item.planks", "amount": 20 },
         { "item": "item.stone", "amount": 40 },
       ],
@@ -908,17 +911,25 @@
     {
       "id": "building.toolmaker",
       "name": "Werkzeugmacher",
-      "description": "Ein offener Werkzeugschuppen mit Hackklotz. Arbeiter, deren Werkzeug zerbrochen ist, holen Holz und Stein aus dem Dorflager und fertigen sich hier Steinwerkzeug. Ohne ihn schnitzen sie nur Holzwerkzeug.",
-      "category": "Dorf",
+      "description": "Eine Werkstatt mit Werkbank. Ein Werkzeugmacher fertigt drinnen Steinwerkzeug aus Holz und Stein, sobald Arbeiter welches brauchen, und legt es ins Dorflager. Ohne Werkzeugmacher machen sich die Arbeiter hier ihr Werkzeug selbst, ohne dieses Gebäude schnitzen sie nur Holzwerkzeug.",
+      "category": "Produktion",
       "sizeX": 3,
       "sizeZ": 3,
       "height": 3.6,
       "cost": [
-        { "item": "item.wood", "amount": 12 },
+        { "item": "item.wood", "amount": 24 },
         { "item": "item.stone", "amount": 4 },
       ],
       "icon": "toolmaker.png",
       "buildSeconds": 12,
+      // 0.39: a workplace like the Waffenschmiede (src/Net/GameAuthority.Weapons.cs, ToolMaking.cs)
+      "storageSlots": 6,
+      "workerSlots": 1,
+      "jobCategory": "build",
+      "inputs": [
+        { "item": "item.wood", "amount": 4 },
+        { "item": "item.stone", "amount": 6 },
+      ],
     },
     // 0.15 sawmill (src/Game/Sawmill.cs): carriers bring logs from the stockpile, the workers saw them into planks
     // (1 log -> 4 planks per 8 s of work), carriers take the planks to the stockpile.
@@ -932,7 +943,7 @@
       "sizeZ": 5,
       "height": 4.7,
       "cost": [
-        { "item": "item.wood", "amount": 30 },
+        { "item": "item.wood", "amount": 60 },
         { "item": "item.stone", "amount": 10 },
       ],
       "icon": "sawmill.png",
@@ -959,7 +970,7 @@
       "sizeZ": 3,
       "height": 5.4,
       "cost": [
-        { "item": "item.wood", "amount": 40 },
+        { "item": "item.wood", "amount": 80 },
         { "item": "item.planks", "amount": 20 },
         { "item": "item.stone", "amount": 60 },
       ],
@@ -983,7 +994,7 @@
       "sizeZ": 1,
       "height": 0.5,
       "cost": [
-        { "item": "item.wood", "amount": 1 },
+        { "item": "item.wood", "amount": 2 },
         { "item": "item.stone", "amount": 2 },
       ],
       "icon": "deco_flowerbed.png",
@@ -998,7 +1009,7 @@
       "sizeZ": 1,
       "height": 0.9,
       "cost": [
-        { "item": "item.wood", "amount": 3 },
+        { "item": "item.wood", "amount": 6 },
       ],
       "icon": "deco_bench.png",
       "buildSeconds": 4,
@@ -1012,7 +1023,7 @@
       "sizeZ": 1,
       "height": 2.2,
       "cost": [
-        { "item": "item.wood", "amount": 2 },
+        { "item": "item.wood", "amount": 4 },
         { "item": "item.stone", "amount": 1 },
       ],
       "icon": "deco_lantern.png",
@@ -1069,7 +1080,7 @@
       "sizeZ": 1,
       "height": 1.0,
       "cost": [
-        { "item": "item.wood", "amount": 3 },
+        { "item": "item.wood", "amount": 6 },
       ],
       "icon": "deco_barrels.png",
       "buildSeconds": 3,
@@ -1083,7 +1094,7 @@
       "sizeZ": 1,
       "height": 2.0,
       "cost": [
-        { "item": "item.wood", "amount": 2 },
+        { "item": "item.wood", "amount": 4 },
       ],
       "icon": "deco_signpost.png",
       "buildSeconds": 3,
@@ -1098,7 +1109,7 @@
       "height": 2.0,
       "cost": [
         { "item": "item.sticks", "amount": 3 },
-        { "item": "item.wood", "amount": 1 },
+        { "item": "item.wood", "amount": 2 },
       ],
       "icon": "deco_scarecrow.png",
       "buildSeconds": 3,
@@ -1112,7 +1123,7 @@
       "sizeZ": 1,
       "height": 4.2,
       "cost": [
-        { "item": "item.wood", "amount": 3 },
+        { "item": "item.wood", "amount": 6 },
       ],
       "icon": "deco_flagpole.png",
       "buildSeconds": 4,
@@ -1147,7 +1158,7 @@
       "sizeZ": 5,
       "height": 5.0,
       "cost": [
-        { "item": "item.wood", "amount": 30 },
+        { "item": "item.wood", "amount": 60 },
         { "item": "item.stone", "amount": 30 },
       ],
       "icon": "weapon_smith.png",
@@ -1162,6 +1173,60 @@
         { "item": "item.iron_bar", "amount": 4 },
       ],
     },
+    // 0.39 smelting (src/Game/Smelting.cs): workers turn wood into charcoal and iron ore into bars. "inputs" are the most the
+    // building keeps of each; of the Schmelze's fuels carriers bring only the one the player's order picks.
+    {
+      "id": "building.charcoal_kiln",
+      "name": "Köhlerei",
+      "description": "Ein mit Erde bedeckter Meiler. Ein Köhler brennt aus je 4 Holz 3 Holzkohle für das Dorflager – die brennt fast doppelt so lange wie das Holz. Der Mindestbestand Holz im Lager bleibt unangetastet.",
+      "category": "Produktion",
+      "age": "age.craft",
+      "requires": [ "tech.metallurgy" ],
+      "sizeX": 4,
+      "sizeZ": 4,
+      "height": 2.9,
+      "cost": [
+        { "item": "item.wood", "amount": 40 },
+        { "item": "item.stone", "amount": 20 },
+      ],
+      "icon": "charcoal_kiln.png",
+      "buildSeconds": 25,
+      "health": 350,
+      "storageSlots": 4,
+      "workerSlots": 1,
+      "jobCategory": "wood",
+      "inputs": [
+        { "item": "item.wood", "amount": 16 },
+      ],
+    },
+    {
+      "id": "building.smelter",
+      "name": "Schmelze",
+      "description": "Eine Halle mit hohem Schachtofen. Ein Schmelzer macht aus je 2 Eisenerz 1 Eisenbarren für das Dorflager. Er heizt mit Kohle, Holzkohle, Holz oder Ästen – Reihenfolge, erlaubte Brennstoffe und den Mindestbestand Holz stellst du im Fenster ein.",
+      "category": "Produktion",
+      "age": "age.craft",
+      "requires": [ "tech.metallurgy" ],
+      "sizeX": 5,
+      "sizeZ": 5,
+      "height": 5.0,
+      "cost": [
+        { "item": "item.wood", "amount": 60 },
+        { "item": "item.stone", "amount": 60 },
+      ],
+      "icon": "smelter.png",
+      "buildSeconds": 35,
+      "health": 500,
+      "storageSlots": 8,
+      "workerSlots": 1,
+      "jobCategory": "stone",
+      "inputs": [
+        { "item": "item.iron_ore", "amount": 20 },
+        { "item": "item.coal", "amount": 10 },
+        { "item": "item.charcoal", "amount": 10 },
+        { "item": "item.wood", "amount": 10 },
+        { "item": "item.sticks", "amount": 20 },
+      ],
+    },
     // 0.37 portals (src/Game/Portals.cs, src/Net/GameAuthority.Portals.cs): far travel between own portals.
     {
       "id": "building.portal",
@@ -1173,7 +1238,7 @@
       "sizeZ": 3,
       "height": 3.8,
       "cost": [
-        { "item": "item.wood", "amount": 40 },
+        { "item": "item.wood", "amount": 80 },
         { "item": "item.stone", "amount": 60 },
       ],
       "icon": "portal.png",

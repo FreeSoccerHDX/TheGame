@@ -49,6 +49,11 @@ public static class SaveSystem
     /// <summary>Blocks until every pending background write is on disk and runs its completions. Main thread.</summary>
     public static void WaitForWrites(string why = null)
     {
+        if (_mainThread != 0 && System.Environment.CurrentManagedThreadId != _mainThread)
+        {
+            Writer.WaitWritten(); // 0.39: the loading thread only waits; the completions run on the main thread
+            return;
+        }
         if (!Writer.Busy)
         {
             Writer.Pump();
@@ -59,8 +64,11 @@ public static class SaveSystem
         GD.Print($"[save] waited {Stopwatch.GetElapsedTime(t0).TotalMilliseconds:0} ms for the background write{(why != null ? " (" + why + ")" : "")}");
     }
 
+    static int _mainThread;
+
     public static void Init(string overrideRoot = null)
     {
+        _mainThread = System.Environment.CurrentManagedThreadId;
         Root = string.IsNullOrWhiteSpace(overrideRoot)
             ? ProjectSettings.GlobalizePath("user://Saves")
             : Path.GetFullPath(overrideRoot);

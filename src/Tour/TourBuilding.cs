@@ -56,7 +56,7 @@ public partial class Main
             inv.Add("item.planks", 20);
             inv.Add("item.sticks", 8);
             inv.Add("item.stone", 10);
-            inv.Add("item.wood", 4);
+            inv.Add("item.wood", 8);
             await Wait(0.8);
             GD.Print($"[auto] building: {BuildingDatabase.All.Count} types, {_session.Buildings.All.Count} placed, inventory {InventoryText(inv.ToData())}");
 
@@ -341,6 +341,21 @@ public partial class Main
         }
         var spot = FreeCell(def, (int)Math.Floor(p.WorldX) + 2, (int)Math.Floor(p.WorldZ));
         spot ??= FreeCell(def, (int)Math.Floor(p.WorldX) - 3, (int)Math.Floor(p.WorldZ));
+        if (spot == null) // 0.39: no room for a big (6×6) building here: walk to the nearest free ground
+        {
+            (int X, int Z)? far = null;
+            for (int r = 8; far == null && r <= 48; r += 8)
+                foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1) })
+                    if ((far = FarFreeCell(def, (int)Math.Floor(p.WorldX) + dx * r, (int)Math.Floor(p.WorldZ) + dz * r)) != null) break;
+            if (far is { } g)
+            {
+                p.WalkTo(g.X + 0.5, g.Z - 1.5);
+                await WaitFor(() => !InGame || Dist(p.WorldX, p.WorldZ, g.X + 0.5, g.Z - 1.5) < 2, 40);
+                if (!InGame) return null;
+                if (_hud.Build.CheckPlacement(def, g.X, g.Z, 0) == null) spot = far;
+                spot ??= FreeCell(def, (int)Math.Floor(p.WorldX) + 2, (int)Math.Floor(p.WorldZ));
+            }
+        }
         if (spot is not { } s)
         {
             GD.Print($"[mp] build: no free spot for {def.Id} near ({p.WorldX:0.0}, {p.WorldZ:0.0})");

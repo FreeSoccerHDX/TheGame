@@ -84,7 +84,7 @@ public partial class Main
                 await Wait(0.3);
                 p.RaiseBuildingUsed(tc);
                 await Frames(3);
-                VillageWindow.Find(_hud)?.ShowTab(VillageWindow.TabVillage); // 0.32: Arbeiterregeln sit on the tab "Dorf"
+                VillageWindow.Find(_hud)?.ShowTab(VillageWindow.TabWork); // 0.39: Arbeiterregeln sit on the tab "Arbeit"
                 await Frames(2);
                 return VillageWindow.Find(_hud);
             }

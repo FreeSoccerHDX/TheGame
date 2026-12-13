@@ -387,7 +387,7 @@ public sealed class GameSettings
         AutosaveMinutes = AutosaveMinutes <= 0 ? 0 : AutosaveChoices.Where(c => c > 0).OrderBy(c => Math.Abs(c - AutosaveMinutes)).First();
         BackupMinutes = BackupMinutes <= 0 ? 0 : BackupChoices.Where(c => c > 0).OrderBy(c => Math.Abs(c - BackupMinutes)).First(); // 0.19
         BackupsKept = BackupsKeptChoices.OrderBy(c => Math.Abs(c - BackupsKept)).First();
-        if (TownCentreTab != "Lager") TownCentreTab = "Dorf"; // 0.33: VillageWindow.TabVillage / TabStock
+        if (TownCentreTab is not ("Lager" or "Arbeit")) TownCentreTab = "Dorf"; // 0.33: VillageWindow.TabVillage / TabStock / 0.39 TabWork
         MouseSensitivity = float.IsFinite(MouseSensitivity) ? Math.Clamp(MouseSensitivity, MinMouseSensitivity, MaxMouseSensitivity) : 1f; // 0.34
 
         var clean = new Dictionary<string, List<string>>();

@@ -39,8 +39,7 @@ public sealed partial class GameAuthority
                 u.NoDropOff = false;
             });
         var f = b.GetFootprint();
-        var (dx, dz) = DoorStand(b, f); // 0.38: the door of the model, also for a turned mill
-        if (!GoTo(u, j, dx, dz)) return;
+        if (!GoToDoor(u, j, b, f)) return; // 0.39: the entrance (GameAuthority.Entrances.cs)
         bool can = MillCanGrind(b);
         int bread = Count(b, FoodRules.Bread);
         int cap = WorkerCarryCapacity(u.Team);
@@ -119,6 +118,7 @@ public sealed partial class GameAuthority
 
     void MillComeOut(Unit u, Building b)
     {
+        PlaceAtDoor(u, b); // 0.39
         Mark(u, () => u.Activity = UnitActivity.Idle);
         if (b != null) MillEntered?.Invoke(u, b, false);
     }
@@ -135,10 +135,11 @@ public sealed partial class GameAuthority
             return;
         }
         if (u.NoDropOff) Mark(u, () => u.NoDropOff = false);
-        if (f.DistanceTo(u.X, u.Z) > UnitRules.BuildingReach)
+        if (!GoToDoor(u, j, drop, f)) return; // 0.39: at the entrance side
+        if (f.DistanceTo(u.X, u.Z) > UnitRules.BuildingReach + 1.2)
         {
-            var (sx, sz) = StandAt(u, f);
-            if (GoTo(u, j, sx, sz) && f.DistanceTo(u.X, u.Z) > UnitRules.BuildingReach && ++j.Spot > 3)
+            j.Reached = false;
+            if (++j.Spot > 3)
             {
                 j.Spot = 0;
                 RestUnit(u); // cannot get there: try again later

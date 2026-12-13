@@ -329,6 +329,16 @@ public sealed class Building
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public long PortalHome { get; set; }
 
+    /// <summary>0.39: the player's fuel order of a Schmelze (item ids); null = default order. See SmeltRules.OrderOf.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<string> FuelOrder { get; set; }
+    /// <summary>0.39: "Mindestbestand Holz" of a Schmelze or Köhlerei; null = SmeltRules.DefaultReserve.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? WoodReserve { get; set; }
+    /// <summary>0.39: built (or placed) before the wood prices doubled, or given for free: gives back the old wood amount (BuildPriceRules).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OldPrice { get; set; }
+
     /// <summary>Footprint of this building (needs its definition; unknown definition = 1×1).</summary>
     public Footprint GetFootprint(BuildingDef def = null)
     {
@@ -373,6 +383,9 @@ public sealed class Building
         Ore = Ore, // 0.36
         OreShare = OreShare,
         PortalHome = PortalHome, // 0.37
+        FuelOrder = FuelOrder == null ? null : new List<string>(FuelOrder), // 0.39
+        WoodReserve = WoodReserve,
+        OldPrice = OldPrice, // 0.39
     };
 }
 
@@ -682,7 +695,7 @@ public static class BuildRules
     public const string TextNoRoom = "Hier ist kein Platz";
     public const string TextTooSteep = "Zu steil";
     public const string TextWater = "Nicht im Wasser";
-    public const string TextMissing = "Dir fehlen Materialien";
+    public const string TextMissing = PayRules.TextMissing; // 0.39: "Es fehlt: 2 Bretter (0 im Lager, 1 im Rucksack)"
 
     /// <summary>True if (px, pz) is within building reach of the footprint.</summary>
     public static bool InReach(Footprint f, double px, double pz, double slack = 0) => f.DistanceTo(px, pz) <= Reach + slack;
@@ -693,21 +706,19 @@ public static class BuildRules
     /// </summary>
     public static string MissingText(BuildingDef def, Inventory inv, IReadOnlyDictionary<string, int> stock = null)
     {
-        var parts = new List<string>();
-        foreach (var c in def?.Cost ?? new List<BuildCost>())
-        {
-            int have = Have(c.Item, inv, stock);
-            if (have < c.Amount) parts.Add($"{c.Amount - have} {ItemDatabase.NameOf(c.Item)}");
-        }
-        return string.Join(", ", parts);
+        return PayRules.MissingList(def?.Cost, Purse(inv, stock));
     }
 
+    /// <summary>0.39: stockpile view and backpack as the places of the shared payment rules (PayRules).</summary>
+    static PaySource Purse(Inventory inv, IReadOnlyDictionary<string, int> stock) =>
+        new(item => VillageRules.CountIn(stock, item), item => PayRules.PackCount(inv, item)); // 0.15: Nahrung = the points of the food items
+
     public static bool CanAfford(BuildingDef def, Inventory inv, IReadOnlyDictionary<string, int> stock = null) =>
-        def != null && def.Cost.All(c => Have(c.Item, inv, stock) >= c.Amount);
+        def != null && PayRules.CanPay(def.Cost, Purse(inv, stock));
 
     /// <summary>Inventory plus stockpile count of an item (0.11: costs are paid from the stockpile first).</summary>
     public static int Have(string item, Inventory inv, IReadOnlyDictionary<string, int> stock = null) =>
-        (inv?.Count(item) ?? 0) + VillageRules.CountIn(stock, item); // 0.15: Nahrung = the points of the food items
+        Purse(inv, stock).Have(item);
 }
 
 /// <summary>

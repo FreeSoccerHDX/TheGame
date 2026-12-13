@@ -173,7 +173,7 @@ public static class WallTests
         Assert.Equal(7, a.Buildings.All.Count(b => b.Def == DefenseRules.StoneWall && b.Z == 20), "seven stone segments");
         Assert.Equal(2, a.Buildings.All.Count(b => b.Def == DefenseRules.Palisade), "two palisade segments left (x 0, 1)");
         Assert.Equal(6, replaced, "six replaced in place");
-        Assert.Equal(wood0 + 6 * 2, a.Village.Count(Team, "item.wood"), "their wood went back");
+        Assert.Equal(wood0 + 6 * 4, a.Village.Count(Team, "item.wood"), "their wood went back");
         Assert.Equal(stone0 - 7 * 4, a.Village.Count(Team, "item.stone"), "stone paid");
         Assert.False(a.Buildings.All.GroupBy(b => (b.X, b.Z, b.Level)).Any(g => g.Count() > 1 && g.All(b => DefenseRules.IsWall(BuildingDatabase.Get(b.Def)))), "no two walls on one cell");
         // Stone over stone: nothing.

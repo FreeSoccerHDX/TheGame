@@ -160,10 +160,10 @@ public static class DefenseTests
     static void WallLine()
     {
         var w = Setup();
-        w.Inv.Add("item.wood", 13);
+        w.Inv.Add("item.wood", 25);
         int placed = -1;
         w.A.WallPlaced += (_, n) => placed = n;
-        // Line of 10 cells at z = 20, wood for 6 segments (2 each).
+        // Line of 10 cells at z = 20, wood for 6 segments (4 each, 0.39).
         w.A.Handle(Me, new PlaceWallCommand(DefenseRules.Palisade, 0, 20, 9, 20));
         Assert.Equal(6, placed, "six segments paid");
         var walls = w.A.Buildings.All.Where(b => b.Def == DefenseRules.Palisade).ToList();
@@ -180,7 +180,7 @@ public static class DefenseTests
         lineMirror.Deliver(((EventMsg)lineMsg).Event);
         Assert.Equal(6, lineMirror.Buildings.All.Count(b => b.Def == DefenseRules.Palisade), "a mirror gets the six segments");
         // From the stockpile, over existing segments (skipped), vertical.
-        w.A.Village.Add(Team, "item.wood", 40);
+        w.A.Village.Add(Team, "item.wood", 80);
         w.A.Handle(Me, new PlaceWallCommand(DefenseRules.Palisade, 0, 20, 9, 20));
         Assert.Equal(4, placed, "only the free cells");
         w.A.Handle(Me, new PlaceWallCommand(DefenseRules.Palisade, -3, 10, -3, 19));
@@ -197,7 +197,7 @@ public static class DefenseTests
         Assert.False(w.A.Buildings.All.Any(b => b.Def == DefenseRules.Palisade && b.Z == 20 && b.X >= 3 && b.X <= 5), "segments under the gate gone");
         Assert.Equal(10, w.A.Buildings.All.Count(b => b.Def == DefenseRules.Palisade && b.Z == 20) + 3, "the rest of the wall stays");
         int wood2 = w.A.Village.Count(Team, "item.wood") + w.Inv.Count("item.wood");
-        Assert.Equal(wood - 10 + 3 * 2, wood2, "gate paid, segments refunded");
+        Assert.Equal(wood - 20 + 3 * 4, wood2, "gate paid, segments refunded");
         // A palisade cannot go over a gate.
         w.A.Handle(Me, new PlaceWallCommand(DefenseRules.Palisade, 3, 20, 5, 20));
         Assert.Equal(0, placed, "no palisade over the gate");
@@ -370,15 +370,15 @@ public static class DefenseTests
         w.A.SetJobPriorities(Team, new Dictionary<string, int> { ["build"] = 3 });
         Run(w, 60, () => gate.Damage == 0);
         Assert.Equal(0f, gate.Damage, "the worker repaired the gate");
-        // 300 of 400 hit points: half of 75 % of 10 wood = 3.75: 3 whole items (the rest is owed).
+        // 300 of 400 hit points: half of 75 % of 20 wood (0.39) = 7.5: 7 whole items (the rest is owed).
         int used = 20 - w.A.Village.Count(Team, "item.wood");
-        Assert.True(used == 3 || used == 4, $"material share paid ({used} wood)");
+        Assert.True(used == 7 || used == 8, $"material share paid ({used} wood)");
         // No material: nothing happens.
         w.A.Village.Take(Team, "item.wood", w.A.Village.Count(Team, "item.wood"));
         w.A.HurtBuilding(gate, 200, 0);
         Assert.Equal(-1, w.A.RepairWork(gate, 10), "no wood: no repair");
         Assert.Equal(200f, gate.Damage, "still damaged");
-        Assert.True(w.Sink.Events.OfType<NoticeEvent>().Any(n => n.Text == string.Format(DefenseRules.TextRepairMissing, ItemDatabase.NameOf("item.wood"))), "notice");
+        Assert.True(w.Sink.Events.OfType<NoticeEvent>().Any(n => n.Text.StartsWith(string.Format(DefenseRules.TextRepairMissing, ItemDatabase.NameOf("item.wood")))), "notice");
         // The hero repairs next to it.
         var w2 = Setup(px: 7.5, pz: 9);
         var g2 = Add(w2, DefenseRules.Gate, 6, 10);

@@ -151,6 +151,10 @@ public partial class Main
             bool houseOk = false, opened = false;
             if (house1 != null && _session.Buildings.Get(house1.Id) is { } hb)
             {
+                // 0.39: the hero stands still and the camera rests before the aim point is taken (it pointed beside the house).
+                await WaitFor(() => !p.HasTarget, 8);
+                rig.SnapToTarget();
+                await Frames(3);
                 var screen = CellScreen(houseDef, hb.X, hb.Z, hb.Rotation, 1.2f);
                 p.AimOverride = screen;
                 await Wait(0.3);
@@ -159,7 +163,7 @@ public partial class Main
                 await Shot(dir, "construction_hover_house");
                 p.AimOverride = null;
                 if (_hud.Storage.IsOpen) _hud.Storage.Close();
-                bool clicked = p.Interact(screen);
+                bool clicked = p.Interact(CellScreen(houseDef, hb.X, hb.Z, hb.Rotation, 1.2f));
                 opened = clicked && await WaitFor(() => _hud.Storage.IsOpen && _hud.Storage.BuildingId == hb.Id, 15);
                 if (_hud.Storage.IsOpen) _hud.Storage.Close();
                 houseOk = hoverOk && opened;
@@ -252,6 +256,11 @@ public partial class Main
     /// </summary>
     (double X, double Z)? OpenGround(BuildingDef def, double x, double z, int half = 12, double maxR = 150, bool noUnits = false)
     {
+        // 0.39: the check also asks for the price; with the doubled wood prices a tour village was often too poor for any spot.
+        if (_authority != null && _hud.Build.CheckPlacement(def, (int)x, (int)z, 0, true, 0) != null)
+            foreach (var c in def.Cost)
+                if (_authority.VillageCount(VillageRules.LocalTeam, c.Item) < c.Amount)
+                    _authority.VillageDeposit(VillageRules.LocalTeam, c.Item, c.Amount - _authority.VillageCount(VillageRules.LocalTeam, c.Item));
         var units = noUnits ? _session.Units.All.Select(u => (u.X, u.Z)).ToList() : null;
         for (double r = 0; r <= maxR; r += 6)
         {
@@ -334,7 +343,7 @@ public partial class Main
         try
         {
             _session.Actions.Send(new JobPriorityCommand("build", 0)); // the hero alone first
-            int need = 40;
+            int need = 100; // 0.39: two storehouses and a field at the doubled wood prices
             if (store.Count(team, "item.wood") < need) _session.Actions.Send(new DebugGrantCommand("item.wood", need - store.Count(team, "item.wood")));
             await WaitFor(() => !InGame || store.Count(team, "item.wood") >= need, 5);
             if (!InGame) return;

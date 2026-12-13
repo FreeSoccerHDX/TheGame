@@ -54,7 +54,7 @@ public partial class Main
             for (int x = ox - 13; x <= ox + 13; x++)
                 clear.Add((x, z));
             _authority.DebugClearNodes(clear);
-            _authority.VillageDeposit(team, "item.wood", 120);
+            _authority.VillageDeposit(team, "item.wood", 200);
             _authority.VillageDeposit(team, "item.stone", 400);
             _authority.VillageDeposit(team, "item.planks", 120);
             _world.TeleportPlayer(ox + 0.5, oz + 6.5);
@@ -216,7 +216,7 @@ public partial class Main
         var p = _world.Player;
         var jobs0 = _session.Village?.JobsOf(VillageRules.LocalTeam) is { } j ? new Dictionary<string, int>(j) : null;
         _session.Actions.Send(new JobPriorityCommand("build", 0));
-        _session.Actions.Send(new DebugGrantCommand("item.wood", 30));
+        _session.Actions.Send(new DebugGrantCommand("item.wood", 60));
         _session.Actions.Send(new DebugGrantCommand("item.stone", 120)); // 0.38: stone stairs too
         _session.Actions.Send(new DebugGrantCommand("item.planks", 30));
         _session.Actions.Send(new DebugSpawnEnemyCommand(null, p.WorldX, p.WorldZ, 0));

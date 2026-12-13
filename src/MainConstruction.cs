@@ -29,6 +29,8 @@ public partial class Main
         public ulong SentAt;
         /// <summary>0.34: an upgrade or tear-down was asked for: wait until this time (ms) for the authority to start it.</summary>
         public ulong Await;
+        /// <summary>0.39: a building to tear down beyond the reach: the hero walks there first (MainDemolish.cs).</summary>
+        public long Raze;
     }
 
     readonly List<AutoEntry> _autoQueue = new();
@@ -53,7 +55,8 @@ public partial class Main
         _constructionBound = true;
         _hud.Build.PlacedByClick += OnPlacedByClick;
         _hud.Build.PlacementDeferred += OnPlacementDeferred; // 0.13: beyond the reach: walk there first
-        _hud.Build.DemolishRequested += b => QueueHammer(b?.Id ?? 0); // 0.34: the hero tears it down himself
+        _hud.Build.DemolishRequested += QueueDemolished; // 0.34: the hero tears it down himself; 0.39: one after the other (MainDemolish.cs)
+        _hud.Build.DemolishDeferred += OnDemolishDeferred; // 0.39: beyond the reach: he walks there
         UpgradeSection.UpgradeRequested += QueueHammer; // 0.34: the hero works on the upgrade like on a site
     }
 
@@ -132,7 +135,7 @@ public partial class Main
     void CancelAutoBuild()
     {
         bool hadPending = _autoQueue.Any(e => e.Place != null);
-        var walk = _autoQueue.FirstOrDefault(e => e.Place != null && e.Walking);
+        var walk = _autoQueue.FirstOrDefault(e => (e.Place != null || e.Raze != 0) && e.Walking);
         _autoQueue.Clear();
         var p = _world?.Player;
         if (_autoWalking != 0 && p != null && p.UseTarget?.Id == _autoWalking) p.StopUsing();
@@ -144,9 +147,10 @@ public partial class Main
     /// <summary>Esc while playing (0.13): ends the walk to a deferred placement and the hero's queue; true = there was one.</summary>
     bool CancelHeroOrders()
     {
-        if (!_autoQueue.Any(e => e.Place != null)) return false;
+        if (!_autoQueue.Any(e => e.Place != null || e.Raze != 0)) return false;
+        bool raze = _autoQueue.Any(e => e.Raze != 0); // 0.39
         CancelAutoBuild();
-        _hud.Feed.Message("Bauauftrag abgebrochen");
+        _hud.Feed.Message(raze ? "Abriss abgebrochen" : "Bauauftrag abgebrochen");
         return true;
     }
 
@@ -184,7 +188,7 @@ public partial class Main
         while (_autoQueue.Count > 0)
         {
             head = _autoQueue[0];
-            if (head.Place != null) break;
+            if (head.Place != null || head.Raze != 0) break;
             next = _session.Buildings.Get(head.Site);
             if (next != null && next.Construction != null) break;
             if (next != null && head.Await != 0 && (next.Upgrade != null || DemolishRules.Running(next))) break; // 0.34: upgrade or tear-down runs
@@ -194,6 +198,11 @@ public partial class Main
             next = null;
         }
         if (head == null) return;
+        if (head.Raze != 0)
+        {
+            TickDemolishWalk(p, head); // 0.39
+            return;
+        }
         if (head.Place != null)
         {
             TickDeferred(p, head);

@@ -224,9 +224,9 @@ public partial class Main
     {
         try
         {
-            if (_session.Inventory.Count("item.wood") < 40) _session.Actions.Send(new DebugHeroItemsCommand("item.wood", 40 - _session.Inventory.Count("item.wood")));
+            if (_session.Inventory.Count("item.wood") < 60) _session.Actions.Send(new DebugHeroItemsCommand("item.wood", 60 - _session.Inventory.Count("item.wood")));
             if (_session.Inventory.Count("item.planks") < 10) _session.Actions.Send(new DebugHeroItemsCommand("item.planks", 10 - _session.Inventory.Count("item.planks")));
-            await WaitFor(() => !InGame || _session.Inventory.Count("item.wood") >= 40 && _session.Inventory.Count("item.planks") >= 10, 8);
+            await WaitFor(() => !InGame || _session.Inventory.Count("item.wood") >= 60 && _session.Inventory.Count("item.planks") >= 10, 8);
             if (!InGame) return;
             var houseDef = BuildingDatabase.Get(VillageRules.House);
             // Placed through the build menu (the cost may come from the hero or the stockpile: only the house counts here).

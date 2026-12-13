@@ -21,28 +21,13 @@ public sealed partial class GameAuthority
 
     /// <summary>
     /// Takes a research cost: per entry first from the team's stockpile, the rest from the sender's
-    /// inventory (TechRules.PaymentPlan); nothing is taken if anything is missing. No stockpile (rule tests
+    /// inventory; nothing is taken if anything is missing. No stockpile (rule tests
     /// without a village) = free, like before.
     /// </summary>
     bool ResearchTrySpend(int netId, int team, IReadOnlyCollection<BuildCost> cost)
     {
         if (Village == null) return true;
-        _players.TryGetValue(netId, out var p);
-        var plan = TechRules.PaymentPlan(cost, item => Village.Count(team, item), item => p?.Inventory.Count(item) ?? 0);
-        if (plan == null) return false;
-        bool fromHero = false;
-        foreach (var (item, fromStock, hero) in plan)
-        {
-            if (fromStock > 0) Village.Take(team, item, fromStock);
-            if (hero > 0 && p != null)
-            {
-                p.Inventory.Remove(item, hero);
-                fromHero = true;
-            }
-        }
-        if (plan.Count > 0) SyncVillage(team, plan.Select(x => x.Item).ToArray());
-        if (fromHero) SyncInventory(netId, p);
-        return true;
+        return TryPay(netId, PlayerOf(netId), team, cost, out _, out _); // 0.39: the shared payment (GameAuthority.Payments39.cs)
     }
 
     /// <summary>DebugHeroItemsCommand (tests): items into or out of the sender's inventory.</summary>

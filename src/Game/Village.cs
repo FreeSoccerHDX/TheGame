@@ -34,8 +34,8 @@ public static class VillageRules
     /// <summary>Build menu tab of the village buildings.</summary>
     public const string Category = "Dorf";
     /// <summary>0.36: the buildings the tours and MP tests gate and build as sites ("Dorf" tab plus the barracks,
-    /// which moved to "Verteidigung" in 0.36 but keeps its old test behaviour).</summary>
-    public static bool TestVillageBuilding(BuildingDef def) => def != null && (def.Category == Category || def.Id == "building.barracks");
+    /// which moved to "Verteidigung" in 0.36 but keeps its old test behaviour; 0.39: also the forester and the Werkzeugmacher, now in "Produktion").</summary>
+    public static bool TestVillageBuilding(BuildingDef def) => def != null && (def.Category == Category || def.Id is "building.barracks" or "building.forester" or "building.toolmaker");
     /// <summary>Trainable unit of a town centre ("trains" in buildings.json).</summary>
     public const string UnitWorker = "worker";
 
@@ -86,6 +86,9 @@ public static class VillageRules
         return def != null && (def.Category == "resource" || def.Category == "seed" || FoodValue(item) > 0 // 0.13: saplings go into the store too
             || GearRules.IsVillageWeapon(item)); // 0.34: swords, spears and bows of the Waffenschmiede (troop training)
     }
+
+    /// <summary>0.39: what workers bring into the stockpile from a workplace: everything it stores (CanDeposit) and the toolmaker's tools.</summary>
+    public static bool CanBringIn(string item) => CanDeposit(item) || ToolMakingRules.IsWorkerTool(item);
 
     /// <summary>
     /// 0.13: an unused tool in this inventory slot that "Alles einlagern" puts into the stockpile (workers

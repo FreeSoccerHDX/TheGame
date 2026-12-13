@@ -275,7 +275,8 @@ public partial class EventPanel : Control
         double now = store.Data.Clock + (_actions?.IsAuthority == true ? 0 : Math.Min(60, (DateTime.UtcNow - store.ClockSynced).TotalSeconds));
         var def = EventDatabase.Get(e.Event);
         int team = EventRules.TeamOf(e.Team); // 0.33: the event's team (= the local team)
-        Func<string, int> stock = k => _session.Village?.Count(team, k) ?? 0;
+        var from = PaySource.Of(_session.Village, team, _session.Inventory); // 0.39: stockpile, then the own backpack
+        Func<string, int> stock = from.Have;
         var log = store.LogOf(team).ToList();
         var buffs = store.BuffsOf(team).ToList();
         // Rebuild the rows only when something shown changed (not every frame).
@@ -307,7 +308,7 @@ public partial class EventPanel : Control
                     b.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                     bool ok = def == null || i >= def.Choices.Count || EventRules.Affordable(def.Choices[i], stock);
                     b.Disabled = !ok;
-                    b.TooltipText = cost.Length == 0 ? "Kostenlos" : ok ? $"Kosten: {cost}" : $"{EventRules.TextTooPoor}: {cost}";
+                    b.TooltipText = cost.Length == 0 ? "Kostenlos" : ok ? $"Kosten: {cost}\n({PayRules.TextSources})" : $"Kosten: {cost}\n{PayRules.Missing(EventRules.Price(def.Choices[i]), from)}";
                     if (cost.Length > 0) b.Text = $"{e.Choices[i]}  –  {cost}";
                     int index = i;
                     long entry = e.Id;

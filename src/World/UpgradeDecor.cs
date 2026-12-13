@@ -39,6 +39,7 @@ public static class UpgradeDecor
         var def = BuildingDatabase.Get(b.Def);
         SawmillModels.Refresh(node.GetNodeOrNull<Node3D>("Model"), b);
         WeaponModels.Refresh(node.GetNodeOrNull<Node3D>("Model"), b); // 0.34: the forge glows
+        ToolmakerModels.Refresh(node.GetNodeOrNull<Node3D>("Model"), b); // 0.39: light in the workshop
         int tier = b.Construction == null && UpgradeRules.CanUpgrade(def) ? UpgradeRules.Tier(b) : 0;
         var marks = node.GetNodeOrNull<Node3D>(MarksName);
         if (marks != null && (int)marks.GetMeta("tier", 0) != tier)
@@ -142,7 +143,7 @@ public static class EntranceMarker
     /// <summary>The marker for a building type with an entrance, else null.</summary>
     public static Node3D Create(BuildingDef def)
     {
-        if (!EntranceRules.HasEntrance(def)) return null;
+        if (!EntranceRules.HasDoor(def)) return null; // 0.39: also the towers' ladder or door
         _mat ??= new StandardMaterial3D
         {
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,

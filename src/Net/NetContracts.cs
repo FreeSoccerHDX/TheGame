@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 25;
+    public const int ProtocolVersion = 26;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -173,6 +173,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(DebugOccupantCommand), "occupant-debug")] // 0.36 tests: a worker asleep inside a building
 [JsonDerivedType(typeof(PortalCommand), "portal")] // 0.37 portals: travel, bind the Heimportal (GameAuthority.Portals.cs)
 [JsonDerivedType(typeof(CameraFocusCommand), "camera")] // 0.37 camera point: near simulation and unit interest around the camera (GameAuthority.CameraFocus.cs)
+[JsonDerivedType(typeof(MarkNodesCommand), "marks")] // 0.39 clearing marks of the demolish tool (GameAuthority.ClearMarks.cs)
 public abstract record GameCommand;
 /// <summary>
 /// 0.37: where the player's camera looks (ground point of the rig focus, free camera included; GameAuthority.CameraFocus.cs).
@@ -365,7 +366,8 @@ public sealed record UpgradeBuildingCommand(long BuildingId, bool Cancel = false
 /// 0.36 (GameAuthority.Economy36.cs): settings of an own building: Priority (0 niedrig, 1 normal, 2 hoch; null = unchanged)
 /// and switching one product/input off or on (Toggle = item id from BuildingToggleRules.Toggles, Off = switched off).
 /// </summary>
-public sealed record BuildingSettingsCommand(long BuildingId, int? Priority = null, string Toggle = null, bool Off = false) : GameCommand;
+public sealed record BuildingSettingsCommand(long BuildingId, int? Priority = null, string Toggle = null, bool Off = false,
+    string Fuel = null, int FuelMove = 0, int? WoodReserve = null) : GameCommand; // 0.39: fuel order and wood reserve (GameAuthority.Smelting.cs)
 /// <summary>0.31 (GameAuthority.Towers.cs): crew limit of an own work building or watchtower (places the job board fills, clamped to its places); Release = a worker employed there that leaves at once (0 = none; extras beyond the limit leave too).</summary>
 public sealed record SetCrewCommand(long BuildingId, int Crew, long Release = 0) : GameCommand;
 /// <summary>0.32 (GameAuthority.Power.cs): switches a fuel generator of the sender's team on or off (off keeps its fuel, burns nothing, delivers nothing).</summary>
@@ -497,6 +499,7 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(SiegeHitEvent), "siege-hit")] // 0.34 blows on camps and settlement buildings
 [JsonDerivedType(typeof(BuildingsPlacedEvent), "bld-line")] // 0.36 a whole drawn wall/fence line in one event
 [JsonDerivedType(typeof(PortalTravelEvent), "portal-travel")] // 0.37 someone stepped through a portal (GameAuthority.Portals.cs)
+[JsonDerivedType(typeof(ClearMarksEvent), "marks")] // 0.39 clearing marks, to the clan only (GameAuthority.ClearMarks.cs)
 public abstract record GameEvent
 {
     /// <summary>
@@ -879,3 +882,13 @@ public sealed record PortalCommand(string Op, long BuildingId, long Target = 0, 
 /// The traveller's own client moves its figure there; every client shows the flash at both portals.
 /// </summary>
 public sealed record PortalTravelEvent(int NetId, long UnitId, long From, long To, double X, double Z) : GameEvent;
+/// <summary>
+/// 0.39 clearing marks (GameAuthority.ClearMarks.cs): Op "mark" / "unmark" = the sender's clan (un)marks trees and rocks for
+/// its workers (at most ClearMarkRules.MaxPerRect at once), "clear" = all marks of the clan go, "sync" = send me all again.
+/// </summary>
+public sealed record MarkNodesCommand(string Op, List<ResourceId> Nodes = null) : GameCommand
+{
+    public const string Mark = "mark", Unmark = "unmark", Clear = "clear", Sync = "sync";
+}
+/// <summary>0.39 to the members of a clan: its marked nodes (Full = Added replaces everything the client has).</summary>
+public sealed record ClearMarksEvent(bool Full, List<ResourceId> Added, List<ResourceId> Removed) : GameEvent;

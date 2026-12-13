@@ -269,7 +269,7 @@ public static class Buildings34Tests
         bool gone = false;
         Run(a, c, total + 10, () => gone = a.Buildings.Get(house.Id) == null);
         Assert.True(gone, "gone at 100 %");
-        Assert.Equal(15, inv.Count("item.wood"), "the house's 15 wood back to the player who started it");
+        Assert.Equal(30, inv.Count("item.wood"), "the house's 30 wood back to the player who started it");
         Assert.Equal(1, a.DemolishesFinished, "counted");
 
         // Cancel: nothing lost.
@@ -319,7 +319,7 @@ public static class Buildings34Tests
         var h = b.Buildings.Add(new Building { Def = VillageRules.House, X = 2, Z = 2, Team = Team });
         b.UpdatePosition(Me, f.CenterX, f.Z0 - 1.0, false);
         b.Handle(Me, new RemoveBuildingCommand(h.Id));
-        Assert.True(b.Buildings.Get(h.Id) == null && inv2.Count("item.wood") == 15, "instant with refund");
+        Assert.True(b.Buildings.Get(h.Id) == null && inv2.Count("item.wood") == 30, "instant with refund");
         var h3 = b.Buildings.Add(new Building { Def = VillageRules.House, X = 2, Z = 2, Team = Team });
         b.Handle(Me, new RemoveBuildingCommand(h3.Id, Timed: true));
         Assert.True(b.Buildings.Get(h3.Id) != null && h3.Demolish == 0f, "Timed = true asks for the tear-down over time");

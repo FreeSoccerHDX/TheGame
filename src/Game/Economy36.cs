@@ -55,7 +55,8 @@ public static class BuildingToggleRules
     public static IReadOnlyList<string> Toggles(BuildingDef def)
     {
         if (def == null) return Array.Empty<string>();
-        if (def.Id == WeaponRules.Smith) return WeaponRules.Products.Select(p => p.Item).ToList();
+        if (def.Id == SmeltRules.Smelter) return SmeltRules.Fuels; // 0.39: shown in their own window part (FuelSection)
+        if (WeaponRules.IsWorkshop(def.Id)) return WeaponRules.ProductsOf(def.Id).Select(p => p.Item).ToList(); // 0.39: also the Werkzeugmacher
         if (def.Id == FoodRules.Forester)
             return (def.Inputs ?? new List<BuildCost>()).Where(c => c != null && ForestryRules.IsSapling(c.Item)).Select(c => c.Item).Distinct().ToList();
         return Array.Empty<string>();
@@ -65,10 +66,11 @@ public static class BuildingToggleRules
     public static bool Enabled(Building b, string id) => b?.Disabled == null || id == null || !b.Disabled.Contains(id);
 
     /// <summary>Title of the toggle list in the building window.</summary>
-    public static string Title(BuildingDef def) => def?.Id == FoodRules.Forester ? "Setzlinge" : def?.Id == WeaponRules.Smith ? "Rezepte" : "Erzeugnisse";
+    public static string Title(BuildingDef def) => def?.Id == FoodRules.Forester ? "Setzlinge" : WeaponRules.IsWorkshop(def?.Id) ? "Rezepte" : "Erzeugnisse";
 
     public static string Tooltip(BuildingDef def, string id) => def?.Id == FoodRules.Forester
         ? $"{ItemDatabase.NameOf(id)}: an = wird geliefert und gepflanzt.\naus = kein Träger bringt diese Setzlinge, der Förster pflanzt sie nicht."
+        : def?.Id == ToolMakingRules.Toolmaker ? $"{ItemDatabase.NameOf(id)}: an = der Werkzeugmacher stellt es her, wenn es gebraucht wird.\naus = gesperrt, hier wird es nicht mehr gemacht."
         : $"{ItemDatabase.NameOf(id)}: an = der Schmied stellt es her.\naus = gesperrt, der Schmied stellt es nicht mehr her.";
 
     /// <summary>"Rezept gesperrt" for Unit.WaitReason when every product of the building is switched off.</summary>

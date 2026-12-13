@@ -71,6 +71,7 @@ public static class BuildingStock
                     count += s.Count;
                     stacks++;
                 }
+            if (count == 0 && def.Id == SmeltRules.Smelter && SmeltRules.IsFuel(item)) continue; // 0.39: four kinds of fuel, only those there (all are in FuelSection)
             result.Add(new StockEntry(item, count, stacks, count + Room(b, def, item), inputs.Contains(item)));
         }
         return result;

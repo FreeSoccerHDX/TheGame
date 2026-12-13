@@ -77,13 +77,12 @@ public sealed partial class GameAuthority
             Sink?.Send(netId, new NoticeEvent($"Kein Platz für weitere {k.Animals}", true));
             return;
         }
-        if (Village == null || Village.Count(team, VillageRules.Food) < k.BuyCost)
+        if (Village == null) return;
+        if (!TryPay(netId, PlayerOf(netId), team, HerdRules.BuyPrice(k), out _, out string missing)) // 0.39: stockpile, then backpack
         {
-            Sink?.Send(netId, new NoticeEvent($"Nicht genug Nahrung ({k.BuyCost} für ein {k.Animal})", true));
+            Sink?.Send(netId, new NoticeEvent(missing, true));
             return;
         }
-        Village.Take(team, VillageRules.Food, k.BuyCost);
-        SyncVillage(team, VillageRules.Food);
         SetHerdCount(b, h, h.Count + 1);
     }
 

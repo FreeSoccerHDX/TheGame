@@ -92,6 +92,8 @@ public sealed partial class GameAuthority
                 foreach (var b in Buildings.All)
                     if (SiteCheck(b) || (b.Construction == null && RepairJobOpen(b)))
                         _buildOpenTeams.Add(VillageRules.TeamOf(b));
+            foreach (int team in _clearTargets.Keys)
+                if (ClearJobOpen(team)) _buildOpenTeams.Add(team); // 0.39 marked trees and rocks
         }
     }
 
@@ -143,7 +145,7 @@ public sealed partial class GameAuthority
     /// </summary>
     bool KeepGatheringAfterDeposit(Unit u, string item)
     {
-        if (!u.Auto || u.Order != UnitOrder.Gather || DepositOverride != null || string.IsNullOrEmpty(item)) return true;
+        if (!u.Auto || u.Order != UnitOrder.Gather || u.Clearing || DepositOverride != null || string.IsNullOrEmpty(item)) return true;
         if (_brains.TryGetValue(u.Id, out var hb) && hb.HaulPile != 0) return true; // 0.36: the felling bag is carried away first
         int free = FreeOf(u.Team, item, fresh: false);
         return JobRules.KeepGathering(free, Math.Max(1, GatherersOf(u.Team, u.GatherKind)), WorkerCarryCapacity(u.Team));
@@ -155,12 +157,15 @@ public sealed partial class GameAuthority
         if (def == null) return false;
         int team = VillageRules.TeamOf(b);
         if (def.Id == VillageRules.Well) return FreeOfKey(team, VillageRules.Water) <= 0;
+        if (def.Id == ToolMakingRules.Toolmaker) return !ToolmakerNeeded(b); // 0.39: nobody goes there while no tool is needed
         if (def.Mine?.Produces is { Count: > 0 } list)
         {
             foreach (var y in list)
                 if (y != null && !string.IsNullOrEmpty(y.Item) && y.PerMinute > 0 && FreeOf(team, y.Item, fresh: false) > 0) return false;
             return true;
         }
+        if (SmeltRules.Of(def.Id) is { } p) // 0.39: no room for a batch and nothing left to carry out
+            return FreeOf(team, p.Output, fresh: false) is var free && (free <= 0 || (free < p.OutputCount && StoredCount(b, p.Output) == 0));
         return false;
     }
 

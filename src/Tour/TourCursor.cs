@@ -95,7 +95,7 @@ public partial class Main
             rig.ZoomTo(16f, 50f);
             rig.SnapToTarget();
             await Wait(0.8);
-            _authority.VillageDeposit(team, "item.wood", 100);
+            _authority.VillageDeposit(team, "item.wood", 200);
             _authority.VillageDeposit(team, "item.stone", 40);
             menu.Open();
             menu.Select(lagerDef.Id);

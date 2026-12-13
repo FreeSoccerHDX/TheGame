@@ -12,14 +12,14 @@ public sealed class WorldMetadata
     public DateTime LastPlayedUtc { get; set; }
     public double PlayTimeSeconds { get; set; }
     public int SchemaVersion { get; set; } = SaveSystem.SchemaVersion;
-    public string GameVersion { get; set; } = "0.38.1";
+    public string GameVersion { get; set; } = "0.39.0";
     public int GeneratorVersion { get; set; } = World.WorldGenerator.Version;
     public int ModifierContractVersion { get; set; } = 1;
     /// <summary>World clock: in-game hours since day 1, 00:00 (stage 29); null in older saves = a new day at 08:00.</summary>
     public double? WorldHours { get; set; }
     /// <summary>0.19: season key when saved ("spring" .. "winter"; information for the world list, the clock decides on load).</summary>
     public string Season { get; set; }
-    /// <summary>0.37: building size version of the world (BuildingSizeRules.Version = 37); missing in older saves = 0 = converted once on load.</summary>
+    /// <summary>0.37: building size version of the world (BuildingSizeRules.Version; 37, 0.39: 39 – also marks older buildings as paid at the old wood price); missing in older saves = 0 = converted once on load.</summary>
     public int BuildingSizes { get; set; }
 }
 

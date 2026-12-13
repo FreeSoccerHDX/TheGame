@@ -68,7 +68,7 @@ public partial class Main
                 return;
             }
             int gx = (int)Math.Floor(g.X), gz = (int)Math.Floor(g.Z);
-            int ax = gx - 4, az = gz - 1, kx = gx + 1, kz = gz - 1; // academy and Kaserne side by side (3×3 each)
+            int ax = gx - 7, az = gz - 1, kx = gx + 1, kz = gz - 1; // academy (0.39: 6×6) and Kaserne (5×5) side by side
             bool cellsOk = _hud.Build.CheckPlacement(adef, ax, az, 0, true, 0) == null && _hud.Build.CheckPlacement(bdef, kx, kz, 0, true, 0) == null;
             _world.TeleportPlayer(gx + 0.5, gz + 5.5);
             _world.Rig.SnapToTarget();
@@ -84,9 +84,9 @@ public partial class Main
             bool paid = Wood() <= wood0 - adef.Cost.Where(c => c.Item == "item.wood").Sum(c => c.Amount);
             await WaitFor(() => academy?.Construction == null, 5);
             var rig = _world.Rig;
-            _world.TeleportPlayer(ax + 1.5, az - 4.5); // north of the academy: its front (door, swords, dummy) faces −Z
+            _world.TeleportPlayer(ax + 3, az - 4.5); // north of the academy: its front (door, swords, dummy) faces −Z
             rig.RotateTo(Mathf.Pi); // looking south at the front
-            rig.ZoomTo(12f, 40f);
+            rig.ZoomTo(17f, 36f);
             rig.SnapToTarget();
             await WaitUntil(() => _world.Terrain.IsSettled, 15);
             await Wait(0.6);
@@ -229,7 +229,7 @@ public partial class Main
                     return;
                 }
                 bool finished = await WaitFor(() => !InGame || _session.Buildings.Get(academy.Id)?.Construction == null, 8);
-                int kx = academy.X, kz = academy.Z + 5;
+                int kx = academy.X, kz = academy.Z + 7;
                 _session.Actions.Send(new DebugTroopsCommand("building", MilitaryRules.Barracks, kx, kz));
                 Building barracks = null;
                 await WaitFor(() => !InGame || (barracks = _session.Buildings.All.FirstOrDefault(b => b.Def == MilitaryRules.Barracks && b.X == kx && b.Z == kz)) != null, 8);

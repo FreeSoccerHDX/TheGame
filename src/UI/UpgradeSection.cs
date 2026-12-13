@@ -116,19 +116,19 @@ public partial class UpgradeSection : PanelContainer
         var cost = UpgradeRules.Cost(def, level + 1);
         int team = VillageRules.TeamOf(b);
         var village = session?.Village;
-        string missing = village == null ? "" : string.Join(", ", cost.Where(c => village.Count(team, c.Item) < c.Amount)
-            .Select(c => $"{c.Amount - village.Count(team, c.Item)} {VillageRules.NameOf(c.Item)}"));
+        var purse = PaySource.Of(village, team, session?.Inventory, b); // 0.39: the building itself, stockpile, backpack
+        string missing = village == null ? "" : PayRules.Missing(cost, purse) ?? "";
         _detail.TooltipText = "";
-        _detailPlain = $"Stufe {level + 1}: {UpgradeRules.EffectText(b, def)}\nKosten aus dem Dorflager (werden reserviert): {UpgradeRules.CostText(cost)}"
-            + (missing.Length > 0 ? $"\nEs fehlen: {missing}" : "");
-        _detail.Text = $"Stufe {level + 1} bringt:";
-        var costRows = TableRules.CostRows(cost, village == null ? null : item => village.Count(team, item));
-        UiTables.Fill(_costs, new[] { new TableRow("Kosten aus dem Dorflager", "") }.Concat(costRows));
+        _detailPlain = $"Stufe {level + 1}: {UpgradeRules.EffectText(b, def)}\nKosten ({PayRules.TextSources}): {UpgradeRules.CostText(cost)}"
+            + (missing.Length > 0 ? $"\n{missing}" : "");
+        _detail.Text = (missing.Length > 0 ? missing + "\n" : "") + $"Stufe {level + 1} bringt:"; // 0.39: the missing material with its places
+        var costRows = TableRules.CostRows(cost, village == null ? null : purse.Have);
+        UiTables.Fill(_costs, new[] { new TableRow("Kosten (Dorflager, dann Rucksack)", "") }.Concat(costRows));
         _upgrade.Visible = true;
         _upgrade.Text = $"Auf Stufe {level + 1} ausbauen";
         _upgrade.Disabled = missing.Length > 0;
-        _upgrade.TooltipText = (missing.Length > 0 ? "Es fehlt Material:\n" + UiTables.Rich(costRows.Where(r => r.Tone == RowTone.Bad)) + "\n" : "") // 0.36: what is missing, in red
-            + "Die Materialien werden im Lager reserviert, Träger bringen sie zum Gebäude.\n" + $"Arbeiter bauen den Ausbau wie eine kleine Baustelle ({UpgradeRules.Seconds(def, level + 1):0} s Arbeit); das Gebäude arbeitet weiter."
+        _upgrade.TooltipText = (missing.Length > 0 ? UiTables.Colored(missing, RowTone.Bad) + "\n" : "") // 0.36: what is missing, in red; 0.39: and where it lies
+            + "Material aus dem Lager wird reserviert, Träger bringen es zum Gebäude.\nWas du im Rucksack hast, übergibst du sofort.\n" + $"Arbeiter bauen den Ausbau wie eine kleine Baustelle ({UpgradeRules.Seconds(def, level + 1):0} s Arbeit); das Gebäude arbeitet weiter."
             + (UpgradeRules.IronBars(def, level + 1) > 0 ? "\nEisenbarren: Minen an eisenhaltigen Hängen fördern Eisenerz,\nder Ofen schmilzt 2 Eisenerz zu 1 Eisenbarren. Dann ins Dorflager bringen." : ""); // 0.34
     }
 

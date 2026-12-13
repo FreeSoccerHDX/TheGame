@@ -37,7 +37,7 @@ public partial class Main
         _authority.FoodProduced += OnProduced;
         try
         {
-            _authority.VillageDeposit(team, "item.wood", 100);
+            _authority.VillageDeposit(team, "item.wood", 200);
             _authority.VillageDeposit(team, "item.planks", 30);
 
             // 1) Coop and pasture with the build menu, side by side.

@@ -65,11 +65,12 @@ public sealed partial class GameAuthority
                 changed = true;
             }
         }
+        changed |= ApplySmeltSettings(b, c); // 0.39: fuel order, wood reserve (GameAuthority.Smelting.cs)
         if (changed) BroadcastBuilding(b, netId);
     }
 
     /// <summary>0.36: an input the building still wants (not switched off).</summary>
-    static bool InputWanted(Building b, string item) => BuildingToggleRules.Enabled(b, item);
+    bool InputWanted(Building b, string item) => BuildingToggleRules.Enabled(b, item) && (!SmeltRules.Is(b?.Def) || SmeltWants(b, item)); // 0.39: fuel order, reserve
 
     // ---------------------------------------------------------------- store levels
 
@@ -197,6 +198,7 @@ public sealed partial class GameAuthority
     /// <summary>The hero builds on an upgrade with missing materials: matching items of his inventory go in, reserved ones go back to the stock.</summary>
     void HeroSupplyUpgrade(int netId, Player p, Building b)
     {
+        SettleOwnStock(b); // 0.39
         if (!UpgradeSupplyRules.AnyMissing(b) || p?.Inventory == null) return;
         int team = VillageRules.TeamOf(b);
         bool any = false;
@@ -238,6 +240,7 @@ public sealed partial class GameAuthority
         if (_econTimer < 1.0) return;
         _econTimer = 0;
         ConvertStoreLevels();
+        foreach (var b in Buildings.All.Where(b => UpgradeRunning(b) && b.UpgradeWait != null).ToList()) SettleOwnStock(b); // 0.39 (GameAuthority.Payments39.cs)
         List<Building> open = null;
         foreach (var b in Buildings.All)
             if (UpgradeRunning(b) && b.UpgradeMissing != null && b.UpgradeMissing.Keys.Any(k => UpgradeSupplyRules.InTransit(b, k) > 0))
@@ -245,7 +248,7 @@ public sealed partial class GameAuthority
         if (open == null || Units == null) return;
         var carried = new Dictionary<(long, string), int>();
         foreach (var u in Units.All)
-            if (u.Order == UnitOrder.Carry && u.Target != 0 && u.CarryCount > 0 && u.Carry != null)
+            if ((u.Order == UnitOrder.Carry && u.Target != 0 && u.CarryCount > 0 && u.Carry != null) || BringsToUpgrade(u)) // 0.39: builders bring it too
                 carried[(u.Target, u.Carry)] = carried.GetValueOrDefault((u.Target, u.Carry)) + u.CarryCount;
         foreach (var b in open)
         {

@@ -433,6 +433,8 @@ public partial class PlayerCharacter : Node3D
     // ---------------------------------------------------------------- click target
 
     public const string TextCaveWalk = "In Höhlen läufst du nur mit den Bewegungstasten";
+    /// <summary>0.39: a click on a pile, the chest or the exit of a cave from too far away (no walk there).</summary>
+    public const string TextCaveCloser = "Geh näher heran";
 
     /// <summary>0.38.1: the hero stands in a cave (no click walking there).</summary>
     public bool InCave => _gen?.Caves?.InCave(WorldX, WorldZ) == true;

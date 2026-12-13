@@ -169,14 +169,16 @@ public static class PortalRules
         return HomeProblem(portal, get, mayUse);
     }
 
-    /// <summary>Where a traveller arrives: in front (south) of the portal, spread by <paramref name="slot"/>.</summary>
-    public static (double X, double Z) Arrival(Building to, int slot = 0)
+    /// <summary>Where a traveller arrives: in front of the portal (0.39: its front side, turned with it; <paramref name="rotation"/> = the side used instead when the front is covered), spread by <paramref name="slot"/>.</summary>
+    public static (double X, double Z) Arrival(Building to, int slot = 0, int rotation = -1)
     {
         var f = to.GetFootprint();
+        var (dx, dz) = MineRules.Front(rotation >= 0 ? rotation : to.Rotation);
         int i = Math.Max(0, slot);
         double side = (i % 5 - 2) * 0.9;
         double back = 1.4 + (i / 5) * 0.9;
-        return (f.CenterX + side, f.Z1 + back);
+        double o = (dx != 0 ? f.W : f.D) * 0.5 + back;
+        return (f.CenterX + dx * o - dz * side, f.CenterZ + dz * o + dx * side);
     }
 
     /// <summary>

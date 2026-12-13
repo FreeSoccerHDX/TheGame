@@ -213,16 +213,20 @@ public partial class Main
             p.RaiseBuildingUsed(tc);
             await Frames(3);
             window = VillageWindow.Find(_hud);
-            window?.ShowTab(VillageWindow.TabVillage);
+            window?.ShowTab(VillageWindow.TabStock); // 0.39: the button sits next to "Dorflager", greyed until researched
             await Frames(3);
             if (window != null) Click(window.HistoryButtonRect.GetCenter());
             await Frames(4);
             var hp = window?.History;
-            bool lockedShown = hp != null && hp.IsOpen && hp.FindChild("Locked", true, false) is Label { Visible: true };
+            bool lockedShown = hp != null && !hp.IsOpen && window.HistoryButtonRect.Size.X > 0 && !window.HistoryEnabled && window.HistoryTooltip == StockHistoryRules.TextLocked;
             int n1 = notices.Count;
             _session.Actions.Send(new StockHistoryCommand("item.wood", 5));
             bool refused = await WaitFor(() => notices.Skip(n1).Any(n => n == StockHistoryRules.TextLocked), 3);
             await SetPerkForTest(StockHistoryRules.Tech, true);
+            await WaitFor(() => window?.HistoryEnabled == true, 3);
+            if (window != null) Click(window.HistoryButtonRect.GetCenter());
+            await Frames(4);
+            lockedShown &= hp?.IsOpen == true; // researched: the same button opens it
             int free = _authority.StorageFree(team, "item.wood");
             if (free < 60) store.Take(team, "item.wood", 60 - free);
             for (int i = 0; i < 4; i++)

@@ -42,7 +42,7 @@ public partial class Main
             _world.Rig.ZoomTo(16f, 50f);
             _world.Rig.SnapToTarget();
             inv.Add("item.planks", 20);
-            inv.Add("item.wood", 6);
+            inv.Add("item.wood", 12);
             await Wait(0.6);
             int cx = (int)Math.Floor(p.WorldX), cz = (int)Math.Floor(p.WorldZ);
             // The layout must fit: platform, the four stairs cells and the cell below the platform

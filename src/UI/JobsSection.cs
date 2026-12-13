@@ -1,20 +1,17 @@
 using System;
 using Godot;
-using ModularSandbox.Core;
 using ModularSandbox.Game;
 
 namespace ModularSandbox.UI;
 
 /// <summary>
-/// 0.13: the job distribution of the town centre as a small window of its own, opened with the button
-/// "Arbeitsverteilung" of the <see cref="VillageWindow"/> (it used to be a column that was always visible).
-/// One row per job category (Holz, Stein, Nahrung, Bauen, Transport) with six choices – Aus, Sehr niedrig,
-/// Niedrig, Normal, Hoch, Sehr hoch (JobRules) – and the number of workers in it. A click raises
-/// <see cref="Chosen"/>; the village window sends the JobPriorityCommand and refreshes the rows from the
-/// synced priorities (JobConfigEvent), so every player sees the same. Child of the village window, placed
-/// over its panel (<see cref="PlaceOver"/>); closes with it.
+/// The job priorities of the town centre, directly on its tab "Arbeit" (0.39; 0.13–0.38: a popup "Arbeitsverteilung").
+/// One row per job category (Holz, Stein, Nahrung, Bauen, Transport) with six choices – Aus, Sehr niedrig, Niedrig,
+/// Normal, Hoch, Sehr hoch (JobRules) – and the number of workers in it. A click raises <see cref="Chosen"/>; the village
+/// window sends the JobPriorityCommand and refreshes the rows from the synced priorities (JobConfigEvent), so every
+/// player sees the same.
 /// </summary>
-public partial class JobsPopup : PanelContainer
+public partial class JobsSection : PanelContainer
 {
     readonly Button[,] _options = new Button[JobRules.CategoryCount, JobRules.MaxPriority + 1];
     readonly Label[] _counts = new Label[JobRules.CategoryCount];
@@ -23,47 +20,22 @@ public partial class JobsPopup : PanelContainer
     /// <summary>A choice was clicked: category, priority 0..JobRules.MaxPriority.</summary>
     public event Action<JobCategory, int> Chosen;
 
-    public bool IsOpen => Visible;
-    public Rect2 PanelRect => IsOpen ? GetGlobalRect() : new Rect2();
-
     /// <summary>Screen rectangle of one choice (tests click it).</summary>
-    public Rect2 OptionRect(JobCategory c, int priority) => _options[(int)c, Math.Clamp(priority, 0, JobRules.MaxPriority)].GetGlobalRect();
+    public Rect2 OptionRect(JobCategory c, int priority) => UiReveal.Rect(_options[(int)c, Math.Clamp(priority, 0, JobRules.MaxPriority)]);
 
     /// <summary>Number of choices per category (tests: 6).</summary>
     public int OptionCount => _options.GetLength(1);
 
-    public JobsPopup()
+    /// <summary>The rows are on the screen (tests).</summary>
+    public bool Shown => IsVisibleInTree();
+
+    public JobsSection()
     {
-        Name = "JobsPopup";
-        Visible = false;
-        MouseFilter = MouseFilterEnum.Stop;
-        AddThemeStyleboxOverride("panel",
-            UiTheme.Shadowed(UiTheme.Box(UiTheme.Panel, 10, UiTheme.AccentHover with { A = 0.35f }, 1, 0, 0), 18, 0.5f));
-        var margin = CraftingStyle.Quiet(UiTheme.Margin(18, 12, 16, 16));
-        AddChild(margin);
-        var col = CraftingStyle.Quiet(UiTheme.VBox(10));
-        margin.AddChild(col);
-
-        var header = CraftingStyle.Quiet(UiTheme.HBox(10));
-        col.AddChild(header);
-        var title = CraftingStyle.Text("Arbeitsverteilung", 22, UiTheme.Text, bold: true);
-        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        header.AddChild(title);
-        var close = UiTheme.Button("×", 34, 34, 22);
-        close.Name = "Close";
-        close.FocusMode = FocusModeEnum.None;
-        close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        close.AddThemeStyleboxOverride("normal", UiTheme.Box(new Color(0, 0, 0, 0), 6, null, 0, 0, 0));
-        close.AddThemeStyleboxOverride("hover", UiTheme.Box(new Color(1, 1, 1, 0.08f), 6, null, 0, 0, 0));
-        close.AddThemeColorOverride("font_color", UiTheme.TextDim);
-        close.Pressed += Close;
-        header.AddChild(close);
-
-        var box = new PanelContainer { MouseFilter = MouseFilterEnum.Pass };
-        box.AddThemeStyleboxOverride("panel", CraftingStyle.Section);
-        col.AddChild(box);
+        Name = "JobsSection";
+        MouseFilter = MouseFilterEnum.Pass;
+        AddThemeStyleboxOverride("panel", CraftingStyle.Section);
         var rows = CraftingStyle.Quiet(UiTheme.VBox(8));
-        box.AddChild(rows);
+        AddChild(rows);
         for (int i = 0; i < JobRules.CategoryCount; i++)
         {
             var cat = (JobCategory)i;
@@ -93,38 +65,7 @@ public partial class JobsPopup : PanelContainer
             + "„Aus“: niemand übernimmt diese Arbeit von selbst. Ist das Lager voll, warten sie (zählen als untätig).", 12, UiTheme.TextDim);
         hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         hint.CustomMinimumSize = new Vector2(640, 0);
-        col.AddChild(hint);
-    }
-
-    /// <summary>Centres the popup over a panel (a little below its header), kept on the screen.</summary>
-    public void PlaceOver(Rect2 panel, Vector2 screen)
-    {
-        var size = GetCombinedMinimumSize();
-        Size = size;
-        var pos = new Vector2(panel.Position.X + (panel.Size.X - size.X) / 2, panel.Position.Y + 56);
-        pos.X = Mathf.Clamp(pos.X, 8, Math.Max(8, screen.X - size.X - 8));
-        pos.Y = Mathf.Clamp(pos.Y, 8, Math.Max(8, screen.Y - size.Y - 8));
-        Position = pos.Round();
-    }
-
-    public void Open()
-    {
-        if (Visible) return;
-        Visible = true;
-        AudioManager.Play(Sfx.InventoryOpen);
-    }
-
-    public void Close()
-    {
-        if (!Visible) return;
-        Visible = false;
-        AudioManager.Play(Sfx.InventoryClose);
-    }
-
-    public void Toggle()
-    {
-        if (Visible) Close();
-        else Open();
+        rows.AddChild(hint);
     }
 
     /// <summary>Shows the current priorities and worker counts; <paramref name="enabled"/> = commands can be sent.</summary>

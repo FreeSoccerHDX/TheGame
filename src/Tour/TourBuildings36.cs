@@ -54,7 +54,7 @@ public partial class Main
             for (int x = ox - 10; x <= ox + 10; x++)
                 clear.Add((x, z));
             _authority.DebugClearNodes(clear);
-            _authority.VillageDeposit(team, "item.wood", 120);
+            _authority.VillageDeposit(team, "item.wood", 200);
             _authority.VillageDeposit(team, "item.sticks", 60);
             _authority.VillageDeposit(team, "item.planks", 60);
             Building At(string def, int x, int z) => _session.Buildings.All.FirstOrDefault(b => b.Def == def && b.X == x && b.Z == z && b.Level == 0);

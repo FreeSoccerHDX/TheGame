@@ -215,7 +215,7 @@ public static class TechTests
     {
         var w = Setup();
         w.A.Handle(Me, new ResearchCommand("tech.baskets"));
-        Assert.True(w.Sink.LastNotice.StartsWith("Dem Dorf fehlen"), "no stock: " + w.Sink.LastNotice);
+        Assert.True(w.Sink.LastNotice.StartsWith("Es fehlt: "), "no stock: " + w.Sink.LastNotice);
         Assert.Equal(0, T(w).Queue.Count, "nothing queued");
         Stock(w, 500, 500, 500);
         w.A.Handle(Me, new ResearchCommand("tech.carpentry"));

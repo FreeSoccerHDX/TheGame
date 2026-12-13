@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using ModularSandbox.Core;
 using ModularSandbox.Game;
@@ -73,7 +74,8 @@ public partial class CaveView : Node3D
     public override void _Ready()
     {
         if (_caves == null) return;
-        foreach (var s in _caves.Open) BuildMouth(s);
+        double hx = _view.Player?.WorldX ?? _view.FocusWorldX, hz = _view.Player?.WorldZ ?? _view.FocusWorldZ;
+        foreach (var s in _caves.Open.OrderBy(s => (s.EntranceX - hx) * (s.EntranceX - hx) + (s.EntranceZ - hz) * (s.EntranceZ - hz))) _toBuild.Enqueue(s);
         if (_session?.Caves != null) _session.Caves.Changed += OnState;
         if (_session?.Actions != null) _session.Actions.EventReceived += OnEvent;
         if (_view.Player != null) _view.Player.WorldInteract = Interact;
@@ -92,6 +94,9 @@ public partial class CaveView : Node3D
     float Ground(double x, double z) => TileBuilder.SurfaceHeight(_view.Generator, x, z);
 
     // ---------------------------------------------------------------- mouths
+
+    /// <summary>0.39: the mouths still to build, nearest to the hero first; a few per frame instead of half a second at once.</summary>
+    readonly Queue<CaveSite> _toBuild = new();
 
     void BuildMouth(CaveSite s)
     {
@@ -256,6 +261,7 @@ public partial class CaveView : Node3D
     public override void _Process(double delta)
     {
         if (_caves == null || _view == null) return;
+        for (int i = 0; i < 2 && _toBuild.TryDequeue(out var next); i++) BuildMouth(next); // 0.39
         var p = _view.Player;
         double fx = p?.WorldX ?? _view.FocusWorldX, fz = p?.WorldZ ?? _view.FocusWorldZ;
         var site = _caves.SiteAt(fx, fz);
@@ -390,12 +396,41 @@ public partial class CaveView : Node3D
             var world = Local(x, z, Ground(x, z) + h);
             if (cam.IsPositionBehind(world)) continue;
             if (cam.UnprojectPosition(world).DistanceTo(screen) > 70f) continue;
+            if (site != null)
+            {
+                // 0.39: inside a cave the hero walks with the keys only: the chest and the exit are used within reach,
+                // farther away (and in sight) there is a hint. An enemy under the cursor is attacked instead.
+                double d = Dist(p.WorldX, p.WorldZ, x, z);
+                if (d <= CaveDatabase.Data.UseReach)
+                {
+                    Use(id, action);
+                    return true;
+                }
+                if (d > HintRange || !InSight(p.WorldX, p.WorldZ, x, z) || _view.Units?.PickUnit(screen) != null || p.PickPile(screen) != null) continue;
+                p.CaveTooFar();
+                return true;
+            }
             _pending = (id, action, x, z);
             _pendingTime = 0;
             if (Dist(p.WorldX, p.WorldZ, x, z) > CaveDatabase.Data.UseReach - 0.5) p.WalkTo(x, z);
             return true;
         }
         return false;
+    }
+
+    /// <summary>0.39: up to this distance a click on the chest or the exit of a cave answers with the hint "Geh näher heran".</summary>
+    const double HintRange = 25;
+
+    /// <summary>0.39: no cave wall on the straight line between two points.</summary>
+    bool InSight(double x0, double z0, double x1, double z1)
+    {
+        int steps = (int)Math.Ceiling(Dist(x0, z0, x1, z1) / 0.5);
+        for (int i = 1; i < steps - 1; i++)
+        {
+            double t = i / (double)steps;
+            if (_caves.WallAt(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 0.05)) return false;
+        }
+        return true;
     }
 
     void UpdatePending(double delta)

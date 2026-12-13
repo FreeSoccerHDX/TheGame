@@ -223,10 +223,11 @@ public partial class TroopWindow : Control
 
         var q = b.Troops;
         int queued = q?.Queue?.Count ?? 0;
+        var purse = PaySource.Of(_session.Village, Team, _session.Inventory); // 0.39: stockpile, then the own backpack
         foreach (var k in kinds)
         {
             if (!_train.TryGetValue(k.Id, out var btn) || !IsInstanceValid(btn)) continue;
-            string problem = MilitaryRules.TrainProblem(k, queued, workers, allQueued, cap, item => _session.Village?.Count(Team, item) ?? 0);
+            string problem = MilitaryRules.TrainProblem(k, queued, workers, allQueued, cap, purse);
             if (b.Construction != null) problem = "Noch im Bau";
             if (VillageRules.TeamOf(b) != Team) problem = DiplomacyRules.TextNotYours;
             string locked = MilitaryRules.TroopLock(k, _session.Tech?.Of(Team));
@@ -237,11 +238,11 @@ public partial class TroopWindow : Control
                 lockLabel.Visible = locked != null;
                 lockLabel.Text = locked ?? "";
             }
-            var costRows = TableRules.CostRows(k.Cost, item => _session.Village?.Count(Team, item) ?? 0); // 0.36: what the village has / needs
+            var costRows = TableRules.CostRows(k.Cost, purse.Have); // 0.36: what the village has / needs
             if (_costs.TryGetValue(k.Id, out var grid) && IsInstanceValid(grid)) UiTables.Fill(grid, costRows);
             btn.Disabled = problem != null;
             string table = UiTables.Rich(costRows);
-            btn.TooltipText = problem == null ? $"{k.Name} ausbilden ({k.TrainSeconds:0} s):\n{table}"
+            btn.TooltipText = problem == null ? $"{k.Name} ausbilden ({k.TrainSeconds:0} s):\n{table}\nBezahlt wird {PayRules.TextSources}."
                 : TableRules.AllThere(costRows) ? problem : $"{problem}\n{table}";
             if (_train.TryGetValue(k.Id + "#5", out var five) && IsInstanceValid(five))
             {
@@ -298,7 +299,7 @@ public partial class TroopWindow : Control
             _costs[k.Id] = costs;
             if (k.Cost.FirstOrDefault(c => GearRules.IsVillageWeapon(c.Item)) is { } weapon) // 0.34: troops need a weapon from the stockpile
             {
-                var wl = CraftingStyle.Text($"Braucht {weapon.Amount} {ItemDatabase.NameOf(weapon.Item)} aus dem Dorflager – die Waffenschmiede fertigt Waffen", 12, UiTheme.TextDim);
+                var wl = CraftingStyle.Text($"Braucht {weapon.Amount} {ItemDatabase.NameOf(weapon.Item)} aus dem Dorflager oder deinem Rucksack – die Waffenschmiede fertigt Waffen", 12, UiTheme.TextDim);
                 wl.Name = "WeaponNeed";
                 wl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                 text.AddChild(wl);

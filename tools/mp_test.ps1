@@ -28,7 +28,7 @@
                      MS_NET_TIMEOUT_MS, src/Net/Transport/NetTimeouts.cs) instead of 12 s, so a game that stalls while it
                      loads under heavy machine load is not dropped.
 .PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
-                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator, pylon, clanevents; events also runs clanevents, minimap, troopstrike, cavalry, siege, raids, perks, conquest, ui34, iron, buildings34, buildings36, weapons, terrain35, windows36, projectiles, playtesth, syncfix, economy, workerai36, academy, portals, camview, sizes37, ways, caves38, hut38, smith38, mine38). Only these feature
+                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator, pylon, clanevents; events also runs clanevents, minimap, troopstrike, cavalry, siege, raids, perks, conquest, ui34, iron, buildings34, buildings36, weapons, terrain35, windows36, projectiles, playtesth, syncfix, economy, workerai36, academy, portals, camview, sizes37, ways, caves38, hut38, smith38, smelt39, mine38, materials39, entrances39, marks39, sizes39). Only these feature
                      steps run (plus connection, sync and log checks), the clients leave early. Agents test their
                      own feature this way; the full run (no -Only) is for the release.
 
@@ -139,7 +139,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
-    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'mine38' = @('mine38') }
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -956,6 +956,34 @@ function Test-Hut38([string]$name, [string]$label) {
     Add-Result 'hut38' "$label clicks her Holzfaellerhuette: window opens, radius 8 and the moved centre come back from the server (0.38)" ([bool]("$s" -match 'ok=True')) "$s"
 }
 
+# Schmelze (0.39, Main.MpSmelt39 / MpWatchSmelt39): Anna changes the fuel order, switches coal off and sets the wood reserve;
+# her worker smelts with sticks; another player and one who joins later see the settings, the server saves them.
+function Test-Smelt39([string]$name, [string]$label, [string[]]$others, [string]$late, $world) {
+    $s = Get-Line $name '^\[mp\] smelt39: '
+    Add-Result 'smelt39' "$label's smelter follows her fuel order and brings iron bars to the stockpile (0.39)" ([bool]("$s" -match 'ok=True')) "$s"
+    $id = if ("$s" -match 'smelter #(\d+):') { $Matches[1] } else { 'x' }
+    $want = "^\[mp\] smelt[=~] #$id building\.smelter order=sticks,coal,charcoal,wood off=item\.coal reserve=75"
+    $seen = @($others | ForEach-Object { Get-Line $_ $want } | Where-Object { $_ })
+    # Ben plays only 70 s: after many other groups he is gone before this step; then only the late joiner below counts.
+    $there = @($others | ForEach-Object { Get-Line $_ "^\[mp\] building\+ #$id building\.smelter" } | Where-Object { $_ }).Count -gt 0
+    if ($there -or $seen.Count -gt 0) {
+        Add-Result 'smelt39' "another player sees the changed fuel order, the switched-off coal and the reserve live (0.39)" ($seen.Count -gt 0) "$($seen | Select-Object -First 1)"
+    } elseif ($script:OnlyKeys -contains 'smelt39') { Write-Host 'smelt39: Ben left before the step, live view not checked' }
+    $l = Get-Line $late $want
+    Add-Result 'smelt39' 'a player who joins later gets the fuel order (0.39)' ([bool]$l) "$l"
+    $file = if ($world) { Join-Path $world.FullName 'entities/buildings.json' } else { '' }
+    $json = if ($file -and (Test-Path $file)) { [IO.File]::ReadAllText($file) } else { '' }
+    $saved = $json -match '"FuelOrder"\s*:\s*\[\s*"item\.sticks"' -and $json -match '"WoodReserve"\s*:\s*75'
+    Add-Result 'smelt39' 'the server saves fuel order and reserve (0.39)' ([bool]$saved) "$file"
+}
+
+# Entrances (0.39, Main.MpEntrances39): turned Schiessstand, Lager and Werkzeugmacher: the archer comes out at the gate,
+# the toolmaker fetches at the store's front, works hidden inside and carries the tool to the store.
+function Test-Entrances39([string]$name, [string]$label) {
+    $s = Get-Line $name '^\[mp\] entrances39: '
+    Add-Result 'entrances39' "$label's archer leaves a turned Schiessstand at its gate; her toolmaker fetches, works inside and brings the tool to the store's front (0.39)" ([bool]("$s" -match 'ok=True')) "$s"
+}
+
 function Test-Smith38([string]$name, [string]$label) {
     $s = Get-Line $name '^\[mp\] smith38: '
     Add-Result 'smith38' "$label's smith fetches wood, works hidden inside the Waffenschmiede and carries weapons out (0.38)" ([bool]("$s" -match 'ok=True')) "$s"
@@ -966,6 +994,13 @@ function Test-Smith38([string]$name, [string]$label) {
 function Test-Sizes37([string]$name, [string]$label) {
     $s = Get-Line $name '^\[mp\] sizes37: '
     Add-Result 'sizes37' "$label sees the 0.37 sizes: her house is 4x4 on server and mirror, the town centre 6x6 with a scaled model (0.37)" ([bool]("$s" -match 'ok=True')) "$s"
+}
+
+# Sizes and prices (0.39, Main.MpSizes39): Kriegsakademie 6x6 and Holzfaellerhuette 4x4 in the client's mirror, a house costs
+# 30 wood and the cancelled site gives them back, the free town centre keeps the old refund.
+function Test-Sizes39([string]$name, [string]$label) {
+    $s = Get-Line $name '^\[mp\] sizes39: '
+    Add-Result 'sizes39' "$label sees the academy 6x6 and the hut 4x4; a house costs 30 wood and a cancelled site gives it back (0.39)" ([bool]("$s" -match 'ok=True')) "$s"
 }
 
 # Mine body (0.38, Main.MpMine38): the client places a mine at a rock wall; a worker ordered into its rock fill (or footprint)
@@ -981,13 +1016,29 @@ function Test-Mine38([string]$name, [string]$label) {
 # 0.36 (Main.MpEconomy36): forester priority and switched-off saplings, store upgrade with reserved materials, handcraft ingredients.
 function Test-Economy36([string]$name, [string]$label) {
     foreach ($pair in @(@('settings', "$label sets a forester to priority Hoch and switches conifer saplings off (synced with the building)"),
-                        @('store', "$label upgrades the town centre's Lagerplatz: the materials are reserved (Fehlt on the mirror), then level 1"),
+                        @('store', "$label upgrades the town centre's Lagerplatz: paid from the stockpile, the material is on site at once (0.39), then level 1"),
                         @('craft', "$label's handcraft takes the ingredients at the start and gives them back on cancel"))) {
         $s = Get-Line $name ('^\[mp\] economy36: ' + [regex]::Escape($pair[0]))
         Add-Result 'economy' "$($pair[1]) (0.36)" ([bool]("$s" -match 'ok=True')) "$s"
     }
     $f = Get-Line $name '^\[mp\] economy36: failed'
     if ($f) { Add-Result 'economy' "$label's economy36 step did not fail" $false "$f" }
+}
+
+# Materials (0.39, Main.MpMaterials39): an archer's bow comes out of the client's backpack (the equipped one stays); a worker
+# with stone in his hands sent to a site puts the load away first, then builds. The host logs both as its authority sees them.
+function Test-Materials39([string]$name, [string]$label, [string]$observer, [string]$observerLabel) {
+    $a = Get-Line $name '^\[mp\] materials39: archer'
+    Add-Result 'materials39' "$label pays an archer's bow from the backpack, the equipped bow stays (0.39)" ([bool]("$a" -match 'ok=True')) "$a"
+    $b = Get-Line $name '^\[mp\] materials39: builder'
+    Add-Result 'materials39' "$label sends a worker with a full load to a site: load away first, then he builds (0.39)" ([bool]("$b" -match 'ok=True')) "$b"
+    $f = Get-Line $name '^\[mp\] materials39: failed'
+    if ($f) { Add-Result 'materials39' "$label's materials39 step did not fail" $false "$f" }
+    if (-not $observer) { return }
+    $pay = Get-Line $observer '^\[mp\] materials39-host: player #\d+ paid 1 item\.bow from the backpack'
+    Add-Result 'materials39' "$observerLabel sees ${label}'s backpack pay the bow (0.39)" ([bool]$pay) "$pay"
+    $un = if ("$b" -match 'builder #(\d+) ') { Get-Line $observer "^\[mp\] materials39-host: builder #$($Matches[1]) unloaded" } else { $null }
+    Add-Result 'materials39' "$observerLabel sees ${label}'s builder put the load away (0.39)" ([bool]$un) "$un"
 }
 
 function Test-Weapons([string]$name, [string]$label) {
@@ -1634,11 +1685,14 @@ if ($ready) {
     Test-WarAcademy 'anna' 'Anna' # 0.37
     Test-Portals 'anna' 'Anna' # 0.37
     Test-Sizes37 'anna' 'Anna' # 0.37
+    Test-Sizes39 'anna' 'Anna' # 0.39
     Test-Hut38 'anna' 'Anna' # 0.38
     Test-Smith38 'anna' 'Anna' # 0.38
     Test-Mine38 'anna' 'Anna' # 0.38
+    Test-Entrances39 'anna' 'Anna' # 0.39
     Test-Weapons 'anna' 'Anna' # 0.34
     Test-Economy36 'anna' 'Anna' # 0.36
+    Test-Materials39 'anna' 'Anna' # 0.39
     # Job board (0.12, Main.MpJobs): Anna raises "Bauen", idle workers build a storehouse site by themselves.
     $jA = Get-Line 'anna' '^\[mp\] jobs: '
     Add-Result 'jobs' 'Anna raises "Bauen": idle workers build a storehouse site by themselves, capacity +100' ([bool]("$jA" -match 'ok=True')) "$jA"
@@ -1698,6 +1752,7 @@ if ($ready) {
     Test-Industry 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-Caves 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater -World $world
     Test-Caves38 'anna' 'Anna' 'ben' 'Ben' # 0.38
+    Test-Smelt39 'anna' 'Anna' @('ben', 'ben_rejoin', 'ben_crash', 'ben_again') 'carl' $world # 0.39
     Test-Factions 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater -World $world -authority 'server'
     Test-Runes 'anna' 'Anna' 'server' 'the dedicated server' -World $world
     Test-HeroSkills 'anna' 'Anna' 'server' 'the dedicated server' -World $world
@@ -2183,6 +2238,44 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'waypoints') {
     Test-Errors 'waypoints' @('wsrv', 'wpa', 'wpb')
 }
 
+# ---------------------------------------------------------------- 0.39 demolish tool: marks of the clan, far buildings
+
+# Hilda hosts, Gerd joins. Gerd marks three trees; Hilda sees the same marks, her workers fell them, the marks vanish for
+# both. Hilda marks two, Gerd takes one back; the other one is saved with the host's world. Gerd clicks a campfire beyond
+# his reach: his hero walks there, then the host tears it down.
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'marks39') {
+    $kport = Get-FreeUdpPort
+    $setKA = Write-Settings 'mka' 'Hilda' 'a0000000000000000000000000000039'
+    $setKB = Write-Settings 'mkb' 'Gerd' 'b0000000000000000000000000000039'
+    Start-Game 'mka' @("--host=$kport", '--bind=127.0.0.1', '--world=MarkTest', '--seed=777', '--mp-test=mka', '--mp-time=560',
+        "--saves=$RunDir\mka_saves", "--settings=$setKA") | Out-Null
+    $kOpen = Wait-Line 'mka' '^\[mp\] host open' 120
+    Add-Result 'marks39' 'Hilda opens her world' ([bool]("$kOpen" -match ': True')) "$kOpen"
+    if ($kOpen -match ': True') {
+        Start-Game 'mkb' @("--join=127.0.0.1:$kport", '--name=Gerd', '--mp-test=mkb', '--mp-time=540', "--saves=$RunDir\mkb_saves", "--settings=$setKB") | Out-Null
+        Wait-Exit 'mkb' 640 | Out-Null
+        Wait-Exit 'mka' 120 | Out-Null
+        $checks = @(
+            @('mkb', '^\[mp\] marks39: guest marked ', 'the guest marks three trees'),
+            @('mka', '^\[mp\] marks39: host sees ', 'the host sees the guest''s marks'),
+            @('mka', '^\[mp\] marks39: host: workers ', 'the workers fell every marked tree'),
+            @('mkb', '^\[mp\] marks39: guest: workers ', 'the guest sees the workers on it and the marks vanish'),
+            @('mkb', '^\[mp\] marks39: guest sees ', 'the guest sees the host''s marks and takes one back'),
+            @('mka', '^\[mp\] marks39: host marked ', 'the host sees that mark go'),
+            @('mkb', '^\[mp\] marks39: guest: far campfire ', 'a building beyond the reach: the guest''s hero walks there and tears it down'),
+            @('mka', '^\[mp\] marks39: host: campfire ', 'the host''s game removes it')
+        )
+        foreach ($c in $checks) {
+            $l = Get-Line $c[0] $c[1]
+            Add-Result 'marks39' $c[2] ([bool]("$l" -match 'ok=True')) "$l"
+        }
+        $kFile = Get-ChildItem "$RunDir\mka_saves" -Recurse -Filter 'clearmarks.json' -ErrorAction SilentlyContinue | Select-Object -First 1
+        $kText = if ($kFile) { [IO.File]::ReadAllText($kFile.FullName) } else { '' }
+        Add-Result 'marks39' 'the host saves the mark that is left (entities/clearmarks.json)' ([bool]($kText -match '"T:')) "$($kFile.FullName) $kText"
+    }
+    Test-Errors 'marks39' @('mka', 'mkb')
+}
+
 # ---------------------------------------------------------------- 0.33 world events per clan
 
 # A dedicated server with two players: Frieda founds "Waldbund", Gustav "Seebund"; each fires the wolf chain for the own
@@ -2419,6 +2512,7 @@ if (-not $SkipHost) {
         Test-StockTabs 'dora' 'Dora' @('hanna') 'Hanna (host)' # 0.32
         Test-Weapons 'dora' 'Dora' # 0.34 (client of the host)
         Test-Economy36 'dora' 'Dora' # 0.36 (client of the host)
+        Test-Materials39 'dora' 'Dora' 'hanna' 'Hanna (host)' # 0.39
         # Job board (0.12): Dora raises "Bauen" (JobPriorityCommand), idle workers build her site; the host sees the priority.
         $jD = Get-Line 'dora' '^\[mp\] jobs: '
         Add-Result 'jobs' 'Dora (client of the host) raises "Bauen": idle workers build a storehouse site by themselves' ([bool]("$jD" -match 'ok=True')) "$jD"

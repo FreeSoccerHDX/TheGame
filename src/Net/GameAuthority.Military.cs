@@ -166,11 +166,7 @@ public sealed partial class GameAuthority
                 if (i == 0) q.Progress = 0;
                 q.Queue.RemoveAt(i);
                 removed++;
-                foreach (var k in def?.Cost ?? new List<BuildCost>())
-                {
-                    StockAdd(team, k.Item, k.Amount); // never above the capacity
-                    keys.Add(k.Item);
-                }
+                RefundCost(b, team, def?.Cost, 1, keys); // never above the capacity; 0.39: the rest as a pile
             }
             if (removed == 0) return;
             if (q.Queue.Count == 0) (q.Progress, q.Status) = (0, "");
@@ -197,13 +193,8 @@ public sealed partial class GameAuthority
         {
             problem = MilitaryRules.TrainProblem(kind, q.Queue.Count, WorkerCount(team),
                 VillageRules.Queued(Buildings.All, team) + MilitaryRules.Queued(Buildings.All, team),
-                VillageRules.Capacity(Buildings.All, team), item => Village?.Count(team, item) ?? int.MaxValue);
-            if (problem != null) break;
-            foreach (var k in kind.Cost)
-            {
-                Village?.Take(team, k.Item, k.Amount);
-                keys.Add(k.Item);
-            }
+                VillageRules.Capacity(Buildings.All, team), Village == null ? null : PayFrom(team, p)); // 0.39: stockpile, then backpack
+            if (problem != null || !TryPay(netId, p, team, kind.Cost, out _, out problem)) break;
             q.Queue.Add(kind.Id);
             added++;
         }
@@ -212,7 +203,6 @@ public sealed partial class GameAuthority
             MilitaryRefuse(netId, problem ?? MilitaryRules.TextQueueFull, $"train {kind.Id} at #{b.Id}");
             return;
         }
-        if (keys.Count > 0) SyncVillage(team, keys.ToArray());
         if (problem != null) Sink?.Send(netId, new NoticeEvent(problem, true)); // only part of the order fits
         _troopBuildings.Add(b.Id);
         BroadcastBuilding(b, netId);
@@ -375,8 +365,8 @@ public sealed partial class GameAuthority
             case "building": // a finished troop building or (0.37) Kriegsakademie (Kind = its def id) at (X, Z) for the sender's team
             {
                 var bdef = BuildingDatabase.Get(d.Kind);
-                if (!(MilitaryRules.TrainsTroops(bdef) || bdef?.Id == WarAcademyRules.WarAcademy || bdef?.Id is WeaponRules.Smith or ForestryRules.WoodcutterHut) || !double.IsFinite(d.X) || !double.IsFinite(d.Z)) return; // 0.38 tests: Waffenschmiede, Holzfällerhütte
-                var b = Buildings.Add(new Building { Def = bdef.Id, X = (int)Math.Floor(d.X), Z = (int)Math.Floor(d.Z), Team = team, Owner = $"net:{netId}" });
+                if (!(MilitaryRules.TrainsTroops(bdef) || bdef?.Id == WarAcademyRules.WarAcademy || bdef?.Id is WeaponRules.Smith or ForestryRules.WoodcutterHut or ToolMakingRules.Toolmaker or VillageRules.Storehouse or SmeltRules.Smelter or SmeltRules.Kiln) || !double.IsFinite(d.X) || !double.IsFinite(d.Z)) return; // 0.38 tests: Waffenschmiede, Holzfällerhütte
+                var b = Buildings.Add(new Building { Def = bdef.Id, X = (int)Math.Floor(d.X), Z = (int)Math.Floor(d.Z), Rotation = Math.Clamp(d.Count, 0, 3) /* 0.39 tests: turned */, Team = team, Owner = $"net:{netId}" });
                 Sink?.Broadcast(new BuildingUpsertEvent(b.Clone(), netId));
                 MilitaryChanged?.Invoke($"#{netId} team {team} debug {bdef.Id} #{b.Id}");
                 break;
@@ -535,8 +525,8 @@ public sealed partial class GameAuthority
             q.Progress = 0;
             q.Queue.RemoveAt(0);
             q.Trained++;
-            var f = b.GetFootprint();
-            var u = SpawnSoldier(team, def.Id, f.CenterX, f.Z1 + 1.0);
+            var (ex, ez) = DoorExit(b, q.Trained); // 0.39: out of the entrance (GameAuthority.Entrances.cs)
+            var u = SpawnSoldier(team, def.Id, ex, ez);
             if (u != null && q.Rally)
             {
                 var (ox, oz) = UnitRules.FormationOffset(q.Trained % 9, 9);
@@ -925,11 +915,7 @@ public sealed partial class GameAuthority
     {
         if (b?.Troops?.Queue == null) return;
         foreach (var id in b.Troops.Queue)
-            foreach (var k in MilitaryRules.Get(id)?.Cost ?? new List<BuildCost>())
-            {
-                StockAdd(team, k.Item, k.Amount);
-                keys.Add(k.Item);
-            }
+            RefundCost(b, team, MilitaryRules.Get(id)?.Cost, 1, keys); // 0.39: the rest as a pile
         b.Troops.Queue.Clear();
     }
 }

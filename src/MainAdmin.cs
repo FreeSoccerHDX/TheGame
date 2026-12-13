@@ -157,33 +157,29 @@ public partial class Main
         });
     }
 
-    /// <summary>
-    /// Before a world is loaded: unreadable files → the damaged-save question (false = not loaded now);
-    /// a save of an older game version is backed up first.
-    /// </summary>
-    bool CheckBeforeLoad(SaveInfo save)
+    /// <summary>"Trotzdem laden" was chosen for this save: its next load skips the health check (once).</summary>
+    bool TakeHealthSkip(SaveInfo save)
     {
-        if (save == null) return false;
-        SaveSystem.WaitForWrites("load"); // 0.20: check and back up only finished files
-        if (_healthSkipFolder != null && string.Equals(_healthSkipFolder, save.FolderPath, StringComparison.OrdinalIgnoreCase))
-        {
-            _healthSkipFolder = null;
-            GD.PushWarning($"[backup] loading damaged save {save.FolderName} anyway");
-        }
-        else
-        {
-            var problems = WorldBackups.CheckWorld(save.FolderPath);
-            if (problems.Count > 0)
-            {
-                var newest = WorldBackups.NewestHealthy(save.FolderPath);
-                GD.Print($"[backup] damaged save {save.FolderName}: {string.Join("; ", problems)}; newest healthy backup: {newest?.FileName ?? "none"}");
-                _backupsWindow?.OpenCorrupt(save, problems, newest);
-                return false;
-            }
-        }
-        BackupBeforeUpdate(save);
+        if (_healthSkipFolder == null || !string.Equals(_healthSkipFolder, save.FolderPath, StringComparison.OrdinalIgnoreCase)) return false;
+        _healthSkipFolder = null;
+        GD.PushWarning($"[backup] loading damaged save {save.FolderName} anyway");
         return true;
     }
+
+    /// <summary>Unreadable files of a save and the newest healthy backup for them (files only, any thread).</summary>
+    static (List<string> Problems, BackupInfo Newest) FindProblems(SaveInfo save)
+    {
+        var problems = WorldBackups.CheckWorld(save.FolderPath);
+        if (problems.Count == 0) return (problems, null);
+        var newest = WorldBackups.NewestHealthy(save.FolderPath);
+        GD.Print($"[backup] damaged save {save.FolderName}: {string.Join("; ", problems)}; newest healthy backup: {newest?.FileName ?? "none"}");
+        return (problems, newest);
+    }
+
+    /// <summary>The damaged-save question; nothing is loaded until the player chooses.</summary>
+    void AskDamaged(SaveInfo save, List<string> problems, BackupInfo newest) => _backupsWindow?.OpenCorrupt(save, problems, newest);
+
+    // 0.39: the check before a world is loaded (damaged save, backup of an older version) is CheckSave in MainLoading.cs.
 
     static void BackupBeforeUpdate(SaveInfo save, int keep = 5)
     {
@@ -197,25 +193,6 @@ public partial class Main
         {
             GD.PushWarning($"[backup] backup before update failed: {e.Message}");
         }
-    }
-
-    /// <summary>Damaged save: restore the chosen backup (the broken state is backed up first), then load.</summary>
-    void LoadFromBackup(SaveInfo save, BackupInfo backup)
-    {
-        try
-        {
-            SaveSystem.WaitForWrites("restore"); // 0.20
-            WorldBackups.Restore(save.FolderPath, backup.Path, GameSettings.Current.BackupsKept);
-            GD.Print($"[backup] restored {save.FolderName} from {backup.FileName} (damaged save)");
-        }
-        catch (Exception e)
-        {
-            GD.PushWarning($"[backup] restore failed: {e.Message}");
-            _overlay.ShowError("Wiederherstellen fehlgeschlagen", e.Message);
-            return;
-        }
-        var fresh = SaveSystem.ListWorlds().FirstOrDefault(s => string.Equals(s.FolderPath, save.FolderPath, StringComparison.OrdinalIgnoreCase));
-        if (fresh != null) LoadWorld(fresh);
     }
 
     // ---------------------------------------------------------------- dedicated server

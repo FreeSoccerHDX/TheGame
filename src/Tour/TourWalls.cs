@@ -51,7 +51,7 @@ public partial class Main
             for (int x = ox - 13; x <= ox + 13; x++)
                 clear.Add((x, z));
             _authority.DebugClearNodes(clear);
-            _authority.VillageDeposit(team, "item.wood", 120);
+            _authority.VillageDeposit(team, "item.wood", 250);
             _authority.VillageDeposit(team, "item.stone", 300);
             _authority.VillageDeposit(team, "item.planks", 120);
             Building At(string def, int x, int z) => _session.Buildings.All.FirstOrDefault(b => b.Def == def && b.X == x && b.Z == z && b.Level == 0);
@@ -183,7 +183,7 @@ public partial class Main
         var p = _world.Player;
         var jobs0 = _session.Village?.JobsOf(VillageRules.LocalTeam) is { } j ? new Dictionary<string, int>(j) : null;
         _session.Actions.Send(new JobPriorityCommand("build", 0));
-        _session.Actions.Send(new DebugGrantCommand("item.wood", 30));
+        _session.Actions.Send(new DebugGrantCommand("item.wood", 60));
         _session.Actions.Send(new DebugGrantCommand("item.stone", 60));
         _session.Actions.Send(new DebugGrantCommand("item.planks", 20));
         // A wolf or raider left over from an earlier step would bite the hero to the ground while he builds.

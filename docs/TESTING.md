@@ -46,6 +46,17 @@ Einen fehlgeschlagenen Teil wiederholen: die Schlüssel aus der Zusammenfassung 
   die Summe der Prüfungen ist deshalb größer als im sequenziellen Lauf).
 - Wartezeiten in Prüfungen großzügig wählen: im Volltest laufen ~25 Godot-Prozesse gleichzeitig.
 
+## Absturzbericht und Laden (0.39)
+
+- Testläufe (`--shots`, `--mp-test`, `--server`, Benchmarks, ohne Fenster) legen keine Sitzungsdatei an. `--crash-dir=<Ordner>`
+  schaltet den Absturzbericht für einen Lauf ein, `--crash-logs=<Ordner>` nennt den Ordner der Protokolle (mit `--log-file`).
+- Echter Absturz: `<godot> --path . --log-file <o>\logs\a.log -- --saves=<o>\saves --settings=<datei> --crash-dir=<o>\crashes
+  --crash-logs=<o>\logs --simulate-crash=overflow` (auch `native`, `exception`, `kill`), danach derselbe Aufruf mit
+  `--crash-wait` statt `--simulate-crash`: `[crash] check done: 1 report(s), dialog open True`. Aus Git Bash gestartet
+  schreibt Windows kein Ereignis; PowerShell `Start-Process` benutzen.
+- `--load-probe=<Welt,…>` lädt Welten aus `--saves` und schreibt je Welt die Zeit bis zum Ladebildschirm und den längsten
+  Stillstand (`[loadprobe]`, nur Messwerte).
+
 ## Fertige Versionen prüfen (0.35)
 
 1. `powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_release.ps1 -OutDir <Ordner außerhalb des Projekts>`

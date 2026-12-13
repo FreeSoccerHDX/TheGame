@@ -25,7 +25,7 @@ public partial class Main
     void TickSaves()
     {
         SaveSystem.Writer.Pump();
-        if (_quitCode is int code && !SaveSystem.Writing)
+        if (_quitCode is int code && !SaveSystem.Writing && !LoadWorkerBusy)
         {
             _quitCode = null;
             SaveSystem.WaitForWrites("quit"); // runs the last completions
@@ -36,7 +36,9 @@ public partial class Main
     /// <summary>Quits once every background write is on disk; meanwhile the "Speichern …" badge shows.</summary>
     void QuitWhenSaved(int code = 0)
     {
-        if (!SaveSystem.Writing)
+        CancelLoading(); // 0.39: quitting while a world loads: the worker finishes its step first (MainLoading.cs)
+        CrashLog.End(); // 0.39: from here on this is a clean end
+        if (!SaveSystem.Writing && !LoadWorkerBusy)
         {
             SaveSystem.WaitForWrites("quit");
             GetTree().Quit(code);

@@ -347,9 +347,9 @@ public partial class Main
         try
         {
             _session.Actions.Send(new JobPriorityCommand("build", 0));
-            foreach (var (item, need) in new[] { ("item.wood", 60), ("item.stone", 20) })
+            foreach (var (item, need) in new[] { ("item.wood", 100), ("item.stone", 20) })
                 if (store.Count(team, item) < need) _session.Actions.Send(new DebugGrantCommand(item, need - store.Count(team, item)));
-            await WaitFor(() => !InGame || store.Count(team, "item.wood") >= 60, 5);
+            await WaitFor(() => !InGame || store.Count(team, "item.wood") >= 100, 5);
             if (!InGame) return;
 
             // 1) Far placement: placed only after the walk.

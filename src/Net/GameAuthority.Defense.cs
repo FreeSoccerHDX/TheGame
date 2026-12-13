@@ -200,7 +200,7 @@ public sealed partial class GameAuthority
             Buildings.Remove(b.Id);
             Sink?.Broadcast(new BuildingRemovedEvent(b.Id, 0));
             Events?.Publish(new BuildingRemoved(0, b.Id, b.Def));
-            foreach (var c in BuildingDatabase.Get(b.Def)?.Cost ?? new List<BuildCost>())
+            foreach (var c in BuildPriceRules.Refund(b, BuildingDatabase.Get(b.Def))) // 0.39: what was paid
             {
                 StockAdd(team, c.Item, c.Amount); // 0.15: never above the capacity
                 keys.Add(c.Item);
@@ -308,9 +308,9 @@ public sealed partial class GameAuthority
         }
         if (Village != null)
             foreach (var (item, _, whole) in owed)
-                if (whole > 0 && Village.Count(team, item) < whole)
+                if (whole > 0 && PayFrom(team, PlayerOf(netId)).Have(item) < whole) // 0.39: the hero may use his backpack
                 {
-                    string text = string.Format(DefenseRules.TextRepairMissing, ItemDatabase.NameOf(item));
+                    string text = string.Format(DefenseRules.TextRepairMissing, $"{ItemDatabase.NameOf(item)} ({PayFrom(team, PlayerOf(netId)).Places(item)})");
                     if (netId != 0) Sink?.Send(netId, new NoticeEvent(text, true));
                     else DefenseNotice($"repair:{team}:{item}", text);
                     return -1;
@@ -320,8 +320,13 @@ public sealed partial class GameAuthority
         {
             if (whole > 0 && Village != null)
             {
-                Village.Take(team, item, whole);
-                keys.Add(item);
+                int left = whole - Village.Take(team, item, whole);
+                if (left < whole) keys.Add(item);
+                if (left > 0 && PlayerOf(netId) is { } hero) // 0.39
+                {
+                    hero.Inventory.Remove(item, left);
+                    SyncInventory(netId, hero);
+                }
             }
             _repairOwed[(b.Id, item)] = o - whole;
         }

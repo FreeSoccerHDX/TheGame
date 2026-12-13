@@ -65,6 +65,7 @@ public sealed partial class GameAuthority
 
     void LeaveWorkplace(Unit u, Building b)
     {
+        PlaceAtDoor(u, b); // 0.39: out at the entrance (GameAuthority.Entrances.cs)
         Mark(u, () => u.Activity = UnitActivity.Idle);
         if (b != null) WorkplaceEntered?.Invoke(u, b, false);
     }
