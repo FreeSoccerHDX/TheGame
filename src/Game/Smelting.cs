@@ -14,6 +14,8 @@ namespace ModularSandbox.Game;
 // neither carriers nor the worker take wood out of the stockpile below it.
 // The fire uses the first allowed fuel of the order that lies in the building; carriers bring the first allowed one the
 // stockpile has. Building.BurnItem/BurnLeft = the item burning (like the generators), FoodState.Progress = seconds of the batch.
+// 0.40: the Dampfmaschine burns the same fuels with the same settings (HasFuelOrder): an item lasts as many times longer as a
+// log does (30 s instead of 8, PowerRules.FuelSecondsOf); it has no input and no product of its own. Its wood reserve starts at 0.
 // Godot-free: the worker tick is in src/Net/GameAuthority.Smelting.cs, the window part in src/UI/FuelSection.cs.
 
 /// <summary>What one batch of the Schmelze or the Köhlerei turns into what.</summary>
@@ -41,6 +43,8 @@ public static class SmeltRules
 
     /// <summary>Carriers bring no further fuel while the allowed fuel in the building lasts this long (seconds).</summary>
     public const double FuelAhead = 60;
+    /// <summary>0.40: the same for the Dampfmaschine (ten logs at level 1, as before).</summary>
+    public const double EngineFuelAhead = 300;
     /// <summary>Seconds the worker waits at the door for carriers before he fetches missing material himself.</summary>
     public const double FetchWait = 6;
 
@@ -53,6 +57,11 @@ public static class SmeltRules
 
     public static SmeltProcess Of(string defId) => defId == Smelter ? Smelting : defId == Kiln ? Burning : null;
     public static bool Is(string defId) => Of(defId) != null;
+
+    /// <summary>0.40: a building run by workers that burns fuel of the stockpile: fuel order, fuels on/off (Schmelze, Dampfmaschine).</summary>
+    public static bool HasFuelOrder(string defId) => defId == Net.PowerRules.SteamEngine || Of(defId)?.NeedsFuel == true;
+    /// <summary>0.40: takes wood only above its reserve (Schmelze, Köhlerei, Dampfmaschine).</summary>
+    public static bool HasReserve(string defId) => Is(defId) || HasFuelOrder(defId);
     public static bool IsFuel(string item) => item != null && Fuels.Contains(item);
 
     /// <summary>Seconds one item burns: the furnace's value (buildings.json).</summary>
@@ -64,6 +73,10 @@ public static class SmeltRules
         Sticks => 3,
         _ => 0,
     };
+
+    /// <summary>0.40: seconds one item burns in this building (Dampfmaschine: longer, by its level).</summary>
+    public static double BurnSeconds(Building b, string item) =>
+        b?.Def == Net.PowerRules.SteamEngine ? Net.PowerRules.FuelSecondsOf(b, BuildingDatabase.Get(b.Def), item) : BurnSeconds(item);
 
     // ---------------------------------------------------------------- settings
 
@@ -79,7 +92,7 @@ public static class SmeltRules
     /// <summary>Moves a fuel up (negative) or down in the building's order; true = changed.</summary>
     public static bool MoveFuel(Building b, string item, int steps)
     {
-        if (b == null || Of(b.Def)?.NeedsFuel != true) return false;
+        if (b == null || !HasFuelOrder(b.Def)) return false;
         var order = OrderOf(b);
         int at = order.IndexOf(item);
         if (at < 0) return false;
@@ -91,13 +104,13 @@ public static class SmeltRules
         return true;
     }
 
-    public static int ReserveOf(Building b) => Math.Clamp(b?.WoodReserve ?? DefaultReserve, 0, MaxReserve);
+    public static int ReserveOf(Building b) => Math.Clamp(b?.WoodReserve ?? (b?.Def == Net.PowerRules.SteamEngine ? 0 : DefaultReserve), 0, MaxReserve); // 0.40: an engine of an old save goes on as before
 
     // ---------------------------------------------------------------- what to take
 
     /// <summary>How much of an item the building may take out of a stockpile that holds <paramref name="stock"/> (wood: only above the reserve).</summary>
     public static int Available(Building b, string item, int stock) =>
-        Math.Max(0, item == Wood && Is(b?.Def) ? stock - ReserveOf(b) : stock);
+        Math.Max(0, item == Wood && HasReserve(b?.Def) ? stock - ReserveOf(b) : stock);
 
     /// <summary>The fuel that is lit next: the first allowed one of the order lying in the building; null = none.</summary>
     public static string NextToBurn(Building b, Func<string, int> stored) =>
@@ -109,12 +122,12 @@ public static class SmeltRules
     /// </summary>
     public static string NextToFetch(Building b, Func<string, int> stored, Func<string, int> village)
     {
-        double ahead = 0;
+        double ahead = 0, enough = b?.Def == Net.PowerRules.SteamEngine ? EngineFuelAhead : FuelAhead;
         foreach (var f in OrderOf(b))
         {
             if (!BuildingToggleRules.Enabled(b, f)) continue;
-            ahead += stored(f) * BurnSeconds(f);
-            if (ahead >= FuelAhead) return null;
+            ahead += stored(f) * BurnSeconds(b, f);
+            if (ahead >= enough) return null;
             if (Available(b, f, village(f)) > 0) return f;
         }
         return null;
@@ -124,13 +137,13 @@ public static class SmeltRules
     public static bool Wants(Building b, string item, Func<string, int> stored, Func<string, int> village, bool storeFull)
     {
         var p = Of(b?.Def);
-        if (p == null || storeFull) return false;
-        if (item == p.Input) return Available(b, item, village(item)) > 0;
-        return p.NeedsFuel && item == NextToFetch(b, stored, village);
+        if (storeFull) return false;
+        if (p != null && item == p.Input) return Available(b, item, village(item)) > 0;
+        return HasFuelOrder(b?.Def) && item == NextToFetch(b, stored, village);
     }
 
     /// <summary>A switched-off fuel left in the building: carriers take it back to the store like a product.</summary>
-    public static bool Unwanted(Building b, string item) => Of(b?.Def) is { NeedsFuel: true } && IsFuel(item) && !BuildingToggleRules.Enabled(b, item);
+    public static bool Unwanted(Building b, string item) => HasFuelOrder(b?.Def) && IsFuel(item) && !BuildingToggleRules.Enabled(b, item);
 
     /// <summary>Material and fire for one batch are in the building.</summary>
     public static bool Ready(Building b, Func<string, int> stored) =>
@@ -140,12 +153,13 @@ public static class SmeltRules
     public static string Problem(Building b, Func<string, int> stored, Func<string, int> village, bool storeFull)
     {
         var p = Of(b?.Def);
-        if (p == null) return null;
+        bool fuel = HasFuelOrder(b?.Def);
+        if (p == null && !fuel) return null;
         if (storeFull) return WaitReasons.StoreFull;
-        int lack = p.InputCount - stored(p.Input);
+        int lack = p == null ? 0 : p.InputCount - stored(p.Input);
         if (lack > 0 && Available(b, p.Input, village(p.Input)) < lack)
             return p.Input != Wood ? TextNoOre : village(Wood) >= lack ? TextReserve : TextNoWood;
-        if (p.NeedsFuel && b.BurnLeft <= 0 && NextToBurn(b, stored) == null)
+        if (fuel && b.BurnLeft <= 0 && NextToBurn(b, stored) == null)
         {
             var allowed = Fuels.Where(f => BuildingToggleRules.Enabled(b, f)).ToList();
             if (allowed.Count == 0) return TextNoFuelAllowed;
@@ -161,8 +175,8 @@ public static class SmeltRules
     {
         count = 0;
         var p = Of(b?.Def);
-        if (p == null) return null;
-        string item = stored(p.Input) < p.InputCount ? p.Input : p.NeedsFuel && b.BurnLeft <= 0 && NextToBurn(b, stored) == null ? NextToFetch(b, stored, village) : null;
+        if (p == null && !HasFuelOrder(b?.Def)) return null;
+        string item = p != null && stored(p.Input) < p.InputCount ? p.Input : HasFuelOrder(b.Def) && b.BurnLeft <= 0 && NextToBurn(b, stored) == null ? NextToFetch(b, stored, village) : null;
         if (item == null) return null;
         int amount = def?.Inputs?.FirstOrDefault(c => c?.Item == item)?.Amount ?? carry;
         count = Math.Min(Math.Min(Math.Max(1, carry), amount - stored(item)), Available(b, item, village(item)));
@@ -173,7 +187,11 @@ public static class SmeltRules
 
     public static string StatusText(Building b) => b?.Def == Kiln ? "Brennt Holzkohle" : "Schmilzt Eisen";
 
-    /// <summary>"30 s" a fuel burns and the bars it melts.</summary>
-    public static string FuelTooltip(string item) =>
-        $"{ItemDatabase.NameOf(item)} brennt {BurnSeconds(item):0.#} s.\nEin Eisenbarren braucht {Smelting.Seconds:0.#} s Feuer.\nan = die Schmelze darf es verfeuern.\naus = gesperrt; was noch in der Schmelze liegt, kommt ins Lager.";
+    /// <summary>"30 s" a fuel burns, what that is good for, and what An/Aus means.</summary>
+    public static string FuelTooltip(Building b, string item)
+    {
+        string name = BuildingDatabase.Get(b?.Def)?.Name ?? "Schmelze"; // 0.40: Schmelze, Dampfmaschine (both "die")
+        string use = b?.Def == Net.PowerRules.SteamEngine ? "Es brennt nur, solange Strom gebraucht wird." : $"Ein Eisenbarren braucht {Smelting.Seconds:0.#} s Feuer.";
+        return $"{ItemDatabase.NameOf(item)} brennt {BurnSeconds(b, item):0.#} s.\n{use}\nAn = die {name} darf es verfeuern.\nAus = gesperrt; was noch in der {name} liegt, kommt ins Lager.";
+    }
 }

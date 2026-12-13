@@ -196,7 +196,7 @@ def tex_tundra(rng):
     return img.filter(ImageFilter.SMOOTH)
 
 
-# ---------------------------------------------------------------- water + icon
+# ---------------------------------------------------------------- water
 def tex_water_normal(rng):
     h = fbm(rng, SIZE, 8, 5)
     gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 6
@@ -210,27 +210,6 @@ def tex_water_normal(rng):
 def tex_noise(rng):
     n = normalize(fbm(rng, SIZE, 6, 5))
     return to_img(np.repeat(n[..., None] * 255, 3, -1))
-
-
-def icon():
-    s = 256
-    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.rounded_rectangle((8, 8, s - 8, s - 8), radius=48, fill=(31, 75, 102, 255))
-    d.ellipse((150, 40, 206, 96), fill=(244, 196, 92, 255))                                # sun
-    d.polygon([(28, 196), (100, 70), (150, 150), (178, 116), (228, 196)], fill=(222, 232, 240, 255))
-    d.polygon([(28, 196), (100, 70), (122, 110), (96, 120), (78, 150)], fill=(176, 194, 210, 255))
-    d.rectangle((24, 190, 232, 232), fill=(88, 146, 58, 255))                              # meadow
-    for x in (52, 84, 196):                                                                 # trees
-        d.polygon([(x, 150), (x - 16, 196), (x + 16, 196)], fill=(46, 104, 52, 255))
-    cx, cy, r = 140, 200, 22                                                                # gear
-    for k in range(8):
-        a = k * math.pi / 4
-        d.rectangle((cx + math.cos(a) * r - 6, cy + math.sin(a) * r - 6,
-                     cx + math.cos(a) * r + 6, cy + math.sin(a) * r + 6), fill=(214, 158, 64, 255))
-    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(214, 158, 64, 255))
-    d.ellipse((cx - 9, cy - 9, cx + 9, cy + 9), fill=(31, 75, 102, 255))
-    return img
 
 
 GROUND = [  # order = layer index in the terrain texture array (must match TerrainMaterials.cs)
@@ -252,7 +231,7 @@ def main():
         print("wrote", name)
     tex_water_normal(np.random.default_rng(SEED + 100)).save(OUT / "water_normal.png", optimize=True)
     tex_noise(np.random.default_rng(SEED + 101)).save(OUT / "noise.png", optimize=True)
-    icon().save(OUT.parent / "icon.png", optimize=True)
+    # 0.40: icon.png, icon.ico and logo.png come from tools/generate_logo.py
     print("done ->", OUT)
 
 

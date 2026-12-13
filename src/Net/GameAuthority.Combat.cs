@@ -56,6 +56,8 @@ public sealed partial class GameAuthority
         public bool HasChase;
         public bool Running;
         public bool Returning;
+        /// <summary>0.40 (debug command, tests): this enemy runs from heroes in every mode.</summary>
+        public bool Coward;
         /// <summary>Peaceful: runs away from this point until FleeUntil.</summary>
         public double FleeFromX, FleeFromZ, FleeUntil = double.NegativeInfinity;
         /// <summary>0.32: seconds until the started attack hits (negative = none) and what it hits (unit, hero or building).</summary>
@@ -99,10 +101,13 @@ public sealed partial class GameAuthority
                     return true;
                 }
                 int n = Math.Clamp(d.Count, 1, 10);
+                bool coward = d.Kind?.EndsWith(DebugCoward) == true; // 0.40 tests: "wolf+flee" runs away instead of fighting
+                string kind = coward ? d.Kind[..^DebugCoward.Length] : d.Kind;
                 for (int i = 0; i < n; i++)
                 {
                     var (ox, oz) = UnitRules.FormationOffset(i, n);
-                    SpawnEnemy(d.Kind, d.X + ox * 1.6, d.Z + oz * 1.6, d.X, d.Z);
+                    long spawned = SpawnEnemy(kind, d.X + ox * 1.6, d.Z + oz * 1.6, d.X, d.Z);
+                    if (coward && Units.Get(spawned) is { } runner) CombatOf(runner).Coward = true;
                 }
                 return true;
             default:
@@ -128,6 +133,9 @@ public sealed partial class GameAuthority
         return u.Id;
     }
 
+    /// <summary>0.40: kind suffix of DebugSpawnEnemyCommand for an enemy that runs away from heroes (tests).</summary>
+    public const string DebugCoward = "+flee";
+
     /// <summary>Radius of DebugSpawnEnemyCommand with Count 0 (removes the enemies around the spot).</summary>
     public const double DebugClearRadius = 80;
 
@@ -152,11 +160,12 @@ public sealed partial class GameAuthority
         if (u == null || !CombatRules.IsHostile(u) || p.Swimming || p.Vitals.Health <= 0 || HeroIsDown(netId)) return;
         var w = CombatRules.HeroWeapon(p.Inventory);
         double reach = PlayerRadius + w.Reach + CombatRules.RadiusOf(u) + ReachSlack;
+        if (u.Activity == UnitActivity.Walk) reach += ChaseRules.MovingLead; // 0.40: the hero sees a running enemy where it was a moment ago
         if (Distance(p, u.X, u.Z) > reach) return; // out of reach (latency): ignored, the next swing tries again
         double now = Changes.Now;
         if (_lastHit.TryGetValue(netId, out double last) && now >= last && now - last < CombatRules.MinHitInterval * w.Seconds / HeroFactor(netId, HeroStats.AttackSpeed)) return; // 0.16: "Angriffstempo"
         bool ranged = HeroRanged(w);
-        if (ranged && ShotBlocked(p.X, p.Z, u.X, u.Z)) { CountBlocked(netId); return; } // 0.36: no shot through walls (no arrow used)
+        if (ranged && ShotBlocked(p.X, p.Z, u.X, u.Z, p.Up, u.Up)) { CountBlocked(netId); return; } // 0.36: no shot through walls (no arrow used)
         _lastHit[netId] = now;
         var (ax, az, flight) = ranged ? AimAtUnit(p.X, p.Z, u) : (u.X, u.Z, 0.0);
         if (!UseArrow(netId, p, w, ax, az, u.Id)) return; // 0.34: a bow shot uses an arrow (GameAuthority.Gear.cs)
@@ -296,6 +305,7 @@ public sealed partial class GameAuthority
         if (HeroProtected(netId)) { HitsWarded++; return; } // 0.36: spawn protection (GameAuthority.Respawn.cs)
         amount = HeroDamageTaken(netId, amount); // 0.16: "Leben" and "Rüstung" (GameAuthority.Runes.cs)
         p.Vitals.Set(p.Vitals.Food, p.Vitals.Water, Math.Max(0f, p.Vitals.Health - amount));
+        JourneyHurt(netId); // 0.40: a hit ends the warm-up of a portal trip (GameAuthority.PortalGate.cs)
         bool dead = p.Vitals.Health <= 1e-3f;
         SendHit(new CombatHitEvent(0, netId, by?.Id ?? 0, 0, amount, dead, p.X, p.Z), p.X, p.Z);
         if (dead) DefeatHero(netId, p);
@@ -484,6 +494,13 @@ public sealed partial class GameAuthority
                 ResolveStrike(u, c, kind);
             }
         }
+        if (BossBusy(u)) // 0.40: stands still during a special attack (GameAuthority.Caves.cs)
+        {
+            StopWalking(b);
+            c.HasChase = false;
+            u.Activity = UnitActivity.Work;
+            return;
+        }
         bool raiding = Raiding(u, out double rx, out double rz);
         double hx = raiding ? rx : u.AnchorX, hz = raiding ? rz : u.AnchorZ;
         double leash = kind.Leash + (raiding ? 30 : 0);
@@ -507,7 +524,7 @@ public sealed partial class GameAuthority
             WanderStep(u, b, c, kind, hx, hz, raiding ? 8 : kind.WanderRadius, dt);
             return;
         }
-        bool aggressive = CombatRules.Aggressive(EnemyMode) || InCaveSpace(u.X, u.Z); // 0.16: cave monsters always fight
+        bool aggressive = !c.Coward && CombatRules.Aggressive(EnemyMode) || InCaveSpace(u.X, u.Z); // 0.16: cave monsters always fight
         c.Scan -= dt;
         if (!aggressive)
         {
@@ -553,9 +570,9 @@ public sealed partial class GameAuthority
                 double reach = EnemyReach(u, kind, tr); // 0.33: bandit archers shoot from afar (GameAuthority.Warbands.cs)
                 double d = Dist(u.X, u.Z, tx, tz);
                 c.Running = true;
-                bool blocked = kind.Range > 0 && d <= reach && ShotBlockedFor(u.Id, u.X, u.Z, tx, tz); // 0.36: a wall in the way: close in instead
+                bool blocked = kind.Range > 0 && d <= reach && ShotBlockedFor(u.Id, u.X, u.Z, tx, tz, u.Up, TargetUp(c)); // 0.36: a wall in the way: close in instead
                 if (blocked) reach = kind.Reach + kind.Radius + tr;
-                if (d <= reach && !blocked && !(kind.Range <= 0 && HeightGap(u.X, u.Z, tx, tz))) // 0.37: no melee up onto a wall walk
+                if (d <= reach && !blocked && !(kind.Range <= 0 && HeightGap(u.X, u.Z, tx, tz, u.Up, TargetUp(c)))) // 0.37: no melee up onto a wall walk
                 {
                     StopWalking(b);
                     c.HasChase = false;
@@ -635,7 +652,7 @@ public sealed partial class GameAuthority
                 || Dist(u.X, u.Z, t.X, t.Z) > EnemyReach(u, kind, CombatRules.RadiusOf(t)) + CombatRules.StrikeSlack) { StrikesMissed++; return; }
             if (kind.Range > 0) // 0.33: the bandit archer's arrow; 0.36: no shot through walls, the damage lands when it arrives
             {
-                if (ShotBlocked(u.X, u.Z, t.X, t.Z)) { StrikesMissed++; CountBlocked(); return; }
+                if (ShotBlocked(u.X, u.Z, t.X, t.Z, u.Up, t.Up)) { StrikesMissed++; CountBlocked(); return; }
                 var (ax, az, flight) = AimAtUnit(u.X, u.Z, t);
                 SendEnemyArrow(u, t.Id, ax, az);
                 long by = u.Id;
@@ -651,7 +668,7 @@ public sealed partial class GameAuthority
                 || Dist(u.X, u.Z, p.X, p.Z) > EnemyReach(u, kind, (float)PlayerRadius) + CombatRules.StrikeSlack) { StrikesMissed++; return; }
             if (kind.Range > 0) // 0.36: aimed where the hero walks to; turning away dodges it
             {
-                if (ShotBlocked(u.X, u.Z, p.X, p.Z)) { StrikesMissed++; CountBlocked(); return; }
+                if (ShotBlocked(u.X, u.Z, p.X, p.Z, u.Up, p.Up)) { StrikesMissed++; CountBlocked(); return; }
                 var (ax, az, flight) = AimAtHero(u.X, u.Z, c.StrikeNet, p);
                 SendEnemyArrow(u, 0, ax, az);
                 int net = c.StrikeNet;
@@ -895,7 +912,7 @@ public sealed partial class GameAuthority
             u.Source = (long)Math.Floor(Changes.Now); // the next raid later (saved with the unit)
             return false;
         }
-        var tc = NearestTownCentre(VillageRules.DefaultTeam, u.AnchorX, u.AnchorZ, anyTeam: true);
+        var tc = RaidTarget(u.AnchorX, u.AnchorZ); // 0.40: one they can walk to (camps on other islands send only their warband)
         if (tc == null) return false;
         var f = tc.GetFootprint();
         (x, z) = (f.CenterX, f.CenterZ);
@@ -906,6 +923,21 @@ public sealed partial class GameAuthority
             Sink?.Broadcast(new NoticeEvent("Banditen überfallen dein Dorf!", true));
         }
         return true;
+    }
+
+    /// <summary>0.40: the nearest town centre that bandits living at (x, z) reach on foot, or null.</summary>
+    Building RaidTarget(double x, double z)
+    {
+        var near = NearestTownCentre(VillageRules.DefaultTeam, x, z, anyTeam: true);
+        if (near == null || Reach == null) return near;
+        bool Walk(Building b)
+        {
+            var f = b.GetFootprint();
+            return OnFoot(x, z, f.CenterX, f.CenterZ);
+        }
+        if (Walk(near)) return near;
+        return Buildings.All.Where(b => b != near && b.Def == VillageRules.TownCenter && b.Construction == null)
+            .OrderBy(b => b.GetFootprint().DistanceTo(x, z)).FirstOrDefault(Walk);
     }
 
     /// <summary>Seconds a raid lasts before the bandits go home.</summary>
@@ -1027,6 +1059,7 @@ public sealed partial class GameAuthority
                 double x = p.X + Math.Cos(a) * d, z = p.Z + Math.Sin(a) * d;
                 if (!CombatRules.SpawnAllowed(x, z, Changes.Now, buildings, Ground(x, z), WaterLevel, rules)) continue;
                 if (_players.Values.Any(o => Dist(o.X, o.Z, x, z) < rules.MinDistance)) continue;
+                if (Ground(p.X, p.Z) > WaterLevel && !OnFoot(x, z, p.X, p.Z)) continue; // 0.40: not across the water
                 int trees = Nodes.Near(x, z, rules.ForestRadius).Count(n => n.Id.Kind == ResourceKind.Tree && !Changes.IsDepleted(n.Id));
                 if (trees < rules.ForestTrees) continue;
                 var region = CombatRules.RegionOf(x, z, rules.RegionSize);
@@ -1047,14 +1080,23 @@ public sealed partial class GameAuthority
             if (tcs.Count > 0)
             {
                 var tc = tcs[rng.Next(tcs.Count)].GetFootprint();
-                for (int attempt = 0; attempt < 8; attempt++)
+                (double X, double Z)? overSea = null; // 0.40: a place on another island (its warbands come by boat) when there is none to walk from
+                const int attempts = 8;
+                for (int attempt = 0; attempt <= attempts; attempt++)
                 {
+                    if (attempt == attempts && overSea == null) break;
                     double a = rng.NextDouble() * Math.Tau, d = rules.CampDistanceMin + rng.NextDouble() * (rules.CampDistanceMax - rules.CampDistanceMin);
                     double x = tc.CenterX + Math.Cos(a) * d, z = tc.CenterZ + Math.Sin(a) * d;
+                    if (attempt == attempts) (x, z) = overSea.Value;
                     if (!CombatRules.SpawnAllowed(x, z, Changes.Now, buildings, Ground(x, z), WaterLevel, rules)) continue;
                     if (buildings.Any(bl => bl.Item3 && Dist(bl.Item1, bl.Item2, x, z) < rules.CampDistanceMin)) continue;
                     if (camps.Any(cp => Dist(cp.X, cp.Z, x, z) < 250) || _players.Values.Any(o => Dist(o.X, o.Z, x, z) < rules.MinDistance)) continue;
                     if (!ConquestRules.CampAllowed(CampList, x, z, Changes.Now)) break; // 0.34: not at a ruin, none for a while after a destruction
+                    if (attempt < attempts && !OnFoot(x, z, tc.CenterX, tc.CenterZ)) // 0.40
+                    {
+                        overSea ??= (x, z);
+                        continue;
+                    }
                     int n = rules.CampMin + rng.Next(Math.Max(1, rules.CampMax - rules.CampMin + 1));
                     for (int i = 0; i < n; i++)
                     {

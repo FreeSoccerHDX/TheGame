@@ -1,5 +1,5 @@
 #!/bin/sh
-# Modulare Sandbox - startet das Spiel (Linux). Setzt das Ausfuehrungsrecht, falls das Entpacken es verloren hat,
+# Gnomeworks - startet das Spiel (Linux). Setzt das Ausfuehrungsrecht, falls das Entpacken es verloren hat,
 # und startet aus dem Spielordner. Weitere Argumente gehen an das Spiel.
 DIR=$(cd "$(dirname "$0")" && pwd)
 BIN="$DIR/ModularSandbox.x86_64"

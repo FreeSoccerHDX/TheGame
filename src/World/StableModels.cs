@@ -67,7 +67,11 @@ public static class StableModels
         // Roof: one slope down to the front, overhanging.
         Box(root, new Vector3(5.2f, 0.12f, 2.5f), Roof, new Vector3(0, 2.55f, 0.95f), new Vector3(-12, 0, 0));
         for (int i = 0; i < 5; i++)
-            Box(root, new Vector3(5.22f, 0.04f, 0.08f), WoodDark, new Vector3(0, 2.33f + i * 0.11f, -0.2f + i * 0.5f), new Vector3(-12, 0, 0));
+            {
+                // 0.40: battens lying on the sloping roof, 2 cm proud (they climbed at another angle than the roof and dipped into its plane: flicker).
+                float s = -1.1f + i * 0.55f, tilt = Mathf.DegToRad(12f);
+                Box(root, new Vector3(5.22f, 0.06f, 0.08f), WoodDark, new Vector3(0, 2.55f + s * Mathf.Sin(tilt) + 0.05f * Mathf.Cos(tilt), 0.95f + s * Mathf.Cos(tilt) - 0.05f * Mathf.Sin(tilt)), new Vector3(-12, 0, 0));
+            }
         // A horse looks over the middle door.
         var head = new Node3D { Position = new Vector3(0f, 1.25f, 0.05f) };
         root.AddChild(head);

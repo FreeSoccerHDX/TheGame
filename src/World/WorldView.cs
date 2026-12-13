@@ -34,6 +34,10 @@ public partial class WorldView : Node3D
     public RemotePlayerSet Remotes { get; private set; }
     /// <summary>Worker units, their selection and orders (0.11); null without a session.</summary>
     public UnitView Units { get; private set; }
+    /// <summary>Boats (0.40); null without a session.</summary>
+    public BoatView Boats { get; private set; }
+    /// <summary>The fishers' jetties and fishing grounds (0.40); null without a session.</summary>
+    public FisherView Fishers { get; private set; }
 
     PlayerState _start;
     bool _withPlayer;
@@ -61,6 +65,7 @@ public partial class WorldView : Node3D
         if (Session != null) Terrain.AttachChanges(Session.Changes);
         AddChild(Terrain);
 
+        Game.PierDecks.Shown = Session != null ? new Game.PierDecks().Refresh(Session.Buildings) : null; // 0.40: before anything asks for heights
         if (Session != null)
         {
             Resources = new ResourceField(Generator, Session.Changes);
@@ -76,6 +81,8 @@ public partial class WorldView : Node3D
             AddChild(PowerView.For(this, Session.Buildings)); // stage 24: wires, lamps, water wheels
             AddChild(EntityView.For(this, Session.Entities)); // stage 5: test entity (signpost)
             AddChild(Units = UnitView.For(this, Session.Units)); // 0.11: worker units
+            AddChild(Boats = BoatView.For(this, Session.Boats)); // 0.40: boats
+            AddChild(Fishers = FisherView.For(this, Session.Buildings)); // 0.40: the fishers' jetties
             Highlight = new SelectionHighlight { Name = "Highlight" };
             Highlight.Init(this);
             AddChild(Highlight);
@@ -161,6 +168,7 @@ public partial class WorldView : Node3D
     {
         using var prof = ModularSandbox.Game.Profiler.Scope("world"); // 0.15 profiler
         Rebase();
+        if (Session != null) Game.PierDecks.Shown?.Refresh(Session.Buildings); // 0.40: piers built or torn down
         if (Player != null) Terrain.SetDetailPoint(Player.WorldX, Player.WorldZ);
         var f = Rig.Focus;
         CanopyFade.Update(Rig.Camera, Player?.Position ?? f, Rig.Distance);
@@ -195,13 +203,14 @@ public partial class WorldView : Node3D
         if (d.Y > -0.005f) return false;
         // 0.31: one hover update asks for the same ray up to three times (node, pile, water): reuse the result
         // of the same ray in the same frame (the ray march costs up to 0.7 ms at far zoom).
-        ulong frame = Engine.GetProcessFrames();
-        if (_pickFrame == frame && _pickOrigin == o && _pickDir == d && _pickOriginX == OriginX && _pickOriginZ == OriginZ)
+        int ground = Game.TerrainEditStore.AnyRevision; // 0.40: kept over frames while camera, pointer and ground stay (a still pointer with a building in the hand)
+        if (_pickGround == ground && _pickGen == Generator && _pickOrigin == o && _pickDir == d && _pickOriginX == OriginX && _pickOriginZ == OriginZ)
         {
             (worldX, worldZ) = (_pickX, _pickZ);
             return _pickHit;
         }
-        _pickFrame = frame;
+        _pickGround = ground;
+        _pickGen = Generator;
         _pickOrigin = o;
         _pickDir = d;
         _pickOriginX = OriginX;
@@ -211,7 +220,8 @@ public partial class WorldView : Node3D
         return _pickHit;
     }
 
-    ulong _pickFrame = ulong.MaxValue;
+    int _pickGround = -1;
+    WorldGenerator _pickGen;
     Vector3 _pickOrigin, _pickDir;
     double _pickOriginX, _pickOriginZ, _pickX, _pickZ;
     bool _pickHit;

@@ -1,117 +1,200 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
+using ModularSandbox.Game;
 using ModularSandbox.World;
 
-// Usage: MapPreview <outDir> [seed] [width] [height]
-// Writes overview.bmp (whole world) and spawn.bmp (4 km around the spawn point).
+// Usage: MapPreview <outDir> [seed] [width] [height] [map]
+//   writes overview_<map>_<seed>.bmp (whole world) and start_<map>_<seed>.bmp (4 km around the start).
+//   map: continent (default), inland_sea, islands (src/Game/MapTypes.cs)
+// Usage: MapPreview --check <map> [seeds=200] [size=10000]
+//   0.40: many seeds: start, start land, land share, settlements, caves, times; one line per bad seed and a summary.
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+string data = FindData();
+if (data != null)
+{
+    ItemDatabase.LoadFromJson(File.ReadAllText(Path.Combine(data, "items.json")));
+    BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(data, "buildings.json")));
+    CaveDatabase.LoadFromJson(File.ReadAllText(Path.Combine(data, "caves.json")));
+    FactionDatabase.LoadFromJson(File.ReadAllText(Path.Combine(data, "factions.json")));
+}
+if (args.Length > 1 && args[0] == "--check")
+{
+    MapCheck.Run(MapTypes.Parse(args[1]), args.Length > 2 ? int.Parse(args[2]) : 200, args.Length > 3 ? int.Parse(args[3]) : 10000);
+    return;
+}
+
 string outDir = args.Length > 0 ? args[0] : ".";
 int seed = args.Length > 1 ? int.Parse(args[1]) : 4242;
 int width = args.Length > 2 ? int.Parse(args[2]) : 25000;
 int height = args.Length > 3 ? int.Parse(args[3]) : width;
+var map = MapTypes.Parse(args.Length > 4 ? args[4] : null);
 Directory.CreateDirectory(outDir);
 
-var gen = new WorldGenerator(seed, width, height);
+var gen = new WorldGenerator(seed, width, height, map);
 var sw = Stopwatch.StartNew();
 var spawn = gen.FindSpawn();
-Console.WriteLine($"seed {seed}, {width}x{height}: spawn ({spawn.X}, {spawn.Z}) h={gen.Height(spawn.X, spawn.Z):F1} '{gen.BiomeName(spawn.X, spawn.Z)}' in {sw.ElapsedMilliseconds} ms");
-
+Console.WriteLine($"{MapTypes.Key(map)} seed {seed}, {width}x{height}: spawn ({spawn.X}, {spawn.Z}) h={gen.TerrainHeight(spawn.X, spawn.Z):F1} in {sw.ElapsedMilliseconds} ms, {gen.Look(spawn.X, spawn.Z)}");
 sw.Restart();
-const int bench = 200_000;
-float acc = 0;
-for (int i = 0; i < bench; i++) acc += gen.Height(i * 3.7 - 5000, i * 1.3 - 2000);
-Console.WriteLine($"Height(): {sw.Elapsed.TotalMilliseconds * 1000 / bench:F2} us/call (checksum {acc:F0})");
+gen.Height(0, 0);
+Console.WriteLine($"caves {gen.Caves.Open.Count()}, settlements {gen.Factions.Sites.Count} in {sw.ElapsedMilliseconds} ms; '{gen.BiomeName(spawn.X, spawn.Z)}'");
+sw.Restart();
+WorldPreview.Render(gen, 160);
+Console.WriteLine($"preview 160 px: {sw.ElapsedMilliseconds} ms");
 
-int size = 1024;
-double scale = Math.Max(width, height) / (double)size;
-Render(Path.Combine(outDir, "overview.bmp"), size, gen.MinX, gen.MinZ, scale, gen, spawn);
-Render(Path.Combine(outDir, "spawn.bmp"), size, spawn.X - 2048, spawn.Z - 2048, 4.0, gen, spawn);
+const int size = 1024;
+double all = WorldPreview.MetresPerPixel(gen, size);
+Save("overview", WorldPreview.Render(gen, size), (gen.MinX + gen.MaxX) / 2, (gen.MinZ + gen.MaxZ) / 2, all);
+Save("start", WorldPreview.Render(gen, size, spawn.X, spawn.Z, 4.0), spawn.X, spawn.Z, 4.0);
 
-static void Render(string path, int size, double x0, double z0, double scale, WorldGenerator gen, (double X, double Z) spawn)
+void Save(string name, byte[] rgb, double cx, double cz, double mpp)
 {
-    var px = new byte[size * size * 3];
-    int land = 0;
-    Parallel.For(0, size, j =>
+    void Mark(double x, double z, int r, byte cr, byte cg, byte cb)
     {
-        Span<float> w = stackalloc float[WorldGenerator.MaterialCount];
-        for (int i = 0; i < size; i++)
-        {
-            double x = x0 + (i + 0.5) * scale, z = z0 + (j + 0.5) * scale;
-            float h = gen.Height(x, z);
-            float hx = gen.Height(x + scale, z), hz = gen.Height(x, z + scale);
-            double nx = h - hx, ny = scale, nz = h - hz;
-            double len = Math.Sqrt(nx * nx + ny * ny + nz * nz);
-            double shade = Math.Clamp(0.55 + 0.6 * ((-nx * 0.5 + ny * 0.7 - nz * 0.5) / len), 0.3, 1.25);
-            double r, g, b;
-            if (!gen.InBounds(x, z)) { r = 0.05; g = 0.05; b = 0.08; shade = 1; }
-            else if (h < 0)
+        int i = (int)((x - cx) / mpp + size / 2.0), j = (int)((z - cz) / mpp + size / 2.0);
+        for (int dj = -r; dj <= r; dj++)
+            for (int di = -r; di <= r; di++)
             {
-                double t = Math.Clamp(-h / 60.0, 0, 1);
-                r = 0.25 - 0.2 * t; g = 0.6 - 0.4 * t; b = 0.68 - 0.32 * t; shade = 1;
+                if (i + di < 0 || j + dj < 0 || i + di >= size || j + dj >= size) continue;
+                int o = ((j + dj) * size + i + di) * 3;
+                (rgb[o], rgb[o + 1], rgb[o + 2]) = (cr, cg, cb);
             }
-            else
-            {
-                System.Threading.Interlocked.Increment(ref land);
-                float slope = (float)(1.0 - ny / len);
-                gen.Climate(x, z, h, out float temp, out float moist);
-                gen.Materials(x, z, h, slope, temp, moist, w);
-                r = g = b = 0;
-                for (int k = 0; k < WorldGenerator.MaterialCount; k++)
-                {
-                    var c = Palette(k);
-                    r += c.r * w[k]; g += c.g * w[k]; b += c.b * w[k];
-                }
-                float trees = gen.TreeDensity(x, z, w, h, slope);
-                r *= 1 - trees * 0.45; g *= 1 - trees * 0.3; b *= 1 - trees * 0.45;
-            }
-            int o = ((size - 1 - j) * size + i) * 3; // BMP rows are bottom-up; north (−Z) at the top
-            px[o + 0] = ToByte(b * shade); px[o + 1] = ToByte(g * shade); px[o + 2] = ToByte(r * shade);
-        }
-    });
-    // spawn marker
-    int si = (int)((spawn.X - x0) / scale), sj = (int)((spawn.Z - z0) / scale);
-    for (int d = -6; d <= 6; d++)
-    {
-        Plot(px, size, si + d, sj); Plot(px, size, si, sj + d);
     }
-    WriteBmp(path, size, size, px);
-    Console.WriteLine($"{Path.GetFileName(path)}: land {(double)land / (size * size):P0}");
-}
-
-static void Plot(byte[] px, int size, int i, int j)
-{
-    if (i < 0 || j < 0 || i >= size || j >= size) return;
-    int o = ((size - 1 - j) * size + i) * 3;
-    px[o] = 0; px[o + 1] = 0; px[o + 2] = 255;
-}
-
-static (double r, double g, double b) Palette(int k) => k switch
-{
-    WorldGenerator.Grass => (0.42, 0.62, 0.27),
-    WorldGenerator.Forest => (0.25, 0.42, 0.20),
-    WorldGenerator.DryGrass => (0.70, 0.66, 0.38),
-    WorldGenerator.Sand => (0.86, 0.80, 0.60),
-    WorldGenerator.Rock => (0.50, 0.49, 0.47),
-    WorldGenerator.Snow => (0.94, 0.96, 0.98),
-    WorldGenerator.Dirt => (0.48, 0.38, 0.27),
-    _ => (0.55, 0.58, 0.48),
-};
-
-static byte ToByte(double v) => (byte)Math.Clamp((int)(v * 255), 0, 255);
-
-static void WriteBmp(string path, int w, int h, byte[] bgr)
-{
-    int row = (w * 3 + 3) & ~3;
-    using var f = new BinaryWriter(File.Create(path));
-    f.Write((byte)'B'); f.Write((byte)'M');
-    f.Write(54 + row * h); f.Write(0); f.Write(54);
-    f.Write(40); f.Write(w); f.Write(h); f.Write((short)1); f.Write((short)24);
-    f.Write(0); f.Write(row * h); f.Write(2835); f.Write(2835); f.Write(0); f.Write(0);
-    var pad = new byte[row - w * 3];
-    for (int y = 0; y < h; y++)
+    foreach (var c in gen.Caves.Sites)
     {
-        f.Write(bgr, y * w * 3, w * 3);
-        f.Write(pad);
+        if (c.HasEntrance) Mark(c.EntranceX, c.EntranceZ, 3, 40, 20, 60);
+        Mark(c.OriginX + c.SizeX / 2, c.OriginZ + c.SizeZ / 2, 3, 120, 120, 120);
+    }
+    foreach (var s in gen.Factions.Sites) Mark(s.X, s.Z, 4, 255, 200, 30);
+    Mark(spawn.X, spawn.Z, 5, 255, 255, 255);
+    Mark(spawn.X, spawn.Z, 3, 220, 20, 20);
+    WriteBmp(Path.Combine(outDir, $"{name}_{MapTypes.Key(map)}_{seed}_{width}.bmp"), rgb);
+}
+
+static string FindData()
+{
+    for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
+        if (File.Exists(Path.Combine(dir.FullName, "data", "factions.json"))) return Path.Combine(dir.FullName, "data");
+    return null;
+}
+
+static void WriteBmp(string path, byte[] rgb)
+{
+    const int row = size * 3; // 1024 px: no padding
+    using var f = new BinaryWriter(File.Create(path));
+    f.Write((byte)'B');
+    f.Write((byte)'M');
+    f.Write(54 + row * size);
+    f.Write(0);
+    f.Write(54);
+    f.Write(40);
+    f.Write(size);
+    f.Write(size);
+    f.Write((short)1);
+    f.Write((short)24);
+    f.Write(0);
+    f.Write(row * size);
+    f.Write(2835);
+    f.Write(2835);
+    f.Write(0);
+    f.Write(0);
+    var line = new byte[row];
+    for (int y = size - 1; y >= 0; y--) // bottom-up
+    {
+        for (int x = 0; x < size; x++)
+        {
+            int o = (y * size + x) * 3;
+            (line[x * 3], line[x * 3 + 1], line[x * 3 + 2]) = (rgb[o + 2], rgb[o + 1], rgb[o]);
+        }
+        f.Write(line);
+    }
+}
+
+/// <summary>0.40: numbers over many seeds of one map type.</summary>
+static class MapCheck
+{
+    sealed record Row(int Seed, double Land, double StartKm2, bool StartGood, WorldGenerator.StartLook Look, int Settlements, int SettlementsHome,
+        int Caves, int CavesHome, int CaveRegions, double CaveShore, double SpawnMs, double RestMs, double SampleUs);
+
+    public static void Run(MapType map, int seeds, int size)
+    {
+        var rows = new Row[seeds];
+        Parallel.For(0, seeds, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i => rows[i] = One(map, 1000 + i * 7919, size));
+        foreach (var r in rows.Where(r => !r.StartGood || r.Settlements == 0 || r.CavesHome == 0 || r.CaveRegions < 8).Take(40))
+            Console.WriteLine($"  seed {r.Seed}: land {r.Land:P0}, start land {r.StartKm2:F2} km², good {r.StartGood}, {r.Look}, settlements {r.SettlementsHome}/{r.Settlements}, caves {r.CavesHome}/{r.Caves} of {r.CaveRegions}");
+        string S(Func<Row, double> f, string fmt) => $"min {rows.Min(f).ToString(fmt)} median {rows.Select(f).OrderBy(v => v).ElementAt(seeds / 2).ToString(fmt)} max {rows.Max(f).ToString(fmt)}";
+        Console.WriteLine($"{MapTypes.Key(map)} {size} m, {seeds} seeds: start good {rows.Count(r => r.StartGood)}");
+        Console.WriteLine($"  land share {S(r => r.Land * 100, "F0")} %");
+        Console.WriteLine($"  start land (within 3 km) {S(r => r.StartKm2, "F2")} km²; flat ground at the start {S(r => r.Look.Flat * 100, "F0")} %");
+        Console.WriteLine($"  shore {S(r => Math.Min(r.Look.Shore, 999), "F0")} m, cliff {S(r => Math.Min(r.Look.Cliff, 999), "F0")} m, trees within 200 m {S(r => r.Look.Trees, "F0")}");
+        Console.WriteLine($"  settlements {S(r => r.Settlements, "F0")} (none: {rows.Count(r => r.Settlements == 0)}), on foot reachable {S(r => r.SettlementsHome, "F0")} (none: {rows.Count(r => r.SettlementsHome == 0)})");
+        Console.WriteLine($"  caves {S(r => r.Caves, "F0")}, within 600 m on foot {S(r => r.CavesHome, "F0")} (none: {rows.Count(r => r.CavesHome == 0)}), regions {S(r => r.CaveRegions, "F0")}; shore to a cave region {S(r => r.CaveShore, "F0")} m");
+        Console.WriteLine($"  start search {S(r => r.SpawnMs, "F0")} ms, caves + settlements {S(r => r.RestMs, "F0")} ms, height sample {S(r => r.SampleUs, "F2")} us");
+    }
+
+    static Row One(MapType map, int seed, int size)
+    {
+        var gen = new WorldGenerator(seed, size, size, map);
+        var sw = Stopwatch.StartNew();
+        var (sx, sz) = gen.FindSpawn();
+        double spawnMs = sw.Elapsed.TotalMilliseconds;
+        sw.Restart();
+        int caves = gen.Caves.Open.Count(), sites = gen.Factions.Sites.Count;
+        double restMs = sw.Elapsed.TotalMilliseconds;
+        // Land share of the world.
+        int land = 0, all = 0;
+        double step = size / 160.0;
+        sw.Restart();
+        for (double z = gen.MinZ + step / 2; z < gen.MaxZ; z += step)
+            for (double x = gen.MinX + step / 2; x < gen.MaxX; x += step)
+            {
+                all++;
+                if (gen.TerrainHeight(x, z) > 0f) land++;
+            }
+        double us = sw.Elapsed.TotalMilliseconds * 1000 / all;
+        // The start's land mass within 3 km.
+        const double cell = 40;
+        var seen = new HashSet<(int, int)> { (0, 0) };
+        var queue = new Queue<(int X, int Z)>();
+        queue.Enqueue((0, 0));
+        while (queue.Count > 0)
+        {
+            var c = queue.Dequeue();
+            foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+            {
+                var n = (c.X + dx, c.Z + dz);
+                if (Math.Abs(n.Item1) > 75 || Math.Abs(n.Item2) > 75 || seen.Contains(n)) continue;
+                if (gen.TerrainHeight(sx + n.Item1 * cell, sz + n.Item2 * cell) <= LandReach.WadeHeight) continue;
+                seen.Add(n);
+                queue.Enqueue(n);
+            }
+        }
+        var reach = new LandReach(gen.TerrainHeight);
+        int homeSites = gen.Factions.Sites.Count(s => reach.Connected(sx, sz, s.X, s.Z));
+        int homeCaves = gen.Caves.Open.Count(c => Math.Sqrt((c.EntranceX - sx) * (c.EntranceX - sx) + (c.EntranceZ - sz) * (c.EntranceZ - sz)) < 600
+                                                  && reach.Connected(sx, sz, c.EntranceX, c.EntranceZ));
+        // How far the cave instances lie from the next shore (they must not be seen from land).
+        double shore = 9999;
+        foreach (var c in gen.Caves.Sites)
+            for (double r = 60; r < shore; r += 60)
+            {
+                int n = (int)(r * Math.Tau / 80) + 8;
+                for (int k = 0; k < n; k++)
+                {
+                    double a = k * Math.Tau / n, x = c.OriginX + c.SizeX / 2 + Math.Cos(a) * r, z = c.OriginZ + c.SizeZ / 2 + Math.Sin(a) * r;
+                    if (gen.InBounds(x, z) && gen.TerrainHeight(x, z) > 0.5f)
+                    {
+                        shore = r;
+                        break;
+                    }
+                }
+            }
+        var look = gen.Look(sx, sz);
+        return new Row(seed, (double)land / all, seen.Count * cell * cell / 1e6, look.Good, look, sites, homeSites, caves, homeCaves, gen.Caves.Sites.Count, shore, spawnMs, restMs, us);
     }
 }

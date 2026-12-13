@@ -58,8 +58,9 @@ public sealed partial class GameAuthority
         {
             foreach (var (cx, cz) in f.Cells())
             {
-                if (!(groundAt(cx + 0.5, cz + 0.5) > WaterLevel + BuildRules.LandMargin) && !PowerRules.NeedsWater(def)) return BuildRules.TextWater;
+                if (!(groundAt(cx + 0.5, cz + 0.5) > WaterLevel + BuildRules.LandMargin) && !PowerRules.NeedsWater(def) && !PierRules.IsPier(def)) return BuildRules.TextWater;
             }
+            if (PierRules.IsPier(def) && PierRules.GroundProblem(f, groundAt) is { } pierProblem) return pierProblem; // 0.40
             string waterProblem = PowerRules.WaterProblem(def, f, groundAt); // water wheel (stage 24)
             if (waterProblem != null) return waterProblem;
             string foodProblem = FoodRules.PlacementProblem(def, f, groundAt, WaterLevel); // 0.12: fisher's hut at the water
@@ -73,12 +74,16 @@ public sealed partial class GameAuthority
                 lo = Math.Min(lo, h);
                 hi = Math.Max(hi, h);
             }
-            if (hi - lo > DefenseRules.MaxSlope(def) && !PowerRules.NeedsWater(def) && !WayRules.IsFreeStairs(def)) return BuildRules.TextTooSteep; // 0.14: walls steeper; 0.37: stone stairs follow the slope
+            if (hi - lo > DefenseRules.MaxSlope(def) && !PowerRules.NeedsWater(def) && !WayRules.IsFreeStairs(def) && !PierRules.IsPier(def)) return BuildRules.TextTooSteep; // 0.14: walls steeper; 0.37: stone stairs follow the slope
         }
 
         if (buildings != null)
         {
-            foreach (var b in buildings.All)
+            // 0.40: only buildings near enough to matter (their entrance, a mine's rock fill); in the order of their ids, so the
+            // reason named first stays the same. Looking at every building cost the preview of a wall line 26 ms a frame.
+            var close = buildings.Near(f.CenterX, f.CenterZ, Math.Sqrt(f.W * f.W + f.D * f.D) * 0.5 + PlacementMargin);
+            close.Sort(static (a, b) => a.Id.CompareTo(b.Id));
+            foreach (var b in close)
             {
                 var bdef = BuildingDatabase.Get(b.Def);
                 if (b.GetFootprint(bdef).Overlaps(f) && LevelRules.Conflicts(def, level, bdef, b.Level) && !DefenseRules.Replaces(def, bdef)) return BuildRules.TextNoRoom; // 0.14: a gate replaces wall segments
@@ -100,19 +105,24 @@ public sealed partial class GameAuthority
         string mineProblem = elevated ? null : MinePlacementProblem(def, f, rotation, groundAt); // 0.13; 0.36: a mine with its back against a rock wall (GameAuthority.Mine.cs)
         if (mineProblem != null) return mineProblem;
 
-        if (players != null && !elevated && !LevelRules.IsPlatform(def) && !WayRules.IsPath(def)) // 0.37: a path may go under a figure
-        {
-            foreach (var (px, pz) in players)
-            {
-                if (f.DistanceTo(px, pz) < PlayerRadius) return BuildRules.TextNoRoom;
-            }
-        }
+        return PlayerProblem(def, f, level, players);
+    }
+
+    /// <summary>0.40: buildings within this distance (m) of a footprint can block it: two mines' rock fill (MaxFill and shoulders) or an entrance cell between them.</summary>
+    const double PlacementMargin = 2 * (MineBodyRules.MaxFill + MineBodyRules.Shoulder) + 2;
+
+    /// <summary>The last part of <see cref="PlacementProblem"/>: a figure stands in the way (0.40: on its own, because the preview remembers the rest; PlacementCache).</summary>
+    public static string PlayerProblem(BuildingDef def, Footprint f, int level, IEnumerable<(double X, double Z)> players)
+    {
+        if (players == null || LevelRules.Elevated(def, level) || LevelRules.IsPlatform(def) || WayRules.IsStrip(def)) return null; // 0.37: a path (0.40: or pier) may go under a figure
+        foreach (var (px, pz) in players)
+            if (f.DistanceTo(px, pz) < PlayerRadius) return BuildRules.TextNoRoom;
         return null;
     }
 
     void PlaceBuilding(int netId, Player p, PlaceBuildingCommand c)
     {
-        var def = BuildingDatabase.Get(c.Def);
+        var def = BuildingDatabase.Resolve(c.Def); // 0.40: a retired type (building.wall_walk) gives its replacement
         if (def == null || !BuildAngle.Valid(def, c.Rotation)) return; // 0.36: gates also at 45°
         string locked = BuildingLocked(TeamOf(netId), def); // 0.12: age and tech requirements (GameAuthority.Tech.cs)
         if (locked != null)
@@ -134,7 +144,9 @@ public sealed partial class GameAuthority
         }
         var positions = new List<(double, double)>();
         foreach (var other in _players.Values) positions.Add((other.X, other.Z));
-        string problem = PlacementProblem(def, c.X, c.Z, c.Rotation, GroundAt, Nodes, Changes, Buildings, positions, c.Level);
+        string problem = PlacementProblem(def, c.X, c.Z, c.Rotation, GroundAt, Nodes, Changes, Buildings, positions, c.Level)
+            ?? ShoreBuildingProblem(def, f, c.Rotation) // 0.40: the harbour faces deep water (GameAuthority.Harbour.cs)
+            ?? FisherPlacementProblem(def, f, c.Rotation); // 0.40: boats need navigable water (GameAuthority.Fishing.cs)
         if (problem != null)
         {
             BuildRejected(netId, problem);
@@ -208,11 +220,12 @@ public sealed partial class GameAuthority
         FinishRemoval(netId, p, building, def, f);
     }
 
-    /// <summary>Removes the building and refunds it (0.34: at once for sites, at 100 % of a tear-down); p = who gets the refund (null = a pile).</summary>
-    void FinishRemoval(int netId, Player p, Building building, BuildingDef def, Footprint f)
+    /// <summary>Removes the building and refunds it (0.34: at once for sites, at 100 % of a tear-down); p = who gets the refund (null = a pile). 0.40: returns the pile the store takes (null = none).</summary>
+    ItemPile FinishRemoval(int netId, Player p, Building building, BuildingDef def, Footprint f)
     {
         long id = building.Id;
         _demolishBy.Remove(id);
+        _demolishWork.Remove(id); // 0.40
         Buildings.Remove(id);
         Sink?.Broadcast(new BuildingRemovedEvent(id, netId));
         Events?.Publish(new BuildingRemoved(netId, id, building.Def));
@@ -223,7 +236,7 @@ public sealed partial class GameAuthority
         bool toVillage = RefundToVillage(building, def); // 0.11: a site refunds into the stockpile
         foreach (var cost in toVillage ? new List<BuildCost>() : BuildPriceRules.Refund(building, def) /* 0.39: what was paid */)
         {
-            if (p == null) // 0.34: the player who started the tear-down is gone: the material lies there
+            if (p == null) // 0.40: no hero did it: the material lies there for the workers
             {
                 rest.Add(new ItemStack(cost.Item, cost.Amount));
                 continue;
@@ -246,12 +259,9 @@ public sealed partial class GameAuthority
             SyncInventory(netId, p);
             foreach (var g in gained) Sink?.Send(netId, new ItemsGainedEvent(g.Item, g.Count, null));
         }
-        if (rest.Count > 0)
-        {
-            var pile = Piles.Drop(f.CenterX, f.CenterZ, rest);
-            if (pile != null) Sink?.Broadcast(new PileUpsertEvent(pile.Clone(), 0));
-            if (refundOverflow) Sink?.Send(netId, new NoticeEvent(TextInventoryFullDropped, true));
-        }
+        if (rest.Count == 0) return null;
+        if (refundOverflow) Sink?.Send(netId, new NoticeEvent(TextInventoryFullDropped, true));
+        return DropGoods(f.CenterX, f.CenterZ, rest); // 0.40 (GameAuthority.DemolishGoods.cs)
     }
 
     void BuildRejected(int netId, string text) => Sink?.Send(netId, new NoticeEvent(text, true));

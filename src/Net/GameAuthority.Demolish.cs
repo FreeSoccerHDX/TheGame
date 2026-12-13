@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ModularSandbox.Game;
 
 namespace ModularSandbox.Net;
@@ -8,11 +9,11 @@ namespace ModularSandbox.Net;
 // Building.Demolish at 0 (a running upgrade is cancelled with its refund first); the building goes out with
 // BuildingUpsertEvent, so every client shows the bar "Abreißen 0 … 100 %" and the hero of the player who started it
 // hammers on it (HeroBuildCommand → AddDemolishWork). Workers take it as a "Bauen" job (job board: DemolishJobOpen,
-// BuildStep → DemolishStep). Only at 100 % the building is removed: the refund goes to the player who started it if he is
-// still here (else it lies as a pile with the storage content). RemoveBuildingCommand with Cancel stops it, nothing is
+// BuildStep → DemolishStep). Only at 100 % the building is removed; 0.40: its goods go to whoever did the work, a hero or
+// the workers (GameAuthority.DemolishGoods.cs). RemoveBuildingCommand with Cancel stops it, nothing is
 // lost. Sites are still removed at once. TimedDemolish = false (scripted test runs: their cleanups expect the old instant
 // tear-down) keeps the old behaviour unless the command asks for Timed = true. Building.Demolish is saved; who started
-// it is not (after a load the refund lies as a pile).
+// it is not.
 public sealed partial class GameAuthority
 {
     /// <summary>A finished building is torn down over time (default for RemoveBuildingCommand without Timed); false = at once.</summary>
@@ -44,6 +45,7 @@ public sealed partial class GameAuthority
         if (b?.Demolish == null) return;
         b.Demolish = null;
         _demolishBy.Remove(b.Id);
+        _demolishWork.Remove(b.Id);
         BroadcastBuilding(b, netId);
         if (netId != 0) Sink?.Send(netId, new NoticeEvent(DemolishRules.TextCancelled, false));
         DemolishStarted?.Invoke(b, false);
@@ -53,18 +55,19 @@ public sealed partial class GameAuthority
     bool DemolishJobOpen(Building b) => ConstructionSiteOverride == null && DemolishRules.Running(b);
 
     /// <summary>One second of a worker's tear-down work (BuildStep): true when the building is gone.</summary>
-    bool DemolishStep(Unit u, Building b) => AddDemolishWork(b, UnitRules.BuildWorkPerSecond);
+    bool DemolishStep(Unit u, Building b) => AddDemolishWork(b, UnitRules.BuildWorkPerSecond, worker: u);
 
     /// <summary>
     /// Adds work to a running tear-down (workers, the hero, tests); true when it reached 100 % with this call: the building
-    /// is removed and refunded (to the player who started it, else as a pile).
+    /// is removed, its goods go to the hero or the workers who did it (0.40: <paramref name="hero"/> = net id, 0 = none).
     /// </summary>
-    public bool AddDemolishWork(Building b, double workSeconds)
+    public bool AddDemolishWork(Building b, double workSeconds, int hero = 0, Unit worker = null)
     {
         if (!DemolishRules.Running(b) || !(workSeconds > 0) || !double.IsFinite(workSeconds) || Buildings.Get(b.Id) != b) return false;
         var def = BuildingDatabase.Get(b.Def);
         float total = DemolishRules.Seconds(def);
         workSeconds *= ModifierFactor(VillageRules.TeamOf(b), TechRules.KeyBuild);
+        CountDemolishWork(b, workSeconds, hero);
         b.Demolish = (float)Math.Min(total, b.Demolish.Value + workSeconds);
         if (b.Demolish.Value < total - 1e-4f)
         {
@@ -72,11 +75,16 @@ public sealed partial class GameAuthority
             return false;
         }
         int by = _demolishBy.TryGetValue(b.Id, out int n) ? n : 0;
-        var p = by != 0 && _players.TryGetValue(by, out var pp) ? pp : null;
         long id = b.Id;
-        FinishRemoval(p != null ? by : 0, p, b, def, b.GetFootprint(def));
+        var f = b.GetFootprint(def);
+        int taker = GoodsHero(b, f); // 0.40
+        var pile = FinishRemoval(taker, taker != 0 ? PlayerOf(taker) : null, b, def, f);
+        bool carried = GoodsToWorkers(worker, id, pile);
         DemolishesFinished++;
-        if (p != null) Sink?.Send(by, new NoticeEvent($"{def?.Name ?? b.Def} {DemolishRules.TextDone}", false));
+        string goods = taker != 0 || pile == null ? "" : carried ? DemolishRules.TextCarried : DemolishRules.TextLies;
+        foreach (int to in new[] { by, taker }.Distinct())
+            if (to != 0 && PlayerOf(to) != null) Sink?.Send(to, new NoticeEvent($"{def?.Name ?? b.Def} {DemolishRules.TextDone}{goods}", false));
+        DemolishGoods?.Invoke(id, taker != 0 ? "hero" : carried ? "workers" : "pile");
         DemolishFinished?.Invoke(id, b.Def);
         return true;
     }

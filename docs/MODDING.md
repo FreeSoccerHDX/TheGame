@@ -159,6 +159,13 @@ Zeitalter) und benötigte Forschungen mit `"requires": ["tech.…"]`; eine Forsc
 `"unlocks": ["building.…", "recipe.…"]` Gebäude oder Rezepte freischalten. Gesperrte Gebäude sind im
 Baumenü ausgegraut („Benötigt: Zeitalter Dorf“), der Server lehnt sie ab.
 
+Mauern und begehbare Teile (0.14, 0.37, 0.40): `"defense": { "kind": "wall", "tier": 1 }` macht ein Gebäude zur
+Mauer (gezogene Linie; höhere Stufen ersetzen niedrigere), `"way": { "kind": "walkway" }` macht ihre Oberseite
+begehbar. `"way": { "kind": "passage" }` (0.40, Steintor und Steinturm) lässt den Weg auf der Mauer über ein Tor oder
+durch einen Turm weiterlaufen. `"replacedBy": "building.…"` (0.40) nimmt einen alten Typ aus dem Baumenü: Die Id
+bleibt gültig, gebaut wird der Nachfolger. So ist `building.wall_walk` („Steinmauer mit Wehrgang“ bis 0.39) seit 0.40
+nur noch ein anderer Name für die Steinmauer `building.stone_wall`; Mods und Skripte mit der alten Id laufen weiter.
+
 Wirkungen sind Modifikatoren `{"modifier": "<Schlüssel>", "value": <Zahl>}`. Alle Werte eines
 Schlüssels werden pro Team addiert (erforschte Forschungen und erreichte Zeitalter, die auch
 `effects` haben dürfen); andere Regeln fragen die Summe mit `GameAuthority.Modifier(team, key)` bzw.

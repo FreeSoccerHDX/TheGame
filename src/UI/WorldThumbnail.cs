@@ -51,7 +51,7 @@ public static class WorldThumbnail
 
     static (byte[] Rgb, int X, int Z) Render(WorldConfig c, PlayerState player, CancellationToken token)
     {
-        var gen = new WorldGenerator(c.Seed, c.Width, c.Height);
+        var gen = c.NewGenerator();
         double x, z;
         if (player != null)
         {

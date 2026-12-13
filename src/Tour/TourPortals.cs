@@ -57,11 +57,12 @@ public partial class Main
             (double X, double Z)? Spot(double x, double z) => OpenGround(def, x, z, 4, 120, noUnits: true);
             var a = Spot(startX + 12, startZ + 6);
             (double X, double Z)? b = null, c = null;
-            for (int k = 0; k < 8 && a != null && (b == null || c == null); k++)
+            for (int k = 0; k < 48 && a != null && (b == null || c == null); k++) // 0.40: 16 directions, the portal is 6 wide
             {
-                double ang = k * Math.PI / 4, dx = Math.Cos(ang), dz = Math.Sin(ang);
+                double ang = k * Math.PI / 8, dx = Math.Cos(ang), dz = Math.Sin(ang);
                 b = Spot(a.Value.X + dx * 150, a.Value.Z + dz * 150);
-                c = b == null ? null : Spot(a.Value.X + dx * 540, a.Value.Z + dz * 540);
+                double out3 = 540 + k / 16 * 90;
+                c = b == null ? null : Spot(a.Value.X + dx * out3, a.Value.Z + dz * out3);
                 if (c != null && PortalRules.Distance(new Building { Def = def.Id, X = (int)b.Value.X, Z = (int)b.Value.Z }, new Building { Def = def.Id, X = (int)c.Value.X, Z = (int)c.Value.Z }) <= 410) c = null;
             }
             if (a == null || b == null || c == null)
@@ -70,10 +71,10 @@ public partial class Main
                 return;
             }
             var (ax, az) = ((int)Math.Floor(a.Value.X) - 1, (int)Math.Floor(a.Value.Z) - 1);
-            _authority.DebugClearNodes(Enumerable.Range(-3, 9).SelectMany(dz => Enumerable.Range(-3, 9).Select(dx => (ax + dx, az + dz))));
+            _authority.DebugClearNodes(Enumerable.Range(-3, 9).SelectMany(dz => Enumerable.Range(-3, 12).Select(dx => (ax + dx, az + dz))));
 
             // 1) The build menu: tab "Dorf", the portal's ghost; placed, then finished.
-            _world.TeleportPlayer(ax + 1.5, az + 7.5);
+            _world.TeleportPlayer(ax + 3, az + 7.5);
             _world.Rig.RotateTo(0f);
             _world.Rig.ZoomTo(16f, 50f);
             _world.Rig.SnapToTarget();
@@ -129,8 +130,8 @@ public partial class Main
             int food0 = _session.Village.Count(team, VillageRules.Food), stone0 = _session.Village.Count(team, "item.stone"), wood0 = _session.Village.Count(team, "item.wood");
             window.Travel(pb.Id);
             var pbf = pb.GetFootprint();
-            bool there = await WaitFor(() => pbf.DistanceTo(p.WorldX, p.WorldZ) < 6, 5);
-            await Frames(6);
+            bool there = await WaitFor(() => pbf.DistanceTo(p.WorldX, p.WorldZ) < 6, 8); // 0.40: 2.5 s warm-up
+            await Wait(1.2); // the veil fades
             await Shot(dir, "portals_arrived");
             int paidFood = food0 - _session.Village.Count(team, VillageRules.Food), paidStone = stone0 - _session.Village.Count(team, "item.stone"), paidWood = wood0 - _session.Village.Count(team, "item.wood");
             GD.Print(Invariant($"[auto] portals: window opened {opened} ({shown}), trip to B {there} at ({p.WorldX:0}, {p.WorldZ:0}), paid {paidFood} Nahrung {paidStone} Stein {paidWood} Holz ok={opened && listOk && there && paidFood >= 100 && paidStone == 10 && paidWood == 50 && !window.IsOpen}"));
@@ -147,7 +148,7 @@ public partial class Main
             await Shot(dir, "portals_bound");
             window.Travel(pc.Id);
             var pcf = pc.GetFootprint();
-            bool far = await WaitFor(() => pcf.DistanceTo(p.WorldX, p.WorldZ) < 6, 5);
+            bool far = await WaitFor(() => pcf.DistanceTo(p.WorldX, p.WorldZ) < 6, 8);
             double dist = PortalRules.Distance(pb, pc);
             GD.Print(Invariant($"[auto] portals: Heimportal bound {bound} ({shownB}), trip over {dist:0} m (range {_authority.PortalRange(team):0}) {far} ok={openedB && bound && shownHome && far && dist > _authority.PortalRange(team)}"));
 
@@ -197,7 +198,7 @@ public partial class Main
             menu.PointerOverride = null;
             if (menu.IsOpen) menu.Close();
             foreach (long id in placed)
-                if (_session.Buildings.Get(id) != null) _session.Actions.Send(new RemoveBuildingCommand(id));
+                _session.Buildings.Remove(id); // 0.40: directly (the command was refused: the hero stands far from some of them)
             _world.TeleportPlayer(startX, startZ);
             _world.Rig.SnapToTarget();
             _authority.AllowDebugCommands = debug0;
@@ -399,7 +400,7 @@ public partial class Main
     /// ~120 m away; the window's "Reisen" takes her there (fee from the store), she binds the first as Heimportal there,
     /// two workers sent onto the second step through to it, and "Zum Heimportal" brings her back. Then both are removed.
     /// </summary>
-    async Task MpPortals()
+    async Task MpPortals(bool gateOnly = false) // 0.40: gateOnly = the guest of a host (role walk): only the 0.40 part, the host watches
     {
         var placed = new List<long>();
         try
@@ -415,6 +416,13 @@ public partial class Main
             await WaitFor(() => !InGame || def.Cost.All(cst => _session.Inventory.Count(cst.Item) >= cst.Amount) && TechRules.BuildingLock(def, _session.Tech.Of(myTeam)) == null, 8);
             if (!InGame) return;
             var a = await MpPlace(def);
+            for (int k = 0; k < 4 && a == null && InGame; k++) // something came into the way meanwhile: the same some metres on
+            {
+                p.WalkTo(p.WorldX + new[] { 12, 0, -24, 0 }[k], p.WorldZ + new[] { 0, 12, 0, -24 }[k]);
+                await WaitFor(() => !InGame || !p.HasTarget, 15);
+                a = await MpPlace(def);
+            }
+            if (!InGame) return;
             if (a == null)
             {
                 GD.Print("[mp] portals: first portal not placed ok=False");
@@ -425,14 +433,14 @@ public partial class Main
             await WaitFor(() => !InGame || _session.Buildings.Get(a.Id) is { Construction: null }, 6);
             foreach (var (item, n) in new[] { (VillageRules.Food, 400), ("item.stone", 160), ("item.wood", 240) })
                 _session.Actions.Send(new DebugGrantCommand(item, n)); // the trips, and the preview's cost check for the second portal
-            await WaitFor(() => !InGame || _session.Village.Count(myTeam, "item.stone") >= 100, 6);
+            await WaitFor(() => !InGame || _session.Village.Count(myTeam, "item.stone") >= 100 && _session.Village.Count(myTeam, "item.wood") >= 200, 6); // 0.40: the wood comes last
             var af = a.GetFootprint();
             (int X, int Z)? spotB = null;
             for (int k = 0; k < 16 && spotB == null; k++)
             {
                 double ang = k * Math.PI / 8;
                 int bx = (int)Math.Floor(af.CenterX + Math.Cos(ang) * 120), bz = (int)Math.Floor(af.CenterZ + Math.Sin(ang) * 120);
-                for (int r = 0; r <= 12 && spotB == null; r += 3)
+                for (int r = 0; r <= 30 && spotB == null; r += 3)
                 for (int d = 0; d < 8 && spotB == null; d++)
                 {
                     int x = bx + (int)Math.Round(Math.Cos(d * Math.PI / 4) * r), z = bz + (int)Math.Round(Math.Sin(d * Math.PI / 4) * r);
@@ -453,6 +461,13 @@ public partial class Main
                 return;
             }
             placed.Add(b.Id);
+            if (gateOnly)
+            {
+                _world.TeleportPlayer(af.CenterX + 0.5, af.Z0 - 3);
+                await Wait(1);
+                await MpPortalGate40(a.Id, b.Id);
+                return;
+            }
 
             // The trip: window at A, "Reisen" to B.
             _world.TeleportPlayer(af.CenterX + 0.5, af.Z1 + 2.5);
@@ -462,7 +477,7 @@ public partial class Main
             int stone0 = _session.Village.Count(myTeam, "item.stone");
             window.Travel(b.Id);
             var bf = b.GetFootprint();
-            bool there = await WaitFor(() => !InGame || bf.DistanceTo(p.WorldX, p.WorldZ) < 6, 8);
+            bool there = await WaitFor(() => !InGame || bf.DistanceTo(p.WorldX, p.WorldZ) < 6, 12);
             bool paid = await WaitFor(() => !InGame || stone0 - _session.Village.Count(myTeam, "item.stone") == 10, 4);
             if (!InGame) return;
             GD.Print(Invariant($"[mp] portals: trip window {opened}, at the second portal {there} ({p.WorldX:0}, {p.WorldZ:0}), fee paid {paid} ok={opened && there && paid}"));
@@ -489,10 +504,11 @@ public partial class Main
                 await WaitFor(() => !InGame || window.IsOpen, 8);
             }
             window.Travel(a.Id);
-            bool back = await WaitFor(() => !InGame || af.DistanceTo(p.WorldX, p.WorldZ) < 6, 8);
+            bool back = await WaitFor(() => !InGame || af.DistanceTo(p.WorldX, p.WorldZ) < 6, 12);
             if (!InGame) return;
             GD.Print($"[mp] portals: back through the Heimportal {back} ok={back}");
             _ = team;
+            await MpPortalGate40(a.Id, b.Id); // 0.40 (TourPortalGate40.cs)
             await MpPortals38(a.Id, b.Id);
         }
         catch (Exception e)

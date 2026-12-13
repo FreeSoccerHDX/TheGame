@@ -38,7 +38,7 @@ public partial class LoadWorldDialog : Control
     readonly Label _dName;
     readonly TextureRect _thumb;
     readonly Label _thumbHint;
-    readonly Label _dLast, _dCreated, _dTime, _dDay, _dSeed, _dSize, _dNeeds, _dVersion, _dDisk, _dFolder;
+    readonly Label _dLast, _dCreated, _dTime, _dDay, _dSeed, _dSize, _dMap, _dNeeds, _dVersion, _dDisk, _dFolder;
     readonly LineEdit _rename;
     readonly Button _renameButton;
     readonly Label _message;
@@ -106,6 +106,7 @@ public partial class LoadWorldDialog : Control
         _dTime = MenuBrowser.Info(grid, "Spielzeit");
         _dDay = MenuBrowser.Info(grid, "Spieltag");
         _dSeed = MenuBrowser.Info(grid, "Seed");
+        _dMap = MenuBrowser.Info(grid, "Kartentyp"); // 0.40
         _dSize = MenuBrowser.Info(grid, "Größe");
         _dNeeds = MenuBrowser.Info(grid, "Hunger/Durst");
 
@@ -232,7 +233,7 @@ public partial class LoadWorldDialog : Control
     internal SaveInfo SelectedSave => _selected >= 0 ? _rows[_selected].Save : null;
     internal bool DetailsShown => _detailContent.Visible;
     internal string DetailName => _dName.Text;
-    internal string DetailText => string.Join(" | ", new[] { _dLast, _dTime, _dDay, _dSeed, _dSize, _dNeeds, _dCreated, _dVersion, _dDisk, _dFolder }.Select(l => l.Text));
+    internal string DetailText => string.Join(" | ", new[] { _dLast, _dTime, _dDay, _dSeed, _dMap, _dSize, _dNeeds, _dCreated, _dVersion, _dDisk, _dFolder }.Select(l => l.Text));
     internal bool ThumbnailReady => _thumb.Texture != null;
     internal string RowTitle(int i) => _rows[i].Title.Text;
     internal Rect2 FrameRect => _frame.GetGlobalRect();
@@ -247,7 +248,7 @@ public partial class LoadWorldDialog : Control
     {
         var c = save.Config;
         string title = save.Meta.Name + (save.Recovered ? "  (aus Backup)" : "");
-        string detail = $"Seed {c.SeedText} · {UiTheme.Number(c.Width)} × {UiTheme.Number(c.Height)} · Spielzeit {MenuBrowser.PlayTime(save.Meta.PlayTimeSeconds)}";
+        string detail = $"{Game.MapTypes.Label(Game.MapTypes.Parse(c.MapType))} · Seed {c.SeedText} · {UiTheme.Number(c.Width)} × {UiTheme.Number(c.Height)} · Spielzeit {MenuBrowser.PlayTime(save.Meta.PlayTimeSeconds)}";
         var row = MenuBrowser.Row(title, MenuBrowser.When(save.Meta.LastPlayedUtc), detail, out var titleLabel, out _);
         row.Name = "World_" + index;
         row.TooltipText = save.FolderName;
@@ -303,6 +304,8 @@ public partial class LoadWorldDialog : Control
         _dSeed.Text = c.SeedText.Length > 0 && c.SeedText != c.Seed.ToString() ? $"{c.SeedText} ({c.Seed})" : c.Seed.ToString();
         _dSeed.TooltipText = _dSeed.Text;
         _dSize.Text = $"{UiTheme.Number(c.Width)} × {UiTheme.Number(c.Height)} m";
+        _dMap.Text = Game.MapTypes.Label(Game.MapTypes.Parse(c.MapType)); // 0.40
+        _dMap.TooltipText = Game.MapTypes.Description(Game.MapTypes.Parse(c.MapType));
         _dNeeds.Text = c.NeedsEnabled ? "an" : "aus";
         bool sameVersion = m.GameVersion == SaveSystem.GameVersion();
         _dVersion.Text = sameVersion ? m.GameVersion : $"{m.GameVersion} (wird beim Speichern {SaveSystem.GameVersion()})";

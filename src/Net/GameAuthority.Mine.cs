@@ -232,6 +232,9 @@ public sealed partial class GameAuthority
             (item, rate) = MinePick(b, def, u.Id, j.Trip, vein: false);
             if (item == null) break;
         }
+        // 0.40: the stone is full, the ore is not: only the ore is kept, as much of it as they always find (no more per minute).
+        if (item != null && FreeOf(u.Team, item, fresh: false) <= 0 && MineVein(b) is { Share: > 0 } vein && VeinRules.ItemOf(vein.Kind) is { } ore
+            && FreeOf(u.Team, ore, fresh: false) > 0) (item, rate) = (ore, rate * vein.Share);
         if (item == null || FreeOf(u.Team, item, fresh: false) <= 0)
         {
             StoreBlocked(u); // the store is full: no use mining (0.15: automatic miners look for other work)

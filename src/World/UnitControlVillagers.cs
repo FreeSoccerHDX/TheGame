@@ -33,11 +33,18 @@ public partial class UnitView
     public void SelectOnly(long id)
     {
         if (_store.Get(id) is not { } u || u.Team != LocalTeam) return;
-        _selected.Clear();
+        _selected.Clear(); _ships.Clear(); // 0.40
         if (_view.Player != null) _view.Player.FreeCamSelected = false;
         _selected.Add(id);
         RefreshPanel();
         LookAt(id);
+    }
+
+    /// <summary>0.40: no unit selected any more (tests).</summary>
+    public void ClearSelection()
+    {
+        _selected.Clear();
+        RefreshPanel();
     }
 
     /// <summary>"im Haus", "in der Mine" … for a selected unit inside a building, else null.</summary>

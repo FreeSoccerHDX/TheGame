@@ -437,8 +437,9 @@ public partial class CharacterModel : Node3D
                 var workKnee = new Vector3(i == 0 ? -(0.16f + 0.22f * bend) : -(0.1f + 0.16f * bend), 0f, 0f);
                 var workArm = i == 1 ? new Vector3(pose[ArmRX], 0f, pose[ArmRZ]) : new Vector3(pose[ArmLX], 0f, pose[ArmLZ]);
                 var workElbow = new Vector3(i == 1 ? pose[ElbowR] : pose[ElbowL], 0f, 0f);
-                leg = leg.Lerp(workLeg, w);
-                knee = knee.Lerp(workKnee, w);
+                float stand = w * (1f - _move); // 0.40: the legs walk on while he swings on the move
+                leg = leg.Lerp(workLeg, stand);
+                knee = knee.Lerp(workKnee, stand);
                 arm = arm.Lerp(workArm, w);
                 elbow = elbow.Lerp(workElbow, w);
             }

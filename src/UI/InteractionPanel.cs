@@ -113,7 +113,8 @@ public partial class InteractionPanel : Control
         bool water = p.HoverWater && !p.IsDrinking;
         bool building = p.HoverBuilding != null && p.UseTarget != p.HoverBuilding;
         bool sapling = p.HoverSapling != null && p.PullTarget != p.HoverSapling && !p.PullHolding; // 0.34: hold to pull
-        if (!water && !building && !sapling) return false;
+        bool place = p.HoverPlace != null || p.HoverShip != null; // 0.40: cave mouths, ships
+        if (!water && !building && !sapling && !place) return false;
         ShowHover(p.HoverTitle, p.HoverDetail, p.HoverBlocked);
         return true;
     }

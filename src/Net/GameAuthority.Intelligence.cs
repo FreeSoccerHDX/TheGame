@@ -425,7 +425,7 @@ public sealed partial class GameAuthority
                 if (!missing) break;
                 foreach (var u in Units.All)
                 {
-                    if (u.Team != team || u.Squad != 0 || !Recruitable(u, idleOnly: pass == 0) || WorkerLevel(u) < IntelligenceRules.CoordinationLevel) continue; // 0.30: not held ones
+                    if (u.Team != team || u.Squad != 0 || !Recruitable(u, idleOnly: pass == 0) || JobHeld(u) || WorkerLevel(u) < IntelligenceRules.CoordinationLevel) continue; // 0.30: not held ones
                     int k = -1;
                     for (int i = 0; i < n && k < 0; i++)
                         if (have[i] < need[i]) k = i;

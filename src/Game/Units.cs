@@ -62,6 +62,8 @@ public sealed class Unit
     public string Kind { get; set; } = UnitRules.Worker;
     public double X { get; set; }
     public double Z { get; set; }
+    /// <summary>0.40: stands on a deck or stairs (GameAuthority.TrackDecks). Needed over a gate only, where people walk below too; not saved or sent.</summary>
+    [JsonIgnore] public bool Up { get; set; }
     /// <summary>Rotation around the vertical axis; 0 faces -Z.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] // 0.12: smaller snapshots
     public float Facing { get; set; }
@@ -193,6 +195,9 @@ public sealed class Unit
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long PortalTrip { get; set; }
+    /// <summary>0.40 ships (GameAuthority.Ships.cs): the ship this unit walks to and boards; -1 = got off far from home, waits for orders; 0 = none. Older saves: 0.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long BoatTrip { get; set; }
     /// <summary>0.39: an automatic Gather order of the job board on nodes the clan marked for clearing (GameAuthority.ClearMarks.cs). Older saves: false.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Clearing { get; set; }
@@ -271,6 +276,7 @@ public sealed class Unit
         (Holding, Patrol, PatrolIndex) = (o.Holding, o.Patrol, o.PatrolIndex); // 0.34 military control
         WaitReason = o.WaitReason; // 0.36 worker status
         PortalTrip = o.PortalTrip; // 0.38 portals
+        BoatTrip = o.BoatTrip; // 0.40 ships
         Clearing = o.Clearing; // 0.39 marked nodes
     }
 
@@ -327,6 +333,9 @@ public static class UnitRules
     /// </summary>
     public static bool CountsAsIdle(Unit u) => u != null && !MilitaryRules.IsSoldier(u) && (u.IsIdle || u.Resting); // 0.30: soldiers on guard are not idle workers
 
+    /// <summary>0.40: goes aboard ships (everything but a battering ram).</summary>
+    public static bool CanSail(Unit u) => u != null && u.Kind != MilitaryRules.Ram;
+
     /// <summary>German job name for the panel ("Holz fällen", "Bauen", …).</summary>
     /// <summary>0.36: job text plus the reason the worker waits ("Arbeitet – Wartet auf Setzlinge"); the panel shows it.</summary>
     public static string StatusText(Unit u) => string.IsNullOrEmpty(u?.WaitReason) || MilitaryRules.IsSoldier(u) ? JobText(u) : $"{JobText(u)} – {u.WaitReason}";
@@ -341,6 +350,8 @@ public static class UnitRules
         UnitOrder.Work => JobRules.TextWorking,
         UnitOrder.Carry => JobRules.TextCarrying,
         UnitOrder.Move when u.PortalTrip != 0 => PortalRules.TextUnitTrip, // 0.38
+        UnitOrder.Move when u.BoatTrip > 0 => ShipTexts.UnitTrip, // 0.40
+        UnitOrder.Idle when u.BoatTrip < 0 => ShipTexts.Ashore, // 0.40
         UnitOrder.Move => "Unterwegs",
         UnitOrder.Gather when u.NoDropOff => "Kein Lager erreichbar",
         UnitOrder.Gather when u.Delivering => "Bringt Ladung zum Lager",
@@ -482,6 +493,9 @@ public sealed class UnitStore
         Added?.Invoke(unit);
         return unit;
     }
+
+    /// <summary>0.40: ids up to <paramref name="highest"/> are taken (units aboard ships are kept there).</summary>
+    public void ReserveIds(long highest) => _nextId = Math.Max(_nextId, highest + 1);
 
     /// <summary>Takes over a unit as the authority sent it (copy into the existing object, or a new copy); raises Changed or Added.</summary>
     public Unit Upsert(Unit unit)

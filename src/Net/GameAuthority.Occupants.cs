@@ -102,17 +102,32 @@ public sealed partial class GameAuthority
         if (!OccupantRules.IsInside(u, b.Id))
         {
             Sink?.Send(netId, new NoticeEvent(OccupantRules.TextNotInside, true));
+            Sink?.Send(netId, new UnitUpsertEvent(u.Clone())); // 0.40: his window still listed the unit: correct his copy at once
             return;
         }
         _mineJobs.Remove(u.Id); // a started mine load is lost (he leaves without it)
+        _alarmGuards.Remove(u.Id); // 0.40
+        // 0.40: not back into the same building right after the grace (job board, substitutes, garrisons: KickedFrom).
+        _kickCooldown[u.Id] = (b.Id, JobTime + OccupantRules.KickOutCooldown);
+        if (MilitaryRules.IsSoldier(u))
+        {
+            TroopIdle(u); // 0.40: an archer climbs down and guards beside the tower (he was set idle like a worker)
+            _unitsDirty.Add(u.Id);
+            FlushUnits();
+            WorkerKickedOut?.Invoke(u, b);
+            Sink?.Send(netId, new NoticeEvent(OccupantRules.TextOutSoldier, false));
+            return;
+        }
         SetIdle(u); // wakes a sleeper (Reset), ends the employment, visible again at the door
         var st = JobOf(u);
         st.WasAuto = false;
         st.NextCheck = JobTime + OccupantRules.KickOutGrace; // the player's turn: no new job at once
         st.PinnedUntil = JobTime + OccupantRules.KickOutGrace;
+        st.HoldUntil = JobTime + OccupantRules.KickOutGrace; // 0.40: NextCheck alone was reset by every change of the work distribution
+        st.IdleReason = OccupantRules.TextHeld;
         _unitsDirty.Add(u.Id);
         FlushUnits();
         WorkerKickedOut?.Invoke(u, b);
-        Sink?.Send(netId, new NoticeEvent(OccupantRules.TextOut, false));
+        Sink?.Send(netId, new NoticeEvent(AtSea(u) ? FishingRules.TextRowsBack : OccupantRules.TextOut, false));
     }
 }

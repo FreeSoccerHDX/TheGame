@@ -99,6 +99,9 @@ public sealed partial class GameAuthority
         public int LoadPlan;
         public Building LoadStore;
         public long SiteLoad;
+        /// <summary>0.40: carries the goods of a tear-down that stood there (GameAuthority.DemolishGoods.cs).</summary>
+        public bool Goods;
+        public double GoodsX, GoodsZ;
         // 0.36 (agent F, GameAuthority.WaitReasons.cs / WorkerSafety.cs): wait reason renewal, the felling bag to carry
         // away, the length of the path just found (targets behind long detours are skipped).
         public double WaitStamp;
@@ -293,6 +296,7 @@ public sealed partial class GameAuthority
         u.Target = 0;
         u.Delivering = false;
         u.NoDropOff = false;
+        u.BoatTrip = 0; // 0.40 (GameAuthority.Ships.cs)
         ToolsOnReset(u); // 0.15: a tool trip ends, taken material goes back (GameAuthority.ToolMaking.cs)
         u.Fetching = false; // 0.13
         var b = Brain(u);
@@ -308,7 +312,7 @@ public sealed partial class GameAuthority
     void SetIdle(Unit u)
     {
         Reset(u, UnitOrder.Idle);
-        u.Activity = UnitActivity.Idle;
+        u.Activity = AtSea(u) && u.Activity == UnitActivity.Inside ? UnitActivity.Inside : UnitActivity.Idle; // 0.40: a fisher rows home first (GameAuthority.Fishing.cs)
         JobsOnIdle(u); // 0.12: the job board finds it a job
     }
 
@@ -394,6 +398,7 @@ public sealed partial class GameAuthority
         for (int i = 0; i < list.Length; i++)
         {
             var b = list[i];
+            if (_seaUnits.Count > 0 && AtSea(b.Unit)) continue; // 0.40: a fisher on the water or the jetty (TickFishing moves him; new orders wait until he is ashore)
             if (b.Unit.Home != 0) // 0.34: asleep in a house or on the way there (GameAuthority.Sleep.cs)
             {
                 var hu = b.Unit;
@@ -471,6 +476,7 @@ public sealed partial class GameAuthority
         }
         long t2 = System.Diagnostics.Stopwatch.GetTimestamp();
         SeparateUnits(dt, list);
+        TrackDecks(list); // 0.40 (GameAuthority.Ways.cs)
         long t3 = System.Diagnostics.Stopwatch.GetTimestamp();
         FlushUnits();
         _unitSync += dt;
@@ -675,7 +681,7 @@ public sealed partial class GameAuthority
             // 0.36: the last strike dropped nothing, earlier ones did: that bag lies next to the stump.
             ItemPile near = null;
             double best = node.ReachRadius + 1.5;
-            foreach (var p in Piles.All)
+            foreach (var p in Piles.Near(node.X, node.Z, best)) // 0.40: was every pile of the world
             {
                 double d = Dist(p.X, p.Z, node.X, node.Z);
                 if (d <= best) { best = d; near = p; }
@@ -822,9 +828,10 @@ public sealed partial class GameAuthority
     void BuildStep(Unit u, UnitBrain b, double dt)
     {
         var site = Buildings.Get(u.Target);
-        if (site == null || !SiteOrRepair(site)) // 0.14: or a damaged building to repair (GameAuthority.Defense.cs)
+        if (site == null || !SiteOrRepair(site) || (u.Auto && !NextSite(site))) // 0.14: or a damaged building to repair (GameAuthority.Defense.cs)
         {
-            var next = site != null && WorkerLevel(u) <= IntelligenceRules.OrdersLevel ? null : NearestBuilding(u, SiteOrRepair, UnitRules.NextSiteRadius); // 0.30 level 0: only the ordered site
+            if (GoodsGoOn(u, b)) return; // 0.40: hands partly full of goods, another worker finished this one
+            var next = site != null && WorkerLevel(u) <= IntelligenceRules.OrdersLevel ? null : NearestBuilding(u, NextSite, UnitRules.NextSiteRadius); // 0.30 level 0: only the ordered site
             if (next == null)
             {
                 if (site != null && WorkerLevel(u) <= IntelligenceRules.OrdersLevel) OrdersEndedAtLevel0++;
@@ -838,6 +845,7 @@ public sealed partial class GameAuthority
             }
             return;
         }
+        if (!u.Auto && !NextSite(site)) ReleaseUpgrade(site); // 0.40: sent to a waiting upgrade: it starts now
         var f = site.GetFootprint();
         if (BuilderErrand(u, b, site, f, dt)) return; // 0.39: his load, upgrade material (GameAuthority.Builders39.cs)
         if (f.DistanceTo(u.X, u.Z) <= UnitRules.BuildingReach)
@@ -857,7 +865,7 @@ public sealed partial class GameAuthority
             return;
         }
         b.Timer = 0;
-        var (sx, sz) = StandAt(u, f);
+        var (sx, sz) = (PierRules.IsPier(site.Def) ? PierStand(f, u.X, u.Z) : null) ?? StandAt(u, f); // 0.40
         if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed) SetIdle(u);
     }
 
@@ -866,13 +874,13 @@ public sealed partial class GameAuthority
         var pile = Piles.Get(u.Target);
         if (u.Delivering || u.CarryCount >= WorkerCarryCapacity(u.Team))
         {
-            if (DeliverStep(u, b, dt) && pile == null) SetIdle(u);
+            if (DeliverStep(u, b, dt) && pile == null) GoodsDone(u, b); // 0.40: a builder goes back to building
             return;
         }
         if (pile == null)
         {
             if (u.CarryCount > 0) Mark(u, () => u.Delivering = true);
-            else SetIdle(u);
+            else GoodsDone(u, b);
             return;
         }
         double reach = Balancing.Current.PickupRadius;
@@ -880,8 +888,9 @@ public sealed partial class GameAuthority
         {
             StopWalking(b);
             TakeFromPile(u, pile);
+            if (GoodsNext(u, b)) return; // 0.40
             Mark(u, () => u.Delivering = u.CarryCount > 0);
-            if (u.CarryCount == 0) SetIdle(u); // nothing it can carry
+            if (u.CarryCount == 0) GoodsDone(u, b); // nothing it can carry
             return;
         }
         if (Walk(u, b, pile.X, pile.Z, reach * 0.6, dt) == WalkResult.Failed) SetIdle(u);
@@ -892,7 +901,7 @@ public sealed partial class GameAuthority
         // 0.32: an empty-handed automatic carrier takes what the store has room for (saplings first), not the full sticks
         // (an ordered one takes what lies there, as before).
         string want = u.Carry;
-        if (want == null && u.Auto && DepositOverride == null && pile.Items != null && (want = PileHaulItem(u.Team, pile)) == null) return; // nothing fits
+        if (want == null && (u.Auto || Brain(u).Goods) && DepositOverride == null && pile.Items != null && (want = PileHaulItem(u.Team, pile)) == null) return; // nothing fits
         var entry = pile.Items?.FirstOrDefault(e => e != null && e.Count > 0 && (want == null || e.Item == want));
         if (entry == null) return;
         int n = Math.Min(entry.Count, WorkerCarryCapacity(u.Team) - u.CarryCount);
@@ -919,7 +928,7 @@ public sealed partial class GameAuthority
     // ---------------------------------------------------------------- village rules (with test hooks)
 
     bool DropOffCheck(Building b) => DropOffOverride?.Invoke(b) ?? IsDropOff(b);
-    bool SiteCheck(Building b) => ConstructionSiteOverride?.Invoke(b) ?? IsConstructionSite(b);
+    bool SiteCheck(Building b) => ConstructionSiteOverride?.Invoke(b) ?? (IsConstructionSite(b) && PierSiteReady(b)); // 0.40: a pier grows from the shore (GameAuthority.Piers.cs)
     int Deposit(int team, string item, int count) => DepositOverride?.Invoke(team, item, count) ?? StoreInVillage(team, item, count); // 0.39: also the toolmaker's tools
     bool BuildWork(long id, double seconds) => BuildWorkOverride?.Invoke(id, seconds) ?? AddBuildWork(id, seconds);
 
@@ -970,7 +979,8 @@ public sealed partial class GameAuthority
             bool hostile = CombatRules.IsHostile(u); // 0.14: enemies search their own paths (closed gates), no shared cache
             if (b.Search == null)
             {
-                var cached = b.NoCache || hostile ? null : CachedPath(u.X, u.Z, x, z);
+                bool overGate = u.Up && (Ways.OverGate(u.X, u.Z) != null || Ways.OverGate(x, z) != null); // 0.40: from or to a gate's deck
+                var cached = b.NoCache || hostile || overGate ? null : CachedPath(u.X, u.Z, x, z);
                 if (cached == null && !SearchBudgetLeft())
                 {
                     u.Activity = UnitActivity.Idle;
@@ -988,8 +998,8 @@ public sealed partial class GameAuthority
                     _unitSearches++;
                     UnitStats.PathSearches++;
                     var nav = hostile ? HostileNav() : UnitNav(u.X, u.Z, x, z);
-                    var (sh, sl, son) = UnitStand(u.X, u.Z, nav.Ground); // 0.37: on a wall walk or stairs (GameAuthority.Ways.cs)
-                    b.Search = new NavSearch(nav, u.X, u.Z, sh, sl, son, x, z, UnitGoalLevel(x, z), UnitSearchBudget) { HeuristicWeight = UnitSearchWeight };
+                    var (sh, sl, son) = UnitStand(u.X, u.Z, nav.Ground, u.Up); // 0.37: on a wall walk or stairs (GameAuthority.Ways.cs)
+                    b.Search = new NavSearch(nav, u.X, u.Z, sh, sl, son, x, z, UnitGoalLevel(x, z, u.Up), UnitSearchBudget) { HeuristicWeight = UnitSearchWeight };
                     _unitSearchTicks += System.Diagnostics.Stopwatch.GetTimestamp() - t0;
                 }
             }
@@ -1005,7 +1015,7 @@ public sealed partial class GameAuthority
                 if (s.Path.Count == 0) return Fail(u, b);
                 b.Path = s.Path;
                 NotePath(b, u.X, u.Z, x, z, s.Path); // 0.36: long detours are skipped by automatic gatherers
-                if (!b.NoCache && !hostile) StorePath(u.X, u.Z, x, z, s);
+                if (!b.NoCache && !hostile && !(u.Up && Ways.OverGate(x, z) != null)) StorePath(u.X, u.Z, x, z, s);
                 b.NoCache = false;
             }
             b.PathIndex = 0;

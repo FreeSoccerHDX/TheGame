@@ -8,8 +8,8 @@ using ModularSandbox.World;
 namespace ModularSandbox.UI;
 
 /// <summary>
-/// 0.39: the part of the Schmelze's and the Köhlerei's window with the fuel order (up/down, on/off per fuel; only the
-/// Schmelze) and "Mindestbestand Holz". Sends BuildingSettingsCommand and shows the mirrored building, so every client
+/// 0.39: the part of the Schmelze's, the Köhlerei's and (0.40) the Dampfmaschine's window with the fuel order (up/down,
+/// on/off per fuel; not the Köhlerei) and "Mindestbestand Holz". Sends BuildingSettingsCommand and shows the mirrored building, so every client
 /// sees the same; the server refuses players without rights.
 /// </summary>
 public partial class FuelSection : PanelContainer, IBuildingWindowSection
@@ -18,7 +18,7 @@ public partial class FuelSection : PanelContainer, IBuildingWindowSection
 
     readonly VBoxContainer _fuelBox;
     readonly List<(Label Text, Button Up, Button Down, Button Toggle)> _rows = new();
-    readonly Label _reserve;
+    readonly Label _reserve, _title;
     readonly Button _less, _more;
     List<string> _order = new();
     WorldSession _session;
@@ -49,9 +49,8 @@ public partial class FuelSection : PanelContainer, IBuildingWindowSection
         AddChild(col);
         _fuelBox = CraftingStyle.Quiet(UiTheme.VBox(3));
         col.AddChild(_fuelBox);
-        var title = CraftingStyle.Text("Brennstoff (von oben nach unten)", 13, UiTheme.AccentHover, bold: true);
+        var title = _title = CraftingStyle.Text("Brennstoff (von oben nach unten)", 13, UiTheme.AccentHover, bold: true);
         title.MouseFilter = MouseFilterEnum.Pass;
-        title.TooltipText = "Die Schmelze verfeuert den obersten erlaubten Brennstoff, den es gibt.\nIst er aufgebraucht, nimmt sie den nächsten.";
         _fuelBox.AddChild(title);
         for (int i = 0; i < SmeltRules.Fuels.Count; i++)
         {
@@ -106,8 +105,7 @@ public partial class FuelSection : PanelContainer, IBuildingWindowSection
     public void ShowFor(Building b, BuildingDef def, WorldSession session)
     {
         _session = session;
-        var process = SmeltRules.Of(def?.Id);
-        Visible = b != null && b.Construction == null && process != null;
+        Visible = b != null && b.Construction == null && SmeltRules.HasReserve(def?.Id);
         if (!Visible)
         {
             _buildingId = 0;
@@ -117,15 +115,16 @@ public partial class FuelSection : PanelContainer, IBuildingWindowSection
         _buildingId = b.Id;
         int team = VillageRules.TeamOf(b);
         int Stock(string item) => session?.Village?.Count(team, item) ?? 0;
-        _fuelBox.Visible = process.NeedsFuel;
+        _fuelBox.Visible = SmeltRules.HasFuelOrder(def.Id);
+        _title.TooltipText = $"Die {def.Name} verfeuert den obersten erlaubten Brennstoff, den es gibt.\nIst er aufgebraucht, nimmt sie den nächsten.";
         _order = SmeltRules.OrderOf(b);
         for (int i = 0; i < _rows.Count && i < _order.Count; i++)
         {
             string item = _order[i];
             var (text, up, down, toggle) = _rows[i];
             bool on = BuildingToggleRules.Enabled(b, item);
-            text.Text = $"{i + 1}. {ItemDatabase.NameOf(item)} ({SmeltRules.BurnSeconds(item):0.#} s) · Lager {Stock(item)}";
-            text.TooltipText = toggle.TooltipText = SmeltRules.FuelTooltip(item);
+            text.Text = $"{i + 1}. {ItemDatabase.NameOf(item)} ({SmeltRules.BurnSeconds(b, item):0.#} s) · Lager {Stock(item)}";
+            text.TooltipText = toggle.TooltipText = SmeltRules.FuelTooltip(b, item);
             text.Modulate = on ? Colors.White : new Color(1, 1, 1, 0.5f);
             up.Disabled = i == 0;
             down.Disabled = i == _order.Count - 1;

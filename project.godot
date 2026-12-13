@@ -1,13 +1,13 @@
 ; Engine configuration file.
-; Modulare Sandbox â€“ Prototyp zu Konzeptstand 2.0
+; Gnomeworks - Prototyp zu Konzeptstand 2.0
 
 config_version=5
 
 [application]
 
-config/name="Modulare Sandbox"
+config/name="Gnomeworks"
 config/description="Prototyp: HauptmenÃ¼, Welt anlegen und laden, prozedurale Chunk-Welt, Spielfigur, Abbauen und Inventar, Optionen, Musik und Sounds, Updates (Konzeptstand 2.0)"
-config/version="0.39.0"
+config/version="0.40.0"
 run/main_scene="res://scenes/Main.tscn"
 run/flush_stdout_on_print=true
 config/use_custom_user_dir=true

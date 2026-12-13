@@ -192,7 +192,7 @@ public static class CrashRules
     /// <summary>A shutdown this long after the last sign of life took the game with it (Windows waits some seconds for programs).</summary>
     public static readonly TimeSpan ShutdownWindow = TimeSpan.FromSeconds(90);
 
-    static readonly string[] Unwatched = { "shots", "mp-test", "server", "bench-units", "bench-load", "bench-clients", "load-probe", "update-test-zip" };
+    static readonly string[] Unwatched = { "shots", "mp-test", "server", "bench-units", "bench-load", "bench-clients", "bench-perf40", "load-probe", "update-test-zip" };
 
     /// <summary>Tests, benchmarks and servers leave no marker (--crash-dir switches it on for tests of the crash log itself).</summary>
     public static bool Watches(Func<string, bool> hasArg, bool headless, bool debugger) =>
@@ -322,7 +322,7 @@ public static class CrashRules
         string Or(string v, string none = "unbekannt") => string.IsNullOrWhiteSpace(v) ? none : v;
         string Indent(string text) => string.Concat(text.Replace("\r", "").Split('\n').Select(l => $"  {l}\n"));
         var b = new StringBuilder();
-        b.Append("Modulare Sandbox – Absturzbericht\n");
+        b.Append("Gnomeworks – Absturzbericht\n");
         b.Append("Diese Datei bleibt auf deinem PC. Sie wird nirgendwohin geschickt.\n\n");
         b.Append($"Version: {Or(s.Version)}\n");
         b.Append($"Absturz: {When(app?.TimeUtc ?? dotnet?.TimeUtc ?? s.BeatUtc)}\n");

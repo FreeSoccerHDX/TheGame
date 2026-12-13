@@ -194,7 +194,11 @@ public sealed partial class GameAuthority
             Sink?.Send(netId, new NoticeEvent(SkillRules.TextAbilityLocked, true));
             return;
         }
-        if (p.Vitals.Health <= 0 || HeroIsDown(netId) || p.Swimming) return;
+        if (p.Vitals.Health <= 0 || HeroIsDown(netId) || p.Swimming) // 0.40: say why (silent before)
+        {
+            Sink?.Send(netId, new NoticeEvent($"{a.Name}: {(p.Swimming && p.Vitals.Health > 0 ? SkillRules.TextAbilitySwimming : SkillRules.TextAbilityDown)}", true));
+            return;
+        }
         double now = Changes.Now, left = AbilityCooldown(netId, a.Id);
         if (left > 1e-6)
         {
@@ -208,6 +212,11 @@ public sealed partial class GameAuthority
             var weapon = CombatRules.HeroWeapon(p.Inventory);
             float damage = (float)(HeroDamage(netId, weapon.Damage) * Math.Max(0, a.Value));
             var targets = Units.All.Where(u => CombatRules.IsHostile(u) && Distance(p, u.X, u.Z) <= a.Radius + CombatRules.RadiusOf(u)).ToList();
+            if (targets.Count == 0) // 0.40: nobody there: nothing is used up (before: the cooldown ran for nothing)
+            {
+                Sink?.Send(netId, new NoticeEvent($"{a.Name}: {SkillRules.TextAbilityNoEnemy}", true));
+                return;
+            }
             foreach (var u in targets)
             {
                 Provoke(u, 0, netId, p.X, p.Z);
@@ -225,8 +234,8 @@ public sealed partial class GameAuthority
             RebuildWorkAuras();
         }
         _abilityReady[(netId, a.Id)] = now + a.Cooldown;
-        string text = a.Id == AbilityDef.Whirl
-            ? (hits == 0 ? $"{a.Name}: {SkillRules.TextAbilityNoEnemy}" : $"{a.Name}: {hits} Gegner getroffen")
+        string text = a.Id == AbilityDef.Whirl ? $"{a.Name}: {hits} Gegner getroffen"
+            : hits == 0 && a.HeroDamage > 0 ? $"{a.Name}: {AttributeFormat.Number(a.Duration, 0)} s lang {AttributeFormat.Number(a.HeroDamage, 0)} % mehr Schaden" // 0.40: no workers here (caves)
             : hits == 0 ? $"{a.Name}: {AttributeFormat.Number(a.Duration, 0)} s lang arbeiten Arbeiter in deiner Nähe schneller (gerade ist keiner da)"
             : $"{a.Name}: {hits} Arbeiter in der Nähe arbeiten {AttributeFormat.Number(a.Duration, 0)} s lang schneller";
         Sink?.Send(netId, new NoticeEvent(text, false));
@@ -234,6 +243,9 @@ public sealed partial class GameAuthority
         AbilityUsed?.Invoke(netId, a.Id, hits);
         SendProgress(netId);
     }
+
+    /// <summary>0.40: damage of the hero while his Kampfschrei works (data/skills.json "heroDamage").</summary>
+    double CryDamageFactor(int netId) => WarCryActive(netId) ? 1 + Math.Max(0, SkillDatabase.Ability(AbilityDef.WarCry)?.HeroDamage ?? 0) / 100 : 1;
 
     void DebugHeroXp(int netId, int amount)
     {

@@ -267,6 +267,7 @@ public partial class Main
             var f = Footprint.Of(def, bx + dx, bz + dz, 0);
             // Keep a 1 m gap to other buildings, so workers can walk around.
             if (_session.Buildings.All.Any(o => o.GetFootprint().Overlaps(new Footprint(f.X0 - 1, f.Z0 - 1, f.W + 2, f.D + 2)))) continue;
+            if (def.Id == FoodRules.Fisher && _world.Fishers.Preview(def, bx + dx, bz + dz, 0).Site == null) continue; // 0.40: water for his boat
             if (CheckPlacementNoReach(def, bx + dx, bz + dz) == null) return (bx + dx, bz + dz);
         }
         return null;

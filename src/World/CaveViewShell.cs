@@ -35,7 +35,8 @@ public partial class CaveView
     /// <summary>The lantern light at the hero is on (tests).</summary>
     public bool LanternOn => _lantern != null && _lantern.Visible;
 
-    static StandardMaterial3D _shellMat, _stalMat, _mushStem, _mushCap, _glowCap, _stoneMat, _boneMat, _vineMat, _webMat, _puddleMat, _mossMat, _crystalA, _crystalB;
+    static StandardMaterial3D _shellMat, _stalMat, _mushStem, _mushCap, _glowCap, _stoneMat, _boneMat, _vineMat, _webMat, _mossMat, _crystalA, _crystalB;
+    static ShaderMaterial _puddleMat; // 0.40
 
     /// <summary>Starts (or finds) the build of a cave's shell on a worker thread.</summary>
     Task<ShellData> ShellTask(CaveSite s)
@@ -325,11 +326,7 @@ public partial class CaveView
         VertexColorUseAsAlbedo = true, Roughness = 0.5f, EmissionEnabled = true, Emission = new Color(0.35f, 0.95f, 0.85f), EmissionEnergyMultiplier = 1.1f,
     };
     static Material BoneMat() => _boneMat ??= new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = 0.7f };
-    static Material PuddleMat() => _puddleMat ??= new StandardMaterial3D
-    {
-        AlbedoColor = new Color(0.07f, 0.065f, 0.06f, 0.8f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.06f, Metallic = 0.25f,
-        MetallicSpecular = 0.8f,
-    };
+    static Material PuddleMat() => _puddleMat ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/cave_puddle.gdshader") }; // 0.40: no sun, no sky in cave water
     static Material CrystalA() => _crystalA ??= new StandardMaterial3D
     {
         AlbedoColor = new Color(0.72f, 0.5f, 1f), Roughness = 0.15f, Metallic = 0.2f, EmissionEnabled = true, Emission = new Color(0.55f, 0.3f, 1f), EmissionEnergyMultiplier = 1.2f,

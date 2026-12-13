@@ -19,7 +19,7 @@ public static class PortalTests
 
     public static void Register(Action<string, Action> add)
     {
-        add("portals 0.37: Portal 3×3 in „Dorf“ (age Dorf), destructible, opens its window; fee 100 Nahrung/10 Stein/50 Holz, 400 m; research cheaper and farther", Data);
+        add("portals 0.37: Portal 6×3 (0.40) in „Dorf“ (age Dorf), destructible, opens its window; fee 100 Nahrung/10 Stein/50 Holz, 400 m; research cheaper and farther", Data);
         add("portals 0.37: the hero travels to an own portal in range (fee from the store), refused: too far, no fee, not at the portal; Heimportal at any distance", Travel);
         add("portals 0.37: „Als Heimportal binden“ is synced (coarse key) and saved (sync = capture); commands and events cross the net", BindAndSave);
         add("portals 0.37: no portal within 75 m of a bandit camp, an NPC settlement or a clan at war (authority and the shared rule)", Placement);
@@ -93,7 +93,7 @@ public static class PortalTests
     {
         LoadData();
         var def = BuildingDatabase.Get(PortalRules.Portal);
-        Assert.True(def != null && def.SizeX == 3 && def.SizeZ == 3 && def.Category == "Dorf" && def.Age == "age.village", "portal data");
+        Assert.True(def != null && def.SizeX == 6 && def.SizeZ == 3 && def.Category == "Dorf" && def.Age == "age.village", "portal data");
         Assert.True(DefenseRules.Destructible(def) && DefenseRules.MinHealth(def) == 0f, "a portal can be destroyed");
         Assert.Equal(BuildingUse.Portal, BuildingUseRules.UseOf(def), "a click opens the portal window");
         var fee = PortalRules.Fee(0);
@@ -128,7 +128,8 @@ public static class PortalTests
         a.Handle(Me, new PortalCommand("travel", from.Id, far.Id));
         Assert.True(s.Notices.Any(n => n.StartsWith("Das Ziel liegt außerhalb der Reichweite")), "600 m is out of range: " + string.Join("; ", s.Notices));
         a.Handle(Me, new PortalCommand("travel", from.Id, near.Id));
-        Assert.True(a.TryGetPosition(Me, out double x, out double z) && Math.Abs(x - 201.5) < 3 && z < 0 && z > -4, /* 0.39: the front side (rotation 0: north) */ $"hero in front of the target ({x:0.0}, {z:0.0})");
+        Run(a, 3); // 0.40: the warm-up (PortalTests40)
+        Assert.True(a.TryGetPosition(Me, out double x, out double z) && Math.Abs(x - 203) < 0.1 && z < 0 && z > -4, /* 0.39: the front side (rotation 0: north) */ $"hero in front of the target ({x:0.0}, {z:0.0})");
         Assert.Equal(1, used, "one trip");
         Assert.True(s.Events.OfType<PortalTravelEvent>().Any(e => e.NetId == Me && e.From == from.Id && e.To == near.Id), "travel event");
         Assert.True(food0 - a.Village.Count(Team, VillageRules.Food) >= 100 && stone0 - a.Village.Count(Team, "item.stone") == 10 && wood0 - a.Village.Count(Team, "item.wood") == 50, "fee paid from the store");
@@ -140,6 +141,7 @@ public static class PortalTests
         a.Handle(Me, new PortalCommand("bind", from.Id, far.Id));
         Assert.Equal(far.Id, from.PortalHome, "bound");
         a.Handle(Me, new PortalCommand("travel", from.Id, far.Id));
+        Run(a, 3);
         Assert.True(a.TryGetPosition(Me, out x, out _) && x > 590, "Heimportal reached at 600 m: " + x);
         // Research: farther range.
         a.Handle(Me, new DebugTechCommand("tech.portal_range"));

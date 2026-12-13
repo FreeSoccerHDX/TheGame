@@ -51,7 +51,7 @@ public sealed partial class GameAuthority
         void Reg(string def, WorkplaceTick tick) => RegisterWorkplace(def, tick);
         Reg(FoodRules.Field, (a, u, b, dt) => a.FieldWork(u, b, dt));
         Reg(FoodRules.Mill, (a, u, b, dt) => a.MillWork(u, b, dt));
-        Reg(FoodRules.Fisher, (a, u, b, dt) => a.TripWork(u, b, dt));
+        Reg(FoodRules.Fisher, (a, u, b, dt) => a.FisherWork(u, b, dt)); // 0.40: with boats (GameAuthority.Fishing.cs)
         Reg(FoodRules.Hunter, (a, u, b, dt) => a.TripWork(u, b, dt));
         Reg(FoodRules.Gatherer, (a, u, b, dt) => a.TripWork(u, b, dt));
         Reg(FoodRules.Forester, (a, u, b, dt) => a.ForesterPlantWork(u, b, dt)); // 0.13: saplings from the store (GameAuthority.Forestry.cs)

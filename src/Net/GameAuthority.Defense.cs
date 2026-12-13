@@ -110,7 +110,21 @@ public sealed partial class GameAuthority
     /// <summary>A dragged wall line: every free cell of the line becomes a segment (paid one by one; stops when the material runs out).</summary>
     void PlaceWall(int netId, Player p, PlaceWallCommand c)
     {
-        var def = BuildingDatabase.Get(c.Def);
+        _heldStock = new HashSet<string>(); // 0.40: the stock goes out once for the whole line (SyncVillage)
+        _heldTeam = TeamOf(netId);
+        try
+        {
+            PlaceLine(netId, p, c);
+        }
+        finally
+        {
+            ReleaseStock();
+        }
+    }
+
+    void PlaceLine(int netId, Player p, PlaceWallCommand c)
+    {
+        var def = BuildingDatabase.Resolve(c.Def); // 0.40: a retired type (building.wall_walk) gives its replacement
         if (!WayRules.IsLine(def)) return; // 0.37: paths are drawn as lines too (src/Game/Ways.cs)
         int team = TeamOf(netId);
         string locked = BuildingLocked(team, def);
@@ -127,12 +141,22 @@ public sealed partial class GameAuthority
         }
         var positions = new List<(double, double)>();
         foreach (var other in _players.Values) positions.Add((other.X, other.Z));
+        var ground = GroundAt == null ? null : GridGround; // 0.40: heights on the half-metre grid from memory, the preview asked for them already
         int rotation = Math.Abs(c.X1 - c.X0) >= Math.Abs(c.Z1 - c.Z0) ? 0 : 1;
         int placed = 0, replaced = 0;
         var line = new List<Building>(); // 0.36: the whole line goes out in one event (BuildingsPlacedEvent)
         bool shortOf = false, far = false;
         // 0.38: a path line may be wider and fills its diagonal steps (PathLines.Cells); walls stay one cell.
-        var cells = WayRules.IsPath(def) ? PathLines.Cells(c.X0, c.Z0, c.X1, c.Z1, c.Width) : DefenseRules.LineCells(c.X0, c.Z0, c.X1, c.Z1);
+        var cells = WayRules.IsStrip(def) ? PathLines.Cells(c.X0, c.Z0, c.X1, c.Z1, c.Width) : DefenseRules.LineCells(c.X0, c.Z0, c.X1, c.Z1);
+        if (PierRules.IsPier(def)) // 0.40: connected to the shore, built outward (GameAuthority.Piers.cs)
+        {
+            cells = PierLine(def, cells, rotation, positions);
+            if (cells.Count == 0)
+            {
+                BuildRejected(netId, PierRules.TextNoShore);
+                return;
+            }
+        }
         foreach (var (cx, cz) in cells)
         {
             var f = Footprint.Of(def, cx, cz, rotation);
@@ -141,7 +165,7 @@ public sealed partial class GameAuthority
                 far = true;
                 continue;
             }
-            if (PlacementProblem(def, cx, cz, rotation, GroundAt, Nodes, Changes, Buildings, positions) != null || ReplacesForeign(def, f, team)) continue;
+            if (PlacementProblem(def, cx, cz, rotation, ground, Nodes, Changes, Buildings, positions) != null || ReplacesForeign(def, f, team)) continue;
             if (!BuildRules.CanAfford(def, p.Inventory, Village?.Of(team)))
             {
                 shortOf = true;
@@ -161,6 +185,7 @@ public sealed partial class GameAuthority
             Events?.Publish(new BuildingPlaced(netId, building.Id, building.Def));
             placed++;
         }
+        ReleaseStock(); // before the line: clients look at the stock when it arrives
         if (line.Count > 0)
         {
             // 0.36: one event for the whole line (one packet, one sound on the placing client), then the sites call workers.
@@ -184,7 +209,7 @@ public sealed partial class GameAuthority
 
     /// <summary>0.31: the spot holds a defence building of another team that this one would replace (not allowed).</summary>
     bool ReplacesForeign(BuildingDef def, Footprint f, int team) =>
-        def?.Defense != null && Buildings.All.Any(b => b.Level == 0 && VillageRules.TeamOf(b) != team && DefenseRules.Replaces(def, BuildingDatabase.Get(b.Def)) && b.GetFootprint().Overlaps(f));
+        def?.Defense != null && Buildings.Near(f.CenterX, f.CenterZ, f.W + f.D).Any(b => b.Level == 0 && VillageRules.TeamOf(b) != team && DefenseRules.Replaces(def, BuildingDatabase.Get(b.Def)) && b.GetFootprint().Overlaps(f));
 
     /// <summary>
     /// A gate (0.31: or a tower, or a wall of a higher tier) goes over defence buildings it replaces
@@ -193,18 +218,14 @@ public sealed partial class GameAuthority
     int ReplaceWalls(BuildingDef def, Footprint f, int team)
     {
         if (def?.Defense == null) return 0;
-        var gone = Buildings.All.Where(b => b.Level == 0 && VillageRules.TeamOf(b) == team && DefenseRules.Replaces(def, BuildingDatabase.Get(b.Def)) && b.GetFootprint().Overlaps(f)).ToList();
+        var gone = Buildings.Near(f.CenterX, f.CenterZ, f.W + f.D).Where(b => b.Level == 0 && VillageRules.TeamOf(b) == team && DefenseRules.Replaces(def, BuildingDatabase.Get(b.Def)) && b.GetFootprint().Overlaps(f)).ToList();
         var keys = new List<string>();
         foreach (var b in gone)
         {
             Buildings.Remove(b.Id);
             Sink?.Broadcast(new BuildingRemovedEvent(b.Id, 0));
             Events?.Publish(new BuildingRemoved(0, b.Id, b.Def));
-            foreach (var c in BuildPriceRules.Refund(b, BuildingDatabase.Get(b.Def))) // 0.39: what was paid
-            {
-                StockAdd(team, c.Item, c.Amount); // 0.15: never above the capacity
-                keys.Add(c.Item);
-            }
+            RefundCost(b, team, BuildPriceRules.Refund(b, BuildingDatabase.Get(b.Def)), 1, keys); // 0.39: what was paid; 0.40: what has no room lies beside it
         }
         if (keys.Count > 0) SyncVillage(team, keys.ToArray());
         return gone.Count;

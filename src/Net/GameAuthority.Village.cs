@@ -376,15 +376,16 @@ public sealed partial class GameAuthority
         GainXp(netId, SkillDatabase.Data.Xp.BuildStrike);
         if (DemolishRules.Running(b)) // 0.34: the hero tears it down (GameAuthority.Demolish.cs)
         {
-            AddDemolishWork(b, work);
+            AddDemolishWork(b, work, hero: netId);
             return;
         }
         if (b.Construction == null && !DefenseRules.NeedsRepair(b)) // 0.15: the hero builds on an upgrade (GameAuthority.Upgrades.cs)
         {
+            ReleaseUpgrade(b); // 0.40: it does not wait for its turn any more
             HeroSupplyUpgrade(netId, p, b); // 0.36: reserved materials; the hero's own ones count (GameAuthority.Economy36.cs)
             string kind = b.UpgradeKind;
             if (AddUpgradeWork(b, work))
-                Sink?.Send(netId, new NoticeEvent(kind != null ? $"{StoreRules.KindName(kind)}: {BuildingDatabase.Get(b.Def)?.Name ?? b.Def} ist jetzt Stufe {StoreRules.LevelOf(b, kind)}"
+                Sink?.Send(netId, new NoticeEvent(kind != null ? $"{UpgradeLines.NameOf(kind)}: {BuildingDatabase.Get(b.Def)?.Name ?? b.Def} ist jetzt Stufe {UpgradeLines.Done(b, kind)}"
                     : $"{BuildingDatabase.Get(b.Def)?.Name ?? b.Def} ist jetzt Stufe {UpgradeRules.Level(b)}", false));
             return;
         }
@@ -479,11 +480,7 @@ public sealed partial class GameAuthority
         RefundTroops(b, team, keys); // 0.30: queued soldiers (GameAuthority.Military.cs)
         bool site = b.Construction != null;
         if (site)
-            foreach (var c in BuildPriceRules.Refund(b, def)) // 0.39: what was paid
-            {
-                StockAdd(team, c.Item, c.Amount); // 0.15: never above the capacity
-                keys.Add(c.Item);
-            }
+            RefundCost(b, team, BuildPriceRules.Refund(b, def), 1, keys); // 0.39: what was paid; 0.40: what has no room lies beside it
         if (keys.Count > 0) SyncVillage(team, keys.ToArray());
         SyncPopulation(team, force: false);
         return site;
@@ -507,10 +504,26 @@ public sealed partial class GameAuthority
     void SyncVillage(int team, params string[] keys)
     {
         if (Village == null || keys == null || keys.Length == 0) return;
+        if (_heldStock != null && team == _heldTeam)
+        {
+            _heldStock.UnionWith(keys);
+            return;
+        }
         var items = new Dictionary<string, int>();
         foreach (var k in VillageRules.ExpandKeys(keys).Distinct()) items[k] = Village.RawCount(team, k); // 0.15: Food = every food item + its change entry
         var (w, cap) = Village.Population(team);
         Sink?.Broadcast(new VillageEvent(team, items, w, cap) { Soldiers = Village.Soldiers(team) }); // 0.31: soldiers apart
+    }
+
+    /// <summary>0.40: while a wall line is placed, the changed stock items of its team are collected and sent as one event.</summary>
+    HashSet<string> _heldStock;
+    int _heldTeam;
+
+    void ReleaseStock()
+    {
+        var keys = _heldStock;
+        _heldStock = null;
+        if (keys?.Count > 0) SyncVillage(_heldTeam, keys.ToArray());
     }
 
     /// <summary>Updates workers and population limit of a team; broadcasts when they changed (or always with force).</summary>

@@ -128,6 +128,9 @@ public sealed class CaveWorld
     readonly Func<double, double, float> _baseHeight;
     /// <summary>0.35: the old terrain heights (WorldGenerator.LegacyBaseHeight): the 0.16 places and the spawn are searched on them.</summary>
     readonly Func<double, double, float> _legacyHeight;
+    /// <summary>0.40 (map types): the world spawn, and whether a place can be reached on foot from it (the first cave); null = the continent's search.</summary>
+    readonly Func<(double X, double Z)> _spawn;
+    readonly Func<double, double, bool> _home;
     readonly double _worldMinX, _worldMaxX, _worldMinZ, _worldMaxZ, _halfMin, _edgeWidth;
     readonly int _seed;
     readonly CaveData _data;
@@ -168,8 +171,11 @@ public sealed class CaveWorld
     /// Entrances are searched on first use of <see cref="Sites"/>.
     /// </summary>
     public CaveWorld(int seed, double minX, double maxX, double minZ, double maxZ, double halfMin, double edgeWidth,
-        Func<double, double, float> baseHeight, CaveData data = null, Func<double, double, float> legacyHeight = null)
+        Func<double, double, float> baseHeight, CaveData data = null, Func<double, double, float> legacyHeight = null,
+        Func<(double X, double Z)> spawn = null, Func<double, double, bool> home = null)
     {
+        _spawn = spawn;
+        _home = home;
         _data = data ?? CaveDatabase.Data;
         _seed = seed;
         _baseHeight = baseHeight;
@@ -392,7 +398,7 @@ public sealed class CaveWorld
     /// </summary>
     List<(double X, double Z, float F)> Search(EntranceTest test, bool avoidBlocked)
     {
-        var (spX, spZ) = SpawnOf();
+        var (spX, spZ) = _spawn?.Invoke() ?? SpawnOf();
         double inner = _halfMin - _edgeWidth * 0.5;
         double lo = Math.Max(_worldMinX, -inner), hi = Math.Min(_worldMaxX, inner);
         double loZ = Math.Max(_worldMinZ, -inner), hiZ = Math.Min(_worldMaxZ, inner);
@@ -415,7 +421,7 @@ public sealed class CaveWorld
         }
         var picked = new List<(double X, double Z, float F)>();
         // The first cave near the spawn: the coarse grid has only a few samples there, so search finely.
-        var near = cands.Where(c => c.Spawn <= _data.FirstNear).OrderBy(c => c.Spawn).FirstOrDefault();
+        var near = cands.Where(c => c.Spawn <= _data.FirstNear).OrderBy(c => c.Spawn).FirstOrDefault(c => _home == null || _home(c.X, c.Z)); // 0.40: on the spawn's land
         if (near.Spawn <= 0)
         {
             const double fine = 12;
@@ -428,6 +434,7 @@ public sealed class CaveWorld
                 double ds = Math.Sqrt((ex - spX) * (ex - spX) + (ez - spZ) * (ez - spZ));
                 if (ds < _data.SpawnClear || ds > _data.FirstNear || (near.Spawn > 0 && ds >= near.Spawn)) continue;
                 if (blocked != null && blocked(ex, ez)) continue;
+                if (_home != null && !_home(ex, ez)) continue; // 0.40
                 near = (ex, ez, f, ds, 1UL);
             }
         }

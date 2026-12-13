@@ -236,10 +236,13 @@ public partial class Main
     {
         var p = _world.Player;
         (double SX, double SZ, double TX, double TZ, NavSearch Nav)? open = null, closed = null;
+        var heroNav = new NavWorld { Ground = p.GroundAt, MaxGrade = PlayerCharacter.MaxGrade };
+        int tried = 0;
         foreach (var c in Cliffs(gen, x, z))
         {
             if (open == null && c.Nav.Status == NavStatus.Found && c.Nav.Length < 90) open = c;
-            if (closed == null && c.Nav.Status == NavStatus.Partial) closed = c;
+            // 0.40: the hero searches much farther than units: only a cliff he finds no way round either.
+            if (closed == null && c.Nav.Status == NavStatus.Partial && tried++ < 8 && NavSearch.RunHero(heroNav, c.SX, c.SZ, p.GroundAt(c.SX, c.SZ), 0, false, c.TX, c.TZ).Status == NavStatus.Partial) closed = c;
             if (open != null && closed != null) break;
         }
         if (open is not { } o)

@@ -39,7 +39,7 @@ public static class DisplayTexts
         ["building.house"] = "Im Haus",
         ["building.school"] = "In der Schule",
         ["building.mill"] = "In der Mühle",
-        ["building.fisher"] = "In der Fischerhütte",
+        ["building.fisher"] = "Auf dem Wasser",
         ["building.hunter"] = "In der Jagdhütte",
         ["building.gatherer"] = "In der Sammlerhütte",
         ["building.forester"] = "Im Försterhaus",
@@ -58,6 +58,7 @@ public static class DisplayTexts
         ["building.woodcutter_hut"] = "In der Holzfällerhütte",
         ["building.smelter"] = "In der Schmelze", // 0.39
         ["building.charcoal_kiln"] = "In der Köhlerei",
+        ["building.harbour"] = "Im Hafen", // 0.40
     };
 
     /// <summary>
@@ -86,8 +87,9 @@ public static class DisplayTexts
         int empty = (v.Food <= 0f ? 1 : 0) + (v.Water <= 0f ? 1 : 0);
         if (empty > 0) return v.Health > b.HealthMinimum ? -b.HealthLossPerSecond * 0.5f * empty : 0f;
         if (v.Health <= 0f) return 0f; // down (GameAuthority.HeroDown.cs)
-        if (v.Food > b.HealthRegenAbove && v.Water > b.HealthRegenAbove && v.Health < PlayerVitals.Max) return b.HealthRegenPerSecond;
-        return 0f;
+        float meal = v.MealWorks && v.Health < PlayerVitals.Max ? v.MealRegen : 0f; // 0.40: MealBuff.cs
+        if (v.Food > b.HealthRegenAbove && v.Water > b.HealthRegenAbove && v.Health < PlayerVitals.Max) return b.HealthRegenPerSecond + meal;
+        return meal;
     }
 
     /// <summary>"+0,1/s", "−0,5/s" (points of the shown bar per second; <paramref name="scale"/> = shown max / 100); "" at 0.</summary>

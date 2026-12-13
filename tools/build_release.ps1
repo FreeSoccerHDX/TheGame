@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    0.35: builds the player releases of Modulare Sandbox (Godot .NET export) and the source zip.
+    0.35: builds the player releases of Gnomeworks (Godot .NET export) and the source zip.
 
 .DESCRIPTION
     Output (OutDir), <version> from project.godot:
@@ -14,7 +14,7 @@
       start-server.sh                        the Linux server script as a separate asset (wget it onto a bare server)
     Every zip has one top-level folder "ModularSandbox/". Nothing is uploaded. Upload (by the lead):
       gh release create v<version> <OutDir>\ModularSandbox-<version>-windows.zip <OutDir>\ModularSandbox-<version>-linux.zip
-         <OutDir>\ModularSandbox-<version>.zip <OutDir>\start-server.sh --repo FreeSoccerHDX/TheGame --title "Modulare Sandbox <version>" --notes-file notes.md
+         <OutDir>\ModularSandbox-<version>.zip <OutDir>\start-server.sh --repo FreeSoccerHDX/TheGame --title "Gnomeworks <version>" --notes-file notes.md
 
     Export: Godot (console exe) --headless --export-release "<preset>" (export_presets.cfg: "Windows Desktop", "Linux").
     The .NET part is published self-contained, so it needs the runtime pack Microsoft.NETCore.App.Runtime.<rid>
@@ -64,7 +64,7 @@ foreach ($line in [System.IO.File]::ReadAllLines((Join-Path $ProjectDir 'project
     if ($section -eq 'application' -and $t -match '^config/version\s*=\s*"([^"]*)"') { $version = $Matches[1].Trim() }
 }
 if (-not $version -or $version -notmatch '^\d+(\.\d+)*([-+][0-9A-Za-z.-]+)?$') { throw "No valid application/config/version in project.godot" }
-Write-Host "Modulare Sandbox $version -> $OutDir"
+Write-Host "Gnomeworks $version -> $OutDir"
 
 # ---------------------------------------------------------------- .NET runtime packs (offline export)
 $rids = @{ windows = 'win-x64'; linux = 'linux-x64' }
@@ -216,7 +216,7 @@ foreach ($p in $Platforms) {
         foreach ($s in @('start.sh', 'start-server.sh')) { Copy-Text (Join-Path $dist $s) (Join-Path $root $s); $exec += $s }
         Copy-Text (Join-Path $dist 'modsandbox.service') (Join-Path $root 'modsandbox.service')
     }
-    [System.IO.File]::WriteAllText((Join-Path $root 'build_info.txt'), "# Modulare Sandbox player build (read by the in-game updater)`nname=ModularSandbox`nversion=$version`nplatform=$p`n", $utf8)
+    [System.IO.File]::WriteAllText((Join-Path $root 'build_info.txt'), "# Gnomeworks player build (read by the in-game updater)`nname=ModularSandbox`nversion=$version`nplatform=$p`n", $utf8)
     $manifest = New-Object System.Text.StringBuilder
     [void]$manifest.Append("# ModularSandbox $version ($p) - files of this build`n")
     foreach ($f in (Get-RelFiles $root)) { [void]$manifest.Append($f.Rel + "`n") }
@@ -242,5 +242,5 @@ if (-not $SkipSource) {
 Write-Host ''
 $results | Format-Table Asset, MB, Files -AutoSize | Out-String | Write-Host
 $assets = ($results | ForEach-Object { '"' + $_.Path + '"' }) -join ' '
-Write-Host "Upload: gh release create v$version $assets --repo FreeSoccerHDX/TheGame --title `"Modulare Sandbox $version`" --notes-file notes.md"
+Write-Host "Upload: gh release create v$version $assets --repo FreeSoccerHDX/TheGame --title `"Gnomeworks $version`" --notes-file notes.md"
 $results | ForEach-Object { $_.Path }

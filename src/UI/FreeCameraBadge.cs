@@ -21,6 +21,7 @@ public partial class FreeCameraBadge : PanelContainer
         {
             b = new FreeCameraBadge { Name = "FreeCamera", Visible = false };
             hud.AddChild(b);
+            hud.MoveChild(b, 0); // 0.40: behind the windows (far buildings open theirs in the free camera; it covered title and X)
         }
         b._world = world;
         return b;

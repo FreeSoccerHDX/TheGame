@@ -105,6 +105,23 @@ public partial class BuildCard : Button
         Modulate = all || inv == null ? Colors.White : new Color(1, 1, 1, 0.85f);
     }
 
+    string _shown;
+
+    /// <summary>
+    /// 0.40: the lock and cost of the card as they are now; the labels and the tooltip are only built again when something
+    /// shown changed (true). Building them costs about 0.5 ms, and the stock changes with every load a worker brings.
+    /// </summary>
+    public bool Update(Inventory inv, IReadOnlyDictionary<string, int> stock, string locked)
+    {
+        var rows = TableRules.CostRows(Def.Cost, inv == null ? null : item => BuildRules.Have(item, inv, stock));
+        string now = locked != null ? "L" + locked : (inv == null ? "N" : "C") + string.Join("|", rows);
+        if (now == _shown) return false;
+        _shown = now;
+        Refresh(inv, stock);
+        SetLock(locked);
+        return true;
+    }
+
     /// <summary>Greys the card out with the reason (0.12: age or tech missing; null = available). Call after <see cref="Refresh"/>.</summary>
     public void SetLock(string text)
     {

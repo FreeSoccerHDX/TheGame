@@ -98,8 +98,9 @@ public partial class DayNightCycle : Node
     /// <summary>0.16 grounding: low biases so shadows start right at the wall (no "peter-panning" gap).</summary>
     static void TightShadows(DirectionalLight3D light)
     {
-        light.ShadowBias = 0.03f;
-        light.ShadowNormalBias = 0.9f;
+        light.ShadowBias = 0.04f;
+        // 0.40: 0.9 left dark hatching on walls the light only grazes (it crept along with the camera).
+        light.ShadowNormalBias = 2f;
         light.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits;
         light.DirectionalShadowSplit1 = 0.08f;
         light.DirectionalShadowSplit2 = 0.22f;

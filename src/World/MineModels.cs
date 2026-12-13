@@ -47,7 +47,7 @@ public static class MineModels
     {
         if (node == null || b == null || def == null || gen == null) return;
         var f = b.GetFootprint(def);
-        Func<double, double, float> G = (x, z) => TileBuilder.SurfaceHeight(gen, x, z);
+        Func<double, double, float> G = new SurfaceMemo(gen).Height; // 0.40: the same few metres are asked thousands of times (a mine took 170 ms)
         int tier = b.Construction == null && UpgradeRules.CanUpgrade(def) ? UpgradeRules.Tier(b) : 0;
         int stage = b.Construction == null ? 3 : Math.Clamp((int)(VillageRules.Progress(b, def) * 3f), 0, 2);
         var ore = b.Ore ?? VeinKind.None;

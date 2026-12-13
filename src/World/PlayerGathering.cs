@@ -114,6 +114,12 @@ public partial class PlayerCharacter
     public bool HoverWater { get; private set; }
     /// <summary>World position of the hovered water point (valid while <see cref="HoverWater"/>).</summary>
     public (double X, double Z) HoverWaterPoint { get; private set; }
+    /// <summary>0.40: hover of world things of other parts (cave mouths, World/CaveMouthClicks.cs): id, title and detail, or null.</summary>
+    public Func<Vector2, (string Id, string Title, string Detail)?> WorldHover { get; set; }
+    /// <summary>0.40: the thing <see cref="WorldHover"/> found under the mouse cursor ("cave:3"), or null.</summary>
+    public string HoverPlace { get; private set; }
+    /// <summary>0.40: the label of the "interact" key for hover texts of other parts.</summary>
+    public static string InteractLabel => BindingLabel("interact");
     /// <summary>Building under the mouse cursor (no pile in front of it), or null.</summary>
     public Building HoverBuilding => _hoverBuilding;
     /// <summary>The building the player walks to in order to use it, or null.</summary>
@@ -204,6 +210,8 @@ public partial class PlayerCharacter
 
     /// <summary>0.34: set by Main; true = the building was used from afar (no walk). Null = always walk.</summary>
     public Func<Building, bool> RemoteUse { get; set; }
+    /// <summary>0.40: set by Main; left click on a building in the free camera while the hero is not selected, true = handled.</summary>
+    public Func<Building, bool> FreeCameraUse { get; set; }
     /// <summary>0.34 "Gedankenlenkung": true = no build reach (tear-down hover is never blocked by distance).</summary>
     public Func<bool> NoReachLimit { get; set; }
 
@@ -239,6 +247,7 @@ public partial class PlayerCharacter
         StopPickup();
         StopDrinking();
         StopUsing();
+        if (HasTarget) ClearTarget(); // 0.40
         _drinking = true;
         _drinkX = x;
         _drinkZ = z;
@@ -262,6 +271,8 @@ public partial class PlayerCharacter
         StopGathering();
         StopPickup();
         StopDrinking();
+        if (HasTarget) ClearTarget(); // 0.40: not first to where an earlier click sent him
+        _walkingOut = false;
         _useId = building.Id;
         _useTries = 0;
         return true;
@@ -289,6 +300,7 @@ public partial class PlayerCharacter
         }
         var f = b.GetFootprint();
         if (UseAtPortal(b)) return; // 0.13: the hero works at a mine from its portal
+        if (WalkOutFirst(b, f)) return; // 0.40: never from inside the site (PlayerStepAside.cs)
         if (f.DistanceTo(WorldX, WorldZ) <= UseReach)
         {
             StopUsing();
@@ -407,7 +419,7 @@ public partial class PlayerCharacter
         }
         else if (b.Upgrade != null && !DefenseRules.HeroRepairs(b)) // 0.15: an upgrade runs: the hero builds on it
         {
-            HoverTitle = $"{name} – Ausbau auf Stufe {UpgradeRules.Level(b) + 1} – {(int)(UpgradeRules.Progress(b, def) * 100)} %";
+            HoverTitle = $"{name} – {UpgradeLines.StepText(b)} – {(int)(UpgradeRules.Progress(b, def) * 100)} %";
             HoverDetail = Swimming ? GameAuthority.TextInWater
                 : _buildSite == b.Id ? "Du baust hier mit · Arbeiter helfen, wenn „Bauen“ an ist"
                 : $"{BindingLabel("interact")} zum Mitbauen";
@@ -499,6 +511,7 @@ public partial class PlayerCharacter
         StopUsing();
         if (_job != null && _job.Id == node.Id) return true;
         StopGathering();
+        if (HasTarget) ClearTarget(); // 0.40: not first to where an earlier click sent him
         _job = node;
         _approachTries = 0;
         return true;
@@ -540,6 +553,7 @@ public partial class PlayerCharacter
         StopGathering();
         StopDrinking();
         StopUsing();
+        if (HasTarget) ClearTarget(); // 0.40
         _pileJob = pile;
         _pileTries = 0;
         _disarmed.Remove(pile.Id);
@@ -854,7 +868,9 @@ public partial class PlayerCharacter
             _hoverPile = null;
             _hoverBuilding = null;
             _hoverSapling = null;
+            HoverPlace = null; // 0.40
             HoverWater = false;
+            HoverShip = null; // 0.40
             return;
         }
         if ((_hoverTimer -= delta) > 0) return;
@@ -865,7 +881,9 @@ public partial class PlayerCharacter
         bool overUi = AimOverride == null && vp.GuiGetHoveredControl() != null;
         bool valid = !overUi && vp.GetVisibleRect().HasPoint(screen);
         HoverWater = false;
+        HoverShip = null; // 0.40
         _hoverSapling = null;
+        HoverPlace = null; // 0.40
         if (InBuildMode)
         {
             // Build mode: only buildings, and only for tearing down (the ghost shows the rest).
@@ -876,7 +894,15 @@ public partial class PlayerCharacter
             else if (valid && BuildRemoveMode) DescribeMark(_hover = PickNode(screen)); // 0.39
             return;
         }
+        if (HoverShipAt(valid, screen)) return; // 0.40 (PlayerAboard.cs)
         using (Profiler.Scope("hero.pick.pile")) _hoverPile = valid ? PickPile(screen) : null;
+        if (valid && _hoverPile == null && WorldHover?.Invoke(screen) is { } place) // 0.40: a cave mouth, in front of the trees and rocks around it
+        {
+            (HoverPlace, HoverTitle, HoverDetail, HoverBlocked) = (place.Id, place.Title, place.Detail, Swimming);
+            _hoverBuilding = null;
+            _hover = null;
+            return;
+        }
         using (Profiler.Scope("hero.pick.building")) _hoverBuilding = valid && _hoverPile == null ? PickBuilding(screen) : null;
         using (Profiler.Scope("hero.pick.node")) _hover = valid && _hoverPile == null && _hoverBuilding == null ? PickNode(screen) : null;
 
@@ -1060,6 +1086,14 @@ public partial class PlayerCharacter
     {
         if (_pileJob == null) return;
         var pile = _pileJob;
+        // 0.40: the pile was merged into one next to it (ItemPilesMerge.cs): walk on to that one.
+        if (InputEnabled && !moveInput && !Swimming && _session.Piles.Get(pile.Id) == null && pile.Items.Count > 0
+            && _session.Piles.Near(pile.X, pile.Z, PileStore.DenseMergeRadius).FirstOrDefault(p => pile.Items.All(e => p.Items.Any(o => o.Item == e.Item && o.Count >= e.Count))) is { } heir)
+        {
+            StopPickup();
+            StartPickup(heir);
+            return;
+        }
         if (!InputEnabled || moveInput || Swimming || _session.Piles.Get(pile.Id) != pile)
         {
             StopPickup();

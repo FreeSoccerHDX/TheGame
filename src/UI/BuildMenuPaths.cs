@@ -20,8 +20,12 @@ public partial class BuildMenu
     /// <summary>Width (cells) of the next path line (1–4).</summary>
     public int PathWidth
     {
-        get => _pathWidth;
-        set => _pathWidth = PathLines.ClampWidth(value);
+        get => PierRules.IsPier(_selected) ? _pierWidth : _pathWidth; // 0.40: piers keep their own width (2)
+        set
+        {
+            if (PierRules.IsPier(_selected)) _pierWidth = PathLines.ClampWidth(value);
+            else _pathWidth = PathLines.ClampWidth(value);
+        }
     }
 
     /// <summary>Path tiles shown in the preview (tests).</summary>
@@ -29,12 +33,12 @@ public partial class BuildMenu
 
     /// <summary>Cells a line of <paramref name="def"/> covers: paths in their width with the corner fill, walls one per cell.</summary>
     List<(int X, int Z)> LineCellsOf(BuildingDef def, int x0, int z0, int x1, int z1) =>
-        WayRules.IsPath(def) ? PathLines.Cells(x0, z0, x1, z1, PathWidth) : DefenseRules.LineCells(x0, z0, x1, z1);
+        WayRules.IsStrip(def) ? PathLines.Cells(x0, z0, x1, z1, PathWidth) : DefenseRules.LineCells(x0, z0, x1, z1);
 
     /// <summary>R, + / − (also on the number pad) and, while the button is held, the mouse wheel change the path width.</summary>
     bool PathWidthInput(InputEvent e)
     {
-        if (!WayRules.IsPath(_selected)) return false;
+        if (!WayRules.IsStrip(_selected)) return false;
         int step = 0;
         if (e.IsActionPressed("build_rotate")) step = PathWidth >= PathLines.MaxWidth ? 1 - PathWidth : 1; // cycles 1..4
         else if (e is InputEventKey { Pressed: true } k && !k.IsEcho())
@@ -74,7 +78,8 @@ public partial class BuildMenu
         double ox = _world.OriginX, oz = _world.OriginZ;
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        Vector3 P(double x, double z) => new((float)(x - ox), Mathf.Max(TileBuilder.SurfaceHeight(gen, x, z), 0f) + 0.07f, (float)(z - oz));
+        float lift = PierRules.IsPier(_selected) ? PierRules.Deck + 0.05f : 0.07f; // 0.40: at the height of the deck
+        Vector3 P(double x, double z) => new((float)(x - ox), Mathf.Max(TileBuilder.SurfaceHeight(gen, x, z), 0f) + lift, (float)(z - oz));
         foreach (var (cx, cz, good) in cells)
         {
             const double m = 0.04; // a thin gap shows the single cells
@@ -99,10 +104,9 @@ public partial class BuildMenu
         WallPreviewJoints = 0;
         string costText = string.Join(", ", _selected.Cost.Where(c => c != null && c.Amount > 0).Select(c => $"{ok * c.Amount} {ItemDatabase.NameOf(c.Item)}"));
         string width = $"Breite {PathWidth} ({KeyLabel("build_rotate")}, + / −{(_lineActive ? ", Mausrad" : "")})";
-        _status.Text = _lineActive
+        SetStatus(_lineActive
             ? $"{_selected.Name}: {ok} von {cells.Count} Feldern · {width} · {costText} · loslassen: bauen"
-            : $"{_selected.Name} · {width} · Linksklick halten und ziehen: Weglinie · Umschalt halten: mehrere · Rechtsklick: fertig";
-        _status.AddThemeColorOverride("font_color", ok == 0 && _lineActive ? UiTheme.Warning : UiTheme.TextDim);
+            : $"{_selected.Name} · {width} · {(PierRules.IsPier(_selected) ? "am Ufer beginnen, Linksklick halten und übers Wasser ziehen" : "Linksklick halten und ziehen: Weglinie")} · Umschalt halten: mehrere · Rechtsklick: fertig", ok == 0 && _lineActive); // 0.40
     }
 
     void HidePathPreview()

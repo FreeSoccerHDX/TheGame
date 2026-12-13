@@ -162,11 +162,11 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>0.36: true if a wall or gate stands between a ground shooter at (ax, az) and its target at (bx, bz).</summary>
-    public bool ShotBlocked(double ax, double az, double bx, double bz)
+    public bool ShotBlocked(double ax, double az, double bx, double bz, bool aUp = false, bool bUp = false)
     {
         RefreshLosWalls();
         if (_losWalls.Count == 0) return false;
-        if (OverWalls(ax, az, bx, bz)) return false; // 0.37: from (or at) a wall walk the arrow flies over walls (GameAuthority.Ways.cs)
+        if (OverWalls(ax, az, bx, bz, aUp, bUp)) return false; // 0.37: from (or at) a wall walk the arrow flies over walls (GameAuthority.Ways.cs)
         double minX = Math.Min(ax, bx) - 1, maxX = Math.Max(ax, bx) + 1, minZ = Math.Min(az, bz) - 1, maxZ = Math.Max(az, bz) + 1;
         foreach (var f in _losWalls)
         {
@@ -177,14 +177,14 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>ShotBlocked for a shooter, remembered for 0.3 s (shooters ask every step while in range).</summary>
-    bool ShotBlockedFor(long shooter, double ax, double az, double bx, double bz)
+    bool ShotBlockedFor(long shooter, double ax, double az, double bx, double bz, bool aUp = false, bool bUp = false)
     {
         double now = Changes.Now;
         RefreshLosWalls();
         if (_losWalls.Count == 0) return false;
         if (_losCache.TryGetValue(shooter, out var c) && now - c.T < 0.3 && now >= c.T) return c.Blocked;
         if (_losCache.Count > 4096) _losCache.Clear();
-        bool blocked = ShotBlocked(ax, az, bx, bz);
+        bool blocked = ShotBlocked(ax, az, bx, bz, aUp, bUp);
         _losCache[shooter] = (now, blocked);
         return blocked;
     }

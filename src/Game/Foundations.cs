@@ -26,7 +26,7 @@ public static class Foundations
     /// building stands in water on purpose (water wheel) and keeps its centre height.
     /// </summary>
     public static bool Has(BuildingDef def, int level, bool inWater = false) =>
-        def != null && level == 0 && !inWater && !LevelRules.IsPlatform(def) && !LevelRules.IsConnector(def) && !WayRules.IsPath(def); // 0.37: paths lie on the ground
+        def != null && level == 0 && !inWater && !LevelRules.IsPlatform(def) && !LevelRules.IsConnector(def) && !WayRules.IsStrip(def); // 0.37: paths lie on the ground
 
     /// <summary>Lowest and highest ground on the grid points of a footprint (corners included); non-finite samples are skipped.</summary>
     public static (float Lo, float Hi) GroundSpan(Footprint f, Func<double, double, float> groundAt)

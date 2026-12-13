@@ -1180,7 +1180,7 @@ public sealed class Updater
     string WriteHelperScript(string newVersion, string backupZip, string staleList, string buildPlatform = null)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("# Modulare Sandbox – Update-Helfer. Vom Spiel erzeugt und bei jedem Update neu geschrieben.");
+        sb.AppendLine("# Gnomeworks – Update-Helfer. Vom Spiel erzeugt und bei jedem Update neu geschrieben.");
         sb.AppendLine("# Wartet auf das Ende des Spiels, kopiert die neue Version über den Spielordner (ohne andere");
         sb.AppendLine("# Dateien zu löschen), entfernt veraltete Quelldateien, importiert die Assets neu und startet das Spiel.");
         sb.AppendLine($"$GamePid         = {GameProcessId}");
@@ -1212,7 +1212,7 @@ public sealed class Updater
     {
         var sb = new StringBuilder();
         sb.Append("#!/bin/sh\n");
-        sb.Append("# Modulare Sandbox – Update-Helfer (Linux). Vom Spiel erzeugt und bei jedem Update neu geschrieben.\n");
+        sb.Append("# Gnomeworks – Update-Helfer (Linux). Vom Spiel erzeugt und bei jedem Update neu geschrieben.\n");
         sb.Append($"GAME_PID={GameProcessId}\n");
         sb.Append($"INSTALL_DIR={Sh(InstallDir)}\n");
         sb.Append($"STAGING_DIR={Sh(StagingDir)}\n");
@@ -1239,7 +1239,7 @@ public sealed class Updater
         log() { printf '[%s] [helper] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" >> "$LOG_FILE"; echo "$1"; }
         fail() { log "FEHLER: $1"; log "Sicherung der alten Version: $BACKUP_ZIP"; exit 1; }
 
-        log "Modulare Sandbox: Update $OLD_VERSION -> $NEW_VERSION (Linux)"
+        log "Gnomeworks: Update $OLD_VERSION -> $NEW_VERSION (Linux)"
         log "Spielordner: $INSTALL_DIR"
 
         # 1) Wait until the game has quit (only while the PID still belongs to the game).
@@ -1321,9 +1321,9 @@ public sealed class Updater
         }
 
         try {
-            try { $Host.UI.RawUI.WindowTitle = "Modulare Sandbox – Update auf $NewVersion" } catch { }
+            try { $Host.UI.RawUI.WindowTitle = "Gnomeworks – Update auf $NewVersion" } catch { }
             $mode = if ($DryRun) { ' (Probelauf: es wird nichts verändert)' } elseif ($NoRestart) { ' (Test: ohne Neustart)' } else { '' }
-            Say "Modulare Sandbox: Update $OldVersion -> $NewVersion$mode"
+            Say "Gnomeworks: Update $OldVersion -> $NewVersion$mode"
             Write-Log "Spielordner: $InstallDir"
             Write-Log "Neue Dateien: $StagingDir"
 
@@ -1535,8 +1535,8 @@ public sealed class Updater
         if (!OperatingSystem.IsWindows()) throw new UpdaterException("Die Anmeldung aus dem Spiel geht nur unter Windows – im Terminal „gh auth login“ ausführen.");
         string gh = FindGitHubCli() ?? throw new UpdaterException("Die GitHub CLI (gh) ist auf diesem PC nicht installiert.");
         string script = string.Join("\n",
-            "$Host.UI.RawUI.WindowTitle = 'Modulare Sandbox - GitHub-Anmeldung'",
-            "Write-Host 'Anmeldung bei GitHub für die Updates der Modularen Sandbox.'",
+            "$Host.UI.RawUI.WindowTitle = 'Gnomeworks - GitHub-Anmeldung'",
+            "Write-Host 'Anmeldung bei GitHub für die Updates von Gnomeworks.'",
             "Write-Host 'Gleich erscheint ein Code: im Browser eingeben und bestätigen.'",
             "Write-Host ''",
             $"& '{gh.Replace("'", "''")}' auth login --hostname github.com --git-protocol https --web",

@@ -365,7 +365,7 @@ public sealed partial class GameAuthority
             case "building": // a finished troop building or (0.37) Kriegsakademie (Kind = its def id) at (X, Z) for the sender's team
             {
                 var bdef = BuildingDatabase.Get(d.Kind);
-                if (!(MilitaryRules.TrainsTroops(bdef) || bdef?.Id == WarAcademyRules.WarAcademy || bdef?.Id is WeaponRules.Smith or ForestryRules.WoodcutterHut or ToolMakingRules.Toolmaker or VillageRules.Storehouse or SmeltRules.Smelter or SmeltRules.Kiln) || !double.IsFinite(d.X) || !double.IsFinite(d.Z)) return; // 0.38 tests: Waffenschmiede, Holzfällerhütte
+                if (!(MilitaryRules.TrainsTroops(bdef) || bdef?.Id == WarAcademyRules.WarAcademy || bdef?.Id is WeaponRules.Smith or ForestryRules.WoodcutterHut or ToolMakingRules.Toolmaker or VillageRules.Storehouse or SmeltRules.Smelter or SmeltRules.Kiln or VillageRules.House or PowerRules.SteamEngine or FoodRules.Mill or DefenseRules.StoneWall or "building.stairs") || !double.IsFinite(d.X) || !double.IsFinite(d.Z)) return; // 0.38 tests: Waffenschmiede, Holzfällerhütte
                 var b = Buildings.Add(new Building { Def = bdef.Id, X = (int)Math.Floor(d.X), Z = (int)Math.Floor(d.Z), Rotation = Math.Clamp(d.Count, 0, 3) /* 0.39 tests: turned */, Team = team, Owner = $"net:{netId}" });
                 Sink?.Broadcast(new BuildingUpsertEvent(b.Clone(), netId));
                 MilitaryChanged?.Invoke($"#{netId} team {team} debug {bdef.Id} #{b.Id}");
@@ -789,7 +789,7 @@ public sealed partial class GameAuthority
             double d = Dist(u.X, u.Z, t.X, t.Z);
             if (d > bestD) continue;
             if (!CombatRules.WithinLeash(postX, postZ, t.X, t.Z, leash)) continue;
-            if (def.Ranged && ShotBlocked(u.X, u.Z, t.X, t.Z)) continue; // 0.36: no archer picks a target behind a wall
+            if (def.Ranged && ShotBlocked(u.X, u.Z, t.X, t.Z, u.Up, t.Up)) continue; // 0.36: no archer picks a target behind a wall
             bestD = d;
             best = t;
         }
@@ -801,8 +801,8 @@ public sealed partial class GameAuthority
     {
         double reach = MilitaryRules.AttackReach(def, CombatRules.RadiusOf(t), TroopRangeFactor(u, def));
         double d = Dist(u.X, u.Z, t.X, t.Z);
-        bool blocked = def.Ranged && d <= reach && ShotBlockedFor(u.Id, u.X, u.Z, t.X, t.Z);
-        bool gap = !def.Ranged && HeightGap(u.X, u.Z, t.X, t.Z); // 0.37: no strike between a wall walk and the ground below
+        bool blocked = def.Ranged && d <= reach && ShotBlockedFor(u.Id, u.X, u.Z, t.X, t.Z, u.Up, t.Up);
+        bool gap = !def.Ranged && HeightGap(u.X, u.Z, t.X, t.Z, u.Up, t.Up); // 0.37: no strike between a wall walk and the ground below
         if (gap && (!canMove || u.Order != UnitOrder.Attack))
         {
             if (u.Activity == UnitActivity.Work) Mark(u, () => u.Activity = UnitActivity.Idle);

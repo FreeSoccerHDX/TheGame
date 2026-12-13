@@ -17,7 +17,8 @@
 //            needed when the world starts at n or higher (SkillRules.CannotLearn)
 // abilities  active hero abilities: id, name, description, key (1 or 2: the hotkey "ability_1"/"ability_2"),
 //            icon (assets/icons), cooldown and duration (s), radius (m), value:
-//              warcry  workers of the team within radius of the hero work value % faster for duration s
+//              warcry  workers of the team within radius of the hero work value % faster for duration s; 0.40: the hero
+//                      himself deals heroDamage % more damage meanwhile (also useful in caves, where no workers are)
 //              whirl   every enemy within radius takes value × the hero's damage
 {
   "levels": { "maxLevel": 20, "firstLevelXp": 100, "growth": 1.25, "pointsPerLevel": 1 },
@@ -102,8 +103,8 @@
     // 0.36: the tree "Führung" (leader.*) moved into village research (data/techs.json "workerLevel"; Intelligence.cs).
   ],
   "abilities": [
-    { "id": "warcry", "name": "Kampfschrei", "key": 1, "icon": "ability_warcry.png", "cooldown": 90, "duration": 30, "radius": 15, "value": 30,
-      "description": "Arbeiter im Umkreis von 15 m arbeiten 30 s lang 30 % schneller." },
+    { "id": "warcry", "name": "Kampfschrei", "key": 1, "icon": "ability_warcry.png", "cooldown": 90, "duration": 30, "radius": 15, "value": 30, "heroDamage": 25,
+      "description": "30 s lang: Arbeiter im Umkreis von 15 m arbeiten 30 % schneller, du selbst machst 25 % mehr Schaden." },
     { "id": "whirl", "name": "Wirbelschlag", "key": 2, "icon": "ability_whirl.png", "cooldown": 15, "radius": 3.5, "value": 1.5,
       "description": "Trifft jeden Gegner im Umkreis von 3,5 m mit 150 % Schaden." },
   ],

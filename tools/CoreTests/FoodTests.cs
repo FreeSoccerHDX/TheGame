@@ -119,7 +119,7 @@ public static class FoodTests
         {
             var def = BuildingDatabase.Get(id);
             Assert.True(def != null, $"{id} defined");
-            Assert.True(def.Category == (id == FoodRules.Forester ? "Produktion" /* 0.39 */ : FoodRules.Category), $"{id} category {def.Category}");
+            Assert.True(def.Category == (id == FoodRules.Forester ? "Produktion" /* 0.39 */ : id == FoodRules.Fisher ? WaterRules.Category /* 0.40 */ : FoodRules.Category), $"{id} category {def.Category}");
             Assert.True(def.Cost.Count > 0 && VillageRules.BuildSeconds(def) > 0, $"{id} has a cost and a build time");
             Assert.True(File.Exists(Path.Combine(Program.DataFolder, "..", "assets", "icons", def.Icon)), $"{id} icon {def.Icon}");
             if (id != FoodRules.Forester) Assert.True(def.StorageSlots > 0, $"{id} stores its produce");
@@ -217,7 +217,8 @@ public static class FoodTests
 
     static void FisherYieldAndDepletion()
     {
-        var w = Setup((x, z) => x < 0 ? -2f : 2f); // water west of x = 0
+        // 0.40: a pond west of x = 0, too small for boats: fishing from the bank as before (with boats: Fishing40Tests).
+        var w = Setup((x, z) => x is > -9 and < 0 && Math.Abs(z - 1) < 8 ? -2f : 2f);
         var def = BuildingDatabase.Get(FoodRules.Fisher);
         Assert.Equal(null, GameAuthority.PlacementProblem(def, 2, 0, 0, w.A.GroundAt, null, null, null), "at the shore");
         Assert.Equal(FoodRules.TextNeedsWater, GameAuthority.PlacementProblem(def, 30, 0, 0, w.A.GroundAt, null, null, null), "far from water");

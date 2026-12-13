@@ -12,6 +12,7 @@ namespace ModularSandbox;
 // then a notice once the game runs. metadata.json stores "buildingSizes": 37 afterwards.
 // 0.39: the version is 39 now. A world of 0.37/0.38 (37) only gets the two new sizes (Kriegsakademie, Holzfällerhütte), an
 // older one everything in one step; every building of both is marked as paid at the old wood price (BuildPrices39.cs).
+// 0.40: version 40, the portal (6×3).
 public partial class Main
 {
     /// <summary>The report of the size conversion of the world loaded last (tests), or null.</summary>
@@ -23,7 +24,7 @@ public partial class Main
         SizeConversion = null;
         if (save?.Meta == null || save.Meta.BuildingSizes >= BuildingSizeRules.Version) return;
         int from = save.Meta.BuildingSizes;
-        BuildPriceRules.MarkOldPrices(authority.Buildings?.All);
+        if (BuildingSizeRules.PaidOldPrices(from)) BuildPriceRules.MarkOldPrices(authority.Buildings?.All); // 0.40: a world of 0.39 already paid the new prices
         bool any = authority.Buildings?.All.Any(b => BuildingSizeRules.Grew(b, BuildingDatabase.Get(b.Def), out _, from)) == true;
         if (!any)
         {
@@ -35,7 +36,7 @@ public partial class Main
         try
         {
             SaveSystem.WaitForWrites("sizes");
-            var (b, _) = WorldBackups.Create(save.FolderPath, from >= BuildingSizeRules.Version037 ? BuildingSizeRules.BackupReason039 : BuildingSizeRules.BackupReason, GameSettings.Current.BackupsKept);
+            var (b, _) = WorldBackups.Create(save.FolderPath, BuildingSizeRules.BackupReasonFor(from), GameSettings.Current.BackupsKept);
             backup = b.FileName;
         }
         catch (Exception e)

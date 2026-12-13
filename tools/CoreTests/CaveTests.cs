@@ -25,6 +25,7 @@ public static class CaveTests
         add("caves: enter at the entrance (not from afar), the cave wakes, leave at the exit, it sleeps when empty", EnterLeave);
         add("caves: killed monsters stay dead; the boss falls: cleared, chest, loot to the inventory; respawn later", BossAndChest);
         add("caves: the boss slams the ground: warning first, damage only inside the circle", BossSlam);
+        add("caves 0.40: slam and club sweep take turns; the boss stands still; exactly the announced area hurts, at the announced tick", BossAttacks40);
         add("caves: caves.json state round trip, snapshot; workers are never ordered into a cave", SavesAndWorkers);
         add("caves 0.31: mouths at a cliff face, open ground in front, terrain shaped, nothing grows there, settlements stay", CliffMouths);
         add("caves 0.34: cave minimap bits: reveal around the hero, not through walls, encode/decode, store round trip", MapRules);
@@ -340,12 +341,77 @@ public static class CaveTests
         // Next slam: stay inside.
         w.Sink.Sent.Clear();
         float before = w.A.VitalsOf(Me).Health;
-        Run(w, def.SlamEvery + def.SlamDelay + 2, () =>
+        // 0.40: the slam takes turns with the club sweep, so it is the next but one attack.
+        Run(w, 2 * (def.SlamEvery + def.SlamDelay + 3), () =>
         {
+            w.A.VitalsOf(Me).Set(100, 100, 100);
             w.A.UpdatePosition(Me, boss.X + 0.6, boss.Z, false);
             return w.Sink.Of<CombatHitEvent>().Any(h => h.TargetNet == Me && Math.Abs(h.Amount - def.SlamDamage) < 0.01f);
         });
         Assert.True(w.Sink.Of<CombatHitEvent>().Any(h => h.TargetNet == Me && Math.Abs(h.Amount - def.SlamDamage) < 0.01f), $"slam hit inside (hp {before} → {w.A.VitalsOf(Me).Health})");
+    }
+
+    /// <summary>0.40: both special attacks: the hit area is the announced one (to 5 cm), the time too, and he keeps his place.</summary>
+    static void BossAttacks40()
+    {
+        Assert.True(BossAttackRules.InArea(0, 0, 0, 4, 140, 0, -3.9), "straight ahead (facing 0 = -Z)");
+        Assert.True(!BossAttackRules.InArea(0, 0, 0, 4, 140, 0, 1), "behind");
+        Assert.True(!BossAttackRules.InArea(0, 0, 0, 4, 140, 0, -4.1), "too far");
+        double half = 70 * Math.PI / 180;
+        Assert.True(BossAttackRules.InArea(0, 0, 0, 4, 140, 3 * Math.Sin(half - 0.02), -3 * Math.Cos(half - 0.02)), "just inside the side");
+        Assert.True(!BossAttackRules.InArea(0, 0, 0, 4, 140, 3 * Math.Sin(half + 0.02), -3 * Math.Cos(half + 0.02)), "just outside the side");
+        Assert.True(BossAttackRules.InArea(0, 0, 3.1, 4, 140, 0.2, 3) && BossAttackRules.InArea(0, 0, -3.1, 4, 140, -0.2, 3), "across the ±180° seam");
+        Assert.True(BossAttackRules.InArea(5, 5, 1, 3.6, 360, 5, 8.6 - 1e-6), "a circle has no direction");
+        Assert.True(BossAttackRules.Label(BossAttack.Slam) != BossAttackRules.Label(BossAttack.Sweep), "different texts");
+
+        var w = Setup();
+        var s = w.Site;
+        var def = CaveDatabase.Data.Boss;
+        Assert.True(def.SweepRadius > 2 && def.SweepArc is > 60 and < 200 && def.SweepDelay >= 1 && def.SweepDamage > 0, "sweep numbers");
+        var (ox, oz) = s.OutsidePos;
+        w.A.UpdatePosition(Me, ox, oz, false);
+        w.A.Handle(Me, new CaveCommand(s.Id, CaveAction.Enter));
+        w.A.Handle(Me, new DebugCaveCommand(s.Id, "kill"));
+        var boss = w.A.CaveBoss(s.Id);
+        var landed = new List<(BossSlamEvent E, int Hits)>();
+        w.A.BossAttackLanded += (e, hits) => landed.Add((e, hits));
+        var seen = new List<string>();
+        // Where the hero waits for the impact, as (share of the radius, degrees off the facing); expected hit or not.
+        var cases = new (double R, double Turn, bool Slam, bool Sweep)[] { (0.98, 0, true, true), (1.02, 0, false, false), (0.5, 180, true, false), (0.5, 66, true, true), (0.5, 74, true, false) };
+        foreach (var k in cases)
+            for (int round = 0; round < 2; round++)
+            {
+                // Next to the boss until he starts; alternate attacks.
+                int before = w.Sink.Of<BossSlamEvent>().Count();
+                Run(w, def.SlamEvery + 4, () =>
+                {
+                    w.A.VitalsOf(Me).Set(100, 100, 100);
+                    w.A.UpdatePosition(Me, boss.X + 0.5, boss.Z, false);
+                    return w.Sink.Of<BossSlamEvent>().Count() > before;
+                });
+                var e = w.Sink.Of<BossSlamEvent>().Last();
+                Assert.True(w.Sink.Of<BossSlamEvent>().Count() == before + 1, "an attack was announced");
+                bool sweep = e.Kind == (int)BossAttack.Sweep;
+                seen.Add(sweep ? "w" : "s");
+                Assert.True(e.Seconds == (sweep ? def.SweepDelay : def.SlamDelay) && e.Radius == (sweep ? def.SweepRadius : def.SlamRadius) && (sweep ? e.Arc == def.SweepArc : e.Arc >= 360), "the event carries the numbers");
+                double a = e.Facing + k.Turn * Math.PI / 180, r = e.Radius * k.R;
+                double px = e.X - Math.Sin(a) * r, pz = e.Z - Math.Cos(a) * r;
+                int n = landed.Count, ticks = 0;
+                w.A.VitalsOf(Me).Set(100, 100, 100);
+                Run(w, e.Seconds + 1, () =>
+                {
+                    if (landed.Count == n) ticks++;
+                    w.A.UpdatePosition(Me, px, pz, false);
+                    Assert.True(landed.Count > n || (Math.Abs(boss.X - e.X) < 1e-6 && Math.Abs(boss.Z - e.Z) < 1e-6 && Math.Abs(boss.Facing - e.Facing) < 1e-4), "he stands still and keeps his direction");
+                    return landed.Count > n;
+                });
+                Assert.True(landed.Count == n + 1, "it came down");
+                Assert.True(Math.Abs((ticks + 1) * 0.05 - e.Seconds) <= 0.051, $"at the announced time ({(ticks + 1) * 0.05:0.00} s of {e.Seconds})");
+                bool hit = landed[^1].Hits == 1, want = sweep ? k.Sweep : k.Slam;
+                Assert.True(hit == want, $"{(sweep ? "sweep" : "slam")} at {k.R:0.00} r, {k.Turn:0} degrees: hit {hit}, wanted {want}");
+                Assert.True(w.A.VitalsOf(Me).Health < 99 == want, "damage fits");
+            }
+        Assert.True(string.Concat(seen).Contains("sw") && string.Concat(seen).Contains("ws") && !string.Concat(seen).Contains("ss"), "they take turns: " + string.Concat(seen));
     }
 
     static void SavesAndWorkers()

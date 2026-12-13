@@ -160,7 +160,7 @@ public partial class Hud : Control
             return $"Biom: {_world.Generator.BiomeName(x, z)}{state}";
         });
         Debug.AddLine(world, "seed", () => _world == null ? null
-            : $"Seed {_seed} · {UiTheme.Number(_world.Generator.Width)} × {UiTheme.Number(_world.Generator.Depth)} m");
+            : $"{ModularSandbox.Game.MapTypes.Label(_world.Generator.Map)} · Seed {_seed} · {UiTheme.Number(_world.Generator.Width)} × {UiTheme.Number(_world.Generator.Depth)} m");
         Debug.AddLine(game, "time", () =>
         {
             var s = _world?.Session;

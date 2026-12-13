@@ -174,7 +174,7 @@ public static class WallTests
         Assert.Equal(2, a.Buildings.All.Count(b => b.Def == DefenseRules.Palisade), "two palisade segments left (x 0, 1)");
         Assert.Equal(6, replaced, "six replaced in place");
         Assert.Equal(wood0 + 6 * 4, a.Village.Count(Team, "item.wood"), "their wood went back");
-        Assert.Equal(stone0 - 7 * 4, a.Village.Count(Team, "item.stone"), "stone paid");
+        Assert.Equal(stone0 - 7 * 6, a.Village.Count(Team, "item.stone"), "stone paid");
         Assert.False(a.Buildings.All.GroupBy(b => (b.X, b.Z, b.Level)).Any(g => g.Count() > 1 && g.All(b => DefenseRules.IsWall(BuildingDatabase.Get(b.Def)))), "no two walls on one cell");
         // Stone over stone: nothing.
         a.Handle(Me, new PlaceWallCommand(DefenseRules.StoneWall, 2, 20, 8, 20));
@@ -216,7 +216,8 @@ public static class WallTests
             else Assert.True(Of(l2, "item.planks") > 0 && Of(l3, "item.wood") == 0, $"{def.Id}: later ages: planks from level 2, no raw wood at level 3");
             if (age >= 2) Assert.Equal(0, Of(l2, "item.wood"), $"{def.Id}: craft age: no raw wood at all");
         }
-        Assert.Equal(0, UpgradeRules.AgeOf(BuildingDatabase.Get(FoodRules.Fisher)), "fisher: first age");
+        Assert.Equal(0, UpgradeRules.AgeOf(BuildingDatabase.Get(FoodRules.Hunter)), "hunter: first age");
+        Assert.Equal(1, UpgradeRules.AgeOf(BuildingDatabase.Get(FoodRules.Fisher)), "fisher: village age (0.40: tab Wasser)");
         Assert.Equal(1, UpgradeRules.AgeOf(BuildingDatabase.Get(FoodRules.Mill)), "mill: village age");
     }
 

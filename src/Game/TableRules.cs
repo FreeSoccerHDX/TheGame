@@ -227,6 +227,7 @@ public static class TableRules
         if (def == null) return rows;
         if (def.Food > 0f) rows.Add(Effect("Sättigung", def.Food));
         if (def.Water > 0f) rows.Add(Effect("Durst", -def.Water));
+        rows.AddRange(MealRules.Rows(def)); // 0.40: "Heilung" | "+0,32 Leben/s, 23 s lang"
         return rows;
     }
 

@@ -67,10 +67,13 @@ public partial class Main
             int hits0 = p.HitsSent;
             double hitDist = -1;
             bool thrusting = false;
+            double hx0 = p.WorldX, hz0 = p.WorldZ;
+            var track = new System.Text.StringBuilder(); // hero, ram, distance (for a failed run)
             p.StartAttack(wolf);
             await WaitFor(() =>
             {
                 Heal();
+                if (_session.Units.Get(wolf) is { } tu && track.Length < 900) track.Append(Inv($" h{Dist(hx0, hz0, p.WorldX, p.WorldZ):0.00} r{tu.X - hx0:0.00},{tu.Z - hz0:0.00} d{Dist(p.WorldX, p.WorldZ, tu.X, tu.Z):0.00};"));
                 if (p.HeroModel?.Thrusts == true) thrusting = true;
                 if (p.HitsSent > hits0 && hitDist < 0 && _session.Units.Get(wolf) is { } wu) hitDist = Dist(p.WorldX, p.WorldZ, wu.X, wu.Z);
                 return hitDist >= 0;
@@ -81,6 +84,7 @@ public partial class Main
             float reach = CombatRules.HeroWeapon(inv).Reach;
             bool heroOk = thrusting && hitDist > 2.7 && Math.Abs(reach - ItemDatabase.Get(GearRules.Spear).Reach) < 1e-3;
             GD.Print(Inv($"[auto] combat36: hero spear reach {reach:0.0} m, thrust {thrusting}, first hit from {hitDist:0.00} m ok={heroOk}"));
+            if (!heroOk) GD.Print($"[auto] combat36 track:{track}");
 
             if (_authority.Units.Get(wolf) != null) _authority.RemoveUnit(wolf);
             var sp = _authority.SpawnSoldier(team, MilitaryRules.Spearman, ox + 2, oz + 3);

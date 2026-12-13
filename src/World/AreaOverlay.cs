@@ -321,6 +321,7 @@ public partial class AreaOverlay : Node3D
     void Show(Ring ring, Building b, Color color, (double X, double Z)? centre)
     {
         double r = b == null ? 0 : b.Id != 0 && b.Id == PreviewBuilding && PreviewRadius > 0 ? PreviewRadius : ForestryRules.AreaRadius(b); // 0.38: the set radius, the slider's while it is dragged
+        if (b?.Def == FoodRules.Fisher && _view.Fishers?.HasBoats(b) == true) r = 0; // 0.40: his boats fish far out, the circle would only mark the bank
         if (r <= 0)
         {
             ring.Node.Visible = false;
@@ -339,9 +340,12 @@ public partial class AreaOverlay : Node3D
         Draw(ring.Mesh, x, z, r);
     }
 
+    SurfaceMemo _ground;
+
     void Draw(ImmediateMesh mesh, double cx, double cz, double r)
     {
         var gen = _view.Generator;
+        if (_ground?.Generator != gen) _ground = gen == null ? null : new SurfaceMemo(gen); // 0.40: the ring of the building in the hand moves with every cell
         mesh.ClearSurfaces();
         mesh.SurfaceBegin(Mesh.PrimitiveType.TriangleStrip);
         for (int i = 0; i <= Segments; i++)
@@ -351,7 +355,7 @@ public partial class AreaOverlay : Node3D
             foreach (double rr in new[] { r - Width, r + Width })
             {
                 double x = cx + c * rr, z = cz + s * rr;
-                float y = gen != null ? Mathf.Max(TileBuilder.SurfaceHeight(gen, x, z), 0f) : 0f;
+                float y = gen != null ? Mathf.Max(_ground.Height(x, z), 0f) : 0f;
                 mesh.SurfaceAddVertex(new Vector3((float)(x - _view.OriginX), y + Lift, (float)(z - _view.OriginZ)));
             }
         }

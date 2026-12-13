@@ -146,7 +146,7 @@ public sealed partial class GameAuthority
     /// <summary>The right a player command needs: managing the clan, or just playing with its things.</summary>
     static ClanRight RightOf(GameCommand command) => command switch
     {
-        RemoveBuildingCommand or UpgradeBuildingCommand or VillageWithdrawCommand or ResearchCommand or CancelResearchCommand
+        RemoveBuildingCommand or UpgradeBuildingCommand or CollectiveUpgradeCommand or VillageWithdrawCommand or ResearchCommand or CancelResearchCommand
             or JobPriorityCommand or SetWorkerRulesCommand or TradeCommand or FactionCommand or BuildingSettingsCommand => ClanRight.Manage, // 0.36: building settings
         _ => ClanRight.Use,
     };
@@ -452,6 +452,7 @@ public sealed partial class GameAuthority
                 workers++;
             }
         MergeClearMarks(from, to); // 0.39
+        MergeShips(from, to); // 0.40
         var keys = new List<string>();
         int goods = 0;
         if (Village?.Of(from) is { } stock)
@@ -527,7 +528,7 @@ public sealed partial class GameAuthority
         double now = Changes.Now;
         if (_lastHit.TryGetValue(netId, out double last) && now >= last && now - last < CombatRules.MinHitInterval * w.Seconds / HeroFactor(netId, HeroStats.AttackSpeed)) return;
         bool ranged = HeroRanged(w);
-        if (ranged && ShotBlocked(p.X, p.Z, u.X, u.Z)) { CountBlocked(netId); return; } // 0.36
+        if (ranged && ShotBlocked(p.X, p.Z, u.X, u.Z, p.Up, u.Up)) { CountBlocked(netId); return; } // 0.36
         _lastHit[netId] = now;
         var (ax, az, flight) = ranged ? AimAtUnit(p.X, p.Z, u) : (u.X, u.Z, 0.0);
         if (!UseArrow(netId, p, w, ax, az, u.Id)) return; // 0.34

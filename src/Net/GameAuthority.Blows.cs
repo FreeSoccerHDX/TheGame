@@ -76,7 +76,7 @@ public sealed partial class GameAuthority
         if (b.Ranged)
         {
             // 0.36: the arrow flies to where the target will be; its damage lands when it arrives (GameAuthority.Projectiles.cs).
-            if (ShotBlocked(u.X, u.Z, t.X, t.Z))
+            if (ShotBlocked(u.X, u.Z, t.X, t.Z, u.Up, t.Up))
             {
                 BlowsMissed++;
                 CountBlocked();

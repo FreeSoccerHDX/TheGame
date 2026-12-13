@@ -84,6 +84,31 @@ public partial class VitalsDisplay : Control
         _healthRate.CustomMinimumSize = new Vector2(44, 0);
         _healthRate.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         _health.Value.GetParent().AddChild(_healthRate);
+        // 0.40: the buff of the last meal with its remaining time (hidden without one).
+        _meal = UiTheme.Label("", 13, UiTheme.Positive);
+        _meal.Name = "Meal";
+        _meal.MouseFilter = MouseFilterEnum.Ignore;
+        _meal.Visible = false;
+        col.AddChild(_meal);
+        col.MoveChild(_meal, 0);
+    }
+
+    readonly Label _meal;
+    float _mealRaw, _mealLeft;
+
+    /// <summary>0.40: "Gute Mahlzeit: +0,3/s Leben · 23 s", "" = no meal works (tests).</summary>
+    public string MealText => _meal.Visible ? _meal.Text : "";
+
+    /// <summary>The authority counts the meal down every tick; a client hears about it every few seconds and counts on by itself.</summary>
+    void ShowMeal(PlayerVitals v, float delta)
+    {
+        if (v.MealSeconds != _mealRaw) _mealRaw = _mealLeft = v.MealSeconds;
+        else _mealLeft = Mathf.Max(0f, _mealLeft - delta);
+        bool on = _mealLeft > 0f && v.MealRegen > 0f && v.Health > 0f;
+        if (on) _meal.Text = $"Gute Mahlzeit: {MealRules.RegenText(v.MealRegen * HealthMax / PlayerVitals.Max)} Leben · {Mathf.CeilToInt(_mealLeft)} s";
+        if (_meal.Visible == on) return;
+        _meal.Visible = on;
+        _panel.OffsetTop = _panel.OffsetBottom = -Bottom; // grows and shrinks from the bottom
     }
 
     readonly Label _healthRate;
@@ -166,6 +191,7 @@ public partial class VitalsDisplay : Control
     {
         var v = _session.Vitals;
         var b = Balancing.Current;
+        ShowMeal(v, delta); // 0.40
         Update(_food, v.Food, b, delta);
         Update(_water, v.Water, b, delta);
         // Health: no flash for the slow regeneration (only for jumps of more than a point).

@@ -69,6 +69,8 @@ public sealed class FactionWorld
     readonly Func<(double X, double Z)> _spawn;
     readonly Func<IEnumerable<(double X, double Z)>> _avoid;
     readonly FactionData _data;
+    /// <summary>0.40 (map types): can a place be reached on foot from the spawn (the first settlement)? null = not asked.</summary>
+    readonly Func<double, double, bool> _home;
     readonly object _lock = new();
     volatile List<SettlementSite> _sites;
     double _minX = double.MaxValue, _minZ = double.MaxValue, _maxX = double.MinValue, _maxZ = double.MinValue;
@@ -78,8 +80,10 @@ public sealed class FactionWorld
     /// <paramref name="avoid"/>: points to keep CaveClear away from (cave entrances). The search runs on first use.
     /// </summary>
     public FactionWorld(int seed, double lo, double hi, double loZ, double hiZ, Func<double, double, float> height,
-        Func<(double X, double Z)> spawn, Func<IEnumerable<(double X, double Z)>> avoid = null, FactionData data = null)
+        Func<(double X, double Z)> spawn, Func<IEnumerable<(double X, double Z)>> avoid = null, FactionData data = null,
+        Func<double, double, bool> home = null)
     {
+        _home = home;
         _seed = seed;
         (_lo, _hi, _loZ, _hiZ) = (lo, hi, loZ, hiZ);
         _height = height;
@@ -165,7 +169,7 @@ public sealed class FactionWorld
             cands.Add((px, pz, ds, h));
         }
         var picked = new List<(double X, double Z)>();
-        var first = cands.Where(c => c.Spawn <= _data.FirstWithin).OrderBy(c => c.Hash).FirstOrDefault();
+        var first = cands.Where(c => c.Spawn <= _data.FirstWithin).OrderBy(c => c.Hash).FirstOrDefault(c => _home == null || _home(c.X, c.Z));
         if (first.Spawn > 0) picked.Add((first.X, first.Z));
         foreach (var c in cands.OrderBy(c => c.Hash))
         {

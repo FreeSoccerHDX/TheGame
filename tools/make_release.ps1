@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Packs the Modulare Sandbox project folder into ModularSandbox-<version>.zip for a GitHub release.
+    Packs the Gnomeworks project folder into ModularSandbox-<version>.zip for a GitHub release.
 
 .DESCRIPTION
     - The version is read from project.godot (application/config/version); the release tag must be v<version>.
@@ -11,7 +11,7 @@
       manifests of the installed and the new version and removes source files (src/ only) that the
       new version no longer ships, so stale C# files cannot break the build.
     - Nothing is uploaded. Upload example (by hand):
-        gh release create v<version> "<zip>" --repo FreeSoccerHDX/TheGame --title "Modulare Sandbox <version>" --notes-file notes.md
+        gh release create v<version> "<zip>" --repo FreeSoccerHDX/TheGame --title "Gnomeworks <version>" --notes-file notes.md
 
 .PARAMETER ProjectDir
     Project folder (contains project.godot). Default: the parent folder of this script's folder.

@@ -192,7 +192,7 @@ public partial class WorkplaceSection : PanelContainer
         _status.Text = DefenseRules.Wrecked(b) ? DefenseRules.TextWrecked : StatusOf(b, def, now, carriers); // 0.36: below 20 % it does not work
         int slots = UpgradeRules.WorkerSlots(b, def);
         string workers = slots > 0 ? $"Arbeiter: {employed} / {slots}" : "Keine Arbeiterplätze";
-        if (inside > 0) workers += $" · {inside} drinnen";
+        if (inside > 0) workers += def.Id == FoodRules.Fisher ? $" · {inside} auf dem Wasser" : $" · {inside} drinnen"; // 0.40: the fisher in his boat
         bool heroHere = heroCan && HeroWorkId?.Invoke() == b.Id;
         if (heroHere) workers += " · du arbeitest mit";
         int bringing = 0;
@@ -229,6 +229,8 @@ public partial class WorkplaceSection : PanelContainer
         _work.Visible = heroCan && !VillageRules.IsWell(def) && HeroWorkRules.HeroMayWork(def); // 0.31: at the well the hero drinks (left click), only workers draw water; 0.34: only the field
         _work.Text = heroHere ? "Mitarbeit beenden" : $"Mitarbeiten ({HeroWorkRules.ActivityText(def.Id)})";
         _work.TooltipText = heroHere ? "Du hörst auf, hier mitzuarbeiten." : "Dein Held arbeitet hier wie ein Arbeiter mit,\nsolange er in der Nähe bleibt.";
+        _work.Disabled = _window?.OutOfReach == true && !heroHere; // 0.40: opened from afar
+        if (_work.Disabled) _work.TooltipText = "Dein Held ist zu weit weg.";
     }
 
     /// <summary>0.31: one cell per stock entry; inputs left of the arrow, products right.</summary>
@@ -326,14 +328,16 @@ public partial class WorkplaceSection : PanelContainer
                 ? "Bergwerk – Arbeiter hauen drinnen Stein und bringen ihn ins Lager"
                 : "Bergwerk – Arbeiter hauen drinnen Stein und bringen ihn ins Lager\n" + VeinRules.MineText(MineRules.Vein(def.Mine, _session.Changes.Seed, b, def)); // 0.34: iron or coal
         if (def.Id == VillageRules.Well) return "Schöpft Wasser für das Dorf (direkt ins Wasserlager).\nDurst? Linksklick auf den Brunnen: dein Held trinkt hier."; // 0.31
+        if (World.FisherView.Current?.StatusText(b) is { } fishing) return fishing; // 0.40: boats and fishing ground
         if (def.Id == ToolMakingRules.Toolmaker) return ToolmakerStatus(b); // 0.39
         if (def.Id == WeaponRules.Smith) return SmithStatus(b); // 0.34
         if (SmeltRules.Is(def.Id)) return SmeltStatus(b, carriers); // 0.39
+        if (def.Id == Net.PowerRules.SteamEngine) return SteamStatus(b, carriers); // 0.40
         var recipe = WorkRecipe.Of(def.Id);
         if (recipe != null && b.Food?.Working == true)
             return def.Id == FoodRules.Mill ? "Mahlt Getreide und backt Brot" : SawmillRules.StatusText(b);
         // 0.31: what the building waits for, and that carriers fetch it from the stockpile ("holt Holz aus dem Lager").
-        bool needsInput = recipe != null || def.Id == Net.PowerRules.SteamEngine; // others (pasture, forester) work without
+        bool needsInput = recipe != null; // others (pasture, forester) work without
         foreach (var input in needsInput ? BuildingStock.Inputs(def) : new List<string>())
         {
             int need = recipe != null && recipe.Input == input ? recipe.InputCount : 1;
@@ -375,6 +379,15 @@ public partial class WorkplaceSection : PanelContainer
         return problem == WaitReasons.Material && carriers.Count > 0 ? "Träger holen Material aus dem Dorflager" : problem;
     }
 
+    /// <summary>0.40: what the Dampfmaschine burns or waits for (the fuels are chosen in FuelSection).</summary>
+    string SteamStatus(Building b, Dictionary<string, int> carriers)
+    {
+        if (b.Off) return "Ausgeschaltet";
+        string problem = SmeltRules.Problem(b, i => FoodStoredCount(b, i), i => _session?.Village?.Count(VillageRules.TeamOf(b), i) ?? 0, false);
+        if (problem == null) return b.BurnItem != null && b.BurnLeft > 0 ? $"Feuer: {ItemDatabase.NameOf(b.BurnItem)}" : "Wartet auf den Heizer";
+        return problem != WaitReasons.Material ? problem : carriers.Count > 0 ? "Träger holen Brennstoff aus dem Dorflager" : "Wartet auf Brennstoff aus dem Dorflager";
+    }
+
     /// <summary>0.39: what the Werkzeugmacher does or waits for (the same order as the smith's).</summary>
     string ToolmakerStatus(Building b)
     {
@@ -398,6 +411,7 @@ public partial class WorkplaceSection : PanelContainer
     {
         FoodRules.Forester => "Auf Arbeiter-Stufe 0–1 holt der Förster Setzlinge aus Beuteln gefällter Bäume in der Nähe selbst.",
         FoodRules.Mill => "Der Müller mahlt drinnen und kommt zum Tragen heraus.",
+        FoodRules.Fisher => "Tiefes Wasser gibt mehr Fisch, weite Wege kosten Zeit. Viel befischte Stellen erholen sich nach einigen Minuten.", // 0.40
         SawmillRules.Sawmill => "Träger holen das Holz selbst aus dem Dorflager und bringen die Bretter hin.",
         WeaponRules.Smith => "Schmiedet immer die Waffe, von der im Dorflager am wenigsten liegt (bis " + WeaponRules.StockCap + " je Sorte):\n" + string.Join("\n", WeaponRules.RecipeLines()), // 0.34
         SmeltRules.Kiln => $"4 Holz brennen {4 * SmeltRules.BurnSeconds(SmeltRules.Wood):0} s, 3 Holzkohle {3 * SmeltRules.BurnSeconds(SmeltRules.Charcoal):0} s.", // 0.39

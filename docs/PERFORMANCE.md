@@ -506,3 +506,27 @@ Schießstand (Zaunlatten bündig mit dem Pfosten) und Werkzeugmacher (Rechen bü
 **Grenzen.** Der Prüfer kennt nur Quader und Zylinderdeckel in achsparallelen Lagen (Dächer, schräge Teile, Mod-Modelle
 nicht). Weit entfernte Gebäude auf groben Geländekacheln können einen Teil ihres Kontaktschattens verlieren (dort ist er
 1–2 px groß).
+
+## 0.40 – Bauvorschau, Mauerlinien, viele Haufen
+
+Messung: `--bench-perf40[=preview,wall,piles] [--bench-buildings=150] [--bench-shots=ORDNER]` (mit Fenster, V-Sync aus, Welt
+4242, 150 Gebäude und 6 Minen; druckt `[perf40] …` mit Mittel/p95/Maximum je Profiler-Bereich, Speicherbereinigung (GC)
+und dem langsamsten Bild). Zahlen vorher/nachher nur vom selben Rechner unter gleicher Last vergleichen.
+
+**Bauvorschau.** Ursachen: jede Prüfung eines Platzes sah alle Gebäude an und lief in jedem Bild neu (Mauerlinie: je
+Feld, Mine: je möglicher Wandplatz); die Kostentexte aller Baukarten wurden bei jeder Lageränderung neu gebaut (~57 ms,
+auch bei geschlossenem Menü). Jetzt: `PlacementCache` merkt sich Antworten, bis Gelände, Gebäude (`BuildingStore.LayoutVersion`)
+oder ein Baum/Fels in der Nähe sich ändern; Klick und Server prüfen weiterhin echt. Kostentexte nur bei offenem Menü,
+eine Karte je Bild. Der Mauszeiger wird aus dem Hauptspeicher gesetzt (ein Texturwechsel las das Bild von der
+Grafikkarte zurück: 5–12 ms je Wechsel, auch über Bäumen).
+
+**Mauerlinien.** Ein Lagerabgleich je Linie statt je Segment, Höhen und Knoten teilen sich Vorschau und Server,
+Baustellen sind Kopien eines Modells, höchstens `BuildingView.AddsPerFrame` neue Modelle je Bild.
+
+**Haufen.** `ItemPileView` zeichnet je 32-m-Feld ein MultiMesh (nah Bündel mit Schatten, ab 70 m einfache Form, ab
+`DrawRadius` nichts), Symbole nur für die 40 nächsten und den Haufen unter dem Zeiger. `PileStore` sucht über ein Gitter.
+Zusammenlegen (`ItemPilesMerge.cs`, nur der Server): gleiche Dinge bis 2,5 m, bei 16 und mehr Haufen in 8 m Umkreis bis
+5 m; nie über Klippen, Mauern, Ufer oder Stämme; nichts geht verloren, nichts verschwindet. 5 Haufen je Takt.
+
+**Offen.** Einzelne Bilder von 15–50 ms fallen auf die Speicherbereinigung von .NET (Spalte `pauses`), nicht auf einen
+Spielbereich. Der Bauauftrag des Helden (samt Wegsuche) nach dem Setzen einer Linie kostet einmalig 7–25 ms; das Modell einer neuen Mine 20–100 ms.

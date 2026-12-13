@@ -41,8 +41,9 @@ mit den Standardwerten und meldet den Fehler im Log.
 
 | Feld | Standard | Bedeutung |
 |---|---|---|
-| `name` | „Modulare Sandbox Server“ | Name des Servers (Log, Begrüßung) |
+| `name` | „Gnomeworks Server“ | Name des Servers (Log, Begrüßung) |
 | `world` | `Server` | Weltname; gibt es sie noch nicht, wird sie angelegt |
+| `mapType` | `continent` | 0.40: Kartentyp einer **neu angelegten** Welt: `continent` (Kontinent), `inland_sea` (Mittelmeer) oder `islands` (Inselwelt); auch als Schalter `--map=`. Vorhandene Welten behalten ihren Typ |
 | `port` | 7777 | UDP-Port |
 | `bind` | leer (alle) | IP-Adresse, z. B. `127.0.0.1` nur lokal |
 | `maxPlayers` | 8 | Höchstzahl gleichzeitiger Spieler |
@@ -211,7 +212,7 @@ sudo -u sandbox ./start-server.sh --world=Server --port=7777
 
 ```
 [Unit]
-Description=Modulare Sandbox Server
+Description=Gnomeworks Server
 After=network-online.target
 Wants=network-online.target
 

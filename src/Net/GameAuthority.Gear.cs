@@ -50,6 +50,7 @@ public sealed partial class GameAuthority
         SendRunes(netId); // the damage shown in the character window follows the weapon
         Sink?.Send(netId, new NoticeEvent($"{GearRules.TextEquipped}: {ItemDatabase.NameOf(item)} ({GearRules.SlotName(slot)})"
             + (old != null ? $" – {ItemDatabase.NameOf(old)} liegt im Inventar" : ""), false));
+        if (slot == GearRules.Weapon) HintNoArrows(netId, p, always: true); // 0.40: a bow alone does nothing
         GearChanged?.Invoke(netId, slot, item);
     }
 
@@ -85,7 +86,9 @@ public sealed partial class GameAuthority
     /// <summary>Fills the hero's empty gear slots from his bag (not those he emptied himself); called by every inventory sync.</summary>
     void AutoEquipGear(int netId, Player p)
     {
-        if (p.Inventory.AutoEquip() > 0) GearChanged?.Invoke(netId, -1, null);
+        if (p.Inventory.AutoEquip() <= 0) return;
+        GearChanged?.Invoke(netId, -1, null);
+        HintNoArrows(netId, p); // 0.40: a freshly made bow went into the slot
     }
 
     /// <summary>The hero's tool of a class (gear slot only); an empty slot is filled from the bag first.</summary>
@@ -115,17 +118,30 @@ public sealed partial class GameAuthority
         return true;
     }
 
+    /// <summary>0.40: net id → time of the last "no arrows" hint (the hero fights with a bow in the slot but no arrows; at most once a minute).</summary>
+    readonly System.Collections.Generic.Dictionary<int, double> _arrowHints = new();
+
+    void HintNoArrows(int netId, Player p, bool always = false)
+    {
+        var bow = p.Inventory.Gear(GearRules.Weapon);
+        if (bow.IsEmpty || !GearRules.IsRanged(ItemDatabase.Get(bow.Item)) || p.Inventory.Count(GearRules.Arrows) > 0) return;
+        if (!always && _arrowHints.TryGetValue(netId, out double last) && Changes.Now - last < 60 && Changes.Now >= last) return;
+        _arrowHints[netId] = Changes.Now;
+        Sink?.Send(netId, new NoticeEvent(CraftSources.NoArrows(Tech?.Of(TeamOf(netId))), true));
+    }
+
     /// <summary>
     /// A hit with a bow takes one arrow from the bag and sends the arrow to the players nearby; false = no arrow (the hit
     /// does not count). Other weapons: true, nothing happens.
     /// </summary>
     bool UseArrow(int netId, Player p, HeroWeapon w, double tx, double tz, long target)
     {
+        if (w.Slot != GearRules.Weapon) HintNoArrows(netId, p); // 0.40
         if (w.Slot != GearRules.Weapon || !GearRules.IsRanged(ItemDatabase.Get(w.Item))) return true;
         if (p.Inventory.Remove(GearRules.Arrows, 1) < 1) return false;
         int left = p.Inventory.Count(GearRules.Arrows);
         SyncInventory(netId, p);
-        if (left == 0) Sink?.Send(netId, new NoticeEvent(GearRules.TextNoArrows, true));
+        if (left == 0) Sink?.Send(netId, new NoticeEvent($"{GearRules.TextNoArrows}. Neue Pfeile: {CraftSources.Short(GearRules.Arrows, Tech?.Of(TeamOf(netId)))}", true)); // 0.40
         if (Sink != null)
         {
             var e = new TroopArrowEvent(0, target, Math.Round(p.X, 2), Math.Round(p.Z, 2), Math.Round(tx, 2), Math.Round(tz, 2));

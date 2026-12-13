@@ -34,6 +34,7 @@ public partial class StorageWindow : Control
     const string DragOwnerKey = "storage_window";
 
     readonly PanelContainer _panel;
+    readonly BoundedScroll _body; // 0.40
     readonly Label _title;
     readonly Label _usage;
     readonly GridContainer _grid;
@@ -86,6 +87,18 @@ public partial class StorageWindow : Control
         close.AddThemeColorOverride("font_color", UiTheme.TextDim);
         close.Pressed += Close;
         header.AddChild(close);
+        // 0.40: steam engine (upgrade, power, fuels) and mine (upgrade, focus) are higher than a small screen: all below the title scrolls.
+        var outer = col;
+        col = CraftingStyle.Quiet(UiTheme.VBox(10));
+        outer.AddChild(_body = UiDialogs.Scroll(col, 1f));
+
+        _farNote = CraftingStyle.Text(RemoteView.TextFar, 14, UiTheme.Warning, bold: true); // 0.40 "Gedankenlenkung"
+        _farNote.Name = "FarNote";
+        _farNote.MouseFilter = MouseFilterEnum.Pass;
+        _farNote.TooltipText = RemoteView.TipFar;
+        _farNote.Visible = false;
+        outer.AddChild(_farNote); // stays visible above the scrolled part
+        outer.MoveChild(_farNote, _body.GetParent() == outer ? _body.GetIndex() : 1);
 
         _workplace = new WorkplaceSection(this); // 0.15: above the storage
         col.AddChild(_workplace);
@@ -114,6 +127,11 @@ public partial class StorageWindow : Control
     // ---------------------------------------------------------------- public API
 
     public bool IsOpen => Visible;
+    readonly Label _farNote;
+    /// <summary>0.40: opened from afar ("Gedankenlenkung"): the window only shows things, nothing goes in or out (RemoteView).</summary>
+    public bool OutOfReach { get; private set; }
+    /// <summary>0.40: the reason shown while <see cref="OutOfReach"/> ("" = in reach; tests).</summary>
+    public string FarText => _farNote.Visible ? _farNote.Text : "";
     /// <summary>0.14: the herd part of the window (pasture, coop; tests).</summary>
     public HerdSection Herd => _herd;
     /// <summary>0.15: the upgrade part of the window (tests).</summary>
@@ -152,6 +170,7 @@ public partial class StorageWindow : Control
         var def = BuildingDatabase.Get(b?.Def);
         if (def == null || (def.StorageSlots <= 0 && !BuildingRoleRules.IsWorkBuilding(def) && BuildingUseRules.UseOf(def) != BuildingUse.Power && !DefenseRules.IsTower(def) && def.Population <= 0 && !BuildingUseRules.InfoWindow(def))) return; // 0.38: Holzfällerhütte // 0.15: mine and well have no storage but a window; 0.16: power poles neither; 0.31: watchtowers
         bool wasOpen = Visible && BuildingId == buildingId;
+        if (!wasOpen) _body.ScrollVertical = 0; // 0.40
         BuildingId = buildingId;
         _title.Text = (string.IsNullOrWhiteSpace(def.Name) ? "Kiste" : def.Name)
             + (BuildingUseRules.AcceptsSomePlayerItems(def) || WorkplaceSection.HandlesBuilding(def) || def.StorageSlots <= 0 ? "" : " – Vorrat (nur Entnahme)"); // 0.31: sawmill, steam engine say it in their section // 0.13; 0.15: work buildings say it in their section; 0.16: no storage
@@ -159,7 +178,9 @@ public partial class StorageWindow : Control
         EnsureSlots(UpgradeRules.StorageSlots(b, def)); // 0.15: upgraded buildings hold more
         _hint.Text = BuildingUseRules.AcceptsPlayerItems(def) ? HintPut : BuildingUseRules.AcceptsSomePlayerItems(def) ? HintSaplings : HintTake; // 0.13; 0.15: forester
         _usage.Visible = _slots.Count > 0; // 0.15
-        _hint.Visible = _grid.Visible = _slots.Count > 0 && !BuildingStock.ShowsAsFlow(def); // 0.31: production buildings show their storage once (WorkplaceSection)
+        UpdateReach(b); // 0.40
+        _grid.Visible = _slots.Count > 0 && !BuildingStock.ShowsAsFlow(def);
+        _hint.Visible = _grid.Visible && !OutOfReach; // 0.31: production buildings show their storage once (WorkplaceSection)
         _usage.TooltipText = BuildingStock.ShowsAsFlow(def) ? "Belegte Lagerplätze (jeder Platz hält einen Stapel)" : "";
         HookInventoryWindow();
         if (_pointer.X < 0 && IsInsideTree()) _pointer = GetGlobalMousePosition();
@@ -251,11 +272,25 @@ public partial class StorageWindow : Control
         if (b != null && b.Id == BuildingId && Visible) Close();
     }
 
-    /// <summary>The building still exists and the local player is within StationRange + 1 m of it.</summary>
+    /// <summary>0.40: from afar only a look: switches live when the hero walks up to the building or away from it.</summary>
+    void UpdateReach(Building b)
+    {
+        bool far = RemoteView.OutOfReach(this, b, RemoteView.StorageRange - (OutOfReach ? 0.3 : 0)); // 0.3 m: no flicker at the edge
+        _farNote.Visible = far;
+        if (far == OutOfReach) return;
+        OutOfReach = far;
+        _dragFrom = -1;
+        _dirty = true;
+        if (Visible) HookInventoryWindow();
+    }
+
+    /// <summary>The building still exists and the local player is within StationRange + 1 m of it (0.40: or looks from afar, RemoteView).</summary>
     bool StillUsable()
     {
         var b = _store?.Get(BuildingId);
         if (b == null) return false;
+        UpdateReach(b);
+        if (RemoteView.StaysOpen) return true;
         if (GetTree().GetFirstNodeInGroup(PlayerCharacter.LocalGroup) is not PlayerCharacter p) return true;
         return StationRules.Distance(b, p.WorldX, p.WorldZ) <= GameAuthority.StationRange + 1.0;
     }
@@ -339,6 +374,7 @@ public partial class StorageWindow : Control
             if (!content[i].IsEmpty) used++;
         }
         _usage.Text = $"{used} / {_slots.Count}";
+        _hint.Visible = _grid.Visible && !OutOfReach; // 0.40: no click hints from afar
         _herd.Show(_store?.Get(BuildingId), _session); // 0.14: the herd of a pasture or coop
         _upgrade.Show(_store?.Get(BuildingId), _session); // 0.15: "Ausbau"
         var shown = _store?.Get(BuildingId);
@@ -360,6 +396,11 @@ public partial class StorageWindow : Control
     internal void TakeSlot(int slot, int count, int toSlot = -1)
     {
         if (slot < 0 || slot >= _slots.Count || _slots[slot].Stack.IsEmpty) return;
+        if (OutOfReach) // 0.40: look only
+        {
+            AudioManager.Play(Sfx.Denied);
+            return;
+        }
         Send(new StorageTransferCommand(BuildingId, false, slot, toSlot, count));
     }
 
@@ -380,7 +421,7 @@ public partial class StorageWindow : Control
     const string HintSaplings = "Der Förster pflanzt\nseine Setzlinge selbst"; // 0.15: forester; 0.36: no put-in hint outside the store
     Label _hint;
 
-    public bool AcceptsItems => BuildingUseRules.AcceptsSomePlayerItems(BuildingDatabase.Get(_store?.Get(BuildingId)?.Def)); // 0.15: or saplings (forester)
+    public bool AcceptsItems => !OutOfReach && BuildingUseRules.AcceptsSomePlayerItems(BuildingDatabase.Get(_store?.Get(BuildingId)?.Def)); // 0.15: or saplings (forester)
 
     internal void DropFromInventory(Variant data, int toSlot)
     {
@@ -392,7 +433,7 @@ public partial class StorageWindow : Control
 
     internal Variant BeginDrag(StorageSlot slot)
     {
-        if (!Visible || slot.Stack.IsEmpty) return default;
+        if (!Visible || OutOfReach || slot.Stack.IsEmpty) return default; // 0.40
         _dragFrom = slot.Index;
         _tooltip.Visible = false;
         var root = new Control { MouseFilter = MouseFilterEnum.Ignore };

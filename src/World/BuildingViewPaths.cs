@@ -275,7 +275,7 @@ public partial class BuildingView
         {
             h = h * 1664525u + 1013904223u;
             double px = x + 0.15 + (h >> 8 & 0xFF) / 255.0 * 0.7, pz = z + 0.15 + (h >> 16 & 0xFF) / 255.0 * 0.7;
-            var q = p(px, pz) + new Vector3(0, 0.012f, 0);
+            var q = p(px, pz) + new Vector3(0, 0.008f, 0);
             const float r = 0.06f;
             st.SetColor(GravelDark);
             st.AddVertex(q + new Vector3(-r, 0, -r));

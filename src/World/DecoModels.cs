@@ -144,10 +144,11 @@ public static class DecoModels
         var root = new Node3D();
         foreach (float x in new[] { -0.7f, 0.7f })
         {
+            // 0.40: trestle tops shorter than the seat, back posts behind the rails (they lay in the same planes: flicker).
             Box(root, new Vector3(0.09f, 0.42f, 0.08f), WoodDark, new Vector3(x, 0.21f, -0.15f), new Vector3(8, 0, 0));
             Box(root, new Vector3(0.09f, 0.42f, 0.08f), WoodDark, new Vector3(x, 0.21f, 0.15f), new Vector3(-8, 0, 0));
-            Box(root, new Vector3(0.09f, 0.08f, 0.42f), WoodDark, new Vector3(x, 0.4f, 0));
-            Box(root, new Vector3(0.08f, 0.55f, 0.07f), WoodDark, new Vector3(x, 0.68f, 0.22f), new Vector3(-10, 0, 0));
+            Box(root, new Vector3(0.09f, 0.08f, 0.38f), WoodDark, new Vector3(x, 0.4f, 0));
+            Box(root, new Vector3(0.08f, 0.55f, 0.07f), WoodDark, new Vector3(x, 0.68f, 0.23f), new Vector3(-10, 0, 0));
         }
         Box(root, new Vector3(1.8f, 0.06f, 0.2f), Wood, new Vector3(0, 0.46f, -0.1f));
         Box(root, new Vector3(1.8f, 0.06f, 0.2f), WoodLight, new Vector3(0, 0.46f, 0.11f));
@@ -207,7 +208,7 @@ public static class DecoModels
         for (int i = 0; i < n; i++)
         {
             float a = i * Mathf.Tau / n;
-            Box(root, new Vector3(0.44f, 0.36f, 0.16f), i % 2 == 0 ? Stone : StoneLight, new Vector3(Mathf.Sin(a) * 0.78f, 0.3f, Mathf.Cos(a) * 0.78f), new Vector3(0, Mathf.RadToDeg(a), 0));
+            Box(root, new Vector3(0.44f, i % 2 == 0 ? 0.36f : 0.39f, 0.16f), i % 2 == 0 ? Stone : StoneLight, new Vector3(Mathf.Sin(a) * 0.78f, i % 2 == 0 ? 0.3f : 0.315f, Mathf.Cos(a) * 0.78f), new Vector3(0, Mathf.RadToDeg(a), 0));
         }
         Cyl(root, 0.74f, 0.74f, 0.04f, Water, new Vector3(0, 0.38f, 0), 12);
         Cyl(root, 0.12f, 0.16f, 0.9f, Stone, new Vector3(0, 0.6f, 0), 6);
@@ -240,7 +241,7 @@ public static class DecoModels
         Bale(new Vector3(0.02f, 0.6f, 0.0f), 80);
         // A few loose stalks on the ground.
         for (int i = 0; i < 5; i++)
-            Box(root, new Vector3(0.24f, 0.012f, 0.02f), Straw, new Vector3(-0.3f + i * 0.13f, 0.01f, -0.36f), new Vector3(0, i * 37, 0));
+            Box(root, new Vector3(0.24f, 0.03f, 0.02f), Straw, new Vector3(-0.3f + i * 0.13f, 0.045f, -0.36f), new Vector3(0, i * 37, 0));
         return root;
     }
 
@@ -257,7 +258,7 @@ public static class DecoModels
             Cyl(b, 0.17f, 0.15f, 0.13f, Wood, new Vector3(0, 0.215f, 0), 8);
             Cyl(b, 0.15f, 0.17f, 0.13f, Wood, new Vector3(0, -0.215f, 0), 8);
             foreach (float y in new[] { -0.2f, -0.07f, 0.07f, 0.2f })
-                Cyl(b, 0.178f, 0.178f, 0.035f, Iron, new Vector3(0, y, 0), 8);
+                Cyl(b, 0.188f, 0.188f, 0.035f, Iron, new Vector3(0, y, 0), 8);
             Cyl(b, 0.14f, 0.14f, 0.01f, WoodDark, new Vector3(0, 0.285f, 0), 8);
         }
         Barrel(new Vector3(-0.2f, 0.29f, 0.17f), Vector3.Zero);
@@ -282,7 +283,7 @@ public static class DecoModels
             Box(arm, new Vector3(0.5f, 0.14f, 0.03f), m, new Vector3(0.3f, 0, 0));
             // Arrow tip: a short box turned 45°.
             Box(arm, new Vector3(0.1f, 0.1f, 0.031f), m, new Vector3(0.55f, 0, 0), new Vector3(0, 0, 45));
-            Box(arm, new Vector3(0.32f, 0.015f, 0.035f), WoodDark, new Vector3(0.28f, 0.0f, 0));
+            Box(arm, new Vector3(0.32f, 0.015f, 0.044f), WoodDark, new Vector3(0.28f, 0.0f, 0));
         }
         return root;
     }
@@ -342,8 +343,8 @@ public static class DecoModels
         Box(root, new Vector3(1.8f, 0.1f, 0.48f), StoneLight, new Vector3(0, 0.46f, 0));
         Box(root, new Vector3(1.72f, 0.05f, 0.42f), Stone, new Vector3(0, 0.39f, 0));
         // Chamfer strips on the long edges, a crack and a little moss.
-        Box(root, new Vector3(1.8f, 0.04f, 0.04f), Stone, new Vector3(0, 0.5f, -0.23f), new Vector3(45, 0, 0));
-        Box(root, new Vector3(1.8f, 0.04f, 0.04f), Stone, new Vector3(0, 0.5f, 0.23f), new Vector3(45, 0, 0));
+        Box(root, new Vector3(1.78f, 0.04f, 0.04f), Stone, new Vector3(0, 0.5f, -0.23f), new Vector3(45, 0, 0));
+        Box(root, new Vector3(1.78f, 0.04f, 0.04f), Stone, new Vector3(0, 0.5f, 0.23f), new Vector3(45, 0, 0));
         Box(root, new Vector3(0.02f, 0.012f, 0.22f), StoneDark, new Vector3(0.3f, 0.512f, -0.05f), new Vector3(0, 20, 0));
         Ball(root, 0.09f, LeafDark, new Vector3(-0.72f, 0.5f, 0.17f), 0.35f, 6);
         Ball(root, 0.06f, Leaf, new Vector3(0.62f, 0.06f, -0.2f), 0.6f, 6);

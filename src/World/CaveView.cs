@@ -26,7 +26,7 @@ public partial class CaveView : Node3D
     int _insideSite = -1;
     Node3D _chest;
     Node3D _chestLid;
-    readonly List<(MeshInstance3D Disc, double X, double Z, float Radius, float Total, float Left)> _slams = new();
+    readonly List<BossTelegraph> _slams = new(); // 0.40
     (int Cave, CaveAction Action, double X, double Z)? _pending;
     double _pendingTime;
 
@@ -60,7 +60,7 @@ public partial class CaveView : Node3D
     /// <summary>Commands sent by walking up to something (tests).</summary>
     public int CommandsSent { get; private set; }
 
-    static StandardMaterial3D _rock, _hole, _flame, _wood, _frame, _shaft, _slam, _chestWood, _chestIron, _gold;
+    static StandardMaterial3D _rock, _hole, _flame, _wood, _frame, _shaft, _chestWood, _chestIron, _gold;
 
     public static CaveView For(WorldView view, WorldSession session)
     {
@@ -79,6 +79,7 @@ public partial class CaveView : Node3D
         if (_session?.Caves != null) _session.Caves.Changed += OnState;
         if (_session?.Actions != null) _session.Actions.EventReceived += OnEvent;
         if (_view.Player != null) _view.Player.WorldInteract = Interact;
+        if (_view.Player != null) _view.Player.WorldHover = HoverMouth; // 0.40 (CaveMouthClicks.cs)
     }
 
     public override void _ExitTree()
@@ -86,6 +87,7 @@ public partial class CaveView : Node3D
         if (_session?.Caves != null) _session.Caves.Changed -= OnState;
         if (_session?.Actions != null) _session.Actions.EventReceived -= OnEvent;
         if (_view?.Player != null && _view.Player.WorldInteract == Interact) _view.Player.WorldInteract = null;
+        if (_view?.Player != null && _view.Player.WorldHover == HoverMouth) _view.Player.WorldHover = null; // 0.40
         Dim?.Invoke(0f);
     }
 
@@ -290,6 +292,7 @@ public partial class CaveView : Node3D
         PlaceInside();
         UpdateSlams((float)delta);
         UpdatePending(delta);
+        UpdateMouthGlow(); // 0.40 (CaveMouthClicks.cs)
     }
 
     // ---------------------------------------------------------------- boss slams
@@ -304,12 +307,15 @@ public partial class CaveView : Node3D
         }
         if (e is BossSlamEvent b)
         {
-            var disc = Mesh(new CylinderMesh { TopRadius = 1f, BottomRadius = 1f, Height = 0.04f, RadialSegments = 32, Rings = 1 }, SlamMat(), Vector3.Zero);
-            disc.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-            AddChild(disc);
-            _slams.Add((disc, b.X, b.Z, b.Radius, Math.Max(0.1f, b.Seconds), Math.Max(0.1f, b.Seconds)));
+            // 0.40: the exact hit area of this attack, filling up until the impact (BossTelegraph.cs).
+            var site = _caves?.SiteAt(b.X, b.Z);
+            var t = BossTelegraph.For(b, (x, z) => site != null ? site.FloorHeight(x, z) : Ground(x, z));
+            AddChild(t);
+            t.Position = Local(b.X, b.Z, 0f);
+            _slams.Add(t);
             SlamsSeen++;
-            AudioManager.PlayAt(Sfx.WolfGrowl, Local(b.X, b.Z, Ground(b.X, b.Z)), -2f);
+            if (t.Kind == BossAttack.Sweep) SweepsSeen++;
+            t.Begin();
         }
     }
 
@@ -317,26 +323,19 @@ public partial class CaveView : Node3D
     {
         for (int i = _slams.Count - 1; i >= 0; i--)
         {
-            var s = _slams[i];
-            s.Left -= dt;
-            float t = 1f - Mathf.Clamp(s.Left / s.Total, 0f, 1f);
-            float r = s.Left > 0 ? s.Radius * (0.25f + 0.75f * t) : s.Radius * (1f + Mathf.Clamp(-s.Left / 0.3f, 0f, 1f) * 0.3f);
-            s.Disc.Position = Local(s.X, s.Z, Ground(s.X, s.Z) + 0.06f);
-            s.Disc.Scale = new Vector3(r, 1f, r);
-            if (s.Left <= 0 && s.Left + dt > 0)
-            {
-                AudioManager.PlayAt(Sfx.WallBreak, s.Disc.Position);
-            }
-            if (s.Left < -0.3f)
-            {
-                s.Disc.QueueFree();
-                _slams.RemoveAt(i);
-                continue;
-            }
-            _slams[i] = s;
+            var t = _slams[i];
+            t.Position = Local(t.Event.X, t.Event.Z, 0f);
+            t.Advance(dt, _view.Rig);
+            if (!t.Done && (t.Landed || _session?.Units?.Get(t.Unit) != null)) continue; // a boss that fell hits nobody any more
+            t.QueueFree();
+            _slams.RemoveAt(i);
         }
     }
 
+    /// <summary>0.40: the special attack being wound up right now, or null (HUD, tests).</summary>
+    public BossTelegraph Warning => _slams.FindLast(t => !t.Landed);
+    /// <summary>0.40: club sweeps telegraphed so far (tests).</summary>
+    public int SweepsSeen { get; private set; }
     /// <summary>Warning circles shown right now (tests).</summary>
     public int SlamCount => _slams.Count;
     /// <summary>Boss slams telegraphed so far (tests).</summary>
@@ -379,40 +378,27 @@ public partial class CaveView : Node3D
         if (cam == null || p == null || _caves == null) return false;
         var targets = new List<(int, CaveAction, double, double, float)>();
         var site = _caves.SiteAt(p.WorldX, p.WorldZ);
-        if (site != null)
-        {
-            var (ex, ez) = site.ExitPos;
-            targets.Add((site.Id, CaveAction.Leave, ex, ez, 2f));
-            var (cx, cz) = site.ChestPos;
-            targets.Add((site.Id, CaveAction.OpenChest, cx, cz, 0.5f));
-        }
-        else
-        {
-            foreach (var s in _caves.Open)
-                if (Dist(p.WorldX, p.WorldZ, s.EntranceX, s.EntranceZ) < 150) targets.Add((s.Id, CaveAction.Enter, s.EntranceX, s.EntranceZ, 1.5f));
-        }
+        if (site == null) return ClickMouth(screen); // 0.40: the whole mouth, like a building (CaveMouthClicks.cs)
+        if (_view.Units?.PickBody(screen) is { } foe && CombatRules.IsHostile(foe)) return false; // 0.40: the enemy in front is meant, not the chest behind him
+        var (ex, ez) = site.ExitPos;
+        targets.Add((site.Id, CaveAction.Leave, ex, ez, 2f));
+        var (cx, cz) = site.ChestPos;
+        targets.Add((site.Id, CaveAction.OpenChest, cx, cz, 0.5f));
         foreach (var (id, action, x, z, h) in targets)
         {
             var world = Local(x, z, Ground(x, z) + h);
             if (cam.IsPositionBehind(world)) continue;
             if (cam.UnprojectPosition(world).DistanceTo(screen) > 70f) continue;
-            if (site != null)
+            // 0.39: inside a cave the hero walks with the keys only: the chest and the exit are used within reach,
+            // farther away (and in sight) there is a hint. An enemy under the cursor is attacked instead.
+            double d = Dist(p.WorldX, p.WorldZ, x, z);
+            if (d <= CaveDatabase.Data.UseReach)
             {
-                // 0.39: inside a cave the hero walks with the keys only: the chest and the exit are used within reach,
-                // farther away (and in sight) there is a hint. An enemy under the cursor is attacked instead.
-                double d = Dist(p.WorldX, p.WorldZ, x, z);
-                if (d <= CaveDatabase.Data.UseReach)
-                {
-                    Use(id, action);
-                    return true;
-                }
-                if (d > HintRange || !InSight(p.WorldX, p.WorldZ, x, z) || _view.Units?.PickUnit(screen) != null || p.PickPile(screen) != null) continue;
-                p.CaveTooFar();
+                Use(id, action);
                 return true;
             }
-            _pending = (id, action, x, z);
-            _pendingTime = 0;
-            if (Dist(p.WorldX, p.WorldZ, x, z) > CaveDatabase.Data.UseReach - 0.5) p.WalkTo(x, z);
+            if (d > HintRange || !InSight(p.WorldX, p.WorldZ, x, z) || _view.Units?.PickUnit(screen) != null || p.PickPile(screen) != null) continue;
+            p.CaveTooFar();
             return true;
         }
         return false;
@@ -443,7 +429,9 @@ public partial class CaveView : Node3D
             Use(pend.Cave, pend.Action);
             return;
         }
-        if (_pendingTime > 1.0 && !p.HasTarget) _pending = null; // walked away or no way there
+        if (!OtherOrder(p)) return; // 0.40: on the way
+        _pending = null; // movement keys, another click, no way there
+        EntersCancelled++;
     }
 
     static double Dist(double ax, double az, double bx, double bz) => Math.Sqrt((ax - bx) * (ax - bx) + (az - bz) * (az - bz));
@@ -481,11 +469,6 @@ public partial class CaveView : Node3D
     {
         AlbedoColor = new Color(0.9f, 0.95f, 1f, 0.16f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
         ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-    };
-    static StandardMaterial3D SlamMat() => _slam ??= new StandardMaterial3D
-    {
-        AlbedoColor = new Color(1f, 0.15f, 0.08f, 0.45f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
     };
     static StandardMaterial3D ChestWood() => _chestWood ??= new StandardMaterial3D { AlbedoColor = new Color(0.45f, 0.28f, 0.14f), Roughness = 0.8f };
     static StandardMaterial3D ChestIron() => _chestIron ??= new StandardMaterial3D { AlbedoColor = new Color(0.3f, 0.3f, 0.32f), Metallic = 0.6f, Roughness = 0.5f };

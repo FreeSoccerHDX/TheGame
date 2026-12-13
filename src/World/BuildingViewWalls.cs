@@ -57,7 +57,7 @@ public partial class BuildingView
                 node.RemoveChild(old);
                 old.QueueFree();
             }
-            var model = DefenseModels.Joined(id, mask);
+            var model = CopyOf($"{id}:{mask}", () => DefenseModels.Joined(id, mask)); // 0.40
             model.Name = "Model";
             model.SetMeta("joinMask", mask);
             // The mask is in world directions: turn the model back against the building's rotation.
@@ -65,6 +65,49 @@ public partial class BuildingView
             node.AddChild(model);
         }
         WallJointsShown = joints;
+        UpdateTowerDoors();
+    }
+
+    const string TowerDoorsName = "TowerDoors";
+
+    /// <summary>0.40: a finished stone tower shows a door at the deck of every stone wall that meets it (the walkway runs through).</summary>
+    void UpdateTowerDoors()
+    {
+        var walk = new HashSet<(int, int)>();
+        foreach (var (b, _) in _nodes.Values)
+        {
+            var def = BuildingDatabase.Get(b.Def);
+            if (WalkwayRules.Carries(b, def)) foreach (var c in b.GetFootprint(def).Cells()) walk.Add(c);
+        }
+        foreach (var (b, node) in _nodes.Values)
+        {
+            var def = BuildingDatabase.Get(b.Def);
+            if (!DefenseRules.IsTower(def) || !WayRules.IsPassage(def)) continue;
+            int mask = 0;
+            if (WalkwayRules.Carries(b, def))
+            {
+                var f = b.GetFootprint(def);
+                for (int k = 0; k < 2; k++)
+                {
+                    if (walk.Contains((f.X0 + k, f.Z0 - 1))) mask |= DefenseModels.TowerDoorBit(0, k);
+                    if (walk.Contains((f.X1, f.Z0 + k))) mask |= DefenseModels.TowerDoorBit(1, k);
+                    if (walk.Contains((f.X0 + k, f.Z1))) mask |= DefenseModels.TowerDoorBit(2, k);
+                    if (walk.Contains((f.X0 - 1, f.Z0 + k))) mask |= DefenseModels.TowerDoorBit(3, k);
+                }
+            }
+            var old = node.GetNodeOrNull<Node3D>(TowerDoorsName);
+            if ((old == null ? 0 : (int)old.GetMeta("mask")) == mask) continue;
+            if (old != null)
+            {
+                node.RemoveChild(old);
+                old.QueueFree();
+            }
+            if (DefenseModels.TowerDoors(mask, WayRules.Deck(def)) is not { } doors) continue;
+            doors.Name = TowerDoorsName;
+            doors.SetMeta("mask", mask);
+            doors.Rotation = new Vector3(0f, b.Rotation * Mathf.Pi * 0.5f, 0f); // the mask is in world directions
+            node.AddChild(doors);
+        }
     }
 
     /// <summary>0.37: sides of the wall walk cell (x, z) that stairs lead onto (DefenseModels.WalkOpen* bits).</summary>

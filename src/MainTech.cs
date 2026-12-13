@@ -23,7 +23,7 @@ public partial class Main
     const double TestAgeTimeScale = 12.0;
 
     /// <summary>Tours and MP tests gate only the "Dorf" buildings (the older checks place workbenches, furnaces, …).</summary>
-    bool TechTestGating => _args.Has("shots") || _args.Has("mp-test") || _args.Has("village-sites-only");
+    bool TechTestGating => _args.Has("bench-perf40") || _args.Has("shots") || _args.Has("mp-test") || _args.Has("village-sites-only");
 
     /// <summary>Authority side (single player, host, dedicated server; called by InitVillage): research state and gating.</summary>
     void InitTech(GameAuthority authority, WorldSession session, bool testGating)
@@ -64,6 +64,8 @@ public partial class Main
         w.Close();
         w.CanToggle = () => _state == State.Playing && _session != null && !_overlay.IsOpen;
         _hud.Build.LockOf = LocalBuildingLock;
+        _hud.Build.AuthorityGround = _authority?.GroundAt == null ? null : _authority.GridGround;
+        _hud.Build.AuthorityNodes = _authority?.Nodes; // 0.40: the preview warms the node cache the placement then uses
         BindResearchPerks(); // 0.34 Wetterkunde, Gedankenlenkung (MainResearchPerks.cs)
         // 0.15: a running age advance big below the resource bar (drawn below the bar's "Mehr" list).
         var banner = AgeProgressBanner.Ensure(_hud, _session, () => _hud.Resources.PanelRect);

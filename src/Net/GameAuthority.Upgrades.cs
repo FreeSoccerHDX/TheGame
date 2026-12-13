@@ -32,6 +32,9 @@ public sealed partial class GameAuthority
                 if (c.Cancel) CancelUpgrade(netId, c.BuildingId);
                 else StartUpgrade(netId, c.BuildingId, c.Kind);
                 return true;
+            case CollectiveUpgradeCommand c: // 0.40 (GameAuthority.CollectiveUpgrades.cs)
+                HandleCollective(netId, c);
+                return true;
             case BuildingSettingsCommand c: // 0.36 (GameAuthority.Economy36.cs)
                 ApplyBuildingSettings(netId, c);
                 return true;
@@ -53,16 +56,16 @@ public sealed partial class GameAuthority
         var b = Buildings?.Get(buildingId);
         var def = BuildingDatabase.Get(b?.Def);
         int team = netId == 0 ? VillageRules.DefaultTeam : TeamOf(netId);
-        if (kind != StoreRules.KindCapacity && kind != StoreRules.KindSpeed) kind = null; // 0.36: store upgrades
+        kind = UpgradeLines.Valid(kind); // 0.36: store upgrades, 0.40: focus
         string problem = b == null ? UpgradeRules.TextCannot : VillageRules.TeamOf(b) != team ? UpgradeRules.TextNotOwn
             : DemolishRules.Running(b) ? "Wird gerade abgerissen"
-            : kind != null ? StoreRules.Problem(b, def, kind, StoreMaxLevel(team)) : UpgradeRules.Problem(b, def); // 0.34
+            : UpgradeLines.Problem(b, def, kind, StoreMaxLevel(team), Changes?.Seed ?? 0); // 0.34
         if (problem != null)
         {
             if (netId != 0) Sink?.Send(netId, new NoticeEvent(problem, true));
             return false;
         }
-        int to = kind != null ? StoreRules.LevelOf(b, kind) + 1 : UpgradeRules.Level(b) + 1;
+        int to = UpgradeLines.ShownLevel(kind, UpgradeLines.Done(b, kind) + 1);
         var cost = UpgradeCost(b, def, kind);
         // 0.39: what lies in the building, then the stockpile, the rest from the backpack of the player (GameAuthority.Payments39.cs).
         if (!TryPay(netId, PlayerOf(netId), team, cost, out var paid, out string missing, own: b))
@@ -101,6 +104,7 @@ public sealed partial class GameAuthority
         b.Upgrade = null;
         b.UpgradeKind = null;
         b.UpgradeMissing = b.UpgradeWait = null;
+        b.UpgradeQueue = 0; // 0.40
         BroadcastBuilding(b, netId);
     }
 
@@ -108,7 +112,7 @@ public sealed partial class GameAuthority
     public static bool UpgradeRunning(Building b) => b != null && b.Construction == null && b.Upgrade != null;
 
     /// <summary>Job board: the upgrade wants builders.</summary>
-    bool UpgradeJobOpen(Building b) => ConstructionSiteOverride == null && UpgradeRunning(b) && !UpgradeSupplyRules.AnyMissing(b); // 0.36: builders once the materials are there
+    bool UpgradeJobOpen(Building b) => ConstructionSiteOverride == null && UpgradeRunning(b) && !UpgradeWaits(b) && !UpgradeSupplyRules.AnyMissing(b); // 0.36: builders once the materials are there
 
     /// <summary>
     /// Adds work to a running upgrade (workers, the hero, tests); true when it got finished by this call:
@@ -117,11 +121,11 @@ public sealed partial class GameAuthority
     public bool AddUpgradeWork(Building b, double workSeconds)
     {
         if (!UpgradeRunning(b) || !(workSeconds > 0) || !double.IsFinite(workSeconds)) return false;
+        ReleaseUpgrade(b); // 0.40: work on a waiting one starts it
         if (UpgradeSupplyRules.AnyMissing(b)) return false; // 0.36: materials still on the way
         var def = BuildingDatabase.Get(b.Def);
         string kind = b.UpgradeKind;
-        int to = kind != null ? StoreRules.LevelOf(b, kind) + 1 : UpgradeRules.Level(b) + 1;
-        float total = kind != null ? StoreRules.Seconds(kind, to) : UpgradeRules.Seconds(def, to);
+        float total = UpgradeLines.Seconds(def, kind, UpgradeLines.Done(b, kind));
         workSeconds *= ModifierFactor(VillageRules.TeamOf(b), TechRules.KeyBuild);
         b.Upgrade = (float)Math.Min(total, b.Upgrade.Value + workSeconds);
         if (b.Upgrade.Value < total - 1e-4f)
@@ -132,16 +136,11 @@ public sealed partial class GameAuthority
         b.Upgrade = null;
         b.UpgradeKind = null;
         b.UpgradeMissing = b.UpgradeWait = null;
-        if (kind == StoreRules.KindCapacity) b.StoreLevel = Math.Min(StoreRules.MaxCapacityLevel, StoreRules.CapacityLevel(b) + 1); // 0.36
-        else if (kind == StoreRules.KindSpeed) b.SpeedLevel = Math.Min(StoreRules.MaxSpeedLevel, StoreRules.SpeedLevel(b) + 1);
-        else
-        {
-            b.Tier = Math.Min(UpgradeRules.MaxLevel - 1, UpgradeRules.Tier(b) + 1);
-            UpgradeRules.GrowStorage(b, def);
-        }
+        b.UpgradeQueue = 0; // 0.40
+        UpgradeLines.Raise(b, def, kind);
         _capCache.Clear(); // 0.36: a store holds more now
         BroadcastBuilding(b, 0);
-        UpgradeFinished?.Invoke(b, kind != null ? StoreRules.LevelOf(b, kind) : UpgradeRules.Level(b));
+        UpgradeFinished?.Invoke(b, UpgradeLines.ShownLevel(kind, UpgradeLines.Done(b, kind)));
         return true;
     }
 

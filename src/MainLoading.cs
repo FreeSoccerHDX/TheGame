@@ -156,7 +156,7 @@ public partial class Main
         if (!_menu.Visible && !_loadWorld.Visible) ShowMenuPanel();
     }
 
-    static string WorldDetail(WorldConfig c) => $"Seed {c.SeedText} · {UiTheme.Number(c.Width)} × {UiTheme.Number(c.Height)}";
+    static string WorldDetail(WorldConfig c) => $"{MapTypes.Label(MapTypes.Parse(c.MapType))} · Seed {c.SeedText} · {UiTheme.Number(c.Width)} × {UiTheme.Number(c.Height)}";
 
     // ---------------------------------------------------------------- the ways into a world
 
@@ -173,6 +173,7 @@ public partial class Main
             Events = request.Events, // 0.18
             SeasonDays = request.SeasonDays, // 0.19
             WorkerStart = request.WorkerStart, // 0.30
+            MapType = request.MapType, // 0.40
         };
         BeginLoading(request.Name, WorldDetail(config), "Lege Welt an …", "Die Welt konnte nicht angelegt werden", async run =>
         {
@@ -210,14 +211,14 @@ public partial class Main
             player = PlayerState.At(x, z);
         }
         // A conversion marks the save info as converted. If the load stops after that, nothing was saved: the next try converts again.
-        var (generator, sizes) = (save.Meta.GeneratorVersion, save.Meta.BuildingSizes);
+        var (generator, sizes, walls) = (save.Meta.GeneratorVersion, save.Meta.BuildingSizes, save.Meta.StoneWalls); // 0.40: walls
         try
         {
             await StartGame(run, save, gen, player);
         }
         catch when (_save != save)
         {
-            (save.Meta.GeneratorVersion, save.Meta.BuildingSizes) = (generator, sizes);
+            (save.Meta.GeneratorVersion, save.Meta.BuildingSizes, save.Meta.StoneWalls) = (generator, sizes, walls);
             throw;
         }
     }
@@ -244,7 +245,7 @@ public partial class Main
     /// <summary>The generator with everything it searches once (spawn, caves, settlements, flat areas): the bulk of the old freeze.</summary>
     Task<WorldGenerator> MakeGenerator(LoadRun run, SaveInfo save) => OffThread(run, "Erzeuge Welt …", 0.15f, () =>
     {
-        var gen = new WorldGenerator(save.Config.Seed, save.Config.Width, save.Config.Height);
+        var gen = save.Config.NewGenerator(); // 0.40: with its map type
         var (x, z) = gen.FindSpawn();
         LoadStep("Suche Höhlen und Siedlungen …", 0.25f);
         _ = gen.Caves?.Open.Count();

@@ -21,6 +21,9 @@ public partial class ItemTooltip : PanelContainer
     readonly Label _food;
     readonly Label _eatHint;
     readonly GridContainer _effects; // 0.36: food values and rune/equipment effects as a table (green good, red bad)
+    readonly Label _madeIn; // 0.40: "Hergestellt in: …" (CraftSources)
+    /// <summary>0.40 (tests): the line that says where the item is made ("" = nobody makes it).</summary>
+    public string MadeInText => _madeIn.Visible ? _madeIn.Text : "";
     readonly Label _perPiece; // 0.36: "Nahrung pro Stück: 10"
 
     /// <summary>0.36 (tests): the effect table and the food-per-piece line as plain text.</summary>
@@ -51,6 +54,10 @@ public partial class ItemTooltip : PanelContainer
         _effects.Name = "Effects";
         _perPiece = UiTheme.Label("", 13, UiTheme.TextDim);
 
+        _madeIn = UiTheme.Label("", 13, UiTheme.Text);
+        _madeIn.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _madeIn.CustomMinimumSize = new Vector2(Width, 0);
+
         foreach (var c in new Control[] { _name, _category, _description })
         {
             c.MouseFilter = MouseFilterEnum.Ignore;
@@ -59,7 +66,7 @@ public partial class ItemTooltip : PanelContainer
         v.AddChild(UiTheme.Spacer(3));
         v.AddChild(_rule);
         v.AddChild(UiTheme.Spacer(2));
-        foreach (var c in new Control[] { _stack, _tool, _food, _effects, _perPiece, _eatHint })
+        foreach (var c in new Control[] { _stack, _tool, _food, _effects, _perPiece, _madeIn, _eatHint })
         {
             c.MouseFilter = MouseFilterEnum.Ignore;
             v.AddChild(c);
@@ -125,7 +132,7 @@ public partial class ItemTooltip : PanelContainer
         if (GearRules.SlotFor(stack.Item) is var gear and >= 0) // 0.34: weapon and tool slots
         {
             _eatHint.Visible = true;
-            _eatHint.Text = $"Rechtsklick: in den Platz „{GearRules.SlotName(gear)}“ legen (braucht dort keinen Inventarplatz)";
+            _eatHint.Text = $"Rechtsklick: in den Platz „{GearRules.SlotName(gear)}“ legen (braucht dort keinen Inventarplatz)" + (GearRules.IsRanged(def) ? "\nSchießt nur mit Pfeilen im Inventar" : ""); // 0.40
         }
         if (stack.Item == GearRules.Arrows)
         {
@@ -133,6 +140,8 @@ public partial class ItemTooltip : PanelContainer
             _eatHint.Text = "Munition für den Bogen im Waffenplatz – jeder Schuss braucht einen Pfeil";
         }
         UiTables.Fill(_effects, effectRows);
+        _madeIn.Text = CraftSources.Tooltip(stack.Item); // 0.40
+        _madeIn.Visible = _madeIn.Text != "";
         ResetSize();
     }
 }
@@ -170,6 +179,7 @@ public static class ItemText
         "hammer" => "Hammer",
         "sickle" => "Sichel",
         "rake" => "Harke", // 0.15
+        "bow" => "Bogen", // 0.40
         null or "" => "",
         _ => char.ToUpperInvariant(toolClass[0]) + toolClass[1..],
     };

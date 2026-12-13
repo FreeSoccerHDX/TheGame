@@ -22,6 +22,7 @@ public sealed partial class GameAuthority
     void StartHeroDown(int netId, Player p)
     {
         p.Vitals.Set(p.Vitals.Food, p.Vitals.Water, 0f);
+        p.Vitals.SetMeal(0f, 0f); // 0.40: a defeat ends the meal's effect
         _heroDown[netId] = _downClock + HeroDownSeconds;
         if (_vitalsTrack.TryGetValue(netId, out var track)) SendVitals(netId, p, track, force: true);
         else Sink?.Send(netId, new VitalsEvent(p.Vitals.Food, p.Vitals.Water, p.Vitals.Health));

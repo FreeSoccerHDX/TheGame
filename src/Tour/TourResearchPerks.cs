@@ -25,8 +25,9 @@ public partial class Main
     /// Tour step "perks": (1) the techs sit where they belong (Wetterkunde: Labor, age Handwerk; Gedankenlenkung: Dorfzentrum,
     /// last age), their cards; (2) without "Wetterkunde" the clock has no forecast line and its tooltip names the research,
     /// with it "Vorhersage: morgen …"; (3) without "Gedankenlenkung" a building ~40 m away is "Zu weit weg" and the
-    /// authority refuses it; with it the build menu allows it, the authority places it, a far town centre opens its research
-    /// page on a click, a far upgradable building its upgrade window (which stays open) and the upgrade starts, the far site
+    /// authority refuses it; with it the build menu allows it, the authority places it, a far town centre opens its village
+    /// window on a click (0.40: look-only, with the button "Forschung"; before only the research page), a far upgradable
+    /// building the window with its upgrade (which stays open) and the upgrade starts, the far site
     /// is torn down. Shots "perks_no_forecast", "perks_forecast", "perks_lab_card", "perks_tc_card", "perks_remote_research",
     /// "perks_remote_upgrade". Restores the research, the hero's place and the test buildings.
     /// </summary>
@@ -112,7 +113,7 @@ public partial class Main
             bool placed = farAfter == null && site != null && Dist(p.WorldX, p.WorldZ, hx, hz) < 2; // the hero did not walk
             GD.Print(Inv($"[auto] perks: far place {Dist(g.X, g.Z, hx, hz):0} m without='{farBefore}' refused={refused} with='{farAfter ?? "-"}' placed={placed} (site {site != null}, hero moved {Dist(p.WorldX, p.WorldZ, hx, hz):0.0} m) ok={refused && placed}"));
 
-            // A far town centre opens its research page at once; a far upgradable building its upgrade window.
+            // A far town centre opens its window (0.40) and from there its research page; a far upgradable building the window with its upgrade.
             var tc = _session.Buildings.All.Where(b => b.Def == VillageRules.TownCenter && VillageRules.TeamOf(b) == team && b.Construction == null)
                 .OrderBy(b => b.GetFootprint().DistanceTo(hx, hz)).FirstOrDefault();
             var udef = BuildingDatabase.All.Where(d => UpgradeRules.CanUpgrade(d) && VillageRules.TestVillageBuilding(d) && !TechRules.IsResearchBuilding(d.Id)
@@ -132,9 +133,13 @@ public partial class Main
             bool tcFar = tc != null && tc.GetFootprint().DistanceTo(p.WorldX, p.WorldZ) > BuildRules.Reach;
             bool usedTc = tc != null && RemoteUseBuilding(tc);
             await Wait(0.5);
+            var village = VillageWindow.Find(_hud);
+            usedTc &= village?.IsOpen == true && village.OutOfReach && village.PressResearch();
+            await Wait(0.5);
             bool researchOpen = usedTc && research.IsOpen && research.Building == VillageRules.TownCenter && research.BuildingId == tc.Id;
             await Shot(dir, "perks_remote_research");
             research.Close();
+            village?.Close();
             bool upgradeOk = false;
             string upgradeText = "no upgradable test building";
             if (prop != null)
@@ -143,12 +148,14 @@ public partial class Main
                 bool used = RemoteUseBuilding(prop);
                 await Wait(1.0); // longer than the window's range check (0.3 s)
                 var uw = UpgradeWindow.Find(_hud);
-                bool open = used && uw != null && uw.IsOpen && uw.BuildingId == prop.Id;
+                bool open = used && (uw is { IsOpen: true } && uw.BuildingId == prop.Id
+                                     || _hud.Storage.IsOpen && _hud.Storage.BuildingId == prop.Id && _hud.Storage.OutOfReach); // 0.40: storage and work buildings show their own window
                 a.Send(new UpgradeBuildingCommand(prop.Id)); // the authority has no reach check for upgrades
                 await WaitFor(() => _session.Buildings.Get(prop.Id)?.Upgrade != null, 3);
                 bool started = _session.Buildings.Get(prop.Id)?.Upgrade != null;
                 await Shot(dir, "perks_remote_upgrade");
                 uw?.Close();
+                _hud.Storage.Close();
                 upgradeOk = far && open && started;
                 upgradeText = $"{udef.Id} far={far} window={open} started={started}";
             }

@@ -40,7 +40,7 @@ public static class ReleaseAssets
     public static string DotnetFolder(string platform) => $"data_ModularSandbox_{(platform == Linux ? "linuxbsd" : platform)}_x86_64";
 
     public static string BuildInfoText(string version, string platform) =>
-        $"# Modulare Sandbox player build (read by the in-game updater)\nname=ModularSandbox\nversion={version}\nplatform={platform}\n";
+        $"# Gnomeworks player build (read by the in-game updater)\nname=ModularSandbox\nversion={version}\nplatform={platform}\n";
 
     /// <summary>Version and platform from the text of build_info.txt; null parts if missing.</summary>
     public static (string Version, string Platform) ParseBuildInfo(string text)

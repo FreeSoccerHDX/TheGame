@@ -59,7 +59,8 @@ public partial class CameraRig
         }
         var hero = FollowTarget();
         Focus = hero;
-        Camera.Position = hero + new Vector3(0f, EyeHeight, 0f);
+        Camera.Near = MinNear; // 0.40: the zoomed-out view pushes it further away (CameraRig.NearPlane)
+        Camera.Position = hero + new Vector3(0f, EyeHeight, 0f) + ShakeOffset(dt); // 0.40: heavy steps nearby (CameraRigShake.cs)
         Camera.Rotation = new Vector3(Mathf.DegToRad(LookPitch), Yaw, 0f);
     }
 

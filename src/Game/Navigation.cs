@@ -9,6 +9,9 @@ namespace ModularSandbox.Game;
 //
 // A* on a local lattice (points every NavSearch.Cell metres) built on demand around start and
 // goal (NavSearch.Margin cells around their bounding box, at most NavSearch.MaxSide cells a side).
+// 0.40: the lattice lives in tiles that are allocated when the search first touches them, so the hero's searches may cover
+// a far bigger area (NavLimits.Hero): before, a walk of more than about 116 m was a straight line into the next wall, and
+// a detour of more than 12 m beside start and goal was "no way".
 // A lattice point is a state per level (0 = ground, 1 = platforms, ...): it is passable if a
 // figure of NavWorld.Radius standing there touches no tree trunk, no rock and no building of that
 // level (buildings the figure walks over, platforms and stairs do not block). Moving between
@@ -64,6 +67,18 @@ public sealed class NavWorld
     public float SlopeFree { get; init; } = 0.35f;
 }
 
+/// <summary>0.40: how far and how long a <see cref="NavSearch"/> looks.</summary>
+public sealed record NavLimits(int Margin, int MaxSide, int Budget, double GoalSearch, bool Wide)
+{
+    /// <summary>Units: cheap local searches (as before 0.40).</summary>
+    public static readonly NavLimits Unit = new(NavSearch.Margin, NavSearch.MaxSide, NavSearch.DefaultBudget, 3.0, false);
+    /// <summary>
+    /// The hero's click walks: detours of up to 120 m beside start and goal, walks of up to 2.5 km, a start pressed against
+    /// an obstacle (see Seed), a target in the middle of a big building, an early end if the target is closed in.
+    /// </summary>
+    public static readonly NavLimits Hero = new(240, 5400, 200000, 12.0, true);
+}
+
 /// <summary>One path search (see the file header). Not thread-safe; create one per request.</summary>
 public sealed class NavSearch
 {
@@ -83,7 +98,31 @@ public sealed class NavSearch
     const float LineClear = 0.02f;
     const float GradeSafety = 0.92f;
     const double Sample = 0.2;
-    const double GoalSearch = 3.0;
+    /// <summary>0.40 (hero): while the start touches an obstacle, the first half metre may come this much closer than the radius.</summary>
+    const float StartSlack = 0.04f;
+    /// <summary>0.40 (hero): states expanded before the search looks whether the target is closed in, and the size of that look (cells).</summary>
+    const int ClosedCheckAfter = 3000, ClosedCheckCells = 4000;
+    /// <summary>0.40 (hero): the target is closed in: give up after this many states without coming closer.</summary>
+    const int ClosedPatience = 3000;
+
+    const int TileShift = 4, TileSide = 1 << TileShift, TileCells = TileSide * TileSide;
+
+    /// <summary>0.40: 16 × 16 lattice cells and what stands near them; the search arrays come with the first use.</summary>
+    sealed class Tile
+    {
+        public float[] Ground;
+        public float[] Steep; // gradient magnitude per lattice cell (NaN = not yet known)
+        public byte[] Natural; // 0 unknown, 1 free, 2 blocked
+        public bool[] BoxBlocked; // per state
+        // Per state (cell × level).
+        public float[] G;
+        public int[] Parent;
+        public float[] Height;
+        public byte[] Flags; // 1 closed, 2 on structure, 4 deep
+        /// <summary>Buildings within 1 m of the tile (null = none).</summary>
+        public List<(Footprint F, int A, int B)> Boxes;
+        public List<Footprint> Walk;
+    }
 
     readonly struct Stand
     {
@@ -110,18 +149,20 @@ public sealed class NavSearch
     readonly List<(Footprint F, int A, int B)> _boxes = new();
     readonly List<Footprint> _walk = new();
     /// <summary>0.37: wall walk decks (footprint grown by WalkwayRules.Margin): the level rules apply there too.</summary>
-    readonly List<(double X0, double Z0, double X1, double Z1)> _decks = new();
+    readonly HashSet<(int, int)> _decks = new();
 
-    // Per lattice cell.
-    float[] _ground;
-    float[] _steep; // gradient magnitude per lattice cell (NaN = not yet known)
-    byte[] _natural; // 0 unknown, 1 free, 2 blocked
-    bool[] _boxBlocked; // per state
-    // Per state (cell × level).
-    float[] _g;
-    int[] _parent;
-    float[] _height;
-    byte[] _flags; // 1 closed, 2 on structure, 4 deep
+    readonly NavLimits _limits;
+    readonly Tile[] _tiles;
+    readonly int _tx;
+    bool _closedChecked, _goalClosed;
+    HashSet<int> _goalSeen;
+    readonly Queue<int> _goalQueue = new();
+    /// <summary>0.40 (hero): the found way is straightened piece by piece: its corners, the one reached and the one tried next.</summary>
+    List<(double X, double Z, Stand S)> _runs;
+    int _runAt, _runTry;
+    NavStatus _runStatus;
+    int _bestAt;
+    bool _seeded;
     readonly PriorityQueue<int, float> _open = new();
     int _startCell, _goalCell;
     int _best = -1;
@@ -150,9 +191,10 @@ public sealed class NavSearch
     /// Short or impossible ones may already be finished afterwards (straight line, too far).
     /// </summary>
     public NavSearch(NavWorld world, double sx, double sz, float startHeight, int startLevel, bool onStructure,
-        double gx, double gz, int goalLevel = -1, int budget = DefaultBudget)
+        double gx, double gz, int goalLevel = -1, int budget = DefaultBudget, NavLimits limits = null)
     {
         _w = world;
+        _limits = limits ?? NavLimits.Unit;
         _goalLevel = goalLevel;
         _sx = sx;
         _sz = sz;
@@ -166,20 +208,22 @@ public sealed class NavSearch
 
         int ax = (int)Math.Round(sx / Cell), az = (int)Math.Round(sz / Cell);
         int bx = (int)Math.Round(gx / Cell), bz = (int)Math.Round(gz / Cell);
-        _x0 = Math.Min(ax, bx) - Margin;
-        _z0 = Math.Min(az, bz) - Margin;
-        _nx = Math.Max(ax, bx) + Margin - _x0 + 1;
-        _nz = Math.Max(az, bz) + Margin - _z0 + 1;
+        _x0 = Math.Min(ax, bx) - _limits.Margin;
+        _z0 = Math.Min(az, bz) - _limits.Margin;
+        _nx = Math.Max(ax, bx) + _limits.Margin - _x0 + 1;
+        _nz = Math.Max(az, bz) + _limits.Margin - _z0 + 1;
         _allowWater = _start.Deep || Deep(world.Ground(gx, gz));
         _endX = gx;
         _endZ = gz;
-        if (_nx > MaxSide || _nz > MaxSide)
+        if (_nx > _limits.MaxSide || _nz > _limits.MaxSide)
         {
             Status = NavStatus.TooFar;
             Path.Add(new NavPoint(gx, gz, 0, world.Ground(gx, gz), false));
             Length = Dist(sx, sz, gx, gz);
             return;
         }
+        _tx = (_nx + TileSide - 1) >> TileShift;
+        _tiles = new Tile[_tx * ((_nz + TileSide - 1) >> TileShift)];
         CollectBuildings();
         // Straight line: no grid needed (0.36: for walkers that avoid slopes only over gentle ground).
         if (LineOk(sx, sz, _start, gx, gz, out var end, lenient: true, gentle: true) && (goalLevel < 0 || end.Level == goalLevel))
@@ -189,15 +233,125 @@ public sealed class NavSearch
             Length = Dist(sx, sz, gx, gz);
             return;
         }
-        Allocate();
         _startCell = CellIndex(ax - _x0, az - _z0);
         _goalCell = CellIndex(bx - _x0, bz - _z0);
         RelocateGoal();
-        int s = _startCell * _levels + (_start.Level - _minLevel);
-        _g[s] = 0f;
-        _height[s] = _start.H;
-        _flags[s] = (byte)((_start.On ? 2 : 0) | (_start.Deep ? 4 : 0));
-        _open.Enqueue(s, Heuristic(_startCell));
+        if (_limits.Wide && Seed()) return;
+        Open(_startCell, _start, 0f, -1);
+    }
+
+    /// <summary>
+    /// 0.40: a search for the hero (<see cref="NavLimits.Hero"/>). Long walks weigh the distance a little more: far fewer
+    /// states for a slightly longer way.
+    /// </summary>
+    public static NavSearch ForHero(NavWorld world, double sx, double sz, float startHeight, int startLevel, bool onStructure,
+        double gx, double gz, int goalLevel = -1) =>
+        new(world, sx, sz, startHeight, startLevel, onStructure, gx, gz, goalLevel, NavLimits.Hero.Budget, NavLimits.Hero)
+            { HeuristicWeight = Dist(sx, sz, gx, gz) < 40 ? 1f : 1.3f };
+
+    /// <summary>0.40: <see cref="ForHero"/> run to its end (tests).</summary>
+    public static NavSearch RunHero(NavWorld world, double sx, double sz, float startHeight, int startLevel, bool onStructure,
+        double gx, double gz, int goalLevel = -1)
+    {
+        var s = ForHero(world, sx, sz, startHeight, startLevel, onStructure, gx, gz, goalLevel);
+        while (!s.Step(4096)) { }
+        return s;
+    }
+
+    /// <summary>
+    /// 0.40: true if the walker can go straight from (ax, az), standing at <paramref name="height"/>, to the waypoint
+    /// (the hero cuts the corner back to where a search began when he walked on meanwhile).
+    /// </summary>
+    public static bool CanWalkStraight(NavWorld world, double ax, double az, float height, int level, bool onStructure, NavPoint to)
+    {
+        var s = new NavSearch(world, ax, az, height, level, onStructure, to.X, to.Z, -1, 1);
+        return s.Status == NavStatus.Found && s.Path.Count == 1 && s.Path[0].Level == to.Level && s.Path[0].OnStructure == to.OnStructure;
+    }
+
+    void Open(int cell, Stand at, float g, int parent)
+    {
+        var t = Data(cell);
+        int s = cell * _levels + (at.Level - _minLevel), i = LocalState(s, cell);
+        t.G[i] = g;
+        t.Height[i] = at.H;
+        t.Flags[i] = (byte)((at.On ? 2 : 0) | (at.Deep ? 4 : 0));
+        t.Parent[i] = parent;
+        _open.Enqueue(s, g + HeuristicWeight * Heuristic(cell));
+    }
+
+    /// <summary>
+    /// 0.40: the hero stands right beside an obstacle: the lattice point next to him may lie in it or behind its corner.
+    /// The search then starts from every free lattice point around that he can walk to straight. False = nothing near.
+    /// </summary>
+    bool Seed()
+    {
+        int cx = CellX(_startCell), cz = CellZ(_startCell);
+        bool near = false;
+        for (int dz = -1; dz <= 1 && !near; dz++)
+        for (int dx = -1; dx <= 1 && !near; dx++) near = BlockedCell(CellIndex(cx + dx, cz + dz), _start.Level);
+        if (!near) return false;
+        for (int pass = 0; pass < 2 && !_seeded; pass++)
+        {
+            int r = pass == 0 ? 2 : 4; // second pass: stuck in an obstacle: any free point close by
+            for (int dz = -r; dz <= r; dz++)
+            for (int dx = -r; dx <= r; dx++)
+            {
+                int c = CellIndex(cx + dx, cz + dz);
+                double x = WorldX(cx + dx), z = WorldZ(cz + dz);
+                Stand at;
+                if (pass == 0)
+                {
+                    if (!LineOk(_sx, _sz, _start, x, z, out at, lenient: true)) continue;
+                }
+                else if (_start.On || InWalk(x, z) || !FreeGround(c) || Math.Abs(GroundCell(c) - _start.H) > 1.5f) continue;
+                else at = new Stand(GroundCell(c), 0, false, Deep(GroundCell(c)));
+                if (at.Level < _minLevel || at.Level >= _minLevel + _levels || BlockedCell(c, at.Level)) continue;
+                Open(c, at, (float)Dist(_sx, _sz, x, z), -1);
+                _seeded = true;
+            }
+        }
+        return _seeded;
+    }
+
+    /// <summary>
+    /// 0.40: looks from the target outwards: true if the ground it can be reached from is closed in (a courtyard without a
+    /// gate, a ledge) and the start is not in there. Levels are left alone (a platform may have its stairs anywhere).
+    /// </summary>
+    bool GoalClosed(int cells, out bool done)
+    {
+        done = true;
+        if (_goalSeen == null)
+        {
+            if (_goalLevel > 0 || !FreeGround(_goalCell) || InWalk(WorldX(CellX(_goalCell)), WorldZ(CellZ(_goalCell)))) return false;
+            _goalSeen = new HashSet<int> { _goalCell };
+            _goalQueue.Enqueue(_goalCell);
+        }
+        var (seen, queue) = (_goalSeen, _goalQueue);
+        while (queue.TryDequeue(out int c))
+        {
+            if (--cells < 0) // a slice at a time
+            {
+                queue.Enqueue(c);
+                return done = false;
+            }
+            if (seen.Count > ClosedCheckCells) return false;
+            int cx = CellX(c), cz = CellZ(c);
+            for (int k = 0; k < 4; k++)
+            {
+                int x = cx + Dirs[k].X, z = cz + Dirs[k].Z;
+                if (x < 0 || z < 0 || x >= _nx || z >= _nz) return false;
+                int n = CellIndex(x, z);
+                if (seen.Contains(n)) continue;
+                if (InWalk(WorldX(x), WorldZ(z))) return false;
+                if (!FreeGround(n)) continue;
+                float g = GroundCell(n);
+                if (!TryEnter(new Stand(g, 0, false, Deep(g)), WorldX(cx), WorldZ(cz), Cell, c, true, out _)) continue;
+                if ((Data(n).Flags[LocalState(n * _levels - _minLevel, n)] & 1) != 0) return false; // the search has been here
+                seen.Add(n);
+                queue.Enqueue(n);
+            }
+        }
+        return true;
     }
 
     /// <summary>Runs the whole search (tests and small requests).</summary>
@@ -213,29 +367,40 @@ public sealed class NavSearch
     public bool Step(int slice)
     {
         if (Status != NavStatus.Searching) return true;
+        if (_runs != null) return Pull(Math.Max(1, slice * 2)); // 0.40: 2 checked metres cost about as much as an expanded state
         for (int n = 0; n < slice; n++)
         {
+            if (_limits.Wide && !_closedChecked && Expanded >= ClosedCheckAfter && n == 0)
+            {
+                _goalClosed = GoalClosed(slice, out _closedChecked);
+                _bestAt = Expanded;
+            }
+            if (_goalClosed && Expanded - _bestAt > ClosedPatience)
+            {
+                return Finish(_best, NavStatus.Partial);
+            }
             if (Expanded >= _budget || !_open.TryDequeue(out int s, out _))
             {
-                Finish(_best, NavStatus.Partial);
-                return true;
+                return Finish(_best, NavStatus.Partial);
             }
-            if ((_flags[s] & 1) != 0) continue;
-            _flags[s] |= 1;
-            Expanded++;
             int cell = s / _levels;
+            var t = Data(cell);
+            int i = LocalState(s, cell);
+            if ((t.Flags[i] & 1) != 0) continue;
+            t.Flags[i] |= 1;
+            Expanded++;
             if (cell == _goalCell && (_goalLevel < 0 || s % _levels + _minLevel == _goalLevel))
             {
-                Finish(s, NavStatus.Found);
-                return true;
+                return Finish(s, NavStatus.Found);
             }
             double h = Heuristic(cell);
-            if (h < _bestH - 1e-9 || (Math.Abs(h - _bestH) < 1e-9 && _best >= 0 && _g[s] < _g[_best]))
+            if (h < _bestH - 1e-9 || (Math.Abs(h - _bestH) < 1e-9 && _best >= 0 && t.G[i] < GOf(_best)))
             {
+                if (h < _bestH - 0.25) _bestAt = Expanded;
                 _bestH = h;
                 _best = s;
             }
-            Expand(s, cell);
+            Expand(s, cell, t, i);
         }
         return false;
     }
@@ -244,11 +409,12 @@ public sealed class NavSearch
 
     static readonly (int X, int Z)[] Dirs = { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1) };
 
-    void Expand(int s, int cell)
+    void Expand(int s, int cell, Tile t, int i)
     {
         int level = s % _levels + _minLevel;
-        int cx = cell % _nx, cz = cell / _nx;
-        var from = new Stand(_height[s], level, (_flags[s] & 2) != 0, (_flags[s] & 4) != 0);
+        int cx = CellX(cell), cz = CellZ(cell);
+        var from = new Stand(t.Height[i], level, (t.Flags[i] & 2) != 0, (t.Flags[i] & 4) != 0);
+        float g0 = t.G[i];
         foreach (var (dx, dz) in Dirs)
         {
             int x = cx + dx, z = cz + dz;
@@ -259,15 +425,15 @@ public sealed class NavSearch
             double step = diagonal ? Cell * Math.Sqrt(2) : Cell;
             if (!TryEnter(from, WorldX(x), WorldZ(z), step, n, true, out var to)) continue;
             if (to.Level < _minLevel || to.Level >= _minLevel + _levels) continue;
-            int ns = n * _levels + (to.Level - _minLevel);
-            if ((_flags[ns] & 1) != 0) continue;
-            float g = _g[s] + (float)(step * (to.Deep ? 2.0 : 1.0) * SlopeFactor(from, to, step));
-            if (g >= _g[ns]) continue;
-            _g[ns] = g;
-            _parent[ns] = s;
-            _height[ns] = to.H;
-            _flags[ns] = (byte)((to.On ? 2 : 0) | (to.Deep ? 4 : 0));
-            _open.Enqueue(ns, g + HeuristicWeight * Heuristic(n));
+            // 0.40 (hero): onto or off stairs only where every point between allows it: a diagonal step off their low end led
+            // over their side a little higher up, too high to step down; he slid back up along the side and gave up.
+            if (_limits.Wide && from.On != to.On && !(LineOk(WorldX(cx), WorldZ(cz), from, WorldX(x), WorldZ(z), out var there, false) && Same(there, to))) continue;
+            int ns = n * _levels + (to.Level - _minLevel), ni = LocalState(ns, n);
+            var nt = Data(n);
+            if ((nt.Flags[ni] & 1) != 0) continue;
+            float g = g0 + (float)(step * (to.Deep ? 2.0 : 1.0) * SlopeFactor(from, to, step));
+            if (g >= nt.G[ni]) continue;
+            Open(n, to, g, s);
         }
     }
 
@@ -283,34 +449,80 @@ public sealed class NavSearch
 
     float Heuristic(int cell)
     {
-        double dx = Math.Abs(WorldX(cell % _nx) - _endX), dz = Math.Abs(WorldZ(cell / _nx) - _endZ);
+        double dx = Math.Abs(WorldX(CellX(cell)) - _endX), dz = Math.Abs(WorldZ(CellZ(cell)) - _endZ);
         return (float)(Math.Max(dx, dz) + (Math.Sqrt(2) - 1) * Math.Min(dx, dz));
     }
 
-    void Finish(int end, NavStatus status)
+    /// <summary>Takes the way to <paramref name="end"/>; true = done (0.40: the hero's is straightened in the next slices).</summary>
+    bool Finish(int end, NavStatus status)
     {
-        Status = status;
+        _runStatus = status;
         _open.Clear();
-        if (end < 0) return;
+        if (end < 0)
+        {
+            Status = status;
+            return true;
+        }
+        var runs = Corners(end, status == NavStatus.Found);
+        if (runs.Count < 2)
+        {
+            Status = status;
+            return true;
+        }
+        _runs = runs;
+        _runAt = 0;
+        _runTry = 1;
+        return !_limits.Wide && Pull(double.MaxValue);
+    }
+
+    /// <summary>
+    /// 0.40: the way to the state closest to the target so far (the hero sets off on it while a long search goes on); null = none.
+    /// Only its first 150 checked metres are straightened.
+    /// </summary>
+    public List<NavPoint> BestSoFar()
+    {
+        if (Status != NavStatus.Searching || _runs != null || _best < 0) return null;
+        var runs = Corners(_best, false);
+        var way = new List<NavPoint>();
+        double metres = 150;
+        for (int k = 0, j; k < runs.Count - 1; k = j)
+        {
+            for (j = k + 1; j + 1 < runs.Count && metres > 0; j++)
+            {
+                metres -= Dist(runs[k].X, runs[k].Z, runs[j + 1].X, runs[j + 1].Z);
+                if (!LineOk(runs[k].X, runs[k].Z, runs[k].S, runs[j + 1].X, runs[j + 1].Z, out var e, k == 0, gentle: true) || !Same(e, runs[j + 1].S)) break;
+            }
+            var p = runs[j];
+            way.Add(new NavPoint(p.X, p.Z, p.S.Level, p.S.H, p.S.On));
+        }
+        return way.Count > 0 ? way : null;
+    }
+
+    /// <summary>The way from the start to a state: its corners (the points in the middle of straight runs left out).</summary>
+    List<(double X, double Z, Stand S)> Corners(int end, bool found)
+    {
         // Lattice states from start to end.
         var cells = new List<int>();
-        for (int s = end; s >= 0; s = _parent[s]) cells.Add(s);
+        for (int s = end; s >= 0; s = Data(s / _levels).Parent[LocalState(s, s / _levels)]) cells.Add(s);
         cells.Reverse();
         var pts = new List<(double X, double Z, Stand S)>(cells.Count + 1);
         foreach (int s in cells)
         {
             int cell = s / _levels;
-            pts.Add((WorldX(cell % _nx), WorldZ(cell / _nx), new Stand(_height[s], s % _levels + _minLevel, (_flags[s] & 2) != 0, (_flags[s] & 4) != 0)));
+            var t = Data(cell);
+            int i = LocalState(s, cell);
+            pts.Add((WorldX(CellX(cell)), WorldZ(CellZ(cell)), new Stand(t.Height[i], s % _levels + _minLevel, (t.Flags[i] & 2) != 0, (t.Flags[i] & 4) != 0)));
         }
-        pts[0] = (_sx, _sz, _start);
+        if (_seeded) pts.Insert(0, (_sx, _sz, _start)); // 0.40: the first lattice point is one beside him
+        else pts[0] = (_sx, _sz, _start);
         // The exact goal (not the lattice point next to it), if a figure fits there.
-        if (status == NavStatus.Found && !GoalMoved && pts.Count > 0)
+        if (found && !GoalMoved && pts.Count > 0)
         {
             var last = pts[^1];
             if (Dist(last.X, last.Z, _gx, _gz) > 0.02 && LineOk(last.X, last.Z, last.S, _gx, _gz, out var at, false))
                 pts.Add((_gx, _gz, at));
         }
-        if (pts.Count < 2) return;
+        if (pts.Count < 2) return pts;
         // Drop points in the middle of straight runs, then pull the string.
         var runs = new List<(double X, double Z, Stand S)> { pts[0] };
         for (int i = 1; i < pts.Count - 1; i++)
@@ -323,18 +535,72 @@ public sealed class NavSearch
             if (!straight) runs.Add(b);
         }
         runs.Add(pts[^1]);
-        int k = 0;
-        double length = 0;
-        while (k < runs.Count - 1)
+        return runs;
+    }
+
+    /// <summary>Pulls the string over the corners of the found way, checking lines of at most about <paramref name="metres"/> in all; true = done.</summary>
+    bool Pull(double metres)
+    {
+        while (_runAt < _runs.Count - 1)
         {
-            int j = k + 1;
-            while (j + 1 < runs.Count && LineOk(runs[k].X, runs[k].Z, runs[k].S, runs[j + 1].X, runs[j + 1].Z, out var e, k == 0, gentle: true) && Same(e, runs[j + 1].S)) j++;
-            var p = runs[j];
+            var from = _runs[_runAt];
+            while (_runTry + 1 < _runs.Count)
+            {
+                if (metres <= 0) return false;
+                var to = _runs[_runTry + 1];
+                metres -= Dist(from.X, from.Z, to.X, to.Z);
+                if (!LineOk(from.X, from.Z, from.S, to.X, to.Z, out var e, _runAt == 0, gentle: true) || !Same(e, to.S)) break;
+                _runTry++;
+            }
+            var p = _runs[_runTry];
             Path.Add(new NavPoint(p.X, p.Z, p.S.Level, p.S.H, p.S.On));
-            length += Dist(runs[k].X, runs[k].Z, p.X, p.Z);
-            k = j;
+            Length += Dist(from.X, from.Z, p.X, p.Z);
+            _runAt = _runTry++;
         }
-        Length = length;
+        OffTheParapets();
+        Status = _runStatus;
+        return true;
+    }
+
+    /// <summary>
+    /// 0.40: the lattice's outer points of a wall's top lie on its edge, so a path ran along the parapet: corner points up there
+    /// move <see cref="ParapetClear"/> in from every open side, if the ways to and from them stay free.
+    /// </summary>
+    void OffTheParapets()
+    {
+        if (_decks.Count == 0) return;
+        for (int i = 0; i < Path.Count; i++)
+        {
+            var p = Path[i];
+            if (!p.OnStructure || p.Level < 1 || i == Path.Count - 1 && !GoalMoved && Dist(p.X, p.Z, _gx, _gz) < 0.02) continue;
+            foreach (var (cx, cz) in DeckCellsAt(p.X, p.Z))
+            {
+                double x = p.X, z = p.Z;
+                if (!_decks.Contains((cx - 1, cz))) x = Math.Max(x, cx + ParapetClear);
+                if (!_decks.Contains((cx + 1, cz))) x = Math.Min(x, cx + 1 - ParapetClear);
+                if (!_decks.Contains((cx, cz - 1))) z = Math.Max(z, cz + ParapetClear);
+                if (!_decks.Contains((cx, cz + 1))) z = Math.Min(z, cz + 1 - ParapetClear);
+                if (x == p.X && z == p.Z) break;
+                var at = new Stand(p.Height, p.Level, true);
+                if (!LineOk(p.X, p.Z, at, x, z, out var moved, true) || !Same(moved, at)) continue;
+                var (px, pz, ps) = i == 0 ? (_sx, _sz, _start) : (Path[i - 1].X, Path[i - 1].Z, new Stand(Path[i - 1].Height, Path[i - 1].Level, Path[i - 1].OnStructure));
+                if (!LineOk(px, pz, ps, x, z, out var e, i == 0) || !Same(e, moved)) continue;
+                if (i + 1 < Path.Count && Path[i + 1] is var n && (!LineOk(x, z, moved, n.X, n.Z, out e, false) || !Same(e, new Stand(n.Height, n.Level, n.OnStructure)))) continue;
+                Path[i] = new NavPoint(x, z, p.Level, moved.H, true);
+                break;
+            }
+        }
+    }
+
+    const double ParapetClear = 0.32;
+
+    /// <summary>The walkable wall cells at a point (a point on a border belongs to both sides).</summary>
+    IEnumerable<(int X, int Z)> DeckCellsAt(double x, double z)
+    {
+        const double e = 0.02;
+        for (int cz = (int)Math.Floor(z - e); cz <= (int)Math.Floor(z + e); cz++)
+            for (int cx = (int)Math.Floor(x - e); cx <= (int)Math.Floor(x + e); cx++)
+                if (_decks.Contains((cx, cz))) yield return (cx, cz);
     }
 
     static bool Same(Stand a, Stand b) => a.Level == b.Level && a.On == b.On && Math.Abs(a.H - b.H) < 0.35f;
@@ -342,16 +608,16 @@ public sealed class NavSearch
     /// <summary>A goal inside an obstacle (tree, building, deep water) moves to the nearest free lattice point within a few metres.</summary>
     void RelocateGoal()
     {
-        int gx = _goalCell % _nx, gz = _goalCell / _nx;
+        int gx = CellX(_goalCell), gz = CellZ(_goalCell);
         if (_goalLevel > 0 || InWalk(WorldX(gx), WorldZ(gz)) || FreeGround(_goalCell)) return;
-        int r = (int)Math.Ceiling(GoalSearch / Cell);
+        int r = (int)Math.Ceiling(_limits.GoalSearch / Cell);
         int best = -1;
         double bestD = double.MaxValue;
         for (int z = Math.Max(0, gz - r); z <= Math.Min(_nz - 1, gz + r); z++)
         for (int x = Math.Max(0, gx - r); x <= Math.Min(_nx - 1, gx + r); x++)
         {
             double d = Dist(WorldX(x), WorldZ(z), _gx, _gz);
-            if (d >= bestD || d > GoalSearch) continue;
+            if (d >= bestD || d > _limits.GoalSearch) continue;
             int c = CellIndex(x, z);
             if (!FreeGround(c)) continue;
             bestD = d;
@@ -360,8 +626,8 @@ public sealed class NavSearch
         if (best < 0) return;
         _goalCell = best;
         GoalMoved = true;
-        _endX = WorldX(best % _nx);
-        _endZ = WorldZ(best / _nx);
+        _endX = WorldX(CellX(best));
+        _endZ = WorldZ(CellZ(best));
     }
 
     bool FreeGround(int cell) => !BlockedCell(cell, 0) && (_allowWater || !Deep(GroundCell(cell)));
@@ -371,7 +637,7 @@ public sealed class NavSearch
     bool Deep(float ground) => _w.WaterLevel - ground > _w.WadeDepth;
 
     /// <summary>The walking rules for one step from <paramref name="from"/> to (x, z).</summary>
-    bool TryEnter(Stand from, double x, double z, double dist, int cell, bool checkObstacles, out Stand to)
+    bool TryEnter(Stand from, double x, double z, double dist, int cell, bool checkObstacles, out Stand to, float clear = LineClear)
     {
         to = default;
         if ((_walk.Count > 0 || _decks.Count > 0) && (from.On || from.Level != 0 || InWalk(x, z)))
@@ -391,13 +657,14 @@ public sealed class NavSearch
             to = new Stand(g, 0, false, deep);
         }
         if (!checkObstacles) return true;
-        return cell >= 0 ? !BlockedCell(cell, to.Level) : !BlockedAt(x, z, to.Level, _w.Radius + LineClear);
+        return cell >= 0 ? !BlockedCell(cell, to.Level) : !BlockedAt(x, z, to.Level, _w.Radius + clear);
     }
 
     /// <summary>
     /// True if the figure can walk straight from (ax, az) to (bx, bz) (checked every <see cref="Sample"/> m).
     /// Lenient: obstacles are ignored within the first half metre if the start itself touches one
-    /// (the figure stands right next to a trunk).
+    /// (the figure stands right next to a trunk). 0.40: for the hero only <see cref="StartSlack"/> of them: he slides along
+    /// the wall he touches, but never cuts through its corner or a thin trunk.
     /// </summary>
     bool LineOk(double ax, double az, Stand a, double bx, double bz, out Stand end, bool lenient, bool gentle = false)
     {
@@ -408,15 +675,17 @@ public sealed class NavSearch
         double len = Dist(ax, az, bx, bz);
         if (len < 1e-6) return true;
         bool skipNear = lenient && BlockedAt(ax, az, a.Level, _w.Radius + LineClear);
-        int steps = Math.Max(1, (int)Math.Ceiling(len / Sample));
+        bool slack = skipNear && _limits.Wide && !BlockedAt(ax, az, a.Level, _w.Radius - StartSlack);
+        // 0.40 (hero): from a deck or stairs finer than the strip beside stairs nobody stands on (LevelRules.StairSide).
+        int steps = Math.Max(1, (int)Math.Ceiling(len / (_limits.Wide && a.On ? LevelRules.StairSide * 0.8 : Sample)));
         double seg = len / steps;
         var s = a;
         for (int i = 1; i <= steps; i++)
         {
             double t = (double)i / steps;
             double x = ax + (bx - ax) * t, z = az + (bz - az) * t;
-            bool check = !(skipNear && len * t < 0.5);
-            if (!TryEnter(s, x, z, seg, -1, check, out var n)) return false;
+            bool near = skipNear && len * t < 0.5;
+            if (!TryEnter(s, x, z, seg, -1, !near || slack, out var n, near ? -StartSlack : LineClear)) return false;
             if (gentle && !n.On && !s.On && !n.Deep)
             {
                 // 0.36: grade over windows of about a metre (small bumps of the ground do not count).
@@ -442,19 +711,24 @@ public sealed class NavSearch
     bool BlockedAt(double x, double z, int level, float r)
     {
         if (_w.Natural != null && _w.Natural(x, z, r)) return true;
-        foreach (var (f, a, b) in _boxes)
+        var t = TileAt(x, z);
+        foreach (var (f, a, b) in t == null ? _boxes : t.Boxes ?? NoBoxes)
             if ((level == a || level == b) && f.DistanceTo(x, z) < r) return true;
         return false;
     }
 
+    static readonly List<(Footprint F, int A, int B)> NoBoxes = new();
+
     bool BlockedCell(int cell, int level)
     {
-        if (_boxBlocked[cell * _levels + (level - _minLevel)]) return true;
-        byte n = _natural[cell];
+        var t = Data(cell);
+        int c = cell & (TileCells - 1);
+        if (t.BoxBlocked[c * _levels + (level - _minLevel)]) return true;
+        byte n = t.Natural[c];
         if (n == 0)
         {
-            n = _w.Natural != null && _w.Natural(WorldX(cell % _nx), WorldZ(cell / _nx), _w.Radius + GridClear) ? (byte)2 : (byte)1;
-            _natural[cell] = n;
+            n = _w.Natural != null && _w.Natural(WorldX(CellX(cell)), WorldZ(CellZ(cell)), _w.Radius + GridClear) ? (byte)2 : (byte)1;
+            t.Natural[c] = n;
         }
         return n == 2;
     }
@@ -464,14 +738,16 @@ public sealed class NavSearch
     {
         if (cell >= 0)
         {
-            float st = _steep[cell];
+            var t = Data(cell);
+            int c = cell & (TileCells - 1);
+            float st = t.Steep[c];
             if (!float.IsNaN(st)) return st;
-            int cx = cell % _nx, cz = cell / _nx;
-            float l = GroundCell(cz * _nx + Math.Max(cx - 1, 0)), r = GroundCell(cz * _nx + Math.Min(cx + 1, _nx - 1));
-            float d = GroundCell(Math.Max(cz - 1, 0) * _nx + cx), u = GroundCell(Math.Min(cz + 1, _nz - 1) * _nx + cx);
+            int cx = CellX(cell), cz = CellZ(cell);
+            float l = GroundCell(CellIndex(Math.Max(cx - 1, 0), cz)), r = GroundCell(CellIndex(Math.Min(cx + 1, _nx - 1), cz));
+            float d = GroundCell(CellIndex(cx, Math.Max(cz - 1, 0))), u = GroundCell(CellIndex(cx, Math.Min(cz + 1, _nz - 1)));
             float gx = (r - l) / (float)(Cell * (Math.Min(cx + 1, _nx - 1) - Math.Max(cx - 1, 0)));
             float gz = (u - d) / (float)(Cell * (Math.Min(cz + 1, _nz - 1) - Math.Max(cz - 1, 0)));
-            return _steep[cell] = MathF.Sqrt(gx * gx + gz * gz);
+            return t.Steep[c] = MathF.Sqrt(gx * gx + gz * gz);
         }
         float sx = (_w.Ground(x + Cell, z) - _w.Ground(x - Cell, z)) / (float)(2 * Cell);
         float sz = (_w.Ground(x, z + Cell) - _w.Ground(x, z - Cell)) / (float)(2 * Cell);
@@ -480,19 +756,29 @@ public sealed class NavSearch
 
     float GroundCell(int cell)
     {
-        float g = _ground[cell];
-        if (float.IsNaN(g)) _ground[cell] = g = _w.Ground(WorldX(cell % _nx), WorldZ(cell / _nx));
+        var t = Data(cell);
+        float g = t.Ground[cell & (TileCells - 1)];
+        if (float.IsNaN(g)) t.Ground[cell & (TileCells - 1)] = g = _w.Ground(WorldX(CellX(cell)), WorldZ(CellZ(cell)));
         return g;
     }
 
     bool InWalk(double x, double z)
     {
-        foreach (var f in _walk)
+        if (_walk.Count == 0 && _decks.Count == 0) return false;
+        var t = TileAt(x, z);
+        foreach (var f in t == null ? _walk : t.Walk ?? NoWalk)
             if (f.Contains(x, z)) return true;
-        foreach (var (x0, z0, x1, z1) in _decks) // 0.37
-            if (x >= x0 && x <= x1 && z >= z0 && z <= z1) return true;
+        if (_decks.Count == 0) return false;
+        // 0.37; 0.40: by cells (a long wall has hundreds of segments).
+        const double m = WalkwayRules.Margin;
+        int x0 = (int)Math.Floor(x - m), x1 = (int)Math.Floor(x + m), z0 = (int)Math.Floor(z - m), z1 = (int)Math.Floor(z + m);
+        for (int cz = z0; cz <= z1; cz++)
+            for (int cx = x0; cx <= x1; cx++)
+                if (_decks.Contains((cx, cz))) return true;
         return false;
     }
+
+    static readonly List<Footprint> NoWalk = new();
 
     // ---------------------------------------------------------------- setup
 
@@ -502,61 +788,109 @@ public sealed class NavSearch
         double x0 = _x0 * Cell - 2, z0 = _z0 * Cell - 2, x1 = (_x0 + _nx) * Cell + 2, z1 = (_z0 + _nz) * Cell + 2;
         foreach (var b in _w.Buildings.All)
         {
-            if (_w.Passable != null && _w.Passable(b)) continue; // 0.14: an open gate
             var def = BuildingDatabase.Get(b.Def);
             var f = b.GetFootprint(def);
             int mm = def?.Mine != null ? MineBodyRules.MaxFill + MineBodyRules.Shoulder : 0; // 0.38: a mine's rock fill reaches beyond its footprint
             if (f.X1 + mm < x0 || f.X0 - mm > x1 || f.Z1 + mm < z0 || f.Z0 - mm > z1) continue;
+            if (WalkwayRules.Carries(b, def)) // 0.37: a wall walk blocks the ground and carries walkers on level +1; 0.40: stone gates and towers too
+                foreach (var cell in f.Cells()) _decks.Add(cell);
+            if (_w.Passable != null && _w.Passable(b)) continue; // 0.14: an open gate (the ground below its deck stays free)
             if (LevelRules.IsWalkable(b, def)) // 0.38: a site of stairs or a platform blocks
             {
                 _walk.Add(f);
                 continue;
             }
             if (WalkRules.Passes(WalkRules.TopOf(def), 0f)) continue; // walked over (low buildings with a stepHeight)
-            if (WalkwayRules.Carries(b, def)) // 0.37: a wall walk blocks the ground and carries walkers on level +1
-            {
-                double m = WalkwayRules.Margin;
-                _decks.Add((f.X0 - m, f.Z0 - m, f.X1 + m, f.Z1 + m));
-            }
             var (a, c) = LevelRules.Occupied(def, b.Level);
-            _boxes.Add((f, a, c));
+            foreach (var part in PortalGateRules.NavParts(b, def, _sx, _sz, _gx, _gz, (x, z) => CoveredAt(b, x, z))) _boxes.Add((part, a, c)); // 0.40: the gate of a portal is open for ways into or out of it
             foreach (var mb in MineBodyRules.BoxesOf(b, def, _w.Ground)) _boxes.Add((mb, a, c)); // 0.38: the rock between a mine and its wall is solid
         }
     }
 
-    void Allocate()
+    /// <summary>0.40: another building stands at this point (in front of a portal's gate).</summary>
+    bool CoveredAt(Building self, double x, double z)
     {
-        int cells = _nx * _nz, states = cells * _levels;
-        _ground = new float[cells];
-        Array.Fill(_ground, float.NaN);
-        _steep = new float[cells];
-        Array.Fill(_steep, float.NaN);
-        _natural = new byte[cells];
-        _boxBlocked = new bool[states];
-        _g = new float[states];
-        Array.Fill(_g, float.MaxValue);
-        _parent = new int[states];
-        Array.Fill(_parent, -1);
-        _height = new float[states];
-        _flags = new byte[states];
+        foreach (var o in _w.Buildings.All)
+        {
+            if (o.Id == self.Id || o.Level != self.Level || o.GetFootprint().DistanceTo(x, z) >= _w.Radius || _w.Passable?.Invoke(o) == true) continue;
+            var def = BuildingDatabase.Get(o.Def);
+            if (!LevelRules.IsWalkable(o, def) && !WalkRules.Passes(WalkRules.TopOf(def), 0f)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>0.40: the tile a world position belongs to (its nearest lattice point), or null outside the area.</summary>
+    Tile TileAt(double x, double z)
+    {
+        int ix = (int)Math.Round(x / Cell) - _x0, iz = (int)Math.Round(z / Cell) - _z0;
+        if (_tiles == null || ix < 0 || iz < 0 || ix >= _nx || iz >= _nz) return null;
+        int i = (iz >> TileShift) * _tx + (ix >> TileShift);
+        return _tiles[i] ?? NewTile(i);
+    }
+
+    Tile NewTile(int index)
+    {
+        var t = new Tile();
+        int tx = index % _tx << TileShift, tz = index / _tx << TileShift;
+        double x0 = WorldX(tx) - 1, z0 = WorldZ(tz) - 1, x1 = WorldX(tx + TileSide) + 1, z1 = WorldZ(tz + TileSide) + 1;
+        foreach (var e in _boxes)
+            if (e.F.X1 > x0 && e.F.X0 < x1 && e.F.Z1 > z0 && e.F.Z0 < z1) (t.Boxes ??= new()).Add(e);
+        foreach (var f in _walk)
+            if (f.X1 > x0 && f.X0 < x1 && f.Z1 > z0 && f.Z0 < z1) (t.Walk ??= new()).Add(f);
+        return _tiles[index] = t;
+    }
+
+    /// <summary>The tile of a lattice cell with its search arrays.</summary>
+    Tile Data(int cell)
+    {
+        var t = _tiles[cell >> 2 * TileShift];
+        return t?.G != null ? t : Allocate(cell >> 2 * TileShift);
+    }
+
+    Tile Allocate(int index)
+    {
+        var t = _tiles[index] ?? NewTile(index);
+        int states = TileCells * _levels;
+        t.Ground = new float[TileCells];
+        Array.Fill(t.Ground, float.NaN);
+        t.Steep = new float[TileCells];
+        Array.Fill(t.Steep, float.NaN);
+        t.Natural = new byte[TileCells];
+        t.BoxBlocked = new bool[states];
+        t.G = new float[states];
+        Array.Fill(t.G, float.MaxValue);
+        t.Parent = new int[states];
+        Array.Fill(t.Parent, -1);
+        t.Height = new float[states];
+        t.Flags = new byte[states];
+        if (t.Boxes == null) return t;
         // Rasterise the building footprints per level.
         float r = _w.Radius + GridClear;
-        foreach (var (f, a, b) in _boxes)
+        int tx = index % _tx << TileShift, tz = index / _tx << TileShift;
+        foreach (var (f, a, b) in t.Boxes)
         {
-            int ix0 = Math.Max(0, (int)Math.Floor((f.X0 - r) / Cell) - _x0), ix1 = Math.Min(_nx - 1, (int)Math.Ceiling((f.X1 + r) / Cell) - _x0);
-            int iz0 = Math.Max(0, (int)Math.Floor((f.Z0 - r) / Cell) - _z0), iz1 = Math.Min(_nz - 1, (int)Math.Ceiling((f.Z1 + r) / Cell) - _z0);
+            int ix0 = Math.Max(0, (int)Math.Floor((f.X0 - r) / Cell) - _x0 - tx), ix1 = Math.Min(TileSide - 1, (int)Math.Ceiling((f.X1 + r) / Cell) - _x0 - tx);
+            int iz0 = Math.Max(0, (int)Math.Floor((f.Z0 - r) / Cell) - _z0 - tz), iz1 = Math.Min(TileSide - 1, (int)Math.Ceiling((f.Z1 + r) / Cell) - _z0 - tz);
             for (int z = iz0; z <= iz1; z++)
             for (int x = ix0; x <= ix1; x++)
             {
-                if (f.DistanceTo(WorldX(x), WorldZ(z)) >= r) continue;
-                int cell = CellIndex(x, z);
+                if (f.DistanceTo(WorldX(tx + x), WorldZ(tz + z)) >= r) continue;
                 for (int l = a; l <= b; l++)
-                    if (l >= _minLevel && l < _minLevel + _levels) _boxBlocked[cell * _levels + (l - _minLevel)] = true;
+                    if (l >= _minLevel && l < _minLevel + _levels) t.BoxBlocked[((z << TileShift) + x) * _levels + (l - _minLevel)] = true;
             }
         }
+        return t;
     }
 
-    int CellIndex(int x, int z) => z * _nx + x;
+    float GOf(int state) => Data(state / _levels).G[LocalState(state, state / _levels)];
+
+    /// <summary>Index of a state in the arrays of its tile.</summary>
+    int LocalState(int state, int cell) => state - (cell & ~(TileCells - 1)) * _levels;
+
+    // A cell index is tile << 8 | place in the tile, so that a tile is found without a division.
+    int CellIndex(int x, int z) => ((z >> TileShift) * _tx + (x >> TileShift) << 2 * TileShift) | (z & TileSide - 1) << TileShift | x & TileSide - 1;
+    int CellX(int cell) => (cell >> 2 * TileShift) % _tx << TileShift | cell & TileSide - 1;
+    int CellZ(int cell) => (cell >> 2 * TileShift) / _tx << TileShift | cell >> TileShift & TileSide - 1;
     double WorldX(int x) => (_x0 + x) * Cell;
     double WorldZ(int z) => (_z0 + z) * Cell;
     static double Dist(double ax, double az, double bx, double bz) => Math.Sqrt((ax - bx) * (ax - bx) + (az - bz) * (az - bz));

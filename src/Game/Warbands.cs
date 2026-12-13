@@ -112,7 +112,8 @@ public static class WarbandRules
     }
 
     /// <summary>Notice of a bandit camp's warband.</summary>
-    public static string TextCampWarband(WarbandPlan p) => $"Ein Kriegstrupp der Banditen greift an: {Text(p)}!";
+    public static string TextCampWarband(WarbandPlan p, bool sea = false) => // 0.40: from another island
+        $"{(sea ? "Ein Kriegstrupp der Banditen landet mit Booten" : "Ein Kriegstrupp der Banditen greift an")}: {Text(p)}!";
 
     /// <summary>True for a warband member (raids, then goes home and vanishes).</summary>
     public static bool IsMember(Unit u) => u != null && u.Want == Want && CombatRules.IsBanditKind(u.Kind);

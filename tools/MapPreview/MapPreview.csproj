@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Console tool: renders overview maps of the world generator without Godot. -->
+  <!-- Console tool: renders overview maps of the world generator without Godot and checks many seeds (see Program.cs). -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -9,6 +9,10 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\src\World\Noise.cs" Link="World\Noise.cs" />
-    <Compile Include="..\..\src\World\WorldGenerator.cs" Link="World\WorldGenerator.cs" />
+    <Compile Include="..\..\src\World\WorldGenerator*.cs" LinkBase="World" />
+    <Compile Include="..\..\src\World\WorldPreview.cs" Link="World\WorldPreview.cs" />
+    <!-- 0.40: the generator also places caves and NPC settlements (Godot-free rules). -->
+    <Compile Include="..\..\src\Game\*.cs" Exclude="..\..\src\Game\GameData.cs" LinkBase="Game" />
+    <Compile Include="..\..\src\Net\*.cs" LinkBase="Net" />
   </ItemGroup>
 </Project>

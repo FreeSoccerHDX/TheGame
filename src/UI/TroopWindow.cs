@@ -192,6 +192,9 @@ public partial class TroopWindow : Control
         WindowPlacement.CenterAvoiding(_panel, GetViewportRect().Size, new Rect2());
     }
 
+    /// <summary>0.40: the hero stands too far away to train here (the window shows the queue only; RemoteView).</summary>
+    public bool OutOfReach { get; private set; }
+
     Building Building => _session?.Buildings?.Get(_building);
 
     void Refresh()
@@ -221,6 +224,7 @@ public partial class TroopWindow : Control
         _population.Text = pop;
         _population.AddThemeColorOverride("font_color", upkeep > food ? UiTheme.Danger : UiTheme.TextDim);
 
+        OutOfReach = RemoteView.OutOfReach(this, b, RemoteView.VillageRange(def)); // 0.40: the authority trains only with the hero nearby
         var q = b.Troops;
         int queued = q?.Queue?.Count ?? 0;
         var purse = PaySource.Of(_session.Village, Team, _session.Inventory); // 0.39: stockpile, then the own backpack
@@ -233,6 +237,7 @@ public partial class TroopWindow : Control
             string locked = MilitaryRules.TroopLock(k, _session.Tech?.Of(Team));
             if (locked != null && problem != DiplomacyRules.TextNotYours)
                 problem = $"{k.Name} ist noch nicht freigeschaltet.\n{locked}\n(Knopf „Forschung“ oben rechts: Kriegsakademie)"; // 0.33 unlocks, 0.37 academy
+            if (OutOfReach && locked == null && problem != DiplomacyRules.TextNotYours) problem = RemoteView.TextFar + "\n" + RemoteView.TipTrainFar; // 0.40
             if (_locks.TryGetValue(k.Id, out var lockLabel) && IsInstanceValid(lockLabel))
             {
                 lockLabel.Visible = locked != null;
@@ -264,7 +269,8 @@ public partial class TroopWindow : Control
             _queueText.Text = string.Join(", ", names) + status;
             _bar.Value = first == null ? 0 : Math.Clamp(q.Progress / Math.Max(0.1, first.TrainSeconds), 0, 1);
         }
-        _cancel.Disabled = queued == 0;
+        _cancel.Disabled = queued == 0 || OutOfReach;
+        if (OutOfReach) _queueText.Text = RemoteView.TextFar + " · " + _queueText.Text;
         _rally.Text = q?.Rally == true ? $"Sammelpunkt: gesetzt ({q.RallyX:0}, {q.RallyZ:0}) – Fahne in der Welt" : "Sammelpunkt: keiner – neue Truppen bleiben an der Kaserne";
         if (q?.Rally != true && def.Id == MilitaryRules.ArcheryRange) _rally.Text = "Sammelpunkt: keiner – neue Truppen bleiben am Schießstand";
         if (q?.Rally != true && def.Id == MilitaryRules.Stable) _rally.Text = "Sammelpunkt: keiner – neue Truppen bleiben am Stall";
@@ -292,6 +298,7 @@ public partial class TroopWindow : Control
             desc.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             text.AddChild(desc);
             text.AddChild(CraftingStyle.Text(MilitaryRules.StatsText(k), 13, UiTheme.Text));
+            if (k.Id == MilitaryRules.Archer) text.AddChild(CraftingStyle.Text(CraftSources.TextArchersNoArrows, 12, UiTheme.TextDim)); // 0.40
             text.AddChild(CraftingStyle.Text($"Dauer {k.TrainSeconds:0} s · Unterhalt {k.Upkeep} Nahrung/min · Kosten:", 13, UiTheme.AccentHover));
             var costs = UiTables.CostRows(k.Cost, null, 13);
             costs.Name = "Costs";

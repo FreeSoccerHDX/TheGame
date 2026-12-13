@@ -1,5 +1,6 @@
 @echo off
-rem Modulare Sandbox - dedizierter Server (Windows). Startet ModularSandbox.console.exe ohne Fenster als Server.
+title Gnomeworks Server
+rem Gnomeworks - dedizierter Server (Windows). Startet ModularSandbox.console.exe ohne Fenster als Server.
 rem   "Server starten.cmd" [--config=C:\pfad\server.json] [--world=Name] [--port=7777] [--no-console] ...
 rem Weitere Schalter: docs/SERVER.md. Stellt ein Admin mit /restore eine Sicherung wieder her, beendet sich der
 rem Server mit Code 75 und dieses Skript startet ihn neu. Strg+C speichert die Welt und beendet den Server.

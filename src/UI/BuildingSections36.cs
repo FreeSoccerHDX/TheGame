@@ -139,6 +139,11 @@ public partial class OccupantsSection : PanelContainer, IBuildingWindowSection
     readonly List<(long Id, Label Text, Button Kick)> _shown = new();
     WorldSession _session;
     long _buildingId;
+    // 0.40: the list follows the units by itself (a kicked unit changes no building, so the window never refreshed it).
+    const double RefreshSeconds = 0.2, KickedHideSeconds = 1.5;
+    long _watched;
+    double _timer, _clock;
+    readonly Dictionary<long, double> _kickedUntil = new();
 
     /// <summary>"Rausholen" was pressed for this unit (Main selects him).</summary>
     public static event Action<long> KickPressed;
@@ -147,7 +152,7 @@ public partial class OccupantsSection : PanelContainer, IBuildingWindowSection
     public static OccupantsSection Last { get; private set; }
     public long BuildingId => _buildingId;
     /// <summary>Unit ids listed (tests).</summary>
-    public IReadOnlyList<long> Listed => _shown.Select(r => r.Id).ToList();
+    public IReadOnlyList<long> Listed => _buildingId == 0 ? new List<long>() : _shown.Select(r => r.Id).ToList();
     /// <summary>The "Rausholen" button of a listed unit (tests).</summary>
     public Button KickButton(long unitId) => _shown.FirstOrDefault(r => r.Id == unitId).Kick;
 
@@ -168,6 +173,18 @@ public partial class OccupantsSection : PanelContainer, IBuildingWindowSection
         col.AddChild(_empty);
     }
 
+    /// <summary>0.40: five times a second while the window shows a building: somebody went in or came out.</summary>
+    public override void _Process(double delta)
+    {
+        _clock += delta;
+        if (_watched == 0 || GetParent() is not Control { } parent || !parent.IsVisibleInTree()) return;
+        _timer -= delta;
+        if (_timer > 0) return;
+        _timer = RefreshSeconds;
+        var b = _session?.Buildings?.Get(_watched);
+        if (b != null) ShowFor(b, BuildingDatabase.Get(b.Def), _session);
+    }
+
     static bool MayHaveOccupants(BuildingDef def) =>
         def != null && (def.Population > 0 || HeroWorkRules.IsMine(def.Id) || def.Id == FoodRules.Mill || def.Id == SawmillRules.Sawmill || WeaponRules.IsWorkshop(def.Id) || SmeltRules.Is(def.Id)); // 0.39: and the toolmaker; 0.38: the smith works inside
 
@@ -175,7 +192,11 @@ public partial class OccupantsSection : PanelContainer, IBuildingWindowSection
     {
         _session = session;
         var inside = b == null || session?.Units == null ? new List<Unit>() : OccupantRules.Inside(session.Units.All, b.Id);
-        Visible = b != null && b.Construction == null && (inside.Count > 0 || MayHaveOccupants(def));
+        if (_watched != (b?.Id ?? 0)) _kickedUntil.Clear();
+        _watched = b?.Id ?? 0;
+        if (_kickedUntil.Count > 0) inside.RemoveAll(u => _kickedUntil.TryGetValue(u.Id, out double until) && _clock < until); // 0.40: gone at the click; back in the list only if the server kept him
+        // 0.40: the tower section lists the archers with "Hinauswerfen" already.
+        Visible = b != null && b.Construction == null && !DefenseRules.IsTower(def) && (inside.Count > 0 || MayHaveOccupants(def));
         if (!Visible)
         {
             _buildingId = 0;
@@ -209,6 +230,8 @@ public partial class OccupantsSection : PanelContainer, IBuildingWindowSection
                 {
                     _session?.Actions?.Send(new KickOutCommand(building, id));
                     Core.AudioManager.Play(Core.Sfx.UiClick);
+                    _kickedUntil[id] = _clock + KickedHideSeconds; // 0.40
+                    _timer = 0;
                     KickPressed?.Invoke(id);
                 };
                 row.AddChild(kick);
@@ -220,7 +243,7 @@ public partial class OccupantsSection : PanelContainer, IBuildingWindowSection
         {
             var u = inside[i];
             string kind = MilitaryRules.IsSoldier(u) ? MilitaryRules.Get(u.Kind)?.Name ?? "Soldat" : "Arbeiter";
-            string t = $"{kind} {u.Id} · {OccupantRules.StateText(u)}";
+            string t = $"{kind} {u.Id} · {OccupantRules.StateText(u, b)}";
             if (_shown[i].Text.Text != t) _shown[i].Text.Text = t;
         }
     }

@@ -143,6 +143,22 @@ public partial class GearHotbar : Control
         _hand.RotationDegrees = new Vector3(-chop * 55f, 0f, -chop * 10f);
     }
 
+    /// <summary>
+    /// 0.40: the key is bound to a hero ability the hero has learned ("ability_1", "ability_2"): it belongs to the
+    /// ability, not to a slot. The slots are chosen by what the hero does anyway, and by the mouse wheel.
+    /// </summary>
+    bool AbilityHasKey(Key key)
+    {
+        foreach (var a in SkillDatabase.Abilities)
+        {
+            string action = "ability_" + a.Key;
+            if (!SkillRules.Unlocked(_session?.Progress?.Skills, a.Id) || !InputMap.HasAction(action)) continue;
+            foreach (var e in InputMap.ActionGetEvents(action))
+                if (e is InputEventKey k && (k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode) == key) return true;
+        }
+        return false;
+    }
+
     void DropHand()
     {
         if (_hand != null && IsInstanceValid(_hand)) _hand.QueueFree();
@@ -157,6 +173,7 @@ public partial class GearHotbar : Control
         if (e is InputEventKey { Pressed: true, Echo: false } k && !k.CtrlPressed && !k.AltPressed && !k.ShiftPressed)
         {
             var key = k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode;
+            if (AbilityHasKey(key)) return; // 0.40: HeroBar uses the ability (before, the hotbar swallowed keys 1 and 2 in caves)
             if (key >= Key.Key1 && key <= Key.Key4)
             {
                 Select((int)(key - Key.Key1));
@@ -192,9 +209,10 @@ public partial class GearHotbar : Control
                 DurabilityBar.Draw(this, new Vector2(Slot, Slot), s.Item, s.Wear);
                 DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
             }
-            DrawString(font, origin + new Vector2(5f, 15f), (i + 1).ToString(), HorizontalAlignment.Left, -1, 13, new Color(1f, 1f, 1f, 0.85f));
+            if (!AbilityHasKey(Key.Key1 + i)) // 0.40: the key belongs to a learned ability
+                DrawString(font, origin + new Vector2(5f, 15f), (i + 1).ToString(), HorizontalAlignment.Left, -1, 13, new Color(1f, 1f, 1f, 0.85f));
             if (i == GearRules.Weapon && GearRules.IsRanged(ItemDatabase.Get(s.Item)))
-                DrawString(font, origin + new Vector2(0f, Slot - 8f), inv.Count(GearRules.Arrows).ToString(), HorizontalAlignment.Right, Slot - 5f, 13, UiTheme.Warning);
+                DrawString(font, origin + new Vector2(0f, Slot - 8f), inv.Count(GearRules.Arrows).ToString(), HorizontalAlignment.Right, Slot - 5f, 13, inv.Count(GearRules.Arrows) == 0 ? UiTheme.Danger : UiTheme.Warning); // 0.40: red 0 = none left
             string label = s.IsEmpty ? GearRules.SlotName(i) : ItemDatabase.NameOf(s.Item);
             DrawString(font, origin + new Vector2(0f, Slot + 16f), label, HorizontalAlignment.Center, Slot, 12, sel ? UiTheme.Text : UiTheme.TextDim);
         }

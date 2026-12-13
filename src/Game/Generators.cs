@@ -51,14 +51,14 @@ public static class GeneratorRules
     /// <summary>Burn time multiplier by upgrade level (1 for other generators).</summary>
     public static double BurnFactor(Building b, BuildingDef def) => UpgradesEfficiency(def) ? 1 + (Stoked(def) ? SteamBurnPerLevel : BurnPerLevel) * UpgradeRules.Tier(b) : 1;
 
-    /// <summary>"Leistung 10 → 15 kW · Brenndauer ×1 → ×1,5" for the upgrade window ("" for other buildings).</summary>
+    /// <summary>"Leistung 10 → 15 kW · Brennstoff hält 100 → 150 %" for the upgrade window ("" for other buildings).</summary>
     public static string EffectText(Building b, BuildingDef def, Building next)
     {
         if (!UpgradesEfficiency(def)) return "";
-        return $"Leistung {Output(b, def):0} → {Output(next, def):0} kW · Brenndauer je Holz ×{Factor(BurnFactor(b, def))} → ×{Factor(BurnFactor(next, def))}";
+        return $"Leistung {Output(b, def):0} → {Output(next, def):0} kW · Brennstoff hält {Percent(BurnFactor(b, def))} → {Percent(BurnFactor(next, def))} %";
     }
 
-    static string Factor(double f) => f.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
+    static string Percent(double f) => (f * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>"1:05" / "45 s" for the window.</summary>
     public static string Duration(double seconds)

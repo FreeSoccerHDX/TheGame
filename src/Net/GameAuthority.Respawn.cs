@@ -21,7 +21,7 @@ public sealed partial class GameAuthority
     public event System.Action<int, double, double, bool> HeroRespawnedSafe;
 
     /// <summary>0.36: true while the hero is protected after standing up.</summary>
-    public bool HeroProtected(int netId) => _protectedUntil.TryGetValue(netId, out double until) && _downClock < until;
+    public bool HeroProtected(int netId) => _protectedUntil.TryGetValue(netId, out double until) && _downClock < until || HeroAboard(netId); // 0.40: nobody hits a hero aboard a ship
 
     /// <summary>0.36: seconds of protection left (0 = none; tests).</summary>
     public double ProtectionLeft(int netId) => _protectedUntil.TryGetValue(netId, out double until) ? System.Math.Max(0, until - _downClock) : 0;

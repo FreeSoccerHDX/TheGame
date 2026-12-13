@@ -7,7 +7,8 @@ namespace ModularSandbox.Game;
 // preview, the views and the core tests:
 // - Paths ("Kiesweg", way kind "path"): a drawn line of 1×1 segments (like a wall line, but walked over); units and the
 //   hero on a path cell walk faster (WayDef.Speed).
-// - The walkable stone wall ("Steinmauer mit Wehrgang", way kind "walkway"): a wall segment (defence kind "wall", tier 2)
+// - The stone wall ("Steinmauer", way kind "walkway"; 0.37-0.39 a second type "Steinmauer mit Wehrgang", 0.40 the only one,
+//   StoneWalls40.cs; it runs on over stone gates and through stone towers, kind "passage"): a wall segment (defence kind "wall")
 //   whose top is a walkway on level +1 at WalkwayRules.Top. It blocks walkers on the ground like any wall; stairs (any
 //   connector) whose front edge touches it lead up. Soldiers, archers and the hero stand on it; an archer or hero on it
 //   shoots over walls (GameAuthority.Projectiles.cs). Only finished segments carry walkers.
@@ -22,7 +23,7 @@ namespace ModularSandbox.Game;
 /// <summary>0.37: the "way" part of a building type (data/buildings.json "way").</summary>
 public sealed class WayDef
 {
-    /// <summary>"path", "walkway", "stairs", "ramp" or "level".</summary>
+    /// <summary>"path", "walkway", "passage" (0.40: stone gate and tower, walls' walkways run on across them), "stairs", "ramp" or "level".</summary>
     public string Kind { get; set; }
     /// <summary>Path: speed factor of walkers on it (default 1.25).</summary>
     public float Speed { get; set; }
@@ -39,7 +40,7 @@ public static class WayRules
 {
     /// <summary>Category key of the tab (data) and its label.</summary>
     public const string Category = "Wege", TabLabel = "Wege und Ebenen";
-    public const string KindPath = "path", KindWalkway = "walkway", KindStairs = "stairs", KindRamp = "ramp", KindLevel = "level";
+    public const string KindPath = "path", KindWalkway = "walkway", KindPassage = "passage", KindStairs = "stairs", KindRamp = "ramp", KindLevel = "level";
     public const string Path = "building.path", WallWalk = "building.wall_walk", StoneStairs = "building.stone_stairs",
         StoneRamp = "building.stone_ramp", LevelSite = "building.level_site";
     public const string StyleStone = "stone";
@@ -52,12 +53,16 @@ public static class WayRules
     public static bool IsPath(string defId) => IsPath(BuildingDatabase.Get(defId));
     public static bool IsWalkway(BuildingDef def) => def?.Way?.Kind == KindWalkway;
     public static bool IsWalkway(string defId) => IsWalkway(BuildingDatabase.Get(defId));
+    /// <summary>0.40: a stone gate or tower: the walkway of the walls beside it runs on over or through it at the same deck height.</summary>
+    public static bool IsPassage(BuildingDef def) => def?.Way?.Kind == KindPassage;
     /// <summary>Stairs that may also land on a wall walk or higher ground (stone stairs).</summary>
     public static bool IsFreeStairs(BuildingDef def) => def?.Way?.Kind == KindStairs && LevelRules.IsConnector(def);
     public static bool IsLevelSite(BuildingDef def) => def?.Way?.Kind == KindLevel;
     public static bool IsLevelSite(string defId) => IsLevelSite(BuildingDatabase.Get(defId));
     /// <summary>Line tools (drawn like a wall): walls and paths.</summary>
-    public static bool IsLine(BuildingDef def) => DefenseRules.IsWall(def) || IsPath(def);
+    public static bool IsLine(BuildingDef def) => DefenseRules.IsWall(def) || IsPath(def) || PierRules.IsPier(def); // 0.40: piers
+    /// <summary>0.40: line tools with a width (PathLines.Cells): paths and piers.</summary>
+    public static bool IsStrip(BuildingDef def) => IsPath(def) || PierRules.IsPier(def);
 
     /// <summary>Speed factor of a path type (1 for other buildings).</summary>
     public static float PathSpeed(BuildingDef def) =>
@@ -73,6 +78,7 @@ public static class WayRules
         switch (def?.Way?.Kind)
         {
             case KindPath: return TextHelpPath;
+            case PierRules.Kind: return PierRules.TextHelp; // 0.40
             case KindLevel: return TextHelpLevel;
             case KindWalkway: return TextHelpWalkway;
             case KindStairs: return TextHelpStoneStairs;
@@ -86,11 +92,11 @@ public static class WayRules
 
     public const string TextHelpRamp = "Erdrampe: zwei Klicks – unten den Fuß, oben das Ende. Höchstens 50 % Steigung, bis 60 m lang, 4 m breit.\nGrün = möglich, Gelb = steil, Rot = geht nicht. Ausgegrabenes Gestein kommt als Stein ins Lager.";
     public const string TextHelpPlatform = "Holzplattform: ein Boden eine Ebene (2,6 m) über dem Grund. Darauf kannst du bauen, darunter bleibt Platz.\nHinauf kommst du mit einer Holztreppe, deren oberes Ende an die Plattform stößt.";
-    public const string TextHelpWoodStairs = "Holztreppe: 2,6 m hinauf auf eine Plattform oder eine Mauer mit Wehrgang.\nDas obere Ende (vorne) muss an die Plattform oder die Mauer stoßen. R dreht.";
+    public const string TextHelpWoodStairs = "Holztreppe: 2,6 m hinauf auf eine Plattform oder eine Steinmauer.\nDas obere Ende (vorne) muss an die Plattform oder die Mauer stoßen. R dreht.";
     public const string TextHelpPath = "Weg: Linksklick halten und eine Linie ziehen. Wer auf dem Weg geht, ist schneller (+25 %).\nAuch über Hänge, die man begehen kann. 1 Stein pro Meter.";
     public const string TextHelpStoneRamp = "Steinrampe: zwei Klicks – unten den Fuß, oben das Ende. Steiler als die Erdrampe: höchstens 70 % Steigung, 3 m breit.\nKostet Stein und Holz; Grün = möglich, Gelb = steil, Rot = geht nicht.";
-    public const string TextHelpStoneStairs = "Steintreppe: kurz und steil (bis 125 %), 2 × 6 m. Das obere Ende (vorne, R dreht) muss an eine Geländekante,\neine Mauer mit Wehrgang oder eine Plattform stoßen. Die Vorschau zeigt Höhe unten, oben und den Anstieg.";
-    public const string TextHelpWalkway = "Steinmauer mit Wehrgang: Linksklick halten und eine Linie ziehen. Oben (2,6 m) stehen Held, Soldaten und Bogenschützen;\nBogenschützen schießen von dort über Mauern. Hinauf über eine Holz- oder Steintreppe an der Mauer. Ersetzt Steinmauern und Palisaden.";
+    public const string TextHelpStoneStairs = "Steintreppe: kurz und steil (bis 125 %), 2 × 6 m. Das obere Ende (vorne, R dreht) muss an eine Geländekante,\neine Steinmauer oder eine Plattform stoßen. Die Vorschau zeigt Höhe unten, oben und den Anstieg.";
+    public const string TextHelpWalkway = "Steinmauer: Linksklick halten und eine Linie ziehen. Oben (2,6 m) gehen und stehen Held, Soldaten und Bogenschützen, auch über\nSteintore und durch Steintürme. Hinauf über eine Holz- oder Steintreppe an der Mauer. Ersetzt Palisaden.";
     public const string TextHelpLevel = "Planieren: zwei Klicks für zwei Ecken (2–12 m). R wechselt: Einebnen / Anheben +1 m / Absenken −1 m.\nHöchstens 2,5 m Unterschied, keine Gebäude, Bäume oder Felsen in der Fläche. Arbeiter erledigen die Erdarbeit.";
 }
 
@@ -99,17 +105,18 @@ public static class WalkwayRules
 {
     /// <summary>The deck reaches this far (m) beyond a segment's footprint, so diagonal joints (touching corners) can be walked.</summary>
     public const double Margin = 0.2;
-    /// <summary>Largest ground difference (m) under a segment: neighbouring decks stay within one step of each other.</summary>
-    public const float MaxSlope = 0.6f;
-
     public const string TextNoStairs = "Ohne Treppe kommt niemand hinauf – stell eine Treppe mit dem oberen Ende an die Mauer";
 
     /// <summary>Deck height of a walkway segment: its floor (highest ground point, as the view places walls) plus the deck height.</summary>
     public static float Top(Building b, BuildingDef def, Func<double, double, float> groundAt) =>
         Foundations.Floor(b.GetFootprint(def), groundAt) + WayRules.Deck(def);
 
-    /// <summary>True if the walkway segment carries walkers (finished; level 0).</summary>
-    public static bool Carries(Building b, BuildingDef def) => b != null && b.Construction == null && b.Level == 0 && WayRules.IsWalkway(def);
+    /// <summary>True if the building carries walkers on its deck (finished; level 0): a wall, 0.40 also a stone tower or a stone gate (not turned by 45°).</summary>
+    public static bool Carries(Building b, BuildingDef def) =>
+        b != null && b.Construction == null && b.Level == 0 && (WayRules.IsWalkway(def) || WayRules.IsPassage(def) && !BuildAngle.Diagonal(b.Rotation));
+
+    /// <summary>0.40: people walk below the deck too (a gate): the position alone does not tell the height there.</summary>
+    public static bool OpenBelow(BuildingDef def) => WayRules.IsPassage(def) && DefenseRules.IsGate(def);
 }
 
 /// <summary>0.37: where stairs end at the top.</summary>
@@ -120,7 +127,7 @@ public static class StairsRules
     /// <summary>Free stairs: steepest rise per metre of the flight (LevelRules.MaxStep per half-metre lattice step leaves room).</summary>
     public const float MaxGrade = 1.25f;
 
-    public const string TextNoTop = "Oben ist kein höherer Boden, keine Plattform und keine Mauer mit Wehrgang";
+    public const string TextNoTop = "Oben ist kein höherer Boden, keine Plattform und keine Steinmauer";
     public const string TextTooHigh = "Zu hoch für die Treppe (höchstens {0:0.0} m)";
 
     /// <summary>Kind of landing: a platform, a wall walk, higher ground, or none.</summary>
@@ -325,6 +332,10 @@ public static class LevelToolRules
 public sealed class WayIndex
 {
     readonly Dictionary<(int, int), float> _deck = new();
+    /// <summary>0.40: decks of stone gates (people walk below them too).</summary>
+    readonly Dictionary<(int, int), float> _over = new();
+    /// <summary>0.40: deck heights by building (a wall line of hundreds is not measured again for every building placed).</summary>
+    readonly Dictionary<long, (int X, int Z, string Def, float Top)> _tops = new();
     readonly Dictionary<(int, int), float> _path = new();
     readonly List<(Footprint F, int Rotation, float Bottom, float Top)> _stairs = new();
     BuildingStore _store;
@@ -335,6 +346,8 @@ public sealed class WayIndex
     public bool Any => _deck.Count > 0 || _path.Count > 0 || _stairs.Count > 0;
     public bool AnyDeck => _deck.Count > 0;
     public int DeckCells => _deck.Count;
+    /// <summary>0.40: gates with a deck exist.</summary>
+    public bool AnyGate => _over.Count > 0;
     public int PathCells => _path.Count;
     /// <summary>Rebuilds so far (tests).</summary>
     public int Rebuilds { get; private set; }
@@ -349,11 +362,13 @@ public sealed class WayIndex
     public void Refresh(BuildingStore store, Func<double, double, float> ground, long terrainRevision, bool force = false)
     {
         if (!force && ReferenceEquals(store, _store) && store != null && store.Version == _version && terrainRevision == _terrain) return;
+        if (force || !ReferenceEquals(store, _store) || terrainRevision != _terrain || _tops.Count > 2 * (store?.All.Count ?? 0) + 64) _tops.Clear();
         _store = store;
         _version = store?.Version ?? -1;
         _terrain = terrainRevision;
         Rebuilds++;
         _deck.Clear();
+        _over.Clear();
         _path.Clear();
         _stairs.Clear();
         if (store == null || ground == null) return;
@@ -364,8 +379,10 @@ public sealed class WayIndex
             if (def == null) continue;
             if (WalkwayRules.Carries(b, def))
             {
-                float top = WalkwayRules.Top(b, def, ground);
-                foreach (var c in b.GetFootprint(def).Cells()) _deck[c] = top;
+                if (!_tops.TryGetValue(b.Id, out var t) || t.X != b.X || t.Z != b.Z || t.Def != b.Def)
+                    _tops[b.Id] = t = (b.X, b.Z, b.Def, WalkwayRules.Top(b, def, ground));
+                var cells = WalkwayRules.OpenBelow(def) ? _over : _deck;
+                foreach (var c in b.GetFootprint(def).Cells()) cells[c] = t.Top;
             }
             else if (WayRules.IsPath(def) && b.Level == 0)
             {
@@ -401,15 +418,27 @@ public sealed class WayIndex
         return best;
     }
 
-    /// <summary>True if (x, z) lies on a finished wall walk.</summary>
-    public bool OnWalkway(double x, double z) => Deck(x, z) != null;
+    /// <summary>0.40: deck of a stone gate over (x, z), or null.</summary>
+    public float? OverGate(double x, double z) =>
+        _over.Count > 0 && _over.TryGetValue(((int)Math.Floor(x), (int)Math.Floor(z)), out float top) ? top : null;
+
+    /// <summary>True if (x, z) lies on a finished wall walk; 0.40: over a gate only for someone who is <paramref name="up"/>.</summary>
+    public bool OnWalkway(double x, double z, bool up = false) => (up && OverGate(x, z) != null) || Deck(x, z) != null;
+
+    /// <summary>
+    /// 0.40: whether someone at (x, z) who was <paramref name="up"/> a moment ago still is: over or under a gate nothing
+    /// changes (it is entered from the walls at deck height or from the ground), elsewhere the position tells.
+    /// </summary>
+    public bool StaysUp(double x, double z, bool up) => Any && (OverGate(x, z) != null ? up : Elevated(x, z) != null);
 
     /// <summary>
     /// Height of a unit standing at (x, z) on a structure: a wall walk's deck or the slope of stairs; null = on the ground.
-    /// (Units cannot stand inside a wall's footprint on the ground, so the position alone tells.)
+    /// (Units cannot stand inside a wall's footprint on the ground, so the position alone tells; over a gate 0.40
+    /// <paramref name="up"/> does, see <see cref="StaysUp"/>.)
     /// </summary>
-    public float? Elevated(double x, double z)
+    public float? Elevated(double x, double z, bool up = false)
     {
+        if (OverGate(x, z) is { } over) return up ? over : null;
         if (Deck(x, z) is { } deck) return deck;
         foreach (var (f, rot, bottom, top) in _stairs)
             if (f.Contains(x, z)) return (float)(bottom + (top - bottom) * LevelRules.StairProgress(f, rot, x, z));

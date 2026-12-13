@@ -57,7 +57,7 @@ public static class WoodcutterModels
         root.AddChild(door);
         for (int k = 0; k < 4; k++) Box(door, new Vector3(0.2f, 1.82f, 0.05f), log, new Vector3(-0.11f - k * 0.21f, 0.94f, 0));
         foreach (var y in new[] { 0.35f, 1.5f })
-            Box(door, new Vector3(0.82f, 0.11f, 0.05f), bark, new Vector3(-0.42f, y, -0.03f));
+            Box(door, new Vector3(0.82f, 0.11f, 0.05f), bark, new Vector3(-0.435f, y, -0.03f)); // 0.40: not flush with the planks' edge
         Box(door, new Vector3(0.06f, 0.14f, 0.08f), iron, new Vector3(-0.76f, 0.95f, -0.05f)); // handle
         Box(root, new Vector3(1.15f, 0.1f, 0.4f), stone, new Vector3(0, 0.05f, zf - 0.45f)); // stone step
         // A shuttered window in each side wall, a hung two-man saw on the front wall.

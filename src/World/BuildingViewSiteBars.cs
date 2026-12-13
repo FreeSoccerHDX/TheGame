@@ -78,7 +78,10 @@ public partial class BuildingView
         {
             bool site = b.Construction != null;
             bool demolish = !site && DemolishRules.Running(b), upgrade = !site && !demolish && b.Upgrade != null; // 0.34
-            if (site || demolish || upgrade)
+            bool ship = !site && !demolish && !upgrade && HarbourRules.Busy(b); // 0.40: the ship on the stocks of a harbour
+            if (ship) _shipBars.Add(b.Id);
+            else if (_shipBars.Remove(b.Id)) RemoveBar(b.Id);
+            if (site || demolish || upgrade || ship)
             {
                 if (site) _knownSites.Add(b.Id);
                 else if (_knownSites.Remove(b.Id) && _sitesPrimed) WorkSounds.BuildDone(b.Id, node.Position + new Vector3(0f, 1f, 0f));
@@ -92,6 +95,7 @@ public partial class BuildingView
                     continue;
                 }
                 string name = demolish ? DemolishRules.TextBar
+                    : ship ? HarbourRules.Current(b)?.Name ?? ""
                     : upgrade ? StoreRules.SiteBarText(b, def) : def?.Name ?? b.Def; // 0.36: store levels, missing materials
                 if (!_bars.TryGetValue(b.Id, out var bar))
                 {
@@ -107,7 +111,7 @@ public partial class BuildingView
                 }
                 bar.Root.Visible = true;
                 bar.Root.Position = node.Position + new Vector3(0f, Math.Max(1.2f, (def?.Height ?? 2f) * node.Scale.Y) + 0.9f, 0f);
-                SetBar(bar, demolish ? DemolishRules.Progress(b, def) : upgrade ? (float)UpgradeRules.Progress(b, def) : VillageRules.Progress(b, def));
+                SetBar(bar, demolish ? DemolishRules.Progress(b, def) : ship ? (float)HarbourRules.Progress(b) : upgrade ? (float)UpgradeRules.Progress(b, def) : VillageRules.Progress(b, def));
             }
             else if (_bars.ContainsKey(b.Id) && !_knownSites.Contains(b.Id))
             {
@@ -132,6 +136,8 @@ public partial class BuildingView
             RemoveBar(id);
         }
     }
+
+    readonly HashSet<long> _shipBars = new(); // 0.40
 
     void RemoveBar(long id)
     {

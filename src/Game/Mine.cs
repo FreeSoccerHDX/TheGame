@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace ModularSandbox.Game;
 
@@ -99,6 +100,13 @@ public static class MineRules
     /// footprint (mines added without a placement, tests); (None, 0) for mines without veins.
     /// </summary>
     public static (VeinKind Kind, double Share) Vein(MineDef mine, int seed, Building b, BuildingDef def = null)
+    {
+        var (kind, share) = BaseVein(mine, seed, b, def);
+        return (kind, FocusRules.Share(share, FocusRules.Level(b)));
+    }
+
+    /// <summary>0.40: the vein under a placed mine without its "Fokus" levels (<see cref="FocusRules"/>; <see cref="Vein(MineDef, int, Building, BuildingDef)"/> = what it mines).</summary>
+    public static (VeinKind Kind, double Share) BaseVein(MineDef mine, int seed, Building b, BuildingDef def = null)
     {
         if (mine?.Veins != true || b == null) return (VeinKind.None, 0);
         return b.Ore is { } k ? (k, k == VeinKind.None ? 0 : b.OreShare) : Vein(mine, seed, b.GetFootprint(def));
@@ -223,8 +231,9 @@ public static class MineRules
             int i = gx - ox, j = gz - oz;
             return i >= 0 && j >= 0 && i < n && j < n ? hs[j * n + i] : groundAt(gx, gz);
         }
-        CliffSpot? best = null;
-        double bestScore = double.MinValue;
+        // 0.40: first every spot that fits the cliff with its score, then the (much dearer) free check from the best one down
+        // until one is free. The same spot as before; it asked for every fitting one: up to 30 ms per pointer cell.
+        var fits = new List<(double Score, CliffSpot Spot)>();
         for (int rot = 0; rot < 4; rot++)
         {
             for (int dz = -radius; dz <= radius; dz++)
@@ -233,7 +242,6 @@ public static class MineRules
                 int cx = x + dx, cz = z + dz;
                 var f = Footprint.Of(def, cx, cz, rot);
                 if (!CliffFit(def, f, rot, H, out float rise, out float gap)) continue;
-                if (free != null && !free(cx, cz, rot)) continue;
                 double score = Math.Min(rise, 6f) - gap * 1.5 - Math.Sqrt(dx * dx + dz * dz) * 0.35 + (rot == ((rotation % 4) + 4) % 4 ? 0.2 : 0);
                 if (richness != null)
                 {
@@ -242,14 +250,12 @@ public static class MineRules
                     if (rich < minRichness) continue;
                     score += Math.Clamp(rich, 0, 1) * 2.0;
                 }
-                if (score > bestScore)
-                {
-                    bestScore = score;
-                    best = new CliffSpot(cx, cz, rot, rise);
-                }
+                fits.Add((score, new CliffSpot(cx, cz, rot, rise)));
             }
         }
-        return best;
+        foreach (var (_, spot) in fits.OrderByDescending(t => t.Score)) // stable: of equal scores the first found, as before
+            if (free == null || free(spot.X, spot.Z, spot.Rotation)) return spot;
+        return null;
     }
 
     /// <summary>0.35: how high the ground rises (m) up to <see cref="FaceDepth"/> + 3 m behind the back edge of a mine (0 on open ground; the view sets the model into the face).</summary>

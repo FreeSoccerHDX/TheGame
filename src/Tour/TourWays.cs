@@ -63,10 +63,10 @@ public partial class Main
             // 1) The tab with its help text.
             menu.Open();
             menu.ShowCategory(WayRules.Category);
-            menu.Select(WayRules.WallWalk);
+            menu.Select(WayRules.StoneStairs);
             await Frames(4);
             string help = menu.WayHelpText;
-            bool tabOk = menu.Category == WayRules.Category && help.Contains("Wehrgang") && UI.BuildMenu.TabLabel(WayRules.Category) == WayRules.TabLabel;
+            bool tabOk = menu.Category == WayRules.Category && help.Contains("Steintreppe") && UI.BuildMenu.TabLabel(WayRules.Category) == WayRules.TabLabel;
             await Shot(dir, "wege_menue");
             GD.Print($"[auto] ways: tab '{UI.BuildMenu.TabLabel(menu.Category)}', help '{help.Split('\n')[0]}' ok={tabOk}");
 
@@ -74,9 +74,9 @@ public partial class Main
             Building At(string def, int x, int z) => _session.Buildings.All.FirstOrDefault(b => b.Def == def && b.X == x && b.Z == z && b.Level == 0);
             menu.SetMode(UI.BuildMenu.Mode.None);
             menu.Close();
-            _session.Actions.Send(new PlaceWallCommand(WayRules.WallWalk, ox - 6, oz, ox + 5, oz));
-            await WaitFor(() => At(WayRules.WallWalk, ox + 5, oz) != null, 3);
-            var wall = _session.Buildings.All.Where(b => b.Def == WayRules.WallWalk && b.Z == oz && b.X >= ox - 6 && b.X <= ox + 5).ToList();
+            _session.Actions.Send(new PlaceWallCommand(DefenseRules.StoneWall, ox - 6, oz, ox + 5, oz));
+            await WaitFor(() => At(DefenseRules.StoneWall, ox + 5, oz) != null, 3);
+            var wall = _session.Buildings.All.Where(b => b.Def == DefenseRules.StoneWall && b.Z == oz && b.X >= ox - 6 && b.X <= ox + 5).ToList();
             foreach (var b in wall)
             {
                 placed.Add(b.Id);
@@ -231,12 +231,18 @@ public partial class Main
         }
         if (!InGame) return;
         Building At(string def, int x, int z) => _session.Buildings.All.FirstOrDefault(b => b.Def == def && b.X == x && b.Z == z && b.Level == 0);
-        var walkDef = BuildingDatabase.Get(WayRules.WallWalk);
+        var walkDef = BuildingDatabase.Get(DefenseRules.StoneWall);
         var stairsDef = BuildingDatabase.Get("building.stairs");
         var pathDef = BuildingDatabase.Get(WayRules.Path);
         // Free cells only: the wall walk replaces stone walls and palisades of earlier steps, which must stay.
         bool Free(int x, int z) => !_session.Buildings.All.Any(b => b.GetFootprint().Contains(x + 0.5, z + 0.5));
-        bool RowOk(int z) => Enumerable.Range(hx - 1, 3).All(x => Free(x, z) && _hud.Build.CheckPlacement(walkDef, x, z, 0, true, 0) == null)
+        // 0.40: the stone wall stands on steeper ground than the wall walk did, the stairs to it do not.
+        bool LevelRow(int z)
+        {
+            var (lo, hi) = Foundations.GroundSpan(new Footprint(hx - 1, z - 7, 3, 12), p.GroundAt);
+            return hi - lo < 0.9f;
+        }
+        bool RowOk(int z) => LevelRow(z) && Enumerable.Range(hx - 1, 3).All(x => Free(x, z) && _hud.Build.CheckPlacement(walkDef, x, z, 0, true, 0) == null)
             && Enumerable.Range(z + 1, 4).All(sz => Free(hx, sz)) && Enumerable.Range(hx + 2, 3).All(x => Free(x, z + 3) && _hud.Build.CheckPlacement(pathDef, x, z + 3, 0, true, 0) == null)
             // no tree or rock under or beside the stairs or in front of their foot (they block the way up even above the ground;
             // 0.38: the stairs' own cells too - a node there refused the stairs with "Hier ist kein Platz")
@@ -275,14 +281,14 @@ public partial class Main
         }
         var menu = _hud.Build;
         menu.Open();
-        menu.Select(WayRules.WallWalk);
+        menu.Select(DefenseRules.StoneWall);
         await Frames(2);
         menu.BeginWallLine(hx - 1, wz);
         string sent = menu.EndWallLine(hx + 1, wz);
         menu.Close();
-        await WaitFor(() => !InGame || Enumerable.Range(hx - 1, 3).All(x => At(WayRules.WallWalk, x, wz) != null), 5);
+        await WaitFor(() => !InGame || Enumerable.Range(hx - 1, 3).All(x => At(DefenseRules.StoneWall, x, wz) != null), 5);
         if (!InGame) return;
-        var walk = Enumerable.Range(hx - 1, 3).Select(x => At(WayRules.WallWalk, x, wz)).ToList();
+        var walk = Enumerable.Range(hx - 1, 3).Select(x => At(DefenseRules.StoneWall, x, wz)).ToList();
         bool built = await WaitFor(() => !InGame || walk.All(s => s != null && _session.Buildings.Get(s.Id)?.Construction == null), 90);
         if (!InGame) return;
         // Wooden stairs up to the middle segment (rising towards −Z), built by the hero (who first steps aside).

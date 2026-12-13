@@ -33,6 +33,7 @@ public partial class BuildingView
     {
         scaleY = 1f;
         var f = b.GetFootprint(def);
+        if (PierRules.IsPier(def)) return 0f; // 0.40: its origin lies on the water line (HarbourModels)
         if (LevelRules.IsPlatform(def)) return LevelRules.FloorOf(b, def, Ground);
         if (LevelRules.IsConnector(def))
         {

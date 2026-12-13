@@ -315,6 +315,7 @@ public partial class Minimap : Control
 
         DrawBuildings(v, centre, size.X);
         DrawEnemies(v, centre, size.X);
+        DrawShips(v, centre, size.X); // 0.40
         DrawWaypoints(v, centre, size.X);
         DrawPlayers(v, centre, size.X);
         // The hero in the middle.
@@ -429,6 +430,23 @@ public partial class Minimap : Control
             Diamond(v, p, 4.5f, new Color(0f, 0f, 0f, 0.85f));
             Diamond(v, p, 3.4f, u.Kind == CombatRules.Bandit ? fill.Darkened(0.25f) : fill);
             DrawnEnemies++;
+        }
+    }
+
+    /// <summary>Ships drawn (tests).</summary>
+    public int DrawnShips { get; private set; }
+
+    /// <summary>0.40: ships the game knows, pointing where they sail.</summary>
+    void DrawShips(View v, Vector2 centre, float side)
+    {
+        DrawnShips = 0;
+        if (_session?.Boats is not { Count: > 0 } boats) return;
+        foreach (var b in boats.All)
+        {
+            var p = ToMini(b.X, b.Z, centre);
+            if (!MinimapRules.Inside(p.X - centre.X, p.Y - centre.Y, side, 4f)) continue;
+            MapLayers.DrawShip(v, p, MinimapRules.ArrowFacing(b.Heading, _turn), b.Spec.Orderable ? b.Spec.Capacity > 4 ? 9f : 7f : 4.5f, MapDrawContext.TeamColor(b.Team), b.Team == _ctx.LocalTeam);
+            DrawnShips++;
         }
     }
 

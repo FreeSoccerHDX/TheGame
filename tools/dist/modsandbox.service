@@ -1,7 +1,7 @@
-# Modulare Sandbox - Beispiel-Unit fuer systemd (docs/SERVER.md). Nach /etc/systemd/system/modsandbox.service kopieren,
+# Gnomeworks - Beispiel-Unit fuer systemd (docs/SERVER.md). Nach /etc/systemd/system/modsandbox.service kopieren,
 # Pfade und Benutzer anpassen, dann: sudo systemctl daemon-reload && sudo systemctl enable --now modsandbox
 [Unit]
-Description=Modulare Sandbox Server
+Description=Gnomeworks Server
 After=network-online.target
 Wants=network-online.target
 

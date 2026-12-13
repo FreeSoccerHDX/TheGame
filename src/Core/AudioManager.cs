@@ -83,6 +83,18 @@ public static class Sfx
     /// <summary>0.36: signal of a new event / a louder one for an important event (tools/generate_audio_events.py; bus "UI").</summary>
     public const string EventNotice = "event_notice";
     public const string EventAlert = "event_alert";
+    /// <summary>0.40 portals (tools/generate_audio_portal.py): rising warm-up drone (2.9 s), departure, arrival.</summary>
+    public const string PortalWarmup = "portal_warmup";
+    public const string PortalDepart = "portal_depart";
+    public const string PortalArrive = "portal_arrive";
+
+    /// <summary>0.40 caves (tools/generate_audio_caves40.py): footsteps on rock, the troll's steps and his special attacks.</summary>
+    public const string StepRock = "step_rock";
+    public const string TrollStep = "troll_step";
+    public const string TrollSlamWindup = "troll_slam_windup";
+    public const string TrollSlamHit = "troll_slam_hit";
+    public const string TrollSweepWindup = "troll_sweep_windup";
+    public const string TrollSweepHit = "troll_sweep_hit";
 
     internal static readonly string[] All =
     {
@@ -98,6 +110,8 @@ public static class Sfx
         WorkerDeath, PlayerDeath, // 0.14 death animations
         AmbBirds, AmbCrickets, AmbWind, AmbCave, LoopMill, LoopSawmill, LoopSteam, // 0.19 ambience layers, building loops
         EventNotice, EventAlert, // 0.36 event signals
+        PortalWarmup, PortalDepart, PortalArrive, // 0.40 portals
+        StepRock, TrollStep, TrollSlamWindup, TrollSlamHit, TrollSweepWindup, TrollSweepHit, // 0.40 caves
     };
 }
 
@@ -164,6 +178,15 @@ public partial class AudioManager : Node
         [Sfx.LoopSteam] = (-7f, 1),
         [Sfx.EventNotice] = (-14f, 1), // 0.36 event signals on "UI": a soft chime, the important one clearly louder
         [Sfx.EventAlert] = (-6f, 1),
+        [Sfx.PortalWarmup] = (0f, 2), // 0.40 portals
+        [Sfx.PortalDepart] = (2f, 2),
+        [Sfx.PortalArrive] = (2f, 2),
+        [Sfx.StepRock] = (-12f, 4), // 0.40: own steps quiet under everything else
+        [Sfx.TrollStep] = (-5f, 3),
+        [Sfx.TrollSlamWindup] = (-4f, 1),
+        [Sfx.TrollSlamHit] = (0f, 2),
+        [Sfx.TrollSweepWindup] = (-2f, 1),
+        [Sfx.TrollSweepHit] = (0f, 2),
     };
 
     sealed class SoundSet
@@ -281,9 +304,13 @@ public partial class AudioManager : Node
     /// <summary>Positional sound at a render (local) position of the current 3D world.</summary>
     public static void PlayAt(string id, Vector3 position, float volumeDb = 0f) => Instance?.Start(id, volumeDb, position);
 
+    /// <summary>0.40 (tests): a known sound was asked for (id, positional).</summary>
+    public static event Action<string, bool> Started;
+
     void Start(string id, float volumeDb, Vector3? position)
     {
         if (id == null || !_sounds.TryGetValue(id, out var set) || set.Streams.Length == 0) return;
+        Started?.Invoke(id, position != null); // 0.40
         var stream = Pick(set);
         float pitch = 1f + ((float)_rng.NextDouble() * 2f - 1f) * PitchJitter;
         _lastStartMsec = Time.GetTicksMsec();
@@ -377,7 +404,9 @@ public partial class AudioManager : Node
         if (_listenerFrame != 0 && Engine.GetProcessFrames() - _listenerFrame <= 1) return;
         var cam = GetViewport().GetCamera3D();
         if (cam == null) return;
-        if (cam.GetParent() is CameraRig rig) PlaceListener(rig.ToGlobal(rig.Focus), rig.Yaw, rig.Distance);
+        // 0.40: in first person the ears are at the eyes. Before, the listener stayed as high as the last zoom outside,
+        // so everything in a cave (the troll!) could be up to 20 dB too quiet.
+        if (cam.GetParent() is CameraRig { FirstPerson: false } rig) PlaceListener(rig.ToGlobal(rig.Focus), rig.Yaw, rig.Distance);
         else
         {
             _listener.GlobalTransform = cam.GlobalTransform;

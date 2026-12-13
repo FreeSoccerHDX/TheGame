@@ -111,12 +111,17 @@ public static class OccupantRules
 {
     /// <summary>A worker taken out with "Rausholen" waits this long for the player's order before the job board takes him again (seconds).</summary>
     public const double KickOutGrace = 60;
+    /// <summary>0.40: he does not go back into the same building by himself for this long (seconds; longer than the grace).</summary>
+    public const double KickOutCooldown = 120;
     public const string TextTitle = "Bewohner";
     public const string TextNone = "Gerade ist niemand im Gebäude.";
     public const string TextButton = "Rausholen";
     public const string TextTooltip = "Holt den Arbeiter aus dem Gebäude und wählt ihn aus.\nEr wartet dann auf deinen Befehl (Rechtsklick) und nimmt erst nach einer Minute wieder selbst Arbeit an.";
     public const string TextNotInside = "Der Arbeiter ist nicht (mehr) in diesem Gebäude";
     public const string TextOut = "Arbeiter herausgeholt – er wartet auf deinen Befehl";
+    public const string TextOutSoldier = "Soldat herausgeholt – er steht jetzt vor dem Gebäude";
+    /// <summary>0.40: status of a worker taken out, while nobody gives him work.</summary>
+    public const string TextHeld = "Herausgeholt – wartet auf deinen Befehl";
 
     /// <summary>True if <paramref name="u"/> is inside building <paramref name="buildingId"/> (asleep at home or working inside).</summary>
     public static bool IsInside(Unit u, long buildingId) =>
@@ -127,7 +132,8 @@ public static class OccupantRules
         units == null ? new List<Unit>() : units.Where(u => IsInside(u, buildingId)).OrderBy(u => u.Id).ToList();
 
     /// <summary>What an occupant does in there ("Schläft", "Arbeitet drinnen").</summary>
-    public static string StateText(Unit u) => u == null ? "" : u.Home != 0 ? "Schläft" : "Arbeitet drinnen";
+    public static string StateText(Unit u, Building b = null) =>
+        u == null ? "" : u.Home != 0 ? "Schläft" : b?.Def == FoodRules.Fisher ? "Auf dem Wasser" : "Arbeitet drinnen"; // 0.40: the fisher in his boat
 }
 
 public sealed partial class Inventory

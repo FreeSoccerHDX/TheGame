@@ -84,7 +84,7 @@ public sealed partial class GameAuthority
             case DebugVitalsCommand d: // tests: thirst without waiting
                 if (AllowDebugCommands)
                 {
-                    p.Vitals.Set(d.Food, d.Water);
+                    p.Vitals.Set(d.Food, d.Water, d.Health > 0 && p.Vitals.Health > 0 ? d.Health : p.Vitals.Health);
                     AfterIntake(netId, p);
                 }
                 return true;

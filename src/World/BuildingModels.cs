@@ -48,6 +48,7 @@ public static class BuildingModels
         model ??= WarAcademyModels.Create(id, def); // Kriegsakademie (0.37)
         model ??= PortalModels.Create(id, def); // Portal (0.37)
         model ??= SmeltModels.Create(id, def); // Schmelze, Köhlerei (0.39)
+        model ??= HarbourModels.Create(id, def); // Hafen, Steg (0.40)
         if (model != null) model.Name = "Model";
         if (model != null)
         {

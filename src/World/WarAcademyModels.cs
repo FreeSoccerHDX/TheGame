@@ -61,8 +61,8 @@ public static class WarAcademyModels
         root.AddChild(n);
         Box(n, new Vector3(0.66f, 1.12f, 0.1f), StoneDark, Vector3.Zero);
         Box(n, new Vector3(0.48f, 0.94f, 0.14f), Glass, Vector3.Zero);
-        Box(n, new Vector3(0.05f, 0.94f, 0.17f), WoodDark, Vector3.Zero);
-        Box(n, new Vector3(0.48f, 0.05f, 0.17f), WoodDark, new Vector3(0, 0.12f, 0));
+        Box(n, new Vector3(0.05f, 0.95f, 0.17f), WoodDark, Vector3.Zero); // 0.40: 5 mm longer than the glass
+        Box(n, new Vector3(0.49f, 0.05f, 0.17f), WoodDark, new Vector3(0, 0.12f, 0));
         Box(n, new Vector3(0.78f, 0.09f, 0.22f), StoneDark, new Vector3(0, -0.6f, 0));
     }
 
@@ -105,7 +105,7 @@ public static class WarAcademyModels
         Box(root, new Vector3(0.16f, 0.12f, d + 0.5f), WoodDark, new Vector3(hallX, baseY + rise, hallZ));
         // Arched double door in the middle of the footprint (where the entrance cells are), two steps, banners beside it.
         Box(root, new Vector3(1.6f, 0.12f, 0.75f), Stone, new Vector3(0, 0.18f, front - 0.4f));
-        Box(root, new Vector3(1.6f, 0.23f, 0.4f), Stone, new Vector3(0, 0.235f, front - 0.22f));
+        Box(root, new Vector3(1.6f, 0.21f, 0.4f), Stone, new Vector3(0, 0.225f, front - 0.22f)); // 0.40: 2 cm below the plinth (was in its plane)
         Box(root, new Vector3(1.4f, 1.75f, 0.12f), StoneDark, new Vector3(0, wallY + 0.875f, front - 0.04f));
         Cyl(root, 0.7f, 0.7f, 0.12f, StoneDark, new Vector3(0, wallY + 1.7f, front - 0.04f), new Vector3(90, 0, 0), 18);
         Box(root, new Vector3(1.1f, 1.7f, 0.1f), WoodDark, new Vector3(0, wallY + 0.85f, front - 0.09f));

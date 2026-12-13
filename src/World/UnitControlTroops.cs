@@ -226,7 +226,7 @@ public partial class UnitView
         if (k.ShiftPressed || !_groups.TryGetValue(n, out var ids)) return false;
         var alive = ids.Where(id => _store.Get(id) is { } u && u.Team == LocalTeam).ToList();
         if (alive.Count == 0) return false;
-        _selected.Clear();
+        _selected.Clear(); _ships.Clear(); // 0.40
         foreach (long id in alive) _selected.Add(id);
         RefreshPanel();
         GetViewport().SetInputAsHandled();

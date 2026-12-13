@@ -109,8 +109,8 @@ public static class VillageModels
         Cyl(root, 0.35f, 2.75f, 1.3f, Thatch, new Vector3(0, roofY + 0.65f, 0), new Vector3(0, 45, 0), 4);
         Cyl(root, 0f, 0.55f, 0.5f, WoodDark, new Vector3(0, roofY + 1.5f, 0), new Vector3(0, 45, 0), 4);
         // Banner pole at the front corner.
-        Cyl(root, 0.05f, 0.06f, 3.4f, WoodDark, new Vector3(1.75f, 1.7f, -1.75f), null, 6);
-        Box(root, new Vector3(0.7f, 0.45f, 0.03f), Banner, new Vector3(2.12f, 3.05f, -1.75f));
+        Cyl(root, 0.05f, 0.06f, 3.4f, WoodDark, new Vector3(1.7f, 1.7f, -1.7f), null, 6); // inside the slab edge (0.40)
+        Box(root, new Vector3(0.7f, 0.45f, 0.03f), Banner, new Vector3(2.07f, 3.05f, -1.7f));
         // Crates and a bench by the door.
         Box(root, new Vector3(0.45f, 0.4f, 0.45f), Wood, new Vector3(-1.4f, 0.67f, -1.95f));
         Box(root, new Vector3(0.35f, 0.3f, 0.35f), WoodLight, new Vector3(-1.4f, 1.02f, -1.95f), new Vector3(0, 20, 0));
@@ -301,7 +301,7 @@ public static class VillageModels
         }
         // Diagonal braces on the front.
         float diag = Mathf.Sqrt(w * w * 0.8f + post * post * 0.25f);
-        Box(root, new Vector3(diag, 0.06f, 0.06f), WoodLight, new Vector3(0, post * 0.25f, -pz - 0.02f), new Vector3(0, 0, Mathf.RadToDeg(Mathf.Atan2(post * 0.5f, w * 0.9f))));
+        Box(root, new Vector3(diag, 0.06f, 0.06f), WoodLight, new Vector3(0, post * 0.25f + 0.07f /* 0.40: the foot ends above the foundation's top */, -pz - 0.02f), new Vector3(0, 0, Mathf.RadToDeg(Mathf.Atan2(post * 0.5f, w * 0.9f))));
         // Plank stack beside the site.
         for (int i = 0; i < 4; i++)
             Box(root, new Vector3(0.9f, 0.05f, 0.18f), Wood, new Vector3(0, 0.2f + i * 0.055f, -pz + 0.25f), new Vector3(0, i * 6f, 0));

@@ -92,6 +92,12 @@ public partial class UpgradeSection : PanelContainer
         UiTables.Fill(_costs, null);
         UiTables.Fill(_effects, TableRules.UpgradeRows(b, def));
         _cancel.Visible = b.Upgrade != null;
+        if (b.Upgrade != null && b.UpgradeKind != null) // 0.40: another line (Fokus) is being built: its own part shows it
+        {
+            _bar.Visible = _cancel.Visible = _upgrade.Visible = false;
+            _detail.Text = _detailPlain = $"Erst wird „{UpgradeLines.StepText(b)}“ fertig gebaut.";
+            return;
+        }
         if (b.Upgrade != null)
         {
             double p = UpgradeRules.Progress(b, def);

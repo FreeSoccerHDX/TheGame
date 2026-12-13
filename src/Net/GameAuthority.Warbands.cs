@@ -126,7 +126,8 @@ public sealed partial class GameAuthority
         {
             var key = ((long)Math.Round(camp.X), (long)Math.Round(camp.Z));
             if (_campWarbandAt.TryGetValue(key, out double last) && Changes.Now - last < after && Changes.Now >= last) continue;
-            if (alive.Any(a => Dist(a.X, a.Z, camp.X, camp.Z) < 5)) continue; // this raid's warband is out already (e.g. after loading)
+            if (alive.Any(a => Dist(a.X, a.Z, camp.X, camp.Z) < 5)
+                || alive.Count > 0 && RaidTarget(camp.X, camp.Z) == null) continue; // this raid's warband is out already (e.g. after loading)
             _campWarbandAt[key] = Changes.Now;
             CampWarband(camp.X, camp.Z);
         }
@@ -142,7 +143,7 @@ public sealed partial class GameAuthority
         if (!WarbandRules.CampSends(age, WorkerCount(team))) return 0;
         var plan = WarbandPlanFor(team);
         int n = SpawnWarband(team, plan, campX, campZ, "camp");
-        if (n > 0) Sink?.Broadcast(new NoticeEvent(WarbandRules.TextCampWarband(plan), true));
+        if (n > 0) Sink?.Broadcast(new NoticeEvent(WarbandRules.TextCampWarband(plan, OverSea(team, campX, campZ)), true)); // 0.40
         return n;
     }
 
@@ -164,8 +165,9 @@ public sealed partial class GameAuthority
         var f = tc.GetFootprint();
         double dx = fromX - f.CenterX, dz = fromZ - f.CenterZ, d = Math.Max(1e-3, Math.Sqrt(dx * dx + dz * dz));
         double dist = Math.Min(WarbandRules.SpawnDistance, Math.Max(20, d));
-        if (d < 1) (dx, dz, d) = (1, 0, 1);
-        var (x, z) = FreeSpot(f.CenterX + dx / d * dist, f.CenterZ + dz / d * dist);
+        if (AttackStart(f.CenterX, f.CenterZ, fromX, fromZ, dist) is not { } start) return 0; // 0.40: on the village's land (GameAuthority.LandReach.cs)
+        var (x, z) = FreeSpot(start.X, start.Z);
+        if (start.Sea) (fromX, fromZ) = (x, z); // home is where the boats lie
         double after = EnemyDatabase.Mode(EnemyMode).RaidAfterSeconds;
         var kinds = plan.Kinds();
         int came = 0;

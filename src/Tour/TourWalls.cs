@@ -67,6 +67,7 @@ public partial class Main
             await Frames(3);
             _session.Actions.Send(new PlaceBuildingCommand(DefenseRules.Gate, ox - 7, oz - 6, 0)); // over three segments
             _session.Actions.Send(new PlaceBuildingCommand(DefenseRules.Watchtower, ox - 10, oz - 7, 0)); // at the line's west end
+            await WaitFor(() => view.AddsWaiting == 0, 10); // 0.40: the models of a line follow over some frames
             await Frames(4);
             var corner = At(DefenseRules.Palisade, ox + 2, oz - 6);
             var tee = At(DefenseRules.Palisade, ox - 3, oz - 6);

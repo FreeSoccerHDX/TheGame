@@ -195,7 +195,7 @@ public partial class MapWindow : Control
     static readonly Dictionary<string, bool> LayerState = new();
 
     readonly PanelContainer _panel;
-    readonly HBoxContainer _layerRow;
+    readonly HFlowContainer _layerRow; // 0.40: wraps into a second row instead of running over the edge
     readonly Label _hover;
     readonly Dictionary<string, Button> _layerButtons = new();
     public readonly MapView View;
@@ -267,7 +267,9 @@ public partial class MapWindow : Control
         title.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         header.AddChild(title);
         header.AddChild(new Control { CustomMinimumSize = new Vector2(12, 0), MouseFilter = MouseFilterEnum.Ignore });
-        _layerRow = CraftingStyle.Quiet(UiTheme.HBox(6));
+        _layerRow = CraftingStyle.Quiet(new HFlowContainer());
+        _layerRow.AddThemeConstantOverride("h_separation", 6);
+        _layerRow.AddThemeConstantOverride("v_separation", 4);
         _layerRow.Name = "Layers";
         _layerRow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _layerRow.SizeFlagsVertical = SizeFlags.ShrinkCenter;

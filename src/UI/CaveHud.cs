@@ -32,16 +32,19 @@ public partial class CaveHud : Control
 
     readonly Crosshair _crosshair;
     /// <summary>0.34: in first person the prompt sits higher (the hotbar of tools and weapon is at the bottom centre).</summary>
-    public const float PromptLiftFirstPerson = 170f;
+    public const float PromptLiftFirstPerson = 228f; // 0.40: above the hotbar (170 lay behind it: the button could not be read)
 
     /// <summary>0.31: a small cross in the middle of the screen (first person: clicks aim there).</summary>
     sealed partial class Crosshair : Control
     {
+        /// <summary>0.40: an enemy is under the crosshair (a click attacks it).</summary>
+        public bool OnEnemy;
+
         public override void _Draw()
         {
             var c = Size * 0.5f;
             var shade = new Color(0f, 0f, 0f, 0.55f);
-            var col = new Color(1f, 0.95f, 0.85f, 0.9f);
+            var col = OnEnemy ? new Color(1f, 0.25f, 0.18f, 1f) : new Color(1f, 0.95f, 0.85f, 0.9f);
             foreach (var (w, colr) in new[] { (4f, shade), (2f, col) })
             {
                 DrawLine(c + new Vector2(-11, 0), c + new Vector2(-4, 0), colr, w);
@@ -51,6 +54,38 @@ public partial class CaveHud : Control
             }
             DrawCircle(c, 1.6f, col);
         }
+    }
+
+    readonly Label _attackText;
+    readonly ProgressBar _attackBar;
+    readonly StyleBoxFlat _attackFill;
+
+    /// <summary>0.40: the special attack announced right now ("Bodenstampfer – lauf aus dem Kreis!", "" = none) and its fill 0..1 (tests).</summary>
+    public string AttackShown { get; private set; } = "";
+    public float AttackFill => (float)_attackBar.Value;
+    /// <summary>0.40: the crosshair is red: an enemy is under it (tests).</summary>
+    public bool CrosshairOnEnemy => _crosshair.Visible && _crosshair.OnEnemy;
+
+    void ShowAttack(BossTelegraph t)
+    {
+        string text = t != null ? BossAttackRules.Label(t.Kind) : "";
+        if (text != AttackShown)
+        {
+            AttackShown = text;
+            _attackText.Text = text;
+            if (t != null)
+            {
+                var color = BossTelegraph.ColorOf(t.Kind);
+                _attackText.AddThemeColorOverride("font_color", color.Lightened(0.25f));
+                _attackFill.BgColor = color;
+            }
+        }
+        _attackBar.Value = t?.Progress ?? 0;
+        if (_attackText.Visible == (t != null)) return;
+        _attackText.Visible = _attackBar.Visible = t != null;
+        _bossPanel.ResetSize();
+        _bossPanel.OffsetLeft = _bossPanel.OffsetRight = 0; // grows on both sides again: stays in the middle
+        _bossPanel.OffsetTop = _bossPanel.OffsetBottom = 96;
     }
 
     public static CaveHud Ensure(Control hud)
@@ -76,6 +111,7 @@ public partial class CaveHud : Control
         _bossPanel.OffsetTop = 96;
         AddChild(_bossPanel);
         var bv = UiTheme.VBox(4);
+        bv.CustomMinimumSize = new Vector2(460, 0); // 0.40: the longest attack hint fits, so the panel keeps its width
         _bossPanel.AddChild(bv);
         _bossName = UiTheme.Label("", 18, new Color(1f, 0.85f, 0.75f), bold: true);
         _bossName.HorizontalAlignment = HorizontalAlignment.Center;
@@ -84,6 +120,17 @@ public partial class CaveHud : Control
         _bossBar.AddThemeStyleboxOverride("background", UiTheme.Box(new Color(0.1f, 0.03f, 0.03f, 0.95f), 4, new Color(1, 1, 1, 0.12f), 1, 0, 0));
         _bossBar.AddThemeStyleboxOverride("fill", UiTheme.Box(new Color(0.78f, 0.16f, 0.12f), 4, null, 0, 0, 0));
         bv.AddChild(_bossBar);
+        // 0.40: which special attack is coming and what to do, with a bar that is full at the impact.
+        _attackText = UiTheme.Label("", 17, UiTheme.Text, bold: true);
+        _attackText.HorizontalAlignment = HorizontalAlignment.Center;
+        _attackText.MouseFilter = MouseFilterEnum.Ignore;
+        bv.AddChild(_attackText);
+        _attackBar = new ProgressBar { MinValue = 0, MaxValue = 1, Step = 0.001, ShowPercentage = false, CustomMinimumSize = new Vector2(420, 7), MouseFilter = MouseFilterEnum.Ignore };
+        _attackBar.AddThemeStyleboxOverride("background", UiTheme.Box(new Color(0.1f, 0.06f, 0.03f, 0.95f), 3, new Color(1, 1, 1, 0.12f), 1, 0, 0));
+        _attackFill = UiTheme.Box(Colors.White, 3, null, 0, 0, 0);
+        _attackBar.AddThemeStyleboxOverride("fill", _attackFill);
+        bv.AddChild(_attackBar);
+        ShowAttack(null);
 
         _caveName = UiTheme.Label("", 15, new Color(0.85f, 0.8f, 0.7f));
         _caveName.SetAnchorsPreset(LayoutPreset.CenterTop);
@@ -156,6 +203,13 @@ public partial class CaveHud : Control
                     break;
                 }
         _bossPanel.Visible = boss != null;
+        ShowAttack(boss != null ? _caves.Warning : null);
+        bool onEnemy = _crosshair.Visible && _world.Units?.HoverEnemy != null;
+        if (onEnemy != _crosshair.OnEnemy)
+        {
+            _crosshair.OnEnemy = onEnemy;
+            _crosshair.QueueRedraw();
+        }
         if (boss != null)
         {
             float f = CombatRules.Fraction(boss);

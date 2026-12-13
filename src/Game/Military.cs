@@ -508,6 +508,7 @@ public static class MilitaryRules
             UnitOrder.Patrol => u.Activity == UnitActivity.Work ? "kämpft auf Patrouille" : "patrouilliert",
             UnitOrder.Flee => "flieht", // 0.34
             UnitOrder.Move when u.PortalTrip != 0 => "geht durchs Portal", // 0.38
+            UnitOrder.Move when u.BoatTrip > 0 => "geht an Bord", // 0.40
             _ when u.Activity == UnitActivity.Work => "kämpft",
             _ when Holds(u) => "hält Stellung",
             _ when StanceOf(u) == TroopStance.StandFast => "steht standhaft",

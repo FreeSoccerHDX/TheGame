@@ -236,11 +236,20 @@ public partial class SelectionHighlight : Node3D
     public override void _EnterTree()
     {
         if (_piles != null) _piles.Removed += OnPileRemoved;
+        if (_piles != null) _piles.Changed += OnPileChanged; // 0.40
     }
 
     public override void _ExitTree()
     {
         if (_piles != null) _piles.Removed -= OnPileRemoved;
+        if (_piles != null) _piles.Changed -= OnPileChanged; // 0.40
+    }
+
+    /// <summary>0.40: the pile grew or shrank: its bundle may be drawn in another size.</summary>
+    void OnPileChanged(ItemPile pile)
+    {
+        if (SamePile(_hoverPile.Pile, pile)) _hoverPile.Dirty = true;
+        if (SamePile(_targetPile.Pile, pile)) _targetPile.Dirty = true;
     }
 
     public override void _Ready() => EnsureBuilt();
@@ -398,9 +407,12 @@ public partial class SelectionHighlight : Node3D
         {
             s.Dirty = false;
             s.Ground = Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, s.Pile.X, s.Pile.Z), 0f);
-            float yaw = (s.Pile.Id * 2.399963f) % Mathf.Tau; // same turn as ItemPileView's sack
-            s.Outline.Parts[0].Transform = new Transform3D(Basis.FromEuler(new Vector3(0.12f, yaw, 0.05f)), new Vector3(0f, 0.17f, 0f));
-            s.Outline.Parts[1].Transform = new Transform3D(Basis.Identity, new Vector3(0f, 0.38f, 0f));
+            // 0.40: same turn and size as ItemPileView's bundle.
+            float size = ItemPileView.ScaleOf(s.Pile);
+            var turn = Basis.FromEuler(new Vector3(0f, ItemPileView.YawOf(s.Pile), 0f));
+            var big = new Vector3(size, size, size);
+            s.Outline.Parts[0].Transform = new Transform3D((turn * Basis.FromEuler(new Vector3(0.12f, 0f, 0.05f))).Scaled(big), new Vector3(0f, 0.17f * size, 0f));
+            s.Outline.Parts[1].Transform = new Transform3D(turn.Scaled(big), new Vector3(0f, 0.38f * size, 0f));
             BuildRing(s.Ring, s.Pile.X, s.Pile.Z, PileRingRadius, StartRadius(PileRingRadius) + 0.5f);
         }
         s.Outline.Root.GlobalTransform = viewXform * new Transform3D(Basis.Identity, Local(s.Pile.X, s.Ground, s.Pile.Z));

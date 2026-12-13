@@ -12,7 +12,7 @@ public sealed class WorldMetadata
     public DateTime LastPlayedUtc { get; set; }
     public double PlayTimeSeconds { get; set; }
     public int SchemaVersion { get; set; } = SaveSystem.SchemaVersion;
-    public string GameVersion { get; set; } = "0.39.0";
+    public string GameVersion { get; set; } = "0.40.0";
     public int GeneratorVersion { get; set; } = World.WorldGenerator.Version;
     public int ModifierContractVersion { get; set; } = 1;
     /// <summary>World clock: in-game hours since day 1, 00:00 (stage 29); null in older saves = a new day at 08:00.</summary>
@@ -21,6 +21,8 @@ public sealed class WorldMetadata
     public string Season { get; set; }
     /// <summary>0.37: building size version of the world (BuildingSizeRules.Version; 37, 0.39: 39 – also marks older buildings as paid at the old wood price); missing in older saves = 0 = converted once on load.</summary>
     public int BuildingSizes { get; set; }
+    /// <summary>0.40: one stone wall (StoneWallRules.Version); missing in older saves = 0 = its walls are converted once on load.</summary>
+    public int StoneWalls { get; set; }
 }
 
 /// <summary>world_config.json – settings chosen when the world was created (group "Welt").</summary>
@@ -48,8 +50,13 @@ public sealed class WorldConfig
     public int? SeasonDays { get; set; }
     /// <summary>0.30 world option "Arbeiter-Intelligenz": the workers' level at the start (0..2); missing in older saves = null = 2.</summary>
     public int? WorkerStart { get; set; }
+    /// <summary>0.40 world option "Kartentyp": continent/inland_sea/islands (Game.MapTypes); missing in older saves = null = continent.</summary>
+    public string MapType { get; set; }
     /// <summary>0.19 server setting: damage between player factions at war (null/false = off; --pvp=on overrides).</summary>
     public bool? Pvp { get; set; }
+
+    /// <summary>0.40: the terrain generator of this world (the one place that turns the settings into terrain).</summary>
+    public World.WorldGenerator NewGenerator() => new(Seed, Width, Height, Game.MapTypes.Parse(MapType));
 }
 
 /// <summary>mod_manifest.json – active mods (empty in the prototype).</summary>

@@ -499,11 +499,13 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         g.JoinOrder = ++_joinCounter;
         _authority.AddPlayer(g.NetId, inventory, x, z, vitals);
         _authority.SetPlayerId(g.NetId, hello.PlayerId);
+        _authority.SeatReturning(g.NetId); // 0.40: back aboard his ship, or on the shore it left him at
+        if (_authority.TryGetPosition(g.NetId, out double px, out double pz)) (x, z, g.GoodX, g.GoodZ) = (px, pz, px, pz);
         RebuildPlayers();
 
         var changes = _authority.Changes;
         var world = new WorldInfo(_save.Meta.Name, _save.Config.Seed, _save.Config.SeedText, _save.Config.Width, _save.Config.Height,
-            WorldGenerator.Version, changes.RegenMultiplier, changes.Unlimited);
+            WorldGenerator.Version, changes.RegenMultiplier, changes.Unlimited, ModularSandbox.Game.MapTypes.Key(_gen.Map)); // 0.40: map type
         var welcome = new WelcomeMsg(g.NetId, SaveSystem.GameVersion(), world, _authority.JoinSnapshot(g.NetId), // 0.20: global data + the interest area
             new NetPlayerState(x, z, facing, inventory.ToData(), vitals.Clone(), inventory.GearToData()), _players.ToList(), _authority.Changes.Now);
         LastWelcomeBytes = SendTo(g.NetId, welcome);
@@ -525,6 +527,15 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         g.LastSeq = s.Seq;
         g.HasSeq = true;
         ulong now = Time.GetTicksMsec();
+        if (_authority.ShipOf(g.NetId) is { } ship) // 0.40: aboard: the ship moves him (GameAuthority.Ships.cs)
+        {
+            (g.GoodX, g.GoodZ, g.Facing, g.GoodAtMsec) = (ship.X, ship.Z, s.Facing, now);
+            var at = s with { X = ship.X, Z = ship.Z, Swimming = false };
+            g.State = at;
+            g.StateDirty = true;
+            RemoteMoved?.Invoke(g.NetId, at);
+            return;
+        }
         double seconds = (now - g.GoodAtMsec) / 1000.0;
         bool ok = double.IsFinite(s.X) && double.IsFinite(s.Z) && _gen.InBounds(s.X, s.Z)
             && NetRules.MovePlausible(g.GoodX, g.GoodZ, s.X, s.Z, seconds, PlayerCharacter.RunSpeed * Math.Max(1.0, _authority.HeroFactor(g.NetId, HeroStats.MoveSpeed)) * WayRules.MaxPathSpeed); // 0.16: "Laufgeschwindigkeit"; 0.37: paths

@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 26;
+    public const int ProtocolVersion = 27;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -131,6 +131,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(DebugHeroItemsCommand), "hero-items-debug")] // 0.15 research costs
 [JsonDerivedType(typeof(UpgradeBuildingCommand), "upgrade")] // 0.15 building upgrades
 [JsonDerivedType(typeof(DebugUpgradeCommand), "upgrade-debug")]
+[JsonDerivedType(typeof(CollectiveUpgradeCommand), "upgrade-many")] // 0.40 town centre tab "Ausbauten"
 [JsonDerivedType(typeof(BuildingSettingsCommand), "bld-settings")] // 0.36 priority, switched-off products (GameAuthority.Economy36.cs)
 [JsonDerivedType(typeof(SetCrewCommand), "crew")] // 0.31 watchtower window: crew limit, "Hinauswerfen"
 [JsonDerivedType(typeof(SetGeneratorCommand), "generator")] // 0.32 generator window: "Aktiviert" / "Deaktiviert"
@@ -174,6 +175,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(PortalCommand), "portal")] // 0.37 portals: travel, bind the Heimportal (GameAuthority.Portals.cs)
 [JsonDerivedType(typeof(CameraFocusCommand), "camera")] // 0.37 camera point: near simulation and unit interest around the camera (GameAuthority.CameraFocus.cs)
 [JsonDerivedType(typeof(MarkNodesCommand), "marks")] // 0.39 clearing marks of the demolish tool (GameAuthority.ClearMarks.cs)
+[JsonDerivedType(typeof(BoatCommand), "boat")] // 0.40 ships: sail, steer, board, get off, build (GameAuthority.Ships.cs)
 public abstract record GameCommand;
 /// <summary>
 /// 0.37: where the player's camera looks (ground point of the rig focus, free camera included; GameAuthority.CameraFocus.cs).
@@ -299,8 +301,8 @@ public sealed record VillageWithdrawCommand(long BuildingId, string Item, int Co
 /// Refused while hunger and thirst are off or the water stock is empty.
 /// </summary>
 public sealed record TownDrinkCommand(long BuildingId, bool Stop = false) : GameCommand;
-/// <summary>Test and debug only (0.13, accepted when GameAuthority.AllowDebugCommands): sets the sender's food and water.</summary>
-public sealed record DebugVitalsCommand(float Food, float Water) : GameCommand;
+/// <summary>Test and debug only (0.13, accepted when GameAuthority.AllowDebugCommands): sets the sender's food and water; 0.40: and health (above 0).</summary>
+public sealed record DebugVitalsCommand(float Food, float Water, float Health = 0) : GameCommand;
 /// <summary>Forestry (0.13, GameAuthority.Forestry.cs): plant the sapling of inventory slot Slot at (X, Z) or the nearest free spot (NaN = where the player stands).</summary>
 public sealed record PlantSaplingCommand(int Slot, double X, double Z) : GameCommand;
 /// <summary>Forestry (0.13): move the work area of an own forester, hunter or gatherer to centre (X, Z) (clamped to its radius around the house); Reset = back to the house.</summary>
@@ -359,7 +361,7 @@ public sealed record DebugHeroItemsCommand(string Item, int Count) : GameCommand
 /// 0.15 building upgrades (GameAuthority.Upgrades.cs): start the upgrade of an own finished work building to the
 /// next level (raw wood and stone from the team's stockpile; workers or the hero then build it), or Cancel a running one (refund).
 /// 0.36: the materials are reserved (taken from the free stock) and carried to the building; Kind = StoreRules.KindCapacity /
-/// KindSpeed upgrades a store's "Lagerplatz" / "Lade-/Entladezeit" instead of its level (null = level).
+/// KindSpeed upgrades a store's "Lagerplatz" / "Lade-/Entladezeit" instead of its level (null = level); 0.40: FocusRules.Kind a mine's "Fokus".
 /// </summary>
 public sealed record UpgradeBuildingCommand(long BuildingId, bool Cancel = false, string Kind = null) : GameCommand;
 /// <summary>
@@ -368,6 +370,12 @@ public sealed record UpgradeBuildingCommand(long BuildingId, bool Cancel = false
 /// </summary>
 public sealed record BuildingSettingsCommand(long BuildingId, int? Priority = null, string Toggle = null, bool Off = false,
     string Fuel = null, int FuelMove = 0, int? WoodReserve = null) : GameCommand; // 0.39: fuel order and wood reserve (GameAuthority.Smelting.cs)
+/// <summary>
+/// 0.40 (GameAuthority.CollectiveUpgrades.cs, research "Bauplanung"): upgrades many buildings of the sender's team, paid at
+/// once out of the stockpile or refused as a whole; they are built one after the other. CancelQueued = the ones that still
+/// wait are cancelled instead (refund).
+/// </summary>
+public sealed record CollectiveUpgradeCommand(List<UpgradeOrder> Orders, bool CancelQueued = false) : GameCommand;
 /// <summary>0.31 (GameAuthority.Towers.cs): crew limit of an own work building or watchtower (places the job board fills, clamped to its places); Release = a worker employed there that leaves at once (0 = none; extras beyond the limit leave too).</summary>
 public sealed record SetCrewCommand(long BuildingId, int Crew, long Release = 0) : GameCommand;
 /// <summary>0.32 (GameAuthority.Power.cs): switches a fuel generator of the sender's team on or off (off keeps its fuel, burns nothing, delivers nothing).</summary>
@@ -377,7 +385,8 @@ public sealed record DebugUpgradeCommand(long BuildingId, double Work) : GameCom
 /// <summary>0.16: enter a cave at its entrance, leave it at the exit, or open the chest in the boss room (GameAuthority.Caves.cs).</summary>
 public sealed record CaveCommand(int Cave, CaveAction Action) : GameCommand;
 /// <summary>0.16 tests (needs AllowDebugCommands): Op "kill" (all monsters but the boss die), "boss-low" (boss at 5 % health),
-/// "reset" (untouched cave), "respawn-due" (cleared long ago), "teleport" (sender to the entrance outside).</summary>
+/// "reset" (untouched cave), "respawn-due" (cleared long ago), "teleport" (sender to the entrance outside); 0.40: "slam",
+/// "sweep" (the boss starts this special attack at once when a hero is near).</summary>
 public sealed record DebugCaveCommand(int Cave, string Op) : GameCommand;
 /// <summary>
 /// 0.16 runes (GameAuthority.Runes.cs): put one rune from inventory slot InventorySlot into rune slot RuneSlot
@@ -499,7 +508,12 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(SiegeHitEvent), "siege-hit")] // 0.34 blows on camps and settlement buildings
 [JsonDerivedType(typeof(BuildingsPlacedEvent), "bld-line")] // 0.36 a whole drawn wall/fence line in one event
 [JsonDerivedType(typeof(PortalTravelEvent), "portal-travel")] // 0.37 someone stepped through a portal (GameAuthority.Portals.cs)
+[JsonDerivedType(typeof(PortalGateEvent), "portal-gate")] // 0.40 a hero's journey warms up, ends or is refused (GameAuthority.PortalGate.cs)
 [JsonDerivedType(typeof(ClearMarksEvent), "marks")] // 0.39 clearing marks, to the clan only (GameAuthority.ClearMarks.cs)
+[JsonDerivedType(typeof(BoatUpsertEvent), "boat")] // 0.40 boats (GameAuthority.Boats.cs)
+[JsonDerivedType(typeof(BoatRemovedEvent), "boat-")]
+[JsonDerivedType(typeof(BoatPosesEvent), "boat-poses")]
+[JsonDerivedType(typeof(BoatHeroEvent), "boat-hero")]
 public abstract record GameEvent
 {
     /// <summary>
@@ -534,7 +548,9 @@ public sealed record WorkStoppedEvent(ResourceId Node, string Reason) : GameEven
 /// <summary>To the owner: the complete crafting queue after a change (queued, unit finished, cancelled).</summary>
 public sealed record CraftQueueEvent(List<CraftJob> Jobs) : GameEvent;
 /// <summary>To the owner: food, water and health (0..PlayerVitals.Max), sent throttled and right after eating or drinking.</summary>
-public sealed record VitalsEvent(float Food, float Water, float Health) : GameEvent;
+/// <param name="MealSeconds">0.40: seconds the last meal still heals (0 = none).</param>
+/// <param name="MealRegen">0.40: extra health per second while it does.</param>
+public sealed record VitalsEvent(float Food, float Water, float Health, float MealSeconds = 0f, float MealRegen = 0f) : GameEvent;
 /// <summary>To everybody: a building was placed or its content changed (copy, includes Storage). <paramref name="ByNetId"/> = player who caused it (0 = none).</summary>
 public sealed record BuildingUpsertEvent(Building Building, int ByNetId) : GameEvent;
 /// <summary>
@@ -617,8 +633,12 @@ public sealed record CaveTravelEvent(int Cave, bool Inside, double X, double Z) 
 /// <summary>0.34: the cells of a cave this player has explored (CaveMapRules bits, base64); only to that player.</summary>
 public sealed record CaveMapEvent(int Cave, string Cells) : GameEvent;
 
-/// <summary>0.16: to the players in the cave: the boss (unit) slams the ground at (X, Z) within Radius after Seconds (warning circle).</summary>
-public sealed record BossSlamEvent(long Unit, double X, double Z, float Radius, float Seconds) : GameEvent;
+/// <summary>
+/// 0.16: to the players in the cave: the boss (unit) starts a special attack at (X, Z) that lands after Seconds. 0.40:
+/// Kind = BossAttack (0 = ground slam, a circle of Radius; 1 = club sweep, a sector of Arc degrees towards Facing);
+/// exactly this area is drawn and hurts (BossAttackRules.InArea).
+/// </summary>
+public sealed record BossSlamEvent(long Unit, double X, double Z, float Radius, float Seconds, int Kind = 0, float Facing = 0f, float Arc = 360f) : GameEvent;
 /// <summary>
 /// 0.32, to the players near: enemy <paramref name="Unit"/> starts an attack whose hit lands <paramref name="Windup"/>
 /// seconds later (the damage comes then as a CombatHitEvent); the clients play the swing so that it hits then.
@@ -880,8 +900,15 @@ public sealed record PortalCommand(string Op, long BuildingId, long Target = 0, 
 /// <summary>
 /// 0.37 to everybody: hero NetId (0 = a unit) or unit UnitId went through portal From to portal To and stands at (X, Z) now.
 /// The traveller's own client moves its figure there; every client shows the flash at both portals.
+/// 0.40: Facing = the way the hero looks (radians, 0 = −Z): out of the target's gate; null = unchanged (units).
 /// </summary>
-public sealed record PortalTravelEvent(int NetId, long UnitId, long From, long To, double X, double Z) : GameEvent;
+public sealed record PortalTravelEvent(int NetId, long UnitId, long From, long To, double X, double Z, double? Facing = null) : GameEvent;
+/// <summary>
+/// 0.40 a hero's journey (GameAuthority.PortalGate.cs): Op "start" = NetId's trip from portal From to portal To warms up for
+/// Seconds (everybody: light and sound at both), "cancel" = it ended without a trip (everybody), "closed" = he stepped into
+/// the gate of From but there is no journey (only to him; a notice says why, his client opens the window).
+/// </summary>
+public sealed record PortalGateEvent(string Op, int NetId, long From, long To, double Seconds = 0) : GameEvent;
 /// <summary>
 /// 0.39 clearing marks (GameAuthority.ClearMarks.cs): Op "mark" / "unmark" = the sender's clan (un)marks trees and rocks for
 /// its workers (at most ClearMarkRules.MaxPerRect at once), "clear" = all marks of the clan go, "sync" = send me all again.
@@ -892,3 +919,20 @@ public sealed record MarkNodesCommand(string Op, List<ResourceId> Nodes = null) 
 }
 /// <summary>0.39 to the members of a clan: its marked nodes (Full = Added replaces everything the client has).</summary>
 public sealed record ClearMarksEvent(bool Full, List<ResourceId> Added, List<ResourceId> Removed) : GameEvent;
+/// <summary>
+/// 0.40 ships (GameAuthority.Ships.cs). Op "sail" = the ships Boats go to (X, Z); "stop"; "steer" = the sender's hero aboard
+/// Boat holds the helm towards (X, Z) (a direction of length 0 to 1, sent again while the keys are held); "board" = the
+/// units Units (and the sender's hero with Hero) go aboard Boat; "off" = everybody (Units empty) or these units and, with
+/// Hero, the sender's hero get off; "build" / "cancel" = a ship of Kind in the harbour Building (Index = place in the queue);
+/// "scrap" = break up an empty ship. Debug ops (AllowDebugCommands) start with "debug-".
+/// </summary>
+public sealed record BoatCommand(string Op, long Boat = 0, double X = 0, double Z = 0, List<long> Boats = null, List<long> Units = null,
+    bool Hero = false, long Building = 0, string Kind = null, int Index = 0) : GameCommand;
+/// <summary>0.40: a boat the player knows (own clan everywhere, others near): new or changed, with everybody aboard.</summary>
+public sealed record BoatUpsertEvent(Boat Boat) : GameEvent;
+/// <summary>0.40: a boat is gone (Sunk: it went down) or out of the player's view.</summary>
+public sealed record BoatRemovedEvent(long Id, bool Sunk) : GameEvent;
+/// <summary>0.40: positions of moving boats.</summary>
+public sealed record BoatPosesEvent(List<BoatPose> Poses) : GameEvent;
+/// <summary>0.40 to the hero's own client: hero NetId went aboard Boat, or (Boat 0) stands on land at (X, Z) again.</summary>
+public sealed record BoatHeroEvent(int NetId, long Boat, double X, double Z) : GameEvent;

@@ -85,7 +85,7 @@ public static class BuildingUseRules
     /// Before 0.38 a click on them did nothing (playtest: "Holzfällerhütte nicht anklickbar").
     /// </summary>
     public static bool InfoWindow(BuildingDef def) => def != null && UseOf(def) == BuildingUse.None && !HeroWorkRules.CanWork(def)
-        && (ForestryRules.AreaMovable(def.Id) || def.Population > 0);
+        && (ForestryRules.AreaMovable(def.Id) || def.Population > 0 || HarbourRules.IsHarbour(def)); // 0.40: the harbour (HarbourSection)
 
     /// <summary>0.38: a click on the finished building opens a window (any use, a work building, a tower, a house, a work area).</summary>
     public static bool OpensWindow(BuildingDef def) => def != null && (UseOf(def) != BuildingUse.None || HeroWorkRules.CanWork(def)

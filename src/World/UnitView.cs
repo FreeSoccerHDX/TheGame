@@ -41,6 +41,8 @@ public partial class UnitView : Node3D
         public Unit Unit;
         public Full Full;
         public double X, Z;
+        /// <summary>0.40: up on a deck (kept over and under a stone gate, WayIndex.StaysUp).</summary>
+        public bool Up;
         /// <summary>0.37: tracked position (X, Z without the blend offset) and the offset still to blend away.</summary>
         public double BX = double.NaN, BZ, OffX, OffZ;
         public float Facing;
@@ -310,7 +312,9 @@ public partial class UnitView : Node3D
                 continue;
             }
             Smooth(s, delta, dt);
-            float ground = ways.Any && ways.Elevated(s.X, s.Z) is { } up ? up : Surface(s); // 0.37: on a wall walk or stairs (WayIndex)
+            s.Up = ways.AnyGate && ways.StaysUp(s.X, s.Z, s.Up);
+            float ground = ways.Any && ways.Elevated(s.X, s.Z, s.Up) is { } up ? up : Surface(s); // 0.37: on a wall walk or stairs (WayIndex)
+            if (ground < 1.2f && _view.Fishers?.DeckAt(s.X, s.Z) is { } deck && deck > ground) ground = deck; // 0.40: on a fisher's jetty
             s.Pos = new Vector3((float)(s.X - _view.OriginX), Mathf.Max(ground, -0.5f), (float)(s.Z - _view.OriginZ));
             s.Visible = true;
             if (CombatRules.IsHostile(u) || TroopModels.OwnModel(u.Kind)) // 0.33: also the Reiter and the Rammbock (TroopModels.cs)
@@ -378,8 +382,8 @@ public partial class UnitView : Node3D
             s.Hd = gen.Height(x0 + 1, z0 + 1);
         }
         float fx = (float)(s.X - x0), fz = (float)(s.Z - z0);
-        if (fx + fz <= 1f) return s.Ha + (s.Hb - s.Ha) * fx + (s.Hc - s.Ha) * fz;
-        return s.Hd + (s.Hc - s.Hd) * (1f - fx) + (s.Hb - s.Hd) * (1f - fz);
+        float h = fx + fz <= 1f ? s.Ha + (s.Hb - s.Ha) * fx + (s.Hc - s.Ha) * fz : s.Hd + (s.Hc - s.Hd) * (1f - fx) + (s.Hb - s.Hd) * (1f - fz);
+        return PierDecks.Shown?.Raise(s.X, s.Z, h) ?? h; // 0.40: on a pier
     }
 
     void Smooth(Shown s, double delta, float dt)
@@ -498,6 +502,9 @@ public partial class UnitView : Node3D
 
     /// <summary>Where unit <paramref name="id"/> is drawn (world coordinates), or null.</summary>
     public (double X, double Z)? ShownPosition(long id) => _shown.TryGetValue(id, out var s) ? (s.X, s.Z) : null;
+
+    /// <summary>0.40: height (scene y) a unit is drawn at, or NaN (tests: on the walls, over and under a gate).</summary>
+    public float ShownHeight(long id) => _shown.TryGetValue(id, out var s) && s.Visible ? s.Pos.Y : float.NaN;
 
     /// <summary>The drawn full model of a unit (tests), or null (drawn as an instance or not at all).</summary>
     public WorkerModel ModelOf(long id) => _shown.TryGetValue(id, out var s) ? s.Full?.Model : null;

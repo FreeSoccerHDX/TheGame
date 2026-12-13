@@ -170,6 +170,24 @@ public partial class TerrainStreamer : Node3D
     bool _hasDetail;
     double _detailX, _detailZ;
 
+    /// <summary>
+    /// 0.40: loads the ground around a second place ahead of time (the target of a portal trip while it warms up); null = none.
+    /// The same quadtree gets finer there, also beyond the view radius, so nothing overlaps.
+    /// </summary>
+    public (double X, double Z)? Ahead { get; set; }
+    const float AheadRadius = 420f;
+
+    /// <summary>True when the finest ground around (x, z) is there (the place can be shown).</summary>
+    public bool ReadyAt(double x, double z)
+    {
+        for (int i = 0; i < 5; i++)
+        {
+            double px = x + (i == 1 ? 20 : i == 2 ? -20 : 0), pz = z + (i == 3 ? 20 : i == 4 ? -20 : 0);
+            if (!_tiles.ContainsKey(new TileKey(0, (int)Math.Floor(px / TileKey.Quads), (int)Math.Floor(pz / TileKey.Quads)))) return false;
+        }
+        return true;
+    }
+
     // ------------------------------------------------------------ player changes on the decoration
 
     /// <summary>Seconds between re-evaluations of partly mined rocks, so their regeneration becomes visible.</summary>
@@ -643,6 +661,16 @@ public partial class TerrainStreamer : Node3D
             if (RectDistance(key, cx, cz) > ViewRadius) continue;
             Refine(key, cx, cz, above);
         }
+        if (Ahead is { } ahead) // 0.40: root tiles beyond the view radius
+        {
+            for (int iz = (int)Math.Floor((ahead.Z - AheadRadius) / rootSize); iz <= (int)Math.Floor((ahead.Z + AheadRadius) / rootSize); iz++)
+            for (int ix = (int)Math.Floor((ahead.X - AheadRadius) / rootSize); ix <= (int)Math.Floor((ahead.X + AheadRadius) / rootSize); ix++)
+            {
+                var key = new TileKey(RootLevel, ix, iz);
+                bool listed = ix >= ix0 && ix <= ix1 && iz >= iz0 && iz <= iz1 && RectDistance(key, cx, cz) <= ViewRadius;
+                if (!listed && !OutsideWorld(key)) Refine(key, cx, cz, above);
+            }
+        }
         _desired.Sort((a, b) => a.Dist.CompareTo(b.Dist));
         foreach (var d in _desired) _desiredSet.Add(d.Key);
         _planX = cx;
@@ -699,8 +727,10 @@ public partial class TerrainStreamer : Node3D
     void Refine(TileKey key, double cx, double cz, double above)
     {
         double flat = RectDistance(key, cx, cz);
+        if (Ahead is { } p) flat = Math.Min(flat, RectDistance(key, p.X, p.Z)); // 0.40
         double dist = Math.Sqrt(flat * flat + above * above * 0.6);
-        bool detail = _hasDetail && RectDistance(key, _detailX, _detailZ) < DetailRadius;
+        bool detail = _hasDetail && RectDistance(key, _detailX, _detailZ) < DetailRadius
+            || Ahead is { } q && RectDistance(key, q.X, q.Z) < DetailRadius;
         if (key.Level > 0 && (dist < key.Size * LodFactor || detail))
         {
             int l = key.Level - 1;

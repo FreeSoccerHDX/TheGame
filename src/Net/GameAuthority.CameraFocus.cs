@@ -118,7 +118,8 @@ public sealed partial class GameAuthority
     /// <summary>How the player's camera point was accepted (tests and the debug notice).</summary>
     public CameraFocusRules.Anchor CameraAnchorOf(int netId) => _cameras.TryGetValue(netId, out var c) ? c.How : CameraFocusRules.Anchor.None;
 
-    CameraPoint ValidCamera(int netId) => _cameras.TryGetValue(netId, out var c) && c.Valid ? c : null;
+    CameraPoint ValidCamera(int netId) => _journeys.TryGetValue(netId, out var j) ? j.Ahead // 0.40: during a portal trip's warm-up the target portal
+        : _cameras.TryGetValue(netId, out var c) && c.Valid ? c : null;
 
     /// <summary>Near visual events (arrows, blows, hits): within <paramref name="radius"/> of the hero or within the unit interest of the camera point.</summary>
     bool PlayerSees(int netId, Player p, double x, double z, double radius)

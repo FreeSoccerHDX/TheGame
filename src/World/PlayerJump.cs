@@ -10,7 +10,7 @@ namespace ModularSandbox.World;
 /// (<see cref="ObstacleField.FeetAbove"/>): low ones (a stepHeight, none shipped since 0.12) are always walked
 /// over, taller ones only while the jump lifts the feet high enough; the figure then stands on their
 /// top and falls when it walks off. On platforms and stairs the level rules keep deciding where the
-/// figure may go (a jump there only goes up and down). Elevation is synced as before; the airborne
+/// figure may go (0.40: a jump with the movement keys goes over their edge, PlayerLevels.cs; falling never hurts). Elevation is synced as before; the airborne
 /// flag of <see cref="Net.MoveState"/> drives the jump pose of remote figures.
 /// </summary>
 public partial class PlayerCharacter
@@ -44,6 +44,7 @@ public partial class PlayerCharacter
     void ResetAir()
     {
         Airborne = false;
+        _leapt = false;
         _vy = 0f;
         _top = 0f;
         if (_obstacles != null) _obstacles.FeetAbove = 0f;
@@ -68,6 +69,7 @@ public partial class PlayerCharacter
             if (_vy <= 0f)
             {
                 Airborne = false;
+                _leapt = false;
                 _vy = 0f;
                 LandCount++;
             }
@@ -82,6 +84,8 @@ public partial class PlayerCharacter
     /// </summary>
     bool UpdateAirOnGround(float ground, float dt)
     {
+        // 0.40: falling beside a wall he jumped from: a deck under him catches him (also without a movement key held).
+        if (_leapt && _vy <= 0f && TryStep(LevelStore, WorldX, WorldZ, Elevation) && UpdateLevelElevation(dt)) return true;
         float top = Swimming ? 0f : _obstacles.TopAt(WorldX, WorldZ);
         if (Airborne)
         {

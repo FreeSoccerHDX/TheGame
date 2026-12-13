@@ -8,7 +8,8 @@ namespace ModularSandbox.World;
 /// <see cref="LevelRules.StepTo"/>: the figure takes the surface (ground, stairs slope, platform
 /// floor) closest to its current height within one step. Stairs lift it smoothly between level 0
 /// and +1; at platform edges and the high sides of stairs there is no surface within a step, so
-/// the figure is blocked there (it slides along the edge; it never falls). Obstacles count per
+/// the figure is blocked there (it slides along the edge). 0.40: a jump with the movement keys goes over the edge: it
+/// falls to the ground or lands on the next deck; there is no fall damage. Obstacles count per
 /// level (<see cref="ObstacleField.Level"/>).
 /// </summary>
 public partial class PlayerCharacter
@@ -19,6 +20,10 @@ public partial class PlayerCharacter
     public bool OnStructure { get; private set; }
 
     float _surface;
+    /// <summary>0.40: the movement keys are held this frame; he jumped off a structure and has not landed yet.</summary>
+    bool _leapInput, _leapt;
+    /// <summary>0.40: jumps over the edge of a wall walk or platform so far (tests).</summary>
+    public int LeapCount { get; private set; }
 
     BuildingStore LevelStore => _view?.Session?.Buildings;
 
@@ -61,9 +66,11 @@ public partial class PlayerCharacter
         _obstacles.Level = Level;
         var (nx, nz) = _obstacles.Resolve(tx, tz, Radius);
         (nx, nz) = ClampWorld(nx, nz);
-        float h = OnStructure ? _surface : GroundAt(WorldX, WorldZ);
+        float h = OnStructure ? _surface : _leapt ? Elevation : GroundAt(WorldX, WorldZ); // 0.40: in the air beside a deck he lands on it
+        if (TryStep(store, nx, nz, h)) return;
+        if (TryLeap(store, nx, nz)) return; // 0.40: over the edge
         // Blocked at an edge: slide along it (one axis at a time).
-        if (TryStep(store, nx, nz, h) || TryStep(store, nx, WorldZ, h) || TryStep(store, WorldX, nz, h)) return;
+        if (TryStep(store, nx, WorldZ, h) || TryStep(store, WorldX, nz, h)) return;
         // 0.37: the path steps onto stairs from their side where they are still low; arriving next to that waypoint
         // (a few cm off, where the stairs are just too high) the figure would slide along the side for ever: onto it.
         if (!OnStructure && WaypointToBoard() is { } w && System.Math.Abs(w.Height - h) <= LevelRules.MaxStep) TryStep(store, w.X, w.Z, h);
@@ -85,9 +92,44 @@ public partial class PlayerCharacter
         return true;
     }
 
+    /// <summary>
+    /// 0.40: in a jump the movement keys carry the figure over the edge of a structure (and on beside it while it
+    /// falls). Where something stands beside the edge (a house against the wall) the usual blocking holds.
+    /// </summary>
+    bool TryLeap(BuildingStore store, double x, double z)
+    {
+        if (!Airborne || !(_leapInput && OnStructure || _leapt)) return false;
+        float ground = GroundAt(x, z);
+        if (Elevation < ground - 0.05f || InsideBlock(store, x, z)) return false;
+        if (!_leapt)
+        {
+            _leapt = true;
+            LeapCount++;
+        }
+        WorldX = x;
+        WorldZ = z;
+        ResetLevel();
+        _top = 0f;
+        _yOffset = 0f;
+        return true;
+    }
+
+    /// <summary>The point lies in a wall, stairs or another solid building on the ground (no room to fall).</summary>
+    static bool InsideBlock(BuildingStore store, double x, double z)
+    {
+        foreach (var b in LevelRules.NearList(store, x, z, 1))
+        {
+            var def = BuildingDatabase.Get(b.Def);
+            if (b.Level != 0 || LevelRules.IsPlatform(def) || DefenseRules.IsGate(def) || WalkRules.Passes(WalkRules.TopOf(def), 0f)) continue;
+            if (b.GetFootprint(def).Contains(x, z)) return true;
+        }
+        return false;
+    }
+
     bool TryStep(BuildingStore store, double x, double z, float height)
     {
         if (LevelRules.StepTo(store, GroundAt, height, x, z) is not { } s) return false;
+        if (_leapt && s.OnStructure && s.Height > Elevation + WalkRules.StepUp) return false; // 0.40: not pulled up onto a deck he falls past
         WorldX = x;
         WorldZ = z;
         Level = s.Level;

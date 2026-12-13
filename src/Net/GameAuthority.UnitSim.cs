@@ -124,6 +124,12 @@ public sealed partial class GameAuthority
                 _teamWorkers[u.Team] = _teamWorkers.GetValueOrDefault(u.Team) + 1;
                 if (soldier) _teamSoldiers[u.Team] = _teamSoldiers.GetValueOrDefault(u.Team) + 1; // 0.31
             }
+            foreach (var boat in Boats.All) // 0.40: people aboard a ship keep their place in the village
+                foreach (var u in boat.Crew ?? (IEnumerable<Unit>)Array.Empty<Unit>())
+                {
+                    _teamWorkers[u.Team] = _teamWorkers.GetValueOrDefault(u.Team) + 1;
+                    if (MilitaryRules.IsSoldier(u)) _teamSoldiers[u.Team] = _teamSoldiers.GetValueOrDefault(u.Team) + 1;
+                }
         }
         return _teamWorkers.GetValueOrDefault(team);
     }
@@ -535,6 +541,7 @@ public sealed partial class GameAuthority
         readonly Dictionary<(int, int), float[]> _tiles = new();
 
         public GroundCache(Func<double, double, float> src) => _src = src;
+        public void Clear() => _tiles.Clear(); // 0.40: piers changed the ground
 
         public float Height(double x, double z)
         {
@@ -800,11 +807,11 @@ public sealed partial class GameAuthority
             }
         }
         var ways = Ways; // 0.37: nobody is shoved onto or off a wall walk
-        bool decks = ways.AnyDeck;
+        bool decks = ways.AnyDeck || ways.AnyGate;
         for (int i = 0; i < active; i++)
         {
             var u = _sepUnit[i];
-            if (decks && (u.X != sx[i] || u.Z != sz[i]) && ways.OnWalkway(u.X, u.Z) != ways.OnWalkway(sx[i], sz[i]))
+            if (decks && (u.X != sx[i] || u.Z != sz[i]) && ways.OnWalkway(u.X, u.Z, u.Up) != ways.OnWalkway(sx[i], sz[i], u.Up))
             {
                 _sepUnit[i] = null;
                 continue;

@@ -275,7 +275,7 @@ public partial class RampView : Node3D
             if (rot is { } r) mi.RotationDegrees = r;
             root.AddChild(mi);
         }
-        Box(new Vector3(1.9f, 0.06f, 1.9f), Earth, new Vector3(0, 0.03f, 0));
+        Box(new Vector3(1.9f, 0.08f, 1.9f), Earth, new Vector3(0, 0.04f, 0)); // 0.40: above the contact shadow
         // The barrow: a tub on a wheel with two handles.
         Box(new Vector3(0.55f, 0.28f, 0.8f), new Color(0.45f, 0.3f, 0.18f), new Vector3(0.55f, 0.36f, -0.35f), new Vector3(-6, 20, 0));
         Box(new Vector3(0.06f, 0.06f, 0.7f), PegColor, new Vector3(0.4f, 0.3f, 0.2f), new Vector3(-10, 20, 0));
@@ -288,7 +288,7 @@ public partial class RampView : Node3D
         Box(new Vector3(0.5f, 0.05f, 0.05f), new Color(0.3f, 0.3f, 0.32f), new Vector3(-0.28f, 0.88f, 0.82f), new Vector3(-15, 0, 10));
         // A few planks to shore up the cut.
         for (int i = 0; i < 3; i++)
-            Box(new Vector3(1.1f, 0.05f, 0.2f), new Color(0.62f, 0.45f, 0.27f), new Vector3(-0.35f, 0.08f + i * 0.055f, -0.55f), new Vector3(0, -25 + i * 8, 0));
+            Box(new Vector3(1.1f, 0.05f, 0.2f), new Color(0.62f, 0.45f, 0.27f), new Vector3(-0.35f, 0.108f + i * 0.055f, -0.55f), new Vector3(0, -25 + i * 8, 0));
         // The heap of earth (grows with the progress).
         var heap = new MeshInstance3D
         {

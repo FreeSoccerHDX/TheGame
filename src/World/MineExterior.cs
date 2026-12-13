@@ -202,6 +202,15 @@ void fragment() {
             }
         }
 
+        /// <summary>The same with the grass share (alpha) per corner (0.40).</summary>
+        public void Tri(Vector3 a, Vector3 b, Vector3 c, Color col, Vector3 outward, float ga, float gb, float gc)
+        {
+            int at = _c.Count;
+            Tri(a, b, c, col, outward);
+            if (_c.Count == at) return;
+            for (int i = at; i < at + 3; i++) _c[i] = new Color(col.R, col.G, col.B, _v[i] == a ? ga : _v[i] == b ? gb : gc);
+        }
+
         public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color col, Vector3 outward)
         {
             Tri(a, b, c, col, outward);
@@ -452,13 +461,12 @@ void fragment() {
         _ => TintA,
     };
 
-    static Color RockColour(Spec s, Vector3 c, Vector3 n, float above)
+    static Color RockColour(Spec s, Vector3 c, Vector3 n)
     {
         float band = Mathf.Sin(c.Y * 2.1f + 1.3f * Noise(c.X * 0.8f, c.Z * 0.8f, s.Seed + 5));
         var col = band > 0.45f ? TintC : band < -0.5f ? TintB : TintA;
         col = col.Lerp(TintB, Mathf.Clamp(0.3f - c.Y * 0.1f, 0f, 0.3f)); // darker low down
-        if (n.Y > 0.86f && above > 0.3f && c.Y > 2.2f) col = new Color(1f, 1f, 1f, Noise(c.X * 1.3f, c.Z * 1.3f, s.Seed + 9) > -0.3f ? 1f : 0.5f); // grass on flat tops
-        else if (n.Y > 0.7f && Noise(c.X * 1.1f, c.Z * 1.1f, s.Seed + 11) > 0.3f) col = col.Lerp(TintMoss, 0.6f); // moss patches
+        if (n.Y > 0.7f && Noise(c.X * 1.1f, c.Z * 1.1f, s.Seed + 11) > 0.3f) col = col.Lerp(TintMoss, 0.3f); // moss patches
         float k = 0.93f + 0.12f * Hash((int)(c.X * 7), (int)(c.Z * 7 + c.Y * 3), s.Seed);
         return new Color(col.R * k, col.G * k, col.B * k, col.A);
     }
@@ -476,6 +484,19 @@ void fragment() {
             t[i, j] = s.T(xs[i], zs[j]);
         var h = Heights(s, xs, zs, t);
         Vector3 P(int i, int j) => new(xs[i], h[i, j], zs[j]);
+        // Grass (0..1) at a node: flat, high and well above the terrain.
+
+        var grass = new float[nx, nz];
+        for (int i = 0; i < nx; i++)
+        for (int j = 0; j < nz; j++)
+        {
+            int i0 = Math.Max(0, i - 1), i1 = Math.Min(nx - 1, i + 1), j0 = Math.Max(0, j - 1), j1 = Math.Min(nz - 1, j + 1);
+            float gx = (h[i1, j] - h[i0, j]) / Mathf.Max(0.01f, xs[i1] - xs[i0]), gz = (h[i, j1] - h[i, j0]) / Mathf.Max(0.01f, zs[j1] - zs[j0]);
+            float flat = 1f / Mathf.Sqrt(1f + gx * gx + gz * gz);
+            grass[i, j] = Smooth(0.78f, 0.93f, flat) * Smooth(1.9f, 2.7f, h[i, j]) * Smooth(0.1f, 0.5f, h[i, j] - t[i, j])
+                * (0.75f + 0.25f * Noise(xs[i] * 0.9f, zs[j] * 0.9f, s.Seed + 9));
+        }
+        float Grown(Vector3 v) => grass[xs.IndexOf(v.X), zs.IndexOf(v.Z)];
         // Top: the height field (flat shaded; quads split along the shorter diagonal).
         for (int i = 0; i < nx - 1; i++)
         for (int j = 0; j < nz - 1; j++)
@@ -490,8 +511,10 @@ void fragment() {
                 var m = (x2 - x1).Cross(x3 - x1);
                 var n = m.Y < 0 ? -m : m;
                 var cen = (x1 + x2 + x3) / 3f;
-                float above = cen.Y - s.T(cen.X, cen.Z);
-                lit.Tri(x1, x2, x3, RockColour(s, cen, n.Normalized(), above), n);
+                var col = RockColour(s, cen, n.Normalized());
+                // 0.40: the grass comes per corner, so it fades into the rock (whole facets of grass beside rock looked like
+                // the meadow flickering through the mass).
+                lit.Tri(x1, x2, x3, col, n, Grown(x1), Grown(x2), Grown(x3));
             }
         }
         // Front: a rough rock face from below the ground up to the top, the tunnel mouth cut out.
@@ -515,13 +538,14 @@ void fragment() {
                 float dz = 0f;
                 bool nearMouth = Mathf.Abs(x) < OpenHalf + 0.45f && y < OpenH + 0.55f;
                 if (r > 0 && r < rows && !nearMouth) dz = 0.2f * Noise(x * 1.9f, y * 1.9f, s.Seed + 3) - 0.08f; // rough: in and out
+                if (Mathf.Abs(x) < 2.2f) dz = Mathf.Max(dz, 0f); // 0.40: only in behind the portal (rock came through the crown log and the sign)
                 return new Vector3(x, y, FaceZ + dz);
             }
             for (int r = 0; r < rows; r++)
             {
                 Vector3 a = V(x0, bot0, top0, r), b = V(x1, bot1, top1, r), c = V(x1, bot1, top1, r + 1), d = V(x0, bot0, top0, r + 1);
                 var cen = (a + b + c + d) / 4f;
-                var col = RockColour(s, cen, Vector3.Back, 0f);
+                var col = RockColour(s, cen, Vector3.Back);
                 if (s.Ore != VeinKind.None && Noise(cen.X * 1.4f, cen.Y * 1.6f, s.Seed + 21) > 0.3f) col = OreTint(s.Ore); // the vein shows in the face
                 lit.Quad(a, b, c, d, col, Vector3.Forward);
             }
@@ -672,7 +696,7 @@ void fragment() {
             {
                 float a = k * 0.21f;
                 var c = new Vector3(Mathf.Sin(a) * 1.45f, OpenH + 0.2f + Mathf.Cos(a) * 0.55f, FaceZ - 0.12f);
-                lit.Box(c, new Vector3(0.36f, k == 0 ? 0.5f : 0.42f, 0.44f), k == 0 ? Stone * 1.05f : Hewn, new Vector3(0, 0, -Mathf.RadToDeg(a)));
+                lit.Box(c, new Vector3(0.36f, k == 0 ? 0.5f : 0.42f, k == 0 ? 0.5f : 0.44f), k == 0 ? Stone * 1.05f : Hewn, new Vector3(0, 0, -Mathf.RadToDeg(a)));
             }
         }
     }
@@ -696,7 +720,7 @@ void fragment() {
         for (float x = -1.5f; x < 1.5f - 1e-3f; x += 0.5f)
         for (float z = front - 1.0f; z < FaceZ - 1e-3f; z += 0.5f)
         {
-            Vector3 G(float px, float pz) => new(px, s.T(px, pz) + 0.045f, pz);
+            Vector3 G(float px, float pz) => new(px, s.T(px, pz) + 0.04f, pz); // 0.40: under the contact shadow (BuildingView.GroundShadowLift), like the paths
             float fade = Mathf.Abs(x + 0.25f) > 1.1f || z < front - 0.6f ? 0.9f : 1f;
             lit.Quad(G(x, z), G(x + 0.5f, z), G(x + 0.5f, z + 0.5f), G(x, z + 0.5f), Dirt * fade * (0.95f + 0.08f * Hash((int)(x * 2), (int)(z * 2), s.Seed)), Vector3.Up);
         }
@@ -744,7 +768,7 @@ void fragment() {
             // Lean-to: two posts at the front, the roof sloping back onto the rock face.
             float px0 = -s.W / 2f + 0.12f, px1 = -OpenHalf - 0.45f, pz = front + 0.12f, roofF = 1.95f, roofB = 2.35f;
             foreach (float px in new[] { px0, px1 })
-                lit.Beam(new Vector3(px, s.T(px, pz) - 0.1f, pz), new Vector3(px, roofF, pz), 0.14f, WoodOld);
+                lit.Beam(new Vector3(px, s.T(px, pz) - 0.1f, pz), new Vector3(px, roofF, pz), 0.11f, WoodOld); // 0.40: thinner than the beam they carry (same faces flickered)
             lit.Beam(new Vector3(px0 - 0.1f, roofF, pz), new Vector3(px1 + 0.1f, roofF, pz), 0.14f, WoodDark);
             float rl = Mathf.Sqrt((FaceZ - pz) * (FaceZ - pz) + (roofB - roofF) * (roofB - roofF)) + 0.3f;
             float tilt = Mathf.RadToDeg(Mathf.Atan2(roofB - roofF, FaceZ - pz));

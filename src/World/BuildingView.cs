@@ -25,9 +25,11 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
     BuildingStore _store;
     readonly Dictionary<long, (Building Building, Node3D Node)> _nodes = new();
     long _originX = long.MinValue, _originZ = long.MinValue;
+    int _placedGround = -1; // 0.40: TerrainEditStore.AnyRevision of the last placing of all buildings
 
     Node3D _ghost;
     string _ghostDef;
+    (BuildingDef, int, int, int, int, bool, bool, long, long, int, long) _ghostState; // 0.40
     StandardMaterial3D _ghostMaterial;
     MeshInstance3D _highlight;
     StandardMaterial3D _highlightMaterial;
@@ -69,6 +71,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         UnhookDefenseEvents(); // 0.14
         UnhookTerrainShadows(); // 0.18 (BuildingViewGround.cs)
         UnhookPathLayer(); // 0.38
+        FreePrototypes(); // 0.40
         if (_store == null) return;
         _store.Added -= Add;
         _store.Removed -= Remove;
@@ -83,18 +86,25 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
             ShowQueued();
             if (_toShow.Count > 0) return;
         }
-        UpdateLevelVisibility(delta);
+        using (Profiler.Scope("buildings.levels")) UpdateLevelVisibility(delta); // 0.40 profiler sub-sections
         UpdateSiteBars(delta); // 0.13: progress bars above construction sites (BuildingViewSiteBars.cs)
         UpdateHeroBars(delta); // 0.13: the hero's work bar above the building (BuildingViewHeroBars.cs)
         UpdateTerrainShadows(); // 0.18: contact shadows follow ramps dug next to buildings (BuildingViewGround.cs)
-        UpdateDefense(delta); // 0.14: health bars, arrows, gates, archers (BuildingViewDefense.cs)
-        UpdateWallJoints(); // 0.31: wall segments join their neighbours (BuildingViewWalls.cs)
-        UpdatePathLayer(); // 0.38: path chunks with soft edges (BuildingViewPaths.cs)
+        using (Profiler.Scope("buildings.defense")) UpdateDefense(delta); // 0.14: health bars, arrows, gates, archers (BuildingViewDefense.cs)
+        using (Profiler.Scope("buildings.joints")) UpdateWallJoints(); // 0.31: wall segments join their neighbours (BuildingViewWalls.cs)
+        using (Profiler.Scope("buildings.paths")) UpdatePathLayer(); // 0.38: path chunks with soft edges (BuildingViewPaths.cs)
+        using (Profiler.Scope("buildings.add")) ShowLater(); // 0.40: more buildings of a placed line (BuildingViewSpread40.cs)
         if (_view == null || (_view.OriginX == _originX && _view.OriginZ == _originZ && !_replaceAll)) return;
+        bool moved = _view.OriginX != _originX || _view.OriginZ != _originZ || TerrainEditStore.AnyRevision != _placedGround; // also when the ground changed since
+        _placedGround = TerrainEditStore.AnyRevision;
         _originX = _view.OriginX;
         _originZ = _view.OriginZ;
         _replaceAll = false;
-        foreach (var (b, node) in _nodes.Values) PlaceBuilding(node, b);
+        // 0.40: without a new origin only stairs and buildings on platforms (their height depends on others); placing every
+        // building again cost several ms per placed building in a big village.
+        using var place = Profiler.Scope("buildings.place");
+        foreach (var (b, node) in _nodes.Values)
+            if (moved || HeightDependsOnOthers(b)) PlaceBuilding(node, b);
         if (_highlighted != null) SetHighlight(_highlighted, _highlightRemove);
     }
 
@@ -121,7 +131,11 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         long end = now + (_shownAt == 0 ? 30 * ms : System.Math.Clamp(now - _shownAt, 100 * ms, 200 * ms));
         while (_toShow.TryDequeue(out long id))
         {
-            if (!_nodes.ContainsKey(id) && _store.Get(id) is { } b) Add(b);
+            if (!_nodes.ContainsKey(id) && _store.Get(id) is { } b)
+            {
+                _addedNow = 0; // 0.40: the time limit below spreads these
+                Add(b);
+            }
             if (System.Diagnostics.Stopwatch.GetTimestamp() >= end) break;
         }
         _shownAt = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -134,6 +148,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
             Refresh(b);
             return;
         }
+        if (AddLater(b)) return; // 0.40: many at once: some per frame (BuildingViewSpread40.cs)
         var def = BuildingDatabase.Get(b.Def);
         var node = new Node3D { Name = $"Building{b.Id}" };
         node.AddChild(CreateModelFor(b, def)); // 0.11: construction sites (BuildingViewVillage.cs)
@@ -227,7 +242,8 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         };
         bool diagonal = BuildAngle.Diagonal(rotation) && BuildAngle.AllowsDiagonal(def); // 0.36: a gate at 45°
         string ghostKey = diagonal ? def.Id + "@45" : def.Id;
-        if (_ghost == null || _ghostDef != ghostKey)
+        bool fresh = _ghost == null || _ghostDef != ghostKey;
+        if (fresh)
         {
             if (_ghost != null)
             {
@@ -259,6 +275,10 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
             AddChild(_ghost);
             _ghostDef = ghostKey;
         }
+        // 0.40: the same preview as in the last frame: nothing to move or recolour (heights, foundation and wires cost about 1 ms).
+        var state = (def, x, z, rotation, level, ok, far, _view.OriginX, _view.OriginZ, TerrainEditStore.AnyRevision, _store?.LayoutVersion ?? 0);
+        if (!fresh && _ghost.Visible && state == _ghostState && PowerView.Ghost != null) return;
+        _ghostState = state;
         _ghostMaterial.AlbedoColor = ok ? (far ? GhostFar : GhostOk) : GhostBlocked;
         GhostOkShown = ok;
         GhostFarShown = ok && far;
@@ -292,7 +312,9 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
     {
         _highlighted = building;
         _highlightRemove = remove;
-        if (building == null)
+        bool glow = building != null && !remove && BuildingDatabase.Get(building.Def)?.Id == PortalRules.Portal;
+        GlowModel(glow ? building : null);
+        if (building == null || glow)
         {
             if (_highlight != null) _highlight.Visible = false;
             return;
@@ -324,6 +346,34 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         _highlight.Visible = true;
     }
 
+    readonly List<MeshInstance3D> _glowing = new();
+    static StandardMaterial3D _glowMaterial;
+
+    /// <summary>0.40: lights up the stones of a portal: a box around it hid the gate and the hero walking through it. Null = off.</summary>
+    void GlowModel(Building building)
+    {
+        foreach (var g in _glowing)
+            if (IsInstanceValid(g) && g.MaterialOverlay == _glowMaterial) g.MaterialOverlay = null;
+        _glowing.Clear();
+        if (building == null || NodeOf(building.Id)?.GetNodeOrNull<Node3D>("Model") is not { } model) return;
+        _glowMaterial ??= new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            AlbedoColor = new Color(1f, 0.86f, 0.45f, 0.2f),
+        };
+        void Light(Node n)
+        {
+            if (n is MeshInstance3D { MaterialOverlay: null } g && (g.GetActiveMaterial(0) as BaseMaterial3D)?.Transparency == BaseMaterial3D.TransparencyEnum.Disabled)
+            {
+                g.MaterialOverlay = _glowMaterial;
+                _glowing.Add(g);
+            }
+            foreach (var c in n.GetChildren()) Light(c);
+        }
+        Light(model);
+    }
+
     /// <summary>Building under a screen position: the camera ray against the footprint boxes (nearest hit), or null.</summary>
     public Building Pick(Vector2 screen)
     {
@@ -332,7 +382,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         return PickRay(cam.ProjectRayOrigin(screen), cam.ProjectRayNormal(screen)); // 0.38: footprint box joined with the model's bounds (BuildingViewPick38.cs)
     }
 
-    static bool RayBox(Vector3 o, Vector3 d, Vector3 min, Vector3 max, out float t)
+    internal static bool RayBox(Vector3 o, Vector3 d, Vector3 min, Vector3 max, out float t)
     {
         float t0 = 0f, t1 = float.MaxValue;
         t = 0f;

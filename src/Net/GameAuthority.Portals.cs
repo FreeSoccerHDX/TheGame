@@ -24,6 +24,8 @@ namespace ModularSandbox.Net;
 //   also raiders of an NPC faction hostile to the portal's team (during and after their raid, when the raid's own
 //   targets leave them free) and wild animals (wolves) within PortalRules.AnimalAttackRadius; never a faction that is
 //   not hostile. Always within the attacker's leash (no magnet).
+// 0.40: a hero's "travel" starts a journey with a warm-up instead of moving him at once; he can also just walk into the
+// gate (GameAuthority.PortalGate.cs). Units step through as before.
 public sealed partial class GameAuthority
 {
     sealed class PortalWalker
@@ -100,22 +102,9 @@ public sealed partial class GameAuthority
         if (!MayUsePortalTeam(netId, VillageRules.TeamOf(from))) { PortalRefuse(netId, PortalRules.TextNotOwn); return; }
         if (!PortalRules.Ready(from)) { PortalRefuse(netId, DefenseRules.Wrecked(from) ? string.Format(DefenseRules.TextWreckedRefused, "Das Portal") : PortalRules.TextNotReady); return; }
         if (from.GetFootprint().DistanceTo(p.X, p.Z) > PortalRules.UseReach + ReachSlack) { PortalRefuse(netId, PortalRules.TextWalkCloser); return; }
-        int team = VillageRules.TeamOf(from);
-        string problem = PortalRules.TargetProblem(from, to, PortalRange(team), t => MayUsePortalTeam(netId, t));
-        if (problem != null) { PortalRefuse(netId, problem); return; }
-        var fee = PortalFee(team);
-        if (!PayPortalFee(team, fee, out string missing, netId, p)) { PortalRefuse(netId, string.Format(PortalRules.TextMissing, missing)); return; }
-        var (ax, az) = PortalRules.Arrival(to, 0, DoorOf(to)?.Rotation ?? -1);
-        var (x, z) = FreeSpot(ax, az);
-        p.X = x;
-        p.Z = z;
-        p.Swimming = false;
-        foreach (var cs in _combat.Values)
-            if (cs.TargetNet == netId) cs.TargetNet = 0;
-        Sink?.Broadcast(new PortalTravelEvent(netId, 0, from.Id, to.Id, x, z));
-        Sink?.Send(netId, new NoticeEvent($"Durch das Portal gereist ({PortalRules.FeeText(fee)})", false));
-        PlayerRespawned?.Invoke(netId, x, z); // NetServer: the jump is no implausible move; 0.20 interest follows
-        PortalUsed?.Invoke(netId, 0, from.Id, to.Id);
+        if (p.Swimming) { PortalRefuse(netId, TextInWater); return; }
+        if (JourneyProblem(netId, p, from, to) is { } problem) { PortalRefuse(netId, problem); return; }
+        StartJourney(netId, from, to); // 0.40: the warm-up first, the fee at the departure (GameAuthority.PortalGate.cs)
     }
 
     /// <summary>Takes the fee from the team's store if all of it is there (true), else nothing (missing = what lacks).</summary>
@@ -193,6 +182,7 @@ public sealed partial class GameAuthority
             if (_portalSiege.Count > 0 && _portals.Count == 0) _portalSiege.Clear();
             foreach (var id in _portalSiege.Keys.Where(id => Units.Get(id) == null).ToList()) _portalSiege.Remove(id);
         }
+        TickPortalGates(dt); // 0.40: heroes step into gates, journeys (GameAuthority.PortalGate.cs)
         if (!_portalWalkersRestored) RestorePortalWalkers();
         _portalTick += dt;
         if (_portalTick < 0.2 || _portalWalkers.Count == 0) return;
@@ -236,6 +226,15 @@ public sealed partial class GameAuthority
             _portalDone.Add(id);
             UnitThroughPortal(u, portal);
         }
+        // 0.40: the store cannot pay at a portal: the others of the group near it stop too, with the same single notice.
+        foreach (var (id, w) in _portalWalkers)
+        {
+            if (_portalPoor.Count == 0 || _portalDone.Contains(id) || !_portalPoor.TryGetValue(w.Portal, out string poor)) continue;
+            if (Units.Get(id) is not { } u || Buildings.Get(w.Portal) is not { } at || at.GetFootprint().DistanceTo(u.X, u.Z) > 5) continue;
+            _portalDone.Add(id);
+            StopPortalTrip(u, poor);
+        }
+        _portalPoor.Clear();
         foreach (var id in _portalDone) _portalWalkers.Remove(id);
         foreach (var ((team, text), n) in _portalNotices) TeamNotice(team, n > 1 ? $"{text} ({n} Einheiten)" : text);
         if (_portalDone.Count > 0) FlushUnits();
@@ -273,7 +272,7 @@ public sealed partial class GameAuthority
     /// </summary>
     bool PortalWalkEnded(Unit u)
     {
-        if (u.PortalTrip == 0) return false;
+        if (u.PortalTrip == 0) return BoatWalkEnded(u); // 0.40: on the way to a ship (GameAuthority.Ships.cs)
         if (!_portalWalkersRestored) RestorePortalWalkers();
         if (!_portalWalkers.TryGetValue(u.Id, out var w) || w.Portal != u.PortalTrip)
         {
@@ -308,11 +307,10 @@ public sealed partial class GameAuthority
         var home = Buildings.Get(portal.PortalHome);
         if (!PayPortalFee(team, PortalFee(team, unit: true), out string missing))
         {
-            StopPortalTrip(u, string.Format(PortalRules.TextMissing, missing));
+            StopPortalTrip(u, _portalPoor[portal.Id] = string.Format(PortalRules.TextMissing, missing));
             return;
         }
-        var (ax, az) = PortalRules.Arrival(home, ++_portalSlot, DoorOf(home)?.Rotation ?? -1);
-        var (x, z) = FreeSpot(ax, az);
+        var (x, z, _) = PortalArrivalSpot(home, _portalSlot++); // 0.40: in front of the gate, free and reachable (GameAuthority.PortalGate.cs)
         Reset(u, UnitOrder.Move);
         u.PortalTrip = 0;
         u.X = x;
@@ -325,6 +323,9 @@ public sealed partial class GameAuthority
         Sink?.Broadcast(new PortalTravelEvent(0, u.Id, portal.Id, home.Id, x, z));
         PortalUsed?.Invoke(0, u.Id, portal.Id, home.Id);
     }
+
+    /// <summary>0.40: portals whose store could not pay a unit in this tick, with the notice.</summary>
+    readonly Dictionary<long, string> _portalPoor = new();
 
     void TeamNotice(int team, string text)
     {

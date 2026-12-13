@@ -23,9 +23,11 @@ public sealed class ServerConfig
     public const string BansFileName = "bans.json";
 
     /// <summary>Shown in logs and the status line.</summary>
-    public string Name { get; set; } = "Modulare Sandbox Server";
+    public string Name { get; set; } = "Gnomeworks Server";
     /// <summary>World loaded (or created) by a dedicated server.</summary>
     public string World { get; set; } = "Server";
+    /// <summary>0.40: map type of a world the server creates: continent, inland_sea or islands (MapTypes); an existing world keeps its own.</summary>
+    public string MapType { get; set; } = "continent";
     public int Port { get; set; } = NetConst.DefaultPort;
     /// <summary>Local address to listen on; "" = all interfaces.</summary>
     public string Bind { get; set; } = "";
@@ -87,7 +89,9 @@ public sealed class ServerConfig
         BackupMinutes = double.IsFinite(BackupMinutes) ? Math.Max(0, BackupMinutes) : 0;
         StatusLogSeconds = double.IsFinite(StatusLogSeconds) ? Math.Max(0, StatusLogSeconds) : 0;
         Name ??= "";
+        if (Name == "Modulare Sandbox Server") Name = new ServerConfig().Name; // 0.40: server.json written with the old default name
         World ??= "Server";
+        MapType = ModularSandbox.Game.MapTypes.TryParse(MapType, out var map) ? ModularSandbox.Game.MapTypes.Key(map) : MapType.Trim(); // unknown: reported when a world is created
         Bind ??= "";
         Password ??= "";
         Motd ??= "";

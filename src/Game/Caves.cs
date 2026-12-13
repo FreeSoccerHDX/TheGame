@@ -25,6 +25,15 @@ public sealed class CaveBossDef
     public float SlamDelay { get; set; } = 1.4f;
     /// <summary>Damage to every hero inside the circle when it lands.</summary>
     public float SlamDamage { get; set; } = 22f;
+    // 0.40: the second special attack, a club sweep in front of the boss; takes turns with the slam.
+    /// <summary>Range of the club sweep (m; 0 = the boss only slams). Used when a hero is this close.</summary>
+    public float SweepRadius { get; set; } = 4.6f;
+    /// <summary>Angle of the sweep in front of the boss (degrees).</summary>
+    public float SweepArc { get; set; } = 140f;
+    /// <summary>Seconds between the warning and the hit.</summary>
+    public float SweepDelay { get; set; } = 1.2f;
+    /// <summary>Damage to every hero inside the sector.</summary>
+    public float SweepDamage { get; set; } = 18f;
     /// <summary>Guards of the boss room (enemy kinds).</summary>
     public List<string> Guards { get; set; } = new() { "skeleton" };
 }

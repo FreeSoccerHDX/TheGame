@@ -252,6 +252,12 @@ public sealed partial class GameAuthority
                 if (pile != null) Sink?.Broadcast(new PileUpsertEvent(pile.Clone(), 0));
                 break;
             }
+            case "pileapart": // 0.40: does not join a pile by itself, the merge rounds must (TourPerf40.cs)
+            {
+                var pile = Piles.PutApart(d.X, d.Z, new[] { new ItemStack("item.stone_pickaxe", Math.Clamp(d.Count, 1, 50)) });
+                if (pile != null) Sink?.Broadcast(new PileUpsertEvent(pile.Clone(), 0));
+                break;
+            }
             case "take":
                 foreach (var pile in Piles.Near(d.X, d.Z, 3).ToList())
                     if (Piles.Remove(pile.Id)) Sink?.Broadcast(new PileRemovedEvent(pile.Id));

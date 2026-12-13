@@ -443,6 +443,7 @@ public partial class NetClient : Node, IPlayerDirectory
         session.Terrain = mirror.Terrain; // 0.14: ramps (also applied to the generator below)
         session.Caves = mirror.Caves; // 0.16: cave states
         session.Factions = mirror.Factions; // 0.17: NPC factions
+        session.Boats = mirror.Boats; // 0.40: boats
         session.Teams = mirror.Teams; // 0.19: player factions
         session.Runes = mirror.Runes; // 0.16: rune slots
         session.Progress = mirror.Progress; // 0.16: experience, skills, equipment
@@ -470,7 +471,7 @@ public partial class NetClient : Node, IPlayerDirectory
         Game = new ClientGame
         {
             World = info,
-            Generator = new WorldGenerator(info.Seed, info.Width, info.Height) { Edits = mirror.Terrain },
+            Generator = new WorldGenerator(info.Seed, info.Width, info.Height, MapTypes.Parse(info.MapType)) { Edits = mirror.Terrain },
             Session = session,
             Mirror = mirror,
             Player = start,
@@ -479,7 +480,7 @@ public partial class NetClient : Node, IPlayerDirectory
             ServerVersion = w.GameVersion,
         };
         State = Phase.Playing;
-        GD.Print(FormattableString.Invariant($"[net] welcome: #{w.NetId} '{_self.Name}' colour {_self.ColorIndex} in '{info.Name}' (seed {info.Seed}, {info.Width}x{info.Height}, server {w.GameVersion}) at ({w.Player.X:0.0}, {w.Player.Z:0.0})"));
+        GD.Print(FormattableString.Invariant($"[net] welcome: #{w.NetId} '{_self.Name}' colour {_self.ColorIndex} in '{info.Name}' (seed {info.Seed}, {info.Width}x{info.Height}, map {MapTypes.Key(MapTypes.Parse(info.MapType))}, server {w.GameVersion}) at ({w.Player.X:0.0}, {w.Player.Z:0.0})"));
         GD.Print(FormattableString.Invariant($"[net]   {_players.Count} players, {w.Snapshot?.Nodes.Count ?? 0} changed nodes, {w.Snapshot?.Piles.Count ?? 0} piles, server time {w.ServerTime:0.0} s"));
         Welcomed?.Invoke(Game);
         Changed?.Invoke();

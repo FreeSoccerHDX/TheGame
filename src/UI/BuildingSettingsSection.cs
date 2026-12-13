@@ -92,7 +92,7 @@ public partial class BuildingSettingsSection : PanelContainer, IBuildingWindowSe
     public void ShowFor(Building b, BuildingDef def, WorldSession session)
     {
         _session = session;
-        IReadOnlyList<string> toggles = SmeltRules.Is(def?.Id) ? System.Array.Empty<string>() : BuildingToggleRules.Toggles(def); // 0.39: fuels are switched in FuelSection
+        IReadOnlyList<string> toggles = SmeltRules.HasReserve(def?.Id) ? System.Array.Empty<string>() : BuildingToggleRules.Toggles(def); // 0.39: fuels are switched in FuelSection
         bool prio = BuildingPriorityRules.Applies(def);
         Visible = b != null && b.Construction == null && (prio || toggles.Count > 0);
         if (!Visible)

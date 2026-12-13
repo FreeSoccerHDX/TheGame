@@ -253,6 +253,7 @@ public sealed partial class GameAuthority
         Def("buildings", (v, a) =>
         {
             string filter = ScriptVm.Arg(a, 0) == null ? null : ScriptVm.StrArg(a, 0, "game.buildings");
+            if (filter != null) filter = (BuildingDatabase.Resolve(filter) ?? BuildingDatabase.Resolve("building." + filter))?.Id ?? filter; // 0.40: a retired type counts its replacement
             var list = v.NewTable();
             int n = 0;
             foreach (var b in (Buildings?.All ?? Enumerable.Empty<Building>()).OrderBy(b => b.Id))
@@ -382,13 +383,20 @@ public sealed partial class GameAuthority
         _scriptRng ??= new Random(unchecked(Changes.Seed * 97 + 5));
         double a0 = _scriptRng.NextDouble() * Math.Tau;
         double sx = cx + d, sz = cz;
+        bool found = false; // 0.40: a place from which they can walk to the village (GameAuthority.LandReach.cs)
         for (int i = 0; i < 12; i++)
         {
             double a = a0 + i * Math.Tau / 12;
             double px = cx + Math.Cos(a) * d, pz = cz + Math.Sin(a) * d;
-            if ((GroundAt?.Invoke(px, pz) ?? 1f) <= WaterLevel + 0.3f || InCaveSpace(px, pz)) continue;
+            if ((GroundAt?.Invoke(px, pz) ?? 1f) <= WaterLevel + 0.3f || InCaveSpace(px, pz) || !OnFoot(px, pz, cx, cz)) continue;
             (sx, sz) = (px, pz);
+            found = true;
             break;
+        }
+        if (!found && Reach is { } reach)
+        {
+            if (reach.Spot(cx, cz, a0, d, DryGround) is not { } near) return 0;
+            (sx, sz) = near;
         }
         double hx = cx + (sx - cx) * 0.5, hz = cz + (sz - cz) * 0.5;
         int n = 0;

@@ -184,8 +184,10 @@ public sealed partial class GameAuthority
         if (b == null || b.Construction != null) return true; // the order ends when he is back
         if (b.Def == FoodRules.Mill) return MillCanGrind(b);
         if (b.Def == SawmillRules.Sawmill) return SawmillCanSaw(b);
+        if (b.Def == HarbourRules.Harbour) return HarbourNeeded(b); // 0.40
         if (SmeltRules.Is(b.Def)) return SmeltReady(b) || SmeltFetchable(b); // 0.39
-        if (b.Def == PowerRules.SteamEngine) return !b.Off && (Count(b, PowerRules.SteamFuel) > 0 || b.BurnLeft > 0);
+        if (b.Def == PowerRules.SteamEngine) return !b.Off && (SteamFuelReady(b) || SmeltFetchable(b)); // 0.40: any allowed fuel
+        if (b.Def == FoodRules.Fisher && FishingSiteOf(b) != null) return Room(b, FoodRules.Fish) >= FishingRules.RoomForTrip; // 0.40
         return null;
     }
 

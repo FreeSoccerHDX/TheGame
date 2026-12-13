@@ -11,10 +11,17 @@ public partial class BuildingView
     static readonly string[] ModelNames = { "Model", "Fallback", VillageModels.SiteName };
 
     /// <summary>The site scaffold for a construction site, otherwise the building's model.</summary>
-    static Node3D CreateModelFor(Building b, BuildingDef def)
+    Node3D CreateModelFor(Building b, BuildingDef def)
     {
         if (b?.Construction != null && (RampRules.IsRamp(def) || WayRules.IsLevelSite(def))) // 0.37: levelling sites too
             return RampView.SiteModel(def, VillageRules.Progress(b, def)); // 0.31: a ramp's dig site (RampView.cs), grows with progress
+        if (b?.Construction != null && PierRules.IsPier(def)) return HarbourModels.PierSite(); // 0.40
+        if (b?.Construction != null && def != null) // 0.40: every site of a type is a copy of one baked scaffold (building it took 2-6 ms each)
+        {
+            var site = CopyOf("site:" + def.Id, () => SitePrototype(def));
+            VillageModels.SetProgress(site, VillageRules.Progress(b, def));
+            return site;
+        }
         var model = b?.Construction != null ? VillageModels.Site(def, VillageRules.Progress(b, def)) : CreateModel(def);
         StaticBatch.Bake(model); // 0.31: the plain parts as one mesh per look (StaticBatch.cs)
         return model;

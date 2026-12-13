@@ -226,7 +226,7 @@ public static class FoodModels
             Box(root, new Vector3(0.07f, 0.3f, 0.03f), FishSkin, new Vector3(x, 0.78f, -0.85f));
         Cyl(root, 0.015f, 0.025f, 1.9f, Wood, new Vector3(-0.85f, 0.95f, -0.7f), new Vector3(-20, 0, 15), 5);
         Cyl(root, 0.2f, 0.16f, 0.22f, WoodLight, new Vector3(-0.7f, 0.11f, -0.85f), null, 8); // bucket
-        Box(root, new Vector3(0.3f, 0.02f, 0.3f), Water, new Vector3(-0.7f, 0.21f, -0.85f));
+        Cyl(root, 0.17f, 0.17f, 0.02f, Water, new Vector3(-0.7f, 0.225f, -0.85f), null, 8); // 0.40: a disc just above the rim (was a square in its plane: flicker)
         return root;
     }
 

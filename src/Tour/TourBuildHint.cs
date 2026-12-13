@@ -33,7 +33,7 @@ public partial class Main
         var rig = _world.Rig;
         try
         {
-            // 1) Blocked spot: the hero stands there.
+            // 1) Blocked spot: a chest stands there. 0.40: the hero on the spot himself is no obstacle any more, he walks out first.
             var flat = FindFlat(p.WorldX - 50, p.WorldZ + 40) ?? (p.WorldX, p.WorldZ);
             _world.TeleportPlayer(Math.Floor(flat.X) + 0.5, Math.Floor(flat.Z) + 0.5);
             rig.ZoomTo(22f, 55f);
@@ -48,12 +48,21 @@ public partial class Main
             menu.PointerOverride = pointer;
             await Wait(0.2);
             await Frames(2);
+            bool ownFree = menu.Problem == null && menu.CursorHintText == "";
+            var blocker = _session.Buildings.Add(new Building { Def = chestDef.Id, X = px, Z = pz, Team = VillageRules.DefaultTeam, Owner = "test" });
+            await Wait(1.2); // he steps out of it, the camera follows
+            rig.SnapToTarget();
+            await Frames(2);
+            menu.PointerOverride = pointer = CellScreen(chestDef, px, pz, 0);
+            await Wait(0.2);
+            await Frames(2);
             string problem = menu.Problem, hint = menu.CursorHintText;
             var rect = menu.CursorHintRect;
             bool beside = rect.Size.X > 0 && rect.Position.X > pointer.X && rect.Position.X - pointer.X < 60 && Math.Abs(rect.Position.Y - pointer.Y) < 40
                           && !rect.HasPoint(pointer);
             await Shot(dir, "build_hint_blocked");
-            GD.Print($"[auto] buildhint: blocked spot problem '{problem}', hint '{hint}' red {menu.CursorHintBlocked}, beside the cursor {beside} ({rect.Position - pointer}) ok={problem != null && hint == problem && menu.CursorHintBlocked && beside}");
+            _session.Buildings.Remove(blocker.Id);
+            GD.Print($"[auto] buildhint: the hero himself is no obstacle {ownFree}, blocked spot problem '{problem}', hint '{hint}' red {menu.CursorHintBlocked}, beside the cursor {beside} ({rect.Position - pointer}) ok={ownFree && problem != null && hint == problem && menu.CursorHintBlocked && beside}");
 
             // 2) Far free spot: neutral info; a free spot in reach: no hint.
             string farHint = "";

@@ -25,6 +25,8 @@ public partial class Main
         public long Site;
         public PendingPlacement Place;
         public bool Walking;
+        /// <summary>0.40: the hero stood on the spot himself and walks out of it.</summary>
+        public bool Aside;
         public double WalkX, WalkZ;
         public ulong SentAt;
         /// <summary>0.34: an upgrade or tear-down was asked for: wait until this time (ms) for the authority to start it.</summary>
@@ -54,6 +56,7 @@ public partial class Main
         if (_constructionBound) return;
         _constructionBound = true;
         _hud.Build.PlacedByClick += OnPlacedByClick;
+        _hud.Build.StepAside = HeroStepsAside; // 0.40: a wall line over the hero (MainStepAside.cs)
         _hud.Build.PlacementDeferred += OnPlacementDeferred; // 0.13: beyond the reach: walk there first
         _hud.Build.DemolishRequested += QueueDemolished; // 0.34: the hero tears it down himself; 0.39: one after the other (MainDemolish.cs)
         _hud.Build.DemolishDeferred += OnDemolishDeferred; // 0.39: beyond the reach: he walks there
@@ -238,7 +241,8 @@ public partial class Main
             return;
         }
         var f = pp.Footprint;
-        if (PlacementWalk.Arrived(f, p.WorldX, p.WorldZ))
+        bool inside = p.StandsIn(def, f, pp.Level) || e.Aside && p.HasTarget && f.DistanceTo(p.WorldX, p.WorldZ) < StandRules.Clear; // 0.40: he walks out first
+        if (PlacementWalk.Arrived(f, p.WorldX, p.WorldZ) && !inside)
         {
             if (p.HasTarget) p.ClearTarget();
             string problem = _hud.Build.PlaceDeferred(pp);
@@ -258,6 +262,7 @@ public partial class Main
         if (!e.Walking)
         {
             (e.WalkX, e.WalkZ) = PlacementWalk.ApproachPoint(f, p.WorldX, p.WorldZ);
+            if (inside && p.SpotBeside(new[] { f }) is { } spot) (e.WalkX, e.WalkZ, e.Aside) = (spot.X, spot.Z, true); // 0.40
             p.WalkTo(e.WalkX, e.WalkZ, -1, true);
             e.Walking = true;
             return;

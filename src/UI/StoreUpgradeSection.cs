@@ -93,8 +93,7 @@ public partial class StoreUpgradeSection : PanelContainer
         {
             string kind = b.UpgradeKind;
             string what = kind != null ? $"{StoreRules.KindName(kind)} → Stufe {StoreRules.LevelOf(b, kind) + 1}" : "Ausbau";
-            float total = kind != null ? StoreRules.Seconds(kind, StoreRules.LevelOf(b, kind) + 1) : 1f;
-            _bar.Value = System.Math.Clamp(b.Upgrade.Value / System.Math.Max(0.1f, total), 0, 1);
+            _bar.Value = UpgradeRules.Progress(b, def);
             string missing = UpgradeSupplyRules.MissingText(b);
             _detail.Text = line + $"\nWird ausgebaut: {what}"
                 + (missing.Length > 0 ? $"\n{UpgradeSupplyRules.TextMissing}: {missing} (reserviert, Träger bringen es)" : $" – {(int)(_bar.Value * 100)} %");

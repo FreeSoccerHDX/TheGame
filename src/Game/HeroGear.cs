@@ -38,7 +38,7 @@ public static class GearRules
     public const string TextNotGear = "Das ist weder Waffe noch Werkzeug";
     public const string TextBagFull = "Inventar voll – der Gegenstand bleibt im Platz";
     public const string TextEmptySlot = "Der Platz ist leer";
-    public const string TextNoArrows = "Keine Pfeile mehr – der Held kämpft mit seinem Werkzeug";
+    public const string TextNoArrows = "Keine Pfeile mehr – der Held kämpft mit seinem Werkzeug"; // 0.40: the notice adds where arrows are made
     public const string TextHint = "Waffe und Werkzeuge brauchen keinen Platz im Inventar. Werkzeuge werden bei der passenden Arbeit von selbst benutzt.";
 
     public static string SlotName(int slot) => slot >= 0 && slot < SlotCount ? Names[slot] : "";

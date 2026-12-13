@@ -79,10 +79,13 @@ public static class PowerRules
     /// <summary>0.16: speed multiplier of an industry building at this power satisfaction (1 unpowered … 1 + IndustryBoost).</summary>
     public static double SpeedFactor(float satisfaction) => 1.0 + IndustryBoost * Math.Clamp(satisfaction, 0f, 1f);
 
-    /// <summary>Seconds one unit of fuel keeps this generator running (steam engine: logs only), 0 = no fuel.</summary>
+    /// <summary>
+    /// Seconds one unit of fuel keeps this generator running, 0 = no fuel. 0.40: the steam engine burns the fuels of the
+    /// Schmelze (SmeltRules.Fuels), each as many times longer as a log (coal 112.5, charcoal 75, logs 30, sticks 11.25 s).
+    /// </summary>
     public static double FuelSecondsOf(BuildingDef def, string item)
     {
-        if (def?.Id == SteamEngine) return item == SteamFuel ? SteamSecondsPerLog : 0;
+        if (def?.Id == SteamEngine) return SmeltRules.IsFuel(item) ? SteamSecondsPerLog * SmeltRules.BurnSeconds(item) / SmeltRules.BurnSeconds(SteamFuel) : 0;
         return item != null && FuelSeconds.TryGetValue(item, out var s) ? s : 0;
     }
 
@@ -95,7 +98,7 @@ public static class PowerRules
         double sum = 0;
         if (b?.Storage == null) return 0;
         foreach (var s in b.Storage)
-            if (s != null && s.Count > 0) sum += s.Count * FuelSecondsOf(b, def, s.Item);
+            if (s != null && s.Count > 0 && !SmeltRules.Unwanted(b, s.Item)) sum += s.Count * FuelSecondsOf(b, def, s.Item);
         return sum;
     }
 
@@ -257,7 +260,9 @@ public sealed partial class GameAuthority
     /// <summary>Takes the next fuel item out of the storage into the fire with <paramref name="carry"/> seconds already used; false = none.</summary>
     bool LightNext(Building b, BuildingDef def, double carry)
     {
-        var slot = b.Storage?.FirstOrDefault(s => s != null && s.Count > 0 && PowerRules.FuelSecondsOf(def, s.Item) > 0);
+        // 0.40: a building with a fuel order (Dampfmaschine) burns the first allowed fuel of it.
+        string next = SmeltRules.HasFuelOrder(def.Id) ? SmeltRules.NextToBurn(b, i => StoredCount(b, i)) : null;
+        var slot = b.Storage?.FirstOrDefault(s => s != null && s.Count > 0 && (SmeltRules.HasFuelOrder(def.Id) ? s.Item == next : PowerRules.FuelSecondsOf(def, s.Item) > 0));
         if (slot == null)
         {
             if (b.BurnItem != null || b.BurnLeft != 0)

@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace ModularSandbox.Game;
 
-// 0.37 portals ("Portal", building.portal, 3×3, build menu "Dorf", age "Dorf"; authority: src/Net/GameAuthority.Portals.cs).
+// 0.37 portals ("Portal", building.portal, 3×3, 0.40: 6×3 with a walk-through gate, build menu "Dorf", age "Dorf"; authority: src/Net/GameAuthority.Portals.cs).
 //
 // Travel: the hero clicks an own (or clan) portal; the window lists every other finished portal of the clan within the
 // range (default 400 m, research raises it) sorted by distance, plus the portal's bound home portal ("Heimportal",
@@ -19,6 +19,7 @@ namespace ModularSandbox.Game;
 // builder. Portals can be destroyed (DefenseRules.Destructible); bandits within AttackRadius attack them, 0.38 also raiders
 // of NPC factions hostile to the portal's team and wolves within AnimalAttackRadius (never neutral or friendly factions).
 // 0.38: a unit's trip (Unit.PortalTrip) is saved; HomeProblem/UnitTripProblem name why units cannot travel.
+// 0.40: PortalGate.cs (the gate, walking in, the warm-up before a hero's trip).
 public static class PortalRules
 {
     public const string Portal = "building.portal";
@@ -169,15 +170,23 @@ public static class PortalRules
         return HomeProblem(portal, get, mayUse);
     }
 
-    /// <summary>Where a traveller arrives: in front of the portal (0.39: its front side, turned with it; <paramref name="rotation"/> = the side used instead when the front is covered), spread by <paramref name="slot"/>.</summary>
+    /// <summary>Places in front of a portal where travellers arrive: five side by side, three rows.</summary>
+    public const int ArrivalSlots = 15;
+    /// <summary>0.40: places beside the middle of the gate, the middle itself first (before 0.40 the first one was 1.8 m aside).</summary>
+    static readonly int[] ArrivalLanes = { 0, 1, -1, 2, -2 };
+
+    /// <summary>
+    /// Where a traveller arrives: in front of the portal (0.39: its front side, turned with it; <paramref name="rotation"/> =
+    /// the side used instead when the front is covered). 0.40: slot 0 is exactly before the middle of the gate, the
+    /// next ones beside it, then the rows behind.
+    /// </summary>
     public static (double X, double Z) Arrival(Building to, int slot = 0, int rotation = -1)
     {
         var f = to.GetFootprint();
         var (dx, dz) = MineRules.Front(rotation >= 0 ? rotation : to.Rotation);
-        int i = Math.Max(0, slot);
-        double side = (i % 5 - 2) * 0.9;
-        double back = 1.4 + (i / 5) * 0.9;
-        double o = (dx != 0 ? f.W : f.D) * 0.5 + back;
+        int i = Math.Max(0, slot) % ArrivalSlots;
+        double side = ArrivalLanes[i % ArrivalLanes.Length] * 0.9;
+        double o = (dx != 0 ? f.W : f.D) * 0.5 + 1.2 + (i / ArrivalLanes.Length) * 0.9;
         return (f.CenterX + dx * o - dz * side, f.CenterZ + dz * o + dx * side);
     }
 

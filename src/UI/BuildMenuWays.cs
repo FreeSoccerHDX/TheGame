@@ -60,6 +60,7 @@ public partial class BuildMenu
             HideWayLabels();
             return;
         }
+        _wayLabels.RemoveAll(l => !IsInstanceValid(l)); // 0.40: freed with the world they were in (no labels after loading another one)
         for (int i = 0; i < labels.Length; i++)
         {
             while (_wayLabels.Count <= i)
@@ -169,7 +170,7 @@ public partial class BuildMenu
         string where = s.Kind switch
         {
             StairsRules.LandingKind.Platform => "Plattform",
-            StairsRules.LandingKind.Walkway => "Wehrgang",
+            StairsRules.LandingKind.Walkway => "Mauer",
             StairsRules.LandingKind.Ground => "Kante",
             _ => "",
         };

@@ -12,7 +12,8 @@ namespace ModularSandbox.UI;
 /// 0.37 window "Portal": opened by using a finished portal (click). Shows the trip fee (green what the village store
 /// has, red what lacks), the bound Heimportal and every other portal of the village or clan, nearest first: those in
 /// range (and the Heimportal at any distance) have "Reisen", every one can be bound as Heimportal ("Lösen" unbinds).
-/// Sends PortalCommand; the server checks everything. Closes on Esc, when the hero walks away or after the trip.
+/// Sends PortalCommand; the server checks everything. Closes on Esc, when the hero walks away or when a trip starts
+/// (0.40: it warms up first, GameAuthority.PortalGate.cs).
 /// Created by Main.BindPortals as child "Portal" of the HUD.
 /// </summary>
 public partial class PortalWindow : Control
@@ -83,7 +84,7 @@ public partial class PortalWindow : Control
         _info = CraftingStyle.Text("", 14, UiTheme.TextDim);
         col.AddChild(_info);
 
-        col.AddChild(Caption("Kosten je Reise (Dorflager, dann Rucksack)"));
+        col.AddChild(Caption("Kosten je Reise, fällig bei der Abreise (Dorflager, dann Rucksack)"));
         _fee = UiTables.CostRows(Array.Empty<BuildCost>(), null, 14);
         _fee.TooltipText = "Kosten einer Reise des Helden\nNahrung zählt jedes Essen nach seinem Nahrungswert.\nGrün: genug im Dorflager, rot: fehlt (vorhanden/nötig).\nForschung im Dorfzentrum und im Labor macht Reisen billiger.";
         _fee.MouseFilter = MouseFilterEnum.Pass;
@@ -114,7 +115,7 @@ public partial class PortalWindow : Control
         _empty.CustomMinimumSize = new Vector2(520, 0);
         _rows.AddChild(_empty);
 
-        _hint = CraftingStyle.Text("Arbeiter und Soldaten: auswählen und mit Rechtsklick auf dieses Portal schicken – sie reisen zum Heimportal (je ein Viertel der Gebühr).", 13, UiTheme.TextDim);
+        _hint = CraftingStyle.Text("Mit Heimportal: einfach in das Tor gehen (Rechtsklick auf das Portal). Weggehen oder ein Treffer bricht das Aufladen ab.\nArbeiter und Soldaten: auswählen und mit Rechtsklick auf dieses Portal schicken – sie reisen zum Heimportal (je ein Viertel der Gebühr).", 13, UiTheme.TextDim);
         _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _hint.CustomMinimumSize = new Vector2(540, 0);
         col.AddChild(_hint);

@@ -11,7 +11,9 @@
 // perRoomMin/Max monsters per ordinary room, picked from "enemies" (kind of data/enemies.json, weight, and
 //                minDepth: 0 = from the first room, 1 = only in the deepest rooms)
 // boss           kind, ground slam every slamEvery seconds when a hero is within slamRange: a warning circle of
-//                slamRadius for slamDelay seconds, then slamDamage to every hero inside; guards in the boss room
+//                slamRadius for slamDelay seconds, then slamDamage to every hero inside; guards in the boss room;
+//                0.40: in turns with a club sweep (sweepRadius, sweepArc degrees in front of him, sweepDelay,
+//                sweepDamage; sweepRadius 0 = none)
 // loot           the chest in the boss room once the boss fell (item, min..max, chance); runeChance: chance of a
 //                rune (hook CaveRules.RuneLoot, connected to the runes after the 0.16 merge)
 // respawnSeconds world seconds after clearing until monsters move in again (0 = never)
@@ -46,6 +48,10 @@
     "slamRadius": 3.6,
     "slamDelay": 1.4,
     "slamDamage": 22,
+    "sweepRadius": 4.6,
+    "sweepArc": 140,
+    "sweepDelay": 1.2,
+    "sweepDamage": 18,
     "guards": [ "skeleton" ],
   },
   "loot": [

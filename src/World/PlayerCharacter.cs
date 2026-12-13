@@ -57,6 +57,8 @@ public partial class PlayerCharacter : Node3D
     /// <summary>0.34: the hero runs at sprint speed this frame (tests).</summary>
     public bool Sprinting { get; private set; }
 
+    /// <summary>0.40: <see cref="HeroOrders"/> for other parts (cave mouths).</summary>
+    public bool TakesOrders => HeroOrders;
     /// <summary>0.34: own hero orders (walk, act) are allowed: not in the free camera unless the hero is selected there.</summary>
     bool HeroOrders => _view.Rig?.FreeMode != true || FreeCamSelected;
     /// <summary>0.16: "interact" on world objects of other parts (cave entrances) before the worker selection (true = consumed).</summary>
@@ -240,9 +242,16 @@ public partial class PlayerCharacter : Node3D
         using var prof = ModularSandbox.Game.Profiler.Scope("hero"); // 0.15 profiler; 0.31 with sub-sections
         float dt = (float)delta;
         _time += dt;
+        if (UpdateAboard(dt, delta)) // 0.40: the ship carries him (PlayerAboard.cs)
+        {
+            UpdateDeath(dt);
+            return;
+        }
         Vector2 wish;
         bool sprint, moveInput;
         using (ModularSandbox.Game.Profiler.Scope("hero.input")) wish = ReadWish(delta, out sprint, out moveInput);
+        UpdateLeaving(dt); // 0.40 (PlayerStepAside.cs)
+        _leapInput = moveInput; // 0.40: a jump goes over the edge of a wall only with the movement keys (PlayerLevels.cs)
         if (UpdateGathering(dt, delta, moveInput)) wish = Vector2.Zero;
 
         using (ModularSandbox.Game.Profiler.Scope("hero.move"))
@@ -253,6 +262,7 @@ public partial class PlayerCharacter : Node3D
             if (sprint && !CanSprint) sprint = false; // 0.34: a toggled sprint stays latched and resumes by itself
             Sprinting = sprint && wish != Vector2.Zero;
             float max = Swimming ? (sprint ? SwimFastSpeed : SwimSpeed) : (sprint ? RunSpeed : WalkSpeed);
+            max *= _attackPace; // 0.40: swinging on the move, closing in on an enemy (PlayerCombat.cs)
             max *= VitalsSpeedFactor * HeroMoveFactor; // 0.16: "Laufgeschwindigkeit" (PlayerRunes.cs)
             if (!Swimming && _view != null) max *= _view.Ways.PathFactor(WorldX, WorldZ); // 0.37: faster on paths (Ways.cs)
             if (!Swimming && depth > 0f) max *= Mathf.Lerp(1f, 0.5f, Mathf.Clamp(depth / SwimEnterDepth, 0f, 1f));
@@ -374,6 +384,7 @@ public partial class PlayerCharacter : Node3D
         const float probe = 0.5f;
         float ahead = GroundAt(WorldX + dir.X * probe, WorldZ + dir.Y * probe);
         if (WaterLevel - ahead > SwimLeaveDepth) return 1f; // deep water: swim
+        if (Swimming && Game.PierDecks.Shown?.Has(WorldX + dir.X * probe, WorldZ + dir.Y * probe) == true) return 1f; // 0.40: up onto a pier
         float grade = (ahead - ground) / probe;
         if (grade > MaxGrade) return 0f;
         if (Swimming) return 1f;
@@ -408,7 +419,7 @@ public partial class PlayerCharacter : Node3D
 
     float TargetElevation(float ground) => Swimming
         ? WaterLevel - CharacterModel.ChestHeight + 0.06f + Mathf.Sin(_time * 2.1f) * 0.03f
-        : ground;
+        : ground + GateLift(ground); // 0.40: the floor of a portal's gate (PlayerGate.cs)
 
     void UpdateFacing(float dt)
     {
@@ -478,7 +489,7 @@ public partial class PlayerCharacter : Node3D
             GetViewport().SetInputAsHandled();
             return;
         }
-        if (WorldInteract != null && e.IsActionPressed("interact") && WorldInteract(ScreenOf(e))) // 0.16: cave entrances, exits, chests
+        if (WorldInteract != null && HeroOrders && Ship == null && e.IsActionPressed("interact") && WorldInteract(ScreenOf(e))) // 0.16: cave entrances, exits, chests
         {
             GetViewport().SetInputAsHandled();
             return;
@@ -486,6 +497,16 @@ public partial class PlayerCharacter : Node3D
         if (UnitInput != null && UnitInput(e))
         {
             GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (!HeroOrders && e.IsActionPressed("interact") && FreeCameraUse != null && !InCave && FreeCameraUse(PickBuilding(ScreenOf(e)))) // 0.40: "Gedankenlenkung" works in the free camera too
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (Ship != null) // 0.40
+        {
+            AboardInput(e);
             return;
         }
         if (!HeroOrders) return; // free camera (0.13): no own orders for the hero (worker orders above still work); 0.34: unless he is selected
@@ -503,6 +524,12 @@ public partial class PlayerCharacter : Node3D
             StopDrinking();
             StopUsing();
             StopPullSapling(); // 0.34 (PlayerSaplingPull.cs)
+            StopAttack(); // 0.40: before, the chase took the new target over again
+            if (ClickPortal(ScreenOf(e))) // 0.40: an own portal: into its gate (PlayerGate.cs)
+            {
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             PickTarget(ScreenOf(e), true);
             _clickHeld = true;
             _repick = 0.15;

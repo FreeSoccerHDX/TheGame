@@ -74,6 +74,7 @@ public sealed class PlayerVitals
     {
         if (!(seconds > 0) || !double.IsFinite(seconds)) return;
         b ??= Balancing.Current;
+        UpdateMeal(seconds); // 0.40: a meal helps for a short time
         int empty = (Food <= 0f ? 1 : 0) + (Water <= 0f ? 1 : 0);
         float h = Health;
         if (empty > 0)
@@ -89,7 +90,47 @@ public sealed class PlayerVitals
         Set(Food, Water, h);
     }
 
-    public PlayerVitals Clone() => new() { Food = Food, Water = Water, Health = Health };
+    public PlayerVitals Clone() => new() { Food = Food, Water = Water, Health = Health, MealSeconds = MealSeconds, MealRegen = MealRegen };
+
+    // ---------------------------------------------------------------- 0.40: the meal buff (MealBuff.cs)
+
+    float _mealSeconds, _mealRegen;
+
+    /// <summary>0.40: seconds the last meal still helps (0 = none; missing in older player files).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public float MealSeconds
+    {
+        get => _mealSeconds;
+        set => _mealSeconds = float.IsFinite(value) ? Math.Clamp(value, 0f, MealRules.MaxSeconds) : 0f;
+    }
+
+    /// <summary>0.40: extra health per second while <see cref="MealSeconds"/> runs.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public float MealRegen
+    {
+        get => _mealRegen;
+        set => _mealRegen = float.IsFinite(value) ? Math.Clamp(value, 0f, MealRules.MaxRegen) : 0f;
+    }
+
+    /// <summary>0.40: starts, replaces or (0, 0) ends the meal buff.</summary>
+    public void SetMeal(float seconds, float regen)
+    {
+        MealSeconds = seconds;
+        MealRegen = MealSeconds > 0f ? regen : 0f;
+    }
+
+    /// <summary>0.40: the meal works now: time left, nobody starving or parched, not defeated.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool MealWorks => MealSeconds > 0f && MealRegen > 0f && Food > 0f && Water > 0f && Health > 0f;
+
+    /// <summary>0.40: the meal's share of UpdateHealth: adds its health and lets its time run out.</summary>
+    void UpdateMeal(double seconds)
+    {
+        if (MealSeconds <= 0f) return;
+        float share = (float)Math.Min(seconds, MealSeconds);
+        if (MealWorks && Health < Max) Set(Food, Water, Health + MealRegen * share);
+        SetMeal(MealSeconds - share, MealRegen);
+    }
 
     static float Sanitize(float value) => float.IsFinite(value) ? Math.Clamp(value, 0f, Max) : Max;
 }

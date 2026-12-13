@@ -79,9 +79,9 @@ public partial class MainMenu : Control
         margin.AddChild(col);
         _col = col;
 
-        col.AddChild(UiTheme.Label("MODULARE SANDBOX", 54, UiTheme.Text, bold: true));
-        col.AddChild(UiTheme.Label("Bauen · Erkunden · Automatisieren — Prototyp", 20, UiTheme.TextDim));
-        col.AddChild(UiTheme.Spacer(34));
+        col.AddChild(GameLogo.Title(112, 60)); // 0.40: "Gnomeworks"
+        col.AddChild(UiTheme.Label("Bauen · Erkunden · Automatisieren", 20, UiTheme.TextDim));
+        col.AddChild(UiTheme.Spacer(22));
 
         // Both pages share one area of fixed height, so the title does not move when switching.
         var pages = new Control { CustomMinimumSize = new Vector2(360, PageHeight), MouseFilter = MouseFilterEnum.Ignore };

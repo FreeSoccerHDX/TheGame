@@ -1,5 +1,5 @@
 #!/bin/sh
-# Modulare Sandbox - dedizierter Server (Linux, z. B. Ubuntu). Ohne Godot und ohne .NET: das Spiel bringt beides mit.
+# Gnomeworks - dedizierter Server (Linux, z. B. Ubuntu). Ohne Godot und ohne .NET: das Spiel bringt beides mit.
 #
 #   ./start-server.sh [--config=/pfad/server.json] [--world=Name] [--port=7777] [--no-console] ...
 #

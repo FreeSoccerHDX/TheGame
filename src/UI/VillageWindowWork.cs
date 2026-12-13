@@ -155,7 +155,7 @@ public partial class VillageWindow
                 if (sites.Count < 6) sites.Add(new TableRow(def.Name, $"{VillageRules.Progress(b, def) * 100:0} %"));
                 continue;
             }
-            if (DefenseRules.IsWall(def) || WayRules.IsPath(def) || def.Category == "Deko") continue;
+            if (DefenseRules.IsWall(def) || WayRules.IsStrip(def) || def.Category == "Deko") continue;
             var k = kinds.GetValueOrDefault(def.Name);
             kinds[def.Name] = (k.Count + 1, k.Crew + crew.GetValueOrDefault(b.Id), k.Slots + UpgradeRules.WorkerSlots(b, def));
         }

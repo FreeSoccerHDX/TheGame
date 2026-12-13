@@ -189,7 +189,12 @@ public sealed partial class GameAuthority
         /// <summary>0.39: ways to marked nodes not found in a row, and no marks for this worker until then (GameAuthority.ClearMarks.cs).</summary>
         public int ClearFails;
         public double ClearPause;
+        /// <summary>0.40: taken out of a building with "Rausholen": nothing but the player gives him work until then (KickOut, JobHeld).</summary>
+        public double HoldUntil = double.NegativeInfinity;
     }
+
+    /// <summary>0.40: the player took this worker out of a building a moment ago ("Rausholen"): the board, squads and substitutes leave him alone; any new order ends it.</summary>
+    bool JobHeld(Unit u) => _jobStates.TryGetValue(u.Id, out var s) && s.HoldUntil > JobTime;
 
     readonly Dictionary<long, JobState> _jobStates = new();
     readonly Dictionary<string, WorkplaceTick> _workplaceTicks = new();
@@ -221,6 +226,7 @@ public sealed partial class GameAuthority
         }
         st.WasAuto = u.Auto;
         st.WaitSince = double.NaN; // 0.34
+        st.HoldUntil = double.NegativeInfinity; // 0.40
         st.IdleReason = null; // 0.36
         st.AtWork = false;
         st.HasMove = false;
@@ -721,7 +727,7 @@ public sealed partial class GameAuthority
                 board.Jobs.Add(new OpenJob { Cat = JobCategory.Build, Order = UnitOrder.Build, Target = b.Id, Tag = "build", X = f.CenterX, Z = f.CenterZ, Slots = UpgradeRules.Builders, Urgency = 0.55 });
             else if (UpgradeJobOpen(b)) // 0.15: a running upgrade is built like a site ("Bauen"; GameAuthority.Upgrades.cs)
                 board.Jobs.Add(new OpenJob { Cat = JobCategory.Build, Order = UnitOrder.Build, Target = b.Id, Tag = "build", X = f.CenterX, Z = f.CenterZ, Slots = UpgradeRules.Builders, Urgency = 0.6 });
-            else if (UpgradeRunning(b) && b.UpgradeWait != null) // 0.36: reserved materials go from a store to the building (GameAuthority.Economy36.cs)
+            else if (UpgradeRunning(b) && !UpgradeWaits(b) && b.UpgradeWait != null) // 0.36: reserved materials go from a store to the building (GameAuthority.Economy36.cs)
                 foreach (var (item, n) in b.UpgradeWait)
                     if (n > 0)
                         board.Jobs.Add(new OpenJob { Cat = JobCategory.Transport, Order = UnitOrder.Carry, Target = b.Id, Item = item, Tag = item, X = f.CenterX, Z = f.CenterZ,
@@ -772,15 +778,17 @@ public sealed partial class GameAuthority
             foreach (var pile in Piles.All)
             {
                 if (pile.Items == null || pile.Items.Count == 0) continue;
-                bool ok = true;
+                // 0.40: a pile with a tool or a piece of loot in it is cleared of everything the store takes (it was left whole).
+                int goods = 0;
                 foreach (var e in pile.Items)
-                    if (e == null || e.Count <= 0 || !VillageRules.CanDeposit(e.Item)) ok = false;
-                if (!ok || !DropOffWithin(board, pile.X, pile.Z, JobRules.HaulRadius)) continue;
+                    if (e != null && e.Count > 0 && VillageRules.CanDeposit(e.Item)) goods = (int)Math.Min(1_000_000L, (long)goods + e.Count);
+                if (goods == 0 || !DropOffWithin(board, pile.X, pile.Z, JobRules.HaulRadius)) continue;
                 // 0.32 (playtest "no saplings anywhere"): haul what has room, saplings first. Before, the job always named the
                 // pile's first item (the sticks of a felled tree): once the sticks were full every felling pile was blocked
                 // and the saplings in it never reached the store, so foresters had nothing to plant.
                 string item = PileHaulItem(board.Team, pile, room);
-                board.Jobs.Add(new OpenJob { Cat = JobCategory.Transport, Order = UnitOrder.Haul, Target = pile.Id, Tag = "pile", Item = item ?? pile.Items[0].Item, X = pile.X, Z = pile.Z, Slots = 1,
+                board.Jobs.Add(new OpenJob { Cat = JobCategory.Transport, Order = UnitOrder.Haul, Target = pile.Id, Tag = "pile", Item = item ?? pile.Items[0].Item, X = pile.X, Z = pile.Z,
+                    Slots = Math.Clamp((goods + UnitRules.CarryCapacity - 1) / UnitRules.CarryCapacity, 1, PileCarriers), // 0.40: merged piles are big: several carriers
                     Urgency = item != null && ForestryRules.IsSapling(item) ? JobRules.SaplingHaulUrgency : 0.2 });
             }
         }
@@ -798,7 +806,7 @@ public sealed partial class GameAuthority
         string first = null;
         foreach (var e in pile.Items)
         {
-            if (e == null || e.Count <= 0 || string.IsNullOrEmpty(e.Item)) continue;
+            if (e == null || e.Count <= 0 || string.IsNullOrEmpty(e.Item) || !VillageRules.CanDeposit(e.Item)) continue; // 0.40
             int free;
             if (room == null) free = FreeOf(team, e.Item, fresh: false);
             else if (!room.TryGetValue(e.Item, out free)) room[e.Item] = free = FreeOf(team, e.Item, fresh: false);

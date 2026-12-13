@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 52 / 52 Stufen erledigt** (Version 0.39.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
+**Stand: 52 / 52 Stufen erledigt** (Version 0.40.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt · ✖ gestrichen
 
@@ -253,6 +253,15 @@ kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
 
 **0.39 – Schmelze, Abreißen und Arbeit.** Schmelze und Köhlerei, Werkzeugmacher nach Bedarf, feste Eingänge, Bezahlen aus Lager und Rucksack, Abreißen mit Entf und Markierungen, sofortiger Ladebildschirm, Absturzbericht, Reiter „Arbeit“ im Dorfzentrum.
 - **Gebäude:** Kriegsakademie 6×6, Holzfällerhütte 4×4 (alte Welten werden einmal umgestellt, Sicherung „vor-groesse-039“); Rohholzkosten aller Gebäude verdoppelt, Altbauten geben den alten Preis zurück; Förster und Werkzeugmacher im Reiter „Produktion“.
+
+**0.40 – Gnomeworks, Wasser und Held.** Das Spiel heißt Gnomeworks. Schiffe, Häfen, Stege und Fischerboote, neue Kartentypen, bessere Wege und Kämpfe des Helden, Portale zum Hindurchgehen, flüssige Bauvorschau.
+- **Wasser:** Hafen, Segelboot und Handelsschiff, Stege, Fahrten über große Meere mit Held, Arbeitern und Soldaten an Bord; eigener Baumenü-Reiter „Wasser“.
+- **Fischer:** fahren mit Booten hinaus; Fischgründe hängen von der Tiefe ab und erholen sich.
+- **Karten:** Kontinent, Mittelmeer und Inselwelt mit Vorschau im Fenster „Neue Welt“.
+- **Held:** lange Wege ohne Stocken, baut von außen, klickt Höhlen an, trifft fliehende Gegner, springt von Mauern.
+- **Höhlen:** Bosse mit zwei klar angekündigten Spezialangriffen, Schritte, Gegner am ganzen Körper treffbar.
+- **Dorf:** Minen-Ausbau „Fokus“, gemeinsame Ausbauten im Dorfzentrum, Abrissmaterial für den, der arbeitet, Brennstoff-Menü der Dampfmaschine.
+- **Mauern und Portale:** eine begehbare Steinmauer, Wehrgang über Tore und durch Türme, Portale 6×3 mit Aufladen und Lichtstrahl.
 
 ## Reihenfolge der nächsten Schritte
 

@@ -330,9 +330,9 @@ public sealed partial class GameAuthority
         var tc = NearestTownCentre(team, site.X, site.Z);
         if (tc == null) return 0;
         var f = tc.GetFootprint();
-        double dx = site.X - f.CenterX, dz = site.Z - f.CenterZ, d = Math.Max(1e-3, Math.Sqrt(dx * dx + dz * dz));
-        double dist = Math.Min(data.Raid.Distance, d);
-        var (x, z) = FreeSpot(f.CenterX + dx / d * dist, f.CenterZ + dz / d * dist);
+        double dist = Math.Min(data.Raid.Distance, Math.Max(1e-3, Dist(site.X, site.Z, f.CenterX, f.CenterZ)));
+        if (AttackStart(f.CenterX, f.CenterZ, site.X, site.Z, dist) is not { } start) return 0; // 0.40: on the village's land (GameAuthority.LandReach.cs)
+        var (x, z) = FreeSpot(start.X, start.Z);
         // 0.33 (stage 54): an organised troop (warriors, archers, a ram against walls) that grows with the raided colony,
         // at least the faction's raid size (WarbandRules.Plan, GameAuthority.Warbands.cs).
         // 0.36 (playtest): early raids (first age, first days) send one scout that looks around and runs home soon.

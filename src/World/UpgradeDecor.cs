@@ -72,10 +72,10 @@ public static class UpgradeDecor
         var root = new Node3D { Name = MarksName };
         root.SetMeta("tier", tier);
         float w = def.SizeX, d = def.SizeZ, h = Mathf.Clamp(def.Height, 1.5f, 4.5f);
-        // Stone corner blocks.
-        foreach (float x in new[] { -w / 2 + 0.14f, w / 2 - 0.14f })
-        foreach (float z in new[] { -d / 2 + 0.14f, d / 2 - 0.14f })
-            Box(root, new Vector3(0.3f, 0.22f + 0.12f * tier, 0.3f), StoneMat, new Vector3(x, (0.22f + 0.12f * tier) / 2, z));
+        // Stone corner blocks (0.40: 3 cm proud of the footprint, clear of the stone plinth's sides).
+        foreach (float x in new[] { -w / 2 + 0.13f, w / 2 - 0.13f })
+        foreach (float z in new[] { -d / 2 + 0.13f, d / 2 - 0.13f })
+            Box(root, new Vector3(0.32f, 0.22f + 0.12f * tier, 0.32f), StoneMat, new Vector3(x, (0.22f + 0.12f * tier) / 2, z));
         // Banner pole at the front right corner, a pennant per level.
         float px = w / 2 + 0.12f, pz = -d / 2 - 0.12f, poleH = h + 0.9f;
         root.AddChild(new MeshInstance3D

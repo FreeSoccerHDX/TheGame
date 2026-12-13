@@ -126,7 +126,7 @@ public static class UpgradeRules
     public static double Progress(Building b, BuildingDef def)
     {
         if (b?.Upgrade is not float done) return 0;
-        return Math.Clamp(done / Math.Max(0.1f, Seconds(def, Level(b) + 1)), 0, 1);
+        return Math.Clamp(done / Math.Max(0.1f, UpgradeLines.Seconds(def, b.UpgradeKind, UpgradeLines.Done(b, b.UpgradeKind))), 0, 1);
     }
 
     /// <summary>Why the building cannot be upgraded now (null = it can; costs are checked separately).</summary>

@@ -1,9 +1,10 @@
 """Generates the 0.37 icon in the style of tools/generate_icons.py (stylized, outlined, soft drop shadow):
-portal.png (Portal, build menu "Dorf"): a stone arch on a round step with a glowing blue gate. 128x128 RGBA.
+portal.png (Portal, build menu "Dorf"): a wide stone arch with lit runes and a glowing blue gate (redrawn for 0.40). 128x128 RGBA.
 
 Usage:  python -I tools/generate_icons_portal.py [output_dir] [preview.png]
 Default output: assets/icons next to this tools folder. Fixed seed, reproducible output.
 """
+import math
 import sys
 from pathlib import Path
 
@@ -21,25 +22,35 @@ GLOW = [(70, 96, 210), (110, 150, 245), (200, 225, 255)]
 
 
 def icon_portal(ic, rng):
-    cx, ground = 256, 440
-    with ic.piece() as L:  # round step
-        L.ellipse((cx, ground), 200, 44, STONE[0])
-        L.ellipse((cx, ground - 14), 170, 34, STONE[1])
+    # 0.40: the wide gate (6x3 cells): a round arch of wedge stones with lit runes over a low step.
+    cx, ground, spring = 256, 432, 250
+    outer, inner = 206, 146
+
+    def at(radius, deg):
+        a = math.radians(deg)
+        return (cx + radius * math.cos(a), spring - radius * math.sin(a))
+
+    with ic.piece() as L:  # step
+        L.poly([(cx - 236, ground - 24), (cx + 236, ground - 24), (cx + 246, ground + 22), (cx - 246, ground + 22)], STONE[0])
+        L.line([(cx - 226, ground - 16), (cx + 226, ground - 16)], STONE[1], 10)
     with ic.piece() as L:  # glowing gate
-        L.poly([(cx - 92, ground - 20), (cx + 92, ground - 20), (cx + 92, 140), (cx - 92, 140)], GLOW[1])
-        L.ellipse((cx, 250), 60, 100, GLOW[2])
-        L.ellipse((cx, 250), 30, 60, (240, 248, 255))
-    with ic.piece() as L:  # left pillar
-        L.poly([(cx - 150, ground - 16), (cx - 92, ground - 16), (cx - 92, 110), (cx - 150, 110)], STONE[1])
-        L.line([(cx - 136, ground - 30), (cx - 136, 130)], STONE[2], 8)
-        L.poly([(cx - 128, 240), (cx - 114, 240), (cx - 114, 290), (cx - 128, 290)], GLOW[2])
-    with ic.piece() as L:  # right pillar
-        L.poly([(cx + 92, ground - 16), (cx + 150, ground - 16), (cx + 150, 110), (cx + 92, 110)], STONE[0])
-        L.poly([(cx + 114, 240), (cx + 128, 240), (cx + 128, 290), (cx + 114, 290)], GLOW[2])
-    with ic.piece() as L:  # lintel and keystone
-        L.poly([(cx - 180, 70), (cx + 180, 70), (cx + 180, 120), (cx - 180, 120)], STONE[1])
-        L.line([(cx - 170, 80), (cx + 170, 80)], STONE[2], 8)
-        L.poly([(cx - 30, 56), (cx + 30, 56), (cx + 24, 130), (cx - 24, 130)], STONE[0])
+        L.poly([(cx - inner - 8, ground - 24)] + [at(inner + 8, d) for d in range(180, -1, -10)] + [(cx + inner + 8, ground - 24)], GLOW[0])
+        L.ellipse((cx, 292), 112, 122, GLOW[1])
+        L.ellipse((cx, 296), 76, 88, GLOW[2])
+        L.ellipse((cx, 300), 36, 46, (240, 248, 255))
+    for side in (-1, 1):  # pillars
+        with ic.piece() as L:
+            x0, x1 = cx + side * inner, cx + side * outer
+            L.poly([(x0, ground - 22), (x1, ground - 22), (x1, spring), (x0, spring)], STONE[1] if side < 0 else STONE[0])
+            m = (x0 + x1) / 2
+            L.poly([(m - 10, 300), (m + 10, 300), (m + 10, 356), (m - 10, 356)], GLOW[2])
+    for i in range(6):  # wedge stones
+        d0, d1 = 180 - i * 30, 150 - i * 30
+        with ic.piece() as L:
+            L.poly([at(inner, d0), at(outer, d0), at(outer + 4, (d0 + d1) / 2), at(outer, d1), at(inner, d1)], STONE[1] if i < 3 else STONE[0])
+            L.ellipse(at((inner + outer) / 2, (d0 + d1) / 2), 10, 14, GLOW[2])
+    with ic.piece() as L:  # keystone
+        L.poly([(cx - 34, 26), (cx + 34, 26), (cx + 24, 110), (cx - 24, 110)], STONE[2])
 
 
 ICONS = [("portal", icon_portal)]

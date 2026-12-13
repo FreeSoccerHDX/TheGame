@@ -29,6 +29,7 @@ public sealed partial class GameAuthority
         b.LoadPlan = LoadUndecided;
         b.LoadStore = null;
         b.SiteLoad = 0;
+        b.Goods = false; // 0.40
     }
 
     /// <summary>Before building: load and upgrade material; true = this step is used up.</summary>

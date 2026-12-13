@@ -24,6 +24,12 @@ public abstract partial class EnemyModel : Node3D
     float _strikeT = -1f, _strikeLen = 1f;
     /// <summary>0.32: the running swing is the boss's ground slam (both arms, TrollModel).</summary>
     protected bool Slamming;
+    /// <summary>0.40: the running swing is the boss's club sweep.</summary>
+    protected bool Sweeping;
+    /// <summary>0.40: the special attack being shown (tests).</summary>
+    public string Special => Slamming ? "slam" : Sweeping ? "sweep" : "";
+    /// <summary>0.40: feet put down so far (footstep sounds): twice per stride, at the widest pose.</summary>
+    public int Steps { get; private set; }
 
     /// <summary>0.32: phase of the attack animation (0..1) at which the bite or blow hits.</summary>
     public virtual float ImpactPhase => 0.5f;
@@ -39,12 +45,14 @@ public abstract partial class EnemyModel : Node3D
     /// seconds, when the authority applies the damage (UnitStrikeEvent; the boss slam: BossSlamEvent).
     /// </summary>
     /// <param name="tick">0.37: simulation tick of the event that started it (GameEvent.Tick; -1 = unknown).</param>
-    public void StartStrike(float windup, bool slam = false, long tick = -1)
+    /// <param name="sweep">0.40: the boss's club sweep (TrollModel).</param>
+    public void StartStrike(float windup, bool slam = false, long tick = -1, bool sweep = false)
     {
         _strikeLen = Mathf.Max(0.15f, windup) / Mathf.Clamp(ImpactPhase, 0.2f, 0.9f);
         _strikeT = 0f;
         AttackPhase = 0f;
         Slamming = slam;
+        Sweeping = sweep;
         StrikeTick = tick;
         StrikesShown++;
     }
@@ -89,12 +97,14 @@ public abstract partial class EnemyModel : Node3D
             {
                 _strikeT = -1f;
                 AttackPhase = 0f;
-                Slamming = false;
+                Slamming = Sweeping = false;
             }
         }
         else AttackPhase = 0f;
         Attack = Mathf.Lerp(Attack, attacking || _strikeT >= 0f ? 1f : 0f, 1f - Mathf.Exp(-dt * (_strikeT >= 0f ? 18f : 10f)));
-        Phase = Mathf.PosMod(Phase + speed * dt * StrideRate, Mathf.Tau);
+        float stride = Phase + speed * dt * StrideRate;
+        if (speed > 0.2f && Mathf.FloorToInt(stride / Mathf.Pi - 0.5f) != Mathf.FloorToInt(Phase / Mathf.Pi - 0.5f)) Steps++; // 0.40
+        Phase = Mathf.PosMod(stride, Mathf.Tau);
         Pose(dt);
         if (_dying >= 0f)
         {

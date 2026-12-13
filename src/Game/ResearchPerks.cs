@@ -38,10 +38,13 @@ public static class ResearchPerks
                 break;
             case MindControl:
                 yield return "Bauen, Abreißen und Ausbauen ohne Reichweite – überall auf der Welt";
-                yield return "Forschung in fernen Gebäuden starten (Klick auf das Gebäude)";
+                yield return "Ferne Gebäude öffnen per Klick, auch in der freien Kamera: Forschung, Arbeit und Ausbau; Lager nur ansehen";
                 break;
             case StockHistoryRules.Tech: // 0.36
                 yield return "Dorfzentrum: „Lager-Verlauf“ zeigt jede Ware über 5, 10 oder 60 Minuten";
+                break;
+            case CollectiveRules.Tech: // 0.40
+                yield return "Dorfzentrum: Reiter „Ausbauten“ – viele Gebäude auf einmal ausbauen";
                 break;
             default:
                 if (TechDatabase.Get(techId) is { WorkerLevel: > 0 } w) // 0.36: the worker intelligence ladder

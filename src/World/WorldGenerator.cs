@@ -12,8 +12,9 @@ namespace ModularSandbox.World;
 /// into walkable ramps (see <see cref="TerrainHeight"/>). Then temperature/moisture for biomes and
 /// ground materials. The 0.13–0.34 heights stay available as <see cref="LegacyBaseHeight"/> (the NPC
 /// settlements, the spawn and the old cave places are searched on them, so they do not move).
+/// 0.40: this describes the map type "Kontinent"; the other types replace the land field (WorldGeneratorMaps.cs).
 /// </summary>
-public sealed class WorldGenerator
+public sealed partial class WorldGenerator
 {
     /// <summary>Stored in every save; bump when the output for a seed changes.</summary>
     public const int Version = 3; // 2 = 0.13 terraced mountains, flatter lowlands; 3 = 0.35 levels everywhere (TerrainHeight)
@@ -35,9 +36,11 @@ public sealed class WorldGenerator
     // 0.35: drawn after all older fields so those keep their values for a seed.
     readonly Perlin2D _pass, _jag;
 
-    public WorldGenerator(int seed, int width, int depth)
+    /// <param name="map">0.40: the world's map type (WorldConfig.MapType); the continent is unchanged.</param>
+    public WorldGenerator(int seed, int width, int depth, ModularSandbox.Game.MapType map = ModularSandbox.Game.MapType.Continent)
     {
         Seed = seed;
+        Map = map;
         Width = Math.Max(width, 1024);
         Depth = Math.Max(depth, 1024);
         MinX = -Math.Floor(Width / 2.0);
@@ -65,6 +68,14 @@ public sealed class WorldGenerator
         _ramp = new Perlin2D(rng.Next());
         _pass = new Perlin2D(rng.Next());
         _jag = new Perlin2D(rng.Next());
+        if (Map != ModularSandbox.Game.MapType.Continent) // 0.40: own land field; spawn, caves and settlements are searched on the real heights
+        {
+            InitMap();
+            Caves = new ModularSandbox.Game.CaveWorld(seed, MinX, MaxX, MinZ, MaxZ, _halfMin, _ring, TerrainHeight, spawn: FindSpawn, home: OnHomeLand);
+            Factions = new ModularSandbox.Game.FactionWorld(Seed, MinX + _ring, MaxX - _ring, MinZ + _ring, MaxZ - _ring, TerrainHeight, FindSpawn, home: OnHomeLand);
+            Caves.Blocked = (x, z) => Factions.SiteAt(x, z, 30) != null;
+            return;
+        }
         // 0.16: cave instances in the ocean corners and their entrances (src/Game/CaveWorld.cs).
         // 0.35: the mouths sit in the cliffs of the levels (TerrainHeight); the 0.16 places and the spawn come from the old heights.
         Caves = new ModularSandbox.Game.CaveWorld(seed, MinX, MaxX, MinZ, MaxZ, _halfMin, _edgeWidth, TerrainHeight, legacyHeight: LegacyBaseHeight);
@@ -108,6 +119,7 @@ public sealed class WorldGenerator
     /// <summary>"Land-ness" in roughly [-1, 1.3]: below 0 is sea.</summary>
     double Landness(double x, double z)
     {
+        if (Map != ModularSandbox.Game.MapType.Continent) return MapLandD(x, z).V; // 0.40
         double wx = x + _warpX.Fbm(x * 0.00055, z * 0.00055, 3) * 450.0;
         double wz = z + _warpZ.Fbm(x * 0.00055, z * 0.00055, 3) * 450.0;
         double c = _continent.Fbm(wx * 0.00016, wz * 0.00016, 5) * 1.7 + 0.12;
@@ -152,6 +164,7 @@ public sealed class WorldGenerator
     /// <summary>The 0.13–0.34 terrain height (generator version 2): only used to find places that must not move.</summary>
     public float LegacyBaseHeight(double x, double z)
     {
+        if (Map != ModularSandbox.Game.MapType.Continent) return TerrainHeight(x, z); // 0.40: no such world is older than the levels
         double land = Landness(x, z);
         if (land <= 0.0) return (float)Math.Max(land * 75.0, -90.0);
 
@@ -244,6 +257,7 @@ public sealed class WorldGenerator
     /// <summary><see cref="Landness"/> with its gradient (the same field, so coasts stay where they were).</summary>
     D LandnessD(double x, double z)
     {
+        if (Map != ModularSandbox.Game.MapType.Continent) return MapLandD(x, z); // 0.40
         const double ws = 0.00055, cs = 0.00016;
         var fx = Fbm(_warpX, x, z, ws, 3);
         var fz = Fbm(_warpZ, x, z, ws, 3);
@@ -419,7 +433,8 @@ public sealed class WorldGenerator
     public void ClimateRaw(double x, double z, out double temperature, out double moisture)
     {
         double lat = (z - MinZ) / Depth;
-        temperature = 0.25 + lat * 0.55 + _temp.Fbm(x * 0.00012, z * 0.00012, 3) * 0.45;
+        double warmth = Map == ModularSandbox.Game.MapType.Continent ? 0.25 + lat * 0.55 : MapWarmth(lat); // 0.40
+        temperature = warmth + _temp.Fbm(x * 0.00012, z * 0.00012, 3) * 0.45;
         moisture = 0.5 + _moist.Fbm(x * 0.00021, z * 0.00021, 4) * 0.9;
     }
 
@@ -528,7 +543,8 @@ public sealed class WorldGenerator
     /// (<see cref="LegacyBaseHeight"/>, the same spot as before for every world; cached); the levels are
     /// flattened around it (<see cref="SpawnFlatRadius"/>).
     /// </summary>
-    public (double X, double Z) FindSpawn() => _spawn ??= ModularSandbox.Game.FactionWorld.SpawnOf(Seed, _halfMin, _edgeWidth, LegacyBaseHeight);
+    public (double X, double Z) FindSpawn() => _mapSpawn != null ? _mapSpawn.Value // 0.40
+        : _spawn ??= ModularSandbox.Game.FactionWorld.SpawnOf(Seed, _halfMin, _edgeWidth, LegacyBaseHeight);
 
     public static double SmoothStep(double edge0, double edge1, double x)
     {

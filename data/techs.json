@@ -484,7 +484,7 @@
     {
       "id": "tech.stone_walls",
       "name": "Steinsockel",
-      "description": "Gemauerte Sockel unter Palisaden, Toren und Türmen: sie halten noch mehr aus.",
+      "description": "Gemauerte Sockel unter Palisaden, Steinmauern, Toren und Türmen: sie halten noch mehr aus.",
       "area": "combat",
       "age": "age.craft",
       "building": "building.war_academy",
@@ -776,7 +776,7 @@
     {
       "id": "tech.mind_control",
       "name": "Gedankenlenkung",
-      "description": "Der Held lenkt sein Volk aus der Ferne: Gebäude bauen, abreißen und ausbauen und Forschung starten geht überall auf der Welt, ohne hinzulaufen. Ferne Gebäude öffnen per Klick ihre Forschung oder ihren Ausbau. Arbeiter bauen weiterhin selbst.",
+      "description": "Der Held lenkt sein Volk aus der Ferne: Gebäude bauen, abreißen und ausbauen und Forschung starten geht überall auf der Welt, ohne hinzulaufen. Ferne Gebäude öffnen per Klick ihr Fenster, auch in der freien Kamera: Forschung, Arbeitsverteilung und Ausbau gehen, Lager nur ansehen. Arbeiter bauen weiterhin selbst.",
       "area": "logistics",
       "age": "age.industry",
       "icon": "item.cave_crystal",
@@ -840,6 +840,23 @@
       ],
       "seconds": 90,
       "effects": [ { "modifier": "portal.fee", "value": -25 }, { "modifier": "portal.range", "value": 50 } ],
+    },
+    // ---- 0.40 collective upgrades (src/Game/CollectiveUpgrades.cs)
+    {
+      "id": "tech.building_plan",
+      "name": "Bauplanung",
+      "description": "Ein Plan für das ganze Dorf: Das Dorfzentrum bekommt den Reiter „Ausbauten“. Dort wählst du, wie viele Gebäude jeder Art ausgebaut werden. Die Arbeiter holen das Material und bauen eins nach dem anderen aus.",
+      "area": "automation",
+      "age": "age.craft",
+      "building": "building.school",
+      "icon": "item.planks",
+      "requires": [ "tech.carpentry" ],
+      "cost": [
+        { "item": "item.wood", "amount": 100 },
+        { "item": "item.stone", "amount": 120 },
+        { "item": "item.planks", "amount": 60 },
+      ],
+      "seconds": 60,
     },
   ],
 }

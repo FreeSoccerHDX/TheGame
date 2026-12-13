@@ -103,7 +103,7 @@ public sealed partial class GameAuthority
         foreach (var u in Units.All)
         {
             if (u.Id == kicked || u.Team != team || u.Kind != UnitRules.Worker || u.Order != UnitOrder.Idle || MilitaryRules.IsSoldier(u) || CombatRules.IsHostile(u)) continue;
-            if (KickedFrom(u.Id, b.Id)) continue;
+            if (KickedFrom(u.Id, b.Id) || JobHeld(u)) continue; // 0.40: not one the player just took out of a building
             double d = f.DistanceTo(u.X, u.Z);
             if (d < bestD)
             {

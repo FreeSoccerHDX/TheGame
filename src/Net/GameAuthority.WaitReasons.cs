@@ -61,6 +61,7 @@ public sealed partial class GameAuthority
     /// <summary>The reason of an idle worker the board found nothing for (kept in its JobState until it gets work).</summary>
     string IdleReason(Unit u, JobBoard board)
     {
+        if (u.BoatTrip == Ashore) return null; // 0.40: "An Land – wartet auf Befehle" says it already
         if (u.Kind == UnitRules.Worker && !IntelligenceRules.UsesBoard(WorkerLevel(u))) return WaitReasons.WaitsOrder;
         if (board != null && !board.AnyPriority && !(board.Squads && u.Squad > 0)) return WaitReasons.AllOff;
         if (board != null && board.HutsNoTree) return WaitReasons.NoTreeHut;

@@ -60,6 +60,7 @@ public partial class UnitView
         ReadyTroopControl(); // 0.34: stance row, patrol and rally markers, cursor hint (UnitControlTroops.cs)
         _panel.CanGiveFood = u => WorkerFoodRules.FoodToGive(_view.Session?.Inventory, u) is { } it && WorkerFoodRules.SlotCapacity(it) > (u.FoodItem == it ? u.FoodCount : 0);
         _layer.AddChild(_panel);
+        ReadyShipControl(); // 0.40 (UnitControlShips.cs)
         AddChild(_layer);
         _orderMarker = new MeshInstance3D
         {
@@ -77,6 +78,7 @@ public partial class UnitView
         if (player != null && player.UnitInput == null) player.UnitInput = HandleInput;
         if (player != null && player.FreeCamSelected && _view.Rig?.FreeMode != true) player.FreeCamSelected = false; // 0.34
         _selected.RemoveWhere(id => _store.Get(id) == null);
+        ProcessShips(); // 0.40 (UnitControlShips.cs)
         bool active = player != null && player.InputEnabled;
         if (_layer != null) _layer.Visible = active;
         if (!active && _pressed) EndDrag(false);
@@ -85,6 +87,7 @@ public partial class UnitView
         {
             _panelRefresh = 0.2;
             RefreshPanel();
+            RefreshShips(); // 0.40
         }
         if (_orderMarker.Visible)
         {
@@ -117,9 +120,10 @@ public partial class UnitView
         }
         if (e.IsActionPressed("attack_nearest")) // 0.14: the hero attacks the nearest enemy (UnitViewCombat)
             return AttackNearest(p);
-        if (e.IsActionPressed("ui_cancel") && (_selected.Count > 0 || p.FreeCamSelected))
+        if (e.IsActionPressed("ui_cancel") && (_selected.Count > 0 || _ships.Count > 0 || p.FreeCamSelected))
         {
             _selected.Clear();
+            _ships.Clear(); // 0.40
             p.FreeCamSelected = false; // 0.34
             RefreshPanel();
             return true;
@@ -134,7 +138,7 @@ public partial class UnitView
                 RefreshPanel();
                 return true;
             }
-            var unit = PickUnit(mb.Position);
+            var unit = PickClicked(mb.Position);
             if (unit != null && CombatRules.IsHostile(unit)) // 0.14: the hero attacks the enemy
             {
                 p.StartAttack(unit.Id);
@@ -144,13 +148,18 @@ public partial class UnitView
             {
                 if (unit.Team != LocalTeam) return false;
                 p.FreeCamSelected = false; // 0.34
-                if (!mb.ShiftPressed) _selected.Clear();
+                if (!mb.ShiftPressed)
+                {
+                    _selected.Clear();
+                    _ships.Clear(); // 0.40
+                }
                 if (mb.ShiftPressed && _selected.Contains(unit.Id)) _selected.Remove(unit.Id);
                 else _selected.Add(unit.Id);
                 RefreshPanel();
                 return true;
             }
-            if (HeroTarget(p, mb.Position)) return false;
+            if (ClickShip(mb.Position, mb.ShiftPressed)) return true; // 0.40
+            if (p.Ship == null && HeroTarget(p, mb.Position)) return false; // 0.40: a hero aboard does nothing on land
             _pressed = true;
             _dragging = false;
             _dragShift = mb.ShiftPressed;
@@ -161,6 +170,7 @@ public partial class UnitView
         {
             // 0.15: with a selection the workers get the order, also in the hero mode; Alt+right click lets the hero
             // walk anyway; without a selection the hero walks (ControlRules.RouteRightClick).
+            if (OrderShips(mb.Position, mb.AltPressed)) return true; // 0.40: go aboard, selected ships sail (UnitControlShips.cs)
             var route = ControlRules.RouteRightClick(_selected.Count, _view.Rig?.FreeMode == true, mb.AltPressed, p.FreeCamSelected); // 0.34
             LastRoute = route;
             if (route != RightClickRoute.OrderWorkers) return false;
@@ -198,7 +208,11 @@ public partial class UnitView
         if (!apply) return;
         if (_view.Player is { } hero && (dragging || !_dragShift)) hero.FreeCamSelected = false; // 0.34: a box or a click into the open
         if (dragging) BoxSelect(new Rect2(_dragStart, _dragEnd - _dragStart).Abs(), _dragShift);
-        else if (!_dragShift) _selected.Clear(); // a click on empty ground deselects
+        else if (!_dragShift) // a click on empty ground deselects
+        {
+            _selected.Clear();
+            _ships.Clear(); // 0.40
+        }
         RefreshPanel();
     }
 
@@ -231,6 +245,7 @@ public partial class UnitView
     {
         var cam = _view.Rig?.Camera;
         if (cam == null) return null;
+        if (PickBody(screen) is { } body) return body; // 0.40: exactly under the pointer (UnitViewPick40.cs)
         Unit best = null;
         float bestD = float.MaxValue;
         foreach (var s in _shown.Values)
@@ -268,6 +283,8 @@ public partial class UnitView
             _selected.Add(s.Unit.Id);
             n++;
         }
+        if (n > 0 && !add) _ships.Clear();
+        if (n == 0) SelectShips(ShipsIn(rect), add); // 0.40: ships when no unit is in the box
         RefreshPanel();
         return n;
     }
@@ -275,7 +292,7 @@ public partial class UnitView
     /// <summary>Replaces the selection (own units only; tests and scripts).</summary>
     public void Select(IEnumerable<long> ids)
     {
-        _selected.Clear();
+        _selected.Clear(); _ships.Clear(); // 0.40
         foreach (long id in ids ?? Enumerable.Empty<long>())
             if (_store.Get(id) is { } u && u.Team == LocalTeam) _selected.Add(id);
         RefreshPanel();
@@ -287,7 +304,7 @@ public partial class UnitView
         var idle = _store.All.Where(u => u.Team == LocalTeam && UnitRules.CountsAsIdle(u)).OrderBy(u => u.Id).ToList(); // 0.13: resting ones too
         if (idle.Count == 0) return;
         _idleCursor = (_idleCursor + 1) % idle.Count;
-        _selected.Clear();
+        _selected.Clear(); _ships.Clear(); // 0.40
         long id = idle[_idleCursor].Id;
         _selected.Add(id);
         RefreshPanel();
@@ -320,7 +337,7 @@ public partial class UnitView
             cmd = new UnitOrderCommand(ids, UnitOrder.Haul, pile.X, pile.Z, null, pile.Id);
             (mx, mz) = (pile.X, pile.Z);
         }
-        else if (p.PickBuilding(screen) is { } b)
+        else if (p.PickBuilding(screen) is { } b && !(b.Construction == null && PierRules.IsPier(b.Def))) // 0.40: a pier is ground to walk on
         {
             var f = b.GetFootprint();
             cmd = new UnitOrderCommand(ids, UnitOrder.Build, f.CenterX, f.CenterZ, null, b.Id);

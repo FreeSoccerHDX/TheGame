@@ -41,6 +41,7 @@ public static class WaitReasons
         EnoughSaplings => "Im Bereich wachsen schon genug Setzlinge.\nSobald welche zu Bäumen werden, pflanzt er weiter.",
         NoSpot => "Im Arbeitsbereich ist kein freier Boden für einen Setzling.\nVerschiebe den Arbeitsbereich oder fälle Bäume darin.",
         StoreFull => "Das Lager hat keinen Platz für das, was er bringen würde.\nBaue ein Lagerhaus oder verbrauche Vorräte.",
+        FishingRules.TextNoBoat => "Das Boot der Fischerhütte wird noch gebaut oder ist unterwegs.\nSobald es am Steg liegt, fährt er hinaus.", // 0.40
         NoTree => "In seinem Arbeitsbereich steht kein Baum mehr, den er fällen darf.",
         NoRock => "In seinem Arbeitsbereich liegt kein Stein mehr.",
         NoTreeHut => "Es gibt Holzfällerhütten: Holzfäller fällen nur in deren Bereichen.\nIn keinem Bereich steht noch ein Baum – verschiebe einen Bereich oder baue eine weitere Hütte.",
@@ -54,6 +55,7 @@ public static class WaitReasons
         NoWork => "Das Dorf hat gerade keine Aufgabe für ihn.\nNeue Baustellen, Arbeitsplätze oder freie Lagerplätze geben ihm Arbeit.",
         AllOff => "Alle Arbeiten stehen auf „Aus“ (Dorfzentrum, Reiter „Arbeit“).",
         WaitsOrder => "Auf dieser Intelligenz-Stufe sucht er sich keine Arbeit selbst.\nGib ihm einen Befehl (Rechtsklick).",
+        OccupantRules.TextHeld => "Du hast ihn mit „Rausholen“ aus einem Gebäude geholt.\nGib ihm einen Befehl (Rechtsklick); nach einer Minute sucht er wieder selbst Arbeit.", // 0.40
         NoDropOff => "Kein Lager ist zu Fuß erreichbar.\nBaue ein Lagerhaus in der Nähe.",
         Starving => "Er hat Hunger und im Lager ist nichts zu essen.\nSorge für Nahrung (Sammler, Jäger, Felder).",
         Storm => "Bei Unwetter arbeitet niemand auf dem Feld.",
@@ -61,9 +63,9 @@ public static class WaitReasons
         SmeltRules.TextNoOre => "Im Lager liegt kein Eisenerz.\nEine Mine an einer Erzader liefert es.", // 0.39 Schmelze, Köhlerei
         SmeltRules.TextNoWood => "Im Lager liegt kein Holz.",
         SmeltRules.TextReserve => "Der Rest im Lager bleibt als Bauholz liegen.\nDen Mindestbestand stellst du im Fenster des Gebäudes ein.",
-        SmeltRules.TextNoFuelAllowed => "Alle Brennstoffe der Schmelze stehen auf „Aus“.\nErlaube im Fenster der Schmelze mindestens einen.",
+        SmeltRules.TextNoFuelAllowed => "Alle Brennstoffe des Gebäudes stehen auf „Aus“.\nErlaube in seinem Fenster mindestens einen.",
         SmeltRules.TextNoRoom => "Das Lager des Gebäudes ist mit Rohstoffen voll.\nNimm im Fenster etwas heraus.",
-        SmeltRules.TextNoFuel => "Von den erlaubten Brennstoffen liegt nichts im Lager.\nErlaube im Fenster der Schmelze weitere oder liefere Nachschub.",
+        SmeltRules.TextNoFuel => "Von den erlaubten Brennstoffen liegt nichts im Lager.\nErlaube im Fenster des Gebäudes weitere oder liefere Nachschub.",
         _ => null,
     };
 

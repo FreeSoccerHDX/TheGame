@@ -55,7 +55,7 @@ public static class BuildingToggleRules
     public static IReadOnlyList<string> Toggles(BuildingDef def)
     {
         if (def == null) return Array.Empty<string>();
-        if (def.Id == SmeltRules.Smelter) return SmeltRules.Fuels; // 0.39: shown in their own window part (FuelSection)
+        if (SmeltRules.HasFuelOrder(def.Id)) return SmeltRules.Fuels; // 0.39: shown in their own window part (FuelSection)
         if (WeaponRules.IsWorkshop(def.Id)) return WeaponRules.ProductsOf(def.Id).Select(p => p.Item).ToList(); // 0.39: also the Werkzeugmacher
         if (def.Id == FoodRules.Forester)
             return (def.Inputs ?? new List<BuildCost>()).Where(c => c != null && ForestryRules.IsSapling(c.Item)).Select(c => c.Item).Distinct().ToList();
@@ -181,9 +181,8 @@ public static class StoreRules
     /// <summary>Text of the bar over a building with a running upgrade (store levels by kind, "Fehlt" while materials are on the way).</summary>
     public static string SiteBarText(Building b, BuildingDef def)
     {
-        string head = b.UpgradeKind is KindCapacity or KindSpeed
-            ? $"{def?.Name ?? b.Def} – {KindName(b.UpgradeKind)} Stufe {LevelOf(b, b.UpgradeKind) + 1}"
-            : $"{def?.Name ?? b.Def} – Ausbau Stufe {UpgradeRules.Level(b) + 1}";
+        string head = $"{def?.Name ?? b.Def} – {UpgradeLines.StepText(b)}"; // 0.40: all lines
+        if (b.UpgradeQueue != 0) return $"{head} – wartet auf Arbeiter"; // 0.40 (CollectiveUpgrades.cs)
         return UpgradeSupplyRules.AnyMissing(b) ? head + " – Material fehlt:" : head + ":";
     }
 }

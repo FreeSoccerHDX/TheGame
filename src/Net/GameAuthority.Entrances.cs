@@ -254,6 +254,7 @@ public sealed partial class GameAuthority
     /// <summary>Hook of Reset: a new order takes a unit out of the building it is in (a sleeper out of his house).</summary>
     void DoorOnReset(Unit u)
     {
+        if (AtSea(u)) return; // 0.40: he is in his boat, not in the hut (GameAuthority.Fishing.cs)
         if (u.Activity == UnitActivity.Inside) PlaceAtDoor(u, Buildings?.Get(u.Home != 0 ? u.Home : u.Target));
     }
 }

@@ -42,7 +42,9 @@ public partial class LoadingScreen : Control
         box.CustomMinimumSize = new Vector2(560, 0);
         center.AddChild(box);
 
-        box.AddChild(UiTheme.Label("Welt wird geladen", 30, UiTheme.Text, bold: true));
+        box.AddChild(GameLogo.Title(84, 42)); // 0.40
+        box.AddChild(UiTheme.Spacer(10));
+        box.AddChild(UiTheme.Label("Welt wird geladen", 26, UiTheme.Text, bold: true));
         _world = UiTheme.Label("", 18, UiTheme.TextDim);
         box.AddChild(_world);
         _bar = new ProgressBar { MinValue = 0, MaxValue = 1, Step = 0.001, ShowPercentage = false, CustomMinimumSize = new Vector2(560, 14) };

@@ -70,7 +70,7 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>0.36: an input the building still wants (not switched off).</summary>
-    bool InputWanted(Building b, string item) => BuildingToggleRules.Enabled(b, item) && (!SmeltRules.Is(b?.Def) || SmeltWants(b, item)); // 0.39: fuel order, reserve
+    bool InputWanted(Building b, string item) => BuildingToggleRules.Enabled(b, item) && (!SmeltRules.HasReserve(b?.Def) || SmeltWants(b, item)); // 0.39: fuel order, reserve
 
     // ---------------------------------------------------------------- store levels
 
@@ -78,9 +78,7 @@ public sealed partial class GameAuthority
     public int StoreMaxLevel(int team) => StoreRules.MaxLevelFor(Modifier(team, StoreRules.KeyLevels));
 
     /// <summary>Materials of the upgrade of a kind (null = the 0.15 level).</summary>
-    static List<BuildCost> UpgradeCost(Building b, BuildingDef def, string kind) => kind != null
-        ? StoreRules.Cost(kind, StoreRules.LevelOf(b, kind) + 1, def)
-        : UpgradeRules.Cost(def, UpgradeRules.Level(b) + 1);
+    static List<BuildCost> UpgradeCost(Building b, BuildingDef def, string kind) => UpgradeLines.Cost(def, kind, UpgradeLines.Done(b, kind)); // 0.40: all lines
 
     /// <summary>
     /// Worlds from before 0.36: stores without a StoreLevel get the level that keeps at least their team's old storage
@@ -240,6 +238,7 @@ public sealed partial class GameAuthority
         if (_econTimer < 1.0) return;
         _econTimer = 0;
         ConvertStoreLevels();
+        TickCollective(); // 0.40: waiting upgrades (GameAuthority.CollectiveUpgrades.cs)
         foreach (var b in Buildings.All.Where(b => UpgradeRunning(b) && b.UpgradeWait != null).ToList()) SettleOwnStock(b); // 0.39 (GameAuthority.Payments39.cs)
         List<Building> open = null;
         foreach (var b in Buildings.All)

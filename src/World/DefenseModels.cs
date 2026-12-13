@@ -38,7 +38,7 @@ public static partial class DefenseModels
         DefenseRules.StoneWall or "stone_wall" => Joined(id, WallJoin.E | WallJoin.W), // 0.31
         DefenseRules.WattleFence or "wattle_fence" => Joined(id, WallJoin.E | WallJoin.W), // 0.36
         WayRules.WallWalk or "wall_walk" => Joined(id, WallJoin.E | WallJoin.W), // 0.37 (DefenseModelsWays.cs)
-        DefenseRules.StoneGate or "stone_gate" => Baked("stone_gate", StoneGate(), "DoorL", "DoorR"),
+        DefenseRules.StoneGate or "stone_gate" => Baked("stone_gate", StoneGate(WayRules.Deck(def)), "DoorL", "DoorR"),
         DefenseRules.StoneTower or "stone_tower" => Baked($"stone_tower:{def?.Height ?? 7.2f}", StoneTower(def?.Height ?? 7.2f), "Guard"),
         DefenseRules.Gate or "gate" => Baked("gate", Gate(), "DoorL", "DoorR"),
         DefenseRules.Watchtower or "watchtower" => Baked($"tower:{def?.Height ?? 5.4f}", Watchtower(def?.Height ?? 5.4f), "Guard"),
@@ -58,7 +58,7 @@ public static partial class DefenseModels
         {
             var arm = new Node3D { Rotation = new Vector3(0f, side > 0 ? 0f : Mathf.Pi, 0f) };
             root.AddChild(arm);
-            if (stone) StoneRun(arm, from - 0.1f, len, new[] { from + len * 0.5f });
+            if (stone) WalkSpur(arm, from, to - from, WayRules.Deck(BuildingDatabase.Get(DefenseRules.StoneWall))); // 0.40: runs on at deck height
             else
             {
                 int k = 0;
@@ -84,11 +84,13 @@ public static partial class DefenseModels
     /// </summary>
     public static Node3D Joined(string id, int mask)
     {
-        bool stone = id is DefenseRules.StoneWall or "stone_wall";
         if (id is DefenseRules.WattleFence or "wattle_fence") return Baked($"wattle:{mask}", Wattle(mask)); // 0.36
-        if (id is WayRules.WallWalk or "wall_walk") return Baked($"wallwalk:{mask}", WallWalk(mask, WayRules.Deck(BuildingDatabase.Get(WayRules.WallWalk)))); // 0.37
-        string key = $"{(stone ? "stonewall" : "palisade")}:{mask}";
-        return Baked(key, stone ? StoneWall(mask) : Palisade(mask));
+        if (id is DefenseRules.StoneWall or "stone_wall" or WayRules.WallWalk or "wall_walk")
+        {
+            float deck = WayRules.Deck(BuildingDatabase.Get(DefenseRules.StoneWall)); // 0.40: one stone wall, walkable on top (DefenseModelsWays.cs)
+            return Baked($"stonewall:{deck:0.00}:{mask}", WallWalk(mask, deck));
+        }
+        return Baked($"palisade:{mask}", Palisade(mask));
     }
 
     /// <summary>Yaw that turns the model's +X onto the arm direction <paramref name="dir"/> (WallJoin.Dirs).</summary>
@@ -233,7 +235,7 @@ public static partial class DefenseModels
     static Node3D Wattle(int mask)
     {
         var root = new Node3D();
-        Cyl(root, 0.06f, 0.07f, 1.7f, StakeDark, new Vector3(0, 0.45f, 0));
+        Cyl(root, 0.075f, 0.085f, 1.7f, StakeDark, new Vector3(0, 0.45f, 0)); // 0.40: clear of the bands' faces (5.5 cm)
         int k = 0;
         for (int d = 0; d < 8; d++)
         {
@@ -246,83 +248,8 @@ public static partial class DefenseModels
             for (int row = 0; row < 5; row++)
             {
                 float z = (row % 2 == 0 ? 0.03f : -0.03f);
-                Box(arm, new Vector3(len + 0.04f, 0.09f, 0.05f), row % 2 == 0 ? Tip : Stake, new Vector3(len * 0.5f, 0.25f + row * 0.2f, z));
+                Box(arm, new Vector3(len, 0.09f, 0.05f), row % 2 == 0 ? Tip : Stake, new Vector3(len * 0.5f, 0.25f + row * 0.2f, z));
             }
-        }
-        return root;
-    }
-
-    // 0.31 stone wall: a masonry wall 0.62 m thick with a plinth, darker courses and merlons every 0.5 m.
-    const float StoneH = 2.3f, StoneT = 0.62f;
-
-    static Node3D StoneWall(int mask)
-    {
-        var root = new Node3D();
-        if (WallJoin.Straight(mask))
-        {
-            var piece = new Node3D { Rotation = new Vector3(0f, mask == (WallJoin.N | WallJoin.S) ? Mathf.Pi * 0.5f : 0f, 0f) };
-            root.AddChild(piece);
-            StoneRun(piece, -0.5f, 1.0f, new[] { -0.25f, 0.25f });
-            return root;
-        }
-        // A square pillar in the middle, a little higher, then the masonry out to every neighbour.
-        Box(root, new Vector3(0.8f, StoneH + 0.9f, 0.8f), StoneMid, new Vector3(0, (StoneH + 0.9f) * 0.5f - 0.6f, 0));
-        Box(root, new Vector3(0.9f, 0.1f, 0.9f), StoneDark, new Vector3(0, StoneH + 0.35f, 0));
-        Box(root, new Vector3(0.92f, 0.32f, 0.92f), StoneDark, new Vector3(0, 0.1f, 0));
-        foreach (var (x, z) in new[] { (-0.3f, -0.3f), (0.3f, -0.3f), (-0.3f, 0.3f), (0.3f, 0.3f) })
-            Box(root, new Vector3(0.22f, 0.34f, 0.22f), StoneMid, new Vector3(x, StoneH + 0.57f, z));
-        for (int d = 0; d < 8; d++)
-        {
-            if ((mask & 1 << d) == 0) continue;
-            float len = ArmLength(d);
-            var arm = new Node3D { Rotation = new Vector3(0f, ArmYaw(d), 0f) };
-            root.AddChild(arm);
-            StoneRun(arm, 0.2f, len - 0.2f + 0.02f, WallJoin.Diagonal(d) ? new[] { 0.6f } : new[] { 0.5f - 0.25f + 0.0f });
-        }
-        return root;
-    }
-
-    /// <summary>A run of masonry along +X from <paramref name="x0"/>, <paramref name="len"/> long, merlons centred at <paramref name="merlons"/>.</summary>
-    static void StoneRun(Node3D parent, float x0, float len, float[] merlons)
-    {
-        float cx = x0 + len * 0.5f;
-        // 0.6 m in the ground: no gap on a slope.
-        Box(parent, new Vector3(len, StoneH + 0.6f, StoneT), StoneLight, new Vector3(cx, (StoneH - 0.6f) * 0.5f, 0));
-        Box(parent, new Vector3(len, 0.3f, StoneT + 0.12f), StoneDark, new Vector3(cx, 0.1f, 0));
-        foreach (float y in new[] { 0.75f, 1.35f, 1.95f })
-            Box(parent, new Vector3(len, 0.05f, StoneT + 0.02f), StoneMid, new Vector3(cx, y, 0));
-        Box(parent, new Vector3(len, 0.08f, StoneT + 0.08f), StoneDark, new Vector3(cx, StoneH, 0));
-        foreach (float m in merlons)
-            Box(parent, new Vector3(0.26f, 0.36f, StoneT - 0.06f), StoneMid, new Vector3(m, StoneH + 0.22f, 0));
-    }
-
-    static Node3D StoneGate()
-    {
-        var root = new Node3D();
-        // Two square gate towers with merlons, an arch beam with a walkway and two iron-banded door leaves.
-        foreach (float x in new[] { -1.22f, 1.22f })
-        {
-            Box(root, new Vector3(0.56f, 4.2f, 1.0f), StoneLight, new Vector3(x, 1.5f, 0));
-            Box(root, new Vector3(0.68f, 0.32f, 1.12f), StoneDark, new Vector3(x, 0.1f, 0));
-            Box(root, new Vector3(0.66f, 0.1f, 1.08f), StoneDark, new Vector3(x, 3.6f, 0));
-            foreach (float z in new[] { -0.32f, 0.32f })
-                Box(root, new Vector3(0.24f, 0.36f, 0.24f), StoneMid, new Vector3(x, 3.83f, z));
-            foreach (float y in new[] { 0.8f, 1.6f, 2.4f })
-                Box(root, new Vector3(0.58f, 0.05f, 1.02f), StoneMid, new Vector3(x, y, 0));
-        }
-        Box(root, new Vector3(1.9f, 0.7f, 0.9f), StoneLight, new Vector3(0, 3.0f, 0));
-        Box(root, new Vector3(2.0f, 0.1f, 0.96f), StoneDark, new Vector3(0, 3.38f, 0));
-        foreach (float x in new[] { -0.5f, 0f, 0.5f })
-            Box(root, new Vector3(0.24f, 0.34f, 0.7f), StoneMid, new Vector3(x, 3.6f, 0));
-        Box(root, new Vector3(1.9f, 0.08f, 0.2f), StoneDark, new Vector3(0, 2.64f, -0.36f));
-        foreach (var (name, px, dir) in new[] { ("DoorL", -0.94f, 1f), ("DoorR", 0.94f, -1f) })
-        {
-            var pivot = new Node3D { Name = name, Position = new Vector3(px, 0, 0) };
-            root.AddChild(pivot);
-            for (int i = 0; i < 4; i++)
-                Box(pivot, new Vector3(0.23f, 2.55f, 0.12f), i % 2 == 0 ? StakeDark : Beam, new Vector3(dir * (0.12f + i * 0.235f), 1.3f, 0));
-            foreach (float y in new[] { 0.55f, 1.3f, 2.05f })
-                Box(pivot, new Vector3(0.94f, 0.08f, 0.04f), Iron, new Vector3(dir * 0.47f, y, -0.08f));
         }
         return root;
     }
@@ -396,7 +323,7 @@ public static partial class DefenseModels
         // Posts and lintel with a small roof.
         foreach (float x in new[] { -1.38f, 1.38f })
         {
-            Cyl(root, 0.2f, 0.22f, 2.6f, StakeDark, new Vector3(x, 1.3f, 0));
+            Cyl(root, 0.2f, 0.22f, 2.57f, StakeDark, new Vector3(x, 1.285f, 0)); // 0.40: not at the stone wall's deck height
             Cyl(root, 0.01f, 0.2f, 0.32f, Tip, new Vector3(x, 2.76f, 0));
         }
         Box(root, new Vector3(3.0f, 0.22f, 0.3f), Beam, new Vector3(0, 2.3f, 0));
@@ -446,7 +373,7 @@ public static partial class DefenseModels
             for (int i = 0; i < 8; i++)
             {
                 float x = -0.92f + i * 0.263f;
-                Cyl(wall, 0.065f, 0.07f, 0.85f, i % 2 == 0 ? Stake : StakeDark, new Vector3(x, deck + 0.5f, -0.98f));
+                Cyl(wall, 0.065f, 0.07f, 0.85f, i % 2 == 0 ? Stake : StakeDark, new Vector3(x, deck + 0.5f - (i % 2) * 0.02f, -0.98f)); // 0.40: at the corners two stakes of different wood meet
             }
             Box(wall, new Vector3(2.05f, 0.08f, 0.08f), Beam, new Vector3(0, deck + 0.7f, -0.94f));
         }

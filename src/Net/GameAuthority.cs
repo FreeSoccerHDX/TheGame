@@ -46,6 +46,8 @@ public sealed partial class GameAuthority
         public CraftQueue Crafting;
         public double X, Z;
         public bool Swimming;
+        /// <summary>0.40: stands on a deck (tells over a stone gate, WayIndex.StaysUp).</summary>
+        public bool Up;
         public double LastStrike = double.NegativeInfinity;
     }
 
@@ -56,8 +58,7 @@ public sealed partial class GameAuthority
     public INodeLookup Nodes { get; }
     /// <summary>Where events go (LocalSink in single player, the network server when open).</summary>
     public IEventSink Sink { get; set; }
-    /// <summary>Terrain height at a world position (water below <see cref="WaterLevel"/>); set by the owner of the world. Null = unknown.</summary>
-    public Func<double, double, float> GroundAt { get; set; }
+    // 0.40: GroundAt (with the decks of piers) is in GameAuthority.Piers.cs
     /// <summary>Placed buildings (the session's store on a host; set by the owner of the world).</summary>
     public BuildingStore Buildings { get; set; } = new();
 
@@ -66,6 +67,7 @@ public sealed partial class GameAuthority
         Changes = changes;
         Piles = piles;
         Nodes = nodes;
+        InitPileMerging(); // 0.40 (GameAuthority.Piles40.cs)
         RegisterFoodWorkplaces(); // 0.12: food and forestry buildings (GameAuthority.Food.cs)
         RegisterMineWorkplaces(); // 0.13: mines (GameAuthority.Mine.cs)
         RegisterWorkplace(VillageRules.Well, (a, u, b, dt) => a.WellWork(u, b, dt)); // 0.13: well (GameAuthority.TownCentre.cs)
@@ -76,6 +78,7 @@ public sealed partial class GameAuthority
         RegisterIndustryWorkplaces(); // 0.16: steam engine (GameAuthority.Industry.cs)
         RegisterWeaponSmith(); // 0.34: Waffenschmiede; 0.38: the smith works inside (GameAuthority.Weapons.cs)
         RegisterSmelting(); // 0.39: Schmelze, Köhlerei (GameAuthority.Smelting.cs)
+        RegisterShips(); // 0.40: harbour, ships (GameAuthority.Harbour.cs, GameAuthority.Ships.cs)
     }
 
     // ---------------------------------------------------------------- players
@@ -105,6 +108,7 @@ public sealed partial class GameAuthority
     public void RemovePlayer(int netId)
     {
         if (!_players.TryGetValue(netId, out var p)) return;
+        PlayerRemovedBoats(netId); // 0.40: a hero aboard keeps his seat (GameAuthority.Ships.cs)
         EndInterest(netId); // 0.20 (GameAuthority.Interest.cs)
         PlayerRemovedCrafting(netId, p);
         PlayerRemovedVitals(netId, p);
@@ -134,9 +138,11 @@ public sealed partial class GameAuthority
     public void UpdatePosition(int netId, double x, double z, bool swimming)
     {
         if (!_players.TryGetValue(netId, out var p) || !double.IsFinite(x) || !double.IsFinite(z)) return;
+        if (HeroAboard(netId)) return; // 0.40: the ship moves him (GameAuthority.Ships.cs)
         p.X = x;
         p.Z = z;
         p.Swimming = swimming;
+        if (Ways is { AnyGate: true } ways) p.Up = ways.StaysUp(x, z, p.Up); // 0.40
     }
 
     // ---------------------------------------------------------------- commands
@@ -153,6 +159,7 @@ public sealed partial class GameAuthority
         if (HandleDiplomacy(netId, p, command)) return; // 0.19 player factions, ownership, trade, PvP (GameAuthority.Diplomacy.cs)
         if (HandleWaypoints(netId, p, command)) return; // 0.32 map waypoints (GameAuthority.Waypoints.cs)
         if (HandleClearMarks(netId, command)) return; // 0.39 marked trees and rocks (GameAuthority.ClearMarks.cs)
+        if (HandleBoats(netId, p, command)) return; // 0.40 ships (GameAuthority.Ships.cs)
         if (HandlePortals(netId, p, command)) return; // 0.37 portals: travel, Heimportal, no portal near enemies (GameAuthority.Portals.cs)
         if (HandleFactions(netId, p, command)) return; // 0.17 NPC factions; no building inside settlements (GameAuthority.Factions.cs)
         if (HandleConquest(netId, p, command)) return; // 0.34 camp and settlement sieges: test commands (GameAuthority.Conquest.cs)
@@ -274,6 +281,9 @@ public sealed partial class GameAuthority
         TickPortals(dt); prof.Lap("portals"); // 0.37: units step through portals (GameAuthority.Portals.cs)
         TickWaypoints(dt); prof.Lap("waypoints"); // 0.32: built waypoints, per-player sending by sharing rule (GameAuthority.Waypoints.cs)
         TickClearMarks(dt); prof.Lap("clearmarks"); // 0.39: marked trees and rocks (GameAuthority.ClearMarks.cs)
+        TickBoats(dt); prof.Lap("boats"); // 0.40: boats, routes over the water, boarding (GameAuthority.Boats.cs, .Ships.cs)
+        TickPileMerging(dt); prof.Lap("piles"); // 0.40: piles close together become one (GameAuthority.Piles40.cs)
+        TickFishing(dt); prof.Lap("fishing"); // 0.40: the fishers' boats (GameAuthority.Fishing.cs)
         TickInterest(dt); prof.Lap("interest"); // 0.20: interest areas of the guests follow their heroes (GameAuthority.Interest.cs)
         prof.End();
     }

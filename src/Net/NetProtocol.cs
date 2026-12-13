@@ -38,7 +38,7 @@ public abstract record NetMessage;
 /// server (<paramref name="RegenMultiplier"/>, <paramref name="Unlimited"/> = WorldChanges settings of the server).
 /// </summary>
 public sealed record WorldInfo(string Name, int Seed, string SeedText, int Width, int Height, int GeneratorVersion,
-    float RegenMultiplier = 1f, bool Unlimited = false);
+    float RegenMultiplier = 1f, bool Unlimited = false, string MapType = null);
 
 /// <summary>Stored state of one player as the server sends it on join (position, facing, inventory, food and water).</summary>
 public sealed record NetPlayerState(double X, double Z, float Facing, List<SlotData> Inventory, PlayerVitals Vitals = null, List<SlotData> Gear = null); // 0.34: Gear = weapon and tool slots

@@ -53,7 +53,7 @@ public partial class TowerSection : PanelContainer
         col.AddChild(_archers);
         _call = CraftingStyle.SmallButton("Bogenschützen holen", 0, 28, 13); // 0.34: only archers garrison towers
         _call.Name = "CallArchers";
-        _call.TooltipText = "Freie Bogenschützen in der Nähe (bis 80 m) steigen auf die freien Plätze.\nArbeiter haben keinen Bogen und besetzen keinen Turm.\nDu kannst auch Bogenschützen auswählen und mit Rechtsklick auf den Turm schicken.";
+        _call.TooltipText = "Freie Bogenschützen in der Nähe (bis 80 m) steigen auf die freien Plätze.\nArbeiter haben keinen Bogen und besetzen keinen Turm.\nDu kannst auch Bogenschützen auswählen und mit Rechtsklick auf den Turm schicken.\n" + CraftSources.TextArchersNoArrows; // 0.40
         _call.Pressed += () => Send(new TroopCommand(null, "garrison", Target: _buildingId));
         col.AddChild(_call);
         var crewRow = CraftingStyle.Quiet(UiTheme.HBox(6));

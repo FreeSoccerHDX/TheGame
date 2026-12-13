@@ -44,6 +44,15 @@ public partial class CaveFirstPerson : Node
     public static float LookSpeed(float factor) =>
         BaseLookSensitivity * (float.IsFinite(factor) && factor > 0f ? Math.Clamp(factor, 0.1f, 5f) : 1f);
 
+    /// <summary>0.40: footsteps of the heroes in the cave.</summary>
+    public CaveFootsteps Footsteps { get; private set; }
+
+    public override void _Ready()
+    {
+        Footsteps = CaveFootsteps.For(_view, this);
+        AddChild(Footsteps);
+    }
+
     public override void _Input(InputEvent e)
     {
         // Captured mouse: every click aims at the crosshair (the middle of the screen), for the hero, the units and the caves.

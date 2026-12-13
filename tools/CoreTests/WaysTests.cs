@@ -34,7 +34,7 @@ public static class WaysTests
     static void Data()
     {
         Load();
-        foreach (var id in new[] { WayRules.Path, WayRules.WallWalk, WayRules.StoneStairs, WayRules.StoneRamp, WayRules.LevelSite, RampRules.SiteDef, "building.platform", "building.stairs" })
+        foreach (var id in new[] { WayRules.Path, WayRules.StoneStairs, WayRules.StoneRamp, WayRules.LevelSite, RampRules.SiteDef, "building.platform", "building.stairs" })
         {
             var def = BuildingDatabase.Get(id);
             Assert.True(def != null && def.Category == WayRules.Category, $"{id} in the tab Wege");
@@ -43,10 +43,10 @@ public static class WaysTests
         }
         Assert.False(BuildingDatabase.All.Any(d => d.Category == "Ebenen"), "no tab Ebenen left");
         Assert.Equal("Wege und Ebenen", WayRules.TabLabel, "tab label");
-        var wall = BuildingDatabase.Get(WayRules.WallWalk);
-        Assert.True(DefenseRules.IsWall(wall) && WayRules.IsWalkway(wall) && WayRules.IsLine(wall), "the wall walk is a wall drawn as a line");
-        Assert.True(DefenseRules.Replaces(wall, BuildingDatabase.Get(DefenseRules.StoneWall)) && DefenseRules.Replaces(wall, BuildingDatabase.Get(DefenseRules.Palisade)),
-            "the wall walk replaces stone walls and palisades");
+        // 0.40: one stone wall, in "Verteidigung" (Walls40Tests.cs); it has the walkway.
+        var wall = BuildingDatabase.Get(DefenseRules.StoneWall);
+        Assert.True(DefenseRules.IsWall(wall) && WayRules.IsWalkway(wall) && WayRules.IsLine(wall), "the stone wall is walkable and drawn as a line");
+        Assert.True(!string.IsNullOrWhiteSpace(WayRules.HelpOf(wall)) && DefenseRules.Replaces(wall, BuildingDatabase.Get(DefenseRules.Palisade)), "it has a help text and replaces palisades");
         Assert.True(WayRules.IsLine(BuildingDatabase.Get(WayRules.Path)) && WayRules.IsPath(WayRules.Path), "paths are drawn as lines");
         Assert.True(RampRules.IsRamp(BuildingDatabase.Get(WayRules.StoneRamp)), "the stone ramp is a ramp");
         Assert.True(WayRules.IsFreeStairs(BuildingDatabase.Get(WayRules.StoneStairs)), "stone stairs stand free");

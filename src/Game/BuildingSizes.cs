@@ -17,6 +17,10 @@ namespace ModularSandbox.Game;
 // 0.39: Kriegsakademie 3×3 -> 6×6 and Holzfällerhütte 3×3 -> 4×4 (OldSizes39), same conversion. The world's stored size
 // version decides what is converted: below 37 everything in one go (a 0.36 hut goes 2×2 -> 4×4), 37 (worlds of 0.37 and
 // 0.38) only the two new sizes, 39 nothing.
+// 0.40: the portal 3×3 -> 6×3 (same depth, OldSizes40, size version 40). In place both halves grow along its front; without
+// room there it moves like the others (nearest free spot within MaxShift, same rotation; its Heimportal binding goes by id
+// and stays). Without any free spot it keeps its place and overlaps its neighbours: nothing is ever removed, the window still
+// works and travellers arrive on the nearest free side (GameAuthority.PortalGate.cs).
 
 /// <summary>What one conversion did (log line, notice, tests).</summary>
 public sealed record BuildingSizeReport(int Grown, int Moved, int Unplaced, int UnitsMoved, int PilesMoved, int NodesCleared, int Pads)
@@ -29,7 +33,9 @@ public sealed record BuildingSizeReport(int Grown, int Moved, int Unplaced, int 
 public static class BuildingSizeRules
 {
     /// <summary>Stored in metadata.json ("buildingSizes") once a world has today's sizes; missing/lower = convert on load.</summary>
-    public const int Version = 39;
+    public const int Version = 40;
+    /// <summary>0.40: stored by 0.39; only the portal is missing.</summary>
+    public const int Version039 = 39;
     /// <summary>Stored by 0.37 and 0.38: the 0.37 sizes are done, only the two 0.39 sizes are missing.</summary>
     public const int Version037 = 37;
     /// <summary>Backup kind (file "&lt;stamp&gt;_vor-groesse-037.zip").</summary>
@@ -37,6 +43,15 @@ public static class BuildingSizeRules
     public const string NoticeTitle = "Größere Gebäude (0.37)";
     /// <summary>0.39: the same for worlds that already have the 0.37 sizes.</summary>
     public const string BackupReason039 = "vor-groesse-039", NoticeTitle039 = "Größere Gebäude (0.39)";
+    /// <summary>0.40: the same for worlds of 0.39 (portals).</summary>
+    public const string BackupReason040 = "vor-groesse-040", NoticeTitle040 = "Breitere Portale (0.40)";
+
+    /// <summary>0.40: a world of this size version was built at the prices before 0.39 (BuildPriceRules.MarkOldPrices).</summary>
+    public static bool PaidOldPrices(int from) => from < Version039;
+
+    /// <summary>0.40: backup kind for the conversion of a world of size version <paramref name="from"/>.</summary>
+    public static string BackupReasonFor(int from) => from >= Version039 ? BackupReason040 : from >= Version037 ? BackupReason039 : BackupReason;
+
     /// <summary>How far (cells) a building may move to find room.</summary>
     public const int MaxShift = 24;
     /// <summary>Ground difference (m) over a new footprint still taken without a better spot (a pad flattens it).</summary>
@@ -77,11 +92,18 @@ public static class BuildingSizeRules
         ["building.woodcutter_hut"] = (3, 3),
     };
 
+    /// <summary>0.40: the 0.37–0.39 footprint of the building types that grew in 0.40 (the portal got its walk-through gate).</summary>
+    public static readonly IReadOnlyDictionary<string, (int X, int Z)> OldSizes40 = new Dictionary<string, (int, int)>(StringComparer.Ordinal)
+    {
+        [PortalRules.Portal] = (3, 3),
+    };
+
     /// <summary>Footprint a building type had in a world of size version <paramref name="from"/>; false = the same as today.</summary>
     static bool OldSize(string id, int from, out (int X, int Z) old)
     {
         old = default;
-        return id != null && (from < Version037 && OldSizes.TryGetValue(id, out old) || from < Version && OldSizes39.TryGetValue(id, out old));
+        return id != null && (from < Version037 && OldSizes.TryGetValue(id, out old) || from < Version039 && OldSizes39.TryGetValue(id, out old)
+            || from < Version && OldSizes40.TryGetValue(id, out old));
     }
 
     /// <summary>Models drawn anew for 0.37 (footprint they are drawn for); the others keep their 0.36 drawing size.</summary>
@@ -91,6 +113,7 @@ public static class BuildingSizeRules
         ["building.storehouse"] = (4, 4),
         ["building.woodcutter_hut"] = (4, 4), // 0.39
         ["building.war_academy"] = (6, 6), // 0.39
+        [PortalRules.Portal] = (6, 3), // 0.40
     };
 
     /// <summary>The footprint a procedural model id ("building.house" or "house") is drawn for, or null (drawn for any size).</summary>
@@ -176,8 +199,10 @@ public static class BuildingSizeRules
     {
         var d = new List<string>
         {
-            from >= Version037 // 0.39
-                ? "Die Kriegsakademie ist jetzt 6×6 Felder groß, die Holzfällerhütte 4×4. Alle anderen Gebäude bleiben, wie sie sind."
+            from >= Version039 // 0.40
+                ? "Portale sind jetzt doppelt so breit (6×3 Felder) und haben ein Tor, durch das der Held hindurchgehen kann. Alle anderen Gebäude bleiben, wie sie sind."
+                : from >= Version037 // 0.39
+                ? "Die Kriegsakademie ist jetzt 6×6 Felder groß, die Holzfällerhütte 4×4, Portale 6×3. Alle anderen Gebäude bleiben, wie sie sind."
                 : "Häuser und Lager sind doppelt so groß, die übrigen Dorfgebäude etwa anderthalbmal. Felder, Weiden, Mauern, Tore, Zäune und Türme behalten ihre Größe.",
             $"{Count(r.Grown, "Gebäude ist", "Gebäude sind")} in dieser Welt mitgewachsen.",
             r.Moved > 0
@@ -190,7 +215,7 @@ public static class BuildingSizeRules
         string summary = $"{Count(r.Grown, "Gebäude ist", "Gebäude sind")} größer geworden"
             + (r.Moved > 0 ? $", {r.Moved} davon {(r.Moved == 1 ? "steht" : "stehen")} jetzt ein Stück daneben" : "")
             + (r.Unplaced > 0 ? $", {r.Unplaced} bitte prüfen" : "") + ".";
-        return new UpgradeNoticeSection(from >= Version037 ? NoticeTitle039 : NoticeTitle, summary, d, backupFile);
+        return new UpgradeNoticeSection(from >= Version039 ? NoticeTitle040 : from >= Version037 ? NoticeTitle039 : NoticeTitle, summary, d, backupFile);
     }
 
     /// <summary>The notice of this conversion alone as plain text (log, tests).</summary>

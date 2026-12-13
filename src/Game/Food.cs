@@ -240,6 +240,12 @@ public sealed class FoodState
     public double AreaRadius { get; set; }
     /// <summary>0.14 animal husbandry (Herds.cs): the herd of a pasture or chicken coop.</summary>
     public HerdState Herd { get; set; }
+    /// <summary>0.40 fisher with boats (Fishing40.cs): where his boats fished lately.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<FishedSpot> Fished { get; set; }
+    /// <summary>0.40: fraction of a fish left over from the last catch.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public double CatchRest { get; set; }
 
     public FoodState Clone() => new()
     {
@@ -256,5 +262,7 @@ public sealed class FoodState
         AreaZ = AreaZ,
         AreaRadius = AreaRadius, // 0.38
         Herd = Herd?.Clone(), // 0.14
+        Fished = Fished?.Select(f => f.Clone()).ToList(), // 0.40
+        CatchRest = CatchRest,
     };
 }

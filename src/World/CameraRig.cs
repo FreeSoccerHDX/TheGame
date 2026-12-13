@@ -83,7 +83,7 @@ public partial class CameraRig : Node3D
 
     public override void _Ready()
     {
-        Camera = new Camera3D { Name = "Camera", Fov = 50f, Near = 0.3f, Far = 6000f, Current = true };
+        Camera = new Camera3D { Name = "Camera", Fov = 50f, Near = MinNear, Far = 6000f, Current = true };
         AddChild(Camera);
     }
 
@@ -270,6 +270,17 @@ public partial class CameraRig : Node3D
         Focus = ClampToHero(new Vector3(local.X, Focus.Y, local.Z), FollowTarget());
     }
 
+    /// <summary>Near plane close up and in first person (m).</summary>
+    public const float MinNear = 0.3f;
+
+    /// <summary>
+    /// 0.40: the near plane moves out with the zoom. The depth buffer's step grows with distance² / near: with a fixed
+    /// 0.3 m it was over a centimetre at 250 m, as much as many details stand out (they flickered). Never further than the
+    /// camera's clearance above the ground allows, so nothing close below it is cut off.
+    /// </summary>
+    public static float NearPlane(float distance, float clearance) =>
+        Mathf.Clamp(Mathf.Min(distance * 0.05f, clearance * 0.2f), MinNear, 4f); // 4 m: rain and snow fall from 5 m in front of the lens on
+
     void Apply()
     {
         if (Camera == null) return;
@@ -279,6 +290,7 @@ public partial class CameraRig : Node3D
         float g = Mathf.Max(GroundAt?.Invoke(pos.X, pos.Z) ?? 0f, 0f);
         if (pos.Y < g + 3f) pos.Y = g + 3f;
         Camera.Position = pos;
+        Camera.Near = NearPlane(Distance, pos.Y - g);
         Camera.LookAt(Focus + new Vector3(0f, 1.2f, 0f), Vector3.Up);
     }
 

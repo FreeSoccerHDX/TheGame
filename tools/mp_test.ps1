@@ -28,7 +28,7 @@
                      MS_NET_TIMEOUT_MS, src/Net/Transport/NetTimeouts.cs) instead of 12 s, so a game that stalls while it
                      loads under heavy machine load is not dropped.
 .PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
-                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator, pylon, clanevents; events also runs clanevents, minimap, troopstrike, cavalry, siege, raids, perks, conquest, ui34, iron, buildings34, buildings36, weapons, terrain35, windows36, projectiles, playtesth, syncfix, economy, workerai36, academy, portals, camview, sizes37, ways, caves38, hut38, smith38, smelt39, mine38, materials39, entrances39, marks39, sizes39). Only these feature
+                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator, pylon, clanevents; events also runs clanevents, minimap, troopstrike, cavalry, siege, raids, perks, conquest, ui34, iron, buildings34, buildings36, weapons, terrain35, windows36, projectiles, playtesth, syncfix, economy, workerai36, academy, portals, camview, sizes37, ways, caves38, hut38, smith38, smelt39, mine38, materials39, entrances39, marks39, sizes39, cavefight40, maptypes, economy40, ui40, ships40, piles40, fisher40, heromove40). Only these feature
                      steps run (plus connection, sync and log checks), the clients leave early. Agents test their
                      own feature this way; the full run (no -Only) is for the release.
 
@@ -139,7 +139,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
-    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39') }
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -486,7 +486,7 @@ function Test-Ways([string]$name, [string]$label, [string]$observer, [string]$ob
     Add-Result 'ways' "$label orders a levelling (planned pad) and cancels it" ([bool]("$l" -match 'ok=True')) "$l"
     $ids = @()
     if ("$w" -match 'ids=([\d,]+)') { $ids = @($Matches[1] -split ',' | Where-Object { $_ -and $_ -ne '0' }) }
-    $seen = @($ids | Where-Object { (Get-Line $observer "^\[mp\] wallwalk #$_ .*done=True") -or ($JoinedLater -and (Get-Line $observer "^\[mp\] building= #$_ building\.wall_walk ")) })
+    $seen = @($ids | Where-Object { (Get-Line $observer "^\[mp\] wallwalk #$_ .*done=True") -or ($JoinedLater -and (Get-Line $observer "^\[mp\] building= #$_ building\.stone_wall ")) })
     $what = if ($JoinedLater) { "gets ${label}'s finished wall walk with the snapshot" } else { "sees ${label}'s three wall walk segments finished" }
     Add-Result 'ways' "$observerLabel $what" ($ids.Count -eq 3 -and $seen.Count -eq 3) ("{0}/{1}" -f $seen.Count, $ids.Count)
     if (-not $JoinedLater -and "$l" -match 'pad=(\d+)' -and $Matches[1] -ne '0') {
@@ -496,6 +496,25 @@ function Test-Ways([string]$name, [string]$label, [string]$observer, [string]$ob
         $od = Get-Line $observer "^\[mp\] waylevel #$pad dropped"
         Add-Result 'ways' "$observerLabel sees ${label}'s cancelled levelling disappear" ([bool]$od) "$od"
     }
+}
+
+# 0.40 one stone wall (Main.MpWall40 / MpWatchWall40): the client places a stone wall line with a stone gate in it and stairs,
+# the hero builds them, walks along the top over the gate and back under it through the passage; his soldier does the
+# same. The observer sees the soldier drawn up on the gate's deck (live) or the finished wall and gate (joining later).
+function Test-Wall40([string]$name, [string]$label, [string]$observer, [string]$observerLabel, [switch]$JoinedLater) {
+    $w = Get-Line $name '^\[mp\] wall40: '
+    $u = Get-Line $name '^\[mp\] wall40-unit: '
+    Add-Result 'wall40' "$label builds a stone wall with a stone gate; the hero walks over the gate on top and through it below" ([bool]("$w" -match 'ok=True')) "$w"
+    Add-Result 'wall40' "$label's soldier walks over the gate on top, drawn at the deck's height" ([bool]("$u" -match 'ok=True')) "$u"
+    if ($JoinedLater) {
+        $ids = @()
+        if ("$w" -match 'ids=([\d,]+)') { $ids = @($Matches[1] -split ',' | Where-Object { $_ -and $_ -ne '0' }) }
+        $seen = @($ids | Where-Object { Get-Line $observer "^\[mp\] building= #$_ building\.stone_(wall|gate) " })
+        Add-Result 'wall40' "$observerLabel gets ${label}'s wall and gate with the snapshot" ($ids.Count -eq 5 -and $seen.Count -eq 5) ("{0}/{1}" -f $seen.Count, $ids.Count)
+    } elseif ("$u" -match 'unit=#(\d+)') {
+        $o = Get-Line $observer "^\[mp\] wall40-seen: unit #$($Matches[1]) up on gate"
+        Add-Result 'wall40' "$observerLabel sees the soldier up on the gate" ([bool]("$o" -match 'ok=True')) "$o"
+    } else { Add-Result 'wall40' "$observerLabel sees the soldier up on the gate" $false 'no unit line' }
 }
 
 # 0.31 walls (Main.MpWalls / MpWatchWalls): the client drags a stone wall over a palisade line (replaced in place; the
@@ -671,7 +690,7 @@ function Test-BuildingUi([string]$name, [string]$label, [string]$observer, [stri
     } else { Add-Result 'buildingui' "$observerLabel sees ${label}'s mill" $false "no window line: $w" }
     if ("$f" -match 'forester #(\d+) ') {
         $fid = $Matches[1]
-        $st = Get-Line $observer "^\[mp\] building[~=] #$fid (.* )?storage=.*sapling_broadleaf"
+        $st = Get-Line $observer "^\[mp\] building[~=] #$fid (.* )?storage=.*sapling_(broadleaf|conifer)"
         Add-Result 'buildingui' "$observerLabel sees the saplings in ${label}'s forester" ([bool]$st) "$st"
     } else { Add-Result 'buildingui' "$observerLabel sees the saplings in ${label}'s forester" $false "no forester line: $f" }
 }
@@ -741,7 +760,7 @@ function Test-Forestry([string]$name, [string]$label, [string]$observer, [string
     if (-not $observer) { return }
     if ("$f" -match 'forester #(\d+) .*planted=(\S+) hero=(\S+) stump=(\S+):') {
         $fid = $Matches[1]; $ids = @($Matches[2] -split ';') + @($Matches[3]); $stump = $Matches[4]
-        $seen = @($ids | Where-Object { $_ } | ForEach-Object { Get-Line $observer "^\[mp\] forest[=~] $([regex]::Escape($_)) (sapling|tree|stump) " }) # 0.20: a worker may fell a grown tree before the late joiner arrives; a stump is the true state
+        $seen = @($ids | Where-Object { $_ } | ForEach-Object { Get-Line $observer "^\[mp\] forest[=~] $([regex]::Escape($_)) (sapling|tree|stump|cleared)" }) # 0.20: a worker may fell a grown tree before the late joiner arrives; a stump is the true state
         $allSeen = ($seen.Count -eq @($ids | Where-Object { $_ }).Count) -and -not ($seen | Where-Object { -not $_ })
         Add-Result 'forestry' "$observerLabel sees ${label}'s planted saplings and trees (forester and hero)" $allSeen "$($seen -join ' | ')"
         $grown = @($ids | Where-Object { $_ } | ForEach-Object { Get-Line $observer "^\[mp\] forest[=~] $([regex]::Escape($_)) tree " })
@@ -923,6 +942,15 @@ function Test-Windows36([string]$name, [string]$label) {
     Add-Result 'windows36' "$label takes her worker out of a building: inside on the client, out and idle after Rausholen (0.36)" ([bool]("$k" -match 'ok=True')) "$k"
 }
 
+# 0.40 (Main.MpUi40): with "Gedankenlenkung" a click in the free camera opens the far town centre look-only, the server
+# refuses taking out and putting in from afar; "Rausholen" empties the open window's list at once and the worker stays out.
+function Test-Ui40([string]$name, [string]$label) {
+    $f = Get-Line $name '^\[mp\] ui40: far town centre'
+    Add-Result 'ui40' "$label opens the far town centre in the free camera: look-only, work distribution works, the server refuses goods from afar (0.40)" ([bool]("$f" -match 'ok=True')) "$f"
+    $r = Get-Line $name '^\[mp\] ui40: Rausholen: '
+    Add-Result 'ui40' "$label takes a worker out: gone from the open list at once, stays out while the work distribution changes (0.40)" ([bool]("$r" -match 'ok=True')) "$r"
+}
+
 # Worker AI (0.36, Main.MpWorkerAi36): the client places a Holzfällerhütte and moves its work area; a worker of hers is
 # bitten by a wolf and she sees it fleeing with the wait reason "Flieht vor Gefahr" (Unit.WaitReason with the unit).
 # Portals (0.37, Main.MpPortals): the client's portal (placed, finished by a test command) and a second one ~120 m away:
@@ -934,6 +962,8 @@ function Test-Portals([string]$name, [string]$label) {
     foreach ($pair in @(@('trip window', "$label travels through her portal to the second one; the store pays the fee (0.37)"),
                         @('Heimportal bound', "$label binds a Heimportal and sends two workers through to it (0.37)"),
                         @('back through', "$label comes back through the Heimportal (0.37)"),
+                        @('walked into', "$label walks into the bound portal: warm-up, then in front of the other gate; back the same way (0.40)"),
+                        @('walked away', "$label leaves the gate during the warm-up: no trip, no fee (0.40)"),
                         @('trip seen by the client', "$label sees her workers' portal trip; it survives a save and load on the server (0.38)"),
                         @('a wolf attacks the portal', "$label sees a wolf attack a portal (0.38)"),
                         @('raider', "$label sees a hostile faction's raider attack a portal, a neutral one's not (0.38)"),
@@ -977,11 +1007,55 @@ function Test-Smelt39([string]$name, [string]$label, [string[]]$others, [string]
     Add-Result 'smelt39' 'the server saves fuel order and reserve (0.39)' ([bool]$saved) "$file"
 }
 
+# Economy (0.40, Main.MpEconomy40 / MpWatchEconomy40): Anna's workers tear a house down and carry its wood to the store, her
+# backpack stays as it is; fuels of a steam engine; one collective order for mills: some start, the others wait.
+function Test-Economy40([string]$name, [string]$label, [string[]]$others, [string]$late, $world) {
+    $goods = Get-Line $name '^\[mp\] economy40: house'
+    Add-Result 'economy40' "$label's workers tear a house down and bring the wood to the store, nothing jumps into her backpack (0.40)" ([bool]("$goods" -match 'ok=True')) "$goods"
+    $fuel = Get-Line $name '^\[mp\] economy40: steam engine'
+    Add-Result 'economy40' "$label sets fuel order, switch and reserve of a steam engine (0.40)" ([bool]("$fuel" -match 'ok=True')) "$fuel"
+    $many = Get-Line $name '^\[mp\] economy40: refused'
+    Add-Result 'economy40' "$label orders many upgrades at once: research needed, paid by the store, the rest waits (0.40)" ([bool]("$many" -match 'ok=True')) "$many"
+    $l1 = Get-Line $late '^\[mp\] economy40[=~] #\d+ engine order=sticks,coal,charcoal,wood off=item\.coal reserve=125'
+    $l2 = Get-Line $late '^\[mp\] economy40[=~] #\d+ mill upgrade=True waits=True'
+    Add-Result 'economy40' 'a player who joins later sees the engine settings and the waiting upgrades (0.40)' ([bool]($l1 -and $l2)) "$l1 | $l2"
+    $file = if ($world) { Join-Path $world.FullName 'entities/buildings.json' } else { '' }
+    $json = if ($file -and (Test-Path $file)) { [IO.File]::ReadAllText($file) } else { '' }
+    Add-Result 'economy40' 'the server saves the waiting upgrades (0.40)' ([bool]($json -match '"UpgradeQueue"\s*:\s*\d+')) "$file"
+}
+
+# Fisher with boats (0.40, Main.MpFishing40 / MpWatchFisher40): refused inland, a trip at the coast, Rausholen at sea; the
+# others of the team see the boat, the server saves it.
+function Test-Fisher40([string]$name, [string]$label, [string[]]$others, $world) {
+    foreach ($pair in @(@('refused inland', "the server refuses $label's fisher's hut inland (0.40)"), @('trip', "$label's fisher rows out, fishes and brings the fish home (0.40)"),
+                        @('fetched out at sea', "$label fetches the fisher out at sea: he rows home first (0.40)"))) {
+        $s = Get-Line $name ('^\[mp\] fisher40: ' + [regex]::Escape($pair[0]))
+        Add-Result 'fisher40' $pair[1] ([bool]("$s" -match 'ok=True')) "$s"
+    }
+    $seen = @($others | ForEach-Object { Get-Line $_ '^\[mp\] fisher~ boat #\d+ home \d+ worker \d+ rowers 1' } | Where-Object { $_ })
+    # Only if somebody was still in the game when the hut was placed (with many groups the others leave before).
+    $there = @($others | Where-Object { Get-Line $_ '^\[mp\] building\+ #\d+ building\.fisher' }).Count -gt 0
+    if ($seen.Count -gt 0 -or $there) { Add-Result 'fisher40' 'another player sees the fishing boat (0.40)' ($seen.Count -gt 0) "$($seen | Select-Object -First 1)" }
+    $file = if ($world) { Join-Path $world.FullName 'entities/boats.json' } else { '' }
+    $json = if ($file -and (Test-Path $file)) { [IO.File]::ReadAllText($file) } else { '' }
+    Add-Result 'fisher40' "the server saves the fisher's boat (0.40)" ([bool]($json -match '"boat\.fishing"')) "$file"
+}
+
 # Entrances (0.39, Main.MpEntrances39): turned Schiessstand, Lager and Werkzeugmacher: the archer comes out at the gate,
 # the toolmaker fetches at the store's front, works hidden inside and carries the tool to the store.
 function Test-Entrances39([string]$name, [string]$label) {
     $s = Get-Line $name '^\[mp\] entrances39: '
     Add-Result 'entrances39' "$label's archer leaves a turned Schiessstand at its gate; her toolmaker fetches, works inside and brings the tool to the store's front (0.39)" ([bool]("$s" -match 'ok=True')) "$s"
+}
+
+# Hero movement (0.40, Main.MpHeroMove40): a way round a building from right beside it, a palisade line over the hero, a
+# wolf running away, a jump off a wall walk; the server never sets the hero back.
+function Test-HeroMove40([string]$name, [string]$label) {
+    foreach ($part in @(@('path', 'walks round a building from right beside its wall'), @('stand', 'steps out of a palisade line drawn over her, no gap'),
+            @('chase', 'hits and kills a wolf that runs away'), @('jump', 'is held at the edge of a wall walk and jumps over it'))) {
+        $s = Get-Line $name "^\[mp\] heromove40 $($part[0]): "
+        Add-Result 'heromove40' "$label $($part[1]), without a correction by the server (0.40)" ([bool]("$s" -match 'ok=True')) "$s"
+    }
 }
 
 function Test-Smith38([string]$name, [string]$label) {
@@ -994,6 +1068,13 @@ function Test-Smith38([string]$name, [string]$label) {
 function Test-Sizes37([string]$name, [string]$label) {
     $s = Get-Line $name '^\[mp\] sizes37: '
     Add-Result 'sizes37' "$label sees the 0.37 sizes: her house is 4x4 on server and mirror, the town centre 6x6 with a scaled model (0.37)" ([bool]("$s" -match 'ok=True')) "$s"
+}
+
+# Item piles (0.40, Main.MpPiles40): piles next to each other become one on the server; the guest's mirror has one pile with
+# all items, a pile farther away stays, and the piles are drawn.
+function Test-Piles40([string]$name, [string]$label) {
+    $s = Get-Line $name '^\[mp\] piles40: '
+    Add-Result 'piles40' "$label sees piles merge into one with every item; a pile farther away stays (0.40)" ([bool]("$s" -match 'ok=True')) "$s"
 }
 
 # Sizes and prices (0.39, Main.MpSizes39): Kriegsakademie 6x6 and Holzfaellerhuette 4x4 in the client's mirror, a house costs
@@ -1100,6 +1181,16 @@ function Test-Caves38([string]$a, [string]$aLabel, [string]$b, [string]$bLabel) 
         if ("$lb" -match 'mesh=(\w+) tris=(\d+) deco=(\w+)') { $same = $ka -eq "$($Matches[1]) $($Matches[2]) $($Matches[3])" }
     }
     Add-Result 'caves38' "$aLabel and $bLabel build the same cave mesh and decoration from the seed (hash)" ($same -and [bool]("$la" -match 'ok=True') -and [bool]("$lb" -match 'ok=True')) "$la | $lb"
+}
+
+# Cave fight (0.40, Main.MpCaveFight40): $name fights the boss as a client of $authority.
+function Test-CaveFight40([string]$name, [string]$label) {
+    $at = Get-Line $name '^\[mp\] cavefight40: attacks'
+    Add-Result 'cavefight40' "$label sees both special attacks of the boss with name, shape and time; the damage fits the drawn area" ([bool]("$at" -match 'ok=True')) "$at"
+    $ab = Get-Line $name '^\[mp\] cavefight40: ability'
+    Add-Result 'cavefight40' "$label uses Wirbelschlag with key 2 in the cave against the boss (server hits him, cooldown told)" ([bool]("$ab" -match 'ok=True')) "$ab"
+    $me = Get-Line $name '^\[mp\] cavefight40: meal'
+    Add-Result 'cavefight40' "$label eats: the server's meal buff reaches the HUD and heals" ([bool]("$me" -match 'ok=True')) "$me"
 }
 
 # Caves (0.16, Main.MpCaves / MpWatchCaves): $name resets the nearest cave, stands at its entrance, enters (the authority
@@ -1681,15 +1772,18 @@ if ($ready) {
     Test-Buildings34 'anna' 'Anna' # 0.34
     Test-Buildings36 'anna' 'Anna' # 0.36
     Test-Windows36 'anna' 'Anna' # 0.36
+    Test-Ui40 'anna' 'Anna' # 0.40
     Test-WorkerAi36 'anna' 'Anna' # 0.36
     Test-WarAcademy 'anna' 'Anna' # 0.37
     Test-Portals 'anna' 'Anna' # 0.37
     Test-Sizes37 'anna' 'Anna' # 0.37
     Test-Sizes39 'anna' 'Anna' # 0.39
+    Test-Piles40 'anna' 'Anna' # 0.40
     Test-Hut38 'anna' 'Anna' # 0.38
     Test-Smith38 'anna' 'Anna' # 0.38
     Test-Mine38 'anna' 'Anna' # 0.38
     Test-Entrances39 'anna' 'Anna' # 0.39
+    Test-HeroMove40 'anna' 'Anna' # 0.40
     Test-Weapons 'anna' 'Anna' # 0.34
     Test-Economy36 'anna' 'Anna' # 0.36
     Test-Materials39 'anna' 'Anna' # 0.39
@@ -1746,13 +1840,17 @@ if ($ready) {
     Test-Defense 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-Walls 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater # 0.31
     Test-Ways 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater # 0.37
+    Test-Wall40 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater # 0.40
     Test-Sync36 'anna' 'Anna' # 0.36
     Test-Upgrades 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-BuildingWindows 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-Industry 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater
     Test-Caves 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater -World $world
+    Test-CaveFight40 'anna' 'Anna' # 0.40
     Test-Caves38 'anna' 'Anna' 'ben' 'Ben' # 0.38
+    Test-Fisher40 'anna' 'Anna' @('ben', 'ben_rejoin', 'ben_crash', 'ben_again', 'carl') $world # 0.40
     Test-Smelt39 'anna' 'Anna' @('ben', 'ben_rejoin', 'ben_crash', 'ben_again') 'carl' $world # 0.39
+    Test-Economy40 'anna' 'Anna' @('ben', 'ben_rejoin', 'ben_crash', 'ben_again') 'carl' $world # 0.40
     Test-Factions 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater -World $world -authority 'server'
     Test-Runes 'anna' 'Anna' 'server' 'the dedicated server' -World $world
     Test-HeroSkills 'anna' 'Anna' 'server' 'the dedicated server' -World $world
@@ -2372,6 +2470,91 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'minimap') {
     Test-Errors 'minimap' @('mmsrv', 'mma', 'mmb')
 }
 
+# ---------------------------------------------------------------- 0.40 map types
+
+# A dedicated server creates an island world ("mapType" of server.json; too small, so it grows to the type's minimum) and a
+# second one a Mittelmeer (--map=); each gets one client, whose own generator must make the same ground.
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'maptypes') {
+    $mapCfg = Join-Path $RunDir 'maptypes_server.json'
+    [IO.File]::WriteAllText($mapCfg, '{ "name": "Inseln", "mapType": "islands" }')
+    foreach ($m in @(@('isl', 'islands', 'Ina', '47', "--config=$mapCfg", '4096x4096'), @('sea', 'inland_sea', 'Sven', '46', '--map=Mittelmeer', '10000x10000'))) {
+        $n = $m[0]
+        $tport = Get-FreeUdpPort
+        $tStop = Join-Path $RunDir "$($n)_stop.txt"
+        $setTS = Write-Settings "$($n)srv" 'Server' "f00000000000000000000000000000$($m[3])"
+        $setTC = Write-Settings "$($n)cl" $m[2] "a00000000000000000000000000000$($m[3])"
+        $size = if ($n -eq 'isl') { '3000' } else { '10000' }
+        Start-Game "$($n)srv" @('--server', "--world=Map_$n", "--seed=$($m[3])", "--size=$size", "--port=$tport", '--bind=127.0.0.1', $m[4], '--log-map',
+            "--saves=$RunDir\$($n)srv_saves", "--settings=$setTS", "--stop-file=$tStop", '--quit-after=300') -Server | Out-Null
+        $tReady = Wait-Line "$($n)srv" '^\[server\] ready' 120
+        Add-Result 'maptypes' "the dedicated server creates a world of type $($m[1])" ("$tReady" -match "map $($m[1]),") "$tReady"
+        if ($tReady) {
+            Start-Game "$($n)cl" @("--join=127.0.0.1:$tport", "--name=$($m[2])", '--mp-test=walk', '--mp-time=6', '--mp-only=maptypes', "--saves=$RunDir\$($n)cl_saves", "--settings=$setTC") | Out-Null
+            Wait-Exit "$($n)cl" 120 | Out-Null
+            $srvGround = (Get-Line "$($n)srv" '^\[server\] map ground: ') -replace '^.*map ground: ', ''
+            $clGround = (Get-Line "$($n)cl" '^\[mp\] maptypes: ') -replace '^.*maptypes: ', ''
+            Add-Result 'maptypes' "$($m[2]) (client) has the same ground as the server ($($m[1]))" ($srvGround -and $srvGround -eq $clGround -and $srvGround.StartsWith("$($m[1]) $($m[5]) ")) "$srvGround | $clGround"
+            $stand = Get-Line "$($n)cl" '^\[mp\] maptypes-stand: '
+            Add-Result 'maptypes' "$($m[2]) starts on dry land" ([bool]("$stand" -match 'ok=True')) "$stand"
+        }
+        [IO.File]::WriteAllText($tStop, 'stop')
+        Wait-Exit "$($n)srv" 90 | Out-Null
+        $tCfg = Get-ChildItem "$RunDir\$($n)srv_saves" -Recurse -Filter 'world_config.json' -ErrorAction SilentlyContinue | Select-Object -First 1
+        $tText = if ($tCfg) { [IO.File]::ReadAllText($tCfg.FullName) } else { '' }
+        Add-Result 'maptypes' "the saved world keeps the type $($m[1])" ([bool]($tText -match ('"' + $m[1] + '"'))) "$($tCfg.FullName)"
+        Test-Errors 'maptypes' @("$($n)srv", "$($n)cl")
+    }
+}
+
+# ---------------------------------------------------------------- 0.40 ships
+
+# A dedicated server: Silke orders a ship in a harbour and goes aboard with two workers; Hauke boards the same ship, both
+# sail out; his game ends at sea, his seat stays and he is aboard again after joining (shc). Back at the coast everybody
+# gets off; a sinking ship puts Silke ashore; the server saves the remaining ship (entities/boats.json).
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'ships40') {
+    $shport = Get-FreeUdpPort
+    $shjoin = "127.0.0.1:$shport"
+    $setSS = Write-Settings 'shsrv' 'Server' 'f0000000000000000000000000000040'
+    $setSA = Write-Settings 'sha' 'Silke' 'a0000000000000000000000000000040'
+    $setSB = Write-Settings 'shb' 'Hauke' 'b0000000000000000000000000000040'
+    $shStop = Join-Path $RunDir 'ships_stop.txt'
+    Start-Game 'shsrv' @('--server', '--world=ShipTest', '--seed=1', '--size=10000', "--port=$shport", '--bind=127.0.0.1',
+        "--saves=$RunDir\shsrv_saves", "--settings=$setSS", "--stop-file=$shStop", '--quit-after=700', '--debug-commands', '--village-sites-only') -Server | Out-Null
+    $shReady = Wait-Line 'shsrv' '^\[server\] ready' 90
+    Add-Result 'ships40' 'server for the ship test starts' ([bool]$shReady) "$shReady"
+    if ($shReady) {
+        Start-Game 'sha' @("--join=$shjoin", '--name=Silke', '--mp-test=sha', '--mp-time=560', "--saves=$RunDir\sha_saves", "--settings=$setSA") | Out-Null
+        Wait-Line 'sha' '^\[mp\] ships: aboard ' 240 | Out-Null
+        Start-Game 'shb' @("--join=$shjoin", '--name=Hauke', '--mp-test=shb', '--mp-time=260', "--saves=$RunDir\shb_saves", "--settings=$setSB") | Out-Null
+        Wait-Exit 'shb' 320 | Out-Null
+        Wait-Line 'sha' '^\[mp\] ships: seat kept ' 60 | Out-Null
+        Start-Game 'shc' @("--join=$shjoin", '--name=Hauke', '--mp-test=shc', '--mp-time=200', "--saves=$RunDir\shb_saves", "--settings=$setSB") | Out-Null
+        Wait-Exit 'shc' 300 | Out-Null
+        Wait-Exit 'sha' 200 | Out-Null
+        $checks = @(
+            @('sha', '^\[mp\] ships: harbour ', 'Silke orders a ship in the harbour; it is launched'),
+            @('sha', '^\[mp\] ships: aboard ', 'Silke and two workers go aboard; the workers are no longer on land'),
+            @('shb', '^\[mp\] ships: guest aboard ', 'Hauke boards the same ship and is carried out to sea'),
+            @('sha', '^\[mp\] ships: voyage ', 'the ship sails out with both, the heroes move with it'),
+            @('sha', '^\[mp\] ships: seat kept ', 'Hauke leaves the game at sea: his seat stays'),
+            @('shc', '^\[mp\] ships: rejoined ', 'Hauke joins again and is aboard'),
+            @('sha', '^\[mp\] ships: home ', 'back at the coast everybody gets off on land'),
+            @('shc', '^\[mp\] ships: guest off ', 'Hauke stands on land too'),
+            @('sha', '^\[mp\] ships: sunk ', 'the ship sinks with Silke aboard: she is on land, alive')
+        )
+        foreach ($c in $checks) {
+            $l = Get-Line $c[0] $c[1]
+            Add-Result 'ships40' $c[2] ([bool]("$l" -match 'ok=True')) "$l"
+        }
+    }
+    [IO.File]::WriteAllText($shStop, 'stop')
+    Wait-Exit 'shsrv' 90 | Out-Null
+    $shWorld = Get-ChildItem "$RunDir\shsrv_saves" -Directory -Recurse -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName 'entities/boats.json') } | Select-Object -First 1
+    $shJson = if ($shWorld) { [IO.File]::ReadAllText((Join-Path $shWorld.FullName 'entities/boats.json')) } else { '' }
+    Add-Result 'ships40' 'the server saves the ships (entities/boats.json)' ([bool]($shJson -match 'large')) "$($shJson.Length) characters"
+    Test-Errors 'ships40' @('shsrv', 'sha', 'shb', 'shc')
+}
+
 # ---------------------------------------------------------------- scenario 2: host ("Fuer Mitspieler oeffnen")
 
 if (-not $SkipHost) {
@@ -2404,6 +2587,11 @@ if (-not $SkipHost) {
         $ok = $w -and (Test-Path (Join-Path $w.FullName "players\$idD.json")) -and (Test-Path (Join-Path $w.FullName 'players\local.json'))
         Add-Result $H "host saves the guest's file next to its own" ([bool]$ok) "$($w.FullName)\players"
         Test-Errors $H @('hanna', 'dora')
+        # 0.40: Dora walks through her portals, the host sees the warm-up at both ends and the arrival (TourPortalGate40.cs).
+        $pgD = Get-Line 'dora' '^\[mp\] portals: walked into'
+        Add-Result 'portals' 'Dora walks into the bound portal and back (0.40)' ([bool]("$pgD" -match 'ok=True')) "$pgD"
+        $pgH = Get-Line 'hanna' '^\[mp\] portal watch:'
+        Add-Result 'portals' "Hanna (host) sees the beams of Dora's trip and her arrival (0.40)" ([bool]("$pgH" -match 'ok=True')) "$pgH"
         $drinkD = Test-CraftVitals 'crafting+vitals' 'dora' 'Dora (client of the host)'
         Test-BuildStations 'building' 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Clock $H 'dora' 'Dora (client of the host)' 'hanna'
@@ -2474,11 +2662,13 @@ if (-not $SkipHost) {
         Test-Defense 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Walls 'dora' 'Dora' 'hanna' 'Hanna (host)' # 0.31
         Test-Ways 'dora' 'Dora' 'hanna' 'Hanna (host)' -HostWalker 'hanna' # 0.37; 0.38 the host climbs too
+        Test-Wall40 'dora' 'Dora' 'hanna' 'Hanna (host)' # 0.40
         Test-Sync36 'dora' 'Dora' # 0.36
         Test-Upgrades 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-BuildingWindows 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Industry 'dora' 'Dora' 'hanna' 'Hanna (host)'
         Test-Caves 'dora' 'Dora' 'hanna' 'Hanna (host)'
+        Test-CaveFight40 'dora' 'Dora' # 0.40
         Test-Caves38 'dora' 'Dora' 'hanna' 'Hanna (host)' # 0.38
         Test-Factions 'dora' 'Dora' 'hanna' 'Hanna (host)' -authority 'hanna'
         Test-Runes 'dora' 'Dora' 'hanna' 'Hanna (host)'

@@ -89,12 +89,14 @@ public sealed partial class GameAuthority
         float food = b.FoodPerSecond * (float)SeasonHunger, water = b.WaterPerSecond; // 0.19: the hero gets hungry faster in winter
         foreach (var (netId, p) in _players)
         {
-            if (NeedsEnabled) p.Vitals.Decay(dt, food, water);
+            if (NeedsEnabled && HeroAboard(netId)) { } // 0.40: provisions aboard: hunger and thirst pause on a ship
+            else if (NeedsEnabled) p.Vitals.Decay(dt, food, water);
             else if (p.Vitals.Food < PlayerVitals.Max || p.Vitals.Water < PlayerVitals.Max) p.Vitals.Set(PlayerVitals.Max, PlayerVitals.Max); // 0.11: needs off
+            bool meal = p.Vitals.MealSeconds > 0f;
             p.Vitals.UpdateHealth(dt, b);
             if (!_vitalsTrack.TryGetValue(netId, out var track)) continue;
             CheckLevels(netId, p, track, b);
-            SendVitals(netId, p, track, force: false);
+            SendVitals(netId, p, track, force: meal && p.Vitals.MealSeconds <= 0f); // 0.40: the end of a meal is told at once
         }
     }
 
@@ -117,6 +119,7 @@ public sealed partial class GameAuthority
         }
         if (!p.Inventory.TakeOne(slot)) return;
         p.Vitals.Set(p.Vitals.Food + def.Food, p.Vitals.Water + def.Water);
+        MealRules.Eat(p.Vitals, def); // 0.40: health recovers faster for a short time
         SyncInventory(netId, p);
         AfterIntake(netId, p);
     }
@@ -205,6 +208,6 @@ public sealed partial class GameAuthority
         track.SentWater = water;
         track.SentHealth = health;
         track.SentAt = _vitalsClock;
-        Sink?.Send(netId, new VitalsEvent(food, water, health));
+        Sink?.Send(netId, new VitalsEvent(food, water, health, p.Vitals.MealSeconds, p.Vitals.MealRegen));
     }
 }

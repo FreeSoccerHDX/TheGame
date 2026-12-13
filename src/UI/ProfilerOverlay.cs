@@ -54,6 +54,9 @@ public partial class ProfilerOverlay : VBoxContainer
         ["terrain.drain"] = "fertige Kacheln einbauen", ["terrain.plan"] = "Kacheln planen", ["terrain.dispatch"] = "Aufträge verteilen",
         ["terrain.visibility"] = "Sichtbarkeit", ["terrain.regrowth"] = "nachwachsende Felsen",
         ["main.hud"] = "HUD-Werte, F2-Fenster", ["main.interaction"] = "Tooltip, Arbeitsbalken", ["main.village"] = "Bauarbeit des Helden",
+        // 0.40: build menu and buildings
+        ["build.costs"] = "Kosten der Baukarten", ["build.preview"] = "Bauvorschau", ["buildings.levels"] = "Ebenen", ["buildings.defense"] = "Balken, Tore, Pfeile",
+        ["buildings.joints"] = "Maueranschlüsse", ["buildings.paths"] = "Wege", ["buildings.add"] = "neue Modelle", ["buildings.place"] = "Höhen neu setzen",
         // tick
         ["crafting"] = "Handwerk", ["vitals"] = "Hunger/Durst", ["stations"] = "Stationen", ["clock"] = "Uhr/Wetter",
         ["power"] = "Strom", ["machines"] = "Maschinen", ["village"] = "Dorf", ["tech"] = "Forschung",
@@ -62,7 +65,7 @@ public partial class ProfilerOverlay : VBoxContainer
         ["units.coarse"] = "ferne (grob)", ["units.search"] = "Pfadsuche", ["units.separate"] = "Abstoßung",
         ["units.net"] = "Netz-Abgleich", ["units.classify"] = "Einteilung", ["food"] = "Nahrung", ["forestry"] = "Forst", ["economy"] = "Lager & Ausbau",
         ["herds"] = "Herden", ["combat"] = "Kampf", ["defense"] = "Verteidigung", ["military"] = "Militär", ["hero_down"] = "Helden besiegt",
-        ["player_health"] = "Helden-Leben", ["upgrades"] = "Ausbau, Sägewerk", ["hero_skills"] = "Helden-Skills, Auren", ["other"] = "übrige Systeme", ["tick:terrain"] = "Rampen (Gelände)", ["caves"] = "Höhlen", ["factions"] = "NPC-Fraktionen", ["conquest"] = "Belagerungen (Lager, Siedlungen)", ["world_events"] = "Ereignisse", ["intelligence"] = "Arbeiter-Regeln", ["stock_history"] = "Lager-Verlauf", ["scripts"] = "Skript-Mods", ["seasons"] = "Jahreszeiten, Blitze", ["waypoints"] = "Wegpunkte", ["clearmarks"] = "Markierte Bäume und Felsen", ["portals"] = "Portale", ["weapons"] = "Waffenschmiede", // 0.34: weapons
+        ["player_health"] = "Helden-Leben", ["upgrades"] = "Ausbau, Sägewerk", ["hero_skills"] = "Helden-Skills, Auren", ["other"] = "übrige Systeme", ["tick:terrain"] = "Rampen (Gelände)", ["caves"] = "Höhlen", ["factions"] = "NPC-Fraktionen", ["conquest"] = "Belagerungen (Lager, Siedlungen)", ["world_events"] = "Ereignisse", ["intelligence"] = "Arbeiter-Regeln", ["stock_history"] = "Lager-Verlauf", ["scripts"] = "Skript-Mods", ["seasons"] = "Jahreszeiten, Blitze", ["waypoints"] = "Wegpunkte", ["clearmarks"] = "Markierte Bäume und Felsen", ["boats"] = "Boote, Wasserwege", ["portals"] = "Portale", ["weapons"] = "Waffenschmiede", // 0.34: weapons
     };
 
     readonly Hud _hud;

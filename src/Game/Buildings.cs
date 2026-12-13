@@ -114,6 +114,8 @@ public sealed class BuildingDef
     public DefenseDef Defense { get; set; }
     /// <summary>0.37: path, wall walk, stone stairs, ramp or levelling tool (src/Game/Ways.cs); null = none.</summary>
     public WayDef Way { get; set; }
+    /// <summary>0.40: retired type: not offered any more (not in BuildingDatabase.All); placing it gives this type instead (BuildingDatabase.Resolve).</summary>
+    public string ReplacedBy { get; set; }
 }
 
 /// <summary>All building types (loaded by GameData from data/buildings.json).</summary>
@@ -157,9 +159,22 @@ public static class BuildingDatabase
         }
         ById.Clear();
         foreach (var (id, def) in byId) ById[id] = def;
+        foreach (var def in order.ToList())
+        {
+            if (string.IsNullOrEmpty(def.ReplacedBy)) continue;
+            if (byId.TryGetValue(def.ReplacedBy, out var to) && to != def && string.IsNullOrEmpty(to.ReplacedBy)) order.Remove(def); // 0.40: known by id only
+            else
+            {
+                warnings.Add($"{def.Id}: replacedBy \"{def.ReplacedBy}\" is unknown or itself replaced, ignored");
+                def.ReplacedBy = null;
+            }
+        }
         _all = order;
         Warnings = warnings.AsReadOnly();
     }
+
+    /// <summary>0.40: the type that is built for an id: the replacement of a retired type, else the type itself (null = unknown).</summary>
+    public static BuildingDef Resolve(string id) => Get(id) is { } def ? string.IsNullOrEmpty(def.ReplacedBy) ? def : Get(def.ReplacedBy) : null;
 
     static bool Normalize(BuildingDef def, bool checkItems, List<string> warnings)
     {
@@ -217,7 +232,7 @@ public static class BuildingDatabase
             def.Role = null;
         }
         if (def.Role == LevelRules.RoleConnector && def.ConnectsTo == null) def.ConnectsTo = 1;
-        if (def.Way != null && def.Way.Kind is not (WayRules.KindPath or WayRules.KindWalkway or WayRules.KindStairs or WayRules.KindRamp or WayRules.KindLevel))
+        if (def.Way != null && def.Way.Kind is not (WayRules.KindPath or WayRules.KindWalkway or WayRules.KindPassage or WayRules.KindStairs or WayRules.KindRamp or WayRules.KindLevel or PierRules.Kind))
         {
             warnings.Add($"{def.Id}: unknown way kind \"{def.Way.Kind}\" ignored"); // 0.37 (src/Game/Ways.cs)
             def.Way = null;
@@ -275,6 +290,9 @@ public sealed class Building
     /// <summary>0.30 military: training queue and rally point of a Kaserne or Schießstand (MilitaryRules); null for other buildings.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public TroopQueue Troops { get; set; }
+    /// <summary>0.40: ships ordered at a harbour (HarbourRules, src/Game/Ships.cs); null for other buildings.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public ShipyardState Ships { get; set; }
     /// <summary>0.31: crew limit of a work building or watchtower (places the job board fills; null = every place). See TowerRules.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public int? Crew { get; set; }
@@ -338,6 +356,12 @@ public sealed class Building
     /// <summary>0.39: built (or placed) before the wood prices doubled, or given for free: gives back the old wood amount (BuildPriceRules).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool OldPrice { get; set; }
+    /// <summary>0.40: "Fokus" level of a mine (0..3, also older saves 0): each doubles its ore share (FocusRules).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int FocusLevel { get; set; }
+    /// <summary>0.40: place in the line of the collective upgrades ("Ausbauten"): the paid upgrade waits for free workers; 0 = it does not wait (CollectiveRules).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public long UpgradeQueue { get; set; }
 
     /// <summary>Footprint of this building (needs its definition; unknown definition = 1×1).</summary>
     public Footprint GetFootprint(BuildingDef def = null)
@@ -368,6 +392,7 @@ public sealed class Building
         Tier = Tier, // 0.15
         Upgrade = Upgrade,
         Troops = Troops?.Clone(), // 0.30
+        Ships = Ships?.Clone(), // 0.40
         Crew = Crew, // 0.31
         BurnItem = BurnItem, // 0.32 generators
         BurnLeft = BurnLeft,
@@ -386,6 +411,8 @@ public sealed class Building
         FuelOrder = FuelOrder == null ? null : new List<string>(FuelOrder), // 0.39
         WoodReserve = WoodReserve,
         OldPrice = OldPrice, // 0.39
+        FocusLevel = FocusLevel, // 0.40
+        UpgradeQueue = UpgradeQueue,
     };
 }
 
@@ -423,8 +450,31 @@ public sealed class BuildingStore
 
     const double NearCell = 64;
     readonly Dictionary<(long, long), List<Building>> _cells = new();
-    long _version = 1, _indexed;
+    long _version = 1, _indexed, _layout = 1;
     double _maxReach;
+
+    /// <summary>0.40: counts only what matters for free ground: adds, removals and replacements that move, turn or retype a building (PlacementCache).</summary>
+    public long LayoutVersion => _layout;
+
+    /// <summary>0.40: a new building joins a current index at once (a wall line of 40 segments rebuilt the whole index 40 times).</summary>
+    void IndexNew(Building b)
+    {
+        _layout++;
+        bool current = _indexed == _version;
+        _version++;
+        if (!current) return;
+        IndexOne(b);
+        _indexed = _version;
+    }
+
+    void IndexOne(Building b)
+    {
+        var f = b.GetFootprint();
+        _maxReach = Math.Max(_maxReach, Math.Sqrt(f.W * f.W + f.D * f.D) * 0.5);
+        var key = ((long)Math.Floor(f.CenterX / NearCell), (long)Math.Floor(f.CenterZ / NearCell));
+        if (!_cells.TryGetValue(key, out var list)) _cells[key] = list = new List<Building>(4);
+        list.Add(b);
+    }
 
     void IndexIfChanged()
     {
@@ -432,15 +482,7 @@ public sealed class BuildingStore
         _indexed = _version;
         foreach (var list in _cells.Values) list.Clear();
         _maxReach = 0;
-        foreach (var b in _byId.Values)
-        {
-            var f = b.GetFootprint();
-            double cx = f.CenterX, cz = f.CenterZ;
-            _maxReach = Math.Max(_maxReach, Math.Sqrt(f.W * f.W + f.D * f.D) * 0.5);
-            var key = ((long)Math.Floor(cx / NearCell), (long)Math.Floor(cz / NearCell));
-            if (!_cells.TryGetValue(key, out var list)) _cells[key] = list = new List<Building>(4);
-            list.Add(b);
-        }
+        foreach (var b in _byId.Values) IndexOne(b);
         if (_cells.Count > 4 * _byId.Count + 64)
             foreach (var k in _cells.Where(kv => kv.Value.Count == 0).Select(kv => kv.Key).ToList()) _cells.Remove(k);
     }
@@ -481,7 +523,7 @@ public sealed class BuildingStore
         if (building.StoreLevel == null && StoreRules.IsStore(BuildingDatabase.Get(building.Def))) building.StoreLevel = 0; // 0.36: new stores start at level 0 (null = old world, converted)
         building.Id = _nextId++;
         _byId[building.Id] = building;
-        _version++; // 0.19: spatial index (Near)
+        IndexNew(building); // 0.19: spatial index (Near)
         Added?.Invoke(building);
         return building;
     }
@@ -489,9 +531,14 @@ public sealed class BuildingStore
     /// <summary>Adds or replaces a building with its own id (mirror side, or after a content change) and raises Added or Changed.</summary>
     public Building Upsert(Building building)
     {
-        bool existed = _byId.ContainsKey(building.Id);
+        bool existed = _byId.TryGetValue(building.Id, out var old);
         _byId[building.Id] = building;
-        _version++; // 0.19: spatial index (Near)
+        if (!existed) IndexNew(building);
+        else
+        {
+            _version++; // 0.19: spatial index (Near)
+            if (old.Def != building.Def || old.X != building.X || old.Z != building.Z || old.Rotation != building.Rotation || old.Level != building.Level) _layout++;
+        }
         _nextId = Math.Max(_nextId, building.Id + 1);
         if (existed) Changed?.Invoke(building);
         else Added?.Invoke(building);
@@ -502,6 +549,7 @@ public sealed class BuildingStore
     {
         if (!_byId.Remove(id, out var b)) return false;
         _version++; // 0.19: spatial index (Near)
+        _layout++;
         Removed?.Invoke(b);
         return true;
     }
@@ -534,6 +582,7 @@ public sealed class BuildingStore
     public void Load(string entitiesFolder)
     {
         _version++; // 0.19: spatial index (Near); the content changes below
+        _layout++;
         _byId.Clear();
         _nextId = 1;
         _fileUnreadable = false;

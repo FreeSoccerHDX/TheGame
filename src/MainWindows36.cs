@@ -17,6 +17,8 @@ public partial class Main
         _windows36Registered = true;
         WorkAreaSection.Register();
         FuelSection.Register(); // 0.39: fuel order, wood reserve (FuelSection.cs)
+        FocusSection.Register(); // 0.40: "Fokus" of a mine (FocusSection.cs)
+        HarbourSection.Register(); // 0.40: ships (HarbourSection.cs)
         OccupantsSection.Register();
         OccupantsSection.KickPressed += id => _world?.Units?.SelectOnly(id); // he comes out selected: the player gives the order
     }

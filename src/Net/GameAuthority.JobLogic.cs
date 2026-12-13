@@ -67,6 +67,7 @@ public sealed partial class GameAuthority
     /// <summary>True when a queued idle unit should be looked at now (its check time came, or it rests and the team has construction work).</summary>
     bool JobDue(Unit u, JobState st)
     {
+        if (st.HoldUntil > JobTime) return false; // 0.40: "Rausholen" – also when the priorities or the level changed (NextCheck = now)
         if (st.NextCheck <= JobTime) return true;
         if (!u.Resting || !_buildOpenTeams.Contains(u.Team) || JobTime < st.NextBuildCheck) return false;
         st.NextBuildCheck = JobTime + JobRules.BuildWakeSeconds;
@@ -108,7 +109,7 @@ public sealed partial class GameAuthority
         {
             long id = _jobFast.Dequeue();
             var u = Units.Get(id);
-            if (u == null || u.Order != UnitOrder.Idle) continue;
+            if (u == null || u.Order != UnitOrder.Idle || JobHeld(u)) continue; // 0.40: "Rausholen"
             n++;
             var st = JobOf(u);
             if (TryBoard(u)) continue;
@@ -120,6 +121,7 @@ public sealed partial class GameAuthority
     /// <summary>Tries to give an idle unit a job from the (scan's) board of its team.</summary>
     bool TryBoard(Unit u)
     {
+        if (u.BoatTrip == Ashore) return false; // 0.40: landed on a foreign shore, waits for the player (GameAuthority.Ships.cs)
         if (u.Kind == UnitRules.Worker && !IntelligenceRules.UsesBoard(WorkerLevel(u))) return false; // 0.30: levels 0-1 wait for orders (GameAuthority.WorkerMind.cs)
         if (_scanBoards == null || JobTime - _scanBoardsAt > JobRules.ScanInterval * 1.5 || JobTime < _scanBoardsAt)
         {
@@ -157,11 +159,13 @@ public sealed partial class GameAuthority
         if (def == null) return false;
         int team = VillageRules.TeamOf(b);
         if (def.Id == VillageRules.Well) return FreeOfKey(team, VillageRules.Water) <= 0;
+        if (def.Id == HarbourRules.Harbour) return !HarbourNeeded(b); // 0.40: nobody waits in a harbour without orders
         if (def.Id == ToolMakingRules.Toolmaker) return !ToolmakerNeeded(b); // 0.39: nobody goes there while no tool is needed
         if (def.Mine?.Produces is { Count: > 0 } list)
         {
             foreach (var y in list)
                 if (y != null && !string.IsNullOrEmpty(y.Item) && y.PerMinute > 0 && FreeOf(team, y.Item, fresh: false) > 0) return false;
+            if (MineVein(b) is { Share: > 0 } vein && VeinRules.ItemOf(vein.Kind) is { } ore && FreeOf(team, ore, fresh: false) > 0) return false; // 0.40: its ore still has room
             return true;
         }
         if (SmeltRules.Of(def.Id) is { } p) // 0.39: no room for a batch and nothing left to carry out

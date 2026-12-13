@@ -10,8 +10,10 @@ namespace ModularSandbox.UI;
 /// <param name="Events">0.18 world option "Ereignisse" as an EventIntensities key ("off", "rare", "normal", "often").</param>
 /// <param name="SeasonDays">0.19 world option "Jahreszeiten": game days per season.</param>
 /// <param name="WorkerStart">0.30 world option "Arbeiter-Intelligenz": the workers' level at the start (0..2, default 2).</param>
+/// <param name="MapType">0.40 world option "Kartentyp" as a MapTypes key.</param>
 public sealed record NewWorldRequest(string Name, string SeedText, int Width, int Height, bool Needs = false, string Enemies = "normal", ModularSandbox.Game.ModSelection Mods = null,
-    string Events = "normal", int SeasonDays = ModularSandbox.Game.SeasonRules.DefaultSeasonDays, int WorkerStart = ModularSandbox.Game.IntelligenceRules.BaseLevel);
+    string Events = "normal", int SeasonDays = ModularSandbox.Game.SeasonRules.DefaultSeasonDays, int WorkerStart = ModularSandbox.Game.IntelligenceRules.BaseLevel,
+    string MapType = "continent");
 
 /// <summary>Create-world form: name, seed, size presets or separate width/height (K36).</summary>
 public partial class NewWorldDialog : Control
@@ -47,22 +49,31 @@ public partial class NewWorldDialog : Control
     static readonly (int Days, string Label)[] SeasonLengths = { (2, "Kurz – 2 Tage je Jahreszeit"), (3, "Normal – 3 Tage je Jahreszeit"), (6, "Lang – 6 Tage je Jahreszeit") };
     readonly Label _mods; // 0.18
     readonly OptionButton _events; // 0.18
+    readonly VBoxContainer _box;
+    readonly Label _note;
+    readonly MapTypeBox _map; // 0.40: map type with a live preview
+    /// <summary>0.40: the seed used when the field stays empty, so the preview shows the world that will be created.</summary>
+    string _emptySeed = RandomSeed();
     readonly OptionButton _workerStart; // 0.30: start level of worker intelligence, items in the order 2, 1, 0
     static readonly int[] WorkerStarts = { 2, 1, 0 };
 
     public NewWorldDialog()
     {
         SetAnchorsPreset(LayoutPreset.FullRect);
-        var box = UiTheme.CenteredPanel(this, 640);
+        var box = _box = UiTheme.CenteredPanel(this, 980);
 
         box.AddChild(UiTheme.Label("Neue Welt", 30, UiTheme.Text, bold: true));
-        box.AddChild(UiTheme.Label("Seed und Abmessungen legen die Welt fest und sind danach nicht mehr änderbar.", 15, UiTheme.TextDim));
-        box.AddChild(UiTheme.Spacer(4));
 
         var grid = new GridContainer { Columns = 2 };
         grid.AddThemeConstantOverride("h_separation", 18);
-        grid.AddThemeConstantOverride("v_separation", 12);
-        box.AddChild(grid);
+        grid.AddThemeConstantOverride("v_separation", 6);
+        grid.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var columns = UiTheme.HBox(28); // 0.40: settings left, map type and preview right
+        columns.AddChild(grid);
+        _map = new MapTypeBox { Name = "MapTypeBox" };
+        _map.Changed += UpdateInfo;
+        columns.AddChild(_map);
+        box.AddChild(UiDialogs.Scroll(columns, 1f)); // scrolls only when the window is lower than the dialog
 
         _name = new LineEdit { PlaceholderText = "Name der Welt", MaxLength = 40, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _name.TextSubmitted += _ => Submit();
@@ -71,9 +82,14 @@ public partial class NewWorldDialog : Control
         var seedRow = UiTheme.HBox(8);
         seedRow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _seed = new LineEdit { PlaceholderText = "leer = zufällig", MaxLength = 32, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _seed.TextChanged += _ => UpdatePreview();
         seedRow.AddChild(_seed);
         var dice = UiTheme.Button("Zufall", 110, 40, 16);
-        dice.Pressed += () => _seed.Text = RandomSeed();
+        dice.Pressed += () =>
+        {
+            _seed.Text = RandomSeed();
+            UpdatePreview();
+        };
         seedRow.AddChild(dice);
         AddRow(grid, "Seed", seedRow);
 
@@ -147,15 +163,22 @@ public partial class NewWorldDialog : Control
 
         _info = UiTheme.Label("", 14, UiTheme.TextDim);
         _info.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        box.AddChild(_info);
+        _map.AddChild(_info); // 0.40: below the description of the map type
 
-        _error = UiTheme.Label("", 15, UiTheme.Danger);
-        _error.Visible = false;
-        box.AddChild(_error);
-
-        box.AddChild(UiTheme.Spacer(6));
         var buttons = UiTheme.HBox(12);
         buttons.Alignment = BoxContainer.AlignmentMode.End;
+        // 0.40: the note and, in its place, an error stand left of the buttons: the dialog keeps its height (720 px screens).
+        _note = UiTheme.Label("Kartentyp, Seed und Größe sind danach nicht mehr änderbar.", 15, UiTheme.TextDim);
+        _error = UiTheme.Label("", 15, UiTheme.Danger);
+        _error.Visible = false;
+        foreach (var l in new[] { _note, _error })
+        {
+            l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            l.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            l.VerticalAlignment = VerticalAlignment.Center;
+            buttons.AddChild(l);
+        }
+        _error.VisibilityChanged += () => _note.Visible = !_error.Visible;
         var back = UiTheme.Button("Zurück", 150);
         back.Pressed += () => BackRequested?.Invoke();
         buttons.AddChild(back);
@@ -177,6 +200,13 @@ public partial class NewWorldDialog : Control
             GetViewport().SetInputAsHandled();
             BackRequested?.Invoke();
         }
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what != NotificationVisibilityChanged || _map == null || _workerStart == null) return;
+        if (IsVisibleInTree()) UpdatePreview();
+        else _map.Stop(); // 0.40: no drawing for a closed dialog
     }
 
     static void AddRow(GridContainer grid, string label, Control field)
@@ -205,6 +235,8 @@ public partial class NewWorldDialog : Control
     {
         _name.Text = suggestedName;
         _seed.Text = "";
+        _emptySeed = RandomSeed(); // 0.40
+        _map.Select(ModularSandbox.Game.MapType.Continent); // 0.40
         _size.Select(DefaultPreset);
         ApplyPreset(DefaultPreset);
         _needs.ButtonPressed = false;
@@ -220,8 +252,9 @@ public partial class NewWorldDialog : Control
     }
 
     /// <summary>Used by the automated test run (<paramref name="needs"/>: hunger and thirst, on for the tour's vitals checks).</summary>
-    public void Fill(string name, string seed, int preset, bool needs = true)
+    public void Fill(string name, string seed, int preset, bool needs = true, ModularSandbox.Game.MapType map = ModularSandbox.Game.MapType.Continent)
     {
+        _map.Select(map); // 0.40
         _needs.ButtonPressed = needs;
         _name.Text = name;
         _seed.Text = seed;
@@ -240,13 +273,21 @@ public partial class NewWorldDialog : Control
             return;
         }
         string seed = _seed.Text.Trim();
-        if (seed.Length == 0) seed = RandomSeed();
+        if (seed.Length == 0) seed = _emptySeed; // 0.40: the world of the preview
+        int min = ModularSandbox.Game.MapTypes.MinSize(_map.Selected); // 0.40
+        if (_width.Value < min || _height.Value < min)
+        {
+            _error.Text = $"„{ModularSandbox.Game.MapTypes.Label(_map.Selected)}“ braucht mindestens {UiTheme.Number(min)} × {UiTheme.Number(min)} m.";
+            _error.Visible = true;
+            return;
+        }
         CreateRequested?.Invoke(new NewWorldRequest(name, seed, (int)_width.Value, (int)_height.Value, _needs.ButtonPressed,
             ModularSandbox.Game.EnemyModes.Key(ModularSandbox.Game.EnemyModes.All[Math.Max(0, _enemies.Selected)]), Mods?.Clone(),
             _events.Selected >= 0 && _events.Selected < ModularSandbox.Game.EventIntensities.All.Length
                 ? ModularSandbox.Game.EventIntensities.All[_events.Selected] : ModularSandbox.Game.EventIntensities.Normal, // 0.18
             SeasonLengths[Math.Clamp(_seasons.Selected, 0, SeasonLengths.Length - 1)].Days, // 0.19
-            WorkerStarts[Math.Clamp(_workerStart.Selected, 0, WorkerStarts.Length - 1)])); // 0.30
+            WorkerStarts[Math.Clamp(_workerStart.Selected, 0, WorkerStarts.Length - 1)], // 0.30
+            ModularSandbox.Game.MapTypes.Key(_map.Selected))); // 0.40
     }
 
     void ApplyPreset(int index)
@@ -265,11 +306,30 @@ public partial class NewWorldDialog : Control
 
     void UpdateInfo()
     {
+        _error.Visible = false;
         double w = _width.Value, h = _height.Value;
         double chunks = Math.Ceiling(w / 32) * Math.Ceiling(h / 32);
-        _info.Text = $"{UiTheme.Number(w / 1000.0 * h / 1000.0)} km² · {UiTheme.Number(chunks)} mögliche Chunks (32 × 32) · " +
-                     "Koordinaten zentriert um 0 · am Rand liegt Ozean · Chunks entstehen erst beim Erkunden.";
+        _info.Text = $"{UiTheme.Number(w / 1000.0 * h / 1000.0)} km² · {UiTheme.Number(chunks)} mögliche Chunks · am Rand liegt Ozean";
+        UpdatePreview();
     }
+
+    /// <summary>0.40: the preview follows seed, size and map type.</summary>
+    void UpdatePreview()
+    {
+        string seed = _seed.Text.Trim();
+        _map.Show(ModularSandbox.Core.SaveSystem.SeedFromText(seed.Length == 0 ? _emptySeed : seed), (int)_width.Value, (int)_height.Value);
+    }
+
+    internal Rect2 PanelRect => _box.GetParent().GetParent<Control>().GetGlobalRect();
+    internal string ErrorText => _error.Visible ? _error.Text : "";
+    internal void SetSize(int width, int depth)
+    {
+        _width.Value = width;
+        _height.Value = depth;
+    }
+
+    /// <summary>0.40 (tests): the map type column.</summary>
+    internal MapTypeBox MapBox => _map;
 
     /// <summary>0.18: the mods for the new world (null = default profile); updates the summary line.</summary>
     public void SetMods(ModularSandbox.Game.ModSelection selection)

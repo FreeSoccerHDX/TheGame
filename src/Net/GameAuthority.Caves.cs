@@ -18,8 +18,8 @@ namespace ModularSandbox.Net;
 //   one left (the monsters are removed; damage heals, the dead stay dead). Monsters of caves fight in every world
 //   option except "Aus" (there the cave is empty and its chest waits).
 // - Walls are obstacles for units (ObstacleAt) and heights for everything else (WorldGenerator.Height).
-// - The boss (CaveData.Boss): a normal enemy unit with much health, plus a telegraphed ground slam (BossSlamEvent:
-//   warning circle, then damage to every hero inside). When it dies the cave is cleared: the chest fills
+// - The boss (CaveData.Boss): a normal enemy unit with much health, plus telegraphed special attacks (BossSlamEvent:
+//   warning area, then damage to every hero inside; 0.40: ground slam and club sweep). When it dies the cave is cleared: the chest fills
 //   (CaveRules.BossLoot; the rune hook is a TODO for the merge) and the entrance shows "geräumt" until
 //   RespawnSeconds later the monsters move in again.
 // - Workers never enter caves: orders into a cave are refused.
@@ -44,7 +44,9 @@ public sealed partial class GameAuthority
         public long Boss;
         public double SlamTimer;
         public bool SlamPending;
-        public double SlamX, SlamZ, SlamLeft;
+        public double SlamLeft, Recover;
+        public BossSlamEvent Cast; // 0.40: the special attack being wound up
+        public bool SweepNext;
     }
 
     readonly Dictionary<int, CaveRun> _caveRuns = new();
@@ -248,6 +250,12 @@ public sealed partial class GameAuthority
                 s.Visited = false;
                 PublishCave(s);
                 break;
+            case "slam": // 0.40: the boss starts this special attack next, at once
+            case "sweep":
+                if (run.SlamPending) break;
+                run.SweepNext = d.Op == "sweep";
+                run.SlamTimer = run.Recover = 0;
+                break;
             case "respawn-due":
                 if (s.Cleared) s.ClearedAt = Changes.Now - CaveDatabase.Data.RespawnSeconds - 1;
                 break;
@@ -257,6 +265,11 @@ public sealed partial class GameAuthority
                     var (ox, oz) = site.OutsidePos;
                     TravelHero(netId, p, site, ox, oz, false);
                 }
+                break;
+            case { } op when op.StartsWith("home:") && op.Split(':') is { Length: 3 } at // 0.40 tests: "home:x:z", back from a far cave
+                             && double.TryParse(at[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double hx)
+                             && double.TryParse(at[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double hz):
+                TravelHero(netId, p, site, hx, hz, false);
                 break;
         }
     }
@@ -342,7 +355,8 @@ public sealed partial class GameAuthority
             {
                 run.Boss = id;
                 run.SlamTimer = boss.SlamEvery;
-                run.SlamPending = false;
+                run.SlamPending = run.SweepNext = false;
+                run.Recover = 0;
             }
         }
         CaveWoke?.Invoke(site.Id, true, run.Units.Count);
@@ -397,39 +411,67 @@ public sealed partial class GameAuthority
         CaveCleared?.Invoke(site.Id, s.Chest);
     }
 
-    /// <summary>The boss's ground slam: when a hero is close, a warning circle for SlamDelay seconds, then damage inside it.</summary>
+    /// <summary>
+    /// The boss's special attacks: when a hero is close, a warning area for some time, then damage to every hero inside
+    /// it. 0.40: the ground slam (circle) and the club sweep (sector in front of him) take turns; he stands still and
+    /// keeps his direction meanwhile, so the area stays where it was drawn, and exactly the drawn area hurts.
+    /// </summary>
     void BossStep(CaveSite site, CaveRun run, double dt)
     {
         if (site == null) return;
         var u = Units.Get(run.Boss);
         if (u == null) return;
         var boss = CaveDatabase.Data.Boss ?? new CaveBossDef();
+        if (run.Recover > 0) run.Recover -= dt;
         if (run.SlamPending)
         {
             run.SlamLeft -= dt;
-            if (run.SlamLeft > 0) return;
+            if (run.SlamLeft > 1e-6) return;
             run.SlamPending = false;
             run.SlamTimer = boss.SlamEvery;
-            float dmg = boss.SlamDamage * EnemyDatabase.Mode(EnemyMode).Damage;
-            double r = boss.SlamRadius + PlayerRadius;
+            run.Recover = BossAttackRules.Recover;
+            var c = run.Cast;
+            float dmg = (BossAttackRules.KindOf(c.Kind) == BossAttack.Sweep ? boss.SweepDamage : boss.SlamDamage) * EnemyDatabase.Mode(EnemyMode).Damage;
+            int hits = 0;
             foreach (var (netId, p) in _players.ToList())
             {
                 if (!site.Contains(p.X, p.Z) || HeroIsDown(netId) || p.Vitals.Health <= 0) continue;
-                if (Dist(p.X, p.Z, run.SlamX, run.SlamZ) <= r) HurtHero(netId, p, dmg, u);
+                if (!BossAttackRules.InArea(c.X, c.Z, c.Facing, c.Radius, c.Arc, p.X, p.Z)) continue;
+                HurtHero(netId, p, dmg, u);
+                hits++;
             }
+            BossAttackLanded?.Invoke(c, hits);
             return;
         }
         if (run.SlamTimer > 0) run.SlamTimer -= dt;
         if (run.SlamTimer > 0) return;
-        bool near = _players.Any(kv => site.Contains(kv.Value.X, kv.Value.Z) && !HeroIsDown(kv.Key) && kv.Value.Vitals.Health > 0
-                                        && Dist(kv.Value.X, kv.Value.Z, u.X, u.Z) <= boss.SlamRange);
-        if (!near) return;
-        run.SlamPending = true;
-        run.SlamLeft = boss.SlamDelay;
-        run.SlamX = u.X;
-        run.SlamZ = u.Z;
-        var e = new BossSlamEvent(u.Id, u.X, u.Z, boss.SlamRadius, boss.SlamDelay);
+        if (CombatOf(u).StrikeLeft >= 0) return; // an ordinary blow under way lands first
+        Player target = null;
+        double best = boss.SlamRange;
         foreach (var (netId, p) in _players)
-            if (site.Contains(p.X, p.Z)) Sink?.Send(netId, e);
+        {
+            if (!site.Contains(p.X, p.Z) || HeroIsDown(netId) || p.Vitals.Health <= 0) continue;
+            double d = Dist(p.X, p.Z, u.X, u.Z);
+            if (d > best) continue;
+            (target, best) = (p, d);
+        }
+        if (target == null) return;
+        bool sweep = run.SweepNext && boss.SweepRadius > 0 && best <= boss.SweepRadius;
+        run.SweepNext = !sweep;
+        Mark(u, () => Face(u, target.X - u.X, target.Z - u.Z));
+        run.Cast = sweep
+            ? new BossSlamEvent(u.Id, u.X, u.Z, boss.SweepRadius, Math.Max(0.3f, boss.SweepDelay), (int)BossAttack.Sweep, u.Facing, Math.Clamp(boss.SweepArc, 10f, 360f))
+            : new BossSlamEvent(u.Id, u.X, u.Z, boss.SlamRadius, boss.SlamDelay, (int)BossAttack.Slam, u.Facing);
+        run.SlamPending = true;
+        run.SlamLeft = run.Cast.Seconds;
+        foreach (var (netId, p) in _players)
+            if (site.Contains(p.X, p.Z)) Sink?.Send(netId, run.Cast);
     }
+
+    /// <summary>0.40: a special attack of a boss came down: the attack and how many heroes it hit (tests).</summary>
+    public event Action<BossSlamEvent, int> BossAttackLanded;
+
+    /// <summary>0.40: the boss winds up a special attack or recovers from it: he neither walks, turns nor strikes (EnemyStep).</summary>
+    bool BossBusy(Unit u) => _caveOfUnit.Count > 0 && _caveOfUnit.TryGetValue(u.Id, out int cave) && _caveRuns.TryGetValue(cave, out var run)
+                             && run.Boss == u.Id && (run.SlamPending || run.Recover > 0);
 }

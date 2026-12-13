@@ -26,6 +26,15 @@ public partial class UnitView
     HealthBarOverlay _bars;
     MeshInstance3D _hoverRing;
     Unit _hoverEnemy;
+    Vector2 _hoverAt;
+
+    /// <summary>
+    /// 0.40: the unit a click at this point means. A moving enemy can slip out of the exact pick for one frame while the
+    /// cursor still shows it as the target: then the enemy shown there counts (before, such a click did nothing).
+    /// </summary>
+    public Unit PickClicked(Vector2 screen) =>
+        PickUnit(screen) ?? (_hoverEnemy != null && _hoverAt.DistanceTo(screen) < 12f ? _store.Get(_hoverEnemy.Id) : null);
+
     double _hoverTimer, _howlTimer = 20;
     IGameActions _combatActions;
 
@@ -77,6 +86,7 @@ public partial class UnitView
         m.Rotation = new Vector3(0f, s.Facing, 0f);
         TroopModels.Update(m, u, _selected.Contains(u.Id), dt, (float)_time); // 0.33: team colour, selection, own troops' swings
         m.Animate(dt, s.Speed, u.Activity == UnitActivity.Work, EnemyDatabase.Get(u.Kind)?.AttackSeconds ?? MilitaryRules.Get(u.Kind)?.AttackSeconds ?? 1.3f);
+        if (u.Kind == CaveDatabase.Data.Boss?.Kind) BossSteps(m); // 0.40 (UnitViewSteps40.cs)
         _enemiesThisFrame++;
     }
 
@@ -147,6 +157,7 @@ public partial class UnitView
                 var screen = p.AimOverride ?? GetViewport().GetMousePosition();
                 var u = PickUnit(screen);
                 if (u != null && CombatRules.IsHostile(u)) hit = u;
+                _hoverAt = screen;
             }
             _hoverEnemy = hit;
         }
@@ -171,7 +182,9 @@ public partial class UnitView
         }
         // The ring also marks the hero's current attack target.
         var mark = _hoverEnemy ?? (p != null && p.AttackTargetId != 0 ? _store.Get(p.AttackTargetId) : null);
-        if (mark != null && _shown.TryGetValue(mark.Id, out var s) && s.Visible)
+        // 0.40: not in first person: the pulsing red circle under the troll looked like one of his attacks. There the
+        // crosshair turns red instead (CaveHud).
+        if (mark != null && _view.Rig?.FirstPerson != true && _shown.TryGetValue(mark.Id, out var s) && s.Visible)
         {
             float r = CombatRules.RadiusOf(mark) * 2.2f + 0.3f;
             _hoverRing.Position = s.Pos + new Vector3(0f, 0.08f, 0f);
@@ -268,7 +281,8 @@ public partial class UnitView
         if (e is BossSlamEvent bs && IsInstanceValid(this))
         {
             // 0.32: the boss raises its club with both arms and slams the ground when the warning circle closes.
-            if (_enemyModels.TryGetValue(bs.Unit, out var bm)) bm.StartStrike(bs.Seconds, slam: true, tick: bs.Tick);
+            bool sweep = BossAttackRules.KindOf(bs.Kind) == BossAttack.Sweep; // 0.40: the club sweep has its own pose
+            if (_enemyModels.TryGetValue(bs.Unit, out var bm)) bm.StartStrike(bs.Seconds, slam: !sweep, tick: bs.Tick, sweep: sweep);
             return;
         }
         if (e is not CombatHitEvent h || !IsInstanceValid(this)) return;

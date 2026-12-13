@@ -69,6 +69,8 @@ public partial class GameCursor : Node
     public bool Enabled { get; private set; }
 
     readonly Dictionary<string, Texture2D> _textures = new();
+    /// <summary>0.40: the pictures in main memory. Given a texture, Godot reads it back from the graphics card at every change of the cursor: 5..12 ms each time the build preview turned red or the pointer reached a tree.</summary>
+    readonly Dictionary<string, Image> _images = new();
     Unit _hoverUnit;
     double _unitTimer;
 
@@ -90,6 +92,8 @@ public partial class GameCursor : Node
         foreach (var (shape, _) in FixedShapes) Input.SetCustomMouseCursor(null, shape);
         foreach (var tex in _textures.Values) tex?.Dispose();
         _textures.Clear();
+        foreach (var picture in _images.Values) picture?.Dispose();
+        _images.Clear();
         ArrowImage = "";
     }
 
@@ -119,10 +123,11 @@ public partial class GameCursor : Node
 
     void Set(string image, Input.CursorShape shape)
     {
-        var tex = Texture(image, Size);
-        if (tex == null) return;
+        string key = $"{image}_{Size}";
+        if (!_images.TryGetValue(key, out var picture)) _images[key] = picture = Texture(image, Size)?.GetImage();
+        if (picture == null) return;
         var hs = Hotspots.TryGetValue(image, out var h) ? h : Vector2.Zero;
-        Input.SetCustomMouseCursor(tex, shape, (hs * Size / Grid).Round());
+        Input.SetCustomMouseCursor(picture, shape, (hs * Size / Grid).Round());
     }
 
     Texture2D Texture(string image, int size)
@@ -218,7 +223,8 @@ public partial class GameCursor : Node
         if (units == null) _hoverUnit = null;
         if (units?.HoverEnemy != null) return "attack"; // 0.14
         if (_hoverUnit != null) return "grab";
-        if (p.HoverPile != null) return "grab";
+        if (p.HoverPile != null || p.HoverShip != null) return "grab"; // 0.40: ships
+        if (p.HoverPlace != null) return "grab"; // 0.40: cave mouths
         if (p.HoverBuilding is { } b)
         {
             if (b.Construction != null || DefenseRules.HeroRepairs(b)) return "hammer"; // 0.14: repair

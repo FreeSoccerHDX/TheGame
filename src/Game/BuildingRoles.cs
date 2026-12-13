@@ -5,7 +5,7 @@ namespace ModularSandbox.Game;
 /// <summary>0.15: who uses a building – the player by hand, or the village's workers.</summary>
 public enum BuildingRole
 {
-    /// <summary>Platforms, stairs, walls, power poles …: nobody works there.</summary>
+    /// <summary>Platforms, stairs, walls, paths, waypoints, decoration …: nobody works there.</summary>
     Neutral,
     /// <summary>Player building: workbench, campfire, chest (Spielerlager), furnace, saw … – the player uses it himself.</summary>
     Player,
@@ -32,9 +32,12 @@ public static class BuildingRoleRules
         if (def == null) return BuildingRole.Neutral;
         if (IsWorkBuilding(def) || def.WorkerSlots > 0 || def.Inputs != null || VillageRules.IsDropOff(def) || VillageRules.Trains(def)
             || def.Population > 0 || BuildingUseRules.UseOf(def) == BuildingUse.Research || MilitaryRules.TrainsTroops(def) // 0.30 military
-            || def.PowerRange > 0) // 0.16: power poles serve the whole village
+            || def.PowerRange > 0 // 0.16: power poles serve the whole village
+            || ForestryRules.AreaMovable(def.Id) // 0.40: the Holzfällerhütte (workers fell in its area; it has no places or storage of its own)
+            || PortalRules.IsPortal(def)) // 0.40
             return BuildingRole.Village;
         if (def.StorageSlots > 0 || MachineRules.IsMachine(def) || StationCraftRules.IsCraftStation(def)) return BuildingRole.Player;
+        if (def.PowerOutput > 0 || def.PowerUse > 0) return BuildingRole.Village; // 0.40: water wheel and lamp belong to the village's power net like the poles
         return BuildingRole.Neutral;
     }
 
@@ -53,7 +56,7 @@ public static class BuildingRoleRules
     public static string Tag(BuildingDef def) => RoleOf(def) switch
     {
         BuildingRole.Player => $"{PlayerLabel} · {PlayerHint}",
-        BuildingRole.Village => $"{VillageLabel} · {(def.WorkerSlots > 0 || IsWorkBuilding(def) ? VillageHint : VillageServiceHint)}",
+        BuildingRole.Village => $"{VillageLabel} · {(def.WorkerSlots > 0 || IsWorkBuilding(def) || ForestryRules.AreaMovable(def.Id) ? VillageHint : VillageServiceHint)}",
         _ => null,
     };
 

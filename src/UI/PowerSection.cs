@@ -156,7 +156,7 @@ public partial class PowerSection : PanelContainer, IBuildingWindowSection
         _burnBar.Value = total > 0 ? System.Math.Clamp(left / total, 0, 1) : 0;
         string name = _burnItem == null ? "" : VillageRules.NameOf(_burnItem);
         string state = _off ? (_burnItem != null && left > 0 ? $"Ausgeschaltet – {name} wartet (noch {GeneratorRules.Duration(left)})" : "Ausgeschaltet – verbrennt nichts")
-            : _burnItem == null || left <= 0 ? (_stored > 0 ? (def.WorkerSlots > 0 ? "Wartet auf den Heizer" : "Zündet an …") : def.WorkerSlots > 0 ? "Kalt – wartet auf Holz aus dem Dorflager" : "Kalt – lege Brennstoff ein")
+            : _burnItem == null || left <= 0 ? (_stored > 0 ? (def.WorkerSlots > 0 ? "Wartet auf den Heizer" : "Zündet an …") : def.WorkerSlots > 0 ? "Kalt – wartet auf Brennstoff aus dem Dorflager" : "Kalt – lege Brennstoff ein")
             : _drawing ? $"Brennt: {name} – noch {GeneratorRules.Duration(left)}"
             : $"Glüht: {name} – noch {GeneratorRules.Duration(left)} (brennt nur bei Verbrauch)";
         double all = left + _stored;
@@ -173,10 +173,9 @@ public partial class PowerSection : PanelContainer, IBuildingWindowSection
             return $"Verbunden mit {links} {(links == 1 ? "Gebäude" : "Gebäuden")}. Alles im Kreis wird von selbst angeschlossen – Leitungen verlegst du nicht.";
         if (def.Id == PowerRules.SteamEngine)
         {
-            int logs = GameAuthority.StoredCount(b, PowerRules.SteamFuel);
             if (b.Off) return "Ausgeschaltet – der Heizer wartet";
-            if (b.Power > 0.5f) return $"Läuft · liefert {GeneratorRules.Output(b, def):0} kW · Holz: {logs} (1 je {PowerRules.FuelSecondsOf(b, def, PowerRules.SteamFuel):0.#} s, nur bei Verbrauch)"; // 0.33: by level
-            return logs <= 0 && b.BurnLeft <= 0 ? "Steht still – wartet auf Holz aus dem Dorflager" : "Steht still – wartet auf den Heizer";
+            if (b.Power > 0.5f) return $"Läuft · liefert {GeneratorRules.Output(b, def):0} kW · verbrennt nur bei Verbrauch Brennstoff"; // 0.33: by level; 0.40: the fuels are in FuelSection
+            return PowerRules.StoredFuelSeconds(b, def) <= 0 && b.BurnLeft <= 0 ? "Steht still – wartet auf Brennstoff aus dem Dorflager" : "Steht still – wartet auf den Heizer";
         }
         if (def.PowerOutput > 0) return b.Power > 0.5f ? $"Läuft · liefert {GeneratorRules.Output(b, def):0} kW" : b.Off ? "Ausgeschaltet" : "Steht still";
         if (PowerRules.IsIndustry(def))

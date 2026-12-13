@@ -77,7 +77,7 @@ public static class DefenseRules
     /// Height difference allowed across a footprint: palisade segments (1×1, stakes dug in) stand on any slope a
     /// walker can climb (1.6 m over a cell, NavWorld.MaxGrade 1.1 along the diagonal), else BuildRules.MaxSlope.
     /// </summary>
-    public static float MaxSlope(BuildingDef def) => WayRules.IsWalkway(def) ? WalkwayRules.MaxSlope : IsWall(def) || WayRules.IsPath(def) ? 1.6f : BuildRules.MaxSlope; // 0.37: wall walks stay level, paths go over slopes
+    public static float MaxSlope(BuildingDef def) => IsWall(def) || WayRules.IsPath(def) ? 1.6f : BuildRules.MaxSlope; // 0.37: paths go over slopes; 0.40: stone walls too (decks more than a step apart do not connect)
 
     /// <summary>Material tier of a defence building (0 = wood, 1 = stone; other buildings 0).</summary>
     public static int TierOf(BuildingDef def) => def?.Defense?.Tier ?? 0;

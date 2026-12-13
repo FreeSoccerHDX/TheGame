@@ -91,6 +91,7 @@ public static class MapLayers
             "Erz im Boden für Minen: rostrot = Eisenerz, fast schwarz = Kohle.\nJe kräftiger die Farbe, desto mehr Erz fördert eine Mine dort (bis 35 % der Ladungen).\nEin Ort hat Eisen oder Kohle, nie beides; beide liegen nie weiter als 50 m auseinander.\nBeim Platzieren einer Mine steht der Wert am Mauszeiger (z. B. „Eisen: 18 %“, „Kohle: 24 %“).")); // 0.34
         _layers.Add(new MapLayer(Buildings, "Gebäude", true, 20, DrawBuildings, "Gebäude und Baustellen in Teamfarbe"));
         _layers.Add(new MapLayer(Workers, "Arbeiter", true, 30, DrawWorkers, "Arbeiter in Teamfarbe (eigene hell umrandet)"));
+        _layers.Add(new MapLayer("ships", "Schiffe", true, 32, DrawShips, "Schiffe in Teamfarbe, eigene mit ihrem Ziel")); // 0.40
         _layers.Add(new MapLayer(Players, "Spieler", true, 40, DrawPlayers, "Held und Mitspieler"));
         _layers.Add(new MapLayer(Enemies, "Gegner", true, 35, DrawEnemies, "Wölfe und Banditen in der Nähe (rot)")); // 0.14
     }
@@ -143,6 +144,32 @@ public static class MapLayers
             c.Canvas.DrawCircle(p, r, color);
             if (selected != null && selected.Contains(u.Id)) c.Canvas.DrawArc(p, r + 3f, 0f, Mathf.Tau, 16, UiTheme.Warning, 1.5f);
         }
+    }
+
+    /// <summary>0.40: ships as small hulls in their heading; a line to the goal of own ones under way.</summary>
+    static void DrawShips(MapDrawContext c)
+    {
+        var boats = c.Session?.Boats;
+        if (boats == null) return;
+        foreach (var b in boats.All)
+        {
+            var p = c.ToScreen(b.X, b.Z);
+            if (b.Team == c.LocalTeam && b.Order == BoatOrder.Sail && b.Spec.Orderable)
+                c.Canvas.DrawDashedLine(p, c.ToScreen(b.GoalX, b.GoalZ), new Color(0.75f, 0.9f, 1f, 0.6f), 1.5f, 6f);
+            if (!c.OnCanvas(p, 20f)) continue;
+            DrawShip(c.Canvas, p, b.Heading, Mathf.Max(b.Spec.Orderable ? b.Spec.Capacity > 4 ? 10f : 8f : 5f, (float)b.Spec.Length * 0.5f * c.PixelsPerMetre), MapDrawContext.TeamColor(b.Team), b.Team == c.LocalTeam);
+        }
+    }
+
+    /// <summary>A hull seen from above with a sail; <paramref name="r"/> = half its length in pixels, heading 0 = up.</summary>
+    public static void DrawShip(CanvasItem canvas, Vector2 at, float heading, float r, Color color, bool own)
+    {
+        var f = new Vector2(-Mathf.Sin(heading), -Mathf.Cos(heading));
+        var s = new Vector2(-f.Y, f.X);
+        Vector2[] Hull(float k) => new[] { at + f * r * k, at + f * r * 0.25f * k + s * r * 0.42f * k, at - f * r * 0.85f * k + s * r * 0.32f * k, at - f * r * 0.85f * k - s * r * 0.32f * k, at + f * r * 0.25f * k - s * r * 0.42f * k };
+        canvas.DrawColoredPolygon(Hull(1.28f), own ? new Color(1f, 1f, 1f, 0.95f) : new Color(0f, 0f, 0f, 0.85f));
+        canvas.DrawColoredPolygon(Hull(1f), color);
+        canvas.DrawLine(at - s * r * 0.5f, at + s * r * 0.5f, new Color(0.96f, 0.93f, 0.82f), Mathf.Max(2f, r * 0.22f));
     }
 
     /// <summary>Id of the 0.14 enemy layer.</summary>

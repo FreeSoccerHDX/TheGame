@@ -78,6 +78,11 @@ public partial class BuildingView
         {
             StretchPosts(node, FrontGround(f, b.Rotation) - Foundations.Sink - floor, scaleY);
         }
+        if (PierRules.IsPier(def)) // 0.40: stands in the water: no foundation, no contact shadow; posts on some cells only
+        {
+            if (node.FindChild(HarbourModels.PostsName, true, false) is Node3D posts) posts.Visible = HarbourModels.HasPosts(b.X, b.Z);
+            return;
+        }
         UpdateFoundation(node, b, def, floor);
         UpdateGroundShadow(node, b, def); // 0.16 grounding: soft contact shadow (BuildingViewGround.cs)
         if (WayRules.IsPath(def) && b.Level == 0) UpdatePathSurface(node, b, def, floor); // 0.37 (BuildingViewWays.cs)
@@ -142,7 +147,10 @@ public partial class BuildingView
         else if (IsFaded(b.Id)) SetTransparency(fnode, FadeTransparency);
     }
 
-    /// <summary>Foundation model in building space (unrotated footprint, top at y = 0, reaching <paramref name="depth"/> down).</summary>
+    /// <summary>0.40: the foundation's top stands this much above the highest ground (and the floor): where the ground runs on level there, both lay in one plane.</summary>
+    const float FoundationProud = 0.025f;
+
+    /// <summary>Foundation model in building space (unrotated footprint, top at y = <see cref="FoundationProud"/>, reaching <paramref name="depth"/> down).</summary>
     internal static Node3D CreateFoundation(BuildingDef def, float depth)
     {
         var root = new Node3D();
@@ -150,15 +158,15 @@ public partial class BuildingView
         switch (Foundations.StyleOf(def))
         {
             case Foundations.Style.Small:
-                FBox(root, new Vector3(0.84f, depth, 0.84f), FStoneDark, new Vector3(0f, cy, 0f));
+                FBox(root, new Vector3(0.84f, depth + FoundationProud, 0.84f), FStoneDark, new Vector3(0f, cy + FoundationProud * 0.5f, 0f));
                 break;
             case Foundations.Style.Stone:
                 // 0.32: the wall's top stays 1 cm under the top course (both at y = 0 flickered: z-fighting, the well's plate).
                 FBox(root, new Vector3(w - 0.04f, depth - 0.01f, d - 0.04f), FStone, new Vector3(0f, cy - 0.005f, 0f));
                 // Darker courses every 0.3 m (slightly proud of the wall) and a top course under the floor.
-                FBox(root, new Vector3(w + 0.02f, 0.08f, d + 0.02f), FStoneDark, new Vector3(0f, -0.04f, 0f));
+                FBox(root, new Vector3(w + 0.02f, 0.08f + FoundationProud, d + 0.02f), FStoneDark, new Vector3(0f, (FoundationProud - 0.08f) * 0.5f, 0f));
                 for (float y = -0.34f; y > -depth + 0.1f; y -= 0.3f)
-                    FBox(root, new Vector3(w, 0.03f, d), FStoneDark, new Vector3(0f, y, 0f));
+                    FBox(root, new Vector3(w + 0.012f, 0.03f, d + 0.012f), FStoneDark, new Vector3(0f, y, 0f));
                 break;
             default:
                 // Posts at the corners and at most 1.5 m apart along the sides, boards between them.
@@ -168,14 +176,14 @@ public partial class BuildingView
                 {
                     if (i != 0 && i != nx && j != 0 && j != nz) continue;
                     float x = -w / 2f + 0.08f + (w - 0.16f) * i / nx, z = -d / 2f + 0.08f + (d - 0.16f) * j / nz;
-                    FBox(root, new Vector3(0.14f, depth, 0.14f), FWoodDark, new Vector3(x, cy, z));
+                    FBox(root, new Vector3(0.14f, depth - 0.02f, 0.14f), FWoodDark, new Vector3(x, cy - 0.01f, z)); // 0.40: ends in the sill beam
                 }
                 foreach (float z in new[] { -d / 2f + 0.05f, d / 2f - 0.05f })
                     FBox(root, new Vector3(w - 0.12f, depth - 0.02f, 0.04f), FWood, new Vector3(0f, cy - 0.01f, z));
                 foreach (float x in new[] { -w / 2f + 0.05f, w / 2f - 0.05f })
                     FBox(root, new Vector3(0.04f, depth - 0.02f, d - 0.12f), FWood, new Vector3(x, cy - 0.01f, 0f));
                 // Sill beam under the floor.
-                FBox(root, new Vector3(w - 0.04f, 0.1f, d - 0.04f), FWoodDark, new Vector3(0f, -0.05f, 0f));
+                FBox(root, new Vector3(w - 0.02f, 0.1f + FoundationProud, d - 0.02f), FWoodDark, new Vector3(0f, (FoundationProud - 0.1f) * 0.5f, 0f));
                 break;
         }
         return root;

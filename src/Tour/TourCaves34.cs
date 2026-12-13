@@ -121,9 +121,11 @@ public partial class Main
             await WaitFor(() => ViewCells() == AuthorityCells() && ViewCells() > cells0, 2);
             cmap.RedrawNow();
             await Frames(4);
-            int cells1 = ViewCells();
+            // 0.40: both counts at the same moment; the screenshot takes a while and monsters may push the hero on meanwhile.
+            await WaitFor(() => ViewCells() == AuthorityCells(), 2);
+            int cells1 = ViewCells(), known = AuthorityCells();
             await Shot(dir, "cave_minimap_explored");
-            GD.Print($"[auto] cavefp: walked to a room {walked} ({room.D} cells away): explored {cells0} -> {cells1}, authority {AuthorityCells()}, exit on the map {cmap.ExitDrawn} (rim {!cmap.ExitInside}) ok={cells1 > cells0 && cells1 == AuthorityCells() && cmap.ExitDrawn}");
+            GD.Print($"[auto] cavefp: walked to a room {walked} ({room.D} cells away): explored {cells0} -> {cells1}, authority {known}, exit on the map {cmap.ExitDrawn} (rim {!cmap.ExitInside}) ok={cells1 > cells0 && cells1 == known && cmap.ExitDrawn}");
 
             // A window frees the mouse; the look speed follows the setting.
             bool wants = _caveFirstPerson.WantsCapture;
@@ -173,8 +175,17 @@ public partial class Main
                 TourEquipClub(); // 0.34: weapon slot (TourWeapons.cs)
                 int hits0 = p.HitsSent;
                 GD.Print($"[auto] cavefp: crosshair on the monster {_world.Units.HoverEnemy?.Id == foe.Id}");
+                string Aim()
+                {
+                    if (_session.Units.Get(foe.Id) is not { } f) return "gone";
+                    return Inv($"at {Dist(f.X, f.Z, p.WorldX, p.WorldZ):0.0} m, hover {_world.Units.HoverEnemy?.Id}, picked {_world.Units.PickUnit(centre)?.Id}, foe {foe.Id}, target {p.AttackTargetId}, hits {p.HitsSent - hits0}");
+                }
+                string before = Aim();
                 Click(centre);
+                await Frames(1);
+                string after = Aim();
                 attacked = await WaitFor(() => p.HitsSent > hits0 || p.AttackTargetId == foe.Id, 4);
+                if (!attacked) GD.Print($"[auto] cavefp: click: before {before}; after {after}; 4 s later {Aim()}");
                 killed = await WaitFor(() =>
                 {
                     Heal();

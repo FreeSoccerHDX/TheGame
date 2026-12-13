@@ -40,6 +40,8 @@ public sealed class ClientMirror : IGameActions
     public FactionStore Factions { get; init; } = new();
     /// <summary>0.19: player factions, stances and trade offers as the server reports them (snapshot, TeamsEvent).</summary>
     public TeamStore Teams { get; init; } = new();
+    /// <summary>0.40: boats this player knows (BoatUpsertEvent, BoatRemovedEvent, BoatPosesEvent).</summary>
+    public BoatStore Boats { get; init; } = new();
     /// <summary>Rune slots of the local hero as the server reports them (snapshot, HeroRunesEvent; 0.16).</summary>
     public HeroRunes Runes { get; init; } = new();
     /// <summary>Hero attribute totals the server computed with the last HeroRunesEvent (0.16; tests compare them).</summary>
@@ -189,6 +191,7 @@ public sealed class ClientMirror : IGameActions
                 Inventory?.LoadGear(s.Gear); // 0.34: weapon and tool slots (null from older servers = unchanged)
                 break;
             case VitalsEvent v:
+                Vitals?.SetMeal(v.MealSeconds, v.MealRegen); // 0.40
                 Vitals?.Set(v.Food, v.Water, v.Health);
                 break;
             case BuildingUpsertEvent bu:
@@ -264,6 +267,15 @@ public sealed class ClientMirror : IGameActions
                 break;
             case TeamsEvent te: // 0.19 player factions
                 Teams?.ReplaceAll(te.Data);
+                break;
+            case BoatUpsertEvent { Boat: not null } bo: // 0.40 boats
+                Boats?.Upsert(bo.Boat);
+                break;
+            case BoatRemovedEvent bo:
+                Boats?.Remove(bo.Id);
+                break;
+            case BoatPosesEvent bo:
+                Boats?.ApplyPoses(bo.Poses);
                 break;
             case InterestEvent ie: // 0.20 interest management
                 ApplyInterest(ie);

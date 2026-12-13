@@ -200,6 +200,7 @@ public partial class BuildMenu : Control
         }
         if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null) && VeinHere() is { } vein)
             text = text == null ? VeinRules.Text(vein.Kind, vein.Share) : $"{text}\n{VeinRules.Text(vein.Kind, vein.Share)}"; // 0.34: the ore (iron or coal) of a mine at this spot, at the cursor
+        if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null) && FishHere() is { } fish) text = text == null ? fish : $"{text}\n{fish}"; // 0.40: what the water there yields
         text ??= MarkHint(); // 0.39: what the dragged rectangle marks (BuildMenuMarks.cs)
         if (text == null)
         {
@@ -250,7 +251,11 @@ public partial class BuildMenu : Control
     bool AgeHidden(BuildCard card) => HiddenOf?.Invoke(card.Def) == true;
 
     /// <summary>The lock text of a building's card (null = available; tests).</summary>
-    public string CardLock(string defId) => _cardList.FirstOrDefault(c => c.Def.Id == defId)?.LockText;
+    public string CardLock(string defId)
+    {
+        RefreshStaleCosts(int.MaxValue); // 0.40
+        return _cardList.FirstOrDefault(c => c.Def.Id == defId)?.LockText;
+    }
     /// <summary>0.15: the role badge of a card ("Spieler", "Dorf", ""; tests).</summary>
     public string CardBadge(string defId) => _cardList.FirstOrDefault(c => c.Def.Id == defId)?.RoleBadge;
 
@@ -258,7 +263,7 @@ public partial class BuildMenu : Control
     public void Bind(WorldSession session, WorldView world)
     {
         SetMode(Mode.None);
-        if (_inventory != null) _inventory.Changed -= RefreshCosts;
+        if (_inventory != null) _inventory.Changed -= CostsChanged;
         if (_session?.Village != null) _session.Village.Changed -= OnVillageChanged;
         if (_session?.Tech != null) _session.Tech.Changed -= OnVillageChanged;
         _session = session;
@@ -266,7 +271,8 @@ public partial class BuildMenu : Control
         if (_session?.Tech != null) _session.Tech.Changed += OnVillageChanged; // 0.12: age changes unlock cards
         _world = world;
         _inventory = session?.Inventory;
-        if (_inventory != null) _inventory.Changed += RefreshCosts;
+        if (_inventory != null) _inventory.Changed += CostsChanged;
+        ResetPreview(); // 0.40
         HookActions();
         BuildCards();
     }
@@ -396,6 +402,7 @@ public partial class BuildMenu : Control
     {
         if (_selected == null || _session?.Actions == null) return BuildRules.TextNoRoom;
         string problem = CheckPlacement(_selected, x, z, _rotation);
+        if (problem == null && HeroStandsIn(_selected, x, z, _rotation, _level)) problem = BuildRules.TextNoRoom; // 0.40: a click lets him walk out first (PlaceClick)
         if (problem != null)
         {
             AudioManager.Play(Sfx.Denied);
@@ -419,7 +426,7 @@ public partial class BuildMenu : Control
             _seriesOpen = true;
         }
         // 0.13: a free spot beyond the reach: the hero walks there and places it on arrival (Main, MainConstruction.cs).
-        if (_selected != null && _session?.Actions != null && PlacementDeferred != null && FarSpotOk(x, z))
+        if (_selected != null && _session?.Actions != null && PlacementDeferred != null && (FarSpotOk(x, z) || HeroSpotOk(x, z)))
         {
             PlacementDeferred.Invoke(new PendingPlacement(_selected.Id, x, z, _rotation, _level, _series));
             DeferredCount++;
@@ -446,7 +453,13 @@ public partial class BuildMenu : Control
 
     /// <summary>The chosen building may go there once the hero walks close: too far now, everything else fine.</summary>
     bool FarSpotOk(int x, int z) =>
-        CheckPlacement(_selected, x, z, _rotation) == BuildRules.TextTooFar && CheckPlacement(_selected, x, z, _rotation, true, _level) == null;
+        SpotProblem(_selected, x, z, _rotation) == BuildRules.TextTooFar && SpotProblem(_selected, x, z, _rotation, true, _level) == null;
+
+    /// <summary>0.40: everything is fine, only the hero stands there himself: he walks out first, then it is placed.</summary>
+    bool HeroSpotOk(int x, int z) => HeroStandsIn(_selected, x, z, _rotation, _level) && SpotProblem(_selected, x, z, _rotation) == null;
+
+    bool HeroStandsIn(BuildingDef def, int x, int z, int rotation, int level) =>
+        def != null && _world?.Player is { } p && IsInstanceValid(p) && p.StandsIn(def, Footprint.Of(def, x, z, rotation), level);
 
     /// <summary>
     /// The hero arrived at a deferred placement: checks the spot and the costs again and sends the placement
@@ -522,7 +535,23 @@ public partial class BuildMenu : Control
     /// <see cref="CheckPlacement(BuildingDef, int, int, int)"/>; 0.13: <paramref name="ignoreReach"/> = a spot beyond the reach
     /// counts (the hero walks there first), <paramref name="level"/> = the level of a deferred placement.
     /// </summary>
-    public string CheckPlacement(BuildingDef def, int x, int z, int rotation, bool ignoreReach, int? level)
+    public string CheckPlacement(BuildingDef def, int x, int z, int rotation, bool ignoreReach, int? level) =>
+        SpotProblem(def, x, z, rotation, ignoreReach, level, ownHero: true);
+
+    /// <summary>
+    /// 0.40: as <see cref="CheckPlacement(BuildingDef, int, int, int, bool, int?)"/>, but the own hero is not in the way: the
+    /// preview, the click and the wall line let him walk out of the footprint before it is placed.
+    /// </summary>
+    string SpotProblem(BuildingDef def, int x, int z, int rotation, bool ignoreReach = false, int? level = null, bool ownHero = false) =>
+        CheckSpot(def, x, z, rotation, ignoreReach, level, null, ownHero) is { } problem ? problem
+        : !BuildRules.CanAfford(def, _session.Inventory, Stock) ? $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, _session.Inventory, Stock)}"
+        : null;
+
+    /// <summary>
+    /// <see cref="CheckPlacement(BuildingDef, int, int, int, bool, int?)"/> without the cost. 0.40: with <paramref name="cache"/>
+    /// the answers for ground, buildings and nodes come from memory while nothing there changed (the preview, BuildMenuPreview40.cs).
+    /// </summary>
+    internal string CheckSpot(BuildingDef def, int x, int z, int rotation, bool ignoreReach, int? level, PlacementCache cache, bool ownHero = false)
     {
         if (def == null || _session == null || _world == null) return BuildRules.TextNoRoom;
         if (LockOf?.Invoke(def) is { } locked) return locked; // 0.12: age or tech missing
@@ -549,12 +578,15 @@ public partial class BuildMenu : Control
         int lvl = level ?? (def == _selected ? _level : LevelRules.DefaultLevel(def, PlayerLevel));
         if (lvl == 0 && gen?.Caves != null && gen.Caves.BlocksMouth(f.X0, f.Z0, f.X1, f.Z1)) return CaveRules.TextMouthBlocked;
         // 0.37: the other heroes too (the server refuses a footprint on any player; with the bigger buildings that happens more often).
-        var players = p != null ? new List<(double, double)> { (p.WorldX, p.WorldZ) } : null;
+        var players = p != null ? new List<(double, double)>() : null;
+        if (p != null && (ownHero || PlacementDeferred == null)) players.Add((p.WorldX, p.WorldZ));
         if (players != null && _world.Remotes is { } remotes) players.AddRange(remotes.Positions);
-        string problem = GameAuthority.PlacementProblem(def, x, z, rotation, (gx, gz) => gen.Height(gx, gz), _lookup,
+        string problem = cache != null ? cache.Problem(def, x, z, rotation, lvl) ?? GameAuthority.PlayerProblem(def, f, lvl, players) // 0.40
+            : GameAuthority.PlacementProblem(def, x, z, rotation, (gx, gz) => gen.Height(gx, gz), _lookup,
             _session.Changes, _session.Buildings, players, lvl);
+        problem ??= ShoreProblemOf(def, f, rotation); // 0.40: the harbour faces deep water (BuildMenuWater.cs, remembers its answers)
         if (problem != null) return problem;
-        if (!BuildRules.CanAfford(def, _session.Inventory, Stock)) return $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, _session.Inventory, Stock)}";
+        if (def.Id == FoodRules.Fisher && _world.Fishers is { } fishers && fishers.Preview(def, x, z, rotation) is { Site: null } no) return no.Problem; // 0.40: boats need navigable water
         return null;
     }
 
@@ -570,6 +602,7 @@ public partial class BuildMenu : Control
         using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
         HookActions();
         if (PointerOverride is { } over) _pointer = over;
+        using (ModularSandbox.Game.Profiler.Scope("build.costs")) RefreshStaleCosts(CardsPerFrame); // 0.40
         UpdateCursorHint(); // 0.13
         if (!Visible || Current == Mode.None) return;
         var player = _world?.Player;
@@ -582,7 +615,7 @@ public partial class BuildMenu : Control
         if (player.BuildInput == null) SetMode(Current);
         if (Current == Mode.Place)
         {
-            UpdatePreview();
+            using (ModularSandbox.Game.Profiler.Scope("build.preview")) UpdatePreview(); // 0.40 profiler
             UpdateCursorHint();
         }
         else if (Current == Mode.Remove) TickMarks(delta); // 0.39 (BuildMenuMarks.cs)
@@ -625,17 +658,20 @@ public partial class BuildMenu : Control
             return;
         }
         if (_level >= 1) (wx, wz) = PickOnLevel(screen, wx, wz);
+        TurnToWater(wx, wz); // 0.40: a harbour turns to the shore (BuildMenuWater.cs)
         var (x, z) = Footprint.OriginFor(_selected, _rotation, wx, wz);
         if (_level == 0) (x, z) = SnapMine(x, z); // 0.35: a mine snaps to a cliff face nearby (BuildMenuMine.cs)
         _cellX = x;
         _cellZ = z;
         _hasCell = true;
-        _problem = CheckPlacement(_selected, x, z, _rotation);
-        _farOther = _problem == BuildRules.TextTooFar ? CheckPlacement(_selected, x, z, _rotation, true, _level) : null; // 0.15: shown below "Zu weit weg"
+        _problem = CheckPreview(_selected, x, z, _rotation, false, _level); // 0.40: from memory (BuildMenuPreview40.cs)
+        _farOther = _problem == BuildRules.TextTooFar ? CheckPreview(_selected, x, z, _rotation, true, _level) : null; // 0.15: shown below "Zu weit weg"
         _farSpot = _problem == BuildRules.TextTooFar && PlacementDeferred != null && _farOther == null; // 0.13
         if (_farSpot) _problem = null;
+        view.WarmSite(_selected); // 0.40
         view.ShowGhost(_selected, x, z, _rotation, _problem == null, _level, _farSpot); // 0.15: orange while the hero must walk there
-        UpdateStairsInfo(x, z); // 0.37: heights of stairs (BuildMenuWays.cs)
+        if (LevelRules.IsConnector(_selected) || StairsPreview != null) UpdateStairsInfo(x, z); // 0.37: heights of stairs (BuildMenuWays.cs)
+        if (_selected.Id == FoodRules.Fisher) _world.Fishers?.ShowPreview(_selected, x, z, _rotation, _problem == null); // 0.40: its jetty
         UpdateStatus();
     }
 
@@ -691,8 +727,9 @@ public partial class BuildMenu : Control
     {
         if (_actions != null) _actions.EventReceived -= OnGameEvent;
         _actions = null;
-        if (_inventory != null) _inventory.Changed -= RefreshCosts;
+        if (_inventory != null) _inventory.Changed -= CostsChanged;
         _inventory = null;
+        ResetPreview(); // 0.40
         Marks = null; // 0.39
     }
 
@@ -745,7 +782,7 @@ public partial class BuildMenu : Control
     // ---------------------------------------------------------------- content
 
     /// <summary>Preferred order of the known tabs; other categories follow in data order, „Sonstiges“ last.</summary>
-    static readonly string[] CategoryOrder = { "Lager", "Handwerk", "Produktion", "Logistik", "Energie", WayRules.Category }; // 0.37: "Wege und Ebenen" replaces "Ebenen"
+    static readonly string[] CategoryOrder = { "Lager", "Handwerk", "Produktion", WaterRules.Category, "Logistik", "Energie", WayRules.Category }; // 0.37: "Wege und Ebenen" replaces "Ebenen"
     public const string OtherCategory = "Sonstiges";
 
     /// <summary>The tab of a building type: its category, or „Sonstiges“ without one.</summary>
@@ -794,7 +831,11 @@ public partial class BuildMenu : Control
             category = first.Category;
         _category = category;
         foreach (var (c, b) in _tabList) BuildCard.SetTabActive(b, c == category);
-        foreach (var card in _cardList) card.Visible = CategoryOf(card.Def) == category && !AgeHidden(card);
+        foreach (var card in _cardList)
+        {
+            card.Visible = CategoryOf(card.Def) == category && !AgeHidden(card);
+            if (card.Visible) card.Update(_session?.Inventory, Stock, LockOf?.Invoke(card.Def)); // 0.40: cards of hidden tabs wait until here
+        }
         _ageHint.Visible = _cardList.Any(AgeHidden);
         // Lay the cards out right away (tests read card rectangles in the same frame).
         _cards.Notification((int)Container.NotificationSortChildren);
@@ -804,7 +845,7 @@ public partial class BuildMenu : Control
     {
         foreach (var c in _cardList) c.QueueFree();
         _cardList.Clear();
-        foreach (var def in BuildingDatabase.All.OrderBy(BuildingRoleRules.Order)) // 0.15: player buildings first, then village buildings (stable)
+        foreach (var def in BuildMenuOrder.Sort(BuildingDatabase.All)) // 0.40: explicit order per tab; 0.15: others player buildings first, then village buildings (stable)
         {
             var card = new BuildCard(def);
             card.Pressed += () =>
@@ -821,27 +862,23 @@ public partial class BuildMenu : Control
 
     void RefreshCosts()
     {
-        foreach (var card in _cardList)
-        {
-            card.Refresh(_session?.Inventory, Stock);
-            card.SetLock(LockOf?.Invoke(card.Def)); // 0.12
-        }
-        if (_category != null) ShowCategory(_category); // 0.13: an age change shows new cards
+        CostsChanged();
+        RefreshStaleCosts(int.MaxValue); // 0.40: only what changed (BuildMenuPreview40.cs)
     }
 
     /// <summary>The local team's village stockpile (0.11: building costs are paid from it first).</summary>
     IReadOnlyDictionary<string, int> Stock => _session?.Village?.Of(VillageRules.LocalTeam);
 
-    void OnVillageChanged(int team) => RefreshCosts();
+    void OnVillageChanged(int team) => CostsChanged(); // 0.40: shown on the next frame (BuildMenuPreview40.cs)
 
     void ShowProblem(string text)
     {
-        _status.Text = text;
-        _status.AddThemeColorOverride("font_color", UiTheme.Warning);
+        SetStatus(text, true); // 0.40
     }
 
     void UpdateStatus()
     {
+        _lineKey = null; // 0.40: a wall line writes its own status again
         string text;
         bool warn = false;
         switch (Current)
@@ -860,6 +897,7 @@ public partial class BuildMenu : Control
                 }
                 else if (_hasCell && _farSpot) text = $"{_selected?.Name} · zu weit weg: Linksklick – der Held läuft hin und baut dort · Umschalt halten: mehrere"; // 0.13
                 else text = $"{_selected?.Name}{(_level != 0 ? " · " + LevelText(_level) : "")}{StairsStatus()} · Linksklick: bauen · Umschalt halten: mehrere · {KeyLabel("build_rotate")}: drehen{(BuildAngle.AllowsDiagonal(_selected) ? $" (45°, jetzt {BuildAngle.Degrees(_rotation)}°)" : "")} · Rechtsklick: fertig";
+                if (FishHere(rate: true) is { } fish) text = $"{fish} · {text}"; // 0.40
                 if (_hasCell && VeinHere() is { } vein) text = $"{VeinRules.Text(vein.Kind, vein.Share)} · {text}"; // 0.34: the ore of a mine at this spot
                 break;
             case Mode.Remove:
@@ -869,8 +907,7 @@ public partial class BuildMenu : Control
                 text = "Wähle ein Gebäude";
                 break;
         }
-        _status.Text = text;
-        _status.AddThemeColorOverride("font_color", warn ? UiTheme.Warning : UiTheme.TextDim);
+        SetStatus(text, warn); // 0.40
         UpdateMarkRow(); // 0.39 (BuildMenuMarks.cs)
         UpdateWayHelp(); // 0.37: help text of the tools of "Wege und Ebenen" (BuildMenuWays.cs)
     }
@@ -879,7 +916,17 @@ public partial class BuildMenu : Control
     public (VeinKind Kind, double Share)? VeinHere()
     {
         if (!_hasCell || _selected?.Mine?.Veins != true || _session?.Changes == null) return null;
-        return MineRules.Vein(_selected.Mine, _session.Changes.Seed, Footprint.Of(_selected, _cellX, _cellZ, _rotation));
+        var key = (_selected, _session.Changes.Seed, _cellX, _cellZ, _rotation); // 0.40: asked twice a frame
+        if (key != _veinKey) (_veinKey, _vein) = (key, MineRules.Vein(_selected.Mine, _session.Changes.Seed, Footprint.Of(_selected, _cellX, _cellZ, _rotation)));
+        return _vein;
+    }
+
+    /// <summary>0.40: "Fischgrund: gut, Ø 12 m tief" for the selected fisher's hut at the current cell (null = another building or no water for boats).</summary>
+    public string FishHere(bool rate = false)
+    {
+        if (!_hasCell || _selected?.Id != FoodRules.Fisher || _world?.Fishers is not { } fishers) return null;
+        var p = fishers.Preview(_selected, _cellX, _cellZ, _rotation);
+        return p.Site == null ? null : FishingRules.Text(p.Yield, rate);
     }
 
     static string LevelText(int level) => level == 0 ? "Ebene 0" : level > 0 ? $"Ebene +{level}" : $"Ebene −{-level}";

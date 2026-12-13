@@ -81,6 +81,8 @@ public sealed class AbilityDef
     public double Duration { get; set; }
     public double Radius { get; set; } = 5;
     public double Value { get; set; }
+    /// <summary>0.40: the hero himself deals this many percent more damage while the ability works (Kampfschrei).</summary>
+    public double HeroDamage { get; set; }
 }
 
 /// <summary>The content of data/skills.json.</summary>
@@ -190,6 +192,8 @@ public static class SkillRules
     public const string TextAbilityLocked = "Diese Fähigkeit ist noch nicht freigeschaltet";
     public const string TextAbilityCooldown = "Noch nicht bereit";
     public const string TextAbilityNoEnemy = "Kein Gegner in Reichweite";
+    public const string TextAbilitySwimming = "Das geht nicht im Wasser"; // 0.40
+    public const string TextAbilityDown = "Das geht nicht, solange du am Boden liegst"; // 0.40
 
     static SkillLevels L => SkillDatabase.Data.Levels;
 

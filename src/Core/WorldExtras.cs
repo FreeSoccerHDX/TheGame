@@ -55,6 +55,9 @@ public static class WorldExtras
         session.ClearMarks = new ClearMarkStore(); // 0.39: marked trees and rocks (entities/clearmarks.json; older worlds have none)
         session.ClearMarks.Load(SaveSystem.EntitiesFolder(save));
         if (session.ClearMarks.LastError != null) GD.PushWarning($"[save] {session.ClearMarks.LastError}");
+        session.Boats = new BoatStore(); // 0.40: boats (entities/boats.json; older worlds have none)
+        session.Boats.Load(SaveSystem.EntitiesFolder(save));
+        if (session.Boats.LastError != null) GD.PushWarning($"[save] {session.Boats.LastError}");
         session.WorldEvents = new WorldEventStore(); // 0.17: events (entities/worldevents.json; older worlds have none)
         session.WorldEvents.Load(SaveSystem.EntitiesFolder(save));
         if (session.WorldEvents.LastError != null) GD.PushWarning($"[save] {session.WorldEvents.LastError}");
@@ -83,6 +86,7 @@ public static class WorldExtras
         if (session.Teams != null) SaveSystem.Capture(batch, "teams.json", () => { var f = session.Teams.CaptureSave(entities); if (f != null) batch.Add(f); }); // 0.19: player factions
         if (session.Waypoints != null) SaveSystem.Capture(batch, "waypoints.json", () => { var f = session.Waypoints.CaptureSave(entities); if (f != null) batch.Add(f); }); // 0.32: map waypoints
         if (session.ClearMarks != null) SaveSystem.Capture(batch, "clearmarks.json", () => { var f = session.ClearMarks.CaptureSave(entities); if (f != null) batch.Add(f); }); // 0.39: marked trees and rocks
+        if (session.Boats != null) SaveSystem.Capture(batch, "boats.json", () => { var f = session.Boats.CaptureSave(entities); if (f != null) batch.Add(f); }); // 0.40: boats
     }
 
     /// <summary>Leaving a world: the statistics stop counting.</summary>

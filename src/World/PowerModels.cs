@@ -66,7 +66,7 @@ public static class PowerModels
         Box(root, new Vector3(0.2f, 1.6f, 0.2f), Dark, new Vector3(0.85f, 0.8f, 0f));
         var wheel = new Node3D { Name = "Wheel", Position = new Vector3(0f, 1.2f, 0f) };
         root.AddChild(wheel);
-        Cyl(wheel, 0.08f, 1.9f, Iron, Vector3.Zero, new Vector3(0, 0, 90));
+        Cyl(wheel, 0.08f, 1.96f, Iron, Vector3.Zero, new Vector3(0, 0, 90));
         for (int i = 0; i < 8; i++)
         {
             float a = i * 45f;

@@ -34,7 +34,7 @@ public partial class VillageWindow : Control
     readonly VBoxContainer _stock; // 0.31: one group per top category (StockCategories)
     readonly ScrollContainer _stockScroll;
     // 0.32: tabs "Dorf" and "Lager" (town centre; a storehouse shows only "Lager") over one fixed page area.
-    public const string TabVillage = "Dorf", TabStock = "Lager", TabWork = "Arbeit";
+    public const string TabVillage = "Dorf", TabStock = "Lager", TabWork = "Arbeit", TabUpgrades = "Ausbauten"; // 0.40: CollectiveUpgradeTab.cs
     const float StockWidth = 418, RowWidth = 196;
     /// <summary>0.32: one width for both tabs (the wider "Lager" page with its scroll bar fits in it).</summary>
     const float PageWidth = 830;
@@ -43,7 +43,7 @@ public partial class VillageWindow : Control
     /// <summary>The tab shown last (a new window opens on it); 0.33: kept in the settings across starts.</summary>
     static string _lastTab
     {
-        get => GameSettings.Current.TownCentreTab is TabStock or TabWork ? GameSettings.Current.TownCentreTab : TabVillage;
+        get => GameSettings.Current.TownCentreTab is TabStock or TabWork or TabUpgrades ? GameSettings.Current.TownCentreTab : TabVillage;
         set
         {
             var settings = GameSettings.Current;
@@ -54,10 +54,13 @@ public partial class VillageWindow : Control
     }
     string _tab = TabVillage;
     readonly HBoxContainer _tabs;
-    readonly Button _tabVillage, _tabStock, _tabWork;
+    readonly Button _tabVillage, _tabStock, _tabWork, _tabUpgrades;
     readonly MarginContainer _pages;
     readonly HBoxContainer _pageStock;
     readonly ScrollContainer _pageVillage, _pageWork; // 0.39: "Arbeit"
+    readonly CollectiveUpgradeTab _pageUpgrades; // 0.40
+    /// <summary>0.40: the tab "Ausbauten" (tests).</summary>
+    public CollectiveUpgradeTab Upgrades => _pageUpgrades;
     readonly Label _quickHint;
     const string QuickHint = "Shift+Klick auf einen Inventarplatz: ganzen Stapel einlagern · Strg+Klick: ein Stück";
 
@@ -83,6 +86,22 @@ public partial class VillageWindow : Control
         return b;
     }
 
+    /// <summary>0.40: opened from afar ("Gedankenlenkung", RemoteView): work distribution, alarm, research, upgrade and history work, the stockpile and the training only show.</summary>
+    public bool OutOfReach { get; private set; }
+    /// <summary>0.40: the reason in the header while <see cref="OutOfReach"/> ("" = in reach; tests).</summary>
+    public string FarText => OutOfReach && _status.Text.Contains(RemoteView.TextFar) ? RemoteView.TextFar : "";
+    /// <summary>0.40: "Alles einlagern" can be pressed (tests).</summary>
+    public bool DepositEnabled => _deposit.IsVisibleInTree() && !_deposit.Disabled;
+
+    void UpdateReach(Building b, BuildingDef def)
+    {
+        bool far = RemoteView.OutOfReach(this, b, RemoteView.VillageRange(def) - (OutOfReach ? 0.3 : 0));
+        if (far == OutOfReach) return;
+        OutOfReach = far;
+        _dirty = true;
+        if (Visible) HookInventoryWindow();
+    }
+
     /// <summary>0.32: the shown tab (TabVillage, TabStock; 0.39: TabWork).</summary>
     public string Tab => _tab;
 
@@ -90,7 +109,7 @@ public partial class VillageWindow : Control
     public void ShowTab(string tab)
     {
         bool trains = VillageRules.Trains(BuildingDatabase.Get(_store?.Get(BuildingId)?.Def));
-        _tab = !trains || tab == TabStock ? TabStock : tab == TabWork ? TabWork : TabVillage;
+        _tab = !trains || tab == TabStock ? TabStock : tab is TabWork or TabUpgrades ? tab : TabVillage;
         if (trains) _lastTab = _tab;
         StyleTabs();
         if (_tab != TabWork) _rulesPopup.Close(); // 0.39: a popup belongs to its tab
@@ -103,7 +122,8 @@ public partial class VillageWindow : Control
         _pageStock.Visible = _tab == TabStock;
         _pageVillage.Visible = _tab == TabVillage;
         _pageWork.Visible = _tab == TabWork;
-        foreach (var (b, on) in new[] { (_tabVillage, _tab == TabVillage), (_tabWork, _tab == TabWork), (_tabStock, _tab == TabStock) })
+        _pageUpgrades.Visible = _tab == TabUpgrades;
+        foreach (var (b, on) in new[] { (_tabVillage, _tab == TabVillage), (_tabWork, _tab == TabWork), (_tabUpgrades, _tab == TabUpgrades), (_tabStock, _tab == TabStock) })
         {
             b.AddThemeStyleboxOverride("normal", on ? CraftingStyle.RowSelected : CraftingStyle.Row);
             b.AddThemeColorOverride("font_color", on ? UiTheme.Text : UiTheme.TextDim);
@@ -111,7 +131,7 @@ public partial class VillageWindow : Control
     }
 
     /// <summary>0.32: screen rectangle of a tab button (tests).</summary>
-    public Rect2 TabRect(string tab) => (tab == TabStock ? _tabStock : tab == TabWork ? _tabWork : _tabVillage) is { } b && b.IsVisibleInTree() ? b.GetGlobalRect() : new Rect2();
+    public Rect2 TabRect(string tab) => (tab == TabStock ? _tabStock : tab == TabWork ? _tabWork : tab == TabUpgrades ? _tabUpgrades : _tabVillage) is { } b && b.IsVisibleInTree() ? b.GetGlobalRect() : new Rect2();
     /// <summary>0.32: the hint line about Shift/Ctrl+click (tests).</summary>
     public string QuickHintText => _quickHint.Text;
     readonly Dictionary<string, (VBoxContainer Box, Label Header, GridContainer Grid)> _stockGroups = new();
@@ -291,6 +311,7 @@ public partial class VillageWindow : Control
         col.AddChild(_tabs);
         _tabVillage = TabButton(TabVillage, "Arbeiter ausbilden und das Dorf im Überblick");
         _tabWork = TabButton(TabWork, "Arbeitsverteilung, Arbeiter-Intelligenz und Arbeiterregeln"); // 0.39
+        _tabUpgrades = TabButton(TabUpgrades, "Viele Gebäude auf einmal ausbauen (Forschung „Bauplanung“)"); // 0.40
         _tabStock = TabButton(TabStock, "Das Dorflager: Vorräte ansehen, entnehmen und einlagern");
         _pages = CraftingStyle.Quiet(new MarginContainer { Name = "Pages" });
         _pages.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -449,6 +470,8 @@ public partial class VillageWindow : Control
         // ---- page "Arbeit" (0.39): priorities, worker intelligence and rules in one place (VillageWindowWork.cs)
         _pageWork = BuildWorkPage(out _jobs, out _jobsSummary, out _intelLine, out _rulesButton);
         _pages.AddChild(_pageWork);
+        _pageUpgrades = new CollectiveUpgradeTab(Send) { Visible = false }; // 0.40 (CollectiveUpgradeTab.cs)
+        _pages.AddChild(_pageUpgrades);
         _historyPopup = new StockHistoryPopup();
         AddChild(_historyPopup);
         _rulesPopup = new WorkerRulesPopup();
@@ -533,6 +556,7 @@ public partial class VillageWindow : Control
             _takeCount = 1;
             if (_takeKey != null && !VillageRules.CanWithdraw(_takeKey)) _takeKey = null;
         }
+        UpdateReach(b, def); // 0.40
         HookInventoryWindow();
         Visible = true;
         _dirty = true;
@@ -561,9 +585,9 @@ public partial class VillageWindow : Control
         var inv = GetParent()?.GetNodeOrNull<InventoryWindow>("Inventory");
         if (inv != null) // 0.32: Shift/Ctrl+click on an inventory slot puts it into the stockpile
         {
-            inv.QuickMove = DepositStack;
-            inv.QuickMoveOne = DepositOne;
-            inv.QuickMoveHint = "Shift+Klick: Stapel einlagern · Strg+Klick: ein Stück";
+            inv.QuickMove = OutOfReach ? null : DepositStack; // 0.40: from afar only a look
+            inv.QuickMoveOne = OutOfReach ? null : DepositOne;
+            inv.QuickMoveHint = OutOfReach ? null : "Shift+Klick: Stapel einlagern · Strg+Klick: ein Stück";
         }
         if (inv == _inventoryWindow) return;
         UnhookInventoryWindow();
@@ -591,9 +615,8 @@ public partial class VillageWindow : Control
             _rangeCheck = 0.25;
             var b = _store?.Get(BuildingId);
             var def = BuildingDatabase.Get(b?.Def);
-            double range = GameAuthority.StationRange + Math.Max(def?.SizeX ?? 1, def?.SizeZ ?? 1) * 0.5 + 1.0;
-            if (b == null || b.Construction != null || (GetTree().GetFirstNodeInGroup(PlayerCharacter.LocalGroup) is PlayerCharacter p
-                && StationRules.Distance(b, p.WorldX, p.WorldZ) > range))
+            UpdateReach(b, def); // 0.40
+            if (b == null || b.Construction != null || (!RemoteView.StaysOpen && RemoteView.Beyond(this, b, RemoteView.VillageRange(def) + 1.0)))
             {
                 Close();
                 return;
@@ -637,11 +660,34 @@ public partial class VillageWindow : Control
         if (VillageRules.Trains(def))
         {
             RefreshTraining(b, def);
+            if (_tab == TabUpgrades) _pageUpgrades.Show(_session, Team); // 0.40
             RefreshJobs();
             RefreshOverview(); // 0.39
             RefreshAlarm();
         }
         else _status.Text = "";
+        ShowFar(); // 0.40
+    }
+
+    /// <summary>0.40: opened from afar: taking out, putting in and training are off with the reason; everything else works.</summary>
+    void ShowFar()
+    {
+        _quickHint.Text = OutOfReach ? RemoteView.TextFar : QuickHint;
+        _quickHint.AddThemeColorOverride("font_color", OutOfReach ? UiTheme.Warning : UiTheme.AccentHover);
+        _take.TooltipText = OutOfReach ? RemoteView.TipFar : "Die gewählte Menge aus dem Dorflager ins Inventar nehmen";
+        _deposit.TooltipText = OutOfReach ? RemoteView.TipFar : "Rohstoffe und Nahrung aus deinem Inventar ins Dorflager legen (Werkzeuge und Setzlinge bleiben)";
+        _cancel.Disabled = OutOfReach;
+        if (!OutOfReach) return;
+        _status.Text = RemoteView.TextFar + (_status.Text.Length > 0 ? " · " + _status.Text : "");
+        _status.AddThemeColorOverride("font_color", UiTheme.Warning);
+        _take.Disabled = _deposit.Disabled = _train.Disabled = true;
+        _takeAmount.SetEnabled(false);
+        _amount.SetEnabled(false);
+        _takeInfo.Text = RemoteView.TextFar;
+        _takeInfo.AddThemeColorOverride("font_color", UiTheme.Warning);
+        _train.TooltipText = RemoteView.TipTrainFar;
+        _reason.Text = RemoteView.TextFar;
+        _reason.Visible = true;
     }
 
     int Capacity(string key) => _store == null ? int.MaxValue : TechRules.StorageCapacity(_store.All, _session?.Tech, Team, key); // 0.15: with the research bonus
@@ -861,6 +907,7 @@ public partial class VillageWindow : Control
         {
             _takeTitle.Text = "Entnehmen";
             _takeInfo.Text = "Klicke oben auf einen Rohstoff, um ihn ins Inventar zu nehmen.";
+            _takeInfo.AddThemeColorOverride("font_color", UiTheme.TextDim); // 0.40: after a look from afar
             _takeAmount.SetMax(0);
             _takeAmount.SetEnabled(false);
             _take.Disabled = true;
@@ -977,7 +1024,7 @@ public partial class VillageWindow : Control
     /// <summary>0.32: Shift+click (whole stack, count 0) / Ctrl+click (one item) on an inventory slot while the window is open.</summary>
     bool DepositSlot(int slot, int count)
     {
-        if (!IsOpen || _session?.Actions == null || _inventory == null || _inventory[slot].IsEmpty) return false;
+        if (!IsOpen || OutOfReach || _session?.Actions == null || _inventory == null || _inventory[slot].IsEmpty) return false;
         Send(new VillageDepositCommand(BuildingId, null, slot, count));
         AudioManager.Play(Sfx.UiClick);
         return true;

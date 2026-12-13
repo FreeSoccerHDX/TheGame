@@ -291,7 +291,7 @@ public static class WeaponTests
         wolf.Z = -1;
         w.A.Handle(Me, new HitEnemyCommand(id));
         Assert.True(shots == 2 && left == 0 && w.Inv.Count(GearRules.Arrows) == 0, "second shot, no arrows left");
-        Assert.Equal(GearRules.TextNoArrows, w.S.Of<NoticeEvent>(Me).Select(n => n.Text).FirstOrDefault(t => t == GearRules.TextNoArrows), "out of arrows notice");
+        Assert.Equal(GearRules.TextNoArrows, w.S.Of<NoticeEvent>(Me).Select(n => n.Text).FirstOrDefault(t => t.StartsWith(GearRules.TextNoArrows))?[..GearRules.TextNoArrows.Length], "out of arrows notice"); // 0.40: the notice adds where arrows are made
         // No arrows: the bow does not count, 8 m is out of the axe's reach.
         float dmg = wolf.Damage;
         w.A.Changes.Now += 2;

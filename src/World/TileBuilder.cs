@@ -245,8 +245,13 @@ public static class TileBuilder
     {
         double x0 = Math.Floor(x), z0 = Math.Floor(z);
         float fx = (float)(x - x0), fz = (float)(z - z0);
-        float ha = gen.Height(x0, z0), hb = gen.Height(x0 + 1, z0);
-        float hc = gen.Height(x0, z0 + 1), hd = gen.Height(x0 + 1, z0 + 1);
+        float h = SurfaceOf(fx, fz, gen.Height(x0, z0), gen.Height(x0 + 1, z0), gen.Height(x0, z0 + 1), gen.Height(x0 + 1, z0 + 1));
+        return ModularSandbox.Game.PierDecks.Shown?.Raise(x, z, h) ?? h; // 0.40: the deck of a pier (src/Game/Piers.cs)
+    }
+
+    /// <summary>0.40: the height within a 1 m cell from its corners a (x0, z0), b (x1, z0), c (x0, z1), d (x1, z1) (also SurfaceMemo).</summary>
+    public static float SurfaceOf(float fx, float fz, float ha, float hb, float hc, float hd)
+    {
         if (fx + fz <= 1f) return ha + (hb - ha) * fx + (hc - ha) * fz;
         return hd + (hc - hd) * (1f - fx) + (hb - hd) * (1f - fz);
     }

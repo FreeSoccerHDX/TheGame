@@ -9,7 +9,8 @@ namespace ModularSandbox;
 
 // 0.37 portals on the client: the window "Portal" (using a finished portal opens it), the build preview refuses portals
 // near enemy villages like the server (PortalRules.NearProblem), and PortalTravelEvent moves the own hero and shows a
-// flash at both portals (src/Game/Portals.cs, src/Net/GameAuthority.Portals.cs).
+// flash at both portals (src/Game/Portals.cs, src/Net/GameAuthority.Portals.cs). 0.40: MainPortalGate.cs shows the
+// warm-up, the screen transition and the arrival of heroes.
 public partial class Main
 {
     IGameActions _portalActions;
@@ -22,6 +23,7 @@ public partial class Main
         if (_portalActions != null) _portalActions.EventReceived -= OnPortalEvent;
         _portalActions = _session?.Actions;
         if (_portalActions != null) _portalActions.EventReceived += OnPortalEvent;
+        ResetPortalGate(); // 0.40 (MainPortalGate.cs)
         var window = PortalWindow.Ensure(_hud, _session);
         window.HeroPosition = () => _world?.Player is { } p ? (p.WorldX, p.WorldZ) : null;
         _hud.Build.ExtraProblem = PortalPreviewProblem;
@@ -50,20 +52,31 @@ public partial class Main
 
     void OnPortalEvent(GameEvent e)
     {
-        if (e is not PortalTravelEvent t || _world == null || _session == null) return;
+        if (_world == null || _session == null) return;
+        if (e is PortalGateEvent g) OnPortalGate(g); // 0.40 (MainPortalGate.cs)
+        if (e is not PortalTravelEvent t) return;
         _portalTripsSeen++;
-        foreach (long id in new[] { t.From, t.To })
-            if (_session.Buildings.Get(id) is { } b)
-            {
-                var f = b.GetFootprint();
-                float y = Mathf.Max(TileBuilder.SurfaceHeight(_world.Generator, f.CenterX, f.CenterZ), 0f);
-                PortalModels.Flash(_world, new Vector3((float)(f.CenterX - _world.OriginX), y, (float)(f.CenterZ - _world.OriginZ)));
-            }
-        if (t.NetId == 0 || t.NetId != _portalActions?.LocalNetId || _world.Player == null) return;
+        var fx = PortalDeparted(t);
+        if (fx == null)
+            foreach (long id in new[] { t.From, t.To })
+                if (_session.Buildings.Get(id) is { } b)
+                {
+                    var f = b.GetFootprint();
+                    var at = new Vector3((float)(f.CenterX - _world.OriginX), PortalFx.FloorOf(_world, b), (float)(f.CenterZ - _world.OriginZ));
+                    PortalModels.Flash(_world, at);
+                    AudioManager.PlayAt(Sfx.PortalArrive, at, t.NetId == 0 ? -10f : 0f); // units: quieter
+                }
+        if (t.NetId == 0 || t.NetId != _portalActions?.LocalNetId || _world.Player == null)
+        {
+            fx?.SoundArrival();
+            return;
+        }
         _portalOwnTrips++;
         PortalWindow.Find(_hud)?.Close();
         _world.Player.StopAttack();
         _world.TeleportPlayer(t.X, t.Z);
-        AudioManager.Play(Sfx.EventNotice);
+        if (t.Facing is { } facing) _world.Player.Facing = (float)facing; // 0.40: looks out of the gate
+        PortalArrived(t);
+        fx?.SoundArrival();
     }
 }

@@ -82,7 +82,7 @@ public static class ToolmakerModels
     {
         var root = new Node3D();
         // Packed earth floor and the four posts of the lean-to (higher at the back).
-        Box(root, new Vector3(1.9f, 0.06f, 1.9f), WoodDark, new Vector3(0, 0.03f, 0));
+        Box(root, new Vector3(1.9f, 0.09f, 1.9f), WoodDark, new Vector3(0, 0.045f, 0)); // 0.40: 9 cm, clear of the contact shadow on the ground
         foreach (float x in new[] { -0.88f, 0.88f })
         {
             Box(root, new Vector3(0.12f, 1.9f, 0.12f), Wood, new Vector3(x, 0.95f, -0.85f));
@@ -92,7 +92,7 @@ public static class ToolmakerModels
         Box(root, new Vector3(1.76f, 1.7f, 0.06f), WoodLight, new Vector3(0, 1.0f, 0.86f));
         for (int i = 0; i < 4; i++) Box(root, new Vector3(1.76f, 0.03f, 0.07f), WoodDark, new Vector3(0, 0.35f + i * 0.42f, 0.82f));
         Box(root, new Vector3(2.15f, 0.08f, 2.2f), Roof, new Vector3(0, 2.2f, 0), new Vector3(-13, 0, 0));
-        Box(root, new Vector3(2.15f, 0.06f, 0.08f), WoodDark, new Vector3(0, 1.97f, -1.07f));
+        Box(root, new Vector3(2.19f, 0.06f, 0.08f), WoodDark, new Vector3(0, 1.97f, -1.07f)); // 0.40: 2 cm beyond the roof's sides
         // 0.39: side walls and the front wall with the door (half open) and a window; the roof reaches over the yard in front.
         const float front = -0.22f;
         foreach (float x in new[] { -0.88f, 0.88f }) Box(root, new Vector3(0.06f, 1.95f, 1.06f), WoodLight, new Vector3(x, 1.0f, 0.3f));

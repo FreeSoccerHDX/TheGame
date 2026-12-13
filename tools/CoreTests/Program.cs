@@ -34,11 +34,13 @@ public static class Program
         ResourceTests.Register(Add);
         WorldChangesTests.Register(Add);
         PileTests.Register(Add);
+        Perf40Tests.Register(Add); // 0.40: merging piles, remembered placement checks
         NetTests.Register(Add);
         AuthorityTests.Register(Add);
         RemoteMotionTests.Register(Add);
         CraftingTests.Register(Add);
         VitalsTests.Register(Add);
+        MealBuffTests.Register(Add); // 0.40: healing of meals, abilities that say why not
         BuildingTests.Register(Add);
         StationTests.Register(Add);
         EventBusTests.Register(Add);
@@ -52,6 +54,7 @@ public static class Program
         PowerTests.Register(Add);
         FoundationTests.Register(Add);
         NavigationTests.Register(Add);
+        HeroMove40Tests.Register(Add); // 0.40
         UnitTests.Register(Add); // 0.11: worker units
         UnitSimTests.Register(Add); // 0.12: many units
         InterestTests.Register(Add); // 0.20: network interest management
@@ -126,8 +129,10 @@ public static class Program
         Buildings36Tests.Register(Add); // 0.36: gates at 45°, wrecked buildings below 20 %, Flechtzaun, Reisigbündel
         PortalTests.Register(Add); // 0.37: portals (travel, Heimportal, fee, range, placement, units, bandits)
         PortalTests38.Register(Add); // 0.38: portal trips saved, edge cases, raiders and wolves attack portals
+        PortalTests40.Register(Add); // 0.40: portals 6×3 (migration), walk-in, warm-up, arrival in front of the gate
         Windows36Tests.Register(Add); // 0.36: items into a worker, "Rausholen" from buildings
         Combat36Tests.Register(Add); // 0.36: arrows hurt on arrival, walls block archers, safe respawn, spear reach, rams out of walls
+        Economy40Tests.Register(Add); // 0.40: goods of a tear-down, fuels of the steam engine, mine focus, collective upgrades
         Payments39Tests.Register(Add); // 0.39: payments from stockpile + backpack, builders with full hands
         Economy36Tests.Register(Add); // 0.36: building priority, switched-off products, store handling time and levels, reserved upgrade materials
         WorkerAi36Tests.Register(Add); // 0.36: worker AI (felling bags, fleeing, slopes, forest areas, wait reasons)
@@ -135,13 +140,19 @@ public static class Program
         BuildingSizes39Tests.Register(Add); // 0.39: Kriegsakademie 6×6, Holzfällerhütte 4×4, doubled wood prices, refunds of what was paid
         BuildingSizes37Tests.Register(Add); // 0.37: bigger buildings, one-time conversion of older worlds
         Dialogs38Tests.Register(Add); // 0.38: one combined, short-first notice after converting an older world
+        Walls40Tests.Register(Add); // 0.40: one stone wall, z-fighting scan
         WaysTests.Register(Add); // 0.37: "Wege und Ebenen" (wall walks, stone stairs and ramps, paths, levelling)
         FixedTickTests.Register(Add); // 0.37: fixed-step simulation, ticks on events, timings in ticks
         Area38Tests.Register(Add); // 0.38: work area radius (levels, centre clamp, saved), saplings only on even ground
         Smith38Tests.Register(Add); // 0.38: clickable Holzfällerhütte (door), the smith works inside the Waffenschmiede
         Smelt39Tests.Register(Add); // 0.39: Schmelze and Köhlerei (fuel order, wood reserve)
         Entrances39Tests.Register(Add); // 0.39: units use the entrance side of every building; the toolmaker works inside
+        MapTypeTests.Register(Add); // 0.40: map types (Mittelmeer, Inselwelt), enemies start where they can walk
         MineBody38Tests.Register(Add); // 0.38: mine body (rock fill behind a mine is solid; paths go around)
+        Ui40Tests.Register(Add); // 0.40: name Gnomeworks, build menu order and tags, "Hergestellt in", "Rausholen", look-only from afar
+        WaterTests.Register(Add); // 0.40: water depth, shore rule, routes, boats
+        ShipTests.Register(Add); // 0.40: piers, harbour, ships
+        Fishing40Tests.Register(Add); // 0.40: the fisher with boats
 
         int passed = 0, failed = 0;
         string only = Environment.GetEnvironmentVariable("CORETESTS_ONLY"); // 0.30: run only tests whose name contains this

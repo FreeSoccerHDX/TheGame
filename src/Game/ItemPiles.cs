@@ -41,7 +41,7 @@ public sealed class ItemPile
 /// File: {"version":1,"nextId":N,"piles":[{"id":1,"x":..,"z":..,"items":[{"slot":0,"item":"item.wood","count":3}]}]}.
 /// Piles have no stack limit; each item id appears once per pile.
 /// </summary>
-public sealed class PileStore
+public sealed partial class PileStore // merging: ItemPilesMerge.cs (0.40)
 {
     public const int FileVersion = 1;
     public const string FileName = "item_piles.json";
@@ -80,6 +80,10 @@ public sealed class PileStore
         var key = CellOf(p.X, p.Z);
         if (!_grid.TryGetValue(key, out var list)) _grid[key] = list = new List<ItemPile>(2);
         list.Add(p);
+        _addedTotal++;
+        var wide = WideOf(p.X, p.Z); // 0.40
+        if (!_wide.TryGetValue(wide, out var all)) _wide[wide] = all = new List<ItemPile>();
+        all.Add(p);
     }
 
     void Unindex(ItemPile p)
@@ -87,12 +91,15 @@ public sealed class PileStore
         if (_byId.TryGetValue(p.Id, out var known) && known == p) _byId.Remove(p.Id);
         var key = CellOf(p.X, p.Z);
         if (_grid.TryGetValue(key, out var list) && list.Remove(p) && list.Count == 0) _grid.Remove(key);
+        var wide = WideOf(p.X, p.Z); // 0.40
+        if (_wide.TryGetValue(wide, out var all) && all.Remove(p) && all.Count == 0) _wide.Remove(wide);
     }
 
     void Reindex()
     {
         _byId.Clear();
         _grid.Clear();
+        _wide.Clear();
         foreach (var p in _piles) Index(p);
     }
 
@@ -116,7 +123,7 @@ public sealed class PileStore
         }
         if (stacks.Count == 0) return null;
 
-        var pile = NearestPile(x, z, JoinRadius);
+        var pile = NearestPile(x, z, JoinRadius) ?? FindMergeTarget(x, z, stacks); // 0.40: also the same items a little farther away (ItemPilesMerge.cs)
         bool created = pile == null;
         if (created) pile = new ItemPile { Id = _nextId++, X = x, Z = z };
         foreach (var s in stacks) AddTo(pile, s.Item, s.Count, s.Wear);
@@ -189,7 +196,7 @@ public sealed class PileStore
         var clean = new ItemPile { Id = pile.Id, X = pile.X, Z = pile.Z, SproutAt = double.IsFinite(pile.SproutAt) ? pile.SproutAt : 0 };
         foreach (var e in pile.Items ?? new List<SlotData>())
         {
-            if (e != null && !string.IsNullOrEmpty(e.Item) && e.Count > 0) AddTo(clean, e.Item, e.Count);
+            if (e != null && !string.IsNullOrEmpty(e.Item) && e.Count > 0) AddTo(clean, e.Item, e.Count, e.Wear); // 0.40: used tools stay used
         }
         if (clean.Items.Count == 0)
         {
@@ -254,7 +261,7 @@ public sealed class PileStore
     public IEnumerable<ItemPile> Near(double x, double z, double radius)
     {
         double r2 = radius * radius;
-        return _piles
+        return Around(x, z, radius) // 0.40: only the cells around, not every pile of the world
             .Select(p => (Pile: p, D2: (p.X - x) * (p.X - x) + (p.Z - z) * (p.Z - z)))
             .Where(t => t.D2 <= r2)
             .OrderBy(t => t.D2)
@@ -274,6 +281,7 @@ public sealed class PileStore
         _piles.Clear();
         _byId.Clear();
         _grid.Clear();
+        _wide.Clear();
         _nextId = 1;
         _fileUnreadable = false;
         LastError = null;
@@ -302,7 +310,7 @@ public sealed class PileStore
                 var clean = new ItemPile { Id = p.Id, X = p.X, Z = p.Z, SproutAt = double.IsFinite(p.SproutAt) ? p.SproutAt : 0 };
                 foreach (var e in p.Items ?? new List<SlotData>())
                 {
-                    if (e != null && !string.IsNullOrEmpty(e.Item) && e.Count > 0) AddTo(clean, e.Item, e.Count);
+                    if (e != null && !string.IsNullOrEmpty(e.Item) && e.Count > 0) AddTo(clean, e.Item, e.Count, e.Wear); // 0.40
                 }
                 if (clean.Items.Count == 0) continue;
                 if (clean.Id <= 0 || !ids.Add(clean.Id)) needId.Add(clean);

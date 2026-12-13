@@ -22,6 +22,8 @@ public partial class BuildingView
     const string GroundShadowName = "GroundShadow";
     /// <summary>Strength (alpha) of the patch next to the walls.</summary>
     public const float GroundShadowAlpha = 0.8f;
+    /// <summary>0.40: height of the patch above the ground (m): over paths (0.04, pebbles 0.048) and a mine's yard, under every floor (from 0.08).</summary>
+    public const float GroundShadowLift = 0.056f;
     /// <summary>0.18: share of the strength for one wall segment (its neighbours' patches overlap it).</summary>
     public const float WallShadowWeight = 0.45f;
     /// <summary>0.18: fade width of a wall segment's patch (m).</summary>
@@ -61,22 +63,25 @@ public partial class BuildingView
                 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, skip_vertex_transform;
                 uniform vec3 tint : source_color = vec3(0.07, 0.055, 0.035);
                 uniform float strength = 0.5;
+                uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
+                varying float v_height;
                 void vertex() {
-                    // Pull the patch a little towards the camera along the view ray: same screen position,
-                    // but it wins the depth test against the terrain at any zoom (no flicker).
-                    // 0.32: by at most ~3-8 cm (0.2 % of the distance before): from about 40 m on the patch came
-                    // in front of low parts of the building itself (the well's 8 cm ground plate) and flickered
-                    // over them while the camera moved.
-                    vec3 v = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-                    float d = max(length(v), 0.001);
-                    float pull = min(0.002 * d, 0.03 + 0.0002 * d);
-                    VERTEX = v * (1.0 - pull / d);
+                    // 0.40: no pull towards the camera any more. It grew with the zoom (up to 8 cm) and brought the patch in
+                    // front of low floors, site plates, mine yards and paths at some distances only: they flickered and
+                    // changed their shade. The patch lies GroundShadowLift above the ground; the camera's near plane moves
+                    // out with the zoom (CameraRig.NearPlane), so the depth buffer tells the two apart up to 250 m.
+                    v_height = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+                    VERTEX = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
                 }
                 void fragment() {
                     // UV: metres outside the footprint along x and z (negative inside); UV2.x: fade width, UV2.y: weight.
                     vec2 q = UV;
                     float d = length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0);
                     float a = 1.0 - smoothstep(-0.3, UV2.x, d);
+                    // 0.40: a floor, site plate or foundation top that lies at the patch's own height (on a slope) would
+                    // flicker through it: the patch fades out where the surface behind it is less than 8 mm lower.
+                    vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(depth_tex, SCREEN_UV).r, 1.0);
+                    a *= smoothstep(0.002, 0.008, v_height - (INV_VIEW_MATRIX * vec4(behind.xyz / behind.w, 1.0)).y);
                     ALBEDO = tint;
                     ALPHA = strength * a * UV2.y;
                 }
@@ -151,7 +156,7 @@ public partial class BuildingView
             {
                 int x = x0 + i, z = z0 + j, k = j * (nx + 1) + i;
                 float dx = (float)(x - cx), dz = (float)(z - cz);
-                verts[k] = new Vector3(dx, Ground(x, z) + 0.03f, dz);
+                verts[k] = new Vector3(dx, Ground(x, z) + GroundShadowLift, dz);
                 uvs[k] = new Vector2(Mathf.Abs(dx) - hw, Mathf.Abs(dz) - hd);
                 uv2[k] = new Vector2(fade, weight);
             }

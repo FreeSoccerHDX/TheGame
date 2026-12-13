@@ -55,6 +55,27 @@ public sealed class ObstacleField
 
     void MarkBoxes(Building _) => _boxesDirty = true;
 
+    long _passThrough;
+    /// <summary>0.40: the building the hero is walking out of does not block (PlayerStepAside.cs); 0 = none.</summary>
+    public long PassThrough
+    {
+        get => _passThrough;
+        set
+        {
+            if (_passThrough == value) return;
+            _passThrough = value;
+            _boxesDirty = true;
+        }
+    }
+
+    /// <summary>0.40: the building blocks a figure walking on the current level.</summary>
+    public bool Blocks(Building b)
+    {
+        var def = BuildingDatabase.Get(b.Def);
+        return def != null && !LevelRules.IsWalkable(b, def) && LevelRules.SharesLevel((_level, _level), LevelRules.Occupied(def, b.Level))
+               && !DefenseRules.IsGate(def) && !WalkRules.Passes(WalkRules.TopOf(def), FeetAbove);
+    }
+
     int _level;
 
     /// <summary>
@@ -111,7 +132,8 @@ public sealed class ObstacleField
                 var def = BuildingDatabase.Get(b.Def);
                 if (LevelRules.IsWalkable(b, def) || !LevelRules.SharesLevel((_level, _level), LevelRules.Occupied(def, b.Level))) continue;
                 if (DefenseRules.IsGate(def)) continue; // 0.14: gates open for heroes
-                _boxes.Add((b.GetFootprint(def), WalkRules.TopOf(def)));
+                if (b.Id == _passThrough) continue; // 0.40: he is walking out of it
+                foreach (var part in PortalGateRules.SolidParts(b, def)) _boxes.Add((part, WalkRules.TopOf(def))); // 0.40: only the pillars of a portal
                 foreach (var mb in MineBodyRules.BoxesOf(b, def, _ground)) _boxes.Add((mb, WalkRules.TopOf(def))); // 0.38: the rock fill behind a mine
             }
         if (_level == 0 && ExtraBoxes?.Invoke() is { } extra)

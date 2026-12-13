@@ -211,7 +211,20 @@ public partial class TrollModel : EnemyModel
         _armR.Rotation = new Vector3(s * amp * 0.7f * (1f - Attack) + swing, 0f, -0.15f);
         if (Slamming) _armL.Rotation = new Vector3(swing, 0f, 0.15f); // 0.32: the ground slam with both arms
         float bend = Slamming && AttackPhase > 0.45f && AttackPhase < 0.8f ? 0.35f * Attack : 0f;
-        _torso.Rotation = new Vector3(0.12f - Attack * 0.15f - bend, 0.04f * Mathf.Sin(Time * 1.2f), 0f);
+        float turn = 0f;
+        if (Sweeping)
+        {
+            // 0.40 club sweep: he turns far to his right with the arm stretched out, then the club flies across the front
+            // (its middle at ImpactPhase) to his left.
+            float a = AttackPhase;
+            float outward = a < 0.2f ? a / 0.2f : a < 0.8f ? 1f : (1f - a) / 0.2f;
+            turn = (a < 0.35f ? -1.5f * Mathf.SmoothStep(0f, 1f, a / 0.35f) : a < 0.48f ? -1.5f : a < 0.66f ? Mathf.Lerp(-1.5f, 1.5f, (a - 0.48f) / 0.18f)
+                : 1.5f * (1f - Mathf.SmoothStep(0f, 1f, (a - 0.66f) / 0.34f))) * Attack;
+            _armR.Rotation = new Vector3(1.25f * outward, 0f, -0.15f);
+            _armL.Rotation = new Vector3(-0.5f * outward, 0f, 0.15f - 0.5f * outward);
+            bend = 0.2f * outward;
+        }
+        _torso.Rotation = new Vector3(0.12f - Attack * 0.15f - bend, 0.04f * Mathf.Sin(Time * 1.2f) + turn, 0f);
         Body.Position = new Vector3(0f, 1.15f + Mathf.Abs(Mathf.Cos(Phase)) * 0.06f * Move, 0f);
     }
 }

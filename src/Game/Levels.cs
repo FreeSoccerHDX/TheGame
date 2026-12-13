@@ -311,7 +311,7 @@ public static class LevelRules
                     var wf = b.GetFootprint(def);
                     double d = wf.DistanceTo(x, z);
                     if (d > WalkwayRules.Margin) continue;
-                    if (d <= 0) inStairs = true;
+                    if (d <= 0 && !WalkwayRules.OpenBelow(def)) inStairs = true; // 0.40: a gate has ground below its deck
                     candidates.Add(new Surface(1, WalkwayRules.Top(b, def, groundAt), true));
                     continue;
                 }

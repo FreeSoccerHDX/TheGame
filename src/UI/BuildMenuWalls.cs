@@ -59,6 +59,9 @@ public partial class BuildMenu
         return false;
     }
 
+    /// <summary>0.40: set by Main: lets the hero walk beside the footprints, then runs the action; false = no way out (place at once).</summary>
+    public Func<List<Footprint>, Action, bool> StepAside { get; set; }
+
     /// <summary>Starts a wall line at cell (x, z) (button pressed; tests).</summary>
     public void BeginWallLine(int x, int z)
     {
@@ -81,7 +84,7 @@ public partial class BuildMenu
             AudioManager.Play(Sfx.Denied);
             string problem = !BuildRules.CanAfford(def, _session.Inventory, Stock)
                 ? $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, _session.Inventory, Stock)}"
-                : DefenseRules.TextNoWall;
+                : PierRules.IsPier(def) ? PierRules.TextNoShore : DefenseRules.TextNoWall;
             ShowProblem(problem);
             return problem;
         }
@@ -93,10 +96,21 @@ public partial class BuildMenu
             _series++;
             _seriesOpen = true;
         }
-        ulong at = Time.GetTicksMsec();
-        foreach (var (cx, cz) in LineCellsOf(def, _lineX0, _lineZ0, x, z)) _clicked.Add((def.Id, cx, cz, 0, _series, at));
-        _session.Actions.Send(WayRules.IsPath(def) ? new PlaceWallCommand(def.Id, _lineX0, _lineZ0, x, z, PathWidth) : new PlaceWallCommand(def.Id, _lineX0, _lineZ0, x, z));
-        WallLinesSent++;
+        int x0 = _lineX0, z0 = _lineZ0, series = _series, width = PathWidth;
+        var cells = LineCellsOf(def, x0, z0, x, z).ToList();
+        void Send()
+        {
+            if (_session?.Actions == null) return;
+            ulong at = Time.GetTicksMsec();
+            foreach (var (cx, cz) in cells) _clicked.Add((def.Id, cx, cz, 0, series, at));
+            _session.Actions.Send(WayRules.IsStrip(def) ? new PlaceWallCommand(def.Id, x0, z0, x, z, width) : new PlaceWallCommand(def.Id, x0, z0, x, z));
+            WallLinesSent++;
+        }
+        // 0.40: the hero stands on the line: he walks beside it first (before, the line got a gap where he stood).
+        int rotation = Math.Abs(x - x0) >= Math.Abs(z - z0) ? 0 : 1;
+        var feet = cells.Select(c => Footprint.Of(def, c.X, c.Z, rotation)).ToList();
+        bool inLine = _world?.Player is { } hero && IsInstanceValid(hero) && feet.Any(f => hero.StandsIn(def, f, 0));
+        if (!inLine || StepAside?.Invoke(feet, Send) != true) Send();
         if (!repeat) SetMode(Mode.None);
         return null;
     }
@@ -111,12 +125,20 @@ public partial class BuildMenu
         int rotation = Math.Abs(x1 - x0) >= Math.Abs(z1 - z0) ? 0 : 1;
         var p = _world?.Player;
         int ok = 0;
-        foreach (var (cx, cz) in LineCellsOf(def, x0, z0, x1, z1))
+        var line = LineCellsOf(def, x0, z0, x1, z1);
+        // 0.40: a pier starts at the shore (PierRules.Connected, as in the authority).
+        var pier = !PierRules.IsPier(def) ? null : PierRules.Connected(line, (x, z) => CheckSpot(def, x, z, rotation, true, 0, Cache) == null,
+            PierRules.CellsIn(_session.Buildings), (x, z) => _world.Generator.Height(x, z)).ToHashSet();
+        foreach (var (cx, cz) in line)
         {
+            if (pier != null && !pier.Contains((cx, cz)))
+            {
+                list.Add((cx, cz, false));
+                continue;
+            }
             var f = Footprint.Of(def, cx, cz, rotation);
-            // CheckPlacement also reports missing material for one segment; the running count decides that here.
-            string problem = CheckPlacement(def, cx, cz, rotation, true, 0);
-            bool good = (problem == null || problem.StartsWith(BuildRules.TextMissing))
+            // Without the cost: the running count decides that here. 0.40: from memory; the own hero steps off the line (EndWallLine).
+            bool good = CheckSpot(def, cx, cz, rotation, true, 0, Cache) == null
                         && (p == null || Remote || BuildRules.InReach(f, p.WorldX, p.WorldZ, DefenseRules.WallReach - BuildRules.Reach)); // 0.34
             if (good && ok >= afford) good = false;
             if (good) ok++;
@@ -142,7 +164,9 @@ public partial class BuildMenu
         _hasCell = true;
         int x0 = _lineActive ? _lineX0 : x, z0 = _lineActive ? _lineZ0 : z;
         var (ok, cells) = CheckWallLine(_selected, x0, z0, x, z);
-        if (WayRules.IsPath(_selected))
+        if (LineShown(x0, z0, x, z, cells)) return; // 0.40: the same line as in the last frame (BuildMenuPreview40.cs)
+        view.WarmSite(_selected);
+        if (WayRules.IsStrip(_selected))
         {
             UpdatePathPreview(view, ok, cells); // 0.38: paths are marked on the ground (BuildMenuPaths.cs)
             return;
@@ -185,10 +209,9 @@ public partial class BuildMenu
         WallPreviewCount = cells.Count;
         // 0.31: every material of the line (stone walls cost stone and planks).
         string costText = string.Join(", ", _selected.Cost.Where(c => c != null && c.Amount > 0).Select(c => $"{ok * c.Amount} {ItemDatabase.NameOf(c.Item)}"));
-        _status.Text = _lineActive
+        SetStatus(_lineActive
             ? $"{_selected.Name}: {ok} von {cells.Count} Abschnitten · {costText} · loslassen: bauen"
-            : $"{_selected.Name} · Linksklick halten und ziehen: {(WayRules.IsPath(_selected) ? "Weglinie" : "Mauerlinie")} · Umschalt halten: mehrere · Rechtsklick: fertig";
-        _status.AddThemeColorOverride("font_color", ok == 0 && _lineActive ? UiTheme.Warning : UiTheme.TextDim);
+            : $"{_selected.Name} · Linksklick halten und ziehen: {(WayRules.IsPath(_selected) ? "Weglinie" : "Mauerlinie")} · Umschalt halten: mehrere · Rechtsklick: fertig", ok == 0 && _lineActive); // 0.40
     }
 
     /// <summary>One box of the line preview (pooled).</summary>
@@ -227,5 +250,6 @@ public partial class BuildMenu
         foreach (var mi in _linePreview)
             if (IsInstanceValid(mi)) mi.Visible = false;
         WallPreviewOk = WallPreviewCount = WallPreviewJoints = 0;
+        _lineKey = null; // 0.40
     }
 }

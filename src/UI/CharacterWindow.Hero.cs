@@ -225,7 +225,10 @@ public partial class CharacterWindow
             : weapon.Slot == GearRules.Weapon ? $"Kampf: {ItemDatabase.NameOf(weapon.Item)} · Schaden {AttributeFormat.Number(weapon.Damage, 1)}"
             : $"Kampf ohne Waffe: {ItemDatabase.NameOf(weapon.Item)} (schwächer) · Schaden {AttributeFormat.Number(weapon.Damage, 1)}")
             + " · " + WeaponReachText.Of(weapon.Reach, ranged) + (ranged ? $" · {inv?.Count(GearRules.Arrows) ?? 0} Pfeile" : ""); // 0.36: the attack range of every weapon
-        var fightLabel = CraftingStyle.Text(fight, 13, UiTheme.TextDim);
+        var bowItem = inv?.Gear(GearRules.Weapon).Item; // 0.40: a bow without arrows is not used: say so and where they are made
+        bool noArrows = bowItem != null && GearRules.IsRanged(ItemDatabase.Get(bowItem)) && inv.Count(GearRules.Arrows) == 0;
+        if (noArrows) fight += "\n" + CraftSources.NoArrows(_session?.Tech?.Of(VillageRules.LocalTeam));
+        var fightLabel = CraftingStyle.Text(fight, 13, noArrows ? UiTheme.Warning : UiTheme.TextDim);
         fightLabel.Name = "FightText";
         fightLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         fightLabel.CustomMinimumSize = new Vector2(400, 0);

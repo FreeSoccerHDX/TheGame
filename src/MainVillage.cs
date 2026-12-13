@@ -42,6 +42,7 @@ public partial class Main
         InitTerrain(authority, session, gen); // 0.14 ramps (MainTerrain.cs)
         ConvertOldTerrain(authority, save); // 0.35: worlds from before the terrain levels, once (MainTerrainMigration.cs)
         ConvertOldBuildingSizes(authority, save); // 0.37: bigger buildings in worlds from before 0.37, once (MainBuildingSizes.cs)
+        ConvertOldStoneWalls(authority, save); // 0.40: one stone wall instead of two, once (MainStoneWalls.cs)
         if (authority.KeepOldMineVeins() is > 0 and var oldMines) GD.Print($"[village] {oldMines} mines of an older save keep their ore share"); // 0.36 (GameAuthority.Mine.cs)
         InitCaves(authority, session, gen); // 0.16 caves (MainCaves.cs)
         InitFactions(authority, session, gen); // 0.17 NPC factions and settlements (MainFactions.cs)
@@ -49,6 +50,7 @@ public partial class Main
         InitDiplomacy(authority, session, save); // 0.19 player factions and diplomacy (MainDiplomacy.cs)
         InitWaypoints(authority, session); // 0.32 map waypoints (MainWaypoints.cs)
         InitClearMarks(authority, session); // 0.39 marked trees and rocks (MainDemolish.cs)
+        InitBoats(authority, session, gen); // 0.40 boats (MainBoats.cs)
         InitMilitary(authority); // 0.30 military: server log lines (TourMilitary.cs)
         InitRunes(authority, session, save); // 0.16 runes (MainRunes.cs)
         InitHeroSkills(authority); // 0.16 hero progression (MainHeroSkills.cs)
@@ -153,6 +155,7 @@ public partial class Main
     /// <summary>Every frame while playing: the hero works on the chosen site until it is finished or the figure leaves.</summary>
     void TickVillage(double delta)
     {
+        TickStepAside(); // 0.40: a wall line waits until the hero has walked off it (MainStepAside.cs)
         TickAutoBuild(); // 0.13: walk to the next own new site and start (MainConstruction.cs)
         TickHeroAutoBuild(delta); // 0.36: an idle hero builds sites close by (MainHeroAutoBuild.cs)
         HookHeroWork(); // 0.13: the hero's work at a field, mill ... (MainHeroWork.cs)

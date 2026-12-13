@@ -113,10 +113,14 @@ public partial class PickupFeed : Control
         Append(row);
     }
 
+    /// <summary>0.40: the text of the newest message (tests).</summary>
+    public string LastMessage { get; private set; } = "";
+
     /// <summary>Adds a text row without icon; warnings ("Inventar voll") are amber.</summary>
     public void Message(string text, bool warning = false)
     {
         if (string.IsNullOrEmpty(text)) return;
+        LastMessage = text;
         var row = new Row { Born = _now, Last = _now };
         row.Panel = NewPanel(warning ? WarningStyle : RowStyle);
         var label = UiTheme.Label(text, 16, warning ? UiTheme.Warning : UiTheme.Text, bold: warning);

@@ -14,7 +14,9 @@ namespace ModularSandbox.World;
 /// new building appears on the way or the figure is stuck, it searches again (a few times). No
 /// way: it walks as close as it can and says "Kein Weg gefunden" (ground clicks; the jobs have
 /// their own notice). WASD cancels the path. <see cref="SetMoveTarget(double, double)"/> stays the
-/// straight walk (scripted tests). Small dots show the way ahead (Optionen → Spiel → Steuerung,
+/// straight walk (scripted tests). 0.40: the search area is wide (NavLimits.Hero: long walks and long walls are walked
+/// around too), the figure goes on along the old way while the held button picks a new target, and only buildings that
+/// are new on the way start a new search. Small dots show the way ahead (Optionen → Spiel → Steuerung,
 /// "Wegpunkte anzeigen").
 /// </summary>
 public partial class PlayerCharacter
@@ -22,7 +24,7 @@ public partial class PlayerCharacter
     /// <summary>Show the dots along the path (setting "Wegpunkte anzeigen").</summary>
     public static bool ShowWaypoints { get; set; } = true;
     /// <summary>States expanded per step of a running search; steps go on until <see cref="PathFrameMs"/> are used up in a frame.</summary>
-    public const int PathSlice = 256;
+    public const int PathSlice = 32; // 0.40: was 256: one step alone could take longer than a frame's share
     /// <summary>Time (ms) a running search may take per frame (the rest continues next frame).</summary>
     public const double PathFrameMs = 4.0;
     const float WaypointReach = 0.35f;
@@ -37,8 +39,25 @@ public partial class PlayerCharacter
     int _goalLevel = -1;
     bool _pathNotify;
     int _repaths;
-    bool _repathCheck;
+    /// <summary>0.40: buildings added or changed since the last look at the path.</summary>
+    readonly List<Building> _navNew = new();
+    /// <summary>0.40: where the running search began, and the target it looks for.</summary>
+    double _searchX, _searchZ, _searchGoalX, _searchGoalZ;
+    /// <summary>0.40: after this long he sets off towards the nearest point found so far, the search goes on meanwhile.</summary>
+    const double SetOffSeconds = 0.7;
+    double _searchSeconds;
+    bool _setOff;
+    /// <summary>0.40: walks begun before the search had ended (tests).</summary>
+    public int SetOffs { get; private set; }
+    /// <summary>0.40: a search is running (tests).</summary>
+    public bool PathSearching => _search != null;
     BuildingStore _navStore;
+    /// <summary>
+    /// 0.40: terrain heights at whole metres the running search asked for. A height costs several noise layers, and one point
+    /// of the surface needs four of them: long searches spent nearly all their time there. Cleared before each search.
+    /// </summary>
+    readonly Dictionary<(int, int), float> _navHeights = new();
+    ulong _navHeightsFrame;
     MultiMeshInstance3D _dots;
 
     /// <summary>Result of the last finished search (tests, debug).</summary>
@@ -62,7 +81,7 @@ public partial class PlayerCharacter
     {
         _nav = new NavWorld
         {
-            Ground = (x, z) => TileBuilder.SurfaceHeight(_gen, x, z),
+            Ground = NavGround,
             Natural = (x, z, r) => _obstacles.NaturalBlocks(x, z, r) || _obstacles.ExtraBlocks(x, z, r) // 0.18: NPC settlement buildings too
                                    || _obstacles.CaveBlocks(x, z, r), // 0.38: cave walls with clearance (the ground no longer rises at the cell edge)
             Buildings = view.Session?.Buildings,
@@ -85,9 +104,37 @@ public partial class PlayerCharacter
         }
     }
 
+    /// <summary>The terrain surface as TileBuilder.SurfaceHeight, from remembered heights.</summary>
+    float NavGround(double x, double z)
+    {
+        if (_search == null && _navHeightsFrame != Engine.GetProcessFrames())
+        {
+            _navHeightsFrame = Engine.GetProcessFrames();
+            _navHeights.Clear();
+        }
+        double x0 = Math.Floor(x), z0 = Math.Floor(z);
+        int ix = (int)x0, iz = (int)z0;
+        float fx = (float)(x - x0), fz = (float)(z - z0);
+        float hb = NavHeight(ix + 1, iz), hc = NavHeight(ix, iz + 1);
+        if (fx + fz <= 1f)
+        {
+            float ha = NavHeight(ix, iz);
+            return ha + (hb - ha) * fx + (hc - ha) * fz;
+        }
+        float hd = NavHeight(ix + 1, iz + 1);
+        return hd + (hc - hd) * (1f - fx) + (hb - hd) * (1f - fz);
+    }
+
+    float NavHeight(int x, int z)
+    {
+        if (!_navHeights.TryGetValue((x, z), out float h)) _navHeights[(x, z)] = h = _gen.Height(x, z);
+        return h;
+    }
+
     void OnNavBuilding(Building b)
     {
-        if (_path != null && HasTarget) _repathCheck = true;
+        CheckWalledIn(b); // 0.40 (PlayerStepAside.cs)
+        if (HasTarget && (_path != null || _search != null) && !_navNew.Contains(b)) _navNew.Add(b);
     }
 
     /// <summary>
@@ -111,22 +158,31 @@ public partial class PlayerCharacter
         _stuckTime = 0f;
         _sidestepsLeft = MaxSidesteps; // 0.38 (PlayerSidestep.cs)
         if (same) return;
+        bool held = _clickHeld && goalLevel == _goalLevel;
         _goalLevel = goalLevel;
         _pathNotify = notify;
         _repaths = 0;
-        StartSearch();
+        if (held && _search != null) return; // 0.40: the running search ends first, then the newest target gets its own (AdvanceSearch)
+        StartSearch(keepWalking: held);
     }
 
-    void StartSearch()
+    void StartSearch(bool keepWalking = false)
     {
-        _path = null;
-        _pathIndex = 0;
-        _repathCheck = false;
+        if (!keepWalking)
+        {
+            _path = null;
+            _pathIndex = 0;
+        }
+        _navNew.Clear();
+        _searchSeconds = 0;
+        _setOff = false;
         float h = OnStructure ? _surface : GroundAt(WorldX, WorldZ);
         if (StartCaveRoute()) return; // 0.38: inside a cave the way comes from its layout
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-        _search = new NavSearch(_nav, WorldX, WorldZ, h, Level, OnStructure, TargetX, TargetZ, _goalLevel);
+        (_searchX, _searchZ, _searchGoalX, _searchGoalZ) = (WorldX, WorldZ, TargetX, TargetZ);
+        _search = NavSearch.ForHero(_nav, WorldX, WorldZ, h, Level, OnStructure, TargetX, TargetZ, _goalLevel);
         _searchMs = System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
+        MaxPathSliceMs = Math.Max(MaxPathSliceMs, _searchMs); // 0.40: the straight line check of a far target counts too
         PathSearches++;
         AdvanceSearch();
     }
@@ -182,16 +238,61 @@ public partial class PlayerCharacter
             else ClearTarget();
             return;
         }
-        _path = s.Path;
+        // 0.40: he set off on the best way so far: back over its corners he passed if the found way is another one.
+        var way = s.Path;
+        int passed = 0;
+        if (_setOff && _path != null)
+        {
+            var back = _path.GetRange(0, _pathIndex);
+            back.Reverse();
+            back.Add(new NavPoint(_searchX, _searchZ, _setOffLevel, _setOffHeight, _setOffOn));
+            passed = back.Count;
+            back.AddRange(way);
+            way = back;
+        }
+        _setOff = false;
+        _path = way;
         _pathIndex = 0;
+        if (passed > 0)
+        {
+            float from = OnStructure ? _surface : GroundAt(WorldX, WorldZ);
+            for (int i = Math.Min(_path.Count - 1, passed + 4); i > 0 && _pathIndex == 0; i--)
+                if (NavSearch.CanWalkStraight(_nav, WorldX, WorldZ, from, Level, OnStructure, _path[i])) _pathIndex = i;
+        }
+        else
+        // 0.40: he walked on meanwhile: not back to where the search began if the next waypoints can be reached from here.
+        if ((WorldX - _searchX) * (WorldX - _searchX) + (WorldZ - _searchZ) * (WorldZ - _searchZ) > 0.2 * 0.2)
+        {
+            float h = OnStructure ? _surface : GroundAt(WorldX, WorldZ);
+            while (_pathIndex < _path.Count - 1 && NavSearch.CanWalkStraight(_nav, WorldX, WorldZ, h, Level, OnStructure, _path[_pathIndex + 1])) _pathIndex++;
+        }
+        // The held button moved on while the search ran: on to the newest target.
+        if (HasTarget && (TargetX - _searchGoalX) * (TargetX - _searchGoalX) + (TargetZ - _searchGoalZ) * (TargetZ - _searchGoalZ) > 0.25 * 0.25) StartSearch(keepWalking: true);
+    }
+
+    int _setOffLevel;
+    float _setOffHeight;
+    bool _setOffOn;
+
+    /// <summary>0.40: the search takes long (a target on a hill without a way up): off to the point nearest to it so far.</summary>
+    void SetOff()
+    {
+        _searchSeconds = 0; // tried again later if there is nothing yet
+        if (_search.BestSoFar() is not { } way) return;
+        (_setOffLevel, _setOffOn, _setOffHeight) = (Level, OnStructure, OnStructure ? _surface : GroundAt(WorldX, WorldZ));
+        _path = way;
+        _pathIndex = 0;
+        _setOff = true;
+        SetOffs++;
     }
 
     void ClearPath()
     {
+        _setOff = false;
         _path = null;
         _search = null;
         _pathIndex = 0;
-        _repathCheck = false;
+        _navNew.Clear();
         if (_dots != null) _dots.Visible = false;
     }
 
@@ -201,12 +302,14 @@ public partial class PlayerCharacter
         if (_search != null)
         {
             AdvanceSearch();
-            if (_search != null || !HasTarget) return null;
+            if (_search != null && _path == null && (_searchSeconds += GetProcessDeltaTime()) > SetOffSeconds) SetOff(); // 0.40
+            if (!HasTarget || (_search != null && _path == null)) return null;
         }
-        if (_repathCheck)
+        if (_search == null && _navNew.Count > 0)
         {
-            _repathCheck = false;
-            if (PathBlocked())
+            bool blocked = PathBlocked();
+            _navNew.Clear();
+            if (blocked)
             {
                 Repaths++;
                 var (keep, keepIndex) = (_path, _pathIndex);
@@ -224,25 +327,38 @@ public partial class PlayerCharacter
             var w = _path[_pathIndex];
             double dx = w.X - WorldX, dz = w.Z - WorldZ;
             if (dx * dx + dz * dz > WaypointReach * WaypointReach) break;
+            // 0.40: no cutting corners on stairs and decks. Leaving stairs at their side a hand too early he was still too high
+            // to step off, slid up along the side again and gave up.
+            if ((w.OnStructure || OnStructure) && dx * dx + dz * dz > 0.1 * 0.1
+                && !NavSearch.CanWalkStraight(_nav, WorldX, WorldZ, OnStructure ? _surface : GroundAt(WorldX, WorldZ), Level, OnStructure, _path[_pathIndex + 1])) break;
             _pathIndex++;
         }
         var p = _path[_pathIndex];
+        if (_search != null && _pathIndex == _path.Count - 1 && (p.X - WorldX) * (p.X - WorldX) + (p.Z - WorldZ) * (p.Z - WorldZ) < 0.25 * 0.25) return null; // 0.40: the old way ends, the new one is still searched
         return (p.X, p.Z, _pathIndex == _path.Count - 1);
     }
 
-    /// <summary>True if a building now stands on the rest of the path (checked every 0.25 m).</summary>
+    /// <summary>
+    /// True if one of the buildings added or changed since the last look stands on the rest of the path (checked every
+    /// 0.25 m). 0.40: only those (a long path past hundreds of walls was checked at every building progress), and not gates:
+    /// a path through a gate was searched again at every change of any building.
+    /// </summary>
     bool PathBlocked()
     {
         if (_path == null || _navStore == null) return false;
-        var boxes = new List<Footprint>();
-        foreach (var b in _navStore.All)
+        var boxes = new List<(Footprint F, bool Deck)>();
+        foreach (var b in _navNew)
         {
             var def = BuildingDatabase.Get(b.Def);
+            if (_navStore.Get(b.Id) == null || _nav.Passable(b)) continue;
             if (LevelRules.IsWalkable(b, def) || WalkRules.Passes(WalkRules.TopOf(def), 0f)) continue;
-            if (WayRules.IsWalkway(def) && _path.Exists(w => w.Level >= 1 && b.GetFootprint(def).DistanceTo(w.X, w.Z) < 0.5)) continue; // 0.37: the path runs on the wall walk
-            boxes.Add(b.GetFootprint(def));
+            bool carries = WalkwayRules.Carries(b, def);
+            foreach (var part in PortalGateRules.SolidParts(b, def)) boxes.Add((part, carries)); // 0.40: the gate of a portal is open
+            foreach (var mb in MineBodyRules.BoxesOf(b, def, _nav.Ground)) boxes.Add((mb, false)); // 0.40: the rock behind a mine too (as the search)
         }
+        if (boxes.Count == 0) return false;
         double px = WorldX, pz = WorldZ;
+        bool up = Level >= 1;
         for (int i = _pathIndex; i < _path.Count; i++)
         {
             var w = _path[i];
@@ -251,9 +367,10 @@ public partial class PlayerCharacter
             for (int k = 1; k <= n; k++)
             {
                 double x = px + (w.X - px) * k / n, z = pz + (w.Z - pz) * k / n;
-                foreach (var f in boxes)
-                    if (f.DistanceTo(x, z) < Radius) return true;
+                foreach (var (f, deck) in boxes)
+                    if (!(deck && (up || w.Level >= 1)) && f.DistanceTo(x, z) < Radius - 0.05f) return true; // 0.37, 0.40: this leg runs on the wall; a little less than the search keeps: beside a wall is not blocked
             }
+            up = w.Level >= 1;
             px = w.X;
             pz = w.Z;
         }
@@ -284,7 +401,7 @@ public partial class PlayerCharacter
         foreach (var b in store.All)
         {
             var def = BuildingDatabase.Get(b.Def);
-            bool walk = WalkwayRules.Carries(b, def); // 0.37: wall walk decks too
+            bool walk = WalkwayRules.Carries(b, def) && (WayRules.IsWalkway(def) || Level >= 1 && WalkwayRules.OpenBelow(def)); // 0.37: wall walk decks too; 0.40: a gate's only from up there
             if (!walk && (!LevelRules.IsPlatform(def) || b.Level != 1)) continue;
             float floor = walk ? WalkwayRules.Top(b, def, GroundAt) : LevelRules.FloorOf(b, def, GroundAt);
             float t = (floor - o.Y) / d.Y;

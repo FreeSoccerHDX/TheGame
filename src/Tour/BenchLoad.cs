@@ -62,12 +62,12 @@ public partial class Main
 
             // Generation: the generator, the spawn search and the settlement search (what a new world does first).
             long g0 = Stopwatch.GetTimestamp();
-            var gen = new WorldGenerator(o.Seed, o.WorldSize, o.WorldSize);
+            var gen = new WorldGenerator(o.Seed, o.WorldSize, o.WorldSize, MapTypes.Parse(_args.Get("map"))); // 0.40: --map=islands
             var spawn = gen.FindSpawn();
             int sites = gen.Factions.Sites.Count;
             int caves = gen.Caves.Sites.Count;
             double genMs = (Stopwatch.GetTimestamp() - g0) * 1000.0 / Stopwatch.Frequency;
-            GD.Print(FormattableString.Invariant($"[bench-load] generation: spawn ({spawn.X:0}, {spawn.Z:0}), {sites} settlements, {caves} caves in {genMs:0} ms"));
+            GD.Print(FormattableString.Invariant($"[bench-load] generation ({MapTypes.Key(gen.Map)}): spawn ({spawn.X:0}, {spawn.Z:0}), {sites} settlements, {caves} caves in {genMs:0} ms"));
             o.WorldMin = gen.MinX;
 
             var changes = new WorldChanges(o.Seed) { Now = 1000 };

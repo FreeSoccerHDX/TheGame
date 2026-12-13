@@ -205,6 +205,13 @@ public partial class RemotePlayer : Node3D
         _lastZ = _pose.Z;
         _placed = true;
 
+        if (_view.Session?.Boats is { Count: > 0 } boats && Info != null) // 0.40: aboard a ship: BoatView draws him there, the name tag stays
+        {
+            var ship = boats.WithHero(Info.NetId);
+            _model.Visible = ship == null;
+            if (ship != null) _pose = _pose with { X = _view.Boats?.Get(ship.Id)?.X ?? ship.X, Z = _view.Boats?.Get(ship.Id)?.Z ?? ship.Z, Elevation = 0.4f };
+        }
+        else if (!_model.Visible) _model.Visible = true;
         UpdateTransform();
         if (_pose.Tool != _tool)
         {

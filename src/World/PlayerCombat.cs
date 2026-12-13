@@ -8,7 +8,7 @@ namespace ModularSandbox.World;
 
 /// <summary>
 /// 0.14 hero combat: "interact" on an enemy (or the "attack_nearest" key) starts <see cref="StartAttack"/>: the
-/// figure walks up to the enemy, faces it and swings its best weapon (CombatRules.HeroWeapon: club or spear,
+/// figure walks up to the enemy, faces it (0.40: and keeps up with it while it swings, ChaseRules) and swings its best weapon (CombatRules.HeroWeapon: club or spear,
 /// else an axe or pickaxe, else fists) with the work-phase machinery of gathering, so other players see the
 /// swing in the MoveState. At the strike of every swing a <see cref="HitEnemyCommand"/> goes to the authority,
 /// which checks reach and rate and answers with a CombatHitEvent (numbers, flash and sounds in UnitViewCombat).
@@ -51,6 +51,8 @@ public partial class PlayerCharacter
         _attackId = unitId;
         _attackStruck = false;
         _attackTries = 0;
+        _attackSwing = false;
+        if (HasTarget) ClearTarget(); // 0.40
         _attackWalkX = double.NaN;
         _phase = 0f;
         return true;
@@ -61,6 +63,8 @@ public partial class PlayerCharacter
     {
         if (_attackId == 0) return;
         _attackId = 0;
+        _attackSwing = false;
+        _attackPace = 1f;
         if (_job == null && _buildSite == 0 && _heroWorkId == 0) _working = false;
         if (HasTarget) ClearTarget();
     }
@@ -86,6 +90,7 @@ public partial class PlayerCharacter
     /// <summary>Per frame after the other jobs: true while the hero swings at the enemy (no walking).</summary>
     bool UpdateCombat(float dt, bool moveInput)
     {
+        _attackPace = 1f;
         if (_attackId == 0) return false;
         var u = _session?.Units.Get(_attackId);
         if (!InputEnabled || moveInput || Swimming || u == null || _job != null || _buildSite != 0 || _heroWorkId != 0)
@@ -98,34 +103,28 @@ public partial class PlayerCharacter
         double ux = shown?.X ?? u.X, uz = shown?.Z ?? u.Z;
         double reach = Radius + weapon.Reach + CombatRules.RadiusOf(u);
         double d = Distance(ux, uz);
-        if (d > reach)
+        bool ranged = weapon.Slot == GearRules.Weapon && GearRules.IsRanged(ItemDatabase.Get(weapon.Item));
+        // 0.40: a melee swing that began in reach goes on while the enemy moves away; the hero follows it meanwhile.
+        bool swinging = _attackSwing && (ranged ? d <= reach : _attackStruck || d <= reach + ChaseRules.DropBeyond);
+        if (!swinging && d > reach)
         {
+            if (_attackSwing && !_attackStruck) SwingsDropped++;
+            _attackSwing = false;
             _working = false;
-            // Follow the enemy: a new path when it moved away from the last walk goal.
-            if (!HasTarget || double.IsNaN(_attackWalkX) || Math.Abs(_attackWalkX - ux) + Math.Abs(_attackWalkZ - uz) > 1.5)
-            {
-                if (!HasTarget && ++_attackTries > 40)
-                {
-                    Warn("Kein Weg dorthin");
-                    StopAttack();
-                    return false;
-                }
-                _attackWalkX = ux;
-                _attackWalkZ = uz;
-                WalkTo(ux, uz);
-            }
-            return false;
+            if (!ranged && d < reach + 12) _attackPace = ChaseRules.CloseInSpeed;
+            return Follow(ux, uz, d);
         }
-        if (HasTarget) ClearTarget();
         _attackTries = 0;
         double dx = ux - WorldX, dz = uz - WorldZ;
         if (dx * dx + dz * dz > 1e-4) Facing = Mathf.LerpAngle(Facing, Mathf.Atan2((float)-dx, (float)-dz), 1f - Mathf.Exp(-dt * 16f));
-        if (!_working)
+        if (!_attackSwing)
         {
-            _working = true;
+            _attackSwing = true;
+            (_swingX, _swingZ) = (ux, uz);
             _phase = 0f;
             _attackStruck = false;
         }
+        _working = true;
         ShowTool(weapon.Tool);
         var def = EnemyDatabase.Get(u.Kind);
         WorkLabel = $"{def?.Name ?? "Gegner"} angreifen";
@@ -133,17 +132,56 @@ public partial class PlayerCharacter
         if (!_attackStruck && _phase >= CharacterModel.StrikePhase)
         {
             _attackStruck = true;
-            HitsSent++;
             AudioManager.PlayAt(Sfx.CombatSwing, Position + new Vector3(0f, 1.2f, 0f), -6f);
-            _session.Actions?.Send(new HitEnemyCommand(u.Id));
+            if (ranged || ChaseRules.Hits(d, reach))
+            {
+                HitsSent++;
+                _session.Actions?.Send(new HitEnemyCommand(u.Id));
+            }
+            else SwingsMissed++;
             if (_attackId == 0) return false;
         }
         if (_phase >= 1f)
         {
             _phase -= 1f;
             _attackStruck = false;
+            if (d > reach) _attackSwing = false; // the next swing begins in reach again
         }
+        // Only after one that walks away: in front of a standing or coming enemy he keeps the distance of his weapon (a spear's is its advantage).
+        if (!ranged && d > reach * ChaseRules.FollowFrom && ((ux - _swingX) * dx + (uz - _swingZ) * dz) / d > 0.15)
+        {
+            _attackPace = ChaseRules.SwingSpeed;
+            return Follow(ux, uz, d);
+        }
+        if (HasTarget) ClearTarget();
         return true;
+    }
+
+    bool _attackSwing;
+    /// <summary>0.40: where the enemy stood when the swing began.</summary>
+    double _swingX, _swingZ;
+    /// <summary>0.40: speed factor of the attack this frame (1 = walks as usual).</summary>
+    float _attackPace = 1f;
+
+    /// <summary>0.40 (tests): swings that came down on nothing, and swings dropped before their hit.</summary>
+    public int SwingsMissed { get; private set; }
+    public int SwingsDropped { get; private set; }
+
+    /// <summary>Walks after the enemy: a new path when it moved away from the last walk goal. Always false (the figure walks).</summary>
+    bool Follow(double ux, double uz, double d)
+    {
+        double moved = double.IsNaN(_attackWalkX) ? double.MaxValue : Math.Abs(_attackWalkX - ux) + Math.Abs(_attackWalkZ - uz);
+        if (HasTarget && moved <= (d < 6 ? 0.4 : 1.5)) return false; // 0.40: close by he stays right behind it
+        if (!HasTarget && ++_attackTries > 40)
+        {
+            Warn("Kein Weg dorthin");
+            StopAttack();
+            return false;
+        }
+        _attackWalkX = ux;
+        _attackWalkZ = uz;
+        WalkTo(ux, uz);
+        return false;
     }
 
     /// <summary>The authority defeated the hero: stand again where it says (next to the town centre).</summary>

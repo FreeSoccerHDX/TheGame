@@ -9,6 +9,7 @@ public partial class BuildMenu
 {
     (int X, int Z, int Rot, int Level, string Def) _snapKey;
     MineRules.CliffSpot? _snap;
+    (int, long) _snapRevision;
 
     /// <summary>The last snap of the mine preview (tests), or null.</summary>
     public MineRules.CliffSpot? MineSnap => _snap;
@@ -23,14 +24,15 @@ public partial class BuildMenu
     /// <summary>The origin cell for the preview: snapped to a cliff for mines (also sets the rotation), else unchanged.</summary>
     (int X, int Z) SnapMine(int x, int z)
     {
-        if (!MineRules.IsMine(_selected) || _world?.Generator is not { } gen)
+        if (!MineRules.IsMine(_selected) || _world?.Generator == null || Cache == null)
         {
             _snap = null;
             return (x, z);
         }
         var key = (x, z, _rotation, _level, _selected.Id);
-        if (key != _snapKey)
+        if (key != _snapKey || Cache.Revision != _snapRevision) // 0.40: also when a building or the ground changed
         {
+            _snapRevision = Cache.Revision;
             // Recomputed only when the pointer cell or the turn changes (the search reads a few hundred heights).
             var def = _selected;
             // 0.35: prefer stronger veins (0.34 VeinRules), but only of the kind under the pointer and never weaker than
@@ -48,8 +50,8 @@ public partial class BuildMenu
                 // spot, so the preview never snapped. Now the snap may lose up to 40 % of the pointer's share (same kind).
                 if (share > 0) min = share * 0.6 - 0.01;
             }
-            _snap = MineRules.SnapToCliff(def, x, z, _rotation, (gx, gz) => gen.Height(gx, gz),
-                (cx, cz, rot) => CheckPlacement(def, cx, cz, rot, true, 0) is not { } p || p.StartsWith(BuildRules.TextMissing),
+            _snap = MineRules.SnapToCliff(def, x, z, _rotation, Cache.Ground, // 0.40: heights and checks from memory
+                (cx, cz, rot) => CheckSpot(def, cx, cz, rot, true, 0, Cache) == null,
                 rich, minRichness: min);
             _snapKey = _snap is { } s ? (x, z, s.Rotation, _level, def.Id) : key;
         }

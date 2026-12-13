@@ -70,5 +70,5 @@ public sealed partial class GameAuthority
         def?.Defense == null ? amount : (float)(amount / ModifierFactor(VillageRules.TeamOf(b), TechRules.KeyWallHealth));
 
     /// <summary>Weapon damage of a hero ("hero.damage" of the player's team).</summary>
-    public float HeroDamage(int netId, float baseDamage) => (float)HeroValue(netId, HeroStats.Damage, baseDamage).Total; // 0.16: modifier pipeline (research + runes)
+    public float HeroDamage(int netId, float baseDamage) => (float)(HeroValue(netId, HeroStats.Damage, baseDamage).Total * CryDamageFactor(netId)); // 0.16: modifier pipeline (research + runes); 0.40: Kampfschrei
 }

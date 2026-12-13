@@ -269,7 +269,9 @@ public static class Buildings34Tests
         bool gone = false;
         Run(a, c, total + 10, () => gone = a.Buildings.Get(house.Id) == null);
         Assert.True(gone, "gone at 100 %");
-        Assert.Equal(30, inv.Count("item.wood"), "the house's 30 wood back to the player who started it");
+        // 0.40: the worker did most of it: the goods are his to carry, not in the hero's backpack.
+        Assert.Equal(0, inv.Count("item.wood"), "nothing jumps into the backpack");
+        Assert.Equal(30, u.CarryCount + a.Piles.All.Sum(p => p.Items.Where(i => i.Item == "item.wood").Sum(i => i.Count)) + (a.Village?.Count(Team, "item.wood") ?? 0), "the house's 30 wood lies there and in his hands");
         Assert.Equal(1, a.DemolishesFinished, "counted");
 
         // Cancel: nothing lost.

@@ -1,4 +1,5 @@
 @echo off
+title Gnomeworks
 rem Starts the game with Godot 4.7.2 .NET from the default install folder.
 rem First start after changes: imports assets and builds the C# code.
 setlocal

@@ -6,7 +6,7 @@ namespace ModularSandbox.Game;
 // RemoveBuildingCommand starts Building.Demolish at 0 (seconds of work done, saved and synced with the building). The hero
 // hammers on it like on a construction site (HeroBuildCommand, the figure starts by itself) and workers with the "Bauen"
 // job help (job board, BuildStep); a bar "Abreißen 0 … 100 %" stands above it (BuildingViewSiteBars.cs). Only at 100 %
-// the building goes and the material comes back (GameAuthority.Demolish.cs). The same command with Cancel = true stops
+// the building goes; its material goes to whoever did the work (0.40, GameAuthority.DemolishGoods.cs). The same command with Cancel = true stops
 // it (nothing is lost). Construction sites still go at once with their full cost back. Godot-free (CoreTests).
 public static class DemolishRules
 {
@@ -14,6 +14,8 @@ public static class DemolishRules
     public const string TextStarted = "Abriss begonnen – dein Held reißt mit ab, Arbeiter mit „Bauen“ helfen";
     public const string TextCancelled = "Abriss abgebrochen";
     public const string TextDone = "abgerissen";
+    /// <summary>0.40: appended to TextDone: who has the goods.</summary>
+    public const string TextCarried = " – die Arbeiter tragen das Material ins Lager", TextLies = " – das Material liegt dort";
 
     /// <summary>Seconds of work the tear-down needs: half the build time (at least 1 s).</summary>
     public static float Seconds(BuildingDef def) => Math.Max(1f, VillageRules.BuildSeconds(def) / 2f);
