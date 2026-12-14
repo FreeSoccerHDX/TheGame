@@ -239,6 +239,16 @@ if (-not $SkipSource) {
     $results += [pscustomobject]@{ Asset = Split-Path -Leaf $src; Files = 0; MB = [Math]::Round((Get-Item -LiteralPath $src).Length / 1MB, 1); Path = $src }
 }
 
+$iscc = "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe"
+$withInstaller = @($Platforms | Where-Object { $_ -ne 'windows' -or (Test-Path -LiteralPath $iscc) })
+if ($withInstaller.Count -lt $Platforms.Count) { Write-Host 'No Windows installer: Inno Setup 7 is not installed (https://jrsoftware.org/isdl.php).' }
+if ($withInstaller.Count -gt 0) {
+    Write-Host 'Building the installers (tools\build_installers.ps1) ...'
+    foreach ($f in @(& (Join-Path $PSScriptRoot 'build_installers.ps1') -OutDir $OutDir -Platforms $withInstaller -Iscc $iscc)) {
+        $results += [pscustomobject]@{ Asset = Split-Path -Leaf $f; Files = 1; MB = [Math]::Round((Get-Item -LiteralPath $f).Length / 1MB, 1); Path = $f }
+    }
+}
+
 Write-Host ''
 $results | Format-Table Asset, MB, Files -AutoSize | Out-String | Write-Host
 $assets = ($results | ForEach-Object { '"' + $_.Path + '"' }) -join ' '

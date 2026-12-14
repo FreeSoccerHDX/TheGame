@@ -144,10 +144,13 @@ Standardbelegung, änderbar unter Optionen → Tastenbelegung.
 ## Herunterladen und starten
 
 Fertige Versionen brauchen weder Godot noch .NET. Unter [Releases](https://github.com/FreeSoccerHDX/TheGame/releases)
-das Paket für das eigene System laden und entpacken:
+eine Datei für das eigene System laden. Der Installer legt einen Menüeintrag an und macht ein Upgrade, wenn das
+Spiel schon installiert ist; das Zip wird nur entpackt.
 
-| Paket | Starten |
+| Datei | Starten |
 |---|---|
+| `Gnomeworks-<Version>-windows-setup.exe` | **Installer für Windows** 10/11 (64 Bit), ohne Administratorrechte. Nicht signiert: SmartScreen fragt einmal nach („Weitere Informationen“, „Trotzdem ausführen“) |
+| `Gnomeworks-<Version>-linux-install.sh` | **Installer für Linux** (x86_64), ohne root: `sh Gnomeworks-<Version>-linux-install.sh` (`--help` zeigt die Optionen) |
 | `Gnomeworks-<Version>-windows.zip` | `Gnomeworks.exe` (Windows 10/11, 64 Bit) |
 | `Gnomeworks-<Version>-linux.zip` | `./start.sh` oder `./Gnomeworks.x86_64` (Linux x86_64) |
 | `Gnomeworks-<Version>.zip` | Quellcode für Modder (siehe „Bauen und starten“) |

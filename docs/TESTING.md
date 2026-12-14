@@ -64,6 +64,11 @@ Einen fehlgeschlagenen Teil wiederholen: die Schlüssel aus der Zusammenfassung 
 
 ## Fertige Versionen prüfen (0.35)
 
+Installer: `tools\build_installers.ps1 -OutDir <Ordner von build_release.ps1>` baut beide aus den exportierten Ordnern
+(Windows braucht Inno Setup 7). Prüfen: neu installieren, in `build_info.txt` eine kleinere Version eintragen und nochmal
+installieren (Upgrade), eine größere (muss ablehnen), entfernen. Windows: `/VERYSILENT /SUPPRESSMSGBOXES /LOG=<datei>`.
+Linux: `HOME=<Testordner> sh …-linux-install.sh`, geht auch mit `dash` in der Git Bash (ohne das Spiel zu starten).
+
 1. `powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_release.ps1 -OutDir <Ordner außerhalb des Projekts>`
    (bricht ab, wenn der Godot-Export scheitert oder Dateien fehlen; Godot selbst endet dann trotzdem mit Code 0).
 2. Windows-Zip in einen Ordner mit Leerzeichen und Umlaut entpacken und dort
