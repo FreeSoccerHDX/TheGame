@@ -244,7 +244,7 @@ public sealed class FactionWorld
         return new SettlementBuilding { Kind = kind, X = f.CenterX, Z = f.CenterZ, Rotation = rotation, MinHouses = order, Footprint = f };
     }
 
-    /// <summary>Same search as WorldGenerator.FindSpawn, on the generated heights (player edits must not move the settlements).</summary>
+    /// <summary>A flat dry place nearest to the middle of the world (the start when a map has no better one).</summary>
     public static (double X, double Z) SpawnOf(int seed, double halfMin, double edgeWidth, Func<double, double, float> h)
     {
         double limit = halfMin - edgeWidth;

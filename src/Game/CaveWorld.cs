@@ -15,8 +15,7 @@ namespace Gnomeworks.Game;
 // - 0.31: entrances sit at the foot of a real cliff face (rock rising behind and beside the mouth, open, walkable
 //   ground in front, no hill or mountain blocking the way, not in an NPC settlement). The terrain around the mouth is
 //   shaped (ShapeHeight: a flat pad and path in front, a rock face behind and around the opening) and no trees or
-//   rocks grow there (ClearAt). Entrances are not saved, so every older world gets the new places on load; the
-//   0.16 places stay available as LegacyEntrances (the NPC settlements keep their distance to those, so they do not move).
+//   rocks grow there (ClearAt). Entrances are not saved.
 
 /// <summary>One cave: entrance in the world, instance region with its layout.</summary>
 public sealed class CaveSite
@@ -126,9 +125,7 @@ public sealed class CaveWorld
     readonly List<CaveSite> _sites;
     readonly double _minX, _minZ, _maxX, _maxZ;
     readonly Func<double, double, float> _baseHeight;
-    /// <summary>0.35: the old terrain heights (WorldGenerator.LegacyBaseHeight): the 0.16 places and the spawn are searched on them.</summary>
-    readonly Func<double, double, float> _legacyHeight;
-    /// <summary>0.40 (map types): the world spawn, and whether a place can be reached on foot from it (the first cave); null = the continent's search.</summary>
+    /// <summary>The world spawn, and whether a place can be reached on foot from it (the first cave; null = not asked).</summary>
     readonly Func<(double X, double Z)> _spawn;
     readonly Func<double, double, bool> _home;
     readonly double _worldMinX, _worldMaxX, _worldMinZ, _worldMaxZ, _halfMin, _edgeWidth;
@@ -149,10 +146,7 @@ public sealed class CaveWorld
     /// <summary>Caves with an entrance (the ones players can visit).</summary>
     public IEnumerable<CaveSite> Open => Sites.Where(s => s.HasEntrance);
 
-    /// <summary>
-    /// 0.31: places the entrances must keep away from (NPC settlements; set by WorldGenerator before first use).
-    /// Must not depend on the new entrances (the settlements use <see cref="LegacyEntrances"/>).
-    /// </summary>
+    /// <summary>Places the entrances must keep away from (NPC settlements; set by WorldGenerator before first use).</summary>
     public Func<double, double, bool> Blocked { get; set; }
 
     /// <summary>Radius around a mouth in which <see cref="ShapeHeight"/> and <see cref="ClearAt"/> act (m).</summary>
@@ -171,15 +165,13 @@ public sealed class CaveWorld
     /// Entrances are searched on first use of <see cref="Sites"/>.
     /// </summary>
     public CaveWorld(int seed, double minX, double maxX, double minZ, double maxZ, double halfMin, double edgeWidth,
-        Func<double, double, float> baseHeight, CaveData data = null, Func<double, double, float> legacyHeight = null,
-        Func<(double X, double Z)> spawn = null, Func<double, double, bool> home = null)
+        Func<double, double, float> baseHeight, Func<(double X, double Z)> spawn, CaveData data = null, Func<double, double, bool> home = null)
     {
         _spawn = spawn;
         _home = home;
         _data = data ?? CaveDatabase.Data;
         _seed = seed;
         _baseHeight = baseHeight;
-        _legacyHeight = legacyHeight ?? baseHeight;
         (_worldMinX, _worldMaxX, _worldMinZ, _worldMaxZ, _halfMin, _edgeWidth) = (minX, maxX, minZ, maxZ, halfMin, edgeWidth);
         _sites = new List<CaveSite>();
         int count = Math.Max(0, _data.Count);
@@ -372,12 +364,11 @@ public sealed class CaveWorld
     }
 
     float H(double x, double z) => _baseHeight(x, z);
-    float HL(double x, double z) => _legacyHeight(x, z);
 
     void FindEntrances()
     {
         if (_sites.Count == 0) return;
-        var picked = Search(NewEntrance, true);
+        var picked = Search();
         for (int i = 0; i < _sites.Count && i < picked.Count; i++)
         {
             _sites[i].EntranceX = picked[i].X;
@@ -389,21 +380,19 @@ public sealed class CaveWorld
         _mouths = _sites.Where(s => s.HasEntrance).ToArray();
     }
 
-    delegate bool EntranceTest(double x, double z, out double ex, out double ez, out float facing);
-
     /// <summary>
     /// The entrance search: candidates on a jittered grid over the land (the test may move a candidate to the foot
     /// of the cliff next to it), the first one near the spawn (a fine search there when the grid has none), the rest
     /// in hash order at least MinSpacing apart.
     /// </summary>
-    List<(double X, double Z, float F)> Search(EntranceTest test, bool avoidBlocked)
+    List<(double X, double Z, float F)> Search()
     {
-        var (spX, spZ) = _spawn?.Invoke() ?? SpawnOf();
+        var (spX, spZ) = _spawn();
         double inner = _halfMin - _edgeWidth * 0.5;
         double lo = Math.Max(_worldMinX, -inner), hi = Math.Min(_worldMaxX, inner);
         double loZ = Math.Max(_worldMinZ, -inner), hiZ = Math.Min(_worldMaxZ, inner);
         double step = Math.Max(36, Math.Max(hi - lo, hiZ - loZ) / 140);
-        var blocked = avoidBlocked ? Blocked : null;
+        var blocked = Blocked;
         var cands = new List<(double X, double Z, float Facing, double Spawn, ulong Hash)>();
         for (double z = loZ; z < hiZ; z += step)
         for (double x = lo; x < hi; x += step)
@@ -412,7 +401,7 @@ public sealed class CaveWorld
             ulong h = Mix(unchecked((ulong)(uint)_seed * 0x9E3779B97F4A7C15UL ^ (ulong)(long)Math.Floor(x) * 0xBF58476D1CE4E5B9UL ^ (ulong)(long)Math.Floor(z) * 0x94D049BB133111EBUL));
             double px = Math.Round(x + ((h & 0xFFFF) / 65535.0 - 0.5) * step * 0.6);
             double pz = Math.Round(z + (((h >> 16) & 0xFFFF) / 65535.0 - 0.5) * step * 0.6);
-            if (!test(px, pz, out double ex, out double ez, out float facing)) continue;
+            if (!CliffFoot(px, pz, out double ex, out double ez, out float facing)) continue;
             if (ex < lo || ex > hi || ez < loZ || ez > hiZ) continue;
             double ds = Math.Sqrt((ex - spX) * (ex - spX) + (ez - spZ) * (ez - spZ));
             if (ds < _data.SpawnClear) continue;
@@ -430,7 +419,7 @@ public sealed class CaveWorld
             {
                 double d0 = Math.Sqrt((x - spX) * (x - spX) + (z - spZ) * (z - spZ));
                 if (d0 < _data.SpawnClear - 20 || d0 > _data.FirstNear + 20 || (near.Spawn > 0 && d0 >= near.Spawn + 20)) continue;
-                if (x < lo || x > hi || z < loZ || z > hiZ || !test(x, z, out double ex, out double ez, out float f)) continue;
+                if (x < lo || x > hi || z < loZ || z > hiZ || !CliffFoot(x, z, out double ex, out double ez, out float f)) continue;
                 double ds = Math.Sqrt((ex - spX) * (ex - spX) + (ez - spZ) * (ez - spZ));
                 if (ds < _data.SpawnClear || ds > _data.FirstNear || (near.Spawn > 0 && ds >= near.Spawn)) continue;
                 if (blocked != null && blocked(ex, ez)) continue;
@@ -448,63 +437,13 @@ public sealed class CaveWorld
         return picked;
     }
 
-    List<(double X, double Z)> _legacy;
-    readonly object _legacyLock = new();
-
-    /// <summary>
-    /// 0.31: where the entrances of 0.16–0.30 lay (the old search, on the generated heights). The NPC settlements keep
-    /// their distance to these, so the settlements of older worlds stay where they are.
-    /// </summary>
-    public IReadOnlyList<(double X, double Z)> LegacyEntrances
-    {
-        get
-        {
-            if (_legacy != null) return _legacy;
-            lock (_legacyLock)
-            {
-                if (_legacy != null) return _legacy;
-                _legacy = _sites.Count == 0 ? new List<(double, double)>() : Search(LegacyEntrance, false).Select(p => (p.X, p.Z)).ToList();
-                return _legacy;
-            }
-        }
-    }
-
-    /// <summary>The 0.16 test: a flat spot in the hills or mountains with a rise 9 m away; the mouth faces away from the rise.</summary>
-    bool LegacyEntrance(double x, double z, out double ex, out double ez, out float facing)
-    {
-        ex = x;
-        ez = z;
-        facing = 0f;
-        float h = HL(x, z);
-        if (h < 10f || h > 105f) return false;
-        const double e = 2.0;
-        if (Math.Abs(HL(x + e, z) - h) > 0.5f || Math.Abs(HL(x - e, z) - h) > 0.5f || Math.Abs(HL(x, z + e) - h) > 0.5f || Math.Abs(HL(x, z - e) - h) > 0.5f) return false;
-        float best = 0f;
-        double bestA = 0;
-        for (int k = 0; k < 8; k++)
-        {
-            double a = k * Math.PI / 4;
-            float rise = HL(x + Math.Sin(a) * 9, z + Math.Cos(a) * 9) - h;
-            if (rise > best)
-            {
-                best = rise;
-                bestA = a;
-            }
-        }
-        if (best < 3.5f) return false;
-        double fx = -Math.Sin(bestA), fz = -Math.Cos(bestA);
-        facing = (float)Math.Atan2(-fx, -fz);
-        float front = HL(x + fx * 3, z + fz * 3);
-        return Math.Abs(front - h) < 1.2f && front > 0.6f;
-    }
-
     /// <summary>
     /// 0.31: a mouth at the foot of a real cliff face. From a sample point: the steepest rise within 12 m gives the
     /// cliff; the spot moves towards it until the rock starts (the mouth stands right at the face). Then: rock rises
     /// behind the mouth and beside it (a face, not a lone knoll), the pad is flat, and the ground in front stays open
     /// for 18 m in a widening fan (no rise, no deep drop, no water) with no hill right ahead.
     /// </summary>
-    bool NewEntrance(double x, double z, out double ex, out double ez, out float facing)
+    bool CliffFoot(double x, double z, out double ex, out double ez, out float facing)
     {
         ex = x;
         ez = z;
@@ -658,34 +597,6 @@ public sealed class CaveWorld
     {
         double t = Math.Clamp((x - a) / (b - a), 0.0, 1.0);
         return t * t * (3 - 2 * t);
-    }
-
-    /// <summary>Same search as WorldGenerator.FindSpawn, on the generated heights (0.35: the old ones, like the spawn itself).</summary>
-    (double X, double Z) SpawnOf()
-    {
-        double limit = _halfMin - _edgeWidth;
-        for (double r = 0; r < limit; r += 48.0)
-        {
-            int samples = Math.Max(1, (int)(Math.PI * 2.0 * r / 48.0));
-            double phase = (_seed & 0xFFFF) / 65535.0 * Math.PI * 2.0;
-            for (int i = 0; i < samples; i++)
-            {
-                double a = phase + i * Math.PI * 2.0 / samples;
-                double x = Math.Round(Math.Cos(a) * r), z = Math.Round(Math.Sin(a) * r);
-                float h = HL(x, z);
-                if (h < 4f || h > 32f) continue;
-                if (Slope(x, z, 4.0) > 0.06f) continue;
-                return (x, z);
-            }
-        }
-        return (0, 0);
-    }
-
-    float Slope(double x, double z, double step)
-    {
-        float hl = HL(x - step, z), hr = HL(x + step, z), hd = HL(x, z - step), hu = HL(x, z + step);
-        double nx = hl - hr, ny = 2.0 * step, nz = hd - hu;
-        return (float)(1.0 - ny / Math.Sqrt(nx * nx + ny * ny + nz * nz));
     }
 
     static ulong Mix(ulong z)
