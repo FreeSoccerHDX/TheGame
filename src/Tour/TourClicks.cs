@@ -115,7 +115,8 @@ public partial class Main
                 if (_session.Inventory.Count(tool) == 0) _session.Inventory.Add(tool, 1);
 
             // 1) Tree: left shows its card and nobody moves, right fells it.
-            var tree = FindNode(p.WorldX, p.WorldZ, n => n.IsTree && !_session.Changes.IsDepleted(n.Id), 160);
+            var tree = FindNode(p.WorldX, p.WorldZ, n => n.IsTree && !_session.Changes.IsDepleted(n.Id)
+                && !_session.Buildings.All.Any(b => b.GetFootprint().DistanceTo(n.X, n.Z) < 12), 160); // no building in front of it
             if (tree != null)
             {
                 await Stand(tree.X - 4, tree.Z + 1, 14f);
