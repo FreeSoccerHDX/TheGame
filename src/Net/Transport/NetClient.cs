@@ -471,7 +471,7 @@ public partial class NetClient : Node, IPlayerDirectory
         Game = new ClientGame
         {
             World = info,
-            Generator = new WorldGenerator(info.Seed, info.Width, info.Height, MapTypes.Parse(info.MapType)) { Edits = mirror.Terrain },
+            Generator = new WorldGenerator(info.Seed, info.Width, info.Height, MapTypes.Parse(info.MapType), info.LandBridges) { Edits = mirror.Terrain },
             Session = session,
             Mirror = mirror,
             Player = start,

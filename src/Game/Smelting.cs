@@ -45,8 +45,6 @@ public static class SmeltRules
     public const double FuelAhead = 60;
     /// <summary>0.40: the same for the Dampfmaschine (ten logs at level 1, as before).</summary>
     public const double EngineFuelAhead = 300;
-    /// <summary>Seconds the worker waits at the door for carriers before he fetches missing material himself.</summary>
-    public const double FetchWait = 6;
 
     public const string TextNoOre = "Wartet auf Eisenerz";
     public const string TextNoWood = "Wartet auf Holz";
@@ -168,19 +166,6 @@ public static class SmeltRules
             return WaitReasons.Material;
         }
         return lack > 0 ? WaitReasons.Material : null;
-    }
-
-    /// <summary>What the worker fetches himself (item, at most <paramref name="carry"/>); null = nothing.</summary>
-    public static string FetchNeed(Building b, BuildingDef def, Func<string, int> stored, Func<string, int> village, int carry, out int count)
-    {
-        count = 0;
-        var p = Of(b?.Def);
-        if (p == null && !HasFuelOrder(b?.Def)) return null;
-        string item = p != null && stored(p.Input) < p.InputCount ? p.Input : HasFuelOrder(b.Def) && b.BurnLeft <= 0 && NextToBurn(b, stored) == null ? NextToFetch(b, stored, village) : null;
-        if (item == null) return null;
-        int amount = def?.Inputs?.FirstOrDefault(c => c?.Item == item)?.Amount ?? carry;
-        count = Math.Min(Math.Min(Math.Max(1, carry), amount - stored(item)), Available(b, item, village(item)));
-        return count > 0 ? item : null;
     }
 
     // ---------------------------------------------------------------- texts

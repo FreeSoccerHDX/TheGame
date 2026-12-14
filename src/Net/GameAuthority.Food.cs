@@ -217,6 +217,7 @@ public sealed partial class GameAuthority
         }
         s.Stage = FoodRules.FieldStage(s, now);
         MarkBuildingDirty(b);
+        if (!sow && DoesOnce(u)) OrderDone(u); // level 0: one round, from sowing to the harvest
     }
 
     // ---------------------------------------------------------------- mill
@@ -457,21 +458,7 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>How many of an item a building's storage still takes.</summary>
-    static int Room(Building b, string item)
-    {
-        var def = BuildingDatabase.Get(b.Def);
-        int slots = UpgradeRules.StorageSlots(b, def); // 0.15: upgraded buildings hold more
-        if (slots <= 0) return 0;
-        int stack = Math.Max(1, ItemDatabase.StackSizeOf(item));
-        int room = 0, used = 0;
-        foreach (var s in b.Storage ?? new List<SlotData>())
-        {
-            if (s == null || s.Count <= 0 || string.IsNullOrEmpty(s.Item)) continue;
-            used++;
-            if (s.Item == item) room += Math.Max(0, stack - s.Count);
-        }
-        return room + Math.Max(0, slots - used) * stack;
-    }
+    static int Room(Building b, string item) => BuildingStock.Room(b, BuildingDatabase.Get(b.Def), item);
 
     /// <summary>How many of an item a building's storage holds.</summary>
     public static int StoredCount(Building b, string item) =>

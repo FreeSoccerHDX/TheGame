@@ -154,7 +154,7 @@ public partial class Main
             string without = await ClickBuilding(tc);
             string toldWhy = _hud.Feed.LastMessage;
             CloseBuildingWindows();
-            bool refusedWithout = without == "" && toldWhy.Contains("Gedankenlenkung");
+            bool refusedWithout = without == "" && toldWhy == TextOpenTooFar;
             await SetPerkForTest(ResearchPerks.MindControl, true);
             string nearTc = await ClickBuilding(tc);
             await Shot(dir, "ui40_free_near");

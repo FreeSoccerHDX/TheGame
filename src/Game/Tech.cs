@@ -66,7 +66,7 @@ public sealed class TechDef
     public string Age { get; set; }
     /// <summary>Building type that researches it (default: the town centre).</summary>
     public string Building { get; set; }
-    /// <summary>Item whose icon stands for the tech (optional).</summary>
+    /// <summary>Picture of the tech: an item id, or a file of assets/icons such as "tech_ram.png" (optional).</summary>
     public string Icon { get; set; }
     public List<BuildCost> Cost { get; set; } = new();
     public float Seconds { get; set; } = 30f;
@@ -592,8 +592,8 @@ public static class TechRules
     /// <summary>"Nicht nötig: …" when the workers already have the tech's level (the world started there).</summary>
     public const string TextWorkerLevelGiven = "Nicht nötig: Die Arbeiter haben diese Stufe schon";
 
-    /// <summary>The team's worker intelligence level as its tech data knows it (null = <see cref="IntelligenceRules.BaseLevel"/>).</summary>
-    public static int WorkerLevelOf(TechTeamData t) => Math.Clamp(t?.WorkerLevel ?? IntelligenceRules.BaseLevel, 0, IntelligenceRules.MaxLevel);
+    /// <summary>The team's worker intelligence level as its tech data knows it (null = <see cref="IntelligenceRules.StartLevel"/>).</summary>
+    public static int WorkerLevelOf(TechTeamData t) => Math.Clamp(t?.WorkerLevel ?? IntelligenceRules.StartLevel, 0, IntelligenceRules.MaxLevel);
 
     /// <summary>The highest worker level the team's researched techs give (0 = none).</summary>
     public static int ResearchedWorkerLevel(TechTeamData t)
@@ -642,7 +642,7 @@ public static class TechRules
             KeyMove => $"{v} % Laufgeschwindigkeit der Arbeiter",
             KeyBuild => $"{v} % Baugeschwindigkeit",
             KeyStorage => $"{v} % Lagerkapazität (Dorfzentrum und alle Lager)",
-            StoreRules.KeyLevels => "Schaltet eine Ausbaustufe „Lagerplatz“ frei (jedes Lager einzeln ausbauen, +30 % Platz)", // 0.36
+            StoreRules.KeyLevels => $"Schaltet eine Ausbaustufe „Lagerplatz“ frei (jedes Lager einzeln ausbauen, +{StoreRules.PercentPerLevel} % Platz)", // 0.36
             KeyResearch => $"{v} % Forschungsgeschwindigkeit",
             KeyTrain => $"{v} % Ausbildungstempo neuer Arbeiter",
             KeyProduction => $"{v} % Arbeitstempo von Mühle, Säge und Ofen",
@@ -795,13 +795,6 @@ public sealed class TechStore
     public bool FromFile { get; private set; }
     public string LastError { get; private set; }
 
-    /// <summary>
-    /// 0.33: true for research loaded from a save before 0.33 (tech.json without "troopRules", or none at all): the
-    /// authority then grants once what every team could already train (WarbandRules.OldSaveGrants) and clears it.
-    /// A new world (new store) follows the unlock rules at once. Saved as "troopRules": 1 once cleared.
-    /// </summary>
-    public bool OldTroopRules { get; set; }
-
     public IReadOnlyCollection<TechTeamData> Teams => _teams.Values;
 
     /// <summary>The team's state (read only use; an empty state if the team has none yet).</summary>
@@ -872,9 +865,6 @@ public sealed class TechStore
     {
         public int Version { get; set; }
         public List<TechTeamData> Teams { get; set; } = new();
-        /// <summary>0.33: WarbandRules.TroopRulesVersion once the world follows the troop unlock rules (missing in older saves).</summary>
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public int? TroopRules { get; set; }
     }
 
     /// <summary>Loads entities/tech.json (missing file = nothing researched; unreadable = empty, LastError).</summary>
@@ -884,10 +874,8 @@ public sealed class TechStore
         _modifiers.Clear();
         FromFile = false;
         LastError = null;
-        OldTroopRules = false;
         if (string.IsNullOrEmpty(entitiesFolder)) return;
         string path = Path.Combine(entitiesFolder, FileName);
-        OldTroopRules = true; // 0.33: a world folder without tech.json is older (new worlds start with a new store)
         if (!File.Exists(path)) return;
         FromFile = true;
         try
@@ -896,7 +884,6 @@ public sealed class TechStore
                        ?? throw new InvalidDataException("empty document");
             if (file.Version > FileVersion) throw new InvalidDataException($"version {file.Version} is newer than {FileVersion}");
             ReplaceAll(file.Teams);
-            OldTroopRules = file.TroopRules == null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException)
         {
@@ -909,7 +896,7 @@ public sealed class TechStore
     public SaveFile CaptureSave(string entitiesFolder)
     {
         if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
-        var file = new FileDto { Version = FileVersion, Teams = ToData(), TroopRules = OldTroopRules ? null : WarbandRules.TroopRulesVersion };
+        var file = new FileDto { Version = FileVersion, Teams = ToData() };
         int count = file.Teams.Count;
         string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
         return new SaveFile(Path.Combine(entitiesFolder, FileName), GameJson.Utf8(json),

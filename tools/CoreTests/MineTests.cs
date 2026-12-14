@@ -189,20 +189,26 @@ public static class MineTests
         Run(w, SecondsPerLoad(w) * 0.8);
         Assert.Equal(UnitActivity.Inside, u.Activity, "still inside before the load is full");
         Assert.Equal(0, w.Produced.Count, "nothing yet");
-        Run(w, SecondsPerLoad(w), () => u.Activity != UnitActivity.Inside);
+        Run(w, SecondsPerLoad(w), () => w.Produced.Count > 0);
         double took = w.Changes.Now - t0;
         Assert.True(took > SecondsPerLoad(w) - 1 && took < SecondsPerLoad(w) + 1, $"one load takes {took:0.0} s");
         Assert.True(w.Produced.SequenceEqual(new[] { (MineRules.Stone, cap) }), "MineProduced");
-        Assert.True(u.Carry == MineRules.Stone && u.CarryCount == cap, "comes out with the load");
-        Assert.True(w.Doors.Contains((u.Id, false)), "came out");
+        Assert.True(GameAuthority.StoredCount(w.Mine, MineRules.Stone) == cap, "the load lies in the mine's storage");
+        Assert.True(u.Activity == UnitActivity.Inside && u.CarryCount == 0, "the miner stays inside and carries nothing");
+        int full = TransportRules.OutputCap(w.Mine, BuildingDatabase.Get(MineRules.Mine));
+        Run(w, SecondsPerLoad(w) * 12, () => u.Activity != UnitActivity.Inside);
+        Assert.Equal(full, GameAuthority.StoredCount(w.Mine, MineRules.Stone), "he mines until the output is full");
+        Run(w, 2);
+        Assert.True(u.Order == UnitOrder.Work && u.Activity == UnitActivity.Idle && u.WaitReason == TransportRules.TextOutputFull, $"then waits outside for a carrier ({u.Order}, {u.WaitReason})");
+        // Transport on: a second worker becomes the carrier, the miner goes back in.
+        w.A.SetJobPriorities(Team, new Dictionary<string, int> { ["stone"] = JobRules.MaxPriority, ["transport"] = JobRules.MaxPriority });
+        var c = w.A.Units.Get(w.A.SpawnWorker(Team, -16, -10));
+        w.A.Handle(NetConst.HostNetId, new WorkerMindCommand(new List<long> { c.Id }, -1));
         int stone0 = w.A.VillageCount(Team, MineRules.Stone);
-        Run(w, 40, () => w.A.VillageCount(Team, MineRules.Stone) > stone0);
-        Assert.Equal(stone0 + cap, w.A.VillageCount(Team, MineRules.Stone), "deposited at the town centre");
-        Assert.True(w.Center.GetFootprint().DistanceTo(u.X, u.Z) <= UnitRules.BuildingReach + 0.1, "walked to the store");
-        Assert.True(u.CarryCount == 0 && u.Carry == null, "hands empty");
-        Run(w, 40, () => u.Activity == UnitActivity.Inside);
-        Assert.Equal(UnitActivity.Inside, u.Activity, "back inside");
-        Assert.Equal(UnitOrder.Work, u.Order, "still employed");
+        Run(w, 120, () => w.A.VillageCount(Team, MineRules.Stone) > stone0 && u.Activity == UnitActivity.Inside);
+        Assert.True(w.A.VillageCount(Team, MineRules.Stone) > stone0, "the carrier brings the stone to the store");
+        Assert.Equal(UnitActivity.Inside, u.Activity, "the miner is back inside");
+        Assert.True(c.Porter == TransportRules.VillagePorter || u.Porter == 0, "only the other one carries");
     }
 
     static void CarryResearch()
@@ -213,8 +219,8 @@ public static class MineTests
         int cap = w.A.WorkerCarryCapacity(Team);
         Assert.True(cap > UnitRules.CarryCapacity, $"research raises the capacity: {cap}");
         var u = Spawn(w);
-        Run(w, 30 + SecondsPerLoad(w) + 5, () => u.CarryCount > 0);
-        Assert.Equal(cap, u.CarryCount, "load = researched capacity");
+        Run(w, 30 + SecondsPerLoad(w) + 5, () => w.Produced.Count > 0);
+        Assert.True(u.Activity == UnitActivity.Inside && w.Produced.FirstOrDefault().Item2 == cap, "load = researched capacity");
     }
 
     static void StoreFullRests()
@@ -225,36 +231,31 @@ public static class MineTests
         int cap = w.A.StorageCapacity(Team, MineRules.Stone);
         w.A.VillageDeposit(Team, MineRules.Stone, cap); // the store fills up while he mines
         Assert.True(w.A.IsStorageFull(Team, MineRules.Stone), "store full");
-        Run(w, SecondsPerLoad(w) + 40, () => u.Resting);
-        Assert.True(u.Resting && u.Activity == UnitActivity.Rest, "rests");
-        Assert.True(u.CarryCount > 0 && u.Carry == MineRules.Stone, "keeps his load");
-        Assert.True(w.Center.GetFootprint().DistanceTo(u.X, u.Z) <= UnitRules.BuildingReach + 0.1, "rests at the store, visible");
-        double until = w.A.RestUntil(u);
-        Assert.True(until - w.A.JobTime >= JobRules.RestMinSeconds - 1, "rests minutes");
-        // Room again: after the rest he delivers and goes back in.
-        Assert.Equal(50, w.A.Village.Take(Team, MineRules.Stone, 50), "room again");
-        w.A.JobTime = until + 0.01;
-        int stone0 = w.A.VillageCount(Team, MineRules.Stone);
-        Run(w, 12, () => w.A.VillageCount(Team, MineRules.Stone) > stone0); // 0.36: + handing in at the store
-        Assert.True(w.A.VillageCount(Team, MineRules.Stone) > stone0, "delivered after the rest");
-        Run(w, 30, () => u.Activity == UnitActivity.Inside);
-        Assert.Equal(UnitActivity.Inside, u.Activity, "back inside");
+        w.A.InsertInto(w.Mine, MineRules.Stone, 1000); // and the mine's own storage
+        Run(w, SecondsPerLoad(w) + 40, () => u.Resting || u.Order == UnitOrder.Idle);
+        Assert.True((u.Resting || u.Order == UnitOrder.Idle) && u.Activity != UnitActivity.Inside, "nothing can be mined: free for other work");
+        Assert.True(u.CarryCount == 0, "he has nothing in his hands");
+        // Room in the mine again (a carrier came): he goes back in.
+        w.A.Village.Take(Team, MineRules.Stone, 50);
+        while (w.A.ExtractFrom(w.Mine, i => i == MineRules.Stone, 1000).Count > 0) { }
+        Run(w, 240, () => u.Activity == UnitActivity.Inside);
+        Assert.True(u.Activity == UnitActivity.Inside, $"back inside ({u.Order} {u.Activity} {u.WaitReason} auto {u.Auto} resting {u.Resting} mind {u.Mind} stored {GameAuthority.StoredCount(w.Mine, MineRules.Stone)})");
     }
 
     static void Coarse()
     {
         var w = Setup(far: true);
         var ids = new List<long> { Spawn(w).Id, Spawn(w, 1).Id, Spawn(w, -1).Id };
-        int stone0 = w.A.VillageCount(Team, MineRules.Stone);
+        int Stone() => GameAuthority.StoredCount(w.Mine, MineRules.Stone);
         int maxInside = 0;
         Run(w, 40 + SecondsPerLoad(w) + 60, () =>
         {
             maxInside = Math.Max(maxInside, w.A.InsideCount(w.Mine.Id));
-            return w.A.VillageCount(Team, MineRules.Stone) >= stone0 + 3 * w.A.WorkerCarryCapacity(Team);
+            return Stone() >= 3 * w.A.WorkerCarryCapacity(Team);
         }, step: 0.25);
         Assert.True(w.A.UnitStats.CoarseUnits > 0, "coarse simulation");
         Assert.Equal(3, maxInside, "three inside at once");
-        Assert.Equal(stone0 + 3 * w.A.WorkerCarryCapacity(Team), w.A.VillageCount(Team, MineRules.Stone), "three loads delivered");
+        Assert.Equal(3 * w.A.WorkerCarryCapacity(Team), Stone(), "three loads mined");
         Run(w, 40, () => w.A.InsideCount(w.Mine.Id) == 3, step: 0.25);
         Assert.Equal(3, w.A.InsideCount(w.Mine.Id), "back inside");
         // A fourth worker finds no slot.
@@ -301,9 +302,8 @@ public static class MineTests
         Run(w2, 5, () => w2.A.InsideCount(w.Mine.Id) == 1);
         Assert.Equal(1, w2.A.InsideCount(w.Mine.Id), "inside again right away");
         Assert.Equal(1, w2.A.WorkersAt(w.Mine.Id), "employed after load");
-        int s0 = w2.A.VillageCount(Team, MineRules.Stone);
-        Run(w2, SecondsPerLoad(w2) + 40, () => w2.A.VillageCount(Team, MineRules.Stone) > s0);
-        Assert.True(w2.A.VillageCount(Team, MineRules.Stone) > s0, "delivers after load");
+        Run(w2, SecondsPerLoad(w2) + 40, () => GameAuthority.StoredCount(w2.Mine, MineRules.Stone) > 0);
+        Assert.True(GameAuthority.StoredCount(w2.Mine, MineRules.Stone) > 0, "mines on after load");
         // A client mirror sees the flag in the snapshot.
         var snap = w.A.Snapshot();
         Assert.True(snap.Units.Any(x => x.Id == u.Id && x.Activity == UnitActivity.Inside), "snapshot");

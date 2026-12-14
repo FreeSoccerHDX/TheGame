@@ -334,7 +334,7 @@ public static class Fishing40Tests
         w.A.InsertInto(hut, FoodRules.Fish, Capacity(hut));
         Run(w, 120);
         Assert.True(!w.A.AtSea(u) && OnLand(w, u), "waits ashore");
-        Assert.True(u.CarryCount > 0 && u.Carry == FoodRules.Fish && u.WaitReason == WaitReasons.StoreFull, $"with his catch: {u.CarryCount} {u.WaitReason}");
+        Assert.True(u.CarryCount > 0 && u.Carry == FoodRules.Fish && u.WaitReason == TransportRules.TextOutputFull, $"with his catch: {u.CarryCount} {u.WaitReason}");
         int carried = u.CarryCount;
         Empty(hut);
         Run(w, 10, () => Stored(hut) > 0);
@@ -344,7 +344,7 @@ public static class Fishing40Tests
         (u.Carry, u.CarryCount) = (null, 0);
         w.A.InsertInto(hut, FoodRules.Fish, Capacity(hut) - 3); // room for less than a catch
         Run(w, 30);
-        Assert.True(!w.A.AtSea(u) && u.WaitReason == WaitReasons.StoreFull, "does not sail for nothing: " + u.WaitReason);
+        Assert.True(!w.A.AtSea(u) && u.WaitReason == TransportRules.TextOutputFull, "does not sail for nothing: " + u.WaitReason);
         Empty(hut);
         Assert.True(Run(w, 30, () => w.A.AtSea(u)), "goes on");
     }

@@ -257,13 +257,13 @@ public partial class Main
             _session.Actions.Send(new DebugVitalsCommand(_session.Vitals.Food, 25f));
             await WaitFor(() => _session.Vitals.Water < 30f, 3);
             await Frames(3);
-            // A left click on the well.
+            // A right click on the well.
             float ground = Mathf.Max(p.GroundAt(wf.CenterX, wf.CenterZ), 0f);
             var screen = rig.Camera.UnprojectPosition(new Vector3((float)(wf.CenterX - _world.OriginX), ground + 1.0f, (float)(wf.CenterZ - _world.OriginZ)));
             p.AimOverride = screen;
             await WaitFor(() => (p.HoverTitle ?? "").Contains("Brunnen"), 2); // the hover refreshes every 66 ms
-            string hover = p.HoverTitle ?? "";
-            Click(screen);
+            string hover = $"{p.HoverTitle} | {p.HoverDetail}";
+            Click(screen, MouseButton.Right);
             p.AimOverride = null;
             bool drinking = await WaitFor(() => _authority.DrinkingAt(me) == well.Id, 10);
             // 0.36: sips in a fixed rhythm, the gesture sips when the water rises (0.38: checked in ticks, WellSipsInTicks).
@@ -289,7 +289,7 @@ public partial class Main
             await Frames(3);
             float end = _session.Vitals.Water;
             int stock1 = _session.Village.Count(team, VillageRules.Water);
-            GD.Print(Inv($"[auto] welldrink: hover '{hover}', click -> drinking at the well {drinking}, gesture {gesture}, water 25 -> {mid:0} -> {end:0}, stock {stock0} -> {stock1} (free) ok={placed && hover.Contains("trinken") && drinking && gesture && mid > 26 && mid < 95 && full && end >= PlayerVitals.Max - 0.5f && stock1 >= stock0}"));
+            GD.Print(Inv($"[auto] welldrink: hover '{hover}', click -> drinking at the well {drinking}, gesture {gesture}, water 25 -> {mid:0} -> {end:0}, stock {stock0} -> {stock1} (free) ok={placed && hover.Contains("Trinken") && drinking && gesture && mid > 26 && mid < 95 && full && end >= PlayerVitals.Max - 0.5f && stock1 >= stock0}"));
 
             // The town centre refers to the well now.
             notices.Clear();
@@ -302,12 +302,12 @@ public partial class Main
             bool tcRefused = !_authority.IsDrinkingAtTownCentre(me) && notices.Contains(VillageRules.TextUseWell);
             GD.Print($"[auto] welldrink: town centre refers to the well {tcRefused} ok={tcRefused}");
 
-            // Not thirsty: the click opens the well's window, without "Mitarbeiten".
+            // The left click opens the well's window, without "Mitarbeiten".
             _session.Actions.Send(new DebugVitalsCommand(_session.Vitals.Food, PlayerVitals.Max));
             _world.TeleportPlayer(wf.CenterX + 4, wf.CenterZ + 3);
             rig.SnapToTarget();
             await Wait(0.4);
-            p.StartUsing(_session.Buildings.Get(well.Id));
+            p.WalkToAndOpen(_session.Buildings.Get(well.Id));
             bool window = await WaitFor(() => _hud.Storage.IsOpen, 8);
             await Frames(3);
             bool noWork = !_hud.Storage.Workplace.PressWork();

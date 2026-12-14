@@ -9,17 +9,18 @@ using Gnomeworks.UI;
 
 namespace Gnomeworks;
 
-// Automated checks of 0.17 worker intelligence levels 3-4 (roadmap stage 39): single-player tour step "intelligence" and
+// Automated checks of worker intelligence levels 3-4: single-player tour step "intelligence" and
 // the multiplayer step MpIntelligence (group "intelligence", tools/mp_test.ps1).
 public partial class Main
 {
     /// <summary>
-    /// Tour step "intelligence": the town centre shows level 2 (rules locked); "Vorausschauende Arbeiter" learned by click in
-    /// the skill tree "Führung" lifts the team to level 3 (village window and worker panel), inputs are then wanted from
-    /// 90 % and a worn axe is swapped at the drop-off; "+ Vorratsregel" by click (Holz below the stock + 30 → Holz: Sehr
-    /// hoch) sends idle workers chopping with every priority off, "×" lets them go; "Koordination" (level 4): "+ Trupp" for
-    /// wood recruits exactly two workers (worker panel "Trupp Holz"), "+ Alarm bei Feinden" shelters the workers while a
-    /// wolf is in the village and gives the all-clear by itself 10 s after it died. Prints "[auto] intelligence: … ok=…".
+    /// Tour step "intelligence": the town centre shows level 2 (rules locked, carriers shown); "Arbeiter: Selbstständig"
+    /// researched by click lifts the team to level 3 (village window and worker panel), a worn axe is swapped at the
+    /// drop-off; on level 4 "+ Vorratsregel" by click (Holz below the stock + 30 → Holz: Sehr hoch) sends idle workers
+    /// chopping with every priority off, "×" lets them go; "+ Trupp" for wood recruits exactly two workers (worker panel
+    /// "Trupp Holz"), "+ Alarm bei Feinden" shelters the workers while a wolf is in the village and gives the all-clear by
+    /// itself 10 s after it died; the new templates (number of workers in winter, pause) show their fields. Prints
+    /// "[auto] intelligence: … ok=…".
     /// </summary>
     async Task TourIntelligence(string dir)
     {
@@ -82,7 +83,7 @@ public partial class Main
             {
                 _world.TeleportPlayer(tf.CenterX, tf.Z0 + tf.D + 1.2);
                 await Wait(0.3);
-                p.RaiseBuildingUsed(tc);
+                UseBuildingNow(tc);
                 await Frames(3);
                 VillageWindow.Find(_hud)?.ShowTab(VillageWindow.TabWork); // 0.39: Arbeiterregeln sit on the tab "Arbeit"
                 await Frames(2);
@@ -98,20 +99,16 @@ public partial class Main
             var addStock = rules?.FindChild("AddStock", true, false) as Button;
             bool locked = rules != null && rules.IsOpen && addStock != null && addStock.Disabled;
             await Shot(dir, "intelligence_level2");
-            var mill = new Building { Id = -1, Def = FoodRules.Mill, Team = team };
-            int grain = BuildingDatabase.Get(FoodRules.Mill)?.Inputs?.FirstOrDefault(i => i.Item == "item.grain")?.Amount ?? 0;
-            _authority.InsertInto(mill, "item.grain", grain * 2 / 3);
-            bool input2 = _authority.InputJobOpen(mill, "item.grain");
-            bool ok0 = line2.Contains("Stufe 2 – Aufgabenwahl") && locked && !input2 && grain > 0;
-            GD.Print($"[auto] intelligence: level 2 '{line2}', rules locked {locked}, mill with 2/3 grain wants more {input2} ok={ok0}");
+            string porters = window?.PortersText ?? "";
+            bool ok0 = line2.Contains(IntelligenceRules.LevelText(2)) && locked && porters.Contains("Träger") && window?.PorterMore.Disabled == false;
+            GD.Print($"[auto] intelligence: level 2 '{line2}', rules locked {locked}, carriers '{porters}' ok={ok0}");
             window?.Close();
             _hud.Inventory.Close();
 
-            // 1) 0.36: research "Vorausschauende Arbeiter" in the town centre (by click; the age "Dorf" and the cost are
+            // 1) Research "Arbeiter: Selbstständig" in the town centre (by click; the age "Dorf" and the cost are
             //    granted, the time is skipped) -> level 3; the card shows "Erforscht".
             var (learned, row) = await ResearchWorkerTechByClick(TechWorkersPlanning, dir, "intelligence_tree");
             bool level3 = await WaitFor(() => _authority.IntelligenceOf(team) == 3 && store.RulesOf(team)?.Level == 3, 3);
-            bool input3 = _authority.InputJobOpen(mill, "item.grain");
             AddId(ids, _authority.SpawnWorker(team, sx - 1.5, sz));
             var w0 = _session.Units.Get(ids[0]);
             _authority.Handle(NetConst.HostNetId, new DebugWearCommand(ids[0], 0, Axe, ToolWear.Max(Axe) - 2));
@@ -119,8 +116,17 @@ public partial class Main
             int axes = store.Count(team, Axe);
             bool swapped = _authority.SwapWornTool(w0, "axe");
             bool swapOk = swapped && w0.ToolIn(0) == Axe && w0.WearIn(0) == 0 && store.Count(team, Axe) == axes - 1;
-            bool ok1 = learned && level3 && row.Contains("Erforscht") && input3 && swapOk;
-            GD.Print($"[auto] intelligence: researched by click {learned}, team level {_authority.IntelligenceOf(team)}, row '{row}', mill wants grain from 90 % {input3}, worn axe swapped at the drop-off {swapOk} ok={ok1}");
+            bool ok1 = learned && level3 && row.Contains("Erforscht") && swapOk;
+            GD.Print($"[auto] intelligence: researched by click {learned}, team level {_authority.IntelligenceOf(team)}, row '{row}', worn axe swapped at the drop-off {swapOk} ok={ok1}");
+
+            string panel;
+            units.Select(new[] { ids[0] });
+            await Wait(0.5);
+            panel = units.Panel.IntelligenceText;
+            GD.Print($"[auto] intelligence: worker panel '{panel}' ok={panel.Contains(IntelligenceRules.LevelText(3))}");
+            units.Select(null);
+            await SetWorkerTechs(4); // the rules (research, granted here; the click is tested above)
+            bool level4 = await WaitFor(() => _authority.IntelligenceOf(team) == 4, 3);
 
             // 2) "+ Vorratsregel" by click: Holz below stock + 30 -> Holz: Sehr hoch; idle workers chop with every priority off.
             AddId(ids, _authority.SpawnWorker(team, sx + 1.5, sz));
@@ -145,12 +151,6 @@ public partial class Main
             GD.Print($"[auto] intelligence: rule by click {added}, holds {holds} (Holz < {wood + 30}), summary '{summary}', rules '{rulesText}', idle workers chop {chopping} ok={ok2}");
             window?.Close();
             _hud.Inventory.Close();
-            units.Select(new[] { ids[1] });
-            await Wait(0.5);
-            string panel = units.Panel.IntelligenceText;
-            GD.Print($"[auto] intelligence: worker panel '{panel}' ok={panel.Contains("Stufe 3 – Regeln")}");
-            units.Select(null);
-
             // "×" removes the rule: the priority goes back to "Aus".
             window = await OpenTownCentre();
             if (window != null && !window.Rules.IsOpen) Click(window.RulesButtonRect.GetCenter());
@@ -160,11 +160,9 @@ public partial class Main
             bool removed = await WaitFor(() => store.RulesOf(team)?.Rules.Count == 0 && _authority.JobPriority(team, JobCategory.Wood) == 0, 3);
             GD.Print($"[auto] intelligence: rule removed by click {removed}, Holz back to {JobRules.PriorityText(_authority.JobPriority(team, JobCategory.Wood))} ok={removed}");
 
-            // 3) Koordination (level 4): "+ Trupp" for wood recruits exactly two workers.
+            // 3) "+ Trupp" for wood recruits exactly two workers.
             window?.Close();
             _hud.Inventory.Close();
-            await SetWorkerTechs(4); // 0.36: "Koordination" (research, granted here; the click is tested above)
-            bool level4 = await WaitFor(() => _authority.IntelligenceOf(team) == 4, 3);
             // Step 2 (and earlier steps) may have felled every tree in reach of a drop-off: then a storehouse goes up next
             // to the nearest live tree, finished at once.
             bool inReach = FindTree();
@@ -222,13 +220,13 @@ public partial class Main
                 await Shot(dir, "intelligence_squad_panel");
             }
             units.Select(null);
-            bool ok3 = level4 && squadAdded && woodPicked && recruited && rulesText.Contains("Trupp") && panel.Contains("Stufe 4 – Koordination") && panel.Contains("Trupp Holz (Regel 1)");
+            bool ok3 = level4 && squadAdded && woodPicked && recruited && rulesText.Contains("Trupp") && panel.Contains(IntelligenceRules.LevelText(4)) && panel.Contains("Trupp Holz (Regel 1)");
             GD.Print($"[auto] intelligence: level 4 {level4}, squad rule by click {squadAdded}, wood chosen {woodPicked}, members {Members()} chopping {recruited}, rules '{rulesText}', panel '{panel}' ok={ok3}");
 
             // 4) "+ Alarm bei Feinden": a wolf in the village shelters the workers; all-clear by itself after 10 calm seconds.
             window = await OpenTownCentre();
             if (window != null && !window.Rules.IsOpen) Click(window.RulesButtonRect.GetCenter());
-            await Frames(4);
+            await Frames(10); // the popup settles above the window
             var alarmRect = window?.Rules.ButtonRect("AddAlarm") ?? new Rect2();
             if (alarmRect.Size.X > 0) Click(alarmRect.GetCenter());
             bool alarmAdded = await WaitFor(() => store.RulesOf(team)?.Rules.Count == 2, 3);
@@ -248,6 +246,27 @@ public partial class Main
             bool allClear = await WaitFor(() => !_authority.AlarmActive(team) && store.RulesOf(team)?.RuleAlarm == false, 15);
             bool ok4 = alarmAdded && alarm && line4.Contains("Alarm durch Regel") && stillOn && allClear;
             GD.Print($"[auto] intelligence: alarm rule by click {alarmAdded}, wolf in the village -> alarm {alarm}, line '{line4}', 4 s after it died still sheltering {stillOn}, all-clear by itself {allClear} ok={ok4}");
+
+            // 5) "+ Arbeiterzahl" and "+ Betriebspause": their own fields in the rows.
+            _session.Actions.Send(new SetWorkerRulesCommand(new List<WorkerRule>()));
+            await WaitFor(() => store.RulesOf(team)?.Rules.Count == 0, 3);
+            window = await OpenTownCentre();
+            if (window != null && !window.Rules.IsOpen) Click(window.RulesButtonRect.GetCenter());
+            await Frames(4);
+            int wanted = 0;
+            foreach (string name in new[] { "AddWorkers", "AddPause" })
+            {
+                var rect = window?.Rules.ButtonRect(name) ?? new Rect2();
+                if (rect.Size.X > 0) Click(rect.GetCenter());
+                wanted++;
+                await WaitFor(() => store.RulesOf(team)?.Rules.Count == wanted, 3);
+                await Frames(3);
+            }
+            rulesText = window?.Rules.Text ?? "";
+            await Shot(dir, "intelligence_rules_more");
+            var list = store.RulesOf(team)?.Rules ?? new List<WorkerRule>();
+            bool ok5 = list.Count == 2 && rulesText.Contains("Winter") && rulesText.Contains("mindestens") && rulesText.Contains("pausieren") && rulesText.Contains("%");
+            GD.Print($"[auto] intelligence: more rules '{string.Join(" | ", list.Select(IntelligenceRules.Text))}', rows '{rulesText}' ok={ok5}");
         }
         finally
         {
@@ -259,7 +278,7 @@ public partial class Main
             _session.Actions.Send(new SetWorkerRulesCommand(new List<WorkerRule>()));
             await ResetHeroProgress(); // later steps run with a fresh hero (level 2)
             await SetWorkerTechs(0); // 0.36: and without the worker techs
-            await WaitFor(() => _authority.IntelligenceOf(team) == IntelligenceRules.BaseLevel, 3);
+            await WaitFor(() => _authority.IntelligenceOf(team) == IntelligenceRules.BoardLevel, 3);
             if (_authority.AlarmActive(team)) _authority.Alarm(team, false);
             _authority.SetJobPriorities(team, prios0);
         }
@@ -274,7 +293,7 @@ public partial class Main
 
     /// <summary>
     /// Multiplayer step (roles "a" and "walk", group "intelligence"): a rule is refused at level 2; debug experience and
-    /// "Vorausschauende Arbeiter" (command) lift the team to level 3, which the client sees in its mirror; a priority rule
+    /// "Arbeiter: Programmierbar" (command) lift the team to level 4, which the client sees in its mirror; a priority rule
     /// (Holz below the stock + 40 → Stein: Aus) holds and is active in the mirror; then a harmless rule (Holz &gt; 99999
     /// → Holz: Aus) stays for the save, and the hero goes back to level 1 (team level 2). Prints "[mp] intelligence: … ok=…".
     /// </summary>
@@ -291,14 +310,14 @@ public partial class Main
             await ResetHeroProgress();
             await SetWorkerTechs(0); // 0.36
             if (!InGame) return;
-            await WaitFor(() => !InGame || (store.RulesOf(team)?.Level ?? IntelligenceRules.BaseLevel) == IntelligenceRules.BaseLevel, 5);
+            await WaitFor(() => !InGame || (store.RulesOf(team)?.Level ?? IntelligenceRules.BoardLevel) == IntelligenceRules.BoardLevel, 5);
             // Holds at once but changes nothing for the other steps' workers: "Stein" is already off in the test world.
             var rule = new WorkerRule { Subject = "item.wood", Below = true, Amount = store.Count(team, "item.wood") + 40, Action = IntelligenceRules.ActionPriority, Category = "stone", Value = JobRules.Off };
             _session.Actions.Send(new SetWorkerRulesCommand(new List<WorkerRule> { rule }));
             await Wait(1.0);
             bool refused = (store.RulesOf(team)?.Rules.Count ?? 0) == 0;
-            _session.Actions.Send(new DebugTechCommand(TechWorkersPlanning)); // 0.36: research instead of the skill
-            bool level = await WaitFor(() => !InGame || store.RulesOf(team)?.Level == 3, 5);
+            _session.Actions.Send(new DebugTechCommand(TechWorkersCoordination));
+            bool level = await WaitFor(() => !InGame || store.RulesOf(team)?.Level == 4, 5);
             if (!InGame) return;
             _session.Actions.Send(new SetWorkerRulesCommand(new List<WorkerRule> { rule }));
             bool active = await WaitFor(() => !InGame || (store.RulesOf(team)?.Rules.Count == 1 && store.RulesOf(team).IsActive(0)), 6);
@@ -309,9 +328,9 @@ public partial class Main
             bool kept = await WaitFor(() => !InGame || (store.RulesOf(team)?.Rules.Count == 1 && store.RulesOf(team).Rules[0].Amount == 99999 && store.RulesOf(team).Active.Count == 0), 5);
             await ResetHeroProgress();
             await SetWorkerTechs(0); // 0.36
-            bool back = await WaitFor(() => !InGame || store.RulesOf(team)?.Level == IntelligenceRules.BaseLevel, 5);
+            bool back = await WaitFor(() => !InGame || store.RulesOf(team)?.Level == IntelligenceRules.BoardLevel, 5);
             ok = refused && level && active && kept && back;
-            result = $"netid=#{_session.Actions.LocalNetId} refused at level 2 {refused}, level 3 {level}, rule active {active}, kept rule {kept}, back to level 2 {back} seen {seen}";
+            result = $"netid=#{_session.Actions.LocalNetId} refused at level 2 {refused}, level 4 {level}, rule active {active}, kept rule {kept}, back to level 2 {back} seen {seen}";
         }
         finally
         {

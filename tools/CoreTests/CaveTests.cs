@@ -458,12 +458,10 @@ public static class CaveTests
         {
             var gen = seed == Seed ? Gen() : new WorldGenerator(seed, 8192, 8192);
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            int legacy = gen.Caves.LegacyEntrances.Count;
-            long legacyMs = watch.ElapsedMilliseconds;
             var open = gen.Caves.Open.ToList();
-            long ms = watch.ElapsedMilliseconds - legacyMs;
-            Console.WriteLine($"    seed {seed}: {open.Count} mouths in {ms} ms (with the settlements), 0.16 places {legacy} in {legacyMs} ms");
-            Assert.True(open.Count >= Math.Min(3, gen.Caves.LegacyEntrances.Count), $"seed {seed}: mouths found ({open.Count})");
+            long ms = watch.ElapsedMilliseconds;
+            Console.WriteLine($"    seed {seed}: {open.Count} mouths in {ms} ms (with the settlements)");
+            Assert.True(open.Count >= 3, $"seed {seed}: mouths found ({open.Count})");
             foreach (var s in open)
             {
                 var (fx, fz) = s.FrontDir;
@@ -485,8 +483,6 @@ public static class CaveTests
                     (int)Math.Floor(s.EntranceX + fx * 4) + 1, (int)Math.Floor(s.EntranceZ + fz * 4) + 1), $"cave {s.Id}: no building on the path");
                 Assert.False(gen.AtCaveMouth(s.EntranceX + 40, s.EntranceZ + 40), "trees grow away from the mouth");
             }
-            // The settlements keep the 0.16 entrance places for their distance check: same sites as without the new mouths.
-            Assert.True(gen.Caves.LegacyEntrances.Count >= 1, "the 0.16 places are known");
         }
     }
 

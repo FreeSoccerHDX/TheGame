@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using Gnomeworks.Core;
 using Gnomeworks.Game;
@@ -22,6 +23,7 @@ public partial class FactionHud : Control
     PanelContainer _promptPanel, _window;
     Label _promptText, _title, _subtitle, _desc, _relation, _goal, _hint;
     Button _promptButton, _war;
+    Button _annex;
     Label _siege;
     VBoxContainer _rows;
     int _at = -1, _open = -1;
@@ -131,6 +133,11 @@ public partial class FactionHud : Control
         _war.Name = "DeclareWar";
         _war.Pressed += DeclareWar;
         warRow.AddChild(_war);
+        _annex = CraftingStyle.SmallButton(TownRules.TextAnnexButton, 140, 30, 14);
+        _annex.Name = "Annex";
+        _annex.TooltipText = TownRules.TextAnnexTooltip;
+        _annex.Pressed += Annex;
+        warRow.AddChild(_annex);
         col.AddChild(CraftingStyle.Text("Angebote – bezahlt wird aus dem Dorflager", 16, UiTheme.Text, bold: true));
         _rows = CraftingStyle.Quiet(UiTheme.VBox(6));
         col.AddChild(_rows);
@@ -192,6 +199,23 @@ public partial class FactionHud : Control
         if (_open < 0) return;
         _session?.Actions?.Send(new FactionCommand(_open, FactionAction.War));
         CommandsSent++;
+    }
+
+    /// <summary>"Übernehmen" (tests press it through here).</summary>
+    public void Annex()
+    {
+        if (_open < 0) return;
+        _session?.Actions?.Send(new FactionCommand(_open, FactionAction.Annex));
+        CommandsSent++;
+    }
+
+    /// <summary>What the settlement is building, what stands and what its stores hold.</summary>
+    public static string TownText(SettlementSite site, FactionState s)
+    {
+        int next = TownRules.Next(site, s);
+        string work = next < 0 ? "fertig ausgebaut" : $"{(next < s.Built ? "repariert" : "baut")} {ConquestRules.BuildingName(site.Buildings[next].Kind)} ({TownRules.Progress(site, s) * 100:0} %)";
+        var goods = (s.Goods ?? new Dictionary<string, int>()).Where(g => g.Value > 0).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => new ItemStack(g.Key, g.Value)).ToList();
+        return $"{s.Built} von {site.Buildings.Count} Bauten · {work}\n{TownRules.Villagers(site, s)} Bewohner · {TownRules.Guards(site, s)} Wachen · Lager: {(goods.Count == 0 ? "leer" : ConquestRules.Text(goods))}";
     }
 
     public override void _UnhandledInput(InputEvent e)
@@ -267,7 +291,7 @@ public partial class FactionHud : Control
         _desc.Text = a?.Description ?? "";
         _relation.Text = $"Beziehung: {FactionRules.StanceText(stance)} ({rel:0})";
         _relation.AddThemeColorOverride("font_color", FactionView.StanceColor(stance));
-        _goal.Text = $"Ziel: {FactionRules.GoalText(s.Goal)} · Stärke {s.Strength:0}" + (s.Raids > 0 ? $" · {s.Raids} Überfäll{(s.Raids == 1 ? "" : "e")}" : "");
+        _goal.Text = $"Ziel: {FactionRules.GoalText(s.Goal)} · Stärke {s.Strength:0}" + (s.Raids > 0 ? $" · {s.Raids} Überfäll{(s.Raids == 1 ? "" : "e")}" : "") + "\n" + TownText(site, s);
         // 0.34 sieges
         var (left, max) = ConquestRules.SettlementHealth(site, s);
         _siege.Text = stance == FactionStance.Subjugated
@@ -277,6 +301,8 @@ public partial class FactionHud : Control
         _siege.Visible = _siege.Text.Length > 0;
         _siege.AddThemeColorOverride("font_color", stance == FactionStance.Subjugated ? FactionView.StanceColor(stance) : UiTheme.TextDim);
         bool atWar = stance == FactionStance.Hostile;
+        _annex.Visible = stance == FactionStance.Subjugated;
+        _annex.Disabled = _session.Actions == null;
         _war.Disabled = atWar || _session.Actions == null;
         _war.TooltipText = atWar ? ConquestRules.TextAlreadyWar(site.Name) : ConquestRules.TextWarTooltip;
         if (a == null) return;
@@ -308,7 +334,7 @@ public partial class FactionHud : Control
             return;
         }
         double reach = FactionDatabase.Data.VisitReach;
-        var site = p.Downed ? null : sites.SiteAt(p.WorldX, p.WorldZ, Math.Max(0, reach - FactionDatabase.Data.Radius));
+        var site = p.Downed ? null : sites.SiteAt(p.WorldX, p.WorldZ, Math.Max(0, reach - FactionDatabase.Data.TownRadius));
         var s = site != null ? _session.Factions.Get(site.Id) : null;
         if (s == null || s.Abandoned) site = null;
         int now = site?.Id ?? -1;

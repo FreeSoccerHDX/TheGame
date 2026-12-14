@@ -166,8 +166,10 @@ public sealed partial class GameAuthority
         if (HandleForestry(netId, p, command)) return; // 0.13 planting, work areas (GameAuthority.Forestry.cs)
         if (HandleHerds(netId, p, command)) return; // 0.14 animal husbandry (GameAuthority.Herds.cs)
         if (HandleTerrain(netId, p, command)) return; // 0.14 ramps (GameAuthority.Terrain.cs)
+        if (HandleTransport(netId, command)) return; // carriers (GameAuthority.Transport.cs)
         if (HandleIntelligence(netId, p, command)) return; // 0.17 worker intelligence rules (GameAuthority.Intelligence.cs); before Combat (all-clear)
         if (HandleCombat(netId, p, command)) return; // 0.14 combat (GameAuthority.Combat.cs)
+        if (HandleRuins(netId, p, command)) return; // destroyed buildings (GameAuthority.Ruins.cs)
         if (HandleDefense(netId, p, command)) return; // 0.14 defence (GameAuthority.Defense.cs)
         if (HandleMilitary(netId, p, command)) return; // 0.30 military: training, troop orders (GameAuthority.Military.cs)
         if (HandleWorkerFood(netId, p, command)) return; // 0.15 worker food slot (GameAuthority.WorkerFood.cs)
@@ -274,6 +276,7 @@ public sealed partial class GameAuthority
         TickFactions(dt); prof.Lap("factions"); // 0.17: NPC factions, S3 strategy tick, raids (GameAuthority.Factions.cs)
         TickConquest(dt); prof.Lap("conquest"); // 0.34: camps of old worlds, camps and settlements mend (GameAuthority.Conquest.cs)
         TickWorldEvents(dt); prof.Lap("world_events"); // 0.17: events, chains, questions, buffs (GameAuthority.WorldEvents.cs)
+        TickTransport(dt); prof.Lap("transport"); // carriers, buildings that stand still (GameAuthority.Transport.cs)
         TickIntelligence(dt); prof.Lap("intelligence"); // 0.17: worker intelligence level and rules (GameAuthority.Intelligence.cs)
         TickStockHistory(dt); prof.Lap("stock_history"); // 0.36: store history samples (GameAuthority.StockHistory.cs)
         TickScripts(dt); prof.Lap("scripts"); // 0.18: script mods, queued hooks, on_tick, on_day_start (GameAuthority.Scripts.cs)
@@ -303,6 +306,7 @@ public sealed partial class GameAuthority
         foreach (var b in Buildings.All) snapshot.Buildings.Add(b.Clone());
         AddEntitiesAndMods(snapshot);
         snapshot.Clock = Clock.ToSync();
+        snapshot.Ruins = Buildings?.Ruins.ToData();
         AddUnits(snapshot, area); // 0.11; 0.20: only the interest area
         snapshot.Interest = area?.OrderBy(r => r.Z).ThenBy(r => r.X).ToList(); // 0.20
         AddVillage(snapshot); // 0.11: stockpiles, needs setting

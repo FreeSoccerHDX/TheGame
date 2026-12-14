@@ -20,6 +20,7 @@ public static class BiomeTests
         add("biomes: deterministic, thread-safe, shares sum to 1 and agree with the biome", Deterministic);
         add("biomes: every start lies in grassland with a forest near and nothing harsh within 700 m", Start);
         add("biomes: every normal world has nearly all biomes on land within reach of the start", Reach);
+        add("biomes: every map type: mild start, forest near, all kinds of land, frozen rivers, seas open between continents", MapKinds);
         add("biomes: large regions; deserts touch only savanna, snow land only grassland and forest", Neighbours);
         add("biomes: jungle and forest are dense but always walkable: the trails connect the whole area", Walkable);
         add("biomes: rocks: about three times as many in the grassland, most of them in groups", Rocks);
@@ -131,6 +132,96 @@ public static class BiomeTests
                 n++;
             }
         Assert.True(complete >= n * 0.7, $"{complete} of {n} worlds have every biome within 6 km");
+    }
+
+    static void MapKinds()
+    {
+        foreach (var t in MapTypes.All)
+        {
+            int rich = 0, iced = 0;
+            foreach (int seed in Seeds.Take(5))
+            {
+                bool seas = t is MapType.TwoContinents or MapType.FourContinents;
+                var g = new WorldGenerator(seed, 10000, 10000, t, !seas);
+                string name = $"{t}, seed {seed}";
+                var (sx, sz) = g.FindSpawn();
+                Assert.Equal(Biome.Grassland, g.Biomes.At(sx, sz), name + ": start");
+                double forest = double.MaxValue;
+                for (double r = 20; r <= 700; r += 20)
+                    for (int k = 0; k < 48; k++)
+                    {
+                        double x = sx + Math.Cos(k * Math.Tau / 48) * r, z = sz + Math.Sin(k * Math.Tau / 48) * r;
+                        var b = g.Biomes.At(x, z);
+                        Assert.True(b is Biome.Grassland or Biome.Forest, $"{name}: {b} {r} m from the start");
+                        if (b == Biome.Forest && g.Height(x, z) > 2f) forest = Math.Min(forest, r);
+                    }
+                // Land by biome, water of the snow land, and lands that can be reached on foot with and without the ice.
+                const int n = 400;
+                double cell = 10000.0 / n;
+                float[] raw = new float[n * n], real = new float[n * n];
+                var count = new int[BiomeRules.Count];
+                int land = 0, river = 0;
+                System.Threading.Tasks.Parallel.For(0, n, j =>
+                {
+                    for (int i = 0; i < n; i++)
+                    {
+                        double x = -5000 + (i + 0.5) * cell, z = -5000 + (j + 0.5) * cell;
+                        raw[j * n + i] = g.TerrainHeight(x, z);
+                        real[j * n + i] = g.InCave(x, z) ? -50f : g.Height(x, z);
+                    }
+                });
+                for (int c = 0; c < n * n; c++)
+                {
+                    double x = -5000 + (c % n + 0.5) * cell, z = -5000 + (c / n + 0.5) * cell;
+                    if (raw[c] > 1f)
+                    {
+                        land++;
+                        count[(int)g.Biomes.At(x, z)]++;
+                    }
+                    else if (raw[c] < -0.3f && raw[c] > -4f && real[c] > -50f && g.Biomes.At(x, z) == Biome.Snow)
+                    {
+                        river++;
+                        Assert.Near(BiomeRules.IceLevel, real[c], 1.5, $"{name}: frozen at {x:0}, {z:0}");
+                        if (WorldGenerator.IsIce(real[c])) iced++;
+                    }
+                }
+                int have = count.Count(c => c * cell * cell >= 2e5);
+                if (have == BiomeRules.Count) rich++;
+                int lands = Lands(raw, n, 4800), withIce = Lands(real, n, 4800);
+                string shares = string.Join(", ", BiomeRules.All.Select(b => $"{b} {count[(int)b] * 100.0 / land:0}"));
+                Console.WriteLine($"  {name}: forest {forest:0} m, {shares} %, shallow snow water {river}, large lands {lands}, over the ice {withIce}");
+                Assert.True(forest <= 700, $"{name}: forest {forest} m away");
+                Assert.True(have >= 4, $"{name}: only {have} biomes");
+                Assert.True(count.Max() < land * 0.6, $"{name}: no biome covers more than 60 % of the land");
+                if (seas) Assert.True(withIce == (t == MapType.TwoContinents ? 2 : 4), $"{name}: the ice joins continents ({withIce} lands)");
+            }
+            Assert.True(rich >= 3, $"{t}: every biome in {rich} of 5 worlds");
+            Assert.True(iced > 50, $"{t}: {iced} cells of ice");
+        }
+    }
+
+    /// <summary>Number of land masses (or land and ice) of at least <paramref name="least"/> cells.</summary>
+    static int Lands(float[] h, int n, int least)
+    {
+        var seen = new bool[h.Length];
+        var todo = new Stack<int>();
+        int lands = 0;
+        for (int s = 0; s < h.Length; s++)
+        {
+            if (seen[s] || h[s] <= 0f) continue;
+            int size = 0;
+            seen[s] = true;
+            todo.Push(s);
+            while (todo.Count > 0)
+            {
+                int c = todo.Pop();
+                size++;
+                foreach (int o in new[] { c - 1, c + 1, c - n, c + n })
+                    if (o >= 0 && o < h.Length && !seen[o] && h[o] > 0f) { seen[o] = true; todo.Push(o); }
+            }
+            if (size >= least) lands++;
+        }
+        return lands;
     }
 
     static void Neighbours()

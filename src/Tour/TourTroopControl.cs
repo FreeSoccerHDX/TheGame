@@ -179,7 +179,7 @@ public partial class Main
             _world.TeleportPlayer(bf.CenterX, bf.Z1 + 1.5);
             rig.SnapToTarget();
             await Wait(0.5);
-            p.RaiseBuildingUsed(barracks);
+            UseBuildingNow(barracks);
             await Wait(0.6);
             var w = TroopWindow.Find(_hud);
             bool windowOpen = w?.IsOpen == true && TroopWindow.OpenBuilding == barracks.Id;
@@ -239,7 +239,7 @@ public partial class Main
             bool workerOut = worker != null && !(worker.Order == UnitOrder.Work && worker.Target == tower.Id);
             units.Select(Array.Empty<long>());
             // The tower window lists the archer.
-            p.StartUsing(tower);
+            p.WalkToAndOpen(tower);
             bool towerWindow = await WaitFor(() => _hud.Storage.IsOpen && _hud.Storage.BuildingId == tower.Id, 8);
             await Wait(0.6);
             string crew = _hud.Storage.Tower.CrewText;

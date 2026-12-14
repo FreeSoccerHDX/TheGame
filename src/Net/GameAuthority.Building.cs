@@ -91,6 +91,7 @@ public sealed partial class GameAuthority
                 if (!DefenseRules.Replaces(def, bdef) && EntranceRules.Problem(def, f, rotation, level, b, bdef) is { } entrance) return entrance; // 0.15: entrances stay free (Entrances.cs)
                 if (!elevated && level == 0 && MineBodyRules.BlocksPlacement(b, bdef, def, f, rotation, groundAt)) return BuildRules.TextNoRoom; // 0.38: the rock behind a mine is solid (MineBody.cs)
             }
+            if (!elevated && DoorRules.Problem(def, f, rotation, level, buildings, groundAt) is { } door) return door; // no door shut in, a tower keeps a free side (DoorRules.cs)
         }
 
         if (nodes != null && !elevated)
@@ -154,6 +155,7 @@ public sealed partial class GameAuthority
             return;
         }
         int team = TeamOf(netId);
+        int turn = DefenseRules.IsTower(def) && c.Level == 0 && DoorRules.TowerSide(def, f, c.Rotation, team, Buildings, GroundAt) is >= 0 and var side ? side : c.Rotation;
         if (ReplacesForeign(def, f, team)) // 0.31: never over another team's walls (GameAuthority.Defense.cs)
         {
             BuildRejected(netId, BuildRules.TextNoRoom);
@@ -166,14 +168,14 @@ public sealed partial class GameAuthority
             return;
         }
 
-        PayBuildCost(team, def, p.Inventory);
+        TellPaid(netId, PayBuildCost(team, def, p.Inventory));
         ReplaceWalls(def, f, team); // 0.14: a gate goes over wall segments (GameAuthority.Defense.cs)
         var building = new Building
         {
             Def = def.Id,
             X = c.X,
             Z = c.Z,
-            Rotation = c.Rotation,
+            Rotation = turn,
             Level = c.Level,
             Owner = _buildOwnerIds.TryGetValue(netId, out var pid) ? pid : $"net:{netId}",
             Team = team,
@@ -186,6 +188,7 @@ public sealed partial class GameAuthority
         }
         FixMineVein(building, def); // 0.36: a mine keeps the vein it was placed on (GameAuthority.Mine.cs)
         Buildings.Add(building);
+        TurnTowersAt(building);
         StepUnitsOutOf(building); // fix 0.37: workers standing where the site goes step aside (GameAuthority.Village.cs)
         Sink?.Broadcast(new BuildingUpsertEvent(building.Clone(), netId));
         Events?.Publish(new BuildingPlaced(netId, building.Id, building.Def));

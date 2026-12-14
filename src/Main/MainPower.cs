@@ -7,7 +7,7 @@ namespace Gnomeworks;
 // (pole, lamp, water wheel); its network part is PowerSection (src/UI/PowerSection.cs).
 public partial class Main
 {
-    /// <summary>Main.OnBuildingUsed: the building window of a power pole (network line, range circle, connection lines).</summary>
+    /// <summary>Main.OpenBuildingWindow: the building window of a power pole (network line, range circle, connection lines).</summary>
     void OpenPowerBuilding(long buildingId)
     {
         _hud.Crafting.Close();

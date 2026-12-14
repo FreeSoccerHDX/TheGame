@@ -36,14 +36,14 @@ public static class FactionTests
         var w = Setup("farmers");
         var hall = w.Site.Hall.Footprint;
         Assert.True(w.Site.Contains(hall.CenterX, hall.CenterZ), "hall in the settlement");
-        Assert.True(FactionWorld.BuildingAt(w.Site, 0, hall.CenterX, hall.CenterZ, 0.3), "the hall blocks");
+        Assert.True(FactionWorld.BuildingAt(w.Site, w.A.FactionStates.Get(w.Site.Id), hall.CenterX, hall.CenterZ, 0.3), "the hall blocks");
         Assert.True(Gen().Factions.Touching(new Footprint((int)hall.CenterX, (int)hall.CenterZ, 1, 1)) == w.Site, "a wall cell in the settlement is refused (preview)");
         Assert.True(Gen().Factions.Touching(new Footprint((int)w.Site.X + 200, (int)w.Site.Z + 200, 2, 2)) == null, "far away it is free");
         Assert.True(Gen().Factions.Touching(new Footprint((int)hall.CenterX, (int)hall.CenterZ, 1, 1), id => id == w.Site.Id) == null, "a given-up settlement is skipped");
         // A worker ordered straight across the hall walks around it.
         double z = hall.CenterZ + 0.3;
         long id = w.A.SpawnWorker(Team, hall.X0 - 3, z);
-        w.A.Handle(Me, new UnitOrderCommand(new List<long> { id }, UnitOrder.Move, hall.X1 + 3, z));
+        w.A.Handle(Me, new UnitOrderCommand(new List<long> { id }, UnitOrder.Move, hall.X1 + 1, z));
         double closest = double.MaxValue;
         for (int i = 0; i < 120; i++)
         {
@@ -53,7 +53,7 @@ public static class FactionTests
         }
         var end = w.A.Units.Get(id);
         Assert.True(closest > 0.1, $"never inside the hall (closest {closest:0.00} m)");
-        Assert.True(Math.Abs(end.X - (hall.X1 + 3)) < 1.5 && Math.Abs(end.Z - z) < 1.5, $"arrived on the other side ({end.X:0.0}, {end.Z:0.0})");
+        Assert.True(Math.Abs(end.X - (hall.X1 + 1)) < 1.5 && Math.Abs(end.Z - z) < 1.5, $"arrived on the other side ({end.X:0.0}, {end.Z:0.0})");
     }
 
     static void RaidersSaved()
@@ -61,15 +61,15 @@ public static class FactionTests
         var w = Setup("raiders");
         w.A.Handle(Me, new DebugFactionCommand(w.Site.Id, "raid"));
         var ids = w.A.FactionRaiders.Select(u => u.Id).OrderBy(x => x).ToList();
-        Assert.True(ids.Count >= 2, $"raiders came ({ids.Count})");
-        Assert.Equal(ids.Count, w.A.FactionStates.Raiders.Count, "the store knows the raiders");
+        Assert.True(ids.Count >= 1, $"raiders came ({ids.Count})");
+        Assert.Equal(ids.Count, w.A.RaidOf(Team).Units.Count, "the store knows the raiders");
         string dir = Path.Combine(Program.TempRoot, "factions_raiders");
         w.A.FactionStates.Save(dir);
         w.A.Units.Save(dir);
         // A loaded world: the bandits are raiders again, not a bandit camp.
         var store = new FactionStore();
         store.Load(dir);
-        Assert.Equal(ids.Count, store.Raiders.Count, "raiders saved in factions.json");
+        Assert.True(store.Raids.Single().Units.OrderBy(x => x).SequenceEqual(ids) && store.Raids[0].Running, "the raid is saved in factions.json");
         var gen = Gen();
         var a2 = new GameAuthority(new WorldChanges(Seed) { Now = w.Changes.Now + 5 }, new PileStore(), new NoNodes())
         {
@@ -77,15 +77,11 @@ public static class FactionTests
             Settlements = gen.Factions, FactionStates = store, FactionRaids = false,
         };
         a2.Units.Load(dir);
-        Assert.Equal(ids.Count, a2.RestoreRaiders(), "raiders restored");
+        Assert.Equal(ids.Count, a2.RestoreRaids(), "raiders restored");
         Assert.True(a2.FactionRaiders.Select(u => u.Id).OrderBy(x => x).SequenceEqual(ids), "same units");
         // A killed raider leaves the saved list.
         w.A.ClearRaiders();
-        Assert.Equal(0, w.A.FactionStates.Raiders.Count, "gone raiders leave the list");
-        // 0.17 files without the list load with none.
-        File.WriteAllText(Path.Combine(dir, FactionStore.FileName), "{ \"version\": 1, \"factions\": [] }");
-        store.Load(dir);
-        Assert.True(store.FromFile && store.Raiders.Count == 0, "old factions.json: no raiders");
+        Assert.True(!w.A.RaidOf(Team).Running && w.A.RaidOf(Team).Units.Count == 0, "gone raiders end the raid");
     }
 
     static void EventOption()
@@ -177,7 +173,7 @@ public static class FactionTests
     {
         LoadData();
         var d = FactionDatabase.Data;
-        Assert.True(d.Count >= 3 && d.Levels.Count == 3 && d.Archetypes.Count >= 3, "three levels, three archetypes");
+        Assert.True(d.Count >= 3 && d.Levels.Count >= 5 && d.Archetypes.Count >= 3, "levels, three archetypes");
         Assert.True(d.TickSeconds >= 30, "S3 tick in the minute range");
         foreach (var a in d.Archetypes)
         {
@@ -209,7 +205,7 @@ public static class FactionTests
             string.Join(";", again.Select(s => $"{s.X},{s.Z},{s.Archetype},{s.Buildings.Count}")), "deterministic for a seed");
         var other = new WorldGenerator(Seed + 1, 4096, 4096).Factions.Sites;
         Assert.False(other.Count > 0 && other[0].X == sites[0].X && other[0].Z == sites[0].Z, "another seed, other places");
-        var (sx, sz) = FactionWorld.SpawnOf(Seed, 2048, Math.Clamp(4096 * 0.16, 900.0, 4000.0), gen.BaseHeight);
+        var (sx, sz) = gen.FindSpawn();
         Assert.True(sites.Select(s => s.Archetype).Take(3).SequenceEqual(new[] { "farmers", "traders", "raiders" }), "archetypes in turn");
         for (int i = 0; i < sites.Count; i++)
         {
@@ -221,7 +217,7 @@ public static class FactionTests
             for (int k = 0; k < 8; k++)
             {
                 double a = k * Math.PI / 4;
-                Assert.True(Math.Abs(gen.BaseHeight(s.X + Math.Cos(a) * s.Radius * 0.5, s.Z + Math.Sin(a) * s.Radius * 0.5) - h) <= 3.01f, $"#{i} flat");
+                Assert.True(Math.Abs(gen.BaseHeight(s.X + Math.Cos(a) * d.Radius * 0.5, s.Z + Math.Sin(a) * d.Radius * 0.5) - h) <= 3.01f, $"#{i} flat");
             }
             for (int j = 0; j < i; j++)
                 Assert.True(Math.Sqrt((s.X - sites[j].X) * (s.X - sites[j].X) + (s.Z - sites[j].Z) * (s.Z - sites[j].Z)) >= d.MinSpacing - 1, $"#{i} and #{j} apart");
@@ -234,8 +230,8 @@ public static class FactionTests
             var b = s.Buildings;
             for (int x = 0; x < b.Count; x++)
             for (int y = 0; y < x; y++)
-                Assert.False(b[x].Footprint.Overlaps(b[y].Footprint), $"#{i} buildings {x} and {y} apart");
-            Assert.Equal(3, s.Standing(3).Count(q => q.Kind != "hall"), $"#{i} three houses (or store) at Weiler");
+                Assert.False(b[x].Replaces != y && b[x].Footprint.Overlaps(b[y].Footprint), $"#{i} buildings {x} and {y} apart");
+            Assert.Equal(4, s.Standing(TownRules.BuiltAt(s, 0)).Count(), $"#{i} hall, two houses and a field at Weiler");
         }
         Assert.True(Math.Sqrt((sites[0].X - sx) * (sites[0].X - sx) + (sites[0].Z - sz) * (sites[0].Z - sz)) <= d.FirstWithin + 1, "the first settlement near the spawn");
         // Nothing grows inside: no tree or rock spot within the radius.
@@ -254,38 +250,41 @@ public static class FactionTests
     static void Tick()
     {
         LoadData();
-        var s = FactionRules.Create(0, "farmers", Seed);
+        var sites = Gen().Factions.Sites;
+        var site = sites.First(q => q.Archetype == "farmers");
+        var s = FactionRules.Create(site, Seed);
         s.Level = 0;
+        s.Built = TownRules.BuiltAt(site, 0);
         s.Resources = 0;
         s.Strength = 0;
         var d = FactionDatabase.Data;
         var a = FactionDatabase.Archetype("farmers");
         Assert.True(s.Stock.Count == a.Offers.Count && s.Stock[0] == FactionRules.MaxStock(a.Offers[0], 0), "full stock at the start");
         s.Stock[0] = 0;
-        bool grew = FactionRules.Tick(s, new[] { Team });
+        bool grew = FactionRules.Tick(s, site, new[] { Team });
         Assert.False(grew, "one tick is not enough to grow");
         Assert.Near(a.Income, s.Resources, 1e-6, "income per tick");
         Assert.Equal(1, s.Stock[0], "one more trade per tick");
         Assert.Near(d.StrengthGrowth, s.Strength, 1e-6, "strength grows");
         int ticks = 0;
-        while (s.Level == 0 && ticks < 100)
+        while (s.Level == 0 && ticks < 200)
         {
-            FactionRules.Tick(s, new[] { Team });
+            FactionRules.Tick(s, site, new[] { Team });
             ticks++;
         }
-        Assert.True(s.Level == 1 && ticks < 30, $"grew to Dorf after {ticks + 1} ticks");
-        for (int i = 0; i < 300; i++) FactionRules.Tick(s, new[] { Team });
-        Assert.Equal(2, s.Level, "Marktflecken at last");
-        Assert.True(s.Strength <= d.Levels[2].StrengthCap + 1e-6, "strength capped by the level");
+        Assert.True(s.Level == 1 && ticks is > 20 and < 120, $"grew to Dorf after {ticks + 1} ticks");
+        for (int i = 0; i < 2000; i++) FactionRules.Tick(s, site, new[] { Team });
+        Assert.Equal(d.Levels.Count - 1, s.Level, "a town at last");
+        Assert.True(s.Strength <= TownRules.StrengthCap(site, s) + 1e-6, "strength capped by the buildings");
         // Relations drift back towards the base.
         FactionRules.ChangeRelation(s, Team, 20);
         double r0 = FactionRules.Relation(s, Team);
-        FactionRules.Tick(s, new[] { Team });
+        FactionRules.Tick(s, site, new[] { Team });
         Assert.Near(r0 - d.Drift, FactionRules.Relation(s, Team), 1e-6, "relation drifts towards the base");
         // Goal: a hostile raider clan with strength plans a raid.
-        var clan = FactionRules.Create(2, "raiders", Seed);
+        var clan = FactionRules.Create(sites.First(q => q.Archetype == "raiders"), Seed);
         clan.Strength = 100;
-        FactionRules.Tick(clan, new[] { Team });
+        FactionRules.Tick(clan, sites.First(q => q.Archetype == "raiders"), new[] { Team });
         Assert.Equal(FactionStance.Hostile, FactionRules.Stance(clan, Team), "clan hostile by default");
         Assert.Equal("raid", clan.Goal, "clan plans a raid");
         Assert.True(FactionRules.WantsRaid(clan, Team, 5000, 0.0), "raids on a low roll");
@@ -293,7 +292,8 @@ public static class FactionTests
         clan.LastRaidAt = 4900;
         Assert.False(FactionRules.WantsRaid(clan, Team, 5000, 0.0), "not within the cooldown");
         Assert.False(FactionRules.WantsRaid(s, Team, 5000, 0.0), "farmers never raid");
-        Assert.True(FactionRules.RaidSize(clan) >= d.Raid.Min && FactionRules.RaidSize(clan) <= d.Raid.Max, "raid size");
+        clan.Strength = 40;
+        Assert.Near(40 / d.Raid.StrengthPerRaider, FactionRules.RaidPoints(clan), 1e-9, "raid points from the strength");
     }
 
     static void VisitTrade()
@@ -366,17 +366,20 @@ public static class FactionTests
     {
         var w = Setup("raiders");
         var s = w.A.FactionStates.Get(w.Site.Id);
+        var tf = w.Tc.GetFootprint();
+        for (int i = 0; i < 12; i++) w.A.SpawnWorker(Team, tf.CenterX - 6 - i, tf.Z1 + 3);
+        for (int i = 0; i < 9; i++) w.A.Buildings.Add(new Building { Def = VillageRules.House, X = (int)tf.X0 - 20 + i * 5, Z = (int)tf.Z1 + 12, Team = Team });
         int before = w.A.Units.All.Count(u => CombatRules.IsHostile(u));
+        w.A.RaidOf(Team).Count = 9; // not the first raid
         w.A.Handle(Me, new DebugFactionCommand(w.Site.Id, "raid"));
         var raiders = w.A.FactionRaiders.ToList();
-        Assert.True(raiders.Count >= FactionDatabase.Data.Raid.Min, $"raiders came ({raiders.Count})");
+        Assert.True(raiders.Count >= 1, $"raiders came ({raiders.Count})");
         Assert.True(raiders.All(u => CombatRules.IsBanditKind(u.Kind)), "as bandits (0.33: an organised troop of the bandit kinds)");
-        Assert.True(raiders.Any(u => u.Kind == WarbandRules.BanditWarrior), "0.33: warriors lead the raid");
-        var tf = w.Tc.GetFootprint();
+        Assert.True(raiders.Count <= EnemyDatabase.Raids.SmallUnits, "a small village without soldiers: only a few weak ones");
         foreach (var u in raiders)
-            Assert.True(Math.Sqrt((u.X - tf.CenterX) * (u.X - tf.CenterX) + (u.Z - tf.CenterZ) * (u.Z - tf.CenterZ)) <= FactionDatabase.Data.Raid.Distance + 6, "near the town centre");
+            Assert.True(Math.Sqrt((u.X - tf.CenterX) * (u.X - tf.CenterX) + (u.Z - tf.CenterZ) * (u.Z - tf.CenterZ)) <= EnemyDatabase.Raids.SpawnDistance + 6, "near the town centre");
         Assert.Equal(1, s.Raids, "raid counted");
-        Assert.True(w.Sink.Of<NoticeEvent>().Any(n => n.Warning && n.Text.StartsWith("Überfall!")), "German warning");
+        Assert.True(w.Sink.Of<NoticeEvent>().Any(n => n.Warning && n.Text.StartsWith("Überfall aus")), "German warning: " + string.Join(" | ", w.Sink.Of<NoticeEvent>().Select(n => n.Warning + n.Text)));
         // They walk towards the town centre at once (bandit raid rules).
         double d0 = raiders.Average(u => Math.Sqrt((u.X - tf.CenterX) * (u.X - tf.CenterX) + (u.Z - tf.CenterZ) * (u.Z - tf.CenterZ)));
         Run(w, 10);
@@ -384,12 +387,14 @@ public static class FactionTests
         double d1 = now.Average(u => Math.Sqrt((u.X - tf.CenterX) * (u.X - tf.CenterX) + (u.Z - tf.CenterZ) * (u.Z - tf.CenterZ)));
         Assert.True(d1 < d0 - 5, $"raiders walk to the village ({d0:0} -> {d1:0} m)");
         // After the raid they go home and vanish.
-        Run(w, GameAuthority.RaidSeconds + 160);
+        Run(w, WarbandRules.RaidSeconds + 200);
         Assert.Equal(0, w.A.FactionRaiders.Count(), "raiders gone after the raid");
         // Automatic raids: off by default in the tests; on, a hostile clan raids sooner or later.
         w.A.FactionRaids = true;
         s.LastRaidAt = -1e9;
         s.Strength = 100;
+        var colony = w.A.RaidOf(Team); // established: size above, age here
+        (colony.Since, colony.EndedAt) = (-1e9, -1e9);
         for (int i = 0; i < 40 && s.Raids < 2; i++) Run(w, FactionDatabase.Data.TickSeconds);
         Assert.Equal(2, s.Raids, "a hostile clan raids by itself");
         w.A.ClearRaiders();
@@ -433,16 +438,13 @@ public static class FactionTests
         Assert.True(mirror.Factions.Get(site.Id)?.Contacted.Contains(Team) == true, "late joiner gets the factions");
         mirror.Deliver(new FactionStateEvent(new FactionState { Id = site.Id, Archetype = "farmers", Trades = 7 }));
         Assert.Equal(7, mirror.Factions.Get(site.Id).Trades, "state event mirrored");
-        // An old save (no factions.json) gets every settlement; one with buildings on it is given up.
+        // A new world gets every settlement.
         var old = new FactionStore();
         old.Load(Path.Combine(Program.TempRoot, "no_such_folder"));
         Assert.False(old.FromFile, "no file");
         var gen = Gen();
         var a2 = new GameAuthority(new WorldChanges(Seed), new PileStore(), new NoNodes()) { Settlements = gen.Factions, FactionStates = old, Sink = new Sink() };
-        var f = Footprint.Of(BuildingDatabase.Get(VillageRules.House), (int)site.X + 3, (int)site.Z + 3, 0);
-        a2.Buildings.Add(new Building { Def = VillageRules.House, X = f.X0, Z = f.Z0 });
         Assert.Equal(gen.Factions.Sites.Count, a2.EnsureFactionStates(), "every settlement gets a faction");
-        Assert.True(old.Get(site.Id).Abandoned, "a settlement under player buildings is given up");
-        Assert.False(old.All.Where(x => x.Id != site.Id).Any(x => x.Abandoned), "the others stand");
+        Assert.False(old.All.Any(x => x.Abandoned), "all stand");
     }
 }

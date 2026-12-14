@@ -68,14 +68,11 @@ public static class Playtest36HTests
     static void Scout()
     {
         Load();
-        Assert.True(WarbandRules.ScoutRaid(0, 1) && WarbandRules.ScoutRaid(0, 4), "first age, days 1-4: scout");
-        Assert.False(WarbandRules.ScoutRaid(0, 5), "day 5: the real raid");
-        Assert.False(WarbandRules.ScoutRaid(1, 2), "Dorf: the real raid");
         var k = EnemyDatabase.Get(WarbandRules.BanditScout);
         var w = EnemyDatabase.Get(WarbandRules.BanditWarrior);
         Assert.True(k != null && k.Health < w.Health && k.Damage < w.Damage, "the scout is weak");
         Assert.True(CombatRules.IsBanditKind(WarbandRules.BanditScout), "raids like a bandit");
-        Assert.True(WarbandRules.TextScout("Grauwolf-Clans", "Wolfsklamm").Contains("Späher"), "notice text");
+        Assert.True(ThreatRules.TextArrived(new RaidPlan { Scouts = 1 }, "", "Osten", false).Contains("Späher"), "notice text");
         var bandits = EventDatabase.Get("event.bandit_scouts");
         var lone = EventDatabase.Get("event.bandit_lone_scout");
         Assert.True(bandits.Conditions.MinDay >= 6, "three bandits only from day 6");

@@ -45,6 +45,8 @@ public sealed class BuildingDef
     public string Station { get; set; }
     /// <summary>Storage slots (chest), 0 = no storage.</summary>
     public int StorageSlots { get; set; }
+    /// <summary>Most of one product a workplace holds before its output is full (0 = TransportRules.DefaultOutputCap).</summary>
+    public int OutputCap { get; set; }
     /// <summary>Light radius in metres (campfire), 0 = none.</summary>
     public float LightRadius { get; set; }
     /// <summary>Power drawn while working, in kW (stage 24); 0 = needs no power.</summary>
@@ -317,9 +319,9 @@ public sealed class Building
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public HashSet<string> Disabled { get; set; }
 
-    /// <summary>0.36: capacity level of a store (town centre, Lager; +30 % each); null = world from before 0.36 (converted on load).</summary>
-    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    public int? StoreLevel { get; set; }
+    /// <summary>Capacity level of a store (town centre, Lager; +50 % each).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int StoreLevel { get; set; }
 
     /// <summary>0.36: "Lade-/Entladezeit" level of a Lager (0..2).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
@@ -356,6 +358,9 @@ public sealed class Building
     /// <summary>0.39: built (or placed) before the wood prices doubled, or given for free: gives back the old wood amount (BuildPriceRules).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool OldPrice { get; set; }
+    /// <summary>Rebuilt from a ruin for half the price (and gives back no more than that).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Rebuilt { get; set; }
     /// <summary>0.40: "Fokus" level of a mine (0..3, also older saves 0): each doubles its ore share (FocusRules).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public int FocusLevel { get; set; }
@@ -411,6 +416,7 @@ public sealed class Building
         FuelOrder = FuelOrder == null ? null : new List<string>(FuelOrder), // 0.39
         WoodReserve = WoodReserve,
         OldPrice = OldPrice, // 0.39
+        Rebuilt = Rebuilt,
         FocusLevel = FocusLevel, // 0.40
         UpgradeQueue = UpgradeQueue,
     };
@@ -429,6 +435,9 @@ public sealed class BuildingStore
     /// </summary>
     public static readonly IReadOnlySet<string> RemovedDefs = new HashSet<string>(StringComparer.Ordinal)
         { "building.cellar", "building.conveyor", "building.inserter", "building.sorter" };
+
+    /// <summary>What enemies left of destroyed buildings (src/Game/Ruins.cs).</summary>
+    public RuinStore Ruins { get; } = new();
 
     readonly Dictionary<long, Building> _byId = new();
     long _nextId = 1;
@@ -520,7 +529,6 @@ public sealed class BuildingStore
     /// <summary>Adds a new building with the next id (authority side) and raises Added.</summary>
     public Building Add(Building building)
     {
-        if (building.StoreLevel == null && StoreRules.IsStore(BuildingDatabase.Get(building.Def))) building.StoreLevel = 0; // 0.36: new stores start at level 0 (null = old world, converted)
         building.Id = _nextId++;
         _byId[building.Id] = building;
         IndexNew(building); // 0.19: spatial index (Near)
@@ -543,6 +551,16 @@ public sealed class BuildingStore
         if (existed) Changed?.Invoke(building);
         else Added?.Invoke(building);
         return building;
+    }
+
+    /// <summary>Turns a placed building in place (a tower's door) and raises Changed.</summary>
+    public void Turn(Building b, int rotation)
+    {
+        if (b == null || b.Rotation == rotation) return;
+        b.Rotation = rotation;
+        _version++;
+        _layout++;
+        Changed?.Invoke(b);
     }
 
     public bool Remove(long id)
@@ -759,7 +777,7 @@ public static class BuildRules
     }
 
     /// <summary>0.39: stockpile view and backpack as the places of the shared payment rules (PayRules).</summary>
-    static PaySource Purse(Inventory inv, IReadOnlyDictionary<string, int> stock) =>
+    public static PaySource Purse(Inventory inv, IReadOnlyDictionary<string, int> stock) =>
         new(item => VillageRules.CountIn(stock, item), item => PayRules.PackCount(inv, item)); // 0.15: Nahrung = the points of the food items
 
     public static bool CanAfford(BuildingDef def, Inventory inv, IReadOnlyDictionary<string, int> stock = null) =>

@@ -11,7 +11,7 @@ namespace Gnomeworks.UI;
 
 /// <summary>
 /// Window of a village building (0.11): town centre and storehouse, opened centred on the screen when
-/// the player uses the building (Main.OnBuildingUsed), together with the inventory. Left: the team's
+/// the player uses the building (Main.OpenBuildingWindow), together with the inventory. Left: the team's
 /// stockpile and "Alles einlagern" (VillageDepositCommand: every resource and food item of the
 /// inventory goes into the stockpile; food becomes Nahrung). Right (town centre only): "Arbeiter
 /// ausbilden" with cost, population, the amount selector, "Ausbilden" (TrainUnitCommand) and the
@@ -712,6 +712,7 @@ public partial class VillageWindow : Control
         var counts = new int[JobRules.CategoryCount];
         foreach (var u in _session?.Units?.All ?? (IEnumerable<Unit>)Array.Empty<Unit>())
             if (u.Team == Team && JobRules.CategoryOf(u, id => BuildingDatabase.Get(_store.Get(id)?.Def)) is { } c) counts[(int)c]++;
+        RefreshPorters();
         var parts = new List<string>();
         var summary = new List<string>();
         var prios = new int[JobRules.CategoryCount];
@@ -726,11 +727,11 @@ public partial class VillageWindow : Control
         _jobs.ShowState(prios, counts, _session?.Actions != null);
         // 0.17: a holding rule sets the priority of a category ("Holz Sehr hoch (Regel)"); the level line and the rules window.
         var rules = _village.RulesOf(Team);
-        var ov = IntelligenceRules.Overrides(rules, rules?.Level ?? IntelligenceRules.BaseLevel);
+        var ov = IntelligenceRules.Overrides(rules, rules?.Level ?? IntelligenceRules.StartLevel);
         for (int i = 0; i < JobRules.CategoryCount; i++)
             if (ov[i] >= 0) summary[i] = $"{JobRules.NameOf((JobCategory)i)} {JobRules.PriorityText(ov[i])} (Regel)";
-        int intelLevel = rules?.Level ?? IntelligenceRules.BaseLevel;
-        _intelLine.Text = IntelligenceRules.Summary(rules) + "\n" + IntelligenceRules.Description(intelLevel); // 0.30: what the level means
+        int intelLevel = rules?.Level ?? IntelligenceRules.StartLevel;
+        _intelLine.Text = IntelligenceRules.Summary(rules) + "\n" + IntelligenceRules.Description(intelLevel) + (IntelligenceRules.NextText(intelLevel) is { } next ? "\n" + next : "");
         _intelLine.TooltipText = IntelligenceRules.Tooltip(rules); // 0.30: start of the world and the next level
         _rulesPopup.ShowState(rules, _session?.Actions != null);
         _jobsSummary.Text = "Es gilt: " + string.Join(" · ", summary);
@@ -855,7 +856,7 @@ public partial class VillageWindow : Control
         row.Disabled = !takeable && key != VillageRules.Food; // 0.31: the Nahrung row folds and unfolds
         row.MouseDefaultCursorShape = takeable || key == VillageRules.Food ? CursorShape.PointingHand : CursorShape.Arrow;
         row.TooltipText = takeable ? DisplayTexts.WithFoodPerPiece($"{VillageRules.NameOf(key)} auswählen, um es ins Inventar zu nehmen", key) // 0.36
-            : key == VillageRules.Water ? "Wasser trinkst du am Brunnen (Linksklick) oder an Gewässern; Brunnen füllen den Vorrat auf"
+            : key == VillageRules.Water ? "Wasser trinkst du am Brunnen (Rechtsklick) oder an Gewässern; Brunnen füllen den Vorrat auf"
             : "Summe aller Lebensmittel in Nahrungspunkten – die einzelnen Lebensmittel kannst du entnehmen";
         row.Pressed += () => SelectTake(key);
         var line = CraftingStyle.Quiet(UiTheme.HBox(4));

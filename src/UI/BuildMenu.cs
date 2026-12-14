@@ -129,16 +129,19 @@ public partial class BuildMenu : Control
         header.AddChild(_removeButton);
         header.AddChild(close);
 
-        // Category tabs, then the compact cards of the chosen tab (one row; up to 8 per row).
+        BuildPayLine(col); // what pays for the chosen building (BuildMenuLayout.cs)
+
+        // Category tabs, then the compact cards of the chosen tab (up to 8 per row, fewer beside the open inventory).
         col.AddChild(_placeBox = CraftingStyle.Quiet(UiTheme.VBox(6))); // 0.39: hidden in the demolish tool (a small panel, free view)
         _tabs = CraftingStyle.Quiet(new HFlowContainer { Name = "Tabs" });
         _tabs.AddThemeConstantOverride("h_separation", 4);
         _tabs.AddThemeConstantOverride("v_separation", 4);
         _placeBox.AddChild(_tabs);
-        _cards = CraftingStyle.Quiet(new GridContainer { Columns = 8 });
+        _cards = CraftingStyle.Quiet(new GridContainer { Columns = MaxColumns });
         _cards.AddThemeConstantOverride("h_separation", 6);
         _cards.AddThemeConstantOverride("v_separation", 6);
-        _placeBox.AddChild(_cards);
+        _placeBox.AddChild(_cardScroll);
+        _cardScroll.AddChild(_cards);
         _ageHint = CraftingStyle.Text("Weitere Gebäude im nächsten Zeitalter", 13, UiTheme.TextDim);
         _ageHint.Visible = false;
         _placeBox.AddChild(_ageHint);
@@ -201,6 +204,7 @@ public partial class BuildMenu : Control
         if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null) && VeinHere() is { } vein)
             text = text == null ? VeinRules.Text(vein.Kind, vein.Share) : $"{text}\n{VeinRules.Text(vein.Kind, vein.Share)}"; // 0.34: the ore (iron or coal) of a mine at this spot, at the cursor
         if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null) && FishHere() is { } fish) text = text == null ? fish : $"{text}\n{fish}"; // 0.40: what the water there yields
+        text ??= LinePayHint(); // what the drawn line costs and who pays it (BuildMenuLayout.cs)
         if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null) && GroundHere(out bool poor) is { } ground) // forester, field, well
         {
             text = text == null ? ground : $"{text}\n{ground}";
@@ -301,6 +305,7 @@ public partial class BuildMenu : Control
         if (_session == null) return;
         if (_cardList.Count != BuildingDatabase.All.Count) BuildCards();
         Visible = true;
+        LayOut();
         if (_selected != null) _level = LevelRules.DefaultLevel(_selected, PlayerLevel);
         RefreshCosts();
         UpdateMarkRow(); // 0.39: the key on the button
@@ -405,6 +410,20 @@ public partial class BuildMenu : Control
         if (mode != Mode.Place) HideWayLabels();
         UpdateStatus();
     }
+
+    /// <summary>The turn the building gets at a cell: a tower puts its door on a usable side itself (DoorRules, like the authority).</summary>
+    int DoorSide(int x, int z)
+    {
+        if (!DefenseRules.IsTower(_selected) || _level != 0) return _rotation;
+        var key = (_selected, x, z, _rotation, _session.Buildings.LayoutVersion);
+        if (key == _doorKey) return _doorSide;
+        _doorKey = key;
+        int side = DoorRules.TowerSide(_selected, Footprint.Of(_selected, x, z, _rotation), _rotation, VillageRules.LocalTeam, _session.Buildings, _world.Generator.Height);
+        return _doorSide = side < 0 ? _rotation : side;
+    }
+
+    (BuildingDef, int, int, int, long) _doorKey;
+    int _doorSide;
 
     /// <summary>
     /// Places the chosen building at origin cell (x, z) with the current rotation if the local
@@ -616,6 +635,12 @@ public partial class BuildMenu : Control
         HookActions();
         if (PointerOverride is { } over) _pointer = over;
         using (Gnomeworks.Game.Profiler.Scope("build.costs")) RefreshStaleCosts(CardsPerFrame); // 0.40
+        if (Visible)
+        {
+            LayOut();
+            UpdatePayLine();
+        }
+        PlaceUnitPanels();
         UpdateCursorHint(); // 0.13
         if (!Visible || Current == Mode.None) return;
         var player = _world?.Player;
@@ -682,7 +707,7 @@ public partial class BuildMenu : Control
         _farSpot = _problem == BuildRules.TextTooFar && PlacementDeferred != null && _farOther == null; // 0.13
         if (_farSpot) _problem = null;
         view.WarmSite(_selected); // 0.40
-        view.ShowGhost(_selected, x, z, _rotation, _problem == null, _level, _farSpot); // 0.15: orange while the hero must walk there
+        view.ShowGhost(_selected, x, z, DoorSide(x, z), _problem == null, _level, _farSpot); // 0.15: orange while the hero must walk there
         if (LevelRules.IsConnector(_selected) || StairsPreview != null) UpdateStairsInfo(x, z); // 0.37: heights of stairs (BuildMenuWays.cs)
         if (_selected.Id == FoodRules.Fisher) _world.Fishers?.ShowPreview(_selected, x, z, _rotation, _problem == null); // 0.40: its jetty
         UpdateStatus();
@@ -699,14 +724,14 @@ public partial class BuildMenu : Control
             Rotate();
             return true;
         }
-        if (e.IsActionPressed("move_to"))
+        if (e.IsActionPressed("command"))
         {
             if (RampSelected && CancelRampStart()) return true; // 0.14: first drop the ramp's start point
             if (LevelSelected && CancelLevelStart()) return true; // 0.37
             SetMode(Mode.None);
             return true;
         }
-        if (!e.IsActionPressed("interact")) return false;
+        if (!e.IsActionPressed("select")) return false;
         if (e is InputEventMouse m) _pointer = m.Position;
         if (Current == Mode.Place && RampSelected) // 0.14 (BuildMenuRamp.cs)
         {
@@ -827,9 +852,8 @@ public partial class BuildMenu : Control
             _tabs.AddChild(tab);
             _tabList.Add((category, tab));
         }
-        // Same width for every tab (the widest one, up to 8 cards), so switching does not move the panel.
-        int widest = Math.Clamp(BuildingDatabase.All.GroupBy(CategoryOf).Select(g => g.Count()).DefaultIfEmpty(1).Max(), 1, _cards.Columns);
-        _cards.CustomMinimumSize = new Vector2(widest * BuildCard.CardWidth + (widest - 1) * 6, 0);
+        _widestTab = Math.Max(1, BuildingDatabase.All.GroupBy(CategoryOf).Select(g => g.Count()).DefaultIfEmpty(1).Max());
+        LayOut();
         if (_category == null || !_tabList.Any(t => t.Category == _category)) _category = _tabList.Count > 0 ? _tabList[0].Category : null;
         ShowCategory(_category);
     }
@@ -851,6 +875,7 @@ public partial class BuildMenu : Control
         }
         _ageHint.Visible = _cardList.Any(AgeHidden);
         // Lay the cards out right away (tests read card rectangles in the same frame).
+        _cardScroll.ScrollVertical = 0;
         _cards.Notification((int)Container.NotificationSortChildren);
     }
 
@@ -922,6 +947,7 @@ public partial class BuildMenu : Control
         }
         SetStatus(text, warn); // 0.40
         UpdateMarkRow(); // 0.39 (BuildMenuMarks.cs)
+        UpdatePayLine();
         UpdateWayHelp(); // 0.37: help text of the tools of "Wege und Ebenen" (BuildMenuWays.cs)
     }
 

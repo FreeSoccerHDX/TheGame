@@ -182,10 +182,10 @@ public static class MineBody38Tests
         var box = MineBodyRules.BoxesOf(probe, def, ground)[0];
         double cx = (box.X0 + box.X1) * 0.5, cz = (box.Z0 + box.Z1) * 0.5;
         Func<double, double, bool> solid = (x, z) => box.Contains(x, z);
-        Assert.True(TerrainMigrationRules.Standable(ground, cx, cz), "flat fill ground passes the height/slope check alone");
-        Assert.True(!TerrainMigrationRules.Standable(ground, cx, cz, 0f, solid), "but not with the rock fill");
-        var spot = TerrainMigrationRules.SafeSpot(ground, cx, cz, null, 30, 0f, solid);
-        Assert.True(spot is { } s0 && !box.Contains(s0.X, s0.Z) && TerrainMigrationRules.Standable(ground, s0.X, s0.Z),
+        Assert.True(StandSpots.Standable(ground, cx, cz), "flat fill ground passes the height/slope check alone");
+        Assert.True(!StandSpots.Standable(ground, cx, cz, 0f, solid), "but not with the rock fill");
+        var spot = StandSpots.Safe(ground, cx, cz, null, 30, 0f, solid);
+        Assert.True(spot is { } s0 && !box.Contains(s0.X, s0.Z) && StandSpots.Standable(ground, s0.X, s0.Z),
             $"the conversion moves a figure out of the fill ({spot?.X:0.0}, {spot?.Z:0.0})");
 
         // The authority: a mine finished over a worker standing in its fill (and one in its footprint) puts both outside.

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using Gnomeworks.World;
 
@@ -29,6 +30,7 @@ public sealed class BiomeMap
     readonly double _minX, _minZ;
     readonly int _nx, _nz;
     readonly Func<(double X, double Z)> _start;
+    readonly Func<double, double, bool> _land;
     readonly double _warmth, _moisture, _wave;
     readonly Perlin2D _temp, _moist, _warpX, _warpZ, _fineX, _fineZ, _trail;
     readonly Lazy<Table> _table;
@@ -47,7 +49,9 @@ public sealed class BiomeMap
     /// <param name="start">The world's start; asked once, on first use.</param>
     /// <param name="warmth">Shift of the temperature of the whole world (0 = mixed, +0.2 = hot, -0.2 = cold).</param>
     /// <param name="moisture">The same for the moisture.</param>
-    public BiomeMap(int seed, double minX, double maxX, double minZ, double maxZ, Func<(double X, double Z)> start, double warmth = 0, double moisture = 0)
+    /// <param name="land">True where trees can stand (the forest beside the start must not lie in the sea); must not ask the biomes.</param>
+    public BiomeMap(int seed, double minX, double maxX, double minZ, double maxZ, Func<(double X, double Z)> start, double warmth = 0, double moisture = 0,
+        Func<double, double, bool> land = null)
     {
         _seed = seed;
         _minX = minX;
@@ -55,6 +59,7 @@ public sealed class BiomeMap
         _nx = (int)Math.Ceiling((maxX - minX) / Region);
         _nz = (int)Math.Ceiling((maxZ - minZ) / Region);
         _start = start;
+        _land = land;
         _warmth = warmth;
         _moisture = moisture;
         // One full cycle cold–mild–hot–mild: the extremes lie a quarter of it from the start.
@@ -148,21 +153,30 @@ public sealed class BiomeMap
     {
         var (wx, wz) = Warp(a.StartX, a.StartZ);
         int home = Nearest(a, wx, wz, Cell(wx, wz));
-        int forest = -1;
-        double best = double.MaxValue;
         for (int c = 0; c < a.Biome.Length; c++)
         {
-            double dx = a.X[c] - wx, dz = a.Z[c] - wz, dist = Math.Sqrt(dx * dx + dz * dz);
-            if (dist > MildInner + Region + 150) continue;
-            if (a.Biome[c] is not (Biome.Grassland or Biome.Forest) ) a.Biome[c] = dx + dz > 0 ? Biome.Grassland : Biome.Forest;
-            if (c == home) continue;
-            // Distance from the start to the border with this region.
-            double hx = a.X[home] - wx, hz = a.Z[home] - wz;
-            double sx = a.X[c] - a.X[home], sz = a.Z[c] - a.Z[home];
-            double border = (dist * dist - (hx * hx + hz * hz)) / (2 * Math.Sqrt(sx * sx + sz * sz));
-            // Not on top of the first houses: at least about 90 m away if there is a choice.
-            double rank = border < 90 ? 1000 - border : border;
-            if (rank < best) (best, forest) = (rank, c);
+            double dx = a.X[c] - wx, dz = a.Z[c] - wz;
+            if (Math.Sqrt(dx * dx + dz * dz) > MildInner + Region + 300) continue;
+            if (a.Biome[c] is not (Biome.Grassland or Biome.Forest)) a.Biome[c] = dx + dz > 0 ? Biome.Grassland : Biome.Forest;
+        }
+        // The forest: the region with a good piece of land nearest to the start, but not on top of the first houses.
+        var ground = new Dictionary<int, (int Spots, double Near)>();
+        for (double r = 30; r <= 600; r += 30)
+            for (int k = 0; k < 36; k++)
+            {
+                double x = a.StartX + Math.Cos(k * Math.Tau / 36) * r, z = a.StartZ + Math.Sin(k * Math.Tau / 36) * r;
+                if (_land != null && !_land(x, z)) continue;
+                var (vx, vz) = Warp(x, z);
+                int c = Nearest(a, vx, vz, Cell(vx, vz));
+                if (c == home) continue;
+                ground[c] = ground.TryGetValue(c, out var g) ? (g.Spots + 1, g.Near) : (1, r);
+            }
+        int forest = -1;
+        double best = double.MaxValue;
+        foreach (var (c, g) in ground)
+        {
+            double rank = (g.Near < 90 ? 600 : g.Near) + Math.Max(0, 24 - g.Spots) * 30;
+            if (rank < best || rank == best && c < forest) (best, forest) = (rank, c);
         }
         a.Biome[home] = Biome.Grassland;
         if (forest >= 0) a.Biome[forest] = Biome.Forest;

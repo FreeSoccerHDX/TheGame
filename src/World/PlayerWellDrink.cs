@@ -5,7 +5,7 @@ using Gnomeworks.Net;
 
 namespace Gnomeworks.World;
 
-// 0.31: drinking at a well. A left click on a finished well walks the hero there (StartUsing); Main sends a
+// 0.31: drinking at a well. A right click on a finished well walks the hero there (StartUsing); Main sends a
 // TownDrinkCommand for the well (MainWell.cs) and the authority raises the water over a few seconds for free
 // (GameAuthority.TownCentre.cs). Meanwhile the figure stands at the well with a short drinking gesture and the HUD
 // shows "Trinkt am Brunnen" with the water as the bar. Moving ends it (stop command); the authority ends it when full,
@@ -94,8 +94,7 @@ public partial class PlayerCharacter
         }
         // Face the well: scoop with both hands and drink (0.34: CharacterModel.DrinkKeys, no tool swing).
         var f = b.GetFootprint();
-        double dx = f.CenterX - WorldX, dz = f.CenterZ - WorldZ;
-        if (dx * dx + dz * dz > 1e-4) Facing = Mathf.Atan2((float)-dx, (float)-dz);
+        LookAt(f.CenterX, f.CenterZ);
         _working = true;
         ShowTool(CharacterModel.DrinkTool);
         // 0.36: the gesture runs off the time since the drink started, like the authority's sips: each sip of the

@@ -14,9 +14,9 @@ namespace Gnomeworks.Net;
 // (ObstacleField, PlayerNavigation).
 //
 // Hit points: Building.Damage (hit points lost; synced with the building upserts only when it changes, batched
-// by MarkBuildingDirty). Walls, gates and towers fall at 0 (removed, BuildingRemovedEvent); every other building
-// only drops to DefenseRules.MinHealthOther - the town centre and houses are never destroyed (losing the town
-// centre would end the village: stockpile, training, the hero's respawn point). Damaged finished buildings get a
+// by MarkBuildingDirty). At 0 a building falls (GameAuthority.Ruins.cs: walls, gates and towers vanish, the others leave
+// a ruin); only the town centre (stockpile, training, the hero's respawn point) and platforms stop at
+// DefenseRules.MinHealthOther, out of order until they are repaired. Damaged finished buildings get a
 // repair job under "Bauen" (workers: BuildStep; the hero: HeroBuildCommand) that costs RepairShare of the
 // building's cost for a full repair, paid from the stockpile in whole items as it adds up.
 //
@@ -99,7 +99,7 @@ public sealed partial class GameAuthority
                 {
                     var (ox, oz) = UnitRules.FormationOffset(i, n);
                     var u = Units.Get(SpawnEnemy(CombatRules.Bandit, r.X + ox * 1.6, r.Z + oz * 1.6, r.X, r.Z));
-                    if (u != null) u.Source = (long)Math.Floor(Changes.Now - EnemyDatabase.Mode(EnemyMode).RaidAfterSeconds - 1); // raids at once
+                    if (u != null) MakeRaider(u); // raids at once
                 }
                 return true;
             default:
@@ -146,6 +146,7 @@ public sealed partial class GameAuthority
         int placed = 0, replaced = 0;
         var line = new List<Building>(); // 0.36: the whole line goes out in one event (BuildingsPlacedEvent)
         bool shortOf = false, far = false;
+        var paid = new List<PayPart>(); // of the whole line
         // 0.38: a path line may be wider and fills its diagonal steps (PathLines.Cells); walls stay one cell.
         var cells = WayRules.IsStrip(def) ? PathLines.Cells(c.X0, c.Z0, c.X1, c.Z1, c.Width) : DefenseRules.LineCells(c.X0, c.Z0, c.X1, c.Z1);
         if (PierRules.IsPier(def)) // 0.40: connected to the shore, built outward (GameAuthority.Piers.cs)
@@ -171,7 +172,7 @@ public sealed partial class GameAuthority
                 shortOf = true;
                 break;
             }
-            PayBuildCost(team, def, p.Inventory);
+            PayRules.Merge(paid, PayBuildCost(team, def, p.Inventory));
             replaced += ReplaceWalls(def, f, team); // 0.31: a stone wall line over a palisade replaces it in place
             var building = new Building
             {
@@ -191,9 +192,13 @@ public sealed partial class GameAuthority
             // 0.36: one event for the whole line (one packet, one sound on the placing client), then the sites call workers.
             Sink?.Broadcast(new BuildingsPlacedEvent(line.Select(b => b.Clone()).ToList(), netId));
             foreach (var b in line)
+            {
+                TurnTowersAt(b);
                 if (b.Construction != null) OnSitePlaced(b);
+            }
         }
         if (placed > 0) SyncInventory(netId, p);
+        TellPaid(netId, paid);
         if (placed == 0)
             BuildRejected(netId, shortOf ? $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, p.Inventory, Village?.Of(team))}" : far ? BuildRules.TextTooFar : DefenseRules.TextNoWall);
         else if (shortOf) BuildRejected(netId, string.Format(DefenseRules.TextWallShort, placed));
@@ -233,7 +238,7 @@ public sealed partial class GameAuthority
 
     // ---------------------------------------------------------------- hit points
 
-    /// <summary>Damage to a building by an enemy (or a test): walls, gates and towers fall at 0, others stop at MinHealthOther. True = destroyed.</summary>
+    /// <summary>Damage to a building by an enemy (or a test): it falls at 0 (GameAuthority.Ruins.cs), only the town centre and platforms stop at MinHealthOther. True = destroyed.</summary>
     public bool HurtBuilding(Building b, float amount, long byUnit)
     {
         if (b == null || !(amount > 0) || Buildings.Get(b.Id) != b) return false;
@@ -244,35 +249,19 @@ public sealed partial class GameAuthority
         float before = b.Damage;
         b.Damage = Math.Min(cap, b.Damage + amount);
         float dealt = b.Damage - before;
-        bool destroyed = DefenseRules.Destructible(def) && b.Damage >= max - 1e-3f;
+        bool destroyed = RuinRules.Falls(def) && b.Damage >= max - 1e-3f;
         if (dealt <= 0 && !destroyed) return false;
         var f = b.GetFootprint(def);
         SendNear(new BuildingHitEvent(b.Id, byUnit, dealt, destroyed, f.CenterX, f.CenterZ), f.CenterX, f.CenterZ);
         if (byUnit != 0) DefenseNotice($"hit:{VillageRules.TeamOf(b)}", DefenseRules.TextWallHit);
         if (destroyed) DestroyBuilding(b, def);
-        else MarkBuildingDirty(b);
+        else
+        {
+            MarkBuildingDirty(b);
+            if (def?.Id == VillageRules.TownCenter && DefenseRules.Wrecked(b)) DefenseNotice($"towncentre:{VillageRules.TeamOf(b)}", RuinRules.TextTownCentre);
+        }
         BuildingHit?.Invoke(b, dealt, destroyed);
         return destroyed;
-    }
-
-    void DestroyBuilding(Building b, BuildingDef def)
-    {
-        Buildings.Remove(b.Id);
-        _dirtyBuildings.Remove(b.Id);
-        Sink?.Broadcast(new BuildingRemovedEvent(b.Id, 0));
-        Events?.Publish(new BuildingRemoved(0, b.Id, b.Def));
-        var rest = new List<ItemStack>();
-        foreach (var s in b.Storage ?? new List<SlotData>())
-            if (s != null && !string.IsNullOrEmpty(s.Item) && s.Count > 0) rest.Add(new ItemStack(s.Item, s.Count));
-        if (rest.Count > 0)
-        {
-            var f = b.GetFootprint(def);
-            var pile = Piles.Drop(f.CenterX, f.CenterZ, rest);
-            if (pile != null) Sink?.Broadcast(new PileUpsertEvent(pile.Clone(), 0));
-        }
-        foreach (var key in _repairOwed.Keys.Where(k => k.Item1 == b.Id).ToList()) _repairOwed.Remove(key);
-        _towerStates.Remove(b.Id);
-        DefenseNotice($"destroyed:{b.Def}", string.Format(DefenseRules.TextDestroyed, def?.Name ?? b.Def));
     }
 
     /// <summary>A notice to everybody, at most every DefenseRules.NoticeInterval seconds per key.</summary>
@@ -416,6 +405,7 @@ public sealed partial class GameAuthority
     {
         _defenseClock += dt;
         if (Buildings == null || Units == null) return;
+        HookRuins();
         _towerTimer += dt;
         if (_towerTimer < TowerStep) return;
         double step = _towerTimer;
@@ -672,7 +662,7 @@ public sealed partial class GameAuthority
             break;
         }
         if (stuck == null) return false;
-        var tc = NearestTownCentre(VillageRules.DefaultTeam, u.AnchorX, u.AnchorZ, anyTeam: true);
+        var tc = RaidCentre(u);
         bool side = tc != null;
         double away = 0, awayZ = 0;
         if (side)
@@ -696,7 +686,7 @@ public sealed partial class GameAuthority
 
     Building PickSiegeTarget(Unit u, SiegeState s)
     {
-        var tc = NearestTownCentre(VillageRules.DefaultTeam, u.AnchorX, u.AnchorZ, anyTeam: true);
+        var tc = RaidCentre(u);
         if (tc == null) return null;
         int team = VillageRules.TeamOf(tc);
         var tf = tc.GetFootprint();

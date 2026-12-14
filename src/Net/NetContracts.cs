@@ -89,6 +89,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(DrinkCommand), "drink")]
 [JsonDerivedType(typeof(PlaceBuildingCommand), "build")]
 [JsonDerivedType(typeof(RemoveBuildingCommand), "unbuild")]
+[JsonDerivedType(typeof(RuinCommand), "ruin-do")]
 [JsonDerivedType(typeof(StorageTransferCommand), "store")]
 [JsonDerivedType(typeof(MachineTransferCommand), "machine")]
 [JsonDerivedType(typeof(MachineRecipeCommand), "machine-recipe")]
@@ -159,6 +160,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(TradeCommand), "team-trade")]
 [JsonDerivedType(typeof(HitBuildingCommand), "hit-building")]
 [JsonDerivedType(typeof(DebugInterestCommand), "interest-debug")] // 0.20 interest management (tests)
+[JsonDerivedType(typeof(TransportCommand), "transport")] // carriers
 [JsonDerivedType(typeof(WorkerMindCommand), "worker-mind")] // 0.30 worker intelligence levels 0-2
 [JsonDerivedType(typeof(TrainTroopsCommand), "troop-train")] // 0.30 military (GameAuthority.Military.cs)
 [JsonDerivedType(typeof(TroopCommand), "troop")]
@@ -217,6 +219,8 @@ public sealed record PlaceBuildingCommand(string Def, int X, int Z, int Rotation
 /// down over time (Building.Demolish, DemolishRules): the command starts it, Cancel = true stops it; Timed = null uses the
 /// authority's default (GameAuthority.TimedDemolish: on in the game, off for the scripted cleanups of test runs).
 /// </summary>
+/// <summary>Rebuilds a ruin at half the price (Rebuild) or clears it away; Id 0 = every ruin of the own team (GameAuthority.Ruins.cs).</summary>
+public sealed record RuinCommand(long Id, bool Rebuild) : GameCommand;
 public sealed record RemoveBuildingCommand(long Id, bool Cancel = false, bool? Timed = null) : GameCommand;
 /// <summary>
 /// Move items between the own inventory and a storage building in reach (stage 22). IntoStorage:
@@ -417,6 +421,14 @@ public sealed record DebugEventCommand(string Id, string Op = "fire") : GameComm
 public sealed record SetWorkerRulesCommand(List<WorkerRule> Rules) : GameCommand;
 /// <summary>0.30: holds own workers at a level (Cap 0..2) or lets them act on the team's level (Cap -1); Unit.Mind (GameAuthority.WorkerMind.cs).</summary>
 public sealed record WorkerMindCommand(List<long> Units, int Cap) : GameCommand;
+/// <summary>
+/// Carriers (GameAuthority.Transport.cs). Op Send: Units (none = the nearest free worker) carry for the building Target;
+/// Role: Units become carriers (Value 1) or do other work again (0); Count: the village keeps Value carriers (-1 = decides itself).
+/// </summary>
+public sealed record TransportCommand(string Op, long Target = 0, List<long> Units = null, int Value = 0) : GameCommand
+{
+    public const string Send = "send", Role = "role", Count = "count";
+}
 /// <summary>0.18 tests: "load" the scripts of Mod (GameAuthority.ScriptCatalogue, also switched-off mods), "unload" them, or queue "hook" Hook now (needs debug commands).</summary>
 public sealed record DebugScriptCommand(string Op, string Mod = null, string Hook = null) : GameCommand;
 /// <summary>0.19: a chat line; text starting with '/' is an admin command (checked by the authority, GameAuthority.Admin.cs).</summary>
@@ -461,6 +473,8 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(InventorySyncEvent), "inv")]
 [JsonDerivedType(typeof(ItemsGainedEvent), "gain")]
 [JsonDerivedType(typeof(NoticeEvent), "notice")]
+[JsonDerivedType(typeof(HeroGearEvent), "hero-gear")]
+[JsonDerivedType(typeof(CostPaidEvent), "paid")]
 [JsonDerivedType(typeof(WorkStoppedEvent), "stop")]
 [JsonDerivedType(typeof(CraftQueueEvent), "craftq")]
 [JsonDerivedType(typeof(VitalsEvent), "vitals")]
@@ -504,6 +518,8 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(TroopArrowEvent), "troop-arrow")] // 0.30 military
 [JsonDerivedType(typeof(WaypointsEvent), "waypoints")] // 0.32 map waypoints
 [JsonDerivedType(typeof(UnitStrikeEvent), "unit-strike")] // 0.32 combat timing: an enemy starts an attack
+[JsonDerivedType(typeof(RaidWarningEvent), "raid-warning")]
+[JsonDerivedType(typeof(RuinEvent), "ruin")]
 [JsonDerivedType(typeof(CampsEvent), "camps")] // 0.34 bandit camps (GameAuthority.Conquest.cs)
 [JsonDerivedType(typeof(SiegeHitEvent), "siege-hit")] // 0.34 blows on camps and settlement buildings
 [JsonDerivedType(typeof(BuildingsPlacedEvent), "bld-line")] // 0.36 a whole drawn wall/fence line in one event
@@ -543,6 +559,10 @@ public sealed record InventorySyncEvent(List<SlotData> Slots, List<SlotData> Gea
 public sealed record ItemsGainedEvent(string Item, int Count, ResourceId? From) : GameEvent;
 /// <summary>To the owner: a short message ("Inventar voll – liegt am Boden"); Warning = shown as warning.</summary>
 public sealed record NoticeEvent(string Text, bool Warning) : GameEvent;
+/// <summary>To the owner: he put on, took off or broke a piece of gear (its sound; not sent on joining or loading).</summary>
+public sealed record HeroGearEvent(GearChange Change, string Item) : GameEvent;
+/// <summary>To the player who placed something: what it cost and how much of it came from the stockpile and from his backpack.</summary>
+public sealed record CostPaidEvent(List<PayPart> Parts) : GameEvent;
 /// <summary>To the owner: the authority refused or ended work on a node (out of reach, no tool, gone); the client stops gathering it.</summary>
 public sealed record WorkStoppedEvent(ResourceId Node, string Reason) : GameEvent;
 /// <summary>To the owner: the complete crafting queue after a change (queued, unit finished, cancelled).</summary>
@@ -560,6 +580,8 @@ public sealed record BuildingUpsertEvent(Building Building, int ByNetId) : GameE
 /// </summary>
 public sealed record BuildingsPlacedEvent(List<Building> Buildings, int ByNetId) : GameEvent;
 /// <summary>To everybody: a building is gone (torn down by <paramref name="ByNetId"/>).</summary>
+/// <summary>A ruin came about (Fresh: it burns), or with Ruin null it is gone.</summary>
+public sealed record RuinEvent(long Id, Ruin Ruin, bool Fresh = false) : GameEvent;
 public sealed record BuildingRemovedEvent(long Id, int ByNetId) : GameEvent;
 /// <summary>To everybody, every GameAuthority.TimeSyncInterval seconds: world time and weather (stage 29).</summary>
 public sealed record TimeEvent(WorldClockSync Clock) : GameEvent;
@@ -690,6 +712,9 @@ public sealed record AdminStateEvent(List<int> Admins) : GameEvent;
 public sealed record CommandListEvent(List<CommandInfo> Commands, List<string> Permissions, List<string> Groups,
     Dictionary<string, List<string>> Values) : GameEvent;
 
+/// <summary>To the raided team: a raid from (X, Z) arrives in Seconds, seen in the direction Wind, of the rough size Size; Seconds 0 = it is there or called off.</summary>
+public sealed record RaidWarningEvent(double Seconds, double X, double Z, string Wind, string Size) : GameEvent;
+
 /// <summary>0.17 NPC factions (GameAuthority.Factions.cs): Visit = the hero arrived at settlement Faction (first contact of
 /// the team); Trade = one trade of offer Offer from the team's stockpile. The authority checks reach, stance, stock and room.</summary>
 public sealed record FactionCommand(int Faction, FactionAction Action, int Offer = -1) : GameCommand;
@@ -749,6 +774,8 @@ public sealed class WorldSnapshot
     public List<NodeStateEntry> Nodes { get; set; } = new();
     public List<ItemPile> Piles { get; set; } = new();
     public List<Building> Buildings { get; set; } = new();
+    /// <summary>Ruins of destroyed buildings (BuildingStore.Ruins).</summary>
+    public List<Ruin> Ruins { get; set; }
     /// <summary>Placed entities (stage 5).</summary>
     public List<Entity> Entities { get; set; } = new();
     /// <summary>Active data mods of the server (stage 5); the client refuses to join on a mismatch.</summary>

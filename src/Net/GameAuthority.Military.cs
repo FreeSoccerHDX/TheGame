@@ -181,7 +181,6 @@ public sealed partial class GameAuthority
             MilitaryRefuse(netId, MilitaryRules.TextNotTroopBuilding, $"train {c.Kind} at #{b.Id}");
             return;
         }
-        EnsureTroopRules(); // 0.33: saves from before 0.33 keep what they could train (GameAuthority.Warbands.cs)
         if (MilitaryRules.TroopLock(kind, Tech?.Of(team)) is { } locked) // 0.33: the kind needs its research
         {
             MilitaryRefuse(netId, locked, $"train {kind.Id} at #{b.Id} (locked)");
@@ -686,9 +685,10 @@ public sealed partial class GameAuthority
                 var t = Units.Get(u.Target);
                 if (t == null || !IsTroopTarget(u, t) || Dist(u.X, u.Z, t.X, t.Z) > MilitaryRules.OrderedChaseLimit)
                 {
-                    TroopIdle(u);
+                    AttackEnded(u, t?.Id ?? 0); // the next enemy close by, else it guards here
                     return;
                 }
+                (u.GoalX, u.GoalZ) = (t.X, t.Z); // where the order ends when it dies
                 s.Target = t.Id;
                 Fight(u, b, s, def, t, canMove: true, dt);
                 return;

@@ -502,6 +502,8 @@ public partial class UnitView : Node3D
 
     /// <summary>Where unit <paramref name="id"/> is drawn (world coordinates), or null.</summary>
     public (double X, double Z)? ShownPosition(long id) => _shown.TryGetValue(id, out var s) ? (s.X, s.Z) : null;
+    /// <summary>The direction a unit's figure looks in now (like Unit.Facing; tests).</summary>
+    public float ShownFacing(long id) => _shown.TryGetValue(id, out var s) ? s.Facing : float.NaN;
 
     /// <summary>0.40: height (scene y) a unit is drawn at, or NaN (tests: on the walls, over and under a gate).</summary>
     public float ShownHeight(long id) => _shown.TryGetValue(id, out var s) && s.Visible ? s.Pos.Y : float.NaN;

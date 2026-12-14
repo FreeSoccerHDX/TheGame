@@ -9,7 +9,7 @@
 //   sizeX, sizeZ  footprint in 1 m cells at rotation 0 (sizeX along east, sizeZ along south)
 //                 (0.37: houses and the Lager 4×4, the other former 2×2 village buildings 3×3, the big ones ~1.5×;
 //                 0.39: Kriegsakademie 6×6, Holzfällerhütte 4×4;
-//                 the 0.36 sizes and the one-time conversion of older worlds are in src/Game/BuildingSizes.cs)
+//                 the footprints the models were drawn for are in src/Game/ModelSizes.cs)
 //   height        height in metres (selection, simple collision)
 //   cost          [{"item", "amount"}] taken from the inventory when placed, refunded when torn down
 //                 (0.13 balance: first-age buildings cost only wood/stone so a new game can start; later
@@ -19,6 +19,8 @@
 //   model         model id for BuildingModels (default: the id)
 //   station       crafting station it provides ("workbench", "campfire"), optional
 //   storageSlots  slots of a storage building (chest), 0 = none
+//   outputCap     pieces of one product a workplace holds before it waits for a carrier (missing = 20); level 2
+//                 carriers come when it is reached, level 3 from 75 % (src/Game/Transport.cs)
 //   lightRadius   light radius in metres (campfire), 0 = none
 //   powerUse, powerOutput  power drawn / produced in kW (stage 24); powerRange  pole reach in metres
 //   role          levels (stage 11): "platform" = walkable floor on level +1 (on posts from the ground),
@@ -358,6 +360,7 @@
       "icon": "field.png",
       "buildSeconds": 15,
       "storageSlots": 2,
+      "outputCap": 10,
       "workerSlots": 1,
     },
     {
@@ -377,6 +380,7 @@
       "icon": "mill.png",
       "buildSeconds": 40,
       "storageSlots": 4,
+      "outputCap": 6,
       "workerSlots": 1,
       "powerUse": 15, // 0.16: with power (a pole to a steam engine) it works twice as fast
       "inputs": [
@@ -398,6 +402,7 @@
       "icon": "fisher.png",
       "buildSeconds": 20,
       "storageSlots": 2,
+      "outputCap": 15,
       "workerSlots": 1,
     },
     {
@@ -414,6 +419,7 @@
       "icon": "hunter.png",
       "buildSeconds": 20,
       "storageSlots": 2,
+      "outputCap": 12,
       "workerSlots": 1,
     },
     {
@@ -430,6 +436,7 @@
       "icon": "gatherer.png",
       "buildSeconds": 15,
       "storageSlots": 2,
+      "outputCap": 12,
       "workerSlots": 1,
     },
     {
@@ -472,12 +479,12 @@
       "buildSeconds": 15,
     },
     {
-      // 0.13 mine (src/Game/Mine.cs): workers go inside (hidden), mine slowly and carry their load to the
-      // nearest store. "mine": produces = [{item, perMinute}] per worker (one item per trip, weighted);
+      // 0.13 mine (src/Game/Mine.cs): workers go inside (hidden), mine slowly and pile it up at the
+      // entrance ("storageSlots"). "mine": produces = [{item, perMinute}] per worker (one item per trip, weighted);
       // placement: minRocks rock nodes within rockRange m, or the ground rises minRise m within slopeRange m.
       "id": "building.mine",
       "name": "Mine",
-      "description": "Ein Stollen tief in den Berg. Bis zu drei Arbeiter verschwinden darin, bauen langsam Stein ab und tragen ihn zum nächsten Lager. Muss mit der Rückseite direkt an einer Felswand stehen (der Stollen geht in den Berg). Je nach Ort fördern sie auch Eisenerz oder Kohle (0–35 % der Ladungen; beim Bauen angezeigt, Karte: Ebene „Erz“).",
+      "description": "Ein Stollen tief in den Berg. Bis zu drei Arbeiter verschwinden darin, bauen langsam Stein ab und legen ihn am Eingang bereit; Träger bringen ihn ins Lager. Muss mit der Rückseite direkt an einer Felswand stehen (der Stollen geht in den Berg). Je nach Ort fördern sie auch Eisenerz oder Kohle (0–35 % der Ladungen; beim Bauen angezeigt, Karte: Ebene „Erz“).",
       "category": "Produktion",
       "age": "age.village",
       "sizeX": 5, // 0.37: 5 wide along the rock wall, 4 deep (a 6×6 mine rarely found a wall: MineRules.CliffFit)
@@ -489,6 +496,8 @@
       ],
       "icon": "mine.png",
       "buildSeconds": 30,
+      "storageSlots": 4, // what is mined lies here until a carrier fetches it
+      "outputCap": 40,
       "workerSlots": 3,
       "jobCategory": "stone",
       "mine": {
@@ -506,7 +515,7 @@
     {
       "id": "building.well",
       "name": "Brunnen",
-      "description": "Ein gemauerter Ziehbrunnen. Sein Arbeiter schöpft Wasser ins Dorflager (30 Wasser pro Minute). Dein Held trinkt direkt hier: Linksklick auf den Brunnen. Wird immer besetzt, auch wenn „Nahrung“ aus ist.",
+      "description": "Ein gemauerter Ziehbrunnen. Sein Arbeiter schöpft Wasser ins Dorflager (30 Wasser pro Minute). Dein Held trinkt direkt hier: Rechtsklick auf den Brunnen. Wird immer besetzt, auch wenn „Nahrung“ aus ist.",
       "category": "Nahrung",
       "sizeX": 3,
       "sizeZ": 3,
@@ -539,6 +548,7 @@
       "icon": "pasture.png",
       "buildSeconds": 30,
       "storageSlots": 3,
+      "outputCap": 12,
       "workerSlots": 1,
       "jobCategory": "food",
       "inputs": [
@@ -559,6 +569,7 @@
       "icon": "coop.png",
       "buildSeconds": 15,
       "storageSlots": 3,
+      "outputCap": 12,
       "workerSlots": 1,
       "jobCategory": "food",
       "inputs": [
@@ -651,9 +662,7 @@
       "buildSeconds": 30,
       "way": { "kind": "level" },
     },
-    // 0.40: one stone wall only. The "Steinmauer mit Wehrgang" became the Steinmauer (building.stone_wall, below): the old id
-    // stays loadable ("replacedBy": not in the build menu; placing it builds the Steinmauer, old worlds are converted once,
-    // src/Game/StoneWalls40.cs).
+    // One stone wall only: this id is not in the build menu, placing it builds the Steinmauer ("replacedBy", building.stone_wall below).
     {
       "id": "building.wall_walk",
       "replacedBy": "building.stone_wall",
@@ -677,7 +686,7 @@
     {
       "id": "building.waypoint",
       "name": "Wegpunkt",
-      "description": "Ein kleiner Pfosten mit Fahne. Markiert einen Ort auf Karte (M) und Kompass. Anklicken: Name, Symbol und „Teilen mit“ (nur ich, Clan, Verbündete, alle) einstellen.",
+      "description": "Ein kleiner Pfosten mit Fahne. Markiert einen Ort auf Karte (M) und Kompass. Linksklick: Name, Symbol und „Teilen mit“ (nur ich, Clan, Verbündete, alle) einstellen.",
       "category": "Wege",
       "sizeX": 1,
       "sizeZ": 1,
@@ -957,6 +966,7 @@
       "icon": "sawmill.png",
       "buildSeconds": 30,
       "storageSlots": 4,
+      "outputCap": 40,
       "workerSlots": 2,
       "powerUse": 15, // 0.16: with power it saws twice as fast
       "jobCategory": "wood",
@@ -1167,7 +1177,7 @@
       "age": "age.village",
       "sizeX": 5,
       "sizeZ": 5,
-      "height": 5.0,
+      "height": 3.6,
       "cost": [
         { "item": "item.wood", "amount": 60 },
         { "item": "item.stone", "amount": 30 },
@@ -1204,6 +1214,7 @@
       "buildSeconds": 25,
       "health": 350,
       "storageSlots": 4,
+      "outputCap": 20,
       "workerSlots": 1,
       "jobCategory": "wood",
       "inputs": [
@@ -1228,6 +1239,7 @@
       "buildSeconds": 35,
       "health": 500,
       "storageSlots": 8,
+      "outputCap": 10,
       "workerSlots": 1,
       "jobCategory": "stone",
       "inputs": [
@@ -1242,7 +1254,7 @@
     {
       "id": "building.portal",
       "name": "Portal",
-      "description": "Ein breiter Steinbogen mit leuchtendem Runentor. Ist ein Heimportal gebunden, einfach hineingehen (oder Rechtsklick auf das Portal): Nach kurzem Aufladen geht es los. Anklicken: ein eigenes Portal in Reichweite (400 m) wählen oder das Heimportal binden (immer erreichbar). Eine Reise kostet das Dorflager 100 Nahrung, 10 Stein und 50 Holz, aber erst bei der Abreise; Weggehen oder ein Treffer bricht ab. Forschung macht Reisen billiger und weiter. Ausgewählte Arbeiter und Soldaten: Rechtsklick auf das Portal schickt sie zum Heimportal (je ein Viertel der Gebühr). Nicht in der Nähe feindlicher Dörfer und Banditenlager; Banditen in der Nähe greifen es an und können es zerstören.",
+      "description": "Ein breiter Steinbogen mit leuchtendem Runentor. Ist ein Heimportal gebunden, einfach hineingehen (oder Rechtsklick auf das Portal): Nach kurzem Aufladen geht es los. Linksklick: ein eigenes Portal in Reichweite (400 m) wählen oder das Heimportal binden (immer erreichbar). Eine Reise kostet das Dorflager 100 Nahrung, 10 Stein und 50 Holz, aber erst bei der Abreise; Weggehen oder ein Treffer bricht ab. Forschung macht Reisen billiger und weiter. Ausgewählte Arbeiter und Soldaten: Rechtsklick auf das Portal schickt sie zum Heimportal (je ein Viertel der Gebühr). Nicht in der Nähe feindlicher Dörfer und Banditenlager; Banditen in der Nähe greifen es an und können es zerstören.",
       "category": "Dorf",
       "age": "age.village",
       "sizeX": 6,
@@ -1260,7 +1272,7 @@
     {
       "id": "building.harbour",
       "name": "Hafen",
-      "description": "Steht am Ufer, die Vorderseite zum Wasser, und baut Schiffe aus dem Dorflager: ein Segelboot für 4 oder ein Handelsschiff für 12 Leute. Anklicken und bestellen – Arbeiter („Bauen“) zimmern sie und reparieren beschädigte Schiffe, die in der Nähe liegen.",
+      "description": "Steht am Ufer, die Vorderseite zum Wasser, und baut Schiffe aus dem Dorflager: ein Segelboot für 4 oder ein Handelsschiff für 12 Leute. Mit Linksklick öffnen und bestellen – Arbeiter („Bauen“) zimmern sie und reparieren beschädigte Schiffe, die in der Nähe liegen.",
       "category": "Wasser",
       "age": "age.village",
       "sizeX": 6,

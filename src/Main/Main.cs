@@ -562,12 +562,19 @@ public partial class Main : Node
         BindPortals(); // 0.37 portal window, preview check, trips (MainPortals.cs)
     }
 
-    /// <summary>The player reached a clicked building: open its storage, its machine window or its own station window (centred, with the inventory).</summary>
+    /// <summary>The hero arrived at the building he was sent to: he does there what fits (ClickCommands.HeroAt). No window opens.</summary>
     void OnBuildingUsed(Building building)
     {
         var def = BuildingDatabase.Get(building?.Def);
         if (def == null || _state != State.Playing || _session == null) return;
-        if (VillageBuildingUsed(building, def)) return; // 0.11: sites, town centre, storehouse (MainVillage.cs)
+        if (_world.Player.OpensOnArrival && PlayerCharacter.HasWindow(building, def)) OpenBuildingWindow(building, def); // scripts and tests
+        else HeroAtBuilding(building, def); // MainVillage.cs
+    }
+
+    /// <summary>Opens the building's own window (centred, with the inventory).</summary>
+    void OpenBuildingWindow(Building building, BuildingDef def)
+    {
+        if (OpenVillageBuilding(building, def)) return; // town centre, storehouse, research, troops, work buildings (MainVillage.cs)
         if (PortalUsed(building, def)) return; // 0.37 portal window (MainPortals.cs)
         if (def.StorageSlots > 0 || DefenseRules.IsTower(def) || def.Population > 0 || BuildingUseRules.InfoWindow(def)) // 0.38: Holzfällerhütte (work area); 0.31: the watchtower window (TowerSection); 0.36: houses (who sleeps inside, OccupantsSection)
         {
@@ -736,7 +743,7 @@ public partial class Main : Node
                     if (int.TryParse(parts[0], out int w)) config.Width = config.Height = Math.Clamp(w, 2000, 100000);
                     if (parts.Length > 1 && int.TryParse(parts[1], out int h)) config.Height = Math.Clamp(h, 2000, 100000);
                 }
-                ServerMapType(config, _args.Get("map") ?? cfg.MapType); // 0.40 (MainMapTypes.cs)
+                ServerMapType(config, _args.Get("map") ?? cfg.MapType, _args.Get("land-bridges"), cfg.LandBridges); // MainMapTypes.cs
                 save = SaveSystem.CreateWorld(name, config);
                 ModLoader.SaveWorldSelection(save, ModLoader.Profile); // 0.18
                 SaveSystem.Save(save, null, 0);
@@ -931,6 +938,8 @@ public partial class Main : Node
             AudioManager.Play(Sfx.Drop);
             _hud.Feed.Message($"{drop.Count} × {ItemDatabase.NameOf(drop.Item)} abgelegt");
         }
+        else if (e is HeroGearEvent gear) AudioManager.Play(GearSounds.Of(gear.Change, gear.Item)); // sent to the own hero only
+        else if (e is CostPaidEvent paid) _hud.Feed.Paid(paid.Parts);
     }
 
     void FinishLoading()
@@ -939,8 +948,7 @@ public partial class Main : Node
         _loading.FadeOut();
         _hud.Visible = true;
         _world.InputEnabled = !_overlay.IsOpen;
-        ShowTerrainNotice(); // 0.35: once after the terrain conversion (MainTerrainMigration.cs)
-        ShowSizeNotice(); // 0.37: once after the building size conversion (MainBuildingSizes.cs)
+        ShowNewGroundNotice(); // once after the world got new ground (MainNewGround.cs)
         GD.Print($"[game] '{_worldName}' ready after {_loadingTime:0.00} s, {_world.Terrain.NodeCount} tiles{(_net == NetMode.Client ? $" (client of {_client?.Address})" : "")}");
     }
 
@@ -1420,6 +1428,7 @@ public partial class Main : Node
                 if (role == "a" && InGame && MpRuns("smelt39")) await MpSmelt39(); // 0.39 Schmelze: fuel order, reserve, iron bars (TourSmelt39.cs)
                 if (role == "a" && InGame && MpRuns("economy40")) await MpEconomy40(); // 0.40 goods of a tear-down, steam engine fuels, collective upgrades (TourEconomy40.cs)
                 if (role == "a" && InGame && MpRuns("entrances39")) await MpEntrances39(); // 0.39 turned buildings: archer at the gate, the toolmaker fetches, works inside, carries out (TourEntrances39.cs)
+                if (role == "a" && InGame && MpRuns("doors")) await MpDoors(); // towers turn their door on the server, the guest sees it (TourEntrances.cs)
                 if (role == "a" && InGame && MpRuns("fisher40")) await MpFishing40(); // 0.40 the fisher's boats at the coast; the hero jumps there and back (TourFishing40.cs)
                 if (role == "a" && InGame && MpRuns("biomes")) await MpBiomes(); // saplings in savanna and desert (TourBiomes.cs); the hero jumps there and back
                 if (role == "a" && InGame && MpRuns("heromove40")) await MpHeroMove40(); // 0.40 ways, beside the plot, blows on a fleeing wolf, jump off a wall (TourHeroMove40B.cs)
@@ -1433,6 +1442,7 @@ public partial class Main : Node
             if (role is "mila" or "milb" && InGame) await MpMilitary(role, dir); // 0.30 military (TourMilitary.cs)
             if (role is "sga" or "sgb" && InGame) await MpSiege(role, dir); // 0.33 Reiter, raids, Rammbock (TourCavalry.cs)
             if (role is "cqa" or "cqb" && InGame) await MpConquest(role, dir); // 0.34 camp and settlement sieges (TourConquest.cs)
+            if (role is "twa" or "twb" && InGame) await MpTowns(role, dir); // ruins, raid warning, takeover (TourTowns.cs)
             if (role is "wpa" or "wpb" && InGame) await MpWaypoints(role, dir); // 0.32 map waypoints (TourWaypoints.cs)
             if (role is "mka" or "mkb" && InGame) await MpMarks39(role, dir); // 0.39 demolish tool: marks of the clan, walk to a far building (TourDemolish39.cs)
             if (role is "eva" or "evb" && InGame) await MpClanEvents(role, dir); // 0.33 world events per clan (TourEvents33.cs)
@@ -1453,6 +1463,7 @@ public partial class Main : Node
                 if (role is "mila" or "milb" && _milDone) break; // 0.30 military
                 if (role is "sga" or "sgb" && _siegeDone) break; // 0.33 military
                 if (role is "cqa" or "cqb" && _conquestDone) break; // 0.34 conquest
+                if (role is "twa" or "twb" && _townsDone) break;
                 if (role is "wpa" or "wpb" && _wpDone) break; // 0.32 waypoints
                 if (role is "mka" or "mkb" && _marksDone && (role == "mkb" || dir.Players.Count < 2 || up > 400)) break; // 0.39: the host waits for its guest
                 if (role is "eva" or "evb" && _clanEventsDone) break; // 0.33 clan events
@@ -1659,9 +1670,10 @@ public partial class Main : Node
         ("mine", TourMine), // 0.13 (TourMine.cs)
         ("towncentre", TourTownCentre), // 0.13 (TourTownCentre.cs)
         ("cursor", TourCursor), // 0.13 game cursors (TourCursor.cs)
+        ("clicks", TourClicks), // the mouse scheme: left looks, right commands (TourClicks.cs)
         ("orders", TourOrders), // 0.13 far placement, ordered workers, target lines, hero work (TourOrders.cs)
         ("terrain", TourTerrain), // 0.13: terraced mountains, flat lowland
-        ("terrain35", TourTerrain35), // 0.35: levels and cliffs, mine snapping into a cliff, conversion of older worlds (TourTerrain35.cs)
+        ("terrain35", TourTerrain35), // 0.35: levels and cliffs, mine snapping into a cliff, new ground for a world of another generator version (TourTerrain35.cs)
         ("buildhint", TourBuildHint), // 0.13: placement hint at the mouse, "Mehr ▾" resource list (TourBuildHint.cs)
         ("menus", TourMenus), // 0.13: world list and server list in the main menu (TourMenus.cs)
         ("animals", TourAnimals), // 0.14 animal husbandry (TourAnimals.cs)
@@ -1670,7 +1682,7 @@ public partial class Main : Node
         ("strike", TourStrike), // 0.32 combat timing: enemy blows land when the swing hits (TourStrike.cs)
         ("defense", TourDefense), // 0.14 walls, gates, towers (TourDefense.cs)
         ("walls", TourWalls), // 0.31 wall joints, stone defence, the hero builds wall lines (TourWalls.cs)
-        ("wall40", TourWall40), // 0.40 one stone wall: old worlds, walking over corner, gate and tower, menu (TourWall40.cs)
+        ("wall40", TourWall40), // 0.40 one stone wall: walking over corner, gate and tower, menu (TourWall40.cs)
         ("ways", TourWays), // 0.37 "Wege und Ebenen": wall walk with stairs, paths, levelling, stone ramp preview (TourWays.cs)
         ("zfight", TourZFight), // 0.40 no flickering surfaces: every building model, wall joint and mine scanned and filmed (TourZFight40.cs)
         ("hut38", TourHut38), // 0.38 clickable Holzfällerhütte with a door, work area radius, picks over every building body, save/load (TourF38.cs)
@@ -1703,6 +1715,7 @@ public partial class Main : Node
         ("events", TourWorldEvents), // 0.17 events and chains (TourWorldEvents.cs)
         ("intelligence", TourIntelligence), // 0.17 worker intelligence levels 3-4: rules, squads, rule alarm (TourIntelligence.cs)
         ("workerlevels", TourWorkerLevels), // 0.30 worker intelligence levels 0-2: start level, ladder, held workers (TourWorkerLevels.cs)
+        ("transport", TourTransport), // carriers: full output notice, "Träger schicken", number of carriers (TourTransport.cs)
         ("playtest36h", TourPlaytest36H), // 0.36 playtest H: research costs, scout raid, harvest, event signals, store history (TourPlaytest36H.cs)
         ("modmanager", TourModManager), // 0.18 mod manager, dependencies, data check, mods per world (TourModManager.cs)
         ("assetpacks", TourAssetPacks), // 0.18 asset packs: icon, sound and glb model from a mod (TourAssetPacks.cs)
@@ -1742,6 +1755,8 @@ public partial class Main : Node
         ("raids", TourRaids), // 0.33 a bandit camp's raid brings a Kriegstrupp (TourCavalry.cs)
         ("perks", TourResearchPerks), // 0.34 Wetterkunde (forecast), Gedankenlenkung (no reach limit) (TourResearchPerks.cs)
         ("conquest", TourConquest), // 0.34 ram and Krieger destroy a bandit camp, a settlement at war surrenders (TourConquest.cs)
+        ("ruins", TourRuins), // destroyed buildings: fire, ruin, rebuild, clear (TourTowns.cs)
+        ("towns", TourTowns), // faction towns: hamlet, walled town, guards, takeover (TourTowns.cs)
         ("ui34", TourUi34), // 0.34 UI and comfort: hover lines, tab "Spieler", free camera, sprint toggle, mouse sensitivity, Leben max (TourUi34.cs)
         ("deco", TourDeco), // 0.34 build menu "Deko": ten deco objects, low-poly models (TourDeco.cs)
         ("iron", TourIron), // 0.34 iron veins at mines, Eisen map layer, smelting iron bars, iron in level-3 upgrades (TourIron.cs)
@@ -1754,11 +1769,11 @@ public partial class Main : Node
         ("display36", TourDisplay36), // 0.36 display feedback: tables in colour, real research totals, progress bars, missing material, Nahrung pro Stück, idle counter, key bar with F2, health rate, sapling pull bar (TourDisplay36.cs)
         ("economy36", TourEconomy36), // 0.36 building priority, switched-off saplings, store levels, reserved upgrade materials, handling time, craft ingredients (TourEconomy36.cs)
         ("portals", TourPortals), // 0.37 portals: build menu, window, trip and fee, Heimportal, workers sent through, no portal near settlements, bandits attack (TourPortals.cs)
-        ("portalgate", TourPortalGate40), // 0.40 portals 6×3: conversion, walking in, warm-up with beams, arrival in front, cancel, day and night (TourPortalGate40.cs)
+        ("portalgate", TourPortalGate40), // 0.40 portals 6×3: walking in, warm-up with beams, arrival in front, cancel, day and night (TourPortalGate40.cs)
         ("camview", TourCameraView37), // 0.37 free camera far from the hero: units there run exactly, move smoothly, no jump on the switch (TourCamera37.cs)
-        ("sizes37", TourSizes37), // 0.37 bigger buildings: a 0.36 village converted to the new sizes, 4×4 house close up (TourSizes37.cs)
-        ("sizes39", TourSizes39), // 0.39 Kriegsakademie 6×6, Holzfällerhütte 4×4: a 0.38 world converted on load, models, tab Produktion (TourSizes39.cs)
-        ("dialogs38", TourDialogs38), // 0.38 long dialogs scroll, their button stays on screen: world upgrade notice, error, damaged save, update (TourDialogs38.cs)
+        ("sizes37", TourSizes37), // 0.37 building sizes: models on their footprints, 4×4 house close up (TourSizes37.cs)
+        ("sizes39", TourSizes39), // 0.39 Kriegsakademie 6×6, Holzfällerhütte 4×4: models, tab Produktion (TourSizes39.cs)
+        ("dialogs38", TourDialogs38), // 0.38 long dialogs scroll, their button stays on screen: notice, error, damaged save, update (TourDialogs38.cs)
         ("invplace38", TourInventoryPlace38), // 0.38 the inventory stands at the same place for every menu that opens it (TourDialogs38.cs)
         ("materials39", TourMaterials39), // 0.39 payments from store + backpack, builders with full hands (TourMaterials39.cs)
         ("demolish39", TourDemolish39), // 0.39 demolish tool: Entf, the hero walks to far buildings, marked trees and rocks, workers clear them (TourDemolish39.cs)
@@ -1768,9 +1783,13 @@ public partial class Main : Node
         ("ships40", TourShips40), // 0.40 boats, harbour, piers, voyages (TourShips40.cs)
         ("mine38", TourMine38), // 0.38 mine exterior set into the wall, solid rock fill, gap check, workers still mine (TourMine38.cs)
         ("loading39", TourLoading39), // 0.39 loading screen at once, steps off the main thread, double click, Esc, cancel, new world (TourLoading39.cs)
-        ("maptypes", TourMapTypes), // 0.40 map types: dialog with live preview, a Mittelmeer and two Inselwelt worlds, raid over the sea (TourMapTypes.cs)
+        ("maptypes", TourMapTypes), // map types: dialog with live preview, worlds of every type, option Landbrücken, raid over the sea (TourMapTypes.cs)
         ("perf40", TourPerf40), // 0.40 remembered preview checks, a wall line of 24 over several frames, piles drawn in chunks and merged (TourPerf40.cs)
         ("crash39", TourCrash39), // 0.39 report and dialog after a crash; a running second instance is none (TourCrash39.cs)
+        ("panels", TourPanels), // inventory, build menu and selection side by side, banners, prices, gear sounds, neighbouring work areas (TourPanels.cs)
+        ("shadows", TourShadows), // still camera, running clock: shadows travel without flicker (TourShadows.cs)
+        ("facing", TourFacing), // workers look at what they build (TourFacing.cs)
+        ("towerdoor", TourTowerDoor), ("smithy", TourSmithy), // tower doors, the low Waffenschmiede (TourEntrances.cs)
         ("ui40", TourUi40), // 0.40 free camera clicks, far windows look-only, "Rausholen", menu order and tags, arrows (TourUi40.cs)
     };
 
@@ -1858,12 +1877,17 @@ public partial class Main : Node
             await Wait(0.6);
             GD.Print($"[auto] run 1.5 s: {Dist(x0, z0, p.WorldX, p.WorldZ):0.0} m, speed {runSpeed:0.0} m/s");
 
-            // Click to move: a real right click on a ground point 12 m to the right of the figure.
+            // Click to move: a real right click on bare ground 12 m from the figure, to the right if nothing stands there.
             rig.ZoomTo(22f, 52f);
             await Wait(1.2);
-            double tx = p.WorldX + Math.Cos(rig.Yaw) * 12.0, tz = p.WorldZ - Math.Sin(rig.Yaw) * 12.0;
-            var local = new Vector3((float)(tx - _world.OriginX), Mathf.Max(p.GroundAt(tx, tz), 0f), (float)(tz - _world.OriginZ));
-            Vector2 screen = rig.Camera.UnprojectPosition(local);
+            double tx = 0, tz = 0;
+            Vector2 screen = default;
+            foreach (double turn in new[] { 0, 0.3, -0.3, 0.6, -0.6, 3.1, 2.8, -2.8, 2.5, -2.5 })
+            {
+                (tx, tz) = (p.WorldX + Math.Cos(rig.Yaw + turn) * 12.0, p.WorldZ - Math.Sin(rig.Yaw + turn) * 12.0);
+                screen = rig.Camera.UnprojectPosition(new Vector3((float)(tx - _world.OriginX), Mathf.Max(p.GroundAt(tx, tz), 0f), (float)(tz - _world.OriginZ)));
+                if (!UnitView.HeroTarget(p, screen)) break;
+            }
             Click(screen, MouseButton.Left);
             await Frames(1);
             GD.Print($"[auto] left click on bare ground: walking {p.HasTarget} (expected False)");
@@ -2013,7 +2037,7 @@ public partial class Main : Node
         await Wait(0.4);
         GD.Print($"[auto] gather: hover {p.HoverNode?.Id.ToString() ?? "-"}: '{p.HoverTitle}' – '{p.HoverDetail}'");
         await Shot(dir, "15a_baum_hover");
-        Click(screen);
+        Click(screen, MouseButton.Right);
         await Frames(2);
         p.AimOverride = null;
         GD.Print($"[auto] gather: clicked crown of {tree.Id} ({tree.Def.Name}, scale {tree.Scale:0.00}, {tree.MaxUnits} units): picked {picked?.Id.ToString() ?? "nothing"}, gathering {p.IsGathering}, target {p.GatherTarget?.Id.ToString() ?? "-"}");
@@ -2031,7 +2055,7 @@ public partial class Main : Node
         await Wait(1.0);
         await Shot(dir, "17_baumstumpf");
 
-        // 2) Rock: a left click from a few metres away walks there and mines it;
+        // 2) Rock: a right click from a few metres away walks there and mines it;
         //    a WASD key stops it after two hits, a second click finishes it.
         var rock = FindNode(p.WorldX, p.WorldZ, n => !n.IsTree && n.Scale > 0.9f && n.Scale < 1.8f, 160);
         if (rock != null)
@@ -2047,7 +2071,7 @@ public partial class Main : Node
             p.AimOverride = rig.Camera.UnprojectPosition(top);
             await Wait(0.3);
             int strikes0 = p.StrikeCount;
-            Click(p.AimOverride.Value);
+            Click(p.AimOverride.Value, MouseButton.Right);
             await Frames(2);
             GD.Print($"[auto] gather: rock {rock.Id} clicked from {Dist(p.WorldX, p.WorldZ, rock.X, rock.Z):0.00} m: gathering {p.IsGathering}, target {p.GatherTarget?.Id.ToString() ?? "-"}");
             await WaitUntil(() => p.StrikeCount - strikes0 >= 1, 10);
@@ -2065,7 +2089,7 @@ public partial class Main : Node
             await Wait(0.3);
             p.AimOverride = rig.Camera.UnprojectPosition(top);
             await Wait(0.2);
-            Click(p.AimOverride.Value);
+            Click(p.AimOverride.Value, MouseButton.Right);
             await Frames(2);
             await WaitUntil(() => !p.IsGathering, 40);
             await Wait(0.3);
@@ -2118,7 +2142,7 @@ public partial class Main : Node
                 await Wait(0.3);
                 GD.Print($"[auto] gather: pile hover {(p.HoverPile == pile)}: '{p.HoverTitle}' – '{p.HoverDetail}', still lying {_session.Piles.Get(pile.Id) != null}");
                 await Shot(dir, "21a_haufen_hover");
-                Click(p.AimOverride.Value);
+                Click(p.AimOverride.Value, MouseButton.Right);
                 await Frames(2);
                 p.AimOverride = null;
                 GD.Print($"[auto] gather: pile clicked: pickup target {(p.PickupTarget == pile)}, walking {p.HasTarget}");
@@ -2144,7 +2168,7 @@ public partial class Main : Node
             var dropped = _session.Piles.Near(p.WorldX, p.WorldZ, 3).FirstOrDefault();
             if (dropped != null)
             {
-                Click(PileScreen(dropped));
+                Click(PileScreen(dropped), MouseButton.Right);
                 await WaitUntil(() => _session.Piles.Get(dropped.Id) == null, 6);
                 GD.Print($"[auto] gather: dropped pile clicked: gone {_session.Piles.Get(dropped.Id) == null}, wood {woodAfterDrop} -> {inv.Count("item.wood")}");
             }

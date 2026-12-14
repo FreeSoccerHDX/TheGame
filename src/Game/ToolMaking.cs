@@ -61,8 +61,6 @@ public static class ToolMakingRules
     public const int MaxWanted = 12;
     /// <summary>Seconds a worker waits for an ordered tool (working with bare hands) before he makes it himself.</summary>
     public const double OrderWait = 60;
-    /// <summary>Sim seconds the toolmaker waits for the carriers when a worker waits for a tool (else WeaponRules.FetchWait).</summary>
-    public const double OrderFetchWait = 5;
 
     /// <summary>How many tools of a class the village wants: the open orders plus the reserve if the class is in use.</summary>
     public static int Wanted(int orders, bool used, int reserve) => Math.Min(MaxWanted, Math.Max(0, orders) + (used || orders > 0 ? reserve : 0));

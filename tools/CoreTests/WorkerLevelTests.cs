@@ -7,7 +7,7 @@ using Gnomeworks.Net;
 
 namespace Gnomeworks.CoreTests;
 
-/// <summary>0.30 worker intelligence levels 0-2 (roadmap stage 31): world start level, ladder in "Führung", held workers.</summary>
+/// <summary>Worker intelligence levels 0-2: world start level, research, orders done once or repeated, held workers.</summary>
 public static class WorkerLevelTests
 {
     const int Me = NetConst.HostNetId, Team = VillageRules.DefaultTeam;
@@ -15,11 +15,12 @@ public static class WorkerLevelTests
 
     public static void Register(Action<string, Action> add)
     {
-        add("worker levels 0.30: rules – start level, effective level of held workers, ladder of the Führung skills, texts", Rules);
-        add("worker levels 0.30: a world at level 0 – no job board; Gewohnheit (1) and Selbstständige Arbeiter (2) climb the ladder", Ladder);
-        add("worker levels 0.30: level 0 ends a gather order after one load and a build order after its site; level 1 repeats", OrdersOnce);
-        add("worker levels 0.30: held workers (Nur Befehle / Wiederholen) are not taken by the board, keep their job; own team only", HeldWorkers);
-        add("worker levels 0.30: start and held workers are saved (sync = capture), old saves are level 2, snapshot and events reach a client", SaveAndSync);
+        add("worker levels: rules – start level, effective level of held workers, texts", Rules);
+        add("worker levels: a world at level 0 – no job board; Wiederholen (1) and Dorf koordiniert (2) climb the ladder", Ladder);
+        add("worker levels: level 0 does a tree, a pile and a site once and then waits; level 1 goes on nearby", OrdersOnce);
+        add("worker levels: level 0 – a field gets one round, a miller stays employed and waits at a full output", WorkplacesAtLevel0);
+        add("worker levels: held workers (Befehle / Wiederholen) are not taken by the board, keep their job; own team only", HeldWorkers);
+        add("worker levels: start and held workers are saved (sync = capture), snapshot and events reach a client", SaveAndSync);
     }
 
     sealed class Sink : IEventSink
@@ -57,7 +58,7 @@ public static class WorkerLevelTests
             load(File.ReadAllText(Path.Combine(Program.DataFolder, file)));
     }
 
-    static World Setup(int start = IntelligenceRules.BaseLevel, int wood = 0)
+    static World Setup(int start = IntelligenceRules.BoardLevel, int wood = 0)
     {
         LoadAll();
         var w = new World { Changes = new WorldChanges(9) { Now = 100 }, Nodes = new FakeNodes(), Sink = new Sink() };
@@ -92,31 +93,27 @@ public static class WorkerLevelTests
     static void Rules()
     {
         LoadAll();
-        Assert.Equal(2, IntelligenceRules.ClampStart(null), "older worlds: level 2");
-        Assert.Equal(0, IntelligenceRules.ClampStart(0), "start 0");
-        Assert.Equal(2, IntelligenceRules.ClampStart(3), "a start above 2 is not allowed (3-4 only by skills)");
-        Assert.Equal(2, IntelligenceRules.ClampStart(-1), "nonsense: 2");
-        Assert.Equal(2, IntelligenceRules.StartOf(null), "no rules data: 2");
+        Assert.Equal(0, IntelligenceRules.StartLevel, "a new world starts with level 0");
+        Assert.True(IntelligenceRules.ClampStart(0) == 0 && IntelligenceRules.ClampStart(3) == 2 && IntelligenceRules.ClampStart(-1) == 0, "the world option offers 0..2");
         Assert.True(IntelligenceRules.MindOf(-1) == 0 && IntelligenceRules.MindOf(0) == 1 && IntelligenceRules.MindOf(2) == 3 && IntelligenceRules.MindOf(3) == 0, "Mind values");
         Assert.True(IntelligenceRules.CapOf(0) == -1 && IntelligenceRules.CapOf(1) == 0 && IntelligenceRules.CapOf(3) == 2 && IntelligenceRules.CapOf(9) == -1, "caps");
         Assert.Equal(4, IntelligenceRules.Effective(4, 0), "not held: the team's level");
         Assert.Equal(0, IntelligenceRules.Effective(4, IntelligenceRules.MindOf(0)), "held at 0");
         Assert.Equal(1, IntelligenceRules.Effective(1, IntelligenceRules.MindOf(2)), "held at 2 in a level-1 team: 1");
         Assert.True(!IntelligenceRules.UsesBoard(1) && IntelligenceRules.UsesBoard(2) && !IntelligenceRules.Repeats(0) && IntelligenceRules.Repeats(1), "board from 2, repeat from 1");
-        Assert.Equal(0, IntelligenceRules.LevelOf(Array.Empty<string>(), 0), "no skills, start 0");
-        Assert.Equal(1, IntelligenceRules.LevelOf(new[] { "leader.repeat" }, 0), "Gewohnheit: 1");
-        Assert.Equal(2, IntelligenceRules.LevelOf(new[] { "leader.repeat", "leader.choice" }, 0), "Selbstständige Arbeiter: 2");
-        Assert.Equal(2, IntelligenceRules.LevelOf(new[] { "leader.repeat" }, 2), "start 2 stays 2");
-        Assert.Equal(3, IntelligenceRules.LevelOf(new[] { "leader.planning" }), "0.17 call: unchanged");
         // 0.36: the ladder (fixed order, start level counts) is research now: WorkerResearchTests.Ladder.
         WorkerResearchTests.LoadTechs();
-        Assert.True(IntelligenceRules.Summary(new WorkerRulesData { Level = 0 }).Contains("nur direkte Befehle"), "summary 0");
-        Assert.True(IntelligenceRules.Summary(new WorkerRulesData { Level = 1 }).Contains("keine Auftragsbörse"), "summary 1");
-        Assert.Equal("Arbeiter-Intelligenz Stufe 2 – Aufgabenwahl", IntelligenceRules.Summary(new WorkerRulesData { Level = 2 }), "summary 2 as in 0.17");
-        string tip = IntelligenceRules.Tooltip(new WorkerRulesData { Level = 0, Start = 0 });
-        Assert.True(tip.Contains("Nächste Stufe: Stufe 1 – Wiederholung") && tip.Contains("Gewohnheit") && tip.Contains("Start der Welt: Stufe 0"), "tooltip: " + tip);
-        Assert.Equal("Intelligenz Stufe 0 – Befehlsempfänger (gehalten: Nur Befehle)", IntelligenceRules.UnitText(3, IntelligenceRules.MindOf(0)), "unit text");
-        Assert.Equal("Intelligenz Stufe 3 – Regeln", IntelligenceRules.UnitText(3, 0), "unit text, not held");
+        Assert.Equal("Befehle|Wiederholen|Dorf koordiniert|Selbstständig|Programmierbar", string.Join("|", Enumerable.Range(0, 5).Select(IntelligenceRules.Name)), "names");
+        for (int l = 0; l <= IntelligenceRules.MaxLevel; l++)
+            Assert.True(IntelligenceRules.Description(l).Count(c => c == '.') == 1 && IntelligenceRules.Description(l).Length < 150, $"one plain sentence for level {l}");
+        Assert.Equal("Arbeiter-Intelligenz Stufe 2 – Dorf koordiniert", IntelligenceRules.Summary(new WorkerRulesData { Level = 2 }), "summary 2");
+        string tip = IntelligenceRules.Tooltip(new WorkerRulesData { Level = 0 });
+        Assert.True(tip.Contains("Nächste Stufe: Stufe 1 – Wiederholen") && tip.Contains("„Arbeiter: Wiederholen“"), "tooltip: " + tip);
+        Assert.Equal("Intelligenz Stufe 0 – Befehle (gehalten: Befehle)", IntelligenceRules.UnitText(3, IntelligenceRules.MindOf(0)), "unit text");
+        Assert.Equal("Intelligenz Stufe 3 – Selbstständig", IntelligenceRules.UnitText(3, 0), "unit text, not held");
+        // The first step is within reach: its cost is in the start stock or gathered by hand, its age is the first one.
+        var first = TechRules.WorkerTech(1);
+        Assert.True(first.Age == TechDatabase.Ages[0].Id && first.Cost.All(c => c.Item is "item.wood" or "item.stone" or VillageRules.Food && c.Amount <= 40), "Wiederholen is cheap and open from the start");
     }
 
     static void Ladder()
@@ -131,17 +128,17 @@ public static class WorkerLevelTests
         Assert.Equal(UnitOrder.Idle, u.Order, "level 0: the board gives no work (Holz Sehr hoch)");
         w.A.GainXp(Me, SkillRules.XpToReach(4));
         // 0.36: the fixed order (level 2 before 1 refused) is checked by TechRules.WorkerTechProblem (WorkerResearchTests.Ladder).
-        WorkerResearchTests.Grant(w.A, "leader.repeat");
+        WorkerResearchTests.Grant(w.A, "tech.workers_repeat");
         Run(w, 0.5);
-        Assert.Equal(1, w.A.IntelligenceOf(Team), "Gewohnheit: level 1");
+        Assert.Equal(1, w.A.IntelligenceOf(Team), "Wiederholen: level 1");
         Run(w, 10);
         Assert.Equal(UnitOrder.Idle, u.Order, "level 1: still no board");
-        WorkerResearchTests.Grant(w.A, "leader.choice");
+        WorkerResearchTests.Grant(w.A, "tech.workers_choice");
         Run(w, 0.5);
-        Assert.Equal(2, w.A.IntelligenceOf(Team), "Selbstständige Arbeiter: level 2");
+        Assert.Equal(2, w.A.IntelligenceOf(Team), "Dorf koordiniert: level 2");
         Run(w, 5, () => u.Order == UnitOrder.Gather);
         Assert.True(u.Order == UnitOrder.Gather && u.Auto, "level 2: the board sends it chopping at once");
-        WorkerResearchTests.Grant(w.A, "leader.planning");
+        WorkerResearchTests.Grant(w.A, "tech.workers_planning");
         Run(w, 0.5);
         Assert.Equal(3, w.A.IntelligenceOf(Team), "then level 3");
         // A reset goes back to the world's start; the chopper keeps its job as its own (not stopped).
@@ -164,16 +161,26 @@ public static class WorkerLevelTests
             int deposits = 0;
             w.A.UnitDeposited += (unit, item, offered, accepted) => { if (unit == u && accepted > 0) deposits++; };
             Run(w, 240, () => deposits >= 1);
-            Assert.Equal(1, deposits, $"level {level}: one load delivered");
-            Run(w, 1);
+            Assert.True(deposits == 1, $"level {level}: one load delivered");
+            Run(w, 400, () => w.A.Changes.IsDepleted(tree) && u.CarryCount == 0 && (u.Order == UnitOrder.Idle || u.Activity == UnitActivity.Work));
+            Assert.True(w.A.Changes.IsDepleted(tree), $"level {level}: the whole tree is used up");
             if (level == 0)
             {
-                Assert.Equal(UnitOrder.Idle, u.Order, "level 0: waits after one load");
+                Assert.Equal(UnitOrder.Idle, u.Order, "level 0: one tree, then he waits");
                 Assert.True(w.A.OrdersEndedAtLevel0 >= 1, "counted");
                 Run(w, 10);
                 Assert.Equal(UnitOrder.Idle, u.Order, "and stays (no board)");
             }
             else Assert.Equal(UnitOrder.Gather, u.Order, "level 1: gathers on");
+
+            // Piles: level 0 clears the ordered one, level 1 goes on to the next nearby.
+            var p1 = w.A.Piles.Drop(-6, 12, new[] { new ItemStack(Wood, 15) });
+            var p2 = w.A.Piles.Drop(-10, 14, new[] { new ItemStack(Wood, 5) });
+            w.A.Handle(Me, new UnitOrderCommand(new List<long> { u.Id }, UnitOrder.Haul, p1.X, p1.Z, null, p1.Id));
+            Run(w, 120, () => w.A.Piles.Get(p1.Id) == null && u.CarryCount == 0);
+            Assert.True(w.A.Piles.Get(p1.Id) == null, $"level {level}: the whole pile is cleared");
+            Run(w, 40, () => w.A.Piles.Get(p2.Id) == null);
+            Assert.True(w.A.Piles.Get(p2.Id) == null == (level == 1), $"level {level}: next pile");
 
             // Build: two sites side by side; level 0 builds only the ordered one, level 1 goes on to the next.
             var a = w.A.Buildings.Add(new Building { Def = VillageRules.House, X = -14, Z = 8, Team = Team, Construction = 0f });
@@ -200,6 +207,40 @@ public static class WorkerLevelTests
         }
     }
 
+    static void WorkplacesAtLevel0()
+    {
+        var w = Setup(start: 0);
+        var mill = w.A.Buildings.Add(new Building { Def = FoodRules.Mill, X = 14, Z = 0, Team = Team });
+        var def = BuildingDatabase.Get(FoodRules.Mill);
+        w.A.InsertInto(mill, FoodRules.Grain, 40);
+        int cap = TransportRules.OutputCap(mill, def);
+        var u = w.A.Units.Get(w.A.SpawnWorker(Team, 8, 2));
+        var f = mill.GetFootprint();
+        w.A.Handle(Me, new UnitOrderCommand(new List<long> { u.Id }, UnitOrder.Build, f.CenterX, f.CenterZ, null, mill.Id));
+        Run(w, 600, () => GameAuthority.StoredCount(mill, FoodRules.Bread) >= cap);
+        Run(w, 3);
+        Assert.Equal(cap, GameAuthority.StoredCount(mill, FoodRules.Bread), "the bread stays in the mill up to its cap");
+        Assert.True(u.Order == UnitOrder.Work && u.Target == mill.Id && u.CarryCount == 0, "the miller stays and carries nothing");
+        Assert.Equal(TransportRules.TextOutputFull, u.WaitReason, "and says what to do");
+        w.A.InsertInto(mill, FoodRules.Grain, 24);
+        var b2 = w.A.Units.Get(w.A.SpawnWorker(Team, 8, -2));
+        w.A.Handle(Me, new TransportCommand(TransportCommand.Send, mill.Id, new List<long> { b2.Id }));
+        Run(w, 120, () => b2.Order == UnitOrder.Idle);
+        Assert.True(w.A.Village.Count(Team, FoodRules.Bread) >= cap, $"a carrier sent by order empties it ({w.A.Village.Count(Team, FoodRules.Bread)})");
+        Assert.True(b2.Order == UnitOrder.Idle && b2.PorterAt == 0, "then he waits again (level 0: once)");
+        Run(w, 30, () => u.Activity == UnitActivity.Inside);
+        Assert.Equal(UnitActivity.Inside, u.Activity, "the miller goes on by himself");
+
+        // A field: sowing, growing, harvest - then the farmer waits; the grain lies at the field.
+        var field = w.A.Buildings.Add(new Building { Def = FoodRules.Field, X = -16, Z = 0, Team = Team });
+        var ff = field.GetFootprint();
+        w.A.Handle(Me, new UnitOrderCommand(new List<long> { b2.Id }, UnitOrder.Build, ff.CenterX, ff.CenterZ, null, field.Id));
+        Run(w, 3000, () => GameAuthority.StoredCount(field, FoodRules.Grain) > 0);
+        Assert.True(GameAuthority.StoredCount(field, FoodRules.Grain) > 0, "harvested");
+        Run(w, 30);
+        Assert.True(b2.Order == UnitOrder.Idle, $"one round, then he waits ({b2.Order}, {b2.WaitReason})");
+    }
+
     static void HeldWorkers()
     {
         var w = Setup(wood: JobRules.VeryHigh);
@@ -212,7 +253,7 @@ public static class WorkerLevelTests
         Assert.True(w.Sink.Events.OfType<UnitUpsertEvent>().Any(e => e.Unit.Id == held.Id && e.Unit.Mind == IntelligenceRules.MindOf(0)), "synced");
         Run(w, 15);
         Assert.True(free.Order == UnitOrder.Gather && free.Auto, "the free worker is sent chopping");
-        Assert.Equal(UnitOrder.Idle, held.Order, "the held one waits (Nur Befehle)");
+        Assert.Equal(UnitOrder.Idle, held.Order, "the held one waits (Befehle)");
         // Held at 1 while on an automatic job: keeps the job as its own.
         w.A.Handle(Me, new WorkerMindCommand(new List<long> { free.Id }, 1));
         Assert.True(free.Order == UnitOrder.Gather && !free.Auto, "Wiederholen: keeps chopping, now as its own task");
@@ -229,8 +270,8 @@ public static class WorkerLevelTests
         // Squads take only workers on level 4: a held worker is not recruited (Recruitable / ManageSquads).
         var w4 = Setup(wood: 0);
         w4.A.GainXp(Me, SkillRules.XpToReach(5));
-        WorkerResearchTests.Grant(w4.A, "leader.planning");
-        WorkerResearchTests.Grant(w4.A, "leader.coordination");
+        WorkerResearchTests.Grant(w4.A, "tech.workers_planning");
+        WorkerResearchTests.Grant(w4.A, "tech.workers_coordination");
         Run(w4, 0.5);
         AddTrees(w4, 12);
         var ids = Enumerable.Range(0, 3).Select(i => w4.A.SpawnWorker(Team, 4, -4 + i * 3)).ToList();
@@ -265,15 +306,6 @@ public static class WorkerLevelTests
         var back = new VillageStore();
         back.Load(folder);
         Assert.True(back.RulesOf(Team) is { Level: 1, Start: 1 }, "start and level loaded");
-        // A 0.20 unit without "mind" and a WorldConfig without "workerStart".
-        string old = Program.NewTempFolder("workerlevelsold");
-        File.WriteAllText(Path.Combine(old, UnitStore.FileName), "{\"version\":1,\"nextId\":5,\"units\":[{\"id\":4,\"team\":1,\"kind\":\"worker\",\"x\":3,\"z\":4}]}");
-        var ou = new UnitStore();
-        ou.Load(old);
-        Assert.True(ou.LastError == null && ou.Get(4)?.Mind == 0, "old unit: team level");
-        Assert.Equal(2, IntelligenceRules.ClampStart(null), "old world (WorldConfig.WorkerStart missing): level 2");
-        var old2 = Setup();
-        Assert.True(old2.A.IntelligenceOf(Team) == 2 && old2.A.WorkerRulesOf(Team) == null, "a level-2 world sends nothing new");
         // Snapshot, events and the command reach / pass the wire.
         var mirror = new ClientMirror(new WorldChanges(5), new PileStore(), new Inventory(8), Me + 1, _ => { });
         mirror.ApplySnapshot(w.A.Snapshot());

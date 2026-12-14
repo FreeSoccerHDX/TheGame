@@ -9,11 +9,12 @@ namespace Gnomeworks.UI;
 /// <param name="Mods">0.18: the mods of the new world (null = the default profile).</param>
 /// <param name="Events">0.18 world option "Ereignisse" as an EventIntensities key ("off", "rare", "normal", "often").</param>
 /// <param name="SeasonDays">0.19 world option "Jahreszeiten": game days per season.</param>
-/// <param name="WorkerStart">0.30 world option "Arbeiter-Intelligenz": the workers' level at the start (0..2, default 2).</param>
-/// <param name="MapType">0.40 world option "Kartentyp" as a MapTypes key.</param>
+/// <param name="WorkerStart">World option "Arbeiter": the workers' level at the start (0..2, IntelligenceRules).</param>
+/// <param name="LandBridges">World option "Landbrücken" of the types with several continents.</param>
+/// <param name="MapType">World option "Kartentyp" as a MapTypes key.</param>
 public sealed record NewWorldRequest(string Name, string SeedText, int Width, int Height, bool Needs = false, string Enemies = "normal", Gnomeworks.Game.ModSelection Mods = null,
-    string Events = "normal", int SeasonDays = Gnomeworks.Game.SeasonRules.DefaultSeasonDays, int WorkerStart = Gnomeworks.Game.IntelligenceRules.BaseLevel,
-    string MapType = "continent");
+    string Events = "normal", int SeasonDays = Gnomeworks.Game.SeasonRules.DefaultSeasonDays, int WorkerStart = Gnomeworks.Game.IntelligenceRules.StartLevel,
+    string MapType = "continent", bool LandBridges = true);
 
 /// <summary>Create-world form: name, seed, size presets or separate width/height (K36).</summary>
 public partial class NewWorldDialog : Control
@@ -54,8 +55,8 @@ public partial class NewWorldDialog : Control
     readonly MapTypeBox _map; // 0.40: map type with a live preview
     /// <summary>0.40: the seed used when the field stays empty, so the preview shows the world that will be created.</summary>
     string _emptySeed = RandomSeed();
-    readonly OptionButton _workerStart; // 0.30: start level of worker intelligence, items in the order 2, 1, 0
-    static readonly int[] WorkerStarts = { 2, 1, 0 };
+    readonly OptionButton _workerStart; // start level of worker intelligence, item = level
+    readonly Label _workerText;
 
     public NewWorldDialog()
     {
@@ -152,14 +153,18 @@ public partial class NewWorldDialog : Control
         _events.Select(Array.IndexOf(Gnomeworks.Game.EventIntensities.All, Gnomeworks.Game.EventIntensities.Normal));
         _events.TooltipText = "Wie oft zufällige Ereignisse geschehen · Aus: keine zufälligen Ereignisse (Folgen schon begonnener Ereignisketten laufen weiter)";
         AddRow(grid, "Ereignisse", _events);
-        // 0.30: worker intelligence at the start; default level 2 (the job board) as in every earlier world.
         _workerStart = new OptionButton { Name = "WorkerStart", SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.None };
         _workerStart.AddThemeFontSizeOverride("font_size", 17);
-        foreach (int l in WorkerStarts) _workerStart.AddItem(Gnomeworks.Game.IntelligenceRules.LevelText(l) + (l == Gnomeworks.Game.IntelligenceRules.BaseLevel ? " (Standard)" : ""));
-        _workerStart.Select(0);
-        _workerStart.TooltipText = "Wie selbstständig die Arbeiter am Anfang sind. Stufe 2: suchen sich Arbeit selbst · Stufe 1: wiederholen nur Befehle · "
-            + "Stufe 0: führen nur einzelne Befehle aus. Höhere Stufen erforscht das Dorf im Dorfzentrum.";
+        for (int l = 0; l <= Gnomeworks.Game.IntelligenceRules.MaxStart; l++) _workerStart.AddItem(Gnomeworks.Game.IntelligenceRules.LevelText(l) + (l == Gnomeworks.Game.IntelligenceRules.StartLevel ? " (Standard)" : ""));
+        _workerStart.TooltipText = string.Join("\n", Enumerable.Range(0, Gnomeworks.Game.IntelligenceRules.MaxStart + 1)
+            .Select(l => $"{Gnomeworks.Game.IntelligenceRules.LevelText(l)}: {Gnomeworks.Game.IntelligenceRules.Description(l)}")) + "\nHöhere Stufen erforscht das Dorf im Dorfzentrum.";
+        _workerText = UiTheme.Label("", 13, UiTheme.TextDim);
+        _workerText.Name = "WorkerText";
+        _workerText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _workerStart.ItemSelected += SelectWorkerStart;
         AddRow(grid, "Arbeiter", _workerStart);
+        AddRow(grid, "", _workerText);
+        SelectWorkerStart(Gnomeworks.Game.IntelligenceRules.StartLevel);
 
         _info = UiTheme.Label("", 14, UiTheme.TextDim);
         _info.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -236,7 +241,8 @@ public partial class NewWorldDialog : Control
         _name.Text = suggestedName;
         _seed.Text = "";
         _emptySeed = RandomSeed(); // 0.40
-        _map.Select(Gnomeworks.Game.MapType.Continent); // 0.40
+        _map.Select(Gnomeworks.Game.MapType.Continent);
+        _map.LandBridges = true;
         _size.Select(DefaultPreset);
         ApplyPreset(DefaultPreset);
         _needs.ButtonPressed = false;
@@ -244,17 +250,24 @@ public partial class NewWorldDialog : Control
         _seasons.Select(1);
         SetMods(null);
         _events.Select(Array.IndexOf(Gnomeworks.Game.EventIntensities.All, Gnomeworks.Game.EventIntensities.Normal)); // 0.18
-        _workerStart.Select(0); // 0.30
+        SelectWorkerStart(Gnomeworks.Game.IntelligenceRules.StartLevel);
         _error.Visible = false;
         Visible = true;
         _name.GrabFocus();
         _name.SelectAll();
     }
 
-    /// <summary>Used by the automated test run (<paramref name="needs"/>: hunger and thirst, on for the tour's vitals checks).</summary>
-    public void Fill(string name, string seed, int preset, bool needs = true, Gnomeworks.Game.MapType map = Gnomeworks.Game.MapType.Continent)
+    void SelectWorkerStart(long level)
     {
-        _map.Select(map); // 0.40
+        _workerStart.Select((int)level);
+        _workerText.Text = Gnomeworks.Game.IntelligenceRules.Description((int)level);
+    }
+
+    /// <summary>Used by the automated test run (<paramref name="needs"/>: hunger and thirst, on for the tour's vitals checks).</summary>
+    public void Fill(string name, string seed, int preset, bool needs = true, Gnomeworks.Game.MapType map = Gnomeworks.Game.MapType.Continent, bool landBridges = true)
+    {
+        _map.Select(map);
+        _map.LandBridges = landBridges;
         _needs.ButtonPressed = needs;
         _name.Text = name;
         _seed.Text = seed;
@@ -286,8 +299,8 @@ public partial class NewWorldDialog : Control
             _events.Selected >= 0 && _events.Selected < Gnomeworks.Game.EventIntensities.All.Length
                 ? Gnomeworks.Game.EventIntensities.All[_events.Selected] : Gnomeworks.Game.EventIntensities.Normal, // 0.18
             SeasonLengths[Math.Clamp(_seasons.Selected, 0, SeasonLengths.Length - 1)].Days, // 0.19
-            WorkerStarts[Math.Clamp(_workerStart.Selected, 0, WorkerStarts.Length - 1)], // 0.30
-            Gnomeworks.Game.MapTypes.Key(_map.Selected))); // 0.40
+            Math.Max(0, _workerStart.Selected),
+            Gnomeworks.Game.MapTypes.Key(_map.Selected), _map.LandBridges));
     }
 
     void ApplyPreset(int index)

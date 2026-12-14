@@ -206,9 +206,9 @@ public static class VillageRules
     public static bool IsWell(BuildingDef def) => def?.Id == Well;
     public const string TextDrinkAtWell = "Du trinkst am Brunnen …";
     /// <summary>0.31: the town centre refers to the well once the village has one.</summary>
-    public const string TextUseWell = "Getrunken wird am Brunnen: Linksklick auf den Brunnen";
+    public const string TextUseWell = "Getrunken wird am Brunnen: Rechtsklick auf den Brunnen";
     /// <summary>0.31: the hero does not work at the well (only workers do).</summary>
-    public const string TextWellNoWork = "Am Brunnen schöpfen nur Arbeiter – Linksklick auf den Brunnen zum Trinken";
+    public const string TextWellNoWork = "Am Brunnen schöpfen nur Arbeiter – Rechtsklick auf den Brunnen zum Trinken";
 
     /// <summary>
     /// 0.31: may the hero drink at the town centre? Only while his team has no finished well (the start, older worlds
@@ -300,10 +300,8 @@ public sealed class VillageTeamData
     /// <summary>0.31: soldiers among <see cref="Workers"/> (they take a population place too; reported by the authority).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public int Soldiers { get; set; }
-    /// <summary>0.12 job board: priority per job category key (JobRules.Keys; 0.13: 0..5, see JobScale); null = all off.</summary>
+    /// <summary>0.12 job board: priority per job category key (JobRules.Keys; 0..5); null = all off.</summary>
     public Dictionary<string, int> Jobs { get; set; }
-    /// <summary>0.13: scale of <see cref="Jobs"/> (JobRules.PriorityScale); 0 = a 0.12 save (0..3), migrated by VillageStore.ReplaceAll.</summary>
-    public int JobScale { get; set; }
     /// <summary>0.13: the start water was given (new village, or once to an old 0.12 village without water; GameAuthority.EnsureStartWater).</summary>
     public bool StartWater { get; set; }
     /// <summary>0.17: worker intelligence level and if-then rules of the team (Intelligence.cs); null in older saves.</summary>
@@ -317,7 +315,6 @@ public sealed class VillageTeamData
         Capacity = Capacity,
         Soldiers = Soldiers, // 0.31
         Jobs = Jobs == null ? null : new Dictionary<string, int>(Jobs),
-        JobScale = JobScale,
         StartWater = StartWater,
         Rules = Rules?.Clone(), // 0.17
     };
@@ -548,11 +545,10 @@ public sealed class VillageStore
     public void SetJobs(int team, IReadOnlyDictionary<string, int> jobs, bool raise = true)
     {
         Team(team).Jobs = jobs == null ? null : new Dictionary<string, int>(jobs);
-        Team(team).JobScale = JobRules.PriorityScale; // 0.13
         if (raise) Changed?.Invoke(team);
     }
 
-    /// <summary>0.17: worker intelligence and rules of a team (null = never set: level 2, no rules).</summary>
+    /// <summary>0.17: worker intelligence and rules of a team (null = never set: start level, no rules).</summary>
     public WorkerRulesData RulesOf(int team) => _teams.TryGetValue(team, out var t) ? t.Rules : null;
 
     /// <summary>0.17: replaces the rules of a team (authority after a change, mirror after a WorkerRulesEvent).</summary>
@@ -579,8 +575,6 @@ public sealed class VillageStore
         {
             if (t == null || t.Team <= 0) continue;
             var c = t.Clone();
-            if (c.Jobs != null && c.JobScale < JobRules.PriorityScale) c.Jobs = JobRules.MigrateFrom012(c.Jobs); // 0.13: Aus/Niedrig/Normal/Hoch keep their names
-            c.JobScale = JobRules.PriorityScale;
             foreach (var key in c.Items.Where(kv => kv.Value <= 0 || string.IsNullOrEmpty(kv.Key)).Select(kv => kv.Key).ToList()) c.Items.Remove(key);
             _teams[c.Team] = c;
         }

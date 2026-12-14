@@ -112,6 +112,7 @@ public partial class InventoryWindow : Control
         // Header: title, slot usage, sort and close buttons.
         var header = UiTheme.HBox(10);
         header.MouseFilter = MouseFilterEnum.Ignore;
+        header.CustomMinimumSize = new Vector2(0, 42); // with and without the "Held" button: the slots stay where they are
         col.AddChild(header);
         var title = UiTheme.Label("Inventar", 24, UiTheme.Text, bold: true);
         title.VerticalAlignment = VerticalAlignment.Center;
@@ -161,7 +162,7 @@ public partial class InventoryWindow : Control
         col.AddChild(hint);
         _storageHint = UiTheme.Label("Shift+Klick: hineinlegen", 13, UiTheme.AccentHover);
         _storageHint.MouseFilter = MouseFilterEnum.Ignore;
-        _storageHint.Visible = false;
+        _storageHint.CustomMinimumSize = new Vector2(0, 22); // the line is always reserved, the window keeps its height
         col.AddChild(_storageHint);
 
         _tooltip = new ItemTooltip { Name = "Tooltip", ZIndex = 50 }; // 0.36: above the hero half of the combined window
@@ -226,7 +227,7 @@ public partial class InventoryWindow : Control
         PlaceHome();
     }
 
-    /// <summary>0.38: the panel at its fixed place (right edge, same top, width and height for every menu that opens it).</summary>
+    /// <summary>0.38: the panel at its fixed place (right edge, same top and width for every menu that opens it, as high as its content).</summary>
     void PlaceHome()
     {
         if (!IsInsideTree()) return;
@@ -318,8 +319,7 @@ public partial class InventoryWindow : Control
         if (!Visible) return;
         string giveHint = QuickMove == null ? QuickGiveHint?.Invoke() : null; // 0.36: a selected worker
         bool hintShown = QuickMove != null || !string.IsNullOrEmpty(giveHint);
-        if (_storageHint.Visible != hintShown) _storageHint.Visible = hintShown;
-        string quickHint = giveHint ?? QuickMoveHint ?? "Shift+Klick: hineinlegen"; // 0.32: the village window explains Shift/Ctrl+click
+        string quickHint = !hintShown ? "" : giveHint ?? QuickMoveHint ?? "Shift+Klick: hineinlegen"; // 0.32: the village window explains Shift/Ctrl+click
         if (_storageHint.Text != quickHint) _storageHint.Text = quickHint;
         if (_dirty) Refresh();
         PlaceHome();

@@ -11,7 +11,7 @@ using Gnomeworks.UI;
 namespace Gnomeworks;
 
 // 0.38 (agent E) dialogs and the inventory's place: tour steps "dialogs38" and "invplace38".
-// Code: src/UI/UiDialogs.cs (BoundedScroll), ConnectionOverlay.ShowNotice, src/Game/WorldUpgradeNotice.cs,
+// Code: src/UI/UiDialogs.cs (BoundedScroll), ConnectionOverlay.ShowNotice,
 // src/UI/InventoryAnchor.cs, InventoryWindow.PlaceHome, HeroInventoryDock.
 public partial class Main
 {
@@ -45,8 +45,7 @@ public partial class Main
     }
 
     /// <summary>
-    /// Tour step "dialogs38": the combined notice after converting an old world (0.35 terrain + 0.37 sizes, every detail
-    /// line), a long connection error, the damaged-save dialog with long problem lines and the update dialog with a long
+    /// Tour step "dialogs38": a long notice with detail blocks, a long connection error, the damaged-save dialog with long problem lines and the update dialog with a long
     /// error, each at 1600×900 and 1280×720, also with the biggest UI scale: the text area stays below its share of the
     /// screen, the button is fully on screen, the mouse wheel scrolls to the end and the button still confirms.
     /// Prints "[auto] dialogs38: … ok=…".
@@ -56,11 +55,9 @@ public partial class Main
         var window = GetWindow();
         var size0 = window.Size;
         int scale0 = GameSettings.Current.UiScale;
-        var sections = new[]
-        {
-            TerrainMigrationRules.Section(new TerrainMigrationReport(37, 4, 900, 12, 5, 23, 7, 40), "2026-12-11_10-00_vor-gelaende-035.zip"),
-            BuildingSizeRules.Section(new BuildingSizeReport(48, 9, 2, 14, 3, 31, 48), "2026-12-11_10-00_vor-groesse-037.zip"),
-        };
+        const string summary = "Zusammenfassung des langen Hinweises.";
+        var blocks = Enumerable.Range(1, 3).Select(b => ($"Abschnitt {b}", (IReadOnlyList<string>)Enumerable.Range(1, 8)
+            .Select(i => $"Punkt {b}.{i}: eine längere Zeile, die im Fenster umbrechen muss und den Textbereich füllt.").ToList())).ToList();
         string longError = string.Join(" ", Enumerable.Range(1, 40).Select(i =>
             $"Zeile {i}: Der Server hat die Verbindung beendet, weil die Antwort zu lange ausblieb."));
         var problems = Enumerable.Range(1, 4).Select(i => $"Datei chunk_{i}.json: " + string.Concat(Enumerable.Repeat("unerwartetes Zeichen an Position 4711, Block unvollständig; ", 8))).ToList();
@@ -73,15 +70,14 @@ public partial class Main
                 var view = GetViewport().GetVisibleRect();
                 bool shots = l.Name is "1600x900" or "1280x720_ui125";
 
-                // 1) The notice after converting an old world: one dialog for both conversions.
-                ShowUpgradeNotice(sections);
+                // 1) A notice with a summary and detail blocks.
+                _overlay.ShowNotice("Hinweis", summary, blocks);
                 await Frames(4);
                 var sc = _overlay.TextScroll;
                 var ok = _overlay.OkButton;
                 string text = _overlay.ShownText;
-                bool combined = text.Contains(TerrainMigrationRules.NoticeTitle) && text.Contains(BuildingSizeRules.NoticeTitle)
-                                && text.Contains("vor-gelaende-035.zip") && text.Contains("vor-groesse-037.zip") && text.Contains("48 Gebäude");
-                bool summaryFirst = text.IndexOf("Der alte Stand ist gesichert", StringComparison.Ordinal) < text.IndexOf("Unter 37 Gebäuden", StringComparison.Ordinal);
+                bool combined = blocks.All(b => text.Contains(b.Item1) && text.Contains(b.Item2[^1]));
+                bool summaryFirst = text.IndexOf(summary, StringComparison.Ordinal) is >= 0 and var si && si < text.IndexOf("Punkt 1.1", StringComparison.Ordinal);
                 float maxH = view.Size.Y * UiDialogs.TextShare + 1;
                 bool bounded = sc.Size.Y <= maxH && UiDialogs.InView(ok) && UiDialogs.InView(sc);
                 bool scrolls = sc.Scrolls;
@@ -95,7 +91,7 @@ public partial class Main
                 if (!confirmed) OnOverlayAcknowledged();
                 bool noticeOk = combined && summaryFirst && bounded && end && okAfter && confirmed;
                 allOk &= noticeOk;
-                GD.Print(Inv38($"[auto] dialogs38: upgrade notice {l.Name} (visible {view.Size.X:0}x{view.Size.Y:0}): both parts {combined}, summary first {summaryFirst}, text area {sc.Size.Y:0} of max {maxH:0} (content {sc.Content.GetCombinedMinimumSize().Y:0}, scrolls {scrolls}), button in view {bounded}, wheel to the end {end}, button still in view {okAfter}, button confirms {confirmed} ok={noticeOk}"));
+                GD.Print(Inv38($"[auto] dialogs38: notice {l.Name} (visible {view.Size.X:0}x{view.Size.Y:0}): all blocks {combined}, summary first {summaryFirst}, text area {sc.Size.Y:0} of max {maxH:0} (content {sc.Content.GetCombinedMinimumSize().Y:0}, scrolls {scrolls}), button in view {bounded}, wheel to the end {end}, button still in view {okAfter}, button confirms {confirmed} ok={noticeOk}"));
 
                 // 2) A long connection error.
                 _overlay.ShowError("Verbindung verloren", longError);
@@ -242,7 +238,7 @@ public partial class Main
             void Use(Building b)
             {
                 _world.TeleportPlayer(hx, hz);
-                OnBuildingUsed(_session.Buildings.Get(b.Id));
+                UseBuildingNow(_session.Buildings.Get(b.Id));
             }
             if (chest != null) menus.Add(("Truhe", () => { Use(chest); return Task.CompletedTask; }, () => _hud.Storage.PanelRect));
             if (bench != null) menus.Add(("Werkbank", () => { Use(bench); return Task.CompletedTask; }, () => StationWindow.Find(_hud)?.PanelRect ?? new Rect2()));

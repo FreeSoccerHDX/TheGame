@@ -72,7 +72,7 @@ public partial class Main
 
     /// <summary>
     /// Clicks a building like the player: the screen point of its body centre must pick it, the hover must name it, and
-    /// "interact" there walks the hero over and opens its window. True when the storage window shows it.
+    /// a left click next to it opens its window (OpenByClick). True when the storage window shows it.
     /// </summary>
     async Task<(bool Picked, bool Hover, bool Opened, string Title)> Click38(Building b)
     {
@@ -92,7 +92,8 @@ public partial class Main
         bool hover = p.HoverBuilding?.Id == b.Id;
         p.AimOverride = null;
         if (_hud.Storage.IsOpen) _hud.Storage.Close();
-        bool started = p.Interact(screen);
+        _hud.Inventory.Close();
+        bool started = await OpenByClick(b);
         bool opened = started && await WaitFor(() => _hud.Storage.IsOpen && _hud.Storage.BuildingId == b.Id, 15);
         return (picked, hover, opened, title);
     }
@@ -197,7 +198,7 @@ public partial class Main
             // 5) Pick rays at every drawn part of every grown building type (and turned by 90°).
             int parts = 0, missed = 0, outsideOld = 0;
             var missedTypes = new List<string>();
-            var types = BuildingSizeRules.OldSizes.Keys.Concat(new[] { WarAcademyRules.WarAcademy }).Where(id => BuildingDatabase.Get(id) != null).ToList();
+            var types = ModelSizes.Small.Keys.Concat(new[] { WarAcademyRules.WarAcademy }).Where(id => BuildingDatabase.Get(id) != null).ToList();
             int px0 = hx + 12, pz0 = hz;
             foreach (var id in types)
             foreach (int rot in new[] { 0, 1 })
@@ -285,9 +286,9 @@ public partial class Main
     }
 
     /// <summary>
-    /// Tour step "smith38" (list workers,village before it). A Waffenschmiede with material and no carriers: the smith goes
-    /// in through the door and is hidden while he forges ("smith38_inside"); with three weapons he comes out and carries a
-    /// load to the store ("smith38_carry"); when somebody else (a carrier) took the weapons he stays inside. Prints
+    /// Tour step "smith38" (list workers,village before it). A Waffenschmiede with material: the smith goes in through
+    /// the door and is hidden while he forges ("smith38_inside"); a carrier brings each weapon to the store ("smith38_carry")
+    /// while the smith stays inside. Prints
     /// "[auto] smith38: … ok=…".
     /// </summary>
     async Task TourSmith38(string dir)
@@ -309,7 +310,7 @@ public partial class Main
         void OnCarry(Unit u, Building b, string item, int n, bool o) => carried.Add((u.Id, item, n, o));
         void OnForge(Building b, string item) => forged++;
         _authority.WorkplaceEntered += OnEnter;
-        _authority.SmithCarried += OnCarry;
+        _authority.GoodsCarried += OnCarry;
         _authority.WeaponForged += OnForge;
         if (_hud.Storage.IsOpen) _hud.Storage.Close();
         _authority.ClearEnemies();
@@ -318,7 +319,7 @@ public partial class Main
             _authority.VillageDeposit(team, "item.wood", 200);
             _authority.VillageDeposit(team, "item.stone", 100);
             var prio = JobRules.OffPriorities.ToDictionary(kv => kv.Key, kv => kv.Value);
-            prio["build"] = JobRules.MaxPriority; // the smith's job; no carriers ("transport" off)
+            prio["build"] = JobRules.MaxPriority; // the smith's job; carriers come later
             _authority.SetJobPriorities(team, prio);
             var open = OpenGround(def, p.WorldX - 20, p.WorldZ + 14, 7, 220, noUnits: true) ?? OpenGround(def, p.WorldX - 20, p.WorldZ + 14, 5, 240);
             if (open is not { } o)
@@ -351,30 +352,22 @@ public partial class Main
             await Shot(dir, "smith38_inside");
             GD.Print($"[auto] smith38: smith #{smithUnit} went in at the door {atDoor}, hidden inside {inside}, listed (Rausholen) {listed}, forging with the fire on {working} ok={inside && atDoor && listed && working}");
 
-            // Three weapons: out with a load to the store.
-            bool cameOut = await WaitFor(() => carried.Any(c => c.Unit == smithUnit && c.Out), 150);
-            string item = S()?.Carry;
-            int before = item == null ? 0 : _session.Village.Count(team, item);
-            bool visible = S()?.Activity != UnitActivity.Inside;
+            // A carrier fetches each weapon, the smith stays inside.
+            bool alone = await WaitFor(() => forged >= 1, 150) && !carried.Any(c => c.Out);
+            prio["transport"] = JobRules.MaxPriority;
+            _authority.SetJobPriorities(team, prio);
+            spawned.Add(_authority.SpawnWorker(team, f.CenterX + 4, f.Z0 - 4));
+            bool left = false;
+            bool fetched = await WaitFor(() =>
+            {
+                left |= S()?.CarryCount > 0;
+                return carried.Any(c => c.Out && c.Unit != smithUnit && WeaponRules.Products.Any(w => w.Item == c.Item));
+            }, 60);
             await Wait(0.5);
             await Shot(dir, "smith38_carry");
-            bool delivered = item != null && await WaitFor(() => S()?.Carry == null && _session.Village.Count(team, item) > before, 60);
-            GD.Print($"[auto] smith38: {forged} weapons forged, came out with {(carried.LastOrDefault(c => c.Unit == smithUnit && c.Out) is var l && l.Item != null ? $"{l.N} {l.Item}" : "nothing")} {cameOut} (visible {visible}), delivered to the store {delivered} ok={cameOut && visible && delivered}");
-
-            // A carrier took the weapons meanwhile: the smith forges on inside and does not come out to carry.
-            bool backIn = await WaitFor(() => S()?.Activity == UnitActivity.Inside, 40);
-            int carries = carried.Count(c => c.Unit == smithUnit && c.Out);
-            int forged0 = forged;
-            bool stayed = true;
-            bool next = await WaitFor(() =>
-            {
-                foreach (var w in WeaponRules.Products) // "the carriers" empty the smithy as soon as a weapon lies there
-                    if (GameAuthority.StoredCount(Smith(), w.Item) > 0) _authority.ExtractFrom(Smith(), it => it == w.Item, 99);
-                if (S()?.Activity != UnitActivity.Inside && GameAuthority.StoredCount(Smith(), "item.wood") > 0 && forged == forged0) stayed = false;
-                return forged >= forged0 + 2;
-            }, 120);
-            bool noCarry = carried.Count(c => c.Unit == smithUnit && c.Out) == carries;
-            GD.Print($"[auto] smith38: weapons taken by others: back inside {backIn}, forged {forged - forged0} more, no carrying out {noCarry}, stayed inside {stayed} ok={backIn && next && noCarry}");
+            var trip = carried.FirstOrDefault(c => c.Out);
+            bool delivered = fetched && await WaitFor(() => _session.Units.Get(trip.Unit)?.CarryCount is null or 0, 60);
+            GD.Print($"[auto] smith38: {forged} weapons forged, nobody carries while transport is off {alone}; carrier #{trip.Unit} took {trip.N} {trip.Item} {fetched}, brought it to the store {delivered}, the smith carried something {left} ok={alone && fetched && delivered && !left}");
         }
         catch (Exception e)
         {
@@ -384,7 +377,7 @@ public partial class Main
         finally
         {
             _authority.WorkplaceEntered -= OnEnter;
-            _authority.SmithCarried -= OnCarry;
+            _authority.GoodsCarried -= OnCarry;
             _authority.WeaponForged -= OnForge;
             foreach (var id in spawned) _authority.RemoveUnit(id);
             foreach (var b in placed)
@@ -560,9 +553,9 @@ public partial class Main
     }
 
     /// <summary>
-    /// MP step "smith38" (role a, group "smith38"): a finished Waffenschmiede of the client's team with no carriers; the
-    /// client sees the smith fetch wood from the stockpile himself, go in (hidden: UnitActivity.Inside) while the fire burns,
-    /// and come out with weapons for the store. Prints "[mp] smith38: … ok=…".
+    /// MP step "smith38" (role a, group "smith38"): a finished Waffenschmiede of the client's team and a carrier; the
+    /// client sees wood arrive in the smithy, the smith go in (hidden: UnitActivity.Inside) while the fire burns and stay
+    /// there, and the carrier take the weapon. Prints "[mp] smith38: … ok=…".
     /// </summary>
     async Task MpSmith38()
     {
@@ -576,7 +569,7 @@ public partial class Main
                 GD.Print("[mp] smith38: no free spot ok=False");
                 return;
             }
-            _session.Actions.Send(new JobPriorityCommand("transport", 0));
+            _session.Actions.Send(new JobPriorityCommand("transport", JobRules.MaxPriority));
             _session.Actions.Send(new JobPriorityCommand("build", JobRules.MaxPriority));
             _session.Actions.Send(new DebugTroopsCommand("building", def.Id, s.X, s.Z));
             Building Smith() => _session.Buildings.All.FirstOrDefault(b => b.Def == def.Id && b.X == s.X && b.Z == s.Z);
@@ -591,17 +584,19 @@ public partial class Main
             long sid = smith.Id;
             var f = smith.GetFootprint();
             var known = _session.Units.All.Select(u => u.Id).ToHashSet();
-            _session.Actions.Send(new DebugSpawnWorkersCommand(1, f.CenterX, f.Z0 - 3));
+            _session.Actions.Send(new DebugSpawnWorkersCommand(2, f.CenterX, f.Z0 - 3));
             _session.Actions.Send(new DebugGrantCommand("item.wood", 30));
             Unit Smithy() => _session.Units.All.FirstOrDefault(u => u.Order == UnitOrder.Work && u.Target == sid);
-            bool fetched = await WaitFor(() => !InGame || Smithy() is { Carry: "item.wood" }, WeaponRules.FetchWait + 90); // 0.39 fix: 45 s were short when the worker that just fled (workerai36) takes the job
+            bool fetched = await WaitFor(() => !InGame || GameAuthority.StoredCount(_session.Buildings.Get(sid), "item.wood") > 0, 110);
             bool inside = await WaitFor(() => !InGame || Smithy() is { Activity: UnitActivity.Inside } && _session.Buildings.Get(sid)?.Food?.Working == true, 60);
             long uid = Smithy()?.Id ?? 0;
             bool hidden = inside && _session.Units.Get(uid)?.Activity == UnitActivity.Inside;
-            bool carries = await WaitFor(() => !InGame || _session.Units.Get(uid) is { } u && u.Carry != null && GearRules.IsVillageWeapon(u.Carry), 160);
-            string item = _session.Units.Get(uid)?.Carry;
+            Unit Carrier() => _session.Units.All.FirstOrDefault(u => u.Order == UnitOrder.Carry && u.Source == sid && u.Carry != null && GearRules.IsVillageWeapon(u.Carry));
+            bool carries = await WaitFor(() => !InGame || Carrier() != null, 160);
             if (!InGame) return;
-            GD.Print($"[mp] smith38: smithy #{sid}: the smith #{uid} fetched wood himself {fetched}, works inside hidden with the fire on {hidden}, came out with weapons ({item ?? "-"}) {carries} ok={fetched && hidden && carries}");
+            var by = Carrier();
+            GD.Print($"[mp] smith38: smithy #{sid}: a carrier brought wood {fetched}, the smith #{uid} works inside hidden with the fire on {hidden}, carrier #{by?.Id} takes a weapon ({by?.Carry ?? "-"}) {carries} ok={fetched && hidden && carries && by.Id != uid}");
+            _session.Actions.Send(new JobPriorityCommand("transport", 0));
             _session.Actions.Send(new JobPriorityCommand("build", 0));
         }
         catch (Exception e)

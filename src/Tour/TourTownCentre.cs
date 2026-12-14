@@ -57,7 +57,7 @@ public partial class Main
             if (store.Count(team, Wood) < 40) _authority.VillageDeposit(team, Wood, 40);
             _authority.VillageDeposit(team, "item.stone", 10);
             await Wait(0.5);
-            p.RaiseBuildingUsed(tc);
+            UseBuildingNow(tc);
             await Frames(3);
             var w = VillageWindow.Find(_hud);
             if (w == null || !w.IsOpen)
@@ -147,7 +147,7 @@ public partial class Main
             await Wait(0.3);
             store.Take(team, W, store.Count(team, W));
             store.Raise(team);
-            p.RaiseBuildingUsed(tc);
+            UseBuildingNow(tc);
             await Frames(3);
             bool buttonOff = w.IsOpen && !w.DrinkShown; // 0.34: no button at all
             notices.Clear();
@@ -204,7 +204,7 @@ public partial class Main
             await Wait(0.3);
             _authority.NeedsEnabled = _session.NeedsEnabled = false;
             await Frames(2);
-            p.RaiseBuildingUsed(tc);
+            UseBuildingNow(tc);
             await Frames(3);
             bool hidden = w.IsOpen && !w.DrinkShown;
             notices.Clear();
@@ -220,7 +220,7 @@ public partial class Main
             _hud.Inventory.Close();
             window.Size = new Vector2I(1024, 600);
             await Wait(0.5);
-            p.RaiseBuildingUsed(tc);
+            UseBuildingNow(tc);
             await Wait(0.4);
             var view = GetViewport().GetVisibleRect();
             var wr = w.PanelRect;
@@ -271,7 +271,7 @@ public partial class Main
             _session.Actions.Send(new DebugGrantCommand(Stone, 12));
             bool granted = await WaitFor(() => !InGame || store.Count(team, Stone) >= granted0 + 12, 8);
             if (!InGame) return;
-            p.StartUsing(tc);
+            p.WalkToAndOpen(tc);
             await WaitFor(() => !InGame || VillageWindow.Find(_hud) is { IsOpen: true } vw && vw.BuildingId == tc.Id, 60);
             var w = VillageWindow.Find(_hud);
             if (!InGame || w == null || !w.IsOpen)
@@ -365,7 +365,7 @@ public partial class Main
     }
 
     /// <summary>
-    /// 0.31 MP: the hero walks to the finished well (left click = StartUsing) while thirsty and drinks there: the authority
+    /// 0.31 MP: the hero walks to the finished well (right click = StartUsing) while thirsty and drinks there: the authority
     /// raises the water for free (TownDrinkCommand for the well), the figure shows "Trinkt am Brunnen". Back at the town
     /// centre its drink button is disabled and a drink command is refused with the hint to the well. Prints
     /// "[mp] towncentre welldrink: …".
@@ -405,7 +405,7 @@ public partial class Main
             if (!InGame) return false;
             int stock1 = store.Count(team, W);
             bool free = stock1 >= stock0; // the worker may still add water meanwhile
-            p.StartUsing(tc);
+            p.WalkToAndOpen(tc);
             await WaitFor(() => !InGame || VillageWindow.Find(_hud) is { IsOpen: true } vw && vw.BuildingId == tc.Id, 60);
             var w = VillageWindow.Find(_hud);
             if (!InGame || w == null || !w.IsOpen)

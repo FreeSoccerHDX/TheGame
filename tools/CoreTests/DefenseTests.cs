@@ -21,6 +21,7 @@ public static class DefenseTests
     {
         add("defense: data (palisade, gate, tower, town centre health), line cells, tower range ring", Data);
         add("defense: a dragged palisade line places one segment per free cell, paid one by one; a gate replaces segments", WallLine);
+        add("defense: every fence segment is paid, also many lines in one go; the player hears what came from where", WallCost);
         add("defense: walls block the path search; a gate lets the own side through and stops enemies", NavBlocking);
         add("defense: walled-in check (flood fill), BehindWalls, workers walk out through the gate", Enclosure);
         add("defense: a manned watchtower shoots the nearest enemy in range (arrows near players, lump damage far away)", Tower);
@@ -203,6 +204,44 @@ public static class DefenseTests
         Assert.Equal(0, placed, "no palisade over the gate");
     }
 
+    static void WallCost()
+    {
+        const string fence = "building.wattle_fence", sticks = "item.sticks";
+        int per = BuildingDatabase.Get(fence).Cost.Single(c => c.Item == sticks).Amount;
+        Assert.Equal(3, per, "3 per metre");
+        // Nothing anywhere: no segment.
+        var w = Setup();
+        int placed = -1;
+        w.A.WallPlaced += (_, n) => placed = n;
+        w.A.Handle(Me, new PlaceWallCommand(fence, 0, 20, 9, 20));
+        Assert.Equal(0, placed, "nothing without sticks");
+        Assert.Equal(0, w.Sink.Events.OfType<CostPaidEvent>().Count(), "nothing paid");
+        // The store pays first, the backpack the rest; one event for the whole line.
+        w.A.Village.Add(Team, sticks, 7);
+        w.Inv.Add(sticks, 5);
+        w.A.Handle(Me, new PlaceWallCommand(fence, 0, 20, 2, 20));
+        Assert.Equal(3, placed, "three segments");
+        var paid = w.Sink.Events.OfType<CostPaidEvent>().Single().Parts.Single();
+        Assert.True(paid is { Item: sticks, Amount: 9, FromStock: 7, FromPack: 2 }, $"7 from the store, 2 from the backpack: {paid}");
+        Assert.True(NetCodec.TryDecode(NetCodec.Encode(new EventMsg(new CostPaidEvent(new List<PayPart> { paid }))), out var msg, out string err)
+                    && ((EventMsg)msg).Event is CostPaidEvent { Parts.Count: 1 } back && back.Parts[0] == paid, $"the event decodes: {err}");
+        // Many lines in one tick, also over each other: exactly the built segments are paid, never more than there is.
+        var q = Setup();
+        q.A.Village.Add(Team, sticks, 50);
+        q.Inv.Add(sticks, 13);
+        for (int i = 0; i < 12; i++) q.A.Handle(Me, new PlaceWallCommand(fence, -4, 8 + i / 2, 5, 8 + i / 2));
+        int built = q.A.Buildings.All.Count(b => b.Def == fence);
+        int left = q.A.Village.Count(Team, sticks) + q.Inv.Count(sticks);
+        Assert.Equal(21, built, "63 sticks: 21 segments");
+        Assert.Equal(63, built * per + left, "every segment paid");
+        Assert.Equal(63, q.Sink.Events.OfType<CostPaidEvent>().Sum(e => e.Parts.Sum(p => p.FromStock + p.FromPack)), "the events add up");
+        // Texts of the build menu.
+        var from = BuildRules.Purse(q.Inv, new Dictionary<string, int> { [sticks] = 75 });
+        string name = ItemDatabase.NameOf(sticks);
+        Assert.Equal($"3 {name} je Meter · aus Lager: 75 · Rucksack: 0", PayRules.SourceText(BuildingDatabase.Get(fence).Cost, from, "Meter"), "source line");
+        Assert.Equal($"75 {name} aus dem Lager, 15 {name} aus dem Rucksack", PayRules.PaidText(BuildingDatabase.Get(fence).Cost, from, 30), "line text");
+    }
+
     static void NavBlocking()
     {
         LoadData();
@@ -340,12 +379,12 @@ public static class DefenseTests
         Assert.True(w.Sink.Events.OfType<BuildingRemovedEvent>().Any(e => e.Id == pal.Id), "removal sent");
         Assert.True(w.Sink.Events.OfType<BuildingHitEvent>().Any(e => e.Building == pal.Id && e.Destroyed), "destroyed hit sent");
         Assert.True(w.Sink.Events.OfType<NoticeEvent>().Any(n => n.Text == string.Format(DefenseRules.TextDestroyed, BuildingDatabase.Get(DefenseRules.Palisade).Name)), "notice");
-        // The town centre and other buildings are only damaged.
+        // Only the town centre is never destroyed (other buildings: RuinTests).
         Assert.False(w.A.HurtBuilding(w.Tc, 1e6f, 0), "town centre not destroyed");
         Assert.True(w.A.Buildings.Get(w.Tc.Id) != null && Math.Abs(DefenseRules.Health(w.Tc) - 1f) < 1e-3, "town centre at 1 hit point");
         var house = Add(w, "building.house", 20, 0);
         w.A.HurtBuilding(house, 1e6f, 0);
-        Assert.True(w.A.Buildings.Get(house.Id) != null && DefenseRules.Health(house) >= 1f, "house damaged, standing");
+        Assert.True(w.A.Buildings.Get(house.Id) == null && w.A.Buildings.Ruins.All.Count == 1, "a house falls and leaves a ruin");
         // Debug damage needs debug commands; a negative amount heals.
         var gate = Add(w, DefenseRules.Gate, 10, 25);
         w.A.Handle(Me, new DebugDamageBuildingCommand(gate.Id, 100));

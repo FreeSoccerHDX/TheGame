@@ -3,14 +3,11 @@ using Gnomeworks.Game;
 
 namespace Gnomeworks.Net;
 
-// 0.15 (agent A): the mill as a recipe building (WorkRecipe.Of: 8 grain → 1 bread in FoodRules.MillSeconds).
-// The miller walks to the door and goes inside while there is grain for a batch and room for the bread
-// (UnitActivity.Inside, like the mine: hidden, not selectable, no path, no separation). Inside he only counts
-// the progress of the building's batch (Building.Food.Progress, synced about once a second for the window's
-// bar). He comes out when he cannot go on (no grain, no room) and to carry: when a load of bread is ready
-// (WorkerCarryCapacity) or nothing more can be ground, he takes the bread out of the mill and carries it to
-// the nearest drop-off himself, then goes back in. Carriers still bring the grain (inputs) and may also
-// fetch bread. The hero (GameAuthority.HeroWork.cs) adds to the same batch.
+// The mill as a recipe building (WorkRecipe.Of: grain → bread in FoodRules.MillSeconds). The miller walks to the door and
+// goes inside while there is grain for a batch and room for the bread (UnitActivity.Inside, like the mine: hidden, not
+// selectable, no path, no separation). Inside he only counts the progress of the building's batch (Building.Food.Progress,
+// synced about once a second for the window's bar). He comes out when he cannot go on (no grain, no room). Carriers bring
+// the grain and fetch the bread (GameAuthority.Transport.cs). The hero (GameAuthority.HeroWork.cs) adds to the same batch.
 public sealed partial class GameAuthority
 {
     /// <summary>A worker went into (true) or came out of (false) a mill (tests, logs).</summary>
@@ -22,43 +19,15 @@ public sealed partial class GameAuthority
     /// <summary>True when the mill has grain for one batch and room for its bread.</summary>
     bool MillCanGrind(Building b) => Count(b, FoodRules.Grain) >= FoodRules.GrainPerBread && Room(b, FoodRules.Bread) >= 1;
 
-    /// <summary>The WorkplaceTick of the mill: carry bread out, else walk to the door and go inside to grind.</summary>
+    /// <summary>The WorkplaceTick of the mill: walk to the door and go inside to grind.</summary>
     void MillWork(Unit u, Building b, double dt)
     {
         if (!FoodCanWork(b)) return;
         var j = FoodJobOf(u, b);
-        if (u.Carry != null && u.CarryCount > 0)
-        {
-            MillDeliver(u, j);
-            return;
-        }
-        if (u.Delivering || u.NoDropOff)
-            Mark(u, () =>
-            {
-                u.Delivering = false;
-                u.NoDropOff = false;
-            });
+        if (HandsFull(u, j)) return;
         var f = b.GetFootprint();
         if (!GoToDoor(u, j, b, f)) return; // 0.39: the entrance (GameAuthority.Entrances.cs)
         bool can = MillCanGrind(b);
-        int bread = Count(b, FoodRules.Bread);
-        int cap = WorkerCarryCapacity(u.Team);
-        if (bread > 0 && (bread >= cap || !can) && FreeOf(u.Team, FoodRules.Bread, fresh: false) > 0
-            && NearestDropOff(u, out _) != null)
-        {
-            // Come out to carry: a load of bread (or the last bread when nothing more can be ground).
-            var (item, n) = ExtractFrom(b, it => it == FoodRules.Bread, Math.Min(cap, bread));
-            if (item != null && n > 0)
-            {
-                Mark(u, () =>
-                {
-                    u.Carry = item;
-                    u.CarryCount = n;
-                    u.Delivering = true;
-                });
-                return;
-            }
-        }
         if (!can)
         {
             u.Activity = UnitActivity.Idle; // waits at the door for grain (the carriers bring it)
@@ -71,7 +40,7 @@ public sealed partial class GameAuthority
 
     /// <summary>
     /// A worker inside a mill (StepUnits, before the mines): grinds on; false when he is not one (not employed at
-    /// a mill) or comes out (no grain or room, a load of bread is ready, the mill is gone) — the normal step runs then.
+    /// a mill) or comes out (no grain or room, the mill is gone) — the normal step runs then.
     /// </summary>
     bool MillInsideStep(Unit u, double dt)
     {
@@ -108,9 +77,9 @@ public sealed partial class GameAuthority
             FoodProduced?.Invoke(b, FoodRules.Bread, put);
         }
         MarkBuildingDirty(b);
-        if (Count(b, FoodRules.Bread) >= WorkerCarryCapacity(u.Team) || !MillCanGrind(b))
+        if (!MillCanGrind(b))
         {
-            MillComeOut(u, b); // a load is ready (or the grain is used up): out to carry
+            MillComeOut(u, b);
             return false;
         }
         return true;
@@ -123,8 +92,20 @@ public sealed partial class GameAuthority
         if (b != null) MillEntered?.Invoke(u, b, false);
     }
 
-    /// <summary>Carries the bread to the nearest drop-off and deposits it (rests there when the store is full).</summary>
-    void MillDeliver(Unit u, FoodJob j)
+    /// <summary>A worker who came to his workplace with something in his hands brings it to the store first; true = he is busy with it.</summary>
+    bool HandsFull(Unit u, FoodJob j)
+    {
+        if (u.Carry != null && u.CarryCount > 0)
+        {
+            DeliverOwnLoad(u, j);
+            return true;
+        }
+        if (u.Delivering || u.NoDropOff) Mark(u, () => (u.Delivering, u.NoDropOff) = (false, false));
+        return false;
+    }
+
+    /// <summary>Carries the load in his hands to the nearest drop-off and deposits it (rests there when the store is full).</summary>
+    void DeliverOwnLoad(Unit u, FoodJob j)
     {
         if (!u.Delivering) Mark(u, () => u.Delivering = true);
         var drop = NearestDropOff(u, out var f);

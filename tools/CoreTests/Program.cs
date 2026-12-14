@@ -72,6 +72,7 @@ public static class Program
         TownCentreTests.Register(Add); // 0.13: water stock, well, drinking, withdraw
         CombatTests.Register(Add); // 0.14: enemies and combat
         DefenseTests.Register(Add); // 0.14: walls, gates, towers, building hit points
+        GearSoundTests.Register(Add);
         ForestryTests.Register(Add); // 0.13: planting, work areas, stumps
         FieldCareTests.Register(Add); // 0.13: field care
         OrderTests.Register(Add); // 0.13: far placement, ordered workers, hero work
@@ -83,6 +84,7 @@ public static class Program
         RampTests.Register(Add); // 0.14: ramps (terrain edits)
         WorkerFoodTests.Register(Add); // 0.15: food as items, worker hunger
         ControlTests.Register(Add); // 0.15: controls, compass, placement look, age display
+        ClickCommandTests.Register(Add); // the mouse scheme
         UpgradeTests.Register(Add); // 0.15: building upgrades, sawmill, entrances
         BuildingUiTests.Register(Add); // 0.15: building windows, player and village buildings, mill recipe
         ProfilerTests.Register(Add); // 0.15: in-game profiler statistics
@@ -103,11 +105,16 @@ public static class Program
         AudioTests.Register(Add); // 0.19: situation audio (music state, ambience layers, loop bundling)
         SaveWriterTests.Register(Add); // 0.20: asynchronous saving (capture on the main thread, background writer)
         WorkerLevelTests.Register(Add); // 0.30: worker intelligence levels 0-2 (stage 31)
+        TransportTests.Register(Add); // carriers
         WorkerResearchTests.Register(Add); // 0.36: worker intelligence as village research
         Playtest36HTests.Register(Add); // 0.36: research costs, scout raid, harvest, event sounds, store history
         FarSimTests.Register(Add); // 0.30: stage 28, far machines, stations, power networks and millers (S1/S2)
         MilitaryTests.Register(Add); // 0.30: troops, Kaserne and Schießstand, commands, ranks
         MilitaryControlTests.Register(Add); // 0.34: stances, hold, patrol points, archers in towers
+        FollowUpTests.Register(Add); // after an attack order
+        RuinTests.Register(Add); // destroyed buildings
+        RaidTests.Register(Add); // threat budget and raids
+        TownTests.Register(Add); // faction towns
         SiegeTests.Register(Add); // 0.33: Stall, Reiter, Rammbock, unlocks, warbands
         ConquestTests.Register(Add); // 0.34: camp and settlement sieges, surrender, tribute
         ChatCommandTests.Register(Add); // 0.31: permissions, command registry, completion, /hilfe pages, rich chat
@@ -138,14 +145,15 @@ public static class Program
         WorkerAi36Tests.Register(Add); // 0.36: worker AI (felling bags, fleeing, slopes, forest areas, wait reasons)
         WarAcademyTests.Register(Add); // 0.37: Kriegsakademie (all military research), troop buildings only train, old jobs
         BuildingSizes39Tests.Register(Add); // 0.39: Kriegsakademie 6×6, Holzfällerhütte 4×4, doubled wood prices, refunds of what was paid
-        BuildingSizes37Tests.Register(Add); // 0.37: bigger buildings, one-time conversion of older worlds
-        Dialogs38Tests.Register(Add); // 0.38: one combined, short-first notice after converting an older world
+        BuildingSizes37Tests.Register(Add); // building sizes and model scales
         Walls40Tests.Register(Add); // 0.40: one stone wall, z-fighting scan
         WaysTests.Register(Add); // 0.37: "Wege und Ebenen" (wall walks, stone stairs and ramps, paths, levelling)
         FixedTickTests.Register(Add); // 0.37: fixed-step simulation, ticks on events, timings in ticks
         Area38Tests.Register(Add); // 0.38: work area radius (levels, centre clamp, saved), saplings only on even ground
         Smith38Tests.Register(Add); // 0.38: clickable Holzfällerhütte (door), the smith works inside the Waffenschmiede
         Smelt39Tests.Register(Add); // 0.39: Schmelze and Köhlerei (fuel order, wood reserve)
+        FacingTests.Register(Add); // workers look at what they work on
+        DoorRulesTests.Register(Add); // towers turn their door, no door is shut in
         Entrances39Tests.Register(Add); // 0.39: units use the entrance side of every building; the toolmaker works inside
         BiomeTests.Register(Add); // biomes: where they lie, trails, rocks, ice, growth, wells
         MapTypeTests.Register(Add); // 0.40: map types (Mittelmeer, Inselwelt), enemies start where they can walk

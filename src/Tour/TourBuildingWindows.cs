@@ -85,7 +85,7 @@ public partial class Main
             var inv = _authority.InventoryOf(NetConst.HostNetId);
             int bread0 = inv.Count(FoodRules.Bread);
             await Frames(2);
-            p.StartUsing(mill);
+            p.WalkToAndOpen(mill);
             bool millOpen = await WaitFor(() => _hud.Storage.IsOpen && _hud.Storage.BuildingId == mill.Id, 10);
             await Wait(0.5);
             var wp = _hud.Storage.Workplace;
@@ -124,7 +124,7 @@ public partial class Main
             for (int i = 0; i < 3; i++) _authority.SpawnWorker(team, sf.CenterX + 2 + i, sf.Z0 - 3);
             spawned.AddRange(_authority.Units.All.Where(u => !known.Contains(u.Id)).Select(u => u.Id));
             await Frames(3);
-            p.StartUsing(saw);
+            p.WalkToAndOpen(saw);
             bool sawOpen = await WaitFor(() => _hud.Storage.IsOpen && _hud.Storage.BuildingId == saw.Id, 10);
             string carrierStatus = "", carrierWorkers = "";
             bool carrierSeen = await WaitFor(() =>
@@ -183,7 +183,7 @@ public partial class Main
             _session.Actions.Send(new UnitOrderCommand(guards, UnitOrder.Build, twf.CenterX, twf.CenterZ, null, tower.Id));
             await WaitFor(() => _authority.GarrisonOf(tower.Id) >= 2, 30);
             _authority.HurtBuilding(tower, 120, 0); // after they are up (an ordered worker would repair instead)
-            p.StartUsing(tower);
+            p.WalkToAndOpen(tower);
             bool towerOpen = await WaitFor(() => _hud.Storage.IsOpen && _hud.Storage.BuildingId == tower.Id, 10);
             await Wait(0.6);
             var ts = _hud.Storage.Tower;
@@ -220,7 +220,7 @@ public partial class Main
             _authority.VillageDeposit(team, "item.planks", 10);
             _world.TeleportPlayer(tf.CenterX, tf.Z0 - 3);
             await Wait(0.5);
-            p.RaiseBuildingUsed(tc);
+            UseBuildingNow(tc);
             await WaitFor(() => VillageWindow.Find(_hud)?.IsOpen == true, 5);
             await Wait(0.5);
             var vw = VillageWindow.Find(_hud);

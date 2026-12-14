@@ -211,11 +211,12 @@ public partial class Main
                 {
                     if (u.Order != UnitOrder.Carry || u.CarryCount <= 0 || u.Carry == null) continue;
                     if (u.Target == mill.Id) carriedIn.Add(u.Carry);
+                    else if (u.Target == 0 && placed.Values.Any(b => b.Id == u.Source && b.Id != field.Id)) carriedOut.Add(u.Carry);
                 }
-                // Only carriers take produce out of the huts and the mill (to the store; grain also into the mill).
-                foreach (var (b, item) in new[] { (fisher, FoodRules.Fish), (hunter, FoodRules.Venison), (gatherer, FoodRules.Apple), (mill, FoodRules.Bread) })
-                    if (Made(b, item) > GameAuthority.StoredCount(b, item)) carriedOut.Add(item);
             }
+            // Carriers come when an output is full: one more piece fills each of them.
+            foreach (var (b, item) in new[] { (fisher, FoodRules.Fish), (hunter, FoodRules.Venison), (gatherer, FoodRules.Apple), (mill, FoodRules.Bread) })
+                if (b != null) _authority.InsertInto(b, item, Math.Max(0, TransportRules.OutputCap(b, BuildingDatabase.Get(b.Def)) - 1 - GameAuthority.StoredCount(b, item)));
             _authority.DebugFoodAdvance(field.Id, FoodRules.GrowSeconds);
             await WaitUntil(() => field.Food?.Stage == FoodRules.RipeStage, 5);
             await Wait(0.6); // the view follows with the next building flush

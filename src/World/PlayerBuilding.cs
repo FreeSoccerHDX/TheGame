@@ -41,8 +41,7 @@ public partial class PlayerCharacter
         _phase = 0f;
         _buildStruck = false;
         var f = site.GetFootprint();
-        double dx = f.CenterX - WorldX, dz = f.CenterZ - WorldZ;
-        if (dx * dx + dz * dz > 1e-4) Facing = Mathf.Atan2((float)-dx, (float)-dz);
+        LookAt(f.CenterX, f.CenterZ);
         ShowTool("hammer");
     }
 

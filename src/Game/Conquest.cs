@@ -12,11 +12,16 @@ namespace Gnomeworks.Game;
 // flee (vanish), the camp leaves loot (CampLoot, an item pile at the fire) and stays as a burnt ruin; no new camp
 // appears within CampSpacing of a ruin, and none at all for CampRespawnBlock world seconds after a destruction.
 //
+// A living camp grows (Level, up to MaxCampLevel): more health, bandits, tents and loot; the size of its raids stays
+// with the threat budget (Threat.cs).
+//
 // NPC settlements: only a team at war with the faction (stance "feindlich"; FactionAction.War declares it) may ram
-// their buildings (hall, store, houses; BuildingHealth each, lost health in FactionState.Damage by layout index).
-// When every standing building is broken the settlement surrenders: it pays a tribute at once (SurrenderTribute),
-// gets the stance "unterworfen" for that team (FactionState.Subjugated): no raids, trade as with friends, a tribute
-// every TributeEveryTicks strategy ticks (TickTribute). The settlement is never removed; its buildings mend slowly.
+// their buildings (BuildingHealth each, lost health in FactionState.Damage by index of the plan). Its guards come out,
+// its towers shoot (GameAuthority.Towns.cs); a broken store spills its goods. When the hall is broken and no guard
+// stands (TownRules.Beaten) the settlement surrenders: it pays a tribute at once (SurrenderTribute), gets the stance
+// "unterworfen" for that team (FactionState.Subjugated): no raids, trade as with friends, a tribute every
+// TributeEveryTicks strategy ticks (TickTribute). The team may also take it over (FactionAction.Annex). Damaged
+// buildings mend slowly, broken ones are rebuilt one after the other (TownRules.Next).
 //
 // Siege target ids (Unit.Target of an order UnitOrder.Build): negative numbers that never clash with building ids.
 
@@ -35,6 +40,11 @@ public sealed class BanditCamp
     public double DestroyedAt { get; set; }
     /// <summary>World seconds of the last blow (it mends only after a quiet while).</summary>
     public double LastHitAt { get; set; } = -1e9;
+    /// <summary>How far it has grown (0 .. ConquestRules.MaxCampLevel), and the world seconds of the next step.</summary>
+    public int Level { get; set; }
+    public double GrowAt { get; set; }
+    /// <summary>World seconds from which the camp may raid (again).</summary>
+    public double RaidAt { get; set; }
 
     public BanditCamp Clone() => (BanditCamp)MemberwiseClone();
 }
@@ -42,8 +52,15 @@ public sealed class BanditCamp
 /// <summary>0.34: rules, numbers and German texts of camp and settlement sieges.</summary>
 public static class ConquestRules
 {
-    /// <summary>Hit points of a bandit camp (a ram needs about 50 s alone).</summary>
-    public const float CampHealth = 900f;
+    /// <summary>Hit points of a new bandit camp (a ram needs about 50 s alone); each level adds CampHealthPerLevel.</summary>
+    public const float CampHealth = 900f, CampHealthPerLevel = 250f;
+    public const int MaxCampLevel = 3;
+    /// <summary>World seconds until a new camp grows; each further level takes that much longer.</summary>
+    public const double CampGrowSeconds = 2700;
+    public static float CampMax(BanditCamp c) => CampHealth + CampHealthPerLevel * Math.Clamp(c?.Level ?? 0, 0, MaxCampLevel);
+    /// <summary>Bandits living in a camp.</summary>
+    public static int CampBandits(BanditCamp c, int min) => min + Math.Clamp(c?.Level ?? 0, 0, MaxCampLevel);
+    public static string CampName(BanditCamp c) => (c?.Level ?? 0) switch { <= 0 => "Banditenlager", 1 => "Großes Banditenlager", 2 => "Banditennest", _ => "Banditenfestung" };
     /// <summary>Radius of the camp's palisade ring (m); the camp's footprint for sieges is CampHalf around the fire.</summary>
     public const double CampRadius = 6.5;
     public const int CampHalf = 5;
@@ -72,7 +89,7 @@ public static class ConquestRules
     public const string TextRamOnly = "Nur der Rammbock kann die Häuser einer Siedlung beschädigen";
     public const string TextNoHouse = "Hier steht kein Gebäude der Siedlung mehr";
     public const string TextWarButton = "Krieg erklären";
-    public const string TextWarTooltip = "Erklärt dieser Siedlung den Krieg (Beziehung feindlich).\nDanach können eure Rammböcke ihre Häuser belagern;\nsind alle Gebäude zerstört, ergibt sich die Siedlung und zahlt Tribut.\nAchtung: feindliche Fraktionen handeln nicht und können euer Dorf überfallen.";
+    public const string TextWarTooltip = "Erklärt dieser Siedlung den Krieg (Beziehung feindlich).\nDanach können eure Rammböcke ihre Häuser belagern;\nfällt die Halle und steht keine Wache mehr, ergibt sich die Siedlung.\nDann zahlt sie Tribut, oder ihr übernehmt sie ganz.\nAchtung: feindliche Fraktionen handeln nicht und können euer Dorf überfallen.";
 
     public static string TextNotAtWar(string name) => $"Ihr seid nicht im Krieg mit {name} – erkläre im Siedlungsfenster den Krieg";
     public static string TextAlreadyWar(string name) => $"Ihr seid bereits im Krieg mit {name}";
@@ -117,21 +134,21 @@ public static class ConquestRules
     public static Footprint CampFootprint(BanditCamp c) =>
         new((int)Math.Round(c.X) - CampHalf, (int)Math.Round(c.Z) - CampHalf, CampHalf * 2, CampHalf * 2);
 
-    public static float CampLeft(BanditCamp c) => c == null ? 0f : Math.Max(0f, CampHealth - c.Damage);
+    public static float CampLeft(BanditCamp c) => c == null ? 0f : Math.Max(0f, CampMax(c) - c.Damage);
 
     /// <summary>Look of a camp: 0 whole, 1 damaged, 2 badly damaged, 3 destroyed (ruin).</summary>
     public static int CampStage(BanditCamp c)
     {
         if (c == null || c.Destroyed) return 3;
-        float share = c.Damage / CampHealth;
+        float share = c.Damage / CampMax(c);
         return share < 1f / 3f ? 0 : share < 2f / 3f ? 1 : 2;
     }
 
-    /// <summary>Tents of a camp (2 or 3, from its id).</summary>
-    public static int Tents(BanditCamp c) => 2 + (c?.Id ?? 0) % 2;
+    /// <summary>Tents of a camp (2 or 3 from its id, one more per level).</summary>
+    public static int Tents(BanditCamp c) => 2 + (c?.Id ?? 0) % 2 + (c?.Level ?? 0);
 
-    /// <summary>What a destroyed camp leaves (deterministic per camp and world seed).</summary>
-    public static List<ItemStack> CampLoot(int campId, int seed)
+    /// <summary>What a destroyed camp leaves (deterministic per camp and world seed; each level adds as much as a new camp has).</summary>
+    public static List<ItemStack> CampLoot(int campId, int seed, int level = 0)
     {
         var rng = new Random(unchecked(seed * 7349 + campId * 911 + 17));
         var list = new List<ItemStack>
@@ -141,8 +158,8 @@ public static class ConquestRules
             new("item.flint", 3 + rng.Next(4)),
             new("item.bread", 3 + rng.Next(4)),
         };
-        if (rng.NextDouble() < 0.5) list.Add(new ItemStack("item.iron_ore", 2 + rng.Next(3)));
-        return list;
+        if (rng.NextDouble() < 0.5 || level > 0) list.Add(new ItemStack("item.iron_ore", 2 + rng.Next(3)));
+        return level <= 0 ? list : list.Select(l => new ItemStack(l.Item, l.Count * (1 + Math.Min(level, MaxCampLevel)))).ToList();
     }
 
     /// <summary>May a new camp appear at (x, z)? Not within CampSpacing of a camp or ruin, not within CampRespawnBlock of a destruction.</summary>
@@ -159,8 +176,9 @@ public static class ConquestRules
 
     // ---------------------------------------------------------------- settlements
 
-    /// <summary>Hit points of a settlement building ("hall", "store", "house").</summary>
-    public static float BuildingHealth(string kind) => kind switch { "hall" => 500f, "store" => 300f, _ => 250f };
+    /// <summary>Hit points of a settlement building (data/factions.json "kinds").</summary>
+    public static float BuildingHealth(string kind) => FactionDatabase.Data.Kind(kind)?.Health ?? 250f;
+    public static string BuildingName(string kind) => FactionDatabase.Data.Kind(kind)?.Name ?? "Haus";
 
     /// <summary>Lost health of building <paramref name="index"/> of a settlement.</summary>
     public static float DamageOf(FactionState s, int index) => s?.Damage != null && s.Damage.TryGetValue(index, out float d) ? d : 0f;
@@ -171,26 +189,23 @@ public static class ConquestRules
 
     public static bool Broken(FactionState s, SettlementSite site, int index) => Left(s, site, index) <= 0.01f;
 
-    /// <summary>Indexes (of SettlementSite.Buildings) of the buildings standing at the faction's level.</summary>
+    /// <summary>Indexes (of SettlementSite.Buildings) of the buildings built so far.</summary>
     public static IEnumerable<int> StandingIndexes(SettlementSite site, FactionState s)
     {
-        if (site == null) yield break;
-        int houses = FactionRules.LevelOf(s).Houses;
-        for (int i = 0; i < site.Buildings.Count; i++)
-        {
-            var b = site.Buildings[i];
-            if (b.Kind != "house" || b.MinHouses < houses) yield return i;
-        }
+        if (site == null || s == null) yield break;
+        for (int i = 0; i < site.Buildings.Count && i < s.Built; i++)
+            if (site.Stands(i, s.Built)) yield return i;
     }
 
-    public static bool IsStanding(SettlementSite site, FactionState s, int index) => StandingIndexes(site, s).Contains(index);
+    public static bool IsStanding(SettlementSite site, FactionState s, int index) => site != null && s != null && site.Stands(index, s.Built);
 
-    /// <summary>Health of all standing buildings together, and their maximum.</summary>
+    /// <summary>Health of all standing buildings together (without the ring), and their maximum.</summary>
     public static (float Left, float Max) SettlementHealth(SettlementSite site, FactionState s)
     {
         float left = 0f, max = 0f;
         foreach (int i in StandingIndexes(site, s))
         {
+            if (FactionDatabase.Data.Kind(site.Buildings[i].Kind)?.Ring == true) continue;
             max += BuildingHealth(site.Buildings[i].Kind);
             left += Left(s, site, i);
         }
@@ -207,14 +222,14 @@ public static class ConquestRules
         return share < 1f / 3f ? 0 : share < 2f / 3f ? 1 : 2;
     }
 
-    /// <summary>The unbroken standing building of a settlement nearest to (x, z), or -1.</summary>
+    /// <summary>The unbroken standing building of a settlement nearest to (x, z), or -1 (never a part of the ring).</summary>
     public static int NearestStanding(SettlementSite site, FactionState s, double x, double z)
     {
         int best = -1;
         double bestD = double.MaxValue;
         foreach (int i in StandingIndexes(site, s))
         {
-            if (Broken(s, site, i)) continue;
+            if (Broken(s, site, i) || FactionDatabase.Data.Kind(site.Buildings[i].Kind)?.Ring == true) continue;
             double d = site.Buildings[i].Footprint.DistanceTo(x, z);
             if (d < bestD)
             {

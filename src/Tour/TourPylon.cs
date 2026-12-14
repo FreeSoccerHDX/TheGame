@@ -99,7 +99,7 @@ public partial class Main
             // the pylon's window: both reaches
             _world.TeleportPlayer(bP.X + 0.5, bP.Z - 1.5);
             await Frames(2);
-            OnBuildingUsed(bP);
+            UseBuildingNow(bP);
             await Wait(0.6);
             var section = PowerSection.Last;
             string title = section?.BuildingId == bP.Id ? section.TitleText : "";

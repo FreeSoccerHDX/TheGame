@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Gnomeworks.Game;
 
 namespace Gnomeworks.Net;
@@ -14,8 +15,8 @@ namespace Gnomeworks.Net;
 //     the old rule (StandAt).
 //   - The front is free but a unit finds no way to it (fenced in): that unit tries the other sides, last the old rule
 //     (DoorFailed); when two units got in at another side, everybody uses that one for a while. So nobody gets stuck.
-//   - Towers have a ladder or door at the front too, but one that touches a wall or gate keeps the old rule (nearest side):
-//     its front may well be the enemy's side of the wall.
+//   - Towers have a ladder or door at the front too (DoorRules turns it to the village's side of a wall); one in a wall
+//     whose door still faces the enemy is entered at the nearest side.
 // Fields, pastures, walls and construction sites are worked at from any side as before. Only moving units ask here, the
 // answer is a dictionary lookup and a few multiplications.
 public sealed partial class GameAuthority
@@ -69,7 +70,13 @@ public sealed partial class GameAuthority
         Buildings.Near(f.CenterX, f.CenterZ, reach, _doorNear);
         if (DefenseRules.IsTower(def))
             foreach (var o in _doorNear)
-                if (o.Id != b.Id && BuildingDatabase.Get(o.Def) is { Defense: not null } od && !DefenseRules.IsTower(od) && Touches(f, o.GetFootprint(od))) return info; // part of a wall
+                if (o.Id != b.Id && BuildingDatabase.Get(o.Def) is { Defense: not null } od && !DefenseRules.IsTower(od) && Touches(f, o.GetFootprint(od)))
+                {
+                    // Part of a wall: the door counts if it is on the inner side (DoorRules turns it there), else any side does.
+                    int team = VillageRules.TeamOf(b);
+                    if (DoorRules.Home(Buildings, f, team) == null || DoorRules.TowerSide(def, f, b.Rotation, team, Buildings, GroundAt, b.Id) != b.Rotation) return info;
+                    break;
+                }
         info.Wide = DropOffCheck(b);
         for (int i = 0; i < SideOrder.Length; i++)
         {
@@ -95,6 +102,26 @@ public sealed partial class GameAuthority
         var free = EntranceRules.Spots(f, SideRotation(b, side), info.Wide);
         free.RemoveAll(p => !DoorSpotFree(b, p.X, p.Z, mine));
         return info.Other[side] = free.ToArray();
+    }
+
+    /// <summary>A building was placed: the towers next to it turn their door to a free side, in a wall to the village's side.</summary>
+    void TurnTowersAt(Building placed)
+    {
+        var pd = BuildingDatabase.Get(placed.Def);
+        if (!DoorRules.Blocks(pd) && !DefenseRules.IsGate(pd)) return;
+        var pf = placed.GetFootprint(pd);
+        foreach (var t in Buildings.Near(pf.CenterX, pf.CenterZ, Math.Max(pf.W, pf.D) + 3))
+        {
+            var td = BuildingDatabase.Get(t.Def);
+            if (t.Id == placed.Id || t.Level != 0 || !DefenseRules.IsTower(td)) continue;
+            var f = t.GetFootprint(td);
+            if (!Touches(pf, f) && !EntranceRules.Cells(f, t.Rotation).Any(c => pf.Contains(c.X + 0.5, c.Z + 0.5))) continue;
+            int side = DoorRules.TowerSide(td, f, t.Rotation, VillageRules.TeamOf(t), Buildings, GroundAt, t.Id);
+            if (side < 0 || side == t.Rotation) continue;
+            Buildings.Turn(t, side);
+            _doors.Remove(t.Id);
+            BroadcastBuilding(t, 0);
+        }
     }
 
     static bool Touches(Footprint a, Footprint b) => a.X0 <= b.X1 && b.X0 <= a.X1 && a.Z0 <= b.Z1 && b.Z0 <= a.Z1;

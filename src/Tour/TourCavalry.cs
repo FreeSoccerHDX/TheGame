@@ -85,7 +85,7 @@ public partial class Main
 
             TourGrantWeapons(); // 0.34: Reiter pay a sword (TourWeapons.cs)
             // 1) The troop window shows the Reiter locked (also at 1280×720).
-            p.RaiseBuildingUsed(stable);
+            UseBuildingNow(stable);
             await Wait(0.5);
             var w = TroopWindow.Find(_hud);
             bool open = w != null && w.IsOpen && w.BuildingId == stable.Id;
@@ -129,7 +129,7 @@ public partial class Main
             GD.Print($"[auto] cavalry: research window {rOpen} ({rw?.Building}), Reiterei queued {queued}, researched {researched} ok={rOpen && queued && researched}");
 
             // 3) The card unlocks; two Reiter are trained (real clicks) and come out.
-            p.RaiseBuildingUsed(stable);
+            UseBuildingNow(stable);
             await Wait(0.5);
             bool unlocked = w.IsOpen && w.LockText(MilitaryRules.Cavalry) == "" && !w.TrainDisabled(MilitaryRules.Cavalry);
             if (unlocked)
@@ -266,7 +266,7 @@ public partial class Main
             }
 
             // 1) The Kaserne trains a Rammbock (window at 1280×720 too: three cards).
-            p.RaiseBuildingUsed(barracks);
+            UseBuildingNow(barracks);
             await Wait(0.5);
             var w = TroopWindow.Find(_hud);
             bool open = w != null && w.IsOpen && w.BuildingId == barracks.Id;
@@ -337,7 +337,7 @@ public partial class Main
                     own.Add(seg.Id);
                 }
             float ownHp0 = own.Sum(id => DefenseRules.Health(_session.Buildings.Get(id)));
-            var plan = new WarbandPlan(2, 1, 1);
+            var plan = new RaidPlan { Warriors = 2, Archers = 1, Rams = 1 };
             _authority.Handle(me, new DebugTroopsCommand("warband", X: ox, Z: oz, Count: plan.Warriors, Value: plan.Archers, Building: plan.Rams));
             var band = _session.Units.All.Where(u => WarbandRules.IsMember(u)).Select(u => u.Id).ToList();
             var center = own.Count > 0 ? _session.Buildings.Get(own[0]).GetFootprint() : tf;
@@ -375,9 +375,9 @@ public partial class Main
     }
 
     /// <summary>
-    /// Tour step "raids": a bandit camp 70 m from the town centre starts its raid (debug "camp-raid"); the colony
-    /// ("Dorf" age) gets a Kriegstrupp from the camp's side (notice, WarbandSent), its members carry the warband mark
-    /// and walk towards the village. Prints "[auto] raids: … ok=…".
+    /// Tour step "raids": a bandit camp 70 m from the town centre announces a raid (debug "camp-raid" with 8 s of warning:
+    /// notice and countdown); then the attackers the threat budget allows come from the camp's side and walk towards the
+    /// village, while the camp's own bandits stay at home. Prints "[auto] raids: … ok=…".
     /// </summary>
     async Task TourRaids(string dir)
     {
@@ -394,12 +394,12 @@ public partial class Main
         var rig = _world.Rig;
         var mode0 = _authority.EnemyMode;
         var notices = new List<string>();
-        var sent = new List<(int Team, WarbandPlan Plan, string Source)>();
+        var sent = new List<(int Team, RaidPlan Plan, string Source)>();
         void OnEvent(GameEvent e)
         {
             if (e is NoticeEvent n) notices.Add(n.Text);
         }
-        void OnSent(int t, WarbandPlan plan, string source) => sent.Add((t, plan, source));
+        void OnSent(int t, RaidPlan plan, string source) => sent.Add((t, plan, source));
         _session.Actions.EventReceived += OnEvent;
         _authority.WarbandSent += OnSent;
         _authority.EnemyMode = EnemyMode.Normal;
@@ -416,13 +416,14 @@ public partial class Main
             double cx = tf.CenterX, cz = tf.CenterZ + 70; // the camp lies south
             _authority.Handle(me, new DebugSpawnEnemyCommand(CombatRules.Bandit, cx, cz, 3));
             await Wait(0.3);
-            _authority.Handle(me, new DebugTroopsCommand("camp-raid", X: cx, Z: cz));
-            bool came = await WaitFor(() => sent.Count > 0, 10);
+            _authority.Handle(me, new DebugTroopsCommand("camp-raid", X: cx, Z: cz, Value: 8));
+            bool warned = await WaitFor(() => notices.Any(n => n.StartsWith("Angriff in")) && UI.RaidHud.Find(_hud)?.Showing == true, 3) && sent.Count == 0;
+            await Shot(dir, "raids_warning");
+            bool came = await WaitFor(() => sent.Count > 0, 14);
             var band = _session.Units.All.Where(u => WarbandRules.IsMember(u)).ToList();
-            var plan = sent.Count > 0 ? sent[0].Plan : default;
-            var expected = WarbandRules.Plan(TechRules.AgeIndex(tech.Of(team)), _session.Units.All.Count(u => u.Team == team && !CombatRules.IsHostile(u)), EnemyMode.Normal,
-                _session.Buildings.All.Any(b => VillageRules.TeamOf(b) == team && (DefenseRules.IsWall(b.Def) || DefenseRules.IsGate(b.Def))));
-            bool notice = await WaitFor(() => notices.Any(n => n.Contains("Kriegstrupp")), 5);
+            var plan = sent.Count > 0 ? sent[0].Plan : new RaidPlan();
+            var facts = _authority.FactsOf(team);
+            bool notice = await WaitFor(() => notices.Any(n => n.Contains("aus Süden")), 5);
             double d0 = band.Count == 0 ? 0 : band.Average(u => tf.DistanceTo(u.X, u.Z));
             if (band.Count > 0)
             {
@@ -434,8 +435,9 @@ public partial class Main
             await Wait(raised ? 4 : 1.2); // the "Neues Zeitalter" banner fades
             await Shot(dir, "raids_warband");
             await Wait(4);
+            bool home = _session.Units.All.Count(u => u.Kind == CombatRules.Bandit && !WarbandRules.IsMember(u) && Dist(u.X, u.Z, cx, cz) < 25) == 3;
             double d1 = band.Count == 0 ? 0 : band.Where(u => _session.Units.Get(u.Id) != null).DefaultIfEmpty(band[0]).Average(u => tf.DistanceTo(u.X, u.Z));
-            GD.Print($"[auto] raids: warband came {came} ({(sent.Count > 0 ? sent[0].Source : "-")}: {WarbandRules.Text(plan)}; rules say {WarbandRules.Text(expected)}), members {band.Count}, notice '{notices.FirstOrDefault(n => n.Contains("Kriegstrupp"))}', distance to the town centre {d0:0} -> {d1:0} m ok={came && sent[0].Source == "camp" && band.Count == plan.Total && plan.Total >= 3 && notice && d1 < d0}");
+            GD.Print($"[auto] raids: warband came {came} ({(sent.Count > 0 ? sent[0].Source : "-")}: {plan.Text()}; budget for {facts}), camp at home {home}, members {band.Count}, warned {warned}, notice '{notices.LastOrDefault(n => n.Contains("aus Süden"))}', distance to the town centre {d0:0} -> {d1:0} m ok={came && sent[0].Source == "camp" && band.Count == plan.Total && plan.Total >= 1 && warned && home && notice && d1 < d0}");
             _world.TeleportPlayer(tf.CenterX - 4, tf.CenterZ - 8);
         }
         catch (Exception e)

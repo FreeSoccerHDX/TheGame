@@ -119,7 +119,7 @@ public partial class ItemTooltip : PanelContainer
             _tool.Visible = _eatHint.Visible = true;
             _tool.Text = RuneDatabase.Rarity(RuneDatabase.Get(stack.Item)?.Rarity).Name + " · Runenplatz des Helden\nStapelung: " + RuneDatabase.Get(stack.Item)?.Stacking.Text(); // 0.36: effects in the table
             effectRows.AddRange(TableRules.FromLines(RuneRules.EffectLines(stack.Item)));
-            _eatHint.Text = "Rechtsklick: in einen freien Runenplatz setzen (Held: Taste K)";
+            _eatHint.Text = "Rechtsklick: in einen freien Runenplatz setzen (Held: Taste E)";
             _category.AddThemeColorOverride("font_color", new Color(RuneDatabase.Rarity(RuneDatabase.Get(stack.Item)?.Rarity).Color));
         }
         if (EquipmentRules.IsEquipment(stack.Item)) // 0.16 equipment: slot and effects
@@ -127,7 +127,7 @@ public partial class ItemTooltip : PanelContainer
             _tool.Visible = _eatHint.Visible = true;
             _tool.Text = "Ausrüstung · " + EquipmentRules.SlotName(EquipmentRules.SlotOf(stack.Item)); // 0.36: effects in the table
             effectRows.AddRange(TableRules.FromLines(EquipmentRules.EffectLines(stack.Item)));
-            _eatHint.Text = "Rechtsklick: anlegen (Held: Taste K, Ausrüstung)";
+            _eatHint.Text = "Rechtsklick: anlegen (Held: Taste E, Ausrüstung)";
         }
         if (GearRules.SlotFor(stack.Item) is var gear and >= 0) // 0.34: weapon and tool slots
         {

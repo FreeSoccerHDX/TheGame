@@ -112,7 +112,7 @@ public partial class Main
             var gf = gen.GetFootprint();
             _world.TeleportPlayer(gf.CenterX, gf.Z0 - 1.5);
             await Frames(2);
-            OnBuildingUsed(gen);
+            UseBuildingNow(gen);
             await Wait(0.6);
             var section = PowerSection.Last;
             bool shown = _hud.Storage.IsOpen && section?.BuildingId == gen.Id && section.FuelVisible;

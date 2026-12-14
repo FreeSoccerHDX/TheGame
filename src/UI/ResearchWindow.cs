@@ -673,6 +673,7 @@ public partial class ResearchWindow : Control
         }
         if (tech.WorkerLevel > 0) // 0.36: worker intelligence ladder (fixed order, for every worker of the village)
         {
+            lines.Add($"Neu: {IntelligenceRules.Adds(tech.WorkerLevel)}");
             lines.Add($"Jetzt: {IntelligenceRules.LevelText(TechRules.WorkerLevelOf(t))}");
             if (tech.WorkerLevel > 1 && TechRules.WorkerTech(tech.WorkerLevel - 1) is { } prev) lines.Add($"Feste Reihenfolge: braucht zuerst „{prev.Name}“");
         }
@@ -831,60 +832,4 @@ public partial class ResearchWindow : Control
     }
 
     void Send(GameCommand command) => _session?.Actions?.Send(command);
-}
-
-/// <summary>Big centred announcement of a new age (0.12): "Neues Zeitalter: Dorf", fades out after a few seconds.</summary>
-public partial class AgeAnnouncement : Control
-{
-    readonly Label _title, _sub;
-    Tween _tween;
-
-    public string Text => _title.Text;
-
-    public AgeAnnouncement()
-    {
-        SetAnchorsPreset(LayoutPreset.FullRect);
-        MouseFilter = MouseFilterEnum.Ignore;
-        var back = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-        back.AddThemeStyleboxOverride("panel", UiTheme.Shadowed(UiTheme.Box(new Color(0.04f, 0.07f, 0.09f, 0.88f), 12, new Color(1f, 0.86f, 0.52f, 0.5f), 2, 36, 16), 18, 0.45f));
-        back.SetAnchorsPreset(LayoutPreset.CenterTop);
-        back.GrowHorizontal = GrowDirection.Both;
-        back.OffsetTop = 110;
-        AddChild(back);
-        var col = CraftingStyle.Quiet(UiTheme.VBox(4));
-        back.AddChild(col);
-        _title = UiTheme.Outlined(CraftingStyle.Text("", 42, new Color(1f, 0.86f, 0.52f), bold: true), 10, new Color(0, 0, 0, 0.75f));
-        _title.HorizontalAlignment = HorizontalAlignment.Center;
-        col.AddChild(_title);
-        _sub = UiTheme.Outlined(CraftingStyle.Text("", 18, UiTheme.Text), 6, new Color(0, 0, 0, 0.7f));
-        _sub.HorizontalAlignment = HorizontalAlignment.Center;
-        col.AddChild(_sub);
-        Visible = false;
-    }
-
-    /// <summary>Shows the announcement under the HUD (created on first use).</summary>
-    public static AgeAnnouncement Show(Control hud, string title, string subtitle)
-    {
-        var a = hud.GetNodeOrNull<AgeAnnouncement>("AgeAnnouncement");
-        if (a == null)
-        {
-            a = new AgeAnnouncement { Name = "AgeAnnouncement" };
-            hud.AddChild(a);
-        }
-        a.Play(title, subtitle);
-        return a;
-    }
-
-    void Play(string title, string subtitle)
-    {
-        _title.Text = title;
-        _sub.Text = subtitle ?? "";
-        Visible = true;
-        Modulate = Colors.White;
-        _tween?.Kill();
-        _tween = CreateTween();
-        _tween.TweenInterval(4.0);
-        _tween.TweenProperty(this, "modulate:a", 0f, 1.2f);
-        _tween.TweenCallback(Callable.From(() => Visible = false));
-    }
 }

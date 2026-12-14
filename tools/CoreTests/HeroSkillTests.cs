@@ -76,7 +76,7 @@ public static class HeroSkillTests
         foreach (var n in SkillDatabase.Nodes)
         {
             Assert.True(n.Cost >= 1 && n.Description.Length > 0, $"{n.Id}: cost and description");
-            Assert.True(n.Modifiers.Count > 0 || n.Ability != null || n.Intelligence > 0, $"{n.Id}: does something");
+            Assert.True(n.Modifiers.Count > 0 || n.Ability != null, $"{n.Id}: does something");
             foreach (var m in n.Modifiers) Assert.True(AttributeDatabase.Get(m.Attribute)?.Target == "hero", $"{n.Id}: hero attribute {m.Attribute}");
             foreach (var r in n.Requires) Assert.True(SkillDatabase.Node(r).Row < n.Row, $"{n.Id}: requirement {r} is above it");
         }

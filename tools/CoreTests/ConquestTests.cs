@@ -237,6 +237,7 @@ public static class ConquestTests
         // Not at war: refused with a German notice.
         a.Handle(Me, new UnitOrderCommand(new List<long> { ram }, UnitOrder.Build, hall.CenterX, hall.CenterZ, null, target));
         Assert.True(a.Units.Get(ram).Order != UnitOrder.Build && w.S.LastNotice == ConquestRules.TextNotAtWar(site.Name), $"no war: refused ('{w.S.LastNotice}')");
+        s.Strength = 0; // no guards (TownTests)
         // Soldiers without a ram cannot break houses.
         a.Handle(Me, new FactionCommand(site.Id, FactionAction.War));
         Assert.Equal(FactionStance.Hostile, FactionRules.Stance(s, Team), "war declared: hostile");
@@ -251,15 +252,14 @@ public static class ConquestTests
         Run(w, 40, () => a.HouseBlows >= 1);
         Assert.True(a.HouseBlows >= 1 && ConquestRules.DamageOf(s, hallIndex) >= 49, $"the hall takes the blow ({ConquestRules.DamageOf(s, hallIndex):0})");
         Assert.True(w.S.Of<SiegeHitEvent>().Any(h => h.Id == site.Id && h.Index == hallIndex), "hit event");
-        // Everything but one house broken (debug): the ram moves on to it when the hall breaks, and the last blow wins.
-        var standing = ConquestRules.StandingIndexes(site, s).ToList();
-        int last = standing.First(i => i != hallIndex);
-        var lb = site.Buildings[last];
-        foreach (int i in standing.Where(i => i != hallIndex && i != last)) s.Damage[i] = ConquestRules.BuildingHealth(site.Buildings[i].Kind);
+        // A house breaks: the ram goes on by itself to the next building; with the hall the settlement falls (no guards here).
+        int first = ConquestRules.StandingIndexes(site, s).First(i => site.Buildings[i].Kind == "house");
+        s.Damage[first] = ConquestRules.BuildingHealth("house") - 10;
         s.Damage[hallIndex] = ConquestRules.BuildingHealth("hall") - 10;
-        s.Damage[last] = ConquestRules.BuildingHealth(lb.Kind) - 30;
+        foreach (int i in ConquestRules.StandingIndexes(site, s).Where(i => i != hallIndex && i != first)) s.Damage[i] = ConquestRules.BuildingHealth(site.Buildings[i].Kind);
+        a.Handle(Me, new UnitOrderCommand(new List<long> { ram }, UnitOrder.Build, hall.CenterX, hall.CenterZ, null, ConquestRules.HouseTarget(site.Id, first)));
         Run(w, 120, () => ConquestRules.IsSubjugated(s, Team));
-        Assert.True(ConquestRules.Broken(s, site, hallIndex) && ConquestRules.Broken(s, site, last), "the ram went on to the last building");
+        Assert.True(ConquestRules.Broken(s, site, hallIndex) && ConquestRules.Broken(s, site, first), "the ram went on to the hall");
         Assert.True(ConquestRules.IsSubjugated(s, Team) && FactionRules.Stance(s, Team) == FactionStance.Subjugated, "the settlement surrendered");
         Assert.True(a.FactionStates.Get(site.Id) != null && !s.Abandoned, "not removed");
         Assert.True(w.S.Notices.Any(n => n.StartsWith($"{site.Name} ergibt sich!")), "surrender notice");
@@ -354,19 +354,5 @@ public static class ConquestTests
         Assert.True(bc != null && Math.Abs(bc.Damage - 120) < 0.01f && !bc.Destroyed, "camp round trip");
         var bs = back.Get(site.Id);
         Assert.True(bs.Damage[0] == 77 && ConquestRules.IsSubjugated(bs, Team), "damage and surrender round trip");
-        // A 0.33 file (no camps, no damage) loads; its bandits get a camp.
-        string old = Program.NewTempFolder("conquest_old");
-        File.WriteAllText(Path.Combine(old, FactionStore.FileName), "{ \"version\": 1, \"factions\": [ { \"id\": 0, \"archetype\": \"farmers\" } ] }");
-        var store = new FactionStore();
-        store.Load(old);
-        Assert.True(store.FromFile && store.Camps.Count == 0 && store.Get(0).Damage == null && store.Get(0).Subjugated == null, "old factions.json loads");
-        var w2 = Flat();
-        w2.A.FactionStates = store;
-        for (int i = 0; i < 3; i++) w2.A.SpawnEnemy(CombatRules.Bandit, 200 + i, 50, 200, 50);
-        w2.A.SpawnEnemy(CombatRules.Wolf, 100, 100, 100, 100);
-        Assert.Equal(1, w2.A.EnsureCamps(), "one camp for the bandit group");
-        var oc = store.Camps.Single();
-        Assert.True(Dist(oc.X, oc.Z, 200, 50) < 0.1, "at their home");
-        Assert.Equal(0, w2.A.EnsureCamps(), "only once per group");
     }
 }

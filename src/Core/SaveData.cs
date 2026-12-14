@@ -19,10 +19,6 @@ public sealed class WorldMetadata
     public double? WorldHours { get; set; }
     /// <summary>0.19: season key when saved ("spring" .. "winter"; information for the world list, the clock decides on load).</summary>
     public string Season { get; set; }
-    /// <summary>0.37: building size version of the world (BuildingSizeRules.Version; 37, 0.39: 39 – also marks older buildings as paid at the old wood price); missing in older saves = 0 = converted once on load.</summary>
-    public int BuildingSizes { get; set; }
-    /// <summary>0.40: one stone wall (StoneWallRules.Version); missing in older saves = 0 = its walls are converted once on load.</summary>
-    public int StoneWalls { get; set; }
 }
 
 /// <summary>world_config.json – settings chosen when the world was created (group "Welt").</summary>
@@ -47,15 +43,17 @@ public sealed class WorldConfig
     public string Events { get; set; }
     /// <summary>0.19 world option "Jahreszeiten": world days of one season; missing in older saves = null = 3 (SeasonRules.DefaultSeasonDays).</summary>
     public int? SeasonDays { get; set; }
-    /// <summary>0.30 world option "Arbeiter-Intelligenz": the workers' level at the start (0..2); missing in older saves = null = 2.</summary>
-    public int? WorkerStart { get; set; }
-    /// <summary>0.40 world option "Kartentyp": continent/inland_sea/islands (Game.MapTypes); missing in older saves = null = continent.</summary>
+    /// <summary>World option "Arbeiter": the workers' level at the start (0..2, Game.IntelligenceRules).</summary>
+    public int WorkerStart { get; set; }
+    /// <summary>World option "Kartentyp": a key of Game.MapTypes (missing = continent).</summary>
     public string MapType { get; set; }
+    /// <summary>World option "Landbrücken" of the map types with several continents.</summary>
+    public bool LandBridges { get; set; } = true;
     /// <summary>0.19 server setting: damage between player factions at war (null/false = off; --pvp=on overrides).</summary>
     public bool? Pvp { get; set; }
 
     /// <summary>0.40: the terrain generator of this world (the one place that turns the settings into terrain).</summary>
-    public World.WorldGenerator NewGenerator() => new(Seed, Width, Height, Game.MapTypes.Parse(MapType));
+    public World.WorldGenerator NewGenerator() => new(Seed, Width, Height, Game.MapTypes.Parse(MapType), LandBridges);
 }
 
 /// <summary>mod_manifest.json – active mods (empty in the prototype).</summary>

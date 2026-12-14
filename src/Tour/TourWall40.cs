@@ -11,18 +11,18 @@ using Gnomeworks.World;
 
 namespace Gnomeworks;
 
-// 0.40 one stone wall (tour step and MP step "wall40"): old worlds, walking on top over corners, a stone gate and through a
+// 0.40 one stone wall (tour step and MP step "wall40"): walking on top over corners, a stone gate and through a
 // stone tower, the passage below, the build menu.
 public partial class Main
 {
     /// <summary>
-    /// A 0.39 world with thin stone walls and wall walks is loaded (converted once, nothing lost); then a new wall with a
+    /// A new wall with aa
     /// corner, a diagonal step, a stone gate and a stone tower: the hero, a worker and two soldiers walk along the top, the hero
     /// and the worker through the gate below. Screenshots wall40_*. Prints "[auto] wall40: … ok=…".
     /// </summary>
     async Task TourWall40(string dir)
     {
-        if (_world?.Player == null || _authority == null || _session?.Village == null || _save?.FolderPath == null)
+        if (_world?.Player == null || _authority == null || _session?.Village == null)
         {
             GD.Print("[auto] wall40: setup ok=False");
             return;
@@ -34,7 +34,6 @@ public partial class Main
         var jobs0 = _session.Village.JobsOf(team) is { } j0 ? new Dictionary<string, int>(j0) : null;
         var placed = new List<long>();
         var units = new List<long>();
-        string folder = _save.FolderPath;
         try
         {
             _authority.AllowDebugCommands = true;
@@ -57,45 +56,9 @@ public partial class Main
                 return b;
             }
 
-            // 1) A 0.39 world: thin walls (one damaged, one half built) and wall walks, saved and loaded.
-            var thin = Put(DefenseRules.StoneWall, ox - 8, oz + 8);
-            var hurt = Put(DefenseRules.StoneWall, ox - 7, oz + 8);
-            var half = Put(DefenseRules.StoneWall, ox - 6, oz + 8);
-            var walk = Put(WayRules.WallWalk, ox - 5, oz + 8);
-            hurt.Damage = 450;
-            half.Construction = 4f;
-            walk.Damage = 300;
-            _world.TeleportPlayer(ox - 5.5, oz + 10.5);
-            _save.Meta.StoneWalls = 0;
-            async Task Reload()
-            {
-                SaveNow(quiet: true);
-                SaveSystem.WaitForWrites("tour");
-                EnterMenu();
-                await Wait(0.3);
-                LoadWorld(SaveSystem.ListWorlds().First(s => s.FolderPath == folder));
-                await WaitUntil(() => _state == State.Playing, 60);
-                await Wait(1.0);
-                p = _world.Player;
-                _authority.AllowDebugCommands = true;
-            }
-            await Reload();
-            var report = WallConversion;
-            var def = BuildingDatabase.Get(DefenseRules.StoneWall);
-            var olds = new[] { thin, hurt, half, walk }.Select(b => _session.Buildings.Get(b.Id)).ToList();
-            int Stone(Building b) => b == null ? -1 : BuildPriceRules.Refund(b, def).Where(c => c.Item == "item.stone").Sum(c => c.Amount);
-            bool one = olds.All(b => b?.Def == DefenseRules.StoneWall);
-            bool health = one && DefenseRules.Health(olds[0]) >= 600 && DefenseRules.Health(olds[1]) >= 150 && Math.Abs(DefenseRules.Health(olds[3]) - 600) < 1;
-            bool rest = one && Math.Abs(VillageRules.Progress(olds[2], def) - 0.5f) < 0.2f && Stone(olds[0]) == 4 && Stone(olds[3]) == 6;
-            bool version = _save.Meta.StoneWalls == StoneWallRules.Version;
-            await Reload();
-            bool once = WallConversion.Walls + WallConversion.Walks == 0;
-            GD.Print($"[auto] wall40: 0.39 world loaded: {report.Walls} walls and {report.Walks} wall walks converted, one type {one}, health kept {health}, progress and refund kept {rest}, marked {version}, second load changes nothing {once} ok={report.Walls >= 3 && report.Walks == 1 && one && health && rest && version && once}");
-
-            // 2) A wall with a tower, a gate, a corner and a diagonal step; stairs at both ends. All finished.
+            // 1) A wall with a tower, a gate, a corner and a diagonal step; stairs at both ends. All finished.
             var jobs = new Dictionary<string, int>(jobs0 ?? new Dictionary<string, int>()) { ["build"] = 0 };
             _authority.SetJobPriorities(team, jobs);
-            foreach (var b in olds) if (b != null) _session.Buildings.Remove(b.Id);
             foreach (int x in new[] { -8, -7, -6, -3, -2, 2, 3, 4 }) Put(DefenseRules.StoneWall, ox + x, oz);
             Put(DefenseRules.StoneTower, ox - 5, oz);
             var gate = Put(DefenseRules.StoneGate, ox - 1, oz);
@@ -108,7 +71,7 @@ public partial class Main
             var ways = _world.Ways;
             float deck = ways.Elevated(ox + 0.5, oz + 0.5, true) ?? -1f, ground = p.GroundAt(ox + 0.5, oz + 0.5);
 
-            // 3) The hero up the stairs, through the tower, over the gate and the corner to the far end.
+            // 2) The hero up the stairs, through the tower, over the gate and the corner to the far end.
             var at = new List<string>();
             async Task<(bool There, float Low, float OverGate)> Walk(double x, double z, int level, double seconds = 45)
             {
@@ -131,7 +94,7 @@ public partial class Main
             bool upOk = up.There && p.Level == 1 && up.Low > deck - 1.2f && Math.Abs(up.OverGate - deck) < 0.3f;
             GD.Print(Inv($"[auto] wall40: hero stairs, tower, gate, corner, diagonal step: there {up.There} ({p.LastPathStatus}), lowest {up.Low:0.0}, over the gate {up.OverGate:0.0}, deck {deck:0.0}, ground {ground:0.0} [{string.Join(" ", at)}] ok={upOk}"));
 
-            // 4) Soldiers and a worker: along the top; two sides of the gate at two heights.
+            // 3) Soldiers and a worker: along the top; two sides of the gate at two heights.
             for (int i = 0; i < 2; i++) units.Add(_authority.SpawnSoldier(team, MilitaryRules.Archer, ox - 5 + i, oz + 7)?.Id ?? 0);
             long worker = _authority.SpawnWorker(team, ox + 0.5, oz + 5.5);
             units.Add(worker);

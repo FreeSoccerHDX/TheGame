@@ -98,7 +98,7 @@ public partial class Main
 
             // 3) A click on the mill opens its window; the hero does not start working.
             var mf = mill.GetFootprint();
-            p.StartUsing(mill);
+            p.WalkToAndOpen(mill);
             bool window = await WaitFor(() => _hud.Storage.IsOpen && _hud.Storage.BuildingId == mill.Id, 10);
             await Wait(0.6);
             var wp = _hud.Storage.Workplace;
@@ -144,9 +144,9 @@ public partial class Main
             }, FoodRules.MillSeconds * 2 + 8);
             int grain1 = GameAuthority.StoredCount(mill, FoodRules.Grain);
             bool cameOut = await WaitFor(() => miller != null && _authority.Units.Get(miller.Id) is { } mu && mu.Activity != UnitActivity.Inside, 5);
-            bool carries = await WaitFor(() => miller != null && _authority.Units.Get(miller.Id) is { } mu && mu.Carry == FoodRules.Bread, 3);
+            bool carries = await WaitFor(() => miller != null && _authority.Units.Get(miller.Id) is { } mu && mu.Carry == FoodRules.Bread, 2); // the carriers do that
             GD.Print($"[auto] buildingui: mill miller #{miller?.Id} inside {inside} hidden {hidden} line '{insideText}', bar up to {barMax:0.00}, batches {_authority.MillBatches - batches0}, grain {grain0} -> {grain1} (6 per bread), came out {cameOut} carries bread {carries} "
-                     + $"ok={inside && insideText.Contains("1 drinnen") && barMax > 0.3 && twoBatches && grain0 - grain1 == 2 * FoodRules.GrainPerBread && cameOut && carries}");
+                     + $"ok={inside && insideText.Contains("1 drinnen") && barMax > 0.3 && twoBatches && grain0 - grain1 == 2 * FoodRules.GrainPerBread && cameOut && !carries}");
             _hud.Storage.Close();
             _hud.Inventory.Close();
 
@@ -155,7 +155,7 @@ public partial class Main
             inv.Add(ForestryRules.SaplingConifer, 3);
             inv.Add("item.wood", 2);
             await Frames(3);
-            p.StartUsing(forester);
+            p.WalkToAndOpen(forester);
             bool foWindow = await WaitFor(() => _hud.Storage.IsOpen && _hud.Storage.BuildingId == forester.Id, 10);
             await Wait(0.3);
             int SlotOf(string item) => Enumerable.Range(0, _session.Inventory.SlotCount).FirstOrDefault(i => _session.Inventory[i].Item == item);
@@ -177,7 +177,7 @@ public partial class Main
             // 7) Machine slots hover like the inventory's (the icon keeps its size, the count its place).
             inv.Add("item.wood", 4);
             await Frames(2);
-            p.StartUsing(saw);
+            p.WalkToAndOpen(saw);
             var mw = await WaitForMachine(saw.Id);
             bool hoverOk = false;
             string hover = "no machine window";
@@ -326,7 +326,7 @@ public partial class Main
                 win = "no mill placed";
                 return;
             }
-            p.StartUsing(m);
+            p.WalkToAndOpen(m);
             bool open = await WaitFor(() => !InGame || (_hud.Storage.IsOpen && _hud.Storage.BuildingId == m.Id), 15);
             await Wait(1.5);
             bool noWork = !p.IsHeroWorking && !HeroWorkers.ContainsKey(net);
@@ -416,7 +416,7 @@ public partial class Main
             int have0 = inv.Count(ForestryRules.SaplingBroadleaf);
             _session.Actions.Send(new DebugForestCommand(0, ForestryRules.SaplingBroadleaf, 2));
             bool got = await WaitFor(() => !InGame || inv.Count(ForestryRules.SaplingBroadleaf) >= have0 + 2, 6);
-            p.StartUsing(forester);
+            p.WalkToAndOpen(forester);
             // 0.37: the forester of the forestry group can be far (the hero comes from the mill by the mine): time for the walk.
             var ff = forester.GetFootprint();
             double walk = Math.Max(20, Dist(p.WorldX, p.WorldZ, ff.CenterX, ff.CenterZ) / 3 + 10);

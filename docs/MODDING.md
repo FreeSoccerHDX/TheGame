@@ -180,7 +180,7 @@ den Faktor `ModifierFactor(team, key)` = 1 + Summe / 100 ab. Eigene Schlüssel s
 | `worker.moveSpeed` | + % | Laufgeschwindigkeit der Arbeiter |
 | `build.speed` | + % | Baugeschwindigkeit auf Baustellen (Arbeiter und Held) |
 | `storage.capacity` | + % | Lagerkapazität aller Lager (Dorfzentrum und jedes Lager, je Rohstoff und Nahrung) |
-| `storage.levels` | + Stufen | 0.36: schaltet Ausbaustufen „Lagerplatz“ frei (jedes Lager einzeln, +30 % je Stufe, höchstens 4); die Lagerforschungen des Grundspiels geben je +1 |
+| `storage.levels` | + Stufen | 0.36: schaltet Ausbaustufen „Lagerplatz“ frei (jedes Lager einzeln, +50 % je Stufe, höchstens 4); die Lagerforschungen des Grundspiels geben je +1 |
 | `research.speed` | + % | Forschungs- und Aufstiegsgeschwindigkeit |
 | `worker.trainSpeed` | + % | Ausbildungstempo neuer Arbeiter im Dorfzentrum (0.15) |
 | `production.speed` | + % | Arbeitstempo von Mühle, Säge, Ofen und anderen Maschinen (0.15) |

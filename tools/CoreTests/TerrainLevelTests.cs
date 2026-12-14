@@ -11,8 +11,8 @@ namespace Gnomeworks.CoreTests;
 
 /// <summary>
 /// 0.35 terrain levels: flat plateaus with short, steep rock cliffs, passages between the levels, the 40° walking
-/// limit, rock where it is too steep, spawn and NPC settlements on flats, the old heights kept for the old places,
-/// generation cost, pads under buildings, the one-time conversion of older worlds and mines snapping to cliffs.
+/// limit, rock where it is too steep, spawn and NPC settlements on flats,
+/// generation cost, pads under buildings, new ground for a world of another generator version and mines snapping to cliffs.
 /// </summary>
 public static class TerrainLevelTests
 {
@@ -22,11 +22,10 @@ public static class TerrainLevelTests
         add("levels 0.35: every lowland cliff has a walkable passage up within 120 m", Passages);
         add("levels 0.35: rock exactly where the ground is too steep to walk (40°), none on walkable ground", RockWhereSteep);
         add("levels 0.35: walking limit 40° for heroes, workers and enemies (path search)", WalkLimit);
-        add("levels 0.35: spawn and NPC settlements stand on flat ground; their places come from the old heights", Flats);
-        add("levels 0.35: the old heights (generator 2) are unchanged", LegacyHeights);
-        add("levels 0.35: a terrain sample costs about as much as before", Cost);
+        add("levels 0.35: spawn and NPC settlements stand on flat ground", Flats);
+        add("levels 0.35: a terrain sample stays cheap", Cost);
         add("levels 0.35: pads flatten the ground under a footprint with a soft edge, survive the save", Pads);
-        add("levels 0.35: an older world is converted once (ramps refunded, trees back, pads, units off cliffs)", Conversion);
+        add("levels 0.35: a world of another generator version gets the new ground (edits and node states dropped, pads, units, piles and boats moved)", Conversion);
         add("levels 0.35: a mine snaps to a cliff face, portal away from it; richness hook prefers richer spots", MineSnap);
     }
 
@@ -180,7 +179,6 @@ public static class TerrainLevelTests
         {
             var g = new WorldGenerator(seed, 10000, 10000);
             var (sx, sz) = g.FindSpawn();
-            Assert.Equal((sx, sz), FactionWorld.SpawnOf(seed, 5000, Math.Clamp(10000 * 0.16, 900.0, 4000.0), g.LegacyBaseHeight), $"seed {seed}: spawn on the old heights");
             float lo = float.MaxValue, hi = float.MinValue;
             for (double a = 0; a < Math.Tau; a += 0.2)
             for (double rr = 0; rr <= WorldGenerator.SpawnFlatRadius - 4; rr += 4)
@@ -207,49 +205,22 @@ public static class TerrainLevelTests
         }
     }
 
-    static void LegacyHeights()
-    {
-        var g = new WorldGenerator(4242, 10000, 10000);
-        Assert.Near(39.76145, g.LegacyBaseHeight(0, 0), 1e-3, "legacy (0, 0)");
-        Assert.Near(12.881303, g.LegacyBaseHeight(812.5, -377.25), 1e-3, "legacy (812.5, -377.25)");
-        Assert.Near(1.2573671, g.LegacyBaseHeight(-1500, 2210), 1e-3, "legacy (-1500, 2210)");
-        Assert.Near(59.802994, g.LegacyBaseHeight(25, 130), 1e-3, "legacy (25, 130)");
-        Assert.Equal(3, WorldGenerator.Version, "generator version 3");
-    }
-
     static void Cost()
     {
-        // 0.38: pass/fail on noise evaluations per sample (deterministic, independent of machine load);
-        // the Stopwatch ratio is only printed. NoiseD (value + derivatives) counts as 1.5 plain evaluations (its
-        // measured time per call); work outside the noise (caves, flats) is not counted.
-        var g = new WorldGenerator(4242, 10000, 10000);
-        var (sx, sz) = g.FindSpawn();
-        g.Height(sx, sz); // warm up caches (cave layout, flats) outside the counted samples
-        g.LegacyBaseHeight(sx, sz);
-        double best = double.MaxValue;
-        float acc = 0;
-        double legacyOps = 0, nowOps = 0, nowD = 0;
-        const int Samples = 7 * 120 * 120;
-        for (int round = 0; round < 7; round++)
+        // Noise evaluations per sample (independent of the machine's load); NoiseD counts as 1.5 plain ones (its measured time).
+        foreach (var t in MapTypes.All)
         {
-            long n0 = Perlin2D.Evaluations, d0 = Perlin2D.EvaluationsD;
-            long t0 = Stopwatch.GetTimestamp();
-            for (int j = 0; j < 120; j++) for (int i = 0; i < 120; i++) acc += g.LegacyBaseHeight(sx + i * 3 - 900 + round * 400, sz + j * 3 - 300);
-            double legacy = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
-            long n1 = Perlin2D.Evaluations, d1 = Perlin2D.EvaluationsD;
-            legacyOps += (n1 - n0) + 1.5 * (d1 - d0);
-            t0 = Stopwatch.GetTimestamp();
-            for (int j = 0; j < 120; j++) for (int i = 0; i < 120; i++) acc += g.Height(sx + i * 3 - 900 + round * 400, sz + j * 3 - 300);
-            double now = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
-            nowOps += (Perlin2D.Evaluations - n1) + 1.5 * (Perlin2D.EvaluationsD - d1);
-            nowD += Perlin2D.EvaluationsD - d1;
-            best = Math.Min(best, now / legacy);
+            var g = new WorldGenerator(4242, 10000, 10000, t);
+            var (sx, sz) = g.FindSpawn();
+            g.Height(sx, sz); // caves and flats are placed outside the counted samples
+            float acc = 0;
+            long n0 = Perlin2D.Evaluations, d0 = Perlin2D.EvaluationsD, t0 = Stopwatch.GetTimestamp();
+            const int Side = 300;
+            for (int j = 0; j < Side; j++) for (int i = 0; i < Side; i++) acc += g.Height(sx + (i - Side / 2) * 9, sz + (j - Side / 2) * 9);
+            double ops = ((Perlin2D.Evaluations - n0) + 1.5 * (Perlin2D.EvaluationsD - d0)) / (Side * Side);
+            Console.WriteLine($"  {t}: {ops:0.0} weighted noise evaluations per height sample, {Stopwatch.GetElapsedTime(t0).TotalMicroseconds / (Side * Side):0.00} us (checksum {acc:0})");
+            Assert.True(ops is > 5 and < 60, $"{t}: {ops:0.0} noise evaluations per sample");
         }
-        double ratio = nowOps / legacyOps;
-        Console.WriteLine($"  height sample: {nowOps / Samples:0.0} weighted noise evaluations ({nowD / Samples:0.0} with derivatives) vs {legacyOps / Samples:0.0} before = {ratio:0.00}x");
-        Console.WriteLine($"  height sample (info only, load-dependent): {best:0.00}x the old time (best of 7; checksum {acc:0})");
-        Assert.True(legacyOps > 0, "the old height evaluates noise");
-        Assert.True(ratio < 1.5, $"height cost {ratio:0.00}x the old one in noise evaluations");
     }
 
     static void Pads()
@@ -306,48 +277,43 @@ public static class TerrainLevelTests
         };
         var tc = a.Buildings.Add(new Building { Def = VillageRules.TownCenter, X = -10, Z = 0, Team = 1 });
         var house = a.Buildings.Add(new Building { Def = VillageRules.House, X = 19, Z = 10, Team = 1 }); // straddles the cliff foot
+        var low = a.Buildings.Add(new Building { Def = VillageRules.House, X = -40, Z = 0, Team = 1 }); // on the sea bed
+        var pier = a.Buildings.Add(new Building { Def = PierRules.Pier, X = -26, Z = 5, Team = 1 });
         // A finished ramp and a planned one with its site.
         terrain.Upsert(new TerrainEdit { Id = 900, Kind = RampRules.Kind, X0 = 10, Z0 = 30, H0 = 5, X1 = 30, Z1 = 30, H1 = 12, Done = true, Team = 1 });
         var site = a.Buildings.Add(new Building { Def = RampRules.SiteDef, X = 10, Z = 40, Team = 1, Construction = 0f });
         terrain.Upsert(new TerrainEdit { Id = site.Id, Site = site.Id, Kind = RampRules.Kind, X0 = 10, Z0 = 41, H0 = 5, X1 = 30, Z1 = 41, H1 = 12, Team = 1 });
-        // Tree states: a felled tree, a sapling on flat ground, one on the cliff face.
         var felled = new ResourceId(ResourceKind.Tree, 2, 2);
         a.Changes.ApplyState(felled, new ResourceState(0, 3, NodeStatus.Depleted, 0));
-        var goodCell = ForestryRules.CellOf(4.5, -8.5);
-        a.Changes.ApplyState(goodCell, new ResourceState(3, 3, NodeStatus.Active, 0) { Plant = new TreePlant(4.5, -8.5, TreeKind.Broadleaf, 1f, 0, false) });
-        var badCell = ForestryRules.CellOf(21.0, -8.5);
-        a.Changes.ApplyState(badCell, new ResourceState(3, 3, NodeStatus.Active, 0) { Plant = new TreePlant(21.0, -8.5, TreeKind.Conifer, 1f, 0, false) });
-        // A worker on the cliff face, a pile in the sea.
+        // A worker on the cliff face, one far out at sea, one who can stay; a pile in the sea; a boat on land.
         var unit = a.Units.Add(new Unit { Team = 1, X = 21, Z = -20 });
-        var pile = a.Piles.Drop(-25, 0, new[] { new ItemStack("item.stone", 4) });
-        int woodBefore = a.Village.Count(1, "item.wood");
+        var swimmer = a.Units.Add(new Unit { Team = 1, X = -300, Z = 0 });
+        var stays = a.Units.Add(new Unit { Team = 1, X = 5, Z = -20 });
+        a.Piles.Drop(-25, 0, new[] { new ItemStack("item.stone", 4) });
+        a.Boats = new BoatStore();
+        var boat = a.Boats.Add(new Boat { Kind = BoatRules.Small, Team = 1, X = 0, Z = 30 });
 
-        var r = a.ConvertTerrain035();
-        Console.WriteLine($"  conversion: {r}");
+        var r = a.AdoptNewGround();
+        Console.WriteLine($"  new ground: {r}");
 
-        Assert.Equal(2, r.RampsRemoved, "both ramps removed");
-        Assert.True(terrain.All.All(e => e.Kind == PadRules.Kind), "only pads left in the edits");
-        Assert.True(a.Buildings.Get(site.Id) == null, "the ramp site is gone");
-        int wood = a.Village.Count(1, "item.wood") - woodBefore + a.Piles.All.Sum(p => p.Items.Where(i => i.Item == "item.wood").Sum(i => i.Count));
-        int rampWood = BuildPriceRules.OldCost(BuildingDatabase.Get(RampRules.SiteDef)). /* 0.39: the old price */ Where(c => c.Item == "item.wood").Sum(c => c.Amount);
-        Assert.Equal(2 * rampWood, wood, "ramp costs refunded (stock or a pile at the town centre)");
+        Assert.True(terrain.All.All(e => e.Kind == PadRules.Kind) && a.Buildings.Get(site.Id) == null, "only pads left in the edits, the ramp's site is gone");
         Assert.False(a.Changes.TryGet(felled, out _), "the felled tree is back (state dropped)");
-        Assert.True(a.Changes.TryGet(goodCell, out var kept) && kept.Plant != null, "the sapling on flat ground stays");
-        Assert.False(a.Changes.TryGet(badCell, out _), "the sapling on the cliff is gone");
-        int saplings = a.Village.Count(1, ForestryRules.SaplingConifer) + a.Piles.All.Sum(p => p.Items.Where(i => i.Item == ForestryRules.SaplingConifer).Sum(i => i.Count));
-        Assert.Equal(1, saplings, "… and comes back as a sapling item");
-        Assert.True(r.Pads >= 2, $"pads under the buildings ({r.Pads})");
-        var hf = house.GetFootprint();
-        float h0 = a.GroundAt(hf.X0 + 0.5, hf.Z0 + 0.5), h1 = a.GroundAt(hf.X1 - 0.5, hf.Z1 - 0.5);
-        Assert.True(Math.Abs(h0 - h1) < 0.05f, $"the house straddling the cliff foot stands on a flat pad ({h0:0.00} / {h1:0.00})");
-        Assert.True(TerrainMigrationRules.Standable(a.GroundAt, unit.X, unit.Z), $"the worker stands on walkable ground ({unit.X:0.0}, {unit.Z:0.0})");
-        Assert.True(a.Piles.All.All(p => a.GroundAt(p.X, p.Z) > 0.2f), "no pile left in the sea");
-        Assert.True(a.Piles.All.Any(p => p.Items.Any(i => i.Item == "item.stone" && i.Count == 4)), "the stones are still there");
-        Assert.True(tc != null, "town centre");
-        // Running it again changes nothing more (the save marks the version; the rule itself is idempotent).
-        var again = a.ConvertTerrain035();
-        Assert.Equal(0, again.RampsRemoved, "second run: no ramps");
-        Assert.Equal(0, again.UnitsMoved + again.PilesMoved, "second run: nothing to move");
+        Assert.Equal(3, r.Pads, "pads under town centre and houses, none under the pier");
+        Assert.True(a.Buildings.Get(pier.Id) != null, "the pier stays");
+        foreach (var b in new[] { tc, house, low })
+        {
+            var f = b.GetFootprint();
+            float h0 = a.GroundAt(f.X0 + 0.5, f.Z0 + 0.5), h1 = a.GroundAt(f.X1 - 0.5, f.Z1 - 0.5);
+            Assert.True(Math.Abs(h0 - h1) < 0.05f && h0 > 1f, $"#{b.Id} stands flat and dry ({h0:0.00} / {h1:0.00})");
+        }
+        Assert.True(StandSpots.Standable(a.GroundAt, unit.X, unit.Z) && Math.Abs(unit.X - 21) < 6, $"the worker steps off the cliff ({unit.X:0.0}, {unit.Z:0.0})");
+        Assert.True(StandSpots.Standable(a.GroundAt, swimmer.X, swimmer.Z) && tc.GetFootprint().DistanceTo(swimmer.X, swimmer.Z) is > 0.2 and < 40, $"far out at sea: beside the town centre ({swimmer.X:0.0}, {swimmer.Z:0.0})");
+        Assert.True(stays.X == 5 && stays.Z == -20, "who stands well stays");
+        Assert.True(a.Piles.All.All(p => a.GroundAt(p.X, p.Z) > 0.2f) && a.Piles.All.Sum(p => p.Items.Sum(i => i.Count)) == 4, "the stones lie on land");
+        Assert.Equal(1, a.FloatBoatsOnNewGround(), "the boat moves");
+        Assert.True(a.GroundAt(boat.X, boat.Z) < -1.2f, "into the water");
+        var again = a.AdoptNewGround();
+        Assert.True(again.UnitsMoved + again.PilesMoved == 0 && a.FloatBoatsOnNewGround() == 0, $"a second time nothing moves ({again})");
     }
 
     static void MineSnap()

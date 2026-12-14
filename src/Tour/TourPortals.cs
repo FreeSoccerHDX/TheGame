@@ -121,7 +121,7 @@ public partial class Main
             _world.Rig.RotateTo(0f);
             _world.Rig.SnapToTarget();
             await Frames(3);
-            p.StartUsing(pa);
+            p.WalkToAndOpen(pa);
             bool opened = await WaitFor(() => window.IsOpen && window.PortalId == pa.Id, 8);
             await Frames(4);
             string shown = window.ShownText;
@@ -138,7 +138,7 @@ public partial class Main
 
             // 3) At B: C bound as Heimportal (at any distance), the trip there.
             await Wait(0.3);
-            p.StartUsing(pb);
+            p.WalkToAndOpen(pb);
             bool openedB = await WaitFor(() => window.IsOpen && window.PortalId == pb.Id, 8);
             window.Bind(pc.Id);
             bool bound = await WaitFor(() => pb.PortalHome == pc.Id, 3);
@@ -472,7 +472,7 @@ public partial class Main
             // The trip: window at A, "Reisen" to B.
             _world.TeleportPlayer(af.CenterX + 0.5, af.Z1 + 2.5);
             await Wait(0.5);
-            p.StartUsing(_session.Buildings.Get(a.Id));
+            p.WalkToAndOpen(_session.Buildings.Get(a.Id));
             bool opened = await WaitFor(() => !InGame || window.IsOpen && window.PortalId == a.Id, 8);
             int stone0 = _session.Village.Count(myTeam, "item.stone");
             window.Travel(b.Id);
@@ -484,7 +484,7 @@ public partial class Main
 
             // Bind A as Heimportal of B; two workers sent onto B step through to A.
             await Wait(0.5);
-            p.StartUsing(_session.Buildings.Get(b.Id));
+            p.WalkToAndOpen(_session.Buildings.Get(b.Id));
             bool openedB = await WaitFor(() => !InGame || window.IsOpen && window.PortalId == b.Id, 8);
             window.Bind(a.Id);
             bool bound = await WaitFor(() => !InGame || _session.Buildings.Get(b.Id)?.PortalHome == a.Id, 5);
@@ -500,7 +500,7 @@ public partial class Main
             // "Zum Heimportal" brings her back to A.
             if (!window.IsOpen)
             {
-                p.StartUsing(_session.Buildings.Get(b.Id));
+                p.WalkToAndOpen(_session.Buildings.Get(b.Id));
                 await WaitFor(() => !InGame || window.IsOpen, 8);
             }
             window.Travel(a.Id);

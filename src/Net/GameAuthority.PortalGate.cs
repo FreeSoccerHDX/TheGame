@@ -218,7 +218,7 @@ public sealed partial class GameAuthority
             for (int i = 0; i < PortalRules.ArrivalSlots; i++)
             {
                 var (x, z) = PortalRules.Arrival(to, slot + i, side);
-                if (GroundAt != null && (!TerrainMigrationRules.Standable(GroundAt, x, z, WaterLevel) || Math.Abs(GroundAt(x, z) - GroundAt(inX, inZ)) > 1.2f)) continue;
+                if (GroundAt != null && (!StandSpots.Standable(GroundAt, x, z, WaterLevel) || Math.Abs(GroundAt(x, z) - GroundAt(inX, inZ)) > 1.2f)) continue;
                 if (ObstacleAt(x, z, (float)clear) || InMineFill(x, z, (float)clear)) continue;
                 if (_players.Any(o => o.Key != netId && Dist(o.Value.X, o.Value.Z, x, z) < 0.75)) continue;
                 bool open = true;

@@ -4,20 +4,13 @@ using Gnomeworks.Game;
 
 namespace Gnomeworks.Net;
 
-// 0.17 worker intelligence (roadmap stage 39, concept 8.4; rules in src/Game/Intelligence.cs).
-// The level of a team's workers is the highest level the "Führung" skills of the team's heroes give (K8, K16; all heroes
-// play in VillageRules.DefaultTeam, which owns the workers, so the owner's level counts, K47). 0.36: the team's research
-// gives it (worker techs in the town centre, fixed order); old saves' skills are migrated once (MigrateLegacyWorkerSkills). It is checked four times a
-// second (a handful of heroes, no per-worker work). Level 3: BuildBoard asks for inputs below 90 % instead of 50 %
-// (InputShareOf), ToolsAtDropOff swaps a nearly worn tool for a fresh one from the stockpile (SwapWornTool), and the
-// team's if-then rules are evaluated once a second (EvaluateRules: one stockpile lookup per rule, one pass over the units
-// only for "Feinde im Dorf"): holding priority rules override the team's job priorities (JobPriority, the job board
-// follows), level 4 squad rules recruit workers who then prefer that category on the board (Unit.Squad, ManageSquads:
-// one pass over the units per second, only while a squad exists), alarm rules sound the town centre alarm and give the
-// all-clear after CalmSeconds without enemies. The per-worker tick is untouched: everything works on the board's scan
-// and the once-a-second evaluation, so 10 000 workers in the coarse simulation cost nothing extra.
-// State: VillageTeamData.Rules (level, rules, active rules, rule alarm; saved with village.json, in the snapshot) and
-// WorkerRulesEvent after every change; SetWorkerRulesCommand replaces the rules (adding needs level 3).
+// Worker intelligence of a team (rules in src/Game/Intelligence.cs): its level comes from the world's start level and the
+// team's research, checked four times a second (no per-worker work). Level 4: the if-then rules are evaluated once a second
+// (EvaluateRules: one lookup per rule, one pass over the units only for subjects that count them). Holding rules override the
+// team's priorities (JobPriority), set the least and most workers of a category (LimitOf, PullWorkers), pause building types
+// (RulePaused), form squads (Unit.Squad, ManageSquads) and sound the alarm until it was calm for CalmSeconds.
+// Everything works on the board's scan and the once-a-second evaluation, so 10 000 workers cost nothing extra per tick.
+// State: VillageTeamData.Rules (saved with village.json, in the snapshot) and WorkerRulesEvent after every change.
 public sealed partial class GameAuthority
 {
     /// <summary>Squad members prefer jobs of their category by this factor (and others by its inverse).</summary>
@@ -26,8 +19,15 @@ public sealed partial class GameAuthority
 
     sealed class TeamIntel
     {
-        public int Level = IntelligenceRules.BaseLevel;
+        public int Level = IntelligenceRules.StartLevel;
         public readonly int[] Override = { -1, -1, -1, -1, -1 };
+        /// <summary>Least and most workers per category by the holding rules (-1 = none).</summary>
+        public int[] Least = { -1, -1, -1, -1, -1 }, Most = { -1, -1, -1, -1, -1 };
+        public HashSet<string> Paused;
+        public double PullAt;
+        /// <summary>Workers per category, counted at most once a second (SurplusWorker).</summary>
+        public int[] Counted;
+        public double CountedAt;
         public readonly double[] Calm = new double[IntelligenceRules.MaxRules];
         public bool RuleAlarm;
         /// <summary>The player gave the all-clear during a rule's alarm: no new alarm until that rule lets go.</summary>
@@ -54,19 +54,12 @@ public sealed partial class GameAuthority
     /// <summary>Rules, active rules and level of a team (null = none yet).</summary>
     public WorkerRulesData WorkerRulesOf(int team) => Village?.RulesOf(team);
 
-    /// <summary>Share of an input's amount below which carriers bring more (level 3: 90 %, else 50 %).</summary>
-    public double InputShareOf(int team) => IntelligenceRules.InputShare(IntelligenceOf(team));
+    /// <summary>A holding rule pauses this building type of the team.</summary>
+    bool RulePaused(int team, string def) => _intel.Count > 0 && _intel.TryGetValue(team, out var st) && st.Paused?.Contains(def) == true;
 
-    /// <summary>True when the job board asks carriers for more of an input of a production building now.</summary>
-    public bool InputJobOpen(Building b, string item)
-    {
-        var def = BuildingDatabase.Get(b?.Def);
-        if (def?.Inputs == null || b.Construction != null) return false;
-        foreach (var input in def.Inputs)
-            if (input?.Item == item && input.Amount > 0)
-                return StoredCount(b, item) < input.Amount * InputShareOf(VillageRules.TeamOf(b));
-        return false;
-    }
+    /// <summary>Least or most workers a holding rule sets for a category of the team (-1 = none).</summary>
+    int LimitOf(int team, JobCategory c, bool least) =>
+        _intel.Count > 0 && _intel.TryGetValue(team, out var st) ? (least ? st.Least : st.Most)[(int)c] : -1;
 
     TeamIntel IntelOf(int team)
     {
@@ -76,56 +69,30 @@ public sealed partial class GameAuthority
             _intel.Clear();
         }
         if (_intel.TryGetValue(team, out var st)) return st;
-        _intel[team] = st = new TeamIntel { Level = HeroTeamLevel(team) };
+        _intel[team] = st = new TeamIntel { Level = TeamLevel(team) };
         var d = Village?.RulesOf(team);
         if (d != null)
         {
             st.RuleAlarm = d.RuleAlarm;
             var ov = IntelligenceRules.Overrides(d, st.Level);
             Array.Copy(ov, st.Override, ov.Length);
+            SetLimits(st, d, st.Level);
             st.Squads = true; // look at saved squad marks once
         }
         return st;
     }
 
-    /// <summary>
-    /// 0.36: the level the team's research gives (worker techs, data/techs.json "workerLevel"; before 0.36 the heroes'
-    /// "Führung" skills); 0.30: from the world's start level up.
-    /// </summary>
-    int HeroTeamLevel(int team) => Math.Clamp(Math.Max(StartLevelOf(team), TechRules.ResearchedWorkerLevel(Tech?.Of(team))), 0, IntelligenceRules.MaxLevel);
+    /// <summary>The level of a team: the world's start level or what its research gives (worker techs, data/techs.json "workerLevel").</summary>
+    int TeamLevel(int team) => Math.Clamp(Math.Max(StartLevelOf(team), TechRules.ResearchedWorkerLevel(Tech?.Of(team))), 0, IntelligenceRules.MaxLevel);
 
-    /// <summary>
-    /// 0.36: once after loading a save from before 0.36: the levels the heroes had learned as "Führung" skills become
-    /// researched worker techs of the default team (the skills themselves are gone and their points are free again).
-    /// </summary>
-    void MigrateLegacyWorkerSkills()
+    static void SetLimits(TeamIntel st, WorkerRulesData d, int level)
     {
-        int legacy = Heroes?.LegacyWorkerLevel ?? 0;
-        if (legacy <= 0 || Tech == null) return;
-        Heroes.LegacyWorkerLevel = 0;
-        const int team = VillageRules.DefaultTeam;
-        var t = Tech.Team(team);
-        bool changed = false;
-        for (int level = StartLevelOf(team) + 1; level <= legacy; level++)
-            if (TechRules.WorkerTech(level) is { } tech && !t.Researched.Contains(tech.Id))
-            {
-                t.Researched.Add(tech.Id);
-                changed = true;
-            }
-        if (changed)
-        {
-            Tech.Raise(team);
-            BroadcastTech(team);
-        }
-        Sink?.Broadcast(new NoticeEvent(IntelligenceRules.TextLegacyMoved, false));
-        foreach (int netId in _players.Keys) SendProgress(netId); // the freed skill points
-        LegacyWorkerSkillsMigrated?.Invoke(legacy);
+        st.Least = IntelligenceRules.Limits(d, level, IntelligenceRules.ActionLeast);
+        st.Most = IntelligenceRules.Limits(d, level, IntelligenceRules.ActionMost);
+        st.Paused = IntelligenceRules.Paused(d, level);
     }
 
-    /// <summary>0.36: old "Führung" skills up to this level became research (tests, logs).</summary>
-    public event Action<int> LegacyWorkerSkillsMigrated;
-
-    /// <summary>0.36: the research window shows the worker ladder from the team's level (TechTeamData.WorkerLevel).</summary>
+    /// <summary>the research window shows the worker ladder from the team's level (TechTeamData.WorkerLevel).</summary>
     void SyncTechWorkerLevel(int team, int level)
     {
         if (Tech == null) return;
@@ -175,7 +142,7 @@ public sealed partial class GameAuthority
         }
     }
 
-    /// <summary>Replaces the rules of the player's team (adding rules needs level 3; removing all is always allowed).</summary>
+    /// <summary>Replaces the rules of the player's team (adding rules needs level 4; removing all is always allowed).</summary>
     public void SetWorkerRules(int netId, List<WorkerRule> rules)
     {
         if (Village == null) return;
@@ -183,7 +150,7 @@ public sealed partial class GameAuthority
         var st = IntelOf(team);
         var clean = IntelligenceRules.Clean(rules);
         var old = Village.RulesOf(team) ?? new WorkerRulesData { Level = st.Level };
-        if (clean.Count > 0 && st.Level < IntelligenceRules.RulesLevel)
+        if (clean.Count > 0 && st.Level < IntelligenceRules.ProgramLevel)
         {
             Sink?.Send(netId, new NoticeEvent(IntelligenceRules.TextNeedsRules, true));
             Sink?.Send(netId, new WorkerRulesEvent(team, old.Clone()));
@@ -219,7 +186,7 @@ public sealed partial class GameAuthority
     /// <summary>Saves the team's rules in the village and tells everybody.</summary>
     void Commit(int team, WorkerRulesData d)
     {
-        d.Start = team == VillageRules.DefaultTeam ? WorkerStart : null; // 0.30: the clients show the ladder from the world's start
+        d.Start = StartLevelOf(team);
         Village.SetRules(team, d);
         Sink?.Broadcast(new WorkerRulesEvent(team, d.Clone()));
         WorkerRulesChanged?.Invoke(team, d);
@@ -240,6 +207,7 @@ public sealed partial class GameAuthority
         {
             _levelTimer = 0;
             foreach (int team in _intelTeams) CheckLevel(team);
+            TellStartLevel();
         }
         if (_intelTimer < IntelligenceRules.EvalSeconds) return;
         double step = _intelTimer;
@@ -247,17 +215,33 @@ public sealed partial class GameAuthority
         foreach (int team in _intelTeams) EvaluateRules(team, step);
     }
 
+    /// <summary>Seconds after joining until a player reads what his workers can do (the loading screen is gone by then).</summary>
+    const double StartHintSeconds = 25;
+    readonly Dictionary<int, double> _startHints = new();
+
+    /// <summary>Below level 2 every player gets the explanation of the level once after joining.</summary>
+    void TellStartLevel()
+    {
+        foreach (int id in _players.Keys)
+        {
+            double left = _startHints[id] = _startHints.GetValueOrDefault(id, StartHintSeconds) - LevelCheckSeconds;
+            if (left <= 0 && left > -LevelCheckSeconds)
+            {
+                if (IntelligenceRules.StartHint(TeamLevel(TeamOf(id))) is { } text) Sink?.Send(id, new NoticeEvent(text, false));
+            }
+        }
+        if (_startHints.Count <= _players.Count) return;
+        foreach (int id in new List<int>(_startHints.Keys))
+            if (!_players.ContainsKey(id)) _startHints.Remove(id);
+    }
+
     void CheckLevel(int team)
     {
-        if (team == VillageRules.DefaultTeam) MigrateLegacyWorkerSkills(); // 0.36
         var st = IntelOf(team);
-        int level = HeroTeamLevel(team);
-        SyncTechWorkerLevel(team, level); // 0.36
+        int level = TeamLevel(team);
+        SyncTechWorkerLevel(team, level);
         var d = Village.RulesOf(team);
-        int? start = team == VillageRules.DefaultTeam ? WorkerStart : null;
-        // 0.30: a world that starts below level 2 tells its clients once (no rules data yet) and whenever the start differs.
-        bool startDiffers = (d?.Start ?? IntelligenceRules.BaseLevel) != (start ?? IntelligenceRules.BaseLevel) || (d == null && level != IntelligenceRules.BaseLevel);
-        if (level == st.Level && !startDiffers && (d == null || d.Level == level)) return;
+        if (level == st.Level && d != null && d.Level == level && d.Start == StartLevelOf(team)) return;
         bool changed = level != st.Level;
         int before = st.Level;
         st.Level = level;
@@ -266,7 +250,7 @@ public sealed partial class GameAuthority
         Commit(team, nd);
         if (changed)
         {
-            Sink?.Broadcast(new NoticeEvent($"Arbeiter-Intelligenz {IntelligenceRules.LevelText(level)}" + (level >= IntelligenceRules.RulesLevel ? " – Regeln im Dorfzentrum („Arbeiterregeln“)" : ""), false));
+            Sink?.Broadcast(new NoticeEvent($"Arbeiter-Intelligenz {IntelligenceRules.LevelText(level)}" + ": " + (level > before ? IntelligenceRules.Adds(level) : IntelligenceRules.Description(level)), false));
             OnTeamLevelChanged(team, before, level); // 0.30: the job board and levels 0-1 (GameAuthority.WorkerMind.cs)
             EvaluateRules(team, 0);
         }
@@ -283,13 +267,14 @@ public sealed partial class GameAuthority
         if (d?.Rules != null)
         {
             int enemies = -1;
+            _ruleCounts = null;
             for (int i = 0; i < d.Rules.Count && i < IntelligenceRules.MaxRules; i++)
             {
                 var r = d.Rules[i];
                 bool held = false;
-                if (r != null && IntelligenceRules.RequiredLevel(r) <= level)
+                if (r != null && level >= IntelligenceRules.ProgramLevel)
                 {
-                    int value = r.Subject == IntelligenceRules.Enemies ? (enemies >= 0 ? enemies : enemies = EnemiesInVillage(team)) : Village.Count(team, r.Subject);
+                    int value = r.Subject == IntelligenceRules.Enemies ? (enemies >= 0 ? enemies : enemies = EnemiesInVillage(team)) : RuleValue(team, r);
                     held = IntelligenceRules.Step(r, value, d.IsActive(i), ref st.Calm[i], dt);
                 }
                 else st.Calm[i] = 0;
@@ -311,7 +296,11 @@ public sealed partial class GameAuthority
                 st.Override[c] = ov[c];
                 prioChanged = true;
             }
-        if (prioChanged) ReplanTeam(team);
+        var (least, most, paused) = (st.Least, st.Most, st.Paused);
+        SetLimits(st, probe, level);
+        bool limitsChanged = !SameLimits(least, st.Least) || !SameLimits(most, st.Most) || !SamePaused(paused, st.Paused);
+        if (prioChanged || limitsChanged) ReplanTeam(team);
+        if (JobTime >= st.PullAt || JobTime < st.PullAt - IntelligenceRules.PullSeconds) PullWorkers(team, st);
         // Alarm by rule; the player's all-clear holds until the rule lets go.
         bool alarmBefore = st.RuleAlarm;
         if (!wantAlarm) st.AlarmSuppressed = false;
@@ -343,6 +332,108 @@ public sealed partial class GameAuthority
         return true;
     }
 
+    static bool SameLimits(int[] a, int[] b) => a.AsSpan().SequenceEqual(b);
+    static bool SamePaused(HashSet<string> a, HashSet<string> b) => a == null ? b == null : b != null && a.SetEquals(b);
+
+    /// <summary>Workers per category and idle ones of the team being evaluated (one pass, only when a rule asks).</summary>
+    int[] _ruleCounts;
+
+    /// <summary>Workers per category, last entry: idle ones (like the village window counts them).</summary>
+    int[] CountWorkersByCategory(int team)
+    {
+        var n = new int[JobRules.CategoryCount + 1];
+        foreach (var u in Units.All)
+        {
+            if (u.Team != team || u.Kind != UnitRules.Worker) continue;
+            if (u.Porter != 0) n[(int)JobCategory.Transport]++;
+            else if (UnitRules.CountsAsIdle(u)) n[JobRules.CategoryCount]++;
+            else if (JobRules.CategoryOf(u, BuildingDefOf) is { } c) n[(int)c]++;
+        }
+        return n;
+    }
+
+    /// <summary>An automatic worker beyond the most workers a rule allows in his category (he is taken off the count).</summary>
+    bool SurplusWorker(Unit u)
+    {
+        if (!u.Auto || JobRules.CategoryOf(u, BuildingDefOf) is not { } c || LimitOf(u.Team, c, least: false) is not (>= 0 and var most)) return false;
+        var st = IntelOf(u.Team);
+        if (st.Counted == null || JobTime - st.CountedAt >= 1 || JobTime < st.CountedAt) (st.Counted, st.CountedAt) = (CountWorkersByCategory(u.Team), JobTime);
+        if (st.Counted[(int)c] <= most) return false;
+        st.Counted[(int)c]--;
+        return true;
+    }
+
+    /// <summary>The number a rule's condition compares.</summary>
+    int RuleValue(int team, WorkerRule r)
+    {
+        switch (r.Subject)
+        {
+            case IntelligenceRules.Idle:
+                return (_ruleCounts ??= CountWorkersByCategory(team))[JobRules.CategoryCount];
+            case IntelligenceRules.Workers:
+                return JobRules.Parse(r.Param) is { } c ? (_ruleCounts ??= CountWorkersByCategory(team))[(int)c] : 0;
+            case IntelligenceRules.Season:
+                return r.Param == Season.ToString() ? 1 : 0;
+            case IntelligenceRules.Night:
+                return SleepNight ? 1 : 0;
+            case IntelligenceRules.Output:
+                int full = 0;
+                foreach (var b in Buildings.All)
+                    if ((r.Param == null || b.Def == r.Param) && b.Construction == null && VillageRules.TeamOf(b) == team
+                        && TransportRules.FullOutput(b, BuildingDatabase.Get(b.Def)) != null) full++;
+                return full;
+            default:
+                int have = Village.Count(team, r.Subject);
+                if (!r.Percent) return have;
+                int cap = CapacityOfKey(team, r.Subject, fresh: false);
+                return cap == int.MaxValue ? 0 : cap <= 0 ? 100 : (int)((long)have * 100 / cap);
+        }
+    }
+
+    /// <summary>
+    /// Every PullSeconds: a category with fewer workers than its "mindestens" rule wants gets them from the automatic
+    /// workers of categories above their own least number (they go idle, the board sends them there first).
+    /// </summary>
+    void PullWorkers(int team, TeamIntel st)
+    {
+        int[] missing = null;
+        int[] count = null;
+        for (int c = 0; c < st.Least.Length; c++)
+        {
+            if (st.Least[c] <= 0 || c == (int)JobCategory.Transport) continue; // carriers are appointed (GameAuthority.Transport.cs)
+            count ??= CountWorkersByCategory(team);
+            if (count[c] < st.Least[c]) (missing ??= new int[JobRules.CategoryCount])[c] = st.Least[c] - count[c];
+        }
+        if (missing == null) return;
+        st.PullAt = JobTime + IntelligenceRules.PullSeconds;
+        int open = 0;
+        for (int c = 0; c < missing.Length; c++) open += Math.Min(missing[c], Math.Max(0, OpenPlacesOf(team, (JobCategory)c)));
+        open -= count[JobRules.CategoryCount]; // the idle ones go first
+        if (open <= 0) return;
+        foreach (var u in Units.All)
+        {
+            if (open <= 0) break;
+            if (u.Team != team || u.Porter != 0 || u.Squad != 0 || !Recruitable(u, idleOnly: false) || u.Order == UnitOrder.Idle) continue;
+            if (!IntelligenceRules.UsesBoard(WorkerLevel(u)) || JobRules.CategoryOf(u, BuildingDefOf) is not { } cat) continue;
+            if (missing[(int)cat] > 0 || count[(int)cat] <= Math.Max(0, st.Least[(int)cat])) continue;
+            count[(int)cat]--;
+            open--;
+            SetIdle(u);
+            JobOf(u).NextCheck = JobTime;
+        }
+        FlushUnits();
+    }
+
+    /// <summary>Open places of a category on a fresh board (gathering counts as always open while the store has room).</summary>
+    int OpenPlacesOf(int team, JobCategory c)
+    {
+        if (c == JobCategory.Wood && FreeOf(team, "item.wood", fresh: false) > 0 || c == JobCategory.Stone && FreeOf(team, "item.stone", fresh: false) > 0) return int.MaxValue;
+        int n = 0;
+        foreach (var job in BuildBoard(team).Jobs)
+            if (job.Cat == c && !job.Blocked) n += Math.Max(0, job.Slots - job.Taken);
+        return n;
+    }
+
     /// <summary>Hostile units within IntelligenceRules.VillageRadius of a drop-off of the team (one pass over the units).</summary>
     int EnemiesInVillage(int team)
     {
@@ -367,6 +458,7 @@ public sealed partial class GameAuthority
     /// <summary>The priorities changed by a rule: idle workers look again, automatic workers of categories now off stop.</summary>
     void ReplanTeam(int team)
     {
+        var count = CountWorkersByCategory(team);
         foreach (var u in Units.All)
         {
             if (u.Team != team || CombatRules.IsHostile(u)) continue;
@@ -375,7 +467,21 @@ public sealed partial class GameAuthority
                 JobOf(u).NextCheck = JobTime;
                 continue;
             }
-            if (!u.Auto || JobRules.CategoryOf(u, BuildingDefOf) is not { } cat || JobPriority(team, cat) > 0) continue;
+            if (u.Order == UnitOrder.Work && RulePaused(team, BuildingDefOf(u.Target)?.Id))
+            {
+                if (u.Auto) SetIdle(u);
+                else if (u.Activity == UnitActivity.Inside && u.Home == 0) LeaveWorkplace(u, Buildings.Get(u.Target)); // the player's worker waits at the door
+                continue;
+            }
+            if (!u.Auto || JobRules.CategoryOf(u, BuildingDefOf) is not { } cat) continue;
+            int most = LimitOf(team, cat, least: false);
+            if (most >= 0 && count[(int)cat] > most && u.CarryCount <= 0 && u.Porter == 0)
+            {
+                count[(int)cat]--;
+                SetIdle(u); // more than the rule allows
+                continue;
+            }
+            if (JobPriority(team, cat) > 0) continue;
             if (SquadCategoryOf(u) == (int)cat) continue;
             if (u.Order == UnitOrder.Work && JobRules.WorkPriority(BuildingDefOf(u.Target)?.Id, 0, true) > 0) continue; // the well stays staffed
             if (u.CarryCount > 0) continue; // finishes the trip first
@@ -396,7 +502,7 @@ public sealed partial class GameAuthority
         for (int i = 0; i < n; i++)
         {
             var r = d.Rules[i];
-            if (level >= IntelligenceRules.CoordinationLevel && r?.Action == IntelligenceRules.ActionSquad && d.IsActive(i))
+            if (level >= IntelligenceRules.ProgramLevel && r?.Action == IntelligenceRules.ActionSquad && d.IsActive(i))
             {
                 need[i] = Math.Clamp(r.Value, 1, IntelligenceRules.MaxSquad);
                 wanted = true;
@@ -407,7 +513,7 @@ public sealed partial class GameAuthority
         {
             if (u.Team != team || u.Squad == 0) continue;
             int k = u.Squad - 1;
-            if (k >= n || have[k] >= need[k] || u.Kind != UnitRules.Worker || WorkerLevel(u) < IntelligenceRules.CoordinationLevel) // 0.30: held workers leave
+            if (k >= n || have[k] >= need[k] || u.Kind != UnitRules.Worker || WorkerLevel(u) < IntelligenceRules.ProgramLevel) // held workers leave
             {
                 u.Squad = 0;
                 _unitsDirty.Add(u.Id);
@@ -425,7 +531,7 @@ public sealed partial class GameAuthority
                 if (!missing) break;
                 foreach (var u in Units.All)
                 {
-                    if (u.Team != team || u.Squad != 0 || !Recruitable(u, idleOnly: pass == 0) || JobHeld(u) || WorkerLevel(u) < IntelligenceRules.CoordinationLevel) continue; // 0.30: not held ones
+                    if (u.Team != team || u.Squad != 0 || u.Porter != 0 || !Recruitable(u, idleOnly: pass == 0) || JobHeld(u) || WorkerLevel(u) < IntelligenceRules.ProgramLevel) continue;
                     int k = -1;
                     for (int i = 0; i < n && k < 0; i++)
                         if (have[i] < need[i]) k = i;
@@ -470,7 +576,7 @@ public sealed partial class GameAuthority
         if (u == null || Village == null) return false;
         int slot = UnitRules.ToolSlotOf(toolClass);
         string item = slot >= 0 ? u.ToolIn(slot) : null;
-        if (!IntelligenceRules.SwapsTool(WorkerLevel(u), item, u.WearIn(slot))) return false; // 0.30: the worker's own level
+        if (!IntelligenceRules.SwapsTool(WorkerLevel(u), item, u.WearIn(slot))) return false;
         string fresh = StockTool(u.Team, toolClass);
         if (fresh == null || Village.Take(u.Team, fresh, 1) <= 0) return false;
         SyncVillage(u.Team, fresh);

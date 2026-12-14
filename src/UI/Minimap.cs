@@ -366,7 +366,7 @@ public partial class Minimap : Control
                     DrawnForeignTeams.Add(bt);
                 }
             }
-        // NPC settlements (generator layout, standing houses of the faction's level), as on the big map's layer "Siedlungen".
+        // NPC settlements (generator layout, what stands now), as on the big map's layer "Siedlungen".
         var sites = _world?.Generator?.Factions;
         var states = _session?.Factions;
         if (sites == null || states == null) return;
@@ -377,7 +377,7 @@ public partial class Minimap : Control
             if (st == null || st.Abandoned) continue;
             var fill = FactionView.ColorOf(site.Archetype);
             var ring = FactionView.StanceColor(FactionRules.Stance(st, team));
-            foreach (var sb in site.Standing(FactionRules.LevelOf(st).Houses))
+            foreach (var sb in site.Standing(st.Built))
             {
                 var f = sb.Footprint;
                 if (Footprint(v, centre, side, f.X0, f.Z0, f.X1, f.Z1, fill.Darkened(0.1f), ring)) DrawnNpcBuildings++;

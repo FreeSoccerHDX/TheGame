@@ -32,27 +32,13 @@ public static class BuildPriceRules
 
     /// <summary>Material <paramref name="b"/> gives back: its cost, for a building paid before 0.39 with the old wood amount.</summary>
     public static List<BuildCost> Refund(Building b, BuildingDef def) =>
-        b?.OldPrice == true ? OldCost(def) : def?.Cost ?? new List<BuildCost>();
+        b?.Rebuilt == true ? RuinRules.Cost(def) : b?.OldPrice == true ? OldCost(def) : def?.Cost ?? new List<BuildCost>();
 
     /// <summary>The cost of a building type as it was before 0.39 (never more than today, e.g. with a mod's cheaper price).</summary>
     public static List<BuildCost> OldCost(BuildingDef def) =>
         (def?.Cost ?? new List<BuildCost>()).Select(c => new BuildCost
         {
             Item = c.Item,
-            Amount = c.Item == Wood && def.Id != null && OldWood.TryGetValue(def.Id, out int old) ? Math.Min(c.Amount, old)
-                : def.Id == DefenseRules.StoneWall && StoneWallRules.OldCost.TryGetValue(c.Item ?? "", out int wall) ? Math.Min(c.Amount, wall) : c.Amount, // 0.40
+            Amount = c.Item == Wood && def.Id != null && OldWood.TryGetValue(def.Id, out int old) ? Math.Min(c.Amount, old) : c.Amount,
         }).ToList();
-
-    /// <summary>Marks every building of a world saved before 0.39 (called once, with the size conversion). Returns how many.</summary>
-    public static int MarkOldPrices(IEnumerable<Building> buildings)
-    {
-        int n = 0;
-        foreach (var b in buildings ?? Enumerable.Empty<Building>())
-        {
-            if (b.OldPrice || !OldWood.ContainsKey(b.Def ?? "")) continue;
-            b.OldPrice = true;
-            n++;
-        }
-        return n;
-    }
 }

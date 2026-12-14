@@ -107,7 +107,7 @@ public partial class Main
                 var tf = tc.GetFootprint();
                 _world.TeleportPlayer(tf.CenterX, tf.Z0 + tf.D + 1.2);
                 await Wait(0.4);
-                _world.Player.RaiseBuildingUsed(tc);
+                UseBuildingNow(tc);
                 await WaitFor(() => VillageWindow.Find(_hud)?.IsOpen == true, 5);
                 var w = VillageWindow.Find(_hud);
                 w?.ShowTab(VillageWindow.TabStock);

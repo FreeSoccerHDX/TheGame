@@ -119,7 +119,7 @@ public partial class Main
                 await Wait(0.2);
                 c = await At(screen);
                 var done = _session.Buildings.Get(site.Id);
-                GD.Print($"[auto] cursor: over finished building #{site.Id} (usable {PlayerCharacter.CanUse(done)}): '{c}' ok={c == "grab" && PlayerCharacter.CanUse(done)}");
+                GD.Print($"[auto] cursor: over finished building #{site.Id} (usable {PlayerCharacter.CanUse(done)}): '{c}' ok={c == (p.CommandAt(done) == Game.ClickCommand.Deliver ? "grab" : "hand") && PlayerCharacter.CanUse(done)}");
 
                 // 3) Build mode: a house on top of the storehouse is blocked, beside it free.
                 p.AimOverride = null;

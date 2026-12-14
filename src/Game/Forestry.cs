@@ -93,15 +93,12 @@ public static class ForestryRules
         return since + PileSproutMinSeconds + SplitMix64.Unit(h, 0) * (PileSproutMaxSeconds - PileSproutMinSeconds);
     }
 
-    /// <summary>0.34 pulling saplings: the left mouse button is held this long on a sapling (seconds).</summary>
-    public const double PullHoldSeconds = 1.0;
     /// <summary>0.34: the hero pulls a sapling standing within this distance of it (the authority allows a little more).</summary>
     public const double PullReach = 1.5;
     public const double PullReachSlack = 1.0;
     /// <summary>0.34: duration of the pull gesture before the sapling comes out (seconds).</summary>
     public const double PullSeconds = 0.9;
     public const string TextPull = "Setzling herausziehen";
-    public const string TextPullHold = "Linke Maustaste 1 s gedrückt halten, um den Setzling herauszuziehen";
     public const string TextPullNotYours = "Dieser Setzling gehört zum Förster eines anderen Clans – dafür fehlt dir das Recht „Benutzen“";
     public const string TextPullFar = "Zu weit weg vom Setzling";
     public const string TextPullFull = "Kein Platz im Inventar für den Setzling";

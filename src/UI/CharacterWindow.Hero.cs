@@ -127,7 +127,6 @@ public partial class CharacterWindow
 
     void SubscribeHero()
     {
-        SubscribeIntel(); // 0.30
         if (_session == null || _progress == _session.Progress) return;
         if (_progress != null) _progress.Changed -= MarkDirty;
         _progress = _session.Progress;
@@ -138,30 +137,6 @@ public partial class CharacterWindow
     {
         if (_progress != null) _progress.Changed -= MarkDirty;
         _progress = null;
-        if (_intelVillage != null) _intelVillage.Changed -= OnVillageIntel; // 0.30
-        _intelVillage = null;
-    }
-
-    // 0.30: the worker intelligence ladder of the "Führung" nodes follows the team's level (not every stock change).
-    VillageStore _intelVillage;
-    int _intelSeen = -1;
-
-    void SubscribeIntel()
-    {
-        if (_session == null || _intelVillage == _session.Village) return;
-        if (_intelVillage != null) _intelVillage.Changed -= OnVillageIntel;
-        _intelVillage = _session.Village;
-        if (_intelVillage != null) _intelVillage.Changed += OnVillageIntel;
-    }
-
-    void OnVillageIntel(int team)
-    {
-        if (team != VillageRules.LocalTeam) return;
-        var r = _intelVillage?.RulesOf(team);
-        int key = (r?.Level ?? IntelligenceRules.BaseLevel) * 10 + IntelligenceRules.StartOf(r);
-        if (key == _intelSeen) return;
-        _intelSeen = key;
-        _dirty = true;
     }
 
     /// <summary>Shows a tab (buttons, tests).</summary>
@@ -394,9 +369,10 @@ public partial class CharacterWindow
     {
         var top = CraftingStyle.Quiet(UiTheme.HBox(12));
         _skillPanel.AddChild(top);
-        var pts = CraftingStyle.Text(g.Points > 0 ? $"{g.Points} Skillpunkt{(g.Points == 1 ? "" : "e")} frei" : "Keine Skillpunkte frei", 16,
-            g.Points > 0 ? UiTheme.Warning : UiTheme.TextDim, bold: true);
-        top.AddChild(pts);
+        var free = Badge(g.Points > 0 ? $"{PointsText(g.Points)} frei" : "0 Punkte frei", 18, g.Points > 0 ? UiTheme.Positive : UiTheme.TextDim);
+        free.Name = "FreePoints";
+        _rowTexts["points"] = g.Points > 0 ? $"{PointsText(g.Points)} frei" : "0 Punkte frei";
+        top.AddChild(free);
         var info = CraftingStyle.Text($"Je Stufe {SkillDatabase.Data.Levels.PointsPerLevel} Punkt · Erfahrung durch Kämpfe, Bauen, Mitarbeit und Forschung", 13, UiTheme.TextDim);
         info.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         top.AddChild(info);
@@ -439,11 +415,21 @@ public partial class CharacterWindow
         }
     }
 
+    static string PointsText(int n) => n == 1 ? "1 Punkt" : $"{n} Punkte";
+
+    /// <summary>A small coloured plate (price of a skill, free points).</summary>
+    static PanelContainer Badge(string text, int size, Color color)
+    {
+        var b = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        b.AddThemeStyleboxOverride("panel", UiTheme.Box(color with { A = 0.16f }, 5, color with { A = 0.75f }, 1, 8, 1));
+        b.AddChild(CraftingStyle.Text(text, size, color, bold: true));
+        return b;
+    }
+
     Control NodeCard(HeroProgress g, List<string> skills, SkillTree t, SkillNode n)
     {
         bool has = skills.Contains(n.Id);
-        var intel = _session?.Village?.RulesOf(VillageRules.LocalTeam); // 0.30: worker intelligence ladder (start of the world, level now)
-        string why = has ? null : SkillRules.CannotLearn(g.Xp, skills, n.Id, IntelligenceRules.StartOf(intel), intel?.Level ?? IntelligenceRules.BaseLevel);
+        string why = has ? null : SkillRules.CannotLearn(g.Xp, skills, n.Id);
         var card = new PanelContainer { Name = "Node_" + n.Id, MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand };
         var border = has ? new Color(t.Color) : why == null ? UiTheme.Warning : new Color(1, 1, 1, 0.07f);
         var bg = has ? new Color(t.Color).Darkened(0.72f) : new Color(0.055f, 0.10f, 0.135f, 0.95f);
@@ -472,27 +458,40 @@ public partial class CharacterWindow
         var v = CraftingStyle.Quiet(UiTheme.VBox(1));
         v.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         h.AddChild(v);
-        v.AddChild(CraftingStyle.Text($"{n.Name}", 14, has ? UiTheme.Text : why == null ? UiTheme.Text : UiTheme.TextDim, bold: true));
+        var name = CraftingStyle.Text(n.Name, 14, has || why == null ? UiTheme.Text : UiTheme.TextDim, bold: true);
+        name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        v.AddChild(name);
+        // The price is on every card, above the button: green = enough points, red = not enough.
+        var side = CraftingStyle.Quiet(UiTheme.VBox(4));
+        side.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        side.CustomMinimumSize = new Vector2(76, 0);
+        h.AddChild(side);
+        string price = has ? "gelernt" : PointsText(n.Cost);
+        bool enough = g.Points >= n.Cost;
+        var badge = Badge(price, 14, has ? new Color(t.Color) : enough ? UiTheme.Positive : CraftingStyle.Missing);
+        badge.GetChild<Label>(0).HorizontalAlignment = HorizontalAlignment.Center;
+        side.AddChild(badge);
         var fx = CraftingStyle.Text(string.Join("\n", SkillRules.EffectLines(n)), 12, has || why == null ? UiTheme.Positive : UiTheme.TextDim);
         v.AddChild(fx);
-        string state = has ? "Gelernt" : why == null ? $"{n.Cost} Punkt{(n.Cost == 1 ? "" : "e")}" : why;
-        var st = CraftingStyle.Text(state, 11, has ? new Color(t.Color) : why == null ? UiTheme.Warning : UiTheme.TextDim);
-        st.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        st.CustomMinimumSize = new Vector2(180, 0);
-        v.AddChild(st);
+        if (why != null)
+        {
+            var st = CraftingStyle.Text(why, 11, UiTheme.TextDim);
+            st.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            st.CustomMinimumSize = new Vector2(160, 0);
+            v.AddChild(st);
+        }
         if (!has)
         {
             var b = CraftingStyle.SmallButton("Lernen", 72, 28, 13);
             b.Name = "Learn";
             b.Disabled = why != null;
-            b.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-            b.TooltipText = why ?? $"{n.Name} lernen ({n.Cost} Punkt{(n.Cost == 1 ? "" : "e")})";
+            b.TooltipText = why ?? $"{n.Name} lernen ({PointsText(n.Cost)})";
             string id = n.Id;
             b.Pressed += () => _session?.Actions?.Send(new LearnSkillCommand(id));
             _buttons["Learn_" + n.Id] = b;
-            h.AddChild(b);
+            side.AddChild(b);
         }
-        _rowTexts["node:" + n.Id] = $"{n.Name} {state}";
+        _rowTexts["node:" + n.Id] = $"{n.Name} [{price}{(has ? "" : enough ? " grün" : " rot")}] {why}".TrimEnd();
         return card;
     }
 
@@ -520,8 +519,7 @@ public partial class CharacterWindow
         var skills = g.Skills.ToList();
         var tree = SkillDatabase.Trees.FirstOrDefault(t => t.Nodes.Any(x => x.Id == n.Id));
         bool has = skills.Contains(n.Id);
-        var intel = _session?.Village?.RulesOf(VillageRules.LocalTeam);
-        string why = has ? null : SkillRules.CannotLearn(g.Xp, skills, n.Id, IntelligenceRules.StartOf(intel), intel?.Level ?? IntelligenceRules.BaseLevel);
+        string why = has ? null : SkillRules.CannotLearn(g.Xp, skills, n.Id);
         _skillDetailTitle.Text = $"{n.Name}" + (tree != null ? $" · {tree.Name}" : "");
         var lines = new List<string>();
         if (!string.IsNullOrEmpty(n.Description)) lines.Add(n.Description);
@@ -529,7 +527,8 @@ public partial class CharacterWindow
         if (fx.Count > 0) lines.Add("Wirkung: " + string.Join(", ", fx));
         if (n.Requires.Count > 0) lines.Add("Benötigt: " + string.Join(", ", n.Requires.Select(r => SkillDatabase.Node(r)?.Name ?? r)));
         if (n.MinLevel > 0) lines.Add($"Ab Stufe {n.MinLevel}");
-        lines.Add(has ? "Status: gelernt" : why == null ? $"Status: lernbar für {n.Cost} Punkt{(n.Cost == 1 ? "" : "e")}" : $"Status: {why}");
+        if (!has) lines.Add($"Preis: {PointsText(n.Cost)} (du hast {g.Points})");
+        lines.Add(has ? "Status: gelernt" : why == null ? "Status: lernbar" : $"Status: {why}");
         _skillDetail.Text = string.Join("\n", lines);
     }
 }

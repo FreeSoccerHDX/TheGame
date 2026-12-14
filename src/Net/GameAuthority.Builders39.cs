@@ -161,6 +161,7 @@ public sealed partial class GameAuthority
             }
             StopWalking(b);
             u.Activity = UnitActivity.Idle;
+            Face(u, f.CenterX - u.X, f.CenterZ - u.Z);
             SetWaitReason(u, WaitReasons.OnTheWay);
             return true;
         }
@@ -224,7 +225,7 @@ public sealed partial class GameAuthority
                 if (f.DistanceTo(px, pz) < 0.5) continue;
                 double d = Dist(px, pz, x, z);
                 if (d >= bestD || !Free(px, pz) || nav.Natural(px, pz, UnitRules.Radius)) continue;
-                if (GroundAt != null && (Math.Abs(GroundAt(px, pz) - h0) > 1f || !TerrainMigrationRules.Standable(GroundAt, px, pz, WaterLevel))) continue;
+                if (GroundAt != null && (Math.Abs(GroundAt(px, pz) - h0) > 1f || !StandSpots.Standable(GroundAt, px, pz, WaterLevel))) continue;
                 if (Piles.Near(px, pz, PileStore.JoinRadius).Any(o => !Free(o.X, o.Z))) continue; // it would join a pile lying in the way
                 (best, bestD) = ((px, pz), d);
             }

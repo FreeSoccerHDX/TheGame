@@ -87,9 +87,11 @@ public static class FieldCareTests
         double sownAt = w.Changes.Now;
         Run(w, FoodRules.GrowSeconds + 5, dt, () => FoodRules.FieldStage(w.Field.Food, w.Changes.Now) == FoodRules.RipeStage);
         double grow = w.Changes.Now - sownAt;
+        Run(w, 3 * FoodRules.GrowSeconds, dt, () => w.Harvests.Count >= 1);
+        int first = w.A.ExtractFrom(w.Field, i => i == FoodRules.Grain, 999).Count; // a carrier: one harvest fills the field's output
         Run(w, 3 * FoodRules.GrowSeconds, dt, () => w.Harvests.Count >= 2);
         Assert.True(w.Harvests.Count >= 2, "two harvests: " + w.Harvests.Count);
-        int grain = GameAuthority.StoredCount(w.Field, FoodRules.Grain);
+        int grain = first + GameAuthority.StoredCount(w.Field, FoodRules.Grain);
         return (grow, w.Harvests[1] - w.Harvests[0], grain);
     }
 

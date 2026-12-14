@@ -23,8 +23,8 @@ public static class TroopModels
     {
         MilitaryRules.Cavalry => new RiderModel(),
         MilitaryRules.Ram or WarbandRules.BanditRam => new RamModel(),
-        WarbandRules.BanditWarrior => new WarbandFighterModel(archer: false),
-        WarbandRules.BanditArcher => new WarbandFighterModel(archer: true),
+        WarbandRules.BanditWarrior or TownRules.GuardSpear => new WarbandFighterModel(archer: false),
+        WarbandRules.BanditArcher or TownRules.GuardBow => new WarbandFighterModel(archer: true),
         _ => null,
     };
 

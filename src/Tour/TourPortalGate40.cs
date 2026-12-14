@@ -29,8 +29,7 @@ public partial class Main
     }
 
     /// <summary>
-    /// Tour step "portalgate" (list workers,village before it). Two 3×3 portals stand as in a 0.39 world, one with a wall
-    /// beside it; saved with the 0.39 size version and loaded: both are 6×3, once, with a backup and without old prices.
+    /// Tour step "portalgate" (list workers,village before it). Two portals stand 330 m apart.
     /// The model has no coplanar faces. A right click on the bound portal walks the hero round its front into the gate
     /// (several UI scales for the click); the warm-up ("portalgate_warm1", "_warm2"), the arrival ("_veil", "_arrived"), the
     /// same at night ("_night", "_night_arrived") and from afar ("_far", "_far_night"); walking away cancels
@@ -55,17 +54,18 @@ public partial class Main
             await WaitFor(() => !_authority.HeroIsDown(me), GameAuthority.HeroDownSeconds + 20);
             var def = BuildingDatabase.Get(PortalRules.Portal);
             _authority.ClearEnemies(startX, startZ, 400);
-            var spotA = OpenGround(def, startX + 12, startZ + 6, 8, 160, noUnits: true);
+            var room = BuildingDatabase.Get(VillageRules.Storehouse); // the ground counts, not the age a portal needs
+            var spotA = OpenGround(room, startX + 12, startZ + 6, 8, 320, noUnits: true);
             (double X, double Z)? spotB = null;
             for (int k = 0; k < 12 && spotA != null && spotB == null; k++)
             {
                 double ang = k * Math.PI / 6;
-                spotB = OpenGround(def, spotA.Value.X + Math.Cos(ang) * 330, spotA.Value.Z + Math.Sin(ang) * 330, 8, 60, noUnits: true);
+                spotB = OpenGround(room, spotA.Value.X + Math.Cos(ang) * 330, spotA.Value.Z + Math.Sin(ang) * 330, 8, 60, noUnits: true);
             }
             string folder = _save?.FolderPath;
             if (spotA == null || spotB == null || folder == null)
             {
-                GD.Print($"[auto] portalgate: setup A {spotA != null} B {spotB != null} folder {folder != null} ok=False");
+                GD.Print($"[auto] portalgate: setup A {spotA != null} B {spotB != null} folder {folder != null}, portal here: {_hud.Build.CheckPlacement(def, (int)startX + 12, (int)startZ + 6, 0, true, 0) ?? "free"} ok=False");
                 return;
             }
             var (ax, az) = ((int)Math.Floor(spotA.Value.X) - 1, (int)Math.Floor(spotA.Value.Z) - 1);
@@ -74,42 +74,21 @@ public partial class Main
                 _authority.DebugClearNodes(Enumerable.Range(-9, 21).SelectMany(dz => Enumerable.Range(-9, 21).Select(dx => (cx + dx, cz + dz))));
             SetTourTime(11, WeatherKind.Clear);
 
-            // 1) A 0.39 world with two portals of 3×3; a piece of wall beside A (no room towards +X).
+            // 1) Two portals of 6×3.
             long Put(string id, int x, int z)
             {
                 var b = _session.Buildings.Add(new Building { Def = id, X = x, Z = z, Team = team, Owner = GameSettings.Current.PlayerId });
                 placed.Add(b.Id);
                 return b.Id;
             }
-            long aId = Put(def.Id, ax, az), bId = Put(def.Id, bx, bz), wall = Put(DefenseRules.StoneWall, ax + 3, az + 1);
+            long aId = Put(def.Id, ax, az), bId = Put(def.Id, bx, bz);
             _session.Buildings.Get(aId).PortalHome = bId;
-            int backups0 = WorldBackups.List(folder).Count(b => b.Reason == BuildingSizeRules.BackupReason040);
-            _save.Meta.BuildingSizes = BuildingSizeRules.Version039;
-            async Task Reload()
-            {
-                SaveNow(quiet: true);
-                SaveSystem.WaitForWrites("tour");
-                EnterMenu();
-                await Wait(0.3);
-                LoadWorld(SaveSystem.ListWorlds().First(s => s.FolderPath == folder));
-                await WaitUntil(() => _state == State.Playing, 60);
-                await Wait(1.0);
-                _authority.AllowDebugCommands = true;
-                clock = _authority.Clock;
-            }
-            await Reload();
-            var report = SizeConversion;
             Building A() => _session.Buildings.Get(aId);
             Building B() => _session.Buildings.Get(bId);
-            var af = A()?.GetFootprint() ?? default;
-            var bf = B()?.GetFootprint() ?? default;
-            bool wide = af is { W: 6, D: 3 } && bf is { W: 6, D: 3 } && _session.Buildings.Get(wall) is { } w && !af.Overlaps(w.GetFootprint()) && af.DistanceTo(ax + 1.5, az + 1.5) < 24;
-            bool backup = WorldBackups.List(folder).Count(b => b.Reason == BuildingSizeRules.BackupReason040) == Math.Min(backups0 + 1, WorldBackups.SpecialKept);
-            GD.Print($"[auto] portalgate: 0.39 world loaded: {report}; A {af}, B {bf}, Heimportal kept {A()?.PortalHome == bId}, backup {backup}, new prices kept {A()?.OldPrice == false}, version {_save.Meta.BuildingSizes} ok={wide && report is { Grown: 2, Unplaced: 0 } && A()?.PortalHome == bId && backup && A()?.OldPrice == false && _save.Meta.BuildingSizes == BuildingSizeRules.Version}");
-            await Reload();
-            bool same = SizeConversion == null && A()?.GetFootprint() == af && B()?.GetFootprint() == bf;
-            GD.Print($"[auto] portalgate: loaded again, nothing to convert ok={same}");
-            _session.Buildings.Remove(wall);
+            var af = A().GetFootprint();
+            var bf = B().GetFootprint();
+            bool wide = af is { W: 6, D: 3 } && bf is { W: 6, D: 3 };
+            GD.Print($"[auto] portalgate: A {af}, B {bf} ok={wide}");
             if (!wide) return;
 
             // 2) The model: no coplanar faces, drawn for its size.
@@ -163,7 +142,7 @@ public partial class Main
                 var at = OnPortal(A());
                 p.AimOverride = at;
                 foreach (bool down in new[] { true, false })
-                    p._UnhandledInput(new InputEventAction { Action = "move_to", Pressed = down });
+                    p._UnhandledInput(new InputEventAction { Action = "command", Pressed = down });
                 p.AimOverride = null;
                 await Frames(3);
                 bool aims = p.HasTarget && Math.Abs(p.TargetX - af.CenterX) < 0.01 && Math.Abs(p.TargetZ - af.CenterZ) < 0.01;

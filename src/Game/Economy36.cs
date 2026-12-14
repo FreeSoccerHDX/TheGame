@@ -12,8 +12,8 @@ namespace Gnomeworks.Game;
 //   planted), a Waffenschmiede's weapons (not forged). BuildingToggleRules.
 // - Stores (town centre, Lager): every item handed in or taken out by a worker takes StoreRules.SecondsPerItem
 //   (0.5 s; a Lager gets faster with its "Lade-/Entladezeit" level, the town centre with the village age).
-//   Capacity per store: Building.StoreLevel (+30 % of the building's base capacity per level); research only unlocks
-//   the levels ("storage.levels"), the old research percent bonus is converted into levels when an old world loads.
+//   Capacity per store: Building.StoreLevel (+50 % of the building's base capacity per level); research only unlocks
+//   the levels ("storage.levels").
 // - Upgrade materials are reserved (UpgradeSupplyRules): when an upgrade starts, its materials leave the free stock
 //   (Building.UpgradeWait = still lying in the store, reserved); carriers (or the hero from his inventory) bring them
 //   to the building (Building.UpgradeMissing = not yet on site); the work only starts when nothing is missing.
@@ -85,7 +85,7 @@ public static class StoreRules
     /// <summary>Research modifier: number of capacity levels a store may reach (each storage research gives +1).</summary>
     public const string KeyLevels = "storage.levels";
     /// <summary>Extra capacity per level in percent of the building's base capacity.</summary>
-    public const int PercentPerLevel = 30;
+    public const int PercentPerLevel = 50;
     /// <summary>Most capacity levels (also the four storage researches of the base game).</summary>
     public const int MaxCapacityLevel = 4;
     /// <summary>Most "Lade-/Entladezeit" levels of a Lager.</summary>
@@ -102,7 +102,7 @@ public static class StoreRules
     public static int CapacityLevel(Building b) => Math.Clamp(b?.StoreLevel ?? 0, 0, MaxCapacityLevel);
     public static int SpeedLevel(Building b) => Math.Clamp(b?.SpeedLevel ?? 0, 0, MaxSpeedLevel);
 
-    /// <summary>A store's capacity of a key: its base cap +30 % per level (rounded down).</summary>
+    /// <summary>A store's capacity of a key: its base cap +50 % per level (rounded down).</summary>
     public static int Scale(int baseCap, Building b) => baseCap <= 0 ? baseCap : (int)Math.Min(int.MaxValue / 8, (long)baseCap * (100 + PercentPerLevel * CapacityLevel(b)) / 100);
 
     /// <summary>Seconds per item at this store: Lager 0.5 / 0.3 / 0.15 s by level, town centre 0.5 / 0.35 / 0.25 / 0.15 s by age.</summary>
@@ -113,15 +113,6 @@ public static class StoreRules
             return Math.Clamp(villageAge, 0, 3) switch { 0 => 0.5, 1 => 0.35, 2 => 0.25, _ => 0.15 };
         return SpeedLevel(store) switch { 0 => 0.5, 1 => 0.3, _ => 0.15 };
     }
-
-    /// <summary>Old worlds (before 0.36): the capacity level that keeps at least the old research bonus (+30 % per level).</summary>
-    public static int LevelForPercent(double percent) => percent <= 0 ? 0 : Math.Clamp((int)Math.Ceiling(percent / PercentPerLevel - 1e-9), 0, MaxCapacityLevel);
-
-    /// <summary>The storage research percent of the base game before 0.36 (for converting old worlds).</summary>
-    public static readonly IReadOnlyDictionary<string, double> LegacyPercent = new Dictionary<string, double>
-    {
-        ["tech.storage_pits"] = 20, ["tech.granary"] = 25, ["tech.bookkeeping"] = 25, ["tech.warehouses"] = 50,
-    };
 
     /// <summary>Highest capacity level the team may build (research "storage.levels").</summary>
     public static int MaxLevelFor(double researchedLevels) => Math.Clamp((int)Math.Round(researchedLevels), 0, MaxCapacityLevel);

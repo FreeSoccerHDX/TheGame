@@ -22,28 +22,17 @@ public sealed partial class GameAuthority
 
     /// <summary>
     /// The stoker stands at the firebox and stokes while there is fuel. Else he waits for the carriers with the reason over
-    /// his head and fetches fuel himself after a while (0.40: the same fuels, order and wood reserve as the Schmelze, SmeltRules).
+    /// his head (the same fuels, order and wood reserve as the Schmelze, SmeltRules).
     /// </summary>
     void SteamWork(Unit u, Building b, double dt)
     {
         if (b == null || b.Construction != null) return;
         var j = FoodJobOf(u, b);
         var f = b.GetFootprint();
-        if (u.Carry != null && u.CarryCount > 0)
-        {
-            if (SmeltRules.IsFuel(u.Carry) && !SmeltRules.Unwanted(b, u.Carry)) SmithBringIn(u, j, b);
-            else MillDeliver(u, j);
-            return;
-        }
-        if (j.Item != null)
-        {
-            SmithFetch(u, j, b);
-            return;
-        }
+        if (HandsFull(u, j)) return;
         if (!GoToDoor(u, j, b, f)) return; // 0.39: the front of a turned engine too
         if (b.Off) // 0.32: switched off
         {
-            j.Timer = 0;
             u.Activity = UnitActivity.Idle;
             return;
         }
@@ -51,17 +40,8 @@ public sealed partial class GameAuthority
         {
             u.Activity = UnitActivity.Idle;
             SetWaitReason(u, SmeltRules.Problem(b, i => StoredCount(b, i), i => SmeltStock(b, i), false));
-            j.Timer += dt;
-            if (j.Timer < SmeltRules.FetchWait) return;
-            j.Timer = 0;
-            if (CarriersOn(b).In || NearestDropOff(u, out _) == null) return; // the carriers bring it
-            string need = SmeltFetch(b, WorkerCarryCapacity(u.Team), out int count);
-            if (need == null || (count = Math.Min(count, Room(b, need))) <= 0) return;
-            j.Item = need;
-            j.Load = count;
             return;
         }
-        j.Timer = 0;
         u.Activity = UnitActivity.Work;
         FoodFace(u, f.CenterX - u.X, f.CenterZ - u.Z);
     }

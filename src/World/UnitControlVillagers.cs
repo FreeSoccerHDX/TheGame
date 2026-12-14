@@ -34,7 +34,6 @@ public partial class UnitView
     {
         if (_store.Get(id) is not { } u || u.Team != LocalTeam) return;
         _selected.Clear(); _ships.Clear(); // 0.40
-        if (_view.Player != null) _view.Player.FreeCamSelected = false;
         _selected.Add(id);
         RefreshPanel();
         LookAt(id);

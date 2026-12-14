@@ -257,7 +257,7 @@ public static class Combat36Tests
         WallLine(w, -6, 12, 12);
         long id = a.SpawnEnemy(WarbandRules.BanditRam, 5.5, 12.5, 5.5, 40);
         var ram = a.Units.Get(id);
-        ram.Source = (long)Math.Floor(w.Changes.Now - EnemyDatabase.Mode(EnemyMode.Normal).RaidAfterSeconds - 1);
+        ram.Source = (long)Math.Floor(w.Changes.Now);
         ram.Want = WarbandRules.Want;
         Run(w, 1, () => a.RamsUnstuck > 0);
         Assert.True(a.RamsUnstuck >= 1, "the ram is pushed out of the wall");

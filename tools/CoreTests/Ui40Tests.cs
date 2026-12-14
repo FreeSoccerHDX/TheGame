@@ -52,7 +52,7 @@ public static class Ui40Tests
         foreach (var f in new[] { "tools/build_release.ps1", "tools/make_release.ps1" })
         {
             string s = File.ReadAllText(Path.Combine(Root, f));
-            Assert.True(s.Contains("Gnomeworks-") && !s.Contains("Gnomeworks-"), f + ": release file names");
+            Assert.True(s.Contains("Gnomeworks-"), f + ": release file names");
         }
         Assert.True(File.Exists(Path.Combine(Root, "Spiel starten.cmd")), "launcher name (the updater checks it)");
         Assert.Equal("Gnomeworks Server", new ServerConfig().Name, "default server name");
@@ -62,9 +62,9 @@ public static class Ui40Tests
         Assert.Equal("Gnomeworks Server", ServerConfig.Load(path, out _).Name, "server.json with the old default");
         File.WriteAllText(path, "{ \"name\": \"Mein Server\" }");
         Assert.Equal("Mein Server", ServerConfig.Load(path, out _).Name, "an own name stays");
-        // No player-visible file keeps the old name.
+        // No source file keeps the old name.
         foreach (var f in Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.cs", SearchOption.AllDirectories))
-            if (Path.GetFileName(f) != "ServerAdmin.cs") Assert.False(File.ReadAllText(f).Contains("Gnomeworks", StringComparison.OrdinalIgnoreCase), Path.GetFileName(f) + " has the old name");
+            Assert.False(File.ReadAllText(f).Contains("Modular" + "Sandbox", StringComparison.OrdinalIgnoreCase), Path.GetFileName(f) + " has the old name");
     }
 
     // ---------------------------------------------------------------- build menu

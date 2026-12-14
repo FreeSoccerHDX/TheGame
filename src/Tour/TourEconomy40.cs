@@ -144,7 +144,7 @@ public partial class Main
             var engine = Put(PowerRules.SteamEngine, ox - 10, oz - 5);
             await LookAtFront38(engine, 16f, 35f);
             var click = await Click38(engine);
-            if (_hud.Storage.BuildingId != engine.Id) p.RaiseBuildingUsed(engine);
+            if (_hud.Storage.BuildingId != engine.Id) UseBuildingNow(engine);
             await Wait(0.5);
             bool fuelOk = _hud.Storage.BuildingId == engine.Id && FuelSection.Last is { FuelsShown: true } sec0 && sec0.BuildingId == engine.Id;
             string fuelLog = "";
@@ -168,12 +168,13 @@ public partial class Main
             _hud.Inventory.Close();
             GD.Print($"[auto] economy40: steam engine window (picked {click.Picked}), order, off and reserve by clicks:{fuelLog} ok={fuelOk}");
 
-            // … and it burns the first allowed fuel (the stoker fetches it himself: "Transport" is off).
+            // … and it burns the first allowed fuel (a second worker carries it to the stoker).
             _session.Actions.Send(new BuildingSettingsCommand(engine.Id, Toggle: SmeltRules.Coal, Off: true));
-            var prio = JobRules.OffPriorities.ToDictionary(kv => kv.Key, kv => kv.Key == "wood" ? JobRules.MaxPriority : kv.Value);
+            var prio = JobRules.OffPriorities.ToDictionary(kv => kv.Key, kv => kv.Key is "wood" or "transport" ? JobRules.MaxPriority : kv.Value);
             _authority.SetJobPriorities(team, prio);
             var ef = engine.GetFootprint();
             spawned.Add(_authority.SpawnWorker(team, ef.CenterX, ef.Z0 - 2));
+            spawned.Add(_authority.SpawnWorker(team, ef.CenterX + 2, ef.Z0 - 3));
             bool burns = await WaitFor(() => E()?.BurnItem != null && E().BurnLeft > 0, 150);
             GD.Print($"[auto] economy40: steam engine burns {E()?.BurnItem ?? "-"} (coal off) ok={burns && E().BurnItem == SmeltRules.Charcoal}");
             _authority.SetJobPriorities(team, JobRules.OffPriorities);
@@ -187,7 +188,7 @@ public partial class Main
             var mine = Put(MineRules.Mine, ox - 10, oz - 5, b => (b.Ore, b.OreShare) = (VeinKind.Iron, 0.12));
             await LookAtFront38(mine, 16f, 35f);
             await Click38(mine);
-            if (_hud.Storage.BuildingId != mine.Id) p.RaiseBuildingUsed(mine);
+            if (_hud.Storage.BuildingId != mine.Id) UseBuildingNow(mine);
             await Wait(0.5);
             var focus = FocusSection.Last;
             Building M() => store.Get(mine.Id);
@@ -222,7 +223,7 @@ public partial class Main
             var tf = tc.GetFootprint();
             Look(tf.CenterX, tf.Z1 + 1.2, 18f, 50f);
             await Wait(0.5);
-            p.RaiseBuildingUsed(tc);
+            UseBuildingNow(tc);
             await Frames(4);
             var w = VillageWindow.Find(_hud);
             Click(w.TabRect(VillageWindow.TabUpgrades).GetCenter());

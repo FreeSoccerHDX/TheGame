@@ -40,9 +40,7 @@ public partial class Main
         if (authority.EnsureStartWater(team) is > 0 and var water) GD.Print($"[village] old village without water: start water {water} given once"); // 0.13
         InitTech(authority, session, testSites); // 0.12 (MainTech.cs)
         InitTerrain(authority, session, gen); // 0.14 ramps (MainTerrain.cs)
-        ConvertOldTerrain(authority, save); // 0.35: worlds from before the terrain levels, once (MainTerrainMigration.cs)
-        ConvertOldBuildingSizes(authority, save); // 0.37: bigger buildings in worlds from before 0.37, once (MainBuildingSizes.cs)
-        ConvertOldStoneWalls(authority, save); // 0.40: one stone wall instead of two, once (MainStoneWalls.cs)
+        AdoptTerrain(authority, save); // a world of another generator version gets the new ground (MainNewGround.cs)
         if (authority.KeepOldMineVeins() is > 0 and var oldMines) GD.Print($"[village] {oldMines} mines of an older save keep their ore share"); // 0.36 (GameAuthority.Mine.cs)
         InitCaves(authority, session, gen); // 0.16 caves (MainCaves.cs)
         InitFactions(authority, session, gen); // 0.17 NPC factions and settlements (MainFactions.cs)
@@ -51,11 +49,13 @@ public partial class Main
         InitWaypoints(authority, session); // 0.32 map waypoints (MainWaypoints.cs)
         InitClearMarks(authority, session); // 0.39 marked trees and rocks (MainDemolish.cs)
         InitBoats(authority, session, gen); // 0.40 boats (MainBoats.cs)
+        if (NewGround != null) authority.FloatBoatsOnNewGround();
         InitMilitary(authority); // 0.30 military: server log lines (TourMilitary.cs)
         InitRunes(authority, session, save); // 0.16 runes (MainRunes.cs)
         InitHeroSkills(authority); // 0.16 hero progression (MainHeroSkills.cs)
         InitWorldEvents(authority, session, testSites, save.Config.Events); // 0.17 events (MainWorldEvents.cs); 0.18 world option "Ereignisse"
-        authority.WorkerStart = IntelligenceRules.ClampStart(save.Config.WorkerStart); // 0.30: start level of worker intelligence
+        // Start level of worker intelligence: the world option; the test modes run a village that works by itself (--worker-level N: another one).
+        authority.WorkerStart = int.TryParse(_args.Get("worker-level"), out int workerLevel) ? workerLevel : testSites ? IntelligenceRules.BoardLevel : save.Config.WorkerStart;
         InitIntelligence(authority); // 0.17 worker intelligence (MainIntelligence.cs)
         InitScripts(authority); // 0.18 script mods: only the authority runs them (MainScripts.cs)
         // 0.12 job board: idle workers take jobs by these priorities (the test modes start with all off).
@@ -96,17 +96,36 @@ public partial class Main
         BindSeasons(); // 0.19 seasons and weather level 2 (MainSeasons.cs)
     }
 
-    /// <summary>Main.OnBuildingUsed: a construction site is built by the hero, a town centre or storehouse opens its window.</summary>
-    bool VillageBuildingUsed(Building building, BuildingDef def)
+    /// <summary>The hero reached the building of a right click: build, repair, tear down, drink, work in the field or put his goods into the stock.</summary>
+    void HeroAtBuilding(Building building, BuildingDef def)
     {
-        bool towerWindow = DefenseRules.IsTower(def) && building.Construction == null && building.Upgrade == null && !DefenseRules.Wrecked(building); // 0.31: a watchtower opens its window (repair there); 0.36: not below 20 %
-        bool repairClick = _world?.Player?.RepairClick == true; // 0.36: Shift + click on a damaged building
-        if (building.Construction != null || (DefenseRules.HeroRepairs(building) && !towerWindow) || repairClick || building.Upgrade != null || DemolishRules.Running(building)) // 0.14: the hero repairs damaged buildings, 0.15: builds upgrades, 0.34: tears down
+        var p = _world.Player;
+        switch (p.CommandAt(building, p.RepairClick))
         {
-            StartHeroBuild(building);
+            case ClickCommand.Demolish or ClickCommand.Build or ClickCommand.Repair:
+                StartHeroBuild(building);
+                break;
+            case ClickCommand.Drink:
+                DrinkAtWell(building); // MainWell.cs
+                break;
+            case ClickCommand.Work:
+                StartHeroWork(building); // MainHeroWork.cs
+                break;
+            case ClickCommand.Deliver:
+                _session.Actions?.Send(new VillageDepositCommand(building.Id));
+                AudioManager.Play(Sfx.UiClick);
+                break;
+        }
+    }
+
+    /// <summary>Opens the window of a village building; false = another kind of building (Main.OpenBuildingWindow).</summary>
+    bool OpenVillageBuilding(Building building, BuildingDef def)
+    {
+        if (HeroWorkRules.CanWork(def)) // field, mill, mine …: storage, workers, recipe (MainHeroWork.cs)
+        {
+            OpenWorkBuilding(building.Id);
             return true;
         }
-        if (HeroWorkUsed(building, def)) return true; // 0.13: field, mill ... the hero works there (MainHeroWork.cs)
         if (MilitaryRules.TrainsTroops(def)) // 0.30 military: Kaserne and Schießstand open the troop window (the Kaserne's research via its button)
         {
             ResearchWindow.Find(_hud)?.Close();

@@ -96,7 +96,7 @@ public partial class Main
 
     /// <summary>
     /// Tour step "playtest36h": (1) research costs: a Handwerk card ("Lagerbuch") lists planks and more stone than wood;
-    /// (2) the worker ladder in the town centre: "Vorausschauende Arbeiter" open, "Koordination" needs it first;
+    /// (2) the worker ladder in the town centre: "Arbeiter: Selbstständig" open, "Koordination" needs it first;
     /// (3) an early raid of the hostile clan is one weak scout (notice "Späher"), a debug full raid still sends warriors;
     /// (4) "Reiche Ernte" adds a food of the stockpile as whole items, the event signals (soft / important) play;
     /// (5) store history: locked without "Lagerbuch"; with it the town centre's "Lager-Verlauf" shows the wood curve
@@ -148,8 +148,8 @@ public partial class Main
             bool planks = lines.Any(l => l.Contains("Bretter"));
             bool moreStone = hist.Cost.Where(c => c.Item == "item.stone").Sum(c => c.Amount) > hist.Cost.Where(c => c.Item == "item.wood").Sum(c => c.Amount);
             // The age comes first on the card (Handwerk); the fixed order is in the tooltip and the rule.
-            bool ladder = coordTip.Contains("Feste Reihenfolge: braucht zuerst „Vorausschauende Arbeiter“")
-                          && TechRules.WorkerTechProblem(TechDatabase.Get(TechWorkersCoordination), _session.Tech.Of(team)) == "Benötigt: Vorausschauende Arbeiter";
+            bool ladder = coordTip.Contains("Feste Reihenfolge: braucht zuerst „Arbeiter: Selbstständig“")
+                          && TechRules.WorkerTechProblem(TechDatabase.Get(TechWorkersCoordination), _session.Tech.Of(team)) == "Benötigt: Arbeiter: Selbstständig";
             GD.Print($"[auto] playtest36h: Lagerbuch card '{string.Join(" / ", lines)}', planks {planks}, more stone {moreStone}; Koordination '{coord}' tooltip '{coordTip.Replace("\n", " / ")}' ok={planks && moreStone && ladder}");
 
             // 3) The hostile clan's early raid: one scout.
@@ -180,9 +180,9 @@ public partial class Main
                 _authority.ClearRaiders();
                 _session.Actions.Send(new DebugFactionCommand(clan.Id, "raid"));
                 await WaitFor(() => _authority.FactionRaiders.Any(), 3);
-                int full = _authority.FactionRaiders.Count(u => u.Kind != WarbandRules.BanditScout);
+                int full = _authority.FactionRaiders.Count();
                 _authority.ClearRaiders();
-                scoutOk = one && scoutNotice && full >= FactionDatabase.Data.Raid.Min;
+                scoutOk = one && scoutNotice && full >= 1;
                 GD.Print($"[auto] playtest36h: early raid {raiders.Count} unit(s) {string.Join(",", raiders.Select(u => u.Kind))}, notice {scoutNotice}, debug full raid {full} fighters ok={scoutOk}");
             }
             else GD.Print("[auto] playtest36h: no hostile clan ok=False");
@@ -210,7 +210,7 @@ public partial class Main
             // 5) Store history.
             _world.TeleportPlayer(tf.CenterX, tf.Z0 + tf.D + 1.2);
             await Wait(0.3);
-            p.RaiseBuildingUsed(tc);
+            UseBuildingNow(tc);
             await Frames(3);
             window = VillageWindow.Find(_hud);
             window?.ShowTab(VillageWindow.TabStock); // 0.39: the button sits next to "Dorflager", greyed until researched
@@ -267,7 +267,7 @@ public partial class Main
     /// <summary>
     /// Multiplayer step (role "a", group "playtesth"): the store history is refused without "Lagerbuch"; with it
     /// (DebugTechCommand) she asks for the wood curve and gets a series whose last value is her team's stock (only she gets
-    /// it); "Gewohnheit" shows as given in the level-2 world through her tech mirror (worker level 2). Then an early raid
+    /// it); "Arbeiter: Wiederholen" shows as given in the level-2 world through her tech mirror (worker level 2). Then an early raid
     /// of the hostile clan sends one scout that her mirror sees. Prints "[mp] playtest36h: … ok=…".
     /// </summary>
     async Task MpPlaytest36H()
@@ -300,7 +300,7 @@ public partial class Main
             var last = series.LastOrDefault();
             bool match = last != null && Math.Abs(last.Values[^1] - wood) <= 5 && last.Team == team;
             var tech = _session.Tech.Of(team);
-            bool ladder = TechRules.WorkerLevelOf(tech) == IntelligenceRules.BaseLevel && TechRules.GivenWorkerLevel(TechDatabase.Get(TechWorkersRepeat), tech);
+            bool ladder = TechRules.WorkerLevelOf(tech) == IntelligenceRules.BoardLevel && TechRules.GivenWorkerLevel(TechDatabase.Get(TechWorkersRepeat), tech);
             // The hostile clan's early raid: one scout (the server logs "scout=True").
             var clan = _world?.Generator?.Factions?.Sites.FirstOrDefault(x => x.Archetype == "raiders");
             bool scout = false;

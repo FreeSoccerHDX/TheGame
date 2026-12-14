@@ -134,6 +134,8 @@ public static class MilitaryRules
     public const double AggressiveLeash = 30;
     /// <summary>An ordered attack is given up when the target is farther than this.</summary>
     public const double OrderedChaseLimit = 60;
+    /// <summary>After an attack order soldiers (but Standhaft, Fliehen, held positions) clear the enemies this close to where their target ended (m).</summary>
+    public const double FollowUp = 18;
     /// <summary>Seconds of play between two upkeep payments.</summary>
     public const double UpkeepSeconds = 60;
     /// <summary>Damage factor of soldiers whose team could not pay the upkeep (hungry).</summary>

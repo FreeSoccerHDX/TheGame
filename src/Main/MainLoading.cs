@@ -172,8 +172,9 @@ public partial class Main
             Enemies = request.Enemies, // 0.14
             Events = request.Events, // 0.18
             SeasonDays = request.SeasonDays, // 0.19
-            WorkerStart = request.WorkerStart, // 0.30
-            MapType = request.MapType, // 0.40
+            WorkerStart = request.WorkerStart,
+            MapType = request.MapType,
+            LandBridges = request.LandBridges,
         };
         BeginLoading(request.Name, WorldDetail(config), "Lege Welt an …", "Die Welt konnte nicht angelegt werden", async run =>
         {
@@ -202,23 +203,21 @@ public partial class Main
         bool ok = await CheckSave(run, save); // 0.19: damaged save → backup question; older version → backup (MainAdmin.cs)
         if (!ok) return;
         var gen = await MakeGenerator(run, save);
-        if (save.Meta.GeneratorVersion != WorldGenerator.Version)
-            GD.PushWarning($"[save] generator version {save.Meta.GeneratorVersion} differs from {WorldGenerator.Version}; terrain may differ.");
         var player = await OffThread(run, "Lese Spielstand …", 0.4f, () => SaveSystem.LoadPlayer(save));
         if (player == null)
         {
             var (x, z) = gen.FindSpawn();
             player = PlayerState.At(x, z);
         }
-        // A conversion marks the save info as converted. If the load stops after that, nothing was saved: the next try converts again.
-        var (generator, sizes, walls) = (save.Meta.GeneratorVersion, save.Meta.BuildingSizes, save.Meta.StoneWalls); // 0.40: walls
+        // New ground marks the save info. If the load stops after that, nothing was saved: the next try does it again.
+        int generator = save.Meta.GeneratorVersion;
         try
         {
             await StartGame(run, save, gen, player);
         }
         catch when (_save != save)
         {
-            (save.Meta.GeneratorVersion, save.Meta.BuildingSizes, save.Meta.StoneWalls) = (generator, sizes, walls);
+            save.Meta.GeneratorVersion = generator;
             throw;
         }
     }
@@ -302,9 +301,8 @@ public partial class Main
             var a = CreateLocalAuthority(gen, s, player);
             WorldExtras.Load(save, s, gen); a.Entities = s.Entities; // stage 5: entities + statistics
             InitClock(a, s, save);
-            InitVillage(a, s, save, gen); // 0.11 (MainVillage.cs); conversions of older worlds report their own steps
-            MoveHeroAfterConversion(player, a); // 0.35 (MainTerrainMigration.cs)
-            MoveHeroOutOfBuildings(player, a); // 0.37 (MainBuildingSizes.cs)
+            InitVillage(a, s, save, gen); // 0.11 (MainVillage.cs)
+            MoveHeroToNewGround(player, a); // MainNewGround.cs
             return (s, a);
         });
         run.Text = "Baue Landschaft auf …";

@@ -4,6 +4,7 @@ using System.Linq;
 using Godot;
 using Gnomeworks.Core;
 using Gnomeworks.Game;
+using Gnomeworks.Net;
 
 namespace Gnomeworks.UI;
 
@@ -64,6 +65,8 @@ public partial class VillageWindow
         summary = WrapText("JobsSummary", 13, UiTheme.TextDim);
         col.AddChild(summary);
 
+        col.AddChild(BuildPorters());
+
         var row = CraftingStyle.Quiet(UiTheme.HBox(16));
         col.AddChild(row);
         // 0.17: worker intelligence level and the button of the rules window.
@@ -73,18 +76,83 @@ public partial class VillageWindow
         left.AddChild(intelligence);
         row.AddChild(SectionColumn("Regeln", out var right));
         _ruleLines = WrapText("RuleLines", 13, UiTheme.Text);
-        right.AddChild(_ruleLines);
         rulesButton = CraftingStyle.SmallButton("Arbeiterregeln", 150, 30, 14);
         rulesButton.Name = "RulesButton";
-        rulesButton.TooltipText = "Wenn-Dann-Regeln für die Arbeiter (ab Arbeiter-Intelligenz Stufe 3: Forschung „Vorausschauende Arbeiter“ im Dorfzentrum)";
+        rulesButton.TooltipText = "Wenn-dann-Regeln für die Arbeiter: Vorrang, Mindest- und Höchstzahl, Trupps, Pausen, Alarm.\n" + IntelligenceRules.TextNeedsRules;
         rulesButton.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         rulesButton.Pressed += () =>
         {
             _rulesPopup.Toggle();
             _dirty = true;
         };
-        right.AddChild(rulesButton);
+        right.AddChild(rulesButton); // above the list: in view however many rules there are
+        right.AddChild(_ruleLines);
         return page;
+    }
+
+    Label _porterText;
+    Button _porterLess, _porterMore, _porterAuto;
+    int _porterQuota;
+
+    /// <summary>The line about the carriers and its buttons on the tab "Arbeit" (tests).</summary>
+    public string PortersText => _porterText?.Text ?? "";
+    public Button PorterMore => _porterMore;
+    public Button PorterLess => _porterLess;
+    public Button PorterAuto => _porterAuto;
+
+    /// <summary>"Transport": how many carry goods now, and how many the player wants (− / + / Automatisch).</summary>
+    Control BuildPorters()
+    {
+        var column = SectionColumn("Transport", out var box);
+        column.Name = "Porters";
+        var row = CraftingStyle.Quiet(UiTheme.HBox(6));
+        box.AddChild(row);
+        _porterText = CraftingStyle.Text("", 14, UiTheme.Text);
+        _porterText.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _porterText.MouseFilter = MouseFilterEnum.Pass;
+        _porterText.TooltipText = "Träger holen volle Ausgänge ab und bringen Material. Nur sie tragen Ware für das Dorf.\nAutomatisch: so viele, wie der Vorrang von „Transport“ erlaubt.\nEinzelne Arbeiter machst du in ihrer Leiste zum Träger.";
+        row.AddChild(_porterText);
+        Button Add(string name, string text, float width, Func<int> count)
+        {
+            var b = CraftingStyle.SmallButton(text, width, 28, 14);
+            b.Name = name;
+            b.Pressed += () =>
+            {
+                Send(new TransportCommand(TransportCommand.Count, Value: count()));
+                AudioManager.Play(Sfx.UiClick);
+            };
+            row.AddChild(b);
+            return b;
+        }
+        _porterLess = Add("PorterLess", "−", 32, () => Math.Max(0, _porterQuota - 1));
+        _porterMore = Add("PorterMore", "+", 32, () => _porterQuota + 1);
+        _porterAuto = Add("PorterAuto", "Automatisch", 110, () => -1);
+        return column;
+    }
+
+    void RefreshPorters()
+    {
+        var rules = _village.RulesOf(Team);
+        int level = rules?.Level ?? IntelligenceRules.StartLevel, workers = 0, porters = 0, busy = 0, waiting = 0;
+        foreach (var u in _session?.Units?.All ?? (IEnumerable<Unit>)Array.Empty<Unit>())
+        {
+            if (u.Team != Team || u.Kind != UnitRules.Worker) continue;
+            if (IntelligenceRules.UsesBoard(IntelligenceRules.Effective(level, u.Mind))) workers++;
+            if (u.Porter == 0) continue;
+            porters++;
+            if (u.Order != UnitOrder.Idle) busy++;
+        }
+        foreach (var b in _store.All)
+            if (VillageRules.TeamOf(b) == Team && TransportRules.StateOf(b, BuildingDatabase.Get(b.Def), i => _village.Count(Team, i), out _) == TransportNeed.OutputFull) waiting++;
+        bool board = IntelligenceRules.UsesBoard(level);
+        _porterQuota = TransportRules.Quota(workers, JobRules.Priority(_village.JobsOf(Team), JobCategory.Transport), rules?.Porters);
+        _porterText.Text = (board ? TransportRules.PortersText(porters, busy, _porterQuota, rules?.Porters == null) : TransportRules.TextNeedsVillage)
+            + (waiting > 0 ? $"\n{(waiting == 1 ? "1 Betrieb steht still" : $"{waiting} Betriebe stehen still")}: {TransportRules.TextOutputFull}" : "");
+        _porterText.AddThemeColorOverride("font_color", waiting > 0 ? UiTheme.Warning : UiTheme.Text);
+        bool can = board && _session?.Actions != null;
+        _porterLess.Disabled = !can || _porterQuota <= 0;
+        _porterMore.Disabled = !can || _porterQuota >= workers;
+        _porterAuto.Disabled = !can || rules?.Porters == null;
     }
 
     /// <summary>The first rules as text, the holding ones marked.</summary>

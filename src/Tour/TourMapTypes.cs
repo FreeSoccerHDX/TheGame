@@ -12,10 +12,10 @@ using static System.FormattableString;
 
 namespace Gnomeworks;
 
-// 0.40 map types: tour step "maptypes" and the multiplayer check of the same name (tools/mp_test.ps1).
+// Map types: tour step "maptypes" and the multiplayer check of the same name (tools/mp_test.ps1).
 public partial class Main
 {
-    /// <summary>Checksum over the generated ground of the whole world and around its start ("islands 10000x10000 ground=…").</summary>
+    /// <summary>Checksum over the generated ground of the whole world and around its start ("big_islands 10000x10000 ground=…").</summary>
     static string MapGroundText(WorldGenerator gen)
     {
         var (sx, sz) = gen.FindSpawn();
@@ -39,9 +39,9 @@ public partial class Main
     }
 
     /// <summary>
-    /// Tour step "maptypes": the new-world dialog at several window sizes and UI scales (three types, description, live
-    /// preview drawn in the background, minimum size), a world of each new type (start, terrain, minimap, map window, a small
-    /// and the largest size), a warband from another island, the world list, saving and loading. Ends in the tour world.
+    /// Tour step "maptypes": the new-world dialog at several window sizes and UI scales (every type, description, option
+    /// "Landbrücken", live preview drawn in the background, minimum size), worlds of several types (start, terrain, minimap, map window, a small
+    /// and the largest size), the bridges option in a saved world, a warband from another island, the world list, saving and loading. Ends in the tour world.
     /// </summary>
     async Task TourMapTypes(string dir)
     {
@@ -82,7 +82,21 @@ public partial class Main
                 await Shot(dir, $"maptypes_dialog_{MapTypes.Key(t)}");
                 GD.Print($"[auto] maptypes: preview {MapTypes.Label(t)} [{box.ShownText}] after {frames} frames ok={drawn && box.ShownText.StartsWith(MapTypes.Key(t) + " 4242 ")}");
             }
-            GD.Print($"[auto] maptypes: dialog starts with Kontinent {first}, {texts.Count} texts, {pictures.Count} pictures ok={first && texts.Count == 3 && pictures.Count == 3}");
+            GD.Print($"[auto] maptypes: dialog starts with Kontinent {first}, {texts.Count} texts, {pictures.Count} pictures ok={first && texts.Count == MapTypes.All.Length && pictures.Count == MapTypes.All.Length}");
+
+            // The option "Landbrücken": offered only for the types with several continents, it changes the picture.
+            var check = (CheckBox)box.FindChild("LandBridges", true, false);
+            _newWorld.Fill("Kartentest", "4242", 1, map: MapType.Rivers);
+            await Frames(2);
+            bool hidden = check.Modulate.A < 0.01f;
+            _newWorld.Fill("Kartentest", "4242", 1, map: MapType.TwoContinents);
+            await WaitFor(() => box.PictureReady, 30);
+            ulong with = PictureHash(box.Picture);
+            Click(check.GetGlobalRect().GetCenter());
+            await Frames(2);
+            bool off = !box.LandBridges && await WaitFor(() => box.PictureReady, 30) && PictureHash(box.Picture) != with;
+            await Shot(dir, "maptypes_dialog_ohne_landbruecken");
+            GD.Print($"[auto] maptypes: land bridges hidden for other types {hidden}, a click takes them off the picture {off} [{box.ShownText}] ok={hidden && off}");
 
             // Typing goes on while pictures are drawn: only the last state is shown.
             for (int i = 0; i < 20; i++)
@@ -115,11 +129,11 @@ public partial class Main
             GD.Print($"[auto] maptypes: dialog fits{fitText} ok={fitAll}");
 
             // Too small for the type: refused with a text, the dialog stays.
-            _newWorld.Fill("Kartentest", "4242", 1, map: MapType.Islands);
+            _newWorld.Fill("Kartentest", "4242", 1, map: MapType.SmallIslands);
             _newWorld.SetSize(3000, 8000);
             _newWorld.Submit();
             await Frames(2);
-            bool refused = _newWorld.Visible && _state == State.Menu && _newWorld.ErrorText.Contains("Inselwelt");
+            bool refused = _newWorld.Visible && _state == State.Menu && _newWorld.ErrorText.Contains("Kleine Inseln");
             await Shot(dir, "maptypes_zu_klein");
             GD.Print($"[auto] maptypes: too small: '{_newWorld.ErrorText}' ok={refused}");
 
@@ -130,15 +144,15 @@ public partial class Main
             _newWorld.Submit();
             await EnterMapWorld(dir, MapType.InlandSea, created, $"{shown}");
             await MapViews(dir, "inland_sea", 24f);
-            await LongVoyage(dir);
 
             // 3) A small island world: enemies from over the sea land on the own island; saving and loading keep the type.
             EnterMenu();
             await Wait(0.3);
-            CreateWorld(new NewWorldRequest("Inselwelt " + stamp, "7", 4096, 4096, MapType: "islands"));
-            await EnterMapWorld(dir, MapType.Islands, created, "islands 7 4096x4096");
-            await MapViews(dir, "islands_4096", 8f);
+            CreateWorld(new NewWorldRequest("Inselwelt " + stamp, "7", 4096, 4096, MapType: "small_islands"));
+            await EnterMapWorld(dir, MapType.SmallIslands, created, "small_islands 7 4096x4096");
+            await MapViews(dir, "small_islands_4096", 8f);
             await RaidOverSea();
+            await LongVoyage(dir);
             string ground = MapGroundText(_world.Generator);
             string island = _save.FolderPath;
             SaveNow(quiet: true);
@@ -152,18 +166,37 @@ public partial class Main
             bool thumb = await WaitFor(() => _loadWorld.ThumbnailReady, 20);
             await Wait(0.2);
             await Shot(dir, "maptypes_weltenliste");
-            bool listed = _loadWorld.SelectedSave?.FolderPath == island && _loadWorld.DetailText.Contains("Inselwelt |");
+            bool listed = _loadWorld.SelectedSave?.FolderPath == island && _loadWorld.DetailText.Contains("Kleine Inseln |");
             LoadWorld(SaveSystem.ListWorlds().First(s => s.FolderPath == island));
             await WaitUntil(() => _state == State.Playing, 90);
             bool same = _state == State.Playing && MapGroundText(_world.Generator) == ground;
             GD.Print($"[auto] maptypes: world list shows the type {listed}, picture {thumb}; loaded again with the same ground {same} ({ground}) ok={listed && thumb && same}");
 
-            // 4) The largest size.
+            // 4) Rivers, mountain valleys, and two continents without land bridges (kept in the save).
+            foreach (var (t, seed) in new[] { (MapType.Rivers, "7"), (MapType.MountainValleys, "99"), (MapType.BigIslands, "5"), (MapType.FourContinents, "4242"), (MapType.TwoContinents, "4242") })
+            {
+                EnterMenu();
+                await Wait(0.3);
+                CreateWorld(new NewWorldRequest(MapTypes.Label(t) + " " + stamp, seed, 10000, 10000, MapType: MapTypes.Key(t), LandBridges: t != MapType.TwoContinents));
+                await EnterMapWorld(dir, t, created, $"{MapTypes.Key(t)} {seed} 10000x10000");
+                await MapViews(dir, MapTypes.Key(t), 24f);
+            }
+            string apart = _save.FolderPath, apartGround = MapGroundText(_world.Generator);
+            SaveNow(quiet: true);
+            await WaitSaved();
             EnterMenu();
             await Wait(0.3);
-            CreateWorld(new NewWorldRequest("Riesig " + stamp, "99", 100000, 100000, MapType: "islands"));
-            await EnterMapWorld(dir, MapType.Islands, created, "islands 99 100000x100000");
-            await MapViews(dir, "islands_100km", 64f);
+            LoadWorld(SaveSystem.ListWorlds().First(s => s.FolderPath == apart));
+            await WaitUntil(() => _state == State.Playing, 90);
+            bool kept = _state == State.Playing && !_save.Config.LandBridges && !_world.Generator.LandBridges && MapGroundText(_world.Generator) == apartGround;
+            GD.Print($"[auto] maptypes: two continents without land bridges loaded again the same {kept} ok={kept}");
+
+            // 5) The largest size.
+            EnterMenu();
+            await Wait(0.3);
+            CreateWorld(new NewWorldRequest("Riesig " + stamp, "99", 100000, 100000, MapType: "small_islands"));
+            await EnterMapWorld(dir, MapType.SmallIslands, created, "small_islands 99 100000x100000");
+            await MapViews(dir, "small_islands_100km", 64f);
         }
         catch (Exception e)
         {
@@ -244,7 +277,7 @@ public partial class Main
     }
 
     /// <summary>
-    /// A merchant ship with the hero and two workers crosses the sea to other land (800 m and more); half way the world is
+    /// A merchant ship with the hero and two workers crosses the sea to other land (600 m and more); half way the world is
     /// saved and loaded with everybody aboard, on the other side they get off.
     /// </summary>
     async Task LongVoyage(string dir)
@@ -258,12 +291,15 @@ public partial class Main
         }
         double lx = shore.Spot.LaunchX, lz = shore.Spot.LaunchZ;
         (double X, double Z)? far = null;
-        for (double r = 800; r < 3000 && far == null; r += 60)
+        for (double r = 600; r < 3000 && far == null; r += 60)
             for (int k = 0; k < 48 && far == null; k++)
             {
                 double x = lx + Math.Cos(k * Math.PI / 24) * r, z = lz + Math.Sin(k * Math.PI / 24) * r;
                 if (!gen.InBounds(x, z) || gen.Height(x, z) is < 0.3f or > 2f || _authority.OnFoot(x, z, shore.Spot.ShoreX, shore.Spot.ShoreZ)) continue;
                 if (WaterRules.NearestOpen(_authority.Water, x, z, 0.8f, 12) is null) continue;
+                // Open sea right before that shore, not a lagoon behind a beach.
+                double ux = (lx - x) / r, uz = (lz - z) / r;
+                if (Enumerable.Range(6, 8).Any(m => gen.Height(x + ux * m * 8, z + uz * m * 8) > -1f)) continue;
                 far = (x, z);
             }
         if (far is not { } goal)
@@ -329,9 +365,10 @@ public partial class Main
             GD.Print("[auto] maptypes: raid over the sea: no other island ok=False");
             return;
         }
-        int sent = _authority.SpawnWarband(VillageRules.LocalTeam, new WarbandPlan(3, 1, 0), f.X, f.Z, "test");
+        _authority.Handle(NetConst.HostNetId, new DebugTroopsCommand("warband", X: f.X, Z: f.Z, Count: 3, Value: 1));
         var ids = _authority.Units.All.Where(WarbandRules.IsMember).Select(u => u.Id).ToList();
         List<Unit> Alive() => ids.Select(id => _authority.Units.Get(id)).Where(u => u != null).ToList();
+        int sent = ids.Count;
         bool land = Alive().All(u => gen.Height(u.X, u.Z) > 0f && _authority.OnFoot(u.X, u.Z, tc.CenterX, tc.CenterZ));
         double d0 = Alive().Select(u => tc.DistanceTo(u.X, u.Z)).DefaultIfEmpty(0).Average();
         await WaitUntil(() => Alive().Count == 0 || Alive().Average(u => tc.DistanceTo(u.X, u.Z)) < d0 - 12, 30);

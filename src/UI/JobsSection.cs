@@ -61,7 +61,7 @@ public partial class JobsSection : PanelContainer
             rows.AddChild(row);
             _shown[i] = -1;
         }
-        var hint = CraftingStyle.Text("Untätige Arbeiter suchen sich selbst Arbeit – bei höherem Vorrang öfter. "
+        var hint = CraftingStyle.Text("Ab Arbeiter-Stufe 2 suchen sich untätige Arbeiter selbst Arbeit – bei höherem Vorrang öfter. "
             + "„Aus“: niemand übernimmt diese Arbeit von selbst. Ist das Lager voll, warten sie (zählen als untätig).", 12, UiTheme.TextDim);
         hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         hint.CustomMinimumSize = new Vector2(640, 0);

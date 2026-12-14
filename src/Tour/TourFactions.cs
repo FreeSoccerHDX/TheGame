@@ -118,11 +118,11 @@ public partial class Main
             // 5) S3 ticks: income, growth, strength (values only).
             long ticks0 = s.Ticks;
             int level0 = s.Level;
-            _session.Actions.Send(new DebugFactionCommand(id, "tick", 40));
+            _session.Actions.Send(new DebugFactionCommand(id, "tick", 80));
             await Wait(0.3);
             s = _session.Factions.Get(id);
             await WaitFor(() => _factionView.BuildingsShown(id) >= 4, 3);
-            GD.Print(Inv($"[auto] factions: S3 ticks {ticks0} -> {s.Ticks}, level {FactionRules.LevelName(level0)} -> {FactionRules.LevelName(s.Level)}, resources {s.Resources:0}, strength {s.Strength:0}, goal '{FactionRules.GoalText(s.Goal)}' ok={s.Ticks == ticks0 + 40 && (s.Level > level0 || level0 == FactionDatabase.Data.Levels.Count - 1)}"));
+            GD.Print(Inv($"[auto] factions: S3 ticks {ticks0} -> {s.Ticks}, level {FactionRules.LevelName(level0)} -> {FactionRules.LevelName(s.Level)}, resources {s.Resources:0}, strength {s.Strength:0}, goal '{FactionRules.GoalText(s.Goal)}' ok={s.Ticks == ticks0 + 80 && (s.Level > level0 || level0 == FactionDatabase.Data.Levels.Count - 1)}"));
             await Wait(0.5);
             await Shot(dir, "factions_grown");
 
@@ -145,7 +145,7 @@ public partial class Main
                 rig.SnapToTarget();
                 await Shot(dir, "factions_raid");
                 int raids = _session.Factions.Get(clan.Id).Raids;
-                GD.Print(Inv($"[auto] factions: clan '{clan.Name}' hostile {hostile}, raid {raids}, bandits {raiders.Count} at {d0:0} m -> {d1:0} m from the town centre ok={hostile && raiders.Count >= FactionDatabase.Data.Raid.Min && d1 < d0 - 3}"));
+                GD.Print(Inv($"[auto] factions: clan '{clan.Name}' hostile {hostile}, raid {raids}, bandits {raiders.Count} at {d0:0} m -> {d1:0} m from the town centre ok={hostile && raiders.Count >= 1 && d1 < d0 - 3}"));
                 _session.Actions.Send(new DebugFactionCommand(-1, "clear-raiders"));
                 await Wait(0.3);
             }

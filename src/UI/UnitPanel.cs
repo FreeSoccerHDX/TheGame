@@ -57,7 +57,28 @@ public partial class UnitPanel : Control
     public Rect2 WorkerDropRect => InventoryVisible && IsVisibleInTree() ? _panel.GetGlobalTransformWithCanvas() * new Rect2(Vector2.Zero, _panel.Size) : new Rect2();
 
     /// <summary>0.15: the controls of a selection, also in the hero mode (right click orders the selection, Alt+right click lets the hero walk).</summary>
-    public const string HintText = "Rechtsklick: Befehl (Baum, Stein, Baustelle, Haufen, Boden) · Alt+Rechtsklick: Held läuft · Esc oder Klick ins Leere: abwählen";
+    public const string HintText = "Rechtsklick: Befehl (Baum, Stein, Baustelle, Haufen, Boden) · Alt+Rechtsklick: Held läuft · Doppelklick: alle dieser Art · Esc oder Klick ins Leere: abwählen";
+
+    /// <summary>Its place over the hint bar or above the open build menu.</summary>
+    public BottomSlide Slide { get; } = new();
+    float _hintWidth;
+    string _hintMeasured;
+
+    public override void _Process(double delta)
+    {
+        if (_panel.Visible && Slide.Room > 0)
+        {
+            // The hint wraps when the room beside the inventory is narrower than the line.
+            if (_hintMeasured != _hint.Text)
+            {
+                _hintMeasured = _hint.Text;
+                _hintWidth = Mathf.Ceil(_hint.GetThemeFont("font").GetStringSize(_hint.Text, HorizontalAlignment.Left, -1, _hint.GetThemeFontSize("font_size")).X) + 2f;
+            }
+            var min = new Vector2(Mathf.Min(_hintWidth, Slide.Room - 30f), 0);
+            if (_hint.CustomMinimumSize != min) _hint.CustomMinimumSize = min;
+        }
+        Slide.Step(_panel, delta);
+    }
 
     /// <summary>0.15: the hint line of the selection panel (tests).</summary>
     public string Hint => _panel.Visible && _hint.Visible ? _hint.Text : "";
@@ -79,7 +100,7 @@ public partial class UnitPanel : Control
         _panel.SetAnchorsPreset(LayoutPreset.CenterBottom);
         _panel.GrowHorizontal = GrowDirection.Both;
         _panel.GrowVertical = GrowDirection.Begin;
-        _panel.OffsetBottom = -62;
+        _panel.OffsetTop = _panel.OffsetBottom = BottomSlide.Rest;
         var v = UiTheme.VBox(2);
         _panel.AddChild(v);
         _title = UiTheme.Label("", 16, UiTheme.Text, bold: true);
@@ -106,6 +127,7 @@ public partial class UnitPanel : Control
         _inventory.AddChild(Food);
         v.AddChild(_inventory);
         _hint.HorizontalAlignment = HorizontalAlignment.Center;
+        _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         v.AddChild(_hint);
         AddChild(_panel);
 

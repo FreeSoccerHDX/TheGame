@@ -11,10 +11,6 @@ public partial class PlayerCharacter
 {
     readonly List<Building> _gateNear = new();
 
-    /// <summary>"move_to" on an own finished portal: walk into its gate. False = no such portal under the cursor.</summary>
-    bool ClickPortal(Vector2 screen) =>
-        PickBuilding(screen) is { } b && PortalRules.IsPortal(b) && VillageRules.TeamOf(b) == VillageRules.LocalTeam && PortalRules.Ready(b) && WalkIntoPortal(b);
-
     /// <summary>Walks through the front into the middle of the gate; the server starts the journey there.</summary>
     public bool WalkIntoPortal(Building b)
     {

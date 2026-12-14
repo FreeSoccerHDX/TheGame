@@ -151,7 +151,7 @@ public partial class Main
             rig.ZoomTo(16f, 55f);
             rig.SnapToTarget();
             await Frames(2);
-            OnBuildingUsed(pole);
+            UseBuildingNow(pole);
             await Wait(0.6);
             var section = PowerSection.Last;
             string net = section?.BuildingId == pole.Id ? section.NetText : "";
@@ -166,7 +166,7 @@ public partial class Main
             // 5) The sawmill's window: ×2.
             _world.TeleportPlayer(sf.CenterX, sf.Z0 - 1.5);
             await Frames(2);
-            OnBuildingUsed(saw);
+            UseBuildingNow(saw);
             await Wait(0.6);
             section = PowerSection.Last;
             string sawText = section?.BuildingId == saw.Id ? section.DetailText : "";
@@ -180,7 +180,7 @@ public partial class Main
             {
                 _world.TeleportPlayer(ef.CenterX, ef.Z0 - 1.5);
                 await Frames(2);
-                OnBuildingUsed(engine);
+                UseBuildingNow(engine);
                 await Wait(0.6);
                 string offer = _hud.Storage.Upgrade.DetailText;
                 await Shot(dir, "industry_engine_upgrade");

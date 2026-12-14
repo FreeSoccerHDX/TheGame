@@ -10,28 +10,22 @@ public static class ControlTests
 {
     public static void Register(Action<string, Action> add)
     {
-        add("controls: right click orders selected workers, else the hero walks (not in the free camera); Alt lets the hero walk", RightClick);
+        add("controls: right click commands the selected units, else the hero; Alt always the hero", RightClick);
         add("controls: compass clicks turn to the next 90° (Shift 45°) step and back to north", CompassSteps);
         add("controls: too far alone is orange 'Zu weit weg – der Held läuft hin', too far and blocked is red with both lines", PlacementLookRules);
         add("controls: age advance time display (duration text, smooth progress between updates, pause)", AgeClock);
-        add("0.34: the hero selected in the free camera walks on a right click; the build tab 'Lager' (Spieler) holds the player stations", Ui34);
+        add("controls: the build tab 'Lager' (Spieler) holds the player stations", Ui34);
     }
 
     static void RightClick()
     {
-        Assert.Equal(RightClickRoute.OrderWorkers, ControlRules.RouteRightClick(3, false, false), "hero mode with selection");
-        Assert.Equal(RightClickRoute.HeroWalk, ControlRules.RouteRightClick(0, false, false), "hero mode without selection");
-        Assert.Equal(RightClickRoute.HeroWalk, ControlRules.RouteRightClick(2, false, true), "Alt: hero walks despite a selection");
-        Assert.Equal(RightClickRoute.OrderWorkers, ControlRules.RouteRightClick(1, true, false), "free camera with selection");
-        Assert.Equal(RightClickRoute.None, ControlRules.RouteRightClick(0, true, false), "free camera without selection");
-        Assert.Equal(RightClickRoute.None, ControlRules.RouteRightClick(4, true, true), "free camera, Alt: hero stands still");
+        Assert.Equal(RightClickRoute.Units, ControlRules.RouteRightClick(3, false), "selection: the units");
+        Assert.Equal(RightClickRoute.Hero, ControlRules.RouteRightClick(0, false), "no selection: the hero");
+        Assert.Equal(RightClickRoute.Hero, ControlRules.RouteRightClick(2, true), "Alt: the hero despite a selection");
     }
 
     static void Ui34()
     {
-        Assert.Equal(RightClickRoute.HeroWalk, ControlRules.RouteRightClick(0, true, false, heroSelected: true), "free camera, hero selected: he walks");
-        Assert.Equal(RightClickRoute.None, ControlRules.RouteRightClick(0, true, false, heroSelected: false), "free camera, nothing selected");
-        Assert.Equal(RightClickRoute.OrderWorkers, ControlRules.RouteRightClick(2, true, false, heroSelected: true), "workers selected: they get the order");
         foreach (var id in new[] { "building.chest", "building.workbench", "building.campfire", "building.furnace", "building.saw" })
         {
             var def = BuildingDatabase.Get(id);

@@ -344,7 +344,7 @@ public sealed partial class GameAuthority
         if (_portals.Count == 0 || kind.Siege) return false;
         bool bandit = CombatRules.IsBanditKind(u.Kind);
         FactionState faction = null;
-        if (bandit && _raiders.TryGetValue(u.Id, out var raid)) faction = FactionStates?.Get(raid.Faction);
+        if (bandit) faction = RaidFaction(u);
         if (!bandit && (!CombatRules.Aggressive(EnemyMode) || InCaveSpace(u.X, u.Z))) return false; // 0.38: animals; Friedlich wolves never
         double radius = bandit ? PortalRules.AttackRadius : PortalRules.AnimalAttackRadius;
         _portalSiege.TryGetValue(u.Id, out var s);
@@ -409,14 +409,15 @@ public sealed partial class GameAuthority
         else if (c.Op == "debug-raider" && Buildings?.Get(c.BuildingId) is { } pb && FactionStates?.Get((int)c.Target) is { } fs)
         {
             // 0.38 tests: a raider of faction Target (a bandit whose raid has not started) 5 m east of portal BuildingId.
-            if (!_raidersRestored) RestoreRaiders();
             var f = pb.GetFootprint();
             double x = f.X1 + 5, z = f.CenterZ;
             long id = SpawnEnemy(CombatRules.Bandit, x, z, x, z);
             if (id != 0)
             {
-                _raiders[id] = (fs.Id, Changes.Now, x, z);
-                SyncRaiders();
+                var r = RaidOf(VillageRules.TeamOf(pb));
+                (r.Source, r.SourceId, r.StartedAt, r.Plan) = ("faction", fs.Id, Math.Max(1e-3, Changes.Now), new RaidPlan { Bandits = 1 });
+                r.Units.Add(id);
+                _raidOf[id] = r;
             }
         }
         else if (c.Op == "debug-reload" && Units != null)

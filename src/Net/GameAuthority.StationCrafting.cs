@@ -18,9 +18,9 @@ public sealed partial class GameAuthority
     public const string TextStationOrdersFull = "Keine weiteren Aufträge möglich";
     public const string TextStationOutputEmpty = "Da liegt nichts";
 
-    /// <summary>"„Bretter (Werkbank)“ entsteht an der Werkbank – klicke sie an".</summary>
+    /// <summary>"„Bretter (Werkbank)“ entsteht an der Werkbank – geh hin und öffne sie mit Linksklick".</summary>
     public static string UseStationText(RecipeDef recipe) =>
-        $"„{recipe?.DisplayName}“ entsteht {(recipe?.Station == "campfire" ? "am" : "an der")} {StationRules.Name(recipe?.Station)} – klicke sie an";
+        $"„{recipe?.DisplayName}“ entsteht {(recipe?.Station == "campfire" ? "am" : "an der")} {StationRules.Name(recipe?.Station)} – geh hin und öffne sie mit Linksklick";
 
     /// <summary>Station order commands; false = not handled.</summary>
     bool HandleStationCrafting(int netId, Player p, GameCommand command)

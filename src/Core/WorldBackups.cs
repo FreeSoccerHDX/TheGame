@@ -46,10 +46,6 @@ public static class WorldBackups
         Manual => "Von Hand",
         BeforeUpdate => "Vor Versions-Update",
         BeforeRestore => "Vor Wiederherstellung",
-        "vor-gelaende-035" => "Vor Gelände-Umbau 0.35", // 0.35: TerrainMigrationRules.BackupReason
-        "vor-groesse-040" => "Vor Gebäudegrößen 0.40", // 0.40: BuildingSizeRules.BackupReason040
-        "vor-groesse-039" => "Vor Gebäudegrößen 0.39", // 0.39: BuildingSizeRules.BackupReason039
-        "vor-groesse-037" => "Vor Gebäudegrößen 0.37", // 0.38: BuildingSizeRules.BackupReason had no label
         _ => string.IsNullOrEmpty(reason) ? "Sicherung" : reason,
     };
 

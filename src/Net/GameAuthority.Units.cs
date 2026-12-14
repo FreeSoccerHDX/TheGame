@@ -57,6 +57,8 @@ public sealed partial class GameAuthority
     {
         public Unit Unit;
         public List<NavPoint> Path;
+        /// <summary>An ordered carrier: the goods he has carried for his building since the order or his last wait.</summary>
+        public HashSet<string> PorterServed;
         /// <summary>A path search in progress (runs in slices over several steps).</summary>
         public NavSearch Search;
         public int PathIndex;
@@ -243,6 +245,16 @@ public sealed partial class GameAuthority
                     var hired = EmployOrdered(b, units);
                     if (b.Construction == null && DefenseRules.IsTower(BuildingDatabase.Get(b.Def))) Sink?.Send(netId, new NoticeEvent(MilitaryRules.TextArchersOnly, true)); // 0.34: workers have no bow
                     var rest = hired.Count > 0 ? units.Where(u => !hired.Contains(u)).ToList() : units;
+                    if (rest.Count > 0 && VillageRules.TeamOf(b) == team && b.Construction == null && TransportRules.Applies(BuildingDatabase.Get(b.Def)))
+                    {
+                        // Every place is taken: the others carry for the building while it has something to carry (GameAuthority.Transport.cs).
+                        foreach (var u in rest.ToList())
+                        {
+                            if (u.Kind != UnitRules.Worker || !CarryTrip(b, null, WorkerCarryCapacity(team), out _, out _)) continue;
+                            OrderTransport(u, b, once: false);
+                            rest.Remove(u);
+                        }
+                    }
                     // A finished building: the (other) workers walk next to it.
                     var f = b.GetFootprint();
                     for (int i = 0; i < rest.Count; i++)
@@ -569,6 +581,12 @@ public sealed partial class GameAuthority
         if (b.HaulPile != 0 && HaulFellingStep(u, b, dt)) return; // 0.36: what the felled tree dropped goes to the store first
         if (u.Node is not { } id || !NodeFactsOf(b, id, out var facts) || facts.Def == null || NodeGone(id) || (Clears(u) && !StillMarked(u, id)))
         {
+            if (DoesOnce(u)) // level 0: this tree or rock is done
+            {
+                if (u.CarryCount > 0) Mark(u, () => u.Delivering = true);
+                else OrderDone(u);
+                return;
+            }
             if (!(Clears(u) ? NextClearNode(u) : NextNode(u, b))) // 0.39: marked nodes only (GameAuthority.ClearMarks.cs)
             {
                 if (u.CarryCount > 0) Mark(u, () => u.Delivering = true);
@@ -796,11 +814,6 @@ public sealed partial class GameAuthority
                 else StoreBlocked(u);
             } // 0.12: full, rest; 0.15: other work
             else if (u.CarryCount > 0) b.Wait = 2.0; // the stockpile took less: try again later
-            else if (accepted > 0 && b.HaulPile == 0 && !u.Clearing && EndsAfterLoad(u)) // 0.36: the felling bag still belongs to this load
-            {
-                EndOrderAfterLoad(u); // 0.30 level 0: one load, then wait for the next order (GameAuthority.WorkerMind.cs)
-                return false;
-            }
             else if (accepted > 0 && !KeepGatheringAfterDeposit(u, item))
             {
                 SetIdle(u); // 0.15: demand-driven, the store is nearly full of this item: the board finds other work
@@ -831,11 +844,12 @@ public sealed partial class GameAuthority
         if (site == null || !SiteOrRepair(site) || (u.Auto && !NextSite(site))) // 0.14: or a damaged building to repair (GameAuthority.Defense.cs)
         {
             if (GoodsGoOn(u, b)) return; // 0.40: hands partly full of goods, another worker finished this one
-            var next = site != null && WorkerLevel(u) <= IntelligenceRules.OrdersLevel ? null : NearestBuilding(u, NextSite, UnitRules.NextSiteRadius); // 0.30 level 0: only the ordered site
+            bool once = DoesOnce(u); // level 0: only the ordered site
+            var next = once ? null : NearestBuilding(u, NextSite, UnitRules.NextSiteRadius);
             if (next == null)
             {
-                if (site != null && WorkerLevel(u) <= IntelligenceRules.OrdersLevel) OrdersEndedAtLevel0++;
-                SetIdle(u);
+                if (once) OrderDone(u);
+                else SetIdle(u);
             }
             else
             {
@@ -874,13 +888,13 @@ public sealed partial class GameAuthority
         var pile = Piles.Get(u.Target);
         if (u.Delivering || u.CarryCount >= WorkerCarryCapacity(u.Team))
         {
-            if (DeliverStep(u, b, dt) && pile == null) GoodsDone(u, b); // 0.40: a builder goes back to building
+            if (DeliverStep(u, b, dt) && pile == null) HaulDone(u, b);
             return;
         }
         if (pile == null)
         {
             if (u.CarryCount > 0) Mark(u, () => u.Delivering = true);
-            else GoodsDone(u, b);
+            else HaulDone(u, b);
             return;
         }
         double reach = Balancing.Current.PickupRadius;
@@ -894,6 +908,33 @@ public sealed partial class GameAuthority
             return;
         }
         if (Walk(u, b, pile.X, pile.Z, reach * 0.6, dt) == WalkResult.Failed) SetIdle(u);
+    }
+
+    /// <summary>The pile is cleared: level 0 waits, level 1 takes the next one nearby, a builder goes back to building.</summary>
+    void HaulDone(Unit u, UnitBrain b)
+    {
+        if (!b.Goods && DoesOnce(u))
+        {
+            OrderDone(u);
+            return;
+        }
+        if (!b.Goods && RepeatsNearby(u))
+        {
+            ItemPile next = null;
+            double best = JobRules.GatherRadius;
+            foreach (var pile in Piles.Near(u.GoalX, u.GoalZ, JobRules.GatherRadius))
+            {
+                double d = Dist(u.GoalX, u.GoalZ, pile.X, pile.Z);
+                if (d < best && PileHaulItem(u.Team, pile) != null) (next, best) = (pile, d);
+            }
+            if (next != null)
+            {
+                Reset(u, UnitOrder.Haul);
+                (u.Target, u.GoalX, u.GoalZ) = (next.Id, next.X, next.Z);
+                return;
+            }
+        }
+        GoodsDone(u, b); // 0.40
     }
 
     void TakeFromPile(Unit u, ItemPile pile)

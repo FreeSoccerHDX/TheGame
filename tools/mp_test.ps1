@@ -28,7 +28,7 @@
                      GW_NET_TIMEOUT_MS, src/Net/Transport/NetTimeouts.cs) instead of 12 s, so a game that stalls while it
                      loads under heavy machine load is not dropped.
 .PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
-                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator, pylon, clanevents; events also runs clanevents, minimap, troopstrike, cavalry, siege, raids, perks, conquest, ui34, iron, buildings34, buildings36, weapons, terrain35, windows36, projectiles, playtesth, syncfix, economy, workerai36, academy, portals, camview, sizes37, ways, caves38, hut38, smith38, smelt39, mine38, materials39, entrances39, marks39, sizes39, cavefight40, maptypes, economy40, ui40, ships40, piles40, fisher40, heromove40, biomes). Only these feature
+                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator, pylon, clanevents; events also runs clanevents, minimap, troopstrike, cavalry, siege, raids, perks, conquest, ui34, iron, buildings34, buildings36, weapons, terrain35, windows36, projectiles, playtesth, syncfix, economy, workerai36, academy, portals, camview, sizes37, ways, caves38, hut38, smith38, smelt39, mine38, materials39, entrances39, marks39, sizes39, cavefight40, maptypes, economy40, ui40, ships40, piles40, fisher40, heromove40, biomes, towns, doors). Only these feature
                      steps run (plus connection, sync and log checks), the clients leave early. Agents test their
                      own feature this way; the full run (no -Only) is for the release.
 
@@ -139,7 +139,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
-    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes') }
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -979,8 +979,8 @@ function Test-WorkerAi36([string]$name, [string]$label) {
 }
 
 # Woodcutter hut and weapon smith (0.38, Main.MpHut38 / MpSmith38): the client clicks her Holzfällerhütte (pick, hover,
-# window), sets radius 8 by the slider and moves the centre away; her smith fetches wood himself, works hidden inside and
-# carries weapons out.
+# window), sets radius 8 by the slider and moves the centre away; her smith works hidden inside, a carrier brings
+# the wood and takes the weapons.
 function Test-Hut38([string]$name, [string]$label) {
     $s = Get-Line $name '^\[mp\] hut38: '
     Add-Result 'hut38' "$label clicks her Holzfaellerhuette: window opens, radius 8 and the moved centre come back from the server (0.38)" ([bool]("$s" -match 'ok=True')) "$s"
@@ -1054,7 +1054,13 @@ function Test-Fisher40([string]$name, [string]$label, [string[]]$others, $world)
 # the toolmaker fetches at the store's front, works hidden inside and carries the tool to the store.
 function Test-Entrances39([string]$name, [string]$label) {
     $s = Get-Line $name '^\[mp\] entrances39: '
-    Add-Result 'entrances39' "$label's archer leaves a turned Schiessstand at its gate; her toolmaker fetches, works inside and brings the tool to the store's front (0.39)" ([bool]("$s" -match 'ok=True')) "$s"
+    Add-Result 'entrances39' "$label's archer leaves a turned Schiessstand at its gate; a carrier brings the material, her toolmaker works inside, the carrier takes the tool to the store's front (0.39)" ([bool]("$s" -match 'ok=True')) "$s"
+}
+
+# Doors (Main.MpDoors): the server turns a tower's door away from a house and from a fence drawn past it, the guest sees it.
+function Test-Doors([string]$name, [string]$label) {
+    $s = Get-Line $name '^\[mp\] doors: '
+    Add-Result 'doors' "$label's watchtower turns its door to a free side beside a house and again when a fence is drawn past it" ([bool]("$s" -match 'ok=True')) "$s"
 }
 
 # Hero movement (0.40, Main.MpHeroMove40): a way round a building from right beside it, a palisade line over the hero, a
@@ -1423,12 +1429,12 @@ function Test-Seasons([string]$name, [string]$label, [string]$observer, [string]
 }
 
 # 0.36 playtest H (Main.MpPlaytest36H): $name's store history is refused without "Lagerbuch" and with it she gets the
-# series of her wood stock (only she); "Gewohnheit" counts as given in the level-2 world; an early raid of the hostile clan
+# series of her wood stock (only she); "Arbeiter: Wiederholen" counts as given in the level-2 world; an early raid of the hostile clan
 # sends one scout (the authority logs "scout=True").
 function Test-Playtest36H([string]$name, [string]$label, [string]$authority) {
     $r = Get-Line $name '^\[mp\] playtest36h: '
     Add-Result 'playtesth' "$label gets the store history only with Lagerbuch, sees the worker ladder and the early scout" ([bool]("$r" -match 'ok=True')) "$r"
-    $sc = Get-Line $authority '^\[faction\] #\d+ raid: .*warriors=0 archers=0 rams=0 scout=True'
+    $sc = Get-Line $authority '^\[faction\] #\d+ raid: .*1 Späher'
     Add-Result 'playtesth' "the authority sends one scout as the early raid" ([bool]$sc) "$sc"
 }
 
@@ -1493,13 +1499,13 @@ function Test-FarSim([string]$name, [string]$label) {
     Add-Result 'farsim' "the test furnace is removed, $label is back home" ([bool]("$done" -match 'removed=True')) "$done"
 }
 
-# Worker intelligence (0.17, Main.MpIntelligence): the server refuses a rule at level 2; the client learns "Vorausschauende
-# Arbeiter" (team level 3, seen in her mirror) and her priority rule holds; a harmless rule stays and the hero goes back to
+# Worker intelligence (0.17, Main.MpIntelligence): the server refuses a rule at level 2; the client's team gets "Arbeiter:
+# Programmierbar" (level 4, seen in her mirror) and her priority rule holds; a harmless rule stays and the hero goes back to
 # level 1 (team level 2). The authority logs the same rules state; the dedicated server saves the rules in village.json.
 function Test-Intelligence([string]$name, [string]$label, [string]$authority, [string]$authorityLabel, $World) {
     $r = Get-Line $name '^\[mp\] intelligence: '
-    Add-Result 'intelligence' "$label reaches worker intelligence 3 (research Vorausschauende Arbeiter) and her rule holds (server checks the level)" ([bool]("$r" -match 'ok=True')) "$r"
-    if ("$r" -match ' seen (team=\d+ level=3 rules=\S+ active=0 alarm=False)') {
+    Add-Result 'intelligence' "$label reaches worker level 4 (Arbeiter: Programmierbar) and her rule holds (server checks the level)" ([bool]("$r" -match 'ok=True')) "$r"
+    if ("$r" -match ' seen (team=\d+ level=4 rules=\S+ active=0 alarm=False porters=auto)') {
         $state = [regex]::Escape($Matches[1])
         $s = Get-Line $authority "^\[intel\] $state"
         Add-Result 'intelligence' "$authorityLabel has the same level, rules and active rules as $label" ([bool]$s) "$s"
@@ -1510,24 +1516,26 @@ function Test-Intelligence([string]$name, [string]$label, [string]$authority, [s
     }
 }
 
-# Worker intelligence levels 0-2 (0.30, Main.MpWorkerLevels): in the level-2 test world "Gewohnheit" is refused (not
-# needed); $label holds a new worker at "Nur Befehle" (WorkerMindCommand), sees it held at level 0 and idle in her mirror
-# and lets it go. The authority logs the same unit's mind changes and the world's start level 2.
+# Worker intelligence levels 0-2 (0.30, Main.MpWorkerLevels): in the level-2 test world "Arbeiter: Wiederholen" is refused (not
+# needed); $label holds a new worker at "Befehle" (WorkerMindCommand), sees it held at level 0 and idle in her mirror
+# and lets it go; makes it a carrier and sets the number of carriers (TransportCommand), seen in her mirror. The authority logs the same unit's mind changes and the world's start level 2.
 function Test-WorkerLevels([string]$name, [string]$label, [string]$authority, [string]$authorityLabel) {
     $r = Get-Line $name '^\[mp\] workerlevels: '
-    Add-Result 'workerlevels' "$label holds a worker at level 0 (Nur Befehle) and lets it go; Gewohnheit refused in a level-2 world" ([bool]("$r" -match 'ok=True')) "$r"
+    Add-Result 'workerlevels' "$label holds a worker at level 0 (Befehle) and lets it go; Wiederholen refused in a level-2 world" ([bool]("$r" -match 'ok=True')) "$r"
     if ("$r" -match 'unit #(\d+) held') {
         $id = $Matches[1]
-        $h = Get-Line $authority "^\[intel\] unit #$id mind=1 \(Nur Befehle\) level=0"
+        $h = Get-Line $authority "^\[intel\] unit #$id mind=1 \(Befehle\) level=0"
         Add-Result 'workerlevels' "$authorityLabel holds the same worker at level 0" ([bool]$h) "$h"
         $f = Get-Line $authority "^\[intel\] unit #$id mind=0 "
         Add-Result 'workerlevels' "$authorityLabel lets the worker use the village level again" ([bool]$f) "$f"
+        $p = Get-Line $authority "^\[transport\] unit #$id carrier=True"
+        Add-Result 'workerlevels' "$authorityLabel makes the same worker a carrier (role and number by command)" ([bool]$p) "$p"
     } else {
         Add-Result 'workerlevels' "$authorityLabel holds the same worker at level 0" $false "no unit in: $r"
         Add-Result 'workerlevels' "$authorityLabel lets the worker use the village level again" $false "no unit in: $r"
     }
     $st = Get-Line $authority '^\[intel\] world start level '
-    Add-Result 'workerlevels' "$authorityLabel runs the test world at start level 2 (default and older worlds)" ([bool]("$st" -match 'level 2$')) "$st"
+    Add-Result 'workerlevels' "$authorityLabel runs the test world at start level 2 (--mp-test)" ([bool]("$st" -match 'level 2$')) "$st"
 }
 
 # Script mods (0.18, Main.MpScripts / MpWatchScripts): $name asks the authority (debug command) to load the example mod
@@ -1792,6 +1800,7 @@ if ($ready) {
     Test-Smith38 'anna' 'Anna' # 0.38
     Test-Mine38 'anna' 'Anna' # 0.38
     Test-Entrances39 'anna' 'Anna' # 0.39
+    Test-Doors 'anna' 'Anna'
     Test-HeroMove40 'anna' 'Anna' # 0.40
     Test-Weapons 'anna' 'Anna' # 0.34
     Test-Economy36 'anna' 'Anna' # 0.36
@@ -2236,7 +2245,7 @@ if ($script:OnlyKeys.Count -eq 0 -or ($sgKeys | Where-Object { $script:OnlyKeys 
         Add-Result 'raids' 'Reni sees the warband (bandit warriors and archer) and the soldiers beat it' ([bool]("$ra" -match 'ok=True')) "$ra"
         $rb = Get-Line 'sgb' '^\[mp\] raids: other sees'
         Add-Result 'raids' 'Bodo sees the warband and the archer''s arrows' ([bool]("$rb" -match 'ok=True')) "$rb"
-        $rs = Get-Line 'sgsrv' '^\[military\] warband \(debug\) against team 1: warriors=2 archers=1 rams=0 came=3'
+        $rs = Get-Line 'sgsrv' '^\[military\] raid \(debug -1\) against team 1: .* came=3 '
         Add-Result 'raids' 'the server sent the warband' ([bool]$rs) "$rs"
         $sa = Get-Line 'sga' '^\[mp\] siege: refused'
         Add-Result 'siege' 'Reni: the Rammbock order is refused without war and beats Bodo''s Kaserne after his declaration of war' ([bool]("$sa" -match 'ok=True')) "$sa"
@@ -2289,6 +2298,42 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'conquest') {
     [IO.File]::WriteAllText($qStop, 'stop')
     Wait-Exit 'cqsrv' 90 | Out-Null
     Test-Errors 'conquest' @('cqsrv', 'cqa', 'cqb')
+}
+
+# ---------------------------------------------------------------- towns: raid warning, ruins, takeover (group towns)
+
+# A dedicated server and two players of team 1. Reni announces a raid (debug), both see the countdown; she burns a house
+# down and clears its ruin, both follow; a settlement that surrendered (debug) is taken over, both own its buildings.
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'towns') {
+    $twport = Get-FreeUdpPort
+    $twjoin = "127.0.0.1:$twport"
+    $setTwS = Write-Settings 'twsrv' 'Server' 'f0000000000000000000000000000041'
+    $setTwA = Write-Settings 'twa' 'Reni' 'a0000000000000000000000000000041'
+    $setTwB = Write-Settings 'twb' 'Bodo' 'b0000000000000000000000000000041'
+    $twStop = Join-Path $RunDir 'towns_stop.txt'
+    Start-Game 'twsrv' @('--server', '--world=TownsTest', '--seed=72', '--size=4000', "--port=$twport", '--bind=127.0.0.1',
+        "--saves=$RunDir\twsrv_saves", "--settings=$setTwS", "--stop-file=$twStop", '--quit-after=400', '--debug-commands', '--village-sites-only') -Server | Out-Null
+    $twReady = Wait-Line 'twsrv' '^\[server\] ready' 90
+    Add-Result 'towns' 'server for the towns test starts' ([bool]$twReady) "$twReady"
+    if ($twReady) {
+        Start-Game 'twa' @("--join=$twjoin", '--name=Reni', '--mp-test=twa', '--mp-time=260', "--saves=$RunDir\twa_saves", "--settings=$setTwA") | Out-Null
+        Start-Game 'twb' @("--join=$twjoin", '--name=Bodo', '--mp-test=twb', '--mp-time=260', "--saves=$RunDir\twb_saves", "--settings=$setTwB") | Out-Null
+        Wait-Exit 'twa' 330 | Out-Null
+        Wait-Exit 'twb' 120 | Out-Null
+        foreach ($who in @(@('twa', 'Reni'), @('twb', 'Bodo'))) {
+            $twr = Get-Line $who[0] '^\[mp\] towns: raid warning'
+            Add-Result 'towns' "$($who[1]) gets the raid warning with its countdown" ([bool]("$twr" -match 'ok=True')) "$twr"
+            $twu = Get-Line $who[0] '^\[mp\] towns: ruin seen'
+            Add-Result 'towns' "$($who[1]) sees the ruin of the burnt house and that it is cleared" ([bool]("$twu" -match 'ok=True')) "$twu"
+            $twt = Get-Line $who[0] '^\[mp\] towns: taken over'
+            Add-Result 'towns' "$($who[1]) owns the buildings of the settlement taken over" ([bool]("$twt" -match 'ok=True')) "$twt"
+        }
+        $twl = Get-Line 'twsrv' '^\[conquest\] settlement #\d+ taken over by team 1'
+        Add-Result 'towns' 'the server logged the takeover' ([bool]$twl) "$twl"
+    }
+    [IO.File]::WriteAllText($twStop, 'stop')
+    Wait-Exit 'twsrv' 90 | Out-Null
+    Test-Errors 'towns' @('twsrv', 'twa', 'twb')
 }
 
 # ---------------------------------------------------------------- 0.32 map waypoints (sharing decided by the server, not by distance)
@@ -2482,18 +2527,18 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'minimap') {
 
 # ---------------------------------------------------------------- 0.40 map types
 
-# A dedicated server creates an island world ("mapType" of server.json; too small, so it grows to the type's minimum) and a
+# A dedicated server creates two continents without land bridges ("mapType", "landBridges" of server.json; too small, so it grows to the type's minimum) and a
 # second one a Mittelmeer (--map=); each gets one client, whose own generator must make the same ground.
 if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'maptypes') {
     $mapCfg = Join-Path $RunDir 'maptypes_server.json'
-    [IO.File]::WriteAllText($mapCfg, '{ "name": "Inseln", "mapType": "islands" }')
-    foreach ($m in @(@('isl', 'islands', 'Ina', '47', "--config=$mapCfg", '4096x4096'), @('sea', 'inland_sea', 'Sven', '46', '--map=Mittelmeer', '10000x10000'))) {
+    [IO.File]::WriteAllText($mapCfg, '{ "name": "Kontinente", "mapType": "two_continents", "landBridges": false }')
+    foreach ($m in @(@('con', 'two_continents', 'Ina', '47', "--config=$mapCfg", '6000x6000'), @('sea', 'inland_sea', 'Sven', '46', '--map=Mittelmeer', '10000x10000'))) {
         $n = $m[0]
         $tport = Get-FreeUdpPort
         $tStop = Join-Path $RunDir "$($n)_stop.txt"
         $setTS = Write-Settings "$($n)srv" 'Server' "f00000000000000000000000000000$($m[3])"
         $setTC = Write-Settings "$($n)cl" $m[2] "a00000000000000000000000000000$($m[3])"
-        $size = if ($n -eq 'isl') { '3000' } else { '10000' }
+        $size = if ($n -eq 'con') { '3000' } else { '10000' }
         Start-Game "$($n)srv" @('--server', "--world=Map_$n", "--seed=$($m[3])", "--size=$size", "--port=$tport", '--bind=127.0.0.1', $m[4], '--log-map',
             "--saves=$RunDir\$($n)srv_saves", "--settings=$setTS", "--stop-file=$tStop", '--quit-after=300') -Server | Out-Null
         $tReady = Wait-Line "$($n)srv" '^\[server\] ready' 120
@@ -2512,6 +2557,7 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'maptypes') {
         $tCfg = Get-ChildItem "$RunDir\$($n)srv_saves" -Recurse -Filter 'world_config.json' -ErrorAction SilentlyContinue | Select-Object -First 1
         $tText = if ($tCfg) { [IO.File]::ReadAllText($tCfg.FullName) } else { '' }
         Add-Result 'maptypes' "the saved world keeps the type $($m[1])" ([bool]($tText -match ('"' + $m[1] + '"'))) "$($tCfg.FullName)"
+        if ($n -eq 'con') { Add-Result 'maptypes' "the saved world keeps the option landBridges = false" ([bool]($tText -match '"landBridges"\s*:\s*false')) "$($tCfg.FullName)" }
         Test-Errors 'maptypes' @("$($n)srv", "$($n)cl")
     }
 }

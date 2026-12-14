@@ -70,8 +70,8 @@ public static class BiomeRules
 
     /// <summary>Height (m) of the ice on frozen water: just above the water, below every "dry land" limit (no building, no planting).</summary>
     public const float IceLevel = 0.08f;
-    /// <summary>Water of the snow land freezes to the bottom colour up to this depth (m); the deep ocean stays open.</summary>
-    public const float IceMaxDepth = 14f;
+    /// <summary>Deeper water (m) never freezes: rivers (up to 4 m), small lakes and the coast do, the seas between lands stay open.</summary>
+    public const float IceMaxDepth = 4.2f;
 
     public static string Name(Biome b) => b switch
     {

@@ -28,7 +28,7 @@ public partial class Main
     /// <summary>
     /// Single-player tour step (--shots), runs after TourBuilding: places a workbench, a campfire and
     /// a chest next to the player through the authority's store, opens the workbench and the campfire
-    /// like a click on them does (PlayerCharacter.RaiseBuildingUsed → Main.OnBuildingUsed → centred
+    /// like a click on them does (Main.OpenBuildingWindow → centred
     /// StationWindow), orders through the amount selector, lets the bench work while the player is
     /// away, takes the output with real clicks, checks that the C window lists hand recipes only and
     /// the station window at 1280×720, opens the chest like a click on it does,
@@ -83,7 +83,7 @@ public partial class Main
 
             // ---- workbench: its own window opens centred with the inventory (like a click on it); the C window stays closed
             var benchRecipe = RecipeDatabase.Get("recipe.planks_workbench");
-            p.RaiseBuildingUsed(bench);
+            UseBuildingNow(bench);
             await Frames(3);
             var st = StationWindow.Find(_hud);
             var screen0 = GetViewport().GetVisibleRect().Size;
@@ -127,7 +127,7 @@ public partial class Main
             int benchOut = StationCraftRules.OutputCount(store.Get(bench.Id)?.Crafting, "item.planks");
             _world.TeleportPlayer(fx, fz);
             await Frames(3);
-            p.RaiseBuildingUsed(bench);
+            UseBuildingNow(bench);
             await Frames(3);
             int planks0 = inv.Count("item.planks");
             int outSlot = st.OutputSlotOf("item.planks");
@@ -138,7 +138,7 @@ public partial class Main
 
             // ---- campfire through its window, screenshot while it roasts
             var fireRecipe = RecipeDatabase.Get("recipe.roasted_apple");
-            p.RaiseBuildingUsed(fire);
+            UseBuildingNow(fire);
             await Frames(3);
             bool fireWindow = st.IsOpen && st.BuildingId == fire.Id;
             st.SelectRecipe(fireRecipe.Id);
@@ -190,7 +190,7 @@ public partial class Main
             {
                 var win720 = GetWindow();
                 var size0 = win720.Size;
-                p.RaiseBuildingUsed(bench);
+                UseBuildingNow(bench);
                 win720.Size = new Vector2I(1280, 720);
                 await Wait(0.45);
                 var screen = GetViewport().GetVisibleRect().Size;
@@ -206,7 +206,7 @@ public partial class Main
             }
 
             // ---- chest: opened like a click on it, real clicks both ways
-            p.RaiseBuildingUsed(chest);
+            UseBuildingNow(chest);
             await Frames(3);
             var storage = _hud.Storage;
             bool opened = storage.IsOpen && storage.BuildingId == chest.Id && _hud.Inventory.IsOpen;
@@ -273,7 +273,6 @@ public partial class Main
 
             // ---- night: the campfire lights its surroundings
             var env = GetNodeOrNull<WorldEnvironment>("Environment")?.Environment;
-            float sun = _sun?.LightEnergy ?? 1f;
             float bg = env?.BackgroundEnergyMultiplier ?? 1f, amb = env?.AmbientLightEnergy ?? 1f;
             SetTourTime(23.0); // night through the day/night cycle (stage 29)
             if (env != null)

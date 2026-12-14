@@ -4,10 +4,10 @@ using Gnomeworks.Game;
 
 namespace Gnomeworks.Net;
 
-// 0.39 (agent C): the Werkzeugmacher as a workplace. Its worker runs the smith's code (GameAuthority.Weapons.cs: to the
-// door, works inside, fetches missing material himself, carries finished tools out when no carrier comes). Here is what is
-// different: tools are made ON DEMAND. A worker that misses a tool orders it (PlanToolTrip → OrderTool) and works on with
-// bare hands; the workshop makes what is ordered plus a small reserve of the kinds the village uses (ToolMakingRules.Wanted).
+// The Werkzeugmacher as a workplace. Its worker runs the smith's code (GameAuthority.Weapons.cs: to the door, works inside).
+// Here is what is different: tools are made ON DEMAND. A worker that misses a tool orders it (PlanToolTrip → OrderTool) and
+// works on with bare hands; the workshop makes what is ordered plus a small reserve of the kinds the village uses
+// (ToolMakingRules.Wanted); carriers bring each finished tool to the store at once.
 // While nothing is needed nobody works there: the job board does not offer the place and an automatic worker takes other
 // work. If no tool came for ToolMakingRules.OrderWait seconds (nobody works there), the worker makes it himself as in 0.15.
 // Orders live in the authority only (nothing saved; workers order again within seconds after loading).
@@ -78,28 +78,6 @@ public sealed partial class GameAuthority
         return ToolsReady(b, cls) - ToolMakingRules.Wanted(orders, used, reserve);
     }
 
-    /// <summary>Somebody waits for a tool of this kind.</summary>
-    bool ToolOrdered(Building b, string item) =>
-        b.Def == ToolMakingRules.Toolmaker && ItemDatabase.Get(item)?.ToolClass is { } cls && ToolNeedOf(VillageRules.TeamOf(b), cls).Orders > 0;
-
-    /// <summary>The worker takes finished things out: a load like the smith; tools also one by one when one is ordered or nothing is left to make.</summary>
-    bool ShopCarriesOut(Building b, int finished)
-    {
-        if (finished <= 0) return false;
-        if (WeaponRules.CarriesOut(finished, FreeSlots(b))) return true;
-        if (b.Def != ToolMakingRules.Toolmaker) return false;
-        foreach (var p in ToolMakingRules.Products)
-            if (StoredCount(b, p.Item) > 0 && ToolOrdered(b, p.Item)) return true;
-        return SmithPick(b) < 0;
-    }
-
-    double ShopFetchWait(Building b)
-    {
-        foreach (var p in b.Def == ToolMakingRules.Toolmaker ? ToolMakingRules.Products : Array.Empty<SmithProduct>())
-            if (ToolOrdered(b, p.Item)) return ToolMakingRules.OrderFetchWait;
-        return WeaponRules.FetchWait;
-    }
-
     /// <summary>A switched-on tool the village wants (at least <paramref name="reserve"/> ready) whose material is here or in the stockpile.</summary>
     bool ToolCanBeMade(Building b, int reserve, string toolClass = null)
     {
@@ -116,14 +94,8 @@ public sealed partial class GameAuthority
         return false;
     }
 
-    /// <summary>The workshop needs a worker: a tool is ordered or the reserve is used up, or an ordered one lies inside.</summary>
-    bool ToolmakerNeeded(Building b)
-    {
-        if (ToolCanBeMade(b, ToolMakingRules.ReserveLow)) return true;
-        foreach (var p in ToolMakingRules.Products)
-            if (StoredCount(b, p.Item) > 0 && ToolOrdered(b, p.Item)) return true;
-        return false;
-    }
+    /// <summary>The workshop needs a worker: a tool is ordered or the reserve is used up.</summary>
+    bool ToolmakerNeeded(Building b) => ToolCanBeMade(b, ToolMakingRules.ReserveLow);
 
     /// <summary>At the door with nothing to make: an automatic worker takes other work, one the player put there waits.</summary>
     bool ToolmakerRests(Unit u, Building b)

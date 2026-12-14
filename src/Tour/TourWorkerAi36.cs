@@ -110,6 +110,7 @@ public partial class Main
             if (forester != null)
             {
                 var ff = forester.GetFootprint();
+                foreach (string sapling in _session.Village.Of(team).Keys.Where(ForestryRules.IsSapling).ToList()) _session.Village.Take(team, sapling, 9999); // earlier steps: with some in the store he would wait for a carrier
                 long fw = _authority.SpawnWorker(team, ff.X1 + 1.0, ff.CenterZ);
                 spawned.Add(fw);
                 _authority.Handle(me, new UnitOrderCommand(new List<long> { fw }, UnitOrder.Build, ff.CenterX, ff.CenterZ, null, forester.Id));

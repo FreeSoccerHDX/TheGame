@@ -5,9 +5,9 @@ namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.36 (agent E, playtest feedback "K für Held sollte raus und bei E landen"): the combined window on E. The inventory
-/// panel sits right (0.38: always at its one place, InventoryAnchor), the hero (CharacterWindow: values, runes, equipment
-/// and gear slots, skill trees) left of it, both
-/// with the same top and height, so they read as one window. "Held ◂" in the inventory header folds the hero half away
+/// panel sits right (always at its one place, InventoryAnchor), the hero (CharacterWindow: values, runes, equipment
+/// and gear slots, skill trees) left of it with the same top, so they read as one window. The build menu needs the room of
+/// the hero half: while it is open only the items are shown. "Held ◂" in the inventory header folds the hero half away
 /// (only the items, e.g. while walking or handing out things; remembered for the session), "Held ▸" opens it again.
 /// While a building, station, machine, village or crafting window uses the inventory, the inventory is shown alone at
 /// its old place on the right. × or Esc in either half closes both. Dragging or right-clicking a rune or equipment in the
@@ -81,6 +81,7 @@ public partial class HeroInventoryDock : Node
             return;
         }
         Collapsed = false;
+        _hud.Build.Close(); // it needs the room of the hero half
         if (_hud.Inventory.IsOpen && !_wantHero) _hud.Inventory.Close(); // a building window had it: the hero key wins
         if (!_hud.Inventory.IsOpen) Toggle();
         else
@@ -93,7 +94,12 @@ public partial class HeroInventoryDock : Node
     /// <summary>"Held ◂ / ▸" in the inventory header.</summary>
     public void ToggleCollapsed()
     {
-        Collapsed = !Collapsed;
+        if (_hud.Build.IsOpen) // folded away for the build menu: the click brings the hero half back
+        {
+            _hud.Build.Close();
+            Collapsed = false;
+        }
+        else Collapsed = !Collapsed;
         Core.AudioManager.Play(Core.Sfx.UiClick);
         Update();
     }
@@ -144,7 +150,7 @@ public partial class HeroInventoryDock : Node
         var inv = _hud.Inventory;
         bool other = inv.IsOpen && OtherWindowOpen();
         if (other) _wantHero = false; // a building window took the inventory: E opens the combined window again afterwards
-        bool show = inv.IsOpen && _wantHero && !Collapsed && _hero != null && _session?.Actions != null;
+        bool show = inv.IsOpen && _wantHero && !Collapsed && !_hud.Build.IsOpen && _hero != null && _session?.Actions != null;
         inv.SetHeroButton(inv.IsOpen && _wantHero ? show : null);
         if (!show)
         {
@@ -158,12 +164,13 @@ public partial class HeroInventoryDock : Node
             }
             return;
         }
-        // 0.38: the inventory keeps its one place at the right edge (InventoryAnchor); the hero half stands left of it
-        // with the same top and height.
+        // The inventory keeps its one place at the right edge (InventoryAnchor); the hero half stands left of it with the
+        // same top; it may be higher than the items.
         inv.SetDock(new Rect2());
         var home = inv.HomeRect;
         float heroW = Mathf.Min(CharacterWindow.PanelWidth, home.Position.X - Gap - Margin);
-        _hero.Dock = new Rect2(home.Position.X - Gap - heroW, home.Position.Y, heroW, home.Size.Y);
+        var (heroTop, heroH) = InventoryAnchor.HeroSpan(_hud.GetViewportRect().Size);
+        _hero.Dock = new Rect2(home.Position.X - Gap - heroW, heroTop, heroW, heroH);
         if (!_hero.IsOpen) _hero.Open();
     }
 }

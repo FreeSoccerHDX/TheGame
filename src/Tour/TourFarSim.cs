@@ -75,7 +75,7 @@ public partial class Main
             GD.Print(Inv($"[auto] farsim: hero arrived after {t:0.0} s: near={!_authority.IsFarSimulated(furnace.Id)} reconstructed={_authority.FarStats.Reconstructed - rec0} units={m?.Produced} expected~{expected} stone left={m?.Input.Sum(s => s.Count)} status={m?.Status} ok={exact && _authority.FarStats.Reconstructed > rec0}"));
             await WaitUntil(() => _world.Terrain.IsSettled, 30);
             int before = m?.Produced ?? 0;
-            p.RaiseBuildingUsed(furnace);
+            UseBuildingNow(furnace);
             await Frames(3);
             var window = _hud.GetNodeOrNull<MachineWindow>("Machine");
             await WaitFor(() => furnace.Machine?.Produced > before || furnace.Machine?.Produced >= 10, 6);
