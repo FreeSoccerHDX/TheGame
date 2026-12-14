@@ -91,6 +91,11 @@ public sealed partial class GameAuthority
             tx = c.X;
             tz = c.Z;
         }
+        if (BiomeRules.TreeGrowth(BiomeHere(tx, tz), ForestryRules.ConiferOf(stack.Item)) <= 0)
+        {
+            Sink?.Send(netId, new NoticeEvent(BiomeRules.TextNoTrees, true));
+            return;
+        }
         if (!FindSpotNear(tx, tz, ForestryRules.PlayerPlantRange, (x, z) => FoodDist(p.X, p.Z, x, z) <= ForestryRules.PlayerPlantRange && FoodDist(p.X, p.Z, x, z) >= 0.6, null, out var id, out double px, out double pz))
         {
             bool uneven = GroundAt != null && !ForestryRules.EvenGround((gx, gz) => GroundAt(gx, gz), tx, tz);
@@ -225,7 +230,7 @@ public sealed partial class GameAuthority
     string ForesterStatus(Building b)
     {
         int stock = StoredCount(b, ForestryRules.SaplingBroadleaf) + StoredCount(b, ForestryRules.SaplingConifer);
-        return $"{GrowingSaplings(b)} Setzlinge wachsen · {stock} auf Lager";
+        return DesertArea(b) ? $"{BiomeRules.TextNoTrees} · {stock} auf Lager" : $"{GrowingSaplings(b)} Setzlinge wachsen · {stock} auf Lager";
     }
 
     /// <summary>The forester's worker: takes a sapling from the storage, walks to a free spot in the work area and plants it.</summary>
@@ -243,7 +248,7 @@ public sealed partial class GameAuthority
                 if (item == null && FindSaplingPile(u, b, j)) return; // 0.33: levels 0-1 fetch saplings from bags themselves
                 if (item == null || GrowingSaplings(b) >= FoodRules.MaxSaplings || !FindForestSpot(u, b, j))
                 {
-                    SetWaitReason(u, item == null ? WaitReasons.Saplings : j.HasTarget ? null : GrowingSaplings(b) >= FoodRules.MaxSaplings ? WaitReasons.EnoughSaplings : WaitReasons.NoSpot); // 0.36 worker status
+                    SetWaitReason(u, item == null ? WaitReasons.Saplings : j.HasTarget ? null : GrowingSaplings(b) >= FoodRules.MaxSaplings ? WaitReasons.EnoughSaplings : DesertArea(b) ? WaitReasons.DesertGround : WaitReasons.NoSpot); // 0.36 worker status
                     Rest(u, j, f);
                     return;
                 }
@@ -270,6 +275,13 @@ public sealed partial class GameAuthority
         var (got, n) = ExtractFrom(b, it => it == j.Item, 1);
         if (got == null || n <= 0) return;
         PlantAt(id, j.TX, j.TZ, ForestryRules.ConiferOf(got), b.Id, 0);
+    }
+
+    /// <summary>No tree can grow in the middle of the forester's work area.</summary>
+    bool DesertArea(Building b)
+    {
+        var (x, z) = ForestryRules.AreaCentre(b);
+        return BiomeRules.TreeGrowth(BiomeHere(x, z), false) <= 0;
     }
 
     const string PileTag = "pile:";
@@ -378,6 +390,7 @@ public sealed partial class GameAuthority
     {
         if (!double.IsFinite(x) || !double.IsFinite(z) || ForestryRules.CellOf(x, z) != id) return false;
         if (!CellFree(id)) return false;
+        if (BiomeRules.TreeGrowth(BiomeHere(x, z), false) <= 0) return false; // the desert
         if (GroundAt != null)
         {
             float g = GroundAt(x, z);
@@ -435,8 +448,10 @@ public sealed partial class GameAuthority
     void PlantAt(ResourceId id, double x, double z, bool conifer, long byBuilding, int byNetId, bool wild = false)
     {
         double now = Changes.Now;
-        var plant = new TreePlant(Math.Round(x, 3), Math.Round(z, 3), conifer, ForestryRules.ScaleFor(Changes.Seed, id, now), now, false) { Wild = wild };
-        var def = ResourceDatabase.Get(conifer ? ResourceDatabase.ConiferTree : ResourceDatabase.BroadleafTree);
+        var biome = BiomeHere(x, z);
+        var plant = new TreePlant(Math.Round(x, 3), Math.Round(z, 3), BiomeRules.Planted(biome, conifer), ForestryRules.ScaleFor(Changes.Seed, id, now), now, false)
+            { Wild = wild, Growth = Math.Max(0.05, BiomeRules.TreeGrowth(biome, conifer)) };
+        var def = ResourceDatabase.Get(TreeKinds.Of(plant.Kind).Resource);
         var state = new ResourceState(0, ResourceRules.MaxUnits(def, plant.Scale), NodeStatus.Active, now) { Plant = plant };
         Changes.ApplyState(id, state);
         Sink?.Broadcast(new NodeChangedEvent(id, state, byNetId, NodeFx.None, plant.X, plant.Z));
@@ -463,7 +478,7 @@ public sealed partial class GameAuthority
             {
                 var p = s.Plant;
                 if (Buildings != null && TreeSpotBlocked(p.X, p.Z, 0.35)) continue; // somebody stands there: later
-                var def = ResourceDatabase.Get(p.Conifer ? ResourceDatabase.ConiferTree : ResourceDatabase.BroadleafTree);
+                var def = ResourceDatabase.Get(TreeKinds.Of(p.Kind).Resource);
                 int max = ResourceRules.MaxUnits(def, p.Scale);
                 var grown = new ResourceState(max, max, NodeStatus.Active, now) { Plant = p with { Grown = true } };
                 Changes.ApplyState(id, grown);

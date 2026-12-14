@@ -28,7 +28,7 @@ public sealed partial class GameAuthority
                 if (!PlantSpotOk(id, x, z, null) || (Buildings != null && TreeSpotBlocked(x, z, 0.35))) continue;
                 bool conifer = (id.GX + id.GZ) % 2 == 0;
                 var def = ResourceDatabase.Get(conifer ? ResourceDatabase.ConiferTree : ResourceDatabase.BroadleafTree);
-                var plant = new TreePlant(Math.Round(x, 3), Math.Round(z, 3), conifer, ForestryRules.ScaleFor(Changes.Seed, id, now), now, true);
+                var plant = new TreePlant(Math.Round(x, 3), Math.Round(z, 3), conifer ? TreeKind.Conifer : TreeKind.Broadleaf, ForestryRules.ScaleFor(Changes.Seed, id, now), now, true);
                 int max = ResourceRules.MaxUnits(def, plant.Scale);
                 var state = new ResourceState(max, max, NodeStatus.Active, now) { Plant = plant };
                 Changes.ApplyState(id, state);

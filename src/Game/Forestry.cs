@@ -16,8 +16,12 @@ namespace Gnomeworks.Game;
 // region files and synced with NodeChangedEvent / the world snapshot.
 
 /// <summary>A tree planted by a forester or a player (ResourceState.Plant).</summary>
-public sealed record TreePlant(double X, double Z, bool Conifer, float Scale, double Planted, bool Grown)
+public sealed record TreePlant(double X, double Z, TreeKind Kind, float Scale, double Planted, bool Grown)
 {
+    /// <summary>Growth speed of its ground (BiomeRules.TreeGrowth at the time of planting).</summary>
+    public double Growth { get; init; } = 1;
+    [System.Text.Json.Serialization.JsonIgnore] public bool Conifer => TreeKinds.Of(Kind).Conifer;
+
     /// <summary>0.32: sprouted by itself (0.32 on a cleared stump spot, 0.34 from a sapling lying on the ground); foresters do not count it as theirs.</summary>
     public bool Wild { get; init; }
 }
@@ -140,9 +144,13 @@ public static class ForestryRules
 
     /// <summary>Sapling stage 0..FoodRules.SaplingStages-1 at game time <paramref name="now"/>.</summary>
     public static int SaplingStage(TreePlant p, double now) =>
-        p == null ? 0 : Math.Clamp((int)Math.Floor((now - p.Planted) / FoodRules.SaplingGrowSeconds * FoodRules.SaplingStages), 0, FoodRules.SaplingStages - 1);
+        Math.Min((int)(SaplingShare(p, now) * FoodRules.SaplingStages), FoodRules.SaplingStages - 1);
 
-    public static bool SaplingGrown(TreePlant p, double now) => p != null && now - p.Planted >= FoodRules.SaplingGrowSeconds;
+    public static bool SaplingGrown(TreePlant p, double now) => p != null && SaplingShare(p, now) >= 1;
+
+    /// <summary>How far a sapling has grown (0..1), at the speed of its ground.</summary>
+    public static double SaplingShare(TreePlant p, double now) =>
+        p == null ? 0 : Math.Clamp((now - p.Planted) * p.Growth / FoodRules.SaplingGrowSeconds, 0, 1);
 
     // ---------------------------------------------------------------- work areas
 

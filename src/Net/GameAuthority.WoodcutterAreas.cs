@@ -97,7 +97,7 @@ public sealed partial class GameAuthority
             {
                 list = new List<(ResourceId, NodeFacts)>();
                 foreach (var (id, facts) in NodesAround(cx, cz, r))
-                    if (id.Kind == ResourceKind.Tree && facts.Def != null && !NodeGone(id) && TreeAllowed(board.Team, facts.X, facts.Z, true)) list.Add((id, facts));
+                    if (id.Kind == ResourceKind.Tree && facts.Def != null && !TreeKinds.IsBush(facts.Def) && !NodeGone(id) && TreeAllowed(board.Team, facts.X, facts.Z, true)) list.Add((id, facts));
                 board.HutTrees[(cx, cz)] = list;
             }
             foreach (var n in list)

@@ -105,9 +105,6 @@ public sealed partial class WorldGenerator
         return Max(isles, home, 0.12);
     }
 
-    /// <summary>0.40: temperature from north to south (0..1) before noise and height: milder than on the continent, less snow.</summary>
-    double MapWarmth(double lat) => Map == MapType.InlandSea ? 0.41 + lat * 0.36 : 0.36 + lat * 0.38;
-
     // ---------------------------------------------------------------- start
 
     LandReach _homeLand;
@@ -157,7 +154,6 @@ public sealed partial class WorldGenerator
         queue[tail++] = mid;
         double shore = double.MaxValue, cliff = double.MaxValue, trees = 0;
         int near = 0, flat = 0;
-        Span<float> w = stackalloc float[MaterialCount];
         while (head < tail)
         {
             int c = queue[head++], ci = c % n, cj = c / n;
@@ -183,11 +179,9 @@ public sealed partial class WorldGenerator
             }
             if (d <= 200 && h[c] > 2f)
             {
-                double px = x + (ci - LookCells) * LookStep, pz = z + (cj - LookCells) * LookStep;
                 float slope = (float)(1.0 - LookStep / Math.Sqrt(worst * worst + LookStep * LookStep));
-                Climate(px, pz, h[c], out float t, out float m);
-                Materials(px, pz, h[c], slope, t, m, w);
-                trees += TreeDensity(px, pz, w, h[c], slope) * (LookStep * LookStep / 16.0);
+                // Ground where trees can stand: the biomes follow the start (BiomeMap), so they cannot be asked here.
+                trees += Vegetation.GroundFactor(h[c], slope) * 0.2 * (LookStep * LookStep / 16.0);
             }
         }
         // The spawn flat (36 m) must not swallow a cliff or reach into the water.

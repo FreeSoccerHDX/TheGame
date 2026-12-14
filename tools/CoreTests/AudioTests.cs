@@ -34,7 +34,7 @@ public static class AudioTests
         Assert.True(night.Crickets > 0.8f && night.Birds < 0.01f, "forest night: crickets, no birds");
         var rain = AudioRules.Ambience(0, 0.75, 0, "Wald", false);
         Assert.True(rain.Birds < day.Birds * 0.5f && rain.Wind > day.Wind, "rain: fewer birds, more wind");
-        var snow = AudioRules.Ambience(0, 0, 0, "Schneefeld", false);
+        var snow = AudioRules.Ambience(0, 0, 0, "Schneeland", false);
         Assert.True(snow.Wind > day.Wind && snow.Birds < day.Birds, "snow field: windy, few birds");
         var cave = AudioRules.Ambience(0, 1, 1, "Wald", true);
         Assert.True(cave.Cave == 1f && cave.Birds == 0f && cave.Wind == 0f && cave.Crickets == 0f, "cave: only the cave layer");

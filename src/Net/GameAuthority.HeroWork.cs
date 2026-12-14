@@ -236,7 +236,7 @@ public sealed partial class GameAuthority
                 int team = VillageRules.TeamOf(b);
                 int free = FreeOfKey(team, VillageRules.Water);
                 if (free <= 0) return false;
-                s.Progress = Math.Max(0, s.Progress) + dt * VillageRules.WellWaterPerSecond;
+                s.Progress = Math.Max(0, s.Progress) + dt * VillageRules.WellWaterPerSecond * BiomeRules.WellOutput(BiomeHere(b.X, b.Z));
                 int n = Math.Min((int)s.Progress, free);
                 if (n <= 0) return true;
                 s.Progress -= n;

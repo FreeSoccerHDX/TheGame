@@ -40,15 +40,23 @@ public sealed class TileData
     public Vector2[] Weights2;
     public int[] Indices;
     public float MinHeight, MaxHeight;
-    public readonly List<Transform3D>[] Decor = { new(), new(), new() };
-    public readonly List<Color>[] DecorColors = { new(), new(), new() };
+    /// <summary>Instances per decoration layer (index = TreeKind, RockKind; null = none on this tile).</summary>
+    public readonly List<Transform3D>[] Decor = new List<Transform3D>[TreeKinds.LayerCount];
+    public readonly List<Color>[] DecorColors = new List<Color>[TreeKinds.LayerCount];
     /// <summary>Resource node of every instance, parallel to <see cref="Decor"/> (each list sorted by GZ, then GX).</summary>
-    public readonly List<ResourceId>[] DecorIds = { new(), new(), new() };
-    /// <summary>Placement of every tree instance, parallel to Decor[ConiferKind] and Decor[BroadleafKind] (index = kind).</summary>
-    public readonly List<TreeSpot>[] TreeSpots = { new(), new() };
+    public readonly List<ResourceId>[] DecorIds = new List<ResourceId>[TreeKinds.LayerCount];
+    /// <summary>Placement of every plant instance, parallel to <see cref="Decor"/> (null for rocks).</summary>
+    public readonly List<TreeSpot>[] TreeSpots = new List<TreeSpot>[TreeKinds.LayerCount];
     /// <summary>Placement of every rock instance, parallel to Decor[RockKind].</summary>
     public readonly List<RockSpot> RockSpots = new();
     public string Error;
+
+    public void Add(int layer, in Transform3D transform, Color color, ResourceId id)
+    {
+        (Decor[layer] ??= new()).Add(transform);
+        (DecorColors[layer] ??= new()).Add(color);
+        (DecorIds[layer] ??= new()).Add(id);
+    }
 }
 
 /// <summary>
@@ -60,9 +68,11 @@ public static class TileBuilder
     /// <summary>Trees appear on tiles up to 128 m (level 2), rocks up to 64 m (level 1), stumps of felled trees up to level 1.</summary>
     public const int TreeMaxLevel = 2, RockMaxLevel = 1, StumpMaxLevel = 1;
     /// <summary>Decoration kinds (<see cref="Decorations.Get"/>). Stumps are not part of <see cref="TileData.Decor"/>: they appear where trees were felled.</summary>
-    public const int ConiferKind = 0, BroadleafKind = 1, RockKind = 2, StumpKind = 3;
-    /// <summary>0.35: vertices between two climate samples of a tile (32 / 4 + 1 = 9 × 9 samples).</summary>
-    const int ClimateGrid = 4;
+    public const int RockKind = TreeKinds.RockLayer, StumpKind = TreeKinds.StumpLayer;
+    /// <summary>Vertices between two samples of the biome shares (32 / 4 + 1 = 9 × 9 samples) on fine tiles; coarse tiles take every second vertex.</summary>
+    const int FineBiomeGrid = 4, CoarseBiomeGrid = 2;
+    /// <summary>Trails are drawn on tiles up to this level (vertices 2 m apart).</summary>
+    const int TrailMaxLevel = 1;
 
     public static TileData Build(WorldGenerator gen, TileKey key)
     {
@@ -90,13 +100,15 @@ public static class TileBuilder
             MaxHeight = float.MinValue,
         };
         Span<float> w = stackalloc float[WorldGenerator.MaterialCount];
-        // 0.35: the climate fields vary over kilometres: sampled every ClimateGrid vertices and interpolated
-        // (saves about a fifth of the terrain time; only the vertex colours use it, decorations ask the generator).
-        const int cg = n / ClimateGrid + 1;
-        Span<double> ct = stackalloc double[cg * cg], cm = stackalloc double[cg * cg];
+        // The biome shares change over tens of metres: sampled on a coarser grid and interpolated (one biome almost everywhere).
+        const int bc = BiomeRules.Count;
+        int bg = key.Level <= 2 ? FineBiomeGrid : CoarseBiomeGrid;
+        int cg = n / bg + 1;
+        Span<float> shares = stackalloc float[cg * cg * bc];
         for (int j = 0; j < cg; j++)
         for (int i = 0; i < cg; i++)
-            gen.ClimateRaw(x0 + i * ClimateGrid * step, z0 + j * ClimateGrid * step, out ct[j * cg + i], out cm[j * cg + i]);
+            gen.Biomes.Weights(x0 + i * bg * step, z0 + j * bg * step, shares.Slice((j * cg + i) * bc, bc));
+        Span<float> bw = stackalloc float[bc];
 
         for (int j = 0; j < v; j++)
         for (int i = 0; i < v; i++)
@@ -106,13 +118,12 @@ public static class TileBuilder
             float hd = hs[j * g + i + 1], hu = hs[(j + 2) * g + i + 1];
             var normal = new Vector3(hl - hr, 2f * step, hd - hu).Normalized();
             double wx = x0 + i * step, wz = z0 + j * step;
-            int ci = Math.Min(i / ClimateGrid, cg - 2), cj = Math.Min(j / ClimateGrid, cg - 2);
-            double fi = (i - ci * ClimateGrid) / (double)ClimateGrid, fj = (j - cj * ClimateGrid) / (double)ClimateGrid;
-            int c00 = cj * cg + ci;
-            double rt = (ct[c00] * (1 - fi) + ct[c00 + 1] * fi) * (1 - fj) + (ct[c00 + cg] * (1 - fi) + ct[c00 + cg + 1] * fi) * fj;
-            double rm = (cm[c00] * (1 - fi) + cm[c00 + 1] * fi) * (1 - fj) + (cm[c00 + cg] * (1 - fi) + cm[c00 + cg + 1] * fi) * fj;
-            WorldGenerator.ClimateAt(rt, rm, h, out float t, out float m);
-            gen.Materials(wx, wz, h, 1f - normal.Y, t, m, w);
+            int ci = Math.Min(i / bg, cg - 2), cj = Math.Min(j / bg, cg - 2);
+            float fi = (i - ci * bg) / (float)bg, fj = (j - cj * bg) / (float)bg;
+            int c00 = (cj * cg + ci) * bc, c01 = c00 + cg * bc;
+            for (int k = 0; k < bc; k++)
+                bw[k] = (shares[c00 + k] * (1 - fi) + shares[c00 + bc + k] * fi) * (1 - fj) + (shares[c01 + k] * (1 - fi) + shares[c01 + bc + k] * fi) * fj;
+            gen.Materials(wx, wz, h, 1f - normal.Y, bw, w, key.Level <= TrailMaxLevel);
             int idx = j * v + i;
             data.Vertices[idx] = new Vector3(i * step, h, j * step);
             data.Normals[idx] = normal;
@@ -181,29 +192,24 @@ public static class TileBuilder
     /// </summary>
     static void PlaceDecor(WorldGenerator gen, TileKey key, TileData data)
     {
-        Span<float> w = stackalloc float[WorldGenerator.MaterialCount];
         long x0 = key.WorldX, z0 = key.WorldZ;
         int size = key.Size;
 
         for (long gz = z0 / DecorRules.TreeGrid; gz < (z0 + size) / DecorRules.TreeGrid; gz++)
         for (long gx = x0 / DecorRules.TreeGrid; gx < (x0 + size) / DecorRules.TreeGrid; gx++)
         {
-            if (!DecorRules.TryTree(gen, gx, gz, w, out var tree)) continue;
-            int kind = tree.Conifer ? ConiferKind : BroadleafKind;
-            data.Decor[kind].Add(TreeTransform(tree, new Vector3((float)(tree.X - x0), tree.Ground, (float)(tree.Z - z0))));
-            data.DecorColors[kind].Add(tree.Tint);
-            data.DecorIds[kind].Add(new ResourceId(ResourceKind.Tree, gx, gz));
-            data.TreeSpots[kind].Add(tree);
+            if (!DecorRules.TryTree(gen, gx, gz, out var tree)) continue;
+            int kind = (int)tree.Kind;
+            data.Add(kind, TreeTransform(tree, new Vector3((float)(tree.X - x0), tree.Ground, (float)(tree.Z - z0))), tree.Tint, new ResourceId(ResourceKind.Tree, gx, gz));
+            (data.TreeSpots[kind] ??= new()).Add(tree);
         }
 
         if (key.Level > RockMaxLevel) return;
         for (long gz = z0 / DecorRules.RockGrid; gz < (z0 + size) / DecorRules.RockGrid; gz++)
         for (long gx = x0 / DecorRules.RockGrid; gx < (x0 + size) / DecorRules.RockGrid; gx++)
         {
-            if (!DecorRules.TryRock(gen, gx, gz, w, out var rock)) continue;
-            data.Decor[RockKind].Add(RockTransform(rock, new Vector3((float)(rock.X - x0), rock.Ground, (float)(rock.Z - z0))));
-            data.DecorColors[RockKind].Add(RockColor(rock));
-            data.DecorIds[RockKind].Add(new ResourceId(ResourceKind.Rock, gx, gz));
+            if (!DecorRules.TryRock(gen, gx, gz, out var rock)) continue;
+            data.Add(RockKind, RockTransform(rock, new Vector3((float)(rock.X - x0), rock.Ground, (float)(rock.Z - z0))), RockColor(rock), new ResourceId(ResourceKind.Rock, gx, gz));
             data.RockSpots.Add(rock);
         }
     }
@@ -223,14 +229,26 @@ public static class TileBuilder
         return new Transform3D(basis, ground + new Vector3(0f, -0.15f * s, 0f));
     }
 
-    public static Color RockColor(in RockSpot rock) => new(rock.Shade, rock.Shade * 0.98f, rock.Shade * 0.95f);
+    /// <summary>Instance colour of a rock: sandstone in the desert, ochre in the savanna, cool grey in the snow, mossy in the jungle.</summary>
+    public static Color RockColor(in RockSpot rock)
+    {
+        var tone = rock.Biome switch
+        {
+            Biome.Desert => new Color(1.75f, 1.30f, 0.86f),
+            Biome.Savanna => new Color(1.42f, 1.10f, 0.80f),
+            Biome.Snow => new Color(1.15f, 1.24f, 1.36f),
+            Biome.Jungle => new Color(0.72f, 0.88f, 0.66f),
+            _ => new Color(1f, 0.98f, 0.95f),
+        };
+        return new Color(rock.Shade * tone.R, rock.Shade * tone.G, rock.Shade * tone.B);
+    }
 
     /// <summary>Transform of the stump mesh left by a felled tree (same spot, turn and size as the trunk).</summary>
     public static Transform3D StumpTransform(in TreeSpot tree, Vector3 ground)
     {
-        // The stump mesh is as wide as a broadleaf trunk (0.3 m); conifer trunks are a bit thinner.
-        float r = tree.Scale * (tree.Conifer ? 0.26f / 0.3f : 1f);
-        var basis = new Basis(Vector3.Up, tree.Angle).Scaled(new Vector3(r, tree.Scale, r));
+        float r = tree.TrunkRadius / 0.3f; // the stump mesh is 0.3 m wide (a broadleaf trunk)
+        float y = tree.Bush ? 0.35f * tree.Scale : tree.Scale; // a bush leaves a low rootstock
+        var basis = new Basis(Vector3.Up, tree.Angle).Scaled(new Vector3(r, y, r));
         return new Transform3D(basis, ground + new Vector3(0f, -0.04f, 0f));
     }
 
@@ -262,11 +280,14 @@ public struct TreeSpot
 {
     public double X, Z;
     public float Ground, Scale, Stretch, Angle;
-    public bool Conifer;
+    public TreeKind Kind;
     public Color Tint;
 
-    /// <summary>Trunk radius at the ground (conifer 0.26 m, broadleaf 0.3 m before scaling).</summary>
-    public float TrunkRadius => (Conifer ? 0.26f : 0.3f) * Scale;
+    public readonly TreeKindInfo Info => TreeKinds.Of(Kind);
+    public readonly bool Conifer => Info.Conifer;
+    public readonly bool Bush => Info.Bush;
+    /// <summary>Trunk radius at the ground.</summary>
+    public readonly float TrunkRadius => Info.TrunkRadius * Scale;
 }
 
 /// <summary>A rock as placed by the decoration rules (world coordinates).</summary>
@@ -274,100 +295,64 @@ public struct RockSpot
 {
     public double X, Z;
     public float Ground, Scale, Shade;
+    public Biome Biome;
     public Vector3 Euler;
 }
 
 /// <summary>
-/// Deterministic placement of trees and rocks. Shared by the tile builder (rendering) and the
-/// obstacle field (collision), so what you see is what you bump into.
+/// Trees and rocks as placed by the biome rules (src/Game/Vegetation.cs) with their turn and colour. Shared by the tile
+/// builder (rendering) and the obstacle field (collision), so what you see is what you bump into.
 /// </summary>
 public static class DecorRules
 {
-    public const int TreeGrid = 4, RockGrid = 8;
-    /// <summary>0.35: extra rock chance per 8 m cell at the foot of a cliff (mines and stone stay near the levels' edges).</summary>
-    public const float CliffFootRocks = 0.22f;
+    public const int TreeGrid = Vegetation.TreeGrid, RockGrid = Vegetation.RockGrid;
 
-    public static bool TryTree(WorldGenerator gen, long gx, long gz, Span<float> w, out TreeSpot tree)
+    public static bool TryTree(WorldGenerator gen, long gx, long gz, out TreeSpot tree)
     {
         tree = default;
-        ulong h1 = SplitMix64.Hash(gen.Seed, gx, gz, 11);
-        double px = (gx + SplitMix64.Unit(h1, 0)) * TreeGrid;
-        double pz = (gz + SplitMix64.Unit(h1, 1)) * TreeGrid;
-        if (!gen.InBounds(px, pz) || gen.InCave(px, pz) || gen.InSettlement(px, pz) || gen.AtCaveMouth(px, pz)) return false; // 0.16: nothing grows in caves; 0.17: nor in NPC settlements
-        // Early outs with the same result as the full test below: the forest weight can only shrink
-        // after its blend in WorldGenerator.Materials, and the other ground weights add at most 0.2
-        // per unit (grove ≤ 1), so TreeDensity ≤ 0.2 + 0.7 × forest blend. Above that bound the cell
-        // holds no tree. First with the climate at sea level (height only cools, moisture does not
-        // depend on it), before any height sample; then with the real height, before the slope
-        // (four more height samples) and the material weights.
-        double roll = SplitMix64.Unit(h1, 2);
-        gen.Climate(px, pz, 0f, out float t, out float m);
-        if (t < 0.18f && roll >= 0.2 + 1e-4) return false;
-        if (roll >= 0.2 + 0.7 * 0.95 * WorldGenerator.SmoothStep(0.52, 0.72, m) + 1e-4) return false;
-        float h = gen.Height(px, pz);
-        if (h < 1.8f) return false;
-        gen.Climate(px, pz, h, out t, out m);
-        double forest = Math.Clamp(WorldGenerator.SmoothStep(0.52, 0.72, m) * WorldGenerator.SmoothStep(0.18, 0.32, t)
-                                   * (1.0 - WorldGenerator.SmoothStep(0.75, 0.9, t)) * 0.95, 0.0, 1.0);
-        if (roll >= 0.2 + 0.7 * forest + 1e-4) return false;
-        float slope = gen.SlopeAt(px, pz, 1.5);
-        gen.Materials(px, pz, h, slope, t, m, w);
-        float density = gen.TreeDensity(px, pz, w, h, slope);
-        if (SplitMix64.Unit(h1, 2) >= density) return false;
-
-        ulong h2 = SplitMix64.Hash(gen.Seed, gx, gz, 12);
-        float shade = 0.84f + (float)SplitMix64.Unit(h2, 3) * 0.24f;
-        var tint = new Color(shade, shade, shade);
-        tint = tint.Lerp(new Color(1.12f, 1.0f, 0.62f), w[WorldGenerator.DryGrass] * 0.8f);
-        tint = tint.Lerp(new Color(0.82f, 0.9f, 0.86f), w[WorldGenerator.Tundra] * 0.6f);
+        if (!Vegetation.TryPlant(gen, gx, gz, out var p)) return false;
+        ulong h = SplitMix64.Hash(gen.Seed, gx, gz, 14);
         tree = new TreeSpot
         {
-            X = px,
-            Z = pz,
-            Ground = h,
-            Conifer = t + (SplitMix64.Unit(h2, 0) - 0.5) * 0.12 < 0.42 || h > 70f,
-            Scale = 0.7f + (float)SplitMix64.Unit(h2, 1) * 0.6f,
-            Stretch = 0.9f + (float)SplitMix64.Unit(h1, 3) * 0.25f,
-            Angle = (float)(SplitMix64.Unit(h2, 2) * Math.PI * 2.0),
-            Tint = tint,
+            X = p.X,
+            Z = p.Z,
+            Ground = p.Ground,
+            Kind = p.Kind,
+            Scale = p.Scale,
+            Stretch = 0.9f + (float)SplitMix64.Unit(h, 0) * 0.25f,
+            Angle = (float)(SplitMix64.Unit(h, 1) * Math.PI * 2.0),
+            Tint = Tint(p.Kind, (float)SplitMix64.Unit(h, 2), (float)SplitMix64.Unit(h, 3)),
         };
         return true;
     }
 
-    public static bool TryRock(WorldGenerator gen, long gx, long gz, Span<float> w, out RockSpot rock)
+    /// <summary>Colour variation of single plants: brightness and, for leafy ones, a little hue.</summary>
+    static Color Tint(TreeKind kind, float a, float b)
+    {
+        float shade = 0.84f + a * 0.24f;
+        return kind switch
+        {
+            TreeKind.Jungle => new Color(shade * (0.8f + b * 0.55f), shade * (0.92f + b * 0.2f), shade * (0.85f + (1 - b) * 0.4f)),
+            TreeKind.Broadleaf or TreeKind.JungleBush or TreeKind.Fern or TreeKind.Umbrella => new Color(shade * (0.92f + b * 0.2f), shade, shade * (1f - b * 0.1f)),
+            _ => new Color(shade, shade, shade),
+        };
+    }
+
+    public static bool TryRock(WorldGenerator gen, long gx, long gz, out RockSpot rock)
     {
         rock = default;
-        ulong h1 = SplitMix64.Hash(gen.Seed, gx, gz, 21);
-        double roll = SplitMix64.Unit(h1, 2);
-        // Early out with the same result: the weights sum to 1, so RockDensity ≤ 0.012 + 0.3, plus CliffFootRocks (0.35).
-        if (roll >= 0.3121 + CliffFootRocks) return false;
-        double px = (gx + SplitMix64.Unit(h1, 0)) * RockGrid;
-        double pz = (gz + SplitMix64.Unit(h1, 1)) * RockGrid;
-        if (!gen.InBounds(px, pz) || gen.InCave(px, pz) || gen.InSettlement(px, pz) || gen.AtCaveMouth(px, pz)) return false; // 0.16: nothing grows in caves; 0.17: nor in NPC settlements
-        float h = gen.Height(px, pz);
-        float slope = gen.SlopeAt(px, pz, 1.5);
-        gen.Climate(px, pz, h, out float t, out float m);
-        gen.Materials(px, pz, h, slope, t, m, w);
-        float density = WorldGenerator.RockDensity(w, h, slope);
-        // 0.35: boulders at the foot of the level cliffs (a steep face within a few metres, the spot itself walkable).
-        if (roll >= density && roll < density + CliffFootRocks && h > 1.8f && slope < 0.12f)
-            density += CliffFootRocks * (float)WorldGenerator.SmoothStep(0.06, 0.16, gen.SlopeAt(px, pz, 3.5));
-        if (roll >= density) return false;
-
-        ulong h2 = SplitMix64.Hash(gen.Seed, gx, gz, 22);
+        if (!Vegetation.TryRock(gen, gx, gz, out var s)) return false;
+        ulong h = SplitMix64.Hash(gen.Seed, gx, gz, 25);
         rock = new RockSpot
         {
-            X = px,
-            Z = pz,
-            Ground = h,
-            Scale = 0.35f + (float)Math.Pow(SplitMix64.Unit(h2, 0), 2.0) * (0.9f + w[WorldGenerator.Rock] * 1.4f),
-            Euler = new Vector3((float)(SplitMix64.Unit(h2, 1) - 0.5) * 0.5f, (float)(SplitMix64.Unit(h2, 2) * Math.PI * 2.0), (float)(SplitMix64.Unit(h2, 3) - 0.5) * 0.5f),
-            Shade = 0.8f + (float)SplitMix64.Unit(h1, 3) * 0.3f,
+            X = s.X,
+            Z = s.Z,
+            Ground = s.Ground,
+            Scale = s.Scale,
+            Biome = s.Biome,
+            Euler = new Vector3((float)(SplitMix64.Unit(h, 1) - 0.5) * 0.5f, (float)(SplitMix64.Unit(h, 2) * Math.PI * 2.0), (float)(SplitMix64.Unit(h, 3) - 0.5) * 0.5f),
+            Shade = 0.8f + (float)SplitMix64.Unit(h, 0) * 0.3f,
         };
         return true;
     }
-
-    /// <summary>Largest scale the rock of a grid cell can have (from the seed alone, without the terrain), see <see cref="TryRock"/>.</summary>
-    public static float MaxRockScale(int seed, long gx, long gz) =>
-        0.35f + (float)Math.Pow(SplitMix64.Unit(SplitMix64.Hash(seed, gx, gz, 22), 0), 2.0) * 2.3f;
 }

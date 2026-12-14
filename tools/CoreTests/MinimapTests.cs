@@ -197,7 +197,7 @@ public static class MinimapTests
         var felled = new ResourceState(0, 5, NodeStatus.Depleted, 10);
         var cleared = felled with { Cleared = true };
         var mined = new ResourceState(2.5, 8, NodeStatus.Active, 10);
-        var sapling = new ResourceState(1, 1, NodeStatus.Active, 10) { Plant = new TreePlant(3, 5, false, 1f, 10, false) };
+        var sapling = new ResourceState(1, 1, NodeStatus.Active, 10) { Plant = new TreePlant(3, 5, TreeKind.Broadleaf, 1f, 10, false) };
         var grown = sapling with { Plant = sapling.Plant with { Grown = true } };
         var wild = grown with { Plant = grown.Plant with { Wild = true } };
         var plantedFelled = grown with { Status = NodeStatus.Depleted };

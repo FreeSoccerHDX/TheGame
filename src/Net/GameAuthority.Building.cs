@@ -58,7 +58,8 @@ public sealed partial class GameAuthority
         {
             foreach (var (cx, cz) in f.Cells())
             {
-                if (!(groundAt(cx + 0.5, cz + 0.5) > WaterLevel + BuildRules.LandMargin) && !PowerRules.NeedsWater(def) && !PierRules.IsPier(def)) return BuildRules.TextWater;
+                if (!(groundAt(cx + 0.5, cz + 0.5) > WaterLevel + BuildRules.LandMargin) && !PowerRules.NeedsWater(def) && !PierRules.IsPier(def))
+                    return Gnomeworks.World.WorldGenerator.IsIce(groundAt(cx + 0.5, cz + 0.5)) ? BiomeRules.TextIce : BuildRules.TextWater;
             }
             if (PierRules.IsPier(def) && PierRules.GroundProblem(f, groundAt) is { } pierProblem) return pierProblem; // 0.40
             string waterProblem = PowerRules.WaterProblem(def, f, groundAt); // water wheel (stage 24)

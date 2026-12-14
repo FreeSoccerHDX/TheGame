@@ -1,13 +1,13 @@
-// 0.19 seasons: snow on roofs and other upward faces of buildings (material_overlay, set by SeasonLook in winter).
-// Alpha follows the snow cover of the season (global season_ground.a) and how much a face points up.
+// Snow on roofs and other upward faces of buildings (material_overlay, set by SeasonLook).
+// Alpha follows the snow cover at the place the camera looks at (global season_roof) and how much a face points up.
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back, diffuse_burley, specular_schlick_ggx;
 
-global uniform vec4 season_ground;
+global uniform float season_roof;
 
 void fragment() {
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	float a = clamp(season_ground.a * 1.2, 0.0, 1.0) * smoothstep(0.3, 0.6, wn.y);
+	float a = clamp(season_roof * 1.2, 0.0, 1.0) * smoothstep(0.3, 0.6, wn.y);
 	if (a < 0.02) {
 		discard;
 	}

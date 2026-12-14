@@ -170,7 +170,7 @@ public static class ForestryTests
         var phantom = AddTree(w, 10.5, 2.5);
         var real = AddTree(w, 14.5, 2.5);
         var next = AddTree(w, 22.5, 2.5);
-        w.Changes.ApplyState(phantom, new ResourceState(0, 5, NodeStatus.Active, 1000) { Plant = new TreePlant(10.2, 2.2, false, 1f, 1000, false) });
+        w.Changes.ApplyState(phantom, new ResourceState(0, 5, NodeStatus.Active, 1000) { Plant = new TreePlant(10.2, 2.2, TreeKind.Broadleaf, 1f, 1000, false) });
         Assert.Equal(0, w.Changes.Harvest(phantom, 5, 0f, 1), "a growing sapling yields nothing");
         Assert.True(w.Changes.TryGet(phantom, out var ps) && ForestryRules.IsSapling(ps), "the sapling stays a sapling");
         long id = w.A.SpawnWorker(Team, 9, 2.5);
@@ -224,7 +224,7 @@ public static class ForestryTests
     {
         var w = Setup();
         var a = new ResourceId(ResourceKind.Tree, 3, 4);
-        var plant = new TreePlant(13.25, 17.5, true, 0.95f, 1234.5, true);
+        var plant = new TreePlant(13.25, 17.5, TreeKind.Conifer, 0.95f, 1234.5, true);
         w.Changes.ApplyState(a, new ResourceState(5, 5, NodeStatus.Active, 1300) { Plant = plant });
         var b = new ResourceId(ResourceKind.Tree, -2, 9);
         w.Changes.ApplyState(b, new ResourceState(0, 4, NodeStatus.Depleted, 900) { Cleared = true });
@@ -419,7 +419,7 @@ public static class ForestryTests
 
         // A wild sapling in the woods (no forester): anybody in reach pulls it.
         var wild = ForestryRules.CellOf(20.5, 20.5);
-        w.Changes.ApplyState(wild, new ResourceState(0, 5, NodeStatus.Active, 1000) { Plant = new TreePlant(20.5, 20.5, true, 1f, 1000, false) { Wild = true } });
+        w.Changes.ApplyState(wild, new ResourceState(0, 5, NodeStatus.Active, 1000) { Plant = new TreePlant(20.5, 20.5, TreeKind.Conifer, 1f, 1000, false) { Wild = true } });
         w.A.UpdatePosition(P4, 25, 20.5, false);
         w.A.Handle(P4, new PullSaplingCommand(wild));
         Assert.True(pulled.Count == 0 && w.Changes.TryGet(wild, out var s0) && ForestryRules.IsSapling(s0), "too far: stays");
@@ -436,7 +436,7 @@ public static class ForestryTests
         var (cx, cz) = ForestryRules.AreaCentre(fo);
         double sx = cx + 5.25, sz = cz + 0.5;
         var own = ForestryRules.CellOf(sx, sz);
-        w.Changes.ApplyState(own, new ResourceState(0, 5, NodeStatus.Active, 1000) { Plant = new TreePlant(sx, sz, false, 1f, 1000, false) });
+        w.Changes.ApplyState(own, new ResourceState(0, 5, NodeStatus.Active, 1000) { Plant = new TreePlant(sx, sz, TreeKind.Broadleaf, 1f, 1000, false) });
         Assert.Equal(clan, w.A.SaplingOwnerTeam(sx, sz), "the sapling belongs to the forester's clan");
         Assert.Equal(0, w.A.SaplingOwnerTeam(-200, -200), "far from every forester: free");
         w.A.UpdatePosition(P4, sx + 1, sz, false);

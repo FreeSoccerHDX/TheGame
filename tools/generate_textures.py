@@ -188,11 +188,27 @@ def tex_dirt(rng):
     return img.filter(ImageFilter.SMOOTH)
 
 
-def tex_tundra(rng):
-    n = normalize(fbm(rng, SIZE, 4, 5) * 0.6 + fbm(rng, SIZE, 12, 3) * 0.4)
-    rgb = gradient(n, [(0, (92, 100, 82)), (0.45, (118, 128, 98)), (0.75, (140, 146, 112)), (1, (176, 176, 150))])
+def leaves(rng, count, palette, length=(9, 20), alpha=190):
+    """Broad pointed leaves with a pale rib."""
+    def fn(d):
+        for _ in range(count):
+            x, y = rng.random() * SIZE + SIZE, rng.random() * SIZE + SIZE
+            a, ln = rng.random() * 2 * math.pi, rng.uniform(*length)
+            dx, dy = math.cos(a) * ln, math.sin(a) * ln
+            wx, wy = -dy * 0.26, dx * 0.26
+            col = palette[rng.integers(len(palette))]
+            d.polygon([(x, y), (x + dx * 0.45 + wx, y + dy * 0.45 + wy), (x + dx, y + dy), (x + dx * 0.45 - wx, y + dy * 0.45 - wy)], fill=col + (alpha,))
+            rib = tuple(min(255, int(c * 1.3) + 8) for c in col)
+            d.line((x, y, x + dx * 0.9, y + dy * 0.9), fill=rib + (alpha,), width=1)
+    return fn
+
+
+def tex_jungle(rng):
+    n = normalize(fbm(rng, SIZE, 4, 5) * 0.7 + fbm(rng, SIZE, 12, 3) * 0.3)
+    rgb = gradient(n, [(0, (22, 58, 30)), (0.5, (34, 84, 38)), (1, (58, 112, 46))])
     img = to_img(posterize(rgb))
-    img = wrapped_draw(img, blobs(rng, 500, [(128, 140, 92), (160, 120, 110), (186, 182, 160)], (2, 6), 140))
+    img = wrapped_draw(img, blobs(rng, 260, [(62, 50, 30), (46, 40, 26)], (3, 9), 120))
+    img = wrapped_draw(img, leaves(rng, 900, [(28, 84, 38), (44, 108, 44), (70, 130, 52), (24, 66, 40), (92, 138, 54)]))
     return img.filter(ImageFilter.SMOOTH)
 
 
@@ -220,7 +236,7 @@ GROUND = [  # order = layer index in the terrain texture array (must match Terra
     ("ground_04_fels", tex_rock),
     ("ground_05_schnee", tex_snow),
     ("ground_06_erde", tex_dirt),
-    ("ground_07_tundra", tex_tundra),
+    ("ground_07_dschungel", tex_jungle),
 ]
 
 

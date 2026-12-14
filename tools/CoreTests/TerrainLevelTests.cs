@@ -138,13 +138,13 @@ public static class TerrainLevelTests
     static void RockWhereSteep()
     {
         var g = new WorldGenerator(4242, 10000, 10000);
-        Span<float> w = stackalloc float[WorldGenerator.MaterialCount];
+        Span<float> w = stackalloc float[WorldGenerator.MaterialCount], biomes = stackalloc float[BiomeRules.Count];
         int steep = 0, steepRock = 0, walk = 0, walkRock = 0;
         foreach (var (x, z, h) in Land(g, 99, 60000, 4f, 90f))
         {
             float slope = g.SlopeAt(x, z, 1.0);
-            g.Climate(x, z, h, out float t, out float m);
-            g.Materials(x, z, h, slope, t, m, w);
+            g.Biomes.Weights(x, z, biomes);
+            g.Materials(x, z, h, slope, biomes, w);
             double grade = Math.Tan(Math.Acos(1 - slope));
             if (grade > WalkRules.MaxGrade * 1.05)
             {
@@ -314,9 +314,9 @@ public static class TerrainLevelTests
         var felled = new ResourceId(ResourceKind.Tree, 2, 2);
         a.Changes.ApplyState(felled, new ResourceState(0, 3, NodeStatus.Depleted, 0));
         var goodCell = ForestryRules.CellOf(4.5, -8.5);
-        a.Changes.ApplyState(goodCell, new ResourceState(3, 3, NodeStatus.Active, 0) { Plant = new TreePlant(4.5, -8.5, false, 1f, 0, false) });
+        a.Changes.ApplyState(goodCell, new ResourceState(3, 3, NodeStatus.Active, 0) { Plant = new TreePlant(4.5, -8.5, TreeKind.Broadleaf, 1f, 0, false) });
         var badCell = ForestryRules.CellOf(21.0, -8.5);
-        a.Changes.ApplyState(badCell, new ResourceState(3, 3, NodeStatus.Active, 0) { Plant = new TreePlant(21.0, -8.5, true, 1f, 0, false) });
+        a.Changes.ApplyState(badCell, new ResourceState(3, 3, NodeStatus.Active, 0) { Plant = new TreePlant(21.0, -8.5, TreeKind.Conifer, 1f, 0, false) });
         // A worker on the cliff face, a pile in the sea.
         var unit = a.Units.Add(new Unit { Team = 1, X = 21, Z = -20 });
         var pile = a.Piles.Drop(-25, 0, new[] { new ItemStack("item.stone", 4) });

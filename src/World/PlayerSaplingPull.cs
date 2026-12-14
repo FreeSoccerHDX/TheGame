@@ -146,9 +146,9 @@ public partial class PlayerCharacter
         string kind = s.Plant.Conifer ? "Nadelbaum-Setzling" : "Laubbaum-Setzling";
         HoverTitle = s.Plant.Wild ? $"{kind} (wild)" : kind;
         HoverBlocked = Swimming;
-        int pct = (int)(Math.Clamp((_session.Changes.Now - s.Plant.Planted) / FoodRules.SaplingGrowSeconds, 0, 1) * 100);
+        int pct = (int)(ForestryRules.SaplingShare(s.Plant, _session.Changes.Now) * 100);
         HoverDetail = Swimming ? GameAuthority.TextInWater
-            : $"{BindingLabel("interact")} 1 s halten: herausziehen (kommt ins Inventar) · wächst: {pct} %";
+            : $"{BindingLabel("interact")} 1 s halten: herausziehen (kommt ins Inventar) · wächst: {pct} %" + (Math.Abs(s.Plant.Growth - 1) > 0.01 ? $" (Boden: {s.Plant.Growth * 100:0} % Tempo)" : "");
     }
 
     /// <summary>Frame update of the hold and the pull job. True while the figure pulls (no walking).</summary>

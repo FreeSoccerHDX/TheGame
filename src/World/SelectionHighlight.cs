@@ -132,7 +132,7 @@ public partial class SelectionHighlight : Node3D
     readonly PileSlot _hoverPile = new(), _targetPile = new();
 
     // Per instance (not static), so nothing outlives the world.
-    readonly ArrayMesh[] _nodeMeshes = new ArrayMesh[3];
+    readonly ArrayMesh[] _nodeMeshes = new ArrayMesh[TreeKinds.LayerCount];
     ArrayMesh _sackMesh, _knotMesh;
     Shader _maskShader, _outlineShader, _ringShader;
     float[] _rockExtent; // horizontal mesh vertices of the rock (x, y, z triples), for the ring radius
@@ -490,7 +490,7 @@ public partial class SelectionHighlight : Node3D
     }
 
     static int KindOf(ResourceNode node) =>
-        node.IsTree ? (node.Tree.Conifer ? TileBuilder.ConiferKind : TileBuilder.BroadleafKind) : TileBuilder.RockKind;
+        node.IsTree ? (int)node.Tree.Kind : TileBuilder.RockKind;
 
     Vector3 Local(double x, float y, double z) => new((float)(x - _view.OriginX), y, (float)(z - _view.OriginZ));
 
@@ -653,8 +653,8 @@ public partial class SelectionHighlight : Node3D
         _outlineShader = GD.Load<Shader>("res://shaders/highlight_outline.gdshader");
         _ringShader = GD.Load<Shader>("res://shaders/highlight_ring.gdshader");
 
-        for (int kind = TileBuilder.ConiferKind; kind <= TileBuilder.RockKind; kind++)
-            _nodeMeshes[kind] = Weld(Decorations.Get(kind));
+        for (int kind = 0; kind < _nodeMeshes.Length; kind++)
+            if (kind != TileBuilder.StumpKind) _nodeMeshes[kind] = Weld(Decorations.Get(kind));
         _sackMesh = Weld(new SphereMesh { Radius = 0.3f, Height = 0.38f, RadialSegments = 10, Rings = 5 });
         _knotMesh = Weld(new SphereMesh { Radius = 0.08f, Height = 0.12f, RadialSegments = 8, Rings = 4 });
 

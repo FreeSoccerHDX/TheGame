@@ -147,6 +147,7 @@ public static class Program
         Smith38Tests.Register(Add); // 0.38: clickable Holzfällerhütte (door), the smith works inside the Waffenschmiede
         Smelt39Tests.Register(Add); // 0.39: Schmelze and Köhlerei (fuel order, wood reserve)
         Entrances39Tests.Register(Add); // 0.39: units use the entrance side of every building; the toolmaker works inside
+        BiomeTests.Register(Add); // biomes: where they lie, trails, rocks, ice, growth, wells
         MapTypeTests.Register(Add); // 0.40: map types (Mittelmeer, Inselwelt), enemies start where they can walk
         MineBody38Tests.Register(Add); // 0.38: mine body (rock fill behind a mine is solid; paths go around)
         Ui40Tests.Register(Add); // 0.40: name Gnomeworks, build menu order and tags, "Hergestellt in", "Rausholen", look-only from afar

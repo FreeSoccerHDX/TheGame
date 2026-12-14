@@ -276,7 +276,7 @@ public sealed partial class GameAuthority
     }
 
     bool NodeCandidate(Unit u, UnitBrain b, ResourceId id, NodeFacts f) =>
-        id.Kind == u.GatherKind && f.Def != null && !NodeGone(id) && !(b.HasSkip && b.Skip.Contains(id))
+        id.Kind == u.GatherKind && f.Def != null && !TreeKinds.IsBush(f.Def) && !NodeGone(id) && !(b.HasSkip && b.Skip.Contains(id))
         && (u.Carry == null || CarriesYieldOf(u, f.Def))
         && ForestAllows(u, id, f) && !(u.Auto && RiseTo(u, f.X, f.Z) > MaxTargetRise) && !DangerAt(u.Team, f.X, f.Z); // 0.36: protected forest, woodcutter huts, slopes, danger
 

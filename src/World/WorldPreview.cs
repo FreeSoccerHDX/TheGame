@@ -34,7 +34,7 @@ public static class WorldPreview
             for (int i = 0; i < size; i++)
             {
                 double x = cx + (i + 0.5 - size * 0.5) * mpp;
-                row[i] = gen.InBounds(x, z) ? gen.TerrainHeight(x, z) : -60f;
+                row[i] = gen.InBounds(x, z) ? gen.Frozen(x, z, gen.TerrainHeight(x, z)) : -60f;
             }
             if (j >= 0)
                 for (int i = 0; i < size; i++)
@@ -47,10 +47,10 @@ public static class WorldPreview
                         double t = Math.Clamp(-h / 45.0, 0, 1);
                         (r, g, b) = (0.24 - 0.17 * t, 0.47 - 0.30 * t, 0.62 - 0.29 * t);
                     }
+                    else if (WorldGenerator.IsIce(h)) (r, g, b) = Ice;
                     else
                     {
-                        gen.Climate(x, z, h, out float temp, out float moist);
-                        gen.Materials(x, z, h, 0f, temp, moist, w);
+                        gen.Materials(x, z, h, 0f, w);
                         (r, g, b) = (0, 0, 0);
                         for (int k = 0; k < w.Length; k++)
                         {
@@ -91,16 +91,19 @@ public static class WorldPreview
 
     static byte Byte(double v) => (byte)Math.Clamp((int)(v * 255 + 0.5), 0, 255);
 
-    // The colours of the in-game map (src/UI/MapTerrain.cs).
-    static (double R, double G, double B) Palette(int k) => k switch
+    /// <summary>Map colour of a ground material: the biome's colour (BiomeRules.MapColor), rock and earth their own. Used by every map.</summary>
+    public static (float R, float G, float B) Palette(int k) => k switch
     {
-        WorldGenerator.Grass => (0.45, 0.60, 0.28),
-        WorldGenerator.Forest => (0.24, 0.42, 0.19),
-        WorldGenerator.DryGrass => (0.72, 0.66, 0.38),
-        WorldGenerator.Sand => (0.87, 0.80, 0.57),
-        WorldGenerator.Rock => (0.52, 0.50, 0.48),
-        WorldGenerator.Snow => (0.94, 0.95, 0.97),
-        WorldGenerator.Dirt => (0.54, 0.42, 0.28),
-        _ => (0.56, 0.59, 0.48),
+        WorldGenerator.Grass => Gnomeworks.Game.BiomeRules.MapColor(Gnomeworks.Game.Biome.Grassland),
+        WorldGenerator.Forest => Gnomeworks.Game.BiomeRules.MapColor(Gnomeworks.Game.Biome.Forest),
+        WorldGenerator.Jungle => Gnomeworks.Game.BiomeRules.MapColor(Gnomeworks.Game.Biome.Jungle),
+        WorldGenerator.DryGrass => Gnomeworks.Game.BiomeRules.MapColor(Gnomeworks.Game.Biome.Savanna),
+        WorldGenerator.Sand => Gnomeworks.Game.BiomeRules.MapColor(Gnomeworks.Game.Biome.Desert),
+        WorldGenerator.Snow => Gnomeworks.Game.BiomeRules.MapColor(Gnomeworks.Game.Biome.Snow),
+        WorldGenerator.Dirt => (0.54f, 0.42f, 0.28f),
+        _ => (0.50f, 0.48f, 0.46f),
     };
+
+    /// <summary>Map colour of frozen water.</summary>
+    public static readonly (float R, float G, float B) Ice = (0.66f, 0.83f, 0.92f);
 }

@@ -74,7 +74,7 @@ public partial class Main
             var piles = new PileStore();
             var a = new GameAuthority(changes, piles, new ResourceFieldLookup(new ResourceField(gen, changes) { CacheLimit = ResourceField.AuthorityCacheLimit }))
             {
-                GroundAt = (x, z) => gen.Height(x, z),
+                GroundAt = (x, z) => gen.Height(x, z), BiomeAt = gen.Biomes.At,
                 Clock = new WorldClock(o.Seed, WorldClock.StartHour, Balancing.Current.DayMinutes),
                 Village = new VillageStore(),
                 Tech = new TechStore(),

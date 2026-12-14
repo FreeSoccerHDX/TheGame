@@ -252,7 +252,7 @@ public partial class Main
         var sink = new BenchSink { ClientId = BenchClient, Count = true }; // encodes in the warm-up too (serializer start-up)
         var a = new GameAuthority(changes, piles, new ResourceFieldLookup(new ResourceField(gen, changes) { CacheLimit = ResourceField.AuthorityCacheLimit }))
         {
-            GroundAt = (x, z) => gen.Height(x, z),
+            GroundAt = (x, z) => gen.Height(x, z), BiomeAt = gen.Biomes.At,
             Sink = sink,
         };
         a.AddPlayer(NetConst.HostNetId, null, hx, hz);

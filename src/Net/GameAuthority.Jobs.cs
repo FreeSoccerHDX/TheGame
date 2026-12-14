@@ -1049,7 +1049,7 @@ public sealed partial class GameAuthority
             var f = drop.GetFootprint();
             list = new List<(ResourceId, NodeFacts)>();
             foreach (var (id, facts) in NodesAround(f.CenterX, f.CenterZ, JobRules.GatherAreaRadius)) // 0.12: cached area lists (GameAuthority.UnitSim.cs)
-                if (id.Kind == kind && facts.Def != null && !NodeGone(id)) list.Add((id, facts));
+                if (id.Kind == kind && facts.Def != null && !TreeKinds.IsBush(facts.Def) && !NodeGone(id)) list.Add((id, facts));
             double cx = f.CenterX, cz = f.CenterZ;
             list.Sort((a, b) => Dist(a.F.X, a.F.Z, cx, cz).CompareTo(Dist(b.F.X, b.F.Z, cx, cz)));
             board.NodesNear[(drop.Id, kind)] = list;

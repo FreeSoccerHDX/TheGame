@@ -280,7 +280,18 @@ public sealed class MinimapNodes : IDisposable
 
     // ---------------------------------------------------------------- baking (background thread)
 
-    static readonly Color Broadleaf = new(0.13f, 0.36f, 0.10f), Conifer = new(0.06f, 0.26f, 0.12f), Sapling = new(0.48f, 0.78f, 0.30f);
+    static readonly Color Sapling = new(0.48f, 0.78f, 0.30f);
+    static Color DotColor(TreeKind kind) => kind switch
+    {
+        TreeKind.Conifer or TreeKind.SnowConifer => new(0.06f, 0.26f, 0.12f),
+        TreeKind.Jungle or TreeKind.Palm => new(0.02f, 0.22f, 0.12f),
+        TreeKind.JungleBush or TreeKind.Fern => new(0.10f, 0.42f, 0.16f),
+        TreeKind.Umbrella => new(0.36f, 0.42f, 0.12f),
+        TreeKind.Cactus => new(0.24f, 0.46f, 0.22f),
+        TreeKind.DryShrub => new(0.52f, 0.42f, 0.22f),
+        _ => new(0.13f, 0.36f, 0.10f),
+    };
+
     const float TreeMinPx = 0.95f, RockMinPx = 1.1f;
     static readonly Color RockFill = new(0.70f, 0.68f, 0.64f), RockRim = new(0.22f, 0.21f, 0.20f);
 
@@ -297,7 +308,6 @@ public sealed class MinimapNodes : IDisposable
         if (changes != null)
             foreach (var kv in changes.InArea(x0 - m - ResourceId.RockGrid, z0 - m - ResourceId.RockGrid, x0 + size + m, z0 + size + m))
                 touched[kv.Key] = kv.Value;
-        Span<float> w = stackalloc float[WorldGenerator.MaterialCount];
         int trees = 0, rocks = 0;
         bool Inside(double x, double z) => x >= x0 && x < x0 + size && z >= z0 && z < z0 + size;
         // Dots keep a least size in pixels, so single trees and rocks stay readable when zoomed out (a forest closes up).
@@ -313,9 +323,9 @@ public sealed class MinimapNodes : IDisposable
             for (long gx = gx0; gx <= gx1; gx++)
             {
                 touched.TryGetValue(new ResourceId(ResourceKind.Tree, gx, gz), out var s);
-                if (!MinimapContentRules.NaturalTreeShown(s) || !DecorRules.TryTree(gen, gx, gz, w, out var t)) continue;
-                Dot(t.X, t.Z, MinimapContentRules.TreeRadius(t.Scale), TreeMinPx, t.Conifer ? Conifer : Broadleaf, 0.95f);
-                if (Inside(t.X, t.Z)) trees++;
+                if (!MinimapContentRules.NaturalTreeShown(s) || !DecorRules.TryTree(gen, gx, gz, out var t)) continue;
+                Dot(t.X, t.Z, MinimapContentRules.TreeRadius(t.Scale), TreeMinPx, DotColor(t.Kind), t.Bush ? 0.6f : 0.95f);
+                if (!t.Bush && Inside(t.X, t.Z)) trees++;
             }
         }
         // Planted and regrown trees (saplings small and light).
@@ -325,7 +335,7 @@ public sealed class MinimapNodes : IDisposable
             int k = MinimapContentRules.PlantedTree(s);
             if (k == 0) continue;
             var pl = s.Plant;
-            if (k == 2) Dot(pl.X, pl.Z, MinimapContentRules.TreeRadius(pl.Scale), TreeMinPx, pl.Conifer ? Conifer : Broadleaf, 0.95f);
+            if (k == 2) Dot(pl.X, pl.Z, MinimapContentRules.TreeRadius(pl.Scale), TreeMinPx, DotColor(pl.Kind), 0.95f);
             else Dot(pl.X, pl.Z, 0.6f, 0.75f, Sapling, 0.8f);
             if (k == 2 && Inside(pl.X, pl.Z)) trees++;
         }
@@ -340,7 +350,7 @@ public sealed class MinimapNodes : IDisposable
             for (long gx = gx0; gx <= gx1; gx++)
             {
                 touched.TryGetValue(new ResourceId(ResourceKind.Rock, gx, gz), out var s);
-                if (!MinimapContentRules.RockShown(s) || !DecorRules.TryRock(gen, gx, gz, w, out var r)) continue;
+                if (!MinimapContentRules.RockShown(s) || !DecorRules.TryRock(gen, gx, gz, out var r)) continue;
                 float radius = MinimapContentRules.RockRadius(r.Scale);
                 float rpx = Math.Max(RockMinPx, (float)(radius / mpp));
                 Dot(r.X, r.Z, 0f, rpx + 0.8f, RockRim, 0.8f);

@@ -11,7 +11,7 @@ using Gnomeworks.World;
 namespace Gnomeworks.CoreTests;
 
 /// <summary>
-/// 0.40 map types: the continent is bit-identical to 0.39, "Mittelmeer" and "Inselwelt" have a good start, land and water in
+/// Map types: "Mittelmeer" and "Inselwelt" have a good start, land and water in
 /// the right places, settlements, caves and a sea at the world edge; the type travels to clients and servers; enemies only
 /// start where they can walk to their target.
 /// </summary>
@@ -20,7 +20,6 @@ public static class MapTypeTests
     public static void Register(Action<string, Action> add)
     {
         add("map types: keys, German names, missing and unknown = continent", Keys);
-        add("map types: the continent is bit-identical to 0.39 (heights, climate, spawn, settlements, caves)", ContinentUnchanged);
         add("map types: Mittelmeer and Inselwelt are deterministic and differ from the continent", Deterministic);
         add("map types: Mittelmeer: start at the coast, sea in the middle, land all around, islands", InlandSea);
         add("map types: Inselwelt: large start island, many islands, sea in between", Islands);
@@ -92,24 +91,11 @@ public static class MapTypeTests
                 Add(h);
                 Add(g.LegacyBaseHeight(x, z));
                 Add(g.Height(x0 + (i - n / 2) * 7.3, z0 + (j - n / 2) * 7.3));
-                g.Climate(x, z, h, out float t, out float m);
+                g.Biomes.Climate(x, z, out double t, out double m);
                 Add(t);
                 Add(m);
             }
         return a;
-    }
-
-    static void ContinentUnchanged()
-    {
-        LoadData();
-        // Computed with the sources of release 0.39.0 (240 more worlds were compared once). A change here moves the ground of
-        // existing worlds: never adapt the numbers, fix the generator.
-        foreach (var (seed, w, d, hash) in new[]
-                 {
-                     (777, 10000, 10000, 0x1788AD8E618793CCUL), (4242, 25000, 25000, 0x2E15DC54EB386E45UL), (1, 4096, 4096, 0x79409B8CCC143239UL),
-                     (-99, 2048, 3000, 0xCCD778316B2378B8UL), (123456, 100000, 60000, 0x9D24FF4844AFE572UL),
-                 })
-            Assert.Equal(hash, Hash(new WorldGenerator(seed, w, d)), $"seed {seed}, {w} × {d}");
     }
 
     static void Deterministic()

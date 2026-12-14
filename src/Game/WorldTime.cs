@@ -128,8 +128,8 @@ public static class WeatherSchedule
 
     /// <summary>
     /// 0.19: the state of a slot in a season and climate zone. Same roll as stage 29 (spring in a temperate zone
-    /// gives exactly the old plan); the season moves the weights, winter turns rain and storms into snow, and the
-    /// zone changes the result: cold = snow (except summer), dry = rain mostly stays clouds and no fog, wet = more rain.
+    /// gives exactly the old plan); the season moves the weights, a temperate winter turns rain and storms into snow, and the
+    /// zone changes the result: cold = always snow, dry = rain mostly stays clouds and no fog, wet = more rain, desert = no rain.
     /// </summary>
     public static WeatherKind StateOf(int seed, long slot, int season, WeatherZone zone)
     {
@@ -149,16 +149,19 @@ public static class WeatherSchedule
             double startHour = WorldClock.Mod24(slot * SlotHours);
             if (startHour < 3.0 || startHour >= 10.0) kind = WeatherKind.Cloudy;
         }
-        bool snowy = season == SeasonRules.Winter || (zone == WeatherZone.Cold && season != SeasonRules.Summer);
+        bool snowy = zone == WeatherZone.Cold || (season == SeasonRules.Winter && zone == WeatherZone.Temperate);
         if (snowy && kind is WeatherKind.Rain or WeatherKind.Storm) kind = WeatherKind.Snow;
         switch (zone)
         {
             case WeatherZone.Dry:
-                if (kind is WeatherKind.Rain or WeatherKind.Snow && roll2 < 70) kind = WeatherKind.Cloudy;
+                if (kind == WeatherKind.Rain && roll2 < 70) kind = WeatherKind.Cloudy;
                 else if (kind == WeatherKind.Fog) kind = WeatherKind.Clear;
                 break;
             case WeatherZone.Wet:
-                if (kind == WeatherKind.Cloudy && roll2 < 40) kind = snowy ? WeatherKind.Snow : WeatherKind.Rain;
+                if (kind == WeatherKind.Cloudy && roll2 < 40) kind = WeatherKind.Rain;
+                break;
+            case WeatherZone.Desert:
+                kind = kind is WeatherKind.Storm or WeatherKind.Rain && roll2 < 35 ? WeatherKind.Cloudy : WeatherKind.Clear;
                 break;
         }
         return kind;

@@ -22,7 +22,7 @@ public sealed partial class WorldGenerator
     public const int LegacyVersion = 2;
 
     // Ground material layers (order = texture array layer = shader weight slot).
-    public const int Grass = 0, Forest = 1, DryGrass = 2, Sand = 3, Rock = 4, Snow = 5, Dirt = 6, Tundra = 7;
+    public const int Grass = 0, Forest = 1, DryGrass = 2, Sand = 3, Rock = 4, Snow = 5, Dirt = 6, Jungle = 7;
     public const int MaterialCount = 8;
 
     public readonly int Seed;
@@ -32,7 +32,7 @@ public sealed partial class WorldGenerator
 
     readonly double _edgeWidth;
     readonly double _halfMin;
-    readonly Perlin2D _continent, _warpX, _warpZ, _coast, _hills, _mountMask, _ridge, _detail, _temp, _moist, _patch, _grove, _terrace, _ramp;
+    readonly Perlin2D _continent, _warpX, _warpZ, _coast, _hills, _mountMask, _ridge, _detail, _patch, _grove, _terrace, _ramp;
     // 0.35: drawn after all older fields so those keep their values for a seed.
     readonly Perlin2D _pass, _jag;
 
@@ -59,8 +59,8 @@ public sealed partial class WorldGenerator
         _mountMask = new Perlin2D(rng.Next());
         _ridge = new Perlin2D(rng.Next());
         _detail = new Perlin2D(rng.Next());
-        _temp = new Perlin2D(rng.Next());
-        _moist = new Perlin2D(rng.Next());
+        rng.Next(); // the order of the fields is part of a seed's terrain; the climate has its own (BiomeMap)
+        rng.Next();
         _patch = new Perlin2D(rng.Next());
         _grove = new Perlin2D(rng.Next());
         // 0.13: drawn after all older fields so those keep their values for a seed.
@@ -68,6 +68,7 @@ public sealed partial class WorldGenerator
         _ramp = new Perlin2D(rng.Next());
         _pass = new Perlin2D(rng.Next());
         _jag = new Perlin2D(rng.Next());
+        Biomes = new Gnomeworks.Game.BiomeMap(seed, MinX, MaxX, MinZ, MaxZ, FindSpawn);
         if (Map != Gnomeworks.Game.MapType.Continent) // 0.40: own land field; spawn, caves and settlements are searched on the real heights
         {
             InitMap();
@@ -82,6 +83,9 @@ public sealed partial class WorldGenerator
         Factions = NewFactions(); // 0.17: NPC settlements (src/Game/FactionWorld.cs; the search runs on first use)
         Caves.Blocked = (x, z) => Factions.SiteAt(x, z, 30) != null; // 0.31: no cave mouth in an NPC settlement
     }
+
+    /// <summary>Which biome lies where (src/Game/BiomeMap.cs).</summary>
+    public Gnomeworks.Game.BiomeMap Biomes { get; }
 
     /// <summary>0.16: the caves of this world (instances and entrances, deterministic from the seed).</summary>
     public Gnomeworks.Game.CaveWorld Caves { get; }
@@ -111,7 +115,7 @@ public sealed partial class WorldGenerator
         float h = BaseHeight(x, z);
         if (Caves != null) h = Caves.ShapeHeight(x, z, h); // 0.31: cave mouths set into the rock
         var edits = Edits;
-        return edits == null ? h : edits.Apply(x, z, h);
+        return Frozen(x, z, edits == null ? h : edits.Apply(x, z, h));
     }
 
     public bool InBounds(double x, double z) => x >= MinX && x < MaxX && z >= MinZ && z < MaxZ;
@@ -145,21 +149,58 @@ public sealed partial class WorldGenerator
     /// </summary>
     public Gnomeworks.Game.TerrainEditStore Edits { get; set; }
 
-    /// <summary>Terrain height in metres; sea level is 0. Includes the finished <see cref="Edits"/>.</summary>
+    /// <summary>
+    /// Terrain height in metres; sea level is 0. Includes the finished <see cref="Edits"/> and the ice on frozen water
+    /// (<see cref="Gnomeworks.Game.BiomeRules.IceLevel"/>): paths, boats, fishing and placement see solid, flat ground there.
+    /// </summary>
     public float Height(double x, double z)
     {
         if (Caves != null && Caves.TryHeight(x, z, out float cave)) return cave; // 0.16: cave floor and walls
         float h = BaseHeight(x, z);
         if (Caves != null) h = Caves.ShapeHeight(x, z, h); // 0.31: cave mouths set into the rock (CaveWorld.ShapeHeight)
         var edits = Edits;
-        return edits == null ? h : edits.Apply(x, z, h);
+        return Frozen(x, z, edits == null ? h : edits.Apply(x, z, h));
     }
 
     /// <summary>
     /// Generated terrain height in metres without player edits (0.14): the levels (<see cref="TerrainHeight"/>),
     /// 0.35 flattened around the spawn and under the NPC settlements.
     /// </summary>
-    public float BaseHeight(double x, double z) => ApplyFlats(x, z, TerrainHeight(x, z));
+    public float BaseHeight(double x, double z)
+    {
+        float h = TerrainHeight(x, z);
+        return ApplyFlats(x, z, h > DuneFrom && Biomes.MayBe(Gnomeworks.Game.Biome.Desert, x, z) ? h + Dunes(x, z, h) : h);
+    }
+
+    /// <summary>Water in the snow land is ice; the deep ocean stays open.</summary>
+    internal float Frozen(double x, double z, float h) =>
+        h < Gnomeworks.Game.BiomeRules.IceLevel && h > -Gnomeworks.Game.BiomeRules.IceMaxDepth
+        && Biomes.MayBe(Gnomeworks.Game.Biome.Snow, x, z) && Biomes.At(x, z) == Gnomeworks.Game.Biome.Snow ? Gnomeworks.Game.BiomeRules.IceLevel : h;
+
+    /// <summary>True for the height of <see cref="Height"/> on frozen water.</summary>
+    public static bool IsIce(float height) => Math.Abs(height - Gnomeworks.Game.BiomeRules.IceLevel) < 1e-4f;
+
+    const float DuneFrom = 3.2f;
+    const double DuneHeight = 2.4, DuneLength = 58;
+
+    /// <summary>
+    /// Dunes of the desert (m above the ground): long, winding crests with a gentle windward and a steeper lee side, in
+    /// fields with flat sand between them where one can build.
+    /// </summary>
+    float Dunes(double x, double z, float h)
+    {
+        Span<float> w = stackalloc float[Gnomeworks.Game.BiomeRules.Count];
+        Biomes.Weights(x, z, w);
+        double amount = w[(int)Gnomeworks.Game.Biome.Desert] * SmoothStep(DuneFrom, 5.5, h);
+        if (amount <= 0) return 0f;
+        amount *= SmoothStep(-0.10, 0.22, _patch.Fbm(x * 0.0021, z * 0.0021, 2));
+        if (amount <= 0) return 0f;
+        double p = (x * 0.91 + z * 0.41) / DuneLength + _grove.Fbm(x * 0.006, z * 0.006, 2) * 1.6;
+        double f = p - Math.Floor(p);
+        double crest = f < 0.68 ? SmoothStep(0, 0.68, f) : 1 - SmoothStep(0.68, 1, f);
+        double size = 0.72 + 0.28 * _grove.Noise(x * 0.013 + 41, z * 0.013);
+        return (float)(amount * crest * size * DuneHeight);
+    }
 
     /// <summary>The 0.13–0.34 terrain height (generator version 2): only used to find places that must not move.</summary>
     public float LegacyBaseHeight(double x, double z)
@@ -419,34 +460,16 @@ public sealed partial class WorldGenerator
         return h;
     }
 
-    /// <summary>Temperature and moisture in [0, 1]. North (negative Z) is colder; height cools.</summary>
-    public void Climate(double x, double z, float height, out float temperature, out float moisture)
-    {
-        ClimateRaw(x, z, out double t, out double m);
-        ClimateAt(t, m, height, out temperature, out moisture);
-    }
-
-    /// <summary>
-    /// 0.35: the climate fields before the height and the clamping (smooth over kilometres: the tile builder
-    /// samples them on a coarse grid and interpolates; <see cref="ClimateAt"/> finishes them).
-    /// </summary>
-    public void ClimateRaw(double x, double z, out double temperature, out double moisture)
-    {
-        double lat = (z - MinZ) / Depth;
-        double warmth = Map == Gnomeworks.Game.MapType.Continent ? 0.25 + lat * 0.55 : MapWarmth(lat); // 0.40
-        temperature = warmth + _temp.Fbm(x * 0.00012, z * 0.00012, 3) * 0.45;
-        moisture = 0.5 + _moist.Fbm(x * 0.00021, z * 0.00021, 4) * 0.9;
-    }
-
-    /// <summary>0.35: temperature and moisture from the raw fields of <see cref="ClimateRaw"/> at a height.</summary>
-    public static void ClimateAt(double rawT, double rawM, float height, out float temperature, out float moisture)
-    {
-        temperature = (float)Math.Clamp(rawT - Math.Max(height, 0f) / 240.0, 0.0, 1.0);
-        moisture = (float)Math.Clamp(rawM, 0.0, 1.0);
-    }
-
     /// <summary>Ground material weights (sum 1) for a point. <paramref name="slope"/> = 1 - normal.y.</summary>
-    public void Materials(double x, double z, float h, float slope, float t, float m, Span<float> w)
+    public void Materials(double x, double z, float h, float slope, Span<float> w)
+    {
+        Span<float> biomes = stackalloc float[Gnomeworks.Game.BiomeRules.Count];
+        Biomes.Weights(x, z, biomes);
+        Materials(x, z, h, slope, biomes, w);
+    }
+
+    /// <summary>The same with known biome shares (<see cref="Gnomeworks.Game.BiomeMap.Weights"/>); <paramref name="trails"/>: show the trails of jungle and forest.</summary>
+    public void Materials(double x, double z, float h, float slope, ReadOnlySpan<float> biomes, Span<float> w, bool trails = false)
     {
         w.Clear();
         if (Caves != null && Caves.SiteAt(x, z) is { } cave) // 0.16: rock walls, a floor of earth and rock
@@ -456,19 +479,32 @@ public sealed partial class WorldGenerator
             if (floor) w[Rock] = 0.35f;
             return;
         }
-        w[Grass] = 1f;
-        Blend(w, Forest, SmoothStep(0.52, 0.72, m) * SmoothStep(0.18, 0.32, t) * (1.0 - SmoothStep(0.75, 0.9, t)) * 0.95);
-        Blend(w, DryGrass, SmoothStep(0.55, 0.72, t) * (1.0 - SmoothStep(0.35, 0.55, m)));
-        Blend(w, Tundra, 1.0 - SmoothStep(0.18, 0.32, t));
-        double patch = _patch.Fbm(x * 0.0045, z * 0.0045, 4);
-        // 0.35: hollow ways and cliff lips (slope 0.03–0.09, ~14–25°) show bare earth.
-        Blend(w, Dirt, Math.Min(1.0, SmoothStep(0.30, 0.48, patch) * 0.8 + SmoothStep(0.03, 0.09, slope) * 0.55));
-        Blend(w, Sand, SmoothStep(0.76, 0.88, t) * (1.0 - SmoothStep(0.25, 0.40, m)));
-        Blend(w, Sand, 1.0 - SmoothStep(1.6, 3.4, h));
-        Blend(w, Snow, Math.Max(1.0 - SmoothStep(0.06, 0.16, t), SmoothStep(115.0, 140.0, h)) * (1.0 - SmoothStep(SnowOffSlope, RockSlope, slope)));
+        float forest = biomes[(int)Gnomeworks.Game.Biome.Forest], jungle = biomes[(int)Gnomeworks.Game.Biome.Jungle],
+            savanna = biomes[(int)Gnomeworks.Game.Biome.Savanna], desert = biomes[(int)Gnomeworks.Game.Biome.Desert], snow = biomes[(int)Gnomeworks.Game.Biome.Snow];
+        w[Grass] = biomes[(int)Gnomeworks.Game.Biome.Grassland] + forest * 0.08f;
+        w[Forest] = forest * 0.92f;
+        w[Jungle] = jungle;
+        w[DryGrass] = savanna;
+        w[Sand] = desert;
+        w[Snow] = snow;
+        // Patches of bare earth, and earth on hollow ways and cliff lips (slope 0.03–0.09, ~14–25°); none in sand and snow.
+        double soil = 1 - desert * 0.85 - snow;
+        if (soil > 0.01)
+        {
+            double patch = _patch.Fbm(x * 0.0045, z * 0.0045, 4);
+            double patchy = 0.8 - forest * 0.35 - jungle * 0.5 - savanna * 0.15;
+            Blend(w, Dirt, soil * Math.Min(1.0, SmoothStep(0.30, 0.48, patch) * patchy + SmoothStep(0.03, 0.09, slope) * 0.55));
+        }
+        if (trails && jungle + forest > 0.1f)
+        {
+            double d = jungle > forest ? Biomes.TrailDistance(x, z, Gnomeworks.Game.Vegetation.JungleMesh) : Biomes.TrailDistance(x, z, Gnomeworks.Game.Vegetation.ForestMesh);
+            Blend(w, Dirt, (1.0 - SmoothStep(0.6, 2.6, d)) * (jungle * 0.62 + forest * 0.4));
+        }
+        Blend(w, Sand, (1.0 - SmoothStep(1.6, 3.4, h)) * (1.0 - snow));
+        Blend(w, Snow, SmoothStep(115.0, 140.0, h) * (1.0 - SmoothStep(SnowOffSlope, RockSlope, slope)) * (1 - desert));
         // 0.35: everything steeper than the walking limit (40°, slope 0.234) is bare rock, so what looks like
-        // a stone face is one (and snow does not hide it).
-        Blend(w, Rock, Math.Max(SmoothStep(RockStartSlope, RockSlope, slope), SmoothStep(95.0, 125.0, h) * 0.7));
+        // a stone face is one. Desert cliffs keep some sand (sandstone), jungle cliffs some green.
+        Blend(w, Rock, Math.Max(SmoothStep(RockStartSlope, RockSlope, slope) * (1 - desert * 0.42 - savanna * 0.2 - jungle * 0.25), SmoothStep(95.0, 125.0, h) * 0.7 * (1 - snow)));
     }
 
     /// <summary>0.35: rock starts at ~34° and covers the ground fully from 40° (= the walking limit, slope = 1 − cos).</summary>
@@ -482,27 +518,8 @@ public sealed partial class WorldGenerator
         w[index] += a;
     }
 
-    /// <summary>Trees per 4 m grid cell (0..1). Outside forests trees gather in groves.</summary>
-    public float TreeDensity(double x, double z, ReadOnlySpan<float> w, float h, float slope)
-    {
-        if (h < 1.8f) return 0f;
-        float grove = (float)SmoothStep(0.0, 0.32, _grove.Fbm(x * 0.0065, z * 0.0065, 3));
-        float open = w[Grass] * 0.2f + w[DryGrass] * 0.06f + w[Tundra] * 0.1f + w[Dirt] * 0.04f;
-        float d = w[Forest] * (0.6f + 0.3f * grove) + open * grove;
-        d *= 1f - (float)SmoothStep(0.08, 0.17, slope); // 0.35: no trees on cliffs and their lips
-        return d * (1f - w[Snow]) * (1f - w[Rock]) * (1f - w[Sand]);
-    }
-
-    /// <summary>
-    /// Rocks per 8 m grid cell (0..1). <paramref name="slope"/> (1 - normal.y, 0.13): none on cliff
-    /// faces too steep to walk, where nobody could mine them (0.35: the 40° walking limit).
-    /// </summary>
-    public static float RockDensity(ReadOnlySpan<float> w, float h, float slope = 0f)
-    {
-        if (h < -0.5f) return 0f;
-        float d = 0.012f + w[Rock] * 0.3f + w[Dirt] * 0.03f + w[Tundra] * 0.04f + w[Snow] * 0.02f;
-        return d * (1f - (float)SmoothStep(0.16, 0.23, slope));
-    }
+    /// <summary>Noise of groves and glades (about -1..1), see <see cref="Gnomeworks.Game.Vegetation"/>.</summary>
+    internal double GroveNoise(double x, double z) => _grove.Fbm(x * 0.0065, z * 0.0065, 3);
 
     /// <summary>Slope (1 - normal.y) from central differences over <paramref name="step"/> metres.</summary>
     public float SlopeAt(double x, double z, double step = 2.0)
@@ -513,27 +530,16 @@ public sealed partial class WorldGenerator
         return (float)(1.0 - ny / Math.Sqrt(nx * nx + ny * ny + nz * nz));
     }
 
+    /// <summary>German name of a place: water, ice, beach and mountains, else the biome.</summary>
     public string BiomeName(double x, double z)
     {
         float h = Height(x, z);
+        if (IsIce(h)) return "Eis";
         if (h < -0.4f) return h < -12f ? "Tiefer Ozean" : "Küstengewässer";
-        float slope = SlopeAt(x, z);
-        Climate(x, z, h, out float t, out float m);
-        Span<float> w = stackalloc float[MaterialCount];
-        Materials(x, z, h, slope, t, m, w);
-        int best = 0;
-        for (int i = 1; i < MaterialCount; i++) if (w[i] > w[best]) best = i;
-        return best switch
-        {
-            Forest => "Wald",
-            DryGrass => "Steppe",
-            Sand => h < 4f ? "Strand" : "Wüste",
-            Rock => "Gebirge",
-            Snow => "Schneefeld",
-            Dirt => "Offener Boden",
-            Tundra => "Tundra",
-            _ => "Grasland",
-        };
+        var biome = Biomes.At(x, z);
+        if (h < 2.5f && biome != Gnomeworks.Game.Biome.Snow) return "Strand";
+        if (h > 110f || SlopeAt(x, z) > RockSlope) return "Gebirge";
+        return Gnomeworks.Game.BiomeRules.Name(biome);
     }
 
     (double X, double Z)? _spawn;

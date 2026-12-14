@@ -24,9 +24,10 @@ public sealed partial class GameAuthority
     /// <summary>Raised after a debug season/weather change (op, clock) for logs.</summary>
     public event Action<string, WorldClock> SeasonDebugged;
 
-    readonly WeatherKind[] _zoneWeather = new WeatherKind[4];
+    const int ZoneCount = 5; // WeatherZone
+    readonly WeatherKind[] _zoneWeather = new WeatherKind[ZoneCount];
     /// <summary>0.31: storm strength 0..1 per climate zone (lightning only once the storm is fully there).</summary>
-    readonly float[] _zoneStorm = new float[4];
+    readonly float[] _zoneStorm = new float[ZoneCount];
     /// <summary>0.31: lightning strikes only from this storm strength on (first clouds, rain and distant thunder).</summary>
     public const float LightningFromStorm = 0.7f;
     double _seasonTimer = 1.0, _fieldSyncTimer, _lightningTimer = WeatherEffects.LightningMin;
@@ -38,13 +39,14 @@ public sealed partial class GameAuthority
     public int Season => Clock?.Season ?? 0;
 
     /// <summary>Weather now at a place (cached per climate zone, refreshed once a second).</summary>
-    public WeatherKind WeatherHere(double x, double z) => Clock == null ? WeatherKind.Clear : _zoneWeather[(int)Clock.ZoneAt(x, z) & 3];
+    public WeatherKind WeatherHere(double x, double z) => Clock == null ? WeatherKind.Clear : _zoneWeather[(int)Clock.ZoneAt(x, z)];
 
     /// <summary>0.31: storm strength 0..1 at a place (refreshed once a second).</summary>
-    public float StormHere(double x, double z) => Clock == null ? 0f : _zoneStorm[(int)Clock.ZoneAt(x, z) & 3];
+    public float StormHere(double x, double z) => Clock == null ? 0f : _zoneStorm[(int)Clock.ZoneAt(x, z)];
 
     /// <summary>Walking speed factor of a unit from snow on the ground (season) and the weather at its place.</summary>
-    double WeatherMoveFactor(Unit u) => WeatherEffects.Move(WeatherGameplay ? WeatherHere(u.X, u.Z) : WeatherKind.Clear, _groundSnow);
+    double WeatherMoveFactor(Unit u) => WeatherEffects.Move(WeatherGameplay ? WeatherHere(u.X, u.Z) : WeatherKind.Clear,
+        Clock == null ? 0 : BiomeRules.SnowCover(Clock.ZoneAt(u.X, u.Z), _groundSnow));
     /// <summary>Sight factor at a place (towers, enemies): fog and snowfall.</summary>
     double SightFactor(double x, double z) => WeatherGameplay ? WeatherEffects.Sight(WeatherHere(x, z)) : 1.0;
     /// <summary>Field work waits out a thunderstorm.</summary>
@@ -69,7 +71,7 @@ public sealed partial class GameAuthority
     /// <summary>Weather per climate zone and the snow on the ground now.</summary>
     void RefreshSeasonState()
     {
-        for (int z = 0; z < 4; z++)
+        for (int z = 0; z < ZoneCount; z++)
         {
             var w = Clock.WeatherIn((WeatherZone)z);
             _zoneWeather[z] = w.Current;
@@ -78,22 +80,19 @@ public sealed partial class GameAuthority
         _groundSnow = SeasonRules.SnowCover(Clock.TotalHours, Clock.SeasonDays);
     }
 
-    /// <summary>Crops grow at the season's speed: the sowing time moves (later = slower, earlier = faster).</summary>
+    /// <summary>Crops grow at the speed of the season and the ground (BiomeRules.CropGrowth): the sowing time moves (later = slower, earlier = faster).</summary>
     void GrowCropsBySeason(double step)
     {
         if (Buildings == null) return;
-        double factor = SeasonRules.CropGrowth(Season);
-        if (Math.Abs(factor - 1.0) > 1e-9)
+        double now = Changes.Now;
+        foreach (var b in Buildings.All)
         {
-            double now = Changes.Now;
-            foreach (var b in Buildings.All)
-            {
-                if (b.Def != FoodRules.Field || b.Construction != null || b.Food is not { } s || s.Sown == 0) continue;
-                if (FoodRules.FieldStage(s, now) >= FoodRules.RipeStage) continue;
-                s.Sown += step * (1.0 - factor);
-                if (s.Sown == 0) s.Sown = 1e-3; // 0 means bare
-                _seasonFields.Add(b.Id);
-            }
+            if (b.Def != FoodRules.Field || b.Construction != null || b.Food is not { } s || s.Sown == 0) continue;
+            double factor = BiomeRules.CropGrowth(BiomeHere(b.X, b.Z), Season);
+            if (Math.Abs(factor - 1.0) < 1e-9 || FoodRules.FieldStage(s, now) >= FoodRules.RipeStage) continue;
+            s.Sown += step * (1.0 - factor);
+            if (s.Sown == 0) s.Sown = 1e-3; // 0 means bare
+            _seasonFields.Add(b.Id);
         }
         // Clients show the growth share from Sown: send the moved fields every few seconds, not every second.
         _fieldSyncTimer += step;

@@ -15,6 +15,9 @@ uniform float specular : hint_range(0.0, 1.0) = 0.5;
 // fade-out of a felled tree (1 = solid).
 uniform vec3 tint = vec3(1.0);
 uniform float opacity : hint_range(0.0, 1.0) = 1.0;
+// Biome plants: 0 = the seasons do not change it; snow = snowy all year (snow land).
+uniform float seasonal = 1.0;
+uniform float snow = 0.0;
 
 global uniform float canopy_strength; // 0 = off, 1 = full (zoom, option, smoothed over time)
 global uniform vec3 canopy_focus;     // centre of the character (world / render coordinates)
@@ -43,10 +46,11 @@ void fragment() {
 	// 0.19: broadleaf crowns (the lighter green material) turn with the seasons, conifers barely.
 	float broadleaf = step(0.045, albedo.r); // linear red: broadleaf 0.30 (sRGB) = 0.073, conifer 0.16 = 0.022
 	float luma = dot(base, vec3(0.3, 0.59, 0.11));
-	base = mix(base, luma * season_leaf.rgb, season_leaf_shift * mix(0.12, 1.0, broadleaf));
-	if (season_leaf.a > 0.001) {
+	base = mix(base, luma * season_leaf.rgb, seasonal * season_leaf_shift * mix(0.12, 1.0, broadleaf));
+	float white = max(season_leaf.a * seasonal, snow);
+	if (white > 0.001) {
 		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-		base = mix(base, vec3(0.9, 0.93, 0.97), season_leaf.a * smoothstep(0.15, 0.65, wn.y));
+		base = mix(base, vec3(0.9, 0.93, 0.97), white * smoothstep(0.15, 0.65, wn.y));
 	}
 	ALBEDO = base;
 	ROUGHNESS = roughness;

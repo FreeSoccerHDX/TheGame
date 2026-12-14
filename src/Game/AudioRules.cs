@@ -53,13 +53,13 @@ public static class AudioRules
     {
         "Wald" => (1f, 0.9f, 0.25f),
         "Grasland" => (0.7f, 1f, 0.35f),
-        "Offener Boden" => (0.5f, 0.7f, 0.45f),
-        "Steppe" => (0.35f, 0.8f, 0.6f),
+        "Dschungel" => (1f, 1f, 0.12f),
+        "Savanne" => (0.45f, 1f, 0.5f),
         "Strand" => (0.3f, 0.4f, 0.6f),
         "Wüste" => (0.1f, 0.3f, 0.75f),
         "Gebirge" => (0.15f, 0.2f, 0.85f),
-        "Tundra" => (0.15f, 0.15f, 0.85f),
-        "Schneefeld" => (0.05f, 0f, 1f),
+        "Schneeland" => (0.05f, 0f, 1f),
+        "Eis" => (0f, 0f, 1f),
         "Küstengewässer" or "Tiefer Ozean" => (0.1f, 0f, 0.7f),
         _ => (0.7f, 0.8f, 0.4f),
     };

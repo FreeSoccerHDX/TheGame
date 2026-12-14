@@ -19,12 +19,14 @@ public enum WeatherZone : byte
 {
     /// <summary>Grassland and forest: the schedule as it is.</summary>
     Temperate = 0,
-    /// <summary>Tundra, snow fields, high mountains: snow instead of rain (except in summer).</summary>
+    /// <summary>Snow land: always snow instead of rain.</summary>
     Cold = 1,
-    /// <summary>Steppe and desert: rain mostly stays a cloudy sky, no morning fog.</summary>
+    /// <summary>Savanna: rain mostly stays a cloudy sky, no morning fog, no snow.</summary>
     Dry = 2,
-    /// <summary>Moist forests and coasts: more rain.</summary>
+    /// <summary>Jungle: more rain, no snow.</summary>
     Wet = 3,
+    /// <summary>Desert: clear or a few clouds, never rain.</summary>
+    Desert = 4,
 }
 
 /// <summary>Calendar, day length and the gameplay modifiers of the four seasons.</summary>
@@ -149,20 +151,12 @@ public static class SeasonRules
         return $"{Name(season)}: {effects}\n{rest}";
     }
 
-    /// <summary>Climate zone from the generator's temperature and moisture (0..1) at a place above water.</summary>
-    public static WeatherZone ZoneOf(float temperature, float moisture)
-    {
-        if (temperature < 0.3f) return WeatherZone.Cold;
-        if (temperature > 0.55f && moisture < 0.45f) return WeatherZone.Dry;
-        if (moisture > 0.68f) return WeatherZone.Wet;
-        return WeatherZone.Temperate;
-    }
-
     public static string ZoneName(WeatherZone z) => z switch
     {
         WeatherZone.Cold => "kalt",
         WeatherZone.Dry => "trocken",
-        WeatherZone.Wet => "feucht",
+        WeatherZone.Wet => "feucht-heiß",
+        WeatherZone.Desert => "wüstenhaft",
         _ => "gemäßigt",
     };
 }
@@ -204,14 +198,9 @@ public sealed class WeatherZoneMap
 
     public WeatherZoneMap(Func<double, double, WeatherZone> zoneAt) => _zoneAt = zoneAt;
 
-    /// <summary>From the world generator: temperature and moisture of the cell centre; water is temperate.</summary>
-    public static WeatherZoneMap FromGenerator(Gnomeworks.World.WorldGenerator gen) => gen == null ? null : new WeatherZoneMap((x, z) =>
-    {
-        float h = gen.Height(x, z);
-        if (h < -0.4f) return WeatherZone.Temperate;
-        gen.Climate(x, z, h, out float t, out float m);
-        return SeasonRules.ZoneOf(t, m);
-    });
+    /// <summary>From the world generator: the biome of the cell centre.</summary>
+    public static WeatherZoneMap FromGenerator(Gnomeworks.World.WorldGenerator gen) =>
+        gen == null ? null : new WeatherZoneMap((x, z) => BiomeRules.Zone(gen.Biomes.At(x, z)));
 
     public WeatherZone At(double x, double z)
     {

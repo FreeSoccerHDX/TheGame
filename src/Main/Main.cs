@@ -425,6 +425,7 @@ public partial class Main : Node
         var local = new LocalActions(authority, NetConst.HostNetId);
         authority.Sink = new LocalSink(local);
         authority.GroundAt = (x, z) => gen.Height(x, z);
+        authority.BiomeAt = gen.Biomes.At;
         authority.Buildings = session.Buildings;
         authority.Units = session.Units; // 0.11
         authority.HostSharesUnits = true; // 0.12: the host's view reads the authority's units directly
@@ -759,7 +760,7 @@ public partial class Main : Node
             WorldExtras.Load(save, _session, gen); // stage 5: entities + statistics
             _authority = new GameAuthority(changes, piles, new ResourceFieldLookup(new ResourceField(gen, changes) { CacheLimit = ResourceField.AuthorityCacheLimit }))
             {
-                GroundAt = (x, z) => gen.Height(x, z),
+                GroundAt = (x, z) => gen.Height(x, z), BiomeAt = gen.Biomes.At,
                 Buildings = _session.Buildings,
                 Units = _session.Units,
                 AllowDebugCommands = _args.Has("debug-commands"),
@@ -2204,7 +2205,7 @@ public partial class Main : Node
         for (int r = 0; r < 12 && !found; r++)
         for (long gz = cz - r; gz <= cz + r && !found; gz++)
         for (long gx = cx - r; gx <= cx + r && !found; gx++)
-            found = DecorRules.TryTree(_world.Generator, gx, gz, w, out tree) && !tree.Conifer;
+            found = DecorRules.TryTree(_world.Generator, gx, gz, out tree) && !tree.Conifer;
         if (!found)
         {
             GD.PushWarning("[auto] forest: no broadleaf tree found");

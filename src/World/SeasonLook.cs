@@ -14,6 +14,7 @@ public partial class SeasonLook : Node
 {
     public const float UpdateRate = 5f;
     static readonly StringName GroundParam = "season_ground";
+    static readonly StringName RoofParam = "season_roof";
     static readonly StringName LeafParam = "season_leaf";
     static readonly StringName LeafShiftParam = "season_leaf_shift";
     static bool _registered;
@@ -46,7 +47,7 @@ public partial class SeasonLook : Node
     AudioStreamPlayer _thunder;
     ShaderMaterial _overlay;
     double _accum = double.MaxValue, _overlayTimer;
-    float _snowNow = -1f;
+    float _snowNow = -1f, _roofNow = -1f;
     bool _overlaysOn;
 
     // Tints by season: they hold through most of a season and blend into the next in its last quarter.
@@ -76,6 +77,7 @@ public partial class SeasonLook : Node
         Add(GroundParam, new Vector4(1, 1, 1, 0));
         Add(LeafParam, new Vector4(1, 1, 1, 0));
         Add(LeafShiftParam, 0f);
+        Add(RoofParam, 0f);
     }
 
     static void Add(StringName name, Variant value)
@@ -101,7 +103,7 @@ public partial class SeasonLook : Node
     /// <summary>Applies the current season right now (after a jump in time; tests).</summary>
     public void Refresh()
     {
-        _snowNow = -1f;
+        _snowNow = _roofNow = -1f;
         _accum = double.MaxValue;
         _overlayTimer = 99;
         Apply(1.0);
@@ -172,6 +174,10 @@ public partial class SeasonLook : Node
         float target = (float)SeasonRules.SnowCover(clock.TotalHours, n, falling > 0.5f);
         // Snow settles and melts over a few seconds instead of popping (a debug jump snaps at once: Refresh).
         _snowNow = _snowNow < 0f ? target : Mathf.MoveToward(_snowNow, target, (float)dt * 0.25f);
+        // Roofs wear the snow of the region the camera looks at: always in the snow land, never in hot regions.
+        float roof = (float)BiomeRules.SnowCover(at is { } q ? clock.ZoneAt(q.X, q.Z) : WeatherZone.Temperate, _snowNow);
+        _roofNow = _roofNow < 0f ? roof : Mathf.MoveToward(_roofNow, roof, (float)dt * 0.7f);
+        RenderingServer.GlobalShaderParameterSet(RoofParam, _roofNow);
         Ground = new Vector4(ground.X, ground.Y, ground.Z, _snowNow);
         Leaf = new Vector4(leaf.X, leaf.Y, leaf.Z, _snowNow * 0.85f);
         RenderingServer.GlobalShaderParameterSet(GroundParam, Ground);
@@ -194,7 +200,7 @@ public partial class SeasonLook : Node
         if (_overlayTimer >= 2.0)
         {
             _overlayTimer = 0;
-            bool want = _snowNow > 0.02f && _overlay != null;
+            bool want = _roofNow > 0.02f && _overlay != null;
             if (want || _overlaysOn)
             {
                 RoofOverlays = 0;

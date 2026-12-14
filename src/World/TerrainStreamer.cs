@@ -50,7 +50,7 @@ public partial class TerrainStreamer : Node3D
     const float FarBuildMargin = 64f;
     /// <summary>Far decoration of tiles beyond the range end plus this is released.</summary>
     const float FarDropMargin = 320f;
-    static readonly string[] FarNames = { "FarConifers", "FarBroadleaves", "FarRocks" };
+    static string FarName(int kind) => kind == TileBuilder.RockKind ? "FarRocks" : "Far" + (TreeKind)kind;
 
     public float ViewRadius = 2400f;
     public float LodFactor = 1.7f;
@@ -140,7 +140,6 @@ public partial class TerrainStreamer : Node3D
     double _planX, _planZ;
     /// <summary>Counts changes of the world changes, so far decoration built on a worker knows whether its baked state is current.</summary>
     int _changeSerial;
-    readonly float[] _weights = new float[WorldGenerator.MaterialCount];
 
     public int DesiredCount { get; private set; }
     public int ReadyCount { get; private set; }
@@ -238,8 +237,9 @@ public partial class TerrainStreamer : Node3D
         var (begin, end) = FarDecor.Range(DetailRange);
         FarDecor.SetFade(begin, end);
         // Build the far meshes and their shader now (world setup), not with the first far tile.
-        for (int kind = TileBuilder.ConiferKind; kind <= TileBuilder.RockKind; kind++)
+        for (int kind = 0; kind < TreeKinds.LayerCount; kind++)
         {
+            if (kind == TileBuilder.StumpKind) continue;
             FarDecor.Get(kind, FarDecor.TreeMinLevel);
             FarDecor.Get(kind, RootLevel);
         }
@@ -348,8 +348,9 @@ public partial class TerrainStreamer : Node3D
     {
         if (id.Kind == ResourceKind.Tree)
         {
-            for (int kind = TileBuilder.ConiferKind; kind <= TileBuilder.BroadleafKind; kind++)
+            for (int kind = 0; kind < TreeKinds.LayerCount; kind++)
             {
+                if (kind == TileBuilder.RockKind) continue;
                 var layer = tile.Layers[kind];
                 int i = IndexOf(layer, id);
                 if (i < 0) continue;
@@ -394,13 +395,14 @@ public partial class TerrainStreamer : Node3D
         var key = tile.Key;
         if (id.Kind == ResourceKind.Tree)
         {
-            for (int kind = TileBuilder.ConiferKind; kind <= TileBuilder.BroadleafKind; kind++)
+            for (int kind = 0; kind < TreeKinds.LayerCount; kind++)
             {
+                if (kind == TileBuilder.RockKind) continue;
                 var layer = tile.Far[kind];
                 int i = layer == null ? -1 : FarDecor.IndexOf(layer.Cells, layer.Count, key, id);
                 if (i < 0) continue;
                 bool hide = (_changes != null && _changes.TryGet(id, out var st) && ForestryRules.HidesNatural(st)) || _proxyHidden.Contains(id); // 0.13: planted trees
-                if (hide == layer.Modified.ContainsKey(i) || !DecorRules.TryTree(_gen, id.GX, id.GZ, _weights, out var tree)) return false;
+                if (hide == layer.Modified.ContainsKey(i) || !DecorRules.TryTree(_gen, id.GX, id.GZ, out var tree)) return false;
                 var t = TileBuilder.TreeTransform(tree, LocalGround(key, tree.X, tree.Ground, tree.Z));
                 SetFarInstance(layer, i, t, hide ? 0f : 1f);
                 return false;
@@ -410,7 +412,7 @@ public partial class TerrainStreamer : Node3D
 
         var rocks = tile.Far[TileBuilder.RockKind];
         int r = rocks == null ? -1 : FarDecor.IndexOf(rocks.Cells, rocks.Count, key, id);
-        if (r < 0 || !DecorRules.TryRock(_gen, id.GX, id.GZ, _weights, out var rock)) return false;
+        if (r < 0 || !DecorRules.TryRock(_gen, id.GX, id.GZ, out var rock)) return false;
         float size = RockSize(_changes, id, rock);
         float shown = _proxyHidden.Contains(id) ? 0f : Math.Max(size, 0f);
         float current = rocks.Modified.TryGetValue(r, out float applied) ? applied : 1f;
@@ -448,10 +450,10 @@ public partial class TerrainStreamer : Node3D
                 long gx = key.WorldX / grid + layer.Cells[i] % span, gz = key.WorldZ / grid + layer.Cells[i] / span;
                 if (rock)
                 {
-                    if (DecorRules.TryRock(_gen, gx, gz, _weights, out var r))
+                    if (DecorRules.TryRock(_gen, gx, gz, out var r))
                         layer.Mesh.SetInstanceTransform(i, TileBuilder.RockTransform(r, LocalGround(key, r.X, r.Ground, r.Z)));
                 }
-                else if (DecorRules.TryTree(_gen, gx, gz, _weights, out var t))
+                else if (DecorRules.TryTree(_gen, gx, gz, out var t))
                 {
                     layer.Mesh.SetInstanceTransform(i, TileBuilder.TreeTransform(t, LocalGround(key, t.X, t.Ground, t.Z)));
                 }
@@ -539,8 +541,8 @@ public partial class TerrainStreamer : Node3D
     static StumpLayer CreateStumps(Tile tile)
     {
         int capacity = 0;
-        for (int kind = TileBuilder.ConiferKind; kind <= TileBuilder.BroadleafKind; kind++)
-            capacity += tile.Layers[kind]?.Base.Count ?? 0;
+        for (int kind = 0; kind < TreeKinds.LayerCount; kind++)
+            if (kind != TileBuilder.RockKind) capacity += tile.Layers[kind]?.Base.Count ?? 0;
         var mm = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -902,7 +904,7 @@ public partial class TerrainStreamer : Node3D
             mm.Buffer = l.Buffer;
             var node = new MultiMeshInstance3D
             {
-                Name = FarNames[kind],
+                Name = FarName(kind),
                 Multimesh = mm,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             };
@@ -956,7 +958,7 @@ public partial class TerrainStreamer : Node3D
         for (int kind = 0; kind < d.Decor.Length; kind++)
         {
             var list = d.Decor[kind];
-            if (list.Count == 0) continue;
+            if (list == null) continue;
             var mm = new MultiMesh
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -978,7 +980,7 @@ public partial class TerrainStreamer : Node3D
                 Mesh = mm,
                 Base = list,
                 Ids = ids.Count == list.Count ? ids : null, // without ids the instances cannot change
-                Trees = kind < d.TreeSpots.Length ? d.TreeSpots[kind] : null,
+                Trees = d.TreeSpots[kind],
                 Rocks = kind == TileBuilder.RockKind ? d.RockSpots : null,
             };
         }

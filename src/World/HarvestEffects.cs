@@ -401,7 +401,7 @@ public partial class HarvestEffects : Node3D
     Proxy Create(ResourceNode node, float unitsLeftRatio)
     {
         bool tree = node.IsTree;
-        int kind = tree ? (node.Tree.Conifer ? TileBuilder.ConiferKind : TileBuilder.BroadleafKind) : TileBuilder.RockKind;
+        int kind = tree ? (int)node.Tree.Kind : TileBuilder.RockKind;
         var mesh = Decorations.Get(kind);
         // Same colour as the MultiMesh instance: there the instance colour multiplies the
         // (linear) albedo through COLOR; here it is baked into the albedo colour.
@@ -618,7 +618,7 @@ public partial class HarvestEffects : Node3D
         EnsureResources();
         bool conifer = p.Node.Tree.Conifer;
         float s = p.Node.Tree.Scale;
-        var baseCol = conifer ? new Color(0.2f, 0.38f, 0.21f) : new Color(0.38f, 0.56f, 0.24f);
+        var baseCol = Decorations.LeafColor(p.Node.Tree.Kind);
         var particles = new CpuParticles3D
         {
             Name = "Leaves",
@@ -670,7 +670,7 @@ public partial class HarvestEffects : Node3D
         double cx = p.X + p.Away.X * dc, cz = p.Z + p.Away.Z * dc;
         float gc = ViewAlive && _view.Generator != null ? Mathf.Max(_view.Generator.Height(cx, cz), 0f) : p.Ground;
         bool conifer = p.Node.Tree.Conifer;
-        var leafCol = conifer ? new Color(0.2f, 0.38f, 0.21f) : new Color(0.38f, 0.56f, 0.24f);
+        var leafCol = Decorations.LeafColor(p.Node.Tree.Kind);
         var leaves = new CpuParticles3D
         {
             Name = "ImpactLeaves",

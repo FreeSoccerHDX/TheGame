@@ -12,7 +12,7 @@ namespace Gnomeworks.World;
 public static class PlantedTrees
 {
     /// <summary>Like <see cref="DecorRules.TryTree"/>, but a planted tree of the cell wins (null changes: natural only).</summary>
-    public static bool TryTree(WorldGenerator gen, WorldChanges changes, long gx, long gz, Span<float> w, out TreeSpot tree)
+    public static bool TryTree(WorldGenerator gen, WorldChanges changes, long gx, long gz, out TreeSpot tree)
     {
         if (changes != null && changes.TryGet(new ResourceId(ResourceKind.Tree, gx, gz), out var s) && s.Plant != null)
         {
@@ -21,7 +21,7 @@ public static class PlantedTrees
             tree = SpotOf(gen, gx, gz, s.Plant);
             return true;
         }
-        return DecorRules.TryTree(gen, gx, gz, w, out tree);
+        return DecorRules.TryTree(gen, gx, gz, out tree);
     }
 
     /// <summary>The decoration spot of a planted tree (ground from the generator, turn from the cell).</summary>
@@ -34,7 +34,7 @@ public static class PlantedTrees
             X = p.X,
             Z = p.Z,
             Ground = gen?.Height(p.X, p.Z) ?? 0f,
-            Conifer = p.Conifer,
+            Kind = p.Kind,
             Scale = p.Scale,
             Stretch = 0.95f + (float)SplitMix64.Unit(h, 2) * 0.15f,
             Angle = (float)(SplitMix64.Unit(h, 0) * Math.PI * 2.0),

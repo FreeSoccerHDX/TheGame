@@ -13,9 +13,11 @@ uniform float macro_strength = 0.24;
 uniform float blend_sharpness = 2.0;
 uniform float second_scale_mix = 0.42; // second sample at 4x period breaks up visible tiling
 uniform float saturation = 0.86;
-// 0.19 seasons (SeasonLook): rgb = tint of the vegetation layers (grass, forest floor, dry grass, tundra),
-// a = snow cover 0..1 on flat ground. Registered at runtime before this shader loads.
+// Seasons (SeasonLook): rgb = tint of grass and forest floor, a = snow cover 0..1 on flat ground. Savanna grass (2),
+// sand (3) and jungle floor (7) keep their look all year. Registered at runtime before this shader loads.
 global uniform vec4 season_ground;
+// Frozen water of the snow land lies at this height (BiomeRules.IceLevel).
+uniform float ice_level = 0.08;
 
 // Per-layer colour correction (rock slightly warmer so sky light does not turn it blue).
 const vec3 LAYER_TINT[8] = vec3[8](
@@ -50,19 +52,21 @@ void fragment() {
 		float b = pow(w[i], blend_sharpness) * (0.35 + h);
 		col += s * b;
 		total += b;
-		if (i == 0 || i == 1 || i == 2 || i == 7) {
+		if (i == 0 || i == 1) {
 			veg += b;
 		}
 	}
 	col /= max(total, 0.0001);
-	// 0.19 seasons: vegetation colour, then snow on flat ground (broken up by the macro noise).
+	// Seasons: vegetation colour, then snow on flat ground (broken up by the macro noise).
 	col = mix(col, col * season_ground.rgb, veg / max(total, 0.0001));
-	if (season_ground.a > 0.001) {
+	float cool = w[0] + w[1] + w[5], hot = w[2] + w[3] + w[7];
+	float winter = season_ground.a * (cool + hot > 0.001 ? cool / (cool + hot) : 1.0);
+	if (winter > 0.001) {
 		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		vec3 snow = mix(texture(ground_tex, vec3(uv, 5.0)).rgb, texture(ground_tex, vec3(uv_large, 5.0)).rgb, second_scale_mix);
 		float n = texture(macro_noise, v_world.xz / (macro_period * 0.5)).r;
 		float flat_ground = smoothstep(0.6, 0.85, wn.y);
-		float cover = flat_ground * smoothstep(n * 0.6, n * 0.6 + 0.3, season_ground.a); // thin snow first in patches
+		float cover = flat_ground * smoothstep(n * 0.6, n * 0.6 + 0.3, winter); // thin snow first in patches
 		col = mix(col, snow * 1.02, cover);
 	}
 
@@ -72,7 +76,20 @@ void fragment() {
 	float lum = dot(col, vec3(0.299, 0.587, 0.114));
 	col = mix(vec3(lum), col, saturation);
 
+	// Ice: clear blue plates with pale cracks, half covered by snow drifts.
+	float ice = smoothstep(0.3, 0.6, w[5]) * (1.0 - smoothstep(0.02, 0.06, abs(v_world.y - ice_level)));
+	if (ice > 0.001) {
+		float c1 = texture(macro_noise, v_world.xz / 32.0).r;
+		float c2 = texture(macro_noise, v_world.xz / 16.0 + vec2(0.19, 0.53)).r;
+		float crack = max(1.0 - smoothstep(0.0, 0.018, abs(c1 - 0.5)), 0.7 * (1.0 - smoothstep(0.0, 0.014, abs(c2 - 0.42))));
+		vec3 plate = mix(vec3(0.30, 0.52, 0.68), vec3(0.50, 0.72, 0.84), m2);
+		float drift = smoothstep(0.52, 0.72, m1 * 0.6 + c2 * 0.4);
+		vec3 frozen = mix(mix(plate, vec3(0.80, 0.91, 0.97), crack * 0.75), col, drift * 0.85);
+		col = mix(col, frozen, ice);
+		ice *= 1.0 - drift;
+	}
+
 	ALBEDO = col;
-	ROUGHNESS = 0.93;
-	SPECULAR = 0.25;
+	ROUGHNESS = mix(0.93, 0.22, ice);
+	SPECULAR = mix(0.25, 0.6, ice);
 }

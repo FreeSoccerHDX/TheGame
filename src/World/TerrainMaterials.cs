@@ -9,7 +9,7 @@ public static class TerrainMaterials
     static readonly string[] GroundFiles =
     {
         "ground_00_gras", "ground_01_waldboden", "ground_02_trockengras", "ground_03_sand",
-        "ground_04_fels", "ground_05_schnee", "ground_06_erde", "ground_07_tundra",
+        "ground_04_fels", "ground_05_schnee", "ground_06_erde", "ground_07_dschungel",
     };
 
     const string TextureDir = "res://assets/textures/";

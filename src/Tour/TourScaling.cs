@@ -226,7 +226,7 @@ public partial class Main
             var changes = new WorldChanges(o.Seed) { Now = 1000 };
             var a = new GameAuthority(changes, new PileStore(), new Gnomeworks.World.ResourceFieldLookup(new Gnomeworks.World.ResourceField(gen, changes)))
             {
-                GroundAt = (x, z) => gen.Height(x, z), Village = new VillageStore(), Tech = new TechStore(), Settlements = gen.Factions,
+                GroundAt = (x, z) => gen.Height(x, z), BiomeAt = gen.Biomes.At, Village = new VillageStore(), Tech = new TechStore(), Settlements = gen.Factions,
                 FactionStates = new FactionStore(), WorldEvents = new WorldEventStore(), EnemySpawning = false, Events = new EventBus(),
             };
             var r = LoadBench.Run(a, o, (x, z) => gen.Height(x, z), gen.FindSpawn());

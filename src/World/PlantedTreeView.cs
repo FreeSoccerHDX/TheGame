@@ -25,7 +25,7 @@ public partial class PlantedTreeView : Node3D
     readonly Dictionary<ResourceId, ResourceState> _states = new();
     readonly HashSet<ResourceId> _hidden = new();
     readonly Dictionary<ResourceId, (Node3D Node, int Stage)> _saplings = new();
-    readonly MultiMeshInstance3D[] _layers = new MultiMeshInstance3D[3]; // conifer, broadleaf, stump
+    readonly MultiMeshInstance3D[] _layers = new MultiMeshInstance3D[TreeKinds.LayerCount]; // index = TreeKind / StumpLayer; made when first used
     Node3D _saplingRoot;
     bool _dirty = true;
     long _originX = long.MinValue, _originZ = long.MinValue;
@@ -53,17 +53,6 @@ public partial class PlantedTreeView : Node3D
         if (_changes == null) return;
         _saplingRoot = new Node3D { Name = "Saplings" };
         AddChild(_saplingRoot);
-        for (int i = 0; i < 3; i++)
-        {
-            var mm = new MultiMesh
-            {
-                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                UseColors = true,
-                Mesh = Decorations.Get(i == 0 ? TileBuilder.ConiferKind : i == 1 ? TileBuilder.BroadleafKind : TileBuilder.StumpKind),
-            };
-            _layers[i] = new MultiMeshInstance3D { Name = i == 2 ? "Stumps" : i == 0 ? "Conifers" : "Broadleaves", Multimesh = mm };
-            AddChild(_layers[i]);
-        }
         foreach (var (id, s) in _changes.Find((id, s) => s.Plant != null)) _states[id] = s;
         _changes.Changed += OnChanged;
         TerrainStreamer.ProxyHiddenChanged += OnProxyHidden;
@@ -204,11 +193,11 @@ public partial class PlantedTreeView : Node3D
             var ground = new Vector3((float)(spot.X - _view.OriginX), spot.Ground, (float)(spot.Z - _view.OriginZ));
             if (s.Status == NodeStatus.Active)
             {
-                if (!_hidden.Contains(id)) trees.Add((p.Conifer ? 0 : 1, TileBuilder.TreeTransform(spot, ground), spot.Tint));
+                if (!_hidden.Contains(id)) trees.Add(((int)p.Kind, TileBuilder.TreeTransform(spot, ground), spot.Tint));
             }
             else if (ForestryRules.ShowsStump(s))
             {
-                trees.Add((2, TileBuilder.StumpTransform(spot, ground), TileBuilder.StumpColor(spot)));
+                trees.Add((TileBuilder.StumpKind, TileBuilder.StumpTransform(spot, ground), TileBuilder.StumpColor(spot)));
             }
         }
         foreach (var id in new List<ResourceId>(_saplings.Keys))
@@ -217,11 +206,12 @@ public partial class PlantedTreeView : Node3D
             _saplings[id].Node.QueueFree();
             _saplings.Remove(id);
         }
-        int[] counts = new int[3];
+        int[] counts = new int[TreeKinds.LayerCount];
         foreach (var t in trees) counts[t.Kind]++;
-        for (int k = 0; k < 3; k++)
+        for (int k = 0; k < counts.Length; k++)
         {
-            var mm = _layers[k].Multimesh;
+            if (counts[k] == 0 && _layers[k] == null) continue;
+            var mm = Layer(k).Multimesh;
             mm.InstanceCount = counts[k];
             int i = 0;
             foreach (var t in trees)
@@ -233,8 +223,22 @@ public partial class PlantedTreeView : Node3D
             }
         }
         SaplingCount = saplings;
-        TreeCount = counts[0] + counts[1];
-        StumpCount = counts[2];
+        StumpCount = counts[TileBuilder.StumpKind];
+        TreeCount = trees.Count - StumpCount;
+    }
+
+    MultiMeshInstance3D Layer(int kind)
+    {
+        if (_layers[kind] != null) return _layers[kind];
+        var mm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            Mesh = Decorations.Get(kind),
+        };
+        _layers[kind] = new MultiMeshInstance3D { Name = "Layer" + kind, Multimesh = mm };
+        AddChild(_layers[kind]);
+        return _layers[kind];
     }
 
     Node3D MakeSapling(TreePlant p, int stage)

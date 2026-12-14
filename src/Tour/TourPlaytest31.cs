@@ -64,7 +64,7 @@ public partial class Main
             for (long gz = (long)Math.Floor((ez - 16) / DecorRules.TreeGrid); gz <= (long)Math.Floor((ez + 16) / DecorRules.TreeGrid); gz++)
             for (long gx = (long)Math.Floor((ex - 16) / DecorRules.TreeGrid); gx <= (long)Math.Floor((ex + 16) / DecorRules.TreeGrid); gx++)
             {
-                if (!DecorRules.TryTree(gen, gx, gz, w, out var t)) continue;
+                if (!DecorRules.TryTree(gen, gx, gz, out var t)) continue;
                 double v = (t.X - ex) * fx + (t.Z - ez) * fz, u = Math.Abs((t.X - ex) * fz - (t.Z - ez) * fx);
                 if (v > -1 && v < 10 && u < 3) blocking++;
             }

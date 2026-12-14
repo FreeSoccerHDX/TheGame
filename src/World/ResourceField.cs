@@ -49,7 +49,6 @@ public sealed class ResourceField
     readonly WorldGenerator _gen;
     readonly WorldChanges _changes;
     readonly Dictionary<ResourceId, ResourceNode> _cache = new();
-    readonly float[] _weights = new float[WorldGenerator.MaterialCount];
     readonly HashSet<ResourceId> _seen = new();
     readonly List<ResourceNode> _candidates = new();
 
@@ -214,8 +213,8 @@ public sealed class ResourceField
     {
         if (id.Kind == ResourceKind.Tree)
         {
-            if (!PlantedTrees.TryTree(_gen, _changes, id.GX, id.GZ, _weights, out var tree)) return null; // 0.13: planted trees
-            var def = ResourceDatabase.Get(tree.Conifer ? ResourceDatabase.ConiferTree : ResourceDatabase.BroadleafTree);
+            if (!PlantedTrees.TryTree(_gen, _changes, id.GX, id.GZ, out var tree)) return null; // 0.13: planted trees
+            var def = ResourceDatabase.Get(tree.Info.Resource);
             if (def == null) return null;
             return new ResourceNode
             {
@@ -228,14 +227,14 @@ public sealed class ResourceField
                 MaxUnits = ResourceRules.MaxUnits(def, tree.Scale),
                 RegenPerHour = ResourceRules.RegenPerHour(_changes.Seed, id, def, _changes.RegenMultiplier),
                 BlockRadius = tree.TrunkRadius + 0.04f,
-                PickRadius = (tree.Conifer ? 1.6f : 1.75f) * tree.Scale,
-                PickHeight = (tree.Conifer ? 6.6f : 5.9f) * tree.Scale * tree.Stretch,
+                PickRadius = tree.Info.CrownRadius * tree.Scale,
+                PickHeight = tree.Info.Height * tree.Scale * tree.Stretch,
                 Tree = tree,
             };
         }
         else
         {
-            if (!DecorRules.TryRock(_gen, id.GX, id.GZ, _weights, out var rock)) return null;
+            if (!DecorRules.TryRock(_gen, id.GX, id.GZ, out var rock)) return null;
             var def = ResourceDatabase.Get(ResourceDatabase.Rock);
             if (def == null) return null;
             return new ResourceNode

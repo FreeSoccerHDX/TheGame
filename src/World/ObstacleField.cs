@@ -21,7 +21,6 @@ public sealed class ObstacleField
     readonly WorldGenerator _gen;
     readonly WorldChanges _changes;
     readonly Dictionary<ResourceId, Circle?> _cache = new();
-    readonly float[] _weights = new float[WorldGenerator.MaterialCount];
     readonly BuildingStore _buildings;
     readonly List<(Footprint F, float Top)> _boxes = new();
     bool _boxesDirty = true;
@@ -283,7 +282,7 @@ public sealed class ObstacleField
         Circle? result = null;
         if (id.Kind == ResourceKind.Rock)
         {
-            if (DecorRules.TryRock(_gen, id.GX, id.GZ, _weights, out var r) && r.Scale >= ResourceField.MinBlockingRockScale)
+            if (DecorRules.TryRock(_gen, id.GX, id.GZ, out var r) && r.Scale >= ResourceField.MinBlockingRockScale)
             {
                 float size = 1f;
                 if (_changes != null && _changes.TryGet(id, out var state))
@@ -296,7 +295,7 @@ public sealed class ObstacleField
                 if (r.Scale * size >= ResourceField.MinBlockingRockScale) result = new Circle(r.X, r.Z, r.Scale * size * 1.05f);
             }
         }
-        else if (PlantedTrees.TryTree(_gen, _changes, id.GX, id.GZ, _weights, out var t)
+        else if (PlantedTrees.TryTree(_gen, _changes, id.GX, id.GZ, out var t)
                  && !(_changes != null && _changes.TryGet(id, out var ts) && ts.Cleared)) // 0.13: planted trees; a cleared stump is free ground
         {
             // Standing tree or stump: the trunk circle stays.

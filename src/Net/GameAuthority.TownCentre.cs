@@ -34,7 +34,7 @@ public sealed partial class GameAuthority
             return;
         }
         var s = b.Food ??= new FoodState();
-        s.Progress = Math.Max(0, s.Progress) + dt * VillageRules.WellWaterPerSecond;
+        s.Progress = Math.Max(0, s.Progress) + dt * VillageRules.WellWaterPerSecond * BiomeRules.WellOutput(BiomeHere(b.X, b.Z));
         int n = Math.Min((int)s.Progress, free);
         if (n <= 0) return;
         s.Progress -= n;

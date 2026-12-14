@@ -1060,8 +1060,10 @@ public sealed partial class GameAuthority
                 if (!CombatRules.SpawnAllowed(x, z, Changes.Now, buildings, Ground(x, z), WaterLevel, rules)) continue;
                 if (_players.Values.Any(o => Dist(o.X, o.Z, x, z) < rules.MinDistance)) continue;
                 if (Ground(p.X, p.Z) > WaterLevel && !OnFoot(x, z, p.X, p.Z)) continue; // 0.40: not across the water
+                var biome = BiomeHere(x, z);
+                if (!BiomeRules.Wolves(biome)) continue;
                 int trees = Nodes.Near(x, z, rules.ForestRadius).Count(n => n.Id.Kind == ResourceKind.Tree && !Changes.IsDepleted(n.Id));
-                if (trees < rules.ForestTrees) continue;
+                if (trees < rules.ForestTrees * BiomeRules.WolfCoverFactor(biome)) continue;
                 var region = CombatRules.RegionOf(x, z, rules.RegionSize);
                 int pack = rules.PackMin + rng.Next(Math.Max(1, rules.PackMax - rules.PackMin + 1));
                 pack = Math.Min(pack, cap - wolves.GetValueOrDefault(region));

@@ -11,7 +11,7 @@ namespace Gnomeworks.UI;
 
 /// <summary>
 /// Terrain images of the map (0.13), made lazily from the <see cref="WorldGenerator"/> (its public API only:
-/// Height, Climate, Materials, TreeDensity, RockDensity) in square chunks of <see cref="ChunkPx"/> pixels.
+/// Height, Biomes, Materials and the rules of Vegetation) in square chunks of <see cref="ChunkPx"/> pixels.
 /// Level of detail <c>lod</c> has 2^lod metres per pixel. Chunks are rendered on background threads (at most
 /// <see cref="MaxJobs"/> at a time, nearest to the view centre first), turned into textures on the main thread in
 /// <see cref="Process"/> and kept until <see cref="MaxChunks"/> is exceeded (least recently drawn go first).
@@ -229,20 +229,6 @@ public sealed class MapTerrain : IDisposable
     static readonly Color IronColor = new(0.90f, 0.50f, 0.22f), IronRich = new(0.78f, 0.14f, 0.04f); // 0.34
     static readonly Color CoalColor = new(0.30f, 0.30f, 0.32f), CoalRich = new(0.05f, 0.05f, 0.06f); // 0.34
 
-    /// <summary>Colour of a ground material of the generator (unknown materials: grey).</summary>
-    static Color MaterialColor(int m) => m switch
-    {
-        WorldGenerator.Grass => new Color(0.45f, 0.60f, 0.28f),
-        WorldGenerator.Forest => new Color(0.24f, 0.42f, 0.19f),
-        WorldGenerator.DryGrass => new Color(0.72f, 0.66f, 0.38f),
-        WorldGenerator.Sand => new Color(0.87f, 0.80f, 0.57f),
-        WorldGenerator.Rock => new Color(0.52f, 0.50f, 0.48f),
-        WorldGenerator.Snow => new Color(0.94f, 0.95f, 0.97f),
-        WorldGenerator.Dirt => new Color(0.54f, 0.42f, 0.28f),
-        WorldGenerator.Tundra => new Color(0.56f, 0.59f, 0.48f),
-        _ => new Color(0.55f, 0.55f, 0.55f),
-    };
-
     /// <summary>
     /// Biome (RGB8) and resource (RGBA8) pixels of one chunk. Heights on a grid with a one-pixel border
     /// give the slope and the hill shading (light from the north-west).
@@ -267,11 +253,13 @@ public sealed class MapTerrain : IDisposable
 
         int mats = WorldGenerator.MaterialCount;
         var palette = new Color[mats];
-        for (int m = 0; m < mats; m++) palette[m] = MaterialColor(m);
+        for (int m = 0; m < mats; m++) palette[m] = new Color(WorldPreview.Palette(m).R, WorldPreview.Palette(m).G, WorldPreview.Palette(m).B);
+        var ice = new Color(WorldPreview.Ice.R, WorldPreview.Ice.G, WorldPreview.Ice.B);
         var biome = new byte[ChunkPx * ChunkPx * 3];
         var res = new byte[ChunkPx * ChunkPx * 4];
         var iron = new byte[ChunkPx * ChunkPx * 4]; // 0.34: rust red, stronger the richer (IronRules.Share); faint off rock and slopes
         Span<float> w = stackalloc float[mats];
+        Span<float> bw = stackalloc float[Gnomeworks.Game.BiomeRules.Count];
         // Coarse levels smooth the slopes: shade them a little more. Fine levels take the slope over ±2 pixels,
         // so the small bumps of the detail noise do not show as a blotchy pattern.
         float shadeGain = 0.65f + lod * 0.22f;
@@ -295,12 +283,13 @@ public sealed class MapTerrain : IDisposable
                     col = ShallowWater.Lerp(DeepWater, Mathf.Clamp(-hc / 45f, 0f, 1f));
                     col = col.Lerp(new Color(0.45f, 0.66f, 0.72f), Mathf.Clamp(1f + hc / 1.5f, 0f, 1f) * 0.5f); // bright shore line
                 }
+                else if (WorldGenerator.IsIce(hc)) col = ice * (0.97f + 0.06f * ((px * 7 + py * 13) % 5 == 0 ? 1f : 0f));
                 else
                 {
                     float slope = 1f - 1f / Mathf.Sqrt(1f + dx * dx + dz * dz);
                     steep = slope;
-                    gen.Climate(x, z, hc, out float t, out float m);
-                    gen.Materials(x, z, hc, slope, t, m, w);
+                    gen.Biomes.Weights(x, z, bw);
+                    gen.Materials(x, z, hc, slope, bw, w);
                     float r = 0, g = 0, b = 0;
                     for (int k = 0; k < mats; k++)
                     {
@@ -310,8 +299,8 @@ public sealed class MapTerrain : IDisposable
                     }
                     float lift = 0.92f + Mathf.Clamp(hc / 160f, 0f, 0.18f);
                     col = new Color(r * shade * lift, g * shade * lift, b * shade * lift);
-                    tree = gen.TreeDensity(x, z, w, hc, slope);
-                    rock = WorldGenerator.RockDensity(w, hc);
+                    tree = (float)Gnomeworks.Game.Vegetation.TreeCover(gen, bw, x, z, hc, slope);
+                    rock = (float)Gnomeworks.Game.Vegetation.RockCover(hc, slope);
                 }
                 int bi = (py * ChunkPx + px) * 3;
                 biome[bi] = ToByte(col.R);

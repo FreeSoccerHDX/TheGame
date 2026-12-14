@@ -7,20 +7,22 @@ namespace Gnomeworks.World;
 /// Tree crowns (surface 1 of the conifer and broadleaf meshes) use the canopy shader
 /// (shaders/canopy_crown.gdshader): same look as the other parts, plus <see cref="CanopyFade"/>.
 /// </remarks>
-public static class Decorations
+public static partial class Decorations
 {
     const string CrownShaderPath = "res://shaders/canopy_crown.gdshader";
 
-    static Mesh _conifer, _broadleaf, _rock, _stump;
+    static readonly Mesh[] Meshes = new Mesh[Gnomeworks.Game.TreeKinds.LayerCount];
     static Shader _crownShader;
     static bool _crownShaderTried;
 
-    public static Mesh Get(int kind) => kind switch
+    /// <summary>Near mesh of a decoration layer (TreeKind, TileBuilder.RockKind, TileBuilder.StumpKind).</summary>
+    public static Mesh Get(int kind) => Meshes[kind] ??= kind switch
     {
-        TileBuilder.ConiferKind => _conifer ??= BuildConifer(),
-        TileBuilder.BroadleafKind => _broadleaf ??= BuildBroadleaf(),
-        TileBuilder.StumpKind => _stump ??= BuildStump(),
-        _ => _rock ??= BuildRock(),
+        TileBuilder.RockKind => BuildRock(),
+        TileBuilder.StumpKind => BuildStump(),
+        (int)Gnomeworks.Game.TreeKind.Conifer => BuildConifer(),
+        (int)Gnomeworks.Game.TreeKind.Broadleaf => BuildBroadleaf(),
+        _ => BuildBiomePlant((Gnomeworks.Game.TreeKind)kind),
     };
 
     static StandardMaterial3D Mat(Color albedo, float roughness = 0.9f) => new()

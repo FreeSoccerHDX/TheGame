@@ -1,3 +1,4 @@
+// Trees and bushes of the biomes: src/Game/Biomes.cs (TreeKinds); "resource.bush.*" are cut by hand only, woodcutters leave them.
 // Harvestable natural resources (concept 6.8; K17: an exhausted node is gone for good;
 // K18: a felled tree's units never come back; 0.34: its sapling takes root if left lying in the bag 5–10 min, ForestryRules.PileSproutAt).
 // Format: an object {"resources": [...]} (a bare array is accepted as well). JSON with comments.
@@ -53,6 +54,128 @@
         { "item": "item.sticks", "min": 1, "max": 3 },
         { "item": "item.resin", "min": 1, "max": 2, "chance": 0.5 },
         { "item": "item.sapling_conifer", "min": 1, "max": 1 }, // 0.34: always one (it takes root if left lying, ForestryRules.PileSproutAt)
+      ],
+      "regenPerHourMin": 0,
+      "regenPerHourMax": 0,
+    },
+    {
+      "id": "resource.tree.savanna",
+      "name": "Schirmbaum",
+      "verb": "fällen",
+      "toolClass": "axe",
+      "secondsPerUnit": 0.9,
+      "unitsBase": 1,
+      "unitsPerScale": 4,
+      "perUnit": [
+        { "item": "item.wood", "min": 1, "max": 2 },
+      ],
+      "onDepleted": [
+        { "item": "item.sticks", "min": 3, "max": 5 },
+        { "item": "item.sapling_broadleaf", "min": 1, "max": 1 },
+      ],
+      "regenPerHourMin": 0,
+      "regenPerHourMax": 0,
+    },
+    {
+      "id": "resource.tree.jungle",
+      "name": "Urwaldriese",
+      "verb": "fällen",
+      "toolClass": "axe",
+      "secondsPerUnit": 0.9,
+      "unitsBase": 3,
+      "unitsPerScale": 5,
+      "perUnit": [
+        { "item": "item.wood", "min": 1, "max": 2 },
+      ],
+      "onDepleted": [
+        { "item": "item.sticks", "min": 2, "max": 4 },
+        { "item": "item.sapling_broadleaf", "min": 1, "max": 1 },
+      ],
+      "regenPerHourMin": 0,
+      "regenPerHourMax": 0,
+    },
+    {
+      "id": "resource.tree.palm",
+      "name": "Palme",
+      "verb": "fällen",
+      "toolClass": "axe",
+      "secondsPerUnit": 0.8,
+      "unitsBase": 1,
+      "unitsPerScale": 3,
+      "perUnit": [
+        { "item": "item.wood", "min": 1, "max": 2 },
+      ],
+      "onDepleted": [
+        { "item": "item.brushwood", "min": 1, "max": 2 },
+        { "item": "item.sapling_broadleaf", "min": 1, "max": 1 },
+      ],
+      "regenPerHourMin": 0,
+      "regenPerHourMax": 0,
+    },
+    {
+      "id": "resource.bush.jungle",
+      "name": "Dschungelbusch",
+      "verb": "schneiden",
+      "toolClass": "axe",
+      "secondsPerUnit": 0.6,
+      "unitsBase": 1,
+      "unitsPerScale": 1,
+      "perUnit": [
+        { "item": "item.sticks", "min": 1, "max": 2 },
+      ],
+      "onDepleted": [
+        { "item": "item.brushwood", "min": 1, "max": 2 },
+      ],
+      "regenPerHourMin": 0,
+      "regenPerHourMax": 0,
+    },
+    {
+      "id": "resource.bush.fern",
+      "name": "Riesenfarn",
+      "verb": "schneiden",
+      "toolClass": "axe",
+      "secondsPerUnit": 0.5,
+      "unitsBase": 1,
+      "unitsPerScale": 1,
+      "perUnit": [
+        { "item": "item.brushwood", "min": 1, "max": 1 },
+      ],
+      "onDepleted": [
+        { "item": "item.sticks", "min": 1, "max": 1, "chance": 0.5 },
+      ],
+      "regenPerHourMin": 0,
+      "regenPerHourMax": 0,
+    },
+    {
+      "id": "resource.bush.cactus",
+      "name": "Kaktus",
+      "verb": "schneiden",
+      "toolClass": "axe",
+      "secondsPerUnit": 0.7,
+      "unitsBase": 1,
+      "unitsPerScale": 1,
+      "perUnit": [
+        { "item": "item.brushwood", "min": 1, "max": 1 },
+      ],
+      "onDepleted": [
+        { "item": "item.sticks", "min": 1, "max": 1, "chance": 0.5 },
+      ],
+      "regenPerHourMin": 0,
+      "regenPerHourMax": 0,
+    },
+    {
+      "id": "resource.bush.dry",
+      "name": "Trockenstrauch",
+      "verb": "schneiden",
+      "toolClass": "axe",
+      "secondsPerUnit": 0.5,
+      "unitsBase": 1,
+      "unitsPerScale": 1,
+      "perUnit": [
+        { "item": "item.sticks", "min": 1, "max": 2 },
+      ],
+      "onDepleted": [
+        { "item": "item.sticks", "min": 1, "max": 1 },
       ],
       "regenPerHourMin": 0,
       "regenPerHourMax": 0,

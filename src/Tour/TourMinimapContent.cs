@@ -167,7 +167,6 @@ public partial class Main
     {
         var gen = _world?.Generator;
         if (gen == null) return null;
-        Span<float> w = stackalloc float[WorldGenerator.MaterialCount];
         (ResourceId, double, double)? best = null;
         double bestD = double.MaxValue;
         long g0x = (long)Math.Floor((x - maxR) / DecorRules.TreeGrid), g1x = (long)Math.Floor((x + maxR) / DecorRules.TreeGrid);
@@ -176,7 +175,7 @@ public partial class Main
             for (long gx = g0x; gx <= g1x; gx++)
             {
                 var id = new ResourceId(ResourceKind.Tree, gx, gz);
-                if (_session.Changes.TryGet(id, out _) || !DecorRules.TryTree(gen, gx, gz, w, out var t)) continue;
+                if (_session.Changes.TryGet(id, out _) || !DecorRules.TryTree(gen, gx, gz, out var t)) continue;
                 double d = Dist(t.X, t.Z, x, z);
                 if (d < minR || d > maxR || d >= bestD) continue;
                 bestD = d;

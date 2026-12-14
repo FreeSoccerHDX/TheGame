@@ -25,7 +25,7 @@ public sealed class FarLayerData
 public sealed class FarTileData
 {
     public TileKey Key;
-    public readonly FarLayerData[] Layers = new FarLayerData[3];
+    public readonly FarLayerData[] Layers = new FarLayerData[TreeKinds.LayerCount];
     /// <summary>Rocks built smaller than full size (partly mined; regeneration may still change them).</summary>
     public List<ResourceId> ShrunkRocks;
     public double BuildMs;
@@ -41,7 +41,7 @@ public sealed class FarTileData
 /// into the ground when the camera distance passes it, so the forest thins out smoothly instead
 /// of ending at tile borders.
 /// </summary>
-public static class FarDecor
+public static partial class FarDecor
 {
     /// <summary>Trees get far meshes from this tile level on (finer levels show the near meshes).</summary>
     public const int TreeMinLevel = TileBuilder.TreeMaxLevel + 1;
@@ -71,33 +71,38 @@ public static class FarDecor
     {
         var sw = Stopwatch.StartNew();
         var data = new FarTileData { Key = key };
-        Span<float> w = stackalloc float[WorldGenerator.MaterialCount];
         long x0 = key.WorldX, z0 = key.WorldZ;
         int size = key.Size;
 
-        var builders = _builders ??= new[] { new Builder(), new Builder(), new Builder() };
+        var builders = _builders ??= new Builder[TreeKinds.LayerCount];
         if (key.Level >= TreeMinLevel)
         {
-            var conifers = builders[TileBuilder.ConiferKind].Reset();
-            var broadleaves = builders[TileBuilder.BroadleafKind].Reset();
+            Span<bool> used = stackalloc bool[TreeKinds.LayerCount];
             long gx0 = x0 / DecorRules.TreeGrid, gz0 = z0 / DecorRules.TreeGrid;
             int span = size / DecorRules.TreeGrid;
             for (int j = 0; j < span; j++)
             for (int i = 0; i < span; i++)
             {
                 long gx = gx0 + i, gz = gz0 + j;
-                if (!DecorRules.TryTree(gen, gx, gz, w, out var tree)) continue;
+                if (!DecorRules.TryTree(gen, gx, gz, out var tree)) continue;
                 var t = TileBuilder.TreeTransform(tree, new Vector3((float)(tree.X - x0), tree.Ground, (float)(tree.Z - z0)));
-                (tree.Conifer ? conifers : broadleaves).Add(t, tree.Tint with { A = FadeThreshold(gen.Seed, gx, gz) }, (ushort)(j * span + i),
-                    2.5f * tree.Scale, 7.5f * tree.Scale * tree.Stretch);
+                int kind = (int)tree.Kind;
+                if (!ShownFar(tree.Kind, key.Level)) continue;
+                if (!used[kind])
+                {
+                    used[kind] = true;
+                    (builders[kind] ??= new Builder()).Reset();
+                }
+                builders[kind].Add(t, tree.Tint with { A = FadeThreshold(gen.Seed, gx, gz) }, (ushort)(j * span + i),
+                    1.5f * tree.Info.CrownRadius * tree.Scale, 1.3f * tree.Info.Height * tree.Scale * tree.Stretch);
             }
-            data.Layers[TileBuilder.ConiferKind] = conifers.Finish(TileBuilder.ConiferKind);
-            data.Layers[TileBuilder.BroadleafKind] = broadleaves.Finish(TileBuilder.BroadleafKind);
+            for (int kind = 0; kind < used.Length; kind++)
+                if (used[kind]) data.Layers[kind] = builders[kind].Finish(kind);
         }
 
         if (key.Level >= RockMinLevel)
         {
-            var rocks = builders[TileBuilder.RockKind].Reset();
+            var rocks = (builders[TileBuilder.RockKind] ??= new Builder()).Reset();
             float minScale = MinRockScale(key.Level);
             long gx0 = x0 / DecorRules.RockGrid, gz0 = z0 / DecorRules.RockGrid;
             int span = size / DecorRules.RockGrid;
@@ -105,8 +110,8 @@ public static class FarDecor
             for (int i = 0; i < span; i++)
             {
                 long gx = gx0 + i, gz = gz0 + j;
-                if (minScale > 0f && DecorRules.MaxRockScale(gen.Seed, gx, gz) < minScale) continue;
-                if (!DecorRules.TryRock(gen, gx, gz, w, out var rock) || rock.Scale < minScale) continue;
+                if (minScale > 0f && Vegetation.MaxRockScale(gen.Seed, gx, gz) < minScale) continue;
+                if (!DecorRules.TryRock(gen, gx, gz, out var rock) || rock.Scale < minScale) continue;
                 var t = TileBuilder.RockTransform(rock, new Vector3((float)(rock.X - x0), rock.Ground, (float)(rock.Z - z0)));
                 rocks.Add(t, TileBuilder.RockColor(rock) with { A = FadeThreshold(gen.Seed, gx, gz) }, (ushort)(j * span + i), 1.7f * rock.Scale, 0.9f * rock.Scale);
             }
@@ -124,13 +129,13 @@ public static class FarDecor
     /// <summary>Applies the touched nodes in the tile to the built instances (hidden or shrunk).</summary>
     static void BakeChanges(WorldGenerator gen, TileKey key, WorldChanges changes, FarTileData data)
     {
-        Span<float> w = stackalloc float[WorldGenerator.MaterialCount];
         foreach (var (id, _) in changes.InArea(key.WorldX, key.WorldZ, key.WorldX + key.Size, key.WorldZ + key.Size))
         {
             if (id.Kind == ResourceKind.Tree)
             {
-                for (int kind = TileBuilder.ConiferKind; kind <= TileBuilder.BroadleafKind; kind++)
+                for (int kind = 0; kind < data.Layers.Length; kind++)
                 {
+                    if (kind == TileBuilder.RockKind) continue;
                     var layer = data.Layers[kind];
                     int i = IndexOf(layer, key, id);
                     if (i < 0) continue;
@@ -141,7 +146,7 @@ public static class FarDecor
             }
             var rocks = data.Layers[TileBuilder.RockKind];
             int r = IndexOf(rocks, key, id);
-            if (r < 0 || !DecorRules.TryRock(gen, id.GX, id.GZ, w, out var rock)) continue;
+            if (r < 0 || !DecorRules.TryRock(gen, id.GX, id.GZ, out var rock)) continue;
             float size = TerrainStreamer.RockSize(changes, id, rock);
             if (size <= 0f)
             {
@@ -241,7 +246,7 @@ public static class FarDecor
     // ------------------------------------------------------------------ meshes and material (main thread)
 
     /// <summary>Far meshes by kind × grade (0 = level-3 tiles, 1 = coarser tiles).</summary>
-    static readonly Mesh[] Meshes = new Mesh[6];
+    static readonly Mesh[] Meshes = new Mesh[TreeKinds.LayerCount * 2];
     static Shader _shader;
     static readonly List<ShaderMaterial> Materials = new();
     static (float Begin, float End) _fade = (1250f, 1550f);
@@ -253,13 +258,13 @@ public static class FarDecor
     /// </remarks>
     public static Mesh Get(int kind, int level = TreeMinLevel)
     {
-        kind = Math.Clamp(kind, TileBuilder.ConiferKind, TileBuilder.RockKind);
         int grade = level > TreeMinLevel && kind != TileBuilder.RockKind ? 1 : 0;
         return Meshes[kind * 2 + grade] ??= kind switch
         {
-            TileBuilder.ConiferKind => BuildConifer(grade),
-            TileBuilder.BroadleafKind => BuildBroadleaf(grade),
-            _ => BuildRock(),
+            TileBuilder.RockKind => BuildRock(),
+            (int)TreeKind.Conifer => BuildConifer(grade),
+            (int)TreeKind.Broadleaf => BuildBroadleaf(grade),
+            _ => BuildBiomePlant((TreeKind)kind, grade),
         };
     }
 
@@ -308,6 +313,7 @@ uniform float fade_begin = 1250.0;
 uniform float fade_end = 1550.0;
 // 0.32: the far trees follow the season like the near crowns (canopy_crown.gdshader, SeasonLook): autumn
 // colours, winter brown and snow on top. Rocks: seasonal = 0 (the near rocks stay unchanged too).
+uniform float snow = 0.0;
 uniform float seasonal = 1.0;
 global uniform vec4 season_leaf;
 global uniform float season_leaf_shift;
@@ -338,6 +344,10 @@ void fragment() {
 			turned = mix(turned, vec3(0.9, 0.93, 0.97), season_leaf.a * smoothstep(0.15, 0.65, wn.y));
 		}
 		base = mix(base, turned, crown);
+	}
+	if (part * snow > 0.0) { // snow land: snowy all year
+		vec3 up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		base = mix(base, vec3(0.9, 0.93, 0.97), part * snow * smoothstep(0.15, 0.65, up.y));
 	}
 	ALBEDO = base;
 	ROUGHNESS = mix(roughness_trunk, roughness_crown, part);
@@ -527,8 +537,8 @@ void fragment() {
     /// </summary>
     static Mesh BuildConifer(int grade)
     {
-        var trunk = Near(TileBuilder.ConiferKind, 0, new Color(0.36f, 0.25f, 0.16f), 0.9f);
-        var crown = Near(TileBuilder.ConiferKind, 1, new Color(0.16f, 0.34f, 0.19f), 0.9f);
+        var trunk = Near((int)TreeKind.Conifer, 0, new Color(0.36f, 0.25f, 0.16f), 0.9f);
+        var crown = Near((int)TreeKind.Conifer, 1, new Color(0.16f, 0.34f, 0.19f), 0.9f);
         var mb = new MeshBuilder();
         if (grade == 0)
         {
@@ -555,8 +565,8 @@ void fragment() {
     /// </summary>
     static Mesh BuildBroadleaf(int grade)
     {
-        var trunk = Near(TileBuilder.BroadleafKind, 0, new Color(0.38f, 0.27f, 0.17f), 0.9f);
-        var crown = Near(TileBuilder.BroadleafKind, 1, new Color(0.30f, 0.47f, 0.19f), 0.9f);
+        var trunk = Near((int)TreeKind.Broadleaf, 0, new Color(0.38f, 0.27f, 0.17f), 0.9f);
+        var crown = Near((int)TreeKind.Broadleaf, 1, new Color(0.30f, 0.47f, 0.19f), 0.9f);
         var mb = new MeshBuilder();
         var centre = new Vector3(0.08f, 4.25f, 0f);
         var radii = new Vector3(2.2f, 1.75f, 2.0f);

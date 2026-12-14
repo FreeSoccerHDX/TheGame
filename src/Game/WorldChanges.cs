@@ -493,12 +493,14 @@ public sealed class WorldChanges
         public bool Cleared { get; set; }
     }
 
-    /// <summary>{"x":12.5,"z":-3,"conifer":false,"scale":0.9,"planted":1234,"grown":true}</summary>
+    /// <summary>{"x":12.5,"z":-3,"kind":1,"scale":0.9,"planted":1234,"grown":true}</summary>
     sealed class PlantDto
     {
         public double X { get; set; }
         public double Z { get; set; }
-        public bool Conifer { get; set; }
+        /// <summary>TreeKind.</summary>
+        public int Kind { get; set; }
+        public double Growth { get; set; } = 1;
         public float Scale { get; set; }
         public double Planted { get; set; }
         public bool Grown { get; set; }
@@ -520,7 +522,7 @@ public sealed class WorldChanges
                     Max = s.MaxUnits,
                     Status = s.Status == NodeStatus.Depleted ? StatusDepleted : StatusActive,
                     T = s.LastTime,
-                    Plant = s.Plant == null ? null : new PlantDto { X = s.Plant.X, Z = s.Plant.Z, Conifer = s.Plant.Conifer, Scale = s.Plant.Scale, Planted = s.Plant.Planted, Grown = s.Plant.Grown, Wild = s.Plant.Wild },
+                    Plant = s.Plant == null ? null : new PlantDto { X = s.Plant.X, Z = s.Plant.Z, Kind = (int)s.Plant.Kind, Growth = s.Plant.Growth, Scale = s.Plant.Scale, Planted = s.Plant.Planted, Grown = s.Plant.Grown, Wild = s.Plant.Wild },
                     Cleared = s.Cleared,
                 });
             }
@@ -543,7 +545,8 @@ public sealed class WorldChanges
         double units = status == NodeStatus.Depleted ? 0 : Math.Max(0, n.Units);
         TreePlant plant = null;
         if (n.Plant is { } p && double.IsFinite(p.X) && double.IsFinite(p.Z) && double.IsFinite(p.Planted) && float.IsFinite(p.Scale))
-            plant = new TreePlant(p.X, p.Z, p.Conifer, Math.Clamp(p.Scale, 0.3f, 2f), p.Planted, p.Grown) { Wild = p.Wild };
+            plant = new TreePlant(p.X, p.Z, p.Kind is >= 0 and < TreeKinds.LayerCount && TreeKinds.Plantable((TreeKind)p.Kind) ? (TreeKind)p.Kind : TreeKind.Broadleaf,
+                Math.Clamp(p.Scale, 0.3f, 2f), p.Planted, p.Grown) { Wild = p.Wild, Growth = double.IsFinite(p.Growth) ? Math.Clamp(p.Growth, 0.05, 4) : 1 };
         state = new ResourceState(units, Math.Max(1, n.Max), status, n.T) { Plant = plant, Cleared = n.Cleared && status == NodeStatus.Depleted };
         return true;
     }

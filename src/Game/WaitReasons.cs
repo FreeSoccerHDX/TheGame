@@ -13,6 +13,7 @@ public static class WaitReasons
     public const string Saplings = "Wartet auf Setzlinge";
     public const string EnoughSaplings = "Genug Setzlinge gepflanzt";
     public const string NoSpot = "Kein freier Platz im Bereich";
+    public const string DesertGround = "In der Wüste wachsen keine Bäume";
     public const string StoreFull = "Lager voll";
     public const string NoTree = "Kein Baum im Bereich";
     public const string NoRock = "Kein Stein im Bereich";
@@ -39,6 +40,7 @@ public static class WaitReasons
     {
         Saplings => "Der Förster hat keine Setzlinge.\nTräger bringen sie aus dem Lager, sobald dort welche liegen.\nGefällte Bäume lassen Setzlinge fallen; du kannst auch selbst welche hineinlegen.",
         EnoughSaplings => "Im Bereich wachsen schon genug Setzlinge.\nSobald welche zu Bäumen werden, pflanzt er weiter.",
+        DesertGround => "Der Arbeitsbereich liegt in der Wüste.\nVerschiebe ihn oder baue den Förster in einer anderen Region.",
         NoSpot => "Im Arbeitsbereich ist kein freier Boden für einen Setzling.\nVerschiebe den Arbeitsbereich oder fälle Bäume darin.",
         StoreFull => "Das Lager hat keinen Platz für das, was er bringen würde.\nBaue ein Lagerhaus oder verbrauche Vorräte.",
         FishingRules.TextNoBoat => "Das Boot der Fischerhütte wird noch gebaut oder ist unterwegs.\nSobald es am Steg liegt, fährt er hinaus.", // 0.40
