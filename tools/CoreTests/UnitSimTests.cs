@@ -158,7 +158,10 @@ public static class UnitSimTests
         w.A.UpdatePosition(Far, 10, 0, false);
         Run(w, 2);
         Assert.True(UpsertIds(w.Sink, Far).Contains(near), "catch-up state of the unit on approach");
-        Assert.True(PoseIds(w.Sink, Far).Contains(near), "positions of the unit on approach");
+        // It carries the pose as well; a unit that stands still needs no other message.
+        var told = w.Sink.Events.Where(e => e.To == Far && e.E is UnitUpsertEvent up && up.Unit.Id == near).Select(e => ((UnitUpsertEvent)e.E).Unit).Last();
+        var real = w.A.Units.Get(near);
+        Assert.True(PoseIds(w.Sink, Far).Contains(near) || (Math.Abs(told.X - real.X) < 0.02 && Math.Abs(told.Z - real.Z) < 0.02), "position of the unit on approach");
 
         // The far-away unit's state changes are not sent to anyone near the origin.
         w.Sink.Events.Clear();
