@@ -325,14 +325,16 @@ public partial class WorkplaceSection : PanelContainer
     {
         if (MineRules.IsMine(def))
             return !def.Mine.Veins || _session?.Changes == null
-                ? "Bergwerk – Arbeiter hauen drinnen Stein und bringen ihn ins Lager"
-                : "Bergwerk – Arbeiter hauen drinnen Stein und bringen ihn ins Lager\n" + VeinRules.MineText(MineRules.Vein(def.Mine, _session.Changes.Seed, b, def)); // 0.34: iron or coal
+                ? "Bergwerk – Arbeiter hauen drinnen Stein, Träger holen ihn ab"
+                : "Bergwerk – Arbeiter hauen drinnen Stein, Träger holen ihn ab\n" + VeinRules.MineText(MineRules.Vein(def.Mine, _session.Changes.Seed, b, def)); // 0.34: iron or coal
         if (def.Id == VillageRules.Well) return "Schöpft Wasser für das Dorf (direkt ins Wasserlager).\nDurst? Linksklick auf den Brunnen: dein Held trinkt hier."; // 0.31
         if (World.FisherView.Current?.StatusText(b) is { } fishing) return fishing; // 0.40: boats and fishing ground
         if (def.Id == ToolMakingRules.Toolmaker) return ToolmakerStatus(b); // 0.39
         if (def.Id == WeaponRules.Smith) return SmithStatus(b); // 0.34
         if (SmeltRules.Is(def.Id)) return SmeltStatus(b, carriers); // 0.39
         if (def.Id == Net.PowerRules.SteamEngine) return SteamStatus(b, carriers); // 0.40
+        if (b.Food?.Working != true && TransportRules.FullOutput(b, def) is { } full)
+            return carriers.TryGetValue(full, out int away) && away > 0 ? $"Ausgang voll – {away} Träger unterwegs" : TransportRules.TextOutputFull;
         var recipe = WorkRecipe.Of(def.Id);
         if (recipe != null && b.Food?.Working == true)
             return def.Id == FoodRules.Mill ? "Mahlt Getreide und backt Brot" : SawmillRules.StatusText(b);
@@ -403,20 +405,20 @@ public partial class WorkplaceSection : PanelContainer
         if (lack.Count == 0) return here == null ? ToolMakingRules.TextIdle : ToolMakingRules.TextFull;
         string names = string.Join(", ", lack.Select(c => ItemDatabase.NameOf(c.Item)));
         return lack.Any(c => Stock(c.Item) < c.Amount) ? $"Wartet auf Material ({names}) – im Dorflager fehlt es"
-            : here != null ? $"Wartet auf Material ({names}) – Träger oder er selbst holen es aus dem Dorflager" : ToolMakingRules.TextIdle;
+            : here != null ? $"Wartet auf Material ({names}) – ein Träger muss es aus dem Dorflager bringen" : ToolMakingRules.TextIdle;
     }
 
     /// <summary>A short hint of what is special about the building ("" = none; the description is the tooltip).</summary>
     static string DetailOf(BuildingDef def) => def.Id switch
     {
         FoodRules.Forester => "Auf Arbeiter-Stufe 0–1 holt der Förster Setzlinge aus Beuteln gefällter Bäume in der Nähe selbst.",
-        FoodRules.Mill => "Der Müller mahlt drinnen und kommt zum Tragen heraus.",
+        FoodRules.Mill => "Der Müller mahlt drinnen. Getreide und Brot bringen Träger.",
         FoodRules.Fisher => "Tiefes Wasser gibt mehr Fisch, weite Wege kosten Zeit. Viel befischte Stellen erholen sich nach einigen Minuten.", // 0.40
-        SawmillRules.Sawmill => "Träger holen das Holz selbst aus dem Dorflager und bringen die Bretter hin.",
+        SawmillRules.Sawmill => "Träger bringen das Holz aus dem Dorflager und holen die Bretter ab.",
         WeaponRules.Smith => "Schmiedet immer die Waffe, von der im Dorflager am wenigsten liegt (bis " + WeaponRules.StockCap + " je Sorte):\n" + string.Join("\n", WeaponRules.RecipeLines()), // 0.34
         SmeltRules.Kiln => $"4 Holz brennen {4 * SmeltRules.BurnSeconds(SmeltRules.Wood):0} s, 3 Holzkohle {3 * SmeltRules.BurnSeconds(SmeltRules.Charcoal):0} s.", // 0.39
         ToolMakingRules.Toolmaker => ToolMakingRules.TextDetail + "\n" + string.Join("\n", WeaponRules.RecipeLines(def.Id)), // 0.39
-        _ when MineRules.IsMine(def) => "Die Bergleute arbeiten drinnen und tragen jede Ladung ins Lager.",
+        _ when MineRules.IsMine(def) => "Die Bergleute arbeiten drinnen. Träger holen die Ladungen ab.",
         _ => "",
     };
 

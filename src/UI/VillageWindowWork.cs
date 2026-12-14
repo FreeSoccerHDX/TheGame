@@ -76,7 +76,6 @@ public partial class VillageWindow
         left.AddChild(intelligence);
         row.AddChild(SectionColumn("Regeln", out var right));
         _ruleLines = WrapText("RuleLines", 13, UiTheme.Text);
-        right.AddChild(_ruleLines);
         rulesButton = CraftingStyle.SmallButton("Arbeiterregeln", 150, 30, 14);
         rulesButton.Name = "RulesButton";
         rulesButton.TooltipText = "Wenn-dann-Regeln für die Arbeiter: Vorrang, Mindest- und Höchstzahl, Trupps, Pausen, Alarm.\n" + IntelligenceRules.TextNeedsRules;
@@ -86,7 +85,8 @@ public partial class VillageWindow
             _rulesPopup.Toggle();
             _dirty = true;
         };
-        right.AddChild(rulesButton);
+        right.AddChild(rulesButton); // above the list: in view however many rules there are
+        right.AddChild(_ruleLines);
         return page;
     }
 

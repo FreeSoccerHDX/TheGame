@@ -45,6 +45,11 @@ Einen fehlgeschlagenen Teil wiederholen: die Schlüssel aus der Zusammenfassung 
 - Ein Mehrspieler-Schritt muss mit `-Only <key>` allein laufen (Verbindungs-/Sync-Prüfungen laufen in jedem Teil mit,
   die Summe der Prüfungen ist deshalb größer als im sequenziellen Lauf).
 - Wartezeiten in Prüfungen großzügig wählen: im Volltest laufen ~25 Godot-Prozesse gleichzeitig.
+- Arbeiterstufe: neue Welten beginnen auf Stufe 0. `--shots`, `--mp-test` und eine nackte `GameAuthority` (Core-Tests, Benchmarks)
+  laufen auf Stufe 2; `--worker-level=<0..2>` oder `authority.WorkerStart` setzt eine andere.
+- Ware bewegt sich nur durch Träger: Wer Erzeugnisse im Lager erwartet, schaltet `transport` ein **und** sorgt für einen
+  zweiten freien Arbeiter und einen vollen Ausgang (`TransportRules.OutputCap`), oder schickt einen mit `TransportCommand`.
+  Schritt `transport` prüft Hinweis, Knopf und Trägerzahl; `[transport]`-Zeilen im Protokoll zeigen Warnungen und Träger.
 
 ## Absturzbericht und Laden (0.39)
 

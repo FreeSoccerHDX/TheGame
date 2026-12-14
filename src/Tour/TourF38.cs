@@ -552,9 +552,9 @@ public partial class Main
     }
 
     /// <summary>
-    /// MP step "smith38" (role a, group "smith38"): a finished Waffenschmiede of the client's team with no carriers; the
-    /// client sees the smith fetch wood from the stockpile himself, go in (hidden: UnitActivity.Inside) while the fire burns,
-    /// and come out with weapons for the store. Prints "[mp] smith38: … ok=…".
+    /// MP step "smith38" (role a, group "smith38"): a finished Waffenschmiede of the client's team and a carrier; the
+    /// client sees wood arrive in the smithy, the smith go in (hidden: UnitActivity.Inside) while the fire burns and stay
+    /// there, and the carrier take the weapon. Prints "[mp] smith38: … ok=…".
     /// </summary>
     async Task MpSmith38()
     {
@@ -568,7 +568,7 @@ public partial class Main
                 GD.Print("[mp] smith38: no free spot ok=False");
                 return;
             }
-            _session.Actions.Send(new JobPriorityCommand("transport", 0));
+            _session.Actions.Send(new JobPriorityCommand("transport", JobRules.MaxPriority));
             _session.Actions.Send(new JobPriorityCommand("build", JobRules.MaxPriority));
             _session.Actions.Send(new DebugTroopsCommand("building", def.Id, s.X, s.Z));
             Building Smith() => _session.Buildings.All.FirstOrDefault(b => b.Def == def.Id && b.X == s.X && b.Z == s.Z);
@@ -583,17 +583,19 @@ public partial class Main
             long sid = smith.Id;
             var f = smith.GetFootprint();
             var known = _session.Units.All.Select(u => u.Id).ToHashSet();
-            _session.Actions.Send(new DebugSpawnWorkersCommand(1, f.CenterX, f.Z0 - 3));
+            _session.Actions.Send(new DebugSpawnWorkersCommand(2, f.CenterX, f.Z0 - 3));
             _session.Actions.Send(new DebugGrantCommand("item.wood", 30));
             Unit Smithy() => _session.Units.All.FirstOrDefault(u => u.Order == UnitOrder.Work && u.Target == sid);
-            bool fetched = await WaitFor(() => !InGame || Smithy() is { Carry: "item.wood" }, 110); // 0.39 fix: 45 s were short when the worker that just fled (workerai36) takes the job
+            bool fetched = await WaitFor(() => !InGame || GameAuthority.StoredCount(_session.Buildings.Get(sid), "item.wood") > 0, 110);
             bool inside = await WaitFor(() => !InGame || Smithy() is { Activity: UnitActivity.Inside } && _session.Buildings.Get(sid)?.Food?.Working == true, 60);
             long uid = Smithy()?.Id ?? 0;
             bool hidden = inside && _session.Units.Get(uid)?.Activity == UnitActivity.Inside;
-            bool carries = await WaitFor(() => !InGame || _session.Units.Get(uid) is { } u && u.Carry != null && GearRules.IsVillageWeapon(u.Carry), 160);
-            string item = _session.Units.Get(uid)?.Carry;
+            Unit Carrier() => _session.Units.All.FirstOrDefault(u => u.Order == UnitOrder.Carry && u.Source == sid && u.Carry != null && GearRules.IsVillageWeapon(u.Carry));
+            bool carries = await WaitFor(() => !InGame || Carrier() != null, 160);
             if (!InGame) return;
-            GD.Print($"[mp] smith38: smithy #{sid}: the smith #{uid} fetched wood himself {fetched}, works inside hidden with the fire on {hidden}, came out with weapons ({item ?? "-"}) {carries} ok={fetched && hidden && carries}");
+            var by = Carrier();
+            GD.Print($"[mp] smith38: smithy #{sid}: a carrier brought wood {fetched}, the smith #{uid} works inside hidden with the fire on {hidden}, carrier #{by?.Id} takes a weapon ({by?.Carry ?? "-"}) {carries} ok={fetched && hidden && carries && by.Id != uid}");
+            _session.Actions.Send(new JobPriorityCommand("transport", 0));
             _session.Actions.Send(new JobPriorityCommand("build", 0));
         }
         catch (Exception e)

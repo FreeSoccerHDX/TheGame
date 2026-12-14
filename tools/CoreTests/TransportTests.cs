@@ -261,6 +261,14 @@ public static class TransportTests
         a.SpawnWorker(Team, 4, -6);
         Run(a, TransportRules.WarnAfterSeconds + 10);
         Assert.Equal(0, warned, "no carrier warning when the store is full");
+        // The start hint: once, only while the workers do not look for work themselves.
+        foreach (int level in new[] { 0, 1, 2 })
+        {
+            (a, _, sink) = Setup(level);
+            Run(a, 90);
+            int hints = sink.Notices.Count(n => n.StartsWith("Deine Arbeiter: " + IntelligenceRules.LevelText(level)) && n.Contains("Nächste Stufe"));
+            Assert.Equal(level < 2 ? 1 : 0, hints, $"start hint on level {level}");
+        }
     }
 
     static void Ordered()

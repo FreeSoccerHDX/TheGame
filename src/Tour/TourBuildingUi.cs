@@ -144,9 +144,9 @@ public partial class Main
             }, FoodRules.MillSeconds * 2 + 8);
             int grain1 = GameAuthority.StoredCount(mill, FoodRules.Grain);
             bool cameOut = await WaitFor(() => miller != null && _authority.Units.Get(miller.Id) is { } mu && mu.Activity != UnitActivity.Inside, 5);
-            bool carries = await WaitFor(() => miller != null && _authority.Units.Get(miller.Id) is { } mu && mu.Carry == FoodRules.Bread, 3);
+            bool carries = await WaitFor(() => miller != null && _authority.Units.Get(miller.Id) is { } mu && mu.Carry == FoodRules.Bread, 2); // the carriers do that
             GD.Print($"[auto] buildingui: mill miller #{miller?.Id} inside {inside} hidden {hidden} line '{insideText}', bar up to {barMax:0.00}, batches {_authority.MillBatches - batches0}, grain {grain0} -> {grain1} (6 per bread), came out {cameOut} carries bread {carries} "
-                     + $"ok={inside && insideText.Contains("1 drinnen") && barMax > 0.3 && twoBatches && grain0 - grain1 == 2 * FoodRules.GrainPerBread && cameOut && carries}");
+                     + $"ok={inside && insideText.Contains("1 drinnen") && barMax > 0.3 && twoBatches && grain0 - grain1 == 2 * FoodRules.GrainPerBread && cameOut && !carries}");
             _hud.Storage.Close();
             _hud.Inventory.Close();
 

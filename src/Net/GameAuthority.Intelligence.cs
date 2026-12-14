@@ -224,10 +224,9 @@ public sealed partial class GameAuthority
     {
         foreach (int id in _players.Keys)
         {
-            if (!_startHints.TryGetValue(id, out double at)) _startHints[id] = JobTime + StartHintSeconds;
-            else if (JobTime >= at)
+            double left = _startHints[id] = _startHints.GetValueOrDefault(id, StartHintSeconds) - LevelCheckSeconds;
+            if (left <= 0 && left > -LevelCheckSeconds)
             {
-                _startHints[id] = double.PositiveInfinity;
                 if (IntelligenceRules.StartHint(TeamLevel(TeamOf(id))) is { } text) Sink?.Send(id, new NoticeEvent(text, false));
             }
         }

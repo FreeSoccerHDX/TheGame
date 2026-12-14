@@ -55,6 +55,17 @@ public partial class TransportSection : PanelContainer, IBuildingWindowSection
         col.AddChild(_send);
     }
 
+    const double RefreshSeconds = 0.25;
+    double _timer;
+
+    /// <summary>Carriers come and go without a change of the building.</summary>
+    public override void _Process(double delta)
+    {
+        if (_buildingId == 0 || !IsVisibleInTree() || (_timer -= delta) > 0) return;
+        _timer = RefreshSeconds;
+        if (_session?.Buildings?.Get(_buildingId) is { } b) ShowFor(b, BuildingDatabase.Get(b.Def), _session);
+    }
+
     public void ShowFor(Building building, BuildingDef def, WorldSession session)
     {
         _session = session;

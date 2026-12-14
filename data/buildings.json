@@ -360,6 +360,7 @@
       "icon": "field.png",
       "buildSeconds": 15,
       "storageSlots": 2,
+      "outputCap": 10,
       "workerSlots": 1,
     },
     {

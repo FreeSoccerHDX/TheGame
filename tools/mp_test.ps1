@@ -979,8 +979,8 @@ function Test-WorkerAi36([string]$name, [string]$label) {
 }
 
 # Woodcutter hut and weapon smith (0.38, Main.MpHut38 / MpSmith38): the client clicks her Holzfällerhütte (pick, hover,
-# window), sets radius 8 by the slider and moves the centre away; her smith fetches wood himself, works hidden inside and
-# carries weapons out.
+# window), sets radius 8 by the slider and moves the centre away; her smith works hidden inside, a carrier brings
+# the wood and takes the weapons.
 function Test-Hut38([string]$name, [string]$label) {
     $s = Get-Line $name '^\[mp\] hut38: '
     Add-Result 'hut38' "$label clicks her Holzfaellerhuette: window opens, radius 8 and the moved centre come back from the server (0.38)" ([bool]("$s" -match 'ok=True')) "$s"
@@ -1414,7 +1414,7 @@ function Test-Seasons([string]$name, [string]$label, [string]$observer, [string]
 }
 
 # 0.36 playtest H (Main.MpPlaytest36H): $name's store history is refused without "Lagerbuch" and with it she gets the
-# series of her wood stock (only she); "Gewohnheit" counts as given in the level-2 world; an early raid of the hostile clan
+# series of her wood stock (only she); "Arbeiter: Wiederholen" counts as given in the level-2 world; an early raid of the hostile clan
 # sends one scout (the authority logs "scout=True").
 function Test-Playtest36H([string]$name, [string]$label, [string]$authority) {
     $r = Get-Line $name '^\[mp\] playtest36h: '

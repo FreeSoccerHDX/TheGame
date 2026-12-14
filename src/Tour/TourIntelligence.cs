@@ -226,7 +226,7 @@ public partial class Main
             // 4) "+ Alarm bei Feinden": a wolf in the village shelters the workers; all-clear by itself after 10 calm seconds.
             window = await OpenTownCentre();
             if (window != null && !window.Rules.IsOpen) Click(window.RulesButtonRect.GetCenter());
-            await Frames(4);
+            await Frames(10); // the popup settles above the window
             var alarmRect = window?.Rules.ButtonRect("AddAlarm") ?? new Rect2();
             if (alarmRect.Size.X > 0) Click(alarmRect.GetCenter());
             bool alarmAdded = await WaitFor(() => store.RulesOf(team)?.Rules.Count == 2, 3);

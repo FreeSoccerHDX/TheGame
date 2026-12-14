@@ -132,25 +132,26 @@ public partial class Main
             GD.Print($"[auto] mine: {inside.Count}/{def.WorkerSlots} workers inside (by the board {inside.All(u => u.Auto)}), hidden {hidden}, counter '{label}', "
                      + $"{spare.Count} without a slot, knocks {knocks}, doors {mines?.Doors} ok={inside.Count == def.WorkerSlots && hidden && label == MineRules.InsideText(def.WorkerSlots) && spare.Count == 1 && knocks > 0}");
 
-            // 5) Mining sped up: they come out with stone, carry it to the store and go back in.
-            int stone0 = store.Count(team, "item.stone");
+            // 5) Mining sped up: the loads lie in the mine, the miners stay inside; a worker sent as carrier brings them to the store.
+            int stone0 = store.Count(team, "item.stone"), loads0 = produced;
             int cap = _authority.WorkerCarryCapacity(team);
             _authority.DebugMineAdvance(mine.Id, 1000);
+            bool stored = await WaitFor(() => produced - loads0 >= inside.Count * cap, 5);
+            bool none = inside.All(u => u.CarryCount == 0);
             if (lager != null)
             {
                 var lf1 = lager.GetFootprint();
                 _world.TeleportPlayer((px + lf1.CenterX) * 0.5 + 2.5, (pz + lf1.CenterZ) * 0.5); // between the mine and the store
                 rig.SnapToTarget();
             }
-            bool outSeen = await WaitFor(() => _authority.Units.All.Any(u => u.Order == UnitOrder.Work && u.Target == mine.Id && u.CarryCount > 0 && view?.RenderCenter(u.Id) != null), 5);
+            _session.Actions.Send(new TransportCommand(TransportCommand.Send, mine.Id, spare.Count > 0 ? new List<long> { spare[0].Id } : null));
+            bool outSeen = await WaitFor(() => _authority.Units.All.Any(u => u.PorterAt == mine.Id && u.CarryCount > 0 && view?.RenderCenter(u.Id) != null), 45);
             await Wait(1.5);
             await Shot(dir, "mine_out");
-            await WaitUntil(() => store.Count(team, "item.stone") >= stone0 + inside.Count * cap, 60);
+            await WaitUntil(() => store.Count(team, "item.stone") >= stone0 + cap, 60);
             int stone1 = store.Count(team, "item.stone");
-            await WaitUntil(() => _authority.InsideCount(mine.Id) >= def.WorkerSlots, 60);
             int back = _authority.InsideCount(mine.Id);
-            var lagerF = lager?.GetFootprint();
-            GD.Print($"[auto] mine: came out with loads (visible) {outSeen}, produced {produced}, stone {stone0} -> {stone1} (storehouse #{lager?.Id}), back inside {back} ok={outSeen && stone1 >= stone0 + inside.Count * cap && back == def.WorkerSlots}");
+            GD.Print($"[auto] mine: {inside.Count} loads in the mine {stored}, no miner carries {none}; carrier sent {outSeen}, produced {produced}, stone {stone0} -> {stone1} (storehouse #{lager?.Id}), still inside {back} ok={stored && none && outSeen && stone1 >= stone0 + cap && back == def.WorkerSlots}");
 
             // 6) 0.13: the hero works at the mine himself: he walks to the portal, hews there with the pickaxe
             // (visible, counts as one miner) and every stone goes straight into the stockpile.
@@ -267,11 +268,16 @@ public partial class Main
             if (!InGame) return;
             int stone0 = store.Count(team, "item.stone");
             _session.Actions.Send(new DebugMineCommand(mine.Id, 1000));
-            bool came = await WaitFor(() => !InGame || _session.Units.All.Any(u => u.Target == mine.Id && u.CarryCount > 0 && u.Activity != UnitActivity.Inside), 10);
+            bool came = await WaitFor(() => !InGame || MineStored(mine.Id, null) > 0, 10);
+            var (wx, wz) = MineFront(mine, def, 3.5);
+            _session.Actions.Send(new DebugSpawnWorkersCommand(1, wx, wz));
+            await Wait(1);
+            if (!InGame) return;
+            _session.Actions.Send(new TransportCommand(TransportCommand.Send, mine.Id)); // the nearest free worker
             bool stone = await WaitFor(() => !InGame || store.Count(team, "item.stone") > stone0, 120); // the rock may be far from the stockpile
             int stone1 = store.Count(team, "item.stone");
             ok = entered && inside >= 1 && auto && came && stone;
-            result = $"mine #{mine.Id} inside={inside} employed={auto} came-out={came} stone={stone0}->{stone1}";
+            result = $"mine #{mine.Id} inside={inside} employed={auto} loads-in-mine={came} stone={stone0}->{stone1}";
         }
         finally
         {
@@ -280,7 +286,7 @@ public partial class Main
                 _session.Actions.Send(new JobPriorityCommand("stone", 0));
                 GD.Print($"[mp] mine: {result} ok={ok}");
                 // The workers still carrying finish their trip; then the stockpile stays as the observers compare it.
-                await WaitFor(() => !InGame || !_session.Units.All.Any(u => u.Order == UnitOrder.Work && u.CarryCount > 0), 30);
+                await WaitFor(() => !InGame || !_session.Units.All.Any(u => u.Order is UnitOrder.Work or UnitOrder.Carry && u.CarryCount > 0), 60);
                 await Wait(1.0);
                 if (InGame) GD.Print($"[mp] village-final {VillageText(_session.Village)}");
             }
