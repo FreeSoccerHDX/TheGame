@@ -318,10 +318,14 @@ public static class UnitRules
     /// <summary>Most units in one order.</summary>
     public const int MaxOrderUnits = 200;
 
+    /// <summary>A worker of a woodcutter hut on a tree: employed (Work), but he gathers.</summary>
+    public static bool Fells(Unit u) => u is { Order: UnitOrder.Work, Node: not null };
+
     public static string ToolFor(Unit u) => MilitaryRules.IsSoldier(u) ? MilitaryRules.Get(u.Kind).Tool : u?.Order switch // 0.30: a soldier's weapon
     {
         UnitOrder.Gather or UnitOrder.Work when u.Fetching && u.Making != null && u.MakeStage == ToolMakingRules.StageCraft => "hammer", // 0.15: making a tool
-        UnitOrder.Work when u.Fetching => "basket", // 0.15: a field worker on its tool trip
+        UnitOrder.Work when u.Fetching || (Fells(u) && u.Delivering) => "basket", // 0.15: a field worker on its tool trip
+        UnitOrder.Work when Fells(u) => HasTool(u, "axe") ? "axe" : null,
         UnitOrder.Gather when u.Delivering || u.Fetching => "basket",
         UnitOrder.Gather => HasTool(u, ClassOf(u.GatherKind)) ? ClassOf(u.GatherKind) : null, // 0.13: bare hands without a tool
         UnitOrder.Build => "hammer",
@@ -356,6 +360,9 @@ public static class UnitRules
         UnitOrder.Gather or UnitOrder.Work when u.Fetching => ToolMakingRules.TripText(u), // 0.13 "Holt Werkzeug"; 0.15 making
         UnitOrder.Work when FieldCareRules.TaskText(u.Want) is { } care => care + (HasTool(u, ToolMakingRules.Rake) ? "" : $" ohne {GameToolName(ToolMakingRules.Rake)} (langsam)"), // 0.13 "Feld gießen", …; 0.15 rake
         UnitOrder.Work when HerdRules.TaskText(u.Want) is { } herd => herd, // 0.14 "Schafe scheren", …
+        UnitOrder.Work when u.NoDropOff && u.Delivering => "Kein Lager erreichbar",
+        UnitOrder.Work when Fells(u) && u.Delivering => "Bringt Ladung zum Lager",
+        UnitOrder.Work when Fells(u) => "Holz fällen" + (HasTool(u, "axe") ? "" : $" ohne {GameToolName("axe")} (langsam)"),
         UnitOrder.Work => JobRules.TextWorking,
         UnitOrder.Carry when u.PorterAt != 0 => "Träger für ein Gebäude",
         UnitOrder.Carry => JobRules.TextCarrying,

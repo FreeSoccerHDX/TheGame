@@ -87,6 +87,8 @@ public partial class WorkplaceSection : PanelContainer
         _status.CustomMinimumSize = new Vector2(230, 0);
         col.AddChild(_status);
         _workers = CraftingStyle.Text("", 14, UiTheme.Text);
+        _workers.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _workers.CustomMinimumSize = new Vector2(230, 0);
         col.AddChild(_workers);
 
         // 0.31: [inputs] → bar → [products], each with "count / most" below (the only storage display).
@@ -162,7 +164,8 @@ public partial class WorkplaceSection : PanelContainer
     }
 
     /// <summary>0.31: the window shows this part for the building (and then no slot grid when it shows the storage as flow).</summary>
-    public static bool HandlesBuilding(BuildingDef def) => BuildingRoleRules.IsWorkBuilding(def) || BuildingStock.ShowsAsFlow(def);
+    public static bool HandlesBuilding(BuildingDef def) => BuildingRoleRules.IsWorkBuilding(def) || BuildingStock.ShowsAsFlow(def)
+        || def?.Id == ForestryRules.WoodcutterHut; // places for workers, but no storage
 
     // ---------------------------------------------------------------- content
 
@@ -335,6 +338,8 @@ public partial class WorkplaceSection : PanelContainer
         if (def.Id == Net.PowerRules.SteamEngine) return SteamStatus(b, carriers); // 0.40
         if (b.Food?.Working != true && TransportRules.FullOutput(b, def) is { } full)
             return carriers.TryGetValue(full, out int away) && away > 0 ? $"Ausgang voll – {away} Träger unterwegs" : TransportRules.TextOutputFull;
+        if (def.Id == ForestryRules.WoodcutterHut) return WaitingAt(b) ?? "Fällt Bäume im Arbeitsbereich, das Holz kommt ins Dorflager";
+        if (def.Id == FoodRules.Forester && WaitingAt(b) is { } why) return $"{why}\n{FoodRules.StatusText(b, now)}";
         var recipe = WorkRecipe.Of(def.Id);
         if (recipe != null && b.Food?.Working == true)
             return def.Id == FoodRules.Mill ? "Mahlt Getreide und backt Brot" : SawmillRules.StatusText(b);
@@ -353,6 +358,19 @@ public partial class WorkplaceSection : PanelContainer
         if (def.Id == SawmillRules.Sawmill) return "Wartet auf einen Säger";
         string text = FoodRules.StatusText(b, now);
         return string.IsNullOrEmpty(text) ? HeroWorkRules.ActivityText(def.Id) : text;
+    }
+
+    /// <summary>The reason when every worker employed here waits (null = somebody works, or nobody is employed).</summary>
+    string WaitingAt(Building b)
+    {
+        string why = null;
+        foreach (var u in _session?.Units?.All ?? Enumerable.Empty<Unit>())
+        {
+            if (u.Order != UnitOrder.Work || u.Target != b.Id) continue;
+            if (string.IsNullOrEmpty(u.WaitReason)) return null;
+            why ??= u.WaitReason;
+        }
+        return why;
     }
 
     /// <summary>0.34: what the Waffenschmiede does or waits for.</summary>

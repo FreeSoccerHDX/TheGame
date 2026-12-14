@@ -442,7 +442,7 @@
     {
       "id": "building.forester",
       "name": "Förster",
-      "description": "Das Haus des Försters. Träger bringen ihm Setzlinge aus dem Lager (auf Arbeiter-Stufe 0–1 holt er sie selbst aus den Beuteln gefällter Bäume); er pflanzt sie im Umkreis von 16 m auf freien Boden, wo sie zu neuen Bäumen heranwachsen. Den Arbeitsbereich kannst du verschieben.",
+      "description": "Das Haus des Försters. Träger bringen ihm Setzlinge aus dem Lager (auf Arbeiter-Stufe 0–1 holt er sie selbst aus den Beuteln gefällter Bäume); er pflanzt sie im Umkreis von 16 m, bis dort kein freier Platz mehr ist. Auf Stufe 2 werden aus zwei Setzlingen drei Bäume, auf Stufe 3 aus jedem zwei. Den Arbeitsbereich kannst du verschieben.",
       "category": "Produktion",
       "sizeX": 3,
       "sizeZ": 3,
@@ -462,11 +462,11 @@
       ],
     },
     {
-      // 0.36 Holzfällerhütte (agent F, GameAuthority.WoodcutterAreas.cs): employs nobody; a movable work area of 20 m.
-      // Once a team has a finished one, its automatic woodcutters fell trees only inside the areas of its huts.
+      // Holzfällerhütte (GameAuthority.Woodcutters.cs, WoodcutterAreas.cs): its workers fell the trees of its movable work
+      // area and carry the wood to the nearest store. With one, automatic woodcutters fell only inside such areas.
       "id": "building.woodcutter_hut",
       "name": "Holzfällerhütte",
-      "description": "Legt fest, wo deine Holzfäller Bäume fällen: Sobald eine Holzfällerhütte steht, fällen automatische Holzfäller nur noch in den Arbeitsbereichen (20 m) deiner Holzfällerhütten. Sie beschäftigt niemanden – wie viele Arbeiter Holz fällen, bestimmen die Aufgaben. Den Arbeitsbereich kannst du verschieben. Der Bereich einer Sammlerhütte bleibt immer geschützt.",
+      "description": "Beschäftigt Holzfäller: Sie fällen die Bäume im Arbeitsbereich (20 m) und bringen das Holz ins nächste Lager. Steht dort kein Baum, warten sie an der Hütte. Sobald es eine Holzfällerhütte gibt, fällen auch alle anderen automatischen Holzfäller nur noch in den Bereichen deiner Hütten. Den Arbeitsbereich kannst du verschieben. Der Bereich einer Sammlerhütte bleibt immer geschützt.",
       "category": "Produktion",
       "sizeX": 4,
       "sizeZ": 4,
@@ -477,6 +477,8 @@
       ],
       "icon": "stone_axe.png",
       "buildSeconds": 15,
+      "workerSlots": 2,
+      "jobCategory": "wood",
     },
     {
       // 0.13 mine (src/Game/Mine.cs): workers go inside (hidden), mine slowly and pile it up at the

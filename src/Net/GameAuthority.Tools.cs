@@ -123,7 +123,7 @@ public sealed partial class GameAuthority
     /// <summary>A gatherer unloading at a drop-off takes a missing tool for its work right there.</summary>
     void ToolsAtDropOff(Unit u)
     {
-        if (u.Order != UnitOrder.Gather) return;
+        if (!Gathers(u)) return;
         string cls = UnitRules.ClassOf(u.GatherKind);
         SwapWornTool(u, cls); // 0.17 level 3: a nearly worn tool is swapped in time (GameAuthority.Intelligence.cs)
         if (!UnitRules.HasTool(u, cls)) TakeToolFromStock(u, cls);

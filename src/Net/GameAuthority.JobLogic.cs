@@ -159,6 +159,7 @@ public sealed partial class GameAuthority
     {
         if (def == null) return false;
         int team = VillageRules.TeamOf(b);
+        if (def.Id == ForestryRules.WoodcutterHut) return FreeOf(team, "item.wood", fresh: false) <= 0;
         if (def.Id == VillageRules.Well) return FreeOfKey(team, VillageRules.Water) <= 0;
         if (def.Id == HarbourRules.Harbour) return !HarbourNeeded(b); // 0.40: nobody waits in a harbour without orders
         if (def.Id == ToolMakingRules.Toolmaker) return !ToolmakerNeeded(b); // 0.39: nobody goes there while no tool is needed

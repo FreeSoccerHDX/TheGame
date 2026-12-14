@@ -20,7 +20,7 @@ public static class NetConst
 {
     public const int DefaultPort = 7777;
     /// <summary>Raised whenever a message changes incompatibly; client and server must match.</summary>
-    public const int ProtocolVersion = 27;
+    public const int ProtocolVersion = 28;
     public const int MaxPlayers = 8;
     /// <summary>Movement updates per second (client to server and server to clients).</summary>
     public const int StateRate = 20;
@@ -530,6 +530,7 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(BoatRemovedEvent), "boat-")]
 [JsonDerivedType(typeof(BoatPosesEvent), "boat-poses")]
 [JsonDerivedType(typeof(BoatHeroEvent), "boat-hero")]
+[JsonDerivedType(typeof(OrderNoteEvent), "order-note")]
 public abstract record GameEvent
 {
     /// <summary>
@@ -563,6 +564,8 @@ public sealed record NoticeEvent(string Text, bool Warning) : GameEvent;
 public sealed record HeroGearEvent(GearChange Change, string Item) : GameEvent;
 /// <summary>To the player who placed something: what it cost and how much of it came from the stockpile and from his backpack.</summary>
 public sealed record CostPaidEvent(List<PayPart> Parts) : GameEvent;
+/// <summary>To the player who gave an order: why it cannot be done (or what the worker waits for), shown at (X, Z) in the world.</summary>
+public sealed record OrderNoteEvent(double X, double Z, string Text, bool Warning = true) : GameEvent;
 /// <summary>To the owner: the authority refused or ended work on a node (out of reach, no tool, gone); the client stops gathering it.</summary>
 public sealed record WorkStoppedEvent(ResourceId Node, string Reason) : GameEvent;
 /// <summary>To the owner: the complete crafting queue after a change (queued, unit finished, cancelled).</summary>

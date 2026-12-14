@@ -179,6 +179,7 @@ public sealed partial class GameAuthority
             if (c.Units.Any(id => Units.Get(id) != null)) Sink?.Send(netId, new NoticeEvent(TextNotYourUnit, true));
             return 0;
         }
+        if (!ReferenceEquals(_jobsPrimedFor, Units)) PrimeJobs();
         if (c.Order == UnitOrder.Build && PortalOrder(netId, units, c.Target) is int through) // 0.37: units onto an own portal step through to its Heimportal (GameAuthority.Portals.cs)
         {
             FlushUnits();
@@ -199,7 +200,11 @@ public sealed partial class GameAuthority
             case UnitOrder.Idle:
                 foreach (var u in units)
                     if (MilitaryRules.IsSoldier(u)) TroopIdle(u); // 0.30: a soldier guards where it stands
-                    else SetIdle(u);
+                    else
+                    {
+                        SetIdle(u);
+                        JobOf(u).OrderWhy = null;
+                    }
                 break;
             case UnitOrder.Move:
                 if (!double.IsFinite(c.X) || !double.IsFinite(c.Z)) return 0;
@@ -210,11 +215,18 @@ public sealed partial class GameAuthority
                     Reset(u, UnitOrder.Move);
                     u.GoalX = c.X + ox;
                     u.GoalZ = c.Z + oz;
+                    NoteOrdered(u, netId, u.GoalX, u.GoalZ);
                 }
                 break;
             case UnitOrder.Gather:
             {
-                if (c.Node is not { } id || !Nodes.TryGet(id, out var facts) || NodeGone(id)) return 0;
+                if (c.Node is not { } id) return 0;
+                if (!Nodes.TryGet(id, out var facts) || NodeGone(id))
+                {
+                    bool sapling = Changes.TryGet(id, out var ns) && ForestryRules.IsSapling(ns);
+                    RefuseOrder(netId, units, c.X, c.Z, sapling ? OrderReasons.SaplingGrows : id.Kind == ResourceKind.Tree ? OrderReasons.TreeGone : OrderReasons.RockGone);
+                    return 0;
+                }
                 // Two workers per node: the clicked one first, then the nearest of the same kind around it.
                 var nodes = new List<(ResourceId Id, NodeFacts Facts)> { (id, facts) };
                 int want = (units.Count + 1) / 2;
@@ -237,52 +249,42 @@ public sealed partial class GameAuthority
                     u.AnchorX = facts.X; // 0.12: the gather point (the worker stays within JobRules.GatherRadius)
                     u.AnchorZ = facts.Z;
                     if (u.Carry != null && !CarriesYieldOf(u, n.Facts.Def)) u.Delivering = true; // other load first
+                    NoteOrdered(u, netId, facts.X, facts.Z);
                 }
+                if (DepositOverride == null && GatherFull(units[0], facts.Def, fresh: true)) OrderNote(netId, facts.X, facts.Z, OrderReasons.StoreFullOf(facts.Def.PerUnit[0].Item));
+                else if (units.All(u => LacksTool(u, UnitRules.ClassOf(id.Kind)))) OrderNote(netId, facts.X, facts.Z, OrderReasons.ToolMissing(UnitRules.ClassOf(id.Kind)));
                 break;
             }
             case UnitOrder.Build:
             {
                 var b = Buildings.Get(c.Target);
-                if (b == null) return 0;
+                if (b == null)
+                {
+                    RefuseOrder(netId, units, c.X, c.Z, OrderReasons.NoPlaces);
+                    return 0;
+                }
                 if (!SiteCheck(b) && !WorkForBuilders(b, team)) // 0.34: a tear-down takes builders like a site; 0.39: an upgrade or a repair too (GameAuthority.Builders39.cs)
                 {
-                    // 0.13: a workplace employs the ordered workers at once, up to its free slots (GameAuthority.Orders.cs).
-                    var hired = EmployOrdered(b, units);
-                    if (b.Construction == null && DefenseRules.IsTower(BuildingDatabase.Get(b.Def))) Sink?.Send(netId, new NoticeEvent(MilitaryRules.TextArchersOnly, true)); // 0.34: workers have no bow
-                    var rest = hired.Count > 0 ? units.Where(u => !hired.Contains(u)).ToList() : units;
-                    if (rest.Count > 0 && VillageRules.TeamOf(b) == team && b.Construction == null && TransportRules.Applies(BuildingDatabase.Get(b.Def)))
-                    {
-                        // Every place is taken: the others carry for the building while it has something to carry (GameAuthority.Transport.cs).
-                        foreach (var u in rest.ToList())
-                        {
-                            if (u.Kind != UnitRules.Worker || !CarryTrip(b, null, WorkerCarryCapacity(team), out _, out _)) continue;
-                            OrderTransport(u, b, once: false);
-                            rest.Remove(u);
-                        }
-                    }
-                    // A finished building: the (other) workers walk next to it.
-                    var f = b.GetFootprint();
-                    for (int i = 0; i < rest.Count; i++)
-                    {
-                        var (ox, oz) = UnitRules.FormationOffset(i, rest.Count);
-                        var (sx, sz) = DoorFor(rest[i], b, f); // 0.39: in front of the entrance
-                        Reset(rest[i], UnitOrder.Move);
-                        rest[i].GoalX = sx + ox * 0.5;
-                        rest[i].GoalZ = sz + oz * 0.5;
-                    }
+                    OrderToBuilding(netId, b, units); // a workplace employs them (GameAuthority.Orders.cs)
                     break;
                 }
-                foreach (var u in units)
+                var siteOf = SitesOfOrder(b); // a line: everybody at the segment nearest to him (GameAuthority.BuildingOrder.cs)
+                foreach (var u in BuildersOf(netId, b, units))
                 {
                     Reset(u, UnitOrder.Build);
-                    u.Target = b.Id;
+                    u.Target = siteOf(u).Id;
+                    NoteOrdered(u, netId, c.X, c.Z);
                 }
                 break;
             }
             case UnitOrder.Haul:
             {
                 var pile = Piles.Get(c.Target);
-                if (pile == null) return 0;
+                if (pile == null)
+                {
+                    RefuseOrder(netId, units, c.X, c.Z, OrderReasons.PileGone);
+                    return 0;
+                }
                 foreach (var u in units)
                 {
                     Reset(u, UnitOrder.Haul);
@@ -290,6 +292,7 @@ public sealed partial class GameAuthority
                     u.GoalX = pile.X;
                     u.GoalZ = pile.Z;
                     if (u.CarryCount > 0) u.Delivering = true;
+                    NoteOrdered(u, netId, pile.X, pile.Z);
                 }
                 break;
             }
@@ -308,6 +311,7 @@ public sealed partial class GameAuthority
         DoorOnReset(u); // 0.39: out of a building at its entrance (GameAuthority.Entrances.cs)
         SleepOnReset(u); // 0.34: a new order wakes a sleeping worker (GameAuthority.Sleep.cs)
         JobsOnReset(u); // 0.12: ends employment and rest, a new order is not automatic (GameAuthority.Jobs.cs)
+        if (order != UnitOrder.Idle) JobOf(u).OrderWhy = null; // a new order or job
         u.Order = order;
         u.Node = null;
         u.Target = 0;
@@ -537,7 +541,10 @@ public sealed partial class GameAuthority
         {
             case UnitOrder.Move:
                 var r = Walk(u, b, u.GoalX, u.GoalZ, 0.25, dt);
-                if (r != WalkResult.Walking && !PortalWalkEnded(u)) SetIdle(u); // 0.38: a portal trip waits for the step-in
+                if (OrderWhyOf(u) is { } moveWhy) SetWaitReason(u, moveWhy);
+                if (r == WalkResult.Walking || PortalWalkEnded(u)) break; // 0.38: a portal trip waits for the step-in
+                if (r == WalkResult.Failed && Dist(u.X, u.Z, u.GoalX, u.GoalZ) > 4) GiveUp(u, OrderReasons.NoWay);
+                else SetIdle(u);
                 break;
             case UnitOrder.Gather:
                 GatherStep(u, b, dt);
@@ -559,7 +566,7 @@ public sealed partial class GameAuthority
                 break;
             default:
                 u.Activity = UnitActivity.Idle;
-                if (u.Order == UnitOrder.Idle && !MilitaryRules.IsSoldier(u) && JobOf(u).IdleReason is { } idleWhy) SetWaitReason(u, idleWhy); // 0.36 worker status
+                if (u.Order == UnitOrder.Idle && IdleReasonNow(u) is { } idleWhy) SetWaitReason(u, idleWhy); // GameAuthority.WaitReasons.cs
                 UnitIdle?.Invoke(u, dt); // 0.12 hook: job decisions for idle units (job system)
                 break;
         }
@@ -587,7 +594,7 @@ public sealed partial class GameAuthority
         if (b.HaulPile != 0 && HaulFellingStep(u, b, dt)) return; // 0.36: what the felled tree dropped goes to the store first
         if (u.Node is not { } id || !NodeFactsOf(b, id, out var facts) || facts.Def == null || NodeGone(id) || (Clears(u) && !StillMarked(u, id)))
         {
-            if (DoesOnce(u)) // level 0: this tree or rock is done
+            if (DoesOnce(u) && HutOf(u) == null) // level 0: this tree or rock is done (a hut's worker stays at his place)
             {
                 if (u.CarryCount > 0) Mark(u, () => u.Delivering = true);
                 else OrderDone(u);
@@ -596,7 +603,8 @@ public sealed partial class GameAuthority
             if (!(Clears(u) ? NextClearNode(u) : NextNode(u, b))) // 0.39: marked nodes only (GameAuthority.ClearMarks.cs)
             {
                 if (u.CarryCount > 0) Mark(u, () => u.Delivering = true);
-                else SetIdle(u);
+                else if (HutOf(u) is { } hut) HutWithoutTree(u, b, hut, dt); // GameAuthority.Woodcutters.cs
+                else GiveUp(u, b.HasSkip ? OrderReasons.NoWay : u.GatherKind == ResourceKind.Tree ? OrderReasons.NoTreeNear : OrderReasons.NoRockNear);
             }
             return;
         }
@@ -698,9 +706,9 @@ public sealed partial class GameAuthority
             double off = node.ReachRadius + 0.35;
             var pile = Piles.Drop(node.X + dx / len * off, node.Z + dz / len * off, overflow);
             if (pile != null) Sink?.Broadcast(new PileUpsertEvent(pile.Clone(), 0));
-            if (pile != null && depleted && u.Order == UnitOrder.Gather) (brain ?? Brain(u)).HaulPile = pile.Id; // 0.36: carry the felling bag away first (GameAuthority.WorkerSafety.cs)
+            if (pile != null && depleted && Gathers(u)) (brain ?? Brain(u)).HaulPile = pile.Id; // 0.36: carry the felling bag away first (GameAuthority.WorkerSafety.cs)
         }
-        else if (depleted && u.Order == UnitOrder.Gather && id.Kind == ResourceKind.Tree)
+        else if (depleted && Gathers(u) && id.Kind == ResourceKind.Tree)
         {
             // 0.36: the last strike dropped nothing, earlier ones did: that bag lies next to the stump.
             ItemPile near = null;
@@ -729,7 +737,8 @@ public sealed partial class GameAuthority
         // 0.12: around the gather point (the first ordered node), not wherever the last node was.
         bool anchored = u.AnchorX != 0 || u.AnchorZ != 0;
         double ax = anchored ? u.AnchorX : u.GoalX, az = anchored ? u.AnchorZ : u.GoalZ;
-        if (_unitCoarseMode) found = CoarseFindNode(u, b, ax, az, anchored ? JobRules.GatherRadius : CoarseNextNodeRadius, out ff); // GameAuthority.UnitSim.cs
+        if (HutOf(u) is { } hut) found = NextHutTree(u, b, hut, out ff); // GameAuthority.Woodcutters.cs
+        else if (_unitCoarseMode) found = CoarseFindNode(u, b, ax, az, anchored ? JobRules.GatherRadius : CoarseNextNodeRadius, out ff); // GameAuthority.UnitSim.cs
         else
         {
             foreach (var (id, f) in NodesAround(ax, az, anchored ? JobRules.GatherRadius : UnitRules.NextNodeRadius))
@@ -777,6 +786,7 @@ public sealed partial class GameAuthority
         if (b.Wait > 0)
         {
             u.Activity = b.Handled ? UnitActivity.Work : UnitActivity.Idle; // 0.36: handing in at the store
+            if (u.NoDropOff) SetWaitReason(u, WaitReasons.NoDropOff);
             if (b.Handled && b.Drop != null) KeepOutside(u, b.Drop, b.DropFoot); // 0.39: the crowd pushes
             return false;
         }
@@ -851,8 +861,8 @@ public sealed partial class GameAuthority
         if (site == null || !SiteOrRepair(site) || (u.Auto && !NextSite(site))) // 0.14: or a damaged building to repair (GameAuthority.Defense.cs)
         {
             if (GoodsGoOn(u, b)) return; // 0.40: hands partly full of goods, another worker finished this one
-            bool once = DoesOnce(u); // level 0: only the ordered site
-            var next = once ? null : NearestBuilding(u, NextSite, UnitRules.NextSiteRadius);
+            bool once = DoesOnce(u); // level 0: the ordered site, or its whole line
+            var next = NextSiteFor(u, u.X, u.Z, site); // the nearest one (GameAuthority.BuildingOrder.cs)
             if (next == null)
             {
                 if (once) OrderDone(u);
@@ -887,7 +897,7 @@ public sealed partial class GameAuthority
         }
         b.Timer = 0;
         var (sx, sz) = (PierRules.IsPier(site.Def) ? PierStand(f, u.X, u.Z) : null) ?? StandAt(u, f); // 0.40
-        if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed) SetIdle(u);
+        if (Walk(u, b, sx, sz, 0.2, dt) == WalkResult.Failed) GiveUp(u, OrderReasons.NoWay);
     }
 
     void HaulStep(Unit u, UnitBrain b, double dt)
@@ -914,7 +924,7 @@ public sealed partial class GameAuthority
             if (u.CarryCount == 0) GoodsDone(u, b); // nothing it can carry
             return;
         }
-        if (Walk(u, b, pile.X, pile.Z, reach * 0.6, dt) == WalkResult.Failed) SetIdle(u);
+        if (Walk(u, b, pile.X, pile.Z, reach * 0.6, dt) == WalkResult.Failed) GiveUp(u, OrderReasons.NoWay);
     }
 
     /// <summary>The pile is cleared: level 0 waits, level 1 takes the next one nearby, a builder goes back to building.</summary>

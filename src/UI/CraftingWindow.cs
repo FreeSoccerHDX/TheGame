@@ -124,7 +124,7 @@ public partial class CraftingWindow : Control
         _listScroll = new ScrollContainer
         {
             Name = "Recipes",
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.Reserve,
             MouseFilter = MouseFilterEnum.Pass,
         };
         col.AddChild(_listScroll);
@@ -200,7 +200,7 @@ public partial class CraftingWindow : Control
         _queueScroll = new ScrollContainer
         {
             Name = "Queue",
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.Reserve,
             MouseFilter = MouseFilterEnum.Pass,
         };
         col.AddChild(_queueScroll);

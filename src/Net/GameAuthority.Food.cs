@@ -70,13 +70,12 @@ public sealed partial class GameAuthority
         if (c.Advance > 0) DebugFoodAdvance(c.BuildingId, c.Advance);
     }
 
-    /// <summary>Tests: moves the growth timers of a building (field, saplings) <paramref name="seconds"/> into the past.</summary>
+    /// <summary>Tests: moves the growth timer of a field <paramref name="seconds"/> into the past.</summary>
     public void DebugFoodAdvance(long buildingId, double seconds)
     {
         var s = Buildings?.Get(buildingId)?.Food;
         if (s == null || !(seconds > 0) || !double.IsFinite(seconds)) return;
         if (s.Sown != 0) s.Sown -= seconds;
-        foreach (var sp in s.Saplings ?? new List<Sapling>()) sp.Planted -= seconds;
         _foodTimer = 1.0; // stages follow on the next tick
     }
 
@@ -112,45 +111,10 @@ public sealed partial class GameAuthority
                     }
                     else if (s.Working) MarkBuildingDirty(b); // 0.15: the batch progress reaches the windows about once a second
                     break;
-                case FoodRules.Forester:
-                    GrowSaplings(b, s, now);
-                    break;
             }
         }
         if (Units != null)
             foreach (long id in _foodJobs.Keys.Where(id => Units.Get(id) == null).ToList()) _foodJobs.Remove(id);
-    }
-
-    void GrowSaplings(Building b, FoodState s, double now)
-    {
-        if (s.Saplings == null || s.Saplings.Count == 0) return;
-        bool changed = false;
-        foreach (var sp in s.Saplings.ToList())
-        {
-            if (!ResourceId.TryParse(sp.Node, out var id) || !Changes.IsDepleted(id))
-            {
-                s.Saplings.Remove(sp); // gone or standing again (e.g. another forester)
-                changed = true;
-                continue;
-            }
-            if (FoodRules.SaplingGrown(sp, now))
-            {
-                if (!Nodes.TryGet(id, out var facts) || TreeSpotBlocked(facts.X, facts.Z, facts.ReachRadius)) continue; // try again later
-                s.Saplings.Remove(sp);
-                changed = true;
-                Changes.ApplyState(id, null); // untouched again: the full tree stands there (saved with the region)
-                Sink?.Broadcast(new NodeChangedEvent(id, null, 0, NodeFx.None, facts.X, facts.Z));
-                TreeGrown?.Invoke(b.Id, id);
-                continue;
-            }
-            int stage = FoodRules.SaplingStage(sp, now);
-            if (stage != sp.Stage)
-            {
-                sp.Stage = stage;
-                changed = true;
-            }
-        }
-        if (changed) MarkBuildingDirty(b);
     }
 
     /// <summary>A building, player or unit stands where a tree would grow.</summary>
@@ -193,9 +157,10 @@ public sealed partial class GameAuthority
             return;
         }
         EndFieldCare(u, j);
-        if ((!sow && !harvest) || (harvest && Room(b, FoodRules.Grain) < FoodRules.GrainPerHarvest))
+        if (harvest && Room(b, FoodRules.Grain) < FoodRules.GrainPerHarvest)
         {
-            Rest(u, j, f); // the grain grows, or the storage is full
+            SetWaitReason(u, WaitReasons.OutputFull);
+            Rest(u, j, f);
             return;
         }
         int n = FoodRules.FieldSpots.Length;
@@ -292,6 +257,7 @@ public sealed partial class GameAuthority
                     j.Load -= put;
                     if (j.Load > 0)
                     {
+                        SetWaitReason(u, WaitReasons.OutputFull);
                         u.Activity = UnitActivity.Idle; // the storage is full: wait for the carriers
                         return;
                     }
@@ -372,11 +338,6 @@ public sealed partial class GameAuthority
         j.HasTarget = true;
         j.Moving = false;
     }
-
-    // ---------------------------------------------------------------- forester
-
-    // 0.13: the forester plants saplings from his storage anywhere free in his work area
-    // (ForesterPlantWork in GameAuthority.Forestry.cs); saplings of older saves still grow (GrowSaplings).
 
     // ---------------------------------------------------------------- helpers
 

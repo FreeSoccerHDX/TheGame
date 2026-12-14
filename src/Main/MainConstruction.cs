@@ -216,8 +216,34 @@ public partial class Main
             CancelAutoBuild(); // the player gave another order meanwhile
             return;
         }
+        next = NearestLineSite(p, next);
         if (p.StartUsing(next)) _autoWalking = next.Id;
         else CancelAutoBuild();
+    }
+
+    /// <summary>Segments of a line (fence, wall, path) are built from the one nearest to the hero on, not in the order they were drawn. Moves the entry to the head.</summary>
+    Building NearestLineSite(PlayerCharacter p, Building head)
+    {
+        var def = BuildingDatabase.Get(head.Def);
+        if (!WayRules.IsLine(def) || PierRules.IsPier(def)) return head; // a pier grows from the shore
+        int at = 0;
+        double best = head.GetFootprint().DistanceTo(p.WorldX, p.WorldZ);
+        for (int i = 1; i < _autoQueue.Count; i++)
+        {
+            var e = _autoQueue[i];
+            if (e.Place != null || e.Raze != 0) break; // what comes after it keeps its turn
+            if (e.Await != 0 || _session.Buildings.Get(e.Site) is not { Construction: not null } b || b.Def != head.Def) continue;
+            double d = b.GetFootprint().DistanceTo(p.WorldX, p.WorldZ);
+            if (d >= best) continue;
+            (best, at, head) = (d, i, b);
+        }
+        if (at > 0)
+        {
+            var e = _autoQueue[at];
+            _autoQueue.RemoveAt(at);
+            _autoQueue.Insert(0, e);
+        }
+        return head;
     }
 
     /// <summary>The head of the queue is a placement beyond the reach: walk there, then place it (costs and spot checked again).</summary>

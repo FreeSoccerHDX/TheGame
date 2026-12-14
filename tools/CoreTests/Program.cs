@@ -77,6 +77,7 @@ public static class Program
         ForestryTests.Register(Add); // 0.13: planting, work areas, stumps
         FieldCareTests.Register(Add); // 0.13: field care
         OrderTests.Register(Add); // 0.13: far placement, ordered workers, hero work
+        WorkOrderTests.Register(Add); // orders by hand: places, reasons, building order, forester
         TerrainTests.Register(Add); // 0.13: terrain shape for building
         TerrainLevelTests.Register(Add); // 0.35: terrain levels, cliffs, conversion, mine snap
         CursorTests.Register(Add); // 0.13: cursor hotspots match the generator

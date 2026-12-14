@@ -9,7 +9,7 @@ namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.15 building upgrades: the "Ausbau" part of a building window. Shows "Ausbau – Stufe 1 / 3", what the next
-/// level brings ("Arbeiter 1 → 2 · Lagerplätze 4 → 6"), its raw materials from the village stockpile and the button
+/// level brings (a table: "Arbeiter 1 → 2"), its raw materials from the village stockpile and the button
 /// "Ausbauen" (UpgradeBuildingCommand); while an upgrade runs a progress bar and "Abbrechen" (refund). Hidden for
 /// buildings that cannot be upgraded. Hosted by the StorageWindow (workplaces with a storage) and by the small
 /// <see cref="UpgradeWindow"/> (mine, well: no storage). Reads everything from the session (same for everybody).
@@ -75,6 +75,8 @@ public partial class UpgradeSection : PanelContainer
     public string TitleText => _title.Text;
     /// <summary>Text of the detail lines (tests).</summary>
     public string DetailText => _detailPlain;
+    /// <summary>The table of what the next level brings, as lines (tests).</summary>
+    public string EffectsText => UiTables.PlainOf(_effects);
     /// <summary>The "Ausbauen" button (tests).</summary>
     public Button UpgradeButton => _upgrade;
 
@@ -102,11 +104,11 @@ public partial class UpgradeSection : PanelContainer
         {
             double p = UpgradeRules.Progress(b, def);
             _bar.Value = p; // 0.31: the work bar runs 0..1
-            _detailPlain = $"Wird auf Stufe {level + 1} ausgebaut: {(int)(p * 100)} %\nArbeiter („Bauen“) oder du selbst bauen daran.\n{UpgradeRules.EffectText(b, def)}";
             string onWay = UpgradeSupplyRules.MissingText(b); // 0.36: reserved materials on the way
             _detail.Text = onWay.Length > 0
-                ? $"Wird auf Stufe {level + 1} ausgebaut – {UpgradeSupplyRules.TextMissing}: {onWay}\nReserviert im Lager; Träger („Transport“) bringen es, oder du bringst es selbst mit.\n{UpgradeRules.EffectText(b, def)}"
-                : $"Wird auf Stufe {level + 1} ausgebaut: {(int)(p * 100)} %\nArbeiter („Bauen“) oder du selbst bauen daran.\n{UpgradeRules.EffectText(b, def)}";
+                ? $"Wird auf Stufe {level + 1} ausgebaut – {UpgradeSupplyRules.TextMissing}: {onWay}\nReserviert im Lager; Träger („Transport“) bringen es, oder du bringst es selbst mit."
+                : $"Wird auf Stufe {level + 1} ausgebaut: {(int)(p * 100)} %\nArbeiter („Bauen“) oder du selbst bauen daran.";
+            _detailPlain = _detail.Text;
             _detail.TooltipText = UpgradeSupplyRules.Tooltip;
             _upgrade.Visible = false;
             return;
@@ -125,7 +127,7 @@ public partial class UpgradeSection : PanelContainer
         var purse = PaySource.Of(village, team, session?.Inventory, b); // 0.39: the building itself, stockpile, backpack
         string missing = village == null ? "" : PayRules.Missing(cost, purse) ?? "";
         _detail.TooltipText = "";
-        _detailPlain = $"Stufe {level + 1}: {UpgradeRules.EffectText(b, def)}\nKosten ({PayRules.TextSources}): {UpgradeRules.CostText(cost)}"
+        _detailPlain = $"Stufe {level + 1} bringt:\nKosten ({PayRules.TextSources}): {UpgradeRules.CostText(cost)}"
             + (missing.Length > 0 ? $"\n{missing}" : "");
         _detail.Text = (missing.Length > 0 ? missing + "\n" : "") + $"Stufe {level + 1} bringt:"; // 0.39: the missing material with its places
         var costRows = TableRules.CostRows(cost, village == null ? null : purse.Have);

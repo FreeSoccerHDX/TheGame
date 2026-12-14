@@ -118,12 +118,15 @@ public partial class Main
             // 3) Saplings in the store; carriers bring them, the forester plants them in the moved area. A storehouse
             // next to the forester is the drop-off the carriers take them from (the town centre is far away).
             var lagerDef = BuildingDatabase.Get(VillageRules.Storehouse);
+            string lagerNote = "no room for a storehouse";
             if (FoodCell(lagerDef, f.CenterX - 6, f.CenterZ + 2, 36) is { } lc)
             {
+                _world.TeleportPlayer(lc.X - 2, lc.Z - 2); // within reach of the spot
+                await Frames(3);
                 menu.Open();
                 menu.Select(lagerDef.Id);
                 await Frames(2);
-                menu.PlaceAt(lc.X, lc.Z);
+                lagerNote = menu.PlaceAt(lc.X, lc.Z) ?? "storehouse placed";
                 await Frames(3);
                 menu.Close();
                 var lager = _session.Buildings.All.FirstOrDefault(o => o.Def == lagerDef.Id && o.X == lc.X && o.Z == lc.Z);
@@ -163,7 +166,7 @@ public partial class Main
             await Wait(2.5);
             await Shot(dir, "forestry_planted");
             _hud.Storage.Close();
-            GD.Print($"[auto] forestry: forester planted {planted.Count} saplings from the store (workers at the forester {_authority.WorkersAt(forester.Id)}) (store left {storeLeft - store0} of {deposited}; {_authority.FoodStatus(forester)}), spacing {spacing}, on free land {onLand}, "
+            GD.Print($"[auto] forestry: forester planted {planted.Count} saplings from the store ({lagerNote}; workers at the forester {_authority.WorkersAt(forester.Id)}) (store left {storeLeft - store0} of {deposited}; {_authority.FoodStatus(forester)}), spacing {spacing}, on free land {onLand}, "
                      + $"drawn {view.SaplingCount}, plant sounds {view.PlantSounds - sounds0} ok={planted.Count >= 4 && spacing && onLand && storeLeft - store0 < deposited && view.SaplingCount >= planted.Count && view.PlantSounds > sounds0}");
 
             // 3b) 0.13: the hero works at the forester himself: one sapling per cycle (the forester's store

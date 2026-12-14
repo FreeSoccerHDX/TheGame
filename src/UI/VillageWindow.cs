@@ -335,7 +335,7 @@ public partial class VillageWindow : Control
         _stock.Name = "Stock";
         _stock.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         // 0.31: a long stockpile scrolls inside its own area; 0.32: the area fills the fixed page.
-        _stockScroll = new ScrollContainer { Name = "StockScroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Pass };
+        _stockScroll = new ScrollContainer { Name = "StockScroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.Reserve, MouseFilter = MouseFilterEnum.Pass };
         _stockScroll.SizeFlagsVertical = SizeFlags.ExpandFill;
         _stockScroll.AddChild(_stock);
         stockCol.AddChild(_stockScroll);
@@ -349,7 +349,7 @@ public partial class VillageWindow : Control
 
         // 0.38: the right column scrolls inside the fixed page, so a long "Aus dem Inventar: …" line or the store upgrade
         // part never makes the "Lager" tab higher than "Dorf" (0.32: one size on both tabs).
-        var stockRightScroll = new ScrollContainer { Name = "StockRight", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Pass };
+        var stockRightScroll = new ScrollContainer { Name = "StockRight", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.Reserve, MouseFilter = MouseFilterEnum.Pass };
         stockRightScroll.SizeFlagsVertical = SizeFlags.ExpandFill;
         _pageStock.AddChild(stockRightScroll);
         var stockRight = CraftingStyle.Quiet(UiTheme.VBox(8));
@@ -406,7 +406,7 @@ public partial class VillageWindow : Control
         stockRight.AddChild(_quickHint);
 
         // ---- page "Dorf": worker training (left), overview (right, 0.39)
-        _pageVillage = new ScrollContainer { Name = "PageVillage", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Pass };
+        _pageVillage = new ScrollContainer { Name = "PageVillage", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.Reserve, MouseFilter = MouseFilterEnum.Pass };
         _pages.AddChild(_pageVillage);
         var villageRow = CraftingStyle.Quiet(UiTheme.HBox(16));
         villageRow.SizeFlagsHorizontal = SizeFlags.ExpandFill;

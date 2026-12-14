@@ -127,7 +127,7 @@ public partial class StationWindow : Control
         left.CustomMinimumSize = new Vector2(LeftWidth, 0);
         body.AddChild(left);
         left.AddChild(CraftingStyle.Text("Rezepte", 15, UiTheme.AccentHover, bold: true));
-        _listScroll = new ScrollContainer { Name = "Recipes", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Pass };
+        _listScroll = new ScrollContainer { Name = "Recipes", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.Reserve, MouseFilter = MouseFilterEnum.Pass };
         left.AddChild(_listScroll);
         _list = CraftingStyle.Quiet(UiTheme.VBox(RowGap));
         _list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -188,7 +188,7 @@ public partial class StationWindow : Control
         _cancelAll = CraftingStyle.SmallButton("Alle abbrechen", 0, 28, 13);
         _cancelAll.Pressed += () => Cancel(-1);
         ohead.AddChild(_cancelAll);
-        _queueScroll = new ScrollContainer { Name = "Orders", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Pass };
+        _queueScroll = new ScrollContainer { Name = "Orders", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.Reserve, MouseFilter = MouseFilterEnum.Pass };
         right.AddChild(_queueScroll);
         _queueList = CraftingStyle.Quiet(UiTheme.VBox(RowGap));
         _queueList.SizeFlagsHorizontal = SizeFlags.ExpandFill;

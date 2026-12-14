@@ -62,7 +62,6 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
         _store.Removed += Remove;
         _store.Changed += Refresh;
         foreach (var b in _store.All) _toShow.Enqueue(b.Id); // 0.39: in portions behind the loading screen (ShowQueued)
-        AddChild(new SaplingView(_view, _store)); // 0.12: the forester's saplings (FoodModels.cs)
         AddChild(new PlantedTreeView(_view)); // 0.13: planted saplings and trees (PlantedTreeView.cs)
     }
 

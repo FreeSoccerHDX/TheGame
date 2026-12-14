@@ -31,7 +31,7 @@ public static class ForestryRules
 {
     public const string SaplingBroadleaf = "item.sapling_broadleaf";
     public const string SaplingConifer = "item.sapling_conifer";
-    /// <summary>0.36: the Holzfällerhütte – no workers, a movable work area: with one, automatic woodcutters fell only in such areas.</summary>
+    /// <summary>The Holzfällerhütte: its workers fell the trees of its movable work area; with one, automatic woodcutters fell only in such areas.</summary>
     public const string WoodcutterHut = "building.woodcutter_hut";
     /// <summary>0.36: radius of a woodcutter hut's work area (m).</summary>
     public const double WoodcutterRange = 20;
@@ -148,6 +148,16 @@ public static class ForestryRules
     /// <summary>How far a sapling has grown (0..1), at the speed of its ground.</summary>
     public static double SaplingShare(TreePlant p, double now) =>
         p == null ? 0 : Math.Clamp((now - p.Planted) * p.Growth / FoodRules.SaplingGrowSeconds, 0, 1);
+
+    // ---------------------------------------------------------------- yield
+
+    /// <summary>Trees one sapling gives at a forester on average: 1, 1.5 and 2 on the levels 1 to 3 (surplus is saved up in FoodState.PlantBonus).</summary>
+    public static double TreesPerSapling(Building b) => 1 + 0.5 * UpgradeRules.Tier(b);
+
+    /// <summary>"1,5 Bäume je Setzling".</summary>
+    public static string YieldText(Building b) => TreesPerSapling(b) is var n && n == 1 ? "1 Baum je Setzling" : $"{Yield(n)} Bäume je Setzling";
+
+    public static string Yield(double n) => n.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
 
     // ---------------------------------------------------------------- work areas
 

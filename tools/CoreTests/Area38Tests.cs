@@ -151,7 +151,7 @@ public static class Area38Tests
         var hut = a.Buildings.Add(new Building { Def = def.Id, X = 0, Z = 0, Team = Team });
         string text = UpgradeRules.EffectText(hut, def);
         Assert.True(text.Contains("Arbeitsbereich bis 20 m → 25 m"), $"upgrade preview shows the bigger area ({text})");
-        Assert.True(UpgradeRules.WorkerSlots(hut, def) == 0 && UpgradeRules.StorageSlots(hut, def) == 0, "still nobody employed, no store");
+        Assert.True(UpgradeRules.WorkerSlots(hut, def) == 2 && UpgradeRules.StorageSlots(hut, def) == 0, "two woodcutters, no store of its own");
         var f = hut.GetFootprint();
         Assert.True(a.TreeAllowed(Team, f.CenterX + 15, f.CenterZ, auto: true), "max radius: a tree 15 m away is in the area");
         a.Handle(Host, new SetWorkRadiusCommand(hut.Id, 8));

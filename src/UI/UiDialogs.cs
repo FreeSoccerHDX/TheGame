@@ -55,6 +55,9 @@ public partial class BoundedScroll : ScrollContainer
     public BoundedScroll()
     {
         HorizontalScrollMode = ScrollMode.Disabled;
+        // The bar keeps its place while it is hidden: otherwise it narrows the text, the text wraps into more lines, needs
+        // the bar again, and a window whose content just fits jumps left and right.
+        VerticalScrollMode = ScrollMode.Reserve;
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         FollowFocus = true;
         MouseFilter = MouseFilterEnum.Stop;
@@ -104,7 +107,7 @@ public partial class BoundedScroll : ScrollContainer
             max = Mathf.Min(max, screenH - 2 * UiDialogs.ScreenRoom - rest);
         }
         float h = Mathf.Max(Mathf.Min(want, MinHeight), Mathf.Min(want, max));
-        h = Mathf.Round(h);
+        h = Mathf.Ceil(h); // never a fraction too low, that alone would show the bar
         if (Mathf.Abs(CustomMinimumSize.Y - h) > 0.5f) CustomMinimumSize = new Vector2(CustomMinimumSize.X, h);
     }
 

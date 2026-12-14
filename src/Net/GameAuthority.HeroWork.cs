@@ -288,63 +288,43 @@ public sealed partial class GameAuthority
     public int HeroPlanted { get; private set; }
 
     /// <summary>
-    /// The hero at a forester: every FoodRules.PlantSeconds + HeroWorkRules.TripSeconds one sapling from the
-    /// forester's store (else the team's stockpile) is planted on a free spot of the work area. Waits without
-    /// saplings, with a full area (FoodRules.MaxSaplings) or without a free spot.
+    /// The hero at a forester: every FoodRules.PlantSeconds + HeroWorkRules.TripSeconds one tree from the forester's
+    /// savings or store (else the team's stockpile) is planted on a free spot of the work area, with the same yield per
+    /// sapling as his worker's. Waits without saplings or without a free spot.
     /// </summary>
     bool HeroForesterStep(HeroJob j, Building b, double dt)
     {
         int team = VillageRules.TeamOf(b);
-        string item = Count(b, ForestryRules.SaplingBroadleaf) > 0 ? ForestryRules.SaplingBroadleaf
-            : Count(b, ForestryRules.SaplingConifer) > 0 ? ForestryRules.SaplingConifer
-            : VillageCount(team, ForestryRules.SaplingBroadleaf) > 0 ? ForestryRules.SaplingBroadleaf
+        string item = NextSapling(b);
+        bool own = item != null;
+        item ??= VillageCount(team, ForestryRules.SaplingBroadleaf) > 0 ? ForestryRules.SaplingBroadleaf
             : VillageCount(team, ForestryRules.SaplingConifer) > 0 ? ForestryRules.SaplingConifer : null;
-        if (item == null || GrowingSaplings(b) >= FoodRules.MaxSaplings) return false;
+        if (item == null) return false;
         j.Timer += dt;
         if (j.Timer < FoodRules.PlantSeconds + HeroWorkRules.TripSeconds) return j.Stage != 1; // Stage 1: no free spot last time (waiting)
-        if (!HeroForestSpot(b, j, out var id, out double x, out double z))
+        if (!NextForestSpot(b, 0, out var id, out double x, out double z, out bool full))
         {
+            if (!full) return j.Stage != 1; // the search goes on with the next tick
             j.Stage = 1;
             j.Timer = FoodRules.PlantSeconds + HeroWorkRules.TripSeconds - 2; // no room: wait, look again in 2 s
             return false;
         }
         j.Stage = -1;
         j.Timer = 0;
-        bool fromStore = Count(b, item) > 0;
-        if (fromStore)
+        if (own)
         {
-            var (got, n) = ExtractFrom(b, it => it == item, 1);
-            if (got == null || n <= 0) return true;
+            if (!PaySapling(b, item)) return true;
         }
         else
         {
             if (Village.Take(team, item, 1) <= 0) return true;
             SyncVillage(team, item);
+            SavePlantBonus(b, item);
         }
         PlantAt(id, x, z, ForestryRules.ConiferOf(item), b.Id, 0);
         HeroPlanted++;
         HeroWorkDone++;
         return true;
-    }
-
-    /// <summary>A free spot in the forester's work area that no worker is about to plant (random, like the worker's).</summary>
-    bool HeroForestSpot(Building b, HeroJob j, out ResourceId id, out double x, out double z)
-    {
-        var busy = new HashSet<string>(_foodJobs.Values.Where(fj => fj.Node != null).Select(fj => fj.Node));
-        var (cx, cz) = ForestryRules.AreaCentre(b);
-        var rng = new Random(unchecked((int)(b.Id * 7919 + (long)(Changes.Now * 10) + j.Trip * 31)));
-        j.Trip++;
-        for (int i = 0; i < 40; i++)
-        {
-            double a = rng.NextDouble() * Math.PI * 2, r = Math.Sqrt(rng.NextDouble()) * (ForestryRules.AreaRadius(b) - 0.5); // 0.38: the set radius
-            x = cx + Math.Cos(a) * r;
-            z = cz + Math.Sin(a) * r;
-            id = ForestryRules.CellOf(x, z);
-            if (!busy.Contains(id.ToString()) && PlantSpotOk(id, x, z, busy)) return true;
-        }
-        id = default;
-        x = z = 0;
-        return false;
     }
 
     /// <summary>The nearest broadleaf tree around the gatherer's hut that bears apples and nobody picks (null = none).</summary>

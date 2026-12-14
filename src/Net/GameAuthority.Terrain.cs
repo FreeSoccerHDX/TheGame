@@ -154,7 +154,7 @@ public sealed partial class GameAuthority
         Sink?.Broadcast(new TerrainEditEvent(edit.Clone(), false, netId));
         Events?.Publish(new BuildingPlaced(netId, site.Id, site.Def));
         SyncInventory(netId, p);
-        OnSitePlaced(site); // nearby idle workers start at once (GameAuthority.Construction.cs)
+        OnSitePlaced(site); // nearby idle workers start at once (GameAuthority.BuildingOrder.cs)
     }
 
     /// <summary>Four times a second: planned ramps whose site was finished become real, those whose site is gone are dropped.</summary>
