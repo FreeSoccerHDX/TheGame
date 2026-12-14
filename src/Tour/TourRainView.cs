@@ -167,6 +167,7 @@ public partial class Main
             a.Send(new DebugSeasonCommand("hours", Hours: h0));
             SetTourTime(10.0, WeatherKind.Clear);
             _seasonLook.Refresh();
+            await Wait(7); // the last snowflakes (they live 6 s) would count as paint
             var def = BuildingDatabase.Get(VillageRules.Well);
             var p = _world.Player;
             var spot = def == null ? null : FieldSpot(def, p.WorldX + 8, p.WorldZ + 8);

@@ -2053,7 +2053,7 @@ public partial class Main : Node
         await Wait(0.45);
         await Shot(dir, "16_baum_faellt");
         GD.Print($"[auto] gather: tree depleted {_session.Changes.IsDepleted(tree.Id)}, strikes {p.StrikeCount}, gained {Gained(counts0, ItemCounts(inv))}, distance {Dist(p.WorldX, p.WorldZ, tree.X, tree.Z):0.00} m");
-        GD.Print($"[auto] gather: tree felled by a click ok={_session.Changes.IsDepleted(tree.Id)}");
+        GD.Print($"[auto] gather: tree felled by a click ok={picked is { IsTree: true } && _session.Changes.IsDepleted(picked.Id)}");
         if (_session.Changes.IsDepleted(tree.Id)) used.Add(tree.Id);
         await Wait(2.5);
         rig.ZoomTo(9f, 48f);

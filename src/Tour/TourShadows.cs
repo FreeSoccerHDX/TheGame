@@ -57,6 +57,7 @@ public partial class Main
             _world.Rig.RotateTo(0f);
             await Wait(0.5);
             _hud.Visible = false;
+            p.AimOverride = new Vector2(-1000, -1000); // the real pointer must not outline a tree in the picture
             _world.Units.Visible = false; // a worker walking through with his long shadow is no flicker
 
             async Task Look(string name, double hour, float distance, double seconds = 12)
@@ -64,6 +65,8 @@ public partial class Main
                 SetTourTime(hour);
                 _world.Rig.ZoomTo(distance, 52f);
                 _world.Rig.SnapToTarget();
+                await Wait(1.5);
+                await WaitUntil(() => _world.Terrain.IsSettled, 20); // a far view still loads tiles and trees
                 await Wait(1.5);
                 await Shot(dir, "shadows_" + name);
                 var still = await ShadowRun(3, null); // what moves with a stopped clock (figures, grass) does not count
@@ -88,6 +91,7 @@ public partial class Main
         finally
         {
             _hud.Visible = hud;
+            p.AimOverride = null;
             _world.Units.Visible = true;
             RemovePictures(placed);
             SetTourTime(10.0);

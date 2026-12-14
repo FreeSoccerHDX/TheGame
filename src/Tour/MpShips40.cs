@@ -123,7 +123,7 @@ public partial class Main
         bool gone = await WaitFor(() => !InGame || (_session.Boats.Get(id) == null && p.Ship == null), 8);
         await Wait(0.5);
         if (!InGame) return;
-        GD.Print($"[mp] ships: sunk aboard again {again}, gone {gone}, on land {HeroOnLand()}, alive {!p.Downed} ok={again && gone && HeroOnLand() && !p.Downed}");
+        GD.Print(Invariant($"[mp] ships: sunk aboard again {again}, gone {gone}, on land {HeroOnLand()} ({p.WorldX:0.0}, {p.WorldZ:0.0}, height {TileBuilder.SurfaceHeight(_world.Generator, p.WorldX, p.WorldZ):0.00}, ground {p.GroundAt(p.WorldX, p.WorldZ):0.00}), alive {!p.Downed} ok={again && gone && HeroOnLand() && !p.Downed}"));
         actions.Send(new BoatCommand("debug-spawn", X: shore.Spot.LaunchX, Z: shore.Spot.LaunchZ, Kind: BoatRules.Large)); // for the save check
         await WaitFor(() => !InGame || MpShip()?.Kind == BoatRules.Large, 5);
         await Wait(1);

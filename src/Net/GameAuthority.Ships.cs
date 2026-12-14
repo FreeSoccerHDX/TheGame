@@ -587,7 +587,7 @@ public sealed partial class GameAuthority
         if (people)
         {
             (double X, double Z) land = (b.X, b.Z);
-            if (LandingOf(b) is { } l) land = (l.X, l.Z);
+            if (LandingOf(b) is { Wading: false } l) land = (l.X, l.Z);
             else if (WaterRules.NearestLand(GroundAt, b.X, b.Z, 12000, (x, z) => InWaterBounds(x, z) && ShoreFree(x, z)) is { } far) land = far;
             else if (Buildings?.All.FirstOrDefault(o => VillageRules.TeamOf(o) == b.Team && DropOffCheck(o)) is { } store) land = DoorExit(store);
             PutAshore(b, b.Crew?.ToList() ?? new List<Unit>(), b.Heroes?.ToList() ?? new List<BoatHero>(), land.X, land.Z, false);
