@@ -469,9 +469,10 @@ public partial class Main
                 return;
             }
 
-            // The trip: window at A, "Reisen" to B.
-            _world.TeleportPlayer(af.CenterX + 0.5, af.Z1 + 2.5);
-            await Wait(0.5);
+            // The trip: window at A, "Reisen" to B. She stands behind the portal beside its opening: the journey must not end
+            // because she walks round to the front. On foot: the server takes back a guest's jump of some metres.
+            p.WalkTo(af.CenterX - 2.5, af.Z1 + 1.2);
+            await WaitFor(() => !InGame || Dist(p.WorldX, p.WorldZ, af.CenterX - 2.5, af.Z1 + 1.2) < 0.6, 15);
             p.WalkToAndOpen(_session.Buildings.Get(a.Id));
             bool opened = await WaitFor(() => !InGame || window.IsOpen && window.PortalId == a.Id, 8);
             int stone0 = _session.Village.Count(myTeam, "item.stone");

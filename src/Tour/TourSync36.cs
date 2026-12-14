@@ -31,10 +31,11 @@ public partial class Main
         }
         _session.Actions.EventReceived += OnEvent;
         var placedIds = new List<long>();
+        var known = _session.Units.All.Select(u => u.Id).ToHashSet();
         try
         {
             _session.Actions.Send(new DebugGrantCommand("item.wood", 20));
-            _session.Actions.Send(new DebugSpawnEnemyCommand(null, p.WorldX, p.WorldZ, 0)); // leftovers of earlier steps
+            _session.Actions.Send(new DebugSpawnEnemyCommand(null, p.WorldX, p.WorldZ, -40)); // leftovers of earlier steps (not the bandit of the step "combat", which a later player must get)
             await Wait(0.5);
             if (!InGame) return;
             // A free row of five cells near the hero (on his level).
@@ -66,7 +67,7 @@ public partial class Main
 
             // A raiding bandit ~100 m away walks towards the village: the guest gets its position ~5 times a second.
             double ang = 0.7, ex = p.WorldX + Math.Cos(ang) * 100, ez = p.WorldZ + Math.Sin(ang) * 100;
-            var known = _session.Units.All.Select(u => u.Id).ToHashSet();
+            known = _session.Units.All.Select(u => u.Id).ToHashSet();
             _session.Actions.Send(new DebugRaidCommand(ex, ez, 1));
             Unit bandit = null;
             await WaitFor(() => !InGame || (bandit = _session.Units.All.FirstOrDefault(u => !known.Contains(u.Id) && CombatRules.IsHostile(u))) != null, 6);
@@ -99,12 +100,11 @@ public partial class Main
             _session.Actions.EventReceived -= OnEvent;
             if (InGame)
             {
-                // Clean up: the line and the bandit.
+                // Clean up: the line and the bandit (only this one: the bandit of the step "combat" stays for a later player).
                 foreach (long id in placedIds)
                     if (_session.Buildings.Get(id) != null) _session.Actions.Send(new RemoveBuildingCommand(id, false, false));
-                foreach (var u in _session.Units.All.Where(CombatRules.IsHostile).ToList())
-                    _session.Actions.Send(new DebugSpawnEnemyCommand(u.Kind, u.X, u.Z, 0));
-                _session.Actions.Send(new DebugSpawnEnemyCommand(null, p.WorldX, p.WorldZ, 0));
+                foreach (var u in _session.Units.All.Where(u => CombatRules.IsHostile(u) && !known.Contains(u.Id)).ToList())
+                    _session.Actions.Send(new DebugSpawnEnemyCommand(u.Kind, u.X, u.Z, -8));
                 GD.Print($"[mp] syncfix-line: {line} ok={okLine}");
                 GD.Print($"[mp] syncfix-enemy: {enemy} ok={okEnemy}");
             }

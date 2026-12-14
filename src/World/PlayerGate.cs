@@ -11,8 +11,12 @@ public partial class PlayerCharacter
 {
     readonly List<Building> _gateNear = new();
 
-    /// <summary>Walks through the front into the middle of the gate; the server starts the journey there.</summary>
-    public bool WalkIntoPortal(Building b)
+    /// <summary>
+    /// Walks through the front into the middle of the gate; the server starts the journey there. <paramref name="onTrip"/>: the
+    /// journey has already begun ("Reisen"): behind the portal, beside its opening, he waits where he stands, because the way
+    /// round to the front would count as leaving (PortalGateRules.StrayDistance).
+    /// </summary>
+    public bool WalkIntoPortal(Building b, bool onTrip = false)
     {
         var def = b == null ? null : BuildingDatabase.Get(b.Def);
         if (Swimming || !PortalGateRules.HasGate(b, def)) return false;
@@ -21,6 +25,7 @@ public partial class PlayerCharacter
         var p = PortalGateRules.Passage(b, def);
         bool inLine = b.GetFootprint(def).W > b.GetFootprint(def).D ? Math.Abs(WorldX - x) < 1.4 : Math.Abs(WorldZ - z) < 1.4;
         if (p.DistanceTo(WorldX, WorldZ) < 2.5 && inLine) SetMoveTarget(x, z);
+        else if (onTrip && PortalGateRules.Behind(b, def, WorldX, WorldZ)) ClearTarget();
         else WalkTo(x, z, notify: true);
         return true;
     }

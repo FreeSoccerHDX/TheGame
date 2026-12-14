@@ -82,9 +82,12 @@ public partial class Main
             }
             prof.SetFrame(true);
             prof.SetTick(true);
-            foreach (var size in new[] { new Vector2I(1600, 900), new Vector2I(1280, 720) })
+            // The last one at 100 % interface size: only 720 units high, the tables show fewer rows.
+            foreach (var (size, scale) in new (Vector2I, float?)[] { (new(1600, 900), null), (new(1280, 720), null), (new(1280, 720), 1f) })
             {
                 window.Size = size;
+                UiScale.TestFactor = scale;
+                UiScale.Refresh();
                 await Wait(1.0);
                 var view = GetViewport().GetVisibleRect();
                 var card = events?.CardRect ?? new Rect2();
@@ -93,9 +96,11 @@ public partial class Main
                 bool apart = card.Size.Y <= 0 || !card.Intersects(pr);
                 bool ok = onScreen && apart && card.Size.Y > 0;
                 allOk &= ok;
-                await Shot(dir, $"hudlists_profiler_{size.X}");
-                GD.Print(Inv($"[auto] hudlists: profiler {size.X}x{size.Y}: event card {card.Position.Y:0}-{card.End.Y:0} (Chronik {events?.ShownLog.Count ?? 0} lines), profiler {pr.Position.Y:0}-{pr.End.Y:0}, on screen {onScreen}, apart {apart} ok={ok}"));
+                await Shot(dir, $"hudlists_profiler_{size.X}{(scale == null ? "" : "_100")}");
+                GD.Print(Inv($"[auto] hudlists: profiler {size.X}x{size.Y} ({view.Size.Y:0} high, {prof.RowLimit} rows): event card {card.Position.Y:0}-{card.End.Y:0} (Chronik {events?.ShownLog.Count ?? 0} lines), profiler {pr.Position.Y:0}-{pr.End.Y:0}, on screen {onScreen}, apart {apart} ok={ok}"));
             }
+            UiScale.TestFactor = null;
+            UiScale.Refresh();
             prof.SetFrame(frame0);
             prof.SetTick(tick0);
 
@@ -132,6 +137,8 @@ public partial class Main
         }
         finally
         {
+            UiScale.TestFactor = null;
+            UiScale.Refresh();
             window.Size = size0;
             prof.SetFrame(frame0);
             prof.SetTick(tick0);
