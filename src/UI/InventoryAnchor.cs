@@ -37,6 +37,13 @@ public static class InventoryAnchor
         return new Rect2(Mathf.Round(screen.X - RightMargin - w), top, w, contentMin.Y);
     }
 
+    /// <summary>Least room (four cards in a row) the build menu needs left of an open building window.</summary>
+    const float MenuLeast = 660;
+
+    /// <summary>The inventory together with a building window left of it, if the build menu still fits beside both; else the inventory alone.</summary>
+    public static Rect2 WithWindow(Rect2 inventory, Rect2 window) =>
+        window.Size.X <= 0 || window.Position.X - 2 * Gap < MenuLeast ? inventory : inventory.Size.X > 0 ? inventory.Merge(window) : window;
+
     /// <summary>Left and right limit of the build menu beside the open inventory (<paramref name="inventory"/> empty = whole width).</summary>
     public static (float Left, float Right) MenuRoom(Vector2 screen, Rect2 inventory) =>
         (Gap, inventory.Size.X > 0 ? inventory.Position.X - Gap : screen.X - Gap);

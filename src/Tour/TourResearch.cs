@@ -112,7 +112,7 @@ public partial class Main
             int raw = StorageRules.Capacity(_session.Buildings.All, team, "item.wood");
             int cap0 = _hud.Resources.CapacityOf?.Invoke("item.wood") ?? -1;
             var banner = _hud.GetNodeOrNull<AgeAnnouncement>("AgeAnnouncement");
-            await WaitFor(() => banner == null || !banner.Visible, 8); // the tech step's age announcement fades first
+            await WaitFor(() => banner == null || !banner.Visible, 14); // the tech step's age announcement fades first
             await Frames(3);
             w.ShowEntry(TechStoragePits);
             await Frames(2);

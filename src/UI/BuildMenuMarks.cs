@@ -66,7 +66,7 @@ public partial class BuildMenu
         _markHelp = CraftingStyle.Text("", 13, UiTheme.TextDim);
         _markHelp.Name = "MarkHelp";
         _markHelp.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _markHelp.CustomMinimumSize = new Vector2(640, 0);
+        _markHelp.CustomMinimumSize = new Vector2(560, 0); // fits beside the open inventory at 1280 px
         _markHelp.AddThemeColorOverride("font_color", new Color(0.86f, 0.9f, 0.8f));
         _markHelp.Visible = false;
         col.AddChild(_markHelp);

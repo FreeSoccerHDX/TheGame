@@ -81,6 +81,7 @@ public partial class HeroInventoryDock : Node
             return;
         }
         Collapsed = false;
+        _hud.Build.Close(); // it needs the room of the hero half
         if (_hud.Inventory.IsOpen && !_wantHero) _hud.Inventory.Close(); // a building window had it: the hero key wins
         if (!_hud.Inventory.IsOpen) Toggle();
         else

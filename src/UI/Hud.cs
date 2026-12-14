@@ -119,6 +119,7 @@ public partial class Hud : Control
         _toast.GrowHorizontal = GrowDirection.Both;
         _toast.OffsetTop = 64; // below the resource bar (0.11)
         _toast.HorizontalAlignment = HorizontalAlignment.Center;
+        _toast.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _toast.Modulate = new Color(1, 1, 1, 0);
         AddChild(_toast);
 
@@ -136,6 +137,7 @@ public partial class Hud : Control
         AddChild(Feed);
         AddChild(Build);
         AddChild(Inventory);
+        Build.InventoryRect = () => InventoryAnchor.WithWindow(Inventory.HomeRect, Storage.PanelRect);
         AddChild(Crafting);
         AddChild(Storage);
         AddChild(Interaction);
@@ -349,10 +351,11 @@ public partial class Hud : Control
     public void Toast(string text)
     {
         _toast.Text = text;
+        _toast.CustomMinimumSize = new Vector2(BannerText.Width(_toast, text, GetViewportRect().Size.X), 0); // long ones wrap instead of leaving the screen
         _toastTween?.Kill();
         _toast.Modulate = Colors.White;
         _toastTween = CreateTween();
-        _toastTween.TweenInterval(1.4);
+        _toastTween.TweenInterval(BannerText.Seconds(1.4, text));
         _toastTween.TweenProperty(_toast, "modulate:a", 0f, 0.6f);
     }
 }

@@ -130,14 +130,14 @@ public static class PayRules
         }
     }
 
-    /// <summary>"3 Äste je Meter · aus Lager: 75 · Rucksack: 0" of a building to be placed (<paramref name="perMetre"/> = drawn as a line); several items one after another.</summary>
-    public static string SourceText(IEnumerable<BuildCost> cost, PaySource from, bool perMetre)
+    /// <summary>"3 Äste je Meter · aus Lager: 75 · Rucksack: 0" of a building to be placed (<paramref name="per"/> = "Meter", "Feld" of something drawn, null = the whole building); several items one after another.</summary>
+    public static string SourceText(IEnumerable<BuildCost> cost, PaySource from, string per = null)
     {
         var items = Sum(cost);
-        string unit = perMetre ? " je Meter" : "";
+        string unit = per != null ? $" je {per}" : "";
         if (items.Count == 0) return "Kostet nichts";
         if (items.Count == 1) return $"{items[0].Amount} {VillageRules.NameOf(items[0].Item)}{unit} · aus Lager: {from.Stock(items[0].Item)} · Rucksack: {from.Pack(items[0].Item)}";
-        return (perMetre ? "Je Meter: " : "") + string.Join(" · ", items.Select(c => $"{c.Amount} {VillageRules.NameOf(c.Item)} (Lager {from.Stock(c.Item)}, Rucksack {from.Pack(c.Item)})"));
+        return (per != null ? $"Je {per}: " : "") + string.Join(" · ", items.Select(c => $"{c.Amount} {VillageRules.NameOf(c.Item)} (Lager {from.Stock(c.Item)}, Rucksack {from.Pack(c.Item)})"));
     }
 
     /// <summary>"12 Äste aus dem Lager, 3 Äste aus dem Rucksack" for a cost paid <paramref name="times"/> times (as far as it can be paid).</summary>

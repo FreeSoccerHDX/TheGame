@@ -13,6 +13,8 @@ namespace Gnomeworks.UI;
 public partial class PickupFeed : Control
 {
     const int MaxRows = 6;
+    /// <summary>Widest message line (UI units).</summary>
+    const float MaxMessageWidth = 440;
     const double MergeWindow = 1.5;
     const double Lifetime = 3.0;
     const double FadeOut = 0.6;
@@ -32,6 +34,8 @@ public partial class PickupFeed : Control
         public int Count;
         public double Born;
         public double Last;
+        /// <summary>Seconds shown before it fades (longer texts stay longer).</summary>
+        public double Life = Lifetime;
     }
 
     readonly VBoxContainer _list;
@@ -150,11 +154,13 @@ public partial class PickupFeed : Control
     {
         if (string.IsNullOrEmpty(text)) return;
         LastMessage = text;
-        var row = new Row { Born = _now, Last = _now };
+        var row = new Row { Born = _now, Last = _now, Life = BannerText.Seconds(Lifetime, text) };
         row.Panel = NewPanel(warning ? WarningStyle : RowStyle);
         var label = UiTheme.Label(text, 16, warning ? UiTheme.Warning : UiTheme.Text, bold: warning);
         label.MouseFilter = MouseFilterEnum.Ignore;
-        label.CustomMinimumSize = new Vector2(0, 30);
+        // A long message wraps instead of reaching over the screen.
+        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        label.CustomMinimumSize = new Vector2(Mathf.Min(MaxMessageWidth, BannerText.Natural(label, text)), 30);
         label.VerticalAlignment = VerticalAlignment.Center;
         row.Panel.AddChild(label);
         row.Amount = label;
@@ -177,7 +183,7 @@ public partial class PickupFeed : Control
             var r = _rows[i];
             double age = _now - r.Last;
             float alpha = (float)Math.Min(1.0, (_now - r.Born) / FadeIn);
-            if (age > Lifetime) alpha = (float)Math.Min(alpha, 1.0 - (age - Lifetime) / FadeOut);
+            if (age > r.Life) alpha = (float)Math.Min(alpha, 1.0 - (age - r.Life) / FadeOut);
             if (alpha <= 0f)
             {
                 Remove(r);

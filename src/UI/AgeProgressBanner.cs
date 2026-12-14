@@ -139,10 +139,11 @@ public partial class AgeProgressBanner : PanelContainer
         }
 
         if (!Visible) Visible = true;
-        Size = new Vector2(Width, 0);
+        float width = Mathf.Max(Width, GetCombinedMinimumSize().X); // a long name or place makes it wider, it stays centred
+        Size = new Vector2(width, 0);
         var screen = GetViewportRect().Size;
         float top = 52f;
         if (_below?.Invoke() is { } anchor && anchor.Size.Y > 0) top = anchor.End.Y + 6f;
-        Position = new Vector2((screen.X - Width) * 0.5f, top);
+        Position = new Vector2((screen.X - width) * 0.5f, top);
     }
 }
