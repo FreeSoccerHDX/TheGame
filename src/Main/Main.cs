@@ -1862,12 +1862,17 @@ public partial class Main : Node
             await Wait(0.6);
             GD.Print($"[auto] run 1.5 s: {Dist(x0, z0, p.WorldX, p.WorldZ):0.0} m, speed {runSpeed:0.0} m/s");
 
-            // Click to move: a real right click on a ground point 12 m to the right of the figure.
+            // Click to move: a real right click on bare ground 12 m from the figure, to the right if nothing stands there.
             rig.ZoomTo(22f, 52f);
             await Wait(1.2);
-            double tx = p.WorldX + Math.Cos(rig.Yaw) * 12.0, tz = p.WorldZ - Math.Sin(rig.Yaw) * 12.0;
-            var local = new Vector3((float)(tx - _world.OriginX), Mathf.Max(p.GroundAt(tx, tz), 0f), (float)(tz - _world.OriginZ));
-            Vector2 screen = rig.Camera.UnprojectPosition(local);
+            double tx = 0, tz = 0;
+            Vector2 screen = default;
+            foreach (double turn in new[] { 0, 0.3, -0.3, 0.6, -0.6, 3.1, 2.8, -2.8, 2.5, -2.5 })
+            {
+                (tx, tz) = (p.WorldX + Math.Cos(rig.Yaw + turn) * 12.0, p.WorldZ - Math.Sin(rig.Yaw + turn) * 12.0);
+                screen = rig.Camera.UnprojectPosition(new Vector3((float)(tx - _world.OriginX), Mathf.Max(p.GroundAt(tx, tz), 0f), (float)(tz - _world.OriginZ)));
+                if (!UnitView.HeroTarget(p, screen)) break;
+            }
             Click(screen, MouseButton.Left);
             await Frames(1);
             GD.Print($"[auto] left click on bare ground: walking {p.HasTarget} (expected False)");
