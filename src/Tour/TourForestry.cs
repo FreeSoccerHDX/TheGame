@@ -302,6 +302,7 @@ public partial class Main
                 rig.SnapToTarget();
                 await Wait(0.8);
                 _hud.Inventory.Close();
+                foreach (var pile in _session.Piles.Near(sx, sz, 3).ToList()) _session.Piles.Remove(pile.Id); // a bundle on top would take the click
                 float g = Mathf.Max(p.GroundAt(sx, sz), 0f);
                 Vector2 Screen() => rig.Camera.UnprojectPosition(new Vector3((float)(sx - _world.OriginX), g + 0.25f, (float)(sz - _world.OriginZ)));
                 var at = Screen();

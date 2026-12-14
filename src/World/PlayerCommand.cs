@@ -242,6 +242,7 @@ public partial class PlayerCharacter
     }
 
     const string TextInspect = "Infos";
+    static string TextShiftRepair => $"Umschalt + {BindingLabel("command")}: Reparieren";
 
     void DescribeNode(ResourceNode node)
     {
@@ -316,6 +317,9 @@ public partial class PlayerCharacter
         }
         else if (!WayRules.IsStrip(def) || b.Construction != null) left = TextInspect;
         var command = who.Units ? ClickCommands.UnitsAt(b, def, VillageRules.LocalTeam, who) : CommandAt(b);
+        // Something else comes first here: Shift repairs.
+        if (who.Hero && DefenseRules.NeedsRepair(b) && command is not (ClickCommand.Repair or ClickCommand.Build or ClickCommand.Demolish) && CommandAt(b, repairFirst: true) == ClickCommand.Repair)
+            facts = string.IsNullOrEmpty(facts) ? TextShiftRepair : $"{TextShiftRepair} · {facts}";
         bool walksHere = command == ClickCommand.Walk && !BuildingUseRules.OpensWindow(def);
         Describe($"building:{b.Id}", title, facts, left, command, null, who.Hero && Swimming && !walksHere ? Net.GameAuthority.TextInWater : null);
     }

@@ -197,7 +197,7 @@ public partial class Main
             bool notOpened = !_hud.Storage.IsOpen;
             StopHeroBuild();
             p.StopUsing();
-            GD.Print(Inv($"[auto] buildings36: chest at 50 %: click opens {opened}, hover '{detail.Replace('\n', '|')}', Shift + click repairs {shiftRepair} (no window {notOpened}) ok={opened && detail.Contains("Umschalt") && shiftRepair && notOpened}"));
+            GD.Print(Inv($"[auto] buildings36: chest at 50 %: click opens {opened}, hover '{detail.Replace('\n', '|')}', Shift + click repairs {shiftRepair} (no window {notOpened}) ok={opened && detail.Contains("Reparieren (Held)") && shiftRepair && notOpened}"));
 
             // 5) The build menu tab "Verteidigung": Kaserne, Schießstand, Stall and the Flechtzaun.
             menu.Open();

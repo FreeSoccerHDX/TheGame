@@ -95,7 +95,9 @@ public partial class Main
             _authority.VillageDeposit(team, "item.wood", 120);
             _authority.VillageDeposit(team, "item.stone", 30);
             await Wait(0.3);
-            var spot = OpenGround(def, hx + 40, hz + 10, 6, 120, noUnits: true);
+            (double X, double Z)? spot = null;
+            foreach (var (ox, oz) in new[] { (40.0, 10.0), (-40.0, -10.0), (10.0, -45.0), (-10.0, 45.0), (70.0, 0.0), (-70.0, 0.0) })
+                if (spot is not { } found || Dist(found.X, found.Z, hx, hz) < BuildRules.Reach + 12) spot = OpenGround(def, hx + ox, hz + oz, 6, 120, noUnits: true);
             if (spot is not { } g || Dist(g.X, g.Z, hx, hz) < BuildRules.Reach + 12)
             {
                 GD.Print($"[auto] perks: no far ground ({spot}) ok=False");

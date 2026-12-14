@@ -90,6 +90,18 @@ public partial class Main
             rig.SnapToTarget();
             await Frames(3);
         }
+        // Bare ground in view near the hero (nothing there that a click would mean).
+        (double X, double Z) Bare(double dist)
+        {
+            for (int k = 0; k < 24; k++)
+            {
+                double a = k * Math.PI / 12, x = p.WorldX + Math.Cos(a) * dist, z = p.WorldZ + Math.Sin(a) * dist;
+                var at = At(x, z, 0f);
+                if (Math.Abs(p.GroundAt(x, z) - p.GroundAt(p.WorldX, p.WorldZ)) < 1f && !UnitView.HeroTarget(p, at) && !UnitView.HeroTarget(p, At(x, z, 0.6f)) && units.PickUnit(at) == null)
+                    return (x, z);
+            }
+            return (p.WorldX + dist, p.WorldZ);
+        }
         bool Still(double x, double z) => !p.HasTarget && !p.IsGathering && !p.IsWorking && Dist(x, z, p.WorldX, p.WorldZ) < 0.2;
         try
         {
@@ -97,6 +109,8 @@ public partial class Main
             _authority.EnemyMode = EnemyMode.Off;
             rig.SetFreeMode(false);
             units.Select(Array.Empty<long>());
+            _hud.Storage.Close();
+            _hud.Inventory.Close();
             foreach (var tool in new[] { "item.stone_axe", "item.stone_pickaxe" })
                 if (_session.Inventory.Count(tool) == 0) _session.Inventory.Add(tool, 1);
 
@@ -177,7 +191,7 @@ public partial class Main
             bool both = spawned.All(units.Selected.Contains);
             units.Select(spawned);
             await Frames(2);
-            double gx = p.WorldX - 4, gz = p.WorldZ + 3;
+            var (gx, gz) = Bare(4.5);
             string groundWho = units.Commanded.Name;
             double wx = p.WorldX, wz = p.WorldZ;
             Click(At(gx, gz, 0f), MouseButton.Right);
@@ -186,12 +200,13 @@ public partial class Main
             Click(rig.Camera.UnprojectPosition(p.GlobalPosition + new Vector3(0, 0.9f, 0)));
             await Frames(3);
             bool heroAgain = units.Selected.Count == 0 && p.Who.Hero;
-            GD.Print($"[auto] clicks: workers: click selects one {one}, double click all on screen {both}, right click commands '{groundWho}' and the hero stays {ordered}, a click on the hero ends it {heroAgain} ok={one && both && ordered && heroAgain && groundWho == "2 Arbeiter"}");
+            GD.Print($"[auto] clicks: workers: click selects one {one}, double click all on screen {both}, right click commands '{groundWho}' and the hero stays {ordered} ({units.LastRoute} {units.LastOrder?.Order}), a click on the hero ends it {heroAgain} ok={one && both && ordered && heroAgain && groundWho == "2 Arbeiter"}");
 
             // 4) An enemy: left shows it, right attacks.
             await Stand(ox + 2, oz + 9, 18f);
             _session.Actions.Send(new DebugVitalsCommand(PlayerVitals.Max, PlayerVitals.Max, PlayerVitals.Max));
-            long foe = _authority.SpawnEnemy(CombatRules.Wolf, p.WorldX - 5, p.WorldZ - 3, p.WorldX - 5, p.WorldZ - 3);
+            var (fx, fz) = Bare(5.5);
+            long foe = _authority.SpawnEnemy(CombatRules.Wolf, fx, fz, fx, fz);
             spawned.Add(foe);
             await WaitFor(() => _session.Units.Get(foe) != null, 3);
             await Wait(0.3);
@@ -210,6 +225,29 @@ public partial class Main
             bool attacks = p.AttackTargetId == foe;
             p.StopAttack();
             GD.Print($"[auto] clicks: enemy: hover '{foeHint}', left shows the card {foeLooks}, right attacks {attacks} ok={foeLooks && attacks}");
+
+            // 5) Water: left does nothing, right lets the thirsty hero drink; without thirst it only means the way there.
+            if (FindPlace(h => h is < -0.2f and > -0.8f) is { } far && FindWater(far.X, far.Z, 120) is { } water)
+            {
+                var (bx, bz) = Shore(water.X, water.Z, 6);
+                await Stand(bx, bz, 16f);
+                await WaitUntil(() => _world.Terrain.IsSettled, 20);
+                _session.Actions.Send(new DebugVitalsCommand(_session.Vitals.Food, 40f));
+                await WaitFor(() => _session.Vitals.Water < 45f, 3);
+                var onWater = rig.Camera.UnprojectPosition(new Vector3((float)(water.X - _world.OriginX), 0f, (float)(water.Z - _world.OriginZ)));
+                string waterHint = await Hover(onWater);
+                double dx = p.WorldX, dz = p.WorldZ;
+                Click(onWater);
+                await Wait(0.4);
+                bool dry = Still(dx, dz) && !p.IsDrinking;
+                float before = _session.Vitals.Water;
+                Click(onWater, MouseButton.Right);
+                await Frames(2);
+                bool goes = p.IsDrinking;
+                bool drank = await WaitFor(() => _session.Vitals.Water > before + 5f, 15);
+                GD.Print($"[auto] clicks: water: hover '{waterHint}', left does nothing {dry}, right drinks {goes && drank} ok={dry && goes && drank && waterHint.Contains("Trinken (Held)")}");
+            }
+            else GD.Print("[auto] clicks: no water on this map");
         }
         catch (Exception e)
         {

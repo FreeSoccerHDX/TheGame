@@ -112,6 +112,7 @@ public partial class Main
             await Wait(0.5);
             bool heroGoes = p.HasTarget || Dist(hx, hz, p.WorldX, p.WorldZ) > 0.3;
             p.ClearTarget();
+            _world.TeleportPlayer(hx, hz); // the range check below measures from here
             bool ordered = false;
             if (wid > 0)
             {
