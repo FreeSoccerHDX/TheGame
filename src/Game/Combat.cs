@@ -303,6 +303,8 @@ public static class CombatRules
     public const float WorkerFleeBelow = 0.35f, WorkerHealed = 0.8f;
     /// <summary>Workers give up an attack when the enemy is this far away.</summary>
     public const double WorkerChaseLimit = 30;
+    /// <summary>After an attack order a worker also attacks enemies this close to where its target ended (m).</summary>
+    public const double WorkerFollowUp = 9;
     /// <summary>Health regained per <see cref="RegenStep"/> seconds after <see cref="RegenDelay"/> seconds without damage (sheltered: × 3).</summary>
     public const float RegenAmount = 2f;
     public const double RegenStep = 5, RegenDelay = 12;

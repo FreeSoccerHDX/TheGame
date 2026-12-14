@@ -321,7 +321,12 @@ public sealed partial class GameAuthority
             if (ended && ConquestRules.IsHouseTarget(u.Target, out int siteId, out _) && Settlements?.Get(siteId) is { } site
                 && FactionStates?.Get(siteId) is { } st && ConquestRules.NearestStanding(site, st, u.X, u.Z) is var next and >= 0)
                 Mark(u, () => u.Target = ConquestRules.HouseTarget(siteId, next));
-            else TroopIdle(u);
+            else
+            {
+                NewAttackOrder(u);
+                (u.GoalX, u.GoalZ) = (u.X, u.Z);
+                AttackEnded(u); // clears the defenders around the ruins
+            }
             return true;
         }
         if (!def.Siege && !_unitCoarseMode && EngageNearby(u, b, s, def, TroopStance.Defend, false, f.CenterX, f.CenterZ, dt)) return true;

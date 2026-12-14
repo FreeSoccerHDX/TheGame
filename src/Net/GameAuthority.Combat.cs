@@ -57,6 +57,10 @@ public sealed partial class GameAuthority
         public bool Returning;
         /// <summary>0.40 (debug command, tests): this enemy runs from heroes in every mode.</summary>
         public bool Coward;
+        /// <summary>Follow-up of an attack order (GameAuthority.FollowUp.cs): the circle to clear and an enemy out of reach.</summary>
+        public double ClearX, ClearZ;
+        public bool Clearing;
+        public long ClearSkip;
         /// <summary>Peaceful: runs away from this point until FleeUntil.</summary>
         public double FleeFromX, FleeFromZ, FleeUntil = double.NegativeInfinity;
         /// <summary>0.32: seconds until the started attack hits (negative = none) and what it hits (unit, hero or building).</summary>
@@ -223,6 +227,7 @@ public sealed partial class GameAuthority
             if (CombatRules.IsHostile(u)) continue;
             if (!hostile && !(MilitaryRules.IsSoldier(u) && IsTroopTarget(u, t))) continue;
             Reset(u, UnitOrder.Attack);
+            NewAttackOrder(u);
             u.Target = t.Id;
             u.GoalX = t.X;
             u.GoalZ = t.Z;
@@ -420,15 +425,16 @@ public sealed partial class GameAuthority
         var t = Units.Get(u.Target);
         if (t == null || !CombatRules.IsHostile(t) || _unitCoarseMode)
         {
-            SetIdle(u); // target gone, or far from every player (no fights in the coarse simulation)
+            AttackEnded(u); // target gone: the next one close by; far from every player (no fights in the coarse simulation): idle
             return;
         }
         double d = Dist(u.X, u.Z, t.X, t.Z);
         if (d > CombatRules.WorkerChaseLimit)
         {
-            SetIdle(u);
+            AttackEnded(u, t.Id);
             return;
         }
+        (u.GoalX, u.GoalZ) = (t.X, t.Z); // where the order ends when it dies
         double reach = CombatRules.WorkerReach + UnitRules.Radius + CombatRules.RadiusOf(t);
         if (d <= reach)
         {
@@ -732,7 +738,7 @@ public sealed partial class GameAuthority
         {
             // Unreachable (water, cliff): give up.
             c.HasChase = false;
-            if (u.Order == UnitOrder.Attack) SetIdle(u);
+            if (u.Order == UnitOrder.Attack) AttackEnded(u, u.Target);
             else
             {
                 c.TargetUnit = 0;
