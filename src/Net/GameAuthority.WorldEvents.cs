@@ -315,7 +315,10 @@ public sealed partial class GameAuthority
     void SpawnForEvent(EventEntry e, EventEffectDef x, bool village, double cx, double cz, Dictionary<string, string> vars)
     {
         var kind = EnemyDatabase.Get(x.Enemy);
-        if (kind == null || !village || EnemyMode == EnemyMode.Off || x.Count <= 0)
+        int count = x.Count;
+        bool raid = kind != null && CombatRules.IsBanditKind(kind.Id);
+        if (raid && village) count = EventRaiders(e.Team, kind.Id, count); // the colony's threat budget (GameAuthority.Raids.cs)
+        if (kind == null || !village || EnemyMode == EnemyMode.Off || count <= 0)
         {
             vars["count"] = "0";
             e.Effects.Add("Niemand taucht auf");
@@ -349,16 +352,19 @@ public sealed partial class GameAuthority
         var chain = EventState.Chains.Find(c => c.Chain == e.Chain);
         if (chain == null) EventState.Chains.Add(chain = new EventChainUnits { Chain = e.Chain });
         int n = 0;
-        for (int i = 0; i < Math.Min(x.Count, 12); i++)
+        var came = new List<long>();
+        count = Math.Min(count, 12);
+        if (raid) (hx, hz) = (sx, sz); // raiders go back to where they came from
+        for (int i = 0; i < count; i++)
         {
-            var (ox, oz) = UnitRules.FormationOffset(i, x.Count);
+            var (ox, oz) = UnitRules.FormationOffset(i, count);
             long id = SpawnEnemy(kind.Id, sx + ox * 1.6, sz + oz * 1.6, hx, hz);
             if (id == 0) continue;
             n++;
             chain.Units.Add(id);
-            if (CombatRules.IsBanditKind(kind.Id) && Units.Get(id) is { } u) // bandits raid at once (0.33: every bandit kind)
-                u.Source = (long)Math.Floor(Changes.Now - EnemyDatabase.Mode(EnemyMode).RaidAfterSeconds);
+            came.Add(id);
         }
+        if (raid) EventRaidCame(e.Team, kind.Id, came, sx, sz);
         e.HasPos = true;
         (e.X, e.Z) = (sx, sz);
         vars["count"] = n.ToString(CultureInfo.InvariantCulture);

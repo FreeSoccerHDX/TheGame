@@ -14,9 +14,8 @@ namespace Gnomeworks.Net;
 //
 // Enemy behaviour (full simulation): wander around home (AnchorX/Z), notice heroes and workers within the
 // aggro radius (larger at night for wolves), chase them while they stay within the leash of home, bite or
-// club every AttackSeconds; an enemy out of its leash walks home and heals. Bandits of a camp raid the
-// nearest town centre RaidAfterSeconds after the camp appeared (Unit.Source = world seconds of the last
-// raid start; saved), then walk home again. In the world option "Friedlich" wolves flee instead.
+// club every AttackSeconds; an enemy out of its leash walks home and heals. The bandits of a camp stay
+// there; raids are troops of their own (GameAuthority.Raids.cs). In the world option "Friedlich" wolves flee instead.
 //
 // Workers (orders Attack, Flee): 0.36 an attacked worker runs to a shelter away from the danger and comes back after
 // 30 quiet seconds (GameAuthority.WorkerSafety.cs); it attacks only on the player's order.
@@ -896,32 +895,13 @@ public sealed partial class GameAuthority
         }
     }
 
-    /// <summary>
-    /// Bandits raid RaidAfterSeconds after the camp appeared (or after their last raid) for RaidSeconds, at the
-    /// town centre nearest to their camp; then the timer starts again. Aggressive modes only.
-    /// </summary>
+    /// <summary>An attacker of a raid (WarbandRules.Raids) goes for the town centre of its colony while the raid lasts. Aggressive modes only.</summary>
     bool Raiding(Unit u, out double x, out double z)
     {
         x = z = 0;
-        if (!CombatRules.IsBanditKind(u.Kind) || !CombatRules.Aggressive(EnemyMode)) return false; // 0.33: every bandit kind
-        double since = Changes.Now - u.Source, after = EnemyDatabase.Mode(EnemyMode).RaidAfterSeconds;
-        if (since < after) return false;
-        if (u.Want == WarbandRules.Want && since > after + WarbandRules.RaidSeconds) return false; // 0.33: a warband raids once, then goes home (GameAuthority.Warbands.cs)
-        if (u.Want != WarbandRules.Want && since > after + RaidSeconds)
-        {
-            u.Source = (long)Math.Floor(Changes.Now); // the next raid later (saved with the unit)
-            return false;
-        }
-        var tc = RaidTarget(u.AnchorX, u.AnchorZ); // 0.40: one they can walk to (camps on other islands send only their warband)
-        if (tc == null) return false;
+        if (!CombatRules.Aggressive(EnemyMode) || !WarbandRules.Raids(u, Changes.Now) || RaidCentre(u) is not { } tc) return false;
         var f = tc.GetFootprint();
         (x, z) = (f.CenterX, f.CenterZ);
-        string key = $"raid:{Math.Round(u.AnchorX)}:{Math.Round(u.AnchorZ)}";
-        if (!_attackNotice.TryGetValue(key, out double last) || _combatClock - last > RaidSeconds + 60)
-        {
-            _attackNotice[key] = _combatClock;
-            Sink?.Broadcast(new NoticeEvent("Banditen überfallen dein Dorf!", true));
-        }
         return true;
     }
 
@@ -939,9 +919,6 @@ public sealed partial class GameAuthority
         return Buildings.All.Where(b => b != near && b.Def == VillageRules.TownCenter && b.Construction == null)
             .OrderBy(b => b.GetFootprint().DistanceTo(x, z)).FirstOrDefault(Walk);
     }
-
-    /// <summary>Seconds a raid lasts before the bandits go home.</summary>
-    public const double RaidSeconds = 150;
 
     Building NearestTownCentre(int team, double x, double z, bool anyTeam = false)
     {
@@ -974,7 +951,7 @@ public sealed partial class GameAuthority
             _regenTimer = 0;
             Regenerate();
         }
-        TickWarbands(dt); // 0.33: bandit camps send warbands, raids over go home (GameAuthority.Warbands.cs)
+        TickRaids(dt); // raids: warning, arrival, going home (GameAuthority.Raids.cs)
         _spawnTimer += dt;
         if (_spawnTimer < EnemyDatabase.Spawn.IntervalSeconds) return;
         _spawnTimer = 0;

@@ -38,15 +38,10 @@ public sealed partial class GameAuthority
     /// <summary>A faction changed by a rule: faction, what ("visit", "trade", "grow", "tick", "raid"), detail (logs, tests).</summary>
     public event Action<int, string, string> FactionChanged;
 
-    readonly Dictionary<long, (int Faction, double Start, double X, double Z)> _raiders = new();
-    double _factionClock, _raiderScan;
-    bool _factionsHooked, _raidersRestored;
+    double _factionClock;
     Random _factionRng;
 
     Random FactionRng => _factionRng ??= new Random(unchecked(Changes.Seed * 131 + 4242));
-
-    /// <summary>Bandits of faction raids still in the world (tests).</summary>
-    public IEnumerable<Unit> FactionRaiders => _raiders.Keys.Select(id => Units.Get(id)).Where(u => u != null).ToList();
 
     /// <summary>
     /// Gives every settlement without a state a new faction (worlds before 0.17 and new worlds); a settlement on which
@@ -64,15 +59,7 @@ public sealed partial class GameAuthority
             FactionStates.Put(s);
             made++;
         }
-        HookFactions();
         return made;
-    }
-
-    void HookFactions()
-    {
-        if (_factionsHooked) return;
-        _factionsHooked = true;
-        UnitKilled += OnRaiderKilled;
     }
 
     /// <summary>Sends a changed faction state to every client and tells the local views.</summary>
@@ -258,12 +245,12 @@ public sealed partial class GameAuthority
                 break;
             case "raid" when s != null:
                 s.Strength = Math.Max(s.Strength, FactionDatabase.Data.Raid.MinStrength);
-                StartRaid(s, site, team, scout: false); // a full raid (tests); 0.36: "scout" forces the early scout
+                StartRaid(s, site, team, RaidPlanFor(team, FactionRules.RaidPoints(s))); // tests: at once
                 PublishFaction(s);
                 break;
-            case "scout" when s != null: // 0.36 tests: the scout of an early raid
+            case "scout" when s != null: // tests: a single scout
                 s.Strength = Math.Max(s.Strength, FactionDatabase.Data.Raid.MinStrength);
-                StartRaid(s, site, team, scout: true);
+                StartRaid(s, site, team, new RaidPlan { Scouts = 1 });
                 PublishFaction(s);
                 break;
             case "reset":
@@ -279,16 +266,6 @@ public sealed partial class GameAuthority
     void TickFactions(double dt)
     {
         if (Settlements == null || FactionStates == null) return;
-        if (!_raidersRestored) RestoreRaiders(); // 0.18: raiders of a loaded world stay raiders
-        if (_raiders.Count > 0)
-        {
-            _raiderScan -= dt;
-            if (_raiderScan <= 0)
-            {
-                _raiderScan = 1.0;
-                ScanRaiders();
-            }
-        }
         var data = FactionDatabase.Data;
         _factionClock += dt;
         if (_factionClock < data.TickSeconds) return;
@@ -320,124 +297,24 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>
-    /// Materialises a raid of a faction on a team: RaidSize bandits Raid.Distance metres from the team's town centre
-    /// (towards the settlement) that raid at once. Returns how many came (0 = no town centre).
+    /// A faction raids a team (GameAuthority.Raids.cs): the colony's threat budget, at most the faction's strength, with a
+    /// warning ahead. <paramref name="debug"/>: this plan at once, whatever the rules say.
     /// </summary>
-    int StartRaid(FactionState s, SettlementSite site, int team, bool? scout = null)
+    bool StartRaid(FactionState s, SettlementSite site, int team, RaidPlan debug = null)
     {
-        if (!_raidersRestored) RestoreRaiders(); // 0.18
-        var data = FactionDatabase.Data;
-        var tc = NearestTownCentre(team, site.X, site.Z);
-        if (tc == null) return 0;
-        var f = tc.GetFootprint();
-        double dist = Math.Min(data.Raid.Distance, Math.Max(1e-3, Dist(site.X, site.Z, f.CenterX, f.CenterZ)));
-        if (AttackStart(f.CenterX, f.CenterZ, site.X, site.Z, dist) is not { } start) return 0; // 0.40: on the village's land (GameAuthority.LandReach.cs)
-        var (x, z) = FreeSpot(start.X, start.Z);
-        // 0.33 (stage 54): an organised troop (warriors, archers, a ram against walls) that grows with the raided colony,
-        // at least the faction's raid size (WarbandRules.Plan, GameAuthority.Warbands.cs).
-        // 0.36 (playtest): early raids (first age, first days) send one scout that looks around and runs home soon.
-        bool isScout = scout ?? WarbandRules.ScoutRaid(TechRules.AgeIndex(Tech?.Of(team)), Clock?.Day ?? 1);
-        var plan = isScout ? new WarbandPlan(0, 0, 0) : WarbandPlanFor(team, FactionRules.RaidSize(s, data));
-        var kinds = isScout ? new List<string> { WarbandRules.BanditScout } : plan.Kinds();
-        int n = kinds.Count;
-        double after = EnemyDatabase.Mode(EnemyMode).RaidAfterSeconds;
-        // A scout's raid is short: its clock starts as if most of the raid were already over.
-        double shorten = isScout ? Math.Max(0, RaidSeconds - WarbandRules.ScoutSeconds) : 0;
-        int came = 0;
-        for (int i = 0; i < n; i++)
-        {
-            var (ox, oz) = UnitRules.FormationOffset(i, n);
-            var u = Units.Get(SpawnEnemy(kinds[i], x + ox * 1.6, z + oz * 1.6, x, z));
-            if (u == null) continue;
-            u.Source = (long)Math.Floor(Changes.Now - after - 1 - shorten); // raids at once (GameAuthority.Combat.cs Raiding)
-            _raiders[u.Id] = (s.Id, Changes.Now - shorten, x, z);
-            came++;
-        }
-        s.Strength = Math.Max(0, s.Strength - data.Raid.MinStrength);
+        if (debug != null) return DebugRaid(team, debug, "faction", s.Id, site.X, site.Z, 0);
+        return MayRaid(team) && AnnounceRaid(team, RaidPlanFor(team, FactionRules.RaidPoints(s)), "faction", s.Id, site.X, site.Z, EnemyDatabase.Raids.WarnSeconds);
+    }
+
+    /// <summary>The attackers of a faction raid appeared: the raid costs strength and starts the faction's cooldown.</summary>
+    void FactionRaidCame(TeamRaid r, double x, double z)
+    {
+        if (FactionStates?.Get(r.SourceId) is not { } s) return;
+        s.Strength = Math.Max(0, s.Strength - FactionDatabase.Data.Raid.MinStrength);
         s.LastRaidAt = Changes.Now;
         s.Raids++;
         s.Goal = "defend";
-        var a = FactionDatabase.Archetype(s.Archetype);
-        // 0.33: only the raided team hears it (every clan is raided on its own).
-        var raidNotice = isScout ? new NoticeEvent(WarbandRules.TextScout(a?.Name ?? "Clans", site.Name), true)
-            : new NoticeEvent($"Überfall! Der {a?.Name ?? "Clan"} aus {site.Name} greift dein Dorf an: {WarbandRules.Text(plan)}", true);
-        foreach (var id in _players.Keys)
-            if (TeamOf(id) == team) Sink?.Send(id, raidNotice);
-        SyncRaiders(); // 0.18
-        FactionChanged?.Invoke(s.Id, "raid", FormattableString.Invariant($"team {team} bandits {came} at ({x:0}, {z:0}) town centre #{tc.Id} warriors={plan.Warriors} archers={plan.Archers} rams={plan.Rams} scout={isScout}"));
-        return came;
-    }
-
-    /// <summary>Raiders whose raid is over walk back to where they appeared and vanish there (they went home).</summary>
-    void ScanRaiders()
-    {
-        double raidEnd = RaidSeconds + 10;
-        foreach (var (id, r) in _raiders.ToList())
-        {
-            var u = Units.Get(id);
-            if (u == null)
-            {
-                _raiders.Remove(id);
-                SyncRaiders(); // 0.18
-                continue;
-            }
-            double age = Changes.Now - r.Start;
-            if (age < raidEnd) continue;
-            if (Dist(u.X, u.Z, r.X, r.Z) < 8 || age > raidEnd + 120) RemoveRaider(id);
-        }
-    }
-
-    void RemoveRaider(long id)
-    {
-        _raiders.Remove(id);
-        SyncRaiders(); // 0.18
-        _combat.Remove(id);
-        _hurt.Remove(id);
-        RemoveUnit(id);
-    }
-
-    /// <summary>Removes every raider of a faction raid (tests).</summary>
-    public int ClearRaiders()
-    {
-        int n = _raiders.Count;
-        foreach (long id in _raiders.Keys.ToList()) RemoveRaider(id);
-        return n;
-    }
-
-    void OnRaiderKilled(Unit u, long byUnit, int byNet)
-    {
-        if (u == null || !_raiders.Remove(u.Id, out var r)) return;
-        SyncRaiders(); // 0.18
-        if (FactionStates?.Get(r.Faction) is { } s) s.Strength = Math.Max(0, s.Strength - 2); // published with the next tick
-    }
-
-    // ---------------------------------------------------------------- 0.18: raiders across saving and loading
-
-    /// <summary>Copies the living raiders into the faction store (saved in entities/factions.json).</summary>
-    void SyncRaiders()
-    {
-        if (!_raidersRestored) return; // the saved list is still to be read back
-        FactionStates?.SetRaiders(_raiders.Select(kv => new FactionRaider { Unit = kv.Key, Faction = kv.Value.Faction, Start = kv.Value.Start, X = kv.Value.X, Z = kv.Value.Z }));
-    }
-
-    /// <summary>
-    /// Once, before the first faction tick of a loaded world: the saved raiders that are still bandits in the world are
-    /// raiders again (they finish their raid, walk back to where they appeared and vanish), instead of staying as an
-    /// ordinary bandit camp. Returns how many came back.
-    /// </summary>
-    public int RestoreRaiders()
-    {
-        _raidersRestored = true;
-        if (FactionStates == null) return 0;
-        int n = 0;
-        foreach (var r in FactionStates.Raiders)
-        {
-            if (_raiders.ContainsKey(r.Unit) || Units.Get(r.Unit) is not { } ru || !CombatRules.IsBanditKind(ru.Kind)) continue; // 0.33: every bandit kind
-            _raiders[r.Unit] = (r.Faction, Math.Min(r.Start, Changes.Now), r.X, r.Z);
-            n++;
-        }
-        SyncRaiders();
-        if (n > 0) FactionChanged?.Invoke(-1, "restore", FormattableString.Invariant($"{n} raiders back from the save"));
-        return n;
+        PublishFaction(s);
+        FactionChanged?.Invoke(s.Id, "raid", FormattableString.Invariant($"team {r.Team} came {r.Units.Count} at ({x:0}, {z:0}): {r.Plan.Text()}"));
     }
 }

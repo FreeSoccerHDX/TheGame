@@ -504,6 +504,7 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(TroopArrowEvent), "troop-arrow")] // 0.30 military
 [JsonDerivedType(typeof(WaypointsEvent), "waypoints")] // 0.32 map waypoints
 [JsonDerivedType(typeof(UnitStrikeEvent), "unit-strike")] // 0.32 combat timing: an enemy starts an attack
+[JsonDerivedType(typeof(RaidWarningEvent), "raid-warning")]
 [JsonDerivedType(typeof(CampsEvent), "camps")] // 0.34 bandit camps (GameAuthority.Conquest.cs)
 [JsonDerivedType(typeof(SiegeHitEvent), "siege-hit")] // 0.34 blows on camps and settlement buildings
 [JsonDerivedType(typeof(BuildingsPlacedEvent), "bld-line")] // 0.36 a whole drawn wall/fence line in one event
@@ -689,6 +690,9 @@ public sealed record AdminStateEvent(List<int> Admins) : GameEvent;
 /// </summary>
 public sealed record CommandListEvent(List<CommandInfo> Commands, List<string> Permissions, List<string> Groups,
     Dictionary<string, List<string>> Values) : GameEvent;
+
+/// <summary>To the raided team: a raid from (X, Z) arrives in Seconds, seen in the direction Wind, of the rough size Size; Seconds 0 = it is there or called off.</summary>
+public sealed record RaidWarningEvent(double Seconds, double X, double Z, string Wind, string Size) : GameEvent;
 
 /// <summary>0.17 NPC factions (GameAuthority.Factions.cs): Visit = the hero arrived at settlement Faction (first contact of
 /// the team); Trade = one trade of offer Offer from the team's stockpile. The authority checks reach, stance, stock and room.</summary>

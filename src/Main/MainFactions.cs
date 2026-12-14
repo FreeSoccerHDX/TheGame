@@ -70,6 +70,7 @@ public partial class Main
         _world.AddChild(_conquestView);
         FactionHud.Ensure(_hud).Bind(_world, _session);
         _factionActions = _session.Actions;
+        RaidHud.Ensure(_hud, _factionActions).Running = () => _state != State.Paused;
         if (_factionActions != null) _factionActions.EventReceived += OnFactionEvent;
         var sites = _world.Generator?.Factions;
         var store = _session.Factions;
@@ -90,8 +91,13 @@ public partial class Main
     }
 
     /// <summary>0.34: bandit camps on the map: a red tent, a grey cross for a ruin.</summary>
-    static void DrawCamps(MapDrawContext c)
+    void DrawCamps(MapDrawContext c)
     {
+        if (RaidHud.Find(_hud) is { Showing: true } raid)
+        {
+            var q = c.ToScreen(raid.From.X, raid.From.Z); // where the announced raid comes from
+            if (c.OnCanvas(q, 20f)) c.Canvas.DrawArc(q, c.Compact ? 9f : 14f, 0, Mathf.Tau, 24, new Color(1f, 0.25f, 0.15f), 3f);
+        }
         var camps = c.Session?.Factions?.Camps;
         if (camps == null) return;
         var font = ThemeDB.FallbackFont;

@@ -35,6 +35,8 @@ public sealed class BanditCamp
     public double DestroyedAt { get; set; }
     /// <summary>World seconds of the last blow (it mends only after a quiet while).</summary>
     public double LastHitAt { get; set; } = -1e9;
+    /// <summary>World seconds from which the camp may raid (again).</summary>
+    public double RaidAt { get; set; }
 
     public BanditCamp Clone() => (BanditCamp)MemberwiseClone();
 }

@@ -7,8 +7,8 @@ using Gnomeworks.Net;
 
 namespace Gnomeworks.CoreTests;
 
-/// <summary>0.33 military (roadmap stage 54): Stall and Reiter, Rammbock, research unlocks per troop kind (old saves keep
-/// what they could train), organised enemy troops (warbands: size, camp raids, going home, rams at walls), saves.</summary>
+/// <summary>0.33 military (roadmap stage 54): Stall and Reiter, Rammbock, research unlocks per troop kind, organised
+/// enemy troops (camp raids, going home, rams at walls; sizes: RaidTests), saves.</summary>
 public static class SiegeTests
 {
     const int Me = NetConst.HostNetId;
@@ -19,12 +19,10 @@ public static class SiegeTests
     {
         add("military 0.33: Stall, Reiter and Rammbock data; every kind but the Krieger needs its research (0.37: in the Kriegsakademie)", Unlocks);
         add("military 0.33: research at the Kaserne unlocks the Speerträger; a locked kind is refused with a notice", UnlockByResearch);
-        add("military 0.33: old saves keep what they could train (Kaserne, Schießstand), new worlds do not; tech.json round trip", OldSaves);
         add("military 0.33: combat values: Reiter charge ×2, spears ×2 against Reiter, rams: arrows ×0.35, blades ×1.5", CombatValues);
         add("military 0.33: a Reiter charges a bandit (the first blow after the run hits double)", RiderCharge);
         add("military 0.33: the Rammbock beats only buildings of a clan at war with PvP on, never units", PlayerRam);
-        add("military 0.33: warband size grows with age and population, rams only against walls from the Dorf age", WarbandScaling);
-        add("military 0.33: a bandit camp's raid sends a warband to a Dorf colony (not to a Siedlung); it raids, shoots, goes home", CampWarband);
+        add("military 0.33: a bandit camp's raid sends one warband (its own bandits stay home); it raids, shoots, goes home", CampWarband);
         add("military 0.33: a warband's ram breaks the palisade; members survive saving (sync = capture) and loading", WarbandRamAndSave);
     }
 
@@ -160,54 +158,6 @@ public static class SiegeTests
         Assert.False(a.Tech.Of(Team).Queue.Any(j => j.Id == MilitaryRules.TechCavalry), "Reiterei not at the Kaserne");
     }
 
-    static void OldSaves()
-    {
-        LoadData();
-        Assert.Equal(MilitaryRules.TechSpearman, string.Join(",", WarbandRules.OldSaveGrants(true, false, null)), "Kaserne: Speerträger");
-        Assert.Equal(MilitaryRules.TechArcher, string.Join(",", WarbandRules.OldSaveGrants(false, true, null)), "Schießstand: Bogenschützen");
-        Assert.Equal($"{MilitaryRules.TechSpearman},{MilitaryRules.TechArcher}", string.Join(",", WarbandRules.OldSaveGrants(false, false, new[] { MilitaryRules.Archer, MilitaryRules.Spearman })), "soldiers of a kind");
-        Assert.Equal(0, WarbandRules.OldSaveGrants(false, false, new[] { MilitaryRules.Warrior }).Count, "Krieger need nothing");
-        // A 0.30–0.32 tech.json (no "troopRules"): the Kaserne owner keeps the Speerträger, the Schießstand owner the archers.
-        string dir = Program.NewTempFolder("troop_rules_old");
-        File.WriteAllText(Path.Combine(dir, TechStore.FileName), "{\"version\":1,\"teams\":[{\"team\":1,\"age\":\"age.village\",\"researched\":[\"tech.fletching\"],\"queue\":[]}]}");
-        var store = new TechStore();
-        store.Load(dir);
-        Assert.True(store.OldTroopRules && store.Of(1).Has("tech.fletching"), "old file: old rules");
-        var w = Setup(age: null);
-        w.A.Tech = store;
-        var range = w.A.Buildings.Add(new Building { Def = MilitaryRules.ArcheryRange, X = 0, Z = 8, Team = Team });
-        w.A.Buildings.Add(new Building { Def = MilitaryRules.Barracks, X = 30, Z = 0, Team = 3 }); // a clan with a Kaserne and no research yet
-        Run(w, 2.2);
-        Assert.False(store.OldTroopRules, "migrated once");
-        Assert.True(store.Of(1).Has(MilitaryRules.TechSpearman) && store.Of(1).Has(MilitaryRules.TechArcher) && store.Of(1).Has("tech.fletching"), "team 1 keeps Speerträger and Bogenschützen");
-        Assert.True(!store.Of(1).Has(MilitaryRules.TechCavalry) && !store.Of(1).Has(MilitaryRules.TechRam), "Reiter and Rammbock stay locked");
-        Assert.True(store.Of(3).Has(MilitaryRules.TechSpearman) && !store.Of(3).Has(MilitaryRules.TechArcher), "the clan keeps its Speerträger");
-        Assert.True(w.Log.Any(l => l.StartsWith("team 1 troop unlocks from an older save")), "logged");
-        Assert.True(w.S.Events.Any(e => e.Event is TechEvent te && te.Team.Team == 1 && te.Team.Has(MilitaryRules.TechSpearman)), "sent to the clients");
-        w.A.UpdatePosition(Me, 2, 7, false); // at the Schießstand
-        w.A.Handle(Me, new TrainTroopsCommand(range.Id, MilitaryRules.Archer, 1));
-        Assert.Equal(1, range.Troops?.Queue?.Count ?? 0, "archers train as before");
-        // Saved with the marker: sync and capture write the same bytes; loading keeps the new rules.
-        string sa = Program.NewTempFolder("troop_rules_sync"), sb = Program.NewTempFolder("troop_rules_capture");
-        store.Save(sa);
-        var batch = new SaveBatch(sb);
-        batch.Add(store.CaptureSave(sb));
-        Assert.True(SaveWriter.Run(batch).Ok, "capture written");
-        Assert.True(File.ReadAllBytes(Path.Combine(sa, TechStore.FileName)).SequenceEqual(File.ReadAllBytes(Path.Combine(sb, TechStore.FileName))), "tech.json: same bytes");
-        Assert.True(File.ReadAllText(Path.Combine(sa, TechStore.FileName)).Contains("\"troopRules\": 1"), "marker saved");
-        var back = new TechStore();
-        back.Load(sa);
-        Assert.True(!back.OldTroopRules && back.Of(1).Has(MilitaryRules.TechSpearman), "loaded: new rules, grants kept");
-        // A new world (new store) follows the rules at once: a Kaserne gives no free Speerträger.
-        var n = Setup();
-        Run(n, 2.2);
-        Assert.False(n.A.Tech.Of(Team).Has(MilitaryRules.TechSpearman), "new world: no free unlock");
-        // A world folder without tech.json is older (nothing researched yet).
-        var none = new TechStore();
-        none.Load(Program.NewTempFolder("troop_rules_none"));
-        Assert.True(none.OldTroopRules && !new TechStore().OldTroopRules, "missing file = old world, new store = new rules");
-    }
-
     static void CombatValues()
     {
         LoadData();
@@ -289,79 +239,41 @@ public static class SiegeTests
         Assert.True(ram.Order != UnitOrder.Attack, "an attack order on a unit makes the ram idle");
     }
 
-    static void WarbandScaling()
-    {
-        LoadData();
-        var settlement = WarbandRules.Plan(0, 3, EnemyMode.Normal, walled: true);
-        Assert.Equal(new WarbandPlan(2, 0, 0), settlement, "Siedlung: two warriors, no archers, no ram");
-        var village = WarbandRules.Plan(1, 10, EnemyMode.Normal, walled: true);
-        Assert.Equal(new WarbandPlan(3, 2, 1), village, "Dorf, 10 inhabitants, walls: 3 warriors, 2 archers, a ram");
-        Assert.Equal(0, WarbandRules.Plan(1, 10, EnemyMode.Normal, walled: false).Rams, "no ram without walls");
-        var big = WarbandRules.Plan(3, 40, EnemyMode.Normal, walled: true);
-        Assert.Equal(new WarbandPlan(7, 4, 2), big, "4th age, 40 inhabitants: 7 warriors, 4 archers, 2 rams");
-        var strong = WarbandRules.Plan(1, 10, EnemyMode.Strong, walled: true);
-        Assert.Equal(village.Warriors + 1, strong.Warriors, "Stark: one warrior more");
-        Assert.Equal(village.Archers + 1, strong.Archers, "Stark: one archer more");
-        Assert.True(WarbandRules.Plan(6, 500, EnemyMode.Strong, walled: true).Total <= WarbandRules.MaxSize, "capped");
-        Assert.Equal(6, WarbandRules.Plan(0, 0, EnemyMode.Normal, false, atLeast: 6).Warriors, "a faction's raid size is filled with warriors");
-        int last = 0;
-        for (int age = 0; age <= 4; age++)
-        for (int pop = 0; pop <= 60; pop += 10)
-        {
-            int total = WarbandRules.Plan(age, pop, EnemyMode.Normal, true).Total;
-            Assert.True(total >= 2, "at least two");
-            if (pop == 0) last = 0;
-            Assert.True(total >= last, $"grows with the population (age {age}, {pop})");
-            last = total;
-        }
-        Assert.False(WarbandRules.CampSends(0, 5), "a small Siedlung gets the old camp raid");
-        Assert.True(WarbandRules.CampSends(1, 0) && WarbandRules.CampSends(0, WarbandRules.MinPopulation), "Dorf age or 12 inhabitants: warbands");
-        Assert.Equal("3 Banditenkrieger, 2 Banditenschützen und 1 Rammbock", WarbandRules.Text(village), "German text");
-        Assert.Equal($"{WarbandRules.BanditWarrior},{WarbandRules.BanditArcher},{WarbandRules.BanditRam}", string.Join(",", new WarbandPlan(1, 1, 1).Kinds()), "kinds, rams last");
-    }
-
     static void CampWarband()
     {
-        // A Siedlung (first age, three workers): the camp raids alone, as before 0.33.
-        var small = Setup(age: null);
-        for (int i = 0; i < 3; i++) small.A.SpawnWorker(Team, -4, -4 - i);
-        small.A.Handle(Me, new DebugSpawnEnemyCommand(CombatRules.Bandit, 90, 0, 2));
-        small.A.Handle(Me, new DebugTroopsCommand("camp-raid", X: 90, Z: 0));
-        Run(small, 2.5);
-        Assert.Equal(0, small.A.Units.All.Count(WarbandRules.IsMember), "no warband against a small Siedlung");
-
         var w = Setup();
         var a = w.A;
-        for (int i = 0; i < 6; i++) a.SpawnWorker(Team, -4, -4 - i);
-        var sent = new List<(int Team, WarbandPlan Plan, string Source)>();
+        for (int i = 0; i < 70; i++) a.SpawnWorker(Team, -4 - i % 6, -4 - i / 6);
+        for (int i = 0; i < 10; i++) a.Buildings.Add(new Building { Def = VillageRules.House, X = -20 + i * 5, Z = -30, Team = Team });
+        a.RaidOf(Team).Count = 9; // not the first one
+        var sent = new List<(int Team, RaidPlan Plan, string Source)>();
         a.WarbandSent += (t, p, s) => sent.Add((t, p, s));
-        a.Handle(Me, new DebugSpawnEnemyCommand(CombatRules.Bandit, 90, 0, 2));
+        a.Handle(Me, new DebugConquestCommand("camp", X: 90, Z: 0, Value: 2));
+        var guards = a.Units.All.Where(u => u.Kind == CombatRules.Bandit).Select(u => u.Id).ToList();
         a.Handle(Me, new DebugTroopsCommand("camp-raid", X: 90, Z: 0));
-        Run(w, 2.5, () => sent.Count > 0);
         Assert.Equal(1, sent.Count, "the camp's raid sends one warband");
         Assert.True(sent[0].Team == Team && sent[0].Source == "camp", "against team 1, from the camp");
         var members = a.Units.All.Where(WarbandRules.IsMember).ToList();
         Assert.Equal(sent[0].Plan.Total, members.Count, "all members came");
-        Assert.Equal(WarbandRules.Plan(1, a.WorkerCount(Team), EnemyMode.Normal, false), sent[0].Plan, "size by the rules (Dorf, population, no walls)");
+        Assert.Equal(ThreatRules.Plan(a.FactsOf(Team, fresh: true) with { Raids = 9 }, EnemyMode.Normal).Text(), sent[0].Plan.Text(), "size by the threat budget");
         Assert.True(members.Any(u => u.Kind == WarbandRules.BanditArcher) && members.All(u => u.Kind != WarbandRules.BanditRam), "archers, no ram without walls");
-        Assert.True(w.S.Notices.Any(n => n == WarbandRules.TextCampWarband(sent[0].Plan)), "German warning");
+        Assert.True(w.S.Notices.Any(n => n.StartsWith("Überfall aus") && n.Contains(sent[0].Plan.Text())), "German notice");
         var tf = w.Tc.GetFootprint();
-        Assert.True(members.All(u => tf.DistanceTo(u.X, u.Z) <= WarbandRules.SpawnDistance + 6 && u.X > 20), "on the camp's side near the village");
-        // A second scan during the same raid sends no second warband.
-        Run(w, 2.5);
-        Assert.Equal(1, sent.Count, "one per raid");
-        // They raid at once: towards the village; archers shoot at the workers and the hero.
+        Assert.True(members.All(u => tf.DistanceTo(u.X, u.Z) <= EnemyDatabase.Raids.SpawnDistance + 6 && u.X > 20), "on the camp's side near the village");
+        // They raid at once: towards the village; archers shoot at the workers and the hero. The camp's own bandits stay.
         double d0 = members.Average(u => tf.DistanceTo(u.X, u.Z));
-        Run(w, 25, () => a.EnemyArrows > 0);
+        Run(w, 40, () => a.EnemyArrows > 0);
         double d1 = members.Where(u => a.Units.Get(u.Id) != null).Average(u => tf.DistanceTo(u.X, u.Z));
         Assert.True(d1 < d0, $"walk to the village ({d0:0} -> {d1:0} m)");
         Assert.True(a.EnemyArrows > 0, "the bandit archer shoots");
         Assert.True(w.S.Events.Any(e => e.Event is TroopArrowEvent ae && members.Any(m => m.Id == ae.Unit)), "arrow event to the players near");
+        Assert.True(guards.All(id => a.Units.Get(id) is { } g && Dist(g.X, g.Z, 90, 0) < 20), "the camp's bandits stay at home");
+        Assert.Equal(1, sent.Count, "one per raid");
         // After the raid time they walk home and vanish there.
         foreach (var u in a.Units.All.Where(WarbandRules.IsMember)) u.Source -= (long)WarbandRules.RaidSeconds;
         Run(w, 240, () => !a.Units.All.Any(WarbandRules.IsMember));
         Assert.False(a.Units.All.Any(WarbandRules.IsMember), "the warband went home");
-        Assert.True(w.Log.Any(l => l.StartsWith("warband:") && l.Contains("went home")), "logged");
+        Assert.True(w.Log.Any(l => l.StartsWith("raid:") && l.Contains("went home")), "logged");
     }
 
     static void WarbandRamAndSave()

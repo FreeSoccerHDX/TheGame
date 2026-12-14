@@ -72,14 +72,11 @@ public sealed class FactionRaidDef
     public double Chance { get; set; } = 0.25;
     /// <summary>World seconds between two raids of a faction.</summary>
     public double Cooldown { get; set; } = 1800;
-    /// <summary>Bandits per raid (from the strength: one per StrengthPerRaider).</summary>
-    public int Min { get; set; } = 2;
-    public int Max { get; set; } = 4;
+    /// <summary>Strength per point of the threat budget a raid may spend (ThreatRules.Plan), and strength lost per attacker slain.</summary>
     public double StrengthPerRaider { get; set; } = 8;
+    public double StrengthPerKill { get; set; } = 2;
     /// <summary>Strength needed before a raid starts; a raid costs that much.</summary>
     public double MinStrength { get; set; } = 18;
-    /// <summary>The raiders appear this far from the raided town centre (edge of the active area), towards the settlement.</summary>
-    public double Distance { get; set; } = 75;
 }
 
 /// <summary>Content of data/factions.json.</summary>
@@ -265,18 +262,6 @@ public sealed class FactionState
     };
 }
 
-/// <summary>0.18: one living bandit of a faction raid (entities/factions.json "raiders"): unit id, faction, start of the raid (world seconds) and where it appeared.</summary>
-public sealed class FactionRaider
-{
-    public long Unit { get; set; }
-    public int Faction { get; set; }
-    public double Start { get; set; }
-    public double X { get; set; }
-    public double Z { get; set; }
-
-    public FactionRaider Clone() => (FactionRaider)MemberwiseClone();
-}
-
 /// <summary>The state of all factions of a world: the authority's (saved in entities/factions.json) or a client's mirror.</summary>
 public sealed class FactionStore
 {
@@ -325,21 +310,8 @@ public sealed class FactionStore
 
     public List<FactionState> ToData() => All.Select(f => f.Clone()).ToList();
 
-    List<FactionRaider> _raiders = new();
-    readonly object _raidersLock = new();
-
-    /// <summary>0.18: bandits of faction raids alive right now (authority; saved, so they stay raiders after loading).</summary>
-    public List<FactionRaider> Raiders
-    {
-        get { lock (_raidersLock) return _raiders.Select(r => r.Clone()).ToList(); }
-    }
-
-    /// <summary>0.18: replaces the list of living raiders (the authority, whenever it changes).</summary>
-    public void SetRaiders(IEnumerable<FactionRaider> raiders)
-    {
-        var list = (raiders ?? Enumerable.Empty<FactionRaider>()).Where(r => r != null).Select(r => r.Clone()).ToList();
-        lock (_raidersLock) _raiders = list;
-    }
+    /// <summary>The raids of every colony (the store's own objects; the authority changes them in place, saved).</summary>
+    public List<TeamRaid> Raids { get; private set; } = new();
 
     List<BanditCamp> _camps = new();
 
@@ -388,19 +360,17 @@ public sealed class FactionStore
     {
         public int Version { get; set; }
         public List<FactionState> Factions { get; set; } = new();
-        /// <summary>0.18 (optional; missing in 0.17 files = none).</summary>
-        public List<FactionRaider> Raiders { get; set; }
-        /// <summary>0.34 bandit camps (optional; missing in older files = none yet, made from the bandits).</summary>
+        public List<TeamRaid> Raids { get; set; }
         public List<BanditCamp> Camps { get; set; }
     }
 
-    /// <summary>Loads entities/factions.json (missing file = no factions yet: worlds before 0.17 get them generated).</summary>
+    /// <summary>Loads entities/factions.json (missing file = no factions yet, the authority makes them).</summary>
     public void Load(string entitiesFolder)
     {
         FromFile = false;
         LastError = null;
         _factions.Clear();
-        SetRaiders(null);
+        Raids = new List<TeamRaid>();
         _camps = new List<BanditCamp>(); // 0.34
         if (string.IsNullOrEmpty(entitiesFolder)) return;
         string path = Path.Combine(entitiesFolder, FileName);
@@ -412,7 +382,7 @@ public sealed class FactionStore
             if (file.Version > FileVersion) throw new InvalidDataException($"version {file.Version} is newer than {FileVersion}");
             foreach (var s in file.Factions ?? new List<FactionState>())
                 if (s != null) _factions[s.Id] = s.Clone();
-            SetRaiders(file.Raiders); // 0.18
+            Raids = (file.Raids ?? new List<TeamRaid>()).Where(r => r != null).Select(r => r.Clone()).ToList();
             _camps = (file.Camps ?? new List<BanditCamp>()).Where(c => c != null).Select(c => c.Clone()).ToList(); // 0.34
             FromFile = true;
         }
@@ -427,7 +397,7 @@ public sealed class FactionStore
     public SaveFile CaptureSave(string entitiesFolder)
     {
         if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
-        var file = new FileDto { Version = FileVersion, Factions = ToData(), Raiders = Raiders, Camps = _camps.Count == 0 ? null : _camps.Select(c => c.Clone()).ToList() }; // 0.34: camps
+        var file = new FileDto { Version = FileVersion, Factions = ToData(), Raids = Raids.Select(r => r.Clone()).ToList(), Camps = _camps.Count == 0 ? null : _camps.Select(c => c.Clone()).ToList() }; // 0.34: camps
         int count = file.Factions.Count;
         string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
         return new SaveFile(Path.Combine(entitiesFolder, FileName), GameJson.Utf8(json),
@@ -608,13 +578,9 @@ public static class FactionRules
         return grew;
     }
 
-    /// <summary>Raiders of a raid now (Min..Max from the strength).</summary>
-    public static int RaidSize(FactionState s, FactionData data = null)
-    {
-        data ??= FactionDatabase.Data;
-        var r = data.Raid;
-        return Math.Clamp((int)Math.Floor((s?.Strength ?? 0) / Math.Max(1, r.StrengthPerRaider)), Math.Max(1, r.Min), Math.Max(r.Min, r.Max));
-    }
+    /// <summary>Points of the threat budget a faction can send (one per StrengthPerRaider of its strength, at least a scout).</summary>
+    public static double RaidPoints(FactionState s, FactionData data = null) =>
+        Math.Max(0.5, (s?.Strength ?? 0) / Math.Max(1, (data ?? FactionDatabase.Data).Raid.StrengthPerRaider));
 
     /// <summary>
     /// A hostile faction with enough strength and no raid within the cooldown raids with Chance × Aggression

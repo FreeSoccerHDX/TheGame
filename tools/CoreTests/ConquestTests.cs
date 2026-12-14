@@ -354,19 +354,5 @@ public static class ConquestTests
         Assert.True(bc != null && Math.Abs(bc.Damage - 120) < 0.01f && !bc.Destroyed, "camp round trip");
         var bs = back.Get(site.Id);
         Assert.True(bs.Damage[0] == 77 && ConquestRules.IsSubjugated(bs, Team), "damage and surrender round trip");
-        // A 0.33 file (no camps, no damage) loads; its bandits get a camp.
-        string old = Program.NewTempFolder("conquest_old");
-        File.WriteAllText(Path.Combine(old, FactionStore.FileName), "{ \"version\": 1, \"factions\": [ { \"id\": 0, \"archetype\": \"farmers\" } ] }");
-        var store = new FactionStore();
-        store.Load(old);
-        Assert.True(store.FromFile && store.Camps.Count == 0 && store.Get(0).Damage == null && store.Get(0).Subjugated == null, "old factions.json loads");
-        var w2 = Flat();
-        w2.A.FactionStates = store;
-        for (int i = 0; i < 3; i++) w2.A.SpawnEnemy(CombatRules.Bandit, 200 + i, 50, 200, 50);
-        w2.A.SpawnEnemy(CombatRules.Wolf, 100, 100, 100, 100);
-        Assert.Equal(1, w2.A.EnsureCamps(), "one camp for the bandit group");
-        var oc = store.Camps.Single();
-        Assert.True(Dist(oc.X, oc.Z, 200, 50) < 0.1, "at their home");
-        Assert.Equal(0, w2.A.EnsureCamps(), "only once per group");
     }
 }

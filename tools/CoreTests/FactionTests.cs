@@ -61,15 +61,15 @@ public static class FactionTests
         var w = Setup("raiders");
         w.A.Handle(Me, new DebugFactionCommand(w.Site.Id, "raid"));
         var ids = w.A.FactionRaiders.Select(u => u.Id).OrderBy(x => x).ToList();
-        Assert.True(ids.Count >= 2, $"raiders came ({ids.Count})");
-        Assert.Equal(ids.Count, w.A.FactionStates.Raiders.Count, "the store knows the raiders");
+        Assert.True(ids.Count >= 1, $"raiders came ({ids.Count})");
+        Assert.Equal(ids.Count, w.A.RaidOf(Team).Units.Count, "the store knows the raiders");
         string dir = Path.Combine(Program.TempRoot, "factions_raiders");
         w.A.FactionStates.Save(dir);
         w.A.Units.Save(dir);
         // A loaded world: the bandits are raiders again, not a bandit camp.
         var store = new FactionStore();
         store.Load(dir);
-        Assert.Equal(ids.Count, store.Raiders.Count, "raiders saved in factions.json");
+        Assert.True(store.Raids.Single().Units.OrderBy(x => x).SequenceEqual(ids) && store.Raids[0].Running, "the raid is saved in factions.json");
         var gen = Gen();
         var a2 = new GameAuthority(new WorldChanges(Seed) { Now = w.Changes.Now + 5 }, new PileStore(), new NoNodes())
         {
@@ -77,15 +77,11 @@ public static class FactionTests
             Settlements = gen.Factions, FactionStates = store, FactionRaids = false,
         };
         a2.Units.Load(dir);
-        Assert.Equal(ids.Count, a2.RestoreRaiders(), "raiders restored");
+        Assert.Equal(ids.Count, a2.RestoreRaids(), "raiders restored");
         Assert.True(a2.FactionRaiders.Select(u => u.Id).OrderBy(x => x).SequenceEqual(ids), "same units");
         // A killed raider leaves the saved list.
         w.A.ClearRaiders();
-        Assert.Equal(0, w.A.FactionStates.Raiders.Count, "gone raiders leave the list");
-        // 0.17 files without the list load with none.
-        File.WriteAllText(Path.Combine(dir, FactionStore.FileName), "{ \"version\": 1, \"factions\": [] }");
-        store.Load(dir);
-        Assert.True(store.FromFile && store.Raiders.Count == 0, "old factions.json: no raiders");
+        Assert.True(!w.A.RaidOf(Team).Running && w.A.RaidOf(Team).Units.Count == 0, "gone raiders end the raid");
     }
 
     static void EventOption()
@@ -293,7 +289,8 @@ public static class FactionTests
         clan.LastRaidAt = 4900;
         Assert.False(FactionRules.WantsRaid(clan, Team, 5000, 0.0), "not within the cooldown");
         Assert.False(FactionRules.WantsRaid(s, Team, 5000, 0.0), "farmers never raid");
-        Assert.True(FactionRules.RaidSize(clan) >= d.Raid.Min && FactionRules.RaidSize(clan) <= d.Raid.Max, "raid size");
+        clan.Strength = 40;
+        Assert.Near(40 / d.Raid.StrengthPerRaider, FactionRules.RaidPoints(clan), 1e-9, "raid points from the strength");
     }
 
     static void VisitTrade()
@@ -366,17 +363,20 @@ public static class FactionTests
     {
         var w = Setup("raiders");
         var s = w.A.FactionStates.Get(w.Site.Id);
+        var tf = w.Tc.GetFootprint();
+        for (int i = 0; i < 12; i++) w.A.SpawnWorker(Team, tf.CenterX - 6 - i, tf.Z1 + 3);
+        for (int i = 0; i < 9; i++) w.A.Buildings.Add(new Building { Def = VillageRules.House, X = (int)tf.X0 - 20 + i * 5, Z = (int)tf.Z1 + 12, Team = Team });
         int before = w.A.Units.All.Count(u => CombatRules.IsHostile(u));
+        w.A.RaidOf(Team).Count = 9; // not the first raid
         w.A.Handle(Me, new DebugFactionCommand(w.Site.Id, "raid"));
         var raiders = w.A.FactionRaiders.ToList();
-        Assert.True(raiders.Count >= FactionDatabase.Data.Raid.Min, $"raiders came ({raiders.Count})");
+        Assert.True(raiders.Count >= 1, $"raiders came ({raiders.Count})");
         Assert.True(raiders.All(u => CombatRules.IsBanditKind(u.Kind)), "as bandits (0.33: an organised troop of the bandit kinds)");
-        Assert.True(raiders.Any(u => u.Kind == WarbandRules.BanditWarrior), "0.33: warriors lead the raid");
-        var tf = w.Tc.GetFootprint();
+        Assert.True(raiders.Count <= EnemyDatabase.Raids.SmallUnits, "a small village without soldiers: only a few weak ones");
         foreach (var u in raiders)
-            Assert.True(Math.Sqrt((u.X - tf.CenterX) * (u.X - tf.CenterX) + (u.Z - tf.CenterZ) * (u.Z - tf.CenterZ)) <= FactionDatabase.Data.Raid.Distance + 6, "near the town centre");
+            Assert.True(Math.Sqrt((u.X - tf.CenterX) * (u.X - tf.CenterX) + (u.Z - tf.CenterZ) * (u.Z - tf.CenterZ)) <= EnemyDatabase.Raids.SpawnDistance + 6, "near the town centre");
         Assert.Equal(1, s.Raids, "raid counted");
-        Assert.True(w.Sink.Of<NoticeEvent>().Any(n => n.Warning && n.Text.StartsWith("Überfall!")), "German warning");
+        Assert.True(w.Sink.Of<NoticeEvent>().Any(n => n.Warning && n.Text.StartsWith("Überfall aus")), "German warning: " + string.Join(" | ", w.Sink.Of<NoticeEvent>().Select(n => n.Warning + n.Text)));
         // They walk towards the town centre at once (bandit raid rules).
         double d0 = raiders.Average(u => Math.Sqrt((u.X - tf.CenterX) * (u.X - tf.CenterX) + (u.Z - tf.CenterZ) * (u.Z - tf.CenterZ)));
         Run(w, 10);
@@ -384,12 +384,14 @@ public static class FactionTests
         double d1 = now.Average(u => Math.Sqrt((u.X - tf.CenterX) * (u.X - tf.CenterX) + (u.Z - tf.CenterZ) * (u.Z - tf.CenterZ)));
         Assert.True(d1 < d0 - 5, $"raiders walk to the village ({d0:0} -> {d1:0} m)");
         // After the raid they go home and vanish.
-        Run(w, GameAuthority.RaidSeconds + 160);
+        Run(w, WarbandRules.RaidSeconds + 200);
         Assert.Equal(0, w.A.FactionRaiders.Count(), "raiders gone after the raid");
         // Automatic raids: off by default in the tests; on, a hostile clan raids sooner or later.
         w.A.FactionRaids = true;
         s.LastRaidAt = -1e9;
         s.Strength = 100;
+        var colony = w.A.RaidOf(Team); // established: size above, age here
+        (colony.Since, colony.EndedAt) = (-1e9, -1e9);
         for (int i = 0; i < 40 && s.Raids < 2; i++) Run(w, FactionDatabase.Data.TickSeconds);
         Assert.Equal(2, s.Raids, "a hostile clan raids by itself");
         w.A.ClearRaiders();

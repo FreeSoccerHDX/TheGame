@@ -84,8 +84,16 @@ public sealed class EnemyModeDef
     public int WolvesPerRegionNight { get; set; } = 7;
     /// <summary>Bandit camps in the whole world (0 = none).</summary>
     public int BanditCamps { get; set; } = 1;
-    /// <summary>Seconds of world time after a camp appears until it raids the nearest village.</summary>
+    /// <summary>World seconds a bandit camp needs before its first raid and between two of its raids.</summary>
     public double RaidAfterSeconds { get; set; } = 900;
+    /// <summary>No raid before the world is this old and the colony has this many inhabitants and buildings (ThreatRules).</summary>
+    public double RaidMinSeconds { get; set; } = 1800;
+    public int RaidMinWorkers { get; set; } = 10;
+    public int RaidMinBuildings { get; set; } = 8;
+    /// <summary>Quiet world seconds after a raid on a colony before the next one is announced.</summary>
+    public double RaidPauseSeconds { get; set; } = 900;
+    /// <summary>Multiplies the threat budget.</summary>
+    public double RaidFactor { get; set; } = 1;
     /// <summary>Most hostile units in the world.</summary>
     public int MaxEnemies { get; set; } = 60;
 }
@@ -130,6 +138,8 @@ public sealed class EnemyData
     public List<EnemyKindDef> Kinds { get; set; } = new();
     public EnemySpawnRules Spawn { get; set; } = new();
     public Dictionary<string, EnemyModeDef> Modes { get; set; } = new();
+    /// <summary>Threat budget and course of the raids (src/Game/Threat.cs).</summary>
+    public RaidRules Raids { get; set; } = new();
 }
 
 /// <summary>Enemy kinds and rules (data/enemies.json); built-in defaults until a file is loaded.</summary>
@@ -139,6 +149,7 @@ public static class EnemyDatabase
 
     public static EnemyData Data => _data;
     public static EnemySpawnRules Spawn => _data.Spawn;
+    public static RaidRules Raids => _data.Raids;
     public static IReadOnlyList<string> Warnings { get; private set; } = Array.Empty<string>();
 
     /// <summary>The kind with this id, or null.</summary>
@@ -176,7 +187,7 @@ public static class EnemyDatabase
         var modes = new Dictionary<string, EnemyModeDef>(def.Modes);
         foreach (var (key, m) in read.Modes ?? new Dictionary<string, EnemyModeDef>())
             if (m != null) modes[key] = m;
-        _data = new EnemyData { Kinds = kinds, Spawn = read.Spawn ?? def.Spawn, Modes = modes };
+        _data = new EnemyData { Kinds = kinds, Spawn = read.Spawn ?? def.Spawn, Modes = modes, Raids = read.Raids ?? def.Raids };
         Warnings = warnings;
     }
 
@@ -230,7 +241,7 @@ public static class EnemyDatabase
         {
             ["peaceful"] = new() { WolvesPerRegion = 3, WolvesPerRegionNight = 4, BanditCamps = 0, MaxEnemies = 30 },
             ["normal"] = new(),
-            ["strong"] = new() { Health = 1.3f, Damage = 1.4f, WolvesPerRegion = 6, WolvesPerRegionNight = 10, BanditCamps = 2, RaidAfterSeconds = 480, MaxEnemies = 90 },
+            ["strong"] = new() { Health = 1.3f, Damage = 1.4f, WolvesPerRegion = 6, WolvesPerRegionNight = 10, BanditCamps = 2, RaidAfterSeconds = 480, MaxEnemies = 90, RaidMinSeconds = 1080, RaidMinWorkers = 7, RaidMinBuildings = 6, RaidPauseSeconds = 540, RaidFactor = 1.6 },
         },
     };
 }

@@ -261,7 +261,7 @@ public partial class Main
             spawned.Add(ramId);
             if (_authority.Units.Get(ramId) is { } ram)
             {
-                ram.Source = (long)Math.Floor(_session.Changes.Now - EnemyDatabase.Mode(EnemyMode.Normal).RaidAfterSeconds - 1);
+                ram.Source = (long)Math.Floor(_session.Changes.Now);
                 ram.Want = WarbandRules.Want;
             }
             bool out_ = await WaitFor(() => _authority.RamsUnstuck > unstuck0, 4);

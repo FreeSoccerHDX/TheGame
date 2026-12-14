@@ -223,7 +223,7 @@ public partial class Hud : Control
             || Resources.PanelRect.HasPoint(mouse) || Resources.ListRect.HasPoint(mouse) || (GetNodeOrNull<VillageWindow>("Village") is { IsOpen: true } vw && vw.PanelRect.HasPoint(mouse))
             || (GetNodeOrNull<ResearchWindow>("Research") is { IsOpen: true } rw && rw.PanelRect.HasPoint(mouse)); // 0.12
         Players.Visible = WantPlayerList();
-        _toast.OffsetTop = Mathf.Max(64, AgeProgressBanner.BottomOf(this) + 8); // 0.15: below a running age advance
+        _toast.OffsetTop = Mathf.Max(64, Mathf.Max(AgeProgressBanner.BottomOf(this), RaidHud.BottomOf(this)) + 8); // 0.15: below a running age advance
         // The crafting window sits on the left: the debug window moves beside it while both are open.
         float debugX = Crafting.IsOpen && Crafting.PanelRect.Size.X > 0 ? Crafting.PanelRect.End.X + 12 : 18;
         if (Debug.Position.X != debugX) Debug.Position = new Vector2(debugX, 18);

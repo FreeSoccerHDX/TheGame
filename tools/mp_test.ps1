@@ -1419,7 +1419,7 @@ function Test-Seasons([string]$name, [string]$label, [string]$observer, [string]
 function Test-Playtest36H([string]$name, [string]$label, [string]$authority) {
     $r = Get-Line $name '^\[mp\] playtest36h: '
     Add-Result 'playtesth' "$label gets the store history only with Lagerbuch, sees the worker ladder and the early scout" ([bool]("$r" -match 'ok=True')) "$r"
-    $sc = Get-Line $authority '^\[faction\] #\d+ raid: .*warriors=0 archers=0 rams=0 scout=True'
+    $sc = Get-Line $authority '^\[faction\] #\d+ raid: .*1 Späher'
     Add-Result 'playtesth' "the authority sends one scout as the early raid" ([bool]$sc) "$sc"
 }
 
@@ -2226,7 +2226,7 @@ if ($script:OnlyKeys.Count -eq 0 -or ($sgKeys | Where-Object { $script:OnlyKeys 
         Add-Result 'raids' 'Reni sees the warband (bandit warriors and archer) and the soldiers beat it' ([bool]("$ra" -match 'ok=True')) "$ra"
         $rb = Get-Line 'sgb' '^\[mp\] raids: other sees'
         Add-Result 'raids' 'Bodo sees the warband and the archer''s arrows' ([bool]("$rb" -match 'ok=True')) "$rb"
-        $rs = Get-Line 'sgsrv' '^\[military\] warband \(debug\) against team 1: warriors=2 archers=1 rams=0 came=3'
+        $rs = Get-Line 'sgsrv' '^\[military\] raid \(debug -1\) against team 1: .* came=3 '
         Add-Result 'raids' 'the server sent the warband' ([bool]$rs) "$rs"
         $sa = Get-Line 'sga' '^\[mp\] siege: refused'
         Add-Result 'siege' 'Reni: the Rammbock order is refused without war and beats Bodo''s Kaserne after his declaration of war' ([bool]("$sa" -match 'ok=True')) "$sa"

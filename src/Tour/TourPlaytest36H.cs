@@ -180,9 +180,9 @@ public partial class Main
                 _authority.ClearRaiders();
                 _session.Actions.Send(new DebugFactionCommand(clan.Id, "raid"));
                 await WaitFor(() => _authority.FactionRaiders.Any(), 3);
-                int full = _authority.FactionRaiders.Count(u => u.Kind != WarbandRules.BanditScout);
+                int full = _authority.FactionRaiders.Count();
                 _authority.ClearRaiders();
-                scoutOk = one && scoutNotice && full >= FactionDatabase.Data.Raid.Min;
+                scoutOk = one && scoutNotice && full >= 1;
                 GD.Print($"[auto] playtest36h: early raid {raiders.Count} unit(s) {string.Join(",", raiders.Select(u => u.Kind))}, notice {scoutNotice}, debug full raid {full} fighters ok={scoutOk}");
             }
             else GD.Print("[auto] playtest36h: no hostile clan ok=False");

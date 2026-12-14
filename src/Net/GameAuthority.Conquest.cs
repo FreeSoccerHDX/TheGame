@@ -29,7 +29,6 @@ public sealed partial class GameAuthority
     public int CampBlows { get; private set; }
     public int HouseBlows { get; private set; }
 
-    bool _campsChecked;
     double _mendClock;
 
     IReadOnlyList<BanditCamp> CampList => FactionStates?.Camps ?? (IReadOnlyList<BanditCamp>)Array.Empty<BanditCamp>();
@@ -40,7 +39,7 @@ public sealed partial class GameAuthority
     BanditCamp RegisterCamp(double x, double z)
     {
         if (FactionStates == null) return null;
-        var c = new BanditCamp { Id = FactionStates.NextCampId(), X = Math.Round(x, 2), Z = Math.Round(z, 2) };
+        var c = new BanditCamp { Id = FactionStates.NextCampId(), X = Math.Round(x, 2), Z = Math.Round(z, 2), RaidAt = Changes.Now + EnemyDatabase.Mode(EnemyMode).RaidAfterSeconds };
         FactionStates.PutCamp(c);
         Sink?.Broadcast(new CampsEvent(new List<BanditCamp> { c.Clone() }));
         ConquestChanged?.Invoke(FormattableString.Invariant($"camp #{c.Id} at ({c.X:0}, {c.Z:0})"));
@@ -50,26 +49,7 @@ public sealed partial class GameAuthority
     /// <summary>The bandits living in a camp (home at its fire; not warbands, not faction raiders).</summary>
     List<Unit> CampBandits(BanditCamp c) =>
         Units.All.Where(u => u.Team == CombatRules.HostileTeam && CombatRules.IsBanditKind(u.Kind) && !WarbandRules.IsMember(u)
-                             && !_raiders.ContainsKey(u.Id) && Dist(u.AnchorX, u.AnchorZ, c.X, c.Z) < ConquestRules.CampMembers).ToList();
-
-    /// <summary>
-    /// Worlds from before 0.34: every group of camp bandits without a camp gets one (once). Returns how many were made.
-    /// </summary>
-    public int EnsureCamps()
-    {
-        _campsChecked = true;
-        if (FactionStates == null) return 0;
-        int made = 0;
-        var raiderIds = FactionStates.Raiders.Select(r => r.Unit).ToHashSet();
-        foreach (var u in Units.All.ToList())
-        {
-            if (u.Kind != CombatRules.Bandit || WarbandRules.IsMember(u) || _raiders.ContainsKey(u.Id) || raiderIds.Contains(u.Id)) continue;
-            if (CampList.Any(c => Dist(c.X, c.Z, u.AnchorX, u.AnchorZ) < ConquestRules.CampMembers)) continue;
-            RegisterCamp(u.AnchorX, u.AnchorZ);
-            made++;
-        }
-        return made;
-    }
+                             && !_raidOf.ContainsKey(u.Id) && Dist(u.AnchorX, u.AnchorZ, c.X, c.Z) < ConquestRules.CampMembers).ToList();
 
     /// <summary>Camps not destroyed (spawn rules count them as camps even when their bandits are gone).</summary>
     IEnumerable<BanditCamp> LivingCamps() => CampList.Where(c => !c.Destroyed);
@@ -384,11 +364,10 @@ public sealed partial class GameAuthority
         }
     }
 
-    // ---------------------------------------------------------------- tick: old worlds, mending
+    // ---------------------------------------------------------------- tick: mending
 
     void TickConquest(double dt)
     {
-        if (!_campsChecked && EnemySpawning && (_raidersRestored || Settlements == null)) EnsureCamps();
         _mendClock += dt;
         if (_mendClock < ConquestRules.MendSeconds) return;
         _mendClock = 0;

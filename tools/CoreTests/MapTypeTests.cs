@@ -431,10 +431,10 @@ public static class MapTypeTests
             a.Handle(1, new DebugTroopsCommand("camp-raid", X: 300, Z: 0));
             Run(a, 2.5, () => a.Units.All.Any(WarbandRules.IsMember));
             var members = a.Units.All.Where(WarbandRules.IsMember).ToList();
-            Assert.True(members.Count >= 3, $"island of {radius} m: the warband came ({members.Count})");
+            Assert.True(members.Count >= 1, $"island of {radius} m: the warband came ({members.Count})");
             Assert.True(members.All(u => Math.Sqrt(u.X * u.X + u.Z * u.Z) < radius + 1), "on the village's island");
             Assert.True(members.All(u => Math.Abs(u.AnchorX) < radius && u.AnchorX > 0), "their home is where they landed, on the camp's side");
-            Assert.True(s.Events.OfType<NoticeEvent>().Any(n => n.Text.Contains("landet mit Booten")), "German warning: by boat");
+            Assert.True(s.Events.OfType<NoticeEvent>().Any(n => n.Text.Contains("landen mit Booten")), "German warning: by boat");
             var f = tc.GetFootprint();
             double d0 = members.Average(u => f.DistanceTo(u.X, u.Z));
             Run(a, 12);
@@ -455,7 +455,7 @@ public static class MapTypeTests
         b.Handle(1, new DebugTroopsCommand("camp-raid", X: 300, Z: 0));
         Run(b, 2.5, () => b.Units.All.Any(WarbandRules.IsMember));
         var land = b.Units.All.Where(WarbandRules.IsMember).ToList();
-        Assert.True(land.Count >= 3 && land.All(u => Math.Abs(u.AnchorX - 300) < 1), "on land: home stays the camp");
+        Assert.True(land.Count >= 1 && land.All(u => Math.Abs(u.AnchorX - 300) < 1), "on land: home stays the camp");
         Assert.False(sb.Events.OfType<NoticeEvent>().Any(n => n.Text.Contains("Booten")), "on land: no boats");
     }
 

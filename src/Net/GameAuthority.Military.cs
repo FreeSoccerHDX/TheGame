@@ -181,7 +181,6 @@ public sealed partial class GameAuthority
             MilitaryRefuse(netId, MilitaryRules.TextNotTroopBuilding, $"train {c.Kind} at #{b.Id}");
             return;
         }
-        EnsureTroopRules(); // 0.33: saves from before 0.33 keep what they could train (GameAuthority.Warbands.cs)
         if (MilitaryRules.TroopLock(kind, Tech?.Of(team)) is { } locked) // 0.33: the kind needs its research
         {
             MilitaryRefuse(netId, locked, $"train {kind.Id} at #{b.Id} (locked)");

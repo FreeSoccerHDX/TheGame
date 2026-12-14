@@ -99,7 +99,7 @@ public sealed partial class GameAuthority
                 {
                     var (ox, oz) = UnitRules.FormationOffset(i, n);
                     var u = Units.Get(SpawnEnemy(CombatRules.Bandit, r.X + ox * 1.6, r.Z + oz * 1.6, r.X, r.Z));
-                    if (u != null) u.Source = (long)Math.Floor(Changes.Now - EnemyDatabase.Mode(EnemyMode).RaidAfterSeconds - 1); // raids at once
+                    if (u != null) MakeRaider(u); // raids at once
                 }
                 return true;
             default:
@@ -672,7 +672,7 @@ public sealed partial class GameAuthority
             break;
         }
         if (stuck == null) return false;
-        var tc = NearestTownCentre(VillageRules.DefaultTeam, u.AnchorX, u.AnchorZ, anyTeam: true);
+        var tc = RaidCentre(u);
         bool side = tc != null;
         double away = 0, awayZ = 0;
         if (side)
@@ -696,7 +696,7 @@ public sealed partial class GameAuthority
 
     Building PickSiegeTarget(Unit u, SiegeState s)
     {
-        var tc = NearestTownCentre(VillageRules.DefaultTeam, u.AnchorX, u.AnchorZ, anyTeam: true);
+        var tc = RaidCentre(u);
         if (tc == null) return null;
         int team = VillageRules.TeamOf(tc);
         var tf = tc.GetFootprint();

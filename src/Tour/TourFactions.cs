@@ -145,7 +145,7 @@ public partial class Main
                 rig.SnapToTarget();
                 await Shot(dir, "factions_raid");
                 int raids = _session.Factions.Get(clan.Id).Raids;
-                GD.Print(Inv($"[auto] factions: clan '{clan.Name}' hostile {hostile}, raid {raids}, bandits {raiders.Count} at {d0:0} m -> {d1:0} m from the town centre ok={hostile && raiders.Count >= FactionDatabase.Data.Raid.Min && d1 < d0 - 3}"));
+                GD.Print(Inv($"[auto] factions: clan '{clan.Name}' hostile {hostile}, raid {raids}, bandits {raiders.Count} at {d0:0} m -> {d1:0} m from the town centre ok={hostile && raiders.Count >= 1 && d1 < d0 - 3}"));
                 _session.Actions.Send(new DebugFactionCommand(-1, "clear-raiders"));
                 await Wait(0.3);
             }
