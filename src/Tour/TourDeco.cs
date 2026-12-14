@@ -2,11 +2,11 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.UI;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.UI;
+using Gnomeworks.World;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.34 decoration: the build menu tab "Deko" with ten cheap objects (DecoModels.cs), placed and built in a row.
 public partial class Main

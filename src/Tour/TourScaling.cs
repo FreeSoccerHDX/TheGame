@@ -5,12 +5,12 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.19 tour step "scaling" (roadmap stage 47, docs/PERFORMANCE.md "0.19"): a 100 000 × 100 000 world works.
 public partial class Main
@@ -221,10 +221,10 @@ public partial class Main
             o.Workers = 300;
             o.Buildings = 40;
             o.Enemies = 8;
-            var gen = new ModularSandbox.World.WorldGenerator(o.Seed, o.WorldSize, o.WorldSize);
+            var gen = new Gnomeworks.World.WorldGenerator(o.Seed, o.WorldSize, o.WorldSize);
             o.WorldMin = gen.MinX;
             var changes = new WorldChanges(o.Seed) { Now = 1000 };
-            var a = new GameAuthority(changes, new PileStore(), new ModularSandbox.World.ResourceFieldLookup(new ModularSandbox.World.ResourceField(gen, changes)))
+            var a = new GameAuthority(changes, new PileStore(), new Gnomeworks.World.ResourceFieldLookup(new Gnomeworks.World.ResourceField(gen, changes)))
             {
                 GroundAt = (x, z) => gen.Height(x, z), Village = new VillageStore(), Tech = new TechStore(), Settlements = gen.Factions,
                 FactionStates = new FactionStore(), WorldEvents = new WorldEventStore(), EnemySpawning = false, Events = new EventBus(),

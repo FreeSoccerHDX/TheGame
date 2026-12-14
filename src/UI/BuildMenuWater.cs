@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 // 0.40 (agent W) the water side of the build mode: the harbour's shore rule (the same WaterRules.ShoreProblem the authority
 // checks) on a depth map of the client's own terrain, and the turn towards the water: a harbour that looks at the land

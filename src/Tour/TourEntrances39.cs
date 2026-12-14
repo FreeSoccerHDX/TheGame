@@ -3,14 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
-using ModularSandbox.World;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
+using Gnomeworks.World;
 using static System.FormattableString;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.39 (agent C): units use the entrance side of a turned building (training, storing, sleeping), the Werkzeugmacher as a
 // workplace like the Waffenschmiede. Tour steps "entrances39" and "toolmaker39", MP step "entrances39" (tools/mp_test.ps1).

@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.34 research perks: techs whose effect is a rule switch, not a numeric modifier (data/techs.json, no "effects").
 // Godot-free (also compiled into CoreTests).

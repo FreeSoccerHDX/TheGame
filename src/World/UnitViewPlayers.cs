@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// 0.14: health bars over the heroes (the own one and remote players), drawn by the same overlay and in the same

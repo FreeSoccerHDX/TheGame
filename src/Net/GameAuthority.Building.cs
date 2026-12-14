@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // Placing and removing buildings (roadmap stage 20): footprint checks, cost and refund.
 public sealed partial class GameAuthority

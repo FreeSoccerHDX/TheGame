@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // Pathfinding for click-to-move (roadmap stage 30). Godot-free: the player uses it for every
 // walking target (ground click, gathering, pile pickup, using a building), the core tests run it

@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.39 (agent B): 3D models of the Schmelze (5×5: stone hall with a tiled roof and a tall tapered shaft furnace) and the
 // Köhlerei (4×4: an earth-covered charcoal mound with a timber door frame, log pile and filled sacks). Drawn at full size.

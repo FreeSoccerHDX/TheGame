@@ -1,9 +1,9 @@
 using System;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.World;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.34 first-person hotbar (agent D): whenever the first-person view is on (CaveFirstPerson.Active), the hero's four gear

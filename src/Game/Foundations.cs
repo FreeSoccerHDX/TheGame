@@ -1,6 +1,6 @@
 using System;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 /// <summary>
 /// Foundations of ground-level buildings on sloped terrain (0.10). Godot-free: the view derives

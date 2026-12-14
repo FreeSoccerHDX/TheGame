@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.39 payments (Godot-free; used by the authority, every window and the tests): what a building, an upgrade, a worker
 // or a soldier costs is paid from the village stockpile first, the rest from the BACKPACK of the player who orders it

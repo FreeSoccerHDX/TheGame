@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.39 workers sent to a site by hand (construction, upgrade, repair, tear-down): they never stand there with full hands.
 // - The load goes first: into the upgrade if it needs that item, to the nearest store if it is near and has room, else as

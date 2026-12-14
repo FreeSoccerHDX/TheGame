@@ -1,7 +1,7 @@
 using System;
 using Godot;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// Makes tree crowns transparent where they would hide the player character from the

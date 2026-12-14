@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.37: 3D model of the Kriegsakademie (0.39: 6×6, about 7 m): a stone hall with a slate gable roof, a square corner
 // tower with battlements and a red banner, crossed swords in the gable, a drill yard with straw dummies, a weapon rack

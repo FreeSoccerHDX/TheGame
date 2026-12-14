@@ -1,0 +1,23 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>Gnomeworks</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Helper tools (map preview console app, texture script) are not part of the game. -->
+    <Compile Remove="tools/**" />
+    <None Remove="tools/**" />
+  </ItemGroup>
+  <!-- 0.35 player builds (tools/build_release.ps1, Godot's .NET export publishes self-contained): only the plain .NET
+       runtime pack is needed, and the build script may pin its version (GW_EXPORT_RUNTIME_VERSION) to one in the
+       local NuGet cache, because nuget.config builds offline. -->
+  <PropertyGroup>
+    <DisableTransitiveFrameworkReferenceDownloads>true</DisableTransitiveFrameworkReferenceDownloads>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(GW_EXPORT_RUNTIME_VERSION)' != ''">
+    <RuntimeFrameworkVersion>$(GW_EXPORT_RUNTIME_VERSION)</RuntimeFrameworkVersion>
+  </PropertyGroup>
+</Project>

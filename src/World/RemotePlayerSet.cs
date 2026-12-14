@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Net;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// The other players in the world: one <see cref="RemotePlayer"/> per remote player with name
@@ -98,7 +98,7 @@ public partial class RemotePlayerSet : Node3D
     /// </summary>
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("remotes"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("remotes"); // 0.15 profiler
         float dt = (float)delta;
         var cam = _players.Count > 0 ? GetViewport()?.GetCamera3D() : null;
         if (cam == null) return;

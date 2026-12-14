@@ -1,6 +1,6 @@
 using Godot;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>Full-screen loading screen with progress; fades out when the world is ready.</summary>
 public partial class LoadingScreen : Control

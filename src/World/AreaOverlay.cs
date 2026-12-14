@@ -1,9 +1,9 @@
 using System;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.UI;
+using Gnomeworks.Game;
+using Gnomeworks.UI;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// 0.13: work area circles on the ground (ForestryRules.WorkRadius: forester, hunter, gatherer, fisher,
@@ -256,7 +256,7 @@ public partial class AreaOverlay : Node3D
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("overlays"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("overlays"); // 0.15 profiler
         if (_view == null || _session == null) return;
         var buildings = _session.Buildings;
 

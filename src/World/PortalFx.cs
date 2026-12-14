@@ -1,9 +1,9 @@
 using System;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// 0.40 light and sound of one hero's portal journey, at the start and at the target portal, on every client

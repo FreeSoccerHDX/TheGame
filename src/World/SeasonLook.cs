@@ -1,8 +1,8 @@
 using System;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// 0.19 seasons (roadmap stage 50), purely optical: tints grass and tree crowns by season (autumn colours), lays

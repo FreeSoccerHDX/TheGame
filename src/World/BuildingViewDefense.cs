@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // Defence in the world (0.14): a health bar (red to green, "Tor 240 / 400") above every damaged finished building
 // near the local figure, arrows flying from a watchtower to its target (ArrowEvent: bow sound at the tower, hit

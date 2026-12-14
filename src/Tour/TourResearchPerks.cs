@@ -2,11 +2,11 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.34 research perks: tour step "perks", multiplayer step "perks" (MainResearchPerks.cs, GameAuthority.ResearchPerks.cs).
 public partial class Main

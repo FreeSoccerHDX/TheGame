@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.World;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 public static class ResourceTests
 {

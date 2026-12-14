@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.36 playtest package H: worker intelligence as village research (helpers for the intelligence and workerlevels steps),
 // research costs, the early scout raid, the rich harvest, event signals and the store history. Tour step "playtest36h",

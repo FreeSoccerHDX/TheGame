@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.40 (playtest: "to attack the cave troll you have to aim at its legs"). The old pick tested one circle of about
 // 0.7 m around a point 0.55 m above the feet. Now the ray through the crosshair or the mouse is tested against the

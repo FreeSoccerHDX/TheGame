@@ -5,9 +5,9 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.World;
+using Gnomeworks.World;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// Terrain images of the map (0.13), made lazily from the <see cref="WorldGenerator"/> (its public API only:
@@ -72,10 +72,10 @@ public sealed class MapTerrain : IDisposable
         if (_gen.Edits != null) _gen.Edits.Changed -= OnTerrainEdit;
     }
 
-    void OnTerrainEdit(ModularSandbox.Game.TerrainEdit edit, bool heights)
+    void OnTerrainEdit(Gnomeworks.Game.TerrainEdit edit, bool heights)
     {
         if (!heights) return;
-        var (x0, z0, x1, z1) = ModularSandbox.Game.RampRules.Bounds(edit);
+        var (x0, z0, x1, z1) = Gnomeworks.Game.RampRules.Bounds(edit);
         Invalidate(x0, z0, x1, z1);
     }
 
@@ -334,12 +334,12 @@ public sealed class MapTerrain : IDisposable
                 // 0.34: ore deposits (VeinRules): iron rust red, coal near black; the richer, the stronger.
                 if (hc >= 0f && gen.InBounds(x, z))
                 {
-                    var (vk, vs) = ModularSandbox.Game.VeinRules.At(gen.Seed, x, z);
-                    float strength = ModularSandbox.Game.VeinRules.MapStrength(vs);
-                    if (vk != ModularSandbox.Game.VeinKind.None && strength > 0f)
+                    var (vk, vs) = Gnomeworks.Game.VeinRules.At(gen.Seed, x, z);
+                    float strength = Gnomeworks.Game.VeinRules.MapStrength(vs);
+                    if (vk != Gnomeworks.Game.VeinKind.None && strength > 0f)
                     {
                         float ia = 0.3f + 0.62f * Mathf.Sqrt(strength); // 0.36: patches fade out towards their rims
-                        var ic = (vk == ModularSandbox.Game.VeinKind.Coal ? CoalColor.Lerp(CoalRich, strength) : IronColor.Lerp(IronRich, strength)) * Mathf.Clamp(shade, 0.9f, 1.1f);
+                        var ic = (vk == Gnomeworks.Game.VeinKind.Coal ? CoalColor.Lerp(CoalRich, strength) : IronColor.Lerp(IronRich, strength)) * Mathf.Clamp(shade, 0.9f, 1.1f);
                         iron[ri] = ToByte(ic.R);
                         iron[ri + 1] = ToByte(ic.G);
                         iron[ri + 2] = ToByte(ic.B);

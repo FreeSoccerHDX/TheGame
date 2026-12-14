@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// Shows the item piles of a world: small cloth bundles on the ground. 0.40: thousands of them may lie around, so there is no
@@ -147,7 +147,7 @@ public partial class ItemPileView : Node3D
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("piles"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("piles"); // 0.15 profiler
         _time += (float)delta;
         if (_ground != TerrainEditStore.AnyRevision) // a ramp or levelling changed the ground: the bundles lie on the new one
         {

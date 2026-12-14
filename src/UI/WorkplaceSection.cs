@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.World;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.World;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.15 (agent A): a part of the building window (StorageWindow) that other features add (B: upgrades, C: a food

@@ -1,10 +1,10 @@
 using System;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// 0.14 hero combat: "interact" on an enemy (or the "attack_nearest" key) starts <see cref="StartAttack"/>: the

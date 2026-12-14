@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>0.40 performance: item piles become one without losing anything; the remembered placement answers equal the real ones.</summary>
 public static class Perf40Tests

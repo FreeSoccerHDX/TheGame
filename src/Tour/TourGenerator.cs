@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.32 (agent B, playtest feedback): the Holzgenerator – 10 kW, fuel lit at once (no take-out exploit), burn bar and
 // time left in its window, "Aktiviert / Deaktiviert", upgrades (15 kW). Single-player tour step "generator" and the

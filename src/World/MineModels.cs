@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 3D model of the mine (0.13, src/Game/Mine.cs). 0.38 (agent D): drawn anew by MineExterior (rock mass with the timbered
 // portal, dark tunnel, rails, cart, ore and spoil heaps, lean-to, lanterns, rubble). Two uses:

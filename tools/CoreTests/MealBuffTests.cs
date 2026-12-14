@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>0.40: the healing of a meal (MealBuff.cs), and hero abilities that can say no (caves, no enemy, swimming).</summary>
 public static class MealBuffTests

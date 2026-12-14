@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.33 combat timing for workers and soldiers (rules: src/Game/UnitStrikes.cs). An attack of an own unit on an enemy
 // (WorkerAttackStep, TroopStep → Fight) starts a blow: the players near get a UnitStrikeEvent (the same event as the

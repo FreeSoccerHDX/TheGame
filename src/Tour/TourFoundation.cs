@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.World;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // Automated check of foundations on slopes (0.10): single-player tour step.
 public partial class Main
@@ -84,7 +84,7 @@ public partial class Main
                 placed.Add(b);
                 taken.Add(b.GetFootprint(def));
             }
-            menu.SetMode(ModularSandbox.UI.BuildMenu.Mode.None);
+            menu.SetMode(Gnomeworks.UI.BuildMenu.Mode.None);
             menu.Close();
             await Frames(3);
 

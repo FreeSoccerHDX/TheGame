@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.37: the Kriegsakademie (src/Game/WarAcademy.cs): tour step "academy" and the multiplayer step MpWarAcademy
 // (role "a", group "academy" in tools/mp_test.ps1).

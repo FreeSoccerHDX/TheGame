@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.34 hero gear (agent D): the hero carries one weapon and three tools in fixed slots ("Waffe", "Axt", "Spitzhacke",
 // "Werkzeug" for the harke, a hammer, a sickle …) that take no inventory space. They live in the Inventory object next to

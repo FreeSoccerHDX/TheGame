@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // Research and ages (0.12, roadmap stage 37 pulled forward; concept 10.1–10.4). Godot-free (also
 // compiled into CoreTests).

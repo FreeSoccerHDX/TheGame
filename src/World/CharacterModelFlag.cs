@@ -1,6 +1,6 @@
 using Godot;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.34 military control: the hero carries the rally flag of a troop building while the player moves it (UnitControlTroops.cs).
 // A pole in the right hand (along +Y from the wrist, so it stands up past the shoulder) with a cloth at its top; the tool is hidden meanwhile.

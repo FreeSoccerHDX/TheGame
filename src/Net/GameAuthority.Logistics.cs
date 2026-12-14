@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // Item hand-over between buildings (roadmap stages 23–25). CONTRACT, owner: lead (keep the API).
 // Conveyors (stage 25) and machines (stage 23) move items with InsertInto / ExtractFrom instead of

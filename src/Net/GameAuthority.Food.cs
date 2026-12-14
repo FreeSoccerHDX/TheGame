@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // Food chain and forestry (0.12, roadmap stage 32; rules and numbers in src/Game/Food.cs).
 // Every food building registers a WorkplaceTick (contract in GameAuthority.Jobs.cs): the job system

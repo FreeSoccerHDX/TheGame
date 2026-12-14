@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // Buildings (roadmap stages 20–22). CONTRACT (stub). Owner: building agent (stage 20).
 // Keep every member below with its meaning; add what you need. Godot-free.

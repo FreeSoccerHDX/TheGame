@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.World;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.13: game-styled mouse cursors instead of the OS ones (menus and in game). The images come from
@@ -152,7 +152,7 @@ public partial class GameCursor : Node
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("ui"); // 0.15 profiler
         if (!Enabled) return;
         _unitTimer -= delta;
         var vp = GetViewport();

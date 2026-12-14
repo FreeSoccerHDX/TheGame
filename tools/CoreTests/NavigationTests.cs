@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>Pathfinding for click-to-move (stage 30): detours, buildings, water, levels, budget.</summary>
 public static class NavigationTests

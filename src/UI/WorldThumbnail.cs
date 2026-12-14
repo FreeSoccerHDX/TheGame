@@ -2,10 +2,10 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.World;
+using Gnomeworks.Core;
+using Gnomeworks.World;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// Small map of a saved world around the hero (0.13 world list): 2 × 2 map chunks at 8 m per

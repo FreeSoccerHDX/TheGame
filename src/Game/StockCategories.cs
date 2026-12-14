@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 /// <summary>
 /// 0.31 (agent U): top categories of the village stockpile window: "Nahrung" (the sum row of every food item,

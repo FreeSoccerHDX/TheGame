@@ -1,8 +1,8 @@
 using System;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// Low-poly models of the level buildings (roadmap stage 11), hooked into

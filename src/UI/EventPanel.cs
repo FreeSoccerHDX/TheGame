@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.World;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.World;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.17 events (roadmap stage 43): the event card on the right below the clock. A new event opens the card: title,

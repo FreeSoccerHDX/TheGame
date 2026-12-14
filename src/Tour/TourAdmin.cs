@@ -3,11 +3,11 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
+using Gnomeworks.Core;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.19 (roadmap stage 48): tour step "backups" and the multiplayer roles "admin"/"user" (tools/mp_test.ps1, group "admin").
 public partial class Main

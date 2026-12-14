@@ -1,11 +1,11 @@
 using System.Linq;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.World;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.World;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.40: "Fokus" in the window of a mine with ore under it: every level doubles the ore share of what is mined (FocusRules,

@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Core;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Core;
+using Gnomeworks.Net;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // Automated checks of the 0.13 field care (rules in src/Game/FieldCare.cs, authority logic in
 // src/Net/GameAuthority.FieldCare.cs): single-player tour step and multiplayer test step.

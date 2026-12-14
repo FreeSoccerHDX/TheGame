@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.39 (agent C): the Werkzeugmacher as a workplace. Its worker runs the smith's code (GameAuthority.Weapons.cs: to the
 // door, works inside, fetches missing material himself, carries finished tools out when no carrier comes). Here is what is

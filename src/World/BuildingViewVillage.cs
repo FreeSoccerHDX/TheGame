@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // Construction sites in the building view (0.11): a building with Construction set shows the
 // scaffold of VillageModels.Site, whose body grows with the progress; when the site is finished the

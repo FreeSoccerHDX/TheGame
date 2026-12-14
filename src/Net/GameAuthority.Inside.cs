@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 /// <summary>
 /// 0.34: one step of a worker inside a closed workplace (GameAuthority.RegisterInsideWork): true = he works on inside,

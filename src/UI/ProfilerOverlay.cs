@@ -5,10 +5,10 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.15 performance overlays (like Minecraft's debug screen): "Bild" shows what a frame costs,

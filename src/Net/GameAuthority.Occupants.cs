@@ -1,7 +1,7 @@
 using System;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.36 (agent E) windows and selection. WorkerGiveCommand: items of the hero's inventory into one own worker in hand
 // reach (WorkerFoodRules.HandReach) – food into his food slot (same kind, only what fits), a tool into the tool slot of

@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>Protocol round trips (every message, command, event, a snapshot) and the Godot-free network rules.</summary>
 public static class NetTests

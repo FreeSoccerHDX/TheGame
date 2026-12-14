@@ -1,9 +1,9 @@
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// 0.14: the own hero is defeated (HeroDownEvent from the authority). He falls (DeathPose) with the player death

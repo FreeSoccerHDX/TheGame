@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.34 sleep (rules and texts in src/Game/Sleep.cs). A worker waiting at his workplace with nothing to do (WorkStep:
 // the workplace tick left him Idle at work – no grain at the mill, the field grows) or resting because the store is

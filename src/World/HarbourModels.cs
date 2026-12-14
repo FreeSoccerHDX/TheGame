@@ -1,8 +1,8 @@
 using System;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.40 (agent W): 3D models of the Hafen (6×5: boat shed with an open front, slipway with a hull on the stocks, crane,
 // timber and barrels) and of one cell of the Steg (planks on beams, posts only on some cells). Both are drawn at full

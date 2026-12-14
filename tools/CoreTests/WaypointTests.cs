@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>0.32 map waypoints: rules, per-player sending by the sharing rule (never by distance), clans and alliances,
 /// rights, limit, marker buildings, late join, chat command, saving (capture = sync save, old worlds without the file).</summary>

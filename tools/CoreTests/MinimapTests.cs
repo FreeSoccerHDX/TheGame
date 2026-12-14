@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>0.33 corner minimap (zoom, turn, transform, when shown) and the waypoint list (order, rights, only the
 /// player's view, target, pennant colour of private posts, "/wegpunkt fenster").</summary>

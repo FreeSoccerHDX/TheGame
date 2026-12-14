@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.31 chat/admin feedback: command registry, permissions, completion lists and rich chat on the authority.
 //  * Commands: the game's own (AdminCommands.BuiltIns, run by RunCommand in GameAuthority.Admin.cs) plus commands mods

@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 /// <summary>
 /// 0.19 multiplayer load test, client side (roadmap stage 47, tools/mp_load.ps1, docs/PERFORMANCE.md "0.19"):

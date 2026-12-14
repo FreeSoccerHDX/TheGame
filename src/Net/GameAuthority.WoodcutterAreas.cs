@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.36 forest protection and the Holzfällerhütte (agent F; playtest "Arbeiter farmen den Wald nieder, wo eigentlich der
 // Sammler arbeitet" and "neben Förster eine Holzfällerhütte, die nicht Personen begrenzt, aber die Region beschränkt"):

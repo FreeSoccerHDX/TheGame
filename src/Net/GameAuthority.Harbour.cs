@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.40 harbour (agent W; rules: src/Game/Ships.cs). A shore building with two workplaces ("Bauen"). BoatCommand "build"
 // puts a ship into its queue (paid at once like troops), the workers build inside (the ship's BuildSeconds are shared by

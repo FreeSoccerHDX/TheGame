@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.World;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.32 combat timing (playtest: "the cave troll hurt me at the start of its swing"): the single-player tour step
 // "strike" and the multiplayer check inside MpCombat (TourCombat.cs).

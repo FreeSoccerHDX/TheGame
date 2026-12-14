@@ -1,9 +1,9 @@
 using System;
 using System.IO;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>Foundations on slopes (0.10): floor on the highest ground point, plinth below the lowest, style by building.</summary>
 public static class FoundationTests

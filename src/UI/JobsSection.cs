@@ -1,8 +1,8 @@
 using System;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// The job priorities of the town centre, directly on its tab "Arbeit" (0.39; 0.13–0.38: a popup "Arbeitsverteilung").

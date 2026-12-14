@@ -1,9 +1,9 @@
 using System;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.15: the food slot of a single selected worker in the unit panel: the slot (item and count), the hunger

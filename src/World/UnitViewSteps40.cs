@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Core;
+using Gnomeworks.Core;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.40 (playtest: no footsteps in first person): the steps of the cave boss (heavy, positional, with a slight shake of
 // the first-person view nearby). The heroes' steps: CaveFootsteps.cs.

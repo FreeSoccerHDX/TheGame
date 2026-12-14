@@ -12,7 +12,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace ModularSandbox.Core;
+namespace Gnomeworks.Core;
 
 /// <summary>Where the information about the latest release came from.</summary>
 public enum ReleaseSource { LocalZip, GitHubCli, GitHubApi }
@@ -28,8 +28,8 @@ public sealed class ReleaseInfo
     public string Notes { get; init; }
     public DateTimeOffset? PublishedAt { get; init; }
     /// <summary>
-    /// The asset this copy installs, or null if the release has no such asset: "ModularSandbox-&lt;version&gt;.zip"
-    /// for a source install, "ModularSandbox-&lt;version&gt;-windows.zip" / "-linux.zip" for a player build (0.35).
+    /// The asset this copy installs, or null if the release has no such asset: "Gnomeworks-&lt;version&gt;.zip"
+    /// for a source install, "Gnomeworks-&lt;version&gt;-windows.zip" / "-linux.zip" for a player build (0.35).
     /// </summary>
     public string AssetName { get; init; }
     /// <summary>Browser download URL of the asset (GitHub sources only).</summary>
@@ -91,14 +91,14 @@ public sealed class UpdaterException : Exception
 /// <summary>
 /// In-game updater (UI-free): finds the latest release of the game's GitHub repository
 /// (GitHub CLI first, because the repository may be private; then the anonymous REST API),
-/// downloads the release asset "ModularSandbox-&lt;version&gt;.zip" into the update folder,
+/// downloads the release asset "Gnomeworks-&lt;version&gt;.zip" into the update folder,
 /// extracts it safely into a staging folder, backs up the installed files and writes a
 /// PowerShell helper that – after the game has quit – copies the new version over the
 /// source folder without deleting other files, removes stale source files listed by the
 /// release manifests, re-imports the assets and starts "Spiel starten.cmd" again.
 /// Everything is logged to update.log in the update folder.
-/// 0.35: an exported player build (ModularSandbox.exe / ModularSandbox.x86_64) installs
-/// "ModularSandbox-&lt;version&gt;-&lt;platform&gt;.zip" instead: the helper (PowerShell on Windows, sh on Linux)
+/// 0.35: an exported player build (Gnomeworks.exe / Gnomeworks.x86_64) installs
+/// "Gnomeworks-&lt;version&gt;-&lt;platform&gt;.zip" instead: the helper (PowerShell on Windows, sh on Linux)
 /// waits for the game to quit, copies the new build over the program folder and starts the new binary.
 /// Saves, settings and user mods live in user:// and are never touched.
 /// Only <see cref="FromEngine"/> touches Godot; all work runs off the main thread.
@@ -106,7 +106,7 @@ public sealed class UpdaterException : Exception
 public sealed class Updater
 {
     public const string Repo = "FreeSoccerHDX/TheGame";
-    public const string UserAgent = "ModularSandbox-Updater";
+    public const string UserAgent = "Gnomeworks-Updater";
     /// <summary>File list written into every release by tools/make_release.ps1.</summary>
     public const string ManifestFile = "release_manifest.txt";
     public const string LauncherFile = "Spiel starten.cmd";
@@ -873,8 +873,8 @@ public sealed class Updater
             throw new UpdaterException($"Versionskonflikt: Das Paket enthält Version {packaged ?? "?"}, das Release heißt {release.Tag}.");
         if (!File.Exists(Path.Combine(StagingDir, LauncherFile)))
             throw new UpdaterException($"Das Paket enthält kein „{LauncherFile}“.");
-        if (!File.Exists(Path.Combine(StagingDir, "ModularSandbox.csproj")))
-            Log("Warnung: Das Paket enthält keine ModularSandbox.csproj.");
+        if (!File.Exists(Path.Combine(StagingDir, "Gnomeworks.csproj")))
+            Log("Warnung: Das Paket enthält keine Gnomeworks.csproj.");
         var stale = FindStaleFiles(StagingDir);
 
         SetStep("Sichere die installierte Version …");
@@ -970,7 +970,7 @@ public sealed class Updater
             for (int i = 0; i < files.Count; i++)
             {
                 ct.ThrowIfCancellationRequested();
-                zip.CreateEntryFromFile(files[i].Full, "ModularSandbox/" + files[i].Rel, CompressionLevel.Fastest);
+                zip.CreateEntryFromFile(files[i].Full, "Gnomeworks/" + files[i].Rel, CompressionLevel.Fastest);
                 SetProgress(i + 1, files.Count);
             }
         }
@@ -995,7 +995,7 @@ public sealed class Updater
 
     /// <summary>
     /// Extracts a release zip into <paramref name="destDir"/>. The package may contain the project
-    /// directly or inside one top-level folder ("ModularSandbox/"). Rejects absolute paths, ".."
+    /// directly or inside one top-level folder ("Gnomeworks/"). Rejects absolute paths, ".."
     /// and anything that would end up outside the destination (zip slip); skips .godot/bin/obj.
     /// Returns the number of extracted files.
     /// </summary>
@@ -1110,7 +1110,7 @@ public sealed class Updater
         return stale;
     }
 
-    /// <summary>Relative paths ("src/Main.cs") listed in a manifest file, or null if there is none.</summary>
+    /// <summary>Relative paths ("src/Main/Main.cs") listed in a manifest file, or null if there is none.</summary>
     public static HashSet<string> ReadManifest(string path)
     {
         if (!File.Exists(path)) return null;
@@ -1150,7 +1150,7 @@ public sealed class Updater
             for (int i = 0; i < files.Count; i++)
             {
                 ct.ThrowIfCancellationRequested();
-                zip.CreateEntryFromFile(files[i].Full, "ModularSandbox/" + files[i].Rel, CompressionLevel.Fastest);
+                zip.CreateEntryFromFile(files[i].Full, "Gnomeworks/" + files[i].Rel, CompressionLevel.Fastest);
                 SetProgress(i + 1, files.Count);
             }
         }
@@ -1246,7 +1246,7 @@ public sealed class Updater
         i=0
         while kill -0 "$GAME_PID" 2>/dev/null; do
             comm=$(cat "/proc/$GAME_PID/comm" 2>/dev/null)
-            case "$comm" in ModularSandbox*) ;; *) log "PID $GAME_PID gehört zu '$comm', nicht zum Spiel – wird nicht abgewartet."; break ;; esac
+            case "$comm" in Gnomeworks*) ;; *) log "PID $GAME_PID gehört zu '$comm', nicht zum Spiel – wird nicht abgewartet."; break ;; esac
             i=$((i + 1))
             [ "$i" -gt 120 ] && fail "Das Spiel (PID $GAME_PID) wurde nach 2 Minuten nicht beendet. Es wurde nichts verändert."
             sleep 1
@@ -1255,7 +1255,7 @@ public sealed class Updater
         sleep 1
 
         # 2) Sanity checks before anything is touched.
-        for f in "$BINARY" ModularSandbox.pck; do
+        for f in "$BINARY" Gnomeworks.pck; do
             [ -f "$STAGING_DIR/$f" ] || fail "Neue Version unvollständig: $f fehlt in $STAGING_DIR. Es wurde nichts verändert."
         done
         [ -f "$INSTALL_DIR/$BINARY" ] || fail "$INSTALL_DIR ist kein Spielordner ($BINARY fehlt). Es wurde nichts verändert."
@@ -1341,14 +1341,14 @@ public sealed class Updater
             Start-Sleep -Milliseconds 500
 
             # 2) Sanity checks before anything is touched (0.35: a player build needs its binary and pck instead).
-            $requiredFiles = if ($IsBuild) { @($BuildBinary, 'ModularSandbox.pck') } else { @('project.godot', $Launcher) }
+            $requiredFiles = if ($IsBuild) { @($BuildBinary, 'Gnomeworks.pck') } else { @('project.godot', $Launcher) }
             foreach ($required in $requiredFiles) {
                 if (-not (Test-Path -LiteralPath (Join-Path $StagingDir $required) -PathType Leaf)) { Stop-Update "Neue Version unvollständig: $required fehlt in $StagingDir. Es wurde nichts verändert." }
                 if (-not (Test-Path -LiteralPath (Join-Path $InstallDir $required) -PathType Leaf)) { Stop-Update "$InstallDir ist kein Spielordner ($required fehlt). Es wurde nichts verändert." }
             }
             if (-not (Test-Path -LiteralPath $BackupZip -PathType Leaf)) { Stop-Update "Sicherung fehlt: $BackupZip. Es wurde nichts verändert." }
 
-            # 2b) Player build (0.35): a program file that is still locked (e.g. ModularSandbox.console.exe, whose console
+            # 2b) Player build (0.35): a program file that is still locked (e.g. Gnomeworks.console.exe, whose console
             #     wrapper lives as long as this helper holds its output) is renamed to *.old - Windows allows renaming
             #     a running exe - so that the copy below can put the new one in place.
             $renamed = @()
@@ -1517,7 +1517,7 @@ public sealed class Updater
         try
         {
             if (string.IsNullOrEmpty(installDir) || !Directory.Exists(installDir)) return;
-            foreach (var file in Directory.GetFiles(installDir, "ModularSandbox*.old"))
+            foreach (var file in Directory.GetFiles(installDir, "Gnomeworks*.old"))
             {
                 try { File.Delete(file); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* still in use */ }

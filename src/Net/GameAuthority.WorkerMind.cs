@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.30 worker intelligence levels 0-2 (roadmap stage 31, concept 8.4; rules in src/Game/Intelligence.cs).
 // The team's level starts at the world option "Arbeiter-Intelligenz" (WorkerStart, WorldConfig.WorkerStart; default and

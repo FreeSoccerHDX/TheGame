@@ -1,7 +1,7 @@
 using System;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>0.19 situation audio (stage 49 part 2): music state selector, ambience layer weights, loop bundling.</summary>
 public static class AudioTests

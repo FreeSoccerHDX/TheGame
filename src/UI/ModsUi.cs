@@ -1,11 +1,11 @@
 using System;
 using System.Linq;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.World;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.World;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// Roadmap stage 5 in the interface: a quiet "Mods: 1 geladen – Beispiel-Mod 1.0" line in the

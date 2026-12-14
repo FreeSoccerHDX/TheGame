@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.40 performance (agent L): tour step "perf40" and multiplayer step "piles40" (group in tools/mp_test.ps1). What they check
 // is counted (checks made, models per frame, chunk meshes built), not timed; the times come from --bench-perf40.

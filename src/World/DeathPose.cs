@@ -1,6 +1,6 @@
 using Godot;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// 0.14: the fall of a dying worker or a defeated hero, as a function of the seconds since death: a short stagger

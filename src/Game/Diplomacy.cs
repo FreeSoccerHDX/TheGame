@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.19 player factions and diplomacy (roadmap stage 49, concept 14.6).
 //

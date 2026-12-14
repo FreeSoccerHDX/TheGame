@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.36 (agent E) windows and selection: items from the hero's inventory straight into a worker's slots
 // (WorkerGiveCommand: Shift+click or drag in the inventory while one own worker is selected) and the workers

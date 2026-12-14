@@ -5,8 +5,8 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using ModularSandbox.Game;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.World;
 
 // Usage: MapPreview <outDir> [seed] [width] [height] [map]
 //   writes overview_<map>_<seed>.bmp (whole world) and start_<map>_<seed>.bmp (4 km around the start).

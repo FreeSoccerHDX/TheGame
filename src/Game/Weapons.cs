@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.34 weapons (agent D). Two buildings make weapons:
 // - Waffenwerkbank (building.weapon_bench, station "weapon_bench", build menu tab of the player's own buildings): a

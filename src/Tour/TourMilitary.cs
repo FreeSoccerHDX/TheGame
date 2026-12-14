@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
+using Gnomeworks.World;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.30 military: the single-player tour step "military" and the multiplayer step (MpMilitary).
 public partial class Main
@@ -60,7 +60,7 @@ public partial class Main
                 return;
             }
             int gx = (int)Math.Floor(g.X), gz = (int)Math.Floor(g.Z);
-            string owner = ModularSandbox.Core.GameSettings.Current.PlayerId;
+            string owner = Gnomeworks.Core.GameSettings.Current.PlayerId;
             var barracks = _session.Buildings.Add(new Building { Def = MilitaryRules.Barracks, X = gx - 5, Z = gz - 2, Team = team, Owner = owner });
             var range = _session.Buildings.Add(new Building { Def = MilitaryRules.ArcheryRange, X = gx + 2, Z = gz - 2, Team = team, Owner = owner });
             _session.Buildings.Add(new Building { Def = "building.house", X = gx - 1, Z = gz + 5, Team = team, Owner = owner });

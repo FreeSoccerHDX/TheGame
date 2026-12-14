@@ -5,7 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // CONTRACT. Owner: game-core agent. Signatures are fixed; members may be added.
 // (Split out of WorldChanges.cs.) Pure C#.

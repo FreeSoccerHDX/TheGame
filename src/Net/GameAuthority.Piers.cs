@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.40 piers in the authority (agent W; rules: src/Game/Piers.cs). GroundAt answers with the deck of finished piers, so
 // path searches, placement, pick-up reach … work over piers without knowing them; BottomAt is the ground below (water map).

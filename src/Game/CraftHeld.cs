@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.36 (agent G, playtest): handcrafting takes the ingredients of a unit when the unit STARTS (they can not be thrown
 // away while it runs); cancelling gives them back. Crafting queues are not saved, so the held ingredients are added

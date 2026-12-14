@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.37 paths ("Weg", WayRules.KindPath): a gravel strip that follows the ground of its cell exactly (the same two
 // triangles as the terrain tile), a few centimetres above it, instead of a flat box; with darker pebbles scattered on it.

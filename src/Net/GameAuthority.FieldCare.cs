@@ -1,7 +1,7 @@
 using System;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.13 field care (rules and numbers in src/Game/FieldCare.cs). While the grain of a field grows, its
 // farmer does not wait at the edge: FieldWork (GameAuthority.Food.cs) calls TendField, which walks the

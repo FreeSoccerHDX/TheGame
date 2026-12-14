@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.Core;
+using Gnomeworks.Core;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// 0.14: another player's hero is defeated (HeroDownEvent from the authority): he falls where he stands (DeathPose)

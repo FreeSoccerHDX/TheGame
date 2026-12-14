@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.33 military (stage 54): 3D model of the Stall (5×4): a timber stable along the back with a shingle roof and three
 // stalls (a horse looks out of one), hay bales and a water trough, a fenced paddock in front. Same conventions as

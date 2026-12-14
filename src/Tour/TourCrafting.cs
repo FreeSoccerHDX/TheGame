@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // Automated checks of handcrafting (roadmap stage 18): single-player tour step and multiplayer test step.
 public partial class Main

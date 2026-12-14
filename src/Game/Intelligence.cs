@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.17 worker intelligence (roadmap stage 39, concept 8.4). The intelligence level of a team's workers comes from the
 // hero skill tree "Führung" (data/skills.json: nodes with "intelligence": 3 or 4; K8; 0.36: village research, see below). It applies to every unit of the

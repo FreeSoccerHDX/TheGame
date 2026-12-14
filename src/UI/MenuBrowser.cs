@@ -1,7 +1,7 @@
 using System;
 using Godot;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// Shared look of the two list pages of the main menu (0.13): the world list (Einzelspieler,

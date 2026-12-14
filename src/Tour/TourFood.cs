@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
+using Gnomeworks.World;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // Automated checks of the food chain and forestry (0.12, stage 32): single-player tour step and
 // multiplayer test step. Workers are employed by the job board (priority "Nahrung"), carriers by

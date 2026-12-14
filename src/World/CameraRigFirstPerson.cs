@@ -1,6 +1,6 @@
 using Godot;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.31: the camera in first person (caves and dungeons; mandatory since 0.34, CaveFirstPerson.cs).
 // The camera sits at the hero's eyes and looks along Yaw (the same yaw WASD walks by) and LookPitch; the mouse turns

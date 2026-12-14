@@ -1,6 +1,6 @@
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.36 (playtest: "ein Arbeiter hat einen Baum gefällt, der nicht da war, bekam nichts und suchte sich einen neuen"):
 // a felled natural tree whose stump was cleared and then replanted holds a SAPLING state (Active, 0 units, Plant not

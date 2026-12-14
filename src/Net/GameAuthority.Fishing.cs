@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.40 fisher with boats (agent F; rules and numbers: src/Game/Fishing40.cs, boats: GameAuthority.Boats.cs).
 // - A finished fisher's hut with navigable water on one side (FishingSite) has one boat per worker place, moored at its

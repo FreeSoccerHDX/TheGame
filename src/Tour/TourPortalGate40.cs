@@ -3,17 +3,17 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
-using ModularSandbox.World;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
+using Gnomeworks.World;
 using static System.FormattableString;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.40 portals 6×3 with a gate to walk through: single-player tour step "portalgate" and the 0.40 part of the multiplayer
-// step "portals". Rules src/Game/PortalGate.cs, authority src/Net/GameAuthority.PortalGate.cs, client src/MainPortalGate.cs,
+// step "portals". Rules src/Game/PortalGate.cs, authority src/Net/GameAuthority.PortalGate.cs, client src/Main/MainPortalGate.cs,
 // light and sound src/World/PortalFx.cs, model src/World/PortalModels.cs.
 public partial class Main
 {

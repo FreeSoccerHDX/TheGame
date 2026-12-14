@@ -2,11 +2,11 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.World;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.38 "Wege und Ebenen": the hero climbs stone stairs onto the Wehrgang every time (by a path and by walking straight,
 // as with WASD), in single player, on a client and on the host.

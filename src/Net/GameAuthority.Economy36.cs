@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.36 economy (agent G; rules in src/Game/Economy36.cs):
 // - BuildingSettingsCommand: Building.Priority and Building.Disabled of an own building (synced with the building, saved).

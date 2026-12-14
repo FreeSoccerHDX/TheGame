@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.34 conquest: sieges of bandit camps and NPC settlements (GameAuthority.Conquest.cs runs them).
 //

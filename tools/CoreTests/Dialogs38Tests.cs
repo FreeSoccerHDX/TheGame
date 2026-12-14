@@ -1,8 +1,8 @@
 using System;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>
 /// 0.38 (agent E): the notice after converting an older world (WorldUpgradeNotice): one combined text for several

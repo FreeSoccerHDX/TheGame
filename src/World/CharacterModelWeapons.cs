@@ -1,6 +1,6 @@
 using Godot;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.14 combat: weapons in the hero's right hand (same convention as the tools: the handle runs along -Y
 // from the wrist, the striking end points to +Z). The swing uses the axe keys.

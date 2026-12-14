@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.Core;
+using Gnomeworks.Core;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.20 async save: a small "Speichern …" badge in the bottom-right corner while a save or backup is written in

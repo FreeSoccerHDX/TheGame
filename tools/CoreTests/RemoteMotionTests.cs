@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Net;
-using ModularSandbox.World;
+using Gnomeworks.Net;
+using Gnomeworks.World;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>
 /// Interpolation of other players' movement (src/World/RemoteMotion.cs): a simulated sender

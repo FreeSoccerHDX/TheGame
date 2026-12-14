@@ -1,9 +1,9 @@
 using System;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.World;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.16 cave HUD: the boss's health bar at the top of the screen while the hero is in a cave with a living boss,

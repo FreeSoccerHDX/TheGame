@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>0.34 military control: four stances (Angreifen, Verteidigen, Fliehen, Standhaft), "Stellung halten" as a flag,
 /// old saves' stance 2, patrols through several points, towers garrisoned only by Bogenschützen (workers released), saves.</summary>

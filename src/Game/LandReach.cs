@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 /// <summary>
 /// 0.40: can somebody walk from one place to another without swimming? A search on a coarse grid of the ground heights

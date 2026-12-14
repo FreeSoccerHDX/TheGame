@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.13: the hero works at a production building himself (HeroWorkCommand, rules in src/Game/HeroWork.cs).
 // While he stays within HeroWorkRules.Reach (+ ReachSlack) of a finished field, mill, fisher, hunter,

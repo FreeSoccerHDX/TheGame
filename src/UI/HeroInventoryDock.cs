@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.World;
+using Gnomeworks.World;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.36 (agent E, playtest feedback "K für Held sollte raus und bei E landen"): the combined window on E. The inventory

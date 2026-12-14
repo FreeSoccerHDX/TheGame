@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
+using Gnomeworks.World;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.34 weapons and hero gear (agent D). Tour step "weapons" (single player) and multiplayer step "weapons"
 // (MpWeapons, tools/mp_test.ps1 group "weapons"):
@@ -260,7 +260,7 @@ public partial class Main
             Building smith = null;
             if (OpenGround(smithDef, tf.CenterX - 14, tf.CenterZ + 14, 4, 80, noUnits: true) is { } g)
             {
-                string owner = ModularSandbox.Core.GameSettings.Current.PlayerId;
+                string owner = Gnomeworks.Core.GameSettings.Current.PlayerId;
                 smith = _session.Buildings.Add(new Building { Def = WeaponRules.Smith, X = (int)Math.Floor(g.X), Z = (int)Math.Floor(g.Z), Team = team, Owner = owner, Storage = new List<SlotData>() });
                 placed.Add(smith.Id);
             }
@@ -311,7 +311,7 @@ public partial class Main
                 _session.Actions.Send(new DebugGrantCommand("item.stone", 60));
                 _session.Actions.Send(new DebugGrantCommand(GearRules.Sword, 1));
                 // Room for one more soldier: extra houses out of view (the full tour leaves many workers).
-                string howner = ModularSandbox.Core.GameSettings.Current.PlayerId;
+                string howner = Gnomeworks.Core.GameSettings.Current.PlayerId;
                 int residents = _session.Units.All.Count(u => u.Team == team);
                 for (int i = 0; VillageRules.Capacity(_session.Buildings.All, team) < residents + 3 && i < 60; i++)
                     placed.Add(_session.Buildings.Add(new Building { Def = "building.house", X = (int)tf.CenterX + 70 + (i % 10) * 5, Z = (int)tf.CenterZ + 50 + (i / 10) * 5, Team = team, Owner = howner }).Id);

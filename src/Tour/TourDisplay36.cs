@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
+using Gnomeworks.World;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.36 (agent D): display feedback of the playtest. Tour step "display36": the top bar's population line, the idle
 // counter that always stays, the key bar only with F2, the health rate at the "Leben" bar, a cost tooltip in colour
@@ -59,7 +59,7 @@ public partial class Main
             int cx = (int)Math.Floor(p.WorldX), cz = (int)Math.Floor(p.WorldZ);
             Building Put(string def, int x, int z)
             {
-                var b = new Building { Def = def, X = x, Z = z, Rotation = 0, Owner = ModularSandbox.Core.GameSettings.Current.PlayerId, Team = team };
+                var b = new Building { Def = def, X = x, Z = z, Rotation = 0, Owner = Gnomeworks.Core.GameSettings.Current.PlayerId, Team = team };
                 if (BuildingDatabase.Get(def)?.StorageSlots > 0) b.Storage = new List<SlotData>();
                 b = store.Add(b);
                 _authority.Sink?.Broadcast(new BuildingUpsertEvent(b.Clone(), 0));

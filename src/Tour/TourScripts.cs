@@ -2,10 +2,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.18 script mods (roadmap stage 46): the single-player tour step "scripts" and the multiplayer step "scripts".
 // Both load the bundled (switched-off) example mods with DebugScriptCommand, so the normal game is not changed.

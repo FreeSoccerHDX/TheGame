@@ -1,6 +1,6 @@
 using System;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.37 (playtest: "Alles was von der Kamera sichtbar ist ... da sollte man Bewegungen von Entities sehen können"):
 // the camera's ground point (free camera included) counts as a second "player point" of every player.

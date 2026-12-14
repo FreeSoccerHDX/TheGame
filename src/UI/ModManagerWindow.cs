@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.18 (roadmap stage 44) mod manager: every installed mod with name, version, author, status

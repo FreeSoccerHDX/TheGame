@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.16 room generator of the caves (roadmap stage 40). Deterministic for a seed: the same layout on the server
 // and every client (nothing of it is sent). A grid of Width × Depth cells (CaveData.Cell metres each); floor

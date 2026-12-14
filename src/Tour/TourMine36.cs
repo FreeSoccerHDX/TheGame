@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 using static System.FormattableString;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.36 (agent I): a mine needs a rock wall right behind it (MineRules.CliffFit), so the tour and MP steps that place mines
 // (mine, upgrades, iron, terrain35) look for a cliff spot near the hero: rings around him, a quick test for a wall nearby,
@@ -148,7 +148,7 @@ public partial class Main
                 flatProblems += $"; cell {menu.Cell} (pointer cell {fx},{fz}), snap {menu.MineSnap?.ToString() ?? "none"}";
                 await Shot(dir, "mine36_flach");
                 menu.PointerOverride = null;
-                menu.SetMode(ModularSandbox.UI.BuildMenu.Mode.None);
+                menu.SetMode(Gnomeworks.UI.BuildMenu.Mode.None);
                 menu.Close();
             }
             GD.Print($"[auto] mine36: flat ground beside the town centre: '{flatProblems}', preview not snapped {noSnap} ok={flatRefused && noSnap}");
@@ -184,7 +184,7 @@ public partial class Main
             MenuRotation(ws.Rotation);
             string problem = menu.PlaceAt(ws.X, ws.Z);
             await Frames(3);
-            menu.SetMode(ModularSandbox.UI.BuildMenu.Mode.None);
+            menu.SetMode(Gnomeworks.UI.BuildMenu.Mode.None);
             menu.Close();
             var mine = _session.Buildings.All.FirstOrDefault(b => b.Def == def.Id && b.X == ws.X && b.Z == ws.Z);
             if (mine?.Construction != null) _authority.AddBuildWork(mine.Id, 1000);

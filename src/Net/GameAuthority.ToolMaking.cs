@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.15 toolmaking (rules and texts in src/Game/ToolMaking.cs). A worker without the tool its work needs (it
 // broke, or it never had one) goes on a tool trip — at most once per UnitRules.ToolCheckSeconds, decided in

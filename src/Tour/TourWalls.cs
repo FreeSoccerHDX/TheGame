@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.31 walls: joints at corners, T-junctions, diagonal steps, gates and towers; the stone defence (a stone line drawn
 // over a palisade replaces it in place, a stone tower and gate join the line); the hero builds a drawn line and a

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.40: one door to every line of upgrades a building can have (Building.UpgradeKind):
 //   null    "Ausbau"             the 0.15 level (UpgradeRules),

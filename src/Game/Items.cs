@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // CONTRACT. Owner: game-core agent. Signatures are fixed; members may be added.
 // Pure C# (no Godot types), so it can be unit-tested in a console project (tools/CoreTests).

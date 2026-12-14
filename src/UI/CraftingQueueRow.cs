@@ -1,8 +1,8 @@
 using System;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>One job of the queue: icon, name and count, progress of the running unit, cancel button.</summary>
 public partial class CraftingQueueRow : PanelContainer

@@ -1,9 +1,9 @@
 using System;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.30 worker intelligence levels 0-2: the row "Selbstständigkeit" of the unit panel. Four buttons hold the selected

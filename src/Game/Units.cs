@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // Worker units (0.11, roadmap stage 31). Godot-free: the authority (GameAuthority.Units.cs) owns
 // the store and runs the workers; clients mirror it (snapshot, UnitUpsertEvent, UnitMovesEvent).

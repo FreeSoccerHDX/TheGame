@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.40 (agent F) the fisher in his boat: the rod goes out, the float bobs, at the end the line comes in with a fish on it;
 // on the way home a box with the catch lies in the bow. Seen from Boat.Task and Boat.Load only.

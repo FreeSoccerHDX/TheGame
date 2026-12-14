@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>0.39: crash log (src/Game/CrashReports.cs): session marker, what counts as a crash, Windows events, report and trimming.</summary>
 public static class Crash39Tests

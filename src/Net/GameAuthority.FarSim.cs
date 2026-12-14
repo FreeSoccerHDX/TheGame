@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.30 (roadmap stage 28 "Simulationsstufen S1/S2", docs/PERFORMANCE.md "0.30"): background simulation and
 // reconstruction of machines, crafting stations and power networks.

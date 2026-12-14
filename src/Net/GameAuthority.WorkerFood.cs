@@ -1,7 +1,7 @@
 using System;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.15 worker food (rules and numbers: src/Game/WorkerFood.cs). Every step of a worker (StepUnit, full
 // and coarse simulation) raises its hunger by dt × WorkerFoodRules.HungerPerSecond — a few float

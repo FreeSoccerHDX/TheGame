@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// 0.14 ramps in the 3D world: planned ramps (their site is still being built) show as a see-through ribbon

@@ -1,12 +1,12 @@
 using System;
 using System.Globalization;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.World;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.World;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 // 0.14 "Rampe graben" in the build menu: the card "Rampe" (tab "Wege") does not place a footprint. The first
 // left click sets one end (usually the bottom), the second the other end; meanwhile a ribbon shows the ramp's

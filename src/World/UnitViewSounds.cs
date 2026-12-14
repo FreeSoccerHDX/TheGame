@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.13: sounds of working units. A unit drawn with a full model (near the camera) plays its work hit
 // when its swing passes the hit: hammering on a construction site, chopping a tree, mining a rock.

@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // Research and ages (0.12, roadmap stage 37): the team's research state (TechStore, saved as
 // entities/tech.json, in the snapshot, TechEvent with the whole team state), ResearchCommand /

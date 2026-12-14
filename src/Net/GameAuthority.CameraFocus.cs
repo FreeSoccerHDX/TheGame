@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.37: camera points (CameraFocusRules in src/Game/CameraFocus.cs has the rules and the anti-spying limit).
 //

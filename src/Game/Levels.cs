@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // Levels 0 / +1 (roadmap stage 11, concept 3.3). Godot-free: shared by the authority's
 // placement check, the client's build preview, the player's walking and the view.

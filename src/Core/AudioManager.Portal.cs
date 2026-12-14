@@ -1,6 +1,6 @@
 using Godot;
 
-namespace ModularSandbox.Core;
+namespace Gnomeworks.Core;
 
 // 0.40: sounds that belong to a node and can be ended early (the warm-up of a portal, World/PortalFx.cs); the pooled voices of
 // PlayAt cannot be stopped one by one.

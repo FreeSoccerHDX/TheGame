@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // Mine (0.13): a tunnel in a rock face. Workers employed there (job board, "workerSlots", job category
 // "stone") walk to the portal and go inside: hidden (UnitActivity.Inside, not drawn, not selectable,

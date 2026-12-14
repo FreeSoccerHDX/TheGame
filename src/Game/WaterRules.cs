@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.40 water foundation (agent W), Godot-free. Everything that floats or stands at the shore uses these three parts:
 // - WaterMap: the water depths of a world on a 4 m lattice, sampled once and kept (the generator's height costs ~2 µs a

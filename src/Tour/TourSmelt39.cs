@@ -3,13 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
 using static System.FormattableString;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.39 (agent B): Schmelze and Köhlerei – tour step "smelt39" and the multiplayer group "smelt39" (tools/mp_test.ps1).
 // Code: src/Game/Smelting.cs, src/Net/GameAuthority.Smelting.cs, src/UI/FuelSection.cs, src/World/SmeltModels.cs.

@@ -9,7 +9,7 @@
 | Gezielt, parallel | `powershell -ExecutionPolicy Bypass -File tools\test_parallel.ps1 -Only <tour keys> -MpOnly <mp keys>` | wie der längste Teil |
 
 `<godot>` = `%LOCALAPPDATA%\Programs\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe`.
-Tour-Schlüssel: `Main.TourSteps()` (src/Main.cs) plus `intro` (Laufen/Abbauen am Anfang und Speichern/Laden am Ende
+Tour-Schlüssel: `Main.TourSteps()` (src/Main/Main.cs) plus `intro` (Laufen/Abbauen am Anfang und Speichern/Laden am Ende
 des Volltests). Mehrspieler-Schlüssel: `$script:GroupKeys` in tools/mp_test.ps1.
 
 ## tools/test_parallel.ps1 (0.34)
@@ -27,9 +27,9 @@ Ersetzt den sequenziellen Volltest (ein Rundgang-Prozess mit ~90 Schritten + `mp
 4. Alle Teile laufen gleichzeitig; am Ende eine Zusammenfassung (auch in `<WorkDir>\summary.txt`): je Teil Prüfungen,
    Fehler, Minuten, dann jede `ok=False`- und `FAIL`-Zeile und Ausnahmen, Gesamtzeit. Exit-Code 0 nur ohne Fehler.
 
-Parameter: `-TourShards 5 -MpShards 5` (0 = Teil weglassen), `-WorkRoot` (Standard `%TEMP%\ms_ptest`; nicht im
+Parameter: `-TourShards 5 -MpShards 5` (0 = Teil weglassen), `-WorkRoot` (Standard `%TEMP%\gw_ptest`; nicht im
 Projektordner, sonst übersetzt `dotnet build` die Kopien mit), `-NetTimeoutMs 60000` (ENet-Zeitlimit der
-Mehrspieler-Spiele statt 12 s, Umgebungsvariable `MS_NET_TIMEOUT_MS`), `-SkipBuild` (Kopien desselben `-Tag` wieder
+Mehrspieler-Spiele statt 12 s, Umgebungsvariable `GW_NET_TIMEOUT_MS`), `-SkipBuild` (Kopien desselben `-Tag` wieder
 verwenden, z. B. um einen Teil zu wiederholen), `-SaveTimes` (gemessene Schrittzeiten nach `tools/test_times.json`;
 nach jedem Lauf stehen sie in `<WorkDir>\tour_times.json`), `-TimeoutMinutes 45`, `-DryRun` (nur die Einteilung zeigen).
 
@@ -62,15 +62,15 @@ Einen fehlgeschlagenen Teil wiederholen: die Schlüssel aus der Zusammenfassung 
 1. `powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_release.ps1 -OutDir <Ordner außerhalb des Projekts>`
    (bricht ab, wenn der Godot-Export scheitert oder Dateien fehlen; Godot selbst endet dann trotzdem mit Code 0).
 2. Windows-Zip in einen Ordner mit Leerzeichen und Umlaut entpacken und dort
-   `ModularSandbox.console.exe -- --shots=<o> --saves=<o> --settings=<datei> --tour-only=workers,village` laufen lassen
+   `Gnomeworks.console.exe -- --shots=<o> --saves=<o> --settings=<datei> --tour-only=workers,village` laufen lassen
    (alle `[auto]`-Zeilen `ok=True`, Screenshots ansehen).
 3. Server: `"Server starten.cmd" --world=T --port=<frei> --bind=127.0.0.1 --saves=<o> --settings=<datei> --quit-after=60`,
-   dazu ein Client `ModularSandbox.console.exe --headless -- --join=127.0.0.1:<port> --name=Anna --mp-test=walk --mp-time=15`.
+   dazu ein Client `Gnomeworks.console.exe --headless -- --join=127.0.0.1:<port> --name=Anna --mp-test=walk --mp-time=15`.
    `/restore` über die Konsole (Standardeingabe `restore neueste`) muss „Sicherung wiederhergestellt – starte den Server neu“ zeigen.
 4. Updater: Zip kopieren, in `build_info.txt` eine höhere Version eintragen, dann
-   `ModularSandbox.console.exe -- --update-auto --update-test-zip=<zip> --update-no-restart --update-dir=<o> --update-shots=<o>`
+   `Gnomeworks.console.exe -- --update-auto --update-test-zip=<zip> --update-no-restart --update-dir=<o> --update-shots=<o>`
    (optional `--update-test-mbps=25` oder `--update-test-url=http://127.0.0.1:<port>/<zip>`); `update.log` zeigt den
    Download in 10-%-Schritten und den Helfer, der Spielordner danach die neue `build_info.txt`.
 5. Linux (ohne WSL hier nicht automatisch): auf einem Ubuntu-Rechner `./start-server.sh --world=T` und ein Client vom
-   Windows-PC; `start-server.sh` lässt sich unter Git Bash mit einem Platzhalter-Zip (`MS_ZIP=…`) auf Entpacken,
+   Windows-PC; `start-server.sh` lässt sich unter Git Bash mit einem Platzhalter-Zip (`GW_ZIP=…`) auf Entpacken,
    Konsole und den Neustart nach Code 75 prüfen.

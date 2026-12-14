@@ -1,7 +1,7 @@
 using System.Threading.Tasks;
 using Godot;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // Automated tour (--shots): the debug window (F2).
 public partial class Main

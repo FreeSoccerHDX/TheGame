@@ -1,6 +1,6 @@
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.37 "Wege und Ebenen" on the client: wall walk decks, stairs and paths of the session's buildings (heights of units
 // standing on them, the hero's speed on paths). The same rules as the authority's index (GameAuthority.Ways.cs).

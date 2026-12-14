@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // Village economy (0.11, roadmap stage 31 part): the shared stockpile of a team, food values,
 // population, construction sites and worker training. Godot-free (also compiled into CoreTests).

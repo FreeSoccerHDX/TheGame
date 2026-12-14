@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.World;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.33 (stage 50 "Stabilisierung", agent T): reliability of the long tour.
 // - TourHealthLog counts the "[auto] <key>: … ok=True/False" lines per tour step (a Godot Logger sees every print) and

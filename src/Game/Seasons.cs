@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.19 seasons and weather level 2 (roadmap stage 50, concept 7.1). Godot-free: compiled into tools/CoreTests.
 // The world calendar: four seasons of SeasonDays world days each (world_config.json "seasonDays", default 3);
@@ -205,7 +205,7 @@ public sealed class WeatherZoneMap
     public WeatherZoneMap(Func<double, double, WeatherZone> zoneAt) => _zoneAt = zoneAt;
 
     /// <summary>From the world generator: temperature and moisture of the cell centre; water is temperate.</summary>
-    public static WeatherZoneMap FromGenerator(ModularSandbox.World.WorldGenerator gen) => gen == null ? null : new WeatherZoneMap((x, z) =>
+    public static WeatherZoneMap FromGenerator(Gnomeworks.World.WorldGenerator gen) => gen == null ? null : new WeatherZoneMap((x, z) =>
     {
         float h = gen.Height(x, z);
         if (h < -0.4f) return WeatherZone.Temperate;

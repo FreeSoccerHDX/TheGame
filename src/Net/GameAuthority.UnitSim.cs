@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // Many units (0.12, roadmap stage 28 "Hintergrundsimulation und Rekonstruktion", docs/PERFORMANCE.md).
 //

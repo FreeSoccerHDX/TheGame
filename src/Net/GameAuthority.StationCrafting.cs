@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // Crafting at station buildings (workbench, campfire; 0.10, see src/Game/StationCrafting.cs).
 // StationCraftCommand moves the ingredients of the ordered units from the player into the station

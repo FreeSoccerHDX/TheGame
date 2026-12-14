@@ -1,8 +1,8 @@
 using System.Globalization;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// Custom item tooltip of the inventory window (not Godot's built-in tooltip): name, category,

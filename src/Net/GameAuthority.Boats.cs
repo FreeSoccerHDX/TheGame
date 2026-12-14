@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.40 boats on the authority (agent W): the water map, routes, motion and who is told about which boat.
 // General part, used by the harbour's ships (GameAuthority.Ships.cs) and by workplaces with own boats (the fisher):

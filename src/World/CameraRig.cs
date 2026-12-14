@@ -1,7 +1,7 @@
 using System;
 using Godot;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// Classic top-down camera (concept: Kamera, E27): orbits a focus point on the ground,
@@ -142,7 +142,7 @@ public partial class CameraRig : Node3D
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("camera"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("camera"); // 0.15 profiler
         float dt = (float)delta;
         if (AutoOrbit) _targetYaw += dt * 0.045f;
 

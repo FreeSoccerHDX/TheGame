@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.40 a hero's journey through a portal (rules and numbers: src/Game/PortalGate.cs). It starts when he steps into the gate
 // of a portal with a working Heimportal, or with "Reisen" in the window (PortalCommand "travel"). Everybody gets

@@ -4,12 +4,12 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.World;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.World;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.14 "Rampe graben": single-player tour step "ramp" and the multiplayer steps.
 public partial class Main
@@ -78,7 +78,7 @@ public partial class Main
             int stone0 = _session.Village.Count(team, "item.stone");
             ulong t0 = SimMsec();
             string problem = menu.PlaceRamp(plan.X0, plan.Z0, plan.X1, plan.Z1);
-            menu.SetMode(ModularSandbox.UI.BuildMenu.Mode.None);
+            menu.SetMode(Gnomeworks.UI.BuildMenu.Mode.None);
             menu.Close();
             TerrainEdit planned = null;
             await WaitFor(() => (planned = store.All.FirstOrDefault(e => !e.Done && Dist(e.X0, e.Z0, plan.X0, plan.Z0) < 0.5)) != null, 5);
@@ -330,7 +330,7 @@ public partial class Main
             menu.Select(RampRules.SiteDef);
             await Frames(2);
             string problem = menu.PlaceRamp(best.X0, best.Z0, best.X1, best.Z1);
-            menu.SetMode(ModularSandbox.UI.BuildMenu.Mode.None);
+            menu.SetMode(Gnomeworks.UI.BuildMenu.Mode.None);
             menu.Close();
             TerrainEdit planned = null;
             await WaitFor(() => !InGame || (planned = store.All.FirstOrDefault(e => Dist(e.X0, e.Z0, best.X0, best.Z0) < 0.5 && Dist(e.X1, e.Z1, best.X1, best.Z1) < 0.5)) != null, 6);

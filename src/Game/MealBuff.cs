@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 /// <summary>
 /// 0.40 (playtest): eating lets the hero's health recover faster for a short time. The authority starts the buff when

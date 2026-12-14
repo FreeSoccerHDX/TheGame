@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // Building upgrades (0.15, rules in src/Game/Upgrades.cs) and the sawmill workers (src/Game/Sawmill.cs).
 // UpgradeBuildingCommand: at an own finished work building the raw materials of the next level are taken from

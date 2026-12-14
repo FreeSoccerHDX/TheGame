@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// Power visuals (stage 24): wires between poles and the buildings they connect, lamp light and
@@ -87,7 +87,7 @@ public partial class PowerView : Node3D
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("power"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("power"); // 0.15 profiler
         if (_store == null) return;
         _timer += delta;
         if (_graph.Update(_store.All)) _dirty = true; // 0.16: cached topology (finished power buildings)

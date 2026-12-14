@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.World;
+using Gnomeworks.Core;
+using Gnomeworks.World;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// Map canvas (0.13): draws the enabled <see cref="MapLayers"/> around a centre at a scale (metres per pixel).
@@ -50,7 +50,7 @@ public partial class MapView : Control
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("ui.map"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("ui.map"); // 0.15 profiler
         if (!IsVisibleInTree()) return;
         var w = Context.World;
         if (Follow && w != null && w.Rig != null) CenterOn(w.FocusWorldX, w.FocusWorldZ);
@@ -419,7 +419,7 @@ public partial class MapWindow : Control
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("ui.map"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("ui.map"); // 0.15 profiler
         if (!Visible) return;
         if (_world == null || !IsInstanceValid(_world) || Refuse?.Invoke() != null) // 0.31: closes when the hero goes underground
         {

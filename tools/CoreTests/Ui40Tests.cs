@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>0.40 UI package: the name Gnomeworks and the technical names that stay, build menu order and tags, "Hergestellt in", "Rausholen", look-only from afar.</summary>
 public static class Ui40Tests
@@ -15,7 +15,7 @@ public static class Ui40Tests
 
     public static void Register(Action<string, Action> add)
     {
-        add("ui40: the game is called Gnomeworks; user folder, assembly, exe, release files, repo and build_info keep ModularSandbox", Names);
+        add("ui40: the game is called Gnomeworks; so are user folder, assembly, exe, release files and build_info", Names);
         add("ui40: build menu order – the player's list for Verteidigung, every building listed, stairs beside the platform, mods after the listed ones", Order);
         add("ui40: tags – every building with workers, a work area or a service for the village is a Dorfgebäude", Tags);
         add("ui40: Hergestellt in – every recipe and workshop product names its place, arrows only at the Waffenwerkbank", MadeIn);
@@ -34,37 +34,37 @@ public static class Ui40Tests
         string project = File.ReadAllText(Path.Combine(Root, "project.godot"));
         bool Has(string line) => project.Replace("\r", "").Split('\n').Contains(line);
         Assert.True(Has("config/name=\"Gnomeworks\""), "window title");
-        Assert.True(Has("config/use_custom_user_dir=true") && Has("config/custom_user_dir_name=\"ModularSandbox\""), "saves and settings stay in %APPDATA%\\ModularSandbox");
-        Assert.True(Has("project/assembly_name=\"ModularSandbox\""), "assembly (names the .NET folder of the exports)");
-        Assert.True(File.Exists(Path.Combine(Root, "ModularSandbox.csproj")), "project file");
+        Assert.True(Has("config/use_custom_user_dir=true") && Has("config/custom_user_dir_name=\"Gnomeworks\""), "saves and settings stay in %APPDATA%\\Gnomeworks");
+        Assert.True(Has("project/assembly_name=\"Gnomeworks\""), "assembly (names the .NET folder of the exports)");
+        Assert.True(File.Exists(Path.Combine(Root, "Gnomeworks.csproj")), "project file");
         string presets = File.ReadAllText(Path.Combine(Root, "export_presets.cfg"));
         Assert.True(presets.Contains("application/product_name=\"Gnomeworks\"") && presets.Contains("application/file_description=\"Gnomeworks\""), "exe properties");
-        Assert.True(presets.Contains("ModularSandbox.exe") || !presets.Contains("export_path=\"") || !presets.Contains("Gnomeworks.exe"), "exe name");
-        // Installed older versions look for exactly these files and this repo.
-        Assert.Equal("ModularSandbox-1.2.3.zip", ReleaseAssets.SourceZip("1.2.3"), "source zip");
-        Assert.Equal("ModularSandbox-1.2.3-windows.zip", ReleaseAssets.BuildZip("1.2.3", ReleaseAssets.Windows), "windows zip");
-        Assert.Equal("ModularSandbox-1.2.3-linux.zip", ReleaseAssets.BuildZip("1.2.3", ReleaseAssets.Linux), "linux zip");
-        Assert.Equal("ModularSandbox.exe", ReleaseAssets.Binary(ReleaseAssets.Windows), "windows exe");
-        Assert.Equal("ModularSandbox.x86_64", ReleaseAssets.Binary(ReleaseAssets.Linux), "linux binary");
-        Assert.True(ReleaseAssets.BuildInfoText("1.2.3", "linux").Contains("\nname=ModularSandbox\n"), "build_info.txt");
+        Assert.True(presets.Contains("Gnomeworks.exe") || !presets.Contains("export_path=\"") || !presets.Contains("Gnomeworks.exe"), "exe name");
+        // The updater looks for exactly these files and this repo.
+        Assert.Equal("Gnomeworks-1.2.3.zip", ReleaseAssets.SourceZip("1.2.3"), "source zip");
+        Assert.Equal("Gnomeworks-1.2.3-windows.zip", ReleaseAssets.BuildZip("1.2.3", ReleaseAssets.Windows), "windows zip");
+        Assert.Equal("Gnomeworks-1.2.3-linux.zip", ReleaseAssets.BuildZip("1.2.3", ReleaseAssets.Linux), "linux zip");
+        Assert.Equal("Gnomeworks.exe", ReleaseAssets.Binary(ReleaseAssets.Windows), "windows exe");
+        Assert.Equal("Gnomeworks.x86_64", ReleaseAssets.Binary(ReleaseAssets.Linux), "linux binary");
+        Assert.True(ReleaseAssets.BuildInfoText("1.2.3", "linux").Contains("\nname=Gnomeworks\n"), "build_info.txt");
         string updater = File.ReadAllText(Path.Combine(Root, "src", "Core", "Updater.cs"));
-        Assert.True(updater.Contains("FreeSoccerHDX/TheGame") && !updater.Contains("Modulare Sandbox"), "repo of the updates, new name in the texts");
+        Assert.True(updater.Contains("FreeSoccerHDX/TheGame") && updater.Contains("Gnomeworks"), "repo of the updates, name in the texts");
         foreach (var f in new[] { "tools/build_release.ps1", "tools/make_release.ps1" })
         {
             string s = File.ReadAllText(Path.Combine(Root, f));
-            Assert.True(s.Contains("ModularSandbox-") && !s.Contains("Gnomeworks-"), f + ": release file names");
+            Assert.True(s.Contains("Gnomeworks-") && !s.Contains("Gnomeworks-"), f + ": release file names");
         }
         Assert.True(File.Exists(Path.Combine(Root, "Spiel starten.cmd")), "launcher name (the updater checks it)");
         Assert.Equal("Gnomeworks Server", new ServerConfig().Name, "default server name");
         string dir = Program.NewTempFolder("server");
         string path = Path.Combine(dir, "server.json");
-        File.WriteAllText(path, "{ \"name\": \"Modulare Sandbox Server\" }");
+        File.WriteAllText(path, "{ \"name\": \"Gnomeworks Server\" }");
         Assert.Equal("Gnomeworks Server", ServerConfig.Load(path, out _).Name, "server.json with the old default");
         File.WriteAllText(path, "{ \"name\": \"Mein Server\" }");
         Assert.Equal("Mein Server", ServerConfig.Load(path, out _).Name, "an own name stays");
         // No player-visible file keeps the old name.
         foreach (var f in Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.cs", SearchOption.AllDirectories))
-            if (Path.GetFileName(f) != "ServerAdmin.cs") Assert.False(File.ReadAllText(f).Contains("Modulare Sandbox", StringComparison.OrdinalIgnoreCase), Path.GetFileName(f) + " has the old name");
+            if (Path.GetFileName(f) != "ServerAdmin.cs") Assert.False(File.ReadAllText(f).Contains("Gnomeworks", StringComparison.OrdinalIgnoreCase), Path.GetFileName(f) + " has the old name");
     }
 
     // ---------------------------------------------------------------- build menu

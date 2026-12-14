@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>0.37: camera points (CameraFocusRules, GameAuthority.CameraFocus.cs): near test, anti-spying limit, unit and region interest.</summary>
 public static class CameraFocusTests

@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
-using ModularSandbox.Core;
+using Gnomeworks.Core;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>0.13 world list in the main menu: name cleaning, duplicate check, rename in metadata.json, delete guard.</summary>
 public static class WorldNamesTests

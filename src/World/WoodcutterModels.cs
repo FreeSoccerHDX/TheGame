@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.36 Holzfällerhütte (agent F): a small log hut with a chopping block, an axe in it and a stack of logs.
 // 0.38: a door in the front wall (frame, half-open plank door, stone step) – front = −Z like every building model.

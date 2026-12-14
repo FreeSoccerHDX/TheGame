@@ -1,6 +1,6 @@
 using System;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>SplitMix64: small, fast, deterministic RNG (independent of the .NET version).</summary>
 public struct SplitMix64

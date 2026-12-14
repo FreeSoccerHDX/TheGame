@@ -1,9 +1,9 @@
 using System;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// Foundations on slopes (0.10): ground-level buildings stand on the highest ground point of their

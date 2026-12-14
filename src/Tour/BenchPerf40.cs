@@ -4,14 +4,14 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
-using ModularSandbox.World;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
+using Gnomeworks.World;
 using static System.FormattableString;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.40 frame time of the build preview, a drawn wall line and item piles on the ground (docs/PERFORMANCE.md):
 //   <godot> --path . -- --bench-perf40[=preview,wall,piles] [--bench-buildings=N (150)] [--bench-shots=DIR] --saves=DIR --settings=FILE

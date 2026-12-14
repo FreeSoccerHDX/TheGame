@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>Town centre services (0.13): water stock and its capacity, the well, drinking from the stock, taking items out.</summary>
 public static class TownCentreTests
@@ -252,7 +252,7 @@ public static class TownCentreTests
         Assert.Equal(0, w.A.EnsureStartWater(Team), "not a second time");
         Assert.Equal(0, Stock(w, Water), "the empty stock stays empty");
         // The flag survives saving and loading.
-        string dir = Path.Combine(Path.GetTempPath(), "ms_core_startwater_" + Guid.NewGuid().ToString("N"));
+        string dir = Path.Combine(Path.GetTempPath(), "gw_core_startwater_" + Guid.NewGuid().ToString("N"));
         try
         {
             store.Save(dir);

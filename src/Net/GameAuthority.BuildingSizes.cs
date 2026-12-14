@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.37: converts the buildings of a world saved before the bigger buildings (src/Game/BuildingSizes.cs). Runs once on the
 // owner of the world right after loading, before any client joins (the snapshot carries the result; nothing new travels).

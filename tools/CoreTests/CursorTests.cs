@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>0.13 game cursors: the hotspot table of src/UI/GameCursor.cs matches HOTSPOTS of tools/generate_cursors.py, every image exists in all sizes.</summary>
 public static class CursorTests

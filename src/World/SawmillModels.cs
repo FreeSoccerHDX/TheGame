@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 3D model of the sawmill (0.15, src/Game/Sawmill.cs): an open timber shed (3×3) with a gable roof, a long saw
 // bench with a log on it and a big circular blade that turns while the sawyers work (Building.Food.Working), a log

@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.16 attribute schema and modifier pipeline (roadmap stage 35, concept chapter 11 "Regelvertrag 2.0").
 //

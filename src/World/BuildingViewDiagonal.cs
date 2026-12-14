@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.36 gates at 45° (BuildAngle): a diagonal gate covers the square around its diagonal and its node is turned by
 // 45°. The gate model is 3 m wide, the diagonal of its 3×3 square 4.24 m: a short wall piece on each side

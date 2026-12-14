@@ -1,8 +1,8 @@
 using System;
 using Godot;
-using ModularSandbox.Core;
+using Gnomeworks.Core;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// Global UI scaling (0.10). The 3D view always renders at the window's native resolution;

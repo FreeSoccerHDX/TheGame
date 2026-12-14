@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.39 (agent C, playtest "Arbeiter und Soldaten sollen immer die Eingangsseite benutzen"): the ONE place that says where
 // units go into a building, hand something in, wait, shelter and come out: in front of the model front (EntranceRules,

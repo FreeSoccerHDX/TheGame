@@ -6,9 +6,9 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Core;
+namespace Gnomeworks.Core;
 
 /// <summary>A report written at this start about an earlier run.</summary>
 public sealed record CrashReport(string Path, string Text, string Cause, DateTime LocalTime, string World);

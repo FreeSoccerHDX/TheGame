@@ -1,6 +1,6 @@
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 /// <summary>What a click on a finished building does (0.13): which window opens and whether the player may put items in.</summary>
 public enum BuildingUse

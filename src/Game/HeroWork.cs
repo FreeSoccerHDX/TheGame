@@ -1,6 +1,6 @@
 using System;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 /// <summary>
 /// 0.13: the hero works at a production building himself, like one more worker (GameAuthority.HeroWork.cs):

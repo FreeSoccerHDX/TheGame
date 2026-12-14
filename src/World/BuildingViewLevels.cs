@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// Levels in the building view (roadmap stage 11, concept K21): heights of platforms, stairs and

@@ -1,10 +1,10 @@
 using Godot;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.40: the game's name and logo (assets/logo.png, drawn by tools/generate_logo.py). "Gnomeworks" is the name players
-/// see; the technical names stay ModularSandbox (user folder, exe, release files, repo; guarded by Ui40Tests).
+/// see; the technical names stay Gnomeworks (user folder, exe, release files, repo; guarded by Ui40Tests).
 /// </summary>
 public static class GameLogo
 {

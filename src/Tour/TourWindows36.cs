@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
+using Gnomeworks.World;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.36 (agent E) windows and selection: single-player tour step "windows36" and multiplayer step (group "windows36",
 // tools/mp_test.ps1). Code: src/UI/HeroInventoryDock.cs, CharacterWindow.Dock.cs, BuildingSections36.cs,

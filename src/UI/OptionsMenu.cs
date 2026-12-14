@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.World;
+using Gnomeworks.Core;
+using Gnomeworks.World;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// Options (from the pause menu and the main menu): Audio (Gesamt, Musik, Umgebung, Effekte, Oberfläche), Grafik &amp;

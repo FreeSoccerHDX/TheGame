@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // Many units (0.12, docs/PERFORMANCE.md). Godot-free numbers and the compact position format
 // shared by the authority (GameAuthority.UnitSim.cs) and the clients (ClientMirror).

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.18 script mods (roadmap stage 46): the scripts of the active mods, one sandbox (ScriptVm) per script file. The
 // authority (GameAuthority.Scripts.cs) owns the runtime, installs the "game" API into every sandbox and calls the hooks.

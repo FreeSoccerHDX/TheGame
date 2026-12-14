@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 3D models of the defence buildings (0.14): the palisade segment (1×1, a row of sharpened stakes along +X with
 // a binding beam), the gate (3×1, two heavy posts with a lintel and two door leaves "DoorL"/"DoorR" that the

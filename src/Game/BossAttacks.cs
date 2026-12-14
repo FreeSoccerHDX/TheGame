@@ -1,6 +1,6 @@
 using System;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 /// <summary>0.40: the special attacks of a cave boss (BossSlamEvent.Kind).</summary>
 public enum BossAttack

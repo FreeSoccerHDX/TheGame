@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // Storage transfers (roadmap stage 22) and station state (stage 21).
 // StorageTransferCommand moves items between the player's inventory and a storage building

@@ -111,7 +111,7 @@ Kanal 0 zuverlässig geordnet (Handshake, Befehle, Ereignisse), Kanal 1 unzuverl
 | `--server` | Dedizierter Server (mit Godot `--headless`). Dazu `--world=<Name>`, `--seed=`, `--size=`, `--port=`, `--bind=<IP>`, `--max-players=`, `--stop-file=<Datei>` (beendet und speichert, sobald die Datei existiert), `--quit-after=<s>` |
 | `--join=host:port` | Tritt beim Start direkt bei; `--name=`, `--player-id=` |
 | `--host=<port>` | Startet bzw. lädt eine Welt und öffnet sie (mit `--bind=127.0.0.1` nur lokal) |
-| `--mods=<Ordner>` | Eigener Mod-Ordner statt `%APPDATA%\ModularSandbox\mods` (Tests, mehrere Mod-Sets) |
+| `--mods=<Ordner>` | Eigener Mod-Ordner statt `%APPDATA%\Gnomeworks\mods` (Tests, mehrere Mod-Sets) |
 | `--time=HH:MM`, `--weather=<klar/bewölkt/nebel/regen/gewitter>` | Uhrzeit bzw. festes Wetter beim Laden/Erstellen einer Welt (Tests); `--log-time` schreibt `[mp] time:`-Zeilen bei jedem `TimeEvent` |
 | `--mp-test=<Rolle>` | Testablauf für `tools/mp_test.ps1` (a, b, host, walk, rejoin, reject), Dauer `--mp-time=`, nur bestimmte Schritte `--mp-only=jobs,food` |
 
@@ -133,7 +133,7 @@ Kanal 0 zuverlässig geordnet (Handshake, Befehle, Ereignisse), Kanal 1 unzuverl
 
 | Teil | Dateien |
 |---|---|
-| A – Netz, Server, Ablauf | `src/Net/NetProtocol.cs`, `src/Net/Transport/*`, `src/Main.cs`, `src/Core/SaveSystem.cs`, `src/Core/SaveData.cs`, `src/Core/CmdArgs.cs`, `tools/mp_test.ps1`, `tools/CoreTests/NetTests.cs` |
+| A – Netz, Server, Ablauf | `src/Net/NetProtocol.cs`, `src/Net/Transport/*`, `src/Main/Main.cs`, `src/Core/SaveSystem.cs`, `src/Core/SaveData.cs`, `src/Core/CmdArgs.cs`, `tools/mp_test.ps1`, `tools/CoreTests/NetTests.cs` |
 | B – Oberfläche | `src/UI/MainMenu.cs`, `MultiplayerDialog.cs`, `ConnectionOverlay.cs`, `PlayerList.cs`, `PauseMenu.cs`, `Hud.cs`, `OptionsMenu.cs`, `UiTheme.cs`, `src/Core/GameSettings.cs`, `src/Core/InputSetup.cs` |
 | C – Andere Spieler | `src/World/RemotePlayerSet.cs`, `src/World/Remote*.cs`, `src/World/PlayerCharacter.cs`, `src/World/WorldView.cs`, `src/World/CharacterModel.cs` |
 | D – Regeln | `src/Net/GameAuthority.cs`, `LocalActions.cs`, `ClientMirror.cs`, `src/World/NodeLookup.cs`, `WorldSession.cs`, `PlayerGathering.cs`, `HarvestEffects.cs`, `ItemPileView.cs`, `SelectionHighlight.cs`, `src/Game/*`, `src/UI/InventoryWindow.cs`, `tools/CoreTests/AuthorityTests.cs` (+ bestehende Tests bei API-Änderungen) |

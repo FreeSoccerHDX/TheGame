@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.World;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.World;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// Window of a machine (furnace, saw; roadmap stage 23), opened centred on the screen (0.10; moved
@@ -127,7 +127,7 @@ public partial class MachineWindow : Control
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("ui"); // 0.15 profiler
         if (!Visible) return;
         _rangeCheck -= delta;
         if (_rangeCheck <= 0)

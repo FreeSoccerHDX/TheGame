@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 /// <summary>
 /// 0.34 cave minimap ("fog of discovery"): which cells of a cave's layout a player has seen. One bit per layout cell

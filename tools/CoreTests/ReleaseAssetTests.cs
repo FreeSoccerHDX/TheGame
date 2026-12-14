@@ -1,7 +1,7 @@
 using System;
-using ModularSandbox.Core;
+using Gnomeworks.Core;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>0.35 player builds: release asset names, the binaries per platform and build_info.txt.</summary>
 public static class ReleaseAssetTests
@@ -15,9 +15,9 @@ public static class ReleaseAssetTests
 
     static void Names()
     {
-        Assert.Equal("ModularSandbox-0.35.0.zip", ReleaseAssets.WantedAsset("0.35.0", null), "source install");
-        Assert.Equal("ModularSandbox-0.35.0-windows.zip", ReleaseAssets.WantedAsset("0.35.0", ReleaseAssets.Windows), "windows build");
-        Assert.Equal("ModularSandbox-0.35.0-linux.zip", ReleaseAssets.WantedAsset("0.35.0", ReleaseAssets.Linux), "linux build");
+        Assert.Equal("Gnomeworks-0.35.0.zip", ReleaseAssets.WantedAsset("0.35.0", null), "source install");
+        Assert.Equal("Gnomeworks-0.35.0-windows.zip", ReleaseAssets.WantedAsset("0.35.0", ReleaseAssets.Windows), "windows build");
+        Assert.Equal("Gnomeworks-0.35.0-linux.zip", ReleaseAssets.WantedAsset("0.35.0", ReleaseAssets.Linux), "linux build");
         Assert.True(ReleaseAssets.CurrentPlatform is ReleaseAssets.Windows or ReleaseAssets.Linux or null, "known platform");
     }
 
@@ -35,9 +35,9 @@ public static class ReleaseAssetTests
 
     static void Binaries()
     {
-        Assert.Equal("ModularSandbox.exe", ReleaseAssets.Binary(ReleaseAssets.Windows), "windows binary");
-        Assert.Equal("ModularSandbox.x86_64", ReleaseAssets.Binary(ReleaseAssets.Linux), "linux binary");
+        Assert.Equal("Gnomeworks.exe", ReleaseAssets.Binary(ReleaseAssets.Windows), "windows binary");
+        Assert.Equal("Gnomeworks.x86_64", ReleaseAssets.Binary(ReleaseAssets.Linux), "linux binary");
         Assert.Equal(2, ReleaseAssets.Binaries(ReleaseAssets.Windows).Count, "windows ships the console wrapper too");
-        Assert.Equal("data_ModularSandbox_linuxbsd_x86_64", ReleaseAssets.DotnetFolder(ReleaseAssets.Linux), ".NET folder");
+        Assert.Equal("data_Gnomeworks_linuxbsd_x86_64", ReleaseAssets.DotnetFolder(ReleaseAssets.Linux), ".NET folder");
     }
 }

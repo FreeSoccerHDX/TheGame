@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.18 (roadmap stage 44): mod manager rules. Which installed mods are switched on (a selection per
 // world or the default profile), which of them can load (dependencies, versions, conflicts, cycles,

@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// 0.32: faint names of the visible waypoints floating in the world (above the marker post, or a little above the ground

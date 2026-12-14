@@ -7,7 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.20: asynchronous saving ("Speichern läuft im Hintergrund"). Godot-free (compiled into tools/CoreTests).
 //

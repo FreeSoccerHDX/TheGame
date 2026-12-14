@@ -11,7 +11,7 @@ config/version="0.40.0"
 run/main_scene="res://scenes/Main.tscn"
 run/flush_stdout_on_print=true
 config/use_custom_user_dir=true
-config/custom_user_dir_name="ModularSandbox"
+config/custom_user_dir_name="Gnomeworks"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 config/icon="res://assets/icon.png"
 config/windows_native_icon="res://assets/icon.ico"
@@ -24,7 +24,7 @@ window/stretch/aspect="expand"
 
 [dotnet]
 
-project/assembly_name="ModularSandbox"
+project/assembly_name="Gnomeworks"
 project/solution_directory="tools/export"
 
 [rendering]

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 /// <summary>
 /// 0.37: the Kriegsakademie ("building.war_academy", 3×3, build menu "Verteidigung", age Dorf like the Kaserne).

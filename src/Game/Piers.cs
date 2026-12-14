@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.40 piers ("Steg", agent W), Godot-free: single wooden cells drawn as a line (like a path) from the shore over the
 // water. A finished cell is simply ground at PierRules.Deck for everybody who walks (PierDecks: the authority's GroundAt

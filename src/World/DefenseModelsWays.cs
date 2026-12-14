@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // The stone wall ("Steinmauer"; 0.37 "Steinmauer mit Wehrgang", 0.40 the only one): thick masonry filling its whole cell up
 // to the deck (WayRules.Deck, 2.6 m), a plank walkway on top and low crenellated parapets along its open sides. The mask holds

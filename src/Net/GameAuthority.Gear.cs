@@ -1,7 +1,7 @@
 using System;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.34 hero gear (agent D; rules in src/Game/HeroGear.cs). The hero's weapon slot and three tool slots live in his
 // Inventory object (saved in the player file, sent with every InventorySyncEvent.Gear); only the authority changes them:

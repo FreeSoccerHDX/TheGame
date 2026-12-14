@@ -1,7 +1,7 @@
 using System;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.40 (map types with much water): enemies only start where they can walk to their target. A raid, a warband or the enemies
 // of an event that would stand in the sea, on another island or behind a bay appear on the village's own land instead, as

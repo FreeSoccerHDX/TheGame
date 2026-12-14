@@ -1,9 +1,9 @@
 using System;
 using System.Linq;
 using System.Text.Json;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>The real data files and the JSON loaders.</summary>
 public static class DataTests

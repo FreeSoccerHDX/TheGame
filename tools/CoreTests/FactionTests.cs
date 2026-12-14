@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.World;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>0.17 NPC factions and settlements: data, where the settlements lie (deterministic, flat, apart, nothing grows
 /// there), the S3 tick (income, growth, strength, drift, stock, goal), visits and trades through the authority (reach,

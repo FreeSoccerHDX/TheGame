@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// 0.14: model of an enemy unit (wolf or bandit), built from primitives like <see cref="WorkerModel"/>, with a
@@ -65,7 +65,7 @@ public abstract partial class EnemyModel : Node3D
     /// without a known start. The animation runs on the frame time; tests check the swing in ticks with this.
     /// </summary>
     public float PhaseAtTick(long tick) => StrikeTick < 0 ? -1f
-        : Mathf.Clamp((float)((tick - StrikeTick) * ModularSandbox.Net.GameAuthority.TickSeconds / _strikeLen), 0f, 1f);
+        : Mathf.Clamp((float)((tick - StrikeTick) * Gnomeworks.Net.GameAuthority.TickSeconds / _strikeLen), 0f, 1f);
 
     /// <summary>Model of a kind ("wolf", "bandit"; unknown kinds get the wolf).</summary>
     public static EnemyModel For(string kind) => TroopModels.For(kind) ?? CaveEnemyModels.For(kind) ?? (kind is Game.CombatRules.Bandit or Game.WarbandRules.BanditScout ? new BanditModel() : new WolfModel()); // 0.16: cave creatures; 0.33: Reiter, Rammbock, warband (TroopModels.cs)

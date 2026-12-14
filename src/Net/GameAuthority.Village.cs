@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.11 contract between the village (agent V) and the worker units (agent W).
 // Agent V owns this file; agent W only calls the contract members (TeamOf, VillageDeposit,

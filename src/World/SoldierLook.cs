@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// 0.33 (playtest: "soldiers look like workers apart from the weapon"): the soldier look of the gnome model. Every troop

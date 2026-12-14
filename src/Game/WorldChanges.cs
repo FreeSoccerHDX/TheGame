@@ -7,7 +7,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // CONTRACT. Owner: game-core agent. Signatures are fixed; members may be added.
 // Pure C#. Persistence uses System.IO + System.IO.Compression + System.Text.Json.

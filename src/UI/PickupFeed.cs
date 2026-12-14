@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>Bottom-right list of recent pickups ("+3 Holz" with icon) and short warnings ("Inventar voll").</summary>
 /// <remarks>
@@ -141,7 +141,7 @@ public partial class PickupFeed : Control
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("ui"); // 0.15 profiler
         _now += delta;
         for (int i = _rows.Count - 1; i >= 0; i--)
         {

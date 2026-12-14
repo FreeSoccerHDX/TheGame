@@ -6,7 +6,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.40 boats (agent W), Godot-free: the kinds (BoatSpec, BoatRules), the state of one boat (Boat), their store
 // (entities/boats.json; the same class mirrors them on clients) and the motion (BoatMotion). The authority side is

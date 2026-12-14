@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // Research 0.15 (roadmap stage 37): research costs are paid from the village stockpile first and the
 // rest from the inventory of the player who starts the research (refunds go into the stockpile), the

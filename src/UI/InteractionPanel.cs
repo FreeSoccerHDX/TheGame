@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.World;
+using Gnomeworks.World;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// Hover tooltip next to the mouse cursor (what is under it and what a click does) and a work
@@ -171,7 +171,7 @@ public partial class InteractionPanel : Control
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("ui"); // 0.15 profiler
         if (_hoverWanted || _hover.Visible) UpdateHover();
     }
 

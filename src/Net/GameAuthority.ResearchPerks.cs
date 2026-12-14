@@ -1,6 +1,6 @@
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.34 research perks (src/Game/ResearchPerks.cs): "Gedankenlenkung" lifts the hero's reach for placing, tearing down
 // and upgrading buildings and for starting research, per team (clan). PlaceBuilding, RemoveBuilding and PlaceWall ask

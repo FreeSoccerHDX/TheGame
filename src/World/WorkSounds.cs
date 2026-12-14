@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Core;
+using Gnomeworks.Core;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// Rate-limited positional work sounds (0.13): construction hits of the hero, other players and

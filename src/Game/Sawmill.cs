@@ -1,4 +1,4 @@
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // Sawmill (0.15, "Sägewerk", age "Dorf"): a production building like the mill. Carriers bring logs (item.wood)
 // from the stockpile into its storage ("inputs"); each employed worker saws at the bench; every

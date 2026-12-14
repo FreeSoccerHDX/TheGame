@@ -1,8 +1,8 @@
 using System;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.34 decoration (build menu "Deko"): low-poly models of the ten deco objects of data/buildings.json and a nicer stone
 // bench for the example mod's "building.stone_bench" (it was a plain box). Flat colours and few segments like the other

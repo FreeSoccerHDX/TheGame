@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.36 (agent D, playtest feedback): small German display texts shared by several windows. Godot-free (CoreTests).
 // - "Nahrung pro Stück: 10" for every food item (inventory, stockpile, herd, gatherer … tooltips).

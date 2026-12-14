@@ -1,10 +1,10 @@
 using System;
 using System.IO;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.World;
 
-namespace ModularSandbox.Core;
+namespace Gnomeworks.Core;
 
 /// <summary>
 /// Roadmap stage 5 parts of a save: the entities (entities/entities.json; the spawn signpost is

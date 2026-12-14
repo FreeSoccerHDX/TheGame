@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.36 respawn (playtest: "I die in the village because of bandits, respawn right there and die again and again").
 // RespawnHero (GameAuthority.Combat.cs) asks SafeRespawnSpot: the candidates of RespawnRules around the town centre

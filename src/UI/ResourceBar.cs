@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// Village resource bar at the top centre of the HUD (0.11): icon and amount of the most important
@@ -202,7 +202,7 @@ public partial class ResourceBar : Control
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("ui"); // 0.15 profiler
         if (!Visible) return;
         _capTimer -= delta;
         if (_capTimer <= 0)

@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// 0.33 (roadmap stage 54): models of the new unit kinds, built from primitives like <see cref="EnemyModel"/> and drawn

@@ -1,11 +1,11 @@
 using System;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.World;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // Automated checks of hunger and thirst (roadmap stage 19). Owner: vitals agent.
 public partial class Main

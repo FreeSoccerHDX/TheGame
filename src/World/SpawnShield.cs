@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// 0.36 spawn protection on a hero who stood up again (RespawnRules.ProtectSeconds; the authority ignores hits on him

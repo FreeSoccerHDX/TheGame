@@ -3,15 +3,15 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
+using Gnomeworks.World;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.40 UI package (agent U): tour step "ui40" and multiplayer step "ui40" (tools/mp_test.ps1 group "ui40"). Code:
-// src/MainResearchPerks.cs (clicks in the free camera, windows from afar), src/UI/RemoteView.cs, BuildMenuOrder,
+// src/Main/MainResearchPerks.cs (clicks in the free camera, windows from afar), src/UI/RemoteView.cs, BuildMenuOrder,
 // CraftSources, OccupantsSection, GameAuthority.Occupants.cs.
 public partial class Main
 {

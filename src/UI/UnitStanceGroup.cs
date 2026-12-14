@@ -1,9 +1,9 @@
 using System;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.34 military control: the row "Haltung" of the unit panel when soldiers are selected (instead of the workers'

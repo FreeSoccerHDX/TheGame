@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.40 collective upgrades (rules and the idea: src/Game/CollectiveUpgrades.cs). CollectiveUpgradeCommand checks the research,
 // the buildings and the stockpile and pays the whole order, or refuses it. Each building then has a normal running upgrade

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.35 terrain levels for older worlds. The generator (WorldGenerator.Version 3) replaces the terrain of EVERY world:
 // flat plateaus with short, steep rock cliffs between them. A world saved with an older generator is converted once

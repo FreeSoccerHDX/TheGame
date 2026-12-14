@@ -1,7 +1,7 @@
 using System;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.14 animal husbandry (rules and numbers in src/Game/Herds.cs). Pasture and chicken coop are workplaces
 // (job category food). TickHerds advances every finished herd once a second (grass, births, products while

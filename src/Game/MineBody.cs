@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.38 (agent D): the solid body of a mine beyond its footprint. A mine stands with its back against a rock wall
 // (MineRules.CliffFit), but the wall may start up to MineRules.FaceDepth m behind the back edge. The view fills that strip

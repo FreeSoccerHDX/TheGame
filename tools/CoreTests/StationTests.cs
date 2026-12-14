@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>Crafting stations and chest storage (roadmap stages 21–22). Owner: station agent.</summary>
 public static class StationTests
@@ -299,7 +299,7 @@ public static class StationTests
         Assert.Equal(4, StationCraftRules.OutputCount(mirror.Buildings.Get(bench.Id)?.Crafting, Planks), "mirror sees the output");
 
         // Saved and loaded with the buildings.
-        string folder = Path.Combine(Path.GetTempPath(), "ms_station_" + Guid.NewGuid().ToString("N"));
+        string folder = Path.Combine(Path.GetTempPath(), "gw_station_" + Guid.NewGuid().ToString("N"));
         try
         {
             w.Authority.Buildings.Save(folder);

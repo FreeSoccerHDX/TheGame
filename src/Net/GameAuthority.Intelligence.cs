@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.17 worker intelligence (roadmap stage 39, concept 8.4; rules in src/Game/Intelligence.cs).
 // The level of a team's workers is the highest level the "Führung" skills of the team's heroes give (K8, K16; all heroes

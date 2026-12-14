@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // Automated checks of 0.16 hero progression (roadmap stages 38-39): single-player tour step "heroskills" and the
 // multiplayer step MpHeroSkills (group "heroskills", tools/mp_test.ps1).

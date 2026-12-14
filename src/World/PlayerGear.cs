@@ -1,4 +1,4 @@
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.34 (agent D): what the first-person hotbar (UI/GearHotbar.cs) needs to animate the held item.
 public partial class PlayerCharacter

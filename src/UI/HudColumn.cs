@@ -1,7 +1,7 @@
 using System;
 using Godot;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.31 (agent U): the right HUD column below the compass and the FPS line, stacked top to bottom without
@@ -76,8 +76,8 @@ public static class HudColumn
     public const float MinEventsHeight = 170;
 
     /// <summary>0.33: the highest the event card may be on a screen this high (it scrolls). 0.33 (N2): it stops above the
-    /// pickup feed's newest row (<see cref="ModularSandbox.Game.MinimapContentRules.ColumnBottomReserve"/>).</summary>
-    public static float EventsMaxHeight(float screenHeight) => ModularSandbox.Game.MinimapContentRules.EventsMaxHeight(screenHeight, EventsTop, MinEventsHeight);
+    /// pickup feed's newest row (<see cref="Gnomeworks.Game.MinimapContentRules.ColumnBottomReserve"/>).</summary>
+    public static float EventsMaxHeight(float screenHeight) => Gnomeworks.Game.MinimapContentRules.EventsMaxHeight(screenHeight, EventsTop, MinEventsHeight);
 
     static float _profilerBottom;
     static ulong _profilerFrame;
@@ -92,7 +92,7 @@ public static class HudColumn
 
     /// <summary>
     /// 0.33 (N2): the lowest point of the right column (minimap, idle button, event button/card, profiler in the column):
-    /// the pickup feed at the bottom right only uses the room below it (<see cref="ModularSandbox.Game.MinimapContentRules.FeedRoom"/>).
+    /// the pickup feed at the bottom right only uses the room below it (<see cref="Gnomeworks.Game.MinimapContentRules.FeedRoom"/>).
     /// </summary>
     public static float ColumnBottom
     {
@@ -114,7 +114,7 @@ public static class HudColumn
     {
         const float right = 20, margin = 8;
         float below = ProfilerTop;
-        if (below + height <= screenHeight - ModularSandbox.Game.MinimapContentRules.ColumnBottomReserve) return (below, right); // 0.33 (N2): the feed keeps a row
+        if (below + height <= screenHeight - Gnomeworks.Game.MinimapContentRules.ColumnBottomReserve) return (below, right); // 0.33 (N2): the feed keeps a row
         bool events = Engine.GetProcessFrames() - _eventsFrame <= 2 && _eventsBottom > 0 && _eventsLeft > 0;
         if (events)
         {

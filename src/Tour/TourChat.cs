@@ -2,9 +2,9 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Net;
+using Gnomeworks.Net;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.31 tour step "chatcmds" (chat/admin feedback): completion popup and Tab cycling, /hilfe pages with clickable
 // "Weiter »", a rich line with hover highlight, copy feedback, link confirmation and a "run as server" link.

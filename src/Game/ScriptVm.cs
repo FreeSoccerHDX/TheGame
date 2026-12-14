@@ -5,7 +5,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.18 script mods (roadmap stage 46): the sandboxed interpreter of the Lua subset parsed in ScriptLang.cs.
 // Values: null (nil), bool, double, string, ScriptTable, ScriptFunction. The only way out of the sandbox are the

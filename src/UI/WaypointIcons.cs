@@ -1,8 +1,8 @@
 using System;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.32: the waypoint symbols (<see cref="WaypointRules.Icons"/>) drawn as simple vector shapes on any canvas: a dark

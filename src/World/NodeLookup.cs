@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// INodeLookup over a <see cref="ResourceField"/> (the deterministic decoration rules of the

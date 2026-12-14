@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.40 ships of the players (agent W; general boat part: GameAuthority.Boats.cs, harbour: GameAuthority.Harbour.cs).
 // - Orders: "sail" / "stop" for every ship of the own clan; "steer" from a hero aboard (the helm, repeated while keys are held).

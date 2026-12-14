@@ -4,12 +4,12 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.UI;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.UI;
 using static System.FormattableString;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.39 (agent F): how fast the loading screen appears and how long the main thread stands still while a world loads.
 // "--load-probe=NAME[,NAME…]" (with --saves) loads these worlds from the menu and prints "[loadprobe]" lines (logged

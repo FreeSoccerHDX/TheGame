@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.37 "Wege und Ebenen" in the ramp view: the see-through plate of a planned levelling (and the build menu's
 // levelling preview, Plate), and the paving of finished stone ramps: grey slabs on the ramp's surface with a stone

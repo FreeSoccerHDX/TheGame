@@ -3,29 +3,29 @@
 #
 #   ./start-server.sh [--config=/pfad/server.json] [--world=Name] [--port=7777] [--no-console] ...
 #
-# Startet ModularSandbox.x86_64 ohne Fenster als Server (docs/SERVER.md). Stellt ein Admin mit /restore eine
+# Startet Gnomeworks.x86_64 ohne Fenster als Server (docs/SERVER.md). Stellt ein Admin mit /restore eine
 # Sicherung wieder her, beendet sich der Server mit Code 75 und dieses Skript startet ihn neu.
 # Fehlt das Spiel neben diesem Skript, laedt es die passende Version von GitHub (curl oder wget) und entpackt sie
 # (unzip, python3 oder bsdtar):
-#   MS_VERSION=0.35.0 ./start-server.sh     bestimmte Version (sonst die neueste)
+#   GW_VERSION=0.35.0 ./start-server.sh     bestimmte Version (sonst die neueste)
 #   GITHUB_TOKEN=... ./start-server.sh      nur noetig, solange das Repository privat ist (braucht curl)
-#   MS_ZIP=/pfad/ModularSandbox-0.35.0-linux.zip ./start-server.sh   dieses Paket (Datei oder URL) statt GitHub
+#   GW_ZIP=/pfad/Gnomeworks-0.35.0-linux.zip ./start-server.sh   dieses Paket (Datei oder URL) statt GitHub
 # Strg+C (SIGINT) speichert die Welt und beendet den Server.
 set -u
 REPO="FreeSoccerHDX/TheGame"
 DIR=$(cd "$(dirname "$0")" && pwd)
 SELF=$(basename "$0")
-BIN="$DIR/ModularSandbox.x86_64"
+BIN="$DIR/Gnomeworks.x86_64"
 
 say() { echo "[start-server] $*"; }
 
 fetch() { # fetch URL OUTFILE [extra header]
     if command -v curl >/dev/null 2>&1; then
-        if [ -n "${3:-}" ]; then curl -fL --retry 3 -H "User-Agent: ModularSandbox-Server" -H "$3" ${TOKEN:+-H "Authorization: Bearer $TOKEN"} -o "$2" "$1"
-        else curl -fL --retry 3 -H "User-Agent: ModularSandbox-Server" ${TOKEN:+-H "Authorization: Bearer $TOKEN"} -o "$2" "$1"; fi
+        if [ -n "${3:-}" ]; then curl -fL --retry 3 -H "User-Agent: Gnomeworks-Server" -H "$3" ${TOKEN:+-H "Authorization: Bearer $TOKEN"} -o "$2" "$1"
+        else curl -fL --retry 3 -H "User-Agent: Gnomeworks-Server" ${TOKEN:+-H "Authorization: Bearer $TOKEN"} -o "$2" "$1"; fi
     elif command -v wget >/dev/null 2>&1; then
-        if [ -n "${3:-}" ]; then wget -q --show-progress -U ModularSandbox-Server --header "$3" -O "$2" "$1"
-        else wget -q --show-progress -U ModularSandbox-Server -O "$2" "$1"; fi
+        if [ -n "${3:-}" ]; then wget -q --show-progress -U Gnomeworks-Server --header "$3" -O "$2" "$1"
+        else wget -q --show-progress -U Gnomeworks-Server -O "$2" "$1"; fi
     else
         say "Weder curl noch wget gefunden: sudo apt install curl"; return 1
     fi
@@ -41,25 +41,25 @@ unpack() { # unpack ZIP DESTDIR
 
 download() {
     TOKEN="${GITHUB_TOKEN:-${GH_TOKEN:-}}"
-    ver="${MS_VERSION:-}"
+    ver="${GW_VERSION:-}"
     if [ -n "$ver" ]; then api="https://api.github.com/repos/$REPO/releases/tags/v${ver#v}"
     else api="https://api.github.com/repos/$REPO/releases/latest"; fi
     tmp=$(mktemp -d) || return 1
-    if [ -n "${MS_ZIP:-}" ]; then
+    if [ -n "${GW_ZIP:-}" ]; then
         # A given package (file or URL) instead of GitHub, e.g. a mirror or a test build.
-        name=$(basename "$MS_ZIP")
-        say "Verwende $MS_ZIP ..."
-        if [ -f "$MS_ZIP" ]; then cp "$MS_ZIP" "$tmp/$name" || { rm -rf "$tmp"; return 1; }
-        else TOKEN=""; fetch "$MS_ZIP" "$tmp/$name" || { rm -rf "$tmp"; return 1; }; fi
+        name=$(basename "$GW_ZIP")
+        say "Verwende $GW_ZIP ..."
+        if [ -f "$GW_ZIP" ]; then cp "$GW_ZIP" "$tmp/$name" || { rm -rf "$tmp"; return 1; }
+        else TOKEN=""; fetch "$GW_ZIP" "$tmp/$name" || { rm -rf "$tmp"; return 1; }; fi
         install_zip "$tmp" "$name"
         return
     fi
     say "Spiel fehlt in $DIR - frage GitHub nach der Version (${ver:-neueste}) ..."
     fetch "$api" "$tmp/release.json" "Accept: application/vnd.github+json" || { say "GitHub nicht erreichbar ($api)."; rm -rf "$tmp"; return 1; }
     json=$(tr -d '\n\r' < "$tmp/release.json")
-    asset=$(printf '%s' "$json" | tr '{' '\n' | grep '"name": *"ModularSandbox-[^"]*-linux\.zip"' | head -n 1)
-    name=$(printf '%s' "$asset" | grep -o 'ModularSandbox-[^"]*-linux\.zip' | head -n 1)
-    if [ -z "$name" ]; then say "Das Release hat kein Linux-Paket (ModularSandbox-<Version>-linux.zip)."; rm -rf "$tmp"; return 1; fi
+    asset=$(printf '%s' "$json" | tr '{' '\n' | grep '"name": *"Gnomeworks-[^"]*-linux\.zip"' | head -n 1)
+    name=$(printf '%s' "$asset" | grep -o 'Gnomeworks-[^"]*-linux\.zip' | head -n 1)
+    if [ -z "$name" ]; then say "Das Release hat kein Linux-Paket (Gnomeworks-<Version>-linux.zip)."; rm -rf "$tmp"; return 1; fi
     if [ -n "$TOKEN" ]; then
         url=$(printf '%s' "$asset" | grep -o '"url": *"[^"]*"' | head -n 1 | sed 's/.*"\(https[^"]*\)"$/\1/')
         say "Lade $name (mit Token) ..."
@@ -76,7 +76,7 @@ install_zip() { # install_zip TMPDIR ZIPNAME: unpack and copy into the script's 
     tmp=$1
     name=$2
     mkdir -p "$tmp/unpacked" && unpack "$tmp/$name" "$tmp/unpacked" || { rm -rf "$tmp"; return 1; }
-    root="$tmp/unpacked/ModularSandbox"
+    root="$tmp/unpacked/Gnomeworks"
     [ -d "$root" ] || root="$tmp/unpacked"
     # Copy everything except this running script (a shell reads its script while it runs).
     for f in "$root"/* "$root"/.[!.]*; do
@@ -85,7 +85,7 @@ install_zip() { # install_zip TMPDIR ZIPNAME: unpack and copy into the script's 
         cp -R "$f" "$DIR/" || { say "Kopieren nach $DIR fehlgeschlagen."; rm -rf "$tmp"; return 1; }
     done
     rm -rf "$tmp"
-    [ -f "$BIN" ] || { say "Das Paket $name enthielt kein ModularSandbox.x86_64."; return 1; }
+    [ -f "$BIN" ] || { say "Das Paket $name enthielt kein Gnomeworks.x86_64."; return 1; }
     say "$name entpackt nach $DIR."
 }
 

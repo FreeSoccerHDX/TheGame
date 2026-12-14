@@ -1,8 +1,8 @@
 using System;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.31 (agent U): crew limit of work buildings and watchtowers (Building.Crew, TowerRules.CrewSlots) for the
 // watchtower window: "Hinauswerfen" lowers the limit by one and sends that archer back to the job board,

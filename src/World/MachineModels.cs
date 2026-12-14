@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 3D models of the machines (roadmap stage 23): furnace (stone block with a glowing opening and a
 // warm light) and saw (table with a round blade). Hooked into BuildingModels.Create.

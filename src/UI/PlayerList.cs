@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Net;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// List of connected players (colour, name, ping) at the top centre, shown by the Hud while
@@ -157,7 +157,7 @@ public partial class PlayerList : Control
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("ui"); // 0.15 profiler
         if (_directory == null || !IsVisibleInTree()) return;
         _pingTimer -= delta;
         if (_dirty) Rebuild();

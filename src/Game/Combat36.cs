@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.36 combat playtest (Godot-free rules; authority: GameAuthority.Projectiles.cs, GameAuthority.Respawn.cs, the views):
 // - Projectiles (playtest: "arrows hurt before they hit"): an arrow of the hero's bow, an archer, a bandit archer or a

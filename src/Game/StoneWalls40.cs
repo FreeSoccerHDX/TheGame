@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.40 (user): the stone wall no longer exists twice. "Steinmauer" (building.stone_wall) is walkable on top and has the
 // price, health and look of the former "Steinmauer mit Wehrgang" (building.wall_walk), whose id is only an alias now

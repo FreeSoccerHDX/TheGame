@@ -5,7 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace ModularSandbox.Core;
+namespace Gnomeworks.Core;
 
 /// <summary>
 /// Godot-free helpers of the world list in the main menu (0.13): world names (clean, unique,

@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 // 0.16 hero progression in the character window (roadmap stages 38-39): the level with the experience in the header
 // and three tabs: "Werte und Runen" (stages 35-36), "Ausrüstung" (0.34: weapon and tool slots; worn items: Kopf, Körper,

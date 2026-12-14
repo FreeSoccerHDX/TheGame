@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 // 0.36 (agent E, playtest feedback): the character window is the hero half of the combined window on E
 // (HeroInventoryDock): placed left of the inventory (Dock; 0.38: the inventory keeps its place at the right edge), its columns wrap when narrow, items of the inventory

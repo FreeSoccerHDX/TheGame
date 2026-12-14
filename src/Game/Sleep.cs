@@ -1,4 +1,4 @@
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.34 sleep (authority: src/Net/GameAuthority.Sleep.cs). A worker who waits at his workplace with nothing to do – at
 // night for a short while (a field worker while the grain grows), by day longer than one game hour (no material, no

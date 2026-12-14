@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.31 command registry (chat/admin feedback): every chat command with name, aliases, usage, German description, the
 // permission node it needs and completers for its arguments. The game registers its own commands

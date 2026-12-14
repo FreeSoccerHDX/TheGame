@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.18 script mods (roadmap stage 46, concept 13.2/13.3/13.4): the authority runs the scripts of the active mods in
 // sandboxes (src/Game/ScriptVm.cs, runtime in src/Game/ScriptMods.cs). Only the authority (single player, host,

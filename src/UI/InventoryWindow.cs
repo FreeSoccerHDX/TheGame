@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// Inventory window (key I): slot grid with item icons and counts, tooltips, drag and drop
@@ -312,7 +312,7 @@ public partial class InventoryWindow : Control
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("ui"); // 0.15 profiler
         // Safety net in case the drag-end notification was missed (e.g. window hidden mid-drag).
         if (_dragFrom >= 0 && !GetViewport().GuiIsDragging()) EndDrag();
         if (!Visible) return;

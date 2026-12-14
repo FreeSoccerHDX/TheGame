@@ -1,6 +1,6 @@
 using System;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 /// <summary>
 /// IGameActions of a player whose rules run in this process (single player, host): commands go

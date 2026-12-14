@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 3D models of the food and forestry buildings (0.12, stage 32): field (4×4 soil with crop rows that
 // grow in stages), mill (3×3 tower windmill whose sails turn while the miller works), fisher's hut,
@@ -293,7 +293,7 @@ public partial class FoodSpinner : Node3D
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("fields"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("fields"); // 0.15 profiler
         if (Spinning) RotateObjectLocal(Vector3.Back, (float)delta * Speed);
     }
 }
@@ -340,7 +340,7 @@ public partial class SaplingView : Node3D
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("fields"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("fields"); // 0.15 profiler
         if (_view == null || (_view.OriginX == _originX && _view.OriginZ == _originZ)) return;
         _originX = _view.OriginX;
         _originZ = _view.OriginZ;

@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.34 weapons (agent D): 3D models of the Waffenwerkbank (2×1: heavy bench with anvil, vice and a rack with a sword and a
 // bow) and the Waffenschmiede (3×3: stone forge with chimney and fire, anvil on a block, roof on posts, weapon rack).

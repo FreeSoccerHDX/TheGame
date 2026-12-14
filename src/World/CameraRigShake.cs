@@ -1,6 +1,6 @@
 using Godot;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.40: a slight shake of the first-person view from heavy steps and blows nearby (the cave troll). Only the place of
 // the eyes moves by a few centimetres, never the direction: aiming stays exact.

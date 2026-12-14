@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // Generic entities (roadmap stage 5 "Test-Entity"): data type (data/entities.json) → placed
 // entity (EntityStore, saved in entities/entities.json) → view (EntityView) → network (snapshot).

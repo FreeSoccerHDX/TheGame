@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.34 cave minimap: the authority reveals the cells each hero sees in a cave (CaveMapRules.Reveal, every
 // CaveMapRules.ScanSeconds), keeps them per stable player id and cave (CaveStates.Maps, saved in entities/caves.json)

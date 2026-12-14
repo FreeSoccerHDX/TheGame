@@ -3,9 +3,9 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Core;
+using Gnomeworks.Core;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // Automated tour (--shots): 0.13 world list and server list in the main menu.
 public partial class Main

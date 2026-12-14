@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.36 projectiles and line of sight (rules: src/Game/Combat36.cs).
 // Every arrow (the hero's bow, Bogenschützen, bandit archers, watchtowers) is aimed where its target will be when it

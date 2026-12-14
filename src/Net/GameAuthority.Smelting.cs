@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.39 Schmelze and Köhlerei (agent B; rules in src/Game/Smelting.cs). The workers follow the smith of the Waffenschmiede and
 // share his steps (GameAuthority.Weapons.cs: door, SmithFetch, SmithBringIn, CarriersOn, FinishBatch, the fire going out):

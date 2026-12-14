@@ -1,6 +1,6 @@
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.36 damaged buildings (playtest): below 20 % health (DefenseRules.Wrecked) a building does not work. The ticks
 // skip it (stations and machines in StepSimBuildings, training, research, towers, power output, the job board and

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.31 rich chat (chat/admin feedback): a chat line is a list of parts (text, colour, bold, italic), each optionally with
 // a hover text and a click action. The server builds them (ChatBuilder; mods through game.chat), ChatEvent.Parts carries

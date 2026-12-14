@@ -2,10 +2,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.UI;
+using Gnomeworks.Game;
+using Gnomeworks.UI;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.31 playtest feedback: the hero window (K) flickered and resized while the mouse moved over the values. Tour step
 // "herowindow": the window has one size on every tab; moving the mouse over the value rows (pushed mouse motion) only

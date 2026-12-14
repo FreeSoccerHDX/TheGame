@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 /// <summary>Outcome of a <see cref="WaterRoute"/>.</summary>
 public enum RouteStatus

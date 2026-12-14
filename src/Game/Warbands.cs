@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.33 (roadmap stage 54, "Phase 11 – Militär"): organised enemy troops. Godot-free rules shared by the authority
 // (GameAuthority.Warbands.cs, .Factions.cs), the tests and the docs.

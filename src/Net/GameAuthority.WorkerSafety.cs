@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.36 worker AI (agent F, playtest 0.35):
 // - Fleeing: "Wenn Arbeiter Schaden bekommen sollten sie immer so weit wie möglich aus der Gefahr herauslaufen …". A worker

@@ -1,6 +1,6 @@
 using System;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.34 timed tear-down ("Abreißen"). A click in tear-down mode on a finished building no longer removes it at once:
 // RemoveBuildingCommand starts Building.Demolish at 0 (seconds of work done, saved and synced with the building). The hero

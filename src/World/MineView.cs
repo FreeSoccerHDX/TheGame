@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// Mines (0.13, src/Game/Mine.cs) as the units show them: a counter "3 Arbeiter drinnen" above every
@@ -55,7 +55,7 @@ public partial class MineView : Node3D
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("mines"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("mines"); // 0.15 profiler
         if (_view == null || _units == null || _buildings == null) return;
         _time += delta;
         _timer -= delta;

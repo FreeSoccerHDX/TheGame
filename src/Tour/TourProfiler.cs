@@ -1,10 +1,10 @@
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.UI;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.UI;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // Automated tour (--shots): 0.15 performance overlays (F2 + F frame, F2 + T tick).
 public partial class Main

@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Core;
+namespace Gnomeworks.Core;
 
 /// <summary>
 /// 0.18 (roadmap stage 44) mod manager side of the loader: the default profile (which mods are on,

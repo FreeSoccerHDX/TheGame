@@ -25,7 +25,7 @@
                      the servers take the next free ports from this number on (about 12 per run), so parallel runs
                      never pick the same port. Port 8765 is always skipped.
 .PARAMETER NetTimeoutMs  Above 0 (tools/test_parallel.ps1, 0.34): ENet peer timeout of every started game (environment
-                     MS_NET_TIMEOUT_MS, src/Net/Transport/NetTimeouts.cs) instead of 12 s, so a game that stalls while it
+                     GW_NET_TIMEOUT_MS, src/Net/Transport/NetTimeouts.cs) instead of 12 s, so a game that stalls while it
                      loads under heavy machine load is not dropped.
 .PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
                      machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator, pylon, clanevents; events also runs clanevents, minimap, troopstrike, cavalry, siege, raids, perks, conquest, ui34, iron, buildings34, buildings36, weapons, terrain35, windows36, projectiles, playtesth, syncfix, economy, workerai36, academy, portals, camview, sizes37, ways, caves38, hut38, smith38, smelt39, mine38, materials39, entrances39, marks39, sizes39, cavefight40, maptypes, economy40, ui40, ships40, piles40, fisher40, heromove40). Only these feature
@@ -49,7 +49,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $Project = Split-Path -Parent $PSScriptRoot
 if (-not (Test-Path $Godot)) { throw "Godot not found: $Godot" }
-if (-not $RunDir) { $RunDir = Join-Path ([IO.Path]::GetTempPath()) ('ms_mptest_' + (Get-Date -Format 'yyyyMMdd_HHmmss')) }
+if (-not $RunDir) { $RunDir = Join-Path ([IO.Path]::GetTempPath()) ('gw_mptest_' + (Get-Date -Format 'yyyyMMdd_HHmmss')) }
 New-Item -ItemType Directory -Force $RunDir | Out-Null
 $RunDir = (Resolve-Path $RunDir).Path
 Write-Host "run folder: $RunDir"
@@ -61,7 +61,7 @@ $Inv = [Globalization.CultureInfo]::InvariantCulture
 # ---------------------------------------------------------------- helpers
 
 $script:NextPort = $PortBase
-if ($NetTimeoutMs -gt 0) { $env:MS_NET_TIMEOUT_MS = "$NetTimeoutMs" } # inherited by every Godot process started below
+if ($NetTimeoutMs -gt 0) { $env:GW_NET_TIMEOUT_MS = "$NetTimeoutMs" } # inherited by every Godot process started below
 function Get-FreeUdpPort {
     while ($script:NextPort -gt 0 -and $script:NextPort -lt 65000) {
         $try = $script:NextPort; $script:NextPort++
@@ -2722,13 +2722,16 @@ if ($ready -or -not $SkipHost) {
 
 foreach ($p in $script:Procs.Values) { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } }
 Write-Host ''
-$failed = 0; $rulesFailed = 0
+$failed = 0; $rulesFailed = 0; $allLines = @()
 foreach ($r in $script:Results) {
     $tag = if ($r.Ok) { 'PASS' } else { 'FAIL' }
-    Write-Host ("{0} [{1}] {2}: {3}" -f $tag, $r.Group, $r.Name, $r.Detail)
+    $line = "{0} [{1}] {2}: {3}" -f $tag, $r.Group, $r.Name, $r.Detail
+    $allLines += $line
+    if (-not $r.Ok) { Write-Host $line } # passed checks: only in results.txt
     if (-not $r.Ok) { if ($r.Group -eq 'needs rules') { $rulesFailed++ } else { $failed++ } }
 }
-Write-Host ''
+[IO.File]::WriteAllLines((Join-Path $RunDir 'results.txt'), [string[]]$allLines)
+if ($failed + $rulesFailed -eq 0) { Write-Host 'ALLES OK' }
 Write-Host ("{0} checks, {1} failed; needs-rules checks failed: {2}. Logs: {3}" -f $script:Results.Count, ($failed + $rulesFailed), $rulesFailed, $RunDir)
 if ($failed -gt 0 -or ($Strict -and $rulesFailed -gt 0)) { exit 1 }
 exit 0

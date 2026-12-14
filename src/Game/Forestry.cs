@@ -1,7 +1,7 @@
 using System;
-using ModularSandbox.World;
+using Gnomeworks.World;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // Forestry (0.13): real sapling items, trees planted anywhere, movable work areas, vanishing stumps.
 // Godot-free (also compiled into CoreTests).

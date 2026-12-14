@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // Shared contract of the multiplayer layer (roadmap stages 12–16, see docs/MULTIPLAYER.md);
 // handcrafting (stage 18) and hunger/thirst (stage 19) added in protocol version 2; buildings,

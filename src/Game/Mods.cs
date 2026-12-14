@@ -6,7 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // Data mods (roadmap stage 5, concept 13.2 "Modding-Ebenen", level 1: data only).
 // A mod is a folder with mod.json and data/*.json in the formats of the game's own data files;

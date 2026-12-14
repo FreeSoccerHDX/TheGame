@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.37 portals (rules and numbers in src/Game/Portals.cs).
 // - PortalCommand "travel": the sender's hero stands at an own/clan portal and goes to another one (within the team's

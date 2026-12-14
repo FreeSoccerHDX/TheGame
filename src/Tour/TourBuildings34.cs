@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
+using Gnomeworks.World;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.34 (agent B) buildings and workers: single-player tour step "buildings34" and multiplayer step (group
 // "buildings34", tools/mp_test.ps1). Rules in src/Game/HeroWork.cs, Demolish.cs, Sleep.cs; authority in

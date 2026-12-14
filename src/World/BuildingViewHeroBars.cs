@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // Hero work in the world (0.13): while a hero works at a field, mill, hut, well, forester or mine (HeroWorkEvent,
 // collected by Main in HeroWorkers) a bar like the construction site bar stands above the building, facing the

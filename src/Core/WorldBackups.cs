@@ -7,7 +7,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 
-namespace ModularSandbox.Core;
+namespace Gnomeworks.Core;
 
 /// <summary>One full world backup (backups/&lt;yyyyMMdd-HHmmss-fff&gt;_&lt;reason&gt;.zip).</summary>
 /// <param name="GameVersion">Game version stored in the backup's metadata.json ("" if unknown).</param>

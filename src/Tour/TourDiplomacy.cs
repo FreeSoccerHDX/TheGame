@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.19 player factions and diplomacy (stage 49): the multiplayer group "diplomacy" (roles "dipa" and "dipb" on their own
 // dedicated server, tools/mp_test.ps1) and the tour step "diplomacy" (window with a scripted second player).

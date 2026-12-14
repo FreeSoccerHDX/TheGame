@@ -3,13 +3,13 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.World;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.World;
 using static System.FormattableString;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.35 terrain levels, single-player tour step (key "terrain35"; after workers, village): a cliff near the start,
 // the mine snapping into it from the build menu, then the one-time conversion of an "older" world (generator
@@ -91,7 +91,7 @@ public partial class Main
             string problem = cell is { } pc ? menu.PlaceAt(pc.X, pc.Z) : "no cell";
             menu.PointerOverride = null;
             await Frames(3);
-            menu.SetMode(ModularSandbox.UI.BuildMenu.Mode.None);
+            menu.SetMode(Gnomeworks.UI.BuildMenu.Mode.None);
             menu.Close();
             var mine = cell is { } mc ? _session.Buildings.All.FirstOrDefault(b => b.Def == def.Id && b.X == mc.X && b.Z == mc.Z) : null;
             if (mine?.Construction != null) _authority.AddBuildWork(mine.Id, 1000);

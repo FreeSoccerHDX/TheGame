@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 3D model of the well (0.13, VillageRules.Well, 2×2): a round stone shaft with water inside, two
 // wooden posts carrying a winch beam with rope and bucket and a small shingle roof. Same conventions as

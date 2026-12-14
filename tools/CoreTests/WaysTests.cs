@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>
 /// 0.37 "Wege und Ebenen": the tab and its data, wall walks (deck height, standing on them, stairs onto them, a path
@@ -274,7 +274,7 @@ public static class WaysTests
 
     static void SaveRoundTrip()
     {
-        string dir = Path.Combine(Path.GetTempPath(), "ms_ways_" + Guid.NewGuid().ToString("N"));
+        string dir = Path.Combine(Path.GetTempPath(), "gw_ways_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         try
         {

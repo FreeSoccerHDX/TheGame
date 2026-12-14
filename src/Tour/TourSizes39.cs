@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.39: Kriegsakademie 6×6, Holzfällerhütte 4×4, doubled wood prices, Förster and Werkzeugmacher in "Produktion":
 // single-player tour step and multiplayer step "sizes39" (group in tools/mp_test.ps1). Rules in src/Game/BuildingSizes.cs

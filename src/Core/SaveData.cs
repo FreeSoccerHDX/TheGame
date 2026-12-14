@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
-namespace ModularSandbox.Core;
+namespace Gnomeworks.Core;
 
 /// <summary>metadata.json – identity and versions of a save (concept chapter 17).</summary>
 public sealed class WorldMetadata

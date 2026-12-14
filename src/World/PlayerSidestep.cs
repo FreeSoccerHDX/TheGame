@@ -1,7 +1,7 @@
 using System;
 using Godot;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// 0.38: stuck detection with a small step aside while following a click path. When the figure makes no progress for

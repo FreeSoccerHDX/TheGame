@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.40 (agent L): a wall line puts up to some hundred buildings into the store at once; creating all their models in one
 // frame froze the game (40 palisade sites: 70 ms). The first few are shown at once (a single placed building as always),

@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>Energy: generators, poles, consumers (roadmap stage 24). Owner: energy agent.</summary>
 public static class PowerTests
@@ -194,7 +194,7 @@ public static class PowerTests
         var bytes = NetCodec.Encode(new EventMsg(new BuildingUpsertEvent(lamp.Clone(), 1)));
         Assert.True(NetCodec.TryDecode(bytes, out var msg, out _), "decodes");
         Assert.Near(0.5, ((msg as EventMsg)?.Event as BuildingUpsertEvent)?.Building?.Power ?? -1, 1e-6, "net keeps power");
-        string dir = Path.Combine(Path.GetTempPath(), "ms_power_" + Guid.NewGuid().ToString("N"));
+        string dir = Path.Combine(Path.GetTempPath(), "gw_power_" + Guid.NewGuid().ToString("N"));
         try
         {
             a.Buildings.Save(dir);

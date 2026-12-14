@@ -1,10 +1,10 @@
 using System;
 using System.IO;
 using System.Linq;
-using ModularSandbox.Game;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.World;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>0.38 real caves: the 3D shape (walls, ceiling, floor), its mesh and decoration (CaveShape, CaveMesher, CaveDecor).</summary>
 public static class Cave38Tests

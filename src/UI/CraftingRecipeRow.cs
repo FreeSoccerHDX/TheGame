@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>One recipe of the list: output icon, name, ingredients, duration and how many can be made.</summary>
 public partial class CraftingRecipeRow : Button

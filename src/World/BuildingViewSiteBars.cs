@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // Construction progress in the world (0.13): every construction site within SiteBarRange of the
 // local figure (or the camera focus) shows a bar above it, facing the camera: dark frame, a fill that

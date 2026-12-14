@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.38 paths ("Wege und Ebenen", playtest): a drawn path line may be 1–4 cells wide, diagonal steps of the line are
 // filled (no zig-zag of cells that only touch at a corner) and the look blends into the ground around it:

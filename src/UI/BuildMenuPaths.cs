@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.World;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 // 0.38 paths in build mode (playtest: "Wege nutzen als Vorschau das von Mauern, statt einfach auf dem Boden zu
 // markieren"): a path line is previewed as flat tiles lying on the ground (green = will be built, red = blocked, too far

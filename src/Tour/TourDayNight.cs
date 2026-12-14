@@ -3,9 +3,9 @@ using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // Automated check of the day/night cycle and weather stage 1 (roadmap stage 29).
 public partial class Main

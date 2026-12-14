@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.38 real caves: the 3D shape of a cave around its room layout (CaveGenerator.cs). Deterministic from the layout and
 // the cave's seed (CaveSite.Seed), the same in every process and after every load; nothing of it is saved or sent.

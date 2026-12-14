@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.World;
 using static System.FormattableString;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.38 (agent D): the mine from outside (MineExterior.cs) and its solid body (MineBodyRules, src/Game/MineBody.cs).
 // Single-player tour step "mine38": three mines at three different rock walls (steep to less steep) with screenshots at
@@ -355,7 +355,7 @@ public partial class Main
                 MenuRotation(s.Rotation);
                 string problem = menu.PlaceAt(s.X, s.Z);
                 await Frames(3);
-                menu.SetMode(ModularSandbox.UI.BuildMenu.Mode.None);
+                menu.SetMode(Gnomeworks.UI.BuildMenu.Mode.None);
                 menu.Close();
                 var mine = _session.Buildings.All.FirstOrDefault(o => o.Def == def.Id && o.X == s.X && o.Z == s.Z);
                 if (mine?.Construction != null) _authority.AddBuildWork(mine.Id, 1000);
@@ -548,7 +548,7 @@ public partial class Main
             string problem = menu.PlaceAt(sp.X, sp.Z);
             Building Found() => _session.Buildings.All.FirstOrDefault(b => b.Def == def.Id && b.X == sp.X && b.Z == sp.Z);
             await WaitFor(() => !InGame || Found() != null, 5);
-            menu.SetMode(ModularSandbox.UI.BuildMenu.Mode.None);
+            menu.SetMode(Gnomeworks.UI.BuildMenu.Mode.None);
             menu.Close();
             var mine = Found();
             if (mine == null)

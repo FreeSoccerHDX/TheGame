@@ -1,7 +1,7 @@
 using System;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // Day/night cycle and weather (roadmap stage 29): the authority owns the world clock.
 public sealed partial class GameAuthority

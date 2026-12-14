@@ -1,7 +1,7 @@
 using System;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>0.33: the clock shows the weather as it looks during a change ("Bewölkt – Gewitter zieht auf").</summary>
 public static class WeatherTextTests
@@ -54,7 +54,7 @@ public static class WeatherTextTests
         Assert.Equal("Klar – Wolken ziehen auf", WeatherSchedule.Describe(new WeatherSample(WeatherKind.Clear, WeatherKind.Cloudy, 0.05f)), "clouds coming");
         Assert.Equal("Regen – Gewitter zieht auf", WeatherSchedule.Describe(new WeatherSample(WeatherKind.Rain, WeatherKind.Storm, 0.3f)), "rain into storm");
         Assert.Equal("Gewitter – lässt nach", WeatherSchedule.Trend(WeatherKind.Storm, WeatherKind.Rain) is var t ? "Gewitter – " + t : "", "storm into rain");
-        Assert.Near(ModularSandbox.Net.GameAuthority.LightningFromStorm, WeatherMix.StormShownFrom, 1e-6, "same threshold as the lightning");
+        Assert.Near(Gnomeworks.Net.GameAuthority.LightningFromStorm, WeatherMix.StormShownFrom, 1e-6, "same threshold as the lightning");
         // A finished scheduled change describes its target only.
         Assert.Equal("Regen", WeatherSchedule.Describe(new WeatherSample(WeatherKind.Clear, WeatherKind.Rain, 1f)), "done");
     }

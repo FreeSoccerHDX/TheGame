@@ -1,6 +1,6 @@
 using Godot;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.38 (user: "das Inventar sollte immer rechts an der gleichen Stelle auftauchen"): the one place of the player's

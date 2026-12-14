@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.35: converts a world saved before the terrain levels (src/Game/TerrainMigration.cs). Runs once on the owner of the
 // world right after loading, before any client joins (so the snapshot already carries the result; nothing new travels).

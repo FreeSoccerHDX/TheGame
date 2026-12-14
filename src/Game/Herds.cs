@@ -1,6 +1,6 @@
 using System;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.14 animal husbandry (Tierhaltung, roadmap stage 32), Age-of-Empires style: a fenced pasture
 // ("Weide", 8×8, sheep) and a chicken coop ("Hühnerstall", 3×3, chickens). The animals are no units:

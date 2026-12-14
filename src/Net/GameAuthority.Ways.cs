@@ -1,7 +1,7 @@
 using System;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.37 "Wege und Ebenen" in the authority: units on wall walks and stairs (their path searches start and end there),
 // faster walking on paths, no melee between a wall walk and the ground below, shots from wall walks over walls

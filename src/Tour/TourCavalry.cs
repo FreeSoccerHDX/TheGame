@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
+using Gnomeworks.World;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.33 military (roadmap stage 54): tour steps "cavalry", "siege", "raids" and the multiplayer step MpSiege
 // (roles "sga" / "sgb", groups cavalry, siege, raids in tools/mp_test.ps1).
@@ -64,7 +64,7 @@ public partial class Main
                 return;
             }
             int gx = (int)Math.Floor(g.X), gz = (int)Math.Floor(g.Z);
-            string owner = ModularSandbox.Core.GameSettings.Current.PlayerId;
+            string owner = Gnomeworks.Core.GameSettings.Current.PlayerId;
             var stable = _session.Buildings.Add(new Building { Def = MilitaryRules.Stable, X = gx - 2, Z = gz - 2, Team = team, Owner = owner });
             placed.Add(stable.Id);
             var academy = _session.Buildings.Add(new Building { Def = WarAcademyRules.WarAcademy, X = gx + 5, Z = gz - 2, Team = team, Owner = owner }); // 0.37: Reiterei is researched there
@@ -245,7 +245,7 @@ public partial class Main
                 return;
             }
             int gx = (int)Math.Floor(g.X), gz = (int)Math.Floor(g.Z);
-            string owner = ModularSandbox.Core.GameSettings.Current.PlayerId;
+            string owner = Gnomeworks.Core.GameSettings.Current.PlayerId;
             var barracks = _session.Buildings.Add(new Building { Def = MilitaryRules.Barracks, X = gx - 2, Z = gz + 4, Team = team, Owner = owner });
             placed.Add(barracks.Id);
             int residents = _session.Units.All.Count(u => u.Team == team);

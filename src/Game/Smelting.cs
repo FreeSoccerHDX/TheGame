@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.39 smelting (agent B). Two village buildings run by workers:
 // - Schmelze (building.smelter): 2 iron ore → 1 iron bar (the furnace's recipe.iron_bar). It burns coal, charcoal, wood or

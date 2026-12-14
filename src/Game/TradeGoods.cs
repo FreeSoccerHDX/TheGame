@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.31 trade goods (playtest feedback): trades between clans/players use only what the trading player has with
 // him: the hero's inventory and the loads of the team's workers that walk with him (within EscortRadius of the

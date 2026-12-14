@@ -1,9 +1,9 @@
 using System;
 using System.Globalization;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>Styles and small widgets shared by the parts of the crafting window.</summary>
 internal static class CraftingStyle

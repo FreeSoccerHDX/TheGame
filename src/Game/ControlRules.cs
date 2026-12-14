@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 /// <summary>What a right click ("move_to") on the world does (0.15, <see cref="ControlRules.RouteRightClick"/>).</summary>
 public enum RightClickRoute

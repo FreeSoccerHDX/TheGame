@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.17 event system and event chains (roadmap stage 43, concept 12.3; data and rules in src/Game/WorldEvents.cs).
 // (GameAuthority.Events.cs is the older domain-event bus of stage 5; this partial holds the world events.)

@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.19 seasons and weather level 2 (roadmap stage 50; rules in src/Game/Seasons.cs). The season and the weather
 // follow from the world clock (WorldClock.Season, WeatherAt), which reaches the clients with the snapshot and the

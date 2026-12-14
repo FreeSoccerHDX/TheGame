@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.World;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.37 (agent K) bigger buildings: single-player tour step "sizes37" and the multiplayer step (group "sizes37",
 // tools/mp_test.ps1). Rules in src/Game/BuildingSizes.cs, the one-time conversion of older worlds in

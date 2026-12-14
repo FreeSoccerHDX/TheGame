@@ -1,9 +1,9 @@
 using System.Linq;
 using Godot;
-using ModularSandbox.UI;
-using ModularSandbox.World;
+using Gnomeworks.UI;
+using Gnomeworks.World;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 /// <summary>
 /// 0.38.1: clicks in a cave with a scaled UI. With a UI scale other than 1 a click with the captured mouse was sent to the

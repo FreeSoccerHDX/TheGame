@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>One building of the build menu: icon, name and cost (missing items in red); a click chooses it.</summary>
 public partial class BuildCard : Button
@@ -192,7 +192,7 @@ public partial class BuildCard : Button
     static Texture2D IconOf(BuildingDef def)
     {
         string file = def.Icon ?? "";
-        Texture2D tex = ModularSandbox.Core.ModAssets.Icon(def.Id, file); // stage 45: asset packs first
+        Texture2D tex = Gnomeworks.Core.ModAssets.Icon(def.Id, file); // stage 45: asset packs first
         if (tex == null && file.Length > 0)
         {
             string path = System.IO.Path.IsPathRooted(file) ? file : "res://assets/icons/" + file; // mods: absolute path

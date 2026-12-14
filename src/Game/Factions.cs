@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.17 NPC factions and settlements (roadmap stage 42, concept 12.2, K11/K19). Godot-free: the numbers
 // (data/factions.json), the saved state of every faction (FactionStore, entities/factions.json) and the rules of

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 /// <summary>
 /// 0.31 (agent U): word wrap of tooltip texts to a maximum width (TooltipStyler: every Godot tooltip at most

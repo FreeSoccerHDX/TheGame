@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // Event bus (roadmap stage 5, concept "Eventbus"): loose coupling between the rules and anything
 // that wants to react to them (statistics now; quests, achievements, mods and AI later).

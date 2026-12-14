@@ -7,7 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // Asset packs (roadmap stage 45, concept 13.2 level 2: assets). A mod may ship icons, textures, sounds,
 // music and simple models (glTF/glb) in its assets/ folder. The folder mirrors the game's res://assets/

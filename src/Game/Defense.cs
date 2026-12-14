@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.14 defence (roadmap stage 34). Godot-free rules shared by the authority (GameAuthority.Defense.cs),
 // the views and the core tests: palisade walls placed as a dragged line of 1×1 segments, gates that let

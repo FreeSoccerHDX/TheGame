@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace ModularSandbox.Core;
+namespace Gnomeworks.Core;
 
 /// <summary>User arguments after "--" on the Godot command line, as --key=value or --flag.</summary>
 public sealed class CmdArgs

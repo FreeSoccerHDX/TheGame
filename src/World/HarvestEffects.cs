@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// Visual feedback for gathering. While a node is worked on, its decoration instance is hidden
@@ -253,7 +253,7 @@ public partial class HarvestEffects : Node3D
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("effects"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("effects"); // 0.15 profiler
         float dt = (float)delta;
         if (_view != null && !ViewAlive)
         {

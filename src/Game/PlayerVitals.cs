@@ -1,6 +1,6 @@
 using System;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 /// <summary>
 /// Food, water and health of one player (roadmap stage 19): 0 = starving / parched / no health

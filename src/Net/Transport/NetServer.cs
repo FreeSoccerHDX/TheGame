@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.World;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.World;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 /// <summary>How a <see cref="NetServer"/> listens.</summary>
 /// <param name="BindAddress">Local address to listen on; null, "" or "*" = all interfaces.</param>
@@ -235,7 +235,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("net.server"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("net.server"); // 0.15 profiler
         if (_mp == null) return;
         _mp.Poll();
         if (_mp == null) return; // shut down while handling a packet
@@ -505,7 +505,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
 
         var changes = _authority.Changes;
         var world = new WorldInfo(_save.Meta.Name, _save.Config.Seed, _save.Config.SeedText, _save.Config.Width, _save.Config.Height,
-            WorldGenerator.Version, changes.RegenMultiplier, changes.Unlimited, ModularSandbox.Game.MapTypes.Key(_gen.Map)); // 0.40: map type
+            WorldGenerator.Version, changes.RegenMultiplier, changes.Unlimited, Gnomeworks.Game.MapTypes.Key(_gen.Map)); // 0.40: map type
         var welcome = new WelcomeMsg(g.NetId, SaveSystem.GameVersion(), world, _authority.JoinSnapshot(g.NetId), // 0.20: global data + the interest area
             new NetPlayerState(x, z, facing, inventory.ToData(), vitals.Clone(), inventory.GearToData()), _players.ToList(), _authority.Changes.Now);
         LastWelcomeBytes = SendTo(g.NetId, welcome);

@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.38 (agent E) dialogs and the inventory's place: tour steps "dialogs38" and "invplace38".
 // Code: src/UI/UiDialogs.cs (BoundedScroll), ConnectionOverlay.ShowNotice, src/Game/WorldUpgradeNotice.cs,

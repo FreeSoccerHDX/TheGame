@@ -1,6 +1,6 @@
 using Godot;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>0.16: models of the cave creatures (data/enemies.json kinds "bat", "spider", "skeleton", "cave_troll").</summary>
 public static class CaveEnemyModels

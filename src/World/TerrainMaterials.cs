@@ -1,6 +1,6 @@
 using Godot;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>Shared materials: terrain (Texture2DArray of the 8 ground textures) and water.</summary>
 public static class TerrainMaterials
@@ -46,7 +46,7 @@ public static class TerrainMaterials
     /// <summary>Loads an imported texture as an uncompressed RGBA8 image with mipmaps.</summary>
     static Image LoadImage(string path)
     {
-        Image img = ModularSandbox.Core.ModAssets.GameImage(path) // stage 45: asset packs first
+        Image img = Gnomeworks.Core.ModAssets.GameImage(path) // stage 45: asset packs first
             ?? (ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path)?.GetImage() : null);
         if (img == null)
         {

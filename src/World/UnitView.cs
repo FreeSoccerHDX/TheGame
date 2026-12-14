@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// Shows the worker units of the session (0.11; level of detail 0.12): every unit of the
@@ -280,7 +280,7 @@ public partial class UnitView : Node3D
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("unitview"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("unitview"); // 0.15 profiler
         if (_view == null || _store == null) return;
         ulong t0 = Time.GetTicksUsec();
         float dt = (float)delta;

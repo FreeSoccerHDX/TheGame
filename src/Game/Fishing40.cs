@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json.Serialization;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.40 fisher with boats (agent F), Godot-free: where the boats of a fisher's hut lie and fish, what a place yields, how
 // fished places recover. Shared by the authority (GameAuthority.Fishing.cs), the building window and the build preview.

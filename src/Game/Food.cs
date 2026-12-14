@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // Food chain and forestry of the village (0.12, roadmap stage 32): field → grain → mill → bread,
 // fisher's hut → fish, hunting lodge → Jagdfleisch, gatherer's hut → apples, forester → saplings that

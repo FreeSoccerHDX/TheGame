@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// Shows the placed buildings of a world (roadmap stage 20): the model of
@@ -80,7 +80,7 @@ public partial class BuildingView : Node3D // levels: BuildingViewLevels.cs
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("buildings"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("buildings"); // 0.15 profiler
         if (_toShow.Count > 0) // 0.39: still loading; joints, paths and heights follow once when all are there
         {
             ShowQueued();

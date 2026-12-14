@@ -3,16 +3,16 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 using static System.FormattableString;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.36 worker AI (agent F): single-player tour step "workerai36" and multiplayer step (group "workerai36",
 // tools/mp_test.ps1). Rules in src/Game/WaitReasons.cs, authority in src/Net/GameAuthority.WaitReasons.cs,
-// WorkerSafety.cs, WoodcutterAreas.cs; the hero's auto-build in src/MainHeroAutoBuild.cs.
+// WorkerSafety.cs, WoodcutterAreas.cs; the hero's auto-build in src/Main/MainHeroAutoBuild.cs.
 public partial class Main
 {
     /// <summary>

@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.World;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.World;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 /// <summary>Everything Main needs to start playing in someone else's world (built from the Welcome).</summary>
 public sealed class ClientGame
@@ -199,7 +199,7 @@ public partial class NetClient : Node, IPlayerDirectory
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("net.client"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("net.client"); // 0.15 profiler
         switch (State)
         {
             case Phase.Resolving:
@@ -398,7 +398,7 @@ public partial class NetClient : Node, IPlayerDirectory
             Fail("Ungültige Antwort des Servers.");
             return;
         }
-        if (ModCompat.Explain(w.Snapshot?.Mods, ModRegistry.Active, ModularSandbox.Core.ModLoader.InstalledRefs) is { } modProblem) // 0.18: exact mod and versions
+        if (ModCompat.Explain(w.Snapshot?.Mods, ModRegistry.Active, Gnomeworks.Core.ModLoader.InstalledRefs) is { } modProblem) // 0.18: exact mod and versions
         {
             Fail(modProblem); // stage 5: same data mods as the server, or no join
             return;

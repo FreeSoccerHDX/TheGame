@@ -1,7 +1,7 @@
 using System;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 // 0.35: a mine snaps to a cliff face near the pointer (MineRules.SnapToCliff): the footprint on the flat foot of the
 // face, the portal turned away from it, so the mine is set into the rock. Without a face near, it is placed as usual.

@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.38 (agent D): the outside of the mine, drawn anew ("Minen-Details von außen 600 % besser, vor allem der Teil, der zum Berg
 // connected"). One builder makes the whole exterior as three meshes (lit rock and timber with vertex colours, the unshaded

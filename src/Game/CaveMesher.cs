@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 /// <summary>0.38: one piece of a cave's rock mesh (a 16 m chunk, walls or ceiling); local coordinates (CaveShape), y above the floor level.</summary>
 public sealed class CaveMeshPart

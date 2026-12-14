@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.34 timed tear-down (rules and texts in src/Game/Demolish.cs). RemoveBuildingCommand on a finished building starts
 // Building.Demolish at 0 (a running upgrade is cancelled with its refund first); the building goes out with

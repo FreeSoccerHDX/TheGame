@@ -30,7 +30,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $Project = Split-Path -Parent $PSScriptRoot
 if (-not (Test-Path $Godot)) { throw "Godot not found: $Godot" }
-if (-not $RunDir) { $RunDir = Join-Path ([IO.Path]::GetTempPath()) ('ms_loadbench_' + (Get-Date -Format 'yyyyMMdd_HHmmss')) }
+if (-not $RunDir) { $RunDir = Join-Path ([IO.Path]::GetTempPath()) ('gw_loadbench_' + (Get-Date -Format 'yyyyMMdd_HHmmss')) }
 New-Item -ItemType Directory -Force $RunDir | Out-Null
 $RunDir = (Resolve-Path $RunDir).Path
 Write-Host "run folder: $RunDir"

@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// 0.40: a small picture of a whole world for the "Neue Welt" dialog (and tools/MapPreview): the generated ground without

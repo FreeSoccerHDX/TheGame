@@ -6,12 +6,12 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using Godot;
-using SaveBatch = ModularSandbox.Game.SaveBatch;
-using SaveFile = ModularSandbox.Game.SaveFile;
-using SaveResult = ModularSandbox.Game.SaveResult;
-using SaveWriter = ModularSandbox.Game.SaveWriter;
+using SaveBatch = Gnomeworks.Game.SaveBatch;
+using SaveFile = Gnomeworks.Game.SaveFile;
+using SaveResult = Gnomeworks.Game.SaveResult;
+using SaveWriter = Gnomeworks.Game.SaveWriter;
 
-namespace ModularSandbox.Core;
+namespace Gnomeworks.Core;
 
 /// <summary>
 /// Saves live in user://Saves/World_###/ with the folder layout of concept chapter 17.

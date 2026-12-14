@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.World;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.World;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// Storage window of a chest (roadmap stage 22), shown left of the inventory window (Main opens
@@ -226,7 +226,7 @@ public partial class StorageWindow : Control
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("ui"); // 0.15 profiler
         if (_dragFrom >= 0 && !GetViewport().GuiIsDragging()) _dragFrom = -1;
         if (!Visible) return;
         _rangeCheck -= delta;

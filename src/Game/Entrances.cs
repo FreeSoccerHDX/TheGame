@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // Building entrances (0.15): houses, workplaces, stores, the town centre, the school and the mine have their
 // door at the model front (−Z at rotation 0, MineRules.Front). The cell(s) right in front of the middle of the

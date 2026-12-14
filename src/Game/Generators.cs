@@ -1,6 +1,6 @@
 using System;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.32 (playtest feedback): fuel generators (Holzgenerator, Dampfmaschine) burn one fuel item at a time. When a
 // generator is on and has fuel it lights the next item at once: the item leaves the storage and becomes

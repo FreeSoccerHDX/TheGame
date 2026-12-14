@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // Mine (0.13; rules and texts in src/Game/Mine.cs). Every building def with a "mine" block registers a
 // WorkplaceTick (GameAuthority.Jobs.cs): an employed worker walks to the portal (MoveUnitTo) and goes

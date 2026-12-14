@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.World;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.World;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// Build menu and build mode (roadmap stage 20, key B). A compact panel at the bottom centre lists
@@ -599,10 +599,10 @@ public partial class BuildMenu : Control
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("ui"); // 0.15 profiler
         HookActions();
         if (PointerOverride is { } over) _pointer = over;
-        using (ModularSandbox.Game.Profiler.Scope("build.costs")) RefreshStaleCosts(CardsPerFrame); // 0.40
+        using (Gnomeworks.Game.Profiler.Scope("build.costs")) RefreshStaleCosts(CardsPerFrame); // 0.40
         UpdateCursorHint(); // 0.13
         if (!Visible || Current == Mode.None) return;
         var player = _world?.Player;
@@ -615,7 +615,7 @@ public partial class BuildMenu : Control
         if (player.BuildInput == null) SetMode(Current);
         if (Current == Mode.Place)
         {
-            using (ModularSandbox.Game.Profiler.Scope("build.preview")) UpdatePreview(); // 0.40 profiler
+            using (Gnomeworks.Game.Profiler.Scope("build.preview")) UpdatePreview(); // 0.40 profiler
             UpdateCursorHint();
         }
         else if (Current == Mode.Remove) TickMarks(delta); // 0.39 (BuildMenuMarks.cs)

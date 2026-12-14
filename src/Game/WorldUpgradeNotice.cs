@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.38 (user: the notice after the conversion of an old world was too long, could not be scrolled, its button was off
 // screen): every one-time conversion of an older world (0.35 terrain, 0.37 building sizes, later ones) adds a section;

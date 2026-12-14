@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>Machines: furnace and saw (roadmap stage 23). Owner: machines agent.</summary>
 public static class MachineTests
@@ -185,7 +185,7 @@ public static class MachineTests
         w.Authority.InsertInto(f, Stone, 4);
         w.Authority.InsertInto(f, Charcoal, 2);
         Run(w, 1);
-        string dir = Path.Combine(Path.GetTempPath(), "ms_machine_" + Guid.NewGuid().ToString("N"));
+        string dir = Path.Combine(Path.GetTempPath(), "gw_machine_" + Guid.NewGuid().ToString("N"));
         try
         {
             w.Authority.Buildings.Save(dir);

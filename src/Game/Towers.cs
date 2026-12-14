@@ -1,6 +1,6 @@
 using System;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.31 (agent U): the watchtower window (TowerSection) and its rules. A watchtower can be upgraded twice like a
 // work building (UpgradeRules): each level adds an archer place (more arrows), 4 m range, a quarter more damage

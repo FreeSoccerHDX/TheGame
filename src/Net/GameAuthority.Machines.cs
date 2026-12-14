@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // Machines: furnace, saw (roadmap stage 23). Owner: machines agent.
 // TickMachines runs every machine building: every tick near a player, once a second far away (0.30, GameAuthority.FarSim.cs).

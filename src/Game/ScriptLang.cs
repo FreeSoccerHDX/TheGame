@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.18 script mods (roadmap stage 46, concept 13.2 "Skript-Mods", 13.3 K39 "Lua"): the language is a small Lua subset
 // written in-house (no NuGet package, no native code, nothing of .NET reachable from a script). This file holds the

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using Godot;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // CONTRACT. Owner: game-core agent. Godot-dependent loader for the data files and icons.
 
@@ -106,7 +106,7 @@ public static class GameData
     {
         string key = "file:" + (fileName ?? "");
         if (IconCache.TryGetValue(key, out var cached) && IsAlive(cached)) return cached;
-        var texture = (string.IsNullOrWhiteSpace(fileName) ? null : ModularSandbox.Core.ModAssets.Icon(null, fileName) ?? LoadIcon(fileName)) ?? Placeholder(); // stage 45: asset packs first
+        var texture = (string.IsNullOrWhiteSpace(fileName) ? null : Gnomeworks.Core.ModAssets.Icon(null, fileName) ?? LoadIcon(fileName)) ?? Placeholder(); // stage 45: asset packs first
         IconCache[key] = texture;
         return texture;
     }
@@ -118,7 +118,7 @@ public static class GameData
         if (IconCache.TryGetValue(key, out var cached) && IsAlive(cached)) return cached;
 
         var def = ItemDatabase.Get(itemId);
-        var texture = ModularSandbox.Core.ModAssets.Icon(key, def?.Icon) // stage 45: asset packs first (id, then icons/<file>)
+        var texture = Gnomeworks.Core.ModAssets.Icon(key, def?.Icon) // stage 45: asset packs first (id, then icons/<file>)
             ?? (def != null && !string.IsNullOrWhiteSpace(def.Icon) ? LoadIcon(def.Icon) : null)
             ?? (key == VillageRules.Water ? LoadIcon("water.png") : null) // 0.13: the village water stock has no item
             ?? Placeholder();
@@ -150,7 +150,7 @@ public static class GameData
                 GD.PushError($"[data] {path} could not be read ({err}), using defaults");
                 return;
             }
-            apply(ModularSandbox.Core.ModLoader.Merge(name, json));
+            apply(Gnomeworks.Core.ModLoader.Merge(name, json));
         }
         catch (JsonException e)
         {

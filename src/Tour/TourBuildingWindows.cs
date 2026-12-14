@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
+using Gnomeworks.World;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.31 (agent U): playtest feedback on building windows and the HUD. Tour step "buildingwindows" and multiplayer step
 // "buildingwindows" (tools/mp_test.ps1): the mill shows its storage once (input -> product, count / most, click and

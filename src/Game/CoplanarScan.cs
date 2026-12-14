@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 /// <summary>
 /// 0.40 z-fighting detector (Godot-free): finds triangles that lie in (almost) the same plane, face the same way, overlap and

@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 using V3 = System.Numerics.Vector3;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// 0.40: collects the drawn triangles of nodes in the scene tree (and of the terrain) for <see cref="CoplanarScan"/>:

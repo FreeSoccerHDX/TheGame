@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.34 Waffenschmiede (agent D; rules in src/Game/Weapons.cs). Carriers bring wood, stone and iron bars from the stockpile
 // ("inputs" in data/buildings.json); the smith forges the weapon WeaponRules.Choose picks (the one the village has the

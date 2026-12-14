@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.40 the hero at a portal (src/Game/PortalGate.cs): a right click on an own finished portal walks to its front and into the
 // gate, and in the passage he stands on the portal's floor (on a slope the floor lies above the ground, like every foundation).

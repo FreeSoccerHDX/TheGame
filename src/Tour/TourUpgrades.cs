@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
+using Gnomeworks.World;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // Automated checks of 0.15 building upgrades, the sawmill, entrances and the new mine / storehouse models
 // (rules in src/Game/Upgrades.cs, Sawmill.cs, Entrances.cs; authority in src/Net/GameAuthority.Upgrades.cs):

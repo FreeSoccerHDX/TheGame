@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.31 script API for chat commands and rich chat (docs/MODDING.md "Chat-Befehle"):
 //   game.register_command({ name = "tanz", description = "…", usage = "/tanz [Stil]", aliases = {"dance"},

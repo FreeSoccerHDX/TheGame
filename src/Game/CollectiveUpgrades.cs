@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.40 collective upgrades (research "Bauplanung", school): the town centre's tab "Ausbauten" lists the team's buildings by
 // type, upgrade line and level (Groups) and orders many upgrades with one command (CollectiveUpgradeCommand). The whole

@@ -1,6 +1,6 @@
 using Godot;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.34: drawing and click order inside the HUD. Children later in the tree are drawn on top and get the mouse first,

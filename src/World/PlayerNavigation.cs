@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// Pathfinding for click-to-move (roadmap stage 30). Every walking target of a click (ground,
@@ -211,7 +211,7 @@ public partial class PlayerCharacter
     void AdvanceSearch()
     {
         if (_search == null) return;
-        using var prof = ModularSandbox.Game.Profiler.Scope("hero.path"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("hero.path"); // 0.15 profiler
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         bool done;
         double ms;

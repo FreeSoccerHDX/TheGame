@@ -5,7 +5,7 @@ Für Leute, die einen dedizierten Server oder eine Host-Welt betreuen. Technik d
 
 ## Start
 
-0.35: Mit der fertigen Version (Release-Paket `ModularSandbox-<Version>-windows.zip` bzw. `-linux.zip`) braucht der
+0.35: Mit der fertigen Version (Release-Paket `Gnomeworks-<Version>-windows.zip` bzw. `-linux.zip`) braucht der
 Server weder Godot noch .NET:
 
 ```
@@ -13,19 +13,19 @@ Server starten.cmd [--config=<server.json>] [--world=<Name>] [--port=7777] ...  
 ./start-server.sh  [--config=<server.json>] [--world=<Name>] [--port=7777] ...     (Linux, im Spielordner)
 ```
 
-Beide Skripte starten das Spiel ohne Fenster als Server (`ModularSandbox.console.exe` bzw. `ModularSandbox.x86_64`
+Beide Skripte starten das Spiel ohne Fenster als Server (`Gnomeworks.console.exe` bzw. `Gnomeworks.x86_64`
 mit `--headless -- --server --no-restart` und den übergebenen Schaltern), starten es nach `/restore` (Exit-Code 75)
 neu und laden das Spiel von GitHub, wenn es neben dem Skript fehlt (siehe „Linux / Ubuntu“). Direkt aufgerufen:
 
 ```
-ModularSandbox.console.exe --headless -- --server [--config=<server.json>]                     (Windows)
-./ModularSandbox.x86_64 --headless -- --server [--config=<server.json>]                        (Linux)
+Gnomeworks.console.exe --headless -- --server [--config=<server.json>]                     (Windows)
+./Gnomeworks.x86_64 --headless -- --server [--config=<server.json>]                        (Linux)
 Godot_v4.7.2-stable_mono_win64_console.exe --headless --path <Quellordner> -- --server ...     (Quellcode)
 ```
 
 * Ohne `--config` liegt `server.json` neben dem Ordner `Saves`, also unter Windows in
-  `%APPDATA%\ModularSandbox\server.json`, unter Linux in `~/.local/share/ModularSandbox/server.json`
-  (bzw. `$XDG_DATA_HOME/ModularSandbox`). Fehlt die Datei, schreibt der Server sie beim ersten Start mit den
+  `%APPDATA%\Gnomeworks\server.json`, unter Linux in `~/.local/share/Gnomeworks/server.json`
+  (bzw. `$XDG_DATA_HOME/Gnomeworks`). Fehlt die Datei, schreibt der Server sie beim ersten Start mit den
   Standardwerten. Ein Update des Spielordners lässt diese Dateien unberührt.
 * Schalter auf der Kommandozeile gehen vor (`--world=`, `--port=`, `--bind=`, `--max-players=`), sonst
   gilt die Datei.
@@ -170,7 +170,7 @@ In der Pause fallen die Zeitplan-Sicherungen weg (der Stand ändert sich nicht).
 ## Plattformen und Pfade
 
 * Alle Pfade gehen durch .NET bzw. Godot und vertragen Leerzeichen und Umlaute (Benutzername
-  „Jürgen“, Ordner „Spielstände“). Das Spiel schreibt nur nach `user://` (`%APPDATA%\ModularSandbox`),
+  „Jürgen“, Ordner „Spielstände“). Das Spiel schreibt nur nach `user://` (`%APPDATA%\Gnomeworks`),
   nicht nach „Dokumente“; ein von OneDrive umgeleiteter Dokumente-Ordner spielt also keine Rolle.
   Liegt der Spielordner selbst in OneDrive, „Immer auf diesem Gerät behalten“ einstellen, sonst lädt
   der erste Start alle Dateien nach.
@@ -187,19 +187,19 @@ braucht nur glibc ab 2.28 (Ubuntu 20.04 und neuer, Debian 10 und neuer) und die 
 ```sh
 sudo apt install libicu74 curl unzip        # Ubuntu 24.04; 22.04: libicu70, 20.04: libicu66
 sudo useradd -m -s /bin/bash sandbox        # eigener Benutzer für den Server (empfohlen)
-sudo -u sandbox mkdir -p /home/sandbox/server && cd /home/sandbox/server
+sudo -u sandbox mkdir -p /home/gnomeworks/server && cd /home/sandbox/server
 sudo -u sandbox wget https://github.com/FreeSoccerHDX/TheGame/releases/latest/download/start-server.sh
 sudo -u sandbox chmod +x start-server.sh
 sudo -u sandbox ./start-server.sh --world=Server --port=7777
 ```
 
-* `start-server.sh` lädt beim ersten Start `ModularSandbox-<Version>-linux.zip` der neuesten Version (curl oder
+* `start-server.sh` lädt beim ersten Start `Gnomeworks-<Version>-linux.zip` der neuesten Version (curl oder
   wget), entpackt sie (unzip, python3 oder bsdtar) neben sich und startet den Server. Eine bestimmte Version:
-  `MS_VERSION=0.35.0 ./start-server.sh`; ein Paket von der Platte oder einem Spiegel: `MS_ZIP=/pfad/zum.zip`.
+  `GW_VERSION=0.35.0 ./start-server.sh`; ein Paket von der Platte oder einem Spiegel: `GW_ZIP=/pfad/zum.zip`.
   Solange das Repository privat ist, braucht der Download `GITHUB_TOKEN=<Token> ./start-server.sh` (mit curl).
-* Update des Servers: Server beenden, die Programmdateien löschen (`ModularSandbox.x86_64`, `ModularSandbox.pck`,
-  `data_ModularSandbox_linuxbsd_x86_64/`) und `start-server.sh` wieder starten – oder das neue Zip darüber entpacken.
-  Welt, `server.json` und Sicherungen liegen in `~/.local/share/ModularSandbox` und bleiben.
+* Update des Servers: Server beenden, die Programmdateien löschen (`Gnomeworks.x86_64`, `Gnomeworks.pck`,
+  `data_Gnomeworks_linuxbsd_x86_64/`) und `start-server.sh` wieder starten – oder das neue Zip darüber entpacken.
+  Welt, `server.json` und Sicherungen liegen in `~/.local/share/Gnomeworks` und bleiben.
 * Konsole: Befehle über die Standardeingabe (`players`, `say Hallo`, `stop`). Im Hintergrund mit Konsole:
   `tmux new -s sandbox ./start-server.sh`, später `tmux attach -t sandbox`. **Strg+C** speichert und beendet.
 * Pfade unterscheiden Groß- und Kleinschreibung: Mod-Ids und Dateinamen in `data/` müssen genau passen.
@@ -208,7 +208,7 @@ sudo -u sandbox ./start-server.sh --world=Server --port=7777
   Firewall/Sicherheitsgruppe), und am Router UDP 7777 an den Server weiterleiten.
 
 **systemd** (Neustart nach Absturz und nach `/restore`, Start beim Hochfahren). Das Paket enthält die Vorlage
-`modsandbox.service`:
+`gnomeworks.service`:
 
 ```
 [Unit]
@@ -217,9 +217,9 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-User=sandbox
-WorkingDirectory=/home/sandbox/server
-ExecStart=/home/sandbox/server/ModularSandbox.x86_64 --headless -- --server --no-console --no-restart
+User=gnomeworks
+WorkingDirectory=/home/gnomeworks/server
+ExecStart=/home/gnomeworks/server/Gnomeworks.x86_64 --headless -- --server --no-console --no-restart
 Restart=on-failure
 RestartForceExitStatus=75
 KillSignal=SIGINT
@@ -230,9 +230,9 @@ WantedBy=multi-user.target
 ```
 
 ```sh
-sudo cp modsandbox.service /etc/systemd/system/      # Pfade und Benutzer darin anpassen
-sudo systemctl daemon-reload && sudo systemctl enable --now modsandbox
-journalctl -u modsandbox -f                          # Log
+sudo cp gnomeworks.service /etc/systemd/system/      # Pfade und Benutzer darin anpassen
+sudo systemctl daemon-reload && sudo systemctl enable --now gnomeworks
+journalctl -u gnomeworks -f                          # Log
 ```
 
 `SIGINT` (wie Strg+C) speichert und legt die Sicherung `beenden` an; Exit-Code 75 nach `/restore` startet den
@@ -241,9 +241,9 @@ Spiel als Admin.
 
 ### Linux aus dem Quellcode
 
-* Godot 4.7.2 .NET (x86_64) und das .NET-10-SDK; einmal `dotnet build ModularSandbox.csproj` und
+* Godot 4.7.2 .NET (x86_64) und das .NET-10-SDK; einmal `dotnet build Gnomeworks.csproj` und
   `godot --headless --path . --import`, dann `godot --headless --path . -- --server ...`; der systemd-Dienst
-  startet dann `ExecStart=/opt/godot/godot --headless --path /opt/modsandbox -- --server --no-console --no-restart`.
+  startet dann `ExecStart=/opt/godot/godot --headless --path /opt/gnomeworks -- --server --no-console --no-restart`.
 
 ### Windows
 

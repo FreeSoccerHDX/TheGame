@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.14: health bars over the heroes. Vitals go only to their owner (VitalsEvent); everybody else needs the
 // health of the other heroes for the bar over their heads. The authority looks at every hero's health four times

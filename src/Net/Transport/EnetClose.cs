@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Godot;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 /// <summary>
 /// Closing an ENet connection without losing the last message (Bye). ENetMultiplayerPeer.Close()

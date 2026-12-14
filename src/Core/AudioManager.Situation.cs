@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.Core;
+namespace Gnomeworks.Core;
 
 /// <summary>
 /// 0.19 situation audio (roadmap stage 49 part 2, concept 15.4). While a game runs (Main.AudioHandles):
@@ -197,7 +197,7 @@ public partial class AudioManager
     /// <summary>Music state, ambience targets and loop emitters from the running game (4 Hz).</summary>
     void ReadSituation()
     {
-        var (world, session, dayNight) = GetParent() is ModularSandbox.Main main ? main.AudioHandles() : (null, null, null);
+        var (world, session, dayNight) = GetParent() is Gnomeworks.Main main ? main.AudioHandles() : (null, null, null);
         _inGame = world?.Player != null && session != null;
         if (!_inGame)
         {

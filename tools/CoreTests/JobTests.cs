@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>Job board (0.12): storage capacity, resting on a full store, job choice, carrying, workplaces, sync.</summary>
 public static class JobTests
@@ -406,7 +406,7 @@ public static class JobTests
 
         // Migration of the 0.12 scale: Aus/Niedrig/Normal/Hoch = 0..3 keep their names.
         Assert.Equal("0 2 3 4", string.Join(" ", new[] { 0, 1, 2, 3 }.Select(JobRules.MigrateFrom012)), "0.12 -> 0.13 values");
-        string folder = Path.Combine(Path.GetTempPath(), "ms_jobs_migrate_" + Guid.NewGuid().ToString("N"));
+        string folder = Path.Combine(Path.GetTempPath(), "gw_jobs_migrate_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try
         {

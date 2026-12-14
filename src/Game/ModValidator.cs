@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.18 (roadmap stage 44): checks the data files of the active mods against the known schemas of
 // the game's data files: broken JSON, entries without id, missing required fields, references to

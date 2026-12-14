@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.16 where the caves lie (roadmap stage 40). Deterministic from the world seed, computed the same way on the
 // server and every client, so nothing of it travels over the network:

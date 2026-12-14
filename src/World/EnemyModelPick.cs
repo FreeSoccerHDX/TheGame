@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Godot;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.40 (playtest): what a click on an enemy means. Every visible part of the model (head, torso, arms, weapon) in its
 // current pose counts, so the pick shape always follows the size of the model: bat, wolf, rider, ram and the 3 m troll.

@@ -1,7 +1,7 @@
 using System;
 using System.Globalization;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // Day/night cycle and weather stage 1 (roadmap stage 29). Godot-free: compiled into tools/CoreTests.
 // The world owner (single player, host, dedicated server) advances the WorldClock in

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.36 store history (playtest: "Lager-Verlaufs-Graph, Stufe Handwerk"): after the research "Lagerbuch" (tech.stock_history,
 // age "Handwerk", town centre) the town centre window shows, for any ware of the stockpile, its amount over the last 5, 10

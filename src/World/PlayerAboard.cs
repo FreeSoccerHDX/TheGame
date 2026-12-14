@@ -1,11 +1,11 @@
 using System;
 using System.Linq;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.40 (agent W) the own hero aboard a ship: while the boat store lists him in a ship (BoatHero.Net = own net id) the
 // figure is hidden (BoatView draws him on his seat) and its position is the drawn ship's, so camera, terrain loading,

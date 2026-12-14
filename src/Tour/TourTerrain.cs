@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.World;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // Terrain shape for building (0.13): single-player tour step "terrain".
 public partial class Main
@@ -190,7 +190,7 @@ public partial class Main
         }
         string problem = menu.PlaceAt(sp.X, sp.Z);
         await WaitFor(() => store.All.Any(b => b.Def == def.Id && b.X == sp.X && b.Z == sp.Z), 3);
-        menu.SetMode(ModularSandbox.UI.BuildMenu.Mode.None);
+        menu.SetMode(Gnomeworks.UI.BuildMenu.Mode.None);
         menu.Close();
         await Frames(3);
         var built = store.All.FirstOrDefault(b => b.Def == def.Id && b.X == sp.X && b.Z == sp.Z);

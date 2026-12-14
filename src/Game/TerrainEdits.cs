@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.14 terrain edits: player changes of the ground height on top of the generator ("Rampe graben").
 // Godot-free. A TerrainEdit describes a shape (for now only "ramp": a straight corridor between two

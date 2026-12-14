@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>Quadtree tile address. Level 0 = one 32×32 chunk; each level doubles the edge length.</summary>
 public readonly record struct TileKey(int Level, int X, int Z)
@@ -246,7 +246,7 @@ public static class TileBuilder
         double x0 = Math.Floor(x), z0 = Math.Floor(z);
         float fx = (float)(x - x0), fz = (float)(z - z0);
         float h = SurfaceOf(fx, fz, gen.Height(x0, z0), gen.Height(x0 + 1, z0), gen.Height(x0, z0 + 1), gen.Height(x0 + 1, z0 + 1));
-        return ModularSandbox.Game.PierDecks.Shown?.Raise(x, z, h) ?? h; // 0.40: the deck of a pier (src/Game/Piers.cs)
+        return Gnomeworks.Game.PierDecks.Shown?.Raise(x, z, h) ?? h; // 0.40: the deck of a pier (src/Game/Piers.cs)
     }
 
     /// <summary>0.40: the height within a 1 m cell from its corners a (x0, z0), b (x1, z0), c (x0, z1), d (x1, z1) (also SurfaceMemo).</summary>

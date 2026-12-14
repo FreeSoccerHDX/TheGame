@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.37 bigger buildings (playtest: "Alle Gebäude sollten 1,5–2x größer werden, vor allem Häuser und Lager 2x so groß"):
 // data/buildings.json carries the new footprints (houses and the Lager 4×4, the other former 2×2 village buildings 3×3,

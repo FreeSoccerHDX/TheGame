@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.16 hero progression (roadmap stages 38-39): experience and levels, skill trees and active abilities from
 // data/skills.json, and the progress state of one hero (HeroProgress: experience, learned skill nodes, worn

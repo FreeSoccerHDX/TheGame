@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.39 payments (rules and texts: src/Game/PayRules.cs): building, upgrade, training and the other village payments a
 // player orders take the stockpile first and the rest from his backpack, all or nothing. Upgrades also use what lies in

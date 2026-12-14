@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json.Serialization;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.40 harbour, passengers and landing (agent W), Godot-free: HarbourRules and ShipyardState (Building.Ships, the queue of
 // ordered ships), ShipTexts, and ShoreRules – the place beside a ship where people get on and off (shared by the authority

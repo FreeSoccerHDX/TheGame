@@ -1,6 +1,6 @@
 using Godot;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>Shared theme and small widget helpers for the code-built UI.</summary>
 public static class UiTheme

@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.14 enemies and combat (roadmap stage 33). Godot-free: the authority (GameAuthority.Combat.cs) runs the
 // enemies as units of the hostile team (same UnitStore, same 30 Hz / coarse simulation as the workers),

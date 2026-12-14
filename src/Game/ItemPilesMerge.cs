@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.40 (agent L): piles lying close together become one, so a battlefield or a clearing does not leave thousands of them.
 // Nothing ever despawns: every item is kept with its count (and wear). Only the authority merges; the mirrors get the usual

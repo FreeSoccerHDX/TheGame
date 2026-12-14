@@ -1,6 +1,6 @@
 using System;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 /// <summary>Music states of stage 49 (concept 15.4 "Situationen"): calm, danger (enemies near the hero), cave.</summary>
 public enum MusicMood { Calm, Danger, Cave }

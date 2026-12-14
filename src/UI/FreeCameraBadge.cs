@@ -1,9 +1,9 @@
 using System.Linq;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.World;
+using Gnomeworks.Core;
+using Gnomeworks.World;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// Small HUD badge (0.13) while the free camera is on: "Freie Kamera (Z) · WASD bewegt die Kamera · Z/H zurück zum Helden",
@@ -42,7 +42,7 @@ public partial class FreeCameraBadge : PanelContainer
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("ui"); // 0.15 profiler
         var rig = _world != null && IsInstanceValid(_world) ? _world.Rig : null;
         bool on = rig != null && rig.FreeMode;
         if (Visible != on) Visible = on;

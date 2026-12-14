@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.37 camera points (CameraFocusRules, GameAuthority.CameraFocus.cs, MainCameraFocus.cs): tour step "camview" and
 // multiplayer step "camview". What the camera looks at runs the exact simulation and (guests) is synced five times a

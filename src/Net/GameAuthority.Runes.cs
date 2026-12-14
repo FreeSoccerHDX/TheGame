@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.16 attributes and runes (roadmap stages 35-36). The authority keeps the rune slots of every hero in
 // Heroes (HeroStore, by stable player id, saved as entities/heroes.json), validates SocketRuneCommand /

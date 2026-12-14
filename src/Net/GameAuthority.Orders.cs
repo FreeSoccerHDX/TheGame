@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.13: workers sent to a finished workplace by the player (UnitOrderCommand Build on a field, mill, mine …)
 // are employed there at once. Before, the order only walked them next to the building, where they stood idle

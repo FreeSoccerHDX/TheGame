@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.World;
 using static System.FormattableString;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.35 terrain levels, multiplayer checks (group "terrain35", tools/mp_test.ps1): every role logs the ground around the
 // world spawn (generator 3 plus the synced terrain edits) so the test can compare host and clients; the guest walks
@@ -142,7 +142,7 @@ public partial class Main
             menu.PointerOverride = null;
             Building Found() => cell is { } fc ? _session.Buildings.All.FirstOrDefault(b => b.Def == def.Id && b.X == fc.X && b.Z == fc.Z) : null;
             await WaitFor(() => !InGame || Found() != null, 5);
-            menu.SetMode(ModularSandbox.UI.BuildMenu.Mode.None);
+            menu.SetMode(Gnomeworks.UI.BuildMenu.Mode.None);
             menu.Close();
             var mine = Found();
             bool set = await WaitFor(() => !InGame || mine != null && _world.Buildings.NodeOf(mine.Id)?.FindChild("CliffSet", true, false) != null, 5);

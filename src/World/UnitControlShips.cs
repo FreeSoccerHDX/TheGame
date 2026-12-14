@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.40 (agent W) ships in the selection: a left click selects an own ship (Shift: several), a right click on the water
 // sends the selected ships there, a right click on a ship lets the selected units – without a selection the hero – go

@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.World;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 // 0.40 (agent L): the cost of build mode per frame (docs/PERFORMANCE.md). Measured before: every building in the hand about
 // 2 ms a frame, a wall line of 40 cells 26 ms, and the cost labels of all cards were rebuilt at every change of the stock

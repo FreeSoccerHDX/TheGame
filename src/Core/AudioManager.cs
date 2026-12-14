@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using Godot;
-using ModularSandbox.World;
+using Gnomeworks.World;
 
-namespace ModularSandbox.Core;
+namespace Gnomeworks.Core;
 
 /// <summary>Sound ids (file names without extension in res://assets/audio/sfx/).</summary>
 public static class Sfx
@@ -290,7 +290,7 @@ public partial class AudioManager : Node
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("audio"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("audio"); // 0.15 profiler
         UpdateFade((float)delta);
         FollowCamera();
         UpdateSituation((float)delta); // 0.19 music state, ambience layers, building loops (AudioManager.Situation.cs)

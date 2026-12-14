@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using Godot;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <param name="Needs">Hunger and thirst on (0.11 world setting; the dialog's default is off).</param>
 /// <param name="Enemies">0.14 world option "Gegner" as an EnemyModes key ("off", "peaceful", "normal", "strong").</param>
@@ -11,8 +11,8 @@ namespace ModularSandbox.UI;
 /// <param name="SeasonDays">0.19 world option "Jahreszeiten": game days per season.</param>
 /// <param name="WorkerStart">0.30 world option "Arbeiter-Intelligenz": the workers' level at the start (0..2, default 2).</param>
 /// <param name="MapType">0.40 world option "Kartentyp" as a MapTypes key.</param>
-public sealed record NewWorldRequest(string Name, string SeedText, int Width, int Height, bool Needs = false, string Enemies = "normal", ModularSandbox.Game.ModSelection Mods = null,
-    string Events = "normal", int SeasonDays = ModularSandbox.Game.SeasonRules.DefaultSeasonDays, int WorkerStart = ModularSandbox.Game.IntelligenceRules.BaseLevel,
+public sealed record NewWorldRequest(string Name, string SeedText, int Width, int Height, bool Needs = false, string Enemies = "normal", Gnomeworks.Game.ModSelection Mods = null,
+    string Events = "normal", int SeasonDays = Gnomeworks.Game.SeasonRules.DefaultSeasonDays, int WorkerStart = Gnomeworks.Game.IntelligenceRules.BaseLevel,
     string MapType = "continent");
 
 /// <summary>Create-world form: name, seed, size presets or separate width/height (K36).</summary>
@@ -23,7 +23,7 @@ public partial class NewWorldDialog : Control
     /// <summary>0.18: button "Mods wählen …" (Main opens the mod manager for the new world).</summary>
     public event Action ModsRequested;
     /// <summary>0.18: the mods chosen for the new world (null = the default profile).</summary>
-    public ModularSandbox.Game.ModSelection Mods { get; private set; }
+    public Gnomeworks.Game.ModSelection Mods { get; private set; }
 
     // Sizes from concept chapter 3 (cells, 1 cell = 1 m).
     static readonly (string Label, int W, int H)[] Presets =
@@ -118,8 +118,8 @@ public partial class NewWorldDialog : Control
         // 0.14: enemies (wolves, bandit camps); default Normal.
         _enemies = new OptionButton { Name = "Enemies", SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.None };
         _enemies.AddThemeFontSizeOverride("font_size", 17);
-        foreach (var m in ModularSandbox.Game.EnemyModes.All) _enemies.AddItem(ModularSandbox.Game.EnemyModes.Label(m));
-        _enemies.Select((int)ModularSandbox.Game.EnemyMode.Normal);
+        foreach (var m in Gnomeworks.Game.EnemyModes.All) _enemies.AddItem(Gnomeworks.Game.EnemyModes.Label(m));
+        _enemies.Select((int)Gnomeworks.Game.EnemyMode.Normal);
         _enemies.TooltipText = "Aus: keine Gegner · Friedlich: nur scheue Wölfe · Normal: Wolfsrudel und ein Banditenlager · Stark: mehr und stärkere Gegner";
         AddRow(grid, "Gegner", _enemies);
 
@@ -148,14 +148,14 @@ public partial class NewWorldDialog : Control
         // 0.18: how often random world events happen; default Normal.
         _events = new OptionButton { Name = "Events", SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.None };
         _events.AddThemeFontSizeOverride("font_size", 17);
-        foreach (var k in ModularSandbox.Game.EventIntensities.All) _events.AddItem(ModularSandbox.Game.EventIntensities.Label(k));
-        _events.Select(Array.IndexOf(ModularSandbox.Game.EventIntensities.All, ModularSandbox.Game.EventIntensities.Normal));
+        foreach (var k in Gnomeworks.Game.EventIntensities.All) _events.AddItem(Gnomeworks.Game.EventIntensities.Label(k));
+        _events.Select(Array.IndexOf(Gnomeworks.Game.EventIntensities.All, Gnomeworks.Game.EventIntensities.Normal));
         _events.TooltipText = "Wie oft zufällige Ereignisse geschehen · Aus: keine zufälligen Ereignisse (Folgen schon begonnener Ereignisketten laufen weiter)";
         AddRow(grid, "Ereignisse", _events);
         // 0.30: worker intelligence at the start; default level 2 (the job board) as in every earlier world.
         _workerStart = new OptionButton { Name = "WorkerStart", SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.None };
         _workerStart.AddThemeFontSizeOverride("font_size", 17);
-        foreach (int l in WorkerStarts) _workerStart.AddItem(ModularSandbox.Game.IntelligenceRules.LevelText(l) + (l == ModularSandbox.Game.IntelligenceRules.BaseLevel ? " (Standard)" : ""));
+        foreach (int l in WorkerStarts) _workerStart.AddItem(Gnomeworks.Game.IntelligenceRules.LevelText(l) + (l == Gnomeworks.Game.IntelligenceRules.BaseLevel ? " (Standard)" : ""));
         _workerStart.Select(0);
         _workerStart.TooltipText = "Wie selbstständig die Arbeiter am Anfang sind. Stufe 2: suchen sich Arbeit selbst · Stufe 1: wiederholen nur Befehle · "
             + "Stufe 0: führen nur einzelne Befehle aus. Höhere Stufen erforscht das Dorf im Dorfzentrum.";
@@ -236,14 +236,14 @@ public partial class NewWorldDialog : Control
         _name.Text = suggestedName;
         _seed.Text = "";
         _emptySeed = RandomSeed(); // 0.40
-        _map.Select(ModularSandbox.Game.MapType.Continent); // 0.40
+        _map.Select(Gnomeworks.Game.MapType.Continent); // 0.40
         _size.Select(DefaultPreset);
         ApplyPreset(DefaultPreset);
         _needs.ButtonPressed = false;
-        _enemies.Select((int)ModularSandbox.Game.EnemyMode.Normal);
+        _enemies.Select((int)Gnomeworks.Game.EnemyMode.Normal);
         _seasons.Select(1);
         SetMods(null);
-        _events.Select(Array.IndexOf(ModularSandbox.Game.EventIntensities.All, ModularSandbox.Game.EventIntensities.Normal)); // 0.18
+        _events.Select(Array.IndexOf(Gnomeworks.Game.EventIntensities.All, Gnomeworks.Game.EventIntensities.Normal)); // 0.18
         _workerStart.Select(0); // 0.30
         _error.Visible = false;
         Visible = true;
@@ -252,7 +252,7 @@ public partial class NewWorldDialog : Control
     }
 
     /// <summary>Used by the automated test run (<paramref name="needs"/>: hunger and thirst, on for the tour's vitals checks).</summary>
-    public void Fill(string name, string seed, int preset, bool needs = true, ModularSandbox.Game.MapType map = ModularSandbox.Game.MapType.Continent)
+    public void Fill(string name, string seed, int preset, bool needs = true, Gnomeworks.Game.MapType map = Gnomeworks.Game.MapType.Continent)
     {
         _map.Select(map); // 0.40
         _needs.ButtonPressed = needs;
@@ -274,20 +274,20 @@ public partial class NewWorldDialog : Control
         }
         string seed = _seed.Text.Trim();
         if (seed.Length == 0) seed = _emptySeed; // 0.40: the world of the preview
-        int min = ModularSandbox.Game.MapTypes.MinSize(_map.Selected); // 0.40
+        int min = Gnomeworks.Game.MapTypes.MinSize(_map.Selected); // 0.40
         if (_width.Value < min || _height.Value < min)
         {
-            _error.Text = $"„{ModularSandbox.Game.MapTypes.Label(_map.Selected)}“ braucht mindestens {UiTheme.Number(min)} × {UiTheme.Number(min)} m.";
+            _error.Text = $"„{Gnomeworks.Game.MapTypes.Label(_map.Selected)}“ braucht mindestens {UiTheme.Number(min)} × {UiTheme.Number(min)} m.";
             _error.Visible = true;
             return;
         }
         CreateRequested?.Invoke(new NewWorldRequest(name, seed, (int)_width.Value, (int)_height.Value, _needs.ButtonPressed,
-            ModularSandbox.Game.EnemyModes.Key(ModularSandbox.Game.EnemyModes.All[Math.Max(0, _enemies.Selected)]), Mods?.Clone(),
-            _events.Selected >= 0 && _events.Selected < ModularSandbox.Game.EventIntensities.All.Length
-                ? ModularSandbox.Game.EventIntensities.All[_events.Selected] : ModularSandbox.Game.EventIntensities.Normal, // 0.18
+            Gnomeworks.Game.EnemyModes.Key(Gnomeworks.Game.EnemyModes.All[Math.Max(0, _enemies.Selected)]), Mods?.Clone(),
+            _events.Selected >= 0 && _events.Selected < Gnomeworks.Game.EventIntensities.All.Length
+                ? Gnomeworks.Game.EventIntensities.All[_events.Selected] : Gnomeworks.Game.EventIntensities.Normal, // 0.18
             SeasonLengths[Math.Clamp(_seasons.Selected, 0, SeasonLengths.Length - 1)].Days, // 0.19
             WorkerStarts[Math.Clamp(_workerStart.Selected, 0, WorkerStarts.Length - 1)], // 0.30
-            ModularSandbox.Game.MapTypes.Key(_map.Selected))); // 0.40
+            Gnomeworks.Game.MapTypes.Key(_map.Selected))); // 0.40
     }
 
     void ApplyPreset(int index)
@@ -317,7 +317,7 @@ public partial class NewWorldDialog : Control
     void UpdatePreview()
     {
         string seed = _seed.Text.Trim();
-        _map.Show(ModularSandbox.Core.SaveSystem.SeedFromText(seed.Length == 0 ? _emptySeed : seed), (int)_width.Value, (int)_height.Value);
+        _map.Show(Gnomeworks.Core.SaveSystem.SeedFromText(seed.Length == 0 ? _emptySeed : seed), (int)_width.Value, (int)_height.Value);
     }
 
     internal Rect2 PanelRect => _box.GetParent().GetParent<Control>().GetGlobalRect();
@@ -332,11 +332,11 @@ public partial class NewWorldDialog : Control
     internal MapTypeBox MapBox => _map;
 
     /// <summary>0.18: the mods for the new world (null = default profile); updates the summary line.</summary>
-    public void SetMods(ModularSandbox.Game.ModSelection selection)
+    public void SetMods(Gnomeworks.Game.ModSelection selection)
     {
         Mods = selection;
-        var r = ModularSandbox.Core.ModLoader.Preview(selection ?? ModularSandbox.Core.ModLoader.Profile);
-        int errors = r.Entries.Count(e => e.Status == ModularSandbox.Game.ModStatus.Error && e.Enabled);
+        var r = Gnomeworks.Core.ModLoader.Preview(selection ?? Gnomeworks.Core.ModLoader.Profile);
+        int errors = r.Entries.Count(e => e.Status == Gnomeworks.Game.ModStatus.Error && e.Enabled);
         string list = r.Active.Count == 0 ? "keine" : string.Join(", ", r.Active.Select(m => $"{m.Manifest.Name} {m.Manifest.Version}"));
         _mods.Text = $"{(selection == null ? "Standard" : "Eigene Auswahl")} · {r.Active.Count} aktiv{(errors > 0 ? $" · {errors} mit Fehlern" : "")}";
         _mods.TooltipText = $"Aktiv: {list}\nLadereihenfolge: {r.OrderText}";

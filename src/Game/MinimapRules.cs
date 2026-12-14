@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.33 corner minimap ("Minikarte") and the waypoint list ("Wegpunkte"): the Godot-free rules (CoreTests).
 // The minimap (src/UI/Minimap.cs) sits in the right HUD column below the compass. It shows the terrain of the big map,

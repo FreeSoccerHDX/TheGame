@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>0.13: the durability bar under the icon of a used tool (inventory, chest and worker slots).</summary>
 public static class DurabilityBar

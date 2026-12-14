@@ -1,6 +1,6 @@
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.16 attributes (roadmap stage 35): the hero's own movement, gathering and swing speed follow the
 // attributes the modifier pipeline computes from research and socketed runes (HeroStats, the same rules the

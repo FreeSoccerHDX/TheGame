@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // Crafting at a station building (workbench, campfire; 0.10). Every building with a "station"
 // (BuildingDef.Station) that is not a machine has its own order queue: a player in reach orders

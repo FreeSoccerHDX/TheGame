@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.39 materials (agent D): tour step and MP group "materials39". Soldiers and upgrades are paid from the stockpile, the
 // rest from the player's backpack (never the equipped weapon), the windows say the same and name the places; builders
@@ -49,7 +49,7 @@ public partial class Main
         }
         Building Put(string def, int x, int z, float? construction = null)
         {
-            var b = new Building { Def = def, X = x, Z = z, Owner = ModularSandbox.Core.GameSettings.Current.PlayerId, Team = team, Construction = construction };
+            var b = new Building { Def = def, X = x, Z = z, Owner = Gnomeworks.Core.GameSettings.Current.PlayerId, Team = team, Construction = construction };
             if (BuildingDatabase.Get(def)?.StorageSlots > 0) b.Storage = new List<SlotData>();
             b = store.Add(b);
             _authority.Sink?.Broadcast(new BuildingUpsertEvent(b.Clone(), 0));

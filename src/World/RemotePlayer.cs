@@ -1,8 +1,8 @@
 using System;
 using Godot;
-using ModularSandbox.Net;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// Figure of another player: a <see cref="CharacterModel"/> in the player's colour, moved by
@@ -173,7 +173,7 @@ public partial class RemotePlayer : Node3D
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("remotes"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("remotes"); // 0.15 profiler
         if (ProcessDeath((float)delta)) return; // 0.14 (PlayerDeathRemote.cs)
         if (!Motion.HasState) return;
         if (!_placed) Visible = true;

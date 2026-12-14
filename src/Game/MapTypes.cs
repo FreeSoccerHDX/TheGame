@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.40 map types ("Kartentyp" in "Neue Welt"): the large-scale shape of a world. The type is part of the world
 // (world_config.json "mapType", WorldInfo.MapType for clients, server.json "mapType" / --map for a new server world);

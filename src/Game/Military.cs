@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.30 military (roadmap stages 51-54, "Phase 11 – Militär"). Godot-free rules shared by the authority
 // (GameAuthority.Military.cs), the views, the troop window and the core tests.

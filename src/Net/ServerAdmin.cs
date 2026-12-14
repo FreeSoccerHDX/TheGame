@@ -6,7 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.19 (roadmap stage 48): server configuration, roles, bans and the admin command parser.
 // Godot-free (compiled into tools/CoreTests). The authority runs the commands (GameAuthority.Admin.cs);
@@ -89,9 +89,9 @@ public sealed class ServerConfig
         BackupMinutes = double.IsFinite(BackupMinutes) ? Math.Max(0, BackupMinutes) : 0;
         StatusLogSeconds = double.IsFinite(StatusLogSeconds) ? Math.Max(0, StatusLogSeconds) : 0;
         Name ??= "";
-        if (Name == "Modulare Sandbox Server") Name = new ServerConfig().Name; // 0.40: server.json written with the old default name
+        if (Name == "Gnomeworks Server") Name = new ServerConfig().Name; // 0.40: server.json written with the old default name
         World ??= "Server";
-        MapType = ModularSandbox.Game.MapTypes.TryParse(MapType, out var map) ? ModularSandbox.Game.MapTypes.Key(map) : MapType.Trim(); // unknown: reported when a world is created
+        MapType = Gnomeworks.Game.MapTypes.TryParse(MapType, out var map) ? Gnomeworks.Game.MapTypes.Key(map) : MapType.Trim(); // unknown: reported when a world is created
         Bind ??= "";
         Password ??= "";
         Motd ??= "";

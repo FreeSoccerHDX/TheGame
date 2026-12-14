@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.15 worker food: gnomes slowly get hungry and eat real food items. Godot-free (also compiled into
 // CoreTests). Every worker has one food slot (Unit.FoodItem/FoodCount, one item kind) and a hunger

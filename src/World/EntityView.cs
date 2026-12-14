@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// Shows the placed entities of a world (roadmap stage 5 "Test-Entity"): a simple low-poly model
@@ -38,7 +38,7 @@ public partial class EntityView : Node3D
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("entities"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("entities"); // 0.15 profiler
         if (_view == null || (_view.OriginX == _originX && _view.OriginZ == _originZ)) return;
         _originX = _view.OriginX;
         _originZ = _view.OriginZ;

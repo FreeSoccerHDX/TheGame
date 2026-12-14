@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.36 economy (agent G; playtest feedback). Godot-free rules, also compiled into CoreTests; the authority side is
 // src/Net/GameAuthority.Economy36.cs, the window parts src/UI/BuildingSettingsSection.cs and src/UI/StoreUpgradeSection.cs.

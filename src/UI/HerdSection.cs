@@ -1,11 +1,11 @@
 using System;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.World;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.World;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.14 animal husbandry: the herd part of the building window (StorageWindow) of a pasture or chicken coop.
@@ -88,7 +88,7 @@ public partial class HerdSection : PanelContainer
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("ui"); // 0.15 profiler
         if (!Visible || _session == null) return;
         _update -= delta;
         if (_update > 0) return;

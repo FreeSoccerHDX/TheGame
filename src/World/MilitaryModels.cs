@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.30 military: 3D model of the Schießstand (4×3): an open timber shed with a slanted roof at the back
 // (bows on a rack, a barrel of arrows), two straw targets with painted rings in front and a low fence

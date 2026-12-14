@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.36 multiplayer checks of the sync fixes (agent C): a drawn wall line arrives as ONE event with one place sound
 // (BuildingsPlacedEvent), and enemies beyond FastSyncRadius are still reported five times a second, so a guest sees

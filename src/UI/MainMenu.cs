@@ -1,9 +1,9 @@
 using System;
 using System.Linq;
 using Godot;
-using ModularSandbox.Core;
+using Gnomeworks.Core;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// Start screen over the slowly orbiting demo world. Top level: Einzelspieler, Mehrspieler,

@@ -1,4 +1,4 @@
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 /// <summary>
 /// Walking over and jumping onto buildings (0.10). Godot-free. A building's top is its walk-over

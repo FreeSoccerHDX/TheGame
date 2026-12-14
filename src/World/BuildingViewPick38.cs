@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.38 (agent F, playtest "Holzfällerhütte nicht anklickbar"): the pick and highlight box of a building is its footprint
 // box (footprint × def height, as before) joined with the bounds of the drawn model. Since 0.37 the procedural models are

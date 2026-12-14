@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.33 open list (agent E): world events per clan (tour step "clanevents", MP scenario "clanevents" of the events group)
 // and foresters on worker levels 0-1 fetching saplings from felling bags (tour step "foresterbags").

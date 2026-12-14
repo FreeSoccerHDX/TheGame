@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.36 (agent B) buildings: single-player tour step "buildings36" and multiplayer step (group "buildings36",
 // tools/mp_test.ps1). Rules in src/Game/Buildings.cs (BuildAngle), Defense.cs (Wrecked, Flechtzaun); authority in

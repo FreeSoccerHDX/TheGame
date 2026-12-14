@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // Roadmap stage 5: entities in the snapshot, active mods for the join check, and the domain
 // events on the game-wide bus (GameEvents.Bus). The rules call the Publish helpers with one line

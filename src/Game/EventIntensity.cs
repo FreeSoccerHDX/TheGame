@@ -1,4 +1,4 @@
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.18 world option "Ereignisse" (world_config.json "events"): how often random world events are rolled
 // (GameAuthority.EventIntensity scales data/events.json BaseChance). Worlds before 0.18 have no value = Normal.

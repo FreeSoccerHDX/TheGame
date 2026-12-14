@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.14 animal husbandry (rules in src/Game/Herds.cs): models of the pasture (8×8 meadow with a wooden fence,
 // a gate at the front and a trough) and the chicken coop (3×3: a henhouse on short stilts with a fenced run in
@@ -240,7 +240,7 @@ public partial class HerdView : Node3D
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("herds"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("herds"); // 0.15 profiler
         if (_kind == null || _animals.Count == 0 || !IsVisibleInTree()) return;
         Place((float)delta);
         PlaySounds();

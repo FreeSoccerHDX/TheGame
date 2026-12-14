@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// 0.40 (agent L): <see cref="TileBuilder.SurfaceHeight"/> with the heights of the 1 m grid remembered until the terrain

@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.14 "Rampe graben": the player orders a ramp up a cliff band (PlaceRampCommand). It becomes a construction
 // site (building "building.ramp" just before the bottom end, paid like a building, built by workers and the

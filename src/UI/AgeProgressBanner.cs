@@ -1,9 +1,9 @@
 using System;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.World;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.15: a running age advance shown big below the resource bar (ages are big steps): "Aufstieg ins Zeitalter Dorf",

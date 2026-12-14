@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// 0.13 forestry: draws the planted trees of WorldChanges (ResourceState.Plant): growing saplings by
@@ -144,7 +144,7 @@ public partial class PlantedTreeView : Node3D
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("saplings"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("saplings"); // 0.15 profiler
         if (_changes == null || _view?.Generator == null) return;
         _clock += delta;
         if (_view.OriginX != _originX || _view.OriginZ != _originZ)

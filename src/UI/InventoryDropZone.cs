@@ -1,6 +1,6 @@
 using Godot;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// Full-screen drop target behind the inventory panel. Only visible while a slot of the window

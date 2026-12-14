@@ -1,6 +1,6 @@
 using System;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.33 combat timing for the own units (playtest: "my soldiers' and workers' blows land when their swing starts").
 // Like the enemies since 0.32 (CombatRules.WindupSeconds, UnitStrikeEvent): a worker's or soldier's attack on an enemy

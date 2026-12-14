@@ -1,7 +1,7 @@
 using System;
 using Godot;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// The player character (concept 8.1). One control scheme: WASD relative to the camera or a
@@ -17,7 +17,7 @@ public partial class PlayerCharacter : Node3D
     public const float Radius = 0.3f;
     public const float WalkSpeed = 4.2f, RunSpeed = 7.6f, SwimSpeed = 2.0f, SwimFastSpeed = 3.0f;
     /// <summary>Steepest climbable slope as rise per metre (0.35: 40°, WalkRules.MaxGrade; before 48°).</summary>
-    public const float MaxGrade = ModularSandbox.Game.WalkRules.MaxGrade;
+    public const float MaxGrade = Gnomeworks.Game.WalkRules.MaxGrade;
     const float SwimEnterDepth = 1.35f, SwimLeaveDepth = 1.15f;
     const float EdgeMargin = 24f;
     const float WaterLevel = 0f;
@@ -239,7 +239,7 @@ public partial class PlayerCharacter : Node3D
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("hero"); // 0.15 profiler; 0.31 with sub-sections
+        using var prof = Gnomeworks.Game.Profiler.Scope("hero"); // 0.15 profiler; 0.31 with sub-sections
         float dt = (float)delta;
         _time += dt;
         if (UpdateAboard(dt, delta)) // 0.40: the ship carries him (PlayerAboard.cs)
@@ -249,12 +249,12 @@ public partial class PlayerCharacter : Node3D
         }
         Vector2 wish;
         bool sprint, moveInput;
-        using (ModularSandbox.Game.Profiler.Scope("hero.input")) wish = ReadWish(delta, out sprint, out moveInput);
+        using (Gnomeworks.Game.Profiler.Scope("hero.input")) wish = ReadWish(delta, out sprint, out moveInput);
         UpdateLeaving(dt); // 0.40 (PlayerStepAside.cs)
         _leapInput = moveInput; // 0.40: a jump goes over the edge of a wall only with the movement keys (PlayerLevels.cs)
         if (UpdateGathering(dt, delta, moveInput)) wish = Vector2.Zero;
 
-        using (ModularSandbox.Game.Profiler.Scope("hero.move"))
+        using (Gnomeworks.Game.Profiler.Scope("hero.move"))
         {
             float ground = GroundAt(WorldX, WorldZ);
             float depth = WaterLevel - ground;
@@ -284,7 +284,7 @@ public partial class PlayerCharacter : Node3D
             }
         }
 
-        using (ModularSandbox.Game.Profiler.Scope("hero.elevation"))
+        using (Gnomeworks.Game.Profiler.Scope("hero.elevation"))
         {
             UpdateElevation(dt);
             UpdateFacing(dt);
@@ -292,18 +292,18 @@ public partial class PlayerCharacter : Node3D
             UpdateTransform();
         }
 
-        using (ModularSandbox.Game.Profiler.Scope("hero.animate"))
+        using (Gnomeworks.Game.Profiler.Scope("hero.animate"))
         {
             var forward = new Vector2(-Mathf.Sin(Facing), -Mathf.Cos(Facing));
             bool backward = _velocity.Dot(forward) < -0.3f * _velocity.Length();
             _model.Animate(dt, GroundSpeed, Swimming, backward, _working ? _phase : -1f, Airborne);
         }
-        using (ModularSandbox.Game.Profiler.Scope("hero.marker"))
+        using (Gnomeworks.Game.Profiler.Scope("hero.marker"))
         {
             UpdateMarker();
             UpdateDots();
         }
-        using (ModularSandbox.Game.Profiler.Scope("hero.death")) UpdateDeath(dt); // 0.14: defeated: lies down, screen dims (PlayerDeath.cs)
+        using (Gnomeworks.Game.Profiler.Scope("hero.death")) UpdateDeath(dt); // 0.14: defeated: lies down, screen dims (PlayerDeath.cs)
     }
 
     Vector2 ReadWish(double delta, out bool sprint, out bool moveInput)

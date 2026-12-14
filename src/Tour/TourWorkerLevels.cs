@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // Automated checks of 0.30 worker intelligence levels 0-2 (roadmap stage 31): single-player tour step "workerlevels" and
 // the multiplayer step MpWorkerLevels (group "workerlevels", tools/mp_test.ps1).

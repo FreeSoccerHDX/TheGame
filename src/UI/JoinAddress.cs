@@ -1,7 +1,7 @@
 using System;
 using System.Globalization;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// Parses the address typed in "Mehrspieler": <c>host</c>, <c>host:port</c>, <c>[ipv6]</c>,

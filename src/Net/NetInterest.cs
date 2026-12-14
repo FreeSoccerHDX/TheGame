@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.20 network interest management (docs/MULTIPLAYER.md "Interesse", docs/PERFORMANCE.md "0.20").
 //

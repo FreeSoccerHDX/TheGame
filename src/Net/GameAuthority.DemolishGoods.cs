@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.40 goods of a tear-down (playtest: "the player suddenly gets the items instead of the worker who takes it down").
 // The goods belong to whoever does the work, not to whoever gave the order:

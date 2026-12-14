@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.34 (agent E): automated checks of iron (src/Game/IronVeins.cs): single-player tour step "iron" and the
 // multiplayer step (group "iron"). Mining is sped up with DebugMineAdvance / DebugMineCommand.

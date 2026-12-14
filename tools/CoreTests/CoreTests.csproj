@@ -7,7 +7,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
-    <RootNamespace>ModularSandbox.CoreTests</RootNamespace>
+    <RootNamespace>Gnomeworks.CoreTests</RootNamespace>
     <!-- 0.38: test-only counters in the linked sources (e.g. Perlin2D.Evaluations); the game build has none. -->
     <DefineConstants>$(DefineConstants);CORE_TESTS</DefineConstants>
   </PropertyGroup>

@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.World;
+using Gnomeworks.Core;
+using Gnomeworks.World;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>In-game overlay: debug window (F2), compass, control hints and short notifications.</summary>
 public partial class Hud : Control
@@ -160,7 +160,7 @@ public partial class Hud : Control
             return $"Biom: {_world.Generator.BiomeName(x, z)}{state}";
         });
         Debug.AddLine(world, "seed", () => _world == null ? null
-            : $"{ModularSandbox.Game.MapTypes.Label(_world.Generator.Map)} · Seed {_seed} · {UiTheme.Number(_world.Generator.Width)} × {UiTheme.Number(_world.Generator.Depth)} m");
+            : $"{Gnomeworks.Game.MapTypes.Label(_world.Generator.Map)} · Seed {_seed} · {UiTheme.Number(_world.Generator.Width)} × {UiTheme.Number(_world.Generator.Depth)} m");
         Debug.AddLine(game, "time", () =>
         {
             var s = _world?.Session;
@@ -207,7 +207,7 @@ public partial class Hud : Control
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("ui"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("ui"); // 0.15 profiler
         // While a window is open the feed only uses the space below it; the world hover tooltip
         // is hidden while the pointer is over a window or dragging a slot.
         float lowest = 0;

@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.16 hero equipment (roadmap stage 39): items with "category": "equipment" in data/items.json, their slot and
 // modifiers in data/equipment.json. Equipped items are part of the hero's progress (HeroProgress, saved per

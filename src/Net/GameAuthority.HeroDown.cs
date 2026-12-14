@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.14: a defeated hero is not teleported at once. DefeatHero (GameAuthority.Combat.cs) drops his goods and calls
 // StartHeroDown: health 0, a HeroDownEvent(Down) to everybody (the figure falls, a death sound, the owner's

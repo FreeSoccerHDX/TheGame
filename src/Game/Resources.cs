@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text.Json;
-using ModularSandbox.World;
+using Gnomeworks.World;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // CONTRACT. Owner: game-core agent. Signatures are fixed; members may be added.
-// Pure C# (uses ModularSandbox.World.SplitMix64 from Noise.cs, which is pure C#).
+// Pure C# (uses Gnomeworks.World.SplitMix64 from Noise.cs, which is pure C#).
 
 public enum ResourceKind : byte
 {

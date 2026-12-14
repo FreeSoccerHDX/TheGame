@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.37 portals ("Portal", building.portal, 3×3, 0.40: 6×3 with a walk-through gate, build menu "Dorf", age "Dorf"; authority: src/Net/GameAuthority.Portals.cs).
 //

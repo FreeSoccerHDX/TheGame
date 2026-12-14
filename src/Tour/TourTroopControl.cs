@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
+using Gnomeworks.World;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.34 military control: the single-player tour step "troopcontrol" and the multiplayer part of the group "military".
 public partial class Main
@@ -171,7 +171,7 @@ public partial class Main
             units.Select(Array.Empty<long>());
 
             // 4) Rally point: shown while the Kaserne's window is open; moving it, the hero carries the flag.
-            string owner = ModularSandbox.Core.GameSettings.Current.PlayerId;
+            string owner = Gnomeworks.Core.GameSettings.Current.PlayerId;
             var barracks = _session.Buildings.Add(new Building { Def = MilitaryRules.Barracks, X = (int)gx + 6, Z = (int)gz + 6, Team = team, Owner = owner });
             cleanup.Add(barracks.Id);
             var bf = barracks.GetFootprint();

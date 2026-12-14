@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.31 (agent U): the storage of a production building as the window shows it – one entry per item (inputs left,
 // products right) with the count, the stacks it fills and the most it could hold now ("63 / 90"). Before, the

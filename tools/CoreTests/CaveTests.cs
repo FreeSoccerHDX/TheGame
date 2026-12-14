@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.World;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>0.16 caves: data, the room generator (deterministic, connected, boss room reachable), where caves lie in the
 /// world, entering and leaving, waking and sleeping, monsters that stay dead, the boss with its slam, chest, clearing,

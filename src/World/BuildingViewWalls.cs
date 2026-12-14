@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.31 wall joints in the building view: every finished palisade / stone wall segment shows the model of
 // DefenseModels.Joined for its neighbours (WallJoin.Mask over the cells of all walls, gates and towers shown):

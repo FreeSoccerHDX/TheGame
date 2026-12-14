@@ -1,6 +1,6 @@
 using Godot;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// 0.32 camera-relative rain and snow (playtest feedback "rain only falls just above the hero's head when zoomed

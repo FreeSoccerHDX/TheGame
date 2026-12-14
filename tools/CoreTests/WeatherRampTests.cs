@@ -1,10 +1,10 @@
 using System;
 using System.Linq;
 using System.Text.Json;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>0.31: gradual weather: staged ramps (clouds first, storm last), event weather ramps in and out, clients follow.</summary>
 public static class WeatherRampTests

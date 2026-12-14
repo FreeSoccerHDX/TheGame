@@ -1,6 +1,6 @@
 using Godot;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.38 (user: a long notice could not be scrolled and its button was off screen): text in a dialog that can grow

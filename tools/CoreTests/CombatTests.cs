@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>0.14 enemies and combat: data, hero hits (reach, rate, loot), enemy AI (aggro, leash, peaceful), workers
 /// (defend, flee, alarm, death), the hero's defeat, spawn rules and caps, saves and the event range.</summary>

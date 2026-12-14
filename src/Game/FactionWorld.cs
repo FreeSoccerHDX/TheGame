@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.17 where the NPC settlements lie (roadmap stage 42, concept 4.1 step 9 / K11). Deterministic from the world seed,
 // computed the same way on the server and every client, so only the factions' state travels over the network:

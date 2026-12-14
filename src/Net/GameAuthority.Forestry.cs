@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // Forestry (0.13, rules in src/Game/Forestry.cs): saplings are real items. The forester's carriers
 // bring them from the stockpile (buildings.json "inputs"), his worker plants them on free ground in

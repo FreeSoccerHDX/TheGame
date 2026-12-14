@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>0.18 script mods (roadmap stage 46): the Lua-subset interpreter, its sandbox limits, the hooks from the
 /// authority, the validated game API, scripts switched off after errors, the example mods and the manifest field.</summary>

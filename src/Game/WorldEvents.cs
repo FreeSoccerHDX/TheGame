@@ -5,7 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.17 event system and event chains (roadmap stage 43, concept 12.3). Godot-free: the event definitions of
 // data/events.json (moddable like the other data files: mods add or replace entries by id), the pure rules

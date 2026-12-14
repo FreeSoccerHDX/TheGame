@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // Job board rules (0.12, roadmap stage 31): storage capacity per item, job categories and their
 // priorities, scoring of open jobs, rest times. Godot-free (also compiled into CoreTests); the

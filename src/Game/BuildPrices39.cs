@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.39 (user): every building costs twice as much wood ("item.wood" in "cost", data/buildings.json); planks, sticks and
 // stone stay, and upgrades, training and recipes keep their prices. What a tear-down gives back must be what was paid:

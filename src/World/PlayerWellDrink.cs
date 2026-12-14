@@ -1,9 +1,9 @@
 using System;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.31: drinking at a well. A left click on a finished well walks the hero there (StartUsing); Main sends a
 // TownDrinkCommand for the well (MainWell.cs) and the authority raises the water over a few seconds for free

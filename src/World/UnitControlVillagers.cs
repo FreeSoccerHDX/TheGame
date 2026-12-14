@@ -1,9 +1,9 @@
 using System.Linq;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.36 (agent E, playtest feedback): "," cycles through ALL own villagers (workers and soldiers, free or inside a
 // building – asleep in a house, in a mine or workshop) and pans the camera to each; one selected worker takes items

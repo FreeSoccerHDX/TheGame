@@ -1,7 +1,7 @@
 using System;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.16 (agent A): first industry. The steam engine ("Dampfmaschine", age Industrie, research Dampfkraft) is the
 // village's generator: carriers bring logs from the stockpile into its storage ("inputs"), one stoker (workplace)

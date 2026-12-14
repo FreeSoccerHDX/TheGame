@@ -3,13 +3,13 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Core;
+namespace Gnomeworks.Core;
 
 /// <summary>
 /// Finds the data mods (roadmap stage 5) once per process: bundled ones in res://mods/&lt;id&gt;/ and
-/// the player's in user://mods/&lt;id&gt;/ (%APPDATA%\ModularSandbox\mods; --mods=DIR replaces that
+/// the player's in user://mods/&lt;id&gt;/ (%APPDATA%\Gnomeworks\mods; --mods=DIR replaces that
 /// folder, e.g. for tests). GameData passes every data file through <see cref="Merge"/>. Rules
 /// (order, override, hash) are in <see cref="ModRules"/>. Main thread only.
 /// </summary>

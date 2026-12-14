@@ -1,7 +1,7 @@
 using System;
 using Godot;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>Which pause menu to show: own world, own world open to others, or joined someone else's.</summary>
 public enum PauseMode { Single, Host, Client }

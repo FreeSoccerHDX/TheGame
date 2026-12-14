@@ -1,6 +1,6 @@
 using Godot;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>A small one-shot puff of wood dust and chips where a hammer hits a construction site (0.13).</summary>
 public static class SiteDust

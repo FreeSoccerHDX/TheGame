@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 3D model of the Werkzeugmacher (0.15 toolmaking, ToolMakingRules.Toolmaker, 2×2): an open lean-to shed on
 // four posts with a plank roof, a stone-topped work bench with a hammer and a half-made axe head, a chopping

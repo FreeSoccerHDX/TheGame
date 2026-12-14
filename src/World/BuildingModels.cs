@@ -1,8 +1,8 @@
 using System;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// Procedural low-poly 3D models of buildings (roadmap stages 21–22), built from a few primitive
@@ -20,7 +20,7 @@ public static class BuildingModels
     public static Node3D Create(BuildingDef def)
     {
         if (def == null) return null;
-        if (ModularSandbox.Core.ModAssets.BuildingModel(def) is { } packModel) return packModel; // stage 45: a mod's glb/gltf
+        if (Gnomeworks.Core.ModAssets.BuildingModel(def) is { } packModel) return packModel; // stage 45: a mod's glb/gltf
         string id = string.IsNullOrEmpty(def.Model) ? def.Id : def.Model;
         Node3D model = id switch
         {
@@ -57,7 +57,7 @@ public static class BuildingModels
             model.SetMeta(SizeMeta, id);
             FitToFootprint(model, def);
         }
-        ModularSandbox.Core.ModAssets.ApplyBuildingTexture(def, model); // stage 45: a mod's texture over the model
+        Gnomeworks.Core.ModAssets.ApplyBuildingTexture(def, model); // stage 45: a mod's texture over the model
         return model;
     }
 

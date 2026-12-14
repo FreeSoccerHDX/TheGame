@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>0.33 military (roadmap stage 54): Stall and Reiter, Rammbock, research unlocks per troop kind (old saves keep
 /// what they could train), organised enemy troops (warbands: size, camp raids, going home, rams at walls), saves.</summary>

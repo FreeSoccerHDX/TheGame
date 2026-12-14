@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.13 construction flow: a newly placed construction site calls idle workers of its team that stand
 // nearby at once (the job board alone would only find them after its next scan and recheck, 0.5–9 s).

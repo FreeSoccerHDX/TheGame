@@ -6,9 +6,9 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Godot;
-using ModularSandbox.World;
+using Gnomeworks.World;
 
-namespace ModularSandbox.Core;
+namespace Gnomeworks.Core;
 
 /// <summary>
 /// Player options (not per world): audio, display, gameplay and key bindings. Stored as JSON
@@ -313,7 +313,7 @@ public sealed class GameSettings
         AudioManager.SetBusVolume(AudioManager.BusAmbience, AmbienceVolume);
         AudioManager.SetBusVolume(AudioManager.BusSfx, SfxVolume);
         AudioManager.SetBusVolume(AudioManager.BusUi, UiVolume); // 0.19
-        global::ModularSandbox.World.CanopyFade.Enabled = CanopyFade;
+        global::Gnomeworks.World.CanopyFade.Enabled = CanopyFade;
         PlayerCharacter.ShowWaypoints = ShowWaypoints;
         TerrainStreamer.SetDetailRange(DetailRange);
         InputSetup.ApplyBindings(KeyBindings);

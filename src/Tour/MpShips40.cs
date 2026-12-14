@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.World;
 using static System.FormattableString;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.40 (agent W): MP group "ships40" on its own dedicated server (tools/mp_test.ps1). Silke (sha) has a ship built in a
 // harbour and goes aboard with two workers; Hauke (shb) boards the same ship, both sail out, Hauke's game ends at sea; he

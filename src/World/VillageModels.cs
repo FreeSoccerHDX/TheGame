@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 3D models of the village buildings (0.11): town centre (4×4 timber hall with a stone base, a
 // hipped roof and a banner; 0.37 scaled to 6×6), storehouse (0.37: 4×4 open hall with logs, stones, sacks and barrels),

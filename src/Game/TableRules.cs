@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.36 (agent D): rows of the cost and effect tables ("Was etwas kostet oder was etwas verbessert … untereinander bzw.
 // in einer Art Tabelle, grün/rot"). Godot-free: the rows, their colour by MEANING (a smaller "Durst" is good) and the

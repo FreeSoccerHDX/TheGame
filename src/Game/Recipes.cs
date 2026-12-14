@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Text.Json;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // Recipes from data/recipes.json (concept 6.2 / K34: recipes are data; roadmap stage 18).
 // Pure C# (no Godot types), so it can be unit-tested in tools/CoreTests.

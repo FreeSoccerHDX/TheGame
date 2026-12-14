@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.40 the walk-through gate of a portal (building.portal is 6×3 now, the depth stayed). Local frame: "side" along the wide
 // front, "out" towards the front (MineRules.Front, turned with the building), both from the footprint centre.

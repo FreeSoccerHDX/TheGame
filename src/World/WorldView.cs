@@ -1,8 +1,8 @@
 using System;
 using Godot;
-using ModularSandbox.Core;
+using Gnomeworks.Core;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// One loaded world: terrain streaming, water, camera and (in game) the player character.
@@ -166,7 +166,7 @@ public partial class WorldView : Node3D
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("world"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("world"); // 0.15 profiler
         Rebase();
         if (Session != null) Game.PierDecks.Shown?.Refresh(Session.Buildings); // 0.40: piers built or torn down
         if (Player != null) Terrain.SetDetailPoint(Player.WorldX, Player.WorldZ);

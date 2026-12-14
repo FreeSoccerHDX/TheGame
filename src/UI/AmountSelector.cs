@@ -1,9 +1,9 @@
 using System;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// Amount selector of the crafting windows (hand crafting and stations): −10 −5 −1 [count] +1 +5 +10,

@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.38 paths: the finished path cells of a 16 m chunk are drawn as ONE mesh (gravel following the ground, pebbles),
 // together with their soft look (PathLook): a fading edge into every free neighbour cell, rounded outer corners and a

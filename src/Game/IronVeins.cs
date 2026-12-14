@@ -1,6 +1,6 @@
 using System;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.34 (agent E): ore veins in the ground: iron ore OR coal (never both at one place), deterministic from world seed +
 // position. A mine (buildings.json "mine": "veins": true) brings the vein's share of its loads as iron ore or coal

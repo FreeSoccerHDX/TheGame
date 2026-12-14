@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 3D models of the 0.15 research buildings: Kaserne (3×3 timber hall with battlements, a banner and a
 // spear rack) and Labor (3×3 stone house with a copper roof, round windows, a chimney and flasks). Same

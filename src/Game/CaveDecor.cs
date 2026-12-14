@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 /// <summary>0.38: kinds of cave decoration (CaveDecor).</summary>
 public enum CaveDecoKind : byte

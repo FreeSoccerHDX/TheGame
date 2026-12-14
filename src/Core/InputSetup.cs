@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 
-namespace ModularSandbox.Core;
+namespace Gnomeworks.Core;
 
 /// <summary>One rebindable input action: name, German label, menu group and default bindings.</summary>
 public sealed record InputActionInfo(string Name, string Label, string Group, string[] Defaults);

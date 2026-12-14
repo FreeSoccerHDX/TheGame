@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.18 (roadmap stage 44): extended mod manifest. mod.json keeps its old fields (id, name, version,
 // description, enabled; see ModDescriptor in Mods.cs) and may add optional ones: author, gameVersion,

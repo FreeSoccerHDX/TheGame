@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.World;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.40 z-fighting check over all buildings (tour step "zfight"). A second BuildingView with a store of its own shows every
 // building type in every look (construction stages, upgrade levels, rotations, 45° gates), walls in every joint (next to

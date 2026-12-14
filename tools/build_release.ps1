@@ -4,27 +4,27 @@
 
 .DESCRIPTION
     Output (OutDir), <version> from project.godot:
-      ModularSandbox-<version>-windows.zip   ModularSandbox.exe (+ .console.exe for the server script), ModularSandbox.pck,
-                                             data_ModularSandbox_windows_x86_64\ (.NET runtime + game code), mods\,
+      Gnomeworks-<version>-windows.zip   Gnomeworks.exe (+ .console.exe for the server script), Gnomeworks.pck,
+                                             data_Gnomeworks_windows_x86_64\ (.NET runtime + game code), mods\,
                                              "Server starten.cmd", build_info.txt, release_manifest.txt
-      ModularSandbox-<version>-linux.zip     ModularSandbox.x86_64, ModularSandbox.pck, data_ModularSandbox_linuxbsd_x86_64/,
-                                             mods/, start.sh, start-server.sh, modsandbox.service, build_info.txt, ...
+      Gnomeworks-<version>-linux.zip     Gnomeworks.x86_64, Gnomeworks.pck, data_Gnomeworks_linuxbsd_x86_64/,
+                                             mods/, start.sh, start-server.sh, gnomeworks.service, build_info.txt, ...
                                              (Unix permissions in the zip: binaries and scripts 0755)
-      ModularSandbox-<version>.zip           source package for modders (tools\make_release.ps1, unchanged)
+      Gnomeworks-<version>.zip           source package for modders (tools\make_release.ps1, unchanged)
       start-server.sh                        the Linux server script as a separate asset (wget it onto a bare server)
-    Every zip has one top-level folder "ModularSandbox/". Nothing is uploaded. Upload (by the lead):
-      gh release create v<version> <OutDir>\ModularSandbox-<version>-windows.zip <OutDir>\ModularSandbox-<version>-linux.zip
-         <OutDir>\ModularSandbox-<version>.zip <OutDir>\start-server.sh --repo FreeSoccerHDX/TheGame --title "Gnomeworks <version>" --notes-file notes.md
+    Every zip has one top-level folder "Gnomeworks/". Nothing is uploaded. Upload (by the lead):
+      gh release create v<version> <OutDir>\Gnomeworks-<version>-windows.zip <OutDir>\Gnomeworks-<version>-linux.zip
+         <OutDir>\Gnomeworks-<version>.zip <OutDir>\start-server.sh --repo FreeSoccerHDX/TheGame --title "Gnomeworks <version>" --notes-file notes.md
 
     Export: Godot (console exe) --headless --export-release "<preset>" (export_presets.cfg: "Windows Desktop", "Linux").
     The .NET part is published self-contained, so it needs the runtime pack Microsoft.NETCore.App.Runtime.<rid>
     (win-x64, linux-x64). nuget.config builds offline: the pack must be in the NuGet cache (~\.nuget\packages). The
-    script pins the export to the newest cached runtime version (environment MS_EXPORT_RUNTIME_VERSION, read by
-    ModularSandbox.csproj) and stops with a clear message if a pack is missing. -AllowNuGetDownload lets the export
+    script pins the export to the newest cached runtime version (environment GW_EXPORT_RUNTIME_VERSION, read by
+    Gnomeworks.csproj) and stops with a clear message if a pack is missing. -AllowNuGetDownload lets the export
     fetch missing packs from nuget.org (about 35 MB per platform, once).
 
 .PARAMETER Platforms   windows, linux or both (default both).
-.PARAMETER OutDir      Default: %TEMP%\ModularSandbox-release.
+.PARAMETER OutDir      Default: %TEMP%\Gnomeworks-release.
 .PARAMETER Godot       Godot 4.7.2 .NET console executable (export templates 4.7.2.stable.mono installed).
 .PARAMETER AllowNuGetDownload  Allow the export to download missing .NET runtime packs from nuget.org.
 .PARAMETER SkipSource  Do not build the source zip.
@@ -35,7 +35,7 @@
 #>
 param(
     [string]$ProjectDir = (Split-Path -Parent $PSScriptRoot),
-    [string]$OutDir = (Join-Path ([System.IO.Path]::GetTempPath()) 'ModularSandbox-release'),
+    [string]$OutDir = (Join-Path ([System.IO.Path]::GetTempPath()) 'Gnomeworks-release'),
     [string[]]$Platforms = @('windows', 'linux'),
     [string]$Godot = "$env:LOCALAPPDATA\Programs\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe",
     [switch]$AllowNuGetDownload,
@@ -91,8 +91,8 @@ if ($common -and $common.Count -gt 0) {
     $best = ($common | Sort-Object -Descending)[0]
     if (-not $wanted -or $best -ne $wanted) { $pin = $best.ToString() }
 }
-if ($pin) { $env:MS_EXPORT_RUNTIME_VERSION = $pin; Write-Host ".NET runtime of the builds: $pin (newest in the NuGet cache; installed: $wanted)" }
-else { Remove-Item Env:MS_EXPORT_RUNTIME_VERSION -ErrorAction SilentlyContinue; Write-Host ".NET runtime of the builds: $wanted" }
+if ($pin) { $env:GW_EXPORT_RUNTIME_VERSION = $pin; Write-Host ".NET runtime of the builds: $pin (newest in the NuGet cache; installed: $wanted)" }
+else { Remove-Item Env:GW_EXPORT_RUNTIME_VERSION -ErrorAction SilentlyContinue; Write-Host ".NET runtime of the builds: $wanted" }
 # No lingering MSBuild nodes or compiler servers (they would inherit and hold Godot's output pipes).
 $env:MSBUILDDISABLENODEREUSE = '1'
 $env:DOTNET_CLI_USE_MSBUILD_SERVER = '0'
@@ -114,7 +114,7 @@ function Get-RelFiles([string]$Root) {
     }
 }
 
-# Writes a zip with the top folder "ModularSandbox/". $ExecNames: relative paths that get Unix mode 0755 (others 0644);
+# Writes a zip with the top folder "Gnomeworks/". $ExecNames: relative paths that get Unix mode 0755 (others 0644);
 # with -Unix the central directory says "made by Unix", so unzip/bsdtar/python apply the modes.
 function New-ReleaseZip([string]$StageRoot, [string]$ZipPath, [string[]]$ExecNames, [switch]$Unix) {
     if (Test-Path -LiteralPath $ZipPath) { Remove-Item -LiteralPath $ZipPath -Force }
@@ -123,7 +123,7 @@ function New-ReleaseZip([string]$StageRoot, [string]$ZipPath, [string[]]$ExecNam
     $zip = New-Object System.IO.Compression.ZipArchive($stream, [System.IO.Compression.ZipArchiveMode]::Create)
     try {
         foreach ($f in $files) {
-            $entry = [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $f.Full, 'ModularSandbox/' + $f.Rel, [System.IO.Compression.CompressionLevel]::Optimal)
+            $entry = [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $f.Full, 'Gnomeworks/' + $f.Rel, [System.IO.Compression.CompressionLevel]::Optimal)
             if ($Unix) {
                 $mode = if ($ExecNames -contains $f.Rel) { 0x81ED } else { 0x81A4 } # regular file 0755 / 0644
                 $entry.ExternalAttributes = [int]($mode -shl 16)
@@ -168,13 +168,13 @@ function Copy-Text([string]$Source, [string]$Dest, [switch]$Crlf) {
 
 # ---------------------------------------------------------------- export per platform
 $presets = @{ windows = 'Windows Desktop'; linux = 'Linux' }
-$binaries = @{ windows = @('ModularSandbox.exe', 'ModularSandbox.console.exe'); linux = @('ModularSandbox.x86_64') }
+$binaries = @{ windows = @('Gnomeworks.exe', 'Gnomeworks.console.exe'); linux = @('Gnomeworks.x86_64') }
 $dist = Join-Path $ProjectDir 'tools\dist'
 $results = @()
 foreach ($p in $Platforms) {
     $stage = Join-Path $OutDir "stage_$p"
     if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
-    $root = Join-Path $stage 'ModularSandbox'
+    $root = Join-Path $stage 'Gnomeworks'
     New-Item -ItemType Directory -Force -Path $root | Out-Null
     $log = Join-Path $OutDir "export_$p.log"
     $target = Join-Path $root $binaries[$p][0]
@@ -198,8 +198,8 @@ foreach ($p in $Platforms) {
     $text = (Get-Content -LiteralPath $log -Raw -ErrorAction SilentlyContinue) + (Get-Content -LiteralPath "$log.err" -Raw -ErrorAction SilentlyContinue)
     # Godot ends with exit code 0 even when the .NET part failed: check the log and the files.
     $failed = $text -match 'Export \.NET Project: Failed|Project export for preset .* failed|Cannot export project'
-    $dotnetDir = if ($p -eq 'linux') { 'data_ModularSandbox_linuxbsd_x86_64' } else { "data_ModularSandbox_${p}_x86_64" } # Godot's platform name
-    $missing = @($binaries[$p] + @('ModularSandbox.pck', $dotnetDir) | Where-Object { -not (Test-Path -LiteralPath (Join-Path $root $_)) })
+    $dotnetDir = if ($p -eq 'linux') { 'data_Gnomeworks_linuxbsd_x86_64' } else { "data_Gnomeworks_${p}_x86_64" } # Godot's platform name
+    $missing = @($binaries[$p] + @('Gnomeworks.pck', $dotnetDir) | Where-Object { -not (Test-Path -LiteralPath (Join-Path $root $_)) })
     if ($failed -or $missing.Count -gt 0) {
         $buildLog = Get-ChildItem (Join-Path (Split-Path -Parent $Godot) 'editor_data\mono\build_logs') -Recurse -Filter msbuild_log.txt -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
         $hint = if ($buildLog) { (Select-String -LiteralPath $buildLog.FullName -Pattern 'error' | Select-Object -First 3 | ForEach-Object { $_.Line.Trim() }) -join "`n" } else { '' }
@@ -214,16 +214,16 @@ foreach ($p in $Platforms) {
         Copy-Text (Join-Path $dist 'Server starten.cmd') (Join-Path $root 'Server starten.cmd') -Crlf
     } else {
         foreach ($s in @('start.sh', 'start-server.sh')) { Copy-Text (Join-Path $dist $s) (Join-Path $root $s); $exec += $s }
-        Copy-Text (Join-Path $dist 'modsandbox.service') (Join-Path $root 'modsandbox.service')
+        Copy-Text (Join-Path $dist 'gnomeworks.service') (Join-Path $root 'gnomeworks.service')
     }
-    [System.IO.File]::WriteAllText((Join-Path $root 'build_info.txt'), "# Gnomeworks player build (read by the in-game updater)`nname=ModularSandbox`nversion=$version`nplatform=$p`n", $utf8)
+    [System.IO.File]::WriteAllText((Join-Path $root 'build_info.txt'), "# Gnomeworks player build (read by the in-game updater)`nname=Gnomeworks`nversion=$version`nplatform=$p`n", $utf8)
     $manifest = New-Object System.Text.StringBuilder
-    [void]$manifest.Append("# ModularSandbox $version ($p) - files of this build`n")
+    [void]$manifest.Append("# Gnomeworks $version ($p) - files of this build`n")
     foreach ($f in (Get-RelFiles $root)) { [void]$manifest.Append($f.Rel + "`n") }
     [void]$manifest.Append("release_manifest.txt`n")
     [System.IO.File]::WriteAllText((Join-Path $root 'release_manifest.txt'), $manifest.ToString(), $utf8)
 
-    $zipPath = Join-Path $OutDir "ModularSandbox-$version-$p.zip"
+    $zipPath = Join-Path $OutDir "Gnomeworks-$version-$p.zip"
     $n = New-ReleaseZip $root $zipPath $exec -Unix:($p -eq 'linux')
     $results += [pscustomobject]@{ Asset = Split-Path -Leaf $zipPath; Files = $n; MB = [Math]::Round((Get-Item -LiteralPath $zipPath).Length / 1MB, 1); Path = $zipPath }
 }

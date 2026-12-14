@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.World;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>
 /// Terrain shape for building (0.13): flat lowlands, terraced mountains with steep cliffs and
@@ -19,7 +19,7 @@ public static class TerrainTests
     }
 
     static readonly int[] Seeds = { 777, 4242, 123456 };
-    const float Blocked = ModularSandbox.Game.WalkRules.MaxGrade; // 0.35: 40° (was 1.1)
+    const float Blocked = Gnomeworks.Game.WalkRules.MaxGrade; // 0.35: 40° (was 1.1)
 
     /// <summary>Ground height difference (m) over the grid points of an n×n footprint at (x, z) (as BuildRules.MaxSlope checks it).</summary>
     static float Span(WorldGenerator g, double x, double z, int n)

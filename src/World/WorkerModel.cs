@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// Worker unit (0.11): a small gnome, about 70 % of the player's height, built from primitives
@@ -461,7 +461,7 @@ public partial class WorkerModel : Node3D
     /// -1 without a known start. The animation itself runs on the frame time; tests check the swing in ticks with this.
     /// </summary>
     public float PhaseAtTick(long tick) => StrikeTick < 0 ? -1f
-        : Mathf.Clamp((float)((tick - StrikeTick) * ModularSandbox.Net.GameAuthority.TickSeconds / _strikeLen), 0f, 1f);
+        : Mathf.Clamp((float)((tick - StrikeTick) * Gnomeworks.Net.GameAuthority.TickSeconds / _strikeLen), 0f, 1f);
 
     // Bow keys (arm X: + = forward/up): both arms up front, the left hand draws the string back to the chin until
     // the release at HitPhase, then lets go and comes back.

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // Building upgrades (0.15, "Ausbau"): a finished single work building (mill, mine, sawmill, fisher, hunter,
 // gatherer, forester, well, coop …) can be upgraded twice (levels 1..3). Each level employs one more worker

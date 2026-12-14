@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.31 permission system (chat/admin feedback): permission nodes like "game.command.heal", wildcards ("game.command.*",
 // "game.*", "*") and denials ("-game.command.op"). Groups in server.json (default, moderator, admin, own ones) inherit

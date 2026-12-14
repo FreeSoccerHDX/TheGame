@@ -8,7 +8,7 @@ using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.39 crash log. A stack overflow or a native crash cannot be caught, so every game process keeps a small marker file in
 // <user data>/crashes/ while it runs and deletes it when it ends normally. The next start finds the markers of processes

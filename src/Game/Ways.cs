@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.37 "Wege und Ebenen" (build menu tab, category key "Wege"). Godot-free rules shared by the authority, the build
 // preview, the views and the core tests:

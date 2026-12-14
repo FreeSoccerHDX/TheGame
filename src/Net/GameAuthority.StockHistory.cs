@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.36 store history (rules in src/Game/StockHistory.cs): every StockHistoryRules.SampleSeconds one sample of every team's
 // stockpile (a pass over the few stock keys per team, no per-unit work); StockHistoryCommand asks for one ware and window

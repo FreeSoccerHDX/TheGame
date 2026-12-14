@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.15 toolmaking (rules and texts; the authority's side is GameAuthority.ToolMaking.cs). A worker whose
 // tool broke (or that works without one) goes on a "tool trip": a ready tool from the stockpile first; else it

@@ -1,9 +1,9 @@
 using System;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.34 pulling saplings: holding "interact" (left mouse) for ForestryRules.PullHoldSeconds on a growing sapling (wild,
 // planted, in a forester's area) lets the hero walk there, bend down for a short pull and send a PullSaplingCommand; the

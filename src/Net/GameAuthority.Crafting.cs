@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // Rules of handcrafting (roadmap stage 18): recipes from data/recipes.json, one queue per player.
 // Station recipes are not made in this queue any more (0.10): a recipe with a Station is ordered at

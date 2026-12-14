@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.40 (agent L): piles close together become one (rules: src/Game/ItemPilesMerge.cs). A drop joins at once (PileStore.Drop);
 // piles already lying there (older saves, loot of a battle) are looked at a few per tick, so the cost does not grow with

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // Machines (roadmap stage 23): furnace, saw. A machine building (BuildingDef.Machine = kind) runs
 // the recipes whose "station" is that kind automatically: it picks the selected recipe (or the first

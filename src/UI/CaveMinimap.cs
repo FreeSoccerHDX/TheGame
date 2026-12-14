@@ -1,10 +1,10 @@
 using System;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.World;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.World;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.34 cave minimap ("Höhlenkarte"): underground it takes the place of the corner minimap (same spot below the compass,

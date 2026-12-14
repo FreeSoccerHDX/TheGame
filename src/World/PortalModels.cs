@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.37 3D model of the portal (PortalRules.Portal). 0.40: 6×3 cells, about 5.5 m high, with a round arch the hero walks
 // through (opening 4 m wide, 4.5 m high; the two outer cells are the pillars, PortalGateRules.SolidParts): deep plinths,

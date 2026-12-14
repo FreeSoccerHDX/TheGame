@@ -5,7 +5,7 @@
 .DESCRIPTION
   1. Builds the project once (dotnet build) and imports it once (godot --import --headless), then copies the built
      folder into one worker copy per shard (<WorkDir>\w01, w02, ...), so no two shards share a project folder.
-  2. Tour shards: the keys of Main.TourSteps() (read from src/Main.cs) are cut into contiguous blocks in tour order,
+  2. Tour shards: the keys of Main.TourSteps() (read from src/Main/Main.cs) are cut into contiguous blocks in tour order,
      balanced by the seconds per step in tools/test_times.json. Shard T1 runs exactly the start of the full tour
      (pseudo key "intro" = walk/gather intro and the save/load end, all steps before "workers", workers, village, ...);
      every other shard starts with "workers,village" and then runs its block. Blocks stay in tour order, so a step still
@@ -23,7 +23,7 @@
 
 .PARAMETER Project     Project folder to test (default: the folder this script belongs to).
 .PARAMETER Tag         Run tag (default: date_time); work folder <WorkDir> = <WorkRoot>\<Tag>.
-.PARAMETER WorkRoot    Where the worker copies go (default %TEMP%\ms_ptest). Must lie outside the project: dotnet build
+.PARAMETER WorkRoot    Where the worker copies go (default %TEMP%\gw_ptest). Must lie outside the project: dotnet build
                        compiles every .cs file below the project folder.
 .PARAMETER TourShards  Tour processes (default 5; 0 = no tour).
 .PARAMETER MpShards    mp_test.ps1 processes (default 5; 0 = no multiplayer test). Each starts 3-5 Godot processes.
@@ -36,6 +36,9 @@
                        ~25 games a client can stall longer than 12 s while it loads the world and was dropped.
 .PARAMETER TimeoutMinutes  A shard still running after this is stopped and counted as failed (default 45).
 .PARAMETER DryRun      Only print the shards.
+.PARAMETER SkipCore    Do not run tools/CoreTests (they run beside the shards by default).
+.PARAMETER ShowAll     Print progress and the whole summary. Default: only "ALLES OK" or the failed checks; the details are
+                       in <WorkDir>\summary.txt and <WorkDir>\logs.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File tools\test_parallel.ps1 -Project C:\...\src34 -Tag rc1
@@ -56,16 +59,19 @@ param(
     [int]$TimeoutMinutes = 45,
     [int]$NetTimeoutMs = 60000,
     [switch]$DryRun,
+    [switch]$SkipCore,
+    [switch]$ShowAll,
     [string]$Godot = "$env:LOCALAPPDATA\Programs\Godot\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe"
 )
 
 $ErrorActionPreference = 'Stop'
+function Write-Info([string]$text) { if ($ShowAll -or $DryRun) { Write-Host $text } }
 if (-not $Project) { $Project = Split-Path -Parent $PSScriptRoot }
 $Project = (Resolve-Path $Project).Path
 if (-not (Test-Path (Join-Path $Project 'project.godot'))) { throw "no project.godot in $Project" }
 if (-not (Test-Path $Godot)) { throw "Godot not found: $Godot" }
 if (-not $Tag) { $Tag = Get-Date -Format 'yyyyMMdd_HHmmss' }
-if (-not $WorkRoot) { $WorkRoot = Join-Path ([IO.Path]::GetTempPath()) 'ms_ptest' }
+if (-not $WorkRoot) { $WorkRoot = Join-Path ([IO.Path]::GetTempPath()) 'gw_ptest' }
 New-Item -ItemType Directory -Force $WorkRoot | Out-Null
 $WorkRoot = (Resolve-Path $WorkRoot).Path
 # Not inside the project: dotnet build compiles every .cs file below the project folder, the copies' too.
@@ -83,9 +89,9 @@ $TourNeeds = @{ }
 $TourLoadSec = 45    # menu, new world, settle (every tour shard)
 $MpBaseSec = 240     # connection checks, Anna's minimum 150 s, host + Dora (every multiplayer shard)
 
-$mainCs = Get-Content (Join-Path $Project 'src\Main.cs') -Raw -Encoding UTF8
+$mainCs = Get-Content (Join-Path $Project 'src\Main\Main.cs') -Raw -Encoding UTF8
 $i0 = $mainCs.IndexOf('TourSteps() => new()')
-if ($i0 -lt 0) { throw 'TourSteps() not found in src/Main.cs' }
+if ($i0 -lt 0) { throw 'TourSteps() not found in src/Main/Main.cs' }
 $body = $mainCs.Substring($i0, $mainCs.IndexOf('};', $i0) - $i0)
 $tourKeys = @([regex]::Matches($body, '\("([a-z0-9]+)",\s*Tour') | ForEach-Object { $_.Groups[1].Value })
 $tourIndex = @{ }; for ($q = 0; $q -lt $tourKeys.Count; $q++) { $tourIndex[$tourKeys[$q]] = $q }
@@ -227,8 +233,8 @@ if ($MpShards -gt 0) {
 
 $shards = @($tourShardList) + @($mpShardList)
 if ($shards.Count -eq 0) { throw 'nothing to run' }
-Write-Host ("project {0}`nwork    {1}" -f $Project, $WorkDir)
-foreach ($s in $shards) { Write-Host ("  {0,-3} ~{1,4:0} s  {2}" -f $s.Name, $s.Est, $s.Keys) }
+Write-Info ("project {0}`nwork    {1}" -f $Project, $WorkDir)
+foreach ($s in $shards) { Write-Info ("  {0,-3} ~{1,4:0} s  {2}" -f $s.Name, $s.Est, $s.Keys) }
 if ($DryRun) { return }
 
 # ---------------------------------------------------------------- build once, copy per shard
@@ -239,7 +245,7 @@ $copies = @{ }
 $i = 0
 foreach ($s in $shards) { $i++; $copies[$s.Name] = Join-Path $WorkDir ('w{0:00}' -f $i) }
 if (-not $SkipBuild) {
-    Write-Host "build + import $Project"
+    Write-Info "build + import $Project"
     Push-Location $Project
     try {
         $build = & dotnet build 2>&1
@@ -253,7 +259,7 @@ if (-not $SkipBuild) {
         robocopy $Project $d /MIR /MT:8 /XD $xd /XF *.tmp *.log /NFL /NDL /NJH /NJS /NP | Out-Null
         if ($LASTEXITCODE -ge 8) { throw "robocopy to $d failed ($LASTEXITCODE)" }
     }
-    Write-Host ("{0:mm\:ss} {1} copies ready" -f ((Get-Date) - $t0), $shards.Count)
+    Write-Info ("{0:mm\:ss} {1} copies ready" -f ((Get-Date) - $t0), $shards.Count)
 } else {
     foreach ($s in $shards) { if (-not (Test-Path (Join-Path $copies[$s.Name] 'project.godot'))) { throw "no copy $($copies[$s.Name]) (run once without -SkipBuild)" } }
 }
@@ -286,7 +292,16 @@ foreach ($s in $shards) {
     $null = $p.Handle
     $running.Add([pscustomobject]@{ Shard = $s; Proc = $p; Out = $out; Started = Get-Date; Minutes = 0.0; TimedOut = $false })
 }
-Write-Host ("{0:mm\:ss} started {1} shards, logs {2}" -f ((Get-Date) - $t0), $shards.Count, $LogDir)
+Write-Info ("{0:mm\:ss} started {1} shards, logs {2}" -f ((Get-Date) - $t0), $shards.Count, $LogDir)
+
+# The core tests run beside the shards.
+$core = $null
+if (-not $SkipCore) {
+    $coreOut = Join-Path $LogDir 'core.log'
+    $env:GW_CORETESTS_LOG = Join-Path $LogDir 'core_full.log'
+    $core = Start-Process -FilePath 'dotnet' -ArgumentList ('run --project ' + (Q (Join-Path $Project 'tools\CoreTests'))) -RedirectStandardOutput $coreOut -RedirectStandardError (Join-Path $LogDir 'core.err.log') -PassThru -NoNewWindow
+    $null = $core.Handle
+}
 
 $pending = New-Object System.Collections.Generic.List[object]; foreach ($r in $running.ToArray()) { $pending.Add($r) }
 while ($pending.Count -gt 0) {
@@ -294,14 +309,14 @@ while ($pending.Count -gt 0) {
     foreach ($r in $pending.ToArray()) {
         $age = ((Get-Date) - $r.Started).TotalMinutes
         if (-not $r.Proc.HasExited -and $age -gt $TimeoutMinutes) {
-            Write-Host ("{0:mm\:ss} {1} still running after {2} min: stopped" -f ((Get-Date) - $t0), $r.Shard.Name, $TimeoutMinutes)
+            Write-Info ("{0:mm\:ss} {1} still running after {2} min: stopped" -f ((Get-Date) - $t0), $r.Shard.Name, $TimeoutMinutes)
             & taskkill /T /F /PID $r.Proc.Id 2>&1 | Out-Null
             $r.TimedOut = $true
         }
         if ($r.Proc.HasExited -or $r.TimedOut) {
             $r.Minutes = [Math]::Round($age, 1)
             $pending.Remove($r) | Out-Null
-            Write-Host ("{0:mm\:ss} {1} finished after {2} min" -f ((Get-Date) - $t0), $r.Shard.Name, $r.Minutes)
+            Write-Info ("{0:mm\:ss} {1} finished after {2} min" -f ((Get-Date) - $t0), $r.Shard.Name, $r.Minutes)
         }
     }
 }
@@ -312,6 +327,18 @@ function Read-Text([string]$path) { if (Test-Path $path) { return @(Get-Content 
 $failLines = New-Object System.Collections.Generic.List[string]
 $measured = @{ }
 $allOk = $true
+$coreText = 'nicht gelaufen'
+if ($core) {
+    if (-not $core.WaitForExit($TimeoutMinutes * 60000)) { & taskkill /T /F /PID $core.Id 2>&1 | Out-Null }
+    $coreLines = @(Read-Text $coreOut | Where-Object { $_.Trim() })
+    $coreText = "$($coreLines | Select-Object -Last 1)"
+    if ($core.ExitCode -ne 0) {
+        $allOk = $false
+        $cf = @($coreLines | Where-Object { $_ -match '^FAIL ' })
+        foreach ($l in $cf) { $failLines.Add("[core] $l") }
+        if (-not $cf.Count) { $failLines.Add("[core] $($coreLines | Select-Object -Last 3)") }
+    }
+}
 $rows = foreach ($r in $running) {
     $s = $r.Shard
     $text = Read-Text $r.Out
@@ -360,7 +387,15 @@ if ($failLines.Count) {
     }
 }
 $report.Add(("total {0:0.0} min (wall), {1}; shards: {2}; logs {3}" -f ((Get-Date) - $t0).TotalMinutes, $(if ($allOk) { 'ALL PASSED' } else { 'FAILURES' }), (($rows | ForEach-Object { "$($_.Shard)=$($_.Keys)" }) -join ' | '), $LogDir))
-$report | ForEach-Object { Write-Host $_ }
+if ($ShowAll) { $report | ForEach-Object { Write-Host $_ } }
+elseif ($allOk) { Write-Host ("ALLES OK ({0} Pruefungen, {1}, {2:0} min)" -f ($rows | Measure-Object Checks -Sum).Sum, $coreText, ((Get-Date) - $t0).TotalMinutes) }
+else {
+    # Only what failed, one line each, cut at 300 characters (whole lines: summary.txt).
+    foreach ($w in @($rows | Where-Object { $_.Note })) { Write-Host ("[{0}] {1}" -f $w.Shard, $w.Note) }
+    foreach ($l in ($failLines | Select-Object -First 80)) { Write-Host $(if ($l.Length -gt 300) { $l.Substring(0, 300) + ' ...' } else { $l }) }
+    if ($failLines.Count -gt 80) { Write-Host "... und $($failLines.Count - 80) weitere" }
+    Write-Host ("{0} gescheitert; Details: {1}" -f $failLines.Count, (Join-Path $WorkDir 'summary.txt'))
+}
 [IO.File]::WriteAllLines((Join-Path $WorkDir 'summary.txt'), $report)
 
 # Measured step times (balance of the next run): <WorkDir>\tour_times.json, with -SaveTimes also tools\test_times.json.
@@ -372,7 +407,7 @@ if ($measured.Count -gt 0) {
     foreach ($k in ($times.mp.Keys | Sort-Object)) { $obj.mp[$k] = $times.mp[$k] }
     $json = ($obj | ConvertTo-Json -Depth 4) -replace "`r`n", "`n"
     [IO.File]::WriteAllText((Join-Path $WorkDir 'tour_times.json'), $json + "`n")
-    if ($SaveTimes) { [IO.File]::WriteAllText($timesFile, $json + "`n"); Write-Host "step times saved to $timesFile" }
+    if ($SaveTimes) { [IO.File]::WriteAllText($timesFile, $json + "`n"); Write-Info "step times saved to $timesFile" }
 }
 if (-not $allOk) { exit 1 }
 exit 0

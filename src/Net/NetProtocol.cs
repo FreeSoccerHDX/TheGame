@@ -7,9 +7,9 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // Wire protocol of the multiplayer layer (docs/MULTIPLAYER.md, "Protokoll"). Godot-free: compiled
 // into tools/CoreTests. Every message is one NetMessage as UTF-8 JSON (camelCase, discriminator

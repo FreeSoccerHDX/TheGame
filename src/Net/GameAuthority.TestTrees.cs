@@ -1,7 +1,7 @@
 using System;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.33 (stage 50 "Stabilisierung", agent T): test support for the long scripted tour. Steps that need trees in reach of a
 // drop-off (job logic, worker rules, squads) cannot rely on the trees the ~60 earlier steps left standing; they plant

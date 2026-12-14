@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Net;
+using Gnomeworks.Core;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 /// <summary>
 /// "Mehrspieler" page of the main menu (0.13 layout, see <see cref="MenuBrowser"/>): player name

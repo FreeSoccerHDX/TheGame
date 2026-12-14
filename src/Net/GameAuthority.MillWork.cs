@@ -1,7 +1,7 @@
 using System;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.15 (agent A): the mill as a recipe building (WorkRecipe.Of: 8 grain → 1 bread in FoodRules.MillSeconds).
 // The miller walks to the door and goes inside while there is grain for a batch and room for the bread

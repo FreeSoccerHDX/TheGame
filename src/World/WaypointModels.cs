@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.32 3D model of the waypoint marker (WaypointRules.Marker, 1×1, about 2.2 m): a few field stones around the foot of a
 // wooden post with a cross piece and a red-gold pennant, and a small sign board. Same conventions as BuildingModels:

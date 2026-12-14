@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.UI;
+namespace Gnomeworks.UI;
 
 // 0.39 (user: work planning belongs in one place): the tab "Arbeit" of the town centre with the job priorities, the worker
 // intelligence and the rules; the overview that fills the tab "Dorf" next to the training; the heading of the tab "Lager"

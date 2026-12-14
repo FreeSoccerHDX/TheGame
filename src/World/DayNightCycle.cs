@@ -1,8 +1,8 @@
 using System;
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>
 /// Day/night cycle and weather stage 1 (roadmap stage 29), purely optical: drives the sun/moon
@@ -154,7 +154,7 @@ public partial class DayNightCycle : Node
 
     public override void _Process(double delta)
     {
-        using var prof = ModularSandbox.Game.Profiler.Scope("daynight"); // 0.15 profiler
+        using var prof = Gnomeworks.Game.Profiler.Scope("daynight"); // 0.15 profiler
         _accum += delta;
         if (Raining) PlaceRain(); // 0.32: every frame, the volume stays in front of the camera
         if (_accum < 1.0 / UpdateRate) return;

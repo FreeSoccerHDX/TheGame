@@ -6,9 +6,9 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 /// <summary>
 /// 0.19 load test (roadmap stage 47, docs/PERFORMANCE.md "0.19"): a reproducible headless authority
@@ -374,7 +374,7 @@ public static class LoadBench
         result.WorkingSetMb = Math.Round(Process.GetCurrentProcess().WorkingSet64 / 1048576.0);
 
         // Save and load the world state (the stores SaveSystem writes).
-        string folder = o.SaveFolder ?? Path.Combine(Path.GetTempPath(), "ms_loadbench_" + Guid.NewGuid().ToString("N").Substring(0, 8));
+        string folder = o.SaveFolder ?? Path.Combine(Path.GetTempPath(), "gw_loadbench_" + Guid.NewGuid().ToString("N").Substring(0, 8));
         try
         {
             SaveLoad(a, folder, result, () =>

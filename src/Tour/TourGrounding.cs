@@ -1,10 +1,10 @@
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Game;
-using ModularSandbox.World;
+using Gnomeworks.Game;
+using Gnomeworks.World;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // Automated tour (--shots): 0.16 grounding of buildings (contact shadows, moon shadows, SSAO, tight
 // shadow biases). Needs the village steps first (town centre with buildings around it).

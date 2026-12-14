@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>0.36 worker AI (agent F): felling bags carried away first, fleeing out of danger, slopes, forest protection
 /// and the Holzfällerhütte, worker wait reasons.</summary>

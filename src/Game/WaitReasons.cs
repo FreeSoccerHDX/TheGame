@@ -1,6 +1,6 @@
 using System;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.36 worker status (agent F; playtest "Mehr Status bei Arbeitern, z. B. 'Wartet auf Setzlinge' beim Förster").
 // Godot-free. Unit.WaitReason carries one of these texts (or another German text set by other features) while the

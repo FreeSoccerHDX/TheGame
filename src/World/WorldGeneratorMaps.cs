@@ -1,7 +1,7 @@
 using System;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 0.40 map types (src/Game/MapTypes.cs): the land fields of "Mittelmeer" and "Inselwelt" and the choice of their start.
 // A map type only replaces the land field (Landness: below 0 is sea); hills, mountains, levels, cliffs, climate and

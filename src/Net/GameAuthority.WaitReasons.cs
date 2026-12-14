@@ -1,7 +1,7 @@
 using System;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.36 worker status (agent F): Unit.WaitReason (texts in src/Game/WaitReasons.cs). Whoever keeps a worker waiting
 // calls SetWaitReason(u, text) every step the state lasts (also other features: "Lager voll", "Rezept gesperrt", …);

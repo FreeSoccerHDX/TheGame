@@ -7,7 +7,7 @@ Sie ändern nur Daten (JSON und Icons), keinen Programmcode.
 
 | Ort | Bedeutung |
 |---|---|
-| `%APPDATA%\ModularSandbox\mods\<mod-id>\` | Eigene Mods (derselbe Ordner wie `settings.json` und `Saves`) |
+| `%APPDATA%\Gnomeworks\mods\<mod-id>\` | Eigene Mods (derselbe Ordner wie `settings.json` und `Saves`) |
 | `mods/<mod-id>/` im Spielordner | Mitgelieferte Mods (z. B. `mods/example/`) |
 | `--mods=<Ordner>` | Ersetzt den eigenen Mod-Ordner (für Tests oder mehrere Mod-Sets) |
 
@@ -110,7 +110,7 @@ line. „Mod-Ordner öffnen“ opens the user mods folder (created if missing).
 „Gilt für“ selects what is edited:
 
 - **Standard** – the default profile (`<settings>.mods.json` next to `settings.json`, e.g.
-  `%APPDATA%\ModularSandbox\settings.mods.json`). It is used for new worlds, for worlds without their own
+  `%APPDATA%\Gnomeworks\settings.mods.json`). It is used for new worlds, for worlds without their own
   selection and when joining a server. Mods not listed in it follow their `enabled` field.
 - **Welt: …** – a saved world's own selection (`mods.json` in the world folder, written when the world is
   created). Mods installed later stay off in that world until switched on.

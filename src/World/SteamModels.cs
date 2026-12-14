@@ -1,7 +1,7 @@
 using Godot;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 // 3D model of the steam engine (0.16, "Dampfmaschine", src/Net/GameAuthority.Industry.cs): a 3×2 stone base with a
 // riveted boiler along X, a brick firebox with a glowing door at the front-left, a tall chimney at the back-right,

@@ -1,6 +1,6 @@
 using Godot;
 
-namespace ModularSandbox.World;
+namespace Gnomeworks.World;
 
 /// <summary>Low-poly decoration meshes built from primitives (main thread, created once).</summary>
 /// <remarks>

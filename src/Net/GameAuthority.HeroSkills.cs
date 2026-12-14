@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.16 hero progression (roadmap stages 38-39). The authority keeps every hero's experience, learned skill nodes
 // and worn equipment in Heroes (HeroStore.ProgressOf, by stable player id, saved with the rune slots in

@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.19 player factions and diplomacy in multiplayer (roadmap stage 49, concept 14.6; rules in src/Game/Diplomacy.cs).
 //

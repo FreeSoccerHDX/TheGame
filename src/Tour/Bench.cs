@@ -5,13 +5,13 @@ using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
-using ModularSandbox.World;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
+using Gnomeworks.World;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // Unit benchmark (0.12, docs/PERFORMANCE.md).
 //
@@ -265,7 +265,7 @@ public partial class Main
         var busy = new Random(seed);
         GD.Print(Inv($"[bench] setup {Ms(Stopwatch.GetTimestamp() - t0):0} ms"));
         bool profile = _args.Has("bench-profiler"); // 0.15: the same run with the in-game profiler recording (its overhead)
-        if (profile) ModularSandbox.Game.Profiler.SetEnabled(true);
+        if (profile) Gnomeworks.Game.Profiler.SetEnabled(true);
         // Warm-up (JIT, first paths, node lists of the work areas), then the measured run.
         const double dt = 1.0 / 60.0;
         double warm = double.TryParse(_args.Get("bench-warmup"), NumberStyles.Float, CultureInfo.InvariantCulture, out double bw) ? bw : 30;
@@ -298,10 +298,10 @@ public partial class Main
         double wall = Ms(Stopwatch.GetTimestamp() - run0) / 1000.0;
         if (profile)
         {
-            var pt = ModularSandbox.Game.Profiler.Tick;
+            var pt = Gnomeworks.Game.Profiler.Tick;
             pt.Compute(Stopwatch.GetTimestamp());
             GD.Print(Inv($"[bench] profiler: {pt.WindowSamples} ticks, avg {pt.AvgMs:0.000} ms | ") + string.Join(" ", pt.Sections.OrderByDescending(x => x.AvgMs).Take(12).Select(x => Inv($"{x.Name}={x.AvgMs:0.000}"))));
-            ModularSandbox.Game.Profiler.SetEnabled(false);
+            Gnomeworks.Game.Profiler.SetEnabled(false);
         }
         GD.Print("[bench] slowest ticks: " + string.Join(", ", stats.Ticks.Select((v, i) => (v, i)).OrderByDescending(t => t.v).Take(6).Select(t => Inv($"#{t.i} {t.v:0.0} ms"))) + Inv($" | GC gen0/1/2 {GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)}"));
         sink.Count = false;

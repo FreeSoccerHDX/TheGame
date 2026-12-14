@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.16 runes (roadmap stage 36): rune items (data/items.json, category "rune") with their modifiers,
 // rarity and stacking rule (data/runes.json); the hero's rune slots (HeroRunes, saved per player in

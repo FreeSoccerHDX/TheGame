@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 /// <summary>
 /// 0.38: walking routes inside a cave (the hero's click walk). The local path search of NavSearch only looks at a box

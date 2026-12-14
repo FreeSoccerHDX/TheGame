@@ -5,7 +5,7 @@
 
 .DESCRIPTION
     Steps (each prints "[check] <name>: ok=True|False ..."; exit code 0 = all passed):
-      1. build     dotnet build of ModularSandbox.csproj, 0 warnings and 0 errors.
+      1. build     dotnet build of Gnomeworks.csproj, 0 warnings and 0 errors.
       2. import    Godot --headless --import once if .godot\imported is missing.
       3. paths     Creates a run folder whose name contains a space and German umlauts and below it the
                    saves, mods, settings and server config folders (each again with space + umlaut).
@@ -22,10 +22,10 @@
     redirection) and whether they contain non-ASCII characters, for bug reports.
 
     Linux (not automated here, same checks by hand):
-      * Godot 4.7.2 .NET for Linux (x86_64) and the .NET 8 SDK; `dotnet build ModularSandbox.csproj`.
+      * Godot 4.7.2 .NET for Linux (x86_64) and the .NET 8 SDK; `dotnet build Gnomeworks.csproj`.
       * `godot --headless --path . --import` once, then
         `godot --headless --path . -- --server --world=Test --port=7777 --quit-after=30`.
-      * user:// is ~/.local/share/ModularSandbox (custom user dir; or $XDG_DATA_HOME/ModularSandbox); saves,
+      * user:// is ~/.local/share/Gnomeworks (custom user dir; or $XDG_DATA_HOME/Gnomeworks); saves,
         mods, settings.json and server.json live there. Paths are case-sensitive: mod ids and data file
         names must match exactly. Run as a service: see docs/SERVER.md (systemd unit, stdin console).
 
@@ -33,7 +33,7 @@
     Godot 4.7.2 .NET console executable.
 
 .PARAMETER RunDir
-    Run folder. Default: %TEMP%\ms_platform_<time> Pruef Ordner, with u-umlaut (space + umlauts).
+    Run folder. Default: %TEMP%\gw_platform_<time> Pruef Ordner, with u-umlaut (space + umlauts).
 
 .PARAMETER Seconds
     How long each server run lasts (--quit-after). Default 25.
@@ -64,7 +64,7 @@ if (-not (Test-Path -LiteralPath $Godot)) { throw "Godot not found: $Godot" }
 $ae = [char]0x00E4; $oe = [char]0x00F6; $ue = [char]0x00FC; $ss = [char]0x00DF
 $umlaut = "$ae$oe$ue$ss"
 if (-not $RunDir) {
-    $RunDir = Join-Path ([IO.Path]::GetTempPath()) ('ms_platform_' + (Get-Date -Format 'yyyyMMdd_HHmmss') + " Pr${ue}f Ordner")
+    $RunDir = Join-Path ([IO.Path]::GetTempPath()) ('gw_platform_' + (Get-Date -Format 'yyyyMMdd_HHmmss') + " Pr${ue}f Ordner")
 }
 New-Item -ItemType Directory -Force -Path $RunDir | Out-Null
 $RunDir = (Resolve-Path -LiteralPath $RunDir).ProviderPath
@@ -137,7 +137,7 @@ function Test-Build([string]$projectDir, [string]$label) {
     $log = Join-Path $RunDir "build_$label.log"
     Push-Location -LiteralPath $projectDir
     try {
-        $output = & dotnet build ModularSandbox.csproj --nologo -v q -clp:NoSummary 2>&1 | ForEach-Object { "$_" }
+        $output = & dotnet build Gnomeworks.csproj --nologo -v q -clp:NoSummary 2>&1 | ForEach-Object { "$_" }
         $code = $LASTEXITCODE
     } finally { Pop-Location }
     [IO.File]::WriteAllLines($log, [string[]]$output)
@@ -234,13 +234,13 @@ Test-Restore $Project $first
 if ($Release) {
     $zipDir = Join-Path $RunDir "Release Pakete $umlaut"
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'make_release.ps1') -ProjectDir $Project -OutDir $zipDir | Out-Host
-    $zip = Get-ChildItem -LiteralPath $zipDir -Filter 'ModularSandbox-*.zip' | Select-Object -First 1
+    $zip = Get-ChildItem -LiteralPath $zipDir -Filter 'Gnomeworks-*.zip' | Select-Object -First 1
     Add-Result 'release-zip' ([bool]$zip) "$(if ($zip) { $zip.FullName } else { 'no zip' })"
     if ($zip) {
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         $target = Join-Path $RunDir "Installiert $umlaut"
         [IO.Compression.ZipFile]::ExtractToDirectory($zip.FullName, $target)
-        $installed = Join-Path $target 'ModularSandbox'
+        $installed = Join-Path $target 'Gnomeworks'
         Test-Build $installed 'release'
         Test-Import $installed 'release'
         $null = Test-Server $installed 'Release'

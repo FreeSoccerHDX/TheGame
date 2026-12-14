@@ -12,5 +12,5 @@ if not exist "%GODOT%" (
 )
 cd /d "%~dp0"
 if not exist ".godot\imported" "%GODOT%" --headless --path . --import
-dotnet build ModularSandbox.csproj --nologo -v q || (pause & exit /b 1)
+dotnet build Gnomeworks.csproj --nologo -v q || (pause & exit /b 1)
 start "" "%GODOT%" --path .

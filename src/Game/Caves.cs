@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 // 0.16 caves (roadmap stages 40–41). Godot-free: numbers (data/caves.json), the shared rules, and the saved
 // state of every cave (CaveStore, entities/caves.json). The layouts come from CaveGenerator.cs, where the

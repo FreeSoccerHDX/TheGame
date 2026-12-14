@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.15 job logic (on top of the 0.12 job board in GameAuthority.Jobs.cs):
 // - Demand-driven gathering: the board sends gatherers for an item only while the store has room for a

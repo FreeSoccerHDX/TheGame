@@ -3,16 +3,16 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using ModularSandbox.Core;
-using ModularSandbox.Game;
-using ModularSandbox.Net;
-using ModularSandbox.UI;
+using Gnomeworks.Core;
+using Gnomeworks.Game;
+using Gnomeworks.Net;
+using Gnomeworks.UI;
 using static System.FormattableString;
 
-namespace ModularSandbox;
+namespace Gnomeworks;
 
 // 0.37 portals: single-player tour step "portals" and multiplayer step (group "portals", tools/mp_test.ps1). Rules in
-// src/Game/Portals.cs, authority src/Net/GameAuthority.Portals.cs, client src/MainPortals.cs and src/UI/PortalWindow.cs.
+// src/Game/Portals.cs, authority src/Net/GameAuthority.Portals.cs, client src/Main/MainPortals.cs and src/UI/PortalWindow.cs.
 public partial class Main
 {
     /// <summary>

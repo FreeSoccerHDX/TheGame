@@ -1,6 +1,6 @@
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.Net;
+namespace Gnomeworks.Net;
 
 // 0.15 in-game profiler: the unit simulation hands its own per-part timings (the same ones the
 // benchmark prints, see UnitSimStats) to the tick channel instead of measuring twice.

@@ -1,6 +1,6 @@
 using System;
 
-namespace ModularSandbox.Game;
+namespace Gnomeworks.Game;
 
 /// <summary>0.15: who uses a building – the player by hand, or the village's workers.</summary>
 public enum BuildingRole

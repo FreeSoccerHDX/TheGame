@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
 // Usage (from the project root): dotnet run --project tools/CoreTests [path/to/data]
 // Without an argument the data folder is found by walking up from the binary (../../data).
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>Minimal test runner: prints PASS/FAIL per test and a summary; exit code 1 on any failure.</summary>
 public static class Program
@@ -25,9 +25,9 @@ public static class Program
             Console.WriteLine("FAIL setup: data/items.json not found (pass the data folder as first argument)");
             return 2;
         }
-        TempRoot = Path.Combine(Path.GetTempPath(), "ms_coretests_" + Guid.NewGuid().ToString("N").Substring(0, 8));
+        TempRoot = Path.Combine(Path.GetTempPath(), "gw_coretests_" + Guid.NewGuid().ToString("N").Substring(0, 8));
         Directory.CreateDirectory(TempRoot);
-        Console.WriteLine($"data: {DataFolder}");
+        
 
         DataTests.Register(Add);
         InventoryTests.Register(Add);
@@ -154,7 +154,13 @@ public static class Program
         ShipTests.Register(Add); // 0.40: piers, harbour, ships
         Fishing40Tests.Register(Add); // 0.40: the fisher with boats
 
+        // Quiet by default: "ALLES OK" or only the failed tests. Everything the tests print goes to the log file
+        // (GW_CORETESTS_LOG, default %TEMP%/gw_coretests.log).
         int passed = 0, failed = 0;
+        var console = Console.Out;
+        string logPath = Environment.GetEnvironmentVariable("GW_CORETESTS_LOG") is { Length: > 0 } lp ? lp : Path.Combine(Path.GetTempPath(), "gw_coretests.log");
+        var log = new StringWriter();
+        Console.SetOut(log);
         string only = Environment.GetEnvironmentVariable("CORETESTS_ONLY"); // 0.30: run only tests whose name contains this
         foreach (var (name, body) in Tests)
         {
@@ -171,13 +177,16 @@ public static class Program
                 failed++;
                 string msg = e is AssertException ? e.Message : e.ToString();
                 Console.WriteLine($"FAIL {name}: {msg}");
+                console.WriteLine($"FAIL {name}: {(msg.Length > 400 ? msg[..400] + " …" : msg)}");
             }
         }
 
         try { Directory.Delete(TempRoot, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-        Console.WriteLine();
         Console.WriteLine($"{passed + failed} tests: {passed} passed, {failed} failed");
-        return failed == 0 ? 0 : 1;
+        Console.SetOut(console);
+        try { File.WriteAllText(logPath, log.ToString()); } catch (IOException) { logPath = "-"; }
+        Console.WriteLine(failed == 0 && passed > 0 ? $"ALLES OK ({passed} Core-Tests)" : $"{failed} von {passed + failed} Core-Tests gescheitert (Log: {logPath})");
+        return failed == 0 && passed > 0 ? 0 : 1;
     }
 
     static void Add(string name, Action body) => Tests.Add((name, body));

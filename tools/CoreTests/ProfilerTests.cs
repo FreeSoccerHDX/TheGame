@@ -1,9 +1,9 @@
 using System;
 using System.Linq;
 using System.Diagnostics;
-using ModularSandbox.Game;
+using Gnomeworks.Game;
 
-namespace ModularSandbox.CoreTests;
+namespace Gnomeworks.CoreTests;
 
 /// <summary>0.15 in-game profiler: rolling window statistics, spikes, scopes and the off switch.</summary>
 public static class ProfilerTests
