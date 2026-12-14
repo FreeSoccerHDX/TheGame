@@ -146,6 +146,7 @@ public sealed partial class GameAuthority
         int placed = 0, replaced = 0;
         var line = new List<Building>(); // 0.36: the whole line goes out in one event (BuildingsPlacedEvent)
         bool shortOf = false, far = false;
+        var paid = new List<PayPart>(); // of the whole line
         // 0.38: a path line may be wider and fills its diagonal steps (PathLines.Cells); walls stay one cell.
         var cells = WayRules.IsStrip(def) ? PathLines.Cells(c.X0, c.Z0, c.X1, c.Z1, c.Width) : DefenseRules.LineCells(c.X0, c.Z0, c.X1, c.Z1);
         if (PierRules.IsPier(def)) // 0.40: connected to the shore, built outward (GameAuthority.Piers.cs)
@@ -171,7 +172,7 @@ public sealed partial class GameAuthority
                 shortOf = true;
                 break;
             }
-            PayBuildCost(team, def, p.Inventory);
+            PayRules.Merge(paid, PayBuildCost(team, def, p.Inventory));
             replaced += ReplaceWalls(def, f, team); // 0.31: a stone wall line over a palisade replaces it in place
             var building = new Building
             {
@@ -194,6 +195,7 @@ public sealed partial class GameAuthority
                 if (b.Construction != null) OnSitePlaced(b);
         }
         if (placed > 0) SyncInventory(netId, p);
+        TellPaid(netId, paid);
         if (placed == 0)
             BuildRejected(netId, shortOf ? $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, p.Inventory, Village?.Of(team))}" : far ? BuildRules.TextTooFar : DefenseRules.TextNoWall);
         else if (shortOf) BuildRejected(netId, string.Format(DefenseRules.TextWallShort, placed));

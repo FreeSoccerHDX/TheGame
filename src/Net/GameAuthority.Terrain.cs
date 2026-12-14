@@ -130,7 +130,7 @@ public sealed partial class GameAuthority
             BuildRejected(netId, $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, p.Inventory, stock)}");
             return;
         }
-        PayBuildCost(team, def, p.Inventory);
+        TellPaid(netId, PayBuildCost(team, def, p.Inventory));
         var (sx, sz) = RampRules.SiteOrigin(edit, def);
         var site = new Building
         {
@@ -266,7 +266,7 @@ public sealed partial class GameAuthority
             BuildRejected(netId, $"{BuildRules.TextMissing}: {BuildRules.MissingText(def, p.Inventory, stock)}");
             return;
         }
-        PayBuildCost(team, def, p.Inventory);
+        TellPaid(netId, PayBuildCost(team, def, p.Inventory));
         var (sx, sz) = LevelToolRules.SiteOrigin(edit, def);
         var site = new Building
         {

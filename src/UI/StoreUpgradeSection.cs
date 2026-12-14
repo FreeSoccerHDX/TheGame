@@ -9,7 +9,7 @@ namespace Gnomeworks.UI;
 
 /// <summary>
 /// 0.36 (agent G): "Ausbau" of one store in the "Lager" page of the VillageWindow (town centre, Lager): its
-/// "Lagerplatz" level (+30 % each; research unlocks the levels) and, for a Lager, its "Lade-/Entladezeit" level
+/// "Lagerplatz" level (+50 % each; research unlocks the levels) and, for a Lager, its "Lade-/Entladezeit" level
 /// (seconds per item a worker needs to hand in or take out; the town centre gets faster with each age). Starting one
 /// pays the materials (UpgradeBuildingCommand with Kind); 0.39: they lie in the store already, so workers build at once.
 /// </summary>

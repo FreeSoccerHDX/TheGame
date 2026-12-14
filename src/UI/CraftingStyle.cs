@@ -26,7 +26,7 @@ internal static class CraftingStyle
         return (Math.Abs(r - Math.Round(r)) < 0.05 ? Math.Round(r).ToString("0", German) : r.ToString("0.0", German)) + " s";
     }
 
-    /// <summary>Square item icon on a dark slot background.</summary>
+    /// <summary>Square icon on a dark slot background: an item id, or a file of assets/icons ("tech_ram.png").</summary>
     public static Control Icon(string item, float size)
     {
         var back = new Panel { CustomMinimumSize = new Vector2(size, size), MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -34,7 +34,7 @@ internal static class CraftingStyle
         back.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         var icon = new TextureRect
         {
-            Texture = GameData.Icon(item),
+            Texture = item?.EndsWith(".png", StringComparison.OrdinalIgnoreCase) == true ? GameData.IconFile(item) : GameData.Icon(item),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             MouseFilter = Control.MouseFilterEnum.Ignore,

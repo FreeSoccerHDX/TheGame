@@ -462,9 +462,18 @@ public sealed partial class GameAuthority
     bool SiteFor(BuildingDef def) => ConstructionSites?.Invoke(def) == true && VillageRules.BuildSeconds(def) > 0f;
 
     /// <summary>Pays a building's cost: from the team's stockpile first, the rest from the inventory (checked before with BuildRules.CanAfford).</summary>
-    void PayBuildCost(int team, BuildingDef def, Inventory inv)
+    /// <remarks>Returns what was taken from where; the caller tells the player (<see cref="TellPaid"/>).</remarks>
+    List<PayPart> PayBuildCost(int team, BuildingDef def, Inventory inv)
     {
-        if (PayRules.Plan(def.Cost, PaySource.Of(Village, team, inv)) is { } plan) TakePlan(0, team, inv, plan); // 0.39: the shared payment rules
+        if (PayRules.Plan(def.Cost, PaySource.Of(Village, team, inv)) is not { } plan) return null;
+        TakePlan(0, team, inv, plan);
+        return plan;
+    }
+
+    /// <summary>Shows the player what he just paid and from where ("-12 Äste aus dem Lager").</summary>
+    void TellPaid(int netId, List<PayPart> parts)
+    {
+        if (parts?.Count > 0) Sink?.Send(netId, new CostPaidEvent(parts));
     }
 
     /// <summary>

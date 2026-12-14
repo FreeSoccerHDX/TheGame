@@ -14,15 +14,17 @@ namespace Gnomeworks.World;
 /// panel at the top is gone): the circle then follows the mouse (clamped so the house stays inside, at most on the edge),
 /// a left click sends SetWorkAreaCommand, right click or Esc cancels. 0.36: while choosing, the camera looks down from
 /// above (free camera: WASD pans) and every window is closed; afterwards camera and windows come back. A small hint
-/// panel at the top says what to do. Child of the WorldView (Attach from Main).
+/// panel at the top says what to do. While an area is moved its old place stays visible as a pale dashed circle, and the
+/// areas of the own buildings nearby are thin, pale circles with the building's name; these are also shown while a new
+/// building with an area is placed (AreaOverlayNeighbours.cs). Child of the WorldView (Attach from Main).
 /// </summary>
 public partial class AreaOverlay : Node3D
 {
     const int Segments = 120;
-    const float Width = 0.22f, Lift = 0.14f;
+    const float Width = 0.22f, ThinWidth = 0.09f, Lift = 0.14f;
     static readonly Color PreviewColor = new(0.45f, 1f, 0.55f, 0.85f);
     static readonly Color SelectedColor = new(1f, 0.85f, 0.35f, 0.9f);
-    static readonly Color MoveColor = new(0.45f, 0.8f, 1f, 0.95f);
+    static readonly Color MoveColor = new(0.35f, 0.85f, 1f, 1f);
     static readonly Color HoverColor = new(1f, 1f, 1f, 0.45f);
 
     sealed class Ring
@@ -33,6 +35,9 @@ public partial class AreaOverlay : Node3D
         public double X, Z, R;
         public long OX, OZ;
         public bool Built;
+        /// <summary>Half width of the line, and a dashed one (the old place of a moved area).</summary>
+        public float Half = Width;
+        public bool Dashed;
     }
 
     WorldView _view;
@@ -78,19 +83,26 @@ public partial class AreaOverlay : Node3D
         Current = this;
         for (int i = 0; i < _rings.Length; i++)
         {
-            var mat = new StandardMaterial3D
-            {
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-                RenderPriority = 2,
-            };
-            var mesh = new ImmediateMesh();
-            var node = new MeshInstance3D { Name = $"Ring{i}", Mesh = mesh, MaterialOverride = mat, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-            AddChild(node);
-            _rings[i] = new Ring { Node = node, Mesh = mesh, Material = mat };
+            _rings[i] = NewRing($"Ring{i}", Width);
         }
+        _oldRing = NewRing("OldRing", Width);
+        _oldRing.Dashed = true;
         BuildPanel();
+    }
+
+    Ring NewRing(string name, float half)
+    {
+        var mat = new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            RenderPriority = 2,
+        };
+        var mesh = new ImmediateMesh();
+        var node = new MeshInstance3D { Name = name, Mesh = mesh, MaterialOverride = mat, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        AddChild(node);
+        return new Ring { Node = node, Mesh = mesh, Material = mat, Half = half };
     }
 
     public override void _ExitTree()
@@ -281,6 +293,8 @@ public partial class AreaOverlay : Node3D
             if (_mouseValid) moveCentre = ForestryRules.ClampCentre(selected, _mouseX, _mouseZ);
         }
         Show(_rings[1], selected, _moveBuilding != 0 ? MoveColor : SelectedColor, moveCentre);
+        Show(_oldRing, _moveBuilding != 0 ? selected : null, OldColor, null); // where the area lies now
+        ShowNeighbours(_moveBuilding != 0 ? selected : ghost, moveCentre, delta);
 
         var hover = _view.Player?.HoverBuilding;
         Show(_rings[2], hover != null && hover.Id != selected?.Id && ghost == null ? buildings.Get(hover.Id) ?? hover : null, HoverColor, null);
@@ -318,10 +332,14 @@ public partial class AreaOverlay : Node3D
         return text;
     }
 
+    /// <summary>Radius of the circle of a building (0 = none): the set one, the slider's while it is dragged.</summary>
+    double RadiusOf(Building b) => b == null ? 0
+        : b.Def == FoodRules.Fisher && _view.Fishers?.HasBoats(b) == true ? 0 // his boats fish far out, the circle would only mark the bank
+        : b.Id != 0 && b.Id == PreviewBuilding && PreviewRadius > 0 ? PreviewRadius : ForestryRules.AreaRadius(b);
+
     void Show(Ring ring, Building b, Color color, (double X, double Z)? centre)
     {
-        double r = b == null ? 0 : b.Id != 0 && b.Id == PreviewBuilding && PreviewRadius > 0 ? PreviewRadius : ForestryRules.AreaRadius(b); // 0.38: the set radius, the slider's while it is dragged
-        if (b?.Def == FoodRules.Fisher && _view.Fishers?.HasBoats(b) == true) r = 0; // 0.40: his boats fish far out, the circle would only mark the bank
+        double r = RadiusOf(b);
         if (r <= 0)
         {
             ring.Node.Visible = false;
@@ -337,29 +355,33 @@ public partial class AreaOverlay : Node3D
         ring.OX = _view.OriginX;
         ring.OZ = _view.OriginZ;
         ring.Built = true;
-        Draw(ring.Mesh, x, z, r);
+        Draw(ring, x, z, r);
     }
 
     SurfaceMemo _ground;
 
-    void Draw(ImmediateMesh mesh, double cx, double cz, double r)
+    void Draw(Ring ring, double cx, double cz, double r)
     {
+        var mesh = ring.Mesh;
         var gen = _view.Generator;
         if (_ground?.Generator != gen) _ground = gen == null ? null : new SurfaceMemo(gen); // 0.40: the ring of the building in the hand moves with every cell
         mesh.ClearSurfaces();
-        mesh.SurfaceBegin(Mesh.PrimitiveType.TriangleStrip);
-        for (int i = 0; i <= Segments; i++)
+        Vector3 At(int i, double rr)
         {
             double a = i * Math.PI * 2 / Segments;
-            double s = Math.Sin(a), c = Math.Cos(a);
-            foreach (double rr in new[] { r - Width, r + Width })
-            {
-                double x = cx + c * rr, z = cz + s * rr;
-                float y = gen != null ? Mathf.Max(_ground.Height(x, z), 0f) : 0f;
-                mesh.SurfaceAddVertex(new Vector3((float)(x - _view.OriginX), y + Lift, (float)(z - _view.OriginZ)));
-            }
+            double x = cx + Math.Cos(a) * rr, z = cz + Math.Sin(a) * rr;
+            float y = gen != null ? Mathf.Max(_ground.Height(x, z), 0f) : 0f;
+            return new Vector3((float)(x - _view.OriginX), y + Lift, (float)(z - _view.OriginZ));
+        }
+        mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles);
+        for (int i = 0; i < Segments; i++)
+        {
+            if (ring.Dashed && i % 4 >= 2) continue;
+            Vector3 a = At(i, r - ring.Half), b = At(i, r + ring.Half), c = At(i + 1, r - ring.Half), d = At(i + 1, r + ring.Half);
+            foreach (var v in new[] { a, b, c, c, b, d }) mesh.SurfaceAddVertex(v);
         }
         mesh.SurfaceEnd();
+        if (ring.Half < Width || ring.Dashed) return; // the cross only marks the middle of the main circles
         // A small cross in the middle (only when the area is moved away from the building it matters).
         mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles);
         float cy = gen != null ? Mathf.Max(TileBuilder.SurfaceHeight(gen, cx, cz), 0f) + Lift : Lift;

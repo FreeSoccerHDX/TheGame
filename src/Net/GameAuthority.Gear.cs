@@ -50,6 +50,7 @@ public sealed partial class GameAuthority
         SendRunes(netId); // the damage shown in the character window follows the weapon
         Sink?.Send(netId, new NoticeEvent($"{GearRules.TextEquipped}: {ItemDatabase.NameOf(item)} ({GearRules.SlotName(slot)})"
             + (old != null ? $" – {ItemDatabase.NameOf(old)} liegt im Inventar" : ""), false));
+        Sink?.Send(netId, new HeroGearEvent(GearChange.On, item));
         if (slot == GearRules.Weapon) HintNoArrows(netId, p, always: true); // 0.40: a bow alone does nothing
         GearChanged?.Invoke(netId, slot, item);
     }
@@ -70,6 +71,7 @@ public sealed partial class GameAuthority
         SyncInventory(netId, p);
         SendRunes(netId);
         Sink?.Send(netId, new NoticeEvent($"{GearRules.TextRemoved}: {ItemDatabase.NameOf(s.Item)}", false));
+        Sink?.Send(netId, new HeroGearEvent(GearChange.Off, s.Item));
         GearChanged?.Invoke(netId, slot, null);
     }
 
@@ -112,6 +114,7 @@ public sealed partial class GameAuthority
         if (broken != null)
         {
             Sink?.Send(netId, new NoticeEvent(ToolWear.BrokenText(broken), true));
+            Sink?.Send(netId, new HeroGearEvent(GearChange.Broken, broken));
             HeroToolBroke?.Invoke(netId, broken);
             GearChanged?.Invoke(netId, slot, null);
         }

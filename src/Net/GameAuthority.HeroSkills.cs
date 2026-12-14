@@ -60,7 +60,7 @@ public sealed partial class GameAuthority
         int levels = g.AddXp(amount);
         if (levels > 0)
         {
-            Sink?.Send(netId, new NoticeEvent($"Stufe {g.Level} erreicht – {g.Points} Skillpunkt{(g.Points == 1 ? "" : "e")} frei (Taste K)", false));
+            Sink?.Send(netId, new NoticeEvent($"Stufe {g.Level} erreicht – {g.Points} Skillpunkt{(g.Points == 1 ? "" : "e")} frei (Taste E)", false));
             SendProgress(netId);
         }
         else _progressDirty.Add(netId);
@@ -165,6 +165,7 @@ public sealed partial class GameAuthority
         SendProgress(netId);
         SendRunes(netId);
         Sink?.Send(netId, new NoticeEvent($"{EquipmentRules.TextEquipped}: {ItemDatabase.NameOf(item)}", false));
+        Sink?.Send(netId, new HeroGearEvent(GearChange.On, item));
     }
 
     void Unequip(int netId, Player p, int slot)
@@ -183,6 +184,7 @@ public sealed partial class GameAuthority
         SendProgress(netId);
         SendRunes(netId);
         Sink?.Send(netId, new NoticeEvent($"{EquipmentRules.TextRemoved}: {ItemDatabase.NameOf(item)}", false));
+        Sink?.Send(netId, new HeroGearEvent(GearChange.Off, item));
     }
 
     void UseAbility(int netId, Player p, string id)

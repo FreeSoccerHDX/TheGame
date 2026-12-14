@@ -18,8 +18,6 @@ public partial class ShipPanel : Control
     public const string HintText = "Rechtsklick aufs Wasser: dorthin segeln · Rechtsklick aufs Schiff: an Bord gehen";
     public const string HintAboard = "Rechtsklick: dorthin segeln · Bewegungstasten: steuern · Klick auf einen Namen: aussteigen";
 
-    /// <summary>Lower edge over the hint bar, and the right edge of the hero's bars (Leben, Sättigung, Wasser).</summary>
-    const float Bottom = -62f, BarsRight = 373f;
     const float NameWidth = 128f;
 
     readonly PanelContainer _panel;
@@ -34,6 +32,11 @@ public partial class ShipPanel : Control
 
     /// <summary>Sends a command (UnitView).</summary>
     public Action<GameCommand> Send { get; set; }
+
+    /// <summary>Its place over the hint bar or above the open build menu.</summary>
+    public BottomSlide Slide { get; } = new();
+
+    public override void _Process(double delta) => Slide.Step(_panel, delta);
 
     public bool IsShown => _panel.Visible;
     public string TitleText => _title.Text;
@@ -55,7 +58,7 @@ public partial class ShipPanel : Control
         _panel.SetAnchorsPreset(LayoutPreset.CenterBottom);
         _panel.GrowHorizontal = GrowDirection.Both;
         _panel.GrowVertical = GrowDirection.Begin;
-        _panel.OffsetBottom = Bottom;
+        _panel.OffsetTop = _panel.OffsetBottom = BottomSlide.Rest;
         AddChild(_panel);
         var v = UiTheme.VBox(4);
         _panel.AddChild(v);
@@ -153,10 +156,6 @@ public partial class ShipPanel : Control
         _people.Columns = room < 1100 ? 3 : 4;
         _hint.Visible = room >= 1100; // large UI scale in a small window: every pixel counts
         ShowPeople(one, me, mine);
-        // As small as its content, upwards from the hint bar; in a narrow window it moves right of the hero's bars.
-        float wide = _panel.GetCombinedMinimumSize().X, shift = Mathf.Max(0f, Mathf.Min(BarsRight + wide * 0.5f, room - wide * 0.5f - 8f) - room * 0.5f);
-        _panel.OffsetLeft = _panel.OffsetRight = shift;
-        _panel.OffsetTop = _panel.OffsetBottom = Bottom;
     }
 
     void ShowPeople(Boat b, int me, bool mine)

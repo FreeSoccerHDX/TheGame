@@ -185,11 +185,11 @@ public static class ResearchTests
         Assert.Equal(300, a.VillageCount(Team, Wood), "research does not change the contents");
         Assert.Equal(300, TechRules.StorageCapacity(store.All, a.Tech, Team, Wood), "0.36: research alone adds no capacity");
         Assert.Equal(2, a.StoreMaxLevel(Team), "0.36: two store levels unlocked");
-        tc.StoreLevel = 1; // the town centre built one level: 200 × 1.3 + 100
-        Assert.Equal(360, TechRules.StorageCapacity(store.All, a.Tech, Team, Wood), "capacity with one town centre level (what the displays show)");
+        tc.StoreLevel = 1; // the town centre built one level: 200 × 1.5 + 100
+        Assert.Equal(400, TechRules.StorageCapacity(store.All, a.Tech, Team, Wood), "capacity with one town centre level (what the displays show)");
         int took = a.VillageDeposit(Team, Wood, 500);
-        Assert.Equal(60, took, "the authority takes exactly up to the shown capacity");
-        Assert.Equal(360, a.VillageCount(Team, Wood), "full at 360");
+        Assert.Equal(100, took, "the authority takes exactly up to the shown capacity");
+        Assert.Equal(400, a.VillageCount(Team, Wood), "full at 400");
         int food = StorageRules.Capacity(store.All, Team, "item.bread"); // 0.32: per food item
         Assert.Equal(food, TechRules.StorageCapacity(store.All, a.Tech, Team, "item.bread"), "food items: the store levels are in the building capacity");
         Assert.Equal(int.MaxValue, TechRules.StorageCapacity(store.All, a.Tech, Team, Food), "0.32: Nahrung (the sum) has no cap");

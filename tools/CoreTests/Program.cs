@@ -72,6 +72,7 @@ public static class Program
         TownCentreTests.Register(Add); // 0.13: water stock, well, drinking, withdraw
         CombatTests.Register(Add); // 0.14: enemies and combat
         DefenseTests.Register(Add); // 0.14: walls, gates, towers, building hit points
+        GearSoundTests.Register(Add);
         ForestryTests.Register(Add); // 0.13: planting, work areas, stumps
         FieldCareTests.Register(Add); // 0.13: field care
         OrderTests.Register(Add); // 0.13: far placement, ordered workers, hero work

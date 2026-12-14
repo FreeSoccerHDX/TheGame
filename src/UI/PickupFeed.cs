@@ -13,6 +13,8 @@ namespace Gnomeworks.UI;
 public partial class PickupFeed : Control
 {
     const int MaxRows = 6;
+    /// <summary>Widest message line (UI units).</summary>
+    const float MaxMessageWidth = 440;
     const double MergeWindow = 1.5;
     const double Lifetime = 3.0;
     const double FadeOut = 0.6;
@@ -27,9 +29,13 @@ public partial class PickupFeed : Control
         public PanelContainer Panel;
         public Label Amount;
         public string Item;
+        /// <summary>Where a paid item came from ("aus dem Lager"), null for pickups.</summary>
+        public string Source;
         public int Count;
         public double Born;
         public double Last;
+        /// <summary>Seconds shown before it fades (longer texts stay longer).</summary>
+        public double Life = Lifetime;
     }
 
     readonly VBoxContainer _list;
@@ -72,7 +78,27 @@ public partial class PickupFeed : Control
         }
     }
 
-    public void Add(string itemId, int count)
+    /// <summary>What was just paid: "-12 Äste aus dem Lager", "-3 Äste aus dem Rucksack".</summary>
+    public void Paid(IEnumerable<PayPart> parts)
+    {
+        foreach (var p in parts ?? Array.Empty<PayPart>())
+        {
+            if (p.FromStock > 0) Add(p.Item, -p.FromStock, PayRules.TextFromStock);
+            if (p.FromPack > 0) Add(p.Item, -p.FromPack, PayRules.TextFromPack);
+        }
+    }
+
+    /// <summary>The rows with items as shown, oldest first ("-12 Äste aus dem Lager"; tests).</summary>
+    public IEnumerable<string> ItemRows
+    {
+        get
+        {
+            foreach (var r in _rows)
+                if (r.Item != null) yield return $"{AmountText(r.Count)} {ItemDatabase.NameOf(r.Item)} {r.Source}".TrimEnd();
+        }
+    }
+
+    public void Add(string itemId, int count, string source = null)
     {
         if (string.IsNullOrEmpty(itemId) || count == 0) return;
 
@@ -80,14 +106,14 @@ public partial class PickupFeed : Control
         for (int i = _rows.Count - 1; i >= 0; i--)
         {
             var r = _rows[i];
-            if (r.Item != itemId || _now - r.Last > MergeWindow || Math.Sign(r.Count) != Math.Sign(count)) continue;
+            if (r.Item != itemId || r.Source != source || _now - r.Last > MergeWindow || Math.Sign(r.Count) != Math.Sign(count)) continue;
             r.Count += count;
             r.Last = _now;
             r.Amount.Text = AmountText(r.Count);
             return;
         }
 
-        var row = new Row { Item = itemId, Count = count, Born = _now, Last = _now };
+        var row = new Row { Item = itemId, Source = source, Count = count, Born = _now, Last = _now };
         row.Panel = NewPanel(RowStyle);
         var h = UiTheme.HBox(8);
         h.MouseFilter = MouseFilterEnum.Ignore;
@@ -110,6 +136,13 @@ public partial class PickupFeed : Control
         name.VerticalAlignment = VerticalAlignment.Center;
         name.MouseFilter = MouseFilterEnum.Ignore;
         h.AddChild(name);
+        if (source != null)
+        {
+            var from = UiTheme.Label(source, 15, UiTheme.TextDim);
+            from.VerticalAlignment = VerticalAlignment.Center;
+            from.MouseFilter = MouseFilterEnum.Ignore;
+            h.AddChild(from);
+        }
         Append(row);
     }
 
@@ -121,11 +154,13 @@ public partial class PickupFeed : Control
     {
         if (string.IsNullOrEmpty(text)) return;
         LastMessage = text;
-        var row = new Row { Born = _now, Last = _now };
+        var row = new Row { Born = _now, Last = _now, Life = BannerText.Seconds(Lifetime, text) };
         row.Panel = NewPanel(warning ? WarningStyle : RowStyle);
         var label = UiTheme.Label(text, 16, warning ? UiTheme.Warning : UiTheme.Text, bold: warning);
         label.MouseFilter = MouseFilterEnum.Ignore;
-        label.CustomMinimumSize = new Vector2(0, 30);
+        // A long message wraps instead of reaching over the screen.
+        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        label.CustomMinimumSize = new Vector2(Mathf.Min(MaxMessageWidth, BannerText.Natural(label, text)), 30);
         label.VerticalAlignment = VerticalAlignment.Center;
         row.Panel.AddChild(label);
         row.Amount = label;
@@ -148,7 +183,7 @@ public partial class PickupFeed : Control
             var r = _rows[i];
             double age = _now - r.Last;
             float alpha = (float)Math.Min(1.0, (_now - r.Born) / FadeIn);
-            if (age > Lifetime) alpha = (float)Math.Min(alpha, 1.0 - (age - Lifetime) / FadeOut);
+            if (age > r.Life) alpha = (float)Math.Min(alpha, 1.0 - (age - r.Life) / FadeOut);
             if (alpha <= 0f)
             {
                 Remove(r);

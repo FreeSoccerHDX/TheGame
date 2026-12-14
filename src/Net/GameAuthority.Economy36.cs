@@ -9,8 +9,7 @@ namespace Gnomeworks.Net;
 // - BuildingSettingsCommand: Building.Priority and Building.Disabled of an own building (synced with the building, saved).
 // - Store handling time: a worker hands in / takes out each item in StoreRules.SecondsPerItem (DeliverStep, CarryStep).
 // - Store levels: StoreRules capacity levels (research "storage.levels" unlocks them) and "Lade-/Entladezeit" levels,
-//   built like the 0.15 upgrades (UpgradeBuildingCommand with Kind). Worlds from before 0.36 (stores without
-//   StoreLevel) get the level that keeps their old research capacity bonus, once, right after loading.
+//   built like the 0.15 upgrades (UpgradeBuildingCommand with Kind).
 // - Reserved upgrade materials: an upgrade takes its materials out of the free stock at once (reserved, nothing else can
 //   use them) and lists them in Building.UpgradeWait / UpgradeMissing; carriers fetch them from a store ("up:" carry
 //   jobs) and bring them to the building, the hero can bring them from his inventory; the work starts when all are there.
@@ -24,8 +23,6 @@ public sealed partial class GameAuthority
     public event Action<Unit, Building, int, double, bool> StoreHandling;
     /// <summary>0.36: materials arrived at an upgrade: building, item, count (tests, logs).</summary>
     public event Action<Building, string, int> UpgradeSupplied;
-    /// <summary>0.36: stores of an old world converted to capacity levels (tests, logs).</summary>
-    public int StoresConverted { get; private set; }
 
     double _econTimer;
     readonly Dictionary<long, double> _heroSupplyNotice = new();
@@ -79,46 +76,6 @@ public sealed partial class GameAuthority
 
     /// <summary>Materials of the upgrade of a kind (null = the 0.15 level).</summary>
     static List<BuildCost> UpgradeCost(Building b, BuildingDef def, string kind) => UpgradeLines.Cost(def, kind, UpgradeLines.Done(b, kind)); // 0.40: all lines
-
-    /// <summary>
-    /// Worlds from before 0.36: stores without a StoreLevel get the level that keeps at least their team's old storage
-    /// research bonus (+20/25/25/50 % of the base game's four researches, plus any "storage.capacity" of mods). A world
-    /// where any store already has a level is a 0.36 world: its unset stores (should not exist) start at 0.
-    /// </summary>
-    public int ConvertStoreLevels()
-    {
-        if (Buildings == null) return 0;
-        List<Building> unset = null;
-        bool newWorld = false;
-        foreach (var b in Buildings.All)
-        {
-            if (!StoreRules.IsStore(BuildingDatabase.Get(b.Def))) continue;
-            if (b.StoreLevel == null) (unset ??= new List<Building>()).Add(b);
-            else newWorld = true;
-        }
-        if (unset == null) return 0;
-        int n = 0;
-        foreach (var b in unset)
-        {
-            int level = 0;
-            if (!newWorld)
-            {
-                int team = VillageRules.TeamOf(b);
-                var t = Tech?.Of(team);
-                double percent = Tech?.Modifier(team, TechRules.KeyStorage) ?? 0;
-                if (t != null)
-                    foreach (var (id, p) in StoreRules.LegacyPercent)
-                        if (t.Has(id)) percent += p;
-                level = StoreRules.LevelForPercent(percent);
-            }
-            b.StoreLevel = level;
-            if (level > 0) n++;
-            BroadcastBuilding(b, 0);
-        }
-        _capCache.Clear();
-        StoresConverted += n;
-        return n;
-    }
 
     /// <summary>Seconds a worker needs to hand in or take out <paramref name="items"/> items at a store (0 = no store/no time).</summary>
     public double HandlingSeconds(Building store, int items)
@@ -230,14 +187,13 @@ public sealed partial class GameAuthority
         }
     }
 
-    /// <summary>Once a second: converts old stores; re-reserves upgrade materials whose carriers lost them.</summary>
+    /// <summary>Once a second: re-reserves upgrade materials whose carriers lost them.</summary>
     void TickEconomy36(double dt)
     {
         if (Buildings == null) return;
         _econTimer += dt;
         if (_econTimer < 1.0) return;
         _econTimer = 0;
-        ConvertStoreLevels();
         TickCollective(); // 0.40: waiting upgrades (GameAuthority.CollectiveUpgrades.cs)
         foreach (var b in Buildings.All.Where(b => UpgradeRunning(b) && b.UpgradeWait != null).ToList()) SettleOwnStock(b); // 0.39 (GameAuthority.Payments39.cs)
         List<Building> open = null;

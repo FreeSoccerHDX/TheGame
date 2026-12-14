@@ -317,9 +317,9 @@ public sealed class Building
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public HashSet<string> Disabled { get; set; }
 
-    /// <summary>0.36: capacity level of a store (town centre, Lager; +30 % each); null = world from before 0.36 (converted on load).</summary>
-    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    public int? StoreLevel { get; set; }
+    /// <summary>Capacity level of a store (town centre, Lager; +50 % each).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int StoreLevel { get; set; }
 
     /// <summary>0.36: "Lade-/Entladezeit" level of a Lager (0..2).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
@@ -520,7 +520,6 @@ public sealed class BuildingStore
     /// <summary>Adds a new building with the next id (authority side) and raises Added.</summary>
     public Building Add(Building building)
     {
-        if (building.StoreLevel == null && StoreRules.IsStore(BuildingDatabase.Get(building.Def))) building.StoreLevel = 0; // 0.36: new stores start at level 0 (null = old world, converted)
         building.Id = _nextId++;
         _byId[building.Id] = building;
         IndexNew(building); // 0.19: spatial index (Near)
@@ -759,7 +758,7 @@ public static class BuildRules
     }
 
     /// <summary>0.39: stockpile view and backpack as the places of the shared payment rules (PayRules).</summary>
-    static PaySource Purse(Inventory inv, IReadOnlyDictionary<string, int> stock) =>
+    public static PaySource Purse(Inventory inv, IReadOnlyDictionary<string, int> stock) =>
         new(item => VillageRules.CountIn(stock, item), item => PayRules.PackCount(inv, item)); // 0.15: Nahrung = the points of the food items
 
     public static bool CanAfford(BuildingDef def, Inventory inv, IReadOnlyDictionary<string, int> stock = null) =>

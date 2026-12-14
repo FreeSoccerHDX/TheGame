@@ -63,7 +63,7 @@ public partial class Main
             var heroRect = hero.PanelRect;
             // 0.38: the inventory keeps its place at the right edge (InventoryAnchor), the hero half stands left of it.
             bool docked = inv.IsOpen && inv.Docked && dock.HeroShown && heroRect.End.X <= invRect.Position.X + 0.5f
-                          && Math.Abs(invRect.Position.Y - heroRect.Position.Y) < 1 && Math.Abs(invRect.Size.Y - heroRect.Size.Y) < 2
+                          && Math.Abs(invRect.Position.Y - heroRect.Position.Y) < 1 && invRect.Size.Y <= heroRect.Size.Y + 2
                           && heroRect.Position.X >= -0.5f && invRect.End.X <= GetViewport().GetVisibleRect().Size.X + 0.5f;
             string button = inv.HeroButtonText;
             await Shot(dir, "windows36_combined");

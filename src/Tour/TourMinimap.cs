@@ -83,7 +83,7 @@ public partial class Main
 
             await TourMinimapContent(dir, mm, homeX, homeZ); // 0.33 (N2): forest, rocks, foreign buildings, NPC settlements (TourMinimapContent.cs)
 
-            // 0.38: the inventory now stands at its fixed place at the right edge (InventoryAnchor, 760 high) and covers the
+            // 0.38: the inventory now stands at its fixed place at the right edge (InventoryAnchor) and covers the
             // right column down to the feed (the feed then shows no rows by design); a window left open by an earlier step
             // is closed before the column check.
             if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
