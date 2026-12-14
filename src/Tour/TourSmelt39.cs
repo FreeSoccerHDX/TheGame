@@ -44,7 +44,7 @@ public partial class Main
         void OnCarry(Unit u, Building b, string item, int n, bool o) { if (o && item == IronRules.Bar) barsCarried += n; }
         _authority.FuelLit += OnLit;
         _authority.Smelted += OnSmelted;
-        _authority.SmithCarried += OnCarry;
+        _authority.GoodsCarried += OnCarry;
         if (_hud.Storage.IsOpen) _hud.Storage.Close();
         _authority.ClearEnemies();
         try
@@ -122,12 +122,14 @@ public partial class Main
             if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
             GD.Print($"[auto] smelt39: click opens the window {click.Opened} '{click.Title}', fuel order, switch and reserve by clicks:{layouts} ok={uiOk}");
 
-            // 3) The smelter at work without carriers: sticks first as the player wants, bars into the store.
+            // 3) The smelter at work with a carrier: sticks first as the player wants, bars into the store.
             S().FuelOrder = new List<string> { SmeltRules.Sticks, SmeltRules.Wood, SmeltRules.Coal, SmeltRules.Charcoal };
             S().Disabled = null;
             S().WoodReserve = null;
             var prio = JobRules.OffPriorities.ToDictionary(kv => kv.Key, kv => kv.Value);
-            prio["stone"] = JobRules.MaxPriority;
+            prio["stone"] = prio["transport"] = JobRules.MaxPriority;
+            int cap = TransportRules.OutputCap(S(), BuildingDatabase.Get(SmeltRules.Smelter));
+            _authority.InsertInto(S(), IronRules.Bar, cap - 2); // nearly full: two more bars and the carrier comes
             _authority.SetJobPriorities(team, prio);
             Unit Worker(long id) => _authority.Units.All.FirstOrDefault(u => u.Order == UnitOrder.Work && u.Target == id);
             void SpawnAt(Building b)
@@ -135,6 +137,7 @@ public partial class Main
                 var f = b.GetFootprint();
                 spawned.Add(_authority.SpawnWorker(team, f.CenterX, f.Z0 - 2)); // the job board sends the nearest one
             }
+            SpawnAt(S());
             SpawnAt(S());
             bool inside = await WaitFor(() => Worker(sid) is { Activity: UnitActivity.Inside } && S().Food?.Working == true && S().BurnLeft > 0, 120);
             await LookAtFront38(S(), 18f, 28f);
@@ -152,7 +155,7 @@ public partial class Main
             GD.Print($"[auto] smelt39: smelter: worker inside with the fire on {inside}, first fuel {(lit.Count > 0 ? lit[0] : "-")}, {bars} bars made, {barsCarried} brought to the store ok={inside && carried && lit.Count > 0 && lit[0] == SmeltRules.Sticks}");
 
             // 4) The kiln: it takes wood only above its reserve; with the reserve above the stock it stops and says why.
-            _authority.SetJobPriorities(team, prio.ToDictionary(kv => kv.Key, kv => kv.Key == "wood" ? JobRules.MaxPriority : 0));
+            _authority.SetJobPriorities(team, prio.ToDictionary(kv => kv.Key, kv => kv.Key is "wood" or "transport" ? JobRules.MaxPriority : 0));
             foreach (var u in _authority.Units.All.Where(u => u.Target == sid && u.Order == UnitOrder.Work).ToList()) _authority.RemoveUnit(u.Id);
             await Wait(0.5);
             coal = 0;
@@ -228,7 +231,7 @@ public partial class Main
             {
                 _authority.FuelLit -= OnLit;
                 _authority.Smelted -= OnSmelted;
-                _authority.SmithCarried -= OnCarry;
+                _authority.GoodsCarried -= OnCarry;
                 foreach (long id in spawned) _authority.RemoveUnit(id);
             }
             GameSettings.Current.UiScale = scale0;

@@ -57,6 +57,7 @@ public partial class UnitView
         _panel.IdleClicked += SelectNextIdle;
         _panel.Food.Requested += (id, dir) => SendWorkerFood(id, dir); // 0.15 (UnitFoodGroup)
         _panel.Mind.Requested += cap => SendWorkerMind(cap); // 0.30 (UnitMindGroup)
+        _panel.Mind.PorterRequested += on => SendPorterRole(on);
         ReadyTroopControl(); // 0.34: stance row, patrol and rally markers, cursor hint (UnitControlTroops.cs)
         _panel.CanGiveFood = u => WorkerFoodRules.FoodToGive(_view.Session?.Inventory, u) is { } it && WorkerFoodRules.SlotCapacity(it) > (u.FoodItem == it ? u.FoodCount : 0);
         _layer.AddChild(_panel);
@@ -388,6 +389,18 @@ public partial class UnitView
         return cmd;
     }
 
+    /// <summary>Makes the selected workers carriers or lets them do other work again.</summary>
+    public TransportCommand SendPorterRole(bool on)
+    {
+        var actions = _view.Session?.Actions;
+        var ids = _selected.Where(id => _store.Get(id) is { } u && u.Team == LocalTeam && u.Kind == UnitRules.Worker).ToList();
+        if (actions == null || ids.Count == 0) return null;
+        var cmd = new TransportCommand(TransportCommand.Role, Units: ids, Value: on ? 1 : 0);
+        actions.Send(cmd);
+        _panelRefresh = 0.2;
+        return cmd;
+    }
+
     /// <summary>0.30: holds the selected workers at a level (cap 0..2) or lets them use the village's level (-1).</summary>
     public WorkerMindCommand SendWorkerMind(int cap)
     {
@@ -428,7 +441,7 @@ public partial class UnitView
         _panel.SetSelection(title, line);
         // 0.17: the team's worker intelligence (skill tree "Führung") and the squads of the selection.
         var rules = _view.Session?.Village?.RulesOf(LocalTeam);
-        int level = rules?.Level ?? IntelligenceRules.BaseLevel;
+        int level = rules?.Level ?? IntelligenceRules.StartLevel;
         string intel = $"Intelligenz {IntelligenceRules.LevelText(level)}";
         // 0.30: a held worker shows its own level; a selection says how many are held.
         if (units.Count == 1) intel = IntelligenceRules.UnitText(level, units[0].Mind);
@@ -436,7 +449,7 @@ public partial class UnitView
         var workers = units.Where(u => !MilitaryRules.IsSoldier(u)).ToList(); // 0.34: "Selbstständigkeit" only for workers – soldiers get "Haltung"
         var minds = workers.Select(u => u.Mind).Distinct().ToList();
         _panel.Mind.Visible = workers.Count > 0;
-        _panel.Mind.Set(minds.Count == 1 ? minds[0] : null, level);
+        _panel.Mind.Set(minds.Count == 1 ? minds[0] : null, level, workers.Count(u => u.Porter != 0), workers.Count);
         RefreshStanceRow(units);
         var squads = units.Select(u => IntelligenceRules.SquadText(rules, u.Squad)).Where(t => t != null).Distinct().ToList();
         if (squads.Count > 0) intel += " · " + string.Join(", ", squads);

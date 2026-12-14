@@ -300,7 +300,7 @@ public partial class Main
             var last = series.LastOrDefault();
             bool match = last != null && Math.Abs(last.Values[^1] - wood) <= 5 && last.Team == team;
             var tech = _session.Tech.Of(team);
-            bool ladder = TechRules.WorkerLevelOf(tech) == IntelligenceRules.BaseLevel && TechRules.GivenWorkerLevel(TechDatabase.Get(TechWorkersRepeat), tech);
+            bool ladder = TechRules.WorkerLevelOf(tech) == IntelligenceRules.BoardLevel && TechRules.GivenWorkerLevel(TechDatabase.Get(TechWorkersRepeat), tech);
             // The hostile clan's early raid: one scout (the server logs "scout=True").
             var clan = _world?.Generator?.Factions?.Sites.FirstOrDefault(x => x.Archetype == "raiders");
             bool scout = false;

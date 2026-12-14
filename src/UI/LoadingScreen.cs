@@ -24,6 +24,9 @@ public partial class LoadingScreen : Control
         "Tipp: In Höhlen läufst du nur mit den Bewegungstasten. Beutel, Truhe und Ausgang benutzt du mit Linksklick, wenn du nah genug bist.",
         "Tipp: Bäume fällst du mit einer Axt, Felsen baust du mit einer Spitzhacke ab. Gefällte Bäume wachsen nur langsam von selbst nach – ein Förster pflanzt Setzlinge schneller nach.",
         "Tipp: Tastenbelegung, Lautstärke und Grafik stellst du unter „Optionen“ im Pausen- oder Hauptmenü ein.",
+        "Tipp: Am Anfang tun Arbeiter nur, was du befiehlst. Die Forschung „Arbeiter: Wiederholen“ im Dorfzentrum macht sie selbstständiger.",
+        "Tipp: Ist der Ausgang eines Betriebs voll, steht er still. Öffne ihn und drücke „Träger schicken“ – ab Arbeiter-Stufe 2 holen Träger die Ware selbst.",
+        "Tipp: Schickst du einen Arbeiter in ein Gebäude wie Mühle oder Mine, bleibt er dort und arbeitet, solange es etwas zu tun gibt.",
         "Tipp: I öffnet das Inventar. Ziehe einen Stapel aus dem Fenster, um ihn abzulegen; Rechtsklick teilt einen Stapel.",
     };
 

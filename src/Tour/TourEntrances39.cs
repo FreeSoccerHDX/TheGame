@@ -218,7 +218,7 @@ public partial class Main
         void OnEnter(Unit u, Building b, bool inside) { if (inside && b.Id == shop?.Id) went ??= (u.Id, u.X, u.Z); }
         _authority.ToolOrderedBy += OnOrder;
         _authority.ToolForged += OnForge;
-        _authority.SmithCarried += OnCarry;
+        _authority.GoodsCarried += OnCarry;
         _authority.WorkplaceEntered += OnEnter;
         if (_hud.Storage.IsOpen) _hud.Storage.Close();
         _authority.ClearEnemies();
@@ -243,16 +243,17 @@ public partial class Main
             long bid = shop.Id;
             Building Shop() => _session.Buildings.Get(bid);
             var f = shop.GetFootprint();
-            // The woodcutter without an axe; then the board sends somebody to the workshop (only "build" is on, no carriers).
+            // The woodcutter without an axe; then the board sends somebody to the workshop and a carrier with the material ("build" and "transport" are on).
             long wid = _authority.SpawnWorker(team, tree.X + 1.5, tree.Z + 1.5);
             spawned.Add(wid);
             var w = _session.Units.Get(wid);
             _authority.Handle(NetConst.HostNetId, new DebugWearCommand(wid, 0, null, 0));
             _session.Actions.Send(new UnitOrderCommand(new List<long> { wid }, UnitOrder.Gather, tree.X, tree.Z, tree.Id));
             var prio = JobRules.OffPriorities.ToDictionary(kv => kv.Key, kv => kv.Value);
-            prio["build"] = JobRules.MaxPriority;
+            prio["build"] = prio["transport"] = JobRules.MaxPriority;
             _authority.SetJobPriorities(team, prio);
             spawned.Add(_authority.SpawnWorker(team, f.CenterX + 2, f.Z0 - 4));
+            spawned.Add(_authority.SpawnWorker(team, f.CenterX - 2, f.Z0 - 4));
             bool order = await WaitFor(() => ordered.Contains("axe"), 30);
             bool bare = w.Making == null && w.Order == UnitOrder.Gather;
             bool inside = await WaitFor(() => went is { } e && _session.Units.Get(e.Unit)?.Activity == UnitActivity.Inside && Shop()?.Food?.Working == true, 150);
@@ -262,7 +263,7 @@ public partial class Main
             bool door = went is { } q && AtFront39(shop, q.X, q.Z) && OccupantRules.IsInside(T(), bid);
             await LookAtFront39(shop, 10f, 28f);
             await Shot(dir, "toolmaker39_inside");
-            GD.Print($"[auto] toolmaker39: axe ordered {order}, the woodcutter works on without it {bare}; toolmaker #{tid} fetched wood and stone himself {fetched}, works inside {inside}, in at the door {door} ok={order && bare && fetched && inside && door}");
+            GD.Print($"[auto] toolmaker39: axe ordered {order}, the woodcutter works on without it {bare}; toolmaker #{tid} got wood and stone from carriers {fetched}, works inside {inside}, in at the door {door} ok={order && bare && fetched && inside && door}");
 
             // The window like the smith's: status, worker, the three recipes, the toolmaker listed as inside.
             _hud.Storage.Open(bid);
@@ -274,7 +275,7 @@ public partial class Main
             _hud.Storage.Close();
             GD.Print($"[auto] toolmaker39: window status '{status}', workers '{workers}', {recipes} recipes ok={status.Contains("Fertigt") && workers.Length > 0 && recipes == 3}");
 
-            bool outside = await WaitFor(() => carried.Any(c => c.Out) && T()?.Activity != UnitActivity.Inside, 120);
+            bool outside = await WaitFor(() => carried.Any(c => c.Out), 120);
             await Wait(0.3);
             await Shot(dir, "toolmaker39_carry");
             bool got = await WaitFor(() => UnitRules.HasTool(w, "axe"), 150);
@@ -289,7 +290,7 @@ public partial class Main
         {
             _authority.ToolOrderedBy -= OnOrder;
             _authority.ToolForged -= OnForge;
-            _authority.SmithCarried -= OnCarry;
+            _authority.GoodsCarried -= OnCarry;
             _authority.WorkplaceEntered -= OnEnter;
             _authority.SetJobPriorities(team, JobRules.OffPriorities);
             foreach (var id in spawned) _authority.RemoveUnit(id);

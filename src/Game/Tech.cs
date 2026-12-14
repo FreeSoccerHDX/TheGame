@@ -592,8 +592,8 @@ public static class TechRules
     /// <summary>"Nicht nötig: …" when the workers already have the tech's level (the world started there).</summary>
     public const string TextWorkerLevelGiven = "Nicht nötig: Die Arbeiter haben diese Stufe schon";
 
-    /// <summary>The team's worker intelligence level as its tech data knows it (null = <see cref="IntelligenceRules.BaseLevel"/>).</summary>
-    public static int WorkerLevelOf(TechTeamData t) => Math.Clamp(t?.WorkerLevel ?? IntelligenceRules.BaseLevel, 0, IntelligenceRules.MaxLevel);
+    /// <summary>The team's worker intelligence level as its tech data knows it (null = <see cref="IntelligenceRules.StartLevel"/>).</summary>
+    public static int WorkerLevelOf(TechTeamData t) => Math.Clamp(t?.WorkerLevel ?? IntelligenceRules.StartLevel, 0, IntelligenceRules.MaxLevel);
 
     /// <summary>The highest worker level the team's researched techs give (0 = none).</summary>
     public static int ResearchedWorkerLevel(TechTeamData t)

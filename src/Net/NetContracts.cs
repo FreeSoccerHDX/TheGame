@@ -159,6 +159,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(TradeCommand), "team-trade")]
 [JsonDerivedType(typeof(HitBuildingCommand), "hit-building")]
 [JsonDerivedType(typeof(DebugInterestCommand), "interest-debug")] // 0.20 interest management (tests)
+[JsonDerivedType(typeof(TransportCommand), "transport")] // carriers
 [JsonDerivedType(typeof(WorkerMindCommand), "worker-mind")] // 0.30 worker intelligence levels 0-2
 [JsonDerivedType(typeof(TrainTroopsCommand), "troop-train")] // 0.30 military (GameAuthority.Military.cs)
 [JsonDerivedType(typeof(TroopCommand), "troop")]
@@ -417,6 +418,14 @@ public sealed record DebugEventCommand(string Id, string Op = "fire") : GameComm
 public sealed record SetWorkerRulesCommand(List<WorkerRule> Rules) : GameCommand;
 /// <summary>0.30: holds own workers at a level (Cap 0..2) or lets them act on the team's level (Cap -1); Unit.Mind (GameAuthority.WorkerMind.cs).</summary>
 public sealed record WorkerMindCommand(List<long> Units, int Cap) : GameCommand;
+/// <summary>
+/// Carriers (GameAuthority.Transport.cs). Op Send: Units (none = the nearest free worker) carry for the building Target;
+/// Role: Units become carriers (Value 1) or do other work again (0); Count: the village keeps Value carriers (-1 = decides itself).
+/// </summary>
+public sealed record TransportCommand(string Op, long Target = 0, List<long> Units = null, int Value = 0) : GameCommand
+{
+    public const string Send = "send", Role = "role", Count = "count";
+}
 /// <summary>0.18 tests: "load" the scripts of Mod (GameAuthority.ScriptCatalogue, also switched-off mods), "unload" them, or queue "hook" Hook now (needs debug commands).</summary>
 public sealed record DebugScriptCommand(string Op, string Mod = null, string Hook = null) : GameCommand;
 /// <summary>0.19: a chat line; text starting with '/' is an admin command (checked by the authority, GameAuthority.Admin.cs).</summary>

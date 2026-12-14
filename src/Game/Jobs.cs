@@ -24,35 +24,13 @@ public static class JobRules
     public const int CategoryCount = 5;
     /// <summary>Keys of the categories (JobPriorityCommand, VillageTeamData.Jobs), in enum order.</summary>
     public static readonly string[] Keys = { "wood", "stone", "food", "build", "transport" };
-    // 0.13: five levels besides "Aus" (0.12 had Aus/Niedrig/Normal/Hoch = 0..3, see MigrateFrom012).
     public const int Off = 0, VeryLow = 1, Low = 2, Normal = 3, High = 4, VeryHigh = 5;
     public const int MaxPriority = VeryHigh;
-    /// <summary>Scale of the saved priorities (VillageTeamData.JobScale): 0 = 0.12 (0..3), 1 = 0.13 (0..5).</summary>
-    public const int PriorityScale = 1;
-
     /// <summary>Priorities of a new game ("Normal" for most, "Niedrig" for stone, "Hoch" for building).</summary>
     public static readonly IReadOnlyDictionary<string, int> DefaultPriorities = new Dictionary<string, int>
     {
         ["wood"] = Normal, ["stone"] = Low, ["food"] = Normal, ["build"] = High, ["transport"] = Normal,
     };
-
-    /// <summary>0.13: a 0.12 priority (0 Aus, 1 Niedrig, 2 Normal, 3 Hoch) on the five-level scale (same names).</summary>
-    public static int MigrateFrom012(int old) => old switch
-    {
-        <= 0 => Off,
-        1 => Low,
-        2 => Normal,
-        _ => High,
-    };
-
-    /// <summary>0.13: a whole 0.12 priority table on the new scale (null stays null).</summary>
-    public static Dictionary<string, int> MigrateFrom012(IReadOnlyDictionary<string, int> old)
-    {
-        if (old == null) return null;
-        var now = new Dictionary<string, int>();
-        foreach (var (key, p) in old) now[key] = MigrateFrom012(p);
-        return now;
-    }
 
     /// <summary>
     /// 0.13: weight of a priority in <see cref="Score"/>: Sehr niedrig 0.5, Niedrig 1, Normal 2, Hoch 3, Sehr hoch 5
@@ -120,8 +98,6 @@ public static class JobRules
 
     // ---- carrying between buildings
 
-    /// <summary>An input is urgent below this share of its wanted amount (only then carriers bring it).</summary>
-    public const double UrgentShare = 0.5;
     /// <summary>Outputs are taken to a store from this many items on.</summary>
     public const int OutputCarryMin = 5;
     /// <summary>0.34: outputs of this item are taken from this many on (weapons one by one: troops wait for them).</summary>

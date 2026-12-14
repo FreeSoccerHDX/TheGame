@@ -377,6 +377,7 @@
       "icon": "mill.png",
       "buildSeconds": 40,
       "storageSlots": 4,
+      "outputCap": 6,
       "workerSlots": 1,
       "powerUse": 15, // 0.16: with power (a pole to a steam engine) it works twice as fast
       "inputs": [
@@ -398,6 +399,7 @@
       "icon": "fisher.png",
       "buildSeconds": 20,
       "storageSlots": 2,
+      "outputCap": 15,
       "workerSlots": 1,
     },
     {
@@ -414,6 +416,7 @@
       "icon": "hunter.png",
       "buildSeconds": 20,
       "storageSlots": 2,
+      "outputCap": 12,
       "workerSlots": 1,
     },
     {
@@ -430,6 +433,7 @@
       "icon": "gatherer.png",
       "buildSeconds": 15,
       "storageSlots": 2,
+      "outputCap": 12,
       "workerSlots": 1,
     },
     {
@@ -472,12 +476,12 @@
       "buildSeconds": 15,
     },
     {
-      // 0.13 mine (src/Game/Mine.cs): workers go inside (hidden), mine slowly and carry their load to the
-      // nearest store. "mine": produces = [{item, perMinute}] per worker (one item per trip, weighted);
+      // 0.13 mine (src/Game/Mine.cs): workers go inside (hidden), mine slowly and pile it up at the
+      // entrance ("storageSlots"). "mine": produces = [{item, perMinute}] per worker (one item per trip, weighted);
       // placement: minRocks rock nodes within rockRange m, or the ground rises minRise m within slopeRange m.
       "id": "building.mine",
       "name": "Mine",
-      "description": "Ein Stollen tief in den Berg. Bis zu drei Arbeiter verschwinden darin, bauen langsam Stein ab und tragen ihn zum nächsten Lager. Muss mit der Rückseite direkt an einer Felswand stehen (der Stollen geht in den Berg). Je nach Ort fördern sie auch Eisenerz oder Kohle (0–35 % der Ladungen; beim Bauen angezeigt, Karte: Ebene „Erz“).",
+      "description": "Ein Stollen tief in den Berg. Bis zu drei Arbeiter verschwinden darin, bauen langsam Stein ab und legen ihn am Eingang bereit; Träger bringen ihn ins Lager. Muss mit der Rückseite direkt an einer Felswand stehen (der Stollen geht in den Berg). Je nach Ort fördern sie auch Eisenerz oder Kohle (0–35 % der Ladungen; beim Bauen angezeigt, Karte: Ebene „Erz“).",
       "category": "Produktion",
       "age": "age.village",
       "sizeX": 5, // 0.37: 5 wide along the rock wall, 4 deep (a 6×6 mine rarely found a wall: MineRules.CliffFit)
@@ -489,6 +493,8 @@
       ],
       "icon": "mine.png",
       "buildSeconds": 30,
+      "storageSlots": 4, // what is mined lies here until a carrier fetches it
+      "outputCap": 40,
       "workerSlots": 3,
       "jobCategory": "stone",
       "mine": {
@@ -539,6 +545,7 @@
       "icon": "pasture.png",
       "buildSeconds": 30,
       "storageSlots": 3,
+      "outputCap": 12,
       "workerSlots": 1,
       "jobCategory": "food",
       "inputs": [
@@ -559,6 +566,7 @@
       "icon": "coop.png",
       "buildSeconds": 15,
       "storageSlots": 3,
+      "outputCap": 12,
       "workerSlots": 1,
       "jobCategory": "food",
       "inputs": [
@@ -957,6 +965,7 @@
       "icon": "sawmill.png",
       "buildSeconds": 30,
       "storageSlots": 4,
+      "outputCap": 40,
       "workerSlots": 2,
       "powerUse": 15, // 0.16: with power it saws twice as fast
       "jobCategory": "wood",
@@ -1204,6 +1213,7 @@
       "buildSeconds": 25,
       "health": 350,
       "storageSlots": 4,
+      "outputCap": 20,
       "workerSlots": 1,
       "jobCategory": "wood",
       "inputs": [
@@ -1228,6 +1238,7 @@
       "buildSeconds": 35,
       "health": 500,
       "storageSlots": 8,
+      "outputCap": 10,
       "workerSlots": 1,
       "jobCategory": "stone",
       "inputs": [

@@ -54,7 +54,7 @@ public static class WaitReasons
         Sheltering => "Er bleibt in Sicherheit, bis dort 30 Sekunden lang keine Gefahr mehr war.",
         NoWork => "Das Dorf hat gerade keine Aufgabe für ihn.\nNeue Baustellen, Arbeitsplätze oder freie Lagerplätze geben ihm Arbeit.",
         AllOff => "Alle Arbeiten stehen auf „Aus“ (Dorfzentrum, Reiter „Arbeit“).",
-        WaitsOrder => "Auf dieser Intelligenz-Stufe sucht er sich keine Arbeit selbst.\nGib ihm einen Befehl (Rechtsklick).",
+        WaitsOrder => "Auf dieser Arbeiter-Stufe sucht er sich keine Arbeit selbst.\nGib ihm einen Befehl (Rechtsklick) oder erforsche „Arbeiter: Dorf koordiniert“ im Dorfzentrum.",
         OccupantRules.TextHeld => "Du hast ihn mit „Rausholen“ aus einem Gebäude geholt.\nGib ihm einen Befehl (Rechtsklick); nach einer Minute sucht er wieder selbst Arbeit.", // 0.40
         NoDropOff => "Kein Lager ist zu Fuß erreichbar.\nBaue ein Lagerhaus in der Nähe.",
         Starving => "Er hat Hunger und im Lager ist nichts zu essen.\nSorge für Nahrung (Sammler, Jäger, Felder).",
@@ -66,6 +66,10 @@ public static class WaitReasons
         SmeltRules.TextNoFuelAllowed => "Alle Brennstoffe des Gebäudes stehen auf „Aus“.\nErlaube in seinem Fenster mindestens einen.",
         SmeltRules.TextNoRoom => "Das Lager des Gebäudes ist mit Rohstoffen voll.\nNimm im Fenster etwas heraus.",
         SmeltRules.TextNoFuel => "Von den erlaubten Brennstoffen liegt nichts im Lager.\nErlaube im Fenster des Gebäudes weitere oder liefere Nachschub.",
+        TransportRules.TextOutputFull => "Der Ausgang des Gebäudes ist voll, die Arbeit steht still.\nÖffne das Gebäude und drücke „Träger schicken“. Ab Arbeiter-Stufe 2 holen Träger die Ware von selbst.",
+        TransportRules.TextInputEmpty => "Das Lager hat das Material, aber niemand bringt es.\nÖffne das Gebäude und drücke „Träger schicken“. Ab Arbeiter-Stufe 2 bringen es Träger von selbst.",
+        TransportRules.TextPorterFree => "Kein Ausgang ist voll und kein Material verbraucht.\nSobald es etwas zu tragen gibt, läuft er los.",
+        IntelligenceRules.TextPaused => "Eine Arbeiterregel hält dieses Gebäude an (Dorfzentrum, Reiter „Arbeit“, „Arbeiterregeln“).",
         _ => null,
     };
 

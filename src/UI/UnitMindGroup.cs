@@ -6,10 +6,11 @@ using Gnomeworks.Game;
 namespace Gnomeworks.UI;
 
 /// <summary>
-/// 0.30 worker intelligence levels 0-2: the row "Selbstständigkeit" of the unit panel. Four buttons hold the selected
-/// workers at a level ("Nur Befehle" = 0, "Wiederholen" = 1, "Selbst wählen" = 2) or let them use the village's level
+/// The row "Selbstständigkeit" of the unit panel. Four buttons hold the selected
+/// workers at a level (Befehle = 0, Wiederholen = 1, Dorf koordiniert = 2) or let them use the village's level
 /// ("Wie das Dorf"); UnitControl sends WorkerMindCommand, the authority checks the team and syncs Unit.Mind.
-/// Choices above the team's level are greyed out (they would change nothing).
+/// Choices above the team's level are greyed out (they would change nothing). The button "Träger" at the end makes the
+/// workers carriers of the village or lets them do other work again (TransportCommand; from level 2).
 /// </summary>
 public partial class UnitMindGroup : HBoxContainer
 {
@@ -18,6 +19,12 @@ public partial class UnitMindGroup : HBoxContainer
 
     /// <summary>A choice was pressed: the cap (-1 = the village's level, 0..2 = held there).</summary>
     public event Action<int> Requested;
+
+    readonly Button _porter;
+
+    /// <summary>"Träger" was pressed: true = they become carriers.</summary>
+    public event Action<bool> PorterRequested;
+    public Button PorterButton => _porter;
 
     /// <summary>The button of a cap (-1, 0, 1, 2), tests.</summary>
     public Button ButtonOf(int cap)
@@ -57,20 +64,36 @@ public partial class UnitMindGroup : HBoxContainer
             _buttons[i] = b;
             AddChild(b);
         }
+        _porter = UiTheme.Button("Träger", 0, 22, 12);
+        _porter.Name = "Porter";
+        _porter.FocusMode = FocusModeEnum.None;
+        _porter.ToggleMode = true;
+        _porter.MouseFilter = MouseFilterEnum.Stop;
+        _porter.Pressed += () =>
+        {
+            PorterRequested?.Invoke(_porter.ButtonPressed);
+            AudioManager.Play(Sfx.UiClick);
+        };
+        AddChild(_porter);
     }
 
     /// <summary>
     /// Shows the selection's choice: <paramref name="mind"/> = the shared Unit.Mind (null = mixed), <paramref name="teamLevel"/>
-    /// = the village's level (choices at or above it are greyed out except "Wie das Dorf").
+    /// = the village's level (choices at or above it are greyed out except "Wie das Dorf"), <paramref name="porters"/> of
+    /// <paramref name="workers"/> selected ones are carriers.
     /// </summary>
-    public void Set(byte? mind, int teamLevel)
+    public void Set(byte? mind, int teamLevel, int porters = 0, int workers = 1)
     {
+        _porter.SetPressedNoSignal(workers > 0 && porters == workers);
+        _porter.Disabled = !IntelligenceRules.UsesBoard(teamLevel);
+        _porter.TooltipText = _porter.Disabled ? TransportRules.TextNeedsVillage
+            : "Träger holen volle Ausgänge ab und bringen Material, sonst nichts.\nNochmal drücken: wieder jede Arbeit.";
         for (int i = 0; i < _buttons.Length; i++)
         {
             int cap = IntelligenceRules.MindChoices[i].Cap;
             _buttons[i].SetPressedNoSignal(mind is { } m && IntelligenceRules.CapOf(m) == cap);
             _buttons[i].Disabled = cap >= 0 && cap >= teamLevel && !(mind is { } m2 && IntelligenceRules.CapOf(m2) == cap);
         }
-        StateText = "Selbstständigkeit: " + (mind is { } x ? IntelligenceRules.MindText(x) : "gemischt");
+        StateText = "Selbstständigkeit: " + (mind is { } x ? IntelligenceRules.MindText(x) : "gemischt") + (porters == 0 ? "" : porters == workers ? " · Träger" : $" · {porters} Träger");
     }
 }

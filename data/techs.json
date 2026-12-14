@@ -697,11 +697,11 @@
       ],
       "seconds": 40,
     },
-    // ---- 0.36: worker intelligence (formerly the hero skill tree "Führung"); fixed order, each needs the level below
+    // ---- worker intelligence (src/Game/Intelligence.cs); fixed order, each needs the level below
     {
       "id": "tech.workers_repeat",
-      "name": "Gewohnheit",
-      "description": "Arbeiter wiederholen eine befohlene Aufgabe in ihrem Arbeitsbereich: weiter sammeln, die nächste Baustelle in der Nähe bauen, am Arbeitsplatz bleiben. Gilt für alle Arbeiter des Dorfes.",
+      "name": "Arbeiter: Wiederholen",
+      "description": "Arbeiter wiederholen deinen Befehl in der Umgebung: nächster Baum, nächste Baustelle, dasselbe Feld. Gilt für alle Arbeiter des Dorfes.",
       "area": "automation",
       "age": "age.settlement",
       "icon": "item.stone_axe",
@@ -714,8 +714,8 @@
     },
     {
       "id": "tech.workers_choice",
-      "name": "Selbstständige Arbeiter",
-      "description": "Arbeiter suchen sich offene Arbeit selbst aus – nach deinem Vorrang im Dorfzentrum (Reiter „Arbeit“). Gilt für alle Arbeiter des Dorfes.",
+      "name": "Arbeiter: Dorf koordiniert",
+      "description": "Untätige Arbeiter holen sich selbst Arbeit nach deinem Vorrang (Dorfzentrum, Reiter „Arbeit“); Träger laufen, wenn ein Ausgang voll oder Material verbraucht ist. Gilt für alle Arbeiter des Dorfes.",
       "area": "automation",
       "age": "age.settlement",
       "icon": "item.sticks",
@@ -728,8 +728,8 @@
     },
     {
       "id": "tech.workers_planning",
-      "name": "Vorausschauende Arbeiter",
-      "description": "Arbeiter holen Nachschub, bevor ein Vorrat ausgeht, tauschen abgenutzte Werkzeuge rechtzeitig und befolgen deine Wenn-Dann-Regeln (Dorfzentrum: „Regeln“). Gilt für alle Arbeiter des Dorfes.",
+      "name": "Arbeiter: Selbstständig",
+      "description": "Arbeiter denken voraus: Träger laufen schon bei 75 % vollem Ausgang und 25 % Material, abgenutztes Werkzeug wird rechtzeitig getauscht. Gilt für alle Arbeiter des Dorfes.",
       "area": "automation",
       "age": "age.village",
       "icon": "item.resin",
@@ -743,8 +743,8 @@
     },
     {
       "id": "tech.workers_coordination",
-      "name": "Koordination",
-      "description": "Arbeiter stimmen sich ab: Regeln können Trupps für knappe Arbeit bilden und bei Feinden im Dorf selbst Alarm schlagen. Gilt für alle Arbeiter des Dorfes.",
+      "name": "Arbeiter: Programmierbar",
+      "description": "Arbeiter befolgen deine Wenn-dann-Regeln (Dorfzentrum, Reiter „Arbeit“): Vorrang, Mindest- und Höchstzahl, Trupps, Pausen und Alarm. Gilt für alle Arbeiter des Dorfes.",
       "area": "automation",
       "age": "age.craft",
       "icon": "item.stone_brick",

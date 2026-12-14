@@ -127,7 +127,6 @@ public partial class CharacterWindow
 
     void SubscribeHero()
     {
-        SubscribeIntel(); // 0.30
         if (_session == null || _progress == _session.Progress) return;
         if (_progress != null) _progress.Changed -= MarkDirty;
         _progress = _session.Progress;
@@ -138,30 +137,6 @@ public partial class CharacterWindow
     {
         if (_progress != null) _progress.Changed -= MarkDirty;
         _progress = null;
-        if (_intelVillage != null) _intelVillage.Changed -= OnVillageIntel; // 0.30
-        _intelVillage = null;
-    }
-
-    // 0.30: the worker intelligence ladder of the "Führung" nodes follows the team's level (not every stock change).
-    VillageStore _intelVillage;
-    int _intelSeen = -1;
-
-    void SubscribeIntel()
-    {
-        if (_session == null || _intelVillage == _session.Village) return;
-        if (_intelVillage != null) _intelVillage.Changed -= OnVillageIntel;
-        _intelVillage = _session.Village;
-        if (_intelVillage != null) _intelVillage.Changed += OnVillageIntel;
-    }
-
-    void OnVillageIntel(int team)
-    {
-        if (team != VillageRules.LocalTeam) return;
-        var r = _intelVillage?.RulesOf(team);
-        int key = (r?.Level ?? IntelligenceRules.BaseLevel) * 10 + IntelligenceRules.StartOf(r);
-        if (key == _intelSeen) return;
-        _intelSeen = key;
-        _dirty = true;
     }
 
     /// <summary>Shows a tab (buttons, tests).</summary>
@@ -442,8 +417,7 @@ public partial class CharacterWindow
     Control NodeCard(HeroProgress g, List<string> skills, SkillTree t, SkillNode n)
     {
         bool has = skills.Contains(n.Id);
-        var intel = _session?.Village?.RulesOf(VillageRules.LocalTeam); // 0.30: worker intelligence ladder (start of the world, level now)
-        string why = has ? null : SkillRules.CannotLearn(g.Xp, skills, n.Id, IntelligenceRules.StartOf(intel), intel?.Level ?? IntelligenceRules.BaseLevel);
+        string why = has ? null : SkillRules.CannotLearn(g.Xp, skills, n.Id);
         var card = new PanelContainer { Name = "Node_" + n.Id, MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand };
         var border = has ? new Color(t.Color) : why == null ? UiTheme.Warning : new Color(1, 1, 1, 0.07f);
         var bg = has ? new Color(t.Color).Darkened(0.72f) : new Color(0.055f, 0.10f, 0.135f, 0.95f);
@@ -520,8 +494,7 @@ public partial class CharacterWindow
         var skills = g.Skills.ToList();
         var tree = SkillDatabase.Trees.FirstOrDefault(t => t.Nodes.Any(x => x.Id == n.Id));
         bool has = skills.Contains(n.Id);
-        var intel = _session?.Village?.RulesOf(VillageRules.LocalTeam);
-        string why = has ? null : SkillRules.CannotLearn(g.Xp, skills, n.Id, IntelligenceRules.StartOf(intel), intel?.Level ?? IntelligenceRules.BaseLevel);
+        string why = has ? null : SkillRules.CannotLearn(g.Xp, skills, n.Id);
         _skillDetailTitle.Text = $"{n.Name}" + (tree != null ? $" · {tree.Name}" : "");
         var lines = new List<string>();
         if (!string.IsNullOrEmpty(n.Description)) lines.Add(n.Description);
