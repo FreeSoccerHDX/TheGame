@@ -296,6 +296,8 @@ public sealed partial class GameAuthority
             if (t.Taken >= ClearMarkRules.WorkersPerNode || !ClearOpen(t, u.Id)) continue;
             double d = Dist(u.X, u.Z, t.F.X, t.F.Z);
             if (d > ClearMarkRules.MaxDistance || d + t.Taken * 6.0 >= bestD) continue;
+            d += WayExtra(u.X, u.Z, t.F.X, t.F.Z);
+            if (d + t.Taken * 6.0 >= bestD) continue;
             bestD = d + t.Taken * 6.0;
             walk = d;
             best = t;

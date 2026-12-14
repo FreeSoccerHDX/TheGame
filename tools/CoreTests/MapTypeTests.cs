@@ -525,7 +525,7 @@ public static class MapTypeTests
     {
         var two = new LandReach(TwoIslands(120));
         Assert.True(two.Connected(0, 0, 90, 50) && !two.Connected(0, 0, 300, 0), "one island yes, the other no");
-        Assert.True(two.OnFoot(-100, 0, 100, 0) && !two.OnFoot(0, 0, 300, 0), "on foot across the island only");
+        Assert.True(two.Connected(-100, 0, 100, 0), "across the island");
         long samples = two.Samples;
         for (int i = 0; i < 1000; i++) two.Connected(0, 0, 300, 0);
         Assert.Equal(samples, two.Samples, "asked again: nothing is sampled");
@@ -534,10 +534,10 @@ public static class MapTypeTests
         Assert.False(channel.Connected(0, 0, 100, 0), "a narrow channel separates");
         var ford = new LandReach((x, z) => Math.Abs(x - 50) < 5 ? -0.6f : 3f);
         Assert.True(ford.Connected(0, 0, 100, 0), "a ford does not");
-        // A bay: a near place has a way around it, a far one would be walked to in a straight line through the water.
+        // A bay: there is a way around it, also from far away (LandRoutes leads the units).
         Func<double, double, float> bay = (x, z) => Math.Abs(x - 50) < 15 && z > -40 ? -6f : 3f;
-        Assert.True(new LandReach(bay).OnFoot(20, 0, 90, 0), "around a small bay");
-        Assert.False(new LandReach(bay).OnFoot(-150, 100, 250, 100), "not straight through it");
+        Assert.True(new LandReach(bay).Connected(20, 0, 90, 0), "around a small bay");
+        Assert.True(new LandReach(bay).Connected(-150, 100, 250, 100), "and from far away");
         // Spots: towards the other island, but on the own one.
         var s = two.Spot(0, 0, 0, 80);
         Assert.True(s is { } p && Math.Abs(p.X - 80) < 0.1 && Math.Abs(p.Z) < 0.1, "dry ground: the wanted place itself");

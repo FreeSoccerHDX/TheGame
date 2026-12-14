@@ -225,17 +225,38 @@ public sealed partial class GameAuthority
         UnitStats.Reconstructed++;
     }
 
-    /// <summary>Coarse walking: straight towards the target at a reduced speed, no path search.</summary>
+    /// <summary>Coarse walking: straight at a reduced speed, no path search; around water and cliffs from corner to corner of a route.</summary>
     WalkResult CoarseWalk(Unit u, UnitBrain b, double x, double z, double reach, double dt)
     {
         b.Path = null;
-        double dx = x - u.X, dz = z - u.Z, d = Math.Sqrt(dx * dx + dz * dz);
-        double move = Math.Min(UnitRules.Speed * UnitLod.CoarseSpeedFactor * SpeedOf(u) * dt, d);
-        if (d > 1e-9)
+        if (!b.HasGoal || Dist(b.GoalX, b.GoalZ, x, z) > 0.5)
         {
-            u.X += dx / d * move;
-            u.Z += dz / d * move;
-            Face(u, dx, dz);
+            if (!b.HasGoal || b.Way == null || Dist(b.WayX, b.WayZ, x, z) > RouteGoalSlack) ForgetRoute(b);
+            (b.HasGoal, b.GoalX, b.GoalZ) = (true, x, z);
+        }
+        double left = UnitRules.Speed * UnitLod.CoarseSpeedFactor * SpeedOf(u) * dt;
+        for (int legs = 0; legs < 8 && left > 1e-9; legs++)
+        {
+            if (!b.LegKnown)
+                switch (RouteStep(u, b, x, z)) // GameAuthority.Routes.cs
+                {
+                    case RouteState.Wait:
+                        u.Activity = UnitActivity.Idle;
+                        return WalkResult.Walking;
+                    case RouteState.None:
+                        return Fail(u, b);
+                }
+            var (tx, tz) = b.LegLast ? (x, z) : (b.LegX, b.LegZ);
+            double dx = tx - u.X, dz = tz - u.Z, d = Math.Sqrt(dx * dx + dz * dz), move = Math.Min(left, d);
+            if (d > 1e-9)
+            {
+                u.X += dx / d * move;
+                u.Z += dz / d * move;
+                Face(u, dx, dz);
+            }
+            left -= move;
+            if (b.LegLast || move < d) break;
+            LegEnded(u, b);
         }
         u.Activity = UnitActivity.Walk;
         if (Dist(u.X, u.Z, x, z) > reach) return WalkResult.Walking;
@@ -351,7 +372,7 @@ public sealed partial class GameAuthority
             footprint = b.DropFoot;
             return b.Drop;
         }
-        b.Drop = NearestDropOff(u, out footprint);
+        b.Drop = NearestDropOff(u, out footprint, byWay: true);
         b.DropFoot = footprint;
         b.DropGen = _dropOffsGen;
         return b.Drop;
@@ -383,8 +404,8 @@ public sealed partial class GameAuthority
 
     long _dropOffsSig;
 
-    /// <summary>The nearest drop-off building (list refreshed every second and when buildings come or go).</summary>
-    Building NearestDropOff(Unit u, out Footprint footprint)
+    /// <summary>The nearest drop-off building (list refreshed every second and when buildings come or go); byWay: around rivers and cliffs, null when none can be walked to.</summary>
+    Building NearestDropOff(Unit u, out Footprint footprint, bool byWay = false)
     {
         NearestDropOffList();
         Building best = null;
@@ -393,6 +414,7 @@ public sealed partial class GameAuthority
         foreach (var (b, f) in _dropOffs)
         {
             double d = f.DistanceTo(u.X, u.Z);
+            if (byWay && d < bestD) d += WayExtra(u.X, u.Z, f.CenterX, f.CenterZ);
             if (d < bestD)
             {
                 bestD = d;
