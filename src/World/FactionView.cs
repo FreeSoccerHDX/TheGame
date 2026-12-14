@@ -101,6 +101,8 @@ public partial class FactionView : Node3D
 
     public override void _ExitTree()
     {
+        foreach (var p in _prototypes.Values) p.Free();
+        _prototypes.Clear();
         if (_session?.Factions != null) _session.Factions.Changed -= OnState;
         if (_session?.Factions != null) _session.Factions.DamageChanged -= OnDamage;
     }
@@ -313,15 +315,35 @@ public partial class FactionView : Node3D
         foreach (var f in shown.Figures) f.Model.Visible = !f.Guard || s.GuardsOut == 0;
     }
 
+    readonly Dictionary<(string Kind, string Def, int W, int D), Node3D> _prototypes = new();
+
+    /// <summary>The model of a plot: a copy of one baked model per type and size (baking reads every part back from the graphics card).</summary>
+    Node3D Copy(SettlementBuilding b)
+    {
+        var f = b.Footprint;
+        var key = (b.Kind, b.Def, f.W, f.D);
+        if (!_prototypes.TryGetValue(key, out var proto))
+        {
+            proto = TownModels.Own(b.Kind) ? TownModels.Ring(b.Kind, f) : BuildingModels.Create(BuildingDatabase.Get(b.Def));
+            if (proto == null) return null;
+            StaticBatch.Bake(proto);
+            _prototypes[key] = proto;
+        }
+        return (Node3D)proto.Duplicate();
+    }
+
     Node3D Place(SettlementSite site, int index, out Node3D model)
     {
         var b = site.Buildings[index];
         var f = b.Footprint;
-        model = TownModels.Own(b.Kind) ? TownModels.Ring(b.Kind, f) : BuildingModels.Create(BuildingDatabase.Get(b.Def));
+        model = Copy(b);
         if (model == null) return null;
         float y = new[] { Ground(f.CenterX, f.CenterZ), Ground(f.X0, f.Z0), Ground(f.X1, f.Z0), Ground(f.X0, f.Z1), Ground(f.X1, f.Z1) }.Min();
         var holder = new Node3D { Position = new Vector3((float)(b.X - site.X), y, (float)(b.Z - site.Z)), Rotation = new Vector3(0f, Turn(b), 0f) };
-        holder.AddChild(model);
+        var rise = new Node3D(); // its scale is the height shown; the model keeps the scale that fits its footprint
+        rise.AddChild(model);
+        model = rise;
+        holder.AddChild(rise);
         return holder;
     }
 

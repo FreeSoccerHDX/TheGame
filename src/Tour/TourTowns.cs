@@ -178,7 +178,9 @@ public partial class Main
             Do("level", 3);
             Do("relation", -80);
             var hall = site.Hall.Footprint;
-            _authority.Handle(me, new DebugTroopsCommand("spawn", MilitaryRules.Warrior, hall.CenterX, hall.Z1 + 1.5, 3));
+            // In reach of a tower by the gate: a third of the way from it to the hall.
+            var tower = ConquestRules.StandingIndexes(site, S()).Select(i => site.Buildings[i]).First(b => FactionDatabase.Data.Kind(b.Kind)?.Shoots == true).Footprint;
+            _authority.Handle(me, new DebugTroopsCommand("spawn", MilitaryRules.Warrior, tower.CenterX + (hall.CenterX - tower.CenterX) / 3, tower.CenterZ + (hall.CenterZ - tower.CenterZ) / 3, 3));
             bool guards = await WaitFor(() => S().GuardsOut > 0 && _session.Units.All.Any(u => TownRules.IsGuardKind(u.Kind)), 4);
             int arrows0 = _authority.TownArrows;
             await WaitFor(() => _authority.TownArrows > arrows0, 6);
@@ -206,7 +208,7 @@ public partial class Main
             bool gone = await WaitFor(() => _factionView.BuildingsShown(id) < 0, 3);
             _world.Rig.ZoomTo(60f, 55f);
             _world.Rig.SnapToTarget();
-            await Wait(2.0);
+            await WaitUntil(() => _world.Buildings.AddsWaiting == 0, 30); // two hundred models come in over some frames
             await Shot(dir, "towns_taken");
             GD.Print($"[auto] towns: beaten {beaten}, taken over {mine} ({_session.Buildings.All.Count(b => site.Contains(b.X, b.Z))} buildings), {came} of {people} people, old town hidden {gone} ok={beaten && mine && came == people && gone}");
         }
