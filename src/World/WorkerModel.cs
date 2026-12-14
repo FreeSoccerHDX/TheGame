@@ -489,7 +489,6 @@ public partial class WorkerModel : Node3D
     public Node3D TorsoPivot => _torso;
     public Node3D LeftArmPivot => _arm[0];
     public Node3D RightArmPivot => _arm[1];
-    public Node3D HandPivot => _hand;
     /// <summary>0.33: wears soldier gear (the cap is hidden then).</summary>
     public bool Geared => _geared;
     /// <summary>0.33: the look key SoldierLook applied last (null = the worker look).</summary>

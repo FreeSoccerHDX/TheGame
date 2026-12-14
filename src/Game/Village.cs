@@ -125,8 +125,6 @@ public static class VillageRules
         return Math.Clamp(items * 0.5f, 3f, 60f);
     }
 
-    public static bool IsSite(Building b) => b?.Construction != null;
-
     /// <summary>Share of the work done on a site, 0..1 (1 for finished buildings).</summary>
     public static float Progress(Building b, BuildingDef def = null)
     {

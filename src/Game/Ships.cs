@@ -54,7 +54,6 @@ public static class HarbourRules
     public static double Progress(Building b) => Current(b) is { } s ? Math.Clamp(b.Ships.Work / Math.Max(1, s.BuildSeconds), 0, 1) : 0;
 
     public static IEnumerable<BoatSpec> Offers => BoatRules.Kinds.Where(k => k.Orderable);
-    public static string PriceText(BoatSpec s) => string.Join(", ", s.Cost.Select(c => $"{c.Amount} {ItemDatabase.NameOf(c.Item)}"));
 }
 
 /// <summary>German texts around ships and passengers.</summary>

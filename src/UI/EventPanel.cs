@@ -68,8 +68,6 @@ public partial class EventPanel : Control
 
     public static EventPanel Find(Control hud) => hud?.GetNodeOrNull<EventPanel>("Events");
 
-    /// <summary>Id of the entry on the card (0 = card closed; tests).</summary>
-    public long ShownEntry => _card.Visible ? _shown : 0;
     /// <summary>Title on the card ("" while closed; tests).</summary>
     public string ShownTitle => _card.Visible ? _title.Text : "";
     /// <summary>Answer buttons on the card and whether they can be pressed (tests).</summary>

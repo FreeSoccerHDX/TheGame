@@ -32,7 +32,6 @@ public sealed class SteppedLight
     /// <summary>Energy of both lights together.</summary>
     public float Energy { get; private set; }
     public bool Visible => _shown.Visible;
-    public bool Blending => _blend >= 0f;
     /// <summary>Directions shown so far (tests).</summary>
     public int Steps { get; private set; }
 

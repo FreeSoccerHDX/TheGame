@@ -50,16 +50,6 @@ public partial class BuildingView
     }
     /// <summary>Text of a building's health bar ("Tor 240 / 400"), or null (tests).</summary>
     public string HealthBarText(long id) => _hpBars.TryGetValue(id, out var bar) && bar.Root.Visible ? bar.Label.Text : null;
-    /// <summary>Gates whose leaves stand open right now (tests).</summary>
-    public int GatesOpen
-    {
-        get
-        {
-            int n = 0;
-            foreach (var g in _gates.Values) if (g.Open > 0.5f) n++;
-            return n;
-        }
-    }
     /// <summary>The archer of a tower is drawn (tests).</summary>
     public bool GuardShown(long id) => _nodes.TryGetValue(id, out var e) && e.Node.FindChild("Guard", true, false) is Node3D g && g.Visible;
 

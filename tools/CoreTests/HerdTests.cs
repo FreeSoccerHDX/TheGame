@@ -290,11 +290,11 @@ public static class HerdTests
         Run(w, 400, () =>
         {
             coarse |= w.A.UnitStats.CoarseUnits > 0;
-            return w.A.VillageCount(Team, VillageRules.Food) >= food0 + JobRules.OutputCarryMin * ItemDatabase.Get(HerdRules.Egg).Food;
+            return w.A.VillageCount(Team, VillageRules.Food) >= food0 + 5 * ItemDatabase.Get(HerdRules.Egg).Food;
         });
         int eggs = w.Produced.Where(p => p.Item == HerdRules.Egg).Sum(p => p.Count);
         Assert.True(coarse, "the workers ran the coarse simulation");
-        Assert.True(eggs >= JobRules.OutputCarryMin, $"eggs laid and collected: {eggs}");
+        Assert.True(eggs >= 5, $"eggs laid and collected: {eggs}");
         Assert.True(w.A.VillageCount(Team, VillageRules.Food) > food0, "Nahrung rose in the stockpile");
     }
 

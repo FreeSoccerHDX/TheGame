@@ -49,7 +49,6 @@ public partial class DayNightCycle : Node
     float _rangeDistance = -1f;
     /// <summary>Sun and moon (tests).</summary>
     public SteppedLight Sun => _sun;
-    public SteppedLight MoonLight => _moon;
     Godot.Environment _env;
     ProceduralSkyMaterial _sky;
     GpuParticles3D _rain;

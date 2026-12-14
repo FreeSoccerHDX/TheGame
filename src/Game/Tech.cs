@@ -94,9 +94,6 @@ public static class TechDatabase
     /// <summary>Problems of the last loads and <see cref="Validate"/>.</summary>
     public static IReadOnlyList<string> Warnings => _ageWarnings.Concat(_techWarnings).Concat(_checkWarnings).ToList();
 
-    /// <summary>Id of the first age (null when no ages are loaded: then nothing is gated by age).</summary>
-    public static string FirstAge => _ages.Count > 0 ? _ages[0].Id : null;
-
     public static AgeDef GetAge(string id) => id != null && AgeById.TryGetValue(id, out var a) ? a : null;
     public static TechDef Get(string id) => id != null && TechById.TryGetValue(id, out var t) ? t : null;
 

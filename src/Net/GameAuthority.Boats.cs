@@ -48,7 +48,6 @@ public sealed partial class GameAuthority
     readonly List<long> _routeQueue = new();
     readonly List<Boat> _boatBuf = new();
     readonly List<BoatPose> _boatPoses = new();
-    readonly List<long> _boatDrop = new();
     BoatStore _boats = new();
     WaterMap _water;
     BuildingStore _waterBuildings;

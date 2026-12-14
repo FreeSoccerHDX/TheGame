@@ -29,7 +29,6 @@ public partial class UnitStanceGroup : HBoxContainer
     /// <summary>The button of a stance (tests).</summary>
     public Button ButtonOf(TroopStance s) => _stances[Math.Max(0, Array.IndexOf(MilitaryRules.Stances, s))];
     public Button HoldButton => _hold;
-    public Button PatrolButton => _patrol;
 
     public UnitStanceGroup()
     {

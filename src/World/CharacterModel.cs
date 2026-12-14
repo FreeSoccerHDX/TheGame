@@ -60,8 +60,6 @@ public partial class CharacterModel : Node3D
 
     /// <summary>Currently shown tool class ("axe", "pickaxe") or null.</summary>
     public string ToolClass => _toolClass;
-    /// <summary>Blend weight of the work pose (0 = locomotion only, 1 = full swing).</summary>
-    public float WorkWeight => _work;
 
     public override void _Ready() => Build();
 

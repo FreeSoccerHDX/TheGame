@@ -41,9 +41,6 @@ public static class SoldierLook
     static readonly Dictionary<string, Gear> GearCache = new();
     static readonly Dictionary<Style, (ArrayMesh Body, ArrayMesh Team)> CrowdCache = new();
 
-    /// <summary>Gear meshes baked so far (tests: the cache keeps it cheap).</summary>
-    public static int GearBaked => GearCache.Count;
-
     /// <summary>Gives a troop kind (also a new one) a style.</summary>
     public static void Register(string kind, Style style)
     {

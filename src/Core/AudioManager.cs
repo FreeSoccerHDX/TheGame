@@ -386,25 +386,6 @@ public partial class AudioManager : Node
 
     // ---------------------------------------------------------------- listener
 
-    /// <summary>
-    /// Optional: places the listener for positional sounds above <paramref name="focus"/> (render
-    /// coordinates), facing along the camera yaw, at a height that grows with the camera distance
-    /// (default: measured from the current camera). Wins over the automatic camera following
-    /// while it is called every frame.
-    /// </summary>
-    public static void UpdateListener(Vector3 focus, float yaw, float cameraDistance = -1f)
-    {
-        var a = Instance;
-        if (a == null || a._listener == null) return;
-        if (cameraDistance < 0f)
-        {
-            var cam = a.GetViewport()?.GetCamera3D();
-            cameraDistance = cam != null ? cam.GlobalPosition.DistanceTo(focus) : 30f;
-        }
-        a.PlaceListener(focus, yaw, cameraDistance);
-        a._listenerFrame = Engine.GetProcessFrames();
-    }
-
     void FollowCamera()
     {
         if (_listenerFrame != 0 && Engine.GetProcessFrames() - _listenerFrame <= 1) return;
@@ -450,12 +431,6 @@ public partial class AudioManager : Node
         if (_music.Stream != null && !_music.Playing) _music.Play();
         if (_ambience.Stream != null && !_ambience.Playing) _ambience.Play();
         ApplyFade();
-    }
-
-    public void StopMusic()
-    {
-        _musicWanted = false;
-        _fadeTarget = 0f;
     }
 
     void UpdateFade(float delta)
@@ -674,9 +649,6 @@ public partial class AudioManager : Node
 
     // ---------------------------------------------------------------- test access
 
-    internal AudioStream[] VariantsOf(string id) => _sounds.TryGetValue(id, out var s) ? s.Streams : Array.Empty<AudioStream>();
-    internal AudioStreamPlayer MusicPlayer => _music;
-    internal AudioStreamPlayer AmbiencePlayer => _ambience;
     internal AudioListener3D Listener => _listener;
 
     internal int Playing(string id, bool spatial)

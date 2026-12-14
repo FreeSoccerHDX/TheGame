@@ -215,8 +215,6 @@ public partial class InventoryWindow : Control
         _dirty = true;
     }
 
-    public Inventory Bound => _inventory;
-
     /// <summary>
     /// 0.36: the panel is part of the combined window (E). 0.38: only a flag – the panel keeps its one place at the right
     /// edge (<see cref="InventoryAnchor"/>) and the hero half goes left of it; the rect is ignored.
@@ -263,7 +261,6 @@ public partial class InventoryWindow : Control
 
     /// <summary>0.36: text of the "Held" button ("" while hidden; tests).</summary>
     public string HeroButtonText => _heroButton.Visible ? _heroButton.Text : "";
-    internal Button HeroButton => _heroButton;
 
     /// <summary>0.36: the slot of an inventory drag (any inventory window); false for other drags.</summary>
     public static bool TryGetDrag(Variant data, out int slot)
@@ -629,9 +626,6 @@ public partial class InventoryWindow : Control
     // ---------------------------------------------------------------- test hooks
 
     internal InventorySlot SlotControl(int index) => index >= 0 && index < _slots.Count ? _slots[index] : null;
-    internal Button SortButton => _sort;
-    internal Control PanelControl => _panel;
-    internal ItemTooltip TooltipControl => _tooltip;
     /// <summary>Shows the tooltip as if the mouse hovered this slot.</summary>
     internal void ShowTooltipFor(int index) => OnSlotHover(index, true);
 }

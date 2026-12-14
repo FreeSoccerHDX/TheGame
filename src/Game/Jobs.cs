@@ -97,12 +97,7 @@ public static class JobRules
     /// <summary>0.38: a worker that found no way to a workplace does not take that workplace again for this long (seconds of JobTime).</summary>
     public const double UnreachableCooldown = 30;
 
-    // ---- carrying between buildings
-
-    /// <summary>Outputs are taken to a store from this many items on.</summary>
-    public const int OutputCarryMin = 5;
-    /// <summary>0.34: outputs of this item are taken from this many on (weapons one by one: troops wait for them).</summary>
-    public static int OutputCarryMinOf(string item) => GearRules.IsVillageWeapon(item) || ToolMakingRules.IsWorkerTool(item) ? 1 : OutputCarryMin;
+    // ---- texts
 
     public const string TextResting = "Ruht sich aus (Lager voll)";
     public const string TextWorking = "Arbeitet";

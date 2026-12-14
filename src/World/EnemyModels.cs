@@ -72,8 +72,6 @@ public abstract partial class EnemyModel : Node3D
 
     /// <summary>Height of the top of the model (health bar above it).</summary>
     public abstract float Height { get; }
-    /// <summary>True while the death animation runs.</summary>
-    public bool Dying => _dying >= 0f;
     /// <summary>Seconds of the death animation left (≤ 0 = done).</summary>
     public float DeathLeft => _dying < 0f ? 1f : 0.9f - _dying;
 

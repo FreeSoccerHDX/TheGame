@@ -34,8 +34,6 @@ public partial class BuildMenu
 
     /// <summary>The ramp tool is active (the ramp card is chosen).</summary>
     public bool RampSelected => Current == Mode.Place && RampRules.IsRamp(_selected);
-    /// <summary>The first end of the ramp is set (tests).</summary>
-    public bool RampHasStart => _rampHasStart;
     /// <summary>The ramp under the cursor (oriented bottom → top) or null (tests).</summary>
     public TerrainEdit RampPreview => _rampEdit;
     /// <summary>Why the previewed ramp cannot be dug (null = allowed; tests).</summary>

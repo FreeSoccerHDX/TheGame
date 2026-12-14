@@ -204,8 +204,6 @@ public partial class LoadWorldDialog : Control
         if (_selected >= 0 && _rows[_selected].Row.IsVisibleInTree()) _rows[_selected].Row.GrabFocus();
     }
 
-    public bool HasWorlds => _rows.Count > 0;
-
     public void LoadSelected()
     {
         if (_selected >= 0) LoadRequested?.Invoke(_rows[_selected].Save);

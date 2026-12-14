@@ -84,8 +84,6 @@ public static class RampRules
     /// <summary>Stone per m³ of dug-out earth and rock.</summary>
     public const double StonePerCubicMetre = 0.25;
     public const int MaxStone = 200;
-    /// <summary>Before 0.31 the construction site stood this far before the bottom end (outside the corridor; unused).</summary>
-    public const double SiteOffset = 2.5;
     /// <summary>0.31: the construction site's centre lies this far up the corridor from its bottom end (on the ramp itself).</summary>
     public const double SiteInset = 1.0;
 

@@ -202,7 +202,6 @@ public partial class VillageWindow : Control
     /// <summary>Screen rectangles of the buttons (tests).</summary>
     public Rect2 DepositRect => UiReveal.Rect(_deposit); // 0.32: empty on the other tab
     public Rect2 TrainRect => UiReveal.Rect(_train);
-    public Rect2 CancelRect => UiReveal.Rect(_cancel);
     public Rect2 ResearchRect => _research.GetGlobalRect();
     /// <summary>0.13: screen rectangles of a stockpile entry, "Entnehmen" and "Trinken" (tests).</summary>
     public Rect2 StockRowRect(string key) => _stockRows.TryGetValue(key ?? "", out var r) && r.IsVisibleInTree() ? r.GetGlobalRect() : new Rect2();
@@ -694,9 +693,6 @@ public partial class VillageWindow : Control
 
     /// <summary>0.14: true while own workers shelter in the town centre (the authority's alarm order).</summary>
     public bool AlarmOn => (_session?.Units?.All ?? Array.Empty<Unit>()).Any(u => u.Team == Team && u.Order == UnitOrder.Flee && u.Want == "alarm");
-
-    /// <summary>Rectangle of the alarm button (tests).</summary>
-    public Rect2 AlarmButtonRect => _alarm.GetGlobalRect();
 
     void RefreshAlarm()
     {

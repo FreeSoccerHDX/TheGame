@@ -464,8 +464,6 @@ public partial class MultiplayerDialog : Control
     internal string DetailTitle => _dTitle.Text;
     internal string DetailText => $"{_dName.Text} | {_dAddress.Text} | {_dLast.Text} | {_dWorld.Text} | {_dPlayers.Text} | {_dVersion.Text}";
     internal string RowTitle(int i) => (_rows[i].FindChild("TitleLabel", true, false) as Label)?.Text ?? "";
-    internal void SelectServer(int index) => Select(index);
-    internal void OpenEditForm() => OpenForm(_selected);
     internal void FillForm(string name, string address)
     {
         _formName.Text = name;

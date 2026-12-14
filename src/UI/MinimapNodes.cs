@@ -56,8 +56,6 @@ public sealed class MinimapNodes : IDisposable
     public double AverageMs => Rendered == 0 ? 0 : _totalMs / Rendered;
     /// <summary>Chunks baked again after a node change (tests).</summary>
     public int Rebakes { get; private set; }
-    /// <summary>Chunks waiting for their next bake after a node change.</summary>
-    public int DirtyCount => _dirty.Count;
 
     public MinimapNodes(WorldGenerator gen, WorldChanges changes)
     {

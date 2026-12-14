@@ -480,7 +480,7 @@
     {
       // 0.13 mine (src/Game/Mine.cs): workers go inside (hidden), mine slowly and pile it up at the
       // entrance ("storageSlots"). "mine": produces = [{item, perMinute}] per worker (one item per trip, weighted);
-      // placement: minRocks rock nodes within rockRange m, or the ground rises minRise m within slopeRange m.
+      // placement: the back against a rock wall (MineRules.CliffFit).
       "id": "building.mine",
       "name": "Mine",
       "description": "Ein Stollen tief in den Berg. Bis zu drei Arbeiter verschwinden darin, bauen langsam Stein ab und legen ihn am Eingang bereit; Träger bringen ihn ins Lager. Muss mit der Rückseite direkt an einer Felswand stehen (der Stollen geht in den Berg). Je nach Ort fördern sie auch Eisenerz oder Kohle (0–35 % der Ladungen; beim Bauen angezeigt, Karte: Ebene „Erz“).",
@@ -501,10 +501,6 @@
       "jobCategory": "stone",
       "mine": {
         "produces": [ { "item": "item.stone", "perMinute": 6 } ],
-        "rockRange": 12,
-        "minRocks": 1,
-        "slopeRange": 10,
-        "minRise": 3,
         // 0.34 (agent E): the vein under the mine (iron ore OR coal, 0–35 % of the loads, by world seed and position: VeinRules).
         "veins": true,
       },

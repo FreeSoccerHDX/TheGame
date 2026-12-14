@@ -13,9 +13,6 @@ public partial class RampView
     readonly Dictionary<long, (MeshInstance3D Node, TerrainEdit Edit)> _paving = new();
     bool _pavingStale = true;
 
-    /// <summary>Finished stone ramps showing their paving (tests).</summary>
-    public int PavedCount => _paving.Count;
-
     static readonly Color Slab = new(0.62f, 0.61f, 0.58f), SlabDark = new(0.52f, 0.51f, 0.49f), Kerb = new(0.44f, 0.43f, 0.41f);
 
     void PlacePaving()

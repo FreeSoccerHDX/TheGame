@@ -73,10 +73,6 @@ public static class GearRules
     /// <summary>Weapons the village stock takes and troops are trained with (Waffenschmiede, carriers).</summary>
     public static bool IsVillageWeapon(string item) => item == Sword || item == Spear || item == Bow;
 
-    /// <summary>"Steinaxt (Haltbarkeit 87 / 150)" for a slot, "leer" when empty.</summary>
-    public static string SlotText(ItemStack s) =>
-        s.IsEmpty ? "leer" : ToolWear.Text(s.Item, s.Wear) is { Length: > 0 } wear ? $"{ItemDatabase.NameOf(s.Item)} ({wear})" : ItemDatabase.NameOf(s.Item);
-
     /// <summary>Compact line of all four slots for logs ("Waffe=item.sword Axt=item.stone_axe …").</summary>
     public static string LogText(Inventory inv)
     {

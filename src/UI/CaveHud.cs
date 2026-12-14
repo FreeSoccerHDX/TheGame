@@ -27,8 +27,6 @@ public partial class CaveHud : Control
     public string PromptShown { get; private set; } = "";
     /// <summary>0.31: the crosshair is shown (first person) (tests).</summary>
     public bool CrosshairShown => _crosshair.Visible;
-    /// <summary>0.31 hid the compass underground; since 0.34 it stays (only its waypoint target is hidden, MainMinimap.cs).</summary>
-    public bool CompassHidden => false;
 
     readonly Crosshair _crosshair;
     /// <summary>0.34: in first person the prompt sits higher (the hotbar of tools and weapon is at the bottom centre).</summary>

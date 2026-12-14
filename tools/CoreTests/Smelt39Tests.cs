@@ -275,8 +275,8 @@ public static class Smelt39Tests
         // Coal off: the rest goes back, charcoal comes.
         a.InsertInto(b, Coal, 8);
         (b.Disabled ??= new HashSet<string>()).Add(Coal);
-        Run(a, 120, () => Stored(b, Coal) < JobRules.OutputCarryMin && Stored(b, Charcoal) > 0);
-        Assert.True(Stored(b, Coal) < JobRules.OutputCarryMin && Stored(b, Charcoal) > 0, $"coal goes back, charcoal comes (coal {Stored(b, Coal)}, charcoal {Stored(b, Charcoal)})");
+        Run(a, 120, () => Stored(b, Coal) < 5 && Stored(b, Charcoal) > 0);
+        Assert.True(Stored(b, Coal) < 5 && Stored(b, Charcoal) > 0, $"coal goes back, charcoal comes (coal {Stored(b, Coal)}, charcoal {Stored(b, Charcoal)})");
     }
 
     static void Cap()

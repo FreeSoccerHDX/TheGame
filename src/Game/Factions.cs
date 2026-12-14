@@ -462,7 +462,6 @@ public sealed class FactionStore
 /// <summary>Rules and texts of the factions shared by the authority, the views and the tests.</summary>
 public static class FactionRules
 {
-    public const string TextVisit = "Siedlung besuchen";
     public const string TextTrade = "Handeln";
     public const string TextNoStock = "Diese Ware ist gerade ausverkauft";
     public const string TextHostile = "Diese Fraktion handelt nicht mit Feinden";

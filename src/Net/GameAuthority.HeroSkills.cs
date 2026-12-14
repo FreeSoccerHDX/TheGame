@@ -351,7 +351,4 @@ public sealed partial class GameAuthority
         var f = b.GetFootprint();
         return WorkAuraAt(VillageRules.TeamOf(b), f.CenterX, f.CenterZ);
     }
-
-    /// <summary>Number of hero auras right now (tests, logs).</summary>
-    public int WorkAuraCount => _workAuras.Count;
 }

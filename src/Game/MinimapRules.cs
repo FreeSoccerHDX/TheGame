@@ -248,7 +248,6 @@ public static class WaypointListRules
     public const int NeutralFlag = -1;
 
     public const string TextEmpty = "Du kennst noch keine Wegpunkte.\nBaue einen „Wegpunkt“ (Baumenü „Wege“) oder setze einen mit Umschalt + Klick auf der Karte (M).";
-    public const string TextPrivatePost = "Ein Wegpunkt-Pfosten. Sein Wegpunkt ist nicht mit dir geteilt.";
 
     /// <summary>
     /// The rows of the list: every waypoint of the player's view (= what the server shares with it), nearest first,

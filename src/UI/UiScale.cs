@@ -107,31 +107,6 @@ public static class UiScale
     /// <summary>A 2D (UI) position in window pixels (for pushing input as the OS would).</summary>
     public static Vector2 ToWindow(Vector2 ui) => ui * Factor;
 
-    /// <summary>A window pixel position in 2D (UI) units.</summary>
-    public static Vector2 FromWindow(Vector2 pixels) => pixels / Factor;
-
-    /// <summary>
-    /// Moves a free-floating control (tooltip, popup panel) fully into the visible rect with
-    /// a margin; if it is larger than the rect it sticks to the top left corner.
-    /// </summary>
-    public static void ClampIntoView(Control control, float margin = 8f)
-    {
-        if (control == null || !control.IsInsideTree()) return;
-        var view = control.GetViewportRect();
-        var rect = control.GetGlobalRect();
-        control.GlobalPosition = ClampRect(rect, view, margin).Position;
-    }
-
-    /// <summary><paramref name="rect"/> moved into <paramref name="view"/> (minus margin); top left wins if it is too large.</summary>
-    public static Rect2 ClampRect(Rect2 rect, Rect2 view, float margin = 8f)
-    {
-        float x = Mathf.Min(rect.Position.X, view.End.X - margin - rect.Size.X);
-        float y = Mathf.Min(rect.Position.Y, view.End.Y - margin - rect.Size.Y);
-        x = Mathf.Max(x, view.Position.X + margin);
-        y = Mathf.Max(y, view.Position.Y + margin);
-        return new Rect2(new Vector2(x, y), rect.Size);
-    }
-
     /// <summary>True if <paramref name="rect"/> lies completely inside <paramref name="view"/> (1 unit tolerance).</summary>
     public static bool Fits(Rect2 rect, Rect2 view) =>
         rect.Position.X >= view.Position.X - 1 && rect.Position.Y >= view.Position.Y - 1

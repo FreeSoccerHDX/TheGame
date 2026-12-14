@@ -43,17 +43,6 @@ public partial class BuildingView
     /// <summary>Text above a site's bar ("Lager 45 %"), or null (tests).</summary>
     public string SiteBarText(long id) => _bars.TryGetValue(id, out var bar) && bar.Root.Visible ? bar.Label.Text : null;
 
-    /// <summary>Number of visible site bars (tests).</summary>
-    public int SiteBarsShown
-    {
-        get
-        {
-            int n = 0;
-            foreach (var b in _bars.Values) if (b.Root.Visible) n++;
-            return n;
-        }
-    }
-
     void UpdateSiteBars(double delta)
     {
         if (_view == null) return;

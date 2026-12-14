@@ -450,7 +450,4 @@ public sealed partial class GameAuthority
             }
         }
     }
-
-    /// <summary>Tests and tours: the walking units step through as soon as they are at their portal (no wait for the 0.2 s tick).</summary>
-    public void DebugPortalTick() => TickPortals(0.21);
 }

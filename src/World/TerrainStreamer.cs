@@ -1095,16 +1095,4 @@ public partial class TerrainStreamer : Node3D
             foreach (var l in job.Far.Layers) FarInstances += l?.Count ?? 0;
         }
     }
-
-    /// <summary>Summary of <see cref="Stats"/> since the last call (resets it).</summary>
-    internal static string DebugStats()
-    {
-        string text = $"terrain jobs {Stats.TerrainJobs} (avg {Stats.TerrainMs / Math.Max(1, Stats.TerrainJobs):0.0} ms, max {Stats.TerrainMsMax:0.0} ms), " +
-                      $"far jobs {Stats.FarJobs} (avg {Stats.FarMs / Math.Max(1, Stats.FarJobs):0.0} ms, max {Stats.FarMsMax:0.0} ms, {Stats.FarInstances} instances), " +
-                      $"attach max {Stats.AttachMsMax:0.00} ms, drain max {Stats.DrainMsMax:0.00} ms, process max {Stats.ProcessMsMax:0.00} ms";
-        Stats.TerrainJobs = Stats.FarJobs = 0;
-        Stats.TerrainMs = Stats.TerrainMsMax = Stats.FarMs = Stats.FarMsMax = Stats.AttachMsMax = Stats.DrainMsMax = Stats.ProcessMsMax = 0;
-        Stats.FarInstances = 0;
-        return text;
-    }
 }

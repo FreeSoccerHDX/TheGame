@@ -237,33 +237,12 @@ public partial class UnitView
         return true;
     }
 
-    /// <summary>Stores a group without keys (tests).</summary>
-    public void StoreGroup(int n, IEnumerable<long> ids) => _groups[n] = ids.ToList();
-
-    /// <summary>Selects a stored group; false if empty (tests).</summary>
-    public bool SelectGroup(int n)
-    {
-        if (!_groups.TryGetValue(n, out var ids)) return false;
-        Select(ids);
-        return _selected.Count > 0;
-    }
-
     void SendTroops(TroopCommand c)
     {
         var actions = _view.Session?.Actions;
         if (actions == null) return;
         actions.Send(c);
         LastTroopCommand = c;
-    }
-
-    /// <summary>Sends a troop command for the selected soldiers (tests: "hold", "stance", "patrol", "stop").</summary>
-    public TroopCommand CommandSelectedTroops(string op, double x = 0, double z = 0, int value = 0)
-    {
-        var ids = SelectedSoldiers();
-        if (ids.Count == 0) return null;
-        var c = new TroopCommand(ids, op, x, z, 0, value);
-        SendTroops(c);
-        return c;
     }
 
     void ShowMarker(double x, double z)

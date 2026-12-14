@@ -195,9 +195,6 @@ public partial class DiplomacyWindow : Control
         return TradeGoods.Available(_session?.Inventory, escorts);
     }
 
-    /// <summary>"12× Holz (10 Rucksack, 2 Arbeiter)" as shown in the trade section (tests).</summary>
-    public string CarriedText => TradeGoods.AvailableText(Carried(), TradeGoods.Tradeable);
-
     IReadOnlyList<PlayerInfo> PlayerList => Players?.Invoke() ?? Array.Empty<PlayerInfo>();
 
     int Me => LocalNetId?.Invoke() ?? NetConst.HostNetId;

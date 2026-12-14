@@ -26,9 +26,6 @@ public partial class Main
     IGameActions _wpActions;
     bool _wpLayerRegistered;
 
-    /// <summary>Waypoints this player may see (the server's WaypointsEvents).</summary>
-    public WaypointStore WaypointView => _wpView;
-
     /// <summary>Authority side (single player, host, dedicated server; from InitVillage).</summary>
     void InitWaypoints(GameAuthority authority, WorldSession session)
     {

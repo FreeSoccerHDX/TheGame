@@ -77,17 +77,6 @@ public static class ControlRules
         return d >= 359.95f ? 0f : d;
     }
 
-    /// <summary>Direction the camera looks at a yaw: "Norden", "Nordosten", … (8 directions).</summary>
-    public static string FacingName(float yaw)
-    {
-        // The rig looks along (−sin yaw, −cos yaw) in (x, z); north = −Z, east = +X.
-        float fx = -MathF.Sin(yaw), fz = -MathF.Cos(yaw);
-        float deg = MathF.Atan2(fx, -fz) * 180f / MathF.PI; // 0 = north (−Z), 90 = east (+X)
-        if (deg < 0f) deg += 360f;
-        string[] names = { "Norden", "Nordosten", "Osten", "Südosten", "Süden", "Südwesten", "Westen", "Nordwesten" };
-        return names[(int)MathF.Round(deg / 45f) % 8];
-    }
-
     // ---------------------------------------------------------------- placement feedback
 
     /// <summary>Hint for a spot that is fine but beyond the reach: the hero walks there and places it.</summary>

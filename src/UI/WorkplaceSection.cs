@@ -138,15 +138,12 @@ public partial class WorkplaceSection : PanelContainer
     public bool FlowHintShown => Visible && _flowHint.Visible;
     public string StatusText => _status.Text;
     public string WorkersText => _workers.Text;
-    public string WorkButtonText => _work.Text;
     /// <summary>0.34: the "Mitarbeiten" button is shown (only at the field).</summary>
     public bool WorkButtonShown => _work.Visible;
     /// <summary>The input → product display is shown (0.31: every production building with a storage).</summary>
     public bool RecipeShown => Visible && _recipe.Visible;
     /// <summary>The batch bar (0..1, -1 hidden).</summary>
     public double BarValue => RecipeShown && _mid.Visible && _bar.Visible ? _bar.Value : -1;
-    public string InputCountText => FirstCell(true) is { } c ? SlotLook.CountText(c.Slot) : "";
-    public string OutputCountText => FirstCell(false) is { } c ? SlotLook.CountText(c.Slot) : "";
     /// <summary>0.31: "count / most" lines of the shown entries ("item=63 / 90", tests).</summary>
     public IEnumerable<string> FlowLines() { foreach (var c in _cells) if (c.Visible) yield return $"{c.Item}={c.Amount.Text}"; }
     /// <summary>0.31: the screen rectangle of an entry's slot (tests click it).</summary>

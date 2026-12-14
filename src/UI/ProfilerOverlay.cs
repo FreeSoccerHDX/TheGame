@@ -146,7 +146,6 @@ public partial class ProfilerOverlay : VBoxContainer
 
     /// <summary>Section the frame table shows the children of (null = top level).</summary>
     public ProfileSection FrameFocus => _frameFocus;
-    public ProfileSection TickFocus => _tickFocus;
 
     /// <summary>Zooms the frame (or tick) table into <paramref name="s"/> (null = back to the top level); redraws at once.</summary>
     public void Focus(ProfileSection s, bool tick = false)

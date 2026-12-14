@@ -131,9 +131,6 @@ public partial class VitalsDisplay : Control
     public string Describe() => _session == null ? "" :
         $"Leben {_health.Value.Text} · Sättigung {_food.Value.Text} · Wasser {_water.Value.Text}";
 
-    /// <summary>The food and water rows are shown (0.11: hidden when the world has hunger and thirst switched off).</summary>
-    public bool NeedsShown => _food.Bar.GetParent<Control>().Visible;
-
     public override void _Process(double delta)
     {
         using var prof = Gnomeworks.Game.Profiler.Scope("ui"); // 0.15 profiler

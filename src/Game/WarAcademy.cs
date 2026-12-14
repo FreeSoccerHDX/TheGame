@@ -33,9 +33,6 @@ public static class WarAcademyRules
         _ => "Weitere Kriegsforschung.",
     };
 
-    /// <summary>True for a tech researched in the Kriegsakademie.</summary>
-    public static bool IsWarTech(string techId) => TechRules.BuildingOf(techId) == WarAcademy && TechDatabase.Get(techId) != null;
-
     /// <summary>All techs of the academy (file order).</summary>
     public static List<TechDef> Techs() => TechRules.TechsOf(WarAcademy);
 

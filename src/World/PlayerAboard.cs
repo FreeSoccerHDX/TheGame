@@ -26,8 +26,6 @@ public partial class PlayerCharacter
 
     /// <summary>The ship the hero is aboard of, or null.</summary>
     public Boat Ship { get; private set; }
-    /// <summary>The ship he walks to (0 = none).</summary>
-    public long BoardingShip => _boardShip;
 
     int LocalNet => _view?.Session?.Actions?.LocalNetId ?? 0;
 

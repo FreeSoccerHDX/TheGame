@@ -55,9 +55,6 @@ public sealed class CaveSite
         }
     }
 
-    /// <summary>0.38: the shape if it was built already (no build; the authority's wall test before anybody entered).</summary>
-    public CaveShape ShapeIfBuilt => _shape;
-
     /// <summary>0.38: height of the (gently bumpy) floor at a world position (CaveShape.Bump).</summary>
     public float FloorHeight(double x, double z) => Floor + CaveShape.Bump(Seed, (float)(x - OriginX), (float)(z - OriginZ));
 

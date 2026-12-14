@@ -82,9 +82,6 @@ public partial class BoundedScroll : ScrollContainer
     /// <summary>True if the end of the content is visible.</summary>
     public bool AtEnd => _content == null || ScrollVertical + Size.Y >= _content.GetCombinedMinimumSize().Y - 2;
 
-    /// <summary>Scrolls to the end (tests, "Weiter").</summary>
-    public void ScrollToEnd() => ScrollVertical = (int)Mathf.Ceil(GetVScrollBar().MaxValue);
-
     public override void _Process(double delta)
     {
         // Hidden content (an error label that is off) hides the area too, so it takes no room in its column.

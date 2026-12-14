@@ -24,12 +24,6 @@ public sealed class MineDef
 {
     /// <summary>What the workers mine; one item per trip, picked by the weights (PerMinute) of the table.</summary>
     public List<MineYield> Produces { get; set; }
-    /// <summary>Placement before 0.36: at least <see cref="MinRocks"/> rock nodes within this distance of the footprint … (0.36: unused, the mine needs a rock wall behind it: MineRules.CliffFit)</summary>
-    public double RockRange { get; set; } = 12;
-    public int MinRocks { get; set; } = 1;
-    /// <summary>… or ground rising by at least <see cref="MinRise"/> m within this distance (a slope or cliff).</summary>
-    public double SlopeRange { get; set; } = 10;
-    public double MinRise { get; set; } = 3;
     /// <summary>0.34: the mine taps the ore vein under it (VeinRules.At at the mine: iron ore or coal); that share of the loads is ore.</summary>
     public bool Veins { get; set; }
 }
