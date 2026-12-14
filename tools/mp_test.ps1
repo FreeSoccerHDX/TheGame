@@ -1873,7 +1873,6 @@ if ($ready) {
     Test-Caves 'anna' 'Anna' 'carl' 'Carl (joining later)' -JoinedLater -World $world
     Test-CaveFight40 'anna' 'Anna' # 0.40
     Test-Caves38 'anna' 'Anna' 'ben' 'Ben' # 0.38
-    Test-Biomes 'anna' 'Anna'
     Test-Fisher40 'anna' 'Anna' @('ben', 'ben_rejoin', 'ben_crash', 'ben_again', 'carl') $world # 0.40
     Test-Smelt39 'anna' 'Anna' @('ben', 'ben_rejoin', 'ben_crash', 'ben_again') 'carl' $world # 0.39
     Test-Economy40 'anna' 'Anna' @('ben', 'ben_rejoin', 'ben_crash', 'ben_again') 'carl' $world # 0.40
@@ -2567,6 +2566,28 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'maptypes') {
         if ($n -eq 'con') { Add-Result 'maptypes' "the saved world keeps the option landBridges = false" ([bool]($tText -match '"landBridges"\s*:\s*false')) "$($tCfg.FullName)" }
         Test-Errors 'maptypes' @("$($n)srv", "$($n)cl")
     }
+}
+
+# ---------------------------------------------------------------- biomes
+
+# A dedicated server of its own: the world of the other scenarios (seed 1) has no desert, this one has one 2 km from the start.
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'biomes') {
+    $bport = Get-FreeUdpPort
+    $bStop = Join-Path $RunDir 'biomes_stop.txt'
+    $setBS = Write-Settings 'biosrv' 'Server' 'f0000000000000000000000000000048'
+    $setBC = Write-Settings 'biocl' 'Wanda' 'a0000000000000000000000000000048'
+    Start-Game 'biosrv' @('--server', '--world=Biomes', '--seed=4', '--size=10000', "--port=$bport", '--bind=127.0.0.1',
+        "--saves=$RunDir\biosrv_saves", "--settings=$setBS", "--stop-file=$bStop", '--quit-after=400', '--debug-commands') -Server | Out-Null
+    $bReady = Wait-Line 'biosrv' '^\[server\] ready' 90
+    Add-Result 'biomes' 'server for the biome test starts' ([bool]$bReady) "$bReady"
+    if ($bReady) {
+        Start-Game 'biocl' @("--join=127.0.0.1:$bport", '--name=Wanda', '--mp-test=a', '--mp-time=90', '--mp-only=biomes', "--saves=$RunDir\biocl_saves", "--settings=$setBC") | Out-Null
+        Wait-Exit 'biocl' 200 | Out-Null
+        Test-Biomes 'biocl' 'Wanda'
+    }
+    [IO.File]::WriteAllText($bStop, 'stop')
+    Wait-Exit 'biosrv' 90 | Out-Null
+    Test-Errors 'biomes' @('biosrv', 'biocl')
 }
 
 # ---------------------------------------------------------------- 0.40 ships

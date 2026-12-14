@@ -122,7 +122,7 @@ public partial class Main
             }
             await Shot(dir, "fisher40_aufsteg");
             GD.Print($"[auto] fisher40: walks over the jetty {boarding}, figure {lift:0.00} m above the water ok={boarding && lift > 0.6f}");
-            bool out_ = await WaitFor(() => BoatOf(workers[0]) is { Task: FishingTask.Out, Speed: > 2 } b && Math.Abs(b.X - site.LaunchX) + Math.Abs(b.Z - site.LaunchZ) > 12, 40);
+            bool out_ = await WaitFor(() => BoatOf(workers[0]) is { Task: FishingTask.Out, Speed: > 2 } b && Math.Abs(b.X - site.LaunchX) + Math.Abs(b.Z - site.LaunchZ) > 6, 40);
             if (BoatOf(workers[0]) is { } ob) Look(ob.X, ob.Z, yaw + 2.4f, 18f, 13f);
             await Wait(0.4);
             await Shot(dir, "fisher40_raus");

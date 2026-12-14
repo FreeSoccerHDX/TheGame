@@ -326,7 +326,7 @@ public sealed partial class WorldGenerator
         var h = new float[n * n];
         for (int j = 0; j < n; j++)
             for (int i = 0; i < n; i++)
-                h[j * n + i] = TerrainHeight(x + (i - LookCells) * LookStep, z + (j - LookCells) * LookStep);
+                h[j * n + i] = PlainHeight(x + (i - LookCells) * LookStep, z + (j - LookCells) * LookStep);
         int mid = LookCells * n + LookCells;
         if (h[mid] < 1f) return default;
         // The land around the middle (4-neighbours; everything above wading depth).
@@ -372,7 +372,7 @@ public sealed partial class WorldGenerator
         for (int k = 0; k < 16 && clear; k++)
         {
             double a = k * Math.PI / 8, r = k % 2 == 0 ? 30 : 48;
-            clear = Math.Abs(TerrainHeight(x + Math.Cos(a) * r, z + Math.Sin(a) * r) - h[mid]) < 2.5f;
+            clear = Math.Abs(PlainHeight(x + Math.Cos(a) * r, z + Math.Sin(a) * r) - h[mid]) < 2.5f;
         }
         return new StartLook((double)land / (n * n), near == 0 ? 0 : (double)flat / near, shore, cliff, trees, clear);
     }
@@ -394,24 +394,24 @@ public sealed partial class WorldGenerator
             MapType.InlandSea => 900,
             MapType.BigIslands or MapType.SmallIslands => _homeRadius * 1.3,
             MapType.TwoContinents or MapType.FourContinents => min * 0.16,
-            _ => Math.Min(_halfMin - _ring, 3000),
+            _ => Math.Min(_halfMin - _ring, 9000),
         };
         int perPlace = Map == MapType.InlandSea ? 24 : places.Count > 1 ? 60 : 120, looks = 0;
         for (int k = 0; k < places.Count; k++)
         {
             var (cx, cz) = places[k];
             int max = looks + perPlace;
-            for (double r = 0; r <= reach && looks < max; r += 64.0)
+            for (double r = 0; r <= reach && looks < max; r += r < 3000 ? 64.0 : 160.0) // farther out only where the middle of the land has no water
             {
-                int samples = Math.Max(1, (int)(Math.PI * 2.0 * r / 64.0));
+                int samples = Math.Max(1, (int)(Math.PI * 2.0 * r / (r <= 3000 ? 64.0 : 160.0)));
                 for (int i = 0; i < samples && looks < max; i++)
                 {
                     double a = phase + i * Math.PI * 2.0 / samples;
                     double x = Math.Round(cx + Math.Cos(a) * r), z = Math.Round(cz + Math.Sin(a) * r);
-                    float h = TerrainHeight(x, z);
+                    float h = PlainHeight(x, z);
                     if (h < 2.6f || h > 32f) continue;
-                    if (Math.Abs(TerrainHeight(x + 24, z) - h) > 2f || Math.Abs(TerrainHeight(x - 24, z) - h) > 2f
-                        || Math.Abs(TerrainHeight(x, z + 24) - h) > 2f || Math.Abs(TerrainHeight(x, z - 24) - h) > 2f) continue;
+                    if (Math.Abs(PlainHeight(x + 24, z) - h) > 2f || Math.Abs(PlainHeight(x - 24, z) - h) > 2f
+                        || Math.Abs(PlainHeight(x, z + 24) - h) > 2f || Math.Abs(PlainHeight(x, z - 24) - h) > 2f) continue;
                     if (!WaterNear(x, z)) continue;
                     var look = Look(x, z);
                     looks++;
@@ -430,7 +430,7 @@ public sealed partial class WorldGenerator
         for (int k = 0; k < 32; k++)
         {
             double a = k * 2.399963, r = 100 + k * 7;
-            if (TerrainHeight(x + Math.Cos(a) * r, z + Math.Sin(a) * r) < -0.5f) return true;
+            if (PlainHeight(x + Math.Cos(a) * r, z + Math.Sin(a) * r) < -0.5f) return true;
         }
         return false;
     }

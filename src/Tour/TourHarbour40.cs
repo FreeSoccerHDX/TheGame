@@ -93,14 +93,19 @@ public partial class Main
             await Wait(0.2);
             var cards = menu.VisibleCards.ToList();
             menu.Select(def.Id);
-            while (menu.BuildRotation != (shore.Rotation + 2) % 4) menu.Rotate();
+            int inland = (shore.Rotation + 2) % 4;
+            while (menu.BuildRotation != inland) menu.Rotate();
             menu.PointerOverride = CellScreen(def, shore.X, shore.Z, shore.Rotation);
             await Wait(0.3);
             await Frames(2);
-            bool turned = menu.BuildRotation == shore.Rotation;
+            // On a slanting coast two sides may look at the water: it takes the one nearest to it.
             string problem = menu.Problem;
+            bool turned = menu.BuildRotation != inland && problem == null && menu.Cell is { } spot
+                && WaterRules.ShoreProblem(Footprint.Of(def, spot.X, spot.Z, menu.BuildRotation), menu.BuildRotation, _authority.Water, ShoreNeeds.Harbour, out _, out _) == null
+                && WaterRules.ShoreProblem(f, inland, _authority.Water, ShoreNeeds.Harbour, out _, out _) == WaterRules.TextTurn;
             await Shot(dir, "harbour40_vorschau");
             menu.PointerOverride = null;
+            menu.SetRotation(shore.Rotation);
             string refused = menu.PlaceAt(shore.X, shore.Z);
             await Wait(0.2);
             menu.Close();

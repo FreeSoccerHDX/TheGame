@@ -188,6 +188,8 @@ public partial class Main
             const string fence = "building.wattle_fence", sticks = "item.sticks";
             var fdef = BuildingDatabase.Get(fence);
             if ((OpenGround(fdef, p.WorldX + 14, p.WorldZ + 14, 9, 260, noUnits: true) ?? OpenGround(fdef, p.WorldX + 14, p.WorldZ + 14, 6, 300)) is { } spot) _world.TeleportPlayer(spot.X, spot.Z);
+            _world.Rig.RotateTo(0f); // looking north: the line lies above the menu on the screen
+            _world.Rig.SnapToTarget();
             await Wait(1.0);
             _authority.VillageDeposit(team, sticks, 40);
             await Frames(5);

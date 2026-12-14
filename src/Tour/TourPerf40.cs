@@ -37,6 +37,7 @@ public partial class Main
             }
             int ox = (int)Math.Floor(o.X), oz = (int)Math.Floor(o.Z);
             _world.TeleportPlayer(ox + 0.5, oz + 3.5);
+            _world.Rig.RotateTo(0f); // looking north: the line lies above the menu on the screen
             _world.Rig.ZoomTo(34f, 50f);
             _world.Rig.SnapToTarget();
             await WaitUntil(() => _world.Terrain.IsSettled, 15);
