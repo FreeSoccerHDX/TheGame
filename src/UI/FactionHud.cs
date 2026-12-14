@@ -33,8 +33,6 @@ public partial class FactionHud : Control
     /// <summary>Settlement whose window is open (-1 = none) (tests).</summary>
     public int OpenFaction => _window.Visible ? _open : -1;
     public bool IsOpen => _window.Visible;
-    /// <summary>The settlement the hero stands at (-1 = none) (tests).</summary>
-    public int AtFaction => _at;
     /// <summary>The prompt shown right now ("" = none) (tests).</summary>
     public string PromptShown { get; private set; } = "";
     /// <summary>Commands sent from here (tests).</summary>
@@ -43,7 +41,6 @@ public partial class FactionHud : Control
     public string RelationText => _relation.Text;
     public int OfferCount => _offerRows.Count;
     public bool OfferEnabled(int i) => i >= 0 && i < _offerRows.Count && !_offerRows[i].Button.Disabled;
-    public string OfferTooltip(int i) => i >= 0 && i < _offerRows.Count ? _offerRows[i].Button.TooltipText : "";
     public Rect2 PanelRect => _window.Visible ? _window.GetGlobalRect() : new Rect2();
     /// <summary>0.34: the "Krieg erklären" button (tests) and the siege line.</summary>
     public bool WarEnabled => !_war.Disabled;

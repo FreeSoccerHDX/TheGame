@@ -65,7 +65,6 @@ public partial class Minimap : Control
     /// <summary>Screen rectangle of the map (tests).</summary>
     public Rect2 MapRect => MapShown ? _view.GetGlobalRect() : new Rect2();
     public Rect2 ZoomInRect => MapShown ? _zoomIn.GetGlobalRect() : new Rect2();
-    public Rect2 NorthRect => MapShown ? _north.GetGlobalRect() : new Rect2();
 
     // What the last redraw showed (tests, MP checks).
     public int Redraws { get; private set; }

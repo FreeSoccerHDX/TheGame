@@ -67,7 +67,6 @@ public partial class AudioManager
     internal AudioStreamPlayer3D LoopEmitter(int i) => _loops[i];
     internal int LoopCount(int i) => _loopCount[i];
     internal float LoopGainDb(int i) => _loopGainDb[i];
-    internal static string LoopId(int i) => LoopTypes[i].Id;
     internal AudioStreamPlayer MoodPlayer(MusicMood m) => m switch { MusicMood.Danger => _musicDanger, MusicMood.Cave => _musicCave, _ => _music };
 
     /// <summary>Tests: the bus of a playing flat voice of <paramref name="id"/>, or null.</summary>

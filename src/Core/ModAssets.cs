@@ -153,9 +153,6 @@ public static class ModAssets
         return img != null ? (Image)img.Duplicate() : null;
     }
 
-    /// <summary>The absolute file that replaces a game asset path (first candidate), or null.</summary>
-    public static string OverrideFile(string resPath) => Table.IsEmpty ? null : Table.ForPath(resPath).FirstOrDefault()?.File;
-
     // ---------------------------------------------------------------- sounds and music
 
     static AudioStream LoadStream(string file)

@@ -163,10 +163,10 @@ public sealed class PermissionConfig
         (list ?? new()).Select(PermissionNodes.Clean).Where(x => x != null && PermissionNodes.IsValid(x, allowDeny)).Distinct().ToList();
 
     /// <summary>
-    /// The layers of a player: own nodes, then the groups (explicit ones, "admin" for the legacy admin list), each with
+    /// The layers of a player: own nodes, then the groups (explicit ones, "admin" for the admin list), each with
     /// its inherited groups depth-first (cycles and repeats skipped), "default" last.
     /// </summary>
-    public PermissionSet Resolve(string playerId, bool legacyAdmin)
+    public PermissionSet Resolve(string playerId, bool listedAdmin)
     {
         var layers = new List<IReadOnlyList<string>>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -174,7 +174,7 @@ public sealed class PermissionConfig
         if (!string.IsNullOrEmpty(playerId)) Players.TryGetValue(playerId, out p);
         if (p != null && p.Permissions.Count > 0) layers.Add(p.Permissions);
         var roots = new List<string>(p?.Groups ?? new());
-        if (legacyAdmin) roots.Add(PermissionNodes.AdminGroup);
+        if (listedAdmin) roots.Add(PermissionNodes.AdminGroup);
         foreach (var g in roots) AddGroup(g, layers, seen);
         AddGroup(PermissionNodes.DefaultGroup, layers, seen);
         var groups = seen.ToList();

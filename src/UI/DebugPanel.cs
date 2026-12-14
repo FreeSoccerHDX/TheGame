@@ -84,16 +84,6 @@ public partial class DebugPanel : PanelContainer
         if (Visible) Refresh();
     }
 
-    /// <summary>Removes a line added with <see cref="AddLine"/> (no-op if unknown).</summary>
-    public void RemoveLine(string section, string key)
-    {
-        var s = _sections.FirstOrDefault(x => x.Title == section);
-        var line = s?.Lines.FirstOrDefault(l => l.Key == key);
-        if (line == null) return;
-        s.Lines.Remove(line);
-        line.Label.QueueFree();
-    }
-
     Section CreateSection(string title)
     {
         var s = new Section { Title = title, Box = UiTheme.VBox(1) };

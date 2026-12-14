@@ -29,8 +29,6 @@ public partial class HarbourSection : PanelContainer, IBuildingWindowSection
     public static HarbourSection Last { get; private set; }
     public Button BuildButton(string kind) => _cards.TryGetValue(kind, out var c) ? c.Build : null;
     public string StateText => _state.Text;
-    public int QueueRows => _queue.GetChildCount();
-    public Button CancelButton(int index) => index < _queue.GetChildCount() ? _queue.GetChild(index).GetNodeOrNull<Button>("Cancel") : null;
 
     public HarbourSection()
     {

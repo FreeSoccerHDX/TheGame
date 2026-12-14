@@ -7,8 +7,8 @@ namespace Gnomeworks.Net;
 // Inventory object (saved in the player file, sent with every InventorySyncEvent.Gear); only the authority changes them:
 // - EquipCommand with a bag slot holding a weapon or tool puts it into its gear slot (the old one goes back into the bag),
 //   UnequipGearCommand takes it out again (the slot then stays empty until the player equips something there).
-// - Every inventory sync first fills empty gear slots from the bag (AutoEquipGear): a new hero's start kit, saves from
-//   before 0.34 (AddPlayer), a crafted, bought or picked-up tool, the spare after a tool broke.
+// - Every inventory sync first fills empty gear slots from the bag (AutoEquipGear): a new hero's start kit,
+//   a crafted, bought or picked-up tool, the spare after a tool broke.
 // - Gathering uses the tool of the matching slot (Strike → HeroGearTool), wear goes to that slot (WearHeroGear).
 // - Fighting uses CombatRules.HeroWeapon (weapon slot; without one the axe or pickaxe at 70 %); a bow shot takes one
 //   arrow from the bag (UseArrow) and flies as a TroopArrowEvent with Unit 0 from the hero to the target.

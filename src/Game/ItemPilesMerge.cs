@@ -108,7 +108,7 @@ public sealed partial class PileStore
         return null;
     }
 
-    /// <summary>A new pile right there without joining any other (tests: what an older save holds).</summary>
+    /// <summary>A new pile right there without joining any other (tests).</summary>
     public ItemPile PutApart(double x, double z, IEnumerable<ItemStack> stacks)
     {
         var pile = new ItemPile { Id = _nextId, X = x, Z = z };
@@ -125,7 +125,7 @@ public sealed partial class PileStore
 
     /// <summary>
     /// Looks at up to <paramref name="budget"/> piles in turn (all of the world one after the other) and joins those that may by
-    /// the merge rules: piles of older saves, or ones that came to lie close. The older pile (smaller id) stays.
+    /// the merge rules: ones that came to lie close. The older pile (smaller id) stays.
     /// <paramref name="merged"/> gets each pair: the pile that is gone (its id) and the one that grew.
     /// </summary>
     public int MergeStep(int budget, Action<long, ItemPile> merged)

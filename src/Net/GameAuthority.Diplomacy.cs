@@ -508,7 +508,6 @@ public sealed partial class GameAuthority
         if (Village != null)
         {
             SeedStartStock(team);
-            EnsureStartWater(team);
             EnsureJobPriorities(team, Village.JobsOf(VillageRules.DefaultTeam) ?? JobRules.DefaultPriorities);
         }
         var tc = EnsureTownCenter(team, x, z);

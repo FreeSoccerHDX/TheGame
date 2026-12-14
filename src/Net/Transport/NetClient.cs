@@ -100,8 +100,6 @@ public partial class NetClient : Node, IPlayerDirectory
     public int LocalNetId => _self?.NetId ?? 0;
     public IReadOnlyList<PlayerInfo> Players => _players;
     public int Corrections { get; private set; }
-    /// <summary>Own round trip time in ms (-1 until the first Pong).</summary>
-    public int RoundTripMs => _rtt;
 
     public int PingMs(int netId)
     {

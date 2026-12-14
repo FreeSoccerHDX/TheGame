@@ -65,8 +65,7 @@ public sealed class TroopDef
 
 /// <summary>
 /// Stance of a soldier (Unit.Stance). 0.34: four stances (V cycles Angreifen → Verteidigen → Fliehen → Standhaft);
-/// "Stellung halten" (G) is no stance any more but a separate flag (Unit.Holding). The value 2 is the stance
-/// "Stellung halten" of saves from 0.30–0.33: it reads as Angreifen + Stellung halten (MilitaryRules.Normalize).
+/// "Stellung halten" (G) is no stance any more but a separate flag (Unit.Holding). Saved by value.
 /// </summary>
 public enum TroopStance : byte
 {
@@ -74,17 +73,10 @@ public enum TroopStance : byte
     Attack = 0,
     /// <summary>Verteidigen: fights only who attacks it (and goes back to its post).</summary>
     Defend = 1,
-    /// <summary>Saves 0.30–0.33 only: the old stance "Stellung halten" (= Angreifen + Unit.Holding). Never set any more.</summary>
-    Hold = 2,
     /// <summary>Fliehen: runs away from whoever attacks it, never fights on its own.</summary>
     Flee = 3,
     /// <summary>Standhaft: does nothing and stays – no fighting, no running away.</summary>
     StandFast = 4,
-
-    /// <summary>0.30–0.33 name of <see cref="Attack"/>.</summary>
-    Aggressive = Attack,
-    /// <summary>0.30–0.33 name of <see cref="Defend"/>.</summary>
-    Defensive = Defend,
 }
 
 /// <summary>Training queue of a Kaserne or Schießstand (Building.Troops; saved, sent with the building).</summary>
@@ -329,7 +321,6 @@ public static class MilitaryRules
     {
         if (def == null) return 0;
         double reach = def.Ranged ? def.Range * rangeFactor : def.Reach + 1.0;
-        if (stance == TroopStance.Hold) (stance, holding) = (TroopStance.Attack, true); // a save from 0.30–0.33
         if (stance != TroopStance.Attack) return 0;
         return holding ? reach : Math.Max(reach, def.Aggro);
     }
@@ -344,7 +335,7 @@ public static class MilitaryRules
 
     /// <summary>How far from its post a soldier may chase (by stance; holding: not at all).</summary>
     public static double Leash(TroopStance stance, bool holding = false) =>
-        holding || stance == TroopStance.Hold ? 0.5 : stance == TroopStance.Defend ? DefensiveRadius + 2 : AggressiveLeash;
+        holding ? 0.5 : stance == TroopStance.Defend ? DefensiveRadius + 2 : AggressiveLeash;
 
     // ---------------------------------------------------------------- 0.34 stances, hold, patrol, towers
 
@@ -379,19 +370,8 @@ public static class MilitaryRules
         _ => TroopStance.Attack,
     };
 
-    /// <summary>0.34: true while the soldier holds its position ("Stellung halten", G; also the old stance 2 of a save).</summary>
-    public static bool Holds(Unit u) => u != null && (u.Holding || u.Stance == (byte)TroopStance.Hold);
-
-    /// <summary>0.34: turns the old stance 2 of a 0.30–0.33 save into Angreifen + Stellung halten; true = changed.</summary>
-    public static bool Normalize(Unit u)
-    {
-        if (u == null || u.Stance == 0) return false;
-        var s = StanceOf(u.Stance);
-        if (u.Stance == (byte)s) return false;
-        if (u.Stance == (byte)TroopStance.Hold) u.Holding = true;
-        u.Stance = (byte)s;
-        return true;
-    }
+    /// <summary>0.34: true while the soldier holds its position ("Stellung halten", G).</summary>
+    public static bool Holds(Unit u) => u?.Holding == true;
 
     /// <summary>0.34: the stance after <paramref name="s"/> (V).</summary>
     public static TroopStance NextStance(TroopStance s)
@@ -400,7 +380,7 @@ public static class MilitaryRules
         return Stances[(Math.Max(0, i) + 1) % Stances.Length];
     }
 
-    /// <summary>0.34: true for a stance value a command may set (0, 1, 3, 4; the old 2 is mapped by the authority).</summary>
+    /// <summary>0.34: true for a stance value a command may set (0, 1, 3, 4).</summary>
     public static bool IsStanceValue(int value) => value is 0 or 1 or 3 or 4;
 
     /// <summary>0.34: the stance name of the buttons ("Angreifen").</summary>
@@ -429,18 +409,12 @@ public static class MilitaryRules
     /// <summary>0.34: may this unit garrison a tower (only Bogenschützen – workers have no bow)?</summary>
     public static bool CanGarrison(Unit u) => u != null && Get(u.Kind) is { Ranged: true, Siege: false, Mounted: false };
 
-    /// <summary>0.34: the patrol route of a soldier as points (null = none; a route of a 0.30–0.33 save: start and goal).</summary>
+    /// <summary>0.34: the patrol route of a soldier as points (null = none).</summary>
     public static List<(double X, double Z)> PatrolRoute(Unit u)
     {
-        if (u == null || u.Order != UnitOrder.Patrol) return null;
+        if (u is not { Order: UnitOrder.Patrol, Patrol: { Length: >= 2 } p }) return null;
         var list = new List<(double, double)>();
-        if (u.Patrol is { Length: >= 2 } p)
-        {
-            for (int i = 0; i + 1 < p.Length; i += 2) list.Add((p[i], p[i + 1]));
-            return list;
-        }
-        list.Add((u.AnchorX, u.AnchorZ));
-        list.Add((u.GoalX, u.GoalZ));
+        for (int i = 0; i + 1 < p.Length; i += 2) list.Add((p[i], p[i + 1]));
         return list;
     }
 

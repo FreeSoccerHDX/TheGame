@@ -27,8 +27,6 @@ public partial class BuildMenu
 
     /// <summary>A wall type is chosen: clicks draw lines.</summary>
     bool WallMode => Current == Mode.Place && WayRules.IsLine(_selected); // 0.37: paths too
-    /// <summary>The left button is held: a wall line is being dragged (tests).</summary>
-    public bool WallLineActive => _lineActive;
     /// <summary>Segments of the dragged line that will be built (green previews; tests).</summary>
     public int WallPreviewOk { get; private set; }
     /// <summary>Segments of the dragged line shown in all (tests).</summary>

@@ -44,8 +44,6 @@ public partial class ShipPanel : Control
     public string SeatsText => _seats.Text;
     public Rect2 PanelRect => _panel.Visible ? _panel.GetGlobalRect() : new Rect2();
     public Button OffButton => _off;
-    public Button StopButton => _stop;
-    public Button ScrapButton => _scrap;
     public List<Button> PeopleButtons => _people.GetChildren().OfType<Button>().Where(b => !b.IsQueuedForDeletion()).ToList();
 
     public ShipPanel()

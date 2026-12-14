@@ -56,8 +56,6 @@ public partial class StoreUpgradeSection : PanelContainer
     }
 
     public string DetailText => _detail.Text;
-    public Button CapacityButton => _capacity;
-    public Button SpeedButton => _speed;
     /// <summary>Presses "Lagerplatz" (tests); false while it is disabled or hidden.</summary>
     public bool PressCapacity()
     {

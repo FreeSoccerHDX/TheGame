@@ -99,9 +99,6 @@ public partial class ConnectionOverlay : Control
 
     public bool IsOpen => Visible;
 
-    /// <summary>True while "Verbinde …" is shown (false for an error or when closed).</summary>
-    public bool IsConnecting => Visible && _mode == Mode.Connecting;
-
     /// <summary>"Verbinde mit &lt;address&gt; …" with animated dots and "Abbrechen".</summary>
     public void ShowConnecting(string address)
     {

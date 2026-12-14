@@ -11,8 +11,7 @@ namespace Gnomeworks.World;
 /// normally), the cave gets a ceiling (CaveView.Ceiling) and the mouse is captured for looking around
 /// (GameSettings.MouseSensitivity). Every click then aims at the crosshair in the middle of the screen (attack an enemy,
 /// use the exit or the chest or a bag within reach; 0.39: farther away only a hint, no walk by a click), WASD walks along the view. The mouse is freed while a window is
-/// open, the game is paused or Alt is held. Leaving the cave returns to the normal camera. No key and no option switch it
-/// (the 0.31 option "Höhlen in Ich-Perspektive" and key X are gone; old settings files just keep an ignored field).
+/// open, the game is paused or Alt is held. Leaving the cave returns to the normal camera. No key and no option switch it.
 /// </summary>
 public partial class CaveFirstPerson : Node
 {

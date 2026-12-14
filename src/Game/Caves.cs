@@ -218,11 +218,11 @@ public sealed class CaveStore
     {
         public int Version { get; set; }
         public List<CaveState> Caves { get; set; } = new();
-        /// <summary>0.34: explored cells per player and cave (null in older files).</summary>
+        /// <summary>0.34: explored cells per player and cave (null = none).</summary>
         public List<CaveMapData> Maps { get; set; }
     }
 
-    /// <summary>Loads entities/caves.json (missing file = untouched caves: worlds before 0.16).</summary>
+    /// <summary>Loads entities/caves.json (missing file = untouched caves).</summary>
     public void Load(string entitiesFolder)
     {
         FromFile = false;
@@ -305,7 +305,6 @@ public static class CaveRules
     public const string TextBossDown = "Der Höhlenwächter ist besiegt – die Truhe ist offen!";
     public const string TextChestEmpty = "Die Truhe ist leer";
     public const string TextChestLocked = "Die Truhe ist verschlossen, solange der Wächter lebt";
-    public const string TextRespawned = "In einer Höhle regt sich wieder etwas";
     /// <summary>0.31: a building on the pad or path of a cave mouth.</summary>
     public const string TextMouthBlocked = "Hier liegt der Zugang zu einer Höhle – der Weg muss frei bleiben";
     /// <summary>0.31: the map does not work underground.</summary>

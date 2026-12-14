@@ -20,7 +20,6 @@ public static class LevelTests
         add("levels: overlap counts per level (chest above chest)", OverlapPerLevel);
         add("levels: stairs need a landing; walking up the stairs reaches the platform, edges block", StairsConnectivity);
         add("levels: save/load keeps Level, old files without it load as 0, net messages carry it", SaveAndSync);
-        add("levels: old saves with a cellar load (entrance dropped, level −1 comes up to 0)", OldCellarSave);
         add("build menu: every building has a category tab", Categories);
     }
 
@@ -203,25 +202,6 @@ public static class LevelTests
         var ev = new BuildingUpsertEvent(back.Get(2).Clone(), 1);
         string json = System.Text.Json.JsonSerializer.Serialize<GameEvent>(ev, GameJson.Read);
         Assert.True(json.Contains("\"level\":1", StringComparison.OrdinalIgnoreCase), "upsert event carries the level: " + json);
-    }
-
-    static void OldCellarSave()
-    {
-        BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));
-        string folder = Program.NewTempFolder("levels_cellar");
-        File.WriteAllText(Path.Combine(folder, BuildingStore.FileName), """
-            {"version": 1, "nextId": 4, "buildings": [
-              {"id": 1, "def": "building.cellar", "x": 12, "z": 10, "rotation": 0, "level": 0},
-              {"id": 2, "def": "building.chest", "x": 11, "z": 8, "rotation": 0, "level": -1, "storage": [{"slot": 0, "item": "item.stone", "count": 5}]},
-              {"id": 3, "def": "building.workbench", "x": 20, "z": 20, "rotation": 0, "level": 0}]}
-            """);
-        var store = new BuildingStore();
-        store.Load(folder);
-        Assert.True(store.LastError == null, "loads: " + store.LastError);
-        Assert.True(store.Get(1) == null, "cellar entrance dropped");
-        var chest = store.Get(2);
-        Assert.True(chest != null && chest.Level == 0 && chest.Storage?.Sum(s => s.Count) == 5, "cellar chest on level 0 with its contents");
-        Assert.True(store.Get(3) is { Level: 0 }, "other buildings unchanged");
     }
 
     static void Categories()

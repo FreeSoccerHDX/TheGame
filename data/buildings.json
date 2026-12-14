@@ -281,10 +281,8 @@
       ],
       "trainSeconds": 12,
       // 0.12 job board: per-item storage capacity of the team (each storehouse adds storageCap);
-      // food is stored as Nahrung points, so it has its own capacity.
+      // food is limited per food item (bread, apples, …), lower than the other items.
       "storageCap": 200,
-      "foodStorageCap": 1000,
-      // 0.32: food is limited per food item (bread, apples, …), lower than the other items; foodStorageCap is unused.
       "foodItemCap": 60,
       // 0.13: water stock ("Wasser", filled by wells, drunk at the town centre).
       "waterStorageCap": 100,
@@ -306,7 +304,6 @@
       "buildSeconds": 15,
       "dropOff": true,
       "storageCap": 100,
-      "foodStorageCap": 500,
       "foodItemCap": 30,
       "waterStorageCap": 50,
     },
@@ -483,7 +480,7 @@
     {
       // 0.13 mine (src/Game/Mine.cs): workers go inside (hidden), mine slowly and pile it up at the
       // entrance ("storageSlots"). "mine": produces = [{item, perMinute}] per worker (one item per trip, weighted);
-      // placement: minRocks rock nodes within rockRange m, or the ground rises minRise m within slopeRange m.
+      // placement: the back against a rock wall (MineRules.CliffFit).
       "id": "building.mine",
       "name": "Mine",
       "description": "Ein Stollen tief in den Berg. Bis zu drei Arbeiter verschwinden darin, bauen langsam Stein ab und legen ihn am Eingang bereit; Träger bringen ihn ins Lager. Muss mit der Rückseite direkt an einer Felswand stehen (der Stollen geht in den Berg). Je nach Ort fördern sie auch Eisenerz oder Kohle (0–35 % der Ladungen; beim Bauen angezeigt, Karte: Ebene „Erz“).",
@@ -504,10 +501,6 @@
       "jobCategory": "stone",
       "mine": {
         "produces": [ { "item": "item.stone", "perMinute": 6 } ],
-        "rockRange": 12,
-        "minRocks": 1,
-        "slopeRange": 10,
-        "minRise": 3,
         // 0.34 (agent E): the vein under the mine (iron ore OR coal, 0–35 % of the loads, by world seed and position: VeinRules).
         "veins": true,
       },

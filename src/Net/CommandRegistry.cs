@@ -131,14 +131,6 @@ public sealed class CommandRegistry
         return null;
     }
 
-    /// <summary>Removes a command (and its aliases); false if unknown.</summary>
-    public bool Unregister(string name)
-    {
-        if (!Remove(Clean(name))) return false;
-        Changed?.Invoke();
-        return true;
-    }
-
     /// <summary>Removes every command of a mod; returns how many.</summary>
     public int UnregisterOwner(string owner)
     {

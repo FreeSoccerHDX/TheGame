@@ -24,8 +24,6 @@ public partial class Main
     ClearMarkSet _markSet = new();
     IGameActions _markActions;
 
-    /// <summary>Marked trees and rocks of the local clan (tests).</summary>
-    public ClearMarkSet MarkSet => _markSet;
     /// <summary>Buildings waiting for the hero to come and tear them down (tests).</summary>
     public IReadOnlyList<long> WaitingDemolitions => _autoQueue.Where(e => e.Raze != 0).Select(e => e.Raze).ToList();
 

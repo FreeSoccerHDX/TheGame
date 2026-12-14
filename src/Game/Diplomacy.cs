@@ -357,16 +357,6 @@ public static class DiplomacyRules
         return null;
     }
 
-    /// <summary>Moves the goods in the store (call only after <see cref="TradeProblem"/> returned null). Returns the changed keys.</summary>
-    public static string[] ApplyTrade(VillageStore store, TradeOffer o)
-    {
-        foreach (var g in o.Give) store.Take(o.FromTeam, g.Item, g.Count);
-        foreach (var w in o.Want) store.Take(o.ToTeam, w.Item, w.Count);
-        foreach (var g in o.Give) store.Add(o.ToTeam, g.Item, g.Count);
-        foreach (var w in o.Want) store.Add(o.FromTeam, w.Item, w.Count);
-        return o.Give.Select(g => g.Item).Concat(o.Want.Select(w => w.Item)).Distinct().ToArray();
-    }
-
     /// <summary>"10× Holz, 5× Stein" (or "nichts").</summary>
     public static string LinesText(IEnumerable<ItemStack> lines)
     {

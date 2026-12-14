@@ -10,7 +10,7 @@ namespace Gnomeworks.Game;
 // player file (PlayerState.Gear). Gathering uses the tool of the matching slot (Inventory.GearTool), fighting the weapon
 // slot (CombatRules.HeroWeapon); without a weapon the hero hits with his axe or pickaxe at ToolAsWeaponFactor. A bow
 // shoots only while there are arrows (item.arrows) in the bag; each shot uses one. The authority fills empty slots
-// with the best fitting item of the bag (Inventory.AutoEquip: old saves, a new hero's start kit, a crafted or picked-up
+// with the best fitting item of the bag (Inventory.AutoEquip: a new hero's start kit, a crafted or picked-up
 // tool) unless the player emptied the slot himself (held until he equips something there again). Godot-free (CoreTests).
 
 /// <summary>Ids, slots, numbers and German texts of the hero's weapon and tool slots.</summary>
@@ -73,10 +73,6 @@ public static class GearRules
     /// <summary>Weapons the village stock takes and troops are trained with (Waffenschmiede, carriers).</summary>
     public static bool IsVillageWeapon(string item) => item == Sword || item == Spear || item == Bow;
 
-    /// <summary>"Steinaxt (Haltbarkeit 87 / 150)" for a slot, "leer" when empty.</summary>
-    public static string SlotText(ItemStack s) =>
-        s.IsEmpty ? "leer" : ToolWear.Text(s.Item, s.Wear) is { Length: > 0 } wear ? $"{ItemDatabase.NameOf(s.Item)} ({wear})" : ItemDatabase.NameOf(s.Item);
-
     /// <summary>Compact line of all four slots for logs ("Waffe=item.sword Axt=item.stone_axe …").</summary>
     public static string LogText(Inventory inv)
     {
@@ -98,7 +94,7 @@ public sealed partial class Inventory
         return g;
     }
 
-    /// <summary>True once gear data was loaded or set (false = a save from before 0.34 or a new hero: AutoEquip migrates).</summary>
+    /// <summary>True once gear data was loaded or set (false = a new hero: AutoEquip fills the slots from the start kit).</summary>
     public bool GearKnown { get; private set; }
 
     /// <summary>The stack in a gear slot (Empty when out of range).</summary>
@@ -127,7 +123,7 @@ public sealed partial class Inventory
         return list;
     }
 
-    /// <summary>Replaces the gear (null = unknown, nothing changes: saves and events from before 0.34).</summary>
+    /// <summary>Replaces the gear (null = unknown, nothing changes).</summary>
     public void LoadGear(IEnumerable<SlotData> data)
     {
         if (data == null) return;

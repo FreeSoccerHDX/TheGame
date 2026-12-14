@@ -15,7 +15,7 @@ public enum EnemyMode
 {
     /// <summary>No enemies at all.</summary>
     Off = 0,
-    /// <summary>Only wolves, and they flee from heroes and workers (never attack). Old worlds without the setting.</summary>
+    /// <summary>Only wolves, and they flee from heroes and workers (never attack). Also worlds without the setting.</summary>
     Peaceful = 1,
     /// <summary>Wolf packs (more at night), bandit camps that later raid the village.</summary>
     Normal = 2,
@@ -290,8 +290,6 @@ public readonly record struct HeroWeapon(int Slot, string Item, float Damage, fl
 public static class CombatRules
 {
     public const string Wolf = "wolf", Bandit = "bandit";
-    /// <summary>Idle workers within this distance of an attacked worker come to help (m).</summary>
-    public const double HelpRadius = 10;
     /// <summary>Team of every enemy (players are team 1 and up).</summary>
     public const int HostileTeam = -1;
 
@@ -341,7 +339,6 @@ public static class CombatRules
 
     public const string TextDefeated = "Du wurdest besiegt – deine Sachen liegen am Kampfort";
     public const string TextWorkerKilled = "Ein Arbeiter wurde getötet";
-    public const string TextNotEnemy = "Das ist kein Gegner";
     public const string TextAlarmOn = "Alarm! Alle Arbeiter zum Dorfzentrum";
     public const string TextAlarmOff = "Entwarnung – die Arbeiter gehen wieder an die Arbeit";
 

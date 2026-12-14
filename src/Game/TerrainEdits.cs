@@ -43,7 +43,7 @@ public sealed class TerrainEdit
     public float Fill { get; set; }
     /// <summary>Stone the finished work puts into the team's stockpile.</summary>
     public int Stone { get; set; }
-    /// <summary>0.37: look and limits of a ramp: "stone" (stone ramp: steeper, narrower) or null (earth). Older saves: null.</summary>
+    /// <summary>0.37: look and limits of a ramp: "stone" (stone ramp: steeper, narrower) or null (earth).</summary>
     public string Style { get; set; }
     /// <summary>0.37: levelling mode of a planned pad (LevelToolRules.Mode; 0 for everything else).</summary>
     public int Mode { get; set; }
@@ -84,8 +84,6 @@ public static class RampRules
     /// <summary>Stone per m³ of dug-out earth and rock.</summary>
     public const double StonePerCubicMetre = 0.25;
     public const int MaxStone = 200;
-    /// <summary>Before 0.31 the construction site stood this far before the bottom end (outside the corridor; unused).</summary>
-    public const double SiteOffset = 2.5;
     /// <summary>0.31: the construction site's centre lies this far up the corridor from its bottom end (on the ramp itself).</summary>
     public const double SiteInset = 1.0;
 
@@ -494,7 +492,7 @@ public sealed class TerrainEditStore
         public List<TerrainEdit> Edits { get; set; } = new();
     }
 
-    /// <summary>Loads entities/terrain.json (missing file = no edits: worlds before 0.14).</summary>
+    /// <summary>Loads entities/terrain.json (missing file = no edits).</summary>
     public void Load(string entitiesFolder)
     {
         FromFile = false;

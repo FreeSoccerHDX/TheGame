@@ -39,28 +39,28 @@ public static class WorldExtras
         session.Tech = new TechStore(); // 0.12: research state (entities/tech.json)
         session.Tech.Load(SaveSystem.EntitiesFolder(save));
         if (session.Tech.LastError != null) GD.PushWarning($"[save] {session.Tech.LastError}");
-        session.Terrain = new TerrainEditStore(); // 0.14: ramps (entities/terrain.json; older worlds have none)
+        session.Terrain = new TerrainEditStore(); // 0.14: ramps (entities/terrain.json)
         session.Terrain.Load(SaveSystem.EntitiesFolder(save));
         if (session.Terrain.LastError != null) GD.PushWarning($"[save] {session.Terrain.LastError}");
-        session.Caves = new CaveStore(); // 0.16: caves (entities/caves.json; older worlds have none)
+        session.Caves = new CaveStore(); // 0.16: caves (entities/caves.json)
         session.Caves.Load(SaveSystem.EntitiesFolder(save));
         if (session.Caves.LastError != null) GD.PushWarning($"[save] {session.Caves.LastError}");
-        session.Factions = new FactionStore(); // 0.17: NPC factions (entities/factions.json; older worlds get them generated)
+        session.Factions = new FactionStore(); // 0.17: NPC factions (entities/factions.json)
         session.Factions.Load(SaveSystem.EntitiesFolder(save));
         if (session.Factions.LastError != null) GD.PushWarning($"[save] {session.Factions.LastError}");
-        session.Teams = new TeamStore(); // 0.19: player factions (entities/teams.json; older worlds: everybody team 1)
+        session.Teams = new TeamStore(); // 0.19: player factions (entities/teams.json)
         session.Teams.Load(SaveSystem.EntitiesFolder(save));
         if (session.Teams.LastError != null) GD.PushWarning($"[save] {session.Teams.LastError}");
-        session.Waypoints = new WaypointStore(); // 0.32: map waypoints (entities/waypoints.json; older worlds have none)
+        session.Waypoints = new WaypointStore(); // 0.32: map waypoints (entities/waypoints.json)
         session.Waypoints.Load(SaveSystem.EntitiesFolder(save));
         if (session.Waypoints.LastError != null) GD.PushWarning($"[save] {session.Waypoints.LastError}");
-        session.ClearMarks = new ClearMarkStore(); // 0.39: marked trees and rocks (entities/clearmarks.json; older worlds have none)
+        session.ClearMarks = new ClearMarkStore(); // 0.39: marked trees and rocks (entities/clearmarks.json)
         session.ClearMarks.Load(SaveSystem.EntitiesFolder(save));
         if (session.ClearMarks.LastError != null) GD.PushWarning($"[save] {session.ClearMarks.LastError}");
-        session.Boats = new BoatStore(); // 0.40: boats (entities/boats.json; older worlds have none)
+        session.Boats = new BoatStore(); // 0.40: boats (entities/boats.json)
         session.Boats.Load(SaveSystem.EntitiesFolder(save));
         if (session.Boats.LastError != null) GD.PushWarning($"[save] {session.Boats.LastError}");
-        session.WorldEvents = new WorldEventStore(); // 0.17: events (entities/worldevents.json; older worlds have none)
+        session.WorldEvents = new WorldEventStore(); // 0.17: events (entities/worldevents.json)
         session.WorldEvents.Load(SaveSystem.EntitiesFolder(save));
         if (session.WorldEvents.LastError != null) GD.PushWarning($"[save] {session.WorldEvents.LastError}");
         _active?.Detach();

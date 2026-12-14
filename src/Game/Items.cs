@@ -225,7 +225,7 @@ public sealed class SlotData
     public int Slot { get; set; }
     public string Item { get; set; } = "";
     public int Count { get; set; }
-    /// <summary>0.13: durability used up (tools); missing in older saves = 0, a new tool.</summary>
+    /// <summary>0.13: durability used up (tools); 0 = a new tool.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int Wear { get; set; }
 }

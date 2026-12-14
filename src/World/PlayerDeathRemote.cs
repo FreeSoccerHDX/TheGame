@@ -15,10 +15,6 @@ public partial class RemotePlayer
     float _downT, _fadeIn = 1f;
     double _upX, _upZ;
 
-    /// <summary>Lies defeated (tests).</summary>
-    public bool IsDown => _down;
-    /// <summary>Stood up at the town centre, not shown again yet (tests).</summary>
-    public bool AwaitingRespawn => _awaitUp;
     /// <summary>Falls seen (tests).</summary>
     public int DownsSeen { get; private set; }
 

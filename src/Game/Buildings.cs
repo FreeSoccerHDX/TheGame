@@ -261,7 +261,7 @@ public sealed class Building
     public string Owner { get; set; }
     /// <summary>Content of a storage building (StorageSlots entries), null otherwise.</summary>
     public List<SlotData> Storage { get; set; }
-    /// <summary>Level (stage 11): 0 = ground, 1 = on platforms. Old saves without it = 0 (and the removed cellar level −1 loads as 0).</summary>
+    /// <summary>Level (stage 11): 0 = ground, 1 = on platforms.</summary>
     public int Level { get; set; }
     /// <summary>Machine state (stage 23), null for other buildings (created on first use).</summary>
     public MachineState Machine { get; set; }
@@ -269,21 +269,21 @@ public sealed class Building
     public float Power { get; set; }
     /// <summary>Order queue and output of a crafting station (workbench, campfire; 0.10), null for other buildings (created on first use).</summary>
     public StationState Crafting { get; set; }
-    /// <summary>Village (0.11): seconds of work done while this is a construction site; null = finished (also every building of older saves).</summary>
+    /// <summary>Village (0.11): seconds of work done while this is a construction site; null = finished.</summary>
     public float? Construction { get; set; }
-    /// <summary>Village (0.11): team of the builder; 0 = VillageRules.DefaultTeam (older saves).</summary>
+    /// <summary>Village (0.11): team of the builder; 0 = VillageRules.DefaultTeam.</summary>
     public int Team { get; set; }
     /// <summary>Village (0.11): training queue of a town centre, null for other buildings (created on first use).</summary>
     public TrainingState Training { get; set; }
     /// <summary>Food and forestry (0.12): field growth, mill work, fish/game stock, saplings; null for other buildings.</summary>
     public FoodState Food { get; set; }
-    /// <summary>0.14: hit points lost (0 = unhurt; older saves); see DefenseRules.</summary>
+    /// <summary>0.14: hit points lost (0 = unhurt); see DefenseRules.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public float Damage { get; set; }
     /// <summary>0.14: archers in a watchtower (set by the authority, shown on the tower).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public int Garrison { get; set; }
-    /// <summary>0.15: upgrade steps done (0 = level 1, also older saves); see UpgradeRules (src/Game/Upgrades.cs).</summary>
+    /// <summary>0.15: upgrade steps done (0 = level 1); see UpgradeRules (src/Game/Upgrades.cs).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public int Tier { get; set; }
     /// <summary>0.15: seconds of work done on the running upgrade to the next level; null = no upgrade running.</summary>
@@ -338,14 +338,14 @@ public sealed class Building
     /// <summary>0.36: of <see cref="UpgradeMissing"/>, the part still reserved in the store (carriers fetch it).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<string, int> UpgradeWait { get; set; }
-    /// <summary>0.36: the ore vein a mine taps, fixed when it was placed (VeinRules.At); null = not fixed (older saves: set on load to the 0.34 rule, GameAuthority.KeepOldMineVeins).</summary>
+    /// <summary>0.36: the ore vein a mine taps, fixed when it was placed (VeinRules.At); null = not fixed.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public VeinKind? Ore { get; set; }
     /// <summary>0.36: the share (0..VeinRules.MaxShare) of <see cref="Ore"/>.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public double OreShare { get; set; }
 
-    /// <summary>0.37: the bound "Heimportal" of a portal (building id; 0 = none, also older saves); PortalRules.</summary>
+    /// <summary>0.37: the bound "Heimportal" of a portal (building id; 0 = none); PortalRules.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public long PortalHome { get; set; }
 
@@ -361,7 +361,7 @@ public sealed class Building
     /// <summary>Rebuilt from a ruin for half the price (and gives back no more than that).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool Rebuilt { get; set; }
-    /// <summary>0.40: "Fokus" level of a mine (0..3, also older saves 0): each doubles its ore share (FocusRules).</summary>
+    /// <summary>0.40: "Fokus" level of a mine (0..3): each doubles its ore share (FocusRules).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public int FocusLevel { get; set; }
     /// <summary>0.40: place in the line of the collective upgrades ("Ausbauten"): the paid upgrade waits for free workers; 0 = it does not wait (CollectiveRules).</summary>
@@ -429,13 +429,6 @@ public sealed class Building
 public sealed class BuildingStore
 {
     public const string FileName = "buildings.json";
-    /// <summary>
-    /// Building types removed from the game (0.10: the cellar entrance; 0.12: conveyor belts, inserters
-    /// and sorters, by design); old saves drop them on load without a refund (items on belts are lost).
-    /// </summary>
-    public static readonly IReadOnlySet<string> RemovedDefs = new HashSet<string>(StringComparer.Ordinal)
-        { "building.cellar", "building.conveyor", "building.inserter", "building.sorter" };
-
     /// <summary>What enemies left of destroyed buildings (src/Game/Ruins.cs).</summary>
     public RuinStore Ruins { get; } = new();
 
@@ -623,8 +616,7 @@ public sealed class BuildingStore
             var needId = new List<Building>();
             foreach (var b in file.Buildings ?? new List<Building>())
             {
-                if (b == null || string.IsNullOrEmpty(b.Def) || RemovedDefs.Contains(b.Def)) continue;
-                if (b.Level < 0) b.Level = 0; // cellars (level −1) were removed in 0.10: their contents come up to the ground
+                if (b == null || string.IsNullOrEmpty(b.Def)) continue;
                 b.Rotation = BuildAngle.Normalize(b.Rotation, BuildingDatabase.Get(b.Def)); // 0.36: gates keep their 45° turns (4..7)
                 b.Storage = b.Storage?.Where(e => e != null).ToList();
                 if (b.Id <= 0 || _byId.ContainsKey(b.Id)) needId.Add(b);

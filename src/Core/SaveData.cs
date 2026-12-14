@@ -15,7 +15,7 @@ public sealed class WorldMetadata
     public string GameVersion { get; set; } = "0.41.0";
     public int GeneratorVersion { get; set; } = World.WorldGenerator.Version;
     public int ModifierContractVersion { get; set; } = 1;
-    /// <summary>World clock: in-game hours since day 1, 00:00 (stage 29); null in older saves = a new day at 08:00.</summary>
+    /// <summary>World clock: in-game hours since day 1, 00:00 (stage 29); null = day 1, 08:00.</summary>
     public double? WorldHours { get; set; }
     /// <summary>0.19: season key when saved ("spring" .. "winter"; information for the world list, the clock decides on load).</summary>
     public string Season { get; set; }
@@ -35,13 +35,13 @@ public sealed class WorldConfig
     /// <summary>The world edge is ocean (K48).</summary>
     public string EdgeRule { get; set; } = "ocean";
     public float WaterLevel { get; set; } = 0f;
-    /// <summary>Hunger and thirst (0.11, chosen in "Neue Welt", default off there); missing in older saves = on.</summary>
+    /// <summary>Hunger and thirst (0.11, chosen in "Neue Welt", default off there); missing = on.</summary>
     public bool NeedsEnabled { get; set; } = true;
-    /// <summary>0.14 world option "Gegner": off/peaceful/normal/strong (EnemyModes); missing in older saves = null = peaceful.</summary>
+    /// <summary>0.14 world option "Gegner": off/peaceful/normal/strong (EnemyModes); null = peaceful.</summary>
     public string Enemies { get; set; }
-    /// <summary>0.18 world option "Ereignisse": off/rare/normal/often (EventIntensities); missing in older saves = null = normal.</summary>
+    /// <summary>0.18 world option "Ereignisse": off/rare/normal/often (EventIntensities); null = normal.</summary>
     public string Events { get; set; }
-    /// <summary>0.19 world option "Jahreszeiten": world days of one season; missing in older saves = null = 3 (SeasonRules.DefaultSeasonDays).</summary>
+    /// <summary>0.19 world option "Jahreszeiten": world days of one season; null = 3 (SeasonRules.DefaultSeasonDays).</summary>
     public int? SeasonDays { get; set; }
     /// <summary>World option "Arbeiter": the workers' level at the start (0..2, Game.IntelligenceRules).</summary>
     public int WorkerStart { get; set; }
@@ -69,26 +69,26 @@ public sealed class ModManifest
 /// </summary>
 public sealed class PlayerState
 {
-    /// <summary>Camera focus (world coordinates). Saves from 0.1 only have this.</summary>
+    /// <summary>Camera focus (world coordinates); stands in for a missing PlayerX/Z.</summary>
     public double FocusX { get; set; }
     public double FocusZ { get; set; }
     public float Yaw { get; set; } = 0.6f;
     public float Pitch { get; set; } = 55f;
     public float Distance { get; set; } = 85f;
 
-    /// <summary>Character position (world coordinates); null in saves from 0.1.</summary>
+    /// <summary>Character position (world coordinates); null = the camera focus.</summary>
     public double? PlayerX { get; set; }
     public double? PlayerZ { get; set; }
     /// <summary>Character rotation around the vertical axis in radians (0 = north).</summary>
     public float Facing { get; set; }
 
-    /// <summary>Inventory slots (concept 6.7); null in saves before 0.3, which then get the start kit.</summary>
+    /// <summary>Inventory slots (concept 6.7); null = a new character, who gets the start kit.</summary>
     public List<Game.SlotData> Inventory { get; set; }
 
-    /// <summary>0.34: the hero's weapon and tool slots (GearRules); null in older saves = axe and pickaxe move in from the inventory.</summary>
+    /// <summary>0.34: the hero's weapon and tool slots (GearRules); null = a new character: filled from the bag.</summary>
     public List<Game.SlotData> Gear { get; set; }
 
-    /// <summary>Food and water (stage 19); null in saves before 0.6 = full.</summary>
+    /// <summary>Food and water (stage 19); null = full.</summary>
     public Game.PlayerVitals Vitals { get; set; }
 
     /// <summary>Start of a new world: character at (x, z), camera close behind it.</summary>

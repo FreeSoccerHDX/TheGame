@@ -11,7 +11,7 @@ namespace Gnomeworks.Net;
 //   - DoorOf(b): the free spots in front of the entrance, cached per building (no tree, rock, water or other building on
 //     them). Stores (drop-offs) use their whole front side in two rows, so many workers at once do not jam; other
 //     buildings two lanes at the door. Every unit has its own spot (by id).
-//   - The front is completely covered (old worlds): the next side with free spots is the entrance; none at all: any side,
+//   - The front is completely covered: the next side with free spots is the entrance; none at all: any side,
 //     the old rule (StandAt).
 //   - The front is free but a unit finds no way to it (fenced in): that unit tries the other sides, last the old rule
 //     (DoorFailed); when two units got in at another side, everybody uses that one for a while. So nobody gets stuck.
@@ -259,7 +259,7 @@ public sealed partial class GameAuthority
 
     /// <summary>
     /// A hidden unit becomes visible again: at the entrance. Usually it stands there already (it went in there); one that
-    /// went in on another side (a world from before 0.39) is moved, but only where its old spot can be reached from.
+    /// went in on another side (the entrance side changed meanwhile) is moved, but only where its old spot can be reached from.
     /// </summary>
     void PlaceAtDoor(Unit u, Building b)
     {

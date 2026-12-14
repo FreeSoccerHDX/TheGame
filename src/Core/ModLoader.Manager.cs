@@ -127,7 +127,7 @@ public static partial class ModLoader
         WriteSelection(ProfilePath, _profile);
     }
 
-    /// <summary>The world's own selection, null when it has none (worlds before 0.18 follow the profile).</summary>
+    /// <summary>The world's own selection, null when it has none (then the profile counts).</summary>
     public static ModSelection WorldSelection(SaveInfo save) =>
         save == null || string.IsNullOrEmpty(save.FolderPath) ? null : ReadSelection(Path.Combine(save.FolderPath, ModSelection.FileName));
 

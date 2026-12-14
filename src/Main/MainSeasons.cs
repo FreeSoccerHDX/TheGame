@@ -9,7 +9,7 @@ using Gnomeworks.World;
 namespace Gnomeworks;
 
 // 0.19 seasons and weather level 2 in the game flow (roadmap stage 50): the authority side gets the world's
-// season length (world_config.json "seasonDays", 3 for older worlds; --season-days=N overrides) and the climate
+// season length (world_config.json "seasonDays", 3 when not set; --season-days=N overrides) and the climate
 // zones of the generator; every game shows the season look (SeasonLook: tints, snow, snowfall, thunder), the
 // regional weather where the camera looks, the season and the forecast at the clock, and the lightning flashes.
 // Command line: --season=spring|summer|autumn|winter jumps to that season when the world starts.

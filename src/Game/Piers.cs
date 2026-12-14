@@ -22,7 +22,6 @@ public static class PierRules
     public const float LandLow = -0.3f, LandHigh = 0.8f;
     /// <summary>Ground a builder stands on next to a site (wading to the waist).</summary>
     public const float StandLow = -1.0f;
-    public const int DefaultWidth = 2;
 
     public const string TextNoShore = "Ein Steg beginnt am Ufer oder an einem anderen Steg";
     public const string TextOnLand = "Hier ist Land – ein Steg führt übers Wasser";

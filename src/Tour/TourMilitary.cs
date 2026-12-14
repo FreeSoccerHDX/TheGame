@@ -319,8 +319,8 @@ public partial class Main
                 double mx = p.WorldX - 6, mz = p.WorldZ + 6;
                 _session.Actions.Send(new UnitOrderCommand(ids, UnitOrder.Move, mx, mz));
                 bool moved = await WaitFor(() => !InGame || troops.All(u => Dist(u.X, u.Z, mx, mz) < 4), 25);
-                _session.Actions.Send(new TroopCommand(ids, "stance", Value: (int)TroopStance.Defensive));
-                bool defensive = await WaitFor(() => !InGame || troops.All(u => u.Stance == (byte)TroopStance.Defensive), 15);
+                _session.Actions.Send(new TroopCommand(ids, "stance", Value: (int)TroopStance.Defend));
+                bool defensive = await WaitFor(() => !InGame || troops.All(u => u.Stance == (byte)TroopStance.Defend), 15);
                 GD.Print(Inv($"[mp] military: commands moved={moved} defensive={defensive} at ({troops[0].X:0.0}, {troops[0].Z:0.0}) ok={moved && defensive}"));
                 // 3) milb (same team) holds and moves them.
                 bool held = await WaitFor(() => !InGame || troops.All(u => u.Holding && u.Stance == (byte)TroopStance.Defend), 40); // 0.34: hold is a flag, the stance stays
@@ -339,7 +339,7 @@ public partial class Main
             else
             {
                 // Same team: sees the soldiers, holds and moves them.
-                bool seen = await WaitFor(() => !InGame || Troops().Count >= 2 && Troops().All(u => u.Stance == (byte)TroopStance.Defensive), 120);
+                bool seen = await WaitFor(() => !InGame || Troops().Count >= 2 && Troops().All(u => u.Stance == (byte)TroopStance.Defend), 120);
                 var troops = Troops();
                 var ids = troops.Select(u => u.Id).ToList();
                 if (!seen || ids.Count < 2)
@@ -360,7 +360,7 @@ public partial class Main
                 await WaitFor(() => !InGame || VillageRules.LocalTeam != VillageRules.DefaultTeam, 15);
                 int n0 = notices.Count;
                 double sx = troops[0].X, sz = troops[0].Z;
-                _session.Actions.Send(new TroopCommand(ids, "stance", Value: (int)TroopStance.Aggressive));
+                _session.Actions.Send(new TroopCommand(ids, "stance", Value: (int)TroopStance.Attack));
                 _session.Actions.Send(new UnitOrderCommand(ids, UnitOrder.Move, sx - 10, sz));
                 bool notice = await WaitFor(() => !InGame || notices.Skip(n0).Contains(MilitaryRules.TextNotYourTroops), 10);
                 await Wait(3);

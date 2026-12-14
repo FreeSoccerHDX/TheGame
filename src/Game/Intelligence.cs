@@ -105,7 +105,6 @@ public static class IntelligenceRules
     public const string TextNeedsRules = "Regeln brauchen Arbeiter-Stufe 4 „Programmierbar“ (Forschung im Dorfzentrum)";
     public const string TextPaused = "Pausiert (Arbeiterregel)";
     public const string TextSaved = "Regeln übernommen";
-    public const string TextToolSwapped = "Abgenutztes Werkzeug rechtzeitig getauscht";
 
     /// <summary>German name of a level.</summary>
     public static string Name(int level) => level switch

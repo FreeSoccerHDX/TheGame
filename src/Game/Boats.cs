@@ -271,17 +271,6 @@ public sealed class BoatStore
     public Boat WithPlayer(string player) =>
         _boats.Values.FirstOrDefault(b => b.Heroes != null && b.Heroes.Any(h => string.Equals(h.Player, player, StringComparison.OrdinalIgnoreCase)));
 
-    /// <summary>Units of a team aboard (they still count as population).</summary>
-    public int CrewOf(int team, Func<Unit, bool> which = null)
-    {
-        int n = 0;
-        foreach (var b in _boats.Values)
-            if (b.Crew != null)
-                foreach (var u in b.Crew)
-                    if (u.Team == team && (which == null || which(u))) n++;
-        return n;
-    }
-
     public long MaxUnitId => _boats.Values.SelectMany(b => b.Crew ?? Enumerable.Empty<Unit>()).Select(u => u.Id).DefaultIfEmpty(0).Max();
 
     public void Strand(string player, double x, double z) => _stranded[player ?? ""] = new[] { Math.Round(x, 2), Math.Round(z, 2) };
@@ -296,7 +285,7 @@ public sealed class BoatStore
         public SortedDictionary<string, double[]> Stranded { get; set; }
     }
 
-    /// <summary>Loads entities/boats.json (missing file = no boats; worlds before 0.40).</summary>
+    /// <summary>Loads entities/boats.json (missing file = no boats).</summary>
     public void Load(string entitiesFolder)
     {
         FromFile = false;

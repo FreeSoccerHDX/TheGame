@@ -31,7 +31,6 @@ public partial class TroopMarkers : Node3D
     /// <summary>Dashes, flags and points shown now (tests).</summary>
     public int DashCount => _dashUsed;
     public int FlagCount => _flagUsed;
-    public int PointCount => _pointUsed;
 
     public void Begin(WorldView view)
     {

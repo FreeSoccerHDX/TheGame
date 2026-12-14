@@ -15,8 +15,7 @@ namespace Gnomeworks.Game;
 // world is cut into blocks of 16 m; a block counts as served when sample points (every 8 m) within 50 m of all of it
 // carry iron and coal of 10 % or more. Groups of 2 × 2 blocks with a block not served get one small extra patch per
 // missing kind between the sample points (about 2 % of the groups; it never changes another block's check). Cached.
-// A mine keeps the vein it was placed on (Building.Ore / OreShare); mines of saves before 0.36 keep the share of the
-// 0.34 dots (Legacy034, stored when the world is loaded: GameAuthority.KeepOldMineVeins). Pure rules (Godot-free, CoreTests).
+// A mine keeps the vein it was placed on (Building.Ore / OreShare). Pure rules (Godot-free, CoreTests).
 // Stable API: VeinRules.At(seed, x, z) -> (VeinKind Kind, double Share); IronRules.Share(seed, x, z) = the iron share there.
 
 /// <summary>What lies in the ground at a place.</summary>
@@ -225,44 +224,6 @@ public static class VeinRules
             z = z * 2.03 - 9.7;
         }
         return sum / norm;
-    }
-
-    // ---------------------------------------------------------------- 0.34 dots (old mines)
-
-    /// <summary>
-    /// The 0.34/0.35 vein rule (one round deposit per 16 m cell; 2×2 cells hold iron and coal): only for mines of saves
-    /// from before 0.36, so they keep the share they were built on.
-    /// </summary>
-    public static (VeinKind Kind, double Share) Legacy034(int seed, double x, double z)
-    {
-        const double CellSize = 16, VeinRadius = 6, Plateau = 2.5;
-        if (!double.IsFinite(x) || !double.IsFinite(z)) return (VeinKind.None, 0);
-        long cx = (long)Math.Floor(x / CellSize), cz = (long)Math.Floor(z / CellSize);
-        var (kind, peak, ox, oz) = LegacyCell(seed, cx, cz);
-        if (kind == VeinKind.None) return (VeinKind.None, 0);
-        double dx = x - ((cx + 0.5) * CellSize + ox), dz = z - ((cz + 0.5) * CellSize + oz);
-        double d = Math.Sqrt(dx * dx + dz * dz);
-        if (d >= VeinRadius) return (VeinKind.None, 0);
-        double t = d <= Plateau ? 1 : 1 - (d - Plateau) / (VeinRadius - Plateau);
-        t = t * t * (3 - 2 * t);
-        double share = Math.Round(peak * t * 100) / 100;
-        return share <= 0 ? (VeinKind.None, 0) : (kind, share);
-    }
-
-    static (VeinKind Kind, double Peak, double OX, double OZ) LegacyCell(int seed, long cx, long cz)
-    {
-        const double Jitter = 2;
-        long bx = FloorDiv(cx, 2), bz = FloorDiv(cz, 2);
-        int index = (int)((cx - bx * 2) + (cz - bz * 2) * 2); // 0..3 inside the 2×2 block
-        ulong hb = Hash(seed, bx, bz, 0x51);
-        int iron = (int)(hb % 4), coal = (iron + 1 + (int)(hb / 4 % 3)) % 4; // two different cells of the block
-        ulong hc = Hash(seed, cx, cz, 0x7A);
-        VeinKind kind = index == iron ? VeinKind.Iron : index == coal ? VeinKind.Coal
-            : (hc % 10) switch { < 4 => VeinKind.None, < 7 => VeinKind.Iron, _ => VeinKind.Coal };
-        double u = Unit(Hash(seed, cx, cz, 0x33));
-        double peak = Math.Round((MinShare + (MaxShare - MinShare) * u * u) * 100) / 100; // most deposits modest, a few rich
-        double ox = (Unit(Hash(seed, cx, cz, 0x91)) * 2 - 1) * Jitter, oz = (Unit(Hash(seed, cx, cz, 0xC4)) * 2 - 1) * Jitter;
-        return (kind, peak, ox, oz);
     }
 
     /// <summary>Stockpile item a mine brings for this kind (null = none).</summary>

@@ -8,7 +8,7 @@ using Gnomeworks.Net;
 
 namespace Gnomeworks.CoreTests;
 
-/// <summary>0.15: food as real items in the stockpile (Nahrung = points), migration of old villages, worker hunger and the food slot.</summary>
+/// <summary>0.15: food as real items in the stockpile (Nahrung = points), worker hunger and the food slot.</summary>
 public static class WorkerFoodTests
 {
     const int Me = NetConst.HostNetId, Team = VillageRules.DefaultTeam;
@@ -19,7 +19,6 @@ public static class WorkerFoodTests
         add("foodstock: food stays real items; Nahrung = points; costs paid from items with exact change; refunds as bread/apples", StockItems);
         add("foodstock: 0.32 every food item has its own cap (no shared Nahrung cap); every food item can be withdrawn at the town centre", CapacityAndWithdraw);
         add("foodstock: 0.32 Nahrung refunds respect the per-item caps; Shift/Ctrl+click deposits one slot or one item", SlotDepositAndRefund);
-        add("foodstock: a 0.14 village (village.food) becomes bread and apples on load; version 2 round trip", Migration);
         add("foodstock: the mirror follows food payments (item entries and change) through VillageEvents", MirrorSync);
         add("workerfood: a hungry worker walks to the town centre, fills its slot, eats; hunger drops", FetchAndEat);
         add("workerfood: hungry workers are slower; starving workers stop building until food arrives", HungryAndStarving);
@@ -178,27 +177,6 @@ public static class WorkerFoodTests
         Assert.Equal(4, w.Inv.Count(Fish), "fish can be taken out too");
         Assert.False(VillageRules.CanWithdraw(Food), "the sum itself cannot be taken");
         Assert.True(VillageRules.CanWithdraw(Bread), "bread can");
-    }
-
-    static void Migration()
-    {
-        string dir = Program.NewTempFolder("foodmig");
-        File.WriteAllText(Path.Combine(dir, VillageStore.FileName),
-            """{"version": 1, "teams": [{"team": 1, "items": {"village.food": 100, "item.wood": 7}, "workers": 0, "capacity": 5}]}""");
-        var v = new VillageStore();
-        v.Load(dir);
-        Assert.True(v.LastError == null && v.FromFile, "old file loaded: " + v.LastError);
-        Assert.Equal(3, v.Count(Team, Bread), "90 Nahrung → 3 bread");
-        Assert.Equal(1, v.Count(Team, Apple), "the rest → one apple (rounded up)");
-        Assert.Equal(0, v.RawCount(Team, Food), "no abstract Nahrung left");
-        Assert.Equal(102, v.Count(Team, Food), "Nahrung about the same");
-        Assert.Equal(7, v.Count(Team, Wood), "other entries kept");
-        v.Save(dir);
-        Assert.True(File.ReadAllText(Path.Combine(dir, VillageStore.FileName)).Contains("\"version\": 2") || File.ReadAllText(Path.Combine(dir, VillageStore.FileName)).Contains("\"Version\": 2"), "saved as version 2");
-        var back = new VillageStore();
-        back.Load(dir);
-        Assert.Equal(3, back.Count(Team, Bread), "bread after reload");
-        Assert.Equal(102, back.Count(Team, Food), "no second migration");
     }
 
     static void MirrorSync()

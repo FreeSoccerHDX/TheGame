@@ -24,7 +24,6 @@ public partial class UnitMindGroup : HBoxContainer
 
     /// <summary>"Träger" was pressed: true = they become carriers.</summary>
     public event Action<bool> PorterRequested;
-    public Button PorterButton => _porter;
 
     /// <summary>The button of a cap (-1, 0, 1, 2), tests.</summary>
     public Button ButtonOf(int cap)

@@ -7,7 +7,7 @@ using Gnomeworks.Net;
 
 namespace Gnomeworks.CoreTests;
 
-/// <summary>0.37: the Kriegsakademie researches all military techs; troop buildings only train; old saves keep their jobs.</summary>
+/// <summary>0.37: the Kriegsakademie researches all military techs; troop buildings only train.</summary>
 public static class WarAcademyTests
 {
     const int Me = NetConst.HostNetId, Team = VillageRules.DefaultTeam;
@@ -17,7 +17,6 @@ public static class WarAcademyTests
     {
         add("academy 0.37: Kriegsakademie data, every military tech's building is war_academy, troop buildings only train, tree branches", Data);
         add("academy 0.37: military research is refused in troop buildings and runs in the Kriegsakademie", Commands);
-        add("academy 0.37: old saves keep researched techs; a job in a Kaserne moves to an academy or keeps running there", OldSaves);
     }
 
     sealed class Sink : IEventSink
@@ -86,7 +85,7 @@ public static class WarAcademyTests
         Assert.True(war.Count >= 17, $"military techs ({war.Count})");
         foreach (var t in war) Assert.Equal(Academy, TechRules.BuildingOf(t.Id), $"{t.Id}: researched in the Kriegsakademie");
         Assert.Equal(war.Count, WarAcademyRules.Techs().Count, "the academy researches only military techs");
-        foreach (var id in WarAcademyRules.FormerHosts)
+        foreach (var id in new[] { MilitaryRules.Barracks, MilitaryRules.ArcheryRange, MilitaryRules.Stable })
         {
             var b = BuildingDatabase.Get(id);
             Assert.True(b != null && MilitaryRules.TrainsTroops(b), $"{id} trains troops");
@@ -102,10 +101,6 @@ public static class WarAcademyTests
         Assert.Equal("Truppenarten", WarAcademyRules.BranchOf(TechDatabase.Get("tech.troop_cavalry")), "Reiterei is a troop kind");
         Assert.Equal("Held", WarAcademyRules.BranchOf(TechDatabase.Get("tech.weapon_craft")), "Waffenhandwerk: hero");
         Assert.Equal(string.Join(",", WarAcademyRules.Branches), string.Join(",", WarAcademyRules.UsedBranches()), "all seven rows used, in order");
-        // A mod tech that still names the Kaserne is researched in the academy.
-        TechDatabase.LoadTechsFromJson("{\"techs\": [{\"id\": \"tech.mod_drill\", \"name\": \"Mod\", \"building\": \"building.barracks\", \"seconds\": 5}]}");
-        Assert.Equal(Academy, TechRules.BuildingOf("tech.mod_drill"), "old building ids are redirected");
-        LoadAll();
     }
 
     static void Commands()
@@ -124,52 +119,5 @@ public static class WarAcademyTests
         for (int i = 0; i < 400 && !a.Tech.Of(Team).Has(MilitaryRules.TechSpearman); i++) a.Tick(0.25);
         Assert.True(a.Tech.Of(Team).Has(MilitaryRules.TechSpearman), "researched in the academy");
         Assert.Equal(null, MilitaryRules.TroopLock(MilitaryRules.Get(MilitaryRules.Spearman), a.Tech.Of(Team)), "the Kaserne may train Speerträger now");
-    }
-
-    static void OldSaves()
-    {
-        var (a, _) = Setup();
-        // A 0.36 save: Langbögen researched in the Kaserne, Lederpanzer running there, Reiterei waiting in the Stall.
-        var t = a.Tech.Team(Team);
-        t.Age = "age.craft";
-        t.Researched.Add("tech.longbows");
-        var barracks = a.Buildings.Add(new Building { Def = MilitaryRules.Barracks, X = 30, Z = 10, Team = Team });
-        var stable = a.Buildings.Add(new Building { Def = MilitaryRules.Stable, X = 50, Z = 10, Team = Team });
-        t.Queue.Add(new ResearchJob { Id = "tech.leather_armour", BuildingId = barracks.Id, Progress = 5 });
-        t.Queue.Add(new ResearchJob { Id = "tech.troop_cavalry", BuildingId = stable.Id, Progress = 2 });
-        a.Tech.Raise(Team);
-        Assert.True(a.Tech.Of(Team).Has("tech.longbows") && a.Modifier(Team, TechRules.KeyTowerRange) > 0, "researched techs and their effects stay");
-        // No academy: both keep running where they are (each building one job).
-        a.Tick(1);
-        var q = a.Tech.Of(Team).Queue;
-        Assert.True(q.Count == 2 && q[0].BuildingId == barracks.Id && q[1].BuildingId == stable.Id, "kept in Kaserne and Stall");
-        Assert.True(q[0].Progress > 5.5 && q[1].Progress > 2.5, $"both progress ({q[0].Progress:0.0}, {q[1].Progress:0.0})");
-        // An academy under construction does not take them yet.
-        var academy = a.Buildings.Add(new Building { Def = Academy, X = 40, Z = 10, Team = Team, Construction = 0.5f });
-        a.Tick(1);
-        Assert.True(a.Tech.Of(Team).Queue.All(j => j.BuildingId != academy.Id), "a construction site does not take old jobs");
-        // Finished: they move there with their progress (one runs, the other waits).
-        a.Buildings.Remove(academy.Id);
-        academy = a.Buildings.Add(new Building { Def = Academy, X = 40, Z = 20, Team = Team });
-        double p0 = a.Tech.Of(Team).Queue[0].Progress;
-        a.Tick(0.1);
-        q = a.Tech.Of(Team).Queue;
-        Assert.True(q.Count == 2 && q.All(j => j.BuildingId == academy.Id), "moved to the Kriegsakademie");
-        Assert.True(q.First(j => j.Id == "tech.leather_armour").Progress >= p0, "progress kept");
-        // Without academy a finished old job is researched in the Kaserne.
-        var (b, _) = Setup();
-        var bt = b.Tech.Team(Team);
-        var bk = b.Buildings.Add(new Building { Def = MilitaryRules.Barracks, X = 30, Z = 10, Team = Team });
-        bt.Queue.Add(new ResearchJob { Id = "tech.weapon_drill", BuildingId = bk.Id, Progress = TechRules.SecondsOf("tech.weapon_drill") - 0.5 });
-        b.Tech.Raise(Team);
-        b.Tick(1);
-        Assert.True(b.Tech.Of(Team).Has("tech.weapon_drill") && b.Tech.Of(Team).Queue.Count == 0, "finished in the old Kaserne");
-        // An old job in a Kaserne of another team is not kept (moved or refunded as before).
-        var (c, _) = Setup();
-        var other = c.Buildings.Add(new Building { Def = MilitaryRules.Barracks, X = 30, Z = 10, Team = Team + 1 });
-        c.Tech.Team(Team).Queue.Add(new ResearchJob { Id = "tech.weapon_drill", BuildingId = other.Id, Progress = 1 });
-        c.Tech.Raise(Team);
-        c.Tick(0.1);
-        Assert.Equal(0, c.Tech.Of(Team).Queue.Count, "a foreign building does not research for the team");
     }
 }

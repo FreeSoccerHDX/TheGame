@@ -74,27 +74,19 @@ public partial class Main
                 await Shot(dir, $"rain_{dist:0}m");
                 GD.Print(Inv($"[auto] rainview: rain at zoom {dist:0} m pitch {pitch:0}: volume {fromCam:0.0} m in front of the camera, {fromFocus:0.0} m from the focus, in view {inView}, amount {_dayNight.RainEmitter.Amount}x{_dayNight.RainEmitter.AmountRatio:0.00} ok={ok}"));
             }
-            Precipitation.LegacyPlacement = true;
-            _dayNight.Refresh();
-            await Wait(1.2);
-            await Shot(dir, "rain_250m_before");
-            Precipitation.LegacyPlacement = false;
-
-            // Cost: GPU and frame time with rain off, the 0.31 placement and the new volume (zoom 85 m and 250 m).
+            // Cost: GPU and frame time with rain off and on (zoom 85 m and 250 m).
             foreach (var (dist, pitch) in new[] { (85f, 55f), (250f, 70f) })
             {
                 rig.ZoomTo(dist, pitch);
                 rig.SnapToTarget();
                 string line = "";
-                foreach (var (label, weather, legacy) in new[] { ("ohne Regen", WeatherKind.Clear, false), ("Regen 0.31-Platz", WeatherKind.Rain, true), ("Regen 0.32", WeatherKind.Rain, false) })
+                foreach (var (label, weather) in new[] { ("ohne Regen", WeatherKind.Clear), ("Regen", WeatherKind.Rain) })
                 {
-                    Precipitation.LegacyPlacement = legacy;
                     SetTourTime(16.5, weather);
                     await Wait(1.2);
                     var (gpu, frame, draws) = await MeasureRender(2.0);
                     line += Inv($" {label}: GPU {gpu:0.00} ms, Bild {frame:0.00} ms, {draws} Draw Calls;");
                 }
-                Precipitation.LegacyPlacement = false;
                 GD.Print($"[auto] rainview: cost at zoom {dist:0} m:{line}");
             }
             SetTourTime(16.5, WeatherKind.Rain);
@@ -211,7 +203,6 @@ public partial class Main
         }
         finally
         {
-            Precipitation.LegacyPlacement = false;
             FarDecor.SetSeasonal(true);
             if (well != null) _authority.Handle(NetConst.HostNetId, new RemoveBuildingCommand(well.Id));
             if (well != null && _session.Buildings.Get(well.Id) != null) _session.Buildings.Remove(well.Id);

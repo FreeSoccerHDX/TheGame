@@ -163,13 +163,6 @@ public partial class Main
             GD.Print($"[auto] academy: Lederpanzer queued in the academy {atAcademy}, researched {researched}, card {doneCard}, armour {_authority.Modifier(team, MilitaryRules.KeyArmour):0} ok={atAcademy && researched && doneCard}");
             w.Close();
 
-            // 4) Old save: a job still in the Kaserne moves to a Kriegsakademie of the team with its progress.
-            tech.Team(team).Queue.Add(new ResearchJob { Id = Fletching, BuildingId = barracks.Id, Progress = 7 });
-            tech.Raise(team);
-            await Wait(0.5);
-            var old = tech.Of(team).Queue.FirstOrDefault(j => j.Id == Fletching);
-            bool moved = old != null && _session.Buildings.Get(old.BuildingId)?.Def == WarAcademyRules.WarAcademy && old.Progress >= 7;
-            GD.Print($"[auto] academy: old Kaserne job moved to #{old?.BuildingId} ({_session.Buildings.Get(old?.BuildingId ?? 0)?.Def}), progress {old?.Progress:0.0} kept ok={moved}");
         }
         catch (Exception e)
         {

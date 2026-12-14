@@ -12,7 +12,7 @@ namespace Gnomeworks.Game;
 // marked one completely, like they tear down a building: woodcutter huts, gatherer zones, the demand rules and the slope
 // limit do not count, and a full store does not stop them (the goods lie as piles at the stump). Marks belong to a clan,
 // every member sees and changes them. Authority: GameAuthority.ClearMarks.cs; saved in entities/clearmarks.json (missing
-// file = no marks; worlds before 0.39 load). Marks vanish when the node is gone, whoever felled it.
+// file = no marks). Marks vanish when the node is gone, whoever felled it.
 
 /// <summary>Numbers and German texts of the clearing marks (authority, build menu, tests).</summary>
 public static class ClearMarkRules
@@ -138,7 +138,7 @@ public sealed class ClearMarkStore
         public Dictionary<string, List<string>> Teams { get; set; } = new();
     }
 
-    /// <summary>Loads entities/clearmarks.json (missing file = no marks; worlds before 0.39).</summary>
+    /// <summary>Loads entities/clearmarks.json (missing file = no marks).</summary>
     public void Load(string entitiesFolder)
     {
         FromFile = false;

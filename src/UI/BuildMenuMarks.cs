@@ -52,8 +52,6 @@ public partial class BuildMenu
     public event Action<Building> DemolishDeferred;
     /// <summary>The building waits for the hero to come and tear it down (set by Main).</summary>
     public Func<long, bool> DemolishWaits { get; set; }
-    /// <summary>A rectangle is being dragged (tests, hover).</summary>
-    public bool MarkDragging => _markDrag;
     /// <summary>Text of the count line ("" while hidden; tests).</summary>
     public string MarkCountText => _markRow?.IsVisibleInTree() == true ? _markCount.Text : "";
     /// <summary>Screen rectangle of "Alle Markierungen aufheben" (empty while hidden; tests).</summary>

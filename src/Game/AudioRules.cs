@@ -24,8 +24,6 @@ public static class AudioRules
     public const double DangerHold = 6.0;
     /// <summary>Building loops farther than this (m, horizontal) from the listener focus are not played.</summary>
     public const double LoopRange = 55.0;
-    /// <summary>Most building loop emitters at once (one per building type).</summary>
-    public const int MaxLoopEmitters = 3;
 
     /// <summary>
     /// The music state: in a cave = Cave; a hostile within <see cref="DangerEnter"/> (or, while already in

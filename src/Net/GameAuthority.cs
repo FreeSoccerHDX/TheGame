@@ -101,7 +101,7 @@ public sealed partial class GameAuthority
             Z = z,
         };
         _players[netId] = p;
-        if (!p.Inventory.GearKnown) p.Inventory.AutoEquip(); // 0.34: saves from before 0.34 and new heroes: axe and pickaxe go into the gear slots
+        if (!p.Inventory.GearKnown) p.Inventory.AutoEquip(); // a new hero: axe and pickaxe go into the gear slots
         PlayerAddedCrafting(netId, p);
         PlayerAddedVitals(netId, p);
     }
@@ -275,7 +275,7 @@ public sealed partial class GameAuthority
         TickCaves(dt); prof.Lap("caves"); // 0.16: cave instances wake and sleep, boss slams (GameAuthority.Caves.cs)
         TickHeroSkills(dt); prof.Lap("hero_skills"); // 0.16: hero progress, work auras (GameAuthority.HeroSkills.cs)
         TickFactions(dt); prof.Lap("factions"); // 0.17: NPC factions, S3 strategy tick, raids (GameAuthority.Factions.cs)
-        TickConquest(dt); prof.Lap("conquest"); // 0.34: camps of old worlds, camps and settlements mend (GameAuthority.Conquest.cs)
+        TickConquest(dt); prof.Lap("conquest"); // 0.34: camps and settlements mend (GameAuthority.Conquest.cs)
         TickWorldEvents(dt); prof.Lap("world_events"); // 0.17: events, chains, questions, buffs (GameAuthority.WorldEvents.cs)
         TickTransport(dt); prof.Lap("transport"); // carriers, buildings that stand still (GameAuthority.Transport.cs)
         TickIntelligence(dt); prof.Lap("intelligence"); // 0.17: worker intelligence level and rules (GameAuthority.Intelligence.cs)

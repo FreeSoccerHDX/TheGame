@@ -10,7 +10,7 @@ namespace Gnomeworks.Net;
 // Stances: Angreifen (default; looks for enemies), Verteidigen (only fights who attacks it), Fliehen (runs
 // MilitaryRules.FleeDistance away from its attacker: UnitOrder.Flee, afterwards it guards there – or walks its patrol
 // on), Standhaft (does nothing). "Stellung halten" (G) is a flag of its own (Unit.Holding): the soldier never leaves
-// its spot. The stance 2 of a 0.30–0.33 save reads as Angreifen + Stellung halten (MilitaryRules.Normalize).
+// its spot.
 //
 // Patrol: a loop through Unit.Patrol (flat x,z pairs; TroopCommand "patrol" with Points), Unit.PatrolIndex = the next
 // point. A single point patrols between where the soldier stood and there (like before).
@@ -21,8 +21,7 @@ namespace Gnomeworks.Net;
 // (UnitActivity.Inside; TowerInsideStep keeps it there). Ways in: right click on the own tower with archers selected
 // (UnitOrderCommand Build → TroopsWalkInstead), TroopCommand "garrison" (the tower window's "Bogenschützen holen":
 // the nearest idle archers fill the free places), the crew "+" and an alarm (idle archers near the tower climb in;
-// "Entwarnung" lets them down). The job board offers no tower places any more; workers in towers of old saves are
-// released (TowerInsideStep, TowerWork).
+// "Entwarnung" lets them down). The job board offers no tower places.
 public sealed partial class GameAuthority
 {
     /// <summary>0.34: archers sent into a tower so far (tests).</summary>

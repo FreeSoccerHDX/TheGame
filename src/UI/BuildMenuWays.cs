@@ -190,8 +190,6 @@ public partial class BuildMenu
 
     /// <summary>The levelling tool is active (tests).</summary>
     public bool LevelSelected => Current == Mode.Place && WayRules.IsLevelSite(_selected);
-    public bool LevelHasStart => _levelHasStart;
-    public LevelToolRules.Mode LevelMode => _levelMode;
     /// <summary>The previewed area (pad at the target height) or null (tests).</summary>
     public TerrainEdit LevelPreview => _levelEdit;
     public string LevelProblem => _levelProblem;

@@ -71,10 +71,6 @@ public partial class CharacterWindow
         return list;
     }
 
-    /// <summary>0.36: screen rectangle of a drop target ("rune0", "gear0", "equip1"), empty if not shown (tests).</summary>
-    public Rect2 DropRect(string key) =>
-        IsOpen && _dropCards.TryGetValue(key, out var d) && IsInstanceValid(d.Card) && d.Card.IsVisibleInTree() ? UiReveal.Rect(d.Card) : new Rect2();
-
     /// <summary>0.36: drops an inventory slot on a target as if dragged there (tests); false if it does not fit.</summary>
     public bool DropOn(string key, int inventorySlot)
     {

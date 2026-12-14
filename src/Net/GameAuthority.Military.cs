@@ -242,19 +242,11 @@ public sealed partial class GameAuthority
         {
             case "stance":
             {
-                // 0.34: four stances; an old client's 2 ("Stellung halten") holds the position with Angreifen.
-                bool legacyHold = c.Value == (int)TroopStance.Hold;
-                int v = legacyHold ? (int)TroopStance.Attack : c.Value;
+                int v = c.Value;
                 if (!MilitaryRules.IsStanceValue(v)) return 0;
                 foreach (var u in units)
                 {
-                    MilitaryRules.Normalize(u);
                     u.Stance = (byte)v;
-                    if (legacyHold)
-                    {
-                        u.Holding = true;
-                        if (u.Order is UnitOrder.Idle or UnitOrder.Patrol) TroopIdle(u);
-                    }
                     if (v is (int)TroopStance.Flee or (int)TroopStance.StandFast) TroopOf(u).Target = 0; // no more fighting on its own
                     _unitsDirty.Add(u.Id);
                 }
@@ -264,7 +256,6 @@ public sealed partial class GameAuthority
                 // 0.34: a flag apart from the stance (Value 1 lets go).
                 foreach (var u in units)
                 {
-                    MilitaryRules.Normalize(u);
                     if (c.Value == 1)
                     {
                         u.Holding = false;
@@ -296,13 +287,11 @@ public sealed partial class GameAuthority
                     bool tooFar = false;
                     for (int k = 0; k + 1 < pts.Count; k += 2) tooFar |= Dist(pts[k], pts[k + 1], u.X, u.Z) > MilitaryRules.MaxPatrolReach;
                     if (tooFar) continue;
-                    MilitaryRules.Normalize(u);
                     Reset(u, UnitOrder.Patrol);
                     (u.AnchorX, u.AnchorZ) = (u.X, u.Z);
                     (u.GoalX, u.GoalZ) = (pts[withStart ? 2 : 0], pts[withStart ? 3 : 1]);
                     u.Patrol = pts.ToArray();
                     u.PatrolIndex = withStart ? 1 : 0;
-                    u.PatrolBack = false;
                     u.Holding = false; // a patrol walks
                     var st = TroopOf(u);
                     (st.Target, st.PatrolFails) = (0, 0);
@@ -457,7 +446,6 @@ public sealed partial class GameAuthority
         Reset(u, UnitOrder.Idle);
         u.Activity = UnitActivity.Idle;
         (u.AnchorX, u.AnchorZ) = (u.X, u.Z);
-        u.PatrolBack = false;
         (u.Patrol, u.PatrolIndex) = (null, 0); // 0.34
         var s = TroopOf(u);
         s.Target = 0;
@@ -650,7 +638,6 @@ public sealed partial class GameAuthority
             return;
         }
         if (u.Order == UnitOrder.Build && ConquestRules.IsSiegeTarget(u.Target) && ConquestStep(u, b, s, def, dt)) return; // 0.34: camps and settlements (GameAuthority.Conquest.cs)
-        if (MilitaryRules.Normalize(u)) _unitsDirty.Add(u.Id); // 0.34: the old stance "Stellung halten" of a save
         if (def.Siege && RamStep(u, b, s, def, dt)) return; // 0.33: the Rammbock attacks only buildings (GameAuthority.Warbands.cs)
         if (u.Order == UnitOrder.Work)
         {
@@ -735,28 +722,25 @@ public sealed partial class GameAuthority
         }
     }
 
-    /// <summary>0.34: walks the patrol loop (Unit.Patrol; a route of a 0.30–0.33 save: start and goal back and forth).</summary>
+    /// <summary>Walks the patrol loop (Unit.Patrol).</summary>
     void PatrolWalk(Unit u, UnitBrain b, double dt)
     {
-        if (u.Patrol is { Length: >= 2 } p)
+        if (u.Patrol is not { Length: >= 2 } p)
         {
-            int n = p.Length / 2, i = ((u.PatrolIndex % n) + n) % n;
-            var r = Walk(u, b, p[i * 2], p[i * 2 + 1], 0.6, dt);
-            if (r == WalkResult.Walking || n == 1) return;
-            var s = TroopOf(u);
-            s.PatrolFails = r == WalkResult.Failed ? s.PatrolFails + 1 : 0;
-            if (s.PatrolFails >= n)
-            {
-                TroopIdle(u); // no point of the loop is reachable
-                return;
-            }
-            Mark(u, () => u.PatrolIndex = (i + 1) % n);
+            TroopIdle(u);
             return;
         }
-        double tx = u.PatrolBack ? u.AnchorX : u.GoalX, tz = u.PatrolBack ? u.AnchorZ : u.GoalZ;
-        var r2 = Walk(u, b, tx, tz, 0.6, dt);
-        if (r2 == WalkResult.Arrived) Mark(u, () => u.PatrolBack = !u.PatrolBack);
-        else if (r2 == WalkResult.Failed) TroopIdle(u);
+        int n = p.Length / 2, i = ((u.PatrolIndex % n) + n) % n;
+        var r = Walk(u, b, p[i * 2], p[i * 2 + 1], 0.6, dt);
+        if (r == WalkResult.Walking || n == 1) return;
+        var s = TroopOf(u);
+        s.PatrolFails = r == WalkResult.Failed ? s.PatrolFails + 1 : 0;
+        if (s.PatrolFails >= n)
+        {
+            TroopIdle(u); // no point of the loop is reachable
+            return;
+        }
+        Mark(u, () => u.PatrolIndex = (i + 1) % n);
     }
 
     /// <summary>

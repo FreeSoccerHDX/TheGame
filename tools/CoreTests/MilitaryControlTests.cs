@@ -8,7 +8,7 @@ using Gnomeworks.Net;
 namespace Gnomeworks.CoreTests;
 
 /// <summary>0.34 military control: four stances (Angreifen, Verteidigen, Fliehen, Standhaft), "Stellung halten" as a flag,
-/// old saves' stance 2, patrols through several points, towers garrisoned only by Bogenschützen (workers released), saves.</summary>
+/// patrols through several points, towers garrisoned only by Bogenschützen, saves.</summary>
 public static class MilitaryControlTests
 {
     const int Me = NetConst.HostNetId;
@@ -18,9 +18,9 @@ public static class MilitaryControlTests
     {
         add("military 0.34: stance rules, V order, old stance 2 = Angreifen + Stellung halten", Rules);
         add("military 0.34: Angreifen attacks, Verteidigen waits, Standhaft does nothing, Fliehen runs", Stances);
-        add("military 0.34: Stellung halten is a flag apart from the stance (G on / off, old clients)", Hold);
+        add("military 0.34: Stellung halten is a flag apart from the stance (G on / off)", Hold);
         add("military 0.34: patrol loops through several points", Patrol);
-        add("military 0.34: only Bogenschützen garrison towers; workers of old saves climb down", Towers);
+        add("military 0.34: only Bogenschützen garrison towers", Towers);
         add("military 0.34: alarm, crew + and Hinauswerfen use archers", TowerCrew);
         add("military 0.34: hold and patrol saved (sync = capture), codec", Saves);
     }
@@ -85,15 +85,7 @@ public static class MilitaryControlTests
         Assert.Equal(TroopStance.Flee, MilitaryRules.NextStance(TroopStance.Defend), "V: -> Fliehen");
         Assert.Equal(TroopStance.StandFast, MilitaryRules.NextStance(TroopStance.Flee), "V: -> Standhaft");
         Assert.Equal(TroopStance.Attack, MilitaryRules.NextStance(TroopStance.StandFast), "V: -> Angreifen");
-        Assert.Equal(TroopStance.Defend, MilitaryRules.NextStance(TroopStance.Hold), "V from an old hold: Angreifen -> Verteidigen");
         foreach (var s in MilitaryRules.Stances) Assert.True(MilitaryRules.StanceTip(s).Contains('\n') && MilitaryRules.StanceTip(s).StartsWith(MilitaryRules.StanceName(s)), $"{s}: tooltip");
-        // Old saves: stance 2 = the old "Stellung halten".
-        var old = new Unit { Kind = MilitaryRules.Warrior, Stance = 2 };
-        Assert.True(MilitaryRules.Holds(old) && MilitaryRules.StanceOf(old) == TroopStance.Attack, "old stance 2 reads as Angreifen + holding");
-        Assert.True(MilitaryRules.Normalize(old) && old.Stance == 0 && old.Holding, "normalized");
-        Assert.False(MilitaryRules.Normalize(old), "once");
-        var odd = new Unit { Kind = MilitaryRules.Warrior, Stance = 9 };
-        Assert.True(MilitaryRules.Normalize(odd) && odd.Stance == 0 && !odd.Holding, "unknown values become Angreifen");
         Assert.True(MilitaryRules.IsStanceValue(3) && !MilitaryRules.IsStanceValue(2) && !MilitaryRules.IsStanceValue(5), "stance values");
         Assert.Equal("Angreifen, hält Stellung", MilitaryRules.StanceText(new Unit { Kind = MilitaryRules.Warrior, Holding = true }), "text");
         // Notice radius: Verteidigen, Fliehen, Standhaft look for nobody; holding = only the reach.
@@ -110,8 +102,6 @@ public static class MilitaryControlTests
         Assert.True(MilitaryRules.CleanPatrol(new List<double> { 1, 2, 1.5, 2.5, 10, 2, double.NaN, 3 }) is { Length: 4 } p && p[2] == 10, "too close and broken points dropped");
         Assert.Equal(MilitaryRules.MaxPatrolPoints * 2, MilitaryRules.CleanPatrol(Enumerable.Range(0, 40).SelectMany(i => new double[] { i * 3, 0 }).ToList()).Length, "at most 12 points");
         Assert.True(MilitaryRules.CleanPatrol(new List<double> { 1 }) == null, "no point");
-        var legacy = new Unit { Kind = MilitaryRules.Warrior, Order = UnitOrder.Patrol, AnchorX = 1, AnchorZ = 2, GoalX = 5, GoalZ = 6 };
-        Assert.True(MilitaryRules.PatrolRoute(legacy) is { Count: 2 } r && r[1] == (5, 6), "a 0.33 patrol: start and goal");
     }
 
     static void Stances()
@@ -150,9 +140,6 @@ public static class MilitaryControlTests
         Assert.True(Dist(flee, 120, 0) > 6, $"ran away ({Dist(flee, 120, 0):0.0} m)");
         Assert.True(a.Units.Get(b4) is { Damage: 0 }, "Fliehen never fights");
         a.ClearEnemies();
-        // Old clients' stance 2 = Angreifen + Stellung halten.
-        a.CommandTroops(Me, new TroopCommand(Ids(attacker), "stance", Value: 2));
-        Assert.True(attacker.Stance == 0 && attacker.Holding, "old client's hold stance");
         Assert.Equal(0, a.CommandTroops(Me, new TroopCommand(Ids(attacker), "stance", Value: 7)), "unknown stance refused");
     }
 
@@ -170,13 +157,6 @@ public static class MilitaryControlTests
         a.CommandTroops(Me, new TroopCommand(Ids(u), "hold", Value: 1));
         Assert.False(u.Holding, "G again lets go");
         Assert.Equal((byte)TroopStance.Defend, u.Stance, "stance unchanged");
-        // A world from 0.33: stance 2 on a unit becomes Angreifen + holding at its first step.
-        var old = a.SpawnSoldier(Team, MilitaryRules.Archer, 50, 0);
-        old.Stance = 2;
-        Run(a, 0.2);
-        Assert.True(old.Stance == 0 && old.Holding, "old save normalized by the authority");
-        // A ram holds too (Warbands: no own targets while holding).
-        Assert.True(MilitaryRules.Holds(old), "Holds");
     }
 
     static void Patrol()
@@ -207,12 +187,6 @@ public static class MilitaryControlTests
         Assert.True(u.Order == UnitOrder.Idle && u.Patrol == null, "stop clears the route");
         // Points out of reach: refused.
         Assert.Equal(0, a.CommandTroops(Me, new TroopCommand(Ids(u), "patrol", Points: new List<double> { 2000, 0, 2000, 10 })), "too far");
-        // The view of a 0.33 patrol (no points) still loops start ↔ goal.
-        var legacy = a.SpawnSoldier(Team, MilitaryRules.Warrior, 0, 30);
-        legacy.Order = UnitOrder.Patrol;
-        (legacy.AnchorX, legacy.AnchorZ, legacy.GoalX, legacy.GoalZ) = (0, 30, 8, 30);
-        Run(a, 15, () => legacy.PatrolBack);
-        Assert.True(legacy.PatrolBack, "old patrol still turns");
     }
 
     static Building Tower(GameAuthority a, double x, double z) =>
@@ -245,16 +219,10 @@ public static class MilitaryControlTests
         Run(a, 6, () => shots > 0);
         Assert.True(shots > 0, "manned by an archer, the tower shoots");
         a.ClearEnemies();
-        // The job board sends no worker to a tower; a worker of an old save inside climbs down.
+        // The job board sends no worker to a tower.
         var tower2 = Tower(a, 30, 20);
         Run(a, 20);
         Assert.False(a.Units.All.Any(u => !MilitaryRules.IsSoldier(u) && u.Order == UnitOrder.Work && u.Target == tower2.Id), "no worker employed by the job board");
-        worker.Order = UnitOrder.Work;
-        worker.Target = tower2.Id;
-        worker.Activity = UnitActivity.Inside;
-        Run(a, 1);
-        Assert.False(worker.Order == UnitOrder.Work && worker.Target == tower2.Id, "old save: the worker climbs down");
-        Assert.Equal(0, a.GarrisonOf(tower2.Id), "nobody up");
         // "Bogenschützen holen": the nearest idle archer within 80 m.
         var archer2 = a.SpawnSoldier(Team, MilitaryRules.Archer, 40, 25);
         Assert.Equal(1, a.CommandTroops(Me, new TroopCommand(null, "garrison", Target: tower2.Id)), "call archers");

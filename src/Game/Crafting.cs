@@ -90,15 +90,4 @@ public sealed class CraftQueue
         _jobs.Clear();
         Changed?.Invoke();
     }
-
-    /// <summary>Units still to make of all jobs together.</summary>
-    public int TotalUnits
-    {
-        get
-        {
-            int total = 0;
-            foreach (var j in _jobs) total += j.Count;
-            return total;
-        }
-    }
 }

@@ -191,8 +191,6 @@ public partial class OptionsMenu : Control
     }
 
     public int Section => _section;
-    public bool IsCapturing => _capture != null;
-    public string NoteText => _note.Text;
 
     public void ShowSection(int index)
     {
@@ -209,15 +207,7 @@ public partial class OptionsMenu : Control
     internal Button TabButton(int section) => _tabs[section];
     internal HSlider VolumeSlider(int index) => _volume[index];
     internal CheckButton Toggle(string key) => _toggles[key];
-    internal Button DetailButton(int level) => _detail[level];
     internal Button UiScaleButton(int choice) => _uiScale[choice];
-    internal Button AutosaveButton(int minutes) => _autosave[Array.IndexOf(GameSettings.AutosaveChoices, minutes)];
-    internal LineEdit PlayerNameField => _playerName;
-    internal SpinBox HostPortField => _hostPort;
-    internal Button BindingButton(string action, int slot) => _bindings[action].Slots[slot];
-    internal Button ResetButton(string action) => _bindings[action].Reset;
-    internal Button ResetAllButton => _resetAll;
-    internal Button BackButton => _back;
 
     // ---------------------------------------------------------------- sections
 

@@ -14,8 +14,7 @@ namespace Gnomeworks.Game;
 // real items in the stockpile (apples, bread, fish, …) and can be taken out; "village.food" is the
 // sum of their food values in Nahrung points (VillageStore.Count) — costs in "village.food" are paid
 // from the food items (VillageStore.Take), refunds come back as bread/apples (VillageStore.Add). The
-// raw "village.food" entry only holds the small change of such payments (and the Nahrung of a 0.14
-// save until its migration on load). 0.32: every food item has its own storage capacity ("foodItemCap",
+// raw "village.food" entry only holds the small change of such payments. 0.32: every food item has its own storage capacity ("foodItemCap",
 // lower than "storageCap"); Nahrung is only their sum and has no capacity of its own.
 // Other items of category "resource" stay what they are. Tools are never deposited.
 
@@ -48,7 +47,7 @@ public static class VillageRules
     /// <summary>The hero adds work at most this often (seconds; the client sends one command per cycle).</summary>
     public const double HeroCycle = 1.0;
 
-    /// <summary>What a new village (new world, or an old save without a village file) owns at the start.</summary>
+    /// <summary>What a new village (a world without a village file) owns at the start.</summary>
     public static IReadOnlyDictionary<string, int> StartStock { get; } = new Dictionary<string, int> { [Food] = 100, [Water] = 60 };
 
     /// <summary>Resources shown in the HUD bar (the rest in its expanded list).</summary>
@@ -69,7 +68,7 @@ public static class VillageRules
     /// <summary>0.19: team of the local player as this client sees it (player factions; MainDiplomacy keeps it in step). The UI shows this team's stock, research and workers.</summary>
     public static int LocalTeam { get; set; } = DefaultTeam;
 
-    /// <summary>Team of a building (buildings of older saves have no team: <see cref="DefaultTeam"/>).</summary>
+    /// <summary>Team of a building (none set = <see cref="DefaultTeam"/>).</summary>
     public static int TeamOf(Building b) => b != null && b.Team > 0 ? b.Team : DefaultTeam;
 
     /// <summary>Nahrung points one item of <paramref name="item"/> gives in the stockpile (its "food" value, at least 1), 0 = not food.</summary>
@@ -125,8 +124,6 @@ public static class VillageRules
         int items = def.Cost?.Sum(c => c.Amount) ?? 0;
         return Math.Clamp(items * 0.5f, 3f, 60f);
     }
-
-    public static bool IsSite(Building b) => b?.Construction != null;
 
     /// <summary>Share of the work done on a site, 0..1 (1 for finished buildings).</summary>
     public static float Progress(Building b, BuildingDef def = null)
@@ -211,8 +208,7 @@ public static class VillageRules
     public const string TextWellNoWork = "Am Brunnen schöpfen nur Arbeiter – Rechtsklick auf den Brunnen zum Trinken";
 
     /// <summary>
-    /// 0.31: may the hero drink at the town centre? Only while his team has no finished well (the start, older worlds
-    /// without a well); afterwards he drinks at the well.
+    /// 0.31: may the hero drink at the town centre? Only while his team has no finished well (the start); afterwards he drinks at the well.
     /// </summary>
     public static bool TownCentreDrinkAllowed(IEnumerable<Building> buildings, int team) =>
         !(buildings ?? Enumerable.Empty<Building>()).Any(b => b.Def == Well && b.Construction == null && TeamOf(b) == team);
@@ -222,7 +218,7 @@ public static class VillageRules
     /// <summary>True for an edible item (a "food" value in items.json).</summary>
     public static bool IsFood(string item) => item != null && item != Food && FoodValue(item) > 0;
 
-    /// <summary>Items a Nahrung amount turns into when it is put back (refunds, grants, old saves): the best first.</summary>
+    /// <summary>Items a Nahrung amount turns into when it is put back (refunds, grants): the best first.</summary>
     public static readonly string[] FoodChangeItems = { "item.bread", "item.apple" };
 
     static IReadOnlyCollection<ItemDef> _foodItemsFor;
@@ -302,9 +298,7 @@ public sealed class VillageTeamData
     public int Soldiers { get; set; }
     /// <summary>0.12 job board: priority per job category key (JobRules.Keys; 0..5); null = all off.</summary>
     public Dictionary<string, int> Jobs { get; set; }
-    /// <summary>0.13: the start water was given (new village, or once to an old 0.12 village without water; GameAuthority.EnsureStartWater).</summary>
-    public bool StartWater { get; set; }
-    /// <summary>0.17: worker intelligence level and if-then rules of the team (Intelligence.cs); null in older saves.</summary>
+    /// <summary>0.17: worker intelligence level and if-then rules of the team (Intelligence.cs).</summary>
     public WorkerRulesData Rules { get; set; }
 
     public VillageTeamData Clone() => new()
@@ -315,7 +309,6 @@ public sealed class VillageTeamData
         Capacity = Capacity,
         Soldiers = Soldiers, // 0.31
         Jobs = Jobs == null ? null : new Dictionary<string, int>(Jobs),
-        StartWater = StartWater,
         Rules = Rules?.Clone(), // 0.17
     };
 }
@@ -327,7 +320,6 @@ public sealed class VillageTeamData
 public sealed class VillageStore
 {
     public const string FileName = "village.json";
-    /// <summary>2 = 0.15 (food as items; version 1 files get their Nahrung migrated on load).</summary>
     const int FileVersion = 2;
 
     readonly Dictionary<int, VillageTeamData> _teams = new();
@@ -397,29 +389,25 @@ public sealed class VillageStore
     {
         if (string.IsNullOrEmpty(key) || count <= 0) return;
         var t = Team(team);
-        if (key == VillageRules.Food) AddFoodPoints(t, count, roundUp: false);
+        if (key == VillageRules.Food) AddFoodPoints(t, count);
         else t.Items[key] = t.Items.GetValueOrDefault(key) + count;
         Changed?.Invoke(team);
     }
 
-    /// <summary>0.15: Nahrung points as items (VillageRules.FoodChangeItems, best first); the remainder as change, or (roundUp) one more of the last item.</summary>
-    static void AddFoodPoints(VillageTeamData t, int points, bool roundUp)
+    /// <summary>0.15: Nahrung points as items (VillageRules.FoodChangeItems, best first); the remainder as change.</summary>
+    static void AddFoodPoints(VillageTeamData t, int points)
     {
         int rest = points;
-        string last = null;
         foreach (var item in VillageRules.FoodChangeItems)
         {
             int v = VillageRules.FoodValue(item);
             if (v <= 0) continue;
-            last = item;
             int n = rest / v;
             if (n <= 0) continue;
             t.Items[item] = t.Items.GetValueOrDefault(item) + n;
             rest -= n * v;
         }
-        if (rest <= 0) return;
-        if (roundUp && last != null) t.Items[last] = t.Items.GetValueOrDefault(last) + 1;
-        else t.Items[VillageRules.Food] = t.Items.GetValueOrDefault(VillageRules.Food) + rest;
+        if (rest > 0) t.Items[VillageRules.Food] = t.Items.GetValueOrDefault(VillageRules.Food) + rest;
     }
 
     /// <summary>
@@ -558,12 +546,6 @@ public sealed class VillageStore
         if (raise) Changed?.Invoke(team);
     }
 
-    /// <summary>0.13: true once the team got its start water (see VillageTeamData.StartWater).</summary>
-    public bool StartWaterGiven(int team) => _teams.TryGetValue(team, out var t) && t.StartWater;
-
-    /// <summary>0.13: remembers that the team got its start water (saved with the village).</summary>
-    public void MarkStartWater(int team) => Team(team).StartWater = true;
-
     public List<VillageTeamData> ToData() => _teams.Values.OrderBy(t => t.Team).Select(t => t.Clone()).ToList();
 
     /// <summary>Replaces everything (snapshot on join, load) and raises Changed for every team.</summary>
@@ -603,27 +585,11 @@ public sealed class VillageStore
                        ?? throw new InvalidDataException("empty document");
             if (file.Version > FileVersion) throw new InvalidDataException($"version {file.Version} is newer than {FileVersion}");
             ReplaceAll(file.Teams);
-            if (file.Version < 2) MigrateFood();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException)
         {
             _teams.Clear();
             LastError = $"{FileName}: unreadable, skipped ({e.Message})";
-        }
-    }
-
-    /// <summary>
-    /// 0.15: a 0.14 village kept its food as one Nahrung number; it becomes real items (bread, then apples,
-    /// rounded up to a whole apple) so the player can take it out and the workers can eat it.
-    /// </summary>
-    void MigrateFood()
-    {
-        foreach (var t in _teams.Values)
-        {
-            int old = t.Items.GetValueOrDefault(VillageRules.Food);
-            if (old <= 0) continue;
-            t.Items.Remove(VillageRules.Food);
-            AddFoodPoints(t, old, roundUp: true);
         }
     }
 

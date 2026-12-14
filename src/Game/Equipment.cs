@@ -102,7 +102,6 @@ public static class EquipmentRules
     public const string TextRemoved = "Abgelegt";
     public const string TextNotEquipment = "Das kann der Held nicht anlegen";
     public const string TextInventoryFull = "Inventar voll – der Gegenstand bleibt angelegt";
-    public const string TextWeapon = "Waffe";
     public const string TextWeaponHint = "Der Held kämpft mit der Waffe in seinem Waffenplatz.";
 
     public static int SlotCount => EquipmentDatabase.Slots.Count;

@@ -79,8 +79,6 @@ public sealed class RemoteMotion
     public MoveState Newest => _states[^1];
     /// <summary>Measured seconds per Seq step of the sender (nominally 1/20).</summary>
     public double Interval => _b;
-    /// <summary>Current smoothing offset (m), for tests.</summary>
-    public double ErrorDistance => Math.Sqrt(_errX * _errX + _errZ * _errZ);
 
     /// <summary>
     /// Adds a state received at local time <paramref name="recv"/> (s). Returns false if it is not

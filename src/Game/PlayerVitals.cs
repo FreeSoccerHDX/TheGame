@@ -10,7 +10,7 @@ namespace Gnomeworks.Game;
 /// </summary>
 /// <remarks>
 /// The properties clamp to 0..Max (non-finite values count as full), so values loaded from a
-/// damaged or edited player file are always usable; a missing object (old saves) means full.
+/// damaged or edited player file are always usable; a missing object means full.
 /// </remarks>
 public sealed class PlayerVitals
 {
@@ -96,7 +96,7 @@ public sealed class PlayerVitals
 
     float _mealSeconds, _mealRegen;
 
-    /// <summary>0.40: seconds the last meal still helps (0 = none; missing in older player files).</summary>
+    /// <summary>0.40: seconds the last meal still helps (0 = none).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public float MealSeconds
     {

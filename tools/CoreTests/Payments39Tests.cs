@@ -17,7 +17,7 @@ public static class Payments39Tests
     public static void Register(Action<string, Action> add)
     {
         add("pay39: plan: own storage, stockpile, backpack; all or nothing; the message names the places", Rules);
-        add("pay39: a store upgrade has its material on site at once (also one waiting from an old save); no 'Fehlt' anywhere", StoreUpgrade);
+        add("pay39: a store upgrade has its material on site at once; no 'Fehlt' anywhere", StoreUpgrade);
         add("pay39: an upgrade takes the rest from the backpack (delivered at once) and from the building's own storage; cancel refunds once", UpgradeFromPack);
         add("pay39: workers and soldiers are paid with the backpack's rest, food too; the gear slots stay; nothing taken when short", Training);
         add("pay39: cancelled training with a full store: the rest lies beside the building, nothing is lost", RefundFull);
@@ -143,12 +143,9 @@ public static class Payments39Tests
         Assert.True(Run(w, 60, () => { waited |= u.WaitReason != null && u.Order == UnitOrder.Build; return store.Upgrade == null; }), "built");
         Assert.False(waited, "no wait reason on the way");
         Assert.Equal(1, store.SpeedLevel, "level 1");
-        // An upgrade of an old save that still waits for carriers.
+        // A running one that is cancelled.
         store.Upgrade = 0f;
         store.UpgradeKind = StoreRules.KindSpeed;
-        store.UpgradeMissing = new Dictionary<string, int> { [Wood] = 30, [Stone] = 10 };
-        store.UpgradeWait = new Dictionary<string, int> { [Wood] = 30, [Stone] = 10 };
-        Assert.True(Run(w, 3, () => store.UpgradeMissing == null && store.UpgradeWait == null), "settled after loading");
         w.A.Handle(Me, new UpgradeBuildingCommand(store.Id, Cancel: true));
         Assert.Equal(30, w.Count(Wood), "cancel refunds the cost once");
     }

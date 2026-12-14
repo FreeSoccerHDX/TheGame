@@ -26,8 +26,6 @@ namespace Gnomeworks.Net;
 // the join snapshot holds every unit.
 public sealed partial class GameAuthority
 {
-    /// <summary>Fixed steps of the unit simulation per second.</summary>
-    public const double UnitStepRate = TickRate; // 0.37: one unit step per simulation tick
     const double UnitStep = TickSeconds;
     const int MaxUnitSteps = 6;
     /// <summary>

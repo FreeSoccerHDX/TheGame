@@ -625,10 +625,6 @@ public partial class UpdateDialog : Control
 
     // ---------------------------------------------------------------- test harness hooks
 
-    internal Phase CurrentPhase => _phase;
-
-    internal Updater Backend => EnsureUpdater();
-
     /// <summary>Shows a state without running anything (screenshot harness).</summary>
     internal void Preview(Phase phase, ReleaseInfo release = null, string message = null, string info = null, string blocker = null,
                           (long Done, long Total, string Step)? progress = null)

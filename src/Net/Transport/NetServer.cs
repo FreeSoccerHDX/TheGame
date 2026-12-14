@@ -189,15 +189,6 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         return p == null ? -1 : (int)Math.Round(p.GetStatistic(ENetPacketPeer.PeerStatistic.RoundTripTime));
     }
 
-    /// <summary>Latest accepted movement of a guest (tests and the host's own diagnostics).</summary>
-    public bool TryGetGuestState(int netId, out MoveState state)
-    {
-        state = default;
-        if (!_guests.TryGetValue(netId, out var g) || g.State == null) return false;
-        state = g.State.Value;
-        return true;
-    }
-
     // ---------------------------------------------------------------- IEventSink
 
     public void Send(int netId, GameEvent e)

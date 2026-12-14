@@ -368,14 +368,9 @@ public sealed partial class GameAuthority
         return n;
     }
 
-    /// <summary>The WorkplaceTick of a tower: the worker that arrived climbs in.</summary>
+    /// <summary>The WorkplaceTick of a tower: the archer that arrived climbs in.</summary>
     void TowerWork(Unit u, Building b, double dt)
     {
-        if (!MilitaryRules.IsSoldier(u))
-        {
-            SetIdle(u); // 0.34: only Bogenschützen garrison towers (a worker of an old save climbs down)
-            return;
-        }
         if (b.Construction != null || u.Activity == UnitActivity.Inside) return;
         var f = b.GetFootprint();
         Face(u, f.CenterX - u.X, f.CenterZ - u.Z);
@@ -388,12 +383,6 @@ public sealed partial class GameAuthority
         if (u.Order != UnitOrder.Work) return false;
         var t = Buildings.Get(u.Target);
         if (t == null || t.Construction != null || !DefenseRules.IsTower(BuildingDatabase.Get(t.Def))) return false;
-        if (!MilitaryRules.CanGarrison(u))
-        {
-            if (MilitaryRules.IsSoldier(u)) TroopIdle(u);
-            else SetIdle(u); // 0.34: a worker in a tower (saves up to 0.33) climbs down – only Bogenschützen garrison towers
-            return false;
-        }
         JobOf(u).AtWork = true; // also after loading a world with archers inside
         return true;
     }

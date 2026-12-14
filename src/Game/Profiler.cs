@@ -329,13 +329,7 @@ public sealed class ProfileChannel
     /// A section by name, created on first use as a top-level section (tests and external timings).
     /// An existing section of that name anywhere in the tree is returned as it is.
     /// </summary>
-    public ProfileSection Get(string name, int depth = 0)
-    {
-        if (_byName.TryGetValue(name, out var s)) return s;
-        s = Child(null, name);
-        if (depth > 0) s.Depth = depth; // legacy flat depth (not part of the measured sum)
-        return s;
-    }
+    public ProfileSection Get(string name) => _byName.TryGetValue(name, out var s) ? s : Child(null, name);
 
     /// <summary>0.31: the child <paramref name="name"/> of <paramref name="parent"/> (null = top level), created on first use.</summary>
     public ProfileSection Child(ProfileSection parent, string name)
@@ -395,7 +389,7 @@ public sealed class ProfileChannel
     public double NewestMs(ProfileSection s) => _count == 0 || s == null ? 0 : s.Ms[(_head - 1 + Capacity) % Capacity];
 
     /// <summary>Adds time to a section of the current sample (tests and external timings).</summary>
-    public void Add(string name, long ticks, int depth = 0, int calls = 1) => Get(name, depth).Record(ticks, calls);
+    public void Add(string name, long ticks, int calls = 1) => Get(name).Record(ticks, calls);
 
     /// <summary>Closes the current sample: its total time and the timestamp it ended at.</summary>
     public void EndFrame(long totalTicks, long now)

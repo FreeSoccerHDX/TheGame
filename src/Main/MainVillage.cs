@@ -9,7 +9,7 @@ using Gnomeworks.World;
 namespace Gnomeworks;
 
 // Village economy in the game flow (0.11): sets up the authority's village part when a world opens
-// (stockpile from the save, start stock and town centre for new worlds and old saves, the world's
+// (stockpile from the save, start stock and town centre for new worlds, the world's
 // hunger/thirst setting, construction sites), binds the resource bar, opens the village window of a
 // town centre or storehouse and lets the hero work on a construction site (one HeroBuildCommand per
 // VillageRules.HeroCycle while the figure stands next to it).
@@ -37,11 +37,9 @@ public partial class Main
         authority.ConstructionSites = testSites ? def => VillageRules.TestVillageBuilding(def) || DefenseRules.TierOf(def) >= 1 || def.Id == WayRules.StoneStairs : _ => true; // 0.36: barracks now in "Verteidigung"; 0.38: stone stairs (their site is not walked on, TourWays38.cs)
         int team = VillageRules.DefaultTeam;
         if (!session.Village.FromFile) authority.SeedStartStock(team);
-        if (authority.EnsureStartWater(team) is > 0 and var water) GD.Print($"[village] old village without water: start water {water} given once"); // 0.13
         InitTech(authority, session, testSites); // 0.12 (MainTech.cs)
         InitTerrain(authority, session, gen); // 0.14 ramps (MainTerrain.cs)
         AdoptTerrain(authority, save); // a world of another generator version gets the new ground (MainNewGround.cs)
-        if (authority.KeepOldMineVeins() is > 0 and var oldMines) GD.Print($"[village] {oldMines} mines of an older save keep their ore share"); // 0.36 (GameAuthority.Mine.cs)
         InitCaves(authority, session, gen); // 0.16 caves (MainCaves.cs)
         InitFactions(authority, session, gen); // 0.17 NPC factions and settlements (MainFactions.cs)
         InitSeasons(authority, session, save, gen); // 0.19 seasons and weather level 2 (MainSeasons.cs)

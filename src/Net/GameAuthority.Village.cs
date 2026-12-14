@@ -161,8 +161,7 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>
-    /// Places a finished town centre for the team near (x, z) if the team has none (new worlds and old
-    /// saves): the first free, flat spot on rings 14..40 m around the point, starting north. Returns
+    /// Places a finished town centre for the team near (x, z) if the team has none: the first free, flat spot on rings 14..40 m around the point, starting north. Returns
     /// the new building or null (already there or no room).
     /// </summary>
     public Building EnsureTownCenter(int team, double x, double z)

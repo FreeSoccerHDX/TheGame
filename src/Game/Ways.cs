@@ -105,7 +105,6 @@ public static class WalkwayRules
 {
     /// <summary>The deck reaches this far (m) beyond a segment's footprint, so diagonal joints (touching corners) can be walked.</summary>
     public const double Margin = 0.2;
-    public const string TextNoStairs = "Ohne Treppe kommt niemand hinauf – stell eine Treppe mit dem oberen Ende an die Mauer";
 
     /// <summary>Deck height of a walkway segment: its floor (highest ground point, as the view places walls) plus the deck height.</summary>
     public static float Top(Building b, BuildingDef def, Func<double, double, float> groundAt) =>

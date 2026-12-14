@@ -94,9 +94,6 @@ public static class TechDatabase
     /// <summary>Problems of the last loads and <see cref="Validate"/>.</summary>
     public static IReadOnlyList<string> Warnings => _ageWarnings.Concat(_techWarnings).Concat(_checkWarnings).ToList();
 
-    /// <summary>Id of the first age (null when no ages are loaded: then nothing is gated by age).</summary>
-    public static string FirstAge => _ages.Count > 0 ? _ages[0].Id : null;
-
     public static AgeDef GetAge(string id) => id != null && AgeById.TryGetValue(id, out var a) ? a : null;
     public static TechDef Get(string id) => id != null && TechById.TryGetValue(id, out var t) ? t : null;
 
@@ -190,7 +187,6 @@ public static class TechDatabase
             if (string.IsNullOrWhiteSpace(t.Area)) t.Area = null;
             if (string.IsNullOrWhiteSpace(t.Age)) t.Age = null;
             if (string.IsNullOrWhiteSpace(t.Building)) t.Building = null;
-            t.Building = WarAcademyRules.Redirect(t.Building); // 0.37: military research only in the Kriegsakademie
             t.WorkerLevel = Math.Clamp(t.WorkerLevel, 0, IntelligenceRules.MaxLevel); // 0.36
             result.Add(t);
         }

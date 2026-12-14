@@ -241,11 +241,11 @@ public sealed class HeroData
 {
     public string PlayerId { get; set; } = "";
     public List<string> Runes { get; set; } = new();
-    /// <summary>0.16 stage 38: experience (0 in older files).</summary>
+    /// <summary>0.16 stage 38: experience.</summary>
     public int Xp { get; set; }
-    /// <summary>0.16 stage 38: learned skill nodes (null in older files).</summary>
+    /// <summary>0.16 stage 38: learned skill nodes (null = none).</summary>
     public List<string> Skills { get; set; }
-    /// <summary>0.16 stage 39: worn item per equipment slot (null in older files).</summary>
+    /// <summary>0.16 stage 39: worn item per equipment slot (null = none).</summary>
     public List<string> Equipment { get; set; }
 }
 
@@ -259,8 +259,6 @@ public sealed class HeroStore
     public string LastError { get; private set; }
     public bool FromFile { get; private set; }
     public IEnumerable<string> Players => _runes.Keys.Union(_progress.Keys).Distinct();
-    /// <summary>0.17: the progress of every hero of the world (worker intelligence of the team, GameAuthority.Intelligence.cs).</summary>
-    public IEnumerable<HeroProgress> AllProgress => _progress.Values;
 
     /// <summary>The rune slots of a player (created on first use).</summary>
     public HeroRunes RunesOf(string playerId)

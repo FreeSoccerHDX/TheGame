@@ -47,9 +47,6 @@ public partial class MineView : Node3D
     public static MineView For(WorldView view, UnitStore units) =>
         new() { Name = "Mines", _view = view, _units = units, _buildings = view?.Session?.Buildings };
 
-    /// <summary>Workers shown inside a mine (the counter), 0 without a counter.</summary>
-    public int CountShown(long mineId) => _shown.TryGetValue(mineId, out var s) ? s.Count : 0;
-
     /// <summary>Text of a mine's counter (tests), or null.</summary>
     public string LabelText(long mineId) => _shown.TryGetValue(mineId, out var s) && s.Label.Visible ? s.Label.Text : null;
 

@@ -52,7 +52,7 @@ public sealed class ClientMirror : IGameActions
     public WorldEventStore WorldEvents { get; init; } = new();
     /// <summary>
     /// 0.20: regions of the local player's interest area as the server reports them (snapshot, InterestEvent);
-    /// null = the server sends everything (older servers). Outside it piles and units are not known and node
+    /// null = the server sends everything. Outside it piles and units are not known and node
     /// states and building details may be old; a region coming in is replaced as a whole.
     /// </summary>
     public HashSet<RegionKey> InterestArea { get; private set; }
@@ -189,7 +189,7 @@ public sealed class ClientMirror : IGameActions
                 break;
             case InventorySyncEvent s:
                 Inventory?.LoadData(s.Slots ?? new List<SlotData>());
-                Inventory?.LoadGear(s.Gear); // 0.34: weapon and tool slots (null from older servers = unchanged)
+                Inventory?.LoadGear(s.Gear); // 0.34: weapon and tool slots (null = unchanged)
                 break;
             case VitalsEvent v:
                 Vitals?.SetMeal(v.MealSeconds, v.MealRegen); // 0.40

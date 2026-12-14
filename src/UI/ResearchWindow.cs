@@ -64,8 +64,6 @@ public partial class ResearchWindow : Control
     public string Building => _building;
     /// <summary>0.31: the building the research goes to (0 = the server picks one of the type).</summary>
     public long BuildingId => _buildingId;
-    /// <summary>0.31: index of the age tab shown.</summary>
-    public int AgeTab => _ageTab;
 
     /// <summary>The window under the HUD, or null.</summary>
     public static ResearchWindow Find(Control hud) => hud?.GetNodeOrNull<ResearchWindow>("Research");

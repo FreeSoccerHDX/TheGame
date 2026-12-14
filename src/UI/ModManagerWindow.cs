@@ -40,8 +40,6 @@ public partial class ModManagerWindow : Control
     List<SaveInfo> _worlds = new();
     bool _fixedScope;
 
-    /// <summary>The selection being edited and its live resolution (tests).</summary>
-    public ModSelection Selection => _selection;
     public ModResolution Resolution => _resolution;
     public string SelectedId => _selected;
     public int RowCount => _rows.GetChildCount();

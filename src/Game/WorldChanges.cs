@@ -504,7 +504,7 @@ public sealed class WorldChanges
         public float Scale { get; set; }
         public double Planted { get; set; }
         public bool Grown { get; set; }
-        /// <summary>0.32: sprouted by itself (natural regrowth); missing in older saves = false.</summary>
+        /// <summary>0.32: sprouted by itself (natural regrowth).</summary>
         public bool Wild { get; set; }
     }
 

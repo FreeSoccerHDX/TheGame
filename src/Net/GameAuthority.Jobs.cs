@@ -121,7 +121,7 @@ public sealed partial class GameAuthority
     /// <summary>Job priority 0..3 of a category for a team (VillageTeamData.Jobs; missing = 0, off).</summary>
     public int JobPriority(int team, JobCategory c) => RulePriority(team, c) is var r && r >= 0 ? r : JobRules.Priority(Village?.JobsOf(team), c); // 0.17: a holding rule sets it (GameAuthority.Intelligence.cs)
 
-    /// <summary>Sets the job priorities of a team if it has none yet (new worlds, old saves; Main.InitVillage).</summary>
+    /// <summary>Sets the job priorities of a team if it has none yet (new worlds; Main.InitVillage).</summary>
     public void EnsureJobPriorities(int team, IReadOnlyDictionary<string, int> defaults)
     {
         if (Village == null || Village.JobsOf(team) != null || defaults == null) return;
@@ -363,7 +363,7 @@ public sealed partial class GameAuthority
             if (u.Auto && u.Order != UnitOrder.Idle && DepositOverride == null)
             {
                 Mark(u, () => u.Resting = false);
-                StoreBlocked(u); // 0.15: an automatic job looks for other work instead of resting on (also old saves)
+                StoreBlocked(u); // 0.15: an automatic job looks for other work instead of resting on
                 return true;
             }
             st.RestUntil = JobTime + JobRules.RestSeconds(u.Id, JobTime);

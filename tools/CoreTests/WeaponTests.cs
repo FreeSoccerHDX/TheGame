@@ -146,7 +146,6 @@ public static class WeaponTests
         Assert.Equal(1, MilitaryRules.Get(MilitaryRules.Spearman).Cost.Count(c => c.Item == GearRules.Spear), "Speerträger: a spear");
         Assert.Equal(1, MilitaryRules.Get(MilitaryRules.Archer).Cost.Count(c => c.Item == GearRules.Bow), "Bogenschützen: a bow");
         Assert.True(VillageRules.CanDeposit(GearRules.Sword) && VillageRules.CanDeposit(GearRules.Bow) && VillageRules.CanDeposit(GearRules.Spear), "the stockpile takes weapons");
-        Assert.Equal(1, JobRules.OutputCarryMinOf(GearRules.Sword), "weapons are carried one by one");
     }
 
     static void GearSlots()

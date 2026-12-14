@@ -387,7 +387,7 @@ public partial class Main : Node
         if (player?.Inventory != null)
         {
             inventory.LoadData(player.Inventory);
-            inventory.LoadGear(player.Gear); // 0.34: weapon and tool slots (null = old save: AddPlayer moves the tools in)
+            inventory.LoadGear(player.Gear); // 0.34: weapon and tool slots
         }
         else if (player != null)
         {

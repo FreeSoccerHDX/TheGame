@@ -9,7 +9,7 @@ namespace Gnomeworks.Game;
 // and (with a storage) holds two more storage slots. The player starts an upgrade in the building window
 // (UpgradeBuildingCommand): the materials (0.31: by age, Cost) are taken from the village stockpile at once, then
 // workers (job board, category "Bauen") or the hero work on it like on a short construction site; the
-// building keeps working meanwhile. State: Building.Tier (steps done, 0 = level 1, older saves) and
+// building keeps working meanwhile. State: Building.Tier (steps done, 0 = level 1) and
 // Building.Upgrade (seconds of work on the running upgrade, null = none), saved and synced with the
 // building. Godot-free (also compiled into CoreTests); the authority side is src/Net/GameAuthority.Upgrades.cs.
 
