@@ -306,6 +306,19 @@ public static class WorkOrderTests
             if (tier < 2)
                 Assert.True(TableRules.UpgradeRows(forester, BuildingDatabase.Get(forester.Def)).Any(r => r.Label == "Bäume je Setzling" && r.Value == new[] { "1 → 1,5", "1,5 → 2" }[tier]), "in the upgrade table");
         }
+        // Carriers bring the saplings of the store.
+        var c = Setup(jobs: true);
+        c.A.SetJobPriorities(Team, new Dictionary<string, int> { ["food"] = 3, ["transport"] = 3 });
+        Add(c, VillageRules.TownCenter, -20, 0);
+        var fc = Add(c, FoodRules.Forester, 0, 0);
+        c.A.Village.Set(Team, ForestryRules.SaplingBroadleaf, 6);
+        c.A.Village.Set(Team, ForestryRules.SaplingConifer, 6);
+        for (int i = 0; i < 4; i++) c.A.SpawnWorker(Team, -6 + i, 6);
+        int brought = 0;
+        c.A.SaplingPlanted += (_, _) => brought++;
+        Run(c, 300, () => brought >= 12);
+        Assert.Equal(12, brought, "every sapling of the store is planted");
+
         // Never ending supply: the area fills up, far beyond the old cap of eight, then he says why he stops.
         var f = Setup();
         var fo = Add(f, FoodRules.Forester, 0, 0);
