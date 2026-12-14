@@ -30,6 +30,7 @@ public sealed partial class GameAuthority
         if (_pierDecks.Refresh(Buildings).Revision == _pierRevision) return;
         _pierRevision = _pierDecks.Revision;
         _groundCache?.Clear();
+        PiersOnRoutes();
     }
 
     int _pierRevision;

@@ -392,6 +392,17 @@ public sealed class TerrainEditStore
         return false;
     }
 
+    /// <summary>A finished edit may reach into the rectangle.</summary>
+    public bool AnyIn(double x0, double z0, double x1, double z1)
+    {
+        var index = _index;
+        if (index == null || x1 < index.X0 || x0 > index.X1 || z1 < index.Z0 || z0 > index.Z1) return false;
+        for (int bz = (int)Math.Floor(z0 / Bucket); bz <= (int)Math.Floor(z1 / Bucket); bz++)
+            for (int bx = (int)Math.Floor(x0 / Bucket); bx <= (int)Math.Floor(x1 / Bucket); bx++)
+                if (index.Cells.ContainsKey((bx, bz))) return true;
+        return false;
+    }
+
     /// <summary>Adds or replaces an edit (stored as a copy).</summary>
     public void Upsert(TerrainEdit edit)
     {

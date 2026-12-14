@@ -29,6 +29,8 @@ public static class WaitReasons
     public const string NoWork = "Keine Arbeit";
     public const string AllOff = "Keine Arbeit (alle Aufgaben aus)";
     public const string WaitsOrder = "Wartet auf Befehl";
+    /// <summary>No way on foot: water without a ford, a cliff without a ramp (GameAuthority.Routes.cs).</summary>
+    public const string NoWay = "Kommt dort nicht hin – Wasser oder Felsen im Weg";
     public const string NoDropOff = "Kein Lager erreichbar";
     public const string Starving = "Hungert – kein Essen im Lager";
     public const string Storm = "Unwetter – wartet ab";
@@ -56,6 +58,7 @@ public static class WaitReasons
         AllOff => "Alle Arbeiten stehen auf „Aus“ (Dorfzentrum, Reiter „Arbeit“).",
         WaitsOrder => "Auf dieser Arbeiter-Stufe sucht er sich keine Arbeit selbst.\nGib ihm einen Befehl (Rechtsklick) oder erforsche „Arbeiter: Dorf koordiniert“ im Dorfzentrum.",
         OccupantRules.TextHeld => "Du hast ihn mit „Rausholen“ aus einem Gebäude geholt.\nGib ihm einen Befehl (Rechtsklick); nach einer Minute sucht er wieder selbst Arbeit.", // 0.40
+        NoWay => "Zu Fuß führt kein Weg dorthin.\nBaue einen Steg übers Wasser oder eine Rampe an der Felswand.",
         NoDropOff => "Kein Lager ist zu Fuß erreichbar.\nBaue ein Lagerhaus in der Nähe.",
         Starving => "Er hat Hunger und im Lager ist nichts zu essen.\nSorge für Nahrung (Sammler, Jäger, Felder).",
         Storm => "Bei Unwetter arbeitet niemand auf dem Feld.",

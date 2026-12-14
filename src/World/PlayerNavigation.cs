@@ -50,7 +50,7 @@ public partial class PlayerCharacter
     /// <summary>0.40: walks begun before the search had ended (tests).</summary>
     public int SetOffs { get; private set; }
     /// <summary>0.40: a search is running (tests).</summary>
-    public bool PathSearching => _search != null;
+    public bool PathSearching => _search != null || _asking;
     BuildingStore _navStore;
     /// <summary>
     /// 0.40: terrain heights at whole metres the running search asked for. A height costs several noise layers, and one point
@@ -96,6 +96,7 @@ public partial class PlayerCharacter
             _navStore.Added -= OnNavBuilding;
             _navStore.Changed -= OnNavBuilding;
         }
+        InitRoutes(); // PlayerRoutes.cs
         _navStore = view.Session?.Buildings;
         if (_navStore != null)
         {
@@ -104,8 +105,14 @@ public partial class PlayerCharacter
         }
     }
 
-    /// <summary>The terrain surface as TileBuilder.SurfaceHeight, from remembered heights.</summary>
+    /// <summary>The ground he walks on as TileBuilder.SurfaceHeight, from remembered heights; decks of piers included.</summary>
     float NavGround(double x, double z)
+    {
+        float h = NavSurface(x, z);
+        return PierDecks.Shown?.Raise(x, z, h) ?? h;
+    }
+
+    float NavSurface(double x, double z)
     {
         if (_search == null && _navHeightsFrame != Engine.GetProcessFrames())
         {
@@ -134,7 +141,7 @@ public partial class PlayerCharacter
     void OnNavBuilding(Building b)
     {
         CheckWalledIn(b); // 0.40 (PlayerStepAside.cs)
-        if (HasTarget && (_path != null || _search != null) && !_navNew.Contains(b)) _navNew.Add(b);
+        if (HasTarget && (_path != null || PathSearching) && !_navNew.Contains(b)) _navNew.Add(b);
     }
 
     /// <summary>
@@ -150,7 +157,7 @@ public partial class PlayerCharacter
         }
         var (cx, cz) = ClampWorld(x, z);
         // Holding the button over the same spot: keep the path.
-        bool same = HasTarget && (_path != null || _search != null) && goalLevel == _goalLevel
+        bool same = HasTarget && (_path != null || PathSearching) && goalLevel == _goalLevel
             && (cx - TargetX) * (cx - TargetX) + (cz - TargetZ) * (cz - TargetZ) < 0.25 * 0.25;
         TargetX = cx;
         TargetZ = cz;
@@ -162,7 +169,8 @@ public partial class PlayerCharacter
         _goalLevel = goalLevel;
         _pathNotify = notify;
         _repaths = 0;
-        if (held && _search != null) return; // 0.40: the running search ends first, then the newest target gets its own (AdvanceSearch)
+        _detours = 0;
+        if (held && PathSearching) return; // 0.40: the running search ends first, then the newest target gets its own (AdvanceSearch)
         StartSearch(keepWalking: held);
     }
 
@@ -176,11 +184,21 @@ public partial class PlayerCharacter
         _navNew.Clear();
         _searchSeconds = 0;
         _setOff = false;
-        float h = OnStructure ? _surface : GroundAt(WorldX, WorldZ);
+        _search = null;
+        _asking = _append = false;
+        _way = null;
         if (StartCaveRoute()) return; // 0.38: inside a cave the way comes from its layout
+        AskRoute(); // around water and cliffs (PlayerRoutes.cs), then BeginSearch
+    }
+
+    /// <summary>The path search to the target, or to the first corner of its route.</summary>
+    void BeginSearch(int budget)
+    {
+        float h = OnStructure ? _surface : GroundAt(WorldX, WorldZ);
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         (_searchX, _searchZ, _searchGoalX, _searchGoalZ) = (WorldX, WorldZ, TargetX, TargetZ);
-        _search = NavSearch.ForHero(_nav, WorldX, WorldZ, h, Level, OnStructure, TargetX, TargetZ, _goalLevel);
+        _search = _way != null ? SearchLeg(WorldX, WorldZ, h, Level, OnStructure)
+            : NavSearch.ForHero(_nav, WorldX, WorldZ, h, Level, OnStructure, TargetX, TargetZ, _goalLevel, budget);
         _searchMs = System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
         MaxPathSliceMs = Math.Max(MaxPathSliceMs, _searchMs); // 0.40: the straight line check of a far target counts too
         PathSearches++;
@@ -229,7 +247,12 @@ public partial class PlayerCharacter
         LastPathStatus = s.Status;
         LastPathMs = _searchMs;
         LastPathExpanded = s.Expanded;
-        if (s.Status == NavStatus.Partial && _pathNotify) Warn(NavSearch.TextNoPath, false);
+        if (s.Status == NavStatus.Partial && _pathNotify && (_way == null || _leg.Last)) Warn(NavSearch.TextNoPath, false);
+        if (LegFound(s)) // PlayerRoutes.cs
+        {
+            if (TargetMoved()) StartSearch(keepWalking: true);
+            return;
+        }
         var (kept, keptIndex) = (_keptPath, _keptIndex);
         _keptPath = null;
         if (s.Path.Count == 0)
@@ -267,8 +290,10 @@ public partial class PlayerCharacter
             while (_pathIndex < _path.Count - 1 && NavSearch.CanWalkStraight(_nav, WorldX, WorldZ, h, Level, OnStructure, _path[_pathIndex + 1])) _pathIndex++;
         }
         // The held button moved on while the search ran: on to the newest target.
-        if (HasTarget && (TargetX - _searchGoalX) * (TargetX - _searchGoalX) + (TargetZ - _searchGoalZ) * (TargetZ - _searchGoalZ) > 0.25 * 0.25) StartSearch(keepWalking: true);
+        if (TargetMoved()) StartSearch(keepWalking: true);
     }
+
+    bool TargetMoved() => HasTarget && !_asking && (TargetX - _searchGoalX) * (TargetX - _searchGoalX) + (TargetZ - _searchGoalZ) * (TargetZ - _searchGoalZ) > 0.25 * 0.25;
 
     int _setOffLevel;
     float _setOffHeight;
@@ -291,6 +316,8 @@ public partial class PlayerCharacter
         _setOff = false;
         _path = null;
         _search = null;
+        _asking = _append = false;
+        _way = null;
         _pathIndex = 0;
         _navNew.Clear();
         if (_dots != null) _dots.Visible = false;
@@ -299,13 +326,18 @@ public partial class PlayerCharacter
     /// <summary>The point to walk to now (waypoint or target); null while a search is still running.</summary>
     (double X, double Z, bool Final)? SteerPoint()
     {
+        if (_asking)
+        {
+            AskRoute();
+            if (_asking && _path == null) return null;
+        }
         if (_search != null)
         {
             AdvanceSearch();
             if (_search != null && _path == null && (_searchSeconds += GetProcessDeltaTime()) > SetOffSeconds) SetOff(); // 0.40
             if (!HasTarget || (_search != null && _path == null)) return null;
         }
-        if (_search == null && _navNew.Count > 0)
+        if (!PathSearching && _navNew.Count > 0)
         {
             bool blocked = PathBlocked();
             _navNew.Clear();
@@ -316,10 +348,10 @@ public partial class PlayerCharacter
                 StartSearch();
                 // 0.37: a new search that finds nothing (e.g. started halfway up stairs) keeps the old walk
                 // instead of dropping the target; the stuck check still ends a walk that really is blocked.
-                if (_search != null) (_keptPath, _keptIndex) = (keep, keepIndex);
+                if (PathSearching) (_keptPath, _keptIndex) = (keep, keepIndex);
                 else if (!HasTarget && keep != null) RestoreKept(keep, keepIndex);
             }
-            if (_search != null || !HasTarget) return null;
+            if (PathSearching || !HasTarget) return null;
         }
         if (_path == null) return (TargetX, TargetZ, true);
         while (_pathIndex < _path.Count - 1)
@@ -334,7 +366,7 @@ public partial class PlayerCharacter
             _pathIndex++;
         }
         var p = _path[_pathIndex];
-        if (_search != null && _pathIndex == _path.Count - 1 && (p.X - WorldX) * (p.X - WorldX) + (p.Z - WorldZ) * (p.Z - WorldZ) < 0.25 * 0.25) return null; // 0.40: the old way ends, the new one is still searched
+        if (PathSearching && _pathIndex == _path.Count - 1 && (p.X - WorldX) * (p.X - WorldX) + (p.Z - WorldZ) * (p.Z - WorldZ) < 0.25 * 0.25) return null; // 0.40: the old way ends, the new one is still searched
         return (p.X, p.Z, _pathIndex == _path.Count - 1);
     }
 

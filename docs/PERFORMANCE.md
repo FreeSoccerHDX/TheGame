@@ -530,3 +530,20 @@ Zusammenlegen (`ItemPilesMerge.cs`, nur der Server): gleiche Dinge bis 2,5 m, be
 
 **Offen.** Einzelne Bilder von 15–50 ms fallen auf die Speicherbereinigung von .NET (Spalte `pauses`), nicht auf einen
 Spielbereich. Der Bauauftrag des Helden (samt Wegsuche) nach dem Setzen einer Linie kostet einmalig 7–25 ms; das Modell einer neuen Mine 20–100 ms.
+
+## Weite Wege (Game/LandRoutes.cs)
+
+Grobe Wege über Furten, Pässe, Rampen und Stege für Einheiten, Gegner und Held: 32-m-Stücke mit 4-m-Zellen (2 m an
+Stegen und geebnetem Boden), erst gebaut, wenn jemand dort geht. Arbeit zählt in Höhenproben (`RouteWorkPerStep` = 800 je
+Schritt, etwa 1 µs je Probe), nie in Zeit; wer auf seinen Weg wartet, steht ein paar Schritte.
+
+`--bench-load=large --bench-seconds=60 --bench-seed=4242`, Assembly mit `-p:Optimize=true` gebaut (der normale Debug-Build
+ist etwa dreimal so langsam), Takt Median / p95 / p99 / Ø units:
+
+| Karte | vorher | mit weiten Wegen | Gelände angesehen |
+|---|---|---|---|
+| Flussland | 0,80 / 5,3 / 7,8 ms, 1,38 ms | 0,85 / 7,1 / 9,8 ms, 1,78 ms | 9 200 Stücke, 1,16 Mio. Proben |
+| Kontinent | 0,84 / 5,6 / 8,6 ms, 1,45 ms | 0,74 / 6,7 / 9,4 ms, 1,61 ms | 9 900 Stücke, 1,25 Mio. Proben |
+
+Fast alles davon ist das erste Ansehen des Geländes durch 10 000 weit verteilte Arbeiter; bekannter Boden kostet nur die
+Prüfung der Luftlinie im Speicher.
