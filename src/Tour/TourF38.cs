@@ -95,7 +95,6 @@ public partial class Main
         _hud.Inventory.Close();
         bool started = await OpenByClick(b);
         bool opened = started && await WaitFor(() => _hud.Storage.IsOpen && _hud.Storage.BuildingId == b.Id, 15);
-        _hud.Inventory.Close();
         return (picked, hover, opened, title);
     }
 
