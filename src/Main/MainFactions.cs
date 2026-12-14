@@ -17,6 +17,7 @@ namespace Gnomeworks;
 public partial class Main
 {
     FactionView _factionView;
+    RuinView _ruinView;
     ConquestView _conquestView; // 0.34 bandit camps (src/World/ConquestView.cs)
     IGameActions _factionActions;
 
@@ -59,6 +60,8 @@ public partial class Main
         if (_factionView != null && IsInstanceValid(_factionView)) _factionView.QueueFree();
         _factionView = null;
         if (_conquestView != null && IsInstanceValid(_conquestView)) _conquestView.QueueFree();
+        if (_ruinView != null && IsInstanceValid(_ruinView)) _ruinView.QueueFree();
+        _ruinView = null;
         _conquestView = null;
         if (_factionActions != null) _factionActions.EventReceived -= OnFactionEvent;
         _factionActions = null;
@@ -68,6 +71,10 @@ public partial class Main
         _world.AddChild(_factionView);
         _conquestView = ConquestView.For(_world, _session); // 0.34
         _world.AddChild(_conquestView);
+        _ruinView = RuinView.For(_world, _session); // destroyed buildings
+        _world.AddChild(_ruinView);
+        var ruinWindow = RuinWindow.Ensure(_hud, _session);
+        if (_world.Player != null) (_world.Player.RuinPick, _world.Player.RuinUse) = (_ruinView.Pick, ruinWindow.Open);
         FactionHud.Ensure(_hud).Bind(_world, _session);
         _factionActions = _session.Actions;
         RaidHud.Ensure(_hud, _factionActions).Running = () => _state != State.Paused;
@@ -85,6 +92,7 @@ public partial class Main
 
     void OnFactionEvent(GameEvent e)
     {
+        if (e is RuinEvent { Fresh: true } fresh) _ruinView?.Ignite(fresh.Id);
         if (e is not FactionTravelEvent t || _world?.Player == null) return;
         _world.Player.StopAttack();
         _world.TeleportPlayer(t.X, t.Z);

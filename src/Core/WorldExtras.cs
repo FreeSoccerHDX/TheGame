@@ -31,6 +31,8 @@ public static class WorldExtras
             int placed = session.Entities.PlaceSpawnEntities(x, z);
             GD.Print($"[save] placed {placed} spawn entities near ({x:0.0}, {z:0.0})");
         }
+        session.Buildings?.Ruins.Load(SaveSystem.EntitiesFolder(save)); // ruins of destroyed buildings
+        if (session.Buildings?.Ruins.LastError is { } ruinError) GD.PushWarning($"[save] {ruinError}");
         session.Village = new VillageStore(); // 0.11: village stockpiles (entities/village.json)
         session.Village.Load(SaveSystem.EntitiesFolder(save));
         if (session.Village.LastError != null) GD.PushWarning($"[save] {session.Village.LastError}");
@@ -75,6 +77,7 @@ public static class WorldExtras
     {
         string entities = SaveSystem.EntitiesFolder(save);
         if (session.Entities != null) SaveSystem.Capture(batch, "entities.json", () => batch.Add(session.Entities.CaptureSave(entities)));
+        if (session.Buildings != null) SaveSystem.Capture(batch, "ruins.json", () => { var f = session.Buildings.Ruins.CaptureSave(entities); if (f != null) batch.Add(f); });
         if (session.Stats != null) SaveSystem.Capture(batch, "stats.json", () => batch.Add(session.Stats.CaptureSave(StatsFolder(save))));
         if (session.Village != null) SaveSystem.Capture(batch, "village.json", () => batch.Add(session.Village.CaptureSave(entities)));
         if (session.Tech != null) SaveSystem.Capture(batch, "tech.json", () => batch.Add(session.Tech.CaptureSave(entities))); // 0.12

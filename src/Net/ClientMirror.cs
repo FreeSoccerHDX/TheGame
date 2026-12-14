@@ -95,6 +95,7 @@ public sealed class ClientMirror : IGameActions
         }
         Piles?.ReplaceAll(snapshot.Piles ?? new List<ItemPile>());
         Buildings?.ReplaceAll((snapshot.Buildings ?? new List<Building>()).Where(b => b != null));
+        Buildings?.Ruins.ReplaceAll(snapshot.Ruins);
         Clock?.Apply(snapshot.Clock);
         Units?.ReplaceAll(snapshot.Units ?? new List<Unit>());
         Village?.ReplaceAll(snapshot.Village);
@@ -200,6 +201,10 @@ public sealed class ClientMirror : IGameActions
             case BuildingsPlacedEvent bl when bl.Buildings != null: // 0.36: a drawn wall/fence line in one event
                 foreach (var b in bl.Buildings)
                     if (b != null) Buildings?.Upsert(b);
+                break;
+            case RuinEvent re:
+                if (re.Ruin != null) Buildings?.Ruins.Upsert(re.Ruin);
+                else Buildings?.Ruins.Remove(re.Id);
                 break;
             case BuildingRemovedEvent br:
                 Buildings?.Remove(br.Id);

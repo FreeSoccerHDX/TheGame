@@ -356,6 +356,9 @@ public sealed class Building
     /// <summary>0.39: built (or placed) before the wood prices doubled, or given for free: gives back the old wood amount (BuildPriceRules).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool OldPrice { get; set; }
+    /// <summary>Rebuilt from a ruin for half the price (and gives back no more than that).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Rebuilt { get; set; }
     /// <summary>0.40: "Fokus" level of a mine (0..3, also older saves 0): each doubles its ore share (FocusRules).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public int FocusLevel { get; set; }
@@ -411,6 +414,7 @@ public sealed class Building
         FuelOrder = FuelOrder == null ? null : new List<string>(FuelOrder), // 0.39
         WoodReserve = WoodReserve,
         OldPrice = OldPrice, // 0.39
+        Rebuilt = Rebuilt,
         FocusLevel = FocusLevel, // 0.40
         UpgradeQueue = UpgradeQueue,
     };
@@ -429,6 +433,9 @@ public sealed class BuildingStore
     /// </summary>
     public static readonly IReadOnlySet<string> RemovedDefs = new HashSet<string>(StringComparer.Ordinal)
         { "building.cellar", "building.conveyor", "building.inserter", "building.sorter" };
+
+    /// <summary>What enemies left of destroyed buildings (src/Game/Ruins.cs).</summary>
+    public RuinStore Ruins { get; } = new();
 
     readonly Dictionary<long, Building> _byId = new();
     long _nextId = 1;

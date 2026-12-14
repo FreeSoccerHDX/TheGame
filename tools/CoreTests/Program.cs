@@ -109,6 +109,7 @@ public static class Program
         MilitaryTests.Register(Add); // 0.30: troops, Kaserne and Schießstand, commands, ranks
         MilitaryControlTests.Register(Add); // 0.34: stances, hold, patrol points, archers in towers
         FollowUpTests.Register(Add); // after an attack order
+        RuinTests.Register(Add); // destroyed buildings
         RaidTests.Register(Add); // threat budget and raids
         SiegeTests.Register(Add); // 0.33: Stall, Reiter, Rammbock, unlocks, warbands
         ConquestTests.Register(Add); // 0.34: camp and settlement sieges, surrender, tribute

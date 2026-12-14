@@ -290,7 +290,7 @@ public partial class ConquestView : Node3D
         return best;
     }
 
-    static bool Hit(WorldView view, Vector3 o, Vector3 d, Footprint f, float ground, float height, out float t)
+    internal static bool Hit(WorldView view, Vector3 o, Vector3 d, Footprint f, float ground, float height, out float t)
     {
         var min = new Vector3((float)(f.X0 - view.OriginX), ground - 0.2f, (float)(f.Z0 - view.OriginZ));
         var max = new Vector3((float)(f.X1 - view.OriginX), ground + height, (float)(f.Z1 - view.OriginZ));

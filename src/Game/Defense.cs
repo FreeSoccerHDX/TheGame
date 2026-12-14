@@ -39,7 +39,7 @@ public static class DefenseRules
     public const double WallReach = 48;
     /// <summary>A full repair (from 0 to full health) costs this share of the building cost.</summary>
     public const float RepairShare = 0.5f;
-    /// <summary>Buildings that are no wall, gate or tower never drop below this health (they are damaged, not destroyed).</summary>
+    /// <summary>The town centre and platforms never drop below this health (damaged and out of order, not destroyed).</summary>
     public const float MinHealthOther = 1f;
     /// <summary>Health of a building type without "health" in the data: base plus per footprint cell.</summary>
     public const float BaseHealth = 60f, HealthPerCell = 30f;
@@ -118,8 +118,8 @@ public static class DefenseRules
     /// <summary>Share of health left (0..1).</summary>
     public static float Fraction(Building b) => b == null ? 0f : Math.Clamp(Health(b) / Math.Max(1f, MaxHealth(b)), 0f, 1f);
 
-    /// <summary>Lowest health a building can drop to: 0 for walls, gates and towers, else <see cref="MinHealthOther"/>.</summary>
-    public static float MinHealth(BuildingDef def) => Destructible(def) ? 0f : MinHealthOther;
+    /// <summary>Lowest health a building can drop to: 0 (it falls), or <see cref="MinHealthOther"/> for the town centre and platforms (RuinRules.Falls).</summary>
+    public static float MinHealth(BuildingDef def) => RuinRules.Falls(def) ? 0f : MinHealthOther;
 
     /// <summary>A finished building that lost at least one hit point: workers and the hero can repair it.</summary>
     public static bool NeedsRepair(Building b) => b != null && b.Construction == null && b.Damage >= 1f;

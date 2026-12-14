@@ -340,12 +340,12 @@ public static class DefenseTests
         Assert.True(w.Sink.Events.OfType<BuildingRemovedEvent>().Any(e => e.Id == pal.Id), "removal sent");
         Assert.True(w.Sink.Events.OfType<BuildingHitEvent>().Any(e => e.Building == pal.Id && e.Destroyed), "destroyed hit sent");
         Assert.True(w.Sink.Events.OfType<NoticeEvent>().Any(n => n.Text == string.Format(DefenseRules.TextDestroyed, BuildingDatabase.Get(DefenseRules.Palisade).Name)), "notice");
-        // The town centre and other buildings are only damaged.
+        // Only the town centre is never destroyed (other buildings: RuinTests).
         Assert.False(w.A.HurtBuilding(w.Tc, 1e6f, 0), "town centre not destroyed");
         Assert.True(w.A.Buildings.Get(w.Tc.Id) != null && Math.Abs(DefenseRules.Health(w.Tc) - 1f) < 1e-3, "town centre at 1 hit point");
         var house = Add(w, "building.house", 20, 0);
         w.A.HurtBuilding(house, 1e6f, 0);
-        Assert.True(w.A.Buildings.Get(house.Id) != null && DefenseRules.Health(house) >= 1f, "house damaged, standing");
+        Assert.True(w.A.Buildings.Get(house.Id) == null && w.A.Buildings.Ruins.All.Count == 1, "a house falls and leaves a ruin");
         // Debug damage needs debug commands; a negative amount heals.
         var gate = Add(w, DefenseRules.Gate, 10, 25);
         w.A.Handle(Me, new DebugDamageBuildingCommand(gate.Id, 100));
