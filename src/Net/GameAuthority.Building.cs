@@ -192,7 +192,7 @@ public sealed partial class GameAuthority
         Sink?.Broadcast(new BuildingUpsertEvent(building.Clone(), netId));
         Events?.Publish(new BuildingPlaced(netId, building.Id, building.Def));
         SyncInventory(netId, p);
-        if (building.Construction != null) OnSitePlaced(building); // 0.13: nearby idle workers start at once (GameAuthority.Construction.cs)
+        if (building.Construction != null) OnSitePlaced(building); // 0.13: nearby idle workers start at once (GameAuthority.BuildingOrder.cs)
     }
 
     void RemoveBuilding(int netId, Player p, long id, bool cancel = false, bool timed = false)

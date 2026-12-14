@@ -261,6 +261,11 @@ public partial class UnitView
             OnPlayerHealth(ph); // 0.14: bars over the heroes (UnitViewPlayers.cs)
             return;
         }
+        if (e is OrderNoteEvent note && IsInstanceValid(this))
+        {
+            ShowOrderNote(note); // why an order cannot be done (UnitOrderNotes.cs)
+            return;
+        }
         if (e is HeroDownEvent hd && IsInstanceValid(this))
         {
             // 0.14: another hero falls or stands again (the own hero: PlayerDeath.cs).

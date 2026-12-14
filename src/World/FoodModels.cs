@@ -10,7 +10,7 @@ namespace Gnomeworks.World;
 // hunting lodge, gatherer's hut and forester's house (2×2 each). Same conventions as BuildingModels:
 // origin at the footprint centre on the ground, front towards −Z. Hooked into BuildingModels.Create;
 // BuildingView calls Refresh after every change of a building (crop stage, sail). The forester's
-// saplings are drawn by SaplingView (world positions, follows the floating origin).
+// saplings are drawn by PlantedTreeView.
 public static class FoodModels
 {
     const string CropName = "Crop", EarsName = "Ears", SailsName = "Sails";
@@ -276,7 +276,7 @@ public static class FoodModels
         return root;
     }
 
-    /// <summary>A small conifer sapling of height <paramref name="h"/> at <paramref name="pos"/> (also used by SaplingView).</summary>
+    /// <summary>A small conifer sapling of height <paramref name="h"/> at <paramref name="pos"/> (also used by PlantedTreeView).</summary>
     public static void Sapling(Node3D parent, Vector3 pos, float h)
     {
         Cyl(parent, 0.012f + h * 0.02f, 0.02f + h * 0.03f, h * 0.45f, Stem, pos + new Vector3(0, h * 0.22f, 0), null, 5);
@@ -295,84 +295,5 @@ public partial class FoodSpinner : Node3D
     {
         using var prof = Gnomeworks.Game.Profiler.Scope("fields"); // 0.15 profiler
         if (Spinning) RotateObjectLocal(Vector3.Back, (float)delta * Speed);
-    }
-}
-
-/// <summary>
-/// Draws the saplings of all foresters (Building.Food.Saplings) at their world positions, growing with
-/// their stage. Child of the BuildingView; follows the building store and the floating origin.
-/// </summary>
-public partial class SaplingView : Node3D
-{
-    readonly WorldView _view;
-    readonly BuildingStore _store;
-    readonly Dictionary<long, Node3D> _byForester = new();
-    long _originX = long.MinValue, _originZ = long.MinValue;
-
-    public SaplingView(WorldView view, BuildingStore store)
-    {
-        _view = view;
-        _store = store;
-        Name = "Saplings";
-    }
-
-    public SaplingView() { }
-
-    /// <summary>Saplings drawn (tests).</summary>
-    public int Count { get; private set; }
-
-    public override void _Ready()
-    {
-        if (_store == null) return;
-        _store.Added += Show;
-        _store.Changed += Show;
-        _store.Removed += Hide;
-        foreach (var b in _store.All) Show(b);
-    }
-
-    public override void _ExitTree()
-    {
-        if (_store == null) return;
-        _store.Added -= Show;
-        _store.Changed -= Show;
-        _store.Removed -= Hide;
-    }
-
-    public override void _Process(double delta)
-    {
-        using var prof = Gnomeworks.Game.Profiler.Scope("fields"); // 0.15 profiler
-        if (_view == null || (_view.OriginX == _originX && _view.OriginZ == _originZ)) return;
-        _originX = _view.OriginX;
-        _originZ = _view.OriginZ;
-        foreach (var b in _store.All)
-            if (b.Def == FoodRules.Forester) Show(b);
-    }
-
-    void Hide(Building b)
-    {
-        if (!_byForester.Remove(b.Id, out var node)) return;
-        Count -= node.GetChildCount();
-        node.QueueFree();
-    }
-
-    void Show(Building b)
-    {
-        if (b?.Def != FoodRules.Forester || _view?.Generator == null) return;
-        Hide(b);
-        var list = b.Food?.Saplings;
-        if (list == null || list.Count == 0) return;
-        var node = new Node3D { Name = $"Forester{b.Id}" };
-        foreach (var s in list)
-        {
-            var one = new Node3D();
-            float ground = Mathf.Max(TileBuilder.SurfaceHeight(_view.Generator, s.X, s.Z), 0f);
-            one.Position = new Vector3((float)(s.X - _view.OriginX), ground, (float)(s.Z - _view.OriginZ));
-            float h = 0.35f + s.Stage * 0.45f;
-            FoodModels.Sapling(one, Vector3.Zero, h);
-            node.AddChild(one);
-        }
-        AddChild(node);
-        _byForester[b.Id] = node;
-        Count += list.Count;
     }
 }

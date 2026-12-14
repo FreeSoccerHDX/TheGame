@@ -130,15 +130,7 @@ public sealed partial class GameAuthority
     {
         Building next = null;
         if (b.Goods && WorkerLevel(u) > IntelligenceRules.OrdersLevel)
-        {
-            double best = UnitRules.NextSiteRadius;
-            foreach (var o in Buildings.All)
-            {
-                if (VillageRules.TeamOf(o) != u.Team || !NextSite(o)) continue;
-                double d = o.GetFootprint().DistanceTo(b.GoodsX, b.GoodsZ);
-                if (d < best) (best, next) = (d, o);
-            }
-        }
+            next = NextSiteFor(u, b.GoodsX, b.GoodsZ, null);
         if (next == null) SetIdle(u);
         else BuildNext(u, next);
     }

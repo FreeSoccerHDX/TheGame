@@ -77,6 +77,7 @@ public sealed partial class GameAuthority
         RegisterSawmillWorkplace(); // 0.15: sawmill (GameAuthority.Upgrades.cs)
         RegisterIndustryWorkplaces(); // 0.16: steam engine (GameAuthority.Industry.cs)
         RegisterWeaponSmith(); // 0.34: Waffenschmiede; 0.38: the smith works inside (GameAuthority.Weapons.cs)
+        RegisterWoodcutters(); // GameAuthority.Woodcutters.cs
         RegisterSmelting(); // 0.39: Schmelze, Köhlerei (GameAuthority.Smelting.cs)
         RegisterShips(); // 0.40: harbour, ships (GameAuthority.Harbour.cs, GameAuthority.Ships.cs)
     }

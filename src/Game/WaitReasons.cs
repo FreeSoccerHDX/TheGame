@@ -11,10 +11,10 @@ namespace Gnomeworks.Game;
 public static class WaitReasons
 {
     public const string Saplings = "Wartet auf Setzlinge";
-    public const string EnoughSaplings = "Genug Setzlinge gepflanzt";
     public const string NoSpot = "Kein freier Platz im Bereich";
     public const string StoreFull = "Lager voll";
     public const string NoTree = "Kein Baum im Bereich";
+    public const string NoWayToTree = "Kein Weg zu den Bäumen im Bereich";
     public const string NoRock = "Kein Stein im Bereich";
     public const string NoTreeHut = "Kein Baum im Bereich der Holzfällerhütten";
     public const string Material = "Wartet auf Material";
@@ -34,16 +34,30 @@ public static class WaitReasons
     public const string NoDropOff = "Kein Lager erreichbar";
     public const string Starving = "Hungert – kein Essen im Lager";
     public const string Storm = "Unwetter – wartet ab";
+    /// <summary>The building's own storage has no room for more products.</summary>
+    public const string OutputFull = TransportRules.TextOutputFull;
+    public const string Winter = "Winter – das Getreide wächst nicht";
+    public const string Growing = "Das Getreide wächst noch";
+    public const string NothingNow = "Gerade nichts zu tun";
+    /// <summary>Idle just after an order or a job, before he looks for new work.</summary>
+    public const string Looking = "Sucht gleich Arbeit";
     public const string NothingThere = "Nichts zu holen im Bereich";
 
     /// <summary>Longer explanation of a reason for the tooltip (null = none known).</summary>
     public static string Hint(string reason) => reason switch
     {
         Saplings => "Der Förster hat keine Setzlinge.\nTräger bringen sie aus dem Lager, sobald dort welche liegen.\nGefällte Bäume lassen Setzlinge fallen; du kannst auch selbst welche hineinlegen.",
-        EnoughSaplings => "Im Bereich wachsen schon genug Setzlinge.\nSobald welche zu Bäumen werden, pflanzt er weiter.",
         NoSpot => "Im Arbeitsbereich ist kein freier Boden für einen Setzling.\nVerschiebe den Arbeitsbereich oder fälle Bäume darin.",
         StoreFull => "Das Lager hat keinen Platz für das, was er bringen würde.\nBaue ein Lagerhaus oder verbrauche Vorräte.",
         FishingRules.TextNoBoat => "Das Boot der Fischerhütte wird noch gebaut oder ist unterwegs.\nSobald es am Steg liegt, fährt er hinaus.", // 0.40
+        NoWayToTree => "Wasser, Mauern oder steile Hänge trennen ihn von den Bäumen.\nVerschiebe den Arbeitsbereich oder baue einen Weg.",
+        Winter => "Im Winter wächst auf dem Feld nichts.\nIm Frühling geht es weiter.",
+        Growing => "Bis zur Ernte ist hier nichts zu tun.",
+        Looking => "Er sieht sich nach einer neuen Aufgabe um.\nDu kannst ihm auch einen Befehl geben (Rechtsklick).",
+        OrderReasons.NoWay => "Wasser, Mauern oder steile Hänge versperren den Weg.\nBaue einen Weg, eine Treppe oder ein Tor.",
+        OrderReasons.NotYours => "Arbeiter arbeiten nur in Gebäuden ihres eigenen Clans.",
+        OrderReasons.Broken => "Repariere es zuerst; unter 20 % Zustand arbeitet dort niemand.",
+        OrderReasons.NoPlaces => "Dieses Gebäude beschäftigt niemanden.\nArbeitsplätze haben zum Beispiel Felder, Hütten, Werkstätten und Minen.",
         NoTree => "In seinem Arbeitsbereich steht kein Baum mehr, den er fällen darf.",
         NoRock => "In seinem Arbeitsbereich liegt kein Stein mehr.",
         NoTreeHut => "Es gibt Holzfällerhütten: Holzfäller fällen nur in deren Bereichen.\nIn keinem Bereich steht noch ein Baum – verschiebe einen Bereich oder baue eine weitere Hütte.",
@@ -73,7 +87,10 @@ public static class WaitReasons
         TransportRules.TextInputEmpty => "Das Lager hat das Material, aber niemand bringt es.\nÖffne das Gebäude und drücke „Träger schicken“. Ab Arbeiter-Stufe 2 bringen es Träger von selbst.",
         TransportRules.TextPorterFree => "Kein Ausgang ist voll und kein Material verbraucht.\nSobald es etwas zu tragen gibt, läuft er los.",
         IntelligenceRules.TextPaused => "Eine Arbeiterregel hält dieses Gebäude an (Dorfzentrum, Reiter „Arbeit“, „Arbeiterregeln“).",
-        _ => null,
+        _ => OrderReasons.IsTaken(reason) ? "Einen automatischen Arbeiter löst dein Befehl ab, einen von dir eingesetzten nicht.\nGib dem anderen einen neuen Befehl oder baue das Gebäude aus."
+            : reason?.StartsWith(StoreFull, StringComparison.Ordinal) == true ? Hint(StoreFull)
+            : reason?.StartsWith("Aufgabe „", StringComparison.Ordinal) == true ? "Es gäbe solche Arbeit, aber sie ist abgeschaltet (Dorfzentrum, Reiter „Arbeit“)."
+            : null,
     };
 
     /// <summary>Tooltip of a unit's status: the reason and its explanation on separate lines ("" = no reason).</summary>

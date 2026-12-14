@@ -8,7 +8,8 @@ namespace Gnomeworks.Net;
 // Sammler arbeitet" and "neben Förster eine Holzfällerhütte, die nicht Personen begrenzt, aber die Region beschränkt"):
 // - The work area of a gatherer's hut (Sammlerhütte) is a protection zone: workers of its team fell no tree inside it
 //   (automatic jobs and the next tree of an ordered gatherer; the tree the player clicked is still felled).
-// - A Holzfällerhütte (building.woodcutter_hut) has a movable work area like the forester but employs nobody. As soon
+// - A Holzfällerhütte (building.woodcutter_hut) has a movable work area like the forester and employs woodcutters
+//   (GameAuthority.Woodcutters.cs). As soon
 //   as a team has a finished one, its automatic woodcutters fell only inside the areas of its woodcutter huts.
 // - 0.36 slopes (playtest "Wegberechnung … nicht Hänge hinunter oder rauf"): gather targets on another terrain level
 //   than the worker cost more when choosing (TargetLevelPenalty) and nodes more than MaxTargetRise above or below are
