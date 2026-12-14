@@ -106,7 +106,8 @@ public static class HudColumn
         }
     }
 
-    const float ProfilerMargin = 8;
+    /// <summary>More than one line of its text: a table that just grew by a line still ends on the screen.</summary>
+    const float ProfilerMargin = 20;
 
     /// <summary>The most height the profiler has on a screen this high (it shows fewer rows on a low one).</summary>
     public static float ProfilerRoom(float screenHeight) => screenHeight - Top - ProfilerMargin;

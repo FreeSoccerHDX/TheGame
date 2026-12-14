@@ -1440,7 +1440,7 @@ function Test-Seasons([string]$name, [string]$label, [string]$observer, [string]
 function Test-Playtest36H([string]$name, [string]$label, [string]$authority) {
     $r = Get-Line $name '^\[mp\] playtest36h: '
     Add-Result 'playtesth' "$label gets the store history only with Lagerbuch, sees the worker ladder and the early scout" ([bool]("$r" -match 'ok=True')) "$r"
-    $sc = Get-Line $authority '^\[faction\] #\d+ raid: team \d+ came 1 at .*: 1 Banditenspäher$'
+    $sc = Get-Line $authority '^\[faction\] #\d+ raid: team \d+ came 1 at .*: 1 Banditensp\S{1,2}her$'
     Add-Result 'playtesth' "the authority sends one scout as the early raid" ([bool]$sc) "$sc"
 }
 

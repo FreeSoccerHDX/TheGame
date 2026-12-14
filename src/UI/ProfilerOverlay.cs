@@ -80,6 +80,7 @@ public partial class ProfilerOverlay : VBoxContainer
     bool _held, _combo;
     /// <summary>Rows per table now (<see cref="MaxRows"/>, fewer on a low screen).</summary>
     int _rowLimit = MaxRows;
+    public int RowLimit => _rowLimit;
     // Client rates (once a second from the counters).
     long _rateStamp, _packets0, _bytes0, _events0, _moves0;
     double _packetRate, _byteRate, _eventRate, _moveRate;
