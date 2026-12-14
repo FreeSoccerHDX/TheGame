@@ -1167,7 +1167,7 @@
       "age": "age.village",
       "sizeX": 5,
       "sizeZ": 5,
-      "height": 5.0,
+      "height": 3.6,
       "cost": [
         { "item": "item.wood", "amount": 60 },
         { "item": "item.stone", "amount": 30 },

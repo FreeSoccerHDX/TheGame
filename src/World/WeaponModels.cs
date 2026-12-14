@@ -4,7 +4,7 @@ using Gnomeworks.Game;
 namespace Gnomeworks.World;
 
 // 0.34 weapons (agent D): 3D models of the Waffenwerkbank (2×1: heavy bench with anvil, vice and a rack with a sword and a
-// bow) and the Waffenschmiede (3×3: stone forge with chimney and fire, anvil on a block, roof on posts, weapon rack).
+// bow) and the Waffenschmiede (a low closed workshop with a stone forge, its chimney rising through the roof).
 // The forge fire glows while the smith works (Refresh, from UpgradeDecor.Refresh like the sawmill blade). Same
 // conventions as BuildingModels: origin at the footprint centre on the ground, front towards −Z.
 public static class WeaponModels
@@ -131,58 +131,74 @@ public static class WeaponModels
         return root;
     }
 
+    /// <summary>
+    /// Drawn for 3×3 cells (BuildingModels.FitToFootprint scales it to the 5×5 footprint). A low closed workshop: plank
+    /// walls on a stone footing, a gable roof with its ridge along X, and only the forge's chimney rises above it.
+    /// </summary>
     static Node3D Smith()
     {
+        const float wall = 1.45f, rise = 0.62f, half = 1.36f;
         var root = new Node3D();
-        // Floor of stamped clay and four posts with a sloped plank roof.
-        Box(root, new Vector3(3f, 0.06f, 3f), StoneDark, new Vector3(0, 0.03f, 0));
-        foreach (float x in new[] { -1.35f, 1.35f })
-        foreach (float z in new[] { -1.35f, 1.35f })
-            Box(root, new Vector3(0.16f, 2.6f, 0.16f), WoodDark, new Vector3(x, 1.3f, z));
-        Box(root, new Vector3(3.3f, 0.1f, 3.4f), Roof, new Vector3(0, 2.75f, 0), new Vector3(-10, 0, 0));
-        // Back wall of planks.
-        Box(root, new Vector3(2.7f, 2.2f, 0.08f), Wood, new Vector3(0, 1.15f, 1.38f));
-        // 0.38 (playtest "Arbeiter sollen in die Waffenschmiede gehen"): the smith works inside – plank side walls and a
-        // front wall (−Z) with a door, the door half open so the forge glow shows through it.
-        Box(root, new Vector3(0.08f, 2.2f, 2.7f), Wood, new Vector3(-1.38f, 1.15f, 0));
-        Box(root, new Vector3(0.08f, 2.2f, 2.7f), Wood, new Vector3(1.38f, 1.15f, 0));
-        Box(root, new Vector3(0.9f, 2.2f, 0.08f), Wood, new Vector3(-0.9f, 1.15f, -1.38f));
-        Box(root, new Vector3(0.9f, 2.2f, 0.08f), Wood, new Vector3(0.9f, 1.15f, -1.38f));
-        Box(root, new Vector3(0.9f, 0.45f, 0.08f), Wood, new Vector3(0, 2.02f, -1.38f));
-        Box(root, new Vector3(0.1f, 1.85f, 0.14f), WoodDark, new Vector3(-0.47f, 0.92f, -1.4f));
-        Box(root, new Vector3(0.1f, 1.85f, 0.14f), WoodDark, new Vector3(0.47f, 0.92f, -1.4f));
-        Box(root, new Vector3(1.1f, 0.1f, 0.16f), WoodDark, new Vector3(0, 1.82f, -1.4f));
-        var door = new Node3D { Name = "Door", Position = new Vector3(0.42f, 0, -1.44f), RotationDegrees = new Vector3(0, -60, 0) };
+        Box(root, new Vector3(3f, 0.08f, 3f), StoneDark, new Vector3(0, 0.04f, 0));
+        foreach (float x in new[] { -half, half })
+        foreach (float z in new[] { -half, half })
+            Box(root, new Vector3(0.15f, wall, 0.15f), WoodDark, new Vector3(x, wall / 2, z));
+        // Walls: a stone course at the bottom, planks above; the front (−Z) leaves the door open.
+        void Wall(Vector3 size, Vector3 at)
+        {
+            bool side = size.X < size.Z;
+            Box(root, new Vector3(size.X + 0.04f, 0.34f, size.Z + (side ? 0f : 0.04f)), Stone, new Vector3(at.X, 0.25f, at.Z));
+            Box(root, new Vector3(size.X, wall - 0.4f, size.Z), Wood, new Vector3(at.X, 0.4f + (wall - 0.4f) / 2, at.Z));
+        }
+        Wall(new Vector3(2.6f, 0, 0.08f), new Vector3(0, 0, half));
+        Wall(new Vector3(0.08f, 0, 2.6f), new Vector3(-half, 0, 0));
+        Wall(new Vector3(0.08f, 0, 2.6f), new Vector3(half, 0, 0));
+        Wall(new Vector3(0.88f, 0, 0.08f), new Vector3(-0.88f, 0, -half));
+        Wall(new Vector3(0.88f, 0, 0.08f), new Vector3(0.88f, 0, -half));
+        Box(root, new Vector3(0.9f, wall - 1.17f, 0.08f), Wood, new Vector3(0, (wall + 1.17f) / 2, -half));
+        Box(root, new Vector3(0.09f, 1.18f, 0.13f), WoodDark, new Vector3(-0.46f, 0.59f, -half - 0.02f));
+        Box(root, new Vector3(0.09f, 1.18f, 0.13f), WoodDark, new Vector3(0.46f, 0.59f, -half - 0.02f));
+        Box(root, new Vector3(1.06f, 0.09f, 0.15f), WoodDark, new Vector3(0, 1.2f, -half - 0.02f));
+        // The door stands half open: the glow of the forge shows through it.
+        var door = new Node3D { Name = "Door", Position = new Vector3(0.41f, 0, -half - 0.06f), RotationDegrees = new Vector3(0, -60, 0) };
         root.AddChild(door);
-        Box(door, new Vector3(0.8f, 1.72f, 0.05f), Wood, new Vector3(-0.41f, 0.88f, 0));
-        foreach (float y in new[] { 0.3f, 1.45f }) Box(door, new Vector3(0.78f, 0.08f, 0.04f), Iron, new Vector3(-0.41f, y, -0.04f));
-        Box(root, new Vector3(1.0f, 0.08f, 0.35f), Stone, new Vector3(0, 0.04f, -1.62f)); // step
-        // A small sign over the door with an anvil on it.
-        Box(root, new Vector3(0.7f, 0.32f, 0.04f), WoodDark, new Vector3(0, 2.08f, -1.45f));
-        Box(root, new Vector3(0.3f, 0.07f, 0.02f), Iron, new Vector3(0, 2.13f, -1.48f));
-        Box(root, new Vector3(0.12f, 0.1f, 0.02f), Iron, new Vector3(0, 2.04f, -1.48f));
-        // Forge: stone block with a glowing hearth, a hood and a chimney through the roof.
-        Box(root, new Vector3(1.2f, 0.9f, 0.9f), Stone, new Vector3(0.75f, 0.45f, 0.85f));
-        var fire = Box(root, new Vector3(0.7f, 0.08f, 0.5f), EmberOff, new Vector3(0.75f, 0.92f, 0.8f));
+        Box(door, new Vector3(0.78f, 1.06f, 0.05f), Wood, new Vector3(-0.4f, 0.62f, 0));
+        foreach (float y in new[] { 0.28f, 0.95f }) Box(door, new Vector3(0.76f, 0.07f, 0.04f), Iron, new Vector3(-0.4f, y, -0.04f));
+        Box(root, new Vector3(0.95f, 0.07f, 0.3f), Stone, new Vector3(0, 0.035f, -1.62f)); // step
+        // Closed gable roof: a solid prism on the walls, so neither the gables nor the eaves show a gap.
+        const float roofDepth = 3.3f, roofWidth = 3.1f;
+        root.AddChild(new MeshInstance3D
+        {
+            Mesh = new PrismMesh { Size = new Vector3(roofDepth - 0.14f, rise - 0.03f, roofWidth - 0.16f) }, MaterialOverride = Wood,
+            Position = new Vector3(0, wall + (rise - 0.03f) / 2, 0), RotationDegrees = new Vector3(0, 90, 0),
+        });
+        float slope = Mathf.RadToDeg(Mathf.Atan2(rise, roofDepth / 2)), run = Mathf.Sqrt(rise * rise + roofDepth * roofDepth / 4) + 0.04f;
+        foreach (float s in new[] { -1f, 1f })
+        {
+            Box(root, new Vector3(roofWidth + 0.1f, 0.07f, run), Roof, new Vector3(0, wall + rise / 2 + 0.02f, s * roofDepth / 4), new Vector3(s * slope, 0, 0));
+            for (int i = 0; i < 6; i++) // plank ribs
+                Box(root, new Vector3(0.04f, 0.03f, run), WoodDark, new Vector3(-1.4f + i * 0.56f, wall + rise / 2 + 0.07f, s * roofDepth / 4), new Vector3(s * slope, 0, 0));
+        }
+        Box(root, new Vector3(roofWidth + 0.16f, 0.09f, 0.16f), WoodDark, new Vector3(0, wall + rise + 0.06f, 0));
+        // A sign over the door with an anvil on it, hanging from the eaves.
+        Box(root, new Vector3(0.62f, 0.26f, 0.04f), WoodDark, new Vector3(-0.98f, 1.02f, -half - 0.08f));
+        Box(root, new Vector3(0.3f, 0.07f, 0.02f), Iron, new Vector3(-0.98f, 1.07f, -half - 0.11f));
+        Box(root, new Vector3(0.12f, 0.1f, 0.02f), Iron, new Vector3(-0.98f, 0.98f, -half - 0.11f));
+        // Forge: stone block with a glowing hearth; its hood narrows to the chimney through the roof.
+        Box(root, new Vector3(1.1f, 0.62f, 0.85f), Stone, new Vector3(0.6f, 0.36f, 0.82f));
+        var fire = Box(root, new Vector3(0.7f, 0.08f, 0.5f), EmberOff, new Vector3(0.6f, 0.68f, 0.76f));
         fire.Name = FireName;
-        Box(root, new Vector3(1.0f, 0.5f, 0.7f), StoneDark, new Vector3(0.75f, 1.8f, 0.95f));
-        Box(root, new Vector3(0.45f, 1.6f, 0.45f), Stone, new Vector3(0.75f, 2.7f, 1.05f));
-        root.AddChild(new OmniLight3D { Name = "ForgeLight", Position = new Vector3(0.75f, 1.2f, 0.6f), LightColor = new Color(1f, 0.55f, 0.2f), OmniRange = 4f, LightEnergy = 1.4f, Visible = false });
-        // Bellows next to the forge.
-        Box(root, new Vector3(0.4f, 0.12f, 0.6f), Leather, new Vector3(1.1f, 0.6f, 0.0f), new Vector3(0, 0, 12)); // 0.38: inside the walls
-        // Anvil on a log in front, a sword on it.
-        Cyl(root, 0.24f, 0.26f, 0.5f, WoodDark, new Vector3(-0.35f, 0.25f, -0.3f));
-        Anvil(root, new Vector3(-0.35f, 0.66f, -0.3f), 1.3f);
-        Sword(root, new Vector3(-0.6f, 0.82f, -0.32f), new Vector3(0, 10, 0));
-        // Weapon rack on the left: swords, a spear and a bow.
-        Box(root, new Vector3(0.08f, 1.6f, 1.6f), WoodDark, new Vector3(-1.3f, 0.95f, 0.3f));
-        for (int i = 0; i < 3; i++) Sword(root, new Vector3(-1.22f, 1.5f, -0.25f + 0.25f * i), new Vector3(0, 0, -90));
-        Cyl(root, 0.02f, 0.02f, 1.7f, Wood, new Vector3(-1.2f, 0.95f, 0.65f), new Vector3(0, 0, -6), 5);
-        Cyl(root, 0.0f, 0.04f, 0.16f, Steel, new Vector3(-1.29f, 1.87f, 0.65f), null, 4);
-        Bow(root, new Vector3(-1.2f, 1.1f, 0.95f));
-        // Iron bars and a coal heap by the forge.
-        for (int i = 0; i < 3; i++) Box(root, new Vector3(0.3f, 0.07f, 0.1f), Iron, new Vector3(1.0f, 0.1f + 0.07f * i, -0.75f + (i % 2) * 0.05f));
-        Cyl(root, 0.05f, 0.35f, 0.25f, Mat(ref _emberOff, new Color(0.16f, 0.12f, 0.1f), 1f), new Vector3(0.95f, 0.15f, -0.35f), null, 7);
+        Cyl(root, 0.34f, 0.68f, 0.4f, StoneDark, new Vector3(0.6f, 1.2f, 0.86f), new Vector3(0, 45, 0), 4);
+        Box(root, new Vector3(0.52f, 1.45f, 0.52f), Stone, new Vector3(0.6f, 2.05f, 0.86f));
+        Box(root, new Vector3(0.64f, 0.12f, 0.64f), StoneDark, new Vector3(0.6f, 2.78f, 0.86f));
+        Box(root, new Vector3(0.34f, 0.02f, 0.34f), EmberOff, new Vector3(0.6f, 2.85f, 0.86f)); // the dark flue
+        root.AddChild(new OmniLight3D { Name = "ForgeLight", Position = new Vector3(0.5f, 0.95f, 0.45f), LightColor = new Color(1f, 0.55f, 0.2f), OmniRange = 4f, LightEnergy = 1.4f, Visible = false });
+        // What the open door shows: anvil on a log with a sword, iron bars, coal.
+        Cyl(root, 0.2f, 0.22f, 0.36f, WoodDark, new Vector3(-0.3f, 0.24f, -0.35f));
+        Anvil(root, new Vector3(-0.3f, 0.6f, -0.35f), 1.15f);
+        Sword(root, new Vector3(-0.5f, 0.74f, -0.37f), new Vector3(0, 10, 0));
+        for (int i = 0; i < 3; i++) Box(root, new Vector3(0.3f, 0.07f, 0.1f), Iron, new Vector3(0.9f, 0.13f + 0.07f * i, -0.75f + (i % 2) * 0.05f));
+        Cyl(root, 0.05f, 0.35f, 0.25f, EmberOff, new Vector3(0.95f, 0.2f, -0.3f), null, 7);
         return root;
     }
 }
