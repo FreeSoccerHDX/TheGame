@@ -30,8 +30,6 @@ public partial class DayNightCycle : Node
     public WeatherMix Mix { get; private set; }
     /// <summary>0.16 grounding: camera distance (m) of the strategy camera; the shadow range follows it. Null = fixed range.</summary>
     public Func<float> CameraDistance { get; set; }
-    /// <summary>0.16 grounding, tests only: true = the 0.15 look (no moon shadows, no SSAO, fixed shadow range) for before/after shots.</summary>
-    public bool LegacyLook { get; set; }
     /// <summary>0.19: world position the camera looks at (regional weather); null = the temperate home climate.</summary>
     public Func<(double X, double Z)?> Place { get; set; }
     /// <summary>0.19: lightning flash 0..1 (set by a LightningEvent, fades by itself).</summary>
@@ -212,7 +210,7 @@ public partial class DayNightCycle : Node
         if (_moon != null)
         {
             float moonPitch = -Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(-e, 0.25f, 1f)));
-            float moonEnergy = (LegacyLook ? 0.3f : 0.4f) * Smooth(-0.05f, 0.2f, -e) * (1f - 0.6f * overcast) * (1f - Mathf.Clamp(CaveDim, 0f, 1f));
+            float moonEnergy = 0.4f * Smooth(-0.05f, 0.2f, -e) * (1f - 0.6f * overcast) * (1f - Mathf.Clamp(CaveDim, 0f, 1f));
             _moon.Update(moonPitch, yaw + 180f, Moon, moonEnergy, (float)dt, jumped);
         }
         ApplyShadows();
@@ -239,13 +237,13 @@ public partial class DayNightCycle : Node
         float cave = Mathf.Clamp(CaveDim, 0f, 1f);
         _env.AmbientLightSkyContribution = Mathf.Lerp(Mathf.Lerp(0.3f, 1f, dayF), 0f, cave);
         _env.AmbientLightColor = NightAmbient.Lerp(CaveAmbient, cave);
-        _env.AmbientLightEnergy = Mathf.Lerp(Mathf.Lerp(LegacyLook ? 0.85f : 0.72f, 1f, dayF) * (1f + 0.2f * overcast * dayF), CaveAmbientEnergy, cave)
+        _env.AmbientLightEnergy = Mathf.Lerp(Mathf.Lerp(0.72f, 1f, dayF) * (1f + 0.2f * overcast * dayF), CaveAmbientEnergy, cave)
             * (1f + 4f * Flash); // 0.19: lightning
         Flash = Mathf.Max(0f, Flash - (float)dt * 4f);
         _env.FogLightColor = horizon.Lerp(CloudGrey * Mathf.Lerp(0.18f, 1f, dayF), fog * 0.6f).Lerp(CaveFog, cave); // 0.38: dark haze in caves
         // 0.32: at far zoom rain and snowfall also thicken the haze a little, so the land beyond the drawn
         // rain volume looks wet and grey too (the streaks only fall in front of the camera).
-        float far = CameraDistance == null || LegacyLook ? 0f : Smooth(60f, 220f, CameraDistance());
+        float far = CameraDistance == null ? 0f : Smooth(60f, 220f, CameraDistance());
         float haze = Mathf.Clamp(mix.Rain + 0.6f * mix.Snow, 0f, 1f) * far;
         float f = Mathf.Clamp(fog + 0.22f * haze, 0f, 1f);
         _env.Set(FogDepthBegin, Mathf.Lerp(DayFogBegin, 6f, f));
@@ -296,14 +294,14 @@ public partial class DayNightCycle : Node
     /// </summary>
     void ApplyShadows()
     {
-        bool shadows = _sunNode.ShadowEnabled, moonShadows = shadows && !LegacyLook;
+        bool shadows = _sunNode.ShadowEnabled;
         // In steps of a fifth: every change of the range moves the texel grid.
         float distance = CameraDistance?.Invoke() ?? 85f;
         if (_rangeDistance < 0f || distance > _rangeDistance * 1.2f || distance < _rangeDistance / 1.2f) _rangeDistance = distance;
-        float range = LegacyLook || CameraDistance == null ? 320f : Mathf.Clamp(_rangeDistance * 1.5f + 60f, 120f, 440f);
+        float range = CameraDistance == null ? 320f : Mathf.Clamp(_rangeDistance * 1.5f + 60f, 120f, 440f);
         Follow(_sun, shadows, range);
-        Follow(_moon, moonShadows, range);
-        if (_env.SsaoEnabled != moonShadows) _env.SsaoEnabled = moonShadows;
+        Follow(_moon, shadows, range);
+        if (_env.SsaoEnabled != shadows) _env.SsaoEnabled = shadows;
     }
 
     static void Follow(SteppedLight light, bool shadows, float range)
