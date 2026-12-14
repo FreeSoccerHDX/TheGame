@@ -229,7 +229,16 @@ public partial class Main
             // 5) Water: left does nothing, right lets the thirsty hero drink; without thirst it only means the way there.
             if (FindPlace(h => h is < -0.2f and > -0.8f) is { } far && FindWater(far.X, far.Z, 120) is { } water)
             {
-                var (bx, bz) = Shore(water.X, water.Z, 6);
+                var (bx, bz) = Shore(water.X, water.Z, 20);
+                // The first water seen from the shore, so that he stands on land beside it.
+                double len = Dist(bx, bz, water.X, water.Z), ux = (water.X - bx) / Math.Max(len, 1), uz = (water.Z - bz) / Math.Max(len, 1);
+                for (double d = 0; d < len; d += 0.5)
+                    if (p.IsWater(bx + ux * d, bz + uz * d))
+                    {
+                        water = (bx + ux * (d + 1), bz + uz * (d + 1));
+                        (bx, bz) = (bx + ux * (d - 5), bz + uz * (d - 5));
+                        break;
+                    }
                 await Stand(bx, bz, 16f);
                 await WaitUntil(() => _world.Terrain.IsSettled, 20);
                 _session.Actions.Send(new DebugVitalsCommand(_session.Vitals.Food, 40f));
@@ -241,11 +250,12 @@ public partial class Main
                 await Wait(0.4);
                 bool dry = Still(dx, dz) && !p.IsDrinking;
                 float before = _session.Vitals.Water;
+                int sips = p.DrinkCount;
                 Click(onWater, MouseButton.Right);
                 await Frames(2);
-                bool goes = p.IsDrinking;
+                bool goes = p.IsDrinking || p.DrinkCount > sips;
                 bool drank = await WaitFor(() => _session.Vitals.Water > before + 5f, 15);
-                GD.Print($"[auto] clicks: water: hover '{waterHint}', left does nothing {dry}, right drinks {goes && drank} ok={dry && goes && drank && waterHint.Contains("Trinken (Held)")}");
+                GD.Print($"[auto] clicks: water: hover '{waterHint}', left does nothing {dry}, right: goes {goes}, drinks {drank} (sips {p.DrinkCount}, {Dist(p.WorldX, p.WorldZ, water.X, water.Z):0.0} m from it, water {before:0} -> {_session.Vitals.Water:0}, '{_hud.Feed.LastMessage}') ok={dry && goes && drank && waterHint.Contains("Trinken (Held)")}");
             }
             else GD.Print("[auto] clicks: no water on this map");
         }
