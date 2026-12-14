@@ -52,6 +52,10 @@ public partial class Main
         {
             TroopWindow.Find(_hud)?.Close();
             hud.Close();
+            // Nothing may cover the camp: windows of earlier steps and an open event card.
+            _hud.Storage.Close();
+            _hud.Inventory.Close();
+            await CloseEventCard();
             units.Select(Array.Empty<long>());
             _authority.ClearTroops(team);
             _authority.Handle(me, new DebugTroopsCommand("unlock", MilitaryRules.TechRam));

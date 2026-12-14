@@ -192,25 +192,30 @@ public static class RamRules
     /// <summary>
     /// The point outside the footprint where a body of <paramref name="radius"/> at (x, z) gets out: beyond the nearest
     /// face, or (when <paramref name="hasSide"/>) beyond the face towards (sideX, sideZ) - the outside of a walled village.
+    /// A face whose point is <paramref name="taken"/> (the next segment of the wall) is passed over for the next best one.
     /// </summary>
-    public static (double X, double Z) PushOut(Footprint f, double x, double z, double radius, bool hasSide = false, double sideX = 0, double sideZ = 0)
+    public static (double X, double Z) PushOut(Footprint f, double x, double z, double radius, bool hasSide = false, double sideX = 0, double sideZ = 0,
+        Func<double, double, bool> taken = null)
     {
         double gap = radius + StandGap;
         double cx = Math.Clamp(x, f.X0, f.X1), cz = Math.Clamp(z, f.Z0, f.Z1);
-        // Distance to each face (inside: positive).
-        double west = cx - f.X0, east = f.X1 - cx, north = cz - f.Z0, south = f.Z1 - cz;
-        if (hasSide)
+        double dx = (sideX - f.CenterX) * f.D, dz = (sideZ - f.CenterZ) * f.W;
+        // Cost of each face: the way to it, or how little its outward normal points towards the side point.
+        Span<(double X, double Z, double Cost)> faces = stackalloc (double, double, double)[]
         {
-            // Prefer the face whose outward normal points towards the side point.
-            double dx = sideX - f.CenterX, dz = sideZ - f.CenterZ;
-            if (Math.Abs(dx) * f.D >= Math.Abs(dz) * f.W) return dx < 0 ? (f.X0 - gap, cz) : (f.X1 + gap, cz);
-            return dz < 0 ? (cx, f.Z0 - gap) : (cx, f.Z1 + gap);
+            (f.X0 - gap, cz, hasSide ? dx : cx - f.X0),
+            (f.X1 + gap, cz, hasSide ? -dx : f.X1 - cx),
+            (cx, f.Z0 - gap, hasSide ? dz : cz - f.Z0),
+            (cx, f.Z1 + gap, hasSide ? -dz : f.Z1 - cz),
+        };
+        int best = -1, free = -1;
+        for (int i = 0; i < faces.Length; i++)
+        {
+            if (best < 0 || faces[i].Cost < faces[best].Cost) best = i;
+            if (taken != null && (free < 0 || faces[i].Cost < faces[free].Cost) && !taken(faces[i].X, faces[i].Z)) free = i;
         }
-        double m = Math.Min(Math.Min(west, east), Math.Min(north, south));
-        if (m == west) return (f.X0 - gap, cz);
-        if (m == east) return (f.X1 + gap, cz);
-        if (m == north) return (cx, f.Z0 - gap);
-        return (cx, f.Z1 + gap);
+        if (free >= 0) best = free;
+        return (faces[best].X, faces[best].Z);
     }
 }
 

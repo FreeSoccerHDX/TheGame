@@ -656,7 +656,19 @@ public sealed partial class GameAuthority
             var tf = tc.GetFootprint();
             (away, awayZ) = (sf.CenterX + (sf.CenterX - tf.CenterX), sf.CenterZ + (sf.CenterZ - tf.CenterZ));
         }
-        var (x, z) = RamRules.PushOut(sf, u.X, u.Z, kind.Radius, side, away, awayZ);
+        // Not along a wall line into its next segment: that one would push it on, segment by segment.
+        bool InBuilding(double px, double pz)
+        {
+            Buildings.Near(px, pz, 4 + kind.Radius, _ramNear);
+            foreach (var o in _ramNear)
+            {
+                if (o.Level != 0 || o.Id == stuck.Id) continue;
+                var od = BuildingDatabase.Get(o.Def);
+                if (DefenseRules.Blocks(od, friendly: false) && RamRules.Stuck(o.GetFootprint(od), px, pz, kind.Radius)) return true;
+            }
+            return false;
+        }
+        var (x, z) = RamRules.PushOut(sf, u.X, u.Z, kind.Radius, side, away, awayZ, InBuilding);
         StopWalking(b);
         Mark(u, () => (u.X, u.Z) = (x, z));
         RamsUnstuck++;

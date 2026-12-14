@@ -189,7 +189,7 @@ public static class WeaponModels
         var fire = Box(root, new Vector3(0.7f, 0.08f, 0.5f), EmberOff, new Vector3(0.6f, 0.68f, 0.76f));
         fire.Name = FireName;
         Cyl(root, 0.34f, 0.68f, 0.4f, StoneDark, new Vector3(0.6f, 1.2f, 0.86f), new Vector3(0, 45, 0), 4);
-        Box(root, new Vector3(0.52f, 1.45f, 0.52f), Stone, new Vector3(0.6f, 2.05f, 0.86f));
+        Box(root, new Vector3(0.5f, 1.45f, 0.5f), Stone, new Vector3(0.6f, 2.05f, 0.86f));
         Box(root, new Vector3(0.64f, 0.12f, 0.64f), StoneDark, new Vector3(0.6f, 2.78f, 0.86f));
         Box(root, new Vector3(0.34f, 0.02f, 0.34f), EmberOff, new Vector3(0.6f, 2.85f, 0.86f)); // the dark flue
         root.AddChild(new OmniLight3D { Name = "ForgeLight", Position = new Vector3(0.5f, 0.95f, 0.45f), LightColor = new Color(1f, 0.55f, 0.2f), OmniRange = 4f, LightEnergy = 1.4f, Visible = false });

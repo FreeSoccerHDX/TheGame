@@ -341,8 +341,8 @@ public partial class Main
             var f = smith.GetFootprint();
             long wid = _authority.SpawnWorker(team, f.CenterX + 1.5, f.Z0 - 3.0);
             spawned.Add(wid);
-            // Somebody may take the job first (full tour): the smithy's worker is whoever went in.
-            bool inside = await WaitFor(() => entered.Count > 0 && _session.Units.Get(entered[0])?.Activity == UnitActivity.Inside, 40);
+            // Somebody may take the job first (full tour), even from 150 m away: the smithy's worker is whoever went in.
+            bool inside = await WaitFor(() => entered.Count > 0 && _session.Units.Get(entered[0])?.Activity == UnitActivity.Inside, 90);
             long smithUnit = entered.Count > 0 ? entered[0] : wid;
             Unit S() => _session.Units.Get(smithUnit);
             bool listed = inside && OccupantRules.IsInside(S(), sid);

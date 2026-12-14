@@ -41,6 +41,8 @@ public partial class Main
         if (menu.IsOpen) menu.Close();
         _authority.SetJobPriorities(team, JobRules.OffPriorities);
         _authority.ClearEnemies();
+        var deposit0 = _authority.DepositOverride;
+        _authority.DepositOverride = null; // the workers step leaves its own deposit hook set: with it no felling bag is carried
         try
         {
             _authority.VillageDeposit(team, "item.wood", 300);
@@ -197,6 +199,7 @@ public partial class Main
             bool alive = _session.Units.Get(fl) != null;
             GD.Print($"[auto] workerai36: bitten worker fled {fled} ('{fleeReason}'), alive {alive}, back after the quiet time {back} ok={fled && alive && back && fleeReason == WaitReasons.Fleeing}");
             _authority.DangerQuietSeconds = quiet0;
+            _authority.DepositOverride = deposit0;
 
             // 5) The idle hero builds a site next to him by himself.
             GameSettings.Current.HeroAutoBuild = true;

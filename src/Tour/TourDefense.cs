@@ -278,7 +278,9 @@ public partial class Main
                 GD.Print("[auto] defense: no spot for the watchtower inside the ring ok=False");
                 return;
             }
+            // Seen from the north, the spot lies above the hero on screen: the build menu covers the lower half.
             _world.TeleportPlayer(ts.X + 1, ts.Z - 3);
+            rig.RotateTo(Mathf.Pi);
             rig.SnapToTarget();
             await Frames(3);
             menu.Open();
@@ -288,6 +290,8 @@ public partial class Main
             await Frames(5);
             bool circle = AreaOverlay.Current?.PreviewShown == true;
             await Shot(dir, "defense_tower_preview");
+            rig.RotateTo(0f);
+            rig.SnapToTarget();
             string towerProblem = menu.PlaceAt(ts.X, ts.Z);
             menu.PointerOverride = null;
             await Frames(3);
