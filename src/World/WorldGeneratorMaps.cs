@@ -108,7 +108,8 @@ public sealed partial class WorldGenerator
         var wz = new D(z, 0, 1) + Fbm(_warpZ, x, z, 0.00075, 3) * 330.0;
         var land = Map switch
         {
-            MapType.InlandSea => InlandSea(wx, wz),
+            // Nowhere does the sea break through to the ocean: a strip of land along the coast always stays.
+            MapType.InlandSea => Max(InlandSea(wx, wz), 0.24 - D.Smooth(_ring * 1.9, _ring * 3.2, edge) * 3.0, 0.1),
             MapType.BigIslands => BigIslands(wx, wz),
             MapType.SmallIslands => SmallIslands(wx, wz),
             MapType.Rivers => Banks(FbmAt(_continent, wx, wz, 0.00028, 4) * 0.55 + 0.22),

@@ -103,7 +103,7 @@ public static class DefenseRules
     {
         if (def == null) return BaseHealth;
         if (def.Health > 0f && float.IsFinite(def.Health)) return def.Health;
-        return BaseHealth + HealthPerCell * BuildingSizeRules.BalanceCells(def); // 0.37: the 0.36 footprint (bigger buildings, same balance)
+        return BaseHealth + HealthPerCell * ModelSizes.BalanceCells(def); // 0.37: the 0.36 footprint (bigger buildings, same balance)
     }
 
     public static float MaxHealth(Building b)

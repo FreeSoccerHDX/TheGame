@@ -13,7 +13,7 @@ namespace Gnomeworks.World;
 /// </summary>
 public sealed partial class WorldGenerator
 {
-    /// <summary>Stored in every save; bump when the output for a seed changes (a saved world of another version gets the new ground, Main.AdoptTerrain).</summary>
+    /// <summary>Stored in every save; bump when the output for a seed changes (a saved world of another version gets the new ground, GameAuthority.AdoptNewGround).</summary>
     public const int Version = 4;
 
     // Ground material layers (order = texture array layer = shader weight slot).

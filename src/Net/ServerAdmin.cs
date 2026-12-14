@@ -26,8 +26,10 @@ public sealed class ServerConfig
     public string Name { get; set; } = "Gnomeworks Server";
     /// <summary>World loaded (or created) by a dedicated server.</summary>
     public string World { get; set; } = "Server";
-    /// <summary>0.40: map type of a world the server creates: continent, inland_sea or islands (MapTypes); an existing world keeps its own.</summary>
+    /// <summary>Map type of a world the server creates (a key of MapTypes: continent, inland_sea, big_islands, …); an existing world keeps its own.</summary>
     public string MapType { get; set; } = "continent";
+    /// <summary>New worlds of the types two_continents and four_continents: the continents are joined by land bridges.</summary>
+    public bool LandBridges { get; set; } = true;
     public int Port { get; set; } = NetConst.DefaultPort;
     /// <summary>Local address to listen on; "" = all interfaces.</summary>
     public string Bind { get; set; } = "";

@@ -74,42 +74,21 @@ public partial class Main
                 _authority.DebugClearNodes(Enumerable.Range(-9, 21).SelectMany(dz => Enumerable.Range(-9, 21).Select(dx => (cx + dx, cz + dz))));
             SetTourTime(11, WeatherKind.Clear);
 
-            // 1) A 0.39 world with two portals of 3×3; a piece of wall beside A (no room towards +X).
+            // 1) Two portals of 6×3.
             long Put(string id, int x, int z)
             {
                 var b = _session.Buildings.Add(new Building { Def = id, X = x, Z = z, Team = team, Owner = GameSettings.Current.PlayerId });
                 placed.Add(b.Id);
                 return b.Id;
             }
-            long aId = Put(def.Id, ax, az), bId = Put(def.Id, bx, bz), wall = Put(DefenseRules.StoneWall, ax + 3, az + 1);
+            long aId = Put(def.Id, ax, az), bId = Put(def.Id, bx, bz);
             _session.Buildings.Get(aId).PortalHome = bId;
-            int backups0 = WorldBackups.List(folder).Count(b => b.Reason == BuildingSizeRules.BackupReason040);
-            _save.Meta.BuildingSizes = BuildingSizeRules.Version039;
-            async Task Reload()
-            {
-                SaveNow(quiet: true);
-                SaveSystem.WaitForWrites("tour");
-                EnterMenu();
-                await Wait(0.3);
-                LoadWorld(SaveSystem.ListWorlds().First(s => s.FolderPath == folder));
-                await WaitUntil(() => _state == State.Playing, 60);
-                await Wait(1.0);
-                _authority.AllowDebugCommands = true;
-                clock = _authority.Clock;
-            }
-            await Reload();
-            var report = SizeConversion;
             Building A() => _session.Buildings.Get(aId);
             Building B() => _session.Buildings.Get(bId);
-            var af = A()?.GetFootprint() ?? default;
-            var bf = B()?.GetFootprint() ?? default;
-            bool wide = af is { W: 6, D: 3 } && bf is { W: 6, D: 3 } && _session.Buildings.Get(wall) is { } w && !af.Overlaps(w.GetFootprint()) && af.DistanceTo(ax + 1.5, az + 1.5) < 24;
-            bool backup = WorldBackups.List(folder).Count(b => b.Reason == BuildingSizeRules.BackupReason040) == Math.Min(backups0 + 1, WorldBackups.SpecialKept);
-            GD.Print($"[auto] portalgate: 0.39 world loaded: {report}; A {af}, B {bf}, Heimportal kept {A()?.PortalHome == bId}, backup {backup}, new prices kept {A()?.OldPrice == false}, version {_save.Meta.BuildingSizes} ok={wide && report is { Grown: 2, Unplaced: 0 } && A()?.PortalHome == bId && backup && A()?.OldPrice == false && _save.Meta.BuildingSizes == BuildingSizeRules.Version}");
-            await Reload();
-            bool same = SizeConversion == null && A()?.GetFootprint() == af && B()?.GetFootprint() == bf;
-            GD.Print($"[auto] portalgate: loaded again, nothing to convert ok={same}");
-            _session.Buildings.Remove(wall);
+            var af = A().GetFootprint();
+            var bf = B().GetFootprint();
+            bool wide = af is { W: 6, D: 3 } && bf is { W: 6, D: 3 };
+            GD.Print($"[auto] portalgate: A {af}, B {bf} ok={wide}");
             if (!wide) return;
 
             // 2) The model: no coplanar faces, drawn for its size.

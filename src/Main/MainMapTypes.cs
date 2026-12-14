@@ -5,15 +5,17 @@ using Gnomeworks.Game;
 
 namespace Gnomeworks;
 
-// 0.40 map types on the dedicated server: --map=<type> or "mapType" of server.json for a world the server creates.
+// Map types on the dedicated server: --map=<type> / --land-bridges=on|off or "mapType" / "landBridges" of server.json for a
+// world the server creates.
 public partial class Main
 {
     /// <summary>Sets the map type of a new server world; an unknown name is reported and gives a continent, a world too small for the type grows to its minimum.</summary>
-    static void ServerMapType(WorldConfig config, string text)
+    static void ServerMapType(WorldConfig config, string text, string bridges, bool bridgesDefault)
     {
         if (!MapTypes.TryParse(text, out var map))
             GD.PushWarning($"[server] unknown map type '{text}', creating a continent (known: {MapTypes.Keys})");
         config.MapType = MapTypes.Key(map);
+        config.LandBridges = bridges?.Trim().ToLowerInvariant() switch { null or "" => bridgesDefault, "0" or "off" or "false" or "no" => false, _ => true };
         int min = MapTypes.MinSize(map);
         if (config.Width >= min && config.Height >= min) return;
         config.Width = Math.Max(config.Width, min);

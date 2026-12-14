@@ -40,9 +40,7 @@ public partial class Main
         if (authority.EnsureStartWater(team) is > 0 and var water) GD.Print($"[village] old village without water: start water {water} given once"); // 0.13
         InitTech(authority, session, testSites); // 0.12 (MainTech.cs)
         InitTerrain(authority, session, gen); // 0.14 ramps (MainTerrain.cs)
-        ConvertOldTerrain(authority, save); // 0.35: worlds from before the terrain levels, once (MainTerrainMigration.cs)
-        ConvertOldBuildingSizes(authority, save); // 0.37: bigger buildings in worlds from before 0.37, once (MainBuildingSizes.cs)
-        ConvertOldStoneWalls(authority, save); // 0.40: one stone wall instead of two, once (MainStoneWalls.cs)
+        AdoptTerrain(authority, save); // a world of another generator version gets the new ground (MainNewGround.cs)
         if (authority.KeepOldMineVeins() is > 0 and var oldMines) GD.Print($"[village] {oldMines} mines of an older save keep their ore share"); // 0.36 (GameAuthority.Mine.cs)
         InitCaves(authority, session, gen); // 0.16 caves (MainCaves.cs)
         InitFactions(authority, session, gen); // 0.17 NPC factions and settlements (MainFactions.cs)
@@ -51,6 +49,7 @@ public partial class Main
         InitWaypoints(authority, session); // 0.32 map waypoints (MainWaypoints.cs)
         InitClearMarks(authority, session); // 0.39 marked trees and rocks (MainDemolish.cs)
         InitBoats(authority, session, gen); // 0.40 boats (MainBoats.cs)
+        if (NewGround != null) authority.FloatBoatsOnNewGround();
         InitMilitary(authority); // 0.30 military: server log lines (TourMilitary.cs)
         InitRunes(authority, session, save); // 0.16 runes (MainRunes.cs)
         InitHeroSkills(authority); // 0.16 hero progression (MainHeroSkills.cs)

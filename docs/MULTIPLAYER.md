@@ -253,6 +253,6 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
   `UpgradeBuildingCommand`.
 * **Boss:** `BossSlamEvent` hat Art, Blickrichtung und Winkel (Kreis oder Schwung nach vorn).
 * **Nahrung:** `VitalsEvent` meldet die Rest-Sekunden der Heilung durch eine Mahlzeit.
-* **Kartentyp:** steht in der Weltkonfiguration und kommt mit dem Beitritt; `mapType` in der server.json.
+* **Kartentyp und Landbrücken:** stehen in der Weltkonfiguration und kommen mit dem Beitritt (`WorldInfo.MapType`, `WorldInfo.LandBridges`); `mapType` und `landBridges` in der server.json.
 * **Nahkampf:** Gegen laufende Ziele erlaubt der Server 0,8 m mehr Reichweite, weil der Held im Laufen zuschlägt.
 * **Tests:** `mp_test.ps1 -Only heromove40,wall40,fisher40,ships40,cavefight40,economy40,ui40,piles40,maptypes,portals`.

@@ -6,7 +6,7 @@ namespace Gnomeworks.World;
 // 0.37: 3D model of the Kriegsakademie (0.39: 6×6, about 7 m): a stone hall with a slate gable roof, a square corner
 // tower with battlements and a red banner, crossed swords in the gable, a drill yard with straw dummies, a weapon rack
 // and a map table in front. Same conventions as BuildingModels: origin at the footprint centre on the ground, front towards −Z.
-// Drawn for 6×6 cells; BuildingSizeRules.ModelScale scales it for other footprints.
+// Drawn for 6×6 cells; ModelSizes.ModelScale scales it for other footprints.
 public static class WarAcademyModels
 {
     static StandardMaterial3D _wood, _woodDark, _stone, _stoneDark, _slate, _banner, _steel, _gold, _straw, _paper, _glass;

@@ -151,7 +151,7 @@ public partial class ConnectionOverlay : Control
 
     /// <summary>
     /// 0.38: a notice with a short summary on top and detail blocks (bold heading, lines) below, all in the scrolling
-    /// area; "OK" stays below it (e.g. the combined notice after converting an older world, WorldUpgradeNotice).
+    /// area; "OK" stays below it.
     /// </summary>
     public void ShowNotice(string title, string summary, System.Collections.Generic.IEnumerable<(string Heading, System.Collections.Generic.IReadOnlyList<string> Lines)> details)
     {

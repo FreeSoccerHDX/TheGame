@@ -2472,18 +2472,18 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'minimap') {
 
 # ---------------------------------------------------------------- 0.40 map types
 
-# A dedicated server creates an island world ("mapType" of server.json; too small, so it grows to the type's minimum) and a
+# A dedicated server creates two continents without land bridges ("mapType", "landBridges" of server.json; too small, so it grows to the type's minimum) and a
 # second one a Mittelmeer (--map=); each gets one client, whose own generator must make the same ground.
 if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'maptypes') {
     $mapCfg = Join-Path $RunDir 'maptypes_server.json'
-    [IO.File]::WriteAllText($mapCfg, '{ "name": "Inseln", "mapType": "islands" }')
-    foreach ($m in @(@('isl', 'islands', 'Ina', '47', "--config=$mapCfg", '4096x4096'), @('sea', 'inland_sea', 'Sven', '46', '--map=Mittelmeer', '10000x10000'))) {
+    [IO.File]::WriteAllText($mapCfg, '{ "name": "Kontinente", "mapType": "two_continents", "landBridges": false }')
+    foreach ($m in @(@('con', 'two_continents', 'Ina', '47', "--config=$mapCfg", '6000x6000'), @('sea', 'inland_sea', 'Sven', '46', '--map=Mittelmeer', '10000x10000'))) {
         $n = $m[0]
         $tport = Get-FreeUdpPort
         $tStop = Join-Path $RunDir "$($n)_stop.txt"
         $setTS = Write-Settings "$($n)srv" 'Server' "f00000000000000000000000000000$($m[3])"
         $setTC = Write-Settings "$($n)cl" $m[2] "a00000000000000000000000000000$($m[3])"
-        $size = if ($n -eq 'isl') { '3000' } else { '10000' }
+        $size = if ($n -eq 'con') { '3000' } else { '10000' }
         Start-Game "$($n)srv" @('--server', "--world=Map_$n", "--seed=$($m[3])", "--size=$size", "--port=$tport", '--bind=127.0.0.1', $m[4], '--log-map',
             "--saves=$RunDir\$($n)srv_saves", "--settings=$setTS", "--stop-file=$tStop", '--quit-after=300') -Server | Out-Null
         $tReady = Wait-Line "$($n)srv" '^\[server\] ready' 120
@@ -2502,6 +2502,7 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'maptypes') {
         $tCfg = Get-ChildItem "$RunDir\$($n)srv_saves" -Recurse -Filter 'world_config.json' -ErrorAction SilentlyContinue | Select-Object -First 1
         $tText = if ($tCfg) { [IO.File]::ReadAllText($tCfg.FullName) } else { '' }
         Add-Result 'maptypes' "the saved world keeps the type $($m[1])" ([bool]($tText -match ('"' + $m[1] + '"'))) "$($tCfg.FullName)"
+        if ($n -eq 'con') { Add-Result 'maptypes' "the saved world keeps the option landBridges = false" ([bool]($tText -match '"landBridges"\s*:\s*false')) "$($tCfg.FullName)" }
         Test-Errors 'maptypes' @("$($n)srv", "$($n)cl")
     }
 }

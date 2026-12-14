@@ -206,7 +206,7 @@ public static class JobRules
     public static JobCategory CategoryOf(BuildingDef def) => Parse(def?.JobCategory) ?? JobCategory.Food;
 
     /// <summary>Workers that may build on one site at once (bigger sites take more).</summary>
-    public static int SiteWorkers(BuildingDef def) => def == null ? 1 : Math.Clamp((BuildingSizeRules.BalanceCells(def) + 2) / 3, 2, 6); // 0.37: from the 0.36 footprint
+    public static int SiteWorkers(BuildingDef def) => def == null ? 1 : Math.Clamp((ModelSizes.BalanceCells(def) + 2) / 3, 2, 6); // 0.37: from the 0.36 footprint
 
     /// <summary>
     /// Job category of a unit's current order (null = idle or moving). <paramref name="building"/> resolves

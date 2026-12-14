@@ -735,7 +735,7 @@ public partial class Main : Node
                     if (int.TryParse(parts[0], out int w)) config.Width = config.Height = Math.Clamp(w, 2000, 100000);
                     if (parts.Length > 1 && int.TryParse(parts[1], out int h)) config.Height = Math.Clamp(h, 2000, 100000);
                 }
-                ServerMapType(config, _args.Get("map") ?? cfg.MapType); // 0.40 (MainMapTypes.cs)
+                ServerMapType(config, _args.Get("map") ?? cfg.MapType, _args.Get("land-bridges"), cfg.LandBridges); // MainMapTypes.cs
                 save = SaveSystem.CreateWorld(name, config);
                 ModLoader.SaveWorldSelection(save, ModLoader.Profile); // 0.18
                 SaveSystem.Save(save, null, 0);
@@ -938,8 +938,7 @@ public partial class Main : Node
         _loading.FadeOut();
         _hud.Visible = true;
         _world.InputEnabled = !_overlay.IsOpen;
-        ShowTerrainNotice(); // 0.35: once after the terrain conversion (MainTerrainMigration.cs)
-        ShowSizeNotice(); // 0.37: once after the building size conversion (MainBuildingSizes.cs)
+        ShowNewGroundNotice(); // once after the world got new ground (MainNewGround.cs)
         GD.Print($"[game] '{_worldName}' ready after {_loadingTime:0.00} s, {_world.Terrain.NodeCount} tiles{(_net == NetMode.Client ? $" (client of {_client?.Address})" : "")}");
     }
 
@@ -1657,7 +1656,7 @@ public partial class Main : Node
         ("cursor", TourCursor), // 0.13 game cursors (TourCursor.cs)
         ("orders", TourOrders), // 0.13 far placement, ordered workers, target lines, hero work (TourOrders.cs)
         ("terrain", TourTerrain), // 0.13: terraced mountains, flat lowland
-        ("terrain35", TourTerrain35), // 0.35: levels and cliffs, mine snapping into a cliff, conversion of older worlds (TourTerrain35.cs)
+        ("terrain35", TourTerrain35), // 0.35: levels and cliffs, mine snapping into a cliff, new ground for a world of another generator version (TourTerrain35.cs)
         ("buildhint", TourBuildHint), // 0.13: placement hint at the mouse, "Mehr ▾" resource list (TourBuildHint.cs)
         ("menus", TourMenus), // 0.13: world list and server list in the main menu (TourMenus.cs)
         ("animals", TourAnimals), // 0.14 animal husbandry (TourAnimals.cs)
@@ -1666,7 +1665,7 @@ public partial class Main : Node
         ("strike", TourStrike), // 0.32 combat timing: enemy blows land when the swing hits (TourStrike.cs)
         ("defense", TourDefense), // 0.14 walls, gates, towers (TourDefense.cs)
         ("walls", TourWalls), // 0.31 wall joints, stone defence, the hero builds wall lines (TourWalls.cs)
-        ("wall40", TourWall40), // 0.40 one stone wall: old worlds, walking over corner, gate and tower, menu (TourWall40.cs)
+        ("wall40", TourWall40), // 0.40 one stone wall: walking over corner, gate and tower, menu (TourWall40.cs)
         ("ways", TourWays), // 0.37 "Wege und Ebenen": wall walk with stairs, paths, levelling, stone ramp preview (TourWays.cs)
         ("zfight", TourZFight), // 0.40 no flickering surfaces: every building model, wall joint and mine scanned and filmed (TourZFight40.cs)
         ("hut38", TourHut38), // 0.38 clickable Holzfällerhütte with a door, work area radius, picks over every building body, save/load (TourF38.cs)
@@ -1750,11 +1749,11 @@ public partial class Main : Node
         ("display36", TourDisplay36), // 0.36 display feedback: tables in colour, real research totals, progress bars, missing material, Nahrung pro Stück, idle counter, key bar with F2, health rate, sapling pull bar (TourDisplay36.cs)
         ("economy36", TourEconomy36), // 0.36 building priority, switched-off saplings, store levels, reserved upgrade materials, handling time, craft ingredients (TourEconomy36.cs)
         ("portals", TourPortals), // 0.37 portals: build menu, window, trip and fee, Heimportal, workers sent through, no portal near settlements, bandits attack (TourPortals.cs)
-        ("portalgate", TourPortalGate40), // 0.40 portals 6×3: conversion, walking in, warm-up with beams, arrival in front, cancel, day and night (TourPortalGate40.cs)
+        ("portalgate", TourPortalGate40), // 0.40 portals 6×3: walking in, warm-up with beams, arrival in front, cancel, day and night (TourPortalGate40.cs)
         ("camview", TourCameraView37), // 0.37 free camera far from the hero: units there run exactly, move smoothly, no jump on the switch (TourCamera37.cs)
-        ("sizes37", TourSizes37), // 0.37 bigger buildings: a 0.36 village converted to the new sizes, 4×4 house close up (TourSizes37.cs)
-        ("sizes39", TourSizes39), // 0.39 Kriegsakademie 6×6, Holzfällerhütte 4×4: a 0.38 world converted on load, models, tab Produktion (TourSizes39.cs)
-        ("dialogs38", TourDialogs38), // 0.38 long dialogs scroll, their button stays on screen: world upgrade notice, error, damaged save, update (TourDialogs38.cs)
+        ("sizes37", TourSizes37), // 0.37 building sizes: models on their footprints, 4×4 house close up (TourSizes37.cs)
+        ("sizes39", TourSizes39), // 0.39 Kriegsakademie 6×6, Holzfällerhütte 4×4: models, tab Produktion (TourSizes39.cs)
+        ("dialogs38", TourDialogs38), // 0.38 long dialogs scroll, their button stays on screen: notice, error, damaged save, update (TourDialogs38.cs)
         ("invplace38", TourInventoryPlace38), // 0.38 the inventory stands at the same place for every menu that opens it (TourDialogs38.cs)
         ("materials39", TourMaterials39), // 0.39 payments from store + backpack, builders with full hands (TourMaterials39.cs)
         ("demolish39", TourDemolish39), // 0.39 demolish tool: Entf, the hero walks to far buildings, marked trees and rocks, workers clear them (TourDemolish39.cs)
@@ -1764,7 +1763,7 @@ public partial class Main : Node
         ("ships40", TourShips40), // 0.40 boats, harbour, piers, voyages (TourShips40.cs)
         ("mine38", TourMine38), // 0.38 mine exterior set into the wall, solid rock fill, gap check, workers still mine (TourMine38.cs)
         ("loading39", TourLoading39), // 0.39 loading screen at once, steps off the main thread, double click, Esc, cancel, new world (TourLoading39.cs)
-        ("maptypes", TourMapTypes), // 0.40 map types: dialog with live preview, a Mittelmeer and two Inselwelt worlds, raid over the sea (TourMapTypes.cs)
+        ("maptypes", TourMapTypes), // map types: dialog with live preview, worlds of every type, option Landbrücken, raid over the sea (TourMapTypes.cs)
         ("perf40", TourPerf40), // 0.40 remembered preview checks, a wall line of 24 over several frames, piles drawn in chunks and merged (TourPerf40.cs)
         ("crash39", TourCrash39), // 0.39 report and dialog after a crash; a running second instance is none (TourCrash39.cs)
         ("ui40", TourUi40), // 0.40 free camera clicks, far windows look-only, "Rausholen", menu order and tags, arrows (TourUi40.cs)

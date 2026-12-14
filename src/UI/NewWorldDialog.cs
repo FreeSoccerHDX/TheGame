@@ -10,10 +10,11 @@ namespace Gnomeworks.UI;
 /// <param name="Events">0.18 world option "Ereignisse" as an EventIntensities key ("off", "rare", "normal", "often").</param>
 /// <param name="SeasonDays">0.19 world option "Jahreszeiten": game days per season.</param>
 /// <param name="WorkerStart">0.30 world option "Arbeiter-Intelligenz": the workers' level at the start (0..2, default 2).</param>
-/// <param name="MapType">0.40 world option "Kartentyp" as a MapTypes key.</param>
+/// <param name="LandBridges">World option "Landbrücken" of the types with several continents.</param>
+/// <param name="MapType">World option "Kartentyp" as a MapTypes key.</param>
 public sealed record NewWorldRequest(string Name, string SeedText, int Width, int Height, bool Needs = false, string Enemies = "normal", Gnomeworks.Game.ModSelection Mods = null,
     string Events = "normal", int SeasonDays = Gnomeworks.Game.SeasonRules.DefaultSeasonDays, int WorkerStart = Gnomeworks.Game.IntelligenceRules.BaseLevel,
-    string MapType = "continent");
+    string MapType = "continent", bool LandBridges = true);
 
 /// <summary>Create-world form: name, seed, size presets or separate width/height (K36).</summary>
 public partial class NewWorldDialog : Control
@@ -236,7 +237,8 @@ public partial class NewWorldDialog : Control
         _name.Text = suggestedName;
         _seed.Text = "";
         _emptySeed = RandomSeed(); // 0.40
-        _map.Select(Gnomeworks.Game.MapType.Continent); // 0.40
+        _map.Select(Gnomeworks.Game.MapType.Continent);
+        _map.LandBridges = true;
         _size.Select(DefaultPreset);
         ApplyPreset(DefaultPreset);
         _needs.ButtonPressed = false;
@@ -252,9 +254,10 @@ public partial class NewWorldDialog : Control
     }
 
     /// <summary>Used by the automated test run (<paramref name="needs"/>: hunger and thirst, on for the tour's vitals checks).</summary>
-    public void Fill(string name, string seed, int preset, bool needs = true, Gnomeworks.Game.MapType map = Gnomeworks.Game.MapType.Continent)
+    public void Fill(string name, string seed, int preset, bool needs = true, Gnomeworks.Game.MapType map = Gnomeworks.Game.MapType.Continent, bool landBridges = true)
     {
-        _map.Select(map); // 0.40
+        _map.Select(map);
+        _map.LandBridges = landBridges;
         _needs.ButtonPressed = needs;
         _name.Text = name;
         _seed.Text = seed;
@@ -287,7 +290,7 @@ public partial class NewWorldDialog : Control
                 ? Gnomeworks.Game.EventIntensities.All[_events.Selected] : Gnomeworks.Game.EventIntensities.Normal, // 0.18
             SeasonLengths[Math.Clamp(_seasons.Selected, 0, SeasonLengths.Length - 1)].Days, // 0.19
             WorkerStarts[Math.Clamp(_workerStart.Selected, 0, WorkerStarts.Length - 1)], // 0.30
-            Gnomeworks.Game.MapTypes.Key(_map.Selected))); // 0.40
+            Gnomeworks.Game.MapTypes.Key(_map.Selected), _map.LandBridges));
     }
 
     void ApplyPreset(int index)

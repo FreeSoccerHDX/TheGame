@@ -8,7 +8,7 @@ using Gnomeworks.World;
 namespace Gnomeworks.UI;
 
 /// <summary>
-/// 0.40, right column of "Neue Welt": choice of the map type with its description and a picture of the world that would be
+/// Right column of "Neue Welt": choice of the map type with its description and a picture of the world that would be
 /// created with the current seed and size (<see cref="WorldPreview"/>, the start as a red dot). The picture is drawn on a
 /// worker thread a moment after the last change, so typing and the menu never wait for it.
 /// </summary>
@@ -24,10 +24,11 @@ public partial class MapTypeBox : VBoxContainer
     public event Action Changed;
 
     readonly OptionButton _type;
+    readonly CheckBox _bridges;
     readonly TextureRect _picture;
     readonly Label _hint, _text;
     CancellationTokenSource _cts;
-    (int Seed, int Width, int Height, MapType Type)? _wanted, _shown;
+    (int Seed, int Width, int Height, MapType Type, bool Bridges)? _wanted, _shown;
     double _wait;
     bool _running;
 
@@ -45,6 +46,11 @@ public partial class MapTypeBox : VBoxContainer
         }
         _type.ItemSelected += _ => OnType();
         AddChild(_type);
+        _bridges = new CheckBox { Name = "LandBridges", Text = "Landbrücken", ButtonPressed = true, FocusMode = FocusModeEnum.None };
+        _bridges.AddThemeFontSizeOverride("font_size", 17);
+        _bridges.TooltipText = "An: Schmale Landbrücken verbinden die Kontinente. Aus: Andere Kontinente erreichst du nur mit dem Boot.";
+        _bridges.Toggled += _ => Changed?.Invoke();
+        AddChild(_bridges);
 
         var frame = new PanelContainer { CustomMinimumSize = new Vector2(Side + 4, Side + 4), SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
         frame.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.07f, 0.17f, 0.33f), 6, new Color(1, 1, 1, 0.12f), 1, 2, 2));
@@ -79,8 +85,19 @@ public partial class MapTypeBox : VBoxContainer
         OnType();
     }
 
+    /// <summary>The option "Landbrücken" (only offered for the types with several continents).</summary>
+    public bool LandBridges
+    {
+        get => _bridges.ButtonPressed;
+        set => _bridges.ButtonPressed = value;
+    }
+
     void OnType()
     {
+        // Types without the option keep its room: the dialog does not jump.
+        bool offer = MapTypes.HasLandBridges(Selected);
+        _bridges.Modulate = offer ? Colors.White : Colors.Transparent;
+        _bridges.MouseFilter = offer ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
         _text.Text = MapTypes.Description(Selected);
         _type.TooltipText = MapTypes.Description(Selected);
         Changed?.Invoke();
@@ -89,7 +106,7 @@ public partial class MapTypeBox : VBoxContainer
     /// <summary>Asks for the picture of this world; nothing happens while it is the one shown.</summary>
     public void Show(int seed, int width, int height)
     {
-        var want = (seed, width, height, Selected);
+        var want = (seed, width, height, Selected, LandBridges || !MapTypes.HasLandBridges(Selected));
         if (_wanted == want && _shown != want) return;
         _wanted = want;
         if (_shown == want)
@@ -120,13 +137,13 @@ public partial class MapTypeBox : VBoxContainer
         if (_wait <= 0) Render(_wanted.Value);
     }
 
-    async void Render((int Seed, int Width, int Height, MapType Type) want)
+    async void Render((int Seed, int Width, int Height, MapType Type, bool Bridges) want)
     {
         _running = true; // one at a time; the next one starts when the cancelled one has stopped
         var cts = _cts = new CancellationTokenSource();
         try
         {
-            var gen = await Task.Run(() => new WorldGenerator(want.Seed, want.Width, want.Height, want.Type));
+            var gen = await Task.Run(() => new WorldGenerator(want.Seed, want.Width, want.Height, want.Type, want.Bridges));
             var rgb = await Task.Run(() => WorldPreview.Render(gen, Px, cts.Token));
             if (!IsInstanceValid(this)) return;
             if (rgb == null || cts.IsCancellationRequested) return;
@@ -160,7 +177,7 @@ public partial class MapTypeBox : VBoxContainer
 
     // Tests (tour step "maptypes").
     internal bool PictureReady => _shown != null && _shown == _wanted;
-    internal string ShownText => _shown is { } s ? $"{MapTypes.Key(s.Type)} {s.Seed} {s.Width}x{s.Height}" : "-";
+    internal string ShownText => _shown is { } s ? $"{MapTypes.Key(s.Type)} {s.Seed} {s.Width}x{s.Height}{(s.Bridges ? "" : " sea")}" : "-";
     internal string Description => _text.Text;
     internal Image Picture => (_picture.Texture as ImageTexture)?.GetImage();
 }

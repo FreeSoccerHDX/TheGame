@@ -102,7 +102,7 @@ public partial class Main
             await Shot(dir, "gelaende35_mine");
             GD.Print(Invariant($"[auto] terrain35: mine snapped {(snap is { } s ? $"to ({s.X}, {s.Z}) turn {s.Rotation}, face {s.Rise:0.0} m" : "nowhere")}, placed #{mine?.Id.ToString() ?? "-"} ({problem ?? "ok"}), set {faceRise:0.0} m into the rock ok={snap != null && mine != null && mine.Rotation == snap.Value.Rotation && faceRise >= MineRules.MinFaceRise}"));
 
-            // 3) An "older" world: a worker on the cliff face, generator version 2 in the save, reload.
+            // 3) A world of another generator version: a worker on the cliff face, a felled tree, the version in the save changed, reload.
             double faceX = c.X, faceZ = c.Z;
             float steepest = 0f;
             for (double d = 0; d <= 7; d += 0.25)
@@ -127,24 +127,25 @@ public partial class Main
                 _authority.Units.Touch(worker);
             }
             string folder = _save.FolderPath;
-            int backupsBefore = WorldBackups.List(folder, false).Count(b => b.Reason == TerrainMigrationRules.BackupReason);
+            var tree = new ResourceId(ResourceKind.Tree, 1, 1);
+            _authority.Changes.ApplyState(tree, new ResourceState(0, 3, NodeStatus.Depleted, _authority.Changes.Now));
             SaveNow(quiet: true);
             SaveSystem.WaitForWrites("tour");
             string metaPath = Path.Combine(folder, "metadata.json");
-            File.WriteAllText(metaPath, File.ReadAllText(metaPath).Replace($"\"generatorVersion\": {WorldGenerator.Version}", "\"generatorVersion\": 2"));
+            File.WriteAllText(metaPath, File.ReadAllText(metaPath).Replace($"\"generatorVersion\": {WorldGenerator.Version}", "\"generatorVersion\": 1"));
             EnterMenu();
             await Wait(0.3);
             var old = SaveSystem.ListWorlds().First(sv => sv.FolderPath == folder);
-            bool wasOld = old.Meta.GeneratorVersion == 2;
+            bool wasOld = old.Meta.GeneratorVersion == 1;
             LoadWorld(old);
             await WaitUntil(() => _state == State.Playing, 60);
-            await Wait(1.0);
-            var report = TerrainConversion;
+            await Wait(0.3);
+            var report = NewGround;
+            bool forgotten = !_authority.Changes.TryGet(tree, out _);
             var w2 = _authority?.Units.Get(wid);
             var mineNow = mine != null ? _session.Buildings.Get(mine.Id) : null;
             bool inFill = w2 != null && mineNow != null && MineBodyRules.InBody(mineNow, BuildingDatabase.Get(mineNow.Def), _authority.GroundAt, w2.X, w2.Z, UnitRules.Radius); // 0.38: never left in the rock fill
-            bool moved = w2 != null && TerrainMigrationRules.Standable(_authority.GroundAt, w2.X, w2.Z) && !inFill;
-            var backup = WorldBackups.List(folder, false).Where(b => b.Reason == TerrainMigrationRules.BackupReason).ToList();
+            bool moved = w2 != null && StandSpots.Standable(_authority.GroundAt, w2.X, w2.Z) && !inFill;
             var mine2 = mine != null ? _session.Buildings.Get(mine.Id) : null;
             bool padFlat = false;
             if (mine2 != null)
@@ -152,15 +153,15 @@ public partial class Main
                 var f = mine2.GetFootprint();
                 padFlat = Mathf.Abs(_authority.GroundAt(f.X0 + 0.5, f.Z0 + 0.5) - _authority.GroundAt(f.X1 - 0.5, f.Z1 - 0.5)) < 0.05f;
             }
-            GD.Print(Invariant($"[auto] terrain35: older world (generator 2: {wasOld}) converted: {report?.ToString() ?? "no"}; backup {backup.LastOrDefault()?.FileName ?? "-"}; worker off the face {moved} ({w2?.X:0.0}, {w2?.Z:0.0}, in the mine's rock fill {inFill}); mine on a flat pad {padFlat}; save now generator {_save?.Meta.GeneratorVersion} ok={wasOld && report != null && report.Pads >= 1 && backup.Count > backupsBefore && moved && padFlat && _save?.Meta.GeneratorVersion == WorldGenerator.Version}"));
-            if (report != null)
-            {
-                ShowUpgradeNotice(new[] { TerrainMigrationRules.Section(report, backup.LastOrDefault()?.FileName) }); // 0.38 combined notice
-                await Wait(0.4);
-                await Shot(dir, "gelaende35_hinweis");
-                OnOverlayAcknowledged();
-            }
-            // A second load does not convert again.
+            GD.Print(Invariant($"[auto] terrain35: world of generator 1 ({wasOld}) on the new ground: {report?.ToString() ?? "no"}; worker off the face {moved} ({w2?.X:0.0}, {w2?.Z:0.0}, in the mine's rock fill {inFill}); mine on a flat pad {padFlat}; felled tree forgotten {forgotten}; save now generator {_save?.Meta.GeneratorVersion} ok={wasOld && report is { Pads: >= 1 } && moved && padFlat && forgotten && _save?.Meta.GeneratorVersion == WorldGenerator.Version}"));
+            _newGroundNotice = report != null;
+            ShowNewGroundNotice(always: true);
+            await Wait(0.4);
+            await Shot(dir, "gelaende35_hinweis");
+            bool told = _overlay.IsOpen && _overlay.ShownText.Contains("Landschaft");
+            OnOverlayAcknowledged();
+            GD.Print($"[auto] terrain35: the player reads one notice {told}, then plays {!_overlay.IsOpen} ok={told && !_overlay.IsOpen}");
+            // A second load changes nothing.
             SaveNow(quiet: true);
             SaveSystem.WaitForWrites("tour");
             EnterMenu();
@@ -168,8 +169,7 @@ public partial class Main
             LoadWorld(SaveSystem.ListWorlds().First(sv => sv.FolderPath == folder));
             await WaitUntil(() => _state == State.Playing, 60);
             await Wait(0.8);
-            int backupsAfter = WorldBackups.List(folder, false).Count(b => b.Reason == TerrainMigrationRules.BackupReason);
-            GD.Print($"[auto] terrain35: loaded again, converted again {TerrainConversion != null}, new backups {backupsAfter - backup.Count} ok={TerrainConversion == null && backupsAfter == backup.Count}");
+            GD.Print($"[auto] terrain35: loaded again, new ground again {NewGround != null} ok={NewGround == null}");
         }
         catch (Exception e)
         {

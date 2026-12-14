@@ -36,7 +36,7 @@ public static class MapTypes
     /// <summary>Smallest side (m) of a world of this type: the sea at the edge and the shape itself need room.</summary>
     public static int MinSize(MapType t) => t switch
     {
-        MapType.Continent => 1024,
+        MapType.Continent => 2048,
         MapType.BigIslands or MapType.MountainValleys or MapType.TwoContinents => 6000,
         MapType.FourContinents => 8000,
         _ => 4096,

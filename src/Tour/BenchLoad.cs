@@ -62,7 +62,7 @@ public partial class Main
 
             // Generation: the generator, the spawn search and the settlement search (what a new world does first).
             long g0 = Stopwatch.GetTimestamp();
-            var gen = new WorldGenerator(o.Seed, o.WorldSize, o.WorldSize, MapTypes.Parse(_args.Get("map"))); // 0.40: --map=islands
+            var gen = new WorldGenerator(o.Seed, o.WorldSize, o.WorldSize, MapTypes.Parse(_args.Get("map"))); // --map=small_islands
             var spawn = gen.FindSpawn();
             int sites = gen.Factions.Sites.Count;
             int caves = gen.Caves.Sites.Count;

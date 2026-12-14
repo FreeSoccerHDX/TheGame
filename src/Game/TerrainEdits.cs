@@ -14,7 +14,7 @@ namespace Gnomeworks.Game;
 // construction site is still being worked on) only show as an outline. The store keeps the list,
 // persists it (entities/terrain.json) and is mirrored to clients (snapshot + TerrainEditEvent).
 // 0.35: kind "pad" (PadRules) flattens the ground under a building to one height with a soft edge; the terrain
-// conversion of older worlds (TerrainMigration) puts one under every building that stood before the levels.
+// new ground of a world (GameAuthority.AdoptNewGround) puts one under every building.
 
 /// <summary>One change of the ground height (see the file header). Treated as immutable once stored: change a <see cref="Clone"/>.</summary>
 public sealed class TerrainEdit

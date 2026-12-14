@@ -11,16 +11,14 @@ using Gnomeworks.UI;
 namespace Gnomeworks;
 
 // 0.39: Kriegsakademie 6×6, Holzfällerhütte 4×4, doubled wood prices, Förster and Werkzeugmacher in "Produktion":
-// single-player tour step and multiplayer step "sizes39" (group in tools/mp_test.ps1). Rules in src/Game/BuildingSizes.cs
-// and BuildPrices39.cs, conversion in src/Net/GameAuthority.BuildingSizes.cs and MainBuildingSizes.cs.
+// single-player tour step and multiplayer step "sizes39" (group in tools/mp_test.ps1). Rules in src/Game/ModelSizes.cs
+// and BuildPrices39.cs.
 public partial class Main
 {
     /// <summary>
-    /// Tour step "sizes39" (list workers,village before it). A Kriegsakademie with a path at its door and a Holzfällerhütte
-    /// stand where a 0.38 world has them; the world is saved with the 0.38 size version and loaded: both grow around their
-    /// centre, once (a second load changes nothing), with a backup, the path's cells go, and old buildings give the old wood
-    /// back. Pictures of both models ("sizes39_academy", "…_side", "sizes39_hut", "…_side"), the notice, and the tab
-    /// "Produktion" at 1280×720 and at 125 % UI scale. Prints "[auto] sizes39: … ok=…".
+    /// Tour step "sizes39" (list workers,village before it): pictures of the Kriegsakademie 6×6 and the Holzfällerhütte 4×4
+    /// ("sizes39_academy", "…_side", "sizes39_hut", "…_side") and the tab "Produktion" at 1280×720 and at 125 % UI scale.
+    /// Prints "[auto] sizes39: … ok=…".
     /// </summary>
     async Task TourSizes39(string dir)
     {
@@ -35,10 +33,9 @@ public partial class Main
             var p = _world.Player;
             var adef = BuildingDatabase.Get(WarAcademyRules.WarAcademy);
             var hdef = BuildingDatabase.Get(ForestryRules.WoodcutterHut);
-            string folder = _save?.FolderPath;
-            if (folder == null || SizesArea(p.WorldX + 30, p.WorldZ) is not { } area)
+            if (SizesArea(p.WorldX + 30, p.WorldZ) is not { } area)
             {
-                GD.Print($"[auto] sizes39: setup (save folder {folder != null}, open ground) ok=False");
+                GD.Print($"[auto] sizes39: setup (open ground) ok=False");
                 return;
             }
             int gx = (int)Math.Floor(area.X) - 8, gz = (int)Math.Floor(area.Z);
@@ -54,39 +51,12 @@ public partial class Main
                 return b;
             }
 
-            // 1) The origins of a 0.38 world (3×3 each), three path cells at the academy's old door; saved as a 0.38 world.
-            long academy = Put(adef.Id, gx, gz).Id, hut = Put(hdef.Id, gx + 10, gz).Id;
-            var paths = Enumerable.Range(0, 3).Select(i => Put(WayRules.Path, gx + i, gz - 1).Id).ToList();
-            long farPath = Put(WayRules.Path, gx + 1, gz - 6).Id;
-            _world.TeleportPlayer(gx + 6.5, gz + 1.5);
-            int backups0 = WorldBackups.List(folder).Count(b => b.Reason == BuildingSizeRules.BackupReason039);
-            _save.Meta.BuildingSizes = BuildingSizeRules.Version037;
-            async Task Reload()
-            {
-                SaveNow(quiet: true);
-                SaveSystem.WaitForWrites("tour");
-                EnterMenu();
-                await Wait(0.3);
-                LoadWorld(SaveSystem.ListWorlds().First(s => s.FolderPath == folder));
-                await WaitUntil(() => _state == State.Playing, 60);
-                await Wait(1.0);
-                p = _world.Player;
-            }
-            await Reload();
-            var report = SizeConversion;
-            var af = _session.Buildings.Get(academy)?.GetFootprint() ?? default;
-            var hf = _session.Buildings.Get(hut)?.GetFootprint() ?? default;
-            bool sizes = af == new Footprint(gx - 2, gz - 2, 6, 6) && hf == new Footprint(gx + 9, gz - 1, 4, 4);
-            bool pathsOk = paths.All(id => _session.Buildings.Get(id) == null) && _session.Buildings.Get(farPath) != null;
-            bool backup = WorldBackups.List(folder).Count(b => b.Reason == BuildingSizeRules.BackupReason039) == Math.Min(backups0 + 1, WorldBackups.SpecialKept);
-            bool marked = _session.Buildings.Get(academy)?.OldPrice == true && BuildPriceRules.Refund(_session.Buildings.Get(academy), adef).First(c => c.Item == "item.wood").Amount == 50;
-            bool version = _save.Meta.BuildingSizes == BuildingSizeRules.Version;
-            GD.Print($"[auto] sizes39: 0.38 world loaded: {report}; academy {af}, hut {hf}, paths under it gone {pathsOk}, backup {backup}, old price kept {marked}, version {_save.Meta.BuildingSizes} ok={report is { Unplaced: 0 } && sizes && pathsOk && backup && marked && version}");
-            await Reload();
-            bool same = SizeConversion == null && _session.Buildings.Get(academy)?.GetFootprint() == af && _session.Buildings.Get(hut)?.GetFootprint() == hf;
-            GD.Print($"[auto] sizes39: loaded again: no second conversion {SizeConversion == null}, same places {same} ok={same}");
+            long academy = Put(adef.Id, gx - 2, gz - 2).Id, hut = Put(hdef.Id, gx + 9, gz - 1).Id;
+            var af = _session.Buildings.Get(academy).GetFootprint();
+            var hf = _session.Buildings.Get(hut).GetFootprint();
+            GD.Print($"[auto] sizes39: academy {af}, hut {hf} ok={af is { W: 6, D: 6 } && hf is { W: 4, D: 4 }}");
 
-            // 2) The models from the front (door) and from the side, the hero beside the door for the scale.
+            // 1) The models from the front (door) and from the side, the hero beside the door for the scale.
             async Task Look(Footprint f, string name, float zoom)
             {
                 _world.TeleportPlayer(f.X1 + 0.8, f.Z0 - 1.4);
@@ -106,11 +76,7 @@ public partial class Main
             var scales = new[] { academy, hut }.Select(id => _world.Buildings.NodeOf(id)?.GetNodeOrNull<Node3D>("Model")?.Scale.X ?? -1f).ToList();
             GD.Print($"[auto] sizes39: models drawn for their size, scale {scales[0]:0.00} / {scales[1]:0.00} ok={scales.All(s => Math.Abs(s - 1f) < 0.01f)}");
 
-            // 3) The short notice of a 0.38 world and the build menu tab "Produktion", also small and with a bigger UI.
-            ShowUpgradeNotice(new[] { BuildingSizeRules.Section(report ?? BuildingSizeReport.None, "20261212-100000-000_vor-groesse-039.zip", BuildingSizeRules.Version037) });
-            await Frames(3);
-            await Shot(dir, "sizes39_notice");
-            _overlay.Close();
+            // 2) The build menu tab "Produktion", also small and with a bigger UI.
             age0 = _session.Tech.Team(team).Age;
             _session.Tech.Team(team).Age = "age.industry";
             _session.Tech.Raise(team);

@@ -142,7 +142,7 @@ public sealed partial class GameAuthority
             {
                 double a = i * Math.Tau / n, px = x + Math.Cos(a) * d, pz = z + Math.Sin(a) * d;
                 if (mine.DistanceTo(px, pz) < r + 0.1 || InMineFill(px, pz, r)) continue;
-                if (GroundAt != null && !TerrainMigrationRules.Standable(GroundAt, px, pz, WaterLevel)) continue;
+                if (GroundAt != null && !StandSpots.Standable(GroundAt, px, pz, WaterLevel)) continue;
                 var (fx, fz) = FreeSpot(px, pz);
                 if (mine.DistanceTo(fx, fz) < r + 0.1 || InMineFill(fx, fz, r)) continue;
                 return (fx, fz);

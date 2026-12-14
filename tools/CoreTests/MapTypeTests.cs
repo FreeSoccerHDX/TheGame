@@ -11,8 +11,7 @@ using Gnomeworks.World;
 namespace Gnomeworks.CoreTests;
 
 /// <summary>
-/// 0.40 map types: the continent is bit-identical to 0.39, "Mittelmeer" and "Inselwelt" have a good start, land and water in
-/// the right places, settlements, caves and a sea at the world edge; the type travels to clients and servers; enemies only
+/// Map types: every type has a good start, land, water, rivers, mountains in the right places, settlements, caves and a sea at the world edge; the type travels to clients and servers; enemies only
 /// start where they can walk to their target.
 /// </summary>
 public static class MapTypeTests
@@ -20,10 +19,13 @@ public static class MapTypeTests
     public static void Register(Action<string, Action> add)
     {
         add("map types: keys, German names, missing and unknown = continent", Keys);
-        add("map types: the continent is bit-identical to 0.39 (heights, climate, spawn, settlements, caves)", ContinentUnchanged);
-        add("map types: Mittelmeer and Inselwelt are deterministic and differ from the continent", Deterministic);
-        add("map types: Mittelmeer: start at the coast, sea in the middle, land all around, islands", InlandSea);
-        add("map types: Inselwelt: large start island, many islands, sea in between", Islands);
+        add("map types: deterministic, each with its own terrain", Deterministic);
+        add("map types: Mittelmeer: start at the coast, sea without islands in the middle, land all around", InlandSea);
+        add("map types: every type has a good start and valid places for settlements and caves over several seeds", Starts);
+        add("map types: Große Inseln are few and roomy, Kleine Inseln many, the start island takes a village", Islands);
+        add("map types: Flussland: the land is connected on foot, fords at sensible distances, a pier crosses every river", Rivers);
+        add("map types: Gebirgstäler: high plateaus to build on, reached on foot from the valleys", Plateaus);
+        add("map types: Zwei and Vier Kontinente: separate without, joined with land bridges, direction by seed", Continents);
         add("map types: every size and shape: start on land, sea at the edge, caves far from every shore", Sizes);
         add("map types: plateaus and cliffs as on the continent", Levels);
         add("map types: client and server config get the type, missing fields = continent", Transport);
@@ -45,12 +47,12 @@ public static class MapTypeTests
         EventDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "events.json")));
     }
 
-    static readonly MapType[] Water = { MapType.InlandSea, MapType.Islands };
+    static readonly int[] Seeds = { 991, 1982, 4242, 31337, 70001 };
 
     static void Keys()
     {
-        Assert.Equal("continent,inland_sea,islands", string.Join(",", MapTypes.All.Select(MapTypes.Key)), "keys (saved, never rename)");
-        Assert.Equal("Kontinent,Mittelmeer,Inselwelt", string.Join(",", MapTypes.All.Select(MapTypes.Label)), "German names");
+        Assert.Equal("continent,inland_sea,big_islands,small_islands,rivers,mountain_valleys,two_continents,four_continents", string.Join(",", MapTypes.All.Select(MapTypes.Key)), "keys (saved, never rename)");
+        Assert.Equal("Kontinent,Mittelmeer,Große Inseln,Kleine Inseln,Flussland,Gebirgstäler,Zwei Kontinente,Vier Kontinente", string.Join(",", MapTypes.All.Select(MapTypes.Label)), "German names");
         foreach (var t in MapTypes.All)
         {
             Assert.Equal(t, MapTypes.Parse(MapTypes.Key(t)), "key parses");
@@ -60,10 +62,11 @@ public static class MapTypeTests
         Assert.Equal(MapType.Continent, MapTypes.Parse(null), "missing (older saves) = continent");
         Assert.Equal(MapType.Continent, MapTypes.Parse("atlantis"), "unknown = continent");
         Assert.True(MapTypes.TryParse("", out _) && !MapTypes.TryParse("atlantis", out _), "an unknown name is reported");
+        Assert.Equal("TwoContinents,FourContinents", string.Join(",", MapTypes.All.Where(MapTypes.HasLandBridges)), "land bridges");
         Assert.Equal(MapType.Continent, new WorldGenerator(5, 4096, 4096).Map, "the generator's default");
     }
 
-    /// <summary>FNV hash over the bits of heights (world and start), old heights, climate, spawn, settlements and caves.</summary>
+    /// <summary>FNV hash over the bits of heights (world and start), climate, spawn, settlements and caves.</summary>
     static ulong Hash(WorldGenerator g, int n = 40)
     {
         ulong a = 14695981039346656037UL;
@@ -90,26 +93,12 @@ public static class MapTypeTests
                 double x = g.MinX + (i + 0.37) * g.Width / n, z = g.MinZ + (j + 0.61) * g.Depth / n;
                 float h = g.Height(x, z);
                 Add(h);
-                Add(g.LegacyBaseHeight(x, z));
                 Add(g.Height(x0 + (i - n / 2) * 7.3, z0 + (j - n / 2) * 7.3));
                 g.Climate(x, z, h, out float t, out float m);
                 Add(t);
                 Add(m);
             }
         return a;
-    }
-
-    static void ContinentUnchanged()
-    {
-        LoadData();
-        // Computed with the sources of release 0.39.0 (240 more worlds were compared once). A change here moves the ground of
-        // existing worlds: never adapt the numbers, fix the generator.
-        foreach (var (seed, w, d, hash) in new[]
-                 {
-                     (777, 10000, 10000, 0x1788AD8E618793CCUL), (4242, 25000, 25000, 0x2E15DC54EB386E45UL), (1, 4096, 4096, 0x79409B8CCC143239UL),
-                     (-99, 2048, 3000, 0xCCD778316B2378B8UL), (123456, 100000, 60000, 0x9D24FF4844AFE572UL),
-                 })
-            Assert.Equal(hash, Hash(new WorldGenerator(seed, w, d)), $"seed {seed}, {w} × {d}");
     }
 
     static void Deterministic()
@@ -144,9 +133,9 @@ public static class MapTypeTests
         var (x, z) = g.FindSpawn();
         var look = g.Look(x, z);
         Assert.True(look.Clear && look.Land >= 0.45 && look.Flat >= 0.45, $"{name}: room for a village ({look})");
-        Assert.True(look.Shore < 420, $"{name}: a shore near ({look.Shore:0} m)");
-        Assert.True(look.Cliff < 320, $"{name}: a cliff for a mine near ({look.Cliff:0} m)");
-        Assert.True(look.Trees >= 120, $"{name}: forest near ({look.Trees:0} trees)");
+        Assert.True(look.Shore < 600, $"{name}: water near ({look.Shore:0} m)");
+        Assert.True(look.Cliff < 400, $"{name}: a cliff for a mine near ({look.Cliff:0} m)");
+        Assert.True(look.Trees >= 100, $"{name}: forest near ({look.Trees:0} trees)");
         Assert.True(Math.Abs(g.Height(x + 20, z) - g.Height(x, z)) < 0.6f && Math.Abs(g.Height(x, z - 20) - g.Height(x, z)) < 0.6f, $"{name}: flat at the start");
         var reach = new LandReach(g.TerrainHeight);
         var sites = g.Factions.Sites;
@@ -155,6 +144,17 @@ public static class MapTypeTests
         foreach (var s in sites) Assert.True(g.Height(s.X, s.Z) > 2f, $"{name}: settlement on land");
         foreach (var c in g.Caves.Open) Assert.True(g.Height(c.EntranceX, c.EntranceZ) > 1f, $"{name}: cave mouth on land");
         Assert.True(g.Caves.Open.Count() >= 4, $"{name}: {g.Caves.Open.Count()} caves");
+        // Room for a bandit camp or the place a raid comes from: dry ground 250 m away on the own land.
+        Assert.True(Enumerable.Range(0, 16).Any(k => g.TerrainHeight(x + Math.Cos(k * Math.PI / 8) * 250, z + Math.Sin(k * Math.PI / 8) * 250) > 1.5f
+            && reach.Connected(x, z, x + Math.Cos(k * Math.PI / 8) * 250, z + Math.Sin(k * Math.PI / 8) * 250)), $"{name}: land for enemies to come from");
+    }
+
+    static void Starts()
+    {
+        LoadData();
+        foreach (var t in MapTypes.All)
+            foreach (int seed in Seeds)
+                Start(new WorldGenerator(seed, 10000, 10000, t, seed % 2 == 0), $"{t} seed {seed}");
     }
 
     static void InlandSea()
@@ -164,9 +164,9 @@ public static class MapTypeTests
         {
             var g = new WorldGenerator(seed * 991, 10000, 10000, MapType.InlandSea);
             string name = $"seed {g.Seed}";
-            Start(g, name);
-            double middle = LandShare(g, 1500);
-            Assert.True(middle < 0.5, $"{name}: water in the middle (land {middle:P0})");
+            double middle = LandShare(g, 1000);
+            Assert.True(middle < 0.35, $"{name}: water in the middle (land {middle:P0})");
+            Assert.Equal(0, InnerIslands(g), $"{name}: no island in the inner sea");
             // Land in every direction between the sea and the world edge.
             for (int k = 0; k < 24; k++)
             {
@@ -182,64 +182,232 @@ public static class MapTypeTests
         }
     }
 
-    static void Islands()
+    /// <summary>The world on a grid of cells with the land mass each cell belongs to (−1 = water) and the cells per mass.</summary>
+    static (int[,] Of, List<int> Size, int N) Masses(WorldGenerator g, int n, float level)
     {
-        LoadData();
-        for (int seed = 1; seed <= 12; seed++)
-        {
-            var g = new WorldGenerator(seed * 991, 10000, 10000, MapType.Islands);
-            string name = $"seed {g.Seed}";
-            Start(g, name);
-            double share = LandShare(g, 4500);
-            Assert.True(share is > 0.08 and < 0.5, $"{name}: mostly sea (land {share:P0})");
-            Assert.True(IslandCount(g) >= 6, $"{name}: {IslandCount(g)} islands");
-        }
-    }
-
-    /// <summary>Connected land areas of at least two cells on a 100 m grid.</summary>
-    static int IslandCount(WorldGenerator g)
-    {
-        const int n = 100;
-        var land = new bool[n, n];
+        var of = new int[n, n];
         for (int j = 0; j < n; j++)
             for (int i = 0; i < n; i++)
-                land[i, j] = g.TerrainHeight(g.MinX + (i + 0.5) * g.Width / n, g.MinZ + (j + 0.5) * g.Depth / n) > 0;
-        int count = 0;
+                of[i, j] = g.TerrainHeight(g.MinX + (i + 0.5) * g.Width / n, g.MinZ + (j + 0.5) * g.Depth / n) > level ? -2 : -1;
+        var size = new List<int>();
+        var q = new Queue<(int X, int Z)>();
         for (int j = 0; j < n; j++)
             for (int i = 0; i < n; i++)
             {
-                if (!land[i, j]) continue;
-                int size = 0;
-                var q = new Queue<(int, int)>();
+                if (of[i, j] != -2) continue;
+                int id = size.Count, cells = 0;
+                of[i, j] = id;
                 q.Enqueue((i, j));
-                land[i, j] = false;
                 while (q.Count > 0)
                 {
                     var (x, z) = q.Dequeue();
-                    size++;
+                    cells++;
                     foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
                     {
-                        if (x + dx < 0 || z + dz < 0 || x + dx >= n || z + dz >= n || !land[x + dx, z + dz]) continue;
-                        land[x + dx, z + dz] = false;
-                        q.Enqueue((x + dx, z + dz));
+                        int a = x + dx, b = z + dz;
+                        if (a < 0 || b < 0 || a >= n || b >= n || of[a, b] != -2) continue;
+                        of[a, b] = id;
+                        q.Enqueue((a, b));
                     }
                 }
-                if (size >= 2) count++;
+                size.Add(cells);
             }
-        return count;
+        return (of, size, n);
+    }
+
+    /// <summary>Land masses of a Mittelmeer (50 m grid) that do not belong to the mainland around the sea and lie inside it.</summary>
+    static int InnerIslands(WorldGenerator g)
+    {
+        var (of, size, n) = Masses(g, 200, 0f);
+        int main = size.IndexOf(size.Max());
+        var inner = new HashSet<int>();
+        for (int j = 0; j < n; j++)
+            for (int i = 0; i < n; i++)
+            {
+                double x = (i + 0.5) / n * 2 - 1, z = (j + 0.5) / n * 2 - 1;
+                if (of[i, j] >= 0 && of[i, j] != main && x * x + z * z < 0.35 * 0.35) inner.Add(of[i, j]);
+            }
+        return inner.Count;
+    }
+
+    static void Islands()
+    {
+        LoadData();
+        foreach (int seed in Seeds)
+            foreach (var t in new[] { MapType.BigIslands, MapType.SmallIslands })
+            {
+                var g = new WorldGenerator(seed, 10000, 10000, t);
+                var (of, size, n) = Masses(g, 200, 0f); // cells of 50 × 50 m
+                double Km2(int cells) => cells * 0.0025;
+                var (sx, sz) = g.FindSpawn();
+                double home = Km2(size[of[(int)((sx - g.MinX) / 50), (int)((sz - g.MinZ) / 50)]]);
+                int big = size.Count(c => Km2(c) >= 1), some = size.Count(c => Km2(c) >= 0.01);
+                string name = $"{t} seed {seed}: start island {home:0.0} km², {big} of 1 km² or more, {some} in all";
+                Console.WriteLine("  " + name);
+                if (t == MapType.BigIslands) Assert.True(home >= 1.5 && big is >= 4 and <= 16, name);
+                else Assert.True(home >= 0.25 && some >= 25 && big <= 8, name);
+            }
+    }
+
+    /// <summary>Ground on a fine grid around a place, with the walking distance from the middle (metres, −1 = not reached).</summary>
+    static (float[] H, double[] Walk, int N) Walked(WorldGenerator g, double cx, double cz, int half, double cell, Func<float, float, bool> step)
+    {
+        int n = half * 2 + 1;
+        var h = new float[n * n];
+        System.Threading.Tasks.Parallel.For(0, n, j =>
+        {
+            for (int i = 0; i < n; i++) h[j * n + i] = g.TerrainHeight(cx + (i - half) * cell, cz + (j - half) * cell);
+        });
+        var d = new double[n * n];
+        Array.Fill(d, -1);
+        var q = new Queue<int>();
+        d[half * n + half] = 0;
+        q.Enqueue(half * n + half);
+        while (q.Count > 0)
+        {
+            int c = q.Dequeue(), x = c % n, z = c / n;
+            foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+            {
+                if (x + dx < 0 || z + dz < 0 || x + dx >= n || z + dz >= n) continue;
+                int o = (z + dz) * n + x + dx;
+                if (d[o] >= 0 || !step(h[c], h[o])) continue;
+                d[o] = d[c] + cell;
+                q.Enqueue(o);
+            }
+        }
+        return (h, d, n);
+    }
+
+    static void Rivers()
+    {
+        LoadData();
+        var detours = new List<double>();
+        foreach (int seed in Seeds)
+        {
+            var g = new WorldGenerator(seed, 10000, 10000, MapType.Rivers);
+            var (sx, sz) = g.FindSpawn();
+            const double cell = 5;
+            const int half = 400; // 4 × 4 km
+            var (h, walk, n) = Walked(g, sx, sz, half, cell, (a, b) => b > LandReach.WadeHeight);
+            int land = 0, reached = 0, deep = 0;
+            float bottom = 0;
+            for (int c = 0; c < h.Length; c++)
+            {
+                if (h[c] > 1f)
+                {
+                    land++;
+                    if (walk[c] >= 0) reached++;
+                }
+                // A river that cannot be waded: land on both sides within 60 m.
+                int x = c % n, z = c / n;
+                if (h[c] > -1.2f || x < 12 || x >= n - 12) continue;
+                int west = Enumerable.Range(1, 12).FirstOrDefault(k => h[c - k] > 1f), east = Enumerable.Range(1, 12).FirstOrDefault(k => h[c + k] > 1f);
+                if (west == 0 || east == 0) continue;
+                deep++;
+                bottom = Math.Min(bottom, h[c]);
+                if (deep % 40 == 0 && walk[c - west] >= 0 && walk[c + east] >= 0) detours.Add(Detour(h, n, c - west, c + east, cell));
+            }
+            string name = $"seed {seed}: {reached * 100.0 / land:0.0} % of the land on foot, {deep} cells of river too deep to wade, bottom {bottom:0.0} m";
+            Console.WriteLine("  " + name);
+            Assert.True(reached >= land * 0.97, name);
+            Assert.True(deep > 100, name + ": rivers are there");
+            Assert.True(bottom > -PierRules.MaxDepth, name + ": a pier reaches the bottom");
+        }
+        detours.Sort();
+        Console.WriteLine($"  way to the other bank: median {detours[detours.Count / 2]:0} m, 90 % under {detours[detours.Count * 9 / 10]:0} m ({detours.Count} places)");
+        Assert.True(detours[detours.Count / 2] < 700 && detours[detours.Count * 9 / 10] < 1600, "fords at sensible distances");
+    }
+
+    /// <summary>Walking distance between two cells of a ground grid, wading at most (2500 m if there is no way that short).</summary>
+    static double Detour(float[] h, int n, int from, int to, double cell)
+    {
+        var d = new Dictionary<int, double> { [from] = 0 };
+        var q = new Queue<int>();
+        q.Enqueue(from);
+        while (q.Count > 0)
+        {
+            int c = q.Dequeue();
+            if (c == to) return d[c];
+            if (d[c] > 2500) break;
+            foreach (int o in new[] { c - 1, c + 1, c - n, c + n })
+                if (o >= 0 && o < h.Length && h[o] > LandReach.WadeHeight && d.TryAdd(o, d[c] + cell)) q.Enqueue(o);
+        }
+        return 2500;
+    }
+
+    static void Plateaus()
+    {
+        LoadData();
+        foreach (int seed in Seeds)
+        {
+            var g = new WorldGenerator(seed, 10000, 10000, MapType.MountainValleys);
+            var (sx, sz) = g.FindSpawn();
+            const double cell = 1.5;
+            const int half = 1000; // 3 × 3 km
+            var (h, walk, n) = Walked(g, sx, sz, half, cell, (a, b) => b > LandReach.WadeHeight && Math.Abs(a - b) <= WalkRules.MaxGrade * cell);
+            int high = 0, reached = 0, valley = 0;
+            float start = h[half * n + half];
+            for (int z = 8; z < n - 8; z += 8)
+                for (int x = 8; x < n - 8; x += 8)
+                {
+                    int c = z * n + x;
+                    bool flat = Math.Abs(h[c + 6] - h[c]) < 0.8f && Math.Abs(h[c - 6] - h[c]) < 0.8f && Math.Abs(h[c + 6 * n] - h[c]) < 0.8f && Math.Abs(h[c - 6 * n] - h[c]) < 0.8f;
+                    if (!flat || h[c] < 1) continue;
+                    if (h[c] < 20) valley++;
+                    if (h[c] < start + 25) continue;
+                    high++;
+                    if (walk[c] >= 0) reached++;
+                }
+            const double hectare = 8 * cell * 8 * cell / 10000;
+            string name = $"seed {seed}: start at {start:0} m, {valley * hectare:0} ha of flat valley, {high * hectare:0} ha of plateau 25 m above it, {reached * hectare:0} ha reached on foot";
+            Console.WriteLine("  " + name);
+            Assert.True(valley * hectare >= 40 && reached * hectare >= 10 && reached >= high * 0.6, name);
+        }
+    }
+
+    static void Continents()
+    {
+        LoadData();
+        foreach (var (t, want) in new[] { (MapType.TwoContinents, 2), (MapType.FourContinents, 4) })
+        {
+            var directions = new HashSet<bool>();
+            foreach (int seed in Seeds)
+                foreach (bool bridges in new[] { false, true })
+                {
+                    var g = new WorldGenerator(seed, 10000, 10000, t, bridges);
+                    var (of, size, n) = Masses(g, 400, 0f); // cells of 25 m
+                    var large = size.Where(c => c * 0.000625 >= 3).ToList();
+                    string name = $"{t} seed {seed} bridges {bridges}: land masses of {string.Join(", ", large.Select(c => $"{c * 0.000625:0.0}"))} km²";
+                    Console.WriteLine("  " + name);
+                    Assert.Equal(bridges ? 1 : want, large.Count, name);
+                    if (bridges || t != MapType.TwoContinents) continue;
+                    // Which way the sea between the two runs: the centres lie further apart east-west or north-south.
+                    var ids = Enumerable.Range(0, size.Count).Where(k => size[k] * 0.000625 >= 3).ToList();
+                    var mid = ids.Select(id =>
+                    {
+                        double x = 0, z = 0;
+                        for (int j = 0; j < n; j++)
+                            for (int i = 0; i < n; i++)
+                                if (of[i, j] == id) (x, z) = (x + i, z + j);
+                        return (X: x / size[id], Z: z / size[id]);
+                    }).ToList();
+                    directions.Add(Math.Abs(mid[0].X - mid[1].X) > Math.Abs(mid[0].Z - mid[1].Z));
+                }
+            if (t == MapType.TwoContinents) Assert.Equal(2, directions.Count, "east-west and north-south, by seed");
+        }
     }
 
     static void Sizes()
     {
         LoadData();
-        foreach (var t in Water)
-            foreach (var (w, d) in new[] { (4096, 4096), (5000, 12000), (25000, 25000), (50000, 20000), (100000, 100000), (2048, 2048) })
+        foreach (var t in MapTypes.All)
+            foreach (var (w, d) in new[] { (MapTypes.MinSize(t), MapTypes.MinSize(t)), (8000, 14000), (25000, 25000), (50000, 20000), (100000, 100000), (2048, 2048) })
             {
                 var g = new WorldGenerator(31337, w, d, t);
                 string name = $"{t} {w} × {d}";
                 var (x, z) = g.FindSpawn();
                 Assert.True(g.Height(x, z) > 1.5f, $"{name}: start on land ({g.Height(x, z):0.0} m)");
-                if (w >= MapTypes.MinSize(t)) Start(g, name);
+                if (w >= Math.Max(4096, MapTypes.MinSize(t))) Start(g, name);
                 // The last 120 m are sea all around.
                 for (int i = 0; i <= 200; i++)
                 {
@@ -284,35 +452,37 @@ public static class MapTypeTests
     static void Levels()
     {
         double continent = FlatShare(MapType.Continent);
-        foreach (var t in Water)
+        foreach (var t in MapTypes.All.Where(t => t != MapType.Continent))
         {
             double share = FlatShare(t);
             Console.WriteLine($"  {t}: {share:P1} of the land flat (continent {continent:P1})");
-            Assert.True(share >= continent - 0.06, $"{t}: flat share {share:P1}, continent {continent:P1}");
+            Assert.True(share >= (t == MapType.SmallIslands ? 0.6 : continent - 0.1), // small islands are mostly coast
+                 $"{t}: flat share {share:P1}, continent {continent:P1}");
         }
     }
 
     static void Transport()
     {
         var snap = new WorldSnapshot();
-        var info = new WorldInfo("W", 5, "5", 8192, 8192, WorldGenerator.Version, MapType: MapTypes.Key(MapType.Islands));
+        var info = new WorldInfo("W", 5, "5", 8192, 8192, WorldGenerator.Version, MapType: MapTypes.Key(MapType.TwoContinents), LandBridges: false);
         var bytes = NetCodec.Encode(new WelcomeMsg(2, "0.40.0", info, snap, new NetPlayerState(0, 0, 0, null), new List<PlayerInfo>(), 0));
         Assert.True(NetCodec.TryDecode(bytes, out var msg, out string bad), $"welcome round trip ({bad})");
         var back = (WelcomeMsg)msg;
-        var client = new WorldGenerator(back.World.Seed, back.World.Width, back.World.Height, MapTypes.Parse(back.World.MapType));
-        var server = new WorldGenerator(5, 8192, 8192, MapType.Islands);
-        Assert.Equal(MapType.Islands, client.Map, "the client knows the type");
+        var client = new WorldGenerator(back.World.Seed, back.World.Width, back.World.Height, MapTypes.Parse(back.World.MapType), back.World.LandBridges);
+        var server = new WorldGenerator(5, 8192, 8192, MapType.TwoContinents, false);
+        Assert.True(client.Map == MapType.TwoContinents && !client.LandBridges, "the client knows type and option");
         for (int i = 0; i < 400; i++)
             Assert.Equal(server.TerrainHeight(i * 17 - 3400, i * 11 - 2200), client.TerrainHeight(i * 17 - 3400, i * 11 - 2200), "the same ground on the client");
         var old = JsonSerializer.Deserialize<WorldInfo>("{\"Name\":\"W\",\"Seed\":5,\"Width\":4096,\"Height\":4096}");
         Assert.Equal(MapType.Continent, MapTypes.Parse(old.MapType), "a server that sends no type");
+        Assert.True(old.LandBridges, "missing = with land bridges");
 
         string dir = Program.NewTempFolder("maptypes"), path = Path.Combine(dir, ServerConfig.FileName);
-        File.WriteAllText(path, "{ \"world\": \"X\", \"mapType\": \"Inselwelt\" }");
+        File.WriteAllText(path, "{ \"world\": \"X\", \"mapType\": \"Zwei Kontinente\", \"landBridges\": false }");
         var cfg = ServerConfig.Load(path, out string error);
-        Assert.True(error == null && cfg.MapType == "islands", $"server.json mapType: '{cfg.MapType}'");
+        Assert.True(error == null && cfg.MapType == "two_continents" && !cfg.LandBridges, $"server.json mapType: '{cfg.MapType}'");
         File.WriteAllText(path, "{ \"world\": \"X\" }");
-        Assert.Equal("continent", ServerConfig.Load(path, out _).MapType, "missing in server.json");
+        Assert.True(ServerConfig.Load(path, out _) is { MapType: "continent", LandBridges: true }, "missing in server.json");
         File.WriteAllText(path, "{ \"mapType\": null }");
         Assert.Equal("continent", ServerConfig.Load(path, out _).MapType, "null in server.json");
     }

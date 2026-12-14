@@ -197,7 +197,7 @@ public partial class Main
             // 5) Pick rays at every drawn part of every grown building type (and turned by 90°).
             int parts = 0, missed = 0, outsideOld = 0;
             var missedTypes = new List<string>();
-            var types = BuildingSizeRules.OldSizes.Keys.Concat(new[] { WarAcademyRules.WarAcademy }).Where(id => BuildingDatabase.Get(id) != null).ToList();
+            var types = ModelSizes.Small.Keys.Concat(new[] { WarAcademyRules.WarAcademy }).Where(id => BuildingDatabase.Get(id) != null).ToList();
             int px0 = hx + 12, pz0 = hz;
             foreach (var id in types)
             foreach (int rot in new[] { 0, 1 })
