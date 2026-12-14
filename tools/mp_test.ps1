@@ -1045,7 +1045,7 @@ function Test-Fisher40([string]$name, [string]$label, [string[]]$others, $world)
 # the toolmaker fetches at the store's front, works hidden inside and carries the tool to the store.
 function Test-Entrances39([string]$name, [string]$label) {
     $s = Get-Line $name '^\[mp\] entrances39: '
-    Add-Result 'entrances39' "$label's archer leaves a turned Schiessstand at its gate; her toolmaker fetches, works inside and brings the tool to the store's front (0.39)" ([bool]("$s" -match 'ok=True')) "$s"
+    Add-Result 'entrances39' "$label's archer leaves a turned Schiessstand at its gate; a carrier brings the material, her toolmaker works inside, the carrier takes the tool to the store's front (0.39)" ([bool]("$s" -match 'ok=True')) "$s"
 }
 
 # Hero movement (0.40, Main.MpHeroMove40): a way round a building from right beside it, a palisade line over the hero, a

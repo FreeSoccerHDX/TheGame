@@ -371,6 +371,13 @@ public partial class Main
             _session.Actions.Send(new JobPriorityCommand("build", JobRules.MaxPriority));
             Bare();
             _session.Actions.Send(new DebugSpawnWorkersCommand(1, sf.CenterX + 2, sf.Z0 - 2.5));
+            // A third worker carries for the shop (sent again and again: the store may be too far for the village's own carriers).
+            await Wait(1);
+            known = _session.Units.All.Select(u => u.Id).ToHashSet();
+            _session.Actions.Send(new DebugSpawnWorkersCommand(1, sf.CenterX - 2, sf.Z0 - 3.5));
+            await WaitFor(() => !InGame || _session.Units.All.Any(u => !known.Contains(u.Id) && u.Kind == UnitRules.Worker), 10);
+            long porter = _session.Units.All.FirstOrDefault(u => !known.Contains(u.Id) && u.Kind == UnitRules.Worker)?.Id ?? 0;
+            void SendPorter() => _session.Actions.Send(new TransportCommand(TransportCommand.Send, shop.Id, new List<long> { porter }));
             Unit Maker() => _session.Units.All.FirstOrDefault(u => u.Order == UnitOrder.Work && u.Target == shop.Id);
             long maker = 0;
             string carry = null, made = null;
@@ -381,7 +388,8 @@ public partial class Main
                 if (!InGame) return true;
                 if (++steps % 600 == 0 && !hidden && _session.Units.Get(cutter) is { } c && UnitRules.HasTool(c, "axe")) Bare(); // took a stocked axe
                 if (Maker() is { } m && maker == 0) maker = m.Id;
-                if (maker == 0 || _session.Units.Get(maker) is not { } u) return false;
+                if (steps % 300 == 0 && _session.Units.Get(porter) is { Order: not UnitOrder.Carry, CarryCount: 0 } && porter != maker) SendPorter();
+                if (maker == 0 || _session.Units.Get(porter) is not { } u) return false;
                 if (u.Carry != carry)
                 {
                     // The load changed: material taken or a tool handed in at the Lager, material brought in or a tool taken at the shop.
@@ -395,11 +403,11 @@ public partial class Main
                     if (tool && u.Carry == null) done = true;
                     carry = u.Carry;
                 }
-                hidden |= u.Activity == UnitActivity.Inside && _session.Buildings.Get(shop.Id)?.Food?.Working == true;
+                hidden |= _session.Units.Get(maker)?.Activity == UnitActivity.Inside && _session.Buildings.Get(shop.Id)?.Food?.Working == true;
                 return done;
             }, 240);
             if (!InGame) return;
-            GD.Print($"[mp] entrances39: turned Schießstand #{range.Id}: queued {queued}, archer trained {trained} at the gate {gate} ({where}); turned Werkzeugmacher #{shop.Id}: toolmaker #{maker} fetched {fetched}, works inside {hidden}, brought {made ?? "-"} to the store {done}, shop door {doorOk}, store front {storeOk} ok={queued && trained && gate && fetched && hidden && done && doorOk && storeOk}");
+            GD.Print($"[mp] entrances39: turned Schießstand #{range.Id}: queued {queued}, archer trained {trained} at the gate {gate} ({where}); turned Werkzeugmacher #{shop.Id}: toolmaker #{maker}, carrier #{porter} fetched {fetched}, works inside {hidden}, brought {made ?? "-"} to the store {done}, shop door {doorOk}, store front {storeOk} ok={queued && trained && gate && fetched && hidden && done && doorOk && storeOk}");
         }
         catch (Exception e)
         {

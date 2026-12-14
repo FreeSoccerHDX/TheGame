@@ -307,15 +307,26 @@ public partial class Main
             await Wait(1);
             int had = _session.Village.Count(team, IronRules.Bar);
             var f = smelter.GetFootprint();
-            _session.Actions.Send(new DebugSpawnWorkersCommand(1, f.CenterX, f.Z0 - 3));
+            _session.Actions.Send(new DebugSpawnWorkersCommand(2, f.CenterX, f.Z0 - 3)); // a smelter and a carrier
             Unit Man() => _session.Units.All.FirstOrDefault(u => u.Order == UnitOrder.Work && u.Target == id);
             string burnt = null;
+            int looks = 0;
+            // The free one is sent as carrier again and again (the store may be too far for the village's own carriers).
+            void Carry()
+            {
+                if (++looks % 300 == 0 && Man() != null && !_session.Units.All.Any(u => u.Order == UnitOrder.Carry && u.PorterAt == id)) _session.Actions.Send(new TransportCommand(TransportCommand.Send, id));
+            }
             bool inside = await WaitFor(() =>
             {
+                Carry();
                 burnt = B()?.BurnItem;
                 return !InGame || Man() is { Activity: UnitActivity.Inside } && B()?.Food?.Working == true && burnt != null;
             }, 300); // the stockpile can be 130 m away (two trips)
-            bool made = await WaitFor(() => !InGame || _session.Village.Count(team, IronRules.Bar) > had, 150);
+            bool made = await WaitFor(() =>
+            {
+                Carry();
+                return !InGame || _session.Village.Count(team, IronRules.Bar) > had;
+            }, 200);
             if (!InGame) return;
             GD.Print(Invariant($"[mp] smelt39: smelter #{id}: settings back from the server {set}, smelts inside {inside} with {burnt ?? "-"}, bars {had} -> {_session.Village.Count(team, IronRules.Bar)} {made} ok={set && inside && burnt == SmeltRules.Sticks && made}"));
             _session.Actions.Send(new JobPriorityCommand("stone", 0));
