@@ -565,6 +565,15 @@ public sealed class CaveWorld
         return h;
     }
 
+    /// <summary>Distance (m) to the nearest open mouth (dunes keep away from it).</summary>
+    public double MouthDistance(double x, double z)
+    {
+        EnsureEntrances();
+        double best = double.MaxValue;
+        foreach (var s in _mouths) best = Math.Min(best, (x - s.EntranceX) * (x - s.EntranceX) + (z - s.EntranceZ) * (z - s.EntranceZ));
+        return Math.Sqrt(best);
+    }
+
     /// <summary>0.31: true where nothing may grow or lie (the pad, the path and the rock face of a mouth).</summary>
     public bool ClearAt(double x, double z)
     {

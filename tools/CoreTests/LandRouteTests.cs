@@ -19,6 +19,7 @@ public static class LandRouteTests
         add("land routes: no way – known at once, with a reason; the job board leaves it alone, a pier opens it", Unreachable);
         add("land routes: a wall in the ford – around over the next one", Walled);
         add("land routes: a pier over a wide river of the generator is walked from end to end", PierAcross);
+        add("land routes: a worker walks over a frozen river of the snow land, near a player and far from all", FrozenRiver);
         add("land routes: cost – 10 000 questions on known ground, pier cells built one by one", Cost);
     }
 
@@ -285,6 +286,49 @@ public static class LandRouteTests
             return u.X > 100;
         });
         Assert.True(u.X > 100 && south > -50, $"through the gate ({u.X:0},{u.Z:0} after {t:0} s)");
+    }
+
+    static void FrozenRiver()
+    {
+        LoadBench.LoadData(Program.DataFolder);
+        var g = new WorldGenerator(4242, 10000, 10000, MapType.Rivers);
+        // A river of the snow land, too deep to wade if it were open, crossed along x; the next ford is far.
+        (int X0, int X1, int Z)? found = null;
+        double open = 0;
+        for (int z = -4600; z < 4600 && found == null; z += 40)
+            for (int x = -4600; x < 4600 && found == null; x += 12)
+            {
+                if (g.Biomes.At(x, z) != Biome.Snow || g.TerrainHeight(x, z) > -2f || !WorldGenerator.IsIce(g.Height(x, z))) continue;
+                int a = x, b = x;
+                while (x - a < 60 && g.TerrainHeight(a, z) < 1.5f) a--;
+                while (b - x < 60 && g.TerrainHeight(b, z) < 1.5f) b++;
+                if (b - a is < 24 or > 90 || Enumerable.Range(0, 14).Any(i => Math.Abs(g.Height(a - i, z) - 2.5f) > 2 || Math.Abs(g.Height(b + i, z) - 2.5f) > 2)) continue;
+                var water = new LandRoutes((px, pz) => g.TerrainHeight(px, pz));
+                var answer = water.Ask(a - 10, z, b + 10, z, true, 0, out var around);
+                open = answer == RouteAnswer.Route ? around.LengthFrom(a - 10, z, b + 10, z) : answer == RouteAnswer.None ? 1e6 : 0;
+                if (open > 400) found = (a, b, z);
+            }
+        Assert.True(found != null, "a frozen river");
+        var (x0, x1, pz0) = found.Value;
+        double direct = x1 - x0 + 20;
+        var ice = new LandRoutes((x, z) => g.Height(x, z));
+        var how = ice.Ask(x0 - 10, pz0, x1 + 10, pz0, true, 0, out var way);
+        double len = how == RouteAnswer.Route ? way.LengthFrom(x0 - 10, pz0, x1 + 10, pz0) : direct;
+        Console.WriteLine($"  river of {x1 - x0} m at {x0}, {pz0}: {how}, {len:0} m over the ice, {open:0} m if it were open");
+        Assert.True(how is RouteAnswer.Straight or RouteAnswer.Route && len < direct * 1.3, $"the coarse way leads over the ice ({how}, {len:0} of {direct:0} m)");
+        foreach (bool far in new[] { false, true })
+        {
+            var a = World(far ? x0 + 4000 : x0 - 14, pz0, (x, z) => g.Height(x, z));
+            var u = a.Units.Get(a.SpawnWorker(1, x0 - 10, pz0));
+            a.Handle(1, new UnitOrderCommand(new List<long> { u.Id }, UnitOrder.Move, x1 + 10, pz0));
+            int onIce = 0;
+            double t = Run(a, 120, () =>
+            {
+                if (WorldGenerator.IsIce(a.GroundAt(u.X, u.Z))) onIce++;
+                return u.X > x1 + 8;
+            }, far);
+            Assert.True(u.X > x1 + 8 && onIce > 0 && t < 60, $"far {far}: over the ice ({u.X:0} of {x1}, {onIce} ticks on it, {t:0} s)");
+        }
     }
 
     static void PierAcross()

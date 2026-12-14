@@ -61,8 +61,8 @@ public partial class Main
             });
             await WaitUntil(() => _authority.WorkersAt(field.Id) > 0, 40);
             var farmer = _authority.Units.All.FirstOrDefault(u => u.Order == UnitOrder.Work && u.Target == field.Id);
-            // 3) The grain grows (sown; a ripe field is harvested and sown again first).
-            await WaitUntil(() => FoodRules.FieldStage(field.Food, _session.Changes.Now) is >= 1 and < FoodRules.RipeStage, 60);
+            // 3) The grain grows (sown; a nearly ripe field is harvested and sown again first: the care takes half a minute).
+            await WaitUntil(() => FoodRules.FieldStage(field.Food, _session.Changes.Now) >= 1 && _session.Changes.Now - field.Food.Sown < FoodRules.GrowSeconds * 0.6, 150);
             int stage = FoodRules.FieldStage(field.Food, _session.Changes.Now);
             GD.Print($"[auto] fieldcare: field #{field.Id}, farmer #{farmer?.Id} employed {_authority.WorkersAt(field.Id) > 0}, stage {stage} ({_authority.FoodStatus(field)}) ok={farmer != null && stage is >= 1 and < FoodRules.RipeStage}");
             if (farmer == null) return;
@@ -73,6 +73,8 @@ public partial class Main
             rig.ZoomTo(8f, 36f);
             rig.SnapToTarget();
             units.Select(new[] { farmer.Id });
+            await Wait(1.5);
+            tended.Clear(); // what he did unseen, far from the hero, is simulated coarsely
             double now0 = _session.Changes.Now, grown0 = now0 - field.Food.Sown;
             var spots = new List<(double X, double Z)>();
             var texts = new HashSet<string>();

@@ -114,7 +114,7 @@ public partial class Hud : Control
         _hint.AddThemeColorOverride("default_color", UiTheme.TextDim);
         hint.AddChild(_hint);
 
-        _toast = UiTheme.Label("", 18, UiTheme.Text, bold: true);
+        _toast = UiTheme.Outlined(UiTheme.Label("", 18, UiTheme.Text, bold: true));
         _toast.SetAnchorsPreset(LayoutPreset.CenterTop);
         _toast.GrowHorizontal = GrowDirection.Both;
         _toast.OffsetTop = 64; // below the resource bar (0.11)

@@ -14,5 +14,8 @@
     <!-- 0.40: the generator also places caves and NPC settlements (Godot-free rules). -->
     <Compile Include="..\..\src\Game\*.cs" Exclude="..\..\src\Game\GameData.cs" LinkBase="Game" />
     <Compile Include="..\..\src\Net\*.cs" LinkBase="Net" />
+    <Compile Include="..\..\src\Core\WorldNames.cs" Link="Core\WorldNames.cs" />
+    <Compile Include="..\..\src\Core\WorldBackups.cs" Link="Core\WorldBackups.cs" />
+    <Compile Include="..\..\src\Core\ReleaseAssets.cs" Link="Core\ReleaseAssets.cs" />
   </ItemGroup>
 </Project>

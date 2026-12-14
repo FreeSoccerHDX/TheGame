@@ -155,6 +155,7 @@ public sealed partial class WorldGenerator
         double amount = w[(int)Gnomeworks.Game.Biome.Desert] * SmoothStep(DuneFrom, 5.5, h);
         if (amount <= 0) return 0f;
         amount *= SmoothStep(0.09, 0.30, _patch.Fbm(x * 0.0021, z * 0.0021, 2));
+        if (amount > 0 && Caves != null) amount *= SmoothStep(18, 40, Caves.MouthDistance(x, z));
         if (amount <= 0) return 0f;
         double p = (x * 0.91 + z * 0.41) / DuneLength + _grove.Fbm(x * 0.006, z * 0.006, 2) * 1.6;
         double f = p - Math.Floor(p);

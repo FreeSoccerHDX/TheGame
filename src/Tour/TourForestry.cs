@@ -309,6 +309,15 @@ public partial class Main
                 var at = Screen();
                 p.AimOverride = at;
                 await Wait(0.3);
+                // A tree may stand before it: look from another side.
+                for (int side = 1; side < 8 && p.HoverSapling != wc; side++)
+                {
+                    rig.RotateTo(0.3f + side * Mathf.Pi / 4);
+                    rig.SnapToTarget();
+                    await Wait(0.6);
+                    p.AimOverride = at = Screen();
+                    await Wait(0.3);
+                }
                 bool hover = p.HoverSapling == wc;
                 string hoverText = $"{p.HoverTitle} – {p.HoverDetail}";
                 await Shot(dir, "forestry_pull_hover");
