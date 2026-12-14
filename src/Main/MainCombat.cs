@@ -16,7 +16,7 @@ public partial class Main
     {
         authority.EnemyMode = EnemyModes.Parse(save.Config.Enemies);
         authority.EnemySpawning = !testSites && !_args.Has("no-enemies");
-        GD.Print($"[combat] enemies {EnemyModes.Key(authority.EnemyMode)}{(save.Config.Enemies == null ? " (old world: peaceful)" : "")}; "
+        GD.Print($"[combat] enemies {EnemyModes.Key(authority.EnemyMode)}{(save.Config.Enemies == null ? " (not set: peaceful)" : "")}; "
             + $"spawning {(authority.EnemySpawning ? "on" : "off (test)")}");
     }
 }

@@ -132,8 +132,6 @@ public sealed class EventData
     public double BaseChance { get; set; } = 0.35;
     /// <summary>A new world has no random event before this many world seconds.</summary>
     public double FirstRollSeconds { get; set; } = 600;
-    /// <summary>0.17 world days of one season; since 0.19 unused (the world's calendar, WorldClock.SeasonDays), kept so old files and mods still read.</summary>
-    public int SeasonDays { get; set; } = 2;
     /// <summary>Entries kept in the event log (open questions are never dropped).</summary>
     public int LogSize { get; set; } = 30;
     /// <summary>Seconds the team has to answer; then the default answer is taken.</summary>
@@ -165,7 +163,6 @@ public static class EventDatabase
         read.Events ??= new List<EventDef>();
         read.CheckSeconds = Math.Max(5, read.CheckSeconds);
         read.BaseChance = Math.Clamp(read.BaseChance, 0, 1);
-        read.SeasonDays = Math.Max(1, read.SeasonDays);
         read.LogSize = Math.Clamp(read.LogSize, 5, 200);
         read.ChoiceSeconds = Math.Max(10, read.ChoiceSeconds);
         read.FollowUpExpireSeconds = Math.Max(10, read.FollowUpExpireSeconds);
@@ -280,7 +277,7 @@ public static class EventRules
     public const string TextOtherClan = "Dieses Ereignis betrifft einen anderen Clan";
 
     /// <summary>
-    /// 0.33: team of an event entry, follow-up or roll (0 = saves before 0.33 and the co-op village: team 1). Every
+    /// 0.33: team of an event entry, follow-up or roll (0 = the co-op village: team 1). Every
     /// clan has its own events (questions, answers, follow-ups, rewards, cooldowns); team 1 keeps the old keys.
     /// </summary>
     public static int TeamOf(int team) => team > 0 ? team : VillageRules.DefaultTeam;
@@ -446,7 +443,7 @@ public sealed class EventEntry
     /// <summary>Id of the first entry of the chain (its own id for a single event).</summary>
     public long Chain { get; set; }
     public string Event { get; set; }
-    /// <summary>0.33: the team (clan) the event happened to (0 = before 0.33: team 1). Only its members see and answer it.</summary>
+    /// <summary>0.33: the team (clan) the event happened to (0 = team 1). Only its members see and answer it.</summary>
     public int Team { get; set; }
     /// <summary>World seconds when it happened.</summary>
     public double Time { get; set; }
@@ -628,7 +625,7 @@ public sealed class WorldEventStore
         public WorldEventsData Events { get; set; } = new();
     }
 
-    /// <summary>Loads entities/worldevents.json (missing file = no events yet: worlds before 0.17).</summary>
+    /// <summary>Loads entities/worldevents.json (missing file = no events yet).</summary>
     public void Load(string entitiesFolder)
     {
         FromFile = false;

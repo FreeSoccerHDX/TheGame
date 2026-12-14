@@ -281,10 +281,8 @@
       ],
       "trainSeconds": 12,
       // 0.12 job board: per-item storage capacity of the team (each storehouse adds storageCap);
-      // food is stored as Nahrung points, so it has its own capacity.
+      // food is limited per food item (bread, apples, …), lower than the other items.
       "storageCap": 200,
-      "foodStorageCap": 1000,
-      // 0.32: food is limited per food item (bread, apples, …), lower than the other items; foodStorageCap is unused.
       "foodItemCap": 60,
       // 0.13: water stock ("Wasser", filled by wells, drunk at the town centre).
       "waterStorageCap": 100,
@@ -306,7 +304,6 @@
       "buildSeconds": 15,
       "dropOff": true,
       "storageCap": 100,
-      "foodStorageCap": 500,
       "foodItemCap": 30,
       "waterStorageCap": 50,
     },

@@ -240,7 +240,7 @@ public static class MilitaryTests
         Assert.Equal(MilitaryRules.MaxHealth(warrior), CombatRules.MaxHealth(warrior), "CombatRules uses the troop health");
         Assert.True(MilitaryRules.AttackReach(MilitaryRules.Get(MilitaryRules.Archer), 0.4, 1.15) > 18, "archer range with research");
         var archer = MilitaryRules.Get(MilitaryRules.Archer);
-        Assert.True(MilitaryRules.NoticeRadius(archer, TroopStance.Hold) >= archer.Range, "hold: notices what it can shoot");
+        Assert.True(MilitaryRules.NoticeRadius(archer, TroopStance.Attack, holding: true) >= archer.Range, "hold: notices what it can shoot");
         Assert.True(MilitaryRules.NoticeRadius(MilitaryRules.Get(MilitaryRules.Warrior), TroopStance.Attack, holding: true) < MilitaryRules.NoticeRadius(MilitaryRules.Get(MilitaryRules.Warrior), TroopStance.Attack), "holding < free"); // 0.34
         Assert.Equal(0.0, MilitaryRules.NoticeRadius(MilitaryRules.Get(MilitaryRules.Warrior), TroopStance.Defend), "0.34: Verteidigen looks for nobody");
         Assert.Equal(2, MilitaryRules.KillXp(bandit), "bandit xp");
@@ -265,7 +265,7 @@ public static class MilitaryTests
         long far = a.SpawnEnemy(CombatRules.Bandit, holder.X + 6, holder.Z + 6, holder.X + 6, holder.Z + 6);
         a.Units.Get(far).Order = UnitOrder.Idle;
         double hx = holder.X, hz = holder.Z;
-        a.CommandTroops(Me, new TroopCommand(troops.Skip(1).Select(u => u.Id).ToList(), "stance", Value: (int)TroopStance.Hold));
+        a.CommandTroops(Me, new TroopCommand(troops.Skip(1).Select(u => u.Id).ToList(), "stance", Value: (int)TroopStance.Defend));
         Run(w, 1);
         Assert.True(Math.Abs(holder.X - hx) < 0.3 && Math.Abs(holder.Z - hz) < 0.3, "hold: stays");
     }
@@ -302,8 +302,8 @@ public static class MilitaryTests
         a.OrderUnits(Me, new UnitOrderCommand(ids, UnitOrder.Gather, 25, 25));
         Assert.Equal(UnitOrder.Move, s1.Order, "soldiers do not gather");
         // Stance.
-        Assert.Equal(2, a.CommandTroops(Me, new TroopCommand(ids, "stance", Value: (int)TroopStance.Defensive)), "stance");
-        Assert.True(s1.Stance == (byte)TroopStance.Defensive && s2.Stance == (byte)TroopStance.Defensive, "defensive");
+        Assert.Equal(2, a.CommandTroops(Me, new TroopCommand(ids, "stance", Value: (int)TroopStance.Defend)), "stance");
+        Assert.True(s1.Stance == (byte)TroopStance.Defend && s2.Stance == (byte)TroopStance.Defend, "defensive");
         // The other player of the same team commands the same troops.
         Assert.Equal(2, a.CommandTroops(Other, new TroopCommand(ids, "stop")), "same team: stop");
         Assert.Equal(2, a.OrderUnits(Other, new UnitOrderCommand(ids, UnitOrder.Move, 26, 30)), "same team: move");
@@ -325,7 +325,7 @@ public static class MilitaryTests
         // Other faction: refused with a notice, units unchanged.
         a.Handle(Other, new DiplomacyCommand("found", Name: "Südmark"));
         var before = (s1.Order, s1.Stance);
-        Assert.Equal(0, a.CommandTroops(Other, new TroopCommand(ids, "stance", Value: (int)TroopStance.Hold)), "foreign stance refused");
+        Assert.Equal(0, a.CommandTroops(Other, new TroopCommand(ids, "stance", Value: (int)TroopStance.Defend)), "foreign stance refused");
         Assert.Equal(MilitaryRules.TextNotYourTroops, w.S.LastNoticeTo(Other), "notice");
         Assert.Equal(0, a.OrderUnits(Other, new UnitOrderCommand(ids, UnitOrder.Move, 0, 0)), "foreign move refused");
         Assert.True((s1.Order, s1.Stance) == before, "unchanged");
@@ -355,7 +355,7 @@ public static class MilitaryTests
         LoadData();
         string sa = Program.NewTempFolder("military_sync"), sb = Program.NewTempFolder("military_capture");
         var units = new UnitStore();
-        var u = units.Add(new Unit { Team = Team, Kind = MilitaryRules.Archer, X = 3, Z = 4, Xp = 9, Stance = (byte)TroopStance.Defensive, Order = UnitOrder.Patrol, PatrolBack = true });
+        var u = units.Add(new Unit { Team = Team, Kind = MilitaryRules.Archer, X = 3, Z = 4, Xp = 9, Stance = (byte)TroopStance.Defend, Order = UnitOrder.Patrol, Patrol = new double[] { 3, 4, 9, 4 }, PatrolIndex = 1 });
         var buildings = new BuildingStore();
         var b = buildings.Add(new Building
         {
@@ -376,7 +376,7 @@ public static class MilitaryTests
         var units2 = new UnitStore();
         units2.Load(sa);
         var back = units2.Get(u.Id);
-        Assert.True(back.Kind == MilitaryRules.Archer && back.Xp == 9 && back.Stance == (byte)TroopStance.Defensive && back.Order == UnitOrder.Patrol && back.PatrolBack, "soldier back");
+        Assert.True(back.Kind == MilitaryRules.Archer && back.Xp == 9 && back.Stance == (byte)TroopStance.Defend && back.Order == UnitOrder.Patrol && back.Patrol?.Length == 4 && back.PatrolIndex == 1, "soldier back");
         var buildings2 = new BuildingStore();
         buildings2.Load(sa);
         var q = buildings2.Get(b.Id).Troops;
@@ -386,9 +386,9 @@ public static class MilitaryTests
         clone.Troops.Queue.Add(MilitaryRules.Archer);
         Assert.Equal(2, b.Troops.Queue.Count, "clone is deep");
         string json = JsonSerializer.Serialize(new Unit { Kind = UnitRules.Worker }, GameJson.Write) + JsonSerializer.Serialize(plain, GameJson.Write);
-        Assert.False(json.Contains("stance") || json.Contains("xp") || json.Contains("patrolBack") || json.Contains("troops") || json.Contains("holding") || json.Contains("patrol"), "workers and other buildings cost nothing: " + json);
+        Assert.False(json.Contains("stance") || json.Contains("xp") || json.Contains("troops") || json.Contains("holding") || json.Contains("patrol"), "workers and other buildings cost nothing: " + json);
         var old = JsonSerializer.Deserialize<Unit>("{\"id\":5,\"team\":1,\"kind\":\"unit.worker\",\"x\":1,\"z\":2}", GameJson.Read);
-        Assert.True(old.Stance == 0 && old.Xp == 0 && !old.PatrolBack && !MilitaryRules.IsSoldier(old), "old units load");
+        Assert.True(old.Stance == 0 && old.Xp == 0 && !MilitaryRules.IsSoldier(old), "old units load");
         // Snapshot carries the queue to clients.
         var w = Setup();
         w.A.Handle(Me, new TrainTroopsCommand(w.Barracks.Id, MilitaryRules.Warrior, 1));

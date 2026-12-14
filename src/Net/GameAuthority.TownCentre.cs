@@ -42,24 +42,6 @@ public sealed partial class GameAuthority
         SyncVillage(team, VillageRules.Water);
     }
 
-    /// <summary>
-    /// 0.13: every village gets the start water (VillageRules.StartStock) once. New villages got it with the
-    /// start stock; an old 0.12 village whose water stock is empty gets it on its first load in 0.13, so a
-    /// thirsty hero is not stuck before the first well works. A flag in the village file makes it one-time.
-    /// Returns the water given (0 = none).
-    /// </summary>
-    public int EnsureStartWater(int team)
-    {
-        if (Village == null || Village.StartWaterGiven(team)) return 0;
-        Village.MarkStartWater(team);
-        if (Village.Count(team, VillageRules.Water) > 0) return 0;
-        int n = VillageRules.StartStock.TryGetValue(VillageRules.Water, out int w) ? w : 0;
-        if (n <= 0) return 0;
-        n = StockAdd(team, VillageRules.Water, n); // 0.15: clamped to the capacity
-        SyncVillage(team, VillageRules.Water);
-        return n;
-    }
-
     /// <summary>True while the player drinks at a town centre (or, 0.31, at a well) (tests).</summary>
     public bool IsDrinkingAtTownCentre(int netId) => _townDrinkers.ContainsKey(netId);
 

@@ -1,7 +1,7 @@
 namespace Gnomeworks.Game;
 
 // 0.18 world option "Ereignisse" (world_config.json "events"): how often random world events are rolled
-// (GameAuthority.EventIntensity scales data/events.json BaseChance). Worlds before 0.18 have no value = Normal.
+// (GameAuthority.EventIntensity scales data/events.json BaseChance). No value = Normal.
 // The scripted test runs keep random events off regardless (Main.InitWorldEvents).
 
 /// <summary>Keys, German labels and chance factors of the world option "Ereignisse".</summary>

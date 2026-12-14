@@ -296,7 +296,7 @@ public sealed class BoatStore
         public SortedDictionary<string, double[]> Stranded { get; set; }
     }
 
-    /// <summary>Loads entities/boats.json (missing file = no boats; worlds before 0.40).</summary>
+    /// <summary>Loads entities/boats.json (missing file = no boats).</summary>
     public void Load(string entitiesFolder)
     {
         FromFile = false;

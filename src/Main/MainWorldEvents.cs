@@ -23,8 +23,8 @@ public partial class Main
         session.WorldEvents ??= new WorldEventStore();
         authority.WorldEvents = session.WorldEvents;
         authority.RandomEvents = _args.Has("random-events") || (!testSites && !_args.Has("no-events"));
-        authority.EventIntensity = EventIntensities.Value(intensity); // 0.18 world option "Ereignisse" (old worlds: Normal)
-        GD.Print(FormattableString.Invariant($"[events] world option Ereignisse: {EventIntensities.Key(intensity)}{(intensity == null ? " (old world: normal)" : "")} x{authority.EventIntensity:0.0}"));
+        authority.EventIntensity = EventIntensities.Value(intensity); // 0.18 world option "Ereignisse" (not set: Normal)
+        GD.Print(FormattableString.Invariant($"[events] world option Ereignisse: {EventIntensities.Key(intensity)}{(intensity == null ? " (not set: normal)" : "")} x{authority.EventIntensity:0.0}"));
         authority.WorldEventFired -= OnWorldEventFired;
         authority.WorldEventFired += OnWorldEventFired;
         authority.WorldEventDecided -= OnWorldEventDecided;

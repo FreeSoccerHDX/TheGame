@@ -190,7 +190,6 @@ public static class TechDatabase
             if (string.IsNullOrWhiteSpace(t.Area)) t.Area = null;
             if (string.IsNullOrWhiteSpace(t.Age)) t.Age = null;
             if (string.IsNullOrWhiteSpace(t.Building)) t.Building = null;
-            t.Building = WarAcademyRules.Redirect(t.Building); // 0.37: military research only in the Kriegsakademie
             t.WorkerLevel = Math.Clamp(t.WorkerLevel, 0, IntelligenceRules.MaxLevel); // 0.36
             result.Add(t);
         }

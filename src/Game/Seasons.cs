@@ -31,7 +31,7 @@ public enum WeatherZone : byte
 public static class SeasonRules
 {
     public const int Spring = 0, Summer = 1, Autumn = 2, Winter = 3;
-    /// <summary>World days of one season in a new world and in worlds older than 0.19.</summary>
+    /// <summary>World days of one season in a world without the setting.</summary>
     public const int DefaultSeasonDays = 3;
     public const int MaxSeasonDays = 60;
 

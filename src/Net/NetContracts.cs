@@ -554,7 +554,7 @@ public sealed record PileUpsertEvent(ItemPile Pile, int DroppedByNetId) : GameEv
 /// <summary>To everybody: a pile is gone.</summary>
 public sealed record PileRemovedEvent(long PileId) : GameEvent;
 /// <summary>To the owner: the complete inventory after a change.</summary>
-/// <remarks>0.34: Gear = the hero's weapon and tool slots (GearRules; null from older servers = unchanged).</remarks>
+/// <remarks>0.34: Gear = the hero's weapon and tool slots (GearRules; null = unchanged).</remarks>
 public sealed record InventorySyncEvent(List<SlotData> Slots, List<SlotData> Gear = null) : GameEvent;
 /// <summary>To the owner: items went into the inventory. <paramref name="From"/> = gathered node, null = picked up from a pile.</summary>
 public sealed record ItemsGainedEvent(string Item, int Count, ResourceId? From) : GameEvent;
@@ -602,7 +602,7 @@ public sealed record UnitPosesEvent(byte[] Data) : GameEvent;
 /// </summary>
 public sealed record VillageEvent(int Team, Dictionary<string, int> Items, int Workers, int Capacity) : GameEvent
 {
-    /// <summary>0.31: soldiers among <see cref="Workers"/> (older hosts send none: 0).</summary>
+    /// <summary>0.31: soldiers among <see cref="Workers"/>.</summary>
     public int Soldiers { get; init; }
 }
 /// <summary>To everybody (0.12): the research state of a team changed (age, researched techs, queue with progress; whole team state).</summary>
@@ -783,37 +783,37 @@ public sealed class WorldSnapshot
     public List<Entity> Entities { get; set; } = new();
     /// <summary>Active data mods of the server (stage 5); the client refuses to join on a mismatch.</summary>
     public List<ModRef> Mods { get; set; }
-    /// <summary>0.18: asset packs of the server's mods (version, content hash); null from older servers = none.</summary>
+    /// <summary>0.18: asset packs of the server's mods (version, content hash); null = none.</summary>
     public List<AssetPackRef> AssetPacks { get; set; }
-    /// <summary>World time and weather (stage 29); null from older servers.</summary>
+    /// <summary>World time and weather (stage 29).</summary>
     public WorldClockSync Clock { get; set; }
     /// <summary>Worker units (0.11).</summary>
     public List<Unit> Units { get; set; } = new();
     /// <summary>Village stockpiles and population of every team (0.11).</summary>
     public List<VillageTeamData> Village { get; set; }
-    /// <summary>Hunger and thirst are on in this world (0.11 world setting); null from older servers = on.</summary>
+    /// <summary>Hunger and thirst are on in this world (0.11 world setting); null = on.</summary>
     public bool? NeedsEnabled { get; set; }
-    /// <summary>Research state of every team (0.12): age, researched techs, queues; null from older servers.</summary>
+    /// <summary>Research state of every team (0.12): age, researched techs, queues.</summary>
     public List<TechTeamData> Tech { get; set; }
-    /// <summary>Terrain edits (0.14: ramps, planned and finished); null from older servers.</summary>
+    /// <summary>Terrain edits (0.14: ramps, planned and finished).</summary>
     public List<TerrainEdit> Terrain { get; set; }
-    /// <summary>Cave states (0.16); null from older servers.</summary>
+    /// <summary>Cave states (0.16).</summary>
     public List<CaveState> Caves { get; set; }
-    /// <summary>0.16: rune slots of the connected heroes; null from older servers.</summary>
+    /// <summary>0.16: rune slots of the connected heroes.</summary>
     public List<HeroRunesEntry> Heroes { get; set; }
-    /// <summary>0.16: experience, skills and equipment of the connected heroes; null from older servers.</summary>
+    /// <summary>0.16: experience, skills and equipment of the connected heroes.</summary>
     public List<HeroProgressEntry> HeroProgress { get; set; }
-    /// <summary>0.17: NPC factions (relations, levels, trades); null from older servers.</summary>
+    /// <summary>0.17: NPC factions (relations, levels, trades).</summary>
     public List<FactionState> Factions { get; set; }
-    /// <summary>0.34: bandit camps (health, destroyed); null from older servers.</summary>
+    /// <summary>0.34: bandit camps (health, destroyed).</summary>
     public List<BanditCamp> Camps { get; set; }
-    /// <summary>0.17: event log and active event buffs; null from older servers.</summary>
+    /// <summary>0.17: event log and active event buffs.</summary>
     public WorldEventsData WorldEvents { get; set; }
-    /// <summary>0.19: player factions, stances, trade offers, PvP setting; null from older servers = everybody team 1.</summary>
+    /// <summary>0.19: player factions, stances, trade offers, PvP setting; null = everybody team 1.</summary>
     public TeamsData Teams { get; set; }
     /// <summary>
     /// 0.20: the guest's interest area when the snapshot was taken (NetInterest.cs): Nodes, Piles and Units hold only
-    /// what lies in these regions, the rest comes with InterestEvents. Null = everything (host-local, older servers).
+    /// what lies in these regions, the rest comes with InterestEvents. Null = everything (host-local).
     /// </summary>
     public List<RegionKey> Interest { get; set; }
 }

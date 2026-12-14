@@ -485,9 +485,9 @@ public sealed class WorldClock
         TotalHours = sync.Hours;
         Frozen = sync.Frozen;
         WeatherOverride = sync.Override;
-        RampFrom = sync.RampFrom; // 0.31: the ramp of an event weather (absent from an older peer = none)
+        RampFrom = sync.RampFrom; // 0.31: the ramp of an event weather (null = none)
         RampSeconds = Math.Max(0, sync.RampSeconds);
-        SeasonDays = sync.SeasonDays; // 0.19 (0 from an older peer = default)
+        SeasonDays = sync.SeasonDays; // 0.19 (0 = default)
     }
 
     /// <summary>Parses "HH:MM" or "H" into hours of the day; null if invalid.</summary>

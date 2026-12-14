@@ -20,7 +20,7 @@ public partial class Main
     /// dotted lines and flags show while placing and for the selected patrolling soldiers. (3) A Fliehen soldier runs from
     /// a bandit. (4) A Kaserne's window shows its rally point (line and flag); "Sammelpunkt versetzen": the hero carries the
     /// flag, a hint follows the mouse, a left click sets it. (5) Archers and a Krieger right-clicked on a watchtower: only
-    /// the archer climbs in; a worker is refused; a worker of an old save in a tower climbs down. Prints
+    /// the archer climbs in; a worker is refused. Prints
     /// "[auto] troopcontrol: … ok=…".
     /// </summary>
     async Task TourTroopControl(string dir)
@@ -209,7 +209,7 @@ public partial class Main
             GD.Print($"[auto] troopcontrol: rally window {windowOpen} flag {rallyFlags} dashes {rallyDashes}, pending {pending}, hero carries the flag {carried}, hint '{rallyHint}', left click moved it {moved}, flag put down {dropped} ok={ok4}");
             rig.ZoomTo(20f, 55f);
 
-            // 5) Towers: only the archer climbs in; a worker is refused; a worker of an old save climbs down.
+            // 5) Towers: only the archer climbs in; a worker is refused.
             var tdef = BuildingDatabase.Get(DefenseRules.Watchtower);
             var tower = _session.Buildings.Add(new Building { Def = tdef.Id, X = (int)gx - 9, Z = (int)gz + 6, Team = team, Owner = owner });
             cleanup.Add(tower.Id);
@@ -245,16 +245,8 @@ public partial class Main
             string crew = _hud.Storage.Tower.CrewText;
             await Shot(dir, "troopcontrol_tower");
             _hud.Storage.Close();
-            // A worker of an old save inside a second tower climbs down.
-            var tower2 = _session.Buildings.Add(new Building { Def = tdef.Id, X = (int)gx - 9, Z = (int)gz - 4, Team = team, Owner = owner });
-            cleanup.Add(tower2.Id);
-            long oldId = _authority.SpawnWorker(team, tower2.X - 1, tower2.Z - 1);
-            spawnedWorkers.Add(oldId);
-            var old = _authority.Units.Get(oldId);
-            (old.Order, old.Target, old.Activity) = (UnitOrder.Work, tower2.Id, UnitActivity.Inside);
-            bool released = await WaitFor(() => !(old.Order == UnitOrder.Work && old.Target == tower2.Id), 5);
-            bool ok5 = archerGoes && warriorWalks && up && refused && workerOut && towerWindow && crew.Contains("1 / 1") && released && _authority.GarrisonOf(tower2.Id) == 0;
-            GD.Print($"[auto] troopcontrol: tower: archer goes {archerGoes}, Krieger stays out {warriorWalks}, archer up and shown {up}, worker refused {refused} not employed {workerOut}, window {towerWindow} crew '{crew}', old save's worker climbs down {released} ok={ok5}");
+            bool ok5 = archerGoes && warriorWalks && up && refused && workerOut && towerWindow && crew.Contains("1 / 1");
+            GD.Print($"[auto] troopcontrol: tower: archer goes {archerGoes}, Krieger stays out {warriorWalks}, archer up and shown {up}, worker refused {refused} not employed {workerOut}, window {towerWindow} crew '{crew}' ok={ok5}");
         }
         catch (Exception e)
         {

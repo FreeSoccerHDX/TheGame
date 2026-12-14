@@ -43,7 +43,7 @@ public sealed class TerrainEdit
     public float Fill { get; set; }
     /// <summary>Stone the finished work puts into the team's stockpile.</summary>
     public int Stone { get; set; }
-    /// <summary>0.37: look and limits of a ramp: "stone" (stone ramp: steeper, narrower) or null (earth). Older saves: null.</summary>
+    /// <summary>0.37: look and limits of a ramp: "stone" (stone ramp: steeper, narrower) or null (earth).</summary>
     public string Style { get; set; }
     /// <summary>0.37: levelling mode of a planned pad (LevelToolRules.Mode; 0 for everything else).</summary>
     public int Mode { get; set; }
@@ -494,7 +494,7 @@ public sealed class TerrainEditStore
         public List<TerrainEdit> Edits { get; set; } = new();
     }
 
-    /// <summary>Loads entities/terrain.json (missing file = no edits: worlds before 0.14).</summary>
+    /// <summary>Loads entities/terrain.json (missing file = no edits).</summary>
     public void Load(string entitiesFolder)
     {
         FromFile = false;

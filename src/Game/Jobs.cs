@@ -33,8 +33,7 @@ public static class JobRules
     };
 
     /// <summary>
-    /// 0.13: weight of a priority in <see cref="Score"/>: Sehr niedrig 0.5, Niedrig 1, Normal 2, Hoch 3, Sehr hoch 5
-    /// (Niedrig/Normal/Hoch weigh like in 0.12, so migrated worlds behave the same). Strictly rising.
+    /// 0.13: weight of a priority in <see cref="Score"/>: Sehr niedrig 0.5, Niedrig 1, Normal 2, Hoch 3, Sehr hoch 5. Strictly rising.
     /// </summary>
     public static double Weight(int priority) => priority switch
     {
@@ -46,7 +45,7 @@ public static class JobRules
         _ => 5,
     };
 
-    /// <summary>All off (automated tests and older worlds in the test modes): idle workers stay idle.</summary>
+    /// <summary>All off (the test modes): idle workers stay idle.</summary>
     public static readonly IReadOnlyDictionary<string, int> OffPriorities = new Dictionary<string, int>
     {
         ["wood"] = 0, ["stone"] = 0, ["food"] = 0, ["build"] = 0, ["transport"] = 0,

@@ -24,7 +24,7 @@ public static class IronTests
         add("iron: every Industrie research costs iron bars (no other age's); level 3 upgrades need them, level 2 not", Costs);
         add("iron: the upgrade to level 3 is refused without iron bars and takes them from the stockpile", UpgradeNeedsBars);
         add("iron 0.36: the veins are noise patches (smooth, large, irregular), repairs for the 50 m promise are rare", Patches);
-        add("iron 0.36: a placed mine keeps the vein it was placed on (saved, mirrored); older mines keep the 0.34 share", StoredVein);
+        add("iron 0.36: a placed mine keeps the vein it was placed on (saved, mirrored)", StoredVein);
     }
 
     // ---------------------------------------------------------------- fixtures
@@ -400,15 +400,6 @@ public static class IronTests
         }
         Console.WriteLine($"  repaired groups: {repaired} of {groups}");
         Assert.True(repaired < groups / 15, $"repairs rare ({repaired} of {groups})");
-        // The old rule (kept for old mines) is still the 0.34 dots: deterministic, different from the patches.
-        int differ = 0;
-        for (int i = 0; i < 200; i++)
-        {
-            var o = VeinRules.Legacy034(Seed, i * 3.7, i * 1.3);
-            Assert.True(o == VeinRules.Legacy034(Seed, i * 3.7, i * 1.3) && o.Share <= VeinRules.MaxShare, "legacy deterministic");
-            if (o != VeinRules.At(Seed, i * 3.7, i * 1.3)) differ++;
-        }
-        Assert.True(differ > 20, "legacy differs from the patches");
     }
 
     static void StoredVein()
@@ -434,14 +425,6 @@ public static class IronTests
         // On flat ground the placement is refused.
         w.A.Handle(7, new PlaceBuildingCommand(def.Id, 20, -20, 0));
         Assert.Equal(1, w.A.Buildings.All.Count(b => b.Def == def.Id), "flat ground: refused");
-        // An older mine (no stored vein) keeps the 0.34 share once the world is loaded.
-        var old = w.A.Buildings.Add(new Building { Def = def.Id, X = 40, Z = 0, Team = Team });
-        var house = w.A.Buildings.Add(new Building { Def = VillageRules.House, X = 60, Z = 0, Team = Team });
-        Assert.Equal(1, w.A.KeepOldMineVeins(), "one older mine");
-        var of = old.GetFootprint();
-        Assert.True((old.Ore.Value, old.OreShare) == VeinRules.Legacy034(Seed, of.CenterX, of.CenterZ), "the 0.34 share kept");
-        Assert.True(house.Ore == null && mine.Ore == VeinKind.Coal, "others untouched");
-        Assert.Equal(0, w.A.KeepOldMineVeins(), "only once");
         // Saved (sync = capture), loaded back, not written for other buildings.
         string dir = Program.NewTempFolder("vein_save"), cap = Program.NewTempFolder("vein_cap");
         w.A.Buildings.Save(dir);
@@ -449,7 +432,6 @@ public static class IronTests
         var store = new BuildingStore();
         store.Load(dir);
         Assert.True(store.Get(mine.Id)?.Ore == VeinKind.Coal && store.Get(mine.Id)?.OreShare == 0.27, "saved and loaded");
-        Assert.True(store.Get(old.Id)?.Ore == old.Ore && store.Get(old.Id)?.OreShare == old.OreShare, "old mine saved");
         Assert.False(System.Text.Json.JsonSerializer.Serialize(new Building { Def = VillageRules.House }).Contains("ore", StringComparison.OrdinalIgnoreCase), "not written for other buildings");
         Assert.True(mine.Clone().Ore == VeinKind.Coal && mine.Clone().OreShare == 0.27, "cloned");
     }

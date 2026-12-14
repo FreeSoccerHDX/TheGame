@@ -6,7 +6,7 @@ namespace Gnomeworks.Game;
 // Godot-free (also compiled into CoreTests).
 //
 // - "Wetterkunde" (tech.weather_lore, Labor, age Handwerk): the clock shows tomorrow's forecast. Without it the clock and its
-//   tooltip show only the current weather (with "… zieht auf" while it changes). Per team (clan); old worlds start without.
+//   tooltip show only the current weather (with "… zieht auf" while it changes). Per team (clan).
 // - "Gedankenlenkung" (tech.mind_control, Dorfzentrum, last age): placing, tearing down and upgrading buildings and
 //   starting research work without the hero's reach, anywhere in the world. Per team (clan); the authority checks it
 //   (GameAuthority.ResearchPerks.cs: PlaceBuilding, RemoveBuilding, PlaceWall skip their reach check).

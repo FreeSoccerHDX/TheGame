@@ -17,7 +17,7 @@ namespace Gnomeworks.Game;
 // waypoint it may see at join and on every change (WaypointsEvent), independent of the interest areas. "Nur ich" never
 // leaves the server for anybody but the owner. Joining a clan shows its waypoints at once, leaving hides them.
 // Editing: the owner; for shared waypoints (not "Nur ich") also every player who controls the waypoint's team
-// (TeamRules.CanControl). Saved per world in entities/waypoints.json (missing file = none; worlds before 0.32 load).
+// (TeamRules.CanControl). Saved per world in entities/waypoints.json (missing file = none).
 public enum WaypointShare
 {
     Me = 0,
@@ -114,7 +114,7 @@ public sealed class WaypointStore
         public List<Waypoint> Waypoints { get; set; } = new();
     }
 
-    /// <summary>Loads entities/waypoints.json (missing file = no waypoints; worlds before 0.32).</summary>
+    /// <summary>Loads entities/waypoints.json (missing file = no waypoints).</summary>
     public void Load(string entitiesFolder)
     {
         FromFile = false;

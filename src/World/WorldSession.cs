@@ -55,7 +55,7 @@ public sealed class WorldSession
     public ClearMarkStore ClearMarks { get; set; }
     /// <summary>0.40: boats (the authority's store on a host, entities/boats.json; the mirror's on a client).</summary>
     public BoatStore Boats { get; set; } = new();
-    /// <summary>Hunger and thirst are on in this world (0.11 world setting; old worlds: on).</summary>
+    /// <summary>Hunger and thirst are on in this world (0.11 world setting).</summary>
     public bool NeedsEnabled { get; set; } = true;
 
     public WorldSession(WorldChanges changes, PileStore piles, Inventory inventory)

@@ -24,9 +24,6 @@ public static class Precipitation
         return t.Origin - t.Basis.Z * CentreDistance(focusDistance);
     }
 
-    /// <summary>Tests only: the 0.31 placement over the camera focus (before/after shots).</summary>
-    public static bool LegacyPlacement { get; set; }
-
     /// <summary>Half size of the rain emission box (m).</summary>
     public static readonly Vector3 RainExtents = new(24f, 14f, 24f);
     /// <summary>Half size of the snow emission box (m).</summary>
@@ -167,13 +164,12 @@ void fragment() {
     }
 
     /// <summary>
-    /// Moves an emitter to the volume in front of the camera (or, without a camera, over the focus like before
-    /// 0.32). Returns the centre used.
+    /// Moves an emitter to the volume in front of the camera (or, without a camera, over
+    /// the focus). Returns the centre used.
     /// </summary>
     public static Vector3 Place(GpuParticles3D emitter, Camera3D camera, Vector3 focus, float focusDistance)
     {
-        var c = LegacyPlacement ? focus + new Vector3(0f, 16f, 0f)
-            : camera != null && GodotObject.IsInstanceValid(camera) && camera.IsInsideTree()
+        var c = camera != null && GodotObject.IsInstanceValid(camera) && camera.IsInsideTree()
             ? Centre(camera, focusDistance)
             : focus + new Vector3(0f, 10f, 0f);
         emitter.GlobalPosition = c;

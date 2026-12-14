@@ -10,7 +10,7 @@ using Gnomeworks.World;
 namespace Gnomeworks;
 
 // 0.19 player factions and diplomacy in the game flow (roadmap stage 49): the authority side gets the saved teams
-// (entities/teams.json; older worlds have none = everybody team 1) and the server setting PvP (world config "pvp",
+// (entities/teams.json) and the server setting PvP (world config "pvp",
 // --pvp=on/off overrides; default off). Every game follows the local player's team (VillageRules.LocalTeam: resource
 // bar, research, build menu, worker selection) and has the window "Clans und Diplomatie" (P).
 public partial class Main

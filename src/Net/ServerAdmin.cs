@@ -91,7 +91,6 @@ public sealed class ServerConfig
         BackupMinutes = double.IsFinite(BackupMinutes) ? Math.Max(0, BackupMinutes) : 0;
         StatusLogSeconds = double.IsFinite(StatusLogSeconds) ? Math.Max(0, StatusLogSeconds) : 0;
         Name ??= "";
-        if (Name == "Gnomeworks Server") Name = new ServerConfig().Name; // 0.40: server.json written with the old default name
         World ??= "Server";
         MapType = Gnomeworks.Game.MapTypes.TryParse(MapType, out var map) ? Gnomeworks.Game.MapTypes.Key(map) : MapType.Trim(); // unknown: reported when a world is created
         Bind ??= "";
@@ -219,7 +218,7 @@ public sealed class ServerAdmin
 
     // ---------------------------------------------------------------- 0.31 permissions
 
-    /// <summary>True when the player is in the admin group (legacy "admins" list or permissions → players → groups).</summary>
+    /// <summary>True when the player is in the admin group ("admins" list or permissions → players → groups).</summary>
     public bool InAdminGroup(string playerId) => Resolve(playerId).Groups.Contains(PermissionNodes.AdminGroup, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The effective permissions of a player (own nodes, groups with inheritance, default).</summary>
@@ -255,7 +254,7 @@ public sealed class ServerAdmin
         return null;
     }
 
-    /// <summary>/revoke: removes a node or a group ("@moderator"; "@admin" also clears the legacy admin list). Null = done.</summary>
+    /// <summary>/revoke: removes a node or a group ("@moderator"; "@admin" also clears the admin list). Null = done.</summary>
     public string Revoke(string playerId, string what)
     {
         Config.Permissions.Players.TryGetValue(playerId ?? "", out var p);

@@ -133,8 +133,8 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>
-    /// A running upgrade that waits for material it has: a store (upgrades started before 0.39 in old saves) has all
-    /// reserved items on site, other buildings use what came into their own storage meanwhile (the reserved ones go back).
+    /// A running upgrade that waits for material it has: it uses what came into its own storage
+    /// meanwhile (the reserved items go back).
     /// </summary>
     void SettleOwnStock(Building b)
     {
@@ -144,13 +144,6 @@ public sealed partial class GameAuthority
         {
             int waiting = UpgradeSupplyRules.Waiting(b, item);
             if (waiting <= 0) continue;
-            if (HoldsStock(b))
-            {
-                b.UpgradeMissing[item] -= waiting;
-                b.UpgradeWait[item] = 0;
-                changed = true;
-                continue;
-            }
             int own = Math.Min(waiting, PayRules.OwnCount(b, item));
             if (own <= 0) continue;
             own = UpgradeSupplyRules.Deliver(b, item, TakeFromOwn(b, item, own), own: true, out int freed);

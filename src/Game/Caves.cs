@@ -218,11 +218,11 @@ public sealed class CaveStore
     {
         public int Version { get; set; }
         public List<CaveState> Caves { get; set; } = new();
-        /// <summary>0.34: explored cells per player and cave (null in older files).</summary>
+        /// <summary>0.34: explored cells per player and cave (null = none).</summary>
         public List<CaveMapData> Maps { get; set; }
     }
 
-    /// <summary>Loads entities/caves.json (missing file = untouched caves: worlds before 0.16).</summary>
+    /// <summary>Loads entities/caves.json (missing file = untouched caves).</summary>
     public void Load(string entitiesFolder)
     {
         FromFile = false;

@@ -21,7 +21,6 @@ public static class TownCentreTests
         add("towncentre: drinking is refused with an empty stock, stops when the stock runs out, when walking away and with needs off", DrinkLimits);
         add("towncentre: a well with a worker fills the water stock up to the capacity, also in the coarse far simulation", WellFills);
         add("towncentre: a well is staffed with \"Nahrung\" off (at least Niedrig), but not when every job is off", WellAlwaysStaffed);
-        add("towncentre: an old village without water gets the start water once (flag saved), a village with water keeps its stock", StartWaterOnce);
         add("towncentre 0.31: the hero drinks at a finished well for free; the town centre refers to the well; no hero work at the well", DrinkAtWell);
     }
 
@@ -239,42 +238,6 @@ public static class TownCentreTests
         Assert.Equal(0, w.A.WorkersAt(well.Id), "all off: nobody at the well");
     }
 
-    static void StartWaterOnce()
-    {
-        var w = Setup(player: false);
-        var store = w.A.Village;
-        // An old 0.12 village: no water, no flag.
-        Assert.False(store.StartWaterGiven(Team), "no flag at the start");
-        int start = VillageRules.StartStock[Water];
-        Assert.Equal(start, w.A.EnsureStartWater(Team), "the start water is given once");
-        Assert.Equal(start, Stock(w, Water), "in the stock");
-        store.Take(Team, Water, start);
-        Assert.Equal(0, w.A.EnsureStartWater(Team), "not a second time");
-        Assert.Equal(0, Stock(w, Water), "the empty stock stays empty");
-        // The flag survives saving and loading.
-        string dir = Path.Combine(Path.GetTempPath(), "gw_core_startwater_" + Guid.NewGuid().ToString("N"));
-        try
-        {
-            store.Save(dir);
-            var loaded = new VillageStore();
-            loaded.Load(dir);
-            Assert.True(loaded.StartWaterGiven(Team), "flag saved");
-            // A village file without the flag (0.12) loads with false.
-            File.WriteAllText(Path.Combine(dir, VillageStore.FileName), "{\"Version\":1,\"Teams\":[{\"Team\":1,\"Items\":{\"item.wood\":5}}]}");
-            loaded.Load(dir);
-            Assert.False(loaded.StartWaterGiven(Team), "0.12 file: no flag");
-        }
-        finally
-        {
-            try { Directory.Delete(dir, true); } catch (IOException) { }
-        }
-        // A village that already has water only gets the flag.
-        var w2 = Setup(player: false);
-        w2.A.Village.Add(Team, Water, 7);
-        Assert.Equal(0, w2.A.EnsureStartWater(Team), "water there: nothing given");
-        Assert.True(w2.A.Village.StartWaterGiven(Team) && Stock(w2, Water) == 7, "flag set, stock unchanged");
-    }
-
     static void WellFills()
     {
         foreach (bool far in new[] { false, true })
@@ -312,7 +275,7 @@ public static class TownCentreTests
         w.A.Village.Add(Team, Water, 60);
         int stock0 = Stock(w, Water);
         var v = w.A.VitalsOf(Me);
-        // Without a well the town centre still serves (the start, old worlds).
+        // Without a well the town centre still serves (the start).
         Assert.True(VillageRules.TownCentreDrinkAllowed(w.A.Buildings.All, Team), "no well yet: the town centre serves");
         var site = w.A.Buildings.Add(new Building { Def = VillageRules.Well, X = 3, Z = 6, Team = Team, Construction = 0.2f });
         Assert.True(VillageRules.TownCentreDrinkAllowed(w.A.Buildings.All, Team), "a well site does not count");

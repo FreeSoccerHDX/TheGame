@@ -165,15 +165,12 @@ public sealed class Unit
     public long PorterAt { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool PorterOnce { get; set; }
-    /// <summary>0.30 military: stance of a soldier (TroopStance: 0 aggressive, 1 defensive, 2 hold position).</summary>
+    /// <summary>0.30 military: stance of a soldier (TroopStance).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public byte Stance { get; set; }
     /// <summary>0.30 military: experience of a soldier (kills; MilitaryRules.RankOf).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int Xp { get; set; }
-    /// <summary>0.30 military: a patrolling soldier walks back towards AnchorX/Z.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public bool PatrolBack { get; set; }
     /// <summary>
     /// 0.34 sleep (SleepRules, GameAuthority.Sleep.cs): the house the worker walks to or sleeps in (0 = awake). Asleep he is
     /// inside it (UnitActivity.Inside: hidden, not selectable); his order and workplace stay.
@@ -183,7 +180,7 @@ public sealed class Unit
     /// <summary>0.34 military: "Stellung halten" (G) – the soldier never leaves its spot (independent of the stance).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Holding { get; set; }
-    /// <summary>0.34 military: the patrol route as flat x,z pairs (null = none, or the start/goal route of a 0.30–0.33 save). Never changed in place (replaced).</summary>
+    /// <summary>0.34 military: the patrol route as flat x,z pairs (null = none). Never changed in place (replaced).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double[] Patrol { get; set; }
     /// <summary>0.34 military: the patrol point the soldier walks to next.</summary>
@@ -199,20 +196,20 @@ public sealed class Unit
     /// <summary>
     /// 0.38 portals (GameAuthority.Portals.cs): the portal this unit walks to after a manual order; there it steps through
     /// to the portal's Heimportal and pays its share of the fee (nothing is paid before). 0 = none. Saved and synced, so a
-    /// trip survives saving and loading (old saves: 0).
+    /// trip survives saving and loading.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long PortalTrip { get; set; }
-    /// <summary>0.40 ships (GameAuthority.Ships.cs): the ship this unit walks to and boards; -1 = got off far from home, waits for orders; 0 = none. Older saves: 0.</summary>
+    /// <summary>0.40 ships (GameAuthority.Ships.cs): the ship this unit walks to and boards; -1 = got off far from home, waits for orders; 0 = none.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long BoatTrip { get; set; }
-    /// <summary>0.39: an automatic Gather order of the job board on nodes the clan marked for clearing (GameAuthority.ClearMarks.cs). Older saves: false.</summary>
+    /// <summary>0.39: an automatic Gather order of the job board on nodes the clan marked for clearing (GameAuthority.ClearMarks.cs).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Clearing { get; set; }
 
     /// <summary>
     /// 0.13 network and save form of the tool slots: null (left out) = the unused basic kit, otherwise
-    /// "item:wear,item:wear" per slot (empty item = empty slot). Older saves have none: the basic kit.
+    /// "item:wear,item:wear" per slot (empty item = empty slot). None: the basic kit.
     /// </summary>
     [JsonPropertyName("tools")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -280,7 +277,7 @@ public sealed class Unit
         Squad = o.Squad; // 0.17
         Mind = o.Mind; // 0.30
         (Porter, PorterAt, PorterOnce) = (o.Porter, o.PorterAt, o.PorterOnce);
-        (Stance, Xp, PatrolBack) = (o.Stance, o.Xp, o.PatrolBack); // 0.30 military
+        (Stance, Xp) = (o.Stance, o.Xp); // 0.30 military
         Home = o.Home; // 0.34 sleep
         (Holding, Patrol, PatrolIndex) = (o.Holding, o.Patrol, o.PatrolIndex); // 0.34 military control
         WaitReason = o.WaitReason; // 0.36 worker status

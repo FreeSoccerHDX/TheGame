@@ -15,7 +15,7 @@ public enum EnemyMode
 {
     /// <summary>No enemies at all.</summary>
     Off = 0,
-    /// <summary>Only wolves, and they flee from heroes and workers (never attack). Old worlds without the setting.</summary>
+    /// <summary>Only wolves, and they flee from heroes and workers (never attack). Also worlds without the setting.</summary>
     Peaceful = 1,
     /// <summary>Wolf packs (more at night), bandit camps that later raid the village.</summary>
     Normal = 2,

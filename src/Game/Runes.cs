@@ -241,11 +241,11 @@ public sealed class HeroData
 {
     public string PlayerId { get; set; } = "";
     public List<string> Runes { get; set; } = new();
-    /// <summary>0.16 stage 38: experience (0 in older files).</summary>
+    /// <summary>0.16 stage 38: experience.</summary>
     public int Xp { get; set; }
-    /// <summary>0.16 stage 38: learned skill nodes (null in older files).</summary>
+    /// <summary>0.16 stage 38: learned skill nodes (null = none).</summary>
     public List<string> Skills { get; set; }
-    /// <summary>0.16 stage 39: worn item per equipment slot (null in older files).</summary>
+    /// <summary>0.16 stage 39: worn item per equipment slot (null = none).</summary>
     public List<string> Equipment { get; set; }
 }
 

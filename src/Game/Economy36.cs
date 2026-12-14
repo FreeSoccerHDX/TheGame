@@ -181,7 +181,7 @@ public static class StoreRules
 /// <summary>0.36: reserved upgrade materials (Building.UpgradeMissing / UpgradeWait).</summary>
 public static class UpgradeSupplyRules
 {
-    /// <summary>Materials still missing on site (null/empty = all there; old saves).</summary>
+    /// <summary>Materials still missing on site (null/empty = all there).</summary>
     public static int Missing(Building b, string item) => b?.UpgradeMissing != null && item != null && b.UpgradeMissing.TryGetValue(item, out int n) ? Math.Max(0, n) : 0;
 
     /// <summary>Of the missing materials: still lying (reserved) in the store.</summary>

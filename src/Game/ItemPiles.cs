@@ -20,7 +20,7 @@ public sealed class ItemPile
     public List<SlotData> Items { get; set; } = new();
     /// <summary>
     /// 0.34 regrowth (GameAuthority.Forestry.cs): game time at which the saplings lying in this pile take root; 0 = not
-    /// rolled yet (no sapling, or a pile of an older save: rolled on the next look), -1 = never (the spot was blocked).
+    /// rolled yet (no sapling, or rolled on the next look), -1 = never (the spot was blocked).
     /// </summary>
     public double SproutAt { get; set; }
 

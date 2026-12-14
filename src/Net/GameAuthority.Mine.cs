@@ -48,27 +48,6 @@ public sealed partial class GameAuthority
         b.OreShare = share;
     }
 
-    /// <summary>
-    /// 0.36: mines of a save from before 0.36 (no fixed vein) keep the share they were built on: the 0.34 dots
-    /// (VeinRules.Legacy034) are stored once when the world is loaded (authority side, MainVillage.InitVillage). Returns how many.
-    /// </summary>
-    public int KeepOldMineVeins()
-    {
-        if (Buildings == null) return 0;
-        int seed = Changes?.Seed ?? 0, n = 0;
-        foreach (var b in Buildings.All)
-        {
-            var def = BuildingDatabase.Get(b.Def);
-            if (b.Ore != null || def?.Mine?.Veins != true) continue;
-            var f = b.GetFootprint(def);
-            var (kind, share) = VeinRules.Legacy034(seed, f.CenterX, f.CenterZ);
-            b.Ore = kind;
-            b.OreShare = share;
-            n++;
-        }
-        return n;
-    }
-
     /// <summary>0.34: the ore share of a mine's vein (0..VeinRules.MaxShare).</summary>
     public double MineVeinShare(Building b) => MineVein(b).Share;
 
