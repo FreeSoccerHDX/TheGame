@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 52 / 52 Stufen erledigt** (Version 0.40.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
+**Stand: 52 / 52 Stufen erledigt** (Version 0.41.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt · ✖ gestrichen
 
@@ -262,6 +262,15 @@ kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
 - **Höhlen:** Bosse mit zwei klar angekündigten Spezialangriffen, Schritte, Gegner am ganzen Körper treffbar.
 - **Dorf:** Minen-Ausbau „Fokus“, gemeinsame Ausbauten im Dorfzentrum, Abrissmaterial für den, der arbeitet, Brennstoff-Menü der Dampfmaschine.
 - **Mauern und Portale:** eine begehbare Steinmauer, Wehrgang über Tore und durch Türme, Portale 6×3 mit Aufladen und Lichtstrahl.
+
+**0.41 – Neue Welten, Arbeiter und Steuerung.** Ein großer Schnitt: neues Gelände für alle Welten, überall der Name Gnomeworks, kein Code mehr für Spielstände vor 0.40.
+- **Steuerung:** links auswählen und öffnen, rechts befehlen; Infokarten und Hinweise nennen Befehl und Ausführende.
+- **Welt:** sechs Biome mit eigenem Wachstum, acht Kartentypen, Flüsse mit Furten, Gebirgsketten mit Pässen.
+- **Arbeiter:** Stufen 0–4 neu geschnitten (Befehle, Wiederholen, Dorf koordiniert, Selbstständig, Programmierbar), Träger als eigene Aufgabe, Gründe für jede Untätigkeit, Holzfällerhütte mit Arbeitern, Bau vom nächsten Stück aus.
+- **Wege:** grobe Wegsuche über die ganze Welt für Einheiten, Gegner und Held.
+- **Gegner:** Überfälle nach Größe der Kolonie mit Vorwarnung, Ruinen, wachsende und eroberbare Siedlungen.
+- **Oberfläche und Modelle:** Fenster passen auf kleine Bildschirme, Bezahlquelle beim Bauen, Arbeitsbereiche als Kreis, Turmeingänge, ruhige Schatten.
+- **Tests:** melden nur „ALLES OK“ oder die gescheiterten Prüfungen. Protokoll 28.
 
 ## Reihenfolge der nächsten Schritte
 
