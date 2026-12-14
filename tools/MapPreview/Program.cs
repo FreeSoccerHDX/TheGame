@@ -17,6 +17,8 @@ using Gnomeworks.World;
 //   many seeds: start, start land, land share, settlements, caves, times; one line per bad seed and a summary.
 // Usage: MapPreview --mines <map> [seeds=40] [size=10000] [share=0.12] [first seed=4242]
 //   many seeds: how far the nearest mine places on foot are (any, iron, coal).
+// Usage: MapPreview --shore <maps, comma separated, or all> [seeds=12] [size=10000]
+//   how far from the start a harbour and a fisher's hut can stand (ShoreCheck.cs).
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 string data = FindData();
@@ -35,6 +37,9 @@ if (args.Length > 1 && args[0] == "--check")
 if (args.Length > 1 && args[0] == "--mines")
 {
     MineCheck.Run(MapTypes.Parse(args[1]), args.Length > 2 ? int.Parse(args[2]) : 40, args.Length > 3 ? int.Parse(args[3]) : 10000, args.Length > 4 ? double.Parse(args[4]) : 0.12, args.Length > 5 ? int.Parse(args[5]) : 4242);
+if (args.Length > 1 && args[0] == "--shore")
+{
+    ShoreCheck.Run(args[1] == "all" ? MapTypes.All : args[1].Split(',').Select(MapTypes.Parse).ToArray(), args.Length > 2 ? int.Parse(args[2]) : 12, args.Length > 3 ? int.Parse(args[3]) : 10000);
     return;
 }
 if (args.Length > 4 && args[0] == "--sheet")

@@ -26,6 +26,7 @@ public static class MapTypeTests
         add("map types: Flussland: the land is connected on foot, fords at sensible distances, a pier crosses every river", Rivers);
         add("map types: Gebirgstäler: high plateaus to build on, reached on foot from the valleys", Plateaus);
         add("map types: Zwei and Vier Kontinente: separate without, joined with land bridges, direction by seed", Continents);
+        add("map types: a harbour and a fisher's hut can stand at the shore near the start", Shores);
         add("map types: every size and shape: start on land, sea at the edge, caves far from every shore", Sizes);
         add("map types: plateaus and cliffs as on the continent", Levels);
         add("map types: client and server config get the type, missing fields = continent", Transport);
@@ -114,6 +115,19 @@ public static class MapTypeTests
             Assert.Equal(a, Hash(other, 24), $"{t}: the same world twice");
             Assert.True(all.Add(a), $"{t}: its own terrain");
         }
+    }
+
+    static void Shores()
+    {
+        LoadData();
+        // "Gebirgstäler" lie inland: some of their starts have only small lakes near.
+        var worlds = MapTypes.All.Where(t => t != MapType.MountainValleys).SelectMany(t => new[] { 4242, 64352, 111866 }.Select(s => (Map: t, Seed: s))).ToArray();
+        System.Threading.Tasks.Parallel.ForEach(worlds, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 4 }, w =>
+        {
+            var r = ShoreCheck.One(w.Map, w.Seed, 25000);
+            Assert.True(r.Harbour <= 600 && r.Fisher <= 600 && r.HarbourSpots >= 30 && r.FisherSpots >= 60,
+                $"{w.Map} seed {w.Seed}: harbour {r.Harbour:F0} m, fisher {r.Fisher:F0} m, {r.HarbourSpots} and {r.FisherSpots} spots");
+        });
     }
 
     static double LandShare(WorldGenerator g, double half)

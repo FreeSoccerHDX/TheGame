@@ -266,18 +266,42 @@ public sealed partial class WorldGenerator
     /// The smooth elevation (land, hills, mountains, valleys of rivers) with its gradient; sea (≤ 0) as before.
     /// <paramref name="pass"/> (0..1): places where a cliff always opens into a walkable ramp (trails, land bridges).
     /// </summary>
-    D Elevation(double x, double z, out double land, out double pass)
+    D Elevation(double x, double z, out double land, out double pass, bool banks = true)
     {
         pass = 0.0;
         var l = LandnessD(x, z);
         land = l.V;
-        if (l.V <= 0.0) return new D(Math.Max(l.V * 75.0, -90.0), 0, 0);
+        double shore = Math.Abs(l.V) < BankLand ? Math.Abs(l.V) / Math.Max(Math.Sqrt(l.X * l.X + l.Z * l.Z), 5e-5) : double.MaxValue;
+        double deep = 0.0, bank = banks && shore < 1e6 ? Bank(x, z, out deep) : 0.0;
+        if (l.V <= 0.0) return new D(Math.Clamp(Math.Min(l.V * 75.0, -bank * deep * Ease(shore / (deep * BankRun))), -90.0, 0.0), 0, 0);
         var coast = D.Smooth(0.0, 0.10, l);
         var h = l * 42.0 + Fbm(_hills, x, z, HillFreq, 4) * coast * _hillAmp;
         h = _bands != null ? Bands(h, coast, x, z, ref pass) : h + Mountains(l, x, z);
         if (_bridges != null) pass = Math.Max(pass, BridgePass(x, z));
-        return h;
+        double edge = bank * BankHeight * Ease(shore / BankRise) * (1.0 - SmoothStep(20.0, 45.0, shore));
+        return edge > h.V ? new D(edge, 0, 0) : h;
     }
+
+    /// <summary>
+    /// Banks: on most stretches of a coast the ground drops quickly to water for boats (<see cref="BankRun"/> metres out per
+    /// metre of depth, the distance to the shore from the land field's gradient), and dry ground begins right at the water
+    /// line. Without them the wide, flat beaches (about 2 %) leave no place for harbours and fishers; the stretches between
+    /// stay flat. The stronger the bank, the deeper the water: good and poor fishing grounds.
+    /// </summary>
+    const double BankRun = 12.0, BankShallow = 0.9, BankDeep = 6.0, BankHeight = 0.5, BankRise = 6.0;
+    /// <summary>Beyond this land value natural depth and height exceed every bank.</summary>
+    const double BankLand = 0.095;
+
+    /// <summary>Strength of the bank at a place (0 = flat beach, 1 = full) and the depth (m) it falls to.</summary>
+    double Bank(double x, double z, out double deep)
+    {
+        double n = _patch.Noise(x * 0.006 - 17.3, z * 0.006 + 5.9);
+        deep = BankShallow + (BankDeep - BankShallow) * SmoothStep(0.1, 0.5, n);
+        return SmoothStep(-0.12, 0.02, n);
+    }
+
+    /// <summary>0 at 0, steep at first, 1 from 1 on.</summary>
+    static double Ease(double t) => t >= 1 ? 1 : t * (2 - t);
 
     /// <summary>
     /// Mountain ranges: long winding chains of about the same width (the zero lines of a slow noise field, its distance
@@ -307,9 +331,14 @@ public sealed partial class WorldGenerator
     /// cut into the upper and filled into the lower level). Where two contours come closer than the profile,
     /// it narrows to the plateau (steep mountainsides keep their slope). The beach (below 3 m) stays smooth.
     /// </summary>
-    public float TerrainHeight(double x, double z)
+    public float TerrainHeight(double x, double z) => TerrainHeight(x, z, true);
+
+    /// <summary>The ground the start is chosen on: without the banks, which say nothing about how good a place is.</summary>
+    float PlainHeight(double x, double z) => TerrainHeight(x, z, false);
+
+    float TerrainHeight(double x, double z, bool banks)
     {
-        var e = Elevation(x, z, out double land, out double trail);
+        var e = Elevation(x, z, out double land, out double trail, banks);
         if (land <= 0.0) return (float)e.V;
         if (_rivers == null) return Levels(x, z, e, land, trail);
         var river = River(x, z, out double depth);

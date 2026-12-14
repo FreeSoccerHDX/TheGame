@@ -244,6 +244,11 @@ public partial class Main
     /// </summary>
     async Task MpBiomes()
     {
+        if (BiomeSpot(Biome.Desert, 30) == null || BiomeSpot(Biome.Savanna, 30) == null)
+        {
+            GD.Print("[mp] biomes: skipped, this world has no desert or savanna"); // the group has a server of its own
+            return;
+        }
         var a = _session.Actions;
         var p = _world.Player;
         double hx = p.WorldX, hz = p.WorldZ;

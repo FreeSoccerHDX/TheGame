@@ -28,5 +28,6 @@
     <Compile Include="..\..\src\Core\WorldBackups.cs" Link="Core\WorldBackups.cs" />
     <!-- 0.35: release asset names and build_info.txt of the player builds (Godot-free). -->
     <Compile Include="..\..\src\Core\ReleaseAssets.cs" Link="Core\ReleaseAssets.cs" />
+    <Compile Include="..\MapPreview\ShoreCheck.cs" Link="MapPreview\ShoreCheck.cs" />
   </ItemGroup>
 </Project>

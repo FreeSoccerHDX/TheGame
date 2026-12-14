@@ -311,6 +311,7 @@ public partial class Main
         if (!InGame) return;
         // Up onto the deck.
         float ground = _world.Generator.Height(hx + 1.5, wz + 3.5);
+        p.StopUsing(); // as a click does: a path not reached yet would end the walk when he passes it
         p.WalkTo(hx + 1.5, wz + 0.5, 1);
         float top = -999f;
         bool up = await WaitFor(() =>
