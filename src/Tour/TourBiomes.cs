@@ -226,4 +226,62 @@ public partial class Main
             await Settle();
         }
     }
+
+    /// <summary>
+    /// Multiplayer group "biomes" (player a): plants a sapling in the savanna (the server answers with an umbrella tree at a
+    /// quarter of the speed) and tries it in the desert (refused with the reason). Ends where it started.
+    /// </summary>
+    async Task MpBiomes()
+    {
+        var a = _session.Actions;
+        var p = _world.Player;
+        double hx = p.WorldX, hz = p.WorldZ;
+        string notice = null;
+        void OnEvent(GameEvent e)
+        {
+            if (e is NoticeEvent { Warning: true } n) notice = n.Text;
+        }
+        a.EventReceived += OnEvent;
+        int Saplings() => _session.Inventory.Count(ForestryRules.SaplingBroadleaf);
+        async Task<bool> Plant(Biome b)
+        {
+            if (BiomeSpot(b, 30) is not { } spot) return false;
+            a.Send(new DebugInterestCommand("teleport", spot.X, spot.Z));
+            await WaitFor(() => !InGame || Dist(p.WorldX, p.WorldZ, spot.X, spot.Z) < 5, 10);
+            await Wait(1);
+            if (!InGame) return false;
+            int slot = Enumerable.Range(0, _session.Inventory.SlotCount).FirstOrDefault(i => _session.Inventory[i].Item == ForestryRules.SaplingBroadleaf, -1);
+            if (slot < 0) return false;
+            notice = null;
+            a.Send(new PlantSaplingCommand(slot, p.WorldX + 2, p.WorldZ));
+            return true;
+        }
+        try
+        {
+            a.Send(new DebugForestCommand(0, ForestryRules.SaplingBroadleaf, 2));
+            await WaitFor(() => !InGame || Saplings() >= 2, 8);
+            if (!InGame) return;
+            int before = Saplings();
+            TreePlant Mine() => _session.Changes.Find((id, s) => s.Plant is { Grown: false } q && Dist(q.X, q.Z, p.WorldX, p.WorldZ) < 6).Select(kv => kv.Value.Plant).FirstOrDefault();
+            bool sent = await Plant(Biome.Savanna);
+            await WaitFor(() => !InGame || Mine() != null, 8);
+            if (!InGame) return;
+            var plant = Mine();
+            GD.Print(FormattableString.Invariant($"[mp] biomes: savanna plant {plant?.Kind} growth {plant?.Growth} saplings {before}->{Saplings()} ok={sent && plant?.Kind == TreeKind.Umbrella && plant.Growth == BiomeRules.TreeGrowth(Biome.Savanna, false)}"));
+            before = Saplings();
+            sent = await Plant(Biome.Desert);
+            await WaitFor(() => !InGame || notice != null, 8);
+            if (!InGame) return;
+            GD.Print($"[mp] biomes: desert refused '{notice}' saplings {before}->{Saplings()} ok={sent && notice == BiomeRules.TextNoTrees && Saplings() == before}");
+        }
+        finally
+        {
+            a.EventReceived -= OnEvent;
+            if (InGame)
+            {
+                a.Send(new DebugInterestCommand("teleport", hx, hz));
+                await WaitFor(() => !InGame || Dist(p.WorldX, p.WorldZ, hx, hz) < 5, 10);
+            }
+        }
+    }
 }

@@ -60,7 +60,7 @@ public static class DataTests
 
     static void ResourcesFile()
     {
-        Assert.Equal(3, ResourceDatabase.All.Count, "resource count");
+        Assert.Equal(10, ResourceDatabase.All.Count, "resource count");
         Assert.Equal(0, ResourceDatabase.Warnings.Count, "resource warnings: " + string.Join("; ", ResourceDatabase.Warnings));
 
         var bl = ResourceDatabase.Get(ResourceDatabase.BroadleafTree);

@@ -1421,6 +1421,7 @@ public partial class Main : Node
                 if (role == "a" && InGame && MpRuns("economy40")) await MpEconomy40(); // 0.40 goods of a tear-down, steam engine fuels, collective upgrades (TourEconomy40.cs)
                 if (role == "a" && InGame && MpRuns("entrances39")) await MpEntrances39(); // 0.39 turned buildings: archer at the gate, the toolmaker fetches, works inside, carries out (TourEntrances39.cs)
                 if (role == "a" && InGame && MpRuns("fisher40")) await MpFishing40(); // 0.40 the fisher's boats at the coast; the hero jumps there and back (TourFishing40.cs)
+                if (role == "a" && InGame && MpRuns("biomes")) await MpBiomes(); // saplings in savanna and desert (TourBiomes.cs); the hero jumps there and back
                 if (role == "a" && InGame && MpRuns("heromove40")) await MpHeroMove40(); // 0.40 ways, beside the plot, blows on a fleeing wolf, jump off a wall (TourHeroMove40B.cs)
                 if (role == "a" && InGame && MpRuns("mine38")) await MpMine38(); // 0.38 the mine body (rock fill up to the wall) blocks workers and the hero (TourMine38.cs)
         if (role == "a" && InGame && MpRuns("interest")) await MpInterest(); // 0.20 interest management (TourInterest.cs); last: the hero jumps far away and back
