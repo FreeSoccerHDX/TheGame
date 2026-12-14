@@ -545,6 +545,16 @@ public sealed class BuildingStore
         return building;
     }
 
+    /// <summary>Turns a placed building in place (a tower's door) and raises Changed.</summary>
+    public void Turn(Building b, int rotation)
+    {
+        if (b == null || b.Rotation == rotation) return;
+        b.Rotation = rotation;
+        _version++;
+        _layout++;
+        Changed?.Invoke(b);
+    }
+
     public bool Remove(long id)
     {
         if (!_byId.Remove(id, out var b)) return false;

@@ -393,6 +393,20 @@ public partial class BuildMenu : Control
         UpdateStatus();
     }
 
+    /// <summary>The turn the building gets at a cell: a tower puts its door on a usable side itself (DoorRules, like the authority).</summary>
+    int DoorSide(int x, int z)
+    {
+        if (!DefenseRules.IsTower(_selected) || _level != 0) return _rotation;
+        var key = (_selected, x, z, _rotation, _session.Buildings.LayoutVersion);
+        if (key == _doorKey) return _doorSide;
+        _doorKey = key;
+        int side = DoorRules.TowerSide(_selected, Footprint.Of(_selected, x, z, _rotation), _rotation, VillageRules.LocalTeam, _session.Buildings, _world.Generator.Height);
+        return _doorSide = side < 0 ? _rotation : side;
+    }
+
+    (BuildingDef, int, int, int, long) _doorKey;
+    int _doorSide;
+
     /// <summary>
     /// Places the chosen building at origin cell (x, z) with the current rotation if the local
     /// check allows it: sends the command and returns null, otherwise the reason (nothing sent).
@@ -669,7 +683,7 @@ public partial class BuildMenu : Control
         _farSpot = _problem == BuildRules.TextTooFar && PlacementDeferred != null && _farOther == null; // 0.13
         if (_farSpot) _problem = null;
         view.WarmSite(_selected); // 0.40
-        view.ShowGhost(_selected, x, z, _rotation, _problem == null, _level, _farSpot); // 0.15: orange while the hero must walk there
+        view.ShowGhost(_selected, x, z, DoorSide(x, z), _problem == null, _level, _farSpot); // 0.15: orange while the hero must walk there
         if (LevelRules.IsConnector(_selected) || StairsPreview != null) UpdateStairsInfo(x, z); // 0.37: heights of stairs (BuildMenuWays.cs)
         if (_selected.Id == FoodRules.Fisher) _world.Fishers?.ShowPreview(_selected, x, z, _rotation, _problem == null); // 0.40: its jetty
         UpdateStatus();

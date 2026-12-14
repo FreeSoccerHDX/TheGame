@@ -191,7 +191,10 @@ public sealed partial class GameAuthority
             // 0.36: one event for the whole line (one packet, one sound on the placing client), then the sites call workers.
             Sink?.Broadcast(new BuildingsPlacedEvent(line.Select(b => b.Clone()).ToList(), netId));
             foreach (var b in line)
+            {
+                TurnTowersAt(b);
                 if (b.Construction != null) OnSitePlaced(b);
+            }
         }
         if (placed > 0) SyncInventory(netId, p);
         if (placed == 0)
