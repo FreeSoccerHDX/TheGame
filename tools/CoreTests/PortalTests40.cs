@@ -158,6 +158,8 @@ public static class PortalTests40
             Assert.True(PortalGateRules.Takes(b, Def, mx, mz), "the middle takes");
             var (ex, ez) = PortalGateRules.At(b, Def, 0, 1.4);
             Assert.True(!PortalGateRules.Takes(b, Def, ex, ez) && PortalGateRules.Inside(b, Def, ex, ez), "the threshold does not, but counts as inside");
+            var (backX, backZ) = PortalGateRules.At(b, Def, 2.5, -2.5);
+            Assert.True(PortalGateRules.Behind(b, Def, backX, backZ) && !PortalGateRules.Behind(b, Def, mx, mz) && !PortalGateRules.Behind(b, Def, ex, ez), "only behind the back edge is behind");
             // From behind into the gate: round to the front.
             var (hx, hz) = PortalGateRules.At(b, Def, 0.3, -5);
             var path = Walk(a, hx, hz, mx, mz, out var st);

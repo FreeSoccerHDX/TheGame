@@ -27,6 +27,8 @@ public partial class ProfilerOverlay : VBoxContainer
 {
     public const Key FrameKey = Key.F, TickKey = Key.T;
     public const int MaxRows = 15;
+    /// <summary>On a low screen each table is cut down to this many rows at most; the rest goes into "sonstige".</summary>
+    const int FewestRows = 4;
     const double RefreshInterval = 0.25;
     const int NameWidth = 30;
 
@@ -76,6 +78,8 @@ public partial class ProfilerOverlay : VBoxContainer
     long _lastFrame;
     double _refresh;
     bool _held, _combo;
+    /// <summary>Rows per table now (<see cref="MaxRows"/>, fewer on a low screen).</summary>
+    int _rowLimit = MaxRows;
     // Client rates (once a second from the counters).
     long _rateStamp, _packets0, _bytes0, _events0, _moves0;
     double _packetRate, _byteRate, _eventRate, _moveRate;
@@ -175,13 +179,9 @@ public partial class ProfilerOverlay : VBoxContainer
         if (FrameOn)
         {
             Profiler.Frame.Compute(now);
-            _frameText.Text = FrameText(now);
         }
-        if (TickOn)
-        {
-            Profiler.Tick.Compute(now);
-            _tickText.Text = TickText(now);
-        }
+        if (TickOn) Profiler.Tick.Compute(now);
+        WriteTables(now);
     }
 
     /// <summary>Meta id of a section row (tests).</summary>
@@ -287,7 +287,9 @@ public partial class ProfilerOverlay : VBoxContainer
         _lastFrame = now;
         if (!Profiler.Enabled) return;
         // 0.31: stacked below the idle button and the event button/card; 0.33: never off the bottom edge.
+        // A container keeps its old size when its content gets shorter: follow the content.
         float height = GetCombinedMinimumSize().Y;
+        if (Size.Y > height + 0.5f) Size = new Vector2(Size.X, height);
         var screen = GetViewportRect().Size;
         var (top, right) = HudColumn.ProfilerPlace(height, screen.X, screen.Y);
         OffsetTop = top;
@@ -302,12 +304,26 @@ public partial class ProfilerOverlay : VBoxContainer
         {
             RenderStats.Sample(GetViewport());
             Profiler.Frame.Compute(now);
-            _frameText.Text = FrameText(now);
         }
-        if (TickOn)
+        if (TickOn) Profiler.Tick.Compute(now);
+        WriteTables(now);
+    }
+
+    /// <summary>Writes the shown tables with as many rows as fit on the screen together.</summary>
+    void WriteTables(long now)
+    {
+        float line = _frameText.GetThemeFont("normal_font").GetHeight(_frameText.GetThemeFontSize("normal_font_size"));
+        float frame = _framePanel.GetThemeStylebox("panel").GetMinimumSize().Y;
+        float room = HudColumn.ProfilerRoom(GetViewportRect().Size.Y);
+        int tables = (FrameOn ? 1 : 0) + (TickOn ? 1 : 0);
+        for (_rowLimit = MaxRows; ; _rowLimit--)
         {
-            Profiler.Tick.Compute(now);
-            _tickText.Text = TickText(now);
+            string a = FrameOn ? FrameText(now) : "", b = TickOn ? TickText(now) : "";
+            int lines = (FrameOn ? a.Count('\n') + 1 : 0) + (TickOn ? b.Count('\n') + 1 : 0);
+            if (lines * line + tables * frame + (tables - 1) * GetThemeConstant("separation") > room && _rowLimit > FewestRows) continue;
+            if (FrameOn) _frameText.Text = a;
+            if (TickOn) _tickText.Text = b;
+            return;
         }
     }
 
@@ -421,7 +437,7 @@ public partial class ProfilerOverlay : VBoxContainer
         double restAvg = 0, restMax = 0, restPerSecond = 0;
         foreach (var (s, indent) in _rows)
         {
-            if (shown >= MaxRows)
+            if (shown >= _rowLimit)
             {
                 if (indent == 0)
                 {

@@ -106,13 +106,18 @@ public static class HudColumn
         }
     }
 
+    const float ProfilerMargin = 8;
+
+    /// <summary>The most height the profiler has on a screen this high (it shows fewer rows on a low one).</summary>
+    public static float ProfilerRoom(float screenHeight) => screenHeight - Top - ProfilerMargin;
+
     /// <summary>
     /// 0.33: where the profiler goes (top, distance of its right edge from the screen's right edge): below the column
     /// when it fits there; else left of the event button/card, at the column's top; never off the bottom edge.
     /// </summary>
     public static (float Top, float Right) ProfilerPlace(float height, float screenWidth, float screenHeight)
     {
-        const float right = 20, margin = 8;
+        const float right = 20, margin = ProfilerMargin;
         float below = ProfilerTop;
         if (below + height <= screenHeight - Gnomeworks.Game.MinimapContentRules.ColumnBottomReserve) return (below, right); // 0.33 (N2): the feed keeps a row
         bool events = Engine.GetProcessFrames() - _eventsFrame <= 2 && _eventsBottom > 0 && _eventsLeft > 0;

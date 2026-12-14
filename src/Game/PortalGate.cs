@@ -139,6 +139,14 @@ public static class PortalGateRules
         return Math.Abs((x - f.CenterX) * dx + (z - f.CenterZ) * dz) <= TriggerDepth;
     }
 
+    /// <summary>The point lies behind the portal's back edge.</summary>
+    public static bool Behind(Building b, BuildingDef def, double x, double z)
+    {
+        var (mx, mz) = Middle(b, def);
+        var (dx, dz) = Front(b.Rotation);
+        return (x - mx) * dx + (z - mz) * dz < -Depth(b, def) * 0.5;
+    }
+
     /// <summary>The hero is still in the gate (with a little slack around the passage).</summary>
     public static bool Inside(Building b, BuildingDef def, double x, double z) => HasGate(b, def) && Passage(b, def).DistanceTo(x, z) <= LeaveSlack;
 

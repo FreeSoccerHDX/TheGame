@@ -100,7 +100,7 @@ public sealed partial class GameAuthority
                 if (!AllowDebugCommands || !double.IsFinite(d.X) || !double.IsFinite(d.Z)) return true;
                 if (d.Count <= 0)
                 {
-                    ClearEnemies(d.X, d.Z, DebugClearRadius, d.Kind);
+                    ClearEnemies(d.X, d.Z, d.Count < 0 ? -d.Count : DebugClearRadius, d.Kind);
                     return true;
                 }
                 int n = Math.Clamp(d.Count, 1, 10);
@@ -139,7 +139,7 @@ public sealed partial class GameAuthority
     /// <summary>0.40: kind suffix of DebugSpawnEnemyCommand for an enemy that runs away from heroes (tests).</summary>
     public const string DebugCoward = "+flee";
 
-    /// <summary>Radius of DebugSpawnEnemyCommand with Count 0 (removes the enemies around the spot).</summary>
+    /// <summary>Radius of DebugSpawnEnemyCommand with Count 0 (removes the enemies around the spot; a negative Count gives the radius in metres).</summary>
     public const double DebugClearRadius = 80;
 
     /// <summary>Removes every enemy (or those of <paramref name="kind"/> within <paramref name="radius"/> of (x, z)); tests: a clean world after a combat step. Returns how many.</summary>

@@ -347,7 +347,7 @@ public sealed record HitEnemyCommand(long UnitId) : GameCommand;
 public sealed record AlarmCommand(bool On) : GameCommand;
 
 /// <summary>0.14 tests: spawns enemies of a kind ("wolf", "bandit") at a position (only with AllowDebugCommands);
-/// Count 0 removes the enemies of that kind within DebugClearRadius of the position instead.</summary>
+/// Count 0 removes the enemies of that kind within DebugClearRadius of the position instead, a negative Count those within -Count metres.</summary>
 public sealed record DebugSpawnEnemyCommand(string Kind, double X, double Z, int Count) : GameCommand;
 
 /// <summary>0.14: a wall line (palisade) dragged from cell (X0, Z0) to (X1, Z1): one segment per cell, each paid and placed on its own (GameAuthority.Defense.cs).</summary>

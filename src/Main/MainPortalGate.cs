@@ -54,7 +54,7 @@ public partial class Main
                 if (!own) return;
                 PortalWindow.Find(_hud)?.Close();
                 if (to != null) _world.Terrain.Ahead = PortalGateRules.Middle(to, BuildingDatabase.Get(to.Def));
-                if (from != null && !PortalGateRules.Takes(from, BuildingDatabase.Get(from.Def), _world.Player.WorldX, _world.Player.WorldZ)) _world.Player.WalkIntoPortal(from);
+                if (from != null && !PortalGateRules.Takes(from, BuildingDatabase.Get(from.Def), _world.Player.WorldX, _world.Player.WorldZ)) _world.Player.WalkIntoPortal(from, onTrip: true);
                 break;
             case "cancel":
                 FxOf(g.NetId)?.Cancel();
