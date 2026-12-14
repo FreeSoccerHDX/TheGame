@@ -66,7 +66,7 @@ public static partial class FarDecor
         }
         var m = Material(wood.Albedo, Decorations.CrownColor(kind), wood.Roughness, 0.9f);
         m.SetShaderParameter("seasonal", 0f);
-        m.SetShaderParameter("snow", kind == TreeKind.SnowConifer ? 0.92f : 0f);
+        m.SetShaderParameter("snow", kind == TreeKind.SnowConifer ? 0.72f : 0f);
         m.SetMeta("rock", true); // SetSeasonal leaves it alone
         return mb.Commit(m);
     }

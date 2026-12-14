@@ -195,6 +195,7 @@ public partial class MapWindow : Control
     static readonly Dictionary<string, bool> LayerState = new();
 
     readonly PanelContainer _panel;
+    readonly MapBiomeLegend _legend;
     readonly HFlowContainer _layerRow; // 0.40: wraps into a second row instead of running over the edge
     readonly Label _hover;
     readonly Dictionary<string, Button> _layerButtons = new();
@@ -243,6 +244,7 @@ public partial class MapWindow : Control
         bool changed = IsLayerOn(id) != on;
         LayerState[id] = on;
         if (changed) LayerChanged?.Invoke(id, on);
+        if (id == "biome" && _legend != null) _legend.Visible = on;
         if (_layerButtons.TryGetValue(id, out var b)) b.SetPressedNoSignal(on);
         View.QueueRedraw();
     }
@@ -302,6 +304,8 @@ public partial class MapWindow : Control
         View.LayerOn = IsLayerOn;
         col.AddChild(View);
 
+        _legend = new MapBiomeLegend { Visible = IsLayerOn("biome") };
+        col.AddChild(_legend);
         var footer = CraftingStyle.Quiet(UiTheme.HBox(12));
         col.AddChild(footer);
         _hover = CraftingStyle.Text("", 14, UiTheme.Text);

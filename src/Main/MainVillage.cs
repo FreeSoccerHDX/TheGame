@@ -92,6 +92,7 @@ public partial class Main
         BindFactions(); // 0.17 NPC settlements (MainFactions.cs)
         BindDiplomacy(); // 0.19 player factions, local team (MainDiplomacy.cs)
         BindWorldEvents(); // 0.17 events (MainWorldEvents.cs)
+        BindBiomes(); // MainBiomes.cs
         BindSeasons(); // 0.19 seasons and weather level 2 (MainSeasons.cs)
     }
 

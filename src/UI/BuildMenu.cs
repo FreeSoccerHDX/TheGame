@@ -201,6 +201,11 @@ public partial class BuildMenu : Control
         if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null) && VeinHere() is { } vein)
             text = text == null ? VeinRules.Text(vein.Kind, vein.Share) : $"{text}\n{VeinRules.Text(vein.Kind, vein.Share)}"; // 0.34: the ore (iron or coal) of a mine at this spot, at the cursor
         if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null) && FishHere() is { } fish) text = text == null ? fish : $"{text}\n{fish}"; // 0.40: what the water there yields
+        if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null) && GroundHere(out bool poor) is { } ground) // forester, field, well
+        {
+            text = text == null ? ground : $"{text}\n{ground}";
+            far |= poor && !blocked; // orange: a warning, it can be built
+        }
         text ??= MarkHint(); // 0.39: what the dragged rectangle marks (BuildMenuMarks.cs)
         if (text == null)
         {
@@ -226,6 +231,14 @@ public partial class BuildMenu : Control
         if (at.X + size.X > screen.X - 4) at.X = _pointer.X - size.X - 8; // flip left at the right edge
         at.Y = Mathf.Clamp(at.Y, 4, Mathf.Max(4, screen.Y - size.Y - 4));
         _hintPanel.Position = at;
+    }
+
+    /// <summary>What the biome at the previewed spot means for the building ("Boden: Wüste – …"), null if nothing.</summary>
+    string GroundHere(out bool poor)
+    {
+        poor = false;
+        return _selected == null || _world?.Generator is not { } gen ? null
+            : BiomeRules.BuildingLine(_selected.Id, gen.Biomes.At(_cellX + 0.5, _cellZ + 0.5), out poor);
     }
 
     /// <summary>Why a building is still locked for the local team ("Benötigt: Zeitalter Dorf"; 0.12, set by Main), null = no locks.</summary>

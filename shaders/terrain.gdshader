@@ -19,10 +19,11 @@ global uniform vec4 season_ground;
 // Frozen water of the snow land lies at this height (BiomeRules.IceLevel).
 uniform float ice_level = 0.08;
 
-// Per-layer colour correction (rock slightly warmer so sky light does not turn it blue).
+// Per-layer colour correction: savanna grass golden, rock slightly warmer so sky light does not turn it blue, snow not
+// blinding.
 const vec3 LAYER_TINT[8] = vec3[8](
-		vec3(1.0), vec3(1.0), vec3(1.0), vec3(1.0),
-		vec3(1.08, 1.0, 0.88), vec3(1.0), vec3(1.0), vec3(1.0));
+		vec3(1.0), vec3(1.0), vec3(1.13, 0.97, 0.62), vec3(1.07, 0.98, 0.82),
+		vec3(1.08, 1.0, 0.88), vec3(0.80, 0.84, 0.89), vec3(1.0), vec3(1.0));
 
 varying vec3 v_world;
 varying vec4 v_w0;

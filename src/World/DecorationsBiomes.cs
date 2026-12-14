@@ -15,9 +15,9 @@ public static partial class Decorations
     {
         TreeKind.Conifer or TreeKind.SnowConifer => new Color(0.16f, 0.34f, 0.19f),
         TreeKind.Umbrella => new Color(0.45f, 0.50f, 0.17f),
-        TreeKind.Jungle => new Color(0.13f, 0.40f, 0.17f),
+        TreeKind.Jungle => new Color(0.17f, 0.39f, 0.13f),
         TreeKind.Palm => new Color(0.36f, 0.56f, 0.16f),
-        TreeKind.JungleBush => new Color(0.17f, 0.47f, 0.16f),
+        TreeKind.JungleBush => new Color(0.24f, 0.50f, 0.15f),
         TreeKind.Fern => new Color(0.40f, 0.62f, 0.20f),
         TreeKind.Cactus => new Color(0.27f, 0.47f, 0.25f),
         TreeKind.DryShrub => new Color(0.62f, 0.52f, 0.27f),
@@ -27,17 +27,15 @@ public static partial class Decorations
     /// <summary>Colour of falling leaves (felling effects).</summary>
     public static Color LeafColor(TreeKind kind) => CrownColor(kind).Lightened(0.14f);
 
-    /// <summary>Crown that keeps its colour all year (no autumn, no winter snow); <paramref name="snow"/> 0..1: always snowy.</summary>
-    static Material YearRoundCrown(TreeKind kind, float snow = 0f)
+    /// <summary>Crown that keeps its colour all year (no autumn, no winter snow).</summary>
+    static Material YearRoundCrown(Color color)
     {
-        var m = CrownMat(CrownColor(kind));
-        if (m is ShaderMaterial sm)
-        {
-            sm.SetShaderParameter("seasonal", 0f);
-            sm.SetShaderParameter("snow", snow);
-        }
+        var m = CrownMat(color);
+        if (m is ShaderMaterial sm) sm.SetShaderParameter("seasonal", 0f);
         return m;
     }
+
+    static Material YearRoundCrown(TreeKind kind) => YearRoundCrown(CrownColor(kind));
 
     static Mesh BuildBiomePlant(TreeKind kind) => kind switch
     {
@@ -51,10 +49,40 @@ public static partial class Decorations
         _ => BuildSnowConifer(),
     };
 
+    /// <summary>A conifer whose storeys carry thick caps of snow; the dark green shows on the rims (vertex colours on a white material).</summary>
     static Mesh BuildSnowConifer()
     {
-        var mesh = (ArrayMesh)BuildConifer();
-        mesh.SurfaceSetMaterial(1, YearRoundCrown(TreeKind.SnowConifer, 0.92f));
+        var mesh = new ArrayMesh();
+        var st = Begin();
+        Limb(st, new Vector3(0, 0, 0), new Vector3(0, 2.4f, 0), 0.26f, 0.16f);
+        End(st, mesh, Mat(new Color(0.33f, 0.24f, 0.17f)));
+        st = Begin();
+        var snow = new Color(0.93f, 0.96f, 1f);
+        var green = new Color(0.17f, 0.35f, 0.24f).SrgbToLinear();
+        float y = 1.6f;
+        int storey = 0;
+        foreach (var (radius, height) in new[] { (2.25f, 3.1f), (1.8f, 2.8f), (1.3f, 2.5f) })
+        {
+            const int n = 7;
+            var top = new Vector3(0, y + height, 0);
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 Rim(int k, float share, float lift)
+                {
+                    float a = (k % n + storey * 0.5f) * Mathf.Tau / n, r = radius * share * (k % 2 == 0 ? 1f : 0.88f);
+                    return new Vector3(Mathf.Cos(a) * r, y + height * (1 - share) + lift, Mathf.Sin(a) * r);
+                }
+                Vector3 a0 = Rim(i, 1f, 0), b0 = Rim(i + 1, 1f, 0), a1 = Rim(i, 0.66f + i % 3 * 0.08f, 0.05f), b1 = Rim(i + 1, 0.66f + (i + 1) % n % 3 * 0.08f, 0.05f);
+                var outward = (a0 + b0) * 0.5f - new Vector3(0, y, 0) + Vector3.Up;
+                Tri(st, a0, b0, b1, outward, green);
+                Tri(st, a0, b1, a1, outward, green);
+                Tri(st, a1, b1, top, outward, snow);
+                Tri(st, a0, b0, new Vector3(0, y + 0.25f, 0), Vector3.Down, green * 0.7f);
+            }
+            y += height * 0.55f;
+            storey++;
+        }
+        End(st, mesh, YearRoundCrown(Colors.White));
         return mesh;
     }
 
@@ -86,6 +114,20 @@ public static partial class Decorations
 
     static void Puff(SurfaceTool st, float x, float y, float z, float radius, float height, int sides = 9, int rings = 4) =>
         st.AppendFrom(new SphereMesh { Radius = radius, Height = height, RadialSegments = sides, Rings = rings }, 0, At(x, y, z));
+
+    /// <summary><see cref="Puff"/> with vertex colours, for surfaces that also hold <see cref="Frond"/>s.</summary>
+    static void LeafPuff(SurfaceTool st, float x, float y, float z, float radius, float height, int sides = 8, int rings = 4)
+    {
+        var arrays = new SphereMesh { Radius = radius, Height = height, RadialSegments = sides, Rings = rings }.GetMeshArrays();
+        var v = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        var n = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
+        foreach (int i in arrays[(int)Mesh.ArrayType.Index].AsInt32Array())
+        {
+            st.SetNormal(n[i]);
+            st.SetColor(Colors.White);
+            st.AddVertex(v[i] + new Vector3(x, y, z));
+        }
+    }
 
     /// <summary>
     /// A long leaf from <paramref name="root"/> along the direction <paramref name="angle"/>: it rises by
@@ -204,10 +246,10 @@ public static partial class Decorations
         }
         End(st, mesh, Mat(new Color(0.36f, 0.28f, 0.18f)));
         st = Begin();
-        Puff(st, 0.05f, 0.80f, 0.0f, 0.85f, 1.25f, 8);
-        Puff(st, 0.62f, 0.52f, 0.28f, 0.62f, 0.85f, 7, 3);
-        Puff(st, -0.55f, 0.56f, 0.38f, 0.60f, 0.85f, 7, 3);
-        Puff(st, -0.12f, 0.50f, -0.66f, 0.62f, 0.80f, 7, 3);
+        LeafPuff(st, 0.05f, 0.80f, 0.0f, 0.85f, 1.25f, 8);
+        LeafPuff(st, 0.62f, 0.52f, 0.28f, 0.62f, 0.85f, 7, 3);
+        LeafPuff(st, -0.55f, 0.56f, 0.38f, 0.60f, 0.85f, 7, 3);
+        LeafPuff(st, -0.12f, 0.50f, -0.66f, 0.62f, 0.80f, 7, 3);
         for (int i = 0; i < 6; i++)
             Frond(st, new Vector3(0, 0.75f, 0), i * Mathf.Tau / 6 + 0.35f, 1.25f, 0.24f, 0.95f, 0.15f, 3);
         End(st, mesh, YearRoundCrown(TreeKind.JungleBush));

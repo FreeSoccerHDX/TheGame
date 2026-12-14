@@ -181,7 +181,7 @@ public sealed partial class WorldGenerator
     public static bool IsIce(float height) => Math.Abs(height - Gnomeworks.Game.BiomeRules.IceLevel) < 1e-4f;
 
     const float DuneFrom = 3.2f;
-    const double DuneHeight = 2.4, DuneLength = 58;
+    const double DuneHeight = 4.2, DuneLength = 58;
 
     /// <summary>
     /// Dunes of the desert (m above the ground): long, winding crests with a gentle windward and a steeper lee side, in
@@ -504,7 +504,7 @@ public sealed partial class WorldGenerator
         Blend(w, Snow, SmoothStep(115.0, 140.0, h) * (1.0 - SmoothStep(SnowOffSlope, RockSlope, slope)) * (1 - desert));
         // 0.35: everything steeper than the walking limit (40°, slope 0.234) is bare rock, so what looks like
         // a stone face is one. Desert cliffs keep some sand (sandstone), jungle cliffs some green.
-        Blend(w, Rock, Math.Max(SmoothStep(RockStartSlope, RockSlope, slope) * (1 - desert * 0.42 - savanna * 0.2 - jungle * 0.25), SmoothStep(95.0, 125.0, h) * 0.7 * (1 - snow)));
+        Blend(w, Rock, Math.Max(SmoothStep(RockStartSlope, RockSlope, slope) * (1 - desert * 0.15 - savanna * 0.1 - jungle * 0.25), SmoothStep(95.0, 125.0, h) * 0.7 * (1 - snow)));
     }
 
     /// <summary>0.35: rock starts at ~34° and covers the ground fully from 40° (= the walking limit, slope = 1 − cos).</summary>

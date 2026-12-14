@@ -1036,6 +1036,7 @@ public partial class Main : Node
                 // 0.37: the authority runs in fixed ticks (MainSimClock.cs); paused single player runs none.
                 bool simRuns = _authority != null && (_state == State.Playing || _net == NetMode.Host);
                 int ticks = SimSteps(delta, simRuns);
+                TickBiomes(delta); // MainBiomes.cs
                 // As a client the world clock follows the server (NetClient) and nothing is saved.
                 if (_save != null)
                 {
@@ -1650,6 +1651,7 @@ public partial class Main : Node
         ("power", TourPower), ("foundation", TourFoundation), ("jump", TourJump), ("uiscale", TourUiScale),
         ("path", TourPath), ("workers", TourWorkers), ("village", TourVillage), ("ux", TourUx), ("tech", TourTech),
         ("jobs", TourJobs), ("food", TourFood), ("forestry", TourForestry), ("fieldcare", TourFieldCare), ("manygnomes", TourManyGnomes),
+        ("biomes", TourBiomes), // every biome: look, plants, ice, hints (TourBiomes.cs)
         ("map", TourMap), // 0.13 (TourMap.cs)
         ("construction", TourConstruction), // 0.13 (TourConstruction.cs)
         ("tools", TourTools), // 0.13 tool durability, worker inventory (TourTools.cs)
