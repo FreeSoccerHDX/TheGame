@@ -31,9 +31,6 @@ public sealed class WorldConfig
     /// <summary>World depth (Z) in cells. Separate from width (K36).</summary>
     public int Height { get; set; } = 25000;
     public int ChunkSize { get; set; } = 32;
-    public bool WrapAround { get; set; }
-    /// <summary>The world edge is ocean (K48).</summary>
-    public string EdgeRule { get; set; } = "ocean";
     public float WaterLevel { get; set; } = 0f;
     /// <summary>Hunger and thirst (0.11, chosen in "Neue Welt", default off there); missing = on.</summary>
     public bool NeedsEnabled { get; set; } = true;
@@ -60,7 +57,6 @@ public sealed class WorldConfig
 public sealed class ModManifest
 {
     public List<string> Mods { get; set; } = new();
-    public bool NativePluginsAllowed { get; set; }
 }
 
 /// <summary>

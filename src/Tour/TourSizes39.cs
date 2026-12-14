@@ -177,9 +177,9 @@ public partial class Main
                 back = await WaitFor(() => !InGame || _session.Buildings.Get(site.Id) == null && Wood() >= wood0, 6);
             }
             var tc = _session.Buildings.All.FirstOrDefault(b => b.Def == VillageRules.TownCenter && b.Owner == "village");
-            bool tcOld = tc?.OldPrice == true && BuildPriceRules.Refund(tc, BuildingDatabase.Get(tc.Def)).First(c => c.Item == "item.wood").Amount == 60;
+            bool tcHalf = tc != null && BuildPriceRules.Refund(tc, BuildingDatabase.Get(tc.Def)).First(c => c.Item == "item.wood").Amount == 60;
             if (!InGame) return;
-            GD.Print($"[mp] sizes39: academy and hut in the mirror {string.Join(", ", seen)}, house paid 30 wood {paid}, cancelled site gives it back {back}, free town centre at the old price {tcOld} ok={okSizes && paid && back && tcOld}");
+            GD.Print($"[mp] sizes39: academy and hut in the mirror {string.Join(", ", seen)}, house paid 30 wood {paid}, cancelled site gives it back {back}, free town centre gives half back {tcHalf} ok={okSizes && paid && back && tcHalf}");
             foreach (var id in ids) _session.Actions.Send(new RemoveBuildingCommand(id));
         }
         catch (Exception e)

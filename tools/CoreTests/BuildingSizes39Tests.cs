@@ -73,9 +73,6 @@ public static class BuildingSizes39Tests
             Assert.Equal("Produktion", BuildingDatabase.Get(id).Category, $"{id}: tab");
             Assert.True(VillageRules.TestVillageBuilding(BuildingDatabase.Get(id)), $"{id}: still a village building for the scripted runs");
         }
-        // The prices: twice the wood, nothing else; the old amounts are known for the refunds.
-        foreach (var (id, old) in BuildPriceRules.OldWood)
-            Assert.Equal(2 * old, BuildingDatabase.Get(id)?.Cost.Where(c => c.Item == Wood).Sum(c => c.Amount) ?? -1, $"{id}: wood doubled");
         var house = BuildingDatabase.Get(VillageRules.House);
         Assert.Equal(30, house.Cost.Single().Amount, "a house costs 30 wood");
         Assert.Equal(20, BuildingDatabase.Get("building.school").Cost.Single(c => c.Item == "item.planks").Amount, "planks stay");
@@ -97,34 +94,14 @@ public static class BuildingSizes39Tests
         var now = Put(a, VillageRules.House, 2, 2);
         a.Handle(Me, new RemoveBuildingCommand(now.Id));
         Assert.Equal(30, inv.Count(Wood), "built in 0.39: 30 wood back");
-        var before = Put(a, VillageRules.House, 2, 2);
-        before.OldPrice = true;
-        Assert.True(before.Clone().OldPrice, "clone (snapshot, events)");
-        string dir = Program.NewTempFolder("oldprice");
-        a.Buildings.Save(dir);
-        var back = new BuildingStore();
-        back.Load(dir);
-        Assert.True(back.Get(before.Id).OldPrice, "saved");
-        Assert.False(System.Text.Json.JsonSerializer.Serialize(new Building()).Contains("OldPrice"), "not written for new buildings");
-        a.Handle(Me, new RemoveBuildingCommand(before.Id));
-        Assert.Equal(30 + 15, inv.Count(Wood), "built before 0.39: the 15 wood that were paid");
         // Sites: into the store.
-        var site = a.Buildings.Add(new Building { Def = VillageRules.House, X = 2, Z = 2, Team = Team, Construction = 0f, OldPrice = true });
+        var site = a.Buildings.Add(new Building { Def = VillageRules.House, X = 2, Z = 2, Team = Team, Construction = 0f });
         int w0 = WoodIn();
         a.Handle(Me, new RemoveBuildingCommand(site.Id));
-        Assert.Equal(w0 + 15, WoodIn(), "an old site gives 15 back");
-        // Old palisades replaced by a new stone wall.
-        for (int x = 0; x < 3; x++) a.Buildings.Add(new Building { Def = DefenseRules.Palisade, X = x, Z = 6, Team = Team, OldPrice = true });
-        a.VillageDeposit(Team, "item.stone", 60);
-        a.VillageDeposit(Team, "item.planks", 20);
-        w0 = WoodIn();
-        a.Handle(Me, new PlaceWallCommand(DefenseRules.StoneWall, 0, 6, 2, 6));
-        Assert.Equal(w0 + 3 * 2, WoodIn(), "old palisades give 2 wood each");
-        // A mod's building has no old price: nothing is cut.
-        var mod = new BuildingDef { Id = "mod.hut", Cost = { new BuildCost { Item = Wood, Amount = 9 } } };
-        Assert.Equal(9, BuildPriceRules.Refund(new Building { Def = mod.Id, OldPrice = true }, mod).Single().Amount, "mod building");
-        // The free town centre of a new world gives no more than before.
+        Assert.Equal(w0 + 30, WoodIn(), "a site gives 30 back");
+        // The free town centre of a new world gives half back.
         var b = NewAuthority();
-        Assert.True(b.EnsureTownCenter(Team, 0, 0)?.OldPrice == true, "the given town centre has the old price");
+        var tc = b.EnsureTownCenter(Team, 0, 0);
+        Assert.Equal(60, BuildPriceRules.Refund(tc, BuildingDatabase.Get(tc.Def)).Single(c => c.Item == Wood).Amount, "the given town centre: half the wood");
     }
 }

@@ -178,7 +178,7 @@ public sealed partial class GameAuthority
                 int cx = (int)Math.Floor(x + Math.Sin(a) * r - def.SizeX * 0.5);
                 int cz = (int)Math.Floor(z - Math.Cos(a) * r - def.SizeZ * 0.5);
                 if (PlacementProblem(def, cx, cz, 0, GroundAt, Nodes, Changes, Buildings) != null) continue;
-                var b = new Building { Def = def.Id, X = cx, Z = cz, Rotation = 0, Owner = "village", Team = team, OldPrice = true }; // 0.39: given for free; a tear-down gives no more than before
+                var b = new Building { Def = def.Id, X = cx, Z = cz, Rotation = 0, Owner = BuildPriceRules.Given, Team = team };
                 Buildings.Add(b);
                 Sink?.Broadcast(new BuildingUpsertEvent(b.Clone(), 0));
                 SyncPopulation(team, force: true);
