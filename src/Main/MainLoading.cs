@@ -172,7 +172,7 @@ public partial class Main
             Enemies = request.Enemies, // 0.14
             Events = request.Events, // 0.18
             SeasonDays = request.SeasonDays, // 0.19
-            WorkerStart = request.WorkerStart, // 0.30
+            WorkerStart = request.WorkerStart,
             MapType = request.MapType,
             LandBridges = request.LandBridges,
         };

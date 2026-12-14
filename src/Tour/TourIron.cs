@@ -34,6 +34,40 @@ public partial class Main
         return take;
     }
 
+    void EmptyIntoStore(Building b)
+    {
+        while (_authority.ExtractFrom(b, _ => true, 9999) is { Count: > 0 } s) _authority.VillageDeposit(VillageRules.TeamOf(b), s.Item, s.Count);
+    }
+
+    /// <summary>Pieces of an item (null = everything) in a mine's storage as this peer sees it.</summary>
+    int MineStored(long id, string item) =>
+        _session.Buildings.Get(id)?.Storage?.Where(s => s != null && s.Count > 0 && (item == null || s.Item == item)).Sum(s => s.Count) ?? 0;
+
+    /// <summary>MP: two more workers by the mine and the number of carriers (0 = automatic, Transport off again).</summary>
+    void MineCarriers(Building mine, int count)
+    {
+        if (count > 0)
+        {
+            var (x, z) = MineFront(mine, BuildingDatabase.Get(mine.Def), 3.5);
+            _session.Actions.Send(new DebugSpawnWorkersCommand(count, x, z));
+        }
+        _session.Actions.Send(new JobPriorityCommand("transport", count > 0 ? JobRules.MaxPriority : 0));
+        _session.Actions.Send(new TransportCommand(TransportCommand.Count, Value: count > 0 ? count : -1));
+    }
+
+    /// <summary>Counts the loads that came into the mine's storage since the last look: each rise of an item, in loads of what a worker carries.</summary>
+    Dictionary<string, int> CountMineLoads(long id, Dictionary<string, int> last, Dictionary<string, int> loads)
+    {
+        int load = Math.Max(1, UnitRules.CarryCapacity + (int)Math.Round(_session.Tech.Modifier(VillageRules.DefaultTeam, TechRules.KeyCarry)));
+        foreach (string item in new[] { MineRules.Stone, IronRules.Ore, VeinRules.Coal })
+        {
+            int now = MineStored(id, item), rise = now - last.GetValueOrDefault(item);
+            last[item] = now;
+            if (rise > 0) loads[item] = loads.GetValueOrDefault(item) + Math.Max(1, (int)Math.Round(rise / (double)load));
+        }
+        return loads;
+    }
+
     void GiveStoneBack(int taken)
     {
         if (taken > 0 && InGame) _session.Actions.Send(new DebugGrantCommand(MineRules.Stone, taken));
@@ -156,6 +190,8 @@ public partial class Main
             while (InGame && Loads() < 9 && SimMsec() - t0 < 120000)
             {
                 _authority.DebugMineAdvance(mine.Id, 1000);
+                await Wait(0.2);
+                EmptyIntoStore(mine); // the carriers' part, without their way
                 await Wait(0.5);
             }
             await Shot(dir, "iron_mine");
@@ -207,6 +243,8 @@ public partial class Main
                     while (InGame && CoalLoads() < 10 && SimMsec() - tc0 < 300000) // the coal mine may lie 80 m from the store
                     {
                         _authority.DebugMineAdvance(coalMine.Id, 1000);
+                        await Wait(0.2);
+                        EmptyIntoStore(coalMine); // the carriers' part, without their way
                         await Wait(0.5);
                     }
                     cn = CoalLoads();
@@ -398,33 +436,27 @@ public partial class Main
             await WaitFor(() => !InGame || _session.Units.All.Count(u => !known.Contains(u.Id)) >= def.WorkerSlots, 10);
             int stoneTaken = await RoomForStone();
             _session.Actions.Send(new JobPriorityCommand("stone", JobRules.MaxPriority));
-            // Loads as they come out (the mirror's units carry the item).
-            var carrying = new HashSet<long>();
+            // Loads as they arrive in the mine's storage (mirror); two carriers keep it from filling up.
+            Dictionary<string, int> last = new(), loads = new();
+            MineCarriers(mine, 2);
             int n = 0, ore = 0;
             ulong t0 = SimMsec(), lastPush = 0;
             await WaitFor(() => !InGame || _session.Buildings.Get(mine.Id)?.Construction == null, 60);
             // 0.36: at 12–19 % share 8 loads may bring no ore by chance: go on (up to 20 loads) until one came out.
             while (InGame && (n < 8 || (ore == 0 && n < 20)) && SimMsec() - t0 < 300000)
             {
-                if (SimMsec() - lastPush > 1000)
+                if (SimMsec() - lastPush > 1000 && MineStored(mine.Id, null) <= 10) // room for every miner: a full output would change the share
                 {
                     _session.Actions.Send(new DebugMineCommand(mine.Id, 1000));
                     lastPush = SimMsec();
                 }
-                foreach (var u in _session.Units.All)
-                {
-                    bool loaded = u.Order == UnitOrder.Work && u.Target == mine.Id && u.CarryCount > 0 && u.Carry != null && u.Activity != UnitActivity.Inside;
-                    if (loaded && carrying.Add(u.Id))
-                    {
-                        n++;
-                        if (u.Carry == IronRules.Ore) ore++;
-                    }
-                    else if (!loaded) carrying.Remove(u.Id);
-                }
+                CountMineLoads(mine.Id, last, loads);
+                (n, ore) = (loads.Values.Sum(), loads.GetValueOrDefault(IronRules.Ore));
                 await Frames(1);
             }
             if (n < 8) GD.Print($"[mp] iron-coal-crew: {MineCrew(mine.Id)}");
             _session.Actions.Send(new JobPriorityCommand("stone", 0));
+            MineCarriers(mine, 0);
             GiveStoneBack(stoneTaken);
             int expect = (int)Math.Floor(n * s.Share);
             ok = n >= 8 && ore >= 1 && Math.Abs(ore - expect) <= 2 && shown == IronRules.ShareText(s.Share);
@@ -446,7 +478,7 @@ public partial class Main
         if (!InGame) return;
         await MpIronFurnace();
         // The miners still carrying finish their trip; then the stockpile stays as the observers compare it.
-        await WaitFor(() => !InGame || !_session.Units.All.Any(u => u.Order == UnitOrder.Work && u.CarryCount > 0), 30);
+        await WaitFor(() => !InGame || !_session.Units.All.Any(u => u.Order is UnitOrder.Work or UnitOrder.Carry && u.CarryCount > 0), 60);
         // 0.36: the mines stand at rock walls up to ~130 m away (MineRules.CliffFit) and the hero stays there: Main runs this
         // step after the village steps (just before the caves), which expect him on the open ground near the town centre.
     }
@@ -498,31 +530,24 @@ public partial class Main
             await WaitFor(() => !InGame || _session.Units.All.Count(u => !known.Contains(u.Id)) >= def.WorkerSlots, 10);
             int stoneTaken = await RoomForStone();
             _session.Actions.Send(new JobPriorityCommand("stone", JobRules.MaxPriority));
-            var carrying = new HashSet<long>();
+            Dictionary<string, int> last = new(), loads = new();
+            MineCarriers(mine, 2);
             int n = 0, coal = 0, iron = 0;
             ulong t0 = SimMsec(), lastPush = 0;
             await WaitFor(() => !InGame || _session.Buildings.Get(mine.Id)?.Construction == null, 60);
             while (InGame && (n < 8 || (coal == 0 && n < 20)) && SimMsec() - t0 < 300000) // 0.36: until one coal load (see MpIron)
             {
-                if (SimMsec() - lastPush > 1000)
+                if (SimMsec() - lastPush > 1000 && MineStored(mine.Id, null) <= 10) // room for every miner: a full output would change the share
                 {
                     _session.Actions.Send(new DebugMineCommand(mine.Id, 1000));
                     lastPush = SimMsec();
                 }
-                foreach (var u in _session.Units.All)
-                {
-                    bool loaded = u.Order == UnitOrder.Work && u.Target == mine.Id && u.CarryCount > 0 && u.Carry != null && u.Activity != UnitActivity.Inside;
-                    if (loaded && carrying.Add(u.Id))
-                    {
-                        n++;
-                        if (u.Carry == VeinRules.Coal) coal++;
-                        if (u.Carry == IronRules.Ore) iron++;
-                    }
-                    else if (!loaded) carrying.Remove(u.Id);
-                }
+                CountMineLoads(mine.Id, last, loads);
+                (n, coal, iron) = (loads.Values.Sum(), loads.GetValueOrDefault(VeinRules.Coal), loads.GetValueOrDefault(IronRules.Ore));
                 await Frames(1);
             }
             _session.Actions.Send(new JobPriorityCommand("stone", 0));
+            MineCarriers(mine, 0);
             GiveStoneBack(stoneTaken);
             int expect = (int)Math.Floor(n * s.Share);
             ok = n >= 8 && coal >= 1 && iron == 0 && Math.Abs(coal - expect) <= 2 && shown == VeinRules.Text(VeinKind.Coal, s.Share);

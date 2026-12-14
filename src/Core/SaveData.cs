@@ -44,8 +44,8 @@ public sealed class WorldConfig
     public string Events { get; set; }
     /// <summary>0.19 world option "Jahreszeiten": world days of one season; missing in older saves = null = 3 (SeasonRules.DefaultSeasonDays).</summary>
     public int? SeasonDays { get; set; }
-    /// <summary>0.30 world option "Arbeiter-Intelligenz": the workers' level at the start (0..2); missing in older saves = null = 2.</summary>
-    public int? WorkerStart { get; set; }
+    /// <summary>World option "Arbeiter": the workers' level at the start (0..2, Game.IntelligenceRules).</summary>
+    public int WorkerStart { get; set; }
     /// <summary>World option "Kartentyp": a key of Game.MapTypes (missing = continent).</summary>
     public string MapType { get; set; }
     /// <summary>World option "Landbrücken" of the map types with several continents.</summary>

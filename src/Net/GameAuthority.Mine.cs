@@ -4,17 +4,15 @@ using Gnomeworks.Game;
 
 namespace Gnomeworks.Net;
 
-// Mine (0.13; rules and texts in src/Game/Mine.cs). Every building def with a "mine" block registers a
-// WorkplaceTick (GameAuthority.Jobs.cs): an employed worker walks to the portal (MoveUnitTo) and goes
-// inside (UnitActivity.Inside, synced with UnitUpsertEvent and the poses). Inside workers skip the whole
-// unit step (StepUnits calls MineInsideStep before anything else): no path, no separation, nothing sent,
-// only a progress counter. When the load (WorkerCarryCapacity, research included) is mined the worker
-// comes out with it in his hands (Unit.Carry, saved), walks to the nearest drop-off, deposits and goes
-// back in. A full store lets him rest there (RestUnit, 0.12 rules; StillBlocked checks the load).
-// The fraction of the current load is not saved (a loaded world starts the load again).
+// Mine (rules and texts in src/Game/Mine.cs). Every building def with a "mine" block registers a WorkplaceTick
+// (GameAuthority.Jobs.cs): an employed worker walks to the portal (MoveUnitTo) and goes inside (UnitActivity.Inside, synced
+// with UnitUpsertEvent and the poses). Inside workers skip the whole unit step (StepUnits calls MineInsideStep before
+// anything else): no path, no separation, nothing sent, only a progress counter. Every mined load (WorkerCarryCapacity,
+// research included) goes into the mine's storage, from where carriers take it to the store (GameAuthority.Transport.cs);
+// without room for it the miner comes out and waits. The fraction of the current load is not saved.
 public sealed partial class GameAuthority
 {
-    /// <summary>A worker came out of a mine with a load: mine, item, count (tests, logs).</summary>
+    /// <summary>A load was mined and lies in the mine's storage: mine, item, count (tests, logs).</summary>
     public event Action<Building, string, int> MineProduced;
     /// <summary>A worker went into (true) or came out of (false) a mine (tests, logs).</summary>
     public event Action<Unit, Building, bool> MineEntered;
@@ -28,7 +26,6 @@ public sealed partial class GameAuthority
         public int Trip;
         public bool Moving;
         public double MX, MZ;
-        public int Tries;
     }
 
     readonly Dictionary<long, MineJob> _mineJobs = new();
@@ -163,143 +160,72 @@ public sealed partial class GameAuthority
         }
         var j = MineJobOf(u, b);
         JobOf(u).AtWork = true; // also after loading a world with workers inside
-        if (j.Item == null)
-        {
-            (j.Item, j.Rate) = MinePick(b, def, u.Id, j.Trip); // 0.34: iron veins
-            if (j.Item == null)
-            {
-                Mark(u, () => u.Activity = UnitActivity.Idle);
-                return false;
-            }
-            MineLoadStarted(b);
-        }
+        if (MineNext(u, b, def, j) == null) return MineComeOut(u, b);
         j.Progress += dt * j.Rate * GatherSpeedOf(u, ResourceKind.Rock);
-        int cap = WorkerCarryCapacity(u.Team);
-        if (j.Progress + 1e-9 < cap) return true;
+        int load = WorkerCarryCapacity(u.Team);
+        if (j.Progress + 1e-9 < load) return true;
         string item = j.Item;
-        j.Item = null;
-        j.Progress = 0;
-        j.Moving = false;
-        PlaceAtDoor(u, b); // 0.39
-        Mark(u, () =>
-        {
-            u.Activity = UnitActivity.Idle;
-            u.Carry = item;
-            u.CarryCount = cap;
-            u.Delivering = true;
-        });
-        MineProduced?.Invoke(b, item, cap);
+        int put = Math.Min(load, Room(b, item));
+        InsertInto(b, item, put);
+        (j.Item, j.Progress) = (null, 0);
+        MineProduced?.Invoke(b, item, put);
+        if (u.Auto && JobPriority(u.Team, JobRules.CategoryOf(def)) <= 0) return MineComeOut(u, b);
+        return true;
+    }
+
+    bool MineComeOut(Unit u, Building b)
+    {
+        PlaceAtDoor(u, b);
+        Mark(u, () => u.Activity = UnitActivity.Idle);
         MineEntered?.Invoke(u, b, false);
         return false;
     }
 
-    /// <summary>The WorkplaceTick of a mine: deliver a load, else walk to the portal and go in.</summary>
+    /// <summary>The item of the miner's load (chosen now unless he has begun one); null = the mine has no room for anything he finds.</summary>
+    string MineNext(Unit u, Building b, BuildingDef def, MineJob j)
+    {
+        if (j.Item != null) return Room(b, j.Item) > 0 ? j.Item : null;
+        var (item, rate) = MinePick(b, def, u.Id, j.Trip);
+        // A yield without room is skipped for one with room (the next trips' picks, without the vein).
+        for (int k = 0; k < 8 && item != null && Room(b, item) <= 0; k++)
+        {
+            j.Trip++;
+            (item, rate) = MinePick(b, def, u.Id, j.Trip, vein: false);
+        }
+        // The stone is full, the ore is not: only the ore is kept, as much of it as they always find (no more per minute).
+        if (item != null && Room(b, item) <= 0 && MineVein(b) is { Share: > 0 } vein && VeinRules.ItemOf(vein.Kind) is { } ore && Room(b, ore) > 0)
+            (item, rate) = (ore, rate * vein.Share);
+        if (item == null || Room(b, item) <= 0) return null;
+        (j.Item, j.Rate, j.Progress) = (item, rate, 0);
+        j.Trip++;
+        MineLoadStarted(b);
+        return item;
+    }
+
+    /// <summary>The WorkplaceTick of a mine: walk to the portal and go in.</summary>
     void MineWork(Unit u, Building b, double dt)
     {
         var def = BuildingDatabase.Get(b.Def);
         if (def?.Mine == null || b.Construction != null) return;
         var j = MineJobOf(u, b);
-        if (u.CarryCount > 0 && u.Carry != null)
-        {
-            MineDeliver(u, j);
-            return;
-        }
-        if (u.Delivering || u.NoDropOff || u.Carry != null)
-            Mark(u, () =>
-            {
-                u.Delivering = false;
-                u.NoDropOff = false;
-                u.Carry = null;
-                u.CarryCount = 0;
-            });
+        if (HandsFull(u, FoodJobOf(u, b))) return;
         if (u.Auto && JobPriority(u.Team, JobRules.CategoryOf(def)) <= 0)
         {
-            SetIdle(u); // the priority went off while he carried a load: done after the trip
+            SetIdle(u); // the priority went off
             return;
         }
         var (px, pz) = MineRules.Portal(b, def);
         if (!MineGoTo(u, j, px, pz)) return;
-        var (item, rate) = MinePick(b, def, u.Id, j.Trip); // 0.34: the vein's share of loads is iron ore
-        if (item == null)
+        if (MineNext(u, b, def, j) == null)
         {
-            u.Activity = UnitActivity.Idle;
+            u.Activity = UnitActivity.Idle; // the output is full: waits for a carrier
             return;
         }
-        // 0.15: a full yield is skipped for one with room (the next trips' picks; 0.34: without the vein then).
-        for (int k = 0; k < 8 && FreeOf(u.Team, item, fresh: false) <= 0; k++)
-        {
-            j.Trip++;
-            (item, rate) = MinePick(b, def, u.Id, j.Trip, vein: false);
-            if (item == null) break;
-        }
-        // 0.40: the stone is full, the ore is not: only the ore is kept, as much of it as they always find (no more per minute).
-        if (item != null && FreeOf(u.Team, item, fresh: false) <= 0 && MineVein(b) is { Share: > 0 } vein && VeinRules.ItemOf(vein.Kind) is { } ore
-            && FreeOf(u.Team, ore, fresh: false) > 0) (item, rate) = (ore, rate * vein.Share);
-        if (item == null || FreeOf(u.Team, item, fresh: false) <= 0)
-        {
-            StoreBlocked(u); // the store is full: no use mining (0.15: automatic miners look for other work)
-            return;
-        }
-        j.Item = item;
-        j.Rate = rate;
-        j.Progress = 0;
-        j.Trip++;
-        MineLoadStarted(b); // 0.34
         j.Moving = false;
-        j.Tries = 0;
         var (fx, fz) = MineRules.Front(b.Rotation);
         Face(u, -fx, -fz);
         Mark(u, () => u.Activity = UnitActivity.Inside);
         MineEntered?.Invoke(u, b, true);
-    }
-
-    /// <summary>Carries the load to the nearest drop-off and deposits it (rests there when the store is full).</summary>
-    void MineDeliver(Unit u, MineJob j)
-    {
-        if (!u.Delivering) Mark(u, () => u.Delivering = true);
-        var drop = NearestDropOff(u, out var f);
-        if (drop == null)
-        {
-            if (!u.NoDropOff) Mark(u, () => u.NoDropOff = true);
-            u.Activity = UnitActivity.Idle;
-            return;
-        }
-        if (u.NoDropOff) Mark(u, () => u.NoDropOff = false);
-        if (!AtDoor(u, drop, f)) // 0.39: at the entrance side (GameAuthority.Entrances.cs)
-        {
-            var (sx, sz) = DoorFor(u, drop, f);
-            if (!MineGoTo(u, j, sx, sz)) return;
-            if (!AtDoor(u, drop, f) && !DoorFailed(u, drop, f)) return; // the nearest side next
-            if (f.DistanceTo(u.X, u.Z) > UnitRules.BuildingReach + 1.2)
-            {
-                if (++j.Tries > 3)
-                {
-                    j.Tries = 0;
-                    RestUnit(u); // cannot get there: try again later
-                }
-                return;
-            }
-        }
-        NoteSideDoor(u, drop);
-        j.Moving = false;
-        j.Tries = 0;
-        u.Activity = UnitActivity.Idle;
-        Face(u, f.CenterX - u.X, f.CenterZ - u.Z);
-        string item = u.Carry;
-        int offered = u.CarryCount;
-        int accepted = Math.Clamp(Deposit(u.Team, item, offered), 0, offered);
-        UnitDeposited?.Invoke(u, item, offered, accepted);
-        Mark(u, () =>
-        {
-            u.CarryCount -= accepted;
-            if (u.CarryCount <= 0)
-            {
-                u.Carry = null;
-                u.CarryCount = 0;
-                u.Delivering = false;
-            }
-        });
-        if (u.CarryCount > 0) StoreBlocked(u); // the store is full: rest (0.12), StillBlocked looks at the load; 0.15: automatic miners find other work
     }
 
     /// <summary>Walks to (x, z) with one MoveUnitTo per target; true when there (or the walk ended).</summary>

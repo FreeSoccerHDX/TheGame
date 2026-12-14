@@ -168,12 +168,13 @@ public partial class Main
             _hud.Inventory.Close();
             GD.Print($"[auto] economy40: steam engine window (picked {click.Picked}), order, off and reserve by clicks:{fuelLog} ok={fuelOk}");
 
-            // … and it burns the first allowed fuel (the stoker fetches it himself: "Transport" is off).
+            // … and it burns the first allowed fuel (a second worker carries it to the stoker).
             _session.Actions.Send(new BuildingSettingsCommand(engine.Id, Toggle: SmeltRules.Coal, Off: true));
-            var prio = JobRules.OffPriorities.ToDictionary(kv => kv.Key, kv => kv.Key == "wood" ? JobRules.MaxPriority : kv.Value);
+            var prio = JobRules.OffPriorities.ToDictionary(kv => kv.Key, kv => kv.Key is "wood" or "transport" ? JobRules.MaxPriority : kv.Value);
             _authority.SetJobPriorities(team, prio);
             var ef = engine.GetFootprint();
             spawned.Add(_authority.SpawnWorker(team, ef.CenterX, ef.Z0 - 2));
+            spawned.Add(_authority.SpawnWorker(team, ef.CenterX + 2, ef.Z0 - 3));
             bool burns = await WaitFor(() => E()?.BurnItem != null && E().BurnLeft > 0, 150);
             GD.Print($"[auto] economy40: steam engine burns {E()?.BurnItem ?? "-"} (coal off) ok={burns && E().BurnItem == SmeltRules.Charcoal}");
             _authority.SetJobPriorities(team, JobRules.OffPriorities);

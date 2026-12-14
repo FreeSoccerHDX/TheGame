@@ -223,6 +223,12 @@ public static class IronTests
         return (w, mine);
     }
 
+    /// <summary>What a carrier does: everything out of the mine into the stockpile.</summary>
+    static void EmptyMine(World w, Building mine)
+    {
+        while (w.A.ExtractFrom(mine, _ => true, 9999) is { Count: > 0 } s) w.A.VillageDeposit(Team, s.Item, s.Count);
+    }
+
     static void MineOre()
     {
         foreach (var kind in new[] { VeinKind.Iron, VeinKind.Coal })
@@ -238,6 +244,7 @@ public static class IronTests
             Run(w, 900, () =>
             {
                 w.A.DebugMineAdvance(mine.Id, 1000);
+                if (w.Loads.Count < loads) EmptyMine(w, mine);
                 return w.Loads.Count >= loads;
             });
             int n = w.Loads.Count;
@@ -246,8 +253,8 @@ public static class IronTests
             int expect = (int)Math.Floor(n * share);
             Assert.True(Math.Abs(ore - expect) <= 1 && ore >= 1, $"{ore} of {n} loads are {item} at {share:P0} (about {expect})");
             Assert.True(w.Loads.All(i => i == item || i == MineRules.Stone), $"only stone and {item}");
-            Run(w, 60, () => w.A.VillageCount(Team, item) >= ore * cap);
-            Assert.True(w.A.VillageCount(Team, item) >= cap, $"{item} arrives in the stockpile ({w.A.VillageCount(Team, item)})");
+            EmptyMine(w, mine);
+            Assert.True(w.A.VillageCount(Team, item) >= ore * cap, $"{item} lies in the mine for the carriers ({w.A.VillageCount(Team, item)})");
             Assert.Equal(0, w.A.VillageCount(Team, other), $"a {kind} mine brings no {other}");
         }
 
@@ -259,6 +266,7 @@ public static class IronTests
         Run(w0, 900, () =>
         {
             w0.A.DebugMineAdvance(mine0.Id, 1000);
+            EmptyMine(w0, mine0);
             return w0.Loads.Count >= 9;
         });
         Assert.True(w0.Loads.Count >= 9 && w0.Loads.All(i => i == MineRules.Stone), $"off a vein only stone ({string.Join(",", w0.Loads.Distinct())})");

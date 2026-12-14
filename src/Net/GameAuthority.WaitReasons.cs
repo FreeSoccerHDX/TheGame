@@ -63,6 +63,7 @@ public sealed partial class GameAuthority
     {
         if (u.BoatTrip == Ashore) return null; // 0.40: "An Land – wartet auf Befehle" says it already
         if (u.Kind == UnitRules.Worker && !IntelligenceRules.UsesBoard(WorkerLevel(u))) return WaitReasons.WaitsOrder;
+        if (u.Porter != 0) return TransportRules.TextPorterFree;
         if (board != null && !board.AnyPriority && !(board.Squads && u.Squad > 0)) return WaitReasons.AllOff;
         if (board != null && board.HutsNoTree) return WaitReasons.NoTreeHut;
         return WaitReasons.NoWork;
@@ -77,7 +78,14 @@ public sealed partial class GameAuthority
     /// </summary>
     void WorkWaitReason(Unit u, Building wp, BuildingDef def, JobState st)
     {
-        if (WaitSetNow(u) || st.HasMove || u.Activity != UnitActivity.Idle || def?.Inputs == null || def.Inputs.Count == 0) return;
+        if (st.HasMove || u.Activity != UnitActivity.Idle) return;
+        var need = TransportRules.StateOf(wp, def, i => Village?.Count(u.Team, i) ?? 0, out _);
+        if (need != TransportNeed.None) // somebody has to carry: that is what the player can do about it
+        {
+            SetWaitReason(u, TransportRules.TextOf(need));
+            return;
+        }
+        if (WaitSetNow(u) || def?.Inputs == null || def.Inputs.Count == 0) return;
         foreach (var input in def.Inputs)
             if (input != null && !string.IsNullOrEmpty(input.Item) && StoredCount(wp, input.Item) > 0) return;
         SetWaitReason(u, ForestryRules.IsSapling(def.Inputs[0]?.Item) ? WaitReasons.Saplings : WaitReasons.Material);

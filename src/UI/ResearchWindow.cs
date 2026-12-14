@@ -673,6 +673,7 @@ public partial class ResearchWindow : Control
         }
         if (tech.WorkerLevel > 0) // 0.36: worker intelligence ladder (fixed order, for every worker of the village)
         {
+            lines.Add($"Neu: {IntelligenceRules.Adds(tech.WorkerLevel)}");
             lines.Add($"Jetzt: {IntelligenceRules.LevelText(TechRules.WorkerLevelOf(t))}");
             if (tech.WorkerLevel > 1 && TechRules.WorkerTech(tech.WorkerLevel - 1) is { } prev) lines.Add($"Feste Reihenfolge: braucht zuerst „{prev.Name}“");
         }

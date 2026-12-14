@@ -8,23 +8,25 @@ using Gnomeworks.Game;
 namespace Gnomeworks.UI;
 
 /// <summary>
-/// 0.17 worker intelligence (roadmap stage 39): the if-then rules of the team as a small window of the town centre, opened
-/// with the button "Arbeiterregeln" of the <see cref="VillageWindow"/>. Top: the team's intelligence level and what it
-/// means; then one row per rule – "Wenn [Holz] [&lt;] [50] → [Vorrang] [Holz] [Sehr hoch]" with its state (aktiv / wartet /
-/// braucht Stufe 4) and "×"; below the buttons that add a rule from a template (Vorratsregel from level 3, Trupp and
-/// Alarm bei Feinden from level 4). Every change raises <see cref="Changed"/> with the whole edited list; the village
-/// window sends SetWorkerRulesCommand and the rows follow the synced state (WorkerRulesEvent), so everybody sees the
-/// same. Child of the village window, placed over its panel; closes with it.
+/// The if-then rules of the team (IntelligenceRules, level 4) as a small window of the town centre, opened with the button
+/// "Arbeiterregeln" of the <see cref="VillageWindow"/>. Top: the team's level and what it means; then one row per rule –
+/// "Wenn [Holz] [&lt;] [20] [%] → [Vorrang] [Holz] [Sehr hoch]" with its state (aktiv / wartet) and "×"; below the buttons
+/// that add a rule from a template. A subject or action shows only the fields it needs. Every change raises
+/// <see cref="Changed"/> with the whole edited list; the village window sends SetWorkerRulesCommand and the rows follow the
+/// synced state (WorkerRulesEvent), so everybody sees the same. Child of the village window, closes with it.
 /// </summary>
 public partial class WorkerRulesPopup : PanelContainer
 {
     static readonly Color Leader = new(0.56f, 0.71f, 0.94f);
-    static readonly string[] ActionKeys = { IntelligenceRules.ActionPriority, IntelligenceRules.ActionSquad, IntelligenceRules.ActionAlarm };
-    static readonly string[] ActionNames = { "Vorrang", "Trupp", "Alarm" };
+    static readonly string[] ActionKeys = IntelligenceRules.Actions;
+    static readonly string[] ActionNames = { "Vorrang", "mindestens", "höchstens", "Trupp", "pausieren", "weiter betreiben", "Alarm" };
+    static readonly string[] CategoryNames = Enumerable.Range(0, JobRules.CategoryCount).Select(c => JobRules.NameOf((JobCategory)c)).ToArray();
 
     readonly Label _level, _levelInfo, _empty;
     readonly VBoxContainer _rows;
-    readonly Button _addStock, _addSquad, _addAlarm;
+    readonly Button _addStock, _addSquad, _addAlarm, _addWorkers, _addPause;
+    static List<BuildingDef> _workplaces;
+    static List<BuildingDef> Workplaces => _workplaces ??= BuildingDatabase.All.Where(IntelligenceRules.CanPause).OrderBy(d => d.Name).ToList();
     List<WorkerRule> _rules = new();
     WorkerRulesData _shown;
     string _signature;
@@ -36,7 +38,7 @@ public partial class WorkerRulesPopup : PanelContainer
     public bool IsOpen => Visible;
     /// <summary>Text of the level line and the rows (tests).</summary>
     public string Text => string.Join(" | ", new[] { _level.Text }.Concat(_rows.GetChildren().OfType<Control>().Select(RowText)));
-    /// <summary>Screen rectangle of a named button ("AddStock", "AddSquad", "AddAlarm", "Remove_0", "Close"), tests.</summary>
+    /// <summary>Screen rectangle of a named button ("AddStock", "AddWorkers", "AddSquad", "AddPause", "AddAlarm", "Remove_0", "Close"), tests.</summary>
     public Rect2 ButtonRect(string name) => FindChild(name, true, false) is Control c && c.IsVisibleInTree() ? c.GetGlobalRect() : new Rect2();
     /// <summary>Number of rule rows shown (tests).</summary>
     public int RowCount => _rows.GetChildCount();
@@ -87,16 +89,20 @@ public partial class WorkerRulesPopup : PanelContainer
 
         var add = CraftingStyle.Quiet(UiTheme.HBox(8));
         col.AddChild(add);
-        _addStock = AddButton("AddStock", "+ Vorratsregel", "Wenn Holz < 50, dann Vorrang Holz: Sehr hoch (ab Stufe 3)",
+        _addStock = AddButton("AddStock", "+ Vorratsregel", "Wenn Holz < 50, dann Vorrang Holz: Sehr hoch",
             () => new WorkerRule { Subject = "item.wood", Below = true, Amount = 50, Action = IntelligenceRules.ActionPriority, Category = "wood", Value = JobRules.VeryHigh });
-        _addSquad = AddButton("AddSquad", "+ Trupp", "Wenn Nahrung < 50, dann ein Trupp von 2 Arbeitern für Nahrung (ab Stufe 4)",
+        _addSquad = AddButton("AddSquad", "+ Trupp", "Wenn Nahrung < 50, dann ein Trupp von 2 Arbeitern für Nahrung",
             () => new WorkerRule { Subject = VillageRules.Food, Below = true, Amount = 50, Action = IntelligenceRules.ActionSquad, Category = "food", Value = 2 });
-        _addAlarm = AddButton("AddAlarm", "+ Alarm bei Feinden", "Wenn Feinde im Dorf > 0, dann Alarm – Entwarnung von selbst, wenn es 10 s ruhig war (ab Stufe 4)",
+        _addAlarm = AddButton("AddAlarm", "+ Alarm bei Feinden", "Wenn Feinde im Dorf > 0, dann Alarm – Entwarnung von selbst, wenn es 10 s ruhig war",
             () => new WorkerRule { Subject = IntelligenceRules.Enemies, Below = false, Amount = 0, Action = IntelligenceRules.ActionAlarm });
-        foreach (var b in new[] { _addStock, _addSquad, _addAlarm }) add.AddChild(b);
+        _addWorkers = AddButton("AddWorkers", "+ Arbeiterzahl", "Im Winter mindestens 2 Arbeiter beim Holz: hält eine Mindest- oder Höchstzahl ein",
+            () => new WorkerRule { Subject = IntelligenceRules.Season, Param = SeasonRules.Winter.ToString(), Below = false, Amount = 0, Action = IntelligenceRules.ActionLeast, Category = "wood", Value = 2 });
+        _addPause = AddButton("AddPause", "+ Betriebspause", "Wenn Holz < 20 %, dann pausiert die Köhlerei: ihre Arbeiter machen anderes",
+            () => new WorkerRule { Subject = "item.wood", Below = true, Percent = true, Amount = 20, Action = IntelligenceRules.ActionPause, Building = SmeltRules.Kiln });
+        foreach (var b in new[] { _addStock, _addWorkers, _addSquad, _addPause, _addAlarm }) add.AddChild(b);
 
         var hint = CraftingStyle.Text("Regeln werden jede Sekunde geprüft. Eine Vorratsregel gibt nach, wenn der Vorrat 10 % über der Schwelle liegt. "
-            + "Spätere Regeln gehen vor. Die Stufe kommt aus der Forschung im Dorfzentrum und gilt für alle Arbeiter des Dorfes.", 12, UiTheme.TextDim);
+            + "Spätere Regeln gehen vor. % = Anteil am Lagerplatz dieser Ware.", 12, UiTheme.TextDim);
         hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         hint.CustomMinimumSize = new Vector2(760, 0);
         col.AddChild(hint);
@@ -153,16 +159,14 @@ public partial class WorkerRulesPopup : PanelContainer
         data ??= new WorkerRulesData();
         int level = data.Level;
         string sig = $"{level}|{enabled}|{data.RuleAlarm}|{string.Join(",", data.Active ?? new List<int>())}|"
-                     + string.Join(";", (data.Rules ?? new List<WorkerRule>()).Select(r => $"{r.Subject},{r.Below},{r.Amount},{r.Action},{r.Category},{r.Value}"));
+                     + string.Join(";", (data.Rules ?? new List<WorkerRule>()).Select(r => $"{r.Subject},{r.Param},{r.Below},{r.Amount},{r.Percent},{r.Action},{r.Category},{r.Building},{r.Value}"));
         if (sig == _signature) return;
         _signature = sig;
         _shown = data;
         _enabled = enabled;
         _rules = (data.Rules ?? new List<WorkerRule>()).Where(r => r != null).Select(r => r.Clone()).ToList();
         _level.Text = $"Arbeiter-Intelligenz {IntelligenceRules.LevelText(level)}" + (data.RuleAlarm ? " · Alarm durch Regel" : "");
-        string next = level < IntelligenceRules.RulesLevel ? "Regeln ab Stufe 3: Forschung „Vorausschauende Arbeiter“ im Dorfzentrum."
-            : level < IntelligenceRules.CoordinationLevel ? "Trupps und Alarm bei Feinden ab Stufe 4: Forschung „Koordination“ im Dorfzentrum." : "";
-        _levelInfo.Text = $"{IntelligenceRules.Description(level)} {next}".Trim();
+        _levelInfo.Text = IntelligenceRules.Description(level) + (level < IntelligenceRules.ProgramLevel ? "\n" + IntelligenceRules.TextNeedsRules : "");
         foreach (var c in _rows.GetChildren())
         {
             _rows.RemoveChild(c); // out at once: the new rows reuse the names
@@ -175,8 +179,7 @@ public partial class WorkerRulesPopup : PanelContainer
         }
         _empty.Visible = _rules.Count == 0;
         bool room = _rules.Count < IntelligenceRules.MaxRules;
-        _addStock.Disabled = !enabled || !room || level < IntelligenceRules.RulesLevel;
-        _addSquad.Disabled = _addAlarm.Disabled = !enabled || !room || level < IntelligenceRules.CoordinationLevel;
+        foreach (var b in new[] { _addStock, _addWorkers, _addSquad, _addPause, _addAlarm }) b.Disabled = !enabled || !room || level < IntelligenceRules.ProgramLevel;
     }
 
     Control Row(int index, WorkerRule r, WorkerRulesData data, int level)
@@ -193,37 +196,80 @@ public partial class WorkerRulesPopup : PanelContainer
         }
         subject.ItemSelected += i => Edit(index, x =>
         {
-            if (i < IntelligenceRules.Subjects.Length) x.Subject = IntelligenceRules.Subjects[i];
+            if (i >= IntelligenceRules.Subjects.Length || x.Subject == IntelligenceRules.Subjects[i]) return;
+            x.Subject = IntelligenceRules.Subjects[i];
+            x.Param = x.Subject == IntelligenceRules.Workers ? "wood" : x.Subject == IntelligenceRules.Season ? SeasonRules.Winter.ToString() : null;
+            x.Percent &= IntelligenceRules.IsStock(x.Subject);
+            if (IntelligenceRules.IsState(x.Subject)) x.Below = false;
+            else if (x.Subject == IntelligenceRules.Output) (x.Below, x.Amount) = (false, 0);
+            else if (x.Amount == 0 && x.Subject != IntelligenceRules.Enemies) x.Amount = IntelligenceRules.IsStock(x.Subject) ? 50 : 2;
         });
         row.AddChild(subject);
+        void Param(IEnumerable<string> names, int selected, Func<int, string> key)
+        {
+            var param = Options($"Param_{index}", names, selected, 110);
+            param.ItemSelected += i => Edit(index, x => x.Param = key((int)i));
+            row.AddChild(param);
+        }
+        switch (r.Subject)
+        {
+            case IntelligenceRules.Workers:
+                Param(CategoryNames, JobRules.Parse(r.Param) is { } pc ? (int)pc : 0, i => JobRules.Keys[i]);
+                break;
+            case IntelligenceRules.Season:
+                Param(Enumerable.Range(0, 4).Select(SeasonRules.Name), int.TryParse(r.Param, out int ps) ? ps : 0, i => i.ToString());
+                break;
+            case IntelligenceRules.Output:
+                var full = Workplaces.Where(TransportRules.Applies).ToList();
+                Param(full.Select(d => d.Name).Prepend("alle Betriebe"), full.FindIndex(d => d.Id == r.Param) + 1, i => i == 0 ? null : full[i - 1].Id);
+                break;
+        }
 
-        var op = Options($"Op_{index}", new[] { "<", ">" }, r.Below ? 0 : 1, 50);
+        bool state = IntelligenceRules.IsState(r.Subject);
+        var op = Options($"Op_{index}", state ? new[] { "ist nicht", "ist" } : new[] { "<", ">" }, r.Below ? 0 : 1, state ? 84 : 50);
         op.ItemSelected += i => Edit(index, x => x.Below = i == 0);
         row.AddChild(op);
 
         var amount = new SpinBox { Name = $"Amount_{index}", MinValue = 0, MaxValue = IntelligenceRules.MaxAmount, Step = 1, Rounded = true, Value = r.Amount, CustomMinimumSize = new Vector2(96, 0), Editable = _enabled };
         amount.ValueChanged += v => Edit(index, x => x.Amount = (int)v);
+        amount.Visible = !state;
         row.AddChild(amount);
+        if (IntelligenceRules.IsStock(r.Subject) && r.Subject != VillageRules.Food)
+        {
+            var unit = Options($"Percent_{index}", new[] { "Stück", "%" }, r.Percent ? 1 : 0, 68);
+            unit.ItemSelected += i => Edit(index, x =>
+            {
+                x.Percent = i == 1;
+                if (x.Percent) x.Amount = Math.Min(x.Amount, 100);
+            });
+            row.AddChild(unit);
+        }
 
         row.AddChild(CraftingStyle.Text("→", 16, UiTheme.TextDim));
         var action = Options($"Action_{index}", ActionNames, Array.IndexOf(ActionKeys, r.Action), 100);
         action.ItemSelected += i => Edit(index, x =>
         {
             x.Action = ActionKeys[i];
-            if (x.Action != IntelligenceRules.ActionAlarm && JobRules.Parse(x.Category) == null) x.Category = "food";
-            x.Value = x.Action == IntelligenceRules.ActionSquad ? 2 : x.Action == IntelligenceRules.ActionPriority ? JobRules.VeryHigh : 0;
+            if (x.Action is IntelligenceRules.ActionPause or IntelligenceRules.ActionRun) x.Building ??= Workplaces[0].Id;
+            else if (x.Action != IntelligenceRules.ActionAlarm && JobRules.Parse(x.Category) == null) x.Category = "food";
+            x.Value = x.Action is IntelligenceRules.ActionSquad or IntelligenceRules.ActionLeast or IntelligenceRules.ActionMost ? 2 : x.Action == IntelligenceRules.ActionPriority ? JobRules.VeryHigh : 0;
         });
         row.AddChild(action);
 
-        if (r.Action != IntelligenceRules.ActionAlarm)
+        if (r.Action is IntelligenceRules.ActionPause or IntelligenceRules.ActionRun)
         {
-            var cats = Enumerable.Range(0, JobRules.CategoryCount).Select(c => JobRules.NameOf((JobCategory)c));
-            var cat = Options($"Category_{index}", cats, JobRules.Parse(r.Category) is { } jc ? (int)jc : 0, 110);
+            var building = Options($"Building_{index}", Workplaces.Select(d => d.Name), Workplaces.FindIndex(d => d.Id == r.Building), 150);
+            building.ItemSelected += i => Edit(index, x => x.Building = Workplaces[(int)i].Id);
+            row.AddChild(building);
+        }
+        else if (r.Action != IntelligenceRules.ActionAlarm)
+        {
+            var cat = Options($"Category_{index}", CategoryNames, JobRules.Parse(r.Category) is { } jc ? (int)jc : 0, 110);
             cat.ItemSelected += i => Edit(index, x => x.Category = JobRules.Keys[i]);
             row.AddChild(cat);
-            if (r.Action == IntelligenceRules.ActionSquad)
+            if (r.Action != IntelligenceRules.ActionPriority)
             {
-                var size = new SpinBox { Name = $"Value_{index}", MinValue = 1, MaxValue = IntelligenceRules.MaxSquad, Step = 1, Rounded = true, Value = r.Value, Suffix = "Arbeiter", CustomMinimumSize = new Vector2(130, 0), Editable = _enabled };
+                var size = new SpinBox { Name = $"Value_{index}", MinValue = r.Action == IntelligenceRules.ActionSquad ? 1 : 0, MaxValue = r.Action == IntelligenceRules.ActionSquad ? IntelligenceRules.MaxSquad : IntelligenceRules.MaxWorkers, Step = 1, Rounded = true, Value = r.Value, Suffix = "Arbeiter", CustomMinimumSize = new Vector2(130, 0), Editable = _enabled };
                 size.ValueChanged += v => Edit(index, x => x.Value = (int)v);
                 row.AddChild(size);
             }
@@ -235,15 +281,15 @@ public partial class WorkerRulesPopup : PanelContainer
             }
         }
 
-        bool usable = IntelligenceRules.RequiredLevel(r) <= level;
+        bool usable = level >= IntelligenceRules.ProgramLevel;
         bool active = data.IsActive(index);
-        var state = CraftingStyle.Text(!usable ? $"braucht Stufe {IntelligenceRules.RequiredLevel(r)}" : active ? "aktiv" : "wartet", 13,
+        var status = CraftingStyle.Text(!usable ? $"braucht Stufe {IntelligenceRules.ProgramLevel}" : active ? "aktiv" : "wartet", 13,
             !usable ? UiTheme.Warning : active ? UiTheme.Positive : UiTheme.TextDim, bold: active);
-        state.Name = $"State_{index}";
-        state.CustomMinimumSize = new Vector2(110, 0);
-        state.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        state.HorizontalAlignment = HorizontalAlignment.Right;
-        row.AddChild(state);
+        status.Name = $"State_{index}";
+        status.CustomMinimumSize = new Vector2(110, 0);
+        status.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        status.HorizontalAlignment = HorizontalAlignment.Right;
+        row.AddChild(status);
 
         var remove = CraftingStyle.SmallButton("×", 32, 30, 16);
         remove.Name = $"Remove_{index}";
@@ -286,7 +332,7 @@ public partial class WorkerRulesPopup : PanelContainer
         AudioManager.Play(Sfx.UiClick);
     }
 
-    /// <summary>Picks entry <paramref name="item"/> of a rule's drop-down ("Subject", "Op", "Action", "Category", "Value") as a click would (tests).</summary>
+    /// <summary>Picks entry <paramref name="item"/> of a rule's drop-down ("Subject", "Op", "Param", "Percent", "Action", "Category", "Building", "Value") as a click would (tests).</summary>
     public bool Choose(int index, string field, int item)
     {
         if (_rows.GetNodeOrNull<Control>($"Rule_{index}")?.FindChild($"{field}_{index}", true, false) is not OptionButton o || o.Disabled || item < 0 || item >= o.ItemCount) return false;

@@ -23,7 +23,7 @@ public static class Economy40Tests
         add("goods40: a palisade replaced by a stone wall and a cancelled site: into the store, with a full store the rest lies there", ReplacedAndCancelled);
         add("fuel40: steam engine: burn times, the player's order, switched-off fuels, default of the reserve, the smelter as before", EngineFuels);
         add("fuel40: steam engine: carriers bring the first allowed fuel, the reserve stays, a switched-off fuel goes back", EngineCarriers);
-        add("fuel40: steam engine: without carriers the stoker fetches fuel himself and tells why he waits", EngineStoker);
+        add("fuel40: steam engine: the stoker fetches nothing himself and tells why he waits", EngineStoker);
         add("focus40: shares double up to 90 %, costs rise, only where there is ore; saved with the mine", FocusNumbers);
         add("focus40: a mine with focus digs that share of ore at the same speed; full stone store: ore; the level works beside it", FocusMines);
         add("collective40: research, order as a whole or not at all, only the stockpile pays, groups and the biggest number", CollectiveOrders);
@@ -311,7 +311,11 @@ public static class Economy40Tests
         Run(w, 10, () => false);
         Assert.Equal(SmeltRules.TextNoFuel, u.WaitReason, "why he waits");
         w.A.Village.Add(Team, Coal, 12);
-        Assert.True(Run(w, 60, () => engine.Power > 0.5f), $"he fetched coal himself ({u.Activity} {u.WaitReason})");
+        Run(w, 20, () => u.WaitReason == TransportRules.TextInputEmpty);
+        Assert.True(u.WaitReason == TransportRules.TextInputEmpty && u.CarryCount == 0, $"coal is in the store, a carrier is missing ({u.Activity} {u.WaitReason})");
+        Worker(w, 5, -3);
+        w.A.Handle(Me, new TransportCommand(TransportCommand.Send, engine.Id));
+        Assert.True(Run(w, 60, () => engine.Power > 0.5f), $"a carrier brought it ({u.Activity} {u.WaitReason})");
         Assert.Equal(Coal, engine.BurnItem, "coal burns");
         Assert.True(string.IsNullOrEmpty(u.WaitReason) || u.Activity == UnitActivity.Work, "works again");
         foreach (var f in SmeltRules.Fuels) w.A.Handle(Me, new BuildingSettingsCommand(engine.Id, Toggle: f, Off: true));
@@ -390,6 +394,7 @@ public static class Economy40Tests
                 Run(v, 100, () => false);
                 v.A.Village.Take(Team, Stone, 9999);
                 v.A.Village.Take(Team, IronRules.Ore, 9999);
+                while (v.A.ExtractFrom(m, _ => true, 9999).Count > 0) { } // the carriers' part
             }
             return (ore, all);
         }
@@ -399,11 +404,13 @@ public static class Economy40Tests
         Assert.True(Math.Abs(o0 / (double)a0 - 0.15) < 0.05 && Math.Abs(o2 / (double)a2 - 0.60) < 0.05, $"ore share {o0}/{a0} and {o2}/{a2}");
         // The stone store is full: they dig ore instead of standing around.
         var x = Setup();
-        Mine(x, VeinKind.Coal, 0.35).FocusLevel = 1;
+        var full = Mine(x, VeinKind.Coal, 0.35);
+        full.FocusLevel = 1;
+        x.A.InsertInto(full, Stone, TransportRules.OutputCap(full, BuildingDatabase.Get(full.Def)));
         x.A.Village.Add(Team, Stone, x.A.StorageCapacity(Team, Stone));
         x.A.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = 0, ["stone"] = JobRules.MaxPriority, ["food"] = 0, ["build"] = 0, ["transport"] = 0 });
         Worker(x, 28, -4);
-        Assert.True(Run(x, 600, () => x.Count(Coal) >= 20), $"coal although the stone is full ({x.Count(Coal)})");
+        Assert.True(Run(x, 900, () => GameAuthority.StoredCount(full, Coal) >= 20), $"coal although the stone is full ({GameAuthority.StoredCount(full, Coal)})");
     }
 
     // ---------------------------------------------------------------- collective upgrades

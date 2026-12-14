@@ -45,6 +45,8 @@ public sealed class BuildingDef
     public string Station { get; set; }
     /// <summary>Storage slots (chest), 0 = no storage.</summary>
     public int StorageSlots { get; set; }
+    /// <summary>Most of one product a workplace holds before its output is full (0 = TransportRules.DefaultOutputCap).</summary>
+    public int OutputCap { get; set; }
     /// <summary>Light radius in metres (campfire), 0 = none.</summary>
     public float LightRadius { get; set; }
     /// <summary>Power drawn while working, in kW (stage 24); 0 = needs no power.</summary>

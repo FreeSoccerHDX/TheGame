@@ -328,10 +328,14 @@ public static class Entrances39Tests
     {
         var a = New();
         Add(a, VillageRules.TownCenter, 0, 0);
-        Jobs(a, JobRules.MaxPriority);
+        a.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = 0, ["stone"] = 0, ["food"] = 0, ["build"] = JobRules.MaxPriority, ["transport"] = JobRules.MaxPriority });
         var shop = Add(a, ToolMakingRules.Toolmaker, 16, 2, rotation);
         Unit u = null;
-        if (worker) u = a.Units.Get(a.SpawnWorker(Team, 12, 8));
+        if (worker)
+        {
+            u = a.Units.Get(a.SpawnWorker(Team, 12, 8));
+            a.Handle(NetConst.HostNetId, new TransportCommand(TransportCommand.Role, Units: new List<long> { a.SpawnWorker(Team, -3, -6) }, Value: 1));
+        }
         return (a, shop, u);
     }
 
@@ -362,22 +366,22 @@ public static class Entrances39Tests
             (double X, double Z)? inAt = null;
             a.ToolOrderedBy += (x, cls) => ordered.Add(cls);
             a.ToolForged += (b, item) => forged.Add(item);
-            a.SmithCarried += (x, b, item, n, o) => carried.Add((item, n, o));
+            a.GoodsCarried += (x, b, item, n, o) => carried.Add((item, n, o));
             a.WorkplaceEntered += (x, b, inside) => { if (inside && b.Id == shop.Id) inAt ??= (x.X, x.Z); };
             Run(a, 20, () => ordered.Count > 0);
             Assert.True(ordered.Contains("rake") && farmer.Making == null, "the farmer orders a rake and works on");
             Run(a, 60, () => u.Order == UnitOrder.Work && u.Target == shop.Id);
             Assert.True(u.Target == shop.Id, "the job board sends the toolmaker");
             Run(a, 120, () => u.Activity == UnitActivity.Inside);
-            Assert.True(carried.Count(c => !c.Out) >= 2, $"no carriers: he fetched wood and stone himself ({string.Join(",", carried)})");
+            Assert.True(carried.Count(c => !c.Out) >= 2 && u.CarryCount == 0, $"the carrier brought wood and stone ({string.Join(",", carried)})");
             Assert.True(inAt is { } p && Front(shop, p.X, p.Z) && OccupantRules.IsInside(u, shop.Id), $"works inside, went in at the entrance (r{r}, {inAt})");
             Run(a, 40, () => forged.Count > 0);
             Assert.True(forged.FirstOrDefault() == "item.stone_rake", $"made what is needed: {string.Join(",", forged)}");
             Run(a, 40, () => carried.Any(c => c.Out));
-            Assert.True(carried.Any(c => c.Out && c.Item == "item.stone_rake"), "carries it out at once (somebody waits)");
+            Assert.True(carried.Any(c => c.Out && c.Item == "item.stone_rake"), "the carrier takes it out at once");
             Run(a, 60, () => farmer.Tool2 == "item.stone_rake");
             Assert.True(farmer.Tool2 == "item.stone_rake", "the farmer has his rake");
-            Run(a, 240, () => u.Order == UnitOrder.Idle);
+            Run(a, 240, () => u.Order == UnitOrder.Idle && a.Village.Count(Team, "item.stone_rake") == ToolMakingRules.Reserve);
             Assert.True(u.Order == UnitOrder.Idle && a.Village.Count(Team, "item.stone_rake") == ToolMakingRules.Reserve, $"reserve filled ({a.Village.Count(Team, "item.stone_rake")} rakes), then free for other work ({u.Order})");
             Assert.True(forged.Count == 1 + ToolMakingRules.Reserve, $"nothing more than needed: {forged.Count}");
             Run(a, 30);

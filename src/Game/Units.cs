@@ -157,6 +157,14 @@ public sealed class Unit
     /// <summary>0.30 worker intelligence levels 0-2: 0 = acts on the team's level, 1..3 = held by the player at level 0..2 (IntelligenceRules.Effective).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public byte Mind { get; set; }
+    /// <summary>Carrier of the village (TransportRules.VillagePorter, PlayerPorter; 0 = ordinary worker): the job board gives him only goods to carry.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public byte Porter { get; set; }
+    /// <summary>Carry by a player's order: the building he carries for (0 = none); <see cref="PorterOnce"/>: only what lies there now.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long PorterAt { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PorterOnce { get; set; }
     /// <summary>0.30 military: stance of a soldier (TroopStance: 0 aggressive, 1 defensive, 2 hold position).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public byte Stance { get; set; }
@@ -271,6 +279,7 @@ public sealed class Unit
         (Hunger, FoodItem, FoodCount, FoodTrip) = (o.Hunger, o.FoodItem, o.FoodCount, o.FoodTrip); // 0.15 worker food
         Squad = o.Squad; // 0.17
         Mind = o.Mind; // 0.30
+        (Porter, PorterAt, PorterOnce) = (o.Porter, o.PorterAt, o.PorterOnce);
         (Stance, Xp, PatrolBack) = (o.Stance, o.Xp, o.PatrolBack); // 0.30 military
         Home = o.Home; // 0.34 sleep
         (Holding, Patrol, PatrolIndex) = (o.Holding, o.Patrol, o.PatrolIndex); // 0.34 military control
@@ -348,7 +357,9 @@ public static class UnitRules
         UnitOrder.Work when FieldCareRules.TaskText(u.Want) is { } care => care + (HasTool(u, ToolMakingRules.Rake) ? "" : $" ohne {GameToolName(ToolMakingRules.Rake)} (langsam)"), // 0.13 "Feld gießen", …; 0.15 rake
         UnitOrder.Work when HerdRules.TaskText(u.Want) is { } herd => herd, // 0.14 "Schafe scheren", …
         UnitOrder.Work => JobRules.TextWorking,
+        UnitOrder.Carry when u.PorterAt != 0 => "Träger für ein Gebäude",
         UnitOrder.Carry => JobRules.TextCarrying,
+        UnitOrder.Idle when u.Porter != 0 => "Träger",
         UnitOrder.Move when u.PortalTrip != 0 => PortalRules.TextUnitTrip, // 0.38
         UnitOrder.Move when u.BoatTrip > 0 => ShipTexts.UnitTrip, // 0.40
         UnitOrder.Idle when u.BoatTrip < 0 => ShipTexts.Ashore, // 0.40

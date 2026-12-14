@@ -5,46 +5,44 @@ using Gnomeworks.Game;
 
 namespace Gnomeworks.Net;
 
-// 0.30 worker intelligence levels 0-2 (roadmap stage 31, concept 8.4; rules in src/Game/Intelligence.cs).
-// The team's level starts at the world option "Arbeiter-Intelligenz" (WorkerStart, WorldConfig.WorkerStart; default and
-// older saves 2) and climbs with the "Führung" skills (HeroTeamLevel). A worker acts on WorkerLevel: the team's level,
+// Worker intelligence of single workers (rules in src/Game/Intelligence.cs). A worker acts on WorkerLevel: the team's level,
 // or lower when the player holds it there (Unit.Mind, WorkerMindCommand from the unit panel "Selbstständigkeit").
-//   level 0: the job board never takes the worker (TryBoard), idle workers are not called to new sites (OnSitePlaced);
-//            a gather or haul order ends after one delivered load (EndsAfterLoad in DeliverStep), a build order after
-//            the ordered site (BuildStep looks for no next site).
-//   level 1: orders repeat in their work area as before (gathering around the gather point, next site within
-//            UnitRules.NextSiteRadius, staying at a workplace), but no job board.
-//   level 2: the job board (0.12).
+//   level 0: an order is done once, then the worker waits (OrderDone): the tree or rock is used up and everything brought
+//            in, the pile is cleared, the site stands, the field had its round. At other workplaces he stays.
+//   level 1: the order goes on in its work area (gathering around the gather point, the next pile or site nearby), but no
+//            job board (TryBoard) and no call to new sites (OnSitePlaced).
+//   level 2: the job board.
 // When a worker or the whole team drops below level 2, its automatic job becomes its own (Auto = false): it keeps the
-// work it had (level 1 repeats it, level 0 finishes the load) instead of being stopped. Going up to level 2 lets idle
-// workers look at the board at once. Squads (level 4) take and keep only workers acting on level 4.
-// Everything is checked where the board or a step already looks at the worker: no extra pass over the units per tick.
+// work it had. Going up to level 2 lets idle workers look at the board at once. Squads (level 4) take only workers on level 4.
 public sealed partial class GameAuthority
 {
-    /// <summary>0.30: the world's start level of worker intelligence (0..2; MainVillage sets it from WorldConfig.WorkerStart).</summary>
+    /// <summary>The world's start level of worker intelligence (0..2). The game sets it from the world (MainVillage); an authority nobody set up (tests, benchmarks) has a village that works by itself.</summary>
     public int WorkerStart
     {
         get => _workerStart;
         set => _workerStart = IntelligenceRules.ClampStart(value);
     }
-    int _workerStart = IntelligenceRules.BaseLevel;
+    int _workerStart = IntelligenceRules.BoardLevel;
 
     /// <summary>Workers held at a level or let go by the player: unit, new Unit.Mind (tests, logs).</summary>
     public event Action<Unit, byte> WorkerMindChanged;
-    /// <summary>Orders that ended after one load or one site because the worker acts on level 0 (tests, logs).</summary>
+    /// <summary>Orders that ended because the worker acts on level 0 and the target was done (tests, logs).</summary>
     public int OrdersEndedAtLevel0 { get; private set; }
 
-    /// <summary>The start level of a team: the world's for the default team (whose heroes' skills count), else 2.</summary>
-    int StartLevelOf(int team) => team == VillageRules.DefaultTeam ? _workerStart : IntelligenceRules.BaseLevel;
+    /// <summary>The start level of a team: the world's, for every clan.</summary>
+    int StartLevelOf(int team) => _workerStart;
 
     /// <summary>The level a worker acts on: its team's level, or lower if the player holds it there.</summary>
-    public int WorkerLevel(Unit u) => u == null ? IntelligenceRules.BaseLevel : IntelligenceRules.Effective(IntelligenceOf(u.Team), u.Mind);
+    public int WorkerLevel(Unit u) => u == null ? IntelligenceRules.StartLevel : IntelligenceRules.Effective(IntelligenceOf(u.Team), u.Mind);
 
-    /// <summary>Level 0: a gather or haul order of this worker ends after one delivered load.</summary>
-    bool EndsAfterLoad(Unit u) => u.Kind == UnitRules.Worker && u.Order is UnitOrder.Gather or UnitOrder.Haul && WorkerLevel(u) <= IntelligenceRules.OrdersLevel;
+    /// <summary>Level 0: a player's order ends when its one target is done.</summary>
+    bool DoesOnce(Unit u) => !u.Auto && u.Kind == UnitRules.Worker && WorkerLevel(u) <= IntelligenceRules.OrdersLevel;
 
-    /// <summary>Level 0 after a full unload: the worker waits for the next order.</summary>
-    void EndOrderAfterLoad(Unit u)
+    /// <summary>Level 1: a player's order goes on nearby (from level 2 on the board takes over after it).</summary>
+    bool RepeatsNearby(Unit u) => !u.Auto && u.Kind == UnitRules.Worker && WorkerLevel(u) == IntelligenceRules.RepeatLevel;
+
+    /// <summary>Level 0: the target is done, the worker waits for the next order.</summary>
+    void OrderDone(Unit u)
     {
         OrdersEndedAtLevel0++;
         SetIdle(u);
@@ -53,7 +51,7 @@ public sealed partial class GameAuthority
     /// <summary>Holds own workers at a level (cap 0..2) or lets them act on the team's level (cap -1).</summary>
     public int SetWorkerMind(int netId, List<long> ids, int cap)
     {
-        if (ids == null || ids.Count == 0 || ids.Count > UnitRules.MaxOrderUnits || cap < -1 || cap > IntelligenceRules.ChoiceLevel) return 0;
+        if (ids == null || ids.Count == 0 || ids.Count > UnitRules.MaxOrderUnits || cap < -1 || cap > IntelligenceRules.BoardLevel) return 0;
         int team = TeamOf(netId);
         byte mind = IntelligenceRules.MindOf(cap);
         int n = 0;
@@ -90,10 +88,15 @@ public sealed partial class GameAuthority
         if (!IntelligenceRules.UsesBoard(level) && u.Auto && u.Order != UnitOrder.Idle)
         {
             u.Auto = false;
-            u.Clearing = false; // 0.39: marked nodes are work of the job board
+            u.Clearing = false; // marked nodes are work of the job board
             _unitsDirty.Add(u.Id);
         }
-        if (level < IntelligenceRules.CoordinationLevel && u.Squad != 0)
+        if (!IntelligenceRules.UsesBoard(level) && u.Porter != 0)
+        {
+            u.Porter = 0; // carriers are a job of the village
+            _unitsDirty.Add(u.Id);
+        }
+        if (level < IntelligenceRules.ProgramLevel && u.Squad != 0)
         {
             u.Squad = 0;
             _unitsDirty.Add(u.Id);

@@ -712,6 +712,7 @@ public partial class VillageWindow : Control
         var counts = new int[JobRules.CategoryCount];
         foreach (var u in _session?.Units?.All ?? (IEnumerable<Unit>)Array.Empty<Unit>())
             if (u.Team == Team && JobRules.CategoryOf(u, id => BuildingDatabase.Get(_store.Get(id)?.Def)) is { } c) counts[(int)c]++;
+        RefreshPorters();
         var parts = new List<string>();
         var summary = new List<string>();
         var prios = new int[JobRules.CategoryCount];
@@ -726,11 +727,11 @@ public partial class VillageWindow : Control
         _jobs.ShowState(prios, counts, _session?.Actions != null);
         // 0.17: a holding rule sets the priority of a category ("Holz Sehr hoch (Regel)"); the level line and the rules window.
         var rules = _village.RulesOf(Team);
-        var ov = IntelligenceRules.Overrides(rules, rules?.Level ?? IntelligenceRules.BaseLevel);
+        var ov = IntelligenceRules.Overrides(rules, rules?.Level ?? IntelligenceRules.StartLevel);
         for (int i = 0; i < JobRules.CategoryCount; i++)
             if (ov[i] >= 0) summary[i] = $"{JobRules.NameOf((JobCategory)i)} {JobRules.PriorityText(ov[i])} (Regel)";
-        int intelLevel = rules?.Level ?? IntelligenceRules.BaseLevel;
-        _intelLine.Text = IntelligenceRules.Summary(rules) + "\n" + IntelligenceRules.Description(intelLevel); // 0.30: what the level means
+        int intelLevel = rules?.Level ?? IntelligenceRules.StartLevel;
+        _intelLine.Text = IntelligenceRules.Summary(rules) + "\n" + IntelligenceRules.Description(intelLevel) + (IntelligenceRules.NextText(intelLevel) is { } next ? "\n" + next : "");
         _intelLine.TooltipText = IntelligenceRules.Tooltip(rules); // 0.30: start of the world and the next level
         _rulesPopup.ShowState(rules, _session?.Actions != null);
         _jobsSummary.Text = "Es gilt: " + string.Join(" · ", summary);

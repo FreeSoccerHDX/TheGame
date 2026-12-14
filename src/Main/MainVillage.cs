@@ -54,7 +54,8 @@ public partial class Main
         InitRunes(authority, session, save); // 0.16 runes (MainRunes.cs)
         InitHeroSkills(authority); // 0.16 hero progression (MainHeroSkills.cs)
         InitWorldEvents(authority, session, testSites, save.Config.Events); // 0.17 events (MainWorldEvents.cs); 0.18 world option "Ereignisse"
-        authority.WorkerStart = IntelligenceRules.ClampStart(save.Config.WorkerStart); // 0.30: start level of worker intelligence
+        // Start level of worker intelligence: the world option; the test modes run a village that works by itself (--worker-level N: another one).
+        authority.WorkerStart = int.TryParse(_args.Get("worker-level"), out int workerLevel) ? workerLevel : testSites ? IntelligenceRules.BoardLevel : save.Config.WorkerStart;
         InitIntelligence(authority); // 0.17 worker intelligence (MainIntelligence.cs)
         InitScripts(authority); // 0.18 script mods: only the authority runs them (MainScripts.cs)
         // 0.12 job board: idle workers take jobs by these priorities (the test modes start with all off).

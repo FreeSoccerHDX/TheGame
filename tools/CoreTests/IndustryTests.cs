@@ -288,7 +288,11 @@ public static class IndustryTests
         Run(w, 2);
         int sawn = 0;
         w.A.PlanksSawn += (b, n) => sawn += n;
-        Run(w, 40);
+        for (int i = 0; i < 4; i++)
+        {
+            Run(w, 10);
+            w.A.ExtractFrom(saw, it => it == SawmillRules.Planks, 999); // the output never gets full
+        }
         power = saw.Power;
         return sawn;
     }

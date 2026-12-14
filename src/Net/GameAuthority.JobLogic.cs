@@ -149,6 +149,7 @@ public sealed partial class GameAuthority
     {
         if (!u.Auto || u.Order != UnitOrder.Gather || u.Clearing || DepositOverride != null || string.IsNullOrEmpty(item)) return true;
         if (_brains.TryGetValue(u.Id, out var hb) && hb.HaulPile != 0) return true; // 0.36: the felling bag is carried away first
+        if (SurplusWorker(u)) return false; // more than an if-then rule allows
         int free = FreeOf(u.Team, item, fresh: false);
         return JobRules.KeepGathering(free, Math.Max(1, GatherersOf(u.Team, u.GatherKind)), WorkerCarryCapacity(u.Team));
     }

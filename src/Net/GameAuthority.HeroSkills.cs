@@ -105,8 +105,7 @@ public sealed partial class GameAuthority
     void LearnSkill(int netId, string node)
     {
         var g = ProgressOf(netId);
-        int team = TeamOf(netId);
-        string why = SkillRules.CannotLearn(g.Xp, g.Skills.ToList(), node, StartLevelOf(team), HeroTeamLevel(team)); // 0.30: worker intelligence ladder (fresh, not the 4×/s cache)
+        string why = SkillRules.CannotLearn(g.Xp, g.Skills.ToList(), node);
         if (why != null)
         {
             Sink?.Send(netId, new NoticeEvent(why, true));

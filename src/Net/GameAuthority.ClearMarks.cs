@@ -111,7 +111,7 @@ public sealed partial class GameAuthority
         if (n == 0) return;
         if (first && !full) // once per batch of work: why nobody will come
         {
-            if (!IntelligenceRules.UsesBoard(HeroTeamLevel(team))) Sink?.Send(netId, new NoticeEvent(ClearMarkRules.TextNoBoard, true));
+            if (!IntelligenceRules.UsesBoard(TeamLevel(team))) Sink?.Send(netId, new NoticeEvent(ClearMarkRules.TextNoBoard, true));
             else if (!AnyJobPriority(team)) Sink?.Send(netId, new NoticeEvent(ClearMarkRules.TextAllOff, true));
         }
         _buildOpenAt = double.PositiveInfinity; // resting workers look at the board (GameAuthority.JobLogic.cs)

@@ -17,7 +17,7 @@ public static class BuildingUiTests
     {
         add("buildingui: player buildings (chest = Spielerlager, workbench, saw) and village buildings (mill, mine, storehouse) are told apart", Roles);
         add("buildingui: the player puts saplings into a forester and takes them out; other items refuse; 0.34: grain into the mill", ForesterSaplings);
-        add("buildingui: the mill needs 6 grain per bread (30 s); the miller grinds inside and comes out to carry the bread to the stockpile", MillInside);
+        add("buildingui: the mill needs 6 grain per bread (30 s); the miller grinds inside and stays; a carrier takes the bread to the stockpile", MillInside);
         add("buildingui: the amount selector's half is half of the maximum", HalfOfMax);
     }
 
@@ -133,19 +133,23 @@ public static class BuildingUiTests
         a.Handle(Me, new UnitOrderCommand(new List<long> { id }, UnitOrder.Build, mf.CenterX, mf.CenterZ, null, mill.Id));
         var u = a.Units.Get(id);
         int food0 = a.VillageCount(Team, VillageRules.Food);
-        bool inside = false, carried = false, wentOut = false;
+        bool inside = false, carried = false, wentOut = false; // the miller
         a.MillEntered += (w, b, @in) => wentOut |= !@in && w.Id == id;
         Run(a, c, 2 * FoodRules.MillSeconds + 40, () =>
         {
             inside |= u.Activity == UnitActivity.Inside;
             carried |= u.Carry == FoodRules.Bread && u.CarryCount > 0 && u.Activity != UnitActivity.Inside;
-            return a.VillageCount(Team, VillageRules.Food) > food0 && GameAuthority.StoredCount(mill, FoodRules.Grain) <= 1;
+            return GameAuthority.StoredCount(mill, FoodRules.Bread) >= 2;
         });
         Assert.True(inside, "the miller went inside to grind");
+        Run(a, c, 3, () => wentOut);
         Assert.True(wentOut, "he came out");
         Assert.Equal(2, a.MillBatches, "2 bread from 13 grain");
         Assert.Equal(1, GameAuthority.StoredCount(mill, FoodRules.Grain), "1 grain left (6 per bread)");
-        Assert.True(carried, "he carried the bread himself");
+        Assert.True(!carried && a.VillageCount(Team, VillageRules.Food) == food0, "he does not carry the bread");
+        long c2 = a.SpawnWorker(Team, mf.CenterX + 5, mf.Z0 - 3);
+        a.Handle(Me, new TransportCommand(TransportCommand.Send, mill.Id, new List<long> { c2 }));
+        Run(a, c, 60, () => a.VillageCount(Team, VillageRules.Food) > food0);
         Assert.True(a.VillageCount(Team, VillageRules.Food) > food0, "the bread arrived in the stockpile (Nahrung)");
         Assert.True(u.Activity != UnitActivity.Inside, "outside while there is nothing to grind");
     }

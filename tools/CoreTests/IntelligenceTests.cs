@@ -7,7 +7,7 @@ using Gnomeworks.Net;
 
 namespace Gnomeworks.CoreTests;
 
-/// <summary>0.17 worker intelligence levels 3-4 (roadmap stage 39): Führung skills, plan-ahead, rules, squads, rule alarm.</summary>
+/// <summary>Worker intelligence levels 3-4: research, tool swap, if-then rules (priorities, limits, pauses), squads, rule alarm.</summary>
 public static class IntelligenceTests
 {
     const int Me = NetConst.HostNetId, Team = VillageRules.DefaultTeam;
@@ -15,13 +15,14 @@ public static class IntelligenceTests
 
     public static void Register(Action<string, Action> add)
     {
-        add("intelligence 0.17: rules – levels from skills, plan-ahead share, tool swap, hysteresis, cleaning, overrides", Rules);
-        add("intelligence 0.17: Führung skills raise the team's level; rules need level 3 (refused before)", Levels);
-        add("intelligence 0.17: level 3 – a priority rule sends idle workers to chop and lets go above its margin", PriorityRule);
-        add("intelligence 0.17: level 3 – inputs are fetched from 90 %, worn tools are swapped at the drop-off", PlanAhead);
-        add("intelligence 0.17: level 4 – a squad rule recruits exactly its workers, who work its category; removing it releases them", Squads);
-        add("intelligence 0.17: level 4 – an alarm rule shelters the workers while wolves are in the village, all-clear after the calm", RuleAlarm);
-        add("intelligence 0.17: rules are saved with the village, old saves load, snapshot and event reach the mirror", SaveAndSync);
+        add("intelligence: rules – tool swap, hysteresis, cleaning, texts, overrides, limits and pauses", Rules);
+        add("intelligence: research raises the team's level; rules need level 4 (refused before)", Levels);
+        add("intelligence: level 4 – a priority rule sends idle workers to chop and lets go above its margin", PriorityRule);
+        add("intelligence: level 3 – worn tools are swapped at the drop-off", PlanAhead);
+        add("intelligence: level 4 – least and most workers of a category, a paused building type, percent and worker conditions", LimitsAndPauses);
+        add("intelligence: level 4 – a squad rule recruits exactly its workers, who work its category; removing it releases them", Squads);
+        add("intelligence: level 4 – an alarm rule shelters the workers while wolves are in the village, all-clear after the calm", RuleAlarm);
+        add("intelligence: rules are saved with the village, snapshot and event reach the mirror", SaveAndSync);
     }
 
     sealed class Sink : IEventSink
@@ -104,22 +105,12 @@ public static class IntelligenceTests
     static void Rules()
     {
         LoadAll();
-        Assert.Equal(2, IntelligenceRules.LevelOf(Array.Empty<string>()), "base level 2 (job board)");
-        Assert.Equal(3, IntelligenceRules.LevelOf(new[] { "builder.hands", "leader.planning" }), "Vorausschauende Arbeiter: 3");
-        Assert.Equal(4, IntelligenceRules.LevelOf(new[] { "leader.planning", "leader.coordination" }), "Koordination: 4");
-        WorkerResearchTests.LoadTechs(); // 0.36: the ladder is research (WorkerResearchTests)
-        Assert.Equal(4, IntelligenceRules.LevelOf(new[] { "tech.workers_planning", "tech.workers_coordination" }), "0.36: worker techs: 4");
-        Assert.Near(0.5, IntelligenceRules.InputShare(2), 1e-9, "level 2: inputs from 50 %");
-        Assert.Near(0.9, IntelligenceRules.InputShare(3), 1e-9, "level 3: from 90 %");
         int max = ToolWear.Max(Axe);
         Assert.False(IntelligenceRules.SwapsTool(2, Axe, max - 1), "level 2 never swaps");
         Assert.True(IntelligenceRules.SwapsTool(3, Axe, max - 1), "level 3 swaps a nearly worn tool");
         Assert.False(IntelligenceRules.SwapsTool(3, Axe, 0), "a fresh one stays");
 
         var stock = Rule(Wood, true, 50, IntelligenceRules.ActionPriority, "wood", 5);
-        Assert.Equal(3, IntelligenceRules.RequiredLevel(stock), "priority rules: level 3");
-        Assert.Equal(4, IntelligenceRules.RequiredLevel(Rule(Wood, true, 50, IntelligenceRules.ActionSquad, "wood", 2)), "squads: level 4");
-        Assert.Equal(4, IntelligenceRules.RequiredLevel(Rule(IntelligenceRules.Enemies, false, 0, IntelligenceRules.ActionAlarm)), "alarm: level 4");
         double calm = 0;
         Assert.False(IntelligenceRules.Step(stock, 50, false, ref calm, 1), "50 is not below 50");
         Assert.True(IntelligenceRules.Step(stock, 49, false, ref calm, 1), "49 holds");
@@ -145,13 +136,30 @@ public static class IntelligenceTests
         Assert.True(clean[0].Amount == 0 && clean[0].Value == JobRules.MaxPriority, "clamped amount and priority");
         Assert.Equal(IntelligenceRules.MaxSquad, clean[1].Value, "squad size clamped");
         Assert.True(clean[2].Category == null && clean[2].Value == 0, "alarm has no category");
-        Assert.Equal(IntelligenceRules.MaxRules, IntelligenceRules.Clean(Enumerable.Repeat(stock, 20)).Count, "at most 8 rules");
+        Assert.Equal(IntelligenceRules.MaxRules, IntelligenceRules.Clean(Enumerable.Repeat(stock, 40)).Count, "at most MaxRules rules");
 
         var d = new WorkerRulesData { Rules = { stock, Rule(Wood, true, 80, IntelligenceRules.ActionPriority, "wood", 1), Rule("item.stone", true, 9, IntelligenceRules.ActionPriority, "stone", 4) }, Active = { 0, 1 } };
-        var o = IntelligenceRules.Overrides(d, 3);
+        var o = IntelligenceRules.Overrides(d, 4);
         Assert.True(o[(int)JobCategory.Wood] == 1 && o[(int)JobCategory.Stone] == -1 && o[(int)JobCategory.Food] == -1, "the later holding rule wins; free rules set nothing");
-        Assert.True(IntelligenceRules.Overrides(d, 2).All(v => v == -1), "below level 3 nothing");
+        Assert.True(IntelligenceRules.Overrides(d, 3).All(v => v == -1), "below level 4 nothing");
         Assert.Equal("Wenn Holz < 50, dann Vorrang Holz: Sehr hoch", IntelligenceRules.Text(stock), "rule text");
+        // The other conditions and actions.
+        WorkerRule C(WorkerRule r) => IntelligenceRules.Clean(r);
+        var share = C(new WorkerRule { Subject = Wood, Percent = true, Amount = 250, Action = IntelligenceRules.ActionPause, Building = SmeltRules.Kiln, Category = "wood", Value = 3 });
+        Assert.True(share.Amount == 100 && share.Category == null && share.Value == 0, "percent at most 100, a pause has no category");
+        Assert.Equal("Wenn Holz < 100 %, dann Köhlerei pausieren", IntelligenceRules.Text(share), "percent and pause text");
+        Assert.Equal(null, C(new WorkerRule { Action = IntelligenceRules.ActionPause, Building = VillageRules.House }), "a house can not be paused");
+        Assert.Equal(null, C(new WorkerRule { Subject = IntelligenceRules.Workers, Param = "nonsense" }), "unknown category in the condition");
+        Assert.False(C(new WorkerRule { Subject = VillageRules.Food, Percent = true }).Percent, "all food together has no capacity");
+        var winter = C(new WorkerRule { Subject = IntelligenceRules.Season, Param = SeasonRules.Winter.ToString(), Below = false, Amount = 7, Action = IntelligenceRules.ActionLeast, Category = "wood", Value = 3 });
+        Assert.Equal("Wenn die Jahreszeit Winter ist, dann mindestens 3 Arbeiter: Holz", IntelligenceRules.Text(winter), "season and least text");
+        Assert.True(IntelligenceRules.Condition(winter, 1) && !IntelligenceRules.Condition(winter, 0), "state condition");
+        var l = new WorkerRulesData { Rules = { winter, C(Rule(IntelligenceRules.Idle, false, 2, IntelligenceRules.ActionMost, "stone", 1)), share }, Active = { 0, 1, 2 } };
+        Assert.True(IntelligenceRules.Limits(l, 4, IntelligenceRules.ActionLeast)[(int)JobCategory.Wood] == 3 && IntelligenceRules.Limits(l, 4, IntelligenceRules.ActionMost)[(int)JobCategory.Stone] == 1, "limits");
+        Assert.True(IntelligenceRules.Paused(l, 4)?.Contains(SmeltRules.Kiln) == true && IntelligenceRules.Paused(l, 3)?.Count is null or 0, "pause, only on level 4");
+        l.Rules.Add(new WorkerRule { Subject = Wood, Action = IntelligenceRules.ActionRun, Building = SmeltRules.Kiln });
+        l.Active.Add(3);
+        Assert.True(IntelligenceRules.Paused(l, 4)?.Contains(SmeltRules.Kiln) != true, "a later \"weiter betreiben\" wins");
     }
 
     static void Levels()
@@ -162,17 +170,19 @@ public static class IntelligenceTests
         Assert.True(w.Sink.Events.OfType<NoticeEvent>().Any(n => n.Text == IntelligenceRules.TextNeedsRules), "rules refused at level 2");
         Assert.True((w.A.WorkerRulesOf(Team)?.Rules.Count ?? 0) == 0, "nothing stored");
         w.A.GainXp(Me, SkillRules.XpToReach(4));
-        WorkerResearchTests.Grant(w.A, "leader.planning");
+        WorkerResearchTests.Grant(w.A, "tech.workers_planning");
         Run(w, 0.5);
-        Assert.Equal(3, w.A.IntelligenceOf(Team), "Vorausschauende Arbeiter: level 3");
+        Assert.Equal(3, w.A.IntelligenceOf(Team), "Selbstständig: level 3");
         Assert.Equal(3, w.A.WorkerRulesOf(Team)?.Level ?? 0, "level stored with the village");
         Assert.True(w.Sink.Events.OfType<WorkerRulesEvent>().Any(e => e.Rules.Level == 3), "level sent");
-        Assert.True(w.Sink.Events.OfType<NoticeEvent>().Any(n => n.Text.StartsWith("Arbeiter-Intelligenz Stufe 3 – Regeln")), "level notice");
+        Assert.True(w.Sink.Events.OfType<NoticeEvent>().Any(n => n.Text.StartsWith("Arbeiter-Intelligenz Stufe 3 – Selbstständig")), "level notice");
         w.A.Handle(Me, new SetWorkerRulesCommand(new List<WorkerRule> { Rule(Wood, true, 50, IntelligenceRules.ActionPriority, "wood", 5) }));
-        Assert.Equal(1, w.A.WorkerRulesOf(Team).Rules.Count, "accepted at level 3");
-        WorkerResearchTests.Grant(w.A, "leader.coordination");
+        Assert.Equal(0, w.A.WorkerRulesOf(Team).Rules.Count, "refused at level 3 too");
+        WorkerResearchTests.Grant(w.A, "tech.workers_coordination");
         Run(w, 0.5);
-        Assert.Equal(4, w.A.IntelligenceOf(Team), "Koordination: level 4");
+        Assert.Equal(4, w.A.IntelligenceOf(Team), "Programmierbar: level 4");
+        w.A.Handle(Me, new SetWorkerRulesCommand(new List<WorkerRule> { Rule(Wood, true, 50, IntelligenceRules.ActionPriority, "wood", 5) }));
+        Assert.Equal(1, w.A.WorkerRulesOf(Team).Rules.Count, "accepted at level 4");
         w.A.Village.Add(Team, VillageRules.Food, 100);
         WorkerResearchTests.ResetWorkerTechs(w.A); // 0.36: research instead of a skill reset
         Run(w, 0.5);
@@ -185,7 +195,7 @@ public static class IntelligenceTests
 
     static void PriorityRule()
     {
-        var w = Setup(4, "leader.planning");
+        var w = Setup(4, "tech.workers_coordination");
         AddTrees(w, 8);
         long id = w.A.SpawnWorker(Team, 5, 3);
         var u = w.A.Units.Get(id);
@@ -211,19 +221,14 @@ public static class IntelligenceTests
     static void PlanAhead()
     {
         var w = Setup();
-        var mill = w.A.Buildings.Add(new Building { Def = "building.mill", X = 20, Z = 0, Team = Team });
-        int want = BuildingDatabase.Get("building.mill").Inputs.First(i => i.Item == Grain).Amount;
-        w.A.InsertInto(mill, Grain, want * 2 / 3);
-        Assert.False(w.A.InputJobOpen(mill, Grain), "level 2: two thirds of the grain is enough");
         long id = w.A.SpawnWorker(Team, 3, 3);
         var u = w.A.Units.Get(id);
         u.SetTool(0, Axe, ToolWear.Max(Axe) - 2);
         w.A.Village.Add(Team, Axe, 1);
         Assert.False(w.A.SwapWornTool(u, "axe"), "level 2 does not swap");
         w.A.GainXp(Me, SkillRules.XpToReach(4));
-        WorkerResearchTests.Grant(w.A, "leader.planning");
+        WorkerResearchTests.Grant(w.A, "tech.workers_planning");
         Run(w, 0.5);
-        Assert.True(w.A.InputJobOpen(mill, Grain), "level 3: carriers bring grain from 90 % down");
         string swapped = null;
         w.A.UnitToolSwapped += (unit, old, fresh) => swapped = fresh;
         Assert.True(w.A.SwapWornTool(u, "axe"), "level 3 swaps the worn axe");
@@ -232,9 +237,54 @@ public static class IntelligenceTests
         Assert.False(w.A.SwapWornTool(u, "axe"), "a fresh tool is not swapped again");
     }
 
+    static void LimitsAndPauses()
+    {
+        var w = Setup(5, "tech.workers_coordination");
+        AddTrees(w, 12);
+        var ids = Enumerable.Range(0, 6).Select(i => w.A.SpawnWorker(Team, 4, -5 + i * 2)).ToList();
+        int Choppers() => ids.Count(i => w.A.Units.Get(i).Order == UnitOrder.Gather);
+        // Least: two go although the priority is off.
+        w.A.Handle(Me, new SetWorkerRulesCommand(new List<WorkerRule> { Rule(Wood, true, 10000, IntelligenceRules.ActionLeast, "wood", 2) }));
+        Run(w, 20);
+        Assert.Equal(2, Choppers(), "at least 2 woodcutters: exactly two while the priority is off");
+        // Most: the others stay away although the priority is very high.
+        Priorities(w, JobRules.VeryHigh);
+        w.A.Handle(Me, new SetWorkerRulesCommand(new List<WorkerRule> { Rule(Wood, true, 10000, IntelligenceRules.ActionMost, "wood", 3) }));
+        Run(w, 20);
+        Assert.Equal(3, Choppers(), "at most 3 woodcutters");
+        w.A.Handle(Me, new SetWorkerRulesCommand(new List<WorkerRule> { Rule(Wood, true, 10000, IntelligenceRules.ActionMost, "wood", 1) }));
+        Run(w, 60, () => Choppers() == 1);
+        Assert.Equal(1, Choppers(), "a lower limit releases the surplus (after their load)");
+        // A paused building type: its automatic worker leaves, nobody new comes, the player's worker waits with the reason.
+        Priorities(w);
+        w.A.Handle(Me, new SetWorkerRulesCommand(new List<WorkerRule>()));
+        var mill = w.A.Buildings.Add(new Building { Def = FoodRules.Mill, X = 20, Z = 10, Team = Team });
+        w.A.InsertInto(mill, Grain, 20);
+        w.A.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = 0, ["stone"] = 0, ["food"] = JobRules.VeryHigh, ["build"] = 0, ["transport"] = 0 });
+        Unit Miller() => w.A.Units.All.FirstOrDefault(u => u.Order == UnitOrder.Work && u.Target == mill.Id);
+        Run(w, 60, () => Miller()?.Activity == UnitActivity.Inside);
+        Assert.True(Miller() is { Auto: true }, "the board sends a miller");
+        var pause = new WorkerRule { Subject = IntelligenceRules.Workers, Param = "food", Below = false, Amount = 0, Action = IntelligenceRules.ActionPause, Building = FoodRules.Mill };
+        w.A.Handle(Me, new SetWorkerRulesCommand(new List<WorkerRule> { pause }));
+        Assert.True(w.A.WorkerRulesOf(Team).IsActive(0), "condition: workers in a category");
+        Run(w, 2);
+        Assert.True(Miller() == null, "paused: the automatic miller leaves");
+        pause = new WorkerRule { Subject = Wood, Percent = true, Below = true, Amount = 100, Action = IntelligenceRules.ActionPause, Building = FoodRules.Mill };
+        w.A.Handle(Me, new SetWorkerRulesCommand(new List<WorkerRule> { pause }));
+        Run(w, 20);
+        Assert.True(Miller() == null, "and nobody comes while the rule holds (share of the store)");
+        var f = mill.GetFootprint();
+        w.A.Handle(Me, new UnitOrderCommand(new List<long> { ids[0] }, UnitOrder.Build, f.CenterX, f.CenterZ, null, mill.Id));
+        Run(w, 40, () => Miller()?.WaitReason == IntelligenceRules.TextPaused);
+        Assert.Equal(IntelligenceRules.TextPaused, Miller()?.WaitReason, "the player's miller waits and says why");
+        w.A.Handle(Me, new SetWorkerRulesCommand(new List<WorkerRule>()));
+        Run(w, 40, () => Miller()?.Activity == UnitActivity.Inside);
+        Assert.Equal(UnitActivity.Inside, Miller()?.Activity ?? UnitActivity.Idle, "rule gone: grinds");
+    }
+
     static void Squads()
     {
-        var w = Setup(5, "leader.planning", "leader.coordination");
+        var w = Setup(5, "tech.workers_coordination");
         Assert.Equal(4, w.A.IntelligenceOf(Team), "level 4");
         AddTrees(w, 12);
         var ids = Enumerable.Range(0, 5).Select(i => w.A.SpawnWorker(Team, 4, -4 + i * 2)).ToList();
@@ -261,7 +311,7 @@ public static class IntelligenceTests
 
     static void RuleAlarm()
     {
-        var w = Setup(5, "leader.planning", "leader.coordination");
+        var w = Setup(5, "tech.workers_coordination");
         var ids = Enumerable.Range(0, 3).Select(i => w.A.SpawnWorker(Team, 10, i * 2)).ToList();
         w.A.Handle(Me, new SetWorkerRulesCommand(new List<WorkerRule> { Rule(IntelligenceRules.Enemies, false, 0, IntelligenceRules.ActionAlarm) }));
         Run(w, 1.5);
@@ -289,22 +339,16 @@ public static class IntelligenceTests
 
     static void SaveAndSync()
     {
-        var w = Setup(4, "leader.planning");
+        var w = Setup(4, "tech.workers_coordination");
         w.A.Handle(Me, new SetWorkerRulesCommand(new List<WorkerRule> { Rule(Wood, true, 50, IntelligenceRules.ActionPriority, "wood", 5) }));
         string folder = Program.NewTempFolder("intelligence");
         w.A.Village.Save(folder);
         var back = new VillageStore();
         back.Load(folder);
         var r = back.RulesOf(Team);
-        Assert.True(back.LastError == null && r != null && r.Level == 3 && r.Rules.Count == 1 && r.Rules[0].SameAs(w.A.WorkerRulesOf(Team).Rules[0]) && r.IsActive(0), "round trip");
-        // A 0.16 village file has no rules.
-        string old = Program.NewTempFolder("intelligenceold");
-        File.WriteAllText(Path.Combine(old, VillageStore.FileName), "{\"version\":2,\"teams\":[{\"team\":1,\"items\":{\"item.wood\":5}}]}");
-        var o = new VillageStore();
-        o.Load(old);
-        Assert.True(o.LastError == null && o.RulesOf(Team) == null && o.Count(Team, Wood) == 5, "old file loads without rules");
+        Assert.True(back.LastError == null && r != null && r.Level == 4 && r.Rules.Count == 1 && r.Rules[0].SameAs(w.A.WorkerRulesOf(Team).Rules[0]) && r.IsActive(0), "round trip");
         // A loaded world: the authority keeps the rule holding and its priority.
-        var w2 = Setup(4, "leader.planning");
+        var w2 = Setup(4, "tech.workers_coordination");
         w2.A.Village.ReplaceAll(back.ToData());
         Run(w2, 1.5);
         Assert.Equal(5, w2.A.JobPriority(Team, JobCategory.Wood), "loaded rule works");

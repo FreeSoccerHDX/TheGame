@@ -105,7 +105,7 @@ public static class BuildingWindowTests
         Assert.True(entries[0].Item == FoodRules.Grain && entries[0].Input && entries[0].Count == 8, "grain is the input");
         int breadStack = ItemDatabase.StackSizeOf(FoodRules.Bread), grainStack = ItemDatabase.StackSizeOf(FoodRules.Grain);
         Assert.True(entries[1].Item == FoodRules.Bread && !entries[1].Input && entries[1].Count == 63 && entries[1].Stacks == 3, "bread 63 in 3 stacks");
-        Assert.Equal(63 + (breadStack - 3) + 2 * Math.Max(0, breadStack - 30), entries[1].Capacity, "bread capacity: count + room in its stacks (no free slot)");
+        Assert.Equal(63, entries[1].Capacity, "bread capacity: above the output cap there is no more room");
         Assert.Equal(grainStack, entries[0].Capacity, "grain capacity: its one stack");
         Assert.Equal($"63 / {entries[1].Capacity}", BuildingStock.CountText(entries[1]), "count text");
         Assert.True(BuildingStock.Tooltip(entries[1], true).Contains('\n') && BuildingStock.Tooltip(entries[1], true).Contains("3 Stapel"), "multi-line tooltip");
@@ -119,8 +119,9 @@ public static class BuildingWindowTests
         var (a, _) = Setup();
         var m = a.Buildings.Add(new Building { Def = mill.Id, X = 10, Z = 0, Team = Team });
         UpgradeRules.GrowStorage(m, mill);
-        int put = a.InsertInto(m, FoodRules.Bread, 10_000);
-        Assert.Equal(BuildingStock.Of(new Building { Def = mill.Id, Storage = new List<SlotData>() }, mill)[1].Capacity, put, "capacity = what the authority stores");
+        int put = a.InsertInto(m, FoodRules.Grain, 10_000);
+        Assert.Equal(BuildingStock.Of(new Building { Def = mill.Id, Storage = new List<SlotData>() }, mill)[0].Capacity, put, "capacity = what the authority stores");
+        Assert.Equal(TransportRules.OutputCap(m, mill), BuildingStock.Of(new Building { Def = mill.Id, Storage = new List<SlotData>() }, mill)[1].Capacity, "a product shows its output cap");
     }
 
     static void SawmillRecipe()

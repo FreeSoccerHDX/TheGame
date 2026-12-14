@@ -112,7 +112,7 @@ public static class UpgradeTests
         b.Tier = 9;
         Assert.Equal(UpgradeRules.MaxLevel, UpgradeRules.Level(b), "level clamped");
         var mine = BuildingDatabase.Get(MineRules.Mine);
-        Assert.Equal(0, UpgradeRules.StorageSlots(new Building { Def = mine.Id, Tier = 1 }, mine), "the mine has no storage");
+        Assert.True(UpgradeRules.StorageSlots(new Building { Def = mine.Id, Tier = 1 }, mine) > mine.StorageSlots && mine.StorageSlots >= 4, "the mine keeps stone and ore until a carrier comes");
         Assert.Equal(mine.WorkerSlots + 1, UpgradeRules.WorkerSlots(new Building { Def = mine.Id, Tier = 1 }, mine), "the mine takes one more miner");
         Assert.True(mine.SizeX == 5 && mine.SizeZ == 4, "0.37: the mine is 5×4 (5 along the wall)");
         for (int to = 2; to <= UpgradeRules.MaxLevel; to++)

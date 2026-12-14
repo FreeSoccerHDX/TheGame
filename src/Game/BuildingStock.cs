@@ -32,20 +32,24 @@ public static class BuildingStock
         return list;
     }
 
-    /// <summary>How many of an item the storage still takes (same rule as the authority: free room in its stacks plus empty slots).</summary>
+    /// <summary>How many of an item the storage still takes (free room in its stacks plus empty slots, of a product at most the output).</summary>
     public static int Room(Building b, BuildingDef def, string item)
     {
         int slots = UpgradeRules.StorageSlots(b, def);
         if (b == null || slots <= 0 || string.IsNullOrEmpty(item)) return 0;
         int stack = Math.Max(1, ItemDatabase.StackSizeOf(item));
-        int room = 0, used = 0;
+        int room = 0, used = 0, held = 0;
         foreach (var s in b.Storage ?? new List<SlotData>())
         {
             if (s == null || s.Count <= 0 || string.IsNullOrEmpty(s.Item)) continue;
             used++;
-            if (s.Item == item) room += Math.Max(0, stack - s.Count);
+            if (s.Item != item) continue;
+            room += Math.Max(0, stack - s.Count);
+            held += s.Count;
         }
-        return room + Math.Max(0, slots - used) * stack;
+        room += Math.Max(0, slots - used) * stack;
+        // A workplace holds only a few loads of a product: then its output is full and waits for a carrier (Transport.cs).
+        return TransportRules.Applies(def) && TransportRules.IsOutput(b, def, item) ? Math.Clamp(TransportRules.OutputCap(b, def) - held, 0, room) : room;
     }
 
     /// <summary>

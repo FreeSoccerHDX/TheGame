@@ -44,7 +44,7 @@ public partial class Main
         void OnCarry(Unit u, Building b, string item, int n, bool o) { if (o && item == IronRules.Bar) barsCarried += n; }
         _authority.FuelLit += OnLit;
         _authority.Smelted += OnSmelted;
-        _authority.SmithCarried += OnCarry;
+        _authority.GoodsCarried += OnCarry;
         if (_hud.Storage.IsOpen) _hud.Storage.Close();
         _authority.ClearEnemies();
         try
@@ -76,6 +76,7 @@ public partial class Main
             GD.Print($"[auto] smelt39: placed Schmelze {smelter != null} and Köhlerei {kiln != null} ok={both}");
             if (!both) return;
             long sid = smelter.Id, kid = kiln.Id;
+            await Place38(VillageRules.Storehouse, smelter.X + 8, smelter.Z - 4, placed); // carriers only come where a store is near
             Building S() => _session.Buildings.Get(sid);
             Building K() => _session.Buildings.Get(kid);
 
@@ -122,12 +123,14 @@ public partial class Main
             if (_hud.Inventory.IsOpen) _hud.Inventory.Close();
             GD.Print($"[auto] smelt39: click opens the window {click.Opened} '{click.Title}', fuel order, switch and reserve by clicks:{layouts} ok={uiOk}");
 
-            // 3) The smelter at work without carriers: sticks first as the player wants, bars into the store.
+            // 3) The smelter at work with a carrier: sticks first as the player wants, bars into the store.
             S().FuelOrder = new List<string> { SmeltRules.Sticks, SmeltRules.Wood, SmeltRules.Coal, SmeltRules.Charcoal };
             S().Disabled = null;
             S().WoodReserve = null;
             var prio = JobRules.OffPriorities.ToDictionary(kv => kv.Key, kv => kv.Value);
-            prio["stone"] = JobRules.MaxPriority;
+            prio["stone"] = prio["transport"] = JobRules.MaxPriority;
+            int cap = TransportRules.OutputCap(S(), BuildingDatabase.Get(SmeltRules.Smelter));
+            _authority.InsertInto(S(), IronRules.Bar, cap - 2); // nearly full: two more bars and the carrier comes
             _authority.SetJobPriorities(team, prio);
             Unit Worker(long id) => _authority.Units.All.FirstOrDefault(u => u.Order == UnitOrder.Work && u.Target == id);
             void SpawnAt(Building b)
@@ -135,6 +138,7 @@ public partial class Main
                 var f = b.GetFootprint();
                 spawned.Add(_authority.SpawnWorker(team, f.CenterX, f.Z0 - 2)); // the job board sends the nearest one
             }
+            SpawnAt(S());
             SpawnAt(S());
             bool inside = await WaitFor(() => Worker(sid) is { Activity: UnitActivity.Inside } && S().Food?.Working == true && S().BurnLeft > 0, 120);
             await LookAtFront38(S(), 18f, 28f);
@@ -149,10 +153,13 @@ public partial class Main
                 await Shot(dir, $"smelt39_smelter_side{(turn < 0 ? 1 : 2)}");
             }
             bool carried = await WaitFor(() => barsCarried >= 2, 150);
+            if (!inside || !carried)
+                foreach (var u in _authority.Units.All.Where(u => u.Team == team && u.Kind == UnitRules.Worker))
+                    GD.Print($"[auto] smelt39~ unit #{u.Id} {u.Order}/{u.Activity} target {u.Target} source {u.Source} want {u.Want} carry {u.Carry}x{u.CarryCount} porter {u.Porter} auto {u.Auto} at {u.X:0},{u.Z:0} '{u.WaitReason}'; smelter at {S().X},{S().Z}, ore {_session.Village.Count(team, IronRules.Ore)}");
             GD.Print($"[auto] smelt39: smelter: worker inside with the fire on {inside}, first fuel {(lit.Count > 0 ? lit[0] : "-")}, {bars} bars made, {barsCarried} brought to the store ok={inside && carried && lit.Count > 0 && lit[0] == SmeltRules.Sticks}");
 
             // 4) The kiln: it takes wood only above its reserve; with the reserve above the stock it stops and says why.
-            _authority.SetJobPriorities(team, prio.ToDictionary(kv => kv.Key, kv => kv.Key == "wood" ? JobRules.MaxPriority : 0));
+            _authority.SetJobPriorities(team, prio.ToDictionary(kv => kv.Key, kv => kv.Key is "wood" or "transport" ? JobRules.MaxPriority : 0));
             foreach (var u in _authority.Units.All.Where(u => u.Target == sid && u.Order == UnitOrder.Work).ToList()) _authority.RemoveUnit(u.Id);
             await Wait(0.5);
             coal = 0;
@@ -228,7 +235,7 @@ public partial class Main
             {
                 _authority.FuelLit -= OnLit;
                 _authority.Smelted -= OnSmelted;
-                _authority.SmithCarried -= OnCarry;
+                _authority.GoodsCarried -= OnCarry;
                 foreach (long id in spawned) _authority.RemoveUnit(id);
             }
             GameSettings.Current.UiScale = scale0;
@@ -300,15 +307,26 @@ public partial class Main
             await Wait(1);
             int had = _session.Village.Count(team, IronRules.Bar);
             var f = smelter.GetFootprint();
-            _session.Actions.Send(new DebugSpawnWorkersCommand(1, f.CenterX, f.Z0 - 3));
+            _session.Actions.Send(new DebugSpawnWorkersCommand(2, f.CenterX, f.Z0 - 3)); // a smelter and a carrier
             Unit Man() => _session.Units.All.FirstOrDefault(u => u.Order == UnitOrder.Work && u.Target == id);
             string burnt = null;
+            int looks = 0;
+            // The free one is sent as carrier again and again (the store may be too far for the village's own carriers).
+            void Carry()
+            {
+                if (++looks % 300 == 0 && Man() != null && !_session.Units.All.Any(u => u.Order == UnitOrder.Carry && u.PorterAt == id)) _session.Actions.Send(new TransportCommand(TransportCommand.Send, id));
+            }
             bool inside = await WaitFor(() =>
             {
+                Carry();
                 burnt = B()?.BurnItem;
                 return !InGame || Man() is { Activity: UnitActivity.Inside } && B()?.Food?.Working == true && burnt != null;
             }, 300); // the stockpile can be 130 m away (two trips)
-            bool made = await WaitFor(() => !InGame || _session.Village.Count(team, IronRules.Bar) > had, 150);
+            bool made = await WaitFor(() =>
+            {
+                Carry();
+                return !InGame || _session.Village.Count(team, IronRules.Bar) > had;
+            }, 200);
             if (!InGame) return;
             GD.Print(Invariant($"[mp] smelt39: smelter #{id}: settings back from the server {set}, smelts inside {inside} with {burnt ?? "-"}, bars {had} -> {_session.Village.Count(team, IronRules.Bar)} {made} ok={set && inside && burnt == SmeltRules.Sticks && made}"));
             _session.Actions.Send(new JobPriorityCommand("stone", 0));

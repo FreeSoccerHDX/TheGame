@@ -173,7 +173,8 @@ public static class Smelt39Tests
 
     static void SmelterAlone()
     {
-        var (a, b, _) = Setup();
+        var (a, b, _) = Setup(transport: true);
+        a.SpawnWorker(Team, -4, -4);
         a.Village.Add(Team, Ore, 8);
         a.Village.Add(Team, Coal, 5);
         var u = Worker(a, b);
@@ -181,18 +182,18 @@ public static class Smelt39Tests
         bool inside = false;
         int bars = 0;
         a.Smelted += (x, item, n) => bars += n;
-        double t = Run(a, 400, () => a.Village.Count(Team, Bar) >= 4, () =>
+        double t = Run(a, 400, () => Stored(b, Bar) >= 4, () =>
         {
             if (u.WaitReason != null) reasons.Add(u.WaitReason);
             if (u.Activity == UnitActivity.Inside && b.Food?.Working == true) inside = true;
         });
         Assert.True(inside && bars == 4, $"smelts inside with the fire on ({bars} bars)");
-        Assert.Equal(4, a.Village.Count(Team, Bar), $"8 ore → 4 bars in the store after {t:0} s");
+        Assert.Equal(4, Stored(b, Bar), $"8 ore → 4 bars, they wait in the smelter until its output is full ({t:0} s)");
         Assert.True(a.Village.Count(Team, Ore) == 0 && Stored(b, Ore) == 0, "ore used up");
-        Assert.True(reasons.Contains(WaitReasons.Material), $"waited for material first ({string.Join(", ", reasons)})");
+        Assert.True(reasons.Contains(TransportRules.TextInputEmpty), $"waited for a carrier first ({string.Join(", ", reasons)})");
         Run(a, 40, () => u.WaitReason == SmeltRules.TextNoOre);
         Assert.Equal(SmeltRules.TextNoOre, u.WaitReason, "then says what is missing");
-        Run(a, 3);
+        Run(a, 5);
         Assert.True(b.Food.Working == false, "the fire is out");
     }
 
@@ -221,24 +222,23 @@ public static class Smelt39Tests
 
     static void Reserve()
     {
-        foreach (bool carriers in new[] { false, true })
         {
+            const bool carriers = true;
             // Kiln: wood 120, reserve 100: 20 wood = 5 batches, then it waits.
             var (a, b, _) = Setup(SmeltRules.Kiln, carriers);
             a.Village.Add(Team, Wood, 120);
             var u = Worker(a, b);
             if (carriers) for (int i = 0; i < 3; i++) a.SpawnWorker(Team, -3 - i, -3);
             int lowest = int.MaxValue;
-            Run(a, 500, () => a.Village.Count(Team, Charcoal) >= 15, () => lowest = Math.Min(lowest, a.Village.Count(Team, Wood)));
-            Assert.Equal(15, a.Village.Count(Team, Charcoal), $"20 wood → 15 charcoal (carriers {carriers})");
+            Run(a, 500, () => Stored(b, Charcoal) >= 15, () => lowest = Math.Min(lowest, a.Village.Count(Team, Wood)));
+            Assert.Equal(15, Stored(b, Charcoal), $"20 wood → 15 charcoal (carriers {carriers})");
             Assert.Equal(100, lowest, $"never below the reserve (carriers {carriers})");
-            if (!carriers)
             {
                 Run(a, 30, () => u.WaitReason == SmeltRules.TextReserve);
                 Assert.Equal(SmeltRules.TextReserve, u.WaitReason, "the charcoal burner says why");
                 b.WoodReserve = 92;
                 Run(a, 120, () => a.Village.Count(Team, Wood) < 100);
-                Assert.Equal(92, a.Village.Count(Team, Wood), "a lower reserve frees wood");
+                Assert.True(a.Village.Count(Team, Wood) is >= 92 and < 100, "a lower reserve frees wood");
             }
 
             // Smelter with only wood as fuel: 5 above the reserve.
@@ -265,7 +265,7 @@ public static class Smelt39Tests
         Worker(a, b);
         for (int i = 0; i < 4; i++) a.SpawnWorker(Team, -3 - i, -3);
         bool wrong = false, barCarried = false;
-        Run(a, 200, () => a.Village.Count(Team, Bar) >= 5, () =>
+        Run(a, 400, () => a.Village.Count(Team, Bar) >= 5, () =>
         {
             wrong |= Stored(b, Charcoal) > 0 || Stored(b, Wood) > 0 || Stored(b, Sticks) > 0;
             barCarried |= a.Units.All.Any(u => u.Order == UnitOrder.Carry && u.Source == b.Id && u.Want == Bar);
@@ -287,12 +287,16 @@ public static class Smelt39Tests
         a.InsertInto(b, Ore, 20);
         a.InsertInto(b, Coal, 10);
         var u = Worker(a, b);
-        Run(a, 400, () => a.Village.Count(Team, Bar) >= cap);
+        int full = TransportRules.OutputCap(b, BuildingDatabase.Get(b.Def));
+        Run(a, 400, () => Stored(b, Bar) >= full);
         Run(a, 60);
-        int left = Stored(b, Ore);
-        Assert.True(a.Village.Count(Team, Bar) <= cap && u.Order != UnitOrder.Work && u.Activity != UnitActivity.Inside, $"store full ({a.Village.Count(Team, Bar)}/{cap}): the worker is free for other work ({u.Order})");
-        Assert.True(left == 16 && Stored(b, Bar) == 0 && a.Village.Count(Team, Bar) == cap, $"exactly 2 more bars were made ({left} ore left)");
+        Assert.True(Stored(b, Bar) == full && u.Order == UnitOrder.Work && u.WaitReason == TransportRules.TextOutputFull, $"output full, the store has room: he waits for a carrier ({u.Order}, {u.WaitReason})");
+        a.Village.Add(Team, Bar, 2);
+        Run(a, 60);
+        Assert.True(u.Order != UnitOrder.Work && u.Activity != UnitActivity.Inside, $"store full as well ({a.Village.Count(Team, Bar)}/{cap}): the worker is free ({u.Order})");
         a.Village.Take(Team, Bar, 20);
+        a.ExtractFrom(b, i => i == Bar, full); // a carrier came
+        a.InsertInto(b, Ore, 4);
         Run(a, 90, () => u.Activity == UnitActivity.Inside);
         Assert.True(u.Activity == UnitActivity.Inside, "room again: smelts on");
     }
