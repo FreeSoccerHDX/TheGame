@@ -17,7 +17,6 @@ static class Walls40Tests
     public static void Register(Action<string, Action> add)
     {
         add("walls 0.40: one stone wall – data, retired id building.wall_walk (known, not offered, placing it gives the stone wall), gate and tower go over it", Data);
-        add("walls 0.40: old worlds – thin walls and wall walks become the one wall: no health, progress or refund lost, once only, saved and loaded", OldWorld);
         add("walls 0.40: the walkway runs on over corners, diagonal steps, a stone gate and through a stone tower, not over wooden or 45° ones", WalkOn);
         add("walls 0.40: under and over a gate – the ground path stays, a unit keeps its height there (StaysUp), no melee or push between the two", GateHeights);
         add("walls 0.40: on a slope the wall still stands; decks more than a step apart do not connect", Slope);
@@ -61,59 +60,6 @@ static class Walls40Tests
         public bool TryGet(ResourceId id, out NodeFacts facts) { facts = default; return false; }
         public IEnumerable<(ResourceId Id, NodeFacts Facts)> Near(double x, double z, double radius) => Array.Empty<(ResourceId, NodeFacts)>();
     }
-
-    static void OldWorld()
-    {
-        Load();
-        var def = BuildingDatabase.Get(DefenseRules.StoneWall);
-        float seconds = VillageRules.BuildSeconds(def);
-        string dir = Path.Combine(Path.GetTempPath(), "walls40_" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
-        try
-        {
-            // A world of 0.39: thin walls (600 health) and wall walks (900), finished, damaged and half built.
-            File.WriteAllText(Path.Combine(dir, BuildingStore.FileName), """
-                {"version":1,"nextId":20,"buildings":[
-                 {"id":1,"def":"building.stone_wall","x":0,"z":0},
-                 {"id":2,"def":"building.stone_wall","x":1,"z":0,"damage":450},
-                 {"id":3,"def":"building.stone_wall","x":2,"z":0,"construction":4},
-                 {"id":4,"def":"building.wall_walk","x":3,"z":0,"damage":300},
-                 {"id":5,"def":"building.wall_walk","x":4,"z":0,"construction":6},
-                 {"id":6,"def":"building.palisade","x":5,"z":0,"oldPrice":true}]}
-                """);
-            var store = new BuildingStore();
-            store.Load(dir);
-            Assert.True(store.LastError == null && store.All.Count == 6, "the old file loads: " + store.LastError);
-            var report = StoneWallRules.Convert(store, 0);
-            Assert.True(report.Walls == 3 && report.Walks == 2, $"converted {report}");
-            void Check(BuildingStore s, string when)
-            {
-                Assert.True(s.All.Count == 6 && s.All.Count(b => b.Def == DefenseRules.StoneWall) == 5, when + ": one wall type");
-                Assert.True(DefenseRules.Health(s.Get(1)) >= 600 && DefenseRules.Health(s.Get(2)) >= 150 && Math.Abs(DefenseRules.Health(s.Get(4)) - 600) < 0.01, when + ": no health lost");
-                Assert.Near(0.5, VillageRules.Progress(s.Get(3), def), 1e-3, when + ": a half built thin wall stays half built");
-                Assert.Near(6 / seconds, VillageRules.Progress(s.Get(5), def), 1e-3, when + ": the wall walk's progress stays");
-                int Back(long id, string item) => BuildPriceRules.Refund(s.Get(id), BuildingDatabase.Get(s.Get(id).Def)).Where(c => c.Item == item).Sum(c => c.Amount);
-                Assert.True(Back(1, "item.stone") == 4 && Back(1, "item.planks") == 1 && Back(4, "item.stone") == 6 && Back(4, "item.planks") == 2, when + ": each gives back what was paid");
-                Assert.Equal(2, Back(6, "item.wood"), when + ": the palisade is untouched");
-            }
-            Check(store, "converted");
-            store.Save(dir);
-            var again = new BuildingStore();
-            again.Load(dir);
-            var second = StoneWallRules.Convert(again, StoneWallRules.Version);
-            Assert.True(second.Walls == 0 && second.Walks == 0, "nothing to do the second time");
-            Check(again, "saved and loaded");
-            // A wall built today gives back today's price, and an alias that turns up later is still converted.
-            var now = again.Add(new Building { Def = DefenseRules.StoneWall, X = 9, Z = 0 });
-            again.Add(new Building { Def = WayRules.WallWalk, X = 10, Z = 0 });
-            Assert.True(StoneWallRules.Convert(again, StoneWallRules.Version).Walks == 1 && !now.OldPrice && BuildPriceRules.Refund(now, def).First(c => c.Item == "item.stone").Amount == 6, "new walls and a late alias");
-        }
-        finally
-        {
-            Directory.Delete(dir, true);
-        }
-    }
-
 
     static BuildingStore Walls(params (int X, int Z)[] cells)
     {

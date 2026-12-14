@@ -139,8 +139,7 @@ public static class Program
         WorkerAi36Tests.Register(Add); // 0.36: worker AI (felling bags, fleeing, slopes, forest areas, wait reasons)
         WarAcademyTests.Register(Add); // 0.37: Kriegsakademie (all military research), troop buildings only train, old jobs
         BuildingSizes39Tests.Register(Add); // 0.39: Kriegsakademie 6×6, Holzfällerhütte 4×4, doubled wood prices, refunds of what was paid
-        BuildingSizes37Tests.Register(Add); // 0.37: bigger buildings, one-time conversion of older worlds
-        Dialogs38Tests.Register(Add); // 0.38: one combined, short-first notice after converting an older world
+        BuildingSizes37Tests.Register(Add); // building sizes and model scales
         Walls40Tests.Register(Add); // 0.40: one stone wall, z-fighting scan
         WaysTests.Register(Add); // 0.37: "Wege und Ebenen" (wall walks, stone stairs and ramps, paths, levelling)
         FixedTickTests.Register(Add); // 0.37: fixed-step simulation, ticks on events, timings in ticks

@@ -117,6 +117,14 @@ public sealed class FactionWorld
         return null;
     }
 
+    /// <summary>True if a cave mouth at (x, z) would lie in a settlement or nearer to one than CaveClear.</summary>
+    public bool TooCloseForCave(double x, double z)
+    {
+        foreach (var s in Sites)
+            if (s.Contains(x, z, 30) || (s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z) < _data.CaveClear * _data.CaveClear) return true;
+        return false;
+    }
+
     /// <summary>0.18: the settlement whose ground (plus <paramref name="margin"/>) a footprint touches, or null; <paramref name="skip"/> = given-up settlements.</summary>
     public SettlementSite Touching(Footprint f, Func<int, bool> skip = null, double margin = 2)
     {
@@ -244,7 +252,7 @@ public sealed class FactionWorld
         return new SettlementBuilding { Kind = kind, X = f.CenterX, Z = f.CenterZ, Rotation = rotation, MinHouses = order, Footprint = f };
     }
 
-    /// <summary>Same search as WorldGenerator.FindSpawn, on the generated heights (player edits must not move the settlements).</summary>
+    /// <summary>A flat dry place nearest to the middle of the world (the start when a map has no better one).</summary>
     public static (double X, double Z) SpawnOf(int seed, double halfMin, double edgeWidth, Func<double, double, float> h)
     {
         double limit = halfMin - edgeWidth;

@@ -9,7 +9,7 @@
 //   sizeX, sizeZ  footprint in 1 m cells at rotation 0 (sizeX along east, sizeZ along south)
 //                 (0.37: houses and the Lager 4×4, the other former 2×2 village buildings 3×3, the big ones ~1.5×;
 //                 0.39: Kriegsakademie 6×6, Holzfällerhütte 4×4;
-//                 the 0.36 sizes and the one-time conversion of older worlds are in src/Game/BuildingSizes.cs)
+//                 the footprints the models were drawn for are in src/Game/ModelSizes.cs)
 //   height        height in metres (selection, simple collision)
 //   cost          [{"item", "amount"}] taken from the inventory when placed, refunded when torn down
 //                 (0.13 balance: first-age buildings cost only wood/stone so a new game can start; later
@@ -651,9 +651,7 @@
       "buildSeconds": 30,
       "way": { "kind": "level" },
     },
-    // 0.40: one stone wall only. The "Steinmauer mit Wehrgang" became the Steinmauer (building.stone_wall, below): the old id
-    // stays loadable ("replacedBy": not in the build menu; placing it builds the Steinmauer, old worlds are converted once,
-    // src/Game/StoneWalls40.cs).
+    // One stone wall only: this id is not in the build menu, placing it builds the Steinmauer ("replacedBy", building.stone_wall below).
     {
       "id": "building.wall_walk",
       "replacedBy": "building.stone_wall",

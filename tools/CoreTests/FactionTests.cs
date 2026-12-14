@@ -209,7 +209,7 @@ public static class FactionTests
             string.Join(";", again.Select(s => $"{s.X},{s.Z},{s.Archetype},{s.Buildings.Count}")), "deterministic for a seed");
         var other = new WorldGenerator(Seed + 1, 4096, 4096).Factions.Sites;
         Assert.False(other.Count > 0 && other[0].X == sites[0].X && other[0].Z == sites[0].Z, "another seed, other places");
-        var (sx, sz) = FactionWorld.SpawnOf(Seed, 2048, Math.Clamp(4096 * 0.16, 900.0, 4000.0), gen.BaseHeight);
+        var (sx, sz) = gen.FindSpawn();
         Assert.True(sites.Select(s => s.Archetype).Take(3).SequenceEqual(new[] { "farmers", "traders", "raiders" }), "archetypes in turn");
         for (int i = 0; i < sites.Count; i++)
         {

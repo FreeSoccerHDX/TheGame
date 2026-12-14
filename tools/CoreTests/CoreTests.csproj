@@ -15,9 +15,8 @@
     <Compile Include="..\..\src\Game\*.cs" Exclude="..\..\src\Game\GameData.cs" LinkBase="Game" />
     <Compile Include="..\..\src\World\Noise.cs" Link="World\Noise.cs" />
     <!-- 0.13: terrain shape tests (the generator is Godot-free). -->
-    <Compile Include="..\..\src\World\WorldGenerator.cs" Link="World\WorldGenerator.cs" />
+    <Compile Include="..\..\src\World\WorldGenerator*.cs" LinkBase="World" />
     <!-- 0.40: map types and the world preview (Godot-free). -->
-    <Compile Include="..\..\src\World\WorldGeneratorMaps.cs" Link="World\WorldGeneratorMaps.cs" />
     <Compile Include="..\..\src\World\WorldPreview.cs" Link="World\WorldPreview.cs" />
     <!-- Multiplayer rules and protocol: src/Net/*.cs is Godot-free by contract (transport lives in src/Net/Transport/). -->
     <Compile Include="..\..\src\Net\*.cs" LinkBase="Net" />

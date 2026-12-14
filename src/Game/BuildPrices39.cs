@@ -39,20 +39,6 @@ public static class BuildPriceRules
         (def?.Cost ?? new List<BuildCost>()).Select(c => new BuildCost
         {
             Item = c.Item,
-            Amount = c.Item == Wood && def.Id != null && OldWood.TryGetValue(def.Id, out int old) ? Math.Min(c.Amount, old)
-                : def.Id == DefenseRules.StoneWall && StoneWallRules.OldCost.TryGetValue(c.Item ?? "", out int wall) ? Math.Min(c.Amount, wall) : c.Amount, // 0.40
+            Amount = c.Item == Wood && def.Id != null && OldWood.TryGetValue(def.Id, out int old) ? Math.Min(c.Amount, old) : c.Amount,
         }).ToList();
-
-    /// <summary>Marks every building of a world saved before 0.39 (called once, with the size conversion). Returns how many.</summary>
-    public static int MarkOldPrices(IEnumerable<Building> buildings)
-    {
-        int n = 0;
-        foreach (var b in buildings ?? Enumerable.Empty<Building>())
-        {
-            if (b.OldPrice || !OldWood.ContainsKey(b.Def ?? "")) continue;
-            b.OldPrice = true;
-            n++;
-        }
-        return n;
-    }
 }

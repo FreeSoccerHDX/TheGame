@@ -53,7 +53,7 @@ public static class BuildingModels
         if (model != null)
         {
             model.Name = "Model";
-            // 0.37: the models were drawn for the 0.36 footprints; scaled uniformly to the bigger one (BuildingSizes.cs).
+            // Models drawn for a smaller footprint are scaled uniformly to the real one (ModelSizes.cs).
             model.SetMeta(SizeMeta, id);
             FitToFootprint(model, def);
         }
@@ -64,11 +64,11 @@ public static class BuildingModels
     /// <summary>0.37: meta on a procedural model: its model id (for <see cref="FitToFootprint"/>; mod models have none).</summary>
     public const string SizeMeta = "sizeModel";
 
-    /// <summary>0.37: scales a procedural model (made by <see cref="Create"/>) to the footprint of <paramref name="def"/> (BuildingSizeRules.ModelScale).</summary>
+    /// <summary>0.37: scales a procedural model (made by <see cref="Create"/>) to the footprint of <paramref name="def"/> (ModelSizes.ModelScale).</summary>
     public static void FitToFootprint(Node3D model, BuildingDef def)
     {
         if (model == null || def == null || !model.HasMeta(SizeMeta)) return;
-        float s = BuildingSizeRules.ModelScale(def, (string)model.GetMeta(SizeMeta));
+        float s = ModelSizes.ModelScale(def, (string)model.GetMeta(SizeMeta));
         model.Scale = new Vector3(s, s, s);
     }
 

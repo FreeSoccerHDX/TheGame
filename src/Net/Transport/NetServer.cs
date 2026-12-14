@@ -505,7 +505,7 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
 
         var changes = _authority.Changes;
         var world = new WorldInfo(_save.Meta.Name, _save.Config.Seed, _save.Config.SeedText, _save.Config.Width, _save.Config.Height,
-            WorldGenerator.Version, changes.RegenMultiplier, changes.Unlimited, Gnomeworks.Game.MapTypes.Key(_gen.Map)); // 0.40: map type
+            WorldGenerator.Version, changes.RegenMultiplier, changes.Unlimited, Gnomeworks.Game.MapTypes.Key(_gen.Map), _gen.LandBridges);
         var welcome = new WelcomeMsg(g.NetId, SaveSystem.GameVersion(), world, _authority.JoinSnapshot(g.NetId), // 0.20: global data + the interest area
             new NetPlayerState(x, z, facing, inventory.ToData(), vitals.Clone(), inventory.GearToData()), _players.ToList(), _authority.Changes.Now);
         LastWelcomeBytes = SendTo(g.NetId, welcome);

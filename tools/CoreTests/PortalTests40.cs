@@ -8,7 +8,7 @@ using Gnomeworks.Net;
 namespace Gnomeworks.CoreTests;
 
 /// <summary>
-/// 0.40 portals: 6×3 with a walk-through gate (src/Game/PortalGate.cs), conversion of older worlds, walking in, the warm-up
+/// 0.40 portals: 6×3 with a walk-through gate (src/Game/PortalGate.cs), walking in, the warm-up
 /// (src/Net/GameAuthority.PortalGate.cs) and the arrival in front of the gate. Timing only by simulation ticks.
 /// </summary>
 public static class PortalTests40
@@ -18,8 +18,8 @@ public static class PortalTests40
 
     public static void Register(Action<string, Action> add)
     {
+        add("portals: 6×3, hit points and crew of a 3×3 building", Size);
         add("portals 0.40: the first arrival place is in front of the middle of the gate at every rotation (before: 1.8 m aside), facing out", Arrival);
-        add("portals 0.40: a 0.39 world – only portals grow (3×3 -> 6×3 around their centre), a blocked one moves, no room: it stays and is reported; nothing is lost, bindings stay", Convert);
         add("portals 0.40: the gate – pillars block, the passage does not; ways lead round a portal, only a walk into the gate enters, from the front", Gate);
         add("portals 0.40: walking into a bound portal starts the trip; the fee is paid at the departure; no new trip until the hero left the gate; loading inside starts nothing", WalkIn);
         add("portals 0.40: damage, walking away, a broken portal, an empty store or leaving the game end the warm-up without any cost", Cancel);
@@ -128,41 +128,12 @@ public static class PortalTests40
         }
     }
 
-    static void Convert()
+    static void Size()
     {
-        var (a, _) = Setup();
-        var p1 = Portal(a, 0, 0);
-        var p2 = Portal(a, 40, 0, 1); // turned: grows along Z
-        var blocked = Portal(a, 80, 0);
-        p1.PortalHome = blocked.Id;
-        var walls = new[] { a.Buildings.Add(new Building { Def = "building.stone_wall", X = 79, Z = 1, Team = Team }), a.Buildings.Add(new Building { Def = "building.stone_wall", X = 83, Z = 1, Team = Team }) };
-        var hut = a.Buildings.Add(new Building { Def = ForestryRules.WoodcutterHut, X = 20, Z = 20, Team = Team });
-        var academy = a.Buildings.Add(new Building { Def = WarAcademyRules.WarAcademy, X = 30, Z = 30, Team = Team });
-        int n = a.Buildings.All.Count();
-        var r = a.ConvertBuildingSizes(BuildingSizeRules.Version039);
-        Assert.True(r.Grown == 3 && r.Moved == 1 && r.Unplaced == 0, $"three portals, one moved ({r})");
-        Assert.True(p1.GetFootprint() is { W: 6, D: 3, Z0: 0 } f1 && f1.Contains(1.5, 1.5) && Math.Abs(f1.CenterX - 1.5) <= 0.5, $"in place {p1.GetFootprint()}");
-        Assert.True(p2.GetFootprint() is { W: 3, D: 6, X0: 40 } f2 && Math.Abs(f2.CenterZ - 1.5) <= 0.5, $"turned {p2.GetFootprint()}");
-        Assert.True(blocked.GetFootprint().DistanceTo(81.5, 1.5) < 24 && walls.All(w => !blocked.GetFootprint().Overlaps(w.GetFootprint())), $"moved {blocked.GetFootprint()}");
-        Assert.Equal(blocked.Id, p1.PortalHome, "the binding stays");
-        Assert.True(hut.X == 20 && academy.X == 30 && a.Buildings.All.Count() == n, "0.39 sizes and everything else stay");
-        Assert.Equal(0, a.ConvertBuildingSizes(BuildingSizeRules.Version).Grown, "once");
-        // No room anywhere: a small island; it stays at its centre, overlapping, and is reported.
-        var (b, _) = Setup((x, z) => Math.Abs(x - 1.5) < 2.2 && Math.Abs(z - 1.5) < 2.2 ? 3f : -2f);
-        var lone = Portal(b, 0, 0);
-        var wall = b.Buildings.Add(new Building { Def = "building.stone_wall", X = 3, Z = 1, Team = Team });
-        var rb = b.ConvertBuildingSizes(BuildingSizeRules.Version039);
-        Assert.True(rb.Unplaced == 1 && b.Buildings.Get(lone.Id) != null && b.Buildings.Get(wall.Id) != null && lone.GetFootprint().Contains(1.5, 1.5), $"reported, nothing removed ({rb})");
-        // Older worlds: everything in one step.
-        Assert.True(BuildingSizeRules.Grew(p1, Def, out var old, BuildingSizeRules.Version037) && old == (3, 3), "0.38: 3×3 too");
-        Assert.Equal("vor-groesse-040", BuildingSizeRules.BackupReasonFor(BuildingSizeRules.Version039), "backup kind");
-        Assert.Equal("vor-groesse-039", BuildingSizeRules.BackupReasonFor(BuildingSizeRules.Version037), "backup kind of 0.37/0.38");
-        Assert.False(BuildingSizeRules.PaidOldPrices(BuildingSizeRules.Version039), "a 0.39 world paid the new prices: not marked again");
-        Assert.True(BuildingSizeRules.PaidOldPrices(BuildingSizeRules.Version037), "a 0.38 world did not");
-        var s = BuildingSizeRules.Section(new BuildingSizeReport(2, 1, 0, 0, 0, 0, 0), "x.zip", BuildingSizeRules.Version039);
-        string text = s.Title + s.Summary + string.Join(" ", s.Details);
-        Assert.True(text.Contains("0.40") && text.Contains("6×3") && !text.Contains("Kriegsakademie"), "notice: " + text);
-        Assert.Equal(9, BuildingSizeRules.BalanceCells(Def), "building effort as before");
+        Setup();
+        var p = new Building { Def = PortalRules.Portal };
+        Assert.True(p.GetFootprint() is { W: 6, D: 3 }, $"6×3 ({p.GetFootprint()})");
+        Assert.Equal(9, ModelSizes.BalanceCells(Def), "hit points and crew of a 3×3");
     }
 
     static List<NavPoint> Walk(GameAuthority a, double sx, double sz, double gx, double gz, out NavStatus status)

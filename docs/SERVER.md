@@ -43,7 +43,8 @@ mit den Standardwerten und meldet den Fehler im Log.
 |---|---|---|
 | `name` | „Gnomeworks Server“ | Name des Servers (Log, Begrüßung) |
 | `world` | `Server` | Weltname; gibt es sie noch nicht, wird sie angelegt |
-| `mapType` | `continent` | 0.40: Kartentyp einer **neu angelegten** Welt: `continent` (Kontinent), `inland_sea` (Mittelmeer) oder `islands` (Inselwelt); auch als Schalter `--map=`. Vorhandene Welten behalten ihren Typ |
+| `mapType` | `continent` | Kartentyp einer **neu angelegten** Welt: `continent` (Kontinent), `inland_sea` (Mittelmeer), `big_islands` (Große Inseln), `small_islands` (Kleine Inseln), `rivers` (Flussland), `mountain_valleys` (Gebirgstäler), `two_continents` (Zwei Kontinente) oder `four_continents` (Vier Kontinente); auch als Schalter `--map=`. Vorhandene Welten behalten ihren Typ; eine zu kleine Welt wächst auf die Mindestgröße des Typs |
+| `landBridges` | `true` | Nur für neue Welten der Typen `two_continents` und `four_continents`: Landbrücken verbinden die Kontinente; `false` = nur mit Booten erreichbar. Auch als Schalter `--land-bridges=on` oder `off` |
 | `port` | 7777 | UDP-Port |
 | `bind` | leer (alle) | IP-Adresse, z. B. `127.0.0.1` nur lokal |
 | `maxPlayers` | 8 | Höchstzahl gleichzeitiger Spieler |
