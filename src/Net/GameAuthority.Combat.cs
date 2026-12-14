@@ -14,9 +14,8 @@ namespace Gnomeworks.Net;
 //
 // Enemy behaviour (full simulation): wander around home (AnchorX/Z), notice heroes and workers within the
 // aggro radius (larger at night for wolves), chase them while they stay within the leash of home, bite or
-// club every AttackSeconds; an enemy out of its leash walks home and heals. Bandits of a camp raid the
-// nearest town centre RaidAfterSeconds after the camp appeared (Unit.Source = world seconds of the last
-// raid start; saved), then walk home again. In the world option "Friedlich" wolves flee instead.
+// club every AttackSeconds; an enemy out of its leash walks home and heals. The bandits of a camp stay
+// there; raids are troops of their own (GameAuthority.Raids.cs). In the world option "Friedlich" wolves flee instead.
 //
 // Workers (orders Attack, Flee): 0.36 an attacked worker runs to a shelter away from the danger and comes back after
 // 30 quiet seconds (GameAuthority.WorkerSafety.cs); it attacks only on the player's order.
@@ -58,6 +57,10 @@ public sealed partial class GameAuthority
         public bool Returning;
         /// <summary>0.40 (debug command, tests): this enemy runs from heroes in every mode.</summary>
         public bool Coward;
+        /// <summary>Follow-up of an attack order (GameAuthority.FollowUp.cs): the circle to clear and an enemy out of reach.</summary>
+        public double ClearX, ClearZ;
+        public bool Clearing;
+        public long ClearSkip;
         /// <summary>Peaceful: runs away from this point until FleeUntil.</summary>
         public double FleeFromX, FleeFromZ, FleeUntil = double.NegativeInfinity;
         /// <summary>0.32: seconds until the started attack hits (negative = none) and what it hits (unit, hero or building).</summary>
@@ -224,6 +227,7 @@ public sealed partial class GameAuthority
             if (CombatRules.IsHostile(u)) continue;
             if (!hostile && !(MilitaryRules.IsSoldier(u) && IsTroopTarget(u, t))) continue;
             Reset(u, UnitOrder.Attack);
+            NewAttackOrder(u);
             u.Target = t.Id;
             u.GoalX = t.X;
             u.GoalZ = t.Z;
@@ -421,15 +425,16 @@ public sealed partial class GameAuthority
         var t = Units.Get(u.Target);
         if (t == null || !CombatRules.IsHostile(t) || _unitCoarseMode)
         {
-            SetIdle(u); // target gone, or far from every player (no fights in the coarse simulation)
+            AttackEnded(u); // target gone: the next one close by; far from every player (no fights in the coarse simulation): idle
             return;
         }
         double d = Dist(u.X, u.Z, t.X, t.Z);
         if (d > CombatRules.WorkerChaseLimit)
         {
-            SetIdle(u);
+            AttackEnded(u, t.Id);
             return;
         }
+        (u.GoalX, u.GoalZ) = (t.X, t.Z); // where the order ends when it dies
         double reach = CombatRules.WorkerReach + UnitRules.Radius + CombatRules.RadiusOf(t);
         if (d <= reach)
         {
@@ -733,7 +738,7 @@ public sealed partial class GameAuthority
         {
             // Unreachable (water, cliff): give up.
             c.HasChase = false;
-            if (u.Order == UnitOrder.Attack) SetIdle(u);
+            if (u.Order == UnitOrder.Attack) AttackEnded(u, u.Target);
             else
             {
                 c.TargetUnit = 0;
@@ -808,7 +813,7 @@ public sealed partial class GameAuthority
         Unit bestUnit = null;
         foreach (var (netId, p) in _players)
         {
-            if (p.Swimming || p.Vitals.Health <= 0 || HeroIsDown(netId) || HeroProtected(netId)) continue; // 0.36: protected heroes are left alone
+            if (p.Swimming || p.Vitals.Health <= 0 || HeroIsDown(netId) || HeroProtected(netId) || GuardSpares(u, TeamOf(netId))) continue; // 0.36: protected heroes are left alone
             double d = Dist(u.X, u.Z, p.X, p.Z);
             if (d < best && CombatRules.WithinLeash(hx, hz, p.X, p.Z, leash) && !BehindWalls(u, p.X, p.Z)) // 0.14
             {
@@ -819,7 +824,7 @@ public sealed partial class GameAuthority
         foreach (var w in WorkersNear(u.X, u.Z, aggro))
         {
             double d = Dist(u.X, u.Z, w.X, w.Z);
-            if (d < best && CombatRules.WithinLeash(hx, hz, w.X, w.Z, leash) && !BehindWalls(u, w.X, w.Z)) // 0.14
+            if (d < best && !GuardSpares(u, w.Team) && CombatRules.WithinLeash(hx, hz, w.X, w.Z, leash) && !BehindWalls(u, w.X, w.Z)) // 0.14
             {
                 best = d;
                 bestUnit = w;
@@ -896,32 +901,13 @@ public sealed partial class GameAuthority
         }
     }
 
-    /// <summary>
-    /// Bandits raid RaidAfterSeconds after the camp appeared (or after their last raid) for RaidSeconds, at the
-    /// town centre nearest to their camp; then the timer starts again. Aggressive modes only.
-    /// </summary>
+    /// <summary>An attacker of a raid (WarbandRules.Raids) goes for the town centre of its colony while the raid lasts. Aggressive modes only.</summary>
     bool Raiding(Unit u, out double x, out double z)
     {
         x = z = 0;
-        if (!CombatRules.IsBanditKind(u.Kind) || !CombatRules.Aggressive(EnemyMode)) return false; // 0.33: every bandit kind
-        double since = Changes.Now - u.Source, after = EnemyDatabase.Mode(EnemyMode).RaidAfterSeconds;
-        if (since < after) return false;
-        if (u.Want == WarbandRules.Want && since > after + WarbandRules.RaidSeconds) return false; // 0.33: a warband raids once, then goes home (GameAuthority.Warbands.cs)
-        if (u.Want != WarbandRules.Want && since > after + RaidSeconds)
-        {
-            u.Source = (long)Math.Floor(Changes.Now); // the next raid later (saved with the unit)
-            return false;
-        }
-        var tc = RaidTarget(u.AnchorX, u.AnchorZ); // 0.40: one they can walk to (camps on other islands send only their warband)
-        if (tc == null) return false;
+        if (!CombatRules.Aggressive(EnemyMode) || !WarbandRules.Raids(u, Changes.Now) || RaidCentre(u) is not { } tc) return false;
         var f = tc.GetFootprint();
         (x, z) = (f.CenterX, f.CenterZ);
-        string key = $"raid:{Math.Round(u.AnchorX)}:{Math.Round(u.AnchorZ)}";
-        if (!_attackNotice.TryGetValue(key, out double last) || _combatClock - last > RaidSeconds + 60)
-        {
-            _attackNotice[key] = _combatClock;
-            Sink?.Broadcast(new NoticeEvent("Banditen überfallen dein Dorf!", true));
-        }
         return true;
     }
 
@@ -939,9 +925,6 @@ public sealed partial class GameAuthority
         return Buildings.All.Where(b => b != near && b.Def == VillageRules.TownCenter && b.Construction == null)
             .OrderBy(b => b.GetFootprint().DistanceTo(x, z)).FirstOrDefault(Walk);
     }
-
-    /// <summary>Seconds a raid lasts before the bandits go home.</summary>
-    public const double RaidSeconds = 150;
 
     Building NearestTownCentre(int team, double x, double z, bool anyTeam = false)
     {
@@ -974,7 +957,7 @@ public sealed partial class GameAuthority
             _regenTimer = 0;
             Regenerate();
         }
-        TickWarbands(dt); // 0.33: bandit camps send warbands, raids over go home (GameAuthority.Warbands.cs)
+        TickRaids(dt); // raids: warning, arrival, going home (GameAuthority.Raids.cs)
         _spawnTimer += dt;
         if (_spawnTimer < EnemyDatabase.Spawn.IntervalSeconds) return;
         _spawnTimer = 0;

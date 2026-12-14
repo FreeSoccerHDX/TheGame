@@ -82,7 +82,7 @@ public static class MilitaryTests
         w.Barracks = w.A.Buildings.Add(new Building { Def = MilitaryRules.Barracks, X = 8, Z = 0, Team = Team });
         w.Range = w.A.Buildings.Add(new Building { Def = MilitaryRules.ArcheryRange, X = 0, Z = 8, Team = Team });
         w.A.AllowDebugCommands = true;
-        w.A.Tech.OldTroopRules = true; // 0.33: like a world from 0.30 – the Kaserne and the Schießstand keep Speerträger and Bogenschützen
+        foreach (var tech in new[] { MilitaryRules.TechSpearman, MilitaryRules.TechArcher }) w.A.Tech.Team(Team).Researched.Add(tech);
         w.A.Village.Add(Team, Food, 400); // below the storage capacity (refunds are clamped to it)
         w.A.Village.Add(Team, Wood, 200);
         w.A.Village.Add(Team, Stone, 150);

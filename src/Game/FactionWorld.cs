@@ -9,29 +9,28 @@ namespace Gnomeworks.Game;
 // - Settlements sit on flat, dry lowland between MinDistance and MaxDistance of the world spawn (the first one within
 //   FirstWithin), at least MinSpacing apart and CaveClear away from cave entrances.
 // - Inside a settlement's radius nothing grows (DecorRules) and players cannot build (GameAuthority.Factions.cs).
-// - The layout (hall in the middle, houses on a ring, a storehouse for traders) is fixed per settlement; the level of
-//   the faction decides how many houses stand.
+// - The plan of the buildings (TownPlan, Towns.cs) is fixed per settlement; FactionState.Built says how many stand.
 
 /// <summary>One building of a settlement layout.</summary>
 public sealed class SettlementBuilding
 {
-    /// <summary>"hall", "house", "store" (model of the village buildings).</summary>
+    /// <summary>Kind of data/factions.json "kinds" ("hall", "house", "store", "wall" …).</summary>
     public string Kind { get; init; } = "house";
     /// <summary>Centre in the world and quarter turns.</summary>
     public double X { get; init; }
     public double Z { get; init; }
     public int Rotation { get; init; }
-    /// <summary>Shown from this faction level on (houses; the hall stands always).</summary>
-    public int MinHouses { get; init; }
+    /// <summary>Level of the settlement this building belongs to.</summary>
+    public int Level { get; init; }
+    /// <summary>Index of the building it takes the place of, and of the one that will take its place (-1 = none).</summary>
+    public int Replaces { get; init; } = -1;
+    public int ReplacedBy { get; set; } = -1;
     public Footprint Footprint { get; init; }
 
     /// <summary>Building id of data/buildings.json used for the model and the footprint.</summary>
-    public string Def => Kind switch
-    {
-        "hall" => VillageRules.TownCenter,
-        "store" => VillageRules.Storehouse,
-        _ => VillageRules.House,
-    };
+    public string Def => FactionDatabase.Data.Kind(Kind)?.Def ?? VillageRules.House;
+    /// <summary>Walked through (the open gate, fields).</summary>
+    public bool Passable => FactionDatabase.Data.Kind(Kind)?.Passable == true;
 }
 
 /// <summary>One NPC settlement: position, faction kind and layout.</summary>
@@ -53,8 +52,19 @@ public sealed class SettlementSite
         return dx * dx + dz * dz <= r * r;
     }
 
-    /// <summary>Buildings standing at a level: the hall, the store and the first Houses houses of the level.</summary>
-    public IEnumerable<SettlementBuilding> Standing(int houses) => Buildings.Where(b => b.Kind != "house" || b.MinHouses < houses);
+    /// <summary>Does building <paramref name="index"/> stand when <paramref name="built"/> of the plan are finished?</summary>
+    public bool Stands(int index, int built) => index >= 0 && index < built && index < Buildings.Count && (Buildings[index].ReplacedBy < 0 || Buildings[index].ReplacedBy >= built);
+
+    /// <summary>The buildings standing after <paramref name="built"/> of the plan.</summary>
+    public IEnumerable<SettlementBuilding> Standing(int built) => Buildings.Where((_, i) => Stands(i, built));
+
+    /// <summary>The buildings in the way of units and heroes: standing, not broken (rubble is walked over), not the open gate.</summary>
+    public IEnumerable<SettlementBuilding> Solid(FactionState s)
+    {
+        if (s == null) yield break;
+        for (int i = 0; i < Buildings.Count && i < s.Built; i++)
+            if (!Buildings[i].Passable && Stands(i, s.Built) && (s.Damage == null || !ConquestRules.Broken(s, this, i))) yield return Buildings[i];
+    }
 
     /// <summary>The hall (where the hero trades).</summary>
     public SettlementBuilding Hall => Buildings.FirstOrDefault(b => b.Kind == "hall");
@@ -136,12 +146,16 @@ public sealed class FactionWorld
         return null;
     }
 
-    /// <summary>0.18: true if a circle touches one of the buildings standing in a settlement with <paramref name="houses"/> houses.</summary>
-    public static bool BuildingAt(SettlementSite site, int houses, double x, double z, double radius)
+    /// <summary>True if a circle touches a building in the way (SettlementSite.Solid).</summary>
+    public static bool BuildingAt(SettlementSite site, FactionState s, double x, double z, double radius)
     {
-        if (site == null) return false;
-        foreach (var b in site.Buildings)
-            if ((b.Kind != "house" || b.MinHouses < houses) && b.Footprint.DistanceTo(x, z) < radius) return true;
+        if (site == null || s == null) return false;
+        for (int i = 0; i < site.Buildings.Count && i < s.Built; i++)
+        {
+            var b = site.Buildings[i];
+            if (b.Footprint.DistanceTo(x, z) >= radius || b.Passable || !site.Stands(i, s.Built)) continue;
+            if (s.Damage == null || !ConquestRules.Broken(s, site, i)) return true;
+        }
         return false;
     }
 
@@ -185,6 +199,7 @@ public sealed class FactionWorld
             if (picked.Any(p => (p.X - c.X) * (p.X - c.X) + (p.Z - c.Z) * (p.Z - c.Z) < _data.MinSpacing * _data.MinSpacing)) continue;
             picked.Add((c.X, c.Z));
         }
+        r = Math.Max(r, _data.TownRadius); // the ground kept free for the grown town
         var used = new Dictionary<string, int>();
         for (int i = 0; i < picked.Count; i++)
         {
@@ -195,7 +210,7 @@ public sealed class FactionWorld
             var site = new SettlementSite
             {
                 Id = i, X = picked[i].X, Z = picked[i].Z, Radius = r, Archetype = a.Id, Name = name,
-                Buildings = Layout(i, picked[i].X, picked[i].Z, a.Id),
+                Buildings = TownPlan.Make(_data, _seed, i, picked[i].X, picked[i].Z, a.Id),
             };
             list.Add(site);
             _minX = Math.Min(_minX, site.X - r);
@@ -222,34 +237,6 @@ public sealed class FactionWorld
             }
         }
         return true;
-    }
-
-    /// <summary>Hall in the middle, a storehouse for traders, up to 8 houses on a ring (deterministic per settlement).</summary>
-    List<SettlementBuilding> Layout(int id, double cx, double cz, string archetype)
-    {
-        var rng = new Random(unchecked(_seed * 31 + id * 7717 + 11));
-        var list = new List<SettlementBuilding> { Make("hall", cx, cz, rng.Next(4), 0) };
-        double turn = rng.NextDouble() * Math.PI * 2;
-        const int houses = 8;
-        for (int i = 0; i < houses; i++)
-        {
-            double a = turn + i * Math.PI * 2 / houses + (rng.NextDouble() - 0.5) * 0.25;
-            double rr = 10 + rng.NextDouble() * 5;
-            string kind = i == 0 && archetype == "traders" ? "store" : "house";
-            list.Add(Make(kind, cx + Math.Cos(a) * rr, cz + Math.Sin(a) * rr, rng.Next(4), kind == "store" ? -1 : i));
-        }
-        return list;
-    }
-
-    static SettlementBuilding Make(string kind, double x, double z, int rotation, int order)
-    {
-        string defId = kind switch { "hall" => VillageRules.TownCenter, "store" => VillageRules.Storehouse, _ => VillageRules.House };
-        var def = BuildingDatabase.Get(defId);
-        int sx = def?.SizeX ?? (kind == "hall" ? 4 : 2), sz = def?.SizeZ ?? (kind == "hall" ? 4 : 2);
-        var f0 = Footprint.Of(sx, sz, 0, 0, rotation);
-        int ox = (int)Math.Round(x - f0.W * 0.5), oz = (int)Math.Round(z - f0.D * 0.5);
-        var f = Footprint.Of(sx, sz, ox, oz, rotation);
-        return new SettlementBuilding { Kind = kind, X = f.CenterX, Z = f.CenterZ, Rotation = rotation, MinHouses = order, Footprint = f };
     }
 
     /// <summary>A flat dry place nearest to the middle of the world (the start when a map has no better one).</summary>

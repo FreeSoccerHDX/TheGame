@@ -88,7 +88,7 @@ public static class StaticBatch
                 var mat = (StandardMaterial3D)mi.GetActiveMaterial(s);
                 var look = new Look(mat, mi);
                 if (!groups.TryGetValue(look, out var g)) groups[look] = g = new Group();
-                var arrays = mesh.SurfaceGetArrays(s);
+                var arrays = mesh is PrimitiveMesh primitive ? primitive.GetMeshArrays() : mesh.SurfaceGetArrays(s); // primitives without reading back from the graphics card
                 var verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
                 var normalsV = arrays[(int)Mesh.ArrayType.Normal];
                 var normals = normalsV.VariantType == Variant.Type.Nil ? null : normalsV.AsVector3Array();

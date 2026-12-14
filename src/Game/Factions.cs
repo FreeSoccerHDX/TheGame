@@ -47,22 +47,19 @@ public sealed class FactionArchetype
     public double Aggression { get; set; }
     /// <summary>Resources gained per S3 tick at level 0 (more per level).</summary>
     public double Income { get; set; } = 6;
+    /// <summary>Kinds this faction builds instead of those of the levels ("workshop": "barracks").</summary>
+    public Dictionary<string, string> Swap { get; set; } = new();
+    /// <summary>Goods in its stores (the loot of a siege).</summary>
+    public List<TownGoods> Goods { get; set; } = new();
     public List<FactionOffer> Offers { get; set; } = new();
 }
 
-/// <summary>A settlement level ("Weiler", "Dorf", "Marktflecken").</summary>
+/// <summary>A settlement level ("Weiler" … "Stadt").</summary>
 public sealed class FactionLevel
 {
     public string Name { get; set; } = "";
-    /// <summary>Houses shown around the hall.</summary>
-    public int Houses { get; set; } = 3;
-    /// <summary>NPC villagers and guards shown when a player is near.</summary>
-    public int Villagers { get; set; } = 3;
-    public int Guards { get; set; } = 1;
-    /// <summary>Resources needed to grow to the next level (0 = last level).</summary>
-    public double Grow { get; set; } = 120;
-    /// <summary>Most strength at this level.</summary>
-    public double StrengthCap { get; set; } = 30;
+    /// <summary>Kinds built to reach it, in this order ("wall", "stonewall", "corner", "gatetower" stand for several).</summary>
+    public List<string> Builds { get; set; } = new();
 }
 
 /// <summary>Raids of hostile factions (data/factions.json "raid").</summary>
@@ -72,14 +69,11 @@ public sealed class FactionRaidDef
     public double Chance { get; set; } = 0.25;
     /// <summary>World seconds between two raids of a faction.</summary>
     public double Cooldown { get; set; } = 1800;
-    /// <summary>Bandits per raid (from the strength: one per StrengthPerRaider).</summary>
-    public int Min { get; set; } = 2;
-    public int Max { get; set; } = 4;
+    /// <summary>Strength per point of the threat budget a raid may spend (ThreatRules.Plan), and strength lost per attacker slain.</summary>
     public double StrengthPerRaider { get; set; } = 8;
+    public double StrengthPerKill { get; set; } = 2;
     /// <summary>Strength needed before a raid starts; a raid costs that much.</summary>
     public double MinStrength { get; set; } = 18;
-    /// <summary>The raiders appear this far from the raided town centre (edge of the active area), towards the settlement.</summary>
-    public double Distance { get; set; } = 75;
 }
 
 /// <summary>Content of data/factions.json.</summary>
@@ -94,12 +88,14 @@ public sealed class FactionData
     /// <summary>Settlements lie at least this far apart, and CaveClear from cave entrances (m).</summary>
     public double MinSpacing { get; set; } = 380;
     public double CaveClear { get; set; } = 120;
-    /// <summary>Radius of a settlement (m): no trees or rocks inside, no player buildings.</summary>
+    /// <summary>Radius searched for flat ground (m).</summary>
     public double Radius { get; set; } = 24;
+    /// <summary>Radius of a settlement (m): levelled, no trees or rocks inside, no player buildings; room for the whole town.</summary>
+    public double TownRadius { get; set; } = 38;
     /// <summary>World seconds between two S3 ticks (minute range, K19).</summary>
     public double TickSeconds { get; set; } = 60;
     /// <summary>A hero within this distance of the hall visits the settlement and can trade (m).</summary>
-    public double VisitReach { get; set; } = 30;
+    public double VisitReach { get; set; } = 42;
     /// <summary>Relation at or below = hostile, at or above = friendly.</summary>
     public double Hostile { get; set; } = -30;
     public double Friendly { get; set; } = 30;
@@ -112,6 +108,14 @@ public sealed class FactionData
     /// <summary>Strength regained per S3 tick (times the level + 1).</summary>
     public double StrengthGrowth { get; set; } = 2;
     public List<FactionLevel> Levels { get; set; } = new();
+    /// <summary>The kinds of settlement buildings.</summary>
+    public List<TownKind> Kinds { get; set; } = new();
+    public TownKind Kind(string id)
+    {
+        foreach (var k in Kinds)
+            if (k.Id == id) return k;
+        return null;
+    }
     public FactionRaidDef Raid { get; set; } = new();
     public List<FactionArchetype> Archetypes { get; set; } = new();
 }
@@ -130,16 +134,20 @@ public static class FactionDatabase
         var def = Defaults();
         if (read.Levels == null || read.Levels.Count == 0) read.Levels = def.Levels;
         if (read.Archetypes == null || read.Archetypes.Count == 0) read.Archetypes = def.Archetypes;
+        if (read.Kinds == null || read.Kinds.Count == 0) read.Kinds = def.Kinds;
         read.Raid ??= def.Raid;
         foreach (var a in read.Archetypes)
         {
             a.Offers ??= new List<FactionOffer>();
+            a.Goods ??= new List<TownGoods>();
+            a.Goods.RemoveAll(g => g == null || string.IsNullOrEmpty(g.Item) || g.Count <= 0);
             a.Settlements ??= new List<string>();
             a.Offers.RemoveAll(o => o == null || string.IsNullOrEmpty(o.Give) || string.IsNullOrEmpty(o.Get) || o.GiveCount <= 0 || o.GetCount <= 0);
         }
         read.Count = Math.Clamp(read.Count, 0, 8);
         read.TickSeconds = Math.Clamp(read.TickSeconds, 5, 3600);
         read.Radius = Math.Clamp(read.Radius, 10, 60);
+        read.TownRadius = Math.Clamp(read.TownRadius, read.Radius, 60);
         read.MaxDistance = Math.Max(read.MinDistance + 100, read.MaxDistance);
         _data = read;
     }
@@ -153,9 +161,23 @@ public static class FactionDatabase
     {
         Levels = new List<FactionLevel>
         {
-            new() { Name = "Weiler", Houses = 3, Villagers = 3, Guards = 1, Grow = 120, StrengthCap = 24 },
-            new() { Name = "Dorf", Houses = 5, Villagers = 5, Guards = 2, Grow = 300, StrengthCap = 40 },
-            new() { Name = "Marktflecken", Houses = 7, Villagers = 7, Guards = 3, Grow = 0, StrengthCap = 60 },
+            new() { Name = "Weiler", Builds = new() { "hall", "house", "house", "field" } },
+            new() { Name = "Dorf", Builds = new() { "house", "field", "store", "house", "workshop" } },
+            new() { Name = "Marktflecken", Builds = new() { "barracks", "gate", "wall", "gatetower", "house", "store" } },
+        },
+        Kinds = new List<TownKind>
+        {
+            new() { Id = "hall", Name = "Halle", Def = VillageRules.TownCenter, Health = 500, Strength = 18, Guards = 2, Goods = 0.5 },
+            new() { Id = "house", Name = "Haus", Def = VillageRules.House, Cost = 90, Strength = 1.5, Villagers = 2 },
+            new() { Id = "field", Name = "Feld", Def = "building.field", Cost = 50, Health = 100, Passable = true },
+            new() { Id = "store", Name = "Lagerhaus", Def = VillageRules.Storehouse, Cost = 130, Health = 300, Goods = 1 },
+            new() { Id = "workshop", Name = "Werkstatt", Def = "building.toolmaker", Cost = 110 },
+            new() { Id = "barracks", Name = "Kaserne", Def = "building.barracks", Cost = 160, Health = 350, Strength = 24, Guards = 4 },
+            new() { Id = "tower", Name = "Turm", Def = "building.watchtower", Cost = 90, Health = 250, Strength = 6, Guards = 1, Shoots = true },
+            new() { Id = "wall", Name = "Palisade", Def = "building.palisade", Cost = 40, Health = 200, Ring = true },
+            new() { Id = "gate", Name = "Tor", Def = "building.gate", Cost = 60, Health = 200, Ring = true, Passable = true },
+            new() { Id = "stonewall", Name = "Steinmauer", Def = "building.stone_wall", Cost = 70, Health = 500, Ring = true },
+            new() { Id = "stonegate", Name = "Steintor", Def = "building.stone_gate", Cost = 100, Health = 500, Ring = true, Passable = true },
         },
         Archetypes = new List<FactionArchetype>
         {
@@ -217,6 +239,8 @@ public enum FactionAction : byte
     Trade = 1,
     /// <summary>0.34: the team declares war on the faction (relation feindlich; its rams may besiege the settlement).</summary>
     War = 2,
+    /// <summary>The team takes a settlement over that surrendered to it: its buildings and people become the team's own.</summary>
+    Annex = 3,
 }
 
 /// <summary>Saved state of one faction and its settlement (entities/factions.json; snapshot and FactionStateEvent).</summary>
@@ -227,7 +251,13 @@ public sealed class FactionState
     public string Archetype { get; set; } = "";
     /// <summary>Settlement level (index of FactionData.Levels).</summary>
     public int Level { get; set; }
-    /// <summary>Abstract resources (grow the settlement).</summary>
+    /// <summary>Buildings of the plan (SettlementSite.Buildings) finished so far.</summary>
+    public int Built { get; set; }
+    /// <summary>Goods in the stores.</summary>
+    public Dictionary<string, int> Goods { get; set; }
+    /// <summary>Guards standing in the field now (the view shows none at the houses then).</summary>
+    public int GuardsOut { get; set; }
+    /// <summary>Abstract resources (pay the building under way, TownRules.Progress).</summary>
     public double Resources { get; set; }
     /// <summary>Abstract military strength (raids, guards).</summary>
     public double Strength { get; set; }
@@ -243,7 +273,7 @@ public sealed class FactionState
     public double LastRaidAt { get; set; } = -1e9;
     /// <summary>Current goal of the strategy level ("grow", "trade", "raid", "defend").</summary>
     public string Goal { get; set; } = "grow";
-    /// <summary>The settlement was given up (an old save had player buildings there): not shown, no trade.</summary>
+    /// <summary>The settlement is no more (taken over by a team): not shown, no trade, its ground is free.</summary>
     public bool Abandoned { get; set; }
     /// <summary>S3 ticks run so far.</summary>
     public long Ticks { get; set; }
@@ -256,25 +286,13 @@ public sealed class FactionState
 
     public FactionState Clone() => new()
     {
-        Id = Id, Archetype = Archetype, Level = Level, Resources = Resources, Strength = Strength,
+        Id = Id, Archetype = Archetype, Level = Level, Built = Built, GuardsOut = GuardsOut, Goods = Goods == null ? null : new Dictionary<string, int>(Goods), Resources = Resources, Strength = Strength,
         Relations = new Dictionary<int, double>(Relations ?? new Dictionary<int, double>()),
         Contacted = new List<int>(Contacted ?? new List<int>()), Stock = new List<int>(Stock ?? new List<int>()),
         Trades = Trades, Raids = Raids, LastRaidAt = LastRaidAt, Goal = Goal, Abandoned = Abandoned, Ticks = Ticks,
         Damage = Damage == null ? null : new Dictionary<int, float>(Damage), // 0.34
         Subjugated = Subjugated == null ? null : new Dictionary<int, double>(Subjugated), LastHitAt = LastHitAt,
     };
-}
-
-/// <summary>0.18: one living bandit of a faction raid (entities/factions.json "raiders"): unit id, faction, start of the raid (world seconds) and where it appeared.</summary>
-public sealed class FactionRaider
-{
-    public long Unit { get; set; }
-    public int Faction { get; set; }
-    public double Start { get; set; }
-    public double X { get; set; }
-    public double Z { get; set; }
-
-    public FactionRaider Clone() => (FactionRaider)MemberwiseClone();
 }
 
 /// <summary>The state of all factions of a world: the authority's (saved in entities/factions.json) or a client's mirror.</summary>
@@ -325,21 +343,8 @@ public sealed class FactionStore
 
     public List<FactionState> ToData() => All.Select(f => f.Clone()).ToList();
 
-    List<FactionRaider> _raiders = new();
-    readonly object _raidersLock = new();
-
-    /// <summary>0.18: bandits of faction raids alive right now (authority; saved, so they stay raiders after loading).</summary>
-    public List<FactionRaider> Raiders
-    {
-        get { lock (_raidersLock) return _raiders.Select(r => r.Clone()).ToList(); }
-    }
-
-    /// <summary>0.18: replaces the list of living raiders (the authority, whenever it changes).</summary>
-    public void SetRaiders(IEnumerable<FactionRaider> raiders)
-    {
-        var list = (raiders ?? Enumerable.Empty<FactionRaider>()).Where(r => r != null).Select(r => r.Clone()).ToList();
-        lock (_raidersLock) _raiders = list;
-    }
+    /// <summary>The raids of every colony (the store's own objects; the authority changes them in place, saved).</summary>
+    public List<TeamRaid> Raids { get; private set; } = new();
 
     List<BanditCamp> _camps = new();
 
@@ -388,19 +393,17 @@ public sealed class FactionStore
     {
         public int Version { get; set; }
         public List<FactionState> Factions { get; set; } = new();
-        /// <summary>0.18 (optional; missing in 0.17 files = none).</summary>
-        public List<FactionRaider> Raiders { get; set; }
-        /// <summary>0.34 bandit camps (optional; missing in older files = none yet, made from the bandits).</summary>
+        public List<TeamRaid> Raids { get; set; }
         public List<BanditCamp> Camps { get; set; }
     }
 
-    /// <summary>Loads entities/factions.json (missing file = no factions yet: worlds before 0.17 get them generated).</summary>
+    /// <summary>Loads entities/factions.json (missing file = no factions yet, the authority makes them).</summary>
     public void Load(string entitiesFolder)
     {
         FromFile = false;
         LastError = null;
         _factions.Clear();
-        SetRaiders(null);
+        Raids = new List<TeamRaid>();
         _camps = new List<BanditCamp>(); // 0.34
         if (string.IsNullOrEmpty(entitiesFolder)) return;
         string path = Path.Combine(entitiesFolder, FileName);
@@ -412,7 +415,7 @@ public sealed class FactionStore
             if (file.Version > FileVersion) throw new InvalidDataException($"version {file.Version} is newer than {FileVersion}");
             foreach (var s in file.Factions ?? new List<FactionState>())
                 if (s != null) _factions[s.Id] = s.Clone();
-            SetRaiders(file.Raiders); // 0.18
+            Raids = (file.Raids ?? new List<TeamRaid>()).Where(r => r != null).Select(r => r.Clone()).ToList();
             _camps = (file.Camps ?? new List<BanditCamp>()).Where(c => c != null).Select(c => c.Clone()).ToList(); // 0.34
             FromFile = true;
         }
@@ -427,7 +430,7 @@ public sealed class FactionStore
     public SaveFile CaptureSave(string entitiesFolder)
     {
         if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
-        var file = new FileDto { Version = FileVersion, Factions = ToData(), Raiders = Raiders, Camps = _camps.Count == 0 ? null : _camps.Select(c => c.Clone()).ToList() }; // 0.34: camps
+        var file = new FileDto { Version = FileVersion, Factions = ToData(), Raids = Raids.Select(r => r.Clone()).ToList(), Camps = _camps.Count == 0 ? null : _camps.Select(c => c.Clone()).ToList() }; // 0.34: camps
         int count = file.Factions.Count;
         string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
         return new SaveFile(Path.Combine(entitiesFolder, FileName), GameJson.Utf8(json),
@@ -489,6 +492,7 @@ public static class FactionRules
         "trade" => "Handel treiben",
         "raid" => "Überfall planen",
         "defend" => "Kräfte sammeln",
+        "repair" => "Schäden beheben",
         "tribute" => "Tribut zahlen", // 0.34: subjugated
         _ => "Siedlung ausbauen",
     };
@@ -538,18 +542,20 @@ public static class FactionRules
     }
 
     /// <summary>A new faction for a settlement: archetype, a level from the seed, full stock, base strength.</summary>
-    public static FactionState Create(int id, string archetype, int seed, FactionData data = null)
+    public static FactionState Create(SettlementSite site, int seed, FactionData data = null)
     {
         data ??= FactionDatabase.Data;
-        var a = FactionDatabase.Archetype(archetype);
+        int id = site.Id;
+        var a = FactionDatabase.Archetype(site.Archetype);
         var rng = new Random(unchecked(seed * 7919 + id * 104729 + 3));
         int level = data.Levels.Count > 1 && rng.NextDouble() < 0.4 ? 1 : 0;
         var s = new FactionState
         {
-            Id = id, Archetype = a?.Id ?? archetype ?? "", Level = level,
-            Resources = rng.NextDouble() * 40, Strength = LevelOf(new FactionState { Level = level }, data).StrengthCap * 0.5,
-            Goal = "grow",
+            Id = id, Archetype = a?.Id ?? site.Archetype, Level = level, Built = TownRules.BuiltAt(site, level),
+            Resources = rng.NextDouble() * 40, Goal = "grow",
         };
+        s.Strength = TownRules.StrengthCap(site, s, data) * 0.5;
+        TownRules.Fill(site, s, 0.5, data);
         FillStock(s, data);
         return s;
     }
@@ -570,28 +576,26 @@ public static class FactionRules
     }
 
     /// <summary>
-    /// One step of the abstract strategy level S3 (K19): income and growth (level up when the resources reach the
-    /// level's Grow), strength back towards the level's cap, relations drift towards the base, one trade more per
-    /// offer, and the goal. Returns true when the settlement grew a level.
+    /// One step of the abstract strategy level S3 (K19): income, the building under way (repairs first; nothing during
+    /// and shortly after a siege, or when <paramref name="hold"/>), goods, strength towards what the buildings hold,
+    /// relations drift towards the base, one trade more per offer, and the goal. Returns true when the settlement grew a level.
     /// </summary>
-    public static bool Tick(FactionState s, IEnumerable<int> teams, FactionData data = null)
+    public static bool Tick(FactionState s, SettlementSite site, IEnumerable<int> teams, double now = double.MaxValue, bool hold = false, FactionData data = null)
     {
         data ??= FactionDatabase.Data;
         var a = FactionDatabase.Archetype(s?.Archetype);
-        if (s == null || a == null || s.Abandoned) return false;
+        if (s == null || a == null || site == null || s.Abandoned) return false;
         s.Ticks++;
-        s.Resources += a.Income * (1 + 0.5 * s.Level);
-        var lvl = LevelOf(s, data);
-        bool grew = false;
-        if (lvl.Grow > 0 && s.Level < data.Levels.Count - 1 && s.Resources >= lvl.Grow)
+        int level = s.Level;
+        if (now - s.LastHitAt >= TownRules.CalmSeconds)
         {
-            s.Resources -= lvl.Grow;
-            s.Level++;
-            grew = true;
-            lvl = LevelOf(s, data);
+            s.Resources = Math.Min(TownRules.MaxResources, s.Resources + a.Income * (1 + 0.5 * s.Level) * (0.3 + 0.7 * TownRules.WholeShare(site, s)));
+            if (!hold) TownRules.Advance(site, s, data);
+            TownRules.Fill(site, s, 1.0 / TownRules.FillTicks, data);
+            s.Strength += data.StrengthGrowth * (s.Level + 1);
         }
-        s.Resources = Math.Min(s.Resources, Math.Max(lvl.Grow, 400));
-        s.Strength = Math.Min(lvl.StrengthCap, s.Strength + data.StrengthGrowth * (s.Level + 1));
+        bool grew = s.Level > level;
+        s.Strength = Math.Min(TownRules.StrengthCap(site, s, data), s.Strength);
         foreach (int team in (teams ?? Enumerable.Empty<int>()).Concat(s.Relations?.Keys.ToList() ?? new List<int>()).Distinct().ToList())
         {
             double v = Relation(s, team), d = a.BaseRelation - v;
@@ -604,17 +608,13 @@ public static class FactionRules
         s.Goal = anyHostile && a.Aggression > 0
             ? (s.Strength >= data.Raid.MinStrength ? "raid" : "defend")
             : s.Subjugated is { Count: > 0 } ? "tribute" // 0.34
-            : lvl.Grow > 0 && s.Level < data.Levels.Count - 1 ? (s.Resources >= lvl.Grow * 0.5 && a.Offers.Count > 0 ? "trade" : "grow") : "trade";
+            : TownRules.Next(site, s) is var next && next < 0 ? "trade" : next < s.Built ? "repair" : "grow";
         return grew;
     }
 
-    /// <summary>Raiders of a raid now (Min..Max from the strength).</summary>
-    public static int RaidSize(FactionState s, FactionData data = null)
-    {
-        data ??= FactionDatabase.Data;
-        var r = data.Raid;
-        return Math.Clamp((int)Math.Floor((s?.Strength ?? 0) / Math.Max(1, r.StrengthPerRaider)), Math.Max(1, r.Min), Math.Max(r.Min, r.Max));
-    }
+    /// <summary>Points of the threat budget a faction can send (one per StrengthPerRaider of its strength, at least a scout).</summary>
+    public static double RaidPoints(FactionState s, FactionData data = null) =>
+        Math.Max(0.5, (s?.Strength ?? 0) / Math.Max(1, (data ?? FactionDatabase.Data).Raid.StrengthPerRaider));
 
     /// <summary>
     /// A hostile faction with enough strength and no raid within the cooldown raids with Chance × Aggression

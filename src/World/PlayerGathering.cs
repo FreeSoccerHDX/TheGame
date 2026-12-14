@@ -208,6 +208,9 @@ public partial class PlayerCharacter
 
     // ---------------------------------------------------------------- public control
 
+    /// <summary>Set by Main: the ruin under a screen position, and the click on it (its window).</summary>
+    public Func<Vector2, Ruin> RuinPick { get; set; }
+    public Action<Ruin> RuinUse { get; set; }
     /// <summary>0.34: set by Main; true = the building was used from afar (no walk). Null = always walk.</summary>
     public Func<Building, bool> RemoteUse { get; set; }
     /// <summary>0.40: set by Main; left click on a building in the free camera while the hero is not selected, true = handled.</summary>
@@ -224,6 +227,11 @@ public partial class PlayerCharacter
         var building = PickBuilding(screen);
         if (building != null && Input.IsKeyPressed(Key.Shift) && DefenseRules.NeedsRepair(building)) return StartRepair(building); // 0.36: Shift + click repairs
         if (building != null && !DefenseRules.Wrecked(building) && RemoteUse?.Invoke(building) == true) return true; // 0.34 "Gedankenlenkung": a far building opens its research or upgrade at once
+        if (building == null && RuinPick?.Invoke(screen) is { } ruin)
+        {
+            RuinUse?.Invoke(ruin);
+            return true;
+        }
         if (building != null) return CanUse(building) && StartUsing(building); // 0.13: nothing to use: no walk
         var node = PickNode(screen);
         if (node != null) return StartGathering(node);
@@ -915,6 +923,12 @@ public partial class PlayerCharacter
         if (_hoverBuilding != null)
         {
             DescribeBuilding(_hoverBuilding);
+            return;
+        }
+        if (valid && RuinPick?.Invoke(screen) is { } ruin)
+        {
+            _hover = null;
+            (HoverTitle, HoverDetail) = ($"Ruine: {BuildingDatabase.Get(ruin.Of.Def)?.Name}", $"{BindingLabel("interact")}: {RuinRules.TextRebuild} oder {RuinRules.TextClear.ToLowerInvariant()}");
             return;
         }
         if (_hover == null && valid && (_hoverSapling = PickSapling(screen)) is { } sapling) // 0.34: hold to pull it (PlayerSaplingPull.cs)

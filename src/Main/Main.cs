@@ -1431,6 +1431,7 @@ public partial class Main : Node
             if (role is "mila" or "milb" && InGame) await MpMilitary(role, dir); // 0.30 military (TourMilitary.cs)
             if (role is "sga" or "sgb" && InGame) await MpSiege(role, dir); // 0.33 Reiter, raids, Rammbock (TourCavalry.cs)
             if (role is "cqa" or "cqb" && InGame) await MpConquest(role, dir); // 0.34 camp and settlement sieges (TourConquest.cs)
+            if (role is "twa" or "twb" && InGame) await MpTowns(role, dir); // ruins, raid warning, takeover (TourTowns.cs)
             if (role is "wpa" or "wpb" && InGame) await MpWaypoints(role, dir); // 0.32 map waypoints (TourWaypoints.cs)
             if (role is "mka" or "mkb" && InGame) await MpMarks39(role, dir); // 0.39 demolish tool: marks of the clan, walk to a far building (TourDemolish39.cs)
             if (role is "eva" or "evb" && InGame) await MpClanEvents(role, dir); // 0.33 world events per clan (TourEvents33.cs)
@@ -1451,6 +1452,7 @@ public partial class Main : Node
                 if (role is "mila" or "milb" && _milDone) break; // 0.30 military
                 if (role is "sga" or "sgb" && _siegeDone) break; // 0.33 military
                 if (role is "cqa" or "cqb" && _conquestDone) break; // 0.34 conquest
+                if (role is "twa" or "twb" && _townsDone) break;
                 if (role is "wpa" or "wpb" && _wpDone) break; // 0.32 waypoints
                 if (role is "mka" or "mkb" && _marksDone && (role == "mkb" || dir.Players.Count < 2 || up > 400)) break; // 0.39: the host waits for its guest
                 if (role is "eva" or "evb" && _clanEventsDone) break; // 0.33 clan events
@@ -1739,6 +1741,8 @@ public partial class Main : Node
         ("raids", TourRaids), // 0.33 a bandit camp's raid brings a Kriegstrupp (TourCavalry.cs)
         ("perks", TourResearchPerks), // 0.34 Wetterkunde (forecast), Gedankenlenkung (no reach limit) (TourResearchPerks.cs)
         ("conquest", TourConquest), // 0.34 ram and Krieger destroy a bandit camp, a settlement at war surrenders (TourConquest.cs)
+        ("ruins", TourRuins), // destroyed buildings: fire, ruin, rebuild, clear (TourTowns.cs)
+        ("towns", TourTowns), // faction towns: hamlet, walled town, guards, takeover (TourTowns.cs)
         ("ui34", TourUi34), // 0.34 UI and comfort: hover lines, tab "Spieler", free camera, sprint toggle, mouse sensitivity, Leben max (TourUi34.cs)
         ("deco", TourDeco), // 0.34 build menu "Deko": ten deco objects, low-poly models (TourDeco.cs)
         ("iron", TourIron), // 0.34 iron veins at mines, Eisen map layer, smelting iron bars, iron in level-3 upgrades (TourIron.cs)

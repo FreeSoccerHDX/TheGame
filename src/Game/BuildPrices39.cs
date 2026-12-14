@@ -32,7 +32,7 @@ public static class BuildPriceRules
 
     /// <summary>Material <paramref name="b"/> gives back: its cost, for a building paid before 0.39 with the old wood amount.</summary>
     public static List<BuildCost> Refund(Building b, BuildingDef def) =>
-        b?.OldPrice == true ? OldCost(def) : def?.Cost ?? new List<BuildCost>();
+        b?.Rebuilt == true ? RuinRules.Cost(def) : b?.OldPrice == true ? OldCost(def) : def?.Cost ?? new List<BuildCost>();
 
     /// <summary>The cost of a building type as it was before 0.39 (never more than today, e.g. with a mod's cheaper price).</summary>
     public static List<BuildCost> OldCost(BuildingDef def) =>

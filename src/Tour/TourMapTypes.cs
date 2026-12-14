@@ -365,9 +365,10 @@ public partial class Main
             GD.Print("[auto] maptypes: raid over the sea: no other island ok=False");
             return;
         }
-        int sent = _authority.SpawnWarband(VillageRules.LocalTeam, new WarbandPlan(3, 1, 0), f.X, f.Z, "test");
+        _authority.Handle(NetConst.HostNetId, new DebugTroopsCommand("warband", X: f.X, Z: f.Z, Count: 3, Value: 1));
         var ids = _authority.Units.All.Where(WarbandRules.IsMember).Select(u => u.Id).ToList();
         List<Unit> Alive() => ids.Select(id => _authority.Units.Get(id)).Where(u => u != null).ToList();
+        int sent = ids.Count;
         bool land = Alive().All(u => gen.Height(u.X, u.Z) > 0f && _authority.OnFoot(u.X, u.Z, tc.CenterX, tc.CenterZ));
         double d0 = Alive().Select(u => tc.DistanceTo(u.X, u.Z)).DefaultIfEmpty(0).Average();
         await WaitUntil(() => Alive().Count == 0 || Alive().Average(u => tc.DistanceTo(u.X, u.Z)) < d0 - 12, 30);

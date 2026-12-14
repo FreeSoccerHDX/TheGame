@@ -89,6 +89,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(DrinkCommand), "drink")]
 [JsonDerivedType(typeof(PlaceBuildingCommand), "build")]
 [JsonDerivedType(typeof(RemoveBuildingCommand), "unbuild")]
+[JsonDerivedType(typeof(RuinCommand), "ruin-do")]
 [JsonDerivedType(typeof(StorageTransferCommand), "store")]
 [JsonDerivedType(typeof(MachineTransferCommand), "machine")]
 [JsonDerivedType(typeof(MachineRecipeCommand), "machine-recipe")]
@@ -217,6 +218,8 @@ public sealed record PlaceBuildingCommand(string Def, int X, int Z, int Rotation
 /// down over time (Building.Demolish, DemolishRules): the command starts it, Cancel = true stops it; Timed = null uses the
 /// authority's default (GameAuthority.TimedDemolish: on in the game, off for the scripted cleanups of test runs).
 /// </summary>
+/// <summary>Rebuilds a ruin at half the price (Rebuild) or clears it away; Id 0 = every ruin of the own team (GameAuthority.Ruins.cs).</summary>
+public sealed record RuinCommand(long Id, bool Rebuild) : GameCommand;
 public sealed record RemoveBuildingCommand(long Id, bool Cancel = false, bool? Timed = null) : GameCommand;
 /// <summary>
 /// Move items between the own inventory and a storage building in reach (stage 22). IntoStorage:
@@ -506,6 +509,8 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(TroopArrowEvent), "troop-arrow")] // 0.30 military
 [JsonDerivedType(typeof(WaypointsEvent), "waypoints")] // 0.32 map waypoints
 [JsonDerivedType(typeof(UnitStrikeEvent), "unit-strike")] // 0.32 combat timing: an enemy starts an attack
+[JsonDerivedType(typeof(RaidWarningEvent), "raid-warning")]
+[JsonDerivedType(typeof(RuinEvent), "ruin")]
 [JsonDerivedType(typeof(CampsEvent), "camps")] // 0.34 bandit camps (GameAuthority.Conquest.cs)
 [JsonDerivedType(typeof(SiegeHitEvent), "siege-hit")] // 0.34 blows on camps and settlement buildings
 [JsonDerivedType(typeof(BuildingsPlacedEvent), "bld-line")] // 0.36 a whole drawn wall/fence line in one event
@@ -566,6 +571,8 @@ public sealed record BuildingUpsertEvent(Building Building, int ByNetId) : GameE
 /// </summary>
 public sealed record BuildingsPlacedEvent(List<Building> Buildings, int ByNetId) : GameEvent;
 /// <summary>To everybody: a building is gone (torn down by <paramref name="ByNetId"/>).</summary>
+/// <summary>A ruin came about (Fresh: it burns), or with Ruin null it is gone.</summary>
+public sealed record RuinEvent(long Id, Ruin Ruin, bool Fresh = false) : GameEvent;
 public sealed record BuildingRemovedEvent(long Id, int ByNetId) : GameEvent;
 /// <summary>To everybody, every GameAuthority.TimeSyncInterval seconds: world time and weather (stage 29).</summary>
 public sealed record TimeEvent(WorldClockSync Clock) : GameEvent;
@@ -696,6 +703,9 @@ public sealed record AdminStateEvent(List<int> Admins) : GameEvent;
 public sealed record CommandListEvent(List<CommandInfo> Commands, List<string> Permissions, List<string> Groups,
     Dictionary<string, List<string>> Values) : GameEvent;
 
+/// <summary>To the raided team: a raid from (X, Z) arrives in Seconds, seen in the direction Wind, of the rough size Size; Seconds 0 = it is there or called off.</summary>
+public sealed record RaidWarningEvent(double Seconds, double X, double Z, string Wind, string Size) : GameEvent;
+
 /// <summary>0.17 NPC factions (GameAuthority.Factions.cs): Visit = the hero arrived at settlement Faction (first contact of
 /// the team); Trade = one trade of offer Offer from the team's stockpile. The authority checks reach, stance, stock and room.</summary>
 public sealed record FactionCommand(int Faction, FactionAction Action, int Offer = -1) : GameCommand;
@@ -755,6 +765,8 @@ public sealed class WorldSnapshot
     public List<NodeStateEntry> Nodes { get; set; } = new();
     public List<ItemPile> Piles { get; set; } = new();
     public List<Building> Buildings { get; set; } = new();
+    /// <summary>Ruins of destroyed buildings (BuildingStore.Ruins).</summary>
+    public List<Ruin> Ruins { get; set; }
     /// <summary>Placed entities (stage 5).</summary>
     public List<Entity> Entities { get; set; } = new();
     /// <summary>Active data mods of the server (stage 5); the client refuses to join on a mismatch.</summary>

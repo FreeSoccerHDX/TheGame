@@ -17,6 +17,7 @@ namespace Gnomeworks;
 public partial class Main
 {
     FactionView _factionView;
+    RuinView _ruinView;
     ConquestView _conquestView; // 0.34 bandit camps (src/World/ConquestView.cs)
     IGameActions _factionActions;
 
@@ -59,6 +60,8 @@ public partial class Main
         if (_factionView != null && IsInstanceValid(_factionView)) _factionView.QueueFree();
         _factionView = null;
         if (_conquestView != null && IsInstanceValid(_conquestView)) _conquestView.QueueFree();
+        if (_ruinView != null && IsInstanceValid(_ruinView)) _ruinView.QueueFree();
+        _ruinView = null;
         _conquestView = null;
         if (_factionActions != null) _factionActions.EventReceived -= OnFactionEvent;
         _factionActions = null;
@@ -68,15 +71,20 @@ public partial class Main
         _world.AddChild(_factionView);
         _conquestView = ConquestView.For(_world, _session); // 0.34
         _world.AddChild(_conquestView);
+        _ruinView = RuinView.For(_world, _session); // destroyed buildings
+        _world.AddChild(_ruinView);
+        var ruinWindow = RuinWindow.Ensure(_hud, _session);
+        if (_world.Player != null) (_world.Player.RuinPick, _world.Player.RuinUse) = (_ruinView.Pick, ruinWindow.Open);
         FactionHud.Ensure(_hud).Bind(_world, _session);
         _factionActions = _session.Actions;
+        RaidHud.Ensure(_hud, _factionActions).Running = () => _state != State.Paused;
         if (_factionActions != null) _factionActions.EventReceived += OnFactionEvent;
         var sites = _world.Generator?.Factions;
         var store = _session.Factions;
         ObstacleField.ExtraBoxes = sites == null || store == null ? null : () => sites.Sites
             .Where(s => store.Get(s.Id) is { Abandoned: false })
-            .SelectMany(s => s.Standing(FactionRules.LevelOf(store.Get(s.Id)).Houses).Select(b => b.Footprint)).ToList();
-        if (store != null) store.Changed += _ => ObstacleField.ExtraVersion++; // a settlement grew: its new houses block the hero
+            .SelectMany(s => s.Solid(store.Get(s.Id)).Select(b => b.Footprint)).ToList();
+        if (store != null) store.Changed += _ => ObstacleField.ExtraVersion++; // a settlement grew or a wall fell
         ObstacleField.ExtraVersion++;
         MapLayers.Register(new MapLayer("factions", "Siedlungen", true, 26, DrawFactions, "NPC-Siedlungen (Farbe der Fraktion, Ring: Beziehung)"));
         MapLayers.Register(new MapLayer("camps", "Banditenlager", true, 27, DrawCamps, "Banditenlager (rot) und zerstörte Lager (grau)")); // 0.34
@@ -84,14 +92,20 @@ public partial class Main
 
     void OnFactionEvent(GameEvent e)
     {
+        if (e is RuinEvent { Fresh: true } fresh) _ruinView?.Ignite(fresh.Id);
         if (e is not FactionTravelEvent t || _world?.Player == null) return;
         _world.Player.StopAttack();
         _world.TeleportPlayer(t.X, t.Z);
     }
 
     /// <summary>0.34: bandit camps on the map: a red tent, a grey cross for a ruin.</summary>
-    static void DrawCamps(MapDrawContext c)
+    void DrawCamps(MapDrawContext c)
     {
+        if (RaidHud.Find(_hud) is { Showing: true } raid)
+        {
+            var q = c.ToScreen(raid.From.X, raid.From.Z); // where the announced raid comes from
+            if (c.OnCanvas(q, 20f)) c.Canvas.DrawArc(q, c.Compact ? 9f : 14f, 0, Mathf.Tau, 24, new Color(1f, 0.25f, 0.15f), 3f);
+        }
         var camps = c.Session?.Factions?.Camps;
         if (camps == null) return;
         var font = ThemeDB.FallbackFont;

@@ -256,3 +256,16 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
 * **Kartentyp und Landbrücken:** stehen in der Weltkonfiguration und kommen mit dem Beitritt (`WorldInfo.MapType`, `WorldInfo.LandBridges`); `mapType` und `landBridges` in der server.json.
 * **Nahkampf:** Gegen laufende Ziele erlaubt der Server 0,8 m mehr Reichweite, weil der Held im Laufen zuschlägt.
 * **Tests:** `mp_test.ps1 -Only heromove40,wall40,fisher40,ships40,cavefight40,economy40,ui40,piles40,maptypes,portals`.
+
+## Überfälle, Ruinen und Siedlungen
+
+* **Überfälle:** Je Kolonie gibt es ein Bedrohungsbudget (`src/Game/Threat.cs`, Zahlen in `data/enemies.json` unter `raids` und
+  `modes`). `RaidWarningEvent` (Sekunden, Richtung, grobe Größe; 0 Sekunden = vorbei) geht nur an das angegriffene Team; laufende
+  und angekündigte Überfälle stehen in `entities/factions.json` (`raids`).
+* **Ruinen:** `RuinEvent` (Ruine oder weg) an alle, `RuinCommand` (wieder aufbauen oder abräumen; Id 0 = alle eigenen).
+  Spielstand: `entities/ruins.json`, beim Beitritt im Snapshot.
+* **Siedlungen:** `FactionState.Built` sagt, wie viele Bauten des festen Plans stehen (`src/Game/Towns.cs`, Stufen und Bauten in
+  `data/factions.json`); dazu `Goods`, `Damage` und `GuardsOut`. Wachen sind normale Gegner-Einheiten. `FactionAction.Annex`
+  übernimmt eine unterworfene Siedlung: ihre Gebäude, Ruinen und Arbeiter kommen als gewöhnliche Ereignisse.
+* **Tests:** Core-Tests `raid`, `follow-up`, `ruins`, `towns:`; Tour `raids,ruins,towns,conquest,factions`;
+  `mp_test.ps1 -Only raids,towns,conquest,factions`.

@@ -28,7 +28,7 @@ public partial class ConquestView : Node3D
     sealed class Shown
     {
         public Node3D Root;
-        public int Stage = -1;
+        public int Stage = -1, Level;
         public SiegeBar Bar;
     }
 
@@ -63,7 +63,7 @@ public partial class ConquestView : Node3D
             foreach (int id in _shown.Keys.ToList()) Remove(id); // rebuilt next frame
             return;
         }
-        if (_shown.TryGetValue(c.Id, out var s) && s.Stage != ConquestRules.CampStage(c)) Remove(c.Id);
+        if (_shown.TryGetValue(c.Id, out var s) && (s.Stage != ConquestRules.CampStage(c) || s.Level != c.Level)) Remove(c.Id);
     }
 
     void OnEvent(GameEvent e)
@@ -102,7 +102,7 @@ public partial class ConquestView : Node3D
             s.Root.Position = new Vector3((float)(c.X - _view.OriginX), 0f, (float)(c.Z - _view.OriginZ));
             bool bar = !c.Destroyed && c.Damage > 0.5f;
             s.Bar.Root.Visible = bar;
-            if (bar) s.Bar.Set("Banditenlager", ConquestRules.CampLeft(c), ConquestRules.CampHealth);
+            if (bar) s.Bar.Set(ConquestRules.CampName(c), ConquestRules.CampLeft(c), ConquestRules.CampMax(c));
         }
     }
 
@@ -122,7 +122,7 @@ public partial class ConquestView : Node3D
         int stage = ConquestRules.CampStage(c);
         var root = new Node3D { Name = $"Camp{c.Id}" };
         AddChild(root);
-        var shown = new Shown { Root = root, Stage = stage, Bar = SiegeBar.Create() };
+        var shown = new Shown { Root = root, Stage = stage, Level = c.Level, Bar = SiegeBar.Create() };
         _shown[c.Id] = shown;
         var rng = new Random(c.Id * 7919 + 13);
         bool ruin = stage >= 3;
@@ -216,7 +216,7 @@ public partial class ConquestView : Node3D
         {
             Name = "Sign", Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 44, PixelSize = 0.011f, OutlineSize = 10,
             Position = new Vector3(0f, y0 + 4.6f, 0f), HorizontalAlignment = HorizontalAlignment.Center,
-            Text = ruin ? "Zerstörtes Banditenlager" : "Banditenlager", Modulate = ruin ? new Color(0.75f, 0.72f, 0.68f) : new Color(1f, 0.5f, 0.42f),
+            Text = ruin ? "Zerstörtes Banditenlager" : ConquestRules.CampName(c), Modulate = ruin ? new Color(0.75f, 0.72f, 0.68f) : new Color(1f, 0.5f, 0.42f),
         };
         root.AddChild(label);
         shown.Bar.Root.Position = new Vector3(0f, y0 + 3.7f, 0f);
@@ -290,7 +290,7 @@ public partial class ConquestView : Node3D
         return best;
     }
 
-    static bool Hit(WorldView view, Vector3 o, Vector3 d, Footprint f, float ground, float height, out float t)
+    internal static bool Hit(WorldView view, Vector3 o, Vector3 d, Footprint f, float ground, float height, out float t)
     {
         var min = new Vector3((float)(f.X0 - view.OriginX), ground - 0.2f, (float)(f.Z0 - view.OriginZ));
         var max = new Vector3((float)(f.X1 - view.OriginX), ground + height, (float)(f.Z1 - view.OriginZ));

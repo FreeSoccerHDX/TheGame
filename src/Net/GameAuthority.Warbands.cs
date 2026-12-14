@@ -5,17 +5,11 @@ using Gnomeworks.Game;
 
 namespace Gnomeworks.Net;
 
-// 0.33 military (roadmap stage 54; rules and numbers in src/Game/Military.cs and src/Game/Warbands.cs).
+// Bandit archers, the Rammbock and test commands of the troops (rules in src/Game/Military.cs and src/Game/Warbands.cs).
 //
-// Unlocks: every troop kind but the Krieger needs its research at the building that trains it (Speerträger and
-// Rammbock at the Kaserne, Bogenschützen at the Schießstand, Reiter at the Stall; TrainTroops refuses with
-// "Benötigt: Forschung …"). In a world from before 0.33 (tech.json without "troopRules": TechStore.OldTroopRules) every
-// team gets, once, the techs of what it could already train: Speerträger with a Kaserne, Bogenschützen with a
-// Schießstand (or soldiers of the kind); then the world follows the new rules ("troopRules": 1 in tech.json).
-// Soldiers already there always stay.
-//
-// Reiter: fast (×1.75), the first blow after a run of MilitaryRules.ChargeDistance hits double (TroopStrike in
-// GameAuthority.Military.cs); spears deal ×2 to them (MilitaryRules.Blow).
+// Every troop kind but the Krieger needs its research at the building that trains it (TrainTroops refuses with
+// "Benötigt: Forschung …"). Reiter: the first blow after a run of MilitaryRules.ChargeDistance hits double; spears deal ×2
+// to them (MilitaryRules.Blow).
 //
 // Rammbock (the player's troop.ram and the bandits' bandit_ram): attacks only buildings. The player's ram takes a right
 // click on a building of a team at war (PvP on: DiplomacyRules.DamageProblem, like the hero's blows) as its target
@@ -23,168 +17,13 @@ namespace Gnomeworks.Net;
 // (stance not "Stellung halten") it picks such buildings near its post. Arrows and tower bolts glance off a ram (×0.35),
 // blades cut it (×1.5; MilitaryRules.SiegeTaken). Far from every player (coarse simulation) it only walks.
 //
-// Warbands: when a bandit camp's raid starts and the raided colony has reached the "Dorf" age (or 12 inhabitants), a
-// Kriegstrupp (WarbandRules.Plan: warriors, archers, a ram against walls; grows with age and population) appears
-// WarbandRules.SpawnDistance from the raided town centre on the camp's side and raids at once (Unit.Want = "warband",
-// saved). Hostile NPC factions raid with such a troop too (GameAuthority.Factions.cs StartRaid, only when hostile).
-// After WarbandRules.RaidSeconds the members walk back towards their camp and vanish there (or 3 minutes later).
-// They use the bandit rules: walls and gates (SiegeStep), towers and soldiers engage them; bandit archers shoot from
-// afar (UnitStrikeEvent, then TroopArrowEvent and the damage). Far simulation and interest areas as for every unit.
+// When and how many enemies raid: GameAuthority.Raids.cs.
 public sealed partial class GameAuthority
 {
-    /// <summary>0.33: a warband appeared: raided team, its plan, where from ("camp" or "faction") (tests, logs).</summary>
-    public event Action<int, WarbandPlan, string> WarbandSent;
-    /// <summary>0.33: blows of rams on buildings (player and bandit rams), Reiter charges, bandit arrows (tests, logs).</summary>
+    /// <summary>Blows of rams on buildings (player and bandit rams), Reiter charges, bandit arrows (tests, logs).</summary>
     public int RamBlows { get; private set; }
     public int TroopCharges { get; private set; }
     public int EnemyArrows { get; private set; }
-
-    TechStore _troopRulesFor;
-    double _warbandTimer;
-    bool _campRaidForced;
-    readonly Dictionary<(long, long), double> _campWarbandAt = new();
-    const double WarbandScanSeconds = 2;
-
-    // ---------------------------------------------------------------- unlocks (old saves)
-
-    /// <summary>
-    /// Once per research store: a world from before 0.33 (TechStore.OldTroopRules) keeps what every team could train
-    /// (Speerträger with a Kaserne, Bogenschützen with a Schießstand or soldiers of the kind); then the world follows the
-    /// unlock rules (saved). Returns how many teams got techs.
-    /// </summary>
-    public int EnsureTroopRules()
-    {
-        if (Tech == null || Buildings == null || Units == null || ReferenceEquals(_troopRulesFor, Tech)) return 0;
-        _troopRulesFor = Tech;
-        if (!Tech.OldTroopRules) return 0;
-        Tech.OldTroopRules = false;
-        var teams = new HashSet<int>(Tech.Teams.Select(t => t.Team));
-        foreach (var b in Buildings.All)
-            if (VillageRules.TeamOf(b) is var team && team > 0 && MilitaryRules.TrainsTroops(BuildingDatabase.Get(b.Def))) teams.Add(team);
-        foreach (var u in Units.All)
-            if (u.Team > 0 && MilitaryRules.IsSoldier(u)) teams.Add(u.Team);
-        int changed = 0;
-        foreach (int team in teams.OrderBy(t => t))
-        {
-            var mine = Buildings.All.Where(b => VillageRules.TeamOf(b) == team).Select(b => b.Def).ToHashSet();
-            var grants = WarbandRules.OldSaveGrants(mine.Contains(MilitaryRules.Barracks), mine.Contains(MilitaryRules.ArcheryRange),
-                Units.All.Where(u => u.Team == team && MilitaryRules.IsSoldier(u)).Select(u => u.Kind));
-            grants.RemoveAll(id => TechDatabase.Get(id) == null || Tech.Of(team).Has(id));
-            if (grants.Count == 0) continue;
-            var t = Tech.Team(team);
-            t.Researched.AddRange(grants);
-            Tech.Raise(team);
-            BroadcastTech(team);
-            changed++;
-            MilitaryChanged?.Invoke($"team {team} troop unlocks from an older save: {string.Join(", ", grants)}");
-        }
-        return changed;
-    }
-
-    // ---------------------------------------------------------------- warbands
-
-    void TickWarbands(double dt)
-    {
-        _warbandTimer += dt;
-        if (_warbandTimer < WarbandScanSeconds) return;
-        _warbandTimer = 0;
-        EnsureTroopRules();
-        if (Units == null || Buildings == null) return;
-        double after = EnemyDatabase.Mode(EnemyMode).RaidAfterSeconds;
-        List<long> gone = null;
-        List<(double X, double Z, long Source)> raidingCamps = null;
-        var alive = new List<(double X, double Z)>();
-        foreach (var u in Units.All)
-        {
-            if (!CombatRules.IsHostile(u)) continue;
-            if (WarbandRules.IsMember(u))
-            {
-                double over = Changes.Now - u.Source - after - WarbandRules.RaidSeconds;
-                if (over > 0 && (Dist(u.X, u.Z, u.AnchorX, u.AnchorZ) < 10 || over > 180)) (gone ??= new List<long>()).Add(u.Id);
-                else alive.Add((u.AnchorX, u.AnchorZ));
-                continue;
-            }
-            if (u.Kind != CombatRules.Bandit || _raiders.ContainsKey(u.Id) || !CombatRules.Aggressive(EnemyMode)) continue;
-            double since = Changes.Now - u.Source;
-            if (since >= after && since <= after + 30 && (raidingCamps == null || !raidingCamps.Any(c => Dist(c.X, c.Z, u.AnchorX, u.AnchorZ) < 5)))
-                (raidingCamps ??= new List<(double, double, long)>()).Add((u.AnchorX, u.AnchorZ, u.Source));
-        }
-        if (gone != null)
-        {
-            foreach (long id in gone)
-            {
-                _combat.Remove(id);
-                _hurt.Remove(id);
-                RemoveUnit(id);
-            }
-            MilitaryChanged?.Invoke($"warband: {gone.Count} went home");
-        }
-        // Scripted runs (EnemySpawning off) send camp warbands only on the debug "camp-raid" (other tests' bandit raids stay as they were).
-        if (raidingCamps == null || !(EnemySpawning || _campRaidForced)) return;
-        _campRaidForced = false;
-        foreach (var camp in raidingCamps)
-        {
-            var key = ((long)Math.Round(camp.X), (long)Math.Round(camp.Z));
-            if (_campWarbandAt.TryGetValue(key, out double last) && Changes.Now - last < after && Changes.Now >= last) continue;
-            if (alive.Any(a => Dist(a.X, a.Z, camp.X, camp.Z) < 5)
-                || alive.Count > 0 && RaidTarget(camp.X, camp.Z) == null) continue; // this raid's warband is out already (e.g. after loading)
-            _campWarbandAt[key] = Changes.Now;
-            CampWarband(camp.X, camp.Z);
-        }
-    }
-
-    /// <summary>A bandit camp at (x, z) starts its raid: the raided colony gets a warband if it is big enough. Returns how many came.</summary>
-    int CampWarband(double campX, double campZ)
-    {
-        var tc = NearestTownCentre(VillageRules.DefaultTeam, campX, campZ, anyTeam: true);
-        if (tc == null) return 0;
-        int team = VillageRules.TeamOf(tc);
-        int age = TechRules.AgeIndex(Tech?.Of(team));
-        if (!WarbandRules.CampSends(age, WorkerCount(team))) return 0;
-        var plan = WarbandPlanFor(team);
-        int n = SpawnWarband(team, plan, campX, campZ, "camp");
-        if (n > 0) Sink?.Broadcast(new NoticeEvent(WarbandRules.TextCampWarband(plan, OverSea(team, campX, campZ)), true)); // 0.40
-        return n;
-    }
-
-    /// <summary>The warband against a team now (its age, population and walls; at least <paramref name="atLeast"/> units).</summary>
-    WarbandPlan WarbandPlanFor(int team, int atLeast = 0) =>
-        WarbandRules.Plan(TechRules.AgeIndex(Tech?.Of(team)), WorkerCount(team), EnemyMode, TeamWalled(team), atLeast);
-
-    /// <summary>True if the team owns walls or gates (a ram comes along then).</summary>
-    bool TeamWalled(int team) => Buildings.All.Any(b => VillageRules.TeamOf(b) == team && (DefenseRules.IsWall(b.Def) || DefenseRules.IsGate(b.Def)));
-
-    /// <summary>
-    /// Spawns a warband WarbandRules.SpawnDistance from the team's town centre towards (fromX, fromZ); it raids at once
-    /// and goes back to (fromX, fromZ) afterwards. Returns how many came.
-    /// </summary>
-    public int SpawnWarband(int team, WarbandPlan plan, double fromX, double fromZ, string source)
-    {
-        var tc = NearestTownCentre(team, fromX, fromZ);
-        if (tc == null || plan.Total <= 0) return 0;
-        var f = tc.GetFootprint();
-        double dx = fromX - f.CenterX, dz = fromZ - f.CenterZ, d = Math.Max(1e-3, Math.Sqrt(dx * dx + dz * dz));
-        double dist = Math.Min(WarbandRules.SpawnDistance, Math.Max(20, d));
-        if (AttackStart(f.CenterX, f.CenterZ, fromX, fromZ, dist) is not { } start) return 0; // 0.40: on the village's land (GameAuthority.LandReach.cs)
-        var (x, z) = FreeSpot(start.X, start.Z);
-        if (start.Sea) (fromX, fromZ) = (x, z); // home is where the boats lie
-        double after = EnemyDatabase.Mode(EnemyMode).RaidAfterSeconds;
-        var kinds = plan.Kinds();
-        int came = 0;
-        for (int i = 0; i < kinds.Count; i++)
-        {
-            var (ox, oz) = UnitRules.FormationOffset(i, kinds.Count);
-            var u = Units.Get(SpawnEnemy(kinds[i], x + ox * 1.8, z + oz * 1.8, fromX, fromZ));
-            if (u == null) continue;
-            u.Source = (long)Math.Floor(Changes.Now - after - 1); // raids at once (Raiding, GameAuthority.Combat.cs)
-            u.Want = WarbandRules.Want;
-            _unitsDirty.Add(u.Id);
-            came++;
-        }
-        WarbandSent?.Invoke(team, plan, source);
-        MilitaryChanged?.Invoke(FormattableString.Invariant($"warband ({source}) against team {team}: warriors={plan.Warriors} archers={plan.Archers} rams={plan.Rams} came={came} at ({x:0}, {z:0})"));
-        return came;
-    }
 
     // ---------------------------------------------------------------- ranged enemies
 
@@ -350,9 +189,9 @@ public sealed partial class GameAuthority
     // ---------------------------------------------------------------- debug (tests, tours)
 
     /// <summary>
-    /// DebugTroopsCommand ops of 0.33: "age" sets the team's age to Kind, "research" advances the team's research by Value seconds, "unlock" researches
-    /// the tech Kind at once, "warband" sends a warband (Count warriors, Value archers, Building rams; all 0 = by the
-    /// rules) from (X, Z) against the sender's team, "camp-raid" lets the bandit camp nearest (X, Z) start its raid now.
+    /// DebugTroopsCommand ops: "age" sets the team's age to Kind, "research" advances the team's research by Value seconds, "unlock" researches
+    /// the tech Kind at once, "warband" sends a raid (Count warriors, Value archers, Building rams; all 0 = by the
+    /// rules) from (X, Z) against the sender's team, "camp-raid" lets the bandit camp nearest (X, Z) raid now (after Value seconds of warning).
     /// </summary>
     void DebugWarbands(int netId, int team, DebugTroopsCommand d)
     {
@@ -390,24 +229,15 @@ public sealed partial class GameAuthority
             {
                 if (!double.IsFinite(d.X) || !double.IsFinite(d.Z)) return;
                 var plan = d.Count > 0 || d.Value > 0 || d.Building > 0
-                    ? new WarbandPlan(Math.Clamp(d.Count, 0, 8), Math.Clamp((int)d.Value, 0, 5), (int)Math.Clamp(d.Building, 0, 2))
-                    : WarbandPlanFor(team);
-                SpawnWarband(team, plan, d.X, d.Z, "debug");
+                    ? new RaidPlan { Warriors = Math.Clamp(d.Count, 0, 8), Archers = Math.Clamp((int)d.Value, 0, 5), Rams = (int)Math.Clamp(d.Building, 0, 2) }
+                    : RaidPlanFor(team);
+                DebugRaid(team, plan, "debug", -1, d.X, d.Z, 0);
                 break;
             }
-            case "camp-raid":
-            {
+            case "camp-raid": // Value = seconds of warning (0 = they are here at once)
                 if (!double.IsFinite(d.X) || !double.IsFinite(d.Z)) return;
-                var camp = Units.All.Where(u => u.Kind == CombatRules.Bandit && !WarbandRules.IsMember(u)).OrderBy(u => Dist(u.AnchorX, u.AnchorZ, d.X, d.Z)).FirstOrDefault();
-                if (camp == null) return;
-                double after = EnemyDatabase.Mode(EnemyMode).RaidAfterSeconds;
-                foreach (var u in Units.All.Where(u => u.Kind == CombatRules.Bandit && Dist(u.AnchorX, u.AnchorZ, camp.AnchorX, camp.AnchorZ) < 5))
-                    u.Source = (long)Math.Floor(Changes.Now - after - 1);
-                _campWarbandAt.Remove(((long)Math.Round(camp.AnchorX), (long)Math.Round(camp.AnchorZ)));
-                _warbandTimer = WarbandScanSeconds; // checked with the next tick
-                _campRaidForced = true;
+                DebugCampRaid(d.X, d.Z, Math.Max(0, d.Value));
                 break;
-            }
         }
     }
 }

@@ -168,6 +168,7 @@ public sealed partial class GameAuthority
         if (HandleTerrain(netId, p, command)) return; // 0.14 ramps (GameAuthority.Terrain.cs)
         if (HandleIntelligence(netId, p, command)) return; // 0.17 worker intelligence rules (GameAuthority.Intelligence.cs); before Combat (all-clear)
         if (HandleCombat(netId, p, command)) return; // 0.14 combat (GameAuthority.Combat.cs)
+        if (HandleRuins(netId, p, command)) return; // destroyed buildings (GameAuthority.Ruins.cs)
         if (HandleDefense(netId, p, command)) return; // 0.14 defence (GameAuthority.Defense.cs)
         if (HandleMilitary(netId, p, command)) return; // 0.30 military: training, troop orders (GameAuthority.Military.cs)
         if (HandleWorkerFood(netId, p, command)) return; // 0.15 worker food slot (GameAuthority.WorkerFood.cs)
@@ -303,6 +304,7 @@ public sealed partial class GameAuthority
         foreach (var b in Buildings.All) snapshot.Buildings.Add(b.Clone());
         AddEntitiesAndMods(snapshot);
         snapshot.Clock = Clock.ToSync();
+        snapshot.Ruins = Buildings?.Ruins.ToData();
         AddUnits(snapshot, area); // 0.11; 0.20: only the interest area
         snapshot.Interest = area?.OrderBy(r => r.Z).ThenBy(r => r.X).ToList(); // 0.20
         AddVillage(snapshot); // 0.11: stockpiles, needs setting

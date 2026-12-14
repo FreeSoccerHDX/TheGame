@@ -109,6 +109,10 @@ public static class Program
         FarSimTests.Register(Add); // 0.30: stage 28, far machines, stations, power networks and millers (S1/S2)
         MilitaryTests.Register(Add); // 0.30: troops, Kaserne and Schießstand, commands, ranks
         MilitaryControlTests.Register(Add); // 0.34: stances, hold, patrol points, archers in towers
+        FollowUpTests.Register(Add); // after an attack order
+        RuinTests.Register(Add); // destroyed buildings
+        RaidTests.Register(Add); // threat budget and raids
+        TownTests.Register(Add); // faction towns
         SiegeTests.Register(Add); // 0.33: Stall, Reiter, Rammbock, unlocks, warbands
         ConquestTests.Register(Add); // 0.34: camp and settlement sieges, surrender, tribute
         ChatCommandTests.Register(Add); // 0.31: permissions, command registry, completion, /hilfe pages, rich chat

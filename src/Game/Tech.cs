@@ -795,13 +795,6 @@ public sealed class TechStore
     public bool FromFile { get; private set; }
     public string LastError { get; private set; }
 
-    /// <summary>
-    /// 0.33: true for research loaded from a save before 0.33 (tech.json without "troopRules", or none at all): the
-    /// authority then grants once what every team could already train (WarbandRules.OldSaveGrants) and clears it.
-    /// A new world (new store) follows the unlock rules at once. Saved as "troopRules": 1 once cleared.
-    /// </summary>
-    public bool OldTroopRules { get; set; }
-
     public IReadOnlyCollection<TechTeamData> Teams => _teams.Values;
 
     /// <summary>The team's state (read only use; an empty state if the team has none yet).</summary>
@@ -872,9 +865,6 @@ public sealed class TechStore
     {
         public int Version { get; set; }
         public List<TechTeamData> Teams { get; set; } = new();
-        /// <summary>0.33: WarbandRules.TroopRulesVersion once the world follows the troop unlock rules (missing in older saves).</summary>
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public int? TroopRules { get; set; }
     }
 
     /// <summary>Loads entities/tech.json (missing file = nothing researched; unreadable = empty, LastError).</summary>
@@ -884,10 +874,8 @@ public sealed class TechStore
         _modifiers.Clear();
         FromFile = false;
         LastError = null;
-        OldTroopRules = false;
         if (string.IsNullOrEmpty(entitiesFolder)) return;
         string path = Path.Combine(entitiesFolder, FileName);
-        OldTroopRules = true; // 0.33: a world folder without tech.json is older (new worlds start with a new store)
         if (!File.Exists(path)) return;
         FromFile = true;
         try
@@ -896,7 +884,6 @@ public sealed class TechStore
                        ?? throw new InvalidDataException("empty document");
             if (file.Version > FileVersion) throw new InvalidDataException($"version {file.Version} is newer than {FileVersion}");
             ReplaceAll(file.Teams);
-            OldTroopRules = file.TroopRules == null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException)
         {
@@ -909,7 +896,7 @@ public sealed class TechStore
     public SaveFile CaptureSave(string entitiesFolder)
     {
         if (string.IsNullOrEmpty(entitiesFolder)) throw new ArgumentException("no entities folder given");
-        var file = new FileDto { Version = FileVersion, Teams = ToData(), TroopRules = OldTroopRules ? null : WarbandRules.TroopRulesVersion };
+        var file = new FileDto { Version = FileVersion, Teams = ToData() };
         int count = file.Teams.Count;
         string json = JsonSerializer.Serialize(file, GameJson.WriteIndented);
         return new SaveFile(Path.Combine(entitiesFolder, FileName), GameJson.Utf8(json),
