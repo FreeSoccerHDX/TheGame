@@ -6,12 +6,12 @@ namespace Gnomeworks.Net;
 // Long ways of units (Game/LandRoutes.cs): whenever deep water or a cliff lies on the straight line, the way leads over
 // fords, passes, ramps and piers. Walk (and CoarseWalk far from every player) asks RouteStep for the next leg and walks it
 // with the usual path search. Workers, soldiers and enemies use the same routes; where the village's people do not get
-// through (a wall without a gate), that place is avoided for a minute, enemies stay in front of it and lay siege.
+// through (a wall without a gate), that place is avoided for five minutes (one after something was built or torn down), enemies stay in front of it and lay siege.
 // Work per step is counted in height samples (RouteWorkPerStep); who has to wait stands still for some steps.
 public sealed partial class GameAuthority
 {
     /// <summary>Height samples per unit step for routes (about 1 µs each; nothing is sampled on known ground).</summary>
-    public const int RouteWorkPerStep = 1200;
+    public const int RouteWorkPerStep = 800;
     /// <summary>Farther than this nobody sets off straight into ground that cannot be judged.</summary>
     const double BlindWalk = 110;
     /// <summary>While the target moves less than this, the route to it is kept.</summary>

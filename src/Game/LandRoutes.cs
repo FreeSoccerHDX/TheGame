@@ -54,7 +54,7 @@ public sealed class LandRoutes
 {
     public const double Side = 32;
     const int Wide = 8, Narrow = 16;
-    const int MaxChunks = 8192, MaxRoutes = 8192;
+    const int MaxChunks = 16384, MaxRoutes = 8192;
     /// <summary>Longest leg (m) given to the fine search.</summary>
     public const double MaxLeg = 50;
     /// <summary>A bend this much longer than the straight line is left to the fine search alone.</summary>
@@ -235,7 +235,9 @@ public sealed class LandRoutes
                 for (int x = 0; x < (int)Side && !piers; x++) piers = _pierCells.Contains(((int)x0 + x, (int)z0 + z));
         int n = piers || _narrow?.Invoke(x0 - 2, z0 - 2, x0 + Side + 2, z0 + Side + 2) == true ? Narrow : Wide;
         var c = new Chunk { X = cx, Z = cz, N = n, H = new float[n * n], Of = new Region[n * n] };
-        for (int i = 0; i < c.H.Length; i++) c.H[i] = Sample(PointX(c, i), PointZ(c, i));
+        if (n == Narrow || !Plain(c))
+            for (int i = 0; i < c.H.Length; i++)
+                if (c.H[i] == 0) c.H[i] = Sample(PointX(c, i), PointZ(c, i));
         if (piers) PutPiers(c);
         var raw = c.Raw = CutCliffs(c);
         // Flood over the edges that work both ways.
@@ -292,6 +294,27 @@ public sealed class LandRoutes
         if (drops != null)
             foreach (var ((from, to), list) in drops) Connect(from, to, c, list[list.Count / 2].Item1, c, list[list.Count / 2].Item2, true);
         return c;
+    }
+
+    /// <summary>
+    /// Most land is plain: every second cell both ways is looked at first; dry and level there, the rest is taken as the same
+    /// (cliffs are 7 m high and more, water too deep to wade is wider than two cells).
+    /// </summary>
+    bool Plain(Chunk c)
+    {
+        float low = float.MaxValue, high = float.MinValue;
+        for (int z = 0; z < c.N; z += 2)
+            for (int x = (z / 2) % 2; x < c.N; x += 2)
+            {
+                int i = z * c.N + x;
+                float h = c.H[i] = Sample(PointX(c, i), PointZ(c, i));
+                low = Math.Min(low, h);
+                high = Math.Max(high, h);
+                if (low < _water + 0.6f || high - low > 1f) return false;
+            }
+        for (int i = 0; i < c.H.Length; i++)
+            if (c.H[i] == 0) c.H[i] = c.H[i % c.N > 0 && c.H[i - 1] != 0 ? i - 1 : i + 1 < c.H.Length && c.H[i + 1] != 0 ? i + 1 : i - c.N];
+        return true;
     }
 
     /// <summary>Takes out the cells in deep water and on ground too steep to climb in any direction; returns the heights with the steep ones.</summary>
@@ -540,7 +563,7 @@ public sealed class LandRoutes
         {
             if (!_running.TryGetValue(key, out var search))
             {
-                if (_running.Count > 64) _running.Clear(); // nobody asks for some of them any more
+                if (_running.Count > 1024) _running.Clear(); // nobody asks for some of them any more
                 Searches++;
                 _running[key] = search = new Search { Start = s, Goal = g, SX = sx, SZ = sz, GX = gx, GZ = gz, Own = own, Now = now, Cap = SearchCap + (int)(d / Side * SearchCapPerSide) };
             }
@@ -737,7 +760,7 @@ public sealed class LandRoutes
 
     /// <summary>
     /// The village's people came only to (x, z) on their way from point <paramref name="from"/> to <paramref name="to"/> of a
-    /// route (a wall, a building): other ways for a minute.
+    /// route (a wall, a building): other ways for some minutes.
     /// </summary>
     public void Close(LandRoute route, int from, int to, double x, double z, double now)
     {
