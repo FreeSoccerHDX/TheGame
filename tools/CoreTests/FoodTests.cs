@@ -333,9 +333,10 @@ public static class FoodTests
         var ids = new List<long>();
         for (int i = 0; i < 4; i++) ids.Add(w.A.SpawnWorker(Team, -4 + i * 1.5, 5));
         Priorities(w, food: JobRules.MaxPriority, transport: JobRules.MaxPriority);
+        w.A.Village.Add(Team, FoodRules.Grain, 48); // enough for a full output: only then the carrier comes
         int food0 = w.A.VillageCount(Team, VillageRules.Food);
         bool grainIn = false, breadOut = false, farmer = false, miller = false;
-        Run(w, 400, () =>
+        Run(w, 900, () =>
         {
             farmer |= w.A.WorkersAt(field.Id) == 1;
             miller |= w.A.WorkersAt(mill.Id) == 1;
@@ -345,9 +346,6 @@ public static class FoodTests
                 grainIn |= u.Target == mill.Id && u.Carry == FoodRules.Grain;
                 breadOut |= u.Target == 0 && u.Source == mill.Id && u.Carry == FoodRules.Bread;
             }
-            // 0.15: the miller also comes out of the mill and carries the bread himself (GameAuthority.MillWork.cs).
-            foreach (var u in w.A.Units.All)
-                breadOut |= u.Order == UnitOrder.Work && u.Target == mill.Id && u.Carry == FoodRules.Bread && u.CarryCount > 0;
             if (far) return w.Produced.Count(p => p.Item == FoodRules.Bread) >= MinBread && w.A.VillageCount(Team, VillageRules.Food) > food0;
             return grainIn && breadOut && w.A.VillageCount(Team, VillageRules.Food) > food0;
         });
@@ -355,7 +353,7 @@ public static class FoodTests
         Assert.True(w.Produced.Any(p => p.Item == FoodRules.Grain), "harvest by the employed farmer");
         if (!far) Assert.True(grainIn, "a carrier brought grain into the mill");
         Assert.True(w.Produced.Count(p => p.Item == FoodRules.Bread) >= (far ? MinBread : 1), "bread baked: " + w.Produced.Count(p => p.Item == FoodRules.Bread));
-        if (!far) Assert.True(breadOut, "a carrier (or the miller, 0.15) took bread to the store");
+        if (!far) Assert.True(breadOut, "a carrier took bread to the store");
         else Assert.True(w.A.UnitStats.CoarseUnits > 0, "the workers ran the coarse simulation");
         Assert.True(w.A.VillageCount(Team, VillageRules.Food) > food0, "Nahrung rose in the stockpile");
         Assert.True(ids.All(id => w.A.Units.Get(id)?.Auto == true || w.A.Units.Get(id)?.Order == UnitOrder.Idle), "all workers ran through the board");

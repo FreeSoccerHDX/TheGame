@@ -111,7 +111,7 @@ public static class TransportRules
         if (amount <= 0 || have >= amount) return false;
         if (BuildingPriorityRules.Of(b) == BuildingPriorityRules.High) return true;
         double below = Math.Min(amount, InputBatch(b?.Def, item));
-        if (level >= IntelligenceRules.PlanLevel) below = Math.Max(below, amount * EarlyInputShare + 1e-6);
+        if (level >= IntelligenceRules.PlanLevel) below = Math.Min(amount, Math.Max(below * 2, amount * EarlyInputShare + 1e-6)); // never less than one batch to spare
         return have < below;
     }
 

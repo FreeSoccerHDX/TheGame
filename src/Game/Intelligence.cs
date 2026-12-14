@@ -189,6 +189,9 @@ public static class IntelligenceRules
         return $"Nächste Stufe: {LevelText(level + 1)} – {Adds(level + 1)}. Forschung im Dorfzentrum{(tech != null ? $": „{tech.Name}“" : "")}";
     }
 
+    /// <summary>What a player reads shortly after the start while his workers do not look for work themselves.</summary>
+    public static string StartHint(int level) => level >= BoardLevel ? null : $"Deine Arbeiter: {LevelText(level)}. {Description(level)} {NextText(level)}";
+
     /// <summary>Tooltip of the level line: what the level means and how to reach the next one.</summary>
     public static string Tooltip(WorkerRulesData d)
     {

@@ -25,6 +25,9 @@ public sealed partial class GameAuthority
         public int[] Least = { -1, -1, -1, -1, -1 }, Most = { -1, -1, -1, -1, -1 };
         public HashSet<string> Paused;
         public double PullAt;
+        /// <summary>Workers per category, counted at most once a second (SurplusWorker).</summary>
+        public int[] Counted;
+        public double CountedAt;
         public readonly double[] Calm = new double[IntelligenceRules.MaxRules];
         public bool RuleAlarm;
         /// <summary>The player gave the all-clear during a rule's alarm: no new alarm until that rule lets go.</summary>
@@ -204,11 +207,33 @@ public sealed partial class GameAuthority
         {
             _levelTimer = 0;
             foreach (int team in _intelTeams) CheckLevel(team);
+            TellStartLevel();
         }
         if (_intelTimer < IntelligenceRules.EvalSeconds) return;
         double step = _intelTimer;
         _intelTimer = 0;
         foreach (int team in _intelTeams) EvaluateRules(team, step);
+    }
+
+    /// <summary>Seconds after joining until a player reads what his workers can do (the loading screen is gone by then).</summary>
+    const double StartHintSeconds = 25;
+    readonly Dictionary<int, double> _startHints = new();
+
+    /// <summary>Below level 2 every player gets the explanation of the level once after joining.</summary>
+    void TellStartLevel()
+    {
+        foreach (int id in _players.Keys)
+        {
+            if (!_startHints.TryGetValue(id, out double at)) _startHints[id] = JobTime + StartHintSeconds;
+            else if (JobTime >= at)
+            {
+                _startHints[id] = double.PositiveInfinity;
+                if (IntelligenceRules.StartHint(TeamLevel(TeamOf(id))) is { } text) Sink?.Send(id, new NoticeEvent(text, false));
+            }
+        }
+        if (_startHints.Count <= _players.Count) return;
+        foreach (int id in new List<int>(_startHints.Keys))
+            if (!_players.ContainsKey(id)) _startHints.Remove(id);
     }
 
     void CheckLevel(int team)
@@ -326,6 +351,17 @@ public sealed partial class GameAuthority
             else if (JobRules.CategoryOf(u, BuildingDefOf) is { } c) n[(int)c]++;
         }
         return n;
+    }
+
+    /// <summary>An automatic worker beyond the most workers a rule allows in his category (he is taken off the count).</summary>
+    bool SurplusWorker(Unit u)
+    {
+        if (!u.Auto || JobRules.CategoryOf(u, BuildingDefOf) is not { } c || LimitOf(u.Team, c, least: false) is not (>= 0 and var most)) return false;
+        var st = IntelOf(u.Team);
+        if (st.Counted == null || JobTime - st.CountedAt >= 1 || JobTime < st.CountedAt) (st.Counted, st.CountedAt) = (CountWorkersByCategory(u.Team), JobTime);
+        if (st.Counted[(int)c] <= most) return false;
+        st.Counted[(int)c]--;
+        return true;
     }
 
     /// <summary>The number a rule's condition compares.</summary>

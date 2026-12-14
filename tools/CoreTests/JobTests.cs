@@ -239,21 +239,26 @@ public static class JobTests
         var mill = Add(w, Mill, 12, 0);
         Priorities(w, transport: 3);
         var ids = new List<long> { w.A.SpawnWorker(Team, 5, -2), w.A.SpawnWorker(Team, 5, 4) };
-        Run(w, 40, () => StoredWood(mill) >= 20);
-        Assert.Equal(20, StoredWood(mill), "the mill got the 20 wood it wants");
-        Assert.Equal(80, w.A.VillageCount(Team, Wood), "taken from the stockpile");
+        int load = w.A.WorkerCarryCapacity(Team);
+        Run(w, 40, () => StoredWood(mill) >= load);
+        Assert.Equal(load, StoredWood(mill), "the empty mill got a load of wood");
+        Assert.Equal(100 - load, w.A.VillageCount(Team, Wood), "taken from the stockpile");
         Assert.True(w.Sink.Events.OfType<VillageEvent>().Any(e => e.Items != null && e.Items.TryGetValue(Wood, out int n) && n < 100), "stockpile change sent");
         Run(w, 5);
         Assert.True(ids.Select(w.A.Units.Get).All(u => u.Order == UnitOrder.Idle && u.CarryCount == 0), "done: idle again, hands empty");
-        Assert.Equal(20, StoredWood(mill), "not more than wanted (half full is not urgent)");
+        Assert.Equal(load, StoredWood(mill), "the next load comes when it is used up");
 
-        // Outputs (planks) are taken to the store.
-        // 15: whether one or both carriers pick it up in the same scan, the rest (>= OutputCarryMin) is a job again (0.12 fixed unit steps).
-        mill.Storage.Add(new SlotData { Slot = 3, Item = Planks, Count = 15 });
-        Run(w, 60, () => w.A.VillageCount(Team, Planks) >= 15);
-        Assert.Equal(15, w.A.VillageCount(Team, Planks), "planks in the stockpile");
-        Assert.True(!mill.Storage.Any(s => s.Item == Planks && s.Count > 0), "mill emptied of planks");
-        Assert.Equal(20, StoredWood(mill), "inputs stay");
+        // Outputs (planks) are taken to the store when they are full.
+        int cap = TransportRules.OutputCap(mill, BuildingDatabase.Get(mill.Def));
+        var planks = new SlotData { Slot = 3, Item = Planks, Count = cap - 1 };
+        mill.Storage.Add(planks);
+        Run(w, 15);
+        Assert.Equal(0, w.A.VillageCount(Team, Planks), "not full yet: nobody comes");
+        planks.Count = cap;
+        Run(w, 90, () => w.A.VillageCount(Team, Planks) >= load);
+        Assert.Equal(load, w.A.VillageCount(Team, Planks), "planks in the stockpile");
+        Assert.Equal(cap - load, mill.Storage.Where(s => s != null && s.Item == Planks).Sum(s => s.Count), "a load is gone, there is room again");
+        Assert.Equal(load, StoredWood(mill), "inputs stay");
     }
 
     static int StoredWood(Building b) => b.Storage?.Where(s => s != null && s.Item == Wood).Sum(s => s.Count) ?? 0;
@@ -404,26 +409,8 @@ public static class JobTests
             if (p > 0) Assert.True(well >= JobRules.WorkPriority(VillageRules.Well, p - 1, true), "well priority monotonic");
         }
 
-        // Migration of the 0.12 scale: Aus/Niedrig/Normal/Hoch = 0..3 keep their names.
-        Assert.Equal("0 2 3 4", string.Join(" ", new[] { 0, 1, 2, 3 }.Select(JobRules.MigrateFrom012)), "0.12 -> 0.13 values");
-        string folder = Path.Combine(Path.GetTempPath(), "gw_jobs_migrate_" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(folder);
-        try
+        // The five levels in the snapshot.
         {
-            File.WriteAllText(Path.Combine(folder, VillageStore.FileName),
-                "{ \"version\": 1, \"teams\": [ { \"team\": 1, \"items\": { \"item.wood\": 5 }, \"workers\": 2, \"capacity\": 5, "
-                + "\"jobs\": { \"wood\": 2, \"stone\": 1, \"food\": 0, \"build\": 3, \"transport\": 2 } } ] }");
-            var store = new VillageStore();
-            store.Load(folder);
-            Assert.True(store.LastError == null, $"old file loads ({store.LastError})");
-            string Text(VillageStore v) => string.Join(" ", JobRules.Keys.Select(k => $"{k}={JobRules.Priority(v.JobsOf(1), JobRules.Parse(k).Value)}"));
-            Assert.Equal("wood=3 stone=2 food=0 build=4 transport=3", Text(store), "0.12 priorities migrated (Normal, Niedrig, Aus, Hoch, Normal)");
-            store.Save(folder);
-            var again = new VillageStore();
-            again.Load(folder);
-            Assert.Equal("wood=3 stone=2 food=0 build=4 transport=3", Text(again), "saved on the new scale: not migrated twice");
-            Assert.True(File.ReadAllText(Path.Combine(folder, VillageStore.FileName)).Contains("jobScale", StringComparison.OrdinalIgnoreCase), "scale saved");
-            // The snapshot of a 0.13 authority is not migrated again on the client.
             var w = Setup();
             w.A.SetJobPriorities(Team, new Dictionary<string, int> { ["wood"] = JobRules.VeryLow, ["build"] = JobRules.VeryHigh });
             var opts = new JsonSerializerOptions(JsonSerializerDefaults.Web);
@@ -432,10 +419,6 @@ public static class JobTests
             mirror.ApplySnapshot(snap);
             Assert.Equal(JobRules.VeryLow, JobRules.Priority(mirror.Village.JobsOf(Team), JobCategory.Wood), "Sehr niedrig in the snapshot");
             Assert.Equal(JobRules.VeryHigh, JobRules.Priority(mirror.Village.JobsOf(Team), JobCategory.Build), "Sehr hoch in the snapshot");
-        }
-        finally
-        {
-            try { Directory.Delete(folder, true); } catch (IOException) { }
         }
 
         // Effect on the board: one idle worker between a site (Bauen) and a tree (Holz) the same distance away

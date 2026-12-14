@@ -19,6 +19,8 @@
 //   model         model id for BuildingModels (default: the id)
 //   station       crafting station it provides ("workbench", "campfire"), optional
 //   storageSlots  slots of a storage building (chest), 0 = none
+//   outputCap     pieces of one product a workplace holds before it waits for a carrier (missing = 20); level 2
+//                 carriers come when it is reached, level 3 from 75 % (src/Game/Transport.cs)
 //   lightRadius   light radius in metres (campfire), 0 = none
 //   powerUse, powerOutput  power drawn / produced in kW (stage 24); powerRange  pole reach in metres
 //   role          levels (stage 11): "platform" = walkable floor on level +1 (on posts from the ground),

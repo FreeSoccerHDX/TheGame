@@ -80,67 +80,6 @@ public static class WeaponRules
         return best;
     }
 
-    // ---------------------------------------------------------------- 0.38: the smith works inside
-
-    /// <summary>
-    /// 0.38 (playtest: "Arbeiter sollten auch in eine Waffenschmiede gehen … und gelegentlich, wenn quasi voll, die Items
-    /// wegbringen"): the smith comes out and carries weapons to the store himself once the building holds this many …
-    /// </summary>
-    public const int CarryAt = 3;
-    /// <summary>… or as soon as at most this many storage slots are free (a weapon takes a slot of its own).</summary>
-    public const int CarryFreeSlots = 1;
-    /// <summary>Sim seconds the smith waits at the door for the carriers before he fetches missing material himself.</summary>
-    public const double FetchWait = 20;
-    /// <summary>Sim seconds between two looks for carriers already on the way (they go first).</summary>
-    public const double CarrierScan = 2;
-
-    /// <summary>0.38: the smith leaves the forge to carry weapons out: <paramref name="weapons"/> in the building, <paramref name="freeSlots"/> free slots.</summary>
-    public static bool CarriesOut(int weapons, int freeSlots) => weapons > 0 && (weapons >= CarryAt || freeSlots <= CarryFreeSlots);
-
-    /// <summary>
-    /// 0.38: what the smith fetches from the stockpile when nothing can be forged: for the weapon the village needs most
-    /// (fewest, under StockCap, switched on) whose missing material the stockpile (<paramref name="village"/>) holds, the
-    /// first missing input and how many (what the building lacks for <paramref name="batches"/> weapons, at most
-    /// <paramref name="carry"/>). Null = nothing to fetch.
-    /// </summary>
-    public static string FetchNeed(Func<string, int> stored, Func<string, int> village, Func<string, bool> enabled, int carry, out int count, int batches = 2) =>
-        FetchNeed(Products, stored, village, p => village(p.Item) + stored(p.Item) - StockCap, enabled, carry, out count, batches);
-
-    /// <summary>0.39: the same for any workshop (see <see cref="Pick"/> for <paramref name="over"/>).</summary>
-    public static string FetchNeed(IReadOnlyList<SmithProduct> products, Func<string, int> stored, Func<string, int> village, Func<SmithProduct, int> over,
-        Func<string, bool> enabled, int carry, out int count, int batches = 2)
-    {
-        count = 0;
-        SmithProduct best = null;
-        int fewest = int.MaxValue;
-        foreach (var p in products)
-        {
-            if (enabled != null && !enabled(p.Item)) continue;
-            int have = over(p);
-            if (have >= 0 || have >= fewest) continue;
-            bool missing = false, obtainable = true;
-            foreach (var c in p.Inputs)
-            {
-                int lack = c.Amount - stored(c.Item);
-                if (lack <= 0) continue;
-                missing = true;
-                if (village(c.Item) < lack) obtainable = false;
-            }
-            if (!missing || !obtainable) continue;
-            best = p;
-            fewest = have;
-        }
-        if (best == null) return null;
-        foreach (var c in best.Inputs)
-        {
-            int lack = c.Amount - stored(c.Item);
-            if (lack <= 0) continue;
-            count = Math.Max(lack, Math.Min(Math.Max(1, carry), Math.Min(village(c.Item), c.Amount * Math.Max(1, batches) - stored(c.Item))));
-            return c.Item;
-        }
-        return null;
-    }
-
     /// <summary>"Schmiedet ein Schwert" while working.</summary>
     public static string StatusText(Building b) => Current(b) is { } p && b.Food?.Working == true
         ? $"{(b.Def == ToolMakingRules.Toolmaker ? "Fertigt" : "Schmiedet")}: {ItemDatabase.NameOf(p.Item)}"

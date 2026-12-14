@@ -224,8 +224,15 @@ public partial class Main
             bool idle = _session.Units.Get(w.Id)?.Order == UnitOrder.Idle;
             _session.Actions.Send(new WorkerMindCommand(new List<long> { w.Id }, -1));
             bool free = await WaitFor(() => !InGame || _session.Units.Get(w.Id)?.Mind == IntelligenceRules.MindTeam, 5);
-            ok = refused && held && level == 0 && idle && free;
-            result = $"netid=#{_session.Actions.LocalNetId} refused Wiederholen {refused}, unit #{w.Id} held {held} at level {level}, idle {idle}, let go {free}";
+            // Carriers: role of this worker and their number, both as commands and back in the mirror.
+            _session.Actions.Send(new TransportCommand(TransportCommand.Role, Units: new List<long> { w.Id }, Value: 1));
+            _session.Actions.Send(new TransportCommand(TransportCommand.Count, Value: 1));
+            bool carrier = await WaitFor(() => !InGame || (_session.Units.Get(w.Id)?.Porter == TransportRules.PlayerPorter && store.RulesOf(team)?.Porters == 1), 5);
+            _session.Actions.Send(new TransportCommand(TransportCommand.Role, Units: new List<long> { w.Id }, Value: 0));
+            _session.Actions.Send(new TransportCommand(TransportCommand.Count, Value: -1));
+            carrier &= await WaitFor(() => !InGame || (_session.Units.Get(w.Id)?.Porter != TransportRules.PlayerPorter && store.RulesOf(team)?.Porters == null), 5);
+            ok = refused && held && level == 0 && idle && free && carrier;
+            result = $"netid=#{_session.Actions.LocalNetId} refused Wiederholen {refused}, unit #{w.Id} held {held} at level {level}, idle {idle}, let go {free}, carrier and number {carrier}";
         }
         finally
         {

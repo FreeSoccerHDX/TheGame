@@ -1484,13 +1484,13 @@ function Test-FarSim([string]$name, [string]$label) {
     Add-Result 'farsim' "the test furnace is removed, $label is back home" ([bool]("$done" -match 'removed=True')) "$done"
 }
 
-# Worker intelligence (0.17, Main.MpIntelligence): the server refuses a rule at level 2; the client learns "Vorausschauende
-# Arbeiter" (team level 3, seen in her mirror) and her priority rule holds; a harmless rule stays and the hero goes back to
+# Worker intelligence (0.17, Main.MpIntelligence): the server refuses a rule at level 2; the client's team gets "Arbeiter:
+# Programmierbar" (level 4, seen in her mirror) and her priority rule holds; a harmless rule stays and the hero goes back to
 # level 1 (team level 2). The authority logs the same rules state; the dedicated server saves the rules in village.json.
 function Test-Intelligence([string]$name, [string]$label, [string]$authority, [string]$authorityLabel, $World) {
     $r = Get-Line $name '^\[mp\] intelligence: '
-    Add-Result 'intelligence' "$label reaches worker intelligence 3 (research Vorausschauende Arbeiter) and her rule holds (server checks the level)" ([bool]("$r" -match 'ok=True')) "$r"
-    if ("$r" -match ' seen (team=\d+ level=3 rules=\S+ active=0 alarm=False)') {
+    Add-Result 'intelligence' "$label reaches worker level 4 (Arbeiter: Programmierbar) and her rule holds (server checks the level)" ([bool]("$r" -match 'ok=True')) "$r"
+    if ("$r" -match ' seen (team=\d+ level=4 rules=\S+ active=0 alarm=False porters=auto)') {
         $state = [regex]::Escape($Matches[1])
         $s = Get-Line $authority "^\[intel\] $state"
         Add-Result 'intelligence' "$authorityLabel has the same level, rules and active rules as $label" ([bool]$s) "$s"
@@ -1501,24 +1501,26 @@ function Test-Intelligence([string]$name, [string]$label, [string]$authority, [s
     }
 }
 
-# Worker intelligence levels 0-2 (0.30, Main.MpWorkerLevels): in the level-2 test world "Gewohnheit" is refused (not
-# needed); $label holds a new worker at "Nur Befehle" (WorkerMindCommand), sees it held at level 0 and idle in her mirror
-# and lets it go. The authority logs the same unit's mind changes and the world's start level 2.
+# Worker intelligence levels 0-2 (0.30, Main.MpWorkerLevels): in the level-2 test world "Arbeiter: Wiederholen" is refused (not
+# needed); $label holds a new worker at "Befehle" (WorkerMindCommand), sees it held at level 0 and idle in her mirror
+# and lets it go; makes it a carrier and sets the number of carriers (TransportCommand), seen in her mirror. The authority logs the same unit's mind changes and the world's start level 2.
 function Test-WorkerLevels([string]$name, [string]$label, [string]$authority, [string]$authorityLabel) {
     $r = Get-Line $name '^\[mp\] workerlevels: '
-    Add-Result 'workerlevels' "$label holds a worker at level 0 (Nur Befehle) and lets it go; Gewohnheit refused in a level-2 world" ([bool]("$r" -match 'ok=True')) "$r"
+    Add-Result 'workerlevels' "$label holds a worker at level 0 (Befehle) and lets it go; Wiederholen refused in a level-2 world" ([bool]("$r" -match 'ok=True')) "$r"
     if ("$r" -match 'unit #(\d+) held') {
         $id = $Matches[1]
-        $h = Get-Line $authority "^\[intel\] unit #$id mind=1 \(Nur Befehle\) level=0"
+        $h = Get-Line $authority "^\[intel\] unit #$id mind=1 \(Befehle\) level=0"
         Add-Result 'workerlevels' "$authorityLabel holds the same worker at level 0" ([bool]$h) "$h"
         $f = Get-Line $authority "^\[intel\] unit #$id mind=0 "
         Add-Result 'workerlevels' "$authorityLabel lets the worker use the village level again" ([bool]$f) "$f"
+        $p = Get-Line $authority "^\[transport\] unit #$id carrier=True"
+        Add-Result 'workerlevels' "$authorityLabel makes the same worker a carrier (role and number by command)" ([bool]$p) "$p"
     } else {
         Add-Result 'workerlevels' "$authorityLabel holds the same worker at level 0" $false "no unit in: $r"
         Add-Result 'workerlevels' "$authorityLabel lets the worker use the village level again" $false "no unit in: $r"
     }
     $st = Get-Line $authority '^\[intel\] world start level '
-    Add-Result 'workerlevels' "$authorityLabel runs the test world at start level 2 (default and older worlds)" ([bool]("$st" -match 'level 2$')) "$st"
+    Add-Result 'workerlevels' "$authorityLabel runs the test world at start level 2 (--mp-test)" ([bool]("$st" -match 'level 2$')) "$st"
 }
 
 # Script mods (0.18, Main.MpScripts / MpWatchScripts): $name asks the authority (debug command) to load the example mod

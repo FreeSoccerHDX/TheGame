@@ -103,6 +103,7 @@ public static class Program
         AudioTests.Register(Add); // 0.19: situation audio (music state, ambience layers, loop bundling)
         SaveWriterTests.Register(Add); // 0.20: asynchronous saving (capture on the main thread, background writer)
         WorkerLevelTests.Register(Add); // 0.30: worker intelligence levels 0-2 (stage 31)
+        TransportTests.Register(Add); // carriers
         WorkerResearchTests.Register(Add); // 0.36: worker intelligence as village research
         Playtest36HTests.Register(Add); // 0.36: research costs, scout raid, harvest, event sounds, store history
         FarSimTests.Register(Add); // 0.30: stage 28, far machines, stations, power networks and millers (S1/S2)

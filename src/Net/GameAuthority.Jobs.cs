@@ -320,6 +320,7 @@ public sealed partial class GameAuthority
     bool WorkplaceBlocked(Building b, BuildingDef def)
     {
         if (!TransportRules.Applies(def) || b.Storage == null) return false;
+        if (MineRules.IsMine(def) && MineVein(b) is { Share: > 0 } vein && VeinRules.ItemOf(vein.Kind) is { } ore && Room(b, ore) > 0) return false; // the ore can still be dug
         bool output = false;
         foreach (var s in b.Storage)
         {
