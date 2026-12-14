@@ -183,7 +183,7 @@ public partial class Main
             await LookAtFront38(K(), 10f, 24f);
             await Click38(K());
             await Wait(0.5);
-            if (_hud.Storage.BuildingId != kid) _world.Player.RaiseBuildingUsed(K()); // the smelter beside it can stand in the line of sight
+            if (_hud.Storage.BuildingId != kid) UseBuildingNow(K()); // the smelter beside it can stand in the line of sight
             await Wait(0.5);
             bool kilnUi = FuelSection.Last is { FuelsShown: false, Visible: true } sk && sk.BuildingId == kid;
             await Shot(dir, "smelt39_kiln_window");

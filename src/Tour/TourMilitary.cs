@@ -88,7 +88,7 @@ public partial class Main
 
             TourGrantWeapons(); // 0.34: every soldier costs a weapon from the stockpile (TourWeapons.cs)
             // 1) The Kaserne opens the troop window; "Ausbilden" queues two Krieger and a Speerträger (real clicks).
-            p.RaiseBuildingUsed(barracks);
+            UseBuildingNow(barracks);
             await Wait(0.4); // the cards are laid out
 
             var w = TroopWindow.Find(_hud);
@@ -109,12 +109,12 @@ public partial class Main
             await Shot(dir, "military_troop_window");
             GD.Print($"[auto] military: troop window open {open}, queue {queued} ('{w?.QueueText}'), paid {paid}, '{w?.PopulationText}' ok={open && queued == 3 && paid}");
 
-            // 2) Rally point: "Sammelpunkt setzen", then a right click on the ground.
+            // 2) Rally point: "Sammelpunkt setzen", then a left click on the ground.
             double rx = gx - 3.5, rz = gz - 12;
             if (open) Click(w.RallyRect.GetCenter());
             await Frames(3);
             bool pending = TroopWindow.PendingRally == barracks.Id && !w.IsOpen;
-            Click(Screen(rx, rz), MouseButton.Right);
+            Click(Screen(rx, rz));
             await Frames(6);
             bool rally = barracks.Troops?.Rally == true && Math.Abs(barracks.Troops.RallyX - rx) < 1.5 && Math.Abs(barracks.Troops.RallyZ - rz) < 1.5;
             GD.Print($"[auto] military: rally pending {pending}, set {rally} ({barracks.Troops?.RallyX:0.0}, {barracks.Troops?.RallyZ:0.0}) ok={pending && rally && TroopWindow.PendingRally == 0}");
@@ -122,7 +122,7 @@ public partial class Main
             // 3) The Schießstand trains two archers; the training time is skipped (debug), the soldiers come out.
             _world.TeleportPlayer(gx + 4, gz - 3.6); // in reach of the Schießstand (the authority checks it)
             await Wait(0.5);
-            p.RaiseBuildingUsed(range);
+            UseBuildingNow(range);
             await Wait(0.4);
             bool rangeOpen = w.IsOpen && w.BuildingId == range.Id;
             if (rangeOpen)
@@ -216,13 +216,15 @@ public partial class Main
             await Shot(dir, "military_after_fight");
             GD.Print($"[auto] military: {bandits.Count} bandits, engaged {engaged}, all dead {won}, arrows seen {_world.Buildings.ArrowsSeen - arrows0}, soldiers alive {alive}/5, xp {xp0} -> {xp1} ok={bandits.Count == 3 && engaged && won && _world.Buildings.ArrowsSeen > arrows0 && alive >= 3 && xp1 > xp0}");
 
-            // 7) T + right click: patrol.
+            // 7) T, a left click for the point, a right click to finish: patrol.
             var living = soldiers.Where(u => _session.Units.Get(u.Id) != null).Select(u => u.Id).ToList();
             units.Select(living);
             await Frames(2);
             PressKey(Key.T);
             await Frames(3);
             bool patrolMode = units.PatrolMode;
+            Click(Screen(mx + 10, mz));
+            await Frames(3);
             Click(Screen(mx + 10, mz), MouseButton.Right);
             await Frames(4);
             bool patrol = living.All(id => _session.Units.Get(id)?.Order == UnitOrder.Patrol);

@@ -7,7 +7,7 @@ namespace Gnomeworks.World;
 
 /// <summary>
 /// 0.40: the cave mouths are used like buildings: the mouse over the rock arch lights it up and shows its name and the key,
-/// a click sends the hero there and he goes in by himself when he arrives. Any other order on the way (movement keys, a
+/// a right click sends the hero there and he goes in by himself when he arrives. Any other order on the way (movement keys, a
 /// click somewhere else, an attack) cancels that. Before, only a circle of 70 pixels around one point of the mouth took
 /// the click, nothing showed it, and the hero still went in when he passed the mouth on the way somewhere else.
 /// Inside a cave nothing changed (movement keys only).
@@ -94,11 +94,11 @@ public partial class CaveView
 
     (string Id, string Title, string Detail)? HoverMouth(Vector2 screen)
     {
-        if (_view.Player is not { } p || !p.TakesOrders || PickMouth(screen) is not { } s || MouthCovered(screen)) return null;
-        return ($"cave:{s.Id}", CaveRules.Label(s.Id, _session?.Caves?.Get(s.Id)), $"{PlayerCharacter.InteractLabel}: Höhle betreten");
+        if (_view.Player is not { } p || PickMouth(screen) is not { } s || MouthCovered(screen)) return null;
+        return ($"cave:{s.Id}", CaveRules.Label(s.Id, _session?.Caves?.Get(s.Id)), p.CommandLine("Höhle betreten"));
     }
 
-    /// <summary>The click on a mouth: the hero drops what he does, walks there and goes in.</summary>
+    /// <summary>The right click on a mouth: the hero drops what he does, walks there and goes in.</summary>
     bool ClickMouth(Vector2 screen)
     {
         var p = _view.Player;

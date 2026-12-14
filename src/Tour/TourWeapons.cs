@@ -326,7 +326,7 @@ public partial class Main
                 bool queued = (barracks.Troops?.Queue.Count ?? 0) == q0 + 1;
                 int swords1 = _session.Village.Count(team, GearRules.Sword);
                 if (!queued) GD.Print($"[auto] weapons: training refused: {string.Join(" | ", notices.Skip(n0))}");
-                p.RaiseBuildingUsed(barracks);
+                UseBuildingNow(barracks);
                 await Wait(0.5);
                 var tw = TroopWindow.Find(_hud);
                 await Shot(dir, "weapons_troops");

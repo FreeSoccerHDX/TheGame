@@ -206,9 +206,9 @@ public static class VillageRules
     public static bool IsWell(BuildingDef def) => def?.Id == Well;
     public const string TextDrinkAtWell = "Du trinkst am Brunnen …";
     /// <summary>0.31: the town centre refers to the well once the village has one.</summary>
-    public const string TextUseWell = "Getrunken wird am Brunnen: Linksklick auf den Brunnen";
+    public const string TextUseWell = "Getrunken wird am Brunnen: Rechtsklick auf den Brunnen";
     /// <summary>0.31: the hero does not work at the well (only workers do).</summary>
-    public const string TextWellNoWork = "Am Brunnen schöpfen nur Arbeiter – Linksklick auf den Brunnen zum Trinken";
+    public const string TextWellNoWork = "Am Brunnen schöpfen nur Arbeiter – Rechtsklick auf den Brunnen zum Trinken";
 
     /// <summary>
     /// 0.31: may the hero drink at the town centre? Only while his team has no finished well (the start, older worlds

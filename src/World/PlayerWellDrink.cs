@@ -5,7 +5,7 @@ using Gnomeworks.Net;
 
 namespace Gnomeworks.World;
 
-// 0.31: drinking at a well. A left click on a finished well walks the hero there (StartUsing); Main sends a
+// 0.31: drinking at a well. A right click on a finished well walks the hero there (StartUsing); Main sends a
 // TownDrinkCommand for the well (MainWell.cs) and the authority raises the water over a few seconds for free
 // (GameAuthority.TownCentre.cs). Meanwhile the figure stands at the well with a short drinking gesture and the HUD
 // shows "Trinkt am Brunnen" with the water as the bar. Moving ends it (stop command); the authority ends it when full,

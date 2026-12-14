@@ -81,7 +81,7 @@ public partial class Main
                     if (inv[i].Item is "item.stone_axe" or "item.stone_pickaxe") spareTools += inv[i].Count;
                     expect[inv[i].Item] = expect.GetValueOrDefault(inv[i].Item) + inv[i].Count;
                 }
-            p.RaiseBuildingUsed(tc);
+            UseBuildingNow(tc);
             await Frames(3);
             var window = VillageWindow.Find(_hud);
             bool opened = window != null && window.IsOpen && window.BuildingId == tc.Id && window.CanTrain;
@@ -157,14 +157,14 @@ public partial class Main
             GD.Print($"[auto] village: storehouse site #{site?.Id} '{problem}', site {isSite}, scaffold shown {siteModel}, wood stockpile {wood0} -> {store.Count(team, Wood)}, inventory wood {invWood0} -> {inv.Count(Wood)} ok={isSite && siteModel}");
             if (site == null) return;
 
-            // 5) The hero finishes it: a real click on the site walks there and works.
+            // 5) The hero finishes it: a real right click on the site walks there and works.
             var siteScreen = CellScreen(lagerDef, site.X, site.Z, site.Rotation, 0.4f);
             p.AimOverride = siteScreen;
             await Wait(0.25);
             string hover = p.HoverTitle;
             p.AimOverride = null;
             int cycles0 = HeroBuildCycles;
-            Click(siteScreen);
+            Click(siteScreen, MouseButton.Right);
             await Wait(4.0);
             float mid = VillageRules.Progress(_session.Buildings.Get(site.Id) ?? site, lagerDef);
             bool working = p.IsBuilding && _world.Buildings.SiteBarValue(site.Id) is > 0f; // 0.13: hammering, progress on the bar above the site
@@ -269,7 +269,7 @@ public partial class Main
             GD.Print(Inv($"[mp] village start: town centre #{tc.Id} {tc.GetFootprint().DistanceTo(p.WorldX, p.WorldZ):0.0} m away, inv={InventoryText(inv.ToData())}, {VillageText(store)}"));
 
             // Walk to the town centre (click on it): its window opens.
-            p.StartUsing(tc);
+            p.WalkToAndOpen(tc);
             await WaitFor(() => !InGame || VillageWindow.Find(_hud) is { IsOpen: true } w && w.BuildingId == tc.Id, 60);
             var window = VillageWindow.Find(_hud);
             if (!InGame || window == null || !window.IsOpen)

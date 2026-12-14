@@ -39,7 +39,7 @@ public partial class PlayerCharacter : Node3D
     public Vector2? AimOverride { get; set; }
     /// <summary>
     /// Build mode (stage 20, set by the build menu): while not null, world clicks and keys go to
-    /// this handler first (true = consumed); gathering clicks and hover are off.
+    /// this handler first (true = consumed); commands and hover are off.
     /// </summary>
     public Func<InputEvent, bool> BuildInput { get; set; }
     /// <summary>Worker selection and orders (0.11, UnitView): world clicks and keys go here after build mode (true = consumed).</summary>
@@ -47,22 +47,15 @@ public partial class PlayerCharacter : Node3D
     /// <summary>True while the build menu places or removes buildings (no gathering hover or clicks).</summary>
     public bool InBuildMode => BuildInput != null;
 
-    /// <summary>
-    /// 0.34: the hero is selected in the free camera (a left click on him, UnitControl): right click lets him walk and left
-    /// click on a tree, pile or building lets him act there, while WASD still moves the camera. Cleared when the free camera ends.
-    /// </summary>
-    public bool FreeCamSelected { get; set; }
     /// <summary>0.34: "Sprinten: Umschalten" is on and the sprint key was pressed (sprints whenever he can).</summary>
     public bool SprintLatched { get; private set; }
     /// <summary>0.34: the hero runs at sprint speed this frame (tests).</summary>
     public bool Sprinting { get; private set; }
 
-    /// <summary>0.40: <see cref="HeroOrders"/> for other parts (cave mouths).</summary>
-    public bool TakesOrders => HeroOrders;
-    /// <summary>0.34: own hero orders (walk, act) are allowed: not in the free camera unless the hero is selected there.</summary>
-    bool HeroOrders => _view.Rig?.FreeMode != true || FreeCamSelected;
-    /// <summary>0.16: "interact" on world objects of other parts (cave entrances) before the worker selection (true = consumed).</summary>
+    /// <summary>"select" in a cave on the exit or the chest (CaveView), before everything else (true = consumed).</summary>
     public Func<Vector2, bool> WorldInteract { get; set; }
+    /// <summary>The hero's right click on world objects of other parts (cave mouths; true = consumed).</summary>
+    public Func<Vector2, bool> WorldCommand { get; set; }
 
     WorldView _view;
     WorldGenerator _gen;
@@ -318,10 +311,8 @@ public partial class PlayerCharacter : Node3D
 
         sprint = ReadSprint();
         Vector2 wish = Vector2.Zero;
-        // Free camera (0.13): WASD pans the camera, the hero does not follow the keys. 0.34: a walk he already has (or
-        // one given with the hero selected in the free camera) goes on, also after the free camera ends.
+        // Free camera: WASD pans the camera, the hero does not follow the keys; a walk he has goes on.
         bool free = _view.Rig?.FreeMode == true;
-        if (free && !FreeCamSelected) _clickHeld = false;
         Vector2 move = free ? Vector2.Zero : Input.GetVector("move_left", "move_right", "move_forward", "move_back");
         if (move != Vector2.Zero)
         {
@@ -337,11 +328,12 @@ public partial class PlayerCharacter : Node3D
 
         if (_clickHeld)
         {
-            // Holding "move_to" keeps following the cursor.
-            if (!Input.IsActionPressed("move_to") || InCave) _clickHeld = false; // 0.38.1: not on into a cave
+            // Holding "command" keeps following the cursor.
+            if (!Input.IsActionPressed("command") || InCave) _clickHeld = false; // 0.38.1: not on into a cave
             else if ((_repick -= delta) <= 0)
             {
                 _repick = 0.1;
+                StopDrinking(); // held on water: he follows the pointer instead of drinking
                 PickTarget(GetViewport().GetMousePosition(), false);
             }
         }
@@ -489,7 +481,7 @@ public partial class PlayerCharacter : Node3D
             GetViewport().SetInputAsHandled();
             return;
         }
-        if (WorldInteract != null && HeroOrders && Ship == null && e.IsActionPressed("interact") && WorldInteract(ScreenOf(e))) // 0.16: cave entrances, exits, chests
+        if (InCave && WorldInteract != null && e.IsActionPressed("select") && WorldInteract(ScreenOf(e))) // exits and chests
         {
             GetViewport().SetInputAsHandled();
             return;
@@ -499,53 +491,30 @@ public partial class PlayerCharacter : Node3D
             GetViewport().SetInputAsHandled();
             return;
         }
-        if (!HeroOrders && e.IsActionPressed("interact") && FreeCameraUse != null && !InCave && FreeCameraUse(PickBuilding(ScreenOf(e)))) // 0.40: "Gedankenlenkung" works in the free camera too
-        {
-            GetViewport().SetInputAsHandled();
-            return;
-        }
         if (Ship != null) // 0.40
         {
             AboardInput(e);
             return;
         }
-        if (!HeroOrders) return; // free camera (0.13): no own orders for the hero (worker orders above still work); 0.34: unless he is selected
-        if (e.IsActionPressed("move_to") && InCave)
+        if (e.IsActionPressed("command"))
         {
-            // 0.38.1 (user decision): in a cave (first person) the hero walks with the movement keys only.
-            Warn(TextCaveWalk, false);
-            GetViewport().SetInputAsHandled();
-        }
-        else if (e.IsActionPressed("move_to"))
-        {
-            // Walk there (holding keeps following the cursor); cancels gathering and pickup.
-            StopGathering();
-            StopPickup();
-            StopDrinking();
-            StopUsing();
-            StopPullSapling(); // 0.34 (PlayerSaplingPull.cs)
-            StopAttack(); // 0.40: before, the chase took the new target over again
-            if (ClickPortal(ScreenOf(e))) // 0.40: an own portal: into its gate (PlayerGate.cs)
+            if (InCave) Warn(TextCaveWalk, false); // first person: he walks with the movement keys only
+            else
             {
-                GetViewport().SetInputAsHandled();
-                return;
+                var keys = e as InputEventWithModifiers;
+                Command(ScreenOf(e), keys?.AltPressed == true, keys?.ShiftPressed == true);
             }
-            PickTarget(ScreenOf(e), true);
-            _clickHeld = true;
-            _repick = 0.15;
             GetViewport().SetInputAsHandled();
         }
-        else if (e.IsActionPressed("jump"))
+        else if (e.IsActionPressed("jump") && _view.Rig?.FreeMode != true)
         {
             Jump();
             GetViewport().SetInputAsHandled();
         }
-        else if (e.IsActionPressed("interact"))
+        else if (InCave && e.IsActionPressed("select")) // outside, "select" belongs to the selection (UnitControl.cs)
         {
-            // Item pile: go there and pick it up; tree or rock: go there and gather it; water: go there
-            // and drink; building: go there and use it.
             _hoverTimer = 0;
-            if (!BeginPullHold(ScreenOf(e))) Interact(ScreenOf(e)); // 0.34: held on a sapling: pull it (PlayerSaplingPull.cs)
+            Interact(ScreenOf(e));
             GetViewport().SetInputAsHandled();
         }
     }
@@ -553,10 +522,11 @@ public partial class PlayerCharacter : Node3D
     public override void _Input(InputEvent e)
     {
         // Releases are seen even over the UI, so a held button never sticks.
-        if (e.IsActionReleased("move_to")) _clickHeld = false;
+        if (e.IsActionReleased("command")) _clickHeld = false;
     }
 
-    Vector2 ScreenOf(InputEvent e) => e is InputEventMouse m ? m.Position : AimOverride ?? GetViewport().GetMousePosition();
+    /// <summary>Where an input event points: its own position, else the test aim or the mouse.</summary>
+    public Vector2 ScreenOf(InputEvent e) => e is InputEventMouse m ? m.Position : AimOverride ?? GetViewport().GetMousePosition();
 
     static MeshInstance3D CreateMarker()
     {

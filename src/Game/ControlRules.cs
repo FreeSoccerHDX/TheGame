@@ -4,15 +4,13 @@ using System.Linq;
 
 namespace Gnomeworks.Game;
 
-/// <summary>What a right click ("move_to") on the world does (0.15, <see cref="ControlRules.RouteRightClick"/>).</summary>
+/// <summary>Who a right click ("command") on the world speaks to (<see cref="ControlRules.RouteRightClick"/>).</summary>
 public enum RightClickRoute
 {
-    /// <summary>Nothing (free camera without a selection).</summary>
-    None,
-    /// <summary>The selected workers get an order.</summary>
-    OrderWorkers,
-    /// <summary>The hero walks there.</summary>
-    HeroWalk,
+    /// <summary>The selected units get an order.</summary>
+    Units,
+    /// <summary>The hero gets it.</summary>
+    Hero,
 }
 
 /// <summary>How a build preview looks (0.15): green = fine, orange = fine but the hero walks there first, red = blocked.</summary>
@@ -31,7 +29,7 @@ public sealed record PlacementFeedback(PlacementLook Look, IReadOnlyList<string>
 }
 
 /// <summary>
-/// Pure rules of the 0.15 controls: who gets a right click (selected workers or the hero), the compass's
+/// Pure rules of the 0.15 controls: who gets a right click (selected units or the hero), the compass's
 /// rotation steps, the look of a placement preview (too far = orange, real blockers = red) and the time
 /// display of a running age advance.
 /// </summary>
@@ -40,15 +38,11 @@ public static class ControlRules
     // ---------------------------------------------------------------- right click
 
     /// <summary>
-    /// Right click on the world: with selected workers it orders them (unless <paramref name="heroOverride"/>,
-    /// Alt held, lets the hero walk anyway); without a selection the hero walks, except in the free camera
-    /// where the hero stands still – 0.34: unless he was selected there (<paramref name="heroSelected"/>, a click on him).
+    /// A right click commands what is selected: the units if any are, otherwise the hero – also in the free camera.
+    /// <paramref name="heroOnly"/> (Alt held): the hero although units are selected.
     /// </summary>
-    public static RightClickRoute RouteRightClick(int selected, bool freeCamera, bool heroOverride, bool heroSelected = false)
-    {
-        if (selected > 0 && !heroOverride) return RightClickRoute.OrderWorkers;
-        return freeCamera && !heroSelected ? RightClickRoute.None : RightClickRoute.HeroWalk;
-    }
+    public static RightClickRoute RouteRightClick(int selected, bool heroOnly) =>
+        selected > 0 && !heroOnly ? RightClickRoute.Units : RightClickRoute.Hero;
 
     // ---------------------------------------------------------------- compass
 

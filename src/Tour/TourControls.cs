@@ -115,7 +115,7 @@ public partial class Main
             Click(GroundScreen(gx, gz), MouseButton.Right);
             await Frames(3);
             var order = units.LastOrder;
-            bool ordered = units.LastRoute == RightClickRoute.OrderWorkers && order is { Order: UnitOrder.Move } && order.Units.Count == 2
+            bool ordered = units.LastRoute == RightClickRoute.Units && order is { Order: UnitOrder.Move } && order.Units.Count == 2
                            && Math.Abs(order.X - gx) < 1.5 && Math.Abs(order.Z - gz) < 1.5;
             bool heroStayed = !p.HasTarget;
             await Wait(0.8);
@@ -126,7 +126,7 @@ public partial class Main
             // Alt+right click: the hero walks despite the selection.
             ClickMod(GroundScreen(hx + 3, hz + 4), MouseButton.Right, alt: true);
             await Frames(3);
-            bool altWalk = units.LastRoute == RightClickRoute.HeroWalk && p.HasTarget && units.Selected.Count == 2;
+            bool altWalk = units.LastRoute == RightClickRoute.Hero && p.HasTarget && units.Selected.Count == 2;
             p.ClearTarget();
             // Esc deselects (no pause menu).
             PressKey(Key.Escape);
@@ -135,7 +135,7 @@ public partial class Main
             // Without a selection a right click walks the hero.
             Click(GroundScreen(hx - 2, hz + 5), MouseButton.Right);
             await Frames(3);
-            bool heroWalks = units.LastRoute == RightClickRoute.HeroWalk && p.HasTarget;
+            bool heroWalks = units.LastRoute == RightClickRoute.Hero && p.HasTarget;
             p.ClearTarget();
             await Wait(0.3);
             // A click on empty ground deselects.
@@ -385,7 +385,7 @@ public partial class Main
             }
             WorldClick(units, GroundScreen(gx, gz), MouseButton.Right);
             await Frames(3);
-            bool routed = units.LastRoute == RightClickRoute.OrderWorkers && units.LastOrder?.Order == UnitOrder.Move;
+            bool routed = units.LastRoute == RightClickRoute.Units && units.LastOrder?.Order == UnitOrder.Move;
             bool heroStays = !p.HasTarget;
             bool arrived = await WaitFor(() => !InGame || mine.All(u => _session.Units.Get(u.Id) is { } w && Math.Abs(w.X - gx) + Math.Abs(w.Z - gz) < 4), 12);
             if (!InGame) return;

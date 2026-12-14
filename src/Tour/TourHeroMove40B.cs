@@ -100,9 +100,9 @@ public partial class Main
             await Frames(3);
             GD.Print($"[auto] caveclick40: hover: {string.Join("; ", notes)} ok={hover}");
 
-            // 2) A click: he walks there and goes in by himself.
+            // 2) A right click: he walks there and goes in by himself.
             var at = Aim(1.6f, 0.4f);
-            Click(at);
+            Click(at, MouseButton.Right);
             await Frames(2);
             bool walking = p.HasTarget && _caveView.WalkingTo == site.Id;
             var w = await Watch40(() => site.Contains(p.WorldX, p.WorldZ), 15);
@@ -111,7 +111,7 @@ public partial class Main
 
             // 3) A movement key cancels, 4) a right click beside the mouth as well - even when he passes close by.
             await Back();
-            Click(Aim(1.6f, 0.4f));
+            Click(Aim(1.6f, 0.4f), MouseButton.Right);
             await Wait(0.6);
             Input.ActionPress("move_right");
             await Wait(0.3);
@@ -120,7 +120,7 @@ public partial class Main
             await Wait(3);
             bool stayed = !site.Contains(p.WorldX, p.WorldZ) && !p.HasTarget;
             await Back();
-            Click(Aim(1.6f, 0.4f));
+            Click(Aim(1.6f, 0.4f), MouseButton.Right);
             await Wait(0.6);
             var past = _caveView.MouthPoint(site.Id).Value;
             double px = site.EntranceX + fx * 1.6, pz = site.EntranceZ + fz * 1.6; // right in front of the mouth
@@ -132,16 +132,15 @@ public partial class Main
             bool stayed2 = !site.Contains(p.WorldX, p.WorldZ);
             GD.Print($"[auto] caveclick40: cancelled by a movement key {cancelled} (stays outside {stayed}), by another walk target {cancelled2} (stays outside {stayed2}) ok={cancelled && stayed && cancelled2 && stayed2}");
 
-            // 5) The cursor and the free camera: no hero order, no highlight.
+            // 5) The free camera: a right click commands the hero there too, so the mouth lights up.
             await Back();
             rig.SetFreeMode(true);
-            p.FreeCamSelected = false;
             p.AimOverride = Aim(0f, 0f);
             await Wait(0.3);
-            bool free = p.HoverPlace == null;
+            bool free = p.HoverPlace == $"cave:{site.Id}";
             rig.SetFreeMode(false);
             await Wait(0.3);
-            GD.Print($"[auto] caveclick40: free camera without the hero selected: no highlight {free} ok={free}");
+            GD.Print($"[auto] caveclick40: free camera: highlighted as well {free} ok={free}");
         }
         catch (Exception e)
         {

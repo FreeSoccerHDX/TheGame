@@ -242,7 +242,7 @@ public partial class Main
             void Use(Building b)
             {
                 _world.TeleportPlayer(hx, hz);
-                OnBuildingUsed(_session.Buildings.Get(b.Id));
+                UseBuildingNow(_session.Buildings.Get(b.Id));
             }
             if (chest != null) menus.Add(("Truhe", () => { Use(chest); return Task.CompletedTask; }, () => _hud.Storage.PanelRect));
             if (bench != null) menus.Add(("Werkbank", () => { Use(bench); return Task.CompletedTask; }, () => StationWindow.Find(_hud)?.PanelRect ?? new Rect2()));

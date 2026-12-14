@@ -103,14 +103,15 @@ public partial class Main
             await Shot(dir, "free_camera");
             GD.Print(Inv($"[auto] map: Z free camera {freeOn}, WASD moved the camera {camMoved:0.0} m and the hero {heroMoved:0.00} m, badge '{badge?.Text}' ok={freeOn && camMoved > 8 && heroMoved < 0.05 && badgeShown}"));
 
-            // Right click: without a selection the hero stays; with a selected worker it is an order.
+            // Right click: without a selection the hero goes there; with a selected worker it is an order.
             var cam = rig.Camera;
             double gx = _world.FocusWorldX + 3, gz = _world.FocusWorldZ + 2;
             var ground = cam.UnprojectPosition(new Vector3((float)(gx - _world.OriginX), Mathf.Max(p.GroundAt(gx, gz), 0f), (float)(gz - _world.OriginZ)));
             units.Select(null);
             Click(ground, MouseButton.Right);
             await Wait(0.5);
-            bool heroStays = !p.HasTarget && Dist(hx, hz, p.WorldX, p.WorldZ) < 0.05;
+            bool heroGoes = p.HasTarget || Dist(hx, hz, p.WorldX, p.WorldZ) > 0.3;
+            p.ClearTarget();
             bool ordered = false;
             if (wid > 0)
             {
@@ -123,7 +124,7 @@ public partial class Main
                 ordered = order != null && !ReferenceEquals(order, before) && order.Units.Contains(wid);
                 units.Select(null);
             }
-            GD.Print($"[auto] map: right click without selection keeps the hero {heroStays}, with a worker selected gives an order {ordered} ok={heroStays && ordered}");
+            GD.Print($"[auto] map: right click without selection sends the hero {heroGoes}, with a worker selected gives an order {ordered} ok={heroGoes && ordered}");
 
             // The camera stays within the free range around the hero.
             Input.ActionPress("move_right");

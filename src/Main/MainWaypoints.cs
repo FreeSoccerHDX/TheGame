@@ -79,7 +79,7 @@ public partial class Main
     bool CanEditWaypoint(Waypoint w) =>
         w != null && (w.Owner == GameSettings.Current.PlayerId || (w.Share != WaypointShare.Me && w.Team == VillageRules.LocalTeam));
 
-    /// <summary>Using a built marker post opens its waypoint (Main.OnBuildingUsed).</summary>
+    /// <summary>Using a built marker post opens its waypoint (Main.OpenBuildingWindow).</summary>
     void OpenWaypointOfBuilding(long buildingId)
     {
         var w = _wpView.OfBuilding(buildingId);

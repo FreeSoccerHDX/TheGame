@@ -48,7 +48,7 @@ public partial class Main
                 foreach (var button in new[] { MouseButton.Right, MouseButton.Middle })
                 foreach (bool pressed in new[] { true, false })
                 {
-                    // The hero's own handler consumes "move_to", so the probe listens in front of him (last child first).
+                    // The hero's own handler consumes "command", so the probe listens in front of him (last child first).
                     var probe = new ClickProbe();
                     GetTree().Root.AddChild(probe);
                     var e = new InputEventMouseButton { ButtonIndex = button, Pressed = pressed, Position = new Vector2(220f, 160f), GlobalPosition = new Vector2(220f, 160f) };

@@ -65,7 +65,7 @@ public partial class Main
                 return;
             }
             await Frames(3);
-            p.StartUsing(forester);
+            p.WalkToAndOpen(forester);
             bool winOpen = await WaitFor(() => _hud.Storage.IsOpen && _hud.Storage.BuildingId == forester.Id, 10);
             await Wait(0.4);
             var sec = BuildingSettingsSection.Last;
@@ -87,7 +87,7 @@ public partial class Main
             foreach (var cc in StoreRules.Cost(StoreRules.KindCapacity, StoreRules.CapacityLevel(tc) + 1, tdef)) _authority.VillageDeposit(team, cc.Item, cc.Amount + 5);
             _world.TeleportPlayer(tf.CenterX, tf.Z0 - 2.5);
             await Frames(3);
-            p.StartUsing(tc);
+            p.WalkToAndOpen(tc);
             var vw = await WaitFor(() => VillageWindow.Find(_hud) is { IsOpen: true }, 10) ? VillageWindow.Find(_hud) : null;
             vw?.ShowTab(VillageWindow.TabStock);
             await Wait(0.5);

@@ -10,14 +10,14 @@ namespace Gnomeworks.World;
 
 /// <summary>
 /// Gathering (concept 6.8) and picking up items for the player character.
-/// "interact" (left mouse by default) on a tree or rock walks there and works on it until it
-/// is used up; on an item pile it walks there and picks it up. WASD or "move_to" (right mouse)
+/// A command on a tree or rock (PlayerCommand.cs) walks there and works on it until it
+/// is used up; on an item pile it walks there and picks it up. WASD or another command
 /// cancels. Every swing yields one unit at the strike of the animation; drops go into the
 /// inventory, what does not fit lands in an item pile. Piles within the pickup radius are also
-/// collected automatically, except one the player has just dropped. "interact" on water walks
+/// collected automatically, except one the player has just dropped. On water it walks
 /// to the shore (or swims) until the point is within drinking reach and takes a sip
-/// (roadmap stage 19). "interact" on a building walks next to it and raises
-/// <see cref="BuildingUsed"/> (stage 20; Main opens the chest or the station's crafting window).
+/// (roadmap stage 19). On a building it walks next to it and raises
+/// <see cref="BuildingUsed"/> (stage 20; Main lets the hero do there what fits).
 /// In build mode (<see cref="InBuildMode"/>) there is no hover and no gathering click.
 /// </summary>
 /// <remarks>
@@ -101,7 +101,7 @@ public partial class PlayerCharacter
     /// <summary>A node is being approached or worked on.</summary>
     public bool IsGathering => _job != null;
     /// <summary>Standing at the node and swinging the tool.</summary>
-    public bool IsWorking => _working || _pullHold != null; // 0.34: the hold on a sapling shows the work bar too (PlayerSaplingPull.cs)
+    public bool IsWorking => _working;
     public ResourceNode GatherTarget => _job;
     /// <summary>Item pile the player walks to for pickup, or null.</summary>
     public ItemPile PickupTarget => _pileJob;
@@ -118,8 +118,6 @@ public partial class PlayerCharacter
     public Func<Vector2, (string Id, string Title, string Detail)?> WorldHover { get; set; }
     /// <summary>0.40: the thing <see cref="WorldHover"/> found under the mouse cursor ("cave:3"), or null.</summary>
     public string HoverPlace { get; private set; }
-    /// <summary>0.40: the label of the "interact" key for hover texts of other parts.</summary>
-    public static string InteractLabel => BindingLabel("interact");
     /// <summary>Building under the mouse cursor (no pile in front of it), or null.</summary>
     public Building HoverBuilding => _hoverBuilding;
     /// <summary>The building the player walks to in order to use it, or null.</summary>
@@ -147,23 +145,36 @@ public partial class PlayerCharacter
     public event Action<string, int> ItemsGained;
     /// <summary>Short message for the player; true = warning.</summary>
     public event Action<string, bool> Notice;
-    /// <summary>The player walked up to a clicked building and uses it (Main opens storage or crafting). Stage 20.</summary>
+    /// <summary>The hero arrived at the building he was sent to (Main lets him build, work, deliver … there).</summary>
     public event Action<Building> BuildingUsed;
     internal void RaiseBuildingUsed(Building building)
     {
         BuildingUseCount++;
-        // 0.36: Shift + click on a damaged building repairs it instead of using it (Main.VillageBuildingUsed).
+        // Shift + right click on a damaged building repairs it before anything else (Main.OnBuildingUsed).
         RepairClick = _repairUseId != 0 && building != null && _repairUseId == building.Id && DefenseRules.NeedsRepair(building);
         _repairUseId = 0;
+        OpensOnArrival = _openUseId != 0 && building != null && _openUseId == building.Id;
+        _openUseId = 0;
         BuildingUsed?.Invoke(building);
         RepairClick = false;
+        OpensOnArrival = false;
     }
 
-    long _repairUseId;
-    /// <summary>0.36: true while BuildingUsed runs for a Shift-click on a damaged building: the hero repairs it.</summary>
+    long _repairUseId, _openUseId;
+    /// <summary>True while BuildingUsed runs for a Shift + right click on a damaged building: the hero repairs it.</summary>
     public bool RepairClick { get; private set; }
+    /// <summary>True while BuildingUsed runs for <see cref="WalkToAndOpen"/>.</summary>
+    public bool OpensOnArrival { get; private set; }
 
-    /// <summary>0.36: walks to a damaged building and repairs it (Shift + click; tests). False = nothing to repair.</summary>
+    /// <summary>Scripts and tests: the hero walks there and the window opens (a player: right click, then left click).</summary>
+    public bool WalkToAndOpen(Building building)
+    {
+        if (!StartUsing(building)) return false;
+        _openUseId = building.Id;
+        return true;
+    }
+
+    /// <summary>Walks to a damaged building and repairs it (Shift + right click). False = nothing to repair.</summary>
     public bool StartRepair(Building building)
     {
         if (!DefenseRules.NeedsRepair(building) || !StartUsing(building)) return false;
@@ -208,26 +219,15 @@ public partial class PlayerCharacter
 
     // ---------------------------------------------------------------- public control
 
-    /// <summary>0.34: set by Main; true = the building was used from afar (no walk). Null = always walk.</summary>
-    public Func<Building, bool> RemoteUse { get; set; }
-    /// <summary>0.40: set by Main; left click on a building in the free camera while the hero is not selected, true = handled.</summary>
-    public Func<Building, bool> FreeCameraUse { get; set; }
     /// <summary>0.34 "Gedankenlenkung": true = no build reach (tear-down hover is never blocked by distance).</summary>
     public Func<bool> NoReachLimit { get; set; }
 
-    /// <summary>"interact" at a screen position: an item pile is picked up, a building used, a tree or rock gathered, water drunk.</summary>
+    /// <summary>"select" in a cave (first person): strike or pick up what is under the crosshair.</summary>
     public bool Interact(Vector2 screen)
     {
         if (_session == null) return false;
-        var pile = PickPile(screen);
-        if (pile != null) return StartPickup(pile);
-        var building = PickBuilding(screen);
-        if (building != null && Input.IsKeyPressed(Key.Shift) && DefenseRules.NeedsRepair(building)) return StartRepair(building); // 0.36: Shift + click repairs
-        if (building != null && !DefenseRules.Wrecked(building) && RemoteUse?.Invoke(building) == true) return true; // 0.34 "Gedankenlenkung": a far building opens its research or upgrade at once
-        if (building != null) return CanUse(building) && StartUsing(building); // 0.13: nothing to use: no walk
-        var node = PickNode(screen);
-        if (node != null) return StartGathering(node);
-        return PickWater(screen, out double wx, out double wz) && StartDrinking(wx, wz);
+        if (PickPile(screen) is { } pile) return StartPickup(pile);
+        return PickNode(screen) is { } node && StartGathering(node);
     }
 
     /// <summary>
@@ -273,6 +273,7 @@ public partial class PlayerCharacter
         StopDrinking();
         if (HasTarget) ClearTarget(); // 0.40: not first to where an earlier click sent him
         _walkingOut = false;
+        _repairUseId = _openUseId = 0;
         _useId = building.Id;
         _useTries = 0;
         return true;
@@ -368,7 +369,7 @@ public partial class PlayerCharacter
     /// <summary>"Kiste – öffnen", "Werkbank – herstellen", "Lagerfeuer – kochen"; null = nothing to use (0.13, BuildingUseRules).</summary>
     public static string UseVerb(BuildingDef def) => BuildingUseRules.Verb(def);
 
-    /// <summary>0.13: a click on the building does something (a site to build, a window to open).</summary>
+    /// <summary>The building takes a click: something to hammer on or a window to open.</summary>
     public static bool CanUse(Building b) => b != null && (b.Construction != null || DefenseRules.HeroRepairs(b) || b.Upgrade != null || DemolishRules.Running(b) || BuildingUseRules.OpensWindow(BuildingDatabase.Get(b.Def))); // 0.34: tear-down; 0.13: work buildings; 0.31: towers; 0.38: houses, Holzfällerhütte (BuildingUseRules.InfoWindow)
 
     void DescribeBuilding(Building b)
@@ -380,14 +381,14 @@ public partial class PlayerCharacter
             if (DemolishRules.Running(b)) // 0.34: a second click stops the tear-down
             {
                 HoverTitle = $"{name} – wird abgerissen ({(int)(DemolishRules.Progress(b, def) * 100)} %)";
-                HoverDetail = $"{BindingLabel("interact")}: Abriss abbrechen (nichts geht verloren)";
+                HoverDetail = $"{BindingLabel("select")}: Abriss abbrechen (nichts geht verloren)";
                 HoverBlocked = false;
                 return;
             }
             if (DemolishWaits?.Invoke(b.Id) == true) // 0.39: the hero is on his way
             {
                 HoverTitle = $"{name} – der Held reißt es gleich ab";
-                HoverDetail = $"{BindingLabel("interact")}: doch nicht abreißen";
+                HoverDetail = $"{BindingLabel("select")}: doch nicht abreißen";
                 HoverBlocked = false;
                 return;
             }
@@ -396,87 +397,11 @@ public partial class PlayerCharacter
             HoverBlocked = NoReachLimit?.Invoke() != true && !BuildRules.InReach(b.GetFootprint(def), WorldX, WorldZ);
             string refund = def == null ? "" : string.Join(", ", BuildPriceRules.Refund(b, def).Select(c => $"{c.Amount} {ItemDatabase.NameOf(c.Item)}"));
             HoverDetail = HoverBlocked ? $"{ControlRules.TextFarWalk} und reißt es ab" // 0.39
-                : $"{BindingLabel("interact")} zum Abreißen" + (b.Construction == null ? $" · dauert {DemolishRules.Seconds(def):0} s Arbeit" : "")
+                : $"{BindingLabel("select")} zum Abreißen" + (b.Construction == null ? $" · dauert {DemolishRules.Seconds(def):0} s Arbeit" : "")
                 + (refund.Length > 0 ? $" · zurück{(b.Construction == null ? " bei 100 %" : "")}: {refund}" : ""); // 0.34: tear-down takes time
             return;
         }
-        if (DemolishRules.Running(b)) // 0.34: torn down: the hero helps
-        {
-            HoverBlocked = Swimming;
-            HoverTitle = $"{name} – {DemolishRules.TextBar} {(int)(DemolishRules.Progress(b, def) * 100)} %";
-            HoverDetail = Swimming ? GameAuthority.TextInWater
-                : _buildSite == b.Id ? "Du reißt hier mit ab · Arbeiter mit „Bauen“ helfen"
-                : $"{BindingLabel("interact")} zum Mithelfen beim Abriss";
-            return;
-        }
-        HoverBlocked = Swimming;
-        if (b.Construction != null) // 0.11: construction site (0.13: own hint while the hero builds it)
-        {
-            HoverTitle = $"Baustelle: {name} – {(int)(VillageRules.Progress(b, def) * 100)} %";
-            HoverDetail = Swimming ? GameAuthority.TextInWater
-                : _buildSite == b.Id ? "Du baust hier mit · Arbeiter helfen, wenn „Bauen“ an ist"
-                : $"{BindingLabel("interact")} zum Mitbauen";
-        }
-        else if (b.Upgrade != null && !DefenseRules.HeroRepairs(b)) // 0.15: an upgrade runs: the hero builds on it
-        {
-            HoverTitle = $"{name} – {UpgradeLines.StepText(b)} – {(int)(UpgradeRules.Progress(b, def) * 100)} %";
-            HoverDetail = Swimming ? GameAuthority.TextInWater
-                : _buildSite == b.Id ? "Du baust hier mit · Arbeiter helfen, wenn „Bauen“ an ist"
-                : $"{BindingLabel("interact")} zum Mitbauen";
-        }
-        else if (DefenseRules.Wrecked(b)) // 0.36: below 20 % the building does not work: a click repairs it
-        {
-            HoverTitle = $"{name} – {DefenseRules.TextWrecked} ({(int)(DefenseRules.Fraction(b) * 100)} %)";
-            HoverDetail = Swimming ? GameAuthority.TextInWater
-                : _buildSite == b.Id ? "Du reparierst · Arbeiter helfen, wenn „Bauen“ an ist"
-                : $"{BindingLabel("interact")} zum {DefenseRules.TextRepair} · unter 20 % arbeitet es nicht";
-        }
-        else if (DefenseRules.IsTower(def)) // 0.31: a watchtower opens its window (crew, repair, upgrade)
-        {
-            HoverTitle = $"{name} – {(int)DefenseRules.Health(b)} / {(int)DefenseRules.MaxHealth(b)}";
-            HoverDetail = _buildSite == b.Id ? "Du reparierst · Arbeiter helfen, wenn „Bauen“ an ist"
-                : $"{BindingLabel("interact")}: Fenster öffnen (Besatzung, Reparatur, Ausbau) · Schützen oben: {b.Garrison}";
-        }
-        else if (DefenseRules.HeroRepairs(b)) // 0.14: damaged: the hero repairs it
-        {
-            HoverTitle = $"{name} – {(int)DefenseRules.Health(b)} / {(int)DefenseRules.MaxHealth(b)}";
-            HoverDetail = Swimming ? GameAuthority.TextInWater
-                : _buildSite == b.Id ? "Du reparierst · Arbeiter helfen, wenn „Bauen“ an ist"
-                : $"{BindingLabel("interact")} zum {DefenseRules.TextRepair}";
-        }
-        else if (VillageRules.IsWell(def) && !Swimming) // 0.31: a left click drinks at the well (PlayerWellDrink.cs)
-        {
-            bool thirsty = _session?.NeedsEnabled != false && VitalsRules.HasRoom(_session?.Vitals?.Water ?? PlayerVitals.Max);
-            HoverTitle = thirsty ? $"{name} – trinken" : $"{name} – öffnen";
-            HoverDetail = _wellDrinkId == b.Id ? "Du trinkst hier"
-                : thirsty ? $"{BindingLabel("interact")}: hingehen und trinken (kostenlos) · {BuildingRoleRules.VillageLabel}"
-                : $"{BindingLabel("interact")}: Fenster öffnen (Arbeiter schöpfen Wasser ins Lager) · {BuildingRoleRules.VillageLabel}";
-        }
-        else if (HeroWorkRules.CanWork(def) && !Swimming) // 0.13: the hero works there himself (PlayerHeroWork.cs)
-        {
-            HoverTitle = $"{name} – {BuildingUseRules.Verb(def)}";
-            HoverDetail = _heroWorkId == b.Id
-                ? $"Du arbeitest hier mit ({HeroWorkRules.ActivityText(def.Id)}) · {BindingLabel("interact")}: Fenster öffnen"
-                : $"{BindingLabel("interact")}: Fenster öffnen (Vorrat, Arbeiter{(HeroWorkRules.HeroMayWork(def) ? ", mitarbeiten" : "")}) · {BuildingRoleRules.VillageLabel}"; // 0.15; 0.34: the hero works only on the field
-            if (b.Def == FoodRules.Field && _session != null) // 0.13 field care: growth and "wird gepflegt"
-                HoverDetail += $" · {FieldCareRules.StatusText(b, _session.Changes.Now, _session.Units?.All)}";
-        }
-        else if (UseVerb(def) is { } verb) // 0.13: only actions that exist (BuildingUseRules)
-        {
-            HoverTitle = $"{name} – {verb}";
-            HoverDetail = Swimming ? GameAuthority.TextInWater : $"{BindingLabel("interact")} zum {BuildingUseRules.Noun(def)}";
-        }
-        else
-        {
-            HoverTitle = name;
-            HoverBlocked = false;
-            HoverDetail = def?.Description is { Length: > 0 } d && d.Length <= 90 ? d : "";
-        }
-        string power = PowerInfo.Text(b, PowerView.Store?.All); // stage 24
-        if (power.Length > 0) HoverDetail += (HoverDetail.Length > 0 ? " · " : "") + power;
-        // 0.36: a damaged building that does something else on a click: the repair stays reachable.
-        if (b.Construction == null && DefenseRules.NeedsRepair(b) && !DefenseRules.HeroRepairs(b) && _buildSite != b.Id && !Swimming)
-            HoverDetail += (HoverDetail.Length > 0 ? "\n" : "") + $"Umschalt + {BindingLabel("interact")}: {DefenseRules.TextRepair} ({(int)(DefenseRules.Fraction(b) * 100)} %)";
+        DescribeUse(b); // PlayerCommand.cs
     }
 
     /// <summary>Stops walking to the water (no sip).</summary>
@@ -871,6 +796,7 @@ public partial class PlayerCharacter
             HoverPlace = null; // 0.40
             HoverWater = false;
             HoverShip = null; // 0.40
+            HoverFoe = null;
             return;
         }
         if ((_hoverTimer -= delta) > 0) return;
@@ -884,6 +810,8 @@ public partial class PlayerCharacter
         HoverShip = null; // 0.40
         _hoverSapling = null;
         HoverPlace = null; // 0.40
+        HoverFoe = null;
+        HoverCommand = Who.ShipsOnly ? ClickCommand.Sail : ClickCommand.Walk;
         if (InBuildMode)
         {
             // Build mode: only buildings, and only for tearing down (the ghost shows the rest).
@@ -895,10 +823,20 @@ public partial class PlayerCharacter
             return;
         }
         if (HoverShipAt(valid, screen)) return; // 0.40 (PlayerAboard.cs)
+        if (valid && !InCave && _view.Units?.HoverUnit is { } foe && foe.Team != _view.Units.LocalTeam && _session.Units?.Get(foe.Id) != null) // in caves the crosshair shows it (CaveHud)
+        {
+            HoverFoe = foe;
+            _hover = null;
+            _hoverPile = null;
+            _hoverBuilding = null;
+            DescribeFoe(foe);
+            return;
+        }
         using (Profiler.Scope("hero.pick.pile")) _hoverPile = valid ? PickPile(screen) : null;
         if (valid && _hoverPile == null && WorldHover?.Invoke(screen) is { } place) // 0.40: a cave mouth, in front of the trees and rocks around it
         {
             (HoverPlace, HoverTitle, HoverDetail, HoverBlocked) = (place.Id, place.Title, place.Detail, Swimming);
+            if (Who.Hero) HoverCommand = ClickCommand.Enter;
             _hoverBuilding = null;
             _hover = null;
             return;
@@ -909,7 +847,6 @@ public partial class PlayerCharacter
         if (_hoverPile != null)
         {
             DescribePile(_hoverPile);
-            if ((_hoverSapling = PickSapling(screen)) != null) HoverDetail += $" · {BindingLabel("interact")} 1 s halten: Setzling herausziehen"; // 0.34: a bag lying at a sapling
             return;
         }
         if (_hoverBuilding != null)
@@ -917,7 +854,7 @@ public partial class PlayerCharacter
             DescribeBuilding(_hoverBuilding);
             return;
         }
-        if (_hover == null && valid && (_hoverSapling = PickSapling(screen)) is { } sapling) // 0.34: hold to pull it (PlayerSaplingPull.cs)
+        if (_hover == null && valid && (_hoverSapling = PickSapling(screen)) is { } sapling) // a right click pulls it (PlayerSaplingPull.cs)
         {
             DescribeSapling(sapling);
             return;
@@ -930,17 +867,7 @@ public partial class PlayerCharacter
         }
         using var text = Profiler.Scope("hero.hover.text");
 
-        var node = _hover;
-        string noun = Capitalize(node.Def.Verb);
-        // Units = strikes left (each strike harvests one unit); the yield is the sum of the
-        // per-unit drops plus the bonus when the node is used up.
-        int units = (int)Math.Floor(_field.UnitsLeft(node));
-        string yield = YieldText(node.Def, units);
-        string amount = $"{units}/{node.MaxUnits} Schläge" + (yield.Length > 0 ? $" · ergibt {yield}" : "");
-        string reason = BlockReason(node);
-        HoverTitle = node.Def.Name;
-        HoverBlocked = reason != null;
-        HoverDetail = reason != null ? $"{reason} · {amount}" : $"{BindingLabel("interact")} zum {noun} · {amount}";
+        DescribeNode(_hover);
     }
 
     /// <summary>
@@ -972,40 +899,8 @@ public partial class PlayerCharacter
         bool marked = NodeMarked?.Invoke(node.Id) == true;
         HoverBlocked = false;
         HoverTitle = marked ? $"{node.Def.Name} – markiert" : $"{node.Def.Name} – markieren";
-        HoverDetail = marked ? $"Wird von den Arbeitern geräumt · {BindingLabel("interact")}: Markierung aufheben"
-            : $"{BindingLabel("interact")}: von den Arbeitern räumen lassen · ziehen: viele auf einmal";
-    }
-
-    void DescribeWater(double x, double z)
-    {
-        HoverWater = true;
-        HoverWaterPoint = (x, z);
-        HoverTitle = "Wasser";
-        bool thirsty = VitalsRules.HasRoom(_session.Vitals.Water);
-        HoverBlocked = !thirsty;
-        HoverDetail = thirsty
-            ? $"{BindingLabel("interact")} zum Trinken · +{Mathf.RoundToInt(Balancing.Current.DrinkAmount)} Wasser"
-            : VitalsRules.TextNotThirsty;
-    }
-
-    void DescribePile(ItemPile pile)
-    {
-        var parts = new List<string>();
-        bool fits = false;
-        foreach (var entry in pile.Items)
-        {
-            if (entry == null || string.IsNullOrEmpty(entry.Item) || entry.Count <= 0) continue;
-            parts.Add($"{entry.Count} × {ItemDatabase.NameOf(entry.Item)}");
-            if (_session.Inventory.SpaceFor(entry.Item) > 0) fits = true;
-        }
-        HoverTitle = parts.Count == 0 ? "Gegenstände" : string.Join(", ", parts.Take(3)) + (parts.Count > 3 ? " …" : "");
-        HoverBlocked = !fits;
-        HoverDetail = fits ? $"{BindingLabel("interact")} zum Aufheben" : "Inventar voll";
-        if (fits && InCave && Distance(pile.X, pile.Z) > CavePickupReach) // 0.39
-        {
-            HoverBlocked = true;
-            HoverDetail = TextCaveCloser;
-        }
+        HoverDetail = marked ? $"Wird von den Arbeitern geräumt · {BindingLabel("select")}: Markierung aufheben"
+            : $"{BindingLabel("select")}: von den Arbeitern räumen lassen · ziehen: viele auf einmal";
     }
 
     /// <summary>Tree or rock under a screen position: a short ray segment above the ground hit is tested.</summary>

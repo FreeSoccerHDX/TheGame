@@ -152,16 +152,19 @@ public partial class UnitView
         {
             _hoverTimer = 0.066;
             Unit hit = null;
+            _hoverUnit = null;
             if (p != null && p.InputEnabled && !p.InBuildMode)
             {
                 var screen = p.AimOverride ?? GetViewport().GetMousePosition();
                 var u = PickUnit(screen);
+                _hoverUnit = u;
                 if (u != null && CombatRules.IsHostile(u)) hit = u;
                 _hoverAt = screen;
             }
             _hoverEnemy = hit;
         }
         if (_hoverEnemy != null && _store.Get(_hoverEnemy.Id) == null) _hoverEnemy = null;
+        if (_hoverUnit != null && _store.Get(_hoverUnit.Id) == null) _hoverUnit = null;
         if (_hoverRing == null)
         {
             _hoverRing = new MeshInstance3D

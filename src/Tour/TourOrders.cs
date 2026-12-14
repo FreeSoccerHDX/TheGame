@@ -263,7 +263,7 @@ public partial class Main
             p.AimOverride = CellScreen(fieldDef, field2.X, field2.Z, field2.Rotation, 0.2f);
             await Wait(0.35);
             string hover = $"{p.HoverTitle} | {p.HoverDetail}";
-            bool hoverOk = p.HoverDetail.Contains("mitarbeiten");
+            bool hoverOk = p.HoverDetail.Contains("Mitarbeiten");
             if (!hoverOk)
             {
                 // A taller building of the long tour (a Lager) can stand between the low camera and the field: look from above.
@@ -278,7 +278,7 @@ public partial class Main
                 p.AimOverride = CellScreen(fieldDef, field2.X, field2.Z, field2.Rotation, 0.2f);
                 await Wait(0.35);
                 hover += $" / from above: {p.HoverTitle} | {p.HoverDetail}";
-                hoverOk = p.HoverDetail.Contains("mitarbeiten");
+                hoverOk = p.HoverDetail.Contains("Mitarbeiten");
                 rig.FollowTarget = follow0;
                 rig.ZoomTo(9f, 40f);
                 rig.SnapToTarget();

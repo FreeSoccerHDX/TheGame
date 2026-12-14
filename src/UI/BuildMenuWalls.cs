@@ -41,14 +41,14 @@ public partial class BuildMenu
     {
         if (!WallMode) return false;
         if (PathWidthInput(e)) return true; // 0.38: path width (BuildMenuPaths.cs)
-        if (e.IsActionPressed("interact"))
+        if (e.IsActionPressed("select"))
         {
             if (e is InputEventMouse m) _pointer = m.Position;
             UpdatePreview();
             if (_hasCell) BeginWallLine(_cellX, _cellZ);
             return true;
         }
-        if (e.IsActionReleased("interact") && _lineActive)
+        if (e.IsActionReleased("select") && _lineActive)
         {
             if (e is InputEventMouse m) _pointer = m.Position;
             UpdatePreview();

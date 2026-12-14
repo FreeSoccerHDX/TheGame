@@ -57,7 +57,7 @@ public partial class UnitPanel : Control
     public Rect2 WorkerDropRect => InventoryVisible && IsVisibleInTree() ? _panel.GetGlobalTransformWithCanvas() * new Rect2(Vector2.Zero, _panel.Size) : new Rect2();
 
     /// <summary>0.15: the controls of a selection, also in the hero mode (right click orders the selection, Alt+right click lets the hero walk).</summary>
-    public const string HintText = "Rechtsklick: Befehl (Baum, Stein, Baustelle, Haufen, Boden) · Alt+Rechtsklick: Held läuft · Esc oder Klick ins Leere: abwählen";
+    public const string HintText = "Rechtsklick: Befehl (Baum, Stein, Baustelle, Haufen, Boden) · Alt+Rechtsklick: Held läuft · Doppelklick: alle dieser Art · Esc oder Klick ins Leere: abwählen";
 
     /// <summary>0.15: the hint line of the selection panel (tests).</summary>
     public string Hint => _panel.Visible && _hint.Visible ? _hint.Text : "";

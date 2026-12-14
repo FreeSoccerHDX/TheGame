@@ -106,7 +106,7 @@ public partial class Main
             rig.ZoomTo(18f, 50f);
             rig.SnapToTarget();
             await Wait(0.5);
-            p.RaiseBuildingUsed(tc);
+            UseBuildingNow(tc);
             await Frames(3);
             var window = VillageWindow.Find(_hud);
             window?.ShowTab(VillageWindow.TabVillage);

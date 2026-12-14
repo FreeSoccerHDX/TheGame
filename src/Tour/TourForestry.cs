@@ -288,7 +288,7 @@ public partial class Main
             }
             GD.Print($"[auto] forestry: regrowth from a lying sapling {wildText} ok={wildOk}");
 
-            // 8) 0.34 pulling: a short click on the sapling does not pull it; holding the left mouse button 1 s makes the hero
+            // 8) 0.34 pulling: a left click on the sapling only shows its card; a right click makes the hero
             // walk there, bend down and pull it out into the inventory; the spot is free ground again.
             string pullText = "no sapling";
             bool pullOk = false;
@@ -305,35 +305,20 @@ public partial class Main
                 float g = Mathf.Max(p.GroundAt(sx, sz), 0f);
                 Vector2 Screen() => rig.Camera.UnprojectPosition(new Vector3((float)(sx - _world.OriginX), g + 0.25f, (float)(sz - _world.OriginZ)));
                 var at = Screen();
-                var vp = GetViewport();
                 p.AimOverride = at;
                 await Wait(0.3);
                 bool hover = p.HoverSapling == wc;
                 string hoverText = $"{p.HoverTitle} – {p.HoverDetail}";
                 await Shot(dir, "forestry_pull_hover");
                 p.AimOverride = null;
-                var win = UiScale.ToWindow(at);
-                // A short click: no pull.
                 int pulled0 = _authority.SaplingsPulled, have0 = _session.Inventory.Count(item);
-                vp.PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = win, GlobalPosition = win, ButtonMask = MouseButtonMask.Left });
-                await Frames(2);
-                bool holdStarted = p.PullHolding;
-                vp.PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = win, GlobalPosition = win });
-                await Wait(1.5);
-                bool shortNoPull = p.PullTarget == null && !p.PullHolding && _authority.SaplingsPulled == pulled0 && changes.TryGet(wc, out var ss) && ForestryRules.IsSapling(ss);
-                if (p.HasTarget) p.ClearTarget();
-                // Hold 1 s: the hold bar, then the walk and the pull.
-                at = Screen();
-                win = UiScale.ToWindow(at);
-                Input.ActionPress("interact");
-                vp.PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = win, GlobalPosition = win, ButtonMask = MouseButtonMask.Left });
+                Click(at);
                 await Wait(0.5);
-                bool holding = p.PullHolding && p.IsWorking && p.PullTarget == null;
-                await Shot(dir, "forestry_pull_hold");
-                await WaitUntil(() => p.PullTarget != null, 2);
+                bool leftLooks = p.PullTarget == null && !p.HasTarget && p.InspectKey == $"sapling:{wc}" && _authority.SaplingsPulled == pulled0;
+                string card = _world.Units.Card.Text.Replace("\n", " | ");
+                Click(Screen(), MouseButton.Right);
+                await Frames(2);
                 bool started = p.PullTarget == wc;
-                Input.ActionRelease("interact");
-                vp.PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = win, GlobalPosition = win });
                 await WaitUntil(() => p.IsWorking && p.PullTarget != null, 6);
                 await Wait(0.35);
                 rig.SnapToTarget();
@@ -343,8 +328,8 @@ public partial class Main
                 bool got = _session.Inventory.Count(item) == have0 + 1;
                 bool near = Dist(p.WorldX, p.WorldZ, sx, sz) <= ForestryRules.PullReach + 0.3;
                 await Frames(3);
-                pullOk = hover && shortNoPull && holding && started && gone && got && near && _authority.PlantSpotOk(wc, sx, sz, null) && view.SaplingCount >= 0;
-                pullText = $"hover {hover} '{hoverText}', short click: no pull {shortNoPull} (hold ended at once {!holdStarted}); held: bar {holding}, walk+pull started {started}, sapling gone {gone}, +1 {ItemDatabase.NameOf(item)} {got}, hero next to it {near}";
+                pullOk = hover && leftLooks && card.Length > 0 && started && gone && got && near && _authority.PlantSpotOk(wc, sx, sz, null) && view.SaplingCount >= 0;
+                pullText = $"hover {hover} '{hoverText}', left click: card '{card}', no pull {leftLooks}; right click: walk+pull started {started}, sapling gone {gone}, +1 {ItemDatabase.NameOf(item)} {got}, hero next to it {near}";
             }
             GD.Print($"[auto] forestry: pulling a sapling {pullText} ok={pullOk}");
         }

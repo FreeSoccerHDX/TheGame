@@ -7,7 +7,7 @@ using Gnomeworks.Net;
 namespace Gnomeworks.World;
 
 /// <summary>
-/// 0.14 hero combat: "interact" on an enemy (or the "attack_nearest" key) starts <see cref="StartAttack"/>: the
+/// 0.14 hero combat: a right click on an enemy (in caves the left click, or the "attack_nearest" key) starts <see cref="StartAttack"/>: the
 /// figure walks up to the enemy, faces it (0.40: and keeps up with it while it swings, ChaseRules) and swings its best weapon (CombatRules.HeroWeapon: club or spear,
 /// else an axe or pickaxe, else fists) with the work-phase machinery of gathering, so other players see the
 /// swing in the MoveState. At the strike of every swing a <see cref="HitEnemyCommand"/> goes to the authority,

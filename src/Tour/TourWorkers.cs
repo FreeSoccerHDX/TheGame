@@ -219,7 +219,7 @@ public partial class Main
         }
     }
 
-    /// <summary>A real mouse drag (press, motions, release) with the "interact" button, in UI units.</summary>
+    /// <summary>A real mouse drag (press, motions, release) with the "select" button, in UI units.</summary>
     void Drag(Vector2 from, Vector2 to, bool steps)
     {
         var vp = GetViewport();

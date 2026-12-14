@@ -188,7 +188,7 @@ public partial class Main
             await Wait(0.4);
             string detail = p.HoverDetail;
             p.AimOverride = null;
-            p.StartUsing(_session.Buildings.Get(chest.Id));
+            p.WalkToAndOpen(_session.Buildings.Get(chest.Id));
             bool opened = await WaitFor(() => _hud.Storage.IsOpen, 6);
             _hud.Storage.Close();
             if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);

@@ -506,7 +506,7 @@
     {
       "id": "building.well",
       "name": "Brunnen",
-      "description": "Ein gemauerter Ziehbrunnen. Sein Arbeiter schöpft Wasser ins Dorflager (30 Wasser pro Minute). Dein Held trinkt direkt hier: Linksklick auf den Brunnen. Wird immer besetzt, auch wenn „Nahrung“ aus ist.",
+      "description": "Ein gemauerter Ziehbrunnen. Sein Arbeiter schöpft Wasser ins Dorflager (30 Wasser pro Minute). Dein Held trinkt direkt hier: Rechtsklick auf den Brunnen. Wird immer besetzt, auch wenn „Nahrung“ aus ist.",
       "category": "Nahrung",
       "sizeX": 3,
       "sizeZ": 3,
@@ -677,7 +677,7 @@
     {
       "id": "building.waypoint",
       "name": "Wegpunkt",
-      "description": "Ein kleiner Pfosten mit Fahne. Markiert einen Ort auf Karte (M) und Kompass. Anklicken: Name, Symbol und „Teilen mit“ (nur ich, Clan, Verbündete, alle) einstellen.",
+      "description": "Ein kleiner Pfosten mit Fahne. Markiert einen Ort auf Karte (M) und Kompass. Linksklick: Name, Symbol und „Teilen mit“ (nur ich, Clan, Verbündete, alle) einstellen.",
       "category": "Wege",
       "sizeX": 1,
       "sizeZ": 1,
@@ -1242,7 +1242,7 @@
     {
       "id": "building.portal",
       "name": "Portal",
-      "description": "Ein breiter Steinbogen mit leuchtendem Runentor. Ist ein Heimportal gebunden, einfach hineingehen (oder Rechtsklick auf das Portal): Nach kurzem Aufladen geht es los. Anklicken: ein eigenes Portal in Reichweite (400 m) wählen oder das Heimportal binden (immer erreichbar). Eine Reise kostet das Dorflager 100 Nahrung, 10 Stein und 50 Holz, aber erst bei der Abreise; Weggehen oder ein Treffer bricht ab. Forschung macht Reisen billiger und weiter. Ausgewählte Arbeiter und Soldaten: Rechtsklick auf das Portal schickt sie zum Heimportal (je ein Viertel der Gebühr). Nicht in der Nähe feindlicher Dörfer und Banditenlager; Banditen in der Nähe greifen es an und können es zerstören.",
+      "description": "Ein breiter Steinbogen mit leuchtendem Runentor. Ist ein Heimportal gebunden, einfach hineingehen (oder Rechtsklick auf das Portal): Nach kurzem Aufladen geht es los. Linksklick: ein eigenes Portal in Reichweite (400 m) wählen oder das Heimportal binden (immer erreichbar). Eine Reise kostet das Dorflager 100 Nahrung, 10 Stein und 50 Holz, aber erst bei der Abreise; Weggehen oder ein Treffer bricht ab. Forschung macht Reisen billiger und weiter. Ausgewählte Arbeiter und Soldaten: Rechtsklick auf das Portal schickt sie zum Heimportal (je ein Viertel der Gebühr). Nicht in der Nähe feindlicher Dörfer und Banditenlager; Banditen in der Nähe greifen es an und können es zerstören.",
       "category": "Dorf",
       "age": "age.village",
       "sizeX": 6,
@@ -1260,7 +1260,7 @@
     {
       "id": "building.harbour",
       "name": "Hafen",
-      "description": "Steht am Ufer, die Vorderseite zum Wasser, und baut Schiffe aus dem Dorflager: ein Segelboot für 4 oder ein Handelsschiff für 12 Leute. Anklicken und bestellen – Arbeiter („Bauen“) zimmern sie und reparieren beschädigte Schiffe, die in der Nähe liegen.",
+      "description": "Steht am Ufer, die Vorderseite zum Wasser, und baut Schiffe aus dem Dorflager: ein Segelboot für 4 oder ein Handelsschiff für 12 Leute. Mit Linksklick öffnen und bestellen – Arbeiter („Bauen“) zimmern sie und reparieren beschädigte Schiffe, die in der Nähe liegen.",
       "category": "Wasser",
       "age": "age.village",
       "sizeX": 6,

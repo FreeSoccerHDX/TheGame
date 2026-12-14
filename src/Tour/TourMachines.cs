@@ -13,7 +13,7 @@ namespace Gnomeworks;
 // Machines (roadmap stage 23): opening the machine window and the single-player tour step.
 public partial class Main
 {
-    /// <summary>Opens the inventory and the machine window of a machine building (Main.OnBuildingUsed).</summary>
+    /// <summary>Opens the inventory and the machine window of a machine building (Main.OpenBuildingWindow).</summary>
     void OpenMachine(long buildingId)
     {
         if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
@@ -55,7 +55,7 @@ public partial class Main
             int SlotOf(string item) => Enumerable.Range(0, inv.SlotCount).FirstOrDefault(i => inv[i].Item == item);
 
             // Furnace: wood as fuel first (empty fuel slot), then stone as input.
-            p.RaiseBuildingUsed(furnace);
+            UseBuildingNow(furnace);
             await Frames(3);
             window = _hud.GetNodeOrNull<MachineWindow>("Machine");
             bool opened = window != null && window.IsOpen && window.BuildingId == furnace.Id && _hud.Inventory.IsOpen;
@@ -71,7 +71,7 @@ public partial class Main
 
             // Saw: wood in, planks out, taken back by a click on the output slot.
             window?.Close();
-            p.RaiseBuildingUsed(saw);
+            UseBuildingNow(saw);
             await Frames(3);
             window = _hud.GetNodeOrNull<MachineWindow>("Machine");
             inv.Add("item.wood", 2);

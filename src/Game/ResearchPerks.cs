@@ -38,7 +38,7 @@ public static class ResearchPerks
                 break;
             case MindControl:
                 yield return "Bauen, Abreißen und Ausbauen ohne Reichweite – überall auf der Welt";
-                yield return "Ferne Gebäude öffnen per Klick, auch in der freien Kamera: Forschung, Arbeit und Ausbau; Lager nur ansehen";
+                yield return "Ferne Gebäude öffnen per Linksklick, auch in der freien Kamera: Forschung, Arbeit und Ausbau; Lager nur ansehen";
                 break;
             case StockHistoryRules.Tech: // 0.36
                 yield return "Dorfzentrum: „Lager-Verlauf“ zeigt jede Ware über 5, 10 oder 60 Minuten";

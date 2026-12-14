@@ -126,7 +126,7 @@ public partial class Main
             float water0 = v.Water;
             double before = Dist(p.WorldX, p.WorldZ, w.X, w.Z);
             int sips = p.DrinkCount;
-            Click(screen);
+            Click(screen, MouseButton.Right);
             await Frames(2);
             bool walking = p.IsDrinking;
             await WaitUntil(() => !p.IsDrinking, 12);
@@ -137,10 +137,11 @@ public partial class Main
             GD.Print(Inv($"[auto] vitals drink by click on water at ({w.X:0.0}, {w.Z:0.0}): walked {walking}, {before:0.0} -> {Dist(p.WorldX, p.WorldZ, w.X, w.Z):0.0} m, water {water0:0.00} -> {v.Water:0.00}: {drank}"));
             await Shot(dir, "21i_getrunken");
 
-            // Not thirsty: the click is refused without walking.
+            // Not thirsty: the click only means the way there.
             v.Set(v.Food, 100f);
-            p.Interact(screen);
+            p.Command(screen);
             GD.Print($"[auto] vitals drink when not thirsty refused: {!p.IsDrinking}");
+            p.ClearTarget();
         }
         else GD.PushWarning("[auto] vitals: no water found");
 

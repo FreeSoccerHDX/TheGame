@@ -67,13 +67,13 @@ public partial class Main
             if (post == null) return;
 
             // 2) Use it: the window; set name, symbol, colour and "Alle".
-            OnBuildingUsed(post);
+            UseBuildingNow(post);
             await Frames(3);
             bool opened = window.IsOpen && window.Editable && window.ShownText.Contains("Teilen mit: Nur ich");
             window.SetAndSave("Lager Nord", "camp", WaypointShare.All, 2);
             await Frames(3);
             var lager = _wpView.OfBuilding(post.Id);
-            OnBuildingUsed(post);
+            UseBuildingNow(post);
             await Frames(3);
             var f = post.GetFootprint();
             _world.Rig.RotateTo(Mathf.Pi + 0.3f);

@@ -85,7 +85,7 @@ public partial class Main
 
             TourGrantWeapons(); // 0.34: Reiter pay a sword (TourWeapons.cs)
             // 1) The troop window shows the Reiter locked (also at 1280×720).
-            p.RaiseBuildingUsed(stable);
+            UseBuildingNow(stable);
             await Wait(0.5);
             var w = TroopWindow.Find(_hud);
             bool open = w != null && w.IsOpen && w.BuildingId == stable.Id;
@@ -129,7 +129,7 @@ public partial class Main
             GD.Print($"[auto] cavalry: research window {rOpen} ({rw?.Building}), Reiterei queued {queued}, researched {researched} ok={rOpen && queued && researched}");
 
             // 3) The card unlocks; two Reiter are trained (real clicks) and come out.
-            p.RaiseBuildingUsed(stable);
+            UseBuildingNow(stable);
             await Wait(0.5);
             bool unlocked = w.IsOpen && w.LockText(MilitaryRules.Cavalry) == "" && !w.TrainDisabled(MilitaryRules.Cavalry);
             if (unlocked)
@@ -266,7 +266,7 @@ public partial class Main
             }
 
             // 1) The Kaserne trains a Rammbock (window at 1280×720 too: three cards).
-            p.RaiseBuildingUsed(barracks);
+            UseBuildingNow(barracks);
             await Wait(0.5);
             var w = TroopWindow.Find(_hud);
             bool open = w != null && w.IsOpen && w.BuildingId == barracks.Id;

@@ -56,7 +56,7 @@ public partial class Main
             _world.Rig.ZoomTo(18f, 50f);
             _world.Rig.SnapToTarget();
             await Wait(0.5);
-            p.RaiseBuildingUsed(tc);
+            UseBuildingNow(tc);
             await Frames(3);
             var w = VillageWindow.Find(_hud);
             if (w == null || !w.IsOpen)
@@ -181,7 +181,7 @@ public partial class Main
         _session.Actions.Send(new DebugGrantCommand(Bread, 6));
         await WaitFor(() => !InGame || store.Count(team, Bread) >= g0 + 6, 8);
         if (!InGame) return;
-        p.StartUsing(tc);
+        p.WalkToAndOpen(tc);
         await WaitFor(() => !InGame || VillageWindow.Find(_hud) is { IsOpen: true } vw && vw.BuildingId == tc.Id, 60);
         var w = VillageWindow.Find(_hud);
         if (!InGame || w == null || !w.IsOpen)

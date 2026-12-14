@@ -155,7 +155,7 @@ public partial class Main
             w.Close();
             await Frames(2);
             var schoolB = _session.Buildings.All.FirstOrDefault(b => b.Def == TechSchool && b.Construction == null && VillageRules.TeamOf(b) == team);
-            if (schoolB != null) p.RaiseBuildingUsed(schoolB);
+            if (schoolB != null) UseBuildingNow(schoolB);
             await Frames(4);
             bool school = schoolB != null && PageOk(TechSchool) && w.BuildingId == schoolB.Id && w.TabTexts.All(x => x.StartsWith("Stufe "));
             await Shot(dir, "techtree_school");
@@ -173,7 +173,7 @@ public partial class Main
             await Frames(2);
 
             // 5) A click on the barracks opens its page; Langbögen runs in the barracks' queue, cancel refunds.
-            p.RaiseBuildingUsed(barracks);
+            UseBuildingNow(barracks);
             await Wait(0.4);
             await Frames(4); // 0.37: the Kriegsakademie opens its research page (a tree) directly
             bool openedBarracks = w.IsOpen && w.Building == Barracks && w.BuildingId == barracks.Id && w.PanelSize == sizeTown;
@@ -295,7 +295,7 @@ public partial class Main
                 result = "no town centre or research window";
                 return;
             }
-            p.StartUsing(tc);
+            p.WalkToAndOpen(tc);
             await WaitFor(() => !InGame || VillageWindow.Find(_hud) is { IsOpen: true } vw && vw.BuildingId == tc.Id, 60);
             if (!InGame) return;
             // The stockpile's wood goes into the inventory, so the hero must pay the research.
@@ -323,7 +323,7 @@ public partial class Main
             int expected = TechRules.ScaledCapacity(raw, tech.Modifier(team, TechRules.KeyStorage));
             w.Close();
             // Wood back into the stockpile.
-            if (VillageWindow.Find(_hud) is not { IsOpen: true }) p.StartUsing(tc);
+            if (VillageWindow.Find(_hud) is not { IsOpen: true }) p.WalkToAndOpen(tc);
             await WaitFor(() => !InGame || VillageWindow.Find(_hud) is { IsOpen: true }, 30);
             _session.Actions.Send(new VillageDepositCommand(tc.Id, "item.wood"));
             await WaitFor(() => !InGame || _session.Inventory.Count("item.wood") == 0, 5);

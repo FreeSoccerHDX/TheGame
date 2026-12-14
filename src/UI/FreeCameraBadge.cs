@@ -50,9 +50,9 @@ public partial class FreeCameraBadge : PanelContainer
         string free = InputSetup.DescribeAction("cam_free", 0, shortForm: true);
         string hero = InputSetup.DescribeAction("cam_to_hero", 0, shortForm: true);
         string back = string.Join("/", new[] { free, hero }.Where(k => k.Length > 0));
-        // 0.34: a click on the hero selects him; then right click lets him walk (the camera stays free).
-        bool selected = _world.Player is { } p && IsInstanceValid(p) && p.FreeCamSelected;
-        string hero2 = selected ? "Held ausgewählt – Rechtsklick: hinlaufen, Esc: abwählen" : "Klick auf den Helden: auswählen";
+        bool units = _world.Units?.Commanded.Units == true;
+        string command = InputSetup.DescribeAction("command", 0, shortForm: true);
+        string hero2 = units ? $"{command}: Befehl an die Auswahl · Klick auf den Helden oder Esc: wieder der Held" : $"{command}: Befehl an deinen Helden";
         string text = $"Freie Kamera ({free}) · WASD bewegt die Kamera · {back}: zurück zum Helden\n{hero2}";
         if (_label.Text != text) _label.Text = text;
         var size = GetViewportRect().Size;

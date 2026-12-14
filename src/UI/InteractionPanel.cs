@@ -5,8 +5,8 @@ namespace Gnomeworks.UI;
 
 /// <summary>
 /// Hover tooltip next to the mouse cursor (what is under it and what a click does) and a work
-/// progress bar above the hint bar while gathering. Water under the cursor („Wasser – Linksklick
-/// zum Trinken“) is shown whenever nothing else is: the game hides the tooltip when there is no
+/// progress bar above the hint bar while gathering. Water under the cursor („Wasser – Rechtsklick:
+/// Trinken“) is shown whenever nothing else is: the game hides the tooltip when there is no
 /// tree, rock or pile, and <see cref="HideHover"/> then asks the local player character. The same
 /// way a building under the cursor („Kiste – öffnen“, in the build menu's remove mode
 /// „Kiste – abreißen“) is shown (stage 20).
@@ -112,8 +112,8 @@ public partial class InteractionPanel : Control
         if (!p.IsInsideTree() || p.IsQueuedForDeletion() || !p.InputEnabled) return false;
         bool water = p.HoverWater && !p.IsDrinking;
         bool building = p.HoverBuilding != null && p.UseTarget != p.HoverBuilding;
-        bool sapling = p.HoverSapling != null && p.PullTarget != p.HoverSapling && !p.PullHolding; // 0.34: hold to pull
-        bool place = p.HoverPlace != null || p.HoverShip != null; // 0.40: cave mouths, ships
+        bool sapling = p.HoverSapling != null && p.PullTarget != p.HoverSapling;
+        bool place = p.HoverPlace != null || p.HoverShip != null || p.HoverFoe != null; // cave mouths, ships, enemies
         if (!water && !building && !sapling && !place) return false;
         ShowHover(p.HoverTitle, p.HoverDetail, p.HoverBlocked);
         return true;

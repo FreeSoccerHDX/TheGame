@@ -82,7 +82,7 @@ public partial class Main
             {
                 _world.TeleportPlayer(tf.CenterX, tf.Z0 + tf.D + 1.2);
                 await Wait(0.3);
-                p.RaiseBuildingUsed(tc);
+                UseBuildingNow(tc);
                 await Frames(3);
                 VillageWindow.Find(_hud)?.ShowTab(VillageWindow.TabWork); // 0.39: Arbeiterregeln sit on the tab "Arbeit"
                 await Frames(2);

@@ -137,7 +137,7 @@ public partial class Main
             bool level0 = await WaitFor(() => _authority.IntelligenceOf(team) == 0 && store.RulesOf(team) is { Level: 0, Start: 0 }, 4);
             _world.TeleportPlayer(tf.CenterX, tf.Z0 + tf.D + 1.2);
             await Wait(0.3);
-            p.RaiseBuildingUsed(tc);
+            UseBuildingNow(tc);
             await Frames(3);
             window = VillageWindow.Find(_hud);
             await Frames(3);

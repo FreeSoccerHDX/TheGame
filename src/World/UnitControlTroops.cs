@@ -15,13 +15,13 @@ namespace Gnomeworks.World;
 ///   enemy = attack (soldiers also units of factions at war; the authority checks war and PvP); 0.34: an own
 ///   tower = the Bogenschützen climb in.</item>
 /// <item>"troop_patrol" (T, 0.34): every left click on the ground adds a patrol point, right click or Enter finishes
-///   (a right click without points patrols between here and there, as before); the soldiers walk the points in a loop.</item>
+///   (without points it cancels); the soldiers walk the points in a loop.</item>
 /// <item>"troop_hold" (G): Stellung halten on / off (0.34: a flag apart from the stance).</item>
 /// <item>"troop_stance" (V): Angreifen → Verteidigen → Fliehen → Standhaft (0.34; also the row "Haltung" of the panel).</item>
 /// <item>Ctrl+1–9 stores the selection as a group, 1–9 selects it (only if the group has living own units;
 ///   otherwise the key stays with the hero's abilities).</item>
-/// <item>"Sammelpunkt setzen" in the troop window: the hero carries the flag (0.34), the next left or right click on the
-///   ground sets the rally point.</item>
+/// <item>"Sammelpunkt setzen" in the troop window: the hero carries the flag (0.34), the next left click on the
+///   ground sets the rally point, a right click or Esc cancels.</item>
 /// </list>
 /// 0.34: patrol routes (while placing and of selected patrolling soldiers) and the rally point of the open troop
 /// building are drawn as dotted lines with flags (<see cref="TroopMarkers"/>); a hint follows the mouse while placing.
@@ -29,9 +29,9 @@ namespace Gnomeworks.World;
 /// </summary>
 public partial class UnitView
 {
-    public const string TroopHintText = "Rechtsklick: bewegen / angreifen / Turm besetzen · T Patrouille · G Stellung halten · V Haltung · Strg+1–9 Gruppe speichern, 1–9 wählen";
+    public const string TroopHintText = "Rechtsklick: hingehen / angreifen / Turm besetzen · Doppelklick: alle dieser Art · T Patrouille · G Stellung halten · V Haltung · Strg+1–9 Gruppe speichern, 1–9 wählen";
     public const string PatrolHintText = "Patrouille: Linksklick setzt Wegpunkte · Rechtsklick oder Enter: fertig · Esc bricht ab";
-    public const string RallyHintText = "Sammelpunkt: Links- oder Rechtsklick auf den Boden setzt die Fahne · Esc bricht ab";
+    public const string RallyHintText = "Sammelpunkt: Linksklick auf den Boden setzt die Fahne · Rechtsklick oder Esc bricht ab";
 
     readonly Dictionary<int, List<long>> _groups = new();
     readonly List<(double X, double Z)> _patrolPoints = new();
@@ -100,12 +100,17 @@ public partial class UnitView
             RefreshPanel();
             return true;
         }
-        if (e is InputEventMouseButton mb && (e.IsActionPressed("move_to") || e.IsActionPressed("interact")))
+        if (e is InputEventMouseButton mb && (e.IsActionPressed("command") || e.IsActionPressed("select")))
         {
-            bool left = e.IsActionPressed("interact");
+            bool left = e.IsActionPressed("select");
             if (TroopWindow.PendingRally != 0)
             {
-                // 0.34: left or right click puts the flag down.
+                if (!left)
+                {
+                    TroopWindow.PendingRally = 0;
+                    RefreshPanel();
+                    return true;
+                }
                 if (!_view.PickGround(mb.Position, out double x, out double z)) return true;
                 SendTroops(new TroopCommand(null, "rally", x, z, TroopWindow.PendingRally));
                 TroopWindow.PendingRally = 0;
@@ -121,8 +126,7 @@ public partial class UnitView
                     if (_view.PickGround(mb.Position, out double x, out double z)) AddPatrolPoint(x, z);
                     return true;
                 }
-                if (_patrolPoints.Count == 0 && _view.PickGround(mb.Position, out double rx, out double rz)) AddPatrolPoint(rx, rz); // T + right click as before
-                FinishPatrol();
+                FinishPatrol(); // without points: cancels
                 return true;
             }
             return false;
@@ -320,8 +324,8 @@ public partial class UnitView
             _view.Player?.HeroModel?.SetCarriedFlag(carry);
         }
         // The hint next to the mouse.
-        string hint = !active ? "" : TroopWindow.PendingRally != 0 ? "Sammelpunkt: Links- oder Rechtsklick setzt die Fahne · Esc bricht ab"
-            : _patrolMode ? (_patrolPoints.Count == 0 ? "Patrouille: Linksklick setzt den ersten Wegpunkt · Esc bricht ab"
+        string hint = !active ? "" : TroopWindow.PendingRally != 0 ? "Sammelpunkt: Linksklick setzt die Fahne · Rechtsklick oder Esc bricht ab"
+            : _patrolMode ? (_patrolPoints.Count == 0 ? "Patrouille: Linksklick setzt den ersten Wegpunkt · Rechtsklick oder Esc bricht ab"
                 : $"Patrouille: {_patrolPoints.Count} Wegpunkt{(_patrolPoints.Count == 1 ? "" : "e")} · Linksklick: weiterer Punkt · Rechtsklick oder Enter: fertig")
             : "";
         _cursorHint.Visible = hint.Length > 0;

@@ -166,7 +166,7 @@ public partial class Main
             }
             GD.Print($"[auto] building: menu closed by B {closed}, chest blocks walking {blocks} ok={closed && blocks}");
 
-            // 7) Hover text and a real click on the chest: walk there, BuildingUsed is raised.
+            // 7) Hover text and a real right click on the chest: he walks there, no window; the left click opens it.
             bool used = false;
             string hover = "";
             if (chest != null)
@@ -182,13 +182,14 @@ public partial class Main
                 Building usedBuilding = null;
                 void OnUsed(Building b) => usedBuilding = b;
                 p.BuildingUsed += OnUsed;
-                Click(chestScreen);
+                Click(chestScreen, MouseButton.Right);
                 await WaitUntil(() => p.BuildingUseCount > uses0, 8);
                 p.BuildingUsed -= OnUsed;
                 await Wait(0.4);
                 await Shot(dir, "build_used");
-                used = usedBuilding?.Id == chest.Id && hoverShown && p.HoverTitle.StartsWith(chestDef.Name);
-                GD.Print(Inv($"[auto] building: hover '{hover}' shown {hoverShown}, click walks and uses the chest {usedBuilding?.Id == chest.Id}, distance {chest.GetFootprint().DistanceTo(p.WorldX, p.WorldZ):0.00} m ok={used}"));
+                bool opens = !_hud.Storage.IsOpen && await OpenByClick(chest) && _hud.Storage.IsOpen;
+                used = opens && usedBuilding?.Id == chest.Id && hoverShown && p.HoverTitle.StartsWith(chestDef.Name);
+                GD.Print(Inv($"[auto] building: hover '{hover}' shown {hoverShown}, right click walks to the chest {usedBuilding?.Id == chest.Id}, left click opens it {opens}, distance {chest.GetFootprint().DistanceTo(p.WorldX, p.WorldZ):0.00} m ok={used}"));
                 _hud.Storage.Close();
                 _hud.Crafting.Close();
                 _hud.Inventory.Close();

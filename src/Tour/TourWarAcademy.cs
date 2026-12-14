@@ -97,7 +97,7 @@ public partial class Main
 
             // 1) A click opens the research page as a tree: every military tech, the seven branches, no age tabs.
             var w = ResearchWindow.Ensure(_hud, _session);
-            p.RaiseBuildingUsed(academy);
+            UseBuildingNow(academy);
             await Frames(6);
             var all = WarAcademyRules.Techs().Select(t => t.Id).OrderBy(x => x, StringComparer.Ordinal).ToList();
             var shown = w.ShownTechs.OrderBy(x => x, StringComparer.Ordinal).ToList();
@@ -124,7 +124,7 @@ public partial class Main
             var barracks = _session.Buildings.Add(new Building { Def = MilitaryRules.Barracks, X = kx, Z = kz, Team = team, Owner = GameSettings.Current.PlayerId });
             placed.Add(barracks.Id);
             await Frames(3);
-            p.RaiseBuildingUsed(barracks);
+            UseBuildingNow(barracks);
             await Wait(0.4);
             var troops = TroopWindow.Find(_hud);
             bool troopWindow = troops != null && troops.IsOpen && TroopWindow.OpenBuilding == barracks.Id && !TechRules.IsResearchBuilding(barracks.Def);
@@ -143,7 +143,7 @@ public partial class Main
             GD.Print($"[auto] academy: Kaserne troop window {troopWindow}, its Forschung opens the academy {viaButton}, research in the Kaserne refused {refused} ({notices.LastOrDefault()}) ok={troopWindow && viaButton && refused}");
 
             // 3) "Lederpanzer" researched in the academy (real click in the tree, time skipped).
-            p.RaiseBuildingUsed(academy);
+            UseBuildingNow(academy);
             await Frames(5);
             w.ShowEntry(Leather);
             await Frames(3);

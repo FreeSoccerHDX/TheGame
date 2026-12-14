@@ -128,12 +128,12 @@ public partial class BuildMenu
     bool MarkInput(InputEvent e)
     {
         if (Current != Mode.Remove) return false;
-        if (e.IsActionPressed("interact"))
+        if (e.IsActionPressed("select"))
         {
             BeginMark(ScreenOf(e), ShiftOf(e));
             return true;
         }
-        if (e.IsActionReleased("interact") && _markDown)
+        if (e.IsActionReleased("select") && _markDown)
         {
             EndMark(ScreenOf(e), ShiftOf(e));
             return true;
@@ -240,7 +240,7 @@ public partial class BuildMenu
     void TickMarks(double delta)
     {
         if (!_markDown) return;
-        if (PointerOverride == null && !Input.IsActionPressed("interact") && !Input.IsMouseButtonPressed(MouseButton.Left))
+        if (PointerOverride == null && !Input.IsActionPressed("select") && !Input.IsMouseButtonPressed(MouseButton.Left))
         {
             CancelMark(); // the release went elsewhere (window lost the focus)
             return;

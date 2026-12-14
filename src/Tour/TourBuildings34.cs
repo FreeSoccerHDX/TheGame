@@ -242,7 +242,7 @@ public partial class Main
                 var tcf = tc.GetFootprint();
                 _world.TeleportPlayer(tcf.CenterX, tcf.Z0 + tcf.D + 1.2);
                 await Frames(2);
-                p.RaiseBuildingUsed(tc);
+                UseBuildingNow(tc);
                 await Wait(0.5);
                 var w = VillageWindow.Find(_hud);
                 noDrink = w != null && w.IsOpen && !w.DrinkShown;
