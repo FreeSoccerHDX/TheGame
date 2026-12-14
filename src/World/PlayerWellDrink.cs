@@ -94,8 +94,7 @@ public partial class PlayerCharacter
         }
         // Face the well: scoop with both hands and drink (0.34: CharacterModel.DrinkKeys, no tool swing).
         var f = b.GetFootprint();
-        double dx = f.CenterX - WorldX, dz = f.CenterZ - WorldZ;
-        if (dx * dx + dz * dz > 1e-4) Facing = Mathf.Atan2((float)-dx, (float)-dz);
+        LookAt(f.CenterX, f.CenterZ);
         _working = true;
         ShowTool(CharacterModel.DrinkTool);
         // 0.36: the gesture runs off the time since the drink started, like the authority's sips: each sip of the

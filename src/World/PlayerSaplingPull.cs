@@ -199,7 +199,7 @@ public partial class PlayerCharacter
             return false;
         }
         if (HasTarget) ClearTarget();
-        if (dist > 1e-3) Facing = Mathf.Atan2((float)-dx, (float)-dz);
+        LookAt(WorldX + dx, WorldZ + dz);
         if (!_working)
         {
             _working = true;

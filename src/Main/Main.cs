@@ -1767,6 +1767,8 @@ public partial class Main : Node
         ("maptypes", TourMapTypes), // 0.40 map types: dialog with live preview, a Mittelmeer and two Inselwelt worlds, raid over the sea (TourMapTypes.cs)
         ("perf40", TourPerf40), // 0.40 remembered preview checks, a wall line of 24 over several frames, piles drawn in chunks and merged (TourPerf40.cs)
         ("crash39", TourCrash39), // 0.39 report and dialog after a crash; a running second instance is none (TourCrash39.cs)
+        ("shadows", TourShadows), // still camera, running clock: shadows travel without flicker (TourShadows.cs)
+        ("facing", TourFacing), // workers look at what they build (TourFacing.cs)
         ("ui40", TourUi40), // 0.40 free camera clicks, far windows look-only, "Rausholen", menu order and tags, arrows (TourUi40.cs)
     };
 

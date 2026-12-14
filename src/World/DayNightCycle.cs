@@ -23,7 +23,7 @@ public partial class DayNightCycle : Node
 
     // Last applied values (debug window, tests).
     /// <summary>Direct light now: sun plus moon energy.</summary>
-    public float SunEnergy => (_sun?.Visible == true ? _sun.LightEnergy : 0f) + (_moon?.Visible == true ? _moon.LightEnergy : 0f);
+    public float SunEnergy => (_sun?.Visible == true ? _sun.Energy : 0f) + (_moon?.Visible == true ? _moon.Energy : 0f);
     public float NightFactor { get; private set; }
     /// <summary>0.16: 0..1 while the camera is in a cave: sun, moon and ambient light dim (torches light it).</summary>
     public float CaveDim { get; set; }
@@ -44,8 +44,14 @@ public partial class DayNightCycle : Node
     /// <summary>0.32 (tests): the rain emitter (amount, ratio).</summary>
     public GpuParticles3D RainEmitter => _rain;
 
-    DirectionalLight3D _sun;
-    DirectionalLight3D _moon;
+    DirectionalLight3D _sunNode; // carries the option "Schatten" (Main.ApplySettings)
+    SteppedLight _sun, _moon;
+    DirectionalLight3D _disc; // the sun in the sky: moves smoothly, lights nothing
+    double _lastHour = double.NaN;
+    float _rangeDistance = -1f;
+    /// <summary>Sun and moon (tests).</summary>
+    public SteppedLight Sun => _sun;
+    public SteppedLight MoonLight => _moon;
     Godot.Environment _env;
     ProceduralSkyMaterial _sky;
     GpuParticles3D _rain;
@@ -77,7 +83,7 @@ public partial class DayNightCycle : Node
 
     public void Init(DirectionalLight3D sun, Godot.Environment env)
     {
-        _sun = sun;
+        _sunNode = sun;
         _env = env;
         _sky = env?.Sky?.SkyMaterial as ProceduralSkyMaterial;
         if (_env != null)
@@ -92,7 +98,16 @@ public partial class DayNightCycle : Node
             _env.SsaoHorizon = 0.06f;
             _env.SsaoLightAffect = 0.15f;
         }
-        if (_sun != null) TightShadows(_sun);
+        if (sun == null) return;
+        // The sky draws a disc for every light it sees: one node only for it, so the blending lights never show two suns.
+        sun.SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly;
+        var second = new DirectionalLight3D { Name = "Sun2", SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly, ShadowEnabled = sun.ShadowEnabled };
+        _disc = new DirectionalLight3D { Name = "SunDisc", SkyMode = DirectionalLight3D.SkyModeEnum.SkyOnly, ShadowEnabled = false };
+        TightShadows(sun);
+        TightShadows(second);
+        AddChild(second);
+        AddChild(_disc);
+        _sun = new SteppedLight(sun, second);
     }
 
     /// <summary>0.16 grounding: low biases so shadows start right at the wall (no "peter-panning" gap).</summary>
@@ -111,17 +126,7 @@ public partial class DayNightCycle : Node
     {
         // The moon: a second light that fades in at dusk while the sun fades out (no dark gap).
         // 0.16: it casts shadows too (with the sun's shadow option), so buildings stay anchored at night.
-        _moon = new DirectionalLight3D
-        {
-            Name = "Moon",
-            LightColor = Moon,
-            LightEnergy = 0f,
-            ShadowEnabled = false,
-            SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
-            Visible = false,
-        };
-        TightShadows(_moon);
-        AddChild(_moon);
+        _moon = new SteppedLight(MoonNode("Moon"), MoonNode("Moon2"));
         _rain = CreateRain();
         AddChild(_rain);
         _rainSound = new AudioStreamPlayer { Name = "RainSound", Bus = "Ambience", VolumeDb = -80f };
@@ -134,6 +139,17 @@ public partial class DayNightCycle : Node
             _rainSound.Stream = wav;
         }
         AddChild(_rainSound);
+    }
+
+    DirectionalLight3D MoonNode(string name)
+    {
+        var light = new DirectionalLight3D
+        {
+            Name = name, LightColor = Moon, LightEnergy = 0f, ShadowEnabled = false, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly, Visible = false,
+        };
+        TightShadows(light);
+        AddChild(light);
+        return light;
     }
 
     /// <summary>0.33: a rain loop still playing at quit kept its stream and playback alive past engine shutdown
@@ -149,6 +165,7 @@ public partial class DayNightCycle : Node
     public void Refresh()
     {
         _accum = double.MaxValue;
+        _lastHour = double.NaN;
         Apply(1.0);
     }
 
@@ -184,18 +201,19 @@ public partial class DayNightCycle : Node
         // ---- sun and moon (the sun stays a grazing light just after sunset, the moon fades in meanwhile)
         float yaw = DayYaw + (float)((hour - 10.0) * 15.0);
         float sunPitch = -Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(e, 0.03f, 1f)));
-        _sun.RotationDegrees = new Vector3(sunPitch, yaw, 0f);
-        _sun.LightColor = SunLow.Lerp(SunDay, Smooth(0.02f, 0.4f, e));
+        double passed = Math.Abs(hour - _lastHour);
+        bool jumped = !(Math.Min(passed, 24.0 - passed) < 0.25); // a new time (tests, admin, joining), not its normal run
+        _lastHour = hour;
+        var sunColor = SunLow.Lerp(SunDay, Smooth(0.02f, 0.4f, e));
         float sunEnergy = 1.05f * Smooth(-0.1f, 0.15f, e) * (1f - 0.8f * overcast) * (1f - 0.88f * Mathf.Clamp(CaveDim, 0f, 1f));
-        _sun.LightEnergy = sunEnergy;
-        if (_sun.Visible != sunEnergy > 0.002f) _sun.Visible = sunEnergy > 0.002f;
+        _sun.Update(sunPitch, yaw, sunColor, sunEnergy, (float)dt, jumped);
+        _disc.RotationDegrees = new Vector3(sunPitch, yaw, 0f);
+        (_disc.LightColor, _disc.LightEnergy, _disc.Visible) = (sunColor, sunEnergy, sunEnergy > 0.002f);
         if (_moon != null)
         {
             float moonPitch = -Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(-e, 0.25f, 1f)));
-            _moon.RotationDegrees = new Vector3(moonPitch, yaw + 180f, 0f);
             float moonEnergy = (LegacyLook ? 0.3f : 0.4f) * Smooth(-0.05f, 0.2f, -e) * (1f - 0.6f * overcast) * (1f - Mathf.Clamp(CaveDim, 0f, 1f));
-            _moon.LightEnergy = moonEnergy;
-            if (_moon.Visible != moonEnergy > 0.002f) _moon.Visible = moonEnergy > 0.002f;
+            _moon.Update(moonPitch, yaw + 180f, Moon, moonEnergy, (float)dt, jumped);
         }
         ApplyShadows();
 
@@ -278,17 +296,28 @@ public partial class DayNightCycle : Node
     /// </summary>
     void ApplyShadows()
     {
-        bool shadows = _sun.ShadowEnabled;
-        bool moonShadows = shadows && !LegacyLook;
-        if (_moon != null && _moon.ShadowEnabled != moonShadows) _moon.ShadowEnabled = moonShadows;
-        bool ssao = shadows && !LegacyLook;
-        if (_env.SsaoEnabled != ssao) _env.SsaoEnabled = ssao;
-        float range = LegacyLook || CameraDistance == null ? 320f : Mathf.Clamp(CameraDistance() * 1.5f + 60f, 120f, 440f);
-        if (Mathf.Abs(_sun.DirectionalShadowMaxDistance - range) > 2f)
-        {
-            _sun.DirectionalShadowMaxDistance = range;
-            if (_moon != null) _moon.DirectionalShadowMaxDistance = range;
-        }
+        bool shadows = _sunNode.ShadowEnabled, moonShadows = shadows && !LegacyLook;
+        // In steps of a fifth: every change of the range moves the texel grid.
+        float distance = CameraDistance?.Invoke() ?? 85f;
+        if (_rangeDistance < 0f || distance > _rangeDistance * 1.2f || distance < _rangeDistance / 1.2f) _rangeDistance = distance;
+        float range = LegacyLook || CameraDistance == null ? 320f : Mathf.Clamp(_rangeDistance * 1.5f + 60f, 120f, 440f);
+        Follow(_sun, shadows, range);
+        Follow(_moon, moonShadows, range);
+        if (_env.SsaoEnabled != moonShadows) _env.SsaoEnabled = moonShadows;
+    }
+
+    static void Follow(SteppedLight light, bool shadows, float range)
+    {
+        if (light == null) return;
+        var (a, b) = light.Lights;
+        Follow(a, shadows, range);
+        Follow(b, shadows, range);
+    }
+
+    static void Follow(DirectionalLight3D light, bool shadows, float range)
+    {
+        if (light.ShadowEnabled != shadows) light.ShadowEnabled = shadows;
+        if (light.DirectionalShadowMaxDistance != range) light.DirectionalShadowMaxDistance = range;
     }
 
     static GpuParticles3D CreateRain() => Precipitation.CreateRain(); // 0.32: camera-relative streaks

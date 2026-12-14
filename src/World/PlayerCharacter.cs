@@ -27,7 +27,24 @@ public partial class PlayerCharacter : Node3D
     /// <summary>Height of the feet.</summary>
     public float Elevation { get; private set; }
     /// <summary>Rotation around the vertical axis; 0 faces -Z (north).</summary>
-    public float Facing { get; set; }
+    public float Facing
+    {
+        get => _facing;
+        set => (_facing, _look) = (value, null);
+    }
+
+    float _facing;
+    /// <summary>World point he turns to while he stands (what he uses or works on); walking on ends it.</summary>
+    (double X, double Z)? _look;
+
+    /// <summary>Turns him smoothly to a point and keeps him looking there until he walks on.</summary>
+    void LookAt(double x, double z) => _look = (x, z);
+
+    float? FacingTo(double x, double z)
+    {
+        double dx = x - WorldX, dz = z - WorldZ;
+        return dx * dx + dz * dz < 1e-4 ? null : Mathf.Atan2((float)-dx, (float)-dz);
+    }
     public bool Swimming { get; private set; }
     public bool HasTarget { get; private set; }
     public double TargetX { get; private set; }
@@ -252,6 +269,7 @@ public partial class PlayerCharacter : Node3D
         using (Gnomeworks.Game.Profiler.Scope("hero.input")) wish = ReadWish(delta, out sprint, out moveInput);
         UpdateLeaving(dt); // 0.40 (PlayerStepAside.cs)
         _leapInput = moveInput; // 0.40: a jump goes over the edge of a wall only with the movement keys (PlayerLevels.cs)
+        if (wish != Vector2.Zero) _look = null;
         if (UpdateGathering(dt, delta, moveInput)) wish = Vector2.Zero;
 
         using (Gnomeworks.Game.Profiler.Scope("hero.move"))
@@ -423,11 +441,12 @@ public partial class PlayerCharacter : Node3D
 
     void UpdateFacing(float dt)
     {
-        float desired = Facing;
-        float? work = WorkFacing();
-        if (work.HasValue) desired = work.Value;
+        // What he works on first; sliding to a stop after the last step must not turn him away from it again.
+        float desired = _facing;
+        if (WorkFacing() is { } work) desired = work;
+        else if (_look is { } at) desired = FacingTo(at.X, at.Z) ?? _facing;
         else if (_velocity.Length() > 0.4f) desired = Mathf.Atan2(-_velocity.X, -_velocity.Y);
-        Facing = Mathf.Wrap(Mathf.LerpAngle(Facing, desired, 1f - Mathf.Exp(-dt * 14f)), -Mathf.Pi, Mathf.Pi);
+        _facing = Mathf.Wrap(Mathf.LerpAngle(_facing, desired, 1f - Mathf.Exp(-dt * 14f)), -Mathf.Pi, Mathf.Pi);
     }
 
     void UpdateTransform()

@@ -146,6 +146,7 @@ public static class Program
         Area38Tests.Register(Add); // 0.38: work area radius (levels, centre clamp, saved), saplings only on even ground
         Smith38Tests.Register(Add); // 0.38: clickable Holzfällerhütte (door), the smith works inside the Waffenschmiede
         Smelt39Tests.Register(Add); // 0.39: Schmelze and Köhlerei (fuel order, wood reserve)
+        FacingTests.Register(Add); // workers look at what they work on
         Entrances39Tests.Register(Add); // 0.39: units use the entrance side of every building; the toolmaker works inside
         MapTypeTests.Register(Add); // 0.40: map types (Mittelmeer, Inselwelt), enemies start where they can walk
         MineBody38Tests.Register(Add); // 0.38: mine body (rock fill behind a mine is solid; paths go around)
