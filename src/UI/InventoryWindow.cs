@@ -226,7 +226,7 @@ public partial class InventoryWindow : Control
         PlaceHome();
     }
 
-    /// <summary>0.38: the panel at its fixed place (right edge, same top, width and height for every menu that opens it).</summary>
+    /// <summary>0.38: the panel at its fixed place (right edge, same top and width for every menu that opens it, as high as its content).</summary>
     void PlaceHome()
     {
         if (!IsInsideTree()) return;

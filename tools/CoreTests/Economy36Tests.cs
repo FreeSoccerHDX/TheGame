@@ -21,7 +21,7 @@ public static class Economy36Tests
         add("economy36: a switched-off sapling kind is not delivered to the forester; a locked recipe is not forged", Toggles);
         add("economy36: workers need 0.5 s per item at a store; a Lager's 'Lade-/Entladezeit' level and the village age make it faster", Handling);
         add("economy36: upgrade materials are reserved (not usable elsewhere), carried to the building, then built; cancel refunds", Reservation);
-        add("economy36: store levels: research unlocks them, +30 % per level per store; old worlds keep their research capacity", StoreLevels);
+        add("economy36: store levels: research unlocks them, +50 % per level per store", StoreLevels);
         add("economy36: the new building state survives clone, network and save (sync = capture); old files load", SaveAndSync);
     }
 
@@ -140,7 +140,7 @@ public static class Economy36Tests
         var w = Setup();
         var def = BuildingDatabase.Get(VillageRules.Storehouse);
         var store = w.A.Buildings.Add(new Building { Def = VillageRules.Storehouse, X = 30, Z = 0, Team = Team });
-        Assert.Equal(0, store.StoreLevel ?? -1, "a new store starts at level 0");
+        Assert.Equal(0, store.StoreLevel, "a new store starts at level 0");
         Assert.Near(0.5, StoreRules.SecondsPerItem(store, def, 0), 1e-9, "Lager 0.5 s");
         store.SpeedLevel = 1;
         Assert.Near(0.3, StoreRules.SecondsPerItem(store, def, 0), 1e-9, "level 1");
@@ -236,30 +236,14 @@ public static class Economy36Tests
         Assert.Equal(StoreRules.KindCapacity, store.UpgradeKind, "kind");
         w.A.SupplyUpgradeNow(store);
         Assert.True(w.A.AddUpgradeWork(store, 100), "built");
-        Assert.Equal(1, store.StoreLevel ?? 0, "Lagerplatz level 1");
-        Assert.Equal(330, w.A.StorageCapacity(Team, Wood), "only this store: 200 + 130");
+        Assert.Equal(1, store.StoreLevel, "Lagerplatz level 1");
+        Assert.Equal(350, w.A.StorageCapacity(Team, Wood), "only this store: 200 + 150");
         Assert.False(w.A.StartUpgrade(Me, store.Id, StoreRules.KindCapacity), "level 2 not unlocked");
         Assert.True(w.A.StartUpgrade(Me, store.Id, StoreRules.KindSpeed), "speed upgrade needs no research");
         w.A.SupplyUpgradeNow(store);
         w.A.AddUpgradeWork(store, 100);
         Assert.Equal(1, store.SpeedLevel, "Lade-/Entladezeit level 1");
         Assert.False(w.A.StartUpgrade(Me, w.Tc.Id, StoreRules.KindSpeed), "the town centre speeds up with the age only");
-        // Old world: stores without a level get the level of their old research bonus (pits + granary = 45 % → 2 levels = 60 %).
-        var o = Setup();
-        o.A.Buildings.Upsert(new Building { Id = 50, Def = VillageRules.Storehouse, X = 30, Z = 0, Team = Team });
-        o.Tc.StoreLevel = null;
-        o.A.Tech.Team(Team).Researched.Add("tech.storage_pits");
-        o.A.Tech.Team(Team).Researched.Add("tech.granary");
-        o.A.Tech.Raise(Team);
-        Assert.Equal(300, o.A.StorageCapacity(Team, Wood), "before the conversion: no bonus");
-        o.A.ConvertStoreLevels();
-        Assert.Equal(2, o.Tc.StoreLevel ?? -1, "town centre level 2");
-        Assert.Equal(2, o.A.Buildings.Get(50).StoreLevel ?? -1, "storehouse level 2");
-        Assert.True(o.A.StorageCapacity(Team, Wood) >= 435, $"at least the old 300 × 1.45 ({o.A.StorageCapacity(Team, Wood)})");
-        Assert.Equal(0, o.A.ConvertStoreLevels(), "once");
-        Assert.Equal(4, StoreRules.LevelForPercent(120), "all four researches: level 4");
-        Assert.Equal(1, StoreRules.LevelForPercent(20), "pits only: level 1");
-        Assert.Equal(0, StoreRules.LevelForPercent(0), "none");
     }
 
     static void SaveAndSync()
@@ -293,7 +277,7 @@ public static class Economy36Tests
         Assert.True(lt.StoreLevel == 2 && lt.SpeedLevel == 1 && lt.Priority == 1, "store levels saved");
         // An old file (no new fields): defaults; the store level is unset until the authority converts it.
         var old = JsonSerializer.Deserialize<Building>("{\"Id\":3,\"Def\":\"building.storehouse\",\"X\":1,\"Z\":1}", GameJson.Read);
-        Assert.True(old.Priority == 1 && old.Disabled == null && old.StoreLevel == null && old.UpgradeMissing == null, "old building: defaults");
+        Assert.True(old.Priority == 1 && old.Disabled == null && old.StoreLevel == 0 && old.UpgradeMissing == null, "old building: defaults");
         string json = JsonSerializer.Serialize(new Building { Def = VillageRules.House });
         Assert.False(json.Contains("Disabled") || json.Contains("UpgradeMissing") || json.Contains("StoreLevel"), "nothing extra written for plain buildings");
     }

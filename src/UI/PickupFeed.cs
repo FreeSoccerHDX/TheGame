@@ -27,6 +27,8 @@ public partial class PickupFeed : Control
         public PanelContainer Panel;
         public Label Amount;
         public string Item;
+        /// <summary>Where a paid item came from ("aus dem Lager"), null for pickups.</summary>
+        public string Source;
         public int Count;
         public double Born;
         public double Last;
@@ -72,7 +74,27 @@ public partial class PickupFeed : Control
         }
     }
 
-    public void Add(string itemId, int count)
+    /// <summary>What was just paid: "-12 Äste aus dem Lager", "-3 Äste aus dem Rucksack".</summary>
+    public void Paid(IEnumerable<PayPart> parts)
+    {
+        foreach (var p in parts ?? Array.Empty<PayPart>())
+        {
+            if (p.FromStock > 0) Add(p.Item, -p.FromStock, PayRules.TextFromStock);
+            if (p.FromPack > 0) Add(p.Item, -p.FromPack, PayRules.TextFromPack);
+        }
+    }
+
+    /// <summary>The rows with items as shown, oldest first ("-12 Äste aus dem Lager"; tests).</summary>
+    public IEnumerable<string> ItemRows
+    {
+        get
+        {
+            foreach (var r in _rows)
+                if (r.Item != null) yield return $"{AmountText(r.Count)} {ItemDatabase.NameOf(r.Item)} {r.Source}".TrimEnd();
+        }
+    }
+
+    public void Add(string itemId, int count, string source = null)
     {
         if (string.IsNullOrEmpty(itemId) || count == 0) return;
 
@@ -80,14 +102,14 @@ public partial class PickupFeed : Control
         for (int i = _rows.Count - 1; i >= 0; i--)
         {
             var r = _rows[i];
-            if (r.Item != itemId || _now - r.Last > MergeWindow || Math.Sign(r.Count) != Math.Sign(count)) continue;
+            if (r.Item != itemId || r.Source != source || _now - r.Last > MergeWindow || Math.Sign(r.Count) != Math.Sign(count)) continue;
             r.Count += count;
             r.Last = _now;
             r.Amount.Text = AmountText(r.Count);
             return;
         }
 
-        var row = new Row { Item = itemId, Count = count, Born = _now, Last = _now };
+        var row = new Row { Item = itemId, Source = source, Count = count, Born = _now, Last = _now };
         row.Panel = NewPanel(RowStyle);
         var h = UiTheme.HBox(8);
         h.MouseFilter = MouseFilterEnum.Ignore;
@@ -110,6 +132,13 @@ public partial class PickupFeed : Control
         name.VerticalAlignment = VerticalAlignment.Center;
         name.MouseFilter = MouseFilterEnum.Ignore;
         h.AddChild(name);
+        if (source != null)
+        {
+            var from = UiTheme.Label(source, 15, UiTheme.TextDim);
+            from.VerticalAlignment = VerticalAlignment.Center;
+            from.MouseFilter = MouseFilterEnum.Ignore;
+            h.AddChild(from);
+        }
         Append(row);
     }
 

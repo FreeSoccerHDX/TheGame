@@ -165,7 +165,7 @@ public sealed partial class GameAuthority
             return;
         }
 
-        PayBuildCost(team, def, p.Inventory);
+        TellPaid(netId, PayBuildCost(team, def, p.Inventory));
         ReplaceWalls(def, f, team); // 0.14: a gate goes over wall segments (GameAuthority.Defense.cs)
         var building = new Building
         {

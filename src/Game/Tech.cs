@@ -642,7 +642,7 @@ public static class TechRules
             KeyMove => $"{v} % Laufgeschwindigkeit der Arbeiter",
             KeyBuild => $"{v} % Baugeschwindigkeit",
             KeyStorage => $"{v} % Lagerkapazität (Dorfzentrum und alle Lager)",
-            StoreRules.KeyLevels => "Schaltet eine Ausbaustufe „Lagerplatz“ frei (jedes Lager einzeln ausbauen, +30 % Platz)", // 0.36
+            StoreRules.KeyLevels => $"Schaltet eine Ausbaustufe „Lagerplatz“ frei (jedes Lager einzeln ausbauen, +{StoreRules.PercentPerLevel} % Platz)", // 0.36
             KeyResearch => $"{v} % Forschungsgeschwindigkeit",
             KeyTrain => $"{v} % Ausbildungstempo neuer Arbeiter",
             KeyProduction => $"{v} % Arbeitstempo von Mühle, Säge und Ofen",

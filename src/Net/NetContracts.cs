@@ -461,6 +461,8 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(InventorySyncEvent), "inv")]
 [JsonDerivedType(typeof(ItemsGainedEvent), "gain")]
 [JsonDerivedType(typeof(NoticeEvent), "notice")]
+[JsonDerivedType(typeof(HeroGearEvent), "hero-gear")]
+[JsonDerivedType(typeof(CostPaidEvent), "paid")]
 [JsonDerivedType(typeof(WorkStoppedEvent), "stop")]
 [JsonDerivedType(typeof(CraftQueueEvent), "craftq")]
 [JsonDerivedType(typeof(VitalsEvent), "vitals")]
@@ -543,6 +545,10 @@ public sealed record InventorySyncEvent(List<SlotData> Slots, List<SlotData> Gea
 public sealed record ItemsGainedEvent(string Item, int Count, ResourceId? From) : GameEvent;
 /// <summary>To the owner: a short message ("Inventar voll – liegt am Boden"); Warning = shown as warning.</summary>
 public sealed record NoticeEvent(string Text, bool Warning) : GameEvent;
+/// <summary>To the owner: he put on, took off or broke a piece of gear (its sound; not sent on joining or loading).</summary>
+public sealed record HeroGearEvent(GearChange Change, string Item) : GameEvent;
+/// <summary>To the player who placed something: what it cost and how much of it came from the stockpile and from his backpack.</summary>
+public sealed record CostPaidEvent(List<PayPart> Parts) : GameEvent;
 /// <summary>To the owner: the authority refused or ended work on a node (out of reach, no tool, gone); the client stops gathering it.</summary>
 public sealed record WorkStoppedEvent(ResourceId Node, string Reason) : GameEvent;
 /// <summary>To the owner: the complete crafting queue after a change (queued, unit finished, cancelled).</summary>

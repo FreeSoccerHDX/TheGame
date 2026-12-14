@@ -930,6 +930,8 @@ public partial class Main : Node
             AudioManager.Play(Sfx.Drop);
             _hud.Feed.Message($"{drop.Count} × {ItemDatabase.NameOf(drop.Item)} abgelegt");
         }
+        else if (e is HeroGearEvent gear) AudioManager.Play(GearSounds.Of(gear.Change, gear.Item)); // sent to the own hero only
+        else if (e is CostPaidEvent paid) _hud.Feed.Paid(paid.Parts);
     }
 
     void FinishLoading()

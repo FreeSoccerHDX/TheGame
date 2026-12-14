@@ -119,6 +119,42 @@ public static class PayRules
         return list.Length == 0 ? null : $"{TextMissing}: {list}";
     }
 
+    /// <summary>Adds the parts of one payment to a running sum, every item once.</summary>
+    public static void Merge(List<PayPart> sum, IEnumerable<PayPart> parts)
+    {
+        foreach (var p in parts ?? Enumerable.Empty<PayPart>())
+        {
+            int i = sum.FindIndex(x => x.Item == p.Item);
+            if (i < 0) sum.Add(p);
+            else sum[i] = new PayPart(p.Item, sum[i].Amount + p.Amount, sum[i].FromOwn + p.FromOwn, sum[i].FromStock + p.FromStock, sum[i].FromPack + p.FromPack);
+        }
+    }
+
+    /// <summary>"3 Äste je Meter · aus Lager: 75 · Rucksack: 0" of a building to be placed (<paramref name="perMetre"/> = drawn as a line); several items one after another.</summary>
+    public static string SourceText(IEnumerable<BuildCost> cost, PaySource from, bool perMetre)
+    {
+        var items = Sum(cost);
+        string unit = perMetre ? " je Meter" : "";
+        if (items.Count == 0) return "Kostet nichts";
+        if (items.Count == 1) return $"{items[0].Amount} {VillageRules.NameOf(items[0].Item)}{unit} · aus Lager: {from.Stock(items[0].Item)} · Rucksack: {from.Pack(items[0].Item)}";
+        return (perMetre ? "Je Meter: " : "") + string.Join(" · ", items.Select(c => $"{c.Amount} {VillageRules.NameOf(c.Item)} (Lager {from.Stock(c.Item)}, Rucksack {from.Pack(c.Item)})"));
+    }
+
+    /// <summary>"12 Äste aus dem Lager, 3 Äste aus dem Rucksack" for a cost paid <paramref name="times"/> times (as far as it can be paid).</summary>
+    public static string PaidText(IEnumerable<BuildCost> cost, PaySource from, int times)
+    {
+        var parts = new List<string>();
+        foreach (var (item, amount) in Sum(cost))
+        {
+            int all = amount * times, stock = Math.Min(all, from.Stock(item)), pack = all - stock;
+            if (stock > 0) parts.Add($"{stock} {VillageRules.NameOf(item)} {TextFromStock}");
+            if (pack > 0) parts.Add($"{pack} {VillageRules.NameOf(item)} {TextFromPack}");
+        }
+        return string.Join(", ", parts);
+    }
+
+    public const string TextFromStock = "aus dem Lager", TextFromPack = "aus dem Rucksack";
+
     /// <summary>
     /// Takes a part out of the backpack. Nahrung takes whole food items, the cheapest first; what the last one is worth
     /// more than needed is <paramref name="change"/> (the caller puts it into the stockpile). Returns the amount covered.

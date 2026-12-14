@@ -165,6 +165,7 @@ public sealed partial class GameAuthority
         SendProgress(netId);
         SendRunes(netId);
         Sink?.Send(netId, new NoticeEvent($"{EquipmentRules.TextEquipped}: {ItemDatabase.NameOf(item)}", false));
+        Sink?.Send(netId, new HeroGearEvent(GearChange.On, item));
     }
 
     void Unequip(int netId, Player p, int slot)
@@ -183,6 +184,7 @@ public sealed partial class GameAuthority
         SendProgress(netId);
         SendRunes(netId);
         Sink?.Send(netId, new NoticeEvent($"{EquipmentRules.TextRemoved}: {ItemDatabase.NameOf(item)}", false));
+        Sink?.Send(netId, new HeroGearEvent(GearChange.Off, item));
     }
 
     void UseAbility(int netId, Player p, string id)

@@ -111,6 +111,7 @@ public static class Sfx
         AmbBirds, AmbCrickets, AmbWind, AmbCave, LoopMill, LoopSawmill, LoopSteam, // 0.19 ambience layers, building loops
         EventNotice, EventAlert, // 0.36 event signals
         PortalWarmup, PortalDepart, PortalArrive, // 0.40 portals
+        Gnomeworks.Game.GearSounds.Break, Gnomeworks.Game.GearSounds.EquipWood, Gnomeworks.Game.GearSounds.EquipMetal, Gnomeworks.Game.GearSounds.EquipCloth, Gnomeworks.Game.GearSounds.Unequip, // the own hero's gear
         StepRock, TrollStep, TrollSlamWindup, TrollSlamHit, TrollSweepWindup, TrollSweepHit, // 0.40 caves
     };
 }
@@ -181,6 +182,11 @@ public partial class AudioManager : Node
         [Sfx.PortalWarmup] = (0f, 2), // 0.40 portals
         [Sfx.PortalDepart] = (2f, 2),
         [Sfx.PortalArrive] = (2f, 2),
+        [Gnomeworks.Game.GearSounds.Break] = (-2f, 1), // the own hero's gear, on "SFX"
+        [Gnomeworks.Game.GearSounds.EquipWood] = (-6f, 1),
+        [Gnomeworks.Game.GearSounds.EquipMetal] = (-9f, 1),
+        [Gnomeworks.Game.GearSounds.EquipCloth] = (-7f, 1),
+        [Gnomeworks.Game.GearSounds.Unequip] = (-11f, 1),
         [Sfx.StepRock] = (-12f, 4), // 0.40: own steps quiet under everything else
         [Sfx.TrollStep] = (-5f, 3),
         [Sfx.TrollSlamWindup] = (-4f, 1),
