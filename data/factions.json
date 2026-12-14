@@ -5,17 +5,25 @@
 // count          settlements (= factions) per world, one archetype after the other (first: farmers, near the spawn)
 // minDistance    settlements lie between minDistance and maxDistance metres from the world spawn, the first one
 //                within firstWithin; at least minSpacing apart and caveClear away from cave entrances
-// radius         radius of a settlement (m): no trees or rocks, no player buildings inside
+// radius         radius searched for flat ground (m)
+// townRadius     radius of a settlement (m): levelled, no trees or rocks, no player buildings inside; the whole town
+//                with its ring (TownPlan in src/Game/Towns.cs) must fit in
 // tickSeconds    world seconds between two steps of the abstract strategy level S3 (income, growth, strength,
 //                relations drift by "drift" towards the archetype's baseRelation, stock refill, goal)
 // visitReach     a hero within this distance of the hall visits the settlement and can trade
 // hostile/friendly  relation thresholds (-100..100); friendly factions give friendlyBonus more per trade
 // firstVisit     relation gained when a team first visits; strengthGrowth: strength regained per tick (× level + 1)
-// levels         Weiler, Dorf, Marktflecken: houses and NPC figures shown, resources to grow, strength cap
+// levels         what is built to reach each level, one building after the other, in this order; "wall" / "stonewall"
+//                stand for the whole ring, "gatetower" for two towers at the gate, "corner" for four at the corners
+// kinds          the settlement buildings: German name, def (player building with the same look; what a takeover makes
+//                of it), cost (faction resources; a repair costs half), health in a siege, strength and guards,
+//                villagers, goods (share of a full store), ring = no siege target that counts, passable, shoots
 // raid           hostile factions with minStrength raid with chance × aggression per tick, at most every cooldown
-//                seconds: min..max bandits (one per strengthPerRaider) appear distance metres from the town centre
+//                seconds; the raid gets one point of the colony's threat budget (data/enemies.json "raids") per
+//                strengthPerRaider of its strength and loses strengthPerKill per attacker slain
 // archetypes     id, German name and description, settlement names, colour, baseRelation, aggression, income
-//                per tick, and offers: the team gives giveCount × give from its stockpile and gets getCount × get;
+//                per tick, swap (kinds built instead of those of the levels), goods (item and count per full
+//                store: the loot of a siege), and offers: the team gives giveCount × give from its stockpile and gets getCount × get;
 //                relation gained per trade, stock per level (refilled one per tick), hostile = also while hostile
 //                (tribute), value = resources the faction gains
 {
@@ -26,8 +34,9 @@
   "minSpacing": 380,
   "caveClear": 120,
   "radius": 24,
+  "townRadius": 38,
   "tickSeconds": 60,
-  "visitReach": 30,
+  "visitReach": 42,
   "hostile": -30,
   "friendly": 30,
   "drift": 0.5,
@@ -35,11 +44,27 @@
   "friendlyBonus": 0.25,
   "strengthGrowth": 2,
   "levels": [
-    { "name": "Weiler", "houses": 3, "villagers": 3, "guards": 1, "grow": 120, "strengthCap": 24 },
-    { "name": "Dorf", "houses": 5, "villagers": 5, "guards": 2, "grow": 300, "strengthCap": 40 },
-    { "name": "Marktflecken", "houses": 7, "villagers": 7, "guards": 3, "grow": 0, "strengthCap": 60 },
+    { "name": "Weiler", "builds": [ "hall", "house", "house", "field" ] },
+    { "name": "Dorf", "builds": [ "house", "field", "store", "house", "workshop" ] },
+    { "name": "Großes Dorf", "builds": [ "house", "barracks", "house", "field", "house", "store" ] },
+    { "name": "Marktflecken", "builds": [ "gate", "wall", "gatetower", "house", "workshop", "house" ] },
+    { "name": "Kleinstadt", "builds": [ "barracks", "corner", "house", "store", "house", "field" ] },
+    { "name": "Stadt", "builds": [ "stonegate", "stonewall", "house", "workshop", "house", "barracks", "house" ] },
   ],
-  "raid": { "chance": 0.25, "cooldown": 1800, "min": 2, "max": 4, "strengthPerRaider": 8, "minStrength": 18, "distance": 75 },
+  "kinds": [
+    { "id": "hall", "name": "Halle", "def": "building.town_center", "cost": 200, "health": 500, "strength": 18, "guards": 2, "goods": 0.5 },
+    { "id": "house", "name": "Haus", "def": "building.house", "cost": 90, "health": 250, "strength": 1.5, "villagers": 2 },
+    { "id": "field", "name": "Feld", "def": "building.field", "cost": 50, "health": 100, "passable": true },
+    { "id": "store", "name": "Lagerhaus", "def": "building.storehouse", "cost": 130, "health": 300, "goods": 1 },
+    { "id": "workshop", "name": "Werkstatt", "def": "building.toolmaker", "cost": 110, "health": 250 },
+    { "id": "barracks", "name": "Kaserne", "def": "building.barracks", "cost": 160, "health": 350, "strength": 24, "guards": 4 },
+    { "id": "tower", "name": "Turm", "def": "building.watchtower", "cost": 90, "health": 250, "strength": 6, "guards": 1, "shoots": true },
+    { "id": "wall", "name": "Palisade", "def": "building.palisade", "cost": 40, "health": 200, "ring": true },
+    { "id": "gate", "name": "Tor", "def": "building.gate", "cost": 60, "health": 200, "ring": true, "passable": true },
+    { "id": "stonewall", "name": "Steinmauer", "def": "building.stone_wall", "cost": 70, "health": 500, "ring": true },
+    { "id": "stonegate", "name": "Steintor", "def": "building.stone_gate", "cost": 100, "health": 500, "ring": true, "passable": true },
+  ],
+  "raid": { "chance": 0.25, "cooldown": 1800, "strengthPerRaider": 8, "strengthPerKill": 2, "minStrength": 18 },
   "archetypes": [
     {
       "id": "farmers",
@@ -50,6 +75,8 @@
       "baseRelation": 10,
       "aggression": 0,
       "income": 8,
+      "swap": { "workshop": "field" },
+      "goods": [ { "item": "item.bread", "count": 30 }, { "item": "item.apple", "count": 30 }, { "item": "item.wood", "count": 60 }, { "item": "item.gold_nugget", "count": 6 } ],
       "offers": [
         { "give": "item.wood", "giveCount": 10, "get": "item.bread", "getCount": 4, "relation": 3, "stock": 3 },
         { "give": "item.stone", "giveCount": 10, "get": "item.apple", "getCount": 8, "relation": 2, "stock": 3 },
@@ -65,6 +92,8 @@
       "baseRelation": 0,
       "aggression": 0.1,
       "income": 10,
+      "swap": { "workshop": "store" },
+      "goods": [ { "item": "item.gold_nugget", "count": 12 }, { "item": "item.iron_ore", "count": 15 }, { "item": "item.hide", "count": 12 }, { "item": "item.planks", "count": 25 } ],
       "offers": [
         { "give": "item.wood", "giveCount": 15, "get": "item.gold_nugget", "getCount": 2, "relation": 2, "stock": 3 },
         { "give": "item.gold_nugget", "giveCount": 3, "get": "item.iron_ore", "getCount": 5, "relation": 2, "stock": 2 },
@@ -80,6 +109,8 @@
       "baseRelation": -45,
       "aggression": 0.8,
       "income": 6,
+      "swap": { "workshop": "barracks" },
+      "goods": [ { "item": "item.gold_nugget", "count": 8 }, { "item": "item.hide", "count": 18 }, { "item": "item.flint", "count": 25 }, { "item": "item.iron_ore", "count": 12 } ],
       "offers": [
         { "give": "item.gold_nugget", "giveCount": 4, "get": "item.hide", "getCount": 2, "relation": 12, "stock": 2, "hostile": true, "value": 14 },
         { "give": "item.bread", "giveCount": 6, "get": "item.flint", "getCount": 4, "relation": 6, "stock": 2, "hostile": true, "value": 8 },

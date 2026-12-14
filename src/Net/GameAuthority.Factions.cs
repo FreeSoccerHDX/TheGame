@@ -8,23 +8,19 @@ namespace Gnomeworks.Net;
 // 0.17 NPC factions and settlements (roadmap stage 42, concept 12.2, K11/K19).
 //
 // The settlements (FactionWorld, from the world seed) are known to everybody; the authority keeps the factions' state
-// (FactionStore: level, resources, strength, relation to every team, stock of the offers; saved in
-// entities/factions.json, sent with the snapshot and FactionStateEvent). Worlds without the file (0.16 saves, new worlds)
-// get a state for every settlement on the first start (EnsureFactionStates); a settlement on which an old save has
-// player buildings is given up (Abandoned).
+// (FactionStore: buildings, goods, resources, strength, relation to every team, stock of the offers; saved in
+// entities/factions.json, sent with the snapshot and FactionStateEvent). A new world gets a state for every settlement
+// on the first start (EnsureFactionStates).
 //
 // - Strategy level S3 (K19): every FactionData.TickSeconds world seconds FactionRules.Tick advances every faction as
-//   values only (income, growth to the next level, strength, relations drift to the base, stock, goal) - cheap and rare.
+//   values only (income, the building under way, goods, strength, relations drift to the base, stock, goal) - cheap and rare.
 // - FactionCommand Visit (hero within VisitReach of the hall): first contact of the team (+FirstVisit relation).
 //   Trade: one offer from the team's stockpile (refused while hostile unless it is a tribute, without stock, without
 //   room); the relation rises, the faction gains resources.
-// - Raids (materialisation, concept 12.2): a hostile faction with enough strength may send RaidSize bandits that appear
-//   Raid.Distance metres from the raided team's town centre (towards the settlement) and raid at once through the
-//   bandit rules of GameAuthority.Combat.cs / .Defense.cs (walls, towers). When the raid is over they walk back to where
-//   they appeared and vanish. Rare (cooldown, chance × aggression), only in aggressive enemy modes, off when
-//   FactionRaids is false (the scripted test runs; DebugFactionCommand "raid" triggers one).
-//   0.18: the living raiders are kept in the store (FactionStore.Raiders, saved), so after loading they are raiders
-//   again (RestoreRaiders) instead of an ordinary bandit camp.
+// - Raids: a hostile faction with enough strength may raid (cooldown, chance × aggression) within the threat budget of
+//   the colony (GameAuthority.Raids.cs). Off when FactionRaids is false (the scripted test runs; DebugFactionCommand
+//   "raid" triggers one).
+// - Sieges: GameAuthority.Conquest.cs; guards, towers, loot and the takeover: GameAuthority.Towns.cs.
 // - Placing buildings or walls inside a settlement is refused (0.18: the build preview shows it red with the same text).
 // - 0.18: the standing settlement buildings are obstacles for the units (ObstacleAt -> SettlementBuildingAt).
 public sealed partial class GameAuthority
@@ -43,10 +39,7 @@ public sealed partial class GameAuthority
 
     Random FactionRng => _factionRng ??= new Random(unchecked(Changes.Seed * 131 + 4242));
 
-    /// <summary>
-    /// Gives every settlement without a state a new faction (worlds before 0.17 and new worlds); a settlement on which
-    /// player buildings stand is given up. Returns how many were created.
-    /// </summary>
+    /// <summary>Gives every settlement without a state a new faction. Returns how many were created.</summary>
     public int EnsureFactionStates()
     {
         if (Settlements == null || FactionStates == null) return 0;
@@ -54,9 +47,7 @@ public sealed partial class GameAuthority
         foreach (var site in Settlements.Sites)
         {
             if (FactionStates.Get(site.Id) != null) continue;
-            var s = FactionRules.Create(site.Id, site.Archetype, Changes.Seed);
-            s.Abandoned = Buildings.All.Any(b => b.GetFootprint().DistanceTo(site.X, site.Z) < site.Radius + 4);
-            FactionStates.Put(s);
+            FactionStates.Put(FactionRules.Create(site, Changes.Seed));
             made++;
         }
         return made;
@@ -77,15 +68,14 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>
-    /// 0.18: true if a circle touches a building standing in an NPC settlement (hall, store, the houses of the faction's
-    /// level). Part of the units' obstacles (ObstacleAt), so workers, enemies and FreeSpot go around them.
+    /// 0.18: true if a circle touches a building in the way in an NPC settlement (SettlementSite.Solid). Part of the units' obstacles (ObstacleAt), so workers, enemies and FreeSpot go around them.
     /// </summary>
     bool SettlementBuildingAt(double x, double z, float rad)
     {
         if (Settlements == null || FactionStates == null) return false;
         var site = Settlements.SiteAt(x, z, rad);
         if (site == null || FactionStates.Get(site.Id) is not { Abandoned: false } s) return false;
-        return FactionWorld.BuildingAt(site, FactionRules.LevelOf(s).Houses, x, z, rad);
+        return FactionWorld.BuildingAt(site, s, x, z, rad);
     }
 
     IEnumerable<int> PlayerTeams() => _players.Keys.Select(id => TeamOf(id)).Append(VillageRules.DefaultTeam).Distinct();
@@ -155,6 +145,9 @@ public sealed partial class GameAuthority
                 PublishFaction(s);
                 FactionChanged?.Invoke(s.Id, "visit", FormattableString.Invariant($"team {team} relation {FactionRules.Relation(s, team):0.0}"));
                 break;
+            case FactionAction.Annex:
+                Annex(netId, s, site, team);
+                break;
             case FactionAction.Trade:
                 Trade(netId, s, site, c.Offer, team);
                 break;
@@ -205,7 +198,7 @@ public sealed partial class GameAuthority
             if (Settlements?.Get(d.Faction) is { } st)
             {
                 var hall = st.Hall;
-                (x, z) = hall != null ? (hall.X, hall.Footprint.Z1 + 4.0) : (st.X, st.Z + 6);
+                (x, z) = hall != null ? (hall.X, hall.Footprint.Z1 + 1.6) : (st.X, st.Z + 6); // the lane around the hall
             }
             else if (NearestTownCentre(team, p.X, p.Z) is { } tc)
             {
@@ -240,7 +233,7 @@ public sealed partial class GameAuthority
                 break;
             case "tick" when s != null:
                 for (int i = 0; i < Math.Clamp((int)d.Value, 1, 200); i++)
-                    if (FactionRules.Tick(s, PlayerTeams())) FactionChanged?.Invoke(s.Id, "grow", FactionRules.LevelName(s.Level));
+                    if (TickTown(s, site, PlayerTeams())) FactionChanged?.Invoke(s.Id, "grow", FactionRules.LevelName(s.Level));
                 PublishFaction(s);
                 break;
             case "raid" when s != null:
@@ -253,8 +246,30 @@ public sealed partial class GameAuthority
                 StartRaid(s, site, team, new RaidPlan { Scouts = 1 });
                 PublishFaction(s);
                 break;
+            case "level" when s != null: // tests: the town as it stands at this level, whole, with full stores and full strength
+                s.Level = Math.Clamp((int)d.Value, 0, FactionDatabase.Data.Levels.Count - 1);
+                s.Built = TownRules.BuiltAt(site, s.Level);
+                s.Damage = null;
+                TownRules.Fill(site, s, 1);
+                s.Strength = TownRules.StrengthCap(site, s);
+                PublishFaction(s);
+                break;
+            case "surrender" when s != null: // tests: beaten by the sender's team
+                SurrenderTo(s, site, team);
+                break;
+            case "clear-town": // tests: undoes a takeover: the sender's buildings, ruins and workers on the settlement's ground
+                foreach (var b in Buildings.All.Where(b => site.Contains(b.GetFootprint().CenterX, b.GetFootprint().CenterZ)).ToList())
+                {
+                    Buildings.Remove(b.Id);
+                    Sink?.Broadcast(new BuildingRemovedEvent(b.Id, 0));
+                }
+                foreach (var r in Ruins.All.Where(r => site.Contains(r.Footprint.CenterX, r.Footprint.CenterZ)).ToList()) RemoveRuin(r);
+                foreach (var u in Units.All.Where(u => u.Team == team && site.Contains(u.X, u.Z)).ToList()) RemoveUnit(u.Id);
+                SyncPopulation(team, force: true);
+                break;
             case "reset":
-                s = FactionRules.Create(site.Id, site.Archetype, Changes.Seed);
+                SendGuardsIn(site.Id);
+                s = FactionRules.Create(site, Changes.Seed);
                 FactionStates.Put(s);
                 PublishFaction(s);
                 break;
@@ -272,13 +287,14 @@ public sealed partial class GameAuthority
         _factionClock = _factionClock >= data.TickSeconds * 3 ? 0 : _factionClock - data.TickSeconds;
         EnsureFactionStates();
         var teams = PlayerTeams().ToList();
+        GrowCamps();
         bool raids = FactionRaids && CombatRules.Aggressive(EnemyMode) && _players.Count > 0;
         foreach (var s in FactionStates.All.ToList())
         {
             if (s.Abandoned) continue;
             var site = Settlements.Get(s.Id);
             if (site == null) continue;
-            if (FactionRules.Tick(s, teams, data))
+            if (TickTown(s, site, teams))
             {
                 Sink?.Broadcast(new NoticeEvent($"{site.Name} ist gewachsen: jetzt {FactionRules.LevelName(s.Level, data)}", false));
                 FactionChanged?.Invoke(s.Id, "grow", FactionRules.LevelName(s.Level, data));

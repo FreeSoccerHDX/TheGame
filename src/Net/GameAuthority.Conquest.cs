@@ -8,15 +8,15 @@ namespace Gnomeworks.Net;
 // 0.34 conquest: sieges of bandit camps and NPC settlements (rules and numbers in src/Game/Conquest.cs).
 //
 // Camps: every bandit camp is a BanditCamp in the faction store (entities/factions.json "camps"; snapshot, CampsEvent).
-// A new camp of the spawn rules (SpawnRound, GameAuthority.Combat.cs) is registered at once; a world from before 0.34
-// gets a camp for every group of camp bandits (EnsureCamps, once, when enemies spawn by themselves). A camp without
-// bandits fills up again now and then (RefillCamps) until it is destroyed.
+// A new camp of the spawn rules (SpawnRound, GameAuthority.Combat.cs) is registered at once. A camp without bandits
+// fills up again now and then (RefillCamps) until it is destroyed; left alone it grows (GameAuthority.Towns.cs).
 // Orders: a right click with soldiers on a camp (UnitOrder.Build, Target = ConquestRules.CampTarget) sends rams and
 // soldiers there; rams beat it with their BuildingDamage, soldiers with TroopCampFactor of their blow (they fight
 // bandits that come close first). At 0 the camp is destroyed for good: its bandits flee, its loot lies at the fire.
 // Settlements: a right click with rams on a building of a settlement (Target = ConquestRules.HouseTarget) works only
 // for a team at war with the faction (FactionAction.War or a hostile relation); refusals come as German notices.
-// A broken building sends the rams on to the next one; when all are broken the settlement surrenders (SurrenderTo).
+// A broken building sends the rams on to the next one; when the hall is broken and no guard stands the settlement
+// surrenders (SurrenderTo). Guards, towers, loot and the takeover: GameAuthority.Towns.cs.
 // Sync: per blow a SiegeHitEvent goes to the players whose interest area holds the target (ComputeScope); state
 // changes (camp destroyed, building broken, surrender, mending) go to everybody (CampsEvent, FactionStateEvent); a
 // region that comes into a guest's area brings its camps and settlements fresh (SendConquestArea).
@@ -39,7 +39,7 @@ public sealed partial class GameAuthority
     BanditCamp RegisterCamp(double x, double z)
     {
         if (FactionStates == null) return null;
-        var c = new BanditCamp { Id = FactionStates.NextCampId(), X = Math.Round(x, 2), Z = Math.Round(z, 2), RaidAt = Changes.Now + EnemyDatabase.Mode(EnemyMode).RaidAfterSeconds };
+        var c = new BanditCamp { Id = FactionStates.NextCampId(), X = Math.Round(x, 2), Z = Math.Round(z, 2), RaidAt = Changes.Now + EnemyDatabase.Mode(EnemyMode).RaidAfterSeconds, GrowAt = Changes.Now + ConquestRules.CampGrowSeconds };
         FactionStates.PutCamp(c);
         Sink?.Broadcast(new CampsEvent(new List<BanditCamp> { c.Clone() }));
         ConquestChanged?.Invoke(FormattableString.Invariant($"camp #{c.Id} at ({c.X:0}, {c.Z:0})"));
@@ -63,7 +63,7 @@ public sealed partial class GameAuthority
             if (total + came >= max || rng.NextDouble() >= rules.CampChance) continue;
             if (_players.Values.Any(o => Dist(o.X, o.Z, c.X, c.Z) < rules.MinDistance)) continue;
             if (CampBandits(c).Count > 0) continue;
-            int n = rules.CampMin;
+            int n = ConquestRules.CampBandits(c, rules.CampMin);
             for (int i = 0; i < n; i++)
             {
                 var (ox, oz) = UnitRules.FormationOffset(i, n);
@@ -78,11 +78,11 @@ public sealed partial class GameAuthority
     bool HurtCamp(BanditCamp c, float amount, int team, long byUnit)
     {
         if (c == null || c.Destroyed || !(amount > 0)) return false;
-        c.Damage = Math.Min(ConquestRules.CampHealth, c.Damage + amount);
+        c.Damage = Math.Min(ConquestRules.CampMax(c), c.Damage + amount);
         c.LastHitAt = Changes.Now;
         CampBlows++;
-        bool destroyed = c.Damage >= ConquestRules.CampHealth - 1e-3f;
-        Sink?.Broadcast(new SiegeHitEvent(c.Id, -1, ConquestRules.CampLeft(c), ConquestRules.CampHealth, c.X, c.Z, destroyed));
+        bool destroyed = c.Damage >= ConquestRules.CampMax(c) - 1e-3f;
+        Sink?.Broadcast(new SiegeHitEvent(c.Id, -1, ConquestRules.CampLeft(c), ConquestRules.CampMax(c), c.X, c.Z, destroyed));
         ConquestChanged?.Invoke(FormattableString.Invariant($"camp #{c.Id} hit by #{byUnit} of team {team} for {amount:0}, left {ConquestRules.CampLeft(c):0}"));
         if (destroyed) DestroyCamp(c, team);
         else FactionStates?.RaiseCamp(c);
@@ -94,7 +94,7 @@ public sealed partial class GameAuthority
     {
         c.Destroyed = true;
         c.DestroyedAt = Changes.Now;
-        c.Damage = ConquestRules.CampHealth;
+        c.Damage = ConquestRules.CampMax(c);
         int fled = 0;
         foreach (var u in CampBandits(c))
         {
@@ -102,7 +102,7 @@ public sealed partial class GameAuthority
             _hurt.Remove(u.Id);
             if (RemoveUnit(u.Id)) fled++;
         }
-        var loot = ConquestRules.CampLoot(c.Id, Changes.Seed);
+        var loot = ConquestRules.CampLoot(c.Id, Changes.Seed, c.Level);
         var pile = Piles.Drop(c.X, c.Z + 0.8, loot);
         if (pile != null) Sink?.Broadcast(new PileUpsertEvent(pile.Clone(), 0));
         FactionStates?.RaiseCamp(c);
@@ -122,7 +122,7 @@ public sealed partial class GameAuthority
         return null;
     }
 
-    /// <summary>A blow on a settlement building: health down, SiegeHitEvent to the area; all broken = surrender. True = it broke now.</summary>
+    /// <summary>A blow on a settlement building: health down, SiegeHitEvent to the area; a store spills its goods, TownRules.Beaten = surrender. True = it broke now.</summary>
     bool HurtSettlement(SettlementSite site, FactionState s, int index, float amount, int team, long byUnit)
     {
         if (site == null || s == null || !(amount > 0) || ConquestRules.Broken(s, site, index)) return false;
@@ -140,8 +140,8 @@ public sealed partial class GameAuthority
             FactionStates?.RaiseDamage(site.Id);
             return false;
         }
-        var (left, _) = ConquestRules.SettlementHealth(site, s);
-        if (left <= 0.01f) SurrenderTo(s, site, team);
+        SpillStore(site, s, index, team);
+        if (TownRules.Beaten(site, s) && GuardsOf(site.Id) == 0) SurrenderTo(s, site, team);
         else
         {
             NoticeTeam(team, ConquestRules.TextHouseBroken(site.Name));
@@ -162,7 +162,15 @@ public sealed partial class GameAuthority
         s.Relations[team] = Math.Max(0, FactionRules.Relation(s, team));
         s.Strength = 0;
         s.Goal = "tribute";
-        var paid = PayIntoStock(team, ConquestRules.SurrenderTribute(s), site);
+        SendGuardsIn(site.Id);
+        var tribute = ConquestRules.SurrenderTribute(s);
+        foreach (var g in TownRules.TakeGoods(s, TownRules.SurrenderGoods))
+        {
+            int at = tribute.FindIndex(t => t.Item == g.Item);
+            if (at >= 0) tribute[at] = new ItemStack(g.Item, tribute[at].Count + g.Count);
+            else tribute.Add(g);
+        }
+        var paid = PayIntoStock(team, tribute, site);
         PublishFaction(s);
         NoticeTeam(team, ConquestRules.TextSurrender(site.Name, ConquestRules.Text(paid)));
         string teamName = Teams?.NameOf(team) ?? $"Clan {team}";
@@ -373,6 +381,7 @@ public sealed partial class GameAuthority
 
     void TickConquest(double dt)
     {
+        TickTowns(dt);
         _mendClock += dt;
         if (_mendClock < ConquestRules.MendSeconds) return;
         _mendClock = 0;
@@ -380,7 +389,7 @@ public sealed partial class GameAuthority
         foreach (var c in CampList)
         {
             if (c.Destroyed || c.Damage <= 0 || now - c.LastHitAt < ConquestRules.MendDelay) continue;
-            c.Damage = Math.Max(0f, c.Damage - ConquestRules.CampHealth * ConquestRules.MendShare);
+            c.Damage = Math.Max(0f, c.Damage - ConquestRules.CampMax(c) * ConquestRules.MendShare);
             FactionStates.RaiseCamp(c);
             Sink?.Broadcast(new CampsEvent(new List<BanditCamp> { c.Clone() }));
         }
@@ -393,6 +402,7 @@ public sealed partial class GameAuthority
             foreach (int i in s.Damage.Keys.ToList())
             {
                 float max = i >= 0 && i < site.Buildings.Count ? ConquestRules.BuildingHealth(site.Buildings[i].Kind) : 0f;
+                if (s.Damage[i] >= max - 0.01f) continue; // broken: rebuilt by the strategy tick (TownRules.Next)
                 float d = s.Damage[i] - max * ConquestRules.MendShare;
                 if (d <= 0.01f) s.Damage.Remove(i);
                 else s.Damage[i] = d;
@@ -445,6 +455,9 @@ public sealed partial class GameAuthority
                 if (c != null && double.IsFinite(d.Value)) HurtCamp(c, (float)Math.Max(0, d.Value), team, 0);
                 break;
             }
+            case "camp-grow":
+                if (FactionStates?.Camp(d.Id) is { Destroyed: false } grow) GrowCamp(grow);
+                break;
             case "clear-camps":
             {
                 if (FactionStates == null) return true;
@@ -466,6 +479,8 @@ public sealed partial class GameAuthority
                 var s = FactionStates?.Get(d.Id);
                 if (site == null || s == null || !double.IsFinite(d.Value)) return true;
                 int keep = ConquestRules.NearestStanding(site, s, d.X, d.Z);
+                s.Strength = 0; // and no guards
+                SendGuardsIn(site.Id);
                 s.Damage ??= new Dictionary<int, float>();
                 foreach (int i in ConquestRules.StandingIndexes(site, s))
                 {

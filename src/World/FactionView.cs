@@ -8,9 +8,9 @@ namespace Gnomeworks.World;
 
 /// <summary>
 /// 0.17 NPC settlements in the world (roadmap stage 42): every settlement within <see cref="ShowRange"/> of the hero is
-/// built from the village models (hall, houses for the faction's level, the traders' storehouse), a banner in the
-/// faction's colour and a name sign with level and relation; NPC villagers (gnomes in the faction's colour) walk
-/// between the houses and guards stand at the edge. All of it is local decoration from the deterministic layout and the
+/// built from the village models and ring pieces (TownModels): what FactionState.Built says stands, the next building
+/// as a scaffold that rises; a banner in the faction's colour and a name sign with level and relation; NPC villagers
+/// (gnomes in the faction's colour) walk between the houses and guards stand about. All of it is local decoration from the deterministic layout and the
 /// mirrored faction state (FactionStore); nothing of it is simulated by the authority (concept 12.2: units only near
 /// players, values in the distance).
 /// </summary>
@@ -37,7 +37,10 @@ public partial class FactionView : Node3D
     {
         public Node3D Root;
         public Label3D Label;
-        public int Level = -1;
+        public int Built = -1, Level = -1, GuardsOut;
+        public Node3D Site, SiteModel;
+        public int SiteIndex = -1;
+        public int Villagers, Guards;
         public readonly List<Figure> Figures = new();
         /// <summary>0.18: footprints of the standing buildings (figures keep off them).</summary>
         public readonly List<Footprint> Blocks = new();
@@ -46,6 +49,9 @@ public partial class FactionView : Node3D
         public readonly Dictionary<int, int> Stages = new();
         public readonly Dictionary<int, SiegeBar> Bars = new();
     }
+
+    /// <summary>Figures stay within this of the hall (inside the town's ring); guards stand on the lane at GuardRing.</summary>
+    const double WalkRing = 23, GuardRing = 10.4;
 
     /// <summary>Clearance of the NPC figures from the house walls (m).</summary>
     const double FigureClear = 0.7;
@@ -124,7 +130,8 @@ public partial class FactionView : Node3D
                 shown.Stages[i] = stage;
                 var b = site.Buildings[i];
                 float tilt = stage switch { 1 => 0.04f, 2 => 0.09f, 3 => 0.16f, _ => 0f };
-                part.Holder.Rotation = new Vector3(0f, -b.Rotation * Mathf.Pi * 0.5f, tilt);
+                bool ring = TownModels.Own(b.Kind);
+                part.Holder.Rotation = new Vector3(0f, Turn(b), ring ? 0f : tilt);
                 part.Holder.Position = part.Base + new Vector3(0f, stage >= 2 ? -0.25f * (stage - 1) : 0f, 0f);
                 if (part.Model != null) part.Model.Scale = new Vector3(1f, stage >= 3 ? 0.32f : 1f, 1f);
                 part.Holder.GetNodeOrNull("Rubble")?.Free();
@@ -132,6 +139,7 @@ public partial class FactionView : Node3D
             }
             float left = ConquestRules.Left(s, site, i), max = ConquestRules.BuildingHealth(site.Buildings[i].Kind);
             bool show = stage < 3 && left < max - 0.5f;
+            if (stage == 0 && !show && !shown.Bars.ContainsKey(i)) continue;
             if (!shown.Bars.TryGetValue(i, out var bar))
             {
                 if (!show) continue;
@@ -141,11 +149,11 @@ public partial class FactionView : Node3D
                 shown.Root.AddChild(bar.Root);
             }
             bar.Root.Visible = show;
-            if (show) bar.Set(BuildingName(site.Buildings[i].Kind), left, max);
+            if (show) bar.Set(ConquestRules.BuildingName(site.Buildings[i].Kind), left, max);
         }
     }
 
-    static string BuildingName(string kind) => kind switch { "hall" => "Halle", "store" => "Lagerhaus", _ => "Haus" };
+    static float Turn(SettlementBuilding b) => TownModels.Own(b.Kind) ? 0f : -b.Rotation * Mathf.Pi * 0.5f;
 
     static Node3D Rubble(Footprint f, int stage, int seed)
     {
@@ -198,12 +206,12 @@ public partial class FactionView : Node3D
         if (s == null || !_shown.TryGetValue(s.Id, out var shown)) return;
         var site = _sites?.Get(s.Id);
         if (site == null) return;
-        if (s.Abandoned || s.Level != shown.Level)
+        if (s.Abandoned || s.Built < shown.Built)
         {
-            Remove(s.Id); // rebuilt next frame with the new level
+            Remove(s.Id);
             return;
         }
-        ApplyDamage(shown, site, s); // 0.34
+        Sync(shown, site, s);
         UpdateLabel(shown, site, s);
     }
 
@@ -244,27 +252,10 @@ public partial class FactionView : Node3D
 
     void Build(SettlementSite site, FactionState state)
     {
-        var lvl = FactionRules.LevelOf(state);
         var root = new Node3D { Name = $"Settlement{site.Id}" };
         AddChild(root);
-        var shown = new Shown { Root = root, Level = state.Level };
+        var shown = new Shown { Root = root };
         _shown[site.Id] = shown;
-        int n = 0;
-        foreach (var b in site.Standing(lvl.Houses))
-        {
-            int index = site.Buildings.IndexOf(b); // 0.34: the layout index (siege damage)
-            shown.Blocks.Add(b.Footprint); // 0.18: the NPC figures keep off the buildings (they also block units, GameAuthority.Factions.cs)
-            var def = BuildingDatabase.Get(b.Def);
-            var model = BuildingModels.Create(def);
-            if (model == null) continue;
-            var f = b.Footprint;
-            float y = new[] { Ground(f.CenterX, f.CenterZ), Ground(f.X0, f.Z0), Ground(f.X1, f.Z0), Ground(f.X0, f.Z1), Ground(f.X1, f.Z1) }.Min();
-            var holder = new Node3D { Name = $"B_{b.Kind}{n++}", Position = new Vector3((float)(b.X - site.X), y, (float)(b.Z - site.Z)), Rotation = new Vector3(0f, -b.Rotation * Mathf.Pi * 0.5f, 0f) };
-            holder.AddChild(model);
-            root.AddChild(holder);
-            shown.Parts[index] = (holder, model, holder.Position);
-        }
-        ApplyDamage(shown, site, state); // 0.34
         var hall = site.Hall;
         float hy = hall != null ? Ground(hall.X, hall.Z) : Ground(site.X, site.Z);
         var col = ColorOf(site.Archetype);
@@ -282,13 +273,97 @@ public partial class FactionView : Node3D
         root.AddChild(label);
         shown.Label = label;
         UpdateLabel(shown, site, state);
-        // NPC figures: villagers between the houses, guards at the edge (looking outwards).
-        var rng = new Random(site.Id * 977 + state.Level * 31 + 5);
-        for (int i = 0; i < lvl.Villagers + lvl.Guards; i++)
+        Sync(shown, site, state);
+    }
+
+    /// <summary>Most figures walking about (more houses do not mean more models to animate).</summary>
+    const int MaxVillagers = 14, MaxGuards = 8;
+
+    /// <summary>Brings a shown settlement to its state: new buildings, the one under way, damage, figures.</summary>
+    void Sync(Shown shown, SettlementSite site, FactionState s)
+    {
+        if (shown.Built != s.Built)
         {
-            bool guard = i >= lvl.Villagers;
+            foreach (int i in shown.Parts.Keys.Where(i => !site.Stands(i, s.Built)).ToList())
+            {
+                shown.Parts[i].Holder.QueueFree();
+                shown.Parts.Remove(i);
+                shown.Stages.Remove(i);
+                if (shown.Bars.Remove(i, out var bar)) bar.Root.QueueFree();
+            }
+            foreach (int i in ConquestRules.StandingIndexes(site, s))
+            {
+                if (shown.Parts.ContainsKey(i)) continue;
+                var holder = Place(site, i, out var model);
+                if (holder == null) continue;
+                holder.Name = $"B_{site.Buildings[i].Kind}{i}";
+                shown.Root.AddChild(holder);
+                shown.Parts[i] = (holder, model, holder.Position);
+            }
+            shown.Blocks.Clear(); // the figures keep off the buildings
+            shown.Blocks.AddRange(ConquestRules.StandingIndexes(site, s).Where(i => site.Buildings[i].Kind is not ("gate" or "stonegate")).Select(i => site.Buildings[i].Footprint));
+            shown.Built = s.Built;
+        }
+        ApplyDamage(shown, site, s);
+        ShowSite(shown, site, s);
+        int villagers = Math.Min(MaxVillagers, TownRules.Villagers(site, s)), guards = Math.Min(MaxGuards, TownRules.Guards(site, s));
+        if (villagers != shown.Villagers || guards != shown.Guards || shown.Level != s.Level) Populate(shown, site, s, villagers, guards);
+        shown.Level = s.Level;
+        shown.GuardsOut = s.GuardsOut;
+        foreach (var f in shown.Figures) f.Model.Visible = !f.Guard || s.GuardsOut == 0;
+    }
+
+    Node3D Place(SettlementSite site, int index, out Node3D model)
+    {
+        var b = site.Buildings[index];
+        var f = b.Footprint;
+        model = TownModels.Own(b.Kind) ? TownModels.Ring(b.Kind, f) : BuildingModels.Create(BuildingDatabase.Get(b.Def));
+        if (model == null) return null;
+        float y = new[] { Ground(f.CenterX, f.CenterZ), Ground(f.X0, f.Z0), Ground(f.X1, f.Z0), Ground(f.X0, f.Z1), Ground(f.X1, f.Z1) }.Min();
+        var holder = new Node3D { Position = new Vector3((float)(b.X - site.X), y, (float)(b.Z - site.Z)), Rotation = new Vector3(0f, Turn(b), 0f) };
+        holder.AddChild(model);
+        return holder;
+    }
+
+    /// <summary>The building under way: a scaffold in which the model rises with the progress (a repair: only the scaffold).</summary>
+    void ShowSite(Shown shown, SettlementSite site, FactionState s)
+    {
+        int next = TownRules.Next(site, s);
+        if (next != shown.SiteIndex)
+        {
+            shown.Site?.QueueFree();
+            (shown.Site, shown.SiteModel, shown.SiteIndex) = (null, null, next);
+            if (next < 0) return;
+            var f = site.Buildings[next].Footprint;
+            Node3D model = null;
+            shown.Site = next >= s.Built ? Place(site, next, out model) : null;
+            shown.SiteModel = model;
+            shown.Site ??= new Node3D { Position = new Vector3((float)(f.CenterX - site.X), Ground(f.CenterX, f.CenterZ), (float)(f.CenterZ - site.Z)) };
+            shown.Site.Name = "Site";
+            var scaffold = TownModels.Scaffold(f);
+            scaffold.Rotation = new Vector3(0f, -shown.Site.Rotation.Y, 0f);
+            shown.Site.AddChild(scaffold);
+            shown.Root.AddChild(shown.Site);
+        }
+        if (shown.SiteModel == null) return;
+        float done = (float)TownRules.Progress(site, s);
+        shown.SiteModel.Visible = done > 0.1f;
+        shown.SiteModel.Scale = new Vector3(1f, Math.Clamp(done, 0.1f, 0.95f), 1f);
+    }
+
+    /// <summary>The figures: villagers between the houses, guards in a circle around the hall looking outwards.</summary>
+    void Populate(Shown shown, SettlementSite site, FactionState s, int villagers, int guards)
+    {
+        foreach (var f in shown.Figures) f.Model.QueueFree();
+        shown.Figures.Clear();
+        (shown.Villagers, shown.Guards) = (villagers, guards);
+        var col = ColorOf(site.Archetype);
+        var rng = new Random(site.Id * 977 + s.Level * 31 + 5);
+        for (int i = 0; i < villagers + guards; i++)
+        {
+            bool guard = i >= villagers;
             var model = new WorkerModel { Name = guard ? $"Guard{i}" : $"Villager{i}" };
-            root.AddChild(model);
+            shown.Root.AddChild(model);
             model.SetTeamColor(col);
             if (guard)
             {
@@ -300,11 +375,11 @@ public partial class FactionView : Node3D
             float facing;
             if (guard)
             {
-                double a = (i - lvl.Villagers) * Math.Tau / Math.Max(1, lvl.Guards) + site.Id;
-                for (int k = 0; k < 12 && Blocked(shown.Blocks, site.X + Math.Cos(a) * (site.Radius - 3), site.Z + Math.Sin(a) * (site.Radius - 3), FigureClear); k++)
-                    a += 0.15; // 0.18: never inside a house
-                x = site.X + Math.Cos(a) * (site.Radius - 3);
-                z = site.Z + Math.Sin(a) * (site.Radius - 3);
+                double a = (i - villagers) * Math.Tau / Math.Max(1, guards) + site.Id;
+                for (int k = 0; k < 40 && Blocked(shown.Blocks, site.X + Math.Cos(a) * GuardRing, site.Z + Math.Sin(a) * GuardRing, FigureClear); k++)
+                    a += 0.15; // never inside a house
+                x = site.X + Math.Cos(a) * GuardRing;
+                z = site.Z + Math.Sin(a) * GuardRing;
                 facing = (float)Math.Atan2(-Math.Cos(a), -Math.Sin(a));
             }
             else
@@ -326,15 +401,15 @@ public partial class FactionView : Node3D
     {
         for (int tries = 0; tries < 16; tries++)
         {
-            double a = rng.NextDouble() * Math.Tau, r = 5 + rng.NextDouble() * (site.Radius - 9);
+            double a = rng.NextDouble() * Math.Tau, r = 5 + rng.NextDouble() * (WalkRing - 5);
             double x = site.X + Math.Cos(a) * r, z = site.Z + Math.Sin(a) * r;
             if (Blocked(blocks, x, z, FigureClear)) continue;
             if (from is { } f && !ClearLine(blocks, f.X, f.Z, x, z)) continue;
             return (x, z);
         }
         if (from is { } stay) return stay;
-        double b = rng.NextDouble() * Math.Tau; // the outer ring is free of houses
-        return (site.X + Math.Cos(b) * (site.Radius - 5), site.Z + Math.Sin(b) * (site.Radius - 5));
+        double b = rng.NextDouble() * Math.Tau; // the lane between two rows of houses
+        return (site.X + Math.Cos(b) * GuardRing, site.Z + Math.Sin(b) * GuardRing);
     }
 
     void StepFigure(SettlementSite site, Figure f, float dt)

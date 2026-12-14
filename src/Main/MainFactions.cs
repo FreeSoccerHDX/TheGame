@@ -83,8 +83,8 @@ public partial class Main
         var store = _session.Factions;
         ObstacleField.ExtraBoxes = sites == null || store == null ? null : () => sites.Sites
             .Where(s => store.Get(s.Id) is { Abandoned: false })
-            .SelectMany(s => s.Standing(FactionRules.LevelOf(store.Get(s.Id)).Houses).Select(b => b.Footprint)).ToList();
-        if (store != null) store.Changed += _ => ObstacleField.ExtraVersion++; // a settlement grew: its new houses block the hero
+            .SelectMany(s => s.Solid(store.Get(s.Id)).Select(b => b.Footprint)).ToList();
+        if (store != null) store.Changed += _ => ObstacleField.ExtraVersion++; // a settlement grew or a wall fell
         ObstacleField.ExtraVersion++;
         MapLayers.Register(new MapLayer("factions", "Siedlungen", true, 26, DrawFactions, "NPC-Siedlungen (Farbe der Fraktion, Ring: Beziehung)"));
         MapLayers.Register(new MapLayer("camps", "Banditenlager", true, 27, DrawCamps, "Banditenlager (rot) und zerstörte Lager (grau)")); // 0.34

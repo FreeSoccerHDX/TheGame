@@ -813,7 +813,7 @@ public sealed partial class GameAuthority
         Unit bestUnit = null;
         foreach (var (netId, p) in _players)
         {
-            if (p.Swimming || p.Vitals.Health <= 0 || HeroIsDown(netId) || HeroProtected(netId)) continue; // 0.36: protected heroes are left alone
+            if (p.Swimming || p.Vitals.Health <= 0 || HeroIsDown(netId) || HeroProtected(netId) || GuardSpares(u, TeamOf(netId))) continue; // 0.36: protected heroes are left alone
             double d = Dist(u.X, u.Z, p.X, p.Z);
             if (d < best && CombatRules.WithinLeash(hx, hz, p.X, p.Z, leash) && !BehindWalls(u, p.X, p.Z)) // 0.14
             {
@@ -824,7 +824,7 @@ public sealed partial class GameAuthority
         foreach (var w in WorkersNear(u.X, u.Z, aggro))
         {
             double d = Dist(u.X, u.Z, w.X, w.Z);
-            if (d < best && CombatRules.WithinLeash(hx, hz, w.X, w.Z, leash) && !BehindWalls(u, w.X, w.Z)) // 0.14
+            if (d < best && !GuardSpares(u, w.Team) && CombatRules.WithinLeash(hx, hz, w.X, w.Z, leash) && !BehindWalls(u, w.X, w.Z)) // 0.14
             {
                 best = d;
                 bestUnit = w;

@@ -252,7 +252,8 @@ public static class ThreatRules
         $"Angriff in {Math.Max(5, Math.Round(seconds / 5) * 5):0} s aus {wind}: {RoughSize(p)}{(string.IsNullOrEmpty(who) ? "" : $" ({who})")}";
 
     public static string TextArrived(RaidPlan p, string who, string wind, bool sea) =>
-        p?.OnlyScouts == true ? $"Ein Späher schleicht um dein Dorf ({wind}) und zieht bald wieder ab"
+        p?.OnlyScouts == true && sea ? $"Ein Späher landet mit einem Boot ({wind}) und zieht bald wieder ab"
+        : p?.OnlyScouts == true ? $"Ein Späher schleicht um dein Dorf ({wind}) und zieht bald wieder ab"
         : $"{(sea ? "Angreifer landen mit Booten" : "Überfall")} aus {wind}{(string.IsNullOrEmpty(who) ? "" : $" – {who}")}: {p?.Text()}";
 
     public const string TextCalledOff = "Der angekündigte Überfall fällt aus", TextBeaten = "Überfall abgewehrt", TextLeft = "Die Angreifer ziehen ab";

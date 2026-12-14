@@ -237,6 +237,7 @@ public static class ConquestTests
         // Not at war: refused with a German notice.
         a.Handle(Me, new UnitOrderCommand(new List<long> { ram }, UnitOrder.Build, hall.CenterX, hall.CenterZ, null, target));
         Assert.True(a.Units.Get(ram).Order != UnitOrder.Build && w.S.LastNotice == ConquestRules.TextNotAtWar(site.Name), $"no war: refused ('{w.S.LastNotice}')");
+        s.Strength = 0; // no guards (TownTests)
         // Soldiers without a ram cannot break houses.
         a.Handle(Me, new FactionCommand(site.Id, FactionAction.War));
         Assert.Equal(FactionStance.Hostile, FactionRules.Stance(s, Team), "war declared: hostile");
@@ -251,15 +252,14 @@ public static class ConquestTests
         Run(w, 40, () => a.HouseBlows >= 1);
         Assert.True(a.HouseBlows >= 1 && ConquestRules.DamageOf(s, hallIndex) >= 49, $"the hall takes the blow ({ConquestRules.DamageOf(s, hallIndex):0})");
         Assert.True(w.S.Of<SiegeHitEvent>().Any(h => h.Id == site.Id && h.Index == hallIndex), "hit event");
-        // Everything but one house broken (debug): the ram moves on to it when the hall breaks, and the last blow wins.
-        var standing = ConquestRules.StandingIndexes(site, s).ToList();
-        int last = standing.First(i => i != hallIndex);
-        var lb = site.Buildings[last];
-        foreach (int i in standing.Where(i => i != hallIndex && i != last)) s.Damage[i] = ConquestRules.BuildingHealth(site.Buildings[i].Kind);
+        // A house breaks: the ram goes on by itself to the next building; with the hall the settlement falls (no guards here).
+        int first = ConquestRules.StandingIndexes(site, s).First(i => site.Buildings[i].Kind == "house");
+        s.Damage[first] = ConquestRules.BuildingHealth("house") - 10;
         s.Damage[hallIndex] = ConquestRules.BuildingHealth("hall") - 10;
-        s.Damage[last] = ConquestRules.BuildingHealth(lb.Kind) - 30;
+        foreach (int i in ConquestRules.StandingIndexes(site, s).Where(i => i != hallIndex && i != first)) s.Damage[i] = ConquestRules.BuildingHealth(site.Buildings[i].Kind);
+        a.Handle(Me, new UnitOrderCommand(new List<long> { ram }, UnitOrder.Build, hall.CenterX, hall.CenterZ, null, ConquestRules.HouseTarget(site.Id, first)));
         Run(w, 120, () => ConquestRules.IsSubjugated(s, Team));
-        Assert.True(ConquestRules.Broken(s, site, hallIndex) && ConquestRules.Broken(s, site, last), "the ram went on to the last building");
+        Assert.True(ConquestRules.Broken(s, site, hallIndex) && ConquestRules.Broken(s, site, first), "the ram went on to the hall");
         Assert.True(ConquestRules.IsSubjugated(s, Team) && FactionRules.Stance(s, Team) == FactionStance.Subjugated, "the settlement surrendered");
         Assert.True(a.FactionStates.Get(site.Id) != null && !s.Abandoned, "not removed");
         Assert.True(w.S.Notices.Any(n => n.StartsWith($"{site.Name} ergibt sich!")), "surrender notice");
