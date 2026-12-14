@@ -7,7 +7,7 @@ namespace Gnomeworks.Game;
 /// 0.40: can somebody walk from one place to another without swimming? A search on a coarse grid of the ground heights
 /// (samples cached) from both ends at once: on one land mass the two searches meet after a few cells, and a place on a
 /// small island is given up as soon as the island is searched. Cliffs are not looked at (there are passages). Used for
-/// places: raids, camps, events, the first settlement and cave of a world; units still search their paths (NavSearch).
+/// places: raids, camps, events, the first settlement and cave of a world; units search their ways with LandRoutes and NavSearch.
 /// Not thread-safe.
 /// </summary>
 public sealed class LandReach
@@ -86,29 +86,6 @@ public sealed class LandReach
             }
         }
         return false;
-    }
-
-    /// <summary>No water on the straight line between two places.</summary>
-    public bool DryLine(double x0, double z0, double x1, double z1)
-    {
-        double dx = x1 - x0, dz = z1 - z0;
-        int n = (int)Math.Ceiling(Math.Sqrt(dx * dx + dz * dz) / 6.0);
-        for (int i = 0; i <= n; i++)
-            if (!(_ground(x0 + dx * i / Math.Max(n, 1), z0 + dz * i / Math.Max(n, 1)) > WadeHeight)) return false;
-        return true;
-    }
-
-    /// <summary>Units search a way around water up to about this far (NavSearch.MaxSide); farther targets they walk to in a straight line.</summary>
-    public const double SearchReach = 110;
-
-    /// <summary>
-    /// Will a unit sent from one place to the other arrive on foot? Near places need a dry way, far ones a dry straight
-    /// line (that is how units walk long distances).
-    /// </summary>
-    public bool OnFoot(double x0, double z0, double x1, double z1)
-    {
-        double dx = x1 - x0, dz = z1 - z0;
-        return dx * dx + dz * dz <= SearchReach * SearchReach ? Connected(x0, z0, x1, z1) : DryLine(x0, z0, x1, z1);
     }
 
     sealed class Side

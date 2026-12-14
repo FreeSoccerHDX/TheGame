@@ -951,6 +951,11 @@ public sealed partial class GameAuthority
             double score = JobRules.Score(pr, job.Urgency, d, board.InCategory[(int)job.Cat]) * SquadFactor(squad, job.Cat) * job.Boost; // 0.36: building priority
             if (job.Taken >= job.Slots) score *= 0.5; // 0.15: an extra builder
             if (bringLoad) source = -1; // marker: no fetching, the load goes straight to the building
+            if (score > bestScore && WayExtra(u, job, source) is > 0 and var extra) // around a river or cliff (GameAuthority.Routes.cs)
+            {
+                if (d + extra > JobRules.MaxJobWay) continue;
+                score *= JobRules.Score(pr, job.Urgency, d + extra, 0) / JobRules.Score(pr, job.Urgency, d, 0);
+            }
             if (score > bestScore)
             {
                 bestScore = score;
@@ -1060,6 +1065,7 @@ public sealed partial class GameAuthority
             if (u.Carry != null && !CarriesYieldOf(u, n.F.Def)) continue;
             if (kind == ResourceKind.Tree && !TreeAllowed(board.Team, n.F.X, n.F.Z, true)) continue; // 0.36: a gatherer's area is protected
             if (RiseTo(u, n.F.X, n.F.Z) > MaxTargetRise || DangerAt(board.Team, n.F.X, n.F.Z)) continue; // 0.36: not up or down a slope to another level, not into a danger
+            if (!WayShort(u, n.F.X, n.F.Z)) continue;
             return n;
         }
         return null;

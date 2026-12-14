@@ -107,7 +107,7 @@ public sealed partial class GameAuthority
                 if (DangerAt(board.Team, n.F.X, n.F.Z)) continue;
                 double rise = RiseTo(u, n.F.X, n.F.Z);
                 double d = Dist(u.X, u.Z, n.F.X, n.F.Z) + rise * TargetLevelPenalty;
-                if (d < bestD)
+                if (d < bestD && WayShort(u, n.F.X, n.F.Z))
                 {
                     bestD = d;
                     best = n;

@@ -107,6 +107,8 @@ public sealed class PierDecks
 
     public bool Any => _cells != null;
     public int Count => _cells?.Count ?? 0;
+    /// <summary>The cells now (null = no pier); not to be changed.</summary>
+    public IReadOnlyCollection<(int X, int Z)> Cells => _cells;
     /// <summary>Counts changes of the set of cells.</summary>
     public int Revision { get; private set; }
 

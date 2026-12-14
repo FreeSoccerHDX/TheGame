@@ -108,6 +108,11 @@ public sealed partial class GameAuthority
         public string WaitSeen;
         public long HaulPile;
         public double PathLength = -1, PathStraight;
+        // Long ways (GameAuthority.Routes.cs): the route, the point it comes to next, the target it was made for; the current leg.
+        public LandRoute Way;
+        public int WayAt, LegFrom, WayRevision, Detours;
+        public double WayX, WayZ, LegX, LegZ;
+        public bool LegLast = true, LegInner, LegKnown;
         // 0.39 (GameAuthority.Entrances.cs): building whose entrance the unit could not reach: it uses the nearest side until then.
         public long SideDoor;
         /// <summary>0.39: JobTime of the worker's open order at the toolmaker (NaN = none).</summary>
@@ -390,6 +395,7 @@ public sealed partial class GameAuthority
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         var list = SimList();
         SweepWaitReasons(dt, list); // 0.36: clears worker wait reasons nobody renewed (GameAuthority.WaitReasons.cs)
+        RefillRoutes(); // GameAuthority.Routes.cs
         TickDanger(dt); // 0.36: danger spots of fled workers (GameAuthority.WorkerSafety.cs)
         ClassifyUnits(dt, list);
         long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -820,6 +826,7 @@ public sealed partial class GameAuthority
                 return true;
             }
             Mark(u, () => u.NoDropOff = true);
+            b.DropGen = -1; // another store may be in reach
             b.Wait = 3.0;
         }
         return false;
@@ -963,11 +970,14 @@ public sealed partial class GameAuthority
             return WalkResult.Arrived;
         }
         if (_unitCoarseMode) return CoarseWalk(u, b, x, z, reach, dt);
+        if (b.HasGoal && b.Way != null && !b.LegLast && Dist(b.WayX, b.WayZ, x, z) <= RouteGoalSlack) (b.GoalX, b.GoalZ) = (x, z); // still far away: the route stays
         if (!b.HasGoal || Dist(b.GoalX, b.GoalZ, x, z) > 0.5)
         {
             b.HasGoal = true;
             b.GoalX = x;
             b.GoalZ = z;
+            ForgetRoute(b);
+            b.Detours = 0;
             b.Path = null;
             b.Search = null;
             b.Tries = 0;
@@ -979,8 +989,20 @@ public sealed partial class GameAuthority
             bool hostile = CombatRules.IsHostile(u); // 0.14: enemies search their own paths (closed gates), no shared cache
             if (b.Search == null)
             {
+                switch (RouteStep(u, b, x, z)) // around water and cliffs: the next leg (GameAuthority.Routes.cs)
+                {
+                    case RouteState.Wait:
+                        u.Activity = UnitActivity.Idle;
+                        return WalkResult.Walking;
+                    case RouteState.None:
+                        return Fail(u, b);
+                }
+            }
+            (double lx, double lz) = (b.LegX, b.LegZ);
+            if (b.Search == null)
+            {
                 bool overGate = u.Up && (Ways.OverGate(u.X, u.Z) != null || Ways.OverGate(x, z) != null); // 0.40: from or to a gate's deck
-                var cached = b.NoCache || hostile || overGate ? null : CachedPath(u.X, u.Z, x, z);
+                var cached = b.NoCache || hostile || overGate ? null : CachedPath(u.X, u.Z, lx, lz);
                 if (cached == null && !SearchBudgetLeft())
                 {
                     u.Activity = UnitActivity.Idle;
@@ -990,7 +1012,7 @@ public sealed partial class GameAuthority
                 if (cached != null)
                 {
                     b.Path = cached;
-                    NotePath(b, u.X, u.Z, x, z, cached); // 0.36
+                    if (b.Way == null) NotePath(b, u.X, u.Z, x, z, cached); // 0.36
                 }
                 else
                 {
@@ -999,7 +1021,7 @@ public sealed partial class GameAuthority
                     UnitStats.PathSearches++;
                     var nav = hostile ? HostileNav() : UnitNav(u.X, u.Z, x, z);
                     var (sh, sl, son) = UnitStand(u.X, u.Z, nav.Ground, u.Up); // 0.37: on a wall walk or stairs (GameAuthority.Ways.cs)
-                    b.Search = new NavSearch(nav, u.X, u.Z, sh, sl, son, x, z, UnitGoalLevel(x, z, u.Up), UnitSearchBudget) { HeuristicWeight = UnitSearchWeight };
+                    b.Search = new NavSearch(nav, u.X, u.Z, sh, sl, son, lx, lz, UnitGoalLevel(lx, lz, u.Up), UnitSearchBudget) { HeuristicWeight = UnitSearchWeight };
                     _unitSearchTicks += System.Diagnostics.Stopwatch.GetTimestamp() - t0;
                 }
             }
@@ -1012,10 +1034,15 @@ public sealed partial class GameAuthority
                 }
                 var s = b.Search;
                 b.Search = null;
-                if (s.Path.Count == 0) return Fail(u, b);
+                if (s.Path.Count == 0)
+                {
+                    if (b.LegLast || hostile) return Fail(u, b);
+                    LegEnded(u, b); // shut in on this side: another way around
+                    return WalkResult.Walking;
+                }
                 b.Path = s.Path;
-                NotePath(b, u.X, u.Z, x, z, s.Path); // 0.36: long detours are skipped by automatic gatherers
-                if (!b.NoCache && !hostile && !(u.Up && Ways.OverGate(x, z) != null)) StorePath(u.X, u.Z, x, z, s);
+                if (b.Way == null) NotePath(b, u.X, u.Z, x, z, s.Path); // 0.36: long detours are skipped by automatic gatherers
+                if (!b.NoCache && !hostile && !(u.Up && Ways.OverGate(x, z) != null)) StorePath(u.X, u.Z, lx, lz, s);
                 b.NoCache = false;
             }
             b.PathIndex = 0;
@@ -1027,6 +1054,11 @@ public sealed partial class GameAuthority
         double step = UnitRules.Speed * dt * SpeedOf(u);
         while (step > 1e-6 && b.Path != null)
         {
+            if (!b.LegLast && Dist(u.X, u.Z, b.LegX, b.LegZ) <= LegReach)
+            {
+                LegEnded(u, b);
+                break;
+            }
             var w = b.Path[b.PathIndex];
             double dx = w.X - u.X, dz = w.Z - u.Z, d = Math.Sqrt(dx * dx + dz * dz);
             bool last = b.PathIndex == b.Path.Count - 1;
@@ -1038,7 +1070,7 @@ public sealed partial class GameAuthority
                     continue;
                 }
                 // End of the path but not within reach (partial path): search again.
-                b.Path = null;
+                LegEnded(u, b);
                 break;
             }
             double move = Math.Min(step, d);
@@ -1075,6 +1107,7 @@ public sealed partial class GameAuthority
     {
         b.HasGoal = false;
         b.PathLength = -1; // 0.36
+        ForgetRoute(b);
         b.Path = null;
         b.Search = null;
     }

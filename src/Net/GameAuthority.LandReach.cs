@@ -32,8 +32,8 @@ public sealed partial class GameAuthority
         }
     }
 
-    /// <summary>Can a unit walk from one place to the other (LandReach.OnFoot)? True without terrain.</summary>
-    public bool OnFoot(double x0, double z0, double x1, double z1) => Reach?.OnFoot(x0, z0, x1, z1) ?? true;
+    /// <summary>Does a dry way of a sensible length lead from one place to the other? True without terrain.</summary>
+    public bool OnFoot(double x0, double z0, double x1, double z1) => Reach?.Connected(x0, z0, x1, z1) ?? true;
 
     /// <summary>True if no dry way at all leads from (x, z) to the team's nearest town centre (the notice speaks of boats).</summary>
     bool OverSea(int team, double x, double z) =>
@@ -52,8 +52,8 @@ public sealed partial class GameAuthority
         if (d < 1) (dx, dz, d) = (1, 0, 1);
         double x = cx + dx / d * distance, z = cz + dz / d * distance;
         if (Reach is not { } reach) return (x, z, false);
-        bool sea = !reach.OnFoot(fromX, fromZ, cx, cz);
-        if (DryGround(x, z) && reach.OnFoot(x, z, cx, cz)) return (x, z, sea);
+        bool sea = !OnFoot(fromX, fromZ, cx, cz);
+        if (DryGround(x, z) && OnFoot(x, z, cx, cz)) return (x, z, sea);
         if (reach.Spot(cx, cz, Math.Atan2(dz, dx), distance, DryGround) is not { } s) return null;
         return (s.X, s.Z, sea);
     }

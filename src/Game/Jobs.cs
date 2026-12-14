@@ -115,6 +115,8 @@ public static class JobRules
     public const double MaxCarryDistance = 80;
     /// <summary>Automatic jobs (sites, workplaces, hauling, carrying outputs) only go to workers within this distance.</summary>
     public const double MaxJobDistance = 150;
+    /// <summary>Longest way (m) to such a job around a river or cliff.</summary>
+    public const double MaxJobWay = 800;
     /// <summary>0.38: a worker that found no way to a workplace does not take that workplace again for this long (seconds of JobTime).</summary>
     public const double UnreachableCooldown = 30;
 

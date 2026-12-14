@@ -54,6 +54,7 @@ public static class Program
         PowerTests.Register(Add);
         FoundationTests.Register(Add);
         NavigationTests.Register(Add);
+        LandRouteTests.Register(Add);
         HeroMove40Tests.Register(Add); // 0.40
         UnitTests.Register(Add); // 0.11: worker units
         UnitSimTests.Register(Add); // 0.12: many units

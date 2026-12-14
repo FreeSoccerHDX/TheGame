@@ -245,8 +245,8 @@ public sealed class NavSearch
     /// states for a slightly longer way.
     /// </summary>
     public static NavSearch ForHero(NavWorld world, double sx, double sz, float startHeight, int startLevel, bool onStructure,
-        double gx, double gz, int goalLevel = -1) =>
-        new(world, sx, sz, startHeight, startLevel, onStructure, gx, gz, goalLevel, NavLimits.Hero.Budget, NavLimits.Hero)
+        double gx, double gz, int goalLevel = -1, int budget = 0) =>
+        new(world, sx, sz, startHeight, startLevel, onStructure, gx, gz, goalLevel, budget > 0 ? budget : NavLimits.Hero.Budget, NavLimits.Hero)
             { HeuristicWeight = Dist(sx, sz, gx, gz) < 40 ? 1f : 1.3f };
 
     /// <summary>0.40: <see cref="ForHero"/> run to its end (tests).</summary>
