@@ -57,6 +57,7 @@ public partial class Main
             _world.Rig.RotateTo(0f);
             await Wait(0.5);
             _hud.Visible = false;
+            _world.Units.Visible = false; // a worker walking through with his long shadow is no flicker
 
             async Task Look(string name, double hour, float distance, double seconds = 12)
             {
@@ -87,6 +88,7 @@ public partial class Main
         finally
         {
             _hud.Visible = hud;
+            _world.Units.Visible = true;
             RemovePictures(placed);
             SetTourTime(10.0);
             _world.TeleportPlayer(hx, hz);
