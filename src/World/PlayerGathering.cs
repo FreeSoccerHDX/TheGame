@@ -312,8 +312,7 @@ public partial class PlayerCharacter
         if (f.DistanceTo(WorldX, WorldZ) <= UseReach)
         {
             StopUsing();
-            double dx = f.CenterX - WorldX, dz = f.CenterZ - WorldZ;
-            if (dx * dx + dz * dz > 1e-4) Facing = Mathf.Atan2((float)-dx, (float)-dz);
+            LookAt(f.CenterX, f.CenterZ);
             RaiseBuildingUsed(b);
             return;
         }
@@ -355,8 +354,7 @@ public partial class PlayerCharacter
         {
             StopUsing();
             var f = b.GetFootprint(def);
-            double fx = f.CenterX - WorldX, fz = f.CenterZ - WorldZ;
-            if (fx * fx + fz * fz > 1e-4) Facing = Mathf.Atan2((float)-fx, (float)-fz);
+            LookAt(f.CenterX, f.CenterZ);
             RaiseBuildingUsed(b);
             return true;
         }
@@ -747,8 +745,7 @@ public partial class PlayerCharacter
         {
             double x = _drinkX, z = _drinkZ;
             StopDrinking();
-            double dx = x - WorldX, dz = z - WorldZ;
-            if (dx * dx + dz * dz > 1e-4) Facing = Mathf.Atan2((float)-dx, (float)-dz);
+            LookAt(x, z);
             if (!VitalsRules.HasRoom(_session.Vitals.Water))
             {
                 Warn(VitalsRules.TextNotThirsty);
@@ -1312,12 +1309,13 @@ public partial class PlayerCharacter
         _model.SetTool(null);
     }
 
-    /// <summary>Facing towards the node while working, or null.</summary>
+    /// <summary>Facing towards the node, site or workplace while working, or null.</summary>
     float? WorkFacing()
     {
-        if (!_working || _job == null) return null;
-        double dx = _job.X - WorldX, dz = _job.Z - WorldZ;
-        if (dx * dx + dz * dz < 1e-4) return null;
-        return Mathf.Atan2((float)-dx, (float)-dz);
+        if (_working && _job != null) return FacingTo(_job.X, _job.Z);
+        long at = _buildSite != 0 ? _buildSite : HasTarget ? 0 : _heroWorkId;
+        if (at == 0 || _session?.Buildings.Get(at) is not { } b) return null;
+        var f = b.GetFootprint();
+        return FacingTo(f.CenterX, f.CenterZ);
     }
 }

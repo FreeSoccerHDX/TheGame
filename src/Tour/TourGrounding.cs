@@ -43,38 +43,30 @@ public partial class Main
         _world.Rig.SnapToTarget();
         await Wait(1.5);
 
-        async Task<double> Look(string name, double hour, bool legacy)
+        async Task<double> Look(string name, double hour)
         {
-            _dayNight.LegacyLook = legacy;
-            BuildingView.GroundShadowStrength = legacy ? 0f : BuildingView.GroundShadowAlpha;
             SetTourTime(hour);
             await Wait(0.8);
             ulong f0 = Engine.GetProcessFrames(), t0 = Time.GetTicksUsec();
             await Wait(2.0);
             double fps = (Engine.GetProcessFrames() - f0) / ((Time.GetTicksUsec() - t0) / 1e6);
-            GD.Print(Inv($"[auto] grounding {name}: {fps:0.0} FPS ({(legacy ? "0.15 look" : "0.16 look")})"));
+            GD.Print(Inv($"[auto] grounding {name}: {fps:0.0} FPS"));
             await Shot(dir, "grounding_" + name);
             return fps;
         }
 
-        double dayBefore = await Look("day_before", 10.0, true);
-        double dayAfter = await Look("day_after", 10.0, false);
-        double nightBefore = await Look("night_before", 23.5, true);
-        double nightAfter = await Look("night_after", 23.5, false);
+        double day = await Look("day", 10.0);
+        double night = await Look("night", 23.5);
         bool moonShadow = _dayNight.GetNodeOrNull<DirectionalLight3D>("Moon") is { Visible: true, ShadowEnabled: true };
         var env = GetNodeOrNull<WorldEnvironment>("Environment")?.Environment;
         GD.Print(Inv($"[auto] grounding: night moon casts shadows {moonShadow}, SSAO {env?.SsaoEnabled} ok={moonShadow && env?.SsaoEnabled == true}"));
-        GD.Print(Inv($"[auto] grounding: FPS day {dayBefore:0} -> {dayAfter:0}, night {nightBefore:0} -> {nightAfter:0}"));
+        GD.Print(Inv($"[auto] grounding: FPS day {day:0}, night {night:0}"));
 
         // Closer strategy view (contact shadows at the walls).
         _world.Rig.ZoomTo(50f, 50f);
         _world.Rig.SnapToTarget();
-        await Look("mid_day_before", 10.0, true);
-        await Look("mid_day_after", 10.0, false);
-        await Look("mid_night_before", 23.5, true);
-        await Look("mid_night_after", 23.5, false);
-        _dayNight.LegacyLook = false;
-        BuildingView.GroundShadowStrength = BuildingView.GroundShadowAlpha;
+        await Look("mid_day", 10.0);
+        await Look("mid_night", 23.5);
         SetTourTime(10.0);
         _world.Rig.ZoomTo(30f, 50f);
     }

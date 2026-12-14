@@ -273,7 +273,6 @@ public partial class Main
 
             // ---- night: the campfire lights its surroundings
             var env = GetNodeOrNull<WorldEnvironment>("Environment")?.Environment;
-            float sun = _sun?.LightEnergy ?? 1f;
             float bg = env?.BackgroundEnergyMultiplier ?? 1f, amb = env?.AmbientLightEnergy ?? 1f;
             SetTourTime(23.0); // night through the day/night cycle (stage 29)
             if (env != null)

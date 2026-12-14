@@ -45,8 +45,7 @@ public partial class PlayerCharacter
         HeroWorkBusy = false;
         _phase = 0f;
         var f = b.GetFootprint();
-        double dx = f.CenterX - WorldX, dz = f.CenterZ - WorldZ;
-        if (dx * dx + dz * dz > 1e-4) Facing = Mathf.Atan2((float)-dx, (float)-dz);
+        LookAt(f.CenterX, f.CenterZ);
     }
 
     /// <summary>Stops working; <paramref name="quiet"/> = the authority ended it (no <see cref="HeroWorkEnded"/>).</summary>

@@ -1419,6 +1419,7 @@ public partial class Main : Node
                 if (role == "a" && InGame && MpRuns("smelt39")) await MpSmelt39(); // 0.39 Schmelze: fuel order, reserve, iron bars (TourSmelt39.cs)
                 if (role == "a" && InGame && MpRuns("economy40")) await MpEconomy40(); // 0.40 goods of a tear-down, steam engine fuels, collective upgrades (TourEconomy40.cs)
                 if (role == "a" && InGame && MpRuns("entrances39")) await MpEntrances39(); // 0.39 turned buildings: archer at the gate, the toolmaker fetches, works inside, carries out (TourEntrances39.cs)
+                if (role == "a" && InGame && MpRuns("doors")) await MpDoors(); // towers turn their door on the server, the guest sees it (TourEntrances.cs)
                 if (role == "a" && InGame && MpRuns("fisher40")) await MpFishing40(); // 0.40 the fisher's boats at the coast; the hero jumps there and back (TourFishing40.cs)
                 if (role == "a" && InGame && MpRuns("heromove40")) await MpHeroMove40(); // 0.40 ways, beside the plot, blows on a fleeing wolf, jump off a wall (TourHeroMove40B.cs)
                 if (role == "a" && InGame && MpRuns("mine38")) await MpMine38(); // 0.38 the mine body (rock fill up to the wall) blocks workers and the hero (TourMine38.cs)
@@ -1773,6 +1774,9 @@ public partial class Main : Node
         ("perf40", TourPerf40), // 0.40 remembered preview checks, a wall line of 24 over several frames, piles drawn in chunks and merged (TourPerf40.cs)
         ("crash39", TourCrash39), // 0.39 report and dialog after a crash; a running second instance is none (TourCrash39.cs)
         ("panels", TourPanels), // inventory, build menu and selection side by side, banners, prices, gear sounds, neighbouring work areas (TourPanels.cs)
+        ("shadows", TourShadows), // still camera, running clock: shadows travel without flicker (TourShadows.cs)
+        ("facing", TourFacing), // workers look at what they build (TourFacing.cs)
+        ("towerdoor", TourTowerDoor), ("smithy", TourSmithy), // tower doors, the low Waffenschmiede (TourEntrances.cs)
         ("ui40", TourUi40), // 0.40 free camera clicks, far windows look-only, "Rausholen", menu order and tags, arrows (TourUi40.cs)
     };
 

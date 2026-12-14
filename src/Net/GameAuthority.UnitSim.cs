@@ -860,11 +860,20 @@ public sealed partial class GameAuthority
             {
                 if (!Watches(netId)) continue;
                 if (!InUnitInterest(p, ValidCamera(netId), u.X, u.Z, out _)) continue; // told when the unit enters the player's area (0.37: or camera area)
-                WatcherOf(netId).KnownRev[id] = b.Rev;
-                Sink.Send(netId, new UnitUpsertEvent(u.Clone()));
+                SendUnitState(netId, WatcherOf(netId), u, b.Rev);
             }
         }
     }
+
+    /// <summary>The whole unit for one player. It carries the pose too: the next pose is compared with this one, else a turn back to the last sent pose would never go out.</summary>
+    void SendUnitState(int netId, UnitWatcher w, Unit u, int rev)
+    {
+        w.KnownRev[u.Id] = rev;
+        w.Sent[u.Id] = PoseOf(u);
+        Sink.Send(netId, new UnitUpsertEvent(u.Clone()));
+    }
+
+    static UnitPose PoseOf(Unit u) => new(u.Id, Math.Round(u.X, 2), Math.Round(u.Z, 2), u.Facing, u.VX, u.VZ, u.Activity);
 
     readonly List<UnitPose> _poseBuf = new();
     readonly List<int> _gone = new();
@@ -898,12 +907,11 @@ public sealed partial class GameAuthority
                 if (!InUnitInterest(p, cam, u.X, u.Z, out bool fastSync)) continue;
                 if (!w.KnownRev.TryGetValue(u.Id, out int rev) || rev != b.Rev)
                 {
-                    w.KnownRev[u.Id] = b.Rev;
-                    Sink.Send(netId, new UnitUpsertEvent(u.Clone()));
+                    SendUnitState(netId, w, u, b.Rev);
                 }
                 // Farther units once a second (staggered by id).
                 if (!fastSync && !FastSyncAlways(u) && (_syncCount + u.Id) % 5 != 0) continue;
-                var pose = new UnitPose(u.Id, Math.Round(u.X, 2), Math.Round(u.Z, 2), u.Facing, u.VX, u.VZ, u.Activity);
+                var pose = PoseOf(u);
                 if (w.Sent.TryGetValue(u.Id, out var s) && Math.Abs(s.X - pose.X) < 0.01 && Math.Abs(s.Z - pose.Z) < 0.01 && s.Activity == pose.Activity
                     && Math.Abs(s.Facing - pose.Facing) < 0.05f && (s.VX != 0 || s.VZ != 0) == (pose.VX != 0 || pose.VZ != 0)) continue;
                 w.Sent[u.Id] = pose;

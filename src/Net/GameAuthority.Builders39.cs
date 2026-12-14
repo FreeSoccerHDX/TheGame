@@ -161,6 +161,7 @@ public sealed partial class GameAuthority
             }
             StopWalking(b);
             u.Activity = UnitActivity.Idle;
+            Face(u, f.CenterX - u.X, f.CenterZ - u.Z);
             SetWaitReason(u, WaitReasons.OnTheWay);
             return true;
         }

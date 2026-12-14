@@ -469,6 +469,7 @@ public sealed partial class GameAuthority
                 return;
             }
             StopWalking(b);
+            Face(u, f.CenterX - u.X, f.CenterZ - u.Z);
             if (u.Source == 0 && StoreHandlingWait(u, b, src, want, false)) return; // 0.36: taking out takes time per item
             int got;
             if (up) got = TakeUpgradeMaterial(dst, u.Want, want);
