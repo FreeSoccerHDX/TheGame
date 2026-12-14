@@ -52,7 +52,7 @@ public static class Ui40Tests
         foreach (var f in new[] { "tools/build_release.ps1", "tools/make_release.ps1" })
         {
             string s = File.ReadAllText(Path.Combine(Root, f));
-            Assert.True(s.Contains("Gnomeworks-") && !s.Contains("Gnomeworks-"), f + ": release file names");
+            Assert.True(s.Contains("Gnomeworks-"), f + ": release file names");
         }
         Assert.True(File.Exists(Path.Combine(Root, "Spiel starten.cmd")), "launcher name (the updater checks it)");
         Assert.Equal("Gnomeworks Server", new ServerConfig().Name, "default server name");
