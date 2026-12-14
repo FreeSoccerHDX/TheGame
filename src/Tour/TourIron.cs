@@ -34,6 +34,11 @@ public partial class Main
         return take;
     }
 
+    void EmptyIntoStore(Building b)
+    {
+        while (_authority.ExtractFrom(b, _ => true, 9999) is { Count: > 0 } s) _authority.VillageDeposit(VillageRules.TeamOf(b), s.Item, s.Count);
+    }
+
     /// <summary>Pieces of an item (null = everything) in a mine's storage as this peer sees it.</summary>
     int MineStored(long id, string item) =>
         _session.Buildings.Get(id)?.Storage?.Where(s => s != null && s.Count > 0 && (item == null || s.Item == item)).Sum(s => s.Count) ?? 0;
@@ -185,6 +190,8 @@ public partial class Main
             while (InGame && Loads() < 9 && SimMsec() - t0 < 120000)
             {
                 _authority.DebugMineAdvance(mine.Id, 1000);
+                await Wait(0.2);
+                EmptyIntoStore(mine); // the carriers' part, without their way
                 await Wait(0.5);
             }
             await Shot(dir, "iron_mine");
@@ -236,6 +243,8 @@ public partial class Main
                     while (InGame && CoalLoads() < 10 && SimMsec() - tc0 < 300000) // the coal mine may lie 80 m from the store
                     {
                         _authority.DebugMineAdvance(coalMine.Id, 1000);
+                        await Wait(0.2);
+                        EmptyIntoStore(coalMine); // the carriers' part, without their way
                         await Wait(0.5);
                     }
                     cn = CoalLoads();
@@ -436,7 +445,7 @@ public partial class Main
             // 0.36: at 12–19 % share 8 loads may bring no ore by chance: go on (up to 20 loads) until one came out.
             while (InGame && (n < 8 || (ore == 0 && n < 20)) && SimMsec() - t0 < 300000)
             {
-                if (SimMsec() - lastPush > 1000)
+                if (SimMsec() - lastPush > 1000 && MineStored(mine.Id, null) <= 10) // room for every miner: a full output would change the share
                 {
                     _session.Actions.Send(new DebugMineCommand(mine.Id, 1000));
                     lastPush = SimMsec();
@@ -528,7 +537,7 @@ public partial class Main
             await WaitFor(() => !InGame || _session.Buildings.Get(mine.Id)?.Construction == null, 60);
             while (InGame && (n < 8 || (coal == 0 && n < 20)) && SimMsec() - t0 < 300000) // 0.36: until one coal load (see MpIron)
             {
-                if (SimMsec() - lastPush > 1000)
+                if (SimMsec() - lastPush > 1000 && MineStored(mine.Id, null) <= 10) // room for every miner: a full output would change the share
                 {
                     _session.Actions.Send(new DebugMineCommand(mine.Id, 1000));
                     lastPush = SimMsec();

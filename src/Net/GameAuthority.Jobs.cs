@@ -982,7 +982,7 @@ public sealed partial class GameAuthority
                             source = sb.Id;
                         }
                     }
-                if (d > JobRules.MaxCarryDistance) continue;
+                if (d > (porter ? JobRules.MaxJobDistance : JobRules.MaxCarryDistance)) continue;
             }
             else d = Dist(u.X, u.Z, job.X, job.Z);
             if (d > JobRules.MaxJobDistance) continue; // far-away idle workers do not walk across the map for a job

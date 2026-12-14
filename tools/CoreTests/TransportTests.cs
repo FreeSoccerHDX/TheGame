@@ -261,6 +261,15 @@ public static class TransportTests
         a.SpawnWorker(Team, 4, -6);
         Run(a, TransportRules.WarnAfterSeconds + 10);
         Assert.Equal(0, warned, "no carrier warning when the store is full");
+        // Too far from every store: says so, and nobody is made a carrier again and again for nothing.
+        (a, _, sink) = Setup(2);
+        var far = a.Buildings.Add(new Building { Def = FoodRules.Mill, X = 190, Z = 0, Team = Team });
+        a.InsertInto(far, Bread, Cap);
+        for (int i = 0; i < 3; i++) a.SpawnWorker(Team, 180 + i, -6);
+        int changes = 0;
+        a.PorterChanged += (u, on) => changes++;
+        Run(a, TransportRules.WarnAfterSeconds + 40);
+        Assert.True(changes == 0 && sink.Notices.Any(n => n.Contains("Das Lager ist zu weit weg")), $"far mill ({changes} role changes): {sink.Notices.LastOrDefault()}");
         // The start hint: once, only while the workers do not look for work themselves.
         foreach (int level in new[] { 0, 1, 2 })
         {

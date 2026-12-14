@@ -178,16 +178,31 @@ public static class TransportRules
         _ => "",
     };
 
-    /// <summary>What the player can do about it, by the village's level and its number of carriers.</summary>
-    public static string Advice(int level, int porters, int quota) =>
+    /// <summary>Farther from a store than this no carrier of the village comes by himself (his own way to the goods adds to it, JobRules.MaxJobDistance).</summary>
+    public const double MaxStoreDistance = 120;
+
+    /// <summary>Metres from the building to the nearest store of its team (double.MaxValue = none).</summary>
+    public static double StoreDistance(IEnumerable<Building> all, Building b)
+    {
+        double best = double.MaxValue;
+        var at = b.GetFootprint();
+        foreach (var o in all)
+            if (o.Construction == null && VillageRules.TeamOf(o) == VillageRules.TeamOf(b) && BuildingDatabase.Get(o.Def)?.DropOff == true)
+                best = Math.Min(best, o.GetFootprint().DistanceTo(at.CenterX, at.CenterZ));
+        return best;
+    }
+
+    /// <summary>What the player can do about it, by the village's level, its number of carriers and the way to the store.</summary>
+    public static string Advice(int level, int porters, int quota, double storeDistance = 0) =>
         level < IntelligenceRules.BoardLevel ? "Öffne das Gebäude und drücke „Träger schicken“."
+        : storeDistance > MaxStoreDistance ? "Das Lager ist zu weit weg: Baue eins in der Nähe."
         : quota <= 0 ? "Das Dorf hat keine Träger: Stelle welche ein (Dorfzentrum, Reiter „Arbeit“)."
         : porters < quota ? "Kein Arbeiter ist als Träger frei: Bilde Arbeiter aus oder nimm einen von seiner Arbeit."
         : "Alle Träger sind beschäftigt: Stelle mehr ein (Dorfzentrum, Reiter „Arbeit“).";
 
     /// <summary>HUD notice about a building that waits for a carrier.</summary>
-    public static string Warning(string building, TransportNeed need, string item, int level, int porters, int quota) =>
-        $"{building}: {(need == TransportNeed.OutputFull ? "Ausgang voll" : "Material fehlt")} ({ItemDatabase.NameOf(item)}) und niemand trägt. {Advice(level, porters, quota)}";
+    public static string Warning(string building, TransportNeed need, string item, int level, int porters, int quota, double storeDistance = 0) =>
+        $"{building}: {(need == TransportNeed.OutputFull ? "Ausgang voll" : "Material fehlt")} ({ItemDatabase.NameOf(item)}) und niemand trägt. {Advice(level, porters, quota, storeDistance)}";
 
     /// <summary>
     /// Carriers a village may have: the number the player set (<paramref name="wanted"/> ≥ 0), else a share of its workers by

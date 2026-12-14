@@ -363,10 +363,10 @@ public sealed partial class GameAuthority
         if (!fixedCount)
         {
             foreach (var (b, w) in stuck)
-                if (VillageRules.TeamOf(b) == team && JobTime - w.Since >= TransportRules.ScanSeconds * 2) want++;
+                if (VillageRules.TeamOf(b) == team && JobTime - w.Since >= TransportRules.ScanSeconds * 2 && StoreInReach(b)) want++;
             want = Math.Min(want - (t.Porters - t.Busy), quota - t.Porters); // the free carriers go first
         }
-        var near = stuck.FirstOrDefault(s => VillageRules.TeamOf(s.B) == team).B;
+        var near = want > 0 ? stuck.FirstOrDefault(s => VillageRules.TeamOf(s.B) == team && StoreInReach(s.B)).B : null;
         for (want = Math.Min(want, 8); want > 0; want--) // a few per scan keep big villages cheap
         {
             Unit best = null;
@@ -390,6 +390,8 @@ public sealed partial class GameAuthority
         if (changed) FlushUnits();
     }
 
+    bool StoreInReach(Building b) => TransportRules.StoreDistance(Buildings.All, b) <= TransportRules.MaxStoreDistance;
+
     void WarnTransport(Building b, TransportWait w)
     {
         if (JobTime - w.Since < TransportRules.WarnAfterSeconds || JobTime - w.WarnedAt < TransportRules.WarnAgainSeconds) return;
@@ -397,7 +399,7 @@ public sealed partial class GameAuthority
         var t = TransportOf(team);
         if (JobTime - t.WarnedAt < TransportRules.WarnPauseSeconds) return;
         w.WarnedAt = t.WarnedAt = JobTime;
-        TeamNotice(team, TransportRules.Warning(BuildingDatabase.Get(b.Def).Name, w.Need, w.Item, IntelligenceOf(team), t.Porters, PorterQuota(team, t.Workers)));
+        TeamNotice(team, TransportRules.Warning(BuildingDatabase.Get(b.Def).Name, w.Need, w.Item, IntelligenceOf(team), t.Porters, PorterQuota(team, t.Workers), TransportRules.StoreDistance(Buildings.All, b)));
         TransportWarned?.Invoke(b, w.Need, w.Item);
     }
 }

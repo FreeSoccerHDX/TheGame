@@ -76,6 +76,7 @@ public partial class Main
             GD.Print($"[auto] smelt39: placed Schmelze {smelter != null} and Köhlerei {kiln != null} ok={both}");
             if (!both) return;
             long sid = smelter.Id, kid = kiln.Id;
+            await Place38(VillageRules.Storehouse, smelter.X + 8, smelter.Z - 4, placed); // carriers only come where a store is near
             Building S() => _session.Buildings.Get(sid);
             Building K() => _session.Buildings.Get(kid);
 
@@ -152,6 +153,9 @@ public partial class Main
                 await Shot(dir, $"smelt39_smelter_side{(turn < 0 ? 1 : 2)}");
             }
             bool carried = await WaitFor(() => barsCarried >= 2, 150);
+            if (!inside || !carried)
+                foreach (var u in _authority.Units.All.Where(u => u.Team == team && u.Kind == UnitRules.Worker))
+                    GD.Print($"[auto] smelt39~ unit #{u.Id} {u.Order}/{u.Activity} target {u.Target} source {u.Source} want {u.Want} carry {u.Carry}x{u.CarryCount} porter {u.Porter} auto {u.Auto} at {u.X:0},{u.Z:0} '{u.WaitReason}'; smelter at {S().X},{S().Z}, ore {_session.Village.Count(team, IronRules.Ore)}");
             GD.Print($"[auto] smelt39: smelter: worker inside with the fire on {inside}, first fuel {(lit.Count > 0 ? lit[0] : "-")}, {bars} bars made, {barsCarried} brought to the store ok={inside && carried && lit.Count > 0 && lit[0] == SmeltRules.Sticks}");
 
             // 4) The kiln: it takes wood only above its reserve; with the reserve above the stock it stops and says why.

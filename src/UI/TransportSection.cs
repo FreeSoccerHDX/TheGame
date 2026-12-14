@@ -88,7 +88,7 @@ public partial class TransportSection : PanelContainer, IBuildingWindowSection
         _state.Text = (need == TransportNeed.None ? "Transport in Ordnung" : TransportRules.TextOf(need)) + (carrying > 0 ? $" · {(carrying == 1 ? "1 Träger" : $"{carrying} Träger")} unterwegs" : "");
         _state.AddThemeColorOverride("font_color", bad ? UiTheme.Warning : UiTheme.Text);
         int quota = TransportRules.Quota(workers, JobRules.Priority(session.Village.JobsOf(team), JobCategory.Transport), rules?.Porters);
-        _advice.Text = bad ? TransportRules.Advice(level, porters, quota) : "";
+        _advice.Text = bad ? TransportRules.Advice(level, porters, quota, TransportRules.StoreDistance(session.Buildings.All, building)) : "";
         _advice.Visible = _advice.Text.Length > 0;
         _send.Disabled = session.Actions == null;
     }
