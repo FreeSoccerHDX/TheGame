@@ -369,7 +369,7 @@ public static class FoodTests
         var fo = store.Add(new Building
         {
             Def = FoodRules.Forester, X = 20, Z = 2,
-            Food = new FoodState { Saplings = new List<Sapling> { new() { Node = "T:3,4", X = 12.5, Z = 16, Planted = 99, Stage = 1 } } },
+            Food = new FoodState { PlantBonus = 1.5, BonusConifer = true, Picked = new List<PickedTree> { new() { Node = "T:3,4", At = 99 } } },
         });
         var hut = store.Add(new Building { Def = FoodRules.Fisher, X = 30, Z = 2, Food = new FoodState { Stock = 7.5, StockTime = 50 } });
         string folder = Program.NewTempFolder("food_save");
@@ -380,12 +380,12 @@ public static class FoodTests
         Assert.Near(1234.5, back.Get(field.Id).Food.Sown, 1e-9, "sown time");
         Assert.Equal(2, back.Get(field.Id).Food.Stage, "stage");
         Assert.Near(2.5, back.Get(mill.Id).Food.Progress, 1e-9, "mill progress");
-        var sp = back.Get(fo.Id).Food.Saplings.Single();
-        Assert.True(sp.Node == "T:3,4" && sp.Planted == 99 && sp.Stage == 1 && sp.X == 12.5, "sapling");
+        var sf = back.Get(fo.Id).Food;
+        Assert.True(sf.PlantBonus == 1.5 && sf.BonusConifer && sf.Picked.Single().At == 99, "saved trees of the forester");
         Assert.Near(7.5, back.Get(hut.Id).Food.Stock, 1e-9, "fish stock");
         var clone = fo.Clone();
-        clone.Food.Saplings[0].Stage = 3;
-        Assert.Equal(1, fo.Food.Saplings[0].Stage, "clone is deep");
+        clone.Food.Picked[0].At = 3;
+        Assert.True(fo.Food.Picked[0].At == 99 && clone.Food.PlantBonus == 1.5, "clone is deep");
         Assert.Equal(-1.0, new FoodState().Stock, "untouched stock");
     }
 }

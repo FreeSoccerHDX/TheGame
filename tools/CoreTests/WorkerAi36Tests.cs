@@ -92,7 +92,7 @@ public static class WorkerAi36Tests
         LoadData();
         var hut = BuildingDatabase.Get(ForestryRules.WoodcutterHut);
         Assert.True(hut != null && hut.Name == "Holzfällerhütte", "the Holzfällerhütte exists");
-        Assert.Equal(0, hut.WorkerSlots, "it employs nobody");
+        Assert.True(hut.WorkerSlots == 2 && JobRules.CategoryOf(hut) == JobCategory.Wood, "it employs two woodcutters");
         Assert.Equal(ForestryRules.WoodcutterRange, ForestryRules.WorkRadius(hut), "work radius");
         Assert.True(ForestryRules.AreaMovable(ForestryRules.WoodcutterHut), "its area can be moved");
         foreach (var r in new[] { WaitReasons.Saplings, WaitReasons.StoreFull, WaitReasons.NoTree, WaitReasons.Material, WaitReasons.Sleeping, WaitReasons.Fleeing })
@@ -159,8 +159,8 @@ public static class WorkerAi36Tests
         Wood(w2, 2);
         long id2 = w2.A.SpawnWorker(Team, 6, 2);
         var u2 = w2.A.Units.Get(id2);
-        Run(w2, 10, () => u2.Order == UnitOrder.Gather);
-        Assert.True(u2.Order == UnitOrder.Gather && u2.Node == hutTree, $"walks to the tree in the hut's area: {u2.Order} {u2.Node}");
+        Run(w2, 40, () => u2.Node != null);
+        Assert.True(u2.Order is UnitOrder.Gather or UnitOrder.Work && u2.Auto && u2.Node == hutTree, $"walks to the tree in the hut's area: {u2.Order} {u2.Node}");
         // Moving the area away from every tree: the woodcutter finds none and says why.
         w2.A.Handle(Me, new SetWorkAreaCommand(w2.A.Buildings.All.First(b => b.Def == ForestryRules.WoodcutterHut).Id, -38 - 20, 14 - 10, false));
         w2.A.Handle(Me, new UnitOrderCommand(new List<long> { id2 }, UnitOrder.Idle, 0, 0, null, 0));
@@ -235,6 +235,8 @@ public static class WorkerAi36Tests
         Assert.True(u.WaitReason == null, $"a new order clears it: {u.WaitReason}");
         // Idle with every job off.
         Run(w, 40, () => u.Order == UnitOrder.Idle && u.WaitReason != null);
+        Assert.Equal(WaitReasons.Looking, u.WaitReason, "just arrived: about to look for work");
+        Run(w, 20, () => u.WaitReason != WaitReasons.Looking);
         Assert.Equal(WaitReasons.AllOff, u.WaitReason, "idle, every job off");
     }
 

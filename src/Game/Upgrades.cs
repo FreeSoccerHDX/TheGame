@@ -34,8 +34,7 @@ public static class UpgradeRules
     /// <summary>A single work building (workers employed there; no wall, tower, field or pasture).</summary>
     public static bool CanUpgrade(BuildingDef def) =>
         def != null && ((def.WorkerSlots > 0 && (def.Defense == null || DefenseRules.IsTower(def)) && !(def.StepHeight > 0) && def.Role == null) // 0.31: watchtowers too
-            || GeneratorRules.UpgradesEfficiency(def) // 0.32: the Holzgenerator (more kW, longer burn per log)
-            || def.Id == ForestryRules.WoodcutterHut); // 0.38: a bigger work area (ForestryRules.MaxAreaRadius)
+            || GeneratorRules.UpgradesEfficiency(def)); // 0.32: the Holzgenerator (more kW, longer burn per log)
 
     /// <summary>Upgrade steps done (0..MaxLevel-1).</summary>
     public static int Tier(Building b) => Math.Clamp(b?.Tier ?? 0, 0, MaxLevel - 1);
@@ -154,6 +153,7 @@ public static class UpgradeRules
         if (DefenseRules.IsTower(def)) text += $" · {TowerRules.EffectText(b, def)}"; // 0.31
         if (ForestryRules.AreaMovable(def.Id)) // 0.38: the work area may grow
             text = (text.Length > 0 ? text + " · " : "") + $"Arbeitsbereich bis {ForestryRules.MaxAreaRadius(b, def):0} m → {ForestryRules.MaxAreaRadius(next, def):0} m";
+        if (def.Id == FoodRules.Forester) text += $" · Bäume je Setzling {ForestryRules.Yield(ForestryRules.TreesPerSapling(b))} → {ForestryRules.Yield(ForestryRules.TreesPerSapling(next))}";
         return text;
     }
 

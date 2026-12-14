@@ -34,6 +34,7 @@ public partial class UnitView
                 if (WorkSounds.BuildHit(u.Target, at)) SiteDust.Puff(this, at);
                 break;
             case UnitOrder.Gather when !u.Delivering:
+            case UnitOrder.Work when UnitRules.Fells(u) && !u.Delivering:
                 long key = u.Node is { } n ? 0x5400_0000_0000L ^ n.GetHashCode() : 0x5500_0000_0000L ^ u.Id;
                 WorkSounds.TryPlay(u.GatherKind == ResourceKind.Rock ? Sfx.MineRock : Sfx.ChopWood, key, at, -4f);
                 break;

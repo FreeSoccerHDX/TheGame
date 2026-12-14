@@ -89,6 +89,7 @@ public partial class UnitView
         }
         _targetMesh.ClearSurfaces();
         TargetLinesShown = 0;
+        ProcessOrderNotes(delta); // UnitOrderNotes.cs
         bool active = _selected.Count > 0 && _view.Player is { } pl && pl.InputEnabled;
         if (!active)
         {
@@ -319,6 +320,7 @@ public partial class UnitView
             case UnitOrder.Move:
                 SetPoint(t, u.GoalX, u.GoalZ, "Unterwegs", ColMove, 0.5f);
                 break;
+            case UnitOrder.Work when UnitRules.Fells(u):
             case UnitOrder.Gather:
                 if (u.Delivering || u.Fetching || u.NoDropOff)
                 {
@@ -344,7 +346,7 @@ public partial class UnitView
                 if (b != null)
                 {
                     var def = BuildingDatabase.Get(b.Def);
-                    string text = b.Def == FoodRules.Field ? "Feld bestellen" : MineRules.IsMine(def) ? "Arbeitet in der Mine" : $"Arbeitet in {def?.Name ?? b.Def}";
+                    string text = u.WaitReason != null ? $"Wartet: {u.WaitReason}" : b.Def == FoodRules.Field ? "Feld bestellen" : MineRules.IsMine(def) ? "Arbeitet in der Mine" : $"Arbeitet in {def?.Name ?? b.Def}";
                     SetBuilding(t, b, text, ColWork);
                 }
                 break;
@@ -376,6 +378,8 @@ public partial class UnitView
             t.Text = u.IsIdle || t.Text == "untätig" ? UnitRules.TextWaitingFull : $"{t.Text} ({UnitRules.TextWaitingFull})";
             t.Color = ColIdle;
         }
+        else if (!string.IsNullOrEmpty(u.WaitReason) && u.Order is UnitOrder.Idle or UnitOrder.Move or UnitOrder.Gather or UnitOrder.Build or UnitOrder.Haul && !t.Text.Contains(u.WaitReason))
+            t.Text += $" – {u.WaitReason}"; // why he does nothing (OrderReasons, WaitReasons)
         if (WorkerFoodRules.Applies(u)) // 0.15 worker food (src/Game/WorkerFood.cs)
         {
             if (u.FoodTrip) SetDropOff(t, u, WorkerFoodRules.TextFetching);

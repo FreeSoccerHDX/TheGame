@@ -27,6 +27,7 @@ public sealed partial class GameAuthority
         if (u.WaitReason == reason) return;
         u.WaitReason = reason;
         _unitsDirty.Add(u.Id);
+        if (reason != null) AnnounceReason(u, reason); // GameAuthority.OrderNotes.cs
     }
 
     /// <summary>True when a reason was set for the unit in the current step.</summary>
@@ -65,21 +66,78 @@ public sealed partial class GameAuthority
         if (u.Kind == UnitRules.Worker && !IntelligenceRules.UsesBoard(WorkerLevel(u))) return WaitReasons.WaitsOrder;
         if (board != null && !board.AnyPriority && !(board.Squads && u.Squad > 0)) return WaitReasons.AllOff;
         if (board != null && board.HutsNoTree) return WaitReasons.NoTreeHut;
+        return board == null ? WaitReasons.NoWork : board.IdleWhy ??= NothingOpen(board);
+    }
+
+    /// <summary>Why a team's board has nothing: work of a kind that is switched off, a full store, or really nothing (once per board).</summary>
+    string NothingOpen(JobBoard board)
+    {
+        string full = null;
+        foreach (var job in board.Jobs)
+        {
+            if (job.Blocked)
+            {
+                if (job.Item != null && job.Order is UnitOrder.Carry or UnitOrder.Haul && board.Priority[(int)job.Cat] > 0) full ??= OrderReasons.StoreFullOf(job.Item);
+                continue;
+            }
+            if (board.Priority[(int)job.Cat] > 0 || job.MinPriority > 0 || job.Taken >= job.Slots) continue;
+            if (job.Order == UnitOrder.Carry && job.Source == 0 && job.StoreDrop == null) continue; // the item is missing anyway
+            return OrderReasons.CategoryOff(job.Cat);
+        }
+        if (full != null) return full;
+        foreach (var (cat, item) in new[] { (JobCategory.Wood, "item.wood"), (JobCategory.Stone, "item.stone") })
+            if (board.Priority[(int)cat] > 0 && FreeOf(board.Team, item, fresh: false) <= 0) return OrderReasons.StoreFullOf(item);
         return WaitReasons.NoWork;
+    }
+
+    /// <summary>The reason an idle worker shows: his refused order, what the board said, or that he is about to look for work.</summary>
+    string IdleReasonNow(Unit u)
+    {
+        if (u.Kind != UnitRules.Worker || u.BoatTrip == Ashore) return null;
+        if (OrderWhyOf(u) is { } refused) return refused;
+        var st = JobOf(u);
+        if (st.IdleReason != null) return st.IdleReason;
+        if (!IntelligenceRules.UsesBoard(WorkerLevel(u))) return WaitReasons.WaitsOrder;
+        return JobTime - st.IdleFrom > 1.5 ? WaitReasons.Looking : null; // not in the short gap between two jobs
     }
 
     /// <summary>The reason of a resting worker: the store is full for its job or load, or the board had nothing.</summary>
     string RestReason(Unit u) => u.Order == UnitOrder.Idle && !(u.CarryCount > 0 && u.Carry != null) && !JobOf(u).Blocked ? WaitReasons.NoWork : WaitReasons.StoreFull;
 
     /// <summary>
-    /// After the workplace tick (WorkStep): a worker standing idle at a production building whose inputs are all empty
-    /// waits for material (mill without grain, sawmill without logs, …) unless the tick named another reason.
+    /// After the workplace tick (WorkStep): a worker standing idle at his workplace names a reason even when the tick gave
+    /// none: no inputs, no room for the products, a growing field.
     /// </summary>
     void WorkWaitReason(Unit u, Building wp, BuildingDef def, JobState st)
     {
-        if (WaitSetNow(u) || st.HasMove || u.Activity != UnitActivity.Idle || def?.Inputs == null || def.Inputs.Count == 0) return;
-        foreach (var input in def.Inputs)
-            if (input != null && !string.IsNullOrEmpty(input.Item) && StoredCount(wp, input.Item) > 0) return;
-        SetWaitReason(u, ForestryRules.IsSapling(def.Inputs[0]?.Item) ? WaitReasons.Saplings : WaitReasons.Material);
+        if (WaitSetNow(u) || st.HasMove || u.Activity != UnitActivity.Idle || u.CarryCount > 0)
+        {
+            st.IdleFrom = double.NaN;
+            return;
+        }
+        if (def.Inputs is { Count: > 0 } && !def.Inputs.Exists(i => !string.IsNullOrEmpty(i?.Item) && StoredCount(wp, i.Item) > 0))
+        {
+            SetWaitReason(u, ForestryRules.IsSapling(def.Inputs[0]?.Item) ? WaitReasons.Saplings : WaitReasons.Material);
+            return;
+        }
+        if (double.IsNaN(st.IdleFrom)) st.IdleFrom = JobTime;
+        if (JobTime - st.IdleFrom < 1.5) return; // between two steps of his work
+        SetWaitReason(u, OutputsFull(wp, def) ? WaitReasons.OutputFull
+            : def.Id != FoodRules.Field ? WaitReasons.NothingNow
+            : SeasonRules.CropGrowth(Season) <= 0 ? WaitReasons.Winter : WaitReasons.Growing);
+    }
+
+    /// <summary>Every storage slot of the building is used and something in it is a product.</summary>
+    static bool OutputsFull(Building b, BuildingDef def)
+    {
+        int slots = UpgradeRules.StorageSlots(b, def), used = 0;
+        bool output = false;
+        foreach (var s in b.Storage ?? new())
+        {
+            if (s == null || s.Count <= 0 || string.IsNullOrEmpty(s.Item)) continue;
+            used++;
+            output |= !JobRules.IsInput(def, s.Item);
+        }
+        return output && slots > 0 && used >= slots;
     }
 }

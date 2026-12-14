@@ -1757,6 +1757,7 @@ public partial class Main : Node
         ("dialogs38", TourDialogs38), // 0.38 long dialogs scroll, their button stays on screen: world upgrade notice, error, damaged save, update (TourDialogs38.cs)
         ("invplace38", TourInventoryPlace38), // 0.38 the inventory stands at the same place for every menu that opens it (TourDialogs38.cs)
         ("materials39", TourMaterials39), // 0.39 payments from store + backpack, builders with full hands (TourMaterials39.cs)
+        ("workorders", TourWorkOrders), // orders by hand: hut workers, reasons, fence order, steady windows (TourWorkOrders.cs)
         ("demolish39", TourDemolish39), // 0.39 demolish tool: Entf, the hero walks to far buildings, marked trees and rocks, workers clear them (TourDemolish39.cs)
         ("economy40", TourEconomy40), // 0.40 goods of a tear-down, steam engine fuels, mine focus, tab "Ausbauten" (TourEconomy40.cs)
         ("harbour40", TourHarbour40), // 0.40 harbour, piers, boarding, helm, ship panel (TourHarbour40.cs)

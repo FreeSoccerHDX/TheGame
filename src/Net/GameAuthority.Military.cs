@@ -329,6 +329,7 @@ public sealed partial class GameAuthority
         if (c.Order == UnitOrder.Build && ConquestRules.IsSiegeTarget(c.Target)) troops = troops.Except(OrderConquest(troops, c.Target, netId)).ToList(); // 0.34: camps and settlements (GameAuthority.Conquest.cs)
         else if (c.Order == UnitOrder.Build && OrderSiege(troops, c.Target, netId) is { Count: > 0 } sieging) troops = troops.Except(sieging).ToList(); // 0.33: rams attack the building (GameAuthority.Warbands.cs)
         if (c.Order == UnitOrder.Build && GarrisonOrdered(troops, c.Target, netId) is { Count: > 0 } inTower) troops = troops.Except(inTower).ToList(); // 0.34: archers climb into an own tower (GameAuthority.TroopControl.cs)
+        if (troops.Count == units.Count && ForWorkers(c)) OrderNote(netId, c.X, c.Z, OrderReasons.OnlyWorkers);
         if (double.IsFinite(c.X) && double.IsFinite(c.Z))
             for (int i = 0; i < troops.Count; i++)
             {
@@ -337,6 +338,15 @@ public sealed partial class GameAuthority
                 (troops[i].GoalX, troops[i].GoalZ) = (c.X + ox * 1.2, c.Z + 2 + oz * 1.2);
             }
         return units.Where(u => !MilitaryRules.IsSoldier(u)).ToList();
+    }
+
+    /// <summary>The order is work at a node, a bag or an own site or workplace (not a tower: archers have their own answer).</summary>
+    bool ForWorkers(UnitOrderCommand c)
+    {
+        if (c.Order != UnitOrder.Build) return true;
+        var b = Buildings.Get(c.Target);
+        var def = BuildingDatabase.Get(b?.Def);
+        return def != null && !DefenseRules.IsTower(def) && (b.Construction != null || def.WorkerSlots > 0);
     }
 
     void DebugTroops(int netId, DebugTroopsCommand d)

@@ -191,6 +191,17 @@ public sealed partial class GameAuthority
         public double ClearPause;
         /// <summary>0.40: taken out of a building with "Rausholen": nothing but the player gives him work until then (KickOut, JobHeld).</summary>
         public double HoldUntil = double.NegativeInfinity;
+        // The player's order this unit follows: who gave it, where, how long its first wait reason is shown there (GameAuthority.OrderNotes.cs).
+        public int OrderBy;
+        public double OrderX, OrderZ;
+        public double AnnounceUntil = double.NegativeInfinity;
+        /// <summary>Why the last order could not be done; named as the reason of the idle unit until then.</summary>
+        public string OrderWhy;
+        public double OrderWhyUntil;
+        /// <summary>A worker of a woodcutter hut looks for a tree, and for trees without a way, again from then on.</summary>
+        public double HutLook, HutRetry;
+        /// <summary>JobTime since when the worker is idle, or stands idle at his workplace without a named reason (NaN = he does not).</summary>
+        public double IdleFrom = double.NaN;
     }
 
     /// <summary>0.40: the player took this worker out of a building a moment ago ("Rausholen"): the board, squads and substitutes leave him alone; any new order ends it.</summary>
@@ -218,7 +229,7 @@ public sealed partial class GameAuthority
     void JobsOnReset(Unit u)
     {
         var st = JobOf(u);
-        if (!u.Auto && u.Order != UnitOrder.Idle) st.PinnedUntil = JobTime + JobRules.IdleGrace; // 0.13 (GameAuthority.Construction.cs)
+        if (!u.Auto && u.Order != UnitOrder.Idle) st.PinnedUntil = JobTime + JobRules.IdleGrace; // 0.13 (GameAuthority.BuildingOrder.cs)
         if (u.Order == UnitOrder.Work && _employed.TryGetValue(u.Target, out var set))
         {
             set.Remove(u.Id);
@@ -228,6 +239,9 @@ public sealed partial class GameAuthority
         st.WaitSince = double.NaN; // 0.34
         st.HoldUntil = double.NegativeInfinity; // 0.40
         st.IdleReason = null; // 0.36
+        st.OrderBy = 0;
+        st.HutLook = st.HutRetry = 0;
+        st.IdleFrom = double.NaN;
         st.AtWork = false;
         st.HasMove = false;
         u.Auto = false;
@@ -244,6 +258,7 @@ public sealed partial class GameAuthority
         var st = JobOf(u);
         st.NextCheck = JobTime + (st.WasAuto ? JobRules.ScanInterval : JobRules.IdleGrace);
         st.WasAuto = false;
+        st.IdleFrom = JobTime;
         if (st.Queued) return;
         st.Queued = true;
         _jobQueue.Enqueue(u.Id);
@@ -389,7 +404,7 @@ public sealed partial class GameAuthority
         var def = BuildingDatabase.Get(wp?.Def);
         if (wp == null || def == null || wp.Construction != null || def.WorkerSlots <= 0 || DefenseRules.Wrecked(wp)) // 0.36: below 20 % nobody works there
         {
-            SetIdle(u);
+            GiveUp(u, wp == null ? OrderReasons.NoPlaces : wp.Construction != null ? OrderReasons.Unfinished : OrderReasons.Broken);
             return;
         }
         var st = JobOf(u);
@@ -410,7 +425,7 @@ public sealed partial class GameAuthority
                     // others for a while. Before, the unreachable worker took the place again on every scan (always first in
                     // the queue) and failed at once, so a reachable worker standing next to it never got it.
                     _kickCooldown[u.Id] = (wp.Id, JobTime + JobRules.UnreachableCooldown);
-                    SetIdle(u);
+                    GiveUp(u, OrderReasons.NoWay);
                 }
                 return;
             }
@@ -662,6 +677,8 @@ public sealed partial class GameAuthority
         /// <summary>0.36: trees per woodcutter hut area (GameAuthority.WoodcutterAreas.cs) and "the huts have no tree left".</summary>
         public readonly Dictionary<(double, double), List<(ResourceId Id, NodeFacts F)>> HutTrees = new();
         public bool HutsNoTree;
+        /// <summary>Why workers it finds nothing for stay idle (worked out on demand).</summary>
+        public string IdleWhy;
         /// <summary>0.39: open marked nodes with free places, their bounds, places left, workers that compared them (GameAuthority.ClearMarks.cs).</summary>
         public readonly List<ClearTarget> Marks = new();
         public double MarkX0 = double.MaxValue, MarkX1 = double.MinValue, MarkZ0 = double.MaxValue, MarkZ1 = double.MinValue;
@@ -686,7 +703,10 @@ public sealed partial class GameAuthority
             switch (o.Order)
             {
                 case UnitOrder.Build: Take(board, o.Target, "build"); break;
-                case UnitOrder.Work: Take(board, o.Target, "work"); break;
+                case UnitOrder.Work:
+                    Take(board, o.Target, "work");
+                    if (o.Node is { } hn) board.Claims[hn] = board.Claims.GetValueOrDefault(hn) + 1; // a woodcutter hut's worker
+                    break;
                 case UnitOrder.Haul: Take(board, o.Target, "pile"); break;
                 case UnitOrder.Carry:
                     if (o.Target != 0) Take(board, o.Target, o.Want);
@@ -840,7 +860,7 @@ public sealed partial class GameAuthority
             else if (job.Order == UnitOrder.Work && Buildings.Get(job.Target) is { } wb)
             {
                 var wd = BuildingDatabase.Get(wb.Def); // 0.15: no worker for a workplace whose products have no room
-                job.Blocked = WorkplaceBlocked(wb, wd) || WorkplaceStoreFull(wb, wd);
+                job.Blocked = WorkplaceBlocked(wb, wd) || WorkplaceStoreFull(wb, wd) || (wd?.Id == ForestryRules.WoodcutterHut && !HutHasTree(wb));
             }
         }
     }

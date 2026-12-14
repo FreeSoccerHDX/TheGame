@@ -76,8 +76,6 @@ public static class FoodRules
     public const double PlantSeconds = 4;
     /// <summary>Game seconds from planting to a grown tree.</summary>
     public const double SaplingGrowSeconds = 300;
-    /// <summary>Most growing saplings of one forester.</summary>
-    public const int MaxSaplings = 8;
     /// <summary>Sapling stages shown: 0 seedling .. 3 young tree.</summary>
     public const int SaplingStages = 4;
 
@@ -92,12 +90,6 @@ public static class FoodRules
         double t = Math.Clamp((now - s.Sown) / GrowSeconds, 0, 1);
         return t >= 1 ? RipeStage : 1 + (int)Math.Floor(t * 3); // 1, 2, 3 while growing
     }
-
-    /// <summary>Stage of a sapling (0..SaplingStages-1) at game time <paramref name="now"/>.</summary>
-    public static int SaplingStage(Sapling s, double now) =>
-        s == null ? 0 : Math.Clamp((int)Math.Floor((now - s.Planted) / SaplingGrowSeconds * SaplingStages), 0, SaplingStages - 1);
-
-    public static bool SaplingGrown(Sapling s, double now) => s != null && now - s.Planted >= SaplingGrowSeconds;
 
     /// <summary>Fish or game left at <paramref name="now"/> (lazy regeneration from the last change; never touched = full).</summary>
     public static double StockLeft(FoodState s, double max, double regenPerMinute, double now)
@@ -183,26 +175,11 @@ public static class FoodRules
                 return (b.Def == Fisher ? "Fische im Wasser: " : "Wild in der Umgebung: ") + left;
             }
             case Forester:
-                return $"{s?.Saplings?.Count ?? 0} Setzlinge wachsen"; // 0.13: the authority counts its planted saplings (GameAuthority.Forestry.cs)
+                return ForestryRules.YieldText(b); // the authority adds the planted saplings (GameAuthority.ForestSpots.cs)
             default:
                 return HerdRules.StatusText(b) ?? ""; // 0.14: pasture, chicken coop (Herds.cs)
         }
     }
-}
-
-/// <summary>A sapling planted by a forester at the spot of a felled tree.</summary>
-public sealed class Sapling
-{
-    /// <summary>The tree node ("T:12,-7") that grows here again.</summary>
-    public string Node { get; set; }
-    public double X { get; set; }
-    public double Z { get; set; }
-    /// <summary>Game time of planting (WorldChanges.Now).</summary>
-    public double Planted { get; set; }
-    /// <summary>Shown stage (0..FoodRules.SaplingStages-1), updated by the authority.</summary>
-    public int Stage { get; set; }
-
-    public Sapling Clone() => (Sapling)MemberwiseClone();
 }
 
 /// <summary>A tree the gatherer picked apples from (it bears again after FoodRules.TreeRegrowSeconds).</summary>
@@ -228,8 +205,9 @@ public sealed class FoodState
     /// <summary>Fisher/hunter: fish or game left at <see cref="StockTime"/>; −1 = untouched (full).</summary>
     public double Stock { get; set; } = -1;
     public double StockTime { get; set; }
-    /// <summary>Forester: growing saplings.</summary>
-    public List<Sapling> Saplings { get; set; }
+    /// <summary>Forester: trees saved up from saplings that yield more than one (ForestryRules.TreesPerSapling), and their kind.</summary>
+    public double PlantBonus { get; set; }
+    public bool BonusConifer { get; set; }
     /// <summary>Gatherer: trees picked recently.</summary>
     public List<PickedTree> Picked { get; set; }
     /// <summary>0.13 (Forestry.cs): the work area was moved; its centre in world coordinates.</summary>
@@ -255,7 +233,8 @@ public sealed class FoodState
         Working = Working,
         Stock = Stock,
         StockTime = StockTime,
-        Saplings = Saplings?.Select(s => s.Clone()).ToList(),
+        PlantBonus = PlantBonus,
+        BonusConifer = BonusConifer,
         Picked = Picked?.Select(p => p.Clone()).ToList(),
         AreaSet = AreaSet,
         AreaX = AreaX,

@@ -212,22 +212,6 @@ public sealed partial class GameAuthority
 
     // ---------------------------------------------------------------- forester
 
-    /// <summary>Saplings growing in the forester's area (planted ones) plus old-style saplings of the building.</summary>
-    public int GrowingSaplings(Building b)
-    {
-        var (cx, cz) = ForestryRules.AreaCentre(b);
-        double r = ForestryRules.AreaRadius(b) + 1; // 0.38: the set radius
-        int n = Changes.Find((id, s) => ForestryRules.IsSapling(s) && !s.Plant.Wild && FoodDist(s.Plant.X, s.Plant.Z, cx, cz) <= r).Count;
-        return n + (b.Food?.Saplings?.Count ?? 0);
-    }
-
-    /// <summary>German status of the forester (planted saplings and stock).</summary>
-    string ForesterStatus(Building b)
-    {
-        int stock = StoredCount(b, ForestryRules.SaplingBroadleaf) + StoredCount(b, ForestryRules.SaplingConifer);
-        return $"{GrowingSaplings(b)} Setzlinge wachsen · {stock} auf Lager";
-    }
-
     /// <summary>The forester's worker: takes a sapling from the storage, walks to a free spot in the work area and plants it.</summary>
     void ForesterPlantWork(Unit u, Building b, double dt)
     {
@@ -238,12 +222,13 @@ public sealed partial class GameAuthority
         {
             if (!j.HasTarget)
             {
-                string item = Count(b, ForestryRules.SaplingBroadleaf) > 0 && InputWanted(b, ForestryRules.SaplingBroadleaf) ? ForestryRules.SaplingBroadleaf
-                    : Count(b, ForestryRules.SaplingConifer) > 0 && InputWanted(b, ForestryRules.SaplingConifer) ? ForestryRules.SaplingConifer : null; // 0.36: kinds switched off are not planted
+                string item = NextSapling(b);
                 if (item == null && FindSaplingPile(u, b, j)) return; // 0.33: levels 0-1 fetch saplings from bags themselves
-                if (item == null || GrowingSaplings(b) >= FoodRules.MaxSaplings || !FindForestSpot(u, b, j))
+                bool full = false;
+                if (item == null || !FindForestSpot(u, b, j, out full))
                 {
-                    SetWaitReason(u, item == null ? WaitReasons.Saplings : j.HasTarget ? null : GrowingSaplings(b) >= FoodRules.MaxSaplings ? WaitReasons.EnoughSaplings : WaitReasons.NoSpot); // 0.36 worker status
+                    if (item == null) SetWaitReason(u, WaitReasons.Saplings);
+                    else if (full) SetWaitReason(u, WaitReasons.NoSpot);
                     Rest(u, j, f);
                     return;
                 }
@@ -267,9 +252,8 @@ public sealed partial class GameAuthority
         string node = j.Node;
         j.Node = null;
         if (!ResourceId.TryParse(node, out var id) || !PlantSpotOk(id, j.TX, j.TZ, null)) return; // taken meanwhile: look again
-        var (got, n) = ExtractFrom(b, it => it == j.Item, 1);
-        if (got == null || n <= 0) return;
-        PlantAt(id, j.TX, j.TZ, ForestryRules.ConiferOf(got), b.Id, 0);
+        string planted = HasPlantBonus(b) ? ForestryRules.SaplingItem(b.Food.BonusConifer) : j.Item;
+        if (PaySapling(b, planted)) PlantAt(id, j.TX, j.TZ, ForestryRules.ConiferOf(planted), b.Id, 0);
     }
 
     const string PileTag = "pile:";
@@ -331,23 +315,13 @@ public sealed partial class GameAuthority
         SaplingsFetched?.Invoke(b.Id, id, taken);
     }
 
-    bool FindForestSpot(Unit u, Building b, FoodJob j)
+    bool FindForestSpot(Unit u, Building b, FoodJob j, out bool full)
     {
-        var busy = new HashSet<string>(_foodJobs.Where(kv => kv.Key != u.Id && kv.Value.Node != null).Select(kv => kv.Value.Node));
-        var (cx, cz) = ForestryRules.AreaCentre(b);
-        var rng = new Random(unchecked((int)(u.Id * 7919 + (long)(Changes.Now * 10))));
-        for (int i = 0; i < 40; i++)
-        {
-            double a = rng.NextDouble() * Math.PI * 2, r = Math.Sqrt(rng.NextDouble()) * (ForestryRules.AreaRadius(b) - 0.5); // 0.38: the set radius
-            double x = cx + Math.Cos(a) * r, z = cz + Math.Sin(a) * r;
-            var id = ForestryRules.CellOf(x, z);
-            if (busy.Contains(id.ToString()) || !PlantSpotOk(id, x, z, busy)) continue;
-            var (sx, sz) = FoodStandNear(u, x, z, UnitRules.Radius + 0.6);
-            SetTarget(j, sx, sz, x, z);
-            j.Node = id.ToString();
-            return true;
-        }
-        return false;
+        if (!NextForestSpot(b, u.Id, out var id, out double x, out double z, out full)) return false;
+        var (sx, sz) = FoodStandNear(u, x, z, UnitRules.Radius + 0.6);
+        SetTarget(j, sx, sz, x, z);
+        j.Node = id.ToString();
+        return true;
     }
 
     // ---------------------------------------------------------------- spots
@@ -373,6 +347,8 @@ public sealed partial class GameAuthority
         return false;
     }
 
+    readonly List<Building> _plantNear = new();
+
     /// <summary>True if a sapling may be planted at (x, z) in cell <paramref name="id"/>: free cell, spacing to trees, rocks and buildings, land, not steep.</summary>
     public bool PlantSpotOk(ResourceId id, double x, double z, HashSet<string> busy)
     {
@@ -394,7 +370,9 @@ public sealed partial class GameAuthority
             if (!ForestryRules.EvenGround((gx, gz) => GroundAt(gx, gz), x, z)) return false; // 0.38: no saplings on uneven ground
         }
         if (Terrain?.Covers(x, z) == true) return false; // 0.38: not on ramps, paths, stairs or levelled ground
-        if (Buildings.All.Any(o => o.GetFootprint().DistanceTo(x, z) < ForestryRules.BuildingSpacing)) return false;
+        Buildings.Near(x, z, ForestryRules.BuildingSpacing, _plantNear);
+        foreach (var o in _plantNear)
+            if (o.GetFootprint().DistanceTo(x, z) < ForestryRules.BuildingSpacing) return false;
         // Trunks of the cells around (standing trees, stumps, saplings).
         for (long gz = id.GZ - 1; gz <= id.GZ + 1; gz++)
         for (long gx = id.GX - 1; gx <= id.GX + 1; gx++)

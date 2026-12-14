@@ -514,6 +514,7 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(BoatRemovedEvent), "boat-")]
 [JsonDerivedType(typeof(BoatPosesEvent), "boat-poses")]
 [JsonDerivedType(typeof(BoatHeroEvent), "boat-hero")]
+[JsonDerivedType(typeof(OrderNoteEvent), "order-note")]
 public abstract record GameEvent
 {
     /// <summary>
@@ -543,6 +544,8 @@ public sealed record InventorySyncEvent(List<SlotData> Slots, List<SlotData> Gea
 public sealed record ItemsGainedEvent(string Item, int Count, ResourceId? From) : GameEvent;
 /// <summary>To the owner: a short message ("Inventar voll – liegt am Boden"); Warning = shown as warning.</summary>
 public sealed record NoticeEvent(string Text, bool Warning) : GameEvent;
+/// <summary>To the player who gave an order: why it cannot be done (or what the worker waits for), shown at (X, Z) in the world.</summary>
+public sealed record OrderNoteEvent(double X, double Z, string Text, bool Warning = true) : GameEvent;
 /// <summary>To the owner: the authority refused or ended work on a node (out of reach, no tool, gone); the client stops gathering it.</summary>
 public sealed record WorkStoppedEvent(ResourceId Node, string Reason) : GameEvent;
 /// <summary>To the owner: the complete crafting queue after a change (queued, unit finished, cancelled).</summary>
