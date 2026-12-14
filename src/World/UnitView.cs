@@ -27,6 +27,8 @@ public partial class UnitView : Node3D
     /// quickly but blended away: the figure keeps the offset and loses it at BlendRate (1/s), at most BlendSpeed m/s.
     /// </summary>
     const double BlendDistance = 0.75, BlendRate = 2.5, BlendSpeed = 5.0;
+    /// <summary>A slow frame blends at most this many seconds' worth: no visible jump when the picture stutters.</summary>
+    const double BlendMaxFrame = 1.0 / 20;
     /// <summary>Longest extrapolation along the reported velocity (s).</summary>
     const double MaxExtrapolation = 0.3;
     /// <summary>0.36: longest report interval the extrapolation follows (s; far workers are reported once a second).</summary>
@@ -434,7 +436,8 @@ public partial class UnitView : Node3D
         double off = Math.Sqrt(s.OffX * s.OffX + s.OffZ * s.OffZ);
         if (off > 1e-4)
         {
-            double keep = Math.Max(off * Math.Exp(-delta * BlendRate), off - BlendSpeed * delta);
+            double bd = Math.Min(delta, BlendMaxFrame);
+            double keep = Math.Max(off * Math.Exp(-bd * BlendRate), off - BlendSpeed * bd);
             keep = keep < 0.01 ? 0 : keep;
             s.OffX *= keep / off;
             s.OffZ *= keep / off;

@@ -158,6 +158,7 @@ public partial class Main
                 await Shot(dir, "perks_remote_upgrade");
                 uw?.Close();
                 _hud.Storage.Close();
+                _hud.Inventory.Close(); // it opened beside the window
                 upgradeOk = far && open && started;
                 upgradeText = $"{udef.Id} far={far} window={open} started={started}";
             }

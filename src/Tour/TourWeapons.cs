@@ -113,6 +113,16 @@ public partial class Main
         return (hx, hz);
     }
 
+    /// <summary>Empties the hero's last bag slots until <paramref name="free"/> are free (worn gear stays).</summary>
+    void MakeRoomInBag(int free)
+    {
+        var inv = _session.Inventory;
+        for (int i = inv.SlotCount - 1; i >= inv.SlotCount - free; i--)
+            if (!inv[i].IsEmpty) inv.Remove(inv[i].Item, inv.Count(inv[i].Item));
+        int now = Enumerable.Range(0, inv.SlotCount).Count(i => inv[i].IsEmpty);
+        if (now < free) GD.Print($"[auto] bag: only {now} of {free} slots free ok=False");
+    }
+
     async Task TourWeapons(string dir)
     {
         var p = _world?.Player;
@@ -145,6 +155,10 @@ public partial class Main
             // A hero struck down in an earlier step (raids) stands up first and starts healed.
             await WaitFor(() => !_authority.HeroIsDown(NetConst.HostNetId), GameAuthority.HeroDownSeconds + 20);
             if (_authority.VitalsOf(NetConst.HostNetId) is { } hv) hv.Set(Math.Max(hv.Food, 80), Math.Max(hv.Water, 80), 100);
+            // Attackers of earlier steps or a wolf event would strike him down at the bench (4 sets the mode it needs).
+            _authority.EnemyMode = EnemyMode.Off;
+            _authority.ClearEnemies();
+            MakeRoomInBag(14); // material, weapons and arrows; earlier steps may have filled it
             // 1) Research "Waffenhandwerk" unlocks the Waffenwerkbank (build tab of the player); the hero places it.
             var benchDef = BuildingDatabase.Get(WeaponRules.Bench);
             string lock0 = TechRules.BuildingLock(benchDef, _session.Tech.Of(team));

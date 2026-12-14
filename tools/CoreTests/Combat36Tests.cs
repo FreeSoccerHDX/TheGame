@@ -115,6 +115,9 @@ public static class Combat36Tests
         Assert.True(RamRules.Stuck(cell, 10.5, 10.5, 0.8) && !RamRules.Stuck(cell, 10.5, 12.0, 0.8), "inside vs beside");
         var (ox, oz) = RamRules.PushOut(cell, 10.5, 10.6, 0.8, true, 10.5, 20);
         Assert.True(Math.Abs(ox - 10.5) < 1e-9 && Math.Abs(oz - (11 + 0.8 + RamRules.StandGap)) < 1e-9, $"out on the outside face ({ox:0.00}, {oz:0.00})");
+        // A wall along X with the town centre to the west: not into the next segment, but out beside the wall, away from the town.
+        (ox, oz) = RamRules.PushOut(cell, 10.5, 10.5, 0.8, true, 30, 12, (_, z) => Math.Abs(z - 10.5) < 0.5);
+        Assert.True(Math.Abs(ox - 10.5) < 1e-9 && oz > 11.8, $"not along the wall line ({ox:0.00}, {oz:0.00})");
         var (nx, nz) = RamRules.PushOut(cell, 10.1, 10.5, 0.8);
         Assert.True(nx < 10 - 0.8 && Math.Abs(nz - 10.5) < 1e-9, "no side: the nearest face");
         Assert.Equal("Angriffsreichweite 2,5 m", WeaponReachText.Of(2.5f), "German reach text");
