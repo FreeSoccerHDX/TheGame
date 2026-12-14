@@ -88,7 +88,7 @@ public partial class Main
             double work = _authority.HeroWorkFactor(me);
             float dmg = _authority.HeroDamage(me, 10);
             bool learnedOk = onTab && clicked.Count == order.Length && g.Points == 0 && Math.Abs(work - 1.25) < 1e-9 && Math.Abs(dmg - 11) < 1e-4
-                             && w.RowText("node:builder.warcry").Contains("Gelernt") && w.RowText("node:gatherer.axe").Contains(SkillRules.TextNoPoints);
+                             && w.RowText("node:builder.warcry").Contains("[gelernt]") && w.RowText("node:gatherer.axe").Contains(" rot]") && w.RowText("node:gatherer.axe").Contains(SkillRules.TextNoPoints);
             GD.Print(Inv($"[auto] heroskills: tab {onTab}, learned by click {string.Join(",", clicked)}, points {g.Points}, Arbeitstempo x{work:0.##}, damage on 10 = {dmg:0.##}, row '{w.RowText("node:gatherer.axe")}' ok={learnedOk}"));
 
             // 3) Equipment: Fellkappe by the window's button, Fellwams by right click in the inventory.
