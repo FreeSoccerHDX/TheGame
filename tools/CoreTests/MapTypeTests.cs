@@ -456,7 +456,7 @@ public static class MapTypeTests
         {
             double share = FlatShare(t);
             Console.WriteLine($"  {t}: {share:P1} of the land flat (continent {continent:P1})");
-            Assert.True(share >= (t == MapType.SmallIslands ? 0.6 : continent - 0.1), // small islands are mostly coast
+            Assert.True(share >= (t is MapType.SmallIslands or MapType.MountainValleys ? 0.6 : continent - 0.1), // much coast, many mountainsides
                  $"{t}: flat share {share:P1}, continent {continent:P1}");
         }
     }

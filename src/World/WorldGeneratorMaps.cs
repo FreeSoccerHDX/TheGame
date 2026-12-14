@@ -104,6 +104,8 @@ public sealed partial class WorldGenerator
         if (edge.V <= _ring * 0.35) return new D(-0.85, 0, 0); // open ocean
         var inland = D.Smooth(_ring * 0.35, _ring * 1.35, edge);
 
+        // The ridges bring their own bends (Bent): the ground below them is a calm field.
+        if (Map == MapType.MountainValleys) return (Fbm(_continent, x, z, 0.00028, 3) * 0.22 + 0.20) * inland - (1.0 - inland) * 0.85;
         var wx = new D(x, 1, 0) + Fbm(_warpX, x, z, 0.00075, 3) * 330.0;
         var wz = new D(z, 0, 1) + Fbm(_warpZ, x, z, 0.00075, 3) * 330.0;
         var land = Map switch
@@ -113,7 +115,6 @@ public sealed partial class WorldGenerator
             MapType.BigIslands => BigIslands(wx, wz),
             MapType.SmallIslands => SmallIslands(wx, wz),
             MapType.Rivers => Banks(FbmAt(_continent, wx, wz, 0.00028, 4) * 0.55 + 0.22),
-            MapType.MountainValleys => FbmAt(_continent, wx, wz, 0.00028, 3) * 0.22 + 0.20,
             _ => Continents(wx, wz),
         };
         land = land * inland - (1.0 - inland) * 0.85;

@@ -144,7 +144,6 @@ public partial class Main
             _newWorld.Submit();
             await EnterMapWorld(dir, MapType.InlandSea, created, $"{shown}");
             await MapViews(dir, "inland_sea", 24f);
-            await LongVoyage(dir);
 
             // 3) A small island world: enemies from over the sea land on the own island; saving and loading keep the type.
             EnterMenu();
@@ -153,6 +152,7 @@ public partial class Main
             await EnterMapWorld(dir, MapType.SmallIslands, created, "small_islands 7 4096x4096");
             await MapViews(dir, "small_islands_4096", 8f);
             await RaidOverSea();
+            await LongVoyage(dir);
             string ground = MapGroundText(_world.Generator);
             string island = _save.FolderPath;
             SaveNow(quiet: true);
@@ -277,7 +277,7 @@ public partial class Main
     }
 
     /// <summary>
-    /// A merchant ship with the hero and two workers crosses the sea to other land (800 m and more); half way the world is
+    /// A merchant ship with the hero and two workers crosses the sea to other land (600 m and more); half way the world is
     /// saved and loaded with everybody aboard, on the other side they get off.
     /// </summary>
     async Task LongVoyage(string dir)
@@ -291,12 +291,15 @@ public partial class Main
         }
         double lx = shore.Spot.LaunchX, lz = shore.Spot.LaunchZ;
         (double X, double Z)? far = null;
-        for (double r = 800; r < 3000 && far == null; r += 60)
+        for (double r = 600; r < 3000 && far == null; r += 60)
             for (int k = 0; k < 48 && far == null; k++)
             {
                 double x = lx + Math.Cos(k * Math.PI / 24) * r, z = lz + Math.Sin(k * Math.PI / 24) * r;
                 if (!gen.InBounds(x, z) || gen.Height(x, z) is < 0.3f or > 2f || _authority.OnFoot(x, z, shore.Spot.ShoreX, shore.Spot.ShoreZ)) continue;
                 if (WaterRules.NearestOpen(_authority.Water, x, z, 0.8f, 12) is null) continue;
+                // Open sea right before that shore, not a lagoon behind a beach.
+                double ux = (lx - x) / r, uz = (lz - z) / r;
+                if (Enumerable.Range(6, 8).Any(m => gen.Height(x + ux * m * 8, z + uz * m * 8) > -1f)) continue;
                 far = (x, z);
             }
         if (far is not { } goal)

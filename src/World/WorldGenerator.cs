@@ -67,7 +67,7 @@ public sealed partial class WorldGenerator
         // (src/Game/FactionWorld.cs). Both searches run on first use, on the ground without flats.
         Caves = new Gnomeworks.Game.CaveWorld(seed, MinX, MaxX, MinZ, MaxZ, _halfMin, _ring, TerrainHeight, FindSpawn, home: OnHomeLand);
         Factions = new Gnomeworks.Game.FactionWorld(Seed, MinX + _ring, MaxX - _ring, MinZ + _ring, MaxZ - _ring, TerrainHeight, FindSpawn, home: OnHomeLand);
-        Caves.Blocked = (x, z) => Factions.SiteAt(x, z, 30) != null; // no cave mouth in an NPC settlement
+        Caves.Blocked = (x, z) => Factions.TooCloseForCave(x, z);
     }
 
     /// <summary>0.16: the caves of this world (instances and entrances, deterministic from the seed).</summary>

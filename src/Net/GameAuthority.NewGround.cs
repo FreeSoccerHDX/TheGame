@@ -67,16 +67,17 @@ public sealed partial class GameAuthority
     /// <summary>Where somebody at (x, z) goes on the new ground: null = he can stay; else the nearest free spot, far out at sea one beside his town centre.</summary>
     public (double X, double Z)? NewGroundSpot(double x, double z, int team)
     {
-        if (GroundAt == null || StandSpots.Standable(GroundAt, x, z, WaterLevel)) return null;
+        if (GroundAt == null || StandSpots.Standable(GroundAt, x, z, WaterLevel, Rock)) return null;
+        bool Rock(double px, double pz) => InMineFill(px, pz, UnitRules.Radius);
         bool InBuilding(double px, double pz)
         {
             if (Buildings == null) return false;
             Buildings.Near(px, pz, 6, _newGroundNear);
             return _newGroundNear.Any(o => o.Level == 0 && o.GetFootprint().DistanceTo(px, pz) < UnitRules.Radius);
         }
-        if (StandSpots.Safe(GroundAt, x, z, InBuilding, 40, WaterLevel) is { } near) return near;
+        if (StandSpots.Safe(GroundAt, x, z, InBuilding, 40, WaterLevel, Rock) is { } near) return near;
         var tc = Buildings?.All.Where(b => b.Def == VillageRules.TownCenter).OrderByDescending(b => b.Team == team).FirstOrDefault()?.GetFootprint();
-        return tc is { } f ? StandSpots.Nearest(GroundAt, f.CenterX, f.CenterZ, InBuilding, 40, WaterLevel) : null;
+        return tc is { } f ? StandSpots.Nearest(GroundAt, f.CenterX, f.CenterZ, InBuilding, 40, WaterLevel, Rock) : null;
     }
 
     /// <summary>Boats that lie on land now go to the nearest water (with everybody aboard); one without any water near stays.</summary>

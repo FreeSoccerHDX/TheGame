@@ -117,6 +117,14 @@ public sealed class FactionWorld
         return null;
     }
 
+    /// <summary>True if a cave mouth at (x, z) would lie in a settlement or nearer to one than CaveClear.</summary>
+    public bool TooCloseForCave(double x, double z)
+    {
+        foreach (var s in Sites)
+            if (s.Contains(x, z, 30) || (s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z) < _data.CaveClear * _data.CaveClear) return true;
+        return false;
+    }
+
     /// <summary>0.18: the settlement whose ground (plus <paramref name="margin"/>) a footprint touches, or null; <paramref name="skip"/> = given-up settlements.</summary>
     public SettlementSite Touching(Footprint f, Func<int, bool> skip = null, double margin = 2)
     {
