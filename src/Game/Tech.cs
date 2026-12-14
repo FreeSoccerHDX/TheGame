@@ -66,7 +66,7 @@ public sealed class TechDef
     public string Age { get; set; }
     /// <summary>Building type that researches it (default: the town centre).</summary>
     public string Building { get; set; }
-    /// <summary>Item whose icon stands for the tech (optional).</summary>
+    /// <summary>Picture of the tech: an item id, or a file of assets/icons such as "tech_ram.png" (optional).</summary>
     public string Icon { get; set; }
     public List<BuildCost> Cost { get; set; } = new();
     public float Seconds { get; set; } = 30f;

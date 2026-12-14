@@ -16,7 +16,7 @@
 //                0.31: a tech is shown and researched ONLY in its building's window (the town centre: the
 //                ages and the general techs; school, Kaserne, laboratory: their own); the server refuses a
 //                research command naming another building type. Mods set "building" the same way.
-//   icon         item id whose icon stands for the tech
+//   icon         picture of the tech: an item id (its icon) or a file of assets/icons ("tech_ram.png")
 //   cost         [{"item", "amount"}] taken when queued: first from the village stockpile, the rest from
 //                the inventory of the player who starts it ("village.food" = Nahrung, stockpile only);
 //                refunded into the stockpile when cancelled. 0.15: raw wood ("item.wood"); 0.36: from the 2nd age
@@ -43,7 +43,7 @@
       "description": "Geflochtene Körbe: Arbeiter tragen mehr auf einmal zum Lager.",
       "area": "logistics",
       "age": "age.settlement",
-      "icon": "item.sticks",
+      "icon": "tech_basket.png",
       "cost": [
         { "item": "village.food", "amount": 50 },
         { "item": "item.wood", "amount": 25 },
@@ -71,7 +71,7 @@
       "description": "Ausgekleidete Gruben unter dem Boden: Lager und Dorfzentrum können eine Stufe „Lagerplatz“ ausgebaut werden (jedes einzeln, im Lager-Fenster).",
       "area": "logistics",
       "age": "age.settlement",
-      "icon": "item.apple",
+      "icon": "storehouse.png",
       "cost": [
         { "item": "village.food", "amount": 40 },
         { "item": "item.wood", "amount": 60 },
@@ -101,7 +101,7 @@
       "description": "Ein Schreiber führt Listen über Betten und Vorräte: neue Arbeiter sind schneller ausgebildet.",
       "area": "logistics",
       "age": "age.village",
-      "icon": "item.resin",
+      "icon": "town_center.png",
       "cost": [
         { "item": "village.food", "amount": 120 },
         { "item": "item.wood", "amount": 50 },
@@ -133,7 +133,7 @@
       "area": "logistics",
       "age": "age.village",
       "building": "building.school",
-      "icon": "item.wood",
+      "icon": "tech_wheelbarrow.png",
       "requires": [ "tech.baskets" ],
       "cost": [
         { "item": "village.food", "amount": 80 },
@@ -188,7 +188,7 @@
       "area": "combat",
       "age": "age.village",
       "building": "building.war_academy",
-      "icon": "item.sticks",
+      "icon": "item.bow",
       "cost": [
         { "item": "item.wood", "amount": 65 },
         { "item": "item.stone", "amount": 50 },
@@ -203,7 +203,7 @@
       "area": "combat",
       "age": "age.village",
       "building": "building.war_academy",
-      "icon": "item.wood",
+      "icon": "palisade.png",
       "cost": [ { "item": "item.wood", "amount": 95 }, { "item": "item.stone", "amount": 35 } ],
       "seconds": 40,
       "effects": [ { "modifier": "wall.health", "value": 30 } ],
@@ -265,7 +265,7 @@
       "area": "combat",
       "age": "age.village",
       "building": "building.war_academy",
-      "icon": "item.hide",
+      "icon": "item.hide_vest",
       "cost": [
         { "item": "village.food", "amount": 60 },
         { "item": "item.wood", "amount": 50 },
@@ -281,7 +281,7 @@
       "area": "combat",
       "age": "age.village",
       "building": "building.war_academy",
-      "icon": "item.sticks",
+      "icon": "item.arrows",
       "cost": [ { "item": "item.wood", "amount": 80 }, { "item": "item.stone", "amount": 30 } ],
       "seconds": 40,
       "effects": [ { "modifier": "troop.range", "value": 15 } ],
@@ -311,7 +311,7 @@
       "area": "combat",
       "age": "age.village",
       "building": "building.war_academy",
-      "icon": "item.sticks",
+      "icon": "item.bow",
       "cost": [
         { "item": "village.food", "amount": 40 },
         { "item": "item.wood", "amount": 65 },
@@ -327,7 +327,7 @@
       "area": "combat",
       "age": "age.craft",
       "building": "building.war_academy",
-      "icon": "item.wood",
+      "icon": "tech_ram.png",
       "cost": [
         { "item": "item.wood", "amount": 70 },
         { "item": "item.stone", "amount": 120 },
@@ -344,7 +344,7 @@
       "area": "combat",
       "age": "age.craft",
       "building": "building.war_academy",
-      "icon": "item.hide",
+      "icon": "tech_rider.png",
       "cost": [
         { "item": "village.food", "amount": 120 },
         { "item": "item.wood", "amount": 30 },
@@ -362,7 +362,7 @@
       "description": "Jeder Sack und jedes Brett wird gezählt und ordentlich gestapelt: eine weitere Ausbaustufe „Lagerplatz“.",
       "area": "logistics",
       "age": "age.craft",
-      "icon": "item.resin",
+      "icon": "tech_book.png",
       "requires": [ "tech.granary" ],
       "cost": [
         { "item": "item.wood", "amount": 60 },
@@ -397,7 +397,7 @@
       "area": "exploration",
       "age": "age.craft",
       "building": "building.school",
-      "icon": "item.resin",
+      "icon": "school.png",
       "cost": [
         { "item": "village.food", "amount": 200 },
         { "item": "item.wood", "amount": 50 },
@@ -432,7 +432,7 @@
       "area": "automation",
       "age": "age.craft",
       "building": "building.laboratory",
-      "icon": "item.charcoal",
+      "icon": "smelter.png",
       "requires": [ "tech.masonry" ],
       "cost": [
         { "item": "item.wood", "amount": 60 },
@@ -453,7 +453,7 @@
       "area": "agriculture",
       "age": "age.craft",
       "building": "building.laboratory",
-      "icon": "item.bread",
+      "icon": "mill.png",
       "cost": [
         { "item": "item.wood", "amount": 60 },
         { "item": "item.stone", "amount": 160 },
@@ -470,7 +470,7 @@
       "area": "combat",
       "age": "age.craft",
       "building": "building.war_academy",
-      "icon": "item.stone_spear",
+      "icon": "tech_crossbow.png",
       "requires": [ "tech.longbows" ],
       "cost": [
         { "item": "item.wood", "amount": 60 },
@@ -488,7 +488,7 @@
       "area": "combat",
       "age": "age.craft",
       "building": "building.war_academy",
-      "icon": "item.stone_brick",
+      "icon": "stone_wall.png",
       "requires": [ "tech.sharpened_stakes" ],
       "cost": [
         { "item": "item.wood", "amount": 20 },
@@ -505,7 +505,7 @@
       "area": "combat",
       "age": "age.craft",
       "building": "building.war_academy",
-      "icon": "item.stone_spear",
+      "icon": "item.sword",
       "requires": [ "tech.weapon_drill" ],
       "cost": [
         { "item": "village.food", "amount": 120 },
@@ -523,7 +523,7 @@
       "area": "combat",
       "age": "age.craft",
       "building": "building.war_academy",
-      "icon": "item.spear",
+      "icon": "weapon_smith.png",
       "requires": [ "tech.troop_drill" ],
       "cost": [
         { "item": "village.food", "amount": 150 },
@@ -541,7 +541,7 @@
       "area": "combat",
       "age": "age.craft",
       "building": "building.war_academy",
-      "icon": "item.stone",
+      "icon": "tech_chainmail.png",
       "requires": [ "tech.leather_armour" ],
       "cost": [
         { "item": "item.wood", "amount": 20 },
@@ -564,7 +564,7 @@
       "description": "Hohe Hallen mit Flaschenzügen: die höchste Ausbaustufe „Lagerplatz“ für Lager und Dorfzentrum.",
       "area": "logistics",
       "age": "age.industry",
-      "icon": "item.planks",
+      "icon": "storehouse.png",
       "requires": [ "tech.bookkeeping" ],
       "cost": [
         { "item": "item.wood", "amount": 150 },
@@ -583,7 +583,7 @@
       "area": "automation",
       "age": "age.industry",
       "building": "building.school",
-      "icon": "item.planks",
+      "icon": "tech_gears.png",
       "requires": [ "tech.metallurgy" ],
       "cost": [
         { "item": "item.wood", "amount": 150 },
@@ -605,7 +605,7 @@
       "area": "automation",
       "age": "age.industry",
       "building": "building.laboratory",
-      "icon": "item.charcoal",
+      "icon": "steam_engine.png",
       "requires": [ "tech.millwright" ],
       "cost": [
         { "item": "item.wood", "amount": 150 },
@@ -624,7 +624,7 @@
       "area": "automation",
       "age": "age.industry",
       "building": "building.laboratory",
-      "icon": "item.iron_ore",
+      "icon": "power_pylon.png",
       "requires": [ "tech.steam_power" ],
       "cost": [
         { "item": "item.wood", "amount": 100 },
@@ -664,7 +664,7 @@
       "area": "combat",
       "age": "age.industry",
       "building": "building.war_academy",
-      "icon": "item.spear",
+      "icon": "watchtower.png",
       "requires": [ "tech.crossbows" ],
       "cost": [
         { "item": "item.wood", "amount": 150 },
@@ -718,7 +718,7 @@
       "description": "Arbeiter suchen sich offene Arbeit selbst aus – nach deinem Vorrang im Dorfzentrum (Reiter „Arbeit“). Gilt für alle Arbeiter des Dorfes.",
       "area": "automation",
       "age": "age.settlement",
-      "icon": "item.sticks",
+      "icon": "item.stone_pickaxe",
       "cost": [
         { "item": "village.food", "amount": 60 },
         { "item": "item.wood", "amount": 50 },
@@ -732,7 +732,7 @@
       "description": "Arbeiter holen Nachschub, bevor ein Vorrat ausgeht, tauschen abgenutzte Werkzeuge rechtzeitig und befolgen deine Wenn-Dann-Regeln (Dorfzentrum: „Regeln“). Gilt für alle Arbeiter des Dorfes.",
       "area": "automation",
       "age": "age.village",
-      "icon": "item.resin",
+      "icon": "tech_plan.png",
       "cost": [
         { "item": "village.food", "amount": 100 },
         { "item": "item.wood", "amount": 60 },
@@ -747,7 +747,7 @@
       "description": "Arbeiter stimmen sich ab: Regeln können Trupps für knappe Arbeit bilden und bei Feinden im Dorf selbst Alarm schlagen. Gilt für alle Arbeiter des Dorfes.",
       "area": "automation",
       "age": "age.craft",
-      "icon": "item.stone_brick",
+      "icon": "deco_flagpole.png",
       "cost": [
         { "item": "village.food", "amount": 150 },
         { "item": "item.wood", "amount": 50 },
@@ -764,7 +764,7 @@
       "description": "Ein Schreiber notiert alle zehn Sekunden, was im Lager liegt: Das Dorfzentrum zeigt für jede Ware den Verlauf der letzten 5, 10 oder 60 Minuten als Kurve (Reiter „Lager“, „Lager-Verlauf“).",
       "area": "logistics",
       "age": "age.craft",
-      "icon": "item.planks",
+      "icon": "tech_book.png",
       "cost": [
         { "item": "item.wood", "amount": 40 },
         { "item": "item.stone", "amount": 150 },
@@ -812,7 +812,7 @@
       "area": "magic",
       "age": "age.craft",
       "building": "building.laboratory",
-      "icon": "item.cave_crystal",
+      "icon": "portal.png",
       "cost": [
         { "item": "village.food", "amount": 200 },
         { "item": "item.wood", "amount": 60 },
@@ -829,7 +829,7 @@
       "area": "magic",
       "age": "age.industry",
       "building": "building.laboratory",
-      "icon": "item.cave_crystal",
+      "icon": "portal.png",
       "requires": [ "tech.portal_stones", "tech.portal_range" ],
       "cost": [
         { "item": "village.food", "amount": 400 },
@@ -849,7 +849,7 @@
       "area": "automation",
       "age": "age.craft",
       "building": "building.school",
-      "icon": "item.planks",
+      "icon": "tech_plan.png",
       "requires": [ "tech.carpentry" ],
       "cost": [
         { "item": "item.wood", "amount": 100 },
