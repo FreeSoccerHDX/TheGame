@@ -2012,10 +2012,11 @@ public partial class Main : Node
         var inv = _session.Inventory;
         GD.Print($"[auto] gather: start inventory {InventoryText(inv.ToData())}");
 
-        var place = FindPlace(h => h > 2f && h < 12f, biome: "Wald");
+        // A forest with a broadleaf tree: some consist of conifers only.
+        var place = FindPlace(h => h > 2f && h < 12f, biome: "Wald", where: (x, z) => FindNode(x, z, n => n.IsTree && !n.Tree.Conifer) != null);
         if (place is not { } f)
         {
-            GD.PushWarning("[auto] gather: no forest found");
+            GD.Print("[auto] gather: no forest with a broadleaf tree found ok=False");
             return used;
         }
 
@@ -2023,7 +2024,7 @@ public partial class Main : Node
         var tree = FindNode(f.X, f.Z, n => n.IsTree && !n.Tree.Conifer);
         if (tree == null)
         {
-            GD.PushWarning("[auto] gather: no broadleaf tree found");
+            GD.Print("[auto] gather: no broadleaf tree found ok=False");
             return used;
         }
         _world.TeleportPlayer(tree.X - 4.5, tree.Z);
@@ -2052,6 +2053,7 @@ public partial class Main : Node
         await Wait(0.45);
         await Shot(dir, "16_baum_faellt");
         GD.Print($"[auto] gather: tree depleted {_session.Changes.IsDepleted(tree.Id)}, strikes {p.StrikeCount}, gained {Gained(counts0, ItemCounts(inv))}, distance {Dist(p.WorldX, p.WorldZ, tree.X, tree.Z):0.00} m");
+        GD.Print($"[auto] gather: tree felled by a click ok={_session.Changes.IsDepleted(tree.Id)}");
         if (_session.Changes.IsDepleted(tree.Id)) used.Add(tree.Id);
         await Wait(2.5);
         rig.ZoomTo(9f, 48f);
@@ -2222,7 +2224,7 @@ public partial class Main : Node
     {
         var p = _world.Player;
         var rig = _world.Rig;
-        var place = FindPlace(h => h > 2f && h < 12f, biome: "Wald");
+        var place = FindPlace(h => h > 2f && h < 12f, biome: "Wald", where: (x, z) => FindNode(x, z, n => n.IsTree && !n.Tree.Conifer, 40) != null);
         if (place is not { } f)
         {
             GD.PushWarning("[auto] forest: no place found");

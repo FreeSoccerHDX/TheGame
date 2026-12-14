@@ -16,6 +16,9 @@ namespace Gnomeworks;
 // the model set ~2 m into it (screenshots from three sides), the stored vein, the ore patches on the map.
 public partial class Main
 {
+    /// <summary>How far (m) from the town centre a mine place may lie.</summary>
+    const double WallReach = 300;
+
     /// <summary>A mine spot at a wall: origin cell, rotation (portal away from the wall) and the vein there.</summary>
     public readonly record struct WallSpot(int X, int Z, int Rotation, VeinKind Kind, double Share);
 
@@ -39,7 +42,7 @@ public partial class Main
             rich = (rx, rz) => VeinRules.At(seed, rx, rz) is var v && v.Kind == kind ? v.Share : 0;
             min = minShare;
         }
-        // Optional: within 160 m of the nearest town centre (the workers carry the loads there).
+        // Optional: near the town centre (MapPreview --mines: 98 of 100 starts have iron and coal within this reach).
         var tc = besideTownCentre ? _session.Buildings.All.Where(b => b.Def == VillageRules.TownCenter).OrderBy(b => b.GetFootprint().DistanceTo(x, z)).FirstOrDefault() : null; // the hero's own (the nearest)
         var seen = new HashSet<(int, int)>();
         int snaps = 0;
@@ -62,7 +65,7 @@ public partial class Main
                 var spot = MineRules.SnapToCliff(def, ox, oz, 0, (gx, gz) => G(gx, gz), (cx, cz, rot) => check(cx, cz, rot) == null, rich, minRichness: min);
                 if (spot is not { } s) continue;
                 if (skip != null && skip.Any(k => Math.Abs(k.Item1 - s.X) < 10 && Math.Abs(k.Item2 - s.Z) < 10)) continue; // not near a spot tried before
-                if (tc != null && MineFront(def, s.X, s.Z, s.Rotation, 3.0) is var (ax, az) && tc.GetFootprint().DistanceTo(ax, az) > 160) continue;
+                if (tc != null && MineFront(def, s.X, s.Z, s.Rotation, 3.0) is var (ax, az) && tc.GetFootprint().DistanceTo(ax, az) > WallReach) continue;
                 var (vk, vs) = MineRules.Vein(def.Mine, seed, Footprint.Of(def, s.X, s.Z, s.Rotation));
                 if (kind != VeinKind.None && (vk != kind || vs < minShare)) continue;
                 return new WallSpot(s.X, s.Z, s.Rotation, vk, vs);
@@ -234,7 +237,7 @@ public partial class Main
             skip.Add((s.X, s.Z));
             var (wx, wz) = MineFront(def, s.X, s.Z, s.Rotation, 3.0, 2.0);
             p.WalkTo(wx, wz);
-            if (await WaitFor(() => !InGame || Dist(p.WorldX, p.WorldZ, wx, wz) < 1.5, 60) && InGame) return s;
+            if (await WaitFor(() => !InGame || Dist(p.WorldX, p.WorldZ, wx, wz) < 1.5, 120) && InGame) return s;
             GD.Print(Invariant($"[mp] mine36: spot ({s.X}, {s.Z}) not reached on foot, next one"));
         }
         return null;

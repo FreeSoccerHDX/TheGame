@@ -408,19 +408,20 @@ public partial class Main
             // Find a slope (every point within the planting reach uneven) and a flat spot near the hero.
             Func<double, double, float> ground = (x, z) => p.GroundAt(x, z);
             (double X, double Z)? slope = null, flat = null;
-            for (int r = 6; r <= 200 && (slope == null || flat == null); r += 3)
-            for (int k = 0; k < 24 && (slope == null || flat == null); k++)
+            for (int r = 6; r <= 900 && (slope == null || flat == null); r += 3) // cliffs may lie some hundred metres away
+            for (int k = 0, n = Math.Max(24, r); k < n && (slope == null || flat == null); k++)
             {
-                double a = k * Math.PI / 12, x = hx + Math.Cos(a) * r, z = hz + Math.Sin(a) * r;
+                double a = k * Math.PI * 2 / n, x = hx + Math.Cos(a) * r, z = hz + Math.Sin(a) * r;
                 if (p.GroundAt(x, z) < 1f) continue;
                 if (flat == null && ForestryRules.EvenGround(ground, x, z) && _authority.PlantSpotOk(ForestryRules.CellOf(x, z), x, z, null)) flat = (x, z);
-                if (slope == null && !ForestryRules.EvenGround(ground, x, z))
+                // a slope he can stand on (he slides down a cliff)
+                if (slope == null && Grade(_world.Generator, x, z) is > 0.2f and < 0.7f && !ForestryRules.EvenGround(ground, x, z))
                 {
                     bool allSteep = true;
                     for (double dx = -4; dx <= 4 && allSteep; dx += 0.5)
                     for (double dz = -4; dz <= 4 && allSteep; dz += 0.5)
                         if (dx * dx + dz * dz <= 16 && ForestryRules.EvenGround(ground, x + dx, z + dz)) allSteep = false;
-                    if (allSteep && Math.Abs(p.GroundAt(x, z) - p.GroundAt(hx, hz)) < 30) slope = (x, z);
+                    if (allSteep) slope = (x, z);
                 }
             }
             bool slopeOk = false, flatOk = false, forester = false;
@@ -445,6 +446,11 @@ public partial class Main
             {
                 _world.TeleportPlayer(fl.X, fl.Z);
                 await Wait(0.5);
+                if (_session.Inventory.Count(ForestryRules.SaplingBroadleaf) == 0)
+                {
+                    _session.Actions.Send(new DebugHeroItemsCommand(ForestryRules.SaplingBroadleaf, 1));
+                    await WaitFor(() => _session.Inventory.Count(ForestryRules.SaplingBroadleaf) >= 1, 3);
+                }
                 int n0 = _session.Inventory.Count(ForestryRules.SaplingBroadleaf);
                 int slot = Enumerable.Range(0, _session.Inventory.SlotCount).FirstOrDefault(i => _session.Inventory[i].Item == ForestryRules.SaplingBroadleaf, -1);
                 if (slot >= 0) _session.Actions.Send(new PlantSaplingCommand(slot, fl.X, fl.Z));

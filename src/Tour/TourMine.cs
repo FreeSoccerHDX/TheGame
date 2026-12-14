@@ -136,7 +136,8 @@ public partial class Main
             int stone0 = store.Count(team, "item.stone"), loads0 = produced;
             int cap = _authority.WorkerCarryCapacity(team);
             _authority.DebugMineAdvance(mine.Id, 1000);
-            bool stored = await WaitFor(() => produced - loads0 >= inside.Count * cap, 5);
+            int fits = Math.Min(inside.Count * cap, TransportRules.OutputCap(_authority.Buildings.Get(mine.Id), def)); // more than the mine holds waits for a carrier
+            bool stored = await WaitFor(() => produced - loads0 >= fits, 5);
             bool none = inside.All(u => u.CarryCount == 0);
             if (lager != null)
             {
@@ -151,7 +152,7 @@ public partial class Main
             await WaitUntil(() => store.Count(team, "item.stone") >= stone0 + cap, 60);
             int stone1 = store.Count(team, "item.stone");
             int back = _authority.InsideCount(mine.Id);
-            GD.Print($"[auto] mine: {inside.Count} loads in the mine {stored}, no miner carries {none}; carrier sent {outSeen}, produced {produced}, stone {stone0} -> {stone1} (storehouse #{lager?.Id}), still inside {back} ok={stored && none && outSeen && stone1 >= stone0 + cap && back == def.WorkerSlots}");
+            GD.Print($"[auto] mine: {inside.Count} loads of {cap} in the mine (holds {fits}) {stored}, no miner carries {none}; carrier sent {outSeen}, produced {produced}, stone {stone0} -> {stone1} (storehouse #{lager?.Id}), still inside {back} ok={stored && none && outSeen && stone1 >= stone0 + cap && back == def.WorkerSlots}");
 
             // 6) 0.13: the hero works at the mine himself: he walks to the portal, hews there with the pickaxe
             // (visible, counts as one miner) and every stone goes straight into the stockpile.

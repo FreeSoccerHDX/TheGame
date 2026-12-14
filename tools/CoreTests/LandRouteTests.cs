@@ -18,6 +18,7 @@ public static class LandRouteTests
         add("land routes: workers and enemies reach the other bank over the ford, near a player and far from all", Walkers);
         add("land routes: no way – known at once, with a reason; the job board leaves it alone, a pier opens it", Unreachable);
         add("land routes: a wall in the ford – around over the next one", Walled);
+        add("land routes: a finished ramp is the way up a cliff, near a player and far from all", RampUp);
         add("land routes: a pier over a wide river of the generator is walked from end to end", PierAcross);
         add("land routes: a worker walks over a frozen river of the snow land, near a player and far from all", FrozenRiver);
         add("land routes: cost – 10 000 questions on known ground, pier cells built one by one", Cost);
@@ -286,6 +287,42 @@ public static class LandRouteTests
             return u.X > 100;
         });
         Assert.True(u.X > 100 && south > -50, $"through the gate ({u.X:0},{u.Z:0} after {t:0} s)");
+    }
+
+    static void RampUp()
+    {
+        // An island with a cliff of 8 m along x = 0 and no way up.
+        static float Cliff(double x, double z) => Math.Max(Math.Abs(x), Math.Abs(z)) > 200 ? -6f : 3f + 8f * (float)Math.Clamp(x / 3, 0, 1);
+        foreach (bool far in new[] { false, true })
+        {
+            var store = new TerrainEditStore();
+            float Ground(double x, double z) => store.Apply(x, z, Cliff(x, z));
+            var a = World(far ? 5000 : -30, far ? 5000 : 0, Ground);
+            a.Terrain = store;
+            var u = a.Units.Get(a.SpawnWorker(1, -30, -60));
+            void Up() => a.Handle(1, new UnitOrderCommand(new List<long> { u.Id }, UnitOrder.Move, 30, -60));
+            Up();
+            Run(a, 20, () => u.Order == UnitOrder.Idle, far);
+            Assert.True(u.X < 1 && a.WayExtra(-30, -60, 30, -60) > 1e6, $"far {far}: no way up at first ({u.X:0},{u.Z:0})");
+            var ramp = RampRules.Make(-17, 50, 4, 50, Ground);
+            ramp.Id = 1;
+            store.Upsert(ramp); // planned: still no way
+            Assert.True(a.WayExtra(-30, -60, 30, -60) > 1e6, $"far {far}: a planned ramp is none");
+            ramp = ramp.Clone();
+            ramp.Done = true;
+            store.Upsert(ramp);
+            Up();
+            bool onRamp = false;
+            double t = Run(a, 200, () =>
+            {
+                if (!far) a.UpdatePosition(1, u.X, u.Z, false);
+                onRamp |= u.X is > -15 and < 2 && RampRules.DistanceToAxis(ramp, u.X, u.Z) < RampRules.Width;
+                return u.X > 28 && u.Order == UnitOrder.Idle;
+            }, far);
+            Assert.True(u.X > 28 && onRamp && t < 120, $"far {far}: over the ramp in {t:0} s ({u.X:0},{u.Z:0}, on it {onRamp})");
+            double extra = a.WayExtra(-30, -60, 30, -60);
+            Assert.True(extra is > 100 and < 250, $"far {far}: the detour over the ramp ({extra:0} m)");
+        }
     }
 
     static void FrozenRiver()

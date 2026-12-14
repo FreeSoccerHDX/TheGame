@@ -215,6 +215,10 @@ public partial class Main
             if (Grade(gen, gx, gz) > 0.4f || _world.Resources.Near(gx, gz, 2).Count > 0 || _world.Resources.Near(sx, sz, 2).Count > 0) continue;
             var before = NavSearch.Run(nav, sx, sz, p.GroundAt(sx, sz), 0, false, gx, gz, budget: 60000);
             if (before.Status != NavStatus.Partial) continue;
+            // Nothing but this cliff in between: free ground up to the foot and from the top on (a second cliff may lie there).
+            double fx = best.X0 - ux, fz = best.Z0 - uz, hx = best.X1 + ux, hz = best.Z1 + uz;
+            if (NavSearch.Run(nav, sx, sz, p.GroundAt(sx, sz), 0, false, fx, fz, budget: 5000) is not { Status: NavStatus.Found, Length: < 6 }
+                || NavSearch.Run(nav, hx, hz, p.GroundAt(hx, hz), 0, false, gx, gz, budget: 5000) is not { Status: NavStatus.Found, Length: < 6 }) continue;
             return (cx, cz, best, before);
         }
         return null;

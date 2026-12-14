@@ -43,16 +43,33 @@ public partial class Main
     int MineStored(long id, string item) =>
         _session.Buildings.Get(id)?.Storage?.Where(s => s != null && s.Count > 0 && (item == null || s.Item == item)).Sum(s => s.Count) ?? 0;
 
-    /// <summary>MP: two more workers by the mine and the number of carriers (0 = automatic, Transport off again).</summary>
-    void MineCarriers(Building mine, int count)
+    /// <summary>MP: two more workers who will carry for the mine (SendMineCarriers).</summary>
+    async Task<List<long>> MineCarriers(Building mine)
     {
-        if (count > 0)
-        {
-            var (x, z) = MineFront(mine, BuildingDatabase.Get(mine.Def), 3.5);
-            _session.Actions.Send(new DebugSpawnWorkersCommand(count, x, z));
-        }
-        _session.Actions.Send(new JobPriorityCommand("transport", count > 0 ? JobRules.MaxPriority : 0));
-        _session.Actions.Send(new TransportCommand(TransportCommand.Count, Value: count > 0 ? count : -1));
+        var known = _session.Units.All.Select(u => u.Id).ToHashSet();
+        var (x, z) = MineFront(mine, BuildingDatabase.Get(mine.Def), 3.5);
+        _session.Actions.Send(new DebugSpawnWorkersCommand(2, x, z));
+        List<long> Fresh() => _session.Units.All.Where(u => !known.Contains(u.Id)).Select(u => u.Id).Take(2).ToList();
+        await WaitFor(() => !InGame || Fresh().Count == 2, 10);
+        return Fresh();
+    }
+
+    /// <summary>
+    /// MP: "Träger schicken" once something lies in the mine: they take every full load at once (the village's own carriers of
+    /// level 2 come only when the output is full, and a full output changes the share).
+    /// </summary>
+    void SendMineCarriers(Building mine, List<long> carriers)
+    {
+        if (MineStored(mine.Id, null) > 0 && carriers.Any(id => _session.Units.Get(id) is { } u && u.PorterAt != mine.Id))
+            _session.Actions.Send(new TransportCommand(TransportCommand.Send, mine.Id, carriers));
+    }
+
+    /// <summary>MP: the carriers bring in what they hold and are free again.</summary>
+    async Task FreeMineCarriers(List<long> carriers)
+    {
+        await WaitFor(() => !InGame || carriers.All(id => _session.Units.Get(id) is not { CarryCount: > 0 }), 20);
+        foreach (long id in carriers)
+            if (InGame && _session.Units.Get(id) is { } u) _session.Actions.Send(new UnitOrderCommand(new List<long> { id }, UnitOrder.Move, u.X, u.Z));
     }
 
     /// <summary>Counts the loads that came into the mine's storage since the last look: each rise of an item, in loads of what a worker carries.</summary>
@@ -408,7 +425,7 @@ public partial class Main
             var spot = await MpWalkToWallSpot((x, z, r) => menu.CheckPlacement(def, x, z, r, true, null), VeinKind.Iron, 0.12); // 0.36: at a wall near the town centre, reached on foot (TourMine36.cs)
             if (spot is not { } s)
             {
-                result = "no reachable mine spot at a rock wall on an iron vein (12 % or more) within 160 m of the town centre";
+                result = $"no reachable mine spot at a rock wall on an iron vein (12 % or more) within {WallReach:0} m of the town centre";
                 return;
             }
             var f = Footprint.Of(def, s.X, s.Z, s.Rotation);
@@ -438,25 +455,30 @@ public partial class Main
             _session.Actions.Send(new JobPriorityCommand("stone", JobRules.MaxPriority));
             // Loads as they arrive in the mine's storage (mirror); two carriers keep it from filling up.
             Dictionary<string, int> last = new(), loads = new();
-            MineCarriers(mine, 2);
+            var carriers = await MineCarriers(mine);
             int n = 0, ore = 0;
-            ulong t0 = SimMsec(), lastPush = 0;
+            ulong t0 = SimMsec(), lastPush = 0, lastSend = 0;
             await WaitFor(() => !InGame || _session.Buildings.Get(mine.Id)?.Construction == null, 60);
             // 0.36: at 12–19 % share 8 loads may bring no ore by chance: go on (up to 20 loads) until one came out.
             while (InGame && (n < 8 || (ore == 0 && n < 20)) && SimMsec() - t0 < 300000)
             {
-                if (SimMsec() - lastPush > 1000 && MineStored(mine.Id, null) <= 10) // room for every miner: a full output would change the share
+                if (SimMsec() - lastPush > 1000 && MineStored(mine.Id, MineRules.Stone) < UnitRules.CarryCapacity) // with three more loads the output is not full yet: then they would look for ore only
                 {
                     _session.Actions.Send(new DebugMineCommand(mine.Id, 1000));
                     lastPush = SimMsec();
+                }
+                if (SimMsec() - lastSend > 1000)
+                {
+                    SendMineCarriers(mine, carriers);
+                    lastSend = SimMsec();
                 }
                 CountMineLoads(mine.Id, last, loads);
                 (n, ore) = (loads.Values.Sum(), loads.GetValueOrDefault(IronRules.Ore));
                 await Frames(1);
             }
-            if (n < 8) GD.Print($"[mp] iron-coal-crew: {MineCrew(mine.Id)}");
+            if (n < 8) GD.Print($"[mp] iron-crew: {MineCrew(mine.Id)}");
             _session.Actions.Send(new JobPriorityCommand("stone", 0));
-            MineCarriers(mine, 0);
+            await FreeMineCarriers(carriers);
             GiveStoneBack(stoneTaken);
             int expect = (int)Math.Floor(n * s.Share);
             ok = n >= 8 && ore >= 1 && Math.Abs(ore - expect) <= 2 && shown == IronRules.ShareText(s.Share);
@@ -502,7 +524,7 @@ public partial class Main
             var spot = await MpWalkToWallSpot((x, z, r) => menu.CheckPlacement(def, x, z, r, true, null), VeinKind.Coal, 0.12); // 0.36: at a wall near the town centre, reached on foot (TourMine36.cs)
             if (spot is not { } s)
             {
-                result = "no reachable mine spot at a rock wall on a coal vein (12 % or more) within 160 m of the town centre";
+                result = $"no reachable mine spot at a rock wall on a coal vein (12 % or more) within {WallReach:0} m of the town centre";
                 return;
             }
             var f = Footprint.Of(def, s.X, s.Z, s.Rotation);
@@ -531,23 +553,28 @@ public partial class Main
             int stoneTaken = await RoomForStone();
             _session.Actions.Send(new JobPriorityCommand("stone", JobRules.MaxPriority));
             Dictionary<string, int> last = new(), loads = new();
-            MineCarriers(mine, 2);
+            var carriers = await MineCarriers(mine);
             int n = 0, coal = 0, iron = 0;
-            ulong t0 = SimMsec(), lastPush = 0;
+            ulong t0 = SimMsec(), lastPush = 0, lastSend = 0;
             await WaitFor(() => !InGame || _session.Buildings.Get(mine.Id)?.Construction == null, 60);
             while (InGame && (n < 8 || (coal == 0 && n < 20)) && SimMsec() - t0 < 300000) // 0.36: until one coal load (see MpIron)
             {
-                if (SimMsec() - lastPush > 1000 && MineStored(mine.Id, null) <= 10) // room for every miner: a full output would change the share
+                if (SimMsec() - lastPush > 1000 && MineStored(mine.Id, MineRules.Stone) < UnitRules.CarryCapacity) // with three more loads the output is not full yet: then they would look for ore only
                 {
                     _session.Actions.Send(new DebugMineCommand(mine.Id, 1000));
                     lastPush = SimMsec();
+                }
+                if (SimMsec() - lastSend > 1000)
+                {
+                    SendMineCarriers(mine, carriers);
+                    lastSend = SimMsec();
                 }
                 CountMineLoads(mine.Id, last, loads);
                 (n, coal, iron) = (loads.Values.Sum(), loads.GetValueOrDefault(VeinRules.Coal), loads.GetValueOrDefault(IronRules.Ore));
                 await Frames(1);
             }
             _session.Actions.Send(new JobPriorityCommand("stone", 0));
-            MineCarriers(mine, 0);
+            await FreeMineCarriers(carriers);
             GiveStoneBack(stoneTaken);
             int expect = (int)Math.Floor(n * s.Share);
             ok = n >= 8 && coal >= 1 && iron == 0 && Math.Abs(coal - expect) <= 2 && shown == VeinRules.Text(VeinKind.Coal, s.Share);
