@@ -105,7 +105,7 @@ public partial class PortalWindow : Control
         homeRow.AddChild(_homeTravel);
 
         col.AddChild(Caption("Ziele (nächste zuerst)"));
-        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, ListHeight), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, ListHeight), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.Reserve };
         col.AddChild(scroll);
         _rows = CraftingStyle.Quiet(UiTheme.VBox(4));
         _rows.SizeFlagsHorizontal = SizeFlags.ExpandFill;

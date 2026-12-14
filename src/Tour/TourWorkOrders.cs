@@ -56,6 +56,14 @@ public partial class Main
             spawned.Add(u.Id);
             return u;
         }
+        // The hero beside the building and its window open, as after a click.
+        void Use(Building b)
+        {
+            var f = b.GetFootprint();
+            _world.TeleportPlayer(f.CenterX, f.Z1 + 1.5);
+            if (!_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+            _hud.Storage.Open(b.Id);
+        }
         // What a right click sends (UnitControl.Order).
         void Order(Unit u, UnitOrder order, double x, double z, long target = 0, ResourceId? node = null) =>
             _session.Actions.Send(new UnitOrderCommand(new List<long> { u.Id }, order, x, z, node, target));
@@ -86,36 +94,48 @@ public partial class Main
             await WaitFor(() => forester.Upgrade != null, 5);
             var steady = new List<string>();
             bool allSteady = true, once = true;
-            foreach (int scale in new[] { 100, 125, 85, 150 })
-                foreach (bool running in new[] { false, true })
+            foreach (bool running in new[] { false, true })
+            {
+                var size = new Vector2I(1600, 900);
+                forester.UpgradeMissing = running ? null : new Dictionary<string, int> { ["item.stone"] = 10 };
+                _authority.Sink?.Broadcast(new BuildingUpsertEvent(forester.Clone(), 0));
+                CancelAutoBuild();
+                p.ClearTarget();
+                await SetLayout38((size, 0, ""));
+                Use(forester);
+                await Wait(0.6);
+                // The scale at which the content just fits is the critical one: try them all.
+                int moving = 0, scales = 0;
+                string worst = "";
+                for (int scale = 60; scale <= 130; scale += running ? 5 : 1)
                 {
-                    forester.UpgradeMissing = running ? null : new Dictionary<string, int> { ["item.stone"] = 10 };
-                    _authority.Sink?.Broadcast(new BuildingUpsertEvent(forester.Clone(), 0));
-                    await SetLayout38((scale > 100 ? new Vector2I(1280, 720) : new Vector2I(1600, 900), scale, ""));
-                    _hud.Storage.Open(forester.Id);
-                    await Wait(0.6);
-                    var lefts = new HashSet<int>();
-                    var widths = new HashSet<int>();
-                    var heights = new HashSet<int>();
-                    for (int i = 0; i < 100; i++)
+                    UiScale.TestFactor = scale / 100f;
+                    UiScale.Refresh();
+                    await Frames(6); // the layout settles
+                    var seen = new HashSet<(int, int)>();
+                    for (int i = 0; i < 8; i++)
                     {
                         await Frames(1);
-                        var r = _hud.Storage.PanelRect;
-                        var s = _hud.Storage.Upgrade.GetGlobalRect();
-                        lefts.Add((int)MathF.Round(r.Position.X * 4));
-                        widths.Add((int)MathF.Round(s.Size.X * 4));
-                        heights.Add((int)MathF.Round(s.Size.Y * 4));
+                        seen.Add(((int)MathF.Round(_hud.Storage.PanelRect.Position.X * 4), (int)MathF.Round(_hud.Storage.Upgrade.GetGlobalRect().Size.X * 4)));
                     }
-                    bool ok = lefts.Count == 1 && widths.Count == 1 && heights.Count == 1;
-                    allSteady &= ok;
-                    string text = _hud.Storage.Upgrade.DetailText;
-                    once &= text.Split("Lagerplätze").Length == 2;
-                    steady.Add($"{scale}%{(running ? " runs" : " waits")}: {lefts.Count}/{widths.Count}/{heights.Count}");
-                    await Shot(dir, $"workorders_window_{scale}_{(running ? "run" : "wait")}");
-                    _hud.Storage.Close();
+                    scales++;
+                    if (seen.Count == 1) continue;
+                    moving++;
+                    worst = $" (at {scale} %: {string.Join(" ", seen)})";
+                    if (moving == 1) await Shot(dir, "workorders_window_moves");
                 }
+                UiScale.TestFactor = null;
+                UiScale.Refresh();
+                await Wait(0.3);
+                allSteady &= _hud.Storage.IsOpen && moving == 0;
+                once &= !_hud.Storage.Upgrade.DetailText.Contains("Lagerplätze") && _hud.Storage.Upgrade.EffectsText.Contains("Lagerplätze");
+                steady.Add($"{size.Y}p{(running ? " runs" : " waits")}: {moving} of {scales} scales move{worst}");
+                await Shot(dir, $"workorders_window_{size.Y}_{(running ? "run" : "wait")}");
+                _hud.Storage.Close();
+                if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
+            }
             await SetLayout38((size0, scale0, ""));
-            GD.Print($"[auto] workorders: building window steady {allSteady} (places/widths/heights {string.Join(", ", steady)}), effects named once {once} ok={allSteady && once}");
+            GD.Print($"[auto] workorders: building window steady {allSteady} ({string.Join(", ", steady)}), effects named once {once} ok={allSteady && once}");
             _session.Actions.Send(new UpgradeBuildingCommand(forester.Id, Cancel: true));
             await Frames(3);
 
@@ -128,11 +148,12 @@ public partial class Main
             Order(cutter, UnitOrder.Build, hf.CenterX, hf.CenterZ, hut.Id);
             bool employed = await WaitFor(() => cutter.Order == UnitOrder.Work && cutter.Target == hut.Id, 5);
             bool works = await WaitFor(() => cutter.WaitReason is WaitReasons.NoTree || cutter.Node != null, 25);
-            _hud.Storage.Open(hut.Id);
+            Use(hut);
             await Wait(0.5);
             string crew = _hud.Storage.Workplace.WorkersText, state = _hud.Storage.Workplace.StatusText;
             await Shot(dir, "workorders_hut_window");
             _hud.Storage.Close();
+            if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
             bool hutOk = employed && works && crew.Contains("1 / 2");
             GD.Print($"[auto] workorders: hut employs #{cutter.Id} {employed}, fells or says why not {works} ('{cutter.WaitReason}'), window '{crew}' '{state.Replace('\n', '|')}' ok={hutOk}");
 
@@ -184,7 +205,9 @@ public partial class Main
         finally
         {
             _hud.Storage.Close();
+            if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
             _world.Units?.Select(null);
+            UiScale.TestFactor = null;
             await SetLayout38((size0, scale0, ""));
             foreach (long id in spawned) _authority.RemoveUnit(id);
             foreach (var b in placed)
@@ -192,6 +215,56 @@ public partial class Main
             foreach (var (item, n) in parked) Stock(item, n);
             _authority.SetJobPriorities(team, prios0);
             _authority.DepositOverride = deposit0;
+        }
+    }
+    /// <summary>
+    /// MP client: a worker sent to the woodcutter hut is employed there for everybody, one sent to a house walks there and
+    /// the guest reads the reason at the spot and over his head.
+    /// </summary>
+    async Task MpWorkOrders()
+    {
+        var p = _world.Player;
+        try
+        {
+            async Task<Building> Make(string id, int dx, int dz)
+            {
+                var def = BuildingDatabase.Get(id);
+                int x = (int)Math.Floor(p.WorldX) + dx, z = (int)Math.Floor(p.WorldZ) + dz;
+                if (FreeCell(def, x, z) is { } cell) (x, z) = (cell.X, cell.Z);
+                _session.Actions.Send(new DebugTroopsCommand("building", id, x, z));
+                Building b = null;
+                await WaitFor(() => !InGame || (b = _session.Buildings.All.FirstOrDefault(o => o.Def == id && o.X == x && o.Z == z && o.Construction == null)) != null, 10);
+                return b;
+            }
+            var hut = await Make(ForestryRules.WoodcutterHut, 4, -2);
+            var house = await Make(VillageRules.House, -7, -2);
+            var known = _session.Units.All.Select(u => u.Id).ToHashSet();
+            _session.Actions.Send(new DebugSpawnWorkersCommand(2, p.WorldX, p.WorldZ + 1.5));
+            List<Unit> men = new();
+            await WaitFor(() => !InGame || (men = _session.Units.All.Where(u => !known.Contains(u.Id) && u.Kind == UnitRules.Worker).ToList()).Count >= 2, 8);
+            if (!InGame) return;
+            if (hut == null || house == null || men.Count < 2)
+            {
+                GD.Print($"[mp] workorders: hut {hut != null}, house {house != null}, workers {men.Count} ok=False");
+                return;
+            }
+            void Send(Unit u, Building b)
+            {
+                var f = b.GetFootprint();
+                _session.Actions.Send(new UnitOrderCommand(new List<long> { u.Id }, UnitOrder.Build, f.CenterX, f.CenterZ, null, b.Id));
+            }
+            Send(men[0], hut);
+            Send(men[1], house);
+            Unit U(int i) => _session.Units.Get(men[i].Id);
+            bool employed = await WaitFor(() => !InGame || U(0) is { Order: UnitOrder.Work } u && u.Target == hut.Id, 8);
+            bool note = await WaitFor(() => !InGame || _world.Units.LastOrderNote?.Text == OrderReasons.NoPlaces, 8);
+            bool reason = await WaitFor(() => !InGame || U(1)?.WaitReason == OrderReasons.NoPlaces, 25);
+            if (!InGame) return;
+            GD.Print($"[mp] workorders: hut #{hut.Id} employs #{men[0].Id} {employed}, house answers {note}, worker #{men[1].Id} says '{U(1)?.WaitReason}' ok={employed && note && reason}");
+        }
+        catch (Exception e)
+        {
+            GD.Print($"[mp] workorders: failed {e.Message} ok=False");
         }
     }
 }

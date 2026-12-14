@@ -53,7 +53,7 @@ public partial class VillageWindow
 
     ScrollContainer BuildWorkPage(out JobsSection jobs, out Label summary, out Label intelligence, out Button rulesButton)
     {
-        var page = new ScrollContainer { Name = "PageWork", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Pass, Visible = false };
+        var page = new ScrollContainer { Name = "PageWork", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.Reserve, MouseFilter = MouseFilterEnum.Pass, Visible = false };
         var col = CraftingStyle.Quiet(UiTheme.VBox(8));
         col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         page.AddChild(col);

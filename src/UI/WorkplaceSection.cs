@@ -164,7 +164,8 @@ public partial class WorkplaceSection : PanelContainer
     }
 
     /// <summary>0.31: the window shows this part for the building (and then no slot grid when it shows the storage as flow).</summary>
-    public static bool HandlesBuilding(BuildingDef def) => BuildingRoleRules.IsWorkBuilding(def) || BuildingStock.ShowsAsFlow(def);
+    public static bool HandlesBuilding(BuildingDef def) => BuildingRoleRules.IsWorkBuilding(def) || BuildingStock.ShowsAsFlow(def)
+        || def?.Id == ForestryRules.WoodcutterHut; // places for workers, but no storage
 
     // ---------------------------------------------------------------- content
 

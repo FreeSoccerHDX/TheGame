@@ -67,13 +67,13 @@ public partial class CollectiveUpgradeTab : HBoxContainer
         _main.AddChild(CraftingStyle.Text("Was kann ausgebaut werden?", 15, UiTheme.AccentHover, bold: true));
         _empty = CraftingStyle.Text("Im Moment gibt es nichts auszubauen.", 14, UiTheme.TextDim);
         _main.AddChild(_empty);
-        _scroll = new ScrollContainer { Name = "Rows", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Pass, SizeFlagsVertical = SizeFlags.ExpandFill };
+        _scroll = new ScrollContainer { Name = "Rows", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.Reserve, MouseFilter = MouseFilterEnum.Pass, SizeFlagsVertical = SizeFlags.ExpandFill };
         _main.AddChild(_scroll);
         _rows = CraftingStyle.Quiet(UiTheme.VBox(4));
         _rows.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _scroll.AddChild(_rows);
 
-        var sideScroll = new ScrollContainer { Name = "Side", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Pass, SizeFlagsVertical = SizeFlags.ExpandFill };
+        var sideScroll = new ScrollContainer { Name = "Side", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.Reserve, MouseFilter = MouseFilterEnum.Pass, SizeFlagsVertical = SizeFlags.ExpandFill };
         sideScroll.CustomMinimumSize = new Vector2(SideWidth + 12, 0);
         AddChild(sideScroll);
         _side = CraftingStyle.Quiet(UiTheme.VBox(8));

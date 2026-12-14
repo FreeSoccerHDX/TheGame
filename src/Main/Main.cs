@@ -1378,6 +1378,7 @@ public partial class Main : Node
                 if ((role is "a" or "walk") && InGame && MpRuns("foodstock")) await MpFoodStock(); // 0.15 (TourFoodStock.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("upgrades")) await MpUpgrades(); // 0.15 (TourUpgrades.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("economy")) await MpEconomy36(); // 0.36 priority, store levels, reserved materials (TourEconomy36.cs)
+                if ((role is "a" or "walk") && InGame && MpRuns("workorders")) await MpWorkOrders(); // hut workers, reasons at the spot (TourWorkOrders.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("materials39")) await MpMaterials39(); // 0.39 an archer paid from the backpack, a loaded builder (TourMaterials39.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("buildingwindows")) await MpBuildingWindows(); // 0.31 (TourBuildingWindows.cs)
                 if ((role is "a" or "walk") && InGame && MpRuns("stocktabs")) await MpStockTabs(); // 0.32 food caps per item, slot deposits (TourStockTabs.cs)

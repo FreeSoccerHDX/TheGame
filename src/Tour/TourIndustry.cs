@@ -182,7 +182,7 @@ public partial class Main
                 await Frames(2);
                 OnBuildingUsed(engine);
                 await Wait(0.6);
-                string offer = _hud.Storage.Upgrade.DetailText;
+                string offer = _hud.Storage.Upgrade.EffectsText;
                 await Shot(dir, "industry_engine_upgrade");
                 _hud.Storage.Close();
                 if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
@@ -196,7 +196,7 @@ public partial class Main
                 await WaitUntil(() => engine.Power > 0.5f && _authority.PowerNetwork(saw).Supply > 89, 20);
                 double up = _authority.PowerNetwork(saw).Supply;
                 int slots = UpgradeRules.WorkerSlots(engine, steamDef);
-                bool ok5b = offer.Contains("Leistung 50 → 70 kW") && UpgradeRules.Level(engine) == 3 && Math.Abs(up - 90) < 0.01 && slots == 1;
+                bool ok5b = offer.Contains("Leistung: 50 → 70 kW") && UpgradeRules.Level(engine) == 3 && Math.Abs(up - 90) < 0.01 && slots == 1;
                 GD.Print(Inv($"[auto] industry: steam engine upgrade offer '{offer.Split('\n')[0]}', level {UpgradeRules.Level(engine)}, net supply {up:0} kW, stokers {slots} ok={ok5b}"));
             }
 
