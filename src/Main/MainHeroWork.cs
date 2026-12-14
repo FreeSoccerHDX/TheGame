@@ -7,9 +7,9 @@ using Gnomeworks.World;
 
 namespace Gnomeworks;
 
-// 0.13: the hero works at a production building himself (HeroWorkRules). 0.15: a click on a field, mill, fisher,
-// hunter, gatherer, forester, well or mine walks there (PlayerGathering.StartUsing) and opens the building's window
-// (StorageWindow with the WorkplaceSection: storage, workers, recipe); its button "Mitarbeiten" starts the work:
+// 0.13: the hero works at a production building himself (HeroWorkRules). A left click on a field, mill, fisher,
+// hunter, gatherer, forester, well or mine opens the building's window (StorageWindow with the WorkplaceSection:
+// storage, workers, recipe); its button "Mitarbeiten" or a right click on the field starts the work:
 // the figure works there (PlayerHeroWork.cs) and Main sends a HeroWorkCommand; the authority counts him like one
 // more worker while he stays close (GameAuthority.HeroWork.cs). Walking away or "Mitarbeit beenden" ends it
 // (stop command). Every player's work is followed through HeroWorkEvents (logs, tests).
@@ -22,20 +22,6 @@ public partial class Main
 
     /// <summary>Who works where (tests, logs): net id → (building, busy).</summary>
     public IReadOnlyDictionary<int, (long Building, bool Busy)> HeroWorkers => _heroWorkers;
-
-    /// <summary>
-    /// VillageBuildingUsed: the hero reached a village work building (field, mill, mine …); true = handled.
-    /// 0.15: a click opens its window (storage, workers, recipe; StorageWindow + WorkplaceSection) – the hero
-    /// works there only after "Mitarbeiten" in that window.
-    /// </summary>
-    bool HeroWorkUsed(Building building, BuildingDef def)
-    {
-        if (!HeroWorkRules.CanWork(def) || building.Construction != null) return false;
-        if (_world?.Player == null || _session?.Actions == null) return true;
-        if (WellDrinkUsed(building, def)) return true; // 0.31: a thirsty hero drinks at the well (MainWell.cs)
-        OpenWorkBuilding(building.Id);
-        return true;
-    }
 
     /// <summary>0.15: the window of a work building with the inventory (like a chest's).</summary>
     void OpenWorkBuilding(long buildingId)
@@ -60,7 +46,7 @@ public partial class Main
     {
         if (building == null || _world?.Player == null) return;
         _pressWorkOn = building.Id;
-        _world.Player.StartUsing(building);
+        _world.Player.WalkToAndOpen(building);
     }
 
     /// <summary>0.15: "Mitarbeiten" / "Mitarbeit beenden" in the building window.</summary>

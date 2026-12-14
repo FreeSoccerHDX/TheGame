@@ -82,11 +82,11 @@ public partial class PlayerCharacter
     /// <summary>The ship under the cursor (its name and what the clicks do stand at the cursor).</summary>
     public Boat HoverShip { get; private set; }
 
-    /// <summary>True = the hover is done: over a ship, or aboard, where nothing on land is of use.</summary>
+    /// <summary>True = the hover is done: over a ship.</summary>
     bool HoverShipAt(bool valid, Vector2 screen)
     {
         HoverShip = valid && _view.Boats is { Boats.Count: > 0 } ? _view.Units?.PickShip(screen) : null;
-        if (HoverShip == null && Ship == null) return false;
+        if (HoverShip == null) return false;
         _hover = null;
         _hoverPile = null;
         _hoverBuilding = null;
@@ -94,10 +94,12 @@ public partial class PlayerCharacter
         bool own = b.Team == (_view.Units?.LocalTeam ?? 0);
         bool units = _view.Units?.Selected.Count > 0;
         HoverTitle = $"{b.Spec.Name} – {b.Aboard} von {b.Spec.Capacity} Plätzen besetzt";
+        HoverCommand = b == Ship && !units ? ClickCommand.None : ClickCommand.Board;
+        var who = units ? _view.Units.Commanded with { Ships = 0 } : new Commanded(0);
         HoverDetail = string.Join(" · ", new[]
         {
-            own ? $"{BindingLabel("interact")}: auswählen" : null,
-            b == Ship && !units ? null : $"{BindingLabel("move_to")}: {(units ? "Auswahl geht an Bord" : "an Bord gehen")}",
+            own ? $"{BindingLabel("select")}: auswählen" : null,
+            HoverCommand == ClickCommand.None ? null : ClickCommands.Line(BindingLabel("command"), "an Bord gehen", who),
         }.Where(t => t != null));
         HoverBlocked = !own;
         return true;
@@ -144,18 +146,9 @@ public partial class PlayerCharacter
     /// <summary>World clicks while aboard (after building and the selection had their turn).</summary>
     void AboardInput(InputEvent e)
     {
-        if (!HeroOrders) return;
-        if (e.IsActionPressed("move_to"))
-        {
-            if (_view.PickGround(ScreenOf(e), out double x, out double z)) SailTo(x, z);
-            GetViewport().SetInputAsHandled();
-        }
-        else if (e.IsActionPressed("interact"))
-        {
-            var at = ScreenOf(e);
-            if (PickPile(at) != null || PickBuilding(at) != null || PickNode(at) != null) Warn(ShipTexts.Aboard, false);
-            GetViewport().SetInputAsHandled();
-        }
+        if (!e.IsActionPressed("command")) return;
+        if (_view.PickGround(ScreenOf(e), out double x, out double z)) SailTo(x, z);
+        GetViewport().SetInputAsHandled();
     }
 
     /// <summary>The ship the hero is aboard of sails to (x, z).</summary>

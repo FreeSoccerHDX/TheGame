@@ -10,7 +10,7 @@ namespace Gnomeworks.UI;
 
 /// <summary>
 /// Own crafting window of a station building (workbench, campfire; 0.10), opened centred on the screen
-/// when the player uses the building (Main.OnBuildingUsed), together with the inventory. Left: the
+/// when the player uses the building (Main.OpenBuildingWindow), together with the inventory. Left: the
 /// station's recipes, details with the ingredients in the inventory, the amount selector and
 /// "Herstellen" (StationCraftCommand: the ingredients move into the station). Right: the station's
 /// orders with the progress of the running unit and cancel buttons (StationCancelCommand) and the

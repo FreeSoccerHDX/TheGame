@@ -67,7 +67,7 @@ public partial class Main
             // 1) Hover tooltip: one line per part, like an item tooltip.
             var ip = _hud.Interaction;
             ip.PointerOverride = new Vector2(420, 300);
-            ip.ShowHover("Feld – öffnen", "Linksklick: Fenster öffnen (Vorrat, Arbeiter, mitarbeiten) · Dorfgebäude · Getreide wächst (59 %) · wird gepflegt", false);
+            ip.ShowHover("Feld – öffnen", "Linksklick: Fenster öffnen · Dorfgebäude · Getreide wächst (59 %) · wird gepflegt", false);
             await Frames(1);
             string detail = ip.DetailText;
             int lines = detail.Split('\n').Length;
@@ -211,9 +211,15 @@ public partial class Main
             await Wait(0.3);
             var cam = rig.Camera;
             Vector2 heroScreen = cam.UnprojectPosition(p.GlobalPosition + new Vector3(0, 0.9f, 0));
+            long extra = _authority.SpawnWorker(VillageRules.DefaultTeam, p.WorldX + 12, p.WorldZ + 12);
+            await WaitFor(() => _session.Units.Get(extra) != null, 2);
+            _world.Units.Select(new[] { extra });
+            await Frames(3);
+            bool unitBadge = (_hud.GetNodeOrNull<FreeCameraBadge>("FreeCamera")?.Text ?? "").Contains("Befehl an die Auswahl");
             Click(heroScreen);
             await Frames(3);
-            bool selected = p.FreeCamSelected;
+            bool selected = unitBadge && _world.Units.Selected.Count == 0; // the right click is the hero's again
+            _authority.Units.Remove(extra);
             var badge = _hud.GetNodeOrNull<FreeCameraBadge>("FreeCamera");
             await Frames(2);
             string badgeText = badge?.Text ?? "";
@@ -230,10 +236,10 @@ public partial class Main
             Vector2 empty = cam.UnprojectPosition(new Vector3((float)(p.WorldX - 6 - _world.OriginX), Mathf.Max(p.GroundAt(p.WorldX - 6, p.WorldZ - 4), 0f), (float)(p.WorldZ - 4 - _world.OriginZ)));
             Click(empty);
             await Frames(3);
-            bool deselected = !p.FreeCamSelected;
+            bool deselected = p.InspectKey == null && _world.Units.Selected.Count == 0;
             rig.SetFreeMode(false);
             await Frames(2);
-            GD.Print(Inv($"[auto] ui34: free camera: click on the hero selects {selected}, badge '{badgeText.Replace("\n", " | ")}', right click route {route} walks {walks} ({moved:0.0} m), click into the open deselects {deselected} ok={selected && badgeText.Contains("Held ausgewählt") && route == RightClickRoute.HeroWalk && walks && moved > 1.0 && deselected}"));
+            GD.Print(Inv($"[auto] ui34: free camera: click on the hero drops the worker selection {selected}, badge '{badgeText.Replace("\n", " | ")}', right click route {route} walks {walks} ({moved:0.0} m), click into the open clears {deselected} ok={selected && badgeText.Contains("Befehl an deinen Helden") && route == RightClickRoute.Hero && walks && moved > 1.0 && deselected}"));
             await WaitFor(() => !p.HasTarget, 5);
 
             // 7) Sprint "Umschalten": one press, he sprints whenever he can (also again after too little food).

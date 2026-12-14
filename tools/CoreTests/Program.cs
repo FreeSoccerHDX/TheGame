@@ -84,6 +84,7 @@ public static class Program
         RampTests.Register(Add); // 0.14: ramps (terrain edits)
         WorkerFoodTests.Register(Add); // 0.15: food as items, worker hunger
         ControlTests.Register(Add); // 0.15: controls, compass, placement look, age display
+        ClickCommandTests.Register(Add); // the mouse scheme
         UpgradeTests.Register(Add); // 0.15: building upgrades, sawmill, entrances
         BuildingUiTests.Register(Add); // 0.15: building windows, player and village buildings, mill recipe
         ProfilerTests.Register(Add); // 0.15: in-game profiler statistics

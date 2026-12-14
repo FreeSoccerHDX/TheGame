@@ -16,7 +16,7 @@ namespace Gnomeworks.UI;
 public partial class ShipPanel : Control
 {
     public const string HintText = "Rechtsklick aufs Wasser: dorthin segeln · Rechtsklick aufs Schiff: an Bord gehen";
-    public const string HintAboard = "Rechtsklick: dorthin segeln · Bewegungstasten: steuern · Klick auf einen Namen: aussteigen";
+    public const string HintAboard = "Rechtsklick aufs Wasser: dorthin segeln · Bewegungstasten: steuern · Klick auf einen Namen: aussteigen";
 
     const float NameWidth = 128f;
 

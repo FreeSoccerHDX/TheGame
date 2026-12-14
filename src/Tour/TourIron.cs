@@ -227,7 +227,7 @@ public partial class Main
             // 3) The mine's window repeats the share.
             _world.TeleportPlayer(MineFront(mine, def, 2.0, 3.0).X, MineFront(mine, def, 2.0, 3.0).Z);
             await Frames(2);
-            OnBuildingUsed(mine);
+            UseBuildingNow(mine);
             await Wait(0.6);
             string windowStatus = _hud.Storage.Workplace?.StatusText ?? "";
             await Shot(dir, "iron_mine_window");

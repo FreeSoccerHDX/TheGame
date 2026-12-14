@@ -226,7 +226,7 @@ public partial class WorkplaceSection : PanelContainer
         _detail.Text = DetailOf(def);
         _detail.Visible = _detail.Text != "";
         _role.TooltipText = _status.TooltipText = def.Description ?? ""; // the long text stays a tooltip (the window must fit 720 p)
-        _work.Visible = heroCan && !VillageRules.IsWell(def) && HeroWorkRules.HeroMayWork(def); // 0.31: at the well the hero drinks (left click), only workers draw water; 0.34: only the field
+        _work.Visible = heroCan && !VillageRules.IsWell(def) && HeroWorkRules.HeroMayWork(def); // 0.31: at the well the hero drinks (right click), only workers draw water; 0.34: only the field
         _work.Text = heroHere ? "Mitarbeit beenden" : $"Mitarbeiten ({HeroWorkRules.ActivityText(def.Id)})";
         _work.TooltipText = heroHere ? "Du hörst auf, hier mitzuarbeiten." : "Dein Held arbeitet hier wie ein Arbeiter mit,\nsolange er in der Nähe bleibt.";
         _work.Disabled = _window?.OutOfReach == true && !heroHere; // 0.40: opened from afar
@@ -327,7 +327,7 @@ public partial class WorkplaceSection : PanelContainer
             return !def.Mine.Veins || _session?.Changes == null
                 ? "Bergwerk – Arbeiter hauen drinnen Stein und bringen ihn ins Lager"
                 : "Bergwerk – Arbeiter hauen drinnen Stein und bringen ihn ins Lager\n" + VeinRules.MineText(MineRules.Vein(def.Mine, _session.Changes.Seed, b, def)); // 0.34: iron or coal
-        if (def.Id == VillageRules.Well) return "Schöpft Wasser für das Dorf (direkt ins Wasserlager).\nDurst? Linksklick auf den Brunnen: dein Held trinkt hier."; // 0.31
+        if (def.Id == VillageRules.Well) return "Schöpft Wasser für das Dorf (direkt ins Wasserlager).\nDurst? Rechtsklick auf den Brunnen: dein Held trinkt hier."; // 0.31
         if (World.FisherView.Current?.StatusText(b) is { } fishing) return fishing; // 0.40: boats and fishing ground
         if (def.Id == ToolMakingRules.Toolmaker) return ToolmakerStatus(b); // 0.39
         if (def.Id == WeaponRules.Smith) return SmithStatus(b); // 0.34

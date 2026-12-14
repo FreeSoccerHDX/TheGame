@@ -94,17 +94,36 @@ public partial class Main
         BindSeasons(); // 0.19 seasons and weather level 2 (MainSeasons.cs)
     }
 
-    /// <summary>Main.OnBuildingUsed: a construction site is built by the hero, a town centre or storehouse opens its window.</summary>
-    bool VillageBuildingUsed(Building building, BuildingDef def)
+    /// <summary>The hero reached the building of a right click: build, repair, tear down, drink, work in the field or put his goods into the stock.</summary>
+    void HeroAtBuilding(Building building, BuildingDef def)
     {
-        bool towerWindow = DefenseRules.IsTower(def) && building.Construction == null && building.Upgrade == null && !DefenseRules.Wrecked(building); // 0.31: a watchtower opens its window (repair there); 0.36: not below 20 %
-        bool repairClick = _world?.Player?.RepairClick == true; // 0.36: Shift + click on a damaged building
-        if (building.Construction != null || (DefenseRules.HeroRepairs(building) && !towerWindow) || repairClick || building.Upgrade != null || DemolishRules.Running(building)) // 0.14: the hero repairs damaged buildings, 0.15: builds upgrades, 0.34: tears down
+        var p = _world.Player;
+        switch (p.CommandAt(building, p.RepairClick))
         {
-            StartHeroBuild(building);
+            case ClickCommand.Demolish or ClickCommand.Build or ClickCommand.Repair:
+                StartHeroBuild(building);
+                break;
+            case ClickCommand.Drink:
+                DrinkAtWell(building); // MainWell.cs
+                break;
+            case ClickCommand.Work:
+                StartHeroWork(building); // MainHeroWork.cs
+                break;
+            case ClickCommand.Deliver:
+                _session.Actions?.Send(new VillageDepositCommand(building.Id));
+                AudioManager.Play(Sfx.UiClick);
+                break;
+        }
+    }
+
+    /// <summary>Opens the window of a village building; false = another kind of building (Main.OpenBuildingWindow).</summary>
+    bool OpenVillageBuilding(Building building, BuildingDef def)
+    {
+        if (HeroWorkRules.CanWork(def)) // field, mill, mine …: storage, workers, recipe (MainHeroWork.cs)
+        {
+            OpenWorkBuilding(building.Id);
             return true;
         }
-        if (HeroWorkUsed(building, def)) return true; // 0.13: field, mill ... the hero works there (MainHeroWork.cs)
         if (MilitaryRules.TrainsTroops(def)) // 0.30 military: Kaserne and Schießstand open the troop window (the Kaserne's research via its button)
         {
             ResearchWindow.Find(_hud)?.Close();

@@ -188,7 +188,7 @@ public partial class Main
             await Wait(0.4);
             string detail = p.HoverDetail;
             p.AimOverride = null;
-            p.StartUsing(_session.Buildings.Get(chest.Id));
+            p.WalkToAndOpen(_session.Buildings.Get(chest.Id));
             bool opened = await WaitFor(() => _hud.Storage.IsOpen, 6);
             _hud.Storage.Close();
             if (_hud.Inventory.IsOpen) _hud.Inventory.Toggle(_session.Inventory);
@@ -197,7 +197,7 @@ public partial class Main
             bool notOpened = !_hud.Storage.IsOpen;
             StopHeroBuild();
             p.StopUsing();
-            GD.Print(Inv($"[auto] buildings36: chest at 50 %: click opens {opened}, hover '{detail.Replace('\n', '|')}', Shift + click repairs {shiftRepair} (no window {notOpened}) ok={opened && detail.Contains("Umschalt") && shiftRepair && notOpened}"));
+            GD.Print(Inv($"[auto] buildings36: chest at 50 %: click opens {opened}, hover '{detail.Replace('\n', '|')}', Shift + click repairs {shiftRepair} (no window {notOpened}) ok={opened && detail.Contains("Reparieren (Held)") && shiftRepair && notOpened}"));
 
             // 5) The build menu tab "Verteidigung": Kaserne, Schießstand, Stall and the Flechtzaun.
             menu.Open();

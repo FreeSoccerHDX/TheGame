@@ -29,7 +29,7 @@ public enum BuildingUse
     Portal,
 }
 
-/// <summary>Rules of using buildings by hand (0.13; shared by the hover hint, Main.OnBuildingUsed and the authority).</summary>
+/// <summary>Rules of using buildings by hand (0.13; shared by the hover hint, Main.OpenBuildingWindow and the authority).</summary>
 public static class BuildingUseRules
 {
     public const string TextNoPutIn = "In dieses Gebäude kannst du nichts hineinlegen – das machen die Arbeiter";
@@ -80,7 +80,7 @@ public static class BuildingUseRules
     }
 
     /// <summary>
-    /// 0.38: a building without another use whose window still shows something (Main.OnBuildingUsed opens the building
+    /// 0.38: a building without another use whose window still shows something (Main.OpenBuildingWindow opens the building
     /// window): the Holzfällerhütte (work area: radius, "Arbeitsbereich verschieben") and houses (who sleeps inside).
     /// Before 0.38 a click on them did nothing (playtest: "Holzfällerhütte nicht anklickbar").
     /// </summary>

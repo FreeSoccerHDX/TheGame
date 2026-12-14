@@ -72,7 +72,7 @@ public partial class Main
 
     /// <summary>
     /// Clicks a building like the player: the screen point of its body centre must pick it, the hover must name it, and
-    /// "interact" there walks the hero over and opens its window. True when the storage window shows it.
+    /// a left click next to it opens its window (OpenByClick). True when the storage window shows it.
     /// </summary>
     async Task<(bool Picked, bool Hover, bool Opened, string Title)> Click38(Building b)
     {
@@ -92,7 +92,8 @@ public partial class Main
         bool hover = p.HoverBuilding?.Id == b.Id;
         p.AimOverride = null;
         if (_hud.Storage.IsOpen) _hud.Storage.Close();
-        bool started = p.Interact(screen);
+        _hud.Inventory.Close();
+        bool started = await OpenByClick(b);
         bool opened = started && await WaitFor(() => _hud.Storage.IsOpen && _hud.Storage.BuildingId == b.Id, 15);
         return (picked, hover, opened, title);
     }

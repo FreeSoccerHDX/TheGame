@@ -82,7 +82,7 @@ public partial class Main
                 var tf = tc.GetFootprint();
                 _world.TeleportPlayer(tf.CenterX, tf.Z0 + tf.D + 1.2);
                 await Frames(2);
-                p.RaiseBuildingUsed(tc);
+                UseBuildingNow(tc);
                 await Frames(3);
                 var vw = VillageWindow.Find(_hud);
                 if (vw != null && vw.IsOpen)
@@ -255,7 +255,7 @@ public partial class Main
                 result = "no town centre";
                 return;
             }
-            p.StartUsing(tc);
+            p.WalkToAndOpen(tc);
             await WaitFor(() => !InGame || VillageWindow.Find(_hud) is { IsOpen: true } vw && vw.BuildingId == tc.Id, 60);
             if (!InGame) return;
             bool viaButton = VillageWindow.Find(_hud)?.PressResearch() == true;

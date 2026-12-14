@@ -9,18 +9,19 @@ using Gnomeworks.UI;
 namespace Gnomeworks.World;
 
 /// <summary>
-/// Selecting and commanding worker units (0.11). Mouse, through
-/// <see cref="PlayerCharacter.UnitInput"/> (before the hero's own clicks):
+/// Selecting and commanding units. The mouse scheme (ClickCommands): left selects and opens, right commands. Through
+/// <see cref="PlayerCharacter.UnitInput"/> (before the hero):
 /// <list type="bullet">
-/// <item>"interact" (left) on an own worker selects it (Shift: adds or removes it).</item>
-/// <item>"interact" pressed on empty ground and dragged farther than <see cref="DragThreshold"/>
-///   draws a selection box (Shift adds); released without dragging it deselects. On a tree, rock,
-///   pile, building or water the hero acts as before.</item>
-/// <item>"move_to" (right) with a selection gives an order: tree/rock = gather, construction site =
-///   build, pile = haul to the drop-off, ground = move there (spread out). Without a selection the
-///   hero walks as before.</item>
+/// <item>"select" (left) on an own unit selects it (Shift: adds or removes it; double click: all of its kind on screen).
+///   Pressed elsewhere and dragged farther than <see cref="DragThreshold"/> it draws a selection box (Shift adds).
+///   Released without dragging it opens the building there or the card of the tree, rock, pile or enemy
+///   (<see cref="LeftClick"/>); on bare ground it deselects. It never sends anybody anywhere.</item>
+/// <item>"command" (right) with a selection gives an order: tree/rock = gather, construction site =
+///   build, pile = haul to the drop-off, ground = move there (spread out). Without a selection, or with Alt, the
+///   hero gets it (PlayerCommand.cs).</item>
+/// <item>In a cave (first person) "select" strikes and uses (<see cref="PlayerCharacter.Interact"/>).</item>
 /// <item>Esc deselects; "select_idle_workers" (.) or the HUD button selects the next idle worker and
-///   pans the camera to it (0.12, <see cref="CameraRig.LookAway"/>; the hero moving or H returns).</item>
+///   pans the camera to it (<see cref="CameraRig.LookAway"/>; the hero moving or H returns).</item>
 /// </list>
 /// Orders go to the authority as <see cref="UnitOrderCommand"/>s.
 /// </summary>
@@ -45,7 +46,9 @@ public partial class UnitView
     public UnitOrderCommand LastOrder { get; private set; }
     /// <summary>The overlay (tests).</summary>
     public UnitPanel Panel => _panel;
-    /// <summary>0.15: where the last right click on the world went (tests).</summary>
+    /// <summary>The card of the clicked tree, rock, pile, enemy or building (tests).</summary>
+    public InfoCard Card { get; private set; }
+    /// <summary>0.15: who got the last right click on the world (tests).</summary>
     public RightClickRoute LastRoute { get; private set; }
     /// <summary>True while a box is being dragged (tests).</summary>
     public bool Dragging => _dragging;
@@ -61,6 +64,7 @@ public partial class UnitView
         _panel.CanGiveFood = u => WorkerFoodRules.FoodToGive(_view.Session?.Inventory, u) is { } it && WorkerFoodRules.SlotCapacity(it) > (u.FoodItem == it ? u.FoodCount : 0);
         _layer.AddChild(_panel);
         ReadyShipControl(); // 0.40 (UnitControlShips.cs)
+        _layer.AddChild(Card = new InfoCard { World = _view }); // what the left click looks at
         AddChild(_layer);
         _orderMarker = new MeshInstance3D
         {
@@ -76,7 +80,6 @@ public partial class UnitView
     {
         var player = _view.Player;
         if (player != null && player.UnitInput == null) player.UnitInput = HandleInput;
-        if (player != null && player.FreeCamSelected && _view.Rig?.FreeMode != true) player.FreeCamSelected = false; // 0.34
         _selected.RemoveWhere(id => _store.Get(id) == null);
         ProcessShips(); // 0.40 (UnitControlShips.cs)
         bool active = player != null && player.InputEnabled;
@@ -120,64 +123,85 @@ public partial class UnitView
         }
         if (e.IsActionPressed("attack_nearest")) // 0.14: the hero attacks the nearest enemy (UnitViewCombat)
             return AttackNearest(p);
-        if (e.IsActionPressed("ui_cancel") && (_selected.Count > 0 || _ships.Count > 0 || p.FreeCamSelected))
+        if (e.IsActionPressed("ui_cancel") && (_selected.Count > 0 || _ships.Count > 0 || p.InspectKey != null))
         {
-            _selected.Clear();
-            _ships.Clear(); // 0.40
-            p.FreeCamSelected = false; // 0.34
+            ClearSelected();
+            p.StopInspecting();
             RefreshPanel();
             return true;
         }
-        if (e is not InputEventMouseButton mb) return false;
-        if (e.IsActionPressed("interact"))
+        bool select = e.IsActionPressed("select");
+        if (!select && !e.IsActionPressed("command")) return false;
+        var at = p.ScreenOf(e);
+        var keys = e as InputEventWithModifiers;
+        if (select) return PressSelect(p, at, keys?.ShiftPressed == true, e is InputEventMouseButton { DoubleClick: true });
+        bool heroOnly = keys?.AltPressed == true;
+        if (OrderShips(at, heroOnly)) return true; // go aboard, selected ships sail (UnitControlShips.cs)
+        LastRoute = ControlRules.RouteRightClick(_selected.Count, heroOnly);
+        if (LastRoute != RightClickRoute.Units) return false;
+        Order(at);
+        return true;
+    }
+
+    /// <summary>"select" pressed: units and ships at once, everything else when the button comes up without a drag.</summary>
+    bool PressSelect(PlayerCharacter p, Vector2 at, bool shift, bool twice)
+    {
+        var unit = PickClicked(at);
+        if (p.InCave && unit != null && CombatRules.IsHostile(unit)) // first person: strike
         {
-            if (_view.Rig?.FreeMode == true && PicksHero(p, mb.Position)) // 0.34: select the hero in the free camera
-            {
-                _selected.Clear();
-                p.FreeCamSelected = true;
-                RefreshPanel();
-                return true;
-            }
-            var unit = PickClicked(mb.Position);
-            if (unit != null && CombatRules.IsHostile(unit)) // 0.14: the hero attacks the enemy
-            {
-                p.StartAttack(unit.Id);
-                return true;
-            }
-            if (unit != null)
-            {
-                if (unit.Team != LocalTeam) return false;
-                p.FreeCamSelected = false; // 0.34
-                if (!mb.ShiftPressed)
-                {
-                    _selected.Clear();
-                    _ships.Clear(); // 0.40
-                }
-                if (mb.ShiftPressed && _selected.Contains(unit.Id)) _selected.Remove(unit.Id);
-                else _selected.Add(unit.Id);
-                RefreshPanel();
-                return true;
-            }
-            if (ClickShip(mb.Position, mb.ShiftPressed)) return true; // 0.40
-            if (p.Ship == null && HeroTarget(p, mb.Position)) return false; // 0.40: a hero aboard does nothing on land
-            _pressed = true;
-            _dragging = false;
-            _dragShift = mb.ShiftPressed;
-            _dragStart = _dragEnd = mb.Position;
+            p.StartAttack(unit.Id);
             return true;
         }
-        if (e.IsActionPressed("move_to"))
+        if (unit != null && unit.Team == LocalTeam)
         {
-            // 0.15: with a selection the workers get the order, also in the hero mode; Alt+right click lets the hero
-            // walk anyway; without a selection the hero walks (ControlRules.RouteRightClick).
-            if (OrderShips(mb.Position, mb.AltPressed)) return true; // 0.40: go aboard, selected ships sail (UnitControlShips.cs)
-            var route = ControlRules.RouteRightClick(_selected.Count, _view.Rig?.FreeMode == true, mb.AltPressed, p.FreeCamSelected); // 0.34
-            LastRoute = route;
-            if (route != RightClickRoute.OrderWorkers) return false;
-            Order(mb.Position);
+            p.StopInspecting();
+            if (twice)
+            {
+                SelectKindOnScreen(unit.Kind, shift);
+                return true;
+            }
+            if (!shift) ClearSelected();
+            if (shift && _selected.Contains(unit.Id)) _selected.Remove(unit.Id);
+            else _selected.Add(unit.Id);
+            RefreshPanel();
             return true;
         }
-        return false;
+        if (p.InCave && (p.PickPile(at) != null || p.PickNode(at) != null)) return false; // pick up, strike (PlayerCharacter.Interact)
+        if (unit == null && _selected.Count + _ships.Count > 0 && PicksHero(p, at)) // a click on the hero: the right click is his again
+        {
+            ClearSelected();
+            RefreshPanel();
+            return true;
+        }
+        if (unit == null && ClickShip(at, shift)) return true;
+        _pressed = true;
+        _dragging = false;
+        _dragShift = shift;
+        _dragStart = _dragEnd = at;
+        return true;
+    }
+
+    /// <summary>
+    /// The left click on the world, apart from units and ships: a building opens its window, a tree, rock, pile, enemy or
+    /// building without a window shows its card, bare ground deselects. The hero stays where he is.
+    /// </summary>
+    public void LeftClick(Vector2 at, bool shift = false)
+    {
+        var p = _view.Player;
+        if (p == null) return;
+        if (!p.InCave)
+        {
+            bool covered = PickClicked(at) != null || p.PickPile(at) != null;
+            if (!covered && p.PickBuilding(at) is { } b && p.OpenBuilding?.Invoke(b) == true)
+            {
+                p.StopInspecting();
+                return;
+            }
+            if (p.InspectAt(at)) return;
+        }
+        if (shift) return;
+        ClearSelected();
+        RefreshPanel();
     }
 
     public override void _Input(InputEvent e)
@@ -191,7 +215,7 @@ public partial class UnitView
             if (!_dragging && (_dragEnd - _dragStart).Length() > DragThreshold) _dragging = true;
             if (_dragging) _panel?.ShowRect(new Rect2(_dragStart, _dragEnd - _dragStart).Abs());
         }
-        else if (e.IsActionReleased("interact"))
+        else if (e.IsActionReleased("select"))
         {
             if (e is InputEventMouse m) _dragEnd = m.Position;
             if (!_dragging && (_dragEnd - _dragStart).Length() > DragThreshold) _dragging = true;
@@ -206,17 +230,12 @@ public partial class UnitView
         _dragging = false;
         _panel?.ShowRect(null);
         if (!apply) return;
-        if (_view.Player is { } hero && (dragging || !_dragShift)) hero.FreeCamSelected = false; // 0.34: a box or a click into the open
         if (dragging) BoxSelect(new Rect2(_dragStart, _dragEnd - _dragStart).Abs(), _dragShift);
-        else if (!_dragShift) // a click on empty ground deselects
-        {
-            _selected.Clear();
-            _ships.Clear(); // 0.40
-        }
+        else LeftClick(_dragStart, _dragShift);
         RefreshPanel();
     }
 
-    /// <summary>Pixels around the hero's figure (feet to head on screen) a click selects him (0.34, free camera).</summary>
+    /// <summary>Pixels around the hero's figure (feet to head on screen) a click means him.</summary>
     public const float HeroPickRadius = 26f;
 
     /// <summary>0.34: the screen point lies on the local hero's figure (the line from his feet to his head, ± <see cref="HeroPickRadius"/>).</summary>
@@ -233,9 +252,9 @@ public partial class UnitView
         return screen.DistanceTo(a + ab * t) <= HeroPickRadius;
     }
 
-    /// <summary>True if the hero's "interact" has something to do there (pile, building, tree, rock, water).</summary>
+    /// <summary>Something stands there that a click means (pile, building, tree, rock, sapling, water): no bare ground (tests).</summary>
     public static bool HeroTarget(PlayerCharacter p, Vector2 screen) =>
-        p.PickPile(screen) != null || p.PickBuilding(screen) != null || p.PickNode(screen) != null || p.PickSapling(screen) != null // 0.34: hold to pull
+        p.PickPile(screen) != null || p.PickBuilding(screen) != null || p.PickNode(screen) != null || p.PickSapling(screen) != null
         || p.PickWater(screen, out _, out _);
 
     // ---------------------------------------------------------------- selection

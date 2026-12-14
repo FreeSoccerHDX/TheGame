@@ -561,12 +561,19 @@ public partial class Main : Node
         BindPortals(); // 0.37 portal window, preview check, trips (MainPortals.cs)
     }
 
-    /// <summary>The player reached a clicked building: open its storage, its machine window or its own station window (centred, with the inventory).</summary>
+    /// <summary>The hero arrived at the building he was sent to: he does there what fits (ClickCommands.HeroAt). No window opens.</summary>
     void OnBuildingUsed(Building building)
     {
         var def = BuildingDatabase.Get(building?.Def);
         if (def == null || _state != State.Playing || _session == null) return;
-        if (VillageBuildingUsed(building, def)) return; // 0.11: sites, town centre, storehouse (MainVillage.cs)
+        if (_world.Player.OpensOnArrival && PlayerCharacter.HasWindow(building, def)) OpenBuildingWindow(building, def); // scripts and tests
+        else HeroAtBuilding(building, def); // MainVillage.cs
+    }
+
+    /// <summary>Opens the building's own window (centred, with the inventory).</summary>
+    void OpenBuildingWindow(Building building, BuildingDef def)
+    {
+        if (OpenVillageBuilding(building, def)) return; // town centre, storehouse, research, troops, work buildings (MainVillage.cs)
         if (PortalUsed(building, def)) return; // 0.37 portal window (MainPortals.cs)
         if (def.StorageSlots > 0 || DefenseRules.IsTower(def) || def.Population > 0 || BuildingUseRules.InfoWindow(def)) // 0.38: Holzfällerhütte (work area); 0.31: the watchtower window (TowerSection); 0.36: houses (who sleeps inside, OccupantsSection)
         {
@@ -1659,6 +1666,7 @@ public partial class Main : Node
         ("mine", TourMine), // 0.13 (TourMine.cs)
         ("towncentre", TourTownCentre), // 0.13 (TourTownCentre.cs)
         ("cursor", TourCursor), // 0.13 game cursors (TourCursor.cs)
+        ("clicks", TourClicks), // the mouse scheme: left looks, right commands (TourClicks.cs)
         ("orders", TourOrders), // 0.13 far placement, ordered workers, target lines, hero work (TourOrders.cs)
         ("terrain", TourTerrain), // 0.13: terraced mountains, flat lowland
         ("terrain35", TourTerrain35), // 0.35: levels and cliffs, mine snapping into a cliff, new ground for a world of another generator version (TourTerrain35.cs)
@@ -1864,12 +1872,17 @@ public partial class Main : Node
             await Wait(0.6);
             GD.Print($"[auto] run 1.5 s: {Dist(x0, z0, p.WorldX, p.WorldZ):0.0} m, speed {runSpeed:0.0} m/s");
 
-            // Click to move: a real right click on a ground point 12 m to the right of the figure.
+            // Click to move: a real right click on bare ground 12 m from the figure, to the right if nothing stands there.
             rig.ZoomTo(22f, 52f);
             await Wait(1.2);
-            double tx = p.WorldX + Math.Cos(rig.Yaw) * 12.0, tz = p.WorldZ - Math.Sin(rig.Yaw) * 12.0;
-            var local = new Vector3((float)(tx - _world.OriginX), Mathf.Max(p.GroundAt(tx, tz), 0f), (float)(tz - _world.OriginZ));
-            Vector2 screen = rig.Camera.UnprojectPosition(local);
+            double tx = 0, tz = 0;
+            Vector2 screen = default;
+            foreach (double turn in new[] { 0, 0.3, -0.3, 0.6, -0.6, 3.1, 2.8, -2.8, 2.5, -2.5 })
+            {
+                (tx, tz) = (p.WorldX + Math.Cos(rig.Yaw + turn) * 12.0, p.WorldZ - Math.Sin(rig.Yaw + turn) * 12.0);
+                screen = rig.Camera.UnprojectPosition(new Vector3((float)(tx - _world.OriginX), Mathf.Max(p.GroundAt(tx, tz), 0f), (float)(tz - _world.OriginZ)));
+                if (!UnitView.HeroTarget(p, screen)) break;
+            }
             Click(screen, MouseButton.Left);
             await Frames(1);
             GD.Print($"[auto] left click on bare ground: walking {p.HasTarget} (expected False)");
@@ -2019,7 +2032,7 @@ public partial class Main : Node
         await Wait(0.4);
         GD.Print($"[auto] gather: hover {p.HoverNode?.Id.ToString() ?? "-"}: '{p.HoverTitle}' – '{p.HoverDetail}'");
         await Shot(dir, "15a_baum_hover");
-        Click(screen);
+        Click(screen, MouseButton.Right);
         await Frames(2);
         p.AimOverride = null;
         GD.Print($"[auto] gather: clicked crown of {tree.Id} ({tree.Def.Name}, scale {tree.Scale:0.00}, {tree.MaxUnits} units): picked {picked?.Id.ToString() ?? "nothing"}, gathering {p.IsGathering}, target {p.GatherTarget?.Id.ToString() ?? "-"}");
@@ -2037,7 +2050,7 @@ public partial class Main : Node
         await Wait(1.0);
         await Shot(dir, "17_baumstumpf");
 
-        // 2) Rock: a left click from a few metres away walks there and mines it;
+        // 2) Rock: a right click from a few metres away walks there and mines it;
         //    a WASD key stops it after two hits, a second click finishes it.
         var rock = FindNode(p.WorldX, p.WorldZ, n => !n.IsTree && n.Scale > 0.9f && n.Scale < 1.8f, 160);
         if (rock != null)
@@ -2053,7 +2066,7 @@ public partial class Main : Node
             p.AimOverride = rig.Camera.UnprojectPosition(top);
             await Wait(0.3);
             int strikes0 = p.StrikeCount;
-            Click(p.AimOverride.Value);
+            Click(p.AimOverride.Value, MouseButton.Right);
             await Frames(2);
             GD.Print($"[auto] gather: rock {rock.Id} clicked from {Dist(p.WorldX, p.WorldZ, rock.X, rock.Z):0.00} m: gathering {p.IsGathering}, target {p.GatherTarget?.Id.ToString() ?? "-"}");
             await WaitUntil(() => p.StrikeCount - strikes0 >= 1, 10);
@@ -2071,7 +2084,7 @@ public partial class Main : Node
             await Wait(0.3);
             p.AimOverride = rig.Camera.UnprojectPosition(top);
             await Wait(0.2);
-            Click(p.AimOverride.Value);
+            Click(p.AimOverride.Value, MouseButton.Right);
             await Frames(2);
             await WaitUntil(() => !p.IsGathering, 40);
             await Wait(0.3);
@@ -2124,7 +2137,7 @@ public partial class Main : Node
                 await Wait(0.3);
                 GD.Print($"[auto] gather: pile hover {(p.HoverPile == pile)}: '{p.HoverTitle}' – '{p.HoverDetail}', still lying {_session.Piles.Get(pile.Id) != null}");
                 await Shot(dir, "21a_haufen_hover");
-                Click(p.AimOverride.Value);
+                Click(p.AimOverride.Value, MouseButton.Right);
                 await Frames(2);
                 p.AimOverride = null;
                 GD.Print($"[auto] gather: pile clicked: pickup target {(p.PickupTarget == pile)}, walking {p.HasTarget}");
@@ -2150,7 +2163,7 @@ public partial class Main : Node
             var dropped = _session.Piles.Near(p.WorldX, p.WorldZ, 3).FirstOrDefault();
             if (dropped != null)
             {
-                Click(PileScreen(dropped));
+                Click(PileScreen(dropped), MouseButton.Right);
                 await WaitUntil(() => _session.Piles.Get(dropped.Id) == null, 6);
                 GD.Print($"[auto] gather: dropped pile clicked: gone {_session.Piles.Get(dropped.Id) == null}, wood {woodAfterDrop} -> {inv.Count("item.wood")}");
             }

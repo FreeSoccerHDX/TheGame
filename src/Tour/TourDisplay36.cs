@@ -109,7 +109,7 @@ public partial class Main
             _authority.VillageDeposit(team, "item.bread", 40);
             var range = Put(MilitaryRules.ArcheryRange, cx + 3, cz - 7);
             await Frames(2);
-            p.RaiseBuildingUsed(range);
+            UseBuildingNow(range);
             await Wait(0.6);
             var tw = TroopWindow.Find(_hud);
             string trainTip = tw?.TrainTooltip(MilitaryRules.Archer) ?? "";

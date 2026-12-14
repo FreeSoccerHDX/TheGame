@@ -137,7 +137,7 @@ public partial class TroopWindow : Control
         _rallyButton = CraftingStyle.SmallButton("Sammelpunkt setzen", 170, 28, 13);
         _rallyButton.Name = "Rally";
         _rallyButton.FocusMode = FocusModeEnum.None;
-        _rallyButton.TooltipText = "Dein Held nimmt die Sammelfahne in die Hand.\nDanach Links- oder Rechtsklick auf den Boden: Dort steckt die Fahne,\nneue Truppen laufen dorthin. Esc bricht ab.\nSolange dieses Fenster offen ist, zeigt eine gepunktete Linie den Sammelpunkt.";
+        _rallyButton.TooltipText = "Dein Held nimmt die Sammelfahne in die Hand.\nDanach Linksklick auf den Boden: Dort steckt die Fahne,\nneue Truppen laufen dorthin. Rechtsklick oder Esc bricht ab.\nSolange dieses Fenster offen ist, zeigt eine gepunktete Linie den Sammelpunkt.";
         _rallyButton.Pressed += () =>
         {
             PendingRally = _building;

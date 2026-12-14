@@ -11,7 +11,7 @@ namespace Gnomeworks.UI;
 
 /// <summary>
 /// Window of a village building (0.11): town centre and storehouse, opened centred on the screen when
-/// the player uses the building (Main.OnBuildingUsed), together with the inventory. Left: the team's
+/// the player uses the building (Main.OpenBuildingWindow), together with the inventory. Left: the team's
 /// stockpile and "Alles einlagern" (VillageDepositCommand: every resource and food item of the
 /// inventory goes into the stockpile; food becomes Nahrung). Right (town centre only): "Arbeiter
 /// ausbilden" with cost, population, the amount selector, "Ausbilden" (TrainUnitCommand) and the
@@ -855,7 +855,7 @@ public partial class VillageWindow : Control
         row.Disabled = !takeable && key != VillageRules.Food; // 0.31: the Nahrung row folds and unfolds
         row.MouseDefaultCursorShape = takeable || key == VillageRules.Food ? CursorShape.PointingHand : CursorShape.Arrow;
         row.TooltipText = takeable ? DisplayTexts.WithFoodPerPiece($"{VillageRules.NameOf(key)} auswählen, um es ins Inventar zu nehmen", key) // 0.36
-            : key == VillageRules.Water ? "Wasser trinkst du am Brunnen (Linksklick) oder an Gewässern; Brunnen füllen den Vorrat auf"
+            : key == VillageRules.Water ? "Wasser trinkst du am Brunnen (Rechtsklick) oder an Gewässern; Brunnen füllen den Vorrat auf"
             : "Summe aller Lebensmittel in Nahrungspunkten – die einzelnen Lebensmittel kannst du entnehmen";
         row.Pressed += () => SelectTake(key);
         var line = CraftingStyle.Quiet(UiTheme.HBox(4));

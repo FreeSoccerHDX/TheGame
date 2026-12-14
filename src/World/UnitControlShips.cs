@@ -96,7 +96,6 @@ public partial class UnitView
         {
             if (!heroOnly && _selected.Count > 0) actions.Send(new BoatCommand("board", b.Id, Units: _selected.OrderBy(i => i).ToList()));
             else if (p.Ship == b) return true;
-            else if (_view.Rig?.FreeMode == true && !p.FreeCamSelected) return false;
             else p.BoardShip(b);
             ShowOrderMarker(b.X, b.Z);
             return true;

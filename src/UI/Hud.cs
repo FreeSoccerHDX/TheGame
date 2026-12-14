@@ -314,8 +314,8 @@ public partial class Hud : Control
         Add(walk, "laufen");
         Add(Bind("move_sprint"), GameSettings.Current.SprintToggle ? "rennen an/aus" : "rennen"); // 0.34: "Sprinten: Umschalten"
         Add(Bind("jump"), "springen");
-        Add(Bind("move_to"), "laufen (halten folgt)");
-        Add(Bind("interact"), "abbauen/aufheben/trinken/Arbeiter wählen"); // 0.15: selecting works in the hero mode too
+        Add(Bind("command"), "Befehl: laufen, abbauen, bauen, angreifen");
+        Add(Bind("select"), "auswählen und öffnen");
         Add(Bind("toggle_inventory"), "Inventar und Held"); // 0.36: one window
         Add(Bind("toggle_crafting"), "Herstellen");
         Add(Bind("toggle_build"), "Bauen");

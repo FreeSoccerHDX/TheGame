@@ -145,7 +145,7 @@ public partial class Main
             GD.Print($"[auto] construction: walking away ends the work: started {started3}, stopped {stopped}, stays stopped {stays} ok={site3 != null && started3 && stopped && stays}");
             if (site3 != null) cleanup.Add(site3.Id);
 
-            // 5) Hover of a finished house: "<name> – ansehen | Linksklick zum Ansehen"; 0.38: a click opens its info window
+            // 5) Hover of a finished house: "<name> – ansehen | Linksklick: Ansehen"; the click opens its info window
             //    (who sleeps inside) instead of doing nothing.
             string hover = "-";
             bool houseOk = false, opened = false;
@@ -163,8 +163,7 @@ public partial class Main
                 await Shot(dir, "construction_hover_house");
                 p.AimOverride = null;
                 if (_hud.Storage.IsOpen) _hud.Storage.Close();
-                bool clicked = p.Interact(CellScreen(houseDef, hb.X, hb.Z, hb.Rotation, 1.2f));
-                opened = clicked && await WaitFor(() => _hud.Storage.IsOpen && _hud.Storage.BuildingId == hb.Id, 15);
+                opened = await OpenByClick(hb) && await WaitFor(() => _hud.Storage.IsOpen && _hud.Storage.BuildingId == hb.Id, 15);
                 if (_hud.Storage.IsOpen) _hud.Storage.Close();
                 houseOk = hoverOk && opened;
             }
@@ -185,7 +184,7 @@ public partial class Main
                 if (field.Construction != null) _authority.AddBuildWork(field.Id, 1000);
                 await Frames(3);
                 // A real click path: walk to the field (0.15: a click opens its window; the hero works only after "Mitarbeiten").
-                p.StartUsing(field);
+                p.WalkToAndOpen(field);
                 await WaitFor(() => _hud.Storage.Visible && _hud.Storage.BuildingId == field.Id, 10);
                 var inv = _authority.InventoryOf(NetConst.HostNetId);
                 inv.Add("item.wood", 3);
@@ -401,7 +400,7 @@ public partial class Main
             var slot = _session.Inventory.ToData().FirstOrDefault(s => s != null && s.Count > 0);
             if (field != null && slot != null)
             {
-                p.StartUsing(field); // walk there (the window opens), then try to put an item in
+                p.WalkToAndOpen(field); // walk there (the window opens), then try to put an item in
                 await WaitFor(() => !InGame || (p.UseTarget == null && field.GetFootprint().DistanceTo(p.WorldX, p.WorldZ) < 2.0), 15);
                 _hud.Storage.Close();
                 _hud.Inventory.Close();

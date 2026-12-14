@@ -212,7 +212,6 @@ public partial class GameCursor : Node
             return p.HoverBuilding != null ? "hammer" : p.HoverNode is { } mark ? mark.IsTree ? "axe" : "pickaxe" : "arrow"; // tear down; 0.39: mark
         }
         var units = world.Units;
-        bool ordering = units != null && units.Selected.Count > 0;
         if (units != null && _unitTimer <= 0)
         {
             _unitTimer = 0.066;
@@ -221,18 +220,19 @@ public partial class GameCursor : Node
             _hoverUnit = u != null && u.Team == units.LocalTeam ? u : null;
         }
         if (units == null) _hoverUnit = null;
-        if (units?.HoverEnemy != null) return "attack"; // 0.14
+        if (units?.HoverEnemy != null) return p.Who.ShipsOnly ? "arrow" : "attack";
         if (_hoverUnit != null) return "grab";
-        if (p.HoverPile != null || p.HoverShip != null) return "grab"; // 0.40: ships
-        if (p.HoverPlace != null) return "grab"; // 0.40: cave mouths
-        if (p.HoverBuilding is { } b)
+        if (units?.Dragging == true) return "arrow";
+        // Otherwise the image of what the right click does now, for the hero or the selection (ClickCommands).
+        bool hero = p.Who.Hero;
+        return p.HoverCommand switch
         {
-            if (b.Construction != null || DefenseRules.HeroRepairs(b)) return "hammer"; // 0.14: repair
-            return ordering || PlayerCharacter.CanUse(b) ? "grab" : "arrow";
-        }
-        if (p.HoverNode is { } node) return node.IsTree ? "axe" : "pickaxe";
-        if (p.HoverSapling != null) return "grab"; // 0.34: hold to pull the sapling
-        if (ordering) return units.Dragging ? "arrow" : "movehere";
-        return p.HoverWater ? "grab" : "arrow";
+            ClickCommand.Attack or ClickCommand.Siege => "attack",
+            ClickCommand.Gather => p.HoverNode is { IsTree: true } ? "axe" : "pickaxe",
+            ClickCommand.Build or ClickCommand.Repair or ClickCommand.Demolish => "hammer",
+            ClickCommand.Walk or ClickCommand.Sail when !hero => "movehere",
+            ClickCommand.Walk or ClickCommand.Sail or ClickCommand.None => p.HoverBuilding is { } b && PlayerCharacter.HasWindow(b, BuildingDatabase.Get(b.Def)) ? "hand" : "arrow",
+            _ => "grab",
+        };
     }
 }

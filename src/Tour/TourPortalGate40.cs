@@ -142,7 +142,7 @@ public partial class Main
                 var at = OnPortal(A());
                 p.AimOverride = at;
                 foreach (bool down in new[] { true, false })
-                    p._UnhandledInput(new InputEventAction { Action = "move_to", Pressed = down });
+                    p._UnhandledInput(new InputEventAction { Action = "command", Pressed = down });
                 p.AimOverride = null;
                 await Frames(3);
                 bool aims = p.HasTarget && Math.Abs(p.TargetX - af.CenterX) < 0.01 && Math.Abs(p.TargetZ - af.CenterZ) < 0.01;

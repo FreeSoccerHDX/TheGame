@@ -210,7 +210,7 @@ public partial class Main
             // 5) Store history.
             _world.TeleportPlayer(tf.CenterX, tf.Z0 + tf.D + 1.2);
             await Wait(0.3);
-            p.RaiseBuildingUsed(tc);
+            UseBuildingNow(tc);
             await Frames(3);
             window = VillageWindow.Find(_hud);
             window?.ShowTab(VillageWindow.TabStock); // 0.39: the button sits next to "Dorflager", greyed until researched

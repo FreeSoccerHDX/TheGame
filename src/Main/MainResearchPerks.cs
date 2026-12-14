@@ -2,15 +2,14 @@ using Godot;
 using Gnomeworks.Game;
 using Gnomeworks.Net;
 using Gnomeworks.UI;
+using Gnomeworks.World;
 
 namespace Gnomeworks;
 
 // 0.34 research perks in the game flow (src/Game/ResearchPerks.cs, GameAuthority.ResearchPerks.cs):
 // - "Wetterkunde": the clock shows tomorrow's forecast only when the local team researched it.
 // - "Gedankenlenkung": the build menu places and tears down without the hero's reach; a click on a far own building
-//   opens its window at once (no walk there). 0.40: the building's own window (town centre: Dorf, Arbeit, Lager; before:
-//   only research), look-only for taking out, putting in and training (RemoteView), and also in the free camera (Z),
-//   where the click did nothing since 0.34 (PlayerCharacter returned before the building was picked).
+//   opens its window (town centre: Dorf, Arbeit, Lager), look-only for taking out, putting in and training (RemoteView).
 public partial class Main
 {
     /// <summary>The local team researched "Gedankenlenkung".</summary>
@@ -33,46 +32,42 @@ public partial class Main
     {
         _hud.Build.NoReachLimit = () => LocalNoReachLimit;
         _hud.Clock.ForecastKnown = () => _session?.Tech == null || LocalKnowsForecast;
-        if (_world?.Player != null) { _world.Player.RemoteUse = RemoteUseBuilding; _world.Player.NoReachLimit = () => LocalNoReachLimit; _world.Player.FreeCameraUse = FreeCameraUseBuilding; }
+        if (_world?.Player != null) { _world.Player.OpenBuilding = OpenClickedBuilding; _world.Player.CanOpenHere = CanOpenHere; _world.Player.NoReachLimit = () => LocalNoReachLimit; }
         CraftSources.LocalTech = () => _session?.Tech?.Of(VillageRules.LocalTeam); // 0.40 "Hergestellt in: …"
         RemoteView.NoReachLimit = () => LocalNoReachLimit; // 0.40: building windows stay open from afar
     }
 
+    /// <summary>A left click on a building whose window is out of reach.</summary>
+    public static string TextOpenTooFar => $"Zu weit weg zum Öffnen – {Core.InputSetup.DescribeAction("command", 0, shortForm: true)} auf das Gebäude schickt deinen Helden hin";
+
     /// <summary>
-    /// "Gedankenlenkung": a click on an own finished building beyond the build reach opens its window without walking
-    /// there; true = handled.
+    /// The left click on a building, also in the free camera: next to the hero its window opens; farther away only with
+    /// "Gedankenlenkung" (then look-only), else a message. The hero never moves. False = it has no window now (a site, a
+    /// wall, a ruin): its card shows instead.
     /// </summary>
-    bool RemoteUseBuilding(Building b)
+    bool OpenClickedBuilding(Building b)
     {
-        var p = _world?.Player;
         var def = BuildingDatabase.Get(b?.Def);
-        if (p == null || def == null || !MayUseRemotely(b)) return false;
-        if (b.GetFootprint(def).DistanceTo(p.WorldX, p.WorldZ) <= BuildRules.Reach) return false; // near: used as always
-        return OpenRemotely(b, def);
+        if (def == null || _state != State.Playing || _session == null || _overlay.IsOpen || !PlayerCharacter.HasWindow(b, def)) return false;
+        if (InOpenReach(b, def)) OpenBuildingWindow(b, def);
+        else if (!MayUseRemotely(b) || !OpenRemotely(b, def)) _hud.Feed.Message(TextOpenTooFar);
+        return true;
+    }
+
+    bool CanOpenHere(Building b) => BuildingDatabase.Get(b?.Def) is { } def && (InOpenReach(b, def) || MayUseRemotely(b));
+
+    /// <summary>The hero stands next to the building or within the range in which its window stays open.</summary>
+    bool InOpenReach(Building b, BuildingDef def)
+    {
+        if (_world?.Player is not { } p) return false;
+        double edge = b.GetFootprint(def).DistanceTo(p.WorldX, p.WorldZ);
+        if (edge <= PlayerCharacter.UseReach || (PortalRules.IsPortal(def) && edge <= PortalRules.UseReach)) return true;
+        bool village = VillageRules.IsDropOff(def) || VillageRules.Trains(def) || MilitaryRules.TrainsTroops(def);
+        return StationRules.Distance(b, p.WorldX, p.WorldZ) <= (village ? RemoteView.VillageRange(def) : RemoteView.StorageRange);
     }
 
     bool MayUseRemotely(Building b) => b != null && _state == State.Playing && _session != null && !_overlay.IsOpen && LocalNoReachLimit
         && b.Construction == null && VillageRules.TeamOf(b) == VillageRules.LocalTeam && !DefenseRules.Wrecked(b);
-
-    /// <summary>0.40: texts of the free camera for buildings that open no window from there.</summary>
-    public const string TextFreeNeedsPerk = "Freie Kamera: Gebäude öffnest du erst mit der Forschung „Gedankenlenkung“ (Dorfzentrum) – oder klicke zuerst deinen Helden an";
-    public const string TextFreeNeedsHero = "Dafür muss dein Held hingehen – klicke ihn zuerst an";
-
-    /// <summary>
-    /// 0.40: left click on a building in the free camera while the hero is not selected: with "Gedankenlenkung" its window
-    /// opens at any distance and the hero stays where he is; what needs the hero (sites, crafting stations, machines,
-    /// foreign buildings) says so. True = a building was clicked (handled).
-    /// </summary>
-    bool FreeCameraUseBuilding(Building b)
-    {
-        if (b == null || _state != State.Playing || _session == null || _overlay.IsOpen) return false;
-        var def = BuildingDatabase.Get(b.Def);
-        if (def == null || !World.PlayerCharacter.CanUse(b)) return false; // walls, paths: nothing to open
-        if (VillageRules.TeamOf(b) != VillageRules.LocalTeam) return false;
-        if (!LocalNoReachLimit) _hud.Feed.Message(TextFreeNeedsPerk);
-        else if (!MayUseRemotely(b) || !OpenRemotely(b, def)) _hud.Feed.Message(TextFreeNeedsHero);
-        return true;
-    }
 
     /// <summary>
     /// 0.40: the window a building shows from afar – the same one as next to it. Town centre and storehouse: the village

@@ -14,7 +14,7 @@ namespace Gnomeworks.World;
 /// the boss room, a dark rock frame hiding the sea around the instance, and the boss's warning circles
 /// (BossSlamEvent). The cave floor is terrain (WorldGenerator.Height); 0.38: the uneven rock walls, the ceiling and the
 /// decoration are the shell of CaveViewShell.cs (CaveShape, CaveMesher, CaveDecor).
-/// "interact" on a mouth, the exit or the chest walks the hero there and sends the <see cref="CaveCommand"/>.
+/// A right click on a mouth walks the hero there and in; inside, "select" on the exit or the chest sends the <see cref="CaveCommand"/>.
 /// </summary>
 public partial class CaveView : Node3D
 {
@@ -78,7 +78,7 @@ public partial class CaveView : Node3D
         foreach (var s in _caves.Open.OrderBy(s => (s.EntranceX - hx) * (s.EntranceX - hx) + (s.EntranceZ - hz) * (s.EntranceZ - hz))) _toBuild.Enqueue(s);
         if (_session?.Caves != null) _session.Caves.Changed += OnState;
         if (_session?.Actions != null) _session.Actions.EventReceived += OnEvent;
-        if (_view.Player != null) _view.Player.WorldInteract = Interact;
+        if (_view.Player != null) (_view.Player.WorldInteract, _view.Player.WorldCommand) = (Interact, ClickMouth);
         if (_view.Player != null) _view.Player.WorldHover = HoverMouth; // 0.40 (CaveMouthClicks.cs)
     }
 
@@ -86,7 +86,7 @@ public partial class CaveView : Node3D
     {
         if (_session?.Caves != null) _session.Caves.Changed -= OnState;
         if (_session?.Actions != null) _session.Actions.EventReceived -= OnEvent;
-        if (_view?.Player != null && _view.Player.WorldInteract == Interact) _view.Player.WorldInteract = null;
+        if (_view?.Player != null && _view.Player.WorldInteract == Interact) (_view.Player.WorldInteract, _view.Player.WorldCommand) = (null, null);
         if (_view?.Player != null && _view.Player.WorldHover == HoverMouth) _view.Player.WorldHover = null; // 0.40
         Dim?.Invoke(0f);
     }
@@ -378,7 +378,7 @@ public partial class CaveView : Node3D
         if (cam == null || p == null || _caves == null) return false;
         var targets = new List<(int, CaveAction, double, double, float)>();
         var site = _caves.SiteAt(p.WorldX, p.WorldZ);
-        if (site == null) return ClickMouth(screen); // 0.40: the whole mouth, like a building (CaveMouthClicks.cs)
+        if (site == null) return false;
         if (_view.Units?.PickBody(screen) is { } foe && CombatRules.IsHostile(foe)) return false; // 0.40: the enemy in front is meant, not the chest behind him
         var (ex, ez) = site.ExitPos;
         targets.Add((site.Id, CaveAction.Leave, ex, ez, 2f));

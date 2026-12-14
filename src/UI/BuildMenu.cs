@@ -711,14 +711,14 @@ public partial class BuildMenu : Control
             Rotate();
             return true;
         }
-        if (e.IsActionPressed("move_to"))
+        if (e.IsActionPressed("command"))
         {
             if (RampSelected && CancelRampStart()) return true; // 0.14: first drop the ramp's start point
             if (LevelSelected && CancelLevelStart()) return true; // 0.37
             SetMode(Mode.None);
             return true;
         }
-        if (!e.IsActionPressed("interact")) return false;
+        if (!e.IsActionPressed("select")) return false;
         if (e is InputEventMouse m) _pointer = m.Position;
         if (Current == Mode.Place && RampSelected) // 0.14 (BuildMenuRamp.cs)
         {

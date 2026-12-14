@@ -29,9 +29,10 @@ public static class InputSetup
         new("move_right", "Rechts", GroupMove, new[] { "key:D", "key:Right" }),
         new("move_sprint", "Rennen", GroupMove, new[] { "key:Shift" }),
         new("jump", "Springen", GroupMove, new[] { "key:Space" }),
-        // Mouse: left = interact (go to a tree/rock/pile and gather or pick up), right = walk there (hold = follow).
-        new("interact", "Abbauen / aufheben", GroupActions, new[] { "mouse:1" }),
-        new("move_to", "Hierhin laufen", GroupActions, new[] { "mouse:2" }),
+        // The mouse scheme (ClickCommands): "select" selects and opens, "command" sends the selected units or the hero
+        // (held: he follows the pointer). Build tools: place / cancel. In caves "select" strikes and uses.
+        new("select", "Auswählen / öffnen (in Höhlen: zuschlagen, benutzen)", GroupActions, new[] { "mouse:1" }),
+        new("command", "Befehl: laufen, abbauen, bauen, angreifen …", GroupActions, new[] { "mouse:2" }),
         new("toggle_inventory", "Inventar", GroupActions, new[] { "key:E" }),
         new("toggle_crafting", "Herstellen", GroupActions, new[] { "key:C" }),
         new("toggle_build", "Bauen", GroupActions, new[] { "key:B" }),
@@ -41,7 +42,7 @@ public static class InputSetup
         new("select_idle_workers", "Untätige Arbeiter", GroupActions, new[] { "key:Period" }),
         // 0.36: cycles through all own villagers (also those inside buildings); the camera jumps to each (UnitControl.SelectNextVillager).
         new("select_next_villager", "Nächster Bewohner", GroupActions, new[] { "key:Comma" }),
-        // 0.14: the hero attacks the nearest enemy (a click on an enemy does that too).
+        // The hero attacks the nearest enemy (a right click on an enemy does that too).
         new("attack_nearest", "Nächsten Gegner angreifen", GroupActions, new[] { "key:F" }),
         // Turning and tilting the camera are unbound by default (Q/E and R/F stay free); they can be bound in the options.
         new("cam_rot_left", "Kamera links drehen", GroupCamera, Array.Empty<string>()),

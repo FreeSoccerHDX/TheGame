@@ -74,7 +74,7 @@ public partial class Main
             _world.Rig.ZoomTo(18f, 50f);
             _world.Rig.SnapToTarget();
             await Wait(0.5);
-            p.RaiseBuildingUsed(tc);
+            UseBuildingNow(tc);
             await Frames(3);
             var w = VillageWindow.Find(_hud);
             if (w == null || !w.IsOpen)
@@ -112,7 +112,7 @@ public partial class Main
             await Shot(dir, "stocktabs_lager");
             w.Close();
             await Frames(3);
-            p.RaiseBuildingUsed(tc);
+            UseBuildingNow(tc);
             await Frames(3);
             bool remembered = w.IsOpen && w.Tab == VillageWindow.TabStock;
             bool sameSize = Math.Abs(rVillage.Size.Y - rStock.Size.Y) < 1.5f && Math.Abs(rVillage.Size.X - rStock.Size.X) < 1.5f;
@@ -210,7 +210,7 @@ public partial class Main
                 var lf = lager.GetFootprint();
                 _world.TeleportPlayer(lf.CenterX, lf.Z0 + lf.D + 1.0);
                 await Wait(0.4);
-                p.RaiseBuildingUsed(lager);
+                UseBuildingNow(lager);
                 await Frames(4);
                 await Wait(0.3);
                 var view = GetViewport().GetVisibleRect();
@@ -220,7 +220,7 @@ public partial class Main
                 GD.Print(Inv($"[auto] stocktabs: storehouse #{lager.Id} window {r.Size.X:0}x{r.Size.Y:0} on {view.Size.X:0}x{view.Size.Y:0}, only the stockpile {w.Tab == VillageWindow.TabStock} ok={lagerOk}"));
                 w.Close();
                 await Frames(2);
-                p.RaiseBuildingUsed(tc); // the storehouse does not change the remembered tab of the town centre
+                UseBuildingNow(tc); // the storehouse does not change the remembered tab of the town centre
                 await Frames(3);
                 GD.Print($"[auto] stocktabs: town centre opens on the remembered tab {w.Tab} ok={w.Tab == VillageWindow.TabVillage}");
             }
@@ -275,7 +275,7 @@ public partial class Main
         _session.Actions.Send(new DebugGrantCommand(Apple, 5));
         await WaitFor(() => !InGame || store.Count(team, Apple) >= g0 + 5, 8);
         if (!InGame) return;
-        p.StartUsing(tc);
+        p.WalkToAndOpen(tc);
         await WaitFor(() => !InGame || VillageWindow.Find(_hud) is { IsOpen: true } vw && vw.BuildingId == tc.Id, 60);
         var w = VillageWindow.Find(_hud);
         if (!InGame || w == null || !w.IsOpen)
