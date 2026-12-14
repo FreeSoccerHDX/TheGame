@@ -94,7 +94,7 @@ public partial class Main
             var cards = menu.VisibleCards.ToList();
             menu.Select(def.Id);
             int inland = (shore.Rotation + 2) % 4;
-            while (menu.BuildRotation != inland) menu.Rotate();
+            menu.SetRotation(inland); // not Rotate(): with the pointer at the shore the preview turns back at once
             menu.PointerOverride = CellScreen(def, shore.X, shore.Z, shore.Rotation);
             await Wait(0.3);
             await Frames(2);
