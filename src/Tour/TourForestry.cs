@@ -118,7 +118,7 @@ public partial class Main
             // 3) Saplings in the store; carriers bring them, the forester plants them in the moved area. A storehouse
             // next to the forester is the drop-off the carriers take them from (the town centre is far away).
             var lagerDef = BuildingDatabase.Get(VillageRules.Storehouse);
-            if (FoodCell(lagerDef, f.CenterX - 6, f.CenterZ + 2, 12) is { } lc)
+            if (FoodCell(lagerDef, f.CenterX - 6, f.CenterZ + 2, 36) is { } lc)
             {
                 menu.Open();
                 menu.Select(lagerDef.Id);
@@ -240,7 +240,8 @@ public partial class Main
             // 0.34: only the saplings growing now must grow up; new ones may appear meanwhile (the forester plants on from his
             // stock, bags with saplings from the earlier steps' felling take root after the same time jump).
             var growing = changes.Find((id, s) => ForestryRules.IsSapling(s)).Select(kv => kv.Key).ToList();
-            _authority.DebugForestAdvance(FoodRules.SaplingGrowSeconds);
+            double slowest = growing.Select(id => changes.TryGet(id, out var gs) && gs.Plant != null ? gs.Plant.Growth : 1).Append(1).Min(); // the ground there
+            _authority.DebugForestAdvance(FoodRules.SaplingGrowSeconds / slowest);
             await WaitUntil(() => growing.All(id => !(changes.TryGet(id, out var gs) && ForestryRules.IsSapling(gs))), 6);
             await Wait(1.0);
             var grown = changes.Find((id, s) => s.Plant?.Grown == true && s.Status == NodeStatus.Active).ToList();

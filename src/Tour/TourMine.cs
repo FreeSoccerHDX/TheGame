@@ -158,6 +158,7 @@ public partial class Main
             int heroMined0 = _authority.HeroMined;
             var (h2x, h2z) = MineFront(mine, def, 3.0, 4.0);
             _world.TeleportPlayer(h2x, h2z);
+            rig.ZoomTo(30f, 74f); // steep: the storehouse or trees in front do not hide the mine
             rig.SnapToTarget();
             await Wait(0.4);
             p.AimOverride = CellScreen(def, mine.X, mine.Z, mine.Rotation, 1.0f);

@@ -326,6 +326,8 @@ public static class BiomeTests
         Console.WriteLine($"  ice {ice}, open water {open}, deep sea of the snow land {deep}");
         Assert.True(ice > 200 && open > 1000, $"samples: ice {ice}, open {open}");
         Assert.True(BiomeRules.IceLevel > 0 && BiomeRules.IceLevel < BuildRules.LandMargin && BiomeRules.IceLevel < ForestryRules.LandMargin, "above the water, below every limit for building and planting");
+        var water = new WaterMap((x, z) => x < 100 ? BiomeRules.IceLevel : -5f);
+        Assert.True(!water.OpenAt(50, 0, 0.5f) && water.OpenAt(150, 0, 0.5f), "boats: no way through the ice");
         BuildingDatabase.LoadFromJson(File.ReadAllText(Path.Combine(Program.DataFolder, "buildings.json")));
         string problem = GameAuthority.PlacementProblem(BuildingDatabase.Get(VillageRules.House), 0, 0, 0, (x, z) => BiomeRules.IceLevel, null, null, null);
         Assert.Equal(BiomeRules.TextIce, problem, "no house on the ice");

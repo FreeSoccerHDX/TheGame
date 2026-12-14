@@ -2315,7 +2315,7 @@ public partial class Main : Node
     }
 
     /// <summary>Spiral search around the player (or <paramref name="near"/>) for a point matching a height test.</summary>
-    (double X, double Z)? FindPlace(Func<float, bool> heightTest, string biome = null, (double X, double Z)? near = null)
+    (double X, double Z)? FindPlace(Func<float, bool> heightTest, string biome = null, (double X, double Z)? near = null, Func<double, double, bool> where = null)
     {
         var gen = _world.Generator;
         var (cx, cz) = near ?? (_world.Player.WorldX, _world.Player.WorldZ);
@@ -2328,6 +2328,7 @@ public partial class Main : Node
                 double x = cx + Math.Cos(a) * r, z = cz + Math.Sin(a) * r;
                 if (!gen.InBounds(x, z) || !heightTest(gen.Height(x, z))) continue;
                 if (biome != null && gen.BiomeName(x, z) != biome) continue;
+                if (where != null && !where(x, z)) continue;
                 return (x, z);
             }
         }

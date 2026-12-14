@@ -101,6 +101,7 @@ public static class MineModels
             spec.Body.Add((Mathf.Min(a.X, c.X), Mathf.Min(a.Z, c.Z), Mathf.Max(a.X, c.X), Mathf.Max(a.Z, c.Z)));
         }
         var set = MineExterior.Build(spec, SetName);
+        MineExterior.Dress(set, gen.Biomes.At(b.X + 0.5, b.Z + 0.5));
         set.SetMeta("key", key);
         set.SetMeta("rise", spec.Rise);
         // The node is turned (and scaled in y for stairs only): the set lives in its local frame.

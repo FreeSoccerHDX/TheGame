@@ -29,6 +29,7 @@ public partial class Main
             GD.Print("[auto] fieldcare: setup ok=False (no player, unit view or authority)");
             return;
         }
+        await ToMildGround();
         const int team = VillageRules.DefaultTeam;
         var rig = _world.Rig;
         var tended = new List<(long Field, string Task, double Add, double X, double Z)>();

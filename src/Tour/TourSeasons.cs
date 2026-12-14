@@ -25,6 +25,7 @@ public partial class Main
             GD.Print("[auto] seasons: no clock ok=False");
             return;
         }
+        await ToMildGround();
         double h0 = clock.TotalHours;
         bool frozen0 = clock.Frozen;
         var weather0 = clock.WeatherOverride;

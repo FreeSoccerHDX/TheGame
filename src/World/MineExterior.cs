@@ -53,24 +53,49 @@ public static class MineExterior
     // ---------------------------------------------------------------- materials (shared)
 
     static StandardMaterial3D _lit, _dark, _glow;
-    static ShaderMaterial _mass;
 
     /// <summary>
     /// The rock mass: the terrain's own rock texture (layer "Fels" of its Texture2DArray, the same world projection, tint,
     /// macro noise and saturation as terrain.gdshader), so it meets the cliff without a colour seam; COLOR.rgb tints each
     /// facet (low-poly look, ore streaks), COLOR.a blends in the grass layer (flat tops), snow in winter like the terrain.
     /// </summary>
-    static ShaderMaterial Mass
+    static ShaderMaterial Mass => MassOf(Gnomeworks.Game.Biome.Grassland);
+
+    static readonly ShaderMaterial[] _masses = new ShaderMaterial[Gnomeworks.Game.BiomeRules.Count];
+
+    /// <summary>The rock mass with the ground of a biome on its flat tops.</summary>
+    static ShaderMaterial MassOf(Gnomeworks.Game.Biome biome)
     {
-        get
+        if (_masses[(int)biome] is { } known) return known;
+        var terrain = TerrainMaterials.Terrain;
+        var m = new ShaderMaterial { Shader = _massShader ??= new Shader { Code = MassShader } };
+        m.SetShaderParameter("ground_tex", terrain.GetShaderParameter("ground_tex"));
+        m.SetShaderParameter("macro_noise", terrain.GetShaderParameter("macro_noise"));
+        var (layer, tint) = biome switch
         {
-            if (_mass != null) return _mass;
-            var terrain = TerrainMaterials.Terrain;
-            _mass = new ShaderMaterial { Shader = new Shader { Code = MassShader } };
-            _mass.SetShaderParameter("ground_tex", terrain.GetShaderParameter("ground_tex"));
-            _mass.SetShaderParameter("macro_noise", terrain.GetShaderParameter("macro_noise"));
-            return _mass;
-        }
+            Gnomeworks.Game.Biome.Forest => (WorldGenerator.Forest, Vector3.One),
+            Gnomeworks.Game.Biome.Jungle => (WorldGenerator.Jungle, Vector3.One),
+            Gnomeworks.Game.Biome.Savanna => (WorldGenerator.DryGrass, new Vector3(1.13f, 0.97f, 0.62f)),
+            Gnomeworks.Game.Biome.Desert => (WorldGenerator.Sand, new Vector3(1.07f, 0.98f, 0.82f)),
+            Gnomeworks.Game.Biome.Snow => (WorldGenerator.Snow, new Vector3(0.80f, 0.84f, 0.89f)),
+            _ => (WorldGenerator.Grass, Vector3.One),
+        };
+        bool seasons = biome is Gnomeworks.Game.Biome.Grassland or Gnomeworks.Game.Biome.Forest;
+        m.SetShaderParameter("top_layer", (float)layer);
+        m.SetShaderParameter("top_tint", tint);
+        m.SetShaderParameter("seasonal", seasons ? 1f : 0f);
+        m.SetShaderParameter("snow_always", biome == Gnomeworks.Game.Biome.Snow ? 1f : 0f);
+        return _masses[(int)biome] = m;
+    }
+
+    static Shader _massShader;
+
+    /// <summary>Gives a built exterior the ground of the biome it stands in.</summary>
+    public static void Dress(Node3D set, Gnomeworks.Game.Biome biome)
+    {
+        if (set == null || biome == Gnomeworks.Game.Biome.Grassland) return;
+        foreach (var child in set.FindChildren("*", "MeshInstance3D", true, false))
+            if (child is MeshInstance3D mi && mi.MaterialOverride == Mass) mi.MaterialOverride = MassOf(biome);
     }
 
     const string MassShader = @"shader_type spatial;
@@ -78,6 +103,10 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 uniform sampler2DArray ground_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D macro_noise : filter_linear_mipmap, repeat_enable;
 global uniform vec4 season_ground;
+uniform float top_layer = 0.0;
+uniform vec3 top_tint = vec3(1.0);
+uniform float seasonal = 1.0;
+uniform float snow_always = 0.0;
 varying vec3 v_world;
 void vertex() {
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -89,14 +118,15 @@ void fragment() {
 	vec2 uv = v_world.xz / 16.0;
 	vec2 uvl = v_world.xz / 64.0 + vec2(0.31, 0.67);
 	vec3 rock = layer(4.0, uv, uvl) * vec3(1.08, 1.0, 0.88);
-	vec3 grass = layer(0.0, uv, uvl) * season_ground.rgb;
+	vec3 grass = layer(top_layer, uv, uvl) * top_tint * mix(vec3(1.0), season_ground.rgb, seasonal);
+	float white = max(season_ground.a * seasonal, snow_always);
 	vec3 col = mix(rock * COLOR.rgb, grass, clamp(COLOR.a, 0.0, 1.0));
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	if (season_ground.a > 0.001) {
+	if (white > 0.001) {
 		vec3 snow = layer(5.0, uv, uvl);
 		float n = texture(macro_noise, v_world.xz / 64.0).r;
-		float cover = smoothstep(0.6, 0.85, wn.y) * smoothstep(n * 0.6, n * 0.6 + 0.3, season_ground.a);
-		col = mix(col, snow * 1.02, cover);
+		float cover = smoothstep(0.6, 0.85, wn.y) * smoothstep(n * 0.6, n * 0.6 + 0.3, white);
+		col = mix(col, snow * vec3(0.80, 0.84, 0.89), cover);
 	}
 	float m1 = texture(macro_noise, v_world.xz / 128.0).r;
 	float m2 = texture(macro_noise, v_world.xz / 32.0 + vec2(0.37, 0.71)).r;

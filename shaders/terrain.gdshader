@@ -68,7 +68,7 @@ void fragment() {
 		float n = texture(macro_noise, v_world.xz / (macro_period * 0.5)).r;
 		float flat_ground = smoothstep(0.6, 0.85, wn.y);
 		float cover = flat_ground * smoothstep(n * 0.6, n * 0.6 + 0.3, winter); // thin snow first in patches
-		col = mix(col, snow * 1.02, cover);
+		col = mix(col, snow * LAYER_TINT[5], cover);
 	}
 
 	float m1 = texture(macro_noise, v_world.xz / macro_period).r;

@@ -38,6 +38,17 @@ public partial class Main
         return null;
     }
 
+    /// <summary>Steps about seasons, weather and fields need temperate ground: jumps to the start if the hero stands elsewhere.</summary>
+    async Task ToMildGround()
+    {
+        var p = _world.Player;
+        if (_world.Generator.Biomes.At(p.WorldX, p.WorldZ) == Biome.Grassland) return;
+        var (x, z) = _world.Generator.FindSpawn();
+        _world.TeleportPlayer(x, z);
+        await Wait(0.5);
+        await WaitUntil(() => _world.Terrain.IsSettled, 30);
+    }
+
     /// <summary>The highest walkable dunes near a desert spot.</summary>
     (double X, double Z)? DuneSpot(double cx, double cz)
     {

@@ -48,14 +48,21 @@ public partial class Main
             // 1) A shore: the fisher's hut must stand close to water.
             var fisherDef = BuildingDatabase.Get(FoodRules.Fisher);
             // Water near the spawn, then the nearest allowed hut cell on its bank.
-            var water = FindPlace(h => h < -0.4f, near: (p.WorldX, p.WorldZ));
+            // In woods or grassland: the gatherer needs apple trees, the field good ground.
+            bool Mild(double x, double z) => _world.Generator.Biomes.At(x, z) is Biome.Forest or Biome.Grassland
+                && (_world.Generator.Biomes.At(x + 90, z) == Biome.Forest || _world.Generator.Biomes.At(x - 90, z) == Biome.Forest || _world.Generator.Biomes.At(x, z + 90) == Biome.Forest || _world.Generator.Biomes.At(x, z - 90) == Biome.Forest);
+            // Deep water beside it: the fisher's boat needs a channel.
+            var tried = new List<(double X, double Z)>();
+            bool Shore(double x, double z) => !tried.Any(t => Dist(t.X, t.Z, x, z) < 40) && Mild(x, z) && Enumerable.Range(0, 8).Any(i => _world.Generator.Height(x + Math.Cos(i * Math.PI / 4) * 26, z + Math.Sin(i * Math.PI / 4) * 26) < -3f);
+            var water = FindPlace(h => h < -0.4f, near: (p.WorldX, p.WorldZ), where: Shore);
             (int X, int Z)? fisherCell = null;
-            for (int tries = 0; tries < 6 && water is { } wa && fisherCell == null; tries++)
+            for (int tries = 0; tries < 30 && water is { } wa && fisherCell == null; tries++)
             {
                 _world.TeleportPlayer(wa.X, wa.Z);
                 await Wait(0.2);
                 fisherCell = FoodCell(fisherDef, wa.X, wa.Z, 14);
-                if (fisherCell == null) water = FindPlace(h => h < -0.4f, near: (wa.X + 60, wa.Z + 30));
+                tried.Add(wa);
+                if (fisherCell == null) water = FindPlace(h => h < -0.4f, near: wa, where: Shore);
             }
             if (fisherCell is not { } fc)
             {

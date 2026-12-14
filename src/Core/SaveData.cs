@@ -38,7 +38,6 @@ public sealed class WorldConfig
     public bool WrapAround { get; set; }
     /// <summary>The world edge is ocean (K48).</summary>
     public string EdgeRule { get; set; } = "ocean";
-    public float BiomeScale { get; set; } = 1f;
     public float WaterLevel { get; set; } = 0f;
     /// <summary>Hunger and thirst (0.11, chosen in "Neue Welt", default off there); missing in older saves = on.</summary>
     public bool NeedsEnabled { get; set; } = true;
