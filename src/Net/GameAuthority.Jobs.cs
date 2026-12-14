@@ -1078,6 +1078,16 @@ public sealed partial class GameAuthority
             }
             JobOf(u).PorterIdleSince = JobTime;
         }
+        if (best.Order == UnitOrder.Work && NearerIdle(u, best, squad) is { } nearer)
+        {
+            Reset(nearer, UnitOrder.Work); // he leaves the queue on his next turn
+            nearer.Target = best.Target;
+            Employ(nearer, best.Target);
+            Take(board, best.Target, best.Tag);
+            best.Taken++;
+            Assigned(nearer, board, best.Cat);
+            return TryAssign(u, board);
+        }
         Reset(u, best.Order);
         u.Target = best.Target;
         switch (best.Order)
@@ -1100,6 +1110,26 @@ public sealed partial class GameAuthority
         best.Taken++;
         Assigned(u, board, best.Cat);
         return true;
+    }
+
+    /// <summary>A workplace is held for long: an idle worker who stands clearly nearer takes it instead of <paramref name="u"/> (null = none).</summary>
+    Unit NearerIdle(Unit u, OpenJob job, int squad)
+    {
+        double mine = Dist(u.X, u.Z, job.X, job.Z), bestD = mine * 0.6;
+        if (mine < 20) return null;
+        Unit best = null;
+        int looks = 0;
+        foreach (long id in _jobQueue)
+        {
+            if (++looks > 256) break; // a long queue: good enough
+            if (Units.Get(id) is not { Order: UnitOrder.Idle, Porter: 0, CarryCount: 0 } o || o.Team != u.Team || o.Kind != UnitRules.Worker || o.BoatTrip != 0) continue;
+            double d = Dist(o.X, o.Z, job.X, job.Z);
+            if (d >= bestD || !IntelligenceRules.UsesBoard(WorkerLevel(o)) || SquadCategoryOf(o) != squad) continue;
+            if (_jobStates.TryGetValue(id, out var st) && (st.HoldUntil > JobTime || st.PinnedUntil > JobTime)) continue;
+            if (KickedFrom(id, job.Target) || WayExtra(o, job, 0) is > 0) continue;
+            (best, bestD) = (o, d);
+        }
+        return best;
     }
 
     /// <summary>The priority of a category with the player's least and most workers: full = 0 (nobody more), too few = first of all (<paramref name="factor"/>).</summary>

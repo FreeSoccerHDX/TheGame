@@ -19,6 +19,7 @@ public static class WorkOrderTests
         add("workorders: an order takes an automatic worker's place but not a placed one's; the refusal names him at the spot", Places);
         add("workorders: refused orders and idle workers always have a reason", Reasons);
         add("workorders: workers take the nearest segment of a line, then the nearest to the last", LineOrder);
+        add("workorders: the board gives a workplace to the idle worker next to it, not to the first one in the queue", NearestWorker);
         add("workorders: a forester fills his area without a cap; a sapling yields 1, 1.5 and 2 trees", ForesterFills);
     }
 
@@ -84,6 +85,26 @@ public static class WorkOrderTests
     {
         var f = b.GetFootprint();
         w.A.Handle(Me, new UnitOrderCommand(ids.ToList(), UnitOrder.Build, f.CenterX, f.CenterZ, null, b.Id));
+    }
+
+    static void NearestWorker()
+    {
+        var w = Setup(2, jobs: true);
+        Add(w, VillageRules.TownCenter, -20, 0);
+        w.A.SetJobPriorities(Team, JobRules.OffPriorities);
+        var far = w.A.SpawnWorker(Team, 100, 0);
+        var near = w.A.SpawnWorker(Team, 8, 8);
+        Run(w, 1);
+        var hut = Add(w, ForestryRules.WoodcutterHut, 0, 0);
+        Tree(w, 12, 2);
+        Tree(w, 12, 8);
+        var on = new Dictionary<string, int>(JobRules.OffPriorities);
+        on[JobRules.KeyOf(JobCategory.Wood)] = JobRules.VeryHigh;
+        w.A.SetJobPriorities(Team, on);
+        Order(w, hut, w.A.SpawnWorker(Team, 4, 10)); // one of the two places is taken
+        Run(w, 30, () => w.A.Units.All.Count(u => u.Order == UnitOrder.Work) == 2);
+        Assert.True(w.A.Units.Get(near) is { Order: UnitOrder.Work } n && n.Target == hut.Id, "the near worker has the place");
+        Assert.True(w.A.Units.Get(far).Order != UnitOrder.Work, "the far one stays free");
     }
 
     static void HutWork()
