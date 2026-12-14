@@ -61,9 +61,12 @@ public static class Vegetation
     }
 
     /// <summary>Plants per 4 m cell (0..1) of a biome on flat, dry ground.</summary>
-    public static double Density(WorldGenerator gen, Biome b, double x, double z)
+    public static double Density(WorldGenerator gen, Biome b, double x, double z) => Density(b, Grove(gen, x, z));
+
+    static double Grove(WorldGenerator gen, double x, double z) => WorldGenerator.SmoothStep(0.0, 0.32, gen.GroveNoise(x, z));
+
+    static double Density(Biome b, double grove)
     {
-        double grove = WorldGenerator.SmoothStep(0.0, 0.32, gen.GroveNoise(x, z));
         return b switch
         {
             Biome.Forest => 0.62 + 0.30 * grove,
@@ -89,8 +92,9 @@ public static class Vegetation
     {
         double ground = GroundFactor(h, slope), d = 0;
         if (ground <= 0) return 0;
+        double grove = Grove(gen, x, z);
         for (int i = 0; i < biomes.Length; i++)
-            if (biomes[i] > 0.01f) d += biomes[i] * Density(gen, (Biome)i, x, z) * TreeShare((Biome)i);
+            if (biomes[i] > 0.01f) d += biomes[i] * Density((Biome)i, grove) * TreeShare((Biome)i);
         return d * ground;
     }
 

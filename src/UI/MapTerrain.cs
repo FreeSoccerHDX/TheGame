@@ -259,7 +259,21 @@ public sealed class MapTerrain : IDisposable
         var res = new byte[ChunkPx * ChunkPx * 4];
         var iron = new byte[ChunkPx * ChunkPx * 4]; // 0.34: rust red, stronger the richer (IronRules.Share); faint off rock and slopes
         Span<float> w = stackalloc float[mats];
-        Span<float> bw = stackalloc float[Gnomeworks.Game.BiomeRules.Count];
+        const int kinds = Gnomeworks.Game.BiomeRules.Count, nodes = ChunkPx / 2 + 1;
+        Span<float> bw = stackalloc float[kinds];
+        // Biome shares at every second pixel, when needed; the pixels between take the mean.
+        var shares = new float[nodes * nodes * kinds];
+        var known = new bool[nodes * nodes];
+        int Node(int i, int j)
+        {
+            int at = j * nodes + i;
+            if (!known[at])
+            {
+                known[at] = true;
+                gen.Biomes.Weights(x0 + (i * 2 + 0.5) * mpp, z0 + (j * 2 + 0.5) * mpp, shares.AsSpan(at * kinds, kinds));
+            }
+            return at * kinds;
+        }
         // Coarse levels smooth the slopes: shade them a little more. Fine levels take the slope over ±2 pixels,
         // so the small bumps of the detail noise do not show as a blotchy pattern.
         float shadeGain = 0.65f + lod * 0.22f;
@@ -288,7 +302,9 @@ public sealed class MapTerrain : IDisposable
                 {
                     float slope = 1f - 1f / Mathf.Sqrt(1f + dx * dx + dz * dz);
                     steep = slope;
-                    gen.Biomes.Weights(x, z, bw);
+                    int n0 = Node(px / 2, py / 2), n1 = Node((px + 1) / 2, (py + 1) / 2);
+                    int n2 = (px & py & 1) == 1 ? Node(px / 2 + 1, py / 2) : n0, n3 = (px & py & 1) == 1 ? Node(px / 2, py / 2 + 1) : n1;
+                    for (int k = 0; k < kinds; k++) bw[k] = (shares[n0 + k] + shares[n1 + k] + shares[n2 + k] + shares[n3 + k]) * 0.25f;
                     gen.Materials(x, z, hc, slope, bw, w);
                     float r = 0, g = 0, b = 0;
                     for (int k = 0; k < mats; k++)

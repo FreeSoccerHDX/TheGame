@@ -50,10 +50,23 @@ public partial class Main
             // Water near the spawn, then the nearest allowed hut cell on its bank.
             // In woods or grassland: the gatherer needs apple trees, the field good ground.
             bool Mild(double x, double z) => _world.Generator.Biomes.At(x, z) is Biome.Forest or Biome.Grassland
-                && (_world.Generator.Biomes.At(x + 90, z) == Biome.Forest || _world.Generator.Biomes.At(x - 90, z) == Biome.Forest || _world.Generator.Biomes.At(x, z + 90) == Biome.Forest || _world.Generator.Biomes.At(x, z - 90) == Biome.Forest);
-            // Deep water beside it: the fisher's boat needs a channel.
+                && Broadleaves(x, z) >= 6;
+            int Broadleaves(double x, double z)
+            {
+                int n = 0;
+                const int g = Vegetation.TreeGrid;
+                long cx = (long)Math.Floor(x / g), cz = (long)Math.Floor(z / g);
+                for (long gx = cx - 40 / g; gx <= cx + 40 / g; gx++)
+                for (long gz = cz - 40 / g; gz <= cz + 40 / g; gz++)
+                    if (Vegetation.TryPlant(_world.Generator, gx, gz, out var plant) && plant.Kind == TreeKind.Broadleaf) n++;
+                return n;
+            }
+            // A dry bank on one side and deeper water on the other: the hut stands there, its boat needs a channel.
             var tried = new List<(double X, double Z)>();
-            bool Shore(double x, double z) => !tried.Any(t => Dist(t.X, t.Z, x, z) < 40) && Mild(x, z) && Enumerable.Range(0, 8).Any(i => _world.Generator.Height(x + Math.Cos(i * Math.PI / 4) * 26, z + Math.Sin(i * Math.PI / 4) * 26) < -3f);
+            bool Around(double x, double z, double r, Func<float, bool> ok) =>
+                Enumerable.Range(0, 8).Any(i => ok(_world.Generator.Height(x + Math.Cos(i * Math.PI / 4) * r, z + Math.Sin(i * Math.PI / 4) * r)));
+            bool Shore(double x, double z) => !tried.Any(t => Dist(t.X, t.Z, x, z) < 40)
+                && Around(x, z, 14, h => h > 0.4f) && Around(x, z, 20, h => h < -1.2f) && Mild(x, z);
             var water = FindPlace(h => h < -0.4f, near: (p.WorldX, p.WorldZ), where: Shore);
             (int X, int Z)? fisherCell = null;
             for (int tries = 0; tries < 30 && water is { } wa && fisherCell == null; tries++)
@@ -112,7 +125,7 @@ public partial class Main
             Building gatherer = null;
             foreach (var apple in _world.Resources.Near(gx0, gz0, 150)
                          .Where(n => n.IsTree && n.Def?.Id == ResourceDatabase.BroadleafTree && !_session.Changes.IsDepleted(n.Id))
-                         .OrderBy(n => Dist(n.X, n.Z, gx0, gz0)).Take(12).ToList())
+                         .OrderBy(n => Dist(n.X, n.Z, gx0, gz0)).Take(40).ToList())
                 if ((gatherer = await Place(FoodRules.Gatherer, apple.X, apple.Z + 4, 10)) != null) break;
             menu.Open();
             menu.Select(FoodRules.Field);
