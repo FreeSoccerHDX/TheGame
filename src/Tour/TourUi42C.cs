@@ -86,6 +86,10 @@ public partial class Main
             _world.TeleportPlayer(tf.CenterX + 14, tf.CenterZ + 3);
             await Wait(0.5);
             _session.Inventory.Add("item.stone", 4);
+            // Earlier steps can leave the stone store full (r42a: 400 of 400) and a full store refuses the drop: make room.
+            int stoneCap = _authority.StorageCapacity(team, "item.stone");
+            if (stoneCap != int.MaxValue && _session.Village.Count(team, "item.stone") > stoneCap - 20)
+                _session.Village.Take(team, "item.stone", _session.Village.Count(team, "item.stone") - Math.Max(0, stoneCap - 20));
             await Frames(2);
             int carried = _session.Inventory.Count("item.stone"), stock0 = _session.Village.Count(team, "item.stone");
             var command = p.CommandAt(tc);

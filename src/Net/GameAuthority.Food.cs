@@ -118,7 +118,7 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>A building, player or unit stands where a tree would grow.</summary>
-    bool TreeSpotBlocked(double x, double z, double reach)
+    internal bool TreeSpotBlocked(double x, double z, double reach)
     {
         if (Buildings.All.Any(o => o.GetFootprint().DistanceTo(x, z) < reach + BuildRules.Clearance)) return true;
         if (_players.Values.Any(p => FoodDist(p.X, p.Z, x, z) < reach + PlayerRadius)) return true;

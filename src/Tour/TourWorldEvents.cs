@@ -177,9 +177,12 @@ public partial class Main
         var store = _session.WorldEvents;
         ulong start = SimMsec();
         double Left() => timeout - (SimMsec() - start) / 1000.0;
-        bool seen = await WaitFor(() => !InGame || store.OpenQuestion?.Event == "event.wolf_tracks", Math.Max(1, Left()));
+        // r42a: the host's earlier step (MpRampHost, walking up the guest's ramp) may still run while the guest asks and
+        // answers; then the question is already in the log, decided. Answering it late must be refused all the same.
+        EventEntry Asked() => store.OpenQuestion is { Event: "event.wolf_tracks" } open ? open : store.Log.FirstOrDefault(e => e.Event == "event.wolf_tracks");
+        bool seen = await WaitFor(() => !InGame || Asked() != null, Math.Max(1, Left()));
         if (!InGame || !seen) return;
-        var q = store.OpenQuestion;
+        var q = Asked();
         bool card = await WaitFor(() => !InGame || EventPanel.Find(_hud)?.ShownTitle == q.Title, 2);
         GD.Print($"[mp] events-host: sees question #{q.Id} '{q.Title}' card={card}");
         bool decided = await WaitFor(() => !InGame || store.Get(q.Id)?.Chosen >= 0, Math.Max(1, Left()));

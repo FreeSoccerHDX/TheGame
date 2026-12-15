@@ -255,7 +255,14 @@ public partial class Main
             rig.SnapToTarget();
             await Wait(1.5);
             await Shot(dir, "forestry_grown");
-            GD.Print($"[auto] forestry: {grown.Count} planted trees grown, drawn {view.TreeCount}, saplings drawn {view.SaplingCount} (new since the jump {changes.Find((id, s) => ForestryRules.IsSapling(s)).Count}), node at the planted spot {real} ok={grown.Count >= 5 && view.TreeCount >= grown.Count && growing.All(id => !(changes.TryGet(id, out var gs) && ForestryRules.IsSapling(gs))) && view.SaplingCount <= changes.Find((id, s) => ForestryRules.IsSapling(s)).Count && real}");
+            // r42a: a sapling waits while somebody (a worker, an animal, the hero) or a building stands on its spot
+            // (TickForestry: "later"); such a one may still be a sapling, any other must have grown.
+            var stuck = growing.Where(id => changes.TryGet(id, out var gs) && ForestryRules.IsSapling(gs)).ToList();
+            var stuckFree = stuck.Where(id => changes.TryGet(id, out var gs) && !_authority.TreeSpotBlocked(gs.Plant.X, gs.Plant.Z, 0.35)).ToList();
+            foreach (var id in stuck)
+                if (changes.TryGet(id, out var gs))
+                    GD.Print(Inv($"[auto] forestry:   not grown {id} at ({gs.Plant.X:0.0}, {gs.Plant.Z:0.0}) growth {gs.Plant.Growth:0.00} share {ForestryRules.SaplingShare(gs.Plant, changes.Now):0.00} blocked {_authority.TreeSpotBlocked(gs.Plant.X, gs.Plant.Z, 0.35)} buildings near [{string.Join(" ", _authority.Buildings.All.Where(b => b.GetFootprint().DistanceTo(gs.Plant.X, gs.Plant.Z) < 2).Select(b => b.Def))}] units near [{string.Join(" ", _session.Units.All.Where(u => Dist(u.X, u.Z, gs.Plant.X, gs.Plant.Z) < 1.5).Select(u => $"{u.Kind}#{u.Id}"))}] hero {Dist(p.WorldX, p.WorldZ, gs.Plant.X, gs.Plant.Z):0.0} m"));
+            GD.Print($"[auto] forestry: {grown.Count} planted trees grown, drawn {view.TreeCount}, saplings drawn {view.SaplingCount} (new since the jump {changes.Find((id, s) => ForestryRules.IsSapling(s)).Count}), not grown {stuck.Count} (free spot {string.Join(" ", stuckFree)}), node at the planted spot {real} ok={grown.Count >= 5 && view.TreeCount >= grown.Count && stuckFree.Count == 0 && view.SaplingCount <= changes.Find((id, s) => ForestryRules.IsSapling(s)).Count && real}");
 
             // 7) 0.34 regrowth from a fallen sapling: the cleared stump spot of step 5 stays free by itself; a sapling lying
             // in a bag there takes root (normally after 5-10 min, here at once with the debug command).
