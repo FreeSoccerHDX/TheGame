@@ -455,10 +455,10 @@ public partial class UnitView : Node3D
     {
         var u = s.Unit;
         var f = s.Full;
-        if (f.Team != u.Team)
+        if (f.Team != TeamLook.PaletteIndex(u.Team)) // 0.42: Team = the palette index shown (a clan may change its colour)
         {
-            f.Team = u.Team;
-            var (r, g, b) = PlayerPalette.Rgb(Math.Max(0, u.Team - 1));
+            f.Team = TeamLook.PaletteIndex(u.Team);
+            var (r, g, b) = TeamLook.Rgb(u.Team); // 0.42: the clan's chosen colour
             f.Model.SetTeamColor(new Color(r, g, b));
         }
         f.Root.Position = s.Pos;
@@ -503,7 +503,7 @@ public partial class UnitView : Node3D
         var t = new Transform3D(basis, s.Pos + new Vector3(0f, bob, 0f));
         PutTransform(c.BodyBuf, i * 12, t);
         PutTransform(c.CapBuf, i * 16, t);
-        var (r, g, b) = PlayerPalette.Rgb(Math.Max(0, u.Team - 1));
+        var (r, g, b) = TeamLook.Rgb(u.Team); // 0.42: the clan's chosen colour
         c.CapBuf[i * 16 + 12] = r;
         c.CapBuf[i * 16 + 13] = g;
         c.CapBuf[i * 16 + 14] = b;

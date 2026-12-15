@@ -89,6 +89,18 @@ public partial class NetClient : Node, IPlayerDirectory
     public event Action<ClientGame> Welcomed;
     /// <summary>Joining failed before the Welcome (German text for the player).</summary>
     public event Action<string> Failed;
+    /// <summary>0.42: the server asks for its password (wrong = the last one was wrong, seconds left, wrong tries left); answer with <see cref="SubmitPassword"/>.</summary>
+    public event Action<bool, int, int> PasswordRequested;
+    /// <summary>0.42: waiting for the player to type the password (the connect timeout stands still).</summary>
+    public bool AwaitingPassword { get; private set; }
+    /// <summary>0.42: the password sent with the last Hello (null = none); after the Welcome the one that was right.</summary>
+    public string Password => _password;
+    /// <summary>0.42: how often the server asked for the password in this attempt.</summary>
+    public int PasswordAsks { get; private set; }
+    /// <summary>0.42: the Welcome came with mods that do not fit: what to switch on/off here to fit (null = no such fix).</summary>
+    public List<ModChoice> ModFix { get; private set; }
+    /// <summary>0.42: the server's mods of that Welcome (with <see cref="ModFix"/>).</summary>
+    public List<ModRef> ServerMods { get; private set; }
     /// <summary>The connection ended while playing (German reason for the player).</summary>
     public event Action<string> Disconnected;
     public event Action<PlayerInfo> PlayerJoined;
@@ -116,6 +128,10 @@ public partial class NetClient : Node, IPlayerDirectory
         _name = NetRules.CleanName(playerName);
         _playerId = playerId;
         _password = string.IsNullOrEmpty(password) ? null : password; // 0.19
+        AwaitingPassword = false;
+        PasswordAsks = 0;
+        ModFix = null;
+        ServerMods = null;
         _elapsed = 0;
         Game = null;
         _self = null;
@@ -138,6 +154,17 @@ public partial class NetClient : Node, IPlayerDirectory
         State = Phase.Resolving;
         _resolveId = IP.ResolveHostnameQueueItem(_host, IP.Type.Any);
         if (_resolveId < 0) Fail($"Die Adresse „{_host}“ kann nicht aufgelöst werden.");
+    }
+
+    /// <summary>0.42: the password typed into the dialog: the Hello goes again with it.</summary>
+    public void SubmitPassword(string password)
+    {
+        if (!AwaitingPassword || State != Phase.Handshake) return;
+        AwaitingPassword = false;
+        _password = password ?? "";
+        _elapsed = 0;
+        SendReliable(new HelloMsg(NetConst.ProtocolVersion, SaveSystem.GameVersion(), _playerId, _name, _password));
+        GD.Print($"[net] password sent to {Address}");
     }
 
     /// <summary>"Abbrechen" while connecting: closes quietly, no events.</summary>
@@ -207,7 +234,7 @@ public partial class NetClient : Node, IPlayerDirectory
             case Phase.Closed:
                 return;
         }
-        if (State is Phase.Resolving or Phase.Connecting or Phase.Handshake)
+        if ((State is Phase.Resolving or Phase.Connecting or Phase.Handshake) && !AwaitingPassword) // 0.42: the server's own limit counts while the player types
         {
             _elapsed += delta;
             if (_elapsed > ConnectTimeout)
@@ -327,7 +354,14 @@ public partial class NetClient : Node, IPlayerDirectory
                 case WelcomeMsg w:
                     HandleWelcome(w);
                     break;
+                case PasswordAskMsg ask: // 0.42
+                    AwaitingPassword = true;
+                    PasswordAsks++;
+                    GD.Print($"[net] {Address} asks for the password (wrong {ask.Wrong}, {ask.Seconds} s, {ask.TriesLeft} tries left)");
+                    PasswordRequested?.Invoke(ask.Wrong, ask.Seconds, ask.TriesLeft);
+                    break;
                 case RejectMsg r:
+                    AwaitingPassword = false;
                     GD.Print($"[net] rejected ({r.Reason}): {r.Text}");
                     Fail(r.Text);
                     break;
@@ -398,6 +432,8 @@ public partial class NetClient : Node, IPlayerDirectory
         }
         if (ModCompat.Explain(w.Snapshot?.Mods, ModRegistry.Active, Gnomeworks.Core.ModLoader.InstalledRefs) is { } modProblem) // 0.18: exact mod and versions
         {
+            ServerMods = w.Snapshot?.Mods?.ToList() ?? new List<ModRef>();
+            ModFix = ModCompat.FixFor(w.Snapshot?.Mods, ModRegistry.Active, Gnomeworks.Core.ModLoader.InstalledRefs); // 0.42: "Mods passend machen und verbinden"
             Fail(modProblem); // stage 5: same data mods as the server, or no join
             return;
         }

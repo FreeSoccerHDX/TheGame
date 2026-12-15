@@ -136,6 +136,21 @@ public sealed class GameSettings
     public string LastJoinAddress { get; set; } = "127.0.0.1";
     /// <summary>Port used by "Für Mitspieler öffnen" (<see cref="MinHostPort"/>..<see cref="MaxHostPort"/>).</summary>
     public int HostPort { get; set; } = Net.NetConst.DefaultPort;
+    /// <summary>0.42: join passwords the player chose to keep ("Passwort speichern"), by server (<see cref="Net.JoinPassword.Key"/>).</summary>
+    public Dictionary<string, string> ServerPasswords { get; set; } = new();
+
+    /// <summary>0.42: the kept password of a server, null = none.</summary>
+    public string PasswordFor(string host, int port) =>
+        ServerPasswords != null && ServerPasswords.TryGetValue(Net.JoinPassword.Key(host, port), out var pw) && !string.IsNullOrEmpty(pw) ? pw : null;
+
+    /// <summary>0.42: keeps (or with null forgets) the password of a server; the caller saves the settings.</summary>
+    public void RememberPassword(string host, int port, string password)
+    {
+        ServerPasswords ??= new Dictionary<string, string>();
+        string key = Net.JoinPassword.Key(host, port);
+        if (string.IsNullOrEmpty(password)) ServerPasswords.Remove(key);
+        else ServerPasswords[key] = password;
+    }
 
     /// <summary>
     /// A player name as it is stored and sent: one line (tabs and line breaks become spaces,
@@ -376,6 +391,8 @@ public sealed class GameSettings
         if (LastJoinAddress.Length > MaxJoinAddressLength) LastJoinAddress = LastJoinAddress[..MaxJoinAddressLength].Trim();
         HostPort = HostPort <= 0 ? Net.NetConst.DefaultPort : Math.Clamp(HostPort, MinHostPort, MaxHostPort);
         SanitizeServers();
+        ServerPasswords = (ServerPasswords ?? new Dictionary<string, string>()).Where(kv => !string.IsNullOrWhiteSpace(kv.Key) && !string.IsNullOrEmpty(kv.Value))
+            .GroupBy(kv => kv.Key.Trim().ToLowerInvariant()).Take(MaxServers * 2).ToDictionary(g => g.Key, g => g.Last().Value); // 0.42
     }
 
     /// <summary>

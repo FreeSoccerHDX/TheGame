@@ -3,7 +3,8 @@
 #
 #   ./start-server.sh [--config=/pfad/server.json] [--world=Name] [--port=7777] [--no-console] ...
 #
-# Startet Gnomeworks.x86_64 ohne Fenster als Server (docs/SERVER.md). Stellt ein Admin mit /restore eine
+# Startet Gnomeworks.x86_64 ohne Fenster als Server (docs/SERVER.md). Welten, server.json, Mods und Logs liegen im
+# Ordner "Server" neben diesem Skript (--data-dir=... aendert ihn). Stellt ein Admin mit /restore eine
 # Sicherung wieder her, beendet sich der Server mit Code 75 und dieses Skript startet ihn neu.
 # Fehlt das Spiel neben diesem Skript, laedt es die passende Version von GitHub (curl oder wget), prueft die
 # SHA-256-Pruefsumme aus der GitHub-Antwort (sha256sum; Abbruch bei Abweichung) und entpackt sie (unzip, python3
@@ -168,7 +169,7 @@ cd "$DIR" || exit 1
 stop=0
 trap 'stop=1' INT
 while :; do
-    "$BIN" --headless -- --server --no-restart "$@"
+    "$BIN" --headless -- --server --no-restart --data-dir="$DIR/Server" "$@"
     code=$?
     if [ "$code" -eq 75 ] && [ "$stop" -eq 0 ]; then
         say "Sicherung wiederhergestellt - starte den Server neu ..."

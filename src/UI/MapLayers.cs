@@ -40,7 +40,7 @@ public sealed class MapDrawContext
     /// <summary>Colour of a team (PlayerPalette, team 1 = first colour).</summary>
     public static Color TeamColor(int team)
     {
-        var (r, g, b) = PlayerPalette.Rgb(Math.Max(0, (team <= 0 ? VillageRules.DefaultTeam : team) - 1));
+        var (r, g, b) = TeamLook.Rgb(team); // 0.42: the clan's chosen colour
         return new Color(r, g, b);
     }
 }

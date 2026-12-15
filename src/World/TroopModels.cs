@@ -63,12 +63,13 @@ public abstract partial class TroopModelBase : EnemyModel
 
     public void SetTeam(int team)
     {
-        if (team == _team) return;
-        _team = team;
+        int key = team > 0 ? TeamLook.PaletteIndex(team) : -1; // 0.42: the clan's chosen colour
+        if (key == _team) return;
+        _team = key;
         Color c = BanditColour;
         if (team > 0)
         {
-            var (r, g, b) = PlayerPalette.Rgb(team - 1);
+            var (r, g, b) = PlayerPalette.Rgb(key);
             c = new Color(r, g, b);
         }
         if (!TeamMats.TryGetValue(c, out var mat)) TeamMats[c] = mat = new StandardMaterial3D { AlbedoColor = c, Roughness = 0.85f };

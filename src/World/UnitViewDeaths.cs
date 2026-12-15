@@ -44,7 +44,7 @@ public partial class UnitView
 
     void TeamColour(WorkerModel model, int team)
     {
-        var (r, g, b) = PlayerPalette.Rgb(System.Math.Max(0, team - 1));
+        var (r, g, b) = TeamLook.Rgb(team); // 0.42
         model.SetTeamColor(new Color(r, g, b));
     }
 

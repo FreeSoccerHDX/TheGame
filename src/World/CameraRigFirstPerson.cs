@@ -53,8 +53,8 @@ public partial class CameraRig
     {
         if (InputEnabled)
         {
-            float turn = Input.GetAxis("cam_rot_left", "cam_rot_right");
-            float tilt = Input.GetAxis("cam_tilt_down", "cam_tilt_up");
+            float turn = UI.TextFocus.Axis("cam_rot_left", "cam_rot_right");
+            float tilt = UI.TextFocus.Axis("cam_tilt_down", "cam_tilt_up");
             if (turn != 0f || tilt != 0f) Look(-turn * 1.7f * dt, tilt * 60f * dt);
         }
         var hero = FollowTarget();

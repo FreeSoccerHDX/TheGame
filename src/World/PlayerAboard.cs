@@ -123,7 +123,7 @@ public partial class PlayerCharacter
         Vector2 wish = Vector2.Zero;
         if (InputEnabled && !Downed && _view.Rig?.FreeMode != true)
         {
-            var move = Input.GetVector("move_left", "move_right", "move_forward", "move_back");
+            var move = UI.TextFocus.Vector("move_left", "move_right", "move_forward", "move_back");
             if (move != Vector2.Zero)
             {
                 float yaw = _view.Rig.Yaw;

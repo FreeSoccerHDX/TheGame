@@ -86,7 +86,7 @@ public static class SoldierLook
 
     public static Color TeamColor(int team)
     {
-        var (r, g, b) = PlayerPalette.Rgb(Math.Max(0, team - 1));
+        var (r, g, b) = TeamLook.Rgb(team); // 0.42: the clan's chosen colour
         return new Color(r, g, b);
     }
 

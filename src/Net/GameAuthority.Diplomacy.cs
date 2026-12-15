@@ -192,14 +192,30 @@ public sealed partial class GameAuthority
                 if (name.Equals(DiplomacyRules.DefaultTeamName, StringComparison.OrdinalIgnoreCase)
                     || Teams.Teams.Any(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
                 { DiplomacyRefuse(netId, DiplomacyRules.TextNameTaken, "found"); return; }
-                var team = new PlayerTeam { Id = Teams.NextId(), Name = name, Founder = key, Members = { key } };
+                int id = Teams.NextId();
+                var team = new PlayerTeam { Id = id, Name = name, Founder = key, Members = { key }, Color = TeamLook.FreeColor(Teams, id) }; // 0.42: a colour of its own
                 team.Names[key] = NameOfNet(netId);
                 foreach (var t in Teams.Teams) t.Invites.Remove(key);
                 Teams.Data.Teams.Add(team);
                 Teams.Reindex();
                 SetUpTeam(team.Id, p.X, p.Z);
-                Sink?.Send(netId, new NoticeEvent($"Clan „{name}“ gegründet – du bist Anführer", false));
-                PublishTeams($"#{netId} founded team {team.Id} '{name}'");
+                // 0.42: say where the clan's town centre stands; the old one stays with everybody without a clan.
+                var tc = Buildings?.All.FirstOrDefault(b => b.Def == VillageRules.TownCenter && VillageRules.TeamOf(b) == team.Id);
+                string where = tc == null ? "" : $" – euer Clanhaus steht {ClanHouseDirection(p.X, p.Z, tc)}; das alte Dorfzentrum gehört weiter der {DiplomacyRules.DefaultTeamName}";
+                Sink?.Send(netId, new NoticeEvent($"Clan „{name}“ gegründet – du bist Anführer{where}", false));
+                PublishTeams($"#{netId} founded team {team.Id} '{name}' colour {team.Color}");
+                return;
+            }
+            case "color": // 0.42: Name = palette index; no two clans share a colour
+            {
+                if (own == null) { DiplomacyRefuse(netId, DiplomacyRules.TextNotMember, "color"); return; }
+                if (!ClanManages(netId, "color")) return;
+                if (!int.TryParse(d.Name, out int c) || !TeamLook.Valid(c)) return;
+                int holder = Teams.AllTeams().FirstOrDefault(t => t != own.Id && TeamLook.PaletteIndex(t, Teams) == c);
+                if (holder != 0) { DiplomacyRefuse(netId, $"Diese Farbe trägt schon „{Teams.NameOf(holder)}“", "color"); return; }
+                own.Color = c;
+                NoticeTeam(own.Id, $"Clanfarbe: {TeamLook.ColorNames[c]}");
+                PublishTeams($"#{netId} set the colour of team {own.Id} to {c}");
                 return;
             }
             case "invite":
@@ -494,6 +510,17 @@ public sealed partial class GameAuthority
         Sink?.Send(netId, new FactionTravelEvent(x, z));
         PlayerRespawned?.Invoke(netId, x, z); // NetServer: the jump is no implausible move; 0.20 interest follows
         return true;
+    }
+
+    /// <summary>0.42: "38 m nordöstlich von dir" for the founding notice.</summary>
+    static string ClanHouseDirection(double x, double z, Building tc)
+    {
+        var f = tc.GetFootprint();
+        double dx = f.CenterX - x, dz = f.CenterZ - z;
+        double dist = Math.Sqrt(dx * dx + dz * dz);
+        string[] dirs = { "nördlich", "nordöstlich", "östlich", "südöstlich", "südlich", "südwestlich", "westlich", "nordwestlich" };
+        int i = (int)Math.Round((Math.Atan2(dx, -dz) / (Math.PI * 2) + 1) * 8) % 8; // -Z = north
+        return $"{dist:0} m {dirs[i]} von dir";
     }
 
     void NoticeTeam(int team, string text)

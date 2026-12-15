@@ -31,6 +31,7 @@ namespace Gnomeworks.Net;
 [JsonDerivedType(typeof(PingMsg), "ping")]
 [JsonDerivedType(typeof(PongMsg), "pong")]
 [JsonDerivedType(typeof(ByeMsg), "bye")]
+[JsonDerivedType(typeof(PasswordAskMsg), "pwask")] // 0.42: JoinPassword.cs
 public abstract record NetMessage;
 
 /// <summary>

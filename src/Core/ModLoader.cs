@@ -36,6 +36,8 @@ public static partial class ModLoader
     public static IReadOnlyList<ModDescriptor> Disabled => _disabled;
     /// <summary>The user mods folder in use (absolute).</summary>
     public static string UserFolder { get; private set; }
+    /// <summary>0.42: the dedicated server's mods folder (Server/mods, ServerDataDir); set before the first load, --mods wins.</summary>
+    public static string UserFolderOverride { get; set; }
 
     /// <summary>German summary for the menu and debug window.</summary>
     public static string Summary => ModRules.Summary(Mods);
@@ -55,7 +57,7 @@ public static partial class ModLoader
     {
         if (_mods != null) return;
         var args = new CmdArgs(OS.GetCmdlineUserArgs());
-        string user = args.Get("mods");
+        string user = args.Get("mods") ?? UserFolderOverride;
         UserFolder = string.IsNullOrWhiteSpace(user) ? ProjectSettings.GlobalizePath(UserFolderDefault) : Path.GetFullPath(user);
         var sources = new List<ModSource>();
         Scan(ProjectSettings.GlobalizePath(BundledFolder), "res", sources);

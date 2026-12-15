@@ -591,4 +591,41 @@ public static class ModCompat
     }
 
     static string Name(ModRef m) => string.IsNullOrWhiteSpace(m.Name) ? m.Id : m.Name;
+
+    /// <summary>
+    /// 0.42 "Mods passend machen und verbinden": the switches that make the own mods fit the server without a download –
+    /// active mods the server does not use go off, mods the server needs that are installed here (same version and
+    /// content) but switched off go on. Null when that is not enough (missing mod, other version or content, nothing to
+    /// switch). The caller checks the result once more with the resolver (dependencies, order).
+    /// </summary>
+    public static List<ModChoice> FixFor(IEnumerable<ModRef> server, IEnumerable<ModRef> own, IEnumerable<ModRef> installed)
+    {
+        var s = (server ?? Enumerable.Empty<ModRef>()).Where(m => m != null).ToList();
+        var o = (own ?? Enumerable.Empty<ModRef>()).Where(m => m != null).ToList();
+        var inst = (installed ?? Enumerable.Empty<ModRef>()).Where(m => m != null).ToList();
+        var changes = new List<ModChoice>();
+        foreach (var m in s)
+        {
+            var mine = o.FirstOrDefault(x => string.Equals(x.Id, m.Id, StringComparison.OrdinalIgnoreCase));
+            if (mine != null)
+            {
+                if (mine.Version != m.Version || !string.Equals(mine.Hash, m.Hash, StringComparison.OrdinalIgnoreCase)) return null;
+                continue;
+            }
+            var off = inst.FirstOrDefault(x => string.Equals(x.Id, m.Id, StringComparison.OrdinalIgnoreCase));
+            if (off == null || off.Version != m.Version || !string.Equals(off.Hash, m.Hash, StringComparison.OrdinalIgnoreCase)) return null;
+            changes.Add(new ModChoice { Id = m.Id, Enabled = true });
+        }
+        foreach (var m in o.Where(m => !s.Any(x => string.Equals(x.Id, m.Id, StringComparison.OrdinalIgnoreCase))))
+            changes.Add(new ModChoice { Id = m.Id, Enabled = false });
+        return changes.Count == 0 ? null : changes;
+    }
+
+    /// <summary>German list of a fix for the dialog ("„Extra-Mod“ ausschalten").</summary>
+    public static string FixText(IEnumerable<ModChoice> fix, IEnumerable<ModRef> known) =>
+        string.Join(", ", (fix ?? Enumerable.Empty<ModChoice>()).Select(c =>
+        {
+            var m = (known ?? Enumerable.Empty<ModRef>()).FirstOrDefault(k => k != null && string.Equals(k.Id, c.Id, StringComparison.OrdinalIgnoreCase));
+            return $"„{(m != null ? Name(m) : c.Id)}“ {(c.Enabled ? "einschalten" : "ausschalten")}";
+        }));
 }

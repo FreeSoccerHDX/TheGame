@@ -309,5 +309,16 @@ public static class ModManagerTests
         string order = ModCompat.Explain(new[] { ex, lib }, new[] { lib, ex });
         Assert.True(order.Contains("andere Ladereihenfolge (Server: example → lib; du: lib → example)"), order);
         Assert.True(ModRules.Mismatch(new[] { ex }, new[] { ex with { Version = "0.9" } }).StartsWith(ModCompat.Prefix.TrimEnd()), "same prefix as before");
+
+        // 0.42 "Mods passend machen": only switching installed mods on or off, never a download.
+        var zz = new ModRef("zz", "0.1", "f", "Extra-Mod");
+        var fix = ModCompat.FixFor(new[] { ex }, new[] { ex, zz }, new[] { ex, zz });
+        Assert.True(fix is { Count: 1 } && fix[0].Id == "zz" && !fix[0].Enabled, "extra mod goes off");
+        Assert.Equal("„Extra-Mod“ ausschalten", ModCompat.FixText(fix, new[] { ex, zz }), "fix text");
+        var on = ModCompat.FixFor(new[] { ex, lib }, new[] { ex }, new[] { ex, lib });
+        Assert.True(on is { Count: 1 } && on[0].Id == "lib" && on[0].Enabled, "installed, switched off server mod goes on");
+        Assert.True(ModCompat.FixFor(new[] { ex }, null, null) == null, "missing mod: no fix");
+        Assert.True(ModCompat.FixFor(new[] { ex }, new[] { ex with { Version = "0.9" } }, null) == null, "other version: no fix");
+        Assert.True(ModCompat.FixFor(new[] { ex }, new[] { ex }, new[] { ex }) == null, "nothing to switch");
     }
 }
