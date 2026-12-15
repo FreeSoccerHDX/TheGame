@@ -100,7 +100,7 @@ fi
 cd "$DIR" || exit 1
 # The server runs in the foreground (stdin = console commands; Ctrl+C reaches it directly and it saves). A trapped
 # SIGINT only keeps this script from restarting it afterwards.
-say "Web-Verwaltung: http://127.0.0.1:7780/ im Browser auf diesem Rechner (Token: server.json, webAdmin.token; von aussen: ssh -L 7780:127.0.0.1:7780)"
+say "Web-Verwaltung: http://127.0.0.1:7780/ im Browser auf diesem Rechner (Token: Server/server.json, webAdmin.token; von aussen: ssh -L 7780:127.0.0.1:7780)"
 stop=0
 trap 'stop=1' INT
 while :; do
