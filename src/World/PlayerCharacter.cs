@@ -331,7 +331,7 @@ public partial class PlayerCharacter : Node3D
         Vector2 wish = Vector2.Zero;
         // Free camera: WASD pans the camera, the hero does not follow the keys; a walk he has goes on.
         bool free = _view.Rig?.FreeMode == true;
-        Vector2 move = free ? Vector2.Zero : Input.GetVector("move_left", "move_right", "move_forward", "move_back");
+        Vector2 move = free ? Vector2.Zero : UI.TextFocus.Vector("move_left", "move_right", "move_forward", "move_back");
         if (move != Vector2.Zero)
         {
             moveInput = true;
@@ -478,7 +478,7 @@ public partial class PlayerCharacter : Node3D
         if (!Core.GameSettings.Current.SprintToggle)
         {
             SprintLatched = false;
-            return Input.IsActionPressed("move_sprint");
+            return UI.TextFocus.Pressed("move_sprint");
         }
         return SprintLatched;
     }

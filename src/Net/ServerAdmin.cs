@@ -294,10 +294,9 @@ public sealed class ServerAdmin
     /// <summary>Join check: German refusal text for a banned player, else null.</summary>
     public string BanText(string playerId) => Bans.Find(playerId) is { } b ? AdminText.Banned(b.Reason) : null;
 
-    /// <summary>Join check of the password ("" = none needed): German refusal text or null.</summary>
-    public string PasswordProblem(string given) =>
-        string.IsNullOrEmpty(Config.Password) || string.Equals(Config.Password, given ?? "", StringComparison.Ordinal) ? null
-        : string.IsNullOrEmpty(given) ? "Dieser Server braucht ein Passwort." : "Falsches Server-Passwort.";
+    /// <summary>0.42: join check of the password ("" = none needed); a missing or wrong one is asked for (JoinPassword.cs).</summary>
+    public JoinPassword.Verdict CheckPassword(string given, int wrongBefore, out bool wrong) =>
+        JoinPassword.Check(Config.Password, given, wrongBefore, out wrong);
 
     void SaveConfig()
     {

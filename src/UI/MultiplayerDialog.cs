@@ -33,7 +33,6 @@ public partial class MultiplayerDialog : Control
     readonly PanelContainer _details;
     readonly Label _count;
     readonly LineEdit _name;
-    readonly LineEdit _password;
     readonly Control _listArea;
     readonly VBoxContainer _list;
     readonly Label _empty;
@@ -100,10 +99,6 @@ public partial class MultiplayerDialog : Control
         _name.TextSubmitted += _ => JoinSelected();
         _name.TextChanged += _ => HideError();
         nameRow.AddChild(_name);
-        // 0.19: join password of servers that have one (server.json "password"); not stored.
-        _password = new LineEdit { PlaceholderText = "Passwort (falls nötig)", Secret = true, MaxLength = 64, CustomMinimumSize = new Vector2(220, 0) };
-        _password.TextSubmitted += _ => JoinSelected();
-        nameRow.AddChild(_password);
         content.AddChild(nameRow);
 
         _body = MenuBrowser.Body(content, out _list, out _empty,
@@ -664,7 +659,7 @@ public partial class MultiplayerDialog : Control
         GameSettings.Current.Save(); // also keeps the new PlayerId, so the server finds this player again
         HideError();
         _joining = _selected;
-        RaiseJoin(new JoinRequest(host, port, name, _password.Text));
+        RaiseJoin(new JoinRequest(host, port, name)); // 0.42: a password is asked while joining (saved ones come from the settings)
     }
 
     void SubmitDirect()
@@ -690,7 +685,7 @@ public partial class MultiplayerDialog : Control
         HideError();
         // A direct address that is in the list still updates that entry's details.
         _joining = GameSettings.Current.Servers.FindIndex(s => string.Equals(s.Address, typed, StringComparison.OrdinalIgnoreCase));
-        RaiseJoin(new JoinRequest(host, port, name, _password.Text));
+        RaiseJoin(new JoinRequest(host, port, name)); // 0.42: a password is asked while joining (saved ones come from the settings)
     }
 
     // ---------------------------------------------------------------- add / edit / remove / direct

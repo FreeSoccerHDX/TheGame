@@ -66,6 +66,9 @@ public partial class BuildMenu
         _cache = null;
         _lineKey = null;
         _snapKey = default;
+        foreach (var mi in _linePreview) // 0.42: pieces of the last world's line
+            if (IsInstanceValid(mi)) mi.QueueFree();
+        _linePreview.Clear();
         _veinKey = default;
     }
 

@@ -8,6 +8,7 @@ Wants=network-online.target
 [Service]
 User=gnomeworks
 WorkingDirectory=/opt/gnomeworks
+# Worlds, server.json, mods and logs: /opt/gnomeworks/Server (must belong to User; --data-dir=<folder> chooses another).
 ExecStart=/opt/gnomeworks/Gnomeworks.x86_64 --headless -- --server --no-console --no-restart
 Restart=on-failure
 # /restore ends the server with exit code 75: start it again with the restored world.

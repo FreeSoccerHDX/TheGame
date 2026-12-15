@@ -31,6 +31,11 @@ public partial class BuildMenu
     public int WallPreviewOk { get; private set; }
     /// <summary>Segments of the dragged line shown in all (tests).</summary>
     public int WallPreviewCount { get; private set; }
+    /// <summary>0.42: preview pieces made again because the world changed (log, tests).</summary>
+    public int WallPreviewRebuilt { get; private set; }
+    /// <summary>0.42: pieces of the line preview that are visible in the current world (tests: the line can be seen).</summary>
+    public int WallPreviewVisible => _linePreview.Count(mi => IsInstanceValid(mi) && mi.Visible && mi.IsInsideTree() && mi.GetParent() == _world?.Buildings)
+        + (_pathPreview != null && IsInstanceValid(_pathPreview) && _pathPreview.Visible && _pathPreview.IsInsideTree() ? 1 : 0);
     /// <summary>0.31: wall lines sent from the build menu (tests).</summary>
     public int WallLinesSent { get; private set; }
 
@@ -222,7 +227,16 @@ public partial class BuildMenu
             _linePreview.Add(created);
         }
         var mi = _linePreview[index];
-        if (!IsInstanceValid(mi)) return;
+        // 0.42: the pieces hang under the world's BuildingView; a new world (a client joining, a reload) freed them
+        // and the line stayed invisible: a freed or foreign piece is made again under the current view.
+        if (!IsInstanceValid(mi) || mi.GetParent() != parent)
+        {
+            if (IsInstanceValid(mi)) mi.QueueFree();
+            mi = new MeshInstance3D { Name = "WallPreview", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            parent.AddChild(mi);
+            _linePreview[index] = mi;
+            WallPreviewRebuilt++;
+        }
         mi.Mesh = mesh;
         mi.Position = position;
         mi.Rotation = new Vector3(0f, yaw, 0f);

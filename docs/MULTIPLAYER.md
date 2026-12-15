@@ -151,8 +151,17 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
 * `HelloMsg.Password` bzw. `JoinRequest.Password` (fehlt = kein Passwort); `RejectReason.Banned` (8) und
   `RejectReason.Password` (9) mit deutschem Text. Ein Kick schickt `Bye` mit dem Grund; der Client zeigt
   ihn beim Verbindungsende.
+* 0.42 Passwort beim Beitreten (`JoinPassword.cs`): Fehlt das Passwort oder ist es falsch, antwortet der Server auf
+  `Hello` mit `PasswordAskMsg(Wrong, Seconds, TriesLeft)` (Diskriminator `pwask`) statt mit `Reject`; der Client
+  zeigt das Passwortfeld („Passwort speichern“, Abbrechen) und schickt `Hello` mit dem Passwort erneut. Ohne
+  Antwort nach 60 s (`--password-seconds`) bzw. nach 5 falschen Versuchen kommt `Reject(Password)`. Erst nach dem
+  richtigen Passwort ersetzt der Server eine noch offene alte Verbindung desselben Spielers. Gespeicherte
+  Passwörter: `GameSettings.ServerPasswords` („host:port“). Test: `mp_test.ps1 -Only join42`.
+* 0.42 Mods passend machen: Lehnt der Server nur wegen Mods ab, die der Spieler installiert hat (ein- oder
+  ausschalten genügt, `ModCompat.FixFor`), bietet der Fehlerdialog „Mods passend machen und verbinden“: das
+  Standardprofil wird umgestellt und der Beitritt neu gestartet (nichts wird heruntergeladen).
 * Speichern: Sicherungen als Zip in `World_###/backups/` (`WorldBackups.cs`), `server.json` und `bans.json`
-  neben `Saves/`; neue Einstellungen `backupMinutes` und `backupsKept`. Spielstände aus 0.18 laden
+  im Datenordner des Servers (0.42: `Server/`, siehe SERVER.md); neue Einstellungen `backupMinutes` und `backupsKept`. Spielstände aus 0.18 laden
   unverändert (vorher entsteht eine Sicherung `vor-update`).
 * Kommandozeile: `--config=<server.json>`, `--password=` (beim `--join`), `--no-console`, `--no-restart`.
 * Test: `mp_test.ps1 -Only admin` (Konfiguration mit Umlaut-Pfad, Konsole über stdin, Pause ohne
@@ -174,6 +183,10 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
   (fehlt bei älteren Servern = alle Team 1). Speichern: `entities/teams.json` (nur sobald es Fraktionen gibt;
   ohne Datei = alle Team 1). Offene Handelsangebote werden nicht gespeichert.
 * Test: `mp_test.ps1 -Only diplomacy` (eigener Server, Rollen `dipa`/`dipb`).
+* 0.42 Clanfarbe: `PlayerTeam.Color` (Index der Spielerpalette, -1 = nach Id), beim Gründen die erste freie Farbe;
+  `DiplomacyCommand("color", Name: "<Index>")` ändert sie (Recht „Verwalten“, keine Farbe eines anderen Teams).
+  Arbeiter, Soldaten, Schiffe, Karte und die Fahne über jedem Dorfzentrum (`TownBanners`: „Dein Clan „X““,
+  „Siedlergemeinschaft (ohne Clan)“) nehmen sie über `TeamLook`.
 
 ## Interesse: Mitspieler bekommen nur, was in ihrer Nähe passiert (0.20)
 

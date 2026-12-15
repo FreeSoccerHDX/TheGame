@@ -50,6 +50,9 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
         public long BytesOut, PacketsOut;
         /// <summary>0.19: thrown out by an admin (/kick, /ban); the leave reason is LeaveReasons.Kicked.</summary>
         public bool Kicked;
+        /// <summary>0.42: when the server last asked this connection for the password (0 = never) and its wrong answers.</summary>
+        public ulong PasswordAskedMsec;
+        public int PasswordWrong;
     }
 
     const double PendingTimeout = 10.0;
@@ -83,6 +86,9 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
     public event Action<int, MoveState> RemoteMoved;
     /// <summary>Players joined or left, or the pings were refreshed (every 2 s).</summary>
     public event Action Changed;
+
+    /// <summary>0.42: seconds a joining player gets to type the password (tests: --password-seconds).</summary>
+    public double PasswordSeconds { get; set; } = JoinPassword.AskSeconds;
 
     public bool IsRunning => _peer != null;
     public int Port { get; private set; }
@@ -240,6 +246,14 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
             {
                 _guests.Remove(g.NetId);
                 _peer.DisconnectPeer(g.NetId, true);
+            }
+            else if (g.RejectedMsec == 0 && g.PasswordAskedMsec > 0) // 0.42: waiting for the password
+            {
+                if ((now - g.PasswordAskedMsec) / 1000.0 <= PasswordSeconds) continue;
+                GD.Print($"[server] #{g.NetId}: no password within {PasswordSeconds:0} s, refused");
+                SendTo(g.NetId, new RejectMsg(RejectReason.Password, JoinPassword.TextTimeout));
+                g.RejectedMsec = now;
+                _peer.GetPeer(g.NetId)?.PeerDisconnectLater();
             }
             else if (g.RejectedMsec == 0 && (now - g.ConnectedMsec) / 1000.0 > PendingTimeout)
             {
@@ -426,9 +440,39 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
     void HandleHello(Guest g, HelloMsg hello)
     {
         // The same player again (after a crash, before the old connection timed out, or a second
-        // game of the same installation): the old connection ends, the new one takes over.
+        // game of the same installation): the old connection ends, the new one takes over - 0.42: only once the new
+        // one passed every check (password included), so nobody without the password can throw a player out.
         var stale = _guests.Values.FirstOrDefault(o => o != g && o.Welcomed && !o.Gone
             && string.Equals(o.Info.PlayerId, hello?.PlayerId, StringComparison.OrdinalIgnoreCase));
+        // The host's own player is stored as players/local.json: a guest with the host's id (a second
+        // game of the same installation) does not collide with it.
+        var connected = _players.Where(p => stale == null || p.NetId != stale.NetId)
+            .Select(p => p.NetId == NetConst.HostNetId ? p with { PlayerId = "" } : p).ToList();
+        var reject = NetRules.CheckHello(hello, connected, _maxPlayers, SaveSystem.GameVersion());
+        // 0.19: bans (bans.json) and the server password (server.json).
+        if (reject == null && _authority.Admin?.BanText(hello.PlayerId) is { } banned) reject = new RejectMsg(RejectReason.Banned, banned);
+        if (reject == null && _authority.Admin is { } admin) // 0.42: a missing or wrong password is asked for (JoinPassword.cs)
+        {
+            var verdict = admin.CheckPassword(hello.Password, g.PasswordWrong, out bool wrong);
+            if (wrong) g.PasswordWrong++;
+            if (verdict == JoinPassword.Verdict.Refuse) reject = new RejectMsg(RejectReason.Password, JoinPassword.TextTooMany);
+            else if (verdict == JoinPassword.Verdict.Ask)
+            {
+                g.PasswordAskedMsec = Time.GetTicksMsec();
+                GD.Print($"[server] #{g.NetId} '{hello.Name}': password {(wrong ? "wrong" : "missing")}, asked ({JoinPassword.MaxTries - g.PasswordWrong} tries left)");
+                SendTo(g.NetId, new PasswordAskMsg(wrong, (int)Math.Round(PasswordSeconds), JoinPassword.MaxTries - g.PasswordWrong));
+                return;
+            }
+        }
+        if (reject != null)
+        {
+            GD.Print($"[server] #{g.NetId} rejected ({reject.Reason}): '{hello.Name}' – {reject.Text}");
+            SendTo(g.NetId, reject);
+            g.RejectedMsec = Time.GetTicksMsec();
+            _peer.GetPeer(g.NetId)?.PeerDisconnectLater();
+            return;
+        }
+        g.PasswordAskedMsec = 0;
         if (stale != null)
         {
             GD.Print($"[server] '{stale.Info.Name}' #{stale.NetId} is replaced by a new connection of the same player (#{g.NetId})");
@@ -437,21 +481,6 @@ public partial class NetServer : Node, IEventSink, IPlayerDirectory
             stale.Quit = true;
             _peer.GetPeer(stale.NetId)?.PeerDisconnectLater();
             FinishLeave(stale.NetId);
-        }
-        // The host's own player is stored as players/local.json: a guest with the host's id (a second
-        // game of the same installation) does not collide with it.
-        var connected = _players.Select(p => p.NetId == NetConst.HostNetId ? p with { PlayerId = "" } : p).ToList();
-        var reject = NetRules.CheckHello(hello, connected, _maxPlayers, SaveSystem.GameVersion());
-        // 0.19: bans (bans.json) and the server password (server.json).
-        if (reject == null && _authority.Admin?.BanText(hello.PlayerId) is { } banned) reject = new RejectMsg(RejectReason.Banned, banned);
-        if (reject == null && _authority.Admin?.PasswordProblem(hello.Password) is { } pw) reject = new RejectMsg(RejectReason.Password, pw);
-        if (reject != null)
-        {
-            GD.Print($"[server] #{g.NetId} rejected ({reject.Reason}): '{hello.Name}' – {reject.Text}");
-            SendTo(g.NetId, reject);
-            g.RejectedMsec = Time.GetTicksMsec();
-            _peer.GetPeer(g.NetId)?.PeerDisconnectLater();
-            return;
         }
 
         string name = NetRules.CleanName(hello.Name);

@@ -124,6 +124,7 @@ public partial class Main : Node
         AddChild(new AudioManager { Name = "Audio" });
         BuildEnvironment();
         BuildUi();
+        AddChild(new TextFocus { Name = "TextFocus" }); // 0.42: typing in a text field does not move the hero (TextFocus.cs)
         GameSettings.Changed += ApplySettings;
         if (DisplayServer.GetName() != "headless") UiScale.Attach(GetWindow()); // 0.10: UI follows the window size
         AddChild(_cursor = new GameCursor { Name = "Cursor", World = () => _world, Build = () => _hud?.Build, Playing = () => _state == State.Playing, Loading = () => _state == State.Loading }); // 0.13
@@ -459,7 +460,7 @@ public partial class Main : Node
         _client.Disconnected += OnConnectionLost;
         _client.PlayerJoined += OnPlayerJoined;
         _client.PlayerLeft += OnPlayerLeft;
-        _client.Connect(request.Address, request.Port, request.PlayerName, GameSettings.Current.PlayerId, request.Password ?? _args.Get("password"));
+        _client.Connect(request.Address, request.Port, request.PlayerName, GameSettings.Current.PlayerId, PrepareJoin42(request)); // 0.42: saved password, dialog (MainJoin42.cs)
     }
 
     void CancelJoin()
@@ -475,6 +476,7 @@ public partial class Main : Node
 
     void OnJoinFailed(string text)
     {
+        if (OfferModFix(text)) return; // 0.42: "Mods passend machen und verbinden" (MainJoin42.cs)
         _lastJoinError = text;
         DropClient();
         _mp.ShowError(text);
@@ -485,6 +487,7 @@ public partial class Main : Node
     {
         _overlay.Close();
         _mp.SetBusy(false);
+        RememberJoinPassword(); // 0.42 (MainJoin42.cs)
         _mp.RememberJoin(game.World?.Name, game.ServerVersion, _client?.Players.Count ?? 0); // 0.13: server details
         StartClientGame(game);
     }
@@ -628,6 +631,7 @@ public partial class Main : Node
         if (_client == null) return;
         _client.Welcomed -= OnWelcomed;
         _client.Failed -= OnJoinFailed;
+        _client.PasswordRequested -= OnPasswordRequested; // 0.42
         _client.Disconnected -= OnConnectionLost;
         _client.PlayerJoined -= OnPlayerJoined;
         _client.PlayerLeft -= OnPlayerLeft;
@@ -726,8 +730,7 @@ public partial class Main : Node
         try
         {
             Engine.MaxFps = 60;
-            SaveSystem.Init(_args.Get("saves"));
-            GameSettings.Load(_args.Get("settings"));
+            InitServerData(); // 0.42: saves, settings, mods and log in Server/ beside the start script (MainServerData.cs)
             GameData.LoadAll();
             var cfg = LoadServerConfig(); // 0.19: server.json (MainAdmin.cs); command line switches win
             string name = (_args.Get("world") ?? cfg.World ?? "").Trim();
@@ -784,6 +787,7 @@ public partial class Main : Node
             int port = int.TryParse(_args.Get("port"), out int p) ? p : cfg.Port;
             int max = int.TryParse(_args.Get("max-players"), out int m) ? m : cfg.MaxPlayers;
             _server = new NetServer { Name = "NetServer" };
+            if (double.TryParse(_args.Get("password-seconds"), NumberStyles.Float, CultureInfo.InvariantCulture, out double pwSeconds)) _server.PasswordSeconds = pwSeconds; // 0.42 tests
             AddChild(_server);
             var err = _server.Start(new ServerOptions(port, _args.Get("bind") ?? cfg.Bind, max), _authority, save, gen);
             if (err != Error.Ok)
@@ -1449,6 +1453,7 @@ public partial class Main : Node
             if (role is "eva" or "evb" && InGame) await MpClanEvents(role, dir); // 0.33 world events per clan (TourEvents33.cs)
             if (role is "sha" or "shb" or "shc" && InGame) await MpShips40(role, dir); // 0.40 ships (MpShips40.cs)
             if (role is "mma" or "mmb" && InGame) await MpMinimap(role, dir); // 0.33 minimap and waypoint list (TourMinimap.cs)
+            if (role == "pw" && InGame) await MpJoin42(); // 0.42 guest line preview, typing, clan colour (TourJoin42.cs)
             // Leave once the steps are done (Anna stays long enough for Ben's rejoin checks, the host until
             // its guest has left); --mp-time is the upper limit. 0.13: also in the full run (the steps take long).
             bool otherSeen = false;
@@ -1470,6 +1475,7 @@ public partial class Main : Node
                 if (role is "eva" or "evb" && _clanEventsDone) break; // 0.33 clan events
                 if (role is "sha" or "shb" or "shc" && _shipsDone) break; // 0.40 ships
                 if (role is "mma" or "mmb" && _mmDone) break; // 0.33 minimap
+                if ((role == "pw" && _join42Done) || role == "pwb") break; // 0.42 (TourJoin42.cs)
                 if (role == "host" && otherSeen && dir.Players.Count < 2 && up > 30) break;
                 await Wait(0.25);
             }
@@ -1794,6 +1800,7 @@ public partial class Main : Node
         ("facing", TourFacing), // workers look at what they build (TourFacing.cs)
         ("towerdoor", TourTowerDoor), ("smithy", TourSmithy), // tower doors, the low Waffenschmiede (TourEntrances.cs)
         ("ui40", TourUi40), // 0.40 free camera clicks, far windows look-only, "Rausholen", menu order and tags, arrows (TourUi40.cs)
+        ("typing42", TourTyping42), // 0.42 typing into a text field does not move the hero (TourJoin42.cs)
     };
 
     HashSet<string> _tourOnly;

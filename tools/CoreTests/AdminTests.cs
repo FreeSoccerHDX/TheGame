@@ -197,8 +197,14 @@ public static class AdminTests
         Assert.True(reread.Unban("b0000000000000000000000000000002") && ServerAdmin.Load(Path.Combine(dir, "fresh.json")).Bans.Entries.Count == 0, "unban persisted");
 
         var pw = new ServerAdmin(new ServerConfig { Password = "geheim" });
-        Assert.True(pw.PasswordProblem(null) != null && pw.PasswordProblem("falsch") != null && pw.PasswordProblem("geheim") == null, "password check");
-        Assert.True(new ServerAdmin(new ServerConfig()).PasswordProblem(null) == null, "no password set");
+        // 0.42: a missing or wrong password is asked for, the fifth wrong one refuses the join.
+        Assert.True(pw.CheckPassword(null, 0, out bool w0) == JoinPassword.Verdict.Ask && !w0, "no password: asked, not wrong");
+        Assert.True(pw.CheckPassword("falsch", 0, out bool w1) == JoinPassword.Verdict.Ask && w1, "wrong password: asked again");
+        Assert.True(pw.CheckPassword("falsch", JoinPassword.MaxTries - 1, out _) == JoinPassword.Verdict.Refuse, "too many wrong passwords");
+        Assert.True(pw.CheckPassword("geheim", 3, out _) == JoinPassword.Verdict.Accept, "right password");
+        Assert.True(new ServerAdmin(new ServerConfig()).CheckPassword(null, 0, out _) == JoinPassword.Verdict.Accept, "no password set");
+        Assert.True(JoinPassword.Key("Example.ORG ", 7777) == "example.org:7777" && JoinPassword.Key("::1", 7777) == "[::1]:7777", "password keys");
+        Assert.True(NetCodec.TryDecode(NetCodec.Encode(new PasswordAskMsg(true, 42, 3)), out var ask, out _) && ask is PasswordAskMsg { Wrong: true, Seconds: 42, TriesLeft: 3 }, "password ask round trip");
     }
 
     static void Parser()

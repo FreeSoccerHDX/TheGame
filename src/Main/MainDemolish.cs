@@ -173,5 +173,5 @@ public partial class Main
     }
 
     static bool MovePressed() =>
-        Input.IsActionPressed("move_forward") || Input.IsActionPressed("move_back") || Input.IsActionPressed("move_left") || Input.IsActionPressed("move_right");
+        UI.TextFocus.Pressed("move_forward") || UI.TextFocus.Pressed("move_back") || UI.TextFocus.Pressed("move_left") || UI.TextFocus.Pressed("move_right");
 }

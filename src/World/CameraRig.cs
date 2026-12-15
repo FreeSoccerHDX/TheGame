@@ -150,17 +150,17 @@ public partial class CameraRig : Node3D
         {
             if (FollowTarget == null)
             {
-                Vector2 move = Input.GetVector("move_left", "move_right", "move_forward", "move_back");
+                Vector2 move = UI.TextFocus.Vector("move_left", "move_right", "move_forward", "move_back");
                 if (move != Vector2.Zero)
                 {
-                    float speed = (12f + Distance * 1.1f) * (Input.IsActionPressed("move_sprint") ? 2.5f : 1f);
+                    float speed = (12f + Distance * 1.1f) * (UI.TextFocus.Pressed("move_sprint") ? 2.5f : 1f);
                     var forward = new Vector3(-Mathf.Sin(Yaw), 0f, -Mathf.Cos(Yaw));
                     var right = new Vector3(Mathf.Cos(Yaw), 0f, -Mathf.Sin(Yaw));
                     Focus += (right * move.X - forward * move.Y) * speed * dt;
                 }
             }
-            _targetYaw += Input.GetAxis("cam_rot_left", "cam_rot_right") * 1.7f * dt;
-            float tilt = Input.GetAxis("cam_tilt_down", "cam_tilt_up");
+            _targetYaw += UI.TextFocus.Axis("cam_rot_left", "cam_rot_right") * 1.7f * dt;
+            float tilt = UI.TextFocus.Axis("cam_tilt_down", "cam_tilt_up");
             if (tilt != 0f) _targetPitch = Mathf.Clamp(_targetPitch + tilt * 40f * dt, MinPitch, MaxPitch);
         }
 
@@ -204,12 +204,12 @@ public partial class CameraRig : Node3D
     void ProcessFree(float dt)
     {
         var hero = FollowTarget();
-        Vector2 move = InputEnabled ? Input.GetVector("move_left", "move_right", "move_forward", "move_back") : Vector2.Zero;
+        Vector2 move = InputEnabled ? UI.TextFocus.Vector("move_left", "move_right", "move_forward", "move_back") : Vector2.Zero;
         if (move == Vector2.Zero && InputEnabled) move = EdgePan();
         if (move != Vector2.Zero)
         {
             _lookTarget = null;
-            float speed = (12f + Distance * 1.1f) * (Input.IsActionPressed("move_sprint") ? 2.5f : 1f);
+            float speed = (12f + Distance * 1.1f) * (UI.TextFocus.Pressed("move_sprint") ? 2.5f : 1f);
             var forward = new Vector3(-Mathf.Sin(Yaw), 0f, -Mathf.Cos(Yaw));
             var right = new Vector3(Mathf.Cos(Yaw), 0f, -Mathf.Sin(Yaw));
             Focus += (right * move.X - forward * move.Y) * speed * dt;
@@ -296,6 +296,7 @@ public partial class CameraRig : Node3D
 
     public override void _Input(InputEvent e)
     {
+        if (UI.TextFocus.Typing) return; // 0.42: letters typed into a text field
         // Back to the hero after LookAway: "cam_to_hero" (H) or a jump (Space).
         if (_lookTarget != null && InputEnabled && (e.IsActionPressed("cam_to_hero") || e.IsActionPressed("jump"))) _lookTarget = null;
         // Free camera (0.13): H returns to the hero as well.

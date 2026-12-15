@@ -23,10 +23,25 @@ Gnomeworks.console.exe --headless -- --server [--config=<server.json>]          
 Godot_v4.7.2-stable_mono_win64_console.exe --headless --path <Quellordner> -- --server ...     (Quellcode)
 ```
 
-* Ohne `--config` liegt `server.json` neben dem Ordner `Saves`, also unter Windows in
-  `%APPDATA%\Gnomeworks\server.json`, unter Linux in `~/.local/share/Gnomeworks/server.json`
-  (bzw. `$XDG_DATA_HOME/Gnomeworks`). Fehlt die Datei, schreibt der Server sie beim ersten Start mit den
-  Standardwerten. Ein Update des Spielordners lässt diese Dateien unberührt.
+* 0.42 **Datenordner `Server`**: Der Server legt alles in einem Ordner ab, die Skripte nehmen `Server` neben sich
+  (`--data-dir=<Skriptordner>/Server`), das direkt gestartete Spiel `Server` neben dem Programm:
+
+  ```
+  Server/server.json      Einstellungen (fehlt sie, schreibt der Server sie mit den Standardwerten)
+  Server/bans.json        gesperrte Spieler
+  Server/settings.json    Spieler-Id und Name des Servers
+  Server/Welten/          Welten mit ihren Sicherungen (backups/)
+  Server/mods/            Mods des Servers
+  Server/logs/server.log  Log des laufenden Servers; die letzten 10 als server-<Datum>.log
+  ```
+
+  `--data-dir=<Ordner>` wählt einen anderen Ordner; `--config`, `--saves`, `--settings` und `--mods` gehen für ihren
+  Teil vor. Ein Update des Spielordners lässt den Ordner `Server` unberührt. Ist er nicht beschreibbar, nimmt der
+  Server mit einer Warnung den Benutzerordner. Aus dem Quellcode (ohne `--data-dir`) bleibt alles im Benutzerordner
+  (`%APPDATA%\Gnomeworks`, `~/.local/share/Gnomeworks`).
+* Daten älterer Versionen (bis 0.41 im Benutzerordner: `server.json`, `bans.json`, `Saves/`) werden nicht
+  übernommen; findet der Server sie, schreibt er beim Start einen Hinweis ins Log. Zum Weiterspielen die Dateien
+  von Hand nach `Server/` kopieren (Welten nach `Server/Welten/`).
 * Schalter auf der Kommandozeile gehen vor (`--world=`, `--port=`, `--bind=`, `--max-players=`), sonst
   gilt die Datei.
 * `--no-console`: kein Lesen von der Standardeingabe (z. B. wenn sie nicht angeschlossen ist).
@@ -48,7 +63,7 @@ mit den Standardwerten und meldet den Fehler im Log.
 | `port` | 7777 | UDP-Port |
 | `bind` | leer (alle) | IP-Adresse, z. B. `127.0.0.1` nur lokal |
 | `maxPlayers` | 8 | Höchstzahl gleichzeitiger Spieler |
-| `password` | leer | Passwort zum Beitreten; Spieler tragen es im Mehrspieler-Dialog ein |
+| `password` | leer | Passwort zum Beitreten. 0.42: Der Server fragt beim Beitreten danach (60 s, höchstens 5 Versuche, ein falsches wird neu erfragt); Spieler können es je Server speichern |
 | `admins` | `[]` | Spieler-Ids (32 Hex-Zeichen, im Spiel unter Optionen bzw. in `settings.json`) – Gruppe `admin` |
 | `permissions` | Standardgruppen | 0.31: Gruppen und Rechte je Spieler (siehe „Rollen, Rechte und Befehle“) |
 | `motd` | leer | Begrüßung im Chat bei jedem Beitritt |
@@ -200,7 +215,7 @@ sudo -u sandbox ./start-server.sh --world=Server --port=7777
   Solange das Repository privat ist, braucht der Download `GITHUB_TOKEN=<Token> ./start-server.sh` (mit curl).
 * Update des Servers: Server beenden, die Programmdateien löschen (`Gnomeworks.x86_64`, `Gnomeworks.pck`,
   `data_Gnomeworks_linuxbsd_x86_64/`) und `start-server.sh` wieder starten – oder das neue Zip darüber entpacken.
-  Welt, `server.json` und Sicherungen liegen in `~/.local/share/Gnomeworks` und bleiben.
+  Welt, `server.json`, Sicherungen und Logs liegen im Ordner `Server` neben dem Skript und bleiben (0.42).
 * Konsole: Befehle über die Standardeingabe (`players`, `say Hallo`, `stop`). Im Hintergrund mit Konsole:
   `tmux new -s sandbox ./start-server.sh`, später `tmux attach -t sandbox`. **Strg+C** speichert und beendet.
 * Pfade unterscheiden Groß- und Kleinschreibung: Mod-Ids und Dateinamen in `data/` müssen genau passen.
@@ -236,6 +251,7 @@ sudo systemctl daemon-reload && sudo systemctl enable --now gnomeworks
 journalctl -u gnomeworks -f                          # Log
 ```
 
+Die Daten liegen dann in `Server/` neben dem Programm (der Ordner muss dem Benutzer `User` gehören; 0.42).
 `SIGINT` (wie Strg+C) speichert und legt die Sicherung `beenden` an; Exit-Code 75 nach `/restore` startet den
 Dienst mit der zurückgespielten Welt neu. Unter systemd gibt es keine Konsole (`--no-console`); Befehle dann im
 Spiel als Admin.

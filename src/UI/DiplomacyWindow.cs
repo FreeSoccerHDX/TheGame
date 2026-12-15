@@ -174,7 +174,8 @@ public partial class DiplomacyWindow : Control
                 _dirty = true;
             }
         }
-        if (_dirty) Refresh();
+        // 0.42: not while a field of the window is typed into (the rebuild took the keyboard away and the keys moved the hero).
+        if (_dirty && !(GetViewport().GuiGetFocusOwner() is LineEdit typing && typing.Editable && IsAncestorOf(typing))) Refresh();
         var size = GetViewportRect().Size;
         _panel.Size = _panel.GetCombinedMinimumSize();
         _panel.Position = new Vector2(Mathf.Round((size.X - _panel.Size.X) * 0.5f), Mathf.Max(60f, Mathf.Round((size.Y - _panel.Size.Y) * 0.4f)));
@@ -218,7 +219,11 @@ public partial class DiplomacyWindow : Control
     {
         _dirty = false;
         _shown.Clear();
-        foreach (var c in _body.GetChildren()) c.QueueFree();
+        foreach (var c in _body.GetChildren())
+        {
+            _body.RemoveChild(c); // 0.42: at once, so the new name field is the only one
+            c.QueueFree();
+        }
         if (_teams == null) return;
         int mine = VillageRules.LocalTeam;
         var own = _teams.Get(mine);
@@ -241,10 +246,12 @@ public partial class DiplomacyWindow : Control
         if (own == null && multi)
         {
             var row = Row();
-            var edit = new LineEdit { PlaceholderText = "Name des Clans", Text = _newName, CustomMinimumSize = new Vector2(280, 34), MaxLength = DiplomacyRules.MaxNameLength };
+            var edit = new LineEdit { Name = "ClanName", PlaceholderText = "Name des Clans", Text = _newName, CustomMinimumSize = new Vector2(280, 34), MaxLength = DiplomacyRules.MaxNameLength };
             edit.TextChanged += t => _newName = t;
+            edit.TextSubmitted += _ => Found(); // 0.42: Enter founds
             row.AddChild(edit);
-            Btn(row, "Clan gründen", () => Send(new DiplomacyCommand("found", Name: _newName)));
+            Btn(row, "Clan gründen", Found); // 0.42: with the chosen colour (DiplomacyWindow.Colors.cs)
+            ColorRow("Farbe:", _newColor >= 0 ? _newColor : TeamLook.FreeColor(_teams), 0, c => { _newColor = c; _dirty = true; }, true);
         }
         else if (own != null)
         {
@@ -274,6 +281,8 @@ public partial class DiplomacyWindow : Control
             if (leader)
                 Btn(row, own.MembersMayAll ? "Mitglieder dürfen alles: an" : "Mitglieder dürfen alles: aus",
                     () => Send(new DiplomacyCommand("setting", Name: own.MembersMayAll ? "all-off" : "all-on")));
+            ColorRow("Clanfarbe:", TeamLook.PaletteIndex(mine, _teams), mine, // 0.42
+                c => Send(new DiplomacyCommand("color", Name: c.ToString(System.Globalization.CultureInfo.InvariantCulture))), manage);
             var inv = Row();
             foreach (var p in PlayerList.Where(p => p.NetId != Me && TeamOfInfo(p) != mine))
             {

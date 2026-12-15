@@ -39,9 +39,10 @@ public partial class Main
     BackupInfo _pendingRestore;
     int _serverBackups;
 
-    /// <summary>server.json: --config=FILE, else next to the saves folder (user://server.json; tests: their run folder).</summary>
+    /// <summary>server.json: --config=FILE, else in the data folder (0.42), else next to the saves folder (user://server.json; tests: their run folder).</summary>
     string ServerConfigPath() =>
-        _args.Get("config") is { Length: > 0 } c ? Path.GetFullPath(c) : Path.Combine(Path.GetDirectoryName(SaveSystem.Root) ?? ".", ServerConfig.FileName);
+        _args.Get("config") is { Length: > 0 } c ? Path.GetFullPath(c)
+        : Path.Combine(_serverData ?? Path.GetDirectoryName(SaveSystem.Root) ?? ".", ServerConfig.FileName); // 0.42: the server's data folder (MainServerData.cs)
 
     int BackupsKept => _serverConfig?.BackupsKept ?? GameSettings.Current.BackupsKept;
 

@@ -2,6 +2,7 @@
 title Gnomeworks Server
 rem Gnomeworks - dedizierter Server (Windows). Startet Gnomeworks.console.exe ohne Fenster als Server.
 rem   "Server starten.cmd" [--config=C:\pfad\server.json] [--world=Name] [--port=7777] [--no-console] ...
+rem Welten, server.json, Mods und Logs liegen im Ordner "Server" neben dieser Datei (--data-dir=... aendert ihn).
 rem Weitere Schalter: docs/SERVER.md. Stellt ein Admin mit /restore eine Sicherung wieder her, beendet sich der
 rem Server mit Code 75 und dieses Skript startet ihn neu. Strg+C speichert die Welt und beendet den Server.
 rem Fehlt das Spiel neben dieser Datei, laedt das Skript die passende Version von GitHub herunter:
@@ -22,7 +23,7 @@ if not exist "%EXE%" (
   )
 )
 :loop
-"%EXE%" --headless -- --server --no-restart %*
+"%EXE%" --headless -- --server --no-restart "--data-dir=%~dp0Server" %*
 set "CODE=%ERRORLEVEL%"
 if "%CODE%"=="75" (
   echo [start] Sicherung wiederhergestellt - starte den Server neu ...

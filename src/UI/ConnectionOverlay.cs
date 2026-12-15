@@ -16,7 +16,7 @@ public partial class ConnectionOverlay : Control
     /// <summary>"OK" on an error.</summary>
     public event Action Acknowledged;
 
-    enum Mode { Closed, Connecting, Error }
+    enum Mode { Closed, Connecting, Error, Password } // 0.42: Password (ConnectionOverlay.Join42.cs)
 
     readonly Label _title;
     readonly Label _detail;
@@ -183,6 +183,7 @@ public partial class ConnectionOverlay : Control
             c.QueueFree();
         }
         _blocks.Visible = false;
+        HideJoin42(); // 0.42: password row and the extra button (ConnectionOverlay.Join42.cs)
         _panel.CustomMinimumSize = new Vector2(NormalWidth, 0);
         _detail.AddThemeColorOverride("font_color", UiTheme.TextDim);
         _scroll.ScrollVertical = 0;
@@ -204,7 +205,7 @@ public partial class ConnectionOverlay : Control
     public bool HandleCancel()
     {
         if (!Visible) return false;
-        if (_mode == Mode.Connecting) RaiseCancel();
+        if (_mode is Mode.Connecting or Mode.Password) RaiseCancel();
         else RaiseAck();
         return true;
     }
@@ -222,6 +223,7 @@ public partial class ConnectionOverlay : Control
     public override void _Process(double delta)
     {
         using var prof = Gnomeworks.Game.Profiler.Scope("ui"); // 0.15 profiler
+        if (Visible && _mode == Mode.Password) TickPassword(delta); // 0.42 (ConnectionOverlay.Join42.cs)
         if (!Visible || _mode != Mode.Connecting) return;
         _time += delta;
         int n = 1 + (int)(_time / 0.45) % 3;

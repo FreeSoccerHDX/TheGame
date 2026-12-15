@@ -139,7 +139,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
-    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders') }
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders'); 'join42' = @('join42') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -2050,6 +2050,70 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'admin') {
     $manualFiles = @($zips | Where-Object { $_.Name -match '_manuell\.zip$' }).Count
     Add-Result 'admin' 'the server backs up every 6 s and keeps 2 (rotation incl. the shutdown backup); /backup adds a manual one' ($autoLines.Count -ge 3 -and "$lastAuto" -match 'rotating kept 2/2' -and $rotatingFiles -eq 2 -and $manualFiles -ge 1 -and "$aBackup" -match 'ok=True') "$($autoLines.Count) automatic backups, last: $lastAuto | files: $rotatingFiles rotating, $manualFiles manual | $aBackup"
     Test-Errors 'admin' @('adsrv', 'adm', 'usr', 'usr2', 'usr3')
+}
+
+# ---------------------------------------------------------------- 0.42 join with a password, data folder, mod fix
+
+# A dedicated server keeping everything in its data folder (--data-dir, as the start scripts do: server.json, Welten,
+# mods, logs) with a password. Pia types a wrong one, is asked again, types the right one and keeps it; then her
+# guest checks run (line preview, typing, clan colour and banners). Pia again: the saved password, no question. Paul
+# answers nothing and is refused after --password-seconds. Max has an extra mod: "Mods passend machen" switches it off
+# and he joins.
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'join42') {
+    $pport = Get-FreeUdpPort
+    $pjoin = "127.0.0.1:$pport"
+    $pData = Join-Path $RunDir 'pw server\Server'
+    New-Item -ItemType Directory -Force $pData | Out-Null
+    [IO.File]::WriteAllText((Join-Path $pData 'server.json'), '{ "name": "Passwort-Test", "password": "geheim" }', (New-Object Text.UTF8Encoding($false)))
+    [IO.File]::Copy((Write-Settings 'pwsrv_tmp' 'Server' 'f0000000000000000000000000000042'), (Join-Path $pData 'settings.json'), $true)
+    $setPA = Write-Settings 'pwa' 'Pia' 'a0000000000000000000000000000042'
+    $setPC = Write-Settings 'pwc' 'Paul' 'b0000000000000000000000000000042'
+    $setPM = Write-Settings 'mfx' 'Max' 'c0000000000000000000000000000042'
+    $pStop = Join-Path $RunDir 'pw_stop.txt'
+    Start-Game 'pwsrv' @('--server', '--world=PassTest', '--seed=42', '--size=4000', "--port=$pport", '--bind=127.0.0.1', "--data-dir=$pData",
+        "--stop-file=$pStop", '--quit-after=500', '--debug-commands', '--village-sites-only', '--password-seconds=6') -Server | Out-Null
+    $pReady = Wait-Line 'pwsrv' '^\[server\] ready' 90
+    $pFolder = Get-Line 'pwsrv' '^\[server\] data folder: '
+    Add-Result 'join42' 'the server keeps server.json, worlds and logs in its data folder' ([bool]$pReady -and [bool]$pFolder -and (Test-Path (Join-Path $pData 'Welten')) -and (Test-Path (Join-Path $pData 'logs\server.log')) -and [bool](Get-Line 'pwsrv' ('^\[server\] config ' + [regex]::Escape($pData) + '.server\.json: name .Passwort-Test.'))) "$pFolder | Welten: $(Test-Path (Join-Path $pData 'Welten')) | log: $(Test-Path (Join-Path $pData 'logs\server.log'))"
+    if ($pReady) {
+        Start-Game 'pwa' @("--join=$pjoin", '--name=Pia', '--mp-test=pw', '--mp-time=240', "--saves=$RunDir\pwa_saves", "--settings=$setPA", '--password-answers=falsch,geheim', '--password-keep') | Out-Null
+        Start-Game 'pwc' @("--join=$pjoin", '--name=Paul', '--mp-test=reject', '--mp-time=10', "--saves=$RunDir\pwc_saves", "--settings=$setPC") | Out-Null
+        $extraM = Join-Path $RunDir 'mfx_mods\zz_extra'
+        New-Item -ItemType Directory -Force (Join-Path $extraM 'data') | Out-Null
+        [IO.File]::WriteAllText((Join-Path $extraM 'mod.json'), '{"id": "zz.extra", "name": "Extra-Mod", "version": "0.1"}')
+        [IO.File]::WriteAllText((Join-Path $extraM 'data\items.json'), '{"items": [{"id": "item.extra_test", "name": "Testding"}]}')
+        Start-Game 'mfx' @("--join=$pjoin", '--name=Max', '--mp-test=pwb', '--mp-time=60', "--saves=$RunDir\mfx_saves", "--settings=$setPM", '--password=geheim', '--mod-fix-auto', "--mods=$RunDir\mfx_mods") | Out-Null
+        Wait-Exit 'pwc' 150 | Out-Null
+        Wait-Exit 'mfx' 200 | Out-Null
+        Wait-Exit 'pwa' 300 | Out-Null
+        Start-Game 'pwb' @("--join=$pjoin", '--name=Pia', '--mp-test=pwb', '--mp-time=60', "--saves=$RunDir\pwa_saves", "--settings=$setPA") | Out-Null
+        Wait-Exit 'pwb' 200 | Out-Null
+    }
+    [IO.File]::WriteAllText($pStop, 'stop')
+    Wait-Exit 'pwsrv' 90 | Out-Null
+
+    $asks = @(Read-Log 'pwa' | Where-Object { $_ -match '^\[join\] password asked: ' })
+    $aJoin = Get-Line 'pwa' '^\[mp\] joined as'
+    $aSaved = Get-Line 'pwa' '^\[join\] password saved for 127\.0\.0\.1:'
+    $setText = if (Test-Path $setPA) { [IO.File]::ReadAllText($setPA) } else { '' }
+    $srvAsk = @(Read-Log 'pwsrv' | Where-Object { $_ -match "'Pia': password (missing|wrong), asked" })
+    Add-Result 'join42' 'the server asks for the password, a wrong one is asked again, the right one joins and is saved' ($asks.Count -eq 2 -and "$($asks[0])" -match 'wrong=False' -and "$($asks[1])" -match 'wrong=True' -and [bool]$aJoin -and [bool]$aSaved -and $setText -match "127\.0\.0\.1:$pport" -and $srvAsk.Count -eq 2) "asks: $($asks -join ' / ') | $aJoin | $aSaved | settings has it: $($setText -match "127\.0\.0\.1:$pport") | server: $($srvAsk -join ' / ')"
+    $bUse = Get-Line 'pwb' '^\[join\] using the saved password'
+    $bAsk = Get-Line 'pwb' '^\[join\] password asked'
+    $bJoin = Get-Line 'pwb' '^\[mp\] joined as'
+    Add-Result 'join42' 'a saved password joins without a question' ([bool]$bUse -and -not $bAsk -and [bool]$bJoin) "$bUse | asked: $bAsk | $bJoin"
+    $cFail = Get-Line 'pwc' '^\[mp\] join failed'
+    $cSrv = Get-Line 'pwsrv' '^\[server\] #\d+: no password within 6 s, refused'
+    Add-Result 'join42' 'without an answer the server refuses after the waiting time (German text)' ("$cFail" -match 'Zeit f.r das Passwort abgelaufen' -and [bool]$cSrv -and $script:Procs['pwc'].ExitCode -eq 0) "$cFail | $cSrv"
+    $mOffer = Get-Line 'mfx' '^\[join\] mod fix offered: '
+    $mApplied = Get-Line 'mfx' '^\[join\] mod fix applied: '
+    $mJoin = Get-Line 'mfx' '^\[mp\] joined as'
+    Add-Result 'join42' 'an extra mod is switched off by "Mods passend machen" and the join succeeds (password kept)' ("$mOffer" -match 'Extra-Mod. ausschalten' -and [bool]$mApplied -and [bool]$mJoin -and -not (Get-Line 'mfx' '^\[join\] password asked')) "$mOffer | $mApplied | $mJoin"
+    foreach ($check in @('guest line preview', 'typing in the clan name', 'clan founded with colour', 'colour changed to')) {
+        $line = Get-Line 'pwa' ('^\[mp\] join42: ' + $check)
+        Add-Result 'join42' "0.42 guest: $check" ([bool]("$line" -match 'ok=True')) "$line"
+    }
+    Test-Errors 'join42' @('pwsrv', 'pwa', 'pwb', 'pwc', 'mfx')
 }
 
 # ---------------------------------------------------------------- 0.19 player factions and diplomacy (stage 49)

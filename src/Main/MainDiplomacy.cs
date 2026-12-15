@@ -23,6 +23,7 @@ public partial class Main
     {
         session.Teams ??= new TeamStore();
         authority.Teams = session.Teams;
+        TeamLook.Store = session.Teams; // 0.42: clan colours
         string arg = _args.Get("pvp");
         authority.PvpEnabled = arg is "on" or "true" or "1" || (arg is not ("off" or "false" or "0") && save.Config.Pvp == true);
         authority.DiplomacyChanged -= OnDiplomacyChanged;
@@ -58,6 +59,8 @@ public partial class Main
         _hud.Players.Invite = info => _session?.Actions?.Send(new DiplomacyCommand("invite", Player: info.NetId));
         RemotePlayer.ClanOf = info => ClanOfInfo(info);
         if (_teamsWatched != null) _teamsWatched.Changed += OnClansChanged;
+        TeamLook.Store = _session.Teams; // 0.42: clan colours
+        if (TownBanners.Ensure(_world, _session) is { } banners) banners.Multiplayer = () => _net != NetMode.Offline; // 0.42: whose town centre is whose
         UpdateLocalTeam();
         OnClansChanged();
     }
@@ -103,6 +106,7 @@ public partial class Main
         bool first = _shownTeam < 0;
         _shownTeam = team;
         VillageRules.LocalTeam = team;
+        _world?.GetNodeOrNull<TownBanners>("TownBanners")?.MarkDirty(); // 0.42: "Dein Clan" follows
         _hud.Resources.Bind(_session.Village, team);
         if (!first || team != VillageRules.DefaultTeam) GD.Print($"[diplomacy] local team {team} '{_session.Teams.NameOf(team)}'");
     }

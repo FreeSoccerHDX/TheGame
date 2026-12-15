@@ -46,11 +46,13 @@ public sealed class PlayerTeam
     public bool MembersMayAll { get; set; } = true;
     /// <summary>0.30: display names of the members by player id (last seen; for offline members and the host).</summary>
     public Dictionary<string, string> Names { get; set; } = new();
+    /// <summary>0.42: the clan's colour, an index of PlayerPalette (-1 = by id, see Net.TeamLook).</summary>
+    public int Color { get; set; } = -1;
 
     public PlayerTeam Clone() => new()
     {
         Id = Id, Name = Name, Founder = Founder, Members = Members.ToList(), Invites = Invites.ToList(),
-        Requests = (Requests ?? new List<string>()).ToList(), MembersMayAll = MembersMayAll,
+        Requests = (Requests ?? new List<string>()).ToList(), MembersMayAll = MembersMayAll, Color = Color,
         Names = new Dictionary<string, string>(Names ?? new Dictionary<string, string>()),
     };
 }
