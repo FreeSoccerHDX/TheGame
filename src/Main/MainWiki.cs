@@ -1,0 +1,44 @@
+using System.Linq;
+using Godot;
+using Gnomeworks.Game;
+using Gnomeworks.UI;
+
+namespace Gnomeworks;
+
+// 0.42 help wiki in the game flow: the "?" in the top left corner and F1 open WikiWindow; a small "?" above an open
+// building window or the build menu (with a building chosen) opens that building's entry. Tour step "wiki" in TourWiki.cs.
+public partial class Main
+{
+    bool _wikiHooked;
+
+    /// <summary>A game started (BindGameWindows): the help window and its buttons.</summary>
+    void BindWiki()
+    {
+        if (WikiDatabase.All.Count == 0) WikiDatabase.Rebuild(); // data reloaded for a world's mods: entries follow the data
+        var w = WikiWindow.Ensure(_hud);
+        w.Close();
+        w.CanToggle = () => _state == State.Playing && _session != null && !_overlay.IsOpen;
+        w.HideHudButton = () => _hud.Debug.IsOpen;
+        w.Context = WikiContext;
+        if (_wikiHooked) return;
+        _wikiHooked = true;
+        w.TypingChanged += typing =>
+        {
+            if (_world != null && _state == State.Playing) _world.InputEnabled = !typing && !_overlay.IsOpen;
+        };
+    }
+
+    /// <summary>The building of the open building window (or the one chosen in the build menu) and that window's rectangle.</summary>
+    (string Id, Rect2 Rect)? WikiContext()
+    {
+        if (_session == null) return null;
+        string DefOf(long id) => id > 0 ? _session.Buildings.Get(id)?.Def : null;
+        if (VillageWindow.Find(_hud) is { IsOpen: true } v && DefOf(v.BuildingId) is { } a) return (a, v.PanelRect);
+        if (_hud.Storage.IsOpen && DefOf(_hud.Storage.BuildingId) is { } b) return (b, _hud.Storage.PanelRect);
+        if (StationWindow.Find(_hud) is { IsOpen: true } s && DefOf(s.BuildingId) is { } c) return (c, s.PanelRect);
+        if (_hud.GetNodeOrNull<MachineWindow>("Machine") is { IsOpen: true } m && DefOf(m.BuildingId) is { } d) return (d, m.PanelRect);
+        if (TroopWindow.Find(_hud) is { IsOpen: true } t && DefOf(t.BuildingId) is { } e) return (e, t.PanelRect);
+        if (_hud.Build.IsOpen && _hud.Build.Selected is { } sel) return (sel.Id, _hud.Build.PanelRect);
+        return null;
+    }
+}
