@@ -304,3 +304,11 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
 * **Pflanzen:** Art und Wachstum stehen in der gepflanzten Pflanze (`kind`, `growth`).
 * **Weite Wege:** rechnet nur der Server; es wird nichts Neues übertragen.
 * **Tests:** `mp_test.ps1 -Only raids,towns,maptypes,workorders,biomes,intelligence,doors`.
+
+## 0.42 – Protokoll 29
+
+* **Portale:** `PortalCommand` mit optionalem `Name`; `Building.PortalName`.
+* **Signale:** `PingCommand` / `PingEvent` (nur an den eigenen Clan), Höhlentor `CaveGateEvent`.
+* **Beitreten:** `PasswordAskMsg` (`pwask`) fragt nach dem Passwort statt sofort abzulehnen (60 s, 5 Versuche).
+* **Clans:** `PlayerTeam.Color` in `TeamsEvent` und `WorldSnapshot.Teams`; `DiplomacyCommand` Op `color`.
+* **Tests:** `mp_test.ps1 -Only portals42,pings42,cavegate42,ui42c,join42,admin_web`.

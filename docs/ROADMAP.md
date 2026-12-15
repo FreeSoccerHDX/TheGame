@@ -5,7 +5,7 @@ siehe [konzept/Technisches_Spielkonzept_v2.0.md](konzept/Technisches_Spielkonzep
 Jede Phase ist in kleine, einzeln spielbare Stufen zerlegt. Die Datei wird mit jedem Release
 aktualisiert.
 
-**Stand: 52 / 52 Stufen erledigt** (Version 0.41.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
+**Stand: 52 / 52 Stufen erledigt** (Version 0.42.0; Stufen 26 und 27 gestrichen, 51–54 Militär neu) · als Nächstes: **Spieltests und Feinschliff** (Release 1.0 ohne feste Stufe, kommt später von Hand)
 
 Legende: ✅ erledigt · 🔨 in Arbeit · ⬜ offen · ⏭ vorgezogen erledigt · ✖ gestrichen
 
@@ -271,6 +271,15 @@ kämpfen erst in Spielernähe. Soldaten greifen keine Helden an.
 - **Gegner:** Überfälle nach Größe der Kolonie mit Vorwarnung, Ruinen, wachsende und eroberbare Siedlungen.
 - **Oberfläche und Modelle:** Fenster passen auf kleine Bildschirme, Bezahlquelle beim Bauen, Arbeitsbereiche als Kreis, Turmeingänge, ruhige Schatten.
 - **Tests:** melden nur „ALLES OK“ oder die gescheiterten Prüfungen. Protokoll 28.
+
+**0.42 – Spieltest-Runde.** Viele Wünsche aus dem 0.41-Spieltest, Protokoll 29.
+- **Welt:** Büsche geben 0–2 Holz (Reisigbündel entfernt), Höhleneingänge frei von Baumkronen, Planieren bis 32 × 32 m, Regen seltener, Gegner erscheinen außer Sicht (90 m von Gebäuden, 110 m vom Helden).
+- **Portale:** Namen, Entfernungen schon beim Platzieren, Reichweite ausbaubar (400/650/900 m).
+- **Oberfläche:** Linksklick läuft hin und öffnet, Rechtsklick auf Lager öffnet nur, Ziehen in Gebäude, kürzeres Baumenü, Tooltips nach 0,1 s, Untätige-Arbeiter-Symbol, Sägewerk mit Holz-Mindestbestand, Hilfe-Wiki (? oben links, F1).
+- **Karte und Bild:** Karte mit Sitzungs- und Datei-Cache, Rechtsklick auf der Karte schickt Held oder Einheiten, ruhigere Schatten beim Zoomen, Bogenanimation, neue Turmleiter.
+- **Signale und Höhlen:** Ping-Rad auf Q mit Ton und Kartenmarke; Höhlen betreten/verlassen durch kurzes Stehenbleiben, auch in der Ich-Ansicht.
+- **Mehrspieler und Server:** Passwort erst beim Beitreten (speicherbar), Serverdaten im Ordner `Server/` neben dem Startskript, Clanfarben und Fahnen über Dorfzentren, Web-Verwaltung auf 127.0.0.1:7780.
+- **Linux:** Wayland als Standard (X11 wählbar), Prüfsummen für Downloads (`SHA256SUMS`), Speichern bei SIGTERM/Strg+C, Menüeintrag mit Icons und AppStream-Daten, kleinere Laufzeit.
 
 ## Reihenfolge der nächsten Schritte
 
