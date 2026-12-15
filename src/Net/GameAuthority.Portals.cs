@@ -52,8 +52,11 @@ public sealed partial class GameAuthority
     /// <summary>0.37: units walking to a portal (tests).</summary>
     public int PortalWalkers => _portalWalkers.Count;
 
-    /// <summary>0.37: the team's portal range in metres.</summary>
+    /// <summary>0.37: the team's portal range in metres (0.42: of a portal on level 1).</summary>
     public double PortalRange(int team) => PortalRules.Range(Modifier(team, PortalRules.KeyRange));
+
+    /// <summary>0.42: the range of this portal: its team's research and its level.</summary>
+    public double PortalRange(Building portal) => PortalRules.Range(Modifier(VillageRules.TeamOf(portal), PortalRules.KeyRange), portal);
 
     /// <summary>0.37: the fee of one trip for the team (hero or one unit).</summary>
     public List<BuildCost> PortalFee(int team, bool unit = false) => PortalRules.Fee(Modifier(team, PortalRules.KeyFee), unit);
@@ -65,6 +68,7 @@ public sealed partial class GameAuthority
             case PortalCommand c:
                 if (c.Op == "travel") PortalTravel(netId, p, c);
                 else if (c.Op == "bind") PortalBind(netId, c);
+                else if (c.Op == "name") PortalRename(netId, c); // 0.42 (GameAuthority.Portals42.cs)
                 else if (AllowDebugCommands) PortalDebug(netId, c);
                 return true;
             case PlaceBuildingCommand b when b.Def == PortalRules.Portal && BuildingDatabase.Get(b.Def) is { } def

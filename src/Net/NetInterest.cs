@@ -133,5 +133,5 @@ public static class NetInterest
     /// key goes to everybody; other changes (storage, machine, crafting, food, damage) only to the area.
     /// </summary>
     public static string CoarseKey(Building b) => b == null ? "" :
-        FormattableString.Invariant($"{b.Def}|{b.X}|{b.Z}|{b.Rotation}|{b.Level}|{b.Team}|{b.Owner}|{b.Construction.HasValue}|{b.Tier}|{b.Upgrade.HasValue}|{b.PortalHome}"); // 0.37: a portal's Heimportal goes to everybody
+        FormattableString.Invariant($"{b.Def}|{b.X}|{b.Z}|{b.Rotation}|{b.Level}|{b.Team}|{b.Owner}|{b.Construction.HasValue}|{b.Tier}|{b.Upgrade.HasValue}|{b.PortalHome}|{b.PortalName}"); // 0.37: a portal's Heimportal goes to everybody; 0.42: its name too (map, target lists)
 }

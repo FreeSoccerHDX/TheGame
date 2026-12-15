@@ -1249,7 +1249,7 @@
     {
       "id": "building.portal",
       "name": "Portal",
-      "description": "Ein breiter Steinbogen mit leuchtendem Runentor. Ist ein Heimportal gebunden, einfach hineingehen (oder Rechtsklick auf das Portal): Nach kurzem Aufladen geht es los. Linksklick: ein eigenes Portal in Reichweite (400 m) wählen oder das Heimportal binden (immer erreichbar). Eine Reise kostet das Dorflager 100 Nahrung, 10 Stein und 50 Holz, aber erst bei der Abreise; Weggehen oder ein Treffer bricht ab. Forschung macht Reisen billiger und weiter. Ausgewählte Arbeiter und Soldaten: Rechtsklick auf das Portal schickt sie zum Heimportal (je ein Viertel der Gebühr). Nicht in der Nähe feindlicher Dörfer und Banditenlager; Banditen in der Nähe greifen es an und können es zerstören.",
+      "description": "Ein breiter Steinbogen mit leuchtendem Runentor. Ist ein Heimportal gebunden, einfach hineingehen (oder Rechtsklick auf das Portal): Nach kurzem Aufladen geht es los. Linksklick: ein eigenes Portal in Reichweite (400 m, jeder Ausbau +250 m) wählen, das Heimportal binden (immer erreichbar) oder das Portal benennen. Eine Reise kostet das Dorflager 100 Nahrung, 10 Stein und 50 Holz, aber erst bei der Abreise; Weggehen oder ein Treffer bricht ab. Forschung macht Reisen billiger und weiter. Ausgewählte Arbeiter und Soldaten: Rechtsklick auf das Portal schickt sie zum Heimportal (je ein Viertel der Gebühr). Nicht in der Nähe feindlicher Dörfer und Banditenlager; Banditen in der Nähe greifen es an und können es zerstören.",
       "category": "Dorf",
       "age": "age.village",
       "sizeX": 6,

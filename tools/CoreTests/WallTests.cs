@@ -209,7 +209,8 @@ public static class WallTests
             l3 = l3.Where(c => c.Item != IronRules.Bar).ToList();
             Assert.True(l2.All(c => c.Item is "item.wood" or "item.planks" or "item.stone") && l3.All(c => c.Item is "item.wood" or "item.planks" or "item.stone"), $"{def.Id}: stockpile materials only");
             Assert.True(l3.Sum(c => c.Amount) > l2.Sum(c => c.Amount), $"{def.Id}: level 3 dearer");
-            Assert.True(l2.Sum(c => c.Amount) is >= 25 and <= 40 && l3.Sum(c => c.Amount) is >= 55 and <= 80, $"{def.Id}: sane sums ({l2.Sum(c => c.Amount)}, {l3.Sum(c => c.Amount)})");
+            if (!PortalRules.IsPortal(def)) // 0.42: a portal's range is dear (PortalRules.UpgradeCost, PortalTests42)
+                Assert.True(l2.Sum(c => c.Amount) is >= 25 and <= 40 && l3.Sum(c => c.Amount) is >= 55 and <= 80, $"{def.Id}: sane sums ({l2.Sum(c => c.Amount)}, {l3.Sum(c => c.Amount)})");
             Assert.True(Of(l3, "item.planks") > 0 && Of(l3, "item.stone") > 0, $"{def.Id}: level 3 takes planks and stone");
             Assert.True(Of(l3, "item.wood") < Of(l2, "item.wood") || Of(l3, "item.wood") == 0, $"{def.Id}: less raw wood at the higher level");
             if (age == 0) Assert.True(Of(l2, "item.planks") == 0 && Of(l2, "item.wood") > 0, $"{def.Id}: first age: level 2 without planks (no sawmill yet)");

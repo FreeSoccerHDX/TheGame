@@ -20,6 +20,9 @@ namespace Gnomeworks.Game;
 // of NPC factions hostile to the portal's team and wolves within AnimalAttackRadius (never neutral or friendly factions).
 // 0.38: a unit's trip (Unit.PortalTrip) is saved; HomeProblem/UnitTripProblem name why units cannot travel.
 // 0.40: PortalGate.cs (the gate, walking in, the warm-up before a hero's trip).
+// 0.42: a portal has a name (Building.PortalName, PortalCommand "name"; empty = "Portal bei x / z"), its range grows with
+// the building's level ("Ausbau", UpgradeRules: +RangePerLevel per step, own costs UpgradeCost), and the build preview
+// shows how far the other portals are and whether they are in range (PlacementLinks).
 public static class PortalRules
 {
     public const string Portal = "building.portal";
@@ -76,8 +79,33 @@ public static class PortalRules
     /// <summary>A finished portal that works (not a site, not below 20 %).</summary>
     public static bool Ready(Building b) => IsPortal(b) && b.Construction == null && !DefenseRules.Wrecked(b);
 
-    /// <summary>Range in metres with the team's "portal.range" bonus (+ %).</summary>
-    public static double Range(double rangeBonus) => BaseRange * Math.Max(0.1, 1 + rangeBonus / 100.0);
+    /// <summary>
+    /// Range in metres with the team's "portal.range" bonus (+ % of the base range) and, 0.42, the level of the portal
+    /// (<see cref="RangePerLevel"/> per upgrade step; null = level 1).
+    /// </summary>
+    public static double Range(double rangeBonus, Building portal = null) =>
+        BaseRange * Math.Max(0.1, 1 + rangeBonus / 100.0) + UpgradeRules.Tier(portal) * RangePerLevel;
+
+    /// <summary>0.42: metres of range each upgrade step ("Ausbau") adds.</summary>
+    public const double RangePerLevel = 250;
+
+    /// <summary>0.42: materials of the upgrade to <paramref name="toLevel"/> (2 or 3): a portal is dear, level 3 takes iron.</summary>
+    public static List<BuildCost> UpgradeCost(int toLevel)
+    {
+        var list = toLevel <= 2
+            ? new List<BuildCost> { new() { Item = "item.planks", Amount = 40 }, new() { Item = "item.stone", Amount = 60 } }
+            : new List<BuildCost> { new() { Item = "item.planks", Amount = 60 }, new() { Item = "item.stone", Amount = 90 }, new() { Item = IronRules.Bar, Amount = UpgradeBars } };
+        return list;
+    }
+
+    /// <summary>0.42: iron bars of the upgrade to level 3.</summary>
+    public const int UpgradeBars = 10;
+
+    /// <summary>0.42: seconds of work of the upgrade to <paramref name="toLevel"/>.</summary>
+    public static float UpgradeSeconds(int toLevel) => toLevel <= 2 ? 30f : 45f;
+
+    /// <summary>0.42: "Reichweite +250 m" (the upgrade table: what the next level brings).</summary>
+    public static string UpgradeEffect => $"Reichweite +{RangePerLevel:0} m";
 
     /// <summary>Factor of the fee with the team's "portal.fee" change (% , negative = cheaper), at least <see cref="MinFeeShare"/>.</summary>
     public static double FeeFactor(double feeChange) => Math.Max(MinFeeShare, 1 + feeChange / 100.0);
@@ -217,10 +245,78 @@ public static class PortalRules
         return null;
     }
 
-    /// <summary>Short name of a portal for lists: "Portal bei 120 / -40".</summary>
+    /// <summary>Short name of a portal for lists: its name (0.42), else "Portal bei 120 / -40".</summary>
     public static string Label(Building b)
+    {
+        if (!string.IsNullOrEmpty(b?.PortalName)) return b.PortalName;
+        return PlaceLabel(b);
+    }
+
+    /// <summary>0.42: "Portal bei 120 / -40" (the default name, also the hint under a given name).</summary>
+    public static string PlaceLabel(Building b)
     {
         var f = b.GetFootprint();
         return $"Portal bei {Math.Round(f.CenterX):0} / {Math.Round(f.CenterZ):0}";
+    }
+
+    // ---------------------------------------------------------------- 0.42 names
+
+    /// <summary>0.42: longest portal name.</summary>
+    public const int MaxNameLength = 24;
+    public const string TextNameHint = "Name des Portals";
+
+    /// <summary>0.42: trimmed name without control characters, at most <see cref="MaxNameLength"/> characters; "" = no name.</summary>
+    public static string CleanName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "";
+        var s = new string(name.Where(ch => !char.IsControl(ch)).ToArray()).Trim();
+        while (s.Contains("  ")) s = s.Replace("  ", " ");
+        return s.Length > MaxNameLength ? s[..MaxNameLength].TrimEnd() : s;
+    }
+
+    // ---------------------------------------------------------------- 0.42 placement preview
+
+    /// <summary>0.42: how a portal about to be placed relates to an existing one.</summary>
+    public enum LinkState { Both, OnlyThere, TooFar }
+
+    /// <summary>0.42: one existing portal seen from a portal about to be placed.</summary>
+    public readonly record struct PlacementLink(Building Portal, double Distance, LinkState State);
+
+    /// <summary>
+    /// 0.42: the other portals the traveller may use, nearest first (at most <paramref name="max"/>), seen from a new portal
+    /// on <paramref name="f"/> with range <paramref name="newRange"/> (level 1): Both = in range both ways, OnlyThere = only
+    /// the other (upgraded) one reaches this far, TooFar = neither. <paramref name="rangeOf"/> = the range of an existing portal.
+    /// </summary>
+    public static List<PlacementLink> PlacementLinks(Footprint f, IEnumerable<Building> all, double newRange, Func<Building, double> rangeOf,
+        Func<int, bool> mayUse, int max = 4)
+    {
+        var list = new List<PlacementLink>();
+        foreach (var b in all ?? Enumerable.Empty<Building>())
+        {
+            if (!IsPortal(b) || !mayUse(VillageRules.TeamOf(b))) continue;
+            var bf = b.GetFootprint();
+            double dx = bf.CenterX - f.CenterX, dz = bf.CenterZ - f.CenterZ, d = Math.Sqrt(dx * dx + dz * dz);
+            var state = d <= newRange + 1e-6 ? LinkState.Both : d <= rangeOf(b) + 1e-6 ? LinkState.OnlyThere : LinkState.TooFar;
+            list.Add(new PlacementLink(b, d, state));
+        }
+        return list.OrderBy(l => l.Distance).ThenBy(l => l.Portal.Id).Take(Math.Max(0, max)).ToList();
+    }
+
+    public const string TextLinkBoth = "in Reichweite";
+    public const string TextLinkThere = "nur von dort erreichbar";
+    public const string TextLinkFar = "zu weit";
+
+    public static string LinkText(LinkState s) => s switch { LinkState.Both => TextLinkBoth, LinkState.OnlyThere => TextLinkThere, _ => TextLinkFar };
+
+    /// <summary>
+    /// 0.42: the text at the cursor while placing a portal: "Reichweite 400 m" and one line per nearest portal
+    /// ("Waldsee: 320 m – in Reichweite"); with none "Erstes Portal – Reichweite 400 m".
+    /// </summary>
+    public static string PlacementText(IReadOnlyList<PlacementLink> links, double newRange)
+    {
+        if (links == null || links.Count == 0) return $"Erstes Portal – Reichweite {Math.Round(newRange):0} m";
+        var lines = new List<string> { $"Portal-Reichweite {Math.Round(newRange):0} m (Ausbau: mehr)" };
+        foreach (var l in links) lines.Add($"{Label(l.Portal)}: {Math.Round(l.Distance):0} m – {LinkText(l.State)}");
+        return string.Join("\n", lines);
     }
 }
