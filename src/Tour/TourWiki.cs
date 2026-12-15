@@ -84,7 +84,11 @@ public partial class Main
             bool esc = await WaitFor(() => !w.IsOpen, 3);
             GD.Print($"[auto] wiki: Förster und Holzfäller: picture {picture}, links [{string.Join(", ", links)}], click on Holzfällerhütte {clicked} (cost shown {generated}), back {back}, Esc {esc} ok={picture && links.Contains(ForestryRules.WoodcutterHut) && clicked && generated && back && esc}");
 
-            // 4) The small "?" over a building window.
+            // 4) The small "?" over a building window. The hero stands at the town centre: out of reach its window closes
+            // by itself (VillageWindow, 0.40), e.g. after step "buildingui" left him at the sawmill.
+            var tcf = tc.GetFootprint();
+            _world.TeleportPlayer(tcf.CenterX, tcf.Z0 + tcf.D + 1.2);
+            await Frames(2);
             OpenBuildingWindow(tc, BuildingDatabase.Get(tc.Def));
             bool ctx = await WaitFor(() => w.ContextId == VillageRules.TownCenter, 3);
             var ctxRect = w.ContextButtonRect;

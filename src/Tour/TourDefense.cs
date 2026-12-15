@@ -234,6 +234,7 @@ public partial class Main
             TopUp(60);
             menu.Open();
             menu.Select(gateDef.Id);
+            menu.SetRotation(0); // along the south side: the menu keeps the last turn (e.g. step "mine" turned it to its cliff)
             await Frames(2);
             string gateProblem = menu.PlaceAt(cx - 1, z0);
             await Frames(3);
