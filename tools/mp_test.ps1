@@ -691,6 +691,12 @@ function Test-BuildingUi([string]$name, [string]$label, [string]$observer, [stri
     if ("$f" -match 'forester #(\d+) ') {
         $fid = $Matches[1]
         $st = Get-Line $observer "^\[mp\] building[~=] #$fid (.* )?storage=.*sapling_(broadleaf|conifer)"
+        if (-not $st -and $JoinedLater) {
+            # 0.42: the forester may have planted them before the late join: then the snapshot shows them in the ground.
+            $planted = Get-Line $name '^\[mp\] forest~ \S+ sapling at .* broadleaf'
+            $ground = Get-Line $observer '^\[mp\] forest= \S+ sapling at .* broadleaf'
+            if ($planted -and $ground) { $st = "planted before the join: $ground" }
+        }
         Add-Result 'buildingui' "$observerLabel sees the saplings in ${label}'s forester" ([bool]$st) "$st"
     } else { Add-Result 'buildingui' "$observerLabel sees the saplings in ${label}'s forester" $false "no forester line: $f" }
 }
@@ -1039,10 +1045,24 @@ function Test-Economy40([string]$name, [string]$label, [string[]]$others, [strin
     Add-Result 'economy40' "$label orders many upgrades at once: research needed, paid by the store, the rest waits (0.40)" ([bool]("$many" -match 'ok=True')) "$many"
     $l1 = Get-Line $late '^\[mp\] economy40[=~] #\d+ engine order=sticks,coal,charcoal,wood off=item\.coal reserve=125'
     $l2 = Get-Line $late '^\[mp\] economy40[=~] #\d+ mill upgrade=True waits=True'
+    # 0.42: in a long shard the waiting ones get their turn before the late join (nobody builds the running ones:
+    # CollectiveRules.StallSeconds, or more workers from later steps). Then the owner's last view has none waiting
+    # and the late joiner / the save must show the released upgrades instead.
+    $lastWait = @{}
+    foreach ($l in @(Read-Log $name | Where-Object { $_ -match '^\[mp\] economy40~ #(\d+) mill upgrade=True waits=(True|False)' })) {
+        if ("$l" -match '#(\d+) mill upgrade=True waits=(True|False)') { $lastWait[$Matches[1]] = $Matches[2] }
+    }
+    $released = $lastWait.Count -gt 0 -and -not ($lastWait.Values -contains 'True')
+    if (-not $l2 -and $released) {
+        $up = Get-Line $late '^\[mp\] economy40[=~] #\d+ mill upgrade=True waits=False'
+        if ($up) { $l2 = "released before the join: $up" }
+    }
     Add-Result 'economy40' 'a player who joins later sees the engine settings and the waiting upgrades (0.40)' ([bool]($l1 -and $l2)) "$l1 | $l2"
     $file = if ($world) { Join-Path $world.FullName 'entities/buildings.json' } else { '' }
     $json = if ($file -and (Test-Path $file)) { [IO.File]::ReadAllText($file) } else { '' }
-    Add-Result 'economy40' 'the server saves the waiting upgrades (0.40)' ([bool]($json -match '"UpgradeQueue"\s*:\s*\d+')) "$file"
+    $saved = $json -match '"UpgradeQueue"\s*:\s*\d+'
+    if (-not $saved -and $released) { $saved = $json -match '"building\.mill"[^{}]*"upgrade"\s*:\s*\d' } # the released upgrades are saved
+    Add-Result 'economy40' 'the server saves the waiting upgrades (0.40)' ([bool]$saved) "$file"
 }
 
 # Biomes (Main.MpBiomes): a sapling planted in the savanna arrives as a slow umbrella tree, the desert refuses one.

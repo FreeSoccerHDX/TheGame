@@ -589,6 +589,16 @@ public partial class Main
             }
             long sid = smith.Id;
             var f = smith.GetFootprint();
+            // 0.42: earlier groups can leave the hero 200 m from the village store; the carrier then needs minutes for the wood.
+            int team = VillageRules.TeamOf(smith);
+            bool storeNear = _session.Buildings.All.Any(b => VillageRules.TeamOf(b) == team && b.Construction == null
+                && VillageRules.IsDropOff(BuildingDatabase.Get(b.Def)) && b.GetFootprint().DistanceTo(f.CenterX, f.CenterZ) < 40);
+            if (!storeNear && Spot38(BuildingDatabase.Get(VillageRules.Storehouse), s.X + 8, s.Z - 6, 1) is { } ss)
+            {
+                _session.Actions.Send(new DebugTroopsCommand("building", VillageRules.Storehouse, ss.X, ss.Z));
+                await WaitFor(() => !InGame || _session.Buildings.All.Any(b => b.Def == VillageRules.Storehouse && b.X == ss.X && b.Z == ss.Z), 8);
+                if (!InGame) return;
+            }
             var known = _session.Units.All.Select(u => u.Id).ToHashSet();
             _session.Actions.Send(new DebugSpawnWorkersCommand(2, f.CenterX, f.Z0 - 3));
             _session.Actions.Send(new DebugGrantCommand("item.wood", 30));
