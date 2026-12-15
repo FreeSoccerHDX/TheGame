@@ -139,6 +139,7 @@ public static class Program
         PortalTests.Register(Add); // 0.37: portals (travel, Heimportal, fee, range, placement, units, bandits)
         PortalTests38.Register(Add); // 0.38: portal trips saved, edge cases, raiders and wolves attack portals
         PortalTests40.Register(Add); // 0.40: portals 6×3 (migration), walk-in, warm-up, arrival in front of the gate
+        PortalTests42.Register(Add); // 0.42: portal names, levels (range), placement distances
         Windows36Tests.Register(Add); // 0.36: items into a worker, "Rausholen" from buildings
         Combat36Tests.Register(Add); // 0.36: arrows hurt on arrival, walls block archers, safe respawn, spear reach, rams out of walls
         Economy40Tests.Register(Add); // 0.40: goods of a tear-down, fuels of the steam engine, mine focus, collective upgrades

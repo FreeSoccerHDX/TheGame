@@ -50,7 +50,7 @@ public sealed partial class GameAuthority
         int team = VillageRules.TeamOf(from);
         if (!MayUsePortalTeam(netId, team)) return PortalRules.TextNotOwn;
         if (!PortalRules.Ready(from)) return from.Construction == null ? string.Format(DefenseRules.TextWreckedRefused, "Das Portal") : PortalRules.TextNotReady;
-        if (PortalRules.TargetProblem(from, to, PortalRange(team), t => MayUsePortalTeam(netId, t)) is { } problem) return problem;
+        if (PortalRules.TargetProblem(from, to, PortalRange(from), t => MayUsePortalTeam(netId, t)) is { } problem) return problem;
         if (Village == null) return null;
         string missing = PayRules.MissingList(PortalFee(team), PayFrom(team, p));
         return missing.Length > 0 ? string.Format(PortalRules.TextMissing, missing) : null;

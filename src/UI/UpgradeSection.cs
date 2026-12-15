@@ -117,7 +117,8 @@ public partial class UpgradeSection : PanelContainer
         {
             _detail.Text = _detailPlain = $"{UpgradeRules.TextMaxLevel}.\n" + (def.WorkerSlots > 0 && !GeneratorRules.UpgradesEfficiency(def) ? $"Arbeiter: {UpgradeRules.WorkerSlots(b, def)}" : GeneratorRules.UpgradesEfficiency(def) ? $"Leistung: {GeneratorRules.Output(b, def):0} kW" : "") // 0.32: generator
                 + (ForestryRules.AreaMovable(def.Id) ? $"{(def.WorkerSlots > 0 ? " · " : "")}Arbeitsbereich bis {ForestryRules.MaxAreaRadius(b, def):0} m" : "") // 0.38
-                + (def.StorageSlots > 0 ? $" · Lagerplätze: {UpgradeRules.StorageSlots(b, def)}" : "");
+                + (def.StorageSlots > 0 ? $" · Lagerplätze: {UpgradeRules.StorageSlots(b, def)}" : "")
+                + (PortalRules.IsPortal(def) ? $"Reichweite +{UpgradeRules.Tier(b) * PortalRules.RangePerLevel:0} m durch den Ausbau" : ""); // 0.42
             _upgrade.Visible = false;
             return;
         }

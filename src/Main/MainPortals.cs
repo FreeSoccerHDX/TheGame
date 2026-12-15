@@ -27,6 +27,7 @@ public partial class Main
         var window = PortalWindow.Ensure(_hud, _session);
         window.HeroPosition = () => _world?.Player is { } p ? (p.WorldX, p.WorldZ) : null;
         _hud.Build.ExtraProblem = PortalPreviewProblem;
+        BindPortals42(); // 0.42: placement distances, map names, name field (MainPortals42.cs)
     }
 
     /// <summary>The build preview: a portal near an NPC settlement, a camp or a clan at war is refused like on the server.</summary>

@@ -925,8 +925,9 @@ public sealed record StockHistoryCommand(string Item, int Minutes) : GameCommand
 /// portal site BuildingId, "debug-place" puts a finished portal of the sender's team at cell (X, Z) if it may stand there;
 /// 0.38: "debug-raider" spawns a raider of NPC faction Target next to portal BuildingId, "debug-reload" puts the units
 /// through a save and a load (walkers forgotten, rebuilt from Unit.PortalTrip).
+/// 0.42: Op "name" = Name becomes the name of portal BuildingId (PortalRules.CleanName; empty = none).
 /// </summary>
-public sealed record PortalCommand(string Op, long BuildingId, long Target = 0, int X = 0, int Z = 0) : GameCommand;
+public sealed record PortalCommand(string Op, long BuildingId, long Target = 0, int X = 0, int Z = 0, string Name = null) : GameCommand; // 0.42: Name for "name"
 /// <summary>
 /// 0.37 to everybody: hero NetId (0 = a unit) or unit UnitId went through portal From to portal To and stands at (X, Z) now.
 /// The traveller's own client moves its figure there; every client shows the flash at both portals.

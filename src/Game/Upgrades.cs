@@ -34,7 +34,8 @@ public static class UpgradeRules
     /// <summary>A single work building (workers employed there; no wall, tower, field or pasture).</summary>
     public static bool CanUpgrade(BuildingDef def) =>
         def != null && ((def.WorkerSlots > 0 && (def.Defense == null || DefenseRules.IsTower(def)) && !(def.StepHeight > 0) && def.Role == null) // 0.31: watchtowers too
-            || GeneratorRules.UpgradesEfficiency(def)); // 0.32: the Holzgenerator (more kW, longer burn per log)
+            || GeneratorRules.UpgradesEfficiency(def) // 0.32: the Holzgenerator (more kW, longer burn per log)
+            || PortalRules.IsPortal(def)); // 0.42: a portal's range
 
     /// <summary>Upgrade steps done (0..MaxLevel-1).</summary>
     public static int Tier(Building b) => Math.Clamp(b?.Tier ?? 0, 0, MaxLevel - 1);
@@ -70,6 +71,7 @@ public static class UpgradeRules
     /// </summary>
     public static List<BuildCost> Cost(BuildingDef def, int toLevel)
     {
+        if (PortalRules.IsPortal(def)) return PortalRules.UpgradeCost(toLevel); // 0.42
         int step = Math.Clamp(toLevel - 1, 1, MaxLevel - 1);
         int age = AgeOf(def);
         var list = new List<BuildCost>();
@@ -102,6 +104,7 @@ public static class UpgradeRules
     public static int IronBars(BuildingDef def, int toLevel)
     {
         if (toLevel < MaxLevel) return 0;
+        if (PortalRules.IsPortal(def)) return PortalRules.UpgradeBars; // 0.42
         int age = AgeOf(def);
         return age <= 0 ? 4 : age == 1 ? 6 : 8;
     }
@@ -119,7 +122,7 @@ public static class UpgradeRules
     };
 
     /// <summary>Seconds of work of the upgrade to <paramref name="toLevel"/> (a short construction).</summary>
-    public static float Seconds(BuildingDef def, int toLevel) => toLevel <= 2 ? 15f : 25f;
+    public static float Seconds(BuildingDef def, int toLevel) => PortalRules.IsPortal(def) ? PortalRules.UpgradeSeconds(toLevel) : toLevel <= 2 ? 15f : 25f; // 0.42: portals take longer
 
     /// <summary>Progress 0..1 of the running upgrade (0 = none).</summary>
     public static double Progress(Building b, BuildingDef def)
@@ -147,6 +150,7 @@ public static class UpgradeRules
     {
         if (b == null || def == null || Level(b) >= MaxLevel) return "";
         var next = new Building { Def = b.Def, Tier = Tier(b) + 1 };
+        if (PortalRules.IsPortal(def)) return PortalRules.UpgradeEffect; // 0.42: only the range grows
         string text = GeneratorRules.UpgradesEfficiency(def) ? GeneratorRules.EffectText(b, def, next) // 0.33: steam engine too
             : def.WorkerSlots > 0 ? $"{(DefenseRules.IsTower(def) ? "Schützen" : "Arbeiter")} {WorkerSlots(b, def)} → {WorkerSlots(next, def)}" : GeneratorRules.EffectText(b, def, next); // 0.31: tower archers; 0.32: generator
         if (def.StorageSlots > 0) text += $" · Lagerplätze {StorageSlots(b, def)} → {StorageSlots(next, def)}";

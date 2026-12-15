@@ -348,6 +348,9 @@ public sealed class Building
     /// <summary>0.37: the bound "Heimportal" of a portal (building id; 0 = none); PortalRules.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public long PortalHome { get; set; }
+    /// <summary>0.42: the name the players gave a portal (PortalRules.CleanName); null = none ("Portal bei x / z").</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string PortalName { get; set; }
 
     /// <summary>0.39: the player's fuel order of a Schmelze (item ids); null = default order. See SmeltRules.OrderOf.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -410,6 +413,7 @@ public sealed class Building
         Ore = Ore, // 0.36
         OreShare = OreShare,
         PortalHome = PortalHome, // 0.37
+        PortalName = PortalName, // 0.42
         FuelOrder = FuelOrder == null ? null : new List<string>(FuelOrder), // 0.39
         WoodReserve = WoodReserve,
         Rebuilt = Rebuilt,

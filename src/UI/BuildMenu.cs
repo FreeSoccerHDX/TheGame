@@ -204,6 +204,8 @@ public partial class BuildMenu : Control
         if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null) && VeinHere() is { } vein)
             text = text == null ? VeinRules.Text(vein.Kind, vein.Share) : $"{text}\n{VeinRules.Text(vein.Kind, vein.Share)}"; // 0.34: the ore (iron or coal) of a mine at this spot, at the cursor
         if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null) && FishHere() is { } fish) text = text == null ? fish : $"{text}\n{fish}"; // 0.40: what the water there yields
+        if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null) && PreviewFootprint is { } pf && ExtraHint?.Invoke(_selected, pf) is { } extraHint)
+            text = text == null ? extraHint : $"{text}\n{extraHint}"; // 0.42: e.g. how far the other portals are (MainPortals42.cs)
         text ??= LinePayHint(); // what the drawn line costs and who pays it (BuildMenuLayout.cs)
         if (preview && (PointerOverride != null || GetViewport().GuiGetHoveredControl() == null) && GroundHere(out bool poor) is { } ground) // forester, field, well
         {
@@ -249,6 +251,12 @@ public partial class BuildMenu : Control
     public Func<BuildingDef, string> LockOf { get; set; }
     /// <summary>0.37: another reason the building may not stand on this footprint (null = none; Main sets it).</summary>
     public Func<BuildingDef, Footprint, string> ExtraProblem { get; set; }
+    /// <summary>0.42: an info line at the cursor for the previewed footprint (null = none; Main sets it).</summary>
+    public Func<BuildingDef, Footprint, string> ExtraHint { get; set; }
+    /// <summary>0.42: the footprint of the previewed building while placing one (null = none).</summary>
+    public Footprint? PreviewFootprint => Visible && Current == Mode.Place && _hasCell && _selected != null ? Footprint.Of(_selected, _cellX, _cellZ, _rotation) : null;
+    /// <summary>0.42: the building type being placed (null = none).</summary>
+    public BuildingDef PlacingDef => Visible && Current == Mode.Place ? _selected : null;
     /// <summary>0.34 "Gedankenlenkung" researched (set by Main): placing and tearing down without the hero's reach.</summary>
     public Func<bool> NoReachLimit { get; set; }
     bool Remote => NoReachLimit?.Invoke() == true;

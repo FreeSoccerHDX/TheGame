@@ -15,16 +15,22 @@ namespace Gnomeworks.UI;
 /// Sends PortalCommand; the server checks everything. Closes on Esc, when the hero walks away or when a trip starts
 /// (0.40: it warms up first, GameAuthority.PortalGate.cs).
 /// Created by Main.BindPortals as child "Portal" of the HUD.
+/// 0.42: a name field ("Umbenennen", PortalCommand "name"; the server's name shows in every list and on the map) and the
+/// "Ausbau" part (UpgradeSection): each level adds PortalRules.RangePerLevel metres of range.
 /// </summary>
 public partial class PortalWindow : Control
 {
-    const int ListHeight = 300;
+    const int ListHeight = 190;
 
     readonly PanelContainer _panel;
     readonly Label _title, _info, _homeLine, _hint, _empty;
     readonly GridContainer _fee;
     readonly VBoxContainer _rows;
     readonly Button _homeTravel;
+    readonly LineEdit _nameEdit; // 0.42
+    readonly Button _rename;
+    readonly UpgradeSection _upgrade = new(); // 0.42: the range grows with the level
+    string _shownName;
     WorldSession _session;
     double _refresh;
     string _rowsKey = "";
@@ -38,6 +44,12 @@ public partial class PortalWindow : Control
     public Rect2 PanelRect => IsOpen ? _panel.GetGlobalRect() : new Rect2();
     /// <summary>The last command the window sent (tests).</summary>
     public PortalCommand LastSent { get; private set; }
+    /// <summary>0.42: the name field (tests).</summary>
+    public LineEdit NameEdit => _nameEdit;
+    /// <summary>0.42: the "Ausbau" part (tests).</summary>
+    public UpgradeSection Upgrade => _upgrade;
+    /// <summary>0.42: true while the name field has the keyboard (Main stops the hero's keys meanwhile).</summary>
+    public event Action<bool> Typing;
 
     public static PortalWindow Find(Control hud) => hud?.GetNodeOrNull<PortalWindow>("Portal");
 
@@ -84,6 +96,24 @@ public partial class PortalWindow : Control
         _info = CraftingStyle.Text("", 14, UiTheme.TextDim);
         col.AddChild(_info);
 
+        // 0.42: the name, for every player of the village or clan (lists, map).
+        var nameRow = CraftingStyle.Quiet(UiTheme.HBox(8));
+        col.AddChild(nameRow);
+        _nameEdit = new LineEdit { Name = "NameEdit", PlaceholderText = PortalRules.TextNameHint, MaxLength = PortalRules.MaxNameLength, CustomMinimumSize = new Vector2(0, 34) };
+        _nameEdit.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _nameEdit.TooltipText = $"Name des Portals (bis {PortalRules.MaxNameLength} Zeichen)\nErscheint in den Ziellisten aller Portale und auf der Karte.\nLeer = „Portal bei x / z“.";
+        _nameEdit.TextSubmitted += t => { Rename(t); _nameEdit.ReleaseFocus(); };
+        _nameEdit.FocusEntered += () => Typing?.Invoke(true);
+        _nameEdit.FocusExited += () => Typing?.Invoke(false);
+        nameRow.AddChild(_nameEdit);
+        _rename = UiTheme.Button("Umbenennen", 130, 34, 14);
+        _rename.Name = "Rename";
+        _rename.FocusMode = FocusModeEnum.None;
+        _rename.TooltipText = "Umbenennen\nDen Namen aus dem Feld übernehmen (auch Enter).";
+        _rename.Pressed += () => { Rename(_nameEdit.Text); _nameEdit.ReleaseFocus(); };
+        nameRow.AddChild(_rename);
+        col.AddChild(_upgrade);
+
         col.AddChild(Caption("Kosten je Reise, fällig bei der Abreise (Dorflager, dann Rucksack)"));
         _fee = UiTables.CostRows(Array.Empty<BuildCost>(), null, 14);
         _fee.TooltipText = "Kosten einer Reise des Helden\nNahrung zählt jedes Essen nach seinem Nahrungswert.\nGrün: genug im Dorflager, rot: fehlt (vorhanden/nötig).\nForschung im Dorfzentrum und im Labor macht Reisen billiger.";
@@ -125,7 +155,7 @@ public partial class PortalWindow : Control
 
     int Team => _session?.Buildings?.Get(PortalId) is { } b ? VillageRules.TeamOf(b) : VillageRules.LocalTeam;
     bool MayUse(int team) => team == VillageRules.LocalTeam;
-    double Range => PortalRules.Range(_session?.Tech?.Modifier(Team, PortalRules.KeyRange) ?? 0);
+    double Range => PortalRules.Range(_session?.Tech?.Modifier(Team, PortalRules.KeyRange) ?? 0, _session?.Buildings?.Get(PortalId)); // 0.42: with its level
     List<BuildCost> Fee => PortalRules.Fee(_session?.Tech?.Modifier(Team, PortalRules.KeyFee) ?? 0);
     PaySource Purse => PaySource.Of(_session?.Village, Team, _session?.Inventory); // 0.39: stockpile, then backpack
     int Stock(string key) => Purse.Have(key);
@@ -137,14 +167,17 @@ public partial class PortalWindow : Control
         if (!PortalRules.IsPortal(b)) return;
         PortalId = portalId;
         _rowsKey = "";
+        _shownName = null;
         Visible = true;
         Refresh();
+        _upgrade.Show(b, _session); // 0.42: then it refreshes itself
         Core.AudioManager.Play(Core.Sfx.InventoryOpen);
     }
 
     public void Close()
     {
         if (!Visible) return;
+        if (_nameEdit.HasFocus()) _nameEdit.ReleaseFocus();
         Visible = false;
         PortalId = 0;
         Core.AudioManager.Play(Core.Sfx.InventoryClose);
@@ -166,6 +199,14 @@ public partial class PortalWindow : Control
         _session.Actions.Send(LastSent);
     }
 
+    /// <summary>0.42: sends "name" (empty = back to "Portal bei x / z"); the server cleans it.</summary>
+    public void Rename(string name)
+    {
+        if (!Visible || PortalId == 0 || _session?.Actions == null) return;
+        LastSent = new PortalCommand("name", PortalId, Name: PortalRules.CleanName(name));
+        _session.Actions.Send(LastSent);
+    }
+
     void Refresh()
     {
         var from = _session?.Buildings?.Get(PortalId);
@@ -177,7 +218,16 @@ public partial class PortalWindow : Control
         var ff = from.GetFootprint();
         double range = Range;
         _title.Text = PortalRules.Label(from);
-        _info.Text = $"Reichweite {UiTheme.Number(range)} m · das Heimportal ist immer erreichbar";
+        if (_shownName != (from.PortalName ?? "") && !_nameEdit.HasFocus()) // 0.42: the server's name, unless she is typing
+        {
+            _shownName = from.PortalName ?? "";
+            _nameEdit.Text = _shownName;
+        }
+        int level = UpgradeRules.Level(from);
+        _info.Text = (string.IsNullOrEmpty(from.PortalName) ? "" : PortalRules.PlaceLabel(from) + " · ")
+            + $"Stufe {level} / {UpgradeRules.MaxLevel} · Reichweite {UiTheme.Number(range)} m"
+            + (level < UpgradeRules.MaxLevel ? $" (Stufe {level + 1}: {UiTheme.Number(range + PortalRules.RangePerLevel)} m)" : "")
+            + " · das Heimportal ist immer erreichbar";
         var fee = Fee;
         UiTables.Fill(_fee, TableRules.CostRows(fee, Stock));
         bool affordable = PortalRules.Missing(fee, Stock).Length == 0;
@@ -197,7 +247,7 @@ public partial class PortalWindow : Control
 
         var all = _session.Buildings.All.Where(b => PortalRules.IsPortal(b) && b.Id != from.Id && MayUse(VillageRules.TeamOf(b)))
             .Select(b => (B: b, D: PortalRules.Distance(from, b))).OrderBy(t => t.D).ThenBy(t => t.B.Id).ToList();
-        string key = $"{from.Id}|{from.PortalHome}|{affordable}|{Math.Round(range)}|" + string.Join(",", all.Select(t => $"{t.B.Id}:{PortalRules.TargetProblem(from, t.B, range, MayUse) ?? ""}"));
+        string key = $"{from.Id}|{PortalRules.Label(from)}|{UpgradeRules.Level(from)}|{from.PortalHome}|{affordable}|{Math.Round(range)}|" + string.Join(",", all.Select(t => $"{t.B.Id}:{PortalRules.Label(t.B)}:{PortalRules.TargetProblem(from, t.B, range, MayUse) ?? ""}"));
         if (key == _rowsKey) return; // unchanged: keep the buttons (hover, tooltips)
         _rowsKey = key;
         foreach (var child in _rows.GetChildren())
