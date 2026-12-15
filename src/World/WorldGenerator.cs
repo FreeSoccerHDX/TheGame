@@ -497,10 +497,28 @@ public sealed partial class WorldGenerator
     internal double GroveNoise(double x, double z) => _grove.Fbm(x * 0.0065, z * 0.0065, 3);
 
     /// <summary>Slope (1 - normal.y) from central differences over <paramref name="step"/> metres.</summary>
-    public float SlopeAt(double x, double z, double step = 2.0)
+    public float SlopeAt(double x, double z, double step = 2.0) => Slope(Height, x, z, step);
+
+    /// <summary>
+    /// 0.42: height for the placement of nature (trees, bushes, rocks): <see cref="Height"/> without the player's edits.
+    /// Levelling or a ramp must not make a tree appear or vanish (the slope decided it): the host's resource nodes were
+    /// already known, the client's tile showed a new tree nobody could fell until the world was loaded again.
+    /// </summary>
+    public float NatureHeight(double x, double z)
     {
-        float hl = Height(x - step, z), hr = Height(x + step, z);
-        float hd = Height(x, z - step), hu = Height(x, z + step);
+        if (Caves != null && Caves.TryHeight(x, z, out float cave)) return cave;
+        float h = BaseHeight(x, z);
+        if (Caves != null) h = Caves.ShapeHeight(x, z, h);
+        return Frozen(x, z, h);
+    }
+
+    /// <summary>0.42: slope of <see cref="NatureHeight"/> (placement of nature).</summary>
+    public float NatureSlopeAt(double x, double z, double step = 2.0) => Slope(NatureHeight, x, z, step);
+
+    static float Slope(Func<double, double, float> height, double x, double z, double step)
+    {
+        float hl = height(x - step, z), hr = height(x + step, z);
+        float hd = height(x, z - step), hu = height(x, z + step);
         double nx = hl - hr, ny = 2.0 * step, nz = hd - hu;
         return (float)(1.0 - ny / Math.Sqrt(nx * nx + ny * ny + nz * nz));
     }

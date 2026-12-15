@@ -125,6 +125,7 @@ public partial class RiderModel : TroopModelBase
         Beard = new(0.88f, 0.86f, 0.82f);
 
     Node3D _horse, _neck, _tail, _rider, _armR;
+    float _tailPhase;
     readonly Node3D[] _legs = new Node3D[4];
 
     public override float Height => 2.25f;
@@ -198,7 +199,8 @@ public partial class RiderModel : TroopModelBase
         _horse.Position = new Vector3(0f, 1.0f + bob, 0f);
         _horse.Rotation = new Vector3(s * 0.05f * Move, 0f, 0f);
         _neck.Rotation = new Vector3(-c * 0.12f * Move + 0.04f * Mathf.Sin(Time * 1.1f) * (1f - Move), 0f, 0f);
-        _tail.Rotation = new Vector3(0.5f * Move, 0.25f * Mathf.Sin(Time * (1.5f + 4f * Move)), 0f);
+        _tailPhase = (_tailPhase + dt * (1.5f + 4f * Move)) % Mathf.Tau; // 0.42: own phase, no jumps when Move changes
+        _tail.Rotation = new Vector3(0.5f * Move, 0.25f * Mathf.Sin(_tailPhase), 0f);
         _rider.Position = new Vector3(0f, 0.42f - bob * 0.4f, 0.04f);
         // Sword: raise over the shoulder, slash down and forward at the hit.
         float swing = 0.2f;

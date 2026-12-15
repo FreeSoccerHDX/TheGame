@@ -1752,6 +1752,7 @@ public partial class Main : Node
         ("herowindow", TourHeroWindow), // 0.31 hero window: fixed size, click selects, hover only highlights (TourHeroWindow.cs)
         ("chatcmds", TourChatCommands), // 0.31 chat: completion, /hilfe pages, rich clickable lines (TourChat.cs)
         ("cavemouth", TourCaveMouth), // 0.31 cave mouths in the cliff, path free (TourPlaytest31.cs)
+        ("world42", TourWorld42), // 0.42 wolf tail fixed to the body without shaking, mine tunnel floor at the yard's ground (TourWorld42.cs)
         ("cavefp", TourCaveFirstPerson), // 0.31/0.34 caves: always first person, no map, compass without target, cave minimap (TourCaves34.cs)
         ("pings42", TourPings42), // 0.42 signals: key Q, wheel, markers, edge arrows, map, minimap, chat, 8 s, spam, clan only (TourPings42.cs)
         ("cavegate42", TourCaveGate42), // 0.42 into and out of a cave by standing in the mouth or exit; the mouse in first person after an event (TourPings42.cs)

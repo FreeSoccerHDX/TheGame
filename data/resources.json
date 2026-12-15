@@ -106,7 +106,7 @@
         { "item": "item.wood", "min": 1, "max": 2 },
       ],
       "onDepleted": [
-        { "item": "item.brushwood", "min": 1, "max": 2 },
+        { "item": "item.sticks", "min": 1, "max": 2 },
         { "item": "item.sapling_broadleaf", "min": 1, "max": 1 },
       ],
       "regenPerHourMin": 0,
@@ -124,7 +124,7 @@
         { "item": "item.sticks", "min": 1, "max": 2 },
       ],
       "onDepleted": [
-        { "item": "item.brushwood", "min": 1, "max": 2 },
+        { "item": "item.wood", "min": 0, "max": 2 }, // 0.42: bushes give 0–2 wood
       ],
       "regenPerHourMin": 0,
       "regenPerHourMax": 0,
@@ -138,10 +138,10 @@
       "unitsBase": 1,
       "unitsPerScale": 1,
       "perUnit": [
-        { "item": "item.brushwood", "min": 1, "max": 1 },
+        { "item": "item.sticks", "min": 1, "max": 1, "chance": 0.5 },
       ],
       "onDepleted": [
-        { "item": "item.sticks", "min": 1, "max": 1, "chance": 0.5 },
+        { "item": "item.wood", "min": 0, "max": 2 }, // 0.42: bushes give 0–2 wood (was a Reisigbündel per unit)
       ],
       "regenPerHourMin": 0,
       "regenPerHourMax": 0,
@@ -155,10 +155,10 @@
       "unitsBase": 1,
       "unitsPerScale": 1,
       "perUnit": [
-        { "item": "item.brushwood", "min": 1, "max": 1 },
+        { "item": "item.sticks", "min": 1, "max": 1, "chance": 0.5 },
       ],
       "onDepleted": [
-        { "item": "item.sticks", "min": 1, "max": 1, "chance": 0.5 },
+        { "item": "item.wood", "min": 0, "max": 2 }, // 0.42: bushes give 0–2 wood (was a Reisigbündel per unit)
       ],
       "regenPerHourMin": 0,
       "regenPerHourMax": 0,
@@ -176,6 +176,7 @@
       ],
       "onDepleted": [
         { "item": "item.sticks", "min": 1, "max": 1 },
+        { "item": "item.wood", "min": 0, "max": 2 }, // 0.42: bushes give 0–2 wood
       ],
       "regenPerHourMin": 0,
       "regenPerHourMax": 0,

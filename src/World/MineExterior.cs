@@ -632,9 +632,16 @@ void fragment() {
 
     // ---------------------------------------------------------------- tunnel
 
+    /// <summary>
+    /// 0.42: height of the tunnel floor (local y): the ground just outside the mouth, so floor and rails inside meet the
+    /// rails outside (they follow the terrain) instead of standing on the base, which is higher where the yard slopes down.
+    /// </summary>
+    public static float MouthFloor(Spec s) => Mathf.Clamp(s.T(0, FaceZ - 0.15f), -1.5f, 0.8f);
+
     static void Tunnel(Spec s, Kit lit, Kit dark)
     {
         float z0 = FaceZ + 0.01f, depth = 2.8f, z1 = z0 + depth;
+        float fy = MouthFloor(s), wb = Mathf.Min(0f, fy); // 0.42: floor at the mouth's ground, walls reach down to it
         int segs = 5;
         Color Shade(float z) => new Color(0.10f, 0.08f, 0.06f).Lerp(new Color(0.006f, 0.005f, 0.004f), Mathf.Clamp((z - z0) / (depth * 0.8f), 0f, 1f));
         for (int k = 0; k < segs; k++)
@@ -643,12 +650,12 @@ void fragment() {
             Color ca = Shade(za), cb = Shade(zb);
             // Walls, ceiling and floor face inwards; one colour per segment (from the mouth to black).
             var col = ca.Lerp(cb, 0.5f);
-            dark.Quad(new Vector3(-OpenHalf, 0, za), new Vector3(-OpenHalf, 0, zb), new Vector3(-OpenHalf, OpenH, zb), new Vector3(-OpenHalf, OpenH, za), col, Vector3.Right);
-            dark.Quad(new Vector3(OpenHalf, 0, za), new Vector3(OpenHalf, 0, zb), new Vector3(OpenHalf, OpenH, zb), new Vector3(OpenHalf, OpenH, za), col, Vector3.Left);
+            dark.Quad(new Vector3(-OpenHalf, wb, za), new Vector3(-OpenHalf, wb, zb), new Vector3(-OpenHalf, OpenH, zb), new Vector3(-OpenHalf, OpenH, za), col, Vector3.Right);
+            dark.Quad(new Vector3(OpenHalf, wb, za), new Vector3(OpenHalf, wb, zb), new Vector3(OpenHalf, OpenH, zb), new Vector3(OpenHalf, OpenH, za), col, Vector3.Left);
             dark.Quad(new Vector3(-OpenHalf, OpenH, za), new Vector3(OpenHalf, OpenH, za), new Vector3(OpenHalf, OpenH, zb), new Vector3(-OpenHalf, OpenH, zb), col * 0.8f, Vector3.Down);
-            dark.Quad(new Vector3(-OpenHalf, 0.01f, za), new Vector3(OpenHalf, 0.01f, za), new Vector3(OpenHalf, 0.01f, zb), new Vector3(-OpenHalf, 0.01f, zb), col * 1.1f, Vector3.Up);
+            dark.Quad(new Vector3(-OpenHalf, fy + 0.01f, za), new Vector3(OpenHalf, fy + 0.01f, za), new Vector3(OpenHalf, fy + 0.01f, zb), new Vector3(-OpenHalf, fy + 0.01f, zb), col * 1.1f, Vector3.Up);
         }
-        dark.Quad(new Vector3(-OpenHalf, 0, z1), new Vector3(OpenHalf, 0, z1), new Vector3(OpenHalf, OpenH, z1), new Vector3(-OpenHalf, OpenH, z1), new Color(0.004f, 0.004f, 0.003f), Vector3.Forward);
+        dark.Quad(new Vector3(-OpenHalf, wb, z1), new Vector3(OpenHalf, 0, z1), new Vector3(OpenHalf, OpenH, z1), new Vector3(-OpenHalf, OpenH, z1), new Color(0.004f, 0.004f, 0.003f), Vector3.Forward);
         if (s.Stage < 1) return;
         // Timber sets inside, darker the deeper they stand.
         for (int k = 0; k < 3; k++)
@@ -656,16 +663,16 @@ void fragment() {
             float z = FaceZ + 0.55f + k * 0.75f;
             float dim = 0.42f - k * 0.13f;
             var c = WoodDark * dim;
-            lit.Box(new Vector3(-OpenHalf + 0.09f, OpenH / 2f, z), new Vector3(0.16f, OpenH, 0.16f), c);
-            lit.Box(new Vector3(OpenHalf - 0.09f, OpenH / 2f, z), new Vector3(0.16f, OpenH, 0.16f), c);
+            lit.Box(new Vector3(-OpenHalf + 0.09f, (OpenH + wb) / 2f, z), new Vector3(0.16f, OpenH - wb, 0.16f), c);
+            lit.Box(new Vector3(OpenHalf - 0.09f, (OpenH + wb) / 2f, z), new Vector3(0.16f, OpenH - wb, 0.16f), c);
             lit.Box(new Vector3(0, OpenH - 0.08f, z), new Vector3(OpenHalf * 2f, 0.16f, 0.17f), c);
         }
         if (s.Stage < 2) return;
         // Rails and sleepers going in (darker inside).
         for (float z = FaceZ + 0.2f; z < z1 - 0.2f; z += 0.45f)
-            lit.Box(new Vector3(0, 0.035f, z), new Vector3(0.95f, 0.07f, 0.13f), WoodDark * 0.35f);
+            lit.Box(new Vector3(0, fy + 0.035f, z), new Vector3(0.95f, 0.07f, 0.13f), WoodDark * 0.35f);
         foreach (float x in new[] { -0.3f, 0.3f })
-            lit.Box(new Vector3(x, 0.1f, (FaceZ + z1) / 2f), new Vector3(0.06f, 0.06f, z1 - FaceZ - 0.2f), Iron * 0.5f);
+            lit.Box(new Vector3(x, fy + 0.1f, (FaceZ + z1) / 2f), new Vector3(0.06f, 0.06f, z1 - FaceZ - 0.2f), Iron * 0.5f);
     }
 
     // ---------------------------------------------------------------- portal
@@ -757,14 +764,15 @@ void fragment() {
         // Rails on sleepers out of the tunnel to the worker spot (on the ground: walkable).
         if (s.Stage >= 2)
         {
-            float zEnd = front - 1.1f;
+            float zEnd = front - 1.1f, fy = MouthFloor(s);
+            float RailY(float x, float z) => z > FaceZ - 0.15f ? fy : s.T(x, z); // 0.42: joins the tunnel rails at the mouth
             for (float z = FaceZ - 0.25f; z > zEnd; z -= 0.45f)
                 lit.Box(new Vector3(0, s.T(0, z) + 0.035f, z), new Vector3(0.95f, 0.07f, 0.13f), WoodDark * (0.9f + 0.1f * Hash((int)(z * 9), 3, s.Seed)));
             foreach (float x in new[] { -0.3f, 0.3f })
                 for (float z = FaceZ + 0.05f; z > zEnd + 0.01f; z -= 0.5f)
                 {
                     float z2 = Mathf.Max(zEnd, z - 0.5f);
-                    lit.Beam(new Vector3(x, s.T(x, z) + 0.1f, z), new Vector3(x, s.T(x, z2) + 0.1f, z2), 0.06f, Iron * 1.2f);
+                    lit.Beam(new Vector3(x, RailY(x, z) + 0.1f, z), new Vector3(x, RailY(x, z2) + 0.1f, z2), 0.06f, Iron * 1.2f);
                 }
             // A buffer stop at the end.
             lit.Box(new Vector3(0, s.T(0, zEnd) + 0.18f, zEnd - 0.05f), new Vector3(0.8f, 0.14f, 0.14f), WoodDark);

@@ -141,7 +141,8 @@ public static class Program
         WeaponTests.Register(Add); // 0.34: hero gear slots, bow and arrows, Waffenwerkbank, Waffenschmiede, troops pay weapons
         UiTableTests.Register(Add); // 0.36: cost/effect tables, real research totals, food per piece, display texts
         ReleaseAssetTests.Register(Add); // 0.35: player builds (asset names, build_info.txt)
-        Buildings36Tests.Register(Add); // 0.36: gates at 45°, wrecked buildings below 20 %, Flechtzaun, Reisigbündel
+        Buildings36Tests.Register(Add); // 0.36: gates at 45°, wrecked buildings below 20 %, Flechtzaun
+        World42Tests.Register(Add); // 0.42: bushes give wood, rarer rain, nature ignores levelling, cave mouths in view
         PortalTests.Register(Add); // 0.37: portals (travel, Heimportal, fee, range, placement, units, bandits)
         PortalTests38.Register(Add); // 0.38: portal trips saved, edge cases, raiders and wolves attack portals
         PortalTests40.Register(Add); // 0.40: portals 6×3 (migration), walk-in, warm-up, arrival in front of the gate

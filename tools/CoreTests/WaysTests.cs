@@ -204,7 +204,11 @@ public static class WaysTests
         Assert.Equal(LevelToolRules.Mode.Raise, LevelToolRules.Next(LevelToolRules.Mode.Flatten), "R switches the mode");
         Assert.True(LevelToolRules.ShapeProblem(e, Bumpy, null) == null, "a bumpy area can be levelled");
         Assert.Equal(LevelToolRules.TextTooSmall, LevelToolRules.ShapeProblem(LevelToolRules.Make(0, 0, 0.5, 0.5, 0, Bumpy), Bumpy, null), "1 × 1 too small");
-        Assert.Equal(LevelToolRules.TextTooBig, LevelToolRules.ShapeProblem(LevelToolRules.Make(0, 0, 20, 3, 0, Bumpy), Bumpy, null), "20 m too big");
+        var wide = LevelToolRules.Make(0.5, 0.5, 20.5, 25.5, 0, Bumpy); // 0.42: up to 32 m a side
+        Assert.True(wide.X1 - wide.X0 == 21 && wide.Z1 - wide.Z0 == 26 && LevelToolRules.ShapeProblem(wide, Bumpy, null) != LevelToolRules.TextTooBig, "21 × 26 m allowed");
+        var drag = LevelToolRules.Make(10.5, 10.5, -60, 80, 0, Bumpy);
+        Assert.True(drag.X1 - drag.X0 == LevelToolRules.MaxSide && drag.Z1 - drag.Z0 == LevelToolRules.MaxSide && drag.X1 == 11 && drag.Z0 == 10, $"a long drag stops at {LevelToolRules.MaxSide} m from the first corner ({drag})");
+        Assert.Equal(LevelToolRules.TextTooBig, LevelToolRules.ShapeProblem(new TerrainEdit { Kind = PadRules.Kind, X0 = 0, Z0 = 0, X1 = 40, Z1 = 3, H0 = 5, H1 = 5 }, Bumpy, null), "40 m too big");
         Func<double, double, float> steep = (x, z) => 2f + (float)x * 1.2f;
         Assert.Equal(LevelToolRules.TextTooMuch, LevelToolRules.ShapeProblem(LevelToolRules.Make(0, 0, 8, 3, 0, steep), steep, null), "too much height change");
 

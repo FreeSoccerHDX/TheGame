@@ -589,6 +589,31 @@ public sealed class CaveWorld
         return false;
     }
 
+    /// <summary>0.42: trees keep this far (m, plus twice their crown radius) from a mouth, BehindExtra more on the face behind it.</summary>
+    public const double TreeClear = 10, BehindExtra = 5;
+
+    /// <summary>
+    /// 0.42 (playtest: "the map shows the cave, in the world only jungle giants"): true if a tree with a crown of
+    /// <paramref name="crown"/> m at (x, z) would hide a mouth. Before, only the pad and path were kept free (ClearAt), so
+    /// trees stood on top of the rock face right above the opening and their crowns covered it.
+    /// </summary>
+    public bool TreeHidesMouth(double x, double z, double crown)
+    {
+        EnsureEntrances();
+        var mouths = _mouths;
+        double reach = TreeClear + 2 * crown + BehindExtra;
+        for (int i = 0; i < mouths.Length; i++)
+        {
+            var s = mouths[i];
+            double dx = x - s.EntranceX, dz = z - s.EntranceZ;
+            if (dx > reach || dx < -reach || dz > reach || dz < -reach) continue;
+            var (fx, fz) = s.FrontDir;
+            double r = TreeClear + 2 * crown + (dx * fx + dz * fz < 0 ? BehindExtra : 0);
+            if (dx * dx + dz * dz < r * r) return true;
+        }
+        return false;
+    }
+
     /// <summary>0.31: true if a footprint (cells x0..x1, z0..z1, exclusive ends) covers a mouth's pad or path (no building there).</summary>
     public bool BlocksMouth(int x0, int z0, int x1, int z1)
     {

@@ -255,7 +255,7 @@ public partial class Main
             var tf = tc?.GetFootprint();
             double dist = at == null || tf == null ? -1 : Dist(at.X, at.Z, tf.Value.CenterX, tf.Value.CenterZ);
             bool wolves = await WaitFor(() => !InGame || (at != null && _session.Units.All.Count(u => CombatRules.IsHostile(u) && u.Kind == CombatRules.Wolf && Dist(u.X, u.Z, at.X, at.Z) < 25) >= 2), 8);
-            GD.Print(Inv($"[mp] clanevents: follow-up #{at?.Id ?? 0} team {at?.Team ?? 0} {dist:0} m from the own town centre wolves={wolves} ok={attack && at?.Team == mine && dist > 30 && dist < 70 && wolves}"));
+            GD.Print(Inv($"[mp] clanevents: follow-up #{at?.Id ?? 0} team {at?.Team ?? 0} {dist:0} m from the own town centre wolves={wolves} ok={attack && at?.Team == mine && dist > 30 && dist < 70 + SpawnSafety.MaxPush && wolves}"));
             int hides0 = village.Count(mine, "item.hide");
             await Wait(1.0);
             if (at != null) act.Send(new DebugSpawnEnemyCommand(CombatRules.Wolf, at.X, at.Z, 0));

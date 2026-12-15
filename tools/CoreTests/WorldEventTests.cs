@@ -258,7 +258,7 @@ public static class WorldEventTests
         Assert.True(Fired(w).Contains("event.wolf_attack_small"), "the smaller attack follows the answer");
         var wolves = w.A.Units.All.Where(u => CombatRules.IsHostile(u) && u.Kind == CombatRules.Wolf).ToList();
         Assert.Equal(2, wolves.Count, "two wolves spawned");
-        Assert.True(wolves.All(u => Math.Sqrt(u.X * u.X + u.Z * u.Z) is > 10 and < 75), "near the village");
+        Assert.True(wolves.All(u => Math.Sqrt(u.X * u.X + u.Z * u.Z) is > 10 and < 200), "near the village (0.42: they appear out of sight and roam in)");
         var attack = w.A.WorldEvents.Log.Last();
         Assert.True(attack.HasPos && attack.Chain == q.Chain, "the attack has a place on the map and belongs to the chain");
         Run(w, 30);

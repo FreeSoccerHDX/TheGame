@@ -106,10 +106,10 @@ public sealed class EnemySpawnRules
     /// <summary>Edge of a square region for the per-region caps (m).</summary>
     public double RegionSize { get; set; } = 256;
     /// <summary>Wolves appear this far from a hero (never closer, never farther).</summary>
-    public double MinDistance { get; set; } = 60;
-    public double MaxDistance { get; set; } = 140;
+    public double MinDistance { get; set; } = 120; // 0.42: out of sight (was 60 / 140)
+    public double MaxDistance { get; set; } = 200;
     /// <summary>Nothing appears within this distance of any building.</summary>
-    public double SafeRadius { get; set; } = 70;
+    public double SafeRadius { get; set; } = 90;
     /// <summary>In the first GraceSeconds of a world nothing appears within GraceRadius of a town centre.</summary>
     public double GraceSeconds { get; set; } = 600;
     public double GraceRadius { get; set; } = 220;

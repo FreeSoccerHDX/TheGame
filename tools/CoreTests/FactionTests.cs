@@ -377,7 +377,8 @@ public static class FactionTests
         Assert.True(raiders.All(u => CombatRules.IsBanditKind(u.Kind)), "as bandits (0.33: an organised troop of the bandit kinds)");
         Assert.True(raiders.Count <= EnemyDatabase.Raids.SmallUnits, "a small village without soldiers: only a few weak ones");
         foreach (var u in raiders)
-            Assert.True(Math.Sqrt((u.X - tf.CenterX) * (u.X - tf.CenterX) + (u.Z - tf.CenterZ) * (u.Z - tf.CenterZ)) <= EnemyDatabase.Raids.SpawnDistance + 6, "near the town centre");
+            Assert.True(Math.Sqrt((u.X - tf.CenterX) * (u.X - tf.CenterX) + (u.Z - tf.CenterZ) * (u.Z - tf.CenterZ)) <= EnemyDatabase.Raids.SpawnDistance + SpawnSafety.MaxPush + 6
+                && w.A.SpawnClear(u.X, u.Z), $"near the town centre, out of sight (0.42; {u.X:0}, {u.Z:0})");
         Assert.Equal(1, s.Raids, "raid counted");
         Assert.True(w.Sink.Of<NoticeEvent>().Any(n => n.Warning && n.Text.StartsWith("Überfall aus")), "German warning: " + string.Join(" | ", w.Sink.Of<NoticeEvent>().Select(n => n.Warning + n.Text)));
         // They walk towards the town centre at once (bandit raid rules).

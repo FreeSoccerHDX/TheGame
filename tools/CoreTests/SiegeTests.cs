@@ -259,10 +259,13 @@ public static class SiegeTests
         Assert.True(members.Any(u => u.Kind == WarbandRules.BanditArcher) && members.All(u => u.Kind != WarbandRules.BanditRam), "archers, no ram without walls");
         Assert.True(w.S.Notices.Any(n => n.StartsWith("Überfall aus") && n.Contains(sent[0].Plan.Text())), "German notice");
         var tf = w.Tc.GetFootprint();
-        Assert.True(members.All(u => tf.DistanceTo(u.X, u.Z) <= EnemyDatabase.Raids.SpawnDistance + 6 && u.X > 20), "on the camp's side near the village");
+        // 0.42: out of sight: pushed out from SpawnDistance until clear of every building and the hero (GameAuthority.SpawnSafety.cs).
+        Assert.True(members.All(u => u.X > 20 && Dist(u.X, u.Z, 9.5, -1) /* the hero (Setup) */ >= SpawnSafety.PlayerKeep - 6
+            && a.Buildings.All.All(b => b.GetFootprint().DistanceTo(u.X, u.Z) >= SpawnSafety.BuildingKeep - 6)), "on the camp's side, out of sight of the village and the hero: "
+            + string.Join(", ", members.Select(u => $"({u.X:0}, {u.Z:0})")));
         // They raid at once: towards the village; archers shoot at the workers and the hero. The camp's own bandits stay.
         double d0 = members.Average(u => tf.DistanceTo(u.X, u.Z));
-        Run(w, 40, () => a.EnemyArrows > 0);
+        Run(w, 160, () => a.EnemyArrows > 0);
         double d1 = members.Where(u => a.Units.Get(u.Id) != null).Average(u => tf.DistanceTo(u.X, u.Z));
         Assert.True(d1 < d0, $"walk to the village ({d0:0} -> {d1:0} m)");
         Assert.True(a.EnemyArrows > 0, "the bandit archer shoots");

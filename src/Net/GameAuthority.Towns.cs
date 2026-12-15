@@ -298,7 +298,7 @@ public sealed partial class GameAuthority
     {
         c.Level = Math.Min(ConquestRules.MaxCampLevel, c.Level + 1);
         c.GrowAt = Changes.Now + ConquestRules.CampGrowSeconds * (c.Level + 1);
-        if (EnemySpawning && !_players.Values.Any(p => Dist(p.X, p.Z, c.X, c.Z) < 40))
+        if (EnemySpawning && WatcherDistance(c.X, c.Z, SpawnSafety.PlayerKeep) >= SpawnSafety.PlayerKeep) // 0.42: was 40 m from a hero
             SpawnEnemy(c.Level >= 2 ? WarbandRules.BanditWarrior : CombatRules.Bandit, c.X + 2, c.Z + 2, c.X, c.Z);
         FactionStates?.RaiseCamp(c);
         Sink?.Broadcast(new CampsEvent(new List<BanditCamp> { c.Clone() }));

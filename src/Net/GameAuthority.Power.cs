@@ -18,7 +18,7 @@ public static class PowerRules
     /// <summary>Seconds one unit of fuel keeps a burner generator running.</summary>
     public static readonly Dictionary<string, double> FuelSeconds = new()
     {
-        ["item.wood"] = 60, ["item.planks"] = 30, ["item.sticks"] = 15, ["item.brushwood"] = 90, // 0.36: Reisigbündel (5 Äste)
+        ["item.wood"] = 60, ["item.planks"] = 30, ["item.sticks"] = 15,
     };
 
     public static bool IsFuel(string item) => item != null && FuelSeconds.ContainsKey(item);

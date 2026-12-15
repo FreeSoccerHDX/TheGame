@@ -271,9 +271,9 @@
   "spawn": {
     "intervalSeconds": 20,
     "regionSize": 256,       // per-region caps of the modes count wolves in squares of this size
-    "minDistance": 60,       // wolves appear between these distances from a hero
-    "maxDistance": 140,
-    "safeRadius": 70,        // never within this distance of any building
+    "minDistance": 120,      // wolves appear between these distances from a hero (0.42: out of sight, was 60–140)
+    "maxDistance": 200,
+    "safeRadius": 90,        // never within this distance of any building (0.42; also SpawnSafety: 90 m from footprints, 110 m from heroes)
     "graceSeconds": 600,     // a fresh world: nothing within graceRadius of a town centre in the first 10 minutes
     "graceRadius": 220,
     "forestTrees": 5,        // a wolf spot needs this many trees within forestRadius

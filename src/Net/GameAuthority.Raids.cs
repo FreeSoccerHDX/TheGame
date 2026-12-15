@@ -27,6 +27,8 @@ public sealed partial class GameAuthority
     FactionStore _raidsFrom;
 
     const double RaidScanSeconds = 1, RaidPlanSeconds = 10, RaidWarnRepeat = 15;
+    /// <summary>0.42: rough walking speed (m/s) of raiders; a raid pushed out by ClearSpawn lasts longer by its extra way.</summary>
+    const double RaidWalkSpeed = 1.2;
 
     /// <summary>Attackers of faction raids still in the world (tests).</summary>
     public IEnumerable<Unit> FactionRaiders => _raidOf.Where(kv => kv.Value.Source == "faction").Select(kv => Units.Get(kv.Key)).Where(u => u != null).ToList();
@@ -148,7 +150,10 @@ public sealed partial class GameAuthority
         double d = Dist(r.FromX, r.FromZ, f.CenterX, f.CenterZ);
         double dist = Math.Min(EnemyDatabase.Raids.SpawnDistance, Math.Max(20, d));
         if (AttackStart(f.CenterX, f.CenterZ, r.FromX, r.FromZ, dist) is not { } start) return 0; // on the village's land (GameAuthority.LandReach.cs)
-        var (x, z) = FreeSpot(start.X, start.Z);
+        // 0.42: out of sight of the colony's buildings and heroes (not a debug raid: tests put it where they want it).
+        var clear = r.Source == "debug" ? (start.X, start.Z) : ClearSpawn(start.X, start.Z, f.CenterX, f.CenterZ);
+        var (x, z) = FreeSpot(clear.X, clear.Z);
+        double extraWalk = Math.Max(0, Dist(x, z, f.CenterX, f.CenterZ) - dist) / RaidWalkSpeed; // the longer walk does not eat the raid time
         // Home: the camp or settlement; the landing place of boats, or where they appeared when home is too far to walk.
         var (hx, hz) = start.Sea || d > 320 ? (x, z) : (r.FromX, r.FromZ);
         var kinds = plan.Kinds();
@@ -161,6 +166,7 @@ public sealed partial class GameAuthority
             var (ox, oz) = UnitRules.FormationOffset(i, kinds.Count);
             if (Units.Get(SpawnEnemy(kinds[i], x + ox * 1.8, z + oz * 1.8, hx, hz)) is not { } u) continue;
             MakeRaider(u, kinds[i] == WarbandRules.BanditScout ? EnemyDatabase.Raids.ScoutSeconds : 0);
+            u.Source += (long)Math.Round(extraWalk);
             r.Units.Add(u.Id);
             _raidOf[u.Id] = r;
         }
