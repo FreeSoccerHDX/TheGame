@@ -166,13 +166,14 @@ fi
 cd "$DIR" || exit 1
 # The server runs in the foreground (stdin = console commands; Ctrl+C reaches it directly and it saves). A trapped
 # SIGINT only keeps this script from restarting it afterwards.
+say "Web-Verwaltung: http://127.0.0.1:7780/ im Browser auf diesem Rechner (Token: Server/server.json, webAdmin.token; von aussen: ssh -L 7780:127.0.0.1:7780)"
 stop=0
 trap 'stop=1' INT
 while :; do
     "$BIN" --headless -- --server --no-restart --data-dir="$DIR/Server" "$@"
     code=$?
     if [ "$code" -eq 75 ] && [ "$stop" -eq 0 ]; then
-        say "Sicherung wiederhergestellt - starte den Server neu ..."
+        say "Neustart angefordert (Sicherung oder Web-Verwaltung) - starte den Server neu ..."
         continue
     fi
     [ "$code" -eq 0 ] || say "Server beendet mit Code $code."

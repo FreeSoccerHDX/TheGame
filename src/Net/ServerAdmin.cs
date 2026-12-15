@@ -54,6 +54,8 @@ public sealed class ServerConfig
     public List<string> Mods { get; set; }
     /// <summary>0.31: permission groups (default, moderator, admin, own ones) and per-player groups and nodes (Permissions.cs).</summary>
     public PermissionConfig Permissions { get; set; } = new();
+    /// <summary>0.42: the web administration (WebAdminAuth.cs, docs/SERVER.md "Web-Verwaltung").</summary>
+    public WebAdminSettings WebAdmin { get; set; } = new();
 
     static readonly JsonSerializerOptions Json = new()
     {
@@ -98,6 +100,8 @@ public sealed class ServerConfig
         Motd ??= "";
         Permissions ??= new PermissionConfig();
         Permissions.Normalize();
+        WebAdmin ??= new WebAdminSettings();
+        WebAdmin.Normalize();
     }
 
     /// <summary>Writes the file atomically (temp file, then replace).</summary>

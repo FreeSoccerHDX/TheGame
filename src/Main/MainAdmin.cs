@@ -275,6 +275,7 @@ public partial class Main
             var reader = new Thread(ReadConsole) { IsBackground = true, Name = "ServerConsole" };
             reader.Start();
         }
+        StartWebAdmin(); // 0.42: web administration (MainWebAdmin.cs)
         GD.Print($"[server] admin: {admin.Config.Admins.Count} admins, {admin.Bans.Entries.Count} bans ({admin.BansPath}); console: type /hilfe");
     }
 
@@ -298,6 +299,7 @@ public partial class Main
     /// </summary>
     bool TickServerAdmin(double delta)
     {
+        TickWebAdmin(); // 0.42 (MainWebAdmin.cs)
         while (_consoleLines.TryDequeue(out string line))
         {
             line = line.Trim();
@@ -396,6 +398,7 @@ public partial class Main
         _pendingRestore = null;
         GD.Print($"[server] restoring {backup.FileName} and restarting");
         Console.CancelKeyPress -= OnCancelKey;
+        StopWebAdmin(); // 0.42: the port is free for the next process
         SaveServer("before restore");
         _server?.Shutdown("Der Server startet neu: Eine Sicherung wird wiederhergestellt.");
         SaveSystem.WaitForWrites("restore"); // 0.20: the save is on disk before the backup is copied back

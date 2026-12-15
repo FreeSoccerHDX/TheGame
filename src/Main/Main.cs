@@ -23,7 +23,8 @@ namespace Gnomeworks;
 /// <item>--shots=DIR automated single-player tour with screenshots, then quit (testing).</item>
 /// <item>--server [--world=NAME] [--seed=TEXT] [--size=W[xH]] [--port=7777] [--bind=ADDR] [--max-players=8]
 ///   [--stop-file=FILE] [--quit-after=SECONDS]: dedicated server (use with Godot's --headless). Loads
-///   the world by name or creates it; stops and saves on Ctrl+C, when the stop file appears or after the time.</item>
+///   the world by name or creates it; stops and saves on Ctrl+C, when the stop file appears or after the time.
+///   0.42: [--admin-port=7780] [--admin-bind=127.0.0.1]: web administration (MainWebAdmin.cs, docs/SERVER.md).</item>
 /// <item>--join=HOST[:PORT] [--name=NAME] [--player-id=ID]: joins a server at start (testing).</item>
 /// <item>--host=PORT [--bind=ADDR] [--world=NAME] [--seed=TEXT]: loads or creates a world and opens it (testing).</item>
 /// <item>--bench-units=N [--bench-seconds=S] [--bench-render]: unit benchmark, prints a "[bench]" line and quits (Tour/Bench.cs, docs/PERFORMANCE.md).</item>
@@ -851,6 +852,7 @@ public partial class Main : Node
         if (_authority == null) _unsavedPlay += delta;
         AdvanceTestClock(delta, ticks, _authority != null);
         ServerStats(delta, tick0); // 0.19: --server-stats=SECONDS (MainServerStats.cs)
+        WebAdminFrame(delta, tick0, ticks); // 0.42: tick load for the web administration (MainWebAdmin.cs)
         _session.Changes.Now = _save.Meta.PlayTimeSeconds + _unsavedPlay;
         _autosave -= delta;
         if (_autosave <= 0) SaveServer("autosave");
@@ -905,6 +907,7 @@ public partial class Main : Node
         SaveServer("shutdown");
         ServerShutdownBackup(); // 0.19 (MainAdmin.cs)
         _server?.Shutdown("Der Server wurde beendet.");
+        StopWebAdmin(); // 0.42 (MainWebAdmin.cs)
         SaveSystem.WaitForWrites("shutdown"); // 0.20: world, backup zip and guest files are on disk before the process ends
         _state = State.Menu;
         GetTree().Quit();

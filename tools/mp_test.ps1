@@ -28,7 +28,7 @@
                      GW_NET_TIMEOUT_MS, src/Net/Transport/NetTimeouts.cs) instead of 12 s, so a game that stalls while it
                      loads under heavy machine load is not dropped.
 .PARAMETER Only      Focused run: comma-separated feature keys (crafting, vitals, building, stations, levels,
-                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator, pylon, clanevents; events also runs clanevents, minimap, troopstrike, cavalry, siege, raids, perks, conquest, ui34, iron, buildings34, buildings36, weapons, terrain35, windows36, projectiles, playtesth, syncfix, economy, workerai36, academy, portals, portals42, camview, sizes37, ways, caves38, hut38, smith38, smelt39, mine38, materials39, entrances39, marks39, sizes39, cavefight40, maptypes, economy40, ui40, ships40, piles40, fisher40, heromove40, biomes, towns, doors, workorders, pings42, cavegate42). Only these feature
+                     machines, power, workers, village, research, jobs, food, fieldcare, forestry, mine, jump, mods, construction, tools, towncentre, orders, animals, ramp, combat, defense, foodstock, toolmaking, controls, upgrades, buildingui, joblogic, industry, caves, runes, heroskills, factions, events, intelligence, workerlevels, assets, scripts, admin, admin_web, seasons, diplomacy, interest, clan, farsim, military, walls, buildingwindows, waypoints, stocktabs, generator, pylon, clanevents; events also runs clanevents, minimap, troopstrike, cavalry, siege, raids, perks, conquest, ui34, iron, buildings34, buildings36, weapons, terrain35, windows36, projectiles, playtesth, syncfix, economy, workerai36, academy, portals, portals42, camview, sizes37, ways, caves38, hut38, smith38, smelt39, mine38, materials39, entrances39, marks39, sizes39, cavefight40, maptypes, economy40, ui40, ships40, piles40, fisher40, heromove40, biomes, towns, doors, workorders, pings42, cavegate42). Only these feature
                      steps run (plus connection, sync and log checks), the clients leave early. Agents test their
                      own feature this way; the full run (no -Only) is for the release.
 
@@ -139,7 +139,7 @@ if (($script:OnlyKeys -contains 'crafting') -xor ($script:OnlyKeys -contains 'vi
 # Feature check groups and the -Only keys that keep them (other groups: connection, sync, logs - always checked).
 $script:GroupKeys = @{ 'crafting+vitals' = @('crafting', 'vitals'); 'building' = @('building', 'stations'); 'levels' = @('levels');
     'machines' = @('machines'); 'power' = @('power'); 'workers' = @('workers'); 'village' = @('village'); 'food' = @('food');
-    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'portals42' = @('portals42'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders'); 'pings42' = @('pings42'); 'cavegate42' = @('cavegate42'); 'ui42c' = @('ui42c'); 'join42' = @('join42') }
+    'research' = @('research'); 'jobs' = @('jobs'); 'jump' = @('jump'); 'mods' = @('mods'); 'construction' = @('construction'); 'tools' = @('tools'); 'mine' = @('mine'); 'towncentre' = @('towncentre'); 'forestry' = @('forestry'); 'fieldcare' = @('fieldcare'); 'orders' = @('orders'); 'animals' = @('animals'); 'ramp' = @('ramp'); 'combat' = @('combat'); 'defense' = @('defense'); 'foodstock' = @('foodstock'); 'toolmaking' = @('toolmaking'); 'controls' = @('controls'); 'upgrades' = @('upgrades'); 'buildingui' = @('buildingui'); 'joblogic' = @('joblogic'); 'industry' = @('industry'); 'caves' = @('caves'); 'runes' = @('runes'); 'heroskills' = @('heroskills'); 'factions' = @('factions'); 'events' = @('events'); 'intelligence' = @('intelligence'); 'workerlevels' = @('workerlevels'); 'assets' = @('assets'); 'scripts' = @('scripts'); 'admin' = @('admin'); 'admin_web' = @('admin_web'); 'seasons' = @('seasons'); 'diplomacy' = @('diplomacy'); 'interest' = @('interest'); 'clan' = @('clan'); 'farsim' = @('farsim'); 'military' = @('military'); 'walls' = @('walls'); 'buildingwindows' = @('buildingwindows'); 'waypoints' = @('waypoints'); 'stocktabs' = @('stocktabs'); 'generator' = @('generator'); 'pylon' = @('pylon'); 'clanevents' = @('events', 'clanevents'); 'minimap' = @('minimap'); 'troopstrike' = @('troopstrike'); 'cavalry' = @('cavalry'); 'siege' = @('siege'); 'raids' = @('raids'); 'perks' = @('perks'); 'conquest' = @('conquest'); 'ui34' = @('ui34'); 'iron' = @('iron'); 'buildings34' = @('buildings34'); 'buildings36' = @('buildings36'); 'weapons' = @('weapons'); 'terrain35' = @('terrain35'); 'windows36' = @('windows36'); 'projectiles' = @('projectiles'); 'playtesth' = @('playtesth'); 'syncfix' = @('syncfix'); 'economy' = @('economy'); 'workerai36' = @('workerai36'); 'academy' = @('academy'); 'portals' = @('portals'); 'portals42' = @('portals42'); 'camview' = @('camview'); 'sizes37' = @('sizes37'); 'ways' = @('ways'); 'caves38' = @('caves38'); 'hut38' = @('hut38'); 'smith38' = @('smith38'); 'smelt39' = @('smelt39'); 'mine38' = @('mine38'); 'materials39' = @('materials39'); 'entrances39' = @('entrances39'); 'marks39' = @('marks39'); 'sizes39' = @('sizes39'); 'cavefight40' = @('cavefight40'); 'maptypes' = @('maptypes'); 'economy40' = @('economy40'); 'ui40' = @('ui40'); 'ships40' = @('ships40'); 'piles40' = @('piles40'); 'fisher40' = @('fisher40'); 'wall40' = @('wall40'); 'heromove40' = @('heromove40'); 'biomes' = @('biomes'); 'towns' = @('towns'); 'doors' = @('doors'); 'workorders' = @('workorders'); 'pings42' = @('pings42'); 'cavegate42' = @('cavegate42'); 'ui42c' = @('ui42c'); 'join42' = @('join42') }
 $script:MpOnlyArg = if ($script:OnlyKeys.Count -gt 0) { @("--mp-only=$($script:OnlyKeys -join ',')") } else { @() }
 
 function Add-Result([string]$group, [string]$name, [bool]$ok, [string]$detail) {
@@ -2137,6 +2137,107 @@ if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'join42') {
         Add-Result 'join42' "0.42 guest: $check" ([bool]("$line" -match 'ok=True')) "$line"
     }
     Test-Errors 'join42' @('pwsrv', 'pwa', 'pwb', 'pwc', 'mfx')
+}
+
+# ---------------------------------------------------------------- 0.42 web administration
+
+# A dedicated server with the web administration on a free TCP port (127.0.0.1 only). The server makes the admin token
+# at its first start (server.json) and prints it once. The page loads; the API refuses without a session, refuses two
+# wrong tokens, logs in with the right one (HttpOnly, SameSite=Strict cookie); the status lists the guest Wim; a POST
+# without the CSRF token is refused; with it the panel says something in the chat, changes the greeting in server.json,
+# kicks Wim (he sees the reason) and stops the server. webadmin.log has every step.
+if ($script:OnlyKeys.Count -eq 0 -or $script:OnlyKeys -contains 'admin_web') {
+    $wport = Get-FreeUdpPort
+    $wjoin = "127.0.0.1:$wport"
+    $aport = 0
+    while ($script:NextPort -gt 0 -and $aport -eq 0) {
+        $try = $script:NextPort; $script:NextPort++
+        try { $t = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback, $try); $t.Start(); $t.Stop(); $aport = $try } catch { }
+    }
+    if ($aport -eq 0) { $t = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback, 0); $t.Start(); $aport = $t.LocalEndpoint.Port; $t.Stop() }
+    $setWS = Write-Settings 'websrv' 'Server' 'f0000000000000000000000000000042'
+    $setWW = Write-Settings 'webwim' 'Wim' 'c0000000000000000000000000000042'
+    $wcfgDir = Join-Path $RunDir 'websrv_cfg'
+    New-Item -ItemType Directory -Force $wcfgDir | Out-Null
+    $wcfg = Join-Path $wcfgDir 'server.json'
+    [IO.File]::WriteAllText($wcfg, '{ "name": "Web-Test", "statusLogSeconds": 0 }', (New-Object Text.UTF8Encoding($false)))
+    Start-Game 'websrv' @('--server', '--world=WebTest', '--seed=42', '--size=4000', "--port=$wport", '--bind=127.0.0.1', "--admin-port=$aport",
+        "--saves=$RunDir\websrv_saves", "--settings=$setWS", "--config=$wcfg", '--no-console', '--quit-after=400') -Server | Out-Null
+    $wReady = Wait-Line 'websrv' "^\[webadmin\] listening on http://127\.0\.0\.1:$aport/ \(only this computer\)" 90
+    $tokenLine = Get-Line 'websrv' '^\[webadmin\] Neuer Admin-Token'
+    $wjson = if (Test-Path $wcfg) { [IO.File]::ReadAllText($wcfg) | ConvertFrom-Json } else { $null }
+    $token = if ($wjson) { "$($wjson.webAdmin.token)" } else { '' }
+    Add-Result 'admin_web' 'the panel listens on 127.0.0.1 only; the token is made at the first start, stored in server.json and printed once' ([bool]$wReady -and $token.Length -eq 32 -and "$tokenLine" -match $token) "$wReady | token in server.json: $($token.Length) chars | printed: $([bool]$tokenLine)"
+    $base = "http://127.0.0.1:$aport"
+    $script:WebCookie = $null; $script:WebCsrf = $null
+    function Invoke-WebAdmin([string]$method, [string]$path, [string]$json = $null, [switch]$NoCsrf) {
+        $h = @{}
+        if ($script:WebCsrf -and -not $NoCsrf) { $h['X-CSRF-Token'] = $script:WebCsrf }
+        $req = @{ Uri = $base + $path; Method = $method; Headers = $h; UseBasicParsing = $true; TimeoutSec = 30 }
+        if ($script:WebCookie) {
+            # Windows PowerShell ignores a Cookie header: the session cookie goes into a web session.
+            $ws = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+            $ws.Cookies.Add((New-Object Net.Cookie('gw_admin', $script:WebCookie, '/', '127.0.0.1')))
+            $req['WebSession'] = $ws
+        }
+        if ($json -ne $null -and $json -ne '') { $req['Body'] = [Text.Encoding]::UTF8.GetBytes($json); $req['ContentType'] = 'application/json' }
+        try {
+            $r = Invoke-WebRequest @req
+            return [pscustomobject]@{ Status = [int]$r.StatusCode; Body = $r.Content; Headers = $r.Headers }
+        } catch [Net.WebException] {
+            $resp = $_.Exception.Response
+            if (-not $resp) { return [pscustomobject]@{ Status = 0; Body = "$($_.Exception.Message)"; Headers = @{} } }
+            return [pscustomobject]@{ Status = [int]$resp.StatusCode; Body = "$($_.ErrorDetails.Message)"; Headers = $resp.Headers }
+        }
+    }
+    if ($wReady) {
+        $page = Invoke-WebAdmin 'GET' '/'
+        $csp = "$($page.Headers['Content-Security-Policy'])"
+        Add-Result 'admin_web' 'the page loads (German, no external files, Content-Security-Policy)' ($page.Status -eq 200 -and $page.Body -match 'Server-Verwaltung' -and $page.Body -notmatch 'https?://' -and $csp -match "default-src 'none'") "status $($page.Status), csp '$csp'"
+        $noSession = Invoke-WebAdmin 'GET' '/api/status'
+        $bad1 = Invoke-WebAdmin 'POST' '/api/login' '{"secret":"falsch"}'
+        $bad2 = Invoke-WebAdmin 'POST' '/api/login' '{"secret":"auch-falsch"}'
+        Add-Result 'admin_web' 'without a session the API answers 401; wrong tokens are refused (German)' ($noSession.Status -eq 401 -and $bad1.Status -eq 401 -and $bad2.Status -eq 401 -and $bad1.Body -match 'Token oder Passwort falsch') "status $($noSession.Status), wrong logins $($bad1.Status)/$($bad2.Status) $($bad1.Body)"
+        $login = Invoke-WebAdmin 'POST' '/api/login' ('{"secret":"' + $token + '"}')
+        $setCookie = "$($login.Headers['Set-Cookie'])"
+        if ($setCookie -match 'gw_admin=([^;]+)') { $script:WebCookie = $Matches[1] }
+        $script:WebCsrf = if ($login.Status -eq 200) { ($login.Body | ConvertFrom-Json).csrf } else { $null }
+        Add-Result 'admin_web' 'the right token logs in: session cookie HttpOnly + SameSite=Strict, CSRF token in the answer' ($login.Status -eq 200 -and $setCookie -match 'HttpOnly' -and $setCookie -match 'SameSite=Strict' -and "$($script:WebCsrf)".Length -ge 40) "status $($login.Status), cookie '$($setCookie -replace 'gw_admin=[^;]+', 'gw_admin=...')'"
+        Start-Game 'webwim' @("--join=$wjoin", '--name=Wim', '--mp-test=walk', '--mp-time=150', '--mp-only=admin_web', "--saves=$RunDir\webwim_saves", "--settings=$setWW") | Out-Null
+        $wim = $null
+        $end = (Get-Date).AddSeconds(120)
+        while ((Get-Date) -lt $end) {
+            $st = Invoke-WebAdmin 'GET' '/api/status'
+            if ($st.Status -eq 200) { $wim = @(($st.Body | ConvertFrom-Json).players | Where-Object { $_.name -eq 'Wim' }) | Select-Object -First 1 }
+            if ($wim) { break }
+            Start-Sleep -Seconds 1
+        }
+        Add-Result 'admin_web' 'the status lists the guest Wim with id, ping and role' ([bool]$wim -and $wim.playerId -eq 'c0000000000000000000000000000042' -and $wim.role -eq 'Spieler') "$(if ($wim) { $wim | ConvertTo-Json -Compress } else { 'not listed' })"
+        $noCsrf = Invoke-WebAdmin 'POST' '/api/kick' ('{"netId":' + $(if ($wim) { $wim.netId } else { 2 }) + '}') -NoCsrf
+        Add-Result 'admin_web' 'a POST without the CSRF token is refused (403) and does not kick' ($noCsrf.Status -eq 403 -and -not (Get-Line 'websrv' "^\[server\] 'Wim' #\d+ left")) "status $($noCsrf.Status) $($noCsrf.Body)"
+        $say = Invoke-WebAdmin 'POST' '/api/say' '{"text":"Hallo aus dem Web"}'
+        $sayLine = Wait-Line 'websrv' '^\[chat\] Server: Hallo aus dem Web' 10
+        $motd = Invoke-WebAdmin 'POST' '/api/settings' '{"motd":"Neue Begruessung"}'
+        $motdSaved = ([IO.File]::ReadAllText($wcfg) | ConvertFrom-Json).motd
+        Add-Result 'admin_web' 'the panel sends a chat message and changes the greeting in server.json' ($say.Status -eq 200 -and [bool]$sayLine -and $motd.Status -eq 200 -and $motdSaved -eq 'Neue Begruessung') "$($say.Body) | $sayLine | $($motd.Body) | motd '$motdSaved'"
+        if ($wim) {
+            $kick = Invoke-WebAdmin 'POST' '/api/kick' ('{"netId":' + $wim.netId + ',"reason":"Webtest"}')
+            $wimLost = Wait-Line 'webwim' '^\[net\] connection lost: ' 30
+            $srvKick = Wait-Line 'websrv' "^\[server\] 'Wim' #\d+ left \(kicked\)" 10
+            Add-Result 'admin_web' 'the panel kicks Wim; he sees the German reason' ($kick.Status -eq 200 -and "$wimLost" -match 'Grund: Webtest' -and [bool]$srvKick) "$($kick.Body) | $wimLost | $srvKick"
+        } else { Add-Result 'admin_web' 'the panel kicks Wim; he sees the German reason' $false 'Wim never joined' }
+        $log = Invoke-WebAdmin 'GET' '/api/log?lines=300'
+        Add-Result 'admin_web' 'the log view shows the server log' ($log.Status -eq 200 -and $log.Body -match '\[server\] ready') "status $($log.Status), $($log.Body.Length) bytes"
+        $stop = Invoke-WebAdmin 'POST' '/api/stop' '{}'
+        $stopped = Wait-Exit 'websrv' 90
+        Add-Result 'admin_web' 'the panel stops the server (saved, exit code 0)' ($stop.Status -eq 200 -and $stopped -and $script:Procs['websrv'].ExitCode -eq 0 -and [bool](Get-Line 'websrv' "^\[server\] saved world 'WebTest' \(shutdown\)")) "$($stop.Body) | exit $($script:Procs['websrv'].ExitCode)"
+    }
+    if (-not $script:Procs['websrv'].HasExited) { Stop-Process -Id $script:Procs['websrv'].Id -Force -ErrorAction SilentlyContinue }
+    if ($script:Procs['webwim']) { Wait-Exit 'webwim' 60 | Out-Null }
+    $auditPath = Join-Path $wcfgDir 'webadmin.log'
+    $audit = if (Test-Path $auditPath) { [IO.File]::ReadAllText($auditPath) } else { '' }
+    Add-Result 'admin_web' 'webadmin.log records failed and good logins, CSRF refusal, chat, settings, kick and stop (never the token)' ($audit -match 'login failed' -and $audit -match 'login ok \(Token\)' -and $audit -match 'CSRF' -and $audit -match '/say Hallo' -and $audit -match 'settings: motd' -and $audit -match '/kick #\d+ Webtest' -and $audit -match ' stop' -and ($token.Length -eq 0 -or $audit -notmatch $token)) (($audit -split "`r?`n" | Select-Object -Last 3) -join ' | ')
+    Test-Errors 'admin_web' @('websrv', 'webwim')
 }
 
 # ---------------------------------------------------------------- 0.19 player factions and diplomacy (stage 49)

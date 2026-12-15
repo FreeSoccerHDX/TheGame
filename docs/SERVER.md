@@ -45,6 +45,7 @@ Godot_v4.7.2-stable_mono_win64_console.exe --headless --path <Quellordner> -- --
 * Schalter auf der Kommandozeile gehen vor (`--world=`, `--port=`, `--bind=`, `--max-players=`), sonst
   gilt die Datei.
 * `--no-console`: kein Lesen von der Standardeingabe (z. B. wenn sie nicht angeschlossen ist).
+* `--admin-port=<Port>` (0 = aus) und `--admin-bind=<IP>`: Web-Verwaltung (siehe „Web-Verwaltung“); sonst gilt `webAdmin` in `server.json`.
 * `--no-restart`: `/restore` beendet den Server mit Exit-Code 75, statt ihn selbst neu zu starten
   (für systemd, Docker oder Skripte, die den Neustart übernehmen).
 * Exit-Code 3: Die Welt ist beschädigt, und es gibt keine heile Sicherung (siehe unten).
@@ -73,6 +74,7 @@ mit den Standardwerten und meldet den Fehler im Log.
 | `statusLogSeconds` | 300 | Statuszeile im Log alle N Sekunden (0 = aus) |
 | `restoreCorrupt` | true | beschädigte Welt beim Start durch die neueste heile Sicherung ersetzen |
 | `mods` | fehlt | Liste der Mod-Ids, die der Server aktiviert; fehlt = Auswahl bleibt wie sie ist |
+| `webAdmin` | siehe unten | 0.42: Web-Verwaltung: `enabled` (true), `port` (7780, 0 = aus), `bind` (`127.0.0.1`), `token` (beim ersten Start erzeugt), `password` (von Hand eingetragen, wird beim Start zu `passwordHash`), `sessionMinutes` (60) |
 
 Gesperrte Spieler stehen in `bans.json` neben `server.json` (Spieler-Id, Name, Grund, wer, wann).
 `/op`, `/deop`, `/grant` und `/revoke` schreiben `admins` bzw. `permissions` in `server.json` zurück.
@@ -158,6 +160,54 @@ Anführungszeichen setzen. Mods können eigene Befehle anmelden (docs/MODDING.md
 
 **Konsole:** Der dedizierte Server liest Befehle von der Standardeingabe, mit oder ohne `/`
 (`players`, `say Hallo`). `stop`, `quit` oder `beenden` speichern und beenden den Server.
+
+## Web-Verwaltung (0.42)
+
+Der dedizierte Server bringt eine Verwaltungsseite im Browser mit – ohne Zusatzprogramm, ohne Internet-Dateien.
+Beim Start steht im Log `[webadmin] listening on http://127.0.0.1:7780/`; diese Adresse im Browser **auf dem
+Server-Rechner** öffnen.
+
+**Anmelden:** Beim ersten Start erzeugt der Server einen zufälligen **Admin-Token** (32 Zeichen), schreibt ihn in
+`server.json` unter `webAdmin.token` und gibt ihn **einmal** im Log aus (`[webadmin] Neuer Admin-Token …`). Mit diesem
+Token oder einem **Admin-Passwort** meldet man sich an. Das Passwort setzt man auf der Seite unter „Zugang“ oder trägt es
+als `"password": "…"` in `webAdmin` ein; der Server ersetzt es beim nächsten Start durch einen Hash (`passwordHash`,
+PBKDF2). „Neuen Token erzeugen“ macht den alten sofort ungültig.
+
+**Was die Seite kann:**
+
+| Bereich | Inhalt |
+|---|---|
+| Übersicht | Name, Version, Laufzeit, Welt (Kartentyp, Größe, Seed, Tag/Uhrzeit), Spielerzahl, Tick-Last (ms im Mittel/höchstens), Ticks/s, Bilder/s, Mods; Nachricht an alle, Speichern, Sicherung, Neustart, Stopp |
+| Spieler | Verbundene mit Spieler-Id, Ping und Rolle; Kicken (mit Grund), Bannen, Admin geben/nehmen |
+| Rechte & Sperren | Admins und Spieler mit Gruppen/Rechten, Recht oder `@Gruppe` geben/nehmen, Gruppen ansehen, Sperrliste mit Entsperren, Sperren per Spieler-Id |
+| Einstellungen | `server.json`: Name, Begrüßung, Beitritts-Passwort, Höchstzahl, Port, Adresse, Sicherungs-Takt, behaltene Sicherungen, Statuszeile, Pause ohne Spieler, Selbstreparatur; PvP der laufenden Welt |
+| Welten | Alle Welten; neue Welt anlegen (Name, Seed, Größe wie im Spiel, Kartentyp, Landbrücken, Gegner, Ereignisse, Arbeiterstufe); aktive Welt wählen (gilt nach einem Neustart) |
+| Sicherungen | Liste der Sicherungen der laufenden Welt, neue anlegen, eine wiederherstellen (startet neu) |
+| Protokoll | Die letzten Zeilen des Server-Logs, eine Befehlszeile wie die Konsole, das Logbuch der Web-Verwaltung |
+| Zugang | Adresse, offene Sitzungen, Admin-Passwort setzen/entfernen, neuen Token erzeugen |
+
+Alle Aktionen laufen wie Konsolenbefehle über die Regeln des Servers (im Log als `[admin] Server (#0): …`). Name,
+Begrüßung, Beitritts-Passwort, Sicherungen, Pause und PvP gelten sofort; Port, Adresse, Spielerzahl und die gewählte
+Welt nach einem Neustart. „Neustart“ speichert und beendet den Server mit Code 75 (die Startskripte und systemd starten
+ihn wieder); ohne `--no-restart` startet er sich selbst neu und lädt dabei die gewählte Welt. Wurde das Startskript mit
+`--world=` aufgerufen, gilt nach dem Neustart dieser Schalter.
+
+**Sicherheit:**
+
+* Standardmäßig hört die Seite nur auf `127.0.0.1` – erreichbar nur vom Server-Rechner selbst. Von einem anderen
+  Rechner aus am besten per **SSH-Tunnel**: `ssh -L 7780:127.0.0.1:7780 benutzer@server`, dann `http://127.0.0.1:7780/`
+  im eigenen Browser.
+* Zugriff aus dem Netz nur ausdrücklich: `webAdmin.bind` bzw. `--admin-bind=0.0.0.0`. Der Server warnt dann im Log. Die
+  Seite selbst spricht nur HTTP – also nur hinter einem **Reverse-Proxy mit HTTPS** (z. B. Caddy oder nginx) betreiben
+  und den Port 7780 in der Firewall geschlossen lassen.
+* Sitzung als Cookie `HttpOnly` und `SameSite=Strict`; jede Änderung (POST) braucht zusätzlich das CSRF-Token der
+  Sitzung und darf nicht von einer fremden Seite kommen (`Origin`). Auf `127.0.0.1` antwortet die Seite nur unter den
+  Namen `127.0.0.1`, `localhost` und `[::1]` (Schutz gegen DNS-Rebinding). Token und Passwort stehen nie in einer URL.
+* Nach 5 Fehlversuchen innerhalb von 10 Minuten ist die Anmeldung von dieser Adresse 1 Minute gesperrt, jede weitere
+  Sperre doppelt so lang (höchstens 30 Minuten). Eine Sitzung endet nach `sessionMinutes` ohne Nutzung, spätestens nach 12 h.
+* **Logbuch:** Jede Anmeldung (auch fehlgeschlagene), jede Ablehnung und jede Aktion steht mit Zeit und Adresse in
+  `webadmin.log` neben `server.json` und als `[webadmin] audit …` im Server-Log.
+* Abschalten: `"webAdmin": { "enabled": false }` oder `--admin-port=0`.
 
 ## Sicherungen
 
