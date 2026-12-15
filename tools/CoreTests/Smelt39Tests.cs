@@ -342,10 +342,13 @@ public static class Smelt39Tests
         a.Handle(7, new BuildingSettingsCommand(other.Id, Fuel: Sticks, FuelMove: -3, WoodReserve: 5));
         Assert.True(other.FuelOrder == null && other.WoodReserve == null, "no rights: nothing changes");
 
-        // Buildings without a fuel: the fields do nothing.
-        var mill = a.Buildings.Add(new Building { Def = SawmillRules.Sawmill, X = 60, Z = 4, Team = Team, Storage = new List<SlotData>() });
+        // Buildings without a fuel: the fields do nothing (0.42: the Sägewerk keeps a wood reserve, but has no fuel order).
+        var mill = a.Buildings.Add(new Building { Def = FoodRules.Mill, X = 60, Z = 4, Team = Team, Storage = new List<SlotData>() });
         a.Handle(7, new BuildingSettingsCommand(mill.Id, Fuel: Wood, FuelMove: 1, WoodReserve: 5));
         Assert.True(mill.FuelOrder == null && mill.WoodReserve == null, "not a smelter: ignored");
+        var saw = a.Buildings.Add(new Building { Def = SawmillRules.Sawmill, X = 80, Z = 4, Team = Team, Storage = new List<SlotData>() });
+        a.Handle(7, new BuildingSettingsCommand(saw.Id, Fuel: Wood, FuelMove: 1, WoodReserve: 5));
+        Assert.True(saw.FuelOrder == null && saw.WoodReserve == 5, "sawmill: reserve only");
     }
 
     static void SaveLoad()

@@ -15,6 +15,8 @@ namespace Gnomeworks.UI;
 public partial class FuelSection : PanelContainer, IBuildingWindowSection
 {
     const string ReserveTip = "So viel Holz bleibt immer im Dorflager liegen, zum Beispiel zum Bauen.\nTräger und Arbeiter holen für dieses Gebäude nur Holz, das darüber liegt.";
+    /// <summary>0.42: the same for the Sägewerk.</summary>
+    const string SawReserveTip = "Bei so wenig Holz im Dorflager sägt das Sägewerk keine Bretter mehr.\nDas Holz bleibt zum Bauen liegen.";
 
     readonly VBoxContainer _fuelBox;
     readonly List<(Label Text, Button Up, Button Down, Button Toggle)> _rows = new();
@@ -105,7 +107,7 @@ public partial class FuelSection : PanelContainer, IBuildingWindowSection
     public void ShowFor(Building b, BuildingDef def, WorldSession session)
     {
         _session = session;
-        Visible = b != null && b.Construction == null && SmeltRules.HasReserve(def?.Id);
+        Visible = b != null && b.Construction == null && SmeltRules.KeepsWood(def?.Id); // 0.42: also the Sägewerk
         if (!Visible)
         {
             _buildingId = 0;
@@ -131,6 +133,7 @@ public partial class FuelSection : PanelContainer, IBuildingWindowSection
             toggle.Text = on ? "An" : "Aus";
             toggle.Modulate = on ? Colors.White : new Color(1, 1, 1, 0.6f);
         }
+        _reserve.TooltipText = _less.TooltipText = _more.TooltipText = def.Id == SawmillRules.Sawmill ? SawReserveTip : ReserveTip;
         int reserve = SmeltRules.ReserveOf(b);
         _reserve.Text = $"Mindestbestand Holz: {reserve} (Lager {Stock(SmeltRules.Wood)})";
         _less.Disabled = reserve <= 0;

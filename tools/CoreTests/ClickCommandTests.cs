@@ -16,14 +16,14 @@ static class ClickCommandTests
     static (Building B, BuildingDef Def) Make(string def, float? construction = null, int team = VillageRules.DefaultTeam) =>
         (new Building { Id = 7, Def = def, Team = team, Construction = construction }, BuildingDatabase.Get(def));
 
-    static ClickCommand HeroAt((Building B, BuildingDef Def) x, bool thirsty = false, bool goods = false, bool shift = false) =>
-        ClickCommands.HeroAt(x.B, x.Def, VillageRules.DefaultTeam, thirsty, goods, shift);
+    static ClickCommand HeroAt((Building B, BuildingDef Def) x, bool thirsty = false, bool shift = false) =>
+        ClickCommands.HeroAt(x.B, x.Def, VillageRules.DefaultTeam, thirsty, shift);
 
     static void Hero()
     {
         Assert.Equal(ClickCommand.Build, HeroAt(Make(VillageRules.Storehouse, 0f)), "site");
-        Assert.Equal(ClickCommand.Deliver, HeroAt(Make(VillageRules.Storehouse), goods: true), "goods into the storehouse");
-        Assert.Equal(ClickCommand.Walk, HeroAt(Make(VillageRules.Storehouse)), "nothing to deliver: just go there");
+        Assert.Equal(ClickCommand.Open, HeroAt(Make(VillageRules.Storehouse)), "0.42: the storehouse opens, nothing goes in by itself");
+        Assert.Equal(ClickCommand.Open, HeroAt(Make(VillageRules.TownCenter)), "0.42: the town centre too");
         Assert.Equal(ClickCommand.Drink, HeroAt(Make(VillageRules.Well), thirsty: true), "thirsty at the well");
         Assert.Equal(ClickCommand.Walk, HeroAt(Make(VillageRules.Well)), "not thirsty");
         Assert.Equal(ClickCommand.Work, HeroAt(Make(FoodRules.Field)), "field");

@@ -78,7 +78,7 @@ public partial class Main
             await Wait(0.6);
             int idleShown = units.Panel?.IdleCount ?? -1;
             int idleWant = _session.Units.All.Count(u => u.Team == team && UnitRules.CountsAsIdle(u));
-            string idleText = units.Panel?.IdleButton.Text ?? "";
+            string idleText = units.Panel?.IdleButton.TooltipText ?? ""; // 0.42: the words are in the tooltip
             var cycled = new HashSet<long>();
             for (int k = 0; k < idleWant + 1; k++)
             {

@@ -24,7 +24,9 @@ public partial class ResourceBar : Control
     readonly PanelContainer _panel;
     readonly HBoxContainer _row;
     readonly Dictionary<string, Label> _counts = new();
-    readonly Label _pop;
+    readonly Label _pop, _popWorkers, _popSoldiers, _popPlaces; // 0.42: "Zahl + Symbol" instead of words (HudIcons)
+    readonly Control _popSoldierBox;
+    readonly HBoxContainer _popBox;
     readonly Label _age;
     readonly Button _more;
     readonly PanelContainer _listPanel;
@@ -96,11 +98,23 @@ public partial class ResourceBar : Control
         _row.AddChild(_more);
 
         _row.AddChild(Separator());
-        var popBox = CraftingStyle.Quiet(UiTheme.HBox(5));
+        var popBox = _popBox = CraftingStyle.Quiet(UiTheme.HBox(10));
+        popBox.Name = "PopulationBox";
         popBox.MouseFilter = MouseFilterEnum.Pass; // 0.31: tooltip with workers and soldiers
-        _pop = CraftingStyle.Text("Arbeiter 0 (Plätze 0)", 16, UiTheme.Text, bold: true); // 0.36: one line in one colour
+        _pop = CraftingStyle.Text("", 16, UiTheme.Text, bold: true); // the words (Text, tooltip); 0.42: shown as numbers and symbols
         _pop.Name = "Population";
+        _pop.Visible = false;
         popBox.AddChild(_pop);
+        var workers = HudIcons.Counter(HudIcons.Worker, "0", 22, 16, null);
+        _popWorkers = (Label)workers.GetChild(0);
+        popBox.AddChild(workers);
+        _popSoldierBox = HudIcons.Counter(HudIcons.Soldier, "0", 22, 16, null);
+        _popSoldiers = (Label)_popSoldierBox.GetChild(0);
+        _popSoldierBox.Visible = false;
+        popBox.AddChild(_popSoldierBox);
+        var places = HudIcons.Counter(HudIcons.Places, "0/0", 22, 16, null);
+        _popPlaces = (Label)places.GetChild(0);
+        popBox.AddChild(places);
         _row.AddChild(popBox);
 
         _row.AddChild(Separator()); // 0.12: current age (Main.BindTech)
@@ -120,6 +134,16 @@ public partial class ResourceBar : Control
         _list = CraftingStyle.Quiet(UiTheme.VBox(8));
         _list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _listScroll.AddChild(_list);
+    }
+
+    /// <summary>0.42: the "Untätige Arbeiter" button of the unit panel sits beside the workers (a new world brings a new one).</summary>
+    public void AttachIdle(Button idle)
+    {
+        if (idle == null || idle.GetParent() == _popBox) return;
+        foreach (var c in _popBox.GetChildren())
+            if (c is Button old && old.Name == idle.Name) { _popBox.RemoveChild(old); old.QueueFree(); }
+        idle.GetParent()?.RemoveChild(idle);
+        _popBox.AddChild(idle);
     }
 
     static Control Separator()
@@ -256,8 +280,12 @@ public partial class ResourceBar : Control
         }
         var (workers, cap) = _store.Population(_team);
         int soldiers = _store.Soldiers(_team); // 0.31: soldiers take a place too, but are no workers
-        _pop.Text = DisplayTexts.Population(workers, soldiers, cap); // 0.36: "Arbeiter 15 · Soldaten 1 (Plätze 20)"
-        _pop.AddThemeColorOverride("font_color", cap > 0 && workers >= cap ? UiTheme.Warning : UiTheme.Text);
+        _pop.Text = DisplayTexts.Population(workers, soldiers, cap); // 0.36: "Arbeiter 15 · Soldaten 1 · Plätze 16/20"
+        _popWorkers.Text = UiTheme.Number(Math.Max(0, workers - Math.Max(0, soldiers))); // 0.42: numbers and symbols
+        _popSoldiers.Text = UiTheme.Number(soldiers);
+        _popSoldierBox.Visible = soldiers > 0;
+        _popPlaces.Text = $"{UiTheme.Number(workers)}/{UiTheme.Number(cap)}";
+        _popPlaces.AddThemeColorOverride("font_color", cap > 0 && workers >= cap ? UiTheme.Warning : UiTheme.Text);
         if (_pop.GetParent() is Control popBox)
             popBox.TooltipText = $"{workers - soldiers} Arbeiter" + (soldiers > 0 ? $" und {soldiers} Soldaten" : "") + $" – {workers} von {cap} Plätzen belegt.\nHäuser und Dorfzentren geben mehr Platz.";
         Text = string.Join(" · ", parts) + $" · {_pop.Text}";

@@ -146,6 +146,8 @@ public partial class StorageWindow : Control
     public bool IsPointerOver => IsOpen && (_dragFrom >= 0 || _panel.GetGlobalRect().HasPoint(_pointer));
     /// <summary>Screen rectangle of the panel while open, otherwise empty.</summary>
     public Rect2 PanelRect => IsOpen ? _panel.GetGlobalRect() : new Rect2();
+
+    bool OverPanel(Vector2 at) => PanelRect.HasPoint(at);
     /// <summary>Id of the shown building, 0 = none.</summary>
     public long BuildingId { get; private set; }
 
@@ -308,6 +310,7 @@ public partial class StorageWindow : Control
         if (inv == null) return;
         inv.QuickMoveHint = null; // 0.32: the village window sets its own hint
         inv.QuickMove = AcceptsItems ? PutFromInventory : null; // 0.13: no "Shift+Klick: in die Kiste legen" for workplaces
+        inv.QuickMoveArea = OverPanel; // 0.42: dropping a slot on the window puts it in
         inv.ForeignCanDrop = IsOwnDrag;
         inv.ForeignDrop = DropOnInventory;
         inv.Closed += OnInventoryClosed;
@@ -317,6 +320,7 @@ public partial class StorageWindow : Control
     {
         if (_inventoryWindow == null) return;
         if (_inventoryWindow.QuickMove == PutFromInventory) _inventoryWindow.QuickMove = null;
+        if (_inventoryWindow.QuickMoveArea == OverPanel) _inventoryWindow.QuickMoveArea = null;
         _inventoryWindow.ForeignCanDrop = null;
         _inventoryWindow.ForeignDrop = null;
         _inventoryWindow.Closed -= OnInventoryClosed;

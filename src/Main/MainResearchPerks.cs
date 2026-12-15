@@ -37,20 +37,17 @@ public partial class Main
         RemoteView.NoReachLimit = () => LocalNoReachLimit; // 0.40: building windows stay open from afar
     }
 
-    /// <summary>A left click on a building whose window is out of reach.</summary>
-    public static string TextOpenTooFar => $"Zu weit weg zum Öffnen – {Core.InputSetup.DescribeAction("command", 0, shortForm: true)} auf das Gebäude schickt deinen Helden hin";
-
     /// <summary>
-    /// The left click on a building, also in the free camera: next to the hero its window opens; farther away only with
-    /// "Gedankenlenkung" (then look-only), else a message. The hero never moves. False = it has no window now (a site, a
-    /// wall, a ruin): its card shows instead.
+    /// The left click on a building, also in the free camera: next to the hero its window opens; farther away with
+    /// "Gedankenlenkung" at once (look-only), else (0.42) the hero walks there and opens it on arrival. False = it has no
+    /// window now (a site, a wall, a ruin): its card shows instead.
     /// </summary>
     bool OpenClickedBuilding(Building b)
     {
         var def = BuildingDatabase.Get(b?.Def);
         if (def == null || _state != State.Playing || _session == null || _overlay.IsOpen || !PlayerCharacter.HasWindow(b, def)) return false;
         if (InOpenReach(b, def)) OpenBuildingWindow(b, def);
-        else if (!MayUseRemotely(b) || !OpenRemotely(b, def)) _hud.Feed.Message(TextOpenTooFar);
+        else if (!MayUseRemotely(b) || !OpenRemotely(b, def)) _world.Player.WalkToAndOpen(b); // 0.42: walks there instead of "Zu weit weg" (StartUsing warns when he cannot)
         return true;
     }
 

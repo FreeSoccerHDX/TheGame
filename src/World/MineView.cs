@@ -7,7 +7,7 @@ using Gnomeworks.Game;
 namespace Gnomeworks.World;
 
 /// <summary>
-/// Mines (0.13, src/Game/Mine.cs) as the units show them: a counter "3 Arbeiter drinnen" above every
+/// Mines (0.13, src/Game/Mine.cs) as the units show them: a counter "3/3" with a worker symbol (0.42; a tower: bow) above every
 /// mine with workers inside (UnitActivity.Inside; those are not drawn by <see cref="UnitView"/>),
 /// muffled pick sounds from the portal while somebody works inside (positional, quiet, a few per
 /// second at most) and a short sound when a worker goes in or comes out. Counted from the mirrored
@@ -25,6 +25,7 @@ public partial class MineView : Node3D
     sealed class Shown
     {
         public Label3D Label;
+        public Sprite3D Icon; // 0.42: worker or bow beside the count
         public int Count;
         public double NextKnock;
     }
@@ -101,6 +102,7 @@ public partial class MineView : Node3D
             {
                 s.Count = 0;
                 s.Label.Visible = false;
+                s.Icon.Visible = false;
             }
         foreach (var (id, n) in _count)
         {
@@ -109,12 +111,17 @@ public partial class MineView : Node3D
             if (!_shown.TryGetValue(id, out var s))
             {
                 s = new Shown { Label = NewLabel(), NextKnock = _time + _rng.NextDouble() * KnockMin };
+                s.Icon = NewIcon();
+                s.Label.AddChild(s.Icon);
                 AddChild(s.Label);
                 _shown[id] = s;
             }
             s.Count = n;
-            s.Label.Text = DefenseRules.IsTower(BuildingDatabase.Get(b.Def)) ? MilitaryRules.TowerInsideText(n) : MineRules.InsideText(n); // 0.34: archers in a tower
-            s.Label.Visible = true;
+            var def = BuildingDatabase.Get(b.Def);
+            bool tower = DefenseRules.IsTower(def); // 0.34: archers in a tower
+            s.Label.Text = MineRules.InsideText(n, UpgradeRules.WorkerSlots(b, def)); // 0.42: "1/2" and a symbol instead of "1 Bogenschütze oben"
+            SetIcon(s.Icon, tower ? UI.HudIcons.Archer : WorkerIcon);
+            s.Label.Visible = s.Icon.Visible = true;
             s.Label.Position = Top(b);
             if (b.Damage >= 1f) s.Label.Position += new Vector3(0f, 0.7f, 0f); // 0.31: above the health bar of a damaged building (watchtower)
         }
@@ -173,9 +180,35 @@ public partial class MineView : Node3D
         return new Vector3((float)(x - _view.OriginX), ground + 1f, (float)(z - _view.OriginZ));
     }
 
+    /// <summary>0.42: the HUD's worker symbol (head and shoulders) for the workers inside.</summary>
+    static Texture2D WorkerIcon => UI.HudIcons.Worker;
+
+    /// <summary>The symbol right of the count, as high as the text (about 0.42 m), on top of everything like the text.</summary>
+    static Sprite3D NewIcon() => new()
+    {
+        Name = "Icon",
+        Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+        NoDepthTest = true,
+        Shaded = false,
+        TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps,
+        RenderPriority = 1,
+        Visible = false,
+    };
+
+    static void SetIcon(Sprite3D icon, Texture2D tex)
+    {
+        if (icon.Texture == tex || tex == null) return;
+        icon.Texture = tex;
+        float h = Math.Max(1, tex.GetHeight());
+        icon.PixelSize = 0.42f / h;
+        icon.Offset = new Vector2(tex.GetWidth() * 0.5f + h * 0.08f, 0); // right of the count, a small gap
+    }
+
     static Label3D NewLabel() => new()
     {
         Name = "Inside",
+        HorizontalAlignment = HorizontalAlignment.Right, // 0.42: the count ends at the middle, the symbol follows
+        Offset = new Vector2(-6, 0),
         FontSize = 64,
         PixelSize = 0.0065f,
         OutlineSize = 12,

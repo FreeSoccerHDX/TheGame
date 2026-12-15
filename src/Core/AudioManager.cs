@@ -179,9 +179,9 @@ public partial class AudioManager : Node
         [Sfx.TendWater] = (-15f, 2), // 0.13 field care: quiet
         [Sfx.TendWeed] = (-15f, 2),
         [Sfx.TendLoosen] = (-15f, 2),
-        [Sfx.LoopMill] = (-6f, 1), // 0.19 building loops (base level of the bundled emitter)
-        [Sfx.LoopSawmill] = (-8f, 1),
-        [Sfx.LoopSteam] = (-7f, 1),
+        [Sfx.LoopMill] = (-12f, 1), // 0.19 building loops (base level of the bundled emitter); 0.42: 6 dB quieter by default
+        [Sfx.LoopSawmill] = (-14f, 1),
+        [Sfx.LoopSteam] = (-13f, 1),
         [Sfx.EventNotice] = (-14f, 1), // 0.36 event signals on "UI": a soft chime, the important one clearly louder
         [Sfx.EventAlert] = (-6f, 1),
         [Sfx.PortalWarmup] = (0f, 2), // 0.40 portals

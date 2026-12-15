@@ -130,7 +130,7 @@ public partial class Main
             int knocks = mines?.Knocks ?? 0;
             await Shot(dir, "mine");
             GD.Print($"[auto] mine: {inside.Count}/{def.WorkerSlots} workers inside (by the board {inside.All(u => u.Auto)}), hidden {hidden}, counter '{label}', "
-                     + $"{spare.Count} without a slot, knocks {knocks}, doors {mines?.Doors} ok={inside.Count == def.WorkerSlots && hidden && label == MineRules.InsideText(def.WorkerSlots) && spare.Count == 1 && knocks > 0}");
+                     + $"{spare.Count} without a slot, knocks {knocks}, doors {mines?.Doors} ok={inside.Count == def.WorkerSlots && hidden && label == MineRules.InsideText(def.WorkerSlots, UpgradeRules.WorkerSlots(mine, def)) && spare.Count == 1 && knocks > 0}");
 
             // 5) Mining sped up: the loads lie in the mine, the miners stay inside; a worker sent as carrier brings them to the store.
             int stone0 = store.Count(team, "item.stone"), loads0 = produced;

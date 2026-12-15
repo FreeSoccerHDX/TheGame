@@ -277,6 +277,15 @@ public static class SkillRules
         return kind != null && xp.Kill.TryGetValue(kind, out int v) ? Math.Max(0, v) : Math.Max(0, xp.KillDefault);
     }
 
+    /// <summary>0.42: experience for finishing a line piece (one metre of fence, palisade, wall, path or pier) instead of BuildFinished.</summary>
+    public const int LinePieceXp = 1;
+
+    /// <summary>0.42: experience for the blow that finishes a building site: a metre of a line (fence, wall …) gives little.</summary>
+    public static int BuildFinishedXp(BuildingDef def) => WayRules.IsLine(def) ? LinePieceXp : Math.Max(0, SkillDatabase.Data.Xp.BuildFinished);
+
+    /// <summary>0.42: experience for a hammer blow; none on a line piece under construction (its finishing blow gives <see cref="LinePieceXp"/>).</summary>
+    public static int BuildStrikeXp(BuildingDef def, bool construction) => construction && WayRules.IsLine(def) ? 0 : Math.Max(0, SkillDatabase.Data.Xp.BuildStrike);
+
     /// <summary>"Schaden +10 %" lines of a list of modifiers.</summary>
     public static List<string> ModifierLines(IEnumerable<AttributeModifier> modifiers)
     {

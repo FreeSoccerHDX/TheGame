@@ -941,8 +941,8 @@ public partial class BuildMenu : Control
                     text = $"{_selected?.Name}: {_problem}" + (_problem == BuildRules.TextTooFar && _farOther != null ? $" · {_farOther}" : ""); // 0.15
                     warn = true;
                 }
-                else if (_hasCell && _farSpot) text = $"{_selected?.Name} · zu weit weg: Linksklick – der Held läuft hin und baut dort · Umschalt halten: mehrere"; // 0.13
-                else text = $"{_selected?.Name}{(_level != 0 ? " · " + LevelText(_level) : "")}{StairsStatus()} · Linksklick: bauen · Umschalt halten: mehrere · {KeyLabel("build_rotate")}: drehen{(BuildAngle.AllowsDiagonal(_selected) ? $" (45°, jetzt {BuildAngle.Degrees(_rotation)}°)" : "")} · Rechtsklick: fertig";
+                else if (_hasCell && _farSpot) text = $"{_selected?.Name} · weit weg: Held läuft hin · Umschalt: mehrere"; // 0.13; 0.42 shorter
+                else text = $"{_selected?.Name}{(_level != 0 ? " · " + LevelText(_level) : "")}{StairsStatus()} · Umschalt: mehrere · {KeyLabel("build_rotate")}: drehen{(BuildAngle.AllowsDiagonal(_selected) ? $" ({BuildAngle.Degrees(_rotation)}°)" : "")} · Rechtsklick: fertig"; // 0.42 shorter
                 if (FishHere(rate: true) is { } fish) text = $"{fish} · {text}"; // 0.40
                 if (_hasCell && VeinHere() is { } vein) text = $"{VeinRules.Text(vein.Kind, vein.Share)} · {text}"; // 0.34: the ore of a mine at this spot
                 break;

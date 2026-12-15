@@ -559,6 +559,7 @@ public partial class Main : Node
         BindMinimap(); // 0.33 corner minimap, waypoint list, compass target, saved waypoint switch (MainMinimap.cs)
         BindPings(); // 0.42 signals to the clan: key, wheel, markers, map, minimap, sound, chat (MainPings.cs)
         BindWindows36(); // 0.36 items to the selected worker from the inventory (MainWindows36.cs)
+        BindHud42(); // 0.42 the idle worker button in the top bar (MainHud42.cs)
         BindBoats(); // 0.40 ships (MainBoats.cs)
         BindPortals(); // 0.37 portal window, preview check, trips (MainPortals.cs)
     }
@@ -1417,6 +1418,7 @@ public partial class Main : Node
                 if (role == "a" && InGame && MpRuns("buildings36")) await MpBuildings36(); // 0.36 wrecked chest repaired, Flechtzaun line, 45° gate (TourBuildings36.cs)
                 if (role == "a" && InGame && MpRuns("windows36")) await MpWindows36(); // 0.36 items into a worker, "Rausholen" (TourWindows36.cs)
                 if (role == "a" && InGame && MpRuns("ui40")) await MpUi40(); // 0.40 far town centre by a free camera click, look-only, "Rausholen" (TourUi40.cs)
+                if (role == "a" && InGame && MpRuns("ui42c")) await MpUi42C(); // 0.42 sawmill reserve, drop on a chest window, right click opens the store (TourUi42C.cs)
                 if (role == "a" && InGame && MpRuns("workerai36")) await MpWorkerAi36(); // 0.36 woodcutter hut area, fleeing worker with its wait reason (TourWorkerAi36.cs)
                 if (role == "a" && InGame && MpRuns("academy")) await MpWarAcademy(); // 0.37 Kriegsakademie: military research only there (TourWarAcademy.cs)
                 if (role == "walk" && InGame && MpRuns("portals")) await MpPortals(gateOnly: true); // 0.40: the host sees the trips (TourPortalGate40.cs)
@@ -1801,6 +1803,7 @@ public partial class Main : Node
         ("facing", TourFacing), // workers look at what they build (TourFacing.cs)
         ("towerdoor", TourTowerDoor), ("smithy", TourSmithy), // tower doors, the low Waffenschmiede (TourEntrances.cs)
         ("ui40", TourUi40), // 0.40 free camera clicks, far windows look-only, "Rausholen", menu order and tags, arrows (TourUi40.cs)
+        ("ui42c", TourUi42C), // 0.42 far click walks, right click opens the store, drop on windows, sawmill reserve, Shift+click (TourUi42C.cs)
     };
 
     HashSet<string> _tourOnly;

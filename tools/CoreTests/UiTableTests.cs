@@ -105,8 +105,8 @@ public static class UiTableTests
         Assert.Equal("−0,5/s", DisplayTexts.RateText(-0.5f), "loss text");
         Assert.Equal("", DisplayTexts.RateText(0f), "hidden at 0");
 
-        Assert.Equal("Arbeiter 14 · Soldaten 1 (Plätze 20)", DisplayTexts.Population(15, 1, 20), "population with soldiers");
-        Assert.Equal("Arbeiter 15 (Plätze 20)", DisplayTexts.Population(15, 0, 20), "population without soldiers");
+        Assert.Equal("Arbeiter 14 · Soldaten 1 · Plätze 15/20", DisplayTexts.Population(15, 1, 20), "population with soldiers");
+        Assert.Equal("Arbeiter 15 · Plätze 15/20", DisplayTexts.Population(15, 0, 20), "population without soldiers");
         Assert.Equal("Untätige Arbeiter: 0", DisplayTexts.IdleText(0, 0), "idle zero stays");
         Assert.True(DisplayTexts.IdleText(3, 2).Contains("warten"), "waiting ones");
     }

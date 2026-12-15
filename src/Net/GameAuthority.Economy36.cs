@@ -67,7 +67,8 @@ public sealed partial class GameAuthority
     }
 
     /// <summary>0.36: an input the building still wants (not switched off).</summary>
-    bool InputWanted(Building b, string item) => BuildingToggleRules.Enabled(b, item) && (!SmeltRules.HasReserve(b?.Def) || SmeltWants(b, item)); // 0.39: fuel order, reserve
+    bool InputWanted(Building b, string item) => BuildingToggleRules.Enabled(b, item) && (!SmeltRules.HasReserve(b?.Def) || SmeltWants(b, item)) // 0.39: fuel order, reserve
+        && (b?.Def != SawmillRules.Sawmill || item != SawmillRules.Wood || StockFor(b, item) > 0); // 0.42: the Sägewerk's "Mindestbestand Holz"
 
     // ---------------------------------------------------------------- store levels
 

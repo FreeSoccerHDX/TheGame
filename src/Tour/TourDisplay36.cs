@@ -71,7 +71,7 @@ public partial class Main
             await Frames(3);
             string bar = _hud.Resources.Text;
             var idle = _world.Units.Panel.IdleButton;
-            bool idleShown = idle.Visible && idle.Text.StartsWith("Untätige Arbeiter: ");
+            bool idleShown = idle.Visible && idle.TooltipText.StartsWith("Untätige Arbeiter: ") && idle.GetParent()?.Name == "PopulationBox"; // 0.42: a symbol in the top bar
             bool keyHidden = !_hud.KeyBarShown;
             _hud.ToggleDebug();
             await Frames(2);
@@ -83,7 +83,7 @@ public partial class Main
             await Wait(0.3);
             string rate = _hud.Vitals.HealthRateText;
             await Shot(dir, "display36_hud");
-            GD.Print($"[auto] display36: top bar '{bar.Split(" · ").LastOrDefault()}', idle '{idle.Text}', key bar hidden {keyHidden} with F2 {keyF2} hidden again {keyAgain}, health rate '{rate}' ok={bar.Contains("(Plätze ") && idleShown && keyHidden && keyF2 && keyAgain && rate.StartsWith("+") && rate.EndsWith("/s")}");
+            GD.Print($"[auto] display36: top bar '{bar.Split(" · ").LastOrDefault()}', idle '{idle.Text}', key bar hidden {keyHidden} with F2 {keyF2} hidden again {keyAgain}, health rate '{rate}' ok={bar.Contains("Plätze ") && idleShown && keyHidden && keyF2 && keyAgain && rate.StartsWith("+") && rate.EndsWith("/s")}");
             _session.Vitals.Set(vitals0.Food, vitals0.Water, vitals0.Health);
 
             // 2) Build menu: the cost of a card as a table, its tooltip in colour.

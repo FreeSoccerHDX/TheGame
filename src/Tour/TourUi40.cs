@@ -129,7 +129,7 @@ public partial class Main
             await SetPerkForTest(ResearchPerks.MindControl, false);
             var results = new List<string>();
             bool clicks = true;
-            async Task<string> ClickBuilding(Building b, float up = 1.2f)
+            async Task<string> ClickBuilding(Building b, float up = 1.2f, bool walks = false)
             {
                 var f = b.GetFootprint();
                 await LookAt(f.CenterX, f.CenterZ);
@@ -141,7 +141,7 @@ public partial class Main
                 string open = OpenBuildingWindows();
                 bool stays = Dist(x0, z0, p.WorldX, p.WorldZ) < 0.5 && !p.HasTarget;
                 results.Add(Inv($"{BuildingDatabase.Get(b.Def).Name} {f.DistanceTo(p.WorldX, p.WorldZ):0} m: '{open}' picked {picked} hero stays {stays}"));
-                clicks &= picked && stays;
+                clicks &= picked && (walks || stays); // 0.42: without a way to open from afar the hero walks there
                 return open;
             }
             async Task Stand(double x, double z, double away)
@@ -151,10 +151,13 @@ public partial class Main
                 await Wait(0.4);
             }
             await Stand(tf.CenterX, tf.CenterZ, 9);
-            string without = await ClickBuilding(tc);
-            string toldWhy = _hud.Feed.LastMessage;
+            // 0.42: without the research a far click sends the hero there and the window opens on arrival.
+            string without = await ClickBuilding(tc, walks: true);
+            bool walking = p.UseTarget?.Id == tc.Id || OpenBuildingWindows() == "village";
+            bool arrived = await WaitFor(() => OpenBuildingWindows() == "village", 25);
             CloseBuildingWindows();
-            bool refusedWithout = without == "" && toldWhy == TextOpenTooFar;
+            bool refusedWithout = without == "" && walking && arrived;
+            await Stand(tf.CenterX, tf.CenterZ, 9);
             await SetPerkForTest(ResearchPerks.MindControl, true);
             string nearTc = await ClickBuilding(tc);
             await Shot(dir, "ui40_free_near");
@@ -223,7 +226,7 @@ public partial class Main
             live &= await WaitFor(() => chest.Storage.Sum(s => s.Count) == 0, 3);
             CloseBuildingWindows();
             bool opened = nearTc == "village" && farTc == "village" && farHut == "storage" && farRange == "troops" && farChest == "storage";
-            GD.Print($"[auto] ui40: free camera: without the research '{without}' and told why {refusedWithout}; {string.Join("; ", results)} ok={refusedWithout && clicks && opened && hutTag}");
+            GD.Print($"[auto] ui40: free camera: without the research '{without}' walks there and opens {refusedWithout}; {string.Join("; ", results)} ok={refusedWithout && clicks && opened && hutTag}");
             GD.Print($"[auto] ui40: far town centre: tab Arbeit {workTab}, priority set {jobSet}, Lager look-only {lookOnly} ('{vw.FarText}'), Lager-Verlauf opens {history}, no training {noTrain}, research button {researchButton} ok={workTab && history && jobSet && lookOnly && noTrain && researchButton}");
             GD.Print($"[auto] ui40: far chest look-only {chestLook}, troop building look-only {troopsFar}, next to the chest it works at once {live} ok={chestLook && troopsFar && live}");
 

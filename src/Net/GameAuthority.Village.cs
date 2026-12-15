@@ -372,7 +372,9 @@ public sealed partial class GameAuthority
         if (_heroBuildAt.TryGetValue(netId, out double last) && now >= last && now - last < VillageRules.HeroCycle * MinStrikeInterval) return;
         _heroBuildAt[netId] = now;
         double work = VillageRules.HeroWorkPerCycle * HeroWorkFactor(netId); // 0.16: "Arbeitstempo" (GameAuthority.HeroSkills.cs)
-        GainXp(netId, SkillDatabase.Data.Xp.BuildStrike);
+        var bdef = BuildingDatabase.Get(b.Def);
+        int strikeXp = SkillRules.BuildStrikeXp(bdef, b.Construction != null && !DemolishRules.Running(b)); // 0.42: fences and walls give little
+        if (strikeXp > 0) GainXp(netId, strikeXp);
         if (DemolishRules.Running(b)) // 0.34: the hero tears it down (GameAuthority.Demolish.cs)
         {
             AddDemolishWork(b, work, hero: netId);
@@ -397,7 +399,7 @@ public sealed partial class GameAuthority
         if (AddBuildWork(id, work))
         {
             Sink?.Send(netId, new NoticeEvent($"{BuildingDatabase.Get(b.Def)?.Name ?? b.Def} ist fertig", false));
-            GainXp(netId, SkillDatabase.Data.Xp.BuildFinished); // 0.16
+            GainXp(netId, SkillRules.BuildFinishedXp(bdef)); // 0.16; 0.42: a metre of fence or wall gives 1
         }
     }
 

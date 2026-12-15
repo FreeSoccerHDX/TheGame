@@ -5,7 +5,7 @@ namespace Gnomeworks.Game;
 /// <summary>What a right click does with the thing under the mouse.</summary>
 public enum ClickCommand
 {
-    None, Walk, Gather, Pull, PickUp, Haul, Build, Repair, Demolish, Work, Deliver, Drink, Enter, Board, Crew, Attack, Siege, Sail,
+    None, Walk, Gather, Pull, PickUp, Haul, Build, Repair, Demolish, Work, Open, Drink, Enter, Board, Crew, Attack, Siege, Sail,
 }
 
 /// <summary>Who the right click speaks to: the selected units, or the hero when nothing is selected.</summary>
@@ -38,10 +38,10 @@ public readonly record struct Commanded(int Workers, int Soldiers = 0, int Arche
 public static class ClickCommands
 {
     /// <summary>
-    /// The hero's command on a building. <paramref name="thirsty"/>: he would drink; <paramref name="goods"/>: he carries
-    /// something for the village stock; <paramref name="repairFirst"/> (Shift): repair before anything else.
+    /// The hero's command on a building. <paramref name="thirsty"/>: he would drink; <paramref name="repairFirst"/> (Shift):
+    /// repair before anything else. 0.42: at a town centre or storehouse he opens its window (nothing is put in by itself).
     /// </summary>
-    public static ClickCommand HeroAt(Building b, BuildingDef def, int team, bool thirsty, bool goods, bool repairFirst = false)
+    public static ClickCommand HeroAt(Building b, BuildingDef def, int team, bool thirsty, bool repairFirst = false)
     {
         if (b == null || def == null || !TeamRules.CanControl(team, VillageRules.TeamOf(b))) return ClickCommand.Walk;
         if (DemolishRules.Running(b)) return ClickCommand.Demolish;
@@ -53,7 +53,7 @@ public static class ClickCommands
         if (VillageRules.IsWell(def) && thirsty) return ClickCommand.Drink;
         if (damaged) return ClickCommand.Repair;
         if (HeroWorkRules.HeroMayWork(def)) return ClickCommand.Work;
-        if (VillageRules.IsDropOff(def) && goods) return ClickCommand.Deliver;
+        if (VillageRules.IsDropOff(def)) return ClickCommand.Open; // 0.42: no more "Alles einlagern" by right click
         return ClickCommand.Walk;
     }
 
@@ -85,7 +85,7 @@ public static class ClickCommands
         ClickCommand.Repair => "Reparieren",
         ClickCommand.Demolish => "Beim Abriss helfen",
         ClickCommand.Work => hero ? "Mitarbeiten" : "Hier arbeiten",
-        ClickCommand.Deliver => "Alles einlagern",
+        ClickCommand.Open => "Lager öffnen",
         ClickCommand.Drink => "Trinken",
         ClickCommand.Enter => "Betreten",
         ClickCommand.Board => "An Bord gehen",

@@ -129,21 +129,12 @@ public partial class PlayerCharacter
     public ClickCommand CommandAt(Building b, bool repairFirst = false)
     {
         var def = BuildingDatabase.Get(b?.Def);
-        var c = ClickCommands.HeroAt(b, def, VillageRules.LocalTeam, Thirsty, VillageRules.IsDropOff(def) && CarriesGoods(), repairFirst);
+        var c = ClickCommands.HeroAt(b, def, VillageRules.LocalTeam, Thirsty, repairFirst);
         // Up on a wall walk the click means where to walk, not the wall under his feet.
         return c == ClickCommand.Repair && !repairFirst && OnStructure && !BuildingUseRules.OpensWindow(def) ? ClickCommand.Walk : c;
     }
 
     bool Thirsty => _session?.NeedsEnabled != false && VitalsRules.HasRoom(_session?.Vitals?.Water ?? PlayerVitals.Max);
-
-    /// <summary>Something "Alles einlagern" would take.</summary>
-    bool CarriesGoods()
-    {
-        var inv = _session?.Inventory;
-        for (int i = 0; inv != null && i < inv.SlotCount; i++)
-            if (!inv[i].IsEmpty && (VillageRules.CanDeposit(inv[i].Item) || VillageRules.IsSpareTool(inv, i))) return true;
-        return false;
-    }
 
     // ---------------------------------------------------------------- left click: look at a thing
 
@@ -321,7 +312,7 @@ public partial class PlayerCharacter
         if (window)
         {
             left = HeroWorkRules.CanWork(def) || DefenseRules.IsTower(def) ? "Fenster öffnen" : BuildingUseRules.Noun(def) ?? "Fenster öffnen";
-            if (CanOpenHere?.Invoke(b) == false) left += " (erst näher herangehen)";
+            if (CanOpenHere?.Invoke(b) == false) left += " (Held läuft hin)"; // 0.42
         }
         else if (!WayRules.IsStrip(def) || b.Construction != null) left = TextInspect;
         var command = who.Units ? ClickCommands.UnitsAt(b, def, VillageRules.LocalTeam, who) : CommandAt(b);

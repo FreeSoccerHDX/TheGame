@@ -109,9 +109,8 @@ public partial class Main
             case ClickCommand.Work:
                 StartHeroWork(building); // MainHeroWork.cs
                 break;
-            case ClickCommand.Deliver:
-                _session.Actions?.Send(new VillageDepositCommand(building.Id));
-                AudioManager.Play(Sfx.UiClick);
+            case ClickCommand.Open: // 0.42: town centre and storehouse open their window, nothing goes in by itself
+                if (PlayerCharacter.HasWindow(building, def)) OpenBuildingWindow(building, def);
                 break;
         }
     }

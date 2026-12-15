@@ -60,6 +60,8 @@ public static class SmeltRules
     public static bool HasFuelOrder(string defId) => defId == Net.PowerRules.SteamEngine || Of(defId)?.NeedsFuel == true;
     /// <summary>0.40: takes wood only above its reserve (Schmelze, Köhlerei, Dampfmaschine).</summary>
     public static bool HasReserve(string defId) => Is(defId) || HasFuelOrder(defId);
+    /// <summary>0.42: keeps a "Mindestbestand Holz" in the stockpile: the buildings above and the Sägewerk (no fuel order there).</summary>
+    public static bool KeepsWood(string defId) => HasReserve(defId) || defId == SawmillRules.Sawmill;
     public static bool IsFuel(string item) => item != null && Fuels.Contains(item);
 
     /// <summary>Seconds one item burns: the furnace's value (buildings.json).</summary>
@@ -102,13 +104,13 @@ public static class SmeltRules
         return true;
     }
 
-    public static int ReserveOf(Building b) => Math.Clamp(b?.WoodReserve ?? (b?.Def == Net.PowerRules.SteamEngine ? 0 : DefaultReserve), 0, MaxReserve); // 0.40: an engine of an old save goes on as before
+    public static int ReserveOf(Building b) => Math.Clamp(b?.WoodReserve ?? (b?.Def is Net.PowerRules.SteamEngine or SawmillRules.Sawmill ? 0 : DefaultReserve), 0, MaxReserve); // 0.40: an engine starts at 0; 0.42: the Sägewerk too
 
     // ---------------------------------------------------------------- what to take
 
     /// <summary>How much of an item the building may take out of a stockpile that holds <paramref name="stock"/> (wood: only above the reserve).</summary>
     public static int Available(Building b, string item, int stock) =>
-        Math.Max(0, item == Wood && HasReserve(b?.Def) ? stock - ReserveOf(b) : stock);
+        Math.Max(0, item == Wood && KeepsWood(b?.Def) ? stock - ReserveOf(b) : stock);
 
     /// <summary>The fuel that is lit next: the first allowed one of the order lying in the building; null = none.</summary>
     public static string NextToBurn(Building b, Func<string, int> stored) =>
