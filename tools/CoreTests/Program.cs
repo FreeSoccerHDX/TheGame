@@ -101,6 +101,7 @@ public static class Program
         ScriptTests.Register(Add); // 0.18: script mods (sandbox, hooks, API)
         LoadBenchTests.Register(Add); // 0.19: load test, building index, separation, job board backlog (stage 47)
         AdminTests.Register(Add); // 0.19: backups, damaged saves, server config, admin commands
+        WebAdminTests.Register(Add); // 0.42: web administration (login, sessions, CSRF, rate limit, HTTP)
         Crash39Tests.Register(Add); // 0.39: crash log
         DiplomacyTests.Register(Add); // 0.19: player factions, ownership, stances, trade, PvP setting
         ClanTests.Register(Add); // 0.30: clans - members control everything like the leader, invitations, requests, ranks

@@ -21,11 +21,12 @@ if not exist "%EXE%" (
     exit /b 1
   )
 )
+echo [start] Web-Verwaltung: http://127.0.0.1:7780/ im Browser auf diesem Rechner (Token: server.json, webAdmin.token).
 :loop
 "%EXE%" --headless -- --server --no-restart %*
 set "CODE=%ERRORLEVEL%"
 if "%CODE%"=="75" (
-  echo [start] Sicherung wiederhergestellt - starte den Server neu ...
+  echo [start] Neustart angefordert ^(Sicherung oder Web-Verwaltung^) - starte den Server neu ...
   goto loop
 )
 if not "%CODE%"=="0" (
