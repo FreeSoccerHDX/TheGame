@@ -392,13 +392,26 @@ public static class EventRules
     public static string CostText(EventChoiceDef choice) =>
         choice?.Cost == null ? "" : string.Join(", ", choice.Cost.Select(c => $"{c.Amount} {ItemName(c.Item)}"));
 
-    /// <summary>Replaces {name} placeholders.</summary>
+    /// <summary>0.42: words for placeholders an effect did not fill (nobody came, no cave, no stock).</summary>
+    public static readonly IReadOnlyDictionary<string, string> FallbackVars = new Dictionary<string, string>
+    {
+        ["where"] = "in der Nähe", ["count"] = "einige", ["amount"] = "einige", ["cave"] = "Höhle", ["item"] = "Vorräte",
+    };
+
+    /// <summary>Replaces {name} placeholders; 0.42: never leaves one in the text (FallbackVars, else removed).</summary>
     public static string Fill(string text, IReadOnlyDictionary<string, string> vars)
     {
-        if (string.IsNullOrEmpty(text) || vars == null) return text ?? "";
-        foreach (var (k, v) in vars) text = text.Replace("{" + k + "}", v ?? "");
-        return text;
+        if (string.IsNullOrEmpty(text)) return "";
+        if (vars != null)
+            foreach (var (k, v) in vars) text = text.Replace("{" + k + "}", v ?? "");
+        if (text.IndexOf('{') < 0) return text;
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"\{(\w+)\}", m => FallbackVars.TryGetValue(m.Groups[1].Value, out var f) ? f : "");
+        return System.Text.RegularExpressions.Regex.Replace(text, @" {2,}", " ").Replace(" .", ".").Replace(" ,", ",");
     }
+
+    /// <summary>0.42: true when a shown text still has a {placeholder}.</summary>
+    public static bool HasPlaceholder(string text) =>
+        !string.IsNullOrEmpty(text) && System.Text.RegularExpressions.Regex.IsMatch(text, @"\{\w+\}");
 
     /// <summary>"im Nordosten" for a direction (x east, z south).</summary>
     public static string Direction(double dx, double dz)

@@ -372,6 +372,22 @@ public sealed partial class GameAuthority
         e.Effects.Add($"{n} {(n == 1 || string.IsNullOrEmpty(kind.Plural) ? kind.Name : kind.Plural)} {EventRules.Direction(sx - cx, sz - cz)}");
     }
 
+    /// <summary>
+    /// 0.42: a random event whose enemies cannot come (no town centre, enemies off, the colony may not be raided now)
+    /// is not rolled – its text would announce a scout that never shows up.
+    /// </summary>
+    internal bool EventCanHappen(EventDef d, int team)
+    {
+        foreach (var x in d?.Effects ?? new List<EventEffectDef>())
+        {
+            if (x.Type != "spawn") continue;
+            var kind = EnemyDatabase.Get(x.Enemy);
+            if (kind == null || TeamCentre(team) == null || EnemyMode == EnemyMode.Off) return false;
+            if (CombatRules.IsBanditKind(kind.Id) && EnemySpawning && !MayRaid(team)) return false;
+        }
+        return true;
+    }
+
     Building TeamCentre(int team) =>
         Buildings?.All.Where(b => b.Def == VillageRules.TownCenter && b.Construction == null && VillageRules.TeamOf(b) == team).OrderBy(b => b.Id).FirstOrDefault();
 
@@ -511,7 +527,7 @@ public sealed partial class GameAuthority
         if (EventRng.NextDouble() >= EventDatabase.Data.BaseChance * Math.Max(0, EventIntensity)) return null;
         double now = EventNow;
         var ctx = EventContextFor(team);
-        var candidates = EventDatabase.All.Where(d => d.Random && EventRules.Ready(EventRules.CooldownKey(d.Id, team), now, s.Cooldowns) && EventRules.Holds(d.Conditions, ctx)).ToList();
+        var candidates = EventDatabase.All.Where(d => d.Random && EventRules.Ready(EventRules.CooldownKey(d.Id, team), now, s.Cooldowns) && EventRules.Holds(d.Conditions, ctx) && EventCanHappen(d, team)).ToList();
         var pick = EventRules.Pick(candidates, EventRng.NextDouble());
         if (pick == null || EventRng.NextDouble() >= pick.Chance) return null;
         FireEvent(pick.Id, 0, team);
