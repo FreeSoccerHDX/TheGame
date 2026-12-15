@@ -57,6 +57,8 @@ public static class InputSetup
         new("show_players", "Spielerliste (halten)", GroupMultiplayer, new[] { "key:Tab" }),
         // Debug window with world, performance and network values (Hud.Debug).
         new("toggle_debug", "Debug-Fenster", GroupInterface, new[] { "key:F2" }),
+        // 0.42: the help wiki (WikiWindow; also the "?" in the top left corner).
+        new("toggle_help", "Hilfe", GroupInterface, new[] { "key:F1" }),
         // 0.13: the map window with layers (MapWindow).
         new("toggle_map", "Karte", GroupInterface, new[] { "key:M" }),
         // 0.33: corner minimap on/off (Minimap.cs) and the list of visible waypoints (WaypointListWindow.cs).

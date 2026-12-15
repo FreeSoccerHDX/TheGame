@@ -80,6 +80,7 @@ public static class ModValidator
         new("ages.json", "age", new[] { "id", "name" }, new[] { ("cost[].item", "item"), ("requires[]", "tech"), ("buildings[]", "building"), ("building", "building") }),
         new("techs.json", "tech", new[] { "id", "name" }, new[] { ("age", "age"), ("building", "building"), ("cost[].item", "item"), ("requires[]", "tech"), ("unlocks[]", "building|recipe"), ("icon", "item") }),
         new("events.json", "event", new[] { "id", "title" }, new[] { ("next[].event", "event"), ("choices[].next[].event", "event"), ("choices[].cost[].item", "item") }),
+        new("wiki.json", "wiki", new[] { "id" }, Array.Empty<(string, string)>()), // 0.42 help wiki ("see" may name generated entries)
     };
 
     static readonly JsonNodeOptions NodeOptions = new() { PropertyNameCaseInsensitive = true };
@@ -96,6 +97,7 @@ public static class ModValidator
         "age" => "Zeitalter",
         "recipe" => "Rezept",
         "event" => "Ereignis",
+        "wiki" => "Hilfe-Eintrag",
         "resource" => "Rohstoff",
         "entity" => "Objekt",
         "building|recipe" => "Gebäude oder Rezept",

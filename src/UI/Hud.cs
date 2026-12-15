@@ -223,7 +223,8 @@ public partial class Hud : Control
         bool overStation = GetNodeOrNull<StationWindow>("Station") is { IsOpen: true } sw && sw.PanelRect.HasPoint(mouse);
         Interaction.HoverSuppressed = Inventory.IsPointerOver || Crafting.IsPointerOver || Storage.IsPointerOver || Build.IsPointerOver || overMachine || overStation
             || Resources.PanelRect.HasPoint(mouse) || Resources.ListRect.HasPoint(mouse) || (GetNodeOrNull<VillageWindow>("Village") is { IsOpen: true } vw && vw.PanelRect.HasPoint(mouse))
-            || (GetNodeOrNull<ResearchWindow>("Research") is { IsOpen: true } rw && rw.PanelRect.HasPoint(mouse)); // 0.12
+            || (GetNodeOrNull<ResearchWindow>("Research") is { IsOpen: true } rw && rw.PanelRect.HasPoint(mouse)) // 0.12
+            || (GetNodeOrNull<WikiWindow>("Wiki") is { IsOpen: true } ww && ww.PanelRect.HasPoint(mouse)); // 0.42 help
         Players.Visible = WantPlayerList();
         _toast.OffsetTop = Mathf.Max(64, Mathf.Max(AgeProgressBanner.BottomOf(this), RaidHud.BottomOf(this)) + 8); // 0.15: below a running age advance
         // The crafting window sits on the left: the debug window moves beside it while both are open.

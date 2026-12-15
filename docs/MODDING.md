@@ -26,6 +26,8 @@ mods/example/
   data/entities.json     optional, Format wie data/entities.json
   data/ages.json         optional, Format wie data/ages.json (Zeitalter, 0.12)
   data/techs.json        optional, Format wie data/techs.json (Forschung, 0.12)
+  data/wiki.json         optional, Hilfe-Einträge (Liste "wiki", Ersetzen per id; 0.42) – Gebäude und Gegenstände
+                         der Mod bekommen ihren Eintrag von selbst
   icons/*.png            optional, Icons (128×128) für Gegenstände und Gebäude
 ```
 

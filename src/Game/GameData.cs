@@ -88,6 +88,11 @@ public static class GameData
             SkillDatabase.LoadFromJson(json); // 0.16: levels, skill trees, abilities (HeroSkills.cs)
             ReportWarnings("skills.json", SkillDatabase.Warnings);
         });
+        LoadFile("wiki.json", json => // 0.42: help wiki, after buildings, items and recipes (Wiki.cs)
+        {
+            WikiDatabase.LoadFromJson(json);
+            ReportWarnings("wiki.json", WikiDatabase.Warnings);
+        });
         CheckReferences();
         GD.Print($"[data] {ItemDatabase.All.Count} items, {ResourceDatabase.All.Count} resources, " +
                  $"{RecipeDatabase.All.Count} recipes, {Balancing.Current.InventorySlots} slots, mode {Balancing.Current.ResourceMode}");
