@@ -28,10 +28,21 @@ public partial class Main
         if (_state != State.Playing || _world?.InputEnabled != true || _overlay.IsOpen || _chat?.IsOpen == true) return true;
         foreach (var n in _hud.GetChildren())
             if (n is Control { Visible: true } and (InventoryWindow or StorageWindow or CraftingWindow or BuildMenu or CharacterWindow or DiplomacyWindow
-                or ResearchWindow or StationWindow or MachineWindow or TroopWindow or VillageWindow or WorkerRulesPopup or DebugPanel or MapWindow))
+                or ResearchWindow or StationWindow or MachineWindow or TroopWindow or VillageWindow or WorkerRulesPopup or DebugPanel or MapWindow
+                or PortalWindow or RuinWindow or WaypointWindow or WaypointListWindow or UpgradeWindow)) // 0.42: these need the mouse too
                 return true;
-        return false;
+        return PopupNeedsMouse();
     }
+
+    /// <summary>
+    /// 0.42 (playtest: "after an event in first person the mouse is gone until E"): a box that waits for a click frees the
+    /// mouse while it is shown – the event card with an open question, the clan prompt, the backups window – and first
+    /// person takes it again once it is answered or closed.
+    /// </summary>
+    bool PopupNeedsMouse() =>
+        EventPanel.Find(_hud)?.NeedsMouse == true
+        || _hud.GetNodeOrNull<ClanPrompt>("ClanPrompt")?.NeedsMouse == true
+        || _backupsWindow is { Visible: true };
 
     /// <summary>Authority side (single player, host, dedicated server; from InitVillage).</summary>
     void InitCaves(GameAuthority authority, WorldSession session, WorldGenerator gen)

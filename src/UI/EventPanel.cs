@@ -78,6 +78,8 @@ public partial class EventPanel : Control
     public bool LogOpen => _logOpen; // 0.33 tour: open the chronicle only when it is closed
     public IReadOnlyList<string> ShownLog => _card.Visible && _log.Visible ? _log.GetChildren().OfType<Label>().Select(l => l.Text).ToList() : new();
     public bool BadgeShown => _badge.Visible;
+    /// <summary>0.42: the card shows a question to answer: first person frees the mouse for the buttons (Main.PopupNeedsMouse).</summary>
+    public bool NeedsMouse => _card.Visible && _buttons.Count > 0 && _session?.WorldEvents?.Get(_shown) is { Open: true };
     public Rect2 CardRect => _card.Visible ? _card.GetGlobalRect() : new Rect2();
     /// <summary>0.31: the "Ereignisse" button (tests: it never overlaps "Untätige Arbeiter").</summary>
     public Rect2 BadgeRect => _badge.Visible ? _badge.GetGlobalRect() : new Rect2();

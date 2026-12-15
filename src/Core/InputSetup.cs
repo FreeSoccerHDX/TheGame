@@ -72,6 +72,8 @@ public static class InputSetup
         new("chat", "Chat / Befehle", GroupMultiplayer, new[] { "key:Enter" }),
         // 0.19: player factions and diplomacy (DiplomacyWindow).
         new("toggle_diplomacy", "Clans und Diplomatie", GroupMultiplayer, new[] { "key:P" }),
+        // 0.42 signals to the own clan (PingOverlay.cs). Players asked for G, but G is "troop_hold" (Stellung halten): Q instead.
+        new("ping", "Signal (tippen: an der Maus, halten: Auswahlrad)", GroupMultiplayer, new[] { "key:Q" }),
         // 0.30 military: commands for selected soldiers (UnitControlTroops.cs); Strg+1–9 / 1–9 groups are fixed.
         new("troop_patrol", "Truppen: Patrouille (Linksklick: Wegpunkte, Rechtsklick oder Enter: fertig)", GroupTroops, new[] { "key:T" }),
         new("troop_hold", "Truppen: Stellung halten an / aus", GroupTroops, new[] { "key:G" }),

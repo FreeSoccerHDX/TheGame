@@ -301,6 +301,7 @@ public sealed partial class GameAuthority
         foreach (var (id, run) in _caveRuns)
             if (run.Active && run.Boss != 0) BossStep(Caves.Get(id), run, dt);
         TickCaveMaps(dt); // 0.34 cave minimap (GameAuthority.CaveMaps.cs)
+        TickCaveGates(dt); // 0.42 standing in a mouth or the exit goes through (GameAuthority.CaveGate.cs)
     }
 
     void ScanCaves(double step)

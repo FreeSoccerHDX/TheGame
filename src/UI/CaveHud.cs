@@ -1,6 +1,7 @@
 using System;
 using Godot;
 using Gnomeworks.Game;
+using Gnomeworks.Net;
 using Gnomeworks.World;
 
 namespace Gnomeworks.UI;
@@ -20,6 +21,19 @@ public partial class CaveHud : Control
     ProgressBar _bossBar;
     Button _promptButton;
     (int Cave, CaveAction Action, double X, double Z)? _usable;
+    // 0.42: the bar while the hero stands in a mouth or the exit (CaveGateEvent from the authority).
+    readonly PanelContainer _gatePanel;
+    readonly Label _gateText;
+    readonly ProgressBar _gateBar;
+    IGameActions _gateActions;
+    CaveGateEvent _gate;
+    double _gateTime;
+
+    /// <summary>0.42: the gate bar's text ("" = none) and fill 0..1 (tests).</summary>
+    public string GateShown => _gatePanel.Visible ? _gateText.Text : "";
+    public float GateFill => _gatePanel.Visible ? (float)_gateBar.Value : 0f;
+    /// <summary>0.42: gate bars started so far (tests).</summary>
+    public int GateStarts { get; private set; }
 
     /// <summary>Boss health shown right now (0..1; -1 = no bar) (tests).</summary>
     public float BossShown { get; private set; } = -1f;
@@ -85,6 +99,9 @@ public partial class CaveHud : Control
         _bossPanel.OffsetLeft = _bossPanel.OffsetRight = 0; // grows on both sides again: stays in the middle
         _bossPanel.OffsetTop = _bossPanel.OffsetBottom = 96;
     }
+
+    /// <summary>0.42: the prompt says how to go through without a click.</summary>
+    public const string TextWalkIn = "hineinlaufen und kurz stehen bleiben";
 
     public static CaveHud Ensure(Control hud)
     {
@@ -154,6 +171,22 @@ public partial class CaveHud : Control
         _promptButton.Pressed += Press;
         row.AddChild(_promptButton);
 
+        _gatePanel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        _gatePanel.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.08f, 0.11f, 0.86f), 8, new Color(1f, 0.8f, 0.45f, 0.5f), 1, 14, 8));
+        _gatePanel.SetAnchorsPreset(LayoutPreset.CenterBottom);
+        _gatePanel.GrowHorizontal = GrowDirection.Both;
+        _gatePanel.GrowVertical = GrowDirection.Begin;
+        AddChild(_gatePanel);
+        var gv = UiTheme.VBox(5);
+        _gatePanel.AddChild(gv);
+        _gateText = UiTheme.Label("", 16, UiTheme.Warning, bold: true);
+        _gateText.HorizontalAlignment = HorizontalAlignment.Center;
+        gv.AddChild(_gateText);
+        _gateBar = new ProgressBar { MinValue = 0, MaxValue = 1, Step = 0.001, ShowPercentage = false, CustomMinimumSize = new Vector2(300, 10), MouseFilter = MouseFilterEnum.Ignore };
+        _gateBar.AddThemeStyleboxOverride("background", UiTheme.Box(new Color(0.1f, 0.08f, 0.05f, 0.95f), 4, new Color(1, 1, 1, 0.12f), 1, 0, 0));
+        _gateBar.AddThemeStyleboxOverride("fill", UiTheme.Box(UiTheme.Warning, 4, null, 0, 0, 0));
+        gv.AddChild(_gateBar);
+
         _crosshair = new Crosshair { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         _crosshair.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(_crosshair);
@@ -164,6 +197,47 @@ public partial class CaveHud : Control
         _world = world;
         _session = session;
         _caves = caves;
+        if (_gateActions != null) _gateActions.EventReceived -= OnGateEvent;
+        _gateActions = session?.Actions;
+        if (_gateActions != null) _gateActions.EventReceived += OnGateEvent;
+        _gate = null;
+    }
+
+    public override void _ExitTree()
+    {
+        if (_gateActions != null) _gateActions.EventReceived -= OnGateEvent;
+        _gateActions = null;
+    }
+
+    /// <summary>0.42: the authority started or ended the bar of standing in a mouth or the exit.</summary>
+    void OnGateEvent(GameEvent e)
+    {
+        switch (e)
+        {
+            case CaveGateEvent { Op: "start" } g:
+                _gate = g;
+                _gateTime = g.Elapsed;
+                GateStarts++;
+                break;
+            case CaveGateEvent:
+            case CaveTravelEvent:
+                _gate = null;
+                break;
+        }
+    }
+
+    void ShowGate(double delta, bool firstPerson)
+    {
+        if (_gate == null || _world?.Player is not { Downed: false })
+        {
+            _gatePanel.Visible = false;
+            return;
+        }
+        _gateTime += delta;
+        _gateText.Text = CaveGateRules.Text(_gate.Action);
+        _gateBar.Value = Math.Clamp(_gateTime / Math.Max(0.05, _gate.Seconds), 0, 1);
+        _gatePanel.OffsetBottom = (firstPerson ? -PromptLiftFirstPerson : -70) - 64;
+        _gatePanel.Visible = true;
     }
 
     /// <summary>The prompt's button (tests click it through <see cref="Press"/>).</summary>
@@ -189,6 +263,7 @@ public partial class CaveHud : Control
         _caveName.Text = site != null ? CaveRules.Label(site.Id, _session?.Caves?.Get(site.Id)) : "";
         _crosshair.Visible = site != null && _world.Rig?.FirstPerson == true;
         _promptPanel.OffsetBottom = _crosshair.Visible ? -PromptLiftFirstPerson : -70; // 0.34: room for the first-person hotbar (bottom centre)
+        ShowGate(delta, _crosshair.Visible); // 0.42
 
         // Boss bar: the living boss of this cave.
         Unit boss = null;
@@ -224,8 +299,8 @@ public partial class CaveHud : Control
             var st = _session?.Caves?.Get(us.Cave);
             (string text, string button) = us.Action switch
             {
-                CaveAction.Enter => ($"{CaveRules.Label(us.Cave, st)}", CaveRules.TextEnter),
-                CaveAction.Leave => ("Ausgang", CaveRules.TextLeave),
+                CaveAction.Enter => ($"{CaveRules.Label(us.Cave, st)} · {TextWalkIn}", CaveRules.TextEnter), // 0.42: or walk in and stand
+                CaveAction.Leave => ($"Ausgang · {TextWalkIn}", CaveRules.TextLeave),
                 _ => (st?.Cleared == true ? (st.Chest.Count > 0 ? "Schatztruhe" : "Leere Truhe") : "Truhe des Wächters", CaveRules.TextChest),
             };
             _promptText.Text = text;

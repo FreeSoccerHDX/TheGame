@@ -245,6 +245,19 @@ Bedienung, `server.json`, Befehle, Sicherungen und Linux: [SERVER.md](SERVER.md)
   (fehlt = keine Markierungen).
 * **Test:** Core-Tests `clearmarks: …`, Tour `demolish39`, `mp_test.ps1 -Only marks39`.
 
+## 0.42 – Signale (Q) und Höhlen durch Stehenbleiben
+
+* **Signale:** `PingCommand(Kind, X, Z)` (`"ping"`; Hier hin, Gefahr, Angriff, Verteidigen, Rohstoffe, Hilfe). Die
+  Authority prüft Art und Ort, begrenzt auf 3 Signale je 4 s Spielzeit (sonst `NoticeEvent`) und schickt
+  `PingEvent(NetId, Name, Kind, X, Z)` (`"ping"`) an alle Mitglieder des Clans des Absenders, sonst an niemanden.
+  Nichts davon wird gespeichert; die Anzeige endet nach 8 s (Ticks des Ereignisses).
+* **Höhle betreten/verlassen durch Stehenbleiben:** Die Authority prüft jeden Tick, ob ein Held im Höhleneingang oder
+  im Ausgang steht (Radius 1,6 m) und sich nicht bewegt. Dann `CaveGateEvent("start", Cave, Action, 1.5, Elapsed)`
+  (`"cave-gate"`) nur an diesen Spieler; nach 1,5 s derselbe Weg wie `CaveCommand` (`CaveTravelEvent`), bei Bewegung
+  `"cancel"`. Nach einer Reise oder einem Sprung muss der Held die Zone erst verlassen.
+* **Protokoll:** neue Nachrichten (`PingCommand`, `PingEvent`, `CaveGateEvent`), die Version setzt der Lead.
+* **Test:** Core-Tests `0.42 …`, Touren `pings42`, `cavegate42`, `mp_test.ps1 -Only pings42,cavegate42`.
+
 ## 0.40 – Protokoll 27
 
 * **Schiffe:** `BoatCommand` und vier Ereignisse, siehe oben. Spielstand: `entities/boats.json` (fehlt = keine Schiffe).

@@ -557,6 +557,7 @@ public partial class Main : Node
         BindClearMarks(); // 0.39 marked trees and rocks of the demolish tool (MainDemolish.cs)
         BindWaypoints(); // 0.32 map waypoints: view, map layer, compass, labels, window (MainWaypoints.cs)
         BindMinimap(); // 0.33 corner minimap, waypoint list, compass target, saved waypoint switch (MainMinimap.cs)
+        BindPings(); // 0.42 signals to the clan: key, wheel, markers, map, minimap, sound, chat (MainPings.cs)
         BindWindows36(); // 0.36 items to the selected worker from the inventory (MainWindows36.cs)
         BindBoats(); // 0.40 ships (MainBoats.cs)
         BindPortals(); // 0.37 portal window, preview check, trips (MainPortals.cs)
@@ -1446,6 +1447,7 @@ public partial class Main : Node
             if (role is "twa" or "twb" && InGame) await MpTowns(role, dir); // ruins, raid warning, takeover (TourTowns.cs)
             if (role is "wpa" or "wpb" && InGame) await MpWaypoints(role, dir); // 0.32 map waypoints (TourWaypoints.cs)
             if (role is "mka" or "mkb" && InGame) await MpMarks39(role, dir); // 0.39 demolish tool: marks of the clan, walk to a far building (TourDemolish39.cs)
+            if (role is "pga" or "pgb" or "cga" or "cgb" && InGame) await MpPings42(role, dir); // 0.42 signals of the clan, through a cave gate by standing (MpPings42.cs)
             if (role is "eva" or "evb" && InGame) await MpClanEvents(role, dir); // 0.33 world events per clan (TourEvents33.cs)
             if (role is "sha" or "shb" or "shc" && InGame) await MpShips40(role, dir); // 0.40 ships (MpShips40.cs)
             if (role is "mma" or "mmb" && InGame) await MpMinimap(role, dir); // 0.33 minimap and waypoint list (TourMinimap.cs)
@@ -1467,6 +1469,7 @@ public partial class Main : Node
                 if (role is "twa" or "twb" && _townsDone) break;
                 if (role is "wpa" or "wpb" && _wpDone) break; // 0.32 waypoints
                 if (role is "mka" or "mkb" && _marksDone && (role == "mkb" || dir.Players.Count < 2 || up > 400)) break; // 0.39: the host waits for its guest
+                if (role is "pga" or "pgb" or "cga" or "cgb" && _pings42Done && (role is "pgb" or "cgb" || dir.Players.Count < 2 || up > 300)) break; // 0.42: the host waits for its guest
                 if (role is "eva" or "evb" && _clanEventsDone) break; // 0.33 clan events
                 if (role is "sha" or "shb" or "shc" && _shipsDone) break; // 0.40 ships
                 if (role is "mma" or "mmb" && _mmDone) break; // 0.33 minimap
@@ -1733,6 +1736,8 @@ public partial class Main : Node
         ("chatcmds", TourChatCommands), // 0.31 chat: completion, /hilfe pages, rich clickable lines (TourChat.cs)
         ("cavemouth", TourCaveMouth), // 0.31 cave mouths in the cliff, path free (TourPlaytest31.cs)
         ("cavefp", TourCaveFirstPerson), // 0.31/0.34 caves: always first person, no map, compass without target, cave minimap (TourCaves34.cs)
+        ("pings42", TourPings42), // 0.42 signals: key Q, wheel, markers, edge arrows, map, minimap, chat, 8 s, spam, clan only (TourPings42.cs)
+        ("cavegate42", TourCaveGate42), // 0.42 into and out of a cave by standing in the mouth or exit; the mouse in first person after an event (TourPings42.cs)
         ("caves38", TourCaves38), // 0.38 real caves: ceiling, uneven walls, flat floor, decoration, walk to the boss without sticking (TourCaves38.cs)
         ("cavefight40", TourCaveFight40), // 0.40 cave water without sun, aiming at the whole troll, abilities, telegraphs, steps, meal buff (TourCaveFight40.cs)
         ("stormramp", TourStormRamp), // 0.31 gradual weather, storms come slowly (TourPlaytest31.cs)
