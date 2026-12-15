@@ -19,7 +19,7 @@ public static class MealRules
     /// <summary>Upper limit of the extra health per second (also for mod items and damaged saves).</summary>
     public const float MaxRegen = 0.6f;
 
-    static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
+    static readonly CultureInfo German = global::Gnomeworks.Game.GermanFormat.Culture;
 
     /// <summary>Seconds and extra health per second of a food item; (0, 0) when it is no meal (drinks).</summary>
     public static (float Seconds, float Regen) Of(ItemDef def)

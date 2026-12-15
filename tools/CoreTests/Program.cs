@@ -102,6 +102,7 @@ public static class Program
         LoadBenchTests.Register(Add); // 0.19: load test, building index, separation, job board backlog (stage 47)
         AdminTests.Register(Add); // 0.19: backups, damaged saves, server config, admin commands
         Crash39Tests.Register(Add); // 0.39: crash log
+        Linux42Tests.Register(Add); // 0.42: German formats, UI scale damping, display driver, engine errors
         DiplomacyTests.Register(Add); // 0.19: player factions, ownership, stances, trade, PvP setting
         ClanTests.Register(Add); // 0.30: clans - members control everything like the leader, invitations, requests, ranks
         AudioTests.Register(Add); // 0.19: situation audio (music state, ambience layers, loop bundling)

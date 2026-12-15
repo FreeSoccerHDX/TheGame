@@ -195,7 +195,7 @@ public static class WaterRules
     {
         spot = default;
         rank = 0;
-        string noShore = string.Format(CultureInfo.GetCultureInfo("de-DE"), TextNoShore, needs.ShoreReach);
+        string noShore = string.Format(global::Gnomeworks.Game.GermanFormat.Culture, TextNoShore, needs.ShoreReach);
         if (map == null) return noShore;
         var (fx, fz) = LevelRules.Front(rotation);
         double half = fx != 0 ? f.W * 0.5 : f.D * 0.5;

@@ -38,6 +38,7 @@ public static class UiScale
     static readonly float[] ChoiceFactors = { 1f, 0.75f, 1f, 1.25f };
 
     static Window _window;
+    static int _choice = -1;
 
     /// <summary>Current factor of the 2D canvas (1 = one UI unit per window pixel).</summary>
     public static float Factor { get; private set; } = 1f;
@@ -96,7 +97,13 @@ public static class UiScale
     {
         if (_window == null || !GodotObject.IsInstanceValid(_window)) return;
         var size = _window.Size;
-        float f = TestFactor ?? FactorFor(size.X, size.Y, GameSettings.Current.UiScale);
+        int choice = GameSettings.Current.UiScale;
+        float f = TestFactor ?? FactorFor(size.X, size.Y, choice);
+        // 0.42: no jumping 1.00 ↔ 1.25 while the window size wanders around a step border (Game/UiScaleRules.cs).
+        // This code never sets the window size itself, so a new factor cannot cause another resize.
+        if (TestFactor == null && choice == _choice)
+            f = global::Gnomeworks.Game.UiScaleRules.Damped(_window.ContentScaleFactor, f, m => FactorFor(size.X * m, size.Y * m, choice));
+        _choice = TestFactor == null ? choice : -1; // after a test factor: the plain one at once
         if (Mathf.IsEqualApprox(f, _window.ContentScaleFactor)) return;
         _window.ContentScaleFactor = f;
         Factor = f;

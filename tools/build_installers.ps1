@@ -47,7 +47,6 @@ if ($Platforms -contains 'linux') {
     New-Item -ItemType Directory -Path (Join-Path $tmp 'installer') | Out-Null
     $unix = { param($name) [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot "installer\$name"), [System.Text.Encoding]::UTF8).Replace("`r`n", "`n") }
     [System.IO.File]::WriteAllText((Join-Path $tmp 'installer\uninstall.sh'), (& $unix 'uninstall.sh'), $latin1)
-    Copy-Item -LiteralPath (Join-Path $ProjectDir 'assets\icon.png') -Destination (Join-Path $tmp 'installer\icon.png')
     $payload = Join-Path $tmp 'payload.tar.gz'
     & "$env:SystemRoot\System32\tar.exe" -czf $payload -C (Split-Path -Parent $s.Root) Gnomeworks -C $tmp installer
     if ($LASTEXITCODE -ne 0) { throw "tar failed ($LASTEXITCODE)" }

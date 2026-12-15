@@ -32,7 +32,7 @@ public partial class ProfilerOverlay : VBoxContainer
     const double RefreshInterval = 0.25;
     const int NameWidth = 30;
 
-    static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
+    static readonly CultureInfo De = global::Gnomeworks.Game.GermanFormat.Culture;
 
     static readonly Dictionary<string, string> Labels = new()
     {

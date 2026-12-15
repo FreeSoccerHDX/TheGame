@@ -201,7 +201,7 @@ public static class StairsRules
         var landing = LandingOf(buildings, probe, def, groundAt ?? ((_, _) => 0f), bottom, finishedOnly: false);
         if (landing.Kind == LandingKind.None) return WayRules.IsFreeStairs(def) ? TextNoTop : LevelRules.TextNoLanding;
         if (WayRules.IsFreeStairs(def) && landing.Top - bottom > MaxRise(f, rotation) + 1e-3f)
-            return string.Format(System.Globalization.CultureInfo.GetCultureInfo("de-DE"), TextTooHigh, MaxRise(f, rotation));
+            return string.Format(global::Gnomeworks.Game.GermanFormat.Culture, TextTooHigh, MaxRise(f, rotation));
         return null;
     }
 

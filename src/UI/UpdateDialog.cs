@@ -533,7 +533,7 @@ public partial class UpdateDialog : Control
             _rateDone = done;
         }
         if (_rateBytesPerSec < 1024) return "";
-        var de = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+        var de = global::Gnomeworks.Game.GermanFormat.Culture;
         string rate = " · " + (_rateBytesPerSec / (1024 * 1024)).ToString("0.0", de) + " MB/s";
         if (total > done) rate += $" · noch {Math.Ceiling((total - done) / _rateBytesPerSec):0} s";
         return rate;

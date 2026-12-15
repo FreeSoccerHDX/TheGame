@@ -30,6 +30,8 @@ public sealed class SessionInfo
     public string Version { get; set; } = "";
     public string Os { get; set; } = "";
     public string Gpu { get; set; } = "";
+    /// <summary>0.42: Godot's display server ("Windows", "Wayland", "X11").</summary>
+    public string Display { get; set; } = "";
     public double UiScale { get; set; } = 1;
     public string Window { get; set; } = "";
     /// <summary>"Hauptmenü", "Laden", "Spiel", "Pause".</summary>
@@ -166,6 +168,10 @@ public sealed class SessionMarker : IDisposable
 
     public void Dispose() => Close();
 }
+
+/// <summary>0.42: a known engine error in the last lines of the log (Vulkan, Wayland, X11): cause, advice, and whether
+/// the X11 display driver may help (Linux on Wayland).</summary>
+public sealed record EngineProblem(string Cause, string Hint, bool TryX11);
 
 /// <summary>An entry of the Windows application log about the game (event 1000 or 1026).</summary>
 public sealed record CrashEvent(DateTime TimeUtc, string Provider, string App, string Code, string Module, int Pid, string Text);
@@ -327,28 +333,71 @@ public static class CrashRules
         b.Append($"Version: {Or(s.Version)}\n");
         b.Append($"Absturz: {When(app?.TimeUtc ?? dotnet?.TimeUtc ?? s.BeatUtc)}\n");
         b.Append($"Letztes Lebenszeichen: {When(s.BeatUtc)} (Start {When(s.StartedUtc)})\n");
-        b.Append($"Ursache: {Cause(app, dotnet)}\n");
-        b.Append($"Betriebssystem: {Or(s.Os)}\nGrafik: {Or(s.Gpu)}\n");
+        var engine = EngineCause(log);
+        b.Append($"Ursache: {Cause(app, dotnet, engine)}\n");
+        if (engine != null && app == null && dotnet == null) b.Append($"Hinweis: {engine.Hint}\n");
+        b.Append($"Betriebssystem: {Or(s.Os)}{(string.IsNullOrEmpty(s.Display) ? "" : $" ({s.Display})")}\nGrafik: {Or(s.Gpu)}\n");
         b.Append($"UI-Größe: {s.UiScale.ToString("0.##", CultureInfo.InvariantCulture).Replace('.', ',')} · Fenster {Or(s.Window)}\n");
         b.Append($"Bereich: {Or(s.Scene)}{(string.IsNullOrEmpty(s.Net) ? "" : " · " + s.Net)}\n");
         b.Append($"Welt: {Or(s.World, "keine")}\n");
         if (s.X is { } x && s.Z is { } z) b.Append(FormattableString.Invariant($"Held: ({x:0.0}, {z:0.0}){(s.InCave ? " in einer Höhle" : "")}\n"));
         b.Append("\nLetzte Aktionen:\n").Append(s.Actions.Count == 0 ? "  keine\n" : Indent(string.Join("\n", s.Actions)));
-        b.Append("\nWindows-Ereignis:\n");
-        if (app == null && dotnet == null) b.Append("  keins gefunden (zum Beispiel eingefroren und über den Task-Manager beendet)\n");
-        if (app != null) b.Append($"  {app.App}: {Or(app.Code)} {CodeText(app.Code)} in {Or(app.Module)}, Prozess {app.Pid}\n");
-        if (dotnet != null) b.Append(Indent(dotnet.Text));
+        if (OnWindows(s)) // 0.42: Linux has no such log
+        {
+            b.Append("\nWindows-Ereignis:\n");
+            if (app == null && dotnet == null) b.Append("  keins gefunden (zum Beispiel eingefroren und über den Task-Manager beendet)\n");
+            if (app != null) b.Append($"  {app.App}: {Or(app.Code)} {CodeText(app.Code)} in {Or(app.Module)}, Prozess {app.Pid}\n");
+            if (dotnet != null) b.Append(Indent(dotnet.Text));
+        }
         b.Append($"\nLetzte C#-Ausnahme ({s.Exceptions} in dieser Sitzung):\n").Append(string.IsNullOrEmpty(s.Exception) ? "  keine\n" : Indent(s.Exception));
         b.Append("\nLetzte Zeilen des Protokolls:\n").Append(log == null || log.Count == 0 ? "  nicht gefunden\n" : Indent(string.Join("\n", log)));
         return HideHome(b.ToString(), home);
     }
 
     /// <summary>One line for the dialog and the report.</summary>
-    public static string Cause(CrashEvent app, CrashEvent dotnet)
+    public static string Cause(CrashEvent app, CrashEvent dotnet, EngineProblem engine = null)
     {
         if (app != null && CodeText(app.Code) is { Length: > 0 } text) return text;
         if (app != null) return $"Windows meldet Fehler {app.Code} in {app.Module}";
-        return dotnet != null ? "nicht behandelte C#-Ausnahme" : "unbekannt (das Spiel wurde nicht normal beendet)";
+        if (dotnet != null) return "nicht behandelte C#-Ausnahme";
+        return engine?.Cause ?? "unbekannt (das Spiel wurde nicht normal beendet)";
+    }
+
+    /// <summary>A Windows run (an empty marker of an old version counts as one only on Windows itself).</summary>
+    public static bool OnWindows(SessionInfo s) =>
+        s.Display == "Windows" || (s.Os ?? "").StartsWith("Windows", StringComparison.Ordinal)
+        || (s.Exe ?? "").EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+        || string.IsNullOrEmpty(s.Display) && string.IsNullOrEmpty(s.Os) && string.IsNullOrEmpty(s.Exe) && OperatingSystem.IsWindows();
+
+    public const string HintX11 = "Unter Linux hilft oft der Anzeige-Treiber X11: Optionen → Grafik & Leistung → „Anzeige-Treiber: X11“ "
+                                  + "(oder einmal mit „--display-driver x11“ starten). Den Grafiktreiber (Mesa) aktuell halten.";
+    public const string HintDriver = "Bitte den Grafiktreiber aktualisieren. Tritt es beim Ändern der Fenstergröße auf: das Fenster nicht ständig "
+                                     + "in der Größe ändern oder Vollbild verwenden.";
+
+    /// <summary>
+    /// 0.42: the engine errors Godot logs just before it dies, newest first: the Wayland connection (error 104 = the
+    /// compositor closed it), a lost Vulkan device or window surface, the X11 connection, video memory.
+    /// </summary>
+    public static EngineProblem EngineCause(IReadOnlyList<string> log)
+    {
+        if (log == null || log.Count == 0) return null;
+        bool Has(params string[] parts) => log.Any(l => parts.Any(p => l.Contains(p, StringComparison.OrdinalIgnoreCase)));
+        bool vulkanSurface = Has("Vulkan surface", "swap_chain_resize", "VK_ERROR_SURFACE_LOST", "VkResult error -1000000000", "VK_ERROR_OUT_OF_DATE");
+        bool deviceLost = Has("VK_ERROR_DEVICE_LOST", "VkResult error -4)", "device lost", "DEVICE_LOST");
+        if (Has("Wayland client error", "wayland_thread.cpp", "Wayland display connection", "wl_display"))
+            return new EngineProblem("Das Fenstersystem (Wayland) hat die Verbindung zum Spiel getrennt"
+                                     + (vulkanSurface ? ", kurz nachdem der Grafiktreiber (Vulkan) die Fensterfläche verloren hatte" : ""),
+                HintX11, true);
+        if (deviceLost)
+            return new EngineProblem("Der Grafiktreiber hat aufgegeben (Vulkan: Gerät verloren)", HintDriver, false);
+        if (vulkanSurface)
+            return new EngineProblem("Der Grafiktreiber (Vulkan) hat die Fensterfläche verloren, meist beim Ändern der Fenstergröße",
+                HintDriver, Has("Wayland"));
+        if (Has("X connection to", "XIO:  fatal IO error", "BadAlloc (insufficient resources"))
+            return new EngineProblem("Die Verbindung zum Fenstersystem (X11) ist abgerissen", HintDriver, false);
+        if (Has("VK_ERROR_OUT_OF_DEVICE_MEMORY", "VkResult error -2)", "Out of video memory"))
+            return new EngineProblem("Der Grafikspeicher war voll", "Sichtweite und Schatten in den Optionen verringern; den Grafiktreiber aktualisieren.", false);
+        return null;
     }
 
     public static string HideHome(string text, string home)

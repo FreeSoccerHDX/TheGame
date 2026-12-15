@@ -1746,7 +1746,7 @@ public sealed class Updater
     /// <summary>"12,3 MB" (German number format).</summary>
     public static string UiSize(long bytes)
     {
-        var de = CultureInfo.GetCultureInfo("de-DE");
+        var de = global::Gnomeworks.Game.GermanFormat.Culture;
         if (bytes < 1024 * 1024) return (bytes / 1024.0).ToString("0.#", de) + " KB";
         return (bytes / (1024.0 * 1024.0)).ToString("0.0", de) + " MB";
     }

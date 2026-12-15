@@ -195,7 +195,7 @@ public static class FishingRules
 
     public static string Grade(double perMinute) => perMinute switch { < 1.9 => "mager", < 2.4 => "mittel", < 3 => "gut", _ => "sehr gut" };
 
-    static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
+    static readonly CultureInfo De = global::Gnomeworks.Game.GermanFormat.Culture;
 
     /// <summary>"Fischgrund: gut, Ø 12 m tief"; with the rate "… · etwa 3,1 Fische/min je Boot".</summary>
     public static string Text(FishingYield y, bool rate = false)

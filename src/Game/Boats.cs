@@ -98,7 +98,7 @@ public static class BoatRules
     public const string TextShallow = "Hier ist es zu flach";
 
     public static string HealthText(float left, float max) =>
-        string.Format(CultureInfo.GetCultureInfo("de-DE"), "{0:0} / {1:0}", Math.Ceiling(Math.Max(0, left)), max);
+        string.Format(global::Gnomeworks.Game.GermanFormat.Culture, "{0:0} / {1:0}", Math.Ceiling(Math.Max(0, left)), max);
 }
 
 public enum BoatOrder : byte

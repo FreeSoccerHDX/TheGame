@@ -23,6 +23,7 @@ public partial class Main
 
     void SetupCrashLog(Control root)
     {
+        DisplayDriver.Configure(_args); // 0.42
         CrashLog.Begin(_args);
         _crashDialog = new CrashDialog();
         root.AddChild(_crashDialog);

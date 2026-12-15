@@ -16,7 +16,7 @@ internal static class CraftingStyle
     public static StyleBoxFlat Section => UiTheme.Box(new Color(0.045f, 0.085f, 0.11f, 0.9f), 8, new Color(1, 1, 1, 0.05f), 1, 12, 10);
     public static StyleBoxFlat IconBack => UiTheme.Box(new Color(0.055f, 0.10f, 0.135f, 0.95f), 6, new Color(1, 1, 1, 0.06f), 1, 0, 0);
 
-    static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
+    static readonly CultureInfo German = global::Gnomeworks.Game.GermanFormat.Culture;
 
     /// <summary>"3 s", "2,5 s", "1:05 min".</summary>
     public static string Seconds(double s)

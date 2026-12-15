@@ -217,7 +217,7 @@ public sealed class AttributeValue
 /// <summary>German number formats of attribute values.</summary>
 public static class AttributeFormat
 {
-    static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
+    static readonly CultureInfo German = global::Gnomeworks.Game.GermanFormat.Culture;
 
     /// <summary>Number with up to <paramref name="decimals"/> decimals (German comma, no trailing zeros).</summary>
     public static string Number(double v, int decimals)

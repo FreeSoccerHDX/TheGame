@@ -11,7 +11,8 @@ using Gnomeworks.Game;
 namespace Gnomeworks.Core;
 
 /// <summary>A report written at this start about an earlier run.</summary>
-public sealed record CrashReport(string Path, string Text, string Cause, DateTime LocalTime, string World);
+/// <summary>0.42: <paramref name="Hint"/> = advice for a known engine error; <paramref name="OfferX11"/> = the dialog offers the X11 display driver.</summary>
+public sealed record CrashReport(string Path, string Text, string Cause, DateTime LocalTime, string World, string Hint = "", bool OfferX11 = false);
 
 /// <summary>
 /// 0.39 crash log, game side (rules: src/Game/CrashReports.cs). <see cref="Begin"/> puts down the marker of this process,
@@ -53,6 +54,7 @@ public static partial class CrashLog
                 Version = SaveSystem.GameVersion(),
                 Os = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) ? $"Windows 11 ({OS.GetVersion()})" : $"{OS.GetDistributionName()} {OS.GetVersion()}", // Windows 11 calls itself 10.0
                 Gpu = $"{RenderingServer.GetVideoAdapterName()} ({RenderingServer.GetCurrentRenderingMethod()}, {RenderingServer.GetVideoAdapterApiVersion()})",
+                Display = DisplayServer.GetName(),
                 Scene = "Start",
             };
             _marker = SessionMarker.Create(Folder, _info);
@@ -212,8 +214,11 @@ public static partial class CrashLog
                     string text = CrashRules.Report(s, app, dotnet, log, null, Home);
                     var local = (app?.TimeUtc ?? s.BeatUtc).ToLocalTime();
                     string path = CrashRules.Save(folder, local, text);
-                    reports.Add(new CrashReport(path, text, CrashRules.Cause(app, dotnet), local, s.World));
-                    GD.Print($"[crash] earlier run {s.Session} ended unexpectedly: {CrashRules.Cause(app, dotnet)}; report {Path.GetFileName(path)}");
+                    var engine = app == null && dotnet == null ? CrashRules.EngineCause(log) : null;
+                    string cause = CrashRules.Cause(app, dotnet, engine);
+                    bool offerX11 = engine != null && (engine.TryX11 || s.Display == "Wayland") && DisplayDriver.CanChoose && !DisplayDriver.UsesX11;
+                    reports.Add(new CrashReport(path, text, cause, local, s.World, engine?.Hint ?? "", offerX11));
+                    GD.Print($"[crash] earlier run {s.Session} ended unexpectedly: {cause}; report {Path.GetFileName(path)}");
                 }
                 else GD.Print($"[crash] earlier run {s.Session}: the system was shut down meanwhile, no crash");
                 File.Delete(file);

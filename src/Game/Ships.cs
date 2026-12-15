@@ -87,7 +87,7 @@ public static class ShipTexts
     static string Distance(double dx, double dz)
     {
         double d = Math.Sqrt(dx * dx + dz * dz);
-        return d >= 950 ? string.Format(CultureInfo.GetCultureInfo("de-DE"), "(noch {0:0.0} km)", d / 1000) : $"(noch {Math.Max(0, Math.Round(d / 10) * 10):0} m)";
+        return d >= 950 ? string.Format(global::Gnomeworks.Game.GermanFormat.Culture, "(noch {0:0.0} km)", d / 1000) : $"(noch {Math.Max(0, Math.Round(d / 10) * 10):0} m)";
     }
 }
 

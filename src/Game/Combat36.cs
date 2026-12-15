@@ -224,7 +224,7 @@ public static class WeaponReachText
 {
     /// <summary>"Angriffsreichweite 2,5 m" (ranged: "Angriffsreichweite 14 m (Fernkampf)").</summary>
     public static string Of(float reach, bool ranged = false) =>
-        $"Angriffsreichweite {reach.ToString(reach >= 10 ? "0" : "0.0#", System.Globalization.CultureInfo.GetCultureInfo("de-DE"))} m" + (ranged ? " (Fernkampf)" : "");
+        $"Angriffsreichweite {reach.ToString(reach >= 10 ? "0" : "0.0#", global::Gnomeworks.Game.GermanFormat.Culture)} m" + (ranged ? " (Fernkampf)" : "");
 
     /// <summary>The line for an item that fights (weapon or tool), or "" (no weapon).</summary>
     public static string OfItem(ItemDef def)

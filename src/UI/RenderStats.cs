@@ -51,6 +51,6 @@ public static class RenderStats
 
     /// <summary>Millions with one decimal below 10 M ("3,2 Mio"), thousands otherwise.</summary>
     public static string Count(long n) =>
-        n >= 1_000_000 ? (n / 1e6).ToString(n < 10_000_000 ? "0.0" : "0", System.Globalization.CultureInfo.GetCultureInfo("de-DE")) + " Mio"
+        n >= 1_000_000 ? (n / 1e6).ToString(n < 10_000_000 ? "0.0" : "0", global::Gnomeworks.Game.GermanFormat.Culture) + " Mio"
         : UiTheme.Number((int)n);
 }

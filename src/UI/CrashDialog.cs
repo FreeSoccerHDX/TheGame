@@ -20,6 +20,8 @@ public partial class CrashDialog : Control
     public Button FolderButton { get; }
     public Button CopyButton { get; }
     public Button CloseButton { get; }
+    /// <summary>0.42: "X11 verwenden" after a crash of the Wayland display (Linux).</summary>
+    public Button X11Button { get; }
     public PanelContainer Panel { get; }
 
     /// <summary>Opens a folder in the file manager (tests replace it).</summary>
@@ -70,6 +72,15 @@ public partial class CrashDialog : Control
         FolderButton = UiTheme.Button("Ordner öffnen", 160);
         FolderButton.Pressed += () => OpenFolder?.Invoke(System.IO.Path.GetDirectoryName(Shown?.Path));
         buttons.AddChild(FolderButton);
+        X11Button = UiTheme.Button("X11 verwenden", 170);
+        X11Button.TooltipText = "Beim nächsten Start den Anzeige-Treiber X11 statt Wayland nehmen (änderbar unter Optionen → Grafik).";
+        X11Button.Pressed += () =>
+        {
+            string error = DisplayDriver.Choose(true);
+            _note.Text = error ?? "Nächster Start mit X11";
+            X11Button.Disabled = error == null;
+        };
+        buttons.AddChild(X11Button);
         CopyButton = UiTheme.Button("Bericht kopieren", 180);
         CopyButton.Pressed += () =>
         {
@@ -88,7 +99,10 @@ public partial class CrashDialog : Control
         Shown = report;
         string world = string.IsNullOrEmpty(report.World) ? "" : $" in der Welt „{report.World}“";
         _what.Text = $"{report.LocalTime.ToString("dd.MM.yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture)} Uhr{world}\nUrsache: {report.Cause}"
+                     + (string.IsNullOrEmpty(report.Hint) ? "" : $"\n{report.Hint}")
                      + (count > 1 ? $"\nEs gab {count} Abstürze, das ist der neueste." : "");
+        X11Button.Visible = report.OfferX11;
+        X11Button.Disabled = false;
         _report.Text = $"Der Bericht liegt auf deinem PC: {System.IO.Path.GetFileName(report.Path)}\n"
                        + "Er wird nicht verschickt. Wenn du den Fehler meldest, füge ihn bitte bei.";
         _note.Text = "";

@@ -30,7 +30,7 @@ public partial class BuildMenu
     /// <summary>Series of the last ramp sent (the hero builds the confirmed site).</summary>
     int _rampSeries = -1;
 
-    static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
+    static readonly CultureInfo German = global::Gnomeworks.Game.GermanFormat.Culture;
 
     /// <summary>The ramp tool is active (the ramp card is chosen).</summary>
     public bool RampSelected => Current == Mode.Place && RampRules.IsRamp(_selected);

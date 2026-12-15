@@ -143,7 +143,7 @@ public static class UiTheme
         return new Control { CustomMinimumSize = new Vector2(0, height), MouseFilter = Control.MouseFilterEnum.Ignore };
     }
 
-    public static string Number(double value) => value.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("de-DE"));
+    public static string Number(double value) => value.ToString("N0", global::Gnomeworks.Game.GermanFormat.Culture);
 
     // ---------------------------------------------------------------- in-game overlays (inventory, feed, interaction)
 
