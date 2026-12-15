@@ -149,7 +149,6 @@
       "fuel": [
         { "item": "item.wood", "seconds": 8 },
         { "item": "item.sticks", "seconds": 3 },
-        { "item": "item.brushwood", "seconds": 20 }, // 0.36: Reisigbündel (5 Äste)
         { "item": "item.planks", "seconds": 4 },
         { "item": "item.charcoal", "seconds": 20 },
         { "item": "item.coal", "seconds": 30 }, // 0.34: mined coal burns longest
@@ -193,7 +192,7 @@
     {
       "id": "building.burner_generator",
       "name": "Holzgenerator",
-      "description": "Verbrennt Holz, Bretter, Äste oder Reisigbündel aus seinem Brennstofffach und liefert dabei 10 kW Strom (ausgebaut 15 / 20 kW, jedes Holz brennt länger). Eingelegter Brennstoff wird sofort angezündet; im Fenster lässt er sich ein- und ausschalten.",
+      "description": "Verbrennt Holz, Bretter oder Äste aus seinem Brennstofffach und liefert dabei 10 kW Strom (ausgebaut 15 / 20 kW, jedes Holz brennt länger). Eingelegter Brennstoff wird sofort angezündet; im Fenster lässt er sich ein- und ausschalten.",
       "category": "Energie",
       "age": "age.industry",
       "sizeX": 1,
@@ -645,7 +644,7 @@
     {
       "id": "building.level_site",
       "name": "Planieren",
-      "description": "Macht eine Fläche (2–12 m je Seite) eben: einebnen, um 1 m anheben oder um 1 m absenken.\nZwei Klicks für zwei Ecken, R wechselt die Art. Arbeiter erledigen die Erdarbeit; abgetragenes Gestein kommt als Stein ins Lager.",
+      "description": "Macht eine Fläche (2–32 m je Seite) eben: einebnen, um 1 m anheben oder um 1 m absenken.\nZwei Klicks für zwei Ecken, R wechselt die Art. Arbeiter erledigen die Erdarbeit; abgetragenes Gestein kommt als Stein ins Lager.",
       "category": "Wege",
       "sizeX": 2,
       "sizeZ": 2,

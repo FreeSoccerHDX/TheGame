@@ -70,16 +70,6 @@
       "stackSize": 50,
       "icon": "sticks.png"
     },
-    // 0.36 (agent B): Reisigbündel – 5 Äste tied together at the workbench; burns in the furnace (20 s) and the
-    // Holzgenerator (90 s), longer than the loose branches.
-    {
-      "id": "item.brushwood",
-      "name": "Reisigbündel",
-      "description": "Fünf Äste, fest zusammengebunden. Ein guter Brennstoff für Ofen und Holzgenerator – brennt länger als lose Äste.",
-      "category": "resource",
-      "stackSize": 30,
-      "icon": "brushwood.png"
-    },
     {
       "id": "item.resin",
       "name": "Harz",

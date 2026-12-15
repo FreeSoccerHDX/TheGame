@@ -97,7 +97,7 @@ public static class WayRules
     public const string TextHelpStoneRamp = "Steinrampe: zwei Klicks – unten den Fuß, oben das Ende. Steiler als die Erdrampe: höchstens 70 % Steigung, 3 m breit.\nKostet Stein und Holz; Grün = möglich, Gelb = steil, Rot = geht nicht.";
     public const string TextHelpStoneStairs = "Steintreppe: kurz und steil (bis 125 %), 2 × 6 m. Das obere Ende (vorne, R dreht) muss an eine Geländekante,\neine Steinmauer oder eine Plattform stoßen. Die Vorschau zeigt Höhe unten, oben und den Anstieg.";
     public const string TextHelpWalkway = "Steinmauer: Linksklick halten und eine Linie ziehen. Oben (2,6 m) gehen und stehen Held, Soldaten und Bogenschützen, auch über\nSteintore und durch Steintürme. Hinauf über eine Holz- oder Steintreppe an der Mauer. Ersetzt Palisaden.";
-    public const string TextHelpLevel = "Planieren: zwei Klicks für zwei Ecken (2–12 m). R wechselt: Einebnen / Anheben +1 m / Absenken −1 m.\nHöchstens 2,5 m Unterschied, keine Gebäude, Bäume oder Felsen in der Fläche. Arbeiter erledigen die Erdarbeit.";
+    public const string TextHelpLevel = "Planieren: zwei Klicks für zwei Ecken (2–32 m). R wechselt: Einebnen / Anheben +1 m / Absenken −1 m.\nHöchstens 2,5 m Unterschied, keine Gebäude, Bäume oder Felsen in der Fläche. Arbeiter erledigen die Erdarbeit.";
 }
 
 /// <summary>0.37: the top of a walkable wall (way kind "walkway").</summary>
@@ -221,7 +221,8 @@ public static class StairsRules
 /// </summary>
 public static class LevelToolRules
 {
-    public const int MinSide = 2, MaxSide = 12;
+    /// <summary>0.42: up to 32 m a side (was 12: "far too small"); a longer drag stops at MaxSide from the first corner.</summary>
+    public const int MinSide = 2, MaxSide = 32;
     /// <summary>Largest change of the ground anywhere in the rectangle (m).</summary>
     public const float MaxChange = 2.5f;
     /// <summary>Soft edge (m) around the rectangle.</summary>
@@ -234,7 +235,7 @@ public static class LevelToolRules
     public static readonly string[] ModeNames = { "Einebnen", "Anheben +1 m", "Absenken −1 m" };
 
     public const string TextTooSmall = "Zu klein (mindestens 2 × 2 m)";
-    public const string TextTooBig = "Zu groß (höchstens 12 × 12 m)";
+    public const string TextTooBig = "Zu groß (höchstens 32 × 32 m)";
     public const string TextTooMuch = "Zu großer Höhenunterschied (höchstens 2,5 m pro Stelle)";
     public const string TextBuildings = "Gebäude in der Fläche oder am Rand";
     public const string TextNature = "Bäume oder Felsen in der Fläche";
@@ -244,9 +245,11 @@ public static class LevelToolRules
 
     public static Mode Next(Mode m) => (Mode)(((int)m + 1) % 3);
 
-    /// <summary>Cell rectangle spanned by two clicked points (both cells included).</summary>
+    /// <summary>Cell rectangle spanned by two clicked points (both cells included); 0.42: at most MaxSide from the first one.</summary>
     public static (int X0, int Z0, int X1, int Z1) Cells(double ax, double az, double bx, double bz)
     {
+        bx = Math.Clamp(bx, ax - (MaxSide - 1), ax + (MaxSide - 1));
+        bz = Math.Clamp(bz, az - (MaxSide - 1), az + (MaxSide - 1));
         int x0 = (int)Math.Floor(Math.Min(ax, bx)), z0 = (int)Math.Floor(Math.Min(az, bz));
         int x1 = (int)Math.Floor(Math.Max(ax, bx)) + 1, z1 = (int)Math.Floor(Math.Max(az, bz)) + 1;
         return (x0, z0, x1, z1);

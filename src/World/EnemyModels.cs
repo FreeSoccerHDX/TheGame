@@ -197,6 +197,10 @@ public partial class WolfModel : EnemyModel
         Nose = new(0.08f, 0.07f, 0.07f), EyeC = new(0.95f, 0.75f, 0.2f);
 
     Node3D _head, _tail, _jaw;
+    float _tailPhase;
+    /// <summary>0.42: the tail pivot and the body (tour step world42).</summary>
+    internal Node3D TailNode => _tail;
+    internal Node3D BodyNode => Body;
     readonly Node3D[] _legs = new Node3D[4];
 
     public override float Height => 1.0f;
@@ -222,8 +226,10 @@ public partial class WolfModel : EnemyModel
                 rotation: new Vector3(0f, 0f, -side * 0.2f));
             Part(_head, new SphereMesh { Radius = 0.022f, Height = 0.044f, RadialSegments = 6, Rings = 3 }, EyeC, side * 0.065f, 0.05f, -0.11f);
         }
-        _tail = Pivot(Body, 0f, 0.08f, 0.47f);
-        Part(_tail, new CapsuleMesh { Radius = 0.07f, Height = 0.48f, RadialSegments = 8, Rings = 2 }, FurDark, 0f, -0.12f, 0.18f, rotation: new Vector3(1.0f, 0f, 0f));
+        // 0.42: the root sits inside the rump and the capsule lies along its offset (back and down); the old +1.0 rad
+        // tilted it up the other way, so it hung loose behind the body.
+        _tail = Pivot(Body, 0f, 0.07f, 0.4f);
+        Part(_tail, new CapsuleMesh { Radius = 0.07f, Height = 0.48f, RadialSegments = 8, Rings = 2 }, FurDark, 0f, -0.132f, 0.176f, rotation: new Vector3(-0.927f, 0f, 0f));
         for (int i = 0; i < 4; i++)
         {
             float side = i % 2 == 0 ? -1f : 1f;
@@ -256,7 +262,9 @@ public partial class WolfModel : EnemyModel
         Body.Rotation = new Vector3(Attack * 0.12f, 0f, 0f);
         _head.Rotation = new Vector3(-0.15f * Move + Attack * 0.25f + 0.05f * Mathf.Sin(Time * 1.3f) * (1f - Move), 0f, 0f);
         _jaw.Rotation = new Vector3(Mathf.Lerp(0.08f, snap, Attack), 0f, 0f);
-        _tail.Rotation = new Vector3(-0.3f * Move + Attack * 0.4f, 0.35f * Mathf.Sin(Time * (2f + 6f * Move)), 0f);
+        // 0.42: the wag runs on its own phase; Sin(Time × speed) jumped whenever Move changed a little (the tail shook).
+        _tailPhase = (_tailPhase + dt * (2f + 6f * Move)) % Mathf.Tau;
+        _tail.Rotation = new Vector3(-0.3f * Move + Attack * 0.4f, 0.3f * Mathf.Sin(_tailPhase), 0f);
     }
 }
 

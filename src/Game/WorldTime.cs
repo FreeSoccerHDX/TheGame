@@ -113,6 +113,8 @@ public static class WeatherSchedule
     public const double SlotHours = 3.0;
     /// <summary>Real seconds a change of weather takes (0.31: 90, was 45 – thunderstorms came too suddenly).</summary>
     public const double TransitionSeconds = 90.0;
+    /// <summary>0.42: share (percent) of the rolled rain and thunderstorm slots that really rain (players: rain far too often).</summary>
+    public const int RainKeepPercent = 30;
 
     /// <summary>The state of slot <paramref name="slot"/> (weights: clear 42, cloudy 26, fog 10, rain 16, storm 6; fog only in the morning).</summary>
     public static WeatherKind StateOf(int seed, long slot) => StateOf(seed, slot, SeasonRules.Spring, WeatherZone.Temperate);
@@ -164,6 +166,9 @@ public static class WeatherSchedule
                 kind = kind is WeatherKind.Storm or WeatherKind.Rain && roll2 < 35 ? WeatherKind.Cloudy : WeatherKind.Clear;
                 break;
         }
+        // 0.42: rain (and thunderstorms) only in RainKeepPercent of the slots that rolled it; the rest stay cloudy.
+        if (kind is WeatherKind.Rain or WeatherKind.Storm && (int)(Mix64(h ^ 0x7A1D5EEDUL) % 100UL) >= RainKeepPercent)
+            kind = WeatherKind.Cloudy;
         return kind;
     }
 

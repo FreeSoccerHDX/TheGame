@@ -123,8 +123,8 @@ public static class ClanEventTests
         Assert.True(!store.LogOf(Home).Any(), "team 1 has no events");
         var wolves = w.A.Units.All.Where(u => CombatRules.IsHostile(u) && u.Kind == CombatRules.Wolf).ToList();
         Assert.Equal(2, wolves.Count, "two wolves");
-        Assert.True(wolves.All(u => DistTo(w.ClanTc, u.X, u.Z) < 75 && DistTo(w.HomeTc, u.X, u.Z) > 200), "at the clan's village, not at team 1's");
-        Assert.True(attack.HasPos && DistTo(w.ClanTc, attack.X, attack.Z) < 60, "the map marker at the clan's village");
+        Assert.True(wolves.All(u => DistTo(w.ClanTc, u.X, u.Z) < 200 && DistTo(w.HomeTc, u.X, u.Z) > 200), "at the clan's village (0.42: out of sight), not at team 1's");
+        Assert.True(attack.HasPos && DistTo(w.ClanTc, attack.X, attack.Z) < 200, "the map marker at the clan's village");
 
         int clanHides = w.A.VillageCount(w.Clan, "item.hide");
         w.A.ClearEnemies();

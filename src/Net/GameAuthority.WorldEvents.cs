@@ -347,6 +347,7 @@ public sealed partial class GameAuthority
             }
             (sx, sz) = near;
         }
+        (sx, sz) = ClearSpawn(sx, sz, cx, cz); // 0.42: out of sight of the colony (GameAuthority.SpawnSafety.cs)
         // Home halfway to the town centre: the pack roams into the village and notices the workers.
         double hx = cx + (sx - cx) * 0.5, hz = cz + (sz - cz) * 0.5;
         var chain = EventState.Chains.Find(c => c.Chain == e.Chain);

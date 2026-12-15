@@ -1732,6 +1732,7 @@ public partial class Main : Node
         ("herowindow", TourHeroWindow), // 0.31 hero window: fixed size, click selects, hover only highlights (TourHeroWindow.cs)
         ("chatcmds", TourChatCommands), // 0.31 chat: completion, /hilfe pages, rich clickable lines (TourChat.cs)
         ("cavemouth", TourCaveMouth), // 0.31 cave mouths in the cliff, path free (TourPlaytest31.cs)
+        ("world42", TourWorld42), // 0.42 wolf tail fixed to the body without shaking, mine tunnel floor at the yard's ground (TourWorld42.cs)
         ("cavefp", TourCaveFirstPerson), // 0.31/0.34 caves: always first person, no map, compass without target, cave minimap (TourCaves34.cs)
         ("caves38", TourCaves38), // 0.38 real caves: ceiling, uneven walls, flat floor, decoration, walk to the boss without sticking (TourCaves38.cs)
         ("cavefight40", TourCaveFight40), // 0.40 cave water without sun, aiming at the whole troll, abilities, telegraphs, steps, meal buff (TourCaveFight40.cs)

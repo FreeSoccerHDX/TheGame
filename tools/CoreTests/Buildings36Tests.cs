@@ -10,7 +10,7 @@ namespace Gnomeworks.CoreTests;
 /// <summary>
 /// 0.36 (agent B) buildings: gates at 45° (BuildAngle, diagonal footprint, placed over a diagonal wall, saved),
 /// buildings below 20 % do not work (Wrecked: refused commands, no workers, no deliveries, hero click repairs),
-/// the Flechtzaun and the Reisigbündel, the military buildings in "Verteidigung".
+/// the Flechtzaun, the military buildings in "Verteidigung".
 /// </summary>
 public static class Buildings36Tests
 {
@@ -22,7 +22,7 @@ public static class Buildings36Tests
         add("buildings36: gates turn in 45° steps (rotation 4..7), a diagonal gate covers its 3×3 square; other buildings quarter turns only", Angles);
         add("buildings36: a 45° gate goes over a diagonal wall line and replaces its segments; the rotation is synced and saved (sync = capture)", DiagonalGate);
         add("buildings36: below 20 % a building does not work (commands refused, workers leave, no drop-off), the hero's click repairs it", Wrecked);
-        add("buildings36: Flechtzaun (3 Äste, first age, tier −1, a palisade replaces it), Reisigbündel (5 Äste, workbench, fuel), barracks in Verteidigung", Data);
+        add("buildings36: Flechtzaun (3 Äste, first age, tier −1, a palisade replaces it), barracks in Verteidigung", Data);
     }
 
     sealed class NoNodes : INodeLookup
@@ -177,11 +177,6 @@ public static class Buildings36Tests
         Assert.True(DefenseRules.MaxHealth(fence) < DefenseRules.MaxHealth(BuildingDatabase.Get(DefenseRules.Palisade)), "weaker than the palisade");
         Assert.True(DefenseRules.Replaces(BuildingDatabase.Get(DefenseRules.Palisade), fence) && !DefenseRules.Replaces(fence, BuildingDatabase.Get(DefenseRules.Palisade)), "a palisade replaces it, not the other way");
         Assert.True(DefenseRules.Replaces(BuildingDatabase.Get(DefenseRules.Gate), fence), "a gate goes over it");
-        Assert.True(ItemDatabase.Get("item.brushwood")?.Name == "Reisigbündel", "Reisigbündel item");
-        var r = RecipeDatabase.Get("recipe.brushwood");
-        Assert.True(r != null && r.Station == "workbench" && r.Inputs.Single().Item == "item.sticks" && r.Outputs.Single().Item == "item.brushwood", "bound at the workbench");
-        Assert.True(BuildingDatabase.Get("building.furnace").Fuel.Any(f => f.Item == "item.brushwood"), "furnace fuel");
-        Assert.True(PowerRules.IsFuel("item.brushwood") && PowerRules.FuelSeconds["item.brushwood"] > 5 * PowerRules.FuelSeconds["item.sticks"] - 1, "generator fuel, worth its branches");
         foreach (var id in new[] { "building.barracks", "building.archery_range", "building.stable" })
             Assert.Equal("Verteidigung", BuildingDatabase.Get(id)?.Category, id + " in Verteidigung");
         Assert.True(VillageRules.TestVillageBuilding(BuildingDatabase.Get("building.barracks")), "tests keep gating the barracks");

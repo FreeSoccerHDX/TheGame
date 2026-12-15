@@ -60,15 +60,17 @@ public partial class Main
             for (double d = 1; d <= 10; d += 1) worst = Math.Max(worst, Math.Abs(gen.Height(ex + fx * d, ez + fz * d) - h));
             // Trees and rocks on the pad and the path (the decoration rules, as rendered and collided).
             var w = new float[WorldGenerator.MaterialCount];
-            int blocking = 0;
-            for (long gz = (long)Math.Floor((ez - 16) / DecorRules.TreeGrid); gz <= (long)Math.Floor((ez + 16) / DecorRules.TreeGrid); gz++)
-            for (long gx = (long)Math.Floor((ex - 16) / DecorRules.TreeGrid); gx <= (long)Math.Floor((ex + 16) / DecorRules.TreeGrid); gx++)
+            int blocking = 0, hiding = 0;
+            for (long gz = (long)Math.Floor((ez - 24) / DecorRules.TreeGrid); gz <= (long)Math.Floor((ez + 24) / DecorRules.TreeGrid); gz++)
+            for (long gx = (long)Math.Floor((ex - 24) / DecorRules.TreeGrid); gx <= (long)Math.Floor((ex + 24) / DecorRules.TreeGrid); gx++)
             {
                 if (!DecorRules.TryTree(gen, gx, gz, out var t)) continue;
                 double v = (t.X - ex) * fx + (t.Z - ez) * fz, u = Math.Abs((t.X - ex) * fz - (t.Z - ez) * fx);
                 if (v > -1 && v < 10 && u < 3) blocking++;
+                var info = TreeKinds.Of(t.Kind); // 0.42: no crown over the mouth (CaveWorld.TreeHidesMouth)
+                if (!info.Bush && Dist(t.X, t.Z, ex, ez) < CaveWorld.TreeClear + 2 * info.CrownRadius - 0.01) hiding++;
             }
-            GD.Print(Inv($"[auto] cavemouth: #{site.Id} '{site.Name}' at ({ex:0}, {ez:0}) facing {site.EntranceFacing:0.00}: rock face +{back:0.0} m at 3 m and +{back8:0.0} m at 8 m behind, path in front flat within {worst:0.00} m, trees on the path {blocking} ok={back >= 3f && back8 >= 5f && worst < 0.6f && blocking == 0}"));
+            GD.Print(Inv($"[auto] cavemouth: #{site.Id} '{site.Name}' at ({ex:0}, {ez:0}) facing {site.EntranceFacing:0.00}: rock face +{back:0.0} m at 3 m and +{back8:0.0} m at 8 m behind, path in front flat within {worst:0.00} m, trees on the path {blocking}, crowns over the mouth {hiding} ok={back >= 3f && back8 >= 5f && worst < 0.6f && blocking == 0 && hiding == 0}"));
 
             // The hero walks from 12 m out along the path into the mouth.
             _session.Actions.Send(new DebugCaveCommand(site.Id, "reset"));

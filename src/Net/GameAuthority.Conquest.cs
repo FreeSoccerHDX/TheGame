@@ -62,6 +62,7 @@ public sealed partial class GameAuthority
         {
             if (total + came >= max || rng.NextDouble() >= rules.CampChance) continue;
             if (_players.Values.Any(o => Dist(o.X, o.Z, c.X, c.Z) < rules.MinDistance)) continue;
+            if (WatcherDistance(c.X, c.Z, SpawnSafety.PlayerKeep) < SpawnSafety.PlayerKeep) continue; // 0.42: only unwatched
             if (CampBandits(c).Count > 0) continue;
             int n = ConquestRules.CampBandits(c, rules.CampMin);
             for (int i = 0; i < n; i++)

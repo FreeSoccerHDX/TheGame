@@ -122,17 +122,19 @@ public static class Vegetation
         if (bw[(int)Biome.Forest] > 0f) trail = Math.Min(trail, gen.Biomes.TrailDistance(px, pz, ForestMesh) - ForestTrail);
         if (trail < 0.5) return false; // thickest trunk
         if (gen.InCave(px, pz) || gen.InSettlement(px, pz) || gen.AtCaveMouth(px, pz)) return false;
-        float h = gen.Height(px, pz);
+        float h = gen.NatureHeight(px, pz); // 0.42: without the player's edits (levelling must not plant a tree)
         if (h < 1.8f || roll >= density * GroundFactor(h, 0f)) return false;
-        if (roll >= density * GroundFactor(h, gen.SlopeAt(px, pz, 1.5))) return false;
+        if (roll >= density * GroundFactor(h, gen.NatureSlopeAt(px, pz, 1.5))) return false;
 
         var kind = KindOf(gen, biome, px, pz, h, trail, SplitMix64.Unit(h2, 0), SplitMix64.Unit(h1, 3));
+        var info = TreeKinds.Of(kind);
+        if (!info.Bush && gen.Caves != null && gen.Caves.TreeHidesMouth(px, pz, info.CrownRadius)) return false; // 0.42: the mouth stays in view
         double size = SplitMix64.Unit(h2, 1);
         plant = new PlantSpot
         {
             X = px,
             Z = pz,
-            Ground = h,
+            Ground = gen.Height(px, pz), // stands on the ground as it is now
             Kind = kind,
             Biome = biome,
             Scale = (float)(kind switch
@@ -219,9 +221,9 @@ public static class Vegetation
             pz = (gz + 0.1 + SplitMix64.Unit(h1, 1) * 0.8) * RockGrid;
         }
         if (!gen.InBounds(px, pz) || gen.InCave(px, pz) || gen.InSettlement(px, pz) || gen.AtCaveMouth(px, pz)) return false;
-        float h = gen.Height(px, pz);
+        float h = gen.NatureHeight(px, pz); // 0.42: without the player's edits
         if (h < 0.3f) return false;
-        float slope = gen.SlopeAt(px, pz, 1.5);
+        float slope = gen.NatureSlopeAt(px, pz, 1.5);
         if (slope > 0.23f) return false; // nobody could mine it there
         double rocky = Rocky(h, slope);
         if (!grouped)
@@ -229,7 +231,7 @@ public static class Vegetation
             double density = (SingleRock + rocky * MountainRock) * (1 - WorldGenerator.SmoothStep(0.16, 0.23, slope));
             // Boulders at the foot of the cliffs: a steep face within a few metres, the spot itself walkable.
             if (roll >= density && roll < density + CliffFootRocks && h > 1.8f && slope < 0.12f)
-                density += CliffFootRocks * WorldGenerator.SmoothStep(0.06, 0.16, gen.SlopeAt(px, pz, 3.5));
+                density += CliffFootRocks * WorldGenerator.SmoothStep(0.06, 0.16, gen.NatureSlopeAt(px, pz, 3.5));
             if (roll >= density) return false;
         }
         else if (slope > 0.12f) return false;
@@ -240,7 +242,7 @@ public static class Vegetation
         if (grouped) scale = Math.Min(scale + 0.2f, Math.Max(scale, RockScale(SplitMix64.Unit(h2, 0), 2.3f)));
         if (biome == Biome.Jungle && gen.Biomes.TrailDistance(px, pz, JungleMesh) < JungleTrail + scale * 1.1) return false;
         if (biome == Biome.Forest && gen.Biomes.TrailDistance(px, pz, ForestMesh) < ForestTrail + scale * 1.1) return false;
-        rock = new StoneSpot { X = px, Z = pz, Ground = h, Scale = scale, Biome = biome };
+        rock = new StoneSpot { X = px, Z = pz, Ground = gen.Height(px, pz), Scale = scale, Biome = biome };
         return true;
     }
 

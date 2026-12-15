@@ -1042,6 +1042,7 @@ public sealed partial class GameAuthority
                 double x = p.X + Math.Cos(a) * d, z = p.Z + Math.Sin(a) * d;
                 if (!CombatRules.SpawnAllowed(x, z, Changes.Now, buildings, Ground(x, z), WaterLevel, rules)) continue;
                 if (_players.Values.Any(o => Dist(o.X, o.Z, x, z) < rules.MinDistance)) continue;
+                if (!SpawnClear(x, z)) continue; // 0.42: out of sight of every hero, camera point and building (GameAuthority.SpawnSafety.cs)
                 if (Ground(p.X, p.Z) > WaterLevel && !OnFoot(x, z, p.X, p.Z)) continue; // 0.40: not across the water
                 var biome = BiomeHere(x, z);
                 if (!BiomeRules.Wolves(biome)) continue;
@@ -1076,6 +1077,7 @@ public sealed partial class GameAuthority
                     if (!CombatRules.SpawnAllowed(x, z, Changes.Now, buildings, Ground(x, z), WaterLevel, rules)) continue;
                     if (buildings.Any(bl => bl.Item3 && Dist(bl.Item1, bl.Item2, x, z) < rules.CampDistanceMin)) continue;
                     if (camps.Any(cp => Dist(cp.X, cp.Z, x, z) < 250) || _players.Values.Any(o => Dist(o.X, o.Z, x, z) < rules.MinDistance)) continue;
+                    if (!SpawnClear(x, z)) continue; // 0.42: not beside an outpost, a mine or a hero
                     if (!ConquestRules.CampAllowed(CampList, x, z, Changes.Now)) break; // 0.34: not at a ruin, none for a while after a destruction
                     if (attempt < attempts && !OnFoot(x, z, tc.CenterX, tc.CenterZ)) // 0.40
                     {
