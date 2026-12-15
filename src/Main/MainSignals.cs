@@ -12,6 +12,7 @@ namespace Gnomeworks;
 // Same way as closing the window (_Notification), so no crash report at the next start. The dedicated server already
 // stopped on Ctrl+C (Console.CancelKeyPress): it now also stops on SIGTERM and SIGHUP via the same flag (_stopRequested).
 // A second signal is not caught: a game that hangs still ends with the second Ctrl+C.
+// Test hook: --simulate-signal=SIGTERM[:seconds] acts as if the signal came after that many seconds (default 5).
 public partial class Main
 {
     static readonly List<PosixSignalRegistration> Signals = new();
@@ -22,8 +23,18 @@ public partial class Main
     /// <summary>Why the server stops when <see cref="_stopRequested"/> is set ("Ctrl+C", "SIGTERM", ...).</summary>
     static string StopReason => _signal is null or "SIGINT" ? "Ctrl+C" : _signal;
 
-    static void SetupSignals()
+    void SetupSignals()
     {
+        if (_args.Get("simulate-signal") is { Length: > 0 } sim)
+        {
+            var parts = sim.Split(':');
+            double after = parts.Length > 1 && double.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double t) ? t : 5;
+            GetTree().CreateTimer(after, processAlways: true).Timeout += () =>
+            {
+                _signal = parts[0].ToUpperInvariant();
+                _stopRequested = true;
+            };
+        }
         if (Signals.Count > 0) return;
         foreach (var sig in new[] { PosixSignal.SIGINT, PosixSignal.SIGTERM, PosixSignal.SIGHUP })
         {

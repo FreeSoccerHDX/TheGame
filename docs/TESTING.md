@@ -80,6 +80,8 @@ exportierten Linux-Spiel, zum Testen `--display-driver-dir=<Ordner>`) schreibt `
 einmalig geht `--display-driver x11` bzw. `GNOMEWORKS_DISPLAY_DRIVER=x11 ./start.sh`. Ein Flatpak gibt es nicht; es
 bräuchte ein Manifest mit der Freedesktop-Runtime, `--socket=wayland --socket=fallback-x11 --device=dri --share=network`,
 und die App-Id oben (Notiz, nicht geplant).
+Signale: Strg+C, SIGTERM und SIGHUP speichern und beenden wie das Schließen des Fensters (kein Absturzbericht);
+`--simulate-signal=SIGTERM:20` (auch auf dem Server) spielt das nach 20 s nach.
 
 1. `powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_release.ps1 -OutDir <Ordner außerhalb des Projekts>`
    (bricht ab, wenn der Godot-Export scheitert oder Dateien fehlen; Godot selbst endet dann trotzdem mit Code 0).
