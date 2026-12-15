@@ -125,6 +125,7 @@ public static class Program
         BuildingWindowTests.Register(Add); // 0.31: building windows, watchtower crew, soldiers apart, stock categories, tooltip wrap
         WaypointTests.Register(Add); // 0.32: map waypoints (sharing, clans, rights, marker post, late join, chat, save)
         ClearMarkTests.Register(Add); // 0.39: trees and rocks marked with the demolish tool
+        Ping42Tests.Register(Add); // 0.42: signals to the clan, going through a cave mouth or exit by standing in it
         MinimapTests.Register(Add); // 0.33: corner minimap and the waypoint list
         GeneratorTests.Register(Add); // 0.32: generators 10 kW, upgrades, fuel lit at once, on/off switch
         WeatherTextTests.Register(Add); // 0.33: the clock shows the weather as it looks during a change

@@ -95,6 +95,10 @@ public static class Sfx
     public const string TrollSlamHit = "troll_slam_hit";
     public const string TrollSweepWindup = "troll_sweep_windup";
     public const string TrollSweepHit = "troll_sweep_hit";
+    /// <summary>0.42 signals (tools/generate_audio_pings.py; bus "UI"; which kind plays which: PingRules.Sound).</summary>
+    public const string PingMark = Gnomeworks.Game.PingRules.SoundMark;
+    public const string PingAlert = Gnomeworks.Game.PingRules.SoundAlert;
+    public const string PingHelp = Gnomeworks.Game.PingRules.SoundHelp;
 
     internal static readonly string[] All =
     {
@@ -113,6 +117,7 @@ public static class Sfx
         PortalWarmup, PortalDepart, PortalArrive, // 0.40 portals
         Gnomeworks.Game.GearSounds.Break, Gnomeworks.Game.GearSounds.EquipWood, Gnomeworks.Game.GearSounds.EquipMetal, Gnomeworks.Game.GearSounds.EquipCloth, Gnomeworks.Game.GearSounds.Unequip, // the own hero's gear
         StepRock, TrollStep, TrollSlamWindup, TrollSlamHit, TrollSweepWindup, TrollSweepHit, // 0.40 caves
+        PingMark, PingAlert, PingHelp, // 0.42 signals
     };
 }
 
@@ -193,6 +198,9 @@ public partial class AudioManager : Node
         [Sfx.TrollSlamHit] = (0f, 2),
         [Sfx.TrollSweepWindup] = (-2f, 1),
         [Sfx.TrollSweepHit] = (0f, 2),
+        [Sfx.PingMark] = (-9f, 2), // 0.42 signals on "UI"
+        [Sfx.PingAlert] = (-6f, 2),
+        [Sfx.PingHelp] = (-7f, 2),
     };
 
     sealed class SoundSet

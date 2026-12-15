@@ -29,6 +29,8 @@ public partial class ClanPrompt : Control
     public string LocalPlayerId { get; set; }
     /// <summary>Main: may the box show now (playing, no menu)?</summary>
     public Func<bool> CanShow { get; set; }
+    /// <summary>0.42: the box waits for an answer: first person frees the mouse (Main.PopupNeedsMouse).</summary>
+    public bool NeedsMouse => Visible && _panel.Visible;
     /// <summary>The text of the box as shown (tests).</summary>
     public string ShownText { get; private set; } = "";
 

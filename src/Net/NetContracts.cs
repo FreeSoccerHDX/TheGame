@@ -178,6 +178,7 @@ public readonly record struct MoveState(
 [JsonDerivedType(typeof(CameraFocusCommand), "camera")] // 0.37 camera point: near simulation and unit interest around the camera (GameAuthority.CameraFocus.cs)
 [JsonDerivedType(typeof(MarkNodesCommand), "marks")] // 0.39 clearing marks of the demolish tool (GameAuthority.ClearMarks.cs)
 [JsonDerivedType(typeof(BoatCommand), "boat")] // 0.40 ships: sail, steer, board, get off, build (GameAuthority.Ships.cs)
+[JsonDerivedType(typeof(PingCommand), "ping")] // 0.42 signals to the own clan (GameAuthority.Pings.cs)
 public abstract record GameCommand;
 /// <summary>
 /// 0.37: where the player's camera looks (ground point of the rig focus, free camera included; GameAuthority.CameraFocus.cs).
@@ -526,6 +527,8 @@ public enum NodeFx : byte
 [JsonDerivedType(typeof(PortalTravelEvent), "portal-travel")] // 0.37 someone stepped through a portal (GameAuthority.Portals.cs)
 [JsonDerivedType(typeof(PortalGateEvent), "portal-gate")] // 0.40 a hero's journey warms up, ends or is refused (GameAuthority.PortalGate.cs)
 [JsonDerivedType(typeof(ClearMarksEvent), "marks")] // 0.39 clearing marks, to the clan only (GameAuthority.ClearMarks.cs)
+[JsonDerivedType(typeof(PingEvent), "ping")] // 0.42 a signal, to the sender's clan (GameAuthority.Pings.cs)
+[JsonDerivedType(typeof(CaveGateEvent), "cave-gate")] // 0.42 standing in a cave mouth or exit (GameAuthority.CaveGate.cs)
 [JsonDerivedType(typeof(BoatUpsertEvent), "boat")] // 0.40 boats (GameAuthority.Boats.cs)
 [JsonDerivedType(typeof(BoatRemovedEvent), "boat-")]
 [JsonDerivedType(typeof(BoatPosesEvent), "boat-poses")]
@@ -950,6 +953,18 @@ public sealed record MarkNodesCommand(string Op, List<ResourceId> Nodes = null) 
 }
 /// <summary>0.39 to the members of a clan: its marked nodes (Full = Added replaces everything the client has).</summary>
 public sealed record ClearMarksEvent(bool Full, List<ResourceId> Added, List<ResourceId> Removed) : GameEvent;
+/// <summary>
+/// 0.42 signals (GameAuthority.Pings.cs): the sender marks (X, Z) with a signal of Kind (PingKind 0..5). Refused (a notice)
+/// beyond PingRules.BurstMax signals within PingRules.BurstSeconds.
+/// </summary>
+public sealed record PingCommand(int Kind, double X, double Z) : GameCommand;
+/// <summary>0.42 to every player of the sender's clan (the sender too): player NetId (Name) set a signal of Kind at (X, Z).</summary>
+public sealed record PingEvent(int NetId, string Name, int Kind, double X, double Z) : GameEvent;
+/// <summary>
+/// 0.42 to one hero (GameAuthority.CaveGate.cs): Op "start" = he stands in the mouth (Action Enter) or the exit (Leave) of
+/// cave Cave; after Seconds (Elapsed of them already passed) he goes through. "cancel" = he moved or left before.
+/// </summary>
+public sealed record CaveGateEvent(string Op, int Cave, CaveAction Action, double Seconds, double Elapsed = 0) : GameEvent;
 /// <summary>
 /// 0.40 ships (GameAuthority.Ships.cs). Op "sail" = the ships Boats go to (X, Z); "stop"; "steer" = the sender's hero aboard
 /// Boat holds the helm towards (X, Z) (a direction of length 0 to 1, sent again while the keys are held); "board" = the

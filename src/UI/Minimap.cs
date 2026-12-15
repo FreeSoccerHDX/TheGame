@@ -316,6 +316,7 @@ public partial class Minimap : Control
         DrawEnemies(v, centre, size.X);
         DrawShips(v, centre, size.X); // 0.40
         DrawWaypoints(v, centre, size.X);
+        DrawPings(v, centre, size.X); // 0.42 signals of the clan
         DrawPlayers(v, centre, size.X);
         // The hero in the middle.
         DrawArrow(v, centre, MinimapRules.ArrowFacing(hero.Facing, _turn), UiTheme.Warning, 8.5f, new Color(0f, 0f, 0f, 0.9f));
@@ -554,6 +555,37 @@ public partial class Minimap : Control
         var c = _view.Size * 0.5f;
         var (dx, dz) = MinimapRules.ToWorld(local.X - c.X, local.Y - c.Y, _ctx.MetresPerPixel, _turn);
         return (_ctx.CenterX + dx, _ctx.CenterZ + dz);
+    }
+
+    /// <summary>0.42: the world place under the mouse while it is over the map (signals), or null.</summary>
+    public (double X, double Z)? MouseWorld()
+    {
+        if (!_view.IsVisibleInTree()) return null;
+        var local = _view.GetLocalMousePosition();
+        return new Rect2(Vector2.Zero, _view.Size).HasPoint(local) ? WorldAt(local) : null;
+    }
+
+    /// <summary>0.42 (Main.BindPings): the signals to draw: place, kind, 0..1 pulse.</summary>
+    public Func<IEnumerable<(double X, double Z, Gnomeworks.Game.PingKind Kind, float Pulse)>> Pings { get; set; }
+    /// <summary>0.42: signals drawn in the last redraw (tests).</summary>
+    public int DrawnPings { get; private set; }
+
+    void DrawPings(View v, Vector2 centre, float side)
+    {
+        DrawnPings = 0;
+        if (Pings == null) return;
+        foreach (var (x, z, kind, pulse) in Pings())
+        {
+            var p = ToMini(x, z, centre);
+            if (!MinimapRules.Inside(p.X - centre.X, p.Y - centre.Y, side, 6f))
+            {
+                var (rx, ry) = MinimapRules.OnRim(p.X - centre.X, p.Y - centre.Y, side, 9f);
+                p = centre + new Vector2(rx, ry);
+            }
+            else v.DrawArc(p, 8f + pulse * 10f, 0f, Mathf.Tau, 24, PingIcons.ColorOf(kind) with { A = 1f - pulse }, 2f, true);
+            PingIcons.DrawBadge(v, p, 6.5f, kind);
+            DrawnPings++;
+        }
     }
 
     /// <summary>Tests: a click at a local map position (as the mouse would).</summary>

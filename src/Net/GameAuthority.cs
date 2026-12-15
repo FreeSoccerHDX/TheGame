@@ -159,6 +159,7 @@ public sealed partial class GameAuthority
         if (WreckedRefused(netId, command)) return; // 0.36: buildings below 20 % cannot be used (GameAuthority.Wrecked.cs)
         if (HandleDiplomacy(netId, p, command)) return; // 0.19 player factions, ownership, trade, PvP (GameAuthority.Diplomacy.cs)
         if (HandleWaypoints(netId, p, command)) return; // 0.32 map waypoints (GameAuthority.Waypoints.cs)
+        if (HandlePings(netId, command)) return; // 0.42 signals to the own clan (GameAuthority.Pings.cs)
         if (HandleClearMarks(netId, command)) return; // 0.39 marked trees and rocks (GameAuthority.ClearMarks.cs)
         if (HandleBoats(netId, p, command)) return; // 0.40 ships (GameAuthority.Ships.cs)
         if (HandlePortals(netId, p, command)) return; // 0.37 portals: travel, Heimportal, no portal near enemies (GameAuthority.Portals.cs)

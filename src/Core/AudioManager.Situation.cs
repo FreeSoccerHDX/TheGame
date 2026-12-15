@@ -38,7 +38,7 @@ public partial class AudioManager
         (FoodRules.Mill, Sfx.LoopMill), (SawmillRules.Sawmill, Sfx.LoopSawmill), (PowerRules.SteamEngine, Sfx.LoopSteam),
         (SmeltRules.Smelter, Sfx.LoopSteam), (SmeltRules.Kiln, Sfx.LoopSteam), // 0.39: the same fire
     };
-    static readonly HashSet<string> UiSounds = new() { Sfx.UiClick, Sfx.InventoryOpen, Sfx.InventoryClose, Sfx.Denied, Sfx.EventNotice, Sfx.EventAlert }; // 0.36: event signals
+    static readonly HashSet<string> UiSounds = new() { Sfx.UiClick, Sfx.InventoryOpen, Sfx.InventoryClose, Sfx.Denied, Sfx.EventNotice, Sfx.EventAlert, Sfx.PingMark, Sfx.PingAlert, Sfx.PingHelp }; // 0.36: event signals; 0.42: signals
 
     AudioStreamPlayer _musicDanger, _musicCave;
     bool _moodMusicLoaded;
