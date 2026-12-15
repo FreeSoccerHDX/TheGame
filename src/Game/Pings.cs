@@ -113,7 +113,7 @@ public static class PingRules
 
     /// <summary>Distance text under a marker ("35 m", "1,2 km").</summary>
     public static string DistanceText(double d) =>
-        d >= 1000 ? (d / 1000).ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("de-DE")) + " km" : $"{Math.Round(d):0} m";
+        d >= 1000 ? (d / 1000).ToString("0.0", GermanFormat.Culture) + " km" : $"{Math.Round(d):0} m";
 }
 
 /// <summary>0.42: spam limit per player (times in seconds of game time).</summary>
