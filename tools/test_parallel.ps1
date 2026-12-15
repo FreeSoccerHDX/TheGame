@@ -100,7 +100,7 @@ if ($iWorkers -lt 0 -or $iVillage -lt 0) { throw 'tour keys workers/village not 
 
 $mpText = Get-Content (Join-Path $Project 'tools\mp_test.ps1') -Raw -Encoding UTF8
 $gk = [regex]::Match($mpText, '\$script:GroupKeys = @\{(.*?)\}\r?\n', 'Singleline').Groups[1].Value
-$mpGroups = @([regex]::Matches($gk, "=\s*@\(([^)]*)\)") | ForEach-Object { , @([regex]::Matches($_.Groups[1].Value, "'([a-z0-9]+)'") | ForEach-Object { $_.Groups[1].Value }) })
+$mpGroups = @([regex]::Matches($gk, "=\s*@\(([^)]*)\)") | ForEach-Object { , @([regex]::Matches($_.Groups[1].Value, "'([a-z0-9_]+)'") | ForEach-Object { $_.Groups[1].Value }) })
 $mpKeys = @($mpGroups | ForEach-Object { $_ } | Select-Object -Unique)
 if ($mpKeys.Count -lt 10) { throw 'could not read $script:GroupKeys from tools/mp_test.ps1' }
 # Keys that must stay in one shard: same check group, same own server, or one runs the other.
