@@ -386,6 +386,24 @@ public partial class Main
     }
 
     /// <summary>
+    /// 0.42 (MP tests): debug grants of earlier steps can leave the team's store far over its capacity; workers with a load then
+    /// rest ("Lager voll") and are not free for the next step. Takes the surplus out so <paramref name="margin"/> items fit in.
+    /// </summary>
+    async Task TrimStoreForTest(int team, int margin, params string[] items)
+    {
+        foreach (var item in items)
+        {
+            int cap = StorageRules.Capacity(_session.Buildings.All, team, item);
+            if (cap == int.MaxValue) continue;
+            int keep = Math.Max(0, cap - margin);
+            int excess = _session.Village.Count(team, item) - keep;
+            if (excess <= 0) continue;
+            _session.Actions.Send(new DebugGrantCommand(item, -excess));
+            await WaitFor(() => !InGame || _session.Village.Count(team, item) <= keep, 5);
+        }
+    }
+
+    /// <summary>
     /// Multiplayer step "economy40" (role "a", a guest of the dedicated server): she orders a house torn down, her workers do
     /// it and carry the wood to the store, her backpack stays as it is; fuel settings of a steam engine; a collective order of
     /// mills, two more than the village builds at once wait. Prints "[mp] economy40: … ok=…".
@@ -416,8 +434,7 @@ public partial class Main
             int team = VillageRules.TeamOf(house);
             const string Wood = "item.wood", Planks = "item.planks";
             int refund = BuildPriceRules.Refund(house, BuildingDatabase.Get(house.Def)).Where(c => c.Item == Wood).Sum(c => c.Amount);
-            int cap = StorageRules.Capacity(_session.Buildings.All, team, Wood);
-            if (_session.Village.Count(team, Wood) > cap - refund - 10) _session.Actions.Send(new DebugGrantCommand(Wood, -(refund + 10)));
+            await TrimStoreForTest(team, refund + 10, Wood); // 0.42: earlier steps can leave the store far over full
             var f = house.GetFootprint();
             p.WalkTo(f.CenterX, f.Z0 - 1.4);
             await WaitFor(() => !InGame || !p.HasTarget || f.DistanceTo(p.WorldX, p.WorldZ) < 2.5, 30);
@@ -474,6 +491,7 @@ public partial class Main
             if (!InGame) return;
             int waits = _session.Buildings.All.Count(CollectiveRules.Queued), planks1 = _session.Village.Count(team, Planks);
             GD.Print($"[mp] economy40: refused without research {refused}, {mills.Count} mills ordered {ordered}, {waits} wait, planks {planks} -> {planks1} (-{price}) ok={refused && mills.Count == want && ordered && waits >= 1 && planks - planks1 == price}");
+            await TrimStoreForTest(team, 40, Wood, "item.stone"); // 0.42: the grants above must not leave the store over full for later steps
         }
         catch (Exception e)
         {

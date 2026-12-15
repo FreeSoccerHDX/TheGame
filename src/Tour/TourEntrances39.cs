@@ -339,6 +339,8 @@ public partial class Main
             foreach (var c in MilitaryRules.Get(MilitaryRules.Archer).Cost) _session.Actions.Send(new DebugGrantCommand(c.Item, c.Amount));
             foreach (var item in new[] { "item.wood", "item.stone" }) _session.Actions.Send(new DebugGrantCommand(item, 60));
             await Wait(1);
+            // 0.42: not over the store's capacity (earlier steps): a worker with a load would rest "Lager voll" and could be the toolmaker.
+            await TrimStoreForTest(VillageRules.TeamOf(store), 40, "item.wood", "item.stone");
             var rf = range.GetFootprint();
             p.WalkTo(rf.X1 + 2.5, rf.CenterZ);
             await WaitFor(() => !InGame || !p.HasTarget || rf.DistanceTo(p.WorldX, p.WorldZ) < 3, 25);
