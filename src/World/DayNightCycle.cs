@@ -46,7 +46,13 @@ public partial class DayNightCycle : Node
     SteppedLight _sun, _moon;
     DirectionalLight3D _disc; // the sun in the sky: moves smoothly, lights nothing
     double _lastHour = double.NaN;
-    float _rangeDistance = -1f;
+    float _range = -1f;
+    /// <summary>0.42 (tests): the shadow range now and its last change as a share of the one before.</summary>
+    public float ShadowRangeNow => _range;
+    public float LastRangeStep { get; private set; }
+
+    /// <summary>0.42: shadow range (m) for a camera distance: near shadows sharp, far views still shaded.</summary>
+    public static float ShadowRange(float cameraDistance) => Mathf.Clamp(cameraDistance * 1.5f + 60f, 120f, 440f);
     /// <summary>Sun and moon (tests).</summary>
     public SteppedLight Sun => _sun;
     Godot.Environment _env;
@@ -117,6 +123,7 @@ public partial class DayNightCycle : Node
         light.DirectionalShadowSplit1 = 0.08f;
         light.DirectionalShadowSplit2 = 0.22f;
         light.DirectionalShadowSplit3 = 0.5f;
+        light.DirectionalShadowBlendSplits = true; // 0.42: no visible seam where one cascade hands over to the next
     }
 
     public override void _Ready()
@@ -171,6 +178,8 @@ public partial class DayNightCycle : Node
         using var prof = Gnomeworks.Game.Profiler.Scope("daynight"); // 0.15 profiler
         _accum += delta;
         if (Raining) PlaceRain(); // 0.32: every frame, the volume stays in front of the camera
+        // 0.42: the shadow range every frame – at the update rate it jumped a few times a second while zooming (flicker)
+        if (_sunNode != null && _sun != null && _env != null) ApplyShadows();
         if (_accum < 1.0 / UpdateRate) return;
         double dt = Math.Min(_accum, 1.0);
         _accum = 0;
@@ -212,7 +221,7 @@ public partial class DayNightCycle : Node
             float moonEnergy = 0.4f * Smooth(-0.05f, 0.2f, -e) * (1f - 0.6f * overcast) * (1f - Mathf.Clamp(CaveDim, 0f, 1f));
             _moon.Update(moonPitch, yaw + 180f, Moon, moonEnergy, (float)dt, jumped);
         }
-        ApplyShadows();
+        // (the shadow range follows the camera every frame in _Process)
 
         // ---- sky, ambient and fog colours
         var top = NightTop.Lerp(DayTop, dayF);
@@ -294,10 +303,15 @@ public partial class DayNightCycle : Node
     void ApplyShadows()
     {
         bool shadows = _sunNode.ShadowEnabled;
-        // In steps of a fifth: every change of the range moves the texel grid.
+        // 0.42 (playtest: "the shadows flicker for a moment when zooming in or out"): the range used to jump in steps of a
+        // fifth – every jump rescaled the cascades at once and the shadows popped. Now it follows the (smoothed) camera
+        // distance gliding while the camera zooms; at rest it stands still (changes under 1 % are ignored), so the texel
+        // grid does not crawl.
         float distance = CameraDistance?.Invoke() ?? 85f;
-        if (_rangeDistance < 0f || distance > _rangeDistance * 1.2f || distance < _rangeDistance / 1.2f) _rangeDistance = distance;
-        float range = CameraDistance == null ? 320f : Mathf.Clamp(_rangeDistance * 1.5f + 60f, 120f, 440f);
+        float range = CameraDistance == null ? 320f : ShadowRange(distance);
+        if (_range > 0f && Mathf.Abs(range - _range) < _range * 0.01f) range = _range;
+        if (_range > 0f) LastRangeStep = Mathf.Abs(range - _range) / _range;
+        _range = range;
         Follow(_sun, shadows, range);
         Follow(_moon, shadows, range);
         if (_env.SsaoEnabled != shadows) _env.SsaoEnabled = shadows;

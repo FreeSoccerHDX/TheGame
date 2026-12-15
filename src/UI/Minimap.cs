@@ -15,7 +15,7 @@ namespace Gnomeworks.UI;
 /// with a white outline, other clans by their team colour, NPC settlement houses in their faction colour), enemies, other players, the waypoints of the player's view and the hero arrow in the middle – only what
 /// this game knows (a client: its interest areas; waypoints: what the server shares with it). Redrawn
 /// <see cref="MinimapRules.RedrawHz"/> times a second, not every frame. North up or turned with the camera (option, "N"
-/// button). Mouse wheel / + − zoom; a click opens the big map there. Hidden underground, while the big map is open and
+/// button). Mouse wheel / + − zoom; a click opens the big map there, a right click sends the selection or the hero there (0.42). Hidden underground, while the big map is open and
 /// by the option "Minikarte anzeigen" (key N). Below the map: the line of the compass target ("Ziel: …").
 /// Created by Main.BindMinimap as child "Minimap" of the HUD (just above the compass in the draw order).
 /// </summary>
@@ -547,6 +547,20 @@ public partial class Minimap : Control
             Clicked?.Invoke(x, z);
             v.AcceptEvent();
         }
+        else if (mb.ButtonIndex == MouseButton.Right) // 0.42: the selection (else the hero) goes there
+        {
+            RightClickAt(mb.Position);
+            v.AcceptEvent();
+        }
+    }
+
+    /// <summary>0.42: a right click at a local map position: the selected units walk there, else the hero (UnitControlMap.cs).</summary>
+    public MapOrderResult RightClickAt(Vector2 local)
+    {
+        var (x, z) = WorldAt(local);
+        var r = _world?.Units?.OrderFromMap(x, z) ?? MapOrderResult.None;
+        if (r != MapOrderResult.None) _redraw = 0;
+        return r;
     }
 
     /// <summary>World position under a point of the map (local coordinates of the map).</summary>

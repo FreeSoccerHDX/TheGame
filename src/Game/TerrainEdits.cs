@@ -395,6 +395,14 @@ public sealed class TerrainEditStore
     {
         var index = _index;
         if (index == null || x1 < index.X0 || x0 > index.X1 || z1 < index.Z0 || z0 > index.Z1) return false;
+        // 0.42: only the part inside the edits' box (a coarse map chunk spans kilometres: millions of buckets otherwise)
+        (x0, z0, x1, z1) = (Math.Max(x0, index.X0), Math.Max(z0, index.Z0), Math.Min(x1, index.X1), Math.Min(z1, index.Z1));
+        if (index.Cells.Count < (x1 - x0) / Bucket * ((z1 - z0) / Bucket))
+        {
+            foreach (var (bx, bz) in index.Cells.Keys)
+                if (bx >= (int)Math.Floor(x0 / Bucket) && bx <= (int)Math.Floor(x1 / Bucket) && bz >= (int)Math.Floor(z0 / Bucket) && bz <= (int)Math.Floor(z1 / Bucket)) return true;
+            return false;
+        }
         for (int bz = (int)Math.Floor(z0 / Bucket); bz <= (int)Math.Floor(z1 / Bucket); bz++)
             for (int bx = (int)Math.Floor(x0 / Bucket); bx <= (int)Math.Floor(x1 / Bucket); bx++)
                 if (index.Cells.ContainsKey((bx, bz))) return true;

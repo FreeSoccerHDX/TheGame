@@ -1810,6 +1810,7 @@ public partial class Main : Node
         ("towerdoor", TourTowerDoor), ("smithy", TourSmithy), // tower doors, the low Waffenschmiede (TourEntrances.cs)
         ("ui40", TourUi40), // 0.40 free camera clicks, far windows look-only, "Rausholen", menu order and tags, arrows (TourUi40.cs)
         ("ui42c", TourUi42C), // 0.42 far click walks, right click opens the store, drop on windows, sawmill reserve, Shift+click (TourUi42C.cs)
+        ("view42", TourView42), // 0.42 map cache and right click orders, shadow zoom, signpost label, tower ladder, bow shot, walking home (TourView42.cs)
     };
 
     HashSet<string> _tourOnly;

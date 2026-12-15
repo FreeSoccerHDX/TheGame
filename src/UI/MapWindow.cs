@@ -10,7 +10,8 @@ namespace Gnomeworks.UI;
 /// <summary>
 /// Map canvas (0.13): draws the enabled <see cref="MapLayers"/> around a centre at a scale (metres per pixel).
 /// Mouse wheel zooms around the cursor, dragging with the left button pans, a left click centres there,
-/// a right click looks there with the free camera (within its range around the hero). Used by the map window;
+/// a right click sends the selection (else the hero) there (0.42), Ctrl + right click looks there with the free camera
+/// (within its range around the hero). Used by the map window;
 /// <see cref="Follow"/> keeps it centred on the camera.
 /// </summary>
 public partial class MapView : Control
@@ -54,10 +55,27 @@ public partial class MapView : Control
         if (!IsVisibleInTree()) return;
         var w = Context.World;
         if (Follow && w != null && w.Rig != null) CenterOn(w.FocusWorldX, w.FocusWorldZ);
+        if (_orderTime > 0) _orderTime -= delta;
         QueueRedraw();
     }
 
+    /// <summary>0.42: time of the last redraw of the map (ms, tests).</summary>
+    public double LastDrawMs { get; private set; }
+
     public override void _Draw()
+    {
+        long t0 = (long)Time.GetTicksUsec();
+        try
+        {
+            DrawLayers();
+        }
+        finally
+        {
+            LastDrawMs = ((long)Time.GetTicksUsec() - t0) / 1000.0;
+        }
+    }
+
+    void DrawLayers()
     {
         var c = Context;
         c.Canvas = this;
@@ -77,6 +95,7 @@ public partial class MapView : Control
             }
         }
         DrawCamera(c);
+        DrawOrderMark(c);
     }
 
     /// <summary>The camera: a cross at its focus; with the free camera, its range around the hero.</summary>
@@ -134,7 +153,8 @@ public partial class MapView : Control
             }
             else if (mb.ButtonIndex == MouseButton.Right && mb.Pressed)
             {
-                LookThere(mb.Position);
+                if (mb.CtrlPressed) LookThere(mb.Position);
+                else OrderThere(mb.Position); // 0.42: the selection or the hero goes there
                 AcceptEvent();
             }
         }
@@ -149,7 +169,33 @@ public partial class MapView : Control
         }
     }
 
-    /// <summary>Right click: the free camera looks at that point (clamped to its range around the hero).</summary>
+    /// <summary>0.42: where the last map order went and how long its mark still shows (seconds).</summary>
+    double _orderX, _orderZ, _orderTime;
+
+    /// <summary>0.42 right click: the selected units walk there, without a selection the hero (UnitControlMap.cs).</summary>
+    public MapOrderResult OrderThere(Vector2 local)
+    {
+        var w = Context.World;
+        if (w?.Units == null) return MapOrderResult.None;
+        var (x, z) = Context.ToWorld(local);
+        var r = w.Units.OrderFromMap(x, z);
+        if (r != MapOrderResult.None) (_orderX, _orderZ, _orderTime) = (x, z, 1.6);
+        return r;
+    }
+
+    /// <summary>0.42: a shrinking ring where the last order from the map went.</summary>
+    void DrawOrderMark(MapDrawContext c)
+    {
+        if (_orderTime <= 0) return;
+        var at = c.ToScreen(_orderX, _orderZ);
+        float t = (float)(_orderTime / 1.6);
+        var col = new Color(1f, 0.85f, 0.3f, Mathf.Clamp(t * 1.5f, 0f, 1f));
+        DrawArc(at, 6f + 10f * t, 0f, Mathf.Tau, 32, col, 2f, true);
+        DrawLine(at + new Vector2(-4, 0), at + new Vector2(4, 0), col, 1.5f);
+        DrawLine(at + new Vector2(0, -4), at + new Vector2(0, 4), col, 1.5f);
+    }
+
+    /// <summary>Ctrl + right click: the free camera looks at that point (clamped to its range around the hero).</summary>
     public void LookThere(Vector2 local)
     {
         var w = Context.World;
@@ -311,7 +357,7 @@ public partial class MapWindow : Control
         _hover = CraftingStyle.Text("", 14, UiTheme.Text);
         _hover.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         footer.AddChild(_hover);
-        footer.AddChild(CraftingStyle.Text("Mausrad zoomen · Ziehen verschieben · Klick zentriert · Rechtsklick: Kamera hierhin · Umschalt + Klick: Wegpunkt setzen", 13, UiTheme.TextDim));
+        footer.AddChild(CraftingStyle.Text("Mausrad zoomen · Ziehen verschieben · Klick zentriert · Rechtsklick: hinlaufen (Auswahl, sonst Held) · Strg+Rechtsklick: Kamera · Umschalt+Klick: Wegpunkt", 13, UiTheme.TextDim));
         View.HoverChanged += () => _hover.Text = View.HoverText;
 
         BuildLayerButtons();
@@ -345,10 +391,7 @@ public partial class MapWindow : Control
         {
             _centredOnce = false;
             if (_terrain == null || world?.Generator == null || !ReferenceEquals(_terrain.Generator, world.Generator))
-            {
-                _terrain?.Dispose();
-                _terrain = world?.Generator == null ? null : new MapTerrain(world.Generator);
-            }
+                _terrain = world?.Generator == null ? null : MapTerrain.For(world.Generator); // 0.42: kept for the session
         }
         _world = world;
         var c = View.Context;
@@ -434,5 +477,5 @@ public partial class MapWindow : Control
         _terrain?.Process();
     }
 
-    public override void _ExitTree() => _terrain?.Dispose();
+    // 0.42: the terrain map is not disposed with the window: it stays for the session (MapTerrain.For).
 }

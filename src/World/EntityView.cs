@@ -84,6 +84,11 @@ public partial class EntityView : Node3D
             Modulate = new Color(1f, 0.96f, 0.86f),
             Position = new Vector3(0f, 2.55f, 0f),
             NoDepthTest = false,
+            // 0.42 (playtest: "the start signpost has a z-index error"): blended text never wrote depth, so it was sorted
+            // by its centre against the other see-through things (water, glass, smoke, leaves at a distance) and showed in
+            // front of or behind the wrong ones. A depth prepass sorts it like a solid object; the edges stay smooth.
+            AlphaCut = Label3D.AlphaCutMode.OpaquePrepass,
+            Shaded = false,
         };
         root.AddChild(label);
         return root;

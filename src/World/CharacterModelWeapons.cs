@@ -35,6 +35,7 @@ public partial class CharacterModel
 
     // 0.34 weapons (agent D): the sword, the bow and a rake for the gear slots; also built for the first-person hand.
     static readonly Color Steel = new(0.72f, 0.75f, 0.8f);
+    static readonly Color BowString = new(0.9f, 0.86f, 0.76f);
 
     /// <summary>Schwert: leather grip, brass cross guard, a long steel blade to the striking end.</summary>
     Node3D BuildSword()
@@ -67,7 +68,8 @@ public partial class CharacterModel
             Part(root, new CylinderMesh { TopRadius = 0.016f, BottomRadius = 0.016f, Height = len + 0.01f, RadialSegments = 5, Rings = 1 }, Wood,
                 0f, mid.Y, mid.Z, rotation: new Vector3(-tilt, 0f, 0f));
         }
-        Part(root, new CylinderMesh { TopRadius = 0.004f, BottomRadius = 0.004f, Height = 1.2f, RadialSegments = 4, Rings = 1 }, new Color(0.9f, 0.86f, 0.76f), 0f, 0f, 0f);
+        Part(root, new CylinderMesh { TopRadius = 0.004f, BottomRadius = 0.004f, Height = 1.2f, RadialSegments = 4, Rings = 1 }, BowString, 0f, 0f, 0f);
+        root.GetChild<Node3D>(root.GetChildCount() - 1).Name = "String"; // 0.42: the hero's model draws it (CharacterModelBow.cs)
         Part(root, new CylinderMesh { TopRadius = 0.022f, BottomRadius = 0.022f, Height = 0.12f, RadialSegments = 6, Rings = 1 }, LeatherDark, 0f, 0f, 0.16f);
         return root;
     }

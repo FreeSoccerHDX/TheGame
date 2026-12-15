@@ -372,21 +372,34 @@ public static partial class DefenseModels
             root.AddChild(wall);
             for (int i = 0; i < 8; i++)
             {
+                if (side == 0 && i is 3 or 4) continue; // 0.42: the opening where the ladder comes up
                 float x = -0.92f + i * 0.263f;
                 Cyl(wall, 0.065f, 0.07f, 0.85f, i % 2 == 0 ? Stake : StakeDark, new Vector3(x, deck + 0.5f - (i % 2) * 0.02f, -0.98f)); // 0.40: at the corners two stakes of different wood meet
             }
-            Box(wall, new Vector3(2.05f, 0.08f, 0.08f), Beam, new Vector3(0, deck + 0.7f, -0.94f));
+            if (side != 0) Box(wall, new Vector3(2.05f, 0.08f, 0.08f), Beam, new Vector3(0, deck + 0.7f, -0.94f));
+            else
+                foreach (float sx in new[] { -1f, 1f })
+                    Box(wall, new Vector3(0.74f, 0.08f, 0.08f), Beam, new Vector3(sx * 0.655f, deck + 0.7f, -0.94f));
         }
         // Corner posts carrying a pointed four-sided roof.
         foreach (var (x, z) in new[] { (-0.92f, -0.92f), (0.92f, -0.92f), (-0.92f, 0.92f), (0.92f, 0.92f) })
-            Cyl(root, 0.06f, 0.06f, height - deck - 0.5f, StakeDark, new Vector3(x, deck + (height - deck - 0.5f) * 0.5f, z));
+            Cyl(root, 0.06f, 0.06f, height - deck - 0.8f, StakeDark, new Vector3(x, deck + (height - deck - 0.8f) * 0.5f, z)); // 0.42: they end under the roof (they stuck out of it)
         var roof = Cyl(root, 0.02f, 1.62f, 0.95f, Roof, new Vector3(0, height - 0.45f, 0), null, 4);
         roof.RotationDegrees = new Vector3(0, 45, 0);
-        // Ladder at the front (−Z).
+        // Ladder at the front (−Z), 0.42 (playtest: "the ladder of the tower looks odd"): it leans against the platform –
+        // the foot out in front, the top at the edge of the deck – and its rails reach past the deck as handholds through
+        // the opening of the parapet; the rungs follow the rails.
+        var foot = new Vector3(0f, -0.1f, -1.52f);
+        var top = new Vector3(0f, deck + 0.78f, -1.1f);
+        var along = top - foot;
+        float lean = Mathf.RadToDeg(Mathf.Atan2(along.Z, along.Y));
         foreach (float x in new[] { -0.22f, 0.22f })
-            Box(root, new Vector3(0.06f, deck + 0.3f, 0.06f), Stake, new Vector3(x, (deck + 0.3f) * 0.5f, -1.12f), new Vector3(-6, 0, 0));
-        for (float y = 0.35f; y < deck; y += 0.38f)
-            Box(root, new Vector3(0.44f, 0.05f, 0.05f), Stake, new Vector3(0, y, -1.12f + y * 0.105f));
+            Box(root, new Vector3(0.07f, along.Length(), 0.07f), Stake, (foot + top) * 0.5f + new Vector3(x, 0f, 0f), new Vector3(lean, 0, 0));
+        for (float y = 0.32f; y < deck - 0.1f; y += 0.36f)
+        {
+            float t = (y - foot.Y) / along.Y;
+            Box(root, new Vector3(0.44f, 0.05f, 0.05f), StakeDark, foot + along * t, new Vector3(lean, 0, 0));
+        }
         // The archer (shown while the tower is manned).
         var guard = new Node3D { Name = "Guard", Position = new Vector3(0, deck + 0.08f, 0), Visible = false };
         root.AddChild(guard);
