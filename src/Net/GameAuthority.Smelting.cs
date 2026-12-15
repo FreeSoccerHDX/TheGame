@@ -40,7 +40,7 @@ public sealed partial class GameAuthority
     static bool ApplySmeltSettings(Building b, BuildingSettingsCommand c)
     {
         bool changed = !string.IsNullOrEmpty(c.Fuel) && SmeltRules.MoveFuel(b, c.Fuel, c.FuelMove);
-        if (c.WoodReserve is int r && SmeltRules.HasReserve(b.Def))
+        if (c.WoodReserve is int r && SmeltRules.KeepsWood(b.Def)) // 0.42: also the Sägewerk
         {
             r = Math.Clamp(r, 0, SmeltRules.MaxReserve);
             changed |= r != SmeltRules.ReserveOf(b);

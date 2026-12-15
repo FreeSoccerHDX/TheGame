@@ -75,12 +75,13 @@ public partial class InventorySlot : Control
 
     public void SetStack(ItemStack stack, Texture2D icon)
     {
+        var before = Stack;
         Stack = stack;
         bool empty = stack.IsEmpty;
         _icon.Texture = empty ? null : icon;
         _count.Text = !empty && stack.Count > 1 ? stack.Count.ToString() : "";
         _count.Visible = _count.Text != "";
-        if (empty != _empty || stack.Wear != 0)
+        if (empty != _empty || stack.Wear != before.Wear || stack.Item != before.Item) // 0.42: a swap with an item without wear clears the bar at once
         {
             _empty = empty;
             QueueRedraw();

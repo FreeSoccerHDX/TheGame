@@ -20,35 +20,21 @@ public static class HudColumn
     /// <summary>0.33: bottom of the compass (the minimap starts below it when the FPS line is hidden).</summary>
     public const float CompassBottom = 102;
 
-    static Button _idle;
     static float _eventsBottom, _eventsLeft;
     static ulong _eventsFrame;
     static float _minimapBottom;
 
-    /// <summary>UnitPanel registers its "Untätige Arbeiter" button once.</summary>
-    public static void RegisterIdle(Button idle)
-    {
-        _idle = idle;
-        if (_idle != null) _idle.OffsetTop = ColumnTop; // 0.33
-    }
-
     /// <summary>
     /// 0.33: the minimap (with its target line) reports its bottom whenever it lays out (0 = hidden). The column below
-    /// ("Untätige Arbeiter", events, profiler) then starts under it; the idle button moves at once.
+    /// (events, profiler) then starts under it.
     /// </summary>
-    public static void ReportMinimap(float bottom)
-    {
-        if (Mathf.IsEqualApprox(bottom, _minimapBottom)) return;
-        _minimapBottom = bottom;
-        if (_idle != null && GodotObject.IsInstanceValid(_idle)) _idle.OffsetTop = ColumnTop;
-    }
+    public static void ReportMinimap(float bottom) => _minimapBottom = bottom;
 
     /// <summary>0.33: where the column below the compass (and the minimap) starts.</summary>
     public static float ColumnTop => _minimapBottom > 0 ? Mathf.Max(Top, _minimapBottom + Gap) : Top;
 
-    /// <summary>Bottom of the idle button, or <see cref="ColumnTop"/> while it is hidden.</summary>
-    public static float IdleBottom => _idle != null && GodotObject.IsInstanceValid(_idle) && _idle.IsVisibleInTree()
-        ? _idle.Position.Y + _idle.Size.Y : ColumnTop - Gap;
+    /// <summary>Where the column's first part ends above the events (0.42: the idle button went into the top bar).</summary>
+    public static float IdleBottom => ColumnTop - Gap;
 
     /// <summary>Where the event button or card starts.</summary>
     public static float EventsTop => IdleBottom + Gap;

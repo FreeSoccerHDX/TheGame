@@ -8,7 +8,7 @@ namespace Gnomeworks.Game;
 // - "Nahrung pro Stück: 10" for every food item (inventory, stockpile, herd, gatherer … tooltips).
 // - Where a worker is while he is inside a building ("Im Turm", "In der Mühle" instead of always "In der Mine").
 // - The hero's health change per second for the "Leben" bar ("+0,1/s"; nothing while it does not change).
-// - The population line of the top bar in one colour ("Arbeiter 15 · Soldaten 1 (Plätze 20)").
+// - The population line of the top bar in one colour ("Arbeiter 15 · Soldaten 1 · Plätze 16/20"; 0.42: the bar shows numbers and symbols).
 public static class DisplayTexts
 {
     static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
@@ -103,11 +103,11 @@ public static class DisplayTexts
 
     // ---------------------------------------------------------------- population line
 
-    /// <summary>"Arbeiter 15 (Plätze 20)", with soldiers "Arbeiter 15 · Soldaten 1 (Plätze 20)" – the places count both.</summary>
+    /// <summary>"Arbeiter 15 · Plätze 15/20", with soldiers "Arbeiter 14 · Soldaten 1 · Plätze 15/20" – the places count both (0.42: used/all).</summary>
     public static string Population(int workers, int soldiers, int cap)
     {
         int w = Math.Max(0, workers - Math.Max(0, soldiers));
-        return soldiers > 0 ? $"Arbeiter {w} · Soldaten {soldiers} (Plätze {cap})" : $"Arbeiter {w} (Plätze {cap})";
+        return soldiers > 0 ? $"Arbeiter {w} · Soldaten {soldiers} · Plätze {workers}/{cap}" : $"Arbeiter {w} · Plätze {workers}/{cap}";
     }
 
     // ---------------------------------------------------------------- idle workers

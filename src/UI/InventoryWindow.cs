@@ -33,6 +33,8 @@ public partial class InventoryWindow : Control
     /// chest; returns true if it handled the click. Null = Shift+click does nothing special.
     /// </summary>
     public Func<int, bool> QuickMove { get; set; }
+    /// <summary>0.42: screen area of the window that set <see cref="QuickMove"/>: a slot dropped there goes in like a Shift+click.</summary>
+    public Func<Vector2, bool> QuickMoveArea { get; set; }
     /// <summary>0.32: Ctrl+left click on a slot (the village window: one item into the stockpile); null = nothing special.</summary>
     public Func<int, bool> QuickMoveOne { get; set; }
     /// <summary>0.32: text of the hint line while <see cref="QuickMove"/> is set (null = "Shift+Klick: hineinlegen").</summary>
@@ -304,7 +306,12 @@ public partial class InventoryWindow : Control
 
     public override void _Notification(int what)
     {
-        if (what == NotificationDragEnd) EndDrag();
+        if (what == NotificationDragEnd)
+        {
+            // 0.42: dropped on an open building window (not on one of its slots): in like a Shift+click.
+            if (_dragFrom >= 0 && !GetViewport().GuiIsDragSuccessful()) DropIntoWindow(_dragFrom);
+            EndDrag();
+        }
         else if (what == NotificationVisibilityChanged && !IsVisibleInTree()) HideTooltip();
     }
 
@@ -316,7 +323,7 @@ public partial class InventoryWindow : Control
         if (!Visible) return;
         string giveHint = QuickMove == null ? QuickGiveHint?.Invoke() : null; // 0.36: a selected worker
         bool hintShown = QuickMove != null || !string.IsNullOrEmpty(giveHint);
-        string quickHint = !hintShown ? "" : giveHint ?? QuickMoveHint ?? "Shift+Klick: hineinlegen"; // 0.32: the village window explains Shift/Ctrl+click
+        string quickHint = !hintShown ? "" : giveHint ?? QuickMoveHint ?? "Shift+Klick oder Ziehen: hineinlegen"; // 0.32: the village window explains Shift/Ctrl+click; 0.42: drag and drop
         if (_storageHint.Text != quickHint) _storageHint.Text = quickHint;
         if (_dirty) Refresh();
         PlaceHome();
@@ -545,8 +552,27 @@ public partial class InventoryWindow : Control
     internal void DropOutside(int from)
     {
         if (_inventory == null || from < 0 || from >= _inventory.SlotCount || _inventory[from].IsEmpty) return;
+        if (DropIntoWindow(from)) return; // 0.42: onto an open building window
         if (ExternalDrop?.Invoke(from, _pointer) == true) return; // 0.36: onto the selected worker
         RaiseDrop(from);
+    }
+
+    /// <summary>0.42: the pointer is over the open window that takes items (chest, workplace, machine, stockpile).</summary>
+    bool OverQuickMoveArea(Vector2 at) => QuickMove != null && !_panel.GetGlobalRect().HasPoint(at) && QuickMoveArea?.Invoke(at) == true;
+
+    /// <summary>0.42: a slot dropped on the open building window goes in like a Shift+click; true = handled.</summary>
+    bool DropIntoWindow(int from)
+    {
+        if (_inventory == null || from < 0 || from >= _inventory.SlotCount || _inventory[from].IsEmpty || !OverQuickMoveArea(_pointer)) return false;
+        QuickMove(from);
+        return true;
+    }
+
+    /// <summary>0.42 tests: a drag of slot <paramref name="from"/> released at a screen point (the same path as the mouse).</summary>
+    public bool TestDropAt(int from, Vector2 at)
+    {
+        _pointer = at;
+        return DropIntoWindow(from);
     }
 
     void EndDrag()
@@ -575,7 +601,7 @@ public partial class InventoryWindow : Control
         if (_dragDropHint != null && IsInstanceValid(_dragDropHint))
         {
             bool outside = !_panel.GetGlobalRect().HasPoint(mouse);
-            string text = outside ? ExternalDropHint?.Invoke(mouse) : null; // 0.36: "Dem Arbeiter geben", nothing over the hero half
+            string text = !outside ? null : OverQuickMoveArea(mouse) ? "Hineinlegen" : ExternalDropHint?.Invoke(mouse); // 0.36: "Dem Arbeiter geben", nothing over the hero half; 0.42: a building window
             _dragDropHint.Visible = outside && text != "";
             if (_dragDropHint.GetChildOrNull<Label>(0) is { } pillLabel)
             {

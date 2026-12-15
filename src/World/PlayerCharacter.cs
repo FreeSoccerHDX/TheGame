@@ -494,7 +494,7 @@ public partial class PlayerCharacter : Node3D
     {
         if (!InputEnabled || Downed) return; // 0.14
         if (e.IsActionPressed("move_sprint") && !e.IsEcho() && Core.GameSettings.Current.SprintToggle && _view.Rig?.FreeMode != true)
-            ToggleSprint(); // 0.34: not consumed (other users of the key still see it)
+            (_sprintKeyDown, _sprintAsModifier) = (true, false); // 0.34: not consumed (other users of the key still see it); 0.42: toggles on release (_Input)
         if (BuildInput != null && BuildInput(e))
         {
             GetViewport().SetInputAsHandled();
@@ -542,7 +542,17 @@ public partial class PlayerCharacter : Node3D
     {
         // Releases are seen even over the UI, so a held button never sticks.
         if (e.IsActionReleased("command")) _clickHeld = false;
+        // 0.42: Shift held for a click (Shift+click in the inventory, several buildings, repair) is a modifier, not the sprint toggle.
+        if (!_sprintKeyDown) return;
+        if (e is InputEventMouseButton { Pressed: true }) _sprintAsModifier = true;
+        else if (e.IsActionReleased("move_sprint"))
+        {
+            _sprintKeyDown = false;
+            if (!_sprintAsModifier && Core.GameSettings.Current.SprintToggle && _view.Rig?.FreeMode != true) ToggleSprint();
+        }
     }
+
+    bool _sprintKeyDown, _sprintAsModifier;
 
     /// <summary>Where an input event points: its own position, else the test aim or the mouse.</summary>
     public Vector2 ScreenOf(InputEvent e) => e is InputEventMouse m ? m.Position : AimOverride ?? GetViewport().GetMousePosition();

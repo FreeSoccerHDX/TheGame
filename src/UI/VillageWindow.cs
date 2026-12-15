@@ -62,7 +62,7 @@ public partial class VillageWindow : Control
     /// <summary>0.40: the tab "Ausbauten" (tests).</summary>
     public CollectiveUpgradeTab Upgrades => _pageUpgrades;
     readonly Label _quickHint;
-    const string QuickHint = "Shift+Klick auf einen Inventarplatz: ganzen Stapel einlagern · Strg+Klick: ein Stück";
+    const string QuickHint = "Shift+Klick oder Ziehen: ganzen Stapel einlagern · Strg+Klick: ein Stück"; // 0.42: drag and drop too
 
     /// <summary>0.32: the page area has one height on both tabs: the screen height minus the window frame, at most MaxPageHeight.</summary>
     void FitPageHeight()
@@ -193,6 +193,7 @@ public partial class VillageWindow : Control
     public bool IsOpen => Visible;
     public Rect2 PanelRect => !IsOpen ? new Rect2()
         : _rulesPopup.IsOpen ? _panel.GetGlobalRect().Merge(_rulesPopup.GetGlobalRect()) : _panel.GetGlobalRect(); // 0.17: with the rules
+    bool OverPanel(Vector2 at) => PanelRect.HasPoint(at);
     /// <summary>0.17: the worker rules window, its button and the intelligence line (tests).</summary>
     public WorkerRulesPopup Rules => _rulesPopup;
     public Rect2 RulesButtonRect => UiReveal.Rect(_rulesButton); // 0.31: a long stock list may push it out of view
@@ -585,8 +586,9 @@ public partial class VillageWindow : Control
         if (inv != null) // 0.32: Shift/Ctrl+click on an inventory slot puts it into the stockpile
         {
             inv.QuickMove = OutOfReach ? null : DepositStack; // 0.40: from afar only a look
+            inv.QuickMoveArea = OverPanel; // 0.42: dropping a slot on the window stores it
             inv.QuickMoveOne = OutOfReach ? null : DepositOne;
-            inv.QuickMoveHint = OutOfReach ? null : "Shift+Klick: Stapel einlagern · Strg+Klick: ein Stück";
+            inv.QuickMoveHint = OutOfReach ? null : "Shift+Klick oder Ziehen: Stapel einlagern · Strg+Klick: ein Stück";
         }
         if (inv == _inventoryWindow) return;
         UnhookInventoryWindow();
@@ -599,6 +601,7 @@ public partial class VillageWindow : Control
         if (_inventoryWindow == null) return;
         if (_inventoryWindow.QuickMove == DepositStack) _inventoryWindow.QuickMove = null; // 0.32
         if (_inventoryWindow.QuickMoveOne == DepositOne) _inventoryWindow.QuickMoveOne = null;
+        if (_inventoryWindow.QuickMoveArea == OverPanel) _inventoryWindow.QuickMoveArea = null;
         if (_inventoryWindow.QuickMove == null) _inventoryWindow.QuickMoveHint = null;
         _inventoryWindow.Closed -= Close;
         _inventoryWindow = null;

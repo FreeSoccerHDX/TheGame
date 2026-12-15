@@ -37,6 +37,8 @@ public partial class MachineWindow : Control
     public bool IsOpen => Visible;
     public Rect2 PanelRect => IsOpen ? _panel.GetGlobalRect() : new Rect2();
 
+    bool OverPanel(Vector2 at) => PanelRect.HasPoint(at);
+
     /// <summary>Finds or creates the window under the HUD and opens it for a machine building.</summary>
     public static MachineWindow OpenFor(Control hud, WorldSession session, long buildingId)
     {
@@ -271,6 +273,7 @@ public partial class MachineWindow : Control
         if (inv == null) return;
         inv.QuickMoveHint = null; // 0.32: the village window sets its own hint
         inv.QuickMove = PutFromInventory;
+        inv.QuickMoveArea = OverPanel; // 0.42: dropping a slot on the window puts it in
         inv.Closed += OnInventoryClosed;
     }
 
@@ -278,6 +281,7 @@ public partial class MachineWindow : Control
     {
         if (_inventoryWindow == null) return;
         if (_inventoryWindow.QuickMove == PutFromInventory) _inventoryWindow.QuickMove = null;
+        if (_inventoryWindow.QuickMoveArea == OverPanel) _inventoryWindow.QuickMoveArea = null;
         _inventoryWindow.Closed -= OnInventoryClosed;
         _inventoryWindow = null;
     }

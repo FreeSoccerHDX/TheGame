@@ -164,6 +164,7 @@ public static class Program
         WaterTests.Register(Add); // 0.40: water depth, shore rule, routes, boats
         ShipTests.Register(Add); // 0.40: piers, harbour, ships
         Fishing40Tests.Register(Add); // 0.40: the fisher with boats
+        Ui42CTests.Register(Add); // 0.42 (agent C): sawmill wood reserve, little experience for fences, short build menu texts
 
         // Quiet by default: "ALLES OK" or only the failed tests. Everything the tests print goes to the log file
         // (GW_CORETESTS_LOG, default %TEMP%/gw_coretests.log).

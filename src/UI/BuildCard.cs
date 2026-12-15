@@ -66,11 +66,8 @@ public partial class BuildCard : Button
     /// <summary>0.15: "Spieler" / "Dorf" in the bottom right corner (player or village building), empty for the rest.</summary>
     public string RoleBadge { get; private set; } = "";
 
-    static string BaseTooltip(BuildingDef def)
-    {
-        string text = string.IsNullOrEmpty(def.Description) ? def.Name : $"{def.Name}\n{def.Description}";
-        return BuildingRoleRules.Tag(def) is { } tag ? $"{text}\n{tag}" : text; // 0.15
-    }
+    /// <summary>0.42: name and one short sentence (BuildMenuTexts); "Spieler"/"Dorf" is the badge on the card.</summary>
+    static string BaseTooltip(BuildingDef def) => BuildMenuTexts.Of(def) is { Length: > 0 } line ? $"{def.Name}\n{line}" : def.Name;
 
     void AddRoleBadge(BuildingDef def)
     {

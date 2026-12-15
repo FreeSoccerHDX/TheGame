@@ -39,8 +39,8 @@ public static class MineRules
 
     public static bool IsMine(BuildingDef def) => def?.Mine != null;
 
-    /// <summary>"3 Arbeiter drinnen" (null for none).</summary>
-    public static string InsideText(int n) => n <= 0 ? null : $"{n} Arbeiter drinnen";
+    /// <summary>0.42: "3/3" above a building with workers inside (a worker symbol beside it, MineView; null for none).</summary>
+    public static string InsideText(int n, int places) => n <= 0 ? null : $"{n}/{Math.Max(n, places)}";
 
     /// <summary>Direction of the front (the portal) of a building turned by <paramref name="rotation"/> quarter turns (model front = −Z).</summary>
     public static (double X, double Z) Front(int rotation) => (((rotation % 4) + 4) % 4) switch

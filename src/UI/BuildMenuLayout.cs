@@ -44,7 +44,7 @@ public partial class BuildMenu
         if (_payLine == null) return;
         bool chosen = Current == Mode.Place && _selected != null && _session != null;
         string text = chosen ? PayRules.SourceText(_selected.Cost, Purse, WayRules.IsStrip(_selected) ? "Feld" : WayRules.IsLine(_selected) ? "Meter" : null)
-            : "Bezahlt wird zuerst aus dem Dorflager, der Rest aus deinem Rucksack.";
+            : "Zahlt: erst Dorflager, dann Rucksack"; // 0.42 shorter
         if (_payLine.Text == text) return;
         _payLine.Text = text;
         _payLine.AddThemeColorOverride("font_color", !chosen ? UiTheme.TextDim : BuildRules.CanAfford(_selected, _session.Inventory, Stock) ? UiTheme.AccentHover : CraftingStyle.Missing);

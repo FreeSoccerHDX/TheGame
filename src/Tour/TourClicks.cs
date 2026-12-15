@@ -11,7 +11,7 @@ using Gnomeworks.World;
 
 namespace Gnomeworks;
 
-// Tour step "clicks": the mouse scheme with real clicks. Left looks, selects and opens and never moves anybody; right
+// Tour step "clicks": the mouse scheme with real clicks. Left looks, selects and opens (0.42: a far building: the hero walks there first); right
 // commands the selected units, else the hero; the hover hint says what and for whom.
 public partial class Main
 {
@@ -140,17 +140,19 @@ public partial class Main
             }
             else GD.Print("[auto] clicks: no tree ok=False");
 
-            // 2) Chest: left opens next to him, from afar it only says so; right walks there without a window. A site: right builds.
+            // 2) Chest: left opens next to him, from afar (0.42) he walks there and it opens; right walks there without a window. A site: right builds.
             var open = OpenGround(BuildingDatabase.Get(VillageRules.Storehouse), hx + 20, hz + 20, 14, 160, noUnits: true);
             double ox = open?.X ?? hx, oz = open?.Z ?? hz;
             var chest = _authority.Buildings.Add(new Building { Def = chestDef.Id, X = (int)ox, Z = (int)oz, Team = team });
             placed.Add(chest.Id);
             await Stand(ox + 9, oz + 2, 24f);
             string farHint = await Hover(BodyScreen(chest));
-            double cx = p.WorldX, cz = p.WorldZ;
             Click(BodyScreen(chest));
-            await Wait(0.4);
-            bool farStays = !_hud.Storage.IsOpen && Still(cx, cz);
+            bool farStays = await WaitFor(() => _hud.Storage.IsOpen && _hud.Storage.BuildingId == chest.Id, 15); // 0.42: walks there and opens it
+            _hud.Storage.Close();
+            _hud.Inventory.Close();
+            await Stand(ox + 9, oz + 2, 24f);
+            double cx = p.WorldX, cz = p.WorldZ;
             Click(BodyScreen(chest), MouseButton.Right);
             await WaitFor(() => !p.HasTarget && Dist(p.WorldX, p.WorldZ, cx, cz) > 3, 12);
             await Wait(0.5);
@@ -162,7 +164,7 @@ public partial class Main
             bool opens = _hud.Storage.IsOpen && _hud.Storage.BuildingId == chest.Id;
             _hud.Storage.Close();
             _hud.Inventory.Close();
-            GD.Print($"[auto] clicks: chest: hover '{farHint}', left from afar opens nothing and he stays {farStays}, right walks there without a window {walks}, left then opens it {opens} ok={farStays && walks && opens && farHint.Contains("Linksklick: ")}");
+            GD.Print($"[auto] clicks: chest: hover '{farHint}', left from afar walks there and opens it {farStays}, right walks there without a window {walks}, left then opens it {opens} ok={farStays && walks && opens && farHint.Contains("Linksklick: ")}");
 
             var site = _authority.Buildings.Add(new Building { Def = chestDef.Id, X = (int)ox + 4, Z = (int)oz + 3, Team = team, Construction = 0f });
             placed.Add(site.Id);

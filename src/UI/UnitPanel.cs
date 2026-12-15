@@ -131,15 +131,15 @@ public partial class UnitPanel : Control
         v.AddChild(_hint);
         AddChild(_panel);
 
+        // 0.42: a symbol with the count; Main puts it into the top bar beside the workers (ResourceBar.AttachIdle).
         _idle = UiTheme.Button("", 0, 30, 14);
-        _idle.SetAnchorsPreset(LayoutPreset.TopRight);
-        _idle.GrowHorizontal = GrowDirection.Begin;
-        _idle.OffsetRight = -20;
-        _idle.OffsetTop = HudColumn.Top; // 0.31: the right column stacks below it (HudColumn.cs)
-        HudColumn.RegisterIdle(_idle);
+        _idle.Name = "IdleWorkers";
+        _idle.Icon = HudIcons.Idle;
+        _idle.ExpandIcon = true;
+        _idle.CustomMinimumSize = new Vector2(58, 30);
+        _idle.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         _idle.Visible = false;
         _idle.FocusMode = FocusModeEnum.None;
-        _idle.TooltipText = "Wählt den nächsten untätigen Arbeiter aus (Taste .)";
         _idle.Pressed += () => IdleClicked?.Invoke();
         AddChild(_idle);
     }
@@ -248,9 +248,9 @@ public partial class UnitPanel : Control
     {
         // 0.36: always shown ("Untätige Arbeiter: 0" dimmed) so the right column does not jump.
         _idle.Visible = true;
-        _idle.Text = DisplayTexts.IdleText(count, waiting);
+        _idle.Text = waiting > 0 ? $"{count} ({waiting})" : count.ToString(); // 0.42: symbol and number, the words in the tooltip
+        _idle.TooltipText = DisplayTexts.IdleText(count, waiting) + "\nKlick oder Taste .: den nächsten auswählen";
         _idle.Modulate = count > 0 ? Colors.White : new Color(1, 1, 1, 0.6f);
-        _idle.CustomMinimumSize = new Vector2(Mathf.Max(_idle.CustomMinimumSize.X, 190), _idle.CustomMinimumSize.Y);
         IdleCount = count;
     }
 

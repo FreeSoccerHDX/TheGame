@@ -165,6 +165,8 @@ public sealed partial class GameAuthority
         if (!SawmillCanSaw(b))
         {
             u.Activity = UnitActivity.Idle; // waits at the door for logs or for the carriers to take the planks
+            if (Count(b, SawmillRules.Wood) < SawmillRules.WoodPerUnit && SmeltStock(b, SawmillRules.Wood) > 0 && StockFor(b, SawmillRules.Wood) <= 0)
+                SetWaitReason(u, SmeltRules.TextReserve); // 0.42: the stockpile is down to the "Mindestbestand Holz"
             return;
         }
         EnterWorkplace(u, b); // 0.34: inside the shed (SawmillInside counts the batch)

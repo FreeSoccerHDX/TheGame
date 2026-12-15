@@ -402,8 +402,6 @@ public static class MilitaryRules
     };
 
     public const string HoldTip = "Stellung halten (Taste G)\nDer Soldat verlässt seinen Platz nicht mehr:\nEr kämpft nur mit dem, was er von dort erreicht\n(Bogenschützen schießen so weit wie immer).\nNochmal G oder ein Klick hebt es auf.";
-    /// <summary>0.34: "2 Bogenschützen oben" above a garrisoned tower (null for none).</summary>
-    public static string TowerInsideText(int n) => n <= 0 ? null : n == 1 ? "1 Bogenschütze oben" : $"{n} Bogenschützen oben";
     public const string PatrolTip ="Patrouille (Taste T)\nDanach mit Linksklick die Wegpunkte setzen,\nRechtsklick oder Enter beendet die Eingabe.\nDie Soldaten laufen die Punkte im Kreis ab\nund kämpfen nach ihrer Haltung. Esc bricht ab.";
 
     /// <summary>0.34: may this unit garrison a tower (only Bogenschützen – workers have no bow)?</summary>
