@@ -107,6 +107,7 @@ public partial class Main : Node
             RunBenchLoad(); // 0.19: load test (Tour/BenchLoad.cs, src/Net/LoadBench.cs)
             return;
         }
+        SetupSignals(); // 0.42: Ctrl+C, SIGTERM, SIGHUP save and quit (MainSignals.cs)
         if (_args.Has("server"))
         {
             RunDedicatedServer();
@@ -856,7 +857,7 @@ public partial class Main : Node
         _stopCheck = 0.25;
         bool stopFile = _stopFile != null && File.Exists(_stopFile);
         if (_stopRequested || stopFile || _serverTime >= _quitAfter)
-            StopServer(_stopRequested ? "Ctrl+C" : stopFile ? "stop file" : "time limit");
+            StopServer(_stopRequested ? StopReason : stopFile ? "stop file" : "time limit");
     }
 
     /// <summary>
@@ -1014,6 +1015,7 @@ public partial class Main : Node
         TickCrashLog(delta); // 0.39 (MainCrash.cs)
         TickPortalVeil(delta); // 0.40 arrival after a portal trip (MainPortalGate.cs)
         TickSaves(); // 0.20: completions of background saves, a quit waiting for them (MainSave.cs)
+        TickSignals(); // 0.42 (MainSignals.cs)
         switch (_state)
         {
             case State.Server:
@@ -1181,6 +1183,7 @@ public partial class Main : Node
     {
         SaveSystem.WaitForWrites("exit"); // 0.20: a quit path that did not wait never loses the save
         CrashLog.End(); // 0.39: a normal end
+        SignalsDone(); // 0.42 (MainSignals.cs)
         Console.CancelKeyPress -= OnCancelKey;
         GameData.ClearIconCache();
         GameLogo.Clear(); // 0.40
@@ -1789,6 +1792,7 @@ public partial class Main : Node
         ("maptypes", TourMapTypes), // map types: dialog with live preview, worlds of every type, option Landbrücken, raid over the sea (TourMapTypes.cs)
         ("perf40", TourPerf40), // 0.40 remembered preview checks, a wall line of 24 over several frames, piles drawn in chunks and merged (TourPerf40.cs)
         ("crash39", TourCrash39), // 0.39 report and dialog after a crash; a running second instance is none (TourCrash39.cs)
+        ("linux42", TourLinux42), // 0.42 display driver option, crash dialog offers X11 after a Wayland crash, steady UI factor (TourLinux42.cs)
         ("panels", TourPanels), // inventory, build menu and selection side by side, banners, prices, gear sounds, neighbouring work areas (TourPanels.cs)
         ("shadows", TourShadows), // still camera, running clock: shadows travel without flicker (TourShadows.cs)
         ("facing", TourFacing), // workers look at what they build (TourFacing.cs)

@@ -7,7 +7,8 @@ rem Server mit Code 75 und dieses Skript startet ihn neu. Strg+C speichert die W
 rem Fehlt das Spiel neben dieser Datei, laedt das Skript die passende Version von GitHub herunter:
 rem   set GW_VERSION=0.35.0   bestimmte Version (sonst die neueste)
 rem   set GITHUB_TOKEN=...    nur noetig, solange das Repository privat ist
-rem   set GW_ZIP=D:\Gnomeworks-0.35.0-windows.zip   dieses Paket (Datei oder URL) statt GitHub
+rem   set GW_ZIP=D:\Gnomeworks-0.35.0-windows.zip   dieses Paket (Datei oder URL) statt GitHub (ohne Pruefsumme)
+rem Ein Download von GitHub wird gegen seine SHA-256-Pruefsumme geprueft.
 setlocal
 cd /d "%~dp0"
 set "GW_SELF=%~f0"
@@ -65,6 +66,18 @@ try {
         $get = @{ 'User-Agent' = 'Gnomeworks-Server'; 'Accept' = 'application/octet-stream' }
         if ($token) { $get['Authorization'] = "Bearer $token"; $url = $asset.url } else { $url = $asset.browser_download_url }
         Invoke-WebRequest -Uri $url -Headers $get -OutFile $zip -UseBasicParsing
+        # 0.42: the SHA-256 that GitHub gives for the asset (else from the release's SHA256SUMS); a wrong one stops here.
+        $want = if ("$($asset.digest)" -like 'sha256:*') { "$($asset.digest)".Substring(7) } else { $null }
+        $sumsAsset = @($release.assets | Where-Object { $_.name -eq 'SHA256SUMS' })[0]
+        if (-not $want -and $sumsAsset) {
+            $sumsUrl = if ($token) { $sumsAsset.url } else { $sumsAsset.browser_download_url }
+            $sumsText = [Text.Encoding]::UTF8.GetString((Invoke-WebRequest -Uri $sumsUrl -Headers $get -UseBasicParsing).Content)
+            $want = @($sumsText -split "`n" | Where-Object { $_ -match ('^([0-9a-fA-F]{64}) [ *]' + [regex]::Escape($name) + '\s*$') } | ForEach-Object { $_.Substring(0, 64) })[0]
+        }
+        if (-not $want) { throw "GitHub nennt keine Pruefsumme fuer $name. Ohne Pruefung: set GW_ZIP=<URL des Pakets>" }
+        $have = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+        if ($have -ne $want.ToUpperInvariant()) { Remove-Item -LiteralPath $zip -Force; throw "Pruefsumme falsch: $name ist beschaedigt oder nicht das veroeffentlichte Paket." }
+        Write-Host "[start] Pruefsumme stimmt (SHA-256)."
     }
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ('gw_unpack_' + [guid]::NewGuid().ToString('N'))
     Expand-Archive -LiteralPath $zip -DestinationPath $tmp

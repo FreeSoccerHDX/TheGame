@@ -18,7 +18,7 @@ public partial class VitalsDisplay : Control
     const float Bottom = 64;
     const float BarWidth = 132;
 
-    static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
+    static readonly CultureInfo German = global::Gnomeworks.Game.GermanFormat.Culture;
     static readonly Color FoodColor = new(0.80f, 0.50f, 0.30f);
     static readonly Color WaterColor = new(0.36f, 0.68f, 0.94f);
     static readonly Color HealthColor = new(0.84f, 0.27f, 0.30f);

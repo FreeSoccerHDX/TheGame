@@ -69,6 +69,18 @@ Installer: `tools\build_installers.ps1 -OutDir <Ordner von build_release.ps1>` b
 installieren (Upgrade), eine größere (muss ablehnen), entfernen. Windows: `/VERYSILENT /SUPPRESSMSGBOXES /LOG=<datei>`.
 Linux: `HOME=<Testordner> sh …-linux-install.sh`, geht auch mit `dash` in der Git Bash (ohne das Spiel zu starten).
 
+0.42 Linux-Paket: `share/` im Zip enthält Menüeintrag (`io.github.FreeSoccerHDX.Gnomeworks.desktop`,
+`StartupWMClass=Gnomeworks` = Godots Wayland-App-Id/X11-Klasse), Symbole 16–512 px (`tools/generate_logo.py
+--linux-icons`) und AppStream-Daten (`….metainfo.xml`); der Installer kopiert sie nach `~/.local/share` und lässt Menü
+und `~/.local/bin/gnomeworks` über `start.sh` starten. Ohne `sha256sum` bricht er ab. `build_release.ps1` lässt
+Laufzeit-Dateien weg (createdump, mscordbi, mscordaccore, clrgc*, LTTng-Provider, Microsoft.VisualBasic*; auch aus der
+deps.json) und schreibt `SHA256SUMS` (unsigniert) für alle Assets. Anzeige: `project.godot` verlangt Wayland
+(`display_server/driver.linuxbsd`), ohne Wayland-Sitzung nimmt Godot selbst X11; die Option „Anzeige-Treiber“ (nur im
+exportierten Linux-Spiel, zum Testen `--display-driver-dir=<Ordner>`) schreibt `override.cfg` neben das Programm,
+einmalig geht `--display-driver x11` bzw. `GNOMEWORKS_DISPLAY_DRIVER=x11 ./start.sh`. Ein Flatpak gibt es nicht; es
+bräuchte ein Manifest mit der Freedesktop-Runtime, `--socket=wayland --socket=fallback-x11 --device=dri --share=network`,
+und die App-Id oben (Notiz, nicht geplant).
+
 1. `powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_release.ps1 -OutDir <Ordner außerhalb des Projekts>`
    (bricht ab, wenn der Godot-Export scheitert oder Dateien fehlen; Godot selbst endet dann trotzdem mit Code 0).
 2. Windows-Zip in einen Ordner mit Leerzeichen und Umlaut entpacken und dort

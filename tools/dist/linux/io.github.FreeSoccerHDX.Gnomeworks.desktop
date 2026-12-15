@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Gnomeworks
+GenericName=Aufbauspiel
+Comment=Aufbauspiel mit Held und Kolonie
+Exec=gnomeworks
+Icon=io.github.FreeSoccerHDX.Gnomeworks
+Terminal=false
+Categories=Game;StrategyGame;
+Keywords=Aufbau;Kolonie;Strategie;Wichtel;
+StartupNotify=true
+StartupWMClass=Gnomeworks

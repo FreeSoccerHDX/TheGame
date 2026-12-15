@@ -121,7 +121,7 @@ public static class WorldNames
     /// <summary>"512 KB", "3,4 MB", "1,2 GB" (German number format).</summary>
     public static string FormatBytes(long bytes)
     {
-        var de = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+        var de = global::Gnomeworks.Game.GermanFormat.Culture;
         if (bytes < 1024 * 1024) return $"{Math.Max(1, (bytes + 1023) / 1024).ToString(de)} KB";
         if (bytes < 1024L * 1024 * 1024) return (bytes / (1024.0 * 1024)).ToString("0.0", de) + " MB";
         return (bytes / (1024.0 * 1024 * 1024)).ToString("0.0", de) + " GB";

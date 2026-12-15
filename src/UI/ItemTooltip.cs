@@ -149,7 +149,7 @@ public partial class ItemTooltip : PanelContainer
 /// <summary>German display texts for item data.</summary>
 public static class ItemText
 {
-    static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
+    static readonly CultureInfo German = global::Gnomeworks.Game.GermanFormat.Culture;
 
     public static string Category(string category) => category switch
     {

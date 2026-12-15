@@ -5,11 +5,14 @@
 #
 # Startet Gnomeworks.x86_64 ohne Fenster als Server (docs/SERVER.md). Stellt ein Admin mit /restore eine
 # Sicherung wieder her, beendet sich der Server mit Code 75 und dieses Skript startet ihn neu.
-# Fehlt das Spiel neben diesem Skript, laedt es die passende Version von GitHub (curl oder wget) und entpackt sie
-# (unzip, python3 oder bsdtar):
+# Fehlt das Spiel neben diesem Skript, laedt es die passende Version von GitHub (curl oder wget), prueft die
+# SHA-256-Pruefsumme aus der GitHub-Antwort (sha256sum; Abbruch bei Abweichung) und entpackt sie (unzip, python3
+# oder bsdtar). Die GitHub-Antwort liest python3 oder jq. Dateien einer frueheren Version (release_manifest.txt)
+# werden vorher entfernt, Welten und eigene Dateien bleiben.
 #   GW_VERSION=0.35.0 ./start-server.sh     bestimmte Version (sonst die neueste)
 #   GITHUB_TOKEN=... ./start-server.sh      nur noetig, solange das Repository privat ist (braucht curl)
 #   GW_ZIP=/pfad/Gnomeworks-0.35.0-linux.zip ./start-server.sh   dieses Paket (Datei oder URL) statt GitHub
+#   GW_SHA256=<64 Hex-Zeichen>              Pruefsumme fuer GW_ZIP (ohne: nicht geprueft)
 # Strg+C (SIGINT) speichert die Welt und beendet den Server.
 set -u
 REPO="FreeSoccerHDX/TheGame"
@@ -39,6 +42,41 @@ unpack() { # unpack ZIP DESTDIR
     fi
 }
 
+sha256() { # sha256 FILE: prints the hex digest
+    if command -v sha256sum >/dev/null 2>&1; then sha256sum < "$1" | cut -d ' ' -f 1
+    elif command -v shasum >/dev/null 2>&1; then shasum -a 256 < "$1" | cut -d ' ' -f 1
+    elif command -v python3 >/dev/null 2>&1; then python3 -I -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$1"
+    else say "Zum Pruefen des Downloads fehlt sha256sum (coreutils)."; return 1
+    fi
+}
+
+verify() { # verify FILE EXPECTED_HEX
+    want=$(printf '%s' "$2" | tr 'A-F' 'a-f')
+    have=$(sha256 "$1") || return 1
+    if [ "$have" != "$want" ]; then
+        say "Pruefsumme falsch: $(basename "$1") ist beschaedigt oder nicht das veroeffentlichte Paket."
+        say "  erwartet $want"
+        say "  erhalten $have"
+        return 1
+    fi
+    say "Pruefsumme stimmt (SHA-256 $want)."
+}
+
+assets() { # assets RELEASE_JSON: one line per asset "name<TAB>api-url<TAB>download-url<TAB>sha256 or -"
+    if command -v python3 >/dev/null 2>&1; then
+        python3 -I -c '
+import json, sys
+for a in json.load(open(sys.argv[1], encoding="utf-8")).get("assets") or []:
+    d = a.get("digest") or ""
+    print("\t".join([a.get("name", ""), a.get("url", ""), a.get("browser_download_url", ""), d[7:] if d.startswith("sha256:") else "-"]))
+' "$1"
+    elif command -v jq >/dev/null 2>&1; then
+        jq -r '.assets[]? | [.name, .url, .browser_download_url, ((.digest // "") | if startswith("sha256:") then .[7:] else "-" end)] | @tsv' "$1"
+    else
+        say "Zum Lesen der GitHub-Antwort fehlt python3 oder jq: sudo apt install jq"; return 1
+    fi
+}
+
 download() {
     TOKEN="${GITHUB_TOKEN:-${GH_TOKEN:-}}"
     ver="${GW_VERSION:-}"
@@ -51,24 +89,40 @@ download() {
         say "Verwende $GW_ZIP ..."
         if [ -f "$GW_ZIP" ]; then cp "$GW_ZIP" "$tmp/$name" || { rm -rf "$tmp"; return 1; }
         else TOKEN=""; fetch "$GW_ZIP" "$tmp/$name" || { rm -rf "$tmp"; return 1; }; fi
+        if [ -n "${GW_SHA256:-}" ]; then verify "$tmp/$name" "$GW_SHA256" || { rm -rf "$tmp"; return 1; }; fi
         install_zip "$tmp" "$name"
         return
     fi
     say "Spiel fehlt in $DIR - frage GitHub nach der Version (${ver:-neueste}) ..."
     fetch "$api" "$tmp/release.json" "Accept: application/vnd.github+json" || { say "GitHub nicht erreichbar ($api)."; rm -rf "$tmp"; return 1; }
-    json=$(tr -d '\n\r' < "$tmp/release.json")
-    asset=$(printf '%s' "$json" | tr '{' '\n' | grep '"name": *"Gnomeworks-[^"]*-linux\.zip"' | head -n 1)
-    name=$(printf '%s' "$asset" | grep -o 'Gnomeworks-[^"]*-linux\.zip' | head -n 1)
-    if [ -z "$name" ]; then say "Das Release hat kein Linux-Paket (Gnomeworks-<Version>-linux.zip)."; rm -rf "$tmp"; return 1; fi
-    if [ -n "$TOKEN" ]; then
-        url=$(printf '%s' "$asset" | grep -o '"url": *"[^"]*"' | head -n 1 | sed 's/.*"\(https[^"]*\)"$/\1/')
-        say "Lade $name (mit Token) ..."
-        fetch "$url" "$tmp/$name" "Accept: application/octet-stream" || { rm -rf "$tmp"; return 1; }
-    else
-        url=$(printf '%s' "$json" | grep -o '"browser_download_url": *"[^"]*-linux\.zip"' | head -n 1 | sed 's/.*"\(https[^"]*\)"$/\1/')
-        say "Lade $name ..."
-        fetch "$url" "$tmp/$name" || { rm -rf "$tmp"; return 1; }
+    assets "$tmp/release.json" > "$tmp/assets.tsv" || { rm -rf "$tmp"; return 1; }
+    tab=$(printf '\t')
+    line=$(grep "^Gnomeworks-[^$tab]*-linux\.zip$tab" "$tmp/assets.tsv" | head -n 1)
+    if [ -z "$line" ]; then say "Das Release hat kein Linux-Paket (Gnomeworks-<Version>-linux.zip)."; rm -rf "$tmp"; return 1; fi
+    IFS="$tab" read -r name api_url url sum <<EOF
+$line
+EOF
+    get() { # get API_URL DOWNLOAD_URL OUTFILE
+        if [ -n "$TOKEN" ]; then fetch "$1" "$3" "Accept: application/octet-stream"; else fetch "$2" "$3"; fi
+    }
+    if [ "$sum" = "-" ]; then
+        # No digest in the GitHub answer (older upload): the SHA256SUMS asset of the release.
+        sums=$(grep "^SHA256SUMS$tab" "$tmp/assets.tsv" | head -n 1)
+        if [ -n "$sums" ]; then
+            IFS="$tab" read -r _ sums_api sums_url _ <<EOF
+$sums
+EOF
+            get "$sums_api" "$sums_url" "$tmp/SHA256SUMS" || { rm -rf "$tmp"; return 1; }
+            sum=$(tr -d '\r' < "$tmp/SHA256SUMS" | awk -v n="$name" '$2 == n || $2 == "*" n { print $1; exit }')
+        fi
+        if [ -z "$sum" ] || [ "$sum" = "-" ]; then
+            say "GitHub nennt keine Pruefsumme fuer $name - Abbruch. Ohne Pruefung (auf eigenes Risiko): GW_ZIP=<URL des Pakets>"
+            rm -rf "$tmp"; return 1
+        fi
     fi
+    say "Lade $name${TOKEN:+ (mit Token)} ..."
+    get "$api_url" "$url" "$tmp/$name" || { rm -rf "$tmp"; return 1; }
+    verify "$tmp/$name" "$sum" || { rm -rf "$tmp"; return 1; }
     install_zip "$tmp" "$name"
 }
 
@@ -78,6 +132,8 @@ install_zip() { # install_zip TMPDIR ZIPNAME: unpack and copy into the script's 
     mkdir -p "$tmp/unpacked" && unpack "$tmp/$name" "$tmp/unpacked" || { rm -rf "$tmp"; return 1; }
     root="$tmp/unpacked/Gnomeworks"
     [ -d "$root" ] || root="$tmp/unpacked"
+    [ -f "$root/Gnomeworks.x86_64" ] || { say "Das Paket $name enthielt kein Gnomeworks.x86_64."; rm -rf "$tmp"; return 1; }
+    remove_old
     # Copy everything except this running script (a shell reads its script while it runs).
     for f in "$root"/* "$root"/.[!.]*; do
         [ -e "$f" ] || continue
@@ -89,13 +145,22 @@ install_zip() { # install_zip TMPDIR ZIPNAME: unpack and copy into the script's 
     say "$name entpackt nach $DIR."
 }
 
+remove_old() { # the files of an earlier version (its release_manifest.txt); worlds and own files stay
+    [ -f "$DIR/release_manifest.txt" ] || return 0
+    say "Entferne die Dateien der alten Version ..."
+    tr -d '\r' < "$DIR/release_manifest.txt" | while IFS= read -r f; do
+        case "$f" in ''|'#'*|/*|..|../*|*/..|*/../*) continue ;; esac
+        [ "$f" = "$SELF" ] && continue
+        rm -f -- "$DIR/$f"
+    done
+    rm -rf "$DIR/data_Gnomeworks_linuxbsd_x86_64"
+    rm -f "$DIR/release_manifest.txt"
+}
+
 if [ ! -f "$BIN" ]; then
     download || exit 1
 fi
 [ -x "$BIN" ] || chmod +x "$BIN" || { say "Kann $BIN nicht ausfuehrbar machen."; exit 1; }
-if command -v ldconfig >/dev/null 2>&1 && ! ldconfig -p 2>/dev/null | grep -q 'libicuuc\.so'; then
-    say "Hinweis: libicu fehlt vermutlich (.NET braucht sie): sudo apt install libicu74   (aeltere Ubuntu: libicu70 / libicu66)"
-fi
 
 cd "$DIR" || exit 1
 # The server runs in the foreground (stdin = console commands; Ctrl+C reaches it directly and it saves). A trapped

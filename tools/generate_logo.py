@@ -4,7 +4,8 @@ Writes (own drawing, no external sources; needs Pillow):
   assets/logo.png   512x512, transparent: main menu, loading screen
   assets/icon.png   256x256, the logo on the dark rounded tile: window and project icon
   assets/icon.ico   16..256 px: the exe
-Usage: python tools/generate_logo.py
+  tools/dist/linux/icons/<n>.png   16..512 px: the hicolor icons of the Linux build (0.42, drawn at each size)
+Usage: python tools/generate_logo.py [--linux-icons]   (--linux-icons: only the Linux icons)
 """
 import math
 from pathlib import Path
@@ -12,6 +13,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
+LINUX_ICONS = Path(__file__).resolve().parent / "dist" / "linux" / "icons"
+LINUX_SIZES = (16, 24, 32, 48, 64, 128, 256, 512)
 SS = 4  # supersampling
 GOLD, GOLD_DARK, GOLD_LIGHT = (214, 158, 64), (150, 102, 38), (242, 198, 108)
 HAT, HAT_DARK, HAT_LIGHT = (196, 62, 48), (142, 38, 34), (226, 98, 74)
@@ -101,7 +104,18 @@ def icon(size=256):
     return img
 
 
+def linux_icons():
+    LINUX_ICONS.mkdir(parents=True, exist_ok=True)
+    for n in LINUX_SIZES:
+        icon(n).save(LINUX_ICONS / f"{n}.png", optimize=True)
+    print("wrote", len(LINUX_SIZES), "Linux icons ->", LINUX_ICONS)
+
+
 def main():
+    import sys
+    linux_icons()
+    if "--linux-icons" in sys.argv:
+        return
     logo().save(ASSETS / "logo.png", optimize=True)
     i = icon()
     i.save(ASSETS / "icon.png", optimize=True)

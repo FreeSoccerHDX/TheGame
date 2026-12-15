@@ -12,15 +12,17 @@ set -u
 VERSION='@VERSION@'
 SHA256='@SHA256@'
 BINARY=Gnomeworks.x86_64
+APPID=io.github.FreeSoccerHDX.Gnomeworks
 
 say() { printf '%s\n' "$*"; }
 fail() { printf 'Fehler: %s\n' "$*" >&2; exit 1; }
 
 [ -n "${HOME:-}" ] || fail "HOME ist nicht gesetzt."
-APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-ICONS="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/256x256/apps"
+SHARE="${XDG_DATA_HOME:-$HOME/.local/share}"
+APPS="$SHARE/applications"
 BIN="$HOME/.local/bin"
-DESKTOP="$APPS/gnomeworks.desktop"
+DESKTOP="$APPS/$APPID.desktop"
+OLD_DESKTOP="$APPS/gnomeworks.desktop" # menu entry of the 0.41 installer
 DIR=''
 FORCE=0
 REMOVE=0
@@ -35,7 +37,9 @@ for arg in "$@"; do
 done
 
 # The folder of the installed copy stands in its menu entry.
-if [ -z "$DIR" ] && [ -f "$DESKTOP" ]; then DIR=$(sed -n 's/^Path=//p' "$DESKTOP" | head -n 1); fi
+for d in "$DESKTOP" "$OLD_DESKTOP"; do
+    if [ -z "$DIR" ] && [ -f "$d" ]; then DIR=$(sed -n 's/^Path=//p' "$d" | head -n 1); fi
+done
 [ -n "$DIR" ] || DIR="$HOME/.local/opt/gnomeworks"
 case "$DIR" in /*) ;; *) DIR="$(pwd)/$DIR" ;; esac
 DIR=${DIR%/}
@@ -77,9 +81,8 @@ START=$(awk '/^__GNOMEWORKS_PAYLOAD__$/ { print NR + 1; exit }' "$0")
 [ -n "$START" ] || fail "Diese Datei enthaelt kein Spiel. Bitte neu herunterladen."
 say "Entpacke Gnomeworks $VERSION ..."
 tail -n "+$START" "$0" > "$TMP/payload.tar.gz" || fail "Entpacken fehlgeschlagen (Platte voll?)."
-if command -v sha256sum >/dev/null 2>&1; then
-    [ "$(sha256sum < "$TMP/payload.tar.gz" | cut -d ' ' -f 1)" = "$SHA256" ] || fail "Die Datei ist beschaedigt. Bitte neu herunterladen."
-fi
+command -v sha256sum >/dev/null 2>&1 || fail "sha256sum fehlt (Paket coreutils): ohne Pruefsumme wird nichts installiert."
+[ "$(sha256sum < "$TMP/payload.tar.gz" | cut -d ' ' -f 1)" = "$SHA256" ] || fail "Die Datei ist beschaedigt. Bitte neu herunterladen."
 tar -xzf "$TMP/payload.tar.gz" -C "$TMP" || fail "Entpacken fehlgeschlagen (Platte voll?)."
 NEW="$TMP/Gnomeworks"
 [ -f "$NEW/$BINARY" ] && [ -f "$NEW/Gnomeworks.pck" ] || fail "Das Paket ist unvollstaendig. Bitte neu herunterladen."
@@ -106,24 +109,31 @@ if ! mv "$NEW" "$DIR"; then
     fail "Installieren fehlgeschlagen. Die alte Version ist wieder da."
 fi
 
-# ---- menu entry, icon, command
-mkdir -p "$APPS" "$ICONS" "$BIN" || fail "Kann die Menueordner nicht anlegen."
-cp "$TMP/installer/icon.png" "$ICONS/gnomeworks.png"
-cat > "$DESKTOP" <<EOF
+# ---- menu entry, icons, AppStream data, command: menu and command both start start.sh
+mkdir -p "$APPS" "$SHARE/metainfo" "$BIN" || fail "Kann die Menueordner nicht anlegen."
+if grep -Fxq "Path=$DIR" "$OLD_DESKTOP" 2>/dev/null; then rm -f "$OLD_DESKTOP" "$SHARE/icons/hicolor/256x256/apps/gnomeworks.png"; fi
+for icon in "$DIR"/share/icons/hicolor/*/apps/"$APPID.png"; do
+    [ -f "$icon" ] || continue
+    size=$(basename "$(dirname "$(dirname "$icon")")")
+    mkdir -p "$SHARE/icons/hicolor/$size/apps" && cp "$icon" "$SHARE/icons/hicolor/$size/apps/$APPID.png"
+done
+[ ! -f "$DIR/share/metainfo/$APPID.metainfo.xml" ] || cp "$DIR/share/metainfo/$APPID.metainfo.xml" "$SHARE/metainfo/$APPID.metainfo.xml"
+sed -e '/^Exec=/d' -e '/^Path=/d' -e '/^TryExec=/d' "$DIR/share/applications/$APPID.desktop" > "$DESKTOP" 2>/dev/null || cat > "$DESKTOP" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Gnomeworks
 Comment=Aufbauspiel mit Held und Kolonie
-Exec="$DIR/$BINARY"
-Path=$DIR
-Icon=gnomeworks
+Icon=$APPID
 Terminal=false
 Categories=Game;StrategyGame;
+StartupWMClass=Gnomeworks
 EOF
+printf 'Exec="%s/start.sh"\nPath=%s\n' "$DIR" "$DIR" >> "$DESKTOP"
 if [ ! -e "$BIN/gnomeworks" ] || grep -q 'Gnomeworks-Starter' "$BIN/gnomeworks" 2>/dev/null; then
     printf '#!/bin/sh\n# Gnomeworks-Starter\nexec "%s/start.sh" "$@"\n' "$DIR" > "$BIN/gnomeworks" && chmod 755 "$BIN/gnomeworks"
 fi
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS" >/dev/null 2>&1
+command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t "$SHARE/icons/hicolor" >/dev/null 2>&1
 
 if [ -z "$OLD" ]; then say "Gnomeworks $VERSION ist installiert: $DIR"
 elif [ "$OLD" = "$VERSION" ]; then say "Gnomeworks $VERSION wurde neu installiert: $DIR"

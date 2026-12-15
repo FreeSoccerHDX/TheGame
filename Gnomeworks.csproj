@@ -5,6 +5,8 @@
     <RootNamespace>Gnomeworks</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
+    <!-- 0.42: no ICU (Linux needs no libicu, smaller runtime). German formats come from Game/GermanFormat.cs. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
     <!-- Helper tools (map preview console app, texture script) are not part of the game. -->

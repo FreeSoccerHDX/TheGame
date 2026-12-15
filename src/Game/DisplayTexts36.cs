@@ -11,7 +11,7 @@ namespace Gnomeworks.Game;
 // - The population line of the top bar in one colour ("Arbeiter 15 · Soldaten 1 (Plätze 20)").
 public static class DisplayTexts
 {
-    static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
+    static readonly CultureInfo German = global::Gnomeworks.Game.GermanFormat.Culture;
 
     // ---------------------------------------------------------------- food per piece
 

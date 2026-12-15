@@ -274,6 +274,7 @@ public partial class OptionsMenu : Control
                 GameSettings.Current.UiScale = choice;
                 Commit();
             });
+        AddDisplayDriver(box); // 0.42, Linux only (OptionsMenu.Display42.cs)
         AddToggle(box, "shadows", "Schatten", "Schattenwurf der Sonne. Aus spart Leistung.", (s, on) => s.Shadows = on);
         _detail = AddChoice(box, "Sichtweite Bäume & Felsen", "Höher = mehr Bäume in der Ferne, kostet Leistung.",
             TerrainStreamer.DetailRangeNames, level =>
@@ -784,6 +785,7 @@ public partial class OptionsMenu : Control
         _toggles["mapwaypoints"].SetPressedNoSignal(s.ShowMapWaypoints);
         Select(_detail, s.DetailRange);
         Select(_uiScale, s.UiScale);
+        SyncDisplayDriver(); // 0.42
         Select(_autosave, Array.IndexOf(GameSettings.AutosaveChoices, s.AutosaveMinutes));
         Select(_backups, Array.IndexOf(GameSettings.BackupChoices, s.BackupMinutes)); // 0.19
         Select(_backupsKept, Array.IndexOf(GameSettings.BackupsKeptChoices, s.BackupsKept));

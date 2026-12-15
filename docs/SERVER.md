@@ -183,10 +183,11 @@ In der Pause fallen die Zeitplan-Sicherungen weg (der Stand ändert sich nicht).
 ### Linux / Ubuntu (0.35: fertige Version)
 
 Das Linux-Paket ist für x86_64 (64-Bit-PC/Server). Godot und die .NET-Laufzeit stecken im Paket; das Spiel
-braucht nur glibc ab 2.28 (Ubuntu 20.04 und neuer, Debian 10 und neuer) und die ICU-Bibliothek für .NET:
+braucht nur glibc ab 2.28 (Ubuntu 20.04 und neuer, Debian 10 und neuer). Seit 0.42 läuft .NET ohne ICU
+(`InvariantGlobalization`), libicu ist also nicht mehr nötig:
 
 ```sh
-sudo apt install libicu74 curl unzip        # Ubuntu 24.04; 22.04: libicu70, 20.04: libicu66
+sudo apt install curl unzip python3         # python3 (oder jq) liest die Antwort von GitHub
 sudo useradd -m -s /bin/bash sandbox        # eigener Benutzer für den Server (empfohlen)
 sudo -u sandbox mkdir -p /home/gnomeworks/server && cd /home/sandbox/server
 sudo -u sandbox wget https://github.com/FreeSoccerHDX/TheGame/releases/latest/download/start-server.sh
@@ -195,14 +196,19 @@ sudo -u sandbox ./start-server.sh --world=Server --port=7777
 ```
 
 * `start-server.sh` lädt beim ersten Start `Gnomeworks-<Version>-linux.zip` der neuesten Version (curl oder
-  wget), entpackt sie (unzip, python3 oder bsdtar) neben sich und startet den Server. Eine bestimmte Version:
-  `GW_VERSION=0.35.0 ./start-server.sh`; ein Paket von der Platte oder einem Spiegel: `GW_ZIP=/pfad/zum.zip`.
+  wget), prüft sie gegen die SHA-256-Prüfsumme, die GitHub zum Paket nennt (`"digest"`, sonst das Release-Asset
+  `SHA256SUMS`; bei Abweichung oder ohne Prüfsumme Abbruch), entfernt die Dateien einer früheren Version laut deren
+  `release_manifest.txt`, entpackt sie (unzip, python3 oder bsdtar) neben sich und startet den Server. Eine bestimmte
+  Version: `GW_VERSION=0.35.0 ./start-server.sh`; ein Paket von der Platte oder einem Spiegel: `GW_ZIP=/pfad/zum.zip`
+  (ungeprüft, mit `GW_SHA256=<Prüfsumme>` geprüft). Alle Assets eines Release: `sha256sum -c SHA256SUMS`
+  (nicht signiert).
   Solange das Repository privat ist, braucht der Download `GITHUB_TOKEN=<Token> ./start-server.sh` (mit curl).
 * Update des Servers: Server beenden, die Programmdateien löschen (`Gnomeworks.x86_64`, `Gnomeworks.pck`,
   `data_Gnomeworks_linuxbsd_x86_64/`) und `start-server.sh` wieder starten – oder das neue Zip darüber entpacken.
   Welt, `server.json` und Sicherungen liegen in `~/.local/share/Gnomeworks` und bleiben.
 * Konsole: Befehle über die Standardeingabe (`players`, `say Hallo`, `stop`). Im Hintergrund mit Konsole:
-  `tmux new -s sandbox ./start-server.sh`, später `tmux attach -t sandbox`. **Strg+C** speichert und beendet.
+  `tmux new -s sandbox ./start-server.sh`, später `tmux attach -t sandbox`. **Strg+C** speichert und beendet,
+  ebenso SIGTERM und SIGHUP (0.42).
 * Pfade unterscheiden Groß- und Kleinschreibung: Mod-Ids und Dateinamen in `data/` müssen genau passen.
 * Ohne Bildschirm und Grafikkarte: `--headless` braucht weder X11 noch Wayland noch Vulkan.
 * Firewall: den UDP-Port freigeben, z. B. `sudo ufw allow 7777/udp` (bei einem Cloud-Server auch in dessen

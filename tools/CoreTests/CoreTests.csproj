@@ -10,6 +10,8 @@
     <RootNamespace>Gnomeworks.CoreTests</RootNamespace>
     <!-- 0.38: test-only counters in the linked sources (e.g. Perlin2D.Evaluations); the game build has none. -->
     <DefineConstants>$(DefineConstants);CORE_TESTS</DefineConstants>
+    <!-- 0.42: like the game (Gnomeworks.csproj): no ICU, German formats from Game/GermanFormat.cs. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\src\Game\*.cs" Exclude="..\..\src\Game\GameData.cs" LinkBase="Game" />

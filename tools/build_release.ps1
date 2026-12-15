@@ -8,10 +8,14 @@
                                              data_Gnomeworks_windows_x86_64\ (.NET runtime + game code), mods\,
                                              "Server starten.cmd", build_info.txt, release_manifest.txt
       Gnomeworks-<version>-linux.zip     Gnomeworks.x86_64, Gnomeworks.pck, data_Gnomeworks_linuxbsd_x86_64/,
-                                             mods/, start.sh, start-server.sh, gnomeworks.service, build_info.txt, ...
-                                             (Unix permissions in the zip: binaries and scripts 0755)
+                                             mods/, start.sh, start-server.sh, gnomeworks.service, build_info.txt,
+                                             share/ (0.42: menu entry, icons 16..512 px, AppStream metainfo; the
+                                             installer puts them in place), ... (Unix permissions: binaries and scripts 0755)
       Gnomeworks-<version>.zip           source package for modders (tools\make_release.ps1, unchanged)
       start-server.sh                        the Linux server script as a separate asset (wget it onto a bare server)
+      SHA256SUMS                             0.42: "<sha256>  <asset>" of every asset above (sha256sum -c), unsigned
+    0.42: the .NET runtime of both builds leaves out what a player never needs (debugger and dump support, the
+    standalone garbage collectors, LTTng tracing, Visual Basic): $TrimmedRuntimeFiles; their deps.json entries go too.
     Every zip has one top-level folder "Gnomeworks/". Nothing is uploaded. Upload (by the lead):
       gh release create v<version> <OutDir>\Gnomeworks-<version>-windows.zip <OutDir>\Gnomeworks-<version>-linux.zip
          <OutDir>\Gnomeworks-<version>.zip <OutDir>\start-server.sh --repo FreeSoccerHDX/TheGame --title "Gnomeworks <version>" --notes-file notes.md
@@ -170,6 +174,52 @@ function Copy-Text([string]$Source, [string]$Dest, [switch]$Crlf) {
 $presets = @{ windows = 'Windows Desktop'; linux = 'Linux' }
 $binaries = @{ windows = @('Gnomeworks.exe', 'Gnomeworks.console.exe'); linux = @('Gnomeworks.x86_64') }
 $dist = Join-Path $ProjectDir 'tools\dist'
+$AppId = 'io.github.FreeSoccerHDX.Gnomeworks' # 0.42: menu entry, icons, metainfo (tools\dist\linux, installer)
+# 0.42: runtime files a player never needs (patterns, both platforms). Tested by starting the trimmed Windows build.
+$TrimmedRuntimeFiles = @('createdump', 'createdump.exe', 'libmscordbi.so', 'mscordbi.dll', 'libmscordaccore.so', 'mscordaccore.dll',
+    'mscordaccore_*.dll', 'libclrgc*.so', 'clrgc*.dll', 'libcoreclrtraceptprovider.so', 'Microsoft.VisualBasic*.dll')
+
+# Deletes the trimmed runtime files below $DataDir and their entries in every *.deps.json there; returns the count.
+function Remove-RuntimeExtras([string]$DataDir) {
+    $gone = @(Get-ChildItem -LiteralPath $DataDir -Recurse -File | Where-Object { $n = $_.Name; @($TrimmedRuntimeFiles | Where-Object { $n -like $_ }).Count -gt 0 })
+    if ($gone.Count -eq 0) { return 0 }
+    $names = @($gone | ForEach-Object { $_.Name })
+    $gone | Remove-Item -Force
+    foreach ($deps in @(Get-ChildItem -LiteralPath $DataDir -Recurse -File -Filter '*.deps.json')) {
+        $json = [System.IO.File]::ReadAllText($deps.FullName) | ConvertFrom-Json
+        $changed = $false
+        foreach ($target in @($json.targets.PSObject.Properties)) {
+            foreach ($lib in @($target.Value.PSObject.Properties)) {
+                foreach ($kind in @('runtime', 'native')) {
+                    $group = $lib.Value.$kind
+                    if ($null -eq $group) { continue }
+                    foreach ($asset in @($group.PSObject.Properties)) {
+                        if ($names -contains (Split-Path -Leaf $asset.Name)) { $group.PSObject.Properties.Remove($asset.Name); $changed = $true }
+                    }
+                }
+            }
+        }
+        if ($changed) { [System.IO.File]::WriteAllText($deps.FullName, ($json | ConvertTo-Json -Depth 32), $utf8) }
+    }
+    return $gone.Count
+}
+
+# The Linux desktop files under share/ (freedesktop layout): menu entry, hicolor icons, AppStream metainfo.
+function Add-LinuxShare([string]$Root) {
+    $src = Join-Path $dist 'linux'
+    $apps = Join-Path $Root 'share\applications'
+    $meta = Join-Path $Root 'share\metainfo'
+    New-Item -ItemType Directory -Force -Path $apps, $meta | Out-Null
+    Copy-Text (Join-Path $src "$AppId.desktop") (Join-Path $apps "$AppId.desktop")
+    $xml = [System.IO.File]::ReadAllText((Join-Path $src "$AppId.metainfo.xml"), $utf8).Replace("`r`n", "`n").Replace('@VERSION@', $version).Replace('@DATE@', (Get-Date -Format 'yyyy-MM-dd'))
+    [System.IO.File]::WriteAllText((Join-Path $meta "$AppId.metainfo.xml"), $xml, $utf8)
+    foreach ($png in Get-ChildItem -LiteralPath (Join-Path $src 'icons') -Filter '*.png') {
+        $n = [IO.Path]::GetFileNameWithoutExtension($png.Name)
+        $dir = Join-Path $Root "share\icons\hicolor\${n}x${n}\apps"
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        Copy-Item -LiteralPath $png.FullName -Destination (Join-Path $dir "$AppId.png")
+    }
+}
 $results = @()
 foreach ($p in $Platforms) {
     $stage = Join-Path $OutDir "stage_$p"
@@ -206,6 +256,8 @@ foreach ($p in $Platforms) {
         throw "Export of $p failed (exit $($proc.ExitCode), missing: $($missing -join ', ')). Log: $log`n$hint"
     }
     Write-Host ("  exported in {0:N0} s" -f $sw.Elapsed.TotalSeconds)
+    $trimmed = Remove-RuntimeExtras (Join-Path $root $dotnetDir)
+    Write-Host "  left out $trimmed runtime files (debugger, dumps, extra GCs, tracing, Visual Basic)"
 
     # Bundled mods are read with System.IO from the folder next to the binary (ModLoader: res://mods = program folder).
     Copy-Item -LiteralPath (Join-Path $ProjectDir 'mods') -Destination (Join-Path $root 'mods') -Recurse
@@ -215,6 +267,7 @@ foreach ($p in $Platforms) {
     } else {
         foreach ($s in @('start.sh', 'start-server.sh')) { Copy-Text (Join-Path $dist $s) (Join-Path $root $s); $exec += $s }
         Copy-Text (Join-Path $dist 'gnomeworks.service') (Join-Path $root 'gnomeworks.service')
+        Add-LinuxShare $root
     }
     [System.IO.File]::WriteAllText((Join-Path $root 'build_info.txt'), "# Gnomeworks player build (read by the in-game updater)`nname=Gnomeworks`nversion=$version`nplatform=$p`n", $utf8)
     $manifest = New-Object System.Text.StringBuilder
@@ -248,6 +301,12 @@ if ($withInstaller.Count -gt 0) {
         $results += [pscustomobject]@{ Asset = Split-Path -Leaf $f; Files = 1; MB = [Math]::Round((Get-Item -LiteralPath $f).Length / 1MB, 1); Path = $f }
     }
 }
+
+# 0.42: checksums of all assets (sha256sum format; start-server.sh falls back to it when GitHub gives no digest).
+$sums = Join-Path $OutDir 'SHA256SUMS'
+$sumText = ($results | ForEach-Object { (Get-FileHash -LiteralPath $_.Path -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + $_.Asset } | Sort-Object { $_.Substring(66) }) -join "`n"
+[System.IO.File]::WriteAllText($sums, $sumText + "`n", $utf8)
+$results += [pscustomobject]@{ Asset = 'SHA256SUMS'; Files = 1; MB = 0; Path = $sums }
 
 Write-Host ''
 $results | Format-Table Asset, MB, Files -AutoSize | Out-String | Write-Host

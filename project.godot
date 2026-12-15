@@ -18,6 +18,7 @@ config/windows_native_icon="res://assets/icon.ico"
 
 [display]
 
+display_server/driver.linuxbsd="wayland"
 window/size/viewport_width=1600
 window/size/viewport_height=900
 window/stretch/aspect="expand"

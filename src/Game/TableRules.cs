@@ -26,7 +26,7 @@ public sealed record TableRow(string Label, string Value, RowTone Tone = RowTone
 /// <summary>Builds the rows of cost and effect tables (0.36).</summary>
 public static class TableRules
 {
-    static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
+    static readonly CultureInfo German = global::Gnomeworks.Game.GermanFormat.Culture;
 
     /// <summary>Values where a smaller number is better: "−5 Durst" is good (green), "+10 % Dauer" is bad.</summary>
     static readonly string[] LowerIsBetter = { "durst", "hunger", "kosten", "unterhalt", "dauer", "bauzeit", "verbrauch", "abklingzeit", "verschleiß", "schaden genommen", "erhaltener schaden" };
