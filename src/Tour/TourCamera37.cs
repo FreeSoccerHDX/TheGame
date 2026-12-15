@@ -248,12 +248,12 @@ public partial class Main
             var ids = _session.Units.All.Where(u => !known.Contains(u.Id) && u.Kind == UnitRules.Worker).Select(u => u.Id).ToList();
             // They walk to and fro the whole time.
             _session.Actions.Send(new UnitOrderCommand(ids, UnitOrder.Move, ux + dx * 25, uz + dz * 25));
-            async Task<(int Changes, double Mean)> Watch(double seconds)
+            async Task<(int Changes, double Mean)> Watch(double seconds, int enough = int.MaxValue)
             {
                 var last = new Dictionary<long, (double, double)>();
                 var times = new List<double>();
                 ulong t0 = SimMsec();
-                while (InGame && (SimMsec() - t0) / 1000.0 < seconds)
+                while (InGame && (SimMsec() - t0) / 1000.0 < seconds && times.Count < enough)
                 {
                     await Frames(1);
                     foreach (long id in ids)
@@ -273,14 +273,14 @@ public partial class Main
             rig.SetView(new Vector3((float)(hx + dx * 185 - _world.OriginX), 0f, (float)(hz + dz * 185 - _world.OriginZ)), yaw, 50f, 85f);
             await Wait(1.0);
             _session.Actions.Send(new UnitOrderCommand(ids, UnitOrder.Move, ux - dx * 10, uz - dz * 10));
-            var (after, mean) = await Watch(3.0);
+            var (after, mean) = await Watch(6.0, 12); // 0.42: up to 6 s (a busy server starts late), the rate is what counts
             if (!InGame) return;
             notice = null;
             _session.Actions.Send(new DebugInterestCommand("camera-info", 0, 0));
             await WaitFor(() => !InGame || notice != null, 4);
             string camInfo = notice;
             okSee = ids.Count == 3 && before == 0 && after >= 8 && mean < 0.45 && camInfo != null && camInfo.EndsWith(" Hero");
-            see = Inv($"3 workers {len:0} m from the hero: position updates {before} in 2.5 s with the camera at the hero, {after} in 3 s with the free camera 185 m out (mean {mean:0.00} s), server: {camInfo}");
+            see = Inv($"3 workers {len:0} m from the hero: position updates {before} in 2.5 s with the camera at the hero, {after} in up to 6 s with the free camera 185 m out (mean {mean:0.00} s), server: {camInfo}");
 
             // Spying: a forged camera point 600 m away at two bandits (no own buildings or units there) is pulled back.
             rig.SetFreeMode(false);

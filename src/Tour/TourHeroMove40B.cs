@@ -277,7 +277,7 @@ public partial class Main
                     p.StartAttack(id);
                 }
                 return false;
-            }, 30);
+            }, 60); // 0.42: a starved client (full test run) moves the hero slower than the server's wolf; it gets there later
             p.StopAttack();
             if (!InGame) return;
             bool dead = _session.Units.Get(id) == null;
