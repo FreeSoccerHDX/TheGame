@@ -70,14 +70,16 @@ public partial class Main
             bool attack = await WaitFor(() => store.LogOf(bt).Any(e => e.Chain == q.Chain && e.Event == "event.wolf_attack_small"), 5);
             var at = store.LogOf(bt).LastOrDefault(e => e.Event == "event.wolf_attack_small");
             var bf = btc.GetFootprint();
-            int wolvesThere = _session.Units.All.Count(u => CombatRules.IsHostile(u) && u.Kind == CombatRules.Wolf && Dist(u.X, u.Z, bf.CenterX, bf.CenterZ) < 70);
+            // 0.42: the pack appears out of sight (SpawnSafety, 90 m from footprints) and then roams towards the village, so
+            // count it at the marker (as the MP check does) and clear it there.
+            int wolvesThere = at == null ? 0 : _session.Units.All.Count(u => CombatRules.IsHostile(u) && u.Kind == CombatRules.Wolf && Dist(u.X, u.Z, at.X, at.Z) < 25);
             bool cardQuiet = panel.ShownTitle != "Wolfsangriff!";
-            _authority.ClearEnemies(bf.CenterX, bf.CenterZ, 90, CombatRules.Wolf);
+            if (at != null) _authority.ClearEnemies(at.X, at.Z, 40, CombatRules.Wolf);
             bool reward = await WaitFor(() => store.LogOf(bt).Any(e => e.Chain == q.Chain && e.Event == "event.wolf_reward"), 6);
             GD.Print($"[auto] clanevents: clan answered={answered} wood {clanWood}->{village.Count(bt, "item.wood")} (home {homeWood}->{village.Count(home, "item.wood")}), attack at the clan's village wolves={wolvesThere} marker {(at == null ? "-" : Inv($"{Dist(at.X, at.Z, bf.CenterX, bf.CenterZ):0} m"))} from its town centre, local card quiet {cardQuiet}, reward hides clan {village.Count(bt, "item.hide")} home {homeHides}->{village.Count(home, "item.hide")} "
                      // 0.37 fix: the home village's workers keep delivering wood meanwhile (r37d: 263->270); the clan's cost
                      // must not come from there, so the home stock may only grow.
-                     + $"ok={answered && village.Count(bt, "item.wood") == clanWood - 20 && village.Count(home, "item.wood") >= homeWood && attack && wolvesThere == 2 && cardQuiet && reward && village.Count(bt, "item.hide") >= 6 && village.Count(home, "item.hide") == homeHides}");
+                     + $"ok={answered && village.Count(bt, "item.wood") == clanWood - 20 && village.Count(home, "item.wood") >= homeWood && attack && wolvesThere == 2 && at != null && Dist(at.X, at.Z, bf.CenterX, bf.CenterZ) < 70 + SpawnSafety.MaxPush && cardQuiet && reward && village.Count(bt, "item.hide") >= 6 && village.Count(home, "item.hide") == homeHides}");
 
             // 3) The local village's own question: the card opens as always (single player unchanged).
             actions.Send(new DebugEventCommand("event.festival"));

@@ -636,11 +636,28 @@ void fragment() {
     /// 0.42: height of the tunnel floor (local y): the ground just outside the mouth, so floor and rails inside meet the
     /// rails outside (they follow the terrain) instead of standing on the base, which is higher where the yard slopes down.
     /// </summary>
-    public static float MouthFloor(Spec s) => Mathf.Clamp(s.T(0, FaceZ - 0.15f), -1.5f, 0.8f);
+    public static float MouthFloor(Spec s)
+    {
+        float y = Mathf.Clamp(s.T(0, FaceZ - 0.15f), -1.5f, 0.8f);
+        // The floor (1 cm over y) must not lie in the plane of the ground under the tunnel (zfight r42a: gaps of -4..+1 mm
+        // where that ground is a few mm over the yard): ground within a few mm of it lifts the floor 1 cm over that ground.
+        for (int round = 0; round < 4; round++)
+        {
+            float near = float.MinValue;
+            for (float z = FaceZ; z <= FaceZ + TunnelDepth + 0.05f; z += 0.25f)
+                for (float x = -OpenHalf; x <= OpenHalf + 0.01f; x += 0.25f)
+                    if (s.T(x, z) is var t && t > y + 0.002f && t < y + 0.02f) near = Mathf.Max(near, t);
+            if (near == float.MinValue) break;
+            y = near + 0.002f;
+        }
+        return Mathf.Min(y, 0.8f);
+    }
+
+    const float TunnelDepth = 2.8f;
 
     static void Tunnel(Spec s, Kit lit, Kit dark)
     {
-        float z0 = FaceZ + 0.01f, depth = 2.8f, z1 = z0 + depth;
+        float z0 = FaceZ + 0.01f, depth = TunnelDepth, z1 = z0 + depth;
         float fy = MouthFloor(s), wb = Mathf.Min(0f, fy); // 0.42: floor at the mouth's ground, walls reach down to it
         int segs = 5;
         Color Shade(float z) => new Color(0.10f, 0.08f, 0.06f).Lerp(new Color(0.006f, 0.005f, 0.004f), Mathf.Clamp((z - z0) / (depth * 0.8f), 0f, 1f));

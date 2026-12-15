@@ -137,7 +137,8 @@ void fragment() {
         foreach (float s in new[] { -1f, 1f })
         {
             // Plinth over the whole depth of the solid cells, pillar, capital.
-            Box(root, 0.94f, 0.46f, 2.86f, StoneDark, s * 2.51f, 0.23f, 0f);
+            // 0.42: 0.49 m, not 0.46: the level-3 corner blocks of UpgradeDecor end at 0.46 m (z-fighting since portals upgrade).
+            Box(root, 0.94f, 0.49f, 2.86f, StoneDark, s * 2.51f, 0.245f, 0f);
             Box(root, 0.86f, 0.20f, 1.72f, Stone, s * 2.5f, 0.55f, 0f);
             Box(root, 0.76f, 1.80f, 1.14f, StoneLight, s * 2.5f, 1.52f, 0f);
             Box(root, 0.92f, 0.20f, 1.32f, StoneDark, s * 2.5f, 2.46f, 0f);
