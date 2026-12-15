@@ -374,7 +374,7 @@ public partial class WorkerModel : Node3D
     public void ApplyRest(float dt, bool resting)
     {
         if (_body == null) return;
-        _rest = Mathf.Lerp(_rest, resting ? 1f : 0f, 1f - Mathf.Exp(-dt * 5f));
+        _rest = Mathf.Lerp(_rest, resting ? 1f : 0f, 1f - Mathf.Exp(-dt * (resting ? 5f : 9f))); // 0.42: stands up quicker when he walks off
         if (_rest < 0.001f) return;
         float nod = 0.25f + 0.06f * Mathf.Sin(_time * 1.3f);
         _body.Position = _body.Position.Lerp(new Vector3(0f, 0.1f, 0f), _rest);

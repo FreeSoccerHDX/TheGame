@@ -120,6 +120,8 @@ public partial class CharacterModel : Node3D
         _hand = Pivot(_elbow[1], 0f, -0.29f, 0f);
         _hand.Name = "RightHand";
         _hand.Rotation = new Vector3(RestWrist, 0f, 0f);
+        _handL = Pivot(_elbow[0], 0f, -0.29f, 0f); // 0.42: the bow is held in the left hand (CharacterModelBow.cs)
+        _handL.Name = "LeftHand";
         ApplyTool();
         ApplyColors();
     }
@@ -307,7 +309,8 @@ public partial class CharacterModel : Node3D
             };
             if (next != null)
             {
-                _hand.AddChild(next);
+                if (_toolClass == "bow") HoldBow(next); // 0.42: in the left hand, the string towards the figure
+                else _hand.AddChild(next);
                 _tools[_toolClass] = next;
             }
         }
@@ -433,7 +436,7 @@ public partial class CharacterModel : Node3D
                 // Stable stance: left foot forward, right foot back, knees bend into the hit.
                 var workLeg = i == 0 ? new Vector3(0.2f, 0f, -0.08f) : new Vector3(-0.16f, 0f, 0.08f);
                 var workKnee = new Vector3(i == 0 ? -(0.16f + 0.22f * bend) : -(0.1f + 0.16f * bend), 0f, 0f);
-                var workArm = i == 1 ? new Vector3(pose[ArmRX], 0f, pose[ArmRZ]) : new Vector3(pose[ArmLX], 0f, pose[ArmLZ]);
+                var workArm = i == 1 ? new Vector3(pose[ArmRX], BowArmY(i), pose[ArmRZ]) : new Vector3(pose[ArmLX], BowArmY(i), pose[ArmLZ]);
                 var workElbow = new Vector3(i == 1 ? pose[ElbowR] : pose[ElbowL], 0f, 0f);
                 float stand = w * (1f - _move); // 0.40: the legs walk on while he swings on the move
                 leg = leg.Lerp(workLeg, stand);
@@ -482,6 +485,7 @@ public partial class CharacterModel : Node3D
         _head.Rotation = head;
         _hand.Rotation = new Vector3(wrist, 0f, 0f);
         if (_activeTool != null) _activeTool.Visible = _swim < 0.5f; // stowed while swimming
+        if (_bow != null && _activeTool == _bow) AnimateBow(w); // 0.42 (CharacterModelBow.cs)
     }
 
     // ---------------------------------------------------------------- work swing
@@ -546,6 +550,7 @@ public partial class CharacterModel : Node3D
         "pull" => PullKeys,
         DrinkTool => DrinkKeys,
         "spear" => SpearKeys,
+        "bow" => BowKeys, // 0.42 (CharacterModelBow.cs)
         _ => AxeKeys,
     };
 

@@ -1794,6 +1794,7 @@ public partial class Main : Node
         ("facing", TourFacing), // workers look at what they build (TourFacing.cs)
         ("towerdoor", TourTowerDoor), ("smithy", TourSmithy), // tower doors, the low Waffenschmiede (TourEntrances.cs)
         ("ui40", TourUi40), // 0.40 free camera clicks, far windows look-only, "Rausholen", menu order and tags, arrows (TourUi40.cs)
+        ("view42", TourView42), // 0.42 map cache and right click orders, shadow zoom, signpost label, tower ladder, bow shot, walking home (TourView42.cs)
     };
 
     HashSet<string> _tourOnly;

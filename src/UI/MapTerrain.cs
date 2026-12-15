@@ -17,6 +17,9 @@ namespace Gnomeworks.UI;
 /// <see cref="Process"/> and kept until <see cref="MaxChunks"/> is exceeded (least recently drawn go first).
 /// While a chunk is missing, a coarser one that is ready stands in. Each chunk has two images: the biome
 /// colours (water by depth, hill shading) and a transparent resource overlay (forests green, rocks grey).
+/// 0.42: one instance per world look for the whole session (<see cref="For"/>: loading the world again keeps the
+/// textures), and finished chunks go to a disk cache (<see cref="MapTileCache"/>) that later sessions read instead of
+/// rendering. Only chunks a terrain edit touches are rendered again (<see cref="Invalidate"/>).
 /// </summary>
 public sealed class MapTerrain : IDisposable
 {
@@ -24,7 +27,9 @@ public sealed class MapTerrain : IDisposable
 
     public const int ChunkPx = 128;
     public const int MaxJobs = 3;
-    public const int MaxChunks = 320;
+    public const int MaxChunks = 384;
+    /// <summary>0.42: worlds whose map stays in memory during a session (the last ones shown).</summary>
+    public const int SessionWorlds = 2;
     const int UploadsPerFrame = 8;
 
     readonly record struct Key(int Lod, int X, int Z);
@@ -34,11 +39,14 @@ public sealed class MapTerrain : IDisposable
         public ImageTexture Biome, Resources, Iron;
         public bool Pending;
         public ulong LastUsed;
+        /// <summary>0.42: a terrain edit reached into the chunk when it was rendered.</summary>
+        public bool Edited;
     }
 
-    readonly WorldGenerator _gen;
+    WorldGenerator _gen;
+    readonly MapTileCache _disk;
     readonly Dictionary<Key, Chunk> _chunks = new();
-    readonly ConcurrentQueue<(Key Key, byte[] Biome, byte[] Res, byte[] Iron, double Ms)> _done = new();
+    readonly ConcurrentQueue<(Key Key, byte[] Biome, byte[] Res, byte[] Iron, double Ms, bool FromDisk, bool Edited)> _done = new();
     readonly CancellationTokenSource _cts = new();
     readonly Dictionary<Key, float> _wanted = new();
     int _running;
@@ -51,25 +59,91 @@ public sealed class MapTerrain : IDisposable
     /// <summary>Chunks rendered so far and their average time (ms, background thread).</summary>
     public int Rendered { get; private set; }
     public double AverageMs => Rendered == 0 ? 0 : _totalMs / Rendered;
+    /// <summary>0.42: chunks read from the disk cache instead of being rendered, and their average time (ms).</summary>
+    public int Loaded { get; private set; }
+    public double AverageLoadMs => Loaded == 0 ? 0 : _loadMs / Loaded;
+    /// <summary>0.42: the disk cache of this world (tests).</summary>
+    public MapTileCache Disk => _disk;
+    double _loadMs;
     /// <summary>True while chunks are being rendered or waiting.</summary>
     public bool Busy => _running > 0 || !_done.IsEmpty || _wanted.Count > 0;
     double _totalMs;
 
     public WorldGenerator Generator => _gen;
 
-    public MapTerrain(WorldGenerator gen)
+    /// <param name="disk">0.42: false = no disk cache (tests that measure the rendering).</param>
+    public MapTerrain(WorldGenerator gen, bool disk = true)
     {
         _gen = gen;
+        _disk = disk ? MapTileCache.For(gen) : null;
+        Key0 = MapTileCache.KeyOf(gen);
         int lod = 0;
         while (ChunkPx * (double)(1 << lod) < Math.Max(gen.Width, gen.Depth) && lod < 16) lod++;
         MaxLod = lod;
         if (gen.Edits != null) gen.Edits.Changed += OnTerrainEdit; // 0.14: ramps change the ground
     }
 
+    /// <summary>0.42: the world look this map shows (MapTileCache.KeyOf).</summary>
+    public string Key0 { get; }
+
     public void Dispose()
     {
         _cts.Cancel();
         if (_gen.Edits != null) _gen.Edits.Changed -= OnTerrainEdit;
+        _session.Remove(this);
+    }
+
+    // ---------------------------------------------------------------- 0.42 session cache
+
+    static readonly List<MapTerrain> _session = new();
+
+    /// <summary>
+    /// The map of a world for this session: the one shown before when the world looks the same (same seed, size, map type:
+    /// e.g. after loading it again), bound to the new generator; else a new one. At most <see cref="SessionWorlds"/> stay.
+    /// </summary>
+    public static MapTerrain For(WorldGenerator gen)
+    {
+        string key = MapTileCache.KeyOf(gen);
+        var t = _session.FirstOrDefault(m => m.Key0 == key);
+        if (t != null)
+        {
+            _session.Remove(t);
+            t.Rebind(gen);
+        }
+        else t = new MapTerrain(gen);
+        _session.Insert(0, t);
+        while (_session.Count > SessionWorlds) _session[^1].Dispose();
+        return t;
+    }
+
+    /// <summary>Tests: forgets the session's maps (as after a restart of the game; the disk cache stays).</summary>
+    public static void ForgetSession()
+    {
+        foreach (var t in _session.ToList()) t.Dispose();
+    }
+
+    /// <summary>0.42: the same world again with a new generator: chunks that had or now have terrain edits are dropped.</summary>
+    void Rebind(WorldGenerator gen)
+    {
+        if (ReferenceEquals(gen, _gen)) return;
+        if (_gen.Edits != null) _gen.Edits.Changed -= OnTerrainEdit;
+        _gen = gen;
+        if (gen.Edits != null) gen.Edits.Changed += OnTerrainEdit;
+        foreach (var (key, ch) in _chunks.ToList())
+        {
+            if (ch.Pending) continue;
+            var (x0, z0, x1, z1) = Bounds(key);
+            if (!ch.Edited && gen.Edits?.AnyIn(x0, z0, x1, z1) != true) continue;
+            _chunks.Remove(key);
+            ReadyCount--;
+        }
+    }
+
+    /// <summary>World rectangle a chunk's pixels depend on (its area and the border of the hill shading).</summary>
+    static (double X0, double Z0, double X1, double Z1) Bounds(Key key)
+    {
+        double size = ChunkMetres(key.Lod), pad = 3 * (double)(1 << key.Lod);
+        return (key.X * size - pad, key.Z * size - pad, (key.X + 1) * size + pad, (key.Z + 1) * size + pad);
     }
 
     void OnTerrainEdit(Gnomeworks.Game.TerrainEdit edit, bool heights)
@@ -174,10 +248,19 @@ public sealed class MapTerrain : IDisposable
             ch.Resources = ImageTexture.CreateFromImage(Image.CreateFromData(ChunkPx, ChunkPx, false, Image.Format.Rgba8, r.Res));
             ch.Iron = r.Iron == null ? null : ImageTexture.CreateFromImage(Image.CreateFromData(ChunkPx, ChunkPx, false, Image.Format.Rgba8, r.Iron)); // 0.34
             ch.Pending = false;
+            ch.Edited = r.Edited;
             ch.LastUsed = Engine.GetProcessFrames();
             ReadyCount++;
-            Rendered++;
-            _totalMs += r.Ms;
+            if (r.FromDisk)
+            {
+                Loaded++;
+                _loadMs += r.Ms;
+            }
+            else
+            {
+                Rendered++;
+                _totalMs += r.Ms;
+            }
         }
 
         if (_wanted.Count > 0 && _running < MaxJobs)
@@ -208,17 +291,27 @@ public sealed class MapTerrain : IDisposable
         {
             if (token.IsCancellationRequested)
             {
-                _done.Enqueue((key, null, null, null, 0));
+                _done.Enqueue((key, null, null, null, 0, false, false));
                 return;
             }
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            var (biome, res, iron) = Render(_gen, key.Lod, key.X, key.Z, token);
-            _done.Enqueue((key, biome, res, iron, sw.Elapsed.TotalMilliseconds));
+            var gen = _gen;
+            var (x0, z0, x1, z1) = Bounds(key);
+            bool edited = gen.Edits?.AnyIn(x0, z0, x1, z1) == true; // 0.42: such chunks never go to the disk cache
+            if (!edited && _disk != null && _disk.TryLoad(key.Lod, key.X, key.Z, ChunkPx, out var db, out var dr, out var di))
+            {
+                _done.Enqueue((key, db, dr, di, sw.Elapsed.TotalMilliseconds, true, false));
+                return;
+            }
+            var (biome, res, iron) = Render(gen, key.Lod, key.X, key.Z, token);
+            double ms = sw.Elapsed.TotalMilliseconds;
+            if (!edited && biome != null && !token.IsCancellationRequested) _disk?.Store(key.Lod, key.X, key.Z, ChunkPx, biome, res, iron);
+            _done.Enqueue((key, biome, res, iron, ms, false, edited));
         }
         catch (Exception e)
         {
             GD.PushWarning($"[map] chunk {key} failed: {e.Message}");
-            _done.Enqueue((key, null, null, null, 0));
+            _done.Enqueue((key, null, null, null, 0, false, false));
         }
     }
 

@@ -469,15 +469,22 @@ public partial class UnitView : Node3D
         bool working = u.Activity == UnitActivity.Work;
         bool fighter = MilitaryRules.IsSoldier(u) || u.Order == UnitOrder.Attack; // 0.33: swings once per UnitStrikeEvent
         f.Model.Animate(dt, working ? 0f : s.Speed, working, u.Order == UnitOrder.Work ? FieldCareRules.WorkCycle(u.Want) : 1f, strikeDriven: fighter); // 0.13 field care
-        f.Model.ApplyRest(dt, u.Resting || u.Activity == UnitActivity.Rest); // 0.12: the store is full
+        f.Model.ApplyRest(dt, SitsDown(u, s.Speed)); // 0.12: the store is full
         WorkSound(s.Pos, u, f.Model, working); // 0.13: hammer / chop / mine sounds (UnitViewSounds.cs)
 
         bool selected = _selected.Contains(u.Id);
         f.Ring.Visible = selected;
         if (selected) f.Ring.Rotation = new Vector3(0f, (float)_time * 0.8f, 0f);
-        f.Idle.Visible = UnitRules.CountsAsIdle(u) && u.Team == LocalTeam && !selected; // 0.33: selected ones have their activity label instead; "Zz": idle or resting (0.12); 0.30: not soldiers on guard
+        f.Idle.Visible = UnitRules.CountsAsIdle(u) && u.Home == 0 && u.Team == LocalTeam && !selected; // 0.33: selected ones have their activity label instead; "Zz": idle or resting (0.12); 0.30: not soldiers on guard; 0.42: none on the way home
         if (f.Idle.Visible) f.Idle.Position = new Vector3(0.18f, WorkerModel.Height + 0.25f + 0.05f * Mathf.Sin((float)_time * 2.5f + u.Id), 0f);
     }
+
+    /// <summary>
+    /// 0.42 (playtest: "the gnome fell asleep and sits while he walks home"): the sitting pose only where he waits – not on
+    /// the way home to sleep (Unit.Home set, not inside yet) and never while he moves.
+    /// </summary>
+    public static bool SitsDown(Unit u, float shownSpeed) =>
+        (u.Resting || u.Activity == UnitActivity.Rest) && u.Home == 0 && shownSpeed < 0.3f;
 
     /// <summary>One crowd instance: waddle while walking, a bob and lean while working.</summary>
     void DrawInstance(Shown s, Crowd c, int i, float dt)
