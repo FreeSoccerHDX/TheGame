@@ -13,6 +13,7 @@
                                              installer puts them in place), ... (Unix permissions: binaries and scripts 0755)
       Gnomeworks-<version>.zip           source package for modders (tools\make_release.ps1, unchanged)
       start-server.sh                        the Linux server script as a separate asset (wget it onto a bare server)
+      Server-starten.cmd                     0.42: the Windows server script as a separate asset (downloads the game next to it)
       SHA256SUMS                             0.42: "<sha256>  <asset>" of every asset above (sha256sum -c), unsigned
     0.42: the .NET runtime of both builds leaves out what a player never needs (debugger and dump support, the
     standalone garbage collectors, LTTng tracing, Visual Basic): $TrimmedRuntimeFiles; their deps.json entries go too.
@@ -284,6 +285,13 @@ foreach ($p in $Platforms) {
 if ($Platforms -contains 'linux') {
     Copy-Text (Join-Path $dist 'start-server.sh') (Join-Path $OutDir 'start-server.sh')
     $results += [pscustomobject]@{ Asset = 'start-server.sh'; Files = 1; MB = [Math]::Round((Get-Item -LiteralPath (Join-Path $OutDir 'start-server.sh')).Length / 1MB, 3); Path = (Join-Path $OutDir 'start-server.sh') }
+}
+
+if ($Platforms -contains 'windows') {
+    # 0.42: the Windows server script as a separate asset (GitHub turns spaces in asset names into dots, hence the dash)
+    $cmdOut = Join-Path $OutDir 'Server-starten.cmd'
+    Copy-Text (Join-Path $dist 'Server starten.cmd') $cmdOut -Crlf
+    $results += [pscustomobject]@{ Asset = 'Server-starten.cmd'; Files = 1; MB = [Math]::Round((Get-Item -LiteralPath $cmdOut).Length / 1MB, 3); Path = $cmdOut }
 }
 
 if (-not $SkipSource) {
