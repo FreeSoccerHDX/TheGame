@@ -14,12 +14,32 @@
 // 0.15: ages are big steps (5 minutes for the first advances, 10 minutes later); costs use raw wood and
 // are paid from the stockpile first, the rest from the inventory of the player who starts the advance.
 // Buildings name their age in buildings.json ("age"); buildings without it belong to the first age.
+// 0.44: the numbers that change with the age (src/Game/Ages44.cs). All optional: an age without one keeps the value of
+// the age before it (the first age: the default in brackets).
+//   threat        raid points the age adds to a colony's worth: more age, bigger raids (0)
+//   raidArchers   raids on a colony in this age bring archers (false)
+//   storeSeconds  seconds a worker needs per item at the town centre (0.5)
+//   upgradeLevel2 / upgradeLevel3  [{"item", "amount"}] materials of a building upgrade to level 2 / 3 for the
+//                 building types of this age (buildings.json "age"); paid from the village stockpile ([])
 {
   "ages": [
     {
       "id": "age.settlement",
       "name": "Siedlung",
       "description": "Ein paar Hütten um das Dorfzentrum: Holz, Stein und Nahrung sammeln, Häuser und Lager bauen.",
+      "threat": 0,
+      "raidArchers": false,
+      "storeSeconds": 0.5,
+      "upgradeLevel2": [
+        { "item": "item.wood", "amount": 20 },
+        { "item": "item.stone", "amount": 10 },
+      ],
+      "upgradeLevel3": [
+        { "item": "item.wood", "amount": 15 },
+        { "item": "item.planks", "amount": 20 },
+        { "item": "item.stone", "amount": 25 },
+        { "item": "item.iron_bar", "amount": 4 },
+      ],
     },
     {
       "id": "age.village",
@@ -32,6 +52,19 @@
       "seconds": 300,
       "requires": [ "tech.baskets" ],
       "effects": [ { "modifier": "worker.trainSpeed", "value": 10 } ],
+      "threat": 0.8,
+      "raidArchers": true,
+      "storeSeconds": 0.35,
+      "upgradeLevel2": [
+        { "item": "item.wood", "amount": 10 },
+        { "item": "item.planks", "amount": 10 },
+        { "item": "item.stone", "amount": 10 },
+      ],
+      "upgradeLevel3": [
+        { "item": "item.planks", "amount": 35 },
+        { "item": "item.stone", "amount": 30 },
+        { "item": "item.iron_bar", "amount": 6 },
+      ],
     },
     {
       "id": "age.craft",
@@ -46,6 +79,17 @@
       "requires": [ "tech.carpentry" ],
       "buildings": [ "building.workbench", "building.school" ],
       "effects": [ { "modifier": "build.speed", "value": 10 } ],
+      "threat": 1.6,
+      "storeSeconds": 0.25,
+      "upgradeLevel2": [
+        { "item": "item.planks", "amount": 20 },
+        { "item": "item.stone", "amount": 15 },
+      ],
+      "upgradeLevel3": [
+        { "item": "item.planks", "amount": 35 },
+        { "item": "item.stone", "amount": 40 },
+        { "item": "item.iron_bar", "amount": 8 },
+      ],
     },
     {
       "id": "age.industry",
@@ -60,6 +104,8 @@
       "requires": [ "tech.metallurgy" ],
       "buildings": [ "building.furnace", "building.laboratory" ],
       "effects": [ { "modifier": "production.speed", "value": 15 } ],
+      "threat": 2.4,
+      "storeSeconds": 0.15,
     },
   ],
 }

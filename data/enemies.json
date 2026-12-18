@@ -18,7 +18,7 @@
 //   siege         0.33: a siege engine (the bandits' ram): attacks only buildings, never heroes or units
 //   buildingDamage  0.33: damage of one blow on a building (0 = damage)
 // spawn: when and where enemies appear (rounds every intervalSeconds of play)
-// raids: the threat budget of a colony (src/Game/Threat.cs): its economy (workers, buildings, age) attracts points, a colony
+// raids: the threat budget of a colony (src/Game/Threat.cs): its economy (workers, buildings; 0.44: the age's "threat" in ages.json) attracts points, a colony
 //   without defence meets undefendedShare of them (0.43: 0.9 - defence attracts only a little more), defence worth (soldiers, towers, walls) adds defenceShare of itself
 //   up to the full budget; one raid buys its attackers at "cost". Camps, factions and events share it; warnSeconds before
 //   the arrival the raid is announced. modes raidMinSeconds/raidMinWorkers/raidMinBuildings: no raid before;
@@ -296,7 +296,6 @@
     "spawnDistance": 80,
     "workerPoints": 0.1,
     "buildingPoints": 0.05,
-    "agePoints": 0.8,
     "soldierPoints": 1.2,
     "towerPoints": 2,
     "palisadePoints": 1,

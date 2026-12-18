@@ -25,10 +25,9 @@ public sealed class RaidRules
     public double ScoutSeconds { get; set; } = 45;
     /// <summary>Attackers appear this far from the raided town centre, on the side they come from.</summary>
     public double SpawnDistance { get; set; } = 80;
-    /// <summary>Economic worth per worker, building and age (0 = Siedlung).</summary>
+    /// <summary>Economic worth per worker and building (0.44: the worth of the age is "threat" in ages.json, AgeRules.Threat).</summary>
     public double WorkerPoints { get; set; } = 0.1;
     public double BuildingPoints { get; set; } = 0.05;
-    public double AgePoints { get; set; } = 0.8;
     /// <summary>Defence worth of a soldier, a manned tower, a palisade and a stone wall around the village.</summary>
     public double SoldierPoints { get; set; } = 1.2;
     public double TowerPoints { get; set; } = 2;
@@ -155,7 +154,7 @@ public static class ThreatRules
     public static double EconomyWorth(ColonyFacts c, RaidRules r = null)
     {
         r ??= Rules;
-        return Math.Max(0, c.Workers) * r.WorkerPoints + Math.Max(0, c.Buildings) * r.BuildingPoints + Math.Max(0, c.Age) * r.AgePoints;
+        return Math.Max(0, c.Workers) * r.WorkerPoints + Math.Max(0, c.Buildings) * r.BuildingPoints + AgeRules.Threat(c.Age); // 0.44: ages.json
     }
 
     /// <summary>What its soldiers, manned towers and walls are worth (points).</summary>
@@ -222,7 +221,7 @@ public static class ThreatRules
             p.Rams = c.WallTier >= 1 && left >= r.RamPoints * 3 ? 2 : 1;
             left -= p.Rams * ram;
         }
-        if (c.Age >= 1)
+        if (AgeRules.RaidArchers(c.Age)) // 0.44: "raidArchers" of ages.json
         {
             p.Archers = Math.Min((int)(left * Math.Clamp(r.ArcherShare, 0, 1) / archer), r.MaxUnits / 3);
             left -= p.Archers * archer;

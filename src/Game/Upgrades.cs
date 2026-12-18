@@ -68,58 +68,24 @@ public static class UpgradeRules
     /// carry - neither has a supply chain into the stockpile yet.
     /// 0.34: level 3 also takes iron bars (<see cref="IronBars"/>: 4 / 6 / 8 by age; smelted in the furnace from
     /// mined iron ore). Upgrades finished in older saves stay; nothing is taken back.
+    /// 0.44: the lists are in data/ages.json ("upgradeLevel2", "upgradeLevel3" of the building's age; Ages44.cs).
     /// </summary>
     public static List<BuildCost> Cost(BuildingDef def, int toLevel)
     {
         if (PortalRules.IsPortal(def)) return PortalRules.UpgradeCost(toLevel); // 0.42
-        int step = Math.Clamp(toLevel - 1, 1, MaxLevel - 1);
-        int age = AgeOf(def);
-        var list = new List<BuildCost>();
-        void Add(string item, int amount)
-        {
-            if (amount > 0) list.Add(new BuildCost { Item = item, Amount = amount });
-        }
-        if (age <= 0)
-        {
-            Add(Wood, step == 1 ? 20 : 15);
-            Add(Planks, step == 1 ? 0 : 20);
-            Add(Stone, step == 1 ? 10 : 25);
-        }
-        else if (age == 1)
-        {
-            Add(Wood, step == 1 ? 10 : 0);
-            Add(Planks, step == 1 ? 10 : 35);
-            Add(Stone, step == 1 ? 10 : 30);
-        }
-        else
-        {
-            Add(Planks, step == 1 ? 20 : 35);
-            Add(Stone, step == 1 ? 15 : 40);
-        }
-        Add(IronRules.Bar, IronBars(def, step + 1)); // 0.34
-        return list;
+        return AgeRules.UpgradeCost(AgeOf(def), Math.Clamp(toLevel, 2, MaxLevel));
     }
 
-    /// <summary>0.34: iron bars of the upgrade to <paramref name="toLevel"/>: none for level 2; level 3 takes 4 (first age), 6 ("Dorf") or 8 (later ages).</summary>
+    /// <summary>0.34: iron bars of the upgrade to <paramref name="toLevel"/>: none for level 2; level 3 takes those of its age's list (ages.json).</summary>
     public static int IronBars(BuildingDef def, int toLevel)
     {
         if (toLevel < MaxLevel) return 0;
         if (PortalRules.IsPortal(def)) return PortalRules.UpgradeBars; // 0.42
-        int age = AgeOf(def);
-        return age <= 0 ? 4 : age == 1 ? 6 : 8;
+        return AgeRules.UpgradeCost(AgeOf(def), MaxLevel).Where(c => c.Item == IronRules.Bar).Sum(c => c.Amount);
     }
 
-    const string Wood = "item.wood", Planks = "item.planks", Stone = "item.stone";
-
-    /// <summary>Age index of a building type (0 = "Siedlung", 1 = "Dorf", 2 = "Handwerk", 3 = "Industrie"; mod ages by the age list).</summary>
-    public static int AgeOf(BuildingDef def) => def?.Age switch
-    {
-        null or "" or "age.settlement" => 0,
-        "age.village" => 1,
-        "age.craft" => 2,
-        "age.industry" => 3,
-        _ => Math.Max(0, TechDatabase.AgeIndex(def.Age)),
-    };
+    /// <summary>Age index of a building type (0 = the first age; by the age list of ages.json).</summary>
+    public static int AgeOf(BuildingDef def) => AgeRules.BuildingAge(def);
 
     /// <summary>Seconds of work of the upgrade to <paramref name="toLevel"/> (a short construction).</summary>
     public static float Seconds(BuildingDef def, int toLevel) => PortalRules.IsPortal(def) ? PortalRules.UpgradeSeconds(toLevel) : toLevel <= 2 ? 15f : 25f; // 0.42: portals take longer

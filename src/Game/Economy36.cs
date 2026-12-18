@@ -105,12 +105,12 @@ public static class StoreRules
     /// <summary>A store's capacity of a key: its base cap +50 % per level (rounded down).</summary>
     public static int Scale(int baseCap, Building b) => baseCap <= 0 ? baseCap : (int)Math.Min(int.MaxValue / 8, (long)baseCap * (100 + PercentPerLevel * CapacityLevel(b)) / 100);
 
-    /// <summary>Seconds per item at this store: Lager 0.5 / 0.3 / 0.15 s by level, town centre 0.5 / 0.35 / 0.25 / 0.15 s by age.</summary>
+    /// <summary>Seconds per item at this store: Lager 0.5 / 0.3 / 0.15 s by level, town centre by age (0.44: "storeSeconds" of ages.json).</summary>
     public static double SecondsPerItem(Building store, BuildingDef def, int villageAge)
     {
         if (def == null) return BaseSecondsPerItem;
         if (IsTownCentre(def))
-            return Math.Clamp(villageAge, 0, 3) switch { 0 => 0.5, 1 => 0.35, 2 => 0.25, _ => 0.15 };
+            return AgeRules.StoreSeconds(villageAge);
         return SpeedLevel(store) switch { 0 => 0.5, 1 => 0.3, _ => 0.15 };
     }
 

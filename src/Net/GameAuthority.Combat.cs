@@ -959,6 +959,7 @@ public sealed partial class GameAuthority
             Regenerate();
         }
         TickRaids(dt); // raids: warning, arrival, going home (GameAuthority.Raids.cs)
+        TickThreat44(dt); // 0.44: the clans' threat lines (GameAuthority.Threat44.cs)
         _spawnTimer += dt;
         if (_spawnTimer < EnemyDatabase.Spawn.IntervalSeconds) return;
         _spawnTimer = 0;

@@ -29,7 +29,7 @@ public static class Combat43Rules
         {
             ("Bewohner", Math.Max(0, c.Workers) * r.WorkerPoints),
             ("Gebäude", Math.Max(0, c.Buildings) * r.BuildingPoints),
-            ("Zeitalter", Math.Max(0, c.Age) * r.AgePoints),
+            ("Zeitalter", AgeRules.Threat(c.Age)), // 0.44: ages.json
         };
         string top = parts.OrderByDescending(p => p.Points).First().Name;
         double eco = ThreatRules.EconomyWorth(c, r);
